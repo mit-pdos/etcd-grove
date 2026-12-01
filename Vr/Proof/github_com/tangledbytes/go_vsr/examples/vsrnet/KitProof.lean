@@ -31,7 +31,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
-variable [bvi : go.BasicIntoValInj]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
@@ -45,7 +44,7 @@ theorem Gen.wp_proof : Gen.spec (GF := GF) (hG := hG) := by
   wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %r -
   wp_apply wp_digit as %d %Hd
   wp_if_destruct
-  · wp_apply wp_digit as %d2 %Hd2
+  · wp_apply wp_digits as %d2 %Hd2
     wp_apply wp_digits as %ds %Hds
     iapply HΦ
     imodintro

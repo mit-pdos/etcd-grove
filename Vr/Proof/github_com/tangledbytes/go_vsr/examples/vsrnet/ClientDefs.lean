@@ -129,8 +129,15 @@ end ghost
 
 /-! ## The system's resource -/
 
-/-- Client machine `c`'s go-vsr address (its `*TCP`'s: machine `1 + c`'s, `Addrs()[1 + c]`). -/
-abbrev meC (c : Nat) : GoString := VsrWire.addrs.getD (1 + c) go!""
+/-- Client `c`'s go-vsr address (its `*TCP`'s: `d.Clients[c].VSR`). -/
+abbrev meC [VsrWire.Cfg] (c : Nat) : GoString := (VsrWire.Cfg.cfgD.clients.map vr_dist.ClientAddrs.vsr).getD c go!""
+
+theorem meC_mem [VsrWire.Cfg] (c : Nat) (hc : c < VsrWire.Cfg.cfgD.nc) : meC c ∈ VsrWire.addrs := by
+  unfold meC VsrWire.addrs vr_dist.Deployment.vsrAddrs
+  apply List.mem_append_left
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hc)]
+  simp only [List.getElem_map, Option.getD_some]
+  exact List.mem_map_of_mem (List.getElem_mem _)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -138,6 +145,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
+variable [vsrCfg : VsrWire.Cfg]
 
 /-- **Client machine `c`'s system** `sys`, its request counter at `n` (exclusive; `Op` takes it and
 gives it back): the boxed `*Sys` `x`, its `*TCP` (at `meC c`) and go-vsr client (id `c + 1`, in
@@ -147,7 +155,7 @@ up, nothing pending and its request number one below the counter. -/
 def sysRes (γ : Names) (c : Nat) (sys : GoInterface) (n : Nat) : IProp GF :=
   iprop(∃ (x tcp vc : Loc) (st gu : Bool) (cst : pkg.client.St) (N : Nat),
     ⌜sys = interface.mkOk (go.GoType.PointerType Sys.ty) #x⌝ ∗
-    x ↦ Sys.mk tcp vc (W64 (c : Int)) st gu ∗
+    x ↦ Sys.mk tcp vc (W64 (c : Int)) (W64 (VsrWire.Cfg.cfgD.nc : Int)) st gu ∗
     pkg.network.isTCP tcp γ (meC c) ∗ pkg.client.isClient vc γ (c + 1) cst ∗
     nextReq (G := hG.goose_globalGS) γ (c + 1) n ∗ sysInv (G := hG.goose_globalGS) γ ∗
     regInv (G := hG.goose_globalGS) γ ∗ fact (G := hG.goose_globalGS) γ (.size N) ∗

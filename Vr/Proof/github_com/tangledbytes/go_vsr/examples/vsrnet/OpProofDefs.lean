@@ -28,11 +28,11 @@ attribute [local instance] Perennial.github_com.tangledbytes.go_vsr.examples.vsr
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
-variable [bvi : go.BasicIntoValInj]
 variable [encoding.json.DecoderRep GF]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
@@ -55,7 +55,7 @@ theorem slotUpd_AUof (g : Impl.GN) (i : KIn) (Φ : KOut → IProp GF) :
 /-- **`Op(sys, in)`, one call** (see the file header). -/
 abbrev Op.spec : Prop :=
   ∀ (γ : Names) (c n : Nat) (sys : GoInterface) (i : KIn) (Φ : KOut → IProp GF),
-  c < 6 → n < 2 ^ 28 →
+  c < VsrWire.Cfg.cfgD.nc → n < 2 ^ 28 →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ sysRes γ c sys n ∗
       slotUpd (Gg := hG.goose_globalGS) (kvR γ.gn) i Φ }}
     (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Op)) (Val #sys))

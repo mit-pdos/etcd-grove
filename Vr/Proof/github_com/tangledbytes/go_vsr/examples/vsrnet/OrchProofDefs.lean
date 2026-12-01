@@ -4,6 +4,8 @@ The definitions, specs and lemmas of `OrchProof.lean` that its proofs do not nee
 module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.ConfDefs
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.DeployFns
+public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.WellFormed
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.KitProofDefs
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Net.Spec.net.Dial
@@ -58,11 +60,11 @@ theorem lintestN_vsr :
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
-variable [bvi : go.BasicIntoValInj]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
@@ -95,24 +97,6 @@ theorem pendLib_kvS (γp : PendNames) :
     pendLib (Gg := hG.goose_globalGS) (kvS0 (GF := GF)) γp (kvS0 (GF := GF)).M.init =
       pendLib (Gg := hG.goose_globalGS) (kvS (GF := GF)) γp (kvS (GF := GF)).M.init := rfl
 
-/-- `ClientAddrs()` returns a new slice of the client machines' addresses. -/
-theorem wp_ClientAddrs :
-    {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; sl ↦* clientAddrs }} := by
-  wp_start as -
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoString) (t := go.string) clientAddrs
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexact Hsl
-
 /-- `attempt()`: some duration. -/
 theorem wp_attempt :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
@@ -123,20 +107,22 @@ theorem wp_attempt :
   iapply HΦ
   itrivial
 
-/-- `Orch()`: the orchestrator; it returns (porcupine accepts the history). Its share of the
-start: the size token, the system's invariant and the configuration addresses' protocols (to fix
-and send the configuration), and remote's: the client machines' addresses serve `kvR γ.gn`, the
-slot map, the pending library's invariant and state. -/
+/-- `Orch(d)`: the orchestrator, on the well-formed deployment `d` holds (`VsrWire.Cfg.cfgD`); it
+returns (porcupine accepts the history). Its share of the start: the size token, the system's
+invariant and the configuration addresses' protocols (to fix and send the configuration), and
+remote's: the clients' serve addresses serve `kvR γ.gn`, the slot map, the pending library's
+invariant and state, and the addresses' call units. -/
 abbrev Orch.spec : Prop :=
-  ∀ (γ : Names) (γp : PendNames), receiptBound GF ≤ 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗ sysInv (G := hG.goose_globalGS) γ ∗ sizeTok γ ∗
-      confProtos (G := hG.goose_globalGS) γ ∗
-      ([∗list] a ∈ clientAddrs, remoteAddr (Gg := hG.goose_globalGS) (kvR γ.gn) a) ∗
+  ∀ (γ : Names) (γp : PendNames) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment),
+  receiptBound GF ≤ 2 ^ 63 →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ vr_dist.deployRepr v VsrWire.Cfg.cfgD ∗
+      sysInv (G := hG.goose_globalGS) γ ∗ sizeTok γ ∗ confProtos (G := hG.goose_globalGS) γ ∗
+      ([∗list] a ∈ VsrWire.Cfg.cfgD.serveAddrs, remoteAddr (Gg := hG.goose_globalGS) (kvR γ.gn) a) ∗
       mapCtx (Gg := hG.goose_globalGS) (I := KIn) ∗
       pendCtx (Gg := hG.goose_globalGS) (kvR γ.gn) (kvS0 (GF := GF)) γp ∗
       pendLib (Gg := hG.goose_globalGS) (kvS0 (GF := GF)) γp (kvS0 (GF := GF)).M.init ∗
-      [∗list] a ∈ clientAddrs, budUnits (Gg := hG.goose_globalGS) a 24 }}
-    (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Orch)) (Val #()))
+      [∗list] a ∈ VsrWire.Cfg.cfgD.serveAddrs, budUnits (Gg := hG.goose_globalGS) a 24 }}
+    (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Orch)) (Val #v))
   {{ RET #(); True }}
 
 end proof

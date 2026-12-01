@@ -1,21 +1,22 @@
 /-
-The vr kit's configuration protocol (`kit.go`: `CfgAddrs`, `Conf`, `heartbeatMs`, `requestMs`,
+The vr kit's configuration protocol (`vsrnet.go`: `Conf`, `heartbeatMs`, `requestMs`,
 `choose`, `Conf.encode`, `decode`, `sendConf`, `Configure`, `awaitConf`, `waitConf`), ported from
 dsverify-lab `examples/vr/proof/VsrProof/{Top/Orch,Top/AwaitConf,Wire/Basic}.lean` (notes/dsv-vr.md)
 onto the net extension (`net.Dial`/`Listen`/`Listener.Accept`/`Conn.Write`/`Conn.Close` specs as
 hypotheses, `GooseLang/Ext/Net/Proto.lean`'s laws) and Perennial's `io.ReadFull` (`io.wp_ReadFull`,
 over an `io.readerOk` of the connection: Net's `net.conn_readerOk`, from `net.Conn.Read`'s spec).
 
-* `cfgAddrs` (`Wire/Addrs.lean`): the kit's `CfgAddrs()`, machine `n`'s configuration address at
-  `n` (the orchestrator's, `n = 0`, unused).
-* `confBytes n h r`, `ConfOk n h r`: a configuration's three bytes; one `decode` accepts.
+* `VsrWire.Cfg.cfgD.cfgAddrs` (`DeployDefs.lean`): the configuration addresses, the clients', then
+  the servers' (Go: `d.Clients[c].Conf`, `d.Servers[i].Conf`).
+* `confBytes n h r`, `ConfOk ns n h r`: a configuration's three bytes; one `decode(b, ns)` accepts.
 * `confProto γ`, `ackProto`, `confProtos γ`: the configuration's wire: what the orchestrator writes
   to a configuration address is a prefix of the bytes of one accepted configuration whose number
   of replicas is the system's (`fact γ (.size n)`); the answers mean nothing.
 * `confOk γ cf`: what a machine learns, `cf` an accepted configuration with `fact γ (.size n)`.
 * `Configure.wp_proof`: from `fact γ (.size n)` (the orchestrator's `ghost_size` of its
-  `sizeTok`, as the lab's `wp_New_proof`), the configuration is sent to machines `1 .. NC + N`.
-* `waitConf.wp_proof`: machine `n`'s configuration is `confOk γ`.
+  `sizeTok`, as the lab's `wp_New_proof`), the configuration is sent to every client's and every
+  server's configuration address (`deployRepr`).
+* `waitConf.wp_proof`: what a machine receives at its configuration address is `confOk γ`.
 -/
 module
 
@@ -74,63 +75,62 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS]
-variable [bvi : go.BasicIntoValInj]
+variable [vsrCfg : VsrWire.Cfg]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
 set_option goose.wp.extras true
-
-theorem CfgAddrs.wp_proof : CfgAddrs.spec (GF := GF) (hG := hG) := by
-  wp_start as -
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoString) (t := go.string) cfgAddrs
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexact Hsl
 
 theorem Configure.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG)) :
     Configure.spec (GF := GF) (hG := hG) := by
-  intro γ cfgs dq n h r hc
-  wp_start as ⟨Hcfgs, #Hps, #Hf⟩
-  obtain ⟨hn, hh, hr⟩ := hc
+  intro γ v n h r hc
+  wp_start as ⟨#Hd, #Hps, #Hf⟩
+  have hns := VsrWire.Cfg.cfgWF.ns_le
+  have hn : n < 256 := by unfold ConfOk at hc; unfold vr_dist.maxServers at hns; omega
+  have hh : h < 8 := hc.2.1
+  have hr : r < 7 := hc.2.2
   wp_auto
-  ihave %Hclen := ownSlice_len $$ Hcfgs
-  have hn5 : n ≤ 5 := by rcases hn with rfl | rfl <;> decide
-  ihave IH : iprop(∃ (k : w64), "n" ∷ n_ptr ↦ k ∗ "Hcfgs" ∷ cfgs ↦*{dq} cfgAddrs ∗
-      "%Hk" ∷ ⌜1 ≤ uint.nat k ∧ uint.nat k ≤ 7 + n⌝) $$ [n Hcfgs]
-  · iexists _; iframe; ipureintro; exact ⟨by decide, by word⟩
-  wp_for IH
-  by_cases Hif : uint.Z k ≤ uint.Z (W64 6 + W64 (n : Int))
-  · simp only [Hif, decide_true, ↓reduceIte]
-    have hk12 : uint.nat k ≤ 11 := by word
-    obtain ⟨a, ha⟩ : ∃ a, cfgAddrs[uint.nat k]? = some a :=
-      ⟨_, List.getElem?_eq_getElem (by simp [cfgAddrs]; omega)⟩
-    ihave #Hps' := Hps
-    iunfold confProtos at Hps'
+  iunfold vr_dist.deployRepr at Hd
+  icases Hd with ⟨#Hs, #Hc⟩
+  ihave %Hls := ownSlice_len _ _ _ $$ Hs
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hls
+  rw [List.length_map] at Hlc
+  ihave #Hps' := Hps
+  iunfold confProtos at Hps'
+  -- the clients
+  ihave HI : (∃ (k : Nat) (mv : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs),
+      "i" ∷ i_ptr ↦ W64 k ∗ "c" ∷ c_ptr ↦ mv ∗
+      "%Hk" ∷ ⌜k ≤ VsrWire.Cfg.cfgD.clients.length⌝ : IProp GF)
+    $$ [i c]
+  · iexists 0, _
+    iframe
+    ipureintro
+    omega
+  wp_for HI
+  wp_if_destruct
+  · have hk : k < VsrWire.Cfg.cfgD.clients.length := by word
+    have hcl : sint.Z (W64 (k : Int)) < sint.Z v.Clients'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hcl, and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, VsrWire.Cfg.cfgD.clients[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Clients' (sint.Z (W64 (k : Int)))
+      (VsrWire.Cfg.cfgD.clients.map vr_dist.ClientAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    have ha : VsrWire.Cfg.cfgD.cfgAddrs[k]? = some mm.conf := by
+      unfold vr_dist.Deployment.cfgAddrs
+      rw [List.getElem?_append_left (by simpa using hk), List.getElem?_map, hmm]; rfl
     ihave #Hpa := (BigSepL.bigSepL_lookup (PROP := IProp GF)
       (Φ := fun _ a => addrProto (Gg := hG.goose_globalGS) a (confProto γ) ackProto) ha) $$ Hps'
-    wp_call
     wp_for
-    have hb : 0 ≤ sint.Z k ∧ sint.Z k < sint.Z cfgs.len := by
-      have : cfgAddrs.length = 12 := rfl
-      rw [this] at Hclen
-      constructor <;> word
-    rw [ite_eq_left hb]
-    wp_apply wp_load_slice_index cfgs (sint.Z k) _ dq a hb.1 $$ [$Hcfgs] as Hcfgs
-    · ipureintro; rw [show (sint.Z k).toNat = uint.nat k by word]; exact ha
     wp_method_call
     wp_auto
-    wp_apply wp_Conf_encode n h r ⟨hn, hh, hr⟩ as %bsl Hbsl
-    wp_apply wp_sendConf wp_Dial wp_Write wp_Close wp_Read γ a bsl n h r ⟨hn, hh, hr⟩
+    wp_apply wp_Conf_encode n h r hn hh hr as %bsl Hbsl
+    wp_apply wp_sendConf wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
       $$ [$Hpa $Hf $Hbsl] as %ok -
     cases ok
     · simp only [Bool.not_false]
@@ -142,16 +142,68 @@ theorem Configure.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     · simp only [Bool.not_true]
       cleanup_bool_decide
       wp_for_post
+      have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+        rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+      rw [hwk]
       iframe
-      iexists _
+      iexists (k + 1), _
       iframe
       ipureintro
-      have : uint.Z (W64 6 + W64 (n : Int)) = 6 + n := by word
-      constructor <;> word
-  · simp only [Hif, decide_false, Bool.false_eq_true, ↓reduceIte]
-    wp_auto
-    iapply HΦ
-    iexact Hcfgs
+      exact hk
+  · have hkl : k = VsrWire.Cfg.cfgD.clients.length := by word
+    subst hkl
+    -- the servers
+    ihave HI : (∃ (k : Nat) (mv : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs),
+        "i" ∷ i_ptr ↦ W64 k ∗ "s" ∷ s_ptr ↦ mv ∗
+        "%Hk" ∷ ⌜k ≤ VsrWire.Cfg.cfgD.servers.length⌝ : IProp GF)
+      $$ [i s]
+    · iexists 0, _
+      iframe
+      ipureintro
+      omega
+    wp_for HI
+    wp_if_destruct
+    · have hk : k < VsrWire.Cfg.cfgD.servers.length := by word
+      have hcl : sint.Z (W64 (k : Int)) < sint.Z v.Servers'.len := by word
+      have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+      simp only [h0, hcl, and_self, ↓reduceIte]
+      have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+      obtain ⟨mm, hmm⟩ : ∃ mm, VsrWire.Cfg.cfgD.servers[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+      wp_apply (wp_load_slice_index v.Servers' (sint.Z (W64 (k : Int)))
+        (VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+      · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+      have ha : VsrWire.Cfg.cfgD.cfgAddrs[VsrWire.Cfg.cfgD.clients.length + k]? = some mm.conf := by
+        unfold vr_dist.Deployment.cfgAddrs
+        rw [List.getElem?_append_right (by simp), List.getElem?_map]
+        simp [hmm]
+      ihave #Hpa := (BigSepL.bigSepL_lookup (PROP := IProp GF)
+        (Φ := fun _ a => addrProto (Gg := hG.goose_globalGS) a (confProto γ) ackProto) ha) $$ Hps'
+      wp_for
+      wp_method_call
+      wp_auto
+      wp_apply wp_Conf_encode n h r hn hh hr as %bsl Hbsl
+      wp_apply wp_sendConf wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
+        $$ [$Hpa $Hf $Hbsl] as %ok -
+      cases ok
+      · simp only [Bool.not_false]
+        cleanup_bool_decide
+        wp_auto
+        wp_apply time.wp_Sleep
+        wp_for_post
+        iframe
+      · simp only [Bool.not_true]
+        cleanup_bool_decide
+        wp_for_post
+        have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+          rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+        rw [hwk]
+        iframe
+        iexists (k + 1), _
+        iframe
+        ipureintro
+        exact hk
+    · iapply HΦ
+      itrivial
 
 theorem waitConf.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
@@ -159,15 +211,13 @@ theorem waitConf.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG)) :
     waitConf.spec (GF := GF) (hG := hG) := by
-  intro γ cfgs dq m hm
-  wp_start as ⟨Hcfgs, #Hps⟩
-  obtain ⟨ca, hca⟩ : ∃ ca, cfgAddrs[uint.nat m]? = some ca :=
-    ⟨_, List.getElem?_eq_getElem (by simp [cfgAddrs]; omega)⟩
+  intro γ addr hm
+  wp_start as #Hps
+  obtain ⟨i, hca⟩ := List.mem_iff_getElem?.1 hm
   ihave #Hps' := Hps
   iunfold confProtos at Hps'
   ihave #Hpa := (BigSepL.bigSepL_lookup (PROP := IProp GF)
     (Φ := fun _ a => addrProto (Gg := hG.goose_globalGS) a (confProto γ) ackProto) hca) $$ Hps'
-  ihave %Hclen := ownSlice_len $$ Hcfgs
   wp_auto
   wp_apply chan.wp_make2 (V := Conf) (W64 1) $$ [] as %ch %γch ⟨#Hch, -, Hoc⟩
   · ipureintro; decide
@@ -176,15 +226,8 @@ theorem waitConf.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
   imod future_alloc_promise (V := Conf) γf ch (confOk (G := hG.goose_globalGS) γ) [] $$ Hfut HAwait
     with ⟨Hful, HAwait⟩
   imodintro
-  have hb : 0 ≤ sint.Z m ∧ sint.Z m < sint.Z cfgs.len := by
-    have : cfgAddrs.length = 12 := rfl
-    rw [this] at Hclen
-    constructor <;> word
-  rw [ite_eq_left hb]
-  wp_apply wp_load_slice_index cfgs (sint.Z m) _ dq ca hb.1 $$ [$Hcfgs] as Hcfgs
-  · ipureintro; rw [show (sint.Z m).toNat = uint.nat m by word]; exact hca
   wp_apply wp_fork $$ [Hful]
-  · wp_apply (wp_awaitConf wp_Listen wp_Accept wp_Write wp_Close wp_Read γ γf ch ca)
+  · wp_apply (wp_awaitConf wp_Listen wp_Accept wp_Write wp_Close wp_Read γ γf ch addr)
       $$ [Hful]
     · iframe; iframe #
     itrivial

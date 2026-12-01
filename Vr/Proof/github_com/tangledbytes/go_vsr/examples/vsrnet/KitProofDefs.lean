@@ -39,15 +39,17 @@ theorem digitB_plain {b : w8} (h : DigitB b) :
   refine ⟨?_, by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
   intro hb; subst hb; simp at h1
 
-theorem chars_ok (s : GoString) (h : ∀ b ∈ s, DigitB b ∨ b = 107#8 ∨ b = 118#8) :
+theorem chars_ok (s : GoString) (h : ∀ b ∈ s, DigitB b ∨ b = 107#8 ∨ b = 118#8 ∨ b = 45#8) :
     (∀ b ∈ s, b ≠ 32) ∧ PlainStr s := by
   refine ⟨fun b hb => ?_, fun b hb => ?_⟩
-  · rcases h b hb with h | rfl | rfl
+  · rcases h b hb with h | rfl | rfl | rfl
     · exact (digitB_plain h).1
     · decide
     · decide
-  · rcases h b hb with h | rfl | rfl
+    · decide
+  · rcases h b hb with h | rfl | rfl | rfl
     · exact (digitB_plain h).2
+    · decide
     · decide
     · decide
 
@@ -63,23 +65,26 @@ theorem kin_get (d : GoString) (hd : DigitsB d ∧ d.length = 1) :
   · simp only [List.length_append, List.length_singleton, hd.2]; omega
 
 theorem kin_put (d d2 ds : GoString) (hd : DigitsB d ∧ d.length = 1)
-    (hd2 : DigitsB d2 ∧ d2.length = 1) (hds : DigitsB ds) :
-    KInOk (.put ([107#8] ++ d) ([118#8] ++ d2 ++ ds)) := by
+    (hd2 : DigitsB d2) (hds : DigitsB ds) :
+    KInOk (.put ([107#8] ++ d) ([118#8] ++ d2 ++ [45#8] ++ ds)) := by
   have hk := chars_ok ([107#8] ++ d) (by
     intro b hb
     rcases List.mem_append.1 hb with h | h
     · simp at h; exact .inr (.inl h)
     · exact .inl (hd.1.2.2 b h))
-  have hv := chars_ok ([118#8] ++ d2 ++ ds) (by
+  have hv := chars_ok ([118#8] ++ d2 ++ [45#8] ++ ds) (by
     intro b hb
     rcases List.mem_append.1 hb with h | h
     · rcases List.mem_append.1 h with h | h
-      · simp at h; exact .inr (.inr h)
-      · exact .inl (hd2.1.2.2 b h)
+      · rcases List.mem_append.1 h with h | h
+        · simp at h; exact .inr (.inr (.inl h))
+        · exact .inl (hd2.2.2 b h)
+      · simp at h; exact .inr (.inr (.inr h))
     · exact .inl (hds.2.2 b h))
   have hl := hds.2.1
+  have hl2 := hd2.2.1
   refine ⟨⟨hk, by simp, hv⟩, ?_, ?_⟩
-  · simp only [InputBounded, List.length_append, List.length_singleton, hd.2, hd2.2]; omega
+  · simp only [InputBounded, List.length_append, List.length_singleton, hd.2]; omega
   · simp only [List.length_append, List.length_singleton, hd.2]; omega
 
 theorem digitB_of (n : w64) : DigitB (W8 (uint.Z (W64 48 + n % W64 10))) := by
@@ -91,7 +96,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
-variable [bvi : go.BasicIntoValInj]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 

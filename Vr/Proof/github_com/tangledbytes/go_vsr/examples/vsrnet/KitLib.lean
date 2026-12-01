@@ -1,6 +1,5 @@
 /-
-The vr kit's small functions both machine kinds call (`kit.go`; notes/dsv-vr.md): `Addrs()` (the
-go-vsr addresses, `VsrWire.addrs`), `logger()` (`slog.New(slog.DiscardHandler)`, over its callees' specs
+vr's small functions several machine kinds call (`vsrnet.go`): `logger()` (`slog.New(slog.DiscardHandler)`, over its callees' specs
 `log.slog.New.spec` and `log.slog.DiscardHandler.load_spec`, `Spec/log/slog/Logger.lean`), and
 `kit_frameDecoderSet`: the hook is set for good, `vsrwire`'s package fact (the kit links
 `vsrwire`), and `RegisterJSON()` (jsongen's: `json.SetCodec(&json.Codec{jsonMarshal,
@@ -95,24 +94,6 @@ theorem kit_frameDecoderSet :
   ihave #Hw : isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.examples.vsrwire $$ []
   · iPkgInit
   iapply isPkgInit_access $$ Hw
-
-/-- `Addrs()` returns a new slice of every machine's go-vsr address (`VsrWire.addrs`). -/
-theorem wp_Addrs :
-    {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Addrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; sl ↦* VsrWire.addrs }} := by
-  wp_start as -
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoString) (t := go.string) VsrWire.addrs
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexact Hsl
 
 /-- `logger()` = `slog.New(slog.DiscardHandler)`: a logger. -/
 theorem wp_logger (wp_New : log.slog.New.spec (GF := GF) (hG := hG))

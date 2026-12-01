@@ -4,6 +4,7 @@ The definitions, specs and lemmas of `ClientProof.lean` that its proofs do not n
 module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.MkClientProofDefs
+public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.WellFormed
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient
 
 @[expose] public section
@@ -27,11 +28,11 @@ attribute [local instance] Perennial.github_com.tangledbytes.go_vsr.examples.vsr
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
-variable [bvi : go.BasicIntoValInj]
 variable [encoding.json.DecoderRep GF]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
@@ -44,7 +45,7 @@ def sysTok (γ : Names) (c : Nat) (a : GoString) (sys : GoInterface) : IProp GF 
   iprop(∃ n m : Nat, ⌜n ≤ m + 1⌝ ∗ sysRes γ c sys n ∗ budUsed (Gg := hG.goose_globalGS) a m)
 
 /-- `Op` meets remote's `svcOp` over `sysTok`, at an address whose budget is 24 calls. -/
-theorem Op_svcOp (wp_Op : Op.spec (GF := GF) (hG := hG)) (γ : Names) (c : Nat) (hc : c < 6)
+theorem Op_svcOp (wp_Op : Op.spec (GF := GF) (hG := hG)) (γ : Names) (c : Nat) (hc : c < VsrWire.Cfg.cfgD.nc)
     (a : GoString) (hbud : ρ.bud a = some 24) :
     isPkgInit (PROP := IProp GF) kpkg ⊢
       svcOp (RBase.svc (Gg := hG.goose_globalGS) (kvR γ.gn)) a (sysTok γ c a)
@@ -74,18 +75,22 @@ theorem Op_svcOp (wp_Op : Op.spec (GF := GF) (hG := hG)) (γ : Names) (c : Nat) 
   · ileft; iexists o; iframe; ipureintro; exact Ho
   · iright; ipureintro; exact Hv
 
-/-- `Client(c)`: client machine `c`; it never returns. Its share of the start: the configuration
-addresses' and go-vsr addresses' protocols, the ghost layer's invariants, client `c + 1`'s request
-counter, and its address serving the far side's store; and encoding/json's fresh registry
-(`codecFresh`, from the machine's boot). -/
+/-- `Client(d, c)`: client `c`'s machine, on the well-formed deployment `d` holds
+(`VsrWire.Cfg.cfgD`); it never returns. Its share of the start: the configuration addresses' and
+go-vsr addresses' protocols, the ghost layer's invariants, client `c + 1`'s request counter, and its
+serve address serving the far side's store; and encoding/json's fresh registry (`codecFresh`, from
+the machine's boot). -/
 abbrev Client.spec : Prop :=
-  ∀ (γ : Names) (c : Nat), c < 6 →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗ confProtos (G := hG.goose_globalGS) γ ∗
+  ∀ (γ : Names) (c : Nat) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment),
+  c < VsrWire.Cfg.cfgD.nc →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ vr_dist.deployRepr v VsrWire.Cfg.cfgD ∗
+      confProtos (G := hG.goose_globalGS) γ ∗
       pkg.network.netProtos γ ∗ sysInv (G := hG.goose_globalGS) γ ∗
       regInv (G := hG.goose_globalGS) γ ∗ nextReq (G := hG.goose_globalGS) γ (c + 1) 1 ∗
-      remoteAddr (Gg := hG.goose_globalGS) (kvR γ.gn) (clientAddrs.getD c []) ∗
-      ⌜ρ.bud (clientAddrs.getD c []) = some 24⌝ ∗ encoding.json.codecFresh (GF := GF) }}
-    (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Client)) (Val #(W64 (c : Int))))
+      remoteAddr (Gg := hG.goose_globalGS) (kvR γ.gn) (VsrWire.Cfg.cfgD.serveAddrs.getD c []) ∗
+      ⌜ρ.bud (VsrWire.Cfg.cfgD.serveAddrs.getD c []) = some 24⌝ ∗ encoding.json.codecFresh (GF := GF) }}
+    (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Client)) (Val #v))
+      (Val #(W64 (c : Int))))
   {{ RET #(); False }}
 
 end proof

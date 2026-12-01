@@ -42,11 +42,11 @@ attribute [local instance] Perennial.github_com.tangledbytes.go_vsr.examples.vsr
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
-variable [bvi : go.BasicIntoValInj]
 variable [encoding.json.DecoderRep GF]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
@@ -62,6 +62,7 @@ theorem Op.wp_proof
     (wp_CheckResult : pkg.client.Client.CheckResult.spec (GF := GF) (hG := hG)) :
     Op.spec (GF := GF) (hG := hG) := by
   intro γ c n sys i Ψ hc hn
+  have hnc8 : VsrWire.Cfg.cfgD.nc ≤ 8192 := VsrWire.Cfg.cfgWF.nc_le
   wp_start as ⟨Hres, HU⟩
   ihave #Hcp : isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.client $$ []
   · iPkgInit
@@ -78,10 +79,11 @@ theorem Op.wp_proof
   -- the first call's start-up sleep
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
-      x ↦ Sys.mk tcp vc (W64 (c : Int)) true gu ∗ x_ptr ↦ x))) $$ [Hx x]
+      x ↦ Sys.mk tcp vc (W64 (c : Int)) (W64 (VsrWire.Cfg.cfgD.nc : Int)) true gu ∗ x_ptr ↦ x))) $$ [Hx x]
   · cases st
     · wp_auto
-      wp_apply math.rand.wp_Intn_pos (W64 3000 + W64 6 * W64 300 + W64 1) (by decide) as %w0 -
+      wp_apply math.rand.wp_Intn_pos (W64 3000 + W64 (VsrWire.Cfg.cfgD.nc : Int) * W64 300 + W64 1)
+        (by word) as %w0 -
       wp_apply time.wp_Sleep
       iframe
       itrivial

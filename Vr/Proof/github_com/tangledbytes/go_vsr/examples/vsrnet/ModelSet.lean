@@ -489,7 +489,7 @@ end pure
 
 section dec
 variable [GooseExts] [go_gctx : GoGlobalContext] [lctx : GoLocalContext] [GoSemanticsFunctions]
-variable [sem : go.Semantics] [bvi : go.BasicIntoValInj]
+variable [sem : go.Semantics]
 variable [package_sem : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 
 /-- `Out`'s values are injective (each field is read off by a deterministic step). -/

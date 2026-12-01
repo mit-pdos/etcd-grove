@@ -70,16 +70,16 @@ theorem ghost_map_insert_list {K V : Type} [DecidableEq K] [Pos.Countable K] [Po
     iapply BigSepL.bigSepL_cons.2
     iframe
 
-theorem ghost_alloc_impl :
+theorem ghost_alloc_impl (ns nc : Nat) :
     ⊢ |={⊤}=> ∃ g : GN, sysInvI g ∗ regInvI g ∗ absOwnI g (fun _ => none) ∗ token g.size ∗
-      ([∗list] r ∈ List.range 5, repOwnI g r VsrModel.initRep) ∗
-      ([∗list] c ∈ List.range 6, nextReqI g (c + 1) 1) := by
+      ([∗list] r ∈ List.range ns, repOwnI g r VsrModel.initRep) ∗
+      ([∗list] c ∈ List.range nc, nextReqI g (c + 1) 1) := by
   imod Perennial.ghost_map_alloc_empty (K := Fact) (V := Unit) with ⟨%γf, HF⟩
   imod Perennial.ghost_map_alloc_empty (K := Nat) (V := Rep) with ⟨%γr, HR⟩
-  imod ghost_map_insert_list γr (fun _ => VsrModel.initRep) (List.range 5) List.nodup_range ∅
+  imod ghost_map_insert_list γr (fun _ => VsrModel.initRep) (List.range ns) List.nodup_range ∅
     (fun _ _ => rfl) $$ HR with ⟨%R, HR, %hR, Hreps⟩
   imod Perennial.ghost_map_alloc_empty (K := Nat) (V := Nat) with ⟨%γn, HN⟩
-  imod ghost_map_insert_list γn (fun _ => (1 : Nat)) ((List.range 6).map (· + 1))
+  imod ghost_map_insert_list γn (fun _ => (1 : Nat)) ((List.range nc).map (· + 1))
     (List.Pairwise.map (· + 1) (fun a b h hab => h (by omega)) List.nodup_range) ∅ (fun _ _ => rfl) $$ HN
     with ⟨%N, HN, -, Hnext⟩
   imod Perennial.ghost_map_alloc_empty (K := Nat × Nat) (V := RegVal) with ⟨%γm, HM⟩

@@ -139,11 +139,11 @@ instance absOwn_timeless (γ : Names) (σ : Store) : Timeless (absOwn (GF := GF)
 /-- The start: the system unsized (at `VsrModel.init 3`), the abstract state empty, each of the
 five possible replicas' states (`initRep`), each client's next request number (clients `1..6`,
 from 1), and the size token. -/
-theorem ghost_alloc :
+theorem ghost_alloc (ns nc : Nat) :
     ⊢ |={⊤}=> ∃ γ : Names, sysInv (GF := GF) γ ∗ regInv γ ∗ absOwn γ (fun _ => none) ∗ sizeTok γ ∗
-      ([∗list] r ∈ List.range 5, repOwn γ r VsrModel.initRep) ∗
-      ([∗list] c ∈ List.range 6, nextReq γ (c + 1) 1) := by
-  imod Impl.ghost_alloc_impl with ⟨%g, H⟩
+      ([∗list] r ∈ List.range ns, repOwn γ r VsrModel.initRep) ∗
+      ([∗list] c ∈ List.range nc, nextReq γ (c + 1) 1) := by
+  imod Impl.ghost_alloc_impl ns nc with ⟨%g, H⟩
   rcases g with ⟨a, b, c, d, e, z⟩
   imodintro
   iexists ⟨a, b, c, d, e, e, z⟩

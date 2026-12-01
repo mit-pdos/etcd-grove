@@ -37,11 +37,11 @@ attribute [local instance] Perennial.github_com.tangledbytes.go_vsr.examples.vsr
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
-variable [bvi : go.BasicIntoValInj]
 variable [encoding.json.DecoderRep GF]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
@@ -55,8 +55,12 @@ theorem mkClient.wp_proof (wp_NewTCP : pkg.network.NewTCP.spec (GF := GF) (hG :=
     (wp_NewReal : pkg.time.NewReal.spec (GF := GF) (hG := hG))
     (wp_clientNew : pkg.client.New.spec (GF := GF) (hG := hG)) :
     mkClient.spec (GF := GF) (hG := hG) := by
-  intro γ c sl cf hc
-  wp_start as ⟨#Hsl, #Hcf, #Hprotos, #HsysI, #HregI, Hnext, #Hkit, Hfr⟩
+  intro γ c v cf hc
+  wp_start as ⟨#Hd, #Hcf, #Hprotos, #HsysI, #HregI, Hnext, #Hkit, Hfr⟩
+  have hwf := VsrWire.Cfg.cfgWF
+  have hns : VsrWire.Cfg.cfgD.ns ≤ 255 := hwf.ns_le
+  have hns0 : 1 ≤ VsrWire.Cfg.cfgD.ns := hwf.ns_pos
+  have hnc : VsrWire.Cfg.cfgD.nc ≤ 8192 := hwf.nc_le
   ihave #Hfd := kit_frameDecoderSet $$ []
   · iPkgInit
   unfold confOk
@@ -68,40 +72,41 @@ theorem mkClient.wp_proof (wp_NewTCP : pkg.network.NewTCP.spec (GF := GF) (hG :=
   · iPkgInit
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.time $$ []
   · iPkgInit
+  ihave #Hd' := Hd
+  iunfold vr_dist.deployRepr at Hd'
+  icases Hd' with ⟨#Hs, #Hc⟩
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hlc
   wp_auto
   wp_apply wp_RegisterJSON $$ [Hfr] as #Hcs
   · iframe
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
-  have h12 : VsrWire.addrs.length = 12 := rfl
-  have hb : 0 ≤ sint.Z (W64 1 + W64 (c : Int)) ∧ sint.Z (W64 1 + W64 (c : Int)) < sint.Z sl.len := by
-    rw [h12] at Hlen
+  have hcl : c < VsrWire.Cfg.cfgD.clients.length := hc
+  have hb : 0 ≤ sint.Z (W64 (c : Int)) ∧ sint.Z (W64 (c : Int)) < sint.Z v.Clients'.len := by
     constructor <;> word
   rw [ite_eq_left hb]
-  list_elem VsrWire.addrs (1 + c) as a
-  wp_apply wp_load_slice_index sl (sint.Z (W64 1 + W64 (c : Int))) VsrWire.addrs DFrac.discard a
-    hb.1 $$ [Hsl] as -
+  obtain ⟨ca, hca⟩ : ∃ ca, VsrWire.Cfg.cfgD.clients[c]? = some ca := ⟨_, List.getElem?_eq_getElem hcl⟩
+  wp_apply wp_load_slice_index v.Clients' (sint.Z (W64 (c : Int)))
+    (VsrWire.Cfg.cfgD.clients.map vr_dist.ClientAddrs.val) DFrac.discard ca.val hb.1 $$ [] as -
   · iframe #
     ipureintro
-    rw [show (sint.Z (W64 1 + W64 (c : Int))).toNat = 1 + c by word]
-    exact Ha_lookup
-  have hma : a = meC c := by simp [meC, List.getD_eq_getElem?_getD, Ha_lookup]
-  subst hma
-  wp_apply (wp_NewTCP vsrnet.scanF (meC c) γ (List.mem_of_getElem? Ha_lookup)) as %tcp ⟨#Htcp, Hsnd⟩
+    rw [show (sint.Z (W64 (c : Int))).toNat = c by word, List.getElem?_map, hca]
+    rfl
+  have hma : ca.vsr = meC c := by
+    simp [meC, List.getD_eq_getElem?_getD, List.getElem?_map, hca]
+  rw [hma]
+  wp_apply (wp_NewTCP vsrnet.scanF (meC c) γ (meC_mem c hc)) as %tcp ⟨#Htcp, Hsnd⟩
   · iframe #
-  wp_apply (wp_replicas sl n h r Hok) as %ms #Hms
+  wp_apply (wp_replicas v VsrWire.Cfg.cfgD) $$ [] as %ms Hms
   · iframe #
   wp_apply wp_NewReal as %rl %Hrl
   wp_apply (wp_requestMs (W64 (r : Int)) (by have := Hok.2.2; word)) as %rq -
   wp_apply (wp_logger wp_New wp_Discard) as %lg #Hlg
-  have hn : n = 3 ∨ n = 5 := Hok.1
-  have hms : ∀ a ∈ subslice 7 (7 + n) VsrWire.addrs, a ∈ VsrWire.addrs := fun a ha =>
-    List.mem_of_mem_take (List.mem_of_mem_drop (by simpa [subslice] using ha))
-  have hlen : (subslice 7 (7 + n) VsrWire.addrs).length = n := by
-    rcases hn with rfl | rfl <;> rfl
-  wp_apply (wp_clientNew vsrnet.scanF _ γ DFrac.discard (subslice 7 (7 + n) VsrWire.addrs)
-    (by rw [hlen]; rcases hn with rfl | rfl <;> decide) (by rw [hlen]; rcases hn with rfl | rfl <;> decide)
-    hms Hrl) $$ [Hsnd] as %vc ⟨-, Hvc⟩
+  have hlen : VsrWire.Cfg.cfgD.members.length = VsrWire.Cfg.cfgD.ns := by
+    simp [vr_dist.Deployment.members]
+  wp_apply (wp_clientNew vsrnet.scanF _ γ (DFrac.own 1) VsrWire.Cfg.cfgD.members
+    (by rw [hlen]; omega) (by rw [hlen]; omega) (fun a ha => ha) Hrl) $$ [Hsnd Hms] as %vc ⟨-, Hvc⟩
   · iframe #
+    iframe Hms
     dsimp only
     isplitr
     · unfold pkg.network.isNet
@@ -115,6 +120,9 @@ theorem mkClient.wp_proof (wp_NewTCP : pkg.network.NewTCP.spec (GF := GF) (hG :=
   have hid : uint.nat (W64 (c : Int) + W64 1) = c + 1 := by word
   dsimp only at *
   rw [hid]
+  have hlnc : v.Clients'.len = W64 (VsrWire.Cfg.cfgD.nc : Int) := by
+    rw [show VsrWire.Cfg.cfgD.nc = VsrWire.Cfg.cfgD.clients.length from rfl]; word
+  rw [hlnc]
   iapply HΦ
   unfold sysRes
   iexists _, tcp, vc, false, false, ⟨0, none⟩, n

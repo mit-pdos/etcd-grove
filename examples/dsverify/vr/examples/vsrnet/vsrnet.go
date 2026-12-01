@@ -231,7 +231,8 @@ type Sys struct {
 // d.Clients[c].VSR, with every server as its members.
 func mkClient(d Deployment, conf Conf, c uint64) *Sys {
 	RegisterJSON()
-	tcp := network.NewTCP(d.Clients[c].VSR)
+	me := d.Clients[c]
+	tcp := network.NewTCP(me.VSR)
 	vc, err := client.New(client.Config{
 		ID:             c + 1,
 		Members:        replicas(d),
@@ -575,11 +576,12 @@ func Client(d Deployment, c uint64) {
 // numbers), and serves the orchestrator's calls at d.Clients[c].Serve with Op;
 // remote.ServeClient calls newClient once, which hands it that client. It never returns.
 func runClient(d Deployment, c uint64) {
-	sys := mkClient(d, waitConf(d.Clients[c].Conf, uint64(len(d.Servers))), c)
+	me := d.Clients[c]
+	sys := mkClient(d, waitConf(me.Conf, uint64(len(d.Servers))), c)
 	newClient := func(id int) any {
 		return sys
 	}
-	remote.ServeClient(int(c), d.Clients[c].Serve, newClient, Op, Codec(), attempt())
+	remote.ServeClient(int(c), me.Serve, newClient, Op, Codec(), attempt())
 }
 
 // Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
@@ -589,7 +591,8 @@ func Server(d Deployment, i uint64) {
 	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
 		return
 	}
-	conf := waitConf(d.Servers[i].Conf, uint64(len(d.Servers)))
+	me := d.Servers[i]
+	conf := waitConf(me.Conf, uint64(len(d.Servers)))
 	runReplica(d, conf, i)
 	for {
 		time.Sleep(10 * time.Second)
@@ -602,7 +605,8 @@ func Server(d Deployment, i uint64) {
 // the replica run, and a pause when nothing arrived).
 func runReplica(d Deployment, conf Conf, i uint64) {
 	RegisterJSON()
-	tcp := network.NewTCP(d.Servers[i].VSR)
+	me := d.Servers[i]
+	tcp := network.NewTCP(me.VSR)
 	store := vsrkv.New()
 	r, err := replica.New(replica.Config{
 		HeartbeatTimeout: heartbeatMs(conf.Heartbeat) * vsrtime.MILLISECOND,

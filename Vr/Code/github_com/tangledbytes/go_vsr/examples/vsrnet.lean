@@ -4304,7 +4304,10 @@ noncomputable def mkClient.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "conf" (App (Val (GoInstruction (GoAlloc Conf.ty))) (Var "conf"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"VSR"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ClientAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad ClientAddrs.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ClientAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c"))))))
+  (Let "me" (App (Val (GoInstruction (GoAlloc ClientAddrs.ty))) (App (Val (GoInstruction (GoZeroVal ClientAddrs.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"VSR"))) (Var "me")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.NewTCP []))) (Val #())) (Var "$a0")))
   (Let "tcp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.TCP.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.TCP.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4351,6 +4354,8 @@ noncomputable def mkClient.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.TCP.ty)))) (Pair (Var "tcp") (Var "$r0")))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ClientAddrs.ty))) (Pair (Var "me") (Var "$r0")))))))))
+  (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve RegisterJSON []))) (Val #())) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "$res0")))))))
 
@@ -4364,7 +4369,7 @@ noncomputable def mkClient.impl [GooseExts] [GoGlobalContext] : val :=
     The first operation waits a random 0 to StartMs + nc*StaggerMs before it starts (nc the deployment's
     number of clients).
 
-    go: vsrnet.go:275:6 -/
+    go: vsrnet.go:276:6 -/
 noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "in"
@@ -4526,7 +4531,7 @@ noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
 /-- lookup is k's value in p, if it has one. (The helpers read each element into a local first:
     a whole element's load, which the proofs take from the read-only slice.)
 
-    go: vsrnet.go:333:6 -/
+    go: vsrnet.go:334:6 -/
 noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "k"
@@ -4579,7 +4584,7 @@ noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- set is p with k's value v, in a new slice (states are never written).
 
-    go: vsrnet.go:344:6 -/
+    go: vsrnet.go:345:6 -/
 noncomputable def set.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "k"
@@ -4658,7 +4663,7 @@ noncomputable def set.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- has reports whether x is in p.
 
-    go: vsrnet.go:363:6 -/
+    go: vsrnet.go:364:6 -/
 noncomputable def has.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "x"
@@ -4702,7 +4707,7 @@ noncomputable def has.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- erase is p without its first x, in a new slice.
 
-    go: vsrnet.go:374:6 -/
+    go: vsrnet.go:375:6 -/
 noncomputable def erase.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "x"
@@ -4758,7 +4763,7 @@ noncomputable def erase.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- push is p with x added, in a new slice.
 
-    go: vsrnet.go:389:6 -/
+    go: vsrnet.go:390:6 -/
 noncomputable def push.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "x"
@@ -4794,7 +4799,7 @@ noncomputable def push.impl [GooseExts] [GoGlobalContext] : val :=
     changes nothing; an answered put (Done) takes effect; an answered get of K finds K's value, or V if a
     pending put of V at K takes effect first (it leaves Pend), or nothing if K has no value.
 
-    go: vsrnet.go:399:6 -/
+    go: vsrnet.go:400:6 -/
 noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "in"
@@ -4973,7 +4978,7 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- equalPairs reports whether a and b are the same list.
 
-    go: vsrnet.go:430:6 -/
+    go: vsrnet.go:431:6 -/
 noncomputable def equalPairs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -5040,7 +5045,7 @@ noncomputable def equalPairs.impl [GooseExts] [GoGlobalContext] : val :=
     Model is the key-value map with pending puts (linkv's pending-writes model of the map: puts are
     its writes), as a porcupine model. Inputs are Ins, outputs Outs.
 
-    go: vsrnet.go:451:6 -/
+    go: vsrnet.go:452:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -5129,7 +5134,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Codec is the map's codec: an input as one byte (1: put), K's length, K and V; an output as one
     byte (1: unknown), one byte (1: found) and V.
 
-    go: vsrnet.go:468:6 -/
+    go: vsrnet.go:469:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -5344,7 +5349,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- digit is n's last decimal digit.
 
-    go: vsrnet.go:514:6 -/
+    go: vsrnet.go:515:6 -/
 noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -5361,7 +5366,7 @@ noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- digits is n in decimal.
 
-    go: vsrnet.go:519:6 -/
+    go: vsrnet.go:520:6 -/
 noncomputable def digits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -5392,7 +5397,7 @@ noncomputable def digits.impl [GooseExts] [GoGlobalContext] : val :=
     "k<i>" (i < NKeys); a put's value is "v<c>-<r>" (c and r < 1000 in decimal), never empty and
     without spaces, and different for different clients.
 
-    go: vsrnet.go:529:6 -/
+    go: vsrnet.go:530:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5437,7 +5442,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- attempt is AttemptMs as a duration.
 
-    go: vsrnet.go:539:6 -/
+    go: vsrnet.go:540:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -5452,7 +5457,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- serveAddrs is the clients' serve addresses, client c's at index c (remote.Check's).
 
-    go: vsrnet.go:544:6 -/
+    go: vsrnet.go:545:6 -/
 noncomputable def serveAddrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -5489,7 +5494,7 @@ noncomputable def serveAddrs.impl [GooseExts] [GoGlobalContext] : val :=
     (WellFormed); otherwise it chooses and sends the configuration, then checks the clients'
     operations, 1 to Ops each (remote.Check panics unless porcupine accepts the history).
 
-    go: vsrnet.go:555:6 -/
+    go: vsrnet.go:556:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -5524,7 +5529,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
     once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs
     client.
 
-    go: vsrnet.go:566:6 -/
+    go: vsrnet.go:567:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -5550,15 +5555,18 @@ noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
     numbers), and serves the orchestrator's calls at d.Clients[c].Serve with Op;
     remote.ServeClient calls newClient once, which hands it that client. It never returns.
 
-    go: vsrnet.go:577:6 -/
+    go: vsrnet.go:578:6 -/
 noncomputable def runClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "c"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad ClientAddrs.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ClientAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c"))))))
+  (Let "me" (App (Val (GoInstruction (GoAlloc ClientAddrs.ty))) (App (Val (GoInstruction (GoZeroVal ClientAddrs.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"Conf"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ClientAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))))))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"Conf"))) (Var "me")))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ServerAddrs.ty)]))) (Val #())) (Var "$a0"))))
   (App (App (App (Val (GoInstruction (FuncResolve waitConf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -5581,7 +5589,7 @@ noncomputable def runClient.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"Serve"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ClientAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"Serve"))) (Var "me")))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Var "newClient"))
   (Let "$a3" (App (Val (GoInstruction (FuncResolve Op []))) (Val #()))
   (Let "$a4" (App (App (Val (GoInstruction (FuncResolve Codec []))) (Val #())) (Val #()))
@@ -5590,14 +5598,16 @@ noncomputable def runClient.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Pair (Var "newClient") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Sys.ty)))) (Pair (Var "sys") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Sys.ty)))) (Pair (Var "sys") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ClientAddrs.ty))) (Pair (Var "me") (Var "$r0"))))))))))
   (Val #()))))
 
 /-- Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
     once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
     the configuration, then runs replica i. It never returns then.
 
-    go: vsrnet.go:588:6 -/
+    go: vsrnet.go:590:6 -/
 noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -5605,7 +5615,10 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "i"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerAddrs.ty go!"Conf"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad ServerAddrs.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))))))
+  (Let "me" (App (Val (GoInstruction (GoAlloc ServerAddrs.ty))) (App (Val (GoInstruction (GoZeroVal ServerAddrs.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerAddrs.ty go!"Conf"))) (Var "me")))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ServerAddrs.ty)]))) (Val #())) (Var "$a0"))))
   (App (App (App (Val (GoInstruction (FuncResolve waitConf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -5626,6 +5639,8 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (App (Val (GoInstruction (FuncResolve runReplica []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Conf.ty))) (Pair (Var "conf") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ServerAddrs.ty))) (Pair (Var "me") (Var "$r0")))))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ServerAddrs.ty)]))) (Val #())) (Var "$a0")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))))
@@ -5640,7 +5655,7 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
     vsrkv (go-vsr's cmd/example server's event loop: the network's events submitted to the replica,
     the replica run, and a pause when nothing arrived).
 
-    go: vsrnet.go:603:6 -/
+    go: vsrnet.go:606:6 -/
 noncomputable def runReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "conf"
@@ -5650,7 +5665,10 @@ noncomputable def runReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "conf" (App (Val (GoInstruction (GoAlloc Conf.ty))) (Var "conf"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerAddrs.ty go!"VSR"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad ServerAddrs.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))))))
+  (Let "me" (App (Val (GoInstruction (GoAlloc ServerAddrs.ty))) (App (Val (GoInstruction (GoZeroVal ServerAddrs.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerAddrs.ty go!"VSR"))) (Var "me")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.NewTCP []))) (Val #())) (Var "$a0")))
   (Let "tcp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.TCP.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.TCP.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5728,6 +5746,8 @@ noncomputable def runReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.examples.vsrkv.Store.ty)))) (Pair (Var "store") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.network.TCP.ty)))) (Pair (Var "tcp") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ServerAddrs.ty))) (Pair (Var "me") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve RegisterJSON []))) (Val #())) (Val #()))))))))
   (Val #())))))

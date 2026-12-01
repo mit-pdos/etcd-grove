@@ -103,29 +103,28 @@ theorem conf_of_prefix {R : List w8} {n h r : Nat} (hl : R.length = 3)
     (hp : R <+: confBytes n h r) : R = confBytes n h r :=
   hp.eq_of_length (by simp [hl, confBytes])
 
-theorem decode_ok [GooseExts] (x y z : w8)
-    (hn : W64 (uint.Z x) = W64 3 ∨ W64 (uint.Z x) = W64 5)
+theorem decode_ok [GooseExts] (ns : w64) (x y z : w8)
+    (hn : W64 (uint.Z x) = ns)
     (hy : uint.Z (W64 (uint.Z y)) < uint.Z (W64 8)) (hz : uint.Z (W64 (uint.Z z)) < uint.Z (W64 7)) :
     (⟨W64 (uint.Z x), W64 (uint.Z y), W64 (uint.Z z)⟩ : Conf) =
         confOf (uint.nat x) (uint.nat y) (uint.nat z) ∧
-      ConfOk (uint.nat x) (uint.nat y) (uint.nat z) := by
+      ConfOk (uint.nat ns) (uint.nat x) (uint.nat y) (uint.nat z) := by
   have ex : ((uint.nat x : Nat) : Int) = uint.Z x := by word
   have ey : ((uint.nat y : Nat) : Int) = uint.Z y := by word
   have ez : ((uint.nat z : Nat) : Int) = uint.Z z := by word
   refine ⟨by simp only [confOf, ex, ey, ez], ?_⟩
   unfold ConfOk
-  refine ⟨?_, by word, by word⟩
-  rcases hn with h | h
-  · left; word
-  · right; word
+  subst hn
+  refine ⟨by word, by word, by word⟩
 
-theorem confOk_lt {n h r : Nat} (hc : ConfOk n h r) : n < 256 ∧ h < 256 ∧ r < 256 := by
+theorem confOk_lt {ns n h r : Nat} (hns : ns < 256) (hc : ConfOk ns n h r) :
+    n < 256 ∧ h < 256 ∧ r < 256 := by
   unfold ConfOk at hc; omega
 
-theorem confBytes_eq [GooseExts] {x y z : w8} {n h r : Nat} (hc : ConfOk n h r)
-    (he : [x, y, z] = confBytes n h r) :
+theorem confBytes_eq [GooseExts] {x y z : w8} {ns n h r : Nat} (hns : ns < 256)
+    (hc : ConfOk ns n h r) (he : [x, y, z] = confBytes n h r) :
     confOf (uint.nat x) (uint.nat y) (uint.nat z) = confOf n h r := by
-  obtain ⟨hn, hh, hr⟩ := confOk_lt hc
+  obtain ⟨hn, hh, hr⟩ := confOk_lt hns hc
   simp only [confBytes, List.cons.injEq, and_true] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
   have e : ∀ m : Nat, m < 256 → uint.nat (W8 (m : Int)) = m := fun m hm => by word
@@ -221,39 +220,29 @@ theorem wp_choose (ns : w64) :
     {{ (h r : Nat), RET #(confOf (uint.nat ns) h r); ⌜h < 8 ∧ r < 7⌝ }} := by
   wp_start
   wp_auto
-  wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %x1 -
-  wp_if_destruct <;>
-  · wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %x2 -
-    wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %x3 -
-    have e2 : W64 ((uint.nat (x2 % W64 8) : Nat) : Int) = x2 % W64 8 := by word
-    have e3 : W64 ((uint.nat (x3 % W64 7) : Nat) : Int) = x3 % W64 7 := by word
-    first
-    | (ihave H := HΦ $$ %5 %(uint.nat (x2 % W64 8)) %(uint.nat (x3 % W64 7))
-       unfold confOf
-       rw [e2, e3]
-       iapply H
-       ipureintro
-       refine ⟨Or.inr rfl, ?_, ?_⟩ <;> word)
-    | (ihave H := HΦ $$ %3 %(uint.nat (x2 % W64 8)) %(uint.nat (x3 % W64 7))
-       unfold confOf
-       rw [e2, e3]
-       iapply H
-       ipureintro
-       refine ⟨Or.inl rfl, ?_, ?_⟩ <;> word)
+  wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %x2 -
+  wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %x3 -
+  have e1 : W64 ((uint.nat ns : Nat) : Int) = ns := by word
+  have e2 : W64 ((uint.nat (x2 % W64 8) : Nat) : Int) = x2 % W64 8 := by word
+  have e3 : W64 ((uint.nat (x3 % W64 7) : Nat) : Int) = x3 % W64 7 := by word
+  ihave H := HΦ $$ %(uint.nat (x2 % W64 8)) %(uint.nat (x3 % W64 7))
+  unfold confOf
+  rw [e1, e2, e3]
+  iapply H
+  ipureintro
+  constructor <;> word
 
 /-- `c.encode()`: the configuration's three bytes. -/
 theorem wp_Conf_encode (n h r : Nat) (hn : n < 256) (hh : h < 8) (hr : r < 7) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (confOf n h r @!! Conf.ty @!! go!"encode")) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* confBytes n h r }} := by
-  obtain ⟨hn, hh, hr⟩ := hc
   have e : ∀ m : Nat, m < 256 → W8 (uint.Z (W64 (m : Int))) = W8 (m : Int) := by
     intro m hm
     rw [show uint.Z (W64 (m : Int)) = (m : Int) by word]
-  have hn' : n < 256 := by rcases hn with rfl | rfl <;> decide
   wp_start
   wp_auto
-  rw [e n hn', e h (by omega), e r (by omega)]
+  rw [e n hn, e h (by omega), e r (by omega)]
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.byte))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := w8) (t := go.byte) (confBytes n h r)
@@ -287,13 +276,9 @@ theorem wp_decode (sl : GoSlice) (ns : w64) (x y z : w8) (dq : DFrac) :
   wp_apply (wp_load_slice_index sl 2 [x, y, z] dq z (by decide)) $$ [Hsl] as Hsl
   · iframe; ipureintro; rfl
   all_goals repeat (first | wp_if_destruct | wp_auto)
-  rotate_left 3
-  by_cases h5 : W64 (uint.Z x) = W64 5 <;>
-    first | rw [decide_eq_true h5] | rw [decide_eq_false h5]
-  all_goals repeat (first | wp_if_destruct | wp_auto)
   all_goals (iapply HΦ; iframe; ipureintro)
   all_goals first
-    | (intro _; exact decode_ok x y z (by first | exact Or.inl ‹_› | exact Or.inr ‹_›) ‹_› ‹_›)
+    | (intro _; exact decode_ok _ x y z rfl ‹_› ‹_›)
     | (intro h; cases h)
 
 /-- The values the connection's specs and `io.ReadFull` name: `io.EOF`'s (a pointer),
@@ -478,7 +463,7 @@ theorem conf_learn (γ : Names) (cid : Nat) (x y z : w8) (cf : Conf)
   iexists n, h, r
   iframe Hf
   ipureintro
-  exact ⟨hcf.trans (confBytes_eq hok he), hok⟩
+  exact ⟨hcf.trans (confBytes_eq (Nat.lt_of_le_of_lt VsrWire.Cfg.cfgWF.ns_le (by decide)) hok he), hok⟩
 
 /-- `awaitConf(addr, ch)`: listens on `addr` (a failed `Listen` retried), accepts forever; a
 connection's three bytes (`io.ReadFull`) are a prefix of the orchestrator's `confBytes n h r`
@@ -614,7 +599,7 @@ theorem wp_awaitConf (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
   wp_auto_lc 1
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show (W64 3 - W64 0) = W64 3 from rfl]
-  wp_apply wp_decode _ x1 y1 z1 _ $$ Hb as %cf %ok ⟨Hb, %Hok⟩
+  wp_apply wp_decode _ _ x1 y1 z1 _ $$ Hb as %cf %ok ⟨Hb, %Hok⟩
   cases ok
   · wp_auto
     wp_apply wp_closeConn wp_Close tc cn true addr la ra $$ [] as %e2 -
