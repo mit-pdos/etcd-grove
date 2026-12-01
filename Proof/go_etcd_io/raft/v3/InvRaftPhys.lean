@@ -431,6 +431,27 @@ def LifeOk (s : NState) (l : List QMsg) : Prop :=
   uint.Z s.gh.sn.t0 ≤ uint.Z s.term ∧
   ((s.role = .leader ∨ s.role = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term) ∧
   (∀ m ∈ l, m.st.msg.Type' = MsgSnap → uint.Z s.gh.sn.t0 < uint.Z m.st.msg.Term')
+/-- (2026-12-01, #66 T2 phase 4b: F3) **A queued append or snapshot carries only its term's entries,
+or its destination is recorded**: a `MsgApp`'s entries, a `MsgSnap`'s snapshot of the message's term,
+or the destination's append response at that term recorded (`NGhost.ak`, which only grows). `send`
+records it (`SendOk`'s `MsgApp` clause, `SnapOut`) from the leader's F2 (`prAkW`: an unrecorded peer is
+sent only entries of the term, `maybeSendAppend`, `maybeSendSnapshot`). -/
+def MsgF3Q (s : NState) (st : MsgSt) : Prop :=
+  (st.msg.Type' = MsgApp → (∀ e ∈ st.ents, e.Term' = st.msg.Term') ∨
+     (s.gh.ak !! (st.msg.To', st.msg.Term')).isSome) ∧
+  (st.msg.Type' = MsgSnap → (∀ sv, st.snap = some sv → sv.Metadata'.Term' = st.msg.Term') ∨
+     (s.gh.ak !! (st.msg.To', st.msg.Term')).isSome)
+
+/-- (F3) The records only grow. -/
+theorem MsgF3Q.mono {s s' : NState} {st : MsgSt} (H : MsgF3Q s st)
+    (Ha : ∀ p, (s.gh.ak !! p).isSome → (s'.gh.ak !! p).isSome) : MsgF3Q s' st :=
+  ⟨fun h => (H.1 h).imp id (Ha _), fun h => (H.2 h).imp id (Ha _)⟩
+
+/-- (F3) Neither an append nor a snapshot: nothing to say. -/
+theorem MsgF3Q.of_ne {s : NState} {st : MsgSt} (h1 : st.msg.Type' ≠ MsgApp)
+    (h2 : st.msg.Type' ≠ MsgSnap) : MsgF3Q s st :=
+  ⟨fun h => absurd h h1, fun h => absurd h h2⟩
+
 /-- (antithesis parity B1, Q3) **An untyped queued message's facts**: a `MsgTimeoutNow` is the node's
 own (`sendTimeoutNow`: `From` unset, so `send` puts the node's id) at a term past `0` (a leader's,
 `SendOk`'s transfer clause); a `MsgTimeoutNow` or a stamped `MsgTransferLeader` (a follower's
@@ -446,28 +467,34 @@ def XQOk (id : w64) (s : NState) (st : MsgSt) : Prop :=
   (st.msg.Type' = MsgTimeoutNow → (s.gh.xt !! (st.msg.To', st.msg.Term')).isSome) ∧
   -- (antithesis parity B1, transfer source) a forwarded `MsgTransferLeader`'s sender the node itself
   -- (`send` puts the node's id for an unset `From`) or recorded in `NGhost.xsrc`
-  (st.msg.Type' = MsgTransferLeader → st.msg.From' = id ∨ (s.gh.xsrc !! st.msg.From').isSome)
+  (st.msg.Type' = MsgTransferLeader → st.msg.From' = id ∨ (s.gh.xsrc !! st.msg.From').isSome) ∧
+  -- (2026-12-01, #66 T2 phase 4b: F3) an append's entries, a snapshot, of its term, or its
+  -- destination recorded (`NGhost.ak`)
+  MsgF3Q s st
 
-/-- (Q3) The term raised (and (option (b)) the timeout records kept; the sender records kept). -/
+/-- (Q3) The term raised (and (option (b)) the timeout records kept; the sender records kept; (F3)
+the append records kept). -/
 theorem XQOk.mono {id : w64} {s s' : NState} {st : MsgSt} (Ht : uint.Z s.term ≤ uint.Z s'.term)
     (H : XQOk id s st)
     (Hx : ∀ p, (s.gh.xt !! p).isSome → (s'.gh.xt !! p).isSome := by
       first | exact fun _ h => h | (intro p h; simp_all))
     (Hf : ∀ f, (s.gh.xsrc !! f).isSome → (s'.gh.xsrc !! f).isSome := by
-      first | exact fun _ h => h | (intro f h; simp_all)) : XQOk id s' st :=
+      first | exact fun _ h => h | (intro f h; simp_all))
+    (Ha : ∀ p, (s.gh.ak !! p).isSome → (s'.gh.ak !! p).isSome := by
+      first | exact fun _ h => h | (intro p h; simp_all)) : XQOk id s' st :=
   ⟨H.1, fun h => ⟨(H.2.1 h).1, Int.le_trans (H.2.1 h).2 Ht⟩, fun h => Hx _ (H.2.2.1 h),
-   fun h => (H.2.2.2 h).imp (fun h => h) (Hf _)⟩
+   fun h => (H.2.2.2.1 h).imp (fun h => h) (Hf _), H.2.2.2.2.mono Ha⟩
 
-/-- (Q3) Not a transfer message: nothing to say. -/
+/-- (Q3) Not a transfer message: nothing to say but (F3) its own `MsgF3Q`. -/
 theorem XQOk.of_ne {id : w64} {s : NState} {st : MsgSt} (h1 : st.msg.Type' ≠ MsgTimeoutNow)
-    (h2 : st.msg.Type' ≠ MsgTransferLeader) : XQOk id s st :=
+    (h2 : st.msg.Type' ≠ MsgTransferLeader) (hf : MsgF3Q s st) : XQOk id s st :=
   ⟨fun h => absurd h h1, fun h => h.elim (fun h => absurd h h1) (fun h => absurd h.1 h2),
-   fun h => absurd h h1, fun h => absurd h h2⟩
+   fun h => absurd h h1, fun h => absurd h h2, hf⟩
 
 /-- (option (b)) A timeout record added (`ownRaftPhysC_xt_record`). -/
 theorem XQOk.xt_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (p : w64 × w64) :
     XQOk id { s with gh := { s.gh with xt := insert p s.gh.xt } } st := by
-  refine ⟨H.1, H.2.1, fun h => ?_, H.2.2.2⟩
+  refine ⟨H.1, H.2.1, fun h => ?_, H.2.2.2.1, H.2.2.2.2⟩
   show ((<[p := ()]> s.gh.xt) !! (st.msg.To', st.msg.Term')).isSome = true
   by_cases hp : p = (st.msg.To', st.msg.Term')
   · rw [hp, GMap.lookup_insert]; rfl
@@ -476,11 +503,20 @@ theorem XQOk.xt_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (
 /-- (antithesis parity B1, transfer source) A sender record added (`ownRaftPhysC_xsrc_record`). -/
 theorem XQOk.xsrc_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (f : w64) :
     XQOk id { s with gh := { s.gh with xsrc := insert f s.gh.xsrc } } st := by
-  refine ⟨H.1, H.2.1, H.2.2.1, fun h => (H.2.2.2 h).imp (fun h => h) (fun h' => ?_)⟩
+  refine ⟨H.1, H.2.1, H.2.2.1, fun h => (H.2.2.2.1 h).imp (fun h => h) (fun h' => ?_), H.2.2.2.2⟩
   show ((<[f := ()]> s.gh.xsrc) !! st.msg.From').isSome = true
   by_cases hp : f = st.msg.From'
   · rw [hp, GMap.lookup_insert]; rfl
   · rw [GMap.lookup_insert_ne _ _ hp]; exact h'
+
+/-- (F3) An append record added (`ownRaftPhysC_ak_record`). -/
+theorem XQOk.ak_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (p : w64 × w64) :
+    XQOk id { s with gh := { s.gh with ak := insert p s.gh.ak } } st := by
+  refine ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.mono fun k hk => ?_⟩
+  show ((<[p := ()]> s.gh.ak) !! k).isSome = true
+  by_cases hp : p = k
+  · rw [hp, GMap.lookup_insert]; rfl
+  · rw [GMap.lookup_insert_ne _ _ hp]; exact hk
 
 /-- **The queued messages' facts** (`ownRaftPhys`'s `Hxf`, at the state `s` and the queued messages
 `l`; raft-final, 2026-10-29, U7: the design's §2.2, in every cluster): every queued message has the
@@ -594,12 +630,14 @@ theorem XfOk.of_fields {id : w64} {s s' : NState} {l : List QMsg} (H : XfOk id s
     (hxs : s'.gh.xs = s.gh.xs := by first | rfl | simp_all)
     (hlt : s'.lt = s.lt := by first | rfl | simp_all)
     (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
-    (hxsrc : s'.gh.xsrc = s.gh.xsrc := by first | rfl | assumption | simp_all) : XfOk id s' l := by
+    (hxsrc : s'.gh.xsrc = s.gh.xsrc := by first | rfl | assumption | simp_all)
+    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption | simp_all) : XfOk id s' l := by
   obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩ := H
   refine ⟨H1, H2, fun m hm h1 => ?_, fun h => ?_, fun h => H5 (htr ▸ h),
     fun h => by rw [hlt]; exact H6 (hxs ▸ h),
     fun m hm => (H7 m hm).mono (by rw [ht]; exact Int.le_refl _) (fun _ h => by rw [hxt]; exact h)
-      (fun _ h => by rw [hxsrc]; exact h), ?_, fun h => ?_, fun m hm h => ?_⟩
+      (fun _ h => by rw [hxsrc]; exact h) (fun _ h => by rw [hak]; exact h), ?_, fun h => ?_,
+    fun m hm h => ?_⟩
   · rw [hx]; exact H3 m hm h1
   · rw [ht]; rw [hr] at h; exact H4 h
   · rw [ht, ht0]; exact H8
@@ -645,6 +683,11 @@ theorem XfOk.xw_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l)
 theorem XfOk.xt_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (p : w64 × w64) :
     XfOk id { s with gh := { s.gh with xt := insert p s.gh.xt } } l :=
   ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).xt_insert p, H.life⟩
+
+/-- (F3) An append record added (`ownRaftPhysC_ak_record`). -/
+theorem XfOk.ak_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (p : w64 × w64) :
+    XfOk id { s with gh := { s.gh with ak := insert p s.gh.ak } } l :=
+  ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).ak_insert p, H.life⟩
 
 /-- (antithesis parity B1, transfer source) A sender record added (`ownRaftPhysC_xsrc_record`). -/
 theorem XfOk.xsrc_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (f : w64) :
@@ -2258,7 +2301,7 @@ theorem ownRaftPhysC_ak_record (r : Loc) (id : w64) (s : NState) (p : w64 × w64
     msgsAA lok
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out Hgh_unst
-    Hvoter Hprok Hnsl Hxf Hlq Hhld
+    Hvoter Hprok Hnsl (Hxf.ak_insert p) Hlq Hhld
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- (antithesis parity B1, transfer source) **A sender record added** (a ghost step, `NGhost.xsrc`):

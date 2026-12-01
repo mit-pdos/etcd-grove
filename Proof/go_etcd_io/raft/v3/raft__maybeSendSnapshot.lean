@@ -101,7 +101,7 @@ theorem raft.maybeSendSnapshot.wp_proof
     raft.maybeSendSnapshot.spec (GF := GF) (hG := hG) := by
   -- (Q8 stage 1, slice 5) `send`'s untraced instance (`TracedUntraced.lean`)
   have wp_raft_send := raft.send.untraced wp_raft_send
-  intro c r id s to pr Hto Hprto Hns Htz Hlt0 Htr
+  intro c r id s to pr Hto Hprto Hlead Hsf Hns Htz Hlt0 Htr
   wp_start as H
   iNamed H
   icases Hnext with ⟨%n, %Hnx, #Hn⟩
@@ -129,6 +129,17 @@ theorem raft.maybeSendSnapshot.wp_proof
     ipureintro; exact Habs
   ihave Htrk := Htrkback $$ Hpr
   ihave Hphys := Hback $$ %tv Htrkf Htrk
+  -- (2026-12-01, #66 T2 phase 4b: F3) the peer's floor `cf` (`prAkW`), raised to `n`: `raftLog.snapshot`
+  -- at it gives a snapshot at or past the floor, of the term unless the peer is recorded
+  icases ownRaftPhysC_hld c r id s $$ Hphys with ⟨%Hhl, Hphys⟩
+  icases ownRaftPhysC_f2 c r id s $$ Hphys with ⟨#Hf2, Hphys⟩
+  ihave #Hv := prAkW_lookup s to pp ⟨Hlead, Hsf, Hpl, by rw [Hhl Hlead Hsf]; exact Hto⟩ $$ Hf2
+  iunfold prAkV at Hv
+  icases Hv with ⟨%cf, #Hcf, %Hpk⟩
+  ihave #Hcn : storPast (GF := GF) s.logst.storage (max cf n) $$ []
+  · by_cases hle : cf ≤ n
+    · rw [Int.max_eq_right hle]; iexact Hn
+    · rw [Int.max_eq_left (by omega)]; iexact Hcf
   -- nothing below writes a `Progress` until `BecomeSnapshot`
   ihave Hphys : ownRaftPhysCV (GF := GF) c c.voters r id { s with prvals := s.prvals } $$ [Hphys]
   · iapply ownRaftPhysC_eq c r id _ _ (by cases s; rfl) $$ Hphys
@@ -142,12 +153,11 @@ theorem raft.maybeSendSnapshot.wp_proof
     exact ⟨fun _ h => (nomatch h), rfl⟩
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
-  wp_apply wp_raftLog_snapshot _ _ _ 0 $$ [$Hlog $ErrSnapUnavail $Hcompact] as %snap %err ⟨Hlog, Herr⟩
-  · iapply storPast_zero
+  wp_apply wp_raftLog_snapshot _ _ _ (max cf n) $$ [$Hlog $ErrSnapUnavail $Hcompact $Hcn] as %snap %err ⟨Hlog, Herr⟩
   -- (stage R8a) the commit index is within the log: `BecomeSnapshot`'s index is at most it
   icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcmb, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
-  icases Herr with (%Herr | ⟨%Herr, %sv, Hsnap, ⟨%Hnz, -⟩, Hsrcs⟩)
+  icases Herr with (%Herr | ⟨%Herr, %sv, Hsnap, ⟨%Hnz, %Hkidx⟩, Hsrcs⟩)
   · -- `ErrSnapshotTemporarilyUnavailable`: log and return `false`. The
     -- `panic(err)` that follows the inner `if` is never reached.
     subst Herr
@@ -262,12 +272,31 @@ theorem raft.maybeSendSnapshot.wp_proof
     ihave Hm := msgOwnZ_of_uf s.gh.sn.sz «$a0_ptr» (DFrac.own 1) ⟨mm, [], some sv, [], []⟩
       ⟨rfl, fun _ h => absurd rfl h⟩ $$ [Hm Hpb]
     · iframe Hm Hpb
+    -- (F3) the snapshot's term the node's, unless the peer is recorded: its index is at or past the
+    -- raised floor (`cutFloor`), from which the log's terms are the node's (the peer's F2)
+    have Hf3 : sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (to, s.term)).isSome := by
+      rcases Hpk with h | h
+      · exact .inr h
+      · left
+        have hR := (plogTermAt_some_range _ _ _ _ Hsterm).1
+        have h1 := cutFloor_mono (ls := s.logst) (Int.le_max_left cf n)
+        have h2 := cutFloor_mono (ls := s.logst) (Int.le_max_right cf n)
+        have h3 := Hnx pp Hpl
+        have hT : TermFromL s.logst s.term (cutFloor (max cf n) s.logst) := h.1.mono (by omega)
+        refine hT _ _ ?_ Hsterm
+        unfold cutFloor
+        split
+        · exact hR
+        · rename_i hs
+          rcases Hkidx with hk | hk
+          · omega
+          · exact absurd hk hs
     have Hok : SendOk id { s with prvals := <[to := progressBecomeSnapshot pp sv.Metadata'.Index']> s.prvals }
         mm [] [] [absSnapFrom mm id s.term sv sv.Metadata'.ConfState'.lists] :=
       Or.inr (Or.inr (Or.inl (Or.inl ⟨rfl, rfl, rfl, rfl, Hto, Hns, Htz, Hlt0⟩)))
     wp_apply wp_raft_send c r id _ «$a0_ptr» mm [] (some sv) [] []
         [absSnapFrom mm id s.term sv sv.Metadata'.ConfState'.lists] (Or.inl rfl) Hok
-        (fun _ => ⟨sv, rfl, rfl⟩) (fun h => absurd h (by simp [mm, MsgApp])) rfl (by tr_none) $$ [$Hphys $Hm] as Hphys
+        (fun _ => ⟨sv, rfl, rfl, Hf3⟩) (fun h => absurd h (by simp [mm, MsgApp])) rfl (by tr_none) $$ [$Hphys $Hm] as Hphys
     · -- (D22 S-b′3) the snapshot's certificate, from `raftLog.snapshot`
       iapply Hcert
     iapply HΦ $$ %true %([absSnapFrom mm id s.term sv sv.Metadata'.ConfState'.lists] : List Msg)

@@ -1581,6 +1581,29 @@ theorem PrAkC.termFrom {c : Int} {s : NState} {p : Progress} (H : PrAkC c s p)
     (h : cutFloor c s.logst ≤ uint.Z p.next) : TermFromL s.logst s.term (uint.Z p.next) :=
   H.1.mono (by omega)
 
+/-- (2026-12-01, #66 T2 phase 4b: F3) **The entries sent are of the term**: a prefix of a well-formed
+log's entries from `i` on (`raftLog.entries(i)`), where the log's terms from `i` on are `T`, has every
+entry of `T`. -/
+theorem TermFromL.prefix_terms {ls : LogState} {T i : w64} {es : List EntryM}
+    (Hwf : PlogWf ls.prev (ls.sents ++ ls.uents)) (H : TermFromL ls T (uint.Z i))
+    (Hpre : es <+: plogFrom ls.prev (ls.sents ++ ls.uents) i) : ∀ e ∈ es, e.Term' = T := by
+  intro e he
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 he
+  obtain ⟨t, ht⟩ := Hpre
+  have h1 : (plogFrom ls.prev (ls.sents ++ ls.uents) i)[k]? = some e := by
+    rw [← ht, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hk).1]; exact hk
+  unfold plogFrom at h1
+  rw [List.getElem?_drop] at h1
+  have hidx := Hwf _ _ h1
+  have hn := Int.self_le_toNat (uint.Z i - uint.Z ls.prev.index' - 1)
+  push_cast at hidx
+  apply H e.Index' e.Term' (by omega)
+  unfold plogTermAt
+  rw [if_neg (by omega), if_neg (by omega)]
+  rw [show (uint.Z e.Index' - uint.Z ls.prev.index' - 1).toNat =
+    (uint.Z i - uint.Z ls.prev.index' - 1).toNat + k by omega, h1]
+  rfl
+
 /-- Every tracked peer of a leader is within its log (vacuous for a non-leader: a follower's log
 may shrink, and `reset` re-initializes the progress on winning). A pure conjunct of `ownRaftPhys`
 (`InvRaftPhys.lean`). (2026-12-01, T2 (A): F2 is `ownRaftPhys`'s `prAkW`, with its storage-backed

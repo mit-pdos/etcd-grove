@@ -48,6 +48,9 @@ abbrev raft.bcastAppend.spec : Prop :=
   ∀ {nc : Bool} (c : CfgM) (r : Loc) (id : w64) (s : NState) (G : List Msg → IProp GF),
   -- (2026-10-16, stage R8a) a leader's, as `maybeSendAppend`
   s.role = .leader →
+  -- (2026-12-01, #66 T2 phase 4b: F3) and stepping as one (`NStateWf`: not inside a `become*`'s
+  -- window between storing `r.step` and `r.state`), so that a peer's F2 (`prAkW`) is known
+  s.stepfn = stepFuncOf .leader →
   -- (2026-10-29, stage U7) the term past `0` that `send` stamps (`SentMsgShape`)
   s.term ≠ W64 0 →
   -- (2026-11-10, slice 14) the caller's resource indexed by the outbox (`maybeSendAppend`'s)
