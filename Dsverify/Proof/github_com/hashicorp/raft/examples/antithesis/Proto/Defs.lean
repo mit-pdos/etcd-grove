@@ -662,6 +662,10 @@ structure AntNames where
   /-- (#68 H2b, helper fc) node `i`'s deposit slot (`depSlot`, in the σ link `lkC`): the write windows' quarters of
   raft's pending-write record deposited with the client (a ghost map of receipts `antWb`, keys fresh). -/
   dep : SID → GName
+  /-- (#68 H2b, helper fd) node `i`'s tie (`dghostVar`, `Option GName`): unset at the draw, set once (persistent) by
+  the per-raft-context step to the name of raft's pending-write record `rc.dur.pw` (the hook `tie`), so that the σ link
+  `lkC` knows the deposits and the parked halves are of that record. -/
+  tie : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:

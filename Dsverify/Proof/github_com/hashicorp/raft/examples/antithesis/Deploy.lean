@@ -137,7 +137,8 @@ role `follower` reported, no request in flight, (helper lw) and the per-raft-con
 fa) its half of the FSM position at `0` (the other half is the traced FSM's, `srvPiece`). -/
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
-      monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 -∗
+      monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 ∗
+      dghostVar (N.γ.tie i) (DFrac.own 1) (none : Option GName) -∗
     ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i none) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
       ch.elect.ready i)
 
@@ -302,11 +303,11 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
   iintro ⟨Hpkg, Hini⟩
   unfold antSrvPkg
-  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap⟩
+  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap, Htie⟩
   ihave ⟨Hap1, Hap2⟩ := (ghostVar_split_half (N.γ.app (sidOf (W64 (j : Int)))) 1 (0 : Nat)).1 $$ Hap
   unfold chInit
-  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1]
-  · iframe Hv Hs Ha Hbt; unfold appH; iexact Hap1
+  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1 Htie]
+  · iframe Hv Hs Ha Hbt Htie; unfold appH; iexact Hap1
   ihave Hap2 : appH N.γ (sidOf (W64 (j : Int))) 0 $$ [Hap2]
   · unfold appH; iexact Hap2
   unfold srvPiece
