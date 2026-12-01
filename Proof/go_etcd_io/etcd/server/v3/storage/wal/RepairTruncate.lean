@@ -40,25 +40,39 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
   iintro %Φ ⟨#Harea, Hw⟩ HΦ
   unfold walTailPO
   icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnz, hpv⟩, hsz62, hfd⟩ := hp
+  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnz, hpv, hTk⟩, hsz62, hfd⟩ := hp
   have hwr : tg ≤ m.size := by omega
   have hT : (W64 (tg : Int)).toNat = tg := by word
   have hI : 0 ≤ (W64 (tg : Int)).toInt := by word
+  icases walLentTokB_open dir γ k true $$ Hk with ⟨%bt, Hk⟩
+  ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
+  · unfold tailVar; iexact Hv
+  unfold WalFs.walAreaOk
+  icases Harea with ⟨#Hinv, #Hos, -⟩
+  -- the token's bit set, the bytes below `tg` are torn (an invariant opening, no step; §34.2 item 6)
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod walInv_open walCodec Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨Hbi, Hnc, Hcl⟩
+  icases Hbi with ⟨%s, Hbi⟩
+  icases walInvBody_tornB Mr R jr r s dir γ k bt H md cuts o0 i m bs hlen $$ Hbi Hk Hv Hm Hb with
+    ⟨%hTA, Hbi, Hk, Hv, Hm, Hb⟩
+  imod Hcl $$ [Hbi]
+  · iexists s; iexact Hbi
+  imodintro
+  iframe Hnc
   icases (osBytes_takeDrop i _ bs tg (by omega)).1 $$ Hb with ⟨Hbt, Hbd⟩
   have hnz' : tg = o0 ∨ ∃ b x, o0 ≤ b ∧ b < tg ∧ (bs.take tg)[b]? = some x ∧ x.1 ≠ 0 := by
     rcases hnz with h | ⟨b, x, h1, h2, h3, h4⟩
     · exact .inl h
     · exact .inr ⟨b, x, h1, h2, by rw [List.getElem?_take, if_pos h2]; exact h3, h4⟩
-  icases osBytes_repNZ i (bs.take tg) o0 tg (by simp only [List.length_take]; omega) hnz' $$ Hbt with
-    ⟨%nz, HNZ, Hrest⟩
-  unfold WalFs.walAreaOk
-  icases Harea with ⟨#Hinv, #Hos, -⟩
-  ihave #Hsup : os.truncSup (repTie (W := W) dir γ k H md cuts o0 i tg nz) i
+  have hTie : RepTieP Mr bt H md cuts o0 tg (bs.take tg) :=
+    ⟨by simp only [List.length_take]; omega, hnz', fun h => hTk (by rw [hS]; exact hTA h)⟩
+  ihave #Hsup : os.truncSup (repTie (W := W) Mr dir γ k bt H md cuts o0 i tg (bs.take tg)) i
       (W64 (tg : Int)).toNat (RepP o0 tg m.size) $$ []
   · rw [hT]
-    iapply walTail_truncSupR Mr R jr r dir γ k H md cuts o0 i tg m.size nz hS hle hwr $$ Hinv
-  ihave HK : repTie (W := W) dir γ k H md cuts o0 i tg nz $$ [Hk Hv HNZ]
-  · unfold repTie; rw [walTailKeyL_some]; unfold tailVar; iframe
+    iapply walTail_truncSupR Mr R jr r dir γ k bt H md cuts o0 i tg m.size (bs.take tg) hS hle hwr $$ Hinv
+  ihave HK : repTie (W := W) Mr dir γ k bt H md cuts o0 i tg (bs.take tg) $$ [Hk Hv Hbt]
+  · unfold repTie; iframe; ipureintro; exact hTie
   ihave Hbd : osBytes i (min m.size (W64 (tg : Int)).toNat)
       (DFrac.own (1 : Qp).half) (bs.drop tg) $$ [Hbd]
   · rw [hT, Nat.min_eq_right hwr]; iexact Hbd
@@ -77,9 +91,8 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
     unfold os.ftDoneH
     icases Hd with ⟨-, ⟨%tc, %rz, %htc, Hm'⟩, -⟩
     unfold repTie
-    icases HK with ⟨Hk, Hv, HNZ⟩
-    ihave Hbt := Hrest $$ HNZ
-    rw [walTailKeyL_some]
+    icases HK with ⟨Hk, Hv, Hbt, -⟩
+    ihave Hk := walLentTokB_close dir γ k true bt $$ Hk
     iframe Hof Hoff Hk
     isplitl [Hfd Hlkt]
     · iexists rd, lo, lk; iframe

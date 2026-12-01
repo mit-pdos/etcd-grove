@@ -472,10 +472,10 @@ theorem vseOut_pend (U : WalUnmarshal) (M : WalMarshal) (ds : List (w64 × List 
   rw [hc, vseHs_append, hh]
 
 /-- **`validSnapshotEntries`' result on what its reader reads from every named segment** (the WAL's
-static relation at the pin, its tail idle): `walValidSnaps` of the history from the read position. -/
+static relation at the pin, its tail idle and not torn): `walValidSnaps` of the history from the read position. -/
 theorem vseOut_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) :
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hnt : ¬ TailTorn C Mr d lay) :
     vseOut U ((walDecodeFiles C (lay.segs.map segImg) 0#32).recs.map (fun r => (r.typ, r.data))) =
       walValidSnaps (histM d) d.cut := by
   have hne : lay.segs ≠ [] := hab.nonempty
@@ -483,7 +483,7 @@ theorem vseOut_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnma
   obtain ⟨hcp, hlt, hfl⟩ := hab.cuts
   obtain ⟨hcut, -⟩ := hab.cut
   have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr 0 hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_nt hC hab hex hwr 0 hkk hnt
   rw [List.drop_zero, Nat.add_zero] at hrun
   rw [hrun, List.map_append, chainRecs_map]
   unfold pendDs

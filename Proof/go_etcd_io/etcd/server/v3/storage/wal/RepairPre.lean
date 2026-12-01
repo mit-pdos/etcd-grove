@@ -55,14 +55,14 @@ theorem repairFile_unique {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs rs' : Li
         exfalso
         rw [List.append_nil] at h1
         subst h1
-        exact hf.stop _ _ _ (repairAt_next hC hf' h2)
+        exact hf'.typ y' (by rw [h2]; simp) (hf.stop _ _ _ (repairAt_next hC hf' h2))
     | cons y t =>
       cases ys' with
       | nil =>
         exfalso
         rw [List.append_nil] at h2
         subst h2
-        exact hf'.stop _ _ _ (repairAt_next hC hf h1)
+        exact hf.typ y (by rw [h1]; simp) (hf'.stop _ _ _ (repairAt_next hC hf h1))
       | cons y' t' =>
         have e1 := repairAt_next hC hf h1
         have e2 := repairAt_next hC hf' h2

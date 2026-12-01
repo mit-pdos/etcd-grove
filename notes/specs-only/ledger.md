@@ -650,6 +650,37 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved as an internal spec change by worker 3ed02d4d under coordinator-E's approval of options 1+2
   (#50 7258221404/7258317491). Untrusted; no axiom, `sorry` or top-level statement changes.
 
+## 2026-11-30: `ValidSnapshotEntries` may return a torn `Save`'s snapshots; `ReadAll` fails on a torn incarnation (W1 bytes 8-9)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean` (`wal.ValidSnapshotEntries.spec`'s
+  post), `validSnapshotEntries.lean` (`wal.validSnapshotEntries.spec`'s post, alike), `WAL__ReadAll.lean`
+  (`WAL.ReadAll.spec`'s atomic precondition); internally `FilesAt.lean`'s `filesAt_fail` (§28 option (A)).
+- **Defect.** W1 (trusted) claimed a frame's bytes 8-9 (the record's `Type`) as of one moment; the CRC evidence
+  does not cover them. Without that claim a crash can leave a record of type 0 (byte 8 intended, byte 9 the zero
+  under an unsynced frame) with intact CRC and `Data`, which the decoder accepts. Go's `validSnapshotEntries` has no
+  `default` arm and reads on past it: a torn `Save`'s state record can then keep a snapshot that `walValidSnaps` of
+  the history excludes (the `Save` is lost in `d.H`), so VSE's post is false; `ReadAll` fails at it (`default`:
+  "unexpected block type"), and `Repair` truncates after it, so the next `ReadAll` fails again.
+- **Evidence.** `notes/axiom-review/w1-typebytes-design.md` §1, §3 (the reachable case, read at `fc5c79be4`), §12.
+- **Change.** VSE's success post gains the alternative `WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L` (the
+  incarnation is torn, the list is any list of snapshot objects); `ReadAll`'s atomic precondition takes
+  `⌜some s = walNewestPair …⌝ ∨ WalFs.walTornI dir i` in place of the first conjunct, post unchanged.
+  `filesAt_fail` concludes the `Type`-0 head instead of the end. The invariant: `Tc = ∅` becomes `TornOk`, the tail's
+  stop `PendStopW`. Only client outside the package: WalTester's `restartRead` (its `TopLevelRobustness` statement
+  unchanged). Neither spec is trusted, exported or top-level.
+- **Decision.** Approved by etcd-grove-03, 2026-11-30 (design §15, with `RestEnc` inside `PendStopW` and
+  `TailMetaRT` for `ZeroToEnd.specWalTail`'s premise; stage 5 owes `RestEnc` at the crash). Internal specs; no axiom,
+  `sorry`, trusted text or top-level statement changes.
+- **Amendment (2026-12-01, W1T-32/33, design §38.2).** `validSnapshotEntries.lean`'s spec is not alike: its
+  `specPinned` has no `o`, no `ic` and no commit (the update is committed and the segments pinned once, before the
+  retry loop, in `walInv_openAll`), so the change above does not apply to it. Its post's last disjunct instead.
+  Before: `(⌜err ≠ nil⌝ ∗ wal.vseErrIs err) ∨ (⌜err = nil⌝ ∗ ∃ ps, sl ↦*□ ps ∗ walSnapsAt ps (walValidSnaps
+  (d.H.map WalOpG.toM) d.cut))`. After: the same with `walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+  ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L` in place of its `walSnapsAt ps (walValidSnaps …)`. The
+  insertion into `Tc` moves to `walInv_openAll`'s pinned arm (internal: `⌜¬ TailTorn …⌝ ∨ walTornI dir ic`), and
+  `ValidSnapshotEntries`' proof combines the two into the change above exactly; the other two spec texts as above.
+  Decision: approved by etcd-grove-03, 2026-12-01 (design §38.2's recommendation).
+
 ## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
 
 

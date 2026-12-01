@@ -374,10 +374,10 @@ theorem segsAll_sep_delete (Φ : SegG → IProp GF) (Ls : GMap GoString WalLay) 
 /-- **The tails with the discarded WAL removed** (S): with no tail registered (the free lock token's
 `walTailsFrag ∅`) every WAL is idle, so its record goes with its layout; nothing is lent either. -/
 theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
-    (Ls : GMap GoString WalLay) (F : GMap Ino SegFl) (dir : GoString) :
-    ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walTailsFrag (W := W) ∅ Lk -∗
+    (Ls : GMap GoString WalLay) (F : GMap Ino SegFl) (dir : GoString) (P : GoString → Prop) (hP : ¬ P dir) :
+    ⊢ walTailsResP (W := W) C Mr s Ls F P -∗ walTailsFrag (W := W) ∅ Lk -∗
       walTailsRes (W := W) C Mr (discS s dir) (GMap.delete dir Ls) F ∗ walTailsFrag (W := W) ∅ Lk := by
-  unfold walTailsRes
+  unfold walTailsResP walTailsRes
   letI := walAllG (W := W)
   iintro ⟨%T, Ha, %Ho, %Hi, -, HL⟩ Hf
   icases walTails_agree (W := W) T ∅ $$ Ha Hf with %hT
@@ -400,7 +400,7 @@ theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMar
   isplitr
   · iapply BigSepM.bigSepM_empty.2; itrivial
   unfold walLentRes
-  icases HL with ⟨%M, Hla, %HZ, %HI, Hm⟩
+  icases HL with ⟨%M, Hla, %HZ, %HI, Htr, Hm⟩
   iexists M
   iframe Hla
   isplitr
@@ -414,6 +414,11 @@ theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMar
     · subst e; rw [GMap.lookup_delete_eq] at hla; cases hla
     · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hla
       exact HI k la hk hla
+  isplitl [Htr]
+  · iapply walTornRes_change _ _ _ _ _ (fun Tc hr ht => ⟨hr, fun d hd => by
+      obtain ⟨hp, h⟩ := ht d hd
+      have e : d ≠ dir := by rintro rfl; exact hP hp
+      exact tornIn_of_eq (discS_wal_ne e) (GMap.lookup_delete_ne _ (Ne.symm e)) h⟩) $$ Htr
   iapply BigSepM.bigSepM_mono_of_forall _ $$ Hm
   intro k x
   iintro ⟨%h, Hk⟩

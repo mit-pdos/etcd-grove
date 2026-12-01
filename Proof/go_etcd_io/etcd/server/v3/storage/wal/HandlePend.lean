@@ -35,6 +35,13 @@ nor `PastZ` (nothing but zeros known past `hi`), which the fdatasync after `Zero
 def TailMetaR (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
   bs.length = m.size ∧ m.maps = ∅ ∧ m.lo = m.size ∧ m.hi = m.size
 
+/-- **`TailMetaR`, and the tail is not torn at its write position** (W1 Type bytes §15.4,
+`ZeroToEnd.specWalTail`'s pre): the reader, from the write position `o0` at the chain value `c`,
+accepts no record of type 0 (`ReadAll` read the tail and its loop, which errs on a `Type`-0 record,
+succeeded). -/
+def TailMetaRT [GooseExts] (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
+  TailMetaR m bs ∧ ¬ TornAt walCodec (bs.map (·.1)) o0 c
+
 /-- **The tail after `ZeroToEnd`** (until the fdatasync after it): all its bytes, no mappings, and the
 page cache known zero from the size to the end of its page (`ZeroToEnd.specAu`'s `pageEnd m.size ≤ m'.cz`),
 which is what the fdatasync needs for `TailZ` of the synced `OsMeta` (`TailZ.synced_of`; `PastZ` of a synced
@@ -57,27 +64,27 @@ theorem TailMetaW.tailMetaZ {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW 
 
 /-- **The tail after a failed `ZeroToEnd`** (W4c U5, fifth session; `ZeroToEnd.specWalTail`'s error arm):
 all its bytes, no mappings, at least `o0` long, and the reader, from `o0` at the chain value `c`, accepts
-a run of entry records, then nothing (`PendStop`: nothing changed or a truncate announced that did not
+a run of entry records, then nothing or a record of type 0 (`PendStopW`, W1 Type bytes §15.5: nothing changed or a truncate announced that did not
 land, the values `ReadAll`'s reader stopped on; or the truncate landed: no bytes past `o0`, or the
 growth's zeros). Until P6 item 2 the length word at `o0` zero, which a torn `Save`'s pending run does not
 have. Whether a resize window is open is not known. -/
 def TailMetaE [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
-  bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStop walCodec Mr (bs.map (·.1)) o0 c
+  bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
 
 /-- `bs.take o0 ++ ys` read from `o0` is `ys`, and the values of `ys` are those of `bs` from `o0` on, or
-all zero: the reader's stop on `bs` at `o0` is kept (`pendStop_congr`, `pendStop_zeroWord`). -/
-theorem pendStop_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} (bs ys : List Fs.ByteG) (o0 : Nat)
+all zero: the reader's stop on `bs` at `o0` is kept (`pendStopW_congr`, `pendStopW_zeroWord`). -/
+theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} (bs ys : List Fs.ByteG) (o0 : Nat)
     (ho : o0 ≤ bs.length)
     (hv : ys.map Prod.fst = (bs.drop o0).map Prod.fst ∨ ∀ y ∈ ys, y.1 = 0)
-    (h : PendStop walCodec Mr (bs.map (·.1)) o0 c) :
-    PendStop walCodec Mr ((bs.take o0 ++ ys).map (·.1)) o0 c := by
+    (h : PendStopW walCodec Mr (bs.map (·.1)) o0 c) :
+    PendStopW walCodec Mr ((bs.take o0 ++ ys).map (·.1)) o0 c := by
   have hd : ((bs.take o0 ++ ys).map (·.1)).drop o0 = ys.map Prod.fst := by
     rw [List.map_append, List.drop_append_of_le_length (by simp; omega)]
     simp [ho]
   rcases hv with hv | hv
-  · refine pendStop_congr ?_ (by simp; omega) (by simp; omega) h
+  · refine pendStopW_congr ?_ (by simp; omega) (by simp; omega) h
     rw [hd, hv, List.map_drop]
-  · apply pendStop_zeroWord
+  · apply pendStopW_zeroWord
     intro j _
     have e := congrArg (fun l => l.getD j 0) hd
     simp only [List.getD_eq_getElem?_getD, List.getElem?_drop] at e

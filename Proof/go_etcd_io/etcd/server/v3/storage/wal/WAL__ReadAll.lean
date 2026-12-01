@@ -361,6 +361,30 @@ theorem readAll_success1 {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr) {d1
   · rw [hle.1, hle.2.2.2.1]; exact (walReadAllOk_histN _ _ _ _).1 h1
   · rw [h2, hle.2.2.2.2.1]
 
+/-- **A read with no record of type 0 is not of a torn layout** (W1 Type bytes, design §2.5): the reader's
+records from segment `kk` are the history's, the pending run and `Y` headed by type 0 (`walReadFiles_running_end`);
+none of type 0 gives `Y = []`, so the last segment is not torn at `wr = z0`, against `TornHandle`. So the
+client's premise `P` holds. -/
+theorem readAll_pre_of_ne0 {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents} {kk : Nat} {P : Prop}
+    (hab : WalAbsD walCodec Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream walCodec Mr d lay.cuts lay.cuts.length).length) (hkk : kk < lay.segs.length)
+    (h0 : ∀ y ∈ (walDecodeFiles walCodec ((lay.segs.drop kk).map segImg) 0#32).recs, y.typ ≠ 0#64)
+    (hsn : P ∨ (TailTorn walCodec Mr d lay ∧ TornHandle walCodec Mr d lay)) : P := by
+  rcases hsn with h | ⟨ht, hth⟩
+  · exact h
+  exfalso
+  obtain ⟨es, -, Y, hY0, hrecs, -, hYnt, -⟩ := walReadFiles_running_end walCodec_ok hab hex hwr kk hkk
+  cases Y with
+  | cons y Y' => exact h0 y (by rw [hrecs]; simp) (hY0 y rfl)
+  | nil =>
+    obtain ⟨g, hg⟩ : ∃ g, lay.segs.getLast? = some g := by
+      cases h : lay.segs.getLast? with
+      | none => exact absurd (List.getLast?_eq_none_iff.1 h) hab.nonempty
+      | some g => exact ⟨g, rfl⟩
+    have h2 := hth g hg
+    rw [ht.1, ← hwr] at h2
+    exact hYnt rfl g hg h2
+
 set_option maxHeartbeats 2000000 in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] [syscall.Assumptions]
@@ -459,20 +483,20 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   have hnmp : nmp = nm := Fs.child_inj (hdp.symm.trans (inArea_child hin))
   subst nmp
   imod walInv_readCommitReg walCodec Mr R jr rt w dir s j X hj gs glr
-      (decFiles_names hfl (fun k F g h1 h2 => (hfk k F g h1 h2).2.1)) hgdrop hgsz hglr _ Q ic
+      (decFiles_names hfl (fun k F g h1 h2 => (hfk k F g h1 h2).2.1)) hgdrop hgsz hglr _ _ Q ic
       (fun dc' d' lay' kk' hp' hle' hab' hdrop' => by
         have h1 := absD_segStart_le_openPos hab' hdrop' hgne hghd
         simp only [histM, histN, walOpenPos_normH] at h1
         rw [← hle'.1] at h1
         rw [← hle'.2.1]
-        exact Nat.le_trans h1 hp'.2.1)
+        exact Nat.le_trans h1 hp'.1)
       $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Hau
     with ⟨Hnc, Hn, Hh, Hgh, %dc, %d0, %lay, %kk, %γt, %s1, %nmw, %qn, %hnw, HQ, #Hp1, ⟨%I1, #HpI1, %hI1⟩, #Hlen,
       Hnw, Hnf, #Hlbw, Htf, Htk, Htv, %hcm⟩
   ihave Hdec := Hdbk $$ Hh
   iframe Hnc
   imodintro
-  obtain ⟨hpre1, hle1, hd1, -, hab, hex, hwr, hgs, htm, -, hold, hin1, hnm1, hcur1, hcoh1, hzf1, hdur1, hclo1⟩ := hcm
+  obtain ⟨hpre1, hle1, hd1, -, hab, hex, hwr, hgs, htm, -, hold, hin1, hnm1, hcur1, hcoh1, hzf1, hdur1, hclo1, hsn1⟩ := hcm
   have hR0 := readFiles_ok' walCodec_ok hU hab hex hwr kk gs hgs hgne (fs.map (·.bs))
     (decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1))
   ihave %hnn := decEnv_nonnil IoE eof ueof $$ Hdenv
@@ -586,9 +610,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
       rw [hfs0] at hr hL'
       obtain ⟨es, hA, -⟩ := rdLoopP_eof_wal walCodec_ok hab hex hwr kk hkk hL' hr
       refine readAll_eof_matched walCodec_ok hU hab hex hwr kk g hkg s (hghd g hg) hA.symm hL.fold ?_
-        (cmonoFrom_normFrom (walCommitMono_cmono (by rw [← hle1.1]; exact hpre1.2.2)))
+        (cmonoFrom_normFrom (walCommitMono_cmono (by rw [← hle1.1]; exact hpre1.2)))
       rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.2.2.1]
-      exact hpre1.1.symm
+      exact (readAll_pre_of_ne0 hab hex hwr hkk
+        (fun y hy => rdLoopP_typ_ne hL y (by rw [← hr, rdRest_start]; exact hy)) hsn1).symm
     -- `w.tail() != nil` (write mode)
     obtain ⟨ls, lt, rfl⟩ : ∃ ls lt, lfs = ls ++ [lt] := by
       rcases List.eq_nil_or_concat lfs with h | ⟨L, b, h⟩
@@ -683,10 +708,23 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hkk : kk < lay.segs.length := by
             refine Nat.lt_of_not_le fun h => hgne ?_
             rw [← hgs]; exact List.drop_eq_nil_of_le h
-          have hendP := walReadFiles_running_end walCodec_ok hab hex hwr kk hkk
           have hR0eq : rdRest walCodec (fs.map (·.bs)) 0 0#32 =
               walDecodeFiles walCodec ((lay.segs.drop kk).map segImg) 0#32 := by
             rw [rdRest_start, decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1), hgs]
+          -- the loop met no `Type`-0 record (it errs on one), so the reader read nothing past the pending
+          -- run: the tail is not torn at `wr` (W1 Type bytes §15.4, `ZeroToEnd`'s `TailMetaRT`)
+          obtain ⟨esT, -, Zt, hZt0, hZtr, -, hZtt, -⟩ := walReadFiles_running_end walCodec_ok hab hex hwr kk hkk
+          have hZt : Zt = [] := by
+            cases Zt with
+            | nil => rfl
+            | cons z Z' =>
+              exfalso
+              have h0 := hZt0 z rfl
+              have hz : z ∈ accA ++ accP := by rw [← hR0r, hR0eq, hZtr]; simp
+              rcases List.mem_append.1 hz with hz | hz
+              · exact foldlM_raStep_typ_ne hL.fold z hz h0
+              · have h1 := hL.pendT z hz
+                rw [h1] at h0; simp [entryType] at h0
           -- where the WAL's records end: the tail's write position, the chain's CRC (`rdLoopP_eof_wal`)
           have hLw := hL
           rw [hfs0] at hLw
@@ -731,6 +769,16 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hglm : gl ∈ gs := List.mem_of_getElem? hgl
           obtain ⟨-, hiL, fl, fdl, lol, lkl, hflk, hFS⟩ := hfk fsI.length Fl gl (by rw [hfsI]; simp) hgl
           have hwrle := walReadFiles_wr_le hab hex hwr kk gs hgs gl hglast
+          have hnT : ¬ TornAt walCodec (gl.bs.map (·.1)) lay.wr (tailCrc Mr d0.H d0.metadata lay.cuts) := by
+            have hgl' : lay.segs.getLast? = some gl := by
+              have hne : gs ≠ [] := by intro h; rw [h] at hglast; simp at hglast
+              have hg := hglast
+              rw [← hgs] at hg hne
+              rw [List.getLast?_drop, if_neg (by intro h; exact hne (List.drop_eq_nil_of_le h))] at hg
+              exact hg
+            have h := hZtt hZt gl hgl'
+            unfold segImg at h
+            rwa [tailCrc, show histN d0.H = histM d0 by rw [histM]]
           have hlsl : ls.length = fsI.length := by
             have := hll; simp only [List.length_append, List.length_singleton] at this; omega
           have hgetD : fls.getD ls.length null = fl := by
@@ -795,7 +843,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             rw [tailStream_eq]; exact hwr
           have hwrS : lay.wr ≤ gl.om.size := by have := hgsz gl hglm; omega
           rw [hold]
-          ihave Htw := walTailP_ofRead fl fdl (child dir gl.name) dir γt gl d0 lay gl.om.size lol lkl hfdl htm hszb
+          ihave Htw := walTailP_ofRead fl fdl (child dir gl.name) dir γt gl d0 lay gl.om.size lol lkl hfdl
+            (tm := TailMetaRT (tailCrc Mr d0.H d0.metadata lay.cuts) lay.wr) ⟨htm, hnT⟩ htm hszb
             $$ [Hfl Hfdl Hlksl Hoffl Htk Hml Hbyl Htv]
           · iframe
           wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
@@ -1145,7 +1194,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               rw [rdRest_start, decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1), hgs]
             have hfold := rdLoopP_foldP_eof hL hR0r hmt (fun r hr ht => (hR0 r hr).1.1 ht)
             rw [hR0eq1] at hfold
-            obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hpre1.1 hle1 hpre1.2.2 hfold
+            have hsnap := readAll_pre_of_ne0 hab hex hwr hkk (fun y hy h => by
+              obtain ⟨e, he⟩ := readAllFoldP_typ0 U s true _ .eof ⟨y, hy, h⟩
+              rw [he] at hfold; cases hfold) hsn1
+            obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hsnap hle1 hpre1.2 hfold
             simp only [Prod.mk.injEq] at hrσ
             obtain ⟨hmdσ, hhsσ, hentsσ⟩ := hrσ
             (try wp_auto)
@@ -1343,7 +1395,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               have hg0k : lay.segs[kk]? = some g0 := by rw [← hgs, List.head?_drop] at hg0; exact hg0
               have hs0 : walNewestPair (walValidSnaps (histM d0) d0.cut) = some s := by
                 rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.2.2.1]
-                exact hpre1.1.symm
+                exact hsnap.symm
               obtain ⟨h1, h2⟩ := readAll_drop walCodec_ok hU hab kk g0 hg0k s (hghd g0 hg0) hA.symm hL.fold hs0
                 (absD_segStart_le_openPos hab hgs hgne hghd) hnmx
               simp only [histM, histN, walNeedsDrop_normH, walLastHS_normH] at h1 h2
@@ -1529,8 +1581,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         simp only [_root_.decide_true, ↓reduceIte]
         wp_auto
         wp_apply wp_GetType $$ Hr as Hr
-        have hdec0 : ¬ (r.typ = crcType ∧ crcRecBad c' r) → RecDec U r ∧ RecMd d0.metadata r :=
-          fun hnc => hR0 r (rdLoopP_mem hL hgd hnc)
+        have hdec0 : ¬ (r.typ = crcType ∧ crcRecBad c' r) → RecDec U r ∧ (r.typ ≠ 0#64 → RecMd d0.metadata r) :=
+          fun hnc => ⟨(hR0 r (rdLoopP_mem hL hgd hnc)).1, fun h0 => (hR0 r (rdLoopP_mem hL hgd hnc)).2
+            (rdLoopP_memTW hL hgd hnc h0)⟩
         wp_if_destruct
         · -- EntryType: to `pending`
           have hT : r.typ = entryType := Hif
@@ -2263,7 +2316,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hcnt := segmentCount_other (accA ++ accP) r (by rw [hT]; decide)
           have hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r) := by
             rw [hT]; simp [metadataType, crcType]
-          have hmd : r.data = d0.metadata := (hdec0 hnc).2 hT
+          have hmd : r.data = d0.metadata := (hdec0 hnc).2 (by rw [hT]; simp [metadataType]) hT
           have hi1 : r.typ ≠ entryType := by rw [hT]; simp [metadataType, entryType]
           have hi2 : r.typ ≠ snapshotType := by rw [hT]; simp [metadataType, snapshotType]
           have hi3 : r.typ ≠ crcType := by rw [hT]; simp [metadataType, crcType]
@@ -2340,7 +2393,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             apply Nat.lt_of_not_ge
             intro he
             exact hgne (by rw [← hgs, List.drop_eq_nil_of_le he])
-          have hb := readAll_crc_boundary walCodec_ok hU hab hex hwr kk hkk hLfiles hxf1 hgd hT
+          have hb := readAll_crc_boundary walCodec_ok hU hab hex hwr kk hkk hLfiles hxf1 hgd hT (rdLoopP_typ_ne hL)
           dsimp only at hb
           change segmentCount (accA ++ accP) = _ ∨ _ at hb
           rw [hgs] at hb

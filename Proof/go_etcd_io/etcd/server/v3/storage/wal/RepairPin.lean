@@ -69,7 +69,8 @@ def walPinLast (C : WalCodec) (Mr : WalMarshal) (jr : Ino) (dir : GoString) (d :
     segRes (L := L) gL ∗ osNames (L := L) lay.j (.except X) (DFrac.own (1 : Qp).half) hj)
 
 /-- **The pin, in read mode, with the tail idle** (`walInvBody_pin` at `write = false`, and
-`walTailsRes_idle` on the tails' authority, whose program half the lock hands out empty). -/
+`walTailsRes_idle` on the tails' authority, whose program half the lock hands out empty); `dir`'s layout not
+torn, or recorded torn at the lock's incarnation (`walTailsRes_tornIns`, W1 Type bytes; `Repair` drops it). -/
 theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (s : AbsDiskState) (dir : GoString) (d : WalDur) (hd : s.wal !! dir = some d) (k : WalLay → Nat) :
     ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walUnlockedTok (W := W) ==∗
@@ -82,7 +83,8 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         walNamesFrag (W := W) none ∗
         walOutFrag (W := W) ⟨(lay.segs.drop (k lay)).map (·.ino), [(lay.j, .except X)], []⟩ ∗
         ([∗list] g ∈ lay.segs.drop (k lay), segRes (L := L) g) ∗
-        osNames (L := L) lay.j (.except X) (DFrac.own (1 : Qp).half) hj := by
+        osNames (L := L) lay.j (.except X) (DFrac.own (1 : Qp).half) hj ∗
+        (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir (incOf I dir)) := by
   iintro Hb Hu
   unfold walInvBody
   icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hn, Hlays, %HW, %HWC, HCR, Htl, %Hab, %HNm, Hpk,
@@ -96,8 +98,10 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
   icases walLockedTokI_incQ (W := W) I $$ Hl with ⟨HI, Hl⟩
   imod walDirKeys_pin C Mr jr s Ls cl n K cp dir lay X hj I HDK hl hX hcX $$ HKa HI with
     ⟨%K', HKa, %HDK', #Hkey, HI⟩
-  ihave Hl := Hl $$ HI
   icases walTailsRes_idle C Mr s Ls F $$ Htl Htf with ⟨%hidle, Htl, Htf⟩
+  imod walTailsRes_tornIns C Mr s Ls F dir d lay I hd hl habs (hidle dir d lay hd hl) $$ Htl Htf HI with
+    ⟨Htl, Htf, HI, Htorn⟩
+  ihave Hl := Hl $$ HI
   have hF0 : F = ∅ := (GMap.lookup_empty_iff F).1 hF
   subst hF0
   have hS : ∀ g ∈ lay.segs.drop (k lay), g ∈ segsAll Ls := fun g hg =>
@@ -127,7 +131,7 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
       segsAll_nodup_segs HW.2.2.1 hl, (HNm dir lay hl).1 hj ⟨X, hX, hcX, hcoh⟩⟩
   imodintro
   iexists lay, X, hj, I
-  iframe HS Hnm Hl Htf Hnf Hkey
+  iframe HS Hnm Hl Htf Hnf Hkey Htorn
   isplitr
   · ipureintro; exact hpure
   isplitl [Hg Hcl Hn Hlays HCR Htl Hpk HKa Hca Hnms]
@@ -144,7 +148,7 @@ theorem walInvBody_pinLast (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
       walInvBody (L := L) (W := W) C Mr R jr r s ∗ walPinLast (L := L) (W := W) C Mr jr dir d := by
   iintro Hb Hu
   imod walInvBody_pinIdle C Mr R jr r s dir d hd walLastK $$ Hb Hu with
-    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj⟩
+    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, -⟩
   obtain ⟨-, h1, h2, h3, h4, h5, h6, h7⟩ := hp
   obtain ⟨gL, hgL⟩ : ∃ gL, lay.segs.getLast? = some gL := by
     cases h : lay.segs.getLast? with

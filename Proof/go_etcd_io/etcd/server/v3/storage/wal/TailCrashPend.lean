@@ -54,10 +54,11 @@ theorem decStep_zeroWord (C : WalCodec) (last : Bool) {bs : List w8} {off : Nat}
 section crash
 variable [GooseExts]
 
-/-- **A zero length word at `off` (or fewer than 8 bytes left) is a `PendStop`** (the empty run). -/
-theorem pendStop_zeroWord {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (hz : ∀ j, j < 8 → img.getD (off + j) 0 = 0) : PendStop C Mr img off c :=
-  pendStop_nil (decStep_zeroWord C true hz)
+/-- **A zero length word at `off` (or fewer than 8 bytes left) is a `PendStopW`** (the empty run; bytes
+8-9 need nothing under a zero word, `Typ89At`'s first case). -/
+theorem pendStopW_zeroWord {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    (hz : ∀ j, j < 8 → img.getD (off + j) 0 = 0) : PendStopW C Mr img off c :=
+  pendStopW_nil (decStep_zeroWord C true hz) (.inl hz)
 
 
 /-- **The crash of a tail with nothing appended past its write position** (see the file header): the
@@ -114,12 +115,12 @@ theorem crashTo_tailP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
   · intro g'' hg''
     rw [hg] at hg''
     cases hg''
-    change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStop C Mr
+    change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
       (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length _
     simp only [imgOf, hf, Option.map_some, Option.getD_some]
     generalize segStream C Mr d lay.cuts lay.cuts.length = S at hlen hval ⊢
     refine ⟨prefix_of_getD (by rw [contents_length]; exact hlen) (fun b hb => ?_),
-      pendStop_nil fun r len c' => decStep_zeroWord C true (fun j hj => ?_) r len c'⟩
+      pendStopW_zeroWord (fun j hj => ?_)⟩
     · rw [contents_getD f b (by omega)]; exact hval b (by omega) (by omega)
     · by_cases hb : S.length + j < f.size
       · rw [contents_getD f _ hb, hval _ hb (by omega), List.getD_eq_getElem?_getD,

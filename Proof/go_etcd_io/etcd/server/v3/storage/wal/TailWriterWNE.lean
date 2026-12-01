@@ -70,13 +70,13 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
   iapply (wp_atomic_nc (E1 := ⊤) (E2 := (⊤ : CoPset) \ ↑walN) _ _ rfl)
   iintro Hnc
   imod walInv_open walCodec Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
-  ihave Hk := (show walTailKey (W := W) dir γ ⊢ walTailKeyL (W := W) dir γ none by
-    rw [walTailKeyL_none]) $$ Hk
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ none _ fl.m $$ Hb Hk Hv [] with
+  ihave Hk := (show walTailKey (W := W) dir γ ⊢ walTailKeyLB (W := W) dir γ none false by
+    rw [walTailKeyLB_none]) $$ Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ none false _ fl.m $$ Hb Hk Hv [] with
     ⟨%Ls, %cl, %nn, %F, %dw, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', -, Hclose⟩
   · dsimp only [tailHeld]; iempintro
-  ihave Hk := (show walTailKeyL (W := W) dir γ none ⊢ walTailKey (W := W) dir γ by
-    rw [walTailKeyL_none]) $$ Hk
+  ihave Hk := (show walTailKeyLB (W := W) dir γ none false ⊢ walTailKey (W := W) dir γ by
+    rw [walTailKeyLB_none]) $$ Hk
   obtain ⟨hdw, hl, hs, htg, hW, ⟨ents, habs⟩, hcut0, hZ, hB, -⟩ := hp
   simp only [tailG, Prod.mk.injEq] at htg
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htg
@@ -159,7 +159,7 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
   · ipureintro
     exact ⟨rfl, rfl, fun i' hi => GMap.lookup_delete_ne _ (Ne.symm hi), Or.inr hZ,
       walsOk_tailA hW hdw hl hs rfl rfl (by simp only [g', segFinW]; rw [pwPostK_cut]; exact hmc) habs' hstep,
-      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial⟩
+      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ h => by cases h⟩
   · rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
     dsimp only
     unfold segRes

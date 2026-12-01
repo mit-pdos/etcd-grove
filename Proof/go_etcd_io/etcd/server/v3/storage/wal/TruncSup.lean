@@ -62,14 +62,16 @@ theorem walInvBody_tailW_same (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
     (Ls : GMap GoString WalLay) (cl : List Claim) (n : Nat) (F : GMap Ino SegFl) (d : WalDur)
     (lay : WalLay) (pre : List SegG) (g0 : SegG)
     (hW : WalsOk C Mr R jr s Ls cl n) (hl : Ls !! dir = some lay) (hs : lay.segs = pre ++ [g0])
-    (ok : Option (Nat × Bool)) (hR : TailRK ok lay) :
+    (ok : Option (Nat × Bool)) (hR : TailRK ok lay) (bt : Bool := false) :
     ⊢ (∀ (g : SegG) (wr' : Nat) (F' : GMap Ino SegFl),
           ⌜g.ino = g0.ino ∧ g.name = g0.name ∧ (∀ i, i ≠ g0.ino → F' !! i = F !! i) ∧
             (wr' = lay.wr ∨ TailZeros lay) ∧
             WalsOk C Mr R jr s (<[dir := tailLay lay pre g wr']> Ls) cl n ∧
             (∀ K c, DirKeysOk C Mr jr s Ls cl n K c →
               DirKeysOk C Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl n K c) ∧
-            TailRK ok (tailLay lay pre g wr')⌝ -∗
+            TailRK ok (tailLay lay pre g wr') ∧
+            (∀ k, ok = some (k, true) → bt = true → TailTorn C Mr d lay → TornHandle C Mr d lay →
+              TornHandle C Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
           walInvBody (W := W) C Mr R jr r s) -∗
@@ -78,7 +80,8 @@ theorem walInvBody_tailW_same (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   iintro Hclose Hseg Hv
   have hp := walsOk_self (g := g0) hW hl hs
   iapply Hclose $$ %g0 %lay.wr %F [] Hseg
-  · ipureintro; exact ⟨rfl, rfl, fun _ _ => rfl, Or.inl rfl, hp.1, hp.2, by rw [tailLay_self hs]; exact hR⟩
+  · ipureintro; exact ⟨rfl, rfl, fun _ _ => rfl, Or.inl rfl, hp.1, hp.2, by rw [tailLay_self hs]; exact hR,
+    fun _ _ _ _ h => by rw [tailLay_self hs]; exact h⟩
   rw [tailLay_self hs]
   iexact Hv
 
@@ -113,23 +116,26 @@ theorem rzSeg_of_okR {g1 : SegG} {t n wr : Nat} {m0 : OsMeta} {bs0 : List ByteG}
 
 /-- **The caller's part of the finish's update**: its key and half of the tail record, the truncate in
 flight on it (the start's `t`, `n`, the `OsMeta` and bytes it found), and the start's facts. -/
-def truncFinP (dir : GoString) (γ : GName) (ok : Option (Nat × Bool)) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
+def truncFinP (Mr : WalMarshal) (dir : GoString) (γ : GName) (ok : Option (Nat × Bool)) (bt : Bool)
+    (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr tg : Nat) (i : Ino) (t n : Nat) (m0 : OsMeta) (bs0 : List ByteG) : IProp GF :=
-  iprop(walTailKeyL (W := W) dir γ ok ∗
+  iprop(walTailKeyLB (W := W) dir γ ok bt ∗
     tailVar (W := W) γ ((H, md, cuts, wr, i, some ⟨t, 0, [], n, m0, bs0, some (true, tg)⟩) : TailG) ∗
-    ⌜m0.size ≤ m0.hi ∧ tg ≤ m0.size ∧ wr ≤ tg⌝)
+    ⌜m0.size ≤ m0.hi ∧ tg ≤ m0.size ∧ wr ≤ tg ∧
+      (∀ k, ok = some (k, true) → bt = true → wr = (tailStream Mr H md cuts).length ∧
+        TornAt walCodec ((bs0.take tg).map (·.1)) wr (tailCrc Mr H md cuts))⌝)
 
 /-- **The finish's update** (see the file header). -/
 theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (ok : Option (Nat × Bool)) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr tg : Nat) (i : Ino)
-    (t n : Nat) (m0 : OsMeta) (bs0 : List ByteG) :
-    ⊢ walInv (W := W) walCodec Mr R jr r -∗ truncFinP (W := W) dir γ ok H md cuts wr tg i t n m0 bs0 -∗
+    (γ : GName) (ok : Option (Nat × Bool)) (bt : Bool) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
+    (wr tg : Nat) (i : Ino) (t n : Nat) (m0 : OsMeta) (bs0 : List ByteG) :
+    ⊢ walInv (W := W) walCodec Mr R jr r -∗ truncFinP (W := W) Mr dir γ ok bt H md cuts wr tg i t n m0 bs0 -∗
       osAUnc (A := w64) (rsTok true t i tg m0 (bs0.drop (min m0.size tg)) n)
         (rsOutT i tg m0 (bs0.drop (min m0.size tg)) n)
         (fun e => iprop(os.truncOutH i tg m0 (bs0.drop (min m0.size tg)) n e ∗
-          (walTailKeyL (W := W) dir γ ok ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG)))) := by
+          (walTailKeyLB (W := W) dir γ ok bt ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG)))) := by
   iintro #Hinv HP
-  iapply osAUnc_coiter _ _ _ (truncFinP (W := W) dir γ ok H md cuts wr tg i t n m0 bs0) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (truncFinP (W := W) Mr dir γ ok bt H md cuts wr tg i t n m0 bs0) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -138,8 +144,8 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
   icases Hb with ⟨%s, Hb⟩
   unfold truncFinP
   icases HP with ⟨Hk, Hv, %hf⟩
-  obtain ⟨hhi, hwr, hwt⟩ := hf
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ ok _ m0 $$ Hb Hk Hv [] with
+  obtain ⟨hhi, hwr, hwt, hTF⟩ := hf
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ ok bt _ m0 $$ Hb Hk Hv [] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g1, %hp, Hseg, Hk, Hv, Hv', -, Hclose⟩
   · dsimp only [tailHeld]; iempintro
   obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut1, hZ, hB, -⟩ := hp
@@ -170,13 +176,13 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     ihave Hseg : segResF F g1 $$ [Htok Hbt]
     · rw [eseg]; iframe; ipureintro; exact hok
     ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g1 hW hl hs
-      ok hZ.rk $$ Hclose Hseg Hv'
+      ok hZ.rk bt $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
     imodintro
     dsimp only
     iframe Hk Hv
-    ipureintro; exact ⟨hhi, hwr, hwt⟩
+    ipureintro; exact ⟨hhi, hwr, hwt, hTF⟩
   · iintro %e Hout
     imod Hcl'
     have hmcut' : m0.cut = none := hmcut
@@ -218,7 +224,16 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
         ((GMap.delete g1.ino F) !! (rzLand g0' tg n).ino)) $$ Hv Hv' with ⟨Hv, Hv'⟩
       ihave Hb := Hclose $$ %(rzLand g0' tg n) %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt] Hv'
       · ipureintro
-        refine ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', ?_⟩
+        refine ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', ?_, ?_⟩
+        rotate_left
+        · intro k hk hb ht _ g hg
+          obtain ⟨hwS, hT⟩ := hTF k hk hb
+          simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or] at hg ⊢
+          cases hg
+          rw [e1]; dsimp only
+          rw [hmin, ht.1, ← tailStream_eq, ← hcuts]
+          rw [hH, hmd] at hwS hT; rw [← hwS]
+          exact hT
         have hR := hZ.rk
         rcases ok with _ | ⟨k, p⟩
         · trivial
@@ -275,7 +290,8 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       imod tailVar_upd γ _ _ (tailG d (tailLay lay pre g1 lay.wr) g1.ino
         ((GMap.delete g1.ino F) !! g1.ino)) $$ Hv Hv' with ⟨Hv, Hv'⟩
       ihave Hb := Hclose $$ %g1 %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt Hb2] Hv'
-      · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hZ.rk⟩
+      · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hZ.rk,
+          fun _ _ _ _ h => by rw [tailLay_self hs]; exact h⟩
       · unfold segResF; rw [GMap.lookup_delete_eq]; dsimp only
         unfold segRes
         have hom' : g1.om = rsUnMeta true true m0 tg n := hom
@@ -325,7 +341,7 @@ attempt, `rzStart_pureR`; the W7-W12 log, thirteenth session); `wr` the record's
 every right since W1-K: the truncate's zeros lie past the stream); `rzStart_pureK`. -/
 theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (ok : Option (Nat × Bool)) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat) (i : Ino)
-    (hS : wr = (tailStream Mr H md cuts).length) :
+    (hS : wr = (tailStream Mr H md cuts).length) (hok : ∀ k, ok ≠ some (k, true)) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
       os.truncSup iprop(walTailKeyL (W := W) dir γ ok ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG))
         i wr (fun m => LoWr m wr) := by
@@ -344,10 +360,14 @@ theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
   icases Hb with ⟨%s, Hb⟩
   unfold truncStartP
   icases HP with ⟨Hk, Hv, Hm, Hbx⟩
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ ok _ m0 $$ Hb Hk Hv [Hm] with
+  ihave Hk : walTailKeyLB (W := W) dir γ ok false $$ [Hk]
+  · rw [walTailKeyLB_of_ne _ _ _ _ hok]; iexact Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ ok false _ m0 $$ Hb Hk Hv [Hm] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm, Hclose⟩
   · dsimp only [tailHeld]; iexact Hm
   dsimp only [tailHeld]
+  ihave Hk : walTailKeyL (W := W) dir γ ok $$ [Hk]
+  · rw [← walTailKeyLB_of_ne (W := W) dir γ ok false hok]; iexact Hk
   obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZ, hB, -⟩ := hp
   have htg := htg0
   simp only [tailG, Prod.mk.injEq] at htg
@@ -393,7 +413,7 @@ theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       iapply (osBytes_takeDrop g0.ino _ g0.bs (min g0.om.size wr) (by omega)).2
       iframe
     ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g0 hW hl hs
-      ok hZ.rk $$ Hclose Hseg Hv'
+      ok hZ.rk false $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
     imodintro
@@ -426,7 +446,7 @@ theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       $$ Hv Hv' with ⟨Hv, Hv'⟩
     ihave Hb := Hclose $$ %(rzSeg g0 true wr n) %wr
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, wr)⟩ : SegFl)]> F) [] [Htok Hbt] Hv'
-    · ipureintro; exact ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR'⟩
+    · ipureintro; exact ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun k hk => absurd hk (hok k)⟩
     · unfold segResF
       rw [show (rzSeg g0 true wr n).ino = g0.ino from rfl, hFg]
       dsimp only
@@ -437,10 +457,11 @@ theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     · iexists s; iexact Hb
     imodintro
     rw [etg]
-    iapply walTail_truncFin Mr R jr r dir γ ok H md cuts wr wr g0.ino t n g0.om g0.bs $$ Hinv [Hk Hv]
+    rw [← walTailKeyLB_of_ne (W := W) dir γ ok false hok]
+    iapply walTail_truncFin Mr R jr r dir γ ok false H md cuts wr wr g0.ino t n g0.om g0.bs $$ Hinv [Hk Hv]
     unfold truncFinP
     iframe
-    ipureintro; exact ⟨by omega, hwr, Nat.le_refl _⟩
+    ipureintro; exact ⟨by omega, hwr, Nat.le_refl _, fun k hk => absurd hk (hok k)⟩
 
 end au
 
