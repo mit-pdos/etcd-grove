@@ -477,3 +477,44 @@ map and raise its majority (`leaner.go:44-50`, `:52`); a proposer or learner pan
 unexpected type (`proposer.go`, `leaner.go`, `log.Panicf`). Both are unreachable in the closed world the
 theorem assumes, where only the deployment's agents send, each only its own kinds of messages; the proof
 excludes them through `msgOK`.)
+
+## 8. Phase 2
+
+### Step A: the part move (done 2026-12-01, helper h28 of i76)
+
+Branch `paxos-plain-a/2026-12-01` (off `paxos-plain/2026-12-01` `60dd70a103`). Decided (#76): names
+`paxos_robust`/`paxos_dist`, project `paxos`, collection `paxos.txt`, part `Paxos/`; `Gen(c) = "v<c+1>"`;
+kitlibs-check's paxos fixture frozen (Q6, as rabia's Q7); Lean's three axioms only; the protocol proof
+generalized to any number of acceptors, learners and clients (Q1 (a), pending Upamanyu's confirmation).
+Models: rabia's and swiftpaxos's step A (their plans' §8).
+
+- **Moved** to the part `Paxos/` (`git mv`, modules `Paxos.*`): the fork's and the driver's translation
+  and proofs (`{Code,GeneratedProof,Proof}/github_com/xiang90/`). Nothing else of `Dsverify/` moves:
+  paxos shares nothing with the other kits (§4).
+- **Plumbing**: `etc/goose.py` project `paxos` (`etc/dsv/paxos.py`'s `GOOSE` without the ten `cmd`
+  packages; the kit file removed); the translation regenerated (`paxosnet` over the deployment value);
+  gen-init's `PLAIN_PARTS` entry `paxos` (`PAXOS_PKG`; no `main`, `special`, `hyp_inits`); generated
+  `Paxos/Proof/.../paxosnet/PkgTable.lean`; `etc/gen-driver-boottable.py`'s `paxos` (Q5: a `DRIVERS`
+  entry, as rabia's: owned packages none but `paxosnet`), generated `BootTable.lean`; lakefile lib
+  `Paxos` (a default target); `etc/tcb-collections/paxos.txt` (was `dsv-paxos.txt`, roots
+  `^Paxos/Proof/github_com/xiang90/paxos/`, no axiom); kitgen's export leaves `Paxos/` out by
+  `plain_parts()` (no change needed); CLAUDE.md layout bullet; `etc/dsv/README.md`;
+  `notes/dsv-paxos.md`'s header.
+- **kitlibs-check's fixture frozen** (Q6): the old kit's `TopLevelDefs`, `Addrs` and the ten `cmd`
+  translations copied to `etc/kitlibs-check-test/lean/KitLibsCheckTest/paxoskit/` (marked frozen; the
+  five `server<k>` commands name `paxosnet.Server`, gone from the driver, by its Go name string); the
+  fixture `KitLibsCheckTest/paxos/{KitLibs,Statement}.lean` imports them. `KitLibsCheckTest.paxos.Statement`
+  builds; `KitLibsLinked` does not (its `intros` has one binder too many for the statement's premise:
+  not caused by this step, not repaired here).
+- **Deleted**: the kit's statement `paxos_remote_robust` and its proof, `TopLevelDefs`, `Mains`,
+  `TopLevelWitness`, the ten commands' `cmd/<n>/{Base,Init,PkgTable}.lean` (30) and translations (20).
+  **Kept**: `Addrs.lean` (the literal addresses, now hand-written: `Deploy.lean` imports it until §5
+  item 3).
+- **Split**: `Kit.lean` into `Register.lean` (`BStr`, `woB`, `woR`, `woS0`/`woS`, the values) and
+  `Specs.lean` (`Model.spec`, `Codec.spec`, `Gen.spec`); `ModelSet` imports `Register`, `ModelProof`
+  `Specs` too.
+- **Set aside** (`old/paxos-driver/`, its README says why): `KitSpecs` (the old `Kit.lean`, whose
+  `Orch()`/`Client(c)`/`Server(id)` specs no longer elaborate), `KitProof`, `Linked`.
+- Checks: `etc/goose.py --check --project paxos`, `etc/gen-init.py --check` (307 files),
+  `etc/gen-driver-boottable.py --check`, `etc/dsv/kitgen.py --check` (7 kits), `etc/tier-check.py --check`
+  ok. VM: `lake build Paxos` green (the protocol's `Link`, `ModelProof`), `lake build Dsverify` green.

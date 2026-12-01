@@ -1,7 +1,8 @@
 # etc/dsv: one file per dsverify kit
 
 Each kit ported into the part `Dsverify/` (notes/dsv-paxos.md) has one file here, `<kit>.py`
-(`paxos.py`), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
+(`craq.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01,
+notes/paxos-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
 here (`goose.dsv_kits()`, in name order; files starting with `_`, the generator `kitgen.py` and the experiment scripts' `proxy.py` are skipped). The `Dsverify` lib's
 glob in `lakefile.toml` (`Dsverify.+`) already covers every kit's modules, and a kit's trust base is
 its own `etc/tcb-collections/dsv-<kit>.txt` (the gates glob that directory).
@@ -115,7 +116,8 @@ this repository (notes/dsv-skill.md):
 1. Port the kit's Go into `examples/dsverify/<kit>/` (the fork as its own Go module, the kit package
    `examples/<kitpkg>` on `examples/lib/remote`: `kit.go` with `Orch()`, `Client(c)`, `Server(id)`).
 2. Write `etc/dsv/<kit>.py`: `GOOSE`, `PKGS`, `PROGRAMS` (and the rest of the table above), then its
-   `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` is the full example, `swiftpaxos.py`
+   `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` was the full example, at
+commits before 2026-12-01 (paxos is the plain part `Paxos/` since: notes/paxos-plain-plan.md), `swiftpaxos.py`
    a kit adopting only the boot tables): the roles and their machines, the codecs, the statement
    (theorem name, addresses, step bound, premises), and the Lean templates of each role (its share,
    its `wp_main`, ...).

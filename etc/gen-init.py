@@ -7030,6 +7030,9 @@ Its initializer allocates `ErrNoConn` (an `errors.New` call) and initializes its
     return SPECIAL
 
 
+PAXOS_PKG = 'github_com.xiang90.paxos'
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7047,6 +7050,16 @@ PLAIN_PARTS = [
         init_class_hyps={f'{VR_PKG}.examples.vsrwire':
                          f'_root_.Perennial.{VR_PKG}.examples.vsrwire.SetFrameDecoderHyp (GF := GF)'},
         special=vr_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
+    # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
+    # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
+    Part(
+        name='paxos', root='Paxos',
+        pkgs=[PAXOS_PKG, f'{PAXOS_PKG}.examples.paxosnet'],
+        programs={f'{PAXOS_PKG}.examples.paxosnet':
+                  f'Proof/{PAXOS_PKG.replace(".", "/")}/examples/paxosnet/PkgTable.lean'},
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
 ]
