@@ -1,0 +1,561 @@
+# quepaxa as a plain top-level example, on the standard gRPC specs (2026-12-01; etcd-grove#76, #47)
+
+Branch `quepaxa-plain-h38/2026-12-01` (helper h38 of #76's lead), off `origin/lean` `166b9fdfab`.
+Template: vr (`notes/vr-plain-plan.md`, landed: `Vr/`, `examples/dsverify/vr/examples/vsrnet/`); models
+read beside it: `origin/swiftpaxos-plain/2026-12-01:notes/swiftpaxos-plain-plan.md`,
+`origin/rabia-plain/2026-12-01:notes/rabia-plain-plan.md`.
+
+This plan combines two pieces of work on quepaxa:
+
+* **the conversion to vr's form** (#76): no kit, a hand-written statement `quepaxa_robust` whose
+  trusted definitions live in the statement file, the deployment a Go value checked in Go
+  (`WellFormed`), one Lean part `QuePaxa/`;
+* **option (d), the port onto the main tree's standard gRPC specs** (Nickolai's decision,
+  zeldovich-coordinator on #76, comment 7323517525; the plan `/shared/tmp/quepaxa-grpc/PLAN.md`,
+  "PLAN" below): the statement premises `∀ qv : QpVocab`, `GrpcHyp`, `GrpcWorldHyp`, `MapHyp` and
+  grpc's `InitHyp` go; every assumption that is not proved is a **named axiom** (§9), each needing
+  Upamanyu's approval.
+
+## State (2026-12-01): phase 1 done (plan and driver Go); nothing Lean changed
+
+Phase 1 changes only the driver, `examples/dsverify/quepaxa/examples/quepaxanet/` (§2); QuePaxa's own
+packages (`common`, `configuration`, `proto`, `proto/client`, `replica/src`) are unchanged. No Lean file is
+touched, so the branch is **not landable** as is: `etc/goose.py --check` fails (the translation of
+`quepaxanet` and of the deleted `cmd/`) until the conversion regenerates it, as on vr's branch after its
+phase 1.
+
+**Found** (§1, §7 Q9): **QuePaxa's replica panics with 1 or 2 replicas** (leader mode 2 executes its
+epoch summary as a key-value command; `kvStore.go:107` slices out of range). `TestDeployment` hit it
+in every run of 1 or 2 servers. `WellFormed` therefore requires at least 3 servers. A bug of the
+system under test (CLAUDE.md, "Issues in the verified code"): to be filed by the lead (not filed here).
+
+Decisions cited, not reopened (#76 round, the lead's PHASE1-BRIEF): names `quepaxa_robust`,
+`quepaxa_dist`, goose project `quepaxa`, collection `quepaxa.txt`, part `QuePaxa/` (vr's choices); no
+corollary at the old deployment; no `go.BasicIntoValInj` binder; N = the number of servers (every
+server a replica, vr's Q6); common homes for anything shared (gods, os/signal, encoding/gob names,
+math/rand lemmas, io/ioutil, `ConnRead`, `Bounds`, `netShaExts` are moving to the main tree / `Net/` on
+swiftpaxos's branch: assumed there); existing trust-boundary axioms stay named axioms; no statement
+premise of any kind. From the option (d) decision: message registrations with Go tests against
+protobuf-go, a `grpc.Dial` axiom, `WithInsecure` proved, `sync.Map` named axioms, `Serve`'s wildcard
+(PLAN Q2); PLAN's Q3–Q7 open, their proposed defaults taken here and flagged (§7); the message-size
+question (PLAN Q1, R1) **is being investigated by another helper and is open here** (§7 Q1).
+
+## 1. The deployment's bounds (from the Go)
+
+What QuePaxa and the driver support, and so what `WellFormed` checks
+(`examples/dsverify/quepaxa/examples/quepaxanet/deployment.go`):
+
+| check | why | where |
+|---|---|---|
+| at least `MinServers` = 3 servers | **the code's, a bug**: in leader mode 2 (the driver's `LeaderMode`) a proxy proposes, at each epoch's first slot once `epoch >= 2N`, the leader summary `"Epoch" + "r1,...,rN"` as a batch (`replica/src/proxymabhandler.go:211-238`), and executes every decided batch as key-value commands (`proxysmrhandler.go:97`, `executeClientBatches` → `kvStore.go:89-121`, `residentExecute`), which slices the key `cmd[1:1+keyLen]` (`kvStore.go:107`): out of range on `"Epoch1"` (6 bytes, N = 1) and `"Epoch1,2"` (8 bytes, N = 2), with `keyLen` = 8. Found by `TestDeployment` (every run of 1 or 2 servers: `panic: runtime error: slice bounds out of range [:9] with length 6`, resp. `8`, from `Proxy.handleProposeResponse`). With 3 or more replicas the summary has at least 10 bytes and executes as a read of the key `"poch1,2,"` (nobody writes it), answered to sender `-1`, that is nobody (`sendClientResponse` skips it): harmless. §7 Q9 | `deployment.go`, `MinServers` |
+| at most `MaxServers` = 255 servers | **the driver's**: the configuration carries its number of replicas `N` in one byte (`Conf.encode`), as vr's. QuePaxa's own bounds are wider: replica names `1..N` go through `uint16` in the proxy's handshake (`proxynetwork.go:115`) | `deployment.go`, `MaxServers` |
+| at least 1 client | the orchestrator's `remote.Check` and `Gens(nc)` need a client (`i := c % nc`) | `WellFormed` |
+| `len(Servers) * len(Clients) * K < MaxSlots` = 10^6 (`K` = 20 requests per client) | **the code's, through the proof's slot bound**: a proxy keeps one timer per slot in a slice of 10^6 entries (`replica/src/proxy.go:164`, "assumes that number of instances do not exceed 1000000"), indexed by the slot it proposes for (`proxyclienthandler.go:39-48`, `:147`): a slot at or past 10^6 panics. The code bounds its slots by nothing; the proof bounds them by the workload's tickets, one per replica, client and request (`Dsverify/Proof/raxos/Ghost.lean:142-147`, `tickets`; `Cons/Lemmas.lean:40` `spent_le600`, `Cons/Laws.lean:445-457`: every slot in `[1, #tickets]`), today `5 * 6 * 20 = 600`. So the deployment bound is the product, checked in a form that cannot wrap (`m <= (MaxSlots-1)/(n*K)`): 3 servers take up to 16666 clients, 255 servers up to 196. It also keeps every client's name `ClientName + c` (≤ 21 + 49998) within the two bytes of QuePaxa's handshake (`proxynetwork.go:64`, `quepaxanet.go:255`) | `deployment.go`, `MaxSlots` |
+| every address `AddrOk` (net extension's `addrOk`: canonical `a.b.c.d:p`, first octet 1-223, port outside Linux's ephemeral range) | the net extension's `Listen`/`Dial` take only canonical valid addresses (D20); QuePaxa rebuilds every address it dials from the configuration as `IP + ":" + port` (`server.go:115` the recorders', `proxy.go:192` the clients'), and the driver splits the deployment's addresses into those fields (`config`): on a canonical address the string comes back; `grpc.Dial`'s target is such a string, which begins with a digit, so grpc resolves it through `passthrough` to itself (PLAN §1c's `dialDefaultPassthrough`) | hraftnet's `AddrOk` and `decimal`, copied (as vr, swiftpaxos) |
+| every address distinct from the others | one listener per address (the client machines' QuePaxa, configuration and serve listeners, the servers' configuration listeners); the proxies' and recorders' addresses are dialed only (they listen at wildcards, below), kept distinct so that each address has one protocol in the proof | `WellFormed` |
+| each server's recorder on its proxy's host (`host(Recorder) = host(Proxy)`) | QuePaxa's configuration has one IP per replica (`configuration.ReplicaInstance{IP, PROXYPORT, RECORDERPORT}`, `configuration/config.go:15-20`): the proposers dial the recorder at `IP + ":" + RECORDERPORT` (`server.go:115`) | `WellFormed` |
+| each server's proxy port and recorder port the port of no other address of `d` (`portAlone`, swiftpaxos's) | QuePaxa listens at the wildcards `"0.0.0.0:" + PROXYPORT` (`proxy.go:205`) and `"0.0.0.0:" + RECORDERPORT` (`recorder.go:69`), hard-coded, QuePaxa's own code. In the net extension a wildcard listener takes **every** valid address with its port, on any machine (D21, `GooseLang/Ext/Net/Impl.lean:199-206`, `Ghost.lean:239-241`, `lisToks`), so its listening right needs the tokens of every address at that port. On one Linux host the rule is Linux's too (a wildcard and a specific address cannot both listen at one port); on several hosts it is a model bound, stricter than Linux (swiftpaxos's §7 Q2, below §7 Q2b) | `deployment.go`, `portAlone` |
+
+Per client: at most `K` = 20 requests (the driver's budget in `Op`, unchanged), 1 to `K` operations
+(`Orch` draws the number). Values: `Gen(c, j)`'s put values are now `"v<c>-<j>"` (both in decimal),
+distinct between clients for every `c` (they were `"v<c%10><j>"`, distinct for `c < 10` only); the
+model needs them distinct (a get that sees a pending put identifies it by its value, `model.go`).
+
+## 2. The Go change (done)
+
+`examples/dsverify/quepaxa/examples/quepaxanet/` (the driver; QuePaxa's packages unchanged):
+
+- `deployment.go` (new): `ServerAddrs{Proxy, Recorder, Conf}`, `ClientAddrs{Client, Conf, Serve}`,
+  `Deployment{Servers, Clients}`, `MinServers` (3), `MaxServers` (255), `MaxSlots` (10^6),
+  `host`/`port`/`portAlone` (swiftnet's, copied), `Deployment.Addrs()`, `WellFormed`, `AddrOk` and
+  `decimal` (hraftnet's, copied so that their proofs are reused), `ExampleDeployment()` (the old fixed
+  addresses: proxies 7607..7611, recorders 7627..7631, configuration 7647..7651 and 7641..7646, the
+  clients' QuePaxa 7601..7606 and serve 7661..7666; less the orchestrator's and the unused ones).
+- `quepaxanet.go` (was `kit.go`): a package header in vr's style (the machines, the workload, exactly
+  what porcupine accepts); `Orch(d)`, `Client(d, c)`, `Server(d, i)` (0-based; server `i` runs QuePaxa
+  replica `i+1`, whose name QuePaxa needs to be in `1..N`), each first `WellFormed(d)` and an index
+  check, returning at once if either fails; `choose(ns)` sets `N = ns` (was 3 or 5 of five server
+  machines) and `decode(b, ns)` accepts only it; `Configure(d, conf)` (was `New`/`send`; every client,
+  then every server), `awaitConf(addr, ns, ch)`, `newClient(d, c, checks)`, `config(d)`,
+  `runReplica(d, conf, i)`, `runClient(d, c, checks)`, `serveAddrs(d)`, `Gens(nc)` (counters indexed
+  `c mod nc`), `Sys.nc` for `Op`'s stagger, `attemptMs(nc)`, `Gen`'s values as above. Gone: `NC`,
+  `MaxReplicas`, `AttemptMs`, `Addrs()`, `RecAddrs()`, `CfgAddrs()`, `ClientAddrs()`, `New`, `send`,
+  `NewClient`, `serve`, `orch`, `clientNode`, and the idle server branch (every server is a replica).
+  The protocol (configuration, then the clients' and replicas' start, the client's connections) is
+  unchanged; `registerProto` (a no-op) kept.
+- `cmd/` (the twelve per-machine mains) deleted: the programs are the entry points applied to the
+  deployment's Go value, as vr's.
+- `quepaxanet_test.go` (was `kit_test.go`): `TestWellFormed` (random deployments of every size within
+  the bounds, the four corners `(3, 1)`, `(255, 1)`, `(3, 16666)`, `(255, 196)`, `ExampleDeployment`;
+  each kind of malformed one refused: too few or too many servers, no client, one client too many for
+  the slot bound, repeated addresses within and across roles, a recorder off its proxy's host, a
+  proxy's or recorder's port used by another address (on another host too), two proxies at one port,
+  an ephemeral port, no port, a host name, a leading zero, port 0, a wildcard address; and accepted:
+  servers in any order, two servers on one host, two non-wildcard addresses sharing a port on
+  different hosts), `TestBadDeployment` (every program returns at once on a malformed deployment, on
+  one over the slot bound, or on an index that is no machine's), `TestDeployment` (non-vacuity:
+  `QPNET_RUNS` runs, default 6, `QPNET_PAR` at once, each of a random well-formed deployment of 3 to
+  7 servers and 1 to 5 clients on random loopback hosts `127.a.b.c` (the wildcard ports free on
+  `0.0.0.0` and used by no other run), every machine a process of its own running `Server(d, i)` /
+  `Client(d, c)` (the client machines with the stress test's checks unless `QPNET_CHECKS=0`), and
+  `Orch`'s steps with `remote.Run` in place of `remote.Check`: porcupine must accept every history, no
+  machine may end, operations must be answered, gets must find values, deployments of 3 servers and of
+  more must run; `QPNET_CONF` fixes the configuration), and the old `TestControlPhantom`, `TestGen`
+  (distinct values up to client 49998), `TestCodec`, `TestModel`, `TestConfig` (`config(d)` against
+  `d`; `choose`/`decode` for `ns` of 3, 4, 5, 255).
+
+Results (go1.27.3, `GOTOOLCHAIN`): `go build ./...`, `go vet ./examples/quepaxanet/` clean;
+`go test ./...` passes (the driver's tests, TestDeployment at its default 6 runs, 35 s; and the lab's
+findings in `replica/src`); `go vet ./replica/src/` reports five `copylocks` in the lab's
+`finding_*_test.go` (copies of `client.ClientBatch`, protobuf's `MessageState`), QuePaxa's tests,
+untouched and predating this change. `QPNET_RUNS=15 QPNET_PAR=5` (80 s): 15 runs, porcupine `Ok` in
+every one, no machine ended, 604 of 940 operations answered, 291 gets found a value, 3 to 7 servers
+(3 runs of 3, 12 of more), 1 to 5 clients, every configuration knob varied (server modes 0 and 1,
+pipelines 1-4, epochs 1-5). Runs with epochs of 1 slot answer few operations in time (5 of 20 to 17
+of 60): MAB's summary every slot, slow, not wrong.
+Before `MinServers`: 12 runs of 1-6 servers, the 8 of 3-6 servers accepted by porcupine (456 of 640
+operations answered, 222 gets found a value), the 4 of 1 or 2 servers failed by the panic above.
+`etc/goose.py --check --project dsv-quepaxa --perennial <the pin's checkout>`, with
+`etc/dsv/quepaxa.py`'s package list without the twelve `./examples/quepaxanet/cmd/*` entries (the one
+change; not committed, it is the conversion's: `packages=[…, "./replica/src", "./examples/quepaxanet"]`),
+translates the new package without error and reports the expected 26 differing files (`Code/` and
+`GeneratedProof/` of `examples/quepaxanet` and of the 12 removed commands).
+
+## 3. The statement (draft)
+
+Name `quepaxa_robust`, definitions in `quepaxa_dist`, file
+`QuePaxa/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean`. Its form is vr's: every deployment,
+no premise, the deployment's structures, `deploymentLit`, the programs and `machines` in the statement
+file. Thread bound: quantified (`threads`), as today and as vr: no net/rpc, no `RWMutex` reader pools;
+the standard gRPC server's run contract passes each handler a `threadTok` it gives back
+(`grpcRunOkMd`, `InvGrpcBase.lean:1120`) and asks only `4 ≤ threadBound` inside its own lemmas
+(`InvGrpcRun.lean:577`), to be checked in phase 2 (§7 R3). Steps: `remoteStepBound` (`2 ^ 63`), unless
+§7 Q1's answer takes a smaller step bound.
+
+```lean
+/- Lean-first (no Rocq counterpart).
+
+**quepaxa: a key-value store replicated by QuePaxa over Go's net and gRPC** (dsverify-lab's
+quepaxa-bump-1 fork and our driver, `examples/dsverify/quepaxa`), **over every deployment** `d`
+(`quepaxa_dist.Deployment`, Go's `quepaxanet.Deployment`: each server machine's proxy, recorder and
+configuration addresses, each client machine's QuePaxa, configuration and serve addresses), passed to
+every machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d`
+(Go's `quepaxanet.WellFormed`: 3 to 255 servers, at least one client, servers × clients × 20 below
+10^6; every address valid and distinct from the others; each server's recorder on its proxy's host;
+and each proxy's and recorder's port the port of no other address) and returns at once if the check
+fails, so the statement takes no premise on `d`: on a malformed deployment every machine stops after
+its check. The bounds: QuePaxa's replica panics with fewer than 3 replicas (leader mode 2 executes
+its epoch summary as a key-value command, shorter than a command's key with 1 or 2 replicas); the
+configuration carries its number of replicas in one byte; a proxy keeps a timer per slot in a slice
+of 10^6, and the proof bounds the slots by one ticket per replica, client and request (20 per
+client); QuePaxa's proxies and recorders listen at the wildcard `0.0.0.0:<port>`, which in the net
+extension takes every address with that port. The machines (`quepaxa_dist.machines d σ`, from the
+local states `σ k`), none of which crashes:
+
+* the orchestrator (`σ 0`, `quepaxanet.Orch(d)`): chooses a configuration at random (`N` the number
+  of servers; server mode 0 or 1, a pipeline of 1 to 5 slots, epochs of 1 to 5 slots, a leader
+  timeout of 5 to 40 ms) and sends it to every client and server machine, each until it acknowledges
+  it; then `remote.Check` of the clients' operations, a number drawn at random from 1 to 20 each,
+  against the key-value map with pending puts (porcupine over `model.go`'s `Model()`, run to
+  completion; below);
+* client `c`'s machine (`σ (1 + c)`, `quepaxanet.Client(d, c)`): waits for the configuration, makes
+  its QuePaxa client (name `21 + c`; it listens at its QuePaxa address for the proxies' connections
+  back and connects to every proxy), then `remote.ServeClient` at its serve address, an operation one
+  request (a `ClientBatch` of one command, sent to every proxy) answered by the first reply within
+  its wait, at most 20 requests;
+* server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `quepaxanet.Server(d, i)`): waits
+  for the configuration, then runs QuePaxa replica `i + 1` (its proxy over TCP, its recorder over
+  gRPC, its proposers, which dial every recorder over gRPC) with the resident key-value store.
+
+**What porcupine is asked to accept.** An operation is a put of a value at one of two keys, or a get
+of a key; a put's value names its client (`"v<c>-<j>"`), so two puts never write the same value. A
+put is the command `"0" ++ key ++ value`, a get `"1" ++ key`, both through QuePaxa's log; the store
+answers a get with the key's value (`"nil"` if none). An operation that gets no reply in time has
+an unknown outcome. The model (`Model()`) accepts a history only if its operations can be put in one
+order, consistent with real time (an operation that returned before another was called comes first),
+in which every answered put sets its key to its value, every answered get returns its key's value at
+its point (nothing if it has none), and every put of unknown outcome takes effect once, at some point
+after its call, or never. A get of unknown outcome constrains nothing.
+
+In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps, along which every machine keeps
+fewer than `threads` live threads, for every `threads`, no thread of any machine is stuck and none has
+a top-level panic (`Robust`, `Robustness/Statement.lean`). Since the orchestrator panics unless
+porcupine accepts the history, this says porcupine accepts every history, under every fault the net
+extension allows (connections cut at any read or write, any delay, a dial refused); QuePaxa's own
+panics (`panic("should not happen")`, an index out of range) are excluded too.
+
+**The bounds** are the proof's. Steps: remote's clock hands out one receipt per step and its
+counters must not wrap (`remoteStepBound`). Threads: none.
+
+**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen
+by the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to
+be a fresh Go process and the machines and the network to start in their extensions' initial states
+(no listener, no connection). The class is the translation's package assumptions
+(`quepaxanet.Assumptions`); the extensions are the net extension's (`netExts`, with reflect, which
+grpc's initialization needs), closed world. Trusted besides: the Goose translation of the fork and the
+driver (`QuePaxa/Code/raxos/`), of protobuf-go and of grpc's model (`models/grpc`, the main tree's
+`Code/google_golang_org/grpc`), and the axioms the proof rests on, listed in
+`etc/tcb-collections/quepaxa.txt`: protobuf's and gRPC's trust boundary (`proto.MarshalPb`/
+`UnmarshalPb`, `grpc.ClientConn.Invoke`, `grpc.Server.Serve`, `grpc.Dial` and their opaque
+predicates), the registrations of QuePaxa's messages, `sync.Map`'s, the initializers of yaml.v2,
+encoding/gob and (§7 Q8) go-redis, `math/rand.Seed`, `fmt.Println`.
+-/
+module
+
+public import GooseLang.Ext.Net.Adequacy
+public import QuePaxa.GeneratedProof.raxos.examples.quepaxanet
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
+public import Robustness.Statement
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.iris.style.nameCheck false
+
+namespace Perennial
+
+open Iris Iris.BI Net
+
+namespace quepaxa_dist
+
+/-! ## The deployment, as the programs receive it -/
+
+/-- Go's `quepaxanet.ServerAddrs`: a server machine's proxy address (where the clients connect), its
+recorder's (where the proposers dial it over gRPC; on the proxy's host) and its configuration
+listener's. QuePaxa's proxy and recorder listen at the wildcards `0.0.0.0:<port>` of the first two. -/
+structure ServerAddrs where
+  proxy : GoString
+  recorder : GoString
+  conf : GoString
+
+/-- Go's `quepaxanet.ClientAddrs`: a client machine's QuePaxa address (where it listens for the
+proxies' connections back), its configuration listener's, and its serve address (the
+orchestrator's calls). -/
+structure ClientAddrs where
+  client : GoString
+  conf : GoString
+  serve : GoString
+
+/-- Go's `quepaxanet.Deployment`: the server machines (`servers[i]` runs QuePaxa replica `i + 1`) and
+the client machines (`clients[c]` is client `c`'s, QuePaxa name `21 + c`). Which deployments the
+programs run is Go's `quepaxanet.WellFormed` (the file header); on any other deployment every
+machine's program returns at once. -/
+structure Deployment where
+  servers : List ServerAddrs
+  clients : List ClientAddrs
+
+/-! ## The programs -/
+
+section programs
+variable [GooseExts] [GoGlobalContext]
+
+open raxos.examples in
+/-- **The deployment as a Go value**: the composite literal
+`quepaxanet.Deployment{Servers: []quepaxanet.ServerAddrs{{Proxy: …, Recorder: …, Conf: …}, …},
+Clients: []quepaxanet.ClientAddrs{{Client: …, Conf: …, Serve: …}, …}}`, field for field `d`. -/
+def deploymentLit (d : Deployment) : Expr :=
+  let lit (t : go.GoType) (es : List keyed_element) :=
+    App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
+  let fld (n : GoString) (t : go.GoType) (e : Expr) :=
+    KeyedElement (some (KeyField n)) (ElementExpression t e)
+  let srvE (s : ServerAddrs) := KeyedElement none (ElementExpression quepaxanet.ServerAddrs.ty
+    (lit quepaxanet.ServerAddrs.ty [fld go!"Proxy" go.string (Val #s.proxy),
+      fld go!"Recorder" go.string (Val #s.recorder), fld go!"Conf" go.string (Val #s.conf)]))
+  let cliE (c : ClientAddrs) := KeyedElement none (ElementExpression quepaxanet.ClientAddrs.ty
+    (lit quepaxanet.ClientAddrs.ty [fld go!"Client" go.string (Val #c.client),
+      fld go!"Conf" go.string (Val #c.conf), fld go!"Serve" go.string (Val #c.serve)]))
+  lit quepaxanet.Deployment.ty
+    [fld go!"Servers" (go.GoType.SliceType quepaxanet.ServerAddrs.ty)
+       (lit (go.GoType.SliceType quepaxanet.ServerAddrs.ty) (d.servers.map srvE)),
+     fld go!"Clients" (go.GoType.SliceType quepaxanet.ClientAddrs.ty)
+       (lit (go.GoType.SliceType quepaxanet.ClientAddrs.ty) (d.clients.map cliE))]
+
+variable [GoSemanticsFunctions]
+
+open raxos.examples in
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`, each
+running `quepaxanet`'s initialization, then its entry point on the deployment as a Go value:
+
+* the orchestrator (`σ 0`): `quepaxanet.Orch(d)`;
+* client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`): `quepaxanet.Client(d, c)`;
+* server `i`'s machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`):
+  `quepaxanet.Server(d, i)`. -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (quepaxanet.initialize' #() ;; (@! quepaxanet.Orch) (deploymentLit d), σ 0) ::
+    ((List.range d.clients.length).map (fun (c : Nat) =>
+      (quepaxanet.initialize' #() ;; (@! quepaxanet.Client) (deploymentLit d) #(W64 c), σ (1 + c))) ++
+     (List.range d.servers.length).map (fun (i : Nat) =>
+      (quepaxanet.initialize' #() ;; (@! quepaxanet.Server) (deploymentLit d) #(W64 i),
+        σ (1 + d.clients.length + i))))
+
+end programs
+
+end quepaxa_dist
+
+/-! ## The statement -/
+
+namespace raxos.examples.quepaxanet
+
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+
+/-- See the file header. -/
+def quepaxa_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [quepaxanet_sem : raxos.examples.quepaxanet.Assumptions]
+    (d : quepaxa_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
+    Robustness.Robust [] (quepaxa_dist.machines d σ) g threads remoteStepBound
+
+end raxos.examples.quepaxanet
+end Perennial
+```
+
+Gone against today's `quepaxa_remote_robust`: the twelve `cmd.*.Assumptions` binders,
+`go.BasicIntoValInj`, `heapAt`, go-redis's and grpc's `InitHyp` premises, `∀ qv : QpVocab`,
+`GrpcHyp`, `GrpcWorldHyp`, `MapHyp`, and `DistDeploy quepaxaKitAddrs`. `quepaxa_robust` is
+proved by vr's pattern: `by_cases hD : d.WF`, the bridge at `d.addrs` with the wildcard listeners
+(`Net.Statement.DistBridgeLis`'s `robust_of_distProtoLisRB`, as today) for a well-formed `d`, or at no
+address for a malformed one (`wp_*Prog_bad`).
+
+## 4. What each kit concept becomes, file by file
+
+| today | becomes |
+|---|---|
+| `etc/dsv/quepaxa.py` `GOOSE` | an ordinary `Project(name="quepaxa", root="QuePaxa", local=examples/dsverify/quepaxa)` in `etc/goose.py` (vr's); packages without `cmd/` and **without grpc's four** (`google.golang.org/grpc{,/codes,/status,/internal}`: the main tree's `models/grpc` translation instead, PLAN §2a); `lean_roots`: `raxos=QuePaxa`, `gopkg.in/yaml.v2=QuePaxa`, go-redis per Q8, `io/ioutil=` (main tree, swiftpaxos's move), `google.golang.org/grpc=` (main tree), the rest as today; `owned`: `raxos`, `gopkg_in/yaml_v2`; `module_models` kept (`models/grpc`) |
+| `PKGS`/`PROGRAMS`/`MAIN`/`HYP_INITS`/`OWN`/`special(g)` | a `Part(name='quepaxa', root='QuePaxa', …)` in `etc/gen-init.py`'s `PLAIN_PARTS` (vr's): `pkgs` without the twelve `cmd.*` and the four grpc packages; `programs={'raxos.examples.quepaxanet': 'Proof/raxos/examples/quepaxanet/PkgTable.lean'}`; `main` = today's `MAIN` + grpc's package closure (its `Init`s are the main tree's, proved: R7); `hyp_inits` = yaml.v2, encoding/gob (+ go-redis per Q8); `OWN` gone; `special`: `raxos.replica.src`'s (the descriptor, now over the main tree's `grpc.ServiceDesc`; io/ioutil's and grpc's two leave with the main-tree moves) |
+| `KITGEN` | gone (the statement hand-written; `addrs_module`'s lists replaced by `d`; `challenge_allow`: §6) |
+| `Spec/.../TopLevelRobustness.lean` (kitgen's) | hand-written, §3 |
+| `Proof/.../examples/quepaxanet/Addrs.lean` (kitgen's), `StartAddr.lean` (`kitLis`, `kitAddrs_lit`), `TopLevelDefs.lean` (`quepaxaKitAddrs`) | a class `QpWire.Cfg` (vr's `VsrWire.Cfg`) over `d`: `proxyAddr k`, `recAddr r`, `confAddr k`, `clientAddr c`, `cconfAddr c`, `clientAddrs` become `d`'s fields; `proxyLis k`/`recLis r` the wildcards of their ports (`"0.0.0.0:" ++ port`); `kitAddrs` = `d.addrs`, `kitLis` = the servers' wildcards; `unusedAddrs`/`orchAddr` gone |
+| `Proof/.../examples/quepaxanet/cmd/<node>/{Base,Init,PkgTable}.lean` (36 files), `Code`/`GeneratedProof` of `cmd/*` | gone; one `PkgTable.lean` for `quepaxanet` |
+| `Mains.lean` (twelve `wp_main`s), `Linked.lean` | `ProgsLinked.lean` (vr's: the first-run boot, `deploymentLit`, `wp_orchProg`/`wp_clientProg`/`wp_serverProg`, `wp_*Prog_bad`) |
+| `BootTable.lean` | `etc/gen-driver-boottable.py`'s, a `quepaxa` entry |
+| `NonVacuityLinked.lean` | gone (no premise to witness) |
+| `Kit.lean`, `KitLib`-like files (`Kit*.lean`, 17) | renamed by content (`ClientSpec`, `Orch`, `Server`, `Client`, `Gen`, `Codec`, `Conf`, `Await`, `Op`, `Recv`, `Conn`, `Wire`, `Sys`); the driver's new functions `WellFormed`, `AddrOk`, `decimal` (vr's proofs), `host`/`port`/`portAlone` (swiftpaxos's), `Deployment.Addrs`, `config(d)`, `serveAddrs`, `deploymentLit` |
+| `Hyp.lean` (`QpVocab`, `GrpcVocab`/`GrpcHyp`/`GrpcWorldHyp`, `MapVocab`/`MapHyp`, `PbHyp`, `qpCodec`) | PLAN §2a: shrinks to `math.rand.Seed.spec`, `time.Time.UTC.spec`, `sort.Ints.spec`, `fmt.Println.spec` and their small classes |
+| `Dsverify/Proof/{fmt/Println,sort/Ints,time/Time__UTC}.lean`, `google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean` (quepaxa's, namespace `raxos.hyp`) | the first three move into `QuePaxa/`; the protobuf two are deleted (the main tree's `MarshalPb`/`UnmarshalPb`) |
+| `Dsverify/{Code,GeneratedProof,ManualProof,Proof}/google_golang_org/grpc*` (quepaxa-owned names-only grpc), `PkgInitDsv`'s grpc entry | deleted (PLAN §2a) |
+| `Dsverify/Proof/gopkg_in/yaml_v2/` (quepaxa's only) | moves into `QuePaxa/` |
+| `Dsverify/Proof/google_golang_org/protobuf/Base.lean` (imported only by quepaxa) | moves into `QuePaxa/` or goes for the main tree's protobuf facts (`Proof/google_golang_org/protobuf/PkgInit.lean`) |
+| `Dsverify/Proof/runtime/PkgInitDsv.lean` (shared by every kit) | `QuePaxa/` uses the main tree's `Proof/runtime/PkgInitExt.lean` and `PkgInitFirst.lean` (vr's) |
+| `notes/dsv-quepaxa.md` | stays as history; its header points here |
+| `etc/tcb-collections/dsv-quepaxa.txt` | `etc/tcb-collections/quepaxa.txt`, roots `^QuePaxa/Proof/`; baseline §9 |
+| `etc/exit-allow.txt` (three QuePaxa lines), `etc/pb-init-check.py` (`proto/client`, `replica/src`), `etc/gates.sh:208` | unchanged (Go paths unchanged) |
+
+## 5. The Lean proof work and its size
+
+Today: 183 files, 43.3k lines under `Dsverify/{Proof,Spec}/raxos/`. The two halves (the gRPC/`sync.Map`
+port, PLAN §2b; the deployment) touch mostly different files.
+
+**The places that decide facts on the fixed deployment** (`git grep` under `Dsverify/{Proof,Spec}/raxos`,
+lines / files): `recAddr` 73/12, `recLis` 69/8, `clientAddr` 45/11, `clientAddrs` 42/9, `proxyLis` 40/7,
+`c < 6` 38/18, `[1, 2, 3, 4, 5]` 31/11, `proxyAddr` 26/5, `confAddr` 26/6, `kitLis` 21/4, `List.range 6`
+19/9, `kitAddrs` 18/4, `cconfAddr` 14/6, `unusedAddrs` 7/4, `quepaxaKitAddrs` 6/4, `n = 3 ∨ n = 5` 1/1
+(`KitServer.lean:100`; `Pure/Conf.lean:27`'s `c.n = 3 ∨ c.n = 5`), and **600** (the ticket count) 62/17.
+The consensus core needs no change: `Pure/Consensus.lean` is stated for any `1 ≤ n`
+(`quorum`, `agreement`, `inv_of_reach`). The port's: `qv` 214/97 (mechanical), `GrpcHyp` 25/13,
+`MapHyp` 28/10, `PbHyp` 22/17, `grpcAddr` 20/4.
+
+| piece | today | after | estimate (lines changed/new) |
+|---|---|---|---|
+| main-tree gRPC (PLAN step 1): `WithInsecure` (toml, spec, proof), `Dial` spec/axiom/Go test, `grpcLisAt`/`grpc_lis_set`/`grpcLisAt_addr`, `netListenerOpenOn`, `grpcServeTok`'s wildcard form | — | §9 axioms 9, 10 | 450 Lean, 200 Go |
+| main-tree `sync.Map` (PLAN step 2) | `MapHyp` | axioms 11–17, `MapDefs`, witness | 400 Lean, 120 Go |
+| messages (PLAN step 3): `PbClientBatch.lean`, `PerTypeConsensus.lean` | `qpCodec`, `marshalPre`/`unmarshalPre` | axioms 1–8, `ReqSat`/`RepSat`, `wireLen_ok` | 1800 Lean, 500 Go |
+| translation switch (PLAN step 4) | the part's grpc, `PkgInitDsv` | the main tree's grpc | 100 |
+| the port (PLAN step 5): `Proto.lean`'s `consensusSvc`, client stubs over `Invoke`, handlers over `grpcMethodOkMd`, the serve loop over `Serve`'s wildcard form, `setupgRPC` over `Dial`/`WithInsecure`, the store over `syncMapOwn`, `MarshalPb`/`UnmarshalPb` at the proxy and the client, `Start.lean`, `qv` removed | 97 files | | 2500 rewritten, 400 mechanical |
+| message sizes (PLAN step 6, §7 Q1) | none needed | per the other helper's answer | 200–1500 |
+| the deployment class `QpWire.Cfg` (addresses from `d`), `Proto.lean`'s `netProtos` over `d`'s lists, `recAddr`'s `find?` (`Proto.lean:155`) over `d` | literals | over `d` | 400–600 |
+| the ticket supply over `n`, `nc` (`Ghost.lean:142-147`, `Cons/Lemmas.lean`'s `spent_le600`, `Cons/Laws.lean`, `smrInv`'s `c < 6 ∧ n ≤ 20`, `RunClientBatch`/`RunProposeLemmas`' slot `< 10^6` from `n·nc·K < 10^6`) | `600`, `6` | `n * nc * K` with `WellFormed`'s bound | 300–500 |
+| `Pure/Conf.lean`'s `ConfOk` (`n = 3 ∨ n = 5` → `n = ns`), `MabCalc.lean` (`m ≤ 5`, `mab_decimal_digit` on one digit → `m ≤ 255`, digits of `m`), `MabSpecs.lean` | five replicas | `3 ≤ n ≤ 255` | 300–500 |
+| driver: `WellFormed`, `AddrOk`, `decimal`, `host`/`port`/`portAlone`, `Deployment.Addrs`, `config(d)`, `serveAddrs`, `Gens(nc)`, `Gen`'s `digits c ++ "-"`, `deploymentLit` | `KitConf`, `KitGen`, `Addrs` | vr's `WellFormed.lean`/`AddrOk.lean`/`decimal.lean`/`Deployment__Addrs.lean`/`DeploymentLit.lean` adapted; swiftpaxos's `portAlone` proofs | 900–1200 |
+| `KitOrch`, `KitClient`, `KitNewClient`, `KitServer`, `KitOp`, `KitAwait`, `KitSys`, `KitConn` | over the constant lists, `NC`, `MaxReplicas`, the idle server | over `d` (index check, `WellFormed` first, `nc`, every server a replica) | 400–600 |
+| `Start.lean`, `StartGhost.lean` (wildcards' `lisToks` at `d`'s ports from `portAlone`), `TopLevelRobustness.lean`, `ProgsLinked.lean`, boot | twelve literal machines | vr's + swiftpaxos's wildcard split | 700–1000 |
+
+Total: about 9–11k lines new or changed (6–7k for the port, PLAN §7, and 3–4.5k for the conversion);
+deleted: about 1.7k hand-written (`Mains`, `NonVacuityLinked`, `Addrs`, `Hyp.lean`'s gRPC and Map
+parts) plus the generated `cmd/` files and the part's grpc translation (over 5k lines).
+
+## 6. Kitgen, the gates and the other kits
+
+Nothing outside quepaxa imports its Lean: `git grep` of `Dsverify.{Proof,Spec}.raxos` finds only
+quepaxa's own files, its four trust-boundary files (`Dsverify/Proof/{fmt/Println,sort/Ints,
+time/Time__UTC}.lean`, `google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean`), `etc/dsv/quepaxa.py`,
+`etc/dsv/tools/quepaxa-port.py`, `etc/iris-premise-baseline.txt` and the collection. Shared with other
+examples:
+
+- **go-redis** (`Dsverify/{Code,GeneratedProof,Proof}/github_com/go_redis`, owned by dsv-rabia; 26+2
+  importers in quepaxa, 29 in rabia, one `etc/kitlibs-check-test` fixture): its home depends on the
+  shared Q8 (rabia's Q1): under (a') a main-tree home serving both; under (b)/(c) for rabia it leaves
+  rabia's closure and quepaxa takes it (`owned`), unless quepaxa's own replica gets the same treatment
+  (`replica/src/kvStore.go` is QuePaxa's only go-redis user; benchmark mode 0, never mode 1).
+- **`PkgInitDsv`** (every kit): quepaxa leaves it for the main tree's `PkgInitExt`/`PkgInitFirst`.
+- **`Net.Statement.DistBridgeLis`** (the wildcard bridge, epaxos's and quepaxa's): already in `Net/`.
+- **remote's `Bounds`** (`Net/`), **`Proof/math/rand/IntnPos`**, **encoding/gob's names and init** (main
+  tree): already common; **io/ioutil** (quepaxa's `configuration` and zerolog): moving to the main tree on
+  swiftpaxos's branch (assumed).
+- **`AddrOk`/`decimal`** (vr, hraft, swiftpaxos, rabia copies) and **`host`/`port`/`portAlone`**
+  (swiftpaxos's): copied in Go, proofs adapted (rabia's Q6: a common Go package is a separate item).
+- **The main tree's gRPC** (etcd, grpcdriver): the `grpcServeTok` widening (§9 axiom 10) changes a
+  shared definition and rebuilds the etcd cone; `WithInsecure`, `Dial` add to it.
+- **`sync.Map`** (main tree, §9 11–17): new, etcd-usable.
+
+Gates: `kitgen --check` stops seeing quepaxa once `etc/dsv/quepaxa.py` goes (vr's); `goose --check`,
+`gen-init --check`, `tier-check`, `exit-check` (the programs in the statement file),
+`pb-init-check` (unchanged paths), `tcb-report --collection etc/tcb-collections/quepaxa.txt`. A
+quepaxa challenge export: as vr's (the coordinator's call), with PLAN's Q7 if exported.
+
+## 7. Risks and open questions
+
+Risks:
+- **R1, message sizes** (PLAN R1): the standard `Invoke`/`Serve` need every request and reply below
+  `2^32` (`grpcInvokerOk`; `grpcServeTok`'s `grpcRepliesBounded`, since `grpcRepliesFit`, its other
+  branch, is an opaque workload premise, `InvGrpcServer.lean:604`, not to be used), `MarshalPb` below
+  `2^48`. Q1.
+- **R2, the wildcard** in the proof: the `lisToks` of every address at a proxy's or recorder's port,
+  split off per server from `portAlone` (swiftpaxos's B3 pattern); and `Serve`'s wildcard form (§9, 10).
+- **R3, threads**: the statement quantifies `threads`; the main tree's grpc lemmas use
+  `4 ≤ threadBound` (`InvGrpcRun.lean:577-738`). If a reached spec needs a lower bound, `Robust` for
+  `threads < 4` must be shown another way (or a fixed bound taken, swiftpaxos's form). Check in the port.
+- **R4, grpc's initializer** in every machine (the twelve `PkgTable`s): its package closure joins the
+  boot (`credentials`, `resolver`, `grpclog`, ...); re-probe its `#print axioms` on current `lean`
+  (PLAN's probe was at `df0e97d053`: `grpclog.initFuncsOk`, `proto.EqualStatus.wp_proof`; since then
+  `grpclog.SetLoggerV2.wp_proof` was revised on prove-grpcsmall: check whether the initializer reaches it).
+- **R5, hidden constants**: `MabCalc`'s case splits on `m ≤ 5`, `Proto.lean`'s `find?` over
+  `[1,2,3,4,5]`, the ticket list's `decide`s; `etc/importers.py --uses` before starting.
+- **R6**: the port and the conversion each rebuild the whole quepaxa cone many times (PLAN: 35–50 VM
+  builds for the port; the conversion's part move once more).
+
+Open questions (defaults taken where PLAN proposes one; each flagged for Upamanyu):
+- **Q1 (open; another helper investigates). Message sizes.** Not decided here. An input for that
+  investigation: the proof already bounds every slot by the ticket supply (`n * nc * K`, below `10^6`
+  by `WellFormed`), so a `ProposerMessage`'s `decidedSlots` (`proposer.go:391`) has fewer than
+  `10^6` entries, each a decided proposal of at most `BatchSize` = 50 batch ids (`proxyclienthandler.go:158-178`;
+  an epoch summary is one string of at most `5 + 4·255` bytes) of a few bytes each (`"<name>.<seq>"`,
+  at most 8 bytes): on the order of `10^6 · 50 · 12 ≈ 6·10^8` bytes, below `2^32`. If that accounting
+  holds (and `RecorderResponse`/`DecideResponse` similarly, from the ticket supply and the
+  `nc · K` batches), the sizes follow from the existing ghost state without a step bound; to be
+  checked against the other helper's analysis.
+- **Q2. `Serve`'s wildcard.** Default (PLAN 1d): widen `grpcServeTok` with a wildcard form (a change
+  of a shared axiom's statement, a full etcd rebuild). Alternative: a one-line fork change, the
+  recorder listening at `IP + ":" + RECORDERPORT` (`recorder.go:69`), excluded by the decision not to
+  change QuePaxa's Go. The proxy's wildcard (`proxy.go:205`) is plain TCP, already handled by the
+  bridge.
+- **Q2b. The port rule** (`portAlone`) excludes the natural multi-host deployment (one replica per
+  host, every proxy at one port), as swiftpaxos's Q2: soundness is unaffected (every Linux run is a
+  model run), only the model's wildcard is coarser than Linux (a wildcard takes every address at its
+  port, D21). Swiftpaxos's option (b), the net extension knowing each machine's IPs, would let
+  `WellFormed` check per host; shared with swiftpaxos (and epaxos). Default: accept the rule.
+- **Q3. `sync.Map`'s home** (PLAN Q3). Default: the main tree, axioms at `HashTrieMap[any,any]` level
+  (11–12, exactly Perennial's `sorry` instances, which are still `sorry` at the pin `d76fe0fd5` and at
+  Perennial `origin/lean` `c8f01164b`).
+- **Q4 → Q8.** PLAN's Q4 (go-redis's premise) cannot stand: no premise. See Q8.
+- **Q5. gRPC message types** (PLAN Q5). Default: a registration axiom per type, the trusted `wireLen`
+  checked by the Go tests; no separate encoder axiom.
+- **Q6. `GrpcEntry.nr`** (PLAN Q6). Default: `false` for the three `Consensus` entries.
+- **Q7. What a challenge ships** (PLAN Q7): moot unless quepaxa stays exportable (§6).
+- **Q8 (for the lead; shared with rabia's Q1). go-redis's initializer.** QuePaxa's replica imports
+  go-redis (`replica/src/kvStore.go:5`) for benchmark mode 1, which the driver never uses (mode 0,
+  `runReplica`); every machine runs its initializer, which reaches `crypto/internal/fips140`'s
+  (`GODEBUG=fips140=…` panics on an unknown value). Rabia's options (a)/(a') (a named axiom with the
+  environment claim, or `GodebugFips140Off` as its own axiom), (b)/(c) (the fork drops the redis mode,
+  or puts it behind a build tag: a change to QuePaxa's Go, which rule 5 does not list), (d) translate
+  it. Whatever rabia's answer, quepaxa takes the same.
+- **Q9 (new). QuePaxa panics with 1 or 2 replicas** (§1). Default here: `MinServers = 3`, QuePaxa
+  unchanged. Alternative (vr's precedent: system code changed because it is buggy): fix the fork
+  (skip epoch summaries in `executeClientBatches`, or in `residentExecute` commands shorter than
+  `1+keyLen`), then `MinServers = 1`. To record in `issues/` with a Go test (the lead; not filed here).
+  With `N = 1` a second latent problem would appear: `getRandomClient` (`proposer.go:136-141`) loops
+  forever when the only replica is itself (reached only by a fetch, which one replica never needs).
+- **Q10. The size bound's form**: `len(Servers) * len(Clients) * K < 10^6` (the code's array through
+  the proof's tickets), rather than separate maxima: the most permissive form; or round to separate
+  bounds (e.g. 255 servers, 196 clients) for a simpler statement?
+- **Q11. grpc's environment claim.** The main tree's grpc model proves its initializer; real grpc-go's
+  imports reach `crypto/tls` and `crypto/internal/fips140` too, so the `GODEBUG=fips140` claim of Q8 is
+  implicit in trusting `models/grpc` as grpc-go. Worth stating with Q8's answer.
+- **Q12.** `Robust` gives a fresh process per machine; QuePaxa's proxy calls `rand.Seed`
+  (`proxy.go:221`), the existing `math.rand.Seed.wp_proof` axiom: unchanged.
+
+## 8. The order of work
+
+Landable alone first, then the port, then the conversion (the coordinator's order):
+
+1. **Message evidence (Go only, lands alone)**: `examples/stdlib/raxospb/` tests against protobuf-go
+   v1.36.12 and grpc's codec: `ClientBatch`'s encoding and round trip with unknown fields
+   (`clientbatch_test.go`, adversarial file as `snapshot_adv_test.go`), the six `Consensus` messages'
+   `enc*`/`wireLen` against `proto.Marshal`/`proto.Size` (`consensus_test.go`). Then the
+   `PbClientBatch.lean`/`PerTypeConsensus.lean` instances and axioms 1–8 (in `Dsverify/` until step 6
+   moves them), `axiom`-skill reviews.
+2. **Main-tree gRPC, client side (lands alone)**: `WithInsecure` in `grpc.toml`'s `translate`, spec
+   and proof over `insecure.NewCredentials.wp_proof`; `grpc.Dial`'s spec and axiom 9, with its Go test
+   against grpc-go v1.84 and `models/grpc`; review.
+3. **Main-tree gRPC, server side (lands alone; Q2)**: `netListenerOpenOn`, `grpcLisAt`,
+   `grpc_lis_set`, `grpcLisAt_addr` (theorems), `grpcServeTok`'s wildcard form (axiom 10 widened),
+   Go test (`Serve` on `0.0.0.0:p` dialed at `127.0.0.1:p`), review; interfaces regenerated; a full
+   build.
+4. **Main-tree `sync.Map` (lands alone; Q3)**: `MapDefs`, axioms 11–17, the witness, Go test under
+   `-race`, review, `notes/perennial-changes.md`.
+5. **The port (one branch, in `Dsverify/`)**: the translation switch (drop the part's grpc), PLAN
+   §2b, and the size bounds per Q1's answer. Lands as a statement change of `quepaxa_remote_robust`
+   (premises `qv`, `GrpcHyp`, `GrpcWorldHyp`, `MapHyp` and grpc's `InitHyp` gone; go-redis's left for
+   step 6), with Upamanyu's approval.
+6. **The conversion (one branch)**: the Go of this branch (§2); project `quepaxa`, part `QuePaxa/`
+   (the moves of §4), `PLAIN_PARTS` entry, translations regenerated; `MinServers` per Q9; the
+   deployment class, tickets over `n·nc·K`, `ConfOk`/`MabCalc` over `n`, the driver proofs, the start
+   with `d`'s wildcards, `ProgsLinked`, `quepaxa_robust` (§3); go-redis per Q8; `etc/dsv/quepaxa.py`
+   gone; collection `quepaxa.txt`; notes; gates.
+
+Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
+before step 6; Q1 before step 5's size work.
+
+## 9. The axioms
+
+Checked against `origin/lean` `166b9fdfab` (Perennial pin `d76fe0fd5`). Every name below either exists
+there or is new; "PLAN #" is PLAN §1's numbering.
+
+**New (each needs Upamanyu's approval and an `axiom`-skill review):**
+
+| # | name | what | file (new) | evidence |
+|---|---|---|---|---|
+| 1 | `Perennial.raxos.msg.cbEncC_ok` | `ClientBatch`'s encoder decodes back (`walpb`'s `snapEncC_ok` pattern, `PbSnapshot.lean:75`) | `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` | step 1's Go test |
+| 2 | `Perennial.raxos.msg.pbClientBatchC_reg` | `pbModelOf … ClientBatch.ty = some pbClientBatchC` (`pbSnapC_reg` pattern, `PbSnapshot.lean:308`) | same | same |
+| 3–5 | `Perennial.raxos.msg.pb{ProposerMessage,DecideRequest,Decisions}T_reqReg` | `grpcReqModelOf` registrations (`PerTypeStringValue.lean:299`'s pattern) | `QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean` | step 1's Go test (`wireLen` against `proto.Size`) |
+| 6–8 | `Perennial.raxos.msg.pb{RecorderResponse,DecideResponse,Empty}T_repReg` | `grpcRepModelOf` registrations | same | same |
+| 9 | `Perennial.EtcdGrove.grpc.Dial.wp_proof` | `Dial(target, opts)` with a transport-credentials option, no resolvers, a passthrough target: nil error and `grpcConn` (PLAN §1c's draft). Not provable now: `NewClient` is itself an axiom with no points-to of `cc` | `Spec/` and `Proof/google_golang_org/grpc/Dial.lean` | Go test against grpc-go v1.84 and `models/grpc` |
+| 11 | `Perennial.EtcdGrove.syncMapHtm_tp` | Perennial's `sorry` `HashTrieMap_typed_pointsto` at `any, any` | `Proof/sync/MapDefs.lean` | the witness (`MapWitness.lean`) |
+| 12 | `Perennial.EtcdGrove.syncMapHtm_ivt` | Perennial's `sorry` `HashTrieMap_into_val_typed` | same | same |
+| 13 | `Perennial.EtcdGrove.syncMapOwn_timeless` | `Timeless (syncMapOwn m M)` | same | `own := True` |
+| 14 | `Perennial.EtcdGrove.syncMap_own_zero` | a zero `sync.Map` owns `∅` | same | same |
+| 15–17 | `Perennial.EtcdGrove.sync.Map.{Load,Store,Delete}.wp_proof` | logically atomic, string keys (`Hyp.lean`'s `MapHyp` specs over `syncMapOwn`) | `Spec/sync/Map__*.lean`, `Proof/sync/Map__*.lean` | Go test under `-race` |
+
+**Changed (default of Q2):** 10, `Perennial.EtcdGrove.grpc.Server.Serve.wp_proof`
+(`Proof/google_golang_org/grpc/Server__Serve.lean:50`), through `grpcServeTok`
+(`InvGrpcRun.lean:219`) gaining the wildcard form `grpcSrvNew … ∗ netListenerOpenOn lis la ∗ grpcLisAt
+la Svc`. Since PLAN, `grpcServeTok` has `⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc`: quepaxa must use
+`grpcRepliesBounded` (R1).
+
+**Kept (existing, quepaxa's today):** `Perennial.encoding.gob.wp_initialize'`,
+`Perennial.gopkg_in.yaml_v2.wp_initialize'`, `Perennial.math.rand.Seed.wp_proof`,
+`Perennial.raxos.hyp.fmt.Println.wp_proof`; the opaques `Perennial.raxos.msg.clientMI`/`replicaMI`
+(collection lines; whether they survive the message instances is step 1's to see). go-redis's
+`wp_initialize'` per Q8.
+
+**Reached from the main tree (existing, shared; join quepaxa's collection):**
+`Perennial.EtcdGrove.proto.MarshalPb.wp_proof`, `…UnmarshalPb.wp_proof`
+(`Proof/google_golang_org/protobuf/proto/{MarshalPb,UnmarshalPb}.lean:24`),
+`Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof` (`ClientConn__Invoke.lean:44`), `grpcConn`,
+`grpcConn_persistent`, `grpcWrotePeer` (`InvGrpcBase.lean:1234-1253`), `grpcProtoCodec`,
+`grpcSrvAtLis` (`InvGrpcServer.lean:117,128`), `grpcStatsHandlerOk` (`InvGrpcStats.lean:26`); grpc's
+initializer's: `google_golang_org.grpc.grpclog.initFuncsOk` (`Proof/google_golang_org/grpc/grpclog/Init.lean:49`),
+`proto.EqualStatus.wp_proof` (`EqualStatus.lean:27`), to re-probe (R4).
+
+**Removed:** `Perennial.raxos.hyp.proto.Marshal.wp_proof`, `…Unmarshal.wp_proof`, and the statement's
+premises (`GrpcHyp`, `GrpcWorldHyp`, `MapHyp`, `QpVocab`, both `InitHyp`s).
+
+Confirmed present on `origin/lean` (PLAN §3's specs): `grpc.NewServer.spec` (proved),
+`grpc.Server.RegisterService.spec` (proved), `grpc.Server.Serve.spec` (axiom),
+`grpc.ClientConn.Invoke.spec` (axiom), `grpc.NewClient.spec` (axiom), `insecure.NewCredentials.wp_proof`
+(a theorem), `grpc_addr_set`, `grpc_addr_set_tok`, `isGrpcRpcMd_of_addr`, `netProto_alloc`,
+`depSlots_alloc`, `lis_set_proto`, `lisProto_addr`, `netListenerOpen`, `ProtoMsgT`, `pbModelOf`,
+`grpcReqModelOf`/`grpcRepModelOf`. Absent (new in steps 2–4): `grpc.WithInsecure` (translated names
+only; the model's body at `models/grpc/dialoptions.go:410`), `grpc.Dial`'s spec (names only; the
+model's `clientconn.go:195`), `grpcLisAt`, `netListenerOpenOn`, `dialDefaultPassthrough`,
+`syncMapOwn`.

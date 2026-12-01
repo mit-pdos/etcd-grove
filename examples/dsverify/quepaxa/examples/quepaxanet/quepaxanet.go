@@ -1,33 +1,44 @@
-// Package quepaxanet is the QuePaxa kit (dsverify-lab's quepaxa-bump-1, notes/dsv-quepaxa.md) as an
-// instance of examples/lib/remote: QuePaxa's replicated key-value store over TCP (Go's net package,
-// and gRPC between the replicas' proposers and recorders), whose clients each run on a machine of
-// their own, checked by porcupine on an orchestrator machine. Twelve machines, each a command of
-// cmd/:
+// Package quepaxanet is a key-value store replicated by QuePaxa (dsverify-lab's quepaxa-bump-1 fork,
+// notes/dsv-quepaxa.md) over TCP (Go's net package, and gRPC between the replicas' proposers and
+// recorders), whose clients each run on a machine of their own, checked by porcupine on an
+// orchestrator machine (examples/lib/remote). A deployment d (Deployment, deployment.go: MinServers
+// (3) to MaxServers servers, at least one client, len(d.Servers) * len(d.Clients) * K below MaxSlots, at
+// the addresses d gives) has one machine per server and per client and the orchestrator's, each
+// running one of three programs, which receive d and first check it (WellFormed), returning at once
+// if it fails:
 //
-//   - the orchestrator (Orch): it chooses the deployment's configuration at random and sends it to
-//     every client machine and to the server machines that run replicas (New), then remote.Check of
-//     NC clients' K operations each, made at the clients' own machines, against the key-value map
-//     with pending puts (Model, model.go);
-//   - client machine c (Client, c < NC): its QuePaxa client (NewClient: it waits for the
-//     configuration, listens for the replicas' connections back and connects to every replica's
-//     proxy), then remote.ServeClient whose operation is Op over that client (at most K requests:
-//     later operations are unknown);
-//   - server machine id (Server, 1 <= id <= MaxReplicas): it waits for the configuration; if it is
-//     one of the configuration's replicas it runs QuePaxa replica id, as replica/main.go runs it.
+//   - the orchestrator (Orch): it chooses a configuration at random (choose: the number of
+//     replicas N is len(d.Servers); server mode 0 or 1, a pipeline of 1 to 5 slots, epochs of 1 to
+//     5 slots, a leader timeout of 5 to 40 ms) and sends it to every client machine and every
+//     server (Configure), each until it acknowledges it; then remote.Check of the clients'
+//     operations, 1 to K each (a number drawn at random), made at the clients' own machines,
+//     against the key-value map with pending puts (Model, model.go): it panics unless porcupine
+//     accepts the history;
+//   - client c's machine, 0 <= c < len(d.Clients) (Client): it waits for the configuration and
+//     makes its QuePaxa client (name ClientName+c: it listens at d.Clients[c].Client for the
+//     replicas' connections back and connects to every replica's proxy), then remote.ServeClient
+//     at d.Clients[c].Serve, whose operation is Op over that client (at most K requests: later
+//     operations are unknown);
+//   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration, then
+//     runs QuePaxa replica i+1 (its proxy, its recorder served over gRPC, its proposers), as
+//     replica/main.go runs it. Every server is a replica.
 //
-// The configuration (Conf): 3 or 5 replicas (on server machines 1..N; with 3, server machines 4
-// and 5 never get one and only wait), leader mode 2 (the multi-armed bandit), server mode 0 or 1,
-// a pipeline of 1 to 5 slots, epochs of 1 to 5 slots, and a leader timeout of 5 to 40 ms.
+// The workload. Client c's j-th operation (Gen) is a put (j even) and then a get (j odd) of the
+// same key, one of NKeys keys of KeyLen bytes; a put's value "v<c>-<j>" names its client, so two
+// puts never write the same value. An operation that gets no answer in time has an unknown outcome
+// (Out{Unknown: true}): a put may have taken effect, may take effect later, or never (the model's
+// pending put); a get changes nothing.
 //
-// An operation that gets no answer in time has an unknown outcome (Out{Unknown: true}): a put may
-// have taken effect, may take effect later, or never (the model's pending put); a get changes
+// What porcupine is asked to accept. The model (Model) accepts a history only if its operations
+// can be put in one order, consistent with real time (an operation that returned before another
+// was called comes first), in which every answered put sets its key to its value, every answered
+// get returns its key's value at its point (nothing if none), and every put of unknown outcome
+// takes effect once, at some point after its call, or never. A get of unknown outcome constrains
 // nothing.
 //
-// (dsverify-lab's kit ran the orchestrator with its own remote driver, recorder and check.KV over
-// its models.KvIn/KvOut, with unknown outcomes as porcupine's pending operations, and the nodes at
-// 10.77.0.x with the same ports on every host; here they are remote's, lintest's and porcupine's,
-// the model is the kit's own (model.go), and every node's addresses are distinct ports of
-// 127.0.0.1 (address lists in place of the lab's ports(addrs, port)).)
+// Faults (lost, late, cut connections, refused dials) come from the network; nothing here makes
+// any. Time is not modeled in the theorem: the timeouts, sleeps and waits only shape the runs of
+// the tests.
 package quepaxanet
 
 import (
@@ -47,16 +58,13 @@ import (
 	raxos "raxos/replica/src"
 )
 
-// The configuration (the lab's kit.toml): NC clients, K operations each, at most MaxReplicas
-// replicas, NKeys keys of KeyLen bytes (values of ValLen bytes in QuePaxa's flags), the first
-// client's QuePaxa name ClientName, QuePaxa's constant flags (BatchSize, BatchTimeUs, LeaderMode,
-// TimeEpochMs), an operation's wait for its answer OpMs, Listen's and Dial's retry RetryMs, the
-// orchestrator's wait for the deployment's start StartMs, and the bound on a client's random wait
-// before its first operation, NC*StaggerMs.
+// The constants: K operations at most per client, NKeys keys of KeyLen bytes (values of ValLen
+// bytes in QuePaxa's flags), the first client's QuePaxa name ClientName, QuePaxa's constant flags
+// (BatchSize, BatchTimeUs, LeaderMode, TimeEpochMs), an operation's wait for its answer OpMs,
+// Listen's and Dial's retry RetryMs, the orchestrator's wait for the deployment's start StartMs,
+// and, per client, the bound on a client's random wait before its first operation, StaggerMs.
 const (
-	NC          uint64 = 6
 	K           uint64 = 20
-	MaxReplicas uint64 = 5
 	NKeys       uint64 = 2
 	KeyLen      uint64 = 8
 	ValLen      uint64 = 8
@@ -71,80 +79,10 @@ const (
 	StaggerMs   uint64 = 1000
 )
 
-// AttemptMs bounds one call between the orchestrator and a client machine: a client's stagger and
-// an operation's wait, with time to spare.
-const AttemptMs uint64 = OpMs + NC*StaggerMs + 2000
-
-// Addrs is every node's first address, by node id: node 0 the orchestrator (unused), nodes 1..NC
-// the client machines (client c on node 1+c: its QuePaxa client's listener, where the replicas
-// connect back), then server machines 1..MaxReplicas (server machine k on node NC+k: its replica's
-// proxy, where clients connect).
-func Addrs() []string {
-	return []string{
-		"127.0.0.1:7600",
-		"127.0.0.1:7601",
-		"127.0.0.1:7602",
-		"127.0.0.1:7603",
-		"127.0.0.1:7604",
-		"127.0.0.1:7605",
-		"127.0.0.1:7606",
-		"127.0.0.1:7607",
-		"127.0.0.1:7608",
-		"127.0.0.1:7609",
-		"127.0.0.1:7610",
-		"127.0.0.1:7611",
-	}
-}
-
-// RecAddrs is every node's recorder (gRPC) address, by node id (only the server machines'
-// are used).
-func RecAddrs() []string {
-	return []string{
-		"127.0.0.1:7620",
-		"127.0.0.1:7621",
-		"127.0.0.1:7622",
-		"127.0.0.1:7623",
-		"127.0.0.1:7624",
-		"127.0.0.1:7625",
-		"127.0.0.1:7626",
-		"127.0.0.1:7627",
-		"127.0.0.1:7628",
-		"127.0.0.1:7629",
-		"127.0.0.1:7630",
-		"127.0.0.1:7631",
-	}
-}
-
-// CfgAddrs is every node's configuration address, by node id, where a client or server machine
-// waits for the configuration the orchestrator chose (the orchestrator's is unused).
-func CfgAddrs() []string {
-	return []string{
-		"127.0.0.1:7640",
-		"127.0.0.1:7641",
-		"127.0.0.1:7642",
-		"127.0.0.1:7643",
-		"127.0.0.1:7644",
-		"127.0.0.1:7645",
-		"127.0.0.1:7646",
-		"127.0.0.1:7647",
-		"127.0.0.1:7648",
-		"127.0.0.1:7649",
-		"127.0.0.1:7650",
-		"127.0.0.1:7651",
-	}
-}
-
-// ClientAddrs is the client machines' addresses for the orchestrator's calls (remote.Serve),
-// client c's at index c.
-func ClientAddrs() []string {
-	return []string{
-		"127.0.0.1:7661",
-		"127.0.0.1:7662",
-		"127.0.0.1:7663",
-		"127.0.0.1:7664",
-		"127.0.0.1:7665",
-		"127.0.0.1:7666",
-	}
+// attemptMs bounds one call between the orchestrator and a client machine of a deployment of nc
+// clients: a client's stagger and an operation's wait, with time to spare.
+func attemptMs(nc uint64) uint64 {
+	return OpMs + nc*StaggerMs + 2000
 }
 
 // confAck is a node's answer to a configuration it accepted.
@@ -153,24 +91,20 @@ const confAck = 0x6b
 // confLen is the length of a configuration on the wire (encode).
 const confLen = 5
 
-// Conf is a configuration of the deployment: the number of replicas (3 or 5: server machines
-// 1..N) and the values of replica/main.go's flags that vary (the others are the constants above:
+// Conf is a configuration of the deployment: the number of replicas (N: every server, so
+// len(d.Servers)) and the values of replica/main.go's flags that vary (the others are the constants above:
 // leader mode 2, batch size, batch time, benchmark mode 0, key length).
 type Conf struct {
-	N          uint64 // replicas: 3 or 5
+	N          uint64 // replicas: len(d.Servers)
 	ServerMode uint64 // main.go's -serverMode: 0 or 1
 	Pipeline   uint64 // main.go's -pipelineLength: 1..5
 	Epoch      uint64 // main.go's -epochSize: 1..5
 	TimeoutUs  uint64 // main.go's -leaderTimeout: 5000, 10000, ..., 40000
 }
 
-// choose picks a configuration at random (math/rand: in the theorem, any choice).
-func choose() Conf {
-	n := uint64(3)
-	if rand.Intn(2) == 1 {
-		n = 5
-	}
-	return Conf{N: n, ServerMode: uint64(rand.Intn(2)), Pipeline: 1 + uint64(rand.Intn(5)),
+// choose picks a configuration of ns replicas at random (math/rand: in the theorem, any choice).
+func choose(ns uint64) Conf {
+	return Conf{N: ns, ServerMode: uint64(rand.Intn(2)), Pipeline: 1 + uint64(rand.Intn(5)),
 		Epoch: 1 + uint64(rand.Intn(5)), TimeoutUs: 5000 + 5000*uint64(rand.Intn(8))}
 }
 
@@ -179,11 +113,11 @@ func (c Conf) encode() []byte {
 	return []byte{byte(c.N), byte(c.ServerMode), byte(c.Pipeline), byte(c.Epoch), byte(c.TimeoutUs / 5000)}
 }
 
-// decode is the configuration b (confLen bytes) encodes, if b is one choose can pick.
-func decode(b []byte) (Conf, bool) {
+// decode is the configuration b (confLen bytes) encodes, if b is one choose(ns) can pick.
+func decode(b []byte, ns uint64) (Conf, bool) {
 	c := Conf{N: uint64(b[0]), ServerMode: uint64(b[1]), Pipeline: uint64(b[2]), Epoch: uint64(b[3]),
 		TimeoutUs: 5000 * uint64(b[4])}
-	ok := (c.N == 3 || c.N == 5) && c.ServerMode <= 1 && 1 <= c.Pipeline && c.Pipeline <= 5 &&
+	ok := c.N == ns && c.ServerMode <= 1 && 1 <= c.Pipeline && c.Pipeline <= 5 &&
 		1 <= c.Epoch && c.Epoch <= 5 && 5000 <= c.TimeoutUs && c.TimeoutUs <= 40000
 	return c, ok
 }
@@ -194,8 +128,8 @@ func (c Conf) String() string {
 		digits(c.Pipeline) + ", epochs of " + digits(c.Epoch) + ", leader timeout " + digits(c.TimeoutUs) + " us"
 }
 
-// LogPath is QuePaxa's logFilePath, where its status operations write logs (no operation of this
-// kit's reaches them).
+// LogPath is QuePaxa's logFilePath, where its status operations write logs (no operation of the
+// driver's reaches them).
 const LogPath = "/tmp/quepaxa-net/"
 
 // NotFound is a get's result for a key never put (QuePaxa's resident store answers "1"+key+"nil").
@@ -205,19 +139,17 @@ const NotFound = "nil"
 // benchmark client's clientBatchRpc).
 const clientBatchRpc = 1
 
-// New is the orchestrator's setup of the deployment: it chooses the configuration at random and
-// sends it to every node that needs it, at the nodes' configuration addresses cfgs.
-func New(cfgs []string) {
-	send(cfgs, choose())
-}
-
-// send sends the configuration conf to every client machine and to server machines 1..conf.N
-// (nodes NC+1..NC+conf.N), node n at its configuration address cfgs[n], each until it
-// acknowledges it.
-func send(cfgs []string, conf Conf) {
+// Configure sends the configuration conf to every client machine and every server of d, at their
+// configuration addresses, each until it acknowledges it.
+func Configure(d Deployment, conf Conf) {
 	log.Println("quepaxanet: configuration: " + conf.String())
-	for n := uint64(1); n <= NC+conf.N; n++ {
-		for !sendConf(cfgs[n], conf.encode()) {
+	for _, c := range d.Clients {
+		for !sendConf(c.Conf, conf.encode()) {
+			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
+		}
+	}
+	for _, s := range d.Servers {
+		for !sendConf(s.Conf, conf.encode()) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
@@ -256,10 +188,12 @@ type replica struct {
 
 // Sys is a client machine's view of the deployment: client c as one QuePaxa client (name
 // ClientName+c) connected to every replica's proxy, matching answers to its requests by batch id,
-// and the sequence number of its next request (both under mu).
+// and the sequence number of its next request (both under mu); nc is the deployment's number of
+// clients (Op's stagger).
 type Sys struct {
 	conf     Conf
 	c        uint64
+	nc       uint64
 	name     uint64 // ClientName + c
 	checks   bool
 	mu       sync.Mutex
@@ -269,35 +203,29 @@ type Sys struct {
 	next     uint64
 }
 
-// NewClient is client c's machine's side of the deployment: it waits for the configuration and
-// makes client c's QuePaxa client, without the stress test's checks.
-func NewClient(c uint64) *Sys {
-	return newClient(Addrs(), CfgAddrs(), c, false)
-}
-
-// newClient is NewClient in the deployment at addrs, with the nodes' configuration addresses
-// cfgs (each indexed by node; kit_test.go's on free loopback ports): it waits for the
-// configuration on cfgs[1+c], registers the protobuf model's codec, listens on its node's address
-// addrs[1+c] for the replicas' connections back to the client (QuePaxa's client listens on its
-// configured address; each proxy dials it when the client connects), and connects to every
-// replica's proxy (server machines 1..N, nodes NC+1..NC+N; retrying until each accepts, as
-// QuePaxa's client connects to every replica before it sends). With checks (the stress test
-// only), a replica that answers a request twice panics (it executed the request twice).
-func newClient(addrs []string, cfgs []string, c uint64, checks bool) *Sys {
+// newClient is client c's machine's QuePaxa client in d: it waits for the configuration on
+// d.Clients[c].Conf, registers the protobuf model's codec, listens at d.Clients[c].Client for the
+// replicas' connections back to the client (QuePaxa's client listens on its configured address;
+// each proxy dials it when the client connects), and connects to every replica's proxy (retrying
+// until each accepts, as QuePaxa's client connects to every replica before it sends). With checks
+// (the stress test only), a replica that answers a request twice panics (it executed the request
+// twice).
+func newClient(d Deployment, c uint64, checks bool) *Sys {
+	me := d.Clients[c]
 	ch := make(chan Conf, 1)
-	go awaitConf(cfgs[1+c], ch)
+	go awaitConf(me.Conf, uint64(len(d.Servers)), ch)
 	conf := <-ch
 	registerProto()
-	s := &Sys{conf: conf, c: c, name: ClientName + c, checks: checks,
+	s := &Sys{conf: conf, c: c, nc: uint64(len(d.Clients)), name: ClientName + c, checks: checks,
 		waiting: make(map[string]chan *client.ClientBatch), answered: make(map[string]bool)}
-	for i := uint64(1); i <= conf.N; i++ {
-		s.replicas = append(s.replicas, &replica{name: s.name, addr: addrs[NC+i]})
+	for _, sv := range d.Servers {
+		s.replicas = append(s.replicas, &replica{name: s.name, addr: sv.Proxy})
 	}
 	// Listen may fail (the address may be in use for a while): retry, as the replicas must
-	l, err := net.Listen("tcp", addrs[1+c])
+	l, err := net.Listen("tcp", me.Client)
 	for err != nil {
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
-		l, err = net.Listen("tcp", addrs[1+c])
+		l, err = net.Listen("tcp", me.Client)
 	}
 	go s.accept(l)
 	for _, r := range s.replicas {
@@ -432,9 +360,10 @@ func command(in In) string {
 	return "1" + in.K
 }
 
-// Op is client c's operation, run on client machine c with its QuePaxa client (NewClient's Sys),
+// Op is client c's operation, run on client machine c with its QuePaxa client (newClient's Sys),
 // one request as QuePaxa's benchmark client sends one: before the client's first request it waits
-// a random 0 to NC*StaggerMs (time is not modeled: the theorem allows any delay); a ClientBatch from the client (its name the sender)
+// a random 0 to nc*StaggerMs (nc the deployment's clients; time is not modeled: the theorem allows
+// any delay); a ClientBatch from the client (its name the sender)
 // with one command and a fresh batch id ("<name>.<seq>": distinct across the clients, whose names
 // are) sent to every replica's proxy; then the first answer with that id, for at most OpMs: no
 // answer in time is an unknown outcome (Out{Unknown: true}). An answer's command is the store's
@@ -444,7 +373,7 @@ func command(in In) string {
 // The sequence number is taken under s.mu, and a client sends at most K requests: remote may run
 // Op more than K times on a client machine (remote.Do retries a read, and a retried call may
 // overlap the one it retries), and the replicas' slots are bounded by the workload's requests
-// (NC clients, K each: notes/dsv-quepaxa.md). An operation past the budget has an unknown outcome
+// (one ticket per replica, client and request: MaxSlots, deployment.go). An operation past the budget has an unknown outcome
 // without sending anything.
 func Op(s *Sys, in In) Out {
 	s.mu.Lock()
@@ -457,7 +386,7 @@ func Op(s *Sys, in In) Out {
 		return Out{Unknown: true}
 	}
 	if seq == 0 {
-		time.Sleep(time.Duration(rand.Intn(int(NC*StaggerMs)+1)) * time.Millisecond)
+		time.Sleep(time.Duration(rand.Intn(int(s.nc*StaggerMs)+1)) * time.Millisecond)
 	}
 	id := digits(s.name) + "." + digits(seq)
 	ch := make(chan *client.ClientBatch, 1)
@@ -516,25 +445,25 @@ func mix(c uint64, r uint64) uint64 {
 
 // Gen is client c's j-th input: a put (j even) and then a get (j odd) of the same key, round j/2's
 // key "key0000<mix(c, j/2) mod NKeys>" (KeyLen, 8 bytes; the get reads the key its own put wrote,
-// and every key is written and read by several clients); put values "v<c><j>" (c's one digit,
-// then j in decimal) are distinct, never empty and never "nil" (c below 10).
+// and every key is written and read by several clients); put values "v<c>-<j>" (c and j in
+// decimal) are distinct, never empty and never "nil".
 func Gen(c uint64, j uint64) In {
 	k := "key0000" + digit(mix(c, j/2)%NKeys)
 	if j%2 == 0 {
-		return In{Put: true, K: k, V: "v" + digit(c) + digits(j)}
+		return In{Put: true, K: k, V: "v" + digits(c) + "-" + digits(j)}
 	}
 	return In{Put: false, K: k, V: ""}
 }
 
 // Gens is remote's generator over Gen: client c's i-th call gives Gen(c, i). remote's generator
 // may be called for any c >= 0, concurrently (its spec is lintest's genSpec), so the counters are
-// taken under a lock, client c's at index c mod NC.
-func Gens() func(int) any {
+// taken under a lock, client c's at index c mod nc (nc >= 1, the deployment's clients).
+func Gens(nc uint64) func(int) any {
 	var mu sync.Mutex
-	next := make([]uint64, NC)
+	next := make([]uint64, nc)
 	return func(c int) any {
 		mu.Lock()
-		i := uint64(c) % NC
+		i := uint64(c) % nc
 		j := next[i]
 		next[i] = j + 1
 		mu.Unlock()
@@ -555,32 +484,32 @@ func digits(n uint64) string {
 	return digits(n/10) + digit(n)
 }
 
-// config is QuePaxa's configuration (configuration.yml's) of n replicas of the deployment at addrs
-// with the nodes' recorder addresses recs (both indexed by node): replica i (name "i") at server
-// machine i's (node NC+i's) host with its proxy's and its recorder's ports, and NC clients, client
-// c (name ClientName+c) at client machine c's (node 1+c's) address. Unlike
-// configuration.NewInstanceConfig, no replica's or client's own IP is replaced by 0.0.0.0 (every
-// node dials its peers' configured addresses, itself included; QuePaxa listens on 0.0.0.0 anyway).
-func config(n uint64, addrs []string, recs []string) *configuration.InstanceConfig {
+// config is QuePaxa's configuration (configuration.yml's) of the deployment d: replica i+1 (name
+// "i+1") at server i's proxy's host with its proxy's and its recorder's ports, and client c (name
+// ClientName+c) at client c's QuePaxa address. Unlike configuration.NewInstanceConfig, no
+// replica's or client's own IP is replaced by 0.0.0.0 (every node dials its peers' configured
+// addresses, itself included; QuePaxa listens on 0.0.0.0 anyway).
+func config(d Deployment) *configuration.InstanceConfig {
 	cfg := &configuration.InstanceConfig{}
-	for i := uint64(1); i <= n; i++ {
-		p := strings.Split(addrs[NC+i], ":")
-		q := strings.Split(recs[NC+i], ":")
-		cfg.Peers = append(cfg.Peers, configuration.ReplicaInstance{Name: digits(i), IP: p[0],
+	for i, sv := range d.Servers {
+		p := strings.Split(sv.Proxy, ":")
+		q := strings.Split(sv.Recorder, ":")
+		cfg.Peers = append(cfg.Peers, configuration.ReplicaInstance{Name: digits(uint64(i) + 1), IP: p[0],
 			PROXYPORT: p[1], RECORDERPORT: q[1]})
 	}
-	for c := uint64(0); c < NC; c++ {
-		p := strings.Split(addrs[1+c], ":")
-		cfg.Clients = append(cfg.Clients, configuration.ClientInstance{Name: digits(ClientName + c), IP: p[0],
-			CLIENTPORT: p[1]})
+	for c, cl := range d.Clients {
+		p := strings.Split(cl.Client, ":")
+		cfg.Clients = append(cfg.Clients, configuration.ClientInstance{Name: digits(ClientName + uint64(c)),
+			IP: p[0], CLIENTPORT: p[1]})
 	}
 	return cfg
 }
 
-// awaitConf listens on addr (retrying a failed Listen) and answers every configuration it reads
-// with an acknowledgment (the orchestrator sends again until it has one); the first is sent on ch.
-// A connection that fails, or whose bytes are not a configuration, is closed without an answer.
-func awaitConf(addr string, ch chan Conf) {
+// awaitConf listens on addr (retrying a failed Listen) and answers every configuration of ns
+// replicas it reads with an acknowledgment (the orchestrator sends again until it has one); the
+// first is sent on ch. A connection that fails, or whose bytes are not such a configuration, is
+// closed without an answer.
+func awaitConf(addr string, ns uint64, ch chan Conf) {
 	l, err := net.Listen("tcp", addr)
 	for err != nil {
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
@@ -594,7 +523,7 @@ func awaitConf(addr string, ch chan Conf) {
 		}
 		var b [confLen]byte
 		if _, err := io.ReadFull(c, b[:]); err == nil {
-			if conf, ok := decode(b[:]); ok {
+			if conf, ok := decode(b[:], ns); ok {
 				if first {
 					ch <- conf
 					first = false
@@ -606,78 +535,93 @@ func awaitConf(addr string, ch chan Conf) {
 	}
 }
 
-// serve runs server machine id of the deployment at addrs (proxies), with the nodes' recorder
-// addresses recs and configuration addresses cfgs (each indexed by node: Server's; kit_test.go's
-// on free loopback ports): it waits for the configuration; a replica then runs with main.go's
+// runReplica runs server i of d as QuePaxa replica i+1 in the configuration conf, with main.go's
 // flags as the configuration's and the constants above (batch size, batch time, leader timeout,
 // pipeline length, leader mode with its epoch size, server mode, benchmark mode 0 (the resident
 // store), key length, no request propagation time, no simulated asynchrony, debugging off), and
 // its proposers started as the benchmark client's bootstrap status request (ClientStatus
-// operation 1) starts them: Server.StartProposers. A server machine that is not one of the
-// replicas only waits. It never returns.
-func serve(id uint64, addrs []string, recs []string, cfgs []string) {
-	ch := make(chan Conf, 1)
-	go awaitConf(cfgs[NC+id], ch)
-	conf := <-ch
-	if id <= conf.N {
-		registerProto()
-		s := raxos.New(config(conf.N, addrs, recs), int64(id), LogPath, int64(BatchSize),
-			int64(conf.TimeoutUs), int64(conf.Pipeline), false, 0, int(LeaderMode), int(conf.ServerMode),
-			int64(BatchTimeUs), int(conf.Epoch), 0, int(KeyLen), int(ValLen), 0, false, 0, int(TimeEpochMs))
-		s.NetworkInit()
-		s.StartProposers()
-		s.Run()
-	}
-	for {
-		time.Sleep(10 * time.Second)
-	}
+// operation 1) starts them: Server.StartProposers.
+func runReplica(d Deployment, conf Conf, i uint64) {
+	registerProto()
+	s := raxos.New(config(d), int64(i+1), LogPath, int64(BatchSize),
+		int64(conf.TimeoutUs), int64(conf.Pipeline), false, 0, int(LeaderMode), int(conf.ServerMode),
+		int64(BatchTimeUs), int(conf.Epoch), 0, int(KeyLen), int(ValLen), 0, false, 0, int(TimeEpochMs))
+	s.NetworkInit()
+	s.StartProposers()
+	s.Run()
 }
 
 // registerProto: the real google.golang.org/protobuf needs no codec (the lab's protobuf model took
 // the kit's generated codec here, proto.SetCodec; notes/dsv-quepaxa.md, "What is missing").
 func registerProto() {}
 
-// attempt is AttemptMs as a duration.
-func attempt() time.Duration {
-	return time.Duration(AttemptMs) * time.Millisecond
+// attempt is attemptMs(nc) as a duration.
+func attempt(nc uint64) time.Duration {
+	return time.Duration(attemptMs(nc)) * time.Millisecond
 }
 
-// orch is the orchestrator over the given configuration and client addresses: New, a wait of
-// StartMs for the machines to connect (time is not modeled), then remote.Check of a random 1 to K
-// operations per client.
-func orch(cfgs []string, clients []string, gen func(int) any) {
-	New(cfgs)
+// serveAddrs is the client machines' serve addresses, client c's at index c.
+func serveAddrs(d Deployment) []string {
+	var as []string
+	for _, c := range d.Clients {
+		as = append(as, c.Serve)
+	}
+	return as
+}
+
+// Orch is the orchestrator machine's program: it returns at once if d is not well formed
+// (WellFormed); otherwise it chooses and sends the configuration (Configure), waits StartMs for
+// the machines to connect (time is not modeled), then checks the clients' operations, 1 to K each
+// (remote.Check panics unless porcupine accepts the history).
+func Orch(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	nc := uint64(len(d.Clients))
+	Configure(d, choose(uint64(len(d.Servers))))
 	time.Sleep(time.Duration(StartMs) * time.Millisecond)
-	remote.Check(Model(), clients, Codec(), gen, 1+rand.Intn(int(K)), attempt())
+	remote.Check(Model(), serveAddrs(d), Codec(), Gens(nc), 1+rand.Intn(int(K)), attempt(nc))
 }
 
-// Orch is the orchestrator's program: it panics unless porcupine accepts the history of the
-// clients' operations.
-func Orch() {
-	orch(CfgAddrs(), ClientAddrs(), Gens())
-}
-
-// clientNode is client machine c's program in the deployment at addrs with configuration addresses
-// cfgs, served at req. Its QuePaxa client is made once, before serving (remote.ServeClient's
-// newClient is a persistent triple with precondition True, and a second QuePaxa client of client
-// c would listen at the same address again).
-func clientNode(c uint64, addrs []string, cfgs []string, req string, checks bool) {
-	s := newClient(addrs, cfgs, c, checks)
+// runClient is client c's machine of d: its QuePaxa client, made once, before serving
+// (remote.ServeClient's newClient is a persistent triple with precondition True, and a second
+// QuePaxa client of client c would listen at the same address again), then remote.ServeClient at
+// d.Clients[c].Serve. With checks (the stress test only), see newClient.
+func runClient(d Deployment, c uint64, checks bool) {
+	s := newClient(d, c, checks)
 	newClient := func(id int) any {
 		return s
 	}
 	op := func(sys any, in any) any {
 		return Op(sys.(*Sys), in.(In))
 	}
-	remote.ServeClient(int(c), req, newClient, op, Codec(), attempt())
+	me := d.Clients[c]
+	remote.ServeClient(int(c), me.Serve, newClient, op, Codec(), attempt(uint64(len(d.Clients))))
 }
 
-// Client is client machine c's program (c < NC). It never returns.
-func Client(c uint64) {
-	clientNode(c, Addrs(), CfgAddrs(), ClientAddrs()[c], false)
+// Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at
+// once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs the
+// client machine (runClient), which never returns.
+func Client(d Deployment, c uint64) {
+	if !WellFormed(d) || uint64(len(d.Clients)) <= c {
+		return
+	}
+	runClient(d, c, false)
 }
 
-// Server is server machine id's program (1 <= id <= MaxReplicas). It never returns.
-func Server(id uint64) {
-	serve(id, Addrs(), RecAddrs(), CfgAddrs())
+// Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
+// once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
+// the configuration, then runs QuePaxa replica i+1 (runReplica). It never returns then.
+func Server(d Deployment, i uint64) {
+	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
+		return
+	}
+	me := d.Servers[i]
+	ch := make(chan Conf, 1)
+	go awaitConf(me.Conf, uint64(len(d.Servers)), ch)
+	conf := <-ch
+	runReplica(d, conf, i)
+	for {
+		time.Sleep(10 * time.Second)
+	}
 }
