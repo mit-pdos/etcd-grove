@@ -350,10 +350,11 @@ def kdMoveTo (st st' : NodeDriverState) : KdMove → RaftState
   | .cut wp' => st.cutState st' wp'
 
 /-- What a move from write point `wp` needs: nothing to complete the batch; a cut where the batch
-may be cut, at or past `wp`. -/
-def kdMoveOk (st st' : NodeDriverState) (wp : WritePt) : KdMove → Prop
+may be cut, at or past `wp` (2026-12-01, #66 T3a: or a lag cut, `CutOkLag`, of a `Ready` that changes
+the term or the vote, in a cluster `γc` without a bootstrap log, as raft's lag cut laws take it). -/
+def kdMoveOk (γc : Cluster) (st st' : NodeDriverState) (wp : WritePt) : KdMove → Prop
   | .live => True
-  | .cut wp' => st.CutOkAt st' wp' ∧ wp.le wp'
+  | .cut wp' => (st.CutOkAt st' wp' ∨ (γc.bootLen = 0 ∧ st.CutOkLag st' wp')) ∧ wp.le wp'
 
 /-- What the writer gets back after a move: the batch's results (`live`), or the batch at the new
 write point (`cut`). -/
@@ -379,17 +380,20 @@ def kdWriter (fl : KdFileNames) (S : RaftState) (o : Option StorFile) : IProp GF
 
 /-- **The file's contents `v` hold the durable state `S`**: the encoding of a file `openStorage` accepts
 (`KdFileOk`) whose contents hold `S`, with its snapshot's certificate; or no file and `S` the empty
-storage's. -/
+storage's. (2026-12-01, #66 T3a: in `StorageHolds`, its lag disjunct allowed: a file left by a write
+of a term-changing `Ready` before its hard state, which `openStorage` raises, `imgRaise`; until then
+`StorageHoldsTV`.) -/
 def fileHolds (γ : KdNames) (S : RaftState) (v : Option GoString) : IProp GF :=
   iprop(∃ o : Option StorFile,
-    ⌜v = kdFileVal o ∧ (∀ f, o = some f → KdFileOk f) ∧ StorageHoldsTV S (kdContents o)⌝ ∗
+    ⌜v = kdFileVal o ∧ (∀ f, o = some f → KdFileOk f) ∧ StorageHolds S (kdContents o)⌝ ∗
     (∀ f, ⌜o = some f⌝ -∗ kdSnapCert γ f.snap))
 
 /-- **A pending batch's record** in the file's invariant, for the node `n` started from arm `x`: the
 batch at its write point `wp` (`readyEnterAt`), whose durable state, the batch cut there, is `S`, and
 the move the write makes (`KdMove`) to `S2`, the share `q` of `nodeRunning` that waits with it, and the
 move's results' saved proposition at `γb` (`kdMoveRes`): what raft's `readyEnterAt_crash` (a
-completing write) or `readyEnterAt_crashCut` (a cut) takes after a crash. (2026-11-29, #66: until then
+completing write) or `readyEnterAt_crashCut` (a cut; `readyEnterAt_crashCutLag` a lag cut) takes after
+a crash. (2026-11-29, #66: until then
 the batch's *enter*, `readyEnter`, from `st.durable`, always completing.) -/
 def kdBatchRec (γ : KdNames) (id : w64) (x : CrashNames) (S S2 : RaftState) (q : Qp) (γb : GName)
     (n : NodeH) : IProp GF :=
@@ -397,7 +401,7 @@ def kdBatchRec (γ : KdNames) (id : w64) (x : CrashNames) (S S2 : RaftState) (q 
     nodeArm n γ.r.cluster x ∗
     readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp ∗ nodeRunning n γ.r.cluster kdRaftN q ∗
     savedPropOwn γb DFrac.discard (kdMoveRes γ id n st st' ms mv) ∗
-    ⌜st.cutState st' wp = S ∧ kdMoveTo st st' mv = S2 ∧ kdMoveOk st st' wp mv⌝)
+    ⌜st.cutState st' wp = S ∧ kdMoveTo st st' mv = S2 ∧ kdMoveOk γ.r.cluster st st' wp mv⌝)
 
 /-- **What replica `id`'s file holds** at the client state `s` and durable state `S`
 (see `kdFileInvK`): outside a write's window (`alt = none`) the file holds `S`; in it, the old contents
@@ -511,6 +515,8 @@ def isReplica (γ : KdNames) (vs : List w64) (dir : GoString) (id : w64) (r : Lo
     -- (raft-entsize §2, 2026-11-09) no bound on proposed data (`cluster_alloc`'s `md = none`): the
     -- node API's size premises hold vacuously
     "%Hmd" ∷ ⌜γ.r.cluster.maxData = none⌝ ∗
+    -- (2026-12-01, #66 T3a) no bootstrap log (`cluster_alloc_nb`): what raft's lag cut laws take
+    "%HbootL" ∷ ⌜γ.r.cluster.bootLen = 0⌝ ∗
     -- (auth-lease S4, 2026-11-16) outside raft's no-snapshot mode (no bootstrap log,
     -- `clusterNoSnap_boot`): the storage's compaction justification (`kdJ`) past index `1`
     "%Hnsn" ∷ ⌜¬ clusterNoSnap γ.r.cluster⌝)

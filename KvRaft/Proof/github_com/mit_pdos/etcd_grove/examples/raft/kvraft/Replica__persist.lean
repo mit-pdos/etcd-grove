@@ -87,7 +87,7 @@ theorem Replica.persist.wp_proof
   rw [← Hdf.2]
   wp_apply (wp_Write ph.fl.γd ph.fl.df ph.fl.fR qc (encStor M) Hdf.1 Hdl) $$ Hdur Hos HosS Hdi Hdh Hcpm
     [r Hwr Hlc1 Hlc2 Hkeep Hpend Hpost Hlocked Himage Hmeta Hic His Hcm HΦ]
-  iapply kd_writeAU γ id n ph q S o M pb _ HMok HSM' $$ HfInv Harm Hwr Hlc1 Hlc2 Hkeep Hcert Hpend
+  iapply kd_writeAU γ id n ph q S o M pb _ HMok HSM'.holds $$ HfInv Harm Hwr Hlc1 Hlc2 Hkeep Hcert Hpend
   iintro Hwr Hrun Hout Hdh Hcpm
   rw [HpbQ]
   ihave ⟨%pz', Hph⟩ := Hpost $$ Hout

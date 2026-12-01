@@ -12,7 +12,7 @@ starts from:
   its entries `es` from index `k`);
 * `splitPre M so ch h k es cs`: `splitImages`'s writes 1 to 3, with the hard state before the `Ready`
   (`M.hs`): the snapshot alone, the entry chunks cut at `cs` (`ChunkCuts`), all the entries;
-* `ReadyImgs`: the list `saveReady` returns, for some cuts `cs`.
+* `ReadyImgs`: the list `saveReady` returns, for some cuts `cs` (2026-12-01, #66 T3a: for every `Ready`).
 -/
 module
 
@@ -89,9 +89,11 @@ def chunkBase (M : StorFile) (so : Option SnapshotM) : StorFile :=
 def chunksB (M : StorFile) (so : Option SnapshotM) (es : List EntryM) : Bool :=
   (so.isNone || snapSplitB M so) && decide (EntsSplitP M es)
 
-/-- Whether write 3 (all the entries, the hard state before) is taken. -/
-def write3B (so : Option SnapshotM) (ch : Bool) (es : List EntryM) : Bool :=
-  ch && (so.isSome || !es.isEmpty)
+/-- Whether write 3 (all the entries, the hard state before) is taken: the hard state changes, and the
+snapshot is written apart (write 1), or, without a snapshot, `entsSplit` holds. (2026-12-01, #66 T3a:
+until then whenever the `Ready` has a snapshot or entries.) -/
+def write3B (M : StorFile) (so : Option SnapshotM) (ch : Bool) (es : List EntryM) : Bool :=
+  ch && (snapSplitB M so || (so.isNone && decide (EntsSplitP M es)))
 
 /-- **`splitImages`'s writes 1 to 3** (see the file header), on the image `M` before the `Ready` and
 `A` after it, the cuts `cs`. -/
@@ -99,15 +101,15 @@ def splitPre (M : StorFile) (so : Option SnapshotM) (ch : Bool) (A : StorFile) (
     (es : List EntryM) (cs : List Nat) : List StorFile :=
   (if snapSplitB M so then [snapImg M so] else []) ++
   (if chunksB M so es then cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)) else []) ++
-  (if write3B so ch es then [imgSetHardState A M.hs] else [])
+  (if write3B M so ch es then [imgSetHardState A M.hs] else [])
 
-/-- **What `saveReady` returns** (as contents): nothing if not written; otherwise, if split,
-`splitPre`'s, then the image after the `Ready`. -/
+/-- **What `saveReady` returns** (as contents): nothing if not written; otherwise `splitPre`'s, then
+the image after the `Ready`. (2026-12-01, #66 T3a: every `Ready` split; until then `splitPre`'s only if
+`splitAllowed`.) -/
 def ReadyImgs (M : StorFile) (so : Option SnapshotM) (ch : Bool) (h : HardStateM) (k : Nat)
-    (es : List EntryM) (write split : Bool) (Is : List StorFile) : Prop :=
+    (es : List EntryM) (write : Bool) (Is : List StorFile) : Prop :=
   if write then ∃ cs, ChunkCuts es.length cs ∧
-    Is = (if split then splitPre M so ch (saveAfter M so ch h k es) k es cs else []) ++
-      [saveAfter M so ch h k es]
+    Is = splitPre M so ch (saveAfter M so ch h k es) k es cs ++ [saveAfter M so ch h k es]
   else Is = []
 
 end pure

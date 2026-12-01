@@ -196,7 +196,7 @@ theorem splitImages.wp_proof
         ipureintro; simp [chunksB, Hssb, Hb]
   iintro ⟨%Hv, HM, before, ents, hasSnap, ss⟩
   subst Hv
-  wp_auto
+  try wp_auto
   -- write 2: the chunks
   have Hesl : es.length < 2 ^ 63 := by omega
   ihave %HesL := entsPts_len $$ Hes
@@ -392,35 +392,33 @@ theorem splitImages.wp_proof
       exact ⟨Hp, fun x hx => ⟨(Hle x hx).1, by have := (Hle x hx).2; omega⟩⟩
   iintro ⟨%bl2, %isl2, %cs, imgs, Hil, Hilc, Hbig, %Hcs, base, Hbase, HM, before, ents, st⟩
   wp_auto
-  -- write 3: all the entries, the hard state before
-  wp_join (Q := fun v => iprop(⌜v = #(write3B so ch es)⌝ ∗ hasSnap_ptr ↦ (!decide (sp = null)) ∗
-      ents_ptr ↦ sl)) at (if: _ then _ else #false) with [hasSnap ents]
+  -- write 3: all the entries, the hard state before (2026-12-01, #66 T3a: after write 1, or without a
+  -- snapshot where `entsSplit` holds)
+  wp_join (Q := fun v => iprop(⌜v = #(write3B M so ch es)⌝ ∗ ownImage bp M ∗ before_ptr ↦ bp ∗
+      hasSnap_ptr ↦ (!decide (sp = null)) ∗ ss_ptr ↦ ssb ∗ ents_ptr ↦ sl))
+    at (if: _ then _ else #false) with [HM before hasSnap ss ents]
   · cases ch
     · try wp_auto
       iframe; ipureintro; simp [write3B]
     · try wp_auto
-      wp_if_destruct
-      · -- no snapshot (`sp` is `nil`)
-        have hn : so.isSome = false := by simpa using Hhs.symm
-        try wp_auto
-        iframe; ipureintro
-        have hl : (sl.len = W64 0) ↔ es = [] := by
-          constructor
-          · intro h; apply List.eq_nil_of_length_eq_zero; rw [HesL.1, h]; rfl
-          · intro h; subst h; have := HesL; simp at this; word
-        by_cases he : es = []
-        · have h1 : sl.len = W64 0 := hl.2 he
-          rw [h1]; simp [write3B, hn, he]
-        · have h1 : ¬ sl.len = W64 0 := fun h => he (hl.1 h)
-          have h2 : es.isEmpty = false := by cases es <;> simp_all
-          rw [decide_eq_false h1]; simp [write3B, hn, h2]
-      · have hn : so.isSome = true := by rw [← Hhs]; simp [Hif]
-        try wp_auto
-        iframe; ipureintro; simp [write3B, hn]
-  iintro ⟨%Hv, hasSnap, ents⟩
+      cases ssb
+      · rw [Hhs]
+        cases so with
+        | none =>
+          simp only [Option.isSome_none, Bool.not_false]
+          try wp_auto
+          wp_apply wp_entsSplit bp M sl DFrac.discard es $$ [$Hpkg $HM $Hes] as %b ⟨%Hb, HM, -⟩
+          iframe; ipureintro; rw [Hb]; simp [write3B, Hssb]
+        | some sv =>
+          simp only [Option.isSome_some, Bool.not_true]
+          try wp_auto
+          iframe; ipureintro; simp [write3B, Hssb]
+      · try wp_auto
+        iframe; ipureintro; simp [write3B, Hssb]
+  iintro ⟨%Hv, HM, before, hasSnap, ss, ents⟩
   subst Hv
   wp_auto
-  generalize Hw3 : write3B so ch es = w3
+  generalize Hw3 : write3B M so ch es = w3
   wp_join iprop(∃ (bl : List GoSlice) (isl : GoSlice),
       imgs_ptr ↦ isl ∗ isl ↦* bl ∗ ownSliceCap GoSlice isl (DFrac.own 1) ∗
       ([∗list] b;I ∈ bl;((if ssb then [snapImg M so] else []) ++

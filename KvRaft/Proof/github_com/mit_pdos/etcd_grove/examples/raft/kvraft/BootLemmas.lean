@@ -11,9 +11,10 @@ turns it into the next generation's start (raft's vacancy, the durable state `S'
 contents holding it):
 
 * the window held a batch to `S2` and the new contents survived: the batch is moved at the boot, entered
-  (raft's `readyEnterAt_crash`) or cut (`readyEnterAt_crashCut`), with the arm the node was started
-  from, `nodeArm`, and the share of `nodeRunning` that waited with the batch (2026-11-29, #66: until
-  then always entered, `readyCrashEnter`);
+  (raft's `readyEnterAt_crash`) or cut (`readyEnterAt_crashCut`; 2026-12-01, a lag cut,
+  `readyEnterAt_crashCutLag`), with the arm the node was started from, `nodeArm`, and the share of
+  `nodeRunning` that waited with the batch (2026-11-29, #66: until then always entered,
+  `readyCrashEnter`);
 * otherwise: raft's `nodeCrash` (the batch, if any, dropped), at the durable state `S`.
 
 -/
@@ -103,8 +104,11 @@ theorem kd_boot_choose (γ : KdNames) (id : w64)
             simp only [kdMoveTo] at Hst2
             obtain ⟨Hc, Hle⟩ := Hmv
             rw [← Hst2]
-            iapply readyEnterAt_crashCut n γ.r.cluster kdRaftN id st st' ms wp wp' E x q' hE Hc Hle
-              $$ Hcr Htok Harm Hrun Henter HrS
+            rcases Hc with Hc | ⟨Hbl, Hc⟩
+            · iapply readyEnterAt_crashCut n γ.r.cluster kdRaftN id st st' ms wp wp' E x q' hE Hc Hle
+                $$ Hcr Htok Harm Hrun Henter HrS
+            · iapply readyEnterAt_crashCutLag n γ.r.cluster kdRaftN id st st' ms wp wp' E x q' hE Hbl Hc
+                Hle $$ Hcr Htok Harm Hrun Henter HrS
         imod HrS2 with ⟨HrS, Hvac⟩
         imodintro
         iexists S2
