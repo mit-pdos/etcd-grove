@@ -4606,3 +4606,34 @@ The replier's grant (`respTok (.pv …) true`) then becomes `tokF pregrant ∨ d
 non-fact request, `State.reply`'s `prevote` arm: a grant of an abandoned round's request is accepted without one), and
 `pvRepH`'s grant is `sim_replyPrevote` with `PvTok` by `tokOk_pv` in the first case and without in the second.
 Estimate: raft ~0.5-0.8k (P5a/c mostly at X1's sites), client ~0.3-0.5k. Not built by ho (budget).
+
+**P5 does not fit raft's code: a TimeoutNow inside a live pre-vote round (helper hp, 2026-12-01; nothing built).**
+Checked against the pinned raft (`dd4346d`, `/shared/hashicorp-raft/raft.go`) before building. A TimeoutNow does not
+end a pre-vote round: `timeoutNow` (2232-2237) sets the role (already `Candidate`: no change, `setState`'s `tnIn`) and
+the flag, and `runCandidate`'s loop goes on counting the round's pre-votes and calls `electSelf` at their quorum
+(320-355; the flag is read only at the next round's start, 297). While the flag is set, `appendEntries` does not step
+a candidate down at its own term (1480: `state != Follower && !flag`), so the round's candidate may store or truncate
+entries; raft's own `processRPC` spec says so (its last disjunct: `Candidate`, term unchanged, the log changed,
+another leader of the term). ho's S4 row ("a different last entry: stepped down, appended, a new round") missed the
+case "appended **without** stepping down, in the same round":
+
+| # | step (node `i` candidate at `T-1`, round `e` live: `pvSt i (some (e, T, li, lt))`, some goroutines not yet sent) | P5 as designed | outcome |
+|---|---|---|---|
+| P5-O1 | the leader `ℓ` of `T-1` (a transfer) sends `TimeoutNow`; `i` answers (`setState(Candidate)` lends nothing, flag set, `respLaw(.tn)`: `tnSt i true`) | `e` stays live (P5c closes only at `roleLaw` away from `Candidate` and the term windows) | the round goes on |
+| P5-O2 | `ℓ`'s AppendEntries of `T-1` with entries past `li`: no step-down (flag), the follower log window stores them (`logWrite`; or a truncation, `logDel`) | the log windows lend no `pvSt`; the view's log leaves `(li, lt)` while `e` is live | **the client's invariant `some (e, T, li, lt) ⇒ the view is a candidate at T-1 with last (li, lt)` breaks at the log window**: the client cannot refuse the write (B's `StoreEntries` has no role guard, HashicorpRaft.tla 328; `sim_logStoreFollower` needs only `role ≠ leader`) and does not see the flag there |
+| P5-O3 | a late goroutine of `e` sends `(T, li, lt)` (S4 at a live epoch) | the send needs `PvSendOk` (false) to mint, `e` not live to record `dead e` (it is live) | stuck (with O2's broken invariant the client would mint a false token: the binding adds no fact, `SendPreVote` needs the current last entry) |
+| P5-O4 | the round's pre-vote quorum (O3's grant counted: raft cannot tell), `electSelf` citing `pvQuorum` of `e` | `ant_stElect` refutes `dead e` against the live `e` | false here: B accepts this election by `transfer` (the TimeoutNow's reply set it), not by pre-grants (O3's grant added none); so a `pvQuorum` election must go the transfer route when the view has `xfer` (§12.3's open `ant_stXfer`), or `e` must be closed at O1 and raft must cite `b = true` |
+| P5-O5 | raft keeps `pvSt i (some e)` across `processRPC` in `runCandidate`'s loop (to cite `e` at O4 when no TimeoutNow came) | `mainOwnAt`'s slot is existential at every handler's post (`processRPC`'s post: `mainOwnP`, `mainOwnAt s' st'` at any slot value; §12.3.A point 2, why hk's `runCandidate` loop forgets the armed state) | **not in ho's 0.5-0.8k**: each handler (`appendEntries`, `requestVote`, `requestPreVote`, `installSnapshot`, `timeoutNow`) and `processRPC` need a post that returns the slot's `(b, o)` unchanged when the role stays and the term is not written, else the `roleLaw` image (`false`, `none`) |
+
+Every repair needs O5's relational handler posts (to keep either `pvSt (some e)` or, after a TimeoutNow, `tnSt true`
+across `processRPC`, which hk's loop does not keep), and O4 ties P5 to the transfer route:
+- (a) **close the round at the TimeoutNow**: `respLaw(.tn)` also takes `pvSt` to `none` (it already holds main's slot
+  token); O2/O3 then meet a dead epoch (`dead e`, the client's invariant intact); at O4 raft cites `b = true` (the
+  armed state kept across `processRPC` by O5's posts, `runCandidate`'s loop keeping hk's armed disjunct), so the client's
+  pre-vote route sees only live epochs and the TimeoutNow case falls to `stWrite`'s transfer case (open, §12.3). Raft
+  ~0.5-0.8k (P5a/c) + ~0.4-0.7k (O5's posts, the armed loop), client ~0.3-0.5k: over this helper's 1.4k.
+- (b) the client's invariant `some e ⇒ round state ∨ (V i).xfer`, with a raft hook at O2 (the non-step-down branch
+  proving the TimeoutNow answered, i.e. `tnSt i true` reaching `appendEntries`' log window): the same O5 posts (the
+  armed state must enter `processRPC`), plus the reply-before-write order for `xfer`; and O4 still needs `ant_stXfer`.
+(a) is the smaller and keeps P5's client argument as designed. Either way P5's raft part is ~1-1.5k, not 0.5-0.8k;
+`AntOpenAt.rxPv` stays.
