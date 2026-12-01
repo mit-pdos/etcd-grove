@@ -386,10 +386,143 @@ head; this says what it reads there. -/
 def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
   ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ RecEnc Mr y
 
+/-! ## W1 type bytes, stage 5: bytes 8-9 on the reader's path (`Typ89`, `PendStopW`'s sixth conjunct) -/
+
+/-- **Bytes 8-9 of the frame at `p` are a writer's or zero** (design §43.3): the length word zero, or byte 8
+the tag `0x08` or 0 and byte 9 zero or a non-CRC writer type (1..6 but 4). Stable under zeroing bytes. -/
+def Typ89At (img : List w8) (p : Nat) : Prop :=
+  (∀ j, j < 8 → img.getD (p + j) 0 = 0#8) ∨
+  ((img.getD (p + 8) 0 = 8#8 ∨ img.getD (p + 8) 0 = 0#8) ∧
+   (img.getD (p + 9) 0 = 0#8 ∨
+     (1 ≤ (img.getD (p + 9) 0).toNat ∧ (img.getD (p + 9) 0).toNat ≤ 6 ∧ img.getD (p + 9) 0 ≠ 4#8)))
+
+omit [GooseExts] in
+/-- **`Typ89At` survives zeroing bytes** (each of the frame's first ten bytes the same or 0). -/
+theorem Typ89At.mono {old img : List w8} {p : Nat}
+    (hv : ∀ j, j < 10 → img.getD (p + j) 0 = old.getD (p + j) 0 ∨ img.getD (p + j) 0 = 0#8)
+    (h : Typ89At old p) : Typ89At img p := by
+  rcases h with hz | ⟨h8, h9⟩
+  · exact .inl fun j hj => (hv j (by omega)).elim (fun e => e.trans (hz j hj)) id
+  · refine .inr ⟨?_, ?_⟩
+    · rcases hv 8 (by omega) with e | e
+      · rw [e]; exact h8
+      · exact .inr e
+    · rcases hv 9 (by omega) with e | e
+      · rw [e]; exact h9
+      · exact .inl e
+
+/-- **`Typ89At` on the reader's path from `off`**: every frame it accepts, and the one it stops at
+(`walDecodeFrom`'s `off`). To become `PendStopW`'s sixth conjunct, at the run's end. -/
+def Typ89 (C : WalCodec) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ∀ p, (p ∈ acceptsFrom C true img off c ∨ p = (walDecodeFrom C true img off c).off) → Typ89At img p
+
+/-- **`dec_typ_set` as a hypothesis** (`walCodec_dec_typ_set`; a `WalCodec.Ok` field in step 2). -/
+def DecTypSet (C : WalCodec) : Prop :=
+  ∀ (x : List w8) (t : w8), x.head? = some 8#8 → t.toNat < 128 →
+    (C.decRec (x.set 1 t)).isSome = (C.decRec (x.set 1 0#8)).isSome ∧
+    ∀ r r', C.decRec (x.set 1 t) = some r → C.decRec (x.set 1 0#8) = some r' →
+      r = r' ∨ (r = { r' with typ := BitVec.ofNat 64 t.toNat } ∧ r'.typ = 0#64)
+
+/-- **`enc_head` as a hypothesis** (W1T-41; a `WalCodec.Ok` field in step 3): a writer record's
+encoding starts with the `Type` field, tag `0x08` and the type as one byte. -/
+def EncHead (C : WalCodec) : Prop :=
+  ∀ r, TypOk r → (C.encRec r).take 2 = [8#8, BitVec.ofNat 8 r.typ.toNat]
+
+omit [GooseExts] in
+/-- **The reader's path past an accepted frame.** -/
+theorem acceptsFrom_accept {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} {c : w32}
+    {r : WalRec} {len : Nat} {c' : w32} (h : decStep C last bs off c = .accept r len c') :
+    acceptsFrom C last bs off c = off :: acceptsFrom C last bs (off + len) c' := by
+  rw [acceptsFrom_unfold, h]
+
+omit [GooseExts] in
+/-- **The frame the reader starts at is on its path.** -/
+theorem Typ89.head {C : WalCodec} {bs : List w8} {off : Nat} {c : w32} (h : Typ89 C bs off c) :
+    Typ89At bs off := by
+  apply h
+  cases hd : decStep C true bs off c with
+  | stop s => right; rw [walDecodeFrom_unfold, hd]
+  | accept r len c' => left; rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..
+
+omit [GooseExts] in
+/-- **`Typ89` past an accepted frame.** -/
+theorem Typ89.next {C : WalCodec} {bs : List w8} {off : Nat} {c : w32} {r : WalRec} {len : Nat}
+    {c' : w32} (hd : decStep C true bs off c = .accept r len c') (h : Typ89 C bs off c) :
+    Typ89 C bs (off + len) c' := by
+  intro p hp
+  apply h
+  rcases hp with hp | hp
+  · left; rw [acceptsFrom_accept hd]; exact List.mem_cons_of_mem _ hp
+  · right; rw [walDecodeFrom_unfold C true bs off, hd]; exact hp
+
+omit [GooseExts] in
+/-- **`Typ89` before an accepted frame.** -/
+theorem Typ89.cons {C : WalCodec} {bs : List w8} {p : Nat} {c : w32} {r : WalRec} {len : Nat}
+    {c' : w32} (hd : decStep C true bs p c = .accept r len c') (h0 : Typ89At bs p)
+    (h : Typ89 C bs (p + len) c') : Typ89 C bs p c := by
+  intro q hq
+  rw [acceptsFrom_accept hd, walDecodeFrom_unfold C true bs p, hd] at hq
+  simp only [List.mem_cons] at hq
+  rcases hq with (rfl | hq) | hq
+  · exact h0
+  · exact h q (.inl hq)
+  · exact h q (.inr hq)
+
+omit [GooseExts] in
+/-- **`Typ89` where the reader stops at once.** -/
+theorem Typ89.of_stop {C : WalCodec} {bs : List w8} {p : Nat} {c : w32} {s : WalStop}
+    (hd : decStep C true bs p c = .stop s) (h0 : Typ89At bs p) : Typ89 C bs p c := by
+  intro q hq
+  rw [acceptsFrom_unfold, hd, walDecodeFrom_unfold, hd] at hq
+  rcases hq with hq | hq
+  · simp at hq
+  · subst hq; exact h0
+
+omit [GooseExts] in
+/-- **The bytes of a list at `off`, by offset.** -/
+theorem getD_of_drop_eq {bs l t : List w8} {off : Nat} (h : bs.drop off = l ++ t) (i : Nat)
+    (hi : i < l.length) : bs.getD (off + i) 0 = l[i] := by
+  have e := congrArg (fun l => l[i]?) h
+  simp only [List.getElem?_drop] at e
+  rw [List.getElem?_append_left hi, List.getElem?_eq_getElem hi] at e
+  rw [List.getD_eq_getElem?_getD, e]; rfl
+
+omit [GooseExts] in
+/-- **A writer's frame has `Typ89At`** (`EncHead`): byte 8 the tag, byte 9 a non-CRC type. -/
+theorem typ89At_frame {C : WalCodec} (hh : EncHead C) {bs t : List w8} {p : Nat} {r : WalRec}
+    (ht : TypOk r) (hc : r.typ ≠ crcType) (h : bs.drop p = frame (C.encRec r) ++ t) :
+    Typ89At bs p := by
+  have e := hh r ht
+  have hl2 : 2 ≤ (C.encRec r).length := by
+    have := congrArg List.length e; simp at this; omega
+  have h' : bs.drop (p + 8) = C.encRec r ++ (List.replicate (framePad (C.encRec r).length) 0#8 ++ t) := by
+    rw [← List.drop_drop, h]; simp only [frame, List.append_assoc]
+    rw [List.drop_left' (u64Le_length _)]
+  have g0 := getD_of_drop_eq h' 0 (by omega)
+  have g1 := getD_of_drop_eq h' 1 (by omega)
+  have x0 : (C.encRec r)[0] = 8#8 := by
+    have := congrArg (fun l => l[0]?) e
+    simp only [List.getElem?_take, List.getElem?_eq_getElem (show 0 < (C.encRec r).length by omega)] at this
+    simpa using this
+  have x1 : (C.encRec r)[1] = BitVec.ofNat 8 r.typ.toNat := by
+    have := congrArg (fun l => l[1]?) e
+    simp only [List.getElem?_take, List.getElem?_eq_getElem (show 1 < (C.encRec r).length by omega)] at this
+    simpa using this
+  simp only [Nat.add_zero] at g0
+  rw [x0] at g0
+  rw [x1] at g1
+  refine .inr ⟨.inl g0, .inr ?_⟩
+  unfold TypOk at ht
+  have hc' : r.typ.toNat ≠ 4 := fun e => hc (BitVec.eq_of_toNat_eq (by simp [crcType, e]))
+  rw [g1]
+  refine ⟨by simp; omega, by simp; omega, fun e4 => hc' ?_⟩
+  have := congrArg BitVec.toNat e4
+  simp at this; omega
+
 /-- **`tailStop`'s stage-3 form** (design §15.0): a run of entry records at `off`, then nothing or a
 record of type 0 (`StopAt`), and every record the reader accepts from there is of type 0 or an encoding
-(`RestEnc`). `PendStop` gives it (`PendStop.toW`: the reader accepts nothing there). Stage 5 owes
-`RestEnc` at the crash, from W1's `W1Bytes` moment clause. -/
+(`RestEnc`), bytes 8-9 on the reader's path a writer's or zero (`Typ89`). `pendStopW_nil` gives it where
+the reader accepts nothing; the crash gives it from the tail's values (`tail_decodeB`). -/
 def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
   ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
     recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
@@ -398,6 +531,8 @@ def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : 
     RestEnc C Mr img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) ∧
     HeadAt C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es))
+    ∧ Typ89 C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es))
 
 /-- **Where the reader accepts nothing, `RestEnc` holds vacuously.** -/
@@ -410,10 +545,20 @@ theorem restEnc_of_ne {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Na
   · rename_i r len c' heq
     exact absurd heq (h r len c')
 
-theorem PendStop.toW {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (h : PendStop C Mr img off c) : PendStopW C Mr img off c := by
-  obtain ⟨es, hf, hp, hs⟩ := h
-  exact ⟨es, hf, hp, StopAt.of_ne hs, restEnc_of_ne hs, HeadAt.of_ne hs⟩
+/-- **`PendStopW` with no run, where the reader accepts nothing at `off`** and bytes 8-9 there are a
+writer's or zero (`Typ89At`). -/
+theorem pendStopW_nil {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') (h0 : Typ89At img off) :
+    PendStopW C Mr img off c := by
+  refine ⟨[], fun _ h => by simp [pendDs, chainRecs] at h, by simp [pendDs, chainRecs, recFrames_nil],
+    ?_, ?_, ?_, ?_⟩ <;> simp only [pendDs, chainRecs, recFrames_nil, crcAfter, List.map_nil,
+      List.length_nil, Nat.add_zero, List.foldl_nil]
+  · exact StopAt.of_ne h
+  · exact restEnc_of_ne h
+  · exact HeadAt.of_ne h
+  · cases hd : decStep C true img off c with
+    | stop s => exact Typ89.of_stop hd h0
+    | accept r len c' => exact absurd hd (h r len c')
 
 /-- **The reader from `off` reads the image from `off` on only** (`decStep` at `p ≥ off` reads
 `bs.drop p` and `bs.length`). -/
@@ -453,12 +598,38 @@ theorem pendStop_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {of
     unfold decStep; rw [hq _ (Nat.le_add_right _ _), hlen]
   rw [e]; exact hst r len c'
 
+/-- **`Typ89At` at `p` reads the image from `p` on only.** -/
+theorem Typ89At.congr {img img' : List w8} {p : Nat} (hq : img'.drop p = img.drop p)
+    (h : Typ89At img p) : Typ89At img' p := by
+  have e : ∀ j, img'.getD (p + j) 0 = img.getD (p + j) 0 := fun j => by
+    have := congrArg (fun l => l.getD j 0) hq
+    simpa [List.getD_eq_getElem?_getD, List.getElem?_drop] using this
+  unfold Typ89At at h ⊢
+  simp only [e]
+  exact h
+
+/-- **`Typ89` from `off` reads the image from `off` on only** (as `walDecodeFrom_congr_ge`). -/
+theorem typ89_congr_ge {C : WalCodec} {img img' : List w8} (off : Nat) (c : w32)
+    (hlen : img'.length = img.length) (hq : ∀ q, off ≤ q → img'.drop q = img.drop q)
+    (h : Typ89 C img off c) : Typ89 C img' off c := by
+  have e : decStep C true img' off c = decStep C true img off c := by
+    unfold decStep; rw [hq off (Nat.le_refl _), hlen]
+  have h0 : Typ89At img' off := Typ89At.congr (hq off (Nat.le_refl _)) h.head
+  cases hd : decStep C true img off c with
+  | stop s => exact Typ89.of_stop (e.trans hd) h0
+  | accept r len c' =>
+    have hb := decStep_rec_bound hd
+    exact Typ89.cons (e.trans hd) h0
+      (typ89_congr_ge (off + len) c' hlen (fun q hq' => hq q (by omega)) (h.next hd))
+termination_by img.length - off
+decreasing_by omega
+
 /-- **`PendStopW` depends on the image from `off` on only** (as `pendStop_congr`; `RestEnc` through
 `walDecodeFrom_congr_ge`). -/
 theorem pendStopW_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {off : Nat} {c : w32}
     (hd : img'.drop off = img.drop off) (hl : off ≤ img.length) (hl' : off ≤ img'.length)
     (h : PendStopW C Mr img off c) : PendStopW C Mr img' off c := by
-  obtain ⟨es, hfit, hpre, hst, hre, hhd⟩ := h
+  obtain ⟨es, hfit, hpre, hst, hre, hhd, h89⟩ := h
   have hlen : img'.length = img.length := by
     have h1 := congrArg List.length hd
     simp only [List.length_drop] at h1; omega
@@ -472,13 +643,14 @@ theorem pendStopW_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {o
       (crcAfter C c (pendDs Mr es)) = decStep C true img (off + (recFrames C (chainRecs C c
         (pendDs Mr es))).length) (crcAfter C c (pendDs Mr es)) := by
     unfold decStep; rw [hq _ (Nat.le_add_right _ _), hlen]
-  refine ⟨es, hfit, by rw [hd]; exact hpre, fun r len c' h => hst r len c' (e ▸ h), ?_, ?_⟩
+  refine ⟨es, hfit, by rw [hd]; exact hpre, fun r len c' h => hst r len c' (e ▸ h), ?_, ?_, ?_⟩
   · unfold RestEnc
     rw [walDecodeFrom_congr_ge C true _ _ hlen (fun q hq' => hq q (by omega))]
     exact hre
   · intro r len c' h
     obtain ⟨y, h1, h2, h3, h4⟩ := hhd r len c' (e ▸ h)
     exact ⟨y, h1, h2, h3, by rw [hq _ (Nat.le_add_right _ _)]; exact h4⟩
+  · exact typ89_congr_ge _ _ hlen (fun q hq' => hq q (by omega)) h89
 
 /-- **The length word at the write position is zero** (`old`'s 8 bytes from `wr`; zero past `old`;
 `TailCrashPend.lean`, `wal-tc16`). -/
@@ -623,6 +795,20 @@ theorem decStep_zeros_any (C : WalCodec) (last : Bool) {bs : List w8} {off z : N
     simp only [hbs, List.length_replicate]
     rw [if_neg (by omega), if_pos (by omega)]
     intro h; cases h
+
+/-- **Zeros from `off`: the length word there is zero** (`Typ89At`'s first disjunct). -/
+theorem typ89At_zeros {bs : List w8} {off z : Nat} (hbs : bs.drop off = List.replicate z (0#8)) :
+    Typ89At bs off := by
+  refine .inl fun j _ => ?_
+  have := congrArg (fun l => l.getD j 0) hbs
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_replicate] at this
+  rw [List.getD_eq_getElem?_getD, this]
+  split <;> rfl
+
+/-- **Zeros from `off`: `PendStopW` with no run.** -/
+theorem pendStopW_zeros {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off z : Nat} {c : w32}
+    (hbs : bs.drop off = List.replicate z (0#8)) : PendStopW C Mr bs off c :=
+  pendStopW_nil (decStep_zeros_any C true hbs) (typ89At_zeros hbs)
 
 /-- **The static relation of the WAL `d` and its layout `lay`**, the WAL directory's entries being
 `ents` (plan §2.1). -/

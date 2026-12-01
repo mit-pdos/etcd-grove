@@ -333,7 +333,11 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         (hfit r0 (List.mem_cons_self ..)) (by rw [List.drop_zero, hrest]) hch.1
       rw [← acceptsFrom_crc0 ht0 hd]
       exact hW0
-  obtain ⟨j, hjj, hjR, hpre, hrej⟩ := tail_decodeV hC hfit hch hjE hEb hV hlenI hW
+  have hRnc : ∀ k, (lastHdr Mr d lay.cuts).length ≤ k → ∀ y ∈ R.drop k, y.typ ≠ crcType ∧ RecEnc Mr y := by
+    rw [← hR]; exact fun k hk => lastRecs_drop_noCrc_recEnc C Mr d lay.cuts hk
+  have hty : ∀ y ∈ R, TypOk y := by rw [← hR]; exact lastRecs_typOk C Mr d lay.cuts
+  obtain ⟨j, hjj, hjR, hpre, hstop, hhead, hrest, h89⟩ := tail_decodeB hC hfit hty hch hjE hEb
+    (fun y hy => (hRnc jE (by omega) y hy).1) hV hlenI (fun p hp => (hW p hp).toB)
   have hLH : segStart lay.cuts lay.cuts.length ≤ d.H.length := by omega
   have hhdr : (lastHdr Mr d lay.cuts).length ≤ j := by omega
   obtain ⟨nI, hnI⟩ : ∃ nI, nI = j - (lastHdr Mr d lay.cuts).length := ⟨_, rfl⟩
@@ -389,7 +393,15 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hfr : recFrames C (R.take j) =
         recFrames C LI ++ recFrames C (chainRecs C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es)) := by
       rw [← hlastI, recFrames_append]
-    refine ⟨List.IsPrefix.trans (by rw [hfr]; exact List.prefix_append _ _) hpre, PendStop.toW ⟨es, ?_, ?_, ?_⟩⟩
+    have hoff : (recFrames C (R.take j)).length = (recFrames C LI).length +
+        (recFrames C (chainRecs C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es))).length := by
+      rw [hfr, List.length_append]
+    have hce : chainEnd C (lastC0 C Mr d lay.cuts) (R.take j) =
+        crcAfter C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es) := by
+      rw [← hlastI, chainEnd_append, chainEnd_chainRecs]
+    rw [hoff, hce] at hstop hhead hrest h89
+    refine ⟨List.IsPrefix.trans (by rw [hfr]; exact List.prefix_append _ _) hpre, es, ?_, ?_, hstop, ?_,
+      hhead, h89⟩
     · intro r hr
       apply hfit
       have : r ∈ R.take j := by rw [← hlastI]; exact List.mem_append_right _ hr
@@ -397,9 +409,10 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     · obtain ⟨t, ht⟩ := hpre
       rw [hfr, List.append_assoc] at ht
       exact ⟨t, by rw [← ht, List.drop_left]⟩
-    · intro r len c'
-      have := hrej r len c'
-      rwa [hfr, List.length_append, ← hlastI, chainEnd_append, chainEnd_chainRecs] at this
+    · intro z hz
+      rcases hrest z hz with h | h
+      · exact .inl h
+      · exact .inr (hRnc j hhdr z h).2
 
 /-- A candidate list's value as of stamp 0 is one of its candidates' values, or zero. -/
 theorem valAt0_casesW (c : Cands) : valAt c 0 = 0 ∨ ∃ s, (valAt c 0, s) ∈ c := by

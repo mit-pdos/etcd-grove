@@ -416,6 +416,35 @@ theorem HeadAt.take {C : WalCodec} {bs : List w8} {o : Nat} {c : w32} (h : HeadA
   refine ⟨⟨rest, hbs⟩, ?_⟩
   rw [frame_length]; omega
 
+/-- **`Typ89` survives truncating the image at a point of the reader's path**: the prefix's reader
+takes the path's frames (each byte the image's or 0) and stops at its end (all zero there). -/
+theorem Typ89.take_path {C : WalCodec} {bs : List w8} {o o' : Nat} {c c' : w32}
+    (h : RepPath C bs o c o' c') (ho : o ≤ bs.length) (h89 : Typ89 C bs o c) :
+    Typ89 C (bs.take o') o c := by
+  have hle := h.le
+  have ho' := hle.2 ho
+  have hv : ∀ i, (bs.take o').getD i 0 = bs.getD i 0 ∨ (bs.take o').getD i 0 = 0#8 := fun i => by
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_take]
+    split <;> simp
+  induction h with
+  | refl o c =>
+    have hd : ∀ r len c1, decStep C true (bs.take o) o c ≠ .accept r len c1 :=
+      decStep_end_ne C true (by simp only [List.length_take]; omega)
+    cases hs : decStep C true (bs.take o) o c with
+    | accept r len c1 => exact absurd hs (hd r len c1)
+    | stop s =>
+      refine Typ89.of_stop hs (.inl fun j _ => ?_)
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_take]
+      rw [if_neg (by omega)]; rfl
+  | @step o c r len c1 o' c' hs hp ih =>
+    have hb := decStep_rec_bound hs
+    have hp' := hp.le
+    have ha' : decStep C true (bs.take o') o c = .accept r len c1 := by
+      apply decStep_of_append (zs := bs.drop o') (by rw [List.take_append_drop]; exact hs)
+      simp only [List.length_take]; omega
+    exact Typ89.cons ha' (Typ89At.mono (fun j _ => hv (o + j)) h89.head)
+      (ih hb.2 (h89.next hs) hp' ho' hv)
+
 /-- **`PendStopW` on a prefix ending on the reader's path** past the run's end (`Repair`'s truncate). -/
 theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off : Nat} {c : w32}
     {es : List EntryM} (hfit : RecsFit C (chainRecs C c (pendDs Mr es)))
@@ -426,6 +455,8 @@ theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off
       (crcAfter C c (pendDs Mr es)))
     (hhead : HeadAt C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)))
+    (h89 : Typ89 C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)))
     {tg : Nat} {c' : w32}
     (hp : RepPath C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) tg c')
@@ -434,7 +465,8 @@ theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off
   have hfe : off + (recFrames C (chainRecs C c (pendDs Mr es))).length ≤ bs.length := by
     have := congrArg List.length ht; simp only [List.length_append, List.length_drop] at this; omega
   have htg := hp.le
-  refine ⟨es, hfit, ?_, StopAt.take hstop tg, ?_, HeadAt.take hhead tg⟩
+  refine ⟨es, hfit, ?_, StopAt.take hstop tg, ?_, HeadAt.take hhead tg,
+    Typ89.take_path hp (by omega) h89⟩
   · refine ⟨t.take (tg - off - (recFrames C (chainRecs C c (pendDs Mr es))).length), ?_⟩
     rw [List.drop_take, ← ht]
     have e : tg - off = (recFrames C (chainRecs C c (pendDs Mr es))).length +

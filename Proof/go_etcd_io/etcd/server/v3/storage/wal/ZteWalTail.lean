@@ -54,8 +54,7 @@ theorem pendStop_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay 
   have hdv := drop_vals_of_tailLast hT
   obtain ⟨-, -, hlen, hwo, -, hz0, -⟩ := hT
   rcases hZ with hZ | hR
-  · apply PendStop.toW
-    apply pendStop_zeroWord
+  · apply pendStopW_zeroWord
     intro j _
     by_cases hb : lay.wr + j < lay.old.length
     · have e := congrArg (fun l => l.getD j 0) hdv

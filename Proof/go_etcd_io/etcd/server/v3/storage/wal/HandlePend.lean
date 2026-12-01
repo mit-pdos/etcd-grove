@@ -72,7 +72,7 @@ def TailMetaE [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta)
   bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
 
 /-- `bs.take o0 ++ ys` read from `o0` is `ys`, and the values of `ys` are those of `bs` from `o0` on, or
-all zero: the reader's stop on `bs` at `o0` is kept (`pendStopW_congr`, `pendStop_zeroWord`). -/
+all zero: the reader's stop on `bs` at `o0` is kept (`pendStopW_congr`, `pendStopW_zeroWord`). -/
 theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} (bs ys : List Fs.ByteG) (o0 : Nat)
     (ho : o0 ≤ bs.length)
     (hv : ys.map Prod.fst = (bs.drop o0).map Prod.fst ∨ ∀ y ∈ ys, y.1 = 0)
@@ -84,8 +84,7 @@ theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} (bs ys : List 
   rcases hv with hv | hv
   · refine pendStopW_congr ?_ (by simp; omega) (by simp; omega) h
     rw [hd, hv, List.map_drop]
-  · apply PendStop.toW
-    apply pendStop_zeroWord
+  · apply pendStopW_zeroWord
     intro j _
     have e := congrArg (fun l => l.getD j 0) hd
     simp only [List.getD_eq_getElem?_getD, List.getElem?_drop] at e

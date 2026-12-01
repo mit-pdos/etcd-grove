@@ -74,6 +74,16 @@ structure WalCodec.Ok (C : WalCodec) : Prop where
   (design `notes/axiom-review/w1-typebytes-design.md` §27). -/
   enc_typ0 : ∀ r, TypOk r → ¬ (r.typ = crcType ∧ r.data = []) →
     (C.encRec r).set 1 0#8 = C.encRec { r with typ := 0#64 }
+  /-- Record bytes starting with the `Type` tag `0x08`, their second byte (the `Type` value) set to any
+  one-byte value `t`, decode exactly when with it set to 0, and to the same record but for its type (`t`
+  or 0, a later `Type` field overriding both). Proved from the decoder (`walCodec_dec_typ_set`). -/
+  dec_typ_set : ∀ (x : List w8) (t : w8), x.head? = some 8#8 → t.toNat < 128 →
+    (C.decRec (x.set 1 t)).isSome = (C.decRec (x.set 1 0#8)).isSome ∧
+    ∀ r r', C.decRec (x.set 1 t) = some r → C.decRec (x.set 1 0#8) = some r' →
+      r = r' ∨ (r = { r' with typ := BitVec.ofNat 64 t.toNat } ∧ r'.typ = 0#64)
+  /-- A record of a type the WAL writes (`TypOk`) is encoded starting with its `Type` field: the tag
+  `0x08`, then the type as one byte. Proved from the encoder (`walCodec_enc_head`). -/
+  enc_head : ∀ r, TypOk r → (C.encRec r).take 2 = [8#8, BitVec.ofNat 8 r.typ.toNat]
 
 /-- **Why the reader stops** (the error `Decode`, or the reader's CRC-record check, returns).
 `unexpectedEOF` says which of them `errors.Is(err, io.ErrUnexpectedEOF)`. -/

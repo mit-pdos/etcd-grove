@@ -2273,3 +2273,94 @@ unused. (d) Full build, `etc/tier-check.py --check`, `etc/tcb-report.py --check`
 `etc/lean-check.py -a` on `TailCrashRep.lean` and `Codec.lean`: 0 errors. Module build of `TailCrashRep`
 `20261201-022624-3732921`: green, no `sorry` in the repository's files. TCB not rerun: no existing statement or
 definition changed, no root reaches the new names.
+
+## 48. W1T-42 (2026-12-01): step 3 begun (WIP, uncommitted: `/shared/tmp/w1type/w1t42-wip.patch`); stopped at the context limit
+
+### 48.1 START HERE
+
+Branch head still `ad80d9cafd`; the work is the WIP patch (apply with `git apply`). Not committed: the
+tree is red past the files below (the producers of 48.3 still call the removed `PendStop.toW`).
+
+**Done, each `etc/lean-check.py -a` 0 errors:**
+- `WalEncDecode.lean`: `WalCodec.Ok` fields `dec_typ_set`, `enc_head` (statements = `DecTypSet`/`EncHead`).
+  `wal/Codec.lean`: `walCodec_ok` moved after `walCodec_dec_typ_set`/`walCodec_enc_head`, fills them.
+- `wal/Abs.lean`: section "W1 type bytes, stage 5" before `PendStopW`: `Typ89At`, `Typ89At.mono`, `Typ89`,
+  `DecTypSet`, `EncHead`, `acceptsFrom_accept` (from `TailCrashPure`), `Typ89.head/.next/.cons/.of_stop`,
+  `getD_of_drop_eq`, `typ89At_frame` (from `TailCrashRep`; all `omit [GooseExts] in`). **`PendStopW` has the
+  sixth conjunct** `Typ89 C img (run end) (crcAfter …)`. `PendStop.toW` REMOVED, replaced by
+  `pendStopW_nil (h : no accept at off) (h0 : Typ89At img off)` and `pendStopW_zeros (hbs : drop = zeros)`;
+  `Typ89At.congr`, `typ89_congr_ge`; `pendStopW_congr` carries the sixth conjunct.
+- `TailTorn.lean`: `Typ89.take_path`; `PendStopW.take_path` takes `h89` (Typ89 at the run end) — its callers
+  (`RepairDecode:614`-ish) must pass it (destructure the sixth conjunct).
+- `TailCrashPure.lean`: **`tail_walk89`** (Typ89 along the crashed tail's path from any boundary `≥ jE`,
+  proved, by `tail_walkB`'s induction + `typ89At_frame hC.enc_head`); **`tail_decodeB`/`_cands` conclude
+  `Typ89` at `j`** too (sixth item). So 46.1's "`Typ89` at the crash from `TailVals`" is proved: no design
+  step false.
+- `CutSynced`, `CutLay`: `pendStopW_zeros`. `ReadAllFiles`, `ReadAllEnd`: unchanged, green.
+
+### 48.2 Next, in dependency order (`/shared/tmp/w1type/chk.sh F…` checks wal/F.lean, terse)
+
+`TailCrash` (crashTo_tailL: switch `tail_decode` → `tail_decodeB_cands`, result is PendStopW raw; or, the
+smaller step, keep `tail_decode` and give `pendStopW`'s Typ89 from `tail_walk89`-style reasoning: decide),
+`TailCrashW` (same, crashTo_tailW), `TailCrashPend:122` (`pendStopW_nil (decStep_zeroWord …) (.inl hz)`,
+or add `pendStopW_zeroWord` beside `pendStop_zeroWord`), `RepairDecode` (take_path's `h89`), `FilesAtRun`,
+`HandlePend:87` and `ZteWalTail:57` (`apply PendStop.toW; apply pendStop_zeroWord` → the zero-word lemma),
+`RepairTailDefs`, `TailCrashRep` (drop `hts`/`hh` from the `…B` lemmas: `hC.dec_typ_set`/`hC.enc_head`;
+`pendStopW_transferB`'s conclusion → `PendStopW`; line ~738 `(pendStop_nil …).toW` is in the old
+`pendStopW_transfer`, delete it with `headAt_transfer`/`restEnc_transfer` once `crashTo_tailR` uses the
+`B` form), `TailSyncWin:168` (zeros: `pendStopW_zeros`/`_nil`), `TailSyncLayP`, `ZteWalTail`,
+`TailSyncPendE`, `FdatasyncLentE`. Then 47.1 (d): full build, tier check, TCB + three WAL collections.
+Every `obtain ⟨es, …, hhd⟩` of a `PendStopW` needs a seventh name.
+
+### 48.3 W1-usage verdict: not yet answerable (`crashTo_tailL`/`_tailW` still on the full `TailAsOf`; answered in §49.2).
+
+## 49. W1T-43 (2026-12-01): step 3 done (§48.2 items 1-6); the W1-usage verdict
+
+### 49.1 START HERE
+
+Branch `w1-typebytes/2026-11-30`, head = this commit (W1T-42's WIP + §48.2, one commit). `W1.lean` and all trusted
+text untouched; no statement, axiom, `sorry` or opaque changed. Done:
+- `TailCrash.lean`: `lastRecs_typOk`, `lastRecs_drop_hdr`, `lastRecs_drop_noCrc_recEnc` (past the headers: no CRC
+  record, each `RecEnc`); **`crashTo_tailL` on `tail_decodeB_cands`**, `PendStopW` built directly (its `RestEnc`
+  from "type 0 or in `R.drop j`" + `RecEnc`). `TailCrashW.lean`: **`crashTo_tailW` on `tail_decodeB`** (`hW` via
+  `TailAsOf.toB`).
+- `TailCrashPend.lean`: `pendStop_zeroWord` → **`pendStopW_zeroWord`** (`pendStopW_nil … (.inl hz)`); its callers
+  `crashTo_tailP`, `HandlePend`, `ZteWalTail`. `TailSyncWin`: `pendStopW_zeros`. `RepairDecode`: the local
+  existential carries `Typ89` (zeros branch: `typ89At_zeros`; else `old`'s), passed to `PendStopW.take_path`.
+- `TailCrashRep.lean`: `hts`/`hh` dropped from the `…B` lemmas (`hC.dec_typ_set`, `hC.enc_head`);
+  `pendStopW_transferB` concludes `PendStopW`; `crashTo_tailR` uses it (its full-core `hag` weakened in place);
+  `pendStopW_transfer`, `restEnc_transfer` deleted (`headAt_transfer` kept: `headAt_transferB` calls it).
+- Checks: every file of `etc/importers.py --uses PendStopW … --files` 0 errors (`chk.sh`); full build, tier check,
+  TCB (49.3).
+
+**Next (§43.4 step 3's rest, then the hard stop of step 4).** Dead now: `tail_decode`, `tail_decodeV`,
+`tail_frame_matchV` (`TailCrashPure.lean`; no caller outside it): delete. Then 49.2's list, so that the trusted
+edit touches only `w1G_of_W1`.
+
+### 49.2 W1-usage verdict
+
+**No consumer needs bytes 8-9 any more**: the three crash producers take `TailAsOfB` (`tail_decodeB`, through
+`TailAsOf.toB`) or the bytes-≠-8,9 agreement (`pendStopW_transferB`'s `hag`); the full forms are only *derived*,
+and `tail_decode`/`tail_decodeV`/`tail_frame_matchV` (the full `TailAsOf` consumers) are dead. **But the §43
+step-5 trusted edit would not need only `w1G_of_W1` to change today**: `W1G` is written over the trusted
+`AsOfW` (`AsOfOneG`, `Abs.lean:1054`), so changing `AsOfW` to take `W1Bytes o len` breaks every place that
+reads `AsOfOneG`/`AsOfW` in the `(o, len)` form:
+
+| site | what it does |
+|---|---|
+| `Abs.lean:1054` `AsOfOneG`, `:1143` (`w1G_of_W1`, `AsOfW.congr`) | the definition; W1 → `W1G` |
+| `TailCrashPure.lean:68` (`AsOfW.weak` → `AsOf`), `:142` `TailCands.asOf`, `:185` `.tailAsOf` | W1G → `TailAsOf` (exact tail) |
+| `TailCrashW.lean:65` `TailShape.asOf`, `:312` | W1G → `TailAsOf` (window) |
+| `TailCrashRep.lean:1195` | `crashTo_tailR`'s `hag` from `AsOfOneG` |
+| `PurgeW1.lean:105,132`, `RzW1.lean:84` (`AsOfW.congr`) | transports |
+
+The remaining step-3 work (§43.4: "`W1G` over `W1Bytes`, `w1G_of_W1` from today's W1, the transports") is
+this table: define `AsOfOneG` with a local `W1Bytes`-shaped clause (not via `AsOfW`), prove it from today's
+`AsOfW` in `w1G_of_W1`, and give `TailCands`/`TailShape` `…B` versions producing `TailAsOfB` directly. Then
+step 5 changes `W1.lean` and the one proof of `w1G_of_W1`.
+
+### 49.3 Checks
+
+Full build `20261201-024731-3852541` (all roots): green, no `sorry` warning. `etc/tier-check.py --check`: ok (204
+known). `etc/tcb-report.py --check`: matches (355 axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2),
+`wal-safe` (18/0/3), `wal-tester` (11/0/2): match.
