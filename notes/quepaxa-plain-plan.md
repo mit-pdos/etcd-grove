@@ -503,6 +503,34 @@ Landable alone first, then the port, then the conversion (the coordinator's orde
    with `d`'s wildcards, `ProgsLinked`, `quepaxa_robust` (§3); go-redis per Q8; `etc/dsv/quepaxa.py`
    gone; collection `quepaxa.txt`; notes; gates.
 
+**Where step 1 and 2 stand (helper h39, branch `quepaxa-qp-msg/2026-12-01`, 2026-12-01; paused for
+another priority, to resume from this branch).**
+
+- Done: the QuePaxa bug filed (`issues/quepaxa-epoch-summary-few-replicas-panic.md`, its test in
+  `issues/quepaxa-epoch-summary-few-replicas-panic/`, Q9). Step 1's Go evidence:
+  `examples/dsverify/quepaxa/examples/raxospb/` (test-only package in the raxos module, not
+  `examples/stdlib/raxospb`: `examples/go.mod` does not reach the raxos module): `clientbatch_test.go`,
+  `clientbatch_adv_test.go`, `consensus_test.go`, all passing. `ClientBatch` registered:
+  `Dsverify/Proof/raxos/proto/client/PbClientBatch.lean` (`CbC`/`CbM`, `cbEnc`, `cbRoC`, `cbOwnC`,
+  `pbClientBatchC`, `pbClientBatchM_sat` proved on Lean's three; axioms 1 `cbEncC_ok`, 2
+  `pbClientBatchC_reg`), builds.
+- **Found (blocks axioms 3-8 before step 4):** a module stating the six gRPC registrations must import
+  the main tree's `InvGrpcBase` (`grpcReqModelOf`, `ProtoMsgT`), and quepaxa's part imports its own
+  names-only grpc (`Dsverify/Code/google_golang_org/grpc`, the same names): `environment already
+  contains 'Perennial.google_golang_org.grpc.serverKey.ty'`. So the instances and axioms 3-8 can only be
+  written with the translation switch (step 4). Done instead, buildable:
+  `Dsverify/Proof/raxos/replica/src/PerTypeConsensusDefs.lean` (no grpc import): the models
+  countable, the range predicates `*In`, the senders `*Send` (with `_in`, `_null`), all six trees,
+  `repList_of_sepL2`, the tree lemmas `treeWp_pmSingle/pmBatch/pmSlot/prop/propOpt`, and
+  `pm_store` (ProposerMessage's store in `ReqSat`'s shape), proved.
+- Left in step 1: the stores of `DecideRequest`, `Decisions`, `RecorderResponse`, `DecideResponse`,
+  `Empty` (and the tree lemmas `decSlot`, `rrProp`/`rrPropOpt`, `drSingle`, `drBatch`), as `pm_store`;
+  then, with step 4, `PerTypeConsensus.lean`: six `ProtoMsgT` (`send := *Send`, `recv := rep* l
+  .discard`, `wireLen := (enc* m).length`, `tree := *Tree`, `blank`/`own` the zero/any struct),
+  `ReqSat`/`RepSat` from the stores and `*Send_null` (`BlankZero`/`OwnAny` by `.rfl` as
+  `PerTypeStringValue.lean`), `wireLen_ok` at the empty value, and the six registration axioms.
+- Step 2 (`grpc.WithInsecure` proved, `grpc.Dial` axiom and Go test) not started.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
