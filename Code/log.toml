@@ -1,0 +1,10 @@
+# Project printlog's `log` (etc/goose.py), not Perennial's (`Perennial.Code.log`, whose `Printf` and
+# `Println` are trusted no-ops; the two must never be in one import closure): Go 1.27.3's `log`,
+# translated with its bodies (#72). Its standard logger `std` writes to the `os` model's `Stderr`
+# (Code/os.toml), and it formats with Perennial's `fmt` (`Appendf`, `Appendln`, `Append`).
+translate = ["*"]
+
+imports = ["!*", "fmt", "io", "log/internal", "os", "runtime", "sync", "sync/atomic", "time"]
+
+# every type declaration goose supports
+translate_types = true

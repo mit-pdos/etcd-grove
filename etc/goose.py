@@ -1059,6 +1059,23 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "osfs", "walfs")],
     ),
     Project(
+        name="printlog",
+        # the printing and logging driver (`examples/printlog`, #72) and Go 1.27.3's `log` with its
+        # bodies (Code/log.toml, Code/log/internal.toml), whose standard logger writes to the `os`
+        # model's `Stderr`. Its `os`, `syscall`, `golang.org/x/sys/unix` and `io/fs` are project
+        # bboltfs's translations, as for crashlog; `fmt` and `time` are Perennial's. A package of the
+        # examples' Go module.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "printlog"),
+        lean_roots=["github.com/mit-pdos/etcd-grove=", "os=", "syscall=", "golang.org/x/sys=",
+                    "io/fs=", "internal/poll=", "internal/syscall=", "internal/filepathlite=",
+                    "log=", "log/internal="],
+        packages=[".", "log", "log/internal"],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "printlog"),
+               "log"],
+    ),
+    Project(
         name="net",
         # The net extension's `net` and the programs proved over it (`examples/net/`,
         # notes/net-tcp.md): this repository's translation of `net` (the interfaces; `conn`, `TCPConn`,

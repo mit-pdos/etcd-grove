@@ -1,0 +1,7 @@
+# Project printlog's `log/internal` (etc/goose.py): Go 1.27.3's, translated with its body: the
+# variable `DefaultOutput`, which `log`'s `init` sets (#72).
+translate = ["*"]
+
+imports = ["!*"]
+
+translate_types = true
