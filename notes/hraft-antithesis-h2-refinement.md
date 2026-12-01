@@ -1797,8 +1797,20 @@ estimate omits; repair (a) (close the round at `respLaw(.tn)`, cite `b = true` a
 over this helper's budget, and its TimeoutNow case lands in `stWrite`'s open transfer case (§12.3). No Lean change, no
 build; `AntOpenAt.rxPv` stays.
 
+### Helper hq (2026-12-01): repair (a) + P5 stopped at the plan, three more rows (nothing built)
+
+Branch `hraft-antithesis-h2b-hq/2026-12-01` (from `d575e0e010`). Before building repair (a) and ho's P5a-e, each changed
+statement was traced to its call sites; three places do not fit as written (§12.6.1, "Repair (a) + P5, the plan checked",
+rows P5-G1..G3): the epoch cannot reach the reply's report and back (the wire's annotations are keyed by `NetMsg`, and two
+epochs share a request): `NetMsg.pv` needs a ghost epoch (G1); the view's role is synced lazily (`syncRole`), so the
+client's epoch invariant must be over raft's role mirror and the send's sync, not the view at the open (G2); the follower
+log write cannot refute a live epoch without raft's evidence, and closing at `respLaw(.tn)` comes after the flag store:
+close at every `roleLaw` store and keep `flag ⇒ pvSt none` in `cftCell` (G3). Sized 2.1-3.4k with O5, past the stop line;
+a two-helper split proposed (raft first, then the wire and the client). No Lean change, no build; `AntOpenAt.rxPv` stays.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hq, 2026-12-01) Repair (a) + P5 stopped at the plan (§12.6.1 rows P5-G1..G3): the wire needs a ghost epoch in `NetMsg.pv` (G1), the client's epoch invariant must use the role mirror and `beforeSend`'s sync (G2), the epoch closes at every `roleLaw` store with `flag ⇒ pvSt none` in `cftCell` and the follower log windows lend it (G3). 2.1-3.4k in all: split raft (P5a-c, G3, O5, armed loop; client `pvSt := True`) from the wire and client (G1, P5d-e, G2, `pvRepH`).
 - (helper hp, 2026-12-01) P5 (§12.6.1, ho's epochs) stopped before building: a TimeoutNow inside a live pre-vote round (the flagged candidate stores without stepping down) breaks the epoch invariant at the log windows; rows P5-O1..O5 and repairs (a)/(b) in §12.6.1 ("P5 does not fit"). Next: the lead decides (a) (relational handler posts O5, the armed `runCandidate` loop, `respLaw(.tn)` closing the round), ~1.5-2k in all.
 - (helper hk, 2026-12-01) X1 by design G and X2 built (§8 "Helper hk"): raft's `tnSt` token (main's slot, the flag's mirror `cftH`, `mainOwnP`/`mainOwnC`, relational `processRPC`/`timeoutNow`, `setState`/`roleLaw` take it to `false`, the election window lends it), `respLaw` returns it `true` at `.tn` and parks the role quarter to the send; kits `True`, antithesis `tnSt := True` for now. Left for §12.3: the client's `xf` token and `ant_stXfer` (after coordinator-E on S/S2).
 - (helper hi, 2026-12-01) §12.1 built (§8 "Helper hi"): `AntOpenAt.logWrite` and `.logDel` discharged (`ant_logWriteLaw`, `ant_logDelLaw`), `logWinRest` deleted; the follower windows read the view's flight through hj's `vfP`; nothing left of §12.1.
@@ -4649,3 +4661,20 @@ across `processRPC`, which hk's loop does not keep), and O4 ties P5 to the trans
   armed state must enter `processRPC`), plus the reply-before-write order for `xfer`; and O4 still needs `ant_stXfer`.
 (a) is the smaller and keeps P5's client argument as designed. Either way P5's raft part is ~1-1.5k, not 0.5-0.8k;
 `AntOpenAt.rxPv` stays.
+
+**Repair (a) + P5, the plan checked call site by call site: three more rows (helper hq, 2026-12-01; nothing built).**
+Before building (a) and P5a-e, every changed statement was traced to its call sites (plan:
+`/shared/tmp/zeldovich-proving-3/h2b/hq/PROGRESS.md`). Three places where the design as written does not fit:
+
+| # | design row | what it assumes | what the code has | the fix that fits | cost |
+|---|---|---|---|---|---|
+| P5-G1 | P5d/P5e: "the wire carries `token ∨ dead e` with `e`", "`pvP`'s response annotation names the round's epoch" | the epoch `e` of a send reaches its reply's report and comes back to the round that counts it | the wire is keyed by `NetMsg` alone: `ChanAnn.req m`, `ChanAnn.resp m γc ok rt` (`iface/Net.lean` 518), the kit's `raftSvc` (`(wa j).req (.pv c T li lt)`, `wAnn (wa j) (.pv c T li lt) …`, `hraftnet/rpctransport/Transport__RequestPreVote.lean` 41-46), `isTransport`'s pre-vote post `respAnn hk j (.pv c T li lt) ok rt` (`iface/Net.lean` 932), `pgAnn`'s `∃ li lt rt, respAnn hk j (.pv i T li lt) true rt`. Two epochs share `(i, T, li, lt)` (ho's own example), so a reply annotated `tokF pregrant ∨ ∃ e', dead e'` cannot be refuted by the live round `e`: the round holds `e` live, the `e'` may be another's. Each annotation *instance* is the request's own (net.rpc is CPS), but its *predicate* names only `m` | a ghost epoch in the message: `NetMsg.pv c T li lt e` (rpcP's, `raftSvc`'s, the deliverer's `∃ e`; raft passes it through `respLaw`, `done`, `flight`; `pgAnn i T e j`; the tracer's `antWaReq (.pv c T li lt e) := isSrv c ∗ ⌜c ≠ j⌝ ∗ (tokF pvFact ∨ dead c e)`, `respTok (.pv c T li lt e) true := tokF pregrant ∨ dead c e`). Another pass over every `.pv` (ho's P4a list, ~25 files); or a per-request ghost argument of `ChanAnn.req`/`resp` (wider) | raft+kits ~0.2-0.3k |
+| P5-G2 | P5a's Why: "the client's invariant ties a live epoch to the view (`some (e, T, li, lt)` with main ⇒ the view is a candidate at `T-1` with last `(li, lt)`)" | the view's role moves with raft's role | the view's role is reported lazily, by `syncRole` (`tracer.go` 169: under `roleMu`, read `State()`, report if changed), called by `beforeSend`, `beforeWrite`, `deliverOne`, `Attach`, the FSM's `Apply`; `roleLaw` moves only the mirror `antRoleS`. At `preElectSelf` (the open) the view may still say `follower` (no sync since `setState(Candidate)`), so the invariant is false at the open. Its term and log are the stores' reports, made at the writes | tie a live epoch to raft's role mirror (`antRoleS i Candidate`) and to the reported term and log (to check: the view's `cur` is the stores' at every report); at the send's report get `view.role = candidate` from the `syncRole` its `beforeSend` made: under `roleMu` the syncs report in read order, and a sync that reads after the open reads `Candidate` while `e` is live (a sync-order ghost: the last reported role's read time) | client +0.3-0.5k |
+| P5-G3 | (a): "O2/O3 then meet a dead epoch (the client's invariant intact)" | the follower log write's report can tell the epoch is closed | the client's half of `pvSt` is `none` there in every run, but the report law must refute its `some e` case, and the follower log windows (`.fstore`, `.trunc`) lend nothing of `pvSt`; raft does not know `none` there either: `appendEntries` reads the flag by opening `cftCell` directly (`Raft__appendEntries.lean` 757-764, no mirror, any value). And closing at `respLaw(.tn)` is too late for a flag invariant: `timeoutNow` stores the flag before `Respond` (raft.go 2234-2236) | raft keeps `flag = true ⇒ pvSt none` in `cftCell`'s invariant (a raft-internal mirror of the epoch beside the flag's), the epoch closes at **every** `roleLaw` store, `Candidate → Candidate` included (`timeoutNow`'s `setState(Candidate)`, before the flag store; P5c amended, `respLaw(.tn)` then closes nothing), and the follower log windows lend `pvSt i none` (`appendEntries`' no-step-down branch has it from the invariant at its flag read) | raft +0.1-0.2k |
+
+With O5 (relational handler posts, so that `runCandidate`'s tally still holds `pvSt i (some e)` after a `processRPC` with
+`F' = F = false` and `st' = Candidate`) and the armed loop, the sizes are: raft P5a-c 0.5-0.8k, G1 0.2-0.3k, G3 0.1-0.2k,
+O5 and the armed loop 0.5-0.8k; client P5 0.3-0.5k, G2 0.3-0.5k, `pvRepH` 0.2-0.3k: **2.1-3.4k**, past this helper's stop
+line (2.3k). Suggested split: (1) raft only, P5a-c with G3, O5, the armed loop, kits `True`, the antithesis `pvSt := True`
+(no client change, builds alone, ~1.1-1.8k); (2) G1 (the wire's epoch) and the client (P5d-e, G2, `pvRepH`, `rxPv`
+deleted), ~1-1.6k. `AntOpenAt.rxPv` stays.
