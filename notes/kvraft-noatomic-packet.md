@@ -1225,4 +1225,4 @@ enters the batch from the lag state (the write that completes the batch: `readyE
 
 **Not done.** No crash law at a `CrashOkTV` point *after* a lag point (the T3 order writes the hard state last, entering
 the batch); the `CutOk` conflict condition is unchanged (the witness at the cut needs the first entry new to the durable
-state, which `CutOk` states). The API interfaces regenerated (`interface/`).
+state, which `CutOk` states). (No `interface/` to regenerate: removed in `761f147a76`.) Full build green on the VM (32,585 jobs); `api-check`, `tier-check`, `gen-raft-tla --check`, `copy-part --check` pass.
