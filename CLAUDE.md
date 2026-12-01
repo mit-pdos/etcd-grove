@@ -227,8 +227,7 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (trusted as a program: its core `pbgen_core.py`; inputs derived from the real descriptors by
   `models/pbdesc`) and `models/json/jsongen.py` (`notes/dsverify-net-port-plan.md`, phase 5).
 - `old/<name>/`: old proofs kept for reference, not built (no `lean_lib` glob or `etc/` script
-  reaches them), under their original paths: `old/bbolt/` (branch `bbolt`'s, `old/bbolt/README.md`), `old/epaxos-driver/` (epaxos's
-  kit driver proofs, to redo over the deployment), `old/dsverify/` (dsverify-lab's network
+  reaches them), under their original paths: `old/bbolt/` (branch `bbolt`'s, `old/bbolt/README.md`), `old/dsverify/` (dsverify-lab's network
   harness at `348a866`, the reference for `notes/dsverify-net-port-plan.md`).
 
 ## Modules
