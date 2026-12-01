@@ -4873,3 +4873,39 @@ allocation ~0.15k, `roleSI`'s relations ~0.3-0.5k, `nodeInv`'s `EpOk` with the m
 `pvLaw` ~0.15k, `respTok`, the wire and `ant_pvRep` ~0.2-0.3k: **~2.1-3.1k**, past this helper's 2.5k stop line at its
 upper end. Order: the raft half first ((a), G7, G8; the antithesis keeps `pvSt`, `pvRd := True`, builds alone), then the
 client half.
+
+##### 12.6.2.A (helper hu, 2026-12-01): rows amended while building the client half, written before building
+
+**P5-G9 (I4, I5 at the image law): `pvLend` is keyed on the pending record, the made step's danger on the write.** The
+client's image law (`ant_imgLaw`) is a law over every `(op, v)` raft may pass (`imgPre (.w op)` with the pending record
+`v`); `pvLend hk i v` is `pvSt i none` only for `v ∈ {app, cfg, trunc, fstore}`. The view's `dur` moves by the armed write
+`w` (`wop w = op`), and nothing the client holds at the made step ties `op` to `v` (the deposit's quarter gives
+`v = some p` but not `p`'s kind against `w`). So a `.store`/`.del` with `v` a vote's or term's record breaks `EpOk` and is
+not refutable. Fix (raft hook class, kits unchanged, ~30 lines): `pvLend hk i op` keyed on the write: `pvSt i none` for
+`op = .store _ _` or `.del _ _`, `True` for `.setU`/`.set`. Raft's four log commits pass it as now (`rfl` on the
+concrete `op`), `img_openT`'s three non-log commits and `NewRaftBoot`'s rewrite get `True` by computation; the kits'
+`pvLend_triv` is over `op`. Raft holds `pvSt i none` at every `.w (.store|.del)` commit (the four `img_openL` sites are
+the only ones).
+
+**Placement (no row changes, recorded for the reader).** The epoch names are `AntNames` fields (`pv`, `pcl`, `prd`,
+`psn`, allocated at the draw with the flight names); `nodeInv` holds `epN`: `∃ o, ghostVar (pv i) ¼ o ∗ ⌜EpOk o
+v.dur⌝`; `roleSI` takes the `AntNames` and holds `pvPart`: `pv`'s ¼, the closed counter's, records' and seen counter's
+authorities with the pure `PvRel` (records `≤ cl`, `< cl` closed; `c = some (e,…)` ⇒ `e = cl`, the record, the mirror
+`Candidate`, `sn ≤ e + 1`, and at `sn = e + 1` the role reported `candidate` and a sync in its window read
+`Candidate`). The made step reads `pvLend`'s `none` against `epN`'s quarter only (raft's ½ + ¼ agree); closes (role law,
+election) and the open update `roleSI`'s and `nodeInv`'s quarters. raft's ½ at `none` reaches `NewRaft`'s caller from the
+per-raft-context step (`srvLaws`' continuation gives `rcLaws ∗ pvSt i none`, replacing the `pvSt = True` premise).
+
+**S1 refined (the sync's read).** `ant_syncGen` takes an optional epoch `oe` with its record; at the peek, the mirror read
+`st` is `m`, so the peek returns `⌜st = Candidate⌝ ∨ dead i e` (`c` live: `m = Candidate`; else the record's `e < cl`).
+At the finish (`hfin`, the window closed: no sync in its window), `dead` is returned as is; else `st = Candidate`, the role
+reported `candidate`, and `c = some e` sets `sn := e + 1` (`seen i e`), `c ≠ some e` gives `dead i e` (`e ≤ cl`, `≠ cl`
+or closed). `beforeSend.spec` takes `syncStep tc Q` and gives `Q` (dn = true: `await` gives `attDone`); `pvLaw` becomes
+`∃ PQ, (□ ∀ e T li lt, pvRd tc.i e T li lt -∗ syncStep tc (PQ e)) ∗ send with PQ e ∗ return ∗ fail` (persistent: no new
+parameter), the deployment's `PQ e := seen i e ∨ dead i e`; `tracedTransport.RequestPreVote.spec` takes raft's
+`pvRd c e T li lt` (`isTransport`'s premise, dropped until now).
+
+**T2 refined.** `ant_electQ`'s grants give `tokF pregrant ∨ dead i e` each; the window's `winElect` (taken apart from
+`winRes` instead of dropped, `winRes_splitElect`) lends `pvSt i (some (e,…))` with `electWhy`'s `e`, `roleSI`'s ¼ gives
+`cl = e`, so each `dead i e` is refuted (`monoNatLb (e+1)` against the authority at `e`) before the close `c := none`,
+`cl := e + 1`, which makes `winPost`'s `pvSt i none`. The `pvd` disjunct closes whatever `c` is (nothing refuted).
