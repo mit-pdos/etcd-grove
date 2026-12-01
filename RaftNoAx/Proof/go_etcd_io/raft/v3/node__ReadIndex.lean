@@ -177,6 +177,9 @@ private theorem node.ReadIndex.wp_raw
       isplitr
       · ipureintro; rfl
       iframe Hrq
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne γ.raft _ (by simp [MsgApp]) (by simp [MsgSnap])
     isplitr
     · imodintro
       iintro %h

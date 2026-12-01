@@ -163,13 +163,15 @@ private theorem dispatch_App {nc : Bool} (P : raft.Step.Postulates (GF := GF) (h
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
       msgInC s.gh.sn.sz ml DFrac.discard ⟨m, ents, sn, ctx, rs⟩ -∗
       isMessage γ (absMsg .app m ents) -∗
+      -- (2026-12-01, T2 phase 4b) its F3 (`raft.Step`'s `"#Hf3"`)
+      msgF3 γ (absMsg .app m ents) -∗
       R.G -∗ stepGates c r id s m ents sn ctx rs (ghostIn γ md c id s R) nc -∗
       stepClose γ md c id m ents ctx s R Gout -∗
       ▷ stepPostT γ md c r id s m (AppTrunc m ents s) Gout Φ -∗
       WP (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"Step")) (Val #ml))
         {{ v, ncfupd ⊤ ⊤ (Φ v) }} := by
   obtain ⟨Hto, Hterm, Hfnz, Hfid⟩ := Hm
-  iintro #Hinit Hphys Hghost Hrest Hmsg #Hm HG Hgates Hclose HΦ
+  iintro #Hinit Hphys Hghost Hrest Hmsg #Hm #Hf3 HG Hgates Hclose HΦ
   -- `maybeAppend`'s batch facts: carried by the message
   ihave %Hbatch := app_recv_wf γ id (toPState s) (absMsg .app m ents) rfl Hto $$ Hghost Hm
   obtain ⟨Hpwf, Hnw⟩ := Hbatch
@@ -204,7 +206,7 @@ private theorem dispatch_App {nc : Bool} (P : raft.Step.Postulates (GF := GF) (h
   iintro Hnc
   imod gate_close γ md c id m ents ctx s R Gout s' (plogLastIndexZ (toPState s).base (toPState s).log) recv (fun _ => Hstep) (by end_mk) (by first | (rw [Hty]; w32_ne) | exact Hty | exact HnP) (by first | (rw [Hty]; w32_ne) | (rw [HtyA]; w32_ne) | (rw [HtyB]; w32_ne) | (rw [HtyX]; w32_ne) | (rcases HtyL with h | h | h <;> rw [h] <;> w32_ne)) (by first | (rw [Hty]; w32_ne) | (rw [HtyA]; w32_ne) | (rw [HtyB]; w32_ne) | (rw [HtyX]; w32_ne) | (rcases HtyL with h | h | h <;> rw [h] <;> w32_ne) | exact Hn.2.1 | exact HnA) (by ack_ty) $$ Hclose HGo with ⟨Hghost, Hrest, HGq, %Hot⟩
   iapply finish_branchT γ md c r id s s' m _ recv err Gout Φ (AppTrunc m ents s) Htr (Hot := Hot) (Hdh s') Hwf'
-    Hrecv Hstep (fun _ => Hfr) (fun _ => Htm) (by resp_other) Hfr.nsst $$ Hnc Hm Hghost Hrest Hphys
+    Hrecv Hstep (fun _ => Hfr) (fun _ => Htm) (by resp_other) Hfr.nsst $$ Hnc Hm Hf3 Hghost Hrest Hphys
     [] HGq HΦ
   ileft; ipureintro; exact Herr
 
@@ -762,6 +764,8 @@ private theorem dispatch_Snap {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
       msgIn ml DFrac.discard ⟨m, ents, sn, ctx, rs⟩ -∗
       isMessageC γ (absSnap m sv scfg) -∗
+      -- (2026-12-01, T2 phase 4b) its F3 (`raft.Step`'s `"#Hf3"`)
+      msgF3 γ (absSnap m sv scfg) -∗
       -- (D22 S-r, 2026-10-21) its data certificate, registered with its configuration's
       snapDataOk γ sv.Metadata'.Index' sv.Data' -∗
       R.G -∗ stepGates c r id s m ents sn ctx rs (ghostIn γ md c id s R) nc -∗
@@ -770,7 +774,7 @@ private theorem dispatch_Snap {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
       WP (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"Step")) (Val #ml))
         {{ v, ncfupd ⊤ ⊤ (Φ v) }} := by
   obtain ⟨Hto, Hterm, Hfnz, Hfid⟩ := Hm
-  iintro #Hinit Hphys Hghost Hrest Hmsg #HmC #Hdat HG Hgates Hclose HΦ
+  iintro #Hinit Hphys Hghost Hrest Hmsg #HmC #Hf3 #Hdat HG Hgates Hclose HΦ
   ihave #Hm := isMessageC_isMessage γ _ $$ HmC
   -- (D22 S-b′3; U8 v2) the snapshot's certificate, pinned at the node's storage names (`certLink`,
   -- `ksnCert`); (D22 S-r) with its data certificate
@@ -817,12 +821,14 @@ private theorem dispatch_Snap {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
     unfold rdCount; rw [List.countP_eq_zero]
     intro x hx; rw [Hrecv x hx]; simp [absSnap, absSnapFrom]
   imod rdCred_zero_upd (GF := GF) γ with Hz
-  ihave Hall : ([∗list] x ∈ recv, isMessage (GF := GF) γ x) $$ []
-  · iapply (BigSepL.bigSepL_intro (P := iprop(□ isMessage (GF := GF) γ (absSnap m sv scfg)))
+  ihave #HmR : recvMsg (GF := GF) γ (absSnap m sv scfg) $$ []
+  · unfold recvMsg; iframe Hm Hf3
+  ihave Hall : ([∗list] x ∈ recv, recvMsg (GF := GF) γ x) $$ []
+  · iapply (BigSepL.bigSepL_intro (P := iprop(□ recvMsg (GF := GF) γ (absSnap m sv scfg)))
       (fun k x hx => by
         rw [Hrecv x (List.mem_of_getElem? hx)]
         exact intuitionistically_elim))
-    iexact Hm
+    iexact HmR
   unfold snapPost
   icases HΦ with ⟨Hlc, HΦ⟩
   -- (2026-10-18, D19b stage 5) a step that creates no entry, at the node's last index
@@ -907,7 +913,7 @@ private theorem dispatch_ReadIndex {nc : Bool} (P : raft.Step.Postulates (GF := 
   -- (2026-10-18, D19b stage 5) a step that creates no entry, at the node's last index
   ihave ⟨#Hlr, %HL⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
   imod lastRec_receipt γ _ $$ Hlr with #Hrc0
-  imod ghost_step_md γ md c id m s s' _ recv 1 _ HL Hrecv Hstep (Hdh s') Hcnt Hfr.nsst Hot $$ Hnc Hrc0 Hm Hcred
+  imod ghost_step_mdN γ md c id m s s' _ recv 1 _ HL Hrecv Hstep (Hdh s') Hcnt Hfr.nsst Hot $$ Hnc Hrc0 Hm Hcred
       [] Hlc Hghost Hrest with ⟨Hnc, %md', %Hout, Hghost⟩
   · iapply msgsTks_noprop γ recv (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom])
   imodintro
@@ -1029,7 +1035,7 @@ theorem raft.Step.wp_proof
   intro nc c md γ r id s ml m ents ctx sn rs R Gout Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
     Hsnaptr Hsartr Hsaptr Hp3 Hxtr Hltr
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap, HG, Hgates, Hclose⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, HG, Hgates, Hclose⟩ HΦ
   -- (2026-10-14, stage B7) the ghost state in its mode: `ownRaftGhost` (what the protocol facts
   -- below read) and the rest
   iunfold ownStepGhost at Hghost
@@ -1135,7 +1141,7 @@ theorem raft.Step.wp_proof
           unfold rdCount; rw [List.countP_eq_zero]
           intro x hx; rw [Hrecv x hx]; simp [absMsg, absMsgFrom]
         imod rdCred_zero (GF := GF) γ with Hz
-        iapply ghost_step_md γ md c id m s s' _ recv 0 B HBb.2.2 Hrecv Hstep
+        iapply ghost_step_mdN γ md c id m s s' _ recv 0 B HBb.2.2 Hrecv Hstep
           (fun _ _ _ _ hmd _ HI => Hpre.dynHyp (fun h => absurd (Hty.symm.trans h) (by w32_ne))
             (fun h => absurd (Hty.symm.trans h) (by w32_ne)) hmd HI)
           (by omega) Hng Hot $$ Hnc HrcB Hm' Hz [Htks] Hlc Hghost Hrest
@@ -1400,13 +1406,14 @@ theorem raft.Step.wp_proof
     -- (2026-11-12, G3 (a)) the leave, received only at an untraced node (`NsLink`), is legitimately
     -- sent there (`isMessage_leave`)
     icases ghostRest_nsLink γ md c id s $$ Hrest with ⟨%Hnl, Hrest⟩
-    ihave #Hml : iprop([∗list] x ∈ recv, isMessage (GF := GF) γ x) $$ []
+    ihave #Hml : iprop([∗list] x ∈ recv, recvMsg (GF := GF) γ x) $$ []
     · by_cases hr : recv = []
       · subst hr
-        iapply (BigSepL.bigSepL_nil (Φ := fun _ x => isMessage (GF := GF) γ x)).2
+        iapply (BigSepL.bigSepL_nil (Φ := fun _ x => recvMsg (GF := GF) γ x)).2
         iempintro
-      · ihave #Hl := isMessage_leave (GF := GF) γ (Hnl.trace_none (Hrecv.2.2 hr))
-        iapply (BigSepL.bigSepL_intro (P := iprop(□ isMessage (GF := GF) γ leaveAbs))
+      · ihave #Hl0 := isMessage_leave (GF := GF) γ (Hnl.trace_none (Hrecv.2.2 hr))
+        ihave #Hl := recvMsg_of_ne γ leaveAbs (by simp [leaveAbs, absMsg, absMsgFrom]) $$ Hl0
+        iapply (BigSepL.bigSepL_intro (P := iprop(□ recvMsg (GF := GF) γ leaveAbs))
           (fun k x hx => by
             rw [Hrecv.1 x (List.mem_of_getElem? hx)]
             exact intuitionistically_elim))
@@ -1471,8 +1478,13 @@ theorem raft.Step.wp_proof
     obtain ⟨Hsn, Hcl, Hidx⟩ := Hsc
     have Hnsf : s.gh.ns = false := Hnsx Hns
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
+    -- (2026-12-01, T2 phase 4b) the snapshot's F3
+    ihave #Hf3s : msgF3 (GF := GF) γ (absSnap m sv scfg) $$ []
+    · rw [Hcl]
+      iapply Hf3 $$ %(absSnap m sv sv.Metadata'.ConfState'.lists)
+        %(Or.inr (Or.inr ⟨sv, by rw [Hns]; exact mtypeOf_MsgSnap, Hsn, rfl⟩))
     iapply dispatch_Snap P Q γ md c r id s ml m ents sn ctx rs sv scfg Φ R Gout Hwf Hns (Hsnapt Hns) Hidx Hsn Hcl Hnsf
-      (Hsnaptr Hns) $$ Hinit Hphys Hghost Hrest Hmi Hm' Hdat HG Hgates Hclose HΦs
+      (Hsnaptr Hns) $$ Hinit Hphys Hghost Hrest Hmi Hm' Hf3s Hdat HG Hgates Hclose HΦs
   -- (D22 S-d3b, 2026-10-21) MsgApp: `dispatch_App`, with the truncation's mark (`AppTrunc`), which
   -- `stepPost` does not carry
   by_cases HtyApp : m.Type' = MsgApp
@@ -1492,10 +1504,15 @@ theorem raft.Step.wp_proof
         fun h _ _ _ _ => (Hfr' h).toAk, by xwf_ne, Htm', Hresp',
         fun h => absurd h Hns, fun _ => Htr⟩
     ihave #Hm' := Hmsg0 $$ %MsgType.app %(by rw [HtyApp]; exact mtypeOf_MsgApp) %(by decide)
+    -- (2026-12-01, T2 phase 4b) the append's F3 (at no context: `msgF3` reads none)
+    ihave #Hf3a : msgF3 (GF := GF) γ (absMsg .app m ents) $$ []
+    · rw [← msgF3_absMsg_ctx γ .app m ents ctx]
+      iapply Hf3 $$ %(absMsg .app m ents ctx)
+        %(Or.inr (Or.inl ⟨.app, by rw [HtyApp]; exact mtypeOf_MsgApp, by decide, rfl⟩))
     rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
     ihave Hmi := msgInC_moves (by rw [HtyApp]; decide) _ _ _ $$ Hmi
     iapply dispatch_App P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf HtyApp (Happ HtyApp)
-      $$ Hinit Hphys Hghost Hrest Hmi Hm' HG Hgates Hclose HΦa
+      $$ Hinit Hphys Hghost Hrest Hmi Hm' Hf3a HG Hgates Hclose HΦa
   -- (raft-final phase 2, 2026-10-29) leader transfer: a request. Before the conversion to
   -- `stepPost`: a follower with a leader records it and its term in `NGhost.xw` (the forward's
   -- witness, `ownStepGhost_xw_record`), which `NetFrame` does not allow (`"%Hxwframe"`).
@@ -1765,7 +1782,8 @@ theorem raft.Step.wp_proof
       (Hdh1 X Y b Z s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm)
       (RespStep.of_type (by rw [HtyX]; w32_ne) (by rw [HtyX]; w32_ne) (by rw [HtyX]; w32_ne)) Hfr.nsst
-      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
+      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain])
+      (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
   -- (antithesis parity B1, option (b)) an append response from another node while the node has a
   -- transferee (`"%Hxwframe"`'s case): at a leader of the response's term, the transferee's
@@ -2177,7 +2195,8 @@ theorem raft.Step.wp_proof
       rcases HtyL with h | h | h <;> rw [h] <;> exact ⟨by w32_ne, by w32_ne, by w32_ne⟩
     iapply finish_branch γ md c r id s s' m _ recv err Gout Φ (Hot := Hot) (Hdh s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm) (RespStep.of_type Hn.1 Hn.2.1 Hn.2.2) Hfr.nsst
-      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
+      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain])
+      (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
   by_cases Hty : m.Type' = MsgTimeoutNow
   · -- leader transfer: the transferee campaigns
@@ -2193,7 +2212,8 @@ theorem raft.Step.wp_proof
       with ⟨Hghost, Hrest, HGq, %Hot⟩
     iapply finish_branch γ md c r id s s' m _ recv err Gout Φ (Hot := Hot) (Hdh s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm) (by resp_other) Hfr.nsst
-      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
+      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain])
+      (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
   -- none of the twenty-two (the two storage acknowledgements were handled above)
   exfalso

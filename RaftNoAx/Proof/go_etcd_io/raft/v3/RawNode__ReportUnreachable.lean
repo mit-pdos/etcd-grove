@@ -78,6 +78,9 @@ theorem RawNode.ReportUnreachable.wp_proof
     · imodintro
       iintro %h
       exact absurd h.1 (by msg_ne)
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
     isplitl [Hm]
     · isplitl [Hm]
       · iapply msgIn_toC (by decide) _ _ _ $$ Hm

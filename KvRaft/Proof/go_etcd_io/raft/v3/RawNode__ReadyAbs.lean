@@ -170,6 +170,10 @@ theorem isRaftMsg_of_noModel (γ : RaftNames) (id : w64) (s : NState) (st : MsgS
     · ipureintro; exact fun h => absurd h Hns
     isplitr
     · ipureintro; exact fun _ => Hns
+    -- (2026-12-01, T2 phase 4b) no protocol reading: F3 is `True`
+    isplitr
+    rotate_left
+    · iapply msgF3s_of_ne γ st (fun h => by rw [h] at Hm; cases Hm) Hns
     imodintro
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)

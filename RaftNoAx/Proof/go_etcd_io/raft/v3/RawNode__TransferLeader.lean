@@ -80,6 +80,9 @@ theorem RawNode.TransferLeader.wp_proof
     · imodintro
       iintro %h
       exact (h.2 rfl).elim
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
     isplitl [Hm]
     · isplitl [Hm]
       · iapply msgInC_flag true _ (fun _ => rfl) _ _ _ $$ Hm

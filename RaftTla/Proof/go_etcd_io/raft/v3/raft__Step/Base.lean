@@ -731,14 +731,14 @@ theorem ghost_hbResp_ctx (γ : RaftNames) (id : w64) (s : NState) (m : MessageM)
     omega
 
 /-- The one ghost update of a branch, in the mode `md`: `recv` the incoming messages, each
-`isMessage`; their read credits (`Hcr`). (2026-11-12, G3 (a): split out of `ghost_step_md`, for the
+`isMessage` with (2026-12-01, T2 phase 4b) its F3 (`recvMsg`); their read credits (`Hcr`). (2026-11-12, G3 (a): split out of `ghost_step_md`, for the
 automatic leave, whose message is legitimately sent only at an untraced node.) -/
 theorem ghost_step_mdL (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
     (s s' : NState) (recv : List Msg) (n : Nat) (B : Int) (HB : B < 2 ^ 64)
     (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md m s s')
     (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     (Hot : OutTrStep s s' := by outtr_tac) :
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] m ∈ recv, isMessage (GF := GF) γ m) -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) -∗
       rdCred γ n -∗ msgsTks γ recv -∗
       £ 1 -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗
       ghostRest γ md c id s ={⊤}=∗
@@ -764,19 +764,44 @@ theorem ghost_step_md (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
     (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ rdCred γ n -∗ msgsTks γ recv -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ msgF3 γ a -∗
+      rdCred γ n -∗ msgsTks γ recv -∗
       £ 1 -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗
       ghostRest γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗ ownStepGhost γ md' c id s' := by
-  iintro Hnc #Hrc #Hm Hcr Htk Hlc Hg Hrest
-  ihave #Hall : ([∗list] m ∈ recv, isMessage (GF := GF) γ m) $$ []
-  · iapply (BigSepL.bigSepL_intro (P := iprop(□ isMessage (GF := GF) γ a))
+  iintro Hnc #Hrc #Hm0 #Hf Hcr Htk Hlc Hg Hrest
+  ihave #Hm : recvMsg (GF := GF) γ a $$ []
+  · unfold recvMsg; iframe Hm0 Hf
+  ihave #Hall : ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) $$ []
+  · iapply (BigSepL.bigSepL_intro (P := iprop(□ recvMsg (GF := GF) γ a))
       (fun k x hx => by
         rw [Hrecv x (List.mem_of_getElem? hx)]
         exact intuitionistically_elim))
     iexact Hm
   iapply ghost_step_mdL γ md c id m s s' recv n B HB Hstep Hdh Hn Hng Hot $$ Hnc Hrc Hall Hcr Htk Hlc Hg
     Hrest
+
+/-- (2026-12-01, T2 phase 4b) F3 reads no context. -/
+theorem msgF3_absMsg_ctx (γ : RaftNames) (ty : MsgType) (m : MessageM) (ents : List EntryM)
+    (ctx : List w8) : msgF3 (GF := GF) γ (absMsg ty m ents ctx) = msgF3 γ (absMsg ty m ents) := by
+  unfold msgF3 absMsg absMsgFrom; rfl
+
+/-- (2026-12-01, T2 phase 4b) `ghost_step_md` for an abstraction neither an append request nor a
+snapshot (its F3 `True`). -/
+theorem ghost_step_mdN (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
+    (s s' : NState) (a : Msg) (recv : List Msg) (n : Nat) (B : Int) (HB : B < 2 ^ 64)
+    (Hrecv : ∀ m' ∈ recv, m' = a) (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md m s s')
+    (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
+    (Hot : OutTrStep s s' := by outtr_tac)
+    (Hn3 : a.ty ≠ .app ∧ a.ty ≠ .snap := by simp [absMsg, absMsgFrom]) :
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ rdCred γ n -∗ msgsTks γ recv -∗
+      £ 1 -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗
+      ghostRest γ md c id s ={⊤}=∗
+      notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗ ownStepGhost γ md' c id s' := by
+  iintro Hnc #Hrc #Hm Hcr Htk Hlc Hg Hrest
+  ihave #Hf := msgF3_of_ne (GF := GF) γ a Hn3
+  iapply ghost_step_md γ md c id m s s' a recv n B HB Hrecv Hstep Hdh Hn Hng Hot $$ Hnc Hrc Hm Hf Hcr Htk
+    Hlc Hg Hrest
 
 /-- The same, for a branch that receives nothing. -/
 theorem ghost_step_md0 (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
@@ -793,7 +818,7 @@ theorem ghost_step_md0 (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : 
   imod rdCred_zero (GF := GF) γ with Hcr
   imod ghost_stepCD γ md c id m _ HB s [] s' Hstep Hdh Hng Hot $$ Hnc Hrc [] [Hcr] [] Hlc Hg Hrest
     with ⟨Hnc, %md', %Hout, Hg, Hrest⟩
-  · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => isMessage (GF := GF) γ m)).2
+  · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => recvMsg (GF := GF) γ m)).2
     iempintro
   · rw [show rdCount ([] : List Msg) = 0 from rfl]; iexact Hcr
   · iapply msgsTks_nil
@@ -829,7 +854,10 @@ theorem ghost_step_static0 (γ : RaftNames) (c : CfgM) (id : w64) (m : MessageM)
   · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => isMessage (GF := GF) γ m)).2
     iempintro
   ihave #Hw' := leadW_stepC γ c id _ (toPState s) [] (toPState s') Hstep $$ Hnil Hw
-  imod ownRaftGhost_stepC γ c HC.1 id HC.2 _ HB (toPState s) [] (toPState s') Hstep $$ Hnc Hrc Hnil
+  ihave #HnilR : ([∗list] x ∈ ([] : List Msg), recvMsg (GF := GF) γ x) $$ []
+  · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => recvMsg (GF := GF) γ m)).2
+    iempintro
+  imod ownRaftGhost_stepC γ c HC.1 id HC.2 _ HB (toPState s) [] (toPState s') Hstep $$ Hnc Hrc HnilR
     [Hcr] [] Hlc Hg with ⟨Hnc, Hg⟩
   · rw [show rdCount ([] : List Msg) = 0 from rfl]; iexact Hcr
   · iapply msgsTks_nil
@@ -957,7 +985,7 @@ theorem ghost_step_snapack (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64
       iintro %fp %h
       subst h
       iapply logRecs_take $$ Hfr
-    · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => isMessage (GF := GF) γ m)).2
+    · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => recvMsg (GF := GF) γ m)).2
       iempintro
     · rw [show rdCount ([] : List Msg) = 0 from rfl]; iexact Hcr
     · iapply msgsTks_nil
@@ -992,6 +1020,8 @@ theorem finish_branch (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w
     (Hresp : RespStep m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     (Hna : a.ty ≠ .readIndex := by simp [absMsg, absMsgFrom])
     (Hnp : a.ty ≠ .propose := by simp [absMsg, absMsgFrom])
+    -- (2026-12-01, T2 phase 4b) neither an append request nor a snapshot: F3 is `True`
+    (Hn3 : a.ty ≠ .app ∧ a.ty ≠ .snap := by simp [absMsg, absMsgFrom])
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
     ⊢ notCrashed -∗ isMessage γ a -∗
@@ -1011,7 +1041,8 @@ theorem finish_branch (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w
   -- (2026-10-18, D19b stage 5) a step that creates no entry, at the node's last index
   ihave ⟨#Hlr, %HB⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
   imod lastRec_receipt γ _ $$ Hlr with #Hrc
-  imod ghost_step_md γ md c id m s s' a recv 0 _ HB Hrecv Hstep Hdh (by omega) Hng Hot $$ Hnc Hrc Hm Hz [] Hlc
+  ihave #Hf3 := msgF3_of_ne (GF := GF) γ a Hn3
+  imod ghost_step_md γ md c id m s s' a recv 0 _ HB Hrecv Hstep Hdh (by omega) Hng Hot $$ Hnc Hrc Hm Hf3 Hz [] Hlc
     Hghost Hrest
     with ⟨Hnc, %md', %Hout, Hghost⟩
   · iapply msgsTks_noprop γ recv (fun x hx => by rw [Hrecv x hx]; exact Hnp)
@@ -1034,14 +1065,14 @@ theorem finish_branchT (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
     (Hnp : a.ty ≠ .propose := by simp [absMsg, absMsgFrom])
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
-    ⊢ notCrashed -∗ isMessage γ a -∗
+    ⊢ notCrashed -∗ isMessage γ a -∗ msgF3 γ a -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
       ownRaftPhysCV c c.voters r id s' -∗
       (⌜err = interface.nil⌝ ∨
         (⌜m.Type' = MsgProp⌝ ∗ globalAddr ErrProposalDropped ↦□ err)) -∗
       Gq s' -∗ stepPostT γ md c r id s m P Gq Φ -∗
       |={⊤}=> notCrashed ∗ Φ #err := by
-  iintro Hnc #Hm Hghost Hrest Hphys Herr HG HΦ
+  iintro Hnc #Hm #Hf3 Hghost Hrest Hphys Herr HG HΦ
   have Hcnt : rdCount recv = 0 := by
     unfold rdCount; rw [List.countP_eq_zero]
     intro x hx; rw [Hrecv x hx]; simp [Hna]
@@ -1050,7 +1081,7 @@ theorem finish_branchT (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
   icases HΦ with ⟨Hlc, HΦ⟩
   ihave ⟨#Hlr, %HB⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
   imod lastRec_receipt γ _ $$ Hlr with #Hrc
-  imod ghost_step_md γ md c id m s s' a recv 0 _ HB Hrecv Hstep Hdh (by omega) Hng Hot $$ Hnc Hrc Hm Hz [] Hlc
+  imod ghost_step_md γ md c id m s s' a recv 0 _ HB Hrecv Hstep Hdh (by omega) Hng Hot $$ Hnc Hrc Hm Hf3 Hz [] Hlc
     Hghost Hrest
     with ⟨Hnc, %md', %Hout, Hghost⟩
   · iapply msgsTks_noprop γ recv (fun x hx => by rw [Hrecv x hx]; exact Hnp)
@@ -1072,6 +1103,8 @@ theorem finish_branchB (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
     (Hresp : RespStep m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     (Hna : a.ty ≠ .readIndex := by simp [absMsg, absMsgFrom])
     (Hnp : a.ty ≠ .propose := by simp [absMsg, absMsgFrom])
+    -- (2026-12-01, T2 phase 4b) neither an append request nor a snapshot: F3 is `True`
+    (Hn3 : a.ty ≠ .app ∧ a.ty ≠ .snap := by simp [absMsg, absMsgFrom])
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
     ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage γ a -∗
@@ -1088,7 +1121,8 @@ theorem finish_branchB (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
   imod rdCred_zero (GF := GF) γ with Hz
   unfold stepPost
   icases HΦ with ⟨Hlc, HΦ⟩
-  imod ghost_step_md γ md c id m s s' a recv 0 B HB Hrecv Hstep Hdh (by omega) Hng Hot $$ Hnc Hrc Hm Hz [] Hlc
+  ihave #Hf3 := msgF3_of_ne (GF := GF) γ a Hn3
+  imod ghost_step_md γ md c id m s s' a recv 0 B HB Hrecv Hstep Hdh (by omega) Hng Hot $$ Hnc Hrc Hm Hf3 Hz [] Hlc
     Hghost Hrest with ⟨Hnc, %md', %Hout, Hghost⟩
   · iapply msgsTks_noprop γ recv (fun x hx => by rw [Hrecv x hx]; exact Hnp)
   imodintro

@@ -205,6 +205,8 @@ local macro "step_frame" : tactic => `(tactic| (
     simp only [HnP, ↓reduceIte, named]
     isplitr
     · iexact Hxfer
+    isplitr
+    · iexact Hf3
     isplitl [Hm Hmb]
     · isplitl [Hm Hmb]
       · ihave Hm := Hmb $$ Hm
@@ -679,6 +681,8 @@ theorem RawNode.Step.wp_absProof
       · simp only [named, if_pos Hty, if_neg HnRI]
         isplitr
         · iexact Hxfer
+        isplitr
+        · iexact Hf3
         isplitl [Hm Hmb Htks]
         · isplitl [Hm Hmb]
           · ihave Hm := Hmb $$ Hm

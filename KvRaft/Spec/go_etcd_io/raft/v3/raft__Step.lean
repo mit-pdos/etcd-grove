@@ -703,6 +703,12 @@ abbrev raft.Step.spec : Prop :=
       -- `ownStepGhost_xferRefute` refutes a follower of that term with a leader, which would forward
       -- it again (`send` panics on a stamped `MsgTransferLeader`); until then `RestMsgOk`'s premise
       "#Hxfer" ∷ □ (⌜m.Type' = MsgTransferLeader ∧ m.Term' ≠ W64 0⌝ -∗ isLeader γ id m.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) F3 of the message's abstraction (`msgF3`, the sender's `Ready`
+      -- gives it, `isRaftMsg`'s last conjunct): an accepted `MsgApp`'s entries, a restored `MsgSnap`'s
+      -- snapshot, are of its term, or the node acknowledged the term (`ackFrag`), what the volatile
+      -- witness of the new log takes (`durWit_accept`, `durWit_restore`); `True` for any other message,
+      -- and for a local one (no abstraction, or one the caller makes: `msgF3_of_ne`)
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a) ∗
       -- The message's `Entries` slice, holding `ents` (`[]` for a message without
       -- entries, `Entries = nil`):
       -- - a proposal is a local message whose batch the caller owns outright --

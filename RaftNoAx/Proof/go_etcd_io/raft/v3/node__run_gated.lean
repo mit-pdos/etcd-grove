@@ -384,7 +384,7 @@ theorem node.run.gated_of
     inext
     iintro %ml Hnet
     iunfold netP at Hnet
-    icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hmsg, #Hsnap, #Hlbm, Hcred, Htc, Hng⟩ | Hhup)
+    icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hf3n, #Hmsg, #Hsnap, #Hlbm, Hcred, Htc, Hng⟩ | Hhup)
     rotate_left
     · -- (2026-10-29, stage U7) `Campaign`'s `MsgHup`: its tick credit raises the term ceiling by
       -- one, past the campaign's term (as a tick's)
@@ -512,7 +512,7 @@ theorem node.run.gated_of
         (by simp only; omega)
         (fun h => by simp only; rw [ite_eq_left h] at Htb; omega) Hflw
         (fun h => ⟨tc_bound Hrbtb (Hrb h), Hfit h⟩) $$ [Hrn Hm Hcred Hlc1 Hng] as %err %t ⟨Hrn, %Ht⟩
-      · iframe Hrn Hm Hrnraft Hxf Hmsg Hsnap Hcred Hlc1 Hng
+      · iframe Hrn Hm Hrnraft Hxf Hf3n Hmsg Hsnap Hcred Hlc1 Hng
       ihave Hrest := headRest_step γ nv rs ac rc' rdv' t tb (decide (st.msg.Type' = MsgSnap))
         $$ Hrest Hlbtb
       try wp_auto

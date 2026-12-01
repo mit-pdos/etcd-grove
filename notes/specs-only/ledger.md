@@ -8,6 +8,50 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `raft.Step.spec`, `RawNode.Step.spec` and `RawNode.Step.form` (`apiSpec`) take the message's F3 (`"#Hf3"`) (#66 tier 2, T2 (A), phase 4b items 4-5)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__Step.lean` (`raft.Step.spec`), `Spec/go_etcd_io/raft/v3/RawNode__Step.lean`
+  (`RawNode.Step.spec`), `RawNode.Step.form` (`Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean`, hence
+  `RawNode.Step.apiSpec`, `RawNodeApi.lean`); their raft-internal restatements (`TracedUntracedRaftStep.lean`,
+  `RaftStepNoSnap.lean`, `TracedRaftStepBundle.lean`, `TracedRawNodeAdvance.lean`), the node's receive predicate `netP`
+  (`InvNodeChan.lean`) and the step lemmas over it (`wp_rn_raft_Step_net`, `_net_g`, `_net_tr`).
+- **Defect.** The volatile witness of an accepted `MsgApp`'s entries and of a restored `MsgSnap` (`durWit_accept`,
+  `durWit_restore`) had only the message itself (`witE`'s interim case `MsgCarries`), which the lag cut cannot use without
+  F3 of every message (`cutWitV_cut`'s hypothesis `□ ∀ m, isMessage γ m -∗ msgF3 γ m`, unprovable: F3 is the sender's
+  code state, not the protocol's).
+- **Evidence.** The sender's `Ready` now gives F3 (the entry below); the receive passes it to the refinement
+  (`recvMsg γ m := isMessage γ m ∗ msgF3 γ m` for each consumed message: `ownRaftGhost_stepC`, `ownRaftGhostR_stepR`,
+  `ghost_stepCD(S)`), and `durWit_accept`/`_restore` produce `witE`'s term or acknowledgement case directly.
+- **Change.** A premise `"#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a)` after `"#Hxfer"`
+  (`RawNode`'s at `st`); `netP` gains the same conjunct (from `stepIn_intro`'s `isRaftMsg`). `True` but for a `MsgApp` or
+  `MsgSnap`: local messages (proposals, acknowledgements, ticks, reports) discharge it by `msgF3s_of_ne`. Then step 4: no
+  `MsgCarries`, no `witE` message case, no `witDis_elim`, and `cutWitV_cut` without the hypothesis. **Client-visible**
+  (approved by coordinator-E, #66, option (1)): `RawNode.Step.apiSpec`'s client, the Antithesis harness, fills it from
+  `isRaftMsg`'s new conjunct: `netMsg` and `sendFacts` (`HarnessRun.lean`) gain `□ msgF3 γ m` after `□ isMessage γ m`,
+  built in `sendFacts_of` (`DrainB1Send.lean`, `isRaftMsg_f3_s`), carried by `inputOk_of_clone`/`netMsg_of_clone`
+  (`Cluster__send.lean`, `CloneMsgLaw.lean`), passed in `node__step.lean` (a transfer message's by `msgF3s_of_ne`); the
+  patterns destructuring `isRaftMsg` in `AckedTerm.lean`, `DrainB1Send.lean` gain a `-`. Nothing in `Sim/`, no `TopLevel*`.
+- **Decision.** Phase 4b plan, items 4-5, with coordinator-E's option (1) (#66, 2026-12-01); applied by helper 4c.
+
+## 2026-12-01: `isRaftMsg` gains F3 (`msgF3` of the message's abstraction); `msgF3`'s snapshot clause at least the term (#66 tier 2, T2 (A), phase 4b items 3-4)
+
+- **Spec.** `isRaftMsg` (`Proof/go_etcd_io/raft/v3/ApiVocab.lean` and `RaftNoAx/`'s own copy; exported vocabulary);
+  `msgF3` (`Protocol/GhostState.lean`); `isMessage_snap_recontent` (`Protocol/SnapMint.lean`, its post).
+- **Defect.** What a `Ready` says of a handed-out message did not include F3 (an append's entries, a snapshot, of its
+  term, or its destination's acknowledgement of the term entered), which the receiver's `raft.Step` now takes (above).
+- **Evidence.** The outbox clause `MsgF3Q` (phase 4b item 2) with `xfW`'s `akW` (each recorded response has an entered
+  acknowledgement) gives it at the `Ready` (`msgF3_of_q`, `outboxRelP_isRaftMsg`); a message with no protocol reading has it
+  trivially (`isRaftMsg_of_noModel`). The server's `sentMsg_replaceSnapshot` replaces raft's snapshot by its own at an index
+  at least raft's, committed at the message's term: its term is at least the old one's (terms in a log with records never
+  go down, `recs_mono`), so `msgF3`'s snapshot clause is stated as `m.term ≤ m.logterm` (what `witE` reads), and
+  `isMessage_snap_recontent` returns `m.logterm ≤ at_`.
+- **Change.** `isRaftMsg` gains a last conjunct `□ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a)` (out: `isRaftMsg_f3`).
+  `msgF3`'s `.snap` clause `⌜m.logterm = m.term⌝` becomes `⌜uint.Z m.term ≤ uint.Z m.logterm⌝`. Readers: positional
+  patterns gain a `-` (Antithesis' `AckedTerm.lean`, `DrainB1Send.lean`); builders: `outboxRelP_isRaftMsg(_gen)` take the
+  queued message's `MsgF3Q`, `sentMsg_replaceSnapshot_impl` re-proves it. No client builds `isRaftMsg`.
+- **Decision.** Phase 4b plan, items 3-4 (approved by the coordinator: `□ msgF3` as `isRaftMsg`'s last conjunct); the
+  snapshot clause's `≤`, helper 4c (needed by the server's snapshot replacement; for the lead's review), 2026-12-01.
+
 ## 2026-12-01: the append senders, `stepLeader`, `switchToConfig` and `applyConfChange` take a leader stepping as one (#66 tier 2, T2 (A), phase 4b)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raft__maybeSendAppend.lean`, `raft__sendAppend.lean`, `raft__bcastAppend.lean`,

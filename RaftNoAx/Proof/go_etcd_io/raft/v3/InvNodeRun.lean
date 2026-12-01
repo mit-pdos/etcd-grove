@@ -673,6 +673,8 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
         -- (`netP`'s, `raft.Step`'s `"#Hxfer"`)
         □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
           isLeader γ id st.msg.Term') ∗
+        -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`netP`'s, `raft.Step`'s `"#Hf3"`)
+        □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) ∗
         -- (D22 S-d4) but a snapshot's, whose abstraction is `absSnap` (below)
         □ (∀ ty, ⌜mtypeOf st.msg.Type' = some ty⌝ -∗ ⌜ty ≠ .snap⌝ -∗
           isMessage γ (absMsg ty st.msg st.ents st.ctx)) ∗
@@ -703,7 +705,7 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
   obtain ⟨Hty, -⟩ := Hok0
   have Hps' : (rs.psnap || decide (m.Type' = MsgSnap)) = false → rs.psnap = false :=
     fun h => (Bool.or_eq_false_iff.1 h).1
-  iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hmin, #Hxf, #Hmsg, #Hsnap, Hcred, Hlc⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hmin, #Hxf, #Hf3n, #Hmsg, #Hsnap, Hcred, Hlc⟩ HΦ
   iNamed Hrn
   ihave #Hr' := rawNodeOwn_raft rn rnv $$ Hrn
   icombine Hr Hr' gives %Heq
@@ -746,6 +748,9 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
   · simp only [HnP, ↓reduceIte, named]
     isplitr
     · iexact Hxf
+    -- (2026-12-01, T2 phase 4b) F3 (`netP`'s)
+    isplitr
+    · iexact Hf3n
     isplitl [Hmin]
     · isplitl [Hmin]
       · iexact Hmin
@@ -1110,6 +1115,10 @@ theorem wp_rn_raft_Step_prop (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG
     · imodintro
       iintro %h
       exact absurd h.1 (by simp [MsgProp, MsgTransferLeader])
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by first | (rw [Hty]; simp [MsgApp, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgApp]) | msg_ne | simp [MsgApp] | decide)
+        (by first | (rw [Hty]; simp [MsgSnap, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgSnap]) | msg_ne | simp [MsgSnap] | decide)
     isplitl [Hmin Htk]
     · simp only [named]
       isplitl [Hmin]
@@ -1561,7 +1570,7 @@ theorem wp_applyConf_dyn
   imod ownRaftGhostR_stepR γ dec ds c0 h0 HD _ id 0 (by decide) _ _ _ HR $$ Hnc Hrc0 HM Hrecs [] [Hcr0] []
     Hlc Hgr with ⟨Hnc, Hgr⟩
   · rw [List.nil_append]
-    iapply (BigSepL.bigSepL_nil (Φ := fun _ m => isMessage (GF := GF) γ m)).2
+    iapply (BigSepL.bigSepL_nil (Φ := fun _ m => recvMsg (GF := GF) γ m)).2
     iempintro
   · rw [List.nil_append, show rdCount ([] : List Msg) = 0 from rfl]; iexact Hcr0
   · rw [List.nil_append]; iapply msgsTks_nil

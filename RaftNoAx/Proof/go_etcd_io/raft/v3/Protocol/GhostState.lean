@@ -210,6 +210,32 @@ instance ackFrag_timeless (γ : RaftNames) (v t i : w64) :
     Timeless (ackFrag (GF := GF) γ v t i) := by
   unfold ackFrag; infer_instance
 
+/-- (2026-11-30, #66 tier 2, T2) **F3, the message fact**: an append request is all of its term, a
+snapshot message's snapshot is of its term (since 2026-12-01: at least its term, which a client's
+snapshot in place of raft's keeps, `isMessage_snap_recontent`), or the receiver has an acknowledgement
+of the term entered.
+`True` for every other message. (2026-12-01, T2 phase 4b) Carried on the network beside `isMessage`
+(`isRaftMsg`'s last conjunct, from the sender's outbox clause `MsgF3Q` and its `akW`), and taken by the
+receive (`recvMsg`) to the volatile witness (`durWit_accept`, `durWit_restore`). (Moved here from the
+volatile witness's section: it needs no crash names.) -/
+def msgF3 (γ : RaftNames) (m : Msg) : IProp GF :=
+  match m.ty with
+  | .app => iprop(⌜∀ e ∈ m.entries, e.Term' = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
+  | .snap => iprop(⌜uint.Z m.term ≤ uint.Z m.logterm⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
+  | _ => iprop(True)
+
+instance msgF3_persistent (γ : RaftNames) (m : Msg) : Persistent (msgF3 (GF := GF) γ m) := by
+  unfold msgF3; split <;> infer_instance
+
+/-- (2026-12-01, T2 phase 4b) F3 of a message neither an append request nor a snapshot. -/
+theorem msgF3_of_ne (γ : RaftNames) (m : Msg) (h : m.ty ≠ .app ∧ m.ty ≠ .snap) :
+    ⊢ msgF3 (GF := GF) γ m := by
+  unfold msgF3
+  split
+  · rename_i h'; exact absurd h' h.1
+  · rename_i h'; exact absurd h' h.2
+  · iempintro
+
 /-- (2026-11-30, #66 tier 2, T2 stage 2) An acknowledgement of a non-zero index holds its fragment. -/
 theorem isAcked_ackFrag (γ : RaftNames) (v t i : w64) (hi : uint.Z i ≠ 0) :
     isAcked (GF := GF) γ v t i ⊢ ackFrag γ v t i := by
@@ -350,6 +376,35 @@ def isMessage (γ : RaftNames) (m : Msg) : IProp GF :=
 instance isMessage_persistent (γ : RaftNames) (m : Msg) :
     Persistent (isMessage (GF := GF) γ m) := by
   unfold isMessage; split <;> (try split) <;> infer_instance
+
+/-- (2026-12-01, #66 T2 phase 4b) **A received message's facts**: legitimately sent (`isMessage`) and
+F3 (`msgF3`, which the sender's `Ready` gives, `isRaftMsg`). What the refinement takes of each message
+a step consumes (`ownRaftGhost_stepC`, `ownRaftGhostR_stepR`). -/
+def recvMsg (γ : RaftNames) (m : Msg) : IProp GF :=
+  iprop(isMessage γ m ∗ msgF3 γ m)
+
+instance recvMsg_persistent (γ : RaftNames) (m : Msg) :
+    Persistent (recvMsg (GF := GF) γ m) := by
+  unfold recvMsg; infer_instance
+
+/-- (T2 phase 4b) A message neither an append request nor a snapshot: `isMessage` is all. -/
+theorem recvMsg_of_ne (γ : RaftNames) (m : Msg) (h : m.ty ≠ .app ∧ m.ty ≠ .snap) :
+    isMessage (GF := GF) γ m ⊢ recvMsg γ m := by
+  iintro #H
+  unfold recvMsg
+  iframe H
+  iapply msgF3_of_ne γ m h
+
+/-- (T2 phase 4b) The received messages' `isMessage`s. -/
+theorem recvMsgs_isMessage (γ : RaftNames) (l : List Msg) :
+    ([∗list] m ∈ l, recvMsg (GF := GF) γ m) ⊢ [∗list] m ∈ l, isMessage γ m :=
+  BigSepL.bigSepL_mono (fun _ => by unfold recvMsg; exact sep_elim_left)
+
+/-- (T2 phase 4b) The received message of a one-message rule, with its F3. -/
+theorem recvMsg_one (γ : RaftNames) (m : Msg) :
+    ⊢ ([∗list] x ∈ [m], recvMsg (GF := GF) γ x) -∗ recvMsg γ m := by
+  iintro H
+  iapply (BigSepL.bigSepL_singleton (Φ := fun _ x => recvMsg (GF := GF) γ x)).1 $$ H
 
 /-! ### Certified messages (D22 S-b′3, 2026-10-20)
 
@@ -3865,7 +3920,7 @@ theorem dview_join (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (D1
 A node's volatile half knows, of every position of its log that the last cut's durable state `D0`
 does not hold (`DNew`), a **witness**: the log of a leader `L'` not below `D0`'s term that holds the
 entry, which either is of `L'`'s own term (or `L'` is `D0`'s term), or follows an acknowledgement the
-node entered at `L'` (F1/F3), or (until stage 2's F2/F3, `msgF3`) the message that carried it. The
+node entered at `L'` (F1/F3; until 2026-12-01, T2 phase 4b, also the message that carried it). The
 cut (`cutWitV_cut`, `Protocol/CutWitV.lean`) turns the witness of a batch's first new position into
 `cutWitM`, what the lag cut laws take (`/shared/tmp/i66/tier2-plan.md` 2.4; the packet's "T2"). -/
 
@@ -3874,38 +3929,19 @@ and not in its log with `f`'s term. -/
 def DNew (D0 : RaftState) (f : entryID) : Prop :=
   uint.Z D0.base.index' < uint.Z f.index' ∧ plogTermAt D0.base D0.ents f.index' ≠ some f.term'
 
-/-- (2026-11-30, #66 tier 2, T2; interim until stage 2) **Message `m` to `id` carried position `f`
-at the term `L'`**: an append request with `f` among its entries, or a snapshot message of `f`. -/
-def MsgCarries (id L' : w64) (f : entryID) (m : Msg) : Prop :=
-  m.term = L' ∧ m.dst = id ∧
-  ((m.ty = .app ∧ ∃ e ∈ m.entries, entId e = f) ∨
-   (m.ty = .snap ∧ f = entryID.mk m.logterm m.index))
-
-/-- (2026-11-30, #66 tier 2, T2) **F3, the message fact** (stage 2 proves it of every message,
-`isMessage_msgF3`; until then a hypothesis of `cutWitV_cut`): an append request is all of its term,
-a snapshot message's snapshot is of its term, or the receiver has an acknowledgement of the term
-entered. `True` for every other message. -/
-def msgF3 (γ : RaftNames) (m : Msg) : IProp GF :=
-  match m.ty with
-  | .app => iprop(⌜∀ e ∈ m.entries, e.Term' = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
-  | .snap => iprop(⌜m.logterm = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
-  | _ => iprop(True)
-
-instance msgF3_persistent (γ : RaftNames) (m : Msg) : Persistent (msgF3 (GF := GF) γ m) := by
-  unfold msgF3; split <;> infer_instance
-
 /-- (2026-11-30, #66 tier 2, T2) **The witness of a position `f` new to `D0`** (`cutWitM`'s body for
 one position): a leader's full log `X` of a term `L'` not below `D0`'s holding `f`; `L'` is `D0`'s
-term or not above `f`'s term, or node `id` has an acknowledgement of `L'` entered, or (interim, until
-stage 2) a message of `L'` to `id` carried `f`; for the base (`b`), the leader's commit at `f`.
+term or not above `f`'s term, or node `id` has an acknowledgement of `L'` entered; for the base (`b`),
+the leader's commit at `f`. (Until 2026-12-01, T2 phase 4b, also the interim case of a message of `L'` to
+`id` that carried `f`, `MsgCarries`: the receive now turns the message's F3, `msgF3`, into one of the
+others, `durWit_accept`, `durWit_restore`.)
 (2026-11-30, T2 step 2b) Or, for an entry (not the base), `f` is a position of the bootstrap log: a
 booted node's last cut state is `RaftState.init`, against which the bootstrap entries are new, with
 no leader to witness them (they are committed from the start: `okL`'s third case). -/
 def witE (γ : RaftNames) (id : w64) (D0 : RaftState) (f : entryID) (b : Bool) : IProp GF :=
   iprop((∃ (L' : w64) (X : List EntryM), leadFull γ L' X ∗
     ⌜uint.Z D0.term ≤ uint.Z L' ∧ plogTermAt base0 X f.index' = some f.term'⌝ ∗
-    (⌜L' = D0.term ∨ uint.Z L' ≤ uint.Z f.term'⌝ ∨ (∃ i, ackFrag γ id L' i) ∨
-      ∃ m, isMessage γ m ∗ ⌜MsgCarries id L' f m⌝) ∗
+    (⌜L' = D0.term ∨ uint.Z L' ≤ uint.Z f.term'⌝ ∨ ∃ i, ackFrag γ id L' i) ∗
     (⌜b = false⌝ ∨ commitIn γ X f.index' L')) ∨
     ⌜b = false ∧ plogTermAt base0 γ.reBoot f.index' = some f.term'⌝)
 

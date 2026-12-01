@@ -840,6 +840,38 @@ theorem outboxRelP_snapshot {o : List Msg} {ms1 ms2 : List QMsg} {q : QMsg} {sv 
   · cases hv.symm.trans hsv
     exact hin _ (by simp)
 
+/-- (2026-12-01, #66 T2 phase 4b) **A queued message's F3** (`msgF3` of its abstraction), from the
+outbox clause `MsgF3Q` (its entries, its snapshot, of its term, or its destination's response at the
+term recorded in `NGhost.ak`) and the records' witnesses (`xfW`'s `akW`: an entered acknowledgement,
+`ackFrag`). What a `Ready` gives each message it hands out (`isRaftMsg`'s last conjunct). -/
+theorem msgF3_of_q (γ : RaftNames) (s : NState) (st : MsgSt) (a : Msg) (Hq : MsgF3Q s st)
+    (Ha : msgAbs st (some a)) : xfW (GF := GF) γ s ⊢ msgF3 γ a := by
+  iintro #Hxf
+  have Hak : (s.gh.ak !! (st.msg.To', st.msg.Term')).isSome →
+      ⊢ xfW (GF := GF) γ s -∗ ∃ i, ackFrag γ st.msg.To' st.msg.Term' i := by
+    intro h
+    obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
+    unfold xfW akW
+    iintro ⟨-, -, #Ha⟩
+    iapply (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
+        iprop(∃ i : w64, ackFrag (GF := GF) γ p.1 p.2 i))
+      (i := (st.msg.To', st.msg.Term')) hu) $$ Ha
+  rcases Ha with ⟨-, h⟩ | ⟨ty, Hty, Hne, h⟩ | ⟨sv, Hty, Hsv, h⟩
+  · cases h
+  · cases h
+    by_cases hty : ty = .app
+    · subst hty
+      rw [msgF3_absApp]
+      rcases Hq.1 (mtypeOf_eq_app_of _ Hty) with Hall | Hr
+      · ileft; ipureintro; exact Hall
+      · iright; iapply Hak Hr $$ Hxf
+    · iapply msgF3_of_ne γ _ ⟨hty, Hne⟩
+  · cases h
+    rw [msgF3_absSnap]
+    rcases Hq.2 (mtypeOf_eq_snap_of _ Hty) with Hs | Hr
+    · ileft; ipureintro; exact Int.le_of_eq (by rw [Hs sv Hsv])
+    · iright; iapply Hak Hr $$ Hxf
+
 /-- A queued message's contribution is in the outbox, so it was legitimately sent
 (`isRaftMsg`, 2026-10-16): what `readyWithoutAccept` says of the messages it hands out, and
 `acceptReady` of the self-addressed responses it queues. (D22 S-b′3) With its certificate
@@ -859,7 +891,9 @@ theorem outboxRelP_isRaftMsg (γ : RaftNames) (id : w64) (s : NState) (o : List 
     -- (Q8 stage 1 slice 10) in a traced cluster, the outbox's numbers (`NsLink`'s `OutTr`)
     (Htr : ∀ x ∈ o, MsgTrOk γ x)
     -- (restart S7.3, 2026-11-14) a `MsgSnap` not to the node (`send`'s panic)
-    (Hsn : SnapNotSelf id q.st) :
+    (Hsn : SnapNotSelf id q.st)
+    -- (2026-12-01, T2 phase 4b) the outbox's F3 clause (`XQOk`'s `MsgF3Q`)
+    (Hf3 : MsgF3Q s q.st) :
     ([∗list] x ∈ o, isMessage (GF := GF) γ x) ⊢ qCert γ q -∗ xfW γ s -∗ isRaftMsg γ id q.st := by
   obtain ⟨a, Ha, Hin⟩ := outboxRelP_member Hp Hq
   have Hnsnap : γ.reNoSnap = true → q.st.msg.Type' ≠ MsgSnap := by
@@ -924,6 +958,11 @@ theorem outboxRelP_isRaftMsg (γ : RaftNames) (id : w64) (s : NState) (o : List 
     · ipureintro; exact Hsn
     isplitr
     · ipureintro; exact Hnsnap
+    -- (2026-12-01, T2 phase 4b) F3, from the outbox clause and `xfW`'s `akW`
+    isplitr
+    rotate_left
+    · iintro !> %a0 %Ha0
+      iapply msgF3_of_q γ s q.st a0 Hf3 Ha0 $$ Hxf
     -- (antithesis parity B1, option (b)) the timeout request's witness, out of `xfW`'s `xtW`
     imodintro
     iintro %Ht
@@ -962,7 +1001,9 @@ theorem outboxRelP_isRaftMsg_gen (γ : RaftNames) (id : w64) (s : NState) (o : L
     -- (Q8 stage 1 slice 10) in a traced cluster, the outbox's numbers (`NsLink`'s `OutTr`)
     (Htr : ∀ x ∈ o, MsgTrOk γ x)
     -- (restart S7.3, 2026-11-14) a `MsgSnap` not to the node (`send`'s panic)
-    (Hsn : SnapNotSelf id q.st) :
+    (Hsn : SnapNotSelf id q.st)
+    -- (2026-12-01, T2 phase 4b) the outbox's F3 clause (`XQOk`'s `MsgF3Q`)
+    (Hf3 : MsgF3Q s q.st) :
     ([∗list] x ∈ o, R x) ⊢ qCert γ q -∗ xfW γ s -∗ isRaftMsg γ id q.st := by
   obtain ⟨a, Ha, Hin⟩ := outboxRelP_member Hp Hq
   have Hnsnap : γ.reNoSnap = true → q.st.msg.Type' ≠ MsgSnap := by
@@ -1029,6 +1070,11 @@ theorem outboxRelP_isRaftMsg_gen (γ : RaftNames) (id : w64) (s : NState) (o : L
     · ipureintro; exact Hsn
     isplitr
     · ipureintro; exact Hnsnap
+    -- (2026-12-01, T2 phase 4b) F3, from the outbox clause and `xfW`'s `akW`
+    isplitr
+    rotate_left
+    · iintro !> %a0 %Ha0
+      iapply msgF3_of_q γ s q.st a0 Hf3 Ha0 $$ Hxf
     -- (antithesis parity B1, option (b)) the timeout request's witness, out of `xfW`'s `xtW`
     imodintro
     iintro %Ht

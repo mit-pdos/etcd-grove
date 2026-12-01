@@ -1147,3 +1147,33 @@ stepFuncOf .leader`.
 `wp_applyConf_dyn`, `node.run`), `becomeLeader`'s state (`stepCandidate`) or a follower's role (`Bootstrap`, `appliedSnap`).
 No `Api`/`Linked`/`isRaftMsg` text, no client premise, no `NState` field, no frame change. Two ledger entries (2026-12-01,
 phase 4b).
+
+### Phase 4b items 3-5 (2026-12-01, helper 4c): F3 at the `Ready`, on `isRaftMsg`, at the receive; the elimination
+
+**Today.** A `Ready` hands out a message's `isMessage` and certificates, not F3; the receiver's `raft.Step` takes nothing of
+it, and the volatile witness of an accepted `MsgApp` or restored `MsgSnap` is the message itself (`witE`'s interim case,
+`MsgCarries`), which `cutWitV_cut` discharges only under `□ (∀ m, isMessage γ m -∗ msgF3 γ m)`.
+
+**With this change.**
+
+    isRaftMsg γ id st := … ∗ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a)          -- last conjunct
+    msgF3 γ m (.snap) := ⌜uint.Z m.term ≤ uint.Z m.logterm⌝ ∨ ∃ i, ackFrag γ m.dst m.term i   -- was `=`
+    raft.Step.spec, RawNode.Step.spec, RawNode.Step.form (apiSpec), netP:
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a)
+    recvMsg γ m := isMessage γ m ∗ msgF3 γ m      -- what the refinement takes of each consumed message
+    witE: (⌜L' = D0.term ∨ L' ≤ f.term⌝ ∨ ∃ i, ackFrag γ id L' i)                  -- no message case
+    cutWitV_cut: no F3 hypothesis
+
+The `Ready` reads `MsgF3Q` (the outbox clause) and `xfW`'s `akW` (`msgF3_of_q`); `stepIn_intro` passes `isRaftMsg`'s F3 into
+`netP`; the node loop, the traced receive and `RawNode.Step(Abs)` pass it to `raft.Step`, whose dispatchers hand it, through
+`ghost_step_md`/`ghost_stepCD(S)` and `ownRaftGhost_stepC`/`ownRaftGhostR_stepR` (lists of `recvMsg`), to
+`ownRaftGhost_step_app_accept`/`_snap_restore`; `durWit_accept`/`_restore` then give `witE`'s term or acknowledgement case.
+Local messages discharge `"#Hf3"` by `msgF3s_of_ne`. The server's snapshot replacement keeps F3 because the new snapshot's
+term is at least the old one's (`isMessage_snap_recontent`'s new post, by `recs_mono`), hence the `≤`.
+
+**Why.** Items 3-5 of the phase 4b plan: the lag cut's witness (`cutWitM`) from the volatile clause alone.
+
+**Risk.** Client-visible, approved (coordinator-E, option (1)): `RawNode.Step.apiSpec`'s new premise, which the Antithesis
+harness fills from `isRaftMsg` (`netMsg`/`sendFacts` gain `□ msgF3 γ m`; `sendFacts_of`, the clone laws and `node__step`;
+the two `isRaftMsg` patterns gain a `-`); nothing in `Sim/`, no `TopLevel*`, no axiom or `sorry`. `msgF3`'s snapshot clause
+is weaker (`≤`), enough for `witE` (`L' ≤ f.term`). Two ledger entries (2026-12-01, phase 4b items 3-5).

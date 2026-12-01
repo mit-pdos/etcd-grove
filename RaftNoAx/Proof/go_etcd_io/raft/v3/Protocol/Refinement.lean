@@ -448,13 +448,14 @@ private theorem isMessage_snap_lead (γ : RaftNames) (m : Msg) :
   iexact H4
 
 variable [CrashGS GF] in
-/-- (2026-11-30, T2) **An append request's entry has a witness** (interim: the message itself, to
-`id`): its leader's full log of the message's term. -/
+/-- (2026-11-30, T2) **An append request's entry has a witness**: its leader's full log of the
+message's term, and (2026-12-01, T2 phase 4b) the message's F3 (`msgF3`, carried by `isRaftMsg`): the
+entry is of the message's term, or `id` acknowledged it (until then the message itself, to `id`). -/
 theorem witE_app (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) (e : EntryM) :
     m.ty = .app → m.dst = id → uint.Z D0.term ≤ uint.Z m.term → e ∈ m.entries →
-    ⊢ isMessage (GF := GF) γ m -∗ witE γ id D0 (entId e) false := by
+    ⊢ isMessage (GF := GF) γ m -∗ msgF3 γ m -∗ witE γ id D0 (entId e) false := by
   intro Hty Hdst Hle He
-  iintro #Hm
+  iintro #Hm #Hf
   icases isMessage_app_inv γ m Hty $$ Hm with
     ⟨%Hpay, -, ⟨%bL, %l, %fp, #Hlp, %Hpure, #Hfull, -⟩, -⟩
   icases lpfull_fp γ m.src m.term bL l fp $$ Hfull with ⟨-, %Hfp⟩
@@ -477,9 +478,12 @@ theorem witE_app (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) (e : Ent
     rw [full_term_at bL fp l _ Hfp.1 (by simp only at Hki Hr; push_cast at Hki; omega), Hb]
     exact plogTermAt_lookup _ _ _ k e Hk (by simp only at Hki ⊢; exact Hki)
   isplitr
-  · iright; iright; iexists m
-    isplitr; · iexact Hm
-    ipureintro; exact ⟨rfl, Hdst, Or.inl ⟨Hty, e, He, rfl⟩⟩
+  · unfold msgF3; rw [Hty]
+    icases Hf with (%Hall | #Ha)
+    · ileft; ipureintro; right
+      show uint.Z m.term ≤ uint.Z e.Term'
+      exact Int.le_of_eq (by rw [Hall e He])
+    · iright; rw [← Hdst]; iexact Ha
   ileft; ipureintro; rfl
 
 variable [CrashGS GF] in
@@ -489,23 +493,24 @@ theorem cutWitV_accept (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID
     (m : Msg) :
     m.ty = .app → m.dst = id → uint.Z D0.term ≤ uint.Z m.term →
     (∀ e ∈ l', e ∈ l ∨ e ∈ m.entries) →
-    ⊢ cutWitV (GF := GF) γ id D0 b l -∗ isMessage γ m -∗ cutWitV γ id D0 b l' := by
+    ⊢ cutWitV (GF := GF) γ id D0 b l -∗ isMessage γ m -∗ msgF3 γ m -∗ cutWitV γ id D0 b l' := by
   intro Hty Hdst Hle Hsub
-  iintro #Hw #Hm
+  iintro #Hw #Hm #Hf
   iapply cutWitV_ext γ id D0 b l l' (· ∈ m.entries) Hsub $$ Hw
   imodintro
   iintro %e %He
-  iapply witE_app γ id D0 m e Hty Hdst Hle He.1 $$ Hm
+  iapply witE_app γ id D0 m e Hty Hdst Hle He.1 $$ Hm Hf
 
 variable [CrashGS GF] in
 /-- (2026-11-30, T2) **A restored `MsgSnap`** (`snap_restore`): the new base, the snapshot, has its
-leader's log with the leader's commit at it (interim: the message itself, to `id`); the log is
-empty. -/
+leader's log with the leader's commit at it, and (2026-12-01, T2 phase 4b) the message's F3 (the
+snapshot of the message's term, or `id` acknowledged it; until then the message itself, to `id`);
+the log is empty. -/
 theorem cutWitV_restore (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) :
     m.ty = .snap → m.dst = id → uint.Z D0.term ≤ uint.Z m.term →
-    ⊢ isMessage (GF := GF) γ m -∗ cutWitV γ id D0 (entryID.mk m.logterm m.index) [] := by
+    ⊢ isMessage (GF := GF) γ m -∗ msgF3 γ m -∗ cutWitV γ id D0 (entryID.mk m.logterm m.index) [] := by
   intro Hty Hdst Hle
-  iintro #Hm
+  iintro #Hm #Hf
   icases isMessage_snap_lead γ m Hty $$ Hm with ⟨%bL, %l, %fp, #Hlp, %Hidx, #Hfull, #Hcm⟩
   icases lpfull_fp γ m.src m.term bL l fp $$ Hfull with ⟨-, %Hfp⟩
   have Hr := (plogTermAt_some_range _ _ _ _ Hidx).1
@@ -521,9 +526,12 @@ theorem cutWitV_restore (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) :
     isplitr; · iapply leadFull_intro γ m.src m.term bL l fp $$ Hlp Hfull
     isplitr; · ipureintro; exact ⟨Hle, HX⟩
     isplitr
-    · iright; iright; iexists m
-      isplitr; · iexact Hm
-      ipureintro; exact ⟨rfl, Hdst, Or.inr ⟨Hty, rfl⟩⟩
+    · unfold msgF3; rw [Hty]
+      icases Hf with (%Hlt | #Ha)
+      · ileft; ipureintro; right
+        show uint.Z m.term ≤ uint.Z m.logterm
+        exact Hlt
+      · iright; rw [← Hdst]; iexact Ha
     iright; iexact Hcm
   · iintro %e %He
     exact absurd He.1 (by simp)
@@ -534,9 +542,9 @@ the new log's membership premise). -/
 theorem durWit_accept (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
     m.ty = .app → m.dst = id → m.term = s.term → s'.base = s.base → s'.term = s.term →
     (∀ e ∈ s'.log, e ∈ s.log ∨ e ∈ m.entries) →
-    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
+    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ msgF3 γ m -∗ durWit γ id s' := by
   intro Hty Hdst Hmt Hb Ht Hsub
-  iintro H #Hm
+  iintro H #Hm #Hf
   iunfold durWit at H
   icases H with ⟨%D0, Hd, #Hw, %Hle⟩
   unfold durWit
@@ -545,7 +553,7 @@ theorem durWit_accept (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
   iframe Hd
   isplitr
   · iapply cutWitV_accept γ id D0 s.base s.log s'.log m Hty Hdst (by rw [Hmt]; exact Hle) Hsub
-      $$ Hw Hm
+      $$ Hw Hm Hf
   ipureintro; exact Hle
 
 variable [CrashGS GF] in
@@ -554,9 +562,9 @@ log empty. -/
 theorem durWit_restore (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
     m.ty = .snap → m.dst = id → m.term = s.term → s'.base = entryID.mk m.logterm m.index →
     s'.log = [] → s'.term = s.term →
-    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
+    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ msgF3 γ m -∗ durWit γ id s' := by
   intro Hty Hdst Hmt Hb Hl Ht
-  iintro H #Hm
+  iintro H #Hm #Hf
   iunfold durWit at H
   icases H with ⟨%D0, Hd, -, %Hle⟩
   unfold durWit
@@ -564,7 +572,7 @@ theorem durWit_restore (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
   rw [Hb, Hl, Ht]
   iframe Hd
   isplitr
-  · iapply cutWitV_restore γ id D0 m Hty Hdst (by rw [Hmt]; exact Hle) $$ Hm
+  · iapply cutWitV_restore γ id D0 m Hty Hdst (by rw [Hmt]; exact Hle) $$ Hm Hf
   ipureintro; exact Hle
 
 private theorem isMessage_heartbeat_inv (γ : RaftNames) (m : Msg) :
@@ -916,6 +924,24 @@ theorem recv_one (γ : RaftNames) (m : Msg) :
     ⊢ ([∗list] m ∈ [m], isMessage (GF := GF) γ m) -∗ isMessage γ m := by
   iintro H
   iapply (BigSepL.bigSepL_singleton (Φ := fun _ m => isMessage (GF := GF) γ m)).1 $$ H
+
+/-- (2026-12-01, T2 phase 4b) The received message of a one-message rule, from the refinement's
+received facts (`recvMsg`): its `isMessage`. -/
+theorem recvR_one (γ : RaftNames) (m : Msg) :
+    ⊢ ([∗list] m ∈ [m], recvMsg (GF := GF) γ m) -∗ isMessage γ m := by
+  iintro H
+  ihave H := recvMsg_one γ m $$ H
+  unfold recvMsg
+  icases H with ⟨H, -⟩
+  iexact H
+
+/-- (T2 phase 4b) ... and its F3. -/
+theorem recvR_oneF (γ : RaftNames) (m : Msg) :
+    ⊢ ([∗list] m ∈ [m], recvMsg (GF := GF) γ m) -∗ isMessage γ m ∗ msgF3 γ m := by
+  iintro H
+  ihave H := recvMsg_one γ m $$ H
+  unfold recvMsg
+  iexact H
 private theorem logRecs_intro (γ : RaftNames) (b : entryID) (es : List EntryM) :
     ⊢ □ (∀ (k : Nat) (x : EntryM),
           ⌜es[k]? = some x ∧ uint.Z b.index' + (k : Int) + 1 < 2 ^ 64⌝ →
@@ -2895,7 +2921,7 @@ theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m
     plogMaybeAppend s.base s.log
       (entryID.mk m.logterm m.index) m.entries
       = some (lastnewi, es') →
-    ⊢ notCrashed -∗ isMessage (GF := GF) γ m -∗
+    ⊢ notCrashed -∗ isMessage (GF := GF) γ m -∗ msgF3 γ m -∗
       ownRaftGhost γ id s md ={⊤ \ ↑(raftRegN γ)}=∗
       notCrashed ∗ ownRaftGhost γ id
         (psendMsgs
@@ -2907,7 +2933,7 @@ theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m
            [Msg.mk .appResp id m.src s.term false lastnewi
               (W64 0) (W64 0) (W64 0) []]) md := by
   intro Hty Hdst Hfid Hterm Hrole Hcidx Happ
-  iintro Hnc #Hm Hown
+  iintro Hnc #Hm #Hf3 Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
@@ -3306,7 +3332,7 @@ theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
-  · iapply durWit_accept γ id s _ m Hty Hdst Hterm ?_ ?_ ?_ $$ Hdw Hm
+  · iapply durWit_accept γ id s _ m Hty Hdst Hterm ?_ ?_ ?_ $$ Hdw Hm Hf3
     all_goals first | rfl | exact fun e he => plogMaybeAppend_mem _ _ _ _ _ _ Happ e he
 
 /-- Freezing a batch of stamped entries into the leader's term log: their indices are
@@ -4034,7 +4060,7 @@ theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) 
     uint.Z s.commit < uint.Z m.index →
     ¬ PlogMatches s.base s.log
         (entryID.mk m.logterm m.index) →
-    ⊢ notCrashed -∗ isMessage (GF := GF) γ m -∗
+    ⊢ notCrashed -∗ isMessage (GF := GF) γ m -∗ msgF3 γ m -∗
       ownRaftGhost γ id s md ={⊤ \ ↑(raftRegN γ)}=∗
       notCrashed ∗ ownRaftGhost γ id
         (psendMsgs
@@ -4045,7 +4071,7 @@ theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) 
            [Msg.mk .appResp id m.src s.term false m.index
               (W64 0) (W64 0) (W64 0) []]) md := by
   intro Hty Hdst Hfid Hterm Hrole Hlt Hnm
-  iintro Hnc #Hm Hown
+  iintro Hnc #Hm #Hf3 Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
@@ -4220,7 +4246,7 @@ theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) 
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
-  · iapply durWit_restore γ id s _ m Hty Hdst Hterm ?_ ?_ ?_ $$ Hdw Hm
+  · iapply durWit_restore γ id s _ m Hty Hdst Hterm ?_ ?_ ?_ $$ Hdw Hm Hf3
     all_goals rfl
 
 /-! ### The refinement obligation -/
@@ -6024,6 +6050,14 @@ theorem nc_frame {k : Nat} {R A B T C D : IProp GF} {E : CoPset}
   iframe
 
 variable [CrashGS GF] in
+/-- (2026-12-01, T2 phase 4b) A step that reads only the received messages' `isMessage`s. -/
+theorem recv_frame (γ : RaftNames) {k : Nat} {l : List Msg} {R B T C D : IProp GF} {E : CoPset}
+    (h : ⊢ notCrashed -∗ ⧖ k -∗ R -∗ ([∗list] m ∈ l, isMessage (GF := GF) γ m) -∗ B -∗ T -∗ C ={E}=∗ D) :
+    ⊢ notCrashed -∗ ⧖ k -∗ R -∗ ([∗list] m ∈ l, recvMsg (GF := GF) γ m) -∗ B -∗ T -∗ C ={E}=∗ D := by
+  iintro Hnc Hk Hr Hl Hb Ht Hc
+  ihave Hl := recvMsgs_isMessage γ l $$ Hl
+  iapply h $$ Hnc Hk Hr Hl Hb Ht Hc
+
 variable [CrashGS GF] in
 /-- The refinement (2026-10-14, reconfiguration stage B2: at a configuration `c`, the
 relation `StepC`), with the commit invariant's registry half open (2026-10-14, stage R): a
@@ -6035,7 +6069,7 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     (HT : TrackedOk γ c id)
     (B : Int) (HB : B < 2 ^ 64) (s : PState) (recv : List Msg) (s' : PState) :
     StepC c id B s recv s' →
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ regsOwn γ -∗ ([∗list] m ∈ recv, isMessage (GF := GF) γ m) -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ regsOwn γ -∗ ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) -∗
       rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗
       ownRaftGhost γ id s md ={⊤ \ ↑(raftRegN γ)}=∗
       notCrashed ∗ regsOwn γ ∗ ownRaftGhost γ id s' md := by
@@ -6046,7 +6080,7 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     imodintro; iframe Hnc Hregs Hown
   | trans s0 r1 s1 r2 s2 _ _ IH1 IH2 =>
     iintro Hnc #Hrc Hregs Hrecv Hcr Htk Hown
-    icases (BigSepL.bigSepL_append (Φ := fun _ m => isMessage (GF := GF) γ m)).1 $$ Hrecv with
+    icases (BigSepL.bigSepL_append (Φ := fun _ m => recvMsg (GF := GF) γ m)).1 $$ Hrecv with
       ⟨Hr1, Hr2⟩
     rw [rdCount_append]
     icases (rdCred_split γ (rdCount r1) (rdCount r2)).1 $$ Hcr with ⟨Hc1, Hc2⟩
@@ -6054,20 +6088,21 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     imod IH1 $$ Hnc Hrc Hregs Hr1 Hc1 Ht1 Hown with ⟨Hnc, Hregs, Hown⟩
     iapply IH2 $$ Hnc Hrc Hregs Hr2 Hc2 Ht2 Hown
   | higherTerm m s Hlt Hto Hfl =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_higherTerm γ id m s Hlt Hto Hfl))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_higherTerm γ id m s Hlt Hto Hfl)))))
   | campaign s peers cl Hrole Hin Hnw Hperm =>
     iintro Hnc #Hrc Hregs Hr Hc - Hown
+    ihave Hr := recvMsgs_isMessage γ _ $$ Hr
     imod ownRaftGhost_step_campaign γ c id s peers cl Hrole Hin Hnw Hperm $$ [] [] Hr Hc Hown
       with Hown
     · iapply dynEnv_static γ id c s HC
     · iapply campI1_static γ s HC.2.2
     imodintro; iframe Hnc Hregs Hown
   | grantVote m s Hty Hto Hfrom Hterm Hcan Hutd =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_grantVote γ id m s Hty Hto Hfrom Hterm Hcan Hutd))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_grantVote γ id m s Hty Hto Hfrom Hterm Hcan Hutd)))))
   | rejectVote m s Hty Hto =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_rejectVote γ id m s Hty Hto))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_rejectVote γ id m s Hty Hto)))))
   | recordVote m s Hty Hto Hterm Hrole =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_recordVote γ id m s Hty Hto Hterm Hrole))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_recordVote γ id m s Hty Hto Hterm Hrole)))))
   | win s mt ms Hrole Hq Hnw Hmt Hms Hsn =>
     iintro Hnc #Hrc Hregs _ - - Hown
     imod ownRaftGhost_step_win γ c id s mt ms (B.toNat - γ.reBoot.length) Hrole Hq (by omega)
@@ -6078,27 +6113,27 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     · iapply dynEnv_static γ id c s HC
     imodintro; iframe Hnc Hregs Hown
   | lose s Hrole Hnq =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_lose γ c id s Hrole Hnq))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_lose γ c id s Hrole Hnq)))))
   | drain s o' Hsub =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_drain γ id s o' Hsub))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_drain γ id s o' Hsub)))))
   | appAccept m s lastnewi es' Hty Hdst Hfid Hterm Hrole Hcm Happ _ =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
-    imod ownRaftGhost_step_app_accept γ id s m lastnewi es' Hty Hdst Hfid Hterm Hrole Hcm Happ $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
+    icases recvR_oneF γ _ $$ Hrecv with ⟨#Hm, #Hf3⟩
+    imod ownRaftGhost_step_app_accept γ id s m lastnewi es' Hty Hdst Hfid Hterm Hrole Hcm Happ $$ Hnc Hm Hf3 Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | appStale m s Hty _ Hfid Hterm Hrole _ =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_app_stale γ id s m Hty Hfid Hterm Hrole $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | appReject m s hint hintterm Hty _ Hfid _ Hrole Hle Hnm Hh =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_app_reject γ id s m hint hintterm Hty Hfid Hrole Hle Hnm Hh $$ Hm Hown with Hown
     imodintro; iframe Hnc Hregs Hown
   | heartbeat m s Hty Hto Hfid Hterm Hrole Hcm =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_heartbeat γ id s m Hty Hto Hterm Hfid Hrole Hcm $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | beat s ms Hrole Hms Hctx =>
@@ -6107,7 +6142,7 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     imodintro; iframe Hnc Hregs Hown
   | appResp m s x Hty _ Hterm Hrole Hrej Hx =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_app_resp γ id s m x Hty Hterm Hrole Hrej Hx $$ Hm Hown with Hown
     imodintro; iframe Hnc Hregs Hown
   | reMatch s mt Hrole Hmt =>
@@ -6129,7 +6164,7 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     imodintro; iframe Hnc Hregs Hown
   | propose m s ents Hty Hents Hrole Hnw =>
     iintro Hnc #Hrc Hregs Hrecv - Htk Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     iunfold isMessage at Hm
     rw [Hty]
     icases Hm with ⟨%Hmp, #Hed⟩
@@ -6148,50 +6183,50 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     imodintro; iframe Hnc Hregs Hown
   | propForward m s Hty _ _ =>
     iintro Hnc #Hrc Hregs Hrecv - Htk Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     ihave Htk := (msgsTks_singleton γ m).1 $$ Htk
     imod ownRaftGhost_step_prop_forward γ id s m Hty $$ Hm Htk Hown with Hown
     imodintro; iframe Hnc Hregs Hown
   | snapRestore m s Hty Hdst Hfid Hterm Hrole Hlt Hnm =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
-    imod ownRaftGhost_step_snap_restore γ id s m Hty Hdst Hfid Hterm Hrole Hlt Hnm $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
+    icases recvR_oneF γ _ $$ Hrecv with ⟨#Hm, #Hf3⟩
+    imod ownRaftGhost_step_snap_restore γ id s m Hty Hdst Hfid Hterm Hrole Hlt Hnm $$ Hnc Hm Hf3 Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | snapFastfwd m s Hty _ Hfid Hterm Hrole Hlt Hmt =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_snap_fastfwd γ id s m Hty Hfid Hterm Hrole Hlt Hmt $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | snapStale m s Hty _ Hfid Hterm Hrole =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_snap_stale γ id s m Hty Hfid Hterm Hrole $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | takeReads s =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_takeReads γ id s))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_takeReads γ id s)))))
   | sendFree s m Hfree Hfrom =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_sendFree γ id s m Hfree Hfrom))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_sendFree γ id s m Hfree Hfrom)))))
   | abandon s Hrole =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_abandon γ id s Hrole))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_abandon γ id s Hrole)))))
   | zeroAck s dst =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_zeroAck γ id s dst))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_zeroAck γ id s dst)))))
   | stepDown s Hrole =>
-    exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_stepDown γ id s Hrole))))
+    exact recv_frame γ (nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_stepDown γ id s Hrole)))))
   | readFwd m s Hty Hrole Hlead =>
     iintro Hnc #Hrc Hregs Hrecv Hcr - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, Hty]]
     imod ownRaftGhost_step_read_fwd γ id s m Hty Hrole Hlead $$ Hm Hcr Hown with Hown
     imodintro; iframe Hnc Hregs Hown
   | readPend m s pm Hty Hrole Hsrc =>
     iintro Hnc #Hrc Hregs Hrecv Hcr - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, Hty]]
     imod ownRaftGhost_step_read_pend γ id s m pm Hty Hrole $$ Hm Hcr Hown with Hown
     imodintro; iframe Hnc Hregs Hown
   | readArrive m s Hty Hrole Hct =>
     iintro Hnc #Hrc Hregs Hrecv Hcr - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, Hty]]
     imod ownRaftGhost_step_read_arrive γ id s m Hty Hrole Hct $$ Hnc Hm Hcr Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
@@ -6201,18 +6236,18 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     imodintro; iframe Hnc Hregs Hown
   | readAck m s N Hty Hto Hterm Hrole Hctx HN =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_read_ack γ c id s m N Hty Hto Hterm Hrole Hctx HN $$ [] Hm Hown with Hown
     · iapply dynEnv_static γ id c s HC
     imodintro; iframe Hnc Hregs Hown
   | readState m s e Hty He =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_read_state γ id s m e Hty He $$ Hm Hown with Hown
     imodintro; iframe Hnc Hregs Hown
   | readSingle m s Hty Hrole Hct Hsg =>
     iintro Hnc #Hrc Hregs Hrecv Hcr - Hown
-    ihave #Hm := recv_one $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, Hty]]
     imod ownRaftGhost_step_read_single γ c id s m Hty Hrole Hct Hsg $$ Hnc [] Hm Hcr Hown with ⟨Hnc, Hown⟩
     · iapply dynEnv_static γ id c s HC
@@ -6230,14 +6265,14 @@ theorem ownRaftGhost_stepC (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) (id
     (HT : TrackedOk γ c id)
     (B : Int) (HB : B < 2 ^ 64) (s : PState) (recv : List Msg) (s' : PState) :
     StepC c id B s recv s' →
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] m ∈ recv, isMessage (GF := GF) γ m) -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) -∗
       rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       ownRaftGhost γ id s md ={⊤}=∗
       notCrashed ∗ ownRaftGhost γ id s' md := by
   intro Hstep
   iintro Hnc #Hrc Hrecv Hcr Htk Hlc Hown
   ihave #Hinv := ownRaftGhost_inv_md γ id s $$ Hown
-  iapply regs_open γ iprop(notCrashed ∗ ([∗list] m ∈ recv, isMessage (GF := GF) γ m) ∗
+  iapply regs_open γ iprop(notCrashed ∗ ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) ∗
       rdCred γ (rdCount recv) ∗ msgsTks γ recv ∗ ownRaftGhost γ id s md)
       iprop(notCrashed ∗ ownRaftGhost γ id s' md)
     $$ Hinv Hlc [] [Hnc Hrecv Hcr Htk Hown]
