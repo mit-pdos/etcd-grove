@@ -1592,6 +1592,11 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   `NewRaft`'s pre write included). Residual: a `respLaw` and its wand both between a writer's flush and its image step leave
   nothing the step sees (the reply then reported stale); proposed: the window's `pw` half deposited at the flush and given
   back to raft through `imgPost`, raft lending its own half at the step (**lead's decision**; §8 "Helper fz").
+- (helper fy, 2026-11-30) The deposit design checked window by window (§8 "Helper fy", a table): closed for the
+  `winRes` windows and `NewRaft`'s pre write, **not for `LastVoteCand`** (no `pw` half at `some`: an answer made and sent
+  between the flush and the step leaves no trace, the step moves `sc`). Proposed: raft sets `pw := some (.vote c li lt)` for
+  that write too and its window lends the half (R9 class, ~60-100 lines); kits stay mechanical with a hook `img.wb` for the
+  window's `pw` half given back. Nothing built (**lead's decision**).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3071,3 +3076,41 @@ proofs: recombine after the step; `winRes_back` without the `pw` half), client: 
 flight state in `lkC` (step 2), then step 7.
 
 **Left**: the decision above; steps 1-7 of the brief; `aeFol`/`appFol`.
+
+### Helper fy (2026-11-30): the interleaving check of the deposit design (fz's §8 proposal); a gap at `LastVoteCand`, stopped before building
+
+Branch `hraft-antithesis-h2b-fy/2026-11-30` (from the lead's `e31a40108c`; plan `/shared/tmp/i68h2/fy/PROGRESS.md`). Notes only.
+
+**The design checked** (fz's proposal, approved): at the flush the writer deposits its window's `pw` half in `lkC`; the
+window given to the inner store and back to raft at its AU's opening has no `pw` half; raft keeps its own half, lends it
+at the image step (`imgPre (.w op)`), `imgPost` returns `pw 1 v` (the deposit with it), raft then sets `none`. What
+`respLaw` needs and the client can refute with: `tie`, `pw½ none` (raft's). Raft's main goroutine holds `pw 1 none` when no
+window is open, so `respLaw` before a window's creation with its wand after it is excluded by raft's own resources (it
+cannot set `pw` to `some` while half is parked); everything else must be refuted by what the client holds. The writer's
+order: window lent → flush (deposit) → report (`ant_arm`, `antAr`) → inner store → inner commit (AU opening, raft gets the
+window) → image step (mask `∅` since the opening; `ant_imgLaw`) → `Cl ⇒ Cw` → return. A harmful interleaving: an answer
+made over the image before the step, its reply reported after it (stale `accOk_reply*`).
+
+| window (pw in the window) | `respLaw` (and wand) before the flush | in [flush, step] | after the step |
+|---|---|---|---|
+| log store, leader append / cfg append (`winRes`, `½ some p`) | parked: the flush's deposit `½ some p` meets `½ none` (refuted); sent: the flush reports it, image not yet moved (fresh) | refuted at `respLaw`: deposit `½ some p` vs `½ none` | over the new image (fresh); the next flush handles it |
+| log store, follower store / truncate (`winRes`, `½ some p`) | as above | as above | as above |
+| stable, term set (`setCurrentTerm`, `.term .elect`) (`winRes`) | as above | as above | as above |
+| stable, vote term `LastVoteTerm` (`winRes`, `.vote`) | as above | as above | as above |
+| stable, `LastVoteCand` (stWin 2nd disjunct: **no `pw` half**; raft holds `pw 1 none`) | parked: refuted at the step by raft's lend (fz's whole lend) only; **sent: not refuted, the flush reports it before the write (fresh)** | **parked: refuted at the step. Answered and sent inside: nothing refutes it (no `some p` anywhere; a `none` deposit agrees with `½ none`, and the fractions add up: the wand gives raft's half back before the step). The step sets `sc` (`ImgStep`), so an `rv` reply's report after the write is stale. The interface allows it, Go does not (main goroutine in the store call).** | fresh |
+| `NewRaft`'s pre write (stWin 3rd disjunct, `½ none`) | as the next column | parked: deposit `½ none` + parked `½ none` + raft's lent `½ none` > 1 at the step (refuted); sent: harmless, the step leaves the image unchanged (the value already stored, `ImgStep` `ub := v` with `ub = v` by `ImgD`) | fresh |
+| compaction (logWin 2nd disjunct), install (`snapInstW`) | excluded in the antithesis: `noSnap` (the compaction's window needs `noSnap = false`), a snapshot step refuted (`ownSS` empty) | | |
+
+**Found: the design is not closed at `LastVoteCand`.** Its window carries no `pw` half and raft holds `pw` at `none`
+through the write, so no `some p` is in the client's custody from the flush to the step.
+
+**Proposed (raft-side, R9 class, the lead's call):** raft records the vote's first write in `pw` too: `persistVote` sets
+`pw := some (.vote c li lt)` before the `LastVoteCand` write (the pend its second write already has) and its window
+(`stWin`/`stWinB`'s 2nd disjunct) lends `pw½ (some (.vote c li lt))`; after the first write's step raft is back at `pw 1
+none` (or keeps `some` through both writes). Then every image-moving window is uniform. Est. +60-100 lines
+(`set_voteCand_win`, `persistVote`, the two disjuncts, the crash law of the vote's first write if it reads `pw`).
+
+**Implementation requirement found (not a gap):** "kits mechanical" needs the kits' window to keep its `pw` half and raft
+to lend it at the step: a hook `hk.img.wb i g v` in the window given back (kits: `ghostVar g ½ v`; the antithesis: `True`),
+raft lending `ghostVar g ½ v ∗ hk.img.wb i g v`, `imgPost` `ghostVar g 1 v`; the trivial image law combines. Or a returned
+family for `isLogStoreH` (as `isStableStoreH`'s `Wb`) carrying it.
