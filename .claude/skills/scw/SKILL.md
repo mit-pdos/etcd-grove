@@ -1,9 +1,11 @@
 ---
-name: robustness
-description: Formulate a top-level robustness theorem in this repository — write the driver program (the Go client that exercises a system's or library's client API and panics when a property fails), its deployment, and the `Robust` statement over it, ready to be proved. Use when asked to state a new top-level result, write a driver for a system or library (etcd, raft, gRPC, net/rpc, net/http, ...), or review or restate an existing `TopLevelRobustness` statement.
+name: scw
+description: Write a self-checking workload (scw) and its top-level theorem in this repository — the test-like Go program that exercises a system's or library's client API and panics when a property fails, its deployment and `WellFormed` check, and the `Robust` statement over it, ready to be proved. Use when asked to write or review a self-checking workload (formerly a "driver") for a system or library (etcd, raft, gRPC, net/rpc, net/http, ...), to state a new top-level result, or to review or restate an existing `TopLevelRobustness` statement.
 ---
 
-# Formulating robustness theorems
+# Self-checking workloads and their robustness theorems
+
+A **self-checking workload** (scw; formerly "driver") is the test-like Go program a top-level theorem verifies a system with: it exercises the system's client API and panics when a property fails. Generic support for writing them goes in the shared Go package `examples/lib/scw` (one flat package, etcd-grove#76).
 
 **Goal:** a top-level result that says something worth trusting about the real code, with as little
 in its statement as possible. Every example's top-level result is an instance of `Robust`

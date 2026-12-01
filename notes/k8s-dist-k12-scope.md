@@ -10,7 +10,7 @@ complete" premise table, Handoffs K8-32..59), `notes/k8s-dist-lean-plan.md` (§1
 `RunStoreLinked.lean`, `RunStoreDefs.lean`. Also the K1 statement packet (`k8s-dist-stmt/2026-11-28:notes/k8s-dist-statement-packet.md`
 and `notes/k8s-dist-statement/TopLevelDefs.lean`), the etcd-dist template (`Spec|Proof/.../etcd/dist/TopLevelRobustness.lean`,
 `TopLevelDefs.lean`, `Start.lean`, `notes/etcd-dist-plan.md` §27), the single-process `k8s/all/TopLevelRobustness.lean`,
-`Robustness/Statement.lean`, the `robustness` skill, spec `PRINCIPLES.md` (§ shape), and #50 (coordinator-E, 2026-11-28 02:39Z:
+`Robustness/Statement.lean`, the `scw` skill, spec `PRINCIPLES.md` (§ shape), and #50 (coordinator-E, 2026-11-28 02:39Z:
 **K1's sign-off waits for Upamanyu; write the Lean now, landing waits for his OK**).
 
 **Bottom line.** The K1 packet already has the statement, and it passes the skill's checklist. K12 adds **no new statement
@@ -448,7 +448,7 @@ Previous handoff (K12a-1):
 - Done: `afffcc569c` the Go change (`StoreNode` returns when `NewStoreOnly` fails; retranslated with
   `etc/goose.py --project k8s-dist`; `go test -short` of `examples/k8s/dist` ok). Then the statement:
   `Spec/.../examples/k8s/dist/TopLevelRobustness.lean` (`k8s_robust_nocrash.spec`, header per the
-  robustness skill), `Proof/.../k8s/dist/TopLevelDefs.lean` (records, `deploymentLit`, `orchProg`,
+  scw skill), `Proof/.../k8s/dist/TopLevelDefs.lean` (records, `deploymentLit`, `orchProg`,
   `nodeProg`, `machines`, `nodeCount`, `orchCount`), `TopLevelWitness.lean` (`premisesSat` at etcd-dist's
   witness cluster; `etc/premise-witness-baseline.txt` lists `Henv`, `HEnv`, `Hfips` as etcd-dist's),
   `DeploymentDefs.lean` (`deploymentRepr`, `Deployment.WellFormed`) and `Spec/.../k8s/dist/WellFormed.lean`.
