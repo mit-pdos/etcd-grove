@@ -155,6 +155,8 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rxRep : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     antRepLaws (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
+  rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
+    TnRoleH (antTc K D N h γr γo γd).ac γr (sidOf (W64 ((k + 1 : Nat) : Int)))
   appFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AppFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -509,9 +511,11 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
       hreq := fun j m => by show rc.hk.net.req j m = _; rw [hhk]; rfl
       hfl := by show rc.hk.net.flight = _; rw [hhk]; rfl
       hchan := by show rc.hk.net.chan = _; rw [hhk]; rfl
-      htn := fun j => by show rc.hk.net.tn j = _; rw [hhk]; rfl }
-  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR $$ [Hai HI Hrd Hrr]
-  · iframe Hai HI Hrd Hrr
+      htn := fun j => by show rc.hk.net.tn j = _; rw [hhk]; rfl
+      hdone := by show rc.hk.net.done = _; rw [hhk]; rfl }
+  ihave #Htr := O.rxTn $$ Hctx
+  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR $$ [Hai HI Hrd Hrr Htr]
+  · iframe Hai HI Hrd Hrr Htr
   ihave #HapF := O.appFol $$ Hctx
   ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz
     (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl

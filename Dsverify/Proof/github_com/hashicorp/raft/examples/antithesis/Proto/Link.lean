@@ -455,12 +455,12 @@ def FtOk (f : Option NetMsg) (E : GMap SpscNames Ent) (o : Option SpscNames) : P
 append's success reply, its term (the `Tok.reci` minted). -/
 abbrev RepV := Nat × Option Nat
 
-/-- (D3) The tokens a reported reply minted (persistent; held by the σ link beside the report's record). -/
+/-- (D3) The tokens an append's success reply minted (persistent; held by the σ link beside the report's record): the
+node's commit token and the follower's record at the reply's term; nothing kept of another reply. -/
 def repB (γ : AntNames) (i : SID) (x : RepV) : IProp GF :=
-  iprop(tokF γ (.cidx (nameOf i) (x.1 : Int)) ∗
-    match x.2 with
-    | some T => tokF γ (.reci (T : Int) (x.1 : Int))
-    | none => iprop(True))
+  match x.2 with
+  | some T => iprop(tokF γ (.cidx (nameOf i) (x.1 : Int)) ∗ tokF γ (.reci (T : Int) (x.1 : Int)))
+  | none => iprop(True)
 
 /-- An append's success record (`(m, ok, rt, im)` of `γ.fd`). -/
 def aeOk (x : NetMsg × Bool × Nat × Img) : Prop :=
