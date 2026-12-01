@@ -1924,7 +1924,31 @@ over `XferH`; `stWinRest`, `stWinRest_stWin`, `ant_stRest` deleted; `AntOpenAt.s
 TopLevelRobustness builds; axioms unchanged. Waits: X3 (the lead's go), then the token (12.8.d) and `XferH`; hv's
 retranslation, then 12.8.a/b and `TnRoleH`.
 
+### Helper hy (2026-12-01): §12.8.a and §12.8.b built over hv's retranslation; `TnRoleH` (12.8.c) waits on X3
+
+Branch `hraft-antithesis-h2b-hy/2026-12-01` (from `253fd80c94`, hv merged). The three failing proofs build again; no
+caller's spec moved (S-1..S-8, B-1..B-5 hold as tabled):
+- **S (12.8.a)**: `syncStep` (`tracer/TracerDefs.lean`) ends, after the peek, in `∃ P', flushArg tc P' ∗ (P' -∗ roleStep1 …)`;
+  `Tracer.syncRole`'s proof calls `flushReply` at `dl = false` between `State()` and the compare (`flushReply.spec` a new
+  callee). The client's `ant_syncGenE` flushes at `P' := True` for now (`TnFl` comes with 12.8.c); `syncStep_mono`
+  carries the flush. `tracedFSM.Apply`'s and `syncRole`'s proof files gain the `Net.NetProtoGS` section variables (the
+  linked `wp_flushReply` needs them).
+- **S2 (b2) (12.8.b)**: `tnRxLaw` no longer reports (an update, as `rvRxLaw`); `tnReplyObl` and `replyStep`'s TimeoutNow
+  disjunct report the receive and then (`∀ r2`, as `Sink.Emit`'s spec composes) the reply; `reportReply` emits both,
+  `deliverOne` neither. Client: `tnRepH` takes the wire's fact (`tokF (.fact (tnFact c0 i))`, the delivery keeps it);
+  `ant_tnRxLaw` is the set step and the obligation; `ant_tnRep` reports `accOk_recvTimeoutNow` then
+  `accOk_replyTimeoutNow` (still over `TnRoleH`).
+- `Link.lean` regenerated (`etc/gen-link.py --hraft-ant`). TopLevelRobustness builds; axioms of
+  `hraft_antithesis_robust_nocrash_of'` unchanged; `etc/goose.py --check --project dsv-hraft` passes.
+- **Not built: 12.8.c** (`tnA`, `TnR`, `TnFl`, `REq` strengthened, `TnRoleH`, `AntOpenAt.rxTn`). Its establishing row T-1
+  is `ant_respLaw`'s `.tn` case over raft's X3 (helper hx, not on this base), and `TnR`/`tnA` sit in `roleSI` and the slot
+  beside hx's XR/`xf`: building them in parallel would fork `roleSI` and `ant_respLaw`. No row found false; T-1' stays open.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hy, 2026-12-01) §12.8.a (`syncStep`'s flush, the client at `P' := True`) and §12.8.b (S2 (b2)) built; the three
+  tracer proofs build. Open: 12.8.c (`TnRoleH`, `AntOpenAt.rxTn`), to build on hx's X3 and `ant_respLaw(.tn)`: T-1 deposits
+  `tnA := some false` there; then `TnFl` replaces `P' := True` in `ant_syncGenE`, and the observer's flush takes `tnFlushed`.
 
 - (helper hw, 2026-12-01) §12.8 designed; the transfer's election proved over `XferH` (`AntOpenAt.stWrite` → `.xfer`). Open:
   `rxTn` and `xfer`, both needing raft's **X3** (the TimeoutNow's answer lent the mirror at `Candidate` and `ready`) and,
@@ -5138,6 +5162,9 @@ class): the `tnA`/`xf` ghosts and `TnR`/XR/XV, `ant_respLaw`'s `.tn` case, the a
 `XferH` (deleting `AntOpenAt.xfer`). After hv (the retranslation): `syncStep`'s flush (12.8.a: `syncRole`'s proof, the
 client's `ant_syncGenE`), `tnRxLaw`/`tnReplyObl`/`replyStep` (12.8.b: `deliverOne`'s, `reportReply`'s proofs), `TnFl`,
 `TnRoleH` (T-1..T-13, deleting `AntOpenAt.rxTn`). Sizes: X3 raft 0.1-0.2k; client after X3 0.5-0.8k; after hv 0.4-0.7k.
+
+**Built (helper hy, 2026-12-01).** 12.8.a as above, the client choosing `P' := True` (no `TnFl` yet: it needs `tnA`);
+12.8.b as above, `tnRepH` given the wire's fact for the receive's report. 12.8.c not built (waits on X3 in `ant_respLaw`).
 ### 12.7 (helper hv, 2026-12-01): races S and S2 fixed in the tracer's Go; tests, the 60-run batch, Antithesis's `wrap.go`
 
 Approved by coordinator-E (#68 comment 7304636748): the two tracer-only fixes below, the statement's text unchanged.
