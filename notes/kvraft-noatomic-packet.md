@@ -1095,3 +1095,26 @@ floor `Next`; (F-c) `entries`' `ErrCompacted`, no snapshot pending (`slice`'s ne
 its old precondition (no `k`). **Phase 4 needs** the success law at the send: `entries(Next)` succeeds only at or above
 `firstIndex`, which is above every `storPast k` (no snapshot pending): `raftLog.firstIndex`'s post `ls.snap = none → k < i`
 given `storPast k` (the view's `HFirstIndex` with `n`), passed through `mustCheckOutOfBounds`/`slice`/`entries`. Not built yet.
+
+**Status (2026-12-01, end of the t2 session's first run).** Phases 1-3 built as (P) at `0ab2709097`: full build green
+(32,574 jobs) and `etc/gates.sh` all passed on the VM; no axiom, `sorry`, `TopLevel*`, `Api`/`Linked` or client-premise
+change. Phase 4a (the success law of `entries`, above) given to a helper (`raft-tier2-t2-4a/2026-12-01`).
+
+**Phase 4b, the plan (exact).**
+1. *F3 at the sends.* `maybeSendAppend` takes the peer's `prAkV` through `ownRaftPhysC_pr_updV` (its floor `c` with
+   `storPast c`) before `entries(Next)`, calls `entries` at `k := c`: success with no snapshot pending gives `c < Next`, so
+   `cutFloor c ≤ Next` (with one pending, `cutFloor = base < Next`); `PrAkC.termFrom` gives `TermFromL … Next`; every entry
+   sent (`es <+: plogFrom base log Next`) is of the term (a `plogFrom` lemma: a prefix's entries are at indices `≥ Next`
+   with their terms). Recorded peers: `(s.gh.ak !! (to, s.term)).isSome`. `maybeSendSnapshot`: `raftLog.snapshot` at
+   `k := c'` (the raised floor) gives `c' ≤ index ∨ pending`, with `base ≤ index` (`plogTermAt … = some`), so
+   `cutFloor c' ≤ index` and the snapshot clause gives `sv.Term = s.term`.
+2. *The outbox clause* (the `xt` precedent, `140481caa2`): `raft.send`'s `SendOk` gains, for an `.app`/`.snap`, `(entries
+   of m.term) ∨ (s.gh.ak !! (m.dst, m.term)).isSome` (resp. `logterm = term`); `XQOk` (or a sibling of `XfOk`) keeps it for
+   the queued messages, stable as `ak` grows; every other message type vacuous.
+3. *The `Ready`*: `RawNode__ReadyAbs` turns the clause into `□ msgF3 γ (abs m)` with `akW` (`xfW`'s third part: each
+   recorded pair has an entered acknowledgement, `ackFrag`), as `ownRawNodeReadyS_xcerts` does for `xt`.
+4. *`isRaftMsg`* (`ApiVocab.lean`, and RaftNoAx's own): a last conjunct `□ msgF3 γ (abs)` (approved). Readers: Antithesis
+   `AckedTerm.lean`, `DrainB1Send.lean` (a `-` in four patterns). Receive: `stepIn_intro_impl` passes it; `RawNode.Step.spec`
+   and `raft.Step.spec` gain `"#Hf3"`; the dispatchers pass it to `ownRaftGhost_step_app_accept`/`_snap_restore`.
+5. *Step 4*: drop `MsgCarries`, `witE`'s fourth case and `cutWitV_cut`'s `□ ∀ m, isMessage γ m -∗ msgF3 γ m`.
+Then stage 3 (the node-API cut laws `readyEnterAt_cutLag`/`_crashCutLag`, H1/H2 at the `Ready`) and T3.
