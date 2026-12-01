@@ -188,7 +188,10 @@ theorem isMessage_snap_recontent (γ : RaftNames) (E : CoPset) (m : Msg) (c ai a
     uint.Z m.index ≤ uint.Z ai → uint.Z ai ≤ uint.Z c →
     (A.length : Int) = uint.Z ai → A.getLast?.map EntryM.Term' = some at_ →
     ⊢ raftCommitInv (GF := GF) γ -∗ isMessage γ m -∗ commitWit γ m.term c -∗ isCommitted γ A
-      ={E}=∗ isMessage γ { m with index := ai, logterm := at_ } := by
+      ={E}=∗ isMessage γ { m with index := ai, logterm := at_ } ∗
+        -- (2026-12-01, #66 T2 phase 4b) a term at least the old one's (`recs_mono`): what keeps the
+        -- message's F3 (`msgF3`'s `.snap` clause)
+        ⌜uint.Z m.logterm ≤ uint.Z at_⌝ := by
   intro HE Hty Hmi Hac HAlen HAlast
   have Hai0 : 0 < uint.Z ai := by
     cases A with
@@ -204,7 +207,7 @@ theorem isMessage_snap_recontent (γ : RaftNames) (E : CoPset) (m : Msg) (c ai a
   iintro #Hinv #Hm #Hw #HA
   iunfold isMessage at Hm
   rw [Hty]
-  icases Hm with ⟨#Hl, -, ⟨%bL, %l, %fp, #Hp, %Hlt, #Hpf, -, -⟩, %Hnz, %Hds, #Hsd⟩
+  icases Hm with ⟨#Hl, -, ⟨%bL, %l, %fp, #Hp, %Hlt, #Hpf, -, #HcX⟩, %Hnz, %Hds, #Hsd⟩
   iunfold commitWit at Hw
   icases Hw with ⟨%F, %HwF, #HrF, #HcF, #HcmF⟩
   -- the witness lowered to `ai`
@@ -230,6 +233,29 @@ theorem isMessage_snap_recontent (γ : RaftNames) (E : CoPset) (m : Msg) (c ai a
   have HGt : plogTermAt base0 (fp' ++ l') ai = some at_ := by rw [Heq, HFt]
   have HLt : plogTermAt bL l' ai = some at_ := by
     rw [← full_term_at bL fp' l' ai Hfull' (by omega)]; exact HGt
+  -- (T2 phase 4b) the old snapshot's term at its index in `F` (the committed logs agree), so at most
+  -- the new one's (terms in a log with records never go down)
+  ihave #Hpf2 := Hpf
+  iunfold lpfull at Hpf2
+  icases Hpf2 with ⟨%F2, -, -, %Hpure2⟩
+  have HXt : plogTermAt base0 (fp ++ l) m.index = some m.logterm := by
+    rw [full_term_at bL fp l _ Hpure2.1 HbL]; exact Hlt
+  have HsFm : (plogTermAt base0 F m.index).isSome :=
+    full_term_at_some F m.index ai (by rw [HFt]; rfl) Hmi
+  icases isCommitted_agree γ _ _ $$ HcX HcmFa with %Hag
+  have HFm : plogTermAt base0 F m.index = some m.logterm := by
+    have hX : plogTermAt base0 ((fp ++ l).take (uint.Z m.index).toNat) m.index = some m.logterm := by
+      rw [plogTermAt_take_full _ _ _ (by omega)]; exact HXt
+    have hF : plogTermAt base0 (F.take (uint.Z ai).toNat) m.index = plogTermAt base0 F m.index :=
+      plogTermAt_take_full _ _ _ (by omega)
+    rcases Hag with h | h
+    · rw [← hF, plogTermAt_prefix _ _ _ _ h (by rw [hX]; rfl)]; exact hX
+    · rw [← hF, ← plogTermAt_prefix _ _ _ _ h (by rw [hF]; exact HsFm)]; exact hX
+  icases recs_mono γ F HwF $$ HrF with %Hmono
+  have Hle := Hmono m.index ai m.logterm at_ Hmi HFm HFt
+  isplitr
+  rotate_left
+  · ipureintro; exact Hle
   -- the snapshot's metadata names a real entry: the leader log's record at `ai`
   obtain ⟨e, He, Heix, Het⟩ := full_entry_of_term (fp' ++ l') ai at_ HwG HGt Hai0
   ihave ⟨%pt, -, #Hre⟩ := logRecs_lookup γ (fp' ++ l') (uint.Z ai - 1).toNat e He

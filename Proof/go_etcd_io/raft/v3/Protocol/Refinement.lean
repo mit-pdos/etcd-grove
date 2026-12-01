@@ -529,7 +529,7 @@ theorem cutWitV_restore (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) :
       icases Hf with (%Hlt | #Ha)
       · ileft; ipureintro; right
         show uint.Z m.term ≤ uint.Z m.logterm
-        exact Int.le_of_eq (by rw [Hlt])
+        exact Hlt
       · iright; rw [← Hdst]; iexact Ha
     iright; iexact Hcm
   · iintro %e %He

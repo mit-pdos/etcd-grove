@@ -210,7 +210,9 @@ instance ackFrag_timeless (γ : RaftNames) (v t i : w64) :
   unfold ackFrag; infer_instance
 
 /-- (2026-11-30, #66 tier 2, T2) **F3, the message fact**: an append request is all of its term, a
-snapshot message's snapshot is of its term, or the receiver has an acknowledgement of the term entered.
+snapshot message's snapshot is of its term (since 2026-12-01: at least its term, which a client's
+snapshot in place of raft's keeps, `isMessage_snap_recontent`), or the receiver has an acknowledgement
+of the term entered.
 `True` for every other message. (2026-12-01, T2 phase 4b) Carried on the network beside `isMessage`
 (`isRaftMsg`'s last conjunct, from the sender's outbox clause `MsgF3Q` and its `akW`), and taken by the
 receive (`recvMsg`) to the volatile witness (`durWit_accept`, `durWit_restore`). (Moved here from the
@@ -218,7 +220,7 @@ volatile witness's section: it needs no crash names.) -/
 def msgF3 (γ : RaftNames) (m : Msg) : IProp GF :=
   match m.ty with
   | .app => iprop(⌜∀ e ∈ m.entries, e.Term' = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
-  | .snap => iprop(⌜m.logterm = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
+  | .snap => iprop(⌜uint.Z m.term ≤ uint.Z m.logterm⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
   | _ => iprop(True)
 
 instance msgF3_persistent (γ : RaftNames) (m : Msg) : Persistent (msgF3 (GF := GF) γ m) := by
