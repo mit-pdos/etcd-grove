@@ -85,7 +85,7 @@ theorem leaderOwnM_mono (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Na
 def mainRest (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (a : Nat) : IProp GF :=
   iprop(∃ (sst : StableAbs) (lch : Loc) (γl : ChanNames) (bs : List Bool) (c : Nat),
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
-    ghostVar rc.dur.role (1 : Qp).half stLeader ∗
+    ghostVar rc.dur.role (1 : Qp).half stLeader ∗ (∃ b : Bool, rc.hk.elect.tnSt i b) ∗
     (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
     verifyRegistry γ rc i ∗ fsmProd γ rc a ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
@@ -137,7 +137,7 @@ theorem mainOwnAt_lopen (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
       leaderIs γ s.term i ∗ mainRest r γ rc i s a ∗ confOwn r γ i s a := by
   unfold mainOwnAt mainRest confOwn
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hsrv, Hpw, HownS, %Hvm, HlastLog,
-    Hst, Hldr0, -, Hreg, Happ, %Ha, Hprod, Hpdn, Hcomp, %Hcp, Hconf, #Hcfg, #Hccfg, %Hli,
+    Hst, Hldr0, Htn, Hreg, Happ, %Ha, Hprod, Hpdn, Hcomp, %Hcp, Hconf, #Hcfg, #Hccfg, %Hli,
     #Hcmt, #Hlch, #Hlchan, Hlown, %Hlcap⟩
   icases Hldr0 with (%Hc | ⟨#Hldr, Hpub, Hcc, %n0, #Hn0, Hcix, Hcl⟩)
   · exact absurd rfl Hc
@@ -145,7 +145,7 @@ theorem mainOwnAt_lopen (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
   iframe Hsrv Hpw HlastLog Happ
   isplitr; · ipureintro; exact Ha
   isplitr; · iexact Hldr
-  isplitl [HownS Hst Hpub Hreg Hprod Hpdn Hcomp Hlown]
+  isplitl [HownS Hst Htn Hpub Hreg Hprod Hpdn Hcomp Hlown]
   · iexists sst, lch, γl, bs, c
     iframe; iframe #; ipureintro; exact ⟨Hvm, Hcp, Hlcap⟩
   iexists cfg, ccfg, cidx, li
@@ -160,11 +160,11 @@ theorem mainOwnAt_lclose (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
       mainOwnAt r γ rc i s stLeader := by
   unfold mainOwnAt mainRest confOwn
   iintro ⟨Hsrv, Hpw, HlastLog, Happ, %Ha, #Hldr,
-    ⟨%sst, %lch, %γl, %bs, %c, HownS, %Hvm, Hst, Hpub, Hreg, Hprod, Hpdn, Hcomp, %Hcp, #Hlch,
+    ⟨%sst, %lch, %γl, %bs, %c, HownS, %Hvm, Hst, Htn, Hpub, Hreg, Hprod, Hpdn, Hcomp, %Hcp, #Hlch,
       #Hlchan, Hlown, %Hlcap⟩,
     ⟨%cfg, %ccfg, %cidx, %li, Hconf, #Hcfg, #Hccfg, %Hli, #Hcmt, Hcc, %n0, #Hn0, Hcix, Hcl⟩⟩
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
-  iframe Hsrv Hpw HownS HlastLog Hst Hreg Happ Hprod Hpdn Hcomp Hconf Hlown
+  iframe Hsrv Hpw HownS HlastLog Hst Htn Hreg Happ Hprod Hpdn Hcomp Hconf Hlown
   iframe #
   isplitr; · ipureintro; exact Hvm
   isplitl [Hpub Hcc Hcix Hcl]
@@ -287,13 +287,13 @@ theorem mainOwnAtSt_open (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
       leaderIs γ s.term i ∗ mainRest r γ rc i s a ∗ confOwnSt r γ i s a := by
   unfold mainOwnAtSt mainRest confOwnSt
   iintro ⟨%a, %sst, %cfg, %ccfg, %li, %lch, %γl, %bs, %c, Hsrv, Hpw, HownS, %Hvm, HlastLog,
-    Hst, ⟨#Hldr, Hpub, Hcc, %n0, #Hn0, Hcix, Hcl⟩, -, Hreg, Happ, %Ha, Hprod, Hpdn, Hcomp, %Hcp,
+    Hst, ⟨#Hldr, Hpub, Hcc, %n0, #Hn0, Hcix, Hcl⟩, Htn, Hreg, Happ, %Ha, Hprod, Hpdn, Hcomp, %Hcp,
     Hconf, #Hcfg, #Hccfg, %Hli, #Hcmt, #Hlch, #Hlchan, Hlown, %Hlcap⟩
   iexists a
   iframe Hsrv Hpw HlastLog Happ
   isplitr; · ipureintro; exact Ha
   isplitr; · iexact Hldr
-  isplitl [HownS Hst Hpub Hreg Hprod Hpdn Hcomp Hlown]
+  isplitl [HownS Hst Htn Hpub Hreg Hprod Hpdn Hcomp Hlown]
   · iexists sst, lch, γl, bs, c
     iframe; iframe #; ipureintro; exact ⟨Hvm, Hcp, Hlcap⟩
   iexists cfg, ccfg, li
@@ -307,11 +307,11 @@ theorem mainOwnAtSt_close (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : 
       leaderIs γ s.term i ∗ mainRest r γ rc i s a ∗ confOwnSt r γ i s a ⊢ mainOwnAtSt r γ rc i s := by
   unfold mainOwnAtSt mainRest confOwnSt
   iintro ⟨Hsrv, Hpw, HlastLog, Happ, %Ha, #Hldr,
-    ⟨%sst, %lch, %γl, %bs, %c, HownS, %Hvm, Hst, Hpub, Hreg, Hprod, Hpdn, Hcomp, %Hcp, #Hlch,
+    ⟨%sst, %lch, %γl, %bs, %c, HownS, %Hvm, Hst, Htn, Hpub, Hreg, Hprod, Hpdn, Hcomp, %Hcp, #Hlch,
       #Hlchan, Hlown, %Hlcap⟩,
     ⟨%cfg, %ccfg, %li, Hconf, #Hcfg, #Hccfg, %Hli, #Hcmt, Hcc, %n0, #Hn0, Hcix, Hcl⟩⟩
   iexists a, sst, cfg, ccfg, li, lch, γl, bs, c
-  iframe Hsrv Hpw HownS HlastLog Hst Hreg Happ Hprod Hpdn Hcomp Hconf Hlown
+  iframe Hsrv Hpw HownS HlastLog Hst Htn Hreg Happ Hprod Hpdn Hcomp Hconf Hlown
   iframe #
   isplitr; · ipureintro; exact Hvm
   isplitl [Hpub Hcc Hcix Hcl]

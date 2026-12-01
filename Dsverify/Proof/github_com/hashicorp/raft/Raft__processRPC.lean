@@ -16,6 +16,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__requestPreVote
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__timeoutNow
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__installSnapshot
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Base
+public import Dsverify.Proof.github_com.hashicorp.raft.main.MainOwnAt
 
 @[expose] public section
 
@@ -51,8 +52,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     (wp_timeoutNow : github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG))
     (wp_installSnapshot : github_com.hashicorp.raft.Raft.installSnapshot.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.processRPC.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc s st tid => by
-  wp_start as ⟨#Hr, Hm, Hrpc, Htok⟩
+  fun r γ rc i rpc s st tid F => by
+  wp_start as ⟨#Hr, Hm, HF, Hrpc, Htok⟩
   unfold rpcP aeRpcP
   icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
     ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
@@ -66,7 +67,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     wp_auto
     wp_apply wp_appendEntries $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as ⟨%s', %st', Hm, Htok, Hst'⟩
     wp_end
-    iexists s', st'
+    iexists s', st', F
+    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
     iframe
     icases Hst' with (%Hst' | Hst')
     · ileft; ipureintro; rcases Hst' with h | h
@@ -81,7 +83,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     wp_auto
     wp_apply wp_requestVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as ⟨%s', %st', Hm, Htok, %Hst'⟩
     wp_end
-    iexists s', st'
+    iexists s', st', F
+    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
     iframe
     ileft; ipureintro; rcases Hst' with h | h
     · left; exact h
@@ -94,7 +97,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     wp_auto
     wp_apply wp_requestPreVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as ⟨%s', %st', Hm, Htok, %Hst'⟩
     wp_end
-    iexists s', st'
+    iexists s', st', F
+    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
     iframe
     ileft; ipureintro; rcases Hst' with h | h
     · left; exact h
@@ -107,9 +111,10 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_timeoutNow $$ [$Hr $Hm $Htok $Hp $Hbag $Hann $Hch] as ⟨Hm, Htok⟩
+    wp_apply wp_timeoutNow $$ [$Hr $Hm $HF $Htok $Hp $Hbag $Hann $Hch] as ⟨Hm, HF, Htok⟩
     wp_end
-    iexists s, stCandidate
+    iexists s, stCandidate, true
+    isplitl [Hm HF]; · iapply mainOwnP_armed $$ [$HF $Hm]
     iframe
     ileft; ipureintro; right; right; exact ⟨rfl, rfl, rfl⟩
   · -- (stage 3) InstallSnapshot
@@ -130,7 +135,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
         ipureintro; exact Hc
       ipureintro; exact Hc.1
     wp_end
-    iexists s', st'
+    iexists s', st', F
+    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
     iframe
     icases Hst' with (%Hst' | Hst')
     · ileft; ipureintro; rcases Hst' with h | h

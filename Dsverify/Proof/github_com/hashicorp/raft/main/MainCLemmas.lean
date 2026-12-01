@@ -108,22 +108,22 @@ instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T : Nat) :
 /-! ## `candidateFromLeadershipTransfer` (holds any bool, stage 2) -/
 
 theorem isRaft_cftCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
-    isRaft r γ rc i ⊢ cftCell r (rc.hk.net.tn i) := by
+    isRaft r γ rc i ⊢ cftCell r rc.names.cft := by
   iintro #Hr
   ihave #Hc := isRaft_cells r γ rc i $$ Hr
   unfold raftCells
   icases Hc with ⟨-, -, -, -, -, #Hcft, -⟩
   iexact Hcft
 
-theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (P : IProp GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
+theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (γf : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r γf }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
-    {{ (b : Bool), RET #b; ⌜b = false⌝ ∨ □ P }} := by
+    {{ (b : Bool), RET #b; True }} := by
   wp_start_folded as #Hcft
   wp_apply (wp_BoolLoad (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1))
   unfold cftCell
-  iinv Hcft with ⟨%b, Hi, #HP⟩ Hclose
+  iinv Hcft with ⟨%b, Hi, HP⟩ Hclose
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -131,22 +131,53 @@ theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := 
   iframe Hi
   iintro Hi
   imod Hmask with -
-  imod Hclose $$ [Hi] with -
+  imod Hclose $$ [Hi HP] with -
   · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
-  iexact HP
+  itrivial
 
-theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
-    (P : IProp GF) (b : Bool) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P ∗ (⌜b = false⌝ ∨ □ P) }}
+/-- (#68 H2b, helper hk: X1) The main goroutine's load, with its half of the mirror: the value is the mirror's. -/
+theorem wp_cft_LoadM (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (rc : RCtx GF)
+    (F : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r rc.names.cft ∗ cftH rc F }}
+      (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
+        go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
+    {{ RET #F; cftH rc F }} := by
+  wp_start_folded as ⟨#Hcft, HF⟩
+  wp_apply (wp_BoolLoad (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1))
+  unfold cftCell
+  iinv Hcft with ⟨%b, Hi, >HP⟩ Hclose
+  unfold cftH
+  icombine HP HF gives %Hag
+  have hb : b = F := Hag.2
+  subst hb
+  iapply fupd_mask_intro (by solve_ndisj)
+  iintro Hmask
+  inext
+  iexists b
+  iframe Hi
+  iintro Hi
+  imod Hmask with -
+  imod Hclose $$ [Hi HP] with -
+  · inext; iexists b; iframe Hi; iexact HP
+  imodintro
+  iapply HΦ
+  iexact HF
+
+/-- (#68 H2b, helper hk: X1) The main goroutine's store, with its half of the mirror (updated). -/
+theorem wp_cft_StoreM (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
+    (rc : RCtx GF) (F b : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r rc.names.cft ∗ cftH rc F }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #b))
-    {{ RET #(); True }} := by
-  wp_start_folded as ⟨#Hcft, #HP⟩
+    {{ RET #(); cftH rc b }} := by
+  wp_start_folded as ⟨#Hcft, HF⟩
   wp_apply (wp_BoolStore (r.[Raft, go!"candidateFromLeadershipTransfer"]) b)
   unfold cftCell
-  iinv Hcft with ⟨%b0, Hi, -⟩ Hclose
+  iinv Hcft with ⟨%b0, Hi, >HP⟩ Hclose
+  unfold cftH
+  imod (ghostVar_update_halves b rc.names.cft _ _) $$ HP HF with ⟨HP, HF⟩
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -154,23 +185,11 @@ theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG 
   iframe Hi
   iintro Hi
   imod Hmask with -
-  imod Hclose $$ [Hi] with -
+  imod Hclose $$ [Hi HP] with -
   · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
-  itrivial
-
-/-- (#68 H2 R3) `wp_cft_Store` of `false` (no token needed). -/
-theorem wp_cft_StoreFalse (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
-    (P : IProp GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
-      (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
-        go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #false))
-    {{ RET #(); True }} := by
-  wp_start_folded as #Hcft
-  wp_apply (wp_cft_Store wp_BoolStore r P false) $$ [$Hcft]
-  · ileft; ipureintro; rfl
-  iapply HΦ; itrivial
+  iexact HF
 
 /-! ## Select clauses -/
 
@@ -413,6 +432,65 @@ theorem mainOwnAt_split_pw (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
   iframe #
   isplitr; · ipureintro; exact Hcf.1
   iintro %st' %hst' Hc Hst H2
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  iframe
+  iframe #
+  isplitl [Hl]
+  · rcases hst' with h | h
+    · ileft; ipureintro; exact h
+    · subst h; iexact Hl
+  ipureintro; exact Hcf
+
+/-- (#68 H2b, helper hk: X1) `mainOwnAt_split` with the TimeoutNow token out too, given back (`setState` to a role
+other than `Candidate` lends it to the client's role law). -/
+theorem mainOwnAt_splitT (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
+    mainOwnAt r γ rc i s st ⊢ (∃ b : Bool, rc.hk.elect.tnSt i b) ∗ ∃ (cfg ccfg : Configuration) (cidx li : w64),
+      r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+      cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+        r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ (∃ b : Bool, rc.hk.elect.tnSt i b) -∗
+        mainOwnAt r γ rc i s st') := by
+  unfold mainOwnAt
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
+    H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩
+  iframe Hp
+  iexists cfg, ccfg, cidx, li
+  iframe Hc Hst
+  iframe #
+  isplitr; · ipureintro; exact Hcf.1
+  iintro %st' %hst' Hc Hst Hp
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  iframe
+  iframe #
+  isplitl [Hl]
+  · rcases hst' with h | h
+    · ileft; ipureintro; exact h
+    · subst h; iexact Hl
+  ipureintro; exact Hcf
+
+/-- (#68 H2b, helper hk: X1) `mainOwnAt_split_pw` of `mainOwnAtG`, with its slot out too, taking a new one back (the
+TimeoutNow handler lends the token to the client's response law and gets it back at `true`). -/
+theorem mainOwnAtG_split_pwT (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (P : IProp GF) :
+    mainOwnAtG r γ rc i s st P ⊢ P ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      ∃ (cfg ccfg : Configuration) (cidx li : w64),
+      r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+      cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ (st' : w32) (Q : IProp GF), ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+        r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ Q -∗
+        mainOwnAtG r γ rc i s st' Q) := by
+  unfold mainOwnAtG
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
+    H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩
+  iframe H2 Hp
+  iexists cfg, ccfg, cidx, li
+  iframe Hc Hst
+  iframe #
+  isplitr; · ipureintro; exact Hcf.1
+  iintro %st' %Q %hst' Hc Hst H2 HQ
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
   iframe
   iframe #

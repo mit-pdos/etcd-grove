@@ -63,9 +63,9 @@ set_option hygiene false in
 macro "pv_fin" rvv:term:max : tactic => `(tactic| (
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    ihave Hdn := respFire_pw γ rc i (.pv c T) ($rvv).Granted' (uint.nat ($rvv).Term') s γc Hlaw Hrf $$ [Hs Hfl Hch Hpw]
+    ihave Hdn := respFire_pw γ rc i (.pv c T) ($rvv).Granted' (uint.nat ($rvv).Term') s γc Hlaw Hrf $$ [Hs Hfl Hch Hpw Hst]
     · iframe; iframe Hdur HI
-    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hst, Hw⟩
     iframe Hnc
     imodintro
     iapply wp_fupd
@@ -75,8 +75,8 @@ macro "pv_fin" rvv:term:max : tactic => `(tactic| (
       iframe Hrsp Hrvt
       isplitl [Hdone]; · iexact Hdone
       rw [Hrv]; unfold hdrOk; iexact Hh0
-    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
-    · iframe Hpw Hw Hsent
+    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hst Hw Hsent] with ⟨Hpw, Hst⟩
+    · iframe Hpw Hst Hw Hsent
     imodintro
     wp_auto
     iapply HΦ
@@ -84,7 +84,7 @@ macro "pv_fin" rvv:term:max : tactic => `(tactic| (
     iframe Htok
     isplitl
     · ihave Hmo := mainOwnAt_intro' r γ rc i s st a sst g cfg ccfg cidx li lch γl bs cmp Hvm Hg Ha Hcmp Hccfg Hcap
-        $$ [Hs Hpw HS Hll Hst Hstl Happ Hprod Hcfgs Hlown Hvreg Hpnd Hcomp]
+        $$ [Hs Hpw HS Hll Hst Hstl Happ Hprod Hcfgs Hlown Hvreg Hpnd Hcomp Htn]
       · iframe; iframe Hcfg Hccf Hcmt Hlch Hlchan
       unfold mainOwnAt
       iexact Hmo
@@ -106,7 +106,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann, Hch⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
-    -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
+    Htn, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hok⟩
   unfold pvReq
   icases Hreq with ⟨%HTe, #Hhdr⟩

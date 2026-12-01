@@ -426,7 +426,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr
   · ipureintro
     exact ant_respLaw (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rc _ (List.mem_of_getElem? hik)
-      (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl)
+      (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl) hel.tn
   isplitr
   · iapply ant_roleLaw N.γg N.γ γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
       hel
@@ -543,6 +543,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hsw
   isplitr; · iexact Hlw
   isplitr; · iexact Hld
+  -- (#68 H2b, helper hk: X1) the TimeoutNow token unused yet
+  isplitr; · ipureintro; exact hel.tn
   -- (#68 H2b, helper he: FC2) the commit tie, set above
   rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieF tieCF
   isplitr; · iintro !>; iexact Htie

@@ -114,7 +114,7 @@ theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNam
   iintro ⟨#HI, #Hdur, #Hb, Hm⟩ Hnc
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hpw, HS, %Hvm, Hll, Hst,
-    Hstl, -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hli, #Hci, %Hcf, #Hcmt, #Hlch,
+    Hstl, Htn, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hli, #Hci, %Hcf, #Hcmt, #Hlch,
     #Hlchan, Hlown, %Hcap⟩
   ihave ⟨Hprod, %Hxa⟩ := fsmProd_batchLe_le γ rc a m x $$ [$Hprod $Hb]
   ihave H1 := srvOwn_facts_R γ rc i gd_top s $$ [$HI $Hdur $Hs]

@@ -48,7 +48,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗ rc.hk.elect.ready i ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗ rc.hk.elect.ready i ∗ rc.hk.elect.tnSt i false ∗
      ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw γ rc i⌝ ∗ roleLaw γ rc i ∗
      isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStoreH logsI rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗

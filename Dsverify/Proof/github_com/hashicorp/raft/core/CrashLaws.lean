@@ -1912,7 +1912,7 @@ theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
       winFlight rc.hk i s p ⊢
       |==> (winRes γ rc i s p ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗
         stVq rc D g ∗ roleW rc st) := by
-  iintro ⟨Hpw, Hv, Hst, Hh, Ha, Hro, #Hwe, Hfl⟩
+  iintro ⟨Hpw, Hv, Hst, Hh, Ha, Hro, Hwe, Hfl⟩
   ihave Hpw := ghostVar_update (some p) rc.dur.pw (none : Option Pend) $$ Hpw
   imod Hpw
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (some p)).1 $$ Hpw
@@ -2060,9 +2060,9 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
           ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (s.log.length + 1) es) ∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
   ihave #Ha := pendAnn_true rc.hk i s (.app es) ⟨by simp, by simp⟩
-  ihave #We := winElect_other γ rc i s (.app es) (by simp)
+  ihave We := winElect_other γ rc i s (.app es) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.app es) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg, hlen⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg, hlen⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro We Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2155,9 +2155,9 @@ theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : S
           ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (s.log.length + 1) [e]) ∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
   ihave #Ha := pendAnn_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
-  ihave #We := winElect_other γ rc i s (.cfg e k p) (by simp)
+  ihave We := winElect_other γ rc i s (.cfg e k p) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro We Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2259,10 +2259,10 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
           ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (prev + k + 1) (ents.drop k)) ∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hro Hfl Hk
   ihave #Ha := pendAnn_true rc.hk i s (.fstore prev pt ents lci j lc snd) ⟨by simp, by simp⟩
-  ihave #We := winElect_other γ rc i s (.fstore prev pt ents lci j lc snd) (by simp)
+  ihave We := winElect_other γ rc i s (.fstore prev pt ents lci j lc snd) (by simp)
   ihave Hfl : winFlight rc.hk i s (.fstore prev pt ents lci j lc snd) $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro We Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2434,10 +2434,10 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   iunfold pendHyps at Hh
   icases Hh with #Hh
   ihave #Ha := pendAnn_true rc.hk i s (.trunc prev pt ents lci j snd) ⟨by simp, by simp⟩
-  ihave #We := winElect_other γ rc i s (.trunc prev pt ents lci j snd) (by simp)
+  ihave We := winElect_other γ rc i s (.trunc prev pt ents lci j snd) (by simp)
   ihave Hfl : winFlight rc.hk i s (.trunc prev pt ents lci j snd) $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl hst) $$ [Hpw Hv Hst Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl hst) $$ [Hpw Hv Hst Ha Hro We Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2683,7 +2683,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
           (rc.ownS { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } ∗
             rc.hk.img.ar i (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))
             ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv))) ∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Htp Ha #We Hro Hk
+  iintro #HI #Hd Hpw Hv Hst Htp Ha We Hro Hk
   have hpre : pendPre γ i s (.term tp) := by
     rcases ht with ⟨rfl, h, -⟩ | ⟨rfl, _⟩
     · exact h
@@ -2697,7 +2697,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     · exact h
     · subst h; decide
   ihave Wf := winFlight_true rc.hk i s (.term tp) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl hrole) $$ [Hpw Hv Hst Htp Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl hrole) $$ [Hpw Hv Hst Htp Ha Hro We Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2705,7 +2705,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     rcases ht with ⟨rfl, _⟩ | ⟨rfl, rfl, -⟩ <;> rfl
   iintro HW
   iunfold stWinB at HW
-  icases HW with (⟨%s', %p', %hok, HW, #Hpost⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
+  icases HW with (⟨%s', %p', %hok, HW, Hpost⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
   rotate_left
   · cases hop.1
   · icombine Hpw3 Hpw gives %h
@@ -2713,11 +2713,16 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, -, Hro, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
+  -- (#68 H2b, helper hk: X1) what the window carries back (the election's TimeoutNow token, not persistent), given now
+  ihave Hk : (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
+      srvVP rc s' (some tp) none -∗ stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g
+        ={⊤ \ ↑storeN}=∗ Ψ) $$ [Hk Hpost]
+  · iintro Hro; iapply Hk $$ Hro Hpost
   iapply (stableWrite_auH γ rc i (fun D0 => { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) })
     (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.term tp) ∗ (ghostVar rc.dur.pw (1 : Qp).half (some (Pend.term tp)) ∗ pwW rc.hk i rc.dur.pw (some (Pend.term tp))) ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ winPost rc.hk i s' (.term tp) -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s' (some tp) none -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s' (some tp) none -∗
         stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Htp Hpw Hro Hk]
   · iframe
   iintro %X Hc ⟨Hv, Hst, Htp, Hpw, Hro, Hk⟩ Har
@@ -2764,7 +2769,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   -- (#68 H2b, helper lc) a term step is recorded by a role other than `Leader`
   ihave ⟨Htv, Hro⟩ := tvOwn_some γ rc i s'.term none tp (1 : Qp).half st hnl $$ [Htv Hro]
   · iframe
-  ihave Hk := Hk $$ Hro Hpost
+  ihave Hk := Hk $$ Hro
   imodintro
   iexists ({ X with D := { X.D with ints := X.D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) }, tp := some tp })
   isplitl [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla Hbp Him]
@@ -2938,9 +2943,9 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
             rc.hk.img.ar i (.setU (go!"LastVoteTerm" : List w8) (uint.nat (W64 s.term)))
             ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.setU (go!"LastVoteTerm" : List w8) (uint.nat (W64 s.term))) ∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hcand Ha Hro Hk
-  ihave #We := winElect_other γ rc i s (.vote c li lt) (by simp)
+  ihave We := winElect_other γ rc i s (.vote c li lt) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.vote c li lt) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl trivial) $$ [Hpw Hv Hst Hcand Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl trivial) $$ [Hpw Hv Hst Hcand Ha Hro We Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
@@ -3824,12 +3829,14 @@ token, with the stores' client halves and their freshness (`respFresh_of`), the 
 over it (`respFreshImg_of`), and half of its pending-write record at `none`, which the client keeps until the
 answer is sent: the wand returned gives it back for the channel's producer token at the value sent. -/
 theorem respFire (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNames) (hlaw : respLaw γ rc i)
-    (hf : respFreshS m ok rt s) :
+    (hf : respFreshS m ok rt s) {st : w32} {b : Bool} :
     srvDurInv γ rc i ∗ gprot.Inv γ ∗ srvV rc s ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
-      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
-    |NC={⊤}=> srvV rc s ∗ rc.hk.net.done i m γc ok rt ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
-  iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw⟩ Hnc
+      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗
+      tnArg rc.hk i m b ⊢
+    |NC={⊤}=> srvV rc s ∗ rc.hk.net.done i m γc ok rt ∗ tnArg rc.hk i m true ∗
+      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+        ghostVar rc.dur.role (1 : Qp).half.half st) := by
+  iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw, Hro, Htn⟩ Hnc
   ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvVP_agree γ rc i X s none none $$ [Hc Hv]
@@ -3855,7 +3862,7 @@ theorem respFire (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNam
     exact respFreshImg_of m ok rt X.s X.A X.D im hf hfr hpk.1 hpk.2.1 him.1 him.2 htd
   iunfold durStores at Hs
   icases Hs with ⟨HL, HS, HSS, Hlat⟩
-  imod (hlaw m ok rt X.A X.D im γc hfr hfi) $$ [Hfl Hch HL HS Hq Hpw] with ⟨Hdone, HL, HS, Hq, Hw⟩
+  imod (hlaw m ok rt X.A X.D im γc st b hfr hfi) $$ [Hfl Hch HL HS Hq Hpw Hro Htn] with ⟨Hdone, HL, HS, Hq, Htn, Hw⟩
   · iframe; iexact Htie
   imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
   · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
@@ -3868,12 +3875,14 @@ omit hRB in
 /-- (#68 H2b, R5) `respFire` for an answer whose freshness holds of any stores and image (a TimeoutNow's): no
 view or peek needed. -/
 theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw : respLaw γ rc i)
-    (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) :
+    (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) {st : w32} {b : Bool} :
     srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
-      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
-    |NC={⊤}=> rc.hk.net.done i m γc ok rt ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
-  iintro ⟨#Hd, Hfl, Hch, Hpw⟩ Hnc
+      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗
+      tnArg rc.hk i m b ⊢
+    |NC={⊤}=> rc.hk.net.done i m γc ok rt ∗ tnArg rc.hk i m true ∗
+      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+        ghostVar rc.dur.role (1 : Qp).half.half st) := by
+  iintro ⟨#Hd, Hfl, Hch, Hpw, Hro, Htn⟩ Hnc
   ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
   iunfold durCore at Hc
@@ -3882,7 +3891,8 @@ theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw
   icases Him with ⟨%im, Hq, %him⟩
   iunfold durStores at Hs
   icases Hs with ⟨HL, HS, HSS, Hlat⟩
-  imod (hlaw m ok rt X.A X.D im γc (hf X.A X.D) (hfi im)) $$ [Hfl Hch HL HS Hq Hpw] with ⟨Hdone, HL, HS, Hq, Hw⟩
+  imod (hlaw m ok rt X.A X.D im γc st b (hf X.A X.D) (hfi im)) $$ [Hfl Hch HL HS Hq Hpw Hro Htn]
+    with ⟨Hdone, HL, HS, Hq, Htn, Hw⟩
   · iframe; iexact Htie
   imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
   · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
@@ -3892,52 +3902,71 @@ theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw
   iframe
 
 /-- (#68 H2b, helper fm: C3'') `respFire` with the main goroutine's whole pending-write record at `none`: half
-of it is lent to the client, the other half kept until the answer is sent (`respSent_pw`). -/
+of it is lent to the client, the other half kept until the answer is sent (`respSent_pw`). (#68 H2b, helper hk: X2)
+And its half of the role: a quarter lent to the client (`roleW`), the other kept, until the send. Not at a
+TimeoutNow (`tnArg`: nothing to lend). -/
 theorem respFire_pw (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNames) (hlaw : respLaw γ rc i)
-    (hf : respFreshS m ok rt s) :
+    (hf : respFreshS m ok rt s) {st : w32} (hm : ∀ c, m ≠ .tn c := by intro c h; cases h) :
     srvDurInv γ rc i ∗ gprot.Inv γ ∗ srvV rc s ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
-      ghostVar rc.dur.pw 1 (none : Option Pend) ⊢
+      ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢
     |NC={⊤}=> srvV rc s ∗ rc.hk.net.done i m γc ok rt ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
-  iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw⟩
+      roleW rc st ∗
+      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+        roleW rc st) := by
+  iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw, Hro⟩
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).1 $$ Hpw
+  ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hro
+  ihave Htn := tnArg_other rc.hk i m false hm
   iintro Hnc
-  imod (respFire γ rc i m ok rt s γc hlaw hf) $$ [Hd HI Hv Hfl Hch Hpw2] Hnc with ⟨Hnc, Hv, Hdone, Hw⟩
-  · iframe Hd HI Hv Hfl Hch Hpw2
+  imod (respFire γ rc i m ok rt s γc hlaw hf) $$ [Hd HI Hv Hfl Hch Hpw2 Hro2 Htn] Hnc with ⟨Hnc, Hv, Hdone, -, Hw⟩
+  · iframe Hd HI Hv Hfl Hch Hpw2 Hro2 Htn
   iframe Hnc
   imodintro
+  unfold roleW
   iframe
 
 omit hRB in
-/-- (#68 H2b, helper fm: C3'') `respFire_any` with the whole pending-write record (`respFire_pw`). -/
+/-- (#68 H2b, helper fm: C3'') `respFire_any` with the whole pending-write record (`respFire_pw`), (helper hk: X1, X2)
+the role's half and the TimeoutNow token (given back at `true`). -/
 theorem respFire_any_pw (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw : respLaw γ rc i)
-    (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) :
-    srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ⊢
+    (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) {st : w32} {b : Bool} :
+    srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗ tnArg rc.hk i m b ⊢
     |NC={⊤}=> rc.hk.net.done i m γc ok rt ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
-  iintro ⟨#Hd, Hfl, Hch, Hpw⟩
+      roleW rc st ∗ tnArg rc.hk i m true ∗
+      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+        roleW rc st) := by
+  iintro ⟨#Hd, Hfl, Hch, Hpw, Hro, Htn⟩
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).1 $$ Hpw
+  ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hro
   iintro Hnc
-  imod (respFire_any γ rc i m ok rt γc hlaw hf hfi) $$ [Hd Hfl Hch Hpw2] Hnc with ⟨Hnc, Hdone, Hw⟩
-  · iframe Hd Hfl Hch Hpw2
+  imod (respFire_any γ rc i m ok rt γc hlaw hf hfi) $$ [Hd Hfl Hch Hpw2 Hro2 Htn] Hnc with ⟨Hnc, Hdone, Htn, Hw⟩
+  · iframe Hd Hfl Hch Hpw2 Hro2 Htn
   iframe Hnc
   imodintro
+  unfold roleW
   iframe
 
 omit hRB in
 /-- (#68 H2b, helper fm: C3'') **After the answer is sent**: the client's wand gives the lent half of the
-pending-write record back for the channel's producer token at the value sent (`respSent`). -/
-theorem respSent_pw (γc : SpscNames) (ch : Loc) (P : RPCResponse → IProp GF) (r : RPCResponse) :
-    ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) ∗
-      respSent γc ch P r ⊢ |={⊤}=> ghostVar rc.dur.pw 1 (none : Option Pend) := by
-  iintro ⟨Hpw1, Hw, Hs⟩
+pending-write record back for the channel's producer token at the value sent (`respSent`), (helper hk: X2) with the
+lent quarter of the role. -/
+theorem respSent_pw (γc : SpscNames) (ch : Loc) (P : RPCResponse → IProp GF) (r : RPCResponse) {st : w32} :
+    ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ roleW rc st ∗
+      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+        roleW rc st) ∗
+      respSent γc ch P r ⊢ |={⊤}=> ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half st := by
+  iintro ⟨Hpw1, Hro1, Hw, Hs⟩
   unfold respSent
   icases Hs with ⟨-, Hp⟩
-  imod Hw $$ %r Hp with Hpw2
+  imod Hw $$ %r Hp with ⟨Hpw2, Hro2⟩
   imodintro
-  iapply (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).2
-  iframe
+  unfold roleW
+  isplitl [Hpw1 Hpw2]
+  · iapply (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).2
+    iframe
+  · iapply (ghostVar_split_half rc.dur.role (1 : Qp).half st).2
+    iframe
 
 omit hRB in
 /-- (#68 H2b, helper fm) **A snapshot exists, so the hook `noSnap` is off**: a lower bound `x ≥ 1` of the latest

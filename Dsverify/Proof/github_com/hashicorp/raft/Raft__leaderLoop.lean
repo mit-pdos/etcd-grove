@@ -7,6 +7,7 @@ The proof of `raft.(*Raft).leaderLoop`.
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__leaderLoop
+public import Dsverify.Proof.github_com.hashicorp.raft.main.MainOwnAt
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__config
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__processRPC
@@ -294,7 +295,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       github_com.hashicorp.raft.Raft.appendConfigurationEntry.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.leaderLoop.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, Hl, Htok, ⟨%n0v, #Hn0v, %Hn0vl⟩, #Hled⟩
+  wp_start as ⟨#Hr, Hm, Hcf, Hl, Htok, ⟨%n0v, #Hn0v, %Hn0vl⟩, #Hled⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave ⟨%eNL, #HeNL⟩ := isRaftErr_of_init (GF := GF) RaftErr.notLeader $$ Hpkg
   ihave #HgNL0 := isRaftErr_global RaftErr.notLeader eNL $$ HeNL
@@ -317,17 +318,23 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
   · iPkgInit
   wp_apply (time.After.spec_pkgInit wp_After _) $$ [$HtimeI] as %lc %γlc #Hlease
   ipersist r
-  ihave HI : (∃ (s' : SState) (st : w32) (lc : Loc) (γlc : ChanNames) (sdb : Bool),
-      "Hm" ∷ mainOwnAt r γ rc i s' st ∗
+  -- (#68 H2b, helper hk: X1, design G) or a TimeoutNow made it a candidate with the transfer flag set (the token
+  -- `true`): the loop exits at its next check
+  ihave HI : ((∃ (s' : SState) (st : w32) (lc : Loc) (γlc : ChanNames) (sdb : Bool),
+      "Hm" ∷ mainOwnAt r γ rc i s' st ∗ "Hcf" ∷ cftH rc false ∗
       "%Hst" ∷ ⌜(st ≠ stLeader ∨ s'.term = s.term) ∧ (sdb = true → st ≠ stLeader)⌝ ∗
       "Hl" ∷ (∃ L : RLog, leaderOwnC r γ rc i s.term L ∗
         ⌜st = stLeader → L = s'.log ∧ n0v < s'.log.length⌝) ∗
       "Htok" ∷ rtok tid ∗
       "stepDown" ∷ stepDown_ptr ↦ sdb ∗
       "lease" ∷ lease_ptr ↦ lc ∗ "#Hlease" ∷ isChanBag γlc lc (fun _ => iprop(True)) ∗
-      "Hdefer" ∷ deferOk defer : IProp GF)
-    $$ [Hm Hl Htok stepDown lease Hdefer]
-  · iexists s, stLeader, lc, γlc, false; iframe; iframe #
+      "Hdefer" ∷ deferOk defer) ∨
+    (∃ (s' : SState) (st : w32), "%HstA" ∷ ⌜st = stCandidate⌝ ∗
+      "Hm" ∷ mainOwnAtG r γ rc i s' st (rc.hk.elect.tnSt i true) ∗ "Hcf" ∷ cftH rc true ∗
+      "Hl" ∷ (∃ L : RLog, leaderOwnC r γ rc i s.term L) ∗ "Htok" ∷ rtok tid ∗
+      "Hdefer" ∷ deferOk defer) : IProp GF)
+    $$ [Hm Hcf Hl Htok stepDown lease Hdefer]
+  · ileft; iexists s, stLeader, lc, γlc, false; iframe; iframe #
     isplitr; · ipureintro; exact ⟨Or.inr rfl, by simp⟩
     iexists s.log; iframe; ipureintro; intro _; exact ⟨rfl, Hn0vl⟩
   ihave #Hcells := isRaft_cells r γ rc i $$ Hr
@@ -354,7 +361,33 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
     ⟨%shCh, #HshF, %γsh, #HshBag⟩, ⟨%urCh, #HurF, %γur, #HurBag⟩,
     ⟨%bsCh, #HbsF, %γbs, #HbsBag⟩,
     ⟨%lnCh, #HlnF, %γln, #HlnBag⟩, ⟨%fnCh, #HfnF, %γfn, #HfnBag⟩⟩
-  wp_for HI
+  wp_for
+  icases HI with (HI | HA)
+  rotate_left
+  · -- (helper hk: X1) armed: no longer the leader, the loop exits
+    iNamed HA
+    icases mainOwnAtG_state r γ rc i s' st _ $$ Hm with ⟨Hstv, Hmclose⟩
+    wp_apply (wp_getState.1 r rc i st) $$ [$HstC $Hstv] as Hstv
+    ihave Hm := Hmclose $$ Hstv
+    subst HstA
+    wp_if_destruct
+    · exfalso; have h := go.intoVal_inj Hif; revert h; decide
+    have hne : stCandidate ≠ W32 2 := by decide
+    rw [decide_eq_false hne]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    unfold deferOk
+    icases Hdefer with ⟨%f, Hdf, Hwpf⟩
+    wp_auto
+    wp_bind (App (Val #f) (Val #()))
+    iapply wp_wand $$ Hwpf
+    iintro %v %hv
+    subst hv
+    wp_auto
+    iapply HΦ
+    iframe Hl Htok
+    iapply mainOwnC_mainOwn r γ rc i s' stCandidate true hne
+    iapply mainOwnP_armed $$ [$Hcf $Hm]
+  iNamed HI
   ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state r γ rc i s' st $$ Hm
   wp_apply (wp_getState.1 r rc i st) $$ [$HstC $Hstv] as Hstv
   ihave Hm := Hmclose $$ Hstv
@@ -397,11 +430,25 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
       ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
-      wp_apply (wp_processRPC (rpc := v) (s := s') (st := stLeader) (tid := tid))
-        $$ [$Hr $Hm $Hv $Htok] as ⟨%s2, %st2, Hm, Htok, Hst2⟩
+      wp_apply (wp_processRPC (rpc := v) (s := s') (st := stLeader) (tid := tid) (F := false))
+        $$ [$Hr $Hm $Hcf $Hv $Htok] as ⟨%s2, %st2, %F2, Hm, Htok, Hst2⟩
+      iunfold mainOwnP at Hm
+      icases Hm with ⟨Hcf, (⟨%hF2, Hm⟩ | ⟨%hF2, Hm⟩)⟩
+      rotate_left
+      · -- (helper hk: X1) a TimeoutNow made it a candidate, the flag set: the loop exits at its next check
+        obtain ⟨rfl, rfl⟩ := hF2
+        wp_for_post
+        iframe
+        iright
+        iexists s2, stCandidate
+        iframe
+        isplitr; · ipureintro; rfl
+        iexists s'.log; iexact Hl
+      subst hF2
       icases Hst2 with (%Hst2 | ⟨%Hc, -⟩)
       · wp_for_post
         iframe
+        ileft
         iexists s2, st2, lc, γlc, false
         iframe; iframe #
         rcases Hst2 with h | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
@@ -423,14 +470,17 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
       ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
-      ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
+      ihave ⟨Hstv, Htn, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
       rw [show (Follower : val) = #stFollower from rfl]
-      wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok] as ⟨Hstv, -, Htok⟩
+      wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok Htn] as ⟨Hstv, -, Htok, Htn⟩
       · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
-        iapply ml_obsArg_follower γ i s'
-      ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
+        isplitr; · iapply ml_obsArg_follower γ i s'
+        iapply tnIn_of $$ Htn
+      ihave Htn := tnOut_ne rc.hk i stFollower (by decide) $$ Htn
+      ihave Hm := Hmclose $$ %stFollower Hstv %(by decide) Htn
       wp_for_post
       iframe
+      ileft
       iexists s', stFollower, lc, γlc, false
       iframe; iframe #
       isplitr; · ipureintro; exact ⟨Or.inl (by decide), by simp⟩
@@ -621,6 +671,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             ihave Hl := Hlclose $$ Hrs Hrsm
             wp_for_post
             iframe
+            ileft
             iexists s', stLeader, lc, γlc, false; iframe; iframe #
             isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
             iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -649,6 +700,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               ihave Hl := Hlclose $$ Hrs Hrsm
               wp_for_post
               iframe
+              ileft
               iexists s', stLeader, lc, γlc, false; iframe; iframe #
               isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
               iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -696,6 +748,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             ihave Hl := Hlclose $$ Hrs Hrsm
             wp_for_post
             iframe
+            ileft
             iexists s', stLeader, lc, γlc, false; iframe; iframe #
             isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
             iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -716,6 +769,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             ihave Hl := Hlclose $$ Hrs Hrsm
             wp_for_post
             iframe
+            ileft
             iexists s', stLeader, lc, γlc, false; iframe; iframe #
             isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
             iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -725,6 +779,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         · ileft; iframe
         wp_for_post
         iframe
+        ileft
         iexists s', stLeader, lc, γlc, false; iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
         iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1179,20 +1234,24 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         wp_apply (wp_config r γ rc i) $$ [$Hr] as %c4 %Hc4
         rw [Hc4.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
         wp_auto
-        ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s1 stLeader $$ Hm
+        ihave ⟨Hstv, Htn, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s1 stLeader $$ Hm
         rw [show (Follower : val) = #stFollower from rfl]
-        wp_apply (wp_setState r γ rc i stLeader stFollower s1 tid) $$ [$Hr $Hstv $Htok] as ⟨Hstv, -, Htok⟩
+        wp_apply (wp_setState r γ rc i stLeader stFollower s1 tid) $$ [$Hr $Hstv $Htok Htn] as ⟨Hstv, -, Htok, Htn⟩
         · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
-          iapply ml_obsArg_follower γ i s1
-        ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
+          isplitr; · iapply ml_obsArg_follower γ i s1
+          iapply tnIn_of $$ Htn
+        ihave Htn := tnOut_ne rc.hk i stFollower (by decide) $$ Htn
+        ihave Hm := Hmclose $$ %stFollower Hstv %(by decide) Htn
         wp_for_post
         iframe
+        ileft
         iexists s1, stFollower, lc, γlc, true
         iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inl (by decide), fun _ => by decide⟩
         iexists s1.log; iframe; ipureintro; intro h; exact absurd h (by decide)
       · wp_for_post
         iframe
+        ileft
         iexists s1, stLeader, lc, γlc, false
         iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (hs1t.trans Hterm), by simp⟩
@@ -1220,6 +1279,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           iexists n0v; iframe #; ipureintro; exact Hlen
         wp_for_post
         iframe
+        ileft
         iexists s', stLeader, lc, γlc, false; iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
         iexists s'.log; rw [Hterm]; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1235,13 +1295,15 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         · exfalso; obtain ⟨-, h2, -⟩ := Hq'; simp at h2
         wp_if_destruct
         · -- a voter answered `false`: step down, answer `ErrNotLeader`
-          ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
+          ihave ⟨Hstv, Htn, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
           rw [show (Follower : val) = #stFollower from rfl]
-          wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok]
-            as ⟨Hstv, -, Htok⟩
+          wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok Htn]
+            as ⟨Hstv, -, Htok, Htn⟩
           · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
-            iapply ml_obsArg_follower γ i s'
-          ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
+            isplitr; · iapply ml_obsArg_follower γ i s'
+            iapply tnIn_of $$ Htn
+          ihave Htn := tnOut_ne rc.hk i stFollower (by decide) $$ Htn
+          ihave Hm := Hmclose $$ %stFollower Hstv %(by decide) Htn
           imod leader_retire r γ rc i s' stFollower s.term s'.log v T' sv
             $$ [Hm Hl Hback Hvreg] with ⟨%nt, %NM, Hnt, Hntm, Hclose, Hst⟩
           · iframe; iframe #
@@ -1282,6 +1344,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           wp_apply (wp_verifyFuture_respond v Q eNL) $$ [$HQ] as -
           wp_for_post
           iframe
+          ileft
           iexists s', stFollower, lc, γlc, false; iframe; iframe #
           isplitr; · ipureintro; exact ⟨Or.inl (by decide), by simp⟩
           iexists s'.log; iframe; ipureintro; intro h; exact absurd h (by decide)
@@ -1356,6 +1419,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             wp_auto
             wp_for_post
             iframe
+            ileft
             iexists s', stLeader, lc, γlc, false; iframe; iframe #
             isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
             iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1412,6 +1476,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           rw [Hci]; iexact Hsnap
         wp_for_post
         iframe
+        ileft
         iexists s', stLeader, lc, γlc, false; iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
         iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1424,6 +1489,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           iexists cf0; iframe
         wp_for_post
         iframe
+        ileft
         iexists s', stLeader, lc, γlc, false; iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
         iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1448,6 +1514,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           · rw [Hterm]; iexact Hl
           wp_for_post
           iframe
+          ileft
           iexists s2, stLeader, lc, γlc, false
           iframe; iframe #
           isplitr; · ipureintro; exact ⟨Or.inr (Hs2.1.trans Hterm), by simp⟩
@@ -1460,6 +1527,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           · ileft; iframe; unfold cfgChangeQ; iright; ileft; iexists _; iexact HeTP
           wp_for_post
           iframe
+          ileft
           iexists s', stLeader, lc, γlc, false; iframe; iframe #
           isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
           iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1551,6 +1619,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           unfold dispP; iintro H; ileft; iexact H
         wp_for_post
         iframe
+        ileft
         iexists s2, stLeader, lc, γlc, false
         iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hs2.1.trans Hterm), by simp⟩
@@ -1568,6 +1637,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         wp_apply (deferError.respond_logFuture wp_respond v Q eTP) $$ [$HQ] as -
         wp_for_post
         iframe
+        ileft
         iexists s', stLeader, lc, γlc, false; iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
         iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
@@ -1594,6 +1664,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         wp_apply (time.After.spec_pkgInit wp_After _) $$ [$HtimeI] as %lc2 %γlc2 #Hlease2
         wp_for_post
         iframe
+        ileft
         iexists s', st2, lc2, γlc2, false
         iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
@@ -1603,6 +1674,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         wp_apply (time.After.spec_pkgInit wp_After _) $$ [$HtimeI] as %lc2 %γlc2 #Hlease2
         wp_for_post
         iframe
+        ileft
         iexists s', st2, lc2, γlc2, false
         iframe; iframe #
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
@@ -1637,10 +1709,8 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
     wp_auto
     iapply HΦ
     icases Hl with ⟨%L, Hl, -⟩
-    iframe
-    unfold mainOwn; iexists s', st
-    isplitl [Hm]; · iexact Hm
-    ileft; ipureintro; exact hne
+    iframe Hl Htok
+    iapply mainOwnAt_mainOwn r γ rc i s' st hne $$ [$Hcf $Hm]
 
 end proof
 

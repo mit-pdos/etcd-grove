@@ -343,12 +343,13 @@ theorem antN_durN : (↑antN : CoPset) ⊆ ⊤ \ ↑durN := by
 /-- (helper ha) **Raft's response law** (`core.respLaw`, rows C1-C5, D1-D4), at the deployment's hooks. -/
 theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (rc : RCtx GF)
     (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
-    (htie : rc.hk.net.tie = tieF ac.γ) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m)) :
+    (htie : rc.hk.net.tie = tieF ac.γ) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m))
+    (htn : ∀ b : Bool, rc.hk.elect.tnSt i b = iprop(True)) :
     respLaw ac.γg rc i := by
-  intro m ok rt A B im γc _ hfi
+  intro m ok rt A B im γc st b _ hfi
   rw [hchan, hdone, htie, hfl]
   unfold antChan
-  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw⟩
+  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw, Hro, -⟩
   imod ant_slotAcc ac γa hlk (⊤ \ ↑durN) antN_durN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   unfold imgQ
   icombine Hq0 Hq gives %hq
@@ -436,7 +437,10 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     isplitr; · ipureintro; exact hfi
     iexact Hdone
   iframe HL HS Hq
-  -- (D1-D4) at the send: the stage's fragment back, the half returned, the producer's token kept
+  -- (#68 H2b, helper hk: X1) the TimeoutNow token, unused yet (`True`)
+  isplitr; · iapply tnArg_true rc.hk i _ true htn
+  -- (D1-D4) at the send: the stage's fragment back, the half returned, the producer's token kept;
+  -- (helper hk: X2) the role's quarter, parked until the send, back
   iintro %r Hpr
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m1, Hq1, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
@@ -468,7 +472,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     exact slotOk_set hok2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp)
       (fun h => by cases h)
   imodintro
-  iexact Hpw
+  iframe Hpw Hro
 
 theorem cellH_agree (γ : AntNames) (i : SID) (o o' : Option SpscNames) :
     cellH (GF := GF) γ i o ∗ cellH γ i o' ⊢ ⌜o = o'⌝ ∗ cellH γ i o ∗ cellH γ i o' := by

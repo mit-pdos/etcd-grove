@@ -132,15 +132,17 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
     ihave Hm := Hmback $$ Hconf
     wp_if_destruct
     · rw [show (Follower : val) = #stFollower from rfl]
-      ihave ⟨Hstv, Hmst⟩ := ml_mainOwnAt_state' r γ rc i s stLeader $$ Hm
-      wp_apply (wp_setState r γ rc i stLeader stFollower s tid) $$ [$Hr $Hstv $Htok]
-        as ⟨Hstv, -, Htok⟩
+      ihave ⟨Hstv, Htn, Hmst⟩ := ml_mainOwnAt_state' r γ rc i s stLeader $$ Hm
+      wp_apply (wp_setState r γ rc i stLeader stFollower s tid) $$ [$Hr $Hstv $Htok Htn]
+        as ⟨Hstv, -, Htok, Htn⟩
       · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
-        iapply ml_obsArg_follower γ i s
+        isplitr; · iapply ml_obsArg_follower γ i s
+        iapply tnIn_of $$ Htn
+      ihave Htn := tnOut_ne rc.hk i stFollower (by decide) $$ Htn
       iapply HΦ
       iexists stFollower
-      isplitl [Hstv Hmst]
-      · iapply Hmst $$ Hstv
+      isplitl [Hstv Hmst Htn]
+      · iapply Hmst $$ Hstv [] Htn
         ipureintro; decide
       isplitr; · ipureintro; simp
       isplitr [Htok]

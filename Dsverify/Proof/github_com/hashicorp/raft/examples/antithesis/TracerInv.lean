@@ -662,11 +662,14 @@ structure ElAt (rc : RCtx GF) (i : SID) (γ : AntNames) (γg : GNames) (γd : Ro
   due : ∀ st k T, rc.hk.elect.due i st k T = antDueS γ γg i γd st k T
   ran : ∀ T, rc.hk.elect.ran i T = synW γd
   led : ∀ T : Nat, rc.hk.elect.led i T = tokF γ (.leader (nameOf i) (T : Int))
+  /-- (#68 H2b, helper hk: X1) the TimeoutNow token is not used yet (`True`, the default): the client's grant comes
+  with the tracer fixes (notes §12.3, §12.5). -/
+  tn : ∀ b : Bool, rc.hk.elect.tnSt i b = iprop(True)
 
 theorem elAt_of (rc : RCtx GF) (i : SID) (γ : AntNames) (γg : GNames) (γd : SID → RoleD)
     (h : rc.hk.elect = antElect γ γg γd) : ElAt rc i γ γg (γd i) :=
   ⟨fun st => by rw [h]; rfl, by rw [h]; rfl, fun st k T => by rw [h]; rfl, fun T => by rw [h]; rfl,
-    fun T => by rw [h]; rfl⟩
+    fun T => by rw [h]; rfl, fun b => by rw [h]; rfl⟩
 
 /-! ### The invariant's pure steps -/
 
@@ -1586,7 +1589,7 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
   unfold roleLaw
   simp only [hel.role, hel.ready, hel.due]
   isplitl
-  · iintro !> %st0 %st %s %hst %hlc ⟨#Harg, Hro, Hrd⟩
+  · iintro !> %st0 %st %s %hst %hlc ⟨#Harg, Hro, Hrd, Htn⟩
     unfold antRoleS antReadyS antDueS
     icases Hro with ⟨-, Hm⟩
     icases Hrd with ⟨%T0, Hrd⟩
@@ -1658,6 +1661,12 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
       ipureintro
       rcases hst with h | h | h <;> subst h
       all_goals first | (unfold stFollower; word) | (unfold stCandidate; word) | (unfold stLeader; word)
+    -- (#68 H2b, helper hk: X1) the TimeoutNow token, unused yet (`True`)
+    isplitl [Htn]
+    · unfold tnIn tnOut
+      icases Htn with (%h | -)
+      · ileft; ipureintro; exact h
+      · iright; rw [hel.tn false]; itrivial
     iexists (if m = st then 2 else if 1 ≤ sy then 1 else 0)
     isplitl [Hrd]
     · iexists m; iframe Hrd

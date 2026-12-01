@@ -135,7 +135,8 @@ def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
 
 /-- **The laws at raft's context `rc`** (persistent): raft's response and role laws and the tracer's caller laws
 but the boot's (`bootLaw`); (helper fa) the apply's over the FSM position `appH` (the traced FSM's state carries
-its half beside the store's, `server.lean`'s `rcOf`). -/
+its half beside the store's, `server.lean`'s `rcOf`); (#68 H2b, helper hk: X1) the TimeoutNow token unused yet
+(`True`: `NewRaft`'s caller gives it from nothing; the client's grant comes with the tracer fixes, notes §12.3). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
   iprop(⌜respLaw T.γ rc (sidOf j)⌝ ∗ roleLaw T.γ rc (sidOf j) ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
@@ -146,6 +147,7 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
+      ⌜∀ b : Bool, rc.hk.elect.tnSt (sidOf j) b = iprop(True)⌝ ∗
       □ rc.hk.net.tie (sidOf j) rc.dur.pw ∗ □ rc.hk.net.tieC (sidOf j) rc.dur.ci)
 
 instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by
