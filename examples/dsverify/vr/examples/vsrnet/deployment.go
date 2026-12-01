@@ -69,7 +69,7 @@ func (d Deployment) Addrs() []string {
 
 // WellFormed says whether d is a deployment the system runs: 1 to MaxServers servers, 1 to
 // MaxClients clients, every address (Addrs) valid (AddrOk) and distinct from the others, and the
-// go-vsr addresses ones go-vsr takes as they are, the servers' in its member order (VsrOk).
+// servers' go-vsr addresses in go-vsr's order (InOrder).
 func WellFormed(d Deployment) bool {
 	n := uint64(len(d.Servers))
 	m := uint64(len(d.Clients))
@@ -83,42 +83,22 @@ func WellFormed(d Deployment) bool {
 		}
 		seen[a] = true
 	}
-	return VsrOk(d)
+	return InOrder(d)
 }
 
-// parsesBack says whether go-vsr's parse of a (ipv4port's FromHostPort) succeeds and gives a back
-// (its String()), and returns the parse: what go-vsr's network.TCP keys its connections by and
-// listens at. (On an AddrOk address it always does; checked here, so that the proof need not show
-// that go-vsr's parser and AddrOk agree.)
-func parsesBack(a string) (ipv4port.IPv4Port, bool) {
-	var p ipv4port.IPv4Port
-	if err := p.FromHostPort(a); err != nil {
-		return p, false
-	}
-	return p, p.String() == a
-}
-
-// VsrOk says whether every go-vsr address of d (the clients' and the servers') parses back
-// (parsesBack), and the servers' are strictly increasing in go-vsr's order (ipv4port's Less: by
-// port on the same IP, else by the IPs' first two bytes), every pair of them: then go-vsr's
-// replicas and clients, which sort the members they are given (sort.Sort(ipv4port.ByLess)), keep
-// them in d's order, so that replica i's own address is the i-th member, and the order sorted is
-// a strict order on them (what sort.Sort's spec needs: ipv4port's Less is not a strict weak order
-// on all addresses, as on 10.77.1.1 and 10.77.2.1, which it does not order, with 10.77.1.1:2
-// after 10.77.1.1:1).
-func VsrOk(d Deployment) bool {
-	for _, c := range d.Clients {
-		if _, ok := parsesBack(c.VSR); !ok {
-			return false
-		}
-	}
+// InOrder says whether the servers' go-vsr addresses are strictly increasing in go-vsr's order
+// (ipv4port's Less: by port on the same IP, else by the IPs' first two bytes), every pair of
+// them: then go-vsr's replicas and clients, which sort the members they are given
+// (sort.Sort(ipv4port.ByLess)), keep them in d's order, so that replica i's own address is the
+// i-th member, and the order sorted is a strict order on them (what sort.Sort's spec needs:
+// ipv4port's Less is not a strict weak order on all addresses, as on 10.77.1.1 and 10.77.2.1,
+// which it does not order, with 10.77.1.1:2 after 10.77.1.1:1). Its addresses must be AddrOk.
+func InOrder(d Deployment) bool {
 	ps := make([]ipv4port.IPv4Port, len(d.Servers))
 	for i := 0; i < len(d.Servers); i++ {
-		p, ok := parsesBack(d.Servers[i].VSR)
-		if !ok {
+		if err := ps[i].FromHostPort(d.Servers[i].VSR); err != nil {
 			return false
 		}
-		ps[i] = p
 	}
 	for i := 0; i < len(ps); i++ {
 		for j := i + 1; j < len(ps); j++ {

@@ -92,12 +92,12 @@ theorem Client.wp_proof
     constructor <;> word
   rw [ite_eq_left hb]
   obtain ⟨ca, hca⟩ : ∃ ca, VsrWire.Cfg.cfgD.clients[c]? = some ca := ⟨_, List.getElem?_eq_getElem hcl⟩
-  wp_apply wp_load_slice_index v.Clients' (sint.Z (W64 (c : Int)))
-    (VsrWire.Cfg.cfgD.clients.map vr_dist.ClientAddrs.val) DFrac.discard ca.val hb.1 $$ [] as -
-  · iframe #
-    ipureintro
-    rw [show (sint.Z (W64 (c : Int))).toNat = c by word, List.getElem?_map, hca]
-    rfl
+  icases ownSlice_elem_acc (sint.Z (W64 (c : Int))) ca.val v.Clients' DFrac.discard
+    (VsrWire.Cfg.cfgD.clients.map vr_dist.ClientAddrs.val) hb.1
+    (by rw [show (sint.Z (W64 (c : Int))).toNat = c by word, List.getElem?_map, hca]; rfl)
+    $$ Hc with ⟨#Hca, -⟩
+  icases (ClientAddrs.ClientAddrs_access_load_Conf (GF := GF) _ ca.val DFrac.discard).access_strict $$ Hca with ⟨Hf, -⟩
+  wp_auto
   have hcfa : ca.conf ∈ VsrWire.Cfg.cfgD.cfgAddrs := by
     unfold vr_dist.Deployment.cfgAddrs
     exact List.mem_append_left _ (List.mem_map_of_mem (List.mem_of_getElem? hca))
@@ -108,6 +108,9 @@ theorem Client.wp_proof
   · iframe #
   wp_apply (wp_mkClient γ c v cf hc) $$ [Hnext Hfr] as %x Hres
   · iframe; iframe #
+  rw [ite_eq_left hb]
+  icases (ClientAddrs.ClientAddrs_access_load_Serve (GF := GF) _ ca.val DFrac.discard).access_strict $$ Hca with ⟨Hf', -⟩
+  wp_auto
   have hsa : ca.serve = VsrWire.Cfg.cfgD.serveAddrs.getD c [] := by
     simp [vr_dist.Deployment.serveAddrs, List.getD_eq_getElem?_getD, List.getElem?_map, hca]
   rw [hsa]

@@ -12,6 +12,7 @@ well-formed deployment.
 module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.DeployDefs
+public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.AddrOk
 
 @[expose] public section
 
@@ -34,7 +35,10 @@ abbrev members [Cfg] : List GoString := Cfg.cfgD.members
 
 theorem members_sub [Cfg] : ∀ a ∈ members, a ∈ addrs := Cfg.cfgD.members_sub
 
+/-- Every go-vsr address parses back (go-vsr's `FromHostPort` succeeds on it and its `String()` gives
+it back): it is `AddrOk` (`ipv4port.parsesBack_of_addrOk`). -/
 theorem addrs_back [Cfg] : ∀ a ∈ addrs, github_com.tangledbytes.go_vsr.pkg.ipv4port.parsesBack a = true :=
-  Cfg.cfgWF.back
+  fun a ha => github_com.tangledbytes.go_vsr.pkg.ipv4port.parsesBack_of_addrOk
+    (Cfg.cfgWF.ok a (Cfg.cfgD.vsrAddrs_sub a ha))
 
 end VsrWire

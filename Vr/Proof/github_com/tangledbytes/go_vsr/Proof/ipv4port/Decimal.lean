@@ -21,36 +21,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem ipv4port.digitsF_fuel (f : Nat) : ∀ (g n : Nat), n ≤ f → n ≤ g →
-    ipv4port.digitsF f n = ipv4port.digitsF g n := by
-  induction f with
-  | zero =>
-    intro g n hf hg
-    have : n = 0 := by omega
-    subst this
-    cases g <;> simp [ipv4port.digitsF]
-  | succ f ih =>
-    intro g n hf hg
-    cases g with
-    | zero =>
-      have : n = 0 := by omega
-      subst this; simp [ipv4port.digitsF]
-    | succ g =>
-      simp only [ipv4port.digitsF]
-      split
-      · rfl
-      · rw [ih g (n / 10) (by omega) (by omega)]
-
-theorem ipv4port.digits_step (n : Nat) (h : n ≠ 0) :
-    ipv4port.digits n = ipv4port.digits (n / 10) ++ [W8 (48 + (n % 10 : Nat))] := by
-  unfold ipv4port.digits
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  simp only [ipv4port.digitsF, Nat.add_one_ne_zero, ↓reduceIte]
-  rw [ipv4port.digitsF_fuel m ((m + 1) / 10) ((m + 1) / 10) (by omega) (Nat.le_refl _)]
-
-theorem ipv4port.digits_zero : ipv4port.digits 0 = [] := by
-  simp [ipv4port.digits, ipv4port.digitsF]
-
 /-- The loop condition `if #(decide P) = #true` (whatever the decidability instance of the
 `val` equality). -/
 theorem ipv4port.ite_val_true {A : Type _} [GooseExts] [GoGlobalContext] (P : Prop) [Decidable P]

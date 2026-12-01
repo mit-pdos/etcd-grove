@@ -70,15 +70,14 @@ structure Deployment.WF (d : Deployment) : Prop where
   nc_le : d.nc ≤ maxClients
   nodup : d.addrs.Nodup
   ok : ∀ a ∈ d.addrs, Net.addrOk a = true
-  back : ∀ a ∈ d.vsrAddrs, ipv4port.parsesBack a = true
   order : d.members.Pairwise (fun a b => ipv4port.lessAddr a b = true)
 
 instance Deployment.WF.decidable (d : Deployment) : Decidable d.WF :=
   decidable_of_iff (1 ≤ d.ns ∧ d.ns ≤ maxServers ∧ 1 ≤ d.nc ∧ d.nc ≤ maxClients ∧ d.addrs.Nodup ∧
-      (∀ a ∈ d.addrs, Net.addrOk a = true) ∧ (∀ a ∈ d.vsrAddrs, ipv4port.parsesBack a = true) ∧
+      (∀ a ∈ d.addrs, Net.addrOk a = true) ∧
       d.members.Pairwise (fun a b => ipv4port.lessAddr a b = true))
-    ⟨fun ⟨a, b, c, e, f, g, h, i⟩ => ⟨a, b, c, e, f, g, h, i⟩,
-     fun ⟨a, b, c, e, f, g, h, i⟩ => ⟨a, b, c, e, f, g, h, i⟩⟩
+    ⟨fun ⟨a, b, c, e, f, g, i⟩ => ⟨a, b, c, e, f, g, i⟩,
+     fun ⟨a, b, c, e, f, g, i⟩ => ⟨a, b, c, e, f, g, i⟩⟩
 
 theorem Deployment.members_sub (d : Deployment) : ∀ a ∈ d.members, a ∈ d.vsrAddrs :=
   fun a h => List.mem_append_right _ h

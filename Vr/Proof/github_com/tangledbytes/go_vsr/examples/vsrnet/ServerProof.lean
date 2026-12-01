@@ -121,12 +121,12 @@ theorem runReplica.wp_proof
     constructor <;> word
   rw [ite_eq_left hb]
   obtain ⟨sa, hsa⟩ : ∃ sa, VsrWire.Cfg.cfgD.servers[i]? = some sa := ⟨_, List.getElem?_eq_getElem hsl⟩
-  wp_apply wp_load_slice_index v.Servers' (sint.Z (W64 (i : Int)))
-    (VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.val) DFrac.discard sa.val hb.1 $$ [] as -
-  · iframe #
-    ipureintro
-    rw [show (sint.Z (W64 (i : Int))).toNat = i by word, List.getElem?_map, hsa]
-    rfl
+  icases ownSlice_elem_acc (sint.Z (W64 (i : Int))) sa.val v.Servers' DFrac.discard
+    (VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.val) hb.1
+    (by rw [show (sint.Z (W64 (i : Int))).toNat = i by word, List.getElem?_map, hsa]; rfl)
+    $$ Hs with ⟨#Hsa, -⟩
+  icases (ServerAddrs.ServerAddrs_access_load_VSR (GF := GF) _ sa.val DFrac.discard).access_strict $$ Hsa with ⟨Hf, -⟩
+  wp_auto
   have hmemb : sa.vsr ∈ VsrWire.members := by
     show sa.vsr ∈ VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.vsr
     exact List.mem_map_of_mem (List.mem_of_getElem? hsa)
@@ -219,12 +219,12 @@ theorem Server.wp_proof
     constructor <;> word
   rw [ite_eq_left hb]
   obtain ⟨sa, hsa⟩ : ∃ sa, VsrWire.Cfg.cfgD.servers[i]? = some sa := ⟨_, List.getElem?_eq_getElem hsl⟩
-  wp_apply wp_load_slice_index v.Servers' (sint.Z (W64 (i : Int)))
-    (VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.val) DFrac.discard sa.val hb.1 $$ [] as -
-  · iframe #
-    ipureintro
-    rw [show (sint.Z (W64 (i : Int))).toNat = i by word, List.getElem?_map, hsa]
-    rfl
+  icases ownSlice_elem_acc (sint.Z (W64 (i : Int))) sa.val v.Servers' DFrac.discard
+    (VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.val) hb.1
+    (by rw [show (sint.Z (W64 (i : Int))).toNat = i by word, List.getElem?_map, hsa]; rfl)
+    $$ Hs with ⟨#Hsa, -⟩
+  icases (ServerAddrs.ServerAddrs_access_load_Conf (GF := GF) _ sa.val DFrac.discard).access_strict $$ Hsa with ⟨Hf, -⟩
+  wp_auto
   have hcfa : sa.conf ∈ VsrWire.Cfg.cfgD.cfgAddrs := by
     unfold vr_dist.Deployment.cfgAddrs
     exact List.mem_append_right _ (List.mem_map_of_mem (List.mem_of_getElem? hsa))
