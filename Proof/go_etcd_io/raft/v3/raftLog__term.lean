@@ -171,9 +171,7 @@ theorem raftLog.term.wp_proof
         · rw [Hse, List.length_nil] at *
           rw [Hsid] at *
           have : uint.Z i ≠ uint.Z sid.index' := fun h => hi (by word)
-          by_contra hc
-          apply Hnotin
-          constructor <;> omega
+          omega
       isplitr
       · iright; ileft; iexact ErrCompacted
       by_cases Hr : uint.Z ls.prev.index' ≤ uint.Z i ∧
@@ -285,7 +283,7 @@ theorem raftLog.term.wp_proof
     isplitr
     · ipureintro; intro Hc; exact absurd Hc Hecn
     isplitr
-    · ipureintro; intro _ h; rw [Hs] at h; cases h
+    · ipureintro; intro _ h; cases h
     isplitr
     · iright; ileft; iexact ErrCompacted
     iright

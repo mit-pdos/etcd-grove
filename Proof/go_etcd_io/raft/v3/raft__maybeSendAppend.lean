@@ -175,7 +175,7 @@ local macro "msa_fetch" : tactic => `(tactic| (
       obtain ⟨Htr, Hnc⟩ := Htr
       -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
       icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
-      -- (2026-12-01, T2 (A)) the storage compacted past `Next`, below `logOff`: the floor raised there
+      -- (2026-12-01, T2 (A)) the storage compacted past `Next`, no snapshot pending: the floor raised there
       ihave #Hnext : (∃ n : Int, ⌜∀ p', s.prvals !! to = some p' → uint.Z p'.next ≤ cutFloor n s.logst⌝ ∗
           storPast (GF := GF) s.logst.storage n) $$ []
       · iexists (uint.Z p.next)

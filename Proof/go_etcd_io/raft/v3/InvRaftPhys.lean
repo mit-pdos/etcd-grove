@@ -1405,7 +1405,7 @@ theorem prAkW_prKept (s : NState) (prs : GMap w64 Loc) (pvs : GMap w64 Progress)
     iapply prAkV_transfer s { s with progress := prs, prvals := pvs } v v p0 p rfl
       (fun c Hc => (Hc.fields hn hm hst).congr rfl rfl rfl) $$ Hv
   · iapply prAkV_of_pure { s with progress := prs, prvals := pvs } v p
-    refine .inr ⟨TermFromL.of_last Hnw (Hlast h1) (by omega), fun hs => ?_, fun hs => ?_⟩ <;>
+    refine .inr ⟨TermFromL.of_last Hnw (Hlast h1) (by simp only at hn ⊢; omega), fun hs => ?_, fun hs => ?_⟩ <;>
       (rw [hst] at hs; cases hs)
 
 /-- `prAkW` with the log changed at a leader stepping as one (`TermsKept`: the terms kept or the

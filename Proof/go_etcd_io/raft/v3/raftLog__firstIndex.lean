@@ -71,7 +71,7 @@ theorem raftLog.firstIndex.wp_proof
     · reseal_raftLog
     rw [Hsp, Hfl.1] at Hfi2
     isplitr
-    · ipureintro; exact ⟨Hfi2.1, Hfi2.2, fun h => by rw [Hs] at h; cases h⟩
+    · ipureintro; exact ⟨Hfi2.1, Hfi2.2, fun h => by simp [Hs] at h⟩
     rw [Hsp, ← Hstor]
     iexact Hcut
 
