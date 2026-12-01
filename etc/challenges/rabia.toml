@@ -41,6 +41,8 @@ give = [
   "Rabia.Proof.github_com.rs.zerolog.NewNil",
   "Rabia.Proof.github_com.rs.zerolog.internal.json.InitLoop",
 ]
+# CLAUDE.md's sentence on the goal's premises (the goal is an implication: InitHyp above)
+premises = "the goal `rabia_robust_of.spec` takes one premise, temporarily: go-redis's initializer meets its spec (the class `github_com.go_redis.redis.v8.InitHyp`, at every machine's heap), until the project decides how go-redis's initializer is trusted; the statement `rabia_robust.spec` itself takes none"
 # the trust-base baseline of the example's own proof
 tcb_collection = "etc/tcb-collections/rabia.txt"
 
