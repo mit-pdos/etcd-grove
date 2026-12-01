@@ -1725,7 +1725,8 @@ theorem wp_stepLeader_appresp
         ihave Hphys := ownRaftPhys_ins_id c r id s pvs2 m.From' p2 Hpvs2' $$ Hphys
         wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
         icases ownRaftPhysC_log_same c r id _ $$ Hphys with ⟨Hlog, Hlogback⟩
-        wp_apply wp_raftLog_firstIndex $$ [$Hlog] as %fi ⟨Hlog, -⟩
+        wp_apply wp_raftLog_firstIndex _ _ 0 $$ [$Hlog] as %fi ⟨Hlog, -⟩
+        · iapply storPast_zero
         ihave Hphys := Hlogback $$ Hlog
         wp_if_destruct
         · -- back from needing a snapshot: `BecomeProbe`, `BecomeReplicate`

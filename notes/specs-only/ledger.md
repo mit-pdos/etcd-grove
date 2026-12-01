@@ -8,6 +8,23 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `raftLog.firstIndex`/`mustCheckOutOfBounds`/`slice`/`entries` succeed past a known compaction point (#66 tier 2, T2 (A), phase 4a)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__firstIndex.lean`, `raftLog__mustCheckOutOfBounds.lean`, `raftLog__slice.lean`,
+  `raftLog__entries.lean`; raft's storage view `isStorageWith` (`Proof/go_etcd_io/raft/v3/InvStorage.lean`, a defs module).
+- **Defect.** `maybeSendAppend` (phase 4b) needs that `entries(pr.Next)` succeeding, with no snapshot pending, means `Next` is
+  past the peer's storage-backed floor `c` (`storPast c`); the log reads said nothing of a known compaction point.
+- **Evidence.** The code: `firstIndex` is the storage's `FirstIndex` with no snapshot pending, and the storage contract's
+  `FirstIndex` is past any compaction point raft holds (`c + 1 ≤ fi`); `mustCheckOutOfBounds` succeeds only at
+  `lo ≥ firstIndex`, `slice` and `entries` only past it; `entries`' empty return (`i > lastIndex`) is past the last index,
+  which is at least the floor (`applying`), which bounds any compaction point (the contract's `Bnd`, `view_bound`).
+- **Change.** Each takes a further `k : Int` and `storPast ls.storage k` in the precondition; the success adds
+  `ls.snap = none → k < i` (`firstIndex`: its result; `mustCheckOutOfBounds`, `slice`: `lo`; `entries`: `i`). Posts stronger,
+  one new precondition each, which every caller discharges with `k = 0` (`storPast_zero`); raft-internal callers only.
+  The view: `"#HFirstIndex"` takes `n` and `⌜n ≤ 0⌝ ∨ CT n` and its post adds `n < fi`; a new law `"#HcutLe"`
+  (a compaction point raft knows is at most `max base fl`), both proved from the contract in `isStorage_of_V`; with it
+  `ownRaftLog_storPast_le` (`InvRaftlog.lean`).
+- **Decision.** Lead of #66 T2 (zeldovich-proving-3, t2), phase 4a brief; 2026-12-01.
 ## 2026-12-01: `raft.maybeSendSnapshot.spec` takes the peer's `Next` under a storage-backed floor (replaces option (B)'s commit premise); `switchToConfig`'s `"Hback"` and premise carry F2 as `prAkW` (#66 tier 2, T2 (A), phase 3)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raft__maybeSendSnapshot.lean`; `Spec/go_etcd_io/raft/v3/raft__switchToConfig.lean`.

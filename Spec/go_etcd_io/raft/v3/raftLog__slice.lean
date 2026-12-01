@@ -58,13 +58,15 @@ strengthen this triple rather than adding a second one.
 raft published (`LogState.fl`): a range starting at or below it may answer `ErrCompacted`
 (from `mustCheckOutOfBounds` or `Storage.Entries`), as Go does; above it the error is
 impossible, which is where every panicking caller reads (`nextCommittedEnts` from
-`applying + 1`, `hasUnappliedConfChanges` from `applied + 1`). -/
+`applying + 1`, `hasUnappliedConfChanges` from `applied + 1`). (2026-12-01, #66 T2 phase 4a) Over a known compaction point `k` (`storPast`; `0` when none is known,
+`storPast_zero`), a success with no snapshot pending is past it. -/
 abbrev raftLog.slice.spec : Prop :=
-  ∀ (l : Loc) (ls : LogState) (lo hi maxSize : w64),
+  ∀ (l : Loc) (ls : LogState) (lo hi maxSize : w64) (k : Int),
   uint.Z ls.prev.index' + 1 ≤ uint.Z lo ∧ uint.Z lo < uint.Z hi ∧
     uint.Z hi ≤ uint.Z ls.prev.index' + (ls.sents.length : Int)
       + (ls.uents.length : Int) + 1 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
+      "#Hk" ∷ storPast ls.storage k }}
     (App (App (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"slice"))
       (Val #lo)) (Val #hi)) (Val #maxSize))
   {{ (s : GoSlice) (es : List EntryM) (err : GoInterface),
@@ -76,7 +78,9 @@ abbrev raftLog.slice.spec : Prop :=
           (es.length : Int) ≤ uint.Z hi - uint.Z lo ∧
           (∀ e, e ∈ es → e ∈ ls.sents ++ ls.uents) ∧
           -- the log's entries at `[lo, lo+1, ...]`, cut short by `maxSize`
-          es <+: plogFrom ls.prev (ls.sents ++ ls.uents) lo⌝ ∗
+          es <+: plogFrom ls.prev (ls.sents ++ ls.uents) lo ∧
+          -- (#66 T2 phase 4a) past a known compaction point
+          (ls.snap = none → k < uint.Z lo)⌝ ∗
         -- no spare capacity anyone else owns (2026-10-05): every exit re-caps
         -- (`ents[:len:len]`), returns `Storage.Entries`' capped slice, or `extend`s into a
         -- fresh one -- so the caller may hand the slice on where its capacity is demanded

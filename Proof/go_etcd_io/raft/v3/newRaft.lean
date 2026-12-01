@@ -298,10 +298,11 @@ private theorem wp_firstIndex_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (s
   rw [Hst]
   wp_auto
   cases Hstok
-  wp_apply HFirstIndex $$ [$HSto] as %fi ⟨%Hfi, -, HSto⟩
+  wp_apply HFirstIndex $$ %_ %(0 : Int) [$HSto] as %fi ⟨%Hfi, -, HSto⟩
+  · ileft; ipureintro; exact Int.le_refl _
   iapply HΦ
   iframe Hl HSto
-  ipureintro; exact Hfi
+  ipureintro; exact ⟨Hfi.1, Hfi.2.1⟩
 
 omit [GooseInterp] [GooseSemantics] [GoGlobalContext] [StorageModel GF] in
 /-- (2026-11-29) The id read off the storage's last index and its term there is the log's last
