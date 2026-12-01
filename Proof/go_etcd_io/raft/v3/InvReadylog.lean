@@ -116,7 +116,10 @@ theorem logStableTo_termsKept [GoGlobalContext] [GoSemanticsFunctions] (T : w64)
     TermsKept T ls (logStableTo ls id) := by
   unfold logStableTo
   split
-  · exact TermsKept.of_eq rfl (by simp only [List.append_assoc, List.take_append_drop])
+  · refine TermsKept.of_eq rfl (by simp only [List.append_assoc, List.take_append_drop]) ?_
+    unfold logOff
+    simp only [List.length_append]
+    split <;> omega
   · exact TermsKept.of_eq rfl rfl
 
 /-- (2026-10-25, T-M M2b) `stableTo` moves entries from the unstable part to the stable one: their
