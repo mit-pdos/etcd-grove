@@ -114,7 +114,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   rcInit := fun i => iprop(antRcInit γr γo γd N.γ.tie N.γ.tci N.γ i ∗ monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0)
   wa_ch := antWa_ch N.γ N.γg
   wa_back := antWa_back N.γ N.γg
-  chan := fun i m γc => antChan (antACc D N h) i m γc
+  chan := fun i m γc => antChan (antACc D N h) γd i m γc
   tie := fun i g => tieX N.γ N.γg γr γo γd i g
   tieC := fun i g => tieCF N.γ i g
 
@@ -141,8 +141,8 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * the reply reports (helper hh, narrowed from he's `rxRep`: the append's and the vote's are proved, `RxRep.lean`'s
   `ant_aeRep`, `ant_rvRep`, the TimeoutNow's `ant_tnRep`; notes §12.6; helper hl: row R7's heartbeat ack is raft's,
   `NetHooks.hb`, §12.6.1; row R9, an append's failure reply whose commit moved, is proved:
-  `sim_replyAppendFailMoved_holds`, helper hm; the pre-vote's, `ant_pvRep`, helper hu: §12.6.2): `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
-  the tracer's fix S and raft's X2);
+  `sim_replyAppendFailMoved_holds`, helper hm; the pre-vote's, `ant_pvRep`, helper hu: §12.6.2; the TimeoutNow reply's
+  role, `TnRoleH`, `ant_tnRoleH` from the role invariant's `TnRel`, helper ia: §12.8.f): none open;
 * `xfer` (helper hw, narrowed from `stWrite`, notes §12.8.d K9): `XferH`, the view's `xfer` at the report of an election's
   term write started by a leadership transfer (the window lends the TimeoutNow token at `true`), which the client's
   TimeoutNow token gives once it exists (it needs raft's X3, §12.8); the stable store law is proved over it
@@ -151,8 +151,6 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   the compaction refuted by raft's `noSnap = false`). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
-  rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    TnRoleH (antTc K D N h γr γo γd).ac γr (sidOf (W64 ((k + 1 : Nat) : Int)))
   xfer : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     XferH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int))) rc
 
@@ -296,17 +294,21 @@ theorem roleSI_init (γ : AntNames) (γg : GNames) (γr γo : SID → GName) (γ
       |={E}=> inv roleRN (roleSI γ γg γr (γo i) (γd i) rc i) ∗ pvStA γ i none ∗ xfStA γ i false := by
   iintro ⟨H, Hx⟩
   unfold epX
-  icases Hx with ⟨Hpv, Hq, Hcl, HR, Hsn, Hxf⟩
+  icases Hx with ⟨Hpv, Hq, Hcl, HR, Hsn, Hxf, Hta, Hfs, Hfo, Hxo⟩
   -- (#68 H2b, helper hx: §12.8.d) the TimeoutNow token: raft's half, the role invariant's half
   ihave ⟨Hxf1, Hxf2⟩ := (ghostVar_split_half (γ.xf i) 1 false).1 $$ Hxf
-  imod inv_alloc roleRN E (roleSI γ γg γr (γo i) (γd i) rc i) $$ [H Hq Hcl HR Hsn Hxf2] with #Hi
+  imod inv_alloc roleRN E (roleSI γ γg γr (γo i) (γd i) rc i) $$ [H Hq Hcl HR Hsn Hxf2 Hta Hfs Hfo Hxo] with #Hi
   · inext
     unfold antRcInit0
     icases H with ⟨H1, H2, H3, H4, H5, H6⟩
     iapply roleSI_intro
     iframe H1 H2 H3 H4 H5 H6
-    iapply pvPart_init
-    iframe Hq Hcl HR Hsn Hxf2
+    isplitl [Hq Hcl HR Hsn Hxf2]
+    · iapply pvPart_init
+      iframe Hq Hcl HR Hsn Hxf2
+    -- (#68 H2b, helper ia: §12.8.f) the TimeoutNow part: nothing answered, no flush in progress
+    iapply tnPart_init
+    iframe Hta Hfs Hfo Hxo
   imodintro
   iframe Hi
   unfold pvStA xfStA; iframe Hpv Hxf1
@@ -438,21 +440,21 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   unfold rcLaws
   isplitr
   · ipureintro
-    exact ant_respLaw (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rc _ (List.mem_of_getElem? hik)
-      (by rw [hhk]; rfl) (by rw [hhk]; rfl) γr γo γd (by rw [hhk]; rfl) (by rw [hhk]; rfl) hel
+    exact ant_respLaw (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rc _ (List.mem_of_getElem? hik) γd
+      (by rw [hhk]; rfl) (by rw [hhk]; rfl) γr γo (by rw [hhk]; rfl) (by rw [hhk]; rfl) hel
   isplitr
   · iapply ant_roleLaw N.γg N.γ γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
       hel (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl k hik rfl rfl
     iframe Hsi HI Hcr Hdi Hai
   ihave #Hsync := ant_syncLaw _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hel rfl hresp hsz
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl hel rfl hresp hsz
     $$ [Hai HI Hrd Hsi Hcr Hdi]
   · rw [tcOf_rc]
     iframe Hai HI Hrd Hsi Hcr Hdi
   ihave #Hobs := ant_obsLaw _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hel rfl rfl hresp hfit
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl hel rfl rfl hresp hfit
     $$ [Hai HI Hrd Hsi Hcr Hdi]
   · rw [tcOf_rc]
     iframe Hai HI Hrd Hsi Hcr Hdi
@@ -468,7 +470,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     iexact Hrd
   ihave #Hpv := ant_pvLawE _ hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64 hsz
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl hel rfl hresp _ _ _ hnet hpvd
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl rfl hel rfl hresp _ _ _ hnet hpvd
     $$ [Hai HI Hrd Hsi Hcr Hdi]
   · rw [tcOf_rc]
     iframe Hai HI Hrd Hsi Hcr Hdi
@@ -510,7 +512,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
       hvote := fun c T li lt => by show rc.hk.net.vote c T li lt = _; rw [hhk]; rfl
       hreq := fun j m => by show rc.hk.net.req j m = _; rw [hhk]; rfl
       hfl := by show rc.hk.net.flight = _; rw [hhk]; rfl
-      hchan := by show rc.hk.net.chan = _; rw [hhk]; rfl
+      hchan := ⟨γd, by show rc.hk.net.chan = _; rw [hhk]; rfl⟩
       htn := fun j => by show rc.hk.net.tn j = _; rw [hhk]; rfl
       hdone := by show rc.hk.net.done = _; rw [hhk]; rfl }
   -- (helper hh) the reply reports: the append's and the vote's proved, the pre-vote's open
@@ -534,16 +536,17 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   ihave #Hrr : antRepLaws (antTc K D N h.2.2.2 γr γo γd).ac
       (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ N.γg) $$ []
   · unfold antRepLaws; iframe Haer Hrvr Hpvr
-  ihave #Htr := O.rxTn $$ Hctx
   -- (#68 H2b, helper hz: §12.8.f G2) the receive path's sync, marking a closed window
   ihave #Hsy2 := ant_syncLaw2 _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hel rfl hresp hsz
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl hel rfl hresp hsz
     $$ [Hai HI Hrd Hsi Hcr Hdi]
   · rw [tcOf_rc]
     iframe Hai HI Hrd Hsi Hcr Hdi
-  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR _ $$ [Hai HI Hrd Hrr Htr Hsy2]
-  · iframe Hai HI Hrd Hrr Htr Hsy2
+  -- (#68 H2b, helper ia: §12.8.f) the TimeoutNow reply's role from the role invariant (`AntOpenAt.rxTn` deleted)
+  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) γd
+    (by show rc.hk.net.chan = _; rw [hhk]; rfl) rc $$ [Hai HI Hrd Hrr Hsi Hsy2]
+  · iframe Hai HI Hrd Hrr Hsi Hsy2
   ihave #HapF := ant_appFol (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rfl k _ hik rc hdone $$ [Hai HI]
   · iframe Hai HI
   ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz

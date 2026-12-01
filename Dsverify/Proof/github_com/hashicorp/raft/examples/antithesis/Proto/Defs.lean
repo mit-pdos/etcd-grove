@@ -707,6 +707,19 @@ structure AntNames where
   (`mainOwnAt`'s slot), the role invariant's epoch part (`roleSI`'s `pvPart`) the other, with XR: while `true`, the
   mirror is `Candidate` and a sync in its window read `Candidate`. -/
   xf : SID → GName
+  /-- (#68 H2b, helper hz: §12.8.f) node `i`'s answered TimeoutNow (`ghostVar`, `Option (Bool × SpscNames)`: `none` none open,
+  `some (false, k)` answered, `some (true, k)` sent, on the channel `k`): the σ link's slot half (`slotX`, at the open entry's stage, `taOf`), the role
+  invariant's the other (`roleSI`'s `tnPart`, with `TnR`). -/
+  ta : SID → GName
+  /-- (helper hz; helper ia) node `i`'s sync flush (`ghostVar`, `Nat`: `0` idle, `1` the window's permit out, `2` the
+  flusher's token out, `TnFl`: the flush found no TimeoutNow answer to report); the role invariant holds both halves idle. -/
+  fls : SID → GName
+  /-- (helper hz; helper ia) node `i`'s observer flush (`ghostVar`, `Nat`), as `fls` for the observer (row T-8). -/
+  flo : SID → GName
+  /-- (helper ia: §12.8.f) node `i`'s answered, not yet sent, TimeoutNow (`ghostVar`, `Option SpscNames`, its channel):
+  the role invariant's half, and raft's response law's continuation the other while `some` (the role invariant holds
+  both at `none`). -/
+  xo : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:

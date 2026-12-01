@@ -85,7 +85,7 @@ theorem pvSendH_of (ac : AntCtx GF) (γr : SID → GName) (γo : GName) (γd : R
   imod inv_acc_timeless (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hsi with ⟨HS, Hclose⟩
   iunfold roleSI at HS
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, #Hc1,
-    Hpv, %hM⟩
+    Hpv, Htn, %hM⟩
   ihave ⟨%hgr, Hg, Hr⟩ := roleGQ_agree γr i v.role r $$ [Hg Hr]
   · iframe
   iunfold pvPart at Hpv
@@ -127,7 +127,7 @@ theorem pvSendH_of (ac : AntCtx GF) (γr : SID → GName) (γo : GName) (γd : R
         iframe Hc Hv
         iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
   imod Hans with ⟨Hc, Hv, Hans⟩
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc Hcl HR Hsn Hx] with -
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc Hcl HR Hsn Hx Htn] with -
   · unfold roleSI pvPart
     iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr
@@ -135,6 +135,7 @@ theorem pvSendH_of (ac : AntCtx GF) (γr : SID → GName) (γo : GName) (γd : R
     · iexact Hc1
     isplitl [Hc Hcl HR Hsn Hx]
     · iexists c, cl, R, sn, x; iframe; ipureintro; exact ⟨hrel, hxr⟩
+    isplitl [Htn]; · iexact Htn
     ipureintro; exact hM
   imodintro
   iframe Hg Hv Hans
@@ -249,7 +250,8 @@ theorem ant_pvSync [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assump
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hrR : tc.roleR = antRoleR ac.γ ac.γg γr γo i) (hel : ElAt tc.rc i ac.γ ac.γg γd) (hi : tc.i = i)
+    (hrR : tc.roleR = antRoleR ac.γ ac.γg γr γo i) (hcell : tc.cellR = cellH ac.γ i)
+    (hel : ElAt tc.rc i ac.γ ac.γg γd) (hi : tc.i = i)
     (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI ac.γ ac.γg γr γo γd tc.rc i) ∗
       inv antCrN (srvCrashTok tc.rc) ∗ srvDurInvRaw ac.γg tc.rc i ⊢
@@ -257,7 +259,7 @@ theorem ant_pvSync [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assump
         syncStep tc iprop(seenA ac.γ i e ∨ deadA ac.γ i e) := by
   iintro #⟨Hinv, Hg, Hrd, Hsi, Hcr, Hdi⟩ !> %e %T %li %lt #Hprd
   rw [hi, hel.rd]
-  iapply ant_syncGenE ac hs hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hel hi hresp hsz
+  iapply ant_syncGenE ac hs hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hcell hel hi hresp hsz
     (pvRdA ac.γ i e T li lt) _ (fun _ => pvRdA ac.γ i e T li lt) (some (e, T, li, lt))
     (fun st => by iintro ⟨#H, Hc⟩; iframe H Hc)
     (fun st opn pin lt0 role _ hr => by
@@ -287,8 +289,8 @@ theorem ant_pvLawE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assump
     (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hγ : tc.γ = ac.γg) (hrR : tc.roleR = antRoleR ac.γ ac.γg γr γo i) (hel : ElAt tc.rc i ac.γ ac.γg γd)
-    (hi : tc.i = i) (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok)
+    (hγ : tc.γ = ac.γg) (hrR : tc.roleR = antRoleR ac.γ ac.γg γr γo i) (hcell : tc.cellR = cellH ac.γ i)
+    (hel : ElAt tc.rc i ac.γ ac.γg γd) (hi : tc.i = i) (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
     {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF}
     (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie tieC).net) (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
@@ -297,7 +299,7 @@ theorem ant_pvLawE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assump
   iintro #⟨Hinv, Hg, Hrd, Hsi, Hcr, Hdi⟩
   ihave ⟨-, -, #Hf, -⟩ := ant_failLawsV ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd]
   · iframe Hinv Hg Hrd
-  ihave #Hy := ant_pvSync ac simLaws.sync hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hel hi hresp hsz
+  ihave #Hy := ant_pvSync ac simLaws.sync hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hcell hel hi hresp hsz
     $$ [Hinv Hg Hrd Hsi Hcr Hdi]
   · iframe Hinv Hg Hrd Hsi Hcr Hdi
   ihave #H1 := ant_pvSendF ac hL hE' γa γr k i hik hk hsz tc hsc hγ hpvd hi $$ [Hinv Hg Hrd]

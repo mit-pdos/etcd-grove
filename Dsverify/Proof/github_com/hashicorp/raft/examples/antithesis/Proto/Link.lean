@@ -521,12 +521,56 @@ def vfO (γ : AntNames) (i : SID) : Option NetMsg → IProp GF
   | some m => vfP γ i m
   | none => iprop(True)
 
+/-- (#68 H2b, helper hz: §12.8.f; helper ia) **An entry's TimeoutNow stage** (`tnA`): a TimeoutNow answered (`some
+(false, k)`) or sent (`some (true, k)`) on the channel `k`; `none` for any other entry or stage. -/
+def taOfM (k : SpscNames) (m : NetMsg) (st : FSt) : Option (Bool × SpscNames) :=
+  match m, st with
+  | .tn _, .ans => some (false, k)
+  | .tn _, .sent => some (true, k)
+  | _, _ => none
+
+/-- (helper hz) **The open entry's TimeoutNow stage** (`none` at the idle cell). -/
+def taOf (E : GMap SpscNames Ent) (o : Option SpscNames) : Option (Bool × SpscNames) :=
+  match o with
+  | none => none
+  | some k => match E.lookup k with
+    | some e => taOfM k e.m e.st
+    | none => none
+
+/-- (helper hz) **Half of node `i`'s answered TimeoutNow** (`AntNames.ta`). -/
+def taH (γ : AntNames) (i : SID) (a : Option (Bool × SpscNames)) : IProp GF := ghostVar (γ.ta i) (1 : Qp).half a
+
+instance taH_timeless γ i a : Timeless (taH (GF := GF) γ i a) := by unfold taH; infer_instance
+
+theorem taOf_none (E : GMap SpscNames Ent) : taOf E none = none := rfl
+
+theorem taOf_open {E : GMap SpscNames Ent} {k : SpscNames} {e : Ent} (he : E.lookup k = some e) :
+    taOf E (some k) = taOfM k e.m e.st := by
+  simp only [taOf, he]
+
+/-- An entry moved within its stage class (the same message, the same stage), the others kept. -/
+theorem taOf_insert_same {E : GMap SpscNames Ent} {k : SpscNames} {e e' : Ent} (o : Option SpscNames)
+    (he : E.lookup k = some e) (hm : taOfM k e'.m e'.st = taOfM k e.m e.st) :
+    taOf (E.insert k e') o = taOf E o := by
+  rcases o with _ | k'
+  · rfl
+  · by_cases hk : k = k'
+    · subst hk; simp only [taOf, GMap.lookup_insert, he]; exact hm
+    · simp only [taOf, GMap.lookup_insert_ne _ _ hk]
+
+theorem taOfM_pend (k : SpscNames) (m : NetMsg) : taOfM k m .pend = none := by
+  rcases m with _ | _ | _ | _ | _ <;> rfl
+
+theorem taOfM_other (k : SpscNames) (m : NetMsg) (st : FSt) (hm : ∀ c, m ≠ .tn c) : taOfM k m st = none := by
+  rcases m with _ | _ | _ | c | _ <;> first | exact absurd rfl (hm c) | (cases st <;> rfl)
+
 /-- (#68 H2b, helper he: D1, D3) **The slot's extras**: the flight token's other half (`ftH`, `ftB`, `FtOk`) and the
-closed entries' reports (`γ.rp`, `repB`, `RpOk`); (helper hj) the open entry's `vfP`. -/
+closed entries' reports (`γ.rp`, `repB`, `RpOk`); (helper hj) the open entry's `vfP`; (#68 H2b, helper ia: §12.8.f) the slot's half of the answered
+TimeoutNow, at the open entry's stage (`taOf`). -/
 def slotX (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
     (o : Option SpscNames) : IProp GF :=
   iprop(∃ (f : Option NetMsg) (RP : GMap SpscNames RepV), ftH γ i f ∗ ftB γ i f ∗ ghostMapAuth (γ.rp i) 1 RP ∗
-    ([∗map] _k ↦ x ∈ RP, repB γ i x) ∗ vfO γ i (openMsg E o) ∗ ⌜FtOk f E o ∧ RpOk RP FD E⌝)
+    ([∗map] _k ↦ x ∈ RP, repB γ i x) ∗ vfO γ i (openMsg E o) ∗ taH γ i (taOf E o) ∗ ⌜FtOk f E o ∧ RpOk RP FD E⌝)
 
 /-- (#68 H2b, helper he: §12.0 D2, as a pin) **Half of node `i`'s request in flight as its tracer's view has it**: the
 report state's half is at the view's `flight` (`antRV`), the other the delivering goroutine's. -/
@@ -542,7 +586,9 @@ def epX (γ : AntNames) (i : SID) : IProp GF :=
   iprop(ghostVar (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat)) ∗
     ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
     monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) (γ.prd i) 1 ∅ ∗
-    monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) 1 false)
+    monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) 1 false ∗
+    ghostVar (γ.ta i) (1 : Qp).half (none : Option (Bool × SpscNames)) ∗ ghostVar (γ.fls i) 1 (0 : Nat) ∗
+    ghostVar (γ.flo i) 1 (0 : Nat) ∗ ghostVar (γ.xo i) 1 (none : Option SpscNames))
 
 /-- (helper he) The slot's extra names at the draw: the flight token whole at `none`, no report. -/
 def slX0 (γ : AntNames) (i : SID) : IProp GF :=
@@ -620,7 +666,7 @@ instance vfP_timeless γ i m : Timeless (vfP (GF := GF) γ i m) := by
 instance vfO_timeless γ i o : Timeless (vfO (GF := GF) γ i o) := by
   cases o <;> (unfold vfO) <;> infer_instance
 instance slotX_timeless γ i FD E o : Timeless (slotX (GF := GF) γ i FD E o) := by
-  unfold slotX ftH; infer_instance
+  unfold slotX ftH taH; infer_instance
 instance srvSlot_timeless γ γa i m : Timeless (srvSlot (GF := GF) γ γa i m) := by
   unfold srvSlot cellH frH; infer_instance
 

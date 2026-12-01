@@ -196,7 +196,7 @@ theorem ant_folRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   iunfold srvSlot at Hsl
   icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvp, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvp, Hta, %hx⟩
   icombine Hy HFD gives %hy
   obtain ⟨e, he, hem, hp0⟩ := hok.fdm γc _ hy
   cases hcl : e.cl
@@ -220,14 +220,14 @@ theorem ant_folRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     icases Hb with ⟨#Ht1, #Ht2⟩
     ihave Hrpm := Hbcl $$ [Ht1 Ht2]
     · iframe Ht1 Ht2
-    ihave Hsl : srvSlot ac.γ γa i (M i) $$ [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp]
+    ihave Hsl : srvSlot ac.γ γa i (M i) $$ [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp Hta]
     · unfold srvSlot
       iexists a, Md, kc, F, FD, EE, o
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hfb Hrp Hrpm Hvp]
+      isplitl [Hf Hfb Hrp Hrpm Hvp Hta]
       · unfold slotX
         iexists f, RP
-        iframe Hf Hfb Hrp Hrpm Hvp
+        iframe Hf Hfb Hrp Hrpm Hvp Hta
         ipureintro; exact hx
       ipureintro; exact hok
     ihave Hss := Hscl $$ %(fun j => srvSlot (GF := GF) ac.γ γa j (M j)) %(fun _ _ => rfl) Hsl
@@ -285,14 +285,14 @@ theorem ant_folRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ihave HM := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M j)) %(fun _ _ => rfl) Hqi
     ihave Hvp : vfO ac.γ i (openMsg EE (some γc)) $$ [Hq]
     · rw [openMsg_open he, hem']; simp only [vfO, vfP]; iframe Hq Hlt; ipureintro; exact hne
-    ihave Hsl : srvSlot ac.γ γa i (M i) $$ [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp]
+    ihave Hsl : srvSlot ac.γ γa i (M i) $$ [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp Hta]
     · unfold srvSlot
       iexists a, Md, kc, F, FD, EE, some γc
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hfb Hrp Hrpm Hvp]
+      isplitl [Hf Hfb Hrp Hrpm Hvp Hta]
       · unfold slotX
         iexists f, RP
-        iframe Hf Hfb Hrp Hrpm Hvp
+        iframe Hf Hfb Hrp Hrpm Hvp Hta
         ipureintro; exact hx
       ipureintro; exact hok
     ihave Hss := Hscl $$ %(fun j => srvSlot (GF := GF) ac.γ γa j (M j)) %(fun _ _ => rfl) Hsl

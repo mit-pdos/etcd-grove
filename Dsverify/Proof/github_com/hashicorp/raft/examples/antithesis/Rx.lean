@@ -244,7 +244,8 @@ theorem ant_setFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
   · iframe Hc Hcn
   subst ho
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, -, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, -, Hta, %hx⟩
+  rw [taOf_none]
   have hf : f = none := by
     cases f with
     | none => rfl
@@ -276,18 +277,19 @@ theorem ant_setFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
     ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨m, .pend, false, false⟩)
       ((gmap_get?_eq EE γc).trans hE)).2 $$ [Hn HE]
     · iframe Hn HE
-    imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hrp Hrpm Hvp] with -
+    imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hrp Hrpm Hvp Hta] with -
     · unfold srvSlot
       iexists a, Md, kc, F.insert γc (m, FSt.pend), FD, EE.insert γc ⟨m, .pend, false, false⟩, some γc
       unfold cellH
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hrp Hrpm Hvp]
+      isplitl [Hf Hrp Hrpm Hvp Hta]
       · unfold slotX
         iexists some m, RP
         unfold ftH
-        rw [openMsg_open (GMap.lookup_insert EE γc (⟨m, .pend, false, false⟩ : Ent))]
+        rw [openMsg_open (GMap.lookup_insert EE γc (⟨m, .pend, false, false⟩ : Ent)),
+          taOf_open (GMap.lookup_insert EE γc (⟨m, .pend, false, false⟩ : Ent)), taOfM_pend]
         simp only [vfO]
-        iframe Hf Hrp Hrpm Hvp
+        iframe Hf Hrp Hrpm Hvp Hta
         isplitr
         · simp only [ftB]; itrivial
         ipureintro; exact slotXOk_new hx.2 γc m hE
@@ -309,7 +311,7 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   · iframe Hc Hcs
   subst ho
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, Hvo, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, Hvo, Hta, %hx⟩
   unfold ftH
   ihave %hf := ghostVar_agree _ _ _ _ _ $$ Hf Hft
   subst hf
@@ -317,7 +319,7 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   obtain ⟨e, he, hem, hes⟩ := slot_entry hok.fl γc m .pend hF
   subst hem
   have hcl : e.cl = false := (hok.opn γc e he).2 rfl
-  rw [openMsg_open he]
+  rw [openMsg_open he, taOf_open he, hes, taOfM_pend]
   imod ghostVar_update_halves (none : Option NetMsg) (ac.γ.ft i) _ _ $$ Hf Hft with ⟨Hf, Hft⟩
   unfold cellH
   imod ghostVar_update_halves (none : Option SpscNames) (ac.γ.cell i) _ _ $$ Hc Hcs with ⟨Hc, Hcs⟩
@@ -328,17 +330,17 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, e.st, true, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm Hta] with -
   · unfold srvSlot
     iexists a, Md, kc, F, FD, (EE.delete γc).insert γc ⟨e.m, e.st, true, false⟩, none
     unfold cellH
     iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-    isplitl [Hf Hft Hrp Hrpm]
+    isplitl [Hf Hft Hrp Hrpm Hta]
     · unfold slotX
       iexists none, RP
       unfold ftB ftH
-      rw [openMsg_none]
-      iframe Hf Hft Hrp Hrpm
+      rw [openMsg_none, taOf_none]
+      iframe Hf Hft Hrp Hrpm Hta
       isplitr; · unfold vfO; itrivial
       ipureintro
       rw [GMap.insert_delete]
@@ -352,12 +354,13 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
 
 /-- (helper he, rows I1, I2, D3) **The flight's end at the reply's report**: the open answered entry of record `y` is
 closed with its report's record `x` (persistent, `γ.rp`), the report's tokens kept (`repB`); the cell idle. -/
-theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
+theorem ant_endRepG (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
     (hi : i ∈ ac.ids) (γc : SpscNames) (y : NetMsg × Bool × Nat × Img) (x : RepV)
     (hxy : aeOk y → x.2 = some y.2.2.1 ∧ aeLow y.1 ≤ x.1) :
-    antInv ac ∗ γc ↪[ac.γ.fd i]□ y ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ∗ repB ac.γ i x ⊢
+    antInv ac ∗ γc ↪[ac.γ.fd i]□ y ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ∗ repB ac.γ i x ∗
+      ((∀ a, taH ac.γ i a ={⊤ \ ↑antN}=∗ taH ac.γ i none) ∨ ⌜∀ c, y.1 ≠ .tn c⌝) ⊢
       |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x ∗ vfP ac.γ i y.1 := by
-  iintro ⟨#Hinv, #Hy, Hcs, Hu, Hb⟩
+  iintro ⟨#Hinv, #Hy, Hcs, Hu, Hb, Htw⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
   icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
@@ -365,10 +368,17 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   · iframe Hc Hcs
   subst ho
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, Hta, %hx⟩
   icombine Hy HFD gives %hy
   obtain ⟨e, he, hem, hp⟩ := hok.fdm γc y hy
-  rw [openMsg_open he, hem]
+  rw [openMsg_open he, hem, taOf_open he, hem]
+  -- (#68 H2b, helper ia: §12.8.f) the slot's half of the answered TimeoutNow back to `none` (the caller's update at a
+  -- TimeoutNow; nothing to do at another request)
+  ihave Hta : (|={⊤ \ ↑antN}=> taH (GF := GF) ac.γ i none) $$ [Hta Htw]
+  · icases Htw with (Htw | %htn)
+    · iapply Htw $$ Hta
+    · rw [taOfM_other γc y.1 e.st htn]; imodintro; iexact Hta
+  imod Hta
   have hcl : e.cl = false := (hok.opn γc e he).2 rfl
   obtain ⟨hf, hx'⟩ := slotXOk_closeRep hx γc e he rfl hp y hy x hxy
   subst hf
@@ -401,16 +411,16 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   · iframe Hb Hrpm
   unfold cellH
   imod ghostVar_update_halves (none : Option SpscNames) (ac.γ.cell i) _ _ $$ Hc Hcs with ⟨Hc, Hcs⟩
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hta] with -
   · unfold srvSlot
     iexists a, Md, kc, F, FD, (EE.delete γc).insert γc ⟨e.m, e.st, true, false⟩, none
     unfold cellH
     iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-    isplitl [Hf Hfb Hrp Hrpm]
+    isplitl [Hf Hfb Hrp Hrpm Hta]
     · unfold slotX
       iexists none, RP.insert γc x
-      rw [openMsg_none]
-      iframe Hf Hfb Hrp Hrpm
+      rw [openMsg_none, taOf_none]
+      iframe Hf Hfb Hrp Hrpm Hta
       isplitr; · unfold vfO; itrivial
       ipureintro
       rw [GMap.insert_delete]
@@ -421,6 +431,17 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   imodintro
   iframe Hcs Hrx
   unfold vfO; iexact Hvo
+
+/-- `ant_endRepG` at a request other than a TimeoutNow (the slot's half of the answered TimeoutNow stays `none`). -/
+theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
+    (hi : i ∈ ac.ids) (γc : SpscNames) (y : NetMsg × Bool × Nat × Img) (x : RepV)
+    (hxy : aeOk y → x.2 = some y.2.2.1 ∧ aeLow y.1 ≤ x.1) (htn : ∀ c, y.1 ≠ .tn c := by intro c h; cases h) :
+    antInv ac ∗ γc ↪[ac.γ.fd i]□ y ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ∗ repB ac.γ i x ⊢
+      |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x ∗ vfP ac.γ i y.1 := by
+  iintro ⟨#Hinv, #Hy, Hcs, Hu, Hb⟩
+  iapply ant_endRepG ac γa hlk i hi γc y x hxy
+  iframe Hinv Hy Hcs Hu Hb
+  iright; ipureintro; exact htn
 
 end defs
 

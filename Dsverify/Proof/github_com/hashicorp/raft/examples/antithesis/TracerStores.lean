@@ -573,7 +573,7 @@ theorem ant_vfWin (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.�
   iunfold srvSlot at Hsl
   icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, Hta, %hx⟩
   unfold ftH
   ihave %hf := ghostVar_agree _ _ _ _ _ $$ Hf Hft
   subst hf
@@ -590,15 +590,15 @@ theorem ant_vfWin (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.�
     simp only [vfO, vfP, vfQ]
     iframe Hq Hlt
     ipureintro; exact hne
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvo] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvo Hta] with -
   · unfold srvSlot
     iexists a, Md, kc, F, FD, EE, some k
     iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-    isplitl [Hf Hfb Hrp Hrpm Hvo]
+    isplitl [Hf Hfb Hrp Hrpm Hvo Hta]
     · unfold slotX
       iexists some (.ae snd T prev pt ents lci), RP
       unfold ftH
-      iframe Hf Hfb Hrp Hrpm Hvo
+      iframe Hf Hfb Hrp Hrpm Hvo Hta
       ipureintro; exact hx
     ipureintro; exact hok
   imodintro
@@ -843,7 +843,7 @@ theorem ant_syncPlain (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   have HS : antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI ac.γ ac.γg γr γo γd tc.rc i) ∗
       inv antCrN (srvCrashTok tc.rc) ∗ srvDurInvRaw ac.γg tc.rc i ∗ W ⊢
       syncStep tc W :=
-    ant_syncGen ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel H.hi H.hresp H.hsz W W
+    ant_syncGen ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel H.hi H.hresp H.hsz W W
       (fun _ => W) (fun st => by iintro ⟨HW, Hc⟩; iframe HW Hc)
       (fun st opn pin lt role _ _ => by
         iintro ⟨-, -, HW, Hq, Hx⟩
@@ -1131,7 +1131,7 @@ theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
   irevert Han
   rw [hann]
   iintro #Htok
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz pre ac.γg s (.vote c li lt) (pwQ tc.rc (.vote c li lt)) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
@@ -1246,7 +1246,7 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   rw [hann]
   iintro #Han
   have hle : s.term ≤ t := hpp
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz pre ac.γg s (.term (.set t)) (pwQ tc.rc (.term (.set t))) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
@@ -1443,7 +1443,7 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     simp only [pendAnn, H.hvote]
   ihave #Htok : tokF ac.γ (.fact (voteFactOf vb s.term li lt)) $$ [Han]
   · rw [← hann]; iexact Han
-  ihave Hsy := ant_syncDep ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave Hsy := ant_syncDep ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz false iprop(srvVq tc.rc s ∗ pwQ tc.rc (.vote vb li lt)) st $$ [Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW]
   · iframe Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW
   iexists _
@@ -1661,7 +1661,7 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   have hdata : ∀ e ∈ es, e.kind = kCommand → e.data.length ≤ 1000 := fun e he hk =>
     H.hsz.2.2 _ (hcp e (List.mem_filter.2 ⟨he, by simp [hk]⟩))
   have hpp' : ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier) := hpp
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz false ac.γg s (.app es) (pwQ tc.rc (.app es)) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
@@ -1978,7 +1978,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
   ihave HW := (winResXE_inX ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect))
     iprop(tc.rc.hk.elect.tnSt i b ∗ tc.rc.hk.elect.pvSt i o) iprop(True)).1 $$ [HW Htn Hpo]
   · iframe HW Htn Hpo
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz pre ac.γg s (.term .elect)
     iprop(pwQ tc.rc (.term .elect) ∗ (tc.rc.hk.elect.tnSt i b ∗ tc.rc.hk.elect.pvSt i o)) (fun d => by simp) iprop(True)
     $$ [Hinv Hg Hrd Hsi Hc Hd HW]
@@ -2239,7 +2239,7 @@ theorem ant_logFol (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
     · exact h
     · exact absurd (List.drop_eq_nil_of_le (Nat.le_refl _)) hes
   have hdl : (ents.drop j).length ≤ 64 := by rw [List.length_drop]; omega
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz false ac.γg s (.fstore prev pt ents lci j lc snd) (pwQ tc.rc (.fstore prev pt ents lci j lc snd))
     (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
@@ -2368,7 +2368,7 @@ theorem ant_logTrunc (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (�
     · rw [ehh]; iexact Hh
     ipureintro; exact hpp
   obtain ⟨hpm, hmu, hj, hle, hconf⟩ := (hpp : pendPre ac.γg i s (.trunc prev pt ents lci j snd))
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hcell H.hel
     H.hi H.hresp H.hsz pre ac.γg s (.trunc prev pt ents lci j snd) (pwQ tc.rc (.trunc prev pt ents lci j snd))
     (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW

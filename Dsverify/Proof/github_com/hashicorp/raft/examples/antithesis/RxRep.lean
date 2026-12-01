@@ -465,20 +465,20 @@ theorem ant_repRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   icombine Hy HFD gives %hy
   obtain ⟨e, he, -, hp⟩ := hok.fdm γc _ hy
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvp, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvp, Hta, %hx⟩
   cases hcl : e.cl
   · -- open: the cell's entry
     have hγ : γc = γi := by
       have h0 := (hok.opn γc e he).1 hcl
       cases h0; rfl
-    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp] with -
+    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp Hta] with -
     · unfold srvSlot
       iexists a, Md, kc, F, FD, EE, some γi
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hfb Hrp Hrpm Hvp]
+      isplitl [Hf Hfb Hrp Hrpm Hvp Hta]
       · unfold slotX
         iexists f, RP
-        iframe Hf Hfb Hrp Hrpm Hvp
+        iframe Hf Hfb Hrp Hrpm Hvp Hta
         ipureintro; exact hx
       ipureintro; exact hok
     imodintro
@@ -497,14 +497,14 @@ theorem ant_repRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     simp only at hx2 hlow
     subst hx2
     ihave #Htk := repB_cidx ac.γ i x1 T0 $$ Hb
-    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp] with -
+    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp Hta] with -
     · unfold srvSlot
       iexists a, Md, kc, F, FD, EE, some γi
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hfb Hrp Hrpm Hvp]
+      isplitl [Hf Hfb Hrp Hrpm Hvp Hta]
       · unfold slotX
         iexists f, RP
-        iframe Hf Hfb Hrp Hrpm Hvp
+        iframe Hf Hfb Hrp Hrpm Hvp Hta
         ipureintro; exact hx
       ipureintro; exact hok
     imodintro
