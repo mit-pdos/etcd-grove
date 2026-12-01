@@ -619,12 +619,12 @@ theorem durPers_lastTerm (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMap
 not written, as raft restarts it** (`RaftState.cutLag`: the cut, its term raised to its log's last
 term with no vote when that is above `S0`'s): from those of the state before the batch (`S0`, over
 the entered maps `E0`) and of the batch (`S0.next T1 V1 c snap es` over any maps: only its log's
-records and committed prefix are read), cut where `CutOk` allows, given the divergence witness
+records and committed prefix are read), cut where `CutOkLe` allows (2026-12-01, T3: all of the entries included), given the divergence witness
 (`cutWit`) and a share of the promise authorities (a raised state's known leader did not win with
 this node's vote). Nothing of the batch is entered. -/
 theorem durPers_cutLag (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (E0 W : DurMaps)
     (q : Qp) (T1 V1 c : w64) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
-    ↑(raftLogN γ) ⊆ E → CutOk S0 snap es k →
+    ↑(raftLogN γ) ⊆ E → CutOkLe S0 snap es k →
     ⊢ durShares (GF := GF) γ id q E0 -∗ durPers γ id S0 E0 -∗
       durPers γ id (S0.next T1 V1 c snap es) W -∗ durFrags γ id E0 -∗ cutWit γ S0 snap es ={E}=∗
       durShares γ id q E0 ∗ durPers γ id (S0.cutLag snap es k) E0 := by
@@ -645,7 +645,7 @@ theorem durPers_cutLag (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState)
       unfold RaftState.lagOf
       rw [HC, if_neg (by omega)]
       imodintro; iframe Hsh Hd0
-    have hklt : k < es.length := Hk.resolve_left hk0
+    have hklt : 0 < es.length := Nat.lt_of_lt_of_le (Nat.pos_of_ne_zero hk0) Hk
     obtain ⟨e0, L, rfl⟩ : ∃ e0 L, es = e0 :: L := by
       cases es with
       | nil => simp at hklt
@@ -766,7 +766,7 @@ is the state before the batch's (its terms at most its term) or a prefix of the 
 the batch's term), and the state before the batch's term is at most the batch's. -/
 theorem durPers_cutLag_term (γ : RaftNames) (id : w64) (S0 : RaftState) (E0 W : DurMaps)
     (T1 V1 c : w64) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
-    CutOk S0 snap es k → uint.Z S0.term ≤ uint.Z T1 →
+    CutOkLe S0 snap es k → uint.Z S0.term ≤ uint.Z T1 →
     ⊢ durPers (GF := GF) γ id S0 E0 -∗ durPers γ id (S0.next T1 V1 c snap es) W -∗
       ⌜uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
   intro Hcut HT
@@ -781,7 +781,7 @@ theorem durPers_cutLag_term (γ : RaftNames) (id : w64) (S0 : RaftState) (E0 W :
       · subst hk0
         have HC : S0.cutAt none es 0 = S0 := by simp [RaftState.cutAt]
         rw [HC]; ipureintro; omega
-      have hklt : k < es.length := Hk.resolve_left hk0
+      have hklt : 0 < es.length := Nat.lt_of_lt_of_le (Nat.pos_of_ne_zero hk0) Hk
       obtain ⟨e0, L, rfl⟩ : ∃ e0 L, es = e0 :: L := by
         cases es with
         | nil => simp at hklt
@@ -910,7 +910,7 @@ theorem raft_cut_coreLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
     (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
       ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
         R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
-    S' = S0.next T1 V1 c snap es → CutOk S0 snap es k →
+    S' = S0.next T1 V1 c snap es → CutOkLe S0 snap es k →
     ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗
       (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗ cutWitM γ id S0 snap es ={E}=∗
       R ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
@@ -985,7 +985,7 @@ theorem raft_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
     (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
     ↑(raftN γ) ⊆ E →
-    S' = S0.next T1 V1 c snap es → CutOk S0 snap es k →
+    S' = S0.next T1 V1 c snap es → CutOkLe S0 snap es k →
     ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
       cutWitM γ id S0 snap es ={E}=∗
@@ -1026,7 +1026,7 @@ theorem raft_crash_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : Raft
     (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
     ↑(raftN γ) ⊆ E →
-    S' = S0.next T1 V1 c snap es → CutOk S0 snap es k →
+    S' = S0.next T1 V1 c snap es → CutOkLe S0 snap es k →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
       cutWitM γ id S0 snap es ={E}=∗

@@ -44,7 +44,7 @@ not a position of the bootstrap log (whose witness, `witE`'s boot case, `cutWitM
 boot `Ready`'s lag cut needs `cutWit`'s boot case, `okL`'s third, the packet's "T2"). -/
 theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (l : List EntryM)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
-    CutOk D0 snap es k → (snap.isSome ∨ 0 < k) →
+    CutOkLe D0 snap es k → (snap.isSome ∨ 0 < k) →
     (∀ sn, snap = some sn → entryID.mk sn.Metadata'.Term' sn.Metadata'.Index' = b) →
     (snap = none → ∀ e0, es.head? = some e0 → e0 ∈ l) →
     (snap = none → ∀ e0, es.head? = some e0 → plogTermAt base0 γ.reBoot e0.Index' ≠ some e0.Term') →
@@ -89,9 +89,7 @@ theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (
     obtain ⟨e0, rest, rfl⟩ : ∃ e0 rest, es = e0 :: rest := by
       cases es with
       | nil =>
-        rcases Hk0 with h | h
-        · omega
-        · simp at h
+        simp at Hk0; omega
       | cons e0 rest => exact ⟨e0, rest, rfl⟩
     have Hn := Hc (by omega) e0 rfl
     have Hmem := H2 rfl e0 rfl
@@ -122,7 +120,7 @@ theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (
 bootstrap log (no position is the bootstrap log's: the batch's first entry is above the base). -/
 theorem lagWit_cutWitM (γ : RaftNames) (id : w64) (D : RaftState) (snap : Option SnapshotM)
     (es : List EntryM) (k : Nat) :
-    γ.reBoot = [] → CutOk D snap es k → (snap.isSome ∨ 0 < k) →
+    γ.reBoot = [] → CutOkLe D snap es k → (snap.isSome ∨ 0 < k) →
     ⊢ lagWit (GF := GF) γ id D snap es -∗ cutWitM γ id D snap es := by
   intro Hb Hcut Hk
   iintro #Hw

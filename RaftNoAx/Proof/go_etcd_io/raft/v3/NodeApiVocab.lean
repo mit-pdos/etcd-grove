@@ -281,13 +281,19 @@ def WritePt.le (wp wp' : WritePt) : Prop :=
 from `st` to `st'` (busy with its entries and snapshot's loan): the batch cut there
 (`RaftState.cutAt`: its snapshot, if written, and its first `k` entries, the term and vote
 `st`'s; 2026-11-30, S0: with `tv`, the `Ready`'s term and vote, `RaftState.cutAtTV`). At
-`WritePt.init`, `st.durable`. -/
+`WritePt.init`, `st.durable`. (2026-12-01, #66 tier 2, T3: T2 stage 3's `cutStateL` folded in) At a
+point that writes neither the term nor the vote of a `Ready` that changes one of them, and writes
+something of its batch (where `CutOkLag` cuts), the batch cut there as raft restarts it
+(`RaftState.cutLag`: the term raised to the cut log's last term, no vote, when that is above). -/
 def NodeDriverState.cutState (st st' : NodeDriverState) (wp : WritePt) : RaftState :=
   match st'.handling with
   | some (es, L) =>
     if wp.tv then
       st.durable.cutAtTV st'.hardState.Term' st'.hardState.Vote'
         (if wp.snap then L.map (·.snap) else none) es wp.k
+    else if ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
+        (wp.snap = true ∨ 0 < wp.k) then
+      st.durable.cutLag (if wp.snap then L.map (·.snap) else none) es wp.k
     else st.durable.cutAt (if wp.snap then L.map (·.snap) else none) es wp.k
   | none => st.durable
 
@@ -297,10 +303,13 @@ theorem NodeDriverState.cutState_init (st st' : NodeDriverState) :
   split <;> simp [RaftState.cutAt]
 
 theorem NodeDriverState.cutState_term (st st' : NodeDriverState) (wp : WritePt)
+    (Hkept : st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote)
     (Htv : wp.tv = false) : (st.cutState st' wp).term = st.durable.term := by
   unfold NodeDriverState.cutState
   split
-  · rw [Htv]; exact RaftState.cutAt_term _ _ _ _
+  · rw [Htv]
+    simp only [Bool.false_eq_true, ↓reduceIte, Hkept, not_true_eq_false, false_and]
+    exact RaftState.cutAt_term _ _ _ _
   · rfl
 
 /-- (#66 landing point A) **A write point the durable state may be cut at**: the `Ready` keeps
@@ -334,65 +343,34 @@ def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :
 /-- (2026-12-01, #66 tier 2, T2 stage 3) **A write point of a `Ready` that changes the term or the
 vote, its hard state not written** (#66's order, entries before the hard state, for every `Ready`):
 its snapshot written iff the `Ready` has one, something of the batch written (its snapshot or an
-entry), and the batch cut where `CutOk` allows. The durable state there is the cut with the term and
+entry), and the batch cut where `CutOk` allows (2026-12-01, T3: `CutOkLe`, all of the entries
+included: the write before the hard state's). The durable state there is the cut with the term and
 vote of the state before the batch, which raft's restart raises to the cut log's last term (no vote)
-when that is above it (`NodeDriverState.cutStateL`, `RaftState.cutLag`). The cut law
+when that is above it (`NodeDriverState.cutState`, `RaftState.cutLag`). The cut law
 `readyEnterAt_cutLag` moves the durable state there, live, and `readyEnterAt_crashCutLag` at a
 crash. -/
 def NodeDriverState.CutOkLag (st st' : NodeDriverState) (wp : WritePt) : Prop :=
   wp.tv = false ∧
   ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
   ∃ es L, st'.handling = some (es, L) ∧ wp.snap = L.isSome ∧ (L.isSome ∨ 0 < wp.k) ∧
-    CutOk st.durable (L.map (·.snap)) es wp.k
-
-/-- (2026-12-01, #66 tier 2, T2 stage 3) **The durable state at a write point, the lag cuts
-included**: at a point that writes neither the term nor the vote of a `Ready` that changes one of
-them, and writes something of its batch (where `CutOkLag` cuts), the batch cut there as raft restarts
-it (`RaftState.cutLag`); elsewhere `cutState` (`cutStateL_init`, `cutStateL_cutOkAt`). -/
-def NodeDriverState.cutStateL (st st' : NodeDriverState) (wp : WritePt) : RaftState :=
-  match st'.handling with
-  | some (es, L) =>
-    if wp.tv = false ∧
-        ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
-        (wp.snap = true ∨ 0 < wp.k) then
-      st.durable.cutLag (if wp.snap then L.map (·.snap) else none) es wp.k
-    else st.cutState st' wp
-  | none => st.cutState st' wp
-
-theorem NodeDriverState.cutStateL_init (st st' : NodeDriverState) :
-    st.cutStateL st' WritePt.init = st.durable := by
-  rw [← NodeDriverState.cutState_init st st']
-  unfold NodeDriverState.cutStateL
-  split
-  · rw [if_neg (by simp [WritePt.init])]
-  · rfl
-
-/-- At a point `CutOkAt` allows (a `Ready` that keeps the term and the vote), `cutState`. -/
-theorem NodeDriverState.cutStateL_cutOkAt (st st' : NodeDriverState) (wp : WritePt)
-    (h : st.CutOkAt st' wp) : st.cutStateL st' wp = st.cutState st' wp := by
-  obtain ⟨-, Ht, Hv, -⟩ := h
-  unfold NodeDriverState.cutStateL
-  split
-  · rw [if_neg (fun hc => hc.2.1 ⟨Ht, Hv⟩)]
-  · rfl
+    CutOkLe st.durable (L.map (·.snap)) es wp.k
 
 /-- At a point `CutOkLag` allows, the lag cut. -/
-theorem NodeDriverState.cutStateL_lag (st st' : NodeDriverState) (wp : WritePt) (es : List EntryM)
+theorem NodeDriverState.cutState_lag (st st' : NodeDriverState) (wp : WritePt) (es : List EntryM)
     (L : Option SnapLoan) (Hh : st'.handling = some (es, L)) (h : st.CutOkLag st' wp) :
-    st.cutStateL st' wp = st.durable.cutLag (L.map (·.snap)) es wp.k := by
+    st.cutState st' wp = st.durable.cutLag (L.map (·.snap)) es wp.k := by
   obtain ⟨Htv, Hn, es', L', Hh', Hsn, Hk, -⟩ := h
   rw [Hh] at Hh'
   cases Hh'
-  unfold NodeDriverState.cutStateL
+  unfold NodeDriverState.cutState
   rw [Hh]
-  have Hc : wp.tv = false ∧
-      ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
+  have Hc : ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
       (wp.snap = true ∨ 0 < wp.k) := by
-    refine ⟨Htv, Hn, ?_⟩
+    refine ⟨Hn, ?_⟩
     cases L with
     | none => right; simpa using Hk
     | some _ => left; simpa using Hsn
-  simp only [Hc, not_false_eq_true, and_self, ↓reduceIte]
+  simp only [Htv, Bool.false_eq_true, ↓reduceIte, Hc, not_false_eq_true, and_self]
   cases L with
   | none => cases wp.snap <;> rfl
   | some _ => simp only [Option.isSome_some] at Hsn; simp [Hsn]
