@@ -919,7 +919,10 @@ def readyCut (γ : NodeNames) (rd : Ready) (d ce es : List EntryM) (ms : List QM
     ⌜ReadyFacts x.1 p p' d ce es L⌝ ∗
     -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the recorded durable state (`PhsOk`'s
     -- `DurTVLe`): what a write point with the batch's term and vote written needs
-    ⌜DurTVLe x.1 p'.Term' p'.Vote'⌝)
+    ⌜DurTVLe x.1 p'.Term' p'.Vote'⌝ ∗
+    -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against the recorded durable state
+    -- (`lagWit`, the hand-out's), for the node API's lag cut laws
+    lagWit γ.raft γ.id x.1 (L.map (·.snap)) es)
 
 /-- A `Ready` on `readyc` (see the file header): `run`'s half of `dlv` at `d`, the other half
 of its record, and the data. (D22 S-d4, 2026-10-21) The record has the `Ready`'s snapshot, if any

@@ -117,6 +117,35 @@ theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (
       · iright; iexact H
     ipureintro; trivial
 
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **The lag cut's witness from the `Ready`'s** (`lagWit`, the
+`RawNode`'s hand-out): `cutWitV_cut`, H1 and H2 from the hand-out, H0 from a cluster without a
+bootstrap log (no position is the bootstrap log's: the batch's first entry is above the base). -/
+theorem lagWit_cutWitM (γ : RaftNames) (id : w64) (D : RaftState) (snap : Option SnapshotM)
+    (es : List EntryM) (k : Nat) :
+    γ.reBoot = [] → CutOk D snap es k → (snap.isSome ∨ 0 < k) →
+    ⊢ lagWit (GF := GF) γ id D snap es -∗ cutWitM γ id D snap es := by
+  intro Hb Hcut Hk
+  iintro #Hw
+  iunfold lagWit at Hw
+  icases Hw with ⟨%b, %l, #Hw, %H⟩
+  obtain ⟨H1, H2⟩ := H
+  iapply cutWitV_cut γ id D b l snap es k Hcut Hk H1 H2 ?_ $$ Hw
+  intro Hs e0 he0 h
+  subst Hs
+  have Hk0 : k ≠ 0 := by
+    rcases Hk with h' | h'
+    · exact absurd h' (by simp)
+    · omega
+  have Hc := Hcut.2
+  simp only at Hc
+  have Hx := (Hc Hk0 e0 he0).1
+  have := uint_Z_nonneg D.base.index'
+  rw [Hb] at h
+  unfold plogTermAt at h
+  rw [base0_index] at h
+  rw [if_neg (by omega), if_neg (by omega)] at h
+  simp at h
+
 end laws
 
 end EtcdGrove

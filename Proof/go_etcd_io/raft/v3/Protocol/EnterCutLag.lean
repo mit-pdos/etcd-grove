@@ -32,20 +32,6 @@ open Iris Iris.BI go_etcd_io.raft.v3
 section cutLag
 variable [GooseExts]
 
-/-- The restart's raise of a cut state `C` of `S0` (`C`'s term and vote `S0`'s): when its log's
-last term is above `S0`'s term, that term, and no vote (raft's `newRaft`, step 1). -/
-def RaftState.lagOf (S0 C : RaftState) : RaftState :=
-  if uint.Z S0.term < uint.Z (plogLast C.base C.ents).term' then
-    { C with term := (plogLast C.base C.ents).term', vote := W64 0 }
-  else C
-
-/-- (2026-11-30, #66 tier 2) **A batch cut part way, its hard state not written, as raft restarts
-it**: the cut (`RaftState.cutAt`), its term raised to its log's last term (no vote) if that is
-above `S0`'s term. -/
-def RaftState.cutLag (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
-    RaftState :=
-  S.lagOf (S.cutAt snap es k)
-
 /-- A batch's first new position: its snapshot's id, else its first entry's. -/
 def firstNew (snap : Option SnapshotM) (es : List EntryM) : Option entryID :=
   match snap with
@@ -756,6 +742,78 @@ theorem durPers_cutLag (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState)
     isplitr; · ipureintro; exact Int.le_refl _
     iexact HcX
 
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **A prefix of a durable state's entries ends at a term at
+most its term** (`durPers`' terms bound, through the full log). -/
+theorem durPers_prefix_lastTerm (γ : RaftNames) (id : w64) (S : RaftState) (W : DurMaps)
+    (esH : List EntryM) : esH <+: S.ents →
+    durPers (GF := GF) γ id S W ⊢ ⌜uint.Z (plogLast S.base esH).term' ≤ uint.Z S.term⌝ := by
+  intro Hpre
+  unfold durPers
+  iintro ⟨%kd, %fp, %Hp, -⟩
+  ipureintro
+  obtain ⟨-, -, -, -, Hfull, Hwf, Hterms, -, -⟩ := Hp
+  have HwfH : PlogWf S.base esH := PlogWf_prefix _ _ _ Hpre Hwf
+  have HwFH : PlogWf base0 (fp ++ esH) := full_wf _ _ _ Hfull HwfH
+  have HpreF : fp ++ esH <+: fp ++ S.ents := (List.prefix_append_right_inj fp).mpr Hpre
+  have H := plogTermAt_last base0 (fp ++ esH) HwFH
+  rw [full_last _ _ _ Hfull] at H
+  have Hs : (plogTermAt base0 (fp ++ esH) (plogLast S.base esH).index').isSome := by rw [H]; rfl
+  exact Hterms _ _ ((plogTermAt_prefix _ _ _ _ HpreF Hs).trans H)
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **A lag cut's term is at most the batch's**: the cut log
+is the state before the batch's (its terms at most its term) or a prefix of the batch's (at most
+the batch's term), and the state before the batch's term is at most the batch's. -/
+theorem durPers_cutLag_term (γ : RaftNames) (id : w64) (S0 : RaftState) (E0 W : DurMaps)
+    (T1 V1 c : w64) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    CutOk S0 snap es k → uint.Z S0.term ≤ uint.Z T1 →
+    ⊢ durPers (GF := GF) γ id S0 E0 -∗ durPers γ id (S0.next T1 V1 c snap es) W -∗
+      ⌜uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
+  intro Hcut HT
+  iintro #Hd0 #Hd'
+  ihave %HlT := durPers_lastTerm γ id S0 E0 $$ Hd0
+  ihave %Hc : ⌜uint.Z (plogLast (S0.cutAt snap es k).base (S0.cutAt snap es k).ents).term' ≤
+      uint.Z T1⌝ $$ []
+  · obtain ⟨Hk, Hsn⟩ := Hcut
+    cases snap with
+    | none =>
+      by_cases hk0 : k = 0
+      · subst hk0
+        have HC : S0.cutAt none es 0 = S0 := by simp [RaftState.cutAt]
+        rw [HC]; ipureintro; omega
+      have hklt : k < es.length := Hk.resolve_left hk0
+      obtain ⟨e0, L, rfl⟩ : ∃ e0 L, es = e0 :: L := by
+        cases es with
+        | nil => simp at hklt
+        | cons e0 L => exact ⟨e0, L, rfl⟩
+      obtain ⟨Hx0, -, -⟩ := Hsn hk0 e0 rfl
+      have Htk : (e0 :: L).take k = e0 :: L.take (k - 1) := by
+        cases k with
+        | zero => exact absurd rfl hk0
+        | succ k => rfl
+      have Hb : (S0.cutAt none (e0 :: L) k).base = (S0.next T1 V1 c none (e0 :: L)).base := by
+        simp only [RaftState.cutAt, hk0, ↓reduceIte, RaftState.next]
+      have He : (S0.cutAt none (e0 :: L) k).ents <+: (S0.next T1 V1 c none (e0 :: L)).ents := by
+        simp only [RaftState.cutAt, hk0, ↓reduceIte, RaftState.next, Htk,
+          appendEnts_cons_above _ _ _ _ Hx0]
+        exact (List.prefix_append_right_inj _).mpr
+          (List.cons_prefix_cons.mpr ⟨rfl, List.take_prefix _ _⟩)
+      rw [Hb]
+      have H := durPers_prefix_lastTerm (GF := GF) γ id (S0.next T1 V1 c none (e0 :: L)) W
+        (S0.cutAt none (e0 :: L) k).ents He
+      icases H $$ Hd' with %H
+      ipureintro; exact H
+    | some sn =>
+      have H := durPers_prefix_lastTerm (GF := GF) γ id (S0.next T1 V1 c (some sn) es) W
+        (appendEnts (entryID.mk sn.Metadata'.Term' sn.Metadata'.Index') [] (es.take k))
+        (appendEnts_nil_take_prefix _ _ _)
+      icases H $$ Hd' with %H
+      ipureintro; exact H
+  ipureintro
+  unfold RaftState.cutLag RaftState.lagOf
+  split
+  · exact Hc
+  · rw [RaftState.cutAt_term]; exact HT
+
 end cutLagI
 
 section cutLagLaws
@@ -855,7 +913,8 @@ theorem raft_cut_coreLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
     ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗
       (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗ cutWitM γ id S0 snap es ={E}=∗
       R ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
-        durPers γ id S0 E0 := by
+        durPers γ id S0 E0 ∗
+        ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
   intro HS' Hcut
   subst HS'
   iintro HR Hdur Hpend #Hhd Hbase #Hwit
@@ -891,6 +950,12 @@ theorem raft_cut_coreLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
   ihave #Hbo2 := Hbo
   iunfold batchOk at Hbo2
   icases Hbo2 with ⟨%π, -, -, #Hdp'⟩
+  -- (2026-12-01, T2 stage 3) the lag cut's term, at most the batch's
+  ihave %Htm : ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ $$ []
+  · by_cases hT : uint.Z S0.term ≤ uint.Z T1
+    · icases durPers_cutLag_term γ id S0 E0 W T1 V1 c snap es k Hcut hT $$ Hd0 Hdp' with %H
+      ipureintro; exact fun _ => H
+    · ipureintro; intro h; exact absurd h hT
   icases cutWitM_cutWit γ id (1 : Qp).half S0 E0 snap es $$ Hsh0 Hd0 Hwit with ⟨Hsh0, #Hwit'⟩
   imod durPers_cutLag (E \ ↑(slotN γ id)) γ id S0 E0 W (1 : Qp).half T1 V1 c snap es k HlE Hcut
     $$ Hsh0 Hd0 Hdp' Hfr0 Hwit' with ⟨Hsh0, #Hdc⟩
@@ -905,10 +970,12 @@ theorem raft_cut_coreLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
   iframe HR Hd0
   isplitl [Hsh1]
   · iexists E0; iframe Hsh1 Hdc Hsinv
-  unfold pendBatchAtE
-  iexists γs; iframe Hpf
-  iframe Hbo
-  ipureintro; exact Hγs
+  isplitl [Hpf]
+  · unfold pendBatchAtE
+    iexists γs; iframe Hpf
+    iframe Hbo
+    ipureintro; exact Hγs
+  ipureintro; exact Htm
 
 variable [CrashGS GF] in
 /-- (2026-11-30, #66 tier 2, T2) **Moving the durable half to a lag cut of the queue's head, live**
@@ -922,7 +989,8 @@ theorem raft_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
       cutWitM γ id S0 snap es ={E}=∗
       notCrashed ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g ∗
-        pendBatchAtE γ id g n S' W E0 ∗ durPers γ id S0 E0 := by
+        pendBatchAtE γ id g n S' W E0 ∗ durPers γ id S0 E0 ∗
+        ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
   intro HE HS' Hcut
   have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
@@ -942,10 +1010,11 @@ theorem raft_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
         imodintro
         iframe Hnc Hlive Hg0
         ipureintro; exact Hgg) HS' Hcut
-    $$ [Hnc Hlive] Hdur Hpend Hhd Hb Hwit with ⟨⟨Hnc, Hlive⟩, Hdur, Hpend, #Hd0⟩
+    $$ [Hnc Hlive] Hdur Hpend Hhd Hb Hwit with ⟨⟨Hnc, Hlive⟩, Hdur, Hpend, #Hd0, %Htm⟩
   · iframe Hnc Hlive
   imodintro
   iframe Hnc Hdur Hlive Hpend Hd0
+  ipureintro; exact Htm
 
 variable [CrashGS GF] in
 /-- (2026-11-30, #66 tier 2, T2) **Moving the durable half to a lag cut of the queue's head at a
@@ -960,7 +1029,8 @@ theorem raft_crash_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : Raft
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
       cutWitM γ id S0 snap es ={E}=∗
-      raftCrashTok γ id x ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g := by
+      raftCrashTok γ id x ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g ∗
+        ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
   intro HE HS' Hcut
   have HC : (↑(crashN γ id x) : CoPset) ⊆ E :=
     fun p hp => HE p (crashNs_raftN γ id p (crashN_sub γ id x p hp))
@@ -1009,7 +1079,7 @@ theorem raft_crash_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : Raft
         isplitl [Hl]
         · iexists γs'; iframe Hl; ipureintro; exact Hγs'
         ipureintro; exact Hgg) HS' Hcut
-    $$ Hl1 Hdur Hpend Hhd Hb Hwit with ⟨Hl1, Hdur, -, -⟩
+    $$ Hl1 Hdur Hpend Hhd Hb Hwit with ⟨Hl1, Hdur, -, -, %Htm⟩
   imod Hclose $$ [Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq] with -
   · inext; ileft
     iunfold crashLeft
@@ -1023,6 +1093,7 @@ theorem raft_crash_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : Raft
     isplitr; · iexact Hinv
     ipureintro; exact Hnz
   iframe Hgi Hgv
+  ipureintro; exact Htm
 
 end cutLagLaws
 

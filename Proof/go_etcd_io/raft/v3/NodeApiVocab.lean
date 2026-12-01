@@ -330,6 +330,72 @@ def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :
     (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
     CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k
 
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **A write point of a `Ready` that changes the term or the
+vote, its hard state not written** (#66's order, entries before the hard state, for every `Ready`):
+its snapshot written iff the `Ready` has one, something of the batch written (its snapshot or an
+entry), and the batch cut where `CutOk` allows. The durable state there is the cut with the term and
+vote of the state before the batch, which raft's restart raises to the cut log's last term (no vote)
+when that is above it (`NodeDriverState.cutStateL`, `RaftState.cutLag`). The cut law
+`readyEnterAt_cutLag` moves the durable state there, live, and `readyEnterAt_crashCutLag` at a
+crash. -/
+def NodeDriverState.CutOkLag (st st' : NodeDriverState) (wp : WritePt) : Prop :=
+  wp.tv = false ∧
+  ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
+  ∃ es L, st'.handling = some (es, L) ∧ wp.snap = L.isSome ∧ (L.isSome ∨ 0 < wp.k) ∧
+    CutOk st.durable (L.map (·.snap)) es wp.k
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **The durable state at a write point, the lag cuts
+included**: at a point that writes neither the term nor the vote of a `Ready` that changes one of
+them, and writes something of its batch (where `CutOkLag` cuts), the batch cut there as raft restarts
+it (`RaftState.cutLag`); elsewhere `cutState` (`cutStateL_init`, `cutStateL_cutOkAt`). -/
+def NodeDriverState.cutStateL (st st' : NodeDriverState) (wp : WritePt) : RaftState :=
+  match st'.handling with
+  | some (es, L) =>
+    if wp.tv = false ∧
+        ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
+        (wp.snap = true ∨ 0 < wp.k) then
+      st.durable.cutLag (if wp.snap then L.map (·.snap) else none) es wp.k
+    else st.cutState st' wp
+  | none => st.cutState st' wp
+
+theorem NodeDriverState.cutStateL_init (st st' : NodeDriverState) :
+    st.cutStateL st' WritePt.init = st.durable := by
+  rw [← NodeDriverState.cutState_init st st']
+  unfold NodeDriverState.cutStateL
+  split
+  · rw [if_neg (by simp [WritePt.init])]
+  · rfl
+
+/-- At a point `CutOkAt` allows (a `Ready` that keeps the term and the vote), `cutState`. -/
+theorem NodeDriverState.cutStateL_cutOkAt (st st' : NodeDriverState) (wp : WritePt)
+    (h : st.CutOkAt st' wp) : st.cutStateL st' wp = st.cutState st' wp := by
+  obtain ⟨-, Ht, Hv, -⟩ := h
+  unfold NodeDriverState.cutStateL
+  split
+  · rw [if_neg (fun hc => hc.2.1 ⟨Ht, Hv⟩)]
+  · rfl
+
+/-- At a point `CutOkLag` allows, the lag cut. -/
+theorem NodeDriverState.cutStateL_lag (st st' : NodeDriverState) (wp : WritePt) (es : List EntryM)
+    (L : Option SnapLoan) (Hh : st'.handling = some (es, L)) (h : st.CutOkLag st' wp) :
+    st.cutStateL st' wp = st.durable.cutLag (L.map (·.snap)) es wp.k := by
+  obtain ⟨Htv, Hn, es', L', Hh', Hsn, Hk, -⟩ := h
+  rw [Hh] at Hh'
+  cases Hh'
+  unfold NodeDriverState.cutStateL
+  rw [Hh]
+  have Hc : wp.tv = false ∧
+      ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
+      (wp.snap = true ∨ 0 < wp.k) := by
+    refine ⟨Htv, Hn, ?_⟩
+    cases L with
+    | none => right; simpa using Hk
+    | some _ => left; simpa using Hsn
+  simp only [Hc, not_false_eq_true, and_self, ↓reduceIte]
+  cases L with
+  | none => cases wp.snap <;> rfl
+  | some _ => simp only [Option.isSome_some] at Hsn; simp [Hsn]
+
 /-- (2026-11-01, durability stage II (m); kvdurable's G4, G7–G10, G14, G17) **What a `Ready` is
 past, and within**, at the loop's state `st`, by its snapshot's loan: the commit index does not move
 back, and is within the durable log after the batch; a snapshot is past the hard state's commit

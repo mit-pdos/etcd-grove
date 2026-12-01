@@ -118,7 +118,7 @@ theorem RawNode.Ready.traced
   iintro Hnc
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
-    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml, #Hmss, #Hsrcs, -, -, %Hdtv⟩
+    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml, #Hmss, #Hsrcs, -, -, %Hdtv, -⟩
   imodintro
   iframe Hnc
   ihave Hsc0 := rnScopeAt_none (GF := GF) (γ := γ) (id := id) { rs with bw := W } s
