@@ -593,7 +593,7 @@ each module on the VM). All in `SwiftPaxos/{Spec,Proof}/github_com/imdea_softwar
   `replicaAddrs_shape`, `replicaRpcAddrs_get` (for `replicaAddrs_eq`/`replicaRpcAddrs_eq`),
   `replicaAddrs_hostPort` (`addrPort_replica`), `masterAddr_hostPort` (`masterAddr_port`),
   `replica_addr_split` (`addr_split`, same statement), `wildOf_eq` (`replica.wildOf a = wildOfAddr a`),
-  `masterLis_alone`, `replicaLis_alone`, and `*_ok`, `length_*`, `nReplicas_bounds`, `nClients_bounds`.
+  `masterLis_alone`, `replicaLis_alone`, `swAddrs_ok`, and the other `*_ok`, `length_*`, `nReplicas_bounds`, `nClients_bounds`.
 - **Specs and proofs** (`Spec/…/<fn>.lean`, `Proof/…/<fn>.lean`; callee specs as hypotheses):
   `AddrOk`, `decimal` (vsrnet's, copied: the Go is byte for byte the same), `host` (any string:
   `RET #(hostOf a)`), `port` (`addrOk a →` `RET #(W64 (portNat a))`), `RPCAddr` (`addrOk a →`
@@ -613,7 +613,7 @@ with the literal facts each decides:
 | file | uses | literal facts to replace |
 |---|---|---|
 | `Proof/.../swiftnet/Addrs.lean` | the literal lists | delete; import `SwCfg` in its place (`Spec/.../swiftnet/Base.lean`) |
-| `Proof/.../swiftnet/Start.lean` | `swStartAddrs_lit`, `swAddrs_nodup`/`_ok` (`decide`), `replicaLis_ok`, `replicaRpcAddrs_ok`, `masterLis` (`":7001"`), `swLas_disj` (`decide` on `lisAcceptsB`), the clients' `clientNodeAddrs` | `WF.nodup`/`ok` (`swAddrs` ⊆ `allAddrs`, a sublist), `masterLis_alone`/`replicaLis_alone`, `wildPort_any`/`_zero` for `listenOk`; `masterLis` is `SwCfg.masterLis` |
+| `Proof/.../swiftnet/Start.lean` | `swStartAddrs_lit`, `swAddrs_nodup`/`_ok` (`decide`), `replicaLis_ok`, `replicaRpcAddrs_ok`, `masterLis` (`":7001"`), `swLas_disj` (`decide` on `lisAcceptsB`), the clients' `clientNodeAddrs` | `swAddrs_ok` (`SwCfg.lean`); `swAddrs.Nodup` from `WF.nodup` (`swAddrs` is a permutation of a sublist of `allAddrs`: not proved yet), `masterLis_alone`/`replicaLis_alone`, `wildPort_any`/`_zero` for `listenOk`; `masterLis` is `SwCfg.masterLis` |
 | `Spec/.../swiftnet/Interface.lean` | `confAddrs`, `clientConfAddrs`, `clientStartAddrs`, `replicaAddrs.idxOf?`, `replicaRpcAddrs`, `plainAddrs`, `replicaLis`, `rpcLis`, `orchAddr`, `clientNodeAddrs`, `lisAcceptsB ":7001"` | `":7001"` → `masterLis`; `orchAddr`/`clientNodeAddrs` gone (the orchestrator and client machines own no such address now) |
 | `Spec/.../swiftnet/Base.lean` | `replicaAddrs` (`memIs`, `nodeOf`) | none (instance only) |
 | `Proof/.../swiftnet/Laws.lean` | `replicaAddrs` | none |

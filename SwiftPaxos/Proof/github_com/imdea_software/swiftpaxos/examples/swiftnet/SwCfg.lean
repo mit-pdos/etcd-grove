@@ -110,6 +110,34 @@ theorem replicaRpcAddrs_ok : ∀ a ∈ replicaRpcAddrs, Net.addrOk a = true :=
 theorem clientAddrs_ok : ∀ a ∈ clientAddrs, Net.addrOk a = true :=
   fun a h => addrs_ok a (SwCfg.cfgD.addrs_sub _ (SwCfg.cfgD.serveAddrs_sub a h))
 
+theorem clientConfAddrs_ok : ∀ a ∈ clientConfAddrs, Net.addrOk a = true := by
+  intro a h
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 h
+  exact addrs_ok _ (SwCfg.cfgD.addrs_sub _ (SwCfg.cfgD.mem_addrs_client hc).2.1)
+
+theorem clientStartAddrs_ok : ∀ a ∈ clientStartAddrs, Net.addrOk a = true := by
+  intro a h
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 h
+  exact addrs_ok _ (SwCfg.cfgD.addrs_sub _ (SwCfg.cfgD.mem_addrs_client hc).2.2)
+
+theorem confAddrs_ok : ∀ a ∈ confAddrs, Net.addrOk a = true := by
+  intro a h
+  rcases List.mem_cons.1 h with rfl | h
+  · exact addrs_ok _ (SwCfg.cfgD.addrs_sub _ SwCfg.cfgD.mem_addrs_masterConf)
+  · obtain ⟨s, hs, rfl⟩ := List.mem_map.1 h
+    exact addrs_ok _ (SwCfg.cfgD.addrs_sub _ (SwCfg.cfgD.mem_addrs_replica hs).2)
+
+/-- Every exact address of the start is valid (`Start.lean`'s `swAddrs_ok`, for every deployment). -/
+theorem swAddrs_ok : ∀ a ∈ swAddrs, Net.addrOk a = true := by
+  intro a h
+  simp only [swAddrs, swStartAddrs, plainAddrs, List.mem_append] at h
+  rcases h with (((h | h) | h) | h) | h
+  · exact clientConfAddrs_ok a h
+  · exact clientStartAddrs_ok a h
+  · exact confAddrs_ok a h
+  · exact replicaRpcAddrs_ok a h
+  · exact clientAddrs_ok a h
+
 theorem length_replicaAddrs : replicaAddrs.length = nReplicas := SwCfg.cfgD.length_replicaAddrs
 
 theorem length_replicaRpcAddrs : replicaRpcAddrs.length = nReplicas := SwCfg.cfgD.length_rpcAddrs
