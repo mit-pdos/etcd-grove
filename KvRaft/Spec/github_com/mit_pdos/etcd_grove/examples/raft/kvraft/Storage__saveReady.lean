@@ -4,8 +4,9 @@
 `Ready` applied to the storage and its image, holding `M` -- its snapshot `sv` (at `sp`) if `snap`
 (`Storage.ApplySnapshot`), its hard state `h` (at `hsp`) if `changed` (`Storage.SetHardState`), its
 entries `es` from index `k` (`Storage.Append`) -- and the contents of the file to write for it, in order,
-as `ReadyImgs` lists them (none if not `write`; `splitPre`'s, then the image after the `Ready`,
-`saveAfter`; 2026-12-01, #66 T3a: until then `splitPre`'s only if `split`), each owned as bytes. As
+as `ReadyImgs` lists them (none if not `write`; `splitPre`'s -- the snapshot alone, then one image per
+entry, with the hard state before the `Ready` -- then the image after the `Ready`, `saveAfter`;
+2026-12-01, #66 T3: the sequential driver), each owned as bytes. As
 the `Storage` calls' specs, stated over any triples of the `MemoryStorage`'s `ApplySnapshot` (from `R0` to `R1`) and `Append` (from `R1`, or `R0` without a
 snapshot, to `R2`) that give back the snapshot and the entries; with the image changes' premises (the
 snapshot not refused, the entries within the log plus one, after a snapshot from its index plus one).

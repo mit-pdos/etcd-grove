@@ -1428,3 +1428,30 @@ its term), proved in each log-writing branch. Not attempted; the term-changing l
 the sequential driver, expected) and `SplitPlan`'s two `CutOkAt`/`CutOkLag` constructions (the new shapes: drop
 `CutOkLe.cutOk Hc …` for the range, add `wp.k ≤ len` and `.inr Hc`), for the kvraft redo. `etc/tcb-report.py --check`
 cannot run while KvRaft does not build (it requires every root module built); no axiom or `sorry` was added (diff).
+
+### T3 kvraft proof over the sequential driver (2026-12-01, helper v)
+
+Branch `kvraft-noatomic-t3-v/2026-12-01` (on the lead's `5c6470ee9f`). `kvraft_robust`/`kvraft_udp_robust` and their
+`TopLevelDefs` unchanged; no axiom, trusted code or new `sorry`; raft (main tree and copies) untouched.
+
+**The plan, with no log check.** Every image of the sequential driver is a write point raft's laws take as they are:
+the snapshot's image is the cut `⟨true, 0, false⟩` (`CutOkAt` by `k = 0`, `CutOkLag` by `L.isSome`); entry image `c`
+(`1 ≤ c ≤ len`) the cut `⟨b, c, false⟩`, except, for a `Ready` that keeps the term and the vote, the last one (`c =
+len`, all the entries with the old hard state), which enters the batch (`readyEnterAt_live`: the commit lags), the
+image after the `Ready` then moving nothing; for a `Ready` that changes the term or the vote every image before the
+last is a lag cut (`CutOkLag`, `k ≤ len`), the image after it the enter. `cut_holds` no longer takes `CutOkLe`; the
+entry images' contents (`cut_none_ok`) take the entries past the image's log start from raft's facts (`G17`, as the
+image after the `Ready` did), not from `entsSplit`.
+
+**Changed (internal).**
+- `SplitDefs`: `entImgs B k es` (one image per entry), `splitPre M so k es` (the snapshot's image if any, then
+  `entImgs` on it; no `ch`, no cuts), `ReadyImgs` without `∃ cs`; `imgHoldsAt`, `SnapSplitP`, `EntsSplitP`,
+  `ChunkCuts`, `snapSplitB`, `chunkBase`, `chunksB`, `write3B` deleted.
+- `SplitPlan`: `plan_cuts` (cuts one entry further each), `plan_ents` (the entry images, then the image after the
+  `Ready`), `split_plan_none`/`split_plan_snap` over them, `mem_splitPre`; `imgHoldsAt_iff`, `cutOk_snap`, `cutOk_ents`,
+  `CutOkLe.cutOk`, `plan_tail`, `plan_tail_cut`, `plan_chunks`, `cutState_none`/`_some`, `saveAfter_hs_old` deleted.
+- Specs: `splitImages(before, snap, ents, changed, st)` (no `after` image: returns `splitPre M so k es`),
+  `Storage.saveReady` (text only); `entsSplit`, `snapSplit`, `holds` (spec and proof) deleted. Proofs: `splitImages`
+  (the `for range` over the entries, `m` a copy of `base`), `Storage.saveReady`, `Replica.run` (the two plan calls).
+- Links regenerated (`etc/gen-link.py --kvraft`, `--kvraft-udp`: 157 to 154 results); `etc/copy-part.py --part KvRaft
+  --check` clean.

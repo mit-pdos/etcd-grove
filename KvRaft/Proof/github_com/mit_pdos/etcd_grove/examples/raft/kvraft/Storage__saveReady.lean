@@ -1,8 +1,8 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/Storage__saveReady.lean`. Lean-first (no
 Rocq counterpart): the image copied (`before`, `ownImage_to_pt`), the `Ready` applied through the
-`Storage` calls' specs, then `splitImages` (of every `Ready`, 2026-12-01) on the copy and the image
-after, and the image after encoded.
+`Storage` calls' specs, then `splitImages` (of every `Ready`, 2026-12-01) on the copy, and the image
+after encoded.
 -/
 module
 
@@ -112,7 +112,7 @@ theorem Storage.saveReady.wp_proof
     · ipureintro; simp [ReadyImgs]
     iapply Hfin $$ Hsv HR2
   try wp_auto
-  -- the split images (2026-12-01, #66 T3a: of every `Ready`)
+  -- the images before the hard state (2026-12-01, #66 T3: the snapshot, then one per entry)
   wp_join iprop(rs_ptr ↦ (if snap then sp else null) ∗ sn_ptr ↦ sp) with [rs sn]
   iintro ⟨rs, sn⟩
   wp_auto
@@ -124,13 +124,13 @@ theorem Storage.saveReady.wp_proof
       · ipureintro; trivial
       iintro -; iempintro
     · simp only [↓reduceIte, snapOpt]; iframe; iintro H; iexact H
-  wp_apply wp_splitImages before_ptr ip M A _ dq (if snap then some sv else none) sl k es ch sts eood
+  wp_apply wp_splitImages before_ptr M _ dq (if snap then some sv else none) sl k es ch sts eood
       (fun sv' h => by cases snap <;> simp at h; subst h; exact Hns rfl)
       Hidx
       (fun h => by cases snap <;> simp at h; simpa [snapImg] using Hk)
       (fun sv' h hne => by cases snap <;> simp at h; subst h; exact Hks rfl hne)
       Hb (fun sv' h => by cases snap <;> simp at h; subst h; exact Hbs rfl)
-    $$ [$Hpkg $Hbf $HM $Hso $Hes $Hstats $Heood] as %isl ⟨%bl, %cs, Hil, Hilc, Hbig, %Hcs, -, HM, Hso, -⟩
+    $$ [$Hpkg $Hbf $Hso $Hes $Hstats $Heood] as %isl ⟨%bl, Hil, Hilc, Hbig, -, Hso, -⟩
   ihave Hsv := Hsvb $$ Hso
   try wp_auto
   wp_apply wp_encode s ip A $$ [$Hpkg $Himg $HM] as %b ⟨Hb, -, HM⟩
@@ -143,13 +143,13 @@ theorem Storage.saveReady.wp_proof
   wp_apply wp_slice_append isl bl _ [b] (DFrac.own 1) $$ [$Hil $Hilc $Hl] as %isl' ⟨Hil, -, -⟩
   try wp_auto
   iapply HΦ
-  iexists bl ++ [b], splitPre M (if snap then some sv else none) ch A k es cs ++ [A]
+  iexists bl ++ [b], splitPre M (if snap then some sv else none) k es ++ [A]
   iframe Hil HM Hmeta Hes
   isplitl [Hbig Hb]
   · iapply BigSepL2.bigSepL2_snoc.2
     iframe
   isplitr
-  · ipureintro; simp only [ReadyImgs, ↓reduceIte]; exact ⟨cs, Hcs, by rw [HA']⟩
+  · ipureintro; simp only [ReadyImgs, ↓reduceIte]; rw [HA']
   iapply Hfin $$ Hsv HR2
 
 end proof

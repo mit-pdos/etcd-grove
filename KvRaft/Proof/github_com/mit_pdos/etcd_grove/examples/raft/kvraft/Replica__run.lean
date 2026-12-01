@@ -32,7 +32,7 @@ state's commit index, the image's: `img_snap_fresh_hs`). (G23: `MemoryStorage.Ap
 `memSnapLb γs 0` is `isReplicaR`'s `#HsnLb`.)
 
 `run`'s write (2026-11-29, #66): after the `Ready`'s hard-state, `write` and `first` decisions (2026-12-01,
-#66 T3a: no `split`, every `Ready` split), one hold of `dmu`: the batch entered at once if commit-only (`kd_enter_now`), `saveReady`
+#66 T3: the sequential driver, every `Ready` as its snapshot, one image per entry, then its hard state), one hold of `dmu`: the batch entered at once if commit-only (`kd_enter_now`), `saveReady`
 (its images, `ReadyImgs`, planned by `plan_none`/`plan_snap`: each a cut or the enter or no move,
 `PlanFrom`), the images written in order (`wp_kd_write`, three credits each), then `dmu` closed at the
 image after the `Ready` with the driver's new hard state (`KdImgC`). Then the snapshot installed, the
@@ -658,15 +658,15 @@ theorem Replica.run.wp_proof
       have Hplan : PlanFrom st0 st0' w0 Is := by
         refine plan_none st0 st0' M ch h k es wb Is w0 HRI Hw0
           (by rw [HAd]; exact HAok) ?_
-        intro _ cs Hcs
+        intro _
         rw [HAd]
         have Hi3 : imgSetHardState AI M.hs = imgAppend M k es := by
           rw [HsA, imgSetHardState_imgAppend]
           congr 1
-        refine split_plan_none st0 st0' M AI ch k es cs Hh0'
+        refine split_plan_none st0 st0' M AI k es Hh0'
           (by rw [Hd0]; exact HSM) HMok h1 G20 (fun _ => h2) (by rw [Hd0]; exact G9')
-          (fun hne => by have := G17' hne; omega) Hcs HAok Hi3 ?_
-        intro _ Hkept
+          (fun hne => by have := G17' hne; omega) (fun hne => by have := G17' hne; omega) HAok Hi3 ?_
+        intro Hkept
         have Htv : (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
           rw [Hhs0', Hd0] at Hkept; exact Hkept
         have H3 := img_next_ok M S M.hs (phsNext hd h).Term' (phsNext hd h).Vote'
@@ -1506,14 +1506,13 @@ theorem Replica.run.wp_proof
       have HAhs : AI.hs = h := by rw [HsA, imgAppend_hs]; rfl
       have Hplan : PlanFrom st0 st0' (KdWst.at WritePt.init) Is := by
         refine plan_snap st0 st0' M lo.snap _ h _ es Is HRI ?_
-        intro cs Hcs
         rw [HAd]
         have Hi3 : imgSetHardState AI M.hs =
             imgAppend (imgApplySnapshot M lo.snap) (uint.nat lo.snap.Metadata'.Index' + 1) es := by
           rw [HsA, imgSetHardState_imgAppend]; rfl
-        refine split_plan_snap st0 st0' M AI _ lo es cs Hh0'
-          (by rw [Hd0]; exact HSM) Hsw Hpos H61 h1 G20 h2 (by omega) Hcs HAok Hi3 ?_
-        intro _ Hkept
+        refine split_plan_snap st0 st0' M AI lo es Hh0'
+          (by rw [Hd0]; exact HSM) Hsw Hpos H61 h1 G20 h2 (by omega) HAok Hi3 ?_
+        intro Hkept
         have Htv : h.Term' = S.term ∧ h.Vote' = S.vote := by
           rw [Hhs0', Hd0, Hph1] at Hkept; exact Hkept
         have H3 := img_next_snap_ok M S M.hs h.Term' h.Vote' h.Commit' lo.snap es Hsw Hpos H61 h1 G20 h2
