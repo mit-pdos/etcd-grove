@@ -98,10 +98,10 @@ knows of the change (`obsArg`: for `Leader`, the election won); the role is repo
 def obsLaw (tc : TracerCtx GF) : IProp GF :=
   iprop(□ ∀ (s : github_com.hashicorp.raft.proto.SState) (st : w32) (k : Nat),
     github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) -∗
-    roleW tc.rc st -∗ tc.rc.hk.elect.due tc.i st k -∗ github_com.hashicorp.raft.obsDueOk tc.rc false k -∗
+    roleW tc.rc st -∗ tc.rc.hk.elect.due tc.i st k s.term -∗ github_com.hashicorp.raft.obsDueOk tc.rc false k -∗
     roleStep tc (roleNameV (uint.nat st))
       iprop(github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) ∗
-        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' ∗ ⌜k' ≠ 1⌝))
+        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' s.term ∗ ⌜k' ≠ 1⌝))
 
 instance obsLaw_persistent (tc : TracerCtx GF) : Persistent (obsLaw (GF := GF) tc) := by
   unfold obsLaw; infer_instance

@@ -55,11 +55,11 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
     iunfold github_com.hashicorp.raft.filterOk
     imodintro
     iintro %ob %s %st0 %d %Φ' - Harg Hrole Hob HΦ'
-    ihave Hrole := (obsRole_names tc.rc nm tc.i st0 false d).1 $$ Hrole
+    ihave Hrole := (obsRole_names tc.rc nm tc.i st0 false d s.term).1 $$ Hrole
     wp_auto
     wp_apply wp_observe t tc γa ob r d s st0 $$ [$Ht $Hobs $Hob $Harg $Hrole] as ⟨Hob, Harg, Hrole⟩
     try wp_auto
-    ihave Hrole := (obsRole_names tc.rc nm tc.i st0 true d).2 $$ Hrole
+    ihave Hrole := (obsRole_names tc.rc nm tc.i st0 true d s.term).2 $$ Hrole
     iapply HΦ' $$ %false Harg Hrole Hob
   wp_apply wp_RegisterObserver r tc.γ { tc.rc with names := nm } tc.i o $$ [$Hraft $Ho] as #Hreg
   try wp_auto
