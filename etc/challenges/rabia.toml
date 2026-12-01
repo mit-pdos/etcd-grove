@@ -67,5 +67,5 @@ allowed_axioms = [
 
 # the opening prompt's sentences about the system (etc/challenges/challenge-prompt.txt)
 [prompt]
-system = "a key-value store replicated by Rabia's randomized consensus over Go's net, for every deployment the driver accepts, every process launched with GODEBUG's fips140 setting unset or off (the goal's premise)"
+system = "a key-value store replicated by Rabia's randomized consensus over Go's net, for every deployment the driver accepts and every process launched with GODEBUG's fips140 setting unset or off, the goal's one premise"
 check = "whose driver runs a linearizability check of the clients' history"

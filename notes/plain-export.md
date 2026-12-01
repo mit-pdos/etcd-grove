@@ -215,5 +215,10 @@ and their vocabulary are now fixed files ("Do not edit", refused by `comparator-
 "Given".
 
 A goal with a premise: the configuration's `premises` (CLAUDE.md's sentence; default "the statement takes
-no premise"). rabia's goal is `rabia_robust_of.spec`, `rabia_robust.spec` from go-redis's `InitHyp`
-(notes/rabia-plain-plan.md §7 Q1), defined in the statement's file.
+no premise"). rabia's goal was `rabia_robust_of.spec`, `rabia_robust.spec` from go-redis's `InitHyp`
+(notes/rabia-plain-plan.md §7 Q1), defined in the statement's file; since 2026-12-01 (#76 comment
+7326991675) it is `rabia_robust.spec` itself, whose one premise is the fips140 GODEBUG condition, go-redis's
+initializer an allowlisted axiom (`github_com.go_redis.redis.v8.wp_initialize'`, declared in the main tree's
+generated `Proof/github_com/go_redis/redis/v8/Init.lean`, which the stub and `Challenge.lean` import).
+Re-exported to `/mnt/rocq/dsv/challenges/rabia-plain` (helper h50; the earlier export, with the
+`InitHyp` premise, kept at `rabia-plain.old-premise`).
