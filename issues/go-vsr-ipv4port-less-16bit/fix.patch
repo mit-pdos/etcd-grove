@@ -1,0 +1,15 @@
+diff --git a/pkg/ipv4port/ipv4port.go b/pkg/ipv4port/ipv4port.go
+index 7081924..9356521 100644
+--- a/pkg/ipv4port/ipv4port.go
++++ b/pkg/ipv4port/ipv4port.go
+@@ -75,8 +75,8 @@ func (ipPort IPv4Port) Less(other IPv4Port) bool {
+ 		panic("other IP is not IPv4")
+ 	}
+ 
+-	parsedCurr := binary.BigEndian.Uint16(curr)
+-	parsedOther := binary.BigEndian.Uint16(otherIP)
++	parsedCurr := binary.BigEndian.Uint32(curr)
++	parsedOther := binary.BigEndian.Uint32(otherIP)
+ 
+ 	return parsedCurr < parsedOther
+ }

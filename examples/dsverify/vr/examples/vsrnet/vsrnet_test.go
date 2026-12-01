@@ -23,10 +23,9 @@ func rnd(n uint64) uint64 {
 }
 
 // A test deployment's machines listen on loopback addresses (127.0.0.0/8 is all loopback on
-// Linux, so no network namespace is needed): server i's go-vsr address either on 127.0.0.1 at
-// increasing ports, or on 127.(i+1).0.1 (go-vsr's order: by port on one IP, else by the IPs'
-// first two bytes); every other address at 127.<a>.<b>.<c> for random a, b, c. Every port is
-// 1024-32767 (outside Linux's ephemeral range, which AddrOk refuses).
+// Linux, so no network namespace is needed). The servers' go-vsr addresses are in one of the
+// layouts below (servers), listed in a random order; every other address is at 127.<a>.<b>.<c> for
+// random a, b, c. Every port is 1024-32767 (outside Linux's ephemeral range, which AddrOk refuses).
 
 // addrGen hands out distinct addresses; with free set, only ones whose port can be listened on.
 type addrGen struct {
@@ -66,40 +65,59 @@ func (g *addrGen) any() string {
 	}
 }
 
-// servers is n go-vsr addresses in go-vsr's order (n <= 255): on one IP at increasing ports,
-// or on hosts 127.(i+1).0.1.
-func (g *addrGen) servers(n uint64) []string {
+// The layouts of the servers' go-vsr addresses (servers):
+const (
+	layoutOneIP   = iota // one IP, distinct ports
+	layoutHosts          // one per host, hosts 127.(k+1).0.1 (first two bytes distinct)
+	layoutSlash16        // one per host, hosts 127.77.(k+1).1 (one /16: go-vsr's old Less ordered none of them)
+	layoutMixed          // a few IPs in one /16 and a few others, several servers on each
+	nLayouts
+)
+
+// layoutVar, if set, is the layout TestDeploymentRun uses (else one at random).
+const layoutVar = "VSRNET_LAYOUT"
+
+// servers is n distinct go-vsr addresses (n <= 255) in the given layout, in a random order.
+func (g *addrGen) servers(n uint64, layout uint64) []string {
 	var as []string
-	if rnd(2) == 0 {
-		p := uint64(1024)
-		for i := uint64(0); i < n; i++ {
-			for {
-				p += 1 + rnd(64)
-				if a := fmt.Sprintf("127.0.0.1:%d", p); g.ok(a) {
-					as = append(as, a)
-					break
-				}
-			}
-		}
-		return as
-	}
+	hosts := []string{"127.77.1.1", "127.77.2.1", "127.77.200.1", "127.78.1.1", "127.1.0.1"}
 	for i := uint64(0); i < n; i++ {
 		for {
-			if a := fmt.Sprintf("127.%d.0.1:%d", i+1, port()); g.ok(a) {
+			var a string
+			switch layout {
+			case layoutOneIP:
+				a = fmt.Sprintf("127.0.0.1:%d", port())
+			case layoutHosts:
+				a = fmt.Sprintf("127.%d.0.1:%d", i+1, port())
+			case layoutSlash16:
+				a = fmt.Sprintf("127.77.%d.1:%d", i+1, port())
+			default:
+				a = fmt.Sprintf("%s:%d", hosts[rnd(uint64(len(hosts)))], port())
+			}
+			if g.ok(a) {
 				as = append(as, a)
 				break
 			}
 		}
 	}
+	for i := len(as) - 1; i > 0; i-- {
+		j := rnd(uint64(i + 1))
+		as[i], as[j] = as[j], as[i]
+	}
 	return as
 }
 
-// randomDeployment is a deployment of n servers and m clients at random addresses (see above);
-// with free, addresses that can be listened on now.
+// randomDeployment is a deployment of n servers and m clients at random addresses (see above),
+// the servers in a random layout; with free, addresses that can be listened on now.
 func randomDeployment(n uint64, m uint64, free bool) Deployment {
+	return layoutDeployment(n, m, free, rnd(nLayouts))
+}
+
+// layoutDeployment is randomDeployment with the servers in the given layout.
+func layoutDeployment(n uint64, m uint64, free bool, layout uint64) Deployment {
 	g := newAddrGen(free)
 	var d Deployment
-	for _, a := range g.servers(n) {
+	for _, a := range g.servers(n, layout) {
 		d.Servers = append(d.Servers, ServerAddrs{VSR: a, Conf: g.any()})
 	}
 	for c := uint64(0); c < m; c++ {
@@ -115,9 +133,9 @@ func clone(d Deployment) Deployment {
 }
 
 // TestWellFormed: WellFormed accepts random deployments of every size within the bounds (1 to
-// MaxServers servers, 1 to MaxClients clients) and ExampleDeployment, and refuses each kind of
-// malformed one (a size out of the bounds, a repeated address, an invalid one, servers out of
-// go-vsr's order or not ordered by it).
+// MaxServers servers, 1 to MaxClients clients, the servers in every layout and any order) and
+// ExampleDeployment, and refuses each kind of malformed one (a size out of the bounds, a repeated
+// address, an invalid one).
 func TestWellFormed(t *testing.T) {
 	if !WellFormed(ExampleDeployment()) {
 		t.Fatalf("ExampleDeployment is not well formed")
@@ -162,6 +180,19 @@ func TestWellFormed(t *testing.T) {
 		return b
 	}
 	for name, b := range map[string]Deployment{
+		"servers out of order": bad(func(b *Deployment) { b.Servers[0], b.Servers[1] = b.Servers[1], b.Servers[0] }),
+		"servers in one /16": bad(func(b *Deployment) {
+			b.Servers[0].VSR, b.Servers[1].VSR, b.Servers[2].VSR = "10.77.3.1:7000", "10.77.1.1:7000", "10.77.2.1:7000"
+		}),
+		"servers mixed": bad(func(b *Deployment) {
+			b.Servers[0].VSR, b.Servers[1].VSR, b.Servers[2].VSR = "10.77.1.1:2", "10.77.2.1:1", "10.77.1.1:1"
+		}),
+	} {
+		if !WellFormed(b) {
+			t.Errorf("%s: refused (%v)", name, b)
+		}
+	}
+	for name, b := range map[string]Deployment{
 		"a server's two addresses the same": bad(func(b *Deployment) { b.Servers[1].Conf = b.Servers[1].VSR }),
 		"two servers' addresses the same":   bad(func(b *Deployment) { b.Servers[2].Conf = b.Servers[0].Conf }),
 		"a client's address a server's":     bad(func(b *Deployment) { b.Clients[1].VSR = b.Servers[2].VSR }),
@@ -172,13 +203,60 @@ func TestWellFormed(t *testing.T) {
 		"a host name":                       bad(func(b *Deployment) { b.Clients[1].Conf = "localhost:7701" }),
 		"a leading zero":                    bad(func(b *Deployment) { b.Clients[0].VSR = "127.0.09.1:7700" }),
 		"port zero":                         bad(func(b *Deployment) { b.Servers[1].Conf = "127.0.0.9:0" }),
-		"servers out of order":              bad(func(b *Deployment) { b.Servers[0], b.Servers[1] = b.Servers[1], b.Servers[0] }),
-		"servers on IPs go-vsr does not order": bad(func(b *Deployment) {
-			b.Servers[0].VSR, b.Servers[1].VSR, b.Servers[2].VSR = "10.77.1.1:7000", "10.77.2.1:7000", "10.77.3.1:7000"
-		}),
 	} {
 		if WellFormed(b) {
 			t.Errorf("%s: passed (%v)", name, b)
+		}
+	}
+}
+
+// addrKey is a go-vsr address's place in the order replicaID's IDs follow: its four bytes as a
+// big-endian number, then its port.
+func addrKey(t *testing.T, a string) uint64 {
+	var o [4]uint64
+	var p uint64
+	if _, err := fmt.Sscanf(a, "%d.%d.%d.%d:%d", &o[0], &o[1], &o[2], &o[3], &p); err != nil {
+		t.Fatalf("%q: %v", a, err)
+	}
+	return (o[0]<<24|o[1]<<16|o[2]<<8|o[3])<<16 | p
+}
+
+// TestReplicaID: in deployments of every layout, the servers' IDs (replicaID) are 0 to n-1, each
+// once, in the order of the addresses (by IP, then port), so the same whatever order the servers
+// are listed in.
+func TestReplicaID(t *testing.T) {
+	for k := 0; k < 400; k++ {
+		n := 1 + rnd(8)
+		if k%10 == 0 {
+			n = 1 + rnd(MaxServers)
+		}
+		d := layoutDeployment(n, 1, false, uint64(k)%nLayouts)
+		ids := map[string]uint64{}
+		used := make([]bool, n)
+		for i := uint64(0); i < n; i++ {
+			id := replicaID(d, i)
+			if id >= n || used[id] {
+				t.Fatalf("server %d's ID %d repeated or out of range (%v)", i, id, d.Servers)
+			}
+			used[id] = true
+			ids[d.Servers[i].VSR] = id
+		}
+		for _, a := range d.Servers {
+			for _, b := range d.Servers {
+				if addrKey(t, a.VSR) < addrKey(t, b.VSR) && ids[a.VSR] >= ids[b.VSR] {
+					t.Fatalf("%s before %s, but IDs %d, %d", a.VSR, b.VSR, ids[a.VSR], ids[b.VSR])
+				}
+			}
+		}
+		e := clone(d)
+		for i := len(e.Servers) - 1; i > 0; i-- {
+			j := rnd(uint64(i + 1))
+			e.Servers[i], e.Servers[j] = e.Servers[j], e.Servers[i]
+		}
+		for i := uint64(0); i < n; i++ {
+			if id := replicaID(e, i); id != ids[e.Servers[i].VSR] {
+				t.Fatalf("%s: ID %d listed in one order, %d in another", e.Servers[i].VSR, ids[e.Servers[i].VSR], id)
+			}
 		}
 	}
 }
@@ -213,6 +291,7 @@ const (
 	runsVar  = "VSRNET_RUNS"  // how many runs TestDeployment makes (default 8)
 	parVar   = "VSRNET_PAR"   // how many runs at once (default 4)
 	nsVar    = "VSRNET_NS"    // a child's number of servers (TestDeployment: run i has 1 + i % runMaxServers)
+	// layoutVar (above): a child's servers' layout (TestDeployment: run i has i % nLayouts)
 )
 
 // runMaxServers and runMaxClients bound a run's deployment (all its machines in one process).
@@ -230,9 +309,10 @@ func envInt(name string, def int) int {
 
 // TestDeployment (the non-vacuity test) makes VSRNET_RUNS runs, each of a random well-formed
 // deployment and a random configuration, each in a child process of its own (the servers never
-// stop, and hold their ports), run i with 1 + i % runMaxServers servers: porcupine must accept every history, and over the runs puts and
-// gets must be answered, some get must find a value, and deployments of 1 server and of more
-// than 2 must run.
+// stop, and hold their ports), run i with 1 + i % runMaxServers servers in layout i % nLayouts
+// (listed in a random order): porcupine must accept every history, and over the runs puts and
+// gets must be answered, some get must find a value, deployments of 1 server and of more than 2
+// must run, and every layout with more than one server.
 func TestDeployment(t *testing.T) {
 	if os.Getenv(childVar) != "" {
 		t.Skip("a child runs TestDeploymentRun only")
@@ -253,7 +333,8 @@ func TestDeployment(t *testing.T) {
 			defer wg.Done()
 			defer func() { <-sem }()
 			cmd := exec.Command(exe, "-test.run=^TestDeploymentRun$", "-test.v", "-test.count=1")
-			cmd.Env = append(os.Environ(), childVar+"=1", fmt.Sprintf("%s=%d", nsVar, 1+i%runMaxServers))
+			cmd.Env = append(os.Environ(), childVar+"=1", fmt.Sprintf("%s=%d", nsVar, 1+i%runMaxServers),
+				fmt.Sprintf("%s=%d", layoutVar, i%nLayouts))
 			out, err := cmd.CombinedOutput()
 			mu.Lock()
 			defer mu.Unlock()
@@ -282,6 +363,13 @@ func TestDeployment(t *testing.T) {
 	if runs >= 8 && (totals["N=1"] == 0 || totals["N>2"] == 0) {
 		t.Errorf("over %d runs, no deployment of 1 server or none of more than 2: %v", runs, totals)
 	}
+	if runs >= 8 {
+		for l := 0; l < nLayouts; l++ {
+			if totals[fmt.Sprintf("layout=%d", l)] == 0 {
+				t.Errorf("over %d runs, no deployment of layout %d with more than one server: %v", runs, l, totals)
+			}
+		}
+	}
 }
 
 // TestDeploymentRun is one run of a random deployment (1 to runMaxServers servers, 1 to
@@ -293,7 +381,11 @@ func TestDeploymentRun(t *testing.T) {
 	if os.Getenv(childVar) == "" {
 		t.Skip("run by TestDeployment, in a process of its own")
 	}
-	d := randomDeployment(uint64(envInt(nsVar, 1+int(rnd(runMaxServers)))), 1+rnd(runMaxClients), true)
+	layout := rnd(nLayouts)
+	if v, err := strconv.Atoi(os.Getenv(layoutVar)); err == nil && v >= 0 && v < nLayouts {
+		layout = uint64(v)
+	}
+	d := layoutDeployment(uint64(envInt(nsVar, 1+int(rnd(runMaxServers)))), 1+rnd(runMaxClients), true, layout)
 	if !WellFormed(d) {
 		t.Fatalf("a random deployment is not well formed: %v", d)
 	}
@@ -337,6 +429,9 @@ func TestDeploymentRun(t *testing.T) {
 	}
 	fmt.Printf("vsrnet-count %s 1\n", nk)
 	fmt.Printf("vsrnet-count servers=%d 1\n", ns)
+	if ns > 1 {
+		fmt.Printf("vsrnet-count layout=%d 1\n", layout)
+	}
 	fmt.Printf("vsrnet-count clients=%d 1\n", len(d.Clients))
 	for k, v := range counts {
 		fmt.Printf("vsrnet-count %s %d\n", k, v.Load())
