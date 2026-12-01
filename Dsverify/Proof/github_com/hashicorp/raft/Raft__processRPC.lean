@@ -57,7 +57,7 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
   unfold rpcP aeRpcP
   icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
     ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
-    ⟨%p, %rq, %c, %T, %pli, %plt, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
+    ⟨%p, %rq, %c, %T, %pli, %plt, %pe, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
     ⟨%p, %rq, %c, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩)⟩ | Hisr)
   · ihave %Hv := aeReq_ver $$ Hreq
     wp_auto

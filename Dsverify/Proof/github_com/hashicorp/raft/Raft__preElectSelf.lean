@@ -79,7 +79,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   wp_apply (chan.wp_make2 (V := Loc) cfg.Servers'.len) with %ch %γch ⟨#Hch, %Hγcap, Hoch⟩
   · ipureintro; constructor <;> word
   imod (ghost_map_alloc_empty (GF := GF) (K := SID) (V := Unit)) with ⟨%γp, Hauth⟩
-  imod start_bag (pvP γ rc.hk sid (s.term + 1) (cfgOfC γ.cv s.log) γp) _ ch γch (chan_start_ok _) $$ Hch Hoch
+  imod start_bag (pvP γ rc.hk sid (s.term + 1) (cfgOfC γ.cv s.log) γp 0) _ ch γch (chan_start_ok _) $$ Hch Hoch
     with #Hbag
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
@@ -166,7 +166,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     · -- our own pre-vote
       wp_apply (wp_getRPCHeader r γ rc _) $$ [$Hr] with %hdr2 #Hhdr2
       iStructNamed «$v»
-      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp 0))
         $$ [$Hbag RequestPreVoteResponse Htokj]
       · unfold pvP
         iexists _, _
@@ -197,7 +197,8 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
         unfold isTransport
         icases Ht with ⟨-, -, -, -, -, -, -, -, -, #HRPV, -⟩
         rw [hsv.2]
-        wp_apply HRPV $$ [] [] [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
+        ihave #HRPV0 := HRPV $$ %_ %_ %_ %_ %_ %_ %_ %_ %_ %_ %(0 : Nat)
+        wp_apply HRPV0 $$ [] [] [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
         · iexact Hvj
         · iexact Hrqfull
         · unfold pvReq
@@ -216,7 +217,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
         icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, #Hni, %rp, Hrp⟩)
         · subst Hnil
           wp_auto
-          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp 0))
             $$ [$Hbag Hrp Hpv Htokj]
           · unfold pvP pvResp
             icases Hpv with ⟨Hpv, -⟩
@@ -243,7 +244,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
           rw [decide_eq_false Hm]
           (try wp_auto)
           all_goals
-            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp 0))
               $$ [$Hbag Hrp Htokj]
             · unfold pvP; iexists _, sv.ID'; iframe
               isplitr
@@ -267,7 +268,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   wp_auto
   ihave Hcfgs := Hcl $$ Hsv
   iapply HΦ
-  iexists γp, γch
+  iexists γp, γch, 0
   iframe
   iframe #
   iframe #

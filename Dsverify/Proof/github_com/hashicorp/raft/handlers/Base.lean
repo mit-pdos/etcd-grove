@@ -351,10 +351,10 @@ theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat
   · iexact Hca
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (γc : SpscNames) (l : Loc)
+theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt e : Nat) (γc : SpscNames) (l : Loc)
     (rpv : RequestPreVoteResponse) :
-    l ↦ rpv ∗ ca.resp (.pv c T li lt) γc rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T li lt γc)
+    l ↦ rpv ∗ ca.resp (.pv c T li lt e) γc rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T li lt e γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, Hok, #Hh⟩
   unfold rpcRespOkP

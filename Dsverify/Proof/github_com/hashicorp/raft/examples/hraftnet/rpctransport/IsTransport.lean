@@ -146,16 +146,16 @@ theorem Transport_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq - - - Hresp Htok HΦ
-    ihave #Hwr := reqAnn_trivial (GF := GF) j (.pv c T li lt)
-    iapply wp_RequestPreVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T li lt
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %e %tid %Φ - Hargs Hrq - - - Hresp Htok HΦ
+    ihave #Hwr := reqAnn_trivial (GF := GF) j (.pv c T li lt e)
+    iapply wp_RequestPreVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T li lt e
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, #Hni, Hrp⟩)
     · ileft
       icases Hok with ⟨%He, %rp, Hrp, Hae, -⟩
-      ihave #Hann := respAnn_trivial (GF := GF) j (.pv c T li lt) rp.Granted' (uint.nat rp.Term')
+      ihave #Hann := respAnn_trivial (GF := GF) j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term')
       isplitr; · ipureintro; exact He
       iexists rp; iframe; try iexact Hann
     · iright; iframe Hrp Hni; iapply errStr_errOk $$ He

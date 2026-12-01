@@ -30,12 +30,12 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport (errStr)
 never contain `unexpected command`. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestPreVote.spec : Prop :=
   ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.RequestPreVoteRequest)
-    (rp0 : github_com.hashicorp.raft.RequestPreVoteResponse) (dq : DFrac) (c : github_com.hashicorp.raft.proto.SID) (T li lt : Nat),
+    (rp0 : github_com.hashicorp.raft.RequestPreVoteResponse) (dq : DFrac) (c : github_com.hashicorp.raft.proto.SID) (T li lt e : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ pvReq rq c T li lt ∗ ⌜pvOwn tc.rc.pvd rq⌝ ∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ c ∗ resp ↦ rp0 }}
     (App (App (App (App (Val (tt @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.ty @!! go!"RequestPreVote")) (Val #(j : GoString))) (Val #(j : GoString))) (Val #args)) (Val #resp))
   {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
       ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestPreVoteResponse, resp ↦ rp ∗
-          pvResp tc.γ rp T ∗ respAnn tc.rc.hk j (.pv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨
+          pvResp tc.γ rp T ∗ respAnn tc.rc.hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term')) ∨
        (errStr err ∗ errNotIn err unexpCmd ∗ resp ↦ rp0)) }}
 
 end spec

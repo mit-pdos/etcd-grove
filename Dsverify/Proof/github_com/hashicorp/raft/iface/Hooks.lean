@@ -43,12 +43,12 @@ open proto
 /-- **A request, as the hooks see it**: the protocol-level fields of each of the five kinds raft sends
 (`aeReq`'s, `rvReq`'s, `pvReq`'s, `tnReq`'s, `isReq`'s): an AppendEntries from `snd` of term `T` with
 previous entry `(prev, pt)`, entries `ents` and commit index `lci`; a RequestVote of candidate `c` in
-`T` with last entry `(li, lt)`; a pre-vote of `c` for `T` with last entry `(li, lt)` (#68 H2b, helper ho: P4); a TimeoutNow from `c`; an InstallSnapshot
+`T` with last entry `(li, lt)`; a pre-vote of `c` for `T` with last entry `(li, lt)` (#68 H2b, helper ho: P4), sent in the candidate's pre-election epoch `e` (a ghost field, helper hr: P5-G1, so that its answer names the round it answers); a TimeoutNow from `c`; an InstallSnapshot
 from `snd` of term `T` for the snapshot `(s, st)`. -/
 inductive NetMsg where
   | ae (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
   | rv (c : SID) (T li lt : Nat)
-  | pv (c : SID) (T li lt : Nat)
+  | pv (c : SID) (T li lt : Nat) (e : Nat)
   | tn (c : SID)
   | is (snd : SID) (T s st : Nat)
 
@@ -161,6 +161,19 @@ structure ElectHooks (GF : BundledGFunctors) where
   write lends it in its window (`core.winElect`: `true` justifies an election without a pre-election) and the store
   gives it back `false` (`core.winPost`). -/
   tnSt : SID → Bool → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hr: P5a, notes §12.6.1) `pvSt j o` (exclusive; `True` by default): **the pre-election epoch
+  token**. `NewRaft`'s caller gives it at `none`; the main goroutine owns it (`core.mainOwnAt`'s slot, `none` unless a
+  candidate). The client's open law (`core.pvOpen`, at `preElectSelf`) takes it and returns it at `some (e, T, li, lt)`:
+  main is in the pre-election epoch `e` for the request of term `T` with last entry `(li, lt)`. Every store of the role
+  (`core.roleLaw`, `Candidate` too: P5-G3) and the election's term write (`core.winPost`) give it back at `none`; the
+  election's window lends it (`core.winElect`: a pre-election won cites its epoch), and a follower's log write's window
+  lends it at `none` (`core.winFlight`). -/
+  pvSt : SID → Option (Nat × Nat × Nat × Nat) → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hr: P5b, P5d) `pvRd j e T li lt` (persistent; `True` by default): **`j`'s pre-election epoch `e`
+  was opened for the request of term `T` with last entry `(li, lt)`**: the client's open law (`core.pvOpen`) gives it
+  with the epoch, `preElectSelf`'s goroutines pass it to the transport with each pre-vote request (`isTransport`). -/
+  pvRd : SID → Nat → Nat → Nat → Nat → IProp GF := fun _ _ _ _ _ => iprop(True)
+  pvRd_pers : ∀ j e T li lt, Persistent (pvRd j e T li lt) := by intros; infer_instance
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
@@ -241,6 +254,9 @@ instance ElectHooks.ran_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Per
 
 instance ElectHooks.led_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Persistent (h.led j T) :=
   h.led_pers j T
+
+instance ElectHooks.pvRd_persistent (h : ElectHooks GF) (j : SID) (e T li lt : Nat) : Persistent (h.pvRd j e T li lt) :=
+  h.pvRd_pers j e T li lt
 
 instance ElectHooks.ran_timeless (h : ElectHooks GF) (j : SID) (T : Nat) : Timeless (h.ran j T) :=
   h.ran_tl j T

@@ -334,7 +334,7 @@ section flightTypes
 def netMsgCode : NetMsg → Nat × Pos
   | .ae snd T prev pt ents lci => (0, Pos.Countable.encode (snd, T, prev, pt, ents, lci))
   | .rv c T li lt => (1, Pos.Countable.encode (c, T, li, lt))
-  | .pv c T li lt => (2, Pos.Countable.encode (c, T, li, lt))
+  | .pv c T li lt e => (2, Pos.Countable.encode (c, T, li, lt, e))
   | .tn c => (3, Pos.Countable.encode c)
   | .is snd T s st => (4, Pos.Countable.encode (snd, T, s, st))
 

@@ -40,7 +40,7 @@ def tnFact (c j : SID) : Fact := { type := go!"timeoutnow", src := nameOf c, dst
 nothing for a refusal, a TimeoutNow's or an install's. -/
 def respTok (γ : AntNames) (j : SID) : NetMsg → Bool → IProp GF
   | .rv c T _ _, true => tokF γ (.fact (grantFactOf j c T))
-  | .pv c T _ _, true => tokF γ (.fact (preGrantFactOf j c T))
+  | .pv c T _ _ _, true => tokF γ (.fact (preGrantFactOf j c T))
   | .ae snd T prev _ ents _, true => tokF γ (.fact (ackFactOf j snd T (prev + ents.length)))
   | _, _ => iprop(True)
 

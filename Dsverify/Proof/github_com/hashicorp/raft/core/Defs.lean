@@ -1435,7 +1435,7 @@ def respFreshImg (m : NetMsg) (ok : Bool) (rt : Nat) (im : Img) : Prop :=
   | .ae _ T prev pt ents _ => rt = im.ub ∧
       (ok = true → rt = T ∧ prevMatch im.log prev pt ∧ matchedUpTo im.log prev ents ents.length)
   | .rv c T _ _ => rt = im.ub ∧ (ok = true → rt = T ∧ im.vterm = T ∧ (T = 0 ∨ im.sc = c))
-  | .pv _ T li lt => (rt = im.ub ∨ (rt = T ∧ im.ub < T)) ∧ (ok = true → im.ub ≤ T ∧ upToDate li lt im.log)
+  | .pv _ T li lt _ => (rt = im.ub ∨ (rt = T ∧ im.ub < T)) ∧ (ok = true → im.ub ≤ T ∧ upToDate li lt im.log)
   | .tn _ => True
   | .is _ _ _ _ => rt = im.ub
 
@@ -1587,21 +1587,21 @@ def pendDp : Pend → Option DiscPend
 
 /-- (#68 H2 R3) **`j`'s pre-vote grant to candidate `i` for `T`, as reported** (persistent): the candidate's own, or
 a granted pre-vote response carrying its voter's annotation (`respAnn`, hook R2). -/
-def pgAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
-  iprop(⌜j = i⌝ ∨ ∃ (li lt rt : Nat), respAnn hk j (.pv i T li lt) true rt)
+def pgAnn (hk : RaftHooks GF) (i : SID) (T e : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ (li lt rt : Nat), respAnn hk j (.pv i T li lt e) true rt)
 
-instance pgAnn_persistent hk i T j : Persistent (pgAnn (GF := GF) hk i T j) := by
+instance pgAnn_persistent hk i T e j : Persistent (pgAnn (GF := GF) hk i T e j) := by
   unfold pgAnn; infer_instance
 
 /-- (#68 H2 R3) **A pre-election of `i` for `T` won, as reported** (persistent): the voters `G` of the configuration
 of some log `L` (the log whose configuration `runCandidate` counted against) are a quorum of it, each granted its
 pre-vote and reported it (`pgAnn`). (#68 H2b, helper ev) `L` is known to the leader logs (`llogPre`: it was the
 candidate's log), so that a client knows its configuration (under a fixed one, `gprot.llogPre_fixed_quorum`). -/
-def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T e : Nat) : IProp GF :=
   iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L ∗
-    [∗list] j ∈ G, pgAnn hk i T j)
+    [∗list] j ∈ G, pgAnn hk i T e j)
 
-instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
+instance pvQuorum_persistent γ hk i T e : Persistent (pvQuorum (GF := GF) γ hk i T e) := by
   unfold pvQuorum; infer_instance
 
 /-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`;
@@ -1609,7 +1609,7 @@ B's `MayStartElection`): pre-vote is disabled in its configuration (`rc.pvd`), o
 leadership transfer ((#68 H2b, helper hk: X1) the TimeoutNow token it lends, `rc.hk.elect.tnSt i b`, at `b = true`), or
 it won a pre-election, as reported (`pvQuorum`: `runCandidate`'s pre-vote tally, `pvTally`). -/
 def electWhy (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (b : Bool) : IProp GF :=
-  iprop(⌜rc.pvd = true⌝ ∨ ⌜b = true⌝ ∨ pvQuorum γ rc.hk i T)
+  iprop(⌜rc.pvd = true⌝ ∨ ⌜b = true⌝ ∨ ∃ e : Nat, pvQuorum γ rc.hk i T e)
 
 instance electWhy_persistent γ rc i T b : Persistent (electWhy (GF := GF) γ rc i T b) := by
   unfold electWhy; infer_instance

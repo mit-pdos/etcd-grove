@@ -79,7 +79,7 @@ def antWaReq (γ : AntNames) (γg : gprot.GNames) (j : SID) : NetMsg → IProp G
         antWaAe γ γg j snd T prev ents lci)
   | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)) ∗
       ⌜li < 2 ^ 63⌝)
-  | .pv c _ _ _ => iprop(gprot.isSrv γg c ∗ ⌜c ≠ j⌝)
+  | .pv c _ _ _ _ => iprop(gprot.isSrv γg c ∗ ⌜c ≠ j⌝)
   | .tn c => iprop(tokF γ (.fact (tnFact c j)) ∗ ⌜c.length ≤ 64⌝)
   | .is snd T _ _ => tokF γ (.term (nameOf snd) (T : Int))
 
@@ -88,7 +88,7 @@ hooks (`respAnn (tracerHooks …)`, `antWa_resp`). -/
 def antWaResp (γ : AntNames) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : IProp GF :=
   match m with
   | .rv _ _ _ _ => iprop(tokF γ (.term (nameOf j) (rt : Int)) ∗ respTok γ j m ok)
-  | .pv _ T _ _ => iprop((⌜rt = T⌝ ∨ tokF γ (.term (nameOf j) (rt : Int))) ∗ respTok γ j m ok)
+  | .pv _ T _ _ _ => iprop((⌜rt = T⌝ ∨ tokF γ (.term (nameOf j) (rt : Int))) ∗ respTok γ j m ok)
   | _ => respTok γ j m ok
 
 /-- **The deployment's wire** (`SrvT.wa`, `LawCh.wa`): `antWaReq`, `antWaResp`, and the responders' `noSnap`. -/
@@ -410,13 +410,13 @@ theorem ant_pvReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (wa : SID → ChanAnn GF) (hwr : ∀ j m ok rt, (∃ γo : SpscNames, (wa j).resp m γo ok rt) ⊢ respAnn tc.rc.hk j m ok rt) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
-      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) (rp : RequestPreVoteResponse),
+      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T li lt e : Nat) (rp : RequestPreVoteResponse),
         gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ pvResp tc.γ rp T -∗
-        (∃ γo : SpscNames, (wa j).resp (.pv c T li lt) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
+        (∃ γo : SpscNames, (wa j).resp (.pv c T li lt e) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
         emitStep tc.sc (evReturnV go!"prevote" (nameV j) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
-          (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T li lt) rp.Granted' (uint.nat rp.Term'))) := by
+          (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term'))) := by
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %li %lt %rp #Hj - - Hw %r
+  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %li %lt %e %rp #Hj - - Hw %r
   iapply emitStep_pre _ _ _ _ (j.length ≤ 64)
   isplitl [Hj]
   · iapply isSrv_len ac hsz j; iframe Hg Hj
@@ -431,8 +431,8 @@ theorem ant_pvReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     (fun v => accOk_returnFree simLaws.returnFree ac.cfg i v _ _ _ _ (Or.inl rfl))
     (cpOk_none (by show (go!"prevote" : Str) ≠ go!"snapshot"; decide)
       (by show (go!"rpc.return" : Str) ≠ go!"rpc.send"; decide)
-      (by show (go!"rpc.return" : Str) ≠ go!"rpc.reply"; decide)) ((∃ γo : SpscNames, (wa j).resp (.pv c T li lt) γo rp.Granted' (uint.nat rp.Term')))
-    (respAnn tc.rc.hk j (.pv c T li lt) rp.Granted' (uint.nat rp.Term'))
+      (by show (go!"rpc.return" : Str) ≠ go!"rpc.reply"; decide)) ((∃ γo : SpscNames, (wa j).resp (.pv c T li lt e) γo rp.Granted' (uint.nat rp.Term')))
+    (respAnn tc.rc.hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term'))
     (by iintro H; imodintro; iapply hwr; iexact H) r hfit
   iframe Hinv Hg Hrd Hw
   iintro %r' HR Ha
@@ -718,13 +718,13 @@ theorem ant_pvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
-      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) (r : Nat),
+      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T li lt e : Nat) (r : Nat),
         gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ ⌜pvOwn tc.rc.pvd rq⌝ -∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗
         gprot.isSrv tc.γ c -∗
         emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
-          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ ac.γg j).req (.pv c T li lt))) := by
+          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ ac.γg j).req (.pv c T li lt e))) := by
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %li %lt %r #Hj #Hrq %Hown %Hcj #Hc
+  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %li %lt %e %r #Hj #Hrq %Hown %Hcj #Hc
   iapply emitStep_pre _ _ _ _ (j.length ≤ 64)
   isplitl
   · iapply isSrv_len ac hsz j; iframe Hg Hj
@@ -745,7 +745,7 @@ theorem ant_pvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
       (by show (go!"prevote" : Str) ≠ go!"append"; decide) (by show (go!"prevote" : Str) ≠ go!"heartbeat"; decide)
       (by show (go!"rpc.send" : Str) ≠ go!"rpc.reply"; decide))
     iprop(gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i))) iprop(gprot.isSrv ac.γg c ∗ ⌜c ≠ j⌝)
-    ((antWa ac.γ ac.γg j).req (.pv c T li lt))
+    ((antWa ac.γ ac.γg j).req (.pv c T li lt e))
     (by iintro ⟨#Hg, #Hrd⟩
         imod gprot.psLb_get ⊤ CoPset.subseteq_top ac.γg $$ Hg with ⟨%σ1, -, #Hlb⟩
         imodintro; iexists σ1; iframe Hlb

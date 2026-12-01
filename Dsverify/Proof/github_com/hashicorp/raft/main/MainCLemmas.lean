@@ -536,13 +536,13 @@ the candidate's configuration's voters `V` (`preElectSelf` asks only those), who
 existing one (#68 H2b, hook R2: then with its responder's annotation, `respAnn`, of candidate `i`'s
 pre-vote request, unless it is the candidate's own pre-vote or a failed call's: term `T`, not
 granted). -/
-def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γp : GName) (p : Loc) :
+def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γp : GName) (e : Nat) (p : Loc) :
     IProp GF :=
   iprop(∃ (rp : RequestPreVoteResponse) (j : SID),
     p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗ (j ↪[γp] () : IProp GF) ∗ ⌜j ∈ V⌝ ∗
     (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')) ∗
     (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
-      ∃ li lt : Nat, respAnn hk j (.pv i T li lt) rp.Granted' (uint.nat rp.Term')))
+      ∃ li lt : Nat, respAnn hk j (.pv i T li lt e) rp.Granted' (uint.nat rp.Term')))
 
 /-- The granted votes counted so far by candidate `i` in term `T`: distinct voters (their
 tokens), each with its vote and (#68 H2 R3) its report (`voteAnn`: the candidate's own vote, or the voter's
@@ -593,19 +593,19 @@ theorem voteTally_votes (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (�
 /-- (#68 H2 R3) The granted pre-votes counted so far by candidate `i` in its pre-election of `T`: distinct
 voters (their tokens), each with its report (`pgAnn`: the candidate's own pre-vote, or the voter's
 response annotation). -/
-def pvTally (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID) : IProp GF :=
-  iprop(([∗list] j ∈ G, (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T j) ∗ ⌜G.Nodup⌝)
+def pvTally (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) (G : List SID) : IProp GF :=
+  iprop(([∗list] j ∈ G, (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T e j) ∗ ⌜G.Nodup⌝)
 
-theorem pvTally_nil (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) :
-    ⊢ pvTally (GF := GF) γ hk i T γp [] := by
+theorem pvTally_nil (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) :
+    ⊢ pvTally (GF := GF) γ hk i T γp e [] := by
   unfold pvTally
   isplitl
   · iapply BigSepL.bigSepL_nil.2; iempintro
   ipureintro; exact List.nodup_nil
 
-theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID) (j : SID) :
-    pvTally (GF := GF) γ hk i T γp G ∗ (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T j ⊢
-      pvTally γ hk i T γp (j :: G) ∗ ⌜(j :: G).Nodup⌝ := by
+theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) (G : List SID) (j : SID) :
+    pvTally (GF := GF) γ hk i T γp e G ∗ (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T e j ⊢
+      pvTally γ hk i T γp e (j :: G) ∗ ⌜(j :: G).Nodup⌝ := by
   unfold pvTally
   iintro ⟨⟨HG, %hG⟩, Hj, #Ha⟩
   ihave %hnot : ⌜j ∉ G⌝ $$ [HG Hj]
@@ -624,9 +624,9 @@ theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp :
 
 /-- (#68 H2 R3) A pre-election tally that is a quorum of the voters of `L`'s configuration: the
 pre-election won, as reported. -/
-theorem pvTally_quorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID)
+theorem pvTally_quorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) (G : List SID)
     (L : RLog) (hQ : (∀ j ∈ G, j ∈ cfgOfC γ.cv L) ∧ (cfgOfC γ.cv L).length < 2 * G.length) :
-    llogPre γ (lastTerm L) L ∗ pvTally (GF := GF) γ hk i T γp G ⊢ pvQuorum γ hk i T := by
+    llogPre γ (lastTerm L) L ∗ pvTally (GF := GF) γ hk i T γp e G ⊢ pvQuorum γ hk i T e := by
   unfold pvTally pvQuorum
   iintro ⟨#Hlp, HG, %hnd⟩
   iexists L, G

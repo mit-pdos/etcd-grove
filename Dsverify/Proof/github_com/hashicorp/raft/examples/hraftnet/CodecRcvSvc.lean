@@ -103,9 +103,9 @@ theorem rcvMeth_RequestPreVote (wp : RaftRPC.RequestPreVote.spec (GF := GF)) (s 
   iintro %Ψ ⟨⟨#Hpk, #Hrcv⟩, %Hl, HS, Hp, Hown, Hr⟩ HΨ
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
-  icases HS with ⟨%v, %c, %T, %li, %lt, ⟨%Hbs, %Hpv⟩, Hwr, Hans⟩
+  icases HS with ⟨%v, %c, %T, %li, %lt, %e, ⟨%Hbs, %Hpv⟩, Hwr, Hans⟩
   obtain rfl := encPreVoteReq_inj va v (by omega) Hbs
-  wp_apply (wp s γ snapP wan i W C ap rp wa _ c T li lt) $$ [Hp Hown Hr Hwr] as ⟨%w', %r, Hr, Hrown, Hresp⟩
+  wp_apply (wp s γ snapP wan i W C ap rp wa _ c T li lt e) $$ [Hp Hown Hr Hwr] as ⟨%w', %r, Hr, Hrown, Hresp⟩
   · iframe Hp Hown Hr Hwr
     iframe
     isplitr

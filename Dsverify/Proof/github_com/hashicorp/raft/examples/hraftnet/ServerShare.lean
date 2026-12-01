@@ -195,7 +195,7 @@ theorem raftSvc_errOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wan 
   rw [if_neg h2]
   by_cases h3 : m = go!"RequestPreVote"
   · rw [if_pos h3]
-    icases HS with ⟨%v, %c, %T, %li, %lt, -, -, HA⟩
+    icases HS with ⟨%v, %c, %T, %li, %lt, %e, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h3]
   by_cases h4 : m = go!"InstallSnapshot"

@@ -277,13 +277,13 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
           try wp_auto
           iapply HΦ
           iexact Hdl
-    · icases Hk with ⟨%p, %rq, %c0, %T, %li, %lt, %γc, %hc, #Hp, #Hrq, Hwreq, Hout, -⟩
+    · icases Hk with ⟨%p, %rq, %c0, %T, %li, %lt, %e, %γc, %hc, #Hp, #Hrq, Hwreq, Hout, -⟩
       wp_auto
       simp only [hc]
       wp_auto
       wp_apply (chan.wp_make2 (V := github_com.hashicorp.raft.RPCResponse) (W64 1)) as %inC %γi ⟨#HinC, %Hcap, Hown⟩
       · ipureintro; decide
-      imod (github_com.hashicorp.raft.respCh_start inC (fun γs _ v => (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) c0 T li lt γs)) v) (fun _ _ => iprop(False)) γi) $$ HinC [Hown] with ⟨%γs, -, #Hsp, Hprod, Hrcv⟩
+      imod (github_com.hashicorp.raft.respCh_start inC (fun γs _ v => (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) c0 T li lt e γs)) v) (fun _ _ => iprop(False)) γi) $$ HinC [Hown] with ⟨%γs, -, #Hsp, Hprod, Hrcv⟩
       · iright; iexact Hown
       ihave %Hcp := spsc_cap_of inC γi γs _ _ Hcap $$ [HinC Hsp]
       · iframe HinC Hsp
@@ -302,7 +302,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · iexact Hstep
       try wp_auto
       iunfold pvRxLaw at Hpv
-      imod Hpv $$ %rq %c0 %T %li %lt %γs %γc Hidle Hrq Hwreq with ⟨Hset, HK⟩
+      imod Hpv $$ %rq %c0 %T %li %lt %e %γs %γc Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
       wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
@@ -315,13 +315,13 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ihave Hcell : flightCell t tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd' Hcr]
       · iunfold flightCell
         iright
-        iexists rpc, inC, rpc.RespChan', γs, γc, (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) c0 T li lt γs)), (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (wa tc.i) c0 T li lt γc))
+        iexists rpc, inC, rpc.RespChan', γs, γc, (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) c0 T li lt e γs)), (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (wa tc.i) c0 T li lt e γc))
         isplitr
         · ipureintro; exact Hfn
         isplitr
         · ipureintro; exact Hcp
         iframe Hf Hsp Hrcv Hout Hgd' Hcr
-        iapply pvFlightStep t tc wa rpc p rq c0 T li lt γs γc hc $$ [HK]
+        iapply pvFlightStep t tc wa rpc p rq c0 T li lt e γs γc hc $$ [HK]
         iframe Hp Hrq HK
       wp_auto
       wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]

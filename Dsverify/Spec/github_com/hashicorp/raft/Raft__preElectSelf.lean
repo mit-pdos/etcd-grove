@@ -35,9 +35,9 @@ abbrev github_com.hashicorp.raft.Raft.preElectSelf.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
       mainOwnAt r γ rc i s st ∗ ⌜rc.pvd = false⌝ ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"preElectSelf")) (Val #()))
-  {{ (ch : Loc), RET #ch; ∃ (γp : GName) (γc : ChanNames),
+  {{ (ch : Loc), RET #ch; ∃ (γp : GName) (γc : ChanNames) (e : Nat),
       mainOwnAt r γ rc i s st ∗
-      isChanBag (V := Loc) γc ch (pvP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γp) ∗ rtok tid }}
+      isChanBag (V := Loc) γc ch (pvP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γp e) ∗ rtok tid }}
 
 end spec
 

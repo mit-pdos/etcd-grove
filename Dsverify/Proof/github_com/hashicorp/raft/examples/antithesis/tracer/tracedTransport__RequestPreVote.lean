@@ -47,7 +47,7 @@ theorem tracedTransport.RequestPreVote.wp_proof (wp_beforeSend : Tracer.beforeSe
     (wp_evReturn : evReturn.spec (GF := GF)) (wp_Emit : Sink.Emit.spec (GF := GF))
     (wp_inner : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.spec (GF := GF) (hG := hG)) :
     tracedTransport.RequestPreVote.spec (GF := GF) := by
-  intro tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt
+  intro tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt e
   wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, %Hown, %Hcj, #Hvc, Hresp⟩
   iunfold isTT at Htt
   icases Htt with ⟨#Hin, #Ht, #Hc, #Htr, #Htrans, #Hrpc⟩
@@ -69,12 +69,12 @@ theorem tracedTransport.RequestPreVote.wp_proof (wp_beforeSend : Tracer.beforeSe
   try wp_auto
   wp_apply wp_evSend go!"prevote" (nameV j) g (pvReqV rq) $$ [$Hg] as %p Hp
   wp_apply wp_Emit sk tc.sc p (evSendV go!"prevote" (nameV j) (pvReqV rq))
-      ((wa j).req (.pv c T li lt)) $$ [Hp] as ⟨-, Hwreq⟩
+      ((wa j).req (.pv c T li lt e)) $$ [Hp] as ⟨-, Hwreq⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hsend $$ %j %rq %c %T %li %lt %r Hvj Hrq %Hown %Hcj Hvc
+    iapply Hsend $$ %j %rq %c %T %li %lt %e %r Hvj Hrq %Hown %Hcj Hvc
   try wp_auto
-  wp_apply wp_inner inner tc.γ snapP wa tc.i W C (j : GoString) j args resp rq rp0 dq c T li lt
+  wp_apply wp_inner inner tc.γ snapP wa tc.i W C (j : GoString) j args resp rq rp0 dq c T li lt e
     $$ [$Hrpk $Htrans $Hargs $Hrq $Hresp $Hwreq] as %err ⟨Hargs, Hr⟩
   try wp_auto
   icases Hr with (⟨%He, %rp, Hresp, #Hae, Hwr⟩ | ⟨#He, #Hni, Hresp⟩)
@@ -83,9 +83,9 @@ theorem tracedTransport.RequestPreVote.wp_proof (wp_beforeSend : Tracer.beforeSe
     wp_apply wp_voteResp rp.Term' rp.Granted' as %gr %Hgr
     wp_apply wp_evReturn go!"prevote" (nameV j) g gr (pvReqV rq) (voteRespV rp.Term' rp.Granted') $$ [$Hg] as %p2 Hp2
     · ipureintro; exact Hgr
-    ihave Hstep := Hret $$ %j %rq %c %T %li %lt %rp Hvj Hrq Hae Hwr
+    ihave Hstep := Hret $$ %j %rq %c %T %li %lt %e %rp Hvj Hrq Hae Hwr
     wp_apply wp_Emit sk tc.sc p2 (evReturnV go!"prevote" (nameV j) (pvReqV rq) (voteRespV rp.Term' rp.Granted'))
-        (respAnn tc.rc.hk j (.pv c T li lt) rp.Granted' (uint.nat rp.Term')) $$ [Hp2 Hstep] as ⟨-, #Hann⟩
+        (respAnn tc.rc.hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term')) $$ [Hp2 Hstep] as ⟨-, #Hann⟩
     · iframe Hsink Hp2
       iexact Hstep
     try wp_auto

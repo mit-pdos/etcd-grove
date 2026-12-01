@@ -164,10 +164,10 @@ def raftSvc (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_co
         answers (fun rep => iprop(∃ r : VoteRespV, ⌜rep = encVoteResp r⌝ ∗ rvRespW γ r j c T ∗
           wAnn (wa j) (.rv c T li lt) r.failed r.granted (uint.nat r.term))) Φ)
     else if m = go!"RequestPreVote" then
-      iprop(∃ (v : PreVoteReqV) (c : SID) (T li lt : Nat),
-        ⌜bs = encPreVoteReq v ∧ pvReqW v c T li lt⌝ ∗ (wa j).req (.pv c T li lt) ∗
+      iprop(∃ (v : PreVoteReqV) (c : SID) (T li lt e : Nat),
+        ⌜bs = encPreVoteReq v ∧ pvReqW v c T li lt⌝ ∗ (wa j).req (.pv c T li lt e) ∗
         answers (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T ∗
-          wAnn (wa j) (.pv c T li lt) r.failed r.granted (uint.nat r.term))) Φ)
+          wAnn (wa j) (.pv c T li lt e) r.failed r.granted (uint.nat r.term))) Φ)
     else if m = go!"InstallSnapshot" then
       iprop(∃ (v : SnapReqV) (snd : SID) (T s st : Nat),
         ⌜bs = encSnapReq v⌝ ∗ isReqW γ snapP v snd j T s st ∗ (wa j).req (.is snd T s st) ∗

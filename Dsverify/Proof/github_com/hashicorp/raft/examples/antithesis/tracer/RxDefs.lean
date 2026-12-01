@@ -130,14 +130,14 @@ def rvReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.ha
 
 /-- A pre-vote's reply obligation (raft never answers one with an error). -/
 def pvReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.hashicorp.raft.RequestPreVoteRequest)
-    (c0 : SID) (T li lt : Nat) (γi γo : SpscNames) : IProp GF :=
+    (c0 : SID) (T li lt e : Nat) (γi γo : SpscNames) : IProp GF :=
   iprop(∀ rp : github_com.hashicorp.raft.RequestPreVoteResponse,
       pvResp tc.γ rp T -∗
-      tc.rc.hk.net.done tc.i (.pv c0 T li lt) γi rp.Granted' (uint.nat rp.Term') -∗
+      tc.rc.hk.net.done tc.i (.pv c0 T li lt e) γi rp.Granted' (uint.nat rp.Term') -∗
       tc.cellR (some γi) -∗ chanUsed γi -∗
       ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
       emitStep tc.sc (evReplyV go!"prevote" (nameV c0) (pvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
-        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.pv c0 T li lt) γo rp.Granted' (uint.nat rp.Term') ∗
+        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.pv c0 T li lt e) γo rp.Granted' (uint.nat rp.Term') ∗
           (tc.flightR null ∗ tc.cellR none))))
 
 /-- A TimeoutNow's reply obligation (raft never answers one with an error). -/
@@ -172,9 +172,9 @@ def rvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
 
 /-- A pre-vote's delivery (not reported). -/
 def pvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop(□ ∀ (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T li lt : Nat) (γc γo : SpscNames),
-    tc.flightR null -∗ pvReq rq c0 T li lt -∗ (wa tc.i).req (.pv c0 T li lt) ={⊤}=∗
-    rxSet tc (.pv c0 T li lt) γc ∗ pvReplyObl tc wa rq c0 T li lt γc γo)
+  iprop(□ ∀ (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T li lt e : Nat) (γc γo : SpscNames),
+    tc.flightR null -∗ pvReq rq c0 T li lt -∗ (wa tc.i).req (.pv c0 T li lt e) ={⊤}=∗
+    rxSet tc (.pv c0 T li lt e) γc ∗ pvReplyObl tc wa rq c0 T li lt e γc γo)
 
 /-- A TimeoutNow's delivery: its report `rpc.recv` (an empty request). -/
 def tnRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
@@ -347,15 +347,15 @@ theorem rx_pvReq_persistent rq c T li lt : Persistent (pvReq (GF := GF) rq c T l
 
 /-- A pre-vote's flight step. -/
 theorem pvFlightStep (t : Loc) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (p : Loc)
-    (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T li lt : Nat) (γi γo : SpscNames)
+    (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T li lt e : Nat) (γi γo : SpscNames)
     (hc : rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestPreVoteRequest.ty) #p) :
-    p ↦□ rq ∗ pvReq rq c0 T li lt ∗ pvReplyObl tc wa rq c0 T li lt γi γo ⊢
+    p ↦□ rq ∗ pvReq rq c0 T li lt ∗ pvReplyObl tc wa rq c0 T li lt e γi γo ⊢
       ∀ resp, rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
-          (pvRespQ tc.γ (raftAnn tc.rc.hk tc.i) c0 T li lt γi) resp -∗
+          (pvRespQ tc.γ (raftAnn tc.rc.hk tc.i) c0 T li lt e γi) resp -∗
         tc.cellR (some γi) -∗ spscConsumer (V := RPCResponse) γi [resp] -∗
         |={⊤}=> replyStep t tc rpc resp
           iprop(rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
-            (pvRespQ tc.γ (wa tc.i) c0 T li lt γo) resp ∗ (tc.flightR null ∗ tc.cellR none)) := by
+            (pvRespQ tc.γ (wa tc.i) c0 T li lt e γo) resp ∗ (tc.flightR null ∗ tc.cellR none)) := by
   haveI := rx_pvReq_persistent (GF := GF) rq c0 T li lt
   iintro ⟨#Hp, #Hrq, HK⟩ %resp Hin Hcr Hcu
   ihave Hcu : chanUsed γi $$ [Hcu]

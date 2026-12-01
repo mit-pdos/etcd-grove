@@ -1767,11 +1767,11 @@ premise but the transfer): pre-vote disabled (raft's `rc.pvd`, the checker's `!p
 configuration is fixed), each with its pre-grant token (the response's annotation, `pgAnn`). -/
 theorem ant_electQ (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (T : Nat) :
-    gprot.Inv ac.γg ∗ (⌜tc.rc.pvd = true⌝ ∨ pvQuorum ac.γg tc.rc.hk i T) ⊢
+    gprot.Inv ac.γg ∗ (⌜tc.rc.pvd = true⌝ ∨ ∃ e : Nat, pvQuorum ac.γg tc.rc.hk i T e) ⊢
       |={⊤}=> ∃ Q : List SID, ⌜Q.Nodup ∧ (∀ j ∈ Q, j ≠ i) ∧ (ac.cfg.preVote = false ∨
         ((∀ j ∈ Q, j ∈ ac.γg.srvs) ∧ ac.γg.srvs.length < 2 * (Q.length + 1)))⌝ ∗
         tokSet ac.γ (Q.map (fun j => Tok.fact (preGrantFactOf j i T))) := by
-  iintro ⟨#Hg, (%hp | #Hq)⟩
+  iintro ⟨#Hg, (%hp | ⟨%ep, #Hq⟩)⟩
   · imodintro
     iexists []
     isplitr
@@ -1822,7 +1822,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (s : SState) (op : StableOp)
     (hok : pendStOk s (.term .elect) op) (pre : Bool)
     (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
-    slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ pvQuorum ac.γg tc.rc.hk i (s.term + 1)) ∗
+    slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ ∃ e : Nat, pvQuorum ac.γg tc.rc.hk i (s.term + 1) e) ∗
       winResX ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect)) ∗ armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op)
         (tc.rc.hk.img.ar i op.w) (tc.rc.hk.img.cl i op.w)) := by
@@ -1839,7 +1839,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
   iintro HP
   have hC : RepAccV ac γr i (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
       (fun v => { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })
-      iprop(slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ pvQuorum ac.γg tc.rc.hk i (s.term + 1)) ∗
+      iprop(slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ ∃ e : Nat, pvQuorum ac.γg tc.rc.hk i (s.term + 1) e) ∗
         synced γd tc.rc st pre (winResX ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect))))
       (fun v => iprop(roleG γr i v.role ∗
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })) ∗
