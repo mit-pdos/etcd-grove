@@ -2,8 +2,7 @@
 # dsverify-lab's Rabia (rabia-r1wake-1) over the net extension and examples/lib/remote, in the part Rabia/
 # (etc/goose.py's project rabia): the server's links (roles/server/Link.lean), the driver's
 # (examples/rabianet/Link.lean) and the top level (examples/rabianet/TopLevelRobustness.lean:
-# `rabia_robust_of`, `rabia_robust.spec` from go-redis's `InitHyp` while §7 Q1 of
-# notes/rabia-plain-plan.md is open; `rabia_robust` itself waits on it).
+# `rabia_robust`).
 # The library functions are per-function trust-boundary axioms (Rabia/Proof/<pkg>/<fn>.lean and the main
 # tree's Proof/<pkg>/, reviews notes/axiom-review/dsv-fix4/, dsv-fix6/zerolog.md), listed below.
 #
@@ -13,7 +12,9 @@
 #
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline (2026-12-01, B3c): gogo's five, zerolog's five `Event` methods,
-# `os.signal.Notify.wp_proofQuietSigs`, `runtime.initFuncsOk`.
+# `os.signal.Notify.wp_proofQuietSigs`, `runtime.initFuncsOk`; and (2026-12-01, #76's decision on
+# notes/rabia-plain-plan.md §7 Q1) go-redis's initializer under the fips140 GODEBUG condition
+# (`github_com.go_redis.redis.v8.wp_initialize'`, notes/axiom-review/go-redis-init-fips.md).
 roots ^Rabia/Proof/rabia/
 axiom Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'
 axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType

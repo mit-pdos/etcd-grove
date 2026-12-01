@@ -12,15 +12,14 @@ go_dir = "examples/dsverify/rabia"
 go_pkg_dir = "examples/rabianet"
 
 # the goal: `theorem <theorem> : <theorem>.spec` in namespace Perennial.<namespace>, stated in the module
-# `statement`, proved in the module `proof` (shipped as a `sorry` stub). The goal is `rabia_robust_of`,
-# `rabia_robust.spec` from go-redis's initializer's hypothesis (the class `InitHyp`, the main tree's
-# generated `Proof/github_com/go_redis/redis/v8/Init.lean`), while notes/rabia-plain-plan.md §7 Q1 is
-# open (zeldovich-coordinator, #76 comment 7324860296): `rabia_robust.spec` alone is not provable without
-# it. When Q1 is decided, the goal becomes `rabia_robust`.
+# `statement`, proved in the module `proof` (shipped as a `sorry` stub). The goal is `rabia_robust`
+# (until 2026-12-01 `rabia_robust_of`, from go-redis's initializer's class `InitHyp`, while
+# notes/rabia-plain-plan.md §7 Q1 was open; decided in mit-pdos/etcd-grove#76 comment 7326991675:
+# the statement takes the fips140 GODEBUG condition, go-redis's initializer is an allowlisted axiom).
 statement = "Rabia.Spec.rabia.examples.rabianet.TopLevelRobustness"
 proof = "Rabia.Proof.rabia.examples.rabianet.TopLevelRobustness"
 namespace = "rabia.examples.rabianet"
-theorem = "rabia_robust_of"
+theorem = "rabia_robust"
 
 # the example's own Lean trees (module prefixes): the export leaves out every module under them but the
 # statement's closure and `give`; and its Lean package path, whose modules anywhere in the tree (outside
@@ -41,16 +40,17 @@ give = [
   "Rabia.Proof.github_com.rs.zerolog.NewNil",
   "Rabia.Proof.github_com.rs.zerolog.internal.json.InitLoop",
 ]
-# CLAUDE.md's sentence on the goal's premises (the goal is an implication: InitHyp above)
-premises = "the goal `rabia_robust_of.spec` takes one premise, temporarily: go-redis's initializer meets its spec (the class `github_com.go_redis.redis.v8.InitHyp`, at every machine's heap), until the project decides how go-redis's initializer is trusted; the statement `rabia_robust.spec` itself takes none"
+# CLAUDE.md's sentence on the goal's premises
+premises = "the goal `rabia_robust.spec` takes one premise, on the machines' initial state: every process is launched with `GODEBUG`'s `fips140` setting unset or `off` (`crypto.fips140.godebugFips140 = \"\" ∨ crypto.fips140.godebugFips140 = \"off\"`), which go-redis's initializer's axiom needs"
 # the trust-base baseline of the example's own proof
 tcb_collection = "etc/tcb-collections/rabia.txt"
 
-# the trust-boundary axioms the proof rests on (etc/tcb-collections/rabia.txt, its 12 `axiom` lines,
+# the trust-boundary axioms the proof rests on (etc/tcb-collections/rabia.txt, its 13 `axiom` lines,
 # 2026-12-01), allowlisted by name (no KitLibs: zeldovich-coordinator, #76 comment 7324860296). The
 # export gives each one's declaring module (gogo's and zerolog's are the part's,
 # `Rabia/Proof/github_com/{gogo,rs}/`) with the part's modules it imports.
 allowed_axioms = [
+  { name = "Perennial.github_com.go_redis.redis.v8.wp_initialize'", why = "go-redis v8.11.5's initializer establishes its package fact when the fips140 GODEBUG setting is unset or off (the goal's premise): translated names only, its untranslated init code and its imports' (crypto/tls's closure, whose crypto/internal/fips140 init panics on an unknown setting) run at program start and return (refuted without the condition: notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md; author's notes notes/axiom-review/go-redis-init-fips.md, independent review pending)" },
   { name = "Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'", why = "gogo/protobuf's gogoproto initializer establishes its package fact: translated names only, its untranslated init code runs at program start and returns (review notes/axiom-review/dsv-inits/github-com-gogo-protobuf-gogoproto.md)" },
   { name = "Perennial.github_com.gogo.protobuf.proto.wp_initialize'", why = "gogo/protobuf's proto initializer establishes its package fact: translated names only, its untranslated init code runs at program start and returns (review notes/axiom-review/dsv-inits/github-com-gogo-protobuf-proto.md)" },
   { name = "Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType", why = "proto.RegisterEnum(\"message.MsgType\", ...), called once in rabia's message init with the package state, writes enumValueMaps and returns (gogo/protobuf v1.3.2 proto/properties.go; review notes/axiom-review/dsv-fix4/gogo-proto-register.md)" },
@@ -67,5 +67,5 @@ allowed_axioms = [
 
 # the opening prompt's sentences about the system (etc/challenges/challenge-prompt.txt)
 [prompt]
-system = "a key-value store replicated by Rabia's randomized consensus over Go's net, for every deployment the driver accepts, from go-redis's initializer's hypothesis (`InitHyp`, a premise of the goal)"
+system = "a key-value store replicated by Rabia's randomized consensus over Go's net, for every deployment the driver accepts, every process launched with GODEBUG's fips140 setting unset or off (the goal's premise)"
 check = "whose driver runs a linearizability check of the clients' history"
