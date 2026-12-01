@@ -94,7 +94,8 @@ by default). -/
 def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
     (chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True))
-    (tie : SID → GName → IProp GF := fun _ _ => iprop(True)) : RaftHooks GF where
+    (tie : SID → GName → IProp GF := fun _ _ => iprop(True))
+    (tieC : SID → GName → IProp GF := fun _ _ => iprop(True)) : RaftHooks GF where
   net := {
     term := fun j t => tokF γ (.term (nameOf j) (t : Int))
     vote := fun c T li lt => tokF γ (.fact (voteFactOf c T li lt))
@@ -107,6 +108,7 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     fseen := fun _ _ => iprop(True)
     chan := chan
     tie := tie
+    tieC := tieC
     tn := fun j => iprop(∃ c, tokF γ (.fact (tnFact c j)))
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance

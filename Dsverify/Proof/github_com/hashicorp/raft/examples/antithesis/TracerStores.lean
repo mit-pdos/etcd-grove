@@ -234,7 +234,7 @@ theorem antV_writeV (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
       (fun v => iprop(roleG γr i v.role ∗ tokSet ac.γ (viewToks i (madeOf (f v))) ∗
         ⌜1 ≤ (madeOf (f v)).dur.term ∧ (madeOf (f v)).dur.term < 2 ^ 63⌝ ∗ ⌜dep = none → w = .term v.dur.term⌝ ∗ W)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev))
-    (hfa : ∀ v, (f v).applied = v.applied) :
+    (hfa : ∀ v, (f v).applied = v.applied) (hff : ∀ v, (f v).flight = v.flight) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ armR ac.γ i dep ⊢
     emitStep (antSCV ac γa γr k i) ev r
       (fun r' => iprop(W ∗ armR ac.γ i dep ∗ antAr γa i (wop w) ∗
@@ -244,7 +244,7 @@ theorem antV_writeV (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
   · iframe Hrc Hrs
   have hle := ReceiptBoundLe.le (GF := GF) (2 ^ 62)
@@ -326,8 +326,8 @@ theorem antV_writeV (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
   imodintro
   iunfold antRV
   iexists madeOf (f v)
-  rw [show (madeOf (f v)).applied = v.applied from hfa v]
-  iframe Hrs Harm Hvt' Happ
+  rw [show (madeOf (f v)).applied = v.applied from hfa v, show (madeOf (f v)).flight = v.flight from hff v]
+  iframe Hrs Harm Hvt' Happ Hvf
   isplitl [Hq Hq2 Hview]
   · unfold idleTok
     iframe Hview
@@ -593,14 +593,15 @@ theorem ant_wrStep (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         ⌜1 ≤ (madeOf (f v)).dur.term ∧ (madeOf (f v)).dur.term < 2 ^ 63⌝ ∗ ⌜dep = none → w = .term v.dur.term⌝ ∗
         (armR ac.γ i dep -∗ Wop))))
     (hfit : ∀ r, repFits (repOf (antSCV ac γa γr k i) (r + 1) ev))
-    (hfa : ∀ v, (f v).applied = v.applied := by intro v; rfl) :
+    (hfa : ∀ v, (f v).applied = v.applied := by intro v; rfl)
+    (hff : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ armR ac.γ i dep ⊢
       wrStep tc ev Wop (tc.rc.hk.img.ar i op) (tc.rc.hk.img.cl i op) := by
   unfold wrStep
   rw [H.hsc, H.har, H.hcl, antSCV_R, ← hw]
   iintro ⟨#Hinv, #Hg, #Hrd, HP, HaR⟩ %r
   ihave Hs := antV_writeV ac H.hs H.hL H.hE' γa γr H.hlk k i H.hik H.hk ev w f hboot hcp hf dep P
-    iprop(armR ac.γ i dep -∗ Wop) hC r (hfit r) hfa $$ [HP HaR]
+    iprop(armR ac.γ i dep -∗ Wop) hC r (hfit r) hfa hff $$ [HP HaR]
   · iframe Hinv Hg Hrd HP HaR
   iapply emitStep_wand' $$ Hs
   iintro %r' ⟨HW, HaR, Har, Hcl⟩

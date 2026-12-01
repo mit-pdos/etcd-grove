@@ -127,6 +127,48 @@ theorem slotOk_dep {m : Img} {a : ArmV} {Md : GMap Nat GName} {kc : Nat} {F : GM
   intro w r v ha
   exact Or.inl ⟨kc, g, GMap.lookup_insert _ _ _⟩
 
+/-- (helper he) The extras' invariants across an entry's stage moved within the answered ones (closed or not kept). -/
+theorem slotXOk_set {f : Option NetMsg} {RP : GMap SpscNames RepV} {FD : GMap SpscNames (NetMsg × Bool × Nat × Img)}
+    {E : GMap SpscNames Ent} {o : Option SpscNames} (h : FtOk f E o ∧ RpOk RP FD E) (k : SpscNames) (e e' : Ent)
+    (he : E.lookup k = some e) (hcl : e'.cl = e.cl) (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) :
+    FtOk f (E.insert k e') o ∧ RpOk RP FD (E.insert k e') := by
+  unfold RpOk at h ⊢
+  obtain ⟨hf, h1, h2⟩ := h
+  refine ⟨?_, ?_, ?_⟩
+  · intro mm hmm
+    obtain ⟨j, e0, ho, he0, hs, hm⟩ := hf mm hmm
+    have hj : k ≠ j := by rintro rfl; rw [he] at he0; cases he0; exact hpe hs
+    exact ⟨j, e0, ho, by rw [GMap.lookup_insert_ne _ _ hj]; exact he0, hs, hm⟩
+  · intro j x hx
+    obtain ⟨e0, y, he0, hc, hy, hok⟩ := h1 j x hx
+    by_cases hj : k = j
+    · subst hj; rw [he] at he0; cases he0
+      exact ⟨e', y, GMap.lookup_insert _ _ _, hcl.trans hc, hy, hok⟩
+    · exact ⟨e0, y, by rw [GMap.lookup_insert_ne _ _ hj]; exact he0, hc, hy, hok⟩
+  · intro j e0 he0 hc hp
+    by_cases hj : k = j
+    · subst hj; rw [GMap.lookup_insert] at he0; cases he0; exact h2 k e he (hcl ▸ hc) hpe
+    · rw [GMap.lookup_insert_ne _ _ hj] at he0; exact h2 j e0 he0 hc hp
+
+/-- (helper he) The extras' invariants at an open entry answered (`respLaw`: the flight token absorbed, the record
+made). -/
+theorem slotXOk_ans {RP : GMap SpscNames RepV} {FD : GMap SpscNames (NetMsg × Bool × Nat × Img)}
+    {E : GMap SpscNames Ent} {o : Option SpscNames} (h : RpOk RP FD E) (k : SpscNames) (e e' : Ent)
+    (he : E.lookup k = some e) (hc : e.cl = false) (hc' : e'.cl = false) (y : NetMsg × Bool × Nat × Img) :
+    FtOk none (E.insert k e') o ∧ RpOk RP (FD.insert k y) (E.insert k e') := by
+  unfold RpOk at h ⊢
+  obtain ⟨h1, h2⟩ := h
+  refine ⟨(fun _ h => by cases h), ?_, ?_⟩
+  · intro j x hx
+    obtain ⟨e0, y0, he0, hc0, hy, hok⟩ := h1 j x hx
+    have hj : k ≠ j := by rintro rfl; rw [he] at he0; cases he0; rw [hc] at hc0; cases hc0
+    exact ⟨e0, y0, by rw [GMap.lookup_insert_ne _ _ hj]; exact he0, hc0,
+      by rw [GMap.lookup_insert_ne _ _ hj]; exact hy, hok⟩
+  · intro j e0 he0 hc0 hp
+    by_cases hj : k = j
+    · subst hj; rw [GMap.lookup_insert] at he0; cases he0; rw [hc'] at hc0; cases hc0
+    · rw [GMap.lookup_insert_ne _ _ hj] at he0; exact h2 j e0 he0 hc0 hp
+
 /-- An entry found by its stage's fragment. -/
 theorem slot_entry {F : GMap SpscNames (NetMsg × FSt)} {E : GMap SpscNames Ent}
     (hfl : ∀ k, F.lookup k = (E.lookup k).map (fun e => (e.m, e.st))) (k : SpscNames) (mm : NetMsg) (s : FSt)
@@ -148,14 +190,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-! ## The entries' bodies -/
 
-theorem entB_pend (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) (h : e.st = .pend) :
+theorem entB_pend (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) (h : e.st = .pend) (hc : e.cl = false) :
     entB (GF := GF) γ i k e ⊢ clB k e.cl := by
   rcases e with ⟨m, st, cl, ou⟩
-  simp only at h
-  subst h
+  simp only at h hc
+  subst h; subst hc
   simp only [entB, stB]
   iintro ⟨H, -⟩
   iexact H
+
+/-- (helper he: D1/F1) A closed pending entry holds its pending fragment (an error answer gave it back). -/
+theorem entB_pendClosed (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) (h : e.st = .pend) (hc : e.cl = true) :
+    entB (GF := GF) γ i k e ⊢ k ↪[γ.fl i] (e.m, FSt.pend) ∗ iprop(True) := by
+  rcases e with ⟨m, st, cl, ou⟩
+  simp only at h hc
+  subst h; subst hc
+  simp only [entB, stB]
+  iintro ⟨-, H⟩
+  iframe H
 
 theorem entB_ans (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) (h : e.st = .ans) :
     entB (GF := GF) γ i k e ⊢ clB k e.cl ∗ parked γ i := by
@@ -240,6 +292,19 @@ theorem ghostVar_three {A : Type} [Pos.Countable A] (g : GName) (a b c : A) :
   simp only [Qp.le_iff, Qp.val_add, Qp.val_one, Qp.val_half] at h1
   grind
 
+/-- (helper he) The slot's extras across an entry's stage moved within the answered ones. -/
+theorem slotX_set (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
+    (o : Option SpscNames) (k : SpscNames) (e e' : Ent) (he : E.lookup k = some e) (hcl : e'.cl = e.cl)
+    (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) :
+    slotX (GF := GF) γ i FD E o ⊢ slotX γ i FD ((E.delete k).insert k e') o := by
+  unfold slotX
+  iintro ⟨%f, %RP, H1, H2, H3, H4, %h⟩
+  iexists f, RP
+  iframe H1 H2 H3 H4
+  ipureintro
+  rw [GMap.insert_delete]
+  exact slotXOk_set h k e e' he hcl hpe hpe'
+
 /-! ## The hooks -/
 
 /-- **Raft's `chan`** (the deployment's): the flight map's exclusive pending fragment of the response channel `γc`, the
@@ -261,21 +326,39 @@ theorem antN_durN : (↑antN : CoPset) ⊆ ⊤ \ ↑durN := by
 /-- (helper ha) **Raft's response law** (`core.respLaw`, rows C1-C5, D1-D4), at the deployment's hooks. -/
 theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (rc : RCtx GF)
     (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
-    (htie : rc.hk.net.tie = tieF ac.γ) : respLaw ac.γg rc i := by
+    (htie : rc.hk.net.tie = tieF ac.γ) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m)) :
+    respLaw ac.γg rc i := by
   intro m ok rt A B im γc _ hfi
-  rw [hchan, hdone, htie]
+  rw [hchan, hdone, htie, hfl]
   unfold antChan
-  iintro ⟨#Htie, -, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw⟩
+  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw⟩
   imod ant_slotAcc ac γa hlk (⊤ \ ↑durN) antN_durN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   unfold imgQ
   icombine Hq0 Hq gives %hq
   have hm0 : m0 = im := hq.2
   subst hm0
   iunfold srvSlot at Hsl
-  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, %hok⟩
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
+  iunfold slotX at Hx
+  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, %hx⟩
+  unfold ftH
+  ihave %hf := ghostVar_agree _ _ _ _ _ $$ Hf Hft
+  subst hf
   icombine HF Hfr gives %hF
   obtain ⟨e, he, hem, hes⟩ := slot_entry hok.fl γc m .pend hF
   subst hem
+  -- (helper he: D1, §11 C2) the answered entry is open: a closed pending entry holds its fragment
+  by_cases hecl : e.cl = true
+  · ihave ⟨Hk, -⟩ := (BigSepM.bigSepM_lookup_acc (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+      ((gmap_get?_eq EE γc).trans he)).1 $$ HE
+    ihave ⟨Hf2, -⟩ := entB_pendClosed ac.γ i γc e hes hecl $$ Hk
+    ihave %hv := ghostMapElem_valid_2 _ _ _ _ _ _ $$ Hfr Hf2
+    exfalso
+    have := DFrac.valid_op_own hv.1
+    simp at this
+  have hecl' : e.cl = false := by cases h : e.cl <;> simp_all
+  -- (D1) the flight token absorbed: both halves at `none`
+  imod ghostVar_update_halves (none : Option NetMsg) (ac.γ.ft i) _ _ $$ Hf Hft with ⟨Hf, Hft⟩
   -- (C4) no deposit: a deposit's quarter is of the tied record, raft's half at `none`
   by_cases hD : ∃ j g, Md.lookup j = some g
   · obtain ⟨j, g, hj⟩ := hD
@@ -303,7 +386,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   imod ghost_map_insert_persist γc (e.m, ok, rt, m0) hfd $$ HFD with ⟨HFD, #Hdone⟩
   ihave ⟨Hk, HE⟩ := (BigSepM.bigSepM_delete (Φ := fun k e => entB (GF := GF) ac.γ i k e)
     ((gmap_get?_eq EE γc).trans he)).1 $$ HE
-  ihave Hk := entB_pend ac.γ i γc e hes $$ Hk
+  ihave Hk := entB_pend ac.γ i γc e hes hecl' $$ Hk
   ihave Hk := entB_mkAns ac.γ i γc e.m e.cl $$ [Hk Hpw]
   · iframe Hk
     unfold parked
@@ -312,10 +395,18 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .ans, e.cl, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm] with -
   · unfold srvSlot
     iexists a, Md, kc, F.insert γc (e.m, FSt.ans), FD.insert γc (e.m, ok, rt, m0), (EE.delete γc).insert γc ⟨e.m, .ans, e.cl, false⟩, o
     iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+    isplitl [Hf Hft Hrp Hrpm]
+    · unfold slotX
+      iexists none, RP
+      unfold ftB ftH
+      iframe Hf Hft Hrp Hrpm
+      ipureintro
+      rw [GMap.insert_delete]
+      exact slotXOk_ans hx.2 γc e ⟨e.m, .ans, e.cl, false⟩ he hecl' hecl' _
     ipureintro
     rw [GMap.insert_delete]
     exact slotOk_ans hok γc e he hes hmd (e.m, ok, rt, m0) rfl (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
@@ -332,7 +423,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   iintro %r Hpr
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m1, Hq1, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
-  icases Hsl with ⟨%a2, %Md2, %kc2, %F2, %FD2, %EE2, %o2, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, %hok2⟩
+  icases Hsl with ⟨%a2, %Md2, %kc2, %F2, %FD2, %EE2, %o2, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok2⟩
   icombine HF Hfr gives %hF2
   obtain ⟨e2, he2, hem2, hes2⟩ := slot_entry hok2.fl γc e.m .ans hF2
   ihave ⟨Hk, HE⟩ := (BigSepM.bigSepM_delete (Φ := fun k e => entB (GF := GF) ac.γ i k e)
@@ -350,10 +441,11 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .sent, e2.cl, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE2 γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE] with -
+  ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 rfl (by rw [hes2]; simp) (by simp) $$ Hx
+  imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
   · unfold srvSlot
     iexists a2, Md2, kc2, F2.insert γc (e.m, FSt.sent), FD2, (EE2.delete γc).insert γc ⟨e.m, .sent, e2.cl, false⟩, o2
-    iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+    iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
     ipureintro
     rw [GMap.insert_delete]
     exact slotOk_set hok2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp)
@@ -377,16 +469,16 @@ theorem ant_depIdle (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   iintro ⟨#Hinv, #Ht, Hq, Hcn⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
-  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, %hok⟩
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
   ihave ⟨%ho, Hc, Hcn⟩ := cellH_agree ac.γ i o none $$ [Hc Hcn]
   · iframe Hc Hcn
   subst ho
   imod depM_deposit ac.γ i Md kc hok.kc g p (⊤ \ ↑antN) $$ [HMd Hmd Hq Ht] with ⟨HMd, Hmd, Hw⟩
   · iframe HMd Hmd Hq Ht
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
   · unfold srvSlot
     iexists a, Md.insert kc g, kc + 1, F, FD, EE, none
-    iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+    iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
     ipureintro; exact slotOk_dep hok g (fun k x h _ => by cases h)
   imodintro
   iframe Hcn Hw
@@ -404,7 +496,7 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
   iintro ⟨#Hinv, #Ht, Hq, Hcs⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
-  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, %hok⟩
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
   ihave ⟨%ho, Hc, Hcs⟩ := cellH_agree ac.γ i o (some γi) $$ [Hc Hcs]
   · iframe Hc Hcs
   subst ho
@@ -422,10 +514,10 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
       rw [he] at he0; cases he0; exact hp hst
     imod depM_deposit ac.γ i Md kc hok.kc g p (⊤ \ ↑antN) $$ [HMd Hmd Hq Ht] with ⟨HMd, Hmd, Hw⟩
     · iframe HMd Hmd Hq Ht
-    imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE] with -
+    imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
     · unfold srvSlot
       iexists a, Md.insert kc g, kc + 1, F, FD, EE, some γi
-      iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+      iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
       ipureintro; exact slotOk_dep hok g hfz
     imodintro
     ileft
@@ -451,10 +543,11 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
       ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .sent, e.cl, true⟩)
         ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE γi))).2 $$ [Hk HE]
       · iframe Hk HE
-      imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE] with -
+      ihave Hx := slotX_set ac.γ i FD EE (some γi) γi e ⟨e.m, .sent, e.cl, true⟩ he rfl (by rw [hst]; simp) (by simp) $$ Hx
+      imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
       · unfold srvSlot
         iexists a, Md, kc, F, FD, (EE.delete γi).insert γi ⟨e.m, .sent, e.cl, true⟩, some γi
-        iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+        iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
         ipureintro
         have h1 := slotOk_set hok γi e ⟨e.m, .sent, e.cl, true⟩ he rfl rfl (by rw [hst]; simp) (by simp)
           (fun _ => ⟨rfl, hcl⟩)
@@ -473,7 +566,7 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
         iintro Hpr'
         imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m1, Hq1, Hsl, Hcl⟩
         iunfold srvSlot at Hsl
-        icases Hsl with ⟨%a2, %Md2, %kc2, %F2, %FD2, %EE2, %o2, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, %hok2⟩
+        icases Hsl with ⟨%a2, %Md2, %kc2, %F2, %FD2, %EE2, %o2, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok2⟩
         icombine HF Hfr gives %hF2
         obtain ⟨e2, he2, hem2, hes2⟩ := slot_entry hok2.fl γi e.m .sent hF2
         by_cases hout2 : e2.cl = false ∧ e2.out = true
@@ -486,10 +579,11 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
           ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e)
             (x := ⟨e.m, .sent, e2.cl, false⟩) ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE2 γi))).2 $$ [Hk HE]
           · iframe Hk HE
-          imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE] with -
+          ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γi e2 ⟨e.m, .sent, e2.cl, false⟩ he2 rfl (by rw [hes2]; simp) (by simp) $$ Hx
+          imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
           · unfold srvSlot
             iexists a2, Md2, kc2, F2, FD2, (EE2.delete γi).insert γi ⟨e.m, .sent, e2.cl, false⟩, o2
-            iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+            iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
             ipureintro
             have h1 := slotOk_set hok2 γi e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp)
               (by simp) (fun h => by cases h)

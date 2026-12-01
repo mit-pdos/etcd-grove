@@ -678,6 +678,20 @@ structure AntNames where
   /-- (helper ha) node `i`'s answers' records (`ghostMap`, response channel ↦ (request, success, term, image)): its
   persistent elements are raft's `done`. -/
   fd : SID → GName
+  /-- (#68 H2b, helper he: §12.0 D1) node `i`'s flight token (`ghostVar`, `Option NetMsg`): raft's `flight i m` is a half
+  at `some m`, minted at the set step, absorbed by raft's response law, given back by an error answer (F1); the other
+  half is the σ link's (`Link.lean`'s `ftH`). -/
+  ft : SID → GName
+  /-- (helper he: §12.0 D2, as a pin) node `i`'s request in flight as its tracer's view has it (`ghostVar`,
+  `Option Fact`): one half in the report state (`antRV`, the view's `flight`), the other the delivering goroutine's
+  (in its idle token `flightR`, and in the reply's obligation while a request is in flight). -/
+  vf : SID → GName
+  /-- (helper he: §12.0 D3) node `i`'s closed entries' reports (`ghostMap`, response channel ↦ (commit read, the
+  success reply's term)): persistent elements, with the tokens the reply minted in the σ link (`Link.lean`'s `repB`). -/
+  rp : SID → GName
+  /-- (helper he: FC2) node `i`'s commit tie (`dghostVar`, `Option GName`): unset at the draw, set once (persistent)
+  by the per-raft-context step to the name of raft's commit index ghost `rc.dur.ci` (the hook `tieC`). -/
+  tci : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:

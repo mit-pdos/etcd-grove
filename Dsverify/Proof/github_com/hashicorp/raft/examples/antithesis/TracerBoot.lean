@@ -104,7 +104,7 @@ theorem ant_bootLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   rw [antSCV_R]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, -, #Hvt, Happ⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, -, #Hvt, Happ, Hvf⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
   · iframe Hrc Hrs
   imod ant_registerBoot ac ⊤ CoPset.subseteq_top k i r v hik $$ [Hinv Hidle Hbt] with ⟨%hrv, Hw, Hsent⟩
@@ -133,10 +133,10 @@ theorem ant_bootLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   · iframe Hinv Hw Hok
   imodintro
   dsimp only
-  isplitl [Hidle Hrs Harm Hrole Happ]
+  isplitl [Hidle Hrs Harm Hrole Happ Hvf]
   · iunfold antRV
     iexists bootV ac.γg.g
-    iframe Hidle Hrs Harm Hrole Hvt Happ
+    iframe Hidle Hrs Harm Hrole Hvt Happ Hvf
     isplitr
     · ipureintro; exact hann
     ipureintro; exact ⟨Nat.le_refl 1, by show (1 : Nat) < 2 ^ 63; decide⟩

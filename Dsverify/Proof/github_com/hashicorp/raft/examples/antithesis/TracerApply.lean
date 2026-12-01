@@ -331,7 +331,7 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
   imod appH_update ac.γ i v.applied k0 idx ⊤ $$ [Happ Hap0] with ⟨%hva, Happ, Hap0⟩
   · iframe Happ Hap0
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
@@ -375,7 +375,7 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   iframe Hap0
   iunfold antRV
   iexists { v with applied := idx }
-  iframe Hidle Hrs Harm Hrole Happ
+  iframe Hidle Hrs Harm Hrole Happ Hvf
   isplitr
   · ipureintro; exact hann
   isplitr
