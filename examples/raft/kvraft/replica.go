@@ -133,15 +133,12 @@ func (r *Replica) persist() {
 //
 // How a Ready is written (split.go): it is applied to the storage and written to the file in one
 // hold of dmu (saveReady), so that the snapshotter's writes never come between a Ready's writes.
-// Every Ready is written split, in etcd's order, as several whole images of the file: its snapshot
-// alone (with the hard state before it, and no entries above it), then its entries in random
-// whole-entry chunks, then all its entries (still with the hard state before it), then the image
-// with its hard state, each step but the last taken only when raft's proof covers the partial image
-// (snapSplit, entsSplit; #66 T3b removes these checks) and the step adds something. A crash between
-// them keeps a prefix. Exercised: a snapshot written apart from its entries and hard state, torn
-// whole-entry prefixes of a Ready's entries, the entries apart from the hard state, and (#66 tier 2)
-// a term or vote change torn from its snapshot and entries. Not exercised: a torn record within an
-// entry.
+// Every Ready is written in etcd's order, one piece per write (#66 T3): its snapshot alone (with the
+// hard state before it, and no entries above it), then its entries one at a time (still with the
+// hard state before it), then the image with its hard state. A crash between them keeps a prefix.
+// Exercised: a snapshot written apart from its entries and hard state, every prefix of a Ready's
+// entries, the entries apart from the hard state, and a term or vote change torn from its snapshot
+// and entries. Not exercised: a torn record within an entry.
 //
 // Snapshots and compaction are asked of the snapshot goroutine (request), as in kvdurable. It
 // returns when the incarnation stops (stop), between two Readys.
