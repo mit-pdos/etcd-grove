@@ -85,6 +85,10 @@
 //	sortslice.go        reflect/sort-slice               sort.Slice: reflectlite Swapper, Len           R2
 //	binaryrw.go         reflect/binary-rw                encoding/binary's struct walk, "_" fields      R1 R2
 //	fmtprint.go         reflect/fmt-print                %v/%+v/%#v of composites, sorted map keys      R1 R2
+//	fmtused.go          reflect/fmt-named-scalar         %d/%s/%v of named ints, strings (bbolt, hraft) R2
+//	                    reflect/fmt-map                  %v of maps, keys sorted (k8s, swiftpaxos)      R2
+//	                    reflect/fmt-struct               %+v of a *struct (craq)                        R1 R2
+//	                    reflect/fmt-go-syntax            %#v of a *struct, an errors.New error (craq)   R1 R2
 //	unexported.go       reflect/unexported               read-only values: Interface and Set panic      R1 R2
 //	jsonwalk.go         reflect/json-walk                json (v2) fields by tag, maps, Marshaler, decode R1 R2
 //	rpcregister.go      reflect/rpc-register             net/rpc: method sets, func types, Value.Call   R1 R2

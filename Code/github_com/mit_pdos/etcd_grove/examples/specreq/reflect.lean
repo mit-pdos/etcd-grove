@@ -169,6 +169,36 @@ noncomputable def withStringers.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] withStringers.ty
 
+noncomputable def ServerID.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.ServerID" [])
+
+attribute [irreducible] ServerID.ty
+
+noncomputable def Empty.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.Empty" [])
+
+attribute [irreducible] Empty.ty
+
+noncomputable def Set'.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.Set" [])
+
+attribute [irreducible] Set'.ty
+
+noncomputable def Quorum.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.Quorum" [])
+
+attribute [irreducible] Quorum.ty
+
+noncomputable def NodeMeta.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.NodeMeta" [])
+
+attribute [irreducible] NodeMeta.ty
+
+noncomputable def Item.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.Item" [])
+
+attribute [irreducible] Item.ty
+
 noncomputable def URLs.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.URLs" [])
 
@@ -512,6 +542,18 @@ noncomputable def MustPanicContextKeyNotComparable [GooseExts] [GoGlobalContext]
 
 noncomputable def ReqFmtPrint [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.ReqFmtPrint"
+
+noncomputable def ReqFmtNamedScalar [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.ReqFmtNamedScalar"
+
+noncomputable def ReqFmtMap [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.ReqFmtMap"
+
+noncomputable def ReqFmtStruct [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.ReqFmtStruct"
+
+noncomputable def ReqFmtGoSyntax [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.ReqFmtGoSyntax"
 
 noncomputable def unwrapNopCloser [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/specreq/reflect.unwrapNopCloser"
@@ -2496,6 +2538,261 @@ noncomputable def ReqFmtPrint.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType ReadState.ty)))) (Pair (Var "rs") (Var "$r0"))))))))
+  (Val #())))
+
+/-- REQ reflect/fmt-named-scalar: %d, %s and %v of named integer and string types with no methods
+    print their values (printValue's Int/Uint/String kinds). Users (reached by proofs): bbolt
+    tx.go Tx.WriteTo `fmt.Errorf("meta %d copy: %s", i, err)` with i a common.Pgid (named uint64;
+    Proof/go_etcd_io/bbolt/Tx__WriteTo.lean); hashicorp/raft raft.go:737
+    `fmt.Errorf("cannot find replication state for %s", *id)` and raft.go:999
+    `fmt.Errorf("failed to make TimeoutNow RPC to %v: %v", ...)` with a ServerID
+    (Dsverify/Proof/github_com/hashicorp/raft/Raft__leaderLoop.lean,
+    Raft__leadershipTransfer_.lean).
+    Assumes: nothing.
+    Specs: none yet; needs R2's ValueOf, Kind and the typed getters Int, Uint, String (doc.go).
+
+    go: fmtused.go:34:6 -/
+noncomputable def ReqFmtNamedScalar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$a0" (Val #(go!"short write"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (Let "base" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve go.error go!"Error"))) (Let "$a0" (Val #(go!"failed to make TimeoutNow RPC to %v: %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert ServerID.ty go.any))) (Val #(go!"s3")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "base")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #()))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"failed to make TimeoutNow RPC to s3: short write"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-named-scalar: %v of a named string: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve go.error go!"Error"))) (Let "$a0" (Val #(go!"cannot find replication state for %s"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert ServerID.ty go.any))) (Val #(go!"s2")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #()))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"cannot find replication state for s2"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-named-scalar: %s of a named string: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve go.error go!"Error"))) (Let "$a0" (Val #(go!"meta %d copy: %s"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Pgid.ty go.any))) (Val #(W64 1)))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "base")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #()))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"meta 1 copy: short write"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-named-scalar: %d of a named uint64: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "base") (Var "$r0"))))))))
+  (Val #())))
+
+/-- REQ reflect/fmt-map: %v (and Println's %v) of maps print "map[" then key:value pairs sorted by
+    key, then "]" (printValue's Map kind, internal/fmtsort's comparison of string and int keys; the
+    values here are strings and empty structs). Users: k8s client-go listers/apps/v1
+    daemonset_expansion.go GetPodDaemonSets (`%v` of a pod's labels, map[string]string; the axiom
+    wp_Errorf_labelArgs, Proof/k8s_io/client_go/listers/apps/v1/ErrorfLabels.lean); client-go
+    tools/cache/thread_safe_store.go storeIndex.addIndexers (`"indexer conflict: %v"` of a sets.Set[string]; the axiom
+    wp_Errorf_setArgs, Proof/k8s_io/client_go/tools/cache/ErrorfSet.lean); swiftpaxos
+    swift/recovery.go:704 (`log.Println("FQ:", r.FQ, "SQ:", r.SQ)`, over the no-op log model).
+    Assumes: nothing.
+    Specs: none yet; needs R2's MapRange (or MapKeys and MapIndex), Kind, NumField (0, for {}),
+    the typed getters String and Int, and fmtsort (doc.go).
+
+    go: fmtused.go:67:6 -/
+noncomputable def ReqFmtMap.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$k0" (Val #(go!"tier"))
+  (Let "$v1" (Val #(go!"web"))
+  (Let "$k2" (Val #(go!"app"))
+  (Let "$v3" (Val #(go!"x"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string go.string)))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression go.string (Var "$v3")))]))))))
+  (Let "labels" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$k0" (Val #(go!"b"))
+  (Let "$k1" (Val #(go!"a"))
+  (App (Val (GoInstruction (CompositeLiteral Set'.ty))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementLiteralValue [])), (KeyedElement (some (KeyExpression go.string (Var "$k1"))) (ElementLiteralValue []))]))))
+  (Let "conflict" (App (Val (GoInstruction (GoAlloc Set'.ty))) (App (Val (GoInstruction (GoZeroVal Set'.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$k0" (Val #(W32 3))
+  (Let "$k1" (Val #(W32 1))
+  (App (Val (GoInstruction (CompositeLiteral Quorum.ty))) (LiteralValue [(KeyedElement (some (KeyExpression go.int32 (Var "$k0"))) (ElementLiteralValue [])), (KeyedElement (some (KeyExpression go.int32 (Var "$k1"))) (ElementLiteralValue []))]))))
+  (Let "q" (App (Val (GoInstruction (GoAlloc Quorum.ty))) (App (Val (GoInstruction (GoZeroVal Quorum.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"FQ:")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert Quorum.ty go.any))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintln []))) (Val #())) (Var "$a0")))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"FQ: map[1:{} 3:{}]\n"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-map: Println of a map[int32]struct{}: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Quorum.ty))) (Pair (Var "q") (Var "$r0")))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve go.error go!"Error"))) (Let "$a0" (Val #(go!"indexer conflict: %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Set'.ty go.any))) (App (Val (GoInstruction (GoLoad Set'.ty))) (Var "conflict")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #()))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"indexer conflict: map[a:{} b:{}]"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-map: %v of a sets.Set[string]: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Set'.ty))) (Pair (Var "conflict") (Var "$r0")))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve go.error go!"Error"))) (Let "$a0" (Val #(go!"could not find daemon set for pod %s in namespace %s with labels: %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"p")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"ns")))
+  (Let "$sl2" (App (Val (GoInstruction (Convert (go.GoType.MapType go.string go.string) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "labels")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #()))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"could not find daemon set for pod p in namespace ns with labels: map[app:x tier:web]"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-map: %v of map[string]string: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.string)))) (Pair (Var "labels") (Var "$r0"))))))))
+  (Val #())))
+
+/-- REQ reflect/fmt-struct: %+v of a pointer to a struct at depth 0 prints "&{" then each field's
+    name, ":" and its value, then "}" (printValue's Pointer and Struct kinds, Type().Field(i).Name).
+    User: go-craq node.go:345 (`n.log.Printf("Received metadata update: %+v\n", meta)`, meta a *transport.NodeMeta; the axiom
+    LoggerPrintf.wp_proof, Dsverify/Proof/github_com/despreston/go_craq/Craq/LogAx.lean, at
+    Craq/Node/Update.lean:326).
+    Assumes: nothing.
+    Specs: none yet; needs R1's NumField and Field(i).Name, and R2's Elem, Field, Kind, the typed
+    getters Bool and String (doc.go).
+
+    go: fmtused.go:96:6 -/
+noncomputable def ReqFmtStruct.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc NodeMeta.ty))) (Let "$v0" (Val #true)
+  (Let "$v1" (Val #(go!"a:1"))
+  (Let "$v2" (Val #(go!"c:3"))
+  (App (Val (GoInstruction (CompositeLiteral NodeMeta.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"IsTail")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Prev")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Tail")) (ElementExpression go.string (Var "$v2")))]))))))
+  (Let "meta" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType NodeMeta.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType NodeMeta.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"Received metadata update: %+v\n"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType NodeMeta.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType NodeMeta.ty)))) (Var "meta")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"Received metadata update: &{IsHead:false IsTail:true Prev:a:1 Next: Tail:c:3}\n"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-struct: %+v of a *struct: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType NodeMeta.ty)))) (Pair (Var "meta") (Var "$r0"))))))))
+  (Val #())))
+
+/-- REQ reflect/fmt-go-syntax: %#v prints a value as Go syntax: a pointer to a struct as "&" then
+    the package-qualified type name and its fields with names, each in Go syntax (integers in hex,
+    strings quoted, []byte as []uint8{...}); an error made by errors.New prints its unexported field
+    (printValue at sharpV: Type().String(), Field(i).Name, a read-only Value's getters). Users:
+    go-craq node.go:94, 169, 183, 240, 246, 258, 264 (`%#v` of errors) and node.go:169/391 (`%#v` of
+    store items), through the axiom LoggerPrintf.wp_proof (Craq/LogAx.lean; Craq/Node/Update.lean:216,
+    CommitM.lean:149, Start.lean:213, ReqProp.lean:572, :642).
+    Assumes: nothing.
+    Specs: none yet; needs R1's String of named types, NumField, Field(i).Name, and R2's Elem, Field
+    (read-only for an unexported field), the typed getters Uint, Bool, String, Bytes, Len, Index
+    (doc.go).
+
+    go: fmtused.go:122:6 -/
+noncomputable def ReqFmtGoSyntax.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$a0" (Val #(go!"no successor"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Item.ty))) (Let "$v0" (Val #(W64 2))
+  (Let "$v1" (Val #true)
+  (Let "$v2" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"v")))
+  (Let "$v3" (Val #(go!"k"))
+  (App (Val (GoInstruction (CompositeLiteral Item.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Version")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"Committed")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"Value")) (ElementExpression (go.GoType.SliceType go.byte) (Var "$v2"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v3")))])))))))
+  (Let "item" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Item.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Item.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"%#v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Item.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Item.ty)))) (Var "item")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"&reflect.Item{Version:0x2, Committed:true, Value:[]uint8{0x76}, Key:\"k\"}"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-go-syntax: %#v of a *struct: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Item.ty)))) (Pair (Var "item") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"Error: %#v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Val #(go!"Error: &errors.errorString{s:\"no successor\"}"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"fmt-go-syntax: %#v of an errors.New error: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
   (Val #())))
 
 /-- go: httpunwrap.go:47:6 -/
@@ -9089,6 +9386,190 @@ attribute [instance] withStringers.TypeAssumptions.type_repr
   withStringers.TypeAssumptions.method_set
   withStringers.TypeAssumptions.ptr_method_set
 
+abbrev ServerID [GooseExts] : Type := GoString
+
+@[reducible] noncomputable def ServerID.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.string
+
+class ServerID.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ServerID.ty ServerID.underlying
+  method_set : go.MethodSetIs ServerID.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerID.ty) []
+
+attribute [instance] ServerID.TypeAssumptions.underlying
+  ServerID.TypeAssumptions.method_set
+  ServerID.TypeAssumptions.ptr_method_set
+
+structure Empty [GooseExts] where
+  mk ::
+
+noncomputable instance Empty.zero_val [GooseExts] : ZeroVal Empty :=
+  ⟨Empty.mk⟩
+
+@[reducible] noncomputable def Empty.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  []
+
+@[irreducible] noncomputable def Empty.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Empty.fieldsUnsealed
+
+noncomputable instance equals_unfold_Empty [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Empty.fields Empty.fieldsUnsealed :=
+  ⟨by unfold Empty.fields; rfl⟩
+
+@[reducible] noncomputable def Empty.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Empty.fields)
+
+class Empty.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying Empty.underlying Empty
+  underlying : go.UnderlyingDirectedEq Empty.ty Empty.underlying
+  method_set : go.MethodSetIs Empty.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Empty.ty) []
+
+attribute [instance] Empty.TypeAssumptions.type_repr
+  Empty.TypeAssumptions.underlying
+  Empty.TypeAssumptions.method_set
+  Empty.TypeAssumptions.ptr_method_set
+
+abbrev Set' [GooseExts] : Type := GoMap
+
+@[reducible] noncomputable def Set'.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.MapType go.string Empty.ty)
+
+class Set.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Set'.ty Set'.underlying
+  method_set : go.MethodSetIs Set'.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Set'.ty) []
+
+attribute [instance] Set.TypeAssumptions.underlying
+  Set.TypeAssumptions.method_set
+  Set.TypeAssumptions.ptr_method_set
+
+abbrev Quorum [GooseExts] : Type := GoMap
+
+@[reducible] noncomputable def Quorum.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.MapType go.int32 (go.GoType.StructType []))
+
+class Quorum.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Quorum.ty Quorum.underlying
+  method_set : go.MethodSetIs Quorum.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Quorum.ty) []
+
+attribute [instance] Quorum.TypeAssumptions.underlying
+  Quorum.TypeAssumptions.method_set
+  Quorum.TypeAssumptions.ptr_method_set
+
+structure NodeMeta [GooseExts] where
+  mk ::
+  IsHead' : Bool
+  IsTail' : Bool
+  Prev' : GoString
+  Next' : GoString
+  Tail' : GoString
+
+noncomputable instance NodeMeta.zero_val [GooseExts] : ZeroVal NodeMeta :=
+  ⟨NodeMeta.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def NodeMeta.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"IsHead" go.bool),
+(go.field_decl.FieldDecl go!"IsTail" go.bool),
+(go.field_decl.FieldDecl go!"Prev" go.string),
+(go.field_decl.FieldDecl go!"Next" go.string),
+(go.field_decl.FieldDecl go!"Tail" go.string)]
+
+@[irreducible] noncomputable def NodeMeta.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  NodeMeta.fieldsUnsealed
+
+noncomputable instance equals_unfold_NodeMeta [GooseExts] [GoGlobalContext] :
+    EqualsUnfold NodeMeta.fields NodeMeta.fieldsUnsealed :=
+  ⟨by unfold NodeMeta.fields; rfl⟩
+
+@[reducible] noncomputable def NodeMeta.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType NodeMeta.fields)
+
+class NodeMeta.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying NodeMeta.underlying NodeMeta
+  underlying : go.UnderlyingDirectedEq NodeMeta.ty NodeMeta.underlying
+  get_IsHead : ∀ (x : NodeMeta), go.IsGoStepPureDetTagged under (StructFieldGet NodeMeta.underlying go!"IsHead") #x (Val #(x.IsHead'))
+  set_IsHead : ∀ (x : NodeMeta) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet NodeMeta.underlying go!"IsHead") (PairV #x #y) (Val #(({ x with IsHead' := y } : NodeMeta)))
+  get_IsTail : ∀ (x : NodeMeta), go.IsGoStepPureDetTagged under (StructFieldGet NodeMeta.underlying go!"IsTail") #x (Val #(x.IsTail'))
+  set_IsTail : ∀ (x : NodeMeta) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet NodeMeta.underlying go!"IsTail") (PairV #x #y) (Val #(({ x with IsTail' := y } : NodeMeta)))
+  get_Prev : ∀ (x : NodeMeta), go.IsGoStepPureDetTagged under (StructFieldGet NodeMeta.underlying go!"Prev") #x (Val #(x.Prev'))
+  set_Prev : ∀ (x : NodeMeta) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet NodeMeta.underlying go!"Prev") (PairV #x #y) (Val #(({ x with Prev' := y } : NodeMeta)))
+  get_Next : ∀ (x : NodeMeta), go.IsGoStepPureDetTagged under (StructFieldGet NodeMeta.underlying go!"Next") #x (Val #(x.Next'))
+  set_Next : ∀ (x : NodeMeta) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet NodeMeta.underlying go!"Next") (PairV #x #y) (Val #(({ x with Next' := y } : NodeMeta)))
+  get_Tail : ∀ (x : NodeMeta), go.IsGoStepPureDetTagged under (StructFieldGet NodeMeta.underlying go!"Tail") #x (Val #(x.Tail'))
+  set_Tail : ∀ (x : NodeMeta) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet NodeMeta.underlying go!"Tail") (PairV #x #y) (Val #(({ x with Tail' := y } : NodeMeta)))
+  method_set : go.MethodSetIs NodeMeta.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType NodeMeta.ty) []
+
+attribute [instance] NodeMeta.TypeAssumptions.type_repr
+  NodeMeta.TypeAssumptions.underlying
+  NodeMeta.TypeAssumptions.get_IsHead
+  NodeMeta.TypeAssumptions.set_IsHead
+  NodeMeta.TypeAssumptions.get_IsTail
+  NodeMeta.TypeAssumptions.set_IsTail
+  NodeMeta.TypeAssumptions.get_Prev
+  NodeMeta.TypeAssumptions.set_Prev
+  NodeMeta.TypeAssumptions.get_Next
+  NodeMeta.TypeAssumptions.set_Next
+  NodeMeta.TypeAssumptions.get_Tail
+  NodeMeta.TypeAssumptions.set_Tail
+  NodeMeta.TypeAssumptions.method_set
+  NodeMeta.TypeAssumptions.ptr_method_set
+
+structure Item [GooseExts] where
+  mk ::
+  Version' : w64
+  Committed' : Bool
+  Value' : GoSlice
+  Key' : GoString
+
+noncomputable instance Item.zero_val [GooseExts] : ZeroVal Item :=
+  ⟨Item.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def Item.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Version" go.uint64),
+(go.field_decl.FieldDecl go!"Committed" go.bool),
+(go.field_decl.FieldDecl go!"Value" (go.GoType.SliceType go.byte)),
+(go.field_decl.FieldDecl go!"Key" go.string)]
+
+@[irreducible] noncomputable def Item.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Item.fieldsUnsealed
+
+noncomputable instance equals_unfold_Item [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Item.fields Item.fieldsUnsealed :=
+  ⟨by unfold Item.fields; rfl⟩
+
+@[reducible] noncomputable def Item.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Item.fields)
+
+class Item.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying Item.underlying Item
+  underlying : go.UnderlyingDirectedEq Item.ty Item.underlying
+  get_Version : ∀ (x : Item), go.IsGoStepPureDetTagged under (StructFieldGet Item.underlying go!"Version") #x (Val #(x.Version'))
+  set_Version : ∀ (x : Item) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Item.underlying go!"Version") (PairV #x #y) (Val #(({ x with Version' := y } : Item)))
+  get_Committed : ∀ (x : Item), go.IsGoStepPureDetTagged under (StructFieldGet Item.underlying go!"Committed") #x (Val #(x.Committed'))
+  set_Committed : ∀ (x : Item) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Item.underlying go!"Committed") (PairV #x #y) (Val #(({ x with Committed' := y } : Item)))
+  get_Value : ∀ (x : Item), go.IsGoStepPureDetTagged under (StructFieldGet Item.underlying go!"Value") #x (Val #(x.Value'))
+  set_Value : ∀ (x : Item) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Item.underlying go!"Value") (PairV #x #y) (Val #(({ x with Value' := y } : Item)))
+  get_Key : ∀ (x : Item), go.IsGoStepPureDetTagged under (StructFieldGet Item.underlying go!"Key") #x (Val #(x.Key'))
+  set_Key : ∀ (x : Item) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Item.underlying go!"Key") (PairV #x #y) (Val #(({ x with Key' := y } : Item)))
+  method_set : go.MethodSetIs Item.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Item.ty) []
+
+attribute [instance] Item.TypeAssumptions.type_repr
+  Item.TypeAssumptions.underlying
+  Item.TypeAssumptions.get_Version
+  Item.TypeAssumptions.set_Version
+  Item.TypeAssumptions.get_Committed
+  Item.TypeAssumptions.set_Committed
+  Item.TypeAssumptions.get_Value
+  Item.TypeAssumptions.set_Value
+  Item.TypeAssumptions.get_Key
+  Item.TypeAssumptions.set_Key
+  Item.TypeAssumptions.method_set
+  Item.TypeAssumptions.ptr_method_set
+
 abbrev URLs [GooseExts] : Type := GoSlice
 
 @[reducible] noncomputable def URLs.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
@@ -10885,6 +11366,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Member_instance : Member.TypeAssumptions
   upper_instance : upper.TypeAssumptions
   withStringers_instance : withStringers.TypeAssumptions
+  ServerID_instance : ServerID.TypeAssumptions
+  Empty_instance : Empty.TypeAssumptions
+  Set_instance : Set.TypeAssumptions
+  Quorum_instance : Quorum.TypeAssumptions
+  NodeMeta_instance : NodeMeta.TypeAssumptions
+  Item_instance : Item.TypeAssumptions
   URLs_instance : URLs.TypeAssumptions
   Peer_instance : Peer.TypeAssumptions
   RaftAttributes_instance : RaftAttributes.TypeAssumptions
@@ -10950,6 +11437,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ReqErrorsIsComparable_unfold : FuncUnfold ReqErrorsIsComparable [] ReqErrorsIsComparable.impl
   MustPanicContextKeyNotComparable_unfold : FuncUnfold MustPanicContextKeyNotComparable [] MustPanicContextKeyNotComparable.impl
   ReqFmtPrint_unfold : FuncUnfold ReqFmtPrint [] ReqFmtPrint.impl
+  ReqFmtNamedScalar_unfold : FuncUnfold ReqFmtNamedScalar [] ReqFmtNamedScalar.impl
+  ReqFmtMap_unfold : FuncUnfold ReqFmtMap [] ReqFmtMap.impl
+  ReqFmtStruct_unfold : FuncUnfold ReqFmtStruct [] ReqFmtStruct.impl
+  ReqFmtGoSyntax_unfold : FuncUnfold ReqFmtGoSyntax [] ReqFmtGoSyntax.impl
   unwrapNopCloser_unfold : FuncUnfold unwrapNopCloser [] unwrapNopCloser.impl
   isKnownInMemoryReader_unfold : FuncUnfold isKnownInMemoryReader [] isKnownInMemoryReader.impl
   isHTTP2Transport_unfold : FuncUnfold isHTTP2Transport [] isHTTP2Transport.impl
@@ -11057,6 +11548,12 @@ attribute [instance] Assumptions.RtMsg_instance
   Assumptions.Member_instance
   Assumptions.upper_instance
   Assumptions.withStringers_instance
+  Assumptions.ServerID_instance
+  Assumptions.Empty_instance
+  Assumptions.Set_instance
+  Assumptions.Quorum_instance
+  Assumptions.NodeMeta_instance
+  Assumptions.Item_instance
   Assumptions.URLs_instance
   Assumptions.Peer_instance
   Assumptions.RaftAttributes_instance
@@ -11122,6 +11619,10 @@ attribute [instance] Assumptions.RtMsg_instance
   Assumptions.ReqErrorsIsComparable_unfold
   Assumptions.MustPanicContextKeyNotComparable_unfold
   Assumptions.ReqFmtPrint_unfold
+  Assumptions.ReqFmtNamedScalar_unfold
+  Assumptions.ReqFmtMap_unfold
+  Assumptions.ReqFmtStruct_unfold
+  Assumptions.ReqFmtGoSyntax_unfold
   Assumptions.unwrapNopCloser_unfold
   Assumptions.isKnownInMemoryReader_unfold
   Assumptions.isHTTP2Transport_unfold

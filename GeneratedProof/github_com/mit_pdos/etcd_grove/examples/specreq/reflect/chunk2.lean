@@ -30,6 +30,251 @@ open Iris Iris.BI
 noncomputable section
 namespace github_com.mit_pdos.etcd_grove.examples.specreq.reflect
 
+namespace PodList
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
+
+noncomputable instance PodList_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList where
+  typedPointstoDef l v dq := iprop(
+    "ResourceVersion" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"ResourceVersion" l) v.ResourceVersion' dq ∗
+    "Items" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"Items" l) v.Items' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance PodList_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance PodList_access_load_ResourceVersion (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"ResourceVersion" l) v.ResourceVersion' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"ResourceVersion" l) v.ResourceVersion' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance PodList_access_store_ResourceVersion (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList) (ResourceVersion' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"ResourceVersion" l) v.ResourceVersion' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"ResourceVersion" l) ResourceVersion' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ResourceVersion' := ResourceVersion' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance PodList_access_load_Items (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"Items" l) v.Items' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"Items" l) v.Items' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance PodList_access_store_Items (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList) (Items' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"Items" l) v.Items' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList go!"Items" l) Items' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Items' := Items' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.PodList) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end PodList
+
+namespace ConfState
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
+
+noncomputable instance ConfState_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState where
+  typedPointstoDef l v dq := iprop(
+    "Voters" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Voters" l) v.Voters' dq ∗
+    "Learners" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Learners" l) v.Learners' dq ∗
+    "Labels" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Labels" l) v.Labels' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance ConfState_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ConfState_access_load_Voters (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Voters" l) v.Voters' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Voters" l) v.Voters' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConfState_access_store_Voters (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (Voters' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Voters" l) v.Voters' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Voters" l) Voters' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Voters' := Voters' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConfState_access_load_Learners (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Learners" l) v.Learners' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Learners" l) v.Learners' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConfState_access_store_Learners (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (Learners' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Learners" l) v.Learners' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Learners" l) Learners' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Learners' := Learners' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConfState_access_load_Labels (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Labels" l) v.Labels' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Labels" l) v.Labels' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConfState_access_store_Labels (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (Labels' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Labels" l) v.Labels' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState go!"Labels" l) Labels' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Labels' := Labels' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.ConfState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end ConfState
+
+namespace scalarConv
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
+
+noncomputable instance scalarConv_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv where
+  typedPointstoDef l v dq := iprop(
+    "goType" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv go!"goType" l) v.goType' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance scalarConv_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance scalarConv_access_load_goType (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv go!"goType" l) v.goType' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv go!"goType" l) v.goType' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance scalarConv_access_store_goType (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv) (goType' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv go!"goType" l) v.goType' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv go!"goType" l) goType' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with goType' := goType' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.scalarConv) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end scalarConv
+
+namespace mapReflect
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
+
+noncomputable instance mapReflect_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect where
+  typedPointstoDef l v dq := iprop(
+    "v" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"v" l) v.v' dq ∗
+    "keyConv" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"keyConv" l) v.keyConv' dq ∗
+    "valCon" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"valCon" l) v.valCon' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance mapReflect_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance mapReflect_access_load_v (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"v" l) v.v' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"v" l) v.v' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapReflect_access_store_v (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (v' : _root_.Perennial.reflect.Value) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"v" l) v.v' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"v" l) v' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with v' := v' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapReflect_access_load_keyConv (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"keyConv" l) v.keyConv' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"keyConv" l) v.keyConv' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapReflect_access_store_keyConv (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (keyConv' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"keyConv" l) v.keyConv' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"keyConv" l) keyConv' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with keyConv' := keyConv' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapReflect_access_load_valCon (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"valCon" l) v.valCon' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"valCon" l) v.valCon' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapReflect_access_store_valCon (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (valCon' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"valCon" l) v.valCon' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect go!"valCon" l) valCon' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with valCon' := valCon' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.mapReflect) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end mapReflect
+
 namespace Pod2
 section def_
 
@@ -1238,126 +1483,6 @@ noncomputable instance informerFactory_access_store_informers (l : Loc) (v : git
 
 end def_
 end informerFactory
-
-namespace x
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
-
-noncomputable instance x_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.x where
-  typedPointstoDef l v dq := iprop(
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance x_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.x github_com.mit_pdos.etcd_grove.examples.specreq.reflect.x.underlying := by
-  solve_into_val_typed_struct
-
-end def_
-end x
-
-namespace inner
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
-
-noncomputable instance inner_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner where
-  typedPointstoDef l v dq := iprop(
-    "Name" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner go!"Name" l) v.Name' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance inner_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance inner_access_load_Name (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner go!"Name" l) v.Name' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner go!"Name" l) v.Name' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance inner_access_store_Name (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner) (Name' : GoString) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner go!"Name" l) v.Name' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner go!"Name" l) Name' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.inner) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end inner
-
-namespace «struct#b95bd11c»
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
-
-noncomputable instance «struct#b95bd11c_typed_pointsto» :
-    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» where
-  typedPointstoDef l v dq := iprop(
-    "Reader" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"Reader" l) v.Reader' dq ∗
-    "WriterTo" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"WriterTo" l) v.WriterTo' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance «struct#b95bd11c_into_val_typed» :
-    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c».underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance «struct#b95bd11c_access_load_Reader» (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c») (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"Reader" l) v.Reader' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"Reader" l) v.Reader' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance «struct#b95bd11c_access_store_Reader» (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c») (Reader' : _root_.Perennial.io.Reader) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"Reader" l) v.Reader' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"Reader" l) Reader' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Reader' := Reader' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c») (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance «struct#b95bd11c_access_load_WriterTo» (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c») (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"WriterTo" l) v.WriterTo' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"WriterTo" l) v.WriterTo' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance «struct#b95bd11c_access_store_WriterTo» (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c») (WriterTo' : _root_.Perennial.io.WriterTo) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"WriterTo" l) v.WriterTo' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c» go!"WriterTo" l) WriterTo' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with WriterTo' := WriterTo' } : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.«struct#b95bd11c») (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end «struct#b95bd11c»
 
 end github_com.mit_pdos.etcd_grove.examples.specreq.reflect
 end
