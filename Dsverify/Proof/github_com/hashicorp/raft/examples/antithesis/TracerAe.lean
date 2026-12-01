@@ -313,8 +313,8 @@ theorem matchJ_acks (γ : AntNames) (γg : gprot.GNames) (rc : RCtx GF) (i : SID
         iexact Hr
       · rw [hns] at h; cases h
 
-theorem antWa_ae_ack (γ : AntNames) (j i : SID) (T prev pt : Nat) (ents : RLog) (lci rt : Nat) :
-    (∃ γo : SpscNames, (antWa (GF := GF) γ j).resp (.ae i T prev pt ents lci) γo true rt) ⊢
+theorem antWa_ae_ack (γ : AntNames) (γg : gprot.GNames) (j i : SID) (T prev pt : Nat) (ents : RLog) (lci rt : Nat) :
+    (∃ γo : SpscNames, (antWa (GF := GF) γ γg j).resp (.ae i T prev pt ents lci) γo true rt) ⊢
       tokF γ (.fact (ackFactOf j i T (prev + ents.length))) := by
   simp only [antWa, antWaResp, respTok]
   iintro ⟨%γo, H⟩
@@ -414,16 +414,16 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         gprot.isSrv tc.γ j -∗
         aeReq tc.γ rq snd T prev pt ents lci ss -∗ aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
         aeOwnP tc snd j T lci -∗ emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
-          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ j).req (.ae snd T prev pt ents lci))) := by
+          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ ac.γg j).req (.ae snd T prev pt ents lci))) := by
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd, HF⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %r #Hj #Hrq - #Hown
+  iintro #⟨Hinv, Hg, Hrd, HF⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %r #Hj #Hrq #Hpv #Hown
   iunfold aeOwnP at Hown
   icases Hown with ⟨%hown, #Hl, #Hcp, #Hld⟩
   -- (helper af) the leader report's token at `T`: raft's `led` (the tracer's leader report, design F)
   ihave #Htl : tokF ac.γ (.leader (nameOf i) (T : Int)) $$ []
   · rw [← hled T, ← hi]; iexact Hld
   rw [hi] at hown
-  rw [hγ, hi]
+  rw [hγ, hi, hns]
   iapply emitStep_preI _ _ _ _
     iprop(⌜j.length ≤ 64 ∧ logN (HraftTrace.entsOf ents) ≤ 9 + 1072 * 64 ∧ (snd = i ∧ j ≠ i) ∧
         (uint.nat rq.Term' = T ∧ uint.nat rq.PrevLogEntry' = prev ∧ uint.nat rq.PrevLogTerm' = pt ∧
@@ -477,9 +477,10 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     (fun v => aStable_sendAeW i j v T prev pt ents lci w)
     (cpOk_send (sendsAE_send i j (aeKindV rq) hkd T prev pt ents lci))
     iprop(tokF ac.γ (.ready (nameOf i)) ∗ tokF ac.γ (.leader (nameOf i) (T : Int)) ∗
-      tokSet ac.γ (w.toks i T lci) ∗ gprot.psLb ac.γg σ1)
-    ((antWa ac.γ j).req (.ae i T prev pt ents lci))
-    (by iintro ⟨#Hrd, #Htl, #Htr, #Hlb⟩
+      tokSet ac.γ (w.toks i T lci) ∗ gprot.psLb ac.γg σ1 ∗ gprot.leaderIs ac.γg T i ∗
+      aePrev ac.γg true j T prev ents lci)
+    ((antWa ac.γ ac.γg j).req (.ae i T prev pt ents lci))
+    (by iintro ⟨#Hrd, #Htl, #Htr, #Hlb, #Hli, #Hpv⟩
         imodintro
         iexists σ1
         iframe Hlb
@@ -493,14 +494,16 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         ihave #Htt : tokF ac.γ (.term (nameOf i) (T : Int)) $$ []
         · iunfold tokSet at Hnt; iapply Hnt; ipureintro; simp
         simp only [antWa, antWaReq]
-        iframe Htt Htl
+        iframe Htt
         isplitl
         · iapply cpOut_send $$ Hout
         isplitr
         · ipureintro; exact hsz.2.1 i (List.mem_of_getElem? hik)
-        ipureintro; exact fun e => hji e.symm)
+        unfold antWaAe
+        iframe Htl Hli Hpv
+        ipureintro; exact fun h => hji h.symm)
     r hfit
-  iframe Hinv Hg Hrd Htl Htw Hlb
+  iframe Hinv Hg Hrd Htl Htw Hlb Hl Hpv
   iintro %r' HR Ha
   imodintro
   iframe HR Ha
@@ -521,13 +524,13 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
         gprot.isSrv tc.γ j -∗
         aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeOwnP tc snd j T lci -∗
         aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
-        (∃ γo : SpscNames, (antWa ac.γ j).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term')) -∗
-        aeFail tc.γ (antWa (GF := GF) ac.γ j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
+        (∃ γo : SpscNames, (antWa ac.γ ac.γg j).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term')) -∗
+        aeFail tc.γ (antWa (GF := GF) ac.γ ac.γg j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
         emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
           (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
             aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci))) := by
-  have hwr := antWa_resp ac.γ tc.rc.hk req flight done hnet
-  have hns' : ∀ j, (antWa (GF := GF) ac.γ j).ns = true := fun _ => rfl
+  have hwr := antWa_resp ac.γ ac.γg tc.rc.hk req flight done hnet
+  have hns' : ∀ j, (antWa (GF := GF) ac.γ ac.γg j).ns = true := fun _ => rfl
   rw [hns]
   simp only [hns']
   rw [hsc, hγ, antSCV_R]
@@ -569,7 +572,7 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
       (cpOk_none (by show aeKindV rq ≠ go!"snapshot"; exact aeKindV_ne rq)
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.send"; decide)
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.reply"; decide))
-      iprop((∃ γo : SpscNames, (antWa ac.γ j).resp (.ae snd T prev pt ents lci) γo false (uint.nat rp.Term')) ∗
+      iprop((∃ γo : SpscNames, (antWa ac.γ ac.γg j).resp (.ae snd T prev pt ents lci) γo false (uint.nat rp.Term')) ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
       iprop(respAnn tc.rc.hk j (.ae snd T prev pt ents lci) false (uint.nat rp.Term') ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
@@ -612,8 +615,8 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.send"; decide)
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.reply"; decide))
       iprop(gprot.Inv ac.γg ∗ gprot.isSrv ac.γg j ∗ tokF ac.γ (.leader (nameOf i) (T : Int)) ∗
-        (∃ γo : SpscNames, (antWa ac.γ j).resp (.ae i T prev pt ents lci) γo true (uint.nat rp.Term')))
-      iprop((∃ γo : SpscNames, (antWa ac.γ j).resp (.ae i T prev pt ents lci) γo true (uint.nat rp.Term')) ∗
+        (∃ γo : SpscNames, (antWa ac.γ ac.γg j).resp (.ae i T prev pt ents lci) γo true (uint.nat rp.Term')))
+      iprop((∃ γo : SpscNames, (antWa ac.γ ac.γg j).resp (.ae i T prev pt ents lci) γo true (uint.nat rp.Term')) ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
       iprop(respAnn tc.rc.hk j (.ae i T prev pt ents lci) true (uint.nat rp.Term') ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
@@ -649,7 +652,7 @@ theorem ant_aeLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
     (hi : tc.i = i) (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length)
     (hled : ∀ T : Nat, tc.rc.hk.elect.led i T = tokF ac.γ (.leader (nameOf i) (T : Int))) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeFolH ac tc.rc i ⊢
-      aeLaw tc (antWa ac.γ) := by
+      aeLaw tc (antWa ac.γ ac.γg) := by
   have hresp : ∀ j m ok rt, tc.rc.hk.net.resp j m ok rt = respTok ac.γ j m ok := by
     intro j m ok rt; rw [hnet]; rfl
   iintro #⟨Hinv, Hg, Hrd, Hfo⟩
