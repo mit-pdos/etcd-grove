@@ -519,8 +519,14 @@ Upamanyu's approval):**
   (axioms 15-17), `Proof/sync/MapWitness.lean`, Go test `examples/stdlib/syncmap` (`-race`),
   `notes/perennial-changes.md` updated. The restated instances print only 11/12 (no `sorryAx`). Full
   build green. The new axioms are reached by no root yet, so `tcb-report` does not list them.
-- Left: `axiom`-skill reviews of axiom 10's wildcard form and of 11-17; the axiom-tok gate and the
-  collections check on the final build were started but not read back (h40 stopped for the lead).
+- Checks (resumed 2026-12-01): every collection matches (`tcb-report --reuse --collection … --check`);
+  the axiom-tok gate found one new rule-7 finding on `Serve` (`∃ P : IProp` in `isCancelCtxOf`, the
+  handler context's Done proposition, reached through the run contract that both disjuncts carry),
+  accepted by a new key `7:P:IPropGF` on its existing entry in `etc/axiom-tok-allow.txt`, with the reason
+  the client axioms' entries give. The author's self-review: `notes/axiom-review/quepaxa-serve-wild-syncmap.md`.
+- Left: an independent `axiom`-skill review of 10 and 11-17 (with counterexample programs); Upamanyu's
+  approval; `etc/gates.sh` as a whole is not green on this branch (phase 1's Go makes `goose --check`
+  fail until step 6 regenerates).
 
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
