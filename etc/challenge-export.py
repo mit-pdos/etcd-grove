@@ -18,12 +18,13 @@ Usage:
                                            Lean: the gates' check)
 
 What DIR holds: the tracked tree, but the example's own proofs (every module of its `proof_roots` that is
-neither in the statement's import closure nor `give`n), every other example's proofs (the kits' trees,
-the other plain parts' Spec/Proof; but what gen-init needs: their generated initializers that are no
-proof and what those import), and what the lab keeps to itself (notes, coordination, the experiment scripts,
+neither in the statement's import closure nor `give`n), every other example's Lean (the kits' trees, the
+other plain parts': their proofs, their `Base`/`Init`/`PkgTable` too; only the translations a shipped
+module imports stay), and what the lab keeps to itself (notes, coordination, the experiment scripts,
 this script and etc/challenges/); the goal's file as a `sorry` stub; CLAUDE.md from
 etc/challenges/challenge-CLAUDE.md; the skill; CHALLENGE.txt (provenance; `left-gen-init:` lines, the
-generated files gen-init --check skips while absent). DIR.lab: prompt.txt (from
+generated files gen-init --check skips while absent; `left-kit:`/`left-part:` lines, the examples whose
+generation it skips). DIR.lab: prompt.txt (from
 etc/challenges/challenge-prompt.txt), comparator/challenge.conf (with `allowed_axioms=`) and
 comparator/Challenge.lean, OFFLINE.txt, MANIFEST.txt.
 """
@@ -131,17 +132,11 @@ def translation(m):
     return any(f'.{t}.' in f'.{m}.' for t in ('Code', 'GeneratedProof', 'TrustedCode', 'ManualProof'))
 
 
-def other_roots(c):
-    """The other examples' Lean proofs, as module prefixes: the kits' trees (`Dsverify.{Proof,Spec}.<root>`,
-    kitgen's `kit_roots`, and `Dsverify.Scratch`) and the other plain parts' `<Root>.{Spec,Proof}` (their
-    translations stay: gen-init reads them)."""
-    roots = ['Dsverify.Scratch']
-    for _, m in kg.kit_files().items():
-        for r in kg.kit_roots(m):
-            roots += [f'Dsverify.Proof.{r}', f'Dsverify.Spec.{r}']
-    parts = {n: p for n, p in kg.plain_parts().items() if n != c['name'] and p['root'] != c['root']}
-    roots += [f'{p["root"]}.{t}' for p in parts.values() for t in ('Spec', 'Proof')]
-    return roots, parts
+def other_examples(c):
+    """Every other example (kitgen's `other_examples`): the kits and the other plain parts, with their
+    whole Lean trees (`prefixes`) and package paths."""
+    exs = kg.other_examples(plain=c['name'])
+    return exs, {e['name']: kg.plain_parts()[e['name']] for e in exs if e['kind'] == 'part'}
 
 
 DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*'
@@ -251,18 +246,15 @@ def plan(c, gen_paths=None):
             die(f'give pattern {p!r} matches no module')
     gen_left = sorted(p for p in gen_paths if p.endswith('.lean') and under(path_mod(p), roots)
                       and path_mod(p) not in allow)
-    # the other examples': only what etc/gen-init.py needs to run and --check (it finds each package's
-    # fact by its `IsPkgInit` instance, in the package's `Base.lean`), as kitgen's export keeps the other
-    # kits': their generated initializers and package tables that are no proof (not `InitLinked`, which
-    # is left out and skipped as `left-gen-init`) with what those import; never a proof
-    oroots, parts = other_roots(c)
-    ogen = [m for m in gen if under(m, oroots) and m in imports and tiers.get(m) in ('spec', 'defs')]
-    others = {m: 'generated' if m in gen else 'imported by generated'
-              for m in kg.closure(ogen, imports) if under(m, oroots)}
-    bad = sorted(m for m in others if tiers.get(m) not in ('spec', 'defs'))
-    if bad:
-        die('another example\'s generated initializers import its proofs:\n  ' + '\n  '.join(bad))
-    return dict(allow=allow, cs=cs, gen_left=gen_left, oroots=oroots, parts=parts, tiers=tiers,
+    # the other examples (the kits, the other plain parts): none of their Lean but the translations a
+    # shipped module imports (pruned in the export) -- not their proofs, not their gen-init outputs,
+    # which gen-init skips in the challenge (CHALLENGE.txt's `left-kit:`/`left-part:` lines); of their
+    # Spec/Proof only what the statement imports (none so far), which the export test checks has no
+    # theorem. (Until 2026-12-01 their generated `Init`/`PkgTable` were kept with what they import, and
+    # with hraft's `Base`s its protocol library, ~600 theorems, shipped in every challenge.)
+    exs, parts = other_examples(c)
+    others = {m: 'statement' for m in cs if kg.example_of(m, exs) and not translation(m)}
+    return dict(allow=allow, cs=cs, gen_left=gen_left, exs=exs, parts=parts, tiers=tiers,
                 imports=imports, gen_paths=gen_paths, others=others)
 
 
@@ -296,8 +288,9 @@ def excluded(f, c, pl):
         m = path_mod(f)
         if under(m, c['proof_roots']) and m not in pl['allow']:
             return 'the example\'s proof'
-        if under(m, pl['oroots']) and m not in pl['others']:
-            return 'another example\'s proof'
+        e = kg.example_of(m, pl['exs'])
+        if e and not translation(m) and m not in pl['others'] and not under(m, c['proof_roots']):
+            return f"another example's Lean ({e['name']})"
     return None
 
 
@@ -371,6 +364,10 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
                 kept.discard(m)
                 left[mod_path(m)] = f'imports the left-out {miss[0]}'
                 changed = True
+    # the other examples' translations no shipped module imports
+    for m in kg.prune_translations(kept, imports, pl['exs']):
+        kept.discard(m)
+        left[mod_path(m)] = f"another example's translation ({kg.example_of(m, pl['exs'])['name']}), imported by nothing shipped"
     lost = sorted(f'{a} ({m})' for a, m in axiom_modules(c, imports).items() if mod_path(m) in left)
     if lost:
         die('the export would leave out allowlisted axioms\' modules:\n  ' + '\n  '.join(lost))
@@ -386,7 +383,9 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
             open(d, 'w').write(kg.strip_experiment_section(open(s).read()))
     exported = {path_mod(f) for f in files if f.endswith('.lean') and f not in left} | {c['proof']}
     tier_left = kg.filter_tier_lists(dest, exported)
-    gen_left = sorted(p for p in pl['gen_paths'] if p in left)
+    # (the left-out examples' are skipped whole, `left-kit:`/`left-part:`)
+    gen_left = sorted(p for p in pl['gen_paths'] if p in left and not
+                      (p.endswith('.lean') and kg.example_of(path_mod(p), pl['exs'])))
     skill_tree = 'none'
     if skill:
         rev = skill_from or 'HEAD'
@@ -420,6 +419,7 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
                  f'statement: plain\n')
         for f in gen_left:
             fh.write(f'left-gen-init: {f}\n')
+        fh.write(kg.left_example_lines(pl['exs']))
     # the lab's files: the comparator's, OFFLINE.txt, the manifest
     cd = os.path.join(lab, 'comparator')
     os.makedirs(cd, exist_ok=True)
@@ -476,8 +476,11 @@ def leak_check(c, dest):
             bad.append(f'leak: {m} (given for an allowlisted axiom, but proves {", ".join(t)})')
         elif f'.{owned}.' in f'.{m}.' and not translation(m) and m not in allow:
             bad.append(f'leak: {m} (a module of the example\'s package path {owned}, not given)')
-        elif under(m, pl['oroots']) and m not in pl['others']:
-            bad.append(f'leak: {m} (another example\'s, not one gen-init needs)')
+        elif (e := kg.example_of(m, pl['exs'])) and not translation(m) and m not in pl['others']:
+            bad.append(f"leak: {m} (another example's, {e['name']})")
+    # the export test: no other example's Spec/Proof module with a theorem or lemma
+    leaks, _, _ = kg.other_example_leaks(dest, pl['exs'])
+    bad += [f"leak: {m} (another example's ({e}), with theorems)" for m, e in leaks]
     for n, p in pl['parts'].items():
         if os.path.exists(os.path.join(dest, p['tcb'])):
             bad.append(f'leak: {p["tcb"]} (another example\'s baseline, {n})')
@@ -565,7 +568,8 @@ def main():
             prompt(c)
             print(f'challenge-export: {ex}: ok ({len(pl["allow"])} modules given, the statement\'s closure '
                   f'{len(pl["cs"])}, {len(pl["gen_left"])} of its gen-init outputs left out, {len(pl["others"])} '
-                  f'modules of other examples kept for gen-init)')
+                  f'Spec/Proof modules of other examples in the statement\'s closure, {len(pl["exs"])} other '
+                  f'examples left out)')
         return
     if not a.args:
         ap.error('EXAMPLE required')
