@@ -1925,9 +1925,12 @@ def pendStOk (s : SState) : Pend → StableOp → Prop
 most at `max lo 1` (`loLb rc mn`, or `mn ≤ 1`), so that, every stored key being in `max lo 1..|s.log|`
 (`logOk`'s clauses), a crash keeping the delete finds the store empty (`dead_discard_empty`). The install's discard
 deletes `1..mx` with `|s.log| ≤ mx`; fix 2's (`NewRaft`) `FirstIndex..LastIndex` of a non-empty store. With
-`rc.fx = false` (no crash) nothing. Other writes: nothing. -/
+`rc.fx = false` (no crash) nothing. (#68 H2b, helper hc: N1) A discard is of a snapshot, so the hook `noSnap` is
+off (`rc.hk.noSnap = false`: the install's restore, `InstallBase`; fix 2's latest snapshot, `bootV_noSnap`): a client
+with `noSnap` refutes the window. Other writes: nothing. -/
 def discLo (rc : RCtx GF) (s : SState) : Pend → LogOp → IProp GF
-  | .discard _, .del _ mn mx => iprop(⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn))
+  | .discard _, .del _ mn mx => iprop(⌜rc.hk.noSnap = false⌝ ∗
+      (⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn)))
   | _, _ => iprop(True)
 
 instance discLo_persistent (rc : RCtx GF) s p op : Persistent (discLo (GF := GF) rc s p op) := by

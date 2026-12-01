@@ -2515,7 +2515,7 @@ store is emptied), the snapshot store's record moves from the discard-pending ca
 one (its `lastApplied` half, `a ≤ d.x`, goes back to the caller), the frontier to `d.x`. Takes the
 main goroutine's half of the pending-install record (none: the restore answered). -/
 theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g : w64) (mx c0 : Nat)
-    (hpre : pendPre γ i s (.discard d)) (hmx : s.log.length ≤ mx) (Ψ : IProp GF) :
+    (hpre : pendPre γ i s (.discard d)) (hmx : s.log.length ≤ mx) (hns : rc.hk.noSnap = false) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s none (some d) -∗
       stVS rc D g -∗ pendHyps γ i s (.discard d) -∗ ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half c0 -∗ latLb rc d.x -∗ applLb rc d.x -∗
@@ -2541,6 +2541,7 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
     · ipureintro; exact ⟨1, mx, rfl⟩
     isplitl []
     · simp only [discLo]
+      isplitl []; · ipureintro; exact hns
       iright
       isplitl []
       · ipureintro; exact hmx
@@ -3519,7 +3520,7 @@ theorem dead_discard_empty (X : SrvDur) (s : SState) (p : Pend) (op : LogOp) (hf
     obtain ⟨mn, mx, rfl⟩ := hp
     iintro ⟨Hd, HW, Hdl⟩
     iunfold discLo at Hdl
-    icases Hdl with (%hf | ⟨%hmx, Hmn⟩)
+    icases Hdl with ⟨-, (%hf | ⟨%hmx, Hmn⟩)⟩
     · rw [hfx] at hf; cases hf
     unfold srvDead winRes
     icases Hd with ⟨Hc, Hsv, Hst, Hloa⟩

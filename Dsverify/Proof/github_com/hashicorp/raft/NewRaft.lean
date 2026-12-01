@@ -919,8 +919,15 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
               have h1 := (hall _ _ hkL).2
               have h2 := (hall _ _ hkj).1
               exact ⟨h1, by omega⟩
+          -- (#68 H2b, helper hc: N1) a latest snapshot, so the hook `noSnap` is off
+          iapply wp_ncfupd _ _ rfl
+          iintro Hnc
+          imod (bootV_noSnap γ rc' i X.A (some (m, b)) (by simp)) $$ [$Hdi' $Hsnn $Hboot] Hnc with ⟨Hnc, Hboot, %hns⟩
+          iframe Hnc
+          imodintro
           ihave #Hdlo : (discLo rc' X.s (.discard d) (.del true (uint.nat r0) (uint.nat lv.Index')) : IProp GF) $$ []
           · simp only [discLo]
+            isplitl []; · ipureintro; exact hns
             rcases hcov with hf | ⟨hmx, hmn | hmn⟩
             · ileft; ipureintro; exact hf
             · iright; isplitl []; · ipureintro; exact hmx

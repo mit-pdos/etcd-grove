@@ -687,6 +687,30 @@ theorem bootDpRes {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLate
   iframe #
   unfold latLb; iexact Hll
 
+/-- (#68 H2b, helper hc: N1) **A latest snapshot at the boot, so the hook `noSnap` is off**: the boot pin at a
+`lat ≠ none` against the snapshot store's `snapNone` (its latest is `none` under `noSnap`). For fix 2's `discLo`. -/
+theorem bootV_noSnap (A : LogAbs) (lat : SnapLatest) (hl : lat ≠ none) :
+    srvDurInvRaw γ rc i ∗ snapNone rc.ownSS rc.hk.noSnap ∗ bootV rc A lat ⊢
+      |NC={⊤}=> bootV rc A lat ∗ ⌜rc.hk.noSnap = false⌝ := by
+  iintro ⟨#Hi, #Hsn, Hv⟩ Hnc
+  imod (bootOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full) A lat) $$ [Hv] Hnc with ⟨Hnc, %X, %HX, Hc, Hs, Hcl⟩
+  · iframe #; iframe
+  iunfold durStores at Hs
+  icases Hs with ⟨HL, HS, HSS, Hlat⟩
+  ihave HSS : ▷ (rc.ownSS X.lat ∗ ⌜rc.hk.noSnap = true → X.lat = none⌝) $$ [HSS]
+  · inext; unfold snapNone; iapply Hsn $$ HSS
+  icases HSS with ⟨HSS, >%hlat⟩
+  imod Hcl $$ %X Hc [HL HS HSS Hlat] with Hv
+  · iunfold durStores; inext; iframe
+  iframe Hnc
+  imodintro
+  rw [← HX.1, ← HX.2]
+  iframe Hv
+  ipureintro
+  cases h : rc.hk.noSnap
+  · rfl
+  · rw [← HX.2] at hl; exact absurd (hlat h) hl
+
 /-- (hraft_robust dsc) **The log store's lower bound during the boot** (persistent `loLb`), with the boot
 state's log coupling at it (for fix 2's `discLo`). -/
 theorem bootLoLb {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) (s : SState)
