@@ -22,6 +22,10 @@ What failed, and why (the others import one of these):
   `Proof/runtime/PkgInitFirst.lean` (`EtcdGrove.wp_package_init_first`, the same statement as the
   kit's copy `InitFirst.lean`, deleted) and to the generated `BootTable.lean`'s `BootG` is done.
 
+Moved back (step B3b-0, 2026-12-01, notes/swiftpaxos-plain-plan.md §8 "B3b-0"): `KitDeps` (as
+`Deps.lean`), `ServersSpecs`, `ClientNodeDefs`, `Decode`, `Addr` (as `NodeConfig.lean`), `AwaitConf`,
+`RegisterCodec`, `ServeDefs`.
+
 Their importers, set aside with them: `Addr`, `AwaitConf`, `ClientConnect`, `ClientLeaders`,
 `ClientMachine`, `ClientNodeAddr`, `ClientNodeShare`, `ClientOp`, `Link` (the machines' specs from
 their proofs), `OrchNew`, `OrchProof`, `OrchSend`, `Register`, `RegisterCodec`, `ServeDefs`,

@@ -2,14 +2,16 @@
 Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/ClientNodeDefs.lean (lab master
 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md), for the kit over remote.
 
-Client node `c`'s predicates and the specs of its pieces (kit.go's `Sys`, `newClient`, `op`,
-`connect`, `changeLeaders`, `clientNode`, `Client`):
+Client machine `c`'s predicates and the specs of its pieces (`swiftnet.go`'s `Sys`, `newClient`,
+`op`, `connect`, `changeLeaders`, `clientNode`; `Client(d, c)`'s is `Spec/.../swiftnet/Client.lean`),
+over the deployment (`SwCfg`):
 
 * `nodeEnv γ`: what the node's operations and leader changes need of the run (persistent): the
   master's and the replicas' rpc addresses over HTTP (`rpcHttp`) and services, the codec, the
   replicas' ports' protocols, `sp.inv`;
-* `isSysL γ c s`: `s` is the node's `*Sys`: its read-only fields hold the addresses and the
-  configuration (with `conf.is γ cf`), its mutex `mu` guards `done`, its mutex `opMu` guards the
+* `isSysL γ c s`: `s` is the machine's `*Sys`: its read-only fields hold the deployment
+  (`deployRepr`, of `SwCfg.cfgD`) and the configuration (with `conf.is γ cf`, of the deployment's
+  `N` replicas: `awaitConf`'s check), its mutex `mu` guards `done`, its mutex `opMu` guards the
   operation count `ops` (at most `MaxOps`) and the client `b` (`clSt`), the node's claimed ghost
   (`client.nodeGhostOk γ.sp (cl c)`, from `awaitConf`'s first acknowledgment) and every predicted
   node's registration (`sp.allPredsReg`, from the start message: what the client's connect needs);
@@ -24,6 +26,7 @@ Everything is under the node's `HeapGS`.
 module
 
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.Interface
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.DeployRepr
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.client.NewClientLog
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.client.NewBufferClient
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.client.BufferClient__Connect
@@ -57,8 +60,8 @@ namespace cnode
 /-- Client `c`'s SwiftPaxos client id (`int32(c) + 1`). -/
 def cidOf (c : Nat) : w32 := W32 ((c + 1 : Nat) : Int)
 
-/-- The predicted node of client id `cidOf c` is client node `c`. -/
-theorem cidOf_pnode (c : Nat) (hc : c < 6) : (cidOf c).toNat - 1 = c := by
+/-- The predicted node of client id `cidOf c` is client machine `c`. -/
+theorem cidOf_pnode (c : Nat) (hc : c < 8) : (cidOf c).toNat - 1 = c := by
   unfold cidOf
   have : ((c + 1 : Nat) : Int) < 2 ^ 32 := by omega
   simp only [BitVec.toNat_ofInt]
@@ -71,9 +74,10 @@ section defs
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
 variable [net.rpc.Assumptions] [log.Assumptions] [net.http.Assumptions]
-variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
+variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF] [SwCfg]
+variable [examples.swiftnet.Assumptions]
 
-/-- The Go value of a configuration (`kit.go`'s `Conf`). -/
+/-- The Go value of a configuration (`swiftnet.go`'s `Conf`). -/
 def confV (c : Conf) : examples.swiftnet.Conf :=
   ⟨W64 c.n, W64 c.fastRead, W64 c.pool, W64 c.desc⟩
 
@@ -99,11 +103,11 @@ def opInv (γ : SwiftNames netDistGF) (s : Loc) (c : Nat) : IProp netDistGF :=
   iprop(∃ j : w64, s.[examples.swiftnet.Sys, go!"ops"] ↦ j ∗ ⌜uint.nat j ≤ maxOps⌝ ∗
     clSt γ s c (uint.nat j))
 
-/-- `s` is client node `c`'s `*Sys` (see the file header; persistent). -/
+/-- `s` is client machine `c`'s `*Sys` (see the file header; persistent). -/
 def isSysL (γ : SwiftNames netDistGF) (c : Nat) (s : Loc) : IProp netDistGF :=
-  iprop(∃ (cf : Conf) (asl : GoSlice),
-    s.[examples.swiftnet.Sys, go!"addrs"] ↦□ asl ∗ asl ↦*□ addrs ∗
-    s.[examples.swiftnet.Sys, go!"conf"] ↦□ confV cf ∗ conf.is γ cf ∗
+  iprop(∃ (cf : Conf) (v : examples.swiftnet.Deployment),
+    s.[examples.swiftnet.Sys, go!"d"] ↦□ v ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗
+    s.[examples.swiftnet.Sys, go!"conf"] ↦□ confV cf ∗ conf.is γ cf ∗ ⌜cf.n = nReplicas⌝ ∗
     sync.isMutex (s.[examples.swiftnet.Sys, go!"mu"])
       (∃ d : w64, s.[examples.swiftnet.Sys, go!"done"] ↦ d) ∗
     sync.isMutex (s.[examples.swiftnet.Sys, go!"opMu"]) (opInv γ s c) ∗
@@ -146,59 +150,16 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
 variable [net.Assumptions] [net.rpc.Assumptions] [log.Assumptions]
   [net.http.Assumptions] [client.Assumptions] [examples.swiftnet.Assumptions]
-variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
+variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF] [SwCfg]
 variable [ρ : RemoteGS]
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet
 
-/-- `Addrs()`: a new slice of the nodes' first addresses. -/
-abbrev AddrsC.spec : Prop :=
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
-    (App (Val (@! examples.swiftnet.Addrs)) (Val #()))
-  {{ (sl : GoSlice), RET #sl; sl ↦* addrs }}
-
-/-- `at(addrs, 1+c, ConfOff)`: client node `c`'s configuration port. -/
-abbrev atConf.spec : Prop :=
-  ∀ (sl : GoSlice) (dq : DFrac) (c : Nat), c < 6 →
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ sl ↦*{dq} addrs }}
-    (App (App (App (Val (@! examples.swiftnet.«at»)) (Val #sl)) (Val #(W64 1 + W64 (c : Int))))
-      (Val #(W64 2000)))
-  {{ RET #(clientConfAddrs.getD c go!""); sl ↦*{dq} addrs }}
-
-/-- `at(addrs, 1+c, StartOff)`: client node `c`'s start port. -/
-abbrev atStart.spec : Prop :=
-  ∀ (sl : GoSlice) (dq : DFrac) (c : Nat), c < 6 →
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ sl ↦*{dq} addrs }}
-    (App (App (App (Val (@! examples.swiftnet.«at»)) (Val #sl)) (Val #(W64 1 + W64 (c : Int))))
-      (Val #(W64 3000)))
-  {{ RET #(clientStartAddrs.getD c go!""); sl ↦*{dq} addrs }}
-
-/-- `host(addrs[NC+1])`: the master's host. -/
-abbrev hostMaster.spec : Prop :=
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
-    (App (Val (@! examples.swiftnet.host)) (Val #(go!"127.0.0.1:7001")))
-  {{ RET #(go!"127.0.0.1"); True }}
-
-/-- `port(addrs[NC+1])`: the master's port. -/
-abbrev portMaster.spec : Prop :=
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
-    (App (Val (@! examples.swiftnet.port)) (Val #(go!"127.0.0.1:7001")))
-  {{ RET #(W64 7001); True }}
-
-/-- `Register()`: the kit's codec registered. -/
+/-- `Register()`: the driver's codec registered. -/
 abbrev Register.spec : Prop :=
   {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ codecFresh }}
     (App (Val (@! examples.swiftnet.Register)) (Val #()))
   {{ RET #(); net.rpc.codecSet net.rpc.RpcCodec.spec }}
-
-/-- `at(addrs, NC+node, RPCOff)`: server node `node`'s rpc port (`node` a replica's server node,
-2..6). -/
-abbrev atRpc.spec : Prop :=
-  ∀ (sl : GoSlice) (dq : DFrac) (node : w64), 2 ≤ uint.nat node → uint.nat node ≤ 6 →
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ sl ↦*{dq} addrs }}
-    (App (App (App (Val (@! examples.swiftnet.«at»)) (Val #sl)) (Val #(W64 6 + node)))
-      (Val #(W64 1000)))
-  {{ RET #(replicaRpcAddrs.getD (uint.nat node - 2) go!""); sl ↦*{dq} addrs }}
 
 /-- The `Replica.BeTheLeader` call of a leader change (`master/RunLoop.lean`'s
 `master.wp_call_btl`, restated: a callee's spec). -/
@@ -218,11 +179,11 @@ abbrev callBtl.spec : Prop :=
         (⌜err = interface.nil⌝ ∗ ∃ l n : w32, btl ↦ replica.defs.BeTheLeaderReply.mk l n ∗
           ⌜sp.btlOk cc.n l n⌝) ∨ ⌜err ≠ interface.nil⌝ }}
 
-/-- `s.changeLeaders(cs)` (the leader changes' goroutine), each change at a replica's server
-node: never panics. -/
+/-- `s.changeLeaders(cs)` (the leader changes' goroutine), each change at one of the deployment's
+replicas (`Node` its index): never panics. -/
 abbrev Sys.changeLeaders.spec (γ : SwiftNames netDistGF) (c : Nat) : Prop :=
   ∀ (s : Loc) (sl : GoSlice) (cs : List examples.swiftnet.change),
-  (∀ ch ∈ cs, 2 ≤ uint.nat ch.Node' ∧ uint.nat ch.Node' ≤ 6) →
+  (∀ ch ∈ cs, uint.nat ch.Node' < nReplicas) →
   {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ isSysL γ c s ∗ sl ↦*□ cs }}
     (App (Val (s @!! go.GoType.PointerType examples.swiftnet.Sys.ty @!! go!"changeLeaders"))
       (Val #sl))
@@ -254,24 +215,20 @@ abbrev op.spec (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) : Prop :=
   {{ (o : examples.swiftnet.Out), RET #o; ⌜o = Out.mk true []⌝ ∨
       ∃ w : BStr, ⌜o = Out.mk false w.1⌝ ∗ Φ w }}
 
-/-- `newClient(addrs, c)` on client node `c`, from its share and its boot resources (the node's
-fresh ghost, net/rpc's fresh codec state and client state): the node's system. -/
+/-- `newClient(d, c)` on client machine `c` of the deployment `d` holds, from its share and its
+boot resources (the machine's fresh ghost, net/rpc's fresh codec state and client state): the
+machine's system. -/
 abbrev newClient.spec (γ : SwiftNames netDistGF) (c : Nat) : Prop :=
-  ∀ (asl : GoSlice),
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ asl ↦* addrs ∗ clientNodeShare γ c ∗
+  ∀ (v : examples.swiftnet.Deployment),
+  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗
+      clientNodeShare γ c ∗
       client.ghostFresh ∗ codecFresh ∗ cliBoot ∗ globalAddr swift.useFastAckPool ↦□ false }}
-    (App (App (Val (@! examples.swiftnet.newClient)) (Val #asl)) (Val #(W64 (c : Int))))
+    (App (App (Val (@! examples.swiftnet.newClient)) (Val #v)) (Val #(W64 (c : Int))))
   {{ (s : Loc), RET #s; isSysL γ c s }}
 
-/-- `ClientAddrs()`: a new slice of the client nodes' request addresses. -/
-abbrev ClientAddrs.spec : Prop :=
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
-    (App (Val (@! examples.swiftnet.ClientAddrs)) (Val #()))
-  {{ (sl : GoSlice), RET #sl; sl ↦* clientAddrs }}
-
-/-- What client machine `c` starts with: its share, its boot resources (the node's fresh ghost,
+/-- What client machine `c` starts with: its share, its boot resources (the machine's fresh ghost,
 net/rpc's fresh codec state and client state), the link invariant, remote's protocols of its
-request address and remote's map of inputs. -/
+serve address and remote's map of inputs. -/
 def clientRes (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) : IProp netDistGF :=
   iprop(clientNodeShare γ c ∗ client.ghostFresh ∗ codecFresh ∗ cliBoot ∗
     globalAddr swift.useFastAckPool ↦□ false ∗
@@ -280,38 +237,14 @@ def clientRes (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) : IProp netDis
       (clientAddrs.getD c go!"") ∗
     mapCtx (Gg := hG.goose_globalGS) (I := KIn))
 
-/-- `clientNode(addrs, caddr, c)`: client machine `c`'s program at its request address; it never
-returns. -/
+/-- `clientNode(d, c)`: client machine `c`'s program on the well-formed deployment `d` holds, at
+its serve address; it never returns. -/
 abbrev clientNode.spec (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) : Prop :=
-  ∀ (asl : GoSlice),
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ asl ↦* addrs ∗ clientRes γ γk c }}
-    (App (App (App (Val (@! examples.swiftnet.clientNode)) (Val #asl))
-      (Val #(clientAddrs.getD c go!""))) (Val #(W64 (c : Int))))
+  ∀ (v : examples.swiftnet.Deployment),
+  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗
+      clientRes γ γk c }}
+    (App (App (Val (@! examples.swiftnet.clientNode)) (Val #v)) (Val #(W64 (c : Int))))
   {{ RET #(); False }}
-
-/-- `Client(c)`: client machine `c` (`c < NC = 6`); it never returns. -/
-abbrev Client.spec : Prop :=
-  ∀ (γ : SwiftNames netDistGF) (γk : GName) (c : Nat), c < 6 →
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ clientRes γ γk c }}
-    (App (Val (@! examples.swiftnet.Client)) (Val #(W64 (c : Int))))
-  {{ RET #(); False }}
-
-open github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory in
-/-- `Orch()`: the orchestrator, from the configuration's writer token, the run's facts, remote's
-protocols of the client machines' request addresses, the map of inputs and the pending library
-over porcupine's model `swS0` of the store `swRK γk`; it returns (porcupine accepts the
-history). -/
-abbrev Orch.spec [RpcHttpAddr netDistGF] : Prop :=
-  ∀ (γ : SwiftNames netDistGF) (γk : GName) (γp : PendNames), receiptBound netDistGF ≤ 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ conf.writer γ ∗ common γ ∗
-      ([∗list] a ∈ clientAddrs,
-        remoteAddr (Gg := hG.goose_globalGS) (swRK (G := hG.goose_globalGS) γk) a) ∗
-      mapCtx (Gg := hG.goose_globalGS) (I := KIn) ∗
-      pendCtx (Gg := hG.goose_globalGS) (swRK (G := hG.goose_globalGS) γk) (swS0 (GF := netDistGF)) γp ∗
-      pendLib (Gg := hG.goose_globalGS) (swS0 (GF := netDistGF)) γp (swS0 (GF := netDistGF)).M.init ∗
-      [∗list] a ∈ clientAddrs, budUnits (Gg := hG.goose_globalGS) a 24 }}
-    (App (Val (@! examples.swiftnet.Orch)) (Val #()))
-  {{ RET #(); True }}
 
 end specs
 

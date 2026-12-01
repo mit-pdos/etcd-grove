@@ -2,8 +2,9 @@
 Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/Decode.lean (lab master 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md).
 -/
 /-
-kit.go's `decode`: on a configuration message `c.encodeC cs` (nine bytes, `c` valid, `cs` changes
-`decode` accepts), the configuration's struct, the changes' slice and `true`.
+`swiftnet.go`'s `decode(b, n)`: on a configuration message `c.encodeC cs` (nine bytes, `c` valid,
+`cs` changes `decode` accepts), the configuration's struct and whether it is one of `n` replicas
+(`c.N == n`, the deployment's: `len(d.Replicas)`); if so, the changes' slice and `true`.
 -/
 module
 
@@ -42,21 +43,27 @@ theorem encodeC_change (c : Conf) (cs : List Change) (i : Nat) (ch : Change)
 
 theorem Change.valid_lt {c : Conf} {ch : Change} (hc : c.valid) (h : ch.valid c) :
     ch.node < 7 ∧ ch.after < 8 := by
-  obtain ⟨h1, -, -, -⟩ := hc
-  obtain ⟨-, h2, -, h3⟩ := h
+  obtain ⟨⟨-, h1⟩, -, -, -⟩ := hc
+  obtain ⟨h2, -, h3⟩ := h
   omega
 
 theorem W64_W8 (n : Nat) (h : n < 256) : W64 (uint.Z (W8 (n : Int))) = W64 (n : Int) := by
   word
 
 theorem conds_ok {c : Conf} (hc : c.valid) :
-    (W64 (c.n : Int) = W64 3 ∨ W64 (c.n : Int) = W64 5) ∧
     uint.Z (W64 (c.fastRead : Int)) ≤ uint.Z (W64 1) ∧ uint.Z (W64 (c.pool : Int)) ≤ uint.Z (W64 2) ∧
     (W64 (c.desc : Int) = W64 0 ∨ W64 (c.desc : Int) = W64 2 ∨ W64 (c.desc : Int) = W64 100) := by
   obtain ⟨h1, h2, h3, h4⟩ := hc
-  refine ⟨?_, by word, by word, ?_⟩
-  · rcases h1 with h | h <;> rw [h] <;> simp
-  · rcases h4 with h | h | h <;> rw [h] <;> simp
+  refine ⟨by word, by word, ?_⟩
+  rcases h4 with h | h | h <;> rw [h] <;> simp
+
+/-- `c.N == n` of a configuration's `N` (below 256). -/
+theorem W64_n_eq_iff {c : Conf} (hc : c.valid) (n : Nat) (hn : n < 2 ^ 64) :
+    W64 (c.n : Int) = W64 (n : Int) ↔ c.n = n := by
+  have h := (Conf.valid_lt hc).1
+  constructor
+  · intro e; word
+  · intro e; rw [e]
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -65,14 +72,15 @@ variable [SwiftNetPkgState GF] [examples.swiftnet.Assumptions]
 
 set_option goose.wp.extras true
 
-/-- `decode(b)` on a configuration message: the configuration, its changes, `true`. -/
-theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (hc : c.valid)
-    (hcs : c.changesOk cs) :
+/-- `decode(b, n)` on a configuration message: the configuration, and whether it is one of `n`
+replicas; if so, its changes. -/
+theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (n : Nat)
+    (hn : n < 2 ^ 64) (hc : c.valid) (hcs : c.changesOk cs) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet ∗
         s ↦*{dq} c.encodeC cs }}
-      (App (Val (@! examples.swiftnet.decode)) (Val #s))
-    {{ (sl : GoSlice), RET (PairV (PairV #(goConf c) #sl) #true);
-        s ↦*{dq} c.encodeC cs ∗ sl ↦* cs.map goChange }} := by
+      (App (App (Val (@! examples.swiftnet.decode)) (Val #s)) (Val #(W64 (n : Int))))
+    {{ (sl : GoSlice), RET (PairV (PairV #(goConf c) #sl) #(decide (c.n = n)));
+        s ↦*{dq} c.encodeC cs ∗ (if c.n = n then sl ↦* cs.map goChange else True) }} := by
   wp_start as Hs
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   have hs : sint.Z s.len = 9 := by
@@ -97,17 +105,13 @@ theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (hc :
   · ipureintro; exact h3
   rw [W64_W8 c.n hlt.1, W64_W8 c.fastRead hlt.2.1, W64_W8 c.pool hlt.2.2.1,
     W64_W8 c.desc hlt.2.2.2]
+  have hneq := W64_n_eq_iff hc n hn
   wp_bind (If _ _ _)
-  iapply (wp_wand (Φ := fun v => iprop(⌜v = #true⌝ ∗ c_ptr ↦ goConf c ∗ b_ptr ↦ s ∗
-    s ↦*{dq} c.encodeC cs))) $$ [c b Hs]
+  iapply (wp_wand (Φ := fun v => iprop(⌜v = #(decide (c.n = n))⌝ ∗ c_ptr ↦ goConf c ∗
+    b_ptr ↦ s ∗ s ↦*{dq} c.encodeC cs))) $$ [c b Hs]
   · have hcd := conds_ok hc
     repeat' wp_if_destruct
     all_goals first
-      | (exfalso; obtain ⟨hn, hf, hp, hd⟩ := hcd
-         first
-           | contradiction
-           | (rcases hn with h | h <;> simp_all; done)
-           | (rcases hd with h | h | h <;> simp_all; done))
       | (rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, by rw [hs]; decide⟩)]
          wp_apply wp_load_slice_index s (sint.Z (W64 4)) _ dq _ (by decide) $$ [$Hs] as Hs
          · ipureintro; exact h4
@@ -119,8 +123,24 @@ theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (hc :
          congr 2
          simp only [decide_eq_true_eq]
          word)
+      | (iframe; ipureintro; rfl)
+      | (iframe; done)
+      | (exfalso; rw [← hneq] at Hif; contradiction)
+      | (exfalso; rw [hneq] at Hif; contradiction)
+      | (exfalso; obtain ⟨hf, hp, hd⟩ := hcd
+         first
+           | contradiction
+           | (rcases hd with h | h | h <;> contradiction))
   iintro %v ⟨%hv, c, b, Hs⟩
   subst hv
+  by_cases hN : c.n = n
+  rotate_left
+  · rw [decide_eq_false hN]
+    wp_auto
+    iapply HΦ
+    rw [if_neg hN]
+    iframe
+  rw [decide_eq_true hN]
   wp_auto
   have hl' : cs.length < 256 := by have := hcs.1; unfold maxChanges at this; omega
   ihave Hnil := ownSlice_nil (V := examples.swiftnet.change) (GF := GF) (DFrac.own 1)
@@ -164,7 +184,7 @@ theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (hc :
       $$ [$Hs] as Hs
     · ipureintro; rw [e6, Int.toNat_natCast]; exact hn6
     rw [W64_W8 _ (by omega), W64_W8 _ (by omega)]
-    obtain ⟨hv1, hv2, hv3, hv4⟩ := hv
+    obtain ⟨hv1, hv2, hv3⟩ := hv
     have hcn := hlt.1
     wp_bind (App (Val (GoInstruction (Convert go.untypedBool go.bool))) _)
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #false⌝ ∗ c_ptr ↦ goConf c ∗
@@ -207,6 +227,7 @@ theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (hc :
       word
     rw [hie, List.take_length]
     iapply HΦ
+    rw [if_pos hN]
     iframe
 
 end proof

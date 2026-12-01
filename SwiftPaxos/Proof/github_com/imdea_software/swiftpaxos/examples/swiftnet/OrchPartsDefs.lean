@@ -1,11 +1,17 @@
 /-
-The definitions, specs and lemmas of `OrchParts.lean` that its proofs do not need (split out for the import tiers, CLAUDE.md "Import tiers": its importers that are not linking modules import this module, and see no proof).
+The definitions, specs and lemmas of the orchestrator's parts that their proofs do not need (split
+out for the import tiers, CLAUDE.md "Import tiers": its importers that are not linking modules
+import this module, and see no proof): `swiftnet.go`'s `choose(n)`, `plan(conf, nc)`, `mine`,
+`Conf.encode`, `Conf.String` (proved in `OrchParts.lean`), `configure(d, conf, cs)` (`OrchNew.lean`)
+and `serveAddrs(d)`, over the deployment (`SwCfg`).
 -/
 module
 
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.Interface
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import Perennial.Proof.fmt
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deps
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.DeployRepr
 
 -- PORT: lab imports dropped: Harness.Proof.math.rand
 
@@ -61,18 +67,20 @@ variable [examples.swiftnet.Assumptions]
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet
 
-/-- `choose()`: a valid configuration (any: `math/rand`'s model). -/
+/-- `choose(n)`, `n` the deployment's number of replicas (1 to 7): a valid configuration of `n`
+replicas (any: `math/rand`'s model). -/
 abbrev choose.spec : Prop :=
+  ∀ (n : w64), 1 ≤ uint.nat n → uint.nat n ≤ 7 →
   {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
-    (App (Val (@! examples.swiftnet.choose)) (Val #()))
-  {{ (c : Conf), RET #(confV c); ⌜c.valid⌝ }}
+    (App (Val (@! examples.swiftnet.choose)) (Val #n))
+  {{ (c : Conf), RET #(confV c); ⌜c.valid ∧ c.n = uint.nat n⌝ }}
 
-/-- `plan(conf)`: one or two leader changes, each by a client node at a replica node of the
-configuration, after 1..7 operations. -/
+/-- `plan(conf, nc)`, `nc` the deployment's number of clients: one or two leader changes, each by
+one of the clients at one of the configuration's replicas, after 1..7 operations. -/
 abbrev plan.spec : Prop :=
   ∀ (c : Conf), c.valid →
   {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
-    (App (Val (@! examples.swiftnet.plan)) (Val #(confV c)))
+    (App (App (Val (@! examples.swiftnet.plan)) (Val #(confV c))) (Val #(W64 (nClients : Int))))
   {{ (sl : GoSlice) (cs : List examples.swiftnet.change), RET #sl;
       sl ↦* cs ∗ ⌜cs.length ≤ maxChanges ∧ ∀ ch ∈ cs, planOk c ch⌝ }}
 
@@ -100,6 +108,27 @@ abbrev Conf.String.spec : Prop :=
     (App (Val (p @!! go.GoType.PointerType examples.swiftnet.Conf.ty @!! go!"String"))
       (Val #()))
   {{ (s : GoString), RET #s; p ↦{dq} v }}
+
+/-- `serveAddrs(d)` of the deployment `d` holds: a new slice of the clients' serve addresses
+(`remote.Check`'s, client `c`'s at `c`). -/
+abbrev serveAddrs.spec : Prop :=
+  ∀ (v : examples.swiftnet.Deployment),
+  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD }}
+    (App (Val (@! examples.swiftnet.serveAddrs)) (Val #v))
+  {{ (sl : GoSlice), RET #sl; sl ↦* clientAddrs }}
+
+/-- `configure(d, conf, cs)` on the deployment `d` holds, the configuration `c` written
+(`conf.is`, of the deployment's `N` replicas) and the planned changes `cs`: every server and every
+client machine acknowledged; the replicas' and the clients' registrations. -/
+abbrev configure.spec (γ : SwiftNames netDistGF) : Prop :=
+  ∀ (v : examples.swiftnet.Deployment) (csl : GoSlice) (c : Conf)
+    (cs : List examples.swiftnet.change),
+  c.valid → c.n = nReplicas → cs.length ≤ maxChanges → (∀ ch ∈ cs, planOk c ch) →
+  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗
+      csl ↦* cs ∗ conf.is γ c ∗ confEnv γ }}
+    (App (App (App (Val (@! examples.swiftnet.configure)) (Val #v)) (Val #(confV c)))
+      (Val #csl))
+  {{ RET #(); sp.allPredsReg γ.sp γ.conf }}
 
 end specs
 

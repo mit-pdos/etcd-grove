@@ -1,6 +1,6 @@
 /-
-The kit's `Register()` (`rpc_model_gen.go`): from net/rpc's fresh codec state (`codecFresh`, a
-boot resource) to `codecSet` of the generated codec (`swiftCodec`, the kit's
+The driver's `Register()` (`rpc_model_gen.go`): from net/rpc's fresh codec state (`codecFresh`, a
+boot resource) to `codecSet` of the generated codec (`swiftCodec`, the driver's
 `net.rpc.RpcCodec.spec`), over net/rpc's `SetCodec` (dsv-epaxos's `wp_Register`).
 -/
 module
@@ -27,7 +27,7 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
 variable [net.Assumptions] [net.rpc.Assumptions] [log.Assumptions]
   [net.http.Assumptions] [client.Assumptions] [examples.swiftnet.Assumptions]
-variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
+variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF] [SwCfg]
 
 set_option goose.wp.extras true
 

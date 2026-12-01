@@ -773,3 +773,167 @@ listeners with `swAddrs_nodup`, `swAddrs_ok`, `swLas_pairwise`, `swLas_disj`; it
 `Robust`'s initial state and `WF` at the deployment's addresses (vr's `DistBridge` form), or at none
 for a malformed `d` (`wp_*Prog_bad`). Not done here: `serveAddrs`' remote setup (`clientAddrs`, the
 top level's, as before), the `WellFormed` check in the programs, the `SwCfg` instance from `deployRepr`.
+
+### B3b-0: the driver proofs' foundations (done 2026-12-01, helper h15 of i76)
+
+Branch `swiftpaxos-plain-f/2026-12-01` (off B3a + the common homes, `b350435fd3`). `lake build SwiftPaxos` on
+the VM: 4330 jobs, no error; no `sorry`, no axiom; `etc/tier-check.py --check` passes. Brought back from
+`old/swiftpaxos-driver/` into `SwiftPaxos/Proof/.../examples/swiftnet/`, over `[SwCfg]` and the new Go:
+
+- **`Deps.lean`** (was `KitDeps.lean`): `SwNetDeps`, `ownLis`, `conf.startP_closed`/`_full`; new, over the
+  deployment: `count_plain` (each address once among `clientConfAddrs`, `clientStartAddrs`, `confAddrs`,
+  `replicaAddrs`, from `count_sw`), `not_mem_of_count`, `idxOf?_of_nodup`, the lists' `_nodup`, the nine
+  `X_not_Y` disjointness facts, `replica_get` (replica `i`'s `ServerAddrs` and its entries of
+  `replicaAddrs`, `confAddrs[i+1]`, `replicaRpcAddrs`), `client_get` (client `c`'s `ClientAddrs`, its serve,
+  configuration and start addresses); `srvAckQ`, **`protoP_conf`** (server `k`'s configuration address:
+  `conf.dialP`, `srvAckQ γ k`), **`protoP_clientConf`** (`conf.dialPC`, `conf.ackQP γ (cl c)`),
+  **`protoP_clientStart`** (`conf.startP`, `conf.ackQ`), **`protoP_replica`** (`sp.inP`, `sp.outQ`), all
+  for every deployment (were `match` over six literals); `confEnv`, `common_confEnv`, `ackQP_reg`,
+  `swiftnet_ed_init` (was `kit_ed_init`), `wp_closeConn`, `wp_ack`; **`awaitConf.spec`** now takes the
+  replica count `n : Nat` (`n < 2^64`; Go's `uint64(len(d.Replicas))` is `#(W64 n)`) and fulfills the future
+  with `confMsg γ (fun c cs => Ok c cs ∧ c.n = n) R` (a message of another `N` is neither acknowledged nor
+  handed on); `sendConf.spec` unchanged. `New.spec` gone (no `New`).
+- **`Decode.lean`**: `wp_decode s dq c cs n hn hc hcs` (`decode(b, n)`): `RET (goConf c, sl, decide (c.n =
+  n))`, `sl ↦* cs.map goChange` if `c.n = n`; `W64_n_eq_iff`; `Change.valid_lt` for the new `Change.valid`.
+- **`AwaitConf.lean`**: `awaitConf.wp_proof` for the new spec (`decode`'s check: a mismatch closes the
+  connection unanswered).
+- **`NodeConfig.lean`** (was `Addr.lean`, less the kit's `host`/`port`/`at`/`Addrs` proofs, which `host.lean`,
+  `port.lean`, `RPCAddr.lean` replace): `wp_digits`, `wp_nodeConfig` (`nodeConfig(al, port, conf)`).
+- **`ServersSpecs.lean`**: `nodeConfig.spec` (alias a string), `register.spec` (unchanged statement, `masterAddr`
+  is `SwCfg`'s); `atStr*`, `Addrs`/`host`/`port`/`at` specs gone.
+- **`ClientNodeDefs.lean`**: `cidOf_pnode` (`c < 8`); `isSysL` holds `s.d ↦□ v ∗ deployRepr v SwCfg.cfgD` (was
+  `s.addrs`) and `⌜cf.n = nReplicas⌝`; specs `Register`, `callBtl`, `Sys.changeLeaders` (each `Node <
+  nReplicas`), `Sys.connect`, `op`, `newClient` (`newClient(d, c)`, from `deployRepr`), `clientRes` (unchanged),
+  `clientNode` (`clientNode(d, c)`); gone: `AddrsC`, `atConf`, `atStart`, `atRpc`, `hostMaster`, `portMaster`,
+  `ClientAddrs`, and `Client`/`Orch` (now the entry points' spec files).
+- **`RegisterCodec.lean`**: `cnode.Register.wp_proof`, unchanged.
+- **`ServeDefs.lean`**: `srvBoot`, `serverRes` (server `0` the master, `i + 1` replica `i`); `runMaster.spec γ`
+  (`RET #(); True`), `runReplica.spec γ i` (`RET #(); False`); `serve`/`Server` gone.
+- **`OrchPartsDefs.lean`** (live, fixed): `choose.spec` (`choose(n)`, `1 ≤ n ≤ 7`: `c.valid ∧ c.n = n`),
+  `plan.spec` (`plan(conf, nc)` at `W64 nClients`), new `serveAddrs.spec` (`sl ↦* clientAddrs`) and
+  `configure.spec γ` (`configure(d, conf, cs)`, `c.n = nReplicas`, from `deployRepr`, `conf.is`, `confEnv`;
+  `RET #(); sp.allPredsReg`).
+- **`DeployRepr.lean`** (B1's, added): `deployRepr_lens` (the slices' lengths are `nr`, `nc`),
+  `deployRepr_master` (`v.Master'.Addr' = D.master.addr`, `Conf'`).
+- **The entry points' specs** `Spec/.../swiftnet/{Orch,Client,Master,Replica}.lean` (below), and
+  **`EntryBad.lean`**: the four `specBad`s proved (`Orch.wp_proofBad` etc., from `WellFormed.spec`).
+
+The entry points' specs (`namespace Perennial.github_com.imdea_software.swiftpaxos`, `hG : HeapGS .hasLC
+netDistGF`, the swiftnet section classes, `RpcHttpAddr`, `RpcHttpHyp`; the good ones also `[SwCfg]`, `Orch`
+and `Client` `[ρ : RemoteGS]`):
+
+```lean
+abbrev examples.swiftnet.Orch.spec : Prop :=
+  ∀ (γ : SwiftNames netDistGF) (γk : GName) (γp : PendNames) (v : examples.swiftnet.Deployment),
+  receiptBound netDistGF ≤ 2 ^ 63 →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗ conf.writer γ ∗ common γ ∗
+      ([∗list] a ∈ clientAddrs, remoteAddr (cnode.swRK γk) a) ∗ mapCtx (I := KIn) ∗
+      pendCtx (cnode.swRK γk) swS0 γp ∗ pendLib swS0 γp swS0.M.init ∗
+      [∗list] a ∈ clientAddrs, budUnits a 24 }}
+    (App (Val (@! examples.swiftnet.Orch)) (Val #v))
+  {{ RET #(); True }}
+abbrev examples.swiftnet.Orch.specBad : Prop :=
+  ∀ (v : examples.swiftnet.Deployment) (D : swiftpaxos_dist.Deployment), ¬ D.WF →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v D }}
+    (App (Val (@! examples.swiftnet.Orch)) (Val #v))
+  {{ RET #(); True }}
+
+abbrev examples.swiftnet.Client.spec : Prop :=
+  ∀ (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) (v : examples.swiftnet.Deployment),
+  c < nClients →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗ cnode.clientRes γ γk c }}
+    (App (App (Val (@! examples.swiftnet.Client)) (Val #v)) (Val #(W64 (c : Int))))
+  {{ RET #(); False }}
+abbrev examples.swiftnet.Client.specBad : Prop :=
+  ∀ (v : examples.swiftnet.Deployment) (D : swiftpaxos_dist.Deployment) (c : w64),
+  ¬ D.WF ∨ D.nc ≤ uint.nat c →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v D }}
+    (App (App (Val (@! examples.swiftnet.Client)) (Val #v)) (Val #c))
+  {{ RET #(); True }}
+
+abbrev examples.swiftnet.Master.spec : Prop :=
+  ∀ (γ : SwiftNames netDistGF) (v : examples.swiftnet.Deployment),
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗ serverRes γ 0 }}
+    (App (Val (@! examples.swiftnet.Master)) (Val #v))
+  {{ RET #(); True }}
+abbrev examples.swiftnet.Master.specBad : Prop :=
+  ∀ (v : examples.swiftnet.Deployment) (D : swiftpaxos_dist.Deployment), ¬ D.WF →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v D }}
+    (App (Val (@! examples.swiftnet.Master)) (Val #v))
+  {{ RET #(); True }}
+
+abbrev examples.swiftnet.Replica.spec : Prop :=
+  ∀ (γ : SwiftNames netDistGF) (i : Nat) (v : examples.swiftnet.Deployment), i < nReplicas →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗ serverRes γ (i + 1) }}
+    (App (App (Val (@! examples.swiftnet.Replica)) (Val #v)) (Val #(W64 (i : Int))))
+  {{ RET #(); False }}
+abbrev examples.swiftnet.Replica.specBad : Prop :=
+  ∀ (v : examples.swiftnet.Deployment) (D : swiftpaxos_dist.Deployment) (i : w64),
+  ¬ D.WF ∨ D.nr ≤ uint.nat i →
+  {{ isPkgInit swiftnetPkg ∗ swiftpaxos_dist.deployRepr v D }}
+    (App (App (Val (@! examples.swiftnet.Replica)) (Val #v)) (Val #i))
+  {{ RET #(); True }}
+```
+
+(The written files carry the `(Gg := hG.goose_globalGS)`/`(G := …)`/`(GF := netDistGF)` arguments and
+`(PROP := IProp netDistGF)` the block above drops.)
+
+**The rest of the driver, for three helpers** (each module from `old/swiftpaxos-driver/`, moved back and
+adapted; specs in the foundation modules above unless said; every proof takes its callees' specs):
+
+*Orchestrator*:
+- `OrchParts.lean`: `choose.wp_proof` (now `choose(n)`: `Conf{N: n, …}`; post `c.valid ∧ c.n = uint.nat
+  n`), `plan.wp_proof` (`plan(conf, nc)`: `rand.Intn(int(nc))`, `planOk`'s `< nClients`, `Node <
+  c.n` by `rand.Intn(int(conf.N))`), `mine`, `Conf.encode`, `Conf.String` unchanged; add
+  `serveAddrs.wp_proof` (a loop over `d.Clients` appending `Serve`: `deployRepr`'s `v.Clients' ↦*□`, as B1's
+  `Deployment__Addrs.lean`).
+- `OrchSend.lean`: `sendConf.wp_proof` unchanged but `kit_ed_init` → `swiftnet_ed_init`, `KitDeps` → `Deps`.
+- `OrchNew.lean`: `configure.wp_proof` (the spec is in `OrchPartsDefs`): four loops now (the master's
+  `d.Master.Conf`, `for _, r := range d.Replicas`, `for c, cl := range d.Clients` twice) in place of
+  `at(addrs, …)`; each address's protocols from `confEnv` (index `0` the master's, `i + 1` replica `i`'s:
+  `replica_get`; client `c`'s: `client_get`); `allPredsReg_of` over `List.range nClients` and `c.n =
+  nReplicas`. `New.wp_proof` goes (no `New`; `Orch` calls `choose`, `conf.write`, `plan`, `configure`).
+- `OrchProof.lean`: `examples.swiftnet.Orch.wp_proof` (`Spec/.../swiftnet/Orch.lean`): `WellFormed` (true, by
+  `decide_eq_true SwCfg.cfgWF`), `choose(uint64(len(d.Replicas)))` (`deployRepr_lens`, `nReplicas_bounds`),
+  `conf.write`, `plan`, `configure`, then `serveAddrs(d)` in place of `ClientAddrs()`; the rest
+  (`remote.Check`, `swS_pendDec`, the masks) as before.
+
+*Client*:
+- `ClientNodeAddr.lean`: **gone** (its `at`/`host`/`port` literal proofs have no Go left: the addresses are
+  read off `d`, `host`/`port`/`RPCAddr` are B1's).
+- `ClientNodeShare.lean`: `clientNodeShare_split γ c (hc : c < nClients)` from `protoP_clientConf`,
+  `protoP_clientStart`, `protoP_replica`, `client_get` (were the literal `protoP_confAddrC` etc.); the
+  `masterAddr_lis`/`replicaLis_acc` literals from `SwCfg`'s `masterLis_master` (`Start.lean`),
+  `wildOf_eq`, `replicaLis_alone`.
+- `ClientMachine.lean`: `newClient.wp_proof` (reads `d.Clients[c].Conf`/`.Start` through `deployRepr`'s
+  slice and `client_get`; `awaitConf` with `n = nReplicas`, whose `c.n = nReplicas` gives `isSysL`'s; the
+  `Sys{d: d, …}` field), `clientNode.wp_proof` (`d.Clients[c].Serve`), and
+  `examples.swiftnet.Client.wp_proof` (`Spec/.../swiftnet/Client.lean`: `WellFormed` true, `len(d.Clients) >
+  c` by `deployRepr_lens`).
+- `ClientConnect.lean`: `Sys.connect.wp_proof` (`hc : c < nClients`): the stagger reads `len(s.d.Clients)`,
+  the master's `host(m)`/`port(m)` by `host.spec`/`port.spec` and `masterAddr_hostPort`,
+  `sprintf_hostPort_sint` (were `masterAddrPort`, the literal `127.0.0.1:7001`); `swift.NewClient(b,
+  int(s.conf.N))` with `isSysL`'s `cf.n = nReplicas`.
+- `ClientLeaders.lean`: `Sys.changeLeaders.wp_proof`: `RPCAddr(s.d.Replicas[ch.Node].Addr)` by
+  `RPCAddr.spec` and `replica_get` (`replicaRpcAddrs[Node]`), the `rpcHttp` of `nodeEnv`; `callBtl.spec`.
+- `ClientOp.lean`: `op.wp_proof`, `op1.wp_proof`, `Sys.returned.wp_proof`: unchanged but `hc : c < 8`
+  (`cidOf_pnode`).
+
+*Servers*:
+- `Register.lean`: `register.wp_proof` (`register.spec`; unchanged statement): `services`' master entry at
+  `masterAddr` by `masterLis_master` (was `by decide`), `addrPort_replica` (B3a's `master/Addr.lean`).
+- `ServeProof.lean`: split into `runMaster.wp_proof γ` and `runReplica.wp_proof γ i (hi : i < nReplicas)`
+  (`ServeDefs`), and `examples.swiftnet.Master.wp_proof`/`Replica.wp_proof` (`Spec/.../swiftnet/{Master,
+  Replica}.lean`): `awaitConf` at `d.Master.Conf`/`d.Replicas[i].Conf` (`deployRepr_master`,
+  `replica_get`, `protoP_conf` at `0`/`i + 1`, `srvAckQ`), `n = nReplicas`; the master's port
+  `port(d.Master.Addr)` = `masterPort` (`port.spec`, `uint_portNat`), `master.New`/`Run` at `masterLis`; the
+  replica's `host(a)`, `port(a)` (`replica_addr_split`, `replicaAddrs_hostPort`), `nodeConfig("r"+digits(i),
+  …)` (`wp_digits`, `wp_nodeConfig`), `register(host(a), p, d.Master.Addr)`, `swift.New`, `net.Listen` at
+  `RPCAddr(a)` (`RPCAddr.spec`, `replicaRpcAddrs[i]`), `http.Serve`, then the idle loop (`False`).
+
+*Linking (after the three)*: `Link.lean` (the machines' section: `wp_Orch`, `wp_Client`, `wp_Master`,
+`wp_Replica` from the proofs above, the four `wp_proofBad`s of `EntryBad.lean` at
+`WellFormed.wp_proof`; `swNetDeps`, `wp_swiftNew`, `netRpcHttpHyp`, the server facts as before), then
+`BootLinked.lean` (the boot of `swiftnet`'s initializer in its new order, `client` before `swift`), a
+`ProgsLinked.lean` (vr's: `orchProg`, `clientProg`, `masterProg`, `replicaProg`, `machines_eq`, the `_bad`
+programs) and the top level, for whoever finishes first or the lead.

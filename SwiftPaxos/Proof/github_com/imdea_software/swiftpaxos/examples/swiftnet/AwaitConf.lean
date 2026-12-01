@@ -3,14 +3,16 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/AwaitConf.lean
 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md), onto `Net/`'s `Listen`, `Accept`,
 `Read`, `Write` and `Close` (through `SwNetDeps`, as dsv-rabia's `ConfProof.lean`).
 
-kit.go's `awaitConf(addr, ch)`: the configuration protocol's reader, shared by the server nodes
-(`serve`) and the client nodes (`newClient`, at their configuration and start ports). Every
+`swiftnet.go`'s `awaitConf(addr, n, ch)`: the configuration protocol's reader, shared by the
+master's and the replicas' machines (`runMaster`, `runReplica`) and the client machines
+(`newClient`, at their configuration and start addresses), for a deployment of `n` replicas. Every
 connection to a configuration port carries a prefix of a configuration message (the port's dialer
 protocol `P`: `conf.dialP` for a server node, `conf.dialPC` for a client node, `conf.startP` for a
 client node's start port), so `confLen` bytes read in full are a message `c.encodeC cs` (and `X`,
-the protocol's resource: `conf.startP`'s registrations); `decode` accepts it; the first is handed
-to the caller over `ch` (a future whose contract is `confMsg γ Ok R`), and every one is
-acknowledged (the port's acceptor protocol `Q`). Before the first acknowledgment the node turns
+the protocol's resource: `conf.startP`'s registrations); `decode` accepts it if `c` is of `n`
+replicas (`decode`'s `c.N == n`; another is neither answered nor handed on); the first accepted is
+handed to the caller over `ch` (a future whose contract is `confMsg γ Ok' R`, `Ok'` = `Ok` and
+`c.n = n`), and every one is acknowledged (the port's acceptor protocol `Q`). Before the first acknowledgment the node turns
 `Pre` and the first message's `X` into the persistent `A` that every acknowledgment needs and `R`,
 which the future carries to the caller (a predicted node: its registration,
 `client.claimGhost.spec`; the master: nothing; a start port: the registrations). A connection cut
@@ -18,7 +20,7 @@ short gives `ReadFull` an error: nothing is decoded, nothing sent.
 -/
 module
 
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.KitDeps
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Decode
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.client.NodeGhost
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.wire.Pkg
@@ -40,16 +42,16 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 section proof
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics]
-variable [SwiftNetPkgState netDistGF] [examples.swiftnet.Assumptions]
+variable [SwiftNetPkgState netDistGF] [examples.swiftnet.Assumptions] [SwCfg]
 variable [net.Assumptions] [io.Assumptions]
 
 set_option goose.wp.extras true in
 theorem awaitConf.wp_proof (D : SwNetDeps (hG := hG)) : awaitConf.spec (hG := hG) := by
-  intro γ a ch γf P Q Ok Pre A R X hPc hP hQ hclaim
+  intro γ a nr ch γf P Q Ok Pre A R X hn hPc hP hQ hclaim
   wp_start as ⟨#Hproto, #Hfut, Hful, HPre⟩
   ihave %Haok := addrTok_ok a $$ [Hproto]
   · iapply addrProto_tok $$ Hproto
-  ihave ⟨%ed, #Hed⟩ := kit_ed_init $$ Hpkg
+  ihave ⟨%ed, #Hed⟩ := swiftnet_ed_init $$ Hpkg
   ihave #Hio : (isPkgInit (PROP := IProp netDistGF) pkg_id.io) $$ []
   · iPkgInit
   wp_auto
@@ -82,7 +84,8 @@ theorem awaitConf.wp_proof (D : SwNetDeps (hG := hG)) : awaitConf.spec (hG := hG
     subst Ht
     ihave HJ : (∃ fb : Bool, "first" ∷ first_ptr ↦ fb ∗
         "Hlis" ∷ netLis (extLocalGS netExt (L := hG.goose_localGS)) l a true ∗
-        "Hful" ∷ (if fb then Fulfill γf (confMsg γ Ok R) ∗ Pre else □ A) : IProp netDistGF)
+        "Hful" ∷ (if fb then Fulfill γf (confMsg γ (fun c cs => Ok c cs ∧ c.n = nr) R) ∗ Pre
+          else □ A) : IProp netDistGF)
         $$ [first Hlis Hful HPre]
     · iexists true; simp only [↓reduceIte]; iframe first Hlis; isplitl [Hful] <;> iassumption
     wp_for HJ
@@ -138,7 +141,18 @@ theorem awaitConf.wp_proof (D : SwNetDeps (hG := hG)) : awaitConf.spec (hG := hG
         wp_auto
         rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
           show (W64 9 - W64 0 : w64) = W64 9 from rfl]
-        wp_apply wp_decode _ (DFrac.own 1) cf cs Hv Hcs $$ [$Hsl] as %sl ⟨Hsl, Hcsl⟩
+        wp_apply wp_decode _ (DFrac.own 1) cf cs nr hn Hv Hcs $$ [$Hsl] as %sl ⟨Hsl, Hcsl⟩
+        by_cases hN : cf.n = nr
+        rotate_left
+        · rw [decide_eq_false hN]
+          wp_auto
+          wp_apply wp_closeConn D tc cid true a la ra $$ [] as %_ -
+          · iframe #
+          wp_for_post
+          iframe
+          iexists fb
+          iframe
+        rw [decide_eq_true hN, if_pos hN]
         rcases fb with _ | _
         · simp only [Bool.false_eq_true, ↓reduceIte]
           icases Hful with #HA
@@ -173,12 +187,12 @@ theorem awaitConf.wp_proof (D : SwNetDeps (hG := hG)) : awaitConf.spec (hG := hG
             (⟨goConf cf, sl⟩ : examples.swiftnet.msg)) $$ [Hful Hcsl HR]
           · iframe Hfut
             unfold Fulfilled
-            iexists confMsg γ Ok R
+            iexists confMsg γ (fun c cs => Ok c cs ∧ c.n = nr) R
             iframe Hful
             unfold confMsg
             iexists cf, cs
             iframe Hcf Hcsl HR
-            ipureintro; exact ⟨Hv, Hcs, Hok, rfl⟩
+            ipureintro; exact ⟨Hv, Hcs, ⟨Hok, hN⟩, rfl⟩
           try wp_auto
           wp_apply wp_slice_literal (V := w8) (t := go.byte) _
           isplitr
