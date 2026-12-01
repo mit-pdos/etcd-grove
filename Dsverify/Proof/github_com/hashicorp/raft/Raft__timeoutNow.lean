@@ -67,13 +67,12 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   -- role parked until the send (X2)
   ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
-  ihave Htn := (tnArg_tn rc.hk i c b).2 $$ Htn
+  -- (#68 H2b, helper hx: X3) the `state` cell, settled at `Candidate`, lends the client its mirror and `ready`
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave Hdn := respFire_any_pw γ rc i (.tn c) true 0 γc Hlaw (fun _ _ => True.intro) (fun _ => True.intro)
-    $$ [$Hdur $Hfl $Hch $Hpw $Hst $Htn]
+  ihave Hdn := respFire_tn_pw γ rc i r c γc Hlaw $$ [$Hdur $Hsc $Hfl $Hch $Hpw $Hst $Htn]
   imod Hdn $$ Hnc with ⟨Hnc, Hdone, Hpw, Hst, Htn, Hw⟩
-  ihave Htn := (tnArg_tn rc.hk i c true).1 $$ Htn
   iframe Hnc
   imodintro
   iapply wp_fupd

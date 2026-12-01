@@ -3914,38 +3914,11 @@ theorem respFire (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNam
     exact respFreshImg_of m ok rt X.s X.A X.D im hf hfr hpk.1 hpk.2.1 him.1 him.2 htd
   iunfold durStores at Hs
   icases Hs with ⟨HL, HS, HSS, Hlat⟩
-  imod (hlaw m ok rt X.A X.D im γc st b hfr hfi) $$ [Hfl Hch HL HS Hq Hpw Hro Htn] with ⟨Hdone, HL, HS, Hq, Htn, Hw⟩
+  -- (#68 H2b, helper hx: X3) the law's mask leaves out the `state` cell too, which this answer does not open
+  ihave Hlw := (hlaw m ok rt X.A X.D im γc st b hfr hfi) $$ [Hfl Hch HL HS Hq Hpw Hro Htn]
   · iframe; iexact Htie
-  imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
-  · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
-    iunfold imgDur; iexists im; iframe Hq; ipureintro; exact him
-  · iunfold durStores; inext; iframe
-  imodintro
-  iframe
-
-omit hRB in
-/-- (#68 H2b, R5) `respFire` for an answer whose freshness holds of any stores and image (a TimeoutNow's): no
-view or peek needed. -/
-theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw : respLaw γ rc i)
-    (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) {st : w32} {b : Bool} :
-    srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
-      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗
-      tnArg rc.hk i m b ⊢
-    |NC={⊤}=> rc.hk.net.done i m γc ok rt ∗ tnArg rc.hk i m true ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-        ghostVar rc.dur.role (1 : Qp).half.half st) := by
-  iintro ⟨#Hd, Hfl, Hch, Hpw, Hro, Htn⟩ Hnc
-  ihave #Htie := srvDurInv_tie γ rc i $$ Hd
-  imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
-  iunfold durCore at Hc
-  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hll0, Hbp, Him⟩
-  iunfold imgDur at Him
-  icases Him with ⟨%im, Hq, %him⟩
-  iunfold durStores at Hs
-  icases Hs with ⟨HL, HS, HSS, Hlat⟩
-  imod (hlaw m ok rt X.A X.D im γc st b (hf X.A X.D) (hfi im)) $$ [Hfl Hch HL HS Hq Hpw Hro Htn]
-    with ⟨Hdone, HL, HS, Hq, Htn, Hw⟩
-  · iframe; iexact Htie
+  imod (fupd_mask_mono (E1 := (⊤ \ ↑durN) \ ↑stateN) (E2 := ⊤ \ ↑durN) Iris.Std.LawfulSet.diff_subset_left)
+    $$ Hlw with ⟨Hdone, HL, HS, Hq, Htn, Hw⟩
   imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
   · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
     iunfold imgDur; iexists im; iframe Hq; ipureintro; exact him
@@ -3978,26 +3951,55 @@ theorem respFire_pw (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : Spsc
   iframe
 
 omit hRB in
-/-- (#68 H2b, helper fm: C3'') `respFire_any` with the whole pending-write record (`respFire_pw`), (helper hk: X1, X2)
-the role's half and the TimeoutNow token (given back at `true`). -/
-theorem respFire_any_pw (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw : respLaw γ rc i)
-    (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) {st : w32} {b : Bool} :
-    srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
-      ghostVar rc.dur.role (1 : Qp).half st ∗ tnArg rc.hk i m b ⊢
-    |NC={⊤}=> rc.hk.net.done i m γc ok rt ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      roleW rc st ∗ tnArg rc.hk i m true ∗
+/-- (#68 H2b, R5; helper fm: C3''; helper hk: X1, X2; helper hx: X3) **A TimeoutNow's answer** (`timeoutNow`, after its
+`setState(Candidate)`): the main goroutine opens `srvDurInv` (with a crash token) and the `state` cell, which is settled
+at `Candidate` (`durCore_cellObs`: main's half of the role, the cell's quarter and the crash state's), and fires the
+client's law (`respLaw`) on the request's flight token and its channel's token (a TimeoutNow's freshness holds of any
+stores and image), half of its pending-write record and a quarter of its role, the TimeoutNow token, and the cell's
+mirror of the role and `ready` (`tnArg`), all given back but the record's half and the role's quarter, which the wand
+returns once the answer is sent; the token is given back at `true`. -/
+theorem respFire_tn_pw (r : Loc) (c : SID) (γc : SpscNames) (hlaw : respLaw γ rc i) {b : Bool} :
+    srvDurInv γ rc i ∗ stateCell r rc i ∗ rc.hk.net.flight i (.tn c) ∗ rc.hk.net.chan i (.tn c) γc ∗
+      ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half stCandidate ∗
+      rc.hk.elect.tnSt i b ⊢
+    |NC={⊤}=> rc.hk.net.done i (.tn c) γc true 0 ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+      roleW rc stCandidate ∗ rc.hk.elect.tnSt i true ∗
       (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-        roleW rc st) := by
-  iintro ⟨#Hd, Hfl, Hch, Hpw, Hro, Htn⟩
+        roleW rc stCandidate) := by
+  iintro ⟨#Hd, #Hsc, Hfl, Hch, Hpw, Hro, Htn⟩ Hnc
+  ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).1 $$ Hpw
-  ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hro
-  iintro Hnc
-  imod (respFire_any γ rc i m ok rt γc hlaw hf hfi) $$ [Hd Hfl Hch Hpw2 Hro2 Htn] Hnc with ⟨Hnc, Hdone, Htn, Hw⟩
-  · iframe Hd Hfl Hch Hpw2 Hro2 Htn
-  iframe Hnc
+  imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
+  iunfold stateCell at Hsc
+  imod (inv_acc (E := ⊤ \ ↑durN) (N := stateN) (by unfold stateN durN; solve_ndisj)) $$ Hsc with ⟨Hi, Hclose⟩
+  imod later_exists_except0 $$ Hi with ⟨%y, Hi⟩
+  icases Hi with ⟨Hpt, >Hg, Hmr, >%hy, Hob⟩
+  imod (durCore_cellObs γ rc i X stCandidate y) $$ [Hc Hro Hg Hob] with ⟨Hc, Hro, Hg, %hyc, Hrdy, Hob⟩
+  · iframe
+  subst hyc
+  ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half stCandidate).1 $$ Hro
+  iunfold durCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hll0, Hbp, Him⟩
+  iunfold imgDur at Him
+  icases Him with ⟨%im, Hq, %him⟩
+  iunfold durStores at Hs
+  icases Hs with ⟨HL, HS, HSS, Hlat⟩
+  ihave Htn := (tnArg_tn rc.hk i c b).2 $$ [$Htn $Hmr $Hrdy]
+  imod (hlaw (.tn c) true 0 X.A X.D im γc stCandidate b True.intro True.intro)
+    $$ [Hfl Hch HL HS Hq Hpw2 Hro2 Htn] with ⟨Hdone, HL, HS, Hq, Htn, Hw⟩
+  · iframe; iexact Htie
+  ihave ⟨Htn, Hmr, Hrdy⟩ := (tnArg_tn rc.hk i c true).1 $$ Htn
+  imod Hclose $$ [Hpt Hg Hmr Hrdy Hob] with -
+  · inext; iexists stCandidate; iframe; isplitr; · ipureintro; exact hy
+    unfold cellObs; ileft; iframe
+  imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
+  · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
+    iunfold imgDur; iexists im; iframe Hq; ipureintro; exact him
+  · iunfold durStores; inext; iframe
   imodintro
   unfold roleW
-  iframe
+  iframe Hnc Hdone Hpw1 Htn Hw
+  iexact Hro1
 
 omit hRB in
 /-- (#68 H2b, helper fm: C3'') **After the answer is sent**: the client's wand gives the lent half of the

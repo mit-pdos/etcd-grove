@@ -340,6 +340,10 @@ instance antDone_persistent γ i m γc ok rt : Persistent (antDone (GF := GF) γ
 theorem antN_durN : (↑antN : CoPset) ⊆ ⊤ \ ↑durN := by
   unfold antN durN raftN; solve_ndisj
 
+/-- (helper hx: X3) The response law's mask, which leaves out raft's `state` cell too. -/
+theorem antN_durN_stateN : (↑antN : CoPset) ⊆ (⊤ \ ↑durN) \ ↑stateN := by
+  unfold antN durN stateN raftN; solve_ndisj
+
 /-- (helper ha) **Raft's response law** (`core.respLaw`, rows C1-C5, D1-D4), at the deployment's hooks. -/
 theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (rc : RCtx GF)
     (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
@@ -349,8 +353,8 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   intro m ok rt A B im γc st b _ hfi
   rw [hchan, hdone, htie, hfl]
   unfold antChan
-  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw, Hro, -⟩
-  imod ant_slotAcc ac γa hlk (⊤ \ ↑durN) antN_durN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
+  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw, Hro, Htn⟩
+  imod ant_slotAcc ac γa hlk ((⊤ \ ↑durN) \ ↑stateN) antN_durN_stateN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   unfold imgQ
   icombine Hq0 Hq gives %hq
   have hm0 : m0 = im := hq.2
@@ -428,6 +432,8 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     ipureintro
     rw [GMap.insert_delete]
     exact slotOk_ans hok γc e he hes hmd (e.m, ok, rt, m0) rfl (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  -- (#68 H2b, helper hk: X1) the TimeoutNow token, unused yet (`True`); (helper hx: X3) the mirror and `ready` back
+  imod (tnArg_step rc.hk i _ b _ (by rw [htn, htn]; iintro -; imodintro; itrivial)) $$ Htn with Htn
   imodintro
   isplitr
   · -- (helper hc: FC1) raft's `done` is the persistent part of the record
@@ -437,8 +443,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     isplitr; · ipureintro; exact hfi
     iexact Hdone
   iframe HL HS Hq
-  -- (#68 H2b, helper hk: X1) the TimeoutNow token, unused yet (`True`)
-  isplitr; · iapply tnArg_true rc.hk i _ true htn
+  iframe Htn
   -- (D1-D4) at the send: the stage's fragment back, the half returned, the producer's token kept;
   -- (helper hk: X2) the role's quarter, parked until the send, back
   iintro %r Hpr
