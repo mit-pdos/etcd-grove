@@ -115,8 +115,8 @@ this repository (notes/dsv-skill.md):
 1. Port the kit's Go into `examples/dsverify/<kit>/` (the fork as its own Go module, the kit package
    `examples/<kitpkg>` on `examples/lib/remote`: `kit.go` with `Orch()`, `Client(c)`, `Server(id)`).
 2. Write `etc/dsv/<kit>.py`: `GOOSE`, `PKGS`, `PROGRAMS` (and the rest of the table above), then its
-   `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` is the full example, `swiftpaxos.py`
-   a kit adopting only the boot tables): the roles and their machines, the codecs, the statement
+   `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` is the full example; until 2026-12-01 `swiftpaxos.py`
+   was a kit adopting only the boot tables, now the part `SwiftPaxos/`): the roles and their machines, the codecs, the statement
    (theorem name, addresses, step bound, premises), and the Lean templates of each role (its share,
    its `wp_main`, ...).
 3. Run `etc/goose.py`, `etc/gen-init.py`, then `etc/dsv/kitgen.py <kit>`: the commands' mains,

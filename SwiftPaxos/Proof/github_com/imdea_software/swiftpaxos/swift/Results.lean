@@ -15,7 +15,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.Rcvr
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.QuorumSystem
 public import SwiftPaxos.Proof.github_com.orcaman.concurrent_map.Linked
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ServersSpecs
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.MaxDescSpec
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.NewProof
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.ReplyChan
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.Batcher

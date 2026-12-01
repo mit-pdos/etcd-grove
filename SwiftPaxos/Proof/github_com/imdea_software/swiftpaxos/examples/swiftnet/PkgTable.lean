@@ -8,7 +8,7 @@ do not edit.
 -/
 module
 
-public import Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Init
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Init
 
 @[expose] public section
 

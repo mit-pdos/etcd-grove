@@ -15,6 +15,7 @@ public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.config.Defs
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Inv
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.Codec
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.KitLike
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.MaxDescSpec
 
 @[expose] public section
 
@@ -140,23 +141,5 @@ abbrev register.spec : Prop :=
       ⌜nodes[id.toNat]? = some (sp.addrPort ip port)⌝ }}
 
 end register
-
-section maxDesc
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [SwiftNetPkgState GF]
-
-/-- `serve`'s store of a valid configuration's `Desc` into `swift.MaxDescRoutines` (run.go's
-`swift.MaxDescRoutines = 100`) before `swift.New`, with the global's exclusive points-to, which
-the boot thread of a replica node owns (change log C14: a Go store is not atomic in Perennial). -/
-abbrev setMaxDesc.spec : Prop :=
-  ∀ (d d0 : w64), (uint.Z d = 0 ∨ uint.Z d = 2 ∨ uint.Z d = 100) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      globalAddr swift.MaxDescRoutines ↦ d0 }}
-    (App (Val (GoInstruction (GoStore go.int)))
-      (Val (PairV #(globalAddr swift.MaxDescRoutines) #d)))
-  {{ RET #(); globalAddr swift.MaxDescRoutines ↦ d }}
-
-end maxDesc
 
 end Perennial.github_com.imdea_software.swiftpaxos
