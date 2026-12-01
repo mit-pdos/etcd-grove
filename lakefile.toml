@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -168,6 +168,14 @@ globs = ["Paxos.+"]
 [[lean_lib]]
 name = "SwiftPaxos"
 globs = ["SwiftPaxos.+"]
+
+# craq (notes/craq-plain-plan.md): a key-value store replicated by go-craq's chain replication over
+# net/rpc over HTTP, its Go (etc/goose.py's project craq: the fork and our driver,
+# examples/dsverify/craq) and proof, over the part Net's `net`, net/rpc, net/http and remote, the main
+# tree's lintest and porcupine. Nothing outside Craq imports it.
+[[lean_lib]]
+name = "Craq"
+globs = ["Craq.+"]
 
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's

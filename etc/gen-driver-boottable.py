@@ -14,8 +14,9 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
 `vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
-notes/paxos-plain-plan.md) and swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
-notes/swiftpaxos-plain-plan.md). A new example adds an entry.
+notes/paxos-plain-plan.md), swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
+notes/swiftpaxos-plain-plan.md) and craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md). A new
+example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -72,6 +73,7 @@ def net_driver(d, libs):
 
 VR='github_com.tangledbytes.go_vsr'
 SW='github_com.imdea_software.swiftpaxos'
+CRAQ='github_com.despreston.go_craq'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -104,6 +106,14 @@ DRIVERS={
                        " `RpcFirstInit`",
                        g_off_le=True, wfx={'net.rpc': 'net/rpc', 'net.http': 'net/http'},
                        wfx_chain=True),
+  'craq': Driver(root='Craq', pkg=f'{CRAQ}.examples.craqnet', dir=f'{CRAQ.replace(".", "/")}/examples/craqnet',
+                 table='PkgTable.lean', owned=[f'{CRAQ}.transport.netrpc', 'net.rpc', 'net.http'],
+                 name='craqnet', title='craq',
+                 source="`craqnet`'s `PkgTable.lean`: every machine runs `craqnet`'s initialization, then"
+                 " its entry point",
+                 owned_doc="`craqnet` and `transport/netrpc`, whose first initializations the boot proves"
+                 " (`BootLinked.lean`), and net/rpc's and net/http's, Net's first runs",
+                 g_off_le=True),
 }
 
 
