@@ -117,3 +117,18 @@ flags 0 or `Lmsgprefix`, the setters, `Output`, `Panic*` on such a logger): not 
   with an arbitrary offset).
 - **Questions, pending:** P3 (why the stdio files must stay put), P5 (why the os model had no write
   lock), P6 (what `NoIoErr` is).
+
+## Scope (Upamanyu, 2026-12-01)
+
+**Fully verify fmt's printing, with no Go models, and log.** Scanning (`Sscan*`, `Fscan*`, `Scan*`) is
+out of scope. The fmt and log proofs live in etcd-grove, and fmt and log are translated there (lean roots
+`fmt=` and `log=`, as `os=`), so `Printf`/`Println`/`Print` are real `Fprintf(os.Stdout, ...)`.
+The pieces:
+1. `printValue` translated and proved: needs reflection beyond today's (value reads at a kind,
+   `Value.Field`/`Type.Field(i).Name`, map iteration and `fmtsort`, `Len`/`Index`, `Type.String`,
+   `Value.Pointer`/`UnsafePointer`): coordinate with #40, which holds the reflection plan.
+2. Float formatting: `strconv.AppendFloat` (`fmtFloat`, `fmtComplex`).
+3. fmt translated in etcd-grove: port Perennial's 54 `Proof/fmt` files; re-point the code and proofs
+   that use Perennial's fmt.
+4. Drop the models (`Fprintf`, `errorf`, `doPrint`, `doPrintln`, the model printer, `underlyingAs`/
+   `kindIs`, the trusted `Printf`) and re-prove the callers' specs over the real code.
