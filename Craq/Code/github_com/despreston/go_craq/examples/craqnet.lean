@@ -8,6 +8,7 @@ public import Net.Code.net
 public import Net.Code.net.http
 public import Net.Code.net.rpc
 public import Perennial.Code.sync
+public import Perennial.Code.sync.atomic
 public import Perennial.Code.time
 public import Code.github_com.anishathalye.porcupine
 public import Craq.Code.github_com.despreston.go_craq.coordinator
@@ -207,6 +208,9 @@ noncomputable def digits [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def Gen [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/despreston/go-craq/examples/craqnet.Gen"
+
+noncomputable def gens [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/despreston/go-craq/examples/craqnet.gens"
 
 noncomputable def attempt [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/despreston/go-craq/examples/craqnet.attempt"
@@ -516,7 +520,7 @@ noncomputable def rpcCall_r1_Write [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- rnd is a number below n, at random (in the theorem, any).
 
-    go: craqnet.go:119:6 -/
+    go: craqnet.go:121:6 -/
 noncomputable def rnd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -532,7 +536,7 @@ noncomputable def rnd.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- choose picks a configuration of n chain nodes (1 <= n <= MaxNodes) at random.
 
-    go: craqnet.go:124:6 -/
+    go: craqnet.go:126:6 -/
 noncomputable def choose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Conf.ty))) (App (Val (GoInstruction (GoZeroVal Conf.ty))) (Val #())))
@@ -568,7 +572,7 @@ noncomputable def choose.impl [GooseExts] [GoGlobalContext] : val :=
     already, is unknown to the coordinator, which refuses it), once 1 to K-1 of that client's
     operations have ended.
 
-    go: craqnet.go:136:6 -/
+    go: craqnet.go:138:6 -/
 noncomputable def plan.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "conf"
   (Lam "nc"
@@ -616,7 +620,7 @@ noncomputable def plan.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- mine is the removals of rs that client c asks for, in rs's order.
 
-    go: craqnet.go:146:6 -/
+    go: craqnet.go:148:6 -/
 noncomputable def mine.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rs"
   (Lam "c"
@@ -658,7 +662,7 @@ noncomputable def mine.impl [GooseExts] [GoGlobalContext] : val :=
     bytes, N, Late, ReadTail, the number of removals, then each removal's Node and After (zero
     bytes for the ones missing).
 
-    go: craqnet.go:159:15 -/
+    go: craqnet.go:161:15 -/
 noncomputable def Conf.encode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "rs"
@@ -720,7 +724,7 @@ noncomputable def Conf.encode.impl [GooseExts] [GoGlobalContext] : val :=
     in a deployment of n chain nodes (the removals' Client, which is not on the wire, is 0: a client
     machine's are its own).
 
-    go: craqnet.go:175:6 -/
+    go: craqnet.go:177:6 -/
 noncomputable def decode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "n"
@@ -818,7 +822,7 @@ noncomputable def decode.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String is c for the log.
 
-    go: craqnet.go:192:15 -/
+    go: craqnet.go:194:15 -/
 noncomputable def Conf.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -851,7 +855,7 @@ noncomputable def Conf.String.impl [GooseExts] [GoGlobalContext] : val :=
 /-- configure sends the configuration conf to every client machine of d, each with the removals of
     rs it asks for, and to every chain machine, each until it acknowledges it.
 
-    go: craqnet.go:202:6 -/
+    go: craqnet.go:204:6 -/
 noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "conf"
@@ -917,7 +921,7 @@ noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
 /-- sendConf sends the configuration message b to the machine at addr and waits for its
     acknowledgment; true if acknowledged.
 
-    go: craqnet.go:218:6 -/
+    go: craqnet.go:220:6 -/
 noncomputable def sendConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "b"
@@ -1010,7 +1014,7 @@ noncomputable def sendConf.impl [GooseExts] [GoGlobalContext] : val :=
     one); the first is sent on ch. A connection that fails, or whose bytes are not such a
     configuration message, is closed without an answer.
 
-    go: craqnet.go:244:6 -/
+    go: craqnet.go:246:6 -/
 noncomputable def awaitConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "n"
@@ -1151,7 +1155,7 @@ noncomputable def awaitConf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- copyMap is a fresh map with m's contents.
 
-    go: craqnet.go:298:6 -/
+    go: craqnet.go:300:6 -/
 noncomputable def copyMap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.string)))) (Val #())))
@@ -1188,7 +1192,7 @@ noncomputable def copyMap.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- set is s with k mapped to v (a fresh map).
 
-    go: craqnet.go:307:6 -/
+    go: craqnet.go:309:6 -/
 noncomputable def set.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "k"
@@ -1218,7 +1222,7 @@ noncomputable def set.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- pushPend is p with (k, v) appended (a fresh slice).
 
-    go: craqnet.go:314:6 -/
+    go: craqnet.go:316:6 -/
 noncomputable def pushPend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "k"
@@ -1256,7 +1260,7 @@ noncomputable def pushPend.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- findPend is the index of a put of v at k pending in p, and whether there is one.
 
-    go: craqnet.go:322:6 -/
+    go: craqnet.go:324:6 -/
 noncomputable def findPend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "k"
@@ -1306,7 +1310,7 @@ noncomputable def findPend.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- erasePend is p without its element i (a fresh slice).
 
-    go: craqnet.go:332:6 -/
+    go: craqnet.go:334:6 -/
 noncomputable def erasePend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "i"
@@ -1353,7 +1357,7 @@ noncomputable def erasePend.impl [GooseExts] [GoGlobalContext] : val :=
     unknown get changes nothing; a put sets its key; a get answers its key's value, or the value of
     a put pending at its key, which takes effect then.
 
-    go: craqnet.go:345:6 -/
+    go: craqnet.go:347:6 -/
 noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "in"
@@ -1540,7 +1544,7 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
     overwrote it, or not, depending on the order of the history), so equal states need not be the
     same model state (notes/dsv-craq.md, P2).
 
-    go: craqnet.go:379:6 -/
+    go: craqnet.go:381:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -1615,7 +1619,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- encStr appends s to b, its length (one byte) first; s is shorter than 256 bytes.
 
-    go: craqnet.go:391:6 -/
+    go: craqnet.go:393:6 -/
 noncomputable def encStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "s"
@@ -1643,7 +1647,7 @@ noncomputable def encStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decStr is the string encStr put at b's start and the rest of b, if b starts with one.
 
-    go: craqnet.go:397:6 -/
+    go: craqnet.go:399:6 -/
 noncomputable def decStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1696,7 +1700,7 @@ noncomputable def decStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- flag is 1 for true, 0 for false.
 
-    go: craqnet.go:406:6 -/
+    go: craqnet.go:408:6 -/
 noncomputable def flag.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "x"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
@@ -1723,7 +1727,7 @@ noncomputable def flag.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Codec is the model's inputs and outputs on the wire between the orchestrator and the client
     machines: an input is the put flag, then K and V; an output the unknown and found flags, then V.
 
-    go: craqnet.go:415:6 -/
+    go: craqnet.go:417:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -1990,7 +1994,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- digit is n's last decimal digit.
 
-    go: craqnet.go:456:6 -/
+    go: craqnet.go:458:6 -/
 noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2007,7 +2011,7 @@ noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- digits is n in decimal.
 
-    go: craqnet.go:461:6 -/
+    go: craqnet.go:463:6 -/
 noncomputable def digits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2034,15 +2038,18 @@ noncomputable def digits.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- Gen is a client's next input, at random: a put (one in two) of a value "v<c><d>" or a get, of
-    one of the keys "k0".."k<NKeys-1>".
+/-- Gen is client c's j-th input, at random (in the theorem, any choice): a put (one in two) or a
+    get, of one of the keys "k0".."k<NKeys-1>"; a put's value is "v<c>-<j>" (c and j in decimal), so
+    that no two operations put the same value.
 
-    go: craqnet.go:470:6 -/
+    go: craqnet.go:473:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (Lam "j"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc In.ty))) (App (Val (GoInstruction (GoZeroVal In.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc go.int))) (Var "c"))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "j"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "c"))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.goose_lang.primitive.RandomUint64 []))) (Val #())) (Val #()))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2051,22 +2058,73 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert In.ty go.any))) (Let "$v0" (Val #false)
+  (Let "$r0" (Let "$v0" (Val #false)
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
   (Let "$v2" (Val #(go!""))
-  (App (Val (GoInstruction (CompositeLiteral In.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Put")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"K")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"V")) (ElementExpression go.string (Var "$v2")))]))))))
+  (App (Val (GoInstruction (CompositeLiteral In.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Put")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"K")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"V")) (ElementExpression go.string (Var "$v2")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore In.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoRemainder go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val #(W64 2)))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$v0" (Val #true)
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (Let "$v2" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"v")) (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c"))
+  (App (App (Val (GoInstruction (FuncResolve digits []))) (Val #())) (Var "$a0"))))) (Val #(go!"-")))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
+  (App (App (Val (GoInstruction (FuncResolve digits []))) (Val #())) (Var "$a0")))))
+  (App (Val (GoInstruction (CompositeLiteral In.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Put")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"K")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"V")) (ElementExpression go.string (Var "$v2")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore In.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad In.ty))) (Var "$res0"))))))
+
+/-- gens is remote's generator over Gen for nc clients: client c's next input (remote's generator is
+    given the client only; each client's count of the inputs it was given is its own atomic
+    counter). A client index outside the deployment's (which remote.Check never passes) gets its
+    first input.
+
+    go: craqnet.go:486:6 -/
+noncomputable def gens.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "nc"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "nc" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "nc"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.uint64)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nc")))
+  (Let "next" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.uint64)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam "c"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.int))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.uint64)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uint64)))) (Var "next")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W64 1))))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert In.ty go.any))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
+  (App (App (App (Val (GoInstruction (FuncResolve Gen []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoRemainder go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val #(W64 2)))) (Val #(W64 0)))))
-  (Let "$r0" (App (Val (GoInstruction (Convert In.ty go.any))) (Let "$v0" (Val #true)
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
-  (Let "$v2" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"v")) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))
-  (App (App (Val (GoInstruction (FuncResolve digit []))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoOp GoDiv go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (Val #(W64 2)) (Val NKeys)))))
-  (App (App (Val (GoInstruction (FuncResolve digit []))) (Val #())) (Var "$a0")))))
-  (App (Val (GoInstruction (CompositeLiteral In.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Put")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"K")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"V")) (ElementExpression go.string (Var "$v2")))]))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "j") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "c")) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nc"))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert In.ty go.any))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))
+  (Let "$a1" (Val #(W64 0))
+  (App (App (App (Val (GoInstruction (FuncResolve Gen []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2074,15 +2132,19 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uint64)))) (Pair (Var "next") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Var "$res0")))))
 
 /-- attempt is AttemptMs as a duration.
 
-    go: craqnet.go:480:6 -/
+    go: craqnet.go:498:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -2097,7 +2159,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- serveAddrs is the client machines' serve addresses of d, in d's order (remote.Check's).
 
-    go: craqnet.go:485:6 -/
+    go: craqnet.go:503:6 -/
 noncomputable def serveAddrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -2135,7 +2197,7 @@ noncomputable def serveAddrs.impl [GooseExts] [GoGlobalContext] : val :=
     the clients' operations, a random 1 to K each (remote.Check panics if porcupine rejects the
     history). The wait matters only to tests (time is not modeled: the theorem allows any delay).
 
-    go: craqnet.go:497:6 -/
+    go: craqnet.go:515:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -2153,7 +2215,9 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve serveAddrs []))) (Val #())) (Var "$a0")))
   (Let "$a2" (App (App (Val (GoInstruction (FuncResolve Codec []))) (Val #())) (Val #()))
-  (Let "$a3" (App (Val (GoInstruction (FuncResolve Gen []))) (Val #()))
+  (Let "$a3" (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ClientAddrs.ty)]))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve gens []))) (Val #())) (Var "$a0")))
   (Let "$a4" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Val #(W64 1)) (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (Val K))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))))
   (Let "$a5" (App (App (Val (GoInstruction (FuncResolve attempt []))) (Val #())) (Val #()))
@@ -2183,7 +2247,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
     registers the net/rpc codec (the model's; nothing in the real build) and starts the removals
     this machine asks for.
 
-    go: craqnet.go:519:6 -/
+    go: craqnet.go:537:6 -/
 noncomputable def newSys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -2236,7 +2300,7 @@ noncomputable def newSys.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- end counts an operation that ended (returned or not).
 
-    go: craqnet.go:530:15 -/
+    go: craqnet.go:548:15 -/
 noncomputable def Sys.«end».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -2257,7 +2321,7 @@ noncomputable def Sys.«end».impl [GooseExts] [GoGlobalContext] : val :=
     ping fails (CoordinatorClient.RemoveNode over net/rpc, on a connection of its own); a failed
     call is not retried.
 
-    go: craqnet.go:540:15 -/
+    go: craqnet.go:558:15 -/
 noncomputable def Sys.remove.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rs"
@@ -2329,7 +2393,7 @@ noncomputable def Sys.remove.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- readAt is the chain node client c's gets read at.
 
-    go: craqnet.go:564:15 -/
+    go: craqnet.go:582:15 -/
 noncomputable def Sys.readAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -2358,7 +2422,7 @@ noncomputable def Sys.readAt.impl [GooseExts] [GoGlobalContext] : val :=
 /-- op is client c's operation, on a connection of its own: a put is the coordinator's Write, a
     get is a chain node's Read (readAt). Out{Unknown: true} on any error but a get's errNotFound.
 
-    go: craqnet.go:573:6 -/
+    go: craqnet.go:591:6 -/
 noncomputable def op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -2515,7 +2579,7 @@ noncomputable def op.impl [GooseExts] [GoGlobalContext] : val :=
     before: it waits for the configuration once, which remote's newClient may not need) and op. It
     then never returns.
 
-    go: craqnet.go:605:6 -/
+    go: craqnet.go:623:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -2600,7 +2664,7 @@ noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
     nodes only after the clients have started (StartMs, then LateMs apart), each plus a random 0 to
     JoinMs (so two neighbours may join in either order; time is not modeled).
 
-    go: craqnet.go:626:6 -/
+    go: craqnet.go:644:6 -/
 noncomputable def joinMs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "i"
   (Lam "conf"
@@ -2641,7 +2705,7 @@ noncomputable def joinMs.impl [GooseExts] [GoGlobalContext] : val :=
     without flags): if d is well formed, go-craq's coordinator, its net/rpc server over HTTP at
     d.Coordinator and its ping loop. It returns only if the server cannot listen.
 
-    go: craqnet.go:638:6 -/
+    go: craqnet.go:656:6 -/
 noncomputable def Coordinator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -2698,7 +2762,7 @@ noncomputable def Coordinator.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Node is chain machine i's program in the deployment d: if d is well formed and has a chain node
     i, it waits for the configuration, then runs chain node i (runNode); it then never returns.
 
-    go: craqnet.go:655:6 -/
+    go: craqnet.go:673:6 -/
 noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -2754,7 +2818,7 @@ noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
     store): its net/rpc server at d.Nodes[i].RPC, and its announcement to the coordinator joinMs
     after the configuration arrived. It returns only if the server cannot listen.
 
-    go: craqnet.go:672:6 -/
+    go: craqnet.go:690:6 -/
 noncomputable def runNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -8426,12 +8490,13 @@ noncomputable def rpcCall_r1_Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.despreston.go_craq.examples.craqnet where
-  pkgImportedPkgs := [pkg_id.io, pkg_id.log, pkg_id.math.rand, pkg_id.net, pkg_id.net.http, pkg_id.net.rpc, pkg_id.sync, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.despreston.go_craq.coordinator, pkg_id.github_com.despreston.go_craq.node, pkg_id.github_com.despreston.go_craq.store.kv, pkg_id.github_com.despreston.go_craq.transport.netrpc, pkg_id.github_com.goose_lang.primitive, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.errors, pkg_id.github_com.despreston.go_craq.transport]
+  pkgImportedPkgs := [pkg_id.io, pkg_id.log, pkg_id.math.rand, pkg_id.net, pkg_id.net.http, pkg_id.net.rpc, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.despreston.go_craq.coordinator, pkg_id.github_com.despreston.go_craq.node, pkg_id.github_com.despreston.go_craq.store.kv, pkg_id.github_com.despreston.go_craq.transport.netrpc, pkg_id.github_com.goose_lang.primitive, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.errors, pkg_id.github_com.despreston.go_craq.transport]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.despreston.go_craq.examples.craqnet)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -8462,6 +8527,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.net.rpc.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -9051,6 +9118,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   digit_unfold : FuncUnfold digit [] digit.impl
   digits_unfold : FuncUnfold digits [] digits.impl
   Gen_unfold : FuncUnfold Gen [] Gen.impl
+  gens_unfold : FuncUnfold gens [] gens.impl
   attempt_unfold : FuncUnfold attempt [] attempt.impl
   serveAddrs_unfold : FuncUnfold serveAddrs [] serveAddrs.impl
   Orch_unfold : FuncUnfold Orch [] Orch.impl
@@ -9160,6 +9228,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_http_Assumption : _root_.Perennial.net.http.Assumptions
   import_rpc_Assumption : _root_.Perennial.net.rpc.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_coordinator_Assumption : _root_.Perennial.github_com.despreston.go_craq.coordinator.Assumptions
@@ -9205,6 +9274,7 @@ attribute [instance] Assumptions.Conf_instance
   Assumptions.digit_unfold
   Assumptions.digits_unfold
   Assumptions.Gen_unfold
+  Assumptions.gens_unfold
   Assumptions.attempt_unfold
   Assumptions.serveAddrs_unfold
   Assumptions.Orch_unfold
@@ -9314,6 +9384,7 @@ attribute [instance] Assumptions.Conf_instance
   Assumptions.import_http_Assumption
   Assumptions.import_rpc_Assumption
   Assumptions.import_sync_Assumption
+  Assumptions.import_atomic_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_coordinator_Assumption

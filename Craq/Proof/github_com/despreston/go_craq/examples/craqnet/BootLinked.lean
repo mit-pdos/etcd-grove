@@ -146,6 +146,8 @@ theorem boot_craqnet [HasExt reflectExt] :
   try wp_auto
   wp_apply time.wp_initialize' _ (wf_time hk) $$ Hown as ⟨Hown, #Hg4⟩
   try wp_auto
+  wp_apply sync.atomic.wp_initialize' _ (wf_sync_atomic hk) $$ Hown as ⟨Hown, #Hg12⟩
+  try wp_auto
   wp_apply sync.wp_initialize' _ (wf_sync hk) $$ Hown as ⟨Hown, #Hg5⟩
   try wp_auto
   wp_apply net.rpc.wp_initialize' _ (wf_net_rpc hk) $$ Hown as ⟨Hown, #Hg6⟩

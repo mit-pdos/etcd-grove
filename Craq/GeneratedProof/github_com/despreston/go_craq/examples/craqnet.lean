@@ -18,6 +18,7 @@ public import Net.GeneratedProof.net
 public import Net.GeneratedProof.net.http
 public import Net.GeneratedProof.net.rpc
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Craq.Code.github_com.despreston.go_craq.examples.craqnet

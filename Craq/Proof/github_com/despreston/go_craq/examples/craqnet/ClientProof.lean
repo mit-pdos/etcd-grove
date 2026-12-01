@@ -782,7 +782,7 @@ theorem Orch.wp_proof
     (wp_configure : configure.spec (GF := GF) (hG := hG))
     (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
-    (wp_Gen : Gen.spec (GF := GF) (hG := hG))
+    (wp_gens : gens.spec (GF := GF) (hG := hG))
     (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := GF) (hG := hG)
       (St := St) (I := KIn) (O := KOut)) :
     Orch.spec (GF := GF) (hG := hG) := by
@@ -822,6 +822,7 @@ theorem Orch.wp_proof
   imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
   imodintro
   wp_apply (wp_Codec γ) as %cd #Hcd
+  wp_apply wp_gens v.Clients'.len (by word) as %g #Hg
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 6) (by decide) as %x %Hx
@@ -836,15 +837,14 @@ theorem Orch.wp_proof
     have h0 : 0 ≤ sint.Z addrs.len := by word
     have := Int.mul_le_mul_of_nonneg_left hops h0
     omega
-  wp_apply wp_Check (kvR γ) kvS γp m addrs craq_dist.DeployCfg.cfgD.serveAddrs cd _ (W64 1 + x) d
+  wp_apply wp_Check (kvR γ) kvS γp m addrs craq_dist.DeployCfg.cfgD.serveAddrs cd g (W64 1 + x) d
     pendN_craq lintestN_craq (kvS_pendDec γ) (kvR_encOut_inj γ) (fun st => kvR_timeless γ st) hrb
     hlen' (by word) hmul
     18 (by simp only [readTries]; word) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
-        (functions github_com.despreston.go_craq.examples.craqnet.Gen [])
-        (fun x => iprop(∃ i, ⌜x = (kvR (Gg := hG.goose_globalGS) γ).iv i⌝)) from wp_Gen)
+    rw [show (kvR (Gg := hG.goose_globalGS) γ).iv = ivK from rfl]
+    iexact Hg
   iapply HΦ
   itrivial
 

@@ -599,3 +599,19 @@ written: the lead's).
   etc/tcb-collections/craq.txt --check` FAILS on exactly these two ("NEW in the trust base"). on the lead's decision
   `craq.txt` gained the two lines (`--check --update` on the VM; its header says why): they were hidden
   behind the retired `RpcHttpServe` premise and are existing axioms, no new axiom.
+
+### Review fixes (Upamanyu, 2026-12-01; helper h43 of i76, branch `craq-plain-v/2026-12-01`)
+
+- **Point 1, distinct values**: `Gen(c, j)` puts `"v<c>-<j>"` (was `"v"` and two digits, `c mod 10` and a
+  random one, shared between clients); `gens(nc)` is remote's generator, client `c`'s `j` from its own
+  `atomic.AddUint64` counter (swiftpaxos's, rabia's). `Model()` unchanged (it never assumed distinct
+  values). Translation regenerated; `Init`/`InitLinked`/`PkgTable`/`BootTable` regenerated (`craqnet`
+  imports `sync/atomic`), `BootLinked` runs its initializer before `sync`'s. Proof: `Kit`'s `Gen.spec`
+  became `gens.spec`; `KitDefs`'s `wp_digits` now bounds its string (at most 20 characters, so values of
+  at most 42 bytes, below `inOk`'s 256); `KitProof`'s `wp_Gen` and `gens.wp_proof` (the counters' slice
+  in an invariant); `Orch.wp_proof` takes `wp_gens`; `Link` passes it. Statement header: "What porcupine
+  is asked to accept" says the values are distinct. Go: `TestGens` checks the values; `TestDeployment`
+  (8 runs: 132 operations answered, 58 gets found a value; 32 runs: 674 answered, 242 found) passes.
+- **Point 2, the client bound**: the header names `MaxNodes` = 255 and `MaxClients` = `2 ^ 30` (the
+  proof's, remote's `Check.spec`: fewer than `2 ^ 31` serve addresses), both checked by `WellFormed`, in
+  its opening paragraph, its bounds paragraph and `Deployment`'s doc.

@@ -6,13 +6,14 @@ Go's net** (dsverify-lab's craq-bump-1 fork of despreston/go-craq and our driver
 `craqnet.Deployment`: the coordinator machine's net/rpc address, each chain machine's net/rpc and
 configuration addresses, each client machine's serve and configuration addresses), passed to every
 machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
-`craqnet.WellFormed`: 1 to 255 chain nodes, 1 to `2 ^ 30` clients, every address valid and
-distinct from the others) and returns at once if the check fails, so the statement takes no premise
-on `d`: on a malformed deployment every machine stops after its check. The bounds: on the chain
-nodes, the code's (the configuration message carries the number of chain nodes, and each removal its
-node's index, in one byte); on the clients, the proof's, remote's checker's (`remote.Check`'s spec
-takes fewer than `2 ^ 31` client addresses, and their number times the operations per client below
-`2 ^ 60`). The machines (`craq_dist.machines d σ`, from the local states `σ k`), none of which crashes:
+`craqnet.WellFormed`: 1 to `MaxNodes` = 255 chain nodes, 1 to `MaxClients` = `2 ^ 30` clients,
+every address valid and distinct from the others) and returns at once if the check fails, so the
+statement takes no premise on `d`: on a malformed deployment every machine stops after its check.
+The bounds: on the chain nodes, the code's (the configuration message carries the number of chain
+nodes, and each removal its node's index, in one byte); on the clients, `MaxClients` = `2 ^ 30`,
+the proof's, remote's checker's (`remote.Check`'s spec takes fewer than `2 ^ 31` client addresses,
+and their number times the operations per client below `2 ^ 60`). The machines
+(`craq_dist.machines d σ`, from the local states `σ k`), none of which crashes:
 
 * the orchestrator (`σ 0`, `craqnet.Orch(d)`): chooses a configuration (the chain is every chain
   machine; at random, how many of its last nodes join only after the clients have started, 0 to 2
@@ -35,7 +36,8 @@ takes fewer than `2 ^ 31` client addresses, and their number times the operation
   after a delay announces itself to the coordinator (`AddNode`), which appends it to the chain.
 
 **What porcupine is asked to accept.** An operation is a put of a value at one of two keys, or a get
-of a key; a put's value is `"v"` and two digits (not distinct between clients). The model
+of a key; client `c`'s `j`-th operation, if a put, puts `"v<c>-<j>"` (`c` and `j` in decimal), so no
+two puts put the same value and a get's value names the one put it can come from. The model
 (`Model()`) accepts a history only if its operations can be put in one order, consistent with real
 time (an operation that returned before another was called comes first), in which every answered put
 sets its key to its value, every answered get returns its key's value at its point (not found if it
@@ -51,9 +53,11 @@ porcupine accepts the history, this says porcupine accepts every history, under 
 extension allows (connections cut at any read or write, any delay, a dial refused); go-craq's and
 the driver's own panics are excluded too.
 
-**The bounds.** Deployment: the code's on the chain, remote's checker's on the clients (above). Steps: the proof's; remote's clock hands out one
-receipt per step and its counters must not wrap (`remoteStepBound`). Threads: net/rpc's server and
-net/http's first initialization (`rpcThreadBound`, above).
+**The bounds.** Deployment: at most `MaxNodes` = 255 chain nodes (the code's) and at most
+`MaxClients` = `2 ^ 30` clients (the proof's, remote's checker's), both checked by `WellFormed`
+(above). Steps: the proof's; remote's clock hands out one receipt per step and its counters must
+not wrap (`remoteStepBound`). Threads: net/rpc's server and net/http's first initialization
+(`rpcThreadBound`, above).
 
 **Premises**: none. The deployment is checked by the programs (above); the configuration is chosen by
 the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to be
@@ -107,9 +111,9 @@ structure ClientAddrs where
 
 /-- Go's `craqnet.Deployment`: the coordinator machine's net/rpc address, the chain machines
 (`nodes[i]` runs chain node `i`) and the client machines (`clients[c]` is client `c`'s). Which
-deployments the programs run is Go's `craqnet.WellFormed`: 1 to 255 nodes, 1 to `2 ^ 30` clients,
-every address valid (`Net.addrOk`) and distinct from the others; on any other deployment every
-machine's program returns at once. -/
+deployments the programs run is Go's `craqnet.WellFormed`: 1 to `MaxNodes` = 255 nodes, 1 to
+`MaxClients` = `2 ^ 30` clients, every address valid (`Net.addrOk`) and distinct from the others; on
+any other deployment every machine's program returns at once. -/
 structure Deployment where
   coordinator : GoString
   nodes : List NodeAddrs

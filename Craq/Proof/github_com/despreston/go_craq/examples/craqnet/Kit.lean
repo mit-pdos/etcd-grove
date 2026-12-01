@@ -260,11 +260,14 @@ abbrev Codec.spec : Prop :=
       github_com.mit_pdos.etcd_grove.examples.lib.remote.codecOk
         (kvR (Gg := hG.goose_globalGS) γ) cd }}
 
-/-- `Gen`: a client's next input, a boxed bounded put or get. -/
-abbrev Gen.spec : Prop :=
-  ⊢ EtcdGrove.lintest.genSpec (GF := GF)
-      (functions github_com.despreston.go_craq.examples.craqnet.Gen [])
-      (fun i => iprop(∃ x : KIn, ⌜i = ivK x⌝))
+/-- `gens(nc)`: a generator of inputs of the store, boxed bounded puts and gets (any `nc` that
+`make` takes). -/
+abbrev gens.spec : Prop :=
+  ∀ nc : w64, 0 ≤ sint.Z nc →
+  {{ isPkgInit (PROP := IProp GF) kpkg }}
+    (App (Val (@! github_com.despreston.go_craq.examples.craqnet.gens)) (Val #nc))
+  {{ (g : GoFunc), RET #g;
+      EtcdGrove.lintest.genSpec (GF := GF) g (fun i => iprop(∃ x : KIn, ⌜i = ivK x⌝)) }}
 
 end kitspecs
 

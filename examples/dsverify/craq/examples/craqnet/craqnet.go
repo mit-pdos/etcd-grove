@@ -31,8 +31,9 @@
 // of its own (client c at node c mod N, CRAQ's apportioned reads), or all at the chain's tail when
 // the clients start (node N-1-Late, chain replication's reads).
 //
-// The workload. Each client's operations are drawn at random (Gen): a put (one in two) of a value
-// "v<c mod 10><d>" (d a random digit) or a get, of one of the keys "k0".."k<NKeys-1>". A put
+// The workload. Each client's operations are drawn at random (Gen, gens): a put (one in two) or a
+// get, of one of the keys "k0".."k<NKeys-1>"; client c's j-th operation, if a put, puts "v<c>-<j>",
+// so that no two puts put the same value. A put
 // whose call fails has an unknown outcome (Out{Unknown: true}): it may have taken effect, may take
 // effect later, or never. A get that fails is retried by remote (a read); if no attempt answers,
 // its outcome is unknown too, and constrains nothing.
@@ -61,6 +62,7 @@ import (
 	"net/http"
 	"net/rpc"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/anishathalye/porcupine"
@@ -465,15 +467,31 @@ func digits(n uint64) string {
 	return digits(n/10) + digit(n)
 }
 
-// Gen is a client's next input, at random: a put (one in two) of a value "v<c><d>" or a get, of
-// one of the keys "k0".."k<NKeys-1>".
-func Gen(c int) any {
+// Gen is client c's j-th input, at random (in the theorem, any choice): a put (one in two) or a
+// get, of one of the keys "k0".."k<NKeys-1>"; a put's value is "v<c>-<j>" (c and j in decimal), so
+// that no two operations put the same value.
+func Gen(c uint64, j uint64) In {
 	n := primitive.RandomUint64()
 	k := "k" + digit((n/2)%NKeys)
 	if n%2 == 0 {
-		return In{Put: true, K: k, V: "v" + digit(uint64(c)) + digit(n/(2*NKeys))}
+		return In{Put: true, K: k, V: "v" + digits(c) + "-" + digits(j)}
 	}
 	return In{Put: false, K: k, V: ""}
+}
+
+// gens is remote's generator over Gen for nc clients: client c's next input (remote's generator is
+// given the client only; each client's count of the inputs it was given is its own atomic
+// counter). A client index outside the deployment's (which remote.Check never passes) gets its
+// first input.
+func gens(nc uint64) func(int) any {
+	next := make([]uint64, nc)
+	return func(c int) any {
+		if c < 0 || uint64(c) >= nc {
+			return Gen(uint64(c), 0)
+		}
+		j := atomic.AddUint64(&next[c], 1) - 1
+		return Gen(uint64(c), j)
+	}
 }
 
 // attempt is AttemptMs as a duration.
@@ -501,7 +519,7 @@ func Orch(d Deployment) {
 	conf := choose(uint64(len(d.Nodes)))
 	configure(d, conf, plan(conf, uint64(len(d.Clients))))
 	time.Sleep(time.Duration(StartMs) * time.Millisecond)
-	remote.Check(Model(), serveAddrs(d), Codec(), Gen, 1+rand.Intn(int(K)), attempt())
+	remote.Check(Model(), serveAddrs(d), Codec(), gens(uint64(len(d.Clients))), 1+rand.Intn(int(K)), attempt())
 }
 
 // Sys is a client machine's view of the deployment: the deployment, the configuration, and the

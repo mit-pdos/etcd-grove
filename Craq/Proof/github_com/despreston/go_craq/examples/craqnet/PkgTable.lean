@@ -366,7 +366,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.despreston.go_craq.
   have h65 : GetIsPkgInitProp pkg_id.github_com.despreston.go_craq.examples.craqnet (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h11, h12, h28, h51, h53, h9, h13, h54, h56, h58, h59, h60, h61, h64, h4, h55, True.intro⟩
+    exact ⟨h10, h11, h12, h28, h51, h53, h9, h5, h13, h54, h56, h58, h59, h60, h61, h64, h4, h55, True.intro⟩
   exact h65
 
 end table

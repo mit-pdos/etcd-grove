@@ -1,10 +1,11 @@
 /-
 The proofs of the craq kit's codec and generator (`kit.go`, notes/dsv-craq.md): `Codec.wp_proof`,
-`Gen.wp_proof`, over `KitDefs.lean`'s helpers.
+`wp_Gen`, `gens.wp_proof`, over `KitDefs.lean`'s helpers.
 -/
 module
 
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.KitDefs
+public import Perennial.Proof.sync.atomic.Results
 
 @[expose] public section
 
@@ -32,26 +33,103 @@ local notation "kpkg" => pkg_id.github_com.despreston.go_craq.examples.craqnet
 
 set_option goose.wp.extras true
 
-theorem Gen.wp_proof : Gen.spec (GF := GF) (hG := hG) := by
-  unfold Gen.spec EtcdGrove.lintest.genSpec
-  iintro %id
-  wp_start as _
+/-- `Gen(c, j)`: an input of the store, as an `In` (a put's value `"v<c>-<j>"`, at most 42
+bytes). -/
+theorem wp_Gen (c j : w64) :
+    {{ (True : IProp GF) }}
+      (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.Gen)) (Val #c)) (Val #j))
+    {{ (x : In), RET #x; ⌜∃ i : KIn, interface.mkOk In.ty #x = ivK i⌝ }} := by
+  wp_start as -
   wp_auto
   wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %n _
   wp_apply wp_digit
   wp_if_destruct
-  · wp_apply wp_digit
-    wp_apply wp_digit
+  · wp_apply wp_digits c as %d1 %Hd1
+    wp_apply wp_digits j as %d2 %Hd2
     iapply HΦ
-    imodintro
     ipureintro
     refine ⟨⟨.put _ _, ?_⟩, rfl⟩
-    simp [inOk, keyOk]
+    refine ⟨by simp [keyOk], ?_⟩
+    simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
   · iapply HΦ
-    imodintro
     ipureintro
     refine ⟨⟨.get _, ?_⟩, rfl⟩
     simp [inOk, keyOk]
+
+/-- The namespace of `gens(nc)`'s counters' invariant. -/
+def gensN : Namespace := nroot.@"craqnet_gens"
+
+theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
+  intro nc hnc
+  wp_start
+  wp_auto
+  wp_apply +noauto wp_slice_make2 (V := w64) nc $$ [] as %sl ⟨Hsl, -⟩
+  · ipureintro; exact hnc
+  ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
+  have hsln : sint.Z sl.len = sint.Z nc := by
+    have := Hsll.1; simp only [List.length_replicate] at this; word
+  iapply fupd_wp
+  imod (inv_alloc gensN ⊤ (iprop(∃ vs : List w64, sl ↦* vs ∗ ⌜vs.length = sint.nat nc⌝) : IProp GF))
+    $$ [Hsl] with #Hinv
+  · inext; iexists _; iframe Hsl; ipureintro; simp
+  imodintro
+  iapply wp_fupd
+  wp_auto
+  ipersist next
+  ipersist nc
+  imodintro
+  iapply HΦ
+  unfold EtcdGrove.lintest.genSpec
+  iintro %id
+  iintro !> %Φ' %Hid HΦ'
+  have : sync.atomic.Assumptions := Assumptions.import_atomic_Assumption
+  ihave #Hap : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  wp_auto
+  rw [decide_eq_false (show ¬ sint.Z id < sint.Z (W64 0) by
+    rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
+  wp_auto
+  wp_if_destruct
+  · wp_apply wp_Gen as %x %hx
+    iapply HΦ'
+    imodintro
+    ipureintro
+    obtain ⟨i, hi⟩ := hx
+    exact ⟨i, hi⟩
+  · have hb : 0 ≤ sint.Z id ∧ sint.Z id < sint.Z sl.len := by
+      refine ⟨Hid, ?_⟩; rw [hsln]; word
+    rw [ite_eq_left hb]
+    wp_auto
+    wp_apply_core (sync.atomic.wp_AddUint64 (sliceIndexRef w64 (sint.Z id) sl) (W64 1))
+      $$ [] [-Hap]
+    · iexact Hap
+    iinv Hinv with Hi Hclose
+    iapply fupd_mask_intro Std.LawfulSet.empty_subset
+    iintro Hmask
+    inext
+    icases Hi with ⟨%vs, Hvs, %Hvl⟩
+    obtain ⟨w, hw⟩ : ∃ w, vs[(sint.Z id).toNat]? = some w :=
+      ⟨_, List.getElem?_eq_getElem (by rw [Hvl]; word)⟩
+    icases (ownSlice_elem_acc (sint.Z id) w sl _ vs Hid hw) $$ Hvs with ⟨Hw, Hback⟩
+    iexists w
+    iframe Hw
+    iintro Hw
+    imod Hmask with -
+    imod Hclose $$ [Hw Hback] with -
+    · inext
+      iexists vs.set (sint.Z id).toNat (w + W64 1)
+      isplitl [Hw Hback]
+      · iapply Hback $$ Hw
+      · ipureintro; simp [Hvl]
+    imodintro
+    wp_auto
+    wp_apply wp_Gen as %x %hx
+    iapply HΦ'
+    imodintro
+    ipureintro
+    obtain ⟨i, hi⟩ := hx
+    exact ⟨i, hi⟩
 
 theorem Codec.wp_proof [go.BasicIntoValInj] : Codec.spec (GF := GF) (hG := hG) := by
   intro γ

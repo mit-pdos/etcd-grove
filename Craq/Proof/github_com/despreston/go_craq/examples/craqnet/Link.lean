@@ -135,7 +135,7 @@ theorem wp_Client [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] :
     wp_NewCoordinatorClient Codec.wp_proof EtcdGrove.remote.wp_ServeClient
 
 theorem wp_Orch [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] : Orch.spec (GF := GF) (hG := hG) :=
-  Orch.wp_proof wp_WellFormed wp_configure Model.wp_proof Codec.wp_proof Gen.wp_proof
+  Orch.wp_proof wp_WellFormed wp_configure Model.wp_proof Codec.wp_proof gens.wp_proof
     EtcdGrove.remote.wp_Check
 
 theorem wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG) := Orch.wp_proofBad wp_WellFormed

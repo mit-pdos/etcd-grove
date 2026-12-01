@@ -344,7 +344,7 @@ func TestDeploymentRun(t *testing.T) {
 		}
 		return o, ok
 	}
-	if r := remote.Run(Model(), serveAddrs(d), cdc, Gen, int(K), attempt(), 0); r != porcupine.Ok {
+	if r := remote.Run(Model(), serveAddrs(d), cdc, gens(uint64(len(d.Clients))), int(K), attempt(), 0); r != porcupine.Ok {
 		t.Fatalf("porcupine: %v (configuration %v, deployment %v)", r, conf, d)
 	}
 	select {
@@ -398,7 +398,7 @@ func TestControlPhantom(t *testing.T) {
 		go remote.ServeClient(c, addrs[c], func(int) any { return nil }, phantom, Codec(), attempt())
 	}
 	time.Sleep(200 * time.Millisecond)
-	if r := remote.Run(Model(), addrs, Codec(), Gen, int(K), attempt(), 0); r != porcupine.Illegal {
+	if r := remote.Run(Model(), addrs, Codec(), gens(uint64(len(addrs))), int(K), attempt(), 0); r != porcupine.Illegal {
 		t.Fatalf("porcupine: %v, want Illegal", r)
 	}
 }
@@ -470,6 +470,27 @@ func TestConfCodec(t *testing.T) {
 					t.Fatalf("a machine of %d nodes accepted %v", n+1, conf)
 				}
 			}
+		}
+	}
+}
+
+// TestGens: gens's puts put distinct values "v<c>-<j>", client c's j-th input's.
+func TestGens(t *testing.T) {
+	g := gens(3)
+	seen := map[string]bool{}
+	for j := 0; j < 50; j++ {
+		for c := 0; c < 3; c++ {
+			in := g(c).(In)
+			if !in.Put {
+				continue
+			}
+			if want := "v" + digits(uint64(c)) + "-" + digits(uint64(j)); in.V != want {
+				t.Fatalf("client %d's input %d puts %q, want %q", c, j, in.V, want)
+			}
+			if seen[in.V] {
+				t.Fatalf("value %q put twice", in.V)
+			}
+			seen[in.V] = true
 		}
 	}
 }

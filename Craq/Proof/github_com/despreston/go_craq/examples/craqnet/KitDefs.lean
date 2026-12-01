@@ -1,7 +1,7 @@
 /-
 Helpers of the craq kit's proofs (`kit.go`, notes/dsv-craq.md): `wp_ServerAddrs`, `wp_ClientAddrs`,
 `wp_ConfAddrs`, `wp_attempt`, `wp_digit`; the codec's helpers `wp_flag`, `wp_encStr`, `wp_decStr`,
-`outOk_outV`. `KitProof.lean` proves `Codec.wp_proof` and `Gen.wp_proof` with them.
+`outOk_outV`. `KitProof.lean` proves `Codec.wp_proof`, `wp_Gen` and `gens.wp_proof` with them.
 -/
 module
 
@@ -66,7 +66,7 @@ theorem wp_digit (n : w64) :
 theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digits)) (Val #n))
-    {{ (s : GoString), RET #s; True }} := by
+    {{ (s : GoString), RET #s; ⌜s.length ≤ k + 1⌝ }} := by
   induction k with
   | zero =>
     intro n hn
@@ -75,7 +75,8 @@ theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     wp_if_destruct
     · wp_apply wp_digit
       iapply HΦ
-      itrivial
+      ipureintro
+      simp
     · exfalso; simp at hn; word
   | succ k ih =>
     intro n hn
@@ -84,23 +85,27 @@ theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     wp_if_destruct
     · wp_apply wp_digit
       iapply HΦ
-      itrivial
-    · wp_apply ih (n / W64 10) (by rw [Nat.pow_succ] at hn; word) as %s1 -
+      ipureintro
+      simp
+    · wp_apply ih (n / W64 10) (by rw [Nat.pow_succ] at hn; word) as %s1 %Hs1
       wp_apply wp_digit
       iapply HΦ
-      itrivial
+      ipureintro
+      simp only [List.length_append, List.length_cons, List.length_nil]
+      omega
 
-/-- `digits(n)`: some string (`n` in decimal; the log's). -/
+/-- `digits(n)`: `n` in decimal, at most 20 characters (`Gen`'s values; the log's). -/
 theorem wp_digits (n : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digits)) (Val #n))
-    {{ (s : GoString), RET #s; True }} := by
+    {{ (s : GoString), RET #s; ⌜s.length ≤ 20⌝ }} := by
   iintro %Φ - HΦ
   iapply wp_digits_aux 19 n (by word) $$ []
   · itrivial
-  iintro !> %s -
+  iintro !> %s %Hs
   iapply HΦ
-  itrivial
+  ipureintro
+  omega
 
 /-- `flag(x)`: `flagB x`. -/
 theorem wp_flag (x : Bool) :

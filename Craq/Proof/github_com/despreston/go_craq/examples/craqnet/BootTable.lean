@@ -399,7 +399,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_despreston_go_craq_examples_craqnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.despreston.go_craq.examples.craqnet G :=
-  And.intro h.e_github_com_despreston_go_craq_examples_craqnet ⟨wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_sync h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_despreston_go_craq_coordinator h, wf_github_com_despreston_go_craq_node h, wf_github_com_despreston_go_craq_store_kv h, wf_github_com_despreston_go_craq_transport_netrpc h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_despreston_go_craq_transport h, True.intro⟩
+  And.intro h.e_github_com_despreston_go_craq_examples_craqnet ⟨wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_despreston_go_craq_coordinator h, wf_github_com_despreston_go_craq_node h, wf_github_com_despreston_go_craq_store_kv h, wf_github_com_despreston_go_craq_transport_netrpc h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_despreston_go_craq_transport h, True.intro⟩
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=

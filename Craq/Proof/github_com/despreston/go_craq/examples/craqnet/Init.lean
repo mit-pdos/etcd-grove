@@ -17,6 +17,7 @@ public import Perennial.Proof.log.Link
 public import Perennial.Proof.math.rand.Link
 public import Net.Proof.net.http.Init
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.github_com.anishathalye.porcupine.Init
 public import Craq.Proof.github_com.despreston.go_craq.coordinator.Init
