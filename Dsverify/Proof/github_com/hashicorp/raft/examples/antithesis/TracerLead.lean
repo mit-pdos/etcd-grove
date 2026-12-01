@@ -877,7 +877,7 @@ theorem ant_syncGenE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assu
         · iframe Hsi Hx Hg Hq Hft
         rw [hr]
         iframe)
-      _ r (hfit _ (by decide) r)
+      _ r (hfit _ (by decide) r) γo γd tc.rc
     iframe Hinv Hg Hrd Hq Hsi Hx Hft
     iintro %r' HR Hro HK
     imod hfin st opn pin lt0 follower hp hr $$ [Hsi Hsw HP Hpk Hro HK] with ⟨Hro, ⟨%opn', %pin', Hx⟩, HQ⟩
@@ -900,7 +900,7 @@ theorem ant_syncGenE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assu
         · iframe Hsi Hx Hg Hq Hft
         rw [hr]
         iframe)
-      _ r (hfit _ (by decide) r)
+      _ r (hfit _ (by decide) r) γo γd tc.rc
     iframe Hinv Hg Hrd Hq Hsi Hx Hft
     iintro %r' HR Hro HK
     imod hfin st opn pin lt0 candidate hp hr $$ [Hsi Hsw HP Hpk Hro HK] with ⟨Hro, ⟨%opn', %pin', Hx⟩, HQ⟩
@@ -916,13 +916,20 @@ theorem ant_syncGenE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assu
     rw [roleNameV_stLeader] at hne ⊢
     obtain ⟨hf, hold⟩ := hlead rfl hne
     subst hf hold
-    iapply antV_reportKeepL ac hs hL hE' γa γr k i hik hk (evRoleV leader)
+    iapply antV_reportKeepLX ac hs hL hE' γa γr k i hik hk (evRoleV leader)
       (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
       iprop(roleQ γr i leader ∗ ∃ lt' : Nat, ghostVar γo (1 : Qp).half ((opn, pin, none, lt') : SyncRec) ∗
         ldAt ac.γ ac.γg i lt')
       (ant_leadSync ac γa hlk hfx γr γo γd k i hik tc.rc hresp hel opn pin q lt0 hp) r (hfit _ (by decide) r)
     iframe Hinv Hg Hrd Hq Hx Hsi Hcr Hdi Hsc Hft
-    iintro %r' HR ⟨Hro, %lt', HK, #Hld⟩
+    iintro %r' %v Hb Hxv ⟨Hro, %lt', HK, #Hld⟩
+    -- (#68 H2b, helper ib: §12.8.f M-7) the leader report clears `xfer` (the role reported `leader`: the token `false`)
+    imod roleSI_xmClearR ac.γ ac.γg γr γo γd tc.rc i ⊤ (fun _ _ => CoPset.mem_full) v.xfer v.tnIn (1 : Qp).half.half
+      leader (by unfold leader candidate; decide) $$ [Hro Hxv] with ⟨Hro, Hxv⟩
+    · unfold roleQ; iframe Hsi Hro Hxv
+    ihave Hro : roleQ γr i leader $$ [Hro]
+    · unfold roleQ; iexact Hro
+    ihave HR := Hb $$ Hxv
     imod hfin stLeader opn pin lt' leader hp hr $$ [Hsi Hsw HP Hpk Hro HK] with ⟨Hro, ⟨%opn', %pin', Hx⟩, HQ⟩
     · iframe Hsi Hsw HP Hpk Hro HK
     imodintro
@@ -1185,7 +1192,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
         · iframe Hsi Hx Hw Hd Hg Hq HP
         rw [hr]
         iframe)
-      _ r (hfit _ r (Or.inl rfl))
+      _ r (hfit _ r (Or.inl rfl)) γo γd tc.rc
     iframe Hinv Hg Hrd Hq Hsi Hx Hro Hd HP
     iintro %r' HR Hq ⟨Hx, Hro, Hd⟩
     imodintro
@@ -1215,7 +1222,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
         · iframe Hsi Hx Hw Hd Hg Hq HP
         rw [hr]
         iframe)
-      _ r (hfit _ r (Or.inr (Or.inl rfl)))
+      _ r (hfit _ r (Or.inr (Or.inl rfl))) γo γd tc.rc
     iframe Hinv Hg Hrd Hq Hsi Hx Hro Hd HP
     iintro %r' HR Hq ⟨Hx, Hro, Hd⟩
     imodintro
@@ -1230,7 +1237,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     ipureintro; decide
   · subst h
     rw [roleNameV_stLeader] at hne ⊢
-    iapply antV_reportKeepL ac hs hL hE' γa γr k i hik hk (evRoleV leader)
+    iapply antV_reportKeepLX ac hs hL hE' γa γr k i hik hk (evRoleV leader)
       (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
       iprop(roleQ γr i leader ∗ (∃ lt' : Nat, ghostVar γo (1 : Qp).half ((opn, pin, none, lt') : SyncRec) ∗
           ldAt ac.γ ac.γg i lt' ∗ ⌜s.term ≤ lt'⌝) ∗ roleW tc.rc stLeader ∗
@@ -1238,7 +1245,14 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
       (ant_leadObs ac γa hlk hfx γr γo γd k i hik tc.rc hresp hel old hne opn pin st0 kd s.term lt) r
       (hfit _ r (Or.inr (Or.inr rfl)))
     iframe Hinv Hg Hrd Hq Hx Hro Hd Hcr Hdi Hsi HP
-    iintro %r' HR ⟨Hq, ⟨%lt', Hx, #Hld, %hle⟩, Hro, Hd⟩
+    iintro %r' %v Hb Hxv ⟨Hq, ⟨%lt', Hx, #Hld, %hle⟩, Hro, Hd⟩
+    -- (#68 H2b, helper ib: §12.8.f M-7) the leader report clears `xfer` (the role reported `leader`: the token `false`)
+    imod roleSI_xmClearR ac.γ ac.γg γr γo γd tc.rc i ⊤ (fun _ _ => CoPset.mem_full) v.xfer v.tnIn (1 : Qp).half.half
+      leader (by unfold leader candidate; decide) $$ [Hq Hxv] with ⟨Hq, Hxv⟩
+    · unfold roleQ; iframe Hsi Hq Hxv
+    ihave Hq : roleQ γr i leader $$ [Hq]
+    · unfold roleQ; iexact Hq
+    ihave HR := Hb $$ Hxv
     imodintro
     iframe HR Hq Hro Harg
     isplitl [Hx]

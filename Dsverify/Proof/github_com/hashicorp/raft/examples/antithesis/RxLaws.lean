@@ -276,7 +276,7 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   iapply antV_report ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ _ (by show go!"rpc.recv" ≠ go!"boot"; decide)
     _ _ hC r hfit
   iframe Hinv Hg Hrd Htk
-  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf' ⟨%hann, Hrole, #Hvt, Htk⟩
+  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf' Hxv ⟨%hann, Hrole, #Hvt, Htk⟩
   unfold vfH
   imod ghostVar_update_halves (some (aeFact snd i T prev pt ents lci)) (ac.γ.vf i) _ _ $$ Hvf' Hvf
     with ⟨Hvf', Hvf⟩
@@ -284,7 +284,7 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half (ac.γ.vf i) (1 : Qp).half (some (aeFact snd i T prev pt ents lci))).1 $$ Hvf
   imodintro
   rw [antSCV_R]
-  isplitl [Hidle Hrs Harm Happ Hrole Hvf']
+  isplitl [Hidle Hrs Harm Happ Hrole Hvf' Hxv]
   · iunfold antRV
     iexists { v with flight := some (aeFact snd i T prev pt ents lci) }
     iframe Hidle Hrs Harm Hrole Happ
@@ -298,7 +298,7 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
       iexact Hvt
     dsimp only
     unfold vfH
-    iexact Hvf'
+    iframe Hvf' Hxv
   isplitl [Hq1]
   · iapply ant_rxSet ac γa γr k i tc H (.ae snd T prev pt ents lci) γc
     iframe Hinv
@@ -482,6 +482,54 @@ theorem ant_tnRoleH (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   iframe Hcs Hv Hrole
   ipureintro; intro _; exact hrc
 
+/-- (#68 H2b, helper ib: §12.8.f M-3, §12.8.h) **The TimeoutNow's receive, on the role invariant's side**: the open
+entry is the TimeoutNow on `γi`, answered or sent (its record and the cell), so the slot's half of the answered
+TimeoutNow is `some (b, γi)`; the reply's obligation deposits its idle token with the slot's (`roleSI_tnRcv`), the mirror
+moves to `tnIn = true` and the received TimeoutNow's half comes out at `some γi`. -/
+theorem ant_tnRcvG (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
+    (hi : i ∈ ac.ids) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF) (c0 : SID) (γi : SpscNames)
+    (im : gprot.Img) (xm tm : Bool) :
+    antInv ac ∗ inv roleRN (roleSI ac.γ ac.γg γr γo γd rc i) ∗
+      γi ↪[ac.γ.fd i]□ ((NetMsg.tn c0, true, 0, im) : NetMsg × Bool × Nat × gprot.Img) ∗ cellH ac.γ i (some γi) ∗
+      frH ac.γ i ∗ xvH ac.γ i (xm, tm) ⊢
+      |={⊤}=> cellH ac.γ i (some γi) ∗ ghostVar (ac.γ.rd i) (1 : Qp).half (some γi) ∗ xvH ac.γ i (xm, true) := by
+  iintro ⟨#Hinv, #Hsi, #Hfd, Hcs, Hfh, Hm⟩
+  imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
+  iunfold srvSlot at Hsl
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
+  ihave ⟨%ho, Hc, Hcs⟩ := cellH_agree ac.γ i o (some γi) $$ [Hc Hcs]
+  · iframe Hc Hcs
+  subst ho
+  icombine Hfd HFD gives %hy
+  obtain ⟨e, he, hem, hp⟩ := hok.fdm γi _ hy
+  iunfold slotX at Hx
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, Hta, %hx⟩
+  have hta : ∃ b, taOf EE (some γi) = some (b, γi) := by
+    rw [taOf_open he]
+    simp only at hem
+    rw [hem]
+    rcases hs : e.st with _ | _ | _
+    · exact absurd hs hp
+    · exact ⟨false, by simp [taOfM]⟩
+    · exact ⟨true, by simp [taOfM]⟩
+  obtain ⟨b, hb⟩ := hta
+  rw [hb]
+  imod roleSI_tnRcv ac.γ ac.γg γr γo γd rc i _ roleRN_top b γi xm tm $$ [Hta Hfrt Hfh Hm] with ⟨Hta, Hfrt, Hrd, Hm⟩
+  · iframe Hsi Hta Hfrt Hfh Hm
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvo Hta] with -
+  · unfold srvSlot
+    iexists a, Md, kc, F, FD, EE, some γi
+    iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+    isplitl [Hf Hfb Hrp Hrpm Hvo Hta]
+    · unfold slotX
+      iexists f, RP
+      rw [hb]
+      iframe Hf Hfb Hrp Hrpm Hvo Hta
+      ipureintro; exact hx
+    ipureintro; exact hok
+  imodintro
+  iframe Hcs Hrd Hm
+
 /-- (helper he) **A TimeoutNow's reply report** (`tnRepH`), but for the role it needs (`TnRoleH`): (#68 H2b, helper hy:
 §12.8.b) the receive's report (`sim_noStep`, the view's `tnIn`), then the reply's (`sim_replyTimeoutNow`, the view's
 `xfer` and `tnIn`), then the flight's end at it (`ant_endRep`, no record kept). -/
@@ -535,10 +583,16 @@ theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     · iapply (show tokSet (GF := GF) ac.γ (viewToks i v) ⊢ tokSet ac.γ (viewToks i { v with tnIn := true }) from .rfl)
       iexact Hvt
     itrivial
-  iapply antV_reportKeep ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ _
+  iapply antV_reportKeepX ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ _
     (by show go!"rpc.recv" ≠ go!"boot"; decide) _ iprop(True) hC0 r0 hfit0
   iframe Hinv Hg Hrd Htf
-  iintro %r1 HR -
+  -- (#68 H2b, helper ib: §12.8.f M-3) the mirror follows `tnIn`; the obligation's idle token deposited, the received
+  -- TimeoutNow's half taken (`ant_tnRcvG`)
+  iintro %r1 %v1 Hb1 Hxv1 -
+  imod ant_tnRcvG ac γa H.hlk i (List.mem_of_getElem? H.hik) γr γoR γd rc c0 γi im v1.xfer v1.tnIn
+    $$ [Hcs Hfh Hxv1] with ⟨Hcs, Hrdk, Hxv1⟩
+  · iframe Hinv Hsi Hfd Hcs Hfh Hxv1
+  ihave HR := Hb1 $$ Hxv1
   imodintro
   rw [antSCV_R]
   iframe HR
@@ -583,19 +637,25 @@ theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
         tokSet ac.γ (viewToks i { v with xfer := v.xfer || v.tnIn, tnIn := false }) from .rfl)
       iexact Hvt
     iexact Hcs
-  iapply antV_reportKeepL ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ _
+  iapply antV_reportKeepLX ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ _
     (by show go!"rpc.reply" ≠ go!"boot"; decide) _ (cellH ac.γ i (some γi)) hC r hfit
   iframe Hinv Hg Hrd Hcs Htr Hfd
-  iintro %r' HR Hcs
-  -- (helper ia: §12.8.f T-3) the flight's end: the answered TimeoutNow ends with it
+  iintro %r' %v Hb Hxv Hcs
+  -- (#68 H2b, helper ib: §12.8.f M-5) the mirror follows the reply (`xfer := xfer || tnIn`, `tnIn := false`)
+  imod roleSI_xmMerge ac.γ ac.γg γr γoR γd rc i ⊤ (fun _ _ => CoPset.mem_full) v.xfer v.tnIn $$ [Hxv] with Hxv
+  · iframe Hsi Hxv
+  -- (helper ia: §12.8.f T-3) the flight's end: the answered TimeoutNow ends with it; (helper ib: M-6) its receive and
+  -- reply reported (the received TimeoutNow's half, the mirror at `tnIn = false`), the obligation's idle token back
   imod ant_endRepG ac γa H.hlk i (List.mem_of_getElem? H.hik) γi (.tn c0, true, 0, im) (0, none)
-    (fun h => by obtain ⟨-, _, _, _, _, _, _, h⟩ := h; cases h) $$ [Hcs Hu] with ⟨Hcn, -, -⟩
+    (fun h => by obtain ⟨-, _, _, _, _, _, _, h⟩ := h; cases h)
+    iprop(frH ac.γ i ∗ xvH ac.γ i (v.xfer || v.tnIn, false)) $$ [Hcs Hu Hrdk Hxv] with ⟨Hcn, -, -, Hfh, Hxv⟩
   · iframe Hinv Hfd Hcs Hu
     isplitr; · simp only [repB]; itrivial
     ileft
     iintro %a Hta
-    iapply roleSI_taEnd ac.γ ac.γg γr γoR γd rc i _ roleRN_top a
-    iframe Hsi Hta
+    iapply roleSI_taEnd ac.γ ac.γg γr γoR γd rc i _ roleRN_top a γi (v.xfer || v.tnIn)
+    iframe Hsi Hta Hrdk Hxv
+  ihave HR := Hb $$ Hxv
   imodintro
   try rw [antSCV_R]
   iframe HR Hfh Hvf Hcn

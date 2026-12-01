@@ -356,10 +356,10 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
 closed with its report's record `x` (persistent, `γ.rp`), the report's tokens kept (`repB`); the cell idle. -/
 theorem ant_endRepG (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
     (hi : i ∈ ac.ids) (γc : SpscNames) (y : NetMsg × Bool × Nat × Img) (x : RepV)
-    (hxy : aeOk y → x.2 = some y.2.2.1 ∧ aeLow y.1 ≤ x.1) :
+    (hxy : aeOk y → x.2 = some y.2.2.1 ∧ aeLow y.1 ≤ x.1) (Z : IProp GF) :
     antInv ac ∗ γc ↪[ac.γ.fd i]□ y ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ∗ repB ac.γ i x ∗
-      ((∀ a, taH ac.γ i a ={⊤ \ ↑antN}=∗ taH ac.γ i none) ∨ ⌜∀ c, y.1 ≠ .tn c⌝) ⊢
-      |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x ∗ vfP ac.γ i y.1 := by
+      ((∀ a, taH ac.γ i a ={⊤ \ ↑antN}=∗ taH ac.γ i none ∗ Z) ∨ ⌜∀ c, y.1 ≠ .tn c⌝ ∗ Z) ⊢
+      |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x ∗ vfP ac.γ i y.1 ∗ Z := by
   iintro ⟨#Hinv, #Hy, Hcs, Hu, Hb, Htw⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
@@ -374,11 +374,11 @@ theorem ant_endRepG (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   rw [openMsg_open he, hem, taOf_open he, hem]
   -- (#68 H2b, helper ia: §12.8.f) the slot's half of the answered TimeoutNow back to `none` (the caller's update at a
   -- TimeoutNow; nothing to do at another request)
-  ihave Hta : (|={⊤ \ ↑antN}=> taH (GF := GF) ac.γ i none) $$ [Hta Htw]
-  · icases Htw with (Htw | %htn)
+  ihave Hta : (|={⊤ \ ↑antN}=> (taH (GF := GF) ac.γ i none ∗ Z)) $$ [Hta Htw]
+  · icases Htw with (Htw | ⟨%htn, HZ⟩)
     · iapply Htw $$ Hta
-    · rw [taOfM_other γc y.1 e.st htn]; imodintro; iexact Hta
-  imod Hta
+    · rw [taOfM_other γc y.1 e.st htn]; imodintro; iframe Hta HZ
+  imod Hta with ⟨Hta, HZ⟩
   have hcl : e.cl = false := (hok.opn γc e he).2 rfl
   obtain ⟨hf, hx'⟩ := slotXOk_closeRep hx γc e he rfl hp y hy x hxy
   subst hf
@@ -429,7 +429,7 @@ theorem ant_endRepG (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     rw [GMap.insert_delete]
     exact slotOk_close γc hok e he
   imodintro
-  iframe Hcs Hrx
+  iframe Hcs Hrx HZ
   unfold vfO; iexact Hvo
 
 /-- `ant_endRepG` at a request other than a TimeoutNow (the slot's half of the answered TimeoutNow stays `none`). -/
@@ -439,9 +439,11 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     antInv ac ∗ γc ↪[ac.γ.fd i]□ y ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ∗ repB ac.γ i x ⊢
       |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x ∗ vfP ac.γ i y.1 := by
   iintro ⟨#Hinv, #Hy, Hcs, Hu, Hb⟩
-  iapply ant_endRepG ac γa hlk i hi γc y x hxy
-  iframe Hinv Hy Hcs Hu Hb
-  iright; ipureintro; exact htn
+  imod ant_endRepG ac γa hlk i hi γc y x hxy iprop(True) $$ [Hcs Hu Hb] with ⟨Hc, Hr, Hv, -⟩
+  · iframe Hinv Hy Hcs Hu Hb
+    iright; isplitr; · ipureintro; exact htn
+    itrivial
+  imodintro; iframe
 
 end defs
 

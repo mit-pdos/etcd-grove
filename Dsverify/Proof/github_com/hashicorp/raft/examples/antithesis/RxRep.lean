@@ -786,14 +786,14 @@ theorem antV_reportLF (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (h
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
-        vfH ac.γ i v.flight -∗ Post v ={⊤}=∗ Q r') ⊢
+        vfH ac.γ i v.flight -∗ xvH ac.γ i (v.xfer, v.tnIn) -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf, Hxv⟩
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
@@ -825,7 +825,7 @@ theorem antV_reportLF (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (h
     unfold waitTokC
     iframe Hsl Hreg
     ipureintro; exact hr'
-  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] Hvf [HPost Hout]
+  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] Hvf Hxv [HPost Hout]
   · ipureintro; rfl
   · ipureintro; rw [hvd]; exact ht1
   iapply HPost $$ Hnt Hout
@@ -1037,7 +1037,7 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     iapply antV_reportLF ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ (fun v => { v with flight := none })
       (by show go!"rpc.reply" ≠ go!"boot"; decide) _ _ hC r hfit
     iframe Hinv Hg Hrd Hcs Hvq Htk Hy Hc
-    iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, Hcs, Hvq⟩
+    iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf Hxv ⟨%hann, Hrole, #Hvt, Hcs, Hvq⟩
     imod ant_endRep ac γa H.hlk i hi γi
       ((NetMsg.ae snd T prev pt ents lci, false, uint.nat rp.Term', im) : NetMsg × Bool × Nat × Img)
       ((uint.nat c), none) (fun h => by obtain ⟨h1, -⟩ := h; simp at h1)
@@ -1050,10 +1050,10 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     · iframe Hvf Hvq Hvq2
     imodintro
     rw [antSCV_R]
-    isplitl [Hidle Hrs Harm Happ Hrole Hv1]
+    isplitl [Hidle Hrs Harm Happ Hrole Hv1 Hxv]
     · iunfold antRV
       iexists { v with flight := none }
-      iframe Hidle Hrs Harm Hrole Happ Hv1 Hvt
+      iframe Hidle Hrs Harm Hrole Happ Hv1 Hvt Hxv
       isplitr
       · ipureintro; exact hann
       ipureintro; exact ht1
@@ -1215,7 +1215,7 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     iapply antV_reportLF ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ (fun v => { v with flight := none })
       (by show go!"rpc.reply" ≠ go!"boot"; decide) _ _ hC r hfit
     iframe Hinv Hg Hrd Hcs Hvq Htk Hy Hc Hresp Hrq Hlt Hli Hpv
-    iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, Hcs, Hvq, #Hak, #Hci, #Hre⟩
+    iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf Hxv ⟨%hann, Hrole, #Hvt, Hcs, Hvq, #Hak, #Hci, #Hre⟩
     imod ant_endRep ac γa H.hlk i hi γi
       ((NetMsg.ae snd T prev pt ents lci, true, T, im) : NetMsg × Bool × Nat × Img)
       ((uint.nat c), some T) (fun _ => ⟨rfl, hkc'⟩) $$ [Hcs Hu] with ⟨Hcn, -, Hvp⟩
@@ -1228,10 +1228,10 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     · iframe Hvf Hvq Hvq2
     imodintro
     rw [antSCV_R]
-    isplitl [Hidle Hrs Harm Happ Hrole Hv1]
+    isplitl [Hidle Hrs Harm Happ Hrole Hv1 Hxv]
     · iunfold antRV
       iexists { v with flight := none }
-      iframe Hidle Hrs Harm Hrole Happ Hv1 Hvt
+      iframe Hidle Hrs Harm Hrole Happ Hv1 Hvt Hxv
       isplitr
       · ipureintro; exact hann
       ipureintro; exact ht1

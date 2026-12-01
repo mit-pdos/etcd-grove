@@ -5393,6 +5393,39 @@ observation `p`, a sync in its window `pk`, the synced flag `sy`): `rc` `a ≠ n
 Not built (item 6, a later helper): XV's mirror and `XferH` (M-1..M-9); `tnPart` is where the mirror's `roleSI` half goes
 (beside `xo`), `antRV` the other.
 
+#### 12.8.h (helper ib, 2026-12-01): XV's mirror built, `XferH` proved, `AntOpenAt` empty; three rows amended
+
+Built over §12.8.f's placement (the mirror `xvH γ i (xfer, tnIn)`, `AntNames.xm`: ½ in `antRV` beside `vfH`, ½ in
+`roleSI`'s `tnPart`). Three rows of §12.8.f do not hold as written (client-side amendments; no raft, tracer, Go,
+`Code/`, statement or trusted change):
+
+| # | row as written | what does not hold | amended (built) |
+|---|---|---|---|
+| XV's placement | XV in `tnPart` "beside `xo`", over `x` | the token `x` is `pvPart`'s, the answered TimeoutNow `a` `tnPart`'s: XV relates the two existentials of different parts | **the token's half moves from `pvPart` to `tnPart`** (`xvP γ i a r m pk`: `x`, the mirror's half, the received TimeoutNow `rd`, `XvRel x a rd xm tm r m pk` = XR (moved from `pvPart`), XQ, XV, TI); `pvPart` keeps the epoch only (`pv_close3` loses its `Q` side condition; K3/K10 take the token back in `tnPart`: `tnPart_storeX`, `tnPart_xfOff`) |
+| TI / M-6 | `tr` "its receive reported", a bit of `roleSI`'s; at the flight's end `tr := false` with XV from `xm ∨ tm` | the end (and the reply) must know the receive of *this* flight was reported: a pure bit cannot tell (a second receive in the flight is false of the Go, but nothing refutes it) | **`rd : Option SpscNames`** (`AntNames.rd`, `xoB`-shaped): the receive (`roleSI_tnRcv`, from `ant_tnRcvG`) takes `rd := some k` with the slot's answered TimeoutNow at `some (b, k)` and **deposits the reply obligation's idle token** (`frH`) in `tnPart`, so a second receive holds a third half of `γ.fr` (with the slot's): refuted; the obligation keeps the other half of `rd` to the end (`roleSI_taEnd`), which reads `rd = some k` and gets `frH` back for its `flightR null`; TI: `tm → rd ≠ none`, `rd = some k → a = some (_, k)` |
+| M-8 (K9) / `XferH` | `XferH` lends the window and the view; `a = none` from "the writer's deposit receipt lent to the acceptance" | the write's acceptance (`RepAccVF`) is not lent the receipt (`antV_writeV` holds it for the arm), and the view alone does not give the mirror | **`XferH ac i rc := □ ∀ v, tnSt i true -∗ xvH γ i (v.xfer, v.tnIn) -∗ armR γ i (some pw) -∗ |={⊤}=> ⌜v.xfer⌝ ∗ …`** (all lent, given back); `RepAccVF`/`RepAccVX` lend the mirror and the receipt (`dep`); `ant_xferH`: the receipt in the slot's deposit map, `SlotOk.frz`/`fdn` give `taOf E o = none`, then `roleSI_xferH` (TI: `rd = none`, `tm = false`; XV: `xm`) |
+
+**`XvRel`** (`TracerInv.lean`): `xr` XR; `xq` `x → r = candidate`; `xv` `x → xm ∨ tm ∨ (a ≠ none ∧ rd = none)`; `t1`
+`tm → rd ≠ none`; `t2` `rd = some k → ∃ b, a = some (b, k)`. The rows over it:
+
+| # | step | `XvRel` | outcome |
+|---|---|---|---|
+| M-1 | a generic report (`hxt` by `rfl`: `antV_reportKeep(L)`, `repAccVF_of`, `ant_wrStep`) | mirror kept | A |
+| M-2 / K1 | `respLaw(.tn)` (`xvP_on` in `ant_tnGrant`) | `a = none` so `rd = none` (`t2`); `x := true`, `a := some (false, k)`: `xv` by the third disjunct, `xq` by T-1's `r = candidate` | A |
+| — | the send (`ant_tnSendX`) | `a` moves within its channel (`xvRel_a`) | A |
+| M-3 | the receive (`ant_tnRcvG`) | `rd := some k`, `tm := true`, `frH` deposited | A |
+| M-4 | a candidate role report (`antV_roleOther`, `roleSI_xmMerge`) | `(xm ‖ tm, false)` (`xvRel_merge`) | A |
+| M-5 (K2) | the reply (`ant_tnRep`, `roleSI_xmMerge`) | as M-4 | A |
+| M-6 | the flight's end (`roleSI_taEnd`, through `ant_endRepG`'s new frame `Z`) | `rd = some k` (the obligation's half): `xv` gives `xm ∨ tm`, the mirror at `tm = false`: `xm`; `a, rd := none`, `frH` back | A |
+| M-7 | a follower/leader role report, an adoption (`roleSI_xmClearR` with the role reported lent: `roleQ`/`roleG`) | `r ≠ candidate` so `x = false` (`xq`): `xm := false` | A |
+| M-8 / K9 | the election (`ant_xferH`); then K10 and `xm := false` (`roleSI_xmClearX`, the token lent at `false`) | as in the table above | A |
+| M-9 / K3 / K10 | the token back (`tnPart_storeX`, `tnPart_xfOff`) | `xvRel_off` | A |
+| — | role/sync steps moving `r`, `m`, `pk` (`tnPart_peek`, `_fsBack`, `_foBack`, `_storeC`, `pvOpen`) | `xvRel_peek`, `_setSync` (XR: the read is `Candidate`), `_setObs` (`m = st`, XR), `_pkNone`, `_store`, `_cand` | A |
+
+`AntOpenAt` is empty: `antOpenLaws` and `hraft_antithesis_robust_nocrash_of'` are removed, `antSrvLaws_holds :
+antSrvLaws.law`, and `TopLevelRobustness.lean` proves `hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec`
+with no hypothesis.
+
 ### 12.7 (helper hv, 2026-12-01): races S and S2 fixed in the tracer's Go; tests, the 60-run batch, Antithesis's `wrap.go`
 
 Approved by coordinator-E (#68 comment 7304636748): the two tracer-only fixes below, the statement's text unchanged.

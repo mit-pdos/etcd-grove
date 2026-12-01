@@ -113,7 +113,7 @@ FSM's state holds the other half, so an apply report knows the view's last comma
 def antRV (ac : AntCtx GF) (γa γr : SID → GName) (i : SID) (r : Nat) : IProp GF :=
   iprop(∃ v : NodeV, idleTok ac i r v ∗ ⧗ r ∗ armH γa i none ∗ roleG γr i v.role ∗ ⌜v.ann = none⌝ ∗
     ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ tokSet ac.γ (viewToks i v) ∗ appH ac.γ i v.applied ∗
-    vfH ac.γ i v.flight)
+    vfH ac.γ i v.flight ∗ xvH ac.γ i (v.xfer, v.tnIn))
 
 /-- **The sink's context of raft server `i`** (`antSC` over `antRV`). -/
 def antSCV (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) : SinkCtx GF :=
@@ -196,14 +196,14 @@ theorem antV_reportL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
-        vfH ac.γ i v.flight -∗ Post v ={⊤}=∗ Q r') ⊢
+        vfH ac.γ i v.flight -∗ xvH ac.γ i (v.xfer, v.tnIn) -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf, Hxv⟩
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
@@ -235,7 +235,7 @@ theorem antV_reportL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE
     unfold waitTokC
     iframe Hsl Hreg
     ipureintro; exact hr'
-  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] Hvf [HPost Hout]
+  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] Hvf Hxv [HPost Hout]
   · ipureintro; rfl
   · ipureintro; rw [hvd]; exact ht1
   iapply HPost $$ Hnt Hout
@@ -256,9 +256,79 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
-        vfH ac.γ i v.flight -∗ Post v ={⊤}=∗ Q r') ⊢
+        vfH ac.γ i v.flight -∗ xvH ac.γ i (v.xfer, v.tnIn) -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   exact antV_reportL ac hs hL hE' γa γr k i hik hk ev f hboot P Post (repAccL_of ac γr i ev f P Post hC) r hfit Q
+
+/-- (#68 H2b, helper ib: §12.8.f M-1..M-7) **A report that keeps the view's facts and moves the mirror** (`antV_reportL`
+whose `Post` gives the role reported, the tokens and no write announced at `f v`): the continuation gets the mirror's
+report-state half at the old view's `(xfer, tnIn)` and the report state back once given that half at `f v`'s. -/
+theorem antV_reportKeepLX (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
+    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (hk : k + 1 < 2 ^ 64) (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF)
+    (Post : IProp GF)
+    (hC : RepAccL ac γr i ev f P
+      (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
+    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
+    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
+    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
+      (∀ (r' : Nat) (v : NodeV), (xvH ac.γ i ((f v).xfer, (f v).tnIn) -∗ antRV ac γa γr i r') -∗
+        xvH ac.γ i (v.xfer, v.tnIn) -∗ Post ={⊤}=∗ Q r') ⊢
+    emitStep (antSCV ac γa γr k i) ev r Q := by
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
+  iapply antV_reportL ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
+  iframe Hinv Hg Hrdy HP
+  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf Hxv ⟨%hann, Hrole, #Hvt, HPo⟩
+  iapply Hk $$ %r' %v [Hidle Hrs Harm Hrole Happ Hvf] Hxv HPo
+  iintro Hxv'
+  iunfold antRV
+  iexists f v
+  rw [hap v, hfl v]
+  iframe Hidle Hrs Harm Hrole Hvt Happ Hvf Hxv'
+  isplitr
+  · ipureintro; exact hann
+  ipureintro; exact ht1
+
+/-- `antV_reportKeepLX` from a `RepAcc`. -/
+theorem antV_reportKeepX (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
+    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (hk : k + 1 < 2 ^ 64) (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF)
+    (Post : IProp GF)
+    (hC : RepAcc ac γr i ev f P
+      (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
+    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
+    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
+    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
+      (∀ (r' : Nat) (v : NodeV), (xvH ac.γ i ((f v).xfer, (f v).tnIn) -∗ antRV ac γa γr i r') -∗
+        xvH ac.γ i (v.xfer, v.tnIn) -∗ Post ={⊤}=∗ Q r') ⊢
+    emitStep (antSCV ac γa γr k i) ev r Q :=
+  antV_reportKeepLX ac hs hL hE' γa γr k i hik hk ev f hboot P Post (repAccL_of ac γr i ev f P _ hC) r hfit Q hap hfl
+
+/-- (helper lcd) `antV_reportKeep` with the view lent (`RepAccL`). **A report that keeps the view's facts** (`antV_report` whose `Post` gives the role reported, the
+tokens and no write announced at `f v`): the continuation gets the report state back; (helper ib) the step keeps the
+view's `xfer` and `tnIn` (`hxt`), so the mirror's half is kept. -/
+theorem antV_reportKeepL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
+    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (hk : k + 1 < 2 ^ 64) (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF)
+    (Post : IProp GF)
+    (hC : RepAccL ac γr i ev f P
+      (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
+    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
+    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
+    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl)
+    (hxt : ∀ v, ((f v).xfer, (f v).tnIn) = (v.xfer, v.tnIn) := by intro v; rfl) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
+    emitStep (antSCV ac γa γr k i) ev r Q := by
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
+  iapply antV_reportKeepLX ac hs hL hE' γa γr k i hik hk ev f hboot P Post hC r hfit Q hap hfl
+  iframe Hinv Hg Hrdy HP
+  iintro %r' %v Hb Hxv HPo
+  iapply Hk $$ %r' [Hb Hxv] HPo
+  iapply Hb
+  rw [hxt v]
+  iexact Hxv
 
 /-- **A report that keeps the view's facts** (`antV_report` whose `Post` gives the role reported, the
 tokens and no write announced at `f v`): the continuation gets the report state back. -/
@@ -270,47 +340,11 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
       (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
     (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
-    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
+    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl)
+    (hxt : ∀ v, ((f v).xfer, (f v).tnIn) = (v.xfer, v.tnIn) := by intro v; rfl) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
-    emitStep (antSCV ac γa γr k i) ev r Q := by
-  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
-  iapply antV_report ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
-  iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, HPo⟩
-  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ Hvf] HPo
-  iunfold antRV
-  iexists f v
-  rw [hap v, hfl v]
-  iframe Hidle Hrs Harm Hrole Hvt Happ Hvf
-  isplitr
-  · ipureintro; exact hann
-  ipureintro; exact ht1
-
-/-- (helper lcd) `antV_reportKeep` with the view lent (`RepAccL`). **A report that keeps the view's facts** (`antV_report` whose `Post` gives the role reported, the
-tokens and no write announced at `f v`): the continuation gets the report state back. -/
-theorem antV_reportKeepL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
-    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
-    (hk : k + 1 < 2 ^ 64) (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF)
-    (Post : IProp GF)
-    (hC : RepAccL ac γr i ev f P
-      (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
-    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
-    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
-    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
-    emitStep (antSCV ac γa γr k i) ev r Q := by
-  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
-  iapply antV_reportL ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
-  iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, HPo⟩
-  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ Hvf] HPo
-  iunfold antRV
-  iexists f v
-  rw [hap v, hfl v]
-  iframe Hidle Hrs Harm Hrole Hvt Happ Hvf
-  isplitr
-  · ipureintro; exact hann
-  ipureintro; exact ht1
+    emitStep (antSCV ac γa γr k i) ev r Q :=
+  antV_reportKeepL ac hs hL hE' γa γr k i hik hk ev f hboot P Post (repAccL_of ac γr i ev f P _ hC) r hfit Q hap hfl hxt
 
 /-- **A report's acceptance with a frame** (`RepAcc`): resources `F` the acceptance does not use are kept, the
 caller's continuation `Post'` made from the acceptance's and `F`. -/
@@ -602,7 +636,7 @@ read `Candidate`. -/
 def XRel (x : Bool) (m : w32) (pk : Option (w32 × Bool × Nat)) : Prop :=
   x = true → m = stCandidate ∧ ∀ st f q, pk = some (st, f, q) → st = stCandidate
 
-theorem xRel_false (m : w32) (pk : Option (w32 × Bool × Nat)) : XRel false m pk := fun h => nomatch h
+theorem xRel_false (m : w32) (pk : Option (w32 × Bool × Nat)) : XRel false m pk := fun h => (nomatch h)
 
 /-- A sync's read of the mirror opens its window. -/
 theorem xRel_peek {x m f q} (h : XRel x m none) : XRel x m (some (m, f, q)) := fun hx => by
@@ -613,73 +647,41 @@ theorem xRel_peek {x m f q} (h : XRel x m none) : XRel x m (some (m, f, q)) := f
 
 /-- A window closed. -/
 theorem xRel_pkNone {x m pk} (h : XRel x m pk) : XRel x m none := fun hx =>
-  ⟨(h hx).1, fun _ _ _ hp => nomatch hp⟩
+  ⟨(h hx).1, fun _ _ _ hp => (nomatch hp)⟩
 
 /-- The mirror moved to `Candidate`, the windows unchanged. -/
 theorem xRel_cand {x m pk} (h : XRel x m pk) : XRel x stCandidate pk := fun hx => ⟨rfl, (h hx).2⟩
 
 /-- (helper hu) **The role invariant's epoch part** (`roleSI`'s): its quarter of the live epoch, the closed counter's,
-the records' and the seen counter's authorities, `PvRel`; (#68 H2b, helper hx: §12.8.d) its half of the TimeoutNow token
-`x` (raft's the other, `xfStA`), `XRel`. -/
+the records' and the seen counter's authorities, `PvRel`. ((#68 H2b, helper hx: §12.8.d) its half of the TimeoutNow token
+was here, with `XRel`; helper ib moved them to `tnPart`'s `xvP`, beside the answered TimeoutNow, for XV.) -/
 def pvPart (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) : IProp GF :=
-  iprop(∃ (c : Option (Nat × Nat × Nat × Nat)) (cl : Nat) (R : GMap Nat (Nat × Nat × Nat)) (sn : Nat) (x : Bool),
+  iprop(∃ (c : Option (Nat × Nat × Nat × Nat)) (cl : Nat) (R : GMap Nat (Nat × Nat × Nat)) (sn : Nat),
     ghostVar (γ.pv i) (1 : Qp).half.half c ∗ monoNatAuthOwn (γ.pcl i) 1 cl ∗ ghostMapAuth (γ.prd i) 1 R ∗
-    monoNatAuthOwn (γ.psn i) 1 sn ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜PvRel c cl R sn r m pk ∧ XRel x m pk⌝)
+    monoNatAuthOwn (γ.psn i) 1 sn ∗ ⌜PvRel c cl R sn r m pk⌝)
 
 instance pvPart_timeless γ i r m pk : Timeless (pvPart (GF := GF) γ i r m pk) := by unfold pvPart; infer_instance
 
 theorem pvPart_mono (γ : AntNames) (i : SID) (r r' : Str) (m m' : w32) (pk pk' : Option (w32 × Bool × Nat))
-    (h : ∀ c cl R sn, PvRel c cl R sn r m pk → PvRel c cl R sn r' m' pk')
-    (hx : ∀ x, XRel x m pk → XRel x m' pk') :
+    (h : ∀ c cl R sn, PvRel c cl R sn r m pk → PvRel c cl R sn r' m' pk') :
     pvPart (GF := GF) γ i r m pk ⊢ pvPart γ i r' m' pk' := by
   unfold pvPart
-  iintro ⟨%c, %cl, %R, %sn, %x, H1, H2, H3, H4, H5, %hr⟩
-  iexists c, cl, R, sn, x
+  iintro ⟨%c, %cl, %R, %sn, H1, H2, H3, H4, %hr⟩
+  iexists c, cl, R, sn
   iframe
-  ipureintro; exact ⟨h c cl R sn hr.1, hx x hr.2⟩
+  ipureintro; exact h c cl R sn hr
 
-/-- (helper hu) **The epoch part at the draw**: no epoch, none closed, no record, none seen; (helper hx) the token
-`false`. -/
+/-- (helper hu) **The epoch part at the draw**: no epoch, none closed, no record, none seen. -/
 theorem pvPart_init (γ : AntNames) (i : SID) :
     ghostVar (GF := GF) (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
       monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (γ.prd i) 1 (∅ : GMap Nat (Nat × Nat × Nat)) ∗
-      monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) (1 : Qp).half false ⊢ pvPart γ i follower stFollower none := by
+      monoNatAuthOwn (γ.psn i) 1 0 ⊢ pvPart γ i follower stFollower none := by
   unfold pvPart
-  iintro ⟨H1, H2, H3, H4, H5⟩
-  iexists none, 0, ∅, 0, false
+  iintro ⟨H1, H2, H3, H4⟩
+  iexists none, 0, ∅, 0
   iframe
   ipureintro
-  exact ⟨⟨fun k x h => by simp at h, fun _ => ⟨fun k x h => by simp at h, Nat.le_refl _⟩, fun _ _ _ _ h => (nomatch h)⟩,
-    xRel_false _ _⟩
-
-omit hRB in
-/-- (#68 H2b, helper hx: §12.8.d K3, K10) **The TimeoutNow token taken back to `false`** (raft's half lent at `b`). -/
-theorem pvPart_xfOff (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) (b : Bool) :
-    xfStA (GF := GF) γ i b ∗ pvPart γ i r m pk ⊢ |==> (xfStA γ i false ∗ pvPart γ i r m pk) := by
-  unfold xfStA pvPart
-  iintro ⟨Hb, ⟨%c, %cl, %R, %sn, %x, H1, H2, H3, H4, H5, %hr⟩⟩
-  imod ghostVar_update_halves false (γ.xf i) b x $$ Hb H5 with ⟨Hb, H5⟩
-  imodintro
-  iframe Hb
-  iexists c, cl, R, sn, false
-  iframe
-  ipureintro; exact ⟨hr.1, xRel_false _ _⟩
-
-omit hRB in
-/-- (#68 H2b, helper hx: §12.8.d K1, row T-1) **The TimeoutNow token granted**: at a TimeoutNow's answer raft is a
-settled candidate (X3: the mirror `m = Candidate`, nothing pending), so a sync in its window read `Candidate` (`PWin`
-with nothing pending); the token moves to `true`. -/
-theorem pvPart_xfOn (γ : AntNames) (i : SID) (r : Str) (pk : Option (w32 × Bool × Nat)) (b : Bool)
-    (hpk : ∀ st f q, pk = some (st, f, q) → st = stCandidate) :
-    xfStA (GF := GF) γ i b ∗ pvPart γ i r stCandidate pk ⊢ |==> (xfStA γ i true ∗ pvPart γ i r stCandidate pk) := by
-  unfold xfStA pvPart
-  iintro ⟨Hb, ⟨%c, %cl, %R, %sn, %x, H1, H2, H3, H4, H5, %hr⟩⟩
-  imod ghostVar_update_halves true (γ.xf i) b x $$ Hb H5 with ⟨Hb, H5⟩
-  imodintro
-  iframe Hb
-  iexists c, cl, R, sn, true
-  iframe
-  ipureintro; exact ⟨hr.1, fun _ => ⟨rfl, hpk⟩⟩
+  exact ⟨fun k x h => by simp at h, fun _ => ⟨fun k x h => by simp at h, Nat.le_refl _⟩, fun _ _ _ _ h => (nomatch h)⟩
 
 /-- (helper hu: §12.6.2 S1) **A sync's epoch, if any**: the record of the epoch the sync is for. -/
 def pvRdO (γ : AntNames) (i : SID) : Option (Nat × Nat × Nat × Nat) → IProp GF
@@ -707,12 +709,11 @@ theorem pvPart_peekOut (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Optio
   · iintro ⟨H, -⟩; iframe H; dsimp only [pkOut]; itrivial
   dsimp only [pvRdO, pkOut]
   unfold pvPart pvRdA deadA
-  iintro ⟨⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩, #Hrd⟩
-  obtain ⟨hr, hxr⟩ := hr
+  iintro ⟨⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩, #Hrd⟩
   ihave %hl := ghost_map_lookup $$ HR Hrd
   ihave #Hlb := monoNatLbOwn_get _ _ _ $$ Hcl
-  isplitl [Hc Hcl HR Hsn Hx]
-  · iexists c, cl, R, sn, x; iframe; ipureintro; exact ⟨hr, hxr⟩
+  isplitl [Hc Hcl HR Hsn]
+  · iexists c, cl, R, sn; iframe; ipureintro; exact hr
   rcases c with _ | ⟨e', T', li', lt'⟩
   · have := (hr.2.1 rfl).1 e _ hl
     iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
@@ -864,6 +865,128 @@ instance xoB_timeless g x : Timeless (xoB (GF := GF) g x) := by unfold xoB; infe
 instance xoR_timeless γ i x : Timeless (xoR (GF := GF) γ i x) := by
   rcases x with _ | _ <;> (unfold xoR; try unfold xfStA) <;> infer_instance
 
+/-- (#68 H2b, helper ib: §12.8.f XR, XQ, XV, TI; §12.8.h) **The TimeoutNow token's relations** in the role invariant,
+over the token `x` (raft's the other half), the answered TimeoutNow `a` (the slot's other half), the received TimeoutNow
+`rd` (its channel, the reply's obligation holding the other half), the mirror `(xm, tm)` of the view's `(xfer, tnIn)`
+(the report state's other half), the role reported `r`, the mirror `m` and a sync in its window `pk`: while the token is
+`true`, the mirror is `Candidate` and a sync in its window read `Candidate` (XR), the role reported is `candidate` (XQ),
+and the view's `xfer` or `tnIn` is set, or a TimeoutNow is answered whose receive is not reported (XV); the view's
+`tnIn` is set only while a received TimeoutNow's flight is open (TI). -/
+structure XvRel (x : Bool) (a : Option (Bool × SpscNames)) (rd : Option SpscNames) (xm tm : Bool) (r : Str) (m : w32)
+    (pk : Option (w32 × Bool × Nat)) : Prop where
+  xr : XRel x m pk
+  xq : x = true → r = candidate
+  xv : x = true → xm = true ∨ tm = true ∨ (a ≠ none ∧ rd = none)
+  t1 : tm = true → rd ≠ none
+  t2 : ∀ k, rd = some k → ∃ b, a = some (b, k)
+
+/-- (helper ib) **The role invariant's TimeoutNow token part**: its half of the token `x`, its half of the mirror, the
+received TimeoutNow's state (`xoB` over `AntNames.rd`) and, while one is received, the reply's idle token (`frH`, the
+obligation's, deposited at the receive: a second receive is refuted, three halves), `XvRel`. -/
+def xvP (γ : AntNames) (i : SID) (a : Option (Bool × SpscNames)) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) :
+    IProp GF :=
+  iprop(∃ (x : Bool) (rd : Option SpscNames) (xm tm : Bool), ghostVar (γ.xf i) (1 : Qp).half x ∗
+    ghostVar (γ.xm i) (1 : Qp).half (xm, tm) ∗ xoB (γ.rd i) rd ∗ (⌜rd = none⌝ ∨ frH γ i) ∗
+    ⌜XvRel x a rd xm tm r m pk⌝)
+
+instance xvP_timeless γ i a r m pk : Timeless (xvP (GF := GF) γ i a r m pk) := by
+  unfold xvP frH; infer_instance
+
+omit hRB in
+theorem xvP_mono (γ : AntNames) (i : SID) (a a' : Option (Bool × SpscNames)) (r r' : Str) (m m' : w32)
+    (pk pk' : Option (w32 × Bool × Nat))
+    (h : ∀ x rd xm tm, XvRel x a rd xm tm r m pk → XvRel x a' rd xm tm r' m' pk') :
+    xvP (GF := GF) γ i a r m pk ⊢ xvP γ i a' r' m' pk' := by
+  unfold xvP
+  iintro ⟨%x, %rd, %xm, %tm, H1, H2, H3, H4, %hr⟩
+  iexists x, rd, xm, tm
+  iframe
+  ipureintro; exact h x rd xm tm hr
+
+omit hRB in
+theorem xvP_init (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) :
+    ghostVar (GF := GF) (γ.xf i) (1 : Qp).half false ∗ ghostVar (γ.xm i) (1 : Qp).half (false, false) ∗
+      ghostVar (γ.rd i) 1 (none : Option SpscNames) ⊢ xvP γ i none r m pk := by
+  unfold xvP xoB
+  iintro ⟨Hx, Hm, Hr⟩
+  ihave ⟨Hr1, Hr2⟩ := (ghostVar_split_half (γ.rd i) 1 (none : Option SpscNames)).1 $$ Hr
+  iexists false, none, false, false
+  iframe Hx Hm Hr1
+  isplitl [Hr2]; · iright; iexact Hr2
+  isplitr; · ileft; ipureintro; rfl
+  ipureintro
+  exact ⟨xRel_false _ _, fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h), fun _ h => (nomatch h)⟩
+
+/-- A sync's read of the mirror `m` opens its window. -/
+theorem xvRel_peek {x a rd xm tm r m f q} (h : XvRel x a rd xm tm r m none) :
+    XvRel x a rd xm tm r m (some (m, f, q)) := { h with xr := xRel_peek h.xr }
+
+/-- A window closed (its read reported or not, the role reported kept). -/
+theorem xvRel_pkNone {x a rd xm tm r m pk} (h : XvRel x a rd xm tm r m pk) : XvRel x a rd xm tm r m none :=
+  { h with xr := xRel_pkNone h.xr }
+
+/-- A sync's report of its read `st`. -/
+theorem xvRel_setSync {x a rd xm tm r m st f q} (r' : Str) (hr' : r' = roleNameV (uint.nat st))
+    (h : XvRel x a rd xm tm r m (some (st, f, q))) : XvRel x a rd xm tm r' m none :=
+  { h with
+    xr := xRel_pkNone h.xr
+    xq := fun hx => by rw [hr', (h.xr hx).2 st f q rfl]; exact roleNameV_stCandidate' }
+
+/-- An observer's report of the mirror `m`'s role. -/
+theorem xvRel_setObs {x a rd xm tm r m pk} (r' : Str) (hr' : r' = roleNameV (uint.nat m))
+    (h : XvRel x a rd xm tm r m pk) : XvRel x a rd xm tm r' m pk :=
+  { h with xq := fun hx => by rw [hr', (h.xr hx).1]; exact roleNameV_stCandidate' }
+
+/-- The mirror moved to `Candidate`. -/
+theorem xvRel_cand {x a rd xm tm r m pk} (h : XvRel x a rd xm tm r m pk) : XvRel x a rd xm tm r stCandidate pk :=
+  { h with xr := xRel_cand h.xr }
+
+/-- The mirror moved to `st`: `Candidate`, or with the token `false`. -/
+theorem xvRel_store {x a rd xm tm r m pk} (st : w32) (hst : x = true → st = stCandidate)
+    (h : XvRel x a rd xm tm r m pk) : XvRel x a rd xm tm r st pk :=
+  { h with xr := fun hx => ⟨hst hx, (h.xr hx).2⟩ }
+
+/-- The token taken back (`false`). -/
+theorem xvRel_off {x a rd xm tm r m pk} (h : XvRel x a rd xm tm r m pk) : XvRel false a rd xm tm r m pk :=
+  { h with xr := xRel_false _ _, xq := fun hx => (nomatch hx), xv := fun hx => (nomatch hx) }
+
+/-- The answered TimeoutNow moved within its channel (sent, or still answered). -/
+theorem xvRel_a {x a a' rd xm tm r m pk} (h : XvRel x a rd xm tm r m pk) (ha : a ≠ none → a' ≠ none)
+    (hk : ∀ b k, a = some (b, k) → ∃ b', a' = some (b', k)) : XvRel x a' rd xm tm r m pk := by
+  refine { h with xv := fun hx => ?_, t2 := fun k hrd => ?_ }
+  · rcases h.xv hx with h1 | h1 | ⟨h1, h2⟩
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h1)
+    · exact Or.inr (Or.inr ⟨ha h1, h2⟩)
+  · obtain ⟨b, hb⟩ := h.t2 k hrd
+    exact hk b k hb
+
+/-- A candidate role report or a TimeoutNow's reply: `xfer := xfer || tnIn`, `tnIn := false`. -/
+theorem xvRel_merge {x a rd xm tm r m pk} (h : XvRel x a rd xm tm r m pk) :
+    XvRel x a rd (xm || tm) false r m pk := by
+  refine { h with xv := fun hx => ?_, t1 := fun h1 => (nomatch h1) }
+  rcases h.xv hx with h1 | h1 | h1
+  · left; simp [h1]
+  · left; simp [h1]
+  · exact Or.inr (Or.inr h1)
+
+/-- A report clearing `xfer` (a follower's or leader's role report, an adoption, the election's term write), the token
+`false`; `tnIn` as the report sets it (kept, or cleared). -/
+theorem xvRel_clear {a rd xm tm tm' r m pk} (htm : tm' = true → tm = true) (h : XvRel false a rd xm tm r m pk) :
+    XvRel false a rd false tm' r m pk :=
+  { h with xv := fun hx => (nomatch hx), t1 := fun h1 => h.t1 (htm h1) }
+
+/-- A role report of `r'` (a follower's or leader's) from the role reported `r'` itself (the token then `false`, XQ),
+the view's `xfer` cleared. -/
+theorem xvRel_clearR {x a rd xm tm r m pk} (hr : r ≠ candidate) (h : XvRel x a rd xm tm r m pk) :
+    x = false ∧ XvRel x a rd false tm r m pk := by
+  have hx : x = false := by
+    cases hx : x
+    · rfl
+    · exact absurd (h.xq hx) hr
+  subst hx
+  exact ⟨rfl, xvRel_clear id h⟩
+
 /-- (helper ia: §12.8.f TnR, T-4, T-6', T-7, T-8) **The answered TimeoutNow's relations** in the role invariant, over the
 answered TimeoutNow `a` (the slot's other half: `taOf`), the sync's and the observer's flush tokens `fs`, `fo`, the
 answered unsent TimeoutNow's channel `xo`, the role reported `r`, the mirror `m`, the pending observation `p`, a sync in its
@@ -887,7 +1010,7 @@ other), the flush tokens' states, the answered unsent TimeoutNow's and what it p
 def tnPart (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) (pk : Option (w32 × Bool × Nat)) (sy : Nat) :
     IProp GF :=
   iprop(∃ (a : Option (Bool × SpscNames)) (fs fo : Nat) (xo : Option SpscNames), taH γ i a ∗ flN (γ.fls i) fs ∗
-    flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗ ⌜TnRel a fs fo xo r m p pk sy⌝)
+    flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗ xvP γ i a r m pk ∗ ⌜TnRel a fs fo xo r m p pk sy⌝)
 
 instance tnPart_timeless γ i r m p pk sy : Timeless (tnPart (GF := GF) γ i r m p pk sy) := by
   unfold tnPart taH; infer_instance
@@ -895,12 +1018,16 @@ instance tnPart_timeless γ i r m p pk sy : Timeless (tnPart (GF := GF) γ i r m
 omit hRB in
 theorem tnPart_mono (γ : AntNames) (i : SID) (r r' : Str) (m m' : w32) (p p' : PendObs)
     (pk pk' : Option (w32 × Bool × Nat)) (sy sy' : Nat)
-    (h : ∀ a fs fo xo, TnRel a fs fo xo r m p pk sy → TnRel a fs fo xo r' m' p' pk' sy') :
+    (h : ∀ a fs fo xo, TnRel a fs fo xo r m p pk sy → TnRel a fs fo xo r' m' p' pk' sy')
+    (hx : ∀ a x rd xm tm, XvRel x a rd xm tm r m pk → XvRel x a rd xm tm r' m' pk' := by
+      intro _ _ _ _ _ h; exact h) :
     tnPart (GF := GF) γ i r m p pk sy ⊢ tnPart γ i r' m' p' pk' sy' := by
   unfold tnPart
-  iintro ⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩
+  iintro ⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩
   iexists a, fs, fo, xo
-  iframe
+  iframe H1 H2 H3 H4 H5
+  isplitl [Hxv]
+  · iapply xvP_mono γ i a a r r' m m' pk pk' (fun x rd xm tm h => hx a x rd xm tm h) $$ Hxv
   ipureintro; exact h a fs fo xo hr
 
 omit hRB in
@@ -908,9 +1035,12 @@ omit hRB in
 theorem tnPart_init (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) (pk : Option (w32 × Bool × Nat))
     (sy : Nat) :
     ghostVar (GF := GF) (γ.ta i) (1 : Qp).half (none : Option (Bool × SpscNames)) ∗ ghostVar (γ.fls i) 1 (0 : Nat) ∗
-      ghostVar (γ.flo i) 1 (0 : Nat) ∗ ghostVar (γ.xo i) 1 (none : Option SpscNames) ⊢ tnPart γ i r m p pk sy := by
+      ghostVar (γ.flo i) 1 (0 : Nat) ∗ ghostVar (γ.xo i) 1 (none : Option SpscNames) ∗
+      ghostVar (γ.xf i) (1 : Qp).half false ∗ ghostVar (γ.xm i) (1 : Qp).half (false, false) ∗
+      ghostVar (γ.rd i) 1 (none : Option SpscNames) ⊢ tnPart γ i r m p pk sy := by
+  iintro ⟨Ht, Hs, Ho, Hx, Hxv⟩
+  ihave Hxv := xvP_init γ i r m pk $$ Hxv
   unfold tnPart flN xoB taH
-  iintro ⟨Ht, Hs, Ho, Hx⟩
   ihave ⟨Hs1, Hs2⟩ := (ghostVar_split_half (γ.fls i) 1 (0 : Nat)).1 $$ Hs
   ihave ⟨Ho1, Ho2⟩ := (ghostVar_split_half (γ.flo i) 1 (0 : Nat)).1 $$ Ho
   ihave ⟨Hx1, Hx2⟩ := (ghostVar_split_half (γ.xo i) 1 (none : Option SpscNames)).1 $$ Hx
@@ -920,6 +1050,7 @@ theorem tnPart_init (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) 
   isplitl [Ho2]; · iright; iexact Ho2
   isplitl [Hx2]; · iright; iexact Hx2
   isplitr; · unfold xoR; itrivial
+  iframe Hxv
   ipureintro
   exact ⟨fun h => absurd rfl h, fun h => absurd rfl h, fun _ h => by simp at h, fun h => absurd rfl h,
     fun h => by simp at h, fun h => absurd rfl h, fun h => by simp at h⟩
@@ -1093,21 +1224,22 @@ theorem ghostVar_three {A : Type} [Pos.Countable A] (g : GName) (a b c : A) :
   grind
 
 omit hRB in
-/-- (helper ia) Raft's half of the TimeoutNow token, lent, is not parked: nothing is answered unsent. -/
+/-- (helper ia) Raft's half of the TimeoutNow token, lent, is not parked: nothing is answered unsent. (Helper ib: the
+role invariant's half is `xvP`'s.) -/
 theorem tnPart_noXo (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) (pk : Option (w32 × Bool × Nat))
     (sy : Nat) (b : Bool) :
-    xfStA (GF := GF) γ i b ∗ pvPart γ i r m pk ∗ tnPart γ i r m p pk sy ⊢
-      xfStA γ i b ∗ pvPart γ i r m pk ∗ ∃ (a : Option (Bool × SpscNames)) (fs fo : Nat), taH γ i a ∗
-        flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) none ∗ ⌜TnRel a fs fo none r m p pk sy⌝ := by
+    xfStA (GF := GF) γ i b ∗ tnPart γ i r m p pk sy ⊢
+      xfStA γ i b ∗ ∃ (a : Option (Bool × SpscNames)) (fs fo : Nat), taH γ i a ∗
+        flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) none ∗ xvP γ i a r m pk ∗ ⌜TnRel a fs fo none r m p pk sy⌝ := by
   unfold tnPart
-  iintro ⟨Hb, Hpv, %a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩
+  iintro ⟨Hb, %a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩
   rcases xo with _ | k
-  · iframe Hb Hpv
+  · iframe Hb
     iexists a, fs, fo; iframe
     ipureintro; exact hr
   · unfold xoR
-    unfold pvPart
-    icases Hpv with ⟨%c, %cl, %R, %sn, %x, -, -, -, -, Hx, -⟩
+    unfold xvP
+    icases Hxv with ⟨%x, %rd, %xm, %tm, Hx, -, -, -, -⟩
     unfold xfStA
     iexfalso
     iapply ghostVar_three (γ.xf i) b x true
@@ -1116,16 +1248,17 @@ theorem tnPart_noXo (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) 
 omit hRB in
 /-- (helper ia: §12.8.f T-9) **A store of the role `st`**: one but `Candidate` lends raft's half of the TimeoutNow token,
 so nothing is answered unsent (`tnPart_noXo`); the pure part moves with the store, and an observation awaiting its
-observer (`k = 1`) gets its flush permit. -/
+observer (`k = 1`) gets its flush permit. (Helper ib: `hX` also moves the token's part to the mirror `st`.) -/
 theorem tnPart_store (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) (sy : Nat)
-    (st : w32) (k : Nat) (X : IProp GF)
-    (hX : X ∗ tnPart γ i r m none pk sy ⊢ X ∗ ∃ (a : Option (Bool × SpscNames)) (fs fo : Nat) (xo : Option SpscNames),
-      taH γ i a ∗ flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗
-        ⌜TnRel a fs fo xo r m none pk sy ∧ (xo ≠ none → st = stCandidate)⌝) :
+    (st : w32) (k : Nat) (X X' : IProp GF)
+    (hX : X ∗ tnPart γ i r m none pk sy ⊢ |==> (X' ∗ ∃ (a : Option (Bool × SpscNames)) (fs fo : Nat)
+      (xo : Option SpscNames),
+      taH γ i a ∗ flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗ xvP γ i a r st pk ∗
+        ⌜TnRel a fs fo xo r m none pk sy ∧ (xo ≠ none → st = stCandidate)⌝)) :
     X ∗ tnPart (GF := GF) γ i r m none pk sy ⊢
-      |==> (X ∗ tnPart γ i r st (some (m, st, k)) pk sy ∗ (⌜k ≠ 1⌝ ∨ flPm (γ.flo i))) := by
+      |==> (X' ∗ tnPart γ i r st (some (m, st, k)) pk sy ∗ (⌜k ≠ 1⌝ ∨ flPm (γ.flo i))) := by
   iintro H
-  ihave ⟨HX, %a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩ := hX $$ H
+  imod hX $$ H with ⟨HX, %a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩
   iframe HX
   obtain ⟨hr, hst⟩ := hr
   have hfo0 := (tnRel_store st k 0 hr hst (Or.inl rfl)).1
@@ -1140,7 +1273,7 @@ theorem tnPart_store (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option 
     iframe
     ipureintro; exact (tnRel_store st 1 1 hr hst (Or.inr ⟨rfl, rfl⟩)).2
   · imodintro
-    isplitl [H1 H2 H3 H4 H5]
+    isplitl [H1 H2 H3 H4 H5 Hxv]
     · iexists a, fs, 0, xo
       iframe
       ipureintro; exact (tnRel_store st k 0 hr hst (Or.inl rfl)).2
@@ -1152,10 +1285,11 @@ theorem tnPart_peek (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) 
     (hs : sy ≤ sy') :
     tnPart (GF := GF) γ i r m p none sy ⊢ |==> (tnPart γ i r m p (some (m, f, q)) sy' ∗ flPm (γ.fls i)) := by
   unfold tnPart
-  iintro ⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩
+  iintro ⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩
   obtain ⟨hfs, hr'⟩ := tnRel_peek f q sy' hs hr
   subst hfs
   imod flN_permit (γ.fls i) $$ H2 with ⟨H2, Hpm⟩
+  ihave Hxv := xvP_mono γ i a a r r m m none (some (m, f, q)) (fun _ _ _ _ h => xvRel_peek h) $$ Hxv
   imodintro
   iframe Hpm
   iexists a, 1, fo, xo
@@ -1165,12 +1299,14 @@ theorem tnPart_peek (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) 
 omit hRB in
 /-- (helper ia) **A sync's flush token back** at its window's close. -/
 theorem tnPart_fsBack (γ : AntNames) (i : SID) (r r' : Str) (m : w32) (p : PendObs) (st : w32) (f : Bool) (q sy : Nat)
-    (h : ∀ a fs fo xo, TnRel a fs fo xo r m p (some (st, f, q)) sy → fs = 2 → TnRel a 0 fo xo r' m p none sy) :
+    (h : ∀ a fs fo xo, TnRel a fs fo xo r m p (some (st, f, q)) sy → fs = 2 → TnRel a 0 fo xo r' m p none sy)
+    (hx : ∀ a x rd xm tm, XvRel x a rd xm tm r m (some (st, f, q)) → XvRel x a rd xm tm r' m none) :
     tnPart (GF := GF) γ i r m p (some (st, f, q)) sy ∗ flTok (γ.fls i) ⊢ |==> tnPart γ i r' m p none sy := by
   unfold tnPart
-  iintro ⟨⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩, Ht⟩
+  iintro ⟨⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩, Ht⟩
   imod flN_back (γ.fls i) fs $$ [H2 Ht] with ⟨H2, %hfs⟩
   · iframe
+  ihave Hxv := xvP_mono γ i a a r r' m m _ none (fun x rd xm tm h => hx a x rd xm tm h) $$ Hxv
   imodintro
   iexists a, 0, fo, xo
   iframe
@@ -1181,19 +1317,22 @@ omit hRB in
 theorem tnPart_foBack (γ : AntNames) (i : SID) (r r' : Str) (m : w32) (st0 st : w32) (k : Nat)
     (pk : Option (w32 × Bool × Nat)) (sy : Nat)
     (h : ∀ a fs fo xo, TnRel a fs fo xo r m (some (st0, st, k)) pk sy → (k ≠ 1 ∨ fo = 2) →
-      TnRel a fs 0 xo r' m (some (st0, st, 2)) pk sy) :
+      TnRel a fs 0 xo r' m (some (st0, st, 2)) pk sy)
+    (hx : ∀ a x rd xm tm, XvRel x a rd xm tm r m pk → XvRel x a rd xm tm r' m pk) :
     tnPart (GF := GF) γ i r m (some (st0, st, k)) pk sy ∗ (⌜k ≠ 1⌝ ∨ flTok (γ.flo i)) ⊢
       |==> tnPart γ i r' m (some (st0, st, 2)) pk sy := by
   unfold tnPart
-  iintro ⟨⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩, (%hk | Ht)⟩
+  iintro ⟨⟨%a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩, (%hk | Ht)⟩
   · have hfo := tnRel_foZero hr hk
     subst hfo
+    ihave Hxv := xvP_mono γ i a a r r' m m pk pk (fun x rd xm tm h => hx a x rd xm tm h) $$ Hxv
     imodintro
     iexists a, fs, 0, xo
     iframe
     ipureintro; exact h a fs 0 xo hr (Or.inl hk)
   · imod flN_back (γ.flo i) fo $$ [H3 Ht] with ⟨H3, %hfo⟩
     · iframe
+    ihave Hxv := xvP_mono γ i a a r r' m m pk pk (fun x rd xm tm h => hx a x rd xm tm h) $$ Hxv
     imodintro
     iexists a, fs, 0, xo
     iframe
@@ -1205,45 +1344,101 @@ theorem tnPart_storeC (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option
     (st : w32) (k : Nat) (h : st = stCandidate) :
     tnPart (GF := GF) γ i r m none pk sy ⊢
       |==> (tnPart γ i r st (some (m, st, k)) pk sy ∗ (⌜k ≠ 1⌝ ∨ flPm (γ.flo i))) := by
-  have hX : iprop(True) ∗ tnPart (GF := GF) γ i r m none pk sy ⊢ iprop(True) ∗
+  have hX : iprop(True) ∗ tnPart (GF := GF) γ i r m none pk sy ⊢ |==> (iprop(True) ∗
       ∃ (a : Option (Bool × SpscNames)) (fs fo : Nat) (xo : Option SpscNames),
-        taH γ i a ∗ flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗
-          ⌜TnRel a fs fo xo r m none pk sy ∧ (xo ≠ none → st = stCandidate)⌝ := by
+        taH γ i a ∗ flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗ xvP γ i a r st pk ∗
+          ⌜TnRel a fs fo xo r m none pk sy ∧ (xo ≠ none → st = stCandidate)⌝) := by
     unfold tnPart
-    iintro ⟨-, %a, %fs, %fo, %xo, H1, H2, H3, H4, H5, %hr⟩
+    iintro ⟨-, %a, %fs, %fo, %xo, H1, H2, H3, H4, H5, Hxv, %hr⟩
+    ihave Hxv := xvP_mono γ i a a r r m st pk pk (fun _ _ _ _ hx => xvRel_store st (fun _ => h) hx) $$ Hxv
+    imodintro
     isplitr; · itrivial
     iexists a, fs, fo, xo
     iframe
     ipureintro; exact ⟨hr, fun _ => h⟩
   iintro H
-  imod tnPart_store γ i r m pk sy st k iprop(True) hX $$ [H] with ⟨-, H1, H2⟩
+  imod tnPart_store γ i r m pk sy st k iprop(True) iprop(True) hX $$ [H] with ⟨-, H1, H2⟩
   · iframe H
   imodintro; iframe
 
 omit hRB in
-/-- `tnPart_store` at a store lending raft's half of the TimeoutNow token. -/
+/-- `tnPart_store` at a store lending raft's half of the TimeoutNow token (helper hx: §12.8.d K3; helper ib: the token,
+now `xvP`'s, taken back to `false` here). -/
 theorem tnPart_storeX (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) (sy : Nat)
     (st : w32) (k : Nat) (b : Bool) :
-    xfStA (GF := GF) γ i b ∗ pvPart γ i r m pk ∗ tnPart γ i r m none pk sy ⊢
-      |==> (xfStA γ i b ∗ pvPart γ i r m pk ∗ tnPart γ i r st (some (m, st, k)) pk sy ∗ (⌜k ≠ 1⌝ ∨ flPm (γ.flo i))) := by
-  have hX : iprop(xfStA (GF := GF) γ i b ∗ pvPart γ i r m pk) ∗ tnPart γ i r m none pk sy ⊢
-      iprop(xfStA γ i b ∗ pvPart γ i r m pk) ∗
+    xfStA (GF := GF) γ i b ∗ tnPart γ i r m none pk sy ⊢
+      |==> (xfStA γ i false ∗ tnPart γ i r st (some (m, st, k)) pk sy ∗ (⌜k ≠ 1⌝ ∨ flPm (γ.flo i))) := by
+  have hX : xfStA (GF := GF) γ i b ∗ tnPart γ i r m none pk sy ⊢ |==> (xfStA γ i false ∗
       ∃ (a : Option (Bool × SpscNames)) (fs fo : Nat) (xo : Option SpscNames),
-        taH γ i a ∗ flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗
-          ⌜TnRel a fs fo xo r m none pk sy ∧ (xo ≠ none → st = stCandidate)⌝ := by
-    iintro ⟨⟨Hb, Hpv⟩, H⟩
-    ihave ⟨Hb, Hpv, %a, %fs, %fo, H1, H2, H3, H4, %hr⟩ := tnPart_noXo γ i r m none pk sy b $$ [Hb Hpv H]
-    · iframe
-    iframe Hb Hpv
+        taH γ i a ∗ flN (γ.fls i) fs ∗ flN (γ.flo i) fo ∗ xoB (γ.xo i) xo ∗ xoR γ i xo ∗ xvP γ i a r st pk ∗
+          ⌜TnRel a fs fo xo r m none pk sy ∧ (xo ≠ none → st = stCandidate)⌝) := by
+    iintro H
+    ihave ⟨Hb, %a, %fs, %fo, H1, H2, H3, H4, Hxv, %hr⟩ := tnPart_noXo γ i r m none pk sy b $$ H
+    unfold xvP xfStA
+    icases Hxv with ⟨%x, %rd, %xm, %tm, Hx, Hm, Hrd, Hfr, %hxv⟩
+    imod ghostVar_update_halves false (γ.xf i) b x $$ Hb Hx with ⟨Hb, Hx⟩
+    imodintro
+    iframe Hb
     iexists a, fs, fo, none
-    iframe
+    iframe H1 H2 H3 H4
     isplitr; · unfold xoR; itrivial
+    isplitl [Hx Hm Hrd Hfr]
+    · iexists false, rd, xm, tm
+      iframe
+      ipureintro; exact xvRel_store st (fun h => (nomatch h)) (xvRel_off hxv)
     ipureintro; exact ⟨hr, fun h => absurd rfl h⟩
-  iintro ⟨Hb, Hpv, H⟩
-  imod tnPart_store γ i r m pk sy st k iprop(xfStA γ i b ∗ pvPart γ i r m pk) hX $$ [Hb Hpv H] with
-    ⟨⟨Hb, Hpv⟩, H1, H2⟩
-  · iframe
+  iintro H
+  imod tnPart_store γ i r m pk sy st k _ _ hX $$ H with ⟨Hb, H1, H2⟩
   imodintro; iframe
+
+omit hRB in
+/-- (helper hx: §12.8.d K10; helper ib: in `xvP`) **The TimeoutNow token taken back** (`false`; raft's half lent). -/
+theorem tnPart_xfOff (γ : AntNames) (i : SID) (r : Str) (m : w32) (p : PendObs) (pk : Option (w32 × Bool × Nat))
+    (sy : Nat) (b : Bool) :
+    xfStA (GF := GF) γ i b ∗ tnPart γ i r m p pk sy ⊢ |==> (xfStA γ i false ∗ tnPart γ i r m p pk sy) := by
+  iintro H
+  ihave ⟨Hb, %a, %fs, %fo, H1, H2, H3, H4, Hxv, %hr⟩ := tnPart_noXo γ i r m p pk sy b $$ H
+  unfold xvP xfStA
+  icases Hxv with ⟨%x, %rd, %xm, %tm, Hx, Hm, Hrd, Hfr, %hxv⟩
+  imod ghostVar_update_halves false (γ.xf i) b x $$ Hb Hx with ⟨Hb, Hx⟩
+  imodintro
+  iframe Hb
+  unfold tnPart
+  iexists a, fs, fo, none
+  iframe H1 H2 H3 H4
+  isplitr; · unfold xoR; itrivial
+  isplitl
+  · unfold xvP
+    iexists false, rd, xm, tm
+    iframe
+    ipureintro; exact xvRel_off hxv
+  ipureintro; exact hr
+
+omit hRB in
+/-- (#68 H2b, helper ib: §12.8.f K1, M-2) **The TimeoutNow token granted** (with the answer): raft a settled candidate
+whose windows read `Candidate`, the role reported `candidate`, nothing answered before (`a = none`): the token `true`. -/
+theorem xvP_on (γ : AntNames) (i : SID) (a : Option (Bool × SpscNames)) (b : Bool) (k : SpscNames) (r : Str)
+    (pk : Option (w32 × Bool × Nat)) (ha : a = none) (hr : r = candidate)
+    (hpk : ∀ st f q, pk = some (st, f, q) → st = stCandidate) :
+    xfStA (GF := GF) γ i b ∗ xvP γ i a r stCandidate pk ⊢
+      |==> (xfStA γ i true ∗ xvP γ i (some (false, k)) r stCandidate pk) := by
+  unfold xvP xfStA
+  iintro ⟨Hb, %x, %rd, %xm, %tm, Hx, Hm, Hrd, Hfr, %hxv⟩
+  imod ghostVar_update_halves true (γ.xf i) b x $$ Hb Hx with ⟨Hb, Hx⟩
+  imodintro
+  iframe Hb
+  iexists true, rd, xm, tm
+  iframe
+  ipureintro
+  subst ha
+  have hrd : rd = none := by
+    cases h : rd with
+    | none => rfl
+    | some k' => obtain ⟨_, h'⟩ := hxv.t2 k' h; cases h'
+  subst hrd
+  refine { xr := fun _ => ⟨rfl, hpk⟩, xq := fun _ => hr, xv := fun _ => Or.inr (Or.inr ⟨by simp, rfl⟩), t1 := ?_, t2 := ?_ }
+  · intro h1; exact absurd (hxv.t1 h1) (by simp)
+  · intro _ h; exact (nomatch h)
 
 /-- **The role invariant of node `i`** (helper rp; helper lcd): its quarter of the role reported `r`; its half of
 the sync record `(opn, pin, pk, lt)` (the other is `roleMu`'s); the deposits `M` (deposit `j` of raft's role quarter at
@@ -1503,7 +1698,7 @@ theorem roleNameV_stCandidate_ne : roleNameV (uint.nat stCandidate) ≠ leader :
 /-- (helper af) `LdFresh` at a sync's read (from no sync in its window). -/
 theorem ldfresh_peek {r : Str} {p : PendObs} {pt lt : Nat} (st : w32) (f : Bool) (q : Nat)
     (h : LdFresh r p none pt lt) : LdFresh r p (some (st, f, q)) pt lt :=
-  fun hx hr _ => h hx hr (fun _ _ e => nomatch e)
+  fun hx hr _ => h hx hr (fun _ _ e => (nomatch e))
 
 /-- (helper af) `LdFresh` once a sync's window closes (the role reported moved to the role read `st`, or kept at
 it): a frozen read of `Leader` reported at a term `lt'` at least the read's `q`. -/
@@ -1698,7 +1893,7 @@ theorem roleSI_peek (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : 
   -- (helper hu: S1) the epoch at the read, and the window opened at the mirror
   ihave ⟨Hpv, #Hpk⟩ := pvPart_peekOut γ i r m none oe $$ [Hpv Hoe]
   · iframe Hpv Hoe
-  ihave Hpv := pvPart_mono γ i r r m m none (some (m, pendK1 m p, pt)) (fun _ _ _ _ h => pvRel_peek h) (fun _ h => xRel_peek h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i r r m m none (some (m, pendK1 m p, pt)) (fun _ _ _ _ h => pvRel_peek h) $$ Hpv
   ihave ⟨Hsa, %hsyL⟩ := syn_or γd sy (m ≠ stLeader) $$ [Hsa Hsy]
   · iframe
   have hL : m = stLeader → 1 ≤ sy := fun h => hsyL (fun hn => hn h)
@@ -1821,10 +2016,10 @@ theorem roleSI_setSync (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo
   obtain ⟨h1, h2, h3, h4⟩ := hx
   subst opn' pin' lt0
   subst h3
-  ihave Hpv := pvPart_mono γ i r _ m m _ none (fun _ _ _ _ h => pvRel_setSync h) (fun _ h => xRel_pkNone h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i r _ m m _ none (fun _ _ _ _ h => pvRel_setSync h) $$ Hpv
   -- (#68 H2b, helper ia: §12.8.f T-7) the sync's flush token back: no answer open, or the read is `Candidate`
   ihave Htn := tnPart_fsBack γ i r (roleNameV (uint.nat st)) m p st f q sy
-    (fun _ _ _ _ h hf => tnRel_setSync _ rfl h hf) $$ [Htn Hft]
+    (fun _ _ _ _ h hf => tnRel_setSync _ rfl h hf) (fun _ _ _ _ _ h => xvRel_setSync _ rfl h) $$ [Htn Hft]
   · iframe
   imod Htn
   obtain ⟨hR', -⟩ := rinv_setSync r m p sy st f hM.2.1
@@ -1865,9 +2060,9 @@ theorem roleSI_close (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo :
   obtain ⟨-, hr⟩ := hr
   subst hr
   subst h
-  ihave Hpv := pvPart_mono γ i _ _ m m _ none (fun _ _ _ _ h => pvRel_pkNone h) (fun _ h => xRel_pkNone h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i _ _ m m _ none (fun _ _ _ _ h => pvRel_pkNone h) $$ Hpv
   ihave Htn := tnPart_fsBack γ i (roleNameV (uint.nat st)) (roleNameV (uint.nat st)) m p st f q sy
-    (fun _ _ _ _ h hf => tnRel_setSync _ rfl h hf) $$ [Htn Hft]
+    (fun _ _ _ _ h hf => tnRel_setSync _ rfl h hf) (fun _ _ _ _ _ h => xvRel_pkNone h) $$ [Htn Hft]
   · iframe
   imod Htn
   obtain ⟨hR', -⟩ := rinv_setSync _ m p sy st f hM.2.1
@@ -1965,17 +2160,17 @@ theorem roleSI_fsFlush (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
     Hpv, Htn, %hM⟩
   unfold tnPart taH
-  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, %hr⟩
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
   icombine Ha Hta gives %ha'
   obtain ⟨-, ha'⟩ := ha'
   subst ha'
   imod flN_flush (γ.fls i) fs $$ [Hfs Hpm] with ⟨Hfs, Htok, %hfs⟩
   · iframe
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr] with -
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hxv] with -
   · unfold roleSI
     iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-    isplitl [Ha Hfs Hfo Hxo Hxr]
+    isplitl [Ha Hfs Hfo Hxo Hxr Hxv]
     · unfold tnPart taH
       iexists a', 2, fo, xo
       iframe
@@ -1995,17 +2190,17 @@ theorem roleSI_foFlush (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
     Hpv, Htn, %hM⟩
   unfold tnPart taH
-  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, %hr⟩
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
   icombine Ha Hta gives %ha'
   obtain ⟨-, ha'⟩ := ha'
   subst ha'
   imod flN_flush (γ.flo i) fo $$ [Hfo Hpm] with ⟨Hfo, Htok, %hfo⟩
   · iframe
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr] with -
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hxv] with -
   · unfold roleSI
     iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-    isplitl [Ha Hfs Hfo Hxo Hxr]
+    isplitl [Ha Hfs Hfo Hxo Hxr Hxv]
     · unfold tnPart taH
       iexists a', fs, 2, xo
       iframe
@@ -2014,30 +2209,265 @@ theorem roleSI_foFlush (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo
   imodintro
   iframe Hta Htok
 
-/-- (helper ia: §12.8.f T-3) **The answered TimeoutNow's end** (its reply reported, the slot's half moving to `none`). -/
+/-- (helper ia: §12.8.f T-3) **The answered TimeoutNow's end** (its reply reported, the slot's half moving to `none`).
+(#68 H2b, helper ib: §12.8.f M-6, §12.8.h) Its receive was reported (the received TimeoutNow's half, `rd`, held by the
+reply's obligation since) and its reply too (the report state's half of the mirror at `tnIn = false`): XV gives the
+view's `xfer`; the obligation's idle token comes back. -/
 theorem roleSI_taEnd (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
-    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (a : Option (Bool × SpscNames)) :
-    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ taH γ i a ⊢ |={E}=> taH γ i none := by
-  iintro ⟨#Hsi, Hta⟩
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (a : Option (Bool × SpscNames)) (k : SpscNames) (xm : Bool) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ taH γ i a ∗ ghostVar (γ.rd i) (1 : Qp).half (some k) ∗
+      xvH γ i (xm, false) ⊢ |={E}=> taH γ i none ∗ frH γ i ∗ xvH γ i (xm, false) := by
+  iintro ⟨#Hsi, Hta, Hk, Hm⟩
   imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
   iunfold roleSI at HS
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
     Hpv, Htn, %hM⟩
   unfold tnPart taH
-  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, %hr⟩
-  imod ghostVar_update_halves (none : Option (Bool × SpscNames)) (γ.ta i) _ _ $$ Ha Hta with ⟨Ha, Hta⟩
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr] with -
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
+  unfold xvP xvH
+  icases Hxv with ⟨%x, %rd, %xm', %tm', Hx, Hm', Hrd, Hfr, %hxv⟩
+  iunfold xoB at Hrd
+  icases Hrd with ⟨Hrd, Hrd2⟩
+  ihave %hrd := ghostVar_agree _ _ _ _ _ $$ Hrd Hk
+  subst hrd
+  ihave %hmm := ghostVar_agree _ _ _ _ _ $$ Hm' Hm
+  simp only [Prod.mk.injEq] at hmm
+  obtain ⟨h1, h2⟩ := hmm
+  subst xm' tm'
+  icases Hfr with (%hn | Hfr)
+  · cases hn
+  icases Hrd2 with (-  | Hrd2)
+  · imod ghostVar_update_halves (none : Option (Bool × SpscNames)) (γ.ta i) _ _ $$ Ha Hta with ⟨Ha, Hta⟩
+    imod ghostVar_update_halves (none : Option SpscNames) (γ.rd i) _ _ $$ Hrd Hk with ⟨Hrd, Hk⟩
+    imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hk] with -
+    · unfold roleSI
+      iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
+      iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
+      isplitl [Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hk]
+      · unfold tnPart taH
+        iexists none, fs, fo, xo
+        iframe Ha Hfs Hfo Hxo Hxr
+        isplitl [Hx Hm' Hrd Hk]
+        · unfold xvP xoB
+          iexists x, none, xm, false
+          iframe Hx Hm' Hrd
+          isplitl [Hk]; · iright; iexact Hk
+          isplitr; · ileft; ipureintro; rfl
+          ipureintro
+          refine { hxv with xv := fun hx => ?_, t1 := fun h1 => (nomatch h1), t2 := fun _ h => (nomatch h) }
+          rcases hxv.xv hx with h1 | h1 | ⟨-, h2⟩
+          · exact Or.inl h1
+          · cases h1
+          · cases h2
+        ipureintro; exact tnRel_end hr
+      ipureintro; exact hM
+    imodintro
+    iframe Hta Hfr Hm
+  · iexfalso
+    iapply ghostVar_three (γ.rd i) (some k) (some k) _
+    iframe
+
+/-- (#68 H2b, helper ib: §12.8.f M-3, §12.8.h) **The TimeoutNow's receive reported** (`tnIn := true`), its flight open on
+`k` (the slot's half of the answered TimeoutNow at `some (b, k)`): the reply's obligation deposits its idle token (a
+second receive of the flight is refuted: the slot's half, the obligation's and a deposited one), and takes the received
+TimeoutNow's half at `some k`. -/
+theorem roleSI_tnRcv (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (b : Bool) (k : SpscNames) (xm tm : Bool) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ taH γ i (some (b, k)) ∗ frH γ i ∗ frH γ i ∗ xvH γ i (xm, tm) ⊢
+      |={E}=> taH γ i (some (b, k)) ∗ frH γ i ∗ ghostVar (γ.rd i) (1 : Qp).half (some k) ∗ xvH γ i (xm, true) := by
+  iintro ⟨#Hsi, Hta, Hf1, Hf2, Hm⟩
+  imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
+    Hpv, Htn, %hM⟩
+  unfold tnPart taH
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
+  ihave %ha := ghostVar_agree _ _ _ _ _ $$ Ha Hta
+  subst ha
+  unfold xvP xvH
+  icases Hxv with ⟨%x, %rd, %xm', %tm', Hx, Hm', Hrd, Hfr, %hxv⟩
+  iunfold xoB at Hrd
+  icases Hrd with ⟨Hrd, Hrd2⟩
+  ihave %hmm := ghostVar_agree _ _ _ _ _ $$ Hm' Hm
+  simp only [Prod.mk.injEq] at hmm
+  obtain ⟨h1, h2⟩ := hmm
+  subst xm' tm'
+  icases Hfr with (%hn | Hfr)
+  · subst hn
+    icases Hrd2 with (%hn' | Hrd2)
+    · exact absurd rfl hn'
+    imod ghostVar_update_halves (some k) (γ.rd i) _ _ $$ Hrd Hrd2 with ⟨Hrd, Hrd2⟩
+    imod ghostVar_update_halves (xm, true) (γ.xm i) _ _ $$ Hm' Hm with ⟨Hm', Hm⟩
+    imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hf2] with -
+    · unfold roleSI
+      iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
+      iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
+      isplitl [Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hf2]
+      · unfold tnPart taH
+        iexists some (b, k), fs, fo, xo
+        iframe Ha Hfs Hfo Hxo Hxr
+        isplitl [Hx Hm' Hrd Hf2]
+        · unfold xvP xoB
+          iexists x, some k, xm, true
+          iframe Hx Hm' Hrd
+          isplitr; · ileft; ipureintro; simp
+          isplitl [Hf2]; · iright; iexact Hf2
+          ipureintro
+          refine { hxv with xv := fun _ => Or.inr (Or.inl rfl), t1 := fun _ => (by simp), t2 := ?_ }
+          intro k' h; simp only [Option.some.injEq] at h; subst h; exact ⟨b, rfl⟩
+        ipureintro; exact hr
+      ipureintro; exact hM
+    imodintro
+    iframe Hta Hf1 Hrd2 Hm
+  · iexfalso
+    unfold frH
+    iapply ghostVar_three (γ.fr i) true true true
+    iframe
+
+/-- (#68 H2b, helper ib: §12.8.f M-4, M-5, M-7) **The mirror moved** by a report (`(xm, tm)` to `(xm', tm')`), as the lent
+`Z` shows it may (from the role reported, `roleQ`'s value, and the token, the role invariant's half). -/
+theorem roleSI_xm (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (xm tm xm' tm' : Bool) (Z : IProp GF)
+    (hZ : ∀ r x, Z ∗ roleQ γr i r ∗ ghostVar (γ.xf i) (1 : Qp).half x ⊢ Z ∗ roleQ γr i r ∗
+      ghostVar (γ.xf i) (1 : Qp).half x ∗
+      ⌜∀ a rd m pk, XvRel x a rd xm tm r m pk → XvRel x a rd xm' tm' r m pk⌝) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ Z ∗ xvH γ i (xm, tm) ⊢ |={E}=> Z ∗ xvH γ i (xm', tm') := by
+  iintro ⟨#Hsi, HZ, Hm⟩
+  imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
+    Hpv, Htn, %hM⟩
+  unfold tnPart
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
+  unfold xvP xvH
+  icases Hxv with ⟨%x, %rd, %xm0, %tm0, Hx, Hm', Hrd, Hfr, %hxv⟩
+  ihave %hmm := ghostVar_agree _ _ _ _ _ $$ Hm' Hm
+  simp only [Prod.mk.injEq] at hmm
+  obtain ⟨h1, h2⟩ := hmm
+  subst xm0 tm0
+  ihave ⟨HZ, Hr, Hx, %hh⟩ := hZ r x $$ [HZ Hr Hx]
+  · iframe
+  imod ghostVar_update_halves (xm', tm') (γ.xm i) _ _ $$ Hm' Hm with ⟨Hm', Hm⟩
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hfr] with -
   · unfold roleSI
     iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-    isplitl [Ha Hfs Hfo Hxo Hxr]
-    · unfold tnPart taH
-      iexists none, fs, fo, xo
-      iframe
-      ipureintro; exact tnRel_end hr
+    isplitl [Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hfr]
+    · unfold tnPart
+      iexists a', fs, fo, xo
+      iframe Ha Hfs Hfo Hxo Hxr
+      isplitl [Hx Hm' Hrd Hfr]
+      · unfold xvP
+        iexists x, rd, xm', tm'
+        iframe
+        ipureintro; exact hh a' rd m pk hxv
+      ipureintro; exact hr
     ipureintro; exact hM
   imodintro
-  iexact Hta
+  iframe HZ Hm
+
+/-- `roleSI_xm` at a candidate role report or a TimeoutNow's reply (`xfer := xfer || tnIn`, `tnIn := false`). -/
+theorem roleSI_xmMerge (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (xm tm : Bool) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ xvH γ i (xm, tm) ⊢ |={E}=> xvH γ i (xm || tm, false) := by
+  iintro ⟨#Hsi, Hm⟩
+  imod roleSI_xm γ γg γr γo γd rc i E hE xm tm (xm || tm) false iprop(True)
+    (fun r x => by iintro ⟨-, Hr, Hx⟩; iframe; ipureintro; exact fun _ _ _ _ h => xvRel_merge h) $$ [Hm] with ⟨-, Hm⟩
+  · iframe Hsi Hm
+  imodintro; iexact Hm
+
+/-- `roleSI_xm` at a report clearing `xfer` from a role reported other than `candidate` (lent at fraction `q`). -/
+theorem roleSI_xmClearR (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (xm tm : Bool) (q : Qp) (r0 : Str) (hr0 : r0 ≠ candidate) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ ghostVar (γr i) q r0 ∗ xvH γ i (xm, tm) ⊢
+      |={E}=> ghostVar (γr i) q r0 ∗ xvH γ i (false, tm) := by
+  iintro ⟨#Hsi, Hq, Hm⟩
+  iapply roleSI_xm γ γg γr γo γd rc i E hE xm tm false tm (ghostVar (γr i) q r0)
+  · intro r x
+    unfold roleQ
+    iintro ⟨Hq, Hr, Hx⟩
+    ihave %h := ghostVar_agree _ _ _ _ _ $$ Hq Hr
+    subst h
+    iframe
+    ipureintro
+    intro _ _ _ _ hxv
+    exact (xvRel_clearR hr0 hxv).2
+  iframe Hsi Hq Hm
+
+/-- `roleSI_xm` at a report clearing `xfer` with raft's half of the token lent at `false` (the election's, after its
+close). -/
+theorem roleSI_xmClearX (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (xm tm : Bool) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ xfStA γ i false ∗ xvH γ i (xm, tm) ⊢
+      |={E}=> xfStA γ i false ∗ xvH γ i (false, tm) := by
+  iintro ⟨#Hsi, Hq, Hm⟩
+  iapply roleSI_xm γ γg γr γo γd rc i E hE xm tm false tm (xfStA γ i false)
+  · intro r x
+    unfold xfStA
+    iintro ⟨Hq, Hr, Hx⟩
+    ihave %h := ghostVar_agree _ _ _ _ _ $$ Hx Hq
+    subst h
+    iframe
+    ipureintro
+    intro _ _ _ _ hxv
+    exact xvRel_clear id hxv
+  iframe Hsi Hq Hm
+
+/-- (#68 H2b, helper ib: §12.8.f M-8, K9) **The transfer's election's `xfer`** read from the role invariant: raft's half
+of the token lent at `true`, the report state's half of the mirror at `(xm, tm)`, no TimeoutNow answered open (the slot's
+half at `none`): the mirror's `xfer` is set. -/
+theorem roleSI_xferH (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF)
+    (i : SID) (E : CoPset) (hE : ↑roleRN ⊆ E) (xm tm : Bool) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ xfStA γ i true ∗ taH γ i none ∗ xvH γ i (xm, tm) ⊢
+      |={E}=> xfStA γ i true ∗ taH γ i none ∗ xvH γ i (xm, tm) ∗ ⌜xm = true⌝ := by
+  iintro ⟨#Hsi, Hb, Hta, Hm⟩
+  imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
+    Hpv, Htn, %hM⟩
+  unfold tnPart taH
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
+  ihave %ha := ghostVar_agree _ _ _ _ _ $$ Ha Hta
+  subst ha
+  unfold xvP xvH xfStA
+  icases Hxv with ⟨%x, %rd, %xm0, %tm0, Hx, Hm', Hrd, Hfr, %hxv⟩
+  ihave %hmm := ghostVar_agree _ _ _ _ _ $$ Hm' Hm
+  simp only [Prod.mk.injEq] at hmm
+  obtain ⟨h1, h2⟩ := hmm
+  subst xm0 tm0
+  ihave %hx := ghostVar_agree _ _ _ _ _ $$ Hx Hb
+  subst hx
+  have hrd : rd = none := by
+    cases h : rd with
+    | none => rfl
+    | some k' => obtain ⟨_, h'⟩ := hxv.t2 k' h; cases h'
+  have htm : tm = false := by
+    cases h : tm
+    · rfl
+    · exact absurd hrd (hxv.t1 h)
+  have hxm : xm = true := by
+    rcases hxv.xv rfl with h1 | h1 | ⟨h1, -⟩
+    · exact h1
+    · rw [htm] at h1; cases h1
+    · exact absurd rfl h1
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hfr] with -
+  · unfold roleSI
+    iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
+    iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
+    isplitl [Ha Hfs Hfo Hxo Hxr Hx Hm' Hrd Hfr]
+    · unfold tnPart taH
+      iexists none, fs, fo, xo
+      iframe Ha Hfs Hfo Hxo Hxr
+      isplitl [Hx Hm' Hrd Hfr]
+      · unfold xvP
+        iexists true, rd, xm, tm
+        iframe
+        ipureintro; exact hxv
+      ipureintro; exact hr
+    ipureintro; exact hM
+  imodintro
+  iframe Hb Hta Hm
+  ipureintro; exact hxm
 
 /-- (helper ia: §12.8.f T-3, `TnRoleH`) **The role reported while a TimeoutNow is answered and not reported** (the slot's
 half of `taH` at `a ≠ none`): `candidate`. -/
@@ -2051,17 +2481,17 @@ theorem roleSI_taRole (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo 
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
     Hpv, Htn, %hM⟩
   unfold tnPart taH
-  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, %hr⟩
+  icases Htn with ⟨%a', %fs, %fo, %xo, Ha, Hfs, Hfo, Hxo, Hxr, Hxv, %hr⟩
   icombine Ha Hta gives %ha'
   obtain ⟨-, ha'⟩ := ha'
   subst ha'
   ihave ⟨%hgr, Hg, Hr⟩ := roleGQ_agree γr i role r $$ [Hg Hr]
   · iframe
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr] with -
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hxo Hxr Hxv] with -
   · unfold roleSI
     iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-    isplitl [Ha Hfs Hfo Hxo Hxr]
+    isplitl [Ha Hfs Hfo Hxo Hxr Hxv]
     · unfold tnPart taH
       iexists a', fs, fo, xo
       iframe
@@ -2098,10 +2528,11 @@ theorem roleSI_setObs (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo 
   simp only [Prod.mk.injEq] at hp
   obtain ⟨hp, hpt⟩ := hp
   subst hp; subst pt
-  ihave Hpv := pvPart_mono γ i r _ m m _ _ (fun _ _ _ _ h => pvRel_setR st (hM.2.1.1 st0 st k rfl).1 h) (fun _ h => h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i r _ m m _ _ (fun _ _ _ _ h => pvRel_setR st (hM.2.1.1 st0 st k rfl).1 h) $$ Hpv
   -- (#68 H2b, helper ia: §12.8.f T-8) the observer's flush token back (or none out, at `k ≠ 1`)
   imod tnPart_foBack γ i r (roleNameV (uint.nat st)) m st0 st k none sy
-    (fun _ _ _ _ h hk => tnRel_setObs _ rfl hM.2.1 h hk) $$ [Htn Hft] with Htn
+    (fun _ _ _ _ h hk => tnRel_setObs _ rfl hM.2.1 h hk)
+    (fun _ _ _ _ _ h => xvRel_setObs _ (by rw [(hM.2.1.1 st0 st k rfl).1]) h) $$ [Htn Hft] with Htn
   · iframe
   have hR' := rinv_obs r m _ sy st0 st k hM.2.1 rfl
   -- an open deposit is at `st` (its quarter agrees with the observer's)
@@ -2178,7 +2609,8 @@ theorem roleSI_obsDone (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo
     rw [hs] at hM
     exact hM.2.2.2 ⟨st0, rfl⟩ roleNameV_stLeader (fun _ _ e => (nomatch e))
   have hR' := rinv_obs _ m _ sy st0 st k hM.2.1 rfl
-  imod tnPart_foBack γ i _ _ m st0 st k none sy (fun _ _ _ _ h _ => tnRel_obsDone h) $$ [Htn Hft] with Htn
+  imod tnPart_foBack γ i _ _ m st0 st k none sy (fun _ _ _ _ h _ => tnRel_obsDone h) (fun _ _ _ _ _ h => h)
+    $$ [Htn Hft] with Htn
   · iframe
   imod ghostVar_update_halves ((some (st0, st, 2), T) : PendV) (pndN γd) _ _ $$ Hp Hd with ⟨Hp, Hd⟩
   ihave #Hc1' := c1_keep γg i st0 st k 2 T $$ Hc1
@@ -2390,17 +2822,11 @@ theorem pv3_update (γ : AntNames) (i : SID) (a b c n : Option (Nat × Nat × Na
 /-- **A close** (the role law's, the election's): raft's half at `o`, the role invariant's and the node's quarters; the
 live epoch, if any, closed (`closeCl`), raft's half at `none`; the mirror may move (`m'`). -/
 theorem pv_close3 (γ : AntNames) (i : SID) (r : Str) (m m' : w32) (pk : Option (w32 × Bool × Nat))
-    (o : Option (Nat × Nat × Nat × Nat)) (d : Dur) (Q : IProp GF)
-    (hQ : ∀ x, XRel x m pk → Q ∗ ghostVar (γ.xf i) (1 : Qp).half x ⊢
-      Q ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜XRel x m' pk⌝) :
+    (o : Option (Nat × Nat × Nat × Nat)) (d : Dur) (Q : IProp GF) :
     pvStA (GF := GF) γ i o ∗ pvPart γ i r m pk ∗ epN γ i d ∗ Q ⊢
       |==> (pvStA γ i none ∗ pvPart γ i r m' pk ∗ epN γ i d ∗ Q) := by
   unfold pvStA pvPart epN
-  iintro ⟨Ho, ⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩, ⟨%o', Ho', %hok⟩, HQ⟩
-  obtain ⟨hr, hxr⟩ := hr
-  -- (#68 H2b, helper hx: §12.8.d XR) the mirror may move only as `Q` allows (to `Candidate`, or the token `false`)
-  ihave ⟨HQ, Hx, %hxm⟩ := hQ x hxr $$ [HQ Hx]
-  · iframe
+  iintro ⟨Ho, ⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩, ⟨%o', Ho', %hok⟩, HQ⟩
   imod pv3_update γ i o c o' none $$ [Ho Hc Ho'] with ⟨-, Ho, Hc, Ho'⟩
   · isplitl [Ho]; · iexact Ho
     isplitl [Hc]; · iexact Hc
@@ -2408,31 +2834,9 @@ theorem pv_close3 (γ : AntNames) (i : SID) (r : Str) (m m' : w32) (pk : Option 
   imod mono_nat_own_update (closeCl c cl) (closeCl_le c cl) $$ Hcl with ⟨Hcl, -⟩
   imodintro
   iframe Ho HQ
-  isplitl [Hc Hcl HR Hsn Hx]
-  · iexists none, closeCl c cl, R, sn, x; iframe; ipureintro; exact ⟨pvRel_close m' hr, hxm⟩
+  isplitl [Hc Hcl HR Hsn]
+  · iexists none, closeCl c cl, R, sn; iframe; ipureintro; exact pvRel_close m' hr
   iexists none; iframe; ipureintro; exact epOk_none d
-
-/-- (helper hx) `pv_close3`'s side condition when the relation is kept whatever the token (`True`). -/
-theorem xfQ_pure (γ : AntNames) (i : SID) (m m' : w32) (pk : Option (w32 × Bool × Nat))
-    (h : ∀ x, XRel x m pk → XRel x m' pk) :
-    ∀ x, XRel x m pk → iprop(True) ∗ ghostVar (GF := GF) (γ.xf i) (1 : Qp).half x ⊢
-      iprop(True) ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜XRel x m' pk⌝ := by
-  intro x hx
-  iintro ⟨-, Hx⟩
-  iframe Hx
-  ipureintro; exact h x hx
-
-/-- (helper hx) `pv_close3`'s side condition with the token taken back (`false`): any move. -/
-theorem xfQ_false (γ : AntNames) (i : SID) (m m' : w32) (pk : Option (w32 × Bool × Nat)) :
-    ∀ x, XRel x m pk → xfStA (GF := GF) γ i false ∗ ghostVar (γ.xf i) (1 : Qp).half x ⊢
-      xfStA γ i false ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜XRel x m' pk⌝ := by
-  intro x _
-  unfold xfStA
-  iintro ⟨Hf, Hx⟩
-  ihave %hx := ghostVar_agree _ _ _ _ _ $$ Hx Hf
-  subst hx
-  iframe Hf Hx
-  ipureintro; exact xRel_false _ _
 
 /-- **An open** (`pvOpen`, the mirror at `Candidate`, the node's stores at the state `s`): the previous epoch closed,
 the next one opened at the closed counter with its record. -/
@@ -2442,12 +2846,11 @@ theorem pv_open3 (γ : AntNames) (i : SID) (r : Str) (pk : Option (w32 × Bool �
       |==> (∃ e : Nat, pvStA γ i (some (e, s.term + 1, s.log.length, lastTerm s.log)) ∗
         pvPart γ i r stCandidate pk ∗ epN γ i d ∗ pvRdA γ i e (s.term + 1) s.log.length (lastTerm s.log)) := by
   iintro ⟨H1, H2, H3⟩
-  imod pv_close3 γ i r stCandidate stCandidate pk o d iprop(True) (xfQ_pure γ i _ _ pk (fun _ h => h))
+  imod pv_close3 γ i r stCandidate stCandidate pk o d iprop(True)
     $$ [H1 H2 H3] with ⟨Ho, Hp, He, -⟩
   · iframe
   unfold pvStA pvPart epN pvRdA
-  icases Hp with ⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩
-  obtain ⟨hr, hxr⟩ := hr
+  icases Hp with ⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩
   icases He with ⟨%o', Ho', -⟩
   ihave %hc := ghostVar_agree _ _ _ _ _ $$ Hc Ho
   subst hc
@@ -2462,8 +2865,8 @@ theorem pv_open3 (γ : AntNames) (i : SID) (r : Str) (pk : Option (w32 × Bool �
   imodintro
   iexists cl
   iframe Ho Hrd
-  isplitl [Hc Hcl HR Hsn Hx]
-  · iexists _, cl, _, sn, x; iframe; ipureintro; exact ⟨hr', hxr⟩
+  isplitl [Hc Hcl HR Hsn]
+  · iexists _, cl, _, sn; iframe; ipureintro; exact hr'
   iexists _; iframe; ipureintro
   intro e T li lt h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -2577,16 +2980,15 @@ theorem pvPart_seen (γ : AntNames) (i : SID) (m : w32) (e T li lt : Nat) :
     pvPart (GF := GF) γ i candidate m none ∗ pvRdA γ i e T li lt ⊢
       |==> (pvPart γ i candidate m none ∗ (seenA γ i e ∨ deadA γ i e)) := by
   unfold pvPart pvRdA seenA deadA
-  iintro ⟨⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩, #Hrd⟩
-  obtain ⟨hr, hxr⟩ := hr
+  iintro ⟨⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩, #Hrd⟩
   ihave %hl := ghost_map_lookup $$ HR Hrd
   have hle := hr.1 e _ hl
   ihave #Hlb := monoNatLbOwn_get _ _ _ $$ Hcl
   rcases c with _ | ⟨e', T', li', lt'⟩
   · have := (hr.2.1 rfl).1 e _ hl
     imodintro
-    isplitl [Hc Hcl HR Hsn Hx]
-    · iexists none, cl, R, sn, x; iframe; ipureintro; exact ⟨hr, hxr⟩
+    isplitl [Hc Hcl HR Hsn]
+    · iexists none, cl, R, sn; iframe; ipureintro; exact hr
     iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
   · obtain ⟨he', -, -, -, -⟩ := hr.2.2 e' T' li' lt' rfl
     by_cases hee : e = e'
@@ -2594,12 +2996,12 @@ theorem pvPart_seen (γ : AntNames) (i : SID) (m : w32) (e T li lt : Nat) :
       obtain ⟨hr', hsn⟩ := pvRel_seen hr rfl
       imod mono_nat_own_update (e + 1) hsn $$ Hsn with ⟨Hsn, #Hsl⟩
       imodintro
-      isplitl [Hc Hcl HR Hsn Hx]
-      · iexists _, cl, R, (e + 1), x; iframe; ipureintro; exact ⟨hr', hxr⟩
+      isplitl [Hc Hcl HR Hsn]
+      · iexists _, cl, R, (e + 1); iframe; ipureintro; exact hr'
       ileft; iexact Hsl
     · imodintro
-      isplitl [Hc Hcl HR Hsn Hx]
-      · iexists _, cl, R, sn, x; iframe; ipureintro; exact ⟨hr, hxr⟩
+      isplitl [Hc Hcl HR Hsn]
+      · iexists _, cl, R, sn; iframe; ipureintro; exact hr
       iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
 
 /-- (helper hu: S1) **A pre-vote sync's finish** (`roleSI`): the role reported `candidate`, the sync record out of its
@@ -2691,9 +3093,9 @@ theorem roleSI_pvClose (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = 
   imod ant_epAcc ac ac.γ rfl k i hik (⊤ \ ↑roleRN) (by unfold antN roleRN; solve_ndisj) $$ Hinv
     with ⟨%d, Hep, Hecl⟩
   -- (#68 H2b, helper hx: §12.8.d K10) the election's report takes the TimeoutNow token back (`false`)
-  imod pvPart_xfOff ac.γ i r m pk b $$ [Hxb Hpv] with ⟨Hxb, Hpv⟩
+  imod tnPart_xfOff ac.γ i r m p pk sy b $$ [Hxb Htn] with ⟨Hxb, Htn⟩
   · iframe
-  imod pv_close3 ac.γ i r m m pk o d (xfStA ac.γ i false) (xfQ_false ac.γ i m m pk) $$ [Hpo Hpv Hep Hxb]
+  imod pv_close3 ac.γ i r m m pk o d (xfStA ac.γ i false) $$ [Hpo Hpv Hep Hxb]
     with ⟨Hpo, Hpv, Hep, Hxb⟩
   · iframe
   imod Hecl $$ Hep with -
@@ -2888,9 +3290,7 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
       · imod tnPart_storeC γn i r m pk sy st _ h $$ HtP with ⟨HtP, Hpm⟩
         imodintro; iframe Hpv HtP Hpm; ileft; ipureintro; exact h
       · rw [hel.tn b]
-        imod tnPart_storeX γn i r m pk sy st _ b $$ [Hb Hpv HtP] with ⟨Hb, Hpv, HtP, Hpm⟩
-        · iframe
-        imod pvPart_xfOff γn i r m pk b $$ [Hb Hpv] with ⟨Hb, Hpv⟩
+        imod tnPart_storeX γn i r m pk sy st _ b $$ [Hb HtP] with ⟨Hb, HtP, Hpm⟩
         · iframe
         imodintro; iframe Hpv HtP Hpm; iright; iexact Hb
     imod Htb with ⟨Htb, Hpv, HtP, Hpm⟩
@@ -2898,11 +3298,11 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
     ihave Hc3 : (|==> (pvStA γn i none ∗ pvPart γn i r st pk ∗ epN γn i d ∗ (⌜st = stCandidate⌝ ∨ xfStA γn i false)))
       $$ [Hpo Hpv Hep Htb]
     · icases Htb with (%h | Hb)
-      · imod pv_close3 γn i r m st pk o d iprop(True) (xfQ_pure γn i m st pk (fun _ hx => by subst h; exact xRel_cand hx))
+      · imod pv_close3 γn i r m st pk o d iprop(True)
           $$ [Hpo Hpv Hep] with ⟨Hpo, Hpv, Hep, -⟩
         · iframe
         imodintro; iframe; ileft; ipureintro; exact h
-      · imod pv_close3 γn i r m st pk o d (xfStA γn i false) (xfQ_false γn i m st pk) $$ [Hpo Hpv Hep Hb]
+      · imod pv_close3 γn i r m st pk o d (xfStA γn i false) $$ [Hpo Hpv Hep Hb]
           with ⟨Hpo, Hpv, Hep, Hb⟩
         · iframe
         imodintro; iframe
@@ -3027,7 +3427,7 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
     · iframe Hinv Hcr Hdi Hg Hsv
     imod pv_open3 γn i r pk o d s hd $$ [Hpo Hpv Hep] with ⟨%e, Hpo, Hpv, Hep, #Hrd⟩
     · iframe
-    ihave Htn := tnPart_mono γn i r r _ stCandidate p p pk pk sy sy (fun _ _ _ _ h => tnRel_cand h) $$ Htn
+    ihave Htn := tnPart_mono γn i r r _ stCandidate p p pk pk sy sy (fun _ _ _ _ h => tnRel_cand h) (fun _ _ _ _ _ h => xvRel_cand h) $$ Htn
     imod Hecl $$ Hep with -
     imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hpv Htn] with -
     · unfold roleSI
@@ -3057,8 +3457,9 @@ theorem antV_roleOther (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64) (old role : Str) (hrole : role = follower ∨ role = candidate)
     (K K' : IProp GF)
     (hset : ∀ a : Str, K ∗ roleG γr i a ∗ roleQ γr i old ⊢ |={⊤}=> K' ∗ roleG γr i role ∗ roleQ γr i role)
-    (Q : Nat → IProp GF) (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role))) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗
+    (Q : Nat → IProp GF) (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)))
+    (γo : GName) (γd : RoleD) (rc : RCtx GF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI ac.γ ac.γg γr γo γd rc i) ∗
       roleQ γr i old ∗ K ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ roleQ γr i role -∗ K' ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) (evRoleV role) r Q := by
   have hnl : role ≠ leader := by
@@ -3098,12 +3499,33 @@ theorem antV_roleOther (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     · ipureintro; exact hann
     iapply tokSet_sub ac.γ _ _ (viewToks_sub i v (roleV v role) hnl rfl)
     iexact Hvt
-  iintro ⟨#Hinv, #Hg, #Hrd, Hold, HK, Hk⟩
-  iapply antV_reportKeep ac hs hL hE' γa γr k i hik hk (evRoleV role) (fun v => roleV v role)
+  iintro ⟨#Hinv, #Hg, #Hrd, #Hsi, Hold, HK, Hk⟩
+  iapply antV_reportKeepX ac hs hL hE' γa γr k i hik hk (evRoleV role) (fun v => roleV v role)
     (by show go!"role" ≠ go!"boot"; decide) _ iprop(roleQ γr i role ∗ K') hC r hfit Q
   iframe Hinv Hg Hold HK Hrd
-  iintro %r' HR ⟨Hro, HK⟩
-  iapply Hk $$ HR Hro HK
+  -- (#68 H2b, helper ib: §12.8.f M-4, M-7) the mirror moves with the view: a follower's clears `xfer` (the role reported
+  -- `follower`, so the token is `false`, XQ), a candidate's merges `tnIn` into it
+  iintro %r' %v Hb Hxv ⟨Hro, HK⟩
+  rcases hrole with rfl | rfl
+  · imod roleSI_xmClearR ac.γ ac.γg γr γo γd rc i ⊤ (fun _ _ => CoPset.mem_full) v.xfer v.tnIn (1 : Qp).half.half follower
+      (by unfold follower candidate; decide) $$ [Hro Hxv] with ⟨Hro, Hxv⟩
+    · unfold roleQ; iframe Hsi Hro Hxv
+    ihave Hro : roleQ γr i follower $$ [Hro]
+    · unfold roleQ; iexact Hro
+    iapply Hk $$ %r' [Hb Hxv] Hro HK
+    iapply Hb
+    have e : ((roleV v follower).xfer, (roleV v follower).tnIn) = (false, v.tnIn) := by
+      simp only [roleV, if_true, Prod.mk.injEq, _root_.true_and]
+      rw [if_neg (by unfold follower candidate; decide)]
+    rw [e]; iexact Hxv
+  · imod roleSI_xmMerge ac.γ ac.γg γr γo γd rc i ⊤ (fun _ _ => CoPset.mem_full) v.xfer v.tnIn $$ [Hxv] with Hxv
+    · iframe Hsi Hxv
+    iapply Hk $$ %r' [Hb Hxv] Hro HK
+    iapply Hb
+    have e : ((roleV v candidate).xfer, (roleV v candidate).tnIn) = (v.xfer || v.tnIn, false) := by
+      simp only [roleV, if_true, Prod.mk.injEq, _root_.and_true]
+      rw [if_neg (by unfold follower candidate; decide)]
+    rw [e]; iexact Hxv
 
 /-! ## A write's role (helper rl)
 

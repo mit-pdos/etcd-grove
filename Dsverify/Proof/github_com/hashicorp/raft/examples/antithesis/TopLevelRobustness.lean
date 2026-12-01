@@ -12,11 +12,10 @@ start's heap), and each machine's program from its share (converted to its own h
 `antithesis`'s first-run boot, the deployment's literal, the entry point's spec over the antithesis `Link`);
 a malformed one by the same bridge at no address, every machine returning after its check.
 
-**One hypothesis remains**, `antSrvLaws.law` (`Deploy.lean`): the tracer's caller laws, which helpers rw and rf
-are proving (`notes/hraft-antithesis-h2-refinement.md` §9, "Helper tp"). `hraft_antithesis_robust_nocrash_of`
-is the composition; the theorem `hraft_antithesis_robust_nocrash` is `hraft_antithesis_robust_nocrash_of`
-applied to the law's proof, once it lands. (helper lw) `hraft_antithesis_robust_nocrash_of'` takes only the
-open laws (`antOpenLaws`, `SrvLawsLinked.lean`).
+`hraft_antithesis_robust_nocrash_of` is the composition over `antSrvLaws.law` (`Deploy.lean`: the tracer's caller
+laws); the theorem `hraft_antithesis_robust_nocrash` applies it to the laws' proof, `SrvLawsLinked.lean`'s
+`antSrvLaws_holds` (#68 H2b, helper ib, 2026-12-01: the last open law, `XferH`, proved; `notes/
+hraft-antithesis-h2-refinement.md` §12.8).
 -/
 module
 
@@ -363,13 +362,13 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
 
 #print axioms hraft_antithesis_robust_nocrash_of
 
-/-- (helper lw) **The theorem over the open laws only** (`SrvLawsLinked.lean`'s `antOpenLaws`: `LeadAcc`, the
-vote/pre-vote/TimeoutNow send hypotheses, `aeLaw`, `rxLaws`, `applyLaw`, `bootLaw`, the store laws): every other
-law of `antSrvLaws.law` is proved (`antSrvLaws_of`). -/
-theorem hraft_antithesis_robust_nocrash_of' (HO : antOpenLaws) : hraft_antithesis_robust_nocrash.spec :=
-  hraft_antithesis_robust_nocrash_of (antSrvLaws_of HO)
+/-- (#68 H2b, helper ib, 2026-12-01) **The top-level theorem**, with no hypothesis: `hraft_antithesis_robust_nocrash_of`
+at the tracer's caller laws, all proved (`SrvLawsLinked.lean`'s `antSrvLaws_holds`; until helper ib the theorem
+`hraft_antithesis_robust_nocrash_of'` took the laws not yet proved, `antOpenLaws`, the last of them `XferH`). -/
+theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec :=
+  hraft_antithesis_robust_nocrash_of antSrvLaws_holds
 
-#print axioms hraft_antithesis_robust_nocrash_of'
+#print axioms hraft_antithesis_robust_nocrash
 
 end nocrash
 

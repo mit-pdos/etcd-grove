@@ -720,6 +720,13 @@ structure AntNames where
   the role invariant's half, and raft's response law's continuation the other while `some` (the role invariant holds
   both at `none`). -/
   xo : SID → GName
+  /-- (#68 H2b, helper ib: §12.8.f XV) node `i`'s mirror of its view's `(xfer, tnIn)` (`ghostVar`, `Bool × Bool`): one half
+  in the report state (`antRV`, at the view's), the other the role invariant's (`roleSI`'s `tnPart`, with XV). -/
+  xm : SID → GName
+  /-- (helper ib: §12.8.h) node `i`'s received TimeoutNow (`ghostVar`, `Option SpscNames`: the channel whose receive was
+  reported, its flight not yet ended): the role invariant's half, and the reply's obligation the other while `some`
+  (the role invariant holds both at `none`). -/
+  rd : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:
@@ -888,6 +895,11 @@ def pvRdA (γ : AntNames) (i : SID) (e T li lt : Nat) : IProp GF := e ↪[γ.prd
 def xfStA (γ : AntNames) (i : SID) (b : Bool) : IProp GF := ghostVar (γ.xf i) (1 : Qp).half b
 
 instance xfStA_timeless γ i b : Timeless (xfStA (GF := GF) γ i b) := by unfold xfStA; infer_instance
+
+/-- (#68 H2b, helper ib: §12.8.f XV) **Half of node `i`'s mirror of its view's `(xfer, tnIn)`** (`AntNames.xm`). -/
+def xvH (γ : AntNames) (i : SID) (b : Bool × Bool) : IProp GF := ghostVar (γ.xm i) (1 : Qp).half b
+
+instance xvH_timeless γ i b : Timeless (xvH (GF := GF) γ i b) := by unfold xvH; infer_instance
 
 /-- (helper hu) **Raft's half of node `i`'s live epoch** (raft's `pvSt`). -/
 def pvStA (γ : AntNames) (i : SID) (o : Option (Nat × Nat × Nat × Nat)) : IProp GF := ghostVar (γ.pv i) (1 : Qp).half o

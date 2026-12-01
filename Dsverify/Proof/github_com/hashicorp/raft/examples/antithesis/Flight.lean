@@ -464,27 +464,28 @@ theorem ant_tnGrant (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : 
     have := (hM.2.1.2.2.1 (by omega) (Or.inr hsy)).1 rfl
     rw [this]; exact roleNameV_stCandidate'
   -- (G1) nothing answered unsent (raft's half lent), then raft's half parked
-  ihave ⟨Hb, Hpv, %a, %fs, %fo, Ha, Hfs, Hfo, Hxo, %hrel⟩ := tnPart_noXo γ i r stCandidate none pk sy b $$ [Hb Hpv Htn]
-  · iframe
-  imod pvPart_xfOn γ i r pk b hpk $$ [Hb Hpv] with ⟨Hb, Hpv⟩
+  ihave ⟨Hb, %a, %fs, %fo, Ha, Hfs, Hfo, Hxo, Hxv, %hrel⟩ := tnPart_noXo γ i r stCandidate none pk sy b $$ [Hb Htn]
   · iframe
   unfold taH
   icombine Ha Hta gives %ha
   obtain ⟨-, ha⟩ := ha
   subst ha
+  -- (#68 H2b, helper ib: §12.8.f K1, M-2) the token granted, with XQ and XV's answered disjunct
+  imod xvP_on γ i _ b k r pk rfl hr hpk $$ [Hb Hxv] with ⟨Hb, Hxv⟩
+  · iframe
   imod ghostVar_update_halves (some (false, k)) (γ.ta i) _ _ $$ Ha Hta with ⟨Ha, Hta⟩
   unfold xoB
   icases Hxo with ⟨Hx1, (%hx | Hx2)⟩
   · exact absurd rfl hx
   imod ghostVar_update_halves (some k) (γ.xo i) _ _ $$ Hx1 Hx2 with ⟨Hx1, Hx2⟩
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hb] with -
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hb Hxv] with -
   · unfold roleSI
     iexists r, opn, pin, pk, lt, kc, M, stCandidate, none, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-    isplitl [Ha Hfs Hfo Hx1 Hb]
+    isplitl [Ha Hfs Hfo Hx1 Hb Hxv]
     · unfold tnPart xoB xoR taH
       iexists some (false, k), fs, fo, some k
-      iframe Ha Hfs Hfo Hx1 Hb
+      iframe Ha Hfs Hfo Hx1 Hb Hxv
       isplitr; · ileft; ipureintro; simp
       ipureintro; exact tnRel_grant k hrel rfl hr hsy hpk
     ipureintro; exact hM
@@ -513,7 +514,7 @@ theorem ant_tnSendX (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : 
   icases HS with ⟨%r, %opn, %pin, %pk, %lt, %kc, %M, %mm, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
     Hpv, Htn, %hM⟩
   unfold tnPart xoB taH
-  icases Htn with ⟨%a, %fs, %fo, %xo, Ha, Hfs, Hfo, ⟨Hx1, Hxo⟩, Hb, %hrel⟩
+  icases Htn with ⟨%a, %fs, %fo, %xo, Ha, Hfs, Hfo, ⟨Hx1, Hxo⟩, Hb, Hxv, %hrel⟩
   icombine Hx1 Hk gives %hx
   obtain ⟨-, hx⟩ := hx
   subst hx
@@ -525,32 +526,34 @@ theorem ant_tnSendX (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : 
   by_cases hs : a = some (false, k)
   · subst hs
     imod ghostVar_update_halves (some (true, k)) (γ.ta i) _ _ $$ Ha Hta with ⟨Ha, Hta⟩
-    imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hk] with -
+    -- (#68 H2b, helper ib) the token's part: the answer moved within its channel
+    ihave Hxv := xvP_mono γ i (some (false, k)) (some (true, k)) r r mm mm pk pk
+      (fun _ _ _ _ h => xvRel_a h (by simp) (fun b k' e => by
+        simp only [Option.some.injEq, Prod.mk.injEq] at e; exact ⟨true, by rw [e.2]⟩)) $$ Hxv
+    imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hk Hxv] with -
     · unfold roleSI
       iexists r, opn, pin, pk, lt, kc, M, mm, p, pt, sy
       iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-      isplitl [Ha Hfs Hfo Hx1 Hk]
+      isplitl [Ha Hfs Hfo Hx1 Hk Hxv]
       · unfold tnPart xoB xoR taH
         iexists some (true, k), fs, fo, none
-        iframe Ha Hfs Hfo Hx1
+        iframe Ha Hfs Hfo Hx1 Hxv
         isplitl [Hk]; · iright; iexact Hk
-        isplitr; · itrivial
         ipureintro; exact tnRel_sent k hrel
       ipureintro; exact hM
     imodintro
     iframe Hb
     simp only [sentOf, ite_true]
     iexact Hta
-  · imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hk] with -
+  · imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hk Hxv] with -
     · unfold roleSI
       iexists r, opn, pin, pk, lt, kc, M, mm, p, pt, sy
       iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
-      isplitl [Ha Hfs Hfo Hx1 Hk]
+      isplitl [Ha Hfs Hfo Hx1 Hk Hxv]
       · unfold tnPart xoB xoR taH
         iexists a, fs, fo, none
-        iframe Ha Hfs Hfo Hx1
+        iframe Ha Hfs Hfo Hx1 Hxv
         isplitl [Hk]; · iright; iexact Hk
-        isplitr; · itrivial
         ipureintro
         refine tnRel_sentEnded hrel (fun k' hk' => ?_)
         have := hrel.ax k' hk'

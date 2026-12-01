@@ -582,13 +582,18 @@ def trX (γ : AntNames) (i : SID) : IProp GF :=
 
 /-- (#68 H2b, helper hu: §12.6.2) **The epoch names at the draw, but the node part's quarter**: raft's half of the live
 epoch and the role invariant's quarter (at `none`), the closed and seen counters at `0`, no record. -/
-def epX (γ : AntNames) (i : SID) : IProp GF :=
+def epXR (γ : AntNames) (i : SID) : IProp GF :=
   iprop(ghostVar (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat)) ∗
     ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
     monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) (γ.prd i) 1 ∅ ∗
     monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) 1 false ∗
     ghostVar (γ.ta i) (1 : Qp).half (none : Option (Bool × SpscNames)) ∗ ghostVar (γ.fls i) 1 (0 : Nat) ∗
-    ghostVar (γ.flo i) 1 (0 : Nat) ∗ ghostVar (γ.xo i) 1 (none : Option SpscNames))
+    ghostVar (γ.flo i) 1 (0 : Nat) ∗ ghostVar (γ.xo i) 1 (none : Option SpscNames) ∗
+    ghostVar (γ.xm i) (1 : Qp).half (false, false) ∗ ghostVar (γ.rd i) 1 (none : Option SpscNames))
+
+/-- (helper ib: §12.8.f XV) The epoch names with the report state's half of the mirror (`xvH`, at the boot view's). -/
+def epX (γ : AntNames) (i : SID) : IProp GF :=
+  iprop(epXR γ i ∗ ghostVar (γ.xm i) (1 : Qp).half (false, false))
 
 /-- (helper he) The slot's extra names at the draw: the flight token whole at `none`, no report. -/
 def slX0 (γ : AntNames) (i : SID) : IProp GF :=
