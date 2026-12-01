@@ -198,10 +198,11 @@ theorem bootOpen {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
 /-- (hraft_robust R5) **Ending the boot**: the pin discarded at `none` (`bootOver`), `srvDurInv` from the raw
 invariant. -/
 theorem bootEnd {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) :
-    imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
+    imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ □ rc.hk.net.tieC i rc.dur.ci ∗ srvDurInvRaw γ rc i ∗
+      bootV rc A lat ∗
       (match lat with | none => iprop(True) | some (m, _) => applLb rc (uint.nat m.Index')) ⊢
     |NC={E}=> srvDurInv γ rc i := by
-  iintro ⟨#HIL, #Htie, #Hi, Hv, Hla⟩ Hnc
+  iintro ⟨#HIL, #Htie, #HtieC, #Hi, Hv, Hla⟩ Hnc
   ihave Hi' := Hi
   unfold srvDurInvRaw
   imod (inv_nc_acc hE) $$ Hi' Hnc with ⟨Hnc, HX, Hcl⟩
@@ -377,13 +378,15 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
     (dp : Option DiscPend) (D : StableAbs) (g : w64) (kb : List w8) (v : w64)
     (hkb : kb = (go!"CurrentTerm" : List w8))
     (h : (D.ints.lookup kb).getD (W64 0) = v) (K : IProp GF) :
-    Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
-      (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc { D with ints := D.ints.insert kb v } g -∗ K) ⊢
+    Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
+      srvVP rc s tp dp ∗ stVS rc D g ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc { D with ints := D.ints.insert kb v } g -∗
+        ghostVar rc.dur.pw 1 (none : Option Pend) -∗ K) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ st, rc.ownS st ∗
       (rc.ownS { st with ints := st.ints.insert kb v } ∗ rc.hk.img.ar i (.setU kb (uint.nat v))
         ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.setU kb (uint.nat v)) ∗ K) := by
   subst hkb
-  iintro ⟨#HI, #HIL, #Hi, Hv, Hsv, Hst, HK⟩
+  iintro ⟨#HI, #HIL, #Ht, #Hi, Hv, Hsv, Hst, Hpw, HK⟩
   iapply ncfupd_bind
   isplitl [Hv]
   · iapply (bootOpen γ rc i (E := ⊤ \ ↑storeN) boot_dur_storeN A lat) $$ [Hv]
@@ -414,7 +417,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   icases Him with ⟨%m, Hq, %hm⟩
   have hu : X.s.term ≤ uint.nat v := by
     have := termDurOk_le _ _ _ Hp.2.2.2.1; unfold curTermD at this; rw [h] at this; exact this
-  imod (img_open γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) (img_masks rc.hk.img)) $$ [HIL Har]
+  imod (img_open1 γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) none (img_masks rc.hk.img)) $$ [HIL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgSet_upd γ _ (img_masks rc.hk.img).2 i X.s m mc (uint.nat v) m.sc hu) $$ [HI H1 Hq Hqc]
@@ -422,7 +425,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   · iframe #; iframe
   have hst : ImgStep (.w (.setU (go!"CurrentTerm" : List w8) (uint.nat v))) mc { m with ub := uint.nat v, sc := m.sc } := by
     rw [hmc]; exact imgStep_term m _
-  imod Hicl $$ %_ %hst Hqc with Hcli
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcli, Hpw⟩
   ihave Him : imgDur γ i D' $$ [Hq]
   · iunfold imgDur; iexists { m with ub := uint.nat v, sc := m.sc }; iframe; ipureintro
     refine ⟨?_, hm.2⟩
@@ -451,7 +454,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   rw [hA, hlat]
   imodintro
   iframe Hcli
-  iapply HK $$ Hv Hsv Hst
+  iapply HK $$ Hv Hsv Hst Hpw
 
 theorem dghostVar_halves' {A : Type} [Pos.Countable A] (γ' : GName) (a : A) :
     dghostVar (GF := GF) γ' (DFrac.own 1) a ⊢
@@ -685,6 +688,30 @@ theorem bootDpRes {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLate
   iframe #
   unfold latLb; iexact Hll
 
+/-- (#68 H2b, helper hc: N1) **A latest snapshot at the boot, so the hook `noSnap` is off**: the boot pin at a
+`lat ≠ none` against the snapshot store's `snapNone` (its latest is `none` under `noSnap`). For fix 2's `discLo`. -/
+theorem bootV_noSnap (A : LogAbs) (lat : SnapLatest) (hl : lat ≠ none) :
+    srvDurInvRaw γ rc i ∗ snapNone rc.ownSS rc.hk.noSnap ∗ bootV rc A lat ⊢
+      |NC={⊤}=> bootV rc A lat ∗ ⌜rc.hk.noSnap = false⌝ := by
+  iintro ⟨#Hi, #Hsn, Hv⟩ Hnc
+  imod (bootOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full) A lat) $$ [Hv] Hnc with ⟨Hnc, %X, %HX, Hc, Hs, Hcl⟩
+  · iframe #; iframe
+  iunfold durStores at Hs
+  icases Hs with ⟨HL, HS, HSS, Hlat⟩
+  ihave HSS : ▷ (rc.ownSS X.lat ∗ ⌜rc.hk.noSnap = true → X.lat = none⌝) $$ [HSS]
+  · inext; unfold snapNone; iapply Hsn $$ HSS
+  icases HSS with ⟨HSS, >%hlat⟩
+  imod Hcl $$ %X Hc [HL HS HSS Hlat] with Hv
+  · iunfold durStores; inext; iframe
+  iframe Hnc
+  imodintro
+  rw [← HX.1, ← HX.2]
+  iframe Hv
+  ipureintro
+  cases h : rc.hk.noSnap
+  · rfl
+  · rw [← HX.2] at hl; exact absurd (hlat h) hl
+
 /-- (hraft_robust dsc) **The log store's lower bound during the boot** (persistent `loLb`), with the boot
 state's log coupling at it (for fix 2's `discLo`). -/
 theorem bootLoLb {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) (s : SState)
@@ -749,7 +776,7 @@ theorem bootDiscard_win [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLat
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn', %mx', %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g ⟨d, rfl⟩ $$ [HW Hpw Hq Hsq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.discard d)) $$ Hpw

@@ -30,8 +30,9 @@ open github_com.hashicorp.raft.proto (RLog)
 /-- `t.Logs(x)`: a `*tracedLogs` over the store `x`, as a `raft.LogStore` (the caller's laws given). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Logs.spec : Prop :=
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (x : GoInterfaceOk) (own : LogAbs → IProp GF)
-    (Wl Ar Cl : LogOp → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ isLogStore x own Wl ∗ syncLaw tc ∗ logWriteLaw tc Wl Ar Cl ∗ logDelLaw tc Wl Ar Cl }}
+    (Wl Wi Aw Cw Ar Cl : LogOp → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ isLogStore x own Wi ∗ syncLaw tc ∗ logWriteLaw tc Wl Wi Aw Cw ∗ logDelLaw tc Wl Wi Aw Cw ∗
+      commitLaw Wi Wl Aw Ar Cl Cw }}
     (App (Val (t @!! go.GoType.PointerType Tracer.ty @!! go!"Logs")) (Val #(GoInterface.ok x)))
   {{ (s : Loc), RET #(interface.mkOk (go.GoType.PointerType tracedLogs.ty) #s); isTLogs s tc x own Wl Ar Cl }}
 

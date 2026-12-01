@@ -72,7 +72,7 @@ structure SrvT (GF : BundledGFunctors) [GooseExts] where
   roleR : SID → GoString → IProp GF
   flightR : SID → Loc → IProp GF
   /-- (helper rxd) per server, the tracer's null cell's token (`TracerCtx.cellR`) -/
-  cellR : SID → IProp GF
+  cellR : SID → Option SpscNames → IProp GF
   /-- (helper tp) what the start's laws' prover keeps of its choices, persistent (`srvLawsP`'s premise). -/
   ext : IProp GF := iprop(True)
   /-- (helper lw) per server, what the laws' prover allocates its per-raft-context state from (one-shot, in the
@@ -142,11 +142,11 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
       applyLaw (tcOf T j rc) (appH T.ac.γ (sidOf j)) ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
       stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      □ rc.hk.net.tie (sidOf j) rc.dur.pw)
+      □ rc.hk.net.tie (sidOf j) rc.dur.pw ∗ □ rc.hk.net.tieC (sidOf j) rc.dur.ci)
 
 instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by
   unfold rcLaws; infer_instance
@@ -203,7 +203,7 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     termCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).term ∗
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
     imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
-    T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ (T.flightR (sidOf j) null ∗ T.cellR (sidOf j)) ∗
+    T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ (T.flightR (sidOf j) null ∗ T.cellR (sidOf j) none) ∗
     T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j) ∗ appH T.ac.γ (sidOf j) 0)
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
@@ -245,7 +245,7 @@ protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
       srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote ∧
-      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ T.hk.noSnap = true⌝ ∗
+      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ (∀ k m γc, ⊢ (T.wa k).back m γc) ∧ T.hk.noSnap = true⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗

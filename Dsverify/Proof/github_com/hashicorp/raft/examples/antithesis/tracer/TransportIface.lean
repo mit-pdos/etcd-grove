@@ -106,9 +106,11 @@ theorem tt_isTransport
     inext; iintro %p %err ⟨#Hok, #He⟩; iapply HΦ; iright; iframe Hok; iexists _; iexact He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ #Hvj Hargs #Hrq #Hpv #Hown Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ #Hvj Hargs #Hrq #Hpv #Hown #Hled Hresp Htok HΦ
     ihave #Hown' : aeOwnP tc snd j T lci $$ []
-    · unfold aeOwnP; iexact Hown
+    · unfold aeOwnP
+      icases Hown with ⟨%h1, #H2, #H3⟩
+      iframe H2 H3 Hled; ipureintro; exact h1
     iapply wp_AppendEntries tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq snd T prev pt ents lci ss
       $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hpv $Hown' $Hresp]
     inext; iintro %err ⟨Hargs, Hr⟩

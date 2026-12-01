@@ -221,7 +221,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
   wp_start as ⟨Hcp, Hrole0, Hready, %Hcfg, #Hrlaw, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
-    #Hinv, #HIL, #Htie, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
+    #Hinv, #HIL, #Htie, #HtieC, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
@@ -436,8 +436,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
   · unfold winRes
     icases Hwr with ⟨HpwQ, -⟩
-    icombine Hpw HpwQ gives %Hag
-    cases Hag.2
+    iexfalso; iapply pwWin_none _ _ p' _ $$ [HpwQ Hpw]; iframe
   · cases Hvb.1
   iunfold stVq at HstQ
   icombine HstV HstQ gives %Hag
@@ -451,7 +450,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   iframe Hboot Hsv
   isplitl [HstV]
   · unfold stVS; iexact HstV
-  iintro Hboot Hsv HstV
+  isplitl [Hpw]
+  · iexact Hpw
+  iintro Hboot Hsv HstV Hpw
   wp_auto
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setCurrentTerm")]
   wp_call
@@ -918,8 +919,15 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
               have h1 := (hall _ _ hkL).2
               have h2 := (hall _ _ hkj).1
               exact ⟨h1, by omega⟩
+          -- (#68 H2b, helper hc: N1) a latest snapshot, so the hook `noSnap` is off
+          iapply wp_ncfupd _ _ rfl
+          iintro Hnc
+          imod (bootV_noSnap γ rc' i X.A (some (m, b)) (by simp)) $$ [$Hdi' $Hsnn $Hboot] Hnc with ⟨Hnc, Hboot, %hns⟩
+          iframe Hnc
+          imodintro
           ihave #Hdlo : (discLo rc' X.s (.discard d) (.del true (uint.nat r0) (uint.nat lv.Index')) : IProp GF) $$ []
           · simp only [discLo]
+            isplitl []; · ipureintro; exact hns
             rcases hcov with hf | ⟨hmx, hmn | hmn⟩
             · ileft; ipureintro; exact hf
             · iright; isplitl []; · ipureintro; exact hmx
@@ -1082,7 +1090,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   -- the boot is over: `srvDurInv`
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Htie $Hdi' $Hboot Hlb]
+  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Htie $HtieC $Hdi' $Hboot Hlb]
   · rcases X.lat with _ | ⟨m, b⟩
     · itrivial
     · iexact Hlb

@@ -81,7 +81,7 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   wa : SID → ChanAnn GF
   flightR : SID → Loc → IProp GF
   /-- (helper rxd) each server's tracer's null cell's token -/
-  cellR : SID → IProp GF
+  cellR : SID → Option SpscNames → IProp GF
   /-- each server's report state (the sink's `R`) and its role last reported (`roleMu`'s content) -/
   R : SID → Nat → IProp GF
   roleR : SID → GoString → IProp GF
@@ -94,10 +94,15 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   /-- (#68 H2b, helper fm) the wire carries nothing about a response channel (`ChanAnn.ch`: the kit's
   transport hands raft's requests on with it, `rpctransport.isTrans`) -/
   wa_ch : ∀ j m γc, ⊢ (wa j).ch m γc
+  /-- (#68 H2b, helper hc: F1) the wire's error answers give nothing back (`ChanAnn.back`: the kit's transport
+  hands a heartbeat to raft's handler with it, `rpctransport.isTrans`) -/
+  wa_back : ∀ j m γc, ⊢ (wa j).back m γc
   /-- (#68 H2b, helper rxa) the response channel's token (`NetHooks.chan`) and the tie of raft's pending-write
   name (`NetHooks.tie`) -/
   chan : SID → NetMsg → SpscNames → IProp GF
   tie : SID → GName → IProp GF
+  /-- (#68 H2b, helper he: FC2) the tie of raft's commit index ghost (`NetHooks.tieC`) -/
+  tieC : SID → GName → IProp GF
 
 /-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`. -/
 structure AntNm where
@@ -115,9 +120,9 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 election hooks `ch.elect`, and the image hooks of `ant_imgLaw` (`antAr`, `antCl`, under
 the report protocol's namespace). -/
 abbrev antHooks (γ : AntNames) (γa : SID → GName) (ch : LawCh GF) : RaftHooks GF :=
-  { tracerHooks γ ch.req ch.flight ch.done ch.chan ch.tie with
+  { tracerHooks γ ch.req ch.flight ch.done ch.chan ch.tie ch.tieC with
     elect := ch.elect
-    img := { N := antN, ar := antAr γa, cl := antCl γa, N_disj := by unfold antN; solve_ndisj } }
+    img := { N := antN, ar := antAr γa, cl := antCl γa, wb := antWb γ, N_disj := by unfold antN; solve_ndisj } }
 
 /-- The report protocol's context of the run (`antCtxOf` at the deployment's checker configuration). -/
 abbrev antAC (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF) (h : N.γg.cfgFixed = true) :
@@ -137,8 +142,9 @@ role `follower` reported, no request in flight, (helper lw) and the per-raft-con
 fa) its half of the FSM position at `0` (the other half is the traced FSM's, `srvPiece`). -/
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
-      monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 -∗
-    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
+      monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 ∗
+      dghostVar (N.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH N.γ i none ∗ frH N.γ i ∗ trX N.γ i -∗
+    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i none) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
       ch.elect.ready i)
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/
@@ -266,7 +272,7 @@ theorem ant_srvArm (T : SrvT GF) (γa : SID → GName) (D : hraft_ant.Deployment
   icases HX with ⟨%X, HX⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk T.ac γa hlk X).1 $$ HX
   unfold lkC
-  icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm⟩
+  icases Hl with ⟨%M, Hq, %hM, Harm⟩
   ihave ⟨Hqi, Hqcl⟩ := sids_acc T.ac.ids hnd (sidOf (W64 (j : Int))) hi
     (fun i => imgQ (GF := GF) T.ac.γg i (M i)) $$ Hq
   imod (raft_arm_at_img T.γ (sidOf (W64 (j : Int))) (E := ⊤ \ ↑antN) (by unfold gprotN antN; solve_ndisj)
@@ -285,11 +291,9 @@ theorem ant_srvArm (T : SrvT GF) (γa : SID → GName) (D : hraft_ant.Deployment
     iframe Hcoll Htok Hcp Hall Hlb Hnodes
     try (isplitr; · ipureintro; exact hp)
     unfold lkC
-    isplitl [Hq]
-    · iexists M
-      isplitl [Hq]; · iexact Hq
-      ipureintro; exact hM
-    iexact Harm
+    iexists M
+    iframe Hq Harm
+    ipureintro; exact hM
   imodintro
   unfold armedRes
   iframe H1 Hctok H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
@@ -302,11 +306,11 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
   iintro ⟨Hpkg, Hini⟩
   unfold antSrvPkg
-  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap⟩
+  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap, Htie, Hcel, Hfr, Htx⟩
   ihave ⟨Hap1, Hap2⟩ := (ghostVar_split_half (N.γ.app (sidOf (W64 (j : Int)))) 1 (0 : Nat)).1 $$ Hap
   unfold chInit
-  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1]
-  · iframe Hv Hs Ha Hbt; unfold appH; iexact Hap1
+  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1 Htie Hcel Hfr Htx]
+  · iframe Hv Hs Ha Hbt Htie Hcel Hfr Htx; unfold appH; iexact Hap1
   ihave Hap2 : appH N.γ (sidOf (W64 (j : Int))) 0 $$ [Hap2]
   · unfold appH; iexact Hap2
   unfold srvPiece
@@ -317,12 +321,12 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
 report protocol's invariant) and the tracer's caller laws (`antRcLaws`). Generic in `T`, as `ant_srvArm`. -/
 theorem ant_srvLaws (T : SrvT GF) (γa : SID → GName) (hids : T.γ.srvs = T.ac.ids)
     (hlk : T.ac.lk = lkC T.ac.γ T.ac.γg T.ac.ids γa) (hN : T.hk.img.N = antN) (har : T.hk.img.ar = antAr γa)
-    (hcl : T.hk.img.cl = antCl γa) (k : Nat) (j : w64) (hik : T.ac.ids[k]? = some (sidOf j)) :
+    (hcl : T.hk.img.cl = antCl γa) (hwb : T.hk.img.wb = antWb T.ac.γ) (k : Nat) (j : w64) (hik : T.ac.ids[k]? = some (sidOf j)) :
     antInv T.ac ∗ gprot.Inv T.γ ∗ antRcLaws T j ⊢ srvLaws T j := by
   iintro ⟨#Hai, #HI, #Hrc⟩
   iapply srvLaws_split
   isplitl []
-  · iapply (ant_imgLaw T.ac γa hlk hids sim_madeH sim_sync T.hk hN har hcl
+  · iapply (ant_imgLaw T.ac γa hlk hids sim_madeH sim_sync T.hk hN har hcl hwb
       tracer.noSnapsOwn (fun lat => by unfold tracer.noSnapsOwn; iintro %hl; ipureintro; exact hl) k
       (sidOf j) hik)
     iframe Hai HI
@@ -555,7 +559,7 @@ theorem ant_srvLawsP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N
         (W64 ((j : Nat) : Int))) := (hrc Lexts Lheap Lgs Lthr Lcr j hj.1 hj.2).trans .rfl
   iintro ⟨#Hai, #HI, #Hext⟩
   iapply (ant_srvLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) _ N.γa rfl (by with_unfolding_all rfl) rfl (by with_unfolding_all rfl)
-    (by with_unfolding_all rfl) (j - 1) (W64 (j : Int))
+    (by with_unfolding_all rfl) (by with_unfolding_all rfl) (j - 1) (W64 (j : Int))
     (by show N.γg.srvs[j - 1]? = _; rw [h.1]; exact sidsUpTo_get _ j hj))
   iframe Hai HI
   iapply h1
@@ -734,7 +738,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
       exact ⟨hss, ⟨rfl, hγ.1, hγ.2.1, hγ.2.2.1, hγ.2.2.2⟩, rfl, hcss,
         ant_srvArmP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ sh j hj,
         ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hrc j hj,
-        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig], ch.wa_ch, rfl⟩
+        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig], ch.wa_ch, ch.wa_back, rfl⟩
     iframe Hra Hrac
     isplitr
     · iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS)

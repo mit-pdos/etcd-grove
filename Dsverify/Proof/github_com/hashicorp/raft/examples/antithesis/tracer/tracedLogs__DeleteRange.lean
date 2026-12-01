@@ -47,7 +47,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   intro s tc x own Wl Ar Cl main mn mx tid
   wp_start as ⟨#Hts, %Hmx, Htok, #Hpeek, HW⟩
   iunfold isTLogs at Hts
-  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hlog, #Hsync, -, #Hlaw⟩
+  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hsync, %Wi, %Aw, %Cw, #Hlog, -, #Hlaw, #Hcm⟩
   ihave #Htr' := Htr
   iunfold isTracer at Htr'
   icases Htr' with ⟨%sk, %ch, %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
@@ -61,7 +61,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   wp_apply wp_raftOrNil t tc γa false $$ [$Htr $Hdf] as %r0 -
   iunfold logDelLaw at Hlaw
   ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %main %(decide (r0 = null)) %mn %mx HW
-  wp_apply wp_beforeWrite t tc γa _ P $$ [$Htr $Hsy] as HP
+  wp_apply wp_beforeWrite t tc γa _ P _ $$ [$Htr $Hsy $Hrep] as HP
   try wp_auto
   -- the store's first index
   wp_bind (App (Val #(methods _ _ _)) _)
@@ -120,22 +120,23 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
       cases h
   -- the report, which arms the delete; the delete; the report's end
   wp_apply wp_Begin sk tc.sc p (delEvV mn mx first c)
-      (fun r => iprop(Wl (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
-        (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r)))
-      $$ [$Hsink $Hp HP Hrep] as ⟨%r', Hheld, -, HW, HAr, HCl⟩
+      (fun r => iprop(Wi (.del main (uint.nat mn) (uint.nat mx)) ∗ Aw (.del main (uint.nat mn) (uint.nat mx)) ∗
+        (Cw (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r)))
+      $$ [$Hsink $Hp HP] as ⟨%r', Hheld, -, HW, HAr, HCl⟩
   · iintro %r
-    iapply Hrep $$ HP %first %c %r Hc
+    iapply HP $$ %first %c %r Hc
   try wp_auto
   wp_bind (App (App (Val #(methods _ _ _)) _) _)
-  iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cl (.del main (uint.nat mn) (uint.nat mx)) ∗
+  iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cw (.del main (uint.nat mn) (uint.nat mx)) ∗
       Φ #interface.nil))) $$ [Htok HW HAr HΦ]
   · iapply HDel $$ %main %mn %mx %_ %Hmx HW
     iintro HW
     iapply ncfupd_wand
     isplitl [HΦ HW HAr]
-    · iapply ncau_arm_del own (uint.nat mn) (uint.nat mx) (Ar (.del main (uint.nat mn) (uint.nat mx)))
-        (Cl (.del main (uint.nat mn) (uint.nat mx))) iprop(rtok tid -∗ Φ #interface.nil) $$ HAr
-      iapply HΦ $$ HW
+    · iunfold commitLaw at Hcm
+      ihave Hc := Hcm $$ %(LogOp.del main (uint.nat mn) (uint.nat mx))
+      iapply ncau_commit_del own (uint.nat mn) (uint.nat mx) (Wi (.del main (uint.nat mn) (uint.nat mx))) (Wl (.del main (uint.nat mn) (uint.nat mx))) (Aw (.del main (uint.nat mn) (uint.nat mx))) (Ar (.del main (uint.nat mn) (uint.nat mx)))
+        (Cl (.del main (uint.nat mn) (uint.nat mx))) (Cw (.del main (uint.nat mn) (uint.nat mx))) iprop(rtok tid -∗ Φ #interface.nil) $$ Hc HW HAr HΦ
     iintro H
     inext
     icases H with ⟨%A, Ho, Hc⟩
