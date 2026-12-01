@@ -2001,7 +2001,33 @@ Builds: the five targets at each commit (b2, b3, b5; `final` at the head); axiom
 `hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of'` unchanged (`propext, Classical.choice, Quot.sound,
 net.http.wp_initialize'`). `AntOpenAt` keeps `rxTn` and `xfer`.
 
+### Helper ia (2026-12-01): §12.8.f items 1-5 built, `TnRoleH` proved, `AntOpenAt.rxTn` deleted; three rows amended
+
+Branch `hraft-antithesis-h2b-ia/2026-12-01` (from hz's `61d7004894`, with hz's WIP patch applied and finished). §12.8.g
+has the amended rows (written with the build) and the row table over `TnRel`. Built (client-side only; no raft, tracer,
+Go, `Code/`, statement or trusted change):
+- (1) the answered TimeoutNow `tnA` tied to the slot (`taOf E o`, with its channel; `slotX`'s half, `roleSI`'s `tnPart`
+  the other; every slot step keeps it, the answer, the send and the flight's end move it), allocated at the draw (`epX`,
+  `antEpG`, `srvSlot_init`); raft's TimeoutNow half parked under `AntNames.xo` (§12.8.g row T-1/T-2);
+- (2) `TnRel` through every `roleSI` lemma (`tnPart_mono`, `tnRel_*`);
+- (3) the flushes: `ant_flushTa` (any flusher whose `P'` the role invariant gives), `roleSI_fsFlush` in `ant_syncGenE`
+  (`P' := flTok (γ.fls i)`), `roleSI_foFlush` in `ant_obsLaw` (`P' := ⌜k ≠ 1⌝ ∨ flTok (γ.flo i)`), the permits
+  (§12.8.g row T-6/T-7/T-8; the deployment's `due` hook carries the observer's);
+- (4) G2's consumer: the TimeoutNow's `chan` (`antChan … γd`) carries `synW2` (`chX`), from `ant_tnRxLaw`'s sync to
+  `ant_tnGrant`;
+- (5) `ant_tnRoleH` (`TnRoleH` from the slot and `roleSI`), used by `ant_tnRep` (which also ends `tnA`, `ant_endRepG`);
+  `AntOpenAt.rxTn` deleted. `AntOpenAt` keeps `xfer` only.
+
+Open: item 6 (XV's mirror, `XferH`, `AntOpenAt.xfer`), §12.8.f M-1..M-9, the mirror's `roleSI` half beside `xo` in
+`tnPart`. Builds: TopLevelRobustness (`b3`), then the five targets (`final`); axioms of `hraft_antithesis_robust_nocrash_of'`
+unchanged (`propext, Classical.choice, Quot.sound, net.http.wp_initialize'`).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper ia, 2026-12-01) §12.8.g: hz's items 1-5 built; `TnRoleH` proved (`ant_tnRoleH`), `AntOpenAt.rxTn` deleted.
+  Rows T-1/T-2 (the parked token keyed on `AntNames.xo`, not `tnA`: a reply can be reported before raft's send wand),
+  T-2 (`tnA` carries its channel), T-6/T-7/T-8 (flush permits, `fls`/`flo` at `0`/`1`/`2`) amended. Open: item 6, XV's
+  mirror and `XferH` (`AntOpenAt.xfer`), §12.8.f M-1..M-9.
 
 - (helper hz, 2026-12-01) §12.8.f: XV placed (a mirror of the view's `xfer`/`tnIn` in the report state and `roleSI`;
   K2, K9 amended, M-1..M-9); 12.8.c's T-4/T-9 (G1) and T-1/T-13 (G2) do not hold as designed. Built: G1 (raft hook class:
@@ -5335,6 +5361,37 @@ set step; the client's `Q := monoNatLbOwn (synN γd) 2`, carried by the TimeoutN
 **Sizes (whole)**: G1 0.1k, G2 0.25k, `tnA` + slot tie 0.3k, `roleSI` relations (TnR, XQ, XV, TI, `fl`) through its ~20
 lemmas 0.4k, `TnFl` and the observer's flush 0.3k, the mirror 0.6k, `ant_tnRep`/end 0.2k, `XferH` 0.1k: ~2.2-2.5k, over
 one helper's budget. Built by hz: see §8 "Helper hz".
+
+#### 12.8.g (helper ia, 2026-12-01): 12.8.f's items 1-5 built (`TnRoleH` proved, `AntOpenAt.rxTn` deleted); three rows amended
+
+Built over hz's §12.8.f (G1, G2's first half, the observer's flush step). Three rows of 12.8.c/f do not hold as written;
+the amendments (client-side only: no raft, tracer, Go or statement change):
+
+| # | row as written | what does not hold | amended (built) |
+|---|---|---|---|
+| T-1/T-2 (G1) | `TnR`: `tnA = some false → xfStA γ i true` held by `roleSI`, taken back at the send | the reply's report can come **before** raft's send wand: the tracer receives on the channel between raft's channel send and its call of the wand, reports receive and reply (b2) and ends the flight (`ant_endRep`: `tnA := none`, the entry closed at stage `ans`); keyed on `tnA`, raft's parked half is lost at the end and the wand cannot return it | the parked half is keyed on its own ghost, **`AntNames.xo : Option SpscNames`** (the answered, unsent TimeoutNow's channel): `roleSI`'s half, and the response law's continuation's half (`xoTk`) while `some k`; `xoR (some _) := xfStA γ i true` parked in `roleSI`. The wand's token gives `xo = some k` back, `xo := none`, raft's half out (`ant_tnSendX`), whether the flight is still open (`tnA := some (true, k)`) or already ended (`tnA` untouched) |
+| T-2 (the ended case) | `tnA : Option Bool` | after the end, the send of `k` must know the slot's `tnA` is not the answered `k` (to drop `xo`), and with `Bool` alone another open TimeoutNow answered at `false` is indistinguishable | `tnA` carries its channel: `taOf : … → Option (Bool × SpscNames)` (`some (false, k)` answered on `k`, `some (true, k)` sent); `TnRel.ax : tnA = some (false, k) → xo = some k`; at the send of `k` the slot's value is moved by `sentOf k` (`taOf_sent`) |
+| T-6/T-7/T-8 (`TnFl`) | a flush issues a token (`fls`/`flo` at `true`) that the report takes back | the flush (`flushArg`'s client part) cannot refute that the token is already out (`fs = true`) from what it holds: nothing ties a token to the window that took it | **permits**: `fls`/`flo : Nat` (`0` idle, `1` the window's permit out, `2` the flusher's token out, `flN`); the sync's read issues `fls`'s permit (`roleSI_peek`; `fs = 0` there: `TnRel.fw : fs ≠ 0 → pk ≠ none`), a store awaiting its observer (`k = 1`) issues `flo`'s, carried to the observer by the deployment's `due` hook (`antDueS … ∗ (⌜k ≠ 1⌝ ∨ flPm (γ.flo i))`); the flush turns the permit into the token (`roleSI_fsFlush`/`roleSI_foFlush`, at the slot's `tnA` not sent: `ant_flushTa` ends a sent one's flight first, S-7); the report or close takes it back (`roleSI_setSync`/`roleSI_close`, `roleSI_setObs`/`roleSI_obsDone`). An observer at `k ≠ 1` carries no token: its report keeps the role reported (`REq`, `sy ≥ 2` from `TnRel.rc`) |
+
+**`TnRel`** (`roleSI`'s `tnPart`, over `tnA` `a`, `fs`, `fo`, `xo`, the role reported `r`, mirror `m`, pending
+observation `p`, a sync in its window `pk`, the synced flag `sy`): `rc` `a ≠ none → r = candidate ∧ 2 ≤ sy`; `xm`
+`xo ≠ none → m = Candidate ∧ pk reads Candidate`; `ax`; `fw`; `fd` `fs = 2 → a = none ∨ pk reads Candidate`; `ow`
+`fo ≠ 0 → p = some (_, _, 1)`; `od` `fo = 2 → a = none ∨ m = Candidate`. Every row of 12.8.c/f holds over it:
+
+| # | step | `TnRel` | outcome |
+|---|---|---|---|
+| T-1 | `respLaw(.tn)` (`ant_tnGrant`) | `chX` gives `synW2` (`sy ≥ 2`), X3 `m = Candidate`, `p = none`: `REq` gives `r = candidate`; `xo = none` (raft lends its half: three halves otherwise, `tnPart_noXo`); `a := some (false, k)`, `xo := some k`, raft's half parked; `fd`/`od` by `PWin`, `fo = 0` (`p = none`) | A |
+| T-2 | the send (`ant_tnSendX`) | `xo = some k` (the token), `xo := none`, raft's half back; `a = some (false, k)` → `some (true, k)` (`tnRel_sent`), else kept (`tnRel_sentEnded`: `ax`) | A |
+| T-3 | the reply's report (`ant_tnRoleH`) | the record and the cell: the open entry is the TimeoutNow, not pending: `a ≠ none`, `rc`: `r = candidate` = the view's role (`roleG`/`roleQ`); the end `a := none` (`roleSI_taEnd`, `ant_endRepG`) | A |
+| T-4 | a sync's read | `xm`: the window reads `Candidate` while `xo ≠ none`; `fs := 1` (permit) | A |
+| T-6, T-6', T-6'' | the sync's flush | idle cell, pending or answered entry: `a ≠ some (true, _)`, `fs := 2` (`fd` from `ax`, `xm`); sent home: the producer's token out, the reply reported and the flight ended by the flusher, then at the idle cell; sent out: three halves | A |
+| T-7 | the sync's report or close | `fd`: `a = none` or the read is `Candidate`, so `rc` keeps; `fs := 0` | A |
+| T-8 | the observer (`k = 1`: permit → token, report; `k ≠ 1`: no token, `r` unchanged by `REq`) | `od`; `fo := 0` | A |
+| T-9 | `roleLaw` at a non-`Candidate` store while `xo ≠ none` | three halves of `xf` (`tnPart_storeX`) | R |
+| — | `roleLaw` (`k = 1`), due → ready (`k ≠ 1`), `pvOpen` | `flo`'s permit issued (`fo = 0` before: `ow`, `p = none`); `fo = 0` (`ow`); `m := Candidate` (`xm`, `od`) | A |
+
+Not built (item 6, a later helper): XV's mirror and `XferH` (M-1..M-9); `tnPart` is where the mirror's `roleSI` half goes
+(beside `xo`), `antRV` the other.
 
 ### 12.7 (helper hv, 2026-12-01): races S and S2 fixed in the tracer's Go; tests, the 60-run batch, Antithesis's `wrap.go`
 
