@@ -1624,8 +1624,26 @@ kits discharge every new hook trivially (`True`). Built on the VM: raft's `Link`
    in `isTracer`.
 3. `done`: `ha`'s persistent fragment (the `<pers>` in `tracerHooks` is then the identity).
 
+### Helper hf (2026-12-01): X1 stopped at the design; a binding gap S2 found and confirmed
+
+Branch `hraft-antithesis-h2b-hf/2026-12-01` (from the lead's `ca93bdecd3`). Task: raft's hook item X1 of §12.0 (the
+TimeoutNow token exclusive and two-state), then X2. **Stopped before building** (the brief's rule: a design that does
+not fit raft's code is written as a §12.3 amendment): §12.3.A. No Lean changed, no VM build run; X2 not started (gated
+on X1). Findings:
+- **S2** (binding/tracer, coordinator-E): B takes the node's own candidacy for a TimeoutNow received but not yet taken
+  by raft's main loop; when raft then answers it as leader and elects without pre-vote, the checker rejects. Confirmed:
+  `check/testdata/races/gen-s2.py` (REJECTED 55; control ACCEPTED 55), pinned by `races_test.go`'s
+  `TestRaceTimeoutNowAfterOwnCandidacy` (`go test -run TestRace` passes). The H2 statement is false on that run as
+  the program and binding stand. Candidate fix (a): `role candidate` never consumes `tn` (the reply does).
+- **X1 as approved does not fit**: `respLaw(.tn)` must return `tnSt i true` (raft elects on the flag it stored before
+  `Respond`), and the `true` cannot reach `runCandidate` through `mainOwnAt` alone (the handlers' uniform specs allow a
+  step-down from the state `timeoutNow` returns); design G (flag mirror `RNames.cft`, `mainOwnAtG` with the armed slot,
+  `mainOwnC` at the loop points, relational `processRPC`/`timeoutNow` posts), ~0.7-0.9k raft: §12.3.A.
+Packet: `/shared/tmp/zeldovich-proving-3/h2b/hf/PACKET.md` (the contracts design G would change, none changed).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hf, 2026-12-01) X1 stopped at the design (§12.3.A): S2, a binding gap (a TimeoutNow received before raft's own candidacy is credited to it; the later transfer election is REJECTED, `check/testdata/races/gen-s2.py`), makes the transfer's election and X1's client grant false as things stand: coordinator-E decides the fix (candidate: `role candidate` never consumes `tn`); then X1 by design G (`respLaw(.tn)` returns `tnSt true`, the flag's mirror, relational `processRPC`/`timeoutNow`, ~0.7-0.9k) and X2.
 - (helper hc, 2026-12-01) Raft's hook items F1, N1, FC1, FC2 of §12.0 built (`5782e4f7c7`, `a0d19cb5e7`, `7869b899fe`, `5ad94b60e6`; §8 "Helper hc"; kits `True`, axioms unchanged). Left for the client: `AntNames.tieC` set by the per-context step, and the reply's commit read under raft's bound (`replyStep`/obligations, `reportReply` passes `k` to `commitIndex`); `done` as `ha`'s persistent fragment.
 - (helper fg, 2026-11-30) `rx`: ff's fix built (`49554ffc40`, `flushSent`); the interface audit, (d), (b), (e), (f) left (§8 "Helper fg"; handed off).
 - (helper ff, 2026-11-30) `rx`: fe's fix built (`K` lent `cellR none`, `9ae89ed3b4`). Open: `flushArg`'s sent case can be taken twice per flight (gap and fix in "Helper ff": the sent case keeps `cellR (some γi)` until the producer's token is back), then (d), (b), (e), (f).
@@ -3914,6 +3932,83 @@ report is preceded by a `roleLaw` or is the election write itself); `ant_stXfer`
 | X-9 | a second TimeoutNow while `tnSt true` | `respLaw(.tn)` takes and returns it | A |
 | X-10 | the TimeoutNow during a candidate round that then times out (Go resets the flag) | `tnSt true` kept | A: the next round's election (pre-vote) window takes it to `false` (X-5) |
 | X-11 | S's interleaving without the fix | — | **not closable**: B makes the node a candidate while raft is a follower (12.0 S) |
+
+#### 12.3.A (helper hf, 2026-12-01): X1 does not fit; a binding gap S2 makes the transfer's election rejected
+
+Nothing built in Lean (X1 stopped at the design, as the brief asks; X2, gated on X1, not started). Two findings.
+
+**S2. The binding takes the node's own candidacy for a pending TimeoutNow (confirmed by a stream through the
+proved checker).** B's `Role` (`RaftBinding.tla` 215, `tn` 773-775) reads the first `role candidate` after `rpc.recv
+timeoutnow` as the TimeoutNow's (`n ∈ tn`: `TimeoutNow(n)`, and `n` leaves `tn`). The tracer's deliverer reports
+`rpc.recv` **before** it hands the RPC to raft (`tracer/transport.go` 72-78: `Emit(evRecv…)`, then `tt.consumer <-
+handed`), and raft's main loop may take other `select` cases first: `runFollower`'s heartbeat timer (its own
+`setState(Candidate)`: B makes that candidacy the transfer's), then a pre-vote, an election, `setState(Leader)`. When
+the main loop finally takes the TimeoutNow (as leader, or as a follower again), `timeoutNow`'s `setState(Candidate)` is
+reported with `n ∉ tn` (`BecomeCandidate`, `transfer` stays false), the reply leaves B unchanged (`n ∉ tn`, B 371), and
+`runCandidate`, reading the flag `true`, calls `electSelf` without pre-vote: B's `StartElection` needs
+`MayStartElection` (pre-vote on, `transfer` false, no pre-grant in the new term): **REJECTED**. Raft is right (hashicorp
+raft answers a late TimeoutNow so; the checker accepts it when the receive comes after the node leads: the control).
+`check/testdata/races/gen-s2.py` writes both streams; `races_test.go`'s `TestRaceTimeoutNowAfterOwnCandidacy` pins:
+
+| stream | verdict (`check.Check`, RaftBinding.cfg: 3 servers, pre-vote on) |
+|---|---|
+| `s2-timeoutnow-after-own-candidacy.ndjson` (55 events: raft1 leads term 2; raft1 → raft3 TimeoutNow, `rpc.recv` at raft3; raft3's heartbeat timeout (`role candidate`: B's `TimeoutNow`); pre-vote with raft2 (a candidate, no leader), election of term 3 (event 40, which B notes `T-transfer-election`), `role leader`, noop; then the TimeoutNow: `role candidate`, `rpc.reply`, `stable.set CurrentTerm 4`) | **REJECTED 55** |
+| `s2-control-received-as-leader.ndjson` (the same, the TimeoutNow sent and received only once raft3 leads) | ACCEPTED 55 (note `T-timeoutnow-to-leader` at 52, `T-transfer-election` at 55) |
+
+Every step is a scheduling choice (Go's `select` among ready cases, network delay); no crash. As the program and the
+binding stand, `hraft_antithesis_robust_nocrash`'s statement is false on this run (the collector panics at event 55):
+**coordinator-E**. Not evaluated, two candidate fixes: (a) the binding: `role candidate` never consumes `tn`
+(`BecomeCandidate` always; `tn` leaves only at the reply or `boot`), so the TimeoutNow's own reply makes the node a
+transfer candidate (B 371), and its election's write comes after that reply (`beforeWrite` flushes it, `electSelf`'s
+`setCurrentTerm`); with S's fix and X2 no role change sits between the answer and its report. The S streams and the
+560 differential fixtures must be re-run (TLC on the VM). (b) the tracer reports `rpc.recv timeoutnow` only once raft
+took the RPC: it then races with main's own answer and flush (main's `flushReply` may report the reply first): harder.
+**Effect on X1**: in S2's run the client's view at `respLaw(.tn)` has neither `xfer` nor `tnIn`, so it cannot grant
+`tnSt true`, and raft needs `true` there (below): the obligation is unprovable exactly where the statement is false.
+With fix (a), `tnIn` holds at every `respLaw(.tn)` (the receive's `tn` is left until its reply), so the client can
+grant `true` always (X-1, X-2 with `tnIn` alone).
+
+**X1 as approved does not fit raft's code; what fits (design G, not built).**
+1. `respLaw` at `.tn c` must return `tnSt i true`, not `∃ b', tnSt i b'`. `timeoutNow` stores the flag
+   (`candidateFromLeadershipTransfer`) before `Respond` (raft.go 2254-2256), and `runCandidate` reads it at its start
+   and elects without pre-vote when it is set (276): with `b' = false` nothing justifies that election's window
+   (`electWhy`'s TimeoutNow disjunct). (A TimeoutNow answered inside a candidate round is harmless with any `b'`: the
+   round's `defer` clears the flag before any read; but raft cannot tell the two apart at `Respond` without design G's
+   mirror, and the client must grant `true` in the other case anyway.)
+2. The `true` must reach `runCandidate`'s flag read. A conjunct `∃ b, tnSt i b` in `mainOwnAt` loses `b` at
+   `processRPC`'s post (and `runFollower`'s, `leaderLoop`'s, `runLeader`'s `mainOwn`); a relation `flag → b` inside
+   `mainOwnAt` (with a ghost mirror of the flag) is not preserved by the handlers: `appendEntries`, `requestVote`,
+   `installSnapshot` (and `leaderLoop`, `checkLeaderLease`, `dispatchLogs`) may step down (`b := false` by `roleLaw`)
+   from any `mainOwnAt`, including the one `timeoutNow` just returned with the flag set. Raft's code never does that (the
+   follower and leader loops exit at the role change; `runCandidate` steps down only before its `defer` clears the
+   flag), but the handlers' specs are uniform in the state, so no predicate of `mainOwnAt` alone can carry it. What does
+   (all raft-internal, kits `True`):
+   - `RNames.cft : GName` (allocated in `NewRaft`); `cftCell r γf := inv cftN (∃ F, ownBool flag 1 F ∗ ghostVar γf ½ F)`
+     (the flag's mirror; replaces the persistent `□ P` slot), `isRaft_cftCell` at `rc.names.cft`; `wp_cft_Load` with the
+     mirror half (the value agrees) and without it (any value: `appendEntries`, `electSelf`), `wp_cft_Store` with it.
+   - `mainOwnAt`'s `⌜True⌝` becomes `∃ b, rc.hk.elect.tnSt i b` (the ~20 sites that drop that slot with `-` name it and
+     frame it back), and `mainOwnAtG r γ rc i s st P` the same body with the slot `P` (`mainOwnAt = mainOwnAtG … (∃ b, …)`,
+     `mainOwnAtG_mono`), so the armed state is `mainOwnAtG s stCandidate (tnSt i true)`;
+   - the flag's mirror half `cftH rc F := ghostVar rc.names.cft ½ F` outside `mainOwnAt`, with
+     `mainOwnC s st := ∃ F, cftH rc F ∗ (⌜F = false⌝ ∗ mainOwnAt s st ∨ ⌜F = true ∧ st = stCandidate⌝ ∗ mainOwnAtG s st
+     (tnSt i true))`; `mainOwn := ∃ s st, mainOwnC s st ∗ …`; `runCandidate`'s, `runLeader`'s and `leaderLoop`'s
+     preconditions `mainOwnC` (at `stLeader`, `F = false`);
+   - `processRPC`: pre `mainOwnAt s st ∗ cftH rc F`, post `∃ s' st' F', cftH rc F' ∗ (⌜F' = F⌝ ∗ mainOwnAt s' st' ∨
+     ⌜F' = true ∧ st' = stCandidate⌝ ∗ mainOwnAtG s' st' (tnSt i true))` (with today's relational facts); `timeoutNow`:
+     pre `mainOwnAt s st ∗ cftH rc F`, post `cftH rc true ∗ mainOwnAtG s stCandidate (tnSt i true)`; the other handlers
+     unchanged (they never touch the mirror);
+   - `setState(st)`: takes `tnSt i b`, returns `tnSt i (if st = stCandidate then b else false)` (`roleLaw` at `st ≠
+     stCandidate` takes and returns it; 12 call sites); `electWhy`'s TimeoutNow disjunct `⌜b = true⌝` over the token the
+     `.term .elect` window lends (`winElect … := ∃ b, tnSt i b ∗ (⌜rc.pvd⌝ ∨ ⌜b = true⌝ ∨ pvQuorum …)`), `winPost` at
+     `.term .elect` returns `tnSt i false` (so `winElect`, `winPost`, `stWinB` lose persistence: `CrashLaws`' window
+     destructuring, `electSelf`, the antithesis' `ant_stElect`/`winRes_elect` follow, minimally);
+   - `runFollower`'s loop keeps `F = false` (a post with `F' = true` has `st' = stCandidate`: the loop exits);
+     `runCandidate` reads the flag with the mirror (`F = true` gives `tnSt i true` for `electSelf`'s window), and its
+     `defer` stores `false` (mirror `false`), so it returns `mainOwnC` with `F = false`.
+   Size: ~0.7-0.9k lines raft (cftCell/mirror 0.1k, slot and `mainOwnAtG` 0.15k, `setState` and its 12 sites 0.1k, the
+   loops and `processRPC`/`timeoutNow` 0.25-0.35k, windows/`electWhy`/`winPost` persistence 0.1-0.15k), ~0.05k client
+   (defaults, `ant_stElect`'s disjunct). Over 12.0's 0.3-0.6k, and only worth building once S2 is decided (with fix (a)
+   the client's `true` is provable; without it the obligation is false).
 
 ### 12.4 Summary and order
 

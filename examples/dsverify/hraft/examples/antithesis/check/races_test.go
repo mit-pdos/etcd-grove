@@ -36,3 +36,29 @@ func TestRaceSyncRoleBeforeTimeoutNowReply(t *testing.T) {
 		}
 	}
 }
+
+// The binding gap S2 (notes/hraft-antithesis-h2-refinement.md, 12.3.A), pinned: a TimeoutNow received
+// while raft's main loop has not yet taken it, the node becoming a candidate on its own first (the
+// binding takes that role report for the TimeoutNow) and leader, then taking the TimeoutNow and electing
+// without pre-vote: REJECTED at that election's term write (event 55). The control, the same run with the
+// TimeoutNow received only once the node leads, is ACCEPTED. The streams are testdata/races/gen-s2.py's.
+func TestRaceTimeoutNowAfterOwnCandidacy(t *testing.T) {
+	cfg := check.ConfigByName("RaftBinding.cfg")
+	for _, c := range []struct {
+		file string
+		kind check.Kind
+		k    int
+	}{
+		{"s2-timeoutnow-after-own-candidacy.ndjson", check.Rejected, 55},
+		{"s2-control-received-as-leader.ndjson", check.Accepted, 55},
+	} {
+		evs, err := ndjson.ReadFile(filepath.Join("testdata", "races", c.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := check.Check(cfg, evs)
+		if v.Kind != c.kind || v.K != c.k {
+			t.Errorf("%s: %v, want kind %v at %d", c.file, v, c.kind, c.k)
+		}
+	}
+}
