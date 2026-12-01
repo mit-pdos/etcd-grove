@@ -29,7 +29,7 @@ note() { echo "  [$((SECONDS - t0))s] $*"; }
 #      deletes since the challenge commit under the kit's Lean trees, Dsverify/{Spec,Proof,Code,
 #      GeneratedProof}/<the kit's Go module path> (a plain example's: its part, challenge.conf's
 #      `layout=`, in place of Dsverify; or, when challenge.conf has `owned_tree=` lines, the trees
-#      they name, etc/challenge-export.py's: the part's whole Spec/ and Proof/); nothing else (a change
+#      they name, etc/challenge-export.py's owned_trees: the proof_roots and the part's Code/ and GeneratedProof/ under the Go module path); nothing else (a change
 #      elsewhere is listed and left out).
 #      Refused: a change to a fixed file (the challenge's CLAUDE.md, "Do not edit") or to any module of
 #      the statement's import closure (the statement would then be about something else), with one

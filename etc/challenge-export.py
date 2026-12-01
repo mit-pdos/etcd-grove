@@ -130,13 +130,26 @@ def lean_root(c):
 
 def owned_trees(c):
     """The trees whose `.lean` files are the agent's (challenge.conf's `owned_tree=` lines, which
-    comparator-check.sh takes from the solution): the part's whole `Spec/` and `Proof/` (the system's
-    proofs and its libraries', each under its own package path: rabia's zerolog and gogo proofs are
-    `Rabia/Proof/github_com/{rs,gogo}/`, swiftpaxos's uuid and concurrent-map ones likewise), and its
-    `Code/` and `GeneratedProof/` under the system's Go module path. (Until 2026-12-01, rabia's export:
-    all four under the Go module path only, so a library's proofs could not be the agent's.)"""
+    comparator-check.sh takes from the solution): the `proof_roots` as paths, and the part's `Code/` and
+    `GeneratedProof/` under the system's Go module path. With the system's package path as its roots
+    (rabia, swiftpaxos: zeldovich-coordinator, #76 comment 7327869792) these are the part's four trees
+    under the Go module path, the comparator's default; the part's other trees (a library's proofs and
+    trust-boundary axioms under its own package path, `runtime/PkgInitDsv`) ship as the environment.
+    (2026-12-01, rabia's first export: the whole part's `Spec/` and `Proof/`.)"""
     r = c['root']
-    return [f'{r}/Spec', f'{r}/Proof', f'{r}/Code/{lean_root(c)}', f'{r}/GeneratedProof/{lean_root(c)}']
+    return [x.replace('.', '/') for x in c['proof_roots']] + [
+        f'{r}/Code/{lean_root(c)}', f'{r}/GeneratedProof/{lean_root(c)}']
+
+
+def part_env(c):
+    """The part's `Spec/` and `Proof/` outside the agent's trees (`owned_trees`), shipped as the
+    environment: CLAUDE.md's "Do not edit" names them (none when the roots are the whole part)."""
+    r = c['root']
+    own = owned_trees(c)
+    own_paths = [t + '/' for t in own]
+    return [f'{r}/{t}' for t in ('Spec', 'Proof') if f'{r}/{t}' not in own and any(
+        not os.path.join(dp, f)[len(ROOT) + 1:].startswith(tuple(own_paths))
+        for dp, _, fs in os.walk(os.path.join(ROOT, r, t)) for f in fs if f.endswith('.lean'))]
 
 
 def translation(m):
@@ -392,7 +405,11 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
         'GIVEN': '\n'.join(f'- `{f}`' for f in given) or '- none',
         'CHECKS': '\n'.join(f'  - `{x}`' for x in checks(c)),
         'CODE_CHANGES': code_changes, 'AXIOMS_DONE': axioms_done(c), 'SOURCE': head,
-        'PREMISES': c['premises']})
+        'PREMISES': c['premises'],
+        'PART_ENV': ''.join(f'- anything under `{t}/` but `{t}/{lean_root(c)}/` (the part\'s libraries\' '
+                            f'proofs, trust-boundary axioms and registrations: the environment);\n'
+                            for t in part_env(c)),
+        'OWNED': ', '.join(f'`{t}/`' for t in owned_trees(c))})
     open(os.path.join(dest, 'CLAUDE.md'), 'w').write(cm)
     # provenance (the lab's scripts name a run by its `example:`, a kit's by its `kit:`; `project:` is
     # where its prophecy patches go, etc/proph-patches/<project>/)

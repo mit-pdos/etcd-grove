@@ -39,6 +39,11 @@ challenge_done() {
     [ -n "$fixed" ] || { echo "FAIL no fixed files in the challenge's CLAUDE.md"; fail=1; }
     local env=(Net Robustness GooseLang examples/lib models Spec Proof etc lakefile.toml lake-manifest.json lean-toolchain
                ":(exclude)etc/dsv/$kit.py" ":(exclude)etc/proph-patches/$project")
+    # a plain example's part trees outside the agent's (CLAUDE.md: "- anything under `X/` but `Y/` ..."):
+    # environment too (etc/challenge-export.py's part_env: rabia's libraries under Rabia/Proof/)
+    local x y
+    while read -r x y; do [ -n "$x" ] && env+=("$x" ":(exclude)$y"); done < <(g show "$cc:CLAUDE.md" |
+        sed -n '/^## Do not edit/,/^## /p' | sed -n 's/^- anything under `\([^`]*\)\/` but `\([^`]*\)\/`.*/\1 \2/p')
     out=$(g diff --name-only "$cc" HEAD -- $fixed "${env[@]}"; g status --porcelain --untracked-files=no -- $fixed "${env[@]}")
     if [ -z "$out" ]; then echo "PASS the $(echo "$fixed" | wc -w) fixed files and the environment are the challenge's (${cc:0:9})"
     else echo "FAIL changed since the challenge (fixed files or the environment):"; echo "$out" | sort -u | head -15 | sed 's/^/  /'; fail=1; fi
