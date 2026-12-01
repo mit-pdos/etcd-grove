@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates the kit's net/rpc codec (models/net/rpc/rpcgen.py over rpc.toml).
+# Regenerates the driver's net/rpc codec (models/net/rpc/rpcgen.py over rpc.toml).
 set -e
 cd "$(dirname "$0")"
 R=$(git rev-parse --show-toplevel)
