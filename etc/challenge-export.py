@@ -139,56 +139,13 @@ def other_examples(c):
     return exs, {e['name']: kg.plain_parts()[e['name']] for e in exs if e['kind'] == 'part'}
 
 
-DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*'
-                  r'(axiom|theorem|lemma)\s+([^\s:({\[]+)')
-SCOPE = re.compile(r'^(?:noncomputable\s+|@\[[^\]]*\]\s*|public\s+)*(namespace|section|end)\b\s*([\w.«»\'!?]*)')
-
-
-def decls(m):
-    """(kind, full name) of each `axiom`/`theorem`/`lemma` of module `m`, its namespaces resolved (`_root_.`
-    honoured), read off the source text."""
-    f = os.path.join(ROOT, mod_path(m))
-    if not os.path.exists(f):
-        return []
-    out, stack = [], []
-    for line in kg.COMMENT.sub('', open(f, errors='replace').read()).splitlines():
-        sm = SCOPE.match(line)
-        if sm:
-            kind, name = sm.groups()
-            if kind == 'end':
-                if stack:
-                    stack.pop()
-            else:
-                stack.append(name if kind == 'namespace' else '')
-            continue
-        dm = DECL.match(line)
-        if dm:
-            n = dm.group(2)
-            full = n[len('_root_.'):] if n.startswith('_root_.') else \
-                '.'.join(x for x in stack + [n] if x)
-            out.append((dm.group(1), full))
-    return out
+decls = kg.decls  # (kind, full name) of each axiom/theorem/lemma of a module, off its source text
 
 
 def axiom_modules(c, imports):
     """Each allowlisted axiom's declaring module (repository modules only; an axiom of a dependency,
     Perennial's, is always there). Exits if one is not found."""
-    want = {a['name'] for a in c['allowed_axioms']}
-    if not want:
-        return {}
-    shorts = {w.rsplit('.', 1)[-1] for w in want}
-    found = {}
-    for m in imports:
-        f = os.path.join(ROOT, mod_path(m))
-        if not os.path.exists(f):
-            continue
-        t = open(f, errors='replace').read()
-        if 'axiom' not in t or not any(x in t for x in shorts):
-            continue
-        for kind, full in decls(m):
-            if kind == 'axiom' and full in want:
-                found[full] = m
-    missing = sorted(want - set(found))
+    found, missing = kg.axiom_modules([a['name'] for a in c['allowed_axioms']], imports)
     if missing:
         die('allowlisted axioms not declared in any module of the tree:\n  ' + '\n  '.join(missing))
     return found
@@ -305,9 +262,7 @@ def stub(c, pl):
     not found in environment", swiftpaxos.)"""
     s = PROOF_STUB.format(spec=c['statement'], pkg=c['namespace'], thm=c['theorem'],
                           spec_file=mod_path(c['statement']))
-    extra = sorted(set(axiom_modules(c, pl['imports']).values()) - pl['cs'])
-    imp = f'public import {c["statement"]}\n'
-    return s.replace(imp, imp + ''.join(f'public import {m}\n' for m in extra), 1)
+    return kg.stub_with_axioms(s, c['statement'], set(axiom_modules(c, pl['imports']).values()) - pl['cs'])
 
 
 def axioms_done(c):

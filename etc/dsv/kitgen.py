@@ -1389,8 +1389,19 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     pp, pkg, thm = pkg_path(kg), kg['lean_pkg'], kg['statement']['theorem']
     pf = os.path.join(dest, 'Dsverify', 'Proof', pp, 'TopLevelRobustness.lean')
     os.makedirs(os.path.dirname(pf), exist_ok=True)
-    open(pf, 'w').write(PROOF_STUB.format(spec=stmt, pkg=pkg, thm=thm,
-                                          spec_file=f'Dsverify/Spec/{pp}/TopLevelRobustness.lean'))
+    # (with the allowlisted axioms' modules the statement lacks: the comparator's challenge needs them)
+    axf, axmiss = axiom_modules([a for a, _ in allowed_axioms(kg)], imports)
+    if axmiss:
+        sys.exit('kitgen: allowlisted axioms not declared in any module of the tree:\n  ' + '\n  '.join(axmiss))
+    vimps = [i for i in IMP.findall(kitlibs_spec_file(kit, kg)) if i != kitlibs_module(kg)]
+    axmods = set(axf.values()) - closure(vimps, imports) - {stmt}
+    lost = sorted(m for m in axmods if mod_path(m) in left)
+    if lost:
+        sys.exit('kitgen: the export would leave out allowlisted axioms\' modules:\n  ' + '\n  '.join(lost))
+    goal_stub = stub_with_axioms(PROOF_STUB.format(spec=stmt, pkg=pkg, thm=thm,
+                                                   spec_file=f'Dsverify/Spec/{pp}/TopLevelRobustness.lean'),
+                                 stmt, axmods)
+    open(pf, 'w').write(goal_stub)
     # the statement: the KitLibs variant, over the agent's `KitLibs` (shipped empty, from the
     # template) and its non-vacuity module (a `sorry` stub, which kitlibs-check refuses)
     sf = os.path.join(dest, 'Dsverify', 'Spec', pp, 'TopLevelRobustness.lean')
@@ -1453,7 +1464,7 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     open(os.path.join(c, 'Challenge.lean'), 'w').write(
         f'/-\nThe comparator\'s challenge: `{thm}.spec`, its proof a `sorry` (the exported tree\'s\n'
         f'`Dsverify/Proof/{pp}/TopLevelRobustness.lean`). Written by {ME} --export-challenge {kit}.\n-/\n'
-        + PROOF_STUB.format(spec=stmt, pkg=pkg, thm=thm, spec_file=f'Dsverify/Spec/{pp}/TopLevelRobustness.lean'))
+        + goal_stub)
     # kitlibs-check as the lab runs it: its own copies (the agent could edit the tree's)
     kd = os.path.join(lab, 'kitlibs-check')
     os.makedirs(kd, exist_ok=True)
@@ -1586,6 +1597,66 @@ def other_example_leaks(dest, exs):
         if DECL_THM.search(COMMENT.sub('', t)):
             leaks.append((m, e['name']))
     return leaks, n, nt
+
+
+DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*'
+                  r'(axiom|theorem|lemma)\s+([^\s:({\[]+)')
+SCOPE = re.compile(r'^(?:noncomputable\s+|@\[[^\]]*\]\s*|public\s+)*(namespace|section|end)\b\s*([\w.«»\'!?]*)')
+
+
+def decls(m):
+    """(kind, full name) of each `axiom`/`theorem`/`lemma` of module `m`, its namespaces resolved (`_root_.`
+    honoured), read off the source text."""
+    f = os.path.join(ROOT, mod_path(m))
+    if not os.path.exists(f):
+        return []
+    out, stack = [], []
+    for line in COMMENT.sub('', open(f, errors='replace').read()).splitlines():
+        sm = SCOPE.match(line)
+        if sm:
+            kind, name = sm.groups()
+            if kind == 'end':
+                if stack:
+                    stack.pop()
+            else:
+                stack.append(name if kind == 'namespace' else '')
+            continue
+        dm = DECL.match(line)
+        if dm:
+            n = dm.group(2)
+            full = n[len('_root_.'):] if n.startswith('_root_.') else \
+                '.'.join(x for x in stack + [n] if x)
+            out.append((dm.group(1), full))
+    return out
+
+
+def axiom_modules(names, imports):
+    """The declaring module of each axiom of `names` (full names) among the repository's modules
+    `imports`: (found: name -> module, the names not found)."""
+    want = set(names)
+    if not want:
+        return {}, []
+    shorts = {w.rsplit('.', 1)[-1] for w in want}
+    found = {}
+    for m in imports:
+        f = os.path.join(ROOT, mod_path(m))
+        if not os.path.exists(f):
+            continue
+        t = open(f, errors='replace').read()
+        if 'axiom' not in t or not any(x in t for x in shorts):
+            continue
+        for kind, full in decls(m):
+            if kind == 'axiom' and full in want:
+                found[full] = m
+    return found, sorted(want - set(found))
+
+
+def stub_with_axioms(stub, stmt, axmods):
+    """A goal stub that imports, besides the statement `stmt`, the modules `axmods` (declaring allowlisted
+    axioms the statement's closure lacks: the comparator's challenge environment must have every permitted
+    axiom, else lean4export stops on the first, plain-export-2, 2026-12-01)."""
+    imp = f'public import {stmt}\n'
+    return stub.replace(imp, imp + ''.join(f'public import {m}\n' for m in sorted(axmods)), 1)
 
 
 def left_example_lines(exs):
