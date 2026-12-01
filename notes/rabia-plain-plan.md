@@ -3,7 +3,7 @@
 Branch `rabia-plain-h3/2026-12-01` (helper h3 of #76's lead), off `rabia-plain/2026-12-01` `a6b94d03b1`.
 Template: vr (`notes/vr-plain-plan.md`, landed: `Vr/`, `examples/dsverify/vr/examples/vsrnet/`).
 
-## State (2026-12-01): phase 1 done (this plan and the Go driver change); phase 2 (the Lean) not started
+## State (2026-12-01): phase 1 done (this plan and the Go driver change); phase 2 step A (the part move, §8) done
 
 Phase 1 changes only our driver, `examples/dsverify/rabia/examples/rabianet/` (§2); Rabia's own packages
 (`internal/`, `roles/`) are unchanged. No Lean file is touched, so the branch is **not landable** until
@@ -520,3 +520,56 @@ Risks:
   converts swiftpaxos: do them once, as a shared step, before either conversion's phase 2.
 - The branch is not landable until phase 2 regenerates the translation (`goose --check`) and retires the
   kit (`kitgen --check`); phase 1 lands nothing.
+
+## 8. Phase 2
+
+### Step A: the part move (done 2026-12-01, helper h20 of i76)
+
+Branch `rabia-plain-a/2026-12-01` (off `rabia-plain/2026-12-01` `3697789b09`). Decided (#76): names
+`rabia_robust`/`rabia_dist`, project `rabia`, collection `rabia.txt`, part `Rabia/` (Q5); `F = 0` kept
+(Q2); kitlibs-check's rabia fixtures frozen (Q7). Model: swiftpaxos's step A (its plan's §8).
+
+- **Moved** to the part `Rabia/` (`git mv`, modules `Rabia.*`): rabia's translation and proofs
+  (`{Code,GeneratedProof,Proof}/rabia/`), zerolog's and gogo/protobuf's (`.../github_com/{rs,gogo}/`).
+  **To the main tree** (common homes, shared with quepaxa, which re-points: its translation's and
+  generated files' import lines, its kit statement's one import line): go-redis (new project
+  `goredis`, names only, from rabia's Go module; `Proof/github_com/go_redis/**`: `Base`, `Init` (still the
+  class `InitHyp`, `DSV_PREMISE_INITS`: Q1 open), `InitInstancesLinked` (quepaxa's test-only instance,
+  its imports re-pointed by hand: `etc/dsv/tools/inithyp-instances.py` writes `Dsverify/` paths)) and
+  io/ioutil (project `dist-std`, names only but `Discard`; `Proof/io/ioutil/`, its `Init.lean` generated
+  from the main tree's `ROOTS`/`SPECIAL`, the configuration moved from `etc/dsv/quepaxa.py`). A part
+  cannot import `Dsverify/` (nothing outside it does), so go-redis could not stay there.
+- **Plumbing**: `etc/goose.py` projects `rabia` (from `etc/dsv/rabia.py`'s `GOOSE` without the twelve
+  `cmd` packages and go-redis; the kit file removed) and `goredis`, `io/ioutil` in `dist-std`;
+  gen-init's `PLAIN_PARTS` entry `rabia` (`rabia_special`, the kit's `special` unchanged; `main` adds
+  go-redis and io/ioutil; `hyp_inits` gogo's two and go-redis's two), `ROOTS += io.ioutil`;
+  `etc/gen-driver-boottable.py`'s `rabia` (`Rabia/Proof/rabia/examples/rabianet/BootTable.lean`, owned
+  packages none but `rabianet`: every initialization is a `wp_initialize'`); generated
+  `Rabia/Proof/rabia/examples/rabianet/PkgTable.lean` and `Rabia/Proof/runtime/PkgInitDsv.lean`; lakefile
+  `Rabia` (a default target); `etc/tcb-collections/rabia.txt` (was `dsv-rabia.txt`, roots
+  `^Rabia/Proof/rabia/`); kitgen's export leaves `Rabia/` out; `etc/iris-premise-baseline.txt`'s
+  rabia line removed (no statement); `etc/errorf-wrap-check.py`'s path; CLAUDE.md layout bullet;
+  `etc/dsv/README.md`; `notes/dsv-rabia.md`'s header.
+- **kitlibs-check's fixtures frozen** (Q7): the old kit's `TopLevelDefs`, `Addrs`, statement and the
+  twelve `cmd` translations copied to `etc/kitlibs-check-test/lean/KitLibsCheckTest/rabiakit/` (marked
+  frozen, never regenerated); the fixtures and `selftest.modules` import them, the libraries at their
+  new paths. `KitLibsCheckTest.rabiakit.TopLevelRobustness` builds. The fixtures' `KitLibs` modules
+  do not, and did not before this step: they name `InitHyp` classes retired by dsv-retire-1/-3 and
+  dsv-fix3 (`github_com.rs.zerolog.InitHyp`, `gogo.protobuf.{proto,gogoproto}.InitHyp`,
+  `os.signal.InitHyp`); not repaired here.
+- **Deleted**: the kit's statement `rabia_remote_robust` (`Spec/.../rabianet/TopLevelRobustness.lean`)
+  and its proof, `TopLevelDefs`, `Mains`, `TopLevelWitness`, `NonVacuityLinked`, the twelve commands'
+  `cmd/<n>/{Base,Init,PkgTable}.lean` (36) and their translations (24). **Kept**: `Addrs.lean` (the
+  literal addresses; `Core/Proto.lean` imports it, so the protocol proofs need it until §5 item 1),
+  now hand-written (its kitgen header replaced).
+- **Set aside** (`old/rabia-driver/`, its README says why): `Kit` (`New`, `newClient` gone),
+  `CodecProof` (`gens(nc)`, `Gen`'s digits) and their importers `KitSpecs`, `ConfProof`,
+  `ClientProof`, `ServerProof`, `OrchProof`, `Linked`. Everything else of rabia builds (the `Rabia`
+  lib), including `ModelSet`/`ModelProof`/`KitModel`, `Core/`, the server's `Link`.
+- Checks: `etc/goose.py --check`, `etc/gen-init.py --check` (308 files), `etc/gen-driver-boottable.py
+  --check`, `etc/dsv/kitgen.py --check` (7 kits), `etc/tier-check.py --check` ok. VM: `lake build Rabia
+  Dsverify` green, then the full `lake build` green; `tcb-report --check`: the eleven axioms only the
+  old top level reached (gogo's five, zerolog's five `Event` methods, `os.signal.Notify.wp_proofQuietSigs`)
+  left `etc/tcb-baseline.txt` (now 344 axioms, 0 sorries, 86 opaques), and `rabia.txt`'s baseline is
+  empty (those and `runtime.initFuncsOk`; phase 2's top level brings them back); every other
+  collection matches (74 collections checked, all match after the update).

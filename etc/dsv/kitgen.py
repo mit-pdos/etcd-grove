@@ -1194,8 +1194,12 @@ def excluded(f, kit, allow, others, roots, other_roots):
     # jsongen check reads it)
     if top == 'Vr' or f == 'etc/tcb-collections/vr.txt':
         return "vr's proof (the part Vr/, not a kit)"
+    # (rabia-plain, 2026-12-01) rabia, likewise (`Rabia/`, notes/rabia-plain-plan.md); its old kit's
+    # environment is kitlibs-check's frozen copy (`etc/kitlibs-check-test/lean/KitLibsCheckTest/rabiakit/`)
+    if top == 'Rabia' or f == 'etc/tcb-collections/rabia.txt':
+        return "rabia's proof (the part Rabia/, not a kit)"
     if f.startswith('etc/kitlibs-check-test/'):
-        return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
+        return 'kitlibs-check\'s validation (rabia\'s reference KitLibs, frozen)'
     if f.endswith('.lean') and top == 'Dsverify':
         m = f[:-5].replace('/', '.')
         if in_roots(m, roots) and m not in allow:

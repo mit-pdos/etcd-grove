@@ -1,0 +1,18 @@
+# rabia (notes/rabia-plain-plan.md; until 2026-12-01 the kit dsv-rabia, dsv-rabia.txt, notes/dsv-rabia.md):
+# dsverify-lab's Rabia (rabia-r1wake-1) over the net extension and examples/lib/remote, in the part Rabia/
+# (etc/goose.py's project rabia): the server's links (roles/server/Link.lean) and the driver's
+# (examples/rabianet/Linked.lean). Its closed theorem `rabia_robust` (over a deployment value) is phase
+# 2's: the kit's `rabia_remote_robust` (twelve machines at fixed addresses, over go-redis's `InitHyp`) went
+# with the driver's `cmd` packages (2026-12-01).
+# The library functions are per-function trust-boundary axioms (Rabia/Proof/<pkg>/<fn>.lean and the main
+# tree's Proof/<pkg>/, reviews notes/axiom-review/dsv-fix4/, dsv-fix6/zerolog.md), listed below.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/rabia.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/rabia.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/rabia.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline. Empty in step A (2026-12-01): with the top level and the driver's
+# links set aside, the server's links reach none of this repository's axioms; phase 2's top level brings
+# back gogo's, zerolog's, os/signal's and `runtime.initFuncsOk` (the kit's baseline, dsv-rabia.txt).
+roots ^Rabia/Proof/rabia/

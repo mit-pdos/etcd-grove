@@ -15,7 +15,7 @@ public import Dsverify.Proof.raxos.replica.src.Base
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.encoding.binary.Link
 public import Perennial.Proof.fmt.Link
-public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
+public import Proof.github_com.go_redis.redis.v8.Init
 public import Dsverify.Proof.google_golang_org.grpc.Init
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.log.Link

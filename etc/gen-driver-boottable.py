@@ -13,7 +13,8 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
-`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md). A new example adds an entry.
+`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md) and rabia's `rabianet` (the part `Rabia/`,
+notes/rabia-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +26,7 @@ ARGS=[a for a in sys.argv[1:] if not a.startswith('-')]
 class Driver:
   """One driver's boot table.
 
-  - `root`: its part's module root (`Net`, `Vr`);
+  - `root`: its part's module root (`Net`, `Vr`, `Rabia`);
   - `pkg`: its program's package (the namespace of the table);
   - `dir`: its package's directory under `<root>/Proof/` (`BootTable.lean` is written there);
   - `table`: its `PkgTable.lean`, relative to `dir`;
@@ -75,6 +76,14 @@ DRIVERS={
                owned_doc="the path of encoding/json's first run, `vsrnet`, go-vsr's `replica` and"
                " `network`, encoding/json, whose first initializations the boot proves: `BootLinked.lean`",
                g_off_le=True),
+  'rabia': Driver(root='Rabia', pkg='rabia.examples.rabianet', dir='rabia/examples/rabianet',
+                  table='PkgTable.lean', owned=[], name='rabianet', title='rabia',
+                  source="`rabianet`'s `PkgTable.lean`: every machine runs `rabianet`'s initialization,"
+                  " then its entry point",
+                  owned_doc="`rabianet` alone: every other package's first initialization is its"
+                  " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
+                  " point after it)",
+                  g_off_le=True),
 }
 
 

@@ -153,7 +153,8 @@ a dirty one), `DIR` gets this repository's tracked files but:
   from their exported copies, so that `tier-check.py --check` passes there);
 - `notes/`, `CLAUDE.md`, `.claude/` but the dsverify skill, `old/dsverify/`, dsverify kits' issues,
   other kits' `etc/tcb-collections/dsv-*.txt`, `etc/kitlibs-check-test/` (its `rabia*` KitLibs are
-  rabia's reference solution), the experiment scripts (kitgen's `EXPERIMENT`, `etc/dsv/statement/`)
+  rabia's reference solution, over a frozen copy of rabia's last kit, `KitLibsCheckTest/rabiakit/`:
+  rabia is the plain part `Rabia/` since 2026-12-01, notes/rabia-plain-plan.md), the experiment scripts (kitgen's `EXPERIMENT`, `etc/dsv/statement/`)
   and the prompt's template `challenge-prompt.txt`, this README's section on them (stripped from
   the exported copy), the landed statement's premise classes nothing else shipped imports,
   the kit's `NonVacuityLinked.lean`, and every module importing a left-out one;

@@ -42,7 +42,7 @@ public import Net.Statement.DistDeploy
 public import Robustness.Statement
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 public import Dsverify.Proof.raxos.Hyp
-public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
+public import Proof.github_com.go_redis.redis.v8.Init
 public import Dsverify.Proof.google_golang_org.grpc.Init
 
 @[expose] public section

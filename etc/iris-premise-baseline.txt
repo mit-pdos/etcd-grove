@@ -7,7 +7,6 @@
 # gate sees them since 2026-11-28 (the six lines below, `grandfathered (2026-11-28)`: in the statements
 # before then, not new premises).
 Dsverify/Spec/github_com/despreston/go_craq/examples/craqnet/TopLevelRobustness.lean:craq_remote_robust anon:RpcHttpServe unwitnessed grandfathered (2026-11-28): an anonymous premise, in the statement before the gate saw the form; no witness yet
-Dsverify/Spec/rabia/examples/rabianet/TopLevelRobustness.lean:rabia_remote_robust anon:github_com.go_redis.redis.v8.InitHyp unwitnessed grandfathered (2026-11-28): an anonymous premise, in the statement before the gate saw the form; no witness yet
 Dsverify/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean:quepaxa_remote_robust anon:github_com.go_redis.redis.v8.InitHyp unwitnessed grandfathered (2026-11-28): an anonymous premise, in the statement before the gate saw the form; no witness yet
 Dsverify/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean:quepaxa_remote_robust anon:google_golang_org.grpc.InitHyp unwitnessed grandfathered (2026-11-28): an anonymous premise, in the statement before the gate saw the form; no witness yet
 Dsverify/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean:quepaxa_remote_robust anon:raxos.hyp.grpc.GrpcHyp unwitnessed grandfathered (2026-11-28): an anonymous premise, in the statement before the gate saw the form; no witness yet
