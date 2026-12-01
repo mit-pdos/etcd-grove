@@ -1,5 +1,8 @@
 # dsv-gryff: dsverify-lab's gryff kit on the net extension (phase 6)
 
+> **History.** Since 2026-12-01 gryff is the plain part `Gryff/` (project `gryff`, result `gryff_robust`):
+> `notes/gryff-plain-plan.md`. This note describes the kit as it was (`Dsverify/`, `gryff_remote_robust`).
+
 > **STATE (2026-11-25, dsv-fix2):** `gryff_remote_robust.spec` is
 > `… SortSliceHyp, MathPowHyp, RandSeedHyp → ∀ σ g, DistDeploy … → Robust [] (system σ) g (2 ^ 30) (2 ^ 63)`:
 > no net/rpc or net/http premise (`RpcHttpHyp`, `RpcBootHyp`, the `net.rpc`/`net.http` `InitHyp`s

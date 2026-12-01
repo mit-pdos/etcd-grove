@@ -1201,6 +1201,33 @@ PROJECTS = [
                            "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
     ),
     Project(
+        name="gryff",
+        # gryff (notes/gryff-plain-plan.md; etcd-grove#76): a register with compare-and-swap
+        # replicated by Gryff, dsverify-lab's fork of Gryff (examples/gryff/fork/gryff, commit
+        # ef17c2d, run gryff-bump-1, at lab master 915f964) with our driver on examples/lib/remote,
+        # `examples/dsverify/gryff` (a Go module of its own, module path the fork's, `gryff`). Into
+        # the part `Gryff/`, with remote, `net` and the net/rpc and net/http models the part `Net/`'s
+        # (std_models), lintest and porcupine the main tree's. Until 2026-12-01 the kit
+        # `etc/dsv/gryff.py` (project dsv-gryff, into `Dsverify/`, notes/dsv-gryff.md).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "gryff"),
+        root="Gryff",
+        lean_roots=["gryff=Gryff",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                    "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=["./src/fastrpc", "./src/dlog", "./src/state", "./src/stats", "./src/clientproto",
+                  "./src/genericsmrproto", "./src/masterproto", "./src/epaxosproto",
+                  "./src/gryffproto", "./src/bitvec", "./src/bloomfilter", "./src/genericsmr",
+                  "./src/gryffcommon", "./src/gryff", "./src/masterlib", "./src/serverlib",
+                  "./examples/gryffnet"],
+        owned=["gryff"],
+        std_models=["net/rpc", "net/http"],
+    ),
+    Project(
         name="gods",
         # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
         # Next/Prev, rewritten without goto: models/README.md), with its bodies, into the main tree

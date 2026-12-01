@@ -502,3 +502,27 @@ lead to judge):
   test (liveness only; porcupine accepts). Not reachable in the verified deployments (3 replicas).
 - `go vet` findings in the fork (`genericsmr.go:370` `log.Println` with `%v`; `epaxosrmwhandler.go:1582`
   `dlog.Printf` with an extra argument): logging only, as before.
+
+## 8. Phase 2: the record (helper h33 of i76, branch `gryff-plain-a/2026-12-01`)
+
+### Step A: the part move (done 2026-12-01)
+
+- **Moved**: gryff's translation and proofs from `Dsverify/` to the part `Gryff/` (`git mv`, modules
+  `Gryff.*`); `etc/dsv/gryff.py` deleted: its `GOOSE` is `etc/goose.py`'s project `gryff` (without the
+  eleven `cmd/` packages), its `special` gen-init's `gryff_special` with a `PLAIN_PARTS` entry `gryff`
+  (`main` as craq's: net/http's closure); the prophecy patch is `etc/proph-patches/gryff/`; the
+  translation regenerated over phase 1's driver (24 files); lakefile `lean_lib Gryff` (a default
+  target); `etc/tcb-collections/gryff.txt` (was `dsv-gryff.txt`, the same axioms); `etc/gates.sh` checks
+  gryff's `rpc.toml` codec (`rpcgen.py --check`, craq's loop) and the boot (`gen-gryff-boot.py --check`);
+  `etc/tier-linking.txt`'s four `cmd/server*/Boot` lines are the one `examples/gryffnet/Boot`; CLAUDE.md
+  layout bullet; `notes/dsv-gryff.md` points here.
+- **The boot**: `etc/dsv/_gryff_boot.py` is `etc/gen-gryff-boot.py`, over one program, `gryffnet`'s
+  `PkgTable.lean`, writing `examples/gryffnet/Boot.lean` (`wp_initialize'_own`: `gryffGlobals`,
+  `bootProph`, `serverBoot`, for every machine: the orchestrator and the clients drop them);
+  `Boot/Defs.lean`'s `noPkgs` is `gryff` and `gryffnet` (no commands).
+- **Deleted**: the kit's statement `gryff_remote_robust`, `TopLevelDefs`, `TopLevelWitness`, `Mains`,
+  the commands' `cmd/<n>/{Base,Init,PkgTable,InitLinked,Boot}.lean` and their translations.
+- **Set aside** (`old/gryff-driver/`, its README says why): `KitProof`, `KitServer`, `ServerSpec`,
+  `KitOp`, `Client/Conn`, `Client/Op` (the old entry points and `Sys`), `Link`, the old top-level proof.
+  `Addrs.lean` (the six client addresses) stays until the deployment class replaces it.
+- `lake build Gryff` green on the VM but for those (set aside before the commit).
