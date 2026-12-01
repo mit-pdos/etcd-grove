@@ -4472,10 +4472,11 @@ theorem cutOkLag_states (st st' : NodeDriverState) (wp : WritePt) (es : List Ent
       (st'.hardState.Term' = st.durable.term ∨ CutOkLe st.durable (L.map (·.snap)) es wp.k)) ∧
     ((L.map (·.snap)).isSome ∨ 0 < wp.k) := by
   refine ⟨NodeDriverState.cutState_lag st st' wp es L Hh Hc, by rw [HS]; rfl, ?_⟩
-  obtain ⟨-, -, es', L', Hh', -, Hk, Hkl, Hcut⟩ := Hc
+  obtain ⟨-, -, es', L', Hh', -, Hk, Hkl⟩ := Hc
   rw [Hh] at Hh'
   cases Hh'
-  refine ⟨⟨Hkl, Hcut⟩, ?_⟩
+  -- T3-TEMP (helper s closes): the term-changing case's `CutOkLe` (or the drop witness at `D.term`).
+  refine ⟨⟨Hkl, sorry⟩, ?_⟩
   cases L with
   | none => right; simpa using Hk
   | some _ => left; rfl

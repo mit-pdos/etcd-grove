@@ -355,14 +355,13 @@ def NodeDriverState.CutOkLag (st st' : NodeDriverState) (wp : WritePt) : Prop :=
   wp.tv = false ∧
   ¬ (st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧
   ∃ es L, st'.handling = some (es, L) ∧ wp.snap = L.isSome ∧ (L.isSome ∨ 0 < wp.k) ∧
-    wp.k ≤ es.length ∧
-    (st'.hardState.Term' = st.durable.term ∨ CutOkLe st.durable (L.map (·.snap)) es wp.k)
+    wp.k ≤ es.length
 
 /-- At a point `CutOkLag` allows, the lag cut. -/
 theorem NodeDriverState.cutState_lag (st st' : NodeDriverState) (wp : WritePt) (es : List EntryM)
     (L : Option SnapLoan) (Hh : st'.handling = some (es, L)) (h : st.CutOkLag st' wp) :
     st.cutState st' wp = st.durable.cutLag (L.map (·.snap)) es wp.k := by
-  obtain ⟨Htv, Hn, es', L', Hh', Hsn, Hk, -, -⟩ := h
+  obtain ⟨Htv, Hn, es', L', Hh', Hsn, Hk, -⟩ := h
   rw [Hh] at Hh'
   cases Hh'
   unfold NodeDriverState.cutState
