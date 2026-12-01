@@ -120,11 +120,14 @@ flags 0 or `Lmsgprefix`, the setters, `Output`, `Panic*` on such a logger): not 
 
 ## Scope (Upamanyu, 2026-12-01)
 
-**Fully verify fmt's printing, with no Go models, and log.** Scanning (`Sscan*`, `Fscan*`, `Scan*`) is
+**No Go models for the parts of fmt's printing that our programs use, and log fully verified** (refined
+the same day: what the driver and the verified systems reach, not all of fmt). Scanning (`Sscan*`, `Fscan*`, `Scan*`) is
 out of scope. The fmt and log proofs live in etcd-grove, and fmt and log are translated there (lean roots
 `fmt=` and `log=`, as `os=`), so `Printf`/`Println`/`Print` are real `Fprintf(os.Stdout, ...)`.
-The pieces:
-1. `printValue` translated and proved: needs reflection beyond today's (value reads at a kind,
+Unused corners (e.g. `%T`, `%p`, complex numbers, chans/funcs) may stay untranslated (stuck). First
+step: survey the verbs and operand kinds that reach fmt from the driver and the verified systems; it
+decides how much of items 1 and 2 is needed. The pieces:
+1. `printValue` (the used kinds) translated and proved: may need reflection beyond today's (value reads at a kind,
    `Value.Field`/`Type.Field(i).Name`, map iteration and `fmtsort`, `Len`/`Index`, `Type.String`,
    `Value.Pointer`/`UnsafePointer`): coordinate with #40, which holds the reflection plan.
 2. Float formatting: `strconv.AppendFloat` (`fmtFloat`, `fmtComplex`).
