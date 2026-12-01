@@ -281,3 +281,49 @@ KC-2 proceeds with the skeleton over `K8sBootC`/`K8sBootCBad` (a reduction like 
 side is `DistBootWpSLT` as in `K8sBootNC`); `K8sBootCBad` from etcd's crash-bad member boot (`EtcdBootCBad`'s member
 half, at `badAddrs`) and the k8s bad boots; the statement moved to `TopLevelRobustness.lean`, `k8s_safe_nocrash`'s
 proof replaced by the corollary, the collection.
+
+## The new form, for k8s alone (estimate for Upamanyu)
+
+KC-3, 2026-12-01, for #50 (coordinator-E's ask). The question is what the crash theorem `k8s_robust.spec` would take in
+CLAUDE.md's "Top-level results and trust" form: no premise, assumptions as named axioms, trusted definitions in the
+`Spec/` statement file. This is an estimate only; nothing was changed. The model is vr's statement
+(`Vr/Spec/.../vsrnet/TopLevelRobustness.lean`: `∀ … (d) (σ : Nat → state) (g), Robust [] (machines d σ) g threads bound`).
+The deployment is already handled the new way: `dist.WellFormed` runs in Go and there is no premise on `d`.
+
+| Premise of the draft | What replaces it | Work | Risk |
+|---|---|---|---|
+| `BootFacts d.cluster boot` (`∀ boot`; `BootCore` of Go's `distPs`/`distCtxs`) | **(a)** Named axiom `etcd_dist.bootFacts_of_wf : d.WellFormed → ∃ boot, BootFacts d boot`. Testable in Go (TestDist computes the ids and contexts). **(b)** Prove it: `BootGoD.of_wf` already gives the ids' facts; still missing are the node API's `BootLog`, `wire` (proto.Marshal's spec) and `data` (a context's JSON ≤ 2^27-64, which may need a length bound `WellFormed` does not check). | (a) 0.25 + review; (b) 1-2 sessions | (a) low; (b) medium, and if it needs a new length check that is a Go change to etcd-dist's `deployment.WellFormed` |
+| `EtcdEnv d.cluster` | `noExpiry` and `peerRequests` are proved (`etcdEnv_of`: k8s has no lease workload). The five opaque fields (`authRecordsFit`, `apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`) become named axioms. | 0.25 + axiom review | Each field is an **unindexed global Prop** (no deployment argument), so its axiom is etcd-wide. It asserts, for example, "every backend stays under its quota" for every theorem that imports it. That is the meaning the premise already had, but stated once for all of etcd. A k8s-local axiom over `k8s_dist.Deployment` would be a twin of etcd-dist's later one, so the axioms must be stated on the opaque Props themselves. |
+| `ServerStart m σ` (`FsInit` ∧ `etcdWalAreasInit`) | `FsInit` is already redundant: D4a gives `fsSemWithS` the `initLocal := FsInit`. The WAL-area root is a fact about the world that a quantified `σ` cannot carry, so the members' start states become **trusted definitions in the statement file**: P12's `memberState m.name` (`PremiseWitness.lean`, `serverStates_start` proved), moved to `Spec/`. Alternatively a semantics change could give roots in `initLocal`, but that is per-member and not uniform, so it is not proposed. | 0.5 | Low. It narrows the start to one file system per member, with empty data and WAL roots (no unrelated pre-existing files), which the header should say. |
+| `ClientStart σ` (`FsInit` only) | Dropped: D4a makes it `Robust`'s own. `σo`, `σn` are free (vr's `σ : Nat → state`), and the length premises go with the indexing. | 0.25 | none |
+| `EtcdVerifyOff` | Named axiom (satisfiable: `etcdVerifyOff_unset`). A Go check of the environment in the programs would change etcd-dist's server program only to ease the proof, which "the driver stays fixed" excludes. | 0.1 | Low. Global, so etcd-wide (8 statements carry it). |
+| `GodebugFips140Off` (on Perennial's opaque `godebugFips140`) | Named axiom in this repository, not in Perennial (Perennial gets no proof-driven axiom). | 0.1 | Low. 6 statements carry it, the Net/dsverify examples among them, so the name should be shared. |
+| `[log.NewModel]`, `[… Assumptions]` | Kept as instance binders, as vr keeps `Assumptions`. `log.NewModel` is the same kind of semantic assumption (a `FuncUnfold`). Folding it into a named axiom is Upamanyu's call. | 0 | none |
+| crash-only assumptions (`etcdFsSem`'s crash relation, W1/P1, `idIssueCrash`, idutil's clock across restarts) | Already in the trusted semantics, not premises. The header names them. | 0 | as now |
+
+**Statement file.** `Deployment`, the three program families, `members`/`others` and the start states move into
+`Spec/.../k8s/dist/` (the `TopLevelRobustness.lean`, plus a `Deployment.lean` if large). They name etcd-dist's
+`Deployment`, `serverProg`, `etcdThreads`/`etcdSteps` and `memberState`, which live in `Proof/.../etcd/dist/TopLevelDefs.lean`
+and `PremiseWitness.lean`. Those are **moved** (same names) into a `Spec/.../etcd/dist/` file, and `etcd_robust`'s
+statement file imports it: an import-only change to etcd-dist's statement, with no content change and no copies.
+Work: 0.5-1 session (mechanical; `etc/importers.py --count` first).
+
+**Does k8s alone force etcd-dist's conversion?** The work, no. `etcd_robust.spec` keeps its premises until #76/etcd-dist
+converts it, and k8s's proof composes at the crash cluster start (`clusterStartDCC`, Interface check), which takes
+`BootFacts`/`EtcdEnv` as hypotheses whatever form etcd's statement has. The decisions, yes. Every new axiom is on a
+global opaque (`backendUnderQuota`, `etcdVerifyEnv`, `godebugFips140`, …) or is stated per `etcd_dist.Deployment`
+(`bootFacts_of_wf`). Approving them for k8s approves them for etcd-dist's conversion, which then reuses them. The one way
+to make a twin would be to restate them over k8s's deployment, and that is excluded above.
+
+**Total.** The new form adds about **2-3 agent sessions** to option A: about 1.5 for the statement file, the start
+states, the axioms and re-plumbing `CrashDraft`'s `k8s_safe_of_boot`; about 0.5-1 for the axiom-skill review of the
+~8 axioms; plus 1-2 if `BootFacts` is proved rather than assumed. All of it can be done now, off the critical path
+(`etcd_safe`'s crash boot). Converting later with etcd-dist costs about the same work, shared, but means a second
+statement review for k8s. `k8s_safe_nocrash` (a corollary, decision 3) is then deleted, or restated premise-free as
+`Robust.nocrash` of the new statement.
+
+**Recommendation: the new form now.** The theorem cannot close before `etcd_safe` anyway, so the extra 2-3 sessions
+cost no calendar time, and the crash statement is reviewed once instead of twice. The condition is that Upamanyu
+decides tomorrow, **etcd-wide**, the axioms: the five `EtcdEnv` fields, `EtcdVerifyOff`, `GodebugFips140Off`, and
+`bootFacts_of_wf` (axiom, or proved). If he would rather decide those with etcd-dist's conversion, take the old form
+now: the draft as it stands, converted together with etcd-dist later.
