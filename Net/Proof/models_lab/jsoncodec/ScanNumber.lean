@@ -32,7 +32,7 @@ set_option goose.wp.extras true
 
 /-- `scanNumber`'s state at a join point: it falls through with `j` at a `jv` such that `P jv`
 and the rest of its resources, or it has returned with the post. -/
-def snQ (Φ : val → IProp GF) (b : GoSlice) (dq : DFrac) (bs : List w8) (eof : Bool) (N : Nat × Nat)
+private def snQ (Φ : val → IProp GF) (b : GoSlice) (dq : DFrac) (bs : List w8) (eof : Bool) (N : Nat × Nat)
     (r0 r1 ep bp np jp : Loc) (P : w64 → Prop) : val → IProp GF := fun v =>
   iprop((⌜v = executeVal⌝ ∗ ∃ jv, ⌜P jv⌝ ∗ jp ↦ jv ∗ r0 ↦ zero_val w64 ∗ r1 ↦ zero_val w64 ∗
       ep ↦ eof ∗ bp ↦ b ∗ np ↦ b.len ∗ b ↦*{dq} bs ∗
@@ -42,7 +42,7 @@ def snQ (Φ : val → IProp GF) (b : GoSlice) (dq : DFrac) (bs : List w8) (eof :
 
 set_option hygiene false in
 /-- In a case of a join at `snQ`: fall through with `j` at `jv` (`pf : P jv`). -/
-macro "sn_fall " jv:term ", " pf:term : tactic => `(tactic| (
+local macro "sn_fall " jv:term ", " pf:term : tactic => `(tactic| (
   unfold snQ
   ileft
   isplitl []
@@ -55,7 +55,7 @@ macro "sn_fall " jv:term ", " pf:term : tactic => `(tactic| (
 set_option hygiene false in
 /-- In a case of a join at `snQ`: the case has returned the pair `e` says `N` is (the pair is
 read off `$res0` and `$res1`). -/
-macro "sn_ret " e:term : tactic => `(tactic| (
+local macro "sn_ret " e:term : tactic => `(tactic| (
   unfold snQ
   iright
   isplitl []
@@ -71,7 +71,7 @@ macro "sn_ret " e:term : tactic => `(tactic| (
 set_option hygiene false in
 /-- The continuation of a join at `snQ`: `j` at `jv` with `hK`, `hjl` (`P jv`), or the post if the
 cases returned. -/
-macro "sn_join " jv:rcasesPat ", " hK:rcasesPat ", " hjl:rcasesPat : tactic => `(tactic| (
+local macro "sn_join " jv:rcasesPat ", " hK:rcasesPat ", " hjl:rcasesPat : tactic => `(tactic| (
   unfold snQ
   iintro (⟨%Hv, %($jv), ⟨%($hK), %($hjl)⟩, j, «$res0», «$res1», eof, b, n, Hs, HΦ⟩ |
     ⟨%Hv, %a, %c, «$res0», «$res1», j, eof, b, n, HΦ⟩)
