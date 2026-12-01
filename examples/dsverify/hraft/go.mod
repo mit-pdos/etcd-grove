@@ -1,6 +1,6 @@
 // hashicorp/raft (notes/dsv-hraft.md): dsverify-lab's verification fork of hashicorp/raft v1.8.0
 // (examples/hraft/fork/raft at lab c39f136, fork commit 02f88d5 on v1.8.0 0f543c0), without the
-// lab's in-process harness, and its kit examples/hraftnet (notes/dsv-hraft.md). Translated into the part Dsverify/ (etc/goose.py, project dsv-hraft).
+// lab's in-process harness, and its kit examples/hraftnet (notes/dsv-hraft.md). Translated into the part Hraft/ (etc/goose.py, project hraft).
 module github.com/hashicorp/raft
 
 go 1.27

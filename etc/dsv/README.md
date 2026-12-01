@@ -1,7 +1,7 @@
 # etc/dsv: one file per dsverify kit
 
 Each kit ported into the part `Dsverify/` (notes/dsv-paxos.md) has one file here, `<kit>.py`
-(`craq.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01,
+(`craq.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01, and hraft the plain part `Hraft/`, notes/hraft-plain-plan.md;
 notes/paxos-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
 here (`goose.dsv_kits()`, in name order; files starting with `_`, the generator `kitgen.py` and the experiment scripts' `proxy.py` are skipped). The `Dsverify` lib's
 glob in `lakefile.toml` (`Dsverify.+`) already covers every kit's modules, and a kit's trust base is

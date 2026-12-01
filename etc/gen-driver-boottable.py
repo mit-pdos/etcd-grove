@@ -13,8 +13,9 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
-`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md) and paxos's `paxosnet` (the part `Paxos/`,
-notes/paxos-plain-plan.md). A new example adds an entry.
+`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
+notes/paxos-plain-plan.md) and hraft's `hraftnet` and `rserver` (the part `Hraft/`,
+notes/hraft-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +66,7 @@ def net_driver(d, libs):
 
 
 VR='github_com.tangledbytes.go_vsr'
+HRAFT='github_com.hashicorp.raft'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -85,6 +87,25 @@ DRIVERS={
                   " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
                   " point after it)",
                   g_off_le=True),
+  # hashicorp raft (the part `Hraft/`, notes/hraft-plain-plan.md; until 2026-12-01 kitgen's `boot`/`boots` of
+  # the kit hraft): the no-crash machines' `hraftnet` and the restartable servers' `rserver`
+  'hraft': Driver(root='Hraft', pkg=f'{HRAFT}.examples.hraftnet',
+                  dir=f'{HRAFT.replace(".", "/")}/examples/hraftnet', table='PkgTable.lean',
+                  owned=['net.rpc'], name='hraftnet', title='hraft',
+                  source="`hraftnet`'s `PkgTable.lean`: every machine of the no-crash deployment runs"
+                  " `hraftnet`'s initialization, then its entry point",
+                  owned_doc="`hraftnet`, whose first initialization the boot proves, and net/rpc's,"
+                  " Net's first run",
+                  g_off_le=True),
+  'hraft-rserver': Driver(root='Hraft', pkg=f'{HRAFT}.examples.hraftnet.rserver',
+                          dir=f'{HRAFT.replace(".", "/")}/examples/hraftnet/rserver', table='PkgTable.lean',
+                          owned=[f'{HRAFT}.examples.hraftnet.rpctransport', 'net.rpc'], name='rserver',
+                          title='hraft (the restartable servers)',
+                          source="`rserver`'s `PkgTable.lean`: every server machine of `hraft_robust`"
+                          " runs `rserver`'s initialization, then its entry point",
+                          owned_doc="`rserver` and `rpctransport`, whose first initializations the boot"
+                          " proves, and net/rpc's, Net's first run",
+                          g_off_le=True),
 }
 
 

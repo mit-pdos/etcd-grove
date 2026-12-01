@@ -963,11 +963,11 @@ PROJECTS = [
                         "internal/filepathlite="],
             packages=["."],
             owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "durable")]),
-            # and into the part Dsverify (notes/dsv-hraft.md, "hraft_robust"): the hraft kit's
-            # restartable servers keep raft's stores in files of the bodied `durable`, over fsExt
+            # and into the part Hraft (notes/dsv-hraft.md, "hraft_robust"; until 2026-12-01 `Dsverify/`):
+            # hraft's restartable servers keep raft's stores in files of the bodied `durable`, over fsExt
             Part(
-            root="Dsverify",
-            lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/durable=Dsverify",
+            root="Hraft",
+            lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/durable=Hraft",
                         "github.com/mit-pdos/etcd-grove=", "os=", "syscall=", "golang.org/x/sys=",
                         "io/fs=", "internal/poll=", "internal/syscall=", "path/filepath=",
                         "internal/filepathlite="],
@@ -1218,6 +1218,44 @@ PROJECTS = [
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
         packages=[".", "./examples/paxosnet"],
         owned=[os.path.join("github_com", "xiang90")],
+    ),
+    Project(
+        name="hraft",
+        # hashicorp raft (notes/hraft-plain-plan.md; etcd-grove#76; until 2026-12-01 the kit dsv-hraft,
+        # notes/dsv-hraft.md): dsverify-lab's hraft-4 verification fork of hashicorp/raft v1.8.0
+        # (examples/hraft/fork/raft at lab c39f136, fork commit 02f88d5 on v1.8.0 0f543c0), without the
+        # lab's in-process harness, `examples/dsverify/hraft` (a Go module of its own, module path the
+        # fork's), with our driver `examples/hraftnet` on examples/lib/remote, its restartable servers
+        # (`rserver`, `disk`) and the traced deployment of Antithesis's model (`examples/antithesis`,
+        # its checker, tracer and collector). Into the part `Hraft/`, with remote, `net`, `net/rpc` and
+        # `net/http` the part `Net/`'s (the models: std_models), lintest and porcupine the main tree's.
+        # The fork needs only the standard library and goose's `primitive`; the driver adds net/rpc
+        # (Net's model) and remote.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "hraft"),
+        root="Hraft",
+        lean_roots=["github.com/hashicorp/raft=Hraft",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/durable=Hraft",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                    "golang.org/x/sys=", "path/filepath=", "internal/filepathlite=",
+                    "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=[".", "./examples/snapstore", "./examples/hraftnet/rpctransport",
+                  "./examples/hraftnet/service", "./examples/hraftnet",
+                  # hraft_robust: the durable stores and the restartable servers
+                  "./examples/hraftnet/disk", "./examples/hraftnet/rserver",
+                  # #68 H1 (notes/hraft-antithesis-plan.md): the Go transcription of Antithesis's
+                  # HashicorpRaft.tla + RaftBinding.tla (not its `!goose` verdict.go, ndjson, cmd)
+                  "./examples/antithesis/check",
+                  # #68 H2: the traced deployment (its tracer, its collector; not their `!goose`
+                  # files: the runner's crash server and stream dump)
+                  "./examples/antithesis/tracer", "./examples/antithesis/collector",
+                  "./examples/antithesis"],
+        owned=[os.path.join("github_com", "hashicorp")],
+        std_models=["net/rpc", "net/http"],
     ),
     Project(
         name="gods",

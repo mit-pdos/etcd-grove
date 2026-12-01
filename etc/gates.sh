@@ -234,12 +234,12 @@ if python3 etc/challenge-export.py --check > "$tmp/chexport.log" 2>&1; then
 else
   echo "challenge-export: FAILED"; tail -5 "$tmp/chexport.log"; fail=1
 fi
-# the hraft kit's codec proofs (Dsverify/Proof/.../hraftnet/Codec{Enc,Dec,LawsProof,Rcv}.lean, generated
-# from rpc_gen.go's structs by etc/dsv/tools/hraft-codec.py; and the traced deployment's, examples/antithesis)
-if python3 etc/dsv/tools/hraft-codec.py --check > "$tmp/hraftcodec.log" 2>&1; then
+# hraft's codec proofs (Hraft/Proof/.../hraftnet/Codec{Enc,Dec,LawsProof,Rcv}.lean, generated
+# from rpc_gen.go's structs by etc/hraft-codec.py; and the traced deployment's, examples/antithesis)
+if python3 etc/hraft-codec.py --check > "$tmp/hraftcodec.log" 2>&1; then
   echo "hraft-codec: ok"
 else
-  echo "hraft-codec: FAILED (run etc/dsv/tools/hraft-codec.py)"; head -10 "$tmp/hraftcodec.log"; fail=1
+  echo "hraft-codec: FAILED (run etc/hraft-codec.py)"; head -10 "$tmp/hraftcodec.log"; fail=1
 fi
 # SpecPlan's generated package-init specs (SpecPlan/Spec/PkgInit/, etc/gen-specs-pkginit.py): a
 # stale one can still build, so only this check sees it (putget-dist, 2026-11-23)
@@ -365,6 +365,13 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
+# (hraft-plain, 2026-12-01) net/rpc codecs of the plain examples (the kits' are kitgen's `codecs`):
+# hraft's driver and its traced deployment (until 2026-12-01 kit hraft's `codecs`)
+for x in "examples/dsverify/hraft/examples/hraftnet/rpc.toml:examples/dsverify/hraft/examples/hraftnet:hraftnet" \
+         "examples/dsverify/hraft/examples/antithesis/rpc.toml:examples/dsverify/hraft/examples/antithesis:antithesis"; do
+  IFS=: read -r t o p <<< "$x"
+  python3 models/net/rpc/rpcgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+done
 for t in $(git grep -l '^\[json\]' -- '*.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$jsoninputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
