@@ -2,7 +2,7 @@
 
 The user's direction (2026-11-24): a top-level robustness theorem per library, whose driver -- a
 deployable client and server -- is the executable, readable specification of every behavior of the
-library that our proofs rely on (`.claude/skills/robustness/SKILL.md`). Each driver section names a
+library that our proofs rely on (`.claude/skills/scw/SKILL.md`). Each driver section names a
 behavior, states the property in a one-line comment, exercises it with the program's own
 nondeterminism (`primitive.RandomUint64`: sizes, kinds of calls, concurrency, dial paths), and
 panics if it fails. The theorem (`Robust` over `DistDeploy`, two stable machines over the net

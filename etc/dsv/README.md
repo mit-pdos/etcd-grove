@@ -117,8 +117,8 @@ this repository (notes/dsv-skill.md):
    `examples/<kitpkg>` on `examples/lib/remote`: `kit.go` with `Orch()`, `Client(c)`, `Server(id)`).
 2. Write `etc/dsv/<kit>.py`: `GOOSE`, `PKGS`, `PROGRAMS` (and the rest of the table above), then its
    `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` was the full example, at
-commits before 2026-12-01 (paxos is the plain part `Paxos/` since: notes/paxos-plain-plan.md), `swiftpaxos.py`
-   a kit adopting only the boot tables): the roles and their machines, the codecs, the statement
+commits before 2026-12-01 (paxos is the plain part `Paxos/` since: notes/paxos-plain-plan.md); until 2026-12-01 `swiftpaxos.py`
+   was a kit adopting only the boot tables, now the part `SwiftPaxos/`): the roles and their machines, the codecs, the statement
    (theorem name, addresses, step bound, premises), and the Lean templates of each role (its share,
    its `wp_main`, ...).
 3. Run `etc/goose.py`, `etc/gen-init.py`, then `etc/dsv/kitgen.py <kit>`: the commands' mains,
