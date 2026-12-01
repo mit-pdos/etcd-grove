@@ -144,6 +144,66 @@ def other_roots(c):
     return roots, parts
 
 
+DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*'
+                  r'(axiom|theorem|lemma)\s+([^\s:({\[]+)')
+SCOPE = re.compile(r'^(?:noncomputable\s+|@\[[^\]]*\]\s*|public\s+)*(namespace|section|end)\b\s*([\w.«»\'!?]*)')
+
+
+def decls(m):
+    """(kind, full name) of each `axiom`/`theorem`/`lemma` of module `m`, its namespaces resolved (`_root_.`
+    honoured), read off the source text."""
+    f = os.path.join(ROOT, mod_path(m))
+    if not os.path.exists(f):
+        return []
+    out, stack = [], []
+    for line in kg.COMMENT.sub('', open(f, errors='replace').read()).splitlines():
+        sm = SCOPE.match(line)
+        if sm:
+            kind, name = sm.groups()
+            if kind == 'end':
+                if stack:
+                    stack.pop()
+            else:
+                stack.append(name if kind == 'namespace' else '')
+            continue
+        dm = DECL.match(line)
+        if dm:
+            n = dm.group(2)
+            full = n[len('_root_.'):] if n.startswith('_root_.') else \
+                '.'.join(x for x in stack + [n] if x)
+            out.append((dm.group(1), full))
+    return out
+
+
+def axiom_modules(c, imports):
+    """Each allowlisted axiom's declaring module (repository modules only; an axiom of a dependency,
+    Perennial's, is always there). Exits if one is not found."""
+    want = {a['name'] for a in c['allowed_axioms']}
+    if not want:
+        return {}
+    shorts = {w.rsplit('.', 1)[-1] for w in want}
+    found = {}
+    for m in imports:
+        f = os.path.join(ROOT, mod_path(m))
+        if not os.path.exists(f):
+            continue
+        t = open(f, errors='replace').read()
+        if 'axiom' not in t or not any(x in t for x in shorts):
+            continue
+        for kind, full in decls(m):
+            if kind == 'axiom' and full in want:
+                found[full] = m
+    missing = sorted(want - set(found))
+    if missing:
+        die('allowlisted axioms not declared in any module of the tree:\n  ' + '\n  '.join(missing))
+    return found
+
+
+def wp_theorems(m):
+    """The theorems of `m` that prove a function's spec (a `wp_` name)."""
+    return [n for k, n in decls(m) if k in ('theorem', 'lemma') and 'wp_' in n.rsplit('.', 1)[-1]]
+
+
 def plan(c, gen_paths=None):
     """What the challenge holds of the Lean trees: allow (the example's modules it gives, with why),
     the statement's closure, the example's gen-init outputs it leaves out, the other examples' roots,
@@ -160,9 +220,23 @@ def plan(c, gen_paths=None):
     for m in imports:
         if under(m, roots) and (m in cs or any(pt.match(m) for pt in pats)):
             allow[m] = 'statement' if m in cs else 'generated' if m in gen else 'given'
+    # the allowlisted axioms' modules, given whatever their tier (an axiom `<F>.wp_proof` makes its module
+    # a proof module) with the part's modules they import (the vocabulary their statements are in): without
+    # them the challenger could not use the axioms. Such a module must hold no proof of a function's spec.
+    axm = axiom_modules(c, imports)
+    for m in sorted(set(axm.values())):
+        if under(m, roots):
+            allow.setdefault(m, 'axiom')
+    for m in sorted(kg.closure([m for m, w in allow.items() if w == 'axiom'], imports)):
+        if under(m, roots):
+            allow.setdefault(m, 'axiom vocabulary')
+    bad = sorted(f'{m}: {", ".join(t)}' for m in allow if allow[m].startswith('axiom') and (t := wp_theorems(m)))
+    if bad:
+        die('modules giving allowlisted axioms (or their vocabulary) also prove functions\' specs: split the '
+            'axioms (and the definitions they are stated in) into a module of their own:\n  ' + '\n  '.join(bad))
     if c['proof'] in allow:
         die(f'the goal module {c["proof"]} is in the statement\'s closure or given')
-    bad = sorted(m for m in allow if tiers.get(m) not in ('spec', 'defs'))
+    bad = sorted(m for m in allow if tiers.get(m) not in ('spec', 'defs') and not allow[m].startswith('axiom'))
     if bad:
         die('the challenge would give proof or linking modules of the example:\n  ' + '\n  '.join(
             f'{m} ({tiers.get(m)})' for m in bad))
@@ -297,6 +371,9 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
                 kept.discard(m)
                 left[mod_path(m)] = f'imports the left-out {miss[0]}'
                 changed = True
+    lost = sorted(f'{a} ({m})' for a, m in axiom_modules(c, imports).items() if mod_path(m) in left)
+    if lost:
+        die('the export would leave out allowlisted axioms\' modules:\n  ' + '\n  '.join(lost))
     for f in files:
         if f in left or (f.startswith(kg.SKILL + '/') and (not skill or skill_from)):
             continue
@@ -395,6 +472,8 @@ def leak_check(c, dest):
             continue
         if under(m, roots) and m not in allow:
             bad.append(f'leak: {m} (the example\'s, neither the statement\'s closure nor given)')
+        elif allow.get(m, '').startswith('axiom') and (t := wp_theorems(m)):
+            bad.append(f'leak: {m} (given for an allowlisted axiom, but proves {", ".join(t)})')
         elif f'.{owned}.' in f'.{m}.' and not translation(m) and m not in allow:
             bad.append(f'leak: {m} (a module of the example\'s package path {owned}, not given)')
         elif under(m, pl['oroots']) and m not in pl['others']:
@@ -421,6 +500,9 @@ def leak_check(c, dest):
     tc = os.path.join(dest, 'etc', 'tcb-collections')
     if os.path.isdir(tc):
         bad += [f'leak: etc/tcb-collections/{f} (a kit\'s baseline)' for f in os.listdir(tc) if f.startswith('dsv-')]
+    for a, m in sorted(axiom_modules(c, pl['imports']).items()):
+        if m not in present:
+            bad.append(f'missing: {mod_path(m)} (declares the allowlisted {a})')
     sp = mod_path(c['statement'])
     if not os.path.exists(os.path.join(dest, sp)) or \
             open(os.path.join(dest, sp), 'rb').read() != open(os.path.join(ROOT, sp), 'rb').read():

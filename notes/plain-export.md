@@ -33,7 +33,7 @@ Pure Python and git (no Lean, no build): it runs on any host with the tree and t
 | `owned` | its Lean package path (`github_com.tangledbytes.go_vsr`): the leak check refuses any module of that path outside the translations that is not given, wherever it is (a proof copied into another tree) |
 | `give` | the other modules of `proof_roots` the challenge ships (patterns: `*` one name part, `**` any): the package facts (`Base`) and gen-init's `Init`/`PkgTable`, which `gen-init --check` regenerates from its fixed configuration of the example; each must be tier spec or defs, and what they import of the example must be given too |
 | `tcb_collection` | the example's own trust-base baseline (shipped; every other example's is left out) |
-| `allowed_axioms` | `{ name = "Perennial.<full name>", why = "..." }` each: the comparator's permitted axioms besides Lean's three (`challenge.conf`'s `allowed_axioms=`), named in CLAUDE.md's "Done" and the prompt |
+| `allowed_axioms` | `{ name = "Perennial.<full name>", why = "..." }` each: the comparator's permitted axioms besides Lean's three (`challenge.conf`'s `allowed_axioms=`), named in CLAUDE.md's "Done" and the prompt; each one's declaring module is found (namespaces resolved from the source text; the export stops if one is not declared in the tree) and, when it is the example's, given with the example's modules it imports (its vocabulary), whatever their tier, provided none proves a function's spec (a `wp_` theorem: the export stops and says to split the axioms out; the leak check refuses one); a shared tree's (Net, the main tree) must be exported, which the export checks |
 | `checks` | extra checks for CLAUDE.md's list (default none) |
 | `prompt.system`, `prompt.check` | the opening prompt's sentences about the system |
 
@@ -127,12 +127,17 @@ On vr (exported on the VM from this branch, the tree committed as the lab does, 
   identical, CLAUDE.md identical, the differences the hraft files, the export's own files and vr's kept
   gen-init inputs (876 files fewer, `Vr/`'s 26 kept modules more); leak check ok (25,863 Lean
   modules); `gen-init --check` (307 files) and `tier-check --check` now pass in it (before: gen-init crashed).
-- swiftpaxos (`origin/swiftpaxos-plain/2026-12-01`, in progress, `--plan` in a scratch worktree): the
-  plan stops because its given `swiftnet`/`Base` files import three Spec modules that are not given
-  (`examples.swiftnet.RpcWire`, `swift.Counts`, `swift.Wire`): either they are given (add them to
-  `give`; with them the plan holds: 29 modules, `master`'s `InitLinked` and `runtime/PkgInitDsv` left
-  out) or the conversion moves what `Base` needs out of them, as the kits' address moves did. Left to
-  the lead.
+- swiftpaxos (`origin/swiftpaxos-plain/2026-12-01` `80cc0eebb2`, in progress; `--plan` in a scratch
+  worktree, dry): its given `Base` files import three Spec modules (`examples.swiftnet.RpcWire`,
+  `swift.Counts`, `swift.Wire`), now in `give` (the lead: the wire model ships as fixed definitions, as
+  accepted on #47). The plan holds: 45 modules of the part, of which the allowlisted gob axioms' five
+  (`SwiftPaxos/Proof/encoding/gob/{Decoder__Decode,Encoder__EncodeW,NewDecoder,NewEncoder,Vocab}`, axioms
+  only) and their vocabulary found automatically (`Spec/encoding/gob/*`, `Spec/.../swiftnet/Codec`,
+  `Proof/.../swiftnet/NetRpc/Codec`, `Proof/.../lib/{Bufio,LibDeps,NetRpc}`); the other eight axioms are
+  the shared trees' (`Proof/encoding/gob/Init`, `Proof/os/signal/Notify`, `Net/Proof/context/*`,
+  `Net/Proof/net/http/{Init,InitFirst}`); `master`'s `InitLinked` and `runtime/PkgInitDsv` left out as
+  `left-gen-init`; 407 modules of other examples kept for gen-init. Not exported (the conversion is
+  not complete).
 
 How to rerun: `etc/challenge-export.py vr DIR` (any host); then in DIR, with `.lake/packages` linked to
 the built packages, `lake build` of the statement and the goal, the CLAUDE.md checks, and

@@ -23,11 +23,17 @@ give = [
   "SwiftPaxos.Proof.**.Base",
   "SwiftPaxos.Proof.**.Init",
   "SwiftPaxos.Proof.**.PkgTable",
+  # the vocabulary the gob axioms and the package facts are stated in (the wire model: fixed definitions,
+  # accepted on #47; the lead, 2026-12-01)
+  "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.RpcWire",
+  "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Counts",
+  "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Wire",
 ]
 tcb_collection = "etc/tcb-collections/swiftpaxos.txt"
 
 # the trust-boundary axioms the landed kit's proof rests on (etc/tcb-collections/dsv-swiftpaxos.txt on
-# lean, 2026-12-01), allowlisted by name (the lead's list, #76)
+# lean, 2026-12-01), allowlisted by name (the lead's list, #76). The export gives each one's declaring
+# module (the gob ones are the part's, `SwiftPaxos/Proof/encoding/gob/`) with the part's modules it imports
 allowed_axioms = [
   { name = "Perennial.encoding.gob.Decoder.Decode.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
   { name = "Perennial.encoding.gob.Encoder.EncodeW.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
