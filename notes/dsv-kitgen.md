@@ -508,6 +508,10 @@ math-rand-isinit (`e6bfdf9ea8`, `notes/math-rand-isinit.md`): nothing left to do
 
 ## What remains
 
+- (2026-12-01) The plain examples (vr, and each kit as it converts) are exported by `etc/challenge-export.py`
+  (`notes/plain-export.md`), which shares this file's export helpers; two fixes to kitgen's export came
+  with it (vr's gen-init inputs kept, hraft's path-form `proof_roots`), recorded there.
+
 - rabia, quepaxa, swiftpaxos: `challenge_allow` (and likely each kit's address move, as
   paxos's), then their exports; the quepaxa KITGEN retrofit (statement premises of raw form).
 - epaxos's `go.mod` lacks the `models.lab` requirement, so its codec can't be checked by rpcgen.
