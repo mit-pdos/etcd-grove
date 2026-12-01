@@ -496,7 +496,7 @@ theorem sendOk_traced_single {id : w64} {s : NState} {m : MessageM} {ents : List
     {ctx : List w8} {out : List Msg} {evt : w64} (Hok : SendOk id s m ents ctx out)
     (hev : (mtypeOf m.Type').bind sendEvt = some evt) : ∃ mm, out = [mm] := by
   unfold SendOk at Hok
-  rcases Hok with ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩ |
+  rcases Hok with ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
     (⟨HSnap, _⟩ | ⟨Htt, _⟩) | ⟨_, _, _, _, rfl⟩ | (⟨HProp, _⟩ | ⟨HRI, _⟩)
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩

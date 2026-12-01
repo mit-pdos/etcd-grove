@@ -1517,7 +1517,7 @@ theorem wp_applyConf_dyn
   imod rdCred_zero_upd (GF := GF) γ with Hcr0
   iapply (wp_ncfupd_post (App _ _) _ rfl)
   wp_apply +noauto wp_raft_applyConfChange cf rnv.raft' id s cc ccm dq cs'
-      (by rw [Hcfg]; exact Happ) (by have := Hsz; omega) Hltz
+      (by rw [Hcfg]; exact Happ) (by have := Hsz; omega) Hltz (fun hl => by rw [Hwf.1, hl])
       (fun h => by
         rcases h with h | h
         · exact absurd h Hnc
@@ -1774,7 +1774,7 @@ theorem wp_rn_raft_applyConfChange
   icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
   ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
   wp_apply +noauto (raft.applyConfChange.spec_simple wp_raft_applyConfChange) γ.reCfg rnv.raft' id
-      s cc ccm DFrac.discard lrn' Hd' Hsz' Hn' Hltz Hli2 Hlt Hin (by tr_none)
+      s cc ccm DFrac.discard lrn' Hd' Hsz' Hn' Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt Hin (by tr_none)
     $$ [$Hphys $Hccs] as %cs %xs %ls %s' ⟨Hphys, Hccs, Hcs, %Hcs0, %Hok, %Hdom'⟩
   unfold ncfupd
   iintro Hnc

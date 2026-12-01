@@ -227,6 +227,7 @@ theorem raft.appliedSnap.wp_proof
       (snapCfg sv sv.Metadata'.ConfState'.lists) iprop(emp)
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
+      (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => by rcases h with h | h <;> rw [Hrole1] at h <;> cases h)
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => absurd Htr1 h) $$ [$Htrkf $Hcore $Hback2 $Hvotes $Hnew $Htl $Hf2new]

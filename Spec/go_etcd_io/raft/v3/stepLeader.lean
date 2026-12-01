@@ -393,6 +393,9 @@ abbrev stepLeader.spec : Prop :=
     m.Type' = MsgUnreachable ∨ m.Type' = MsgSnapStatus ∨ m.Type' = MsgTransferLeader ∨
     m.Type' = MsgCheckQuorum)) →
   s.role = .leader →
+  -- (2026-12-01, #66 T2 phase 4b: F3) stepping as one (`r.step = stepLeader`, `NStateWf`): a peer's F2
+  -- (`prAkW`) is known where it sends appends (`maybeSendAppend`'s premise)
+  s.stepfn = stepFuncOf .leader →
   -- (2026-10-29, stage U7) the term past `0` that `send` stamps (`SentMsgShape`): a heartbeat's
   -- (`bcastHeartbeat`) and a transfer's (`sendTimeoutNow`, `sendAppend`); the other sending paths
   -- have it from the premises below

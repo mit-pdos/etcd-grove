@@ -43,9 +43,9 @@ gated premises vacuous; the names `raftNames0`, which the capability does not re
 theorem raft.applyConfChange.specU_of_tracedSpec
     (h : raft.applyConfChange.tracedSpec (GF := GF) (hG := hG)) :
     raft.applyConfChange.specU (GF := GF) (hG := hG) := by
-  intro c r id s cc ccm dq c' Happ Hsz Hltz Hcand Hli2 Hlt Htr
+  intro c r id s cc ccm dq c' Happ Hsz Hltz Hsfl Hcand Hli2 Hlt Htr
   iintro %Φ ⟨#Hpkg, Hphys, Hcc⟩ HΦ
-  iapply h c r id s cc ccm dq c' raftNames0 Happ Hsz Hltz Hcand Hli2 Hlt (fun hn => absurd Htr hn)
+  iapply h c r id s cc ccm dq c' raftNames0 Happ Hsz Hltz Hsfl Hcand Hli2 Hlt (fun hn => absurd Htr hn)
     $$ [$Hpkg $Hphys $Hcc]
   · rw [Htr]; simp only [trCapB]; iempintro
   inext
@@ -68,12 +68,12 @@ private theorem applyCC_follower_pstate {c' : CfgM} {id : w64} {s s' : NState}
 `toPState`, `simIdle_congr`); untraced, the gate from the struct's nil logger, the capability `emp`. -/
 theorem raft.applyConfChange.tracedSpec_of_spec (h : raft.applyConfChange.spec (GF := GF) (hG := hG)) :
     raft.applyConfChange.tracedSpec (GF := GF) (hG := hG) := by
-  intro c r id s cc ccm dq c' γ Happ Hsz Hltz Hcand Hli2 Hlt Htrg
+  intro c r id s cc ccm dq c' γ Happ Hsz Hltz Hsfl Hcand Hli2 Hlt Htrg
   iintro %Φ ⟨#Hpkg, Hphys, Hcc, Hcap⟩ HΦ
   icases ownRaftPhysC_traceLoggerG _ _ _ _ _ $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   cases htr : s.gh.tr with
   | none =>
-    iapply h c r id s cc ccm dq c' iprop(emp) Happ Hsz Hltz Hcand Hli2 Hlt (fun hn => absurd htr hn)
+    iapply h c r id s cc ccm dq c' iprop(emp) Happ Hsz Hltz Hsfl Hcand Hli2 Hlt (fun hn => absurd htr hn)
       $$ [$Hpkg $Hphys $Hcc]
     · rw [htr]
       iapply hookGate_none r _ tl iprop(emp) (Htlok htr)
@@ -94,7 +94,7 @@ theorem raft.applyConfChange.tracedSpec_of_spec (h : raft.applyConfChange.spec (
       (fun _ _ => trivial) (fun _ => hboot) (fun _ => hcl) (by rw [hc]; exact Nat.le_refl _) (fun _ => ⟨hb1, hb2, hb3⟩) Htlok
       $$ [$Htl Hcap]
     · rw [htr]; iexact Hcap
-    iapply h c r id s cc ccm dq c' _ Happ Hsz Hltz Hcand Hli2 Hlt (fun _ => hf) $$ [$Hpkg $Hphys $Hcc $Hgate]
+    iapply h c r id s cc ccm dq c' _ Happ Hsz Hltz Hsfl Hcand Hli2 Hlt (fun _ => hf) $$ [$Hpkg $Hphys $Hcc $Hgate]
     inext
     iintro %cs %xs %os %ls %lns %s' ⟨H1, H2, H3, %H4, %H5, Hcap⟩
     iapply HΦ $$ %cs %xs %os %ls %lns %s'
@@ -118,7 +118,7 @@ theorem raft.applyConfChange.spec_proof
     (wp_Changer_Simple : confchange.Changer.Simple.spec (GF := GF) (hG := hG))
     (wp_raft_switchToConfig : raft.switchToConfig.spec (GF := GF) (hG := hG)) :
     raft.applyConfChange.spec (GF := GF) (hG := hG) := by
-  intro c r id s cc ccm dq c' Q Happ0 Hsz Hltz Hcand Hli2 Hlt Htrg
+  intro c r id s cc ccm dq c' Q Happ0 Hsz Hltz Hsfl Hcand Hli2 Hlt Htrg
   wp_start as H
   iNamed H
   iapply (wp_ncfupd _ _ rfl)
@@ -193,7 +193,7 @@ theorem raft.applyConfChange.spec_proof
       · simp only [trOwn]; iframe Hocfg; ipureintro; exact Hsz0
     ihave #Hf2new := prAkW_prKept (GF := GF) s prs' pvs' (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk) Hnw0 Hlt $$ Hf2
     wp_apply wp_raft_switchToConfig c'.cfg r id s tv cfgv trk prs' pvs' tl c Q
-        (fun _ _ => Hmk) Hltz Hcand
+        (fun _ _ => Hmk) Hltz Hsfl Hcand
         (fun hl => by
           simp only at Hpk; rw [Hli'] at Hpk
           exact Hpk.prOkN (fun v p hv => Hok0.lookup hl hv) (fun hns => Hli2 hns hl))
@@ -252,7 +252,7 @@ theorem raft.applyConfChange.spec_proof
           · simp only [trOwn]; iframe Hocfg; ipureintro; exact Hsz0
         ihave #Hf2new := prAkW_prKept (GF := GF) s prs' pvs' (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk) Hnw0 Hlt $$ Hf2
         wp_apply wp_raft_switchToConfig c'.cfg r id s tv cfgv trk prs' pvs' tl c Q
-            (fun _ _ => Hmk) Hltz Hcand
+            (fun _ _ => Hmk) Hltz Hsfl Hcand
             (fun hl => by
               simp only at Hpk; rw [Hli'] at Hpk
               exact Hpk.prOkN (fun v p hv => Hok0.lookup hl hv) (fun hns => Hli2 hns hl))
@@ -298,7 +298,7 @@ theorem raft.applyConfChange.spec_proof
           · simp only [trOwn]; iframe Hocfg; ipureintro; exact Hsz0
         ihave #Hf2new := prAkW_prKept (GF := GF) s prs' pvs' (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk) Hnw0 Hlt $$ Hf2
         wp_apply wp_raft_switchToConfig c'.cfg r id s tv cfgv trk prs' pvs' tl c Q
-            (fun _ _ => Hmk) Hltz Hcand
+            (fun _ _ => Hmk) Hltz Hsfl Hcand
             (fun hl => by
               simp only at Hpk; rw [Hli'] at Hpk
               exact Hpk.prOkN (fun v p hv => Hok0.lookup hl hv) (fun hns => Hli2 hns hl))

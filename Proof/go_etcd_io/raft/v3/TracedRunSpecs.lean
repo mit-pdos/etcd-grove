@@ -66,6 +66,8 @@ abbrev raft.applyConfChange.tracedSpec : Prop :=
   ccApplyM ccm.transition ccm.changes (cfgStateC c) = some c' →
   (GMap.size c'.cfg.ids : Int) ≤ 2 ^ 62 →
   (s.role = .leader → s.term ≠ W64 0) →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`NStateWf`; `switchToConfig`'s sends)
+  (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c'.cfg.voters) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →

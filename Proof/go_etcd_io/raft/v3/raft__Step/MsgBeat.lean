@@ -147,7 +147,7 @@ theorem wp_Step_MsgBeat {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG :=
     simp only [stepFuncOf]
     imod (preceipt_zero (GF := GF)) with #Hrc00
     gates_lead
-    wp_apply _P.stepLeader c r id s ml m ents sn ctx rs 0 R.G1 R.GE R.Gp1 R.Gp2 R.Gc (.inr (.inl Hty)) Hrole (fun _ => HLT Hrole)
+    wp_apply _P.stepLeader c r id s ml m ents sn ctx rs 0 R.G1 R.GE R.Gp1 R.Gp2 R.Gc (.inr (.inl Hty)) Hrole (by rw [Hwf.1, Hrole]) (fun _ => HLT Hrole)
         (fun Hc => by rw [Hty] at Hc; exact absurd Hc (by w32_ne))
         (fun Hc => by
           exfalso; rw [Hty] at Hc

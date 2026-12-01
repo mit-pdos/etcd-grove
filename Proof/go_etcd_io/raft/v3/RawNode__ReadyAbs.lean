@@ -101,7 +101,7 @@ theorem xReadyOk_of {γ : RaftNames} {md : RnMode} {id : w64} {s : NState} {st :
       cases hx
       have ht : st.msg.Term' ≠ W64 0 := (hxw _ (hw e)).2
       exact ⟨(fun h => by cases h), hq.2.1 (.inr ⟨e, ht⟩), (fun _ => ht), fun hnv _ => (hxw _ (hw e)).1 hnv,
-        fun _ => (hq.2.2.2 e).imp (fun h => h) (hxs _)⟩
+        fun _ => (hq.2.2.2.1 e).imp (fun h => h) (hxs _)⟩
     · cases hx
 
 end pure

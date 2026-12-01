@@ -8,6 +8,48 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: the append senders, `stepLeader`, `switchToConfig` and `applyConfChange` take a leader stepping as one (#66 tier 2, T2 (A), phase 4b)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__maybeSendAppend.lean`, `raft__sendAppend.lean`, `raft__bcastAppend.lean`,
+  `raft__maybeSendSnapshot.lean`, `stepLeader.lean`, `raft__switchToConfig.lean`, `raft__applyConfChange.lean` (`spec`,
+  `specU`, `specS`); their restatements `raft.{maybeSendAppend,sendAppend,bcastAppend}.untracedTriple`
+  (`TracedUntracedSend.lean`), `stepLeader.untracedTriple` (`TracedUntracedStep.lean`), `raft.applyConfChange.tracedSpec`
+  (`TracedRunSpecs.lean`).
+- **Defect.** F3 at a send (the entry below) reads the peer's F2, `ownRaftPhys`'s `prAkW`, which is guarded by
+  `s.role = .leader ∧ s.stepfn = stepFuncOf .leader` (a `become*` stores `r.step` before `r.state`, and `reset` raises the
+  term between); `maybeSendAppend` knew only `s.role = .leader`.
+- **Evidence.** The code: `maybeSendAppend` runs only in `stepLeader` (dispatched through `r.step`), after `becomeLeader`
+  (`stepCandidate`, which stores `r.step = stepLeader` first), and in `switchToConfig`'s leader branch, reached from
+  `applyConfChange` at rest (`RawNode.ApplyConfChange`, `NStateWf`), from `Bootstrap` and `appliedSnap` (a follower). None
+  is inside a `become*`'s window.
+- **Change.** `maybeSendAppend`, `sendAppend`, `bcastAppend` and `stepLeader` take `s.stepfn = stepFuncOf .leader` after
+  `s.role = .leader`; `maybeSendSnapshot` takes `s.role = .leader` and `s.stepfn = stepFuncOf .leader` (its only caller is
+  `maybeSendAppend`); `switchToConfig` and the three `applyConfChange` statements take
+  `s.role = .leader → s.stepfn = stepFuncOf .leader`. Callers discharge it from `NStateWf` (`raft.Step`'s dispatchers,
+  `RawNode.ApplyConfChange`, `wp_applyConf_dyn`, `node.run`), from `becomeLeader`'s state (`stepCandidate`), or by the role
+  (`Bootstrap`, `appliedSnap`: followers). Raft-internal only: no `Api`/`Linked`/client premise.
+- **Decision.** Helper 4b of #66 T2 (zeldovich-proving-3, t2): needed by phase 4b step 1, not in the plan's text; for the
+  lead's review, 2026-12-01.
+
+## 2026-12-01: `raft.send.spec`'s `MsgApp` and `MsgSnap` carry F3; the outbox keeps it (`XQOk`'s `MsgF3Q`) (#66 tier 2, T2 (A), phase 4b)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__send.lean` (`SendOk`'s stamped clause (b), `SnapOut`); the outbox invariant
+  `XQOk` (`Proof/go_etcd_io/raft/v3/InvRaftPhys.lean`, a defs module).
+- **Defect.** A receiver needs (phase 4b step 3 on) that an append from a leader at term `T` carries only entries of `T`, or
+  that the destination's append response at `T` is recorded (`NGhost.ak`) (F3); nothing said so of a sent or queued message.
+- **Evidence.** `maybeSendAppend`: `entries(Next)` succeeds, with no snapshot pending, only past the peer's storage-backed
+  floor (phase 4a's success law at `k := c`), and the peer's F2 (`prAkW`, `PrAkC.termFrom`) gives the log's terms from `Next`
+  on; the entries are a prefix of the log from `Next` (`TermFromL.prefix_terms`). `maybeSendSnapshot`: `raftLog.snapshot` at
+  the floor raised to `n` gives the index at or past `cutFloor`, where the term is the node's. A recorded peer is the other
+  disjunct.
+- **Change.** `SendOk`'s clause (b) gains `m.Type' = MsgApp → (∀ e ∈ ents, e.Term' = s.term) ∨ (s.gh.ak !! (m.To',
+  s.term)).isSome` (before `out = …`; vacuous for the heartbeat and read-index response it also covers); `SnapOut` gains
+  `sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (m.To', s.term)).isSome`. `XQOk` gains a last conjunct `MsgF3Q s st` (the same
+  of a queued message, at its own term: stable as the term rises; `XQOk.mono` takes the records growing, `XQOk.ak_insert`,
+  `XfOk.ak_insert` at `ownRaftPhysC_ak_record`). Premises stronger for `send`'s callers, all raft-internal: the `MsgApp`
+  and `MsgSnap` senders prove it, the others discharge it by type.
+- **Decision.** Phase 4b plan, items 1-2 (lead of #66 T2, zeldovich-proving-3, t2); applied by helper 4b, 2026-12-01.
+
 ## 2026-12-01: `raftLog.firstIndex`/`mustCheckOutOfBounds`/`slice`/`entries` succeed past a known compaction point (#66 tier 2, T2 (A), phase 4a)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__firstIndex.lean`, `raftLog__mustCheckOutOfBounds.lean`, `raftLog__slice.lean`,

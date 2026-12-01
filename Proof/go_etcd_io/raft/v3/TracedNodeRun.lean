@@ -866,7 +866,7 @@ theorem wp_applyConf_dyn_g
   imod rdCred_zero_upd (GF := GF) γ with Hcr0
   iapply (wp_ncfupd_post (App _ _) _ rfl)
   wp_apply +noauto hCC cf rnv.raft' id s cc ccm dq cs' γ
-      (by rw [Hcfg]; exact Happ) (by have := Hsz; omega) Hltz
+      (by rw [Hcfg]; exact Happ) (by have := Hsz; omega) Hltz (fun hl => by rw [Hwf.1, hl])
       (fun h => by
         rcases h with h | h
         · exact absurd h Hnc

@@ -67,7 +67,7 @@ theorem raft.bcastAppend.wp_proof
     (wp_ProgressTracker_Visit : tracker.ProgressTracker.Visit.spec (GF := GF) (hG := hG))
     (wp_raft_sendAppend : raft.sendAppend.spec (GF := GF) (hG := hG)) :
     raft.bcastAppend.spec (GF := GF) (hG := hG) := by
-  intro nc c r id s G Hlead Htz Hidx
+  intro nc c r id s G Hlead Hsf Htz Hidx
   wp_start as Hpre
   iNamed Hpre
   wp_auto
@@ -148,7 +148,7 @@ theorem raft.bcastAppend.wp_proof
     · -- a peer: `sendAppend` may add `App`s and change `Progress`es
       rw [decide_eq_false Hii]
       wp_auto
-      wp_apply wp_raft_sendAppend _ _ _ { sendMsgs s ms with prvals := <[i := p]> pvs0 } i G Hii (by exact Hicfg) (by exact Hlead) (by exact Htz) Hidx
+      wp_apply wp_raft_sendAppend _ _ _ { sendMsgs s ms with prvals := <[i := p]> pvs0 } i G Hii (by exact Hicfg) (by exact Hlead) (by exact Hsf) (by exact Htz) Hidx
         $$ [$Hphys HG] as %ms' %pvs' ⟨Hphys, %Hms', %Hmm', HG⟩
       · -- (Q8 stage 1, slice 6) the caller's gate for this peer's message, at `s`
         isplitr

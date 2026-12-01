@@ -130,6 +130,9 @@ abbrev raft.switchToConfig.spec : Prop :=
     (tl : GoInterface) (c0 : CfgM) (Q : IProp GF),
   (s.role = .leader → id ∈ c.voters → MatchKept s.prvals pvs) →
   (s.role = .leader → s.term ≠ W64 0) →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`NStateWf`), for its sends
+  -- (`maybeSendAppend`'s, `bcastAppend`'s)
+  (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c.voters) →
   (s.role = .leader → ∀ v p, pvs !! v = some p → PrOkN s.gh.ns s.logst p) →
   -- (step 5) in place of step 4's traced premise: at a traced node, a follower

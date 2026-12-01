@@ -1118,3 +1118,32 @@ change. Phase 4a (the success law of `entries`, above) given to a helper (`raft-
    and `raft.Step.spec` gain `"#Hf3"`; the dispatchers pass it to `ownRaftGhost_step_app_accept`/`_snap_restore`.
 5. *Step 4*: drop `MsgCarries`, `witE`'s fourth case and `cutWitV_cut`'s `□ ∀ m, isMessage γ m -∗ msgF3 γ m`.
 Then stage 3 (the node-API cut laws `readyEnterAt_cutLag`/`_crashCutLag`, H1/H2 at the `Ready`) and T3.
+
+### Phase 4b items 1-2 (2026-12-01, helper 4b): F3 at the sends, and on the outbox
+
+**Today.** `raft.send.spec`'s `SendOk` says nothing of a `MsgApp`'s entries' terms nor of a `MsgSnap`'s term; the outbox
+invariant `XQOk` keeps only the transfer messages' facts. `maybeSendAppend` (and `sendAppend`, `bcastAppend`, `stepLeader`)
+know `s.role = .leader` only.
+
+**With this change.**
+
+    SendOk (b) … ∧ (m.Type' = MsgApp → (∀ e ∈ ents, e.Term' = s.term) ∨ (s.gh.ak !! (m.To', s.term)).isSome) ∧ out = …
+    SnapOut … := m.Type' = MsgSnap → ∃ sv, sn = some sv ∧ out = … ∧
+      (sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (m.To', s.term)).isSome)
+    XQOk id s st := … ∧ MsgF3Q s st      -- the same of a queued message, at its own term (`InvRaftPhys.lean`)
+
+`maybeSendAppend` reads the peer's floor `cf` (`ownRaftPhysC_f2`, `prAkW_lookup`) and calls `entries(Next)` at `k := cf`:
+success puts `cutFloor cf ≤ Next` (no snapshot pending: `cf < Next`; pending: the base), `PrAkC.termFrom` gives
+`TermFromL … Next`, and `TermFromL.prefix_terms` (`Defs.lean`) every entry sent of the term. `maybeSendSnapshot` calls
+`raftLog.snapshot` at `k := max cf n` (the floor raised, as `BecomeSnapshot` keeps it): the index is at or past
+`cutFloor (max cf n)`, from which the log's terms are the node's (`Next ≤ cutFloor n`). Both read F2 under its guard, so
+`maybeSendAppend`, `sendAppend`, `bcastAppend`, `stepLeader` take `s.stepfn = stepFuncOf .leader`, `maybeSendSnapshot` the
+role and the step function, `switchToConfig` and `applyConfChange` (all three statements) `s.role = .leader → s.stepfn =
+stepFuncOf .leader`.
+
+**Why.** Item 1-2 of the phase 4b plan: the receiver's `msgF3` (items 3-4) is read off the queued messages at the `Ready`.
+
+**Risk.** Raft-internal premises only: callers have them from `NStateWf` (`raft.Step`'s dispatchers, `RawNode.ApplyConfChange`,
+`wp_applyConf_dyn`, `node.run`), `becomeLeader`'s state (`stepCandidate`) or a follower's role (`Bootstrap`, `appliedSnap`).
+No `Api`/`Linked`/`isRaftMsg` text, no client premise, no `NState` field, no frame change. Two ledger entries (2026-12-01,
+phase 4b).
