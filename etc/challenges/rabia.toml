@@ -21,24 +21,22 @@ proof = "Rabia.Proof.rabia.examples.rabianet.TopLevelRobustness"
 namespace = "rabia.examples.rabianet"
 theorem = "rabia_robust"
 
-# the example's own Lean trees (module prefixes): the export leaves out every module under them but the
-# statement's closure and `give`; and its Lean package path, whose modules anywhere in the tree (outside
-# the translations) must be the given ones (the leak check)
-proof_roots = ["Rabia.Spec", "Rabia.Proof"]
+# the example's own Lean trees (module prefixes): the system's package path only, as swiftpaxos's
+# (zeldovich-coordinator, #76 comment 7327869792; the kit runs' form). The part's other modules (zerolog's,
+# gogo's and their facts and initializers, the allowlisted axioms' modules with their vocabulary,
+# `runtime/PkgInitDsv`, zerolog's `NewNil` and `internal/json/InitLoop` lemmas) are outside them, so they
+# ship as the environment. (Until 2026-12-01 the whole part, `Rabia.Spec`/`Rabia.Proof`, with those given.)
+# The export leaves out every module under the roots but the statement's closure and `give`; `owned` is
+# rabia's Lean package path, whose modules anywhere in the tree (outside the translations) must be the
+# given ones (the leak check)
+proof_roots = ["Rabia.Spec.rabia", "Rabia.Proof.rabia"]
 owned = "rabia"
-# the package facts and gen-init's initializers and package table of every package of the part (Rabia's,
-# zerolog's, gogo's); `**` any name parts; never a proof (tier spec or defs only). Besides, what gen-init's
-# outputs import: the part's registrations of external initializers (`runtime.PkgInitDsv`, generated), and
-# the two zerolog lemmas its generated initializers apply (`NewNil`: `New(nil)` and `Nop()`, which
-# zerolog's initializer runs; `internal.json.InitLoop`: `internal/json`'s `init` loop), library facts of
-# zerolog's code, not of Rabia's
+# the package facts and gen-init's initializers and package table of the system's packages; `**` any
+# name parts; never a proof (tier spec or defs only)
 give = [
   "Rabia.Proof.**.Base",
   "Rabia.Proof.**.Init",
   "Rabia.Proof.**.PkgTable",
-  "Rabia.Proof.runtime.PkgInitDsv",
-  "Rabia.Proof.github_com.rs.zerolog.NewNil",
-  "Rabia.Proof.github_com.rs.zerolog.internal.json.InitLoop",
 ]
 # CLAUDE.md's sentence on the goal's premises
 premises = "the goal `rabia_robust.spec` takes one premise, on the machines' initial state: every process is launched with `GODEBUG`'s `fips140` setting unset or `off` (`crypto.fips140.godebugFips140 = \"\" ∨ crypto.fips140.godebugFips140 = \"off\"`), which go-redis's initializer's axiom needs"
@@ -46,9 +44,10 @@ premises = "the goal `rabia_robust.spec` takes one premise, on the machines' ini
 tcb_collection = "etc/tcb-collections/rabia.txt"
 
 # the trust-boundary axioms the proof rests on (etc/tcb-collections/rabia.txt, its 13 `axiom` lines,
-# 2026-12-01), allowlisted by name (no KitLibs: zeldovich-coordinator, #76 comment 7324860296). The
-# export gives each one's declaring module (gogo's and zerolog's are the part's,
-# `Rabia/Proof/github_com/{gogo,rs}/`) with the part's modules it imports.
+# 2026-12-01), allowlisted by name (no KitLibs: zeldovich-coordinator, #76 comment 7324860296). Their
+# declaring modules are outside proof_roots, so shipped as the environment: the part's
+# (`Rabia/Proof/github_com/{gogo,rs}/`) and the main tree's (go-redis's `Init`, `os/signal/Notify`,
+# `runtime/Init`).
 allowed_axioms = [
   { name = "Perennial.github_com.go_redis.redis.v8.wp_initialize'", why = "go-redis v8.11.5's initializer establishes its package fact when the fips140 GODEBUG setting is unset or off (the goal's premise): translated names only, its untranslated init code and its imports' (crypto/tls's closure, whose crypto/internal/fips140 init panics on an unknown setting) run at program start and return (refuted without the condition: notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md; author's notes notes/axiom-review/go-redis-init-fips.md, independent review pending)" },
   { name = "Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'", why = "gogo/protobuf's gogoproto initializer establishes its package fact: translated names only, its untranslated init code runs at program start and returns (review notes/axiom-review/dsv-inits/github-com-gogo-protobuf-gogoproto.md)" },
