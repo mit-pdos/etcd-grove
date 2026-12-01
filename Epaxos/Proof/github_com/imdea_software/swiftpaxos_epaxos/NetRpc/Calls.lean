@@ -63,6 +63,7 @@ theorem tagOk_registerReply (id : w64) (nl : List GoString) (r il : Bool) :
 section calls
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [examples.epaxosnet.Assumptions] [master.Assumptions] [epaxos.Assumptions]
@@ -82,7 +83,7 @@ theorem masterSvc_register (γ : EpNames) (args : List w8) (Φ : List w8 → GoS
   unfold masterSvc; rw [if_pos rfl]
 
 /-- Replica `k`'s `RegisterArgs` fit the frames the net/rpc model's server reads. -/
-theorem regArgs_fit (k : Nat) :
+theorem regArgs_fit (k : Nat) (hk : k ∈ replicaNodes) :
     (encRegisterArgs (replicaIp k) (portOf k)).length ≤ net.rpc.maxFrameN := by
   have hlen : ∀ (addr : GoString) (port : w64),
       (encRegisterArgs addr port).length ≤ 27 + tRegisterArgs.length + addr.length := by
@@ -91,7 +92,7 @@ theorem regArgs_fit (k : Nat) :
     split <;> split <;> simp [u64Le_length] <;> omega
   have h := hlen (replicaIp k) (portOf k)
   have ht : tRegisterArgs.length ≤ 100 := by simp [tRegisterArgs]
-  have hi : (replicaIp k).length ≤ 100 := by simp [replicaIp]
+  have hi := replicaIp_length hk
   unfold net.rpc.maxFrameN; omega
 
 /-- Net's `Client.Call`, its outcomes merged: success with the decoded reply `Θ rep true`, or an
@@ -284,7 +285,7 @@ theorem registerCall_holds (L : CodecLaws (GF := GF))
       · iexact Hpa
       iintro _
       isplitr
-      · ipureintro; exact regArgs_fit k
+      · ipureintro; exact regArgs_fit k hk
       rw [masterSvc_register]
       unfold registerSpec errAns
       isplitl

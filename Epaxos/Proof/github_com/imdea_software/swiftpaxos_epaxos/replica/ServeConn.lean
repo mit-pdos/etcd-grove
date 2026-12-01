@@ -36,6 +36,7 @@ theorem leAcc_snoc (bs : List w8) (x : w8) :
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS] [io.Assumptions]
 
 /-- The bytes of a client's stream are zeros up to its fifth byte (`PROPOSE`, `CommandId 0`). -/

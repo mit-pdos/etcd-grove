@@ -21,6 +21,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
@@ -38,7 +39,7 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
   intro γ knode id L sl als cfg logger proxy c
   wp_start as ⟨%Hkn, #Hlf, #Hsl, #HCI, Hrs, #Hcfg, %Hpx, #Hproxy, #Hlog⟩
   ihave %Hok := listFinal_ok $$ Hlf
-  have hL5 : L.length = 5 := by unfold finalListOk at Hok; rw [Hok.length_eq]; decide
+  have hL5 : L.length = 5 := by unfold finalListOk at Hok; rw [Hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
   have hid : id < 5 := by
     have := (List.getElem?_eq_some_iff.mp Hkn.2).1; omega
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl

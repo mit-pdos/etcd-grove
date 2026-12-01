@@ -28,6 +28,7 @@ open EtcdGrove EtcdGrove.linkv github_com.mit_pdos.etcd_grove.examples.lib.remot
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Assumptions]
 variable [π : NetProtoGS]

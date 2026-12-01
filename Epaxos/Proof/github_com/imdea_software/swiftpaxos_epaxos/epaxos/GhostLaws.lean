@@ -89,6 +89,7 @@ theorem fresh_key (l : List (Nat × Proposal)) :
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-! ## Big separating conjunctions under an update -/
 

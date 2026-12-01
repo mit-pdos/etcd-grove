@@ -28,6 +28,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [examples.epaxosnet.Assumptions] [epaxos.Assumptions]
@@ -211,11 +212,8 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
           (by fmt_encode) (by fmt_fits) (.str _ _ _ (.int _ _ _ _ (.int _) .nil))
           $$ [$Hfmt $Hfa] as %out ⟨-, %Hout⟩
       have hout := sprintf_str_colon_int _ _ _ Hout
-      have hk6 : k ≤ 6 := by
-        simp only [replicaNodes, List.mem_cons, List.mem_nil_iff, _root_.or_false] at hkr; omega
-      have hz : sint.Z (portOf k + W64 1000) = 8500 + (k : Int) := by unfold portOf; word
       have hra : out = rpcAddrOf k := by
-        rw [hout, rpcAddrOf_fmt k, hz]
+        rw [hout, rpcAddrOf_fmt k]
       subst hra
       ihave %Hndsl := ownSlice_len _ _ _ $$ Hnds
       rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z nds.len by

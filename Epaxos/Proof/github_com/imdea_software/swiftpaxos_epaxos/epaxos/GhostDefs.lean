@@ -33,6 +33,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- The re-proposal tokens' authority of replica `i`: its entries `l` (no repeated key) are a
 sub-multiset of `chan`. -/

@@ -47,6 +47,7 @@ theorem applyStep_sameAt (S S1 : Sys) (i j : Nat) (r : RState × List Out) (hj :
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- The ops' inputs meet the premise (read off their connections; as `ops_pre`). -/
 theorem ops_preD (γ : EpNames) (S : Sys) :

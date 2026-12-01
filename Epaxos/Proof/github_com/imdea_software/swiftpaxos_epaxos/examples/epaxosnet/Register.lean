@@ -26,6 +26,7 @@ open github_com.imdea_software.swiftpaxos_epaxos
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [examples.epaxosnet.Assumptions] [master.Assumptions] [epaxos.Assumptions]

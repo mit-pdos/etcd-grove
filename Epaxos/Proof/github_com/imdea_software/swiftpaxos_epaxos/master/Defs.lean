@@ -16,8 +16,8 @@ The master's predicates and the specs of its functions (the lab's
   master calls them); the promoted `Printf`/`Fatal` (`wp_Master_Printf`, `wp_Master_Fatal`, from
   dlog's specs, `Interface/Misc.lean`).
 
-Ports: the kit's master listens on `":7501"`; replica node `k` registers `(replicaIp k, portOf k)`,
-`portOf k = 7500 + k` (the lab: 7001, 7000 + k).
+Ports (the deployment's, `EpCfg`): the master listens on `masterLis` (`":" ++ its port`); replica node
+`k` registers `(replicaIp k, portOf k)`, its address's host and port.
 -/
 module
 
@@ -60,6 +60,7 @@ theorem ks_full (ks : List Nat) (hnd : ks.Nodup) (hsub : ∀ k ∈ ks, k ∈ rep
       · exact hsub x hx)
   simp [replicaNodes] at this; omega
 
+variable [EpCfg] in
 theorem ks_perm (ks : List Nat) (hnd : ks.Nodup) (hsub : ∀ k ∈ ks, k ∈ replicaNodes)
     (h5 : ks.length = 5) : finalListOk (ks.map peerAddrOf) := by
   unfold finalListOk
@@ -79,8 +80,9 @@ theorem set_app_end {α : Type} (L v : List α) (y : α) (n : Nat) (hL : L.lengt
   subst hL
   simp
 
+variable [EpCfg] in
 theorem rpcAddrOf_fmt (k : Nat) :
-    rpcAddrOf k = replicaIp k ++ go!":" ++ fmt.decimal (8500 + k) := rfl
+    rpcAddrOf k = replicaIp k ++ go!":" ++ fmt.decimal (sint.Z (portOf k + W64 1000)) := rfl
 
 theorem sprintf_str_colon_int [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
     [go.IntoValInj GoString] [go.IntoValInj w64] [go.string ↓u go.string]
@@ -111,6 +113,7 @@ end fld
 section master
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions]
@@ -121,7 +124,7 @@ variable [master.Assumptions]
 read-only, with no configured leader); the lock and its condition variable as `New` makes them. -/
 def masterFresh (m cfg logger : Loc) : IProp GF :=
   iprop(∃ (x : master.Master) (c : config.Config),
-    m ↦ x ∗ ⌜x.Logger' = logger ∧ x.N' = W64 5 ∧ x.port' = W64 7501 ∧ x.config' = cfg ∧
+    m ↦ x ∗ ⌜x.Logger' = logger ∧ x.N' = W64 5 ∧ x.port' = masterPort ∧ x.config' = cfg ∧
       x.finishInit' = false ∧ x.nextLeader' = W64 (-1) ∧ sint.Z x.nodeList'.cap = 5 ∧
       sint.Z x.addrList'.cap = 5 ∧ sint.Z x.portList'.cap = 5⌝ ∗
     x.nodeList' ↦* ([] : List GoString) ∗ ownSliceCap GoString x.nodeList' (DFrac.own 1) ∗
@@ -230,6 +233,7 @@ end master
 section logger
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [master.Assumptions]
 
@@ -264,6 +268,7 @@ end logger
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [examples.epaxosnet.Assumptions]
@@ -274,7 +279,7 @@ abbrev master.New.specM : Prop :=
   ∀ (cfg logger : Loc) (c : config.Config),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.master ∗
       cfg ↦□ c ∗ ⌜c.Leader' = null⌝ ∗ logger ↦□ dlog.Logger.mk null false }}
-    (App (App (App (App (Val (@! master.New)) (Val #(W64 5))) (Val #(W64 7501))) (Val #cfg))
+    (App (App (App (App (Val (@! master.New)) (Val #(W64 5))) (Val #masterPort)) (Val #cfg))
       (Val #logger))
   {{ (m : Loc), RET #m; masterFresh m cfg logger }}
 
@@ -329,7 +334,7 @@ abbrev Master.Run.specM (γ : EpNames) (W : net.rpc.RpcWorld GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.master ∗
       isPkgInit (PROP := IProp GF) pkg_id.net.http ∗
       masterFresh m cfg logger ∗ listUnset γ ∗ ⌜W.SS = rpcSS γ⌝ ∗
-      RpcHttpAddr.rpcLisP W go!":7501" (connectReq defaultRPCPath) connectAns ∗
+      RpcHttpAddr.rpcLisP W masterLis (connectReq defaultRPCPath) connectAns ∗
       replicaRpcs W ∗ muxOwner [] ∗ defaultSrvFresh ∗ threadTok ∗
       rpcReady ∗ net.rpc.srvEnv ∗ dialEnv ∗
       ⌜threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64⌝ }}

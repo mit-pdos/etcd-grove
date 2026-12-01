@@ -28,6 +28,7 @@ theorem outbox_ne {S : Sys} (hS : Inv S) {i to : Nat} {m : Msg} {rest : List Msg
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 instance ite_timeless {c : Prop} [Decidable c] {P Q : IProp GF} [Timeless P] [Timeless Q] :
     Timeless (if c then P else Q) := by

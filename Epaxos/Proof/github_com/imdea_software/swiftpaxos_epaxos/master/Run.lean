@@ -2,8 +2,8 @@
 `m.Run()` (`Master.Run.specM`) on the master `New` built: it sets up the lock (`masterLockInv`,
 from the fresh fields and `listUnset`), registers the master on net/rpc's `DefaultServer`
 (`rpc.Register`; on its error `Run` returns), `rpc.HandleHTTP()` (the master's address is the only
-address the wildcard `":7501"` takes with a service in `rpcSS`: `srvServes` holds at every address
-the listener takes), listens on `":7501"` (on an error `Run` returns), forks `run()` and serves
+address the wildcard `masterLis` takes with a service in `rpcSS`: `srvServes` holds at every address
+the listener takes), listens on `masterLis` (on an error `Run` returns), forks `run()` and serves
 (`http.Serve(l, nil)`, which returns only on a listener error).
 -/
 module
@@ -28,25 +28,18 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [examples.epaxosnet.Assumptions] [epaxos.Assumptions]
 variable [log.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF] [RH : RpcHttpHyp GF]
-
-/-- The wildcard `":7501"` takes no replica rpc address (their ports are 8502..8506). -/
-theorem wild_not_replicaRpc (a : GoString) (ha : lisAccepts go!":7501" a)
-    (hr : a ∈ replicaRpcAddrs) : False := by
-  have hb := (lisAcceptsB_iff (la := go!":7501") (a := a)).mpr ha
-  rw [replicaRpcAddrs_lit] at hr
-  simp only [List.mem_cons, List.mem_nil_iff, _root_.or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl <;> revert hb <;> decide
 
 /-- Every address the master's listener takes is served by the `DefaultServer` once the master is
 registered as `"Master"`. -/
 theorem master_srvServes (γ : EpNames) (W : net.rpc.RpcWorld GF) (γs : GName)
     (hW : W.SS = rpcSS γ) :
     net.rpc.svcReg γs epCodec go!"Master" (masterSvc γ) ⊢
-      □ ∀ a, ⌜lisAccepts go!":7501" a⌝ → net.rpc.srvServes γs epCodec W a := by
+      □ ∀ a, ⌜lisAccepts masterLis a⌝ → net.rpc.srvServes γs epCodec W a := by
   iintro #Hreg
   imodintro
   iintro %a %ha
@@ -118,7 +111,7 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
   wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
     (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #(W64 7501)]
+  iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #masterPort]
   wp_auto
   isplitl []
   · ipureintro; rfl
@@ -145,23 +138,23 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
   subst Herr
   wp_auto
   ihave #Hserves0 := master_srvServes γ W γs HW $$ Hsvc
-  ihave #Hserves : □ ∀ a, ⌜addrOk a = true ∧ lisAccepts go!":7501" a⌝ →
+  ihave #Hserves : □ ∀ a, ⌜addrOk a = true ∧ lisAccepts masterLis a⌝ →
       net.rpc.srvServes γs epCodec W a ∗ ⌜W.hs a ≠ [] ∧ W.hsAns a = net.rpc.connectAns⌝ $$ []
   · iintro !> %a %Ha
     isplitr
     · iapply Hserves0; ipureintro; exact Ha.2
-    · iapply rpcLisP_hs W go!":7501" a Ha $$ Hlis
+    · iapply rpcLisP_hs W masterLis a Ha $$ Hlis
   ihave #Hdsa := net.rpc.defaultServerO_any γs γf $$ Hds
   ihave #Hde' := Hde
   iunfold dialEnv at Hde'
   icases Hde' with ⟨#Hhe, #Hcon⟩
-  wp_apply (RH.HandleHTTP_spec γs epCodec W (fun a => addrOk a = true ∧ lisAccepts go!":7501" a)
+  wp_apply (RH.HandleHTTP_spec γs epCodec W (fun a => addrOk a = true ∧ lisAccepts masterLis a)
       [] (by simp) (by simp))
     $$ [$Hpkg2 $Hmux $Hdsa $Hserves $Hsrv $Hcodec $Hcon] as ⟨Hmux, #Hmh⟩
   · ipureintro; exact Hbnd.1
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
     (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #(W64 7501)]
+  iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #masterPort]
   wp_auto
   isplitl []
   · ipureintro; rfl
@@ -172,14 +165,12 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       _ _ _ _ (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int _)
       .nil) $$ [$Hfmt $Hsl3] as %addr ⟨-, %Haddr⟩
   have haddr := sprintf_colon_int _ _ Haddr
-  have h7501 : go!":" ++ fmt.decimal (sint.Z (W64 7501)) = go!":7501" := by
-    rw [show sint.Z (W64 7501) = 7501 by rfl]
-    simp [fmt.decimal, fmt.decimalNat_of_ge, fmt.decimalNat_of_lt, fmt.digitByte]
+  have h7501 : go!":" ++ fmt.decimal (sint.Z masterPort) = masterLis := rfl
   rw [h7501] at haddr
   subst haddr
-  wp_apply (hListen go!"tcp" net.tcpNet_tcp go!":7501") $$ [] as %li %err Hres
+  wp_apply (hListen go!"tcp" net.tcpNet_tcp masterLis) $$ [] as %li %err Hres
   · isplitr
-    · ipureintro; decide
+    · ipureintro; exact masterLis_ok
     iapply RpcHttpAddr.rpcLisP_lis; iexact Hlis
   icases Hres with (⟨%He, %l, #Hli, Hnl, #Hlon⟩ | ⟨%xa, -, #HE⟩)
   rotate_left
@@ -209,9 +200,9 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       iframe alive Hrpcs Hready Hcenv Hde
       ipureintro; exact ⟨HW, Hbnd.2⟩
     itrivial
-  imod lisInv_alloc_m l go!":7501" $$ Hnl with #Hlinv
-  ihave #Hlisn := RpcHttpAddr.rpcLisP_net W go!":7501" _ _ $$ Hlis
-  wp_apply (RH.Serve_spec W go!":7501" net.rpc.defaultRPCPath li l
+  imod lisInv_alloc_m l masterLis $$ Hnl with #Hlinv
+  ihave #Hlisn := RpcHttpAddr.rpcLisP_net W masterLis _ _ $$ Hlis
+  wp_apply (RH.Serve_spec W masterLis net.rpc.defaultRPCPath li l
       net.rpc.litPattern_rpc net.rpc.defaultRPCPath_short)
     $$ [$Hpkg2 $Hhe $Hlisn $Hmh $Hli $Hlon $Hlinv $Htok] as %e -
   · ipureintro; exact Hbnd.1

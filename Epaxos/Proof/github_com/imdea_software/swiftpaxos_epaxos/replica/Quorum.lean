@@ -18,6 +18,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 theorem replica.Replica.FastQuorumSize.wp_proof : replica.Replica.FastQuorumSize.spec (GF := GF) := by

@@ -29,9 +29,7 @@ open github_com.imdea_software.swiftpaxos_epaxos.netrpcw
 
 namespace github_com.imdea_software.swiftpaxos_epaxos
 
-/-- Replica node `k`'s port (server `k` at `7500 + k`), as `serve` passes it to `register`. -/
-def portOf (k : Nat) : w64 := W64 (7500 + (k : Int))
-
+variable [EpCfg] in
 /-- The arguments replica node `k` registers (`register(ip, port, ...)`'s `RegisterArgs`). -/
 def regArgsOf (k : Nat) : List w8 := encRegisterArgs (replicaIp k) (portOf k)
 
@@ -51,6 +49,7 @@ def pingReplyBytes : List w8 := encPingReply
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -116,22 +115,9 @@ theorem rpcSS_master (γ : EpNames) :
     rpcSS (GF := GF) γ masterAddr go!"Master" = some (masterSvc γ) := by
   simp [rpcSS]
 
-/-- The replicas' rpc addresses, spelled out. -/
-theorem replicaRpcAddrs_lit :
-    replicaRpcAddrs = [go!"127.0.0.1:8502", go!"127.0.0.1:8503", go!"127.0.0.1:8504",
-      go!"127.0.0.1:8505", go!"127.0.0.1:8506"] := by
-  simp [replicaRpcAddrs, replicaNodes, rpcAddrOf, replicaIp, fmt.decimal, fmt.decimalNat_of_ge,
-    fmt.decimalNat_of_lt, fmt.digitByte]
-
-theorem rpcAddrOf_mem (k : Nat) (hk : k ∈ replicaNodes) : rpcAddrOf k ∈ replicaRpcAddrs :=
-  List.mem_map_of_mem hk
-
-theorem masterAddr_not_replicaRpc : masterAddr ∉ replicaRpcAddrs := by
-  rw [replicaRpcAddrs_lit]; decide
-
 theorem rpcSS_replica (γ : EpNames) (k : Nat) (hk : k ∈ replicaNodes) :
     rpcSS (GF := GF) γ (rpcAddrOf k) go!"Replica" = some replicaSvc := by
-  have hm := rpcAddrOf_mem k hk
+  have hm := rpcAddrOf_mem hk
   have hne : rpcAddrOf k ≠ masterAddr := fun h => masterAddr_not_replicaRpc (h ▸ hm)
   simp [rpcSS, hne, hm]
 
@@ -159,6 +145,7 @@ end specs
 section errs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 

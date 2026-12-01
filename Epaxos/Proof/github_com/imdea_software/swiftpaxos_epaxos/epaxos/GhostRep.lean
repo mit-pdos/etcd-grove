@@ -20,6 +20,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- The replica's state moves (and nothing else it tracks). -/
 theorem ghost_rep_step (γ : EpNames) (i : Nat) (S S' : Sys) (σ σ' : RState) (hi : i < nR)

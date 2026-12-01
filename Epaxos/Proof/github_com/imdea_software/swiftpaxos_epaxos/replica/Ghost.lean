@@ -36,6 +36,7 @@ abbrev FwNames := GName × GName × GName × GName
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- Replica `id`'s framework names are `ns` (persistent, agreeing). -/
 def fwNames (γ : EpNames) (id : Nat) (ns : FwNames) : IProp GF :=
@@ -158,6 +159,7 @@ end ghost
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 /-- The protocol replica `id` writes with on its connection with peer `j` (`peerP`). -/

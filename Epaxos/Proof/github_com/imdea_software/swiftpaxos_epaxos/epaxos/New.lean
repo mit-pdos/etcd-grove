@@ -26,6 +26,7 @@ variable [GooseExts]
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
@@ -57,7 +58,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
         epRepStart γ i ∗
         listFinal γ L ∗ sl ↦* L ∗ clientInvs γ ∗
         cfg ↦ c ∗ c.Proxy' ↦ (zeroValDef : config.ProxyInfo) ∗
-      ⌜c.Leader' = null ∧ c.Port' = W64 (7500 + k)⌝ ∗
+      ⌜c.Leader' = null ∧ c.Port' = portOf k⌝ ∗
         logger ↦ (zeroValDef : dlog.Logger) }}
       (App (App (App (App (App (App (App (App (App (App (App
         (Val (@! epaxos.New)) (Val #c.Alias')) (Val #(W64 i))) (Val #sl)) (Val #true))
@@ -71,7 +72,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
   ipersist Hlog
   ipersist Hsl
   ihave %Hok := listFinal_ok $$ Hlf
-  have hL5 : L.length = 5 := by unfold finalListOk at Hok; rw [Hok.length_eq]; decide
+  have hL5 : L.length = 5 := by unfold finalListOk at Hok; rw [Hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
   have hi5 : i < 5 := by
     have := (List.getElem?_eq_some_iff.mp Hk.2).1; omega
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
@@ -444,6 +445,7 @@ end heap
 section newSpec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 /-- `epaxos.New`'s spec as the kit's `serve` calls it (the lab's statement without its `addrTok`:
@@ -457,7 +459,7 @@ abbrev EpaxosNewSpecEp (isRep : EpNames → Nat → Loc → IProp GF) : Prop :=
       epRepStart γ i ∗
       listFinal γ L ∗ sl ↦* L ∗ clientInvs γ ∗
       cfg ↦ c ∗ c.Proxy' ↦ (zeroValDef : config.ProxyInfo) ∗
-      ⌜c.Leader' = null ∧ c.Port' = W64 (7500 + k)⌝ ∗
+      ⌜c.Leader' = null ∧ c.Port' = portOf k⌝ ∗
       logger ↦ (zeroValDef : dlog.Logger) }}
     (App (App (App (App (App (App (App (App (App (App (App
       (Val (@! epaxos.New)) (Val #c.Alias')) (Val #(W64 i))) (Val #sl)) (Val #true))

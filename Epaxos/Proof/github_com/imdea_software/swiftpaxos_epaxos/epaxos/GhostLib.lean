@@ -151,6 +151,7 @@ theorem prefix_getElem?' {A : Type} {l1 l2 : List A} {i : Nat} {a : A} (h : l1 <
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-! ## A fractional mono-list of replica states -/
 

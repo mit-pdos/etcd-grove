@@ -68,6 +68,7 @@ theorem Msg.code_cases (m : Msg) :
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 theorem roleElem_agree (γ : EpNames) (cid : Nat) (r r' : ConnRole) :
     roleElem (GF := GF) γ cid r -∗ roleElem γ cid r' -∗ ⌜r = r'⌝ := by
@@ -90,6 +91,7 @@ end ghost
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 /-- The stream a reader of peer `j`'s connection at replica `id` reads (the other end's): from

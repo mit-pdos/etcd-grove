@@ -55,6 +55,7 @@ theorem bigSepL_exists_fun {PROP : Type _} [BI PROP] {X : Type _} [Inhabited X]
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 /-- A slice as its elements by index. -/

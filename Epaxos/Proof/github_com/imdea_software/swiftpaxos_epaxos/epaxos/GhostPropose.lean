@@ -78,6 +78,7 @@ theorem lookup_erase_nodup : ∀ (l : List (Nat × Proposal)) (k : Nat) (p : Pro
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- Consume one re-proposal token. -/
 theorem chan_consume1 (γ : EpNames) (i : Nat) (c : List Proposal) (p : Proposal) :
@@ -228,6 +229,7 @@ theorem addOps_inv (i : Nat) (hi : i < nR) : ∀ (F : List Proposal) (S : Sys), 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- Replace replica `i`'s channel in the authority. -/
 theorem sysAuthB_chan_set (γ : EpNames) (S S' : Sys) (i : Nat) (hi : i < nR)

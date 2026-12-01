@@ -21,6 +21,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 theorem repFragB_lt (γ : EpNames) (i : Nat) (σ : RState) : repFragB (GF := GF) γ i σ -∗ ⌜i < nR⌝ := by
   iintro H; iunfold repFragB at H; icases H with ⟨%h, -⟩; ipureintro; exact h

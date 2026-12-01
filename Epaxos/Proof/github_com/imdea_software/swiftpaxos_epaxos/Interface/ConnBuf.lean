@@ -30,6 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -88,6 +89,7 @@ end ghost
 section conn
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- See the file header. -/
 def connWr (t : Loc) (cn : Nat) (s : Bool) (la ra ed : GoInterface) (P : Proto GF)

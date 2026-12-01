@@ -64,6 +64,7 @@ def fwN : Namespace := ndot epN "replica"
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-! ## Client writers and reply tokens -/
 
@@ -142,7 +143,7 @@ theorem listFinal_addrId (γ : EpNames) (L : List GoString) (i : Nat) (a : GoStr
   iexists L
   iframe H
   ipureintro
-  exact ⟨Hp.nodup_iff.mpr (by decide), h⟩
+  exact ⟨Hp.nodup_iff.mpr replicaAddrs_nodup, h⟩
 
 /-- Replica `d` registers its connection `cid` to replica `i`'s address, a lower id, as `peer d`
 (with the dialer's fresh token and its dial token): the role, and the connection is `d`'s only
@@ -204,6 +205,7 @@ end fld
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 /-! ## The framework's pointers -/

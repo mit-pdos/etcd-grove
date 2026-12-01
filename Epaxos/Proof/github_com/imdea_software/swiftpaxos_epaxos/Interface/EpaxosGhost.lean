@@ -54,6 +54,7 @@ theorem protoN_epEop : (↑protoN : CoPset) ⊆ epEop := by
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-! ## The protocol's ghost state (this layer's; bodies in `GhostDefs.lean`) -/
 

@@ -24,6 +24,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [examples.epaxosnet.Assumptions] [epaxos.Assumptions]
@@ -74,10 +75,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
         _ _ _ _ (by fmt_encode) (by fmt_fits) (.str _ _ _ (.int _ _ _ _
         (.int _) .nil)) $$ [$Hfmt $Hsl] as %ap ⟨-, %Hap⟩
     have hap := sprintf_str_colon_int _ _ _ Hap
-    have hk6 : k ≤ 6 := by
-      simp only [replicaNodes, List.mem_cons, List.mem_nil_iff, or_false] at hk; omega
-    have hsz : sint.Z (portOf k) = 7500 + k := by unfold portOf; word
-    rw [hsz, ← peerAddrOf_fmt k hk] at hap
+    rw [← peerAddrOf_fmt hk] at hap
     subst hap
     rename_i key_ptr
     irename : (key_ptr ↦ (zero_val w64) : IProp GF) => Hkey
@@ -325,10 +323,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
       _ _ _ _ (by fmt_encode) (by fmt_fits) (.str _ _ _ (.int _ _ _ _
       (.int _) .nil)) $$ [$Hfmt $Hsl] as %ap ⟨-, %Hap⟩
   have hap := sprintf_str_colon_int _ _ _ Hap
-  have hk6 : k ≤ 6 := by
-    simp only [replicaNodes, List.mem_cons, List.mem_nil_iff, or_false] at hk; omega
-  have hsz : sint.Z (portOf k) = 7500 + k := by unfold portOf; word
-  rw [hsz, ← peerAddrOf_fmt k hk] at hap
+  rw [← peerAddrOf_fmt hk] at hap
   subst hap
   rename_i key_ptr
   irename : (key_ptr ↦ (zero_val w64) : IProp GF) => Hkey

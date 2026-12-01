@@ -20,6 +20,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt]
 
 /-- `io.EOF`'s and `poll.ErrDeadlineExceeded`'s values. -/

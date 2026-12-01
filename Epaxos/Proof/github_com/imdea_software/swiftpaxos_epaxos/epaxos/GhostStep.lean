@@ -21,6 +21,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- The outboxes of an idle replica move to `new` (each authority half was `[]`). -/
 theorem outboxes_update (γ : EpNames) (i : Nat) (cur new : Nat → List Msg) :

@@ -38,36 +38,10 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## The addresses -/
 
-/-- The master's address (server 1's). -/
-def masterAddr : GoString := go!"127.0.0.1:7501"
+-- (`masterAddr`, `peerAddrOf` and their facts `peerAddrOf_fmt`, `peerAddrOf_inj`,
+-- `replicaAddrs_eq`: the deployment's, `examples/epaxosnet/EpCfg.lean`.)
 
-/-- The servers' IP (`host(addrs[id-1])`, what `serve` passes to `register`). -/
-def masterIp : GoString := go!"127.0.0.1"
-
-theorem masterAddr_eq : masterAddr = masterIp ++ go!":" ++ go!"7501" := rfl
-
-theorem masterAddr_server : serverAddrs[0]? = some masterAddr := rfl
-
-/-- Replica `k`'s peer/client address (`ServerAddrs()[k - 1]`, port `7500 + k`): what it
-registers with the master and what its peers and clients dial. -/
-def peerAddrOf (k : Nat) : GoString := serverAddrs.getD (k - 1) []
-
-theorem replicaAddrs_eq : replicaAddrs = replicaNodes.map peerAddrOf := by decide
-
-/-- What `Register` formats (`fmt.Sprintf("%s:%d", Addr, Port)`) for node `k`'s arguments is
-its peer address. -/
-theorem peerAddrOf_fmt (k : Nat) (hk : k ∈ replicaNodes) :
-    peerAddrOf k = replicaIp k ++ go!":" ++ fmt.decimal (7500 + k) := by
-  simp only [replicaNodes, List.mem_cons, List.mem_nil_iff, or_false] at hk
-  rcases hk with rfl | rfl | rfl | rfl | rfl <;>
-    simp [fmt.decimal, fmt.decimalNat_of_ge, fmt.decimalNat_of_lt, fmt.digitByte, peerAddrOf,
-      replicaIp, serverAddrs]
-
-theorem peerAddrOf_inj (k k' : Nat) (hk : k ∈ replicaNodes) (hk' : k' ∈ replicaNodes)
-    (h : peerAddrOf k = peerAddrOf k') : k = k' := by
-  simp only [replicaNodes, List.mem_cons, List.mem_nil_iff, or_false] at hk hk'
-  rcases hk with rfl | rfl | rfl | rfl | rfl <;> rcases hk' with rfl | rfl | rfl | rfl | rfl <;>
-    first | rfl | (exfalso; revert h; decide)
+variable [EpCfg]
 
 /-- A final node list: five distinct registered replica peer addresses, i.e. a permutation of
 `replicaAddrs` (the master's `Register` admits only those: its precondition). -/
@@ -251,7 +225,7 @@ theorem regX_claim (γ : EpNames) (R : Nat → IProp GF) (E : CoPset) (k i : Nat
   iintro #Hinv Hk #HL Hlc
   ihave %hok := listFinal_ok γ L $$ HL
   have hlen : L.length = nRep := by
-    rw [hok.length_eq]; rfl
+    rw [hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]; rfl
   have hiR : (List.range nRep)[i]? = some i := by
     have : i < L.length := (List.getElem?_eq_some_iff.mp hi).1
     rw [List.getElem?_range (by omega)]

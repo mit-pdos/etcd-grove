@@ -38,6 +38,7 @@ namespace examples.epaxosnet
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics] [π : NetProtoGS]
+variable [EpCfg]
 variable [examples.epaxosnet.Assumptions]
 
 /-- `Close()` of a connection whose outcome nobody keeps (`net.Conn.Close.spec` by `close_au`;

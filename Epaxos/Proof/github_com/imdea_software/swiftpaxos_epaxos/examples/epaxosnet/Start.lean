@@ -76,37 +76,55 @@ end plumbing
 
 /-! ## The deployment's addresses -/
 
-/-- The master's wildcard listener (`master.go`'s `net.Listen("tcp", ":7501")`). -/
-def masterLis : GoString := go!":7501"
+section addrs
+variable [EpCfg]
 
-/-- The deployment's listeners (`robust_of_distProtoLisRB`'s `las`). -/
+/-- The deployment's listeners (`robust_of_distProtoLisRB`'s `las`): the master's wildcard. -/
 def epLas : List GoString := [masterLis]
 
-/-- The replicas' rpc addresses, spelled out (`NetRpc/Methods.lean`'s `replicaRpcAddrs_lit`,
-without its section's instances). -/
-theorem rpcAddrs_lit :
-    replicaRpcAddrs = [go!"127.0.0.1:8502", go!"127.0.0.1:8503", go!"127.0.0.1:8504",
-      go!"127.0.0.1:8505", go!"127.0.0.1:8506"] := by
-  simp [replicaRpcAddrs, replicaNodes, rpcAddrOf, replicaIp, fmt.decimal, fmt.decimalNat_of_ge,
-    fmt.decimalNat_of_lt, fmt.digitByte]
+/-- The replicas' net/rpc addresses are the deployment's (`Deployment.rpcAddrs`). -/
+theorem replicaRpcAddrs_eq : replicaRpcAddrs = EpCfg.cfgD.rpcAddrs := by
+  have h : replicaRpcAddrs = (replicaNodes.map peerAddrOf).map epaxos_dist.rpcAddrOf := by
+    unfold replicaRpcAddrs
+    rw [List.map_map]
+    apply List.map_congr_left
+    intro k hk
+    exact rpcAddrOf_eq_dist hk
+  rw [h, ← replicaAddrs_eq, replicaAddrs_eq_cfg]
+  rfl
 
-theorem replicaRpcAddrs_ok : ∀ a ∈ replicaRpcAddrs, addrOk a = true := by
-  rw [rpcAddrs_lit]; decide
+theorem epAddrs_perm :
+    epAddrs.Perm (EpCfg.cfgD.replicas ++ EpCfg.cfgD.clients ++ EpCfg.cfgD.rpcAddrs) := by
+  unfold epAddrs epStartAddrs epClientAddrs
+  rw [replicaAddrs_eq_cfg, replicaRpcAddrs_eq, List.append_assoc, List.append_assoc]
+  exact List.Perm.append_left _ List.perm_append_comm
 
-theorem rpcAddrOf_mem' (k : Nat) (hk : k ∈ replicaNodes) : rpcAddrOf k ∈ replicaRpcAddrs :=
-  List.mem_map_of_mem hk
-
-theorem epStartAddrs_lit :
-    epStartAddrs = [go!"127.0.0.1:7502", go!"127.0.0.1:7503", go!"127.0.0.1:7504",
-      go!"127.0.0.1:7505", go!"127.0.0.1:7506", go!"127.0.0.1:8502", go!"127.0.0.1:8503",
-      go!"127.0.0.1:8504", go!"127.0.0.1:8505", go!"127.0.0.1:8506"] := by
-  rw [epStartAddrs, rpcAddrs_lit]; decide
+theorem epAddrs_sub : ∀ a ∈ epAddrs, a ∈ EpCfg.cfgD.allAddrs := by
+  intro a ha
+  have := epAddrs_perm.subset ha
+  unfold epaxos_dist.Deployment.allAddrs epaxos_dist.Deployment.addrs
+  simp only [List.mem_append] at this
+  simp only [List.mem_append, List.mem_cons]
+  rcases this with (h | h) | h
+  · exact Or.inl (Or.inr (Or.inl h))
+  · exact Or.inl (Or.inr (Or.inr h))
+  · exact Or.inr h
 
 theorem epAddrs_nodup : epAddrs.Nodup := by
-  rw [epAddrs, epStartAddrs_lit]; decide
+  have hn := allAddrs_nodup
+  unfold epaxos_dist.Deployment.allAddrs epaxos_dist.Deployment.addrs at hn
+  rw [List.cons_append] at hn
+  exact (epAddrs_perm.nodup_iff).2 (List.nodup_cons.1 hn).2
 
-theorem epAddrs_ok : ∀ a ∈ epAddrs, addrOk a = true := by
-  rw [epAddrs, epStartAddrs_lit]; decide
+theorem master_not_epAddrs : masterAddr ∉ epAddrs := by
+  intro h
+  have hn := allAddrs_nodup
+  unfold epaxos_dist.Deployment.allAddrs epaxos_dist.Deployment.addrs at hn
+  rw [List.cons_append] at hn
+  exact (List.nodup_cons.1 hn).1 (epAddrs_perm.subset h)
+
+theorem epAddrs_ok : ∀ a ∈ epAddrs, addrOk a = true :=
+  fun a ha => EpCfg.cfgWF.ok _ (epAddrs_sub a ha)
 
 theorem epLas_pairwise :
     epLas.Pairwise (fun l1 l2 => ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a) := by
@@ -114,26 +132,20 @@ theorem epLas_pairwise :
 
 theorem epLas_disj : ∀ a ∈ epAddrs, ∀ la ∈ epLas, ¬ lisAccepts la a := by
   intro a ha la hla h
-  rw [← lisAcceptsB_iff] at h
   simp only [epLas, List.mem_singleton] at hla
   subst hla
-  rw [epAddrs, epStartAddrs_lit] at ha
-  revert h
-  revert a
-  decide
+  have := masterLis_alone (epAddrs_sub a ha) h
+  subst this
+  exact master_not_epAddrs ha
 
-theorem masterLis_ok : listenOk masterLis = true := by decide
-
-theorem masterLis_master : lisAccepts masterLis masterAddr :=
-  lisAcceptsB_iff.1 (by decide)
-
-theorem masterAddr_ok : addrOk masterAddr = true := by decide
+end addrs
 
 /-! ## The ghost start -/
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -306,6 +318,7 @@ end ghost
 section rpc
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 variable [RA : RpcHttpAddr GF]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
@@ -361,8 +374,7 @@ theorem ep_start :
       |={⊤}=> RA.rpcLisP (RA.httpW W₀) (rpcAddrOf k) hsReq hsAns $$ [Hr]
   · iapply BigSepL.bigSepL_impl $$ Hr
     iintro !> %j %k %hk Hu
-    have hok : addrOk (rpcAddrOf k) = true :=
-      replicaRpcAddrs_ok _ (rpcAddrOf_mem' k (List.mem_of_getElem? hk))
+    have hok : addrOk (rpcAddrOf k) = true := rpcAddrOf_ok (List.mem_of_getElem? hk)
     ihave Hu := addrUnset_lisUnset (rpcAddrOf k) hok $$ Hu
     iapply RA.rpcLisP_set ⊤ (RA.httpW W₀) (rpcAddrOf k) hsReq hsAns (by simp [listenOk, hok])
       (fun a _ => hhs a) $$ Hreg HregW Hu
@@ -377,8 +389,7 @@ theorem ep_start :
     iframe HlU Hml HregW
     iapply BigSepL.bigSepL_impl $$ Hrl
     iintro !> %j %k %hk #H
-    have hok : addrOk (rpcAddrOf k) = true :=
-      replicaRpcAddrs_ok _ (rpcAddrOf_mem' k (List.mem_of_getElem? hk))
+    have hok : addrOk (rpcAddrOf k) = true := rpcAddrOf_ok (List.mem_of_getElem? hk)
     iapply RA.rpcLisP_addr (RA.httpW W₀) (rpcAddrOf k) hsReq hsAns (rpcAddrOf k) hok (Or.inl rfl) $$ H
   isplitl [HnT]
   · ihave Hall := BigSepL.bigSepL_sep_eqv.2 $$ [HnT Hrl]

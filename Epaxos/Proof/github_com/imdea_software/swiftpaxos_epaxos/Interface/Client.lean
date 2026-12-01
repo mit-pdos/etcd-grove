@@ -33,7 +33,7 @@ The client side of the cross-package interface:
 module
 
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.Net
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Addrs
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.EpCfg
 
 @[expose] public section
 
@@ -162,6 +162,8 @@ theorem kvOf_kvStepM (i : KvI) (m : GMap w64 (List w8)) :
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
+variable [EpCfg]
 
 /-- Half of the abstract key-value state `σ` (the ghost variable `γ.kv` over a finite map whose
 lookup is `σ`). One half is the store's (`own_state`), the other the replicas' (in their
@@ -436,6 +438,8 @@ end ghost
 section protos
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
+variable [EpCfg]
 
 /-- What client `c`'s op (input `i`) writes on its connection `cid`: a prefix of the `PROPOSE` tag
 and its `Propose`; the connection is registered as that op (`clientConn`). -/

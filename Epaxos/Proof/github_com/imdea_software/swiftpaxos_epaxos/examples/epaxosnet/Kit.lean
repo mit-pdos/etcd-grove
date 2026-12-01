@@ -94,6 +94,7 @@ end vals
 section base
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- **The far side's store**: the replicas' key-value store (see the file header). -/
 def epR (γ : EpNames) : RBase GF KvS EIn EIn BStr where
@@ -167,6 +168,7 @@ end model
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 
 /-- A Go configuration `Config{Kv, Pend}` holding `g`: its slices read-only. -/
@@ -205,17 +207,16 @@ end spec
 
 /-! ## The deployment -/
 
-/-- The client machines' addresses (`ClientAddrs()`), for the orchestrator's calls. -/
-def clientAddrs : List GoString :=
-  [go!"127.0.0.1:7511", go!"127.0.0.1:7512", go!"127.0.0.1:7513", go!"127.0.0.1:7514",
-   go!"127.0.0.1:7515", go!"127.0.0.1:7516", go!"127.0.0.1:7517", go!"127.0.0.1:7518",
-   go!"127.0.0.1:7519", go!"127.0.0.1:7520"]
+variable [EpCfg] in
+/-- The client machines' serve addresses (`d.Clients`), for the orchestrator's calls. -/
+def clientAddrs : List GoString := EpCfg.cfgD.clients
 
 /-! ## The specs -/
 
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EpCfg]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Assumptions]
 variable [π : NetProtoGS]

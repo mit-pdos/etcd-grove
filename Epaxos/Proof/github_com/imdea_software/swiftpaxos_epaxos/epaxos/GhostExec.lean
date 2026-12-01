@@ -23,6 +23,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 theorem clientConn_pre (γ : EpNames) (cid : Nat) (c : w64) (inp : KvI) :
     clientConn (GF := GF) γ cid c inp -∗ ⌜inPre inp⌝ := by

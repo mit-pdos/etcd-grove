@@ -3,8 +3,8 @@
 `Epaxos/Proof/examples/epaxosnet/OpCore.lean`, its protocol part: `clientDial_ok`,
 `repAccP_client`, `replyEnc_prefix`, `reply_nextIs`, `reply_read`).
 
-`Op(addrs, c, in)` (kit.go): client `c` dials the replica address `ServerAddrs()[1 + c mod 5]`
-(`replicaAddrs[c mod 5]`), registers the connection as its op (`escrow_register`, with the
+`Op(reps, c, in)` (`epaxosnet.go`): client `c` dials the replica address `reps[c mod len(reps)]`
+(`reps` the deployment's five replicas: `replicaAddrs[c mod 5]`), registers the connection as its op (`escrow_register`, with the
 dialer's fresh token and the update `opU`), writes the `PROPOSE` tag and its `Propose`
 (`proposeBytes c i`), reads a `ProposeReplyTS` (the protocol `repAccP` of a client connection: it
 carries `fired γ cid o` and the output's value), claims its escrow (`escrow_claim`) and returns
@@ -57,23 +57,20 @@ theorem replyEnc_prefix (p q : ProposeReplyV) (hp : p.val.length < 2 ^ 16)
   obtain ⟨h4, -⟩ := List.append_inj (ht.trans (List.append_nil _).symm) (by simp [u64Le_length])
   rw [u32Le_inj h1, h3, u64Le_inj h4]
 
-/-- The replica address client `c` dials: `ServerAddrs()[1 + c mod NReplicas]`. -/
+section opaddr
+variable [EpCfg]
+
+/-- The replica address client `c` dials: `reps[c mod len(reps)]`, `reps` the deployment's replicas. -/
 def opAddr (c : w64) : GoString := replicaAddrs.getD (uint.nat (c % W64 5)) []
 
-theorem opAddr_idx (c : w64) :
-    0 ≤ sint.Z (W64 1 + c % W64 5) ∧ sint.Z (W64 1 + c % W64 5) < 6 ∧
-      serverAddrs[(sint.Z (W64 1 + c % W64 5)).toNat]? = some (opAddr c) ∧
-      replicaAddrs[uint.nat (c % W64 5)]? = some (opAddr c) := by
+theorem opAddr_get (c : w64) : replicaAddrs[uint.nat (c % W64 5)]? = some (opAddr c) := by
   have h5 : uint.nat (c % W64 5) < 5 := by word
-  have hz : sint.Z (W64 1 + c % W64 5) = 1 + uint.nat (c % W64 5) := by word
-  refine ⟨by omega, by omega, ?_⟩
-  rw [hz]
+  have hl : replicaAddrs.length = 5 := by rw [replicaAddrs_eq_cfg, cfg_nr]
   unfold opAddr
-  have : (1 + (uint.nat (c % W64 5) : Int)).toNat = 1 + uint.nat (c % W64 5) := by omega
-  rw [this]
-  generalize uint.nat (c % W64 5) = k at h5 ⊢
-  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 by omega) with h | h | h | h | h <;>
-    subst h <;> simp [serverAddrs, replicaAddrs]
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
+  rfl
+
+end opaddr
 
 /-- An output of the input's kind: a put's `done`, a get's `got`, a scan's `scanned`. -/
 def outShape : KvI → KvO → Prop
@@ -94,6 +91,7 @@ theorem outBytes_read (o : KvO) (v : List w8) (hs : (∃ x, o = .got x) ∨ ∃ 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- The update of input `i` with its postcondition strengthened by the output's shape: what `Op`
 deposits in its escrow (the escrow keeps only the postcondition: `fired` does not say that its
@@ -194,6 +192,7 @@ end ghost
 section conn
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- What a client op's reader reads continues with a prefix of a reply. -/
 theorem reply_nextIs (γ : EpNames) (a : GoString) (t : Loc) (cid : Nat) (c : w64) (i : KvI)
@@ -235,17 +234,18 @@ namespace examples.epaxosnet
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics] [π : NetProtoGS]
+variable [EpCfg]
 variable [examples.epaxosnet.Assumptions]
 
-/-- **`Op(addrs, c, in)`** (see the file header): from the server addresses (read-only), the
+/-- **`Op(reps, c, in)`** (see the file header): from the replicas' addresses (read-only), the
 replicas' shared facts (`clientInvs`: the addresses' protocols and the role registry) and the
 update of input `i` (remote's `lin`, `opU`), it returns `outUnk` or `outOk o` with the update's
 postcondition of `o` (its bytes below `2 ^ 16`: a reply's value length field). -/
 def Op.spec : Prop :=
   ∀ (γ : EpNames) (sl : GoSlice) (c : w64) (i : KvI) (Φ : KvO → IProp GF),
-  inPre i → uint.nat c < 10 →
+  inPre i →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet ∗
-      sl ↦*□ serverAddrs ∗ clientInvs γ ∗ opU γ i Φ }}
+      sl ↦*□ replicaAddrs ∗ clientInvs γ ∗ opU γ i Φ }}
     (App (App (App (Val (@! examples.epaxosnet.Op)) (Val #sl)) (Val #c)) (Val #(inOf i)))
   {{ (o : Out), RET #o; ⌜o = outUnk⌝ ∨ ∃ r, ⌜o = outOk r ∧ (outBytes r).length < 2 ^ 16⌝ ∗ Φ r }}
 

@@ -109,6 +109,7 @@ theorem ScanOk.bump {σ : RState} (h : ScanOk σ) {q : Nat} (hq : q < nR)
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
 
 /-- At the lock: the scan's facts, from `epInv` (one credit; nothing changes). -/
 theorem ep_scanOk (γ : EpNames) (E : CoPset) (i : Nat) (σ : RState) (hE : ↑protoN ⊆ E)
@@ -139,6 +140,7 @@ end ghost
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
