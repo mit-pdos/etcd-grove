@@ -579,6 +579,312 @@ theorem pm_store (ls l : Loc) (m : PM) (φ : Prop) :
     ipureintro; exact ⟨sintZ_W64 _ Hin.1, sintZ_W64 _ Hin.2.1, sintZ_W64 _ Hin.2.2.1⟩
   · itrivial
 
+theorem treeWp_decSlot (d : DSlot) (Φ : val → IProp GF) :
+    (∀ p : Loc, (⌜dslotIn d⌝ -∗ repDecSlot p .discard d) -∗ Φ #p) ⊢ treeWp (decSlotTree d) Φ := by
+  iintro H
+  unfold decSlotTree
+  iapply (treeWp_ptr_fupd (V := Decisions_DecidedSlot))
+  simp only [treeWp, treeWpL, isPanic_intoVal]
+  isplitr
+  · ipureintro; trivial
+  iapply treeWp_bytes
+  iintro %isl %Hisl Hisl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal isl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imod ptDecSlot_share ⊤ p _ (Or.inl rfl) $$ Hp with #Hp
+  imod ownSlice_persist _ _ _ $$ Hisl with #Hisl
+  imodintro
+  iapply H
+  iintro %hd
+  unfold repDecSlot
+  iexists _
+  iframe Hp Hisl
+  isplitr
+  · ipureintro; rfl
+  ipureintro; exact ⟨sintZ_W64 _ hd.1, sintZ_W64 _ hd.2⟩
+
+theorem treeWp_rrProp (p : RRProp) (Φ : val → IProp GF) :
+    (∀ l : Loc, (⌜rrPropIn p⌝ -∗ repRRProp l .discard p) -∗ Φ #l) ⊢ treeWp (rrPropTree p) Φ := by
+  iintro H
+  unfold rrPropTree
+  iapply (treeWp_ptr_fupd (V := RecorderResponse_Proposal))
+  simp only [treeWp, treeWpL, isPanic_intoVal]
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro; trivial
+  iapply treeWp_bytes
+  iintro %isl %Hisl Hisl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal isl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %q Hq
+  imod ptRRProp_share ⊤ q _ (Or.inl rfl) $$ Hq with #Hq
+  imod ownSlice_persist _ _ _ $$ Hisl with #Hisl
+  imodintro
+  iapply H
+  iintro %hp
+  unfold repRRProp
+  iexists _
+  iframe Hq Hisl
+  isplitr
+  · ipureintro; rfl
+  ipureintro; exact ⟨sintZ_W64 _ hp.1, sintZ_W64 _ hp.2.1, sintZ_W64 _ hp.2.2⟩
+
+/-- An optional recorder's proposal's store. -/
+theorem treeWp_rrPropOpt (o : Option RRProp) (Φ : val → IProp GF) :
+    (∀ l : Loc, (⌜∀ p, o = some p → rrPropIn p⌝ -∗ repOpt repRRProp (GF := GF) l .discard o) -∗
+      Φ #l) ⊢ treeWp (rrPropOptTree o) Φ := by
+  cases o with
+  | none =>
+    simp only [rrPropOptTree, treeWp]
+    iintro H
+    iapply H
+    iintro -
+    unfold repOpt
+    ipureintro; rfl
+  | some p =>
+    simp only [rrPropOptTree]
+    iintro H
+    iapply treeWp_rrProp
+    iintro %l Hl
+    iapply H
+    iintro %h
+    unfold repOpt
+    iapply Hl
+    ipureintro; exact h p rfl
+
+theorem treeWp_drSingle (m : GoString) (Φ : val → IProp GF) :
+    (∀ p : Loc, (⌜True⌝ -∗ repDRSingle p .discard m) -∗ Φ #p) ⊢ treeWp (drSingleTree m) Φ := by
+  iintro H
+  unfold drSingleTree
+  iapply (treeWp_ptr_fupd (V := DecideResponse_ClientBatch_SingleMessage))
+  simp only [treeWp, treeWpL]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imod ptDRSingle_share ⊤ p _ (Or.inl rfl) $$ Hp with #Hp
+  imodintro
+  iapply H
+  iintro -
+  unfold repDRSingle
+  iexists _
+  iframe Hp
+  ipureintro; exact ⟨rfl, rfl⟩
+
+theorem treeWp_drBatch (b : Batch) (Φ : val → IProp GF) :
+    (∀ p : Loc, (⌜batchIn b⌝ -∗ repDRBatch p .discard b) -∗ Φ #p) ⊢ treeWp (drBatchTree b) Φ := by
+  iintro H
+  unfold drBatchTree
+  iapply (treeWp_ptr_fupd (V := DecideResponse_ClientBatch))
+  simp only [treeWp, treeWpL, isPanic_intoVal]
+  isplitr
+  · ipureintro; trivial
+  iapply (treeWp_sliceMap (V := Loc) drSingleTree
+    (fun s p => iprop(⌜True⌝ -∗ repDRSingle (GF := GF) p .discard s)) (fun a Φ => treeWp_drSingle a Φ))
+  iintro %ps %sl %Hps Hs Hsl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal sl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imod ptDRBatch_share ⊤ p _ (Or.inl rfl) $$ Hp with #Hp
+  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+  ihave Hl := repList_of_sepL2 repDRSingle .discard (fun _ => True) b.cmds ps (fun _ _ => trivial) $$ Hs
+  imodintro
+  iapply H
+  iintro %hb
+  unfold repDRBatch
+  iexists _, ps
+  iframe Hp Hsl Hl
+  isplitr
+  · ipureintro; rfl
+  ipureintro; exact ⟨sintZ_W64 _ hb, rfl⟩
+
+/-- **`DecideRequest`'s store** (`ReqSat`'s last conjunct). -/
+theorem dReq_store (ls l : Loc) (ids : List GoString) (φ : Prop) :
+    dReqSend (GF := GF) ls ids ∗ ⌜φ⌝ ∗ l ↦ (zero_val DecideRequest) ⊢
+      WP (storeInto DecideRequest.ty l (dReqTree ids))
+        {{ _v, dReqSend ls ids ∗ repDReq l .discard ids ∗ iprop(True) }} := by
+  iintro ⟨#Hs, -, Hl⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := DecideRequest) (ty := DecideRequest.ty) l (zero_val DecideRequest))
+  simp only [dReqTree, treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %isl %Hisl Hisl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal isl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  imod ptDReq_share ⊤ l _ (Or.inl rfl) $$ Hl with #Hl
+  imod ownSlice_persist _ _ _ $$ Hisl with #Hisl
+  imodintro
+  iframe Hs
+  isplitl
+  · unfold repDReq
+    iexists _
+    iframe Hl Hisl
+    ipureintro; rfl
+  · itrivial
+
+/-- **`Decisions`' store** (`ReqSat`'s last conjunct). -/
+theorem decs_store (ls l : Loc) (ds : List DSlot) (φ : Prop) :
+    decsSend (GF := GF) ls ds ∗ ⌜φ⌝ ∗ l ↦ (zero_val Decisions) ⊢
+      WP (storeInto Decisions.ty l (decsTree ds))
+        {{ _v, decsSend ls ds ∗ repDecs l .discard ds ∗ iprop(True) }} := by
+  iintro ⟨#Hs, -, Hl⟩
+  ihave %Hin := decsSend_in ls ds $$ Hs
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := Decisions) (ty := Decisions.ty) l (zero_val Decisions))
+  simp only [decsTree, treeWp, treeWpL]
+  iapply (treeWp_sliceMap (V := Loc) decSlotTree
+    (fun d q => iprop(⌜dslotIn d⌝ -∗ repDecSlot (GF := GF) q .discard d)) (fun a Φ => treeWp_decSlot a Φ))
+  iintro %sps %ssl %Hsps Hss Hssl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal ssl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  imod ptDecs_share ⊤ l _ (Or.inl rfl) $$ Hl with #Hl
+  imod ownSlice_persist _ _ _ $$ Hssl with #Hssl
+  ihave Hsl := repList_of_sepL2 repDecSlot .discard dslotIn ds sps Hin $$ Hss
+  imodintro
+  iframe Hs
+  isplitl
+  · unfold repDecs
+    iexists _, sps
+    iframe Hl Hssl Hsl
+    ipureintro; rfl
+  · itrivial
+
+/-- **`RecorderResponse`'s store** (`RepSat`'s last conjunct, in `repSat_of_recvOwn_true`'s form). -/
+theorem rr_store (ls l : Loc) (r : RR) :
+    rrSend (GF := GF) ls r ∗ (∃ v : RecorderResponse, l ↦ v) ⊢
+      WP (storeInto RecorderResponse.ty l (rrTree r)) {{ _v, rrSend ls r ∗ repRR l .discard r }} := by
+  iintro ⟨#Hs, ⟨%x0, Hl⟩⟩
+  ihave %Hin := rrSend_in ls r $$ Hs
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := RecorderResponse) (ty := RecorderResponse.ty) l x0)
+  simp only [rrTree, treeWp, treeWpL, isPanic_intoVal]
+  isplitr
+  · ipureintro; trivial
+  iapply treeWp_rrPropOpt
+  iintro %fl Hf
+  isplitr
+  · ipureintro; exact isPanic_intoVal fl
+  iapply treeWp_rrPropOpt
+  iintro %ml Hm
+  isplitr
+  · ipureintro; exact isPanic_intoVal ml
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  imod ptRR_share ⊤ l _ (Or.inl rfl) $$ Hl with #Hl
+  ihave Hf := Hf $$ %Hin.2.1
+  ihave Hm := Hm $$ %Hin.2.2
+  imodintro
+  iframe Hs
+  unfold repRR
+  iexists _
+  iframe Hl Hf Hm
+  isplitr
+  · ipureintro; rfl
+  ipureintro; exact ⟨sintZ_W64 _ Hin.1, rfl⟩
+
+/-- **`DecideResponse`'s store** (`RepSat`'s last conjunct, in `repSat_of_recvOwn_true`'s form). -/
+theorem dResp_store (ls l : Loc) (bs : List Batch) :
+    dRespSend (GF := GF) ls bs ∗ (∃ v : DecideResponse, l ↦ v) ⊢
+      WP (storeInto DecideResponse.ty l (dRespTree bs)) {{ _v, dRespSend ls bs ∗ repDResp l .discard bs }} := by
+  iintro ⟨#Hs, ⟨%x0, Hl⟩⟩
+  ihave %Hin := dRespSend_in ls bs $$ Hs
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := DecideResponse) (ty := DecideResponse.ty) l x0)
+  simp only [dRespTree, treeWp, treeWpL]
+  iapply (treeWp_sliceMap (V := Loc) drBatchTree
+    (fun b q => iprop(⌜batchIn b⌝ -∗ repDRBatch (GF := GF) q .discard b)) (fun a Φ => treeWp_drBatch a Φ))
+  iintro %bps %bsl %Hbps Hbs Hbsl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal bsl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  imod ptDResp_share ⊤ l _ (Or.inl rfl) $$ Hl with #Hl
+  imod ownSlice_persist _ _ _ $$ Hbsl with #Hbsl
+  ihave Hsl := repList_of_sepL2 repDRBatch .discard batchIn bs bps Hin $$ Hbs
+  imodintro
+  iframe Hs
+  unfold repDResp
+  iexists _, bps
+  iframe Hl Hbsl Hsl
+  ipureintro; rfl
+
+/-- **`Empty`'s store** (`RepSat`'s last conjunct, in `repSat_of_recvOwn_true`'s form). -/
+theorem empty_store (ls l : Loc) (u : Unit) :
+    emptySend (GF := GF) ls ∗ (∃ v : raxos.replica.src.Empty, l ↦ v) ⊢
+      WP (storeInto Empty.ty l (emptyTree u)) {{ _v, emptySend ls ∗ repEmpty l .discard }} := by
+  iintro ⟨#Hs, ⟨%x0, Hl⟩⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := raxos.replica.src.Empty) (ty := Empty.ty) l x0)
+  simp only [emptyTree, treeWp, treeWpL]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  imod ptEmpty_share ⊤ l _ (Or.inl rfl) $$ Hl with #Hl
+  imodintro
+  iframe Hs
+  unfold repEmpty
+  iexists _
+  iframe Hl
+  ipureintro; rfl
+
 end sat
 
 end defs
