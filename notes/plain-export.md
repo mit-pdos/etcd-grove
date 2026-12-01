@@ -200,7 +200,7 @@ the built packages, `lake build` of the statement and the goal, the CLAUDE.md ch
 `etc/dsv/statement/goal-check.sh DIR GOAL` with GOAL holding `lab/` (DIR.lab), `CHALLENGE.txt` and
 `challenge` (`commit=` of the tree's commit).
 
-## The agent's trees: the whole part (rabia, 2026-12-01)
+## The agent's trees: the whole part (rabia, 2026-12-01; superseded the same day by "The agent's trees are the proof_roots" below)
 
 Found exporting rabia (helper h42 of i76; swiftpaxos's export, h41, hit the same): `comparator-check.sh`
 took from the solution only `<part>/{Spec,Proof,Code,GeneratedProof}/<Go module path>/`. rabia's proof
@@ -217,3 +217,40 @@ and their vocabulary are now fixed files ("Do not edit", refused by `comparator-
 A goal with a premise: the configuration's `premises` (CLAUDE.md's sentence; default "the statement takes
 no premise"). rabia's goal is `rabia_robust_of.spec`, `rabia_robust.spec` from go-redis's `InitHyp`
 (notes/rabia-plain-plan.md §7 Q1), defined in the statement's file.
+
+## swiftpaxos's roots (h41, 2026-12-01)
+
+The first comparator-check of swiftpaxos with its **real proof** as the solution failed: `proof_roots` was
+the whole part (`SwiftPaxos.Spec`, `SwiftPaxos.Proof`), so the part's library proofs (google/uuid's,
+concurrent-map's: 27 modules) and `runtime/PkgInitDsv` were left out, and they are outside the comparator's
+agent layout (`SwiftPaxos/*/github_com/imdea_software/swiftpaxos`), so no solution could supply them.
+(h21's solution-closure test counted the whole part as the agent's.) Now `proof_roots` is the system's
+package path only, as the kit's was (`proof_roots=[SWIFT]`): those modules and the gob axioms' ship as the
+environment. Two consequences: (1) the exporter gave an allowlisted axiom's vocabulary (its module's
+imports under `proof_roots`) only when that module was itself under them; the gob axioms' modules, now
+shipped, state their specs over the system's codec modules (`examples/swiftnet/{Codec,NetRpc/Codec}`,
+`lib/{Bufio,LibDeps,NetRpc}`), so the vocabulary is now taken from every allowlisted axiom's module
+(`plan`); (2) the shipped uuid proofs import `lib/LibSpecs` (the statements of uuid's specs, defs, no
+theorem), now in `give`. A plain example whose part translates other libraries needs the same.
+
+## The agent's trees are the proof_roots (#76, 2026-12-01)
+
+Decided (#76, comment 7327869792): a plain challenge is in swiftpaxos's form. The challenger proves the
+system's own package, which is the configuration's `proof_roots` (for an example whose part translates
+libraries, its package path: `<Part>.{Spec,Proof}.<Go module path>`); the part's library proofs, its
+trust-boundary axioms under their own package paths and `runtime/PkgInitDsv` ship as given environment.
+The exporter (branch plain-export-3, ported from rabia-fips's and swiftpaxos-plain-x's commits):
+
+- `owned_trees`: the `proof_roots` as paths, and the part's `Code/` and `GeneratedProof/` under the Go
+  module path, written as `challenge.conf`'s `owned_tree=` lines; `comparator-check.sh` takes the
+  solution's `.lean` files under them only (a kit's challenge, without the lines, as before). With the
+  whole part as roots (vr) these are the part's whole `Spec/` and `Proof/`.
+- `part_env`: the part's `Spec/` and `Proof/` outside those trees, named in CLAUDE.md's "Do not edit"
+  (`- anything under X/ but X/<Go module path>/`), which `goal-check.sh` reads and checks as environment
+  (none when the roots are the whole part).
+- the allowlisted axioms' modules and their vocabulary (every allowlisted axiom's module's imports under
+  `proof_roots`, also for a module outside them) are fixed files ("Do not edit"; a module outside the
+  roots ships as environment anyway); `premises` (CLAUDE.md's sentence; default "the statement takes no premise").
+
+The section "The agent's trees: the whole part" above was the first step (rabia's first export); a
+configuration names its roots now, and the part's other trees follow.
