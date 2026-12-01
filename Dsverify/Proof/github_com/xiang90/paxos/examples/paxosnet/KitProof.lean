@@ -8,7 +8,7 @@ public import Dsverify.Proof.github_com.xiang90.paxos.examples.paxosnet.ModelSet
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient
 public import Perennial.Spec.time.Sleep
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section

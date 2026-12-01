@@ -527,3 +527,31 @@ Open questions for the user:
   translations of one package in the tree meanwhile (no closure imports both).
 - **Q7. A corollary at `ExampleDeployment`** (the old 5 replicas, 6 clients; hraft has one, vr
   none)?
+
+## 8. Phase 2, step A: the part move (done 2026-12-01, helper h4 of i76)
+
+Branch `swiftpaxos-plain-h4/2026-12-01`. Decided (lead): Q4 as proposed, Q5 a common home, Q6 now.
+
+- **Moved**: swiftpaxos's translation and proofs, google/uuid's and concurrent-map's, gob's specs and
+  axioms to `SwiftPaxos/`; gods (project `gods`, from `models/gods`, `encoding/json` the main tree's)
+  and its proofs, encoding/gob's names (project `dist-std`) with its fact and init axiom, os/signal
+  (project `dist-std`) and its proofs, math/rand's lemmas (`Dsverify/Proof/math/rand/*`; `IntnPos` was
+  already there) to the main tree; rabia's `ConnRead`/`ConnReadFull` to `Net/Proof/net/` (namespace
+  `net`: `net.wp_connReadFull`, `net.io.ReadFull.specLt`/`wp_proofLt`); `netShaExts` to
+  `GooseLang/Ext/Net/ShaExts.lean` (namespace `Dsv` kept; it imports iris's `NaInvariants` in place of
+  remote's `Base`). swiftnet's `InitFirst` copy deleted (the main tree's `PkgInitFirst`, same statement,
+  namespace `EtcdGrove`). epaxos, rabia, quepaxa map gods/os-signal/gob to the main tree (their
+  translations: import lines only; their trust bases unchanged).
+- **Plumbing**: `etc/goose.py` projects `gods`, `dist-std`, `swiftpaxos` (`etc/dsv/swiftpaxos.py`
+  deleted); gen-init's swiftpaxos entry of `PLAIN_PARTS` (`swift_special`), gods and os/signal main-tree
+  `ROOTS`, a part's hypothesis init taken from the main tree when the part has none (`part_hyp_fix`);
+  `etc/gen-driver-boottable.py`'s `swiftpaxos`; lakefile `SwiftPaxos`; `etc/tcb-collections/swiftpaxos.txt`;
+  the rpc codec check in `etc/gates.sh`; kitgen's export leaves `SwiftPaxos/` out.
+- **Deleted**: the kit's statement (`swiftpaxos_remote_robust`, `Spec/.../swiftnet/TopLevelRobustness.lean`),
+  `Proof/.../swiftnet/{TopLevelRobustness,TopLevelDefs,TopLevelWitness,Mains,BootCmdsLinked,InitFirst}.lean`,
+  the 13 commands' `cmd/<n>/{Base,Init,PkgTable}.lean` and their translations.
+- **Set aside** (`old/swiftpaxos-driver/`, its README says why): the driver proofs that no longer
+  type-check against phase 1's driver (`KitDeps`, `ServersSpecs`, `ClientNodeDefs`, `Decode`, `OrchParts`
+  and their 16 importers, `Link` among them) and `BootLinked` (the initializer's new import order runs
+  `client` before `swift`). `ServersSpecs`'s `setMaxDesc.spec` stays (`swiftnet/MaxDescSpec.lean`), and
+  swiftnet's `Init.lean` is hand-written (the commands' were). Phase 2 redoes them over the deployment.

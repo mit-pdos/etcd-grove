@@ -18,8 +18,8 @@ public import Dsverify.Proof.rabia.Core.Start
 public import Net.Statement.DistBridge
 public import Dsverify.Proof.github_com.gogo.protobuf.proto.HypsHoldLinked
 public import Dsverify.Proof.github_com.rs.zerolog.HypsHoldLinked
-public import Dsverify.Proof.math.rand.RandsLinked
-public import Dsverify.Proof.os.signal.Notify
+public import Proof.math.rand.RandsLinked
+public import Proof.os.signal.Notify
 public import Dsverify.Proof.rabia.examples.rabianet.cmd.orch.PkgTable
 public import Dsverify.Proof.rabia.examples.rabianet.cmd.client0.PkgTable
 public import Dsverify.Proof.rabia.examples.rabianet.cmd.client1.PkgTable

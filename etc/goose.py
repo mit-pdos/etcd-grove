@@ -1201,6 +1201,81 @@ PROJECTS = [
                            "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
     ),
     Project(
+        name="gods",
+        # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
+        # Next/Prev, rewritten without goto: models/README.md), with its bodies, into the main tree
+        # (`Code/github_com/emirpasic/gods/**`; its treemap's and red-black tree's specs proved,
+        # `Proof/github_com/emirpasic/gods/`, notes/gods-verified.md), for the examples that keep a
+        # treemap (swiftpaxos's and epaxos's `state`). Until 2026-12-01 translated into the part
+        # `Dsverify/` by both kits (notes/swiftpaxos-plain-plan.md, the shared pieces). The model is
+        # the translation's Go module (it imports nothing but the standard library).
+        repo=None,
+        rev=None,
+        local=os.path.join("models", "gods"),
+        # (encoding/json, which the red-black tree's and treemap's JSON methods name: the main tree's,
+        # from its model, J1 of mit-pdos/etcd-grove#24)
+        lean_roots=["github.com/emirpasic/gods=", "encoding/json="],
+        packages=["./utils", "./containers", "./maps", "./trees", "./trees/redblacktree",
+                  "./maps/treemap"],
+        owned=[os.path.join("github_com", "emirpasic")],
+        std_models=["encoding/json"],
+    ),
+    Project(
+        name="dist-std",
+        # Standard-library packages the distributed examples use that no other project translates,
+        # into the main tree as the main tree's other standard-library packages (configured by
+        # `Code/<pkg>.toml`): `encoding/gob` names and types only (swiftpaxos's and quepaxa's; its
+        # `wp_initialize'` a trust-boundary axiom, `Proof/encoding/gob/Init.lean`) and `os/signal`
+        # with its variables' initializers (swiftpaxos's and rabia's; its `wp_initialize'` proved).
+        # Until 2026-12-01 translated into the part `Dsverify/` by the kits (notes/swiftpaxos-plain-plan.md,
+        # the shared pieces). From the toolchain's source; the Go module is models.lab's (any module
+        # resolves a standard-library package).
+        repo=None,
+        rev=None,
+        local="models",
+        lean_roots=["encoding/gob=", "os/signal=", "os=", "syscall=", "io/fs=", "internal/poll=",
+                    "internal/syscall="],
+        packages=["encoding/gob", "os/signal"],
+        owned=[os.path.join("encoding", "gob"), os.path.join("os", "signal")],
+    ),
+    Project(
+        name="swiftpaxos",
+        # swiftpaxos (notes/swiftpaxos-plain-plan.md; etcd-grove#76): dsverify-lab's fork of
+        # imdea-software/swiftpaxos (examples/swiftpaxos/fork/swiftpaxos at lab master 915f964, fork
+        # 66dfc21, run swift-n2nofast-1), the system's packages, with our driver on examples/lib/remote
+        # (`examples/swiftnet`: every machine's program, its entry point chosen by a deployment value),
+        # `examples/dsverify/swiftpaxos` (a Go module of its own, module path the fork's). Into the part
+        # `SwiftPaxos/`, with google/uuid (from its model, models/uuid) and concurrent-map (names and
+        # types only); remote, `net` and the net/rpc and net/http models the part `Net/`'s (std_models);
+        # gods (project gods), encoding/gob and os/signal (project dist-std), lintest, porcupine, bufio,
+        # encoding/hex and encoding/json the main tree's. Until 2026-12-01 the kit dsv-swiftpaxos
+        # (`etc/dsv/swiftpaxos.py`, into `Dsverify/`, with the driver's thirteen `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "swiftpaxos"),
+        root="SwiftPaxos",
+        lean_roots=["github.com/imdea-software/swiftpaxos=SwiftPaxos",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "github.com/emirpasic/gods=", "github.com/google/uuid=SwiftPaxos",
+                    "github.com/orcaman/concurrent-map=SwiftPaxos", "encoding/gob=",
+                    "os/signal=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "encoding/hex=", "encoding/json=", "net/url=", "path=", "crypto/tls=",
+                    "vendor=Net", "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=["github.com/google/uuid", "github.com/orcaman/concurrent-map",
+                  "./rpc", "./dlog", "./config", "./state", "./hook", "./replica/defs", "./replica",
+                  "./client", "./swift", "./master", "./examples/swiftnet"],
+        owned=[os.path.join("github_com", "imdea_software"), os.path.join("github_com", "google", "uuid"),
+               os.path.join("github_com", "orcaman")],
+        std_models=["net/rpc", "net/http", "encoding/json"],
+        # gods v1.18.1 from its model (as project gods translates it), google/uuid v1.3.1 from its
+        # model, models/uuid (v1.3.1's code, `NewRandom` over goose's `primitive.RandomUint64`:
+        # models/README.md), so that `New`, `UUID.ID` and its initializer are proved
+        module_models={"github.com/emirpasic/gods": "models/gods",
+                       "github.com/google/uuid": "models/uuid"},
+    ),
+    Project(
         name="models-net",
         # Our models of standard-library packages (models/README.md; notes/dsverify-net-port-plan.md,
         # phase 5.2): `net/rpc` and `net/http`, Go 1.27.3's source with the parts goose cannot take
