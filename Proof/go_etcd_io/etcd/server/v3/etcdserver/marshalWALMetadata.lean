@@ -1,12 +1,13 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/marshalWALMetadata.lean`: an empty slice, the
 tag `0x08` (`varintEnc (1*8)`), `id`'s varint (`walMetaAppendVarint`), the tag `0x10` (`varintEnc
-(2*8)`), `cid`'s varint. Lean-first.
+(2*8)`), `cid`'s varint (`walMetaEnc_bytes`). Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.walMetaAppendVarint
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalMetaBytes
 
 @[expose] public section
 
@@ -18,14 +19,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
-
-/-- `walMetaEnc` as the bytes `marshalWALMetadata` appends: `0x08`, `id`'s varint, `0x10`, `cid`'s. -/
-theorem walMetaEnc_bytes [GooseExts] (id cid : w64) :
-    walMetaEnc id cid = [W8 8] ++ varintEnc (uint.nat id) ++ [W8 16] ++ varintEnc (uint.nat cid) := by
-  unfold walMetaEnc WalEnc.optVarintField
-  rw [Wire.varintEnc_lt128 (by decide : 1 * 8 < 128), Wire.varintEnc_lt128 (by decide : 2 * 8 < 128)]
-  simp only [List.append_assoc, List.cons_append, List.nil_append]
-  rfl
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]

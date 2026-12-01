@@ -32,12 +32,12 @@ cluster record `c` (its `nodeID` `id`) and its cluster's `cid` field (`cid`), bo
 `bootstrapNewWAL` writes it: the logger, the WAL, no WAL read (`haveWAL` false, no hard state, entries,
 snapshot or metadata), which `bootstrappedWAL.MemoryStorage` and `Finalize` read.
 
-Why it is true of Go: `wal == nil` (`:204`), so `bootstrapNewWAL(cfg, cl)`: `MustMarshalMessage` of
-`Metadata{NodeID: cl.nodeID, ClusterID: cl.cl.ID()}` (`:718-723`; `ID()` reads `c.cid`), then
-`wal.Create(cfg.Logger, cfg.WALDir(), metadata)` (`:724`) in the dedicated WAL directory (`WALDir()`
+Why it is true of Go: `wal == nil` (`:204`), so `bootstrapNewWAL(cfg, cl)`: `marshalWALMetadata(cl.nodeID,
+cl.cl.ID())` (`:870`, `walMetaEnc`; `ID()` reads `c.cid`), then
+`wal.Create(cfg.Logger, cfg.WALDir(), metadata)` (`:871`) in the dedicated WAL directory (`WALDir()`
 is `DedicatedWALDir`, non-empty, `config.go:302-307`) of the fresh area, which succeeds there (its
 failure is `lg.Panic`, excluded by the area's facts, `walAreaFresh`), then `SetUnsafeNoFsync` if
-configured; `&bootstrappedWAL{lg: cfg.Logger, w: w}` (`:731-734`) and `&bootstrappedStorage{backend:
+configured; `&bootstrappedWAL{lg: cfg.Logger, w: w}` (`:878-881`) and `&bootstrappedStorage{backend:
 be, wal: wal}` (`:208-211`).
 
 (Claim #34 stage 4, 2026-11-25; ledger, "`bootstrapStorage.spec` without `UnsafeNoFsync = false`") **Only

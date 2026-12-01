@@ -1,8 +1,8 @@
 /-
 `unmarshalWALMetadata(b)` (`walmetadata.go`, the etcd fork's `d60ae0595`): `proto.Unmarshal` into an
 `etcdserverpb.Metadata`, returning `GetNodeID()` and `GetClusterID()`, which `openWALFromSnapshot` calls on
-the metadata `ReadAll` read (#50 7294142029; it replaces the hypothesis
-`pbutil.MustUnmarshalMessage.specMeta`). Lean-first.
+the metadata `ReadAll` read at a restart (#50 7294142029; for the restart's proof, in place of a hypothesis on
+`pbutil.MustUnmarshalMessage` of `Metadata`). Lean-first.
 -/
 module
 
