@@ -2171,3 +2171,62 @@ switch. (3) Move `Typ89At`/`Typ89` to `Abs.lean` and make `Typ89` `PendStopW`'s 
 need `Typ89At` at the stop: free for a zero length word, otherwise from the caller's image facts (check each
 caller first: the riskiest part left). (4) Full build (all roots), tier check, TCB `--check` + the three
 collections.
+
+## 46. W1T-40 (2026-12-01): step 2 continued; the `PendStop.toW` caller survey (written first)
+
+### 46.1 Survey: can each `PendStop.toW` caller supply `Typ89At` at the stop frame?
+
+Verdict: **yes, every caller** (no design step false). Six are free (the length word at the stop is zero);
+the third kind needs one new codec law, proved from the Wire encoder (not trusted), the bytes-8-9 analogue of
+`enc_typ0`: **`enc_head : TypOk r → (C.encRec r).take 2 = [8#8, BitVec.ofNat 8 r.typ.toNat]`** (a type in
+1..6 is the first field, tag `0x08`, one varint byte; `walRecEnc` = `recEnc (recOf r)`, the same `simp` as
+`enc_typ0`'s proof). It becomes a `WalCodec.Ok` field beside `dec_typ_set` (forms decided).
+
+| caller | the image at the stop | `Typ89At` from |
+|---|---|---|
+| `CutSynced.lean:180` | zeros from `off` (`decStep_zeros`) | word zero |
+| `CutLay.lean:209` | zeros (`decStep_zeros`) | word zero |
+| `HandlePend.lean:87` (`pendStopW_of_vals`, zero branch) | `pendStop_zeroWord` | word zero |
+| `TailCrashPend.lean:122` (`crashTo_tailP`) | `decStep_zeroWord` | word zero |
+| `TailSyncWin.lean:168` | zeros (`decStep_zeros_any`) | word zero |
+| `ZteWalTail.lean:57` (F-Z branch) | `pendStop_zeroWord` | word zero |
+| `TailCrashRep.lean:382` (`pendStopW_transfer`, `stop` arm) | the image stops at `off`, where `old` has an intact entry frame; each image byte `old`'s or 0 (`hvals`) | byte 8 ∈ {`0x08`, 0}, byte 9 ∈ {`entryType`, 0}: `enc_head` on the entry record (or word zeroed: then all 0) |
+| `TailCrash.lean:580` (`crashTo_tailL`), `TailCrashW.lean:392` (`crashTo_tailW`) | replaced in step 3 by `tail_decodeB` (no `.toW`) | every offset on the path is an intended boundary `j ≥ jE` (bytes intended or 0, `TailVals`): `enc_head` + `noCrc_recsOf_drop` (no type 4 past the headers); at `j = |R|` all zero |
+
+The other `PendStopW` producers (not `.toW`): `PendStopW.take_path` (`TailTorn.lean:420`, `RepairDecode:614`):
+the take's path is the original's up to `tg`, then `tg` (word zero, past the end); `Typ89At` is monotone
+under "each byte the same or 0" (0 is in every set, and a zero word stays zero), so it carries.
+`pendStopW_congr` (`Abs.lean:456`): same bytes from `off`. `pendStopW_of_vals` (non-zero branch): congr.
+
+### 46.2 START HERE (W1T-40's handoff)
+
+Branch `w1-typebytes/2026-11-30`, head = this commit. `W1.lean` and all trusted text untouched. All additive,
+in `wal/TailCrashRep.lean` (section `rep`, before `restEnc_transfer`), no `sorry`; module build green (46.3).
+
+**Done (step 2, items 1-2 of §45's "Next", part):**
+- `Typ89At` (first disjunct now the byte form `∀ j < 8, getD (p+j) = 0`, as `pendStop_zeroWord`'s `hz`: the
+  six zero-word callers of 46.1 pass their `hz` as is), `Typ89`, `DecTypSet` (W1T-39's, kept).
+- `decStep_accept_rec` (an accepted step: word ≠ 0, record bytes decode to `r`, the chain check),
+  `decStep_congr_rec` (other record bytes decoding to `r` or `r` with another non-CRC type: same step).
+- **`decStep_congrB` proved** (§45's plan; the unequal-byte-9 case via `DecTypSet` on `old`'s record bytes).
+- `Typ89At.mono` (each of the ten bytes the same or 0), `Typ89.head`, `Typ89.next`.
+- **`typ89_transferB`** (the image's `Typ89` from `old`'s, under the `W1Bytes`-shaped `hag`, `hvals`) and
+  **`restEnc_transferB`** (`restEnc_transfer` with `hag` over `W1Bytes` + `hvals` + `Typ89` of `old`).
+
+**Next.** (1) `headAt_transferB`: as `headAt_transfer`, but derive the whole-core agreement first: bytes
+≠ 8, 9 from `hag`; byte 9 (in the core only if `x.length ≥ 2`) is `x[1] = 0` in `old` (the torn head's
+`set 1 0`), so the image's is 0 by `hvals`; byte 8 (in the core only if `x ≠ []`): the image's is `old`'s
+or 0, and 0 is refused (`decStep_accept_rec` + `dec_zero`); `old` accepts at `off` by `decStep_congrB`.
+(2) `pendStopW_transferB` (copy `pendStopW_transfer`, hyps as `restEnc_transferB`'s, output also `Typ89` of
+the image at its run end: `typ89_transferB`; in the `stop` arm (image stops inside `old`'s run) `Typ89At`
+from the new codec law `enc_head` of 46.1 on the entry record, `Typ89At.mono`). (3) Step 3 of §45: move
+`Typ89At`/`Typ89`/`DecTypSet` to `Abs.lean` (beside `PendStopW`), `Typ89` its sixth conjunct, `dec_typ_set`
+and `enc_head` as `WalCodec.Ok` fields (`WalEncDecode.lean`; proofs in `Codec.lean`: `walCodec_dec_typ_set`,
+`enc_head` by `enc_typ0`'s `simp`), then the producers (46.1's table; `etc/importers.py --uses PendStopW`).
+(4) Full build, tier check, TCB `--check` + the three WAL collections.
+
+### 46.3 Checks
+
+`etc/lean-check.py -a` on `TailCrashRep.lean`: 0 errors. Module build of `TailCrashRep`
+`20261201-021853-3723992`: green, no `sorry` outside Perennial's generated code. TCB not rerun: no
+existing statement or definition changed and no root reaches the new names.
