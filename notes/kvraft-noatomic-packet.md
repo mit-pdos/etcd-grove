@@ -1226,3 +1226,70 @@ enters the batch from the lag state (the write that completes the batch: `readyE
 **Not done.** No crash law at a `CrashOkTV` point *after* a lag point (the T3 order writes the hard state last, entering
 the batch); the `CutOk` conflict condition is unchanged (the witness at the cut needs the first entry new to the durable
 state, which `CutOk` states). (No `interface/` to regenerate: removed in `761f147a76`.) Full build green on the VM (32,585 jobs); `api-check`, `tier-check`, `gen-raft-tla --check`, `copy-part --check` pass.
+
+### T3 (2026-12-01, zeldovich-proving-3, track t3): the interleaving table, before any fix
+
+Branch `kvraft-noatomic-t3/2026-12-01` (off stage 3, `fcfb4e9a64`). T3's goal (the T-plan's row, and coordinator-E at A:
+"the end state has no such check in the driver"): kvraft's driver writes every `Ready` as separate durable writes
+(`splitAllowed` removed) and keeps no Go `CutOk` check (`snapSplit`, `entsSplit`).
+
+**The writes** (`split.go`, after T3): (1) the snapshot alone, (2) entry chunks `1 ≤ c < len`, (3) all the entries with
+the hard state before the `Ready`, (4) the full image (the new hard state). Kinds of `Ready`: **K** keeps the term and
+the vote; **V** changes the vote at the same term; **T** changes the term. Write point after each: (1) `(true,0,false)`,
+(2) `(s,c,false)`, (3) `(s,len,false)`, (4) entered.
+
+| # | Ready | write | `CutOk` | the law today (stage 3) | after T3 |
+|---|---|---|---|---|---|
+| 1 | K | 1, 2 | holds | `readyEnterAt_cut`/`_crashCut` (`CutOkAt`) | same |
+| 2 | K | 3 | (not needed) | `readyEnterAt_live` (the commit lags, #64) | same |
+| 3 | K | 4 | — | no move (entered at 3), or `_live` if 3 skipped | same |
+| 4 | V, T | 1, 2 | holds | `readyEnterAt_cutLag`/`_crashCutLag` (`CutOkLag`, `cutStateL`), `bootLen = 0` | same, `cutState` (folded) |
+| 5 | V, T | 3 (`k = len`) | holds | **none**: `CutOk` has `k = 0 ∨ k < len` | `CutOkLag` at `k ≤ len` (gap G1) |
+| 6 | V, T | 4 | — | `readyEnterAt_fromL`, then `readyEnter`'s live law | same |
+| 7 | any | crash after 1–3 | — | `_crashCut`/`_crashCutLag`; restart over `StorageHolds`' lag disjunct | kvraft's file invariant must allow the lag disjunct (gap G2) |
+| 8 | K | 1–2 | **fails** | written whole (Go check) | gap G3 |
+| 9 | V, T | 1–3 | **fails** | written whole (Go check) | gap G3 |
+
+**G1** (raft, small): `CutOk`'s `k = 0 ∨ k < len` is for the term-keeping cut (the full point is the enter); a lag
+cut at `k = len` is the batch's log with the old hard state. `durPers_cutLag_core` already takes any prefix `esH` of
+the batch's log containing the conflict, so only `durPers_cutLag`'s case split (`hklt`) and `CutOkLag`'s range change.
+
+**G2** (kvraft, medium): kvraft's invariants hold `StorageHoldsTV S (kdContents I)` of every image. A lag point's
+state (`cutLag`: term raised to the cut log's last term, no vote) has the image's old hard state below it, which is
+`StorageHolds`' lag disjunct, not `StorageHoldsTV`. Lag states arise only inside the `dmu` hold of a V/T `Ready`
+(writes 1–3) and at a restart after a crash there; the snapshotter (which needs `StorageHoldsTV`) runs only at
+`dmu` idle. So: the window's file record takes `StorageHolds`, the idle phase keeps `StorageHoldsTV`.
+
+**G3** (raft, large, not in the T-plan): **raft's `Ready` can fail `CutOk`**, so dropping the Go check needs new raft
+reasoning, not only a premise on the laws. The interleaving (v3.7, `log.go` `maybeAppend`, `log_unstable.go`
+`truncateAndAppend`):
+
+| step | node N | volatile log at `o` | `unstable.offset` | durable (`D0`) at `o` |
+|---|---|---|---|---|
+| 0 | holds `(o, t_s)` durably, acked at terms `< t_u` | `t_s` | `> o` | `t_s` |
+| 1 | accepts leader `t_u`'s `MsgApp`, conflict at `o` | `t_u` | `o` | `t_s` |
+| 2 | (no `Ready` taken) accepts leader `t_n > t_u`'s `MsgApp` with `(o, t_s), …` (its log has `t_s` at `o`; `t_u`'s entry was never committed) | `t_s` (conflict with `t_u` at `o`: `fromIndex ≤ offset`, replaced) | `o` | `t_s` |
+| 3 | the `Ready` (a T `Ready`: term `t_n`) | — | — | its first entry `(o, t_s)` **is held by `D0`** |
+
+A cut at `k ≤ j` (`j` the matching prefix) truncates `D0`'s log above `o + k - 1` with no divergence in the cut log:
+`durPers`' `hist` for an acknowledgement `(t, i ≥ o + k)` then needs two `okL` logs diverging at or below its position,
+and the only such pair is `t_u`'s log against `D0`'s at `o`, which the volatile state forgot at step 2 (`cutWitV`
+witnesses only entries new to `D0`). The snapshot analogue: step 2 a `MsgSnap` at `(idx ≥ o, t)` that `D0` holds,
+restored because the volatile log (with `t_u` at `o`) does not match it. Raft is safe there (the dropped positions
+were never committed: `t_u`'s leader has another entry at `o`), but the proof needs that fact remembered.
+
+**The fix, on paper** (proof-internal; T3b):
+- `durWit` gains a persistent **drop witness**: `dropW γ id D0 p := ∃ f, ⌜f.index' ≤ p ∧ DNew D0 f⌝ ∗ witE γ id D0 f false`
+  (some position at or below `p` was overwritten since the cut, by an entry with a witness); the overwrite steps
+  (`durWit_accept`, `_restore`) mint it from `cutWitV`'s clause B of the new entry; the cut resets it with `D0`.
+- The RawNode's handout gains: the batch's first position `o` (the snapshot's index for a snapshot) is at most
+  `D0.last + 1` and above `D0.base`, and `D0` holds its entry → `dropW D0 o` (from the unstable's history: an
+  `unstable.offset ≤ D0.last` arises only by a truncation, whose new entry is new to `D0`).
+- A new core lemma `durPers_cutTrunc` (`EnterCutLag`): the cut log a prefix of `D0`'s (or `D0`'s up to the matching
+  prefix, then the batch's), the divergence at `q ≤` every dropped position from `dropW` and `D0`'s own `hist` at `q`.
+- `CutOk`'s "not held" clauses go; its bounds come from the hand-out; `CutOkAt`/`CutOkLag` become `k`-range only, so
+  kvraft discharges them with no Go check.
+Estimate: 3–5 h, 3–4 full builds (the `GhostState` cone; `durWit` is in `ownRaftGhost`).
+
+**Order.** T3a (rows 4–7: G1, G2, `splitAllowed` removed, the fold; the Go `CutOk` check kept, as at A) then T3b
+(rows 8–9: G3, the Go check removed).
