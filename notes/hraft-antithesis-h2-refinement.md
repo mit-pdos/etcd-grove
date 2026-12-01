@@ -1896,7 +1896,26 @@ epoch's token that refutes a closed epoch's grants (a re-opened `winElect` gives
 - `ant_pvRep` (`ant_pvRepK`, `accOk_replyPrevoteW`): the pre-vote's reply report at the frozen view; `AntOpenAt.rxPv` deleted.
 Left: none of §12.6.2. `AntOpenAt` keeps `rxTn` and `stWrite` (§12.3's transfer).
 
+### Helper hw (2026-12-01): §12.8 written (S, S2 (b2), `rxTn`, the TimeoutNow token, the transfer's election); the transfer's acceptance built over `XferH`; X3 found
+
+Branch `hraft-antithesis-h2b-hw/2026-12-01` (from `1d061aef5b`). §12.8: the Lean side of S (`syncStep`'s flush between
+the read and the report; no caller's spec moves, S-1..S-8), of S2 (b2) (`tnRxLaw` report-free, `tnReplyObl` two nested
+reports, B-1..B-5), `rxTn` (a three-state ghost `tnA` of the answered TimeoutNow, `TnR`, the sync's `TnFl`, T-1..T-13,
+`RInv`'s `REq` inside a window), the client's token (`AntNames.xf`, XR in `roleSI`, XV in `nodeInv`, K1-K16, the
+pre-vote epochs' K12-K14). **Finding X3** (raft hook class, not built: not in this helper's brief): at a TimeoutNow's
+answer raft must lend the client its mirror at `Candidate` and the settled cell's `ready` (`tnArg`), else both `rxTn`
+and the token's grant are unprovable (the interface lets raft answer at any role, and an observation in progress
+cannot be refuted from the parked quarter). Built (no Go, no raft): `XferH` (`TracerStores.lean`), `ant_stElect`'s third
+justification (`stElectJ`: `b = true` with `XferH`, `accOk_stableSetElectT` at `Q = []`), `ant_stBody`/`ant_stWriteLaw`
+over `XferH`; `stWinRest`, `stWinRest_stWin`, `ant_stRest` deleted; `AntOpenAt.stWrite` narrowed to `AntOpenAt.xfer`.
+TopLevelRobustness builds; axioms unchanged. Waits: X3 (the lead's go), then the token (12.8.d) and `XferH`; hv's
+retranslation, then 12.8.a/b and `TnRoleH`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hw, 2026-12-01) §12.8 designed; the transfer's election proved over `XferH` (`AntOpenAt.stWrite` → `.xfer`). Open:
+  `rxTn` and `xfer`, both needing raft's **X3** (the TimeoutNow's answer lent the mirror at `Candidate` and `ready`) and,
+  for `rxTn`, hv's retranslation (S's flush in `syncRole`, (b2)'s receive in `reportReply`).
 
 - (helper hu, 2026-12-01) §12.6.2's client half built and `pvRepH` proved: `AntOpenAt.rxPv` deleted (§8 "Helper hu"), with
   P5-G9 (raft hook class: `pvLend` over the store write) and the election's justification taken apart once (§12.6.2.A).
