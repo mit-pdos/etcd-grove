@@ -43,3 +43,52 @@ under `Robust`, so a driver must not rely on them (`etc/exit-check.py`).
   trusts `Printf`. With etcd-grove's `os` they translate as Go (`Fprintln(os.Stdout, a...)`), which needs
   `fmt` to see etcd-grove's `os`: decide in stage 3 whether etcd-grove translates them (a Go model
   overlay) or Perennial's `fmt` gains them.
+
+## Stage 1 (done, untrusted)
+
+`Spec/fmt/Appendf.lean`, `Spec/fmt/Appendln.lean` and their proofs (`Proof/fmt/`), linked as
+`fmt.wp_Appendf`/`fmt.wp_Appendln` (`etc/link-lean-first-fmt.txt`); `#print axioms`: Lean's three.
+`Appendf` is exact on the verified subset (`fmt.Fits`/`fmt.isArg`, Perennial's real `doPrintf`).
+`Appendln` takes `printArgOk R` operands and leaves its output unspecified: Perennial's `doPrintln`
+(and `doPrint`) are Go models that append arbitrary strings.
+
+**Decision (2026-12-01): the driver keeps its exact `Sprint`/`Sprintln`/`Println`/`Print` checks.**
+They need real `doPrint`/`doPrintln` (a Perennial change, after the pin queue #9). `doPrint` was a model
+because Go tells strings by `reflect.TypeOf(arg).Kind()`, provable now (reflectExt, Perennial PR 717);
+`doPrintln` uses no reflection. Real versions are exact for the `fmt.Arg` subset, which is all the
+driver passes. But the existing `Fprint`/`Fprintln`/`log.Println` callers admit `ArgsWf` operands
+(named integer types, floats), which real `printArg` sends to `printValue` (reflection `Value.Int`,
+strconv float formatting): those need #40's later stages first. Alternatives rejected: weakening the
+driver to "some line" (the driver is the spec); a model of `Sprint` with exact output (a trusted model
+of what is real Go). craq's `LogAx` stays until `printValue` covers struct fields (#40 S2).
+
+## Stage 2 proposal (trusted: for Upamanyu's review, not implemented)
+
+P1. **Standard streams at boot** (`GooseLang/Ext/Fs/Impl.lean`, `FsInit`). Instead of
+`st.proc = ProcState.empty`: the process holds fd 1 and fd 2, write-only (`OsFd` with
+`readable := false, writable := true`), on two distinct regular files of the roots' trees, recorded
+in a new `FsState.stdio : Option (Ino × Ino)`. Environment: the supervisor creates both files empty
+and syncs before the first start (so `FsInit` keeps "all on disk", the files being `ofDisk _ 0`), and
+starts the program as `prog >out 2>err` (the truncation of an empty file changes nothing).
+P2. **Restarts** (`MachineCrash`). The new process holds the same fds on the same two files, each
+what the crash left (`CrashFile`), then truncated to 0 by the shell's `>` and not yet synced (the
+truncate landed, `OsFile.land` of an `OsChange.ofResize _ _ 0 true`, so a later crash may leave
+the old size or 0).
+P3. **The stdio files stay put.** A step that would remove, rename (from or onto), truncate or open for
+writing one of the two files is stuck (misuse is stuck, as for a forged fd). Reading them is allowed
+(the driver reads `errors.log`).
+P4. **`os.Stdout`/`os.Stderr`** (`models/os`, `TrustedCode/os.lean`). A Go model `NewFile(fd, name)`
+(`&File{&file{name, pfd{Sysfd: fd, IsStream, ZeroReadIsEOF}, stdoutOrErr: true, off: 0}}`), and
+`Stdout = NewFile(1, "/dev/stdout")`, `Stderr = NewFile(2, "/dev/stderr")` translated; the trusted
+`Stdout.init`/`Stderr.init` go. `off = 0` is P1/P2's offset.
+P5. **Go's write lock** (`models/os` `(*File).Write`). A `MODEL` field `wmu sync.Mutex` held for the
+whole `Write`, as `poll.FD.Write` holds `fdmu`'s write lock: several loggers share `os.Stderr`.
+(`WriteAt` takes none, as `poll.FD.Pwrite` takes none.)
+P6. **Write errors.** The driver's theorem takes `NoIoErr S` (approved 2026-11-15 for the WAL,
+`GooseLang/Ext/Fs/Premises.lean`) with `S` the two stdio files: no write to them fails, so the
+os model's offset never becomes `-1` (after which every later `Write` is stuck, where Go keeps
+logging). Alternative: on a failed `Write` keep the offset unknown instead of stuck (changes `os`'s
+model for every file).
+
+Not proposed: `2>&1` (one description, one offset; the model keeps an offset per `*File`), `>>`
+(`O_APPEND` ignores `pwrite`'s offset), fd 0.
