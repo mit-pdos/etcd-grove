@@ -127,7 +127,8 @@ after it): an error is not reported; an answer to an AppendEntries, a vote, a pr
 the commit index the tracer reads (`commitIndex`, with its provenance), by the caller's step, which takes
 back the response struct. (#68 H2b, helper hh: FC2) The commit index is read before the request's kind is known, under
 the caller's lower bound `k` (`0`, or raft's `cidxLb` with `Attach` run: an append's success answer carries raft's
-commit bound, §12.2 F-11), which the read's value is at least. -/
+commit bound, §12.2 F-11), which the read's value is at least. (#68 H2b, helper hy: §12.8.b, race S2 (b2)) A
+TimeoutNow's answer is reported as two events, its receive `rpc.recv` and then its reply. -/
 def replyStep (t : Loc) (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF) : IProp GF :=
   iprop((⌜resp.Error' ≠ interface.nil⌝ ∗ Q) ∨
     (⌜resp.Error' = interface.nil⌝ ∗ ∃ k : Nat,
@@ -163,7 +164,8 @@ def replyStep (t : Loc) (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q 
           resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.TimeoutNowResponse.ty) #q⌝ ∗
         p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗
         (∀ r : Nat,
-          emitStep tc.sc (evReplyTNV (nameV c0)) r (fun r' => iprop(tc.sc.R r' ∗ Q)))))))
+          emitStep tc.sc (evRecvV go!"timeoutnow" (nameV c0) {}) r (fun r' => iprop(tc.sc.R r' ∗
+            ∀ r2 : Nat, emitStep tc.sc (evReplyTNV (nameV c0)) r2 (fun r'' => iprop(tc.sc.R r'' ∗ Q)))))))))
 
 open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper fe) **A used response channel**: its consumer's token at one answer received. The flight's end hands it
@@ -454,14 +456,16 @@ mirror `rc.hk.elect.role`, at `⊤ ∖ stateN`, on any goroutine), with `roleR o
 as `roleStep` does. (helper rp) The peek is also lent the `state` cell's half of raft's role ghost
 (`rc.dur.role`) at `st`: a caller holding a write window's quarter (`roleW`) learns the role read is the
 window's. (helper lcd) It is given raft (`isRaft`, its `state` cell) and the observer's registration
-(`obsRegW`), which `Attach` publishes before any sync. -/
+(`obsRegW`), which `Attach` publishes before any sync. (#68 H2b, helper hy: §12.8.a, race S) Between the read and
+the report, the sync flushes (`flushReply`, under `roleMu`): the peek names the flush's step `flushArg tc P'` and what
+its `P'` gives, the report's step. -/
 def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
   iprop(∀ old : GoString, tc.roleR old -∗
     (∃ (r : Loc) (nm : github_com.hashicorp.raft.RNames), isRaft r tc.γ { tc.rc with names := nm } tc.i) -∗
     github_com.hashicorp.raft.obsRegW tc.rc -∗ ∀ st : w32,
     tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
     tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ∗
-    roleStep1 tc old (roleNameV (uint.nat st)) Q)
+    ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ roleStep1 tc old (roleNameV (uint.nat st)) Q))
 
 /-- (helper rp) **What `syncRole()` asks of its caller**: once `Attach` has run (`dn = true`, the caller holds
 `attDone`), the report step `syncStep tc Q`; otherwise `Q` (no `*Raft` yet: nothing read nor reported) as

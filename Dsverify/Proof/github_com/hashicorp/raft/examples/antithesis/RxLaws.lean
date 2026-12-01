@@ -90,11 +90,13 @@ def pvRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IPro
     pvReq rq c0 T li lt -∗ (wa tc.i).req (.pv c0 T li lt e) -∗ frH ac.γ tc.i -∗ (∃ f : Option Fact, vfH ac.γ tc.i f) -∗
     pvReplyObl tc wa rq c0 T li lt e γi γo)
 
-/-- (helper he) **A TimeoutNow's reply report** (`tnReplyObl`), its sender's name bounded. -/
+/-- (helper he) **A TimeoutNow's reply report** (`tnReplyObl`). (#68 H2b, helper hy: §12.8.b, race S2 (b2)) Its two
+reports, the receive and the reply, from the wire's request annotation (the TimeoutNow's fact, its sender's name
+bounded), which the delivery keeps for it. -/
 def tnRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : TimeoutNowRequest) (c0 : SID) (γi γo : SpscNames),
-    ⌜c0.length ≤ 64⌝ -∗ tnReq rq c0 -∗ frH ac.γ tc.i -∗ (∃ f : Option Fact, vfH ac.γ tc.i f) -∗
-    tnReplyObl tc wa c0 γi γo)
+    tokF ac.γ (.fact (tnFact c0 tc.i)) -∗ ⌜c0.length ≤ 64⌝ -∗ tnReq rq c0 -∗ frH ac.γ tc.i -∗
+    (∃ f : Option Fact, vfH ac.γ tc.i f) -∗ tnReplyObl tc wa c0 γi γo)
 
 /-- (helper he) **The reply reports** (the open part of `rxLaws`; the TimeoutNow's is proved, `ant_tnRep`, but for
 `TnRoleH`). -/
@@ -366,26 +368,73 @@ theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   rw [H.hi]
   iapply Hrep $$ %rq %c0 %T %li %lt %e %γc %γo Hrq Hwq Hfh Hvf
 
-/-- (helper he) **A TimeoutNow's delivery** (`tnRxLaw`): its `rpc.recv` report (`sim_noStep`, the view's `tnIn`), the
-set step and the reply's obligation (the open `tnRepH`). -/
+/-- (helper he) **A TimeoutNow's delivery** (`tnRxLaw`): (#68 H2b, helper hy: §12.8.b) no report (the receive is
+reported with the reply, `ant_tnRep`); the set step and the reply's obligation (`tnRepH`), given the wire's fact. -/
 theorem ant_tnRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tnRepH ac tc (antWa ac.γ ac.γg) ⊢
       tnRxLaw tc (antWa ac.γ ac.γg) := by
-  iintro #⟨Hinv, Hg, Hrd, Hrep⟩
+  iintro #⟨Hinv, -, -, Hrep⟩
   unfold tnRxLaw
-  iintro !> %rq %c0 %r %γc %γo Hfr #Hrq Hwq
+  iintro !> %rq %c0 %γc %γo Hfr #Hrq Hwq
   rw [H.hi] at *
   simp only [antWa, antWaReq]
   icases Hwq with ⟨#Htf, %hcl⟩
   rw [H.hfR]
   icases Hfr with ⟨Hfh, Hvf⟩
-  rw [H.hsc]
-  have hfit := repFits_recv (antSCV ac γa γr k i) (r + 1) go!"timeoutnow" (nameV c0) {}
+  imodintro
+  isplitr
+  · iapply ant_rxSet ac γa γr k i tc H (.tn c0) γc
+    iframe Hinv
+    isplitr; · simp only [vfP]; itrivial
+    iintro Hft
+    rw [H.hi]
+    simp only [reqAnn]
+    rw [H.htn, H.hreq, H.hfl]
+    iframe Hft
+    iexists c0; iexact Htf
+  iunfold tnRepH at Hrep
+  rw [H.hi]
+  iapply Hrep $$ %rq %c0 %γc %γo Htf [] Hrq Hfh Hvf
+  ipureintro; exact hcl
+
+/-- A TimeoutNow reply's report fits. -/
+theorem repFits_replyTN (sc : SinkCtx GF) (r : Nat) (src : Str) (hn : sc.name.length ≤ 68) (hp : src.length ≤ 68) :
+    repFits (repOf sc r (evReplyTNV src)) := by
+  apply repFits_name sc r _ rfl
+  have he : (go!"rpc.reply" : List w8).length ≤ 16 := by decide
+  have hk : (go!"timeoutnow" : List w8).length ≤ 16 := by decide
+  have hb : evBoundN (evReplyTNV src) ≤ 1065 + 16 + src.length + 9 := by
+    simp only [evBoundN, evReplyTNV, logN, entN, List.length_nil, List.map_nil, List.sum_nil]
+    omega
+  omega
+
+/-- A TimeoutNow reply carries no ticket. -/
+theorem cpOk_replyTN (n src : Str) : CpOk (atNode n (evReplyTN src)) cpNone := by
+  refine ⟨by show (go!"timeoutnow" : Str) ≠ go!"snapshot"; decide, fun j m => ⟨fun h => ?_, fun h => by cases h⟩,
+    fun j m h => ?_⟩
+  · exact absurd h.1 (by show (go!"rpc.reply" : Str) ≠ go!"rpc.send"; decide)
+  · exact absurd h.2.1 (by show (go!"timeoutnow" : Str) ≠ go!"append"; decide)
+
+/-- (helper he) **A TimeoutNow's reply report** (`tnRepH`), but for the role it needs (`TnRoleH`): (#68 H2b, helper hy:
+§12.8.b) the receive's report (`sim_noStep`, the view's `tnIn`), then the reply's (`sim_replyTimeoutNow`, the view's
+`xfer` and `tnIn`), then the flight's end at it (`ant_endRep`, no record kept). -/
+theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
+    (H : RxHyp ac γa γr k i tc) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ TnRoleH ac γr i ⊢ tnRepH ac tc (antWa ac.γ ac.γg) := by
+  iintro #⟨Hinv, Hg, Hrd, Htr⟩
+  unfold tnRepH tnReplyObl
+  rw [H.hi, H.hdone, H.hcell, H.hfR, H.hsc]
+  dsimp only
+  iintro !> %rq %c0 %γi %γo #Htf %hcl #Hrq Hfh Hvf #Hd Hcs Hu %r0
+  iunfold antDone at Hd
+  icases Hd with ⟨%im, %hfr, #Hfd⟩
+  -- (#68 H2b, helper hy: §12.8.b, race S2 (b2)) the receive first (`sim_noStep`, the view's `tnIn`)
+  have hfit0 := repFits_recv (antSCV ac γa γr k i) (r0 + 1) go!"timeoutnow" (nameV c0) {}
     (antSCV_name ac H.hsz γa γr k i H.hik) (by decide) (by have := nameV_len c0; omega) empty_entries
-  have hev : evRecvV go!"timeoutnow" (nameV c0) {} = evRecv go!"timeoutnow" (nameOf c0) {} := rfl
-  rw [hev] at hfit ⊢
-  have hC : RepAcc ac γr i (evRecv go!"timeoutnow" (nameOf c0) {}) (fun v => { v with tnIn := true })
+  have hev0 : evRecvV go!"timeoutnow" (nameV c0) {} = evRecv go!"timeoutnow" (nameOf c0) {} := rfl
+  rw [hev0] at hfit0 ⊢
+  have hC0 : RepAcc ac γr i (evRecv go!"timeoutnow" (nameOf c0) {}) (fun v => { v with tnIn := true })
       iprop(tokF ac.γ (.fact (tnFact c0 i)) ∗ gprot.Inv ac.γg)
       (fun v => iprop(⌜({ v with tnIn := true } : NodeV).ann = none⌝ ∗
         roleG γr i ({ v with tnIn := true } : NodeV).role ∗
@@ -417,57 +466,14 @@ theorem ant_tnRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
       iexact Hvt
     itrivial
   iapply antV_reportKeep ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ _
-    (by show go!"rpc.recv" ≠ go!"boot"; decide) _ iprop(True) hC r hfit
+    (by show go!"rpc.recv" ≠ go!"boot"; decide) _ iprop(True) hC0 r0 hfit0
   iframe Hinv Hg Hrd Htf
-  iintro %r' HR -
+  iintro %r1 HR -
   imodintro
   rw [antSCV_R]
   iframe HR
-  isplitr
-  · iapply ant_rxSet ac γa γr k i tc H (.tn c0) γc
-    iframe Hinv
-    isplitr; · simp only [vfP]; itrivial
-    iintro Hft
-    rw [H.hi]
-    simp only [reqAnn]
-    rw [H.htn, H.hreq, H.hfl]
-    iframe Hft
-    iexists c0; iexact Htf
-  iunfold tnRepH at Hrep
-  rw [H.hi]
-  iapply Hrep $$ %rq %c0 %γc %γo [] Hrq Hfh Hvf
-  ipureintro; exact hcl
-
-/-- A TimeoutNow reply's report fits. -/
-theorem repFits_replyTN (sc : SinkCtx GF) (r : Nat) (src : Str) (hn : sc.name.length ≤ 68) (hp : src.length ≤ 68) :
-    repFits (repOf sc r (evReplyTNV src)) := by
-  apply repFits_name sc r _ rfl
-  have he : (go!"rpc.reply" : List w8).length ≤ 16 := by decide
-  have hk : (go!"timeoutnow" : List w8).length ≤ 16 := by decide
-  have hb : evBoundN (evReplyTNV src) ≤ 1065 + 16 + src.length + 9 := by
-    simp only [evBoundN, evReplyTNV, logN, entN, List.length_nil, List.map_nil, List.sum_nil]
-    omega
-  omega
-
-/-- A TimeoutNow reply carries no ticket. -/
-theorem cpOk_replyTN (n src : Str) : CpOk (atNode n (evReplyTN src)) cpNone := by
-  refine ⟨by show (go!"timeoutnow" : Str) ≠ go!"snapshot"; decide, fun j m => ⟨fun h => ?_, fun h => by cases h⟩,
-    fun j m h => ?_⟩
-  · exact absurd h.1 (by show (go!"rpc.reply" : Str) ≠ go!"rpc.send"; decide)
-  · exact absurd h.2.1 (by show (go!"timeoutnow" : Str) ≠ go!"append"; decide)
-
-/-- (helper he) **A TimeoutNow's reply report** (`tnRepH`), but for the role it needs (`TnRoleH`): the report
-(`sim_replyTimeoutNow`, the view's `xfer` and `tnIn`), then the flight's end at it (`ant_endRep`, no record kept). -/
-theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
-    (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ TnRoleH ac γr i ⊢ tnRepH ac tc (antWa ac.γ ac.γg) := by
-  iintro #⟨Hinv, Hg, Hrd, Htr⟩
-  unfold tnRepH tnReplyObl
-  rw [H.hi, H.hdone, H.hcell, H.hfR, H.hsc]
-  dsimp only
-  iintro !> %rq %c0 %γi %γo %hcl #Hrq Hfh Hvf #Hd Hcs Hu %r
-  iunfold antDone at Hd
-  icases Hd with ⟨%im, %hfr, #Hfd⟩
+  -- then the reply
+  iintro %r
   have hfit := repFits_replyTN (antSCV ac γa γr k i) (r + 1) (nameV c0) (antSCV_name ac H.hsz γa γr k i H.hik)
     (by have := nameV_len c0; omega)
   have hev : evReplyTNV (nameV c0) = evReplyTN (nameOf c0) := rfl
@@ -516,7 +522,7 @@ theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
   · iframe Hinv Hfd Hcs Hu
     simp only [repB]; itrivial
   imodintro
-  rw [antSCV_R]
+  try rw [antSCV_R]
   iframe HR Hfh Hvf Hcn
   simp only [antWa, antWaResp, respTok]
   itrivial

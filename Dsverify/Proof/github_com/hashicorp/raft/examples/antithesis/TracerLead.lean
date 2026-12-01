@@ -838,6 +838,13 @@ theorem ant_syncGenE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assu
   iframe Hc
   isplitl [Hm]
   · iframe Hm; ipureintro; exact hst
+  iexists iprop(True)
+  isplitr
+  · iunfold flushArg
+    isplit
+    · iintro %b Hb Hcr; imodintro; iframe Hb Hcr
+    · iintro %γi Hcr; imodintro; iunfold flushSent; ileft; iframe Hcr
+  iintro -
   isplit
   · iintro %heq
     imod roleSI_close ac.γ ac.γg γr γo γd tc.rc i opn pin st f q lt0 old heq $$ [Hsi Hx Hq] with ⟨Hx, Hq⟩
