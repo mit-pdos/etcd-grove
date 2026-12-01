@@ -135,3 +135,53 @@ decides how much of items 1 and 2 is needed. The pieces:
    that use Perennial's fmt.
 4. Drop the models (`Fprintf`, `errorf`, `doPrint`, `doPrintln`, the model printer, `underlyingAs`/
    `kindIs`, the trusted `Printf`) and re-prove the callers' specs over the real code.
+
+## The survey (2026-12-01): what the verified programs pass to fmt and log
+
+Every proof that applies a fmt/log printing spec, classified by operand (method and raw lists:
+`/home/ubuntu/.claude-D/jobs/bb0086f5/tmp/survey/` on the worker machine, `calls.jsonl`,
+`cands.txt`, `reach.txt`). Verbs reached: `%s %v %d %x %q %w`, widths `%016d %05d %016x`.
+
+| operands | reached sites | real fmt needs |
+|---|---|---|
+| predeclared ints, strings, bools, `[]byte`, nil | ~380 | `printArg`'s type switch: the proved `fmt.Arg` subset |
+| `Error()`/`String()` values (none with `Format`/`GoString`) | ~85 | `handleMethods`: proved |
+| `%w` errors | ~20 | `errorf`'s wrapping: real Go, no reflection |
+| named scalars without methods | **3**: bbolt `Tx.WriteTo` (`Pgid`, `%d`), hashicorp raft `raft.go:737`, `:999` (`ServerID`, `%s`/`%v`) | `printValue` Int/Uint/String: **reflection** |
+| structs, `%+v`, `%#v` | craq only, behind the axioms `Craq/LogAx.lean` | `printValue` Struct/Pointer, type names: **reflection** |
+| maps | k8s (2 axioms: labels, `sets.Set`), swift (`Println` over the no-op model) | `printValue` Map + `fmtsort`: **reflection** |
+| floats, non-byte slices, `%T`, `%p`, complex | 0 | not needed |
+
+Logging that is off never reaches fmt (dlog quiet, raft's abstract `isLogger`, vsr's `DiscardHandler`,
+bbolt's zap/discard logger).
+
+## Verdict: fmt with no models for the parts we use is not possible today
+
+The 3 named-scalar sites need `printValue` at the Int/Uint/String kinds, which needs reflection
+reads (`Value.Int`, `Uint`, `String`) that the reflection extension's Go models do not provide yet;
+the axiom-backed composites (craq, k8s, swift) need struct fields, field names, type names and map
+iteration (#40's deferred S2/S3). Everything else (about 485 sites) needs only real fmt over today's
+reflection (`TypeOf`/`Kind` in `doPrint`, `ValueOf`/`Kind`/`IsNil` in `catchPanic`).
+
+**Reflection targets** (`examples/specreq/reflect/fmtused.go`, in order of need; each a copy of
+verified sites, checked against real fmt by `TestSnippets`, translated): `ReqFmtNamedScalar`
+(blocks the 3 reached sites), `ReqFmtMap`, `ReqFmtStruct`, `ReqFmtGoSyntax` (retire the axioms).
+
+## Progress and what remains
+
+Done: the driver; `fmt.Appendf`/`Appendln` (Perennial's fmt); Go's `log` translated with its bodies
+(project printlog, over etcd-grove's `os`); the reflection targets. On `printlog-72-os/2026-12-01`
+(not building, WIP): P4 (`NewFile` model of `os.Stdout`/`os.Stderr`) and P5 (`Write`'s lock): they
+change `os`'s package-init fact (the streams' `*File` cells and the lock's invariant) and every `File`
+ownership predicate behind `Write` (`Proof/os/Off.lean`, `WriteLong`, `WriterStream`), and need fd 1/2
+ownership at boot (P1), so they are stage 2 proper, to design as a whole.
+
+Remaining, in order (none blocked on reflection but the last):
+1. `log`'s specs: a `Logger` invariant (the atomics) and `outMu`'s lock invariant over a
+   caller-chosen writer; then `log`'s package init (`etc/gen-init.py` SPECIAL entry: `std`), `New`,
+   the setters, `Output`, `Print*`, `Panic*`, for flags without `Ldate|Ltime|Lmicroseconds`.
+2. Perennial: time's `Date`/`Clock`/`Nanosecond` and the local-zone model (approved), then the pin.
+3. Stage 2's `os` (P1, P2 with P3's open question, P4, P5, P6's choice): `std`, `fmt.Printf`/`Println`.
+4. fmt translated in etcd-grove (a `fmt=` root, Go's code, no `[model]`); Perennial's `Proof/fmt`
+   ported; `doPrint`/`doPrintln`/`errorf`/`Fprintf` proved as Go; callers re-proved.
+5. After #40 provides `ReqFmtNamedScalar`'s reflection: `printValue` at those kinds; then the 3 sites.
