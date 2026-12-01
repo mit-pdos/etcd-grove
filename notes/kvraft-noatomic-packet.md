@@ -1361,3 +1361,42 @@ term-and-vote disjunct is not raised (`holds_raise`).
 - `fileHolds`, `holds_commit_only`, `kd_enter_now`: `StorageHolds`; the idle phase keeps `StorageHoldsTV`.
 - Specs: `Storage.saveReady` (no `split`), `openStorage` (the raised image), `newReplica` (`M = imgRaise f`,
   `bootLen = 0`); `splitAllowed` deleted. Links regenerated.
+
+### T3b, helper r (2026-12-01): the `RawNode`'s drop witness and the cut laws without the log check
+
+Branch `kvraft-noatomic-t3-r/2026-12-01`. Ledger: the two 2026-12-01 "helper r" entries. No axiom, `sorry`, trusted code,
+`TopLevel*`, `raft.Step`/`RawNode.Step` spec or kvraft file changed. Term-changing `Ready`s keep their laws (D/R).
+
+**`CutOkAt` (`NodeApiVocab.lean`).** *Today:* `… ∧ CutOk st.durable (L.map (·.snap)) es wp.k` (range, bounds, first
+entry or snapshot not in the stored log). *With:* `… ∧ (wp.k = 0 ∨ wp.k < es.length)`. *Why:* G3 (a `Ready` whose first
+entry the durable state holds) and no Go log check in the driver. *Risk:* none for clients (weaker premise, names kept);
+the bounds come from the hand-out, a held first entry from the drop witness (below).
+
+**`CutOkLag` (`NodeApiVocab.lean`).** *Today:* `… ∧ CutOkLe st.durable (L.map (·.snap)) es wp.k`. *With:* `… ∧ wp.k ≤
+es.length ∧ (st'.hardState.Term' = st.durable.term ∨ CutOkLe …)`. *Why:* as `CutOkAt`, for a `Ready` that changes only the
+vote (helper c's `durPers_cutLagDrop` at the lag term, `≥ D.term`). *Risk:* a term-changing `Ready` still needs
+`CutOkLe` (its Go check stays until D or R).
+
+**Internal (for review).**
+- `Protocol/DropWit.lean` (new; helper c's `firstPos`, `DropOk`, `dropW`, `snapCert` moved there from `EnterCutDrop`, so the
+  `RawNode`'s invariant names them without the cut laws): `snapCertId`, `DropBnds` (the batch's bounds), `DropHeld` (the
+  durable state holds the first entry or snapshot), `dropRdy γ D T snap es := ⌜DropBnds⌝ ∗ □ (⌜DropHeld⌝ -∗ dropW γ D
+  (firstPos snap es) T ∗ snapCert γ snap T)`, `lagWitD := lagWit ∗ dropRdy` (what the hand-out gives, `readyCut` and
+  `readyEnterAtI` carry; `lagWit` itself unchanged).
+- `rawDrop γ rs s` (`InvRawnode.lean`), carried in `durTie` (`durTie := durTieS ∗ rawDrop`, `durTieS` the old tie): (1) a
+  pending snapshot not lent out is above `rs.dur`'s base, has its restore's commit certificate (`snapCertId`) and
+  `dropW rs.dur idx s.term`; (2) under the tie's condition `rs.dur` agrees with `stored` above the boundary; (3) under it,
+  if `inprogress ≤ rs.dur.last`, `dropW rs.dur inprogress s.term`. The witness's leader is the truncating/restoring
+  message's (`isMessage`), whose term is the node's new term (`AppTrunc`, `SnapLogStep`): no `witE` bound needed.
+  Maintenance: `durTie_congr` (two new arguments, `hterm`/`hip`, auto-filled where `omega` finds them), `durTie_app`
+  (truncation: the new entry differs from the log's, the log is `stored`'s below `inprogress`, so `rs.dur`'s),
+  `durTie_snap` (restore: the snapshot itself if `rs.dur` does not hold it, else the old boundary's or old snapshot's
+  witness; replaces `durTie_vac`), `durTie_ack` (`hsn'`, `hterm`, `hip` added), `durTie_intro` (a `Ready`, a restart, a
+  start: nothing to drop), `durTie_fresh` (`Hsn`, `Hip` added). Hand-out: `rawDrop_rdy` → `ownRawNodeReady_handout(_at)`'s
+  last output is `lagWitD γ id rs.dur (phsNext rs.phs hrd).Term' …`.
+- `EnterCutDrop.lean`: `raft_cut_coreG`/`raft_cutQG`/`raft_crash_cutQG` (the cut laws over an abstract durable step),
+  `durPers_cutDrop_step`, `durPers_cutLagDrop_step`, `durPers_cutLag_termD`, and the laws the API uses,
+  `raft_cutQB`/`raft_crash_cutQB` (term-keeping: `raft_cutQ` when not held, else the drop witness) and
+  `raft_cutQLagB`/`raft_crash_cutQLagB` (lag: `raft_cutQLag` when not held, else, at `T1 = S0.term`, the drop witness).
+
+**Not done.** `RawNode.Ready`'s crash law (`ReadyCrashPt`, `CrashOkTV`) still takes `CutOk`; term-changing `Ready`s (D/R).

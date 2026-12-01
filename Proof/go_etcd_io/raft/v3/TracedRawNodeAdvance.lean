@@ -2258,7 +2258,15 @@ theorem RawNode.Advance.tracedSpec_proof
               unpersisted := [], delivered := l.dlv, cfg := rs.mode.foldCfg l.decs l.dlv rs.cfg })
             (s' := { s1 with logst := s1.logst, gh := { s1.gh with slent := false, snp := none } })
             rfl hsl rfl (Hs1.2.1.trans Hs0f.2.2.2.1)
-            ((logStoreRec_stored Hs1.2.2.1).trans Hs0f.2.2.2.2.1) Hsnk $$ Hdur
+            ((logStoreRec_stored Hs1.2.2.1).trans Hs0f.2.2.2.2.1) Hsnk
+            (fun y hy => by
+              have hy1 : s1.logst.snap = some y := hy
+              rcases Hsk1 with ⟨h', hh⟩ | ⟨h', -⟩
+              · have hy' : s.logst.snap = some y := by rw [← h']; exact hy1
+                refine ⟨hy', fun heq => ?_⟩
+                rw [hy', heq] at hh; simp [snapHit, snapId] at hh
+              · rw [h'] at hy1; cases hy1)
+            (Hs0v.1.trans Hph1.1).1 (Int.le_trans Hs0v.2 Hph1.2) $$ Hdur
       isplitr
       · ipureintro
         rw [Htrm0]
@@ -2691,7 +2699,8 @@ theorem RawNode.Advance.tracedSpec_proof
         $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdeliv Hstr1 Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hdd
       · iapply lentPend_none hsl; iapply pendList_nil
       · -- (durability stage II (i)) the queue's steps keep `durTie`'s fields
-        iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hs1.2.2.1 Hs1.2.2.2.1 (logStoreRec_stored Hs1.2.2.2.2) $$ Hdur
+        iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hs1.2.2.1 Hs1.2.2.2.1 (logStoreRec_stored Hs1.2.2.2.2)
+          Hph1.1.1 Hph1.2 $$ Hdur
     isplitr
     · ipureintro
       rw [Htrm]

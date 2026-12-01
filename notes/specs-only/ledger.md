@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `CutOkAt` without the log check (#66 T3b, helper r)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkAt`); laws `readyEnterAt_cut`/
+  `_crashCut` (`InvNode.lean`), statements unchanged.
+- **Defect.** `CutOkAt`'s last conjunct was `CutOk st.durable (L.map (·.snap)) es wp.k`: besides the range
+  (`k = 0 ∨ k < len`), the batch's bounds and "the first entry (or the snapshot) is not in the stored log". A client
+  can check that only by reading the stored log (kvraft's `snapSplit`/`entsSplit`), and raft's `Ready` can fail it
+  (gap G3: a batch starting with an entry the durable state holds).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T3", G3, and "T3b core, helper c" (`durPers_cutDrop`); this entry's
+  packet paragraph ("T3b, helper r").
+- **Change.** `CutOkAt st st' wp := wp.tv = false ∧ term kept ∧ vote kept ∧ ∃ es L, st'.handling = some (es, L) ∧
+  wp.snap = L.isSome ∧ (wp.k = 0 ∨ wp.k < es.length)`. Implied by the old one: the laws' premise only weakens, names
+  kept. The bounds come from the `Ready`'s hand-out (`lagWitD`'s `DropBnds`, in `readyEnterAt`); a held first
+  entry/snapshot is cut through the drop witness the `Ready` handed out (`raft_cutQB`/`raft_crash_cutQB` over helper c's
+  `durPers_cutDrop`). A client discharges `CutOkAt` from its write point and the `Ready`'s term/vote only.
+- **Decision.** zp3-t3-r, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: `CutOkLag` without the log check for a `Ready` that keeps the term (#66 T3b, helper r)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`); laws `readyEnterAt_cutLag`/
+  `_crashCutLag` (`InvNode.lean`), statements unchanged (`bootLen = 0` kept).
+- **Defect.** As `CutOkAt`'s: `CutOkLe` (bounds and "not held") needs a log check, and fails at G3's points.
+- **Evidence.** As above; helper c's `durPers_cutLagDrop` at the lag state's term, which a `Ready` that changes only the
+  vote meets (`T = D.term`).
+- **Change.** `CutOkLag … := … ∧ (L.isSome ∨ 0 < wp.k) ∧ wp.k ≤ es.length ∧ (st'.hardState.Term' = st.durable.term ∨
+  CutOkLe st.durable (L.map (·.snap)) es wp.k)`. Implied by the old one (`CutOkLe` has `k ≤ len`): names kept. A `Ready`
+  that changes only the vote needs no log check; one that changes the term still needs `CutOkLe` (the D/R decision,
+  out of scope here).
+- **Decision.** zp3-t3-r, 2026-12-01, for the t3 lead's review.
+
 ## 2026-12-01: new node-API law `raftState_lastTerm` (#66 tier 2, T3a)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/DurableLastFits.lean` (importable module of `etc/api/raft.txt`): `raftState γ id S ⊢

@@ -810,6 +810,7 @@ theorem RawNode.Bootstrap.wp_proof
         ipureintro
         exact ⟨Hnl0, CfgStatic.simple γ _ Hst0,
           TrackedOk.of_sub Hsub (by rw [R7]; exact (GMap.elem_of_list_to_set _ _).2 R6)⟩
+      icases ownRaftPhysC_inprogress_pos _ _ _ _ $$ Hphys with ⟨%HipB, Hphys⟩
       iapply ownRawNode_intro_tr γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := RNMode.static,
@@ -850,6 +851,12 @@ theorem RawNode.Bootstrap.wp_proof
         iapply durTie_fresh γ _ _ rfl
         · show sk.logst.prev = _; rw [HNls]; exact Hp
         · show sk.logst.stored = _; rw [HNls]; exact Hsd
+        · show sk.logst.snap = none; rw [HNls]; simp only [logAppend, Hsn]
+        · have h := HipB
+          have := uint_nat_eq sk.logst.inprogress
+          show 0 < uint.Z sk.logst.inprogress
+          simp only at h
+          omega
     | dyn dec c0 h0 h1 =>
       -- (2026-10-25, T-M M2a) the dynamic mode: the ghost state at `rboot c0 bootLog`, the
       -- configuration index `0`, the configuration the peers' (`ownRaftPhysC` at it, as
@@ -886,6 +893,7 @@ theorem RawNode.Bootstrap.wp_proof
           rw [Hdiff, R7]; rfl
         isplitr; · iapply decLb_empty
         iframe Hcl' Hlw Hxw
+      icases ownRaftPhysC_inprogress_pos _ _ _ _ $$ Hphys with ⟨%HipB, Hphys⟩
       iapply ownRawNode_intro_tr γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := .dyn dec (cfgState (GMap.listToSet ps) ∅) h0 h1,
@@ -925,6 +933,12 @@ theorem RawNode.Bootstrap.wp_proof
         iapply durTie_fresh γ _ _ rfl
         · show sk.logst.prev = _; rw [HNls]; exact Hp
         · show sk.logst.stored = _; rw [HNls]; exact Hsd
+        · show sk.logst.snap = none; rw [HNls]; simp only [logAppend, Hsn]
+        · have h := HipB
+          have := uint_nat_eq sk.logst.inprogress
+          show 0 < uint.Z sk.logst.inprogress
+          simp only at h
+          omega
   · iframe Hpeers Hbd
 
 end proof

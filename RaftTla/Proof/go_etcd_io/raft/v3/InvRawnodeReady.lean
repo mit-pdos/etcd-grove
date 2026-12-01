@@ -2144,18 +2144,6 @@ theorem ownRawNodeReady_loanLast (γ : RaftNames) (rn : Loc) (id : w64) (rs : RN
   iframe H
   ipureintro; exact Hx
 
-/-- A durable state's last index is its full log's length. -/
-theorem DurFull.last {S : RaftState} {F : List EntryM} (H : DurFull S F) : S.last = F.length := by
-  obtain ⟨He, Hf⟩ := H
-  have hl := Hf.1
-  have hb := uint_nat_eq S.base.index'
-  have hle : uint.nat S.base.index' ≤ F.length := by
-    have := List.length_take_le (uint.nat S.base.index') F
-    rw [List.length_take] at hl
-    omega
-  unfold RaftState.last
-  rw [He, List.length_drop]; omega
-
 /-- (2026-11-01, durability stage II (m); kvdurable's G4, G7–G10, G14, G17) **What a `Ready` cut
 from a node is past, and within**, of the durable state `D` recorded, the hard state `p` last
 handed out (`prevHardSt`'s record), the one `p'` after the `Ready`, the committed log `d` handed out
@@ -2181,6 +2169,27 @@ def ReadyFacts (D : RaftState) (p p' : HardStateM) (d ce es : List EntryM) (L : 
         (readyDurable D p' none es).ents[d.length + j -
           uint.nat (readyDurable D p' none es).base.index']? = some e) ∧
       (∀ e0, es.head? = some e0 → uint.Z p.Commit' < uint.Z e0.Index')
+
+/-- The batch of unstable entries not yet handed out starts at `offsetInProgress` (no snapshot
+pending). -/
+theorem nextUnstable_head_ip (ls : LogState) (Hpst : PersistCut ls) (Hsn : ls.snap = none)
+    (e0 : EntryM) (he0 : (nextUnstable ls).head? = some e0) :
+    uint.Z e0.Index' = uint.Z ls.inprogress := by
+  obtain ⟨⟨Hpre, -⟩, Hip1, Hip2, Hidx⟩ := Hpst Hsn
+  simp only [logOffset] at Hpre Hip1 Hip2
+  have hP := uint_nat_eq ls.prev.index'
+  have hI := uint_nat_eq ls.inprogress
+  unfold nextUnstable at he0
+  simp only [logOffset] at he0
+  have hk : ls.uents[(uint.Z ls.inprogress - (uint.Z ls.prev.index' + ls.sents.length + 1)).toNat]?
+      = some e0 := by
+    rw [List.head?_drop] at he0; exact he0
+  have hk' : (ls.sents ++ ls.uents)[ls.sents.length +
+      (uint.Z ls.inprogress - (uint.Z ls.prev.index' + ls.sents.length + 1)).toNat]? = some e0 := by
+    rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]; exact hk
+  have := Hidx _ _ hk'
+  push_cast at this
+  omega
 
 /-- `ReadyFacts` from the log's facts at the hand-out (`ownRawNodeReady_handout`). -/
 theorem readyFacts_of (D : RaftState) (p : HardStateM) (ls : LogState) (t v : w64)
@@ -2364,8 +2373,9 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
       -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
       -- cut from (`PhsOk`'s `DurTVLe`)
       ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ ∗
-      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`)
-      lagWit γ id rs.dur (L.map (·.snap)) es := by
+      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`); (2026-12-01,
+      -- #66 T3b) with the batch's bounds and the drop witness at the `Ready`'s term (`lagWitD`)
+      lagWitD γ id rs.dur (phsNext rs.phs hrd).Term' (L.map (·.snap)) es := by
   iintro #Hh Hnc Hlive Hfree H
   -- (U8 v2) a lent snapshot's committed log ends at it
   ihave %Hllast : ⌜∀ l, L = some l → plogLast base0 l.dlv = snapId l.snap⌝ $$ [H]
@@ -2656,8 +2666,8 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
     with ⟨Hghost, %fp0, %Hfp0, #Hfr0, -⟩
   have Hpvl : ∀ l, L = some l → s.logst.prev = snapId l.snap ∧ s.logst.sents = [] := fun l hl =>
     ⟨(Hsf.2.2.2 _ (Hrdp.2 l hl).2.1).1, (Hsf.2.2.2 _ (Hrdp.2 l hl).2.1).2.1⟩
-  ihave #Hdur' := Hdur
-  iunfold durTie at Hdur'
+  ihave #Hdur' := durTie_tie γ rs s $$ Hdur
+  iunfold durTieS at Hdur'
   ihave %Hdbase : ⌜L = none → uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝ $$ []
   · cases hl : L with
     | some _ => ipureintro; intro h; cases h
@@ -2860,17 +2870,42 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   · ipureintro; rw [← HbatchTerm]; exact Hdtv
   -- (2026-12-01, T2 stage 3) the lag cut's witness: the volatile clause the cut handed out, (H1) a
   -- snapshot is the volatile base, (H2) without one the batch's first entry is an unstable entry
-  unfold lagWit
-  iexists (toPState s).base, (toPState s).log
-  iframe Hcw
-  ipureintro
-  refine ⟨fun sn hsn => ?_, fun _ e0 he0 => ?_⟩
-  · obtain ⟨l, hl, rfl⟩ := Option.map_eq_some_iff.mp hsn
-    exact (Hpvl l hl).1.symm
-  · have hm : e0 ∈ es := List.mem_of_mem_head? he0
-    rw [Hes] at hm
-    unfold nextUnstable at hm
-    exact List.mem_append_right _ (List.mem_of_mem_drop hm)
+  -- (2026-12-01, #66 T3b) the drop witness (`rawDrop_rdy`): the batch's snapshot is the pending one,
+  -- not lent; without one, its first entry is at the in-progress boundary
+  have Hle1 : L = none → ∀ e0, es.head? = some e0 → uint.nat e0.Index' ≤ rs.dur.last + 1 := by
+    intro h
+    have H4 := Hfacts.2.2.2
+    rw [h] at H4
+    exact H4.1
+  have Hcase : ((L.map (·.snap)) = none ∧ s.logst.snap = none ∧
+        uint.Z s.logst.prev.index' < uint.Z s.logst.inprogress ∧
+        ∀ e0, es.head? = some e0 → e0.Index' = s.logst.inprogress ∧
+          uint.nat e0.Index' ≤ rs.dur.last + 1) ∨
+      (∃ sn, (L.map (·.snap)) = some sn ∧ s.logst.snap = some (snapId sn) ∧
+        ∀ l, rs.slent = some l → snapId sn ≠ snapId l.snap) := by
+    cases hl : L with
+    | none =>
+      have Hsn : s.logst.snap = none := (Hrdp.1 hl).2
+      refine .inl ⟨rfl, Hsn, by omega, fun e0 he0 => ⟨?_, Hle1 hl e0 he0⟩⟩
+      apply word.unsigned_inj
+      exact nextUnstable_head_ip s.logst Hpst Hsn e0 (by rw [← Hes]; exact he0)
+    | some l =>
+      refine .inr ⟨l.snap, rfl, (Hrdp.2 l hl).2.1, fun l' h => by rw [Hloan.2] at h; cases h⟩
+  unfold lagWitD
+  isplitr
+  · unfold lagWit
+    iexists (toPState s).base, (toPState s).log
+    iframe Hcw
+    ipureintro
+    refine ⟨fun sn hsn => ?_, fun _ e0 he0 => ?_⟩
+    · obtain ⟨l, hl, rfl⟩ := Option.map_eq_some_iff.mp hsn
+      exact (Hpvl l hl).1.symm
+    · have hm : e0 ∈ es := List.mem_of_mem_head? he0
+      rw [Hes] at hm
+      unfold nextUnstable at hm
+      exact List.mem_append_right _ (List.mem_of_mem_drop hm)
+  rw [Htrm]
+  iapply rawDrop_rdy γ rs s (L.map (·.snap)) es Hcase $$ Hdur
 
 /-- `ownRawNodeReady_handout_at` at the node's state, whatever it is. -/
 theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
@@ -2908,8 +2943,9 @@ theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w
       -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
       -- cut from (`PhsOk`'s `DurTVLe`)
       ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ ∗
-      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`)
-      lagWit γ id rs.dur (L.map (·.snap)) es := by
+      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`); (2026-12-01,
+      -- #66 T3b) with the batch's bounds and the drop witness at the `Ready`'s term (`lagWitD`)
+      lagWitD γ id rs.dur (phsNext rs.phs hrd).Term' (L.map (·.snap)) es := by
   iintro #Hh Hnc Hlive Hfree H
   iunfold ownRawNodeReady at H
   icases H with ⟨%s, H⟩

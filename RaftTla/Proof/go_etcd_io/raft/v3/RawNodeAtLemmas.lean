@@ -256,21 +256,6 @@ theorem ownRawNodeAt_ownRawNode : ownRawNodeAt_ownRawNode.law (GF := GF) := by
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
       Hledger Hdur Hrntr Hdd
 
-/-- The in-progress boundary is at least `1` (`Hipb`: at least `offset`, past the log's boundary). -/
-theorem ownRaftPhysC_inprogress_pos (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
-    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
-      ⌜1 ≤ uint.nat s.logst.inprogress⌝ ∗ ownRaftPhysCV c V r id s := by
-  iintro H
-  icases ownRaftPhysC_log_same c r id s $$ H with ⟨Hlog, Hback⟩
-  icases ownRaftLog_ready_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
-  ihave H := Hback $$ Hlog
-  iframe H
-  ipureintro
-  have h0 : (0 : Int) ≤ uint.Z s.logst.prev.index' := by word
-  have := Hw.1.1
-  have h1 : (1 : Int) ≤ uint.Z s.logst.inprogress := by omega
-  unfold uint.nat; unfold uint.Z at h1; omega
-
 /-- **`ownRawNode_at.law`**: naming the protocol state, outside the scope. -/
 theorem ownRawNode_at : ownRawNode_at.law (GF := GF) := by
   intro γ rn id rs
@@ -347,8 +332,8 @@ theorem durTie_scope (γ : RaftNames) (sc : Bool) (rs : RNState) (s : NState)
   | false => iintro -; ipureintro; intro h; cases h
   | true =>
     obtain ⟨-, -, -, -, -, Hprev, Hsn, -⟩ := H rfl
-    unfold durTie
-    iintro #Hd
+    unfold durTie durTieS
+    iintro ⟨#Hd, -⟩
     ihave Hrecs : logRecs (GF := GF) γ base0 ([] : List EntryM) $$ []
     · unfold logRecs; iempintro
     ihave %Hf := Hd $$ %(Or.inl Hsn) %([] : List EntryM) %(Hprev ▸ FullOk_base0) Hrecs
@@ -364,8 +349,8 @@ theorem durTie_scopeOpt (γ : RaftNames) (sc : Option RnMode) (rs : RNState) (s 
   | none => iintro -; ipureintro; intro md h; cases h
   | some md0 =>
     obtain ⟨Hprev, Hsn⟩ := H md0 rfl
-    unfold durTie
-    iintro #Hd
+    unfold durTie durTieS
+    iintro ⟨#Hd, -⟩
     ihave Hrecs : logRecs (GF := GF) γ base0 ([] : List EntryM) $$ []
     · unfold logRecs; iempintro
     ihave %Hf := Hd $$ %(Or.inl Hsn) %([] : List EntryM) %(Hprev ▸ FullOk_base0) Hrecs

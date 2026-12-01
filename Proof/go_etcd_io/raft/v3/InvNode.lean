@@ -1229,9 +1229,10 @@ theorem readyEnterAt_crash (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
 
 /-- (#66 landing point A) **The cut law**: at a durable write that stops short of the batch, the
 durable state moves from the cut at `wp` to the cut at a later point `wp'` (`CutOkAt`: a batch that
-keeps the term and the vote, cut part way through its entries, which start at a conflict with the
-stored log or at its end, after its snapshot, which the stored log does not hold); nothing of the
-batch is minted, and it stays to be entered. -/
+keeps the term and the vote, cut part way through its entries, after its snapshot; 2026-12-01, #66
+T3b: with no condition on the stored log, the `Ready`'s hand-out giving the bounds and, when the stored
+log holds the batch's first entry or snapshot, the drop witness); nothing of the batch is minted, and
+it stays to be entered. -/
 theorem readyEnterAt_cut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
     (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (q : Qp) :
     ↑N ⊆ E → st.CutOkAt st' wp' → wp.le wp' →
