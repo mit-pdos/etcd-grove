@@ -51,17 +51,24 @@ panics (a reply without one result, an index out of range) are excluded too.
 per step and its counters must not wrap (`remoteStepBound`, `Net/Proof/.../examples/lib/remote/
 Bounds.lean`). Threads: none.
 
-**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen by
-the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to be a
-fresh Go process and the machines and the network to start in their extensions' initial states (no
-listener, no connection). The class is the translation's package assumption (`rabianet.Assumptions`);
-the extension is the net extension (`netExts`), closed world (only the deployment's machines use the
-network). Trusted besides: the Goose translation of the fork and the driver (`Rabia/Code/rabia/`), of
-zerolog (with its bodies) and of gogo `proto`/`gogoproto` (names only), and the named axioms listed in
+**Premises**: one, on the machines' initial state: **every process is launched with `GODEBUG`'s
+`fips140` setting unset or `off`** (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
+setting, `""` or `"off"`). The model has one `godebugFips140` for all machines, which is the same
+condition on each of them. Go reads the setting once, at `crypto/internal/fips140`'s `init` (which the
+servers' and clients' programs run: go-redis, which Rabia's proxy imports, reaches it through
+`crypto/tls`), and it cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""`
+makes that `init` panic; `on`, `only` and `debug` turn on FIPS mode, which the models do not describe.
+The deployment is checked by the programs (above); the configuration is chosen by the orchestrator and
+checked by each machine on receipt. `Robust` itself requires every machine to be a fresh Go process and
+the machines and the network to start in their extensions' initial states (no listener, no
+connection). The class is the translation's package assumption (`rabianet.Assumptions`); the extension
+is the net extension (`netExts`), closed world (only the deployment's machines use the network).
+Trusted besides: the Goose translation of the fork and the driver (`Rabia/Code/rabia/`), of zerolog
+(with its bodies) and of gogo `proto`/`gogoproto` (names only), and the named axioms listed in
 `etc/tcb-collections/rabia.txt`: gogo's two initializers and three `Register*` calls, the five zerolog
 `Event` methods, `runtime.initFuncsOk`, `os.signal.Notify` on SIGINT/SIGTERM (an environment claim:
-nobody sends those signals to the deployment's processes) [, and go-redis's initializer with its
-environment claim: §7 Q1].
+nobody sends those signals to the deployment's processes), and go-redis's initializer
+(`github_com.go_redis.redis.v8.wp_initialize'`, under the premise above).
 
 This file holds everything the theorem is stated in beyond the translated Go and the framework, in
 reading order: the deployment (`rabia_dist.Deployment`, Go's `rabianet.Deployment` field by field), the
@@ -74,8 +81,7 @@ public import GooseLang.Ext.Net.Adequacy
 public import Rabia.GeneratedProof.rabia.examples.rabianet
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Robustness.Statement
-public import Proof.github_com.go_redis.redis.v8.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
+public import Perennial.TrustedCode.crypto.fips140
 
 @[expose] public section
 
@@ -173,18 +179,8 @@ def rabia_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [rabianet_sem : rabia.examples.rabianet.Assumptions]
     (d : rabia_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
+    (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
     Robustness.Robust [] (rabia_dist.machines d σ) g threads remoteStepBound
-
-/-- **Temporary**: `rabia_robust.spec` from go-redis's initializer's hypothesis (the class
-`github_com.go_redis.redis.v8.InitHyp`, at every machine's heap, `remoteGF` the deployment's ghost
-state), the form the proof has while go-redis's initializer is undecided (notes/rabia-plain-plan.md §7
-Q1: go-redis imports `crypto/tls`, whose `init` panics under `GODEBUG=fips140=bogus`). It exists until
-that is decided, and goes then (with its theorem `rabia_robust_of`) for `rabia_robust.spec` alone. -/
-def rabia_robust_of.spec : Prop :=
-  (∀ [GoGlobalContext] [HeapGS .hasLC github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.remoteGF]
-      [go.Semantics],
-    github_com.go_redis.redis.v8.InitHyp github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.remoteGF) →
-  rabia_robust.spec
 
 end rabia.examples.rabianet
 end Perennial

@@ -15,8 +15,9 @@ entry point.
 * On a malformed one (`¬ d.WF`), from nothing: `wp_orchProg_bad`, `wp_clientProg_bad`,
   `wp_serverProg_bad`, by the entry points' `specBad`s (each calls `WellFormed` first and returns).
 
-The boot takes go-redis's initializer as the class `InitHyp` (the generated `Init`'s; notes/
-rabia-plain-plan.md §7 Q1) and gogo `proto`'s `Hyps`: instance arguments here.
+The boot takes the statement's condition on the `fips140` GODEBUG setting (`hfips`, the first explicit
+argument of every theorem here: go-redis's initializer's axiom takes it; notes/rabia-plain-plan.md §7
+Q1) and gogo `proto`'s `Hyps` (an instance argument).
 
 A linking module (it uses `wp_boot`). The machine indexes (`machines_getElem?`) and the shares'
 list (`rbPs`, `rbPs_split`) are here too: vr's `ProgsLinked.lean` (notes/vr-plain-plan.md),
@@ -220,7 +221,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : rabia.examples.rabianet.Assumptions]
-variable [github_com.go_redis.redis.v8.InitHyp GF] [github_com.gogo.protobuf.proto.Hyps GF]
+variable [github_com.gogo.protobuf.proto.Hyps GF]
+variable (hfips : crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off")
+include hfips
 
 section good
 variable [RbCfg] [π : NetProtoGS]
@@ -233,7 +236,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) 
       WP (rabia_dist.orchProg RbCfg.cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
   unfold rabia_dist.orchProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (rabia_dist.deploymentLit RbCfg.cfgD)
   iapply rabia_dist.wp_deploymentLit
@@ -253,7 +256,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
       WP (rabia_dist.clientProg RbCfg.cfgD c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
   unfold rabia_dist.clientProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, %σ, Hσ⟩
+  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, %σ, Hσ⟩
   wp_pures
   wp_bind (rabia_dist.deploymentLit RbCfg.cfgD)
   iapply rabia_dist.wp_deploymentLit
@@ -280,7 +283,7 @@ theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG)) (γ : Name
       WP (rabia_dist.serverProg RbCfg.cfgD i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
   unfold rabia_dist.serverProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, %σ, Hσ⟩
+  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, %σ, Hσ⟩
   wp_pures
   wp_bind (rabia_dist.deploymentLit RbCfg.cfgD)
   iapply rabia_dist.wp_deploymentLit
@@ -299,7 +302,7 @@ theorem wp_orchProg_bad (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
       WP (rabia_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold rabia_dist.orchProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (rabia_dist.deploymentLit d)
   iapply rabia_dist.wp_deploymentLit
@@ -315,7 +318,7 @@ theorem wp_clientProg_bad (wp_Client : Client.specBad (GF := GF) (hG := hG))
       WP (rabia_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold rabia_dist.clientProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (rabia_dist.deploymentLit d)
   iapply rabia_dist.wp_deploymentLit
@@ -331,7 +334,7 @@ theorem wp_serverProg_bad (wp_Server : Server.specBad (GF := GF) (hG := hG))
       WP (rabia_dist.serverProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold rabia_dist.serverProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (rabia_dist.deploymentLit d)
   iapply rabia_dist.wp_deploymentLit

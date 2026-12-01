@@ -6924,6 +6924,19 @@ def kit_part(k):
 # notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md, google-golang-org-grpc.md)
 DSV_PREMISE_INITS = ['github_com.go_redis.redis.v8', 'google_golang_org.grpc']
 
+# (2026-12-01, mit-pdos/etcd-grove#76, the project lead's decision on notes/rabia-plain-plan.md §7 Q1)
+# the `DSV_PREMISE_INITS` packages whose `wp_initialize'` is, outside `Dsverify/`, a trust-boundary
+# axiom taking the plain condition below as its first hypothesis (go-redis's: its `crypto/tls`
+# closure's `crypto/internal/fips140` initializer panics unless the `fips140` GODEBUG setting is
+# unset, `off`, or one of `on`/`only`/`debug`, which the models do not describe;
+# notes/axiom-review/go-redis-init-fips.md). A plain part's generated `Init.lean` whose package's
+# closure holds one takes the condition as the section hypothesis `hfips` (`include`d, so every
+# theorem of the section takes it, first) and passes it on. `Dsverify/` (quepaxa, still a kit) keeps
+# the class `InitHyp`, its statement's premise, and calls the class's field.
+FIPS_INITS = ['github_com.go_redis.redis.v8']
+FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = "" ∨ '
+             '_root_.Perennial.crypto.fips140.godebugFips140 = "off"')
+
 
 def part_hyp_fix(root, path, txt, need):
     """A generated file of the part at `root` whose package's closure holds a hypothesis package
@@ -6942,9 +6955,24 @@ def part_hyp_fix(root, path, txt, need):
         if f'public import {mod}\n' not in txt:
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
                          lambda m: m.group(1) + f'public import {mod}\n', txt, count=1)
-        if q in DSV_PREMISE_INITS:
+        if q in FIPS_INITS and root != DSV_ROOT:
+            if path.endswith('/Init.lean'):
+                txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
+                             lambda m: m.group(1) + f'\nvariable (hfips : {FIPS_COND})\ninclude hfips', txt)
+                txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
+                                  f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
+                txt = txt.replace("(wp_initialize'_lb get_is_pkg_init Hinit)",
+                                  "(wp_initialize'_lb hfips get_is_pkg_init Hinit)")
+                # the part's packages whose closure holds `q`: their `wp_initialize'_lb` takes `hfips`
+                txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb _ ",
+                             lambda m: m.group(0) if q not in need.get(dirof(m.group(1)), [])
+                             else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips _ ", txt)
+        elif q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                          lambda m: m.group(1) + f'\nvariable [_root_.Perennial.{q}.InitHyp GF]', txt)
+            if q in FIPS_INITS:
+                txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
+                                  f"_root_.Perennial.{q}.InitHyp.wp_init _ ")
     return txt
 
 

@@ -7,7 +7,8 @@ statement's `rabia_dist.machines`). No package of `rabianet`'s import closure ha
 state to the entry point (vr's encoding/json registry, swiftpaxos's `client`/`swift` globals), so the
 boot is `rabianet`'s generated `wp_initialize'` at the program's table `G` (`BootG G`,
 `BootTable.lean`, whose owned packages are `rabianet` alone), run from a machine's empty package state
-(`ownInitializing (gOff ownedPkgs G)`, `ownInitializing_of_empty`). What the entry points get besides
+(`ownInitializing (gOff ownedPkgs G)`, `ownInitializing_of_empty`), under the statement's condition on
+the `fips140` GODEBUG setting (`hfips`, which go-redis's initializer's axiom takes). What the entry points get besides
 `rabianet`'s `isPkgInit` is **the machine's package state after it** (`ownGoState σ`, out of
 `ownInitializing G`): a client and a server claim Rabia's global `config.Conf` with it (`confClaim`),
 as each command's `main` did in the kit.
@@ -64,7 +65,7 @@ section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : rabia.examples.rabianet.Assumptions]
-variable [github_com.go_redis.redis.v8.InitHyp GF] [github_com.gogo.protobuf.proto.Hyps GF]
+variable [github_com.gogo.protobuf.proto.Hyps GF]
 
 /-- The program's own table is a boot table (every entry its `isPkgInit`). -/
 theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
@@ -73,14 +74,15 @@ theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
 /-- **`rabianet`'s first initialization**, from the table in which `rabianet` is not initialized
 yet: the generated `wp_initialize'` at `G` (every package of the closure by its own, the first time
 or not); returns the machine's package state after it. -/
-theorem boot_rabianet [HasExt reflectExt] {G : GoString → IProp GF} (hk : BootG G) :
+theorem boot_rabianet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off")
+    {G : GoString → IProp GF} (hk : BootG G) :
     {{ ownInitializing (gOff ownedPkgs G) }}
       (App (Val initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) rabianetPkg ∗
         ∃ σ : GMap GoString Bool, ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ }} := by
   iintro %Φ Hown HΦ
   ihave Hown := ownInitializing_mono (gOff ownedPkgs G) G (gOff_le ownedPkgs G) $$ Hown
-  iapply (wp_initialize' G (wf_rabia_examples_rabianet hk)) $$ Hown
+  iapply (wp_initialize' hfips G (wf_rabia_examples_rabianet hk)) $$ Hown
   inext
   iintro ⟨Hown, #Hkp⟩
   ihave Hσ := ownInitializing_goState G $$ Hown
@@ -88,14 +90,14 @@ theorem boot_rabianet [HasExt reflectExt] {G : GoString → IProp GF} (hk : Boot
   iframe Hkp Hσ
 
 /-- **A machine's boot**, from its empty package state, at the program's own table. -/
-theorem wp_boot [HasExt reflectExt] :
+theorem wp_boot [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) rabianetPkg ∗
         ∃ σ : GMap GoString Bool, ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ }} := by
   iintro %Φ Hgs HΦ
   ihave Hown := ownInitializing_of_empty (gOff ownedPkgs (getIsPkgInit (GF := GF))) $$ Hgs
-  iapply (boot_rabianet bootG_own) $$ Hown
+  iapply (boot_rabianet hfips bootG_own) $$ Hown
   iexact HΦ
 
 end boot

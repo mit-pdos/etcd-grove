@@ -14,10 +14,9 @@ every deployment `d`, as vr's and swiftpaxos's (notes/rabia-plain-plan.md §8, "
 * a malformed one: the same bridge at no address, every machine returning after its check
   (`wp_*Prog_bad`).
 
-**Not closed yet: go-redis's initializer** (notes/rabia-plain-plan.md §7 Q1). The machines' boot
-takes it as the class `github_com.go_redis.redis.v8.InitHyp` (the generated `Init`'s, `BootLinked`),
-so the theorem here is `rabia_robust_of` (`rabia_robust_of.spec`, the statement's file), which takes
-exactly that hypothesis (at every machine's heap) and proves `rabia_robust.spec`; `rabia_robust` itself waits on the decision of Q1.
+The statement's premise on the `fips140` GODEBUG setting (`hfips`) goes to every machine's boot
+(`ProgsLinked`), where go-redis's initializer's axiom (`github_com.go_redis.redis.v8.wp_initialize'`)
+takes it.
 -/
 module
 
@@ -51,10 +50,9 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
-/-- **rabia, over every deployment** (see the statement's file), from go-redis's initializer's
-hypothesis (`InitHyp`, at every machine's heap; notes/rabia-plain-plan.md §7 Q1). -/
-theorem rabia_robust_of : rabia_robust_of.spec := by
-  intro hri gctx lctx sem s0 d σ g threads hfresh hg hl
+/-- **rabia, over every deployment** (see the statement's file). -/
+theorem rabia_robust : rabia_robust.spec := by
+  intro gctx lctx sem s0 d σ g threads hfips hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ rabia_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
@@ -91,7 +89,6 @@ theorem rabia_robust_of : rabia_robust_of.spec := by
       dsimp only at hGG hctx
       subst hGG hctx
       letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
-      haveI : github_com.go_redis.redis.v8.InitHyp remoteGF := hri
       haveI : github_com.gogo.protobuf.proto.Hyps remoteGF := github_com.gogo.protobuf.proto.hyps_holds
       haveI : github_com.rs.zerolog.Hyps remoteGF := github_com.rs.zerolog.hyps_holds
       haveI : math.rand.Hyps remoteGF := math.rand.rng.hyps_holds
@@ -100,19 +97,19 @@ theorem rabia_robust_of : rabia_robust_of.spec := by
         ⟨k, hk, rfl, rfl⟩
       · simp only [rbPs, ↓reduceIte]
         iintro HP Hgs
-        iapply (wp_orchProg (ρ := ρ) EtcdGrove.rabia.wp_Orch γ γp hrb) $$ HP Hgs
+        iapply (wp_orchProg (ρ := ρ) hfips EtcdGrove.rabia.wp_Orch γ γp hrb) $$ HP Hgs
       · simp only [rbPs]
         rw [if_neg (by omega), if_pos (by omega), show 1 + c - 1 = c by omega]
         have hc' : c < nC := hc
         have hb : ρ.bud (cliAddr c) = some 24 := by
           rw [hbud, if_pos (cliAddr_mem hc')]
         iintro HP Hgs
-        iapply (wp_clientProg (ρ := ρ) EtcdGrove.rabia.wp_Client γ c hc' hb) $$ HP Hgs
+        iapply (wp_clientProg (ρ := ρ) hfips EtcdGrove.rabia.wp_Client γ c hc' hb) $$ HP Hgs
       · simp only [rbPs]
         rw [if_neg (by omega), if_neg (by omega),
           show 1 + d.clients.length + k - 1 - d.clients.length = k by omega]
         iintro HP Hgs
-        iapply (wp_serverProg EtcdGrove.rabia.wp_Server γ k hk) $$ HP Hgs
+        iapply (wp_serverProg hfips EtcdGrove.rabia.wp_Server γ k hk) $$ HP Hgs
     · iapply rbPs_split (G := G) (ρ := ρ) γ γp σ
       isplitl [Hoc Hlib Hbud]
       · iunfold orchShare
@@ -135,20 +132,19 @@ theorem rabia_robust_of : rabia_robust_of.spec := by
       dsimp only at hGG hctx
       subst hGG hctx
       letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
-      haveI : github_com.go_redis.redis.v8.InitHyp remoteGF := hri
       haveI : github_com.gogo.protobuf.proto.Hyps remoteGF := github_com.gogo.protobuf.proto.hyps_holds
       rcases rabia_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨k, hk, rfl, rfl⟩
       · iintro - Hgs
-        iapply (wp_orchProg_bad EtcdGrove.rabia.wp_Orch_bad d hD) $$ Hgs
+        iapply (wp_orchProg_bad hfips EtcdGrove.rabia.wp_Orch_bad d hD) $$ Hgs
       · iintro - Hgs
-        iapply (wp_clientProg_bad EtcdGrove.rabia.wp_Client_bad d hD c) $$ Hgs
+        iapply (wp_clientProg_bad hfips EtcdGrove.rabia.wp_Client_bad d hD c) $$ Hgs
       · iintro - Hgs
-        iapply (wp_serverProg_bad EtcdGrove.rabia.wp_Server_bad d hD k) $$ Hgs
+        iapply (wp_serverProg_bad hfips EtcdGrove.rabia.wp_Server_bad d hD k) $$ Hgs
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp remoteGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
-#print axioms rabia_robust_of
+#print axioms rabia_robust
 
 end rabia.examples.rabianet
 end Perennial
