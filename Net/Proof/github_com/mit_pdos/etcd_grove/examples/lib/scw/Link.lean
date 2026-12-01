@@ -16,6 +16,8 @@ noncomputable section
 
 namespace Perennial
 
+open Iris Iris.BI Iris.ProgramLogic
+
 namespace EtcdGrove.scw
 
 open github_com.mit_pdos.etcd_grove.examples.lib.scw
