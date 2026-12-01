@@ -31,7 +31,7 @@ What Rabia and the driver support, and so what `WellFormed` checks
 |---|---|---|
 | 1 to `MaxServers` = 255 servers | the configuration carries its number of servers `N` (`len(d.Servers)`) in one byte (`byte(c.N)`); Rabia itself has no bound of its own below `int` (`Conf.NServers`, server ids `uint32`) | `rabianet.go:141` (`Conf.encode`), `:146` (`decode`) |
 | at least 1 server | `choose` makes `N = len(d.Servers)`, `F` in `0..(N-1)/2`; Rabia runs with `N = 1` (`NMinusF = 1`, every round decided by the server's own message) and `N = 2`: the test runs them (§2) | `rabianet.go:135` |
-| 1 to `MaxClients` = 2^29 clients | **the code's** (corrected 2026-12-01, B1; was 2^32): each proxy numbers the batches it proposes with a `uint32` (`ConsensusObj.ProSeq`) and a batch holds at least one request, so with up to `K` = 8 operations per client a proxy (of one server, `N = 1`) makes up to `8 * len(d.Clients)` batches, which must fit in 2^32; below that, each proxy's `WaitGroup` counts two routines per client (`tcp.ProxyTCP.Connect`'s `Wg.Add(2)` per accepted connection, `NClients` of them) in Go's `int32` counter (overflow at 2^30 clients), and Rabia's client ids are `uint32`s (`message.Command.CliId`). The proof's `opBudget = 2^32 / nC` (`Core/Proto.lean`, `≥ 8`: `opBudget_ge`) and `nC_lt_wg` | `deployment.go:41` |
+| 1 to `MaxClients` = 2^27 clients | **the code's** (corrected 2026-12-01, B1: was 2^32; D2: was 2^29): a proxy numbers all its clients' requests' batches with one `uint32` (`ConsensusObj.ProSeq`) and a batch holds at least one request; each client makes at most 16 requests (`K` = 8 operations, a get retried up to remote's `ReadTries` = 3 times), and the proof counts 24 per client (remote's call budget: 8 operations of up to 3 attempts, `budUnits a 24`), so a proxy (of one server, `N = 1`) gets up to `24 * len(d.Clients)` requests, which must fit in 2^32 (`24 * 2^27 < 2^32`); below that, each proxy's `WaitGroup` counts two routines per client in Go's `int32` counter, and Rabia's client ids are `uint32`s. The proof's `opBudget = 2^32 / nC` (`Core/Proto.lean`, `≥ 24`: `opBudget_ge`) and `nC_lt_wg` | `deployment.go:46` |
 | every address `AddrOk` (the net extension's `addrOk`: canonical `a.b.c.d:p`, first octet 1-223, port outside Linux's ephemeral range) | Rabia parses no address (`net.Listen`/`net.Dial` take the strings); the check is the network model's (`DistDeploy`'s `∀ a ∈ addrs, addrOk a` today): it tells configured addresses from the ephemeral sources of accepted connections | hraftnet's/vsrnet's `AddrOk` and `decimal`, copied (`deployment.go:85-128`) |
 | every address distinct from the others | one listener per address: each server's proxy (`tcp.ProxyTcpInit`), network layer (`tcp.NetTCPInit`) and configuration listener (`awaitConf`); each client's `remote.ServeClient` and configuration listener | `deployment.go:69-82` |
 
@@ -744,3 +744,16 @@ Branch `rabia-plain-d2/2026-12-01` (off B1 `fe9046b858`, D1's first commit `62ca
 - `Specs.lean`: the `conf` section's `[math.rand.Hyps GF] [io.Assumptions] [net.Assumptions]
   [go.BasicIntoValInj]` moved below `netAddrs`/`serveAddrs`/`choose`/`attempt.spec` (they no longer take
   them). `cfgIs_ok'` (below them) still does, so `ServerProof`/`ClientProof` keep those variables.
+- **Decided (lead, 2026-12-01): `MaxClients = 2 ^ 27`, and `op1`/`Op` by the budget route; done.**
+  `deployment.go`'s constant and comment (a proxy numbers all its clients' requests with one `uint32`
+  `ProSeq`; at most 16 requests per client in Go, 24 in the proof), `rabianet_test.go`'s comment, the
+  translation regenerated; the statement's header (`1 to 2 ^ 27 clients` and the bound sentence);
+  `DeployDefs.maxClients`; `RbCfg.nC_le27` (was `nC_le29`) and its users; `opBudget_ge : 24 ≤ opBudget`
+  (was 8). The budget threaded (edits to D1's files, minimal): `clientAt [RemoteGS]` gains remote's count
+  `budUsed (cliAddr c) n`; `is_sys [RemoteGS]` gains `⌜ρ.bud (cliAddr c) = some 24⌝`; `Op.spec` takes the
+  call's unit `budUnit (cliAddr c)`; `mkClient.spec` and `Client.spec` take `ρ.bud (cliAddr c) = some 24`
+  (the top level's `mapCtx_alloc … serveAddrs 24`, as vr's `Start.lean`). `op1.wp_proof` (`budUsed_add`:
+  `n + 1 ≤ 24 ≤ opBudget`; the Go's `x.next >= SeqBudget` test is never what stops it), `Op.wp_proof`,
+  `command.wp_proof` back in `ClientProof.lean`; `mkClient` starts the count (`budUsed_zero`);
+  `runClient` passes the unit `svcOp` hands it. `old/rabia-driver/.../ClientProof.lean` deleted.
+  `WellFormed.lean`'s literal `2 ^ 27` (`h8`) updated.

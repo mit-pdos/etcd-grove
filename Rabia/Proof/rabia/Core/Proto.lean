@@ -242,9 +242,10 @@ theorem nC_mul_opBudget : nC * opBudget ≤ 2 ^ 32 := Nat.mul_div_le _ _
 
 theorem opBudget_le : opBudget ≤ 2 ^ 32 := Nat.div_le_self _ _
 
-/-- Every client may run the driver's up to 8 operations (`MaxClients = 2 ^ 29`). -/
-theorem opBudget_ge : 8 ≤ opBudget :=
-  (Nat.le_div_iff_mul_le (by have := nC_pos; omega)).2 (by have := nC_le29; omega)
+/-- Every client may serve the orchestrator's up to 24 calls (8 operations of up to 3 attempts;
+`MaxClients = 2 ^ 27`). -/
+theorem opBudget_ge : 24 ≤ opBudget :=
+  (Nat.le_div_iff_mul_le (by have := nC_pos; omega)).2 (by have := nC_le27; omega)
 
 /-- What a client writes to server `k`'s proxy (`k = c mod n` at the recorded configuration): its
 handshake, then, on its established connection only, its registered requests in increasing

@@ -30,5 +30,5 @@ Moved back (phase 2, D1, 2026-12-01): `Kit.lean` and `KitSpecs.lean`, renamed by
 
 Moved back (phase 2, D2, 2026-12-01): `ServerProof.lean` (redone over the deployment, the old one
 deleted) and `ClientProof.lean`'s `newClient`/`Client` part (redone as `mkClient`, `runClient`,
-`Client` in `Rabia/Proof/rabia/examples/rabianet/ClientProof.lean`). Still here: `ClientProof.lean`'s
-`command`/`op1`/`Op` (blocked on the sequence budget: notes/rabia-plain-plan.md §8, D2).
+`Client` in `Rabia/Proof/rabia/examples/rabianet/ClientProof.lean`), then its `command`/`op1`/`Op`
+over remote's call budget (`MaxClients = 2^27`; notes/rabia-plain-plan.md §8, D2): the old file deleted.

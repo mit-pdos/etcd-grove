@@ -81,7 +81,7 @@ theorem runServer.wp_proof
   have hnc : v.Clients'.len = W64 (nC : Int) := by
     have h1 : nC = (sint.Z v.Clients'.len).toNat := hlc
     have hz : sint.Z v.Clients'.len = (nC : Int) := by omega
-    have h2 : nC ≤ 2 ^ 29 := nC_le29
+    have h2 : nC ≤ 2 ^ 27 := nC_le27
     word
   rw [hnc]
   ihave #Hps' : ps ↦*□ peerStrs cf $$ [Hps]

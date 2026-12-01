@@ -77,7 +77,307 @@ variable [sync.Assumptions] [_root_.Perennial.bufio.Assumptions]
 variable [tcp_sem : rabia.internal.tcp.Assumptions] [msg_sem : rabia.internal.message.Assumptions]
 variable [RbCfg]
 
+variable [ρ : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
+
 set_option goose.wp.extras true
+
+theorem command.wp_proof (i : KvInput GoString GoString) :
+    {{ (True : IProp GF) }}
+      (App (Val (@! rabia.examples.rabianet.command)) (Val #(kvInV i)))
+    {{ RET #(cmdOf i); True }} := by
+  wp_start
+  wp_auto
+  cases i with
+  | put k v =>
+    simp only [kvInV]
+    wp_auto
+    rw [show ([48#8] ++ k ++ v : GoString) = cmdOf (.put k v) by simp [cmdOf, putCmd]]
+    iapply HΦ; itrivial
+  | get k =>
+    simp only [kvInV]
+    wp_auto
+    rw [show ([49#8] ++ k : GoString) = cmdOf (.get k) by simp [cmdOf, getCmd]]
+    iapply HΦ; itrivial
+
+/-- `op1(x, c, in)`, `Op`'s body, with the endpoint state `clientAt` (held under `x.mu`). -/
+theorem op1.wp_proof (γ : Names) (c : Nat) (hc : c < nC) (hbud : ρ.bud (cliAddr c) = some 24)
+    (l t : Loc) (e : ClNames) (cf : RCfg)
+    (i : KvInput GoString GoString) (hi : inputOk i) (Q : OpQ GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗
+        structFieldRef Sys go!"t" l ↦□ t ∗ clientChans γ c e t ∗ shared γ ∗ cfgIs γ.rab cf ∗
+        clientAt γ c l e ∗ opAU γ.rab i Q ∗ _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.budUnit (Gg := hG.goose_globalGS) (cliAddr c) }}
+      (App (App (App (Val (@! rabia.examples.rabianet.op1)) (Val #l)) (Val #(W64 c)))
+        (Val #(kvInV i)))
+    {{ (o : Out), RET #o; clientAt γ c l e ∗ (⌜o = unkOutV⌝ ∨
+        ∃ σ σ' out, ⌜o = kvOutV out ∧ (kv GoString GoString).step σ i σ' out ∧ outOk out⌝ ∗
+          Q σ σ' out) }} := by
+  wp_start as ⟨#Ht, #Hch, #Hsh, #Hcfg, Hat, HAU, Hu⟩
+  have hc32 := lt_w32_of_lt_nC hc
+  have hob := opBudget_ge
+  have hcw : uint.nat (W64 (c : Int)) = c := by word
+  iunfold clientAt at Hat
+  icases Hat with ⟨%n, %sent, %K, %hat, Hnext, Hprod, HK, Hused⟩
+  obtain ⟨hsent, hnb, hK⟩ := hat
+  wp_auto
+  wp_if_destruct
+  · -- past the budget: unknown, nothing sent
+    iapply HΦ
+    isplitl [Hnext Hprod HK Hused]
+    · iunfold clientAt
+      iexists n, sent, K
+      iframe
+      ipureintro; exact ⟨hsent, hnb, hK⟩
+    ileft; ipureintro; rfl
+  -- the call's unit: at most 24 calls served, so `n + 1 ≤ 24 ≤ opBudget`
+  ihave ⟨Hused, %hN⟩ := _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.budUsed_add (Gg := hG.goose_globalGS) (cliAddr c) n $$ Hused Hu
+  have hn24 : n + 1 ≤ 24 := hN 24 hbud
+  have hn : n < opBudget := by omega
+  try wp_auto
+  unfold clientChans
+  icases Hch with ⟨%sc, %rc, #Hsc, #Hrc, #Hspsc, #Hbag⟩
+  have hfree : FKey.reg (c, n) ∉ K := fun h => Nat.lt_irrefl _ (hK n h)
+  ihave #Hrab : isRabia γ.rab $$ [Hsh]
+  · unfold shared; icases Hsh with ⟨#H, -⟩; iexact H
+  iapply fupd_wp
+  imod register γ.rab ⊤ (by simp) cf c n K hfree i hi Q $$ [Hrab Hcfg HK HAU]
+    with ⟨HK, #Hreg, ⟨%γq, #Hq, #HsQ⟩, Hcol⟩
+  · iframe Hrab Hcfg HK HAU
+  imodintro
+  wp_auto
+  wp_apply (command.wp_proof i)
+  wp_apply wp_slice_literal (V := GoString) (t := go.string) _
+  isplitr
+  · ipureintro; rfl
+  iintro %cs ⟨Hcs, Hcap⟩
+  wp_auto
+  iapply fupd_wp
+  imod ownSlice_persist _ _ _ $$ Hcs with #Hcs
+  imodintro
+  have hn32 : (W32 (n : Int)).toNat = n := by
+    have : n < 2 ^ 32 := by omega
+    simp only [BitVec.toNat_ofInt]; omega
+  wp_apply (wp_spsc_send (t := Command.ty) e.send sc (clSendP γ c)
+    (fun _ => iprop(False)) sent _) $$ [$Hspsc $Hprod] as Hprod
+  · unfold clSendP
+    iexists (CmdV.mk (W32 (uint.Z (W64 (c : Int)))) (W32 (n : Int)) 0 [cmdOf i])
+    isplitr
+    · ipureintro
+      simp only [hn32, hsent]
+      exact ⟨by simp, by omega, by omega⟩
+    isplitr
+    · unfold cmdRep
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      iexact Hcs
+    · unfold reqOk
+      iexists cmdOf i
+      isplitr
+      · ipureintro
+        refine ⟨?_, rfl, rfl, i, rfl, hi⟩
+        apply BitVec.eq_of_toNat_eq
+        simp only [BitVec.toNat_ofNat, BitVec.toNat_ofInt]
+        word
+      simp only [hn32]
+      iexact Hreg
+  -- the endpoint's state at `n + 1`, for `x.mu`'s invariant
+  ihave Hat : clientAt γ c l e $$ [Hnext Hprod HK Hused]
+  · unfold clientAt
+    iexists n + 1, _, _
+    rw [show W32 (n : Int) + W32 1 = W32 ((n + 1 : Nat) : Int) by word]
+    iframe Hnext Hprod HK Hused
+    ipureintro
+    refine ⟨by simp [hsent], by omega, ?_⟩
+    intro m hm
+    rcases List.mem_cons.mp hm with h | h
+    · injection h with h; injection h with _ h; omega
+    · have := hK m h; omega
+  ihave #Htime : (isPkgInit (PROP := IProp GF) pkg_id.time) $$ []
+  · iPkgInit
+  wp_apply time.After.spec_pkgInit time.wp_After _ $$ [$Htime] as %tch %γt #Htch
+  iclear Hcap
+  irename «in» => Hin
+  wp_for_core
+  wp_auto
+  cleanup_bool_decide
+  wp_auto_lc 2
+  wp_apply_core chan.wp_select_blocking
+  iapply BigAndL.bigAndL_cons.2
+  isplit
+  · simp only [chan.blockingClausePre]
+    iexists Command, inferInstance, inferInstance, inferInstance, inferInstance, rc, e.recv
+    isplit
+    · ipureintro; rfl
+    isplit
+    · iapply is_bag_is_chan $$ Hbag
+    iapply bag_recv_au _ _ _ _ $$ [$Hlc1 $Hlc2] Hbag
+    inext
+    iintro %v Hv
+    unfold repP cmdRep repOk
+    icases Hv with ⟨%q, ⟨%hq, #Hcmds⟩, ⟨%s, %id, %rs, %bc, %j, %res, %cmds, %cmd, %hrep, #Hdec,
+      #Hpobj, #Hrf, Hpf⟩⟩
+    obtain ⟨hq1, hq2, hq3⟩ := hq
+    obtain ⟨hr1, hr2, hrj, hbj, hr3⟩ := hrep
+    wp_auto_lc 2
+    wp_if_destruct
+    rotate_left
+    · -- another operation's reply: wait on
+      wp_for_post
+      iframe
+    -- the reply to this operation
+    have hseq : q.cliSeq.toNat = n := by
+      rw [← hq2, Hif]
+      have : n < 2 ^ 32 := by omega
+      simp only [BitVec.toNat_ofInt]; omega
+    ihave %Hclen := ownSlice_len _ _ _ $$ Hcmds
+    rw [hr2] at Hclen
+    have hl : v.Commands'.len = W64 1 := by
+      obtain ⟨h1, h2⟩ := Hclen
+      simp only [List.length_singleton] at h1
+      word
+    simp only [hl, decide_true, Bool.not_true]
+    wp_auto
+    rw [ite_eq_left (by rw [hl]; decide)]
+    wp_apply wp_load_slice_index v.Commands' (sint.Z (W64 0)) q.commands _ res (by decide)
+      $$ [$Hcmds] as -
+    · ipureintro; rw [hr2]; rfl
+    -- the registered command, and `Q` collected
+    ihave #Hrf' := Hrf
+    iunfold regFacts at Hrf'
+    icases Hrf' with ⟨%hlenrb, #Hall⟩
+    ihave ⟨%cm, %hcm, #Hreg'⟩ := (BigSepL.bigSepL_lookup hrj) $$ Hall
+    rw [hbj] at hcm
+    cases hcm
+    ihave #Hreg2 : fact γ.rab (.reg (c, q.cliSeq.toNat)) (.cmd (cmdOf i)) $$ [Hreg]
+    · rw [hseq]; iexact Hreg
+    ihave %hcmd := fact_agree γ.rab (.reg (c, q.cliSeq.toNat)) (.cmd (cmdOf i))
+      (.cmd cmd) $$ [Hreg2 Hreg']
+    · iframe Hreg2 Hreg'
+    injection hcmd with hcmd
+    subst hcmd
+    have hrj' : rs[j]? = some (c, n) := by rw [← hseq]; exact hrj
+    iapply fupd_wp
+    imod prefix_inputOk γ.rab ⊤ (by simp) s cmds $$ [Hrab Hpf] with ⟨%hok, Hpf⟩
+    · iframe Hrab Hpf
+    imod regFacts_inputOk γ.rab ⊤ (by simp) rs bc $$ [Hrab Hrf] with %hokb
+    · iframe Hrab Hrf
+    imod collect γ.rab ⊤ (by simp) (c, n) s i hi Q γq id rs bc j hrj' cmds
+      $$ [Hrab Hlc1 Hcol Hq HsQ Hreg Hdec Hpobj Hrf Hpf] with HQ
+    · iframe Hrab Hlc1 Hcol Hq HsQ Hreg Hdec Hpobj Hrf Hpf
+    imod lc_fupd_elim_later $$ Hlc2 HQ with ⟨%σ', %o, %hstep, HQ⟩
+    imodintro
+    have hokL : ∀ x ∈ cmds ++ bc.take j, ∃ i, x = cmdOf i ∧ inputOk i := by
+      intro x hx
+      rcases List.mem_append.mp hx with hx | hx
+      · exact hok x hx
+      · exact hokb x (List.mem_of_mem_take hx)
+    generalize cmds ++ bc.take j = L at hokL hstep hr3 ⊢
+    have hne := noEmpty_stateOfCmds L hokL
+    cases i with
+    | put k v =>
+      obtain ⟨hs1, rfl⟩ := hstep
+      simp only [kvInV]
+      wp_auto
+      wp_for_post
+      iapply HΦ
+      isplitl [Hat]
+      · iexact Hat
+      iright
+      iexists stateOfCmds L, σ', KvOutput.done
+      iframe HQ
+      ipureintro; exact ⟨rfl, ⟨hs1, rfl⟩, trivial⟩
+    | get k =>
+      obtain ⟨hs1, rfl⟩ := hstep
+      have hk : k.length = 8 := hi
+      have hres : res = [49#8] ++ k ++ (stateOfCmds L k).getD [] := by
+        rw [hr3]
+        simp [execCmd, cmdOf, getCmd, keyLen, List.take_of_length_le (show k.length ≤ 8 by omega)]
+      subst hres
+      simp only [kvInV]
+      wp_auto
+      wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %hlen8
+      have hL : ([49#8] ++ k ++ (stateOfCmds L k).getD []).length =
+          9 + ((stateOfCmds L k).getD []).length := by simp [hk]; omega
+      rw [hL] at hlen8 ⊢
+      rw [decide_eq_false (by word)]
+      wp_auto
+      wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %_
+      rw [hL]
+      generalize hw : (stateOfCmds L k).getD [] = w at hlen8 ⊢
+      have h9 : sint.nat (W64 1 + W64 8) = 9 := by decide
+      have hm : sint.nat (W64 ((9 + w.length : Nat) : Int)) = 9 + w.length := by word
+      rw [ite_eq_left (by word)]
+      have hv : List.take (sint.nat (W64 ((9 + w.length : Nat) : Int)) - sint.nat (W64 1 + W64 8))
+          (List.drop (sint.nat (W64 1 + W64 8)) ([49#8] ++ k ++ w)) = w := by
+        rw [h9, hm]
+        have : List.drop 9 ([49#8] ++ k ++ w) = w := by
+          rw [show ([49#8] ++ k ++ w) = ([49#8] ++ k) ++ w by simp]
+          exact List.drop_left' (by simp [hk])
+        rw [this]; simp
+      rw [hv]
+      wp_auto
+      wp_for_post
+      iapply HΦ
+      isplitl [Hat]
+      · iexact Hat
+      iright
+      iexists stateOfCmds L, σ', KvOutput.got (stateOfCmds L k)
+      iframe HQ
+      ipureintro
+      have hne' := hne k
+      refine ⟨?_, ⟨hs1, rfl⟩, ?_⟩
+      · cases hs : stateOfCmds L k with
+        | none => rw [hs] at hw; subst hw; rfl
+        | some x =>
+          rw [hs] at hw hne'; simp only [Option.getD_some] at hw; subst hw
+          have : x ≠ [] := fun h => hne' (by rw [h])
+          simp [kvOutV, this]
+      · cases hs : stateOfCmds L k with
+        | none => trivial
+        | some x =>
+          rw [hs] at hw hne'; simp only [Option.getD_some] at hw; subst hw
+          exact ⟨fun h => hne' (by rw [h]), by omega⟩
+    done
+  iapply BigAndL.bigAndL_cons.2
+  isplit
+  · simp only [chan.blockingClausePre]
+    iexists time.Time, inferInstance, inferInstance, inferInstance, inferInstance, tch, γt
+    isplit
+    · ipureintro; rfl
+    isplit
+    · iapply is_bag_is_chan $$ Htch
+    iapply bag_recv_au _ _ _ _ $$ [$Hlc1 $Hlc2] Htch
+    inext
+    iintro %v _
+    wp_auto
+    wp_for_post
+    iapply HΦ
+    isplitl [Hat]
+    · iexact Hat
+    ileft
+    ipureintro; rfl
+  · iapply BigAndL.bigAndL_nil.2
+    itrivial
+
+/-- `Op(x, c, in)` (`Op.spec`): `x.mu.Lock()`, `op1`, `x.mu.Unlock()`. -/
+theorem Op.wp_proof : Op.spec (GF := GF) := by
+  intro γ c l i Q hc hi
+  wp_start as ⟨#Hsys, HAU, Hu⟩
+  unfold is_sys
+  icases Hsys with ⟨%hbud, %t, %mu, %e, %cf, #Ht, #Hmu, #Hch, #Hsh, #Hcfg, #Hconf, #Hlock⟩
+  ihave #Hsync : (isPkgInit (PROP := IProp GF) pkg_id.sync) $$ []
+  · iPkgInit
+  wp_auto
+  wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hlock] as ⟨Hlocked, Hat⟩
+  wp_apply op1.wp_proof γ c hc hbud l t e cf i hi Q $$ [$Hpkg $Ht $Hch $Hsh $Hcfg $Hat $HAU $Hu]
+    as %o ⟨Hat, Hres⟩
+  try wp_auto
+  wp_apply sync.Mutex.wp_Unlock mu (clientAt γ c l e) $$ [$Hsync $Hlocked $Hat]
+  · iexact Hlock
+  try wp_auto
+  iapply HΦ
+  icases Hres with (%h | ⟨%σ, %σ', %out, %hp, HQ⟩)
+  · ileft; ipureintro; exact h
+  · iright; iexists σ, σ', out; iframe HQ; ipureintro; exact hp
 
 /-- `mkClient(d, conf, c)` (`mkClient.spec`). -/
 theorem mkClient.wp_proof (wp_netAddrs : netAddrs.spec (GF := GF))
@@ -85,7 +385,7 @@ theorem mkClient.wp_proof (wp_netAddrs : netAddrs.spec (GF := GF))
     (wp_ClientTcpInit : ClientTcpInit.spec (GF := GF))
     (wp_ClientTCP_Connect : ClientTCP.Connect.spec (GF := GF)) :
     mkClient.spec (GF := GF) := by
-  intro γ v cf c σ hc
+  intro γ v cf c σ hc hbud
   wp_start as ⟨#Hrepr, #Hcfg, Hcore, Hσ⟩
   ihave %Hok := cfgIs_ok' γ.rab cf $$ Hcfg
   have hS := maxS_le
@@ -107,7 +407,7 @@ theorem mkClient.wp_proof (wp_netAddrs : netAddrs.spec (GF := GF))
   have hnc : v.Clients'.len = W64 (nC : Int) := by
     have h1 : nC = (sint.Z v.Clients'.len).toNat := hlc
     have hz : sint.Z v.Clients'.len = (nC : Int) := by omega
-    have h2 : nC ≤ 2 ^ 29 := nC_le29
+    have h2 : nC ≤ 2 ^ 27 := nC_le27
     word
   rw [hnc]
   ihave #Hps' : ps ↦*□ peerStrs cf $$ [Hps]
@@ -161,10 +461,11 @@ theorem mkClient.wp_proof (wp_netAddrs : netAddrs.spec (GF := GF))
   irename mu => Hmuf
   ipersist Htf
   ipersist Hmuf
-  ihave Hat : clientAt γ c «$r0_ptr» γc $$ [next Hprod HK]
+  ihave Hused := _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.budUsed_zero (Gg := hG.goose_globalGS) (cliAddr c)
+  ihave Hat : clientAt γ c «$r0_ptr» γc $$ [next Hprod HK Hused]
   · unfold clientAt
     iexists 0, [], []
-    iframe Hprod HK
+    iframe Hprod HK Hused
     isplitr
     · ipureintro; exact ⟨rfl, by omega, fun m hm => absurd hm (by simp)⟩
     rw [show (W32 ((0 : Nat) : Int) : w32) = 0 from rfl]
@@ -174,11 +475,10 @@ theorem mkClient.wp_proof (wp_netAddrs : netAddrs.spec (GF := GF))
   imodintro
   iapply HΦ
   unfold is_sys
+  isplitr
+  · ipureintro; exact hbud
   iexists t, «$v2_ptr», γc, cf
   iframe #
-
-section client
-variable [ρ : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 
 open github_com.mit_pdos.etcd_grove.examples.lib.remote in
 /-- `runClient(d, c)` (`c < nC`, `d` the well-formed deployment): the configuration, the client's
@@ -189,7 +489,7 @@ theorem runClient.wp_proof (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_waitConf : waitConf.spec (GF := GF)) (wp_mkClient : mkClient.spec (GF := GF))
     (wp_Op : Op.spec (GF := GF)) (wp_attempt' : attempt.spec (GF := GF))
     (γ : Names) (c : Nat) (σ : GMap GoString Bool) (v : rabia.examples.rabianet.Deployment)
-    (hc : c < nC) :
+    (hc : c < nC) (hbud : ρ.bud (cliAddr c) = some 24) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗
         rabia_dist.deployRepr v RbCfg.cfgD ∗ cliCore γ c ∗
         ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ ∗
@@ -233,7 +533,7 @@ theorem runClient.wp_proof (wp_Codec : Codec.spec (GF := GF) (hG := hG))
   wp_apply wp_waitConf γ (cliCfgAddr c) $$ [] as %cv ⟨%cf, %Hv, #Hcfg⟩
   · iframe #
   subst Hv
-  wp_apply wp_mkClient γ v cf c σ hc $$ [$Hpkg $Hrepr $Hcfg $Hcore $Hσ] as %l #Hsys
+  wp_apply wp_mkClient γ v cf c σ hc hbud $$ [$Hpkg $Hrepr $Hcfg $Hcore $Hσ] as %l #Hsys
   irename sys => Hsysp
   ipersist Hsysp
   irename c => Hcp
@@ -253,13 +553,13 @@ theorem runClient.wp_proof (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     iapply opMaybe_svcOp
     unfold opMaybe
     iintro %sys %i %Φo
-    iintro !> %Φr ⟨⟨%Hsys, #Hs⟩, HL, -⟩ HΦr
+    iintro !> %Φr ⟨⟨%Hsys, #Hs⟩, HL, Hu⟩ HΦr
     subst Hsys
     ihave HAU := slotUpd_opAU γ i Φo $$ HL
-    simp only [RBase.svc, kvR, inV]
+    simp only [kvR, inV]
     wp_auto
     rw [← kvInV_inVal]
-    wp_apply wp_Op γ c l i.1 (fun _ _ o => Φo (clampO o)) hc i.2.1 $$ [$Hpkg $Hs $HAU]
+    wp_apply wp_Op γ c l i.1 (fun _ _ o => Φo (clampO o)) hc i.2.1 $$ [$Hpkg $Hs $HAU $Hu]
       as %o Ho
     try wp_auto
     iapply HΦr
@@ -290,7 +590,7 @@ theorem Client.wp_proof
     (wp_waitConf : waitConf.spec (GF := GF)) (wp_mkClient : mkClient.spec (GF := GF))
     (wp_Op : Op.spec (GF := GF)) (wp_attempt' : attempt.spec (GF := GF)) :
     Client.spec (GF := GF) (hG := hG) := by
-  intro γ c σ v hc
+  intro γ c σ v hc hbud
   wp_start as ⟨#Hrepr, Hcore, Hσ, #Hra, #Hmap⟩
   have hc32 := lt_w32_of_lt_nC hc
   ihave %Hlens := rabia_dist.deployRepr_lens v RbCfg.cfgD $$ Hrepr
@@ -298,7 +598,7 @@ theorem Client.wp_proof
   have hlz : sint.Z v.Clients'.len = (nC : Int) := by
     have h1 : nC = (sint.Z v.Clients'.len).toNat := hlc
     omega
-  have hC := nC_le29
+  have hC := nC_le27
   wp_auto
   wp_apply wp_WellFormed v RbCfg.cfgD $$ [Hrepr]
   · iframe #
@@ -309,10 +609,8 @@ theorem Client.wp_proof
     word
   try wp_auto
   wp_apply (runClient.wp_proof wp_Codec wp_ServeClient wp_waitConf wp_mkClient wp_Op wp_attempt'
-    γ c σ v hc) $$ [$Hpkg $Hrepr $Hcore $Hσ $Hra $Hmap] as Hf
+    γ c σ v hc hbud) $$ [$Hpkg $Hrepr $Hcore $Hσ $Hra $Hmap] as Hf
   iexfalso; iexact Hf
-
-end client
 
 end proof
 

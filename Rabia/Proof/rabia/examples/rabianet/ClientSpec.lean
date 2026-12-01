@@ -36,6 +36,7 @@ public import Rabia.Proof.rabia.internal.config.Spec
 public import Rabia.Proof.rabia.Core.PkgState
 public import Rabia.GeneratedProof.rabia.examples.rabianet
 public import Perennial.Proof.sync.Base
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Defs
 
 @[expose] public section
 
@@ -90,21 +91,23 @@ def confChanP (γ : Names) (v : _root_.Perennial.rabia.examples.rabianet.Conf) :
 
 /-- Client `c`'s endpoint state, `mu`'s lock invariant (the `*Sys` at `l`, the endpoint's channel
 names `e`): the next sequence number `n` (within the budget), the send channel's producer token
-(`n` requests sent), client `c`'s key set (its requests below `n`). -/
-def clientAt (γ : Names) (c : Nat) (l : Loc) (e : ClNames) : IProp GF :=
+(`n` requests sent), client `c`'s key set (its requests below `n`), and remote's count of the calls
+served at its serve address (`n`: each `Op` takes one sequence number, with its call's unit; the
+units, 24 per client, bound `n` within `opBudget`). -/
+def clientAt [ρ : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] (γ : Names) (c : Nat) (l : Loc) (e : ClNames) : IProp GF :=
   iprop(∃ (n : Nat) (sent : List Command) (K : List FKey),
     ⌜sent.length = n ∧ n ≤ opBudget ∧ ∀ m, FKey.reg (c, m) ∈ K → m < n⌝ ∗
     structFieldRef Sys go!"next" l ↦ (W32 n) ∗ spscProducer e.send sent ∗
-    keysOf γ.rab (.cli c) K)
+    keysOf γ.rab (.cli c) K ∗ _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.budUsed (Gg := hG.goose_globalGS) (cliAddr c) n)
 
 /-- Client machine `c`'s system (see the file header; persistent). -/
-def is_sys (γ : Names) (c : Nat) (l : Loc) : IProp GF :=
-  iprop(∃ (t mu : Loc) (e : ClNames) (cf : RCfg),
+def is_sys [ρ : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] (γ : Names) (c : Nat) (l : Loc) : IProp GF :=
+  iprop(⌜ρ.bud (cliAddr c) = some 24⌝ ∗ ∃ (t mu : Loc) (e : ClNames) (cf : RCfg),
     structFieldRef Sys go!"t" l ↦□ t ∗ structFieldRef Sys go!"mu" l ↦□ mu ∗
     clientChans γ c e t ∗ shared γ ∗ cfgIs γ.rab cf ∗ confRO cf ∗
     sync.isMutex mu (clientAt γ c l e))
 
-instance is_sys_persistent (γ : Names) (c : Nat) (l : Loc) :
+instance is_sys_persistent [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] (γ : Names) (c : Nat) (l : Loc) :
     Persistent (is_sys (GF := GF) γ c l) := by
   unfold is_sys; infer_instance
 
@@ -161,9 +164,9 @@ abbrev Configure.spec : Prop :=
 
 /-- `mkClient(d, conf, c)` on client machine `c` in the recorded configuration `cf`, from its share
 and its package state (with which it claims `Conf`): client `c`'s system. -/
-abbrev mkClient.spec : Prop :=
+abbrev mkClient.spec [ρ : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] : Prop :=
   ∀ (γ : Names) (v : rabia.examples.rabianet.Deployment) (cf : RCfg) (c : Nat)
-    (σ : GMap GoString Bool), c < nC →
+    (σ : GMap GoString Bool), c < nC → ρ.bud (cliAddr c) = some 24 →
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ rabia_dist.deployRepr v RbCfg.cfgD ∗ cfgIs γ.rab cf ∗
         cliCore γ c ∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ }}
       (App (App (App (Val (@! rabia.examples.rabianet.mkClient)) (Val #v)) (Val #(confV cf)))
@@ -173,10 +176,11 @@ abbrev mkClient.spec : Prop :=
 /-- `Op(x, c, in)`, client `c`'s operation on its system, with the caller's update `opAU` of an
 input the workload makes: the update's output and its postcondition, or the unknown output (the
 update then may or may not have been fired: the request may take effect later). -/
-abbrev Op.spec : Prop :=
+abbrev Op.spec [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] : Prop :=
   ∀ (γ : Names) (c : Nat) (l : Loc) (i : KvInput GoString GoString) (Q : OpQ GF),
     c < nC → inputOk i →
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ is_sys γ c l ∗ opAU γ.rab i Q }}
+    {{ isPkgInit (PROP := IProp GF) kpkg ∗ is_sys γ c l ∗ opAU γ.rab i Q ∗
+        _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.budUnit (Gg := hG.goose_globalGS) (cliAddr c) }}
       (App (App (App (Val (@! rabia.examples.rabianet.Op)) (Val #l)) (Val #(W64 c)))
         (Val #(kvInV i)))
     {{ (o : Out), RET #o; ⌜o = unkOutV⌝ ∨

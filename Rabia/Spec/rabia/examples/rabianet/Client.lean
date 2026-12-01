@@ -32,10 +32,11 @@ section good
 variable [RbCfg] [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- `Client(d, c)` on client machine `c` (`c < len(d.Clients)`) of the well-formed deployment `d`
-(`RbCfg.cfgD`): it never returns. -/
+(`RbCfg.cfgD`), whose serve address has remote's call budget of 24 (the orchestrator's 8 operations
+of up to 3 attempts; it bounds the sequence numbers the client uses): it never returns. -/
 abbrev Client.spec : Prop :=
   ∀ (γ : Names) (c : Nat) (σ : GMap GoString Bool) (v : rabia.examples.rabianet.Deployment),
-  c < nC →
+  c < nC → ρ.bud (cliAddr c) = some 24 →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ rabia_dist.deployRepr v RbCfg.cfgD ∗ cliCore γ c ∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ ∗
       remoteAddr (Gg := hG.goose_globalGS) (kvR γ) (cliAddr c) ∗

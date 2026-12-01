@@ -11,7 +11,7 @@ and of clients `nC`, server `k`'s proxy, network and configuration addresses (`p
 clients' serve addresses, which are remote's) and the addresses the start takes (`startAddrs`).
 From `WF.nodup` each address has one role (`count_le`: its counts in the five lists sum to at most
 one), hence the lists' distinctness and disjointness; from `WF`'s bounds, `maxS ≤ 255` and
-`nC ≤ 2 ^ 29` (Go's `MaxClients`: each proxy's `uint32` batch numbers, up to 8 batches per client). The top-level proof makes the instance from a
+`nC ≤ 2 ^ 27` (Go's `MaxClients`: each proxy's `uint32` batch numbers, up to 24 requests per client in the proof). The top-level proof makes the instance from a
 well-formed deployment, and gives the configuration's number of servers (`model.RabiaNs`,
 `RCfg.Ok`'s `n`: `toRabiaNs`, `ns := maxS`).
 -/
@@ -72,11 +72,11 @@ abbrev startAddrs : List GoString := protoAddrs ++ RbCfg.cfgD.serveAddrs
 theorem maxS_pos : 1 ≤ maxS := RbCfg.cfgWF.ns_pos
 theorem maxS_le : maxS ≤ 255 := RbCfg.cfgWF.ns_le
 theorem nC_pos : 1 ≤ nC := RbCfg.cfgWF.nc_pos
-theorem nC_le29 : nC ≤ 2 ^ 29 := RbCfg.cfgWF.nc_le
-theorem nC_le : nC ≤ 2 ^ 32 := by have := nC_le29; omega
+theorem nC_le27 : nC ≤ 2 ^ 27 := RbCfg.cfgWF.nc_le
+theorem nC_le : nC ≤ 2 ^ 32 := by have := nC_le27; omega
 
 /-- The proxy's wait group (two routines per client) fits Go's `int32` counter. -/
-theorem nC_lt_wg : nC < 2 ^ 30 := by have := nC_le29; omega
+theorem nC_lt_wg : nC < 2 ^ 30 := by have := nC_le27; omega
 
 /-- The protocol's number of servers (`RCfg.Ok`'s `n`) is the deployment's. -/
 instance RbCfg.toRabiaNs : model.RabiaNs := ⟨maxS, maxS_pos, maxS_le⟩
