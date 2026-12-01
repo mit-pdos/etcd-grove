@@ -27,7 +27,8 @@ Go = `examples/dsverify/hraft/examples/antithesis/` and the fork's `raft.go`.
      write's `syncRole`, after the pre-vote sends. **Fix:** read the state under `roleMu`
      (`roleMu.Lock(); role := roleName(r.State()); if role != lastRole {…Emit…}; roleMu.Unlock()`), as
      `reportRole` but reading inside the lock. (Order of a reply and a role report does not matter: no
-     guard of `Reply` reads `role`.)
+     guard of `Reply` reads `role`. **Wrong** for the TimeoutNow reply, which writes it: race S, §12.0, confirmed
+     by a stream in 12.0.S.)
    With C1 and C2 fixed, nothing found makes the H2 statement false; it becomes a matter of the raft-side
    facts below.
 2. **Stability holds** (§3): every guard a pending report needs is about its own node's fields (which only
@@ -3557,6 +3558,88 @@ report of an answered reply. To confirm before deciding: replay the five steps a
 determined above; a 3-node stream from `boot`). If confirmed it goes in `issues/` (ours, not upstream's: the tracer is this
 repository's) and the C2 note in §0 is corrected. **Effect on the proof**: without the fix, `sim_replyTimeoutNow`'s premise
 `tnIn → role = candidate` (needed by (e) and by 12.3) is false in a reachable run, and no hook closes it.
+
+#### 12.0.S confirmation (helper hd, 2026-12-01): confirmed; the proposed fix is not enough
+
+**Confirmed** by a stream through the proved checker. `examples/dsverify/hraft/examples/antithesis/check/testdata/races/`
+(`gen-races.py` writes both streams, every event annotated with the goroutine that emits it; `races_test.go`,
+`TestRaceSyncRoleBeforeTimeoutNowReply`, pins the verdicts; `go run ./cmd/hcheck -notes FILE RaftBinding.cfg`):
+
+| stream | verdict (`check.Check`, RaftBinding.cfg: 3 servers, pre-vote on) |
+|---|---|
+| `syncrole-before-timeoutnow-reply.ndjson` (83 events, as the tracer at `3ead5e4075` emits the run) | **REJECTED 83**; note `T-transfer-election` at 75 (raft3's step-down adoption taken for a transfer election) |
+| `syncrole-before-timeoutnow-reply-fixed.ndjson` (the same run, events 71-73 reordered: the reply first) | ACCEPTED 83 (no transfer note at 75) |
+
+TLC was not run: no java here (the H0 differential ran TLC on the VM, `/shared/tmp/i68/tlc-streams.sh`); the Go checker
+agrees with TLC on all 560 differential fixtures (`check/testdata/README.md`), and `gen-races.py`'s streams can go
+through `tlc-dir.py` there.
+
+**The run** (servers deployed as `server.go` does: `BootstrapCluster`, `Boot` (term 1, log `[config]`), `NewRaft`'s
+pre write of the term). The tracer at `3ead5e4075`: `beforeSend`/`Apply` call `syncRole` without `flushReply`.
+1. Events 1-36: raft1 wins term 2 by pre-vote with raft2, stores its noop, replicates it to raft2 and raft3 (raft3
+   adopts term 2); LeadershipTransfer to raft3 (caught up): `rpc.send timeoutnow` (raft1's transfer goroutine),
+   raft3's deliverer `rpc.recv`, raft3's main `timeoutNow`: `setState(Candidate)` with its observer (`role candidate`:
+   B's `TimeoutNow`, `transfer`), `Respond`; the reply reported by the deliverer's poll; `runCandidate` with the
+   transfer flag: `electSelf` writes term 3 (B: `StartElection` by `transfer`), starts **G1** (vote request to
+   raft1) and **G2** (to raft2), `persistVote`. G2 sends (`rpc.send vote raft2`, term 3; in the network until step
+   3). **G1 is not scheduled** (the window below needs it, or raft3's FSM goroutine, to run then).
+2. Events 37-66: raft1's heartbeats do not reach raft2 (partition, or raft1's process paused): raft2's
+   `runFollower` times out (`role candidate`), pre-votes term 3 (raft1 fails; raft3, a candidate with no leader,
+   grants: `requestPreVote`'s checks all pass), elects itself in term 3 (its vote requests fail), times out,
+   pre-votes term 4 (raft3 grants again, `resp.Term = req.Term`), elects itself in term 4 (vote requests fail).
+3. **The race at raft3** (events 67-75). raft1, still leader of term 2 (G1's request never reached it; the first
+   transfer timed out), transfers again: `rpc.send timeoutnow` (67), raft3's deliverer `syncRole` (candidate, no
+   change) and `rpc.recv timeoutnow` (68: `tn ∪ {raft3}`), hands it over and polls (no answer yet: sleeps 200µs).
+   raft3's main loop takes the RPC first: `timeoutNow`'s `setState(Candidate)` is no change (no observer, raft.go
+   2199), flag set, `Respond` (into the tracer's `f.in`). raft2's deliverer answers G2's request (term 3 < 4: refused,
+   `resp.Term = 4`; 69), G2 reports the return (70) and queues the result. raft3's main loop (`runCandidate`,
+   `vote.Term 4 > 3`): `setState(Follower)` stores the state; **before** its observer's `flushReply`, G1 runs
+   `beforeSend` → `syncRole`: reads `Follower` ≠ `lastRole` → **`role follower` (71)** (B: `BecomeFollower`,
+   `transfer := FALSE`; `tn` keeps raft3), then `rpc.send vote raft1` (72). The observer's `flushReply` reports the
+   **TimeoutNow reply (73)**: `raft3 ∈ tn`, so B runs M's `TimeoutNow`: role **Candidate**, `transfer := TRUE`, while
+   raft is a follower; the observer's `reportRole("follower")` emits nothing. raft1's transfer goroutine reports the
+   return (74). raft3's main `setCurrentTerm(4)` (75): `beforeWrite` flushes nothing and `syncRole` sees no change;
+   B: `role = Candidate`, `4 = currentTerm + 1`: `StartElection`, accepted by `transfer`, which it clears.
+4. Events 76-83: raft2's next round (pre-vote term 5, granted by raft3 as a follower with no leader; election in term
+   5); raft2's vote request reaches raft3: `requestVote` adopts term 5 (`setState(Follower)` no change, so no
+   observer; `beforeWrite`'s `syncRole` no change): `stable.set CurrentTerm 5` (83). B: `role = Candidate`,
+   `5 = 4 + 1`: `StartElection`; `MayStartElection` is false (pre-vote on, `transfer` cleared at 75, no `pregrant`
+   for raft3 in term 5): **REJECTED**. (Raft is right: it is a follower adopting a term.)
+Every step is a scheduling choice of goroutines that exist (and network delay/loss); no crash, no assumption beyond
+the model's scheduler. Real-time plausibility: G1 idle through raft2's two election timeouts is long but allowed by
+the H2 statement's scheduler; raft3's FSM goroutine applying a batch (`Apply` → `syncRole` per entry) is a wider
+window for the same read if raft3 had committed commands.
+
+**The proposed fix (flush, then read) does not close it.** `syncRole` called from a goroutine other than raft's main
+one can run `flushReply` before main's `Respond` (nothing to flush) and read the role after main's
+`setState(Follower)`: G1 `flushReply` (empty) ‖ main `Respond`, `setState(Follower)` ‖ G1 reads `Follower`, reports
+it: the **same stream**, REJECTED. Flush-then-read is atomic only on the main goroutine (which is the only one that
+answers or changes the role). What closes it: **read the role, then flush, then report, all under `roleMu`**
+(`roleMu.Lock(); role := roleName(r.State()); t.flushReply(); if role != t.lastRole {…Emit…}; roleMu.Unlock()`;
+lock order `roleMu` → `replyMu`, never the reverse: the observer and `beforeWrite` take them one after the other,
+`flushReply` takes no `roleMu`). A role the reader sees changed was stored after every answer main gave in the old
+role (main answers then stores; the state is read after the store), so those answers are flushed before the role; an
+answer main gives after the change cannot be a TimeoutNow answered with `n ∈ tn` while the read is pending (a TimeoutNow
+to a non-candidate runs `setState(Candidate)` first, whose observer's `reportRole` waits for `roleMu`, before
+`Respond`); an answer given in the new role and flushed before that role is reported touches the role only if it is
+a TimeoutNow answered as a candidate, and B then makes the node a candidate with `transfer`, which the `candidate`
+report that follows keeps (raft: a candidate with the transfer flag). Coordinator-E's program change (the tracer's Go, its spec and proof): §12.3's `sim_replyTimeoutNow`
+premise needs exactly this order.
+
+**The other report points.** Of the binding's reply steps (B `Reply`, 343-411) only `timeoutnow` touches the role:
+it **writes** it (M's `TimeoutNow`: `role := Candidate`, `transfer := TRUE`) when `n ∈ tn`. `append`, `vote`,
+`prevote` (and `snapshot`, H4) neither read nor write `role` (they read terms, logs, votes, commit), and `rpc.return`
+reads neither. So the order matters only between a `role` report and an answered TimeoutNow reply.
+
+| report point (tracer) | goroutine | flushes before reading the role? | exposed to S |
+|---|---|---|---|
+| `beforeWrite` → `syncRole` (stable and log stores) | raft's main (every write in H2: terms, votes, appends, truncations; no snapshot compaction, `Create` fails first) | yes (`flushReply` then `syncRole`) | no: main is the only answerer and role changer, so flush-then-read on it is atomic |
+| `observe` (role observer) | main (inside `setState`) | yes | no: reports the role `setState` gives it |
+| `deliverOne`'s `syncRole` (before `rpc.recv`) | the deliverer | n/a | no: runs with no request in flight (the previous one flushed before `deliverOne` returned) |
+| `beforeSend` → `syncRole` (`AppendEntries`, `RequestVote`, `RequestPreVote`, `TimeoutNow`) | replication, heartbeat, vote/pre-vote and transfer goroutines | **no** | **yes** (the run above: a vote goroutine) |
+| `tracedFSM.Apply` → `syncRole` | raft's FSM goroutine (`runFSM`) | **no** | **yes**, same shape |
+| `Attach`'s `syncRole` | the server's run goroutine, after `close(attached)` (the deliverer may already be delivering) | **no** | **yes** in principle (window between `close` and the read) |
+| `DeleteRange`'s `CommitIndex()`, `reportReply`'s `commitIndex()`, `Apply`'s `CommitIndex()` | — | — | not role reads; commit reads are §12.0's FC2 |
 
 **What (d) needs beyond §11, for `ha` (cheap now, costly to retrofit):**
 - **D1. `flight` is the client's exclusive per-server token**, not `True`: `antCh.flight i m := ghostVar (γ.ft i) ½ (some m)`
