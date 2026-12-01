@@ -13,6 +13,7 @@ public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.mas
 public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.replica.defs
 public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.swift
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.log
 public import Perennial.GeneratedProof.math.rand
