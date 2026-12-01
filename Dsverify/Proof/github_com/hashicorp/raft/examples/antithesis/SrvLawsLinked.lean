@@ -22,13 +22,13 @@ the rest an explicit bundle `antOpenLaws`:
 * **proved** at every server: `respLaw` (helper ha: `ant_respLaw`, the reply freeze, `Flight.lean`), `roleLaw` (`ant_roleLaw`), `syncLaw`
   (`ant_syncLaw`), `obsLaw` (`ant_obsLaw`, the role reports' fit by `repFits_role`), `rvLaw`/`pvLaw`/`tnLaw`
   (`ant_rvLaw`, `ant_pvLaw`, `ant_tnLaw`, their fail laws `ant_failLawsV`), raft's image law (`ant_imgLaw`, in
-  `ant_srvLaws`), the arm (`ant_srvArm`);
+  `ant_srvLaws`), the arm (`ant_srvArm`); (helper hj) `AeFolH` and `AppFolH` (`ant_aeFol`, `ant_appFol`: the follower
+  commit's record, `FolRec.lean`);
 * **open** (`AntOpenAt`, one field per law, each stated in the form its prover discharges, at the concrete
   choices, per server and raft context, from the deployment's persistent context `antLawCtx`): (helper lcd:
   `LeadAcc` is proved, `ant_leadObs`/`ant_leadSync`; helper tn: `TnSendH` replaced by raft's `TimeoutNow` premises,
   the leader's `led`, as `RvSendH`, `PvSendH` by raft's transport premises, helpers ev, la)
-  (helper af: `AeSendH` replaced by raft's `led` in the `AppendEntries` premise, design F) `rxLaws`, `AppFolH` (helper fa: `applyLaw` is `ant_applyLaw` over it; was helper
-  ap), `bootLaw` (at the readiness token), and the store laws `stWriteLaw`/`logWriteLaw`/`logDelLaw` (helper rp's
+  (helper af: `AeSendH` replaced by raft's `led` in the `AppendEntries` premise, design F) `rxLaws`, `bootLaw` (at the readiness token), and the store laws `stWriteLaw`/`logWriteLaw`/`logDelLaw` (helper rp's
   route: `ant_syncDep`, `roleSI_withdraw`, `antV_write`, over rl's `winRole` per write kind).
 
 `antSrvLaws_of : antOpenLaws → antSrvLaws.law`.
@@ -42,6 +42,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxLaws
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.FolRec
 
 @[expose] public section
 
@@ -135,16 +136,11 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- **The open laws at server `k + 1` and raft context `rc`** (one field per law, each in the form its prover
 discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context, `ctx` the context `antLawCtx`):
-* `aeFol`: helper mx's `AeFolH`, narrowed by helper fo (a follower commit index such a request carries, learnt from a
-  request of `Tf ≤ T`: the record `Tok.reci Tf c'` its success reply mints, carried to the send; the commit index's
-  other cases are proved, `ant_aeWhy`; "Helper mx", "Helper fo");
 * `rxRep` (helper he, narrowed from `rx`: the deliveries, their `rpc.recv` reports, the set step and the obligations'
   error cases are proved, `RxLaws.lean`'s `ant_rxLaws`): the reply reports, `antRepLaws` (the obligations' response
   cases from what the delivery leaves them: the idle token's half, the view's flight pin, an append's copy ticket), but
   the TimeoutNow's (`ant_tnRep`); `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
   the tracer's fix S and raft's X2);
-* `appFol`: helper fa's `AppFolH` (`applyLaw` is `ant_applyLaw` over it: a follower commit applied is already
-  reported or within the request in flight; the leader case and the rest are proved, "Helper fa");
 * `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
   only the election's term write started by a leadership transfer, which needs the view's `xfer`, the flight
   design; `logWinRest`, the follower's append), the rest proved there
@@ -153,14 +149,10 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   windows). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
-  aeFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rxRep : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     antRepLaws (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
   rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     TnRoleH (antTc K D N h γr γo γd).ac γr (sidOf (W64 ((k + 1 : Nat) : Int)))
-  appFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    AppFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     stWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (W64 1)
       (stWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int)))) (stWinB N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
@@ -485,7 +477,11 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   have hns : (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.noSnap = true := by
     show rc.hk.noSnap = _
     rw [hhk]; rfl
-  ihave #Haf := O.aeFol $$ Hctx
+  have hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone N.γ j m γc ok rt) := by
+    rw [hhk]; rfl
+  -- (helper hj) the follower commit's record (`FolRec.lean`)
+  ihave #Haf := ant_aeFol (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rfl k _ hik rc hdone $$ [Hai HI]
+  · iframe Hai HI
   have hboot : ∀ c, (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.commit.boot c ⊢
       iprop(False) := by
     intro c
@@ -518,7 +514,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   ihave #Htr := O.rxTn $$ Hctx
   ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR $$ [Hai HI Hrd Hrr Htr]
   · iframe Hai HI Hrd Hrr Htr
-  ihave #HapF := O.appFol $$ Hctx
+  ihave #HapF := ant_appFol (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rfl k _ hik rc hdone $$ [Hai HI]
+  · iframe Hai HI
   ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz
     (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl
     (fun j m ok rt => by show rc.hk.net.resp j m ok rt = _; rw [hhk]; rfl) hns hboot hn2 $$ [Hai HI Hrd HapF]
