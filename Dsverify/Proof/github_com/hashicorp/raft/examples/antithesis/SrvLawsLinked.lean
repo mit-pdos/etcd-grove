@@ -143,20 +143,18 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   `NetHooks.hb`, §12.6.1; row R9, an append's failure reply whose commit moved, is proved:
   `sim_replyAppendFailMoved_holds`, helper hm; the pre-vote's, `ant_pvRep`, helper hu: §12.6.2): `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
   the tracer's fix S and raft's X2);
-* `stWrite`: the stable store law at the window `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
-  only the election's term write started by a leadership transfer, which needs the view's `xfer`), the rest proved
-  there (`ant_stWriteLaw`); (helper hi) the log store's laws are proved (`ant_logWriteLaw`, `ant_logDelLaw`: the
+* `xfer` (helper hw, narrowed from `stWrite`, notes §12.8.d K9): `XferH`, the view's `xfer` at the report of an election's
+  term write started by a leadership transfer (the window lends the TimeoutNow token at `true`), which the client's
+  TimeoutNow token gives once it exists (it needs raft's X3, §12.8); the stable store law is proved over it
+  (`ant_stWriteLaw`, `ant_stElect`'s third justification); (helper hi) the log store's laws are proved (`ant_logWriteLaw`, `ant_logDelLaw`: the
   follower's append and truncation read the request in flight from the open entry's pin, §12.1.A; the discards and
   the compaction refuted by raft's `noSnap = false`). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
   rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     TnRoleH (antTc K D N h γr γo γd).ac γr (sidOf (W64 ((k + 1 : Nat) : Int)))
-  stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    stWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (W64 1)
-      (stWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int)))) (stWinB N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
-      (fun op => rc.hk.img.ar (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
-      (fun op => rc.hk.img.cl (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
+  xfer : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
+    XferH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int))) rc
 
 instance aeLaw_persistent' (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : Persistent (aeLaw (GF := GF) tc wa) := by
   unfold aeLaw; infer_instance
@@ -553,7 +551,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   have hld := ant_logDelLaw _ N.γa γr _ _ k _ (fun _ => iprop(True)) _ HS
   unfold slCtx at hsw hlw hld
   rw [show (antTc K D N h.2.2.2 γr γo γd).ac.γg = N.γg from rfl, tcOf_rc] at hsw hlw hld
-  ihave #Hswr := O.stWrite $$ Hctx
+  ihave #Hswr := O.xfer $$ Hctx
   iunfold antLawCtx at Hctx
   icases Hctx with ⟨#Hc1, #Hc2, #Hc3, #Hc4, #Hc5, #Hc6, #Hc7⟩
   ihave #Hsw := hsw $$ [Hswr]

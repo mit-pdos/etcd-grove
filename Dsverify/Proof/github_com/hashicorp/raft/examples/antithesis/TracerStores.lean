@@ -15,11 +15,12 @@ The deployment's caller laws of the traced stores (`stWriteLaw`, `logWriteLaw`),
   store's;
 * the acceptances not in `Proto/`: `accOk_stableSetAdoptN` (the adopted term's token of any name: the token's
   position is a server's, `posN_lt`, and not the node's, whose term is below), `accOk_stableSetSame`;
-* `ant_stWriteLaw`: **the stable store's law** at every window but a leadership transfer's election (`stWinRest`,
-  a hypothesis: its acceptance needs the view's `xfer`, which the receive's reports record, the flight design):
+* `ant_stWriteLaw`: **the stable store's law** at every window (helper hw: a leadership transfer's election over one
+  hypothesis, `XferH`: at its report the view's `xfer` is set, which the client's TimeoutNow token gives, notes §12.8.d):
   the vote's two writes (its token from the window, `pendAnn`; helper ev: the server's own vote too, raft carrying
   its election's token), an adoption (`accOk_stableSetAdoptN`, the role reported follower from the deposit), an
-  election (helper ev, `ant_stElect`: pre-vote off, or a pre-election won, `ant_electQ`; the vote fact and the term
+  election (helper ev, `ant_stElect`: pre-vote off, or a pre-election won, `ant_electQ`, or (helper hw) a transfer,
+  `XferH`; the vote fact and the term
   token minted, given back to raft in the window, `stWinB`'s `winPost`), the term written back
   (`sim_stableSetSame`: a window's, or `NewRaft`'s, `stWin`'s third disjunct); a write not waiting for `Attach`
   (`pre`) is `CurrentTerm` set to the boot's term `1`, never an adoption or an election (the view's term is at
@@ -1922,6 +1923,29 @@ theorem ant_electQ (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
       omega
     iexact HQt
 
+/-- (#68 H2b, helper hw: notes §12.8.d K9) **The transfer's election's `xfer`** (an open hypothesis until the client's
+TimeoutNow token: its invariant gives it): at the report of an election's term write whose window lends the TimeoutNow
+token at `true` (raft's `electWhy` by a leadership transfer), the view's `xfer` (the binding's `transfer`) is set. The
+reporter is lent the token, its half of the view and the window's quarters (which refute an answered TimeoutNow still
+open: its parked half of the pending-write record against the window's). -/
+def XferH (ac : AntCtx GF) (i : SID) (rc : RCtx GF) : IProp GF :=
+  iprop(□ ∀ (v : NodeV) (s : SState), rc.hk.elect.tnSt i true -∗ viewH ac.γ i v -∗
+    winResXE ac.γg rc i s (.term .elect) (pwQ rc (.term .elect)) iprop(True) -∗
+    |={⊤}=> ⌜v.xfer = true⌝ ∗ rc.hk.elect.tnSt i true ∗ viewH ac.γ i v ∗
+      winResXE ac.γg rc i s (.term .elect) (pwQ rc (.term .elect)) iprop(True))
+
+instance XferH_persistent ac i rc : Persistent (XferH (GF := GF) ac i rc) := by unfold XferH; infer_instance
+
+/-- (helper hw) **Why an election of `s.term + 1` may start, as the client checks it**: pre-vote off or a pre-election's
+quorum (raft's `electWhy`, `ant_electQ`), or the TimeoutNow token at `true` with `XferH`. -/
+def stElectJ (ac : AntCtx GF) (i : SID) (rc : RCtx GF) (s : SState) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) :
+    IProp GF :=
+  iprop((⌜rc.pvd = true⌝ ∨ ∃ e li lt : Nat, ⌜o = some (e, s.term + 1, li, lt)⌝ ∗
+      pvQuorum ac.γg rc.hk i (s.term + 1) e) ∨ ⌜b = true⌝ ∗ XferH ac i rc)
+
+instance stElectJ_persistent ac i rc s b o : Persistent (stElectJ (GF := GF) ac i rc s b o) := by
+  unfold stElectJ; infer_instance
+
 /-- (helper ev) **The election's term write** (`.term .elect`, `accOk_stableSetElectT`): the role reported
 candidate from the deposit (`winRoleOk`; a write not waiting for `Attach` is the boot term's, `1`, never an
 election's, above the view's term), why it may start (`ant_electQ`'s `Q`: pre-vote off, or a pre-election's
@@ -1929,15 +1953,14 @@ quorum and tokens); the vote fact of the election and the node's term token mint
 window (`winPost`: `electSelf` passes them to its own vote and its vote requests). (#68 H2b, helper hu: §12.6.2 T2) The
 window's justification taken apart by the caller (`winRes_elect`): its epoch token (raft's half at `o`) travels in the
 window's `X`; the pre-grants refute the epoch closed against it (`ant_electQ`), and the report closes the epoch
-(`roleSI_pvClose`), giving `winPost`'s token at `none`. -/
+(`roleSI_pvClose`), giving `winPost`'s token at `none`. (#68 H2b, helper hw: §12.8.d K9) Or a transfer's: the
+TimeoutNow token at `true` and `XferH` give the view's `xfer` (`stElectJ`). -/
 theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (s : SState) (op : StableOp)
     (hok : pendStOk s (.term .elect) op) (pre : Bool)
     (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) (b : Bool)
     (o : Option (Nat × Nat × Nat × Nat)) :
-    slCtx ac γr γo γd tc i ∗
-      (⌜tc.rc.pvd = true⌝ ∨ ∃ e li lt : Nat, ⌜o = some (e, s.term + 1, li, lt)⌝ ∗
-        pvQuorum ac.γg tc.rc.hk i (s.term + 1) e) ∗
+    slCtx ac γr γo γd tc i ∗ stElectJ ac i tc.rc s b o ∗
       winResXE ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect)) iprop(True) ∗
       tc.rc.hk.elect.tnSt i b ∗ tc.rc.hk.elect.pvSt i o ∗ armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op)
@@ -1960,8 +1983,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
   iintro HP
   have hC : RepAccV ac γr i (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
       (fun v => { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })
-      iprop(slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ ∃ e li lt : Nat, ⌜o = some (e, s.term + 1, li, lt)⌝ ∗
-          pvQuorum ac.γg tc.rc.hk i (s.term + 1) e) ∗
+      iprop(slCtx ac γr γo γd tc i ∗ stElectJ ac i tc.rc s b o ∗
         synced γd tc.rc st pre (winResXE ac.γg tc.rc i s (.term .elect)
           iprop(pwQ tc.rc (.term .elect) ∗ (tc.rc.hk.elect.tnSt i b ∗ tc.rc.hk.elect.pvSt i o)) iprop(True)))
       (fun v => iprop(roleG γr i v.role ∗
@@ -1980,18 +2002,46 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     · iframe Hsi HP Hrole
     ihave ⟨HW, Htn, Hpo⟩ := (winResXE_inX ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect))
       iprop(tc.rc.hk.elect.tnSt i b ∗ tc.rc.hk.elect.pvSt i o) iprop(True)).2 $$ HW
-    -- (helper hu: §12.6.2 T2) the pre-grants, a closed epoch's refuted by the live epoch's token; then the close
-    rw [H.hel.pv o]
-    imod ant_electQ ac γa γr γo γd k i LF tc H (s.term + 1) o $$ [Hg Hsi Hpo Hwhy] with ⟨Hpo, %Q, %hQA, #HQt⟩
-    · iframe Hg Hsi Hpo Hwhy
-    obtain ⟨hQ, hQi, hA⟩ := hQA
-    imod roleSI_pvClose ac k i H.hik γr γo γd tc.rc o $$ [Hsi Hinv Hpo] with Hpo
-    · iframe Hsi Hinv Hpo
-    ihave %hro := winBack_pure _ _ γd $$ Hro
     imod winRes_viewX ac γa H.hlk k i H.hik tc.rc v s (.term .elect) (pwQ tc.rc (.term .elect)) $$ [Hinv Hc Hd Hg Hview HW]
       with ⟨Hview, HW, %hv⟩
     · iframe Hinv Hc Hd Hg Hview HW
     obtain ⟨hlog, hvt, hterm, hT62, -, hvle, -⟩ := hv
+    -- (helper hu: §12.6.2 T2) the pre-grants, a closed epoch's refuted by the live epoch's token; (helper hw: §12.8.d K9)
+    -- or a transfer's, the view's `xfer` from `XferH`; then the close
+    rw [H.hel.pv o]
+    ihave HJ : |={⊤}=> pvStA ac.γ i o ∗ viewH ac.γ i v ∗
+        winResXE ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect)) iprop(True) ∗
+        ∃ Q : List SID, ⌜Q.Nodup ∧ (∀ j ∈ Q, j ≠ i) ∧ (ac.cfg.preVote = false ∨ v.xfer = true ∨
+          ((∀ j ∈ Q, j ∈ ac.γg.srvs) ∧ ac.γg.srvs.length < 2 * (Q.length + 1)))⌝ ∗
+          tokSet ac.γ (Q.map (fun j => Tok.fact (preGrantFactOf j i (s.term + 1)))) $$ [Hg Hsi Hpo Hwhy Htn Hview HW]
+    · iunfold stElectJ at Hwhy
+      icases Hwhy with (#Hw0 | ⟨%hb, #Hx⟩)
+      · imod ant_electQ ac γa γr γo γd k i LF tc H (s.term + 1) o $$ [Hg Hsi Hpo Hw0] with ⟨Hpo, %Q, %hQA, #HQt⟩
+        · iframe Hg Hsi Hpo Hw0
+        obtain ⟨hQ, hQi, hA⟩ := hQA
+        imodintro
+        iframe Hpo Hview HW
+        iexists Q
+        iframe HQt
+        ipureintro
+        refine ⟨hQ, hQi, ?_⟩
+        rcases hA with h | h
+        · exact Or.inl h
+        · exact Or.inr (Or.inr h)
+      · subst hb
+        iunfold XferH at Hx
+        imod Hx $$ %v %s Htn Hview HW with ⟨%hx, -, Hview, HW⟩
+        imodintro
+        iframe Hpo Hview HW
+        iexists []
+        isplitr
+        · ipureintro; exact ⟨List.nodup_nil, by simp, Or.inr (Or.inl hx)⟩
+        · simp only [List.map_nil]; iapply tokSet_nil
+    imod HJ with ⟨Hpo, Hview, HW, %Q, %hQA, #HQt⟩
+    obtain ⟨hQ, hQi, hA⟩ := hQA
+    imod roleSI_pvClose ac k i H.hik γr γo γd tc.rc o $$ [Hsi Hinv Hpo] with Hpo
+    · iframe Hsi Hinv Hpo
+    ihave %hro := winBack_pure _ _ γd $$ Hro
     imod gprot.psLb_get ⊤ CoPset.subseteq_top ac.γg $$ Hg with ⟨%σ1, %hg1, #Hlb⟩
     have h0 : uint.nat (W64 (s.term + 1)) = s.term + 1 := by have := hT62; word
     have hnp : pre = true → False := by
@@ -2028,8 +2078,9 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
         rw [hev, h0, ← hterm]
         exact hacc
       · have hs : σ1.srvs = ac.γg.srvs := hg1.2.1
-        rcases hA with h | ⟨h1, h2⟩
+        rcases hA with h | h | ⟨h1, h2⟩
         · exact Or.inl h
+        · exact Or.inr (Or.inl h)
         · exact Or.inr (Or.inr ⟨fun j hj => by rw [hs]; exact h1 j hj, by rw [hs]; exact h2⟩)
     isplitr
     · iapply tokSet_cons; iframe Hrd; rw [hterm]; iexact HQt
@@ -2383,21 +2434,6 @@ theorem ant_logTrunc (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (�
 
 /-! ### The laws, but at the windows they leave -/
 
-/-- **The stable store's windows this file does not discharge** (`stWin`'s): (helper ev) the election's term write
-started by a leadership transfer (raft's `electWhy` by the TimeoutNow token at `true`, `rc.hk.elect.tnSt i true`, lent in
-the window; pre-vote on): its
-acceptance needs the view's `xfer` (the binding's `transfer`, set by the TimeoutNow's receipt and the role report
-that follows it), which the receive's reports record (`rxLaws`, the flight design). The other elections (pre-vote
-off, a pre-election won) and the own vote's writes are proved (`ant_stElect`, `ant_stVoteTerm`, `ant_stVoteCand`). -/
-def stWinRest (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
-  iprop(∃ s : SState, ⌜pendStOk s (.term .elect) op⌝ ∗ winRes γ rc i s (.term .elect))
-
-theorem stWinRest_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) :
-    stWinRest (GF := GF) γ rc i op ⊢ stWin γ rc i op := by
-  unfold stWinRest stWin
-  iintro ⟨%s, %h, HW⟩
-  ileft; iexists s, .term .elect; iframe HW; ipureintro; exact h
-
 /-- A law's step at a window family, given back at a larger one. -/
 theorem wrStep_mono (tc : TracerCtx GF) (ev : Event) (W1 W2 Ar Cl : IProp GF) :
     wrStep tc ev W1 Ar Cl ∗ (W1 -∗ W2) ⊢ wrStep tc ev W2 Ar Cl := by
@@ -2462,31 +2498,16 @@ theorem flushNone (tc : TracerCtx GF) (pre : Bool) (K : IProp GF) :
   iapply syncArgPre_mono
   iframe Hsy Hw
 
-/-- The stable store law at the windows left, used at one of them. -/
-theorem ant_stRest (ac : AntCtx GF) (tc : TracerCtx GF) (i : SID) (op : StableOp) (pre : Bool)
-    (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
-    stWriteLaw tc (W64 1) (stWinRest ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
-        (fun op => tc.rc.hk.img.cl i op.w) ∗ stWinRest ac.γg tc.rc i op ⊢
-      ∃ P' : IProp GF, flushArg tc P' ∗
-        (P' -∗ syncArgPre tc pre (wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w)
-          (tc.rc.hk.img.cl i op.w))) := by
-  iintro ⟨#Hl, HW⟩
-  iunfold stWriteLaw at Hl
-  unfold wrStep
-  iapply Hl $$ %op %pre %hpre HW
-
 /-- **The stable store law's body at a window** of `stWin`. -/
 theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (op : StableOp) (pre : Bool)
     (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
-    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗
-      stWriteLaw tc (W64 1) (stWinRest ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
-        (fun op => tc.rc.hk.img.cl i op.w) ∗ stWin ac.γg tc.rc i op ⊢
+    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗ XferH ac i tc.rc ∗ stWin ac.γg tc.rc i op ⊢
       ∃ P' : IProp GF, flushArg tc P' ∗
         (P' -∗ syncArgPre tc pre (wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w)
           (tc.rc.hk.img.cl i op.w))) := by
   have hi : i ∈ ac.ids := List.mem_of_getElem? H.hik
-  iintro ⟨#Hctx, #Htie, #Hrest, HW⟩
+  iintro ⟨#Hctx, #Htie, #Hx, HW⟩
   ihave #Hinv : antInv ac $$ [Hctx]
   · unfold slCtx; icases Hctx with ⟨H1, -⟩; iexact H1
   iunfold stWin at HW
@@ -2513,33 +2534,22 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
       iintro HW
       iapply ant_stTermSet ac γa γr γo γd k i LF tc H s t pre hpre
       iframe Hctx HW
-    · -- (helper hu: §12.6.2.A T2) the election's justification taken apart, its epoch token kept with its reason
+    · -- (helper hu: §12.6.2.A T2) the election's justification taken apart, its epoch token kept with its reason;
+      -- (helper hw: §12.8.d K9) a transfer's by `XferH`
       ihave ⟨HW, %bw, %ow, Htn, Hpo, #Hwhy⟩ := winRes_elect ac.γg tc.rc i s $$ HW
-      ihave #Hwhy' := Hwhy
-      iunfold electWhy at Hwhy
-      icases Hwhy with (%hp | %hbw | #Hq)
-      · ihave ⟨HW, Hs2⟩ := winResE_take ac.γg tc.rc i s (.term .elect) (fun d => by simp) iprop(True) $$ HW
-        iapply flushCore ac γa H.hlk tc i hi H.hcell H.hwb (.term .elect) pre
-        iframe Hinv Htie Hs2
-        iintro HaR
-        iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre bw ow
-        iframe Hctx HW Htn Hpo HaR
-        ileft; ipureintro; exact hp
-      · ihave HW := winRes_electBack ac.γg tc.rc i s bw ow $$ [HW Htn Hpo]
-        · iframe HW Htn Hpo Hwhy'
-        iapply ant_stRest ac tc i _ pre hpre
-        iframe Hrest
-        iunfold stWinRest
-        iexists s
-        iframe HW
-        ipureintro; exact hok
-      · ihave ⟨HW, Hs2⟩ := winResE_take ac.γg tc.rc i s (.term .elect) (fun d => by simp) iprop(True) $$ HW
-        iapply flushCore ac γa H.hlk tc i hi H.hcell H.hwb (.term .elect) pre
-        iframe Hinv Htie Hs2
-        iintro HaR
-        iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre bw ow
-        iframe Hctx HW Htn Hpo HaR
-        iright; iexact Hq
+      ihave #HJ : stElectJ ac i tc.rc s bw ow $$ []
+      · iunfold electWhy at Hwhy
+        iunfold stElectJ
+        icases Hwhy with (%hp | %hbw | #Hq)
+        · ileft; ileft; ipureintro; exact hp
+        · iright; iframe Hx; ipureintro; exact hbw
+        · ileft; iright; iexact Hq
+      ihave ⟨HW, Hs2⟩ := winResE_take ac.γg tc.rc i s (.term .elect) (fun d => by simp) iprop(True) $$ HW
+      iapply flushCore ac γa H.hlk tc i hi H.hcell H.hwb (.term .elect) pre
+      iframe Hinv Htie Hs2
+      iintro HaR
+      iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre bw ow
+      iframe Hctx HJ HW Htn Hpo HaR
   · obtain ⟨rfl, hvt⟩ := hop
     unfold pwW
     icases HpwW with ⟨Hq1, Hs2⟩
@@ -2554,24 +2564,20 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
     iapply ant_stSame ac γa γr γo γd k i LF tc H D g v0 hv0 pre
     iframe Hctx Hst Hpw
 
-/-- **The deployment's stable store law** (`stWriteLaw` at raft's windows `stWin`, given back as `stWinB`), from
-the law at the windows it leaves (`stWinRest`). -/
+/-- **The deployment's stable store law** (`stWriteLaw` at raft's windows `stWin`, given back as `stWinB`), (helper hw)
+over `XferH` (a transfer's election). -/
 theorem ant_stWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) :
-    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗
-      stWriteLaw tc (W64 1) (stWinRest ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
-        (fun op => tc.rc.hk.img.cl i op.w) ⊢
+    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗ XferH ac i tc.rc ⊢
       stWriteLaw tc (W64 1) (stWin ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) := by
-  iintro ⟨#Hctx, #Htie, #Hrest⟩
+  iintro ⟨#Hctx, #Htie, #Hx⟩
   unfold stWriteLaw
   iintro !> %op %pre %hpre HW
   have h := ant_stBody ac γa γr γo γd k i LF tc H op pre hpre
   unfold wrStep at h
   iapply h
-  iframe Hctx Htie HW
-  unfold stWriteLaw
-  iexact Hrest
+  iframe Hctx Htie Hx HW
 
 /-- **The deployment's log store append law** (`logWriteLaw` at raft's windows `logWin`): a leader's append
 (`ant_logLeader`), (helper hi) a follower's (`ant_logFol`; one storing nothing is no `StoreLogs`); a configuration
