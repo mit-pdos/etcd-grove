@@ -59,7 +59,7 @@ func TestSplitConditions(t *testing.T) {
 
 // checkImages checks the images of one split Ready (saveReady's), from the image before the Ready
 // (before) to the one after (s's): each opens (openStorage); every one but the last has before's
-// hard state and the last is s's encoding; and the logs grow: each image's log is its predecessor's
+// hard state (as openStorage raises it) and the last is s's encoding; and the logs grow: each image's log is its predecessor's
 // cut at the Ready's first entry and extended.
 func checkImages(t *testing.T, boot *pb.ConfState, before *image, s *Storage, imgs [][]byte) {
 	t.Helper()
@@ -71,9 +71,19 @@ func checkImages(t *testing.T, boot *pb.ConfState, before *image, s *Storage, im
 		if !good {
 			t.Fatalf("image %d of %d does not open", i+1, len(imgs))
 		}
-		if i < len(imgs)-1 && (o.img.hs.GetTerm() != before.hs.GetTerm() || o.img.hs.GetVote() != before.hs.GetVote() ||
+		// before's hard state, its term raised to the log's last entry's with no vote if below it
+		// (openStorage, as raft's restart)
+		term, vote := before.hs.GetTerm(), before.hs.GetVote()
+		lt := o.img.prevTerm
+		if len(o.img.ents) > 0 {
+			lt = o.img.ents[len(o.img.ents)-1].GetTerm()
+		}
+		if term < lt {
+			term, vote = lt, 0
+		}
+		if i < len(imgs)-1 && (o.img.hs.GetTerm() != term || o.img.hs.GetVote() != vote ||
 			o.img.hs.GetCommit() != before.hs.GetCommit()) {
-			t.Fatalf("image %d of %d has hard state %v, want %v", i+1, len(imgs), o.img.hs, before.hs)
+			t.Fatalf("image %d of %d has hard state %v, want %v (raised to %d, %d)", i+1, len(imgs), o.img.hs, before.hs, term, vote)
 		}
 	}
 }
