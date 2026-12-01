@@ -666,6 +666,18 @@ structure AntNames where
   the per-raft-context step to the name of raft's pending-write record `rc.dur.pw` (the hook `tie`), so that the σ link
   `lkC` knows the deposits and the parked halves are of that record. -/
   tie : SID → GName
+  /-- (#68 H2b, helper ha) node `i`'s cell (`ghostVar`, `Option SpscNames`): the response channel of its tracer's
+  request in flight; one half is the tracer's `cellR`, the other the σ link's (`Link.lean`'s `cellH`). -/
+  cell : SID → GName
+  /-- (helper ha) node `i`'s idle token (`ghostVar`, `true`): one half is the tracer's `flightR` (exclusive, row A2), the
+  other the σ link's (`frH`). -/
+  fr : SID → GName
+  /-- (helper ha) node `i`'s flight map (`ghostMap`, response channel ↦ (request, stage)): its exclusive elements are
+  raft's `chan` (pending), the answer's wand (answered), the σ link's (sent). -/
+  fl : SID → GName
+  /-- (helper ha) node `i`'s answers' records (`ghostMap`, response channel ↦ (request, success, term, image)): its
+  persistent elements are raft's `done`. -/
+  fd : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:

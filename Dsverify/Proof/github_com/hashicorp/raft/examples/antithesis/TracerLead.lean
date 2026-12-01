@@ -367,7 +367,7 @@ theorem ant_ldrView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
   icases HX with ⟨%X, HX⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
-  icases Hl with ⟨⟨%M, HM, %hM⟩, Harm⟩
+  icases Hl with ⟨%M, HM, %hM, Harm⟩
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
   ihave ⟨Hq, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ HM
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
@@ -395,9 +395,8 @@ theorem ant_ldrView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
     iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC
-    iframe Harm
     iexists M
-    iframe HM
+    iframe HM Harm
     ipureintro; exact hM
   have hd := (hM i hi).2
   unfold ImgD durs at hd
