@@ -16,8 +16,8 @@ The response cases of the reply obligations (`RxLaws.lean`'s `aeRepH`, `rvRepH`)
 * **the report** (`antV_reportLF`: `antV_reportL` with the view's flight pin lent, which gives `v.flight` for
   `accOk_replyAppendOk`), then the flight's end (`ant_endRep`, D3's record).
 
-Left open (§12.6 rows R7, R11): an append's success reply to a heartbeat-shaped request (`AeHbAckH`), the pre-vote
-replies (`pvRepH`). (Row R9, an append's failure reply with a leader commit not yet reported, is
+Left open (§12.6 row R11): the pre-vote replies (`pvRepH`). (Row R7 closed by helper hl, §12.6.1: raft's heartbeat
+ack, `NetHooks.hb`; row R9, an append's failure reply with a leader commit not yet reported, is
 `sim_replyAppendFailMoved_holds`: helper hm.)
 -/
 module
@@ -818,20 +818,9 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 variable [rsem : github_com.hashicorp.raft.Assumptions]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
-/-- (helper hh, §12.6 R7; open) **A heartbeat-shaped append answered with success acknowledges index `0`**: the
-answer's record (a success, at the request's term) gives raft's `ackIs i T 0`. Raft's `aeResp` allows its `isHb`
-disjunct instead (`processHeartbeat`'s); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` is not
-passed on), where `appendEntries` acknowledges, but its interface does not say so. -/
-def AeHbAckH (ac : AntCtx GF) (i : SID) : IProp GF :=
-  iprop(□ ∀ (snd : SID) (T pt : Nat) (γi : SpscNames) (im : Img),
-    γi ↪[ac.γ.fd i]□ ((NetMsg.ae snd T 0 pt [] 0, true, T, im) : NetMsg × Bool × Nat × Img) -∗
-    |={⊤}=> gprot.ackIs ac.γg i T 0)
-
-instance AeHbAckH_persistent ac i : Persistent (AeHbAckH (GF := GF) ac i) := by
-  unfold AeHbAckH; infer_instance
-
-/-- (helper hh, §12.6 R1-R9) **An append's reply report** (`aeRepH`), but for a heartbeat-shaped success's ack
-(`AeHbAckH`) and a failure's moved leader commit (`sim_replyAppendFailMoved.law`): FC2's bound named before the read
+/-- (helper hh, §12.6 R1-R9) **An append's reply report** (`aeRepH`), but for a failure's moved leader commit
+(`sim_replyAppendFailMoved.law`); (helper hl, R7) a heartbeat-shaped success's ack is raft's (`hhb`: the deployment's
+raft channel allows no unacknowledged answer, §12.6.1): FC2's bound named before the read
 (raft's bound on the success answer through the commit tie); the report at the frozen view (`ant_viewImg`), by the
 commit's case (`ant_repCommit`, `lateCommit_or_covered`); the flight's end (`ant_endRep`, D3's record with the bound),
 the view's flight pin back at `none` (`vf_close`). -/
@@ -839,12 +828,13 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     (H : RxHyp ac γa γr k i tc) (hids : ac.γg.srvs = ac.ids)
     (hresp : ∀ j m ok rt, tc.rc.hk.net.resp j m ok rt = respTok ac.γ j m ok) (hns : tc.rc.hk.noSnap = true)
     (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length)
-    (htc : tc.rc.hk.net.tieC = fun j g => tieCF ac.γ j g) (hfm : sim_replyAppendFailMoved.law) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tieCF ac.γ i tc.rc.dur.ci ∗ AeHbAckH ac i ⊢
+    (htc : tc.rc.hk.net.tieC = fun j g => tieCF ac.γ j g) (hfm : sim_replyAppendFailMoved.law)
+    (hhb : tc.rc.hk.net.hb = False) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tieCF ac.γ i tc.rc.dur.ci ⊢
       aeRepH ac tc (antWa ac.γ ac.γg) := by
   have hi : i ∈ ac.ids := List.mem_of_getElem? H.hik
   have hiγ : i ∈ ac.γg.srvs := by rw [hids]; exact hi
-  iintro #⟨Hinv, Hg, Hrd, Htie, Hhb⟩
+  iintro #⟨Hinv, Hg, Hrd, Htie⟩
   unfold aeRepH aeReplyResp
   rw [H.hdone, H.hcell, H.hfR, H.hsc, hns]
   simp only [htc]
@@ -1010,6 +1000,8 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     isplitr
     · simp only [antWa, antWaResp, respTok]; itrivial
     isplitr
+    · iapply aeResp_hb_mono _ _ _ _ _ _ _ _ (fun (h : _ ∧ isHb prev ents lci) => ⟨trivial, h.2⟩); iexact Hresp
+    isplitr
     · simp only [antWa]; iexact Hfl
     isplitr
     · ileft; ipureintro; rfl
@@ -1026,15 +1018,15 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
         iprop(cellH ac.γ i (some γi) ∗ vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)) ∗ cpTk ac.γ (i, aeFact snd i T prev pt ents lci, id) ∗ antInv ac ∗
           gprot.Inv ac.γg ∗
           γi ↪[ac.γ.fd i]□ ((NetMsg.ae snd T prev pt ents lci, true, T, im) : NetMsg × Bool × Nat × Img) ∗
-          cidxProv ac.γg tc.rc i (uint.nat c) ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeHbAckH ac i ∗
-          aeResp ac.γg rp i T (prev + ents.length) (isHb prev ents lci) ss ∗ aeReq ac.γg rq snd T prev pt ents lci ss ∗
+          cidxProv ac.γg tc.rc i (uint.nat c) ∗ tokF ac.γ (.ready (nameOf i)) ∗
+          aeResp ac.γg rp i T (prev + ents.length) ((raftAnn tc.rc.hk i).hb ∧ isHb prev ents lci) ss ∗ aeReq ac.γg rq snd T prev pt ents lci ss ∗
           tokF ac.γ (.leader (nameOf snd) (T : Int)) ∗ gprot.leaderIs ac.γg T snd ∗ aePrev ac.γg true i T prev ents lci)
         (fun v => iprop(⌜v.ann = none⌝ ∗ roleG γr i v.role ∗ tokSet ac.γ (viewToks i { v with flight := none }) ∗
           cellH ac.γ i (some γi) ∗ vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)) ∗
           tokF ac.γ (.fact (ackFactOf i snd T (prev + ents.length))) ∗
           tokF ac.γ (.cidx (nameOf i) (uint.nat c : Int)) ∗ tokF ac.γ (.reci (T : Int) (uint.nat c : Int)))) := by
       intro v
-      iintro ⟨%hann, Hrole, #Hvt, Hv, Hvf, Hcs, Hvq, Htk, #Hinv, #Hg, #Hy, #Hc, #Hrd, #Hhb, #Hresp, #Hrq, #Hlt, #Hli,
+      iintro ⟨%hann, Hrole, #Hvt, Hv, Hvf, Hcs, Hvq, Htk, #Hinv, #Hg, #Hy, #Hc, #Hrd, #Hresp, #Hrq, #Hlt, #Hli,
         #Hpv⟩
       iunfold vfH at Hvf
       iunfold vfQ at Hvq
@@ -1047,17 +1039,16 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
       · iframe Hinv Hv Hcs Hy
       simp only at hfz
       have hvT : v.dur.term = T := by rw [hfz.1]; exact hrtim.symm
-      -- the replier's ack (a heartbeat shape: the open `AeHbAckH`)
+      -- the replier's ack (helper hl, R7: raft's channel allows no unacknowledged success, `hhb`)
       ihave Hak : (|={⊤}=> gprot.ackIs ac.γg i T (prev + ents.length)) $$ []
       · ihave #Hrp' := Hresp
         iunfold aeResp at Hrp'
-        icases Hrp' with ⟨-, (%hf' | ⟨(%hhb | #Hak), -⟩), -⟩
+        icases Hrp' with ⟨-, (%hf' | ⟨(%hhb' | #Hak), -⟩), -⟩
         · rw [hs] at hf'; cases hf'
-        · obtain ⟨h1, h2, h3⟩ := hhb
-          subst h1 h2 h3
-          simp only [List.length_nil, Nat.add_zero]
-          iunfold AeHbAckH at Hhb
-          iapply Hhb $$ %snd %T %pt %γi %im Hy
+        · exfalso
+          have h1 : tc.rc.hk.net.hb := hhb'.1
+          rw [hhb] at h1
+          exact h1
         · imodintro; iexact Hak
       imod Hak with #Hak
       ihave #Hrq' := Hrq
@@ -1163,7 +1154,7 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
       iapply Hnt; ipureintro; simp
     iapply antV_reportLF ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ (fun v => { v with flight := none })
       (by show go!"rpc.reply" ≠ go!"boot"; decide) _ _ hC r hfit
-    iframe Hinv Hg Hrd Hcs Hvq Htk Hy Hc Hhb Hresp Hrq Hlt Hli Hpv
+    iframe Hinv Hg Hrd Hcs Hvq Htk Hy Hc Hresp Hrq Hlt Hli Hpv
     iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, Hcs, Hvq, #Hak, #Hci, #Hre⟩
     imod ant_endRep ac γa H.hlk i hi γi
       ((NetMsg.ae snd T prev pt ents lci, true, T, im) : NetMsg × Bool × Nat × Img)
@@ -1186,6 +1177,8 @@ theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
       ipureintro; exact ht1
     isplitr
     · simp only [antWa, antWaResp, respTok]; iexact Hak
+    isplitr
+    · iapply aeResp_hb_mono _ _ _ _ _ _ _ _ (fun (h : _ ∧ isHb prev ents lci) => ⟨trivial, h.2⟩); iexact Hresp
     isplitr
     · simp only [antWa]; iexact Hfl
     isplitr

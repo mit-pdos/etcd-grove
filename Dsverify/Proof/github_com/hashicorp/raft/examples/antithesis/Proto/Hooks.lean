@@ -109,6 +109,9 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     chan := chan
     tie := tie
     tieC := tieC
+    -- (#68 H2b, helper hl: R7) the tracer registers no heartbeat handler (`SetHeartbeatHandler` dropped): every
+    -- answer on raft's channel is `appendEntries`', which acknowledges
+    hb := False
     tn := fun j => iprop(∃ c, tokF γ (.fact (tnFact c j)))
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance

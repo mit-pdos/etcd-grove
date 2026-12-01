@@ -81,11 +81,12 @@ theorem emitStep_wand (sc : SinkCtx GF) (ev : Event) (r : Nat) (Q Q' : Nat → I
 facts and raft's `done` (R5), reported as `rpc.reply` (with the commit index read and its provenance), giving the
 wire's response annotation and ending the flight. (#68 H2b, helper hh: FC2) Before the read, the obligation names the
 read's lower bound `k` (`0`, or raft's `cidxLb`, from the success answer's bound through the client's commit tie), and
-the report gets `k ≤ c`. -/
+the report gets `k ≤ c`. (helper hl: R7) Raft's answer at its channel's heartbeat allowance, the wire's given back
+(the deployment's raft channel allows none: its answers acknowledge). -/
 def aeReplyResp (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
     (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (γi γo : SpscNames) : IProp GF :=
   iprop(∀ rp : github_com.hashicorp.raft.AppendEntriesResponse,
-      aeResp tc.γ rp tc.i T (prev + ents.length) (isHb prev ents lci) ss -∗
+      aeResp tc.γ rp tc.i T (prev + ents.length) ((raftAnn tc.rc.hk tc.i).hb ∧ isHb prev ents lci) ss -∗
       github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp tc.i T prev (isHb prev ents lci) -∗
       tc.rc.hk.net.done tc.i (.ae snd T prev pt ents lci) γi rp.Success' (uint.nat rp.Term') -∗
       (⌜rp.Success' = false⌝ ∨ ∃ g : GName, (raftAnn tc.rc.hk tc.i).tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) -∗
@@ -94,6 +95,7 @@ def aeReplyResp (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.h
       ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ⌜k ≤ uint.nat c⌝ -∗ ∀ r : Nat,
       emitStep tc.sc (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term') ∗
+          aeResp tc.γ rp tc.i T (prev + ents.length) ((wa tc.i).hb ∧ isHb prev ents lci) ss ∗
           github_com.hashicorp.raft.aeFail tc.γ (wa tc.i).ns rp tc.i T prev (isHb prev ents lci) ∗
           (⌜rp.Success' = false⌝ ∨ ∃ g : GName, (wa tc.i).tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) ∗
           (tc.flightR null ∗ tc.cellR none))))
@@ -258,7 +260,7 @@ theorem aeFlightStep (t : Loc) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rp
     iintro Hq %r
     ihave Hs := HK $$ %c Hc %hkc %r
     iapply emitStep_wand $$ Hs
-    iintro %r' ⟨HR, Hw, #Hwf, Hwc, HF⟩
+    iintro %r' ⟨HR, Hw, #Hwr, #Hwf, Hwc, HF⟩
     iframe HR HF
     iunfold rpcRespP
     iright
@@ -267,7 +269,7 @@ theorem aeFlightStep (t : Loc) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rp
     · ipureintro; exact ⟨he, hr⟩
     iunfold aeRespQ
     iexists rp
-    iframe Hq Hresp Hw Hwf Hwc
+    iframe Hq Hwr Hw Hwf Hwc
 
 theorem rx_rvReq_persistent γ rq c T li lt : Persistent (rvReq (GF := GF) γ rq c T li lt) := by
   unfold rvReq hdrOk; infer_instance
