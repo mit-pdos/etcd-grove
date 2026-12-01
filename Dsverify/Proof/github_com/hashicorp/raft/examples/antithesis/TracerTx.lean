@@ -97,7 +97,7 @@ theorem antWa_back (γ : AntNames) (j : SID) : ∀ m γc, ⊢ (antWa (GF := GF) 
 /-- The wire's response is raft's response annotation, for any hooks whose network part is the tracer's. -/
 theorem antWa_resp (γ : AntNames) (hk : RaftHooks GF) (req flight : SID → NetMsg → IProp GF)
     (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
-    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF} (hnet : hk.net = (tracerHooks γ req flight done chan tie).net)
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF} (hnet : hk.net = (tracerHooks γ req flight done chan tie tieC).net)
     (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     (∃ γc : SpscNames, (antWa γ j).resp m γc ok rt) ⊢ respAnn hk j m ok rt := by
   unfold respAnn
@@ -568,8 +568,8 @@ theorem ant_rvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
-    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hi : tc.i = i) :
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF}
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie tieC).net) (hi : tc.i = i) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
       □ ∀ (j : SID) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) (r : Nat),
         gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ ⌜rvOwn tc.i c T li lt⌝ -∗
@@ -622,8 +622,8 @@ theorem ant_rvReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
-    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hi : tc.i = i) :
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF}
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie tieC).net) (hi : tc.i = i) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ RvRetH ac i ⊢
       □ ∀ (j : SID) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) (rp : RequestVoteResponse),
         gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ ⌜rvOwn tc.i c T li lt⌝ -∗ rvResp tc.γ rp j c T -∗
@@ -806,8 +806,8 @@ theorem ant_rvLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
-    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hi : tc.i = i) :
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF}
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie tieC).net) (hi : tc.i = i) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
       rvLaw tc (antWa ac.γ) := by
   iintro #⟨Hinv, Hg, Hrd⟩
@@ -826,8 +826,8 @@ theorem ant_pvLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
-    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF}
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie tieC).net) (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢ pvLaw tc (antWa ac.γ) := by
   iintro #⟨Hinv, Hg, Hrd⟩
   ihave ⟨-, -, #Hf, -⟩ := ant_failLawsV ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd]

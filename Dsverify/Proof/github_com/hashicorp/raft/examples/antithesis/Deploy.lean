@@ -101,6 +101,8 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   name (`NetHooks.tie`) -/
   chan : SID → NetMsg → SpscNames → IProp GF
   tie : SID → GName → IProp GF
+  /-- (#68 H2b, helper he: FC2) the tie of raft's commit index ghost (`NetHooks.tieC`) -/
+  tieC : SID → GName → IProp GF
 
 /-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`. -/
 structure AntNm where
@@ -118,7 +120,7 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 election hooks `ch.elect`, and the image hooks of `ant_imgLaw` (`antAr`, `antCl`, under
 the report protocol's namespace). -/
 abbrev antHooks (γ : AntNames) (γa : SID → GName) (ch : LawCh GF) : RaftHooks GF :=
-  { tracerHooks γ ch.req ch.flight ch.done ch.chan ch.tie with
+  { tracerHooks γ ch.req ch.flight ch.done ch.chan ch.tie ch.tieC with
     elect := ch.elect
     img := { N := antN, ar := antAr γa, cl := antCl γa, wb := antWb γ, N_disj := by unfold antN; solve_ndisj } }
 
@@ -141,7 +143,7 @@ fa) its half of the FSM position at `0` (the other half is the traced FSM's, `sr
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
       monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 ∗
-      dghostVar (N.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH N.γ i none ∗ frH N.γ i -∗
+      dghostVar (N.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH N.γ i none ∗ frH N.γ i ∗ trX N.γ i -∗
     ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i none) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
       ch.elect.ready i)
 
@@ -304,11 +306,11 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
   iintro ⟨Hpkg, Hini⟩
   unfold antSrvPkg
-  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap, Htie, Hcel, Hfr⟩
+  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap, Htie, Hcel, Hfr, Htx⟩
   ihave ⟨Hap1, Hap2⟩ := (ghostVar_split_half (N.γ.app (sidOf (W64 (j : Int)))) 1 (0 : Nat)).1 $$ Hap
   unfold chInit
-  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1 Htie Hcel Hfr]
-  · iframe Hv Hs Ha Hbt Htie Hcel Hfr; unfold appH; iexact Hap1
+  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1 Htie Hcel Hfr Htx]
+  · iframe Hv Hs Ha Hbt Htie Hcel Hfr Htx; unfold appH; iexact Hap1
   ihave Hap2 : appH N.γ (sidOf (W64 (j : Int))) 0 $$ [Hap2]
   · unfold appH; iexact Hap2
   unfold srvPiece
