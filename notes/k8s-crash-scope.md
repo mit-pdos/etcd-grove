@@ -1,0 +1,211 @@
+# `k8s_safe` with crashes: scope (KC-1 for etcd-grove-03, 2026-12-01)
+
+Read-only scoping for the user's decision. No Lean, Go, spec or statement was changed. Base: `lean` @
+`31a46f6816`. Sources: `Spec/.../examples/k8s/dist/TopLevelRobustness.lean` (`k8s_robust_nocrash.spec`),
+`Spec/.../examples/etcd/dist/TopLevelRobustness.lean` (`etcd_robust.spec`, the crash statement), etcd-dist's
+`BootSkel.lean`, `notes/etcd-dist-d6.md`, `notes/etcd-dist-restart-axioms.md`, `notes/dist-crash-bridge.md`,
+`notes/k8s-dist-k12-scope.md` §1.2, `examples/k8s/dist/*.go`, `examples/lib/remote/remote.go`, issue #50 and its
+comments (to 2026-12-01), CLAUDE.md "Top-level results and trust".
+
+## 0. Summary
+
+- The crash statement is a small change. `etcd_robust.spec` already states members crashing (`Robust (servers d σs)
+  (clients d σc ++ nodeMachines d σn) …`). `k8s_safe` with crashes is `k8s_robust_nocrash.spec` with the members moved
+  to `Robust`'s crashing list. The premises stay the same. The Go driver needs no change: `TestDist` already crashes
+  members (`robust.CrashKill`, or `CrashMixed` with power losses where the device mapper is available).
+- The proof is gated on `etcd_safe`'s crash proof, which is not on `lean`. What is on `lean` is etcd-dist's reduction
+  `etcd_safe_of_boot : EtcdBootC → EtcdBootCBad → etcd_robust.spec` (`BootSkel.lean`), the crash bridge
+  `robust_of_dist_crash_adequacy_etcdNet` (`NetExtsCrash.lean`), and the idIssue crash interpretation (D4b,
+  `GooseLang/Ext/IdIssue/Impl.lean`'s `idIssueCrash`). Still missing: the member's crash boot (D6 T7/T8, after T2/T5/T6
+  and P2's `NewServer.wp_proofC`), and bootstrap's restart path (3ed02d4d's `etcd-safe-bootrestart/2026-11-29`).
+- Recommendation: option A, members crash and every k8s machine stays stable. Start its skeleton now: the statement,
+  a `k8s_safe_of_boot` over etcd's `EtcdBootC`, and a crash mode in the non-vacuity test. Close it when `etcd_safe`
+  lands. Do not use option C (an axiom for the member's crash boot) unless the user wants a Figure 4 row before
+  `etcd_safe` lands.
+
+## 1. The statement
+
+**Which machines crash.**
+
+| Machine | Program | Crashes? | Why |
+|---|---|---|---|
+| etcd members (`k ≥ 1`) | `serverProg d i` = etcd-dist's `examples/etcd/dist/server` | **yes** | the point of the theorem; exactly `etcd_robust`'s crashing list, with the same restart (same program, files from `etcdFsSem`'s crash relation: a power loss, or a kill followed by a sync) |
+| store orchestrator, compactor orchestrator | `orchProg d j` (`RunStore`, `RunCompactor`) | **no** | they hold the history and the compactor logs the checks read; a checker on a crashing machine loses its state, so the check would mean less (as in etcd_safe, kvraft) |
+| store API server machines | `nodeProg d n`, `StoreNode` (k8s `storage/etcd3` over a kube client) | A: no; B: yes | see options A/B |
+| compactor client machines (writer, API servers with a compactor) | `nodeProg d n`, `CompactorNode` | A: no; B: yes | see options A/B |
+
+**What the checker panics on.** The same checks as today: porcupine on `etcd3.SharedModel` (the store's history is
+linearizable), "compacted" on an operation at no old revision, and `compactor.CheckLog` (the compactor revision does
+not decrease and is not ahead of the cluster). Under member crashes these checks start testing durability: a
+committed write lost across a member restart makes the history non-linearizable (a later read misses it), and a lost
+compaction or revision makes `CheckLog`'s "ahead of the cluster" fire. No checker change is needed. The only Go
+change is to the tests: `TestNonVacuity` gets a member-crash mode (it runs `DIST_NV_FAULTS=net|none` today), so the
+non-vacuity evidence covers crashing runs. That is a test change, not a driver change ("The driver stays fixed").
+
+**Premises.** Exactly `k8s_robust_nocrash.spec`'s, which are `etcd_robust.spec`'s at `d.cluster`: `BootFacts`,
+`EtcdEnv`, `ServerStart`/`ClientStart`, `EtcdVerifyOff`, `GodebugFips140Off`, and the `Assumptions`/`log.NewModel`
+binders. The crash adds no premise. What it relies on lives in the semantics (`etcdFsSem`'s crash relation, its
+W1/P1 filters) and in idIssue's crash record. The idutil model's clock assumption, that the wall clock does not step
+back across a restart, comes into play once members restart. The header must say so, and it must drop today's
+sentence "no machine crashes here, so no restart's generator is in question".
+
+**Draft (sketch, not a file).** Option A. `members`/`others` split today's `machines` the way etcd-dist's
+`servers`/`clients ++ nodeMachines` do:
+
+```lean
+/-- **`k8s_safe`**: every deployment of an etcd cluster on machines that may crash and restart, and of the two
+Kubernetes workloads over it (orchestrators and client machines, which never crash), is robust: no thread of any
+machine is stuck or has an unrecovered panic. -/
+def k8s_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    [log.NewModel]
+    (d : Deployment)
+    (boot : List LogEntry) (Hbf : etcd_dist.BootFacts d.cluster boot)
+    (Henv : etcd_dist.EtcdEnv d.cluster)
+    (σs σo σn : List state) (g : GlobalState)
+    (Hσs : σs.length = d.cluster.members.length ∧
+      ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2)
+    (Hσo : σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ)
+    (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
+    (HEnv : EtcdVerifyOff) (Hfips : crypto.fips140.GodebugFips140Off),
+    Robust (members d σs) (others d σo σn) g
+      (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+
+-- with, beside it:
+def members (d : Deployment) (σs : List state) : List (Expr × state) :=
+  σs.mapIdx (fun i σ => (serverProg d i, σ))
+def others (d : Deployment) (σo σn : List state) : List (Expr × state) :=
+  σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))
+```
+
+`k8s_robust_nocrash.spec` then becomes a corollary (executions without a crash are among those with crashes),
+following no-twins. That needs a framework lemma `Robust c s → Robust [] (c ++ s)` if none exists; I found none named
+in `Robustness/`, and etcd-dist's docstring only asserts "`etcd_safe` implies it".
+
+**Conflicts with the new conventions (flagged).**
+1. *Statement file.* The new rule says the trusted definitions (`Deployment`, `serverProg`/`orchProg`/`nodeProg`,
+   `machines`, the counts) go in the `Spec/` statement file. k8s dist still keeps them in
+   `Proof/.../k8s/dist/TopLevelDefs.lean`, an older example awaiting conversion (#76). The crash statement is a new
+   statement, so it should either convert as it lands (move the defs into the `Spec/` file) or say why it waits. The
+   members' programs are etcd-dist's `serverProg`, so the cleanest move converts etcd-dist's defs too. This is
+   coupled to #76, not a blocker.
+2. *Assumptions are named axioms.* `BootFacts` and `EtcdEnv` are premises of the statement. The new rule says an
+   unproved assumption is a named axiom, never a premise. This is inherited from etcd-dist and applies equally to
+   `k8s_safe_nocrash` and `etcd_safe`. The crash statement should follow whatever etcd-dist does there, not diverge.
+   It is flagged, not solved here.
+3. *Option C* (an interim axiom for the member's crash boot) collides with #50's rule (interim axioms "at an external
+   interface only, never over the example's own checks"): the member program is the system under test. See §4.
+
+## 2. What it rests on
+
+Chain: k8s store/compactor → kube client/etcd client → etcd servers (raft, WAL, backend/bbolt, snapshot dir,
+bootstrap/restart) → extensions (net, fs, idIssue).
+
+| Layer | No-crash proof | Crash-safe proof | Owner / where |
+|---|---|---|---|
+| k8s machines (StoreNode, CompactorNode, orchestrators) | landed (`k8s_safe_nocrash`) | not needed under A: they never crash. Their proofs carry over if etcd's client-facing interface is unchanged by crashes (the main risk, §4) | k8s side |
+| etcd client (`EtcdClientDist`, remote) | landed | not needed under A (clients stable); members vanishing already looks like net faults | — |
+| member boot from empty disk | landed (`member_boot_dist`, `EtcdBootNC`) | — | — |
+| member crash boot `EtcdBootC` (D6 T8: the member's `CrashBootWpGT`) | — | **missing**: assembly T7 (`memberGen_crash_law_holds`) after T2, T5, T6 | etcd_safe lead (coordinator-E), #50 |
+| raft across a crash (T1 torn law, restart law, P3 lifetime law) | landed | T1 result on branches (§9b); raft crash cut laws landing via #66 tier 2 (T2 stage 3, 2026-12-01); P3 in progress (#50) | raft workers; #66, #22 |
+| server's crash-aware durability invariant (T2/P5) | — | in progress, sub-issue #51 (no movement visible since 11-24) | #51 |
+| `NewServer.wp_proofC` from a crash image (T4/P2) | — | in progress (#50 P2) | etcd_safe lead |
+| WAL after a crash (T5/P8), torn-Save fix (P6) | WAL crash proof landed in WalTester (`etcd_wal_safe`, W1 type bytes, today) | the server-side bridge (`srvFiles`, `walReadFacts`) in progress; #52 | #50 P6/P8 |
+| snapshot directory (T6/P7) | — | `SnapDirCrash.lean` on lean; law proof in #53 | #53 |
+| backend/bbolt close and crash (C-I1 fix (a)) | — | design fixed (crash-mode `DB.Close` atomic update, one-line fork `fdatasync`); see `etcd-dist-restart-axioms.md` §1 | bbolt-crash |
+| bootstrap's restart path (`openWALFromSnapshot`, `bootstrapRaftFromWAL`, the `Metadata` codec) | — | in progress: `etcd-safe-bootrestart/2026-11-29` (3ed02d4d), S2/S3 proved, metacodec fork `d60ae0595` pushed 11-30 | 3ed02d4d, #34 |
+| crash bridge, mixed crashing/stable over `[idIssue, fs, net, reflect]` | — | **landed** (`robust_of_dist_crash_adequacy_etcdNet`, `etcd_safe_of_boot`) | — |
+| idIssue crash interpretation (D4b) | — | **landed** (`idIssueCrash`) | — |
+
+Note: k8s dist's bundle includes `reflectExt`, and etcd-dist's crash bridge is stated over `etcdNetExts`. k8s's
+proof already reuses that bundle, so the crash bridge applies, but this should be checked when the skeleton is
+written.
+
+**The collection on day one** (`etc/tcb-collections/k8s-dist.txt`, or a new `k8s-dist-crash.txt`):
+- Under option A, "day one" is when `etcd_safe` closes. The collection is then today's `k8s-dist` baseline (179
+  axioms, 0 sorry, 63 opaques; 34 axioms beyond `etcd-dist`'s 145) plus whatever `etcd_safe`'s crash collection holds.
+  As planned that adds D3's interim restart axioms (`serve_dist`, `GracefulStop_dist`, `NewServer.specC_dist`,
+  `Serve_distR`: `etcd-dist-restart-axioms.md` §1-2), the pbutil `Metadata` pattern axioms if route 1 was taken, and
+  no `sorry`.
+- Under option A's skeleton before that, the k8s crash theorem is a reduction with hypotheses `EtcdBootC`/`K8sBootCBad`,
+  like `BootSkel`: no axiom and no `sorry`, and no top-level root yet.
+- Under option C, day one is now: today's 179 plus one big interim axiom (the member's crash boot), with no `sorry`.
+
+## 3. Dependencies and order
+
+Must land first (critical path, none of it ours): `etcd_safe`'s `EtcdBootC`. Its pieces are T2/P5, T5/P8, T6/P7,
+P2/T4, the bootstrap restart path, then T7 and T8. #50 tracks them. The issue's rules require each trusted change to
+get an axiom-skill review, and Upamanyu gets one packet once `etcd_safe` has no `sorry`.
+
+Can start now, in parallel and without touching the critical path:
+1. **The statement.** Draft `k8s_robust.spec` (above) for the user's review. Decide whether it converts to the
+   statement-file convention (§1 conflict 1).
+2. **The non-vacuity test with crashes.** Add a member-crash mode to `TestNonVacuity` (counts per check under kills
+   and power losses), and record a `TestDist` crash run. Go test only.
+3. **The k8s skeleton.** Add `k8s_safe_of_boot : EtcdBootC' → K8sBootCBad → k8s_robust.spec`, the crash analogue of
+   k8s dist's `Start.lean`/`BootLinked`. The members' shares go into the crash bridge's per-generation `Pc`; the
+   orchestrators and client machines keep today's stable boots. Also add the malformed-deployment case, the crash
+   analogue of `BootBad` (P10 for etcd). This shows early whether the k8s side really reuses etcd's member crash boot
+   unchanged, the risk below.
+4. **Checking the interface.** List what `k8s_safe_nocrash`'s client machines take from the members' side: the S2
+   member shares, the client-address view, and the shared history ghost state that `EtcdClientDist` reads. Then
+   check with the etcd_safe lead that `EtcdBootC` provides the same view across generations.
+
+## 4. Options
+
+**(A) Members crash; every k8s machine is stable.** *(recommended)*
+- *Meaning:* Kubernetes' storage layer and compactor stay linearizable and monotone while etcd members crash and
+  restart, with power losses and kills followed by a sync. It is `etcd_safe`'s guarantee seen through a real client
+  stack, the k8s analogue of `etcd_safe`, and it matches what `TestDist` already runs.
+- *Effort:* about 1-1.5 sessions now (statement, non-vacuity crash mode, skeleton, interface check). After
+  `etcd_safe` lands, about 1.5-3 sessions of assembly (start split, crash-boot `Pc` from etcd's member generation,
+  BootBad crash form, link, collection, gates).
+- *Risk:* medium, concentrated in one question. Does `etcd_safe`'s proof present the clients the same invariant
+  (history, watch and compaction revisions) as the no-crash proof? If its client-facing view changes, for example
+  with per-generation facts or what a restarted member's watch may serve, then the k8s side's etcd-client and store
+  proofs need rework, possibly several sessions. Members vanishing mid-call is otherwise covered: remote and the
+  etcd client already treat it as a net fault, since a write gets one attempt and an unknown outcome.
+- *Blocked on:* `etcd_safe` (coordinator-E's lead, 3ed02d4d's bootstrap restart, #51/#52/#53).
+
+**(B) Every machine but the orchestrators crashes (members, store API servers, compactor machines).**
+- *Meaning:* A, plus Kubernetes' API servers (store and compactor) crashing and restarting, which is the
+  multi-apiserver restart story the k8s compactor's `compact_rev_key` CAS is designed for. It is stronger, but
+  `CheckLog` checks one process's log, so an apiserver's restart adds little that the checks see. The extra content
+  is mostly "no panic or stuck thread in a restarted apiserver and its clients".
+- *Effort:* A plus about 4-8 sessions. Each client machine needs a `CrashBootWp`. The bigger work is the
+  linearization argument: a write that etcd applied but whose API server thread was lost in a crash must be resolved
+  by an invariant, not by the thread finishing as it does under net cuts today (`PendD`/`SharedPend`). The Go test
+  must also crash those machines (`robust`'s restartables group), and the driver must be checked under a node
+  restart: `remote.Serve` retries `Listen`, but a restarted `CompactorNode` starts a fresh log mid-round.
+- *Risk:* high. The proof is restructured on the k8s side, and the driver may have to change, which the rule
+  allows only if it fails to exercise the API.
+- *Blocked on:* the same as A. The k8s-side crash work could start now over a stable etcd, but it would mean
+  reworking proofs that are landed and green.
+
+**(C) Staged: A's statement over an interim named axiom for the member's crash boot, discharged when `etcd_safe`
+lands.**
+- *Meaning:* the same statement as A, but the `#print axioms` list contains the axiom `member_crash_boot` (that is,
+  `EtcdBootC` assumed), which is essentially "etcd is crash-safe". Until it is discharged it buys only the k8s-side
+  composition.
+- *Effort:* A's skeleton plus about 1 session (the axiom's statement, an axiom-skill review, link, collection). The
+  discharge is free once `etcd_safe` lands.
+- *Risk:* the axiom is a whole program's crash-boot Iris statement, so a wrong ghost interface could be unsound or
+  vacuous, and it needs a serious review. It also conflicts with #50's rule (interim axioms at external interfaces
+  only), and it would put a large assumption into a Figure 4 row.
+- *Blocked on:* nothing.
+
+**Recommendation: A**, with its skeleton now (items 1-4 of §3), so that the interface risk shows up before
+`etcd_safe` closes. Then assemble when `EtcdBootC` lands. Keep B as a later strengthening if the user wants
+apiserver restarts covered. Use C only if a reportable row is needed before `etcd_safe`, and only with an explicit
+waiver of #50's rule.
+
+## 5. Questions for the user (theorem meaning)
+
+1. **Which machines crash?** Only etcd members (A), or also Kubernetes' API server and compactor machines (B)? The
+   orchestrators never crash in either, because they hold the checks' state.
+2. **An interim theorem?** Before `etcd_safe` lands, do you want `k8s_safe` stated and proved over a named axiom
+   that assumes the member's crash boot (C), or should it wait for `etcd_safe` and carry no such axiom (A)?
+3. **The no-crash theorem.** Once `k8s_safe` (with crashes) holds, should `k8s_safe_nocrash` become a corollary and
+   leave Figure 4 (`verify.tex:122` then reports the crash theorem), or stay its own row?
