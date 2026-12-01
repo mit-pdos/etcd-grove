@@ -102,31 +102,53 @@ instance stWriteLaw_persistent (tc : TracerCtx GF) (b0 : w64) (Ws Wb Ar Cl : Sta
 /-- **A log store append's report** (the caller's step): with raft's window for a non-empty `StoreLogs` of
 `es` at `first..`, the report `log.store` (`evLogStore(first, entriesOf(logs))`), as `stWriteLaw` (its sync
 always made: every append waits for `Attach`). -/
-def logWriteLaw (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
+def logWriteLaw (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) : IProp GF :=
   iprop(□ ∀ (first : Nat) (es : RLog), ⌜es ≠ []⌝ -∗ Wl (.store first es) -∗ ∃ P : IProp GF,
     syncArgPre tc false P ∗ (P -∗ ∀ r : Nat,
     emitStep tc.sc (evLogStoreV (W64 (first : Int)) (entsOf es)) r
-      (fun r' => iprop(Wl (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r')))))
+      (fun r' => iprop(Wi (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r')))))
 
-instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) :
-    Persistent (logWriteLaw (GF := GF) tc Wl Ar Cl) := by
+instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) :
+    Persistent (logWriteLaw (GF := GF) tc Wl Wi Ar Cl) := by
   unfold logWriteLaw; infer_instance
 
 /-- **A log store delete's report** (the caller's step): with raft's window for a `DeleteRange(mn, mx)`, the
 report `log.delete` (`delEvV`) of the store's `FirstIndex()` read `first` and, with `FCommit`, of a commit
 index `c` raft's `CommitIndex()` returned (its provenance), as `stWriteLaw` (its sync first, made unless the
 write is `NewRaft`'s own, `pre`). -/
-def logDelLaw (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
+def logDelLaw (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) : IProp GF :=
   iprop(□ ∀ (main pre : Bool) (mn mx : w64), Wl (.del main (uint.nat mn) (uint.nat mx)) -∗ ∃ P : IProp GF,
     syncArgPre tc pre P ∗ (P -∗ ∀ (first : w64) (c : Option w64) (r : Nat),
     (∀ c0 : w64, ⌜c = some c0⌝ -∗ github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i (uint.nat c0)) -∗
     emitStep tc.sc (delEvV mn mx first c) r
-      (fun r' => iprop(Wl (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
+      (fun r' => iprop(Wi (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
         (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r')))))
 
-instance logDelLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) :
-    Persistent (logDelLaw (GF := GF) tc Wl Ar Cl) := by
+instance logDelLaw_persistent (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) :
+    Persistent (logDelLaw (GF := GF) tc Wl Wi Ar Cl) := by
   unfold logDelLaw; infer_instance
+
+/-- (helper fw, fv's (A)) **A write's commit law**: the wrapper hands the inner store the window `Wi op` the
+report's law gave back (the deployment's receipt), and holds the law's armed token `Aw op`; at the inner store's
+commit (the opening of its atomic update, mask `⊤ ∖ storeN`) it swaps them for raft's window `Wl op` and raft's
+armed token `Ar op`, and once raft's update has committed, raft's made token `Cl op` for the law's `Cw op`. -/
+def commitLaw {α : Type} (Wi Wl Aw Ar Cl Cw : α → IProp GF) : IProp GF :=
+  iprop(□ ∀ op : α, Wi op ∗ Aw op ={⊤ \ ↑github_com.hashicorp.raft.storeN}=∗
+    Wl op ∗ Ar op ∗ (Cl op ={⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cw op))
+
+instance commitLaw_persistent {α : Type} (Wi Wl Aw Ar Cl Cw : α → IProp GF) :
+    Persistent (commitLaw (GF := GF) Wi Wl Aw Ar Cl Cw) := by
+  unfold commitLaw; infer_instance
+
+/-- The commit law that swaps nothing (the inner store lent raft's own window). -/
+theorem commitLaw_id {α : Type} (W A C : α → IProp GF) : ⊢ commitLaw (GF := GF) W W A A C C := by
+  iunfold commitLaw
+  iintro !> %op ⟨HW, HA⟩
+  imodintro
+  iframe HW HA
+  iintro HC
+  imodintro
+  iexact HC
 
 /-- **A `*tracedStable`** over the store `x` (`isStableStore`), reporting through the tracer of `tc` (its
 `bootTerm` read-only, as `Boot` left it), with the caller's laws. -/
@@ -136,8 +158,9 @@ def isTStable (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"inner"] ↦□ GoInterface.ok x ∗
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"t"] ↦□ t ∗
     isTracer t tc γa ∗
-    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"bootTerm"] ↦□ b0 ∗
-    isStableStore x own Wb ∗ syncLaw tc ∗ stWriteLaw tc b0 Ws Wb Ar Cl)
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"bootTerm"] ↦□ b0 ∗ syncLaw tc ∗
+    ∃ Wi Aw Cw : StableOp → IProp GF, isStableStore x own Wi ∗ stWriteLaw tc b0 Ws Wi Aw Cw ∗
+      commitLaw Wi Wb Aw Ar Cl Cw)
 
 instance isTStable_persistent s tc x own Ws Wb Ar Cl : Persistent (isTStable (GF := GF) s tc x own Ws Wb Ar Cl) := by
   unfold isTStable; infer_instance
@@ -149,7 +172,8 @@ def isTLogs (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : LogAbs → 
   iprop(∃ (t : Loc) (γa : ChanNames),
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs, go!"inner"] ↦□ GoInterface.ok x ∗
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs, go!"t"] ↦□ t ∗
-    isTracer t tc γa ∗ isLogStore x own Wl ∗ syncLaw tc ∗ logWriteLaw tc Wl Ar Cl ∗ logDelLaw tc Wl Ar Cl)
+    isTracer t tc γa ∗ syncLaw tc ∗ ∃ Wi Aw Cw : LogOp → IProp GF, isLogStore x own Wi ∗
+      logWriteLaw tc Wl Wi Aw Cw ∗ logDelLaw tc Wl Wi Aw Cw ∗ commitLaw Wi Wl Aw Ar Cl Cw)
 
 instance isTLogs_persistent s tc x own Wl Ar Cl : Persistent (isTLogs (GF := GF) s tc x own Wl Ar Cl) := by
   unfold isTLogs; infer_instance
@@ -210,6 +234,62 @@ theorem ncau_arm_del (own : LogAbs → IProp GF) (mn mx : Nat) (Ar Cl Ψ : IProp
   iintro %hi' Ho'
   iapply Hc $$ %hi' [Ho' HAr]
   iframe
+
+/-- (helper fw) **A write's atomic update through the commit law**: from the inner store's window `Wi` and the
+law's armed token `Aw`, raft's update (lent raft's window `Wl`, committing with raft's armed token `Ar` to raft's
+made token `Cl`) becomes the inner store's update committing to the law's made token `Cw`. -/
+theorem ncau_commit {α : Type} (own : α → IProp GF) (f : α → α) (Wi Wl Aw Ar Cl Cw Ψ : IProp GF) :
+    (Wi ∗ Aw ={⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Wl ∗ Ar ∗
+        (Cl ={⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cw)) ⊢ Wi -∗ Aw -∗
+      (Wl -∗ |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (own (f A) ∗ Ar ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cl ∗ Ψ)) -∗
+      |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (own (f A) ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cw ∗ Ψ) := by
+  iintro Hc HWi HAw HK
+  iapply ncfupd_fupd_l
+  imod Hc $$ [HWi HAw] with ⟨HWl, HAr, HCl⟩
+  · iframe HWi HAw
+  imodintro
+  iapply ncfupd_wand
+  isplitl [HK HWl]; · iapply HK $$ HWl
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hk⟩
+  iexists A
+  iframe Ho
+  iintro Ho'
+  imod Hk $$ [Ho' HAr] with ⟨HCl', HΨ⟩
+  · iframe Ho' HAr
+  imod HCl $$ HCl' with HCw
+  imodintro
+  iframe HCw HΨ
+
+/-- `ncau_commit` for `DeleteRange`, whose commit picks the new `LastIndex`. -/
+theorem ncau_commit_del (own : LogAbs → IProp GF) (mn mx : Nat) (Wi Wl Aw Ar Cl Cw Ψ : IProp GF) :
+    (Wi ∗ Aw ={⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Wl ∗ Ar ∗
+        (Cl ={⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cw)) ⊢ Wi -∗ Aw -∗
+      (Wl -∗ |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (∀ hi' : w64, own (A.delete mn mx hi') ∗ Ar ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cl ∗ Ψ)) -∗
+      |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (∀ hi' : w64, own (A.delete mn mx hi') ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cw ∗ Ψ) := by
+  iintro Hc HWi HAw HK
+  iapply ncfupd_fupd_l
+  imod Hc $$ [HWi HAw] with ⟨HWl, HAr, HCl⟩
+  · iframe HWi HAw
+  imodintro
+  iapply ncfupd_wand
+  isplitl [HK HWl]; · iapply HK $$ HWl
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hk⟩
+  iexists A
+  iframe Ho
+  iintro %hi' Ho'
+  imod Hk $$ %hi' [Ho' HAr] with ⟨HCl', HΨ⟩
+  · iframe Ho' HAr
+  imod HCl $$ HCl' with HCw
+  imodintro
+  iframe HCw HΨ
 
 end defs
 

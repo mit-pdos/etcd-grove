@@ -1620,7 +1620,7 @@ theorem ant_stWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
 
 /-- The log store's append law at the windows left, used at one of them, given back at raft's. -/
 theorem ant_logRest (ac : AntCtx GF) (tc : TracerCtx GF) (i : SID) (first : Nat) (es : RLog) (hes : es ≠ []) :
-    logWriteLaw tc (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
+    logWriteLaw tc (logWinRest ac.γg tc.rc i) (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ∗ logWinRest ac.γg tc.rc i (.store first es) ⊢
       ∃ P : IProp GF, syncArgPre tc false P ∗
         (P -∗ wrStep tc (evLogStoreV (W64 (first : Int)) (HraftTrace.entsOf es))
@@ -1644,14 +1644,14 @@ run's configuration is fixed); a delete's window is no append's. -/
 theorem ant_logWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) :
     slCtx ac γr γo γd tc i ∗
-      logWriteLaw tc (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
+      logWriteLaw tc (logWinRest ac.γg tc.rc i) (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ⊢
-      logWriteLaw tc (logWin ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
+      logWriteLaw tc (logWin ac.γg tc.rc i) (logWin ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) := by
   iintro ⟨#Hctx, #Hrest⟩
   unfold logWriteLaw
   iintro !> %first %es %hes HW
-  suffices h : slCtx ac γr γo γd tc i ∗ logWriteLaw tc (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
+  suffices h : slCtx ac γr γo γd tc i ∗ logWriteLaw tc (logWinRest ac.γg tc.rc i) (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ∗ logWin ac.γg tc.rc i (.store first es) ⊢
       ∃ P : IProp GF, syncArgPre tc false P ∗
         (P -∗ wrStep tc (evLogStoreV (W64 (first : Int)) (HraftTrace.entsOf es))

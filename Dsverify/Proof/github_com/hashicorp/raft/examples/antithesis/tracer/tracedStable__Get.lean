@@ -37,7 +37,7 @@ theorem tracedStable.Get.wp_proof : tracedStable.Get.spec (GF := GF) := by
   intro s tc x own Ws Wb Ar Cl key kb tid
   wp_start as ⟨#Hts, #Hk, Htok⟩
   iunfold isTStable at Hts
-  icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hst, #Hsync, #Hlaw⟩
+  icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hsync, %Wi, %Aw, %Cw, #Hst, #Hlaw, #Hcm⟩
   iunfold isStableStore at Hst
   icases Hst with ⟨-, -, #HGet, -⟩
   wp_auto

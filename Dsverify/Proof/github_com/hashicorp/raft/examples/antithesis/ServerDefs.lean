@@ -142,9 +142,9 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
       applyLaw (tcOf T j rc) (appH T.ac.γ (sidOf j)) ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
       stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       □ rc.hk.net.tie (sidOf j) rc.dur.pw)
 

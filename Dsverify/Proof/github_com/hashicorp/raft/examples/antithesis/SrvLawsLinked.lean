@@ -163,10 +163,12 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
   logWrite : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     logWriteLaw (tcOf (antTc K D N h γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc)
       (logWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
+      (logWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
       (fun op => rc.hk.img.ar (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
       (fun op => rc.hk.img.cl (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
   logDel : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     logDelLaw (tcOf (antTc K D N h γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc)
+      (logWin N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
       (logWin N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
       (fun op => rc.hk.img.ar (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
       (fun op => rc.hk.img.cl (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)

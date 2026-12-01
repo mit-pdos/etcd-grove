@@ -37,7 +37,7 @@ theorem tracedLogs.LastIndex.wp_proof : tracedLogs.LastIndex.spec (GF := GF) := 
   intro s tc x own Wl Ar Cl tid
   wp_start as ⟨#Hts, Htok⟩
   iunfold isTLogs at Hts
-  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hlog, #Hsync, #Hlaw⟩
+  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hsync, %Wi, %Aw, %Cw, #Hlog, #Hlaw⟩
   iunfold isLogStore at Hlog
   icases Hlog with ⟨#HLast, -⟩
   wp_auto

@@ -584,9 +584,10 @@ theorem server.wp_proof
   ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
     wp_DeleteRange γs1 logs (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
     $$ Hlogs
+  ihave #Hcml := HraftTrace.commitLaw_id (GF := GF) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
   wp_apply (wp_TLogs tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa ⟨_, #logs⟩
-      (inmemLogs γs1) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
-      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
+      (inmemLogs γs1) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
+      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
     as %lg #Hlg
   · iframe #
   ihave #HLH := tracer.tl_isLogStoreH wp_tlLastIndex wp_tlFirstIndex wp_tlGetLog wp_tlStoreLogs wp_tlStoreLog
@@ -604,10 +605,11 @@ theorem server.wp_proof
   iintro #Hbt
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) $$ Hstb
+  ihave #Hcms := HraftTrace.commitLaw_id (GF := GF) (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
   wp_apply (wp_TStable tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa _ ⟨_, #stb⟩
       (kvView γs2) (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
-      (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
-      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
+      (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
+      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
     as %sb #Hsb
   · iframe #
   ihave #HSH := tracer.tst_isStableStoreH wp_tsGetUint64 wp_tsSetUint64 wp_tsGet wp_tsSet sb
