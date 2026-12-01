@@ -1,5 +1,5 @@
 /-
-The package fact of `github_com.tangledbytes.go_vsr.pkg.ipv4port` (the vr kit, notes/dsv-vr.md): `True` for now (the fact a proof needs
+The package fact of `github_com.tangledbytes.go_vsr.pkg.ipv4port` (vr, notes/dsv-vr.md): `True` for now (the fact a proof needs
 is added with that proof).
 -/
 module

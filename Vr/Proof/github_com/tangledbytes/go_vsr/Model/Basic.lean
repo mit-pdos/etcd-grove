@@ -38,7 +38,7 @@ namespace VsrModel
 
 open Perennial
 
-/-- Inputs of the key-value map (the kit's `In`: a get of `k`, or a put of `v` at `k`; the
+/-- Inputs of the key-value map (the driver's `In`: a get of `k`, or a put of `v` at `k`; the
 lab's `Harness.Model.KvInput`). -/
 inductive KvInput (K V : Type) where
   | get (k : K)
@@ -187,7 +187,7 @@ theorem handle_encOp (m : Store) (i : KvInput GoString GoString)
 
 /-! ## Well-formed inputs and plain strings -/
 
-/-- A plain string: what the kit's JSON codec writes as it is, in quotes (`jsoncodec.AppendString`:
+/-- A plain string: what the driver's JSON codec writes as it is, in quotes (`jsoncodec.AppendString`:
 every byte in `0x20..0x7e` other than `"`, `\`, `<`, `>`, `&`); the codec panics on any other
 string (SF3). A space is plain (an operation `"SET k v"` is); keys and values have none
 (`InputOk`). -/

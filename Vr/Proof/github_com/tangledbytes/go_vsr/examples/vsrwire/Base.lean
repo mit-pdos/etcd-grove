@@ -1,5 +1,5 @@
 /-
-The package fact of `github_com.tangledbytes.go_vsr.examples.vsrwire` (the vr kit, notes/dsv-vr.md): the hook set for good to `decodeFrame` (`events.frameDecoderSet`,
+The package fact of `github_com.tangledbytes.go_vsr.examples.vsrwire` (vr, notes/dsv-vr.md): the hook set for good to `decodeFrame` (`events.frameDecoderSet`,
 `pkg/events/Base.lean`; the lab's `frameDecoderSet`): what its `init` does.
 -/
 module
@@ -35,7 +35,7 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.tan
 /-- **Hypothesis of the initializer** (the class the generated `Init.lean` of `vsrwire` and of
 every package above it take as an instance, `etc/dsv/vr.py`'s `INIT_CLASS_HYPS`): `init()`'s call
 `events.SetFrameDecoder(decodeFrame)` sets the hook for good (`events.SetFrameDecoder.spec`, D11).
-It is the kit's proof (`pkg/events/SetFrameDecoder.lean`, `wp_SetFrameDecoder`, its instance), so
+It is the driver's proof (`pkg/events/SetFrameDecoder.lean`, `wp_SetFrameDecoder`, its instance), so
 that the initializers name only its statement (a challenge gives them without the proof, #47). -/
 class SetFrameDecoderHyp : Prop where
   wp : {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.events }}

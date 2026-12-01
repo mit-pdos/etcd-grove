@@ -3,8 +3,8 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/events/FromDecoder.lea
 915f964; notes/dsv-vr.md): over any `GF`, on the net extension; the hook's lock is the hub's
 `hookLockInvFull`. What changed: `Unmarshal` is the main tree's `encoding.json.Unmarshal.spec`
 (proved, #24 J2/J3: by the dispatch `unmarshalVia`, here each payload type's own
-`JSONModelUnmarshal`, `events.payload_via`) and the kit's JSON facts `vsrnet.codecOk`
-(`Spec/json.lean`; the lab's theorem `codec_ok`), at the kit's contract `vsrnet.jsonCodec`; the frame decoder's own codec is the spec's (any instance `C`). It proves the
+`JSONModelUnmarshal`, `events.payload_via`) and the driver's JSON facts `vsrnet.codecOk`
+(`Spec/json.lean`; the lab's theorem `codec_ok`), at the driver's contract `vsrnet.jsonCodec`; the frame decoder's own codec is the spec's (any instance `C`). It proves the
 hub's `events.Event.FromDecoder.spec` directly (the lab's `wp_FromDecoder'` and its wrapper in
 `Results.lean` in one).
 -/
@@ -47,7 +47,7 @@ variable [encoding.json.Assumptions] [C : models_lab.jsoncodec.JsonCodec GF]
 set_option goose.wp.extras true
 
 /-- `Unmarshal` into a message's zero payload: the payload type's own `JSONModelUnmarshal` (#24
-J3), from the kit's facts. -/
+J3), from the driver's facts. -/
 theorem events.payload_via (F : List w8 → Bool → w64 × w64) (m : Msg) (p : Loc) :
     encoding.json.kitCodecOk (GF := GF) F ⊢
       encoding.json.unmarshalVia C F

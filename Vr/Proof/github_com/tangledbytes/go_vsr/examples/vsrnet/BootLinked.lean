@@ -1,5 +1,5 @@
 /-
-**The vr kit's boot: encoding/json's first initialization on a machine, proved** (notes/dsv-vr.md,
+**vr's boot: encoding/json's first initialization on a machine, proved** (notes/dsv-vr.md,
 "Round 7", the boot). A linking module: it composes the
 initializers' proofs.
 
@@ -11,7 +11,7 @@ machine is there. It allocates the registry (`codec`, nil; `codecMu`, an unlocke
 initializes `io` and `sync`; its first run hands the machine encoding/json's fresh registry
 (`codecFresh`: `codecMu`'s mutex over `codecInv`, `codec`'s other half at nil), which `network`'s,
 `replica`'s, `vsrnet`'s and every command's first runs pass on (`BootCmdsLinked.lean`), and which
-the kit's `RegisterJSON()` takes (`KitLib.lean`). The packages of that path (`ownedPkgs`,
+the driver's `RegisterJSON()` takes (`KitLib.lean`). The packages of that path (`ownedPkgs`,
 `BootTable.lean`) are initialized here for the first time, from a table (`gOff S G`) in which they
 are not initialized yet; the others by their generated `wp_initialize'`, before the path's call
 at `gOff S G` (their closures avoid the path) and after it at `G`.
@@ -235,6 +235,8 @@ theorem boot_vsrnet [HasExt reflectExt] :
   wp_apply encoding.json.wp_initialize' _ (wf_encoding_json hk) $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply models_lab.jsoncodec.wp_initialize' _ (wf_models_lab_jsoncodec hk)
     $$ Hown as ⟨Hown, #Hd1⟩
+  wp_apply pkg.ipv4port.wp_initialize' _ (wf_github_com_tangledbytes_go_vsr_pkg_ipv4port hk)
+    $$ Hown as ⟨Hown, #Hd0⟩
   try wp_auto
   iframe Hown HR
   isplitr

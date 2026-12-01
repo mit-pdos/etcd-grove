@@ -1,5 +1,5 @@
 /-
-The vr kit's orchestrator (`kit.go`'s `Orch`, notes/dsv-vr.md): `Configure(CfgAddrs(), choose())`
+vr's orchestrator (`vsrnet.go`'s `Orch`, notes/dsv-vr.md): `Configure(CfgAddrs(), choose())`
 (the orchestrator fixes the number of replicas of its chosen configuration with its size token,
 `conf_size`, before it sends it), then `remote.Check(Model(), ClientAddrs(), Codec(), Gen, Ops,
 attempt())` against the far side's store `kvR γ.gn` and the map's porcupine model `kvS`. Ported

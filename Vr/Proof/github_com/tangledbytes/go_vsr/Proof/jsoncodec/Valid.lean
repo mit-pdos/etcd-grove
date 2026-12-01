@@ -4,7 +4,7 @@ notes/dsv-vr.md): `jsonValid` is `models_lab.jsoncodec.jsonValid` (its whitespac
 lab's `isSpaceB`: `encoding.json.isSpaceB_spaceB`).
 -/
 /-
-Validity (`models_lab.jsoncodec.jsonValid`) of the kit's encodings by the Lean scanner.
+Validity (`models_lab.jsoncodec.jsonValid`) of the driver's encodings by the Lean scanner.
 -/
 module
 

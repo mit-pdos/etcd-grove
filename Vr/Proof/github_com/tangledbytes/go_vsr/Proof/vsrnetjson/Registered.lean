@@ -1,6 +1,6 @@
 /-
 **`vsrnet.registeredCodecOk`, proved** (it was a premise of vr's statement, a field of `JsonHyps`
-until round 8): the kit's registered codec meets `codecPart vsrnet.jsonCodec`, its `Marshal`
+until round 8): the driver's registered codec meets `codecPart vsrnet.jsonCodec`, its `Marshal`
 (`RegMarshal.lean`) and its `Unmarshal` (`RegUnmarshal.lean`), from the specs of `jsoncodec`'s
 helpers (`Net/Spec/models_lab/jsoncodec/`); `examples/vsrnet/Link.lean` passes their proofs
 (`Net/Proof/models_lab/Results.lean`).

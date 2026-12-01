@@ -300,7 +300,7 @@ theorem vsrnet.wp_jdec_Frame (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     iframe
 
 include wp_SkipSpace wp_ValueEnd wp_At wp_Empty wp_Member wp_Next wp_Uint wp_Valid in
-/-- **`TypeCodecs.frame`, proved**: `(*vsrwire.Frame).JSONModelUnmarshal` meets the kit's contract
+/-- **`TypeCodecs.frame`, proved**: `(*vsrwire.Frame).JSONModelUnmarshal` meets the driver's contract
 (`decP`'s frame case: whitespace and a line's value `encEvent m` into a `Frame` with nil `Data`;
 the other cases are at other pointer types). -/
 theorem vsrnet.frameUnmarshalOk (l : Loc) :

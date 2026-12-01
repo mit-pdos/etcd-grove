@@ -881,7 +881,7 @@ theorem vsrnet.wp_jenc_Event (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : Go
   iframe
 
 
-/-- **`TypeMethods.event`, proved**: `(*events.Event).JSONModelMarshalPtr` meets the kit's contract
+/-- **`TypeMethods.event`, proved**: `(*events.Event).JSONModelMarshalPtr` meets the driver's contract
 (`encP`'s event case: an event of a message with plain strings is written as `encEvent m`; the
 `[]Log` case is at another type). -/
 theorem vsrnet.eventMarshalOk (H : vsrnet.EncSpecs (GF := GF) (hG := hG))

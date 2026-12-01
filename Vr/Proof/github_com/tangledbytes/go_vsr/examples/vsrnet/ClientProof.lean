@@ -1,5 +1,5 @@
 /-
-Client machine `c`'s program (`kit.go`'s `Client`, notes/dsv-vr.md): `mkClient(Addrs(),
+Client machine `c`'s program (`vsrnet.go`'s `Client`, notes/dsv-vr.md): `mkClient(Addrs(),
 waitConf(CfgAddrs(), 1 + c), c)`, then `remote.ServeClient(c, ClientAddrs()[c], newClient, Op,
 Codec(), attempt())` with `newClient` returning the system made before.
 

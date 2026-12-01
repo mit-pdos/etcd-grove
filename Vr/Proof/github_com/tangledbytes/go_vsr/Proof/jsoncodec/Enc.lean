@@ -3,8 +3,8 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/jsoncodec/Enc.lean (la
 notes/dsv-vr.md).
 -/
 /-
-The kit's JSON encodings, pure: a small JSON syntax tree `JV` (numbers, strings, objects,
-arrays: what the kit's codec writes for go-vsr's types), its compact serialization `ser`
+The driver's JSON encodings, pure: a small JSON syntax tree `JV` (numbers, strings, objects,
+arrays: what the driver's codec writes for go-vsr's types), its compact serialization `ser`
 (the generated encoders' bytes), and the trees of the events, payloads and logs
 (`evJV`, `payJV`, `logsJV`). `VsrWire.encEvent`, `events.encPayload` and `log.encLogs` are
 these (VsrProof/Wire/Basic.lean, Spec/events.lean, Spec/log.lean).
@@ -32,7 +32,7 @@ abbrev cLS : w8 := 91#8     -- [
 abbrev cRS : w8 := 93#8     -- ]
 
 mutual
-/-- A JSON value as the kit's codec writes it. -/
+/-- A JSON value as the driver's codec writes it. -/
 inductive JV where
   | num : Nat → JV
   | str : List w8 → JV

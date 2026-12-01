@@ -1,6 +1,6 @@
 /-
-The parts of the kit's per-type facts `vsrnet.TypeMethods` (`Spec/json.lean`; the main tree's
-`typeCodecOk`) that hold because the kit's contract `vsrnet.jsonCodec` gives no deposit there
+The parts of the driver's per-type facts `vsrnet.TypeMethods` (`Spec/json.lean`; the main tree's
+`typeCodecOk`) that hold because the driver's contract `vsrnet.jsonCodec` gives no deposit there
 (notes/dsv-vr.md, "Round 7", goal 4): `typeCodecOk J F T` constrains a method only where `J.enc`
 (marshalling) or `J.dec` (unmarshalling) gives a resource for the value, and `encP` has one only
 for a `*events.Event` and a `[]log.Log`, `decP` only for a `*vsrwire.Frame`, a `*events.<T>`
@@ -8,9 +8,9 @@ payload and a `*[]log.Log`. So:
 * `marshal_val_none`: `T.JSONModelMarshal` at a value of any named type `T`;
 * `marshal_ptr_none`: `(*T).JSONModelMarshalPtr` for `T ≠ events.Event`;
 * `unmarshal_ptr_none`: `(*T).JSONModelUnmarshal` for `T` neither `vsrwire.Frame` nor a payload;
-* `typeCodecOk_logs`: all of `log.Logs` (the kit's code never hands a `Logs` to encoding/json:
+* `typeCodecOk_logs`: all of `log.Logs` (the driver's code never hands a `Logs` to encoding/json:
   `DoViewChange`'s generated methods call its `MarshalJSON`/`UnmarshalJSON` directly);
-* `typeCodecOk_of_unmarshal`, `typeCodecOk_event`, and `codecOk_of`: the kit's JSON facts
+* `typeCodecOk_of_unmarshal`, `typeCodecOk_event`, and `codecOk_of`: the driver's JSON facts
   (`vsrnet.codecOk`) from `registeredCodecOk`, `TypeMethods` (the substantive parts) and the
   scanner's `scanOk`, all proved.
 -/
@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- Unfold the kit's named types to `go.GoType.Named` of their paths, and decide an equality of
+/-- Unfold the driver's named types to `go.GoType.Named` of their paths, and decide an equality of
 two of them (or of a named type and a pointer or slice type). -/
 local macro "vr_ty_ne" : tactic =>
   `(tactic| (
@@ -135,7 +135,7 @@ theorem vsrnet.unmarshal_ptr_none (T : go.GoType) (F : List w8 → Bool → w64 
       have := ((interface_mkOk_inj _ _ _ _).1 h).1
       simpa only [go.GoType.PointerType.injEq] using this))
 
-/-- **`log.Logs`, proved**: `log.Logs`' generated methods, at the kit's contract (no
+/-- **`log.Logs`, proved**: `log.Logs`' generated methods, at the driver's contract (no
 deposit anywhere). -/
 theorem vsrnet.typeCodecOk_logs :
     ⊢ encoding.json.typeCodecOk (GF := GF) vsrnet.jsonCodec vsrnet.scanF pkg.log.Logs.ty := by
@@ -151,7 +151,7 @@ theorem vsrnet.typeCodecOk_logs :
     iapply (vsrnet.unmarshal_ptr_none _ _ _ l (by vr_ty_ne) (fun m => by cases m <;> vr_ty_ne)
       (by vr_ty_ne))
 
-/-- `typeCodecOk` of a kit type whose substantive part is `JSONModelUnmarshal` (no deposit for
+/-- `typeCodecOk` of a driver type whose substantive part is `JSONModelUnmarshal` (no deposit for
 its marshalling). -/
 theorem vsrnet.typeCodecOk_of_unmarshal (T : go.GoType)
     (hv1 : T ≠ go.GoType.PointerType pkg.events.Event.ty)
@@ -189,8 +189,8 @@ theorem vsrnet.typeCodecOk_event
     iapply (vsrnet.unmarshal_ptr_none _ _ _ l (by vr_ty_ne) (fun m => by cases m <;> vr_ty_ne)
       (by vr_ty_ne))
 
-/-- **The kit's JSON facts**, from the registered codec's (`vsrnet.registeredCodecOk`, `scanOk`)
-and the kit's types' methods' (`vsrnet.TypeMethods`) facts, all proved, and the vacuous parts
+/-- **The driver's JSON facts**, from the registered codec's (`vsrnet.registeredCodecOk`, `scanOk`)
+and the driver's types' methods' (`vsrnet.TypeMethods`) facts, all proved, and the vacuous parts
 above. -/
 theorem vsrnet.codecOk_of (hc : vsrnet.registeredCodecOk (GF := GF))
     (hs : ⊢ models_lab.jsoncodec.scanOk (GF := GF) vsrnet.scanF models_lab.jsoncodec.scanFn)

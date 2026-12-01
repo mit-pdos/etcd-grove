@@ -1,7 +1,7 @@
 /-
 vr's small functions several machine kinds call (`vsrnet.go`): `logger()` (`slog.New(slog.DiscardHandler)`, over its callees' specs
 `log.slog.New.spec` and `log.slog.DiscardHandler.load_spec`, `Spec/log/slog/Logger.lean`), and
-`kit_frameDecoderSet`: the hook is set for good, `vsrwire`'s package fact (the kit links
+`kit_frameDecoderSet`: the hook is set for good, `vsrwire`'s package fact (the driver links
 `vsrwire`), and `RegisterJSON()` (jsongen's: `json.SetCodec(&json.Codec{jsonMarshal,
 jsonUnmarshal, jsoncodec.Scan})`, over the main tree's `SetCodec.spec`, from encoding/json's fresh
 registry `codecFresh`, a machine's boot resource: `BootLinked.lean`). One copy each (the client's
@@ -45,7 +45,7 @@ local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 set_option goose.wp.extras true
 
 /-- `RegisterJSON()`: from encoding/json's fresh registry (`codecFresh`: no codec registered yet,
-the registry's mutex), the kit's codec registered for good (`codecSet`). -/
+the registry's mutex), the driver's codec registered for good (`codecSet`). -/
 abbrev RegisterJSON.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ encoding.json.codecFresh (GF := GF) }}
     (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.RegisterJSON)) (Val #()))
@@ -87,7 +87,7 @@ theorem wp_RegisterJSON (wp_SetCodec : encoding.json.SetCodec.spec (GF := GF) (h
   unfold encoding.json.codecSet
   iexact Hcs
 
-/-- The hook is set for good: `vsrwire`'s package fact (the kit links `vsrwire`). -/
+/-- The hook is set for good: `vsrwire`'s package fact (the driver links `vsrwire`). -/
 theorem kit_frameDecoderSet :
     isPkgInit (PROP := IProp GF) kpkg ⊢ pkg.events.frameDecoderSet (GF := GF) := by
   iintro #Hk

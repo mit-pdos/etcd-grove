@@ -1,5 +1,5 @@
 /-
-The proofs of the vr kit's functions (`kit.go`, notes/dsv-vr.md), as paxos's
+The proofs of vr's functions (`vsrnet.go`, notes/dsv-vr.md), as paxos's
 `examples/paxosnet/KitProof.lean`: so far `Gen` (with `digit`, `digits`).
 -/
 module

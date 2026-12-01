@@ -7,7 +7,7 @@ moved to `examples/vsrnet/Conf.lean`; `addrs` (the lab's `github_com.tangledbyte
 -/
 /-
 The wire: how the model's messages travel. Each event is sent as one line, its JSON encoding
-(the kit's codec's output for `events.Event{Type, Data}`, `json.Encoder.Encode`) and a newline;
+(the driver's codec's output for `events.Event{Type, Data}`, `json.Encoder.Encode`) and a newline;
 every connection's streams (both directions, every address) follow `protoOf γ`: what was written
 is a prefix of the lines of valid messages.
 

@@ -5,7 +5,7 @@ notes/dsv-vr.md): over any `GF`, on the net extension.
 /-
 The results of `events`: one theorem per spec of `Spec/events.lean`, over the main tree's
 `encoding/json` specs (`Unmarshal.spec`, proved; `NewEncoder.spec`, `Encoder.Encode_conn.spec`,
-premises) and the kit's JSON facts `vsrnet.codecOk` (`Spec/json.lean`), taken as arguments. Not
+premises) and the driver's JSON facts `vsrnet.codecOk` (`Spec/json.lean`), taken as arguments. Not
 here:
 * `events.newDecoder.spec` and `events.Decoder.Decode_frame.spec`: the hub states them as
   hypotheses (`json.NewDecoder`, `Decoder.Decode` of the model's opaque decoder; the lab proved

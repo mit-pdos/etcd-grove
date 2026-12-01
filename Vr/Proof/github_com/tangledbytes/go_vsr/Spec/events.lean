@@ -311,7 +311,7 @@ registered (`codecSet`: `Decode` takes the registered codec's `Scan` to read the
 `getCodec`) and `unmarshalVia` at `&f` (the contract the instance gives; `*vsrwire.Frame` has
 `JSONModelUnmarshal`, so its method, and `jsoncodec.Scan` computes `F`).
 
-Proved of the model's `Decode` (`v2_stream.go`) at its decoder (`decRepModel`) and the kit's
+Proved of the model's `Decode` (`v2_stream.go`) at its decoder (`decRepModel`) and the driver's
 contract `vsrnet.jsonCodec` (`Proof/events/DecodeFrame.lean`): a sticky error is returned again (`decErr`); else `readValue` reads up to the
 end of the next value with the registered codec's `Scan` (`jsoncodec.Scan`), fetching from the
 connection (`recvTok`), so the value read is whitespace and the next line's `encEvent m` of a

@@ -5,7 +5,7 @@ the lab's `VsrNetPkgState` argument of the cases is gone (package facts are the 
 `encoding.json.Assumptions` is carried inside the cases that mention `codecSet` (which needs it here).
 -/
 /-
-The kit's codec as the specs see it (`vsrnet.jsonCodec`): what `Marshal(v)` and
+The driver's codec as the specs see it (`vsrnet.jsonCodec`): what `Marshal(v)` and
 `Unmarshal(bs, ptr)` are given (`encP`, `decP`). Each is a disjunction over the values the
 program encodes and decodes: an event (`*events.Event`) and a `[]log.Log` (encoding); a
 `vsrwire.Frame` (a line), a payload (`*events.<T>`) and a `[]log.Log` (decoding). The

@@ -135,4 +135,157 @@ theorem ipv4port.lessAddr_asymm (a b : List w8) (h : ipv4port.lessAddr a b = tru
     simp only [ha, hb] at h ⊢
   all_goals first | exact ipv4port.lessP_asymm _ _ _ _ h | cases h
 
+/-- The octets' loop adds one octet per round. -/
+theorem ipv4port.octLoop_length (h : List w8) :
+    ∀ (f i : Nat) (acc : List w8) (j : Nat) (o : List w8),
+      ipv4port.octLoop h f i acc = some (j, o) → o.length = acc.length + f := by
+  intro f
+  induction f with
+  | zero => intro i acc j o H; simp [ipv4port.octLoop] at H; rw [← H.2]; rfl
+  | succ f ih =>
+    intro i acc j o H
+    simp only [ipv4port.octLoop] at H
+    split at H
+    · cases H
+    · rw [ih _ _ _ _ H]; simp; omega
+
+/-- A parse has four octets. -/
+theorem ipv4port.fhp_length {h o : List w8} {p : Nat} (H : ipv4port.fhp h = some (o, p)) :
+    o.length = 4 := by
+  unfold ipv4port.fhp at H
+  split at H
+  · cases H
+  · rename_i i o' ho
+    split at H
+    · cases H
+    · split at H
+      · cases H
+      · cases H; simpa using ipv4port.octLoop_length h 4 0 [] _ _ ho
+
+theorem ipv4port.octInner_stop (h : List w8) (start f i v : Nat)
+    (hc : ¬(i < h.length ∧ ipv4port.isDig (ipv4port.hget h i) = true ∧ i - start < 3)) :
+    ipv4port.octInner h start f i v = (i, v) := by
+  cases f <;> simp only [ipv4port.octInner, if_neg hc]
+
+theorem ipv4port.octInner_step (h : List w8) (start f i v : Nat)
+    (hc : i < h.length ∧ ipv4port.isDig (ipv4port.hget h i) = true ∧ i - start < 3) :
+    ipv4port.octInner h start (f + 1) i v =
+      ipv4port.octInner h start f (i + 1) (v * 10 + ipv4port.dval (ipv4port.hget h i)) := by
+  simp only [ipv4port.octInner, if_pos hc]
+
+theorem ipv4port.octLoop_succ (h : List w8) (f i : Nat) (acc : List w8) :
+    ipv4port.octLoop h (f + 1) i acc =
+      (ipv4port.octStep h (3 - f) i).bind (fun r => ipv4port.octLoop h f r.1 (acc ++ [r.2])) := by
+  simp only [ipv4port.octLoop]
+  cases ipv4port.octStep h (3 - f) i <;> rfl
+
+theorem ipv4port.portLoop_stop (h : List w8) (f i p : Nat)
+    (hc : ¬(i < h.length ∧ ipv4port.isDig (ipv4port.hget h i) = true)) :
+    ipv4port.portLoop h f i p = some (i, p) := by
+  cases f <;> simp only [ipv4port.portLoop, if_neg hc]
+
+theorem ipv4port.portLoop_step (h : List w8) (f i p : Nat)
+    (hc : i < h.length ∧ ipv4port.isDig (ipv4port.hget h i) = true) :
+    ipv4port.portLoop h (f + 1) i p =
+      if 214748364 < p then none
+      else ipv4port.portLoop h f (i + 1) (p * 10 + ipv4port.dval (ipv4port.hget h i)) := by
+  simp only [ipv4port.portLoop, if_pos hc]
+
+theorem ipv4port.fhp_of_octLoop (h : List w8) (i : Nat) (o : List w8)
+    (H : ipv4port.octLoop h 4 0 [] = some (i, o)) :
+    ipv4port.fhp h = match ipv4port.portLoop h (h.length - i) i 0 with
+      | none => none
+      | some (j, p) => if j = i ∨ j ≠ h.length then none else some (o, p) := by
+  simp only [ipv4port.fhp, H]
+
+theorem ipv4port.fhp_none_of_octLoop (h : List w8) (H : ipv4port.octLoop h 4 0 [] = none) :
+    ipv4port.fhp h = none := by
+  simp only [ipv4port.fhp, H]
+
+/-- The octets' loop at octet `k` (from `i`, `acc` so far) fails when octet `k`'s step does
+(`octInner` stopping at `j` with value `w`). -/
+theorem ipv4port.octLoop_fail (h : List w8) (k i : Nat) (acc : List w8) (j w : Nat) (hk : k ≤ 3)
+    (Hloop : ipv4port.octLoop h (4 - k) i acc = ipv4port.octLoop h 4 0 [])
+    (Hstop : ipv4port.octInner h i 3 i 0 = (j, w))
+    (hfail : (j - i = 0 ∨ 255 < w ∨ (1 < j - i ∧ ipv4port.hget h i = W8 48)) ∨
+      (h.length ≤ j ∨ ipv4port.hget h j ≠ (if k = 3 then W8 58 else W8 46))) :
+    ipv4port.fhp h = none := by
+  apply ipv4port.fhp_none_of_octLoop
+  rw [← Hloop, show 4 - k = (3 - k) + 1 by omega, ipv4port.octLoop_succ,
+    show 3 - (3 - k) = k by omega]
+  have : ipv4port.octStep h k i = none := by
+    unfold ipv4port.octStep
+    simp only [Hstop]
+    rcases hfail with hf | hf
+    · rw [if_pos hf]
+    · split <;> simp_all
+  rw [this]
+  rfl
+
+/-- The octets' loop past octet `k` when its step succeeds. -/
+theorem ipv4port.octLoop_ok (h : List w8) (k i : Nat) (acc : List w8) (j w : Nat) (hk : k ≤ 3)
+    (Hloop : ipv4port.octLoop h (4 - k) i acc = ipv4port.octLoop h 4 0 [])
+    (Hstop : ipv4port.octInner h i 3 i 0 = (j, w))
+    (hok : ¬(j - i = 0 ∨ 255 < w ∨ (1 < j - i ∧ ipv4port.hget h i = W8 48)))
+    (hsep : ¬(h.length ≤ j ∨ ipv4port.hget h j ≠ (if k = 3 then W8 58 else W8 46))) :
+    ipv4port.octLoop h (4 - (k + 1)) (j + 1) (acc ++ [W8 (w : Int)]) = ipv4port.octLoop h 4 0 [] := by
+  rw [← Hloop, show 4 - k = (3 - k) + 1 by omega, ipv4port.octLoop_succ,
+    show 3 - (3 - k) = k by omega, show 4 - (k + 1) = 3 - k by omega]
+  have : ipv4port.octStep h k i = some (j + 1, W8 (w : Int)) := by
+    unfold ipv4port.octStep
+    simp only [Hstop]
+    rw [if_neg hok, if_neg hsep]
+  rw [this]
+  rfl
+
+theorem ipv4port.hget_some (a : List w8) (n : Nat) (h : n < a.length) :
+    a[n]? = some (ipv4port.hget a n) := by
+  rw [List.getElem?_eq_getElem h]
+  simp [ipv4port.hget, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+
+theorem ipv4port.hget_of (a : List w8) (n : Nat) (c : w8) (h : a[n]? = some c) :
+    ipv4port.hget a n = c := by
+  simp [ipv4port.hget, List.getD_eq_getElem?_getD, h]
+
+/-- The octets' loop done (`f = 0` left): its result. -/
+theorem ipv4port.octLoop_done (h : List w8) (i : Nat) (acc : List w8)
+    (Hloop : ipv4port.octLoop h 0 i acc = ipv4port.octLoop h 4 0 []) :
+    ipv4port.octLoop h 4 0 [] = some (i, acc) := by
+  rw [← Hloop]; rfl
+
+/-- The port's loop past a digit, under the bound. -/
+theorem ipv4port.portLoop_next (h : List w8) (j p : Nat) (c : w8) (hj : j < h.length)
+    (hc : h[j]? = some c) (hdig : ipv4port.isDig c = true) (hp : ¬ 214748364 < p) :
+    ipv4port.portLoop h (h.length - (j + 1)) (j + 1) (p * 10 + ipv4port.dval c) =
+      ipv4port.portLoop h (h.length - j) j p := by
+  rw [show h.length - j = (h.length - (j + 1)) + 1 by omega, ipv4port.portLoop_step,
+    if_neg hp, ipv4port.hget_of h j c hc]
+  exact ⟨hj, by rw [ipv4port.hget_of h j c hc]; exact hdig⟩
+
+/-- The port's loop refuses a digit past the bound. -/
+theorem ipv4port.portLoop_over (h : List w8) (j p : Nat) (c : w8) (hj : j < h.length)
+    (hc : h[j]? = some c) (hdig : ipv4port.isDig c = true) (hp : 214748364 < p) :
+    ipv4port.portLoop h (h.length - j) j p = none := by
+  rw [show h.length - j = (h.length - (j + 1)) + 1 by omega, ipv4port.portLoop_step, if_pos hp]
+  exact ⟨hj, by rw [ipv4port.hget_of h j c hc]; exact hdig⟩
+
+/-- `fhp` from the octets' loop and the port's loop. -/
+theorem ipv4port.fhp_port (h : List w8) (i : Nat) (o : List w8) (j p : Nat)
+    (Hoct : ipv4port.octLoop h 4 0 [] = some (i, o))
+    (Hp : ipv4port.portLoop h (h.length - i) i 0 = some (j, p)) :
+    ipv4port.fhp h = if j = i ∨ j ≠ h.length then none else some (o, p) := by
+  rw [ipv4port.fhp_of_octLoop h i o Hoct, Hp]
+
+theorem ipv4port.fhp_port_none (h : List w8) (i : Nat) (o : List w8) (j p : Nat)
+    (Hoct : ipv4port.octLoop h 4 0 [] = some (i, o))
+    (Hp : ipv4port.portLoop h (h.length - i) i 0 = some (j, p)) (hb : j = i ∨ j ≠ h.length) :
+    ipv4port.fhp h = none := by
+  rw [ipv4port.fhp_port h i o j p Hoct Hp, if_pos hb]
+
+theorem ipv4port.fhp_port_some (h : List w8) (i : Nat) (o : List w8) (j p : Nat)
+    (Hoct : ipv4port.octLoop h 4 0 [] = some (i, o))
+    (Hp : ipv4port.portLoop h (h.length - i) i 0 = some (j, p)) (hb : ¬(j = i ∨ j ≠ h.length)) :
+    ipv4port.fhp h = some (o, p) := by
+  rw [ipv4port.fhp_port h i o j p Hoct Hp, if_neg hb]
+
 end Perennial.github_com.tangledbytes.go_vsr.pkg

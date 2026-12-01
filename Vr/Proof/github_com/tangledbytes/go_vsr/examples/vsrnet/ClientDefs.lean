@@ -1,5 +1,5 @@
 /-
-A client machine's system (`kit.go`'s `Sys`, notes/dsv-vr.md): what `mkClient` makes and every
+A client machine's system (`vsrnet.go`'s `Sys`, notes/dsv-vr.md): what `mkClient` makes and every
 `Op` takes and gives back, `sysRes γ c sys n` (client `c`'s go-vsr client, id `c + 1`, its `*TCP`,
 the flags, the ghost layer's invariants and request counter `n`), and a reply's bound.
 

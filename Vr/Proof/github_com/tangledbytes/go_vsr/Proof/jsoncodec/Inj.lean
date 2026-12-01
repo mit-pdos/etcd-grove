@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/jsoncodec/Inj.lean (la
 notes/dsv-vr.md).
 -/
 /-
-The kit's encodings are injective (on plain strings) and frame uniquely: an event's encoding
+The driver's encodings are injective (on plain strings) and frame uniquely: an event's encoding
 is never a strict prefix of another's followed by a newline (`lines_prefix`).
 -/
 module

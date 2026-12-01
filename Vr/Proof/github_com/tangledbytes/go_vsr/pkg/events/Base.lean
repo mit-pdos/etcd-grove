@@ -1,5 +1,5 @@
 /-
-The package fact of `github_com.tangledbytes.go_vsr.pkg.events` (the vr kit, notes/dsv-vr.md):
+The package fact of `github_com.tangledbytes.go_vsr.pkg.events` (vr, notes/dsv-vr.md):
 the frame-decoder hook's lock (`hookKnownFull`, the lab's `hookKnown`, D11): `frameDecoderMu`
 holds, read-only for good, a mutex guarding `frameDecoder`, with a flag `γh` (a mono list: `[]`
 unset, `[()]` set). What changed against the lab: the lock's invariant says which function a set

@@ -3,10 +3,9 @@
 # Its top-level statement's premises are satisfiable
 
 `premise_sat%` (`Robustness/PremiseSat.lean`): the statement of
-`Vr/Spec/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLevelRobustness.lean` has premises
-that hold together with `Robust`'s antecedents: twelve fresh machines with no listener, no
-connection, and `DistDeploy`'s addresses (`vrKitAddrs`, distinct and valid, by evaluation): the
-statement has no other premise. Checked by `etc/premise-witness.py`.
+`Vr/Spec/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLevelRobustness.lean` has no premise beyond
+`Robust`'s antecedents, which hold together: here at the empty deployment (one fresh machine, the
+orchestrator's, no listener, no connection). Checked by `etc/premise-witness.py`.
 -/
 module
 
@@ -27,15 +26,12 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 open Robustness
 
-theorem vr_remote_robust.premisesSat : premise_sat% vr_remote_robust.spec := by
+theorem vr_robust.premisesSat : premise_sat% vr_robust.spec := by
   intros
-  have hs : ∀ m, m ∈ [] ++ system (fun _ => freshState ((default : Net.NetLocal), ((), ()))) →
-      m.2 = freshState ((default : Net.NetLocal), ((), ())) := by simp [system]
-  refine ⟨fun _ => freshState ((default : Net.NetLocal), ((), ())),
+  have hs : ∀ m, m ∈ [] ++ vr_dist.machines ⟨[], []⟩ (fun _ => freshState ((default : Net.NetLocal), ((), ()))) →
+      m.2 = freshState ((default : Net.NetLocal), ((), ())) := by simp [vr_dist.machines]
+  exact ⟨⟨[], []⟩, fun _ => freshState ((default : Net.NetLocal), ((), ())),
     (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState), 0,
-    ⟨by unfold vrKitAddrs VsrWire.addrs cfgAddrs clientAddrs; decide,
-     by unfold vrKitAddrs VsrWire.addrs cfgAddrs clientAddrs; decide, rfl,
-     fun m hm => by rw [hs m (by simpa using hm)]; rfl⟩,
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
 
 end github_com.tangledbytes.go_vsr.examples.vsrnet

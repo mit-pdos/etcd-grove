@@ -1,7 +1,7 @@
 /-
-# The vr kit on `examples/lib/remote` (notes/dsv-vr.md, step 3): the far side's store
+# vr on `examples/lib/remote` (notes/dsv-vr.md, step 3): the far side's store
 * **The store** `kvB`: linkv's pending-writes store (`linkv.PendSpec`) of the key-value map
-  (`Store`, the ghost layer's abstract state), on the kit's inputs `KIn` (an input the ghost layer
+  (`Store`, the ghost layer's abstract state), on the driver's inputs `KIn` (an input the ghost layer
   accepts, `InputOk`, `InputBounded`, with a key shorter than 256 bytes: `Codec()`'s `EncIn` writes
   its length in a byte). A get is a read, a put a write (one of unknown outcome is pending).
 * **The far side's store** `kvR g` (`remote.RBase`): the map's state is the ghost layer's abstract
@@ -39,12 +39,12 @@ variable [GooseExts]
 
 /-! ## The store -/
 
-/-- What the kit's inputs satisfy: the ghost layer's `InputOk` and `InputBounded`, and a key
+/-- What the driver's inputs satisfy: the ghost layer's `InputOk` and `InputBounded`, and a key
 shorter than 256 bytes (`EncIn` writes its length in a byte). -/
 def KInOk (i : KvInI) : Prop :=
   InputOk i ∧ InputBounded i ∧ (match i with | .get k => k.length | .put k _ => k.length) < 256
 
-/-- The kit's inputs. -/
+/-- The driver's inputs. -/
 abbrev KIn := {i : KvInI // KInOk i}
 
 instance KIn.countable : Pos.Countable KIn :=
@@ -71,13 +71,13 @@ theorem kvStep_fn (σ σ' : VsrModel.Store) (i : KvInI) (o : KvOutI) :
     kvStep σ i σ' o ↔ (σ', o) = kvFn σ i := by
   cases i <;> simp [kvStep, kvFn, _root_.and_comm]
 
-/-- What the kit's outputs satisfy: a found value is shorter than 2^16 bytes (the store's values
+/-- What the driver's outputs satisfy: a found value is shorter than 2^16 bytes (the store's values
 are inputs' values, `InputBounded`); `Codec()`'s bytes then have a bounded length. -/
 def KOutOk : KvOutI → Prop
   | .got (some v) => v.length < 2 ^ 16
   | _ => True
 
-/-- The kit's outputs. -/
+/-- The driver's outputs. -/
 abbrev KOut := {o : KvOutI // KOutOk o}
 
 instance KOut.countable : Pos.Countable KOut :=
@@ -85,7 +85,7 @@ instance KOut.countable : Pos.Countable KOut :=
     (fun a b h => Subtype.ext (Pos.encode_inj h))
 
 open Classical in
-/-- An output as the kit's (a too long found value, which no run of the kit has, as `got none`). -/
+/-- An output as the driver's (a too long found value, which no run of the kit has, as `got none`). -/
 def bndO (o : KvOutI) : KOut :=
   if h : KOutOk o then ⟨o, h⟩ else ⟨.got none, trivial⟩
 

@@ -7,7 +7,7 @@ future `encoding/json` hypotheses' vocabulary). Statements unchanged.
 /-
 Cross-package specs of `pkg/log`: a `Logs` slice as the model's list of entries (`ownLogs`),
 and the methods its callers use: `NewLogs`, `Len`, `Add`, `OpAt`, `ClientIDAt`, `RequestIDAt`,
-`After`, `Merge` (the replica), `MarshalJSON` and `UnmarshalJSON` (the kit's JSON codec, through
+`After`, `Merge` (the replica), `MarshalJSON` and `UnmarshalJSON` (the driver's JSON codec, through
 `log.Logs`'s fields of the events' payloads).
 
 The JSON methods are stated as the codec calls them: their bytes are the codec's encoding of the

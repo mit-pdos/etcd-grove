@@ -3,12 +3,12 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/events/ToWriter.lean (
 notes/dsv-vr.md): over any `GF`, on the net extension. What changed: `NewEncoder` and `Encode` are
 the main tree's statements `encoding.json.NewEncoder.spec`, `encoding.json.Encoder.Encode_conn.spec`
 (proved at the model's encoder, `encRepModel`: `Link.lean` passes them), the latter by the dispatch `marshalVia` (#24 J3: the
-event's own `JSONModelMarshalPtr`), and the kit's JSON facts are `vsrnet.codecOk` (`Spec/json.lean`;
-the lab's theorem `codec_ok`), at the kit's contract `vsrnet.jsonCodec`.
+event's own `JSONModelMarshalPtr`), and the driver's JSON facts are `vsrnet.codecOk` (`Spec/json.lean`;
+the lab's theorem `codec_ok`), at the driver's contract `vsrnet.jsonCodec`.
 -/
 /-
 `ev.ToWriter(w)`: `json.NewEncoder(w).Encode(ev)` over the connection's writer (`wstream`), with
-the kit's codec (`vsrnet.codecOk`, `vsrnet.enc_event`): the event's line is written whole, or
+the driver's codec (`vsrnet.codecOk`, `vsrnet.enc_event`): the event's line is written whole, or
 the write failed. The given codec and scanner (`kitCodecOk F`) are not needed.
 -/
 module
@@ -45,7 +45,7 @@ variable [encoding.json.EncoderRep GF]
 
 set_option goose.wp.extras true
 
-/-- `events.Event.ToWriter.spec`, for any codec instance `C` (unused: the kit's is used), over
+/-- `events.Event.ToWriter.spec`, for any codec instance `C` (unused: the driver's is used), over
 `NewEncoder.spec`, `Encoder.Encode_conn.spec` (the main tree's) and `vsrnet.codecOk`. -/
 theorem events.Event.ToWriter.wp'
     (wp_NewEncoder : encoding.json.NewEncoder.spec (GF := GF) (hG := hG))

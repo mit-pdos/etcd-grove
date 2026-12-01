@@ -1,5 +1,5 @@
 /-
-The vr kit's configuration protocol (`vsrnet.go`: `Conf`, `heartbeatMs`, `requestMs`,
+vr's configuration protocol (`vsrnet.go`: `Conf`, `heartbeatMs`, `requestMs`,
 `choose`, `Conf.encode`, `decode`, `sendConf`, `Configure`, `awaitConf`, `waitConf`), ported from
 dsverify-lab `examples/vr/proof/VsrProof/{Top/Orch,Top/AwaitConf,Wire/Basic}.lean` (notes/dsv-vr.md)
 onto the net extension (`net.Dial`/`Listen`/`Listener.Accept`/`Conn.Write`/`Conn.Close` specs as

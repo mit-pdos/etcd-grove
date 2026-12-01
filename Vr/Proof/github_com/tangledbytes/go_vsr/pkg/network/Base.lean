@@ -1,5 +1,5 @@
 /-
-The package fact of `github_com.tangledbytes.go_vsr.pkg.network` (the vr kit, notes/dsv-vr.md):
+The package fact of `github_com.tangledbytes.go_vsr.pkg.network` (vr, notes/dsv-vr.md):
 `ErrNoConn` holds `errors.New(noConnMsg)` for good (`errors.newVar`; the lab's `Top/PkgStates.lean`).
 -/
 module

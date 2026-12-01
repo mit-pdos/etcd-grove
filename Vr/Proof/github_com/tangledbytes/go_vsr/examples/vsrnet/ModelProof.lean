@@ -1,5 +1,5 @@
 /-
-`Model()` (kit.go) meets the key-value map's porcupine model spec `kvS` (notes/dsv-vr.md, step 3):
+`Model()` (vsrnet.go) meets the key-value map's porcupine model spec `kvS` (notes/dsv-vr.md, step 3):
 the state's helpers `lookup`, `set`, `has`, `erase`, `push`, `equalPairs` and `step` over read-only
 slices of `Pair`s, and the pure `stepG_pSeq`, `rep_eq` (`ModelSet.lean`).
 -/

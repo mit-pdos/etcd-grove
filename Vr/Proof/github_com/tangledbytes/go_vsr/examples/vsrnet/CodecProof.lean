@@ -1,5 +1,5 @@
 /-
-`Codec()` (kit.go) is the far side's store's codec (`codecOk (kvR g)`): an input as its kind, its
+`Codec()` (vsrnet.go) is the far side's store's codec (`codecOk (kvR g)`): an input as its kind, its
 key's length, its key and value; an output as three flags and its value (notes/dsv-vr.md, step 3).
 -/
 module

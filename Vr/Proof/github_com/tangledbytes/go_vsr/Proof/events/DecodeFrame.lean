@@ -454,7 +454,7 @@ theorem jsonstream.wp_readValue
 
 set_option warn.classDefReducibility false in
 attribute [local instance] examples.vsrnet.jsonCodec encoding.json.decRepModel in
-/-- `events.Decoder.Decode_frame.spec` at the model's decoder (`decRepModel`) and the kit's codec
+/-- `events.Decoder.Decode_frame.spec` at the model's decoder (`decRepModel`) and the driver's codec
 (`vsrnet.jsonCodec`): see the file header. -/
 theorem events.Decoder.Decode_frame.wp_proof
     (wp_getCodec : encoding.json.getCodec.spec (GF := GF) (hG := hG))

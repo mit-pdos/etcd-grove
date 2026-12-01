@@ -1,5 +1,5 @@
 /-
-The vr kit's server machines (`kit.go`'s `Server`, `runReplica`, `logger`, `replicas`, `Addrs`;
+vr's server machines (`vsrnet.go`'s `Server`, `runReplica`, `logger`, `replicas`, `Addrs`;
 notes/dsv-vr.md), ported from dsverify-lab `examples/vr/proof/VsrProof/Top/{Serve,NewProof,Shares}.lean`
 (`wp_runReplica`, `wp_serve`, `wp_Server`, `wp_logger`, `wp_replicas`, `serverRes`).
 
@@ -8,11 +8,11 @@ notes/dsv-vr.md), ported from dsverify-lab `examples/vr/proof/VsrProof/Top/{Serv
   the ghost layer's invariants, and replica `id - 1`'s initial model state (used only if `id ≤ N`:
   the start gives it to every server machine, N being chosen later by the orchestrator, as the lab).
   No address token: the net extension's `addrTok` is the pure `addrOk`, which `addrProto` holds.
-* The kit's codec registered (`encoding.json.codecSet`, the lab's `registerJSON`) comes from
+* The driver's codec registered (`encoding.json.codecSet`, the lab's `registerJSON`) comes from
   `RegisterJSON()`'s call (`RegisterJSON.spec`, `KitLib.lean`), from the machine's boot resource
   `codecFresh`. The
   frame-decoder hook set (`events.frameDecoderSet`) and `network.ErrNoConn`'s value are the
-  package facts of `vsrwire` (which the kit links) and `network` (`kit_frameDecoderSet`,
+  package facts of `vsrwire` (which the driver links) and `network` (`kit_frameDecoderSet`,
   `Conf.lean`).
 * The `log/slog` hypotheses (no model here) are `Spec/log/slog/Logger.lean`'s; `logger()`,
   `Addrs()`, `RegisterJSON()` are `KitLib.lean`'s.

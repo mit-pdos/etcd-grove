@@ -1,5 +1,5 @@
 /-
-The package fact of `github_com.tangledbytes.go_vsr.examples.vsrkv` (the vr kit, notes/dsv-vr.md): `True` for now (the fact a proof needs
+The package fact of `github_com.tangledbytes.go_vsr.examples.vsrkv` (vr, notes/dsv-vr.md): `True` for now (the fact a proof needs
 is added with that proof).
 -/
 module

@@ -3,14 +3,14 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Spec/json.lean (lab master 9
 over any `GF`, on the net extension. What changed: there is no generated codec yet (jsongen refuses
 go-vsr's `log.Logs`, notes/dsv-vr.md finding 2), so the lab's theorem `vsrnet.codec_ok` (the
 generated functions meet the codec, proved in the lab's `Proof/vsrnetjson`) is here the
-**hypothesis statement** `vsrnet.codecOk` (a `Prop`, to be taken by the kit's theorems until the
+**hypothesis statement** `vsrnet.codecOk` (a `Prop`, to be taken by the driver's theorems until the
 codec's proof exists); the codec `vsrnet.jsonCodec` is a `def` (a local instance here; the lab's was a
 global instance); the JSON vocabulary is `models_lab.jsoncodec`'s. The facts are the lab's, proved
 the same way (from the codec's definition and the Lean scanner), `encoding.json.Assumptions`
 in place of the lab's package state.
 -/
 /-
-The kit's JSON codec (`examples/vsrnet/json_*gen.go`, registered with the `encoding/json`
+The driver's JSON codec (`examples/vsrnet/json_*gen.go`, registered with the `encoding/json`
 model by `registerJSON`) as the specs see it: the `JsonCodec GF` instance (`enc`, `dec`,
 the JSON prover's choice) and its scanner `scanF` (what `jsoncodec.Scan` computes), with
 `codec_ok : ⊢ kitCodecOk scanF` (the codec's functions meet them).
@@ -43,7 +43,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 theorem vsrnet.isSpaceB_spB (c : w8) : encoding.json.isSpaceB c = JsonScan.spB c := by
   simp [encoding.json.isSpaceB, JsonScan.spB]
 
-/-- The kit's scanner (`jsoncodec.Scan`'s function: `(op, end)` of a prefix of the input).
+/-- The driver's scanner (`jsoncodec.Scan`'s function: `(op, end)` of a prefix of the input).
 -- sealed: the JSON prover's choice -/
 def vsrnet.scanF : List w8 → Bool → w64 × w64 := JsonScan.scanF
 
@@ -51,7 +51,7 @@ section codec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
-/-- The kit's codec: `enc v Ψ` the deposit for `Marshal(v)`, `dec bs ptr Ψ` the deposit for
+/-- The driver's codec: `enc v Ψ` the deposit for `Marshal(v)`, `dec bs ptr Ψ` the deposit for
 `Unmarshal(bs, ptr)`.
 -- sealed: the JSON prover's choice -/
 def vsrnet.jsonCodec : models_lab.jsoncodec.JsonCodec GF := vsrnet.codecInst
@@ -71,7 +71,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [encoding.json.Assumptions]
 
-/-- **Premise** (#24 J3; the lab's theorem `codec_ok`, for the registered codec's share): the kit's
+/-- **Premise** (#24 J3; the lab's theorem `codec_ok`, for the registered codec's share): the driver's
 registered codec (`examples/vsrnet/json_gen.go`'s `jsonMarshal`, `jsonUnmarshal`, jsongen's for
 the unnamed roots `[]log.Log` and the frame struct) meets `codecPart vsrnet.jsonCodec`
 (`marshalOk`, `unmarshalOk`). The third part of the main tree's `codecOkWith`, `scanOk scanF scanFn`
@@ -91,8 +91,8 @@ def vsrnet.registeredCodecOk : Prop :=
      iprop(models_lab.jsoncodec.marshalOk (GF := GF) (encoding.json.kitFn go!"jsonMarshal") ∗
        models_lab.jsoncodec.unmarshalOk (GF := GF) vsrnet.scanF (encoding.json.kitFn go!"jsonUnmarshal")))
 
-/-- The substantive part of the main tree's `typeCodecOk vsrnet.jsonCodec scanF T` for the kit's
-types (`encoding.json.kitTypes`), one field per method/type pair where the kit's contract gives a
+/-- The substantive part of the main tree's `typeCodecOk vsrnet.jsonCodec scanF T` for the driver's
+types (`encoding.json.kitTypes`), one field per method/type pair where the driver's contract gives a
 deposit: `(*events.Event).JSONModelMarshalPtr`, and `JSONModelUnmarshal` of the 11 payload types and
 of `vsrwire.Frame`. **Not a premise** (round 9; rounds 7–8 had it as `JsonHyps.types`): proved in
 `Proof/vsrnetjson/{FrameDec,PayloadDec,PayloadEnc}.lean`, built in `examples/vsrnet/Link.lean`
@@ -139,7 +139,7 @@ structure vsrnet.TypeMethods : Prop where
     #(methods (go.GoType.PointerType vsrwire.Frame.ty) go!"JSONModelUnmarshal" #l)
     (interface.mkOk (go.GoType.PointerType vsrwire.Frame.ty) #l)
 
-/-- The kit's JSON facts at the kit's codec and scanner (what the proofs take; the lab's theorem
+/-- The driver's JSON facts at the driver's codec and scanner (what the proofs take; the lab's theorem
 `codec_ok`), from the two premises: `vsrnet.codecOk_of` (`Proof/vsrnetjson/Vacuous.lean`). -/
 def vsrnet.codecOk : Prop := ⊢ encoding.json.kitCodecOk (GF := GF) vsrnet.scanF
 

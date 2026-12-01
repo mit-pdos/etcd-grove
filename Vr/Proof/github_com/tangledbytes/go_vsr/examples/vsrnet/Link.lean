@@ -1,6 +1,6 @@
 /-
-The vr kit's links (notes/dsv-vr.md; the kit's top-level `Link`, namespace `EtcdGrove.dsvvr`): the machines' functions' proofs
-(`OrchProof`, `ClientProof`, `ServerProof`) applied to their callees' results (the kit's own
+vr's links (notes/dsv-vr.md; the driver's top-level `Link`, namespace `EtcdGrove.vr`): the machines' functions' proofs
+(`OrchProof`, `ClientProof`, `ServerProof`) applied to their callees' results (the driver's own
 proofs `Conf`, `ModelProof`, `CodecProof`, `KitProof`, `MkClientProof`, `OpProof`, the packages'
 `Results.lean`, remote's `Link.lean`, `Net/`'s net proofs). The `encoding/json` `Decoder` specs the
 machines' proofs take (`JsonHyps`, `JsonHyps.lean`) hold at the model's decoder (`decRepModel`):
@@ -21,6 +21,11 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.CodecProof
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.KitProof
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.MkClientProof
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.OpProof
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.WellFormed
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.AddrOk
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.decimal
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment__Addrs
+public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.Results
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.client.Results
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.network.Results
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.events.Results
@@ -57,7 +62,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 -- (in `EtcdGrove.`, as every `Link.lean`: `etc/proof_roots.py`'s `namespace()` is their common prefix)
-namespace EtcdGrove.dsvvr
+namespace EtcdGrove.vr
 
 open github_com.tangledbytes.go_vsr github_com.tangledbytes.go_vsr.examples.vsrnet
 
@@ -66,6 +71,20 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote
 attribute [local instance] GooseGlobalGS.gooseInvGS
 attribute [local instance] Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.jsonCodec
 attribute [local instance] encoding.json.encRepModel
+
+section wellformed
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
+
+/-- The deployment's check (no deployment fixed: also the malformed deployments' machines). -/
+theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
+  WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
+    pkg.ipv4port.IPv4Port.FromHostPort.wp_gen pkg.ipv4port.IPv4Port.Less.wp
+    pkg.ipv4port.IPv4Port.String_ptr.wp
+
+end wellformed
 
 section linked
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -81,12 +100,12 @@ variable [NaInvG GF]
 theorem encEncodeConn : encoding.json.Encoder.Encode_conn.spec (GF := GF) (hG := hG) :=
   encoding.json.Encoder.Encode_conn.wp_proof encoding.json.marshalAny.wp net.Conn.Write.wp_proof
 
-/-- The kit's scanner is `jsoncodec.Scan`'s (`models_lab.jsoncodec.scanOk_scanF`). -/
+/-- The driver's scanner is `jsoncodec.Scan`'s (`models_lab.jsoncodec.scanOk_scanF`). -/
 theorem vsrScanOk :
     ⊢ models_lab.jsoncodec.scanOk (GF := GF) examples.vsrnet.scanF models_lab.jsoncodec.scanFn :=
   models_lab.jsoncodec.scanOk_scanF
 
-/-- The kit's registered codec meets `codecPart vsrnet.jsonCodec`
+/-- The driver's registered codec meets `codecPart vsrnet.jsonCodec`
 (`vsrnet.registeredCodecOk_of`, over `jsoncodec`'s helpers' proofs). -/
 theorem vsrRegisteredCodecOk : examples.vsrnet.registeredCodecOk (GF := GF) (hG := hG) :=
   examples.vsrnet.registeredCodecOk_of models_lab.jsoncodec.AppendRaw.wp
@@ -94,7 +113,7 @@ theorem vsrRegisteredCodecOk : examples.vsrnet.registeredCodecOk (GF := GF) (hG 
     models_lab.jsoncodec.At.wp models_lab.jsoncodec.Empty.wp models_lab.jsoncodec.Member.wp
     models_lab.jsoncodec.Next.wp models_lab.jsoncodec.String.wp models_lab.jsoncodec.QuotedUint.wp
 
-/-- `vsrwire.Frame`'s `JSONModelUnmarshal` meets the kit's contract (`vsrnet.frameUnmarshalOk`,
+/-- `vsrwire.Frame`'s `JSONModelUnmarshal` meets the driver's contract (`vsrnet.frameUnmarshalOk`,
 over `jsoncodec`'s helpers' proofs). -/
 theorem vsrFrameUnmarshalOk (l : Loc) :
     ⊢ encoding.json.unmarshalAt (examples.vsrnet.jsonCodec (GF := GF)) examples.vsrnet.scanF
@@ -121,7 +140,7 @@ theorem vsrEncSpecs : examples.vsrnet.EncSpecs (GF := GF) (hG := hG) :=
     models_lab.jsoncodec.Valid.wp, models_lab.jsoncodec.Nesting.wp,
     models_lab.jsoncodec.AppendCompact.wp, pkg.log.Logs.MarshalJSON.wp_proof encoding.json.Marshal.wp⟩
 
-/-- The kit's types' `JSONModel*` methods meet the kit's contract (round 9). -/
+/-- The driver's types' `JSONModel*` methods meet the driver's contract (round 9). -/
 theorem vsrTypeMethods : examples.vsrnet.TypeMethods (GF := GF) (hG := hG) :=
   ⟨examples.vsrnet.eventMarshalOk vsrEncSpecs vsrDecSpecs,
     examples.vsrnet.unmarshalOk_Request vsrDecSpecs, examples.vsrnet.unmarshalOk_Reply vsrDecSpecs,
@@ -135,19 +154,19 @@ theorem vsrTypeMethods : examples.vsrnet.TypeMethods (GF := GF) (hG := hG) :=
     examples.vsrnet.unmarshalOk_NewState vsrDecSpecs,
     examples.vsrnet.unmarshalOk_Heartbeat vsrDecSpecs, vsrFrameUnmarshalOk⟩
 
-/-- The kit's JSON facts (`vsrnet.codecOk`) from the premises `j` and the proved parts. -/
+/-- The driver's JSON facts (`vsrnet.codecOk`) from the premises `j` and the proved parts. -/
 theorem vsrCodecOk (j : JsonHyps (GF := GF) (hG := hG)) : examples.vsrnet.codecOk (GF := GF) (hG := hG) :=
   j.codecOk vsrRegisteredCodecOk vsrScanOk vsrTypeMethods
 
 theorem wp_Orch : Orch.spec (GF := GF) (hG := hG) :=
-  Orch.wp_proof EtcdGrove.remote.wp_Check CfgAddrs.wp_proof
+  Orch.wp_proof EtcdGrove.remote.wp_Check wp_WellFormed
     (Configure.wp_proof net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Close.wp_proof
       net.Conn.Read.wp_proof)
     Model.wp_proof Codec.wp_proof Gen.wp_proof
 
 theorem wp_Server (j : JsonHyps (GF := GF) (hG := hG)) :
     Server.spec (GF := GF) (hG := hG) :=
-  Server.wp_proof CfgAddrs.wp_proof
+  Server.wp_proof wp_WellFormed
     (waitConf.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof net.Conn.Write.wp_proof
       net.Conn.Close.wp_proof net.Conn.Read.wp_proof)
     (runReplica.wp_proof log.slog.New.wp_proof log.slog.DiscardHandler.load_proof (vsrCodecOk j)
@@ -175,7 +194,7 @@ theorem wp_Client (j : JsonHyps (GF := GF) (hG := hG)) :
         log.slog.Logger.Error.wp_proof log.slog.Logger.Debug.wp_proof)
       pkg.network.TCP.Recv.wp pkg.client.Client.CheckResult.wp)
     EtcdGrove.remote.wp_ServeClient
-    CfgAddrs.wp_proof
+    wp_WellFormed
     (waitConf.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof net.Conn.Write.wp_proof
       net.Conn.Close.wp_proof net.Conn.Read.wp_proof)
     (mkClient.wp_proof
@@ -207,5 +226,5 @@ theorem jsonHypsModel :
 
 end model
 
-end EtcdGrove.dsvvr
+end EtcdGrove.vr
 end Perennial

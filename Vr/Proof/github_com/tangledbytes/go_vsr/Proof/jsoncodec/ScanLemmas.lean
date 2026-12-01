@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/jsoncodec/ScanLemmas.l
 notes/dsv-vr.md).
 -/
 /-
-The scanner on the kit's encodings: strings, numbers, and every `JV` value (`goL` on `ser v`
+The scanner on the driver's encodings: strings, numbers, and every `JV` value (`goL` on `ser v`
 followed by anything, and on a prefix of `ser v`).
 -/
 module

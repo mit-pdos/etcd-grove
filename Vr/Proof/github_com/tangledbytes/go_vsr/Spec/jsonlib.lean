@@ -1,12 +1,12 @@
 /-
-The vr kit's names over the main tree's `encoding/json` registry and per-type dispatch
+vr's names over the main tree's `encoding/json` registry and per-type dispatch
 (`Proof/encoding/json/Registry.lean`, J1/J2/J3 of mit-pdos/etcd-grove#24: `codecOkWith`,
 `codecFnsWith`, `codecSetWith`, `codecInv`, `codecUnset`, `typeCodecOk`, `marshalVia`,
 `unmarshalVia`). Definitions, and the dispatch's unfolding lemmas. Names are the lab's.
 
-* `kitFn` (the kit's generated functions: `jsonMarshal`, `jsonUnmarshal` in `examples/vsrnet`;
+* `kitFn` (the driver's generated functions: `jsonMarshal`, `jsonUnmarshal` in `examples/vsrnet`;
   the lab's `JsonKit.pkg` is that package's path), `codecFns c` (= `codecFnsWith` at them).
-* `codecSet`: the kit's codec registered, **the main tree's `codecSetWith`** at the kit's
+* `codecSet`: the driver's codec registered, **the main tree's `codecSetWith`** at the driver's
   functions (with the registry's mutex, which `getCodec` locks). `RegisterJSON()` makes it from
   `codecFresh` (encoding/json's registry as its first initialization leaves it: `codecMu`'s
   mutex and `codec`'s other half at `nil`), a boot resource of the machine
@@ -19,7 +19,7 @@ The vr kit's names over the main tree's `encoding/json` registry and per-type di
   `marshalVia_codec`, `unmarshalVia_codec`, `marshalVia_ptr`, `unmarshalVia_ptr` unfold the
   dispatch.
 * `kitTypes` (the 14 named types jsongen's same-package methods cover: `etc/dsv/vr.py`'s
-  `jsonmodel_roots`) and `kitCodecOk F` (the kit's JSON facts, persistent: the registered codec
+  `jsonmodel_roots`) and `kitCodecOk F` (the driver's JSON facts, persistent: the registered codec
   meets `codecPart jc`, every kit type's methods meet `jc`; `jsoncodec.Scan` computes `F`).
 * `bufio.errWf`, `bufio.errOrNil` are the main tree's (`Proof/bufio/ErrOrNil.lean`).
 -/
@@ -45,10 +45,10 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std
 
 namespace encoding.json
 
-/-- The package of the kit's generated codec functions (the lab's `JsonKit.pkg`). -/
+/-- The package of the driver's generated codec functions (the lab's `JsonKit.pkg`). -/
 def kitPkg : GoString := go!"github.com/tangledbytes/go-vsr/examples/vsrnet"
 
-/-- The kit's generated function `name` (in `kitPkg`). -/
+/-- The driver's generated function `name` (in `kitPkg`). -/
 def kitFn [GooseExts] [GoSemanticsFunctions] (name : GoString) : GoFunc :=
   functions (kitPkg ++ go!"." ++ name) []
 
@@ -142,14 +142,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : encoding.json.Assumptions]
 
-/-- The `*Codec` `c` holds the kit's codec functions, for good (persistent). -/
+/-- The `*Codec` `c` holds the driver's codec functions, for good (persistent). -/
 def codecFns (c : Loc) : IProp GF :=
   codecFnsWith (kitFn go!"jsonMarshal") (kitFn go!"jsonUnmarshal") c
 
 instance codecFns_persistent (c : Loc) : Persistent (codecFns (GF := GF) c) := by
   unfold codecFns; infer_instance
 
-/-- The kit's codec is registered, for good (persistent): the main tree's `codecSetWith` at the
+/-- The driver's codec is registered, for good (persistent): the main tree's `codecSetWith` at the
 kit's functions (the registry's mutex, `codec ↦□ c`, `codecFns c`). -/
 def codecSet : IProp GF :=
   codecSetWith (kitFn go!"jsonMarshal") (kitFn go!"jsonUnmarshal")
@@ -184,7 +184,7 @@ def kitTypes : List go.GoType :=
 
 variable [jc : models_lab.jsoncodec.JsonCodec GF]
 
-/-- **The kit's JSON facts** (persistent): `F` is `jsoncodec.Scan`'s function (`JsonScan.scanF`),
+/-- **The driver's JSON facts** (persistent): `F` is `jsoncodec.Scan`'s function (`JsonScan.scanF`),
 the registered codec's functions meet `codecPart jc` and `jsoncodec.Scan` computes `F`
 (`codecOkWith`), and every kit type's methods meet `jc` (`typeCodecOk`). -/
 def kitCodecOk (F : List w8 → Bool → w64 × w64) : IProp GF :=
@@ -195,14 +195,14 @@ def kitCodecOk (F : List w8 → Bool → w64 × w64) : IProp GF :=
 instance kitCodecOk_persistent F : Persistent (kitCodecOk (GF := GF) F) := by
   unfold kitCodecOk; infer_instance
 
-/-- `F` is `jsoncodec.Scan`'s function, from the kit's facts. -/
+/-- `F` is `jsoncodec.Scan`'s function, from the driver's facts. -/
 theorem kitCodecOk_pin (F : List w8 → Bool → w64 × w64) :
     kitCodecOk (GF := GF) F ⊢ ⌜F = JsonScan.scanF⌝ := by
   unfold kitCodecOk
   iintro ⟨%h, -⟩
   ipureintro; exact h
 
-/-- A kit type's methods, from the kit's facts. -/
+/-- A kit type's methods, from the driver's facts. -/
 theorem kitCodecOk_type (F : List w8 → Bool → w64 × w64) (T : go.GoType) (hT : T ∈ kitTypes) :
     kitCodecOk (GF := GF) F ⊢ typeCodecOk jc F T := by
   unfold kitCodecOk
@@ -211,7 +211,7 @@ theorem kitCodecOk_type (F : List w8 → Bool → w64 × w64) (T : go.GoType) (h
   ispecialize Hts $$ %T %hT
   iexact Hts
 
-/-- The scanner's fact, from the kit's facts. -/
+/-- The scanner's fact, from the driver's facts. -/
 theorem kitCodecOk_scan (F : List w8 → Bool → w64 × w64) :
     kitCodecOk (GF := GF) F ⊢ models_lab.jsoncodec.scanOk F models_lab.jsoncodec.scanFn := by
   unfold kitCodecOk codecOkWith
@@ -219,7 +219,7 @@ theorem kitCodecOk_scan (F : List w8 → Bool → w64 × w64) :
   icases H with ⟨-, ⟨-, -, Hs⟩, -⟩
   iexact Hs
 
-/-- The codec's route at `codecPart jc`, from the kit's facts and the codec registered. -/
+/-- The codec's route at `codecPart jc`, from the driver's facts and the codec registered. -/
 theorem kitCodecOk_route (F : List w8 → Bool → w64 × w64) :
     codecSet (GF := GF) ∗ kitCodecOk F ⊢ codecRoute (codecPart jc) F := by
   unfold kitCodecOk codecRoute codecSet
@@ -230,7 +230,7 @@ theorem kitCodecOk_route (F : List w8 → Bool → w64 × w64) :
   · iexact Hset
   iexact Hc
 
-/-- `Unmarshal` into a `*T`, `T` a kit type with `JSONModelUnmarshal`, from the kit's facts. -/
+/-- `Unmarshal` into a `*T`, `T` a driver type with `JSONModelUnmarshal`, from the driver's facts. -/
 theorem kitCodecOk_unmarshalVia (F : List w8 → Bool → w64 × w64) (T : go.GoType) (l : Loc)
     (hT : T ∈ kitTypes)
     (h : go.typeSetContains (go.GoType.PointerType T) encoding.json.modelUnmarshaler.ty = true) :
@@ -241,7 +241,7 @@ theorem kitCodecOk_unmarshalVia (F : List w8 → Bool → w64 × w64) (T : go.Go
   · iapply kitCodecOk_type F T hT $$ Hk
   · iapply kitCodecOk_scan F $$ Hk
 
-/-- `Marshal` of a `*T`, `T` a kit type with `JSONModelMarshalPtr`, from the kit's facts. -/
+/-- `Marshal` of a `*T`, `T` a driver type with `JSONModelMarshalPtr`, from the driver's facts. -/
 theorem kitCodecOk_marshalVia (F : List w8 → Bool → w64 × w64) (T : go.GoType) (l : Loc)
     (hT : T ∈ kitTypes)
     (h : go.typeSetContains (go.GoType.PointerType T) encoding.json.modelMarshalerPtr.ty = true) :

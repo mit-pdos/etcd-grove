@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/jsoncodec/Facts.lean (
 notes/dsv-vr.md).
 -/
 /-
-The pure framing facts of the kit's encodings: every encoding is well formed (`ok`, shallow),
+The pure framing facts of the driver's encodings: every encoding is well formed (`ok`, shallow),
 the scanner frames an event's line and asks for more on a strict prefix (`scanF_line'`,
 `scanF_partial'`), and the encodings are injective and frame uniquely (`lines_prefix`).
 -/

@@ -100,6 +100,16 @@ theorem Deployment.serveAddrs_sub (d : Deployment) : ∀ a ∈ d.serveAddrs, a �
   unfold addrs
   simp_all
 
+theorem Deployment.WF.serve_nodup {d : Deployment} (h : d.WF) : d.serveAddrs.Nodup := by
+  have hn := h.nodup
+  unfold Deployment.addrs at hn
+  exact (List.nodup_append.1 (List.nodup_append.1 (List.nodup_append.1 hn).1).1).2.1
+
+theorem Deployment.serveAddrs_getD {d : Deployment} (c : Nat) (hc : c < d.nc) :
+    d.serveAddrs[c]? = some (d.serveAddrs.getD c []) := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa [Deployment.serveAddrs] using hc)]
+  rfl
+
 end vr_dist
 
 end Perennial

@@ -1,5 +1,5 @@
 /-
-The key-value map's porcupine model, pure (notes/dsv-vr.md, step 3): `step` (kit.go) on the model's
+The key-value map's porcupine model, pure (notes/dsv-vr.md, step 3): `step` (vsrnet.go) on the model's
 state `(Cur, Pend)` is the pending-writes model's step `pSeq kvB` (`Kit.lean`) on any set of
 configurations the state stands for (`Rep`): `stepG_pSeq`.
 
@@ -39,7 +39,7 @@ def lk : List (GoString × GoString) → VsrModel.Store
   | [] => fun _ => none
   | (k, v) :: t => fun k' => if k' = k then some v else lk t k'
 
-/-- `set p k v` (kit.go): every pair of `k` replaced by `(k, v)`, or `(k, v)` added. -/
+/-- `set p k v` (vsrnet.go): every pair of `k` replaced by `(k, v)`, or `(k, v)` added. -/
 def setP (p : List (GoString × GoString)) (k v : GoString) : List (GoString × GoString) :=
   if p.any (fun x => decide (x.1 = k)) then p.map (fun x => if x.1 = k then (k, v) else x)
   else p ++ [(k, v)]
@@ -101,7 +101,7 @@ def DOk (Cur : List (GoString × GoString)) (Pend : List KIn) (c : Cfg) : Prop :
 def Rep (s : PSet VsrModel.Store KIn) (Cur : List (GoString × GoString)) (Pend : List KIn) : Prop :=
   (∃ c, s c ∧ c.st = lk Cur ∧ c.pend.Perm Pend) ∧ ∀ c, s c → DOk Cur Pend c
 
-/-- `step` (kit.go) on the model's pure state: its verdict and next `(Cur, Pend)`. -/
+/-- `step` (vsrnet.go) on the model's pure state: its verdict and next `(Cur, Pend)`. -/
 def stepG (Cur : List (GoString × GoString)) (Pend : List KIn) (i : KIn) (a : Ans KOut) :
     Bool × List (GoString × GoString) × List KIn :=
   match a with
