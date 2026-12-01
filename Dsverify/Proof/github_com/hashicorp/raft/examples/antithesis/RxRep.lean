@@ -98,6 +98,209 @@ theorem ae_agreeT (σ : PState) (hP : PInv σ) (i : SID) (hi : i ∈ σ.srvs) (T
     rw [e] at ht
     rw [hj', ht, ae_slice_term hae (by omega) (by omega)]
 
+/-- (helper hh, §12.6 R9) **rpc.reply, an append's failure whose commit moved** (B 406-407, `LateCommit`): as
+`sim_replyAppendFail.law`, the reported commit `cm` above the node's, a leader commit of a term at most the node's
+(R4's leader `cidxProv`, within its durable prefix). The binding accepts it; `Sim`'s laws state only the unmoved case.
+An open law (`AntOpenAt.rxFailMoved`). -/
+abbrev sim_replyAppendFailMoved.law : Prop :=
+  ∀ (cfg : HraftCheck.Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
+    (T prev pt : Nat) (ents : RLog) (lci rt cm k : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → S.cfg.server[k]? = some (nameOf i) →
+    rt ≤ (V i).cur.term → S.commitIndex[k]! < cm → cm ≤ (σ.srv i).dur.1 →
+    (∃ T', T' ≤ (V i).cur.term ∧ LedOk S σ i T' cm) →
+    ∃ S', Takes S (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci)
+        (aeRespOf rt false) cm)) S' ∧
+      Sim cfg S' σ (upd V i { V i with flight := none })
+
+/-- (helper hh) **Why a reply's commit `c` is not ahead of the node's, or is a leader commit**: `0`; a reported
+commit `c' ≥ c` (its `Tok.cidx`); a leader commit of `T` with its quorum's acks. -/
+inductive RWhy where
+  | zr
+  | tok (c' : Nat)
+  | led (T : Nat) (Q : List (SID × Nat))
+
+def RWhy.toks (i : SID) : RWhy → List Tok
+  | .zr => []
+  | .tok c' => [.cidx (nameOf i) c']
+  | .led T Q => Q.map (fun jm => .fact (ackFactOf jm.1 i T jm.2))
+
+def RWhy.V (v : NodeV) (c : Nat) : RWhy → Prop
+  | .zr => c = 0
+  | .tok c' => c ≤ c'
+  | .led T Q => Q ≠ [] ∧ T ≤ v.cur.term
+
+def RWhy.A (i : SID) (c : Nat) : RWhy → PState → Prop
+  | .led T Q => LedA i T c Q
+  | _ => fun _ => True
+
+theorem RWhy.A_growsH {i : SID} {c : Nat} {σ σ' : PState} (w : RWhy) (h : w.A i c σ) (hg : GrowsH σ σ') :
+    w.A i c σ' := by
+  cases w with
+  | zr => trivial
+  | tok c' => trivial
+  | led T Q => exact LedA.growsH h hg
+
+/-- The cases in the checker's state: the commit not ahead of the node's, or a leader commit (`LedOk`). -/
+theorem RWhy.why {cfg : HraftCheck.Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {i : SID} (hi : i ∈ σ.srvs) {k : Nat} (hk : S.cfg.server[k]? = some (nameOf i)) {c : Nat} (w : RWhy)
+    (ht : ∀ t ∈ w.toks i, TokOk S t) (hV : w.V (V i) c) (hA : w.A i c σ) :
+    (c : Int) ≤ S.commitIndex[k]! ∨ ∃ T, T ≤ (V i).cur.term ∧ LedOk S σ i T c := by
+  cases w with
+  | zr =>
+    left
+    have h0 := cidx_of_tok hS hi hk (tok_cidx0 hS hi)
+    have hc : c = 0 := hV
+    rw [hc]; exact h0
+  | tok c' =>
+    left
+    have h1 := cidx_of_tok hS hi hk (c := c') (ht _ (by simp [RWhy.toks]))
+    have hc : c ≤ c' := hV
+    omega
+  | led T Q =>
+    right
+    exact ⟨T, hV.2, ledOk_acks (fun jm hjm => ht _ (List.mem_map.mpr ⟨jm, hjm, rfl⟩)) hV.1 hA⟩
+
+/-- (helper hh) **rpc.reply, an append's failure** (`sim_replyAppendFail.law`, and the open
+`sim_replyAppendFailMoved.law` for a moved leader commit). -/
+theorem accOk_replyAppendFailW (hu : sim_replyAppendFail.law) (hm : sim_replyAppendFailMoved.law)
+    (cfg : HraftCheck.Config) (i src : SID) (v : NodeV) (T prev pt : Nat) (ents : RLog) (lci rt c : Nat)
+    (w : RWhy) (hrt : rt ≤ v.cur.term) (hV : w.V v c) :
+    AccOk cfg i v (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci)
+        (aeRespOf rt false) c)) { v with flight := none }
+      (.ready (nameOf i) :: w.toks i) [] (fun σ => i ∈ σ.srvs ∧ c ≤ (σ.srv i).dur.1 ∧ w.A i c σ) := by
+  intro S σ V hS hP hR hi hV htok hA
+  subst hV
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  have hrd := htok _ List.mem_cons_self
+  rcases RWhy.why hS hi hk.1 w (fun t ht => htok t (List.mem_cons_of_mem _ ht)) hV hA.2.2 with h1 | ⟨T', hT', hl⟩
+  · obtain ⟨S', hT, hS'⟩ := hu cfg S σ V i src T prev pt ents lci rt c k hS hP hi hrd hk.1 hrt h1
+    exact ⟨S', hT, hS', by simp⟩
+  · by_cases hmv : S.commitIndex[k]! < (c : Int)
+    · obtain ⟨S', hT, hS'⟩ := hm cfg S σ V i src T prev pt ents lci rt c k hS hP hi hrd hk.1 hrt hmv hA.2.1
+        ⟨T', hT', hl⟩
+      exact ⟨S', hT, hS', by simp⟩
+    · obtain ⟨S', hT, hS'⟩ := hu cfg S σ V i src T prev pt ents lci rt c k hS hP hi hrd hk.1 hrt (by omega)
+      exact ⟨S', hT, hS', by simp⟩
+
+/-- (helper hh) **Why an append's success reply's commit `c` is accepted**: covered by the request (the follower case),
+a reported commit `c' ≥ c`, or a leader commit of `T` past the request's commit index. -/
+inductive SWhy where
+  | fol
+  | tok (c' : Nat)
+  | led (T : Nat) (Q : List (SID × Nat))
+
+def SWhy.toks (i : SID) : SWhy → List Tok
+  | .fol => []
+  | .tok c' => [.cidx (nameOf i) c']
+  | .led T Q => Q.map (fun jm => .fact (ackFactOf jm.1 i T jm.2))
+
+def SWhy.cw : SWhy → CommitWhy
+  | .fol => .follower
+  | .tok _ => .seen
+  | .led T Q => .leader T Q
+
+def SWhy.V (v : NodeV) (c lci k : Nat) : SWhy → Prop
+  | .fol => c ≤ lci ∧ c ≤ k
+  | .tok c' => c ≤ c'
+  | .led T Q => Q ≠ [] ∧ lci < c ∧ T ≤ v.dur.term
+
+/-- (helper hh) **rpc.reply, an append's success**, by `SWhy` (`accOk_replyAppendOk` with the tokens held: a
+reported commit's `Tok.cidx c'`, a leader commit's acks, whose first gives the leadership). -/
+theorem accOk_replyAppendOkW (h : sim_replyAppendOk.law) (cfg : HraftCheck.Config) (i src : SID) (v : NodeV)
+    (prev pt : Nat) (ents : RLog) (lci c : Nat) (w : SWhy) (hann : v.ann = none)
+    (hfl : v.flight = some (aeFact src i v.dur.term prev pt ents lci)) (hV : w.V v c lci (prev + ents.length)) :
+    AccOk cfg i v (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf v.dur.term prev pt ents lci)
+        (aeRespOf v.dur.term true) c)) { v with flight := none }
+      (.ready (nameOf i) :: .leader (nameOf src) v.dur.term :: w.toks i)
+      [.fact (ackFactOf i src v.dur.term (prev + ents.length)), .cidx (nameOf i) c, .reci v.dur.term c]
+      (ReplyOkA i src v prev pt ents lci c w.cw) := by
+  have hwF : w.cw = .follower → c ≤ lci ∧ c ≤ prev + ents.length := by
+    cases w with
+    | fol => intro _; exact hV
+    | tok c' => intro e; cases e
+    | led T Q => intro e; cases e
+  have hwL : ∀ T Q, w.cw = .leader T Q → lci < c ∧ T ≤ v.dur.term := by
+    cases w with
+    | fol => intro _ _ e; cases e
+    | tok c' => intro _ _ e; cases e
+    | led T Q =>
+      intro T' Q' e
+      simp only [SWhy.cw, CommitWhy.leader.injEq] at e
+      obtain ⟨rfl, rfl⟩ := e
+      exact ⟨hV.2.1, hV.2.2⟩
+  apply AccOk.toks_imp (accOk_replyAppendOk h cfg i src v prev pt ents lci c w.cw hann hfl hwF hwL)
+  intro S σ V _ _ ht t htm
+  cases w with
+  | fol => exact ht t htm
+  | tok c' =>
+    simp only [SWhy.cw, CommitWhy.toks, List.mem_cons, List.not_mem_nil, or_false] at htm
+    rcases htm with rfl | rfl | rfl
+    · exact ht _ List.mem_cons_self
+    · exact ht _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    · have hc : (c : Int) ≤ (c' : Int) := by have : c ≤ c' := hV; omega
+      exact tok_cidx_mono hc (ht _ (by simp [SWhy.toks]))
+  | led T Q =>
+    simp only [SWhy.cw, CommitWhy.toks, ledToks, List.mem_cons] at htm
+    rcases htm with rfl | rfl | rfl | hm
+    · exact ht _ List.mem_cons_self
+    · exact ht _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    · obtain ⟨jm, Q', hQ⟩ := List.exists_cons_of_ne_nil hV.1
+      exact ackTok_leader (ht (.fact (ackFactOf jm.1 i T jm.2)) (by simp [SWhy.toks, hQ]))
+    · exact ht t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (by simpa [SWhy.toks] using hm)))
+
+/-- (helper hh) **rpc.reply, a vote**, by `RWhy` (`sim_replyVote.law`, `sim_replyVoteMoved.law` for a moved leader
+commit): the node's own vote token for a grant; the grant's token and the replier's term token minted. -/
+theorem accOk_replyVoteW (hm : sim_replyVoteMoved.law) (hu : sim_replyVote.law) (cfg : HraftCheck.Config)
+    (i c : SID) (v : NodeV) (T li lt rt cm : Nat) (g : Bool) (w : RWhy) (hann : v.ann = none)
+    (hrt : rt ≤ v.dur.term) (hV : w.V v cm) :
+    AccOk cfg i v (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) v
+      (.ready (nameOf i) :: ((if g then [.vote (nameOf i) T (nameOf c)] else []) ++ w.toks i))
+      ((if g then [.fact (grantFactOf i c T)] else []) ++ [.term (nameOf i) rt])
+      (fun σ => i ∈ σ.srvs ∧ c ∈ σ.srvs ∧ cm ≤ (σ.srv i).dur.1 ∧ w.A i cm σ ∧
+        (g = true → ∃ L b, σ.votes i T = some (c, L, b))) := by
+  intro S σ V hS hP hR hi hV' htok hA
+  subst hV'
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  have hrd := htok _ List.mem_cons_self
+  have hvt : g = true → TokOk S (.vote (nameOf i) T (nameOf c)) := fun hg => htok _ (by subst hg; simp)
+  have hwt : ∀ t ∈ w.toks i, TokOk S t := fun t ht => htok t (List.mem_cons_of_mem _ (List.mem_append_right _ ht))
+  obtain ⟨-, hc, hcd, hwA, hvo⟩ := hA
+  have hcur : (V i).cur = (V i).dur := NodeV.cur_none hann
+  have hg' : g = false → (V i).ann = none ∧ rt ≤ (V i).dur.term := fun _ => ⟨hann, hrt⟩
+  have key : ∃ S', Takes S (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
+      Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T))) := by
+    have hun : (cm : Int) ≤ S.commitIndex[k]! → ∃ S', Takes S (atNode (nameOf i) (evReply go!"vote" (nameOf c)
+        (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧ Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T))) :=
+      fun hle => hu cfg S σ V i c T li lt rt cm k g hS hP hi hrd hk.1 hle (fun e => ⟨hvt e, hvo e⟩) hg'
+    rcases RWhy.why hS hi hk.1 w hwt hV hwA with h1 | ⟨T', hT', hl⟩
+    · exact hun h1
+    · by_cases hmv : S.commitIndex[k]! < (cm : Int)
+      · obtain ⟨S', hT, hS', hg1, -, -⟩ := hm cfg S σ V i c go!"vote" T li lt rt cm k g hS hP hi hrd hc hk.1
+          (Or.inl rfl) (fun e _ => ⟨hvt e, hvo e⟩) (fun _ h => absurd h (by decide))
+          (fun _ _ => by rw [hcur]; exact hrt) hmv hcd ⟨T', hT', hl⟩
+        exact ⟨S', hT, hS', fun e => hg1 e rfl⟩
+      · exact hun (by omega)
+  obtain ⟨S', hT, hS', hgr⟩ := key
+  refine ⟨S', hT, by rw [HraftAnt.upd_self]; exact hS', ?_⟩
+  intro t ht
+  rcases List.mem_append.mp ht with ht | ht
+  · cases g
+    · simp at ht
+    · simp only [if_true, List.mem_singleton] at ht; subst ht; exact hgr rfl
+  · rw [List.mem_singleton] at ht
+    subst ht
+    obtain ⟨k', hN, -, -, hposi⟩ := hS'.node hi
+    simp only [TokOk]
+    rw [hposi, get!_of hN.2.2.1, hcur]
+    omega
+
+theorem aStable_failW (i : SID) (v : NodeV) (c : Nat) (w : RWhy) :
+    AStableT i v (fun σ => i ∈ σ.srvs ∧ c ≤ (σ.srv i).dur.1 ∧ w.A i c σ) := by
+  intro σ σ' h hg _ _
+  have hg' := hg
+  obtain ⟨hs, _, _, _, _, _, _, _, _, _, hdur, _⟩ := hg
+  exact ⟨by rw [hs]; exact h.1, Nat.le_trans h.2.1 (hdur i h.1), w.A_growsH h.2.2 hg'⟩
+
 end pure
 
 /-! ## The frozen image and the closed entries' records -/
