@@ -43,7 +43,7 @@ private theorem wp_store_state_leader (c : CfgM) (r : Loc) (id : w64) (s : NStat
     (Hcfg : id ∈ c.voters) (Hpr : ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p)
     (Ht : s.term ≠ W64 0) (Ht0 : uint.Z s.gh.sn.t0 < uint.Z s.term)
     (Hhs : s.stepfn = stepFuncOf .leader → s.lead = id)
-    (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk s v p) :
+    (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk 0 s v p) :
     {{ ownRaftPhysCV (GF := GF) c c.voters r id s }}
       (App (Val (GoInstruction (GoStore StateType.ty)))
         (Val (PairV #(r.[raft, go!"state"]) go_etcd_io.raft.v3.StateLeader)))
@@ -104,7 +104,7 @@ theorem raft.becomeLeader.wp_proof
   -- lookup is on the tracker object
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
   icases ownRaftPhysC_prvals_ok c r id s1 $$ Hphys with ⟨%Hok1, %Hnw1, Hphys⟩
-  icases ownRaftPhysC_tracker_prvals c r id _ $$ Hphys with ⟨%tv, Htrkf, Htrk, Hback⟩
+  icases ownRaftPhysC_tracker_prvals c r id _ $$ Hphys with ⟨%tv, Htrkf, Htrk, #Hf2, Hback⟩
   wp_auto
   wp_apply wp_trackerC_progress_lookup c tv _ id ((GMap.elem_of_subseteq _ _).1 (voters_sub_ids c) _ Hcfg) $$ [$Htrk]
     as %pr ⟨-, %p0, %Hpv0, Hpr, Hprback⟩
@@ -122,6 +122,12 @@ theorem raft.becomeLeader.wp_proof
     obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9⟩ := (progressAbs_Some _ _ _).1 Habs
     exact (progressAbs_Some _ _ _).2 ⟨h1, h2, h3, h4, h5, h6, h8, h9⟩
   ihave Htrk := Hprback $$ %_ Hpr %rfl
+  -- (T2 stage 2: F2) the node's own `Progress` is exempt: `r.lead` is the node
+  ihave #Hvac : □ (⌜s1.role = .leader ∧ s1.stepfn = stepFuncOf .leader ∧ id ≠ s1.lead⌝ -∗
+      prAkV (GF := GF) s1 id (progressBecomeReplicate p0)) $$ []
+  · iintro !> %Hg
+    exact absurd (by rw [← hs1]; first | rfl | simp [becomeLeaderPre, resetTo, resetTo0]) Hg.2.2
+  ihave #Hf2' := prAkW_insert s1 id (progressBecomeReplicate p0) $$ Hf2 Hvac
   ihave Hphys := Hback $$ %_ %_ Htrkf Htrk
     %(PrvalsOk.insert (pvs := s1.prvals) Hok1 (fun Hl => (Hok1.lookup Hl Hpv0).becomeReplicate Hnw1
       (fun hns => by
@@ -129,9 +135,7 @@ theorem raft.becomeLeader.wp_proof
         have Hp0 : pvs !! id = some p0 := by rw [← hs1] at Hpv0; exact Hpv0
         obtain ⟨-, hm, -, -⟩ := Hrp id p0 Hp0
         rw [hm, if_pos rfl]
-        exact Hli1 (by rw [← hs1] at hns; exact hns)))
-      -- (T2 stage 2: F2) the node's own `Progress` is exempt: `r.lead` is the node
-      (by intro _ _ hne; exact absurd (by rw [← hs1]; first | rfl | simp [becomeLeaderPre, resetTo, resetTo0]) hne))
+        exact Hli1 (by rw [← hs1] at hns; exact hns)))) Hf2'
   -- `r.pendingConfIndex = r.raftLog.lastIndex()`
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id _ $$ Hphys with ⟨Hlog, Hback⟩

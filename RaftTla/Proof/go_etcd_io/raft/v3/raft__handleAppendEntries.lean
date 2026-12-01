@@ -258,7 +258,6 @@ theorem raft.handleAppendEntries.wp_proof
       wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
       icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
       wp_apply wp_raftLog_term $$ [$Hlog] as %t %err ⟨Hlog, -, -, -, #Herr, -⟩
-      · iapply storPast_zero
       ihave Hphys := Hlogback $$ Hlog
       wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
       wp_apply wp_raftLog_zeroTermOnOutOfBounds $$ [$Herr] as %t' -

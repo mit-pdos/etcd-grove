@@ -41,7 +41,9 @@ abbrev raftLog.firstIndex.spec : Prop :=
   {{ (i : w64), RET #i;
       ownRaftLog l ls ∗
       ⌜uint.Z ls.prev.index' + 1 ≤ uint.Z i ∧
-        uint.Z i ≤ max (uint.Z ls.prev.index') (uint.Z ls.fl) + 1⌝ ∗
+        uint.Z i ≤ max (uint.Z ls.prev.index') (uint.Z ls.fl) + 1 ∧
+        -- (2026-12-01, #66 T2 (A)) with a snapshot pending, past it
+        (ls.snap.isSome → uint.Z i = uint.Z ls.prev.index' + 1)⌝ ∗
       (⌜uint.Z i = uint.Z ls.prev.index' + 1⌝ ∨ storCut ls.storage (uint.Z i - 1)) }}
 
 end spec

@@ -45,8 +45,8 @@ package-level variable -- or a `nil` error and a fresh, owned snapshot, non-empt
   (`storCert`); the storage's snapshot is now the client's.
 
 (2026-12-01, #66 T2 (A)) Given a known compaction point `k` (`storPast`), the snapshot is at or past
-it, or is the pending one (at `logOff`): `maybeSendSnapshot` sends a snapshot at or past the leader's
-compaction mark (`NGhost.cmp`).
+it, or is the pending one (the log's base): `maybeSendSnapshot` sends a snapshot at or past the peer's
+storage-backed floor (`cutFloor`).
 
 The premise: the log is compacted (its boundary non-zero), or the storage is (`storPast`), so a
 storage snapshot is non-empty. The log comes back at the same state. -/
@@ -62,7 +62,7 @@ abbrev raftLog.snapshot.spec : Prop :=
       (⌜err = esu⌝ ∨
        (⌜err = interface.nil⌝ ∗ ∃ (sv : SnapshotM), ownSnapM snap (DFrac.own 1) sv ∗
         ⌜sv.Metadata'.Index' ≠ W64 0 ∧
-          (k ≤ uint.Z sv.Metadata'.Index' ∨ logOff ls ≤ uint.Z sv.Metadata'.Index')⌝ ∗
+          (k ≤ uint.Z sv.Metadata'.Index' ∨ ls.snap.isSome)⌝ ∗
         (⌜ls.snap ≠ none ∧ snapTrip sv sv.Metadata'.ConfState'.lists ∈ ls.ksn ∧
             uint.Z sv.Metadata'.Index' ≤ uint.Z ls.committed ∧
             plogTermAt ls.prev (ls.sents ++ ls.uents) sv.Metadata'.Index'

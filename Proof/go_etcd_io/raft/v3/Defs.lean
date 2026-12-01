@@ -1377,12 +1377,19 @@ def TermsKept (T : w64) (ls ls' : LogState) : Prop :=
   -- the storage, whose compaction backs the floors (`ownRaftPhys`'s `prAkW`): constant
   ls'.storage = ls.storage
 
+theorem snap_isSome_of {ls ls' : LogState} (h : ls'.snap = ls.snap ∨ ls'.snap = none) :
+    ls'.snap.isSome → ls.snap.isSome := by
+  intro hs
+  rcases h with e | e
+  · rw [e] at hs; exact hs
+  · rw [e] at hs; cases hs
+
 theorem TermsKept.of_eq {T : w64} {ls ls' : LogState} (hp : ls'.prev = ls.prev)
     (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents)
     (hsn : ls'.snap = ls.snap ∨ ls'.snap = none := by first | exact .inl rfl | exact .inr rfl)
     (hst : ls'.storage = ls.storage := by rfl) :
     TermsKept T ls ls' := by
-  refine ⟨?_, by rw [hp]; exact Int.le_refl _, fun h => by rcases hsn with e | e <;> rw [e] at h; exacts [h, absurd h (by simp)], hst⟩
+  refine ⟨?_, by rw [hp]; exact Int.le_refl _, snap_isSome_of hsn, hst⟩
   intro j t h; left; rw [hp, he] at h; exact h
 
 /-- An append of entries of `T` (`appendEntry`'s stamped batch) keeps the old terms. -/
@@ -1391,7 +1398,7 @@ theorem TermsKept.app {T : w64} {ls ls' : LogState} (es : List EntryM) (hp : ls'
     (hsn : ls'.snap = ls.snap ∨ ls'.snap = none := by first | exact .inl rfl | exact .inr rfl)
     (hst : ls'.storage = ls.storage := by rfl) :
     TermsKept T ls ls' := by
-  refine ⟨?_, by rw [hp]; exact Int.le_refl _, fun h => by rcases hsn with e | e <;> rw [e] at h; exacts [h, absurd h (by simp)], hst⟩
+  refine ⟨?_, by rw [hp]; exact Int.le_refl _, snap_isSome_of hsn, hst⟩
   intro j t h
   rw [hp, he] at h
   unfold plogTermAt at h ⊢

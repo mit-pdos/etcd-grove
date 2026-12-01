@@ -856,7 +856,7 @@ theorem RawNode.acceptReady.wp_proof
   · ipureintro; intro _; rw [logLast_acceptApplying, logLast_acceptUnstable, HlL]; exact Int.le_refl _
   · -- (2026-11-30, T2 stage 2: F2) the log's terms and the commit index unchanged, `NGhost.ak` too
     ipureintro; intro _ _
-    refine ⟨TermsKept.of_eq (by rw [Haf.1, Hf_prev]) ?_ (by rw [Haf.2.2.2.1, Hf_cm]; exact Int.le_refl _), rfl⟩
+    refine ⟨TermsKept.of_eq (by rw [Haf.1, Hf_prev]) ?_ (.inl (by rw [Haf.2.1, Hf_snap])) (by rw [Haf.2.2.1, Hf_st]), rfl⟩
     rw [Haf.2.2.2.2.2.2.2.2.2.2.2.2.2, Haf.2.2.2.2.2.2.2.2.2.2.2.2.1]
     exact congr (congrArg (· ++ ·) Hf_sents) Hf_uents
   · ipureintro

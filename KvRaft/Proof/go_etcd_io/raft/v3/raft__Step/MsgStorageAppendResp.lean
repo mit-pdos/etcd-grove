@@ -428,7 +428,7 @@ theorem ackOpen (c : CfgM) (r : Loc) (id : w64) (s : NState) (sv : SnapshotM)
     fun _ => ⟨h1, h5, h6, by rw [h4]; exact Int.le_refl _⟩
   iapply Hback $$ %_ Hlog %(LogGhOk.of_off Hghoff Hkeep0 (SnpOk.ackL _ Hgh0.1.2.1) ((ackLog_sn _ _).trans Hgh0.1.2.2) h6 (by cases h : s.logst.sat <;> simp [ackLog, h]))
     %(fun _ => logLast_le_of_fields (by rw [h1]) (by rw [h2]) (by rw [h3]))
-    %(fun _ _ => TermsKept.of_eq (by rw [h1]) (by rw [h2, h3]) (Int.le_of_eq (by rw [h4])))
+    %(fun _ _ => TermsKept.of_eq (by rw [h1]) (by rw [h2, h3]) (.inl h5) h6)
 
 -- (2026-10-21) 4000000, not 1000000: under a parallel full build this proof ran out of 1000000
 -- heartbeats once and passes alone, since `word`'s caches (Perennial's `Std/Word/Cache.lean`,

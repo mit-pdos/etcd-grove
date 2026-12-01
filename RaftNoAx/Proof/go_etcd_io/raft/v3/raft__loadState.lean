@@ -75,7 +75,7 @@ theorem raft.loadState.wp_proof
       | word
   ihave Hphys := Hlogback $$ %_ HL %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl (hcm := Hc.1))
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
-    %(fun _ _ => TermsKept.of_eq rfl rfl Hc.1)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   wp_apply wp_HardState_GetTerm.1 hp hs $$ [$Hhs]
   wp_apply raft.wp_store_Term cfg r id { s with logst := { s.logst with committed := hs.Commit' } }
     hs.Term' Hle (fun h => absurd h HnlL) $$ Hphys as Hphys

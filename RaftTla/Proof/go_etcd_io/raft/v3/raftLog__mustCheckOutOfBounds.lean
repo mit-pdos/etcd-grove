@@ -51,7 +51,11 @@ theorem raftLog.mustCheckOutOfBounds.wp_proof
     icases Hcut with (%Hfe | #Hcut)
     · exfalso; word
     isplitr
-    · ipureintro; word
+    · ipureintro
+      refine ⟨by word, ?_⟩
+      cases hs : ls.snap with
+      | none => rfl
+      | some sid => exfalso; have := Hfi.2.2 (by simp [hs]); word
     iframe ErrCompacted
     iapply storPast_mono _ _ _ (by word : uint.Z lo ≤ uint.Z fi - 1)
     iapply storPast_of_cut

@@ -133,7 +133,7 @@ local macro "msa_fetch" : tactic => `(tactic| (
   rotate_left
   · -- (D19i part 1) `ErrCompacted`: the application compacted past `pr.Next`; no entries, so
     -- `false` without `sendIfEmpty`, else a snapshot
-    obtain ⟨rfl, Hsle2⟩ := Hsle
+    obtain ⟨rfl, Hsle2, Hsle3⟩ := Hsle
     ihave #Hinit := isInitialized_access $$ Hpkg
     iNamed Hinit
     icombine Herr_e ErrCompacted gives %Heq_e
@@ -176,13 +176,19 @@ local macro "msa_fetch" : tactic => `(tactic| (
       obtain ⟨Htr, Hnc⟩ := Htr
       -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
       icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
+      -- (2026-12-01, T2 (A)) the storage compacted past `Next`, no snapshot pending: the floor raised there
+      ihave #Hnext : (∃ n : Int, ⌜∀ p', s.prvals !! to = some p' → uint.Z p'.next ≤ cutFloor n s.logst⌝ ∗
+          storPast (GF := GF) s.logst.storage n) $$ []
+      · iexists (uint.Z p.next)
+        iframe Hcut_e
+        ipureintro
+        intro p' hp'; rw [Hpvs] at hp'; cases hp'
+        unfold cutFloor; rw [Hsle3]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+        omega
       wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none)
-          (fun p' hp' => by
-            rw [Hpvs] at hp'; cases hp'
-            have := Hflc.1; have := Hflc.2.1; word) $$ [Hphys]
+          $$ [Hphys]
         as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
-      · iframe
-        try iexact Hcompact
+      · iframe Hphys Hnext Hcompact
       ihave HG : G ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox $$ [HG]
       · rw [Hidx.eq Htr Hnc ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox s.outbox]; iexact HG
       iapply HΦ
@@ -233,15 +239,15 @@ private theorem sentEntries_ok (s : NState) (p : Progress) (sl_e : GoSlice) (es_
   omega
 
 /-- (2026-11-30, T2 stage 2: F2) `SentEntries` keeps `PrAk` (as `sentEntries_ok` the bound). -/
-private theorem sentEntries_ak (s : NState) (id to : w64) (p : Progress) (sl_e : GoSlice)
+private theorem sentEntries_ak (cf : Int) (s : NState) (id to : w64) (p : Progress) (sl_e : GoSlice)
     (es_e : List EntryM) (psz : w64) (Hok : s.role = .leader → PrOkN s.gh.ns s.logst p)
-    (Hak : s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk s to p)
+    (Hak : s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p)
     (Hnw : LogNoWrap s.logst)
     (Hlen : es_e.length = sint.nat sl_e.len ∧ 0 ≤ sint.Z sl_e.len)
     (Hlo : uint.Z s.logst.prev.index' + 1 ≤ uint.Z p.next)
     (Hpre : es_e <+: plogFrom (toPState s).base (toPState s).log p.next) :
     s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id →
-      PrAk s to (progressSentEntries p sl_e.len psz) := by
+      PrAk cf s to (progressSentEntries p sl_e.len psz) := by
   intro Hl Hf Hne
   have Hp := Hok Hl
   have Hlz := Hnw.logLast_Z
@@ -332,14 +338,14 @@ local macro "msa_send" : tactic => `(tactic| (
   wp_apply wp_payloadsSize sl_e es_e DFrac.discard $$ [] as %psz ⟨-, -⟩
   · iframe # ∗
   -- `pr.SentEntries(...)`: `send` changed only the outbox, so `pr` is still at `p`
-  icases ownRaftPhysC_pr_upd c r id _ to pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hak, %Hnw, Hpa, Hpback⟩
+  icases ownRaftPhysC_pr_upd c r id _ to pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %cf, %Hak, %Hnw, Hpa, Hpback⟩
   have Hwin2 : p.state = .replicate → 0 < sint.Z sl_e.len → inflightsFull p.infl = false :=
     fun H1 H2 => Hwin H1 (fun Heq => by rw [Heq] at Hlen; obtain ⟨Hl1, -⟩ := Hlen; simp only [List.length_nil] at Hl1; word)
   wp_apply wp_Progress_SentEntries pr p _ _ Hnosnap Hwin2 $$ [Hpa] as Hpa
   · iframe
   ihave Hphys := Hpback $$ %_ Hpa %(progressSentEntries_learner _ _ _)
     %(sentEntries_ok s p sl_e es_e psz Hok Hnw Hlen Hlo Hpkgpre)
-    %(sentEntries_ak s id to p sl_e es_e psz Hok Hak Hnw Hlen Hlo Hpkgpre)
+    %(sentEntries_ak cf s id to p sl_e es_e psz Hok Hak Hnw Hlen Hlo Hpkgpre)
   -- `pr.SentCommit(r.raftLog.committed)`: the argument first, then `pr` once more, at
   -- the value `SentEntries` left
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
@@ -349,7 +355,7 @@ local macro "msa_send" : tactic => `(tactic| (
   ihave Hlog := Hlb $$ Hl
   ihave Hphys := Hlogback $$ Hlog
   icases ownRaftPhysC_pr_upd c r id _ to pr (progressSentEntries p sl_e.len psz)
-    $$ Hphys %Hlk %(GMap.lookup_insert_eq _ _ _) with ⟨%Hok2, %Hak2, -, Hpa, Hpback⟩
+    $$ Hphys %Hlk %(GMap.lookup_insert_eq _ _ _) with ⟨%Hok2, %cf2, %Hak2, -, Hpa, Hpback⟩
   wp_apply wp_Progress_SentCommit $$ [Hpa] as Hpa
   · iframe
   ihave Hphys := Hpback $$ %_ Hpa %rfl %(fun Hl => (Hok2 Hl).sentCommit _)
@@ -494,8 +500,7 @@ theorem raft.maybeSendAppend.wp_proof
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
   icases ownRaftLog_nowrap _ _ $$ Hlog with ⟨%Hnw, Hlog⟩
   icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hlwf, Hlog⟩
-  wp_apply wp_raftLog_term _ s.logst _ 0 $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, -, -, #Hcut⟩
-  · iapply storPast_zero
+  wp_apply wp_raftLog_term _ s.logst _ $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, %Hkl, -, #Hcut⟩
   icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflc, Hlog⟩
   icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcmc, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
@@ -551,20 +556,37 @@ theorem raft.maybeSendAppend.wp_proof
     wp_auto
     -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
     icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
-    -- (2026-11-30, T2 stage 2: F2) `Next - 1` below the base or below the floor: at most `committed`
-    have Hnxc : ∀ p', s.prvals !! to = some p' → uint.Z p'.next ≤ uint.Z s.logst.committed + 1 := by
-      intro p' hp'; rw [Hpvs] at hp'; cases hp'
-      obtain ⟨h1, h2, -, -, -⟩ := Hpok.1
+    -- (2026-12-01, T2 (A)) `Next - 1` below the base (floor `0`), or the storage compacted past it in
+    -- range, no snapshot pending (floor `Next`)
+    ihave #Hnext : (∃ n : Int, ⌜∀ p', s.prvals !! to = some p' → uint.Z p'.next ≤ cutFloor n s.logst⌝ ∗
+        storPast (GF := GF) s.logst.storage n) $$ []
+    · obtain ⟨h1, h2, -, -, -⟩ := Hpok.1
       have Hll := (show LogNoWrap s.logst from Hnw).logLast_Z
-      have := Hflc.1; have := Hflc.2.1; have := Hcmc.1.1
-      by_cases hr : (uint.Z s.logst.prev.index' ≤ uint.Z (p.next - W64 1) ∧
-          uint.Z (p.next - W64 1) ≤ uint.Z s.logst.prev.index' + (s.logst.sents.length : Int)
-            + (s.logst.uents.length : Int))
-      · by_cases hf : uint.Z s.logst.fl ≤ uint.Z (p.next - W64 1)
-        · exact absurd (Herr.2 hr hf) (fun h => by cases h)
-        · word
-      · word
-    wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) Hnxc $$ [$Hphys $Hcompact]
+      have Hpl := prev_le_cutFloor 0 s.logst
+      by_cases Hbelow : uint.Z p.next ≤ uint.Z s.logst.prev.index'
+      · iexists 0
+        isplitr
+        · ipureintro
+          intro p' hp'; rw [Hpvs] at hp'; cases hp'; omega
+        · iapply storPast_zero
+      icases Hcut with (%Hc | #Hc)
+      · exfalso
+        rcases Hc with Hc | Hnot
+        · cases Hc
+        apply Hnot; constructor <;> word
+      · cases Hsn : s.logst.snap with
+        | some sid =>
+          exfalso
+          rcases Hkl (fun h => by cases h) (by simp [Hsn]) with h | h <;> word
+        | none =>
+          iexists (uint.Z p.next)
+          isplitr
+          · ipureintro
+            intro p' hp'; rw [Hpvs] at hp'; cases hp'
+            unfold cutFloor; rw [Hsn]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+            omega
+          · iapply storPast_mono s.logst.storage (uint.Z (p.next - W64 1) + 1) (uint.Z p.next) (by word) $$ Hc
+    wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) $$ [$Hphys $Hcompact $Hnext]
       as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
     ihave HG : G ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox $$ [HG]
     · rw [Hidx.eq Htr Hnc ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox s.outbox]; iexact HG

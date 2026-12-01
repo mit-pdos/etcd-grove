@@ -109,20 +109,22 @@ private theorem ownRaftPhys_pr_at (r : Loc) (id : w64) (s : NState) (pvs : GMap 
       ⌜pvs !! to = some p⌝ -∗
       -- (stage R8a) the leader's progress bound of the value, taken back of the new one
       ⌜s.role = .leader → PrOkN s.gh.ns s.logst p⌝ ∗ ⌜LogNoWrap s.logst⌝ ∗
-      -- (2026-11-30, T2 stage 2: F2) `PrAk` of the value, taken back of the new one
-      ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk s to p⌝ ∗
+      -- (2026-11-30, T2 stage 2: F2) `PrAk` of the value, taken back of the new one; (2026-12-01,
+      -- T2 (A)) at the peer's storage-backed floor `cf` (`prAkV`)
+      ∃ cf : Int, ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p⌝ ∗
       ownProgress pr p ∗
       (∀ p', ownProgress pr p' -∗ ⌜p'.learner = p.learner⌝ -∗
          ⌜s.role = .leader → PrOkN s.gh.ns s.logst p'⌝ -∗
-         ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk s to p'⌝ -∗
+         ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p'⌝ -∗
          ownRaftPhysCV c c.voters r id { s with prvals := <[to := p']> pvs }) := by
   iintro Hphys %Hlk %Hv
   icases ownRaftPhysC_pr_upd c r id { s with prvals := pvs } to pr p $$ Hphys %Hlk %Hv
-    with ⟨%Hok, %Hak, %Hnw, Hp, Hback⟩
+    with ⟨%Hok, %cf, %Hak, %Hnw, Hp, Hback⟩
   isplitr
   · ipureintro; exact Hok
   isplitr
   · ipureintro; exact Hnw
+  iexists cf
   isplitr
   · ipureintro; exact Hak
   iframe Hp
@@ -429,7 +431,7 @@ theorem wp_stepLeader_report
   obtain ⟨p, Hpvs⟩ : ∃ p, s.prvals !! m.From' = some p := by
     rw [← GMap.elem_of_dom, Hpdom, GMap.elem_of_dom]; exact ⟨pr, Hlk⟩
   ihave Hphys := ownRaftPhys_prvals_self c r id s $$ Hphys
-  icases ownRaftPhys_pr_at c r id s s.prvals m.From' pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+  icases ownRaftPhys_pr_at c r id s s.prvals m.From' pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
   iNamed Hpa
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hpv
   wp_if_destruct
@@ -535,7 +537,7 @@ theorem wp_stepLeader_report
     iNamed HR
     -- `pr.MsgAppFlowPaused = true`
     icases ownRaftPhys_pr_at c r id s (<[m.From' := p']> s.prvals) m.From' pr p' $$ Hphys
-      %Hlk %(GMap.lookup_insert_eq _ _ _) with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+      %Hlk %(GMap.lookup_insert_eq _ _ _) with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
     iNamed Hpa
     wp_auto
     have Habs2 := (progressAbs_Some _ _ _).1 Habs
@@ -945,7 +947,7 @@ theorem wp_stepLeader_hbresp
   obtain ⟨p, Hpvs⟩ : ∃ p, s.prvals !! m.From' = some p := by
     rw [← GMap.elem_of_dom, Hpdom, GMap.elem_of_dom]; exact ⟨pr, Hlk⟩
   ihave Hphys := ownRaftPhys_prvals_self c r id s $$ Hphys
-  icases ownRaftPhys_pr_at c r id s s.prvals m.From' pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+  icases ownRaftPhys_pr_at c r id s s.prvals m.From' pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
   iNamed Hpa
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hpv
   wp_if_destruct
@@ -1373,8 +1375,9 @@ theorem appRespRan_of_ranCond (s : NState) (src idx : w64) (p : Progress) (hp : 
 
 /-- (2026-11-30, T2 stage 2: F2) `MaybeUpdate(n)` keeps `PrAk`: at `n = 0` it changes nothing, any other
 acceptance is recorded. -/
-private theorem prAk_maybeUpdate {s : NState} {v : w64} {p : Progress} {n : w64} (H : PrAk s v p)
-    (Hr : n ≠ W64 0 → (s.gh.ak !! (v, s.term)).isSome) : PrAk s v (progressMaybeUpdate p n) := by
+private theorem prAk_maybeUpdate {c : Int} {s : NState} {v : w64} {p : Progress} {n : w64}
+    (H : PrAk c s v p) (Hr : n ≠ W64 0 → (s.gh.ak !! (v, s.term)).isSome) :
+    PrAk c s v (progressMaybeUpdate p n) := by
   by_cases h0 : n = W64 0
   · subst h0
     have : ¬ uint.Z p.matched < uint.Z (W64 0) := by have := uint_Z_nonneg p.matched; word
@@ -1517,7 +1520,7 @@ theorem wp_stepLeader_appresp
   obtain ⟨p, Hpvs⟩ : ∃ p, s.prvals !! m.From' = some p := by
     rw [← GMap.elem_of_dom, Hpdom, GMap.elem_of_dom]; exact ⟨pr, Hlk⟩
   ihave Hphys := ownRaftPhys_prvals_self c r id s $$ Hphys
-  icases ownRaftPhys_pr_at c r id s s.prvals m.From' pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+  icases ownRaftPhys_pr_at c r id s s.prvals m.From' pr p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
   iNamed Hpa
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hpv
   wp_if_destruct
@@ -1543,7 +1546,7 @@ theorem wp_stepLeader_appresp
     -- `pr.MaybeUpdate(m.Index) || (pr.Match == m.Index && pr.State == StateProbe)`: its
     -- value does not matter to the postcondition, only that `pr` is left at
     -- `MaybeUpdate`'s value
-    icases ownRaftPhys_pr_at c r id s pvs1 m.From' pr p $$ Hphys %Hlk %Hpvs1' with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+    icases ownRaftPhys_pr_at c r id s pvs1 m.From' pr p $$ Hphys %Hlk %Hpvs1' with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
     -- (raft37-goose-lean-a1, D21 M3) the shortcut only when the probe is at the acked index:
     -- `pr.Match == m.Index && pr.State == StateProbe && pr.Next == pr.Match+1`; its value is
     -- `true` only when `MaybeUpdate` raised `Match` or the probe was at `Match + 1`
@@ -1667,7 +1670,7 @@ theorem wp_stepLeader_appresp
         "m" ∷ m_ptr ↦ ml ∗ "Hm" ∷ msgPtsC ml dq dqe cap ⟨m, ents, sn, ctx, rs⟩ ∗ "r" ∷ r_ptr ↦ r ∗ "pr" ∷ pr_ptr ↦ pr) at next
       with [Hphys m Hm r pr] as HJ
     · icases ownRaftPhys_pr_at c r id s pvs2 m.From' pr p2 $$ Hphys %Hlk %Hpvs2'
-        with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+        with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
       iNamed Hpa
       have Habs2 := (progressAbs_Some _ _ _).1 Habs
       have Hst := Habs2.2.1
@@ -1731,7 +1734,7 @@ theorem wp_stepLeader_appresp
           wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
           wp_raft_logC
           icases ownRaftPhys_pr_at c r id s pvs2 m.From' pr p2 $$ Hphys %Hlk %Hpvs2'
-            with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+            with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
           wp_apply wp_Progress_BecomeProbe $$ [$Hpa] as Hpa
           wp_apply wp_Progress_BecomeReplicate $$ [$Hpa] as Hpa
           ihave Hphys := Hpback $$ %(progressBecomeReplicate (progressBecomeProbe p2)) Hpa %(by first | rfl | simp)
@@ -1744,7 +1747,7 @@ theorem wp_stepLeader_appresp
           ipureintro; rfl
         · -- `pr.State == StateReplicate`: no, `StateSnapshot`
           icases ownRaftPhys_pr_at c r id s pvs2 m.From' pr p2 $$ Hphys %Hlk %Hpvs2'
-            with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+            with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
           iNamed Hpa
           have Hst' := ((progressAbs_Some _ _ _).1 Habs).2.1
           wp_auto
@@ -1827,7 +1830,7 @@ theorem wp_stepLeader_appresp
           ihave Hlog := Hlb $$ Hl
           ihave Hphys := Hlogback $$ Hlog
           icases ownRaftPhys_pr_at c r id s pvs3 m.From' pr p3 $$ Hphys %Hlk %Hpvs3'
-            with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+            with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
           wp_apply wp_Progress_CanBumpCommit $$ [$Hpa] as Hpa
           ihave Hphys := Hpback $$ %p3 Hpa %(by first | rfl | simp) %(by prok) %(by prak)
           ihave Hphys := ownRaftPhys_ins_id c r id s pvs3 m.From' p3 Hpvs3' $$ Hphys
@@ -2259,7 +2262,7 @@ theorem wp_stepLeader_appresp
     iNamed HR
     wp_auto
     -- `pr.MaybeDecrTo(m.Index, nextProbeIdx)`
-    icases ownRaftPhys_pr_at c r id s pvs1 m.From' pr p $$ Hphys %Hlk %Hpvs1' with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+    icases ownRaftPhys_pr_at c r id s pvs1 m.From' pr p $$ Hphys %Hlk %Hpvs1' with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
     wp_apply wp_GetIndex.1 ml _ _ _ _ $$ [$Hm] as Hm
     wp_apply wp_Progress_MaybeDecrTo $$ [$Hpa] as Hpa
     ihave Hphys := Hpback $$ %(progressMaybeDecrTo p m.Index' np).2 Hpa %(by first | rfl | simp)
@@ -2291,7 +2294,7 @@ theorem wp_stepLeader_appresp
     wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
     wp_raft_logC
     -- `if pr.State == StateReplicate { pr.BecomeProbe() }`
-    icases ownRaftPhys_pr_at c r id s pvs2 m.From' pr p2 $$ Hphys %Hlk %Hpvs2' with ⟨%Hok, %Hnw, %Hak, Hpa, Hpback⟩
+    icases ownRaftPhys_pr_at c r id s pvs2 m.From' pr p2 $$ Hphys %Hlk %Hpvs2' with ⟨%Hok, %Hnw, %cf, %Hak, Hpa, Hpback⟩
     iNamed Hpa
     have Hst2 := ((progressAbs_Some _ _ _).1 Habs).2.1
     wp_auto

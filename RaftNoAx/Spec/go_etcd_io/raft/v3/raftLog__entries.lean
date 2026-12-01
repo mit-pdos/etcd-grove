@@ -60,7 +60,7 @@ abbrev raftLog.entries.spec : Prop :=
         ⌜(∀ e, e ∈ es → e ∈ ls.sents ++ ls.uents) ∧
           es <+: plogFrom ls.prev (ls.sents ++ ls.uents) i⌝) ∨
        -- (D19i part 1) `ErrCompacted`: `i` at most the floor, the storage compacted past it
-       (⌜s = slice.nil ∧ uint.Z i ≤ uint.Z ls.fl⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
+       (⌜s = slice.nil ∧ uint.Z i ≤ uint.Z ls.fl ∧ ls.snap = none⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
         storPast ls.storage (uint.Z i))) }}
 
 end spec

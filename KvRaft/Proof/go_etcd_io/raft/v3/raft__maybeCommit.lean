@@ -115,7 +115,7 @@ theorem raft.maybeCommit.wp_proof
     %(by
       cases b
       · exact fun _ _ => TermsKept.of_eq rfl rfl
-      · exact fun _ _ => TermsKept.of_eq rfl rfl (Int.le_of_lt (of_decide_eq_true Hb.symm).2.1))
+      · exact fun _ _ => TermsKept.of_eq rfl rfl)
   -- (Q8 stage 1, slice 3) the deferred `Commit` line, either mode, at the outcome
   have Hout : maybeCommitOut c s b N := ⟨Hq, by rw [Hb]; exact decide_eq_true_iff⟩
   icases trOwn_split _ _ $$ Hphys with ⟨Hown, Hback⟩
