@@ -82,13 +82,13 @@ theorem walInv_tailH (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r 
   icases walInvBody_pastCur C Mr R jr r s s1 I1 w dir sn ic hI1 $$ Hb Ho Hp with ⟨Hb, Ho, %Hle⟩
   unfold walTailW
   icases Htw with ⟨Hf, Hfd, Hoff, Hk, %m, %bs, Hm, Hby, %hp, Hv⟩
-  ihave Hk : walTailKeyL (W := W) dir γ none $$ [Hk]
-  · rw [walTailKeyL_none]; iexact Hk
+  ihave Hk : walTailKeyLB (W := W) dir γ none false $$ [Hk]
+  · rw [walTailKeyLB_none]; iexact Hk
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
   ihave Hm : tailHeld (L := hG.goose_localGS) ((H, md, cuts, o0 + out.length, i, none) : TailG) m $$ [Hm]
   · unfold tailHeld; iexact Hm
-  icases walInvBody_tailW (L := hG.goose_localGS) C Mr R jr r s dir γ none
+  icases walInvBody_tailW (L := hG.goose_localGS) C Mr R jr r s dir γ none false
       ((H, md, cuts, o0 + out.length, i, none) : TailG) m $$ Hb Hk Hv Hm
     with ⟨%Ls, %cl, %n, %F, %d, %lay, %pre, %g0, %hf, Hseg, Hk, Hv, Hv2, Hm, Hclose⟩
   obtain ⟨hd, hl, hs, htg, hW, -⟩ := hf
@@ -101,7 +101,7 @@ theorem walInv_tailH (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r 
   imodintro
   iframe Hnc Ho
   ihave Hk : walTailKey (W := W) dir γ $$ [Hk]
-  · rw [← walTailKeyL_none]; iexact Hk
+  · rw [← walTailKeyLB_none (bt := false)]; iexact Hk
   isplitl
   · iframe Hf Hfd Hoff Hk
     iexists m, bs

@@ -76,7 +76,7 @@ at `wr`. -/
 theorem walAbsD_syncP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     {pre : List SegG} {g0 : SegG} (h : WalAbsD C Mr d lay ents) (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
-    (hpv : PendStop C Mr (g0.bs.map (·.1)) lay.wr
+    (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))) :
     WalAbsD C Mr { d with m := d.H.length } (syncLayP lay pre g0) ents := by
   have hc : ∀ b ∈ lay.cuts, b ≤ d.H.length := fun b hb => by
@@ -168,7 +168,7 @@ theorem walAbsD_syncP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
   · intro _
     simp only [syncLayP, syncLay, hSm]
     rw [← hP.1]
-    refine pendStop_congr ?_ (by simp <;> omega) (by simp <;> omega) hpv
+    refine pendStopW_congr ?_ (by simp <;> omega) (by simp <;> omega) hpv
     rw [List.drop_append_of_le_length (by simp), List.drop_eq_nil_of_le (by simp), List.nil_append,
       List.map_drop]
   · simp [syncLayP, syncLay]
@@ -211,7 +211,7 @@ theorem crashOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     {ents : Ents} {cl : List Claim} {n : Nat} {pre : List SegG} {g0 : SegG}
     (habs0 : WalAbsD C Mr d lay ents) (hs0 : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP0 : TailPend lay)
-    (hpv : PendStop C Mr (g0.bs.map (·.1)) lay.wr
+    (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
     (hnd0 : (lay.segs.map (·.ino)).Nodup)
     (hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
@@ -366,7 +366,7 @@ theorem walsOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
-    (hpv : PendStop C Mr (g0.bs.map (·.1)) lay.wr
+    (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n) :
@@ -434,7 +434,7 @@ theorem dirKeysOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots}
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
-    (hpv : PendStop C Mr (g0.bs.map (·.1)) lay.wr
+    (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (h : DirKeysOk C Mr jr s Ls cl n K none) :
@@ -474,7 +474,7 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
     (hZ : TailZeros lay ∨ TailPend lay)
-    (hpv : PendStop C Mr (g0.bs.map (·.1)) lay.wr
+    (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z) (hK : DirKeysOk C Mr jr s Ls cl n K none)
     (habs : WalAbsD C Mr d lay ents) :
@@ -482,17 +482,41 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
       L.cuts = lay.cuts ∧ L.wr = lay.wr ∧ L.pg = lay.pg ∧ (TailZeros L ∨ TailPend L) ∧
       TailBound C Mr { d with m := d.H.length } L ∧
       WalsOk C Mr R jr (walSyncS s dir d) (<[dir := L]> Ls) cl n ∧
-      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none := by
+      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧
+      (TailTorn C Mr d lay → TornHandle C Mr d lay → TailTorn C Mr d L ∧ TornHandle C Mr d L) := by
   by_cases hz : TailZeros lay
   · obtain ⟨L, h1, h2, h3, h4, h5, h5', h6, h7, h8, h9⟩ := syncLay_any hC hW hd hl hs htail hz hzf hK habs
-    exact ⟨L, h1, h2, h3, h4, h5, h5', Or.inl h6, h7, h8, h9⟩
+    exact ⟨L, h1, h2, h3, h4, h5, h5', Or.inl h6, h7, h8, h9,
+      fun ht => absurd ht (tailZeros_not_tailTorn C Mr hz)⟩
   · have hP : TailPend lay := hZ.resolve_left hz
-    exact ⟨syncLayP lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl,
+    refine ⟨syncLayP lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl,
       Or.inr (tailPend_syncP hP (habs.metas g0 (by rw [hs]; simp)).1),
       tailBound_syncP habs hs htail,
       walsOk_syncP hC hW hd hl hs htail hP hpv hzf
         ((crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))),
-      dirKeysOk_syncP hC hW hd hl hs htail hP hpv hzf hK⟩
+      dirKeysOk_syncP hC hW hd hl hs htail hP hpv hzf hK, fun ht hh => ?_⟩
+    -- torn: the synced `old` past `wr = z0` is the handle's bytes there (`TornHandle`)
+    have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
+    have hz0 : lay.z0 = lay.wr := by rw [ht.1, htail]
+    have hwb : lay.wr ≤ g0.bs.length := (habs.lastWin g0 hg0).2.2.2.1
+    have e2 : (syncTail g0).bs.map (·.1) = g0.bs.map (·.1) := by simp [syncTail, durB]
+    have hT0 := hh g0 hg0
+    have hTH : TornHandle C Mr d (syncLayP lay pre g0) := by
+      intro g' hg'
+      have e : g' = syncTail g0 := by simp [syncLayP, syncLay] at hg'; exact hg'.symm
+      subst e
+      show TornAt _ ((syncTail g0).bs.map (·.1)) lay.z0 _
+      rw [e2]; exact hT0
+    refine ⟨⟨ht.1, ?_⟩, hTH⟩
+    show TornAt C (syncLayP lay pre g0).old lay.z0 _
+    rw [hz0] at hT0 ⊢
+    refine tornAt_congr ?_ (by simp only [List.length_map]; exact hwb) ?_ hT0
+    · simp only [syncLayP]
+      rw [List.drop_append_of_le_length (by simp), List.drop_eq_nil_of_le (by simp), List.nil_append,
+        List.map_drop]
+    · simp only [syncLayP, List.length_append, List.length_take, List.length_append,
+        List.length_replicate]
+      omega
 
 end syncp
 

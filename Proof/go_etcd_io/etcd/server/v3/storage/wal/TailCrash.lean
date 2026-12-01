@@ -2,8 +2,8 @@
 
 # The tail's crash after appends, lifted to `CrashTo` (W6, pure; `notes/wal-fsext-plan.md`, "W6 implementation log")
 
-`TailCrashPure.lean`'s `tail_decode` says what the reader of a crashed tail reads: the intended records of
-the last segment up to some `j`, at least those below `max so z0`, then a frame it rejects. Here that is
+`TailCrashPure.lean`'s `tail_decodeB` says what the reader of a crashed tail reads: the intended records of
+the last segment up to some `j`, at least those below `max so z0`, then where it stops (`StopAt`). Here that is
 lifted to the WAL's crash condition:
 
 * **the last segment's records** (`lastSegRecs`): the chain from the CRC after every earlier segment
@@ -393,6 +393,33 @@ theorem lastRecs_length (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : Li
       (lastHdr Mr d cuts).length + ((lastOps d cuts).flatMap (opDs Mr)).length := by
   rw [lastRecs_eq, length_chainRecs, List.length_append]
 
+/-- **The last segment's records are of the six types** (`typOk_recsOfSegs`). -/
+theorem lastRecs_typOk (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat) :
+    ∀ y ∈ lastSegRecs C Mr d cuts, TypOk y := fun y hy =>
+  typOk_recsOfSegs C Mr d.metadata _ y (by rw [allRecs_split]; exact List.mem_append_right _ hy)
+
+/-- **Past its headers, the last segment's records are the operations' records**, chained. -/
+theorem lastRecs_drop_hdr (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat) :
+    (lastSegRecs C Mr d cuts).drop (lastHdr Mr d cuts).length =
+      chainRecs C (crcAfter C (lastC0 C Mr d cuts) (lastHdr Mr d cuts))
+        ((lastOps d cuts).flatMap (opDs Mr)) := by
+  rw [lastRecs_eq, chainRecs_append, List.drop_append_of_le_length (by rw [length_chainRecs]; exact Nat.le_refl _),
+    List.drop_eq_nil_of_le (by rw [length_chainRecs]; exact Nat.le_refl _), List.nil_append]
+
+/-- **Past `k` at or past its headers, the last segment's records are no CRC records and encodings of
+their types** (`noCrc_chainRecs`, `recEnc_chainRecs`). -/
+theorem lastRecs_drop_noCrc_recEnc (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat)
+    {k : Nat} (hk : (lastHdr Mr d cuts).length ≤ k) :
+    ∀ y ∈ (lastSegRecs C Mr d cuts).drop k, y.typ ≠ crcType ∧ RecEnc Mr y := by
+  intro y hy
+  have e : (lastSegRecs C Mr d cuts).drop k =
+      ((lastSegRecs C Mr d cuts).drop (lastHdr Mr d cuts).length).drop (k - (lastHdr Mr d cuts).length) := by
+    rw [List.drop_drop]; congr 1; omega
+  rw [e, lastRecs_drop_hdr] at hy
+  have hy := List.mem_of_mem_drop hy
+  exact ⟨noCrc_chainRecs C _ _ (DsNoCrc.flatMap fun o _ => dsNoCrc_opDs Mr o) y hy,
+    recEnc_chainRecs C Mr _ _ (DsEnc.flatMap fun o _ => dsEnc_opDs Mr o) y hy⟩
+
 /-- **The crash of a tail written this generation, its image of any length** (I3b, `wal-tc6`): as
 `crashTo_tailM`, the tail's image `f` at least `max so z0` long, no longer than its bytes, each byte
 below its size one of its bytes' candidates (a resize window on the tail leaves such images: a
@@ -497,9 +524,9 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         intro b hb; rw [← hcs]; simp only; rw [if_pos (by omega)]
       replace h1 := asOfOneG_asOf h1
       rcases h1 with h1 | ⟨n, hn0, h1⟩
-      · left; intro b hb1 hb2; rw [hcsb b hb2]; exact h1 b hb1 hb2
-      · right; refine ⟨n, hn0, fun b hb1 hb2 => ?_⟩
-        rw [hcsb b hb2]; exact h1 b hb1 hb2
+      · left; intro b hb1 hb2 hb3 hb4; rw [hcsb b hb2]; exact h1 b hb1 hb2 hb3 hb4
+      · right; refine ⟨n, hn0, fun b hb1 hb2 hb3 hb4 => ?_⟩
+        rw [hcsb b hb2]; exact h1 b hb1 hb2 hb3 hb4
     by_cases hc0 : lay.cuts = []
     · rw [hc0, lastC0_nil]; exact hW0
     · -- the first frame is the CRC record, intact: the fresh reader reads as the chained one
@@ -521,7 +548,11 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         (hfit r0 (List.mem_cons_self ..)) (by rw [List.drop_zero, hrest]) hch.1
       rw [← acceptsFrom_crc0 ht0 hd]
       exact hW0
-  obtain ⟨j, hjj, hjR, hpre, hrej⟩ := tail_decode hC hfit hch hT hjE hEb himg hlenI hW
+  have hRnc : ∀ k, (lastHdr Mr d lay.cuts).length ≤ k → ∀ y ∈ R.drop k, y.typ ≠ crcType ∧ RecEnc Mr y := by
+    rw [← hR]; exact fun k hk => lastRecs_drop_noCrc_recEnc C Mr d lay.cuts hk
+  have hty : ∀ y ∈ R, TypOk y := by rw [← hR]; exact lastRecs_typOk C Mr d lay.cuts
+  obtain ⟨j, hjj, hjR, hpre, hstop, hhead, hrest, h89⟩ := tail_decodeB_cands hC hfit hty hch hT hjE hEb
+    (fun y hy => (hRnc jE (by omega) y hy).1) himg hlenI hW
   have hLH : segStart lay.cuts lay.cuts.length ≤ d.H.length := by omega
   have hhdr : (lastHdr Mr d lay.cuts).length ≤ j := by omega
   obtain ⟨nI, hnI⟩ : ∃ nI, nI = j - (lastHdr Mr d lay.cuts).length := ⟨_, rfl⟩
@@ -577,7 +608,15 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hfr : recFrames C (R.take j) =
         recFrames C LI ++ recFrames C (chainRecs C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es)) := by
       rw [← hlastI, recFrames_append]
-    refine ⟨List.IsPrefix.trans (by rw [hfr]; exact List.prefix_append _ _) hpre, es, ?_, ?_, ?_⟩
+    have hoff : (recFrames C (R.take j)).length = (recFrames C LI).length +
+        (recFrames C (chainRecs C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es))).length := by
+      rw [hfr, List.length_append]
+    have hce : chainEnd C (lastC0 C Mr d lay.cuts) (R.take j) =
+        crcAfter C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es) := by
+      rw [← hlastI, chainEnd_append, chainEnd_chainRecs]
+    rw [hoff, hce] at hstop hhead hrest h89
+    refine ⟨List.IsPrefix.trans (by rw [hfr]; exact List.prefix_append _ _) hpre, es, ?_, ?_, hstop, ?_,
+      hhead, h89⟩
     · intro r hr
       apply hfit
       have : r ∈ R.take j := by rw [← hlastI]; exact List.mem_append_right _ hr
@@ -585,9 +624,10 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     · obtain ⟨t, ht⟩ := hpre
       rw [hfr, List.append_assoc] at ht
       exact ⟨t, by rw [← ht, List.drop_left]⟩
-    · intro r len c'
-      have := hrej r len c'
-      rwa [hfr, List.length_append, ← hlastI, chainEnd_append, chainEnd_chainRecs] at this
+    · intro z hz
+      rcases hrest z hz with h | h
+      · exact .inl h
+      · exact .inr (hRnc j hhdr z h).2
 
 /-- **The crash of a tail written this generation** (see the file header): the tree part from a
 `CrashTo` of the layout over another image `fo0` of the tail, for the WAL at any synced mark `m0`
@@ -707,7 +747,7 @@ theorem w1G_sync (C : WalCodec) (js : List Ino) (img : Ino → List w8)
   simp only [Option.map_some, Option.some.injEq] at hx
   subst hx
   left
-  intro b hb1 hb2
+  rintro b ⟨hb1, hb2, -, -⟩
   exact h i bs hbs b (by omega)
 
 /-- `CrashTo` reads the files only at the layout's segments. -/

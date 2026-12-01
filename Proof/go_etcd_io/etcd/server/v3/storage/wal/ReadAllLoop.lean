@@ -145,18 +145,29 @@ theorem readFiles_dec {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmar
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, RecDec U r := by
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  obtain ⟨es, -, Y, -, hYe, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
   rw [hrun]
   intro r hr
   rcases List.mem_append.1 hr with hr | hr
-  · exact recsOfSegs_dec hU _ _ r (List.mem_of_mem_drop hr)
-  · have h := mem_chainRecs hr
-    simp only [pendDs, List.mem_map, Prod.mk.injEq] at h
-    obtain ⟨e, -, h1, h2⟩ := h
-    refine ⟨fun _ => ⟨e, by rw [← h2, hU.entry]⟩, fun h => ?_, fun h => ?_, fun h => ?_⟩
-    · rw [h] at h1; simp [entryType, stateType] at h1
-    · rw [h] at h1; simp [entryType, snapshotType] at h1
-    · rw [h] at h1; simp [entryType, snapDropType] at h1
+  · rcases List.mem_append.1 hr with hr | hr
+    · exact recsOfSegs_dec hU _ _ r (List.mem_of_mem_drop hr)
+    · have h := mem_chainRecs hr
+      simp only [pendDs, List.mem_map, Prod.mk.injEq] at h
+      obtain ⟨e, -, h1, h2⟩ := h
+      refine ⟨fun _ => ⟨e, by rw [← h2, hU.entry]⟩, fun h => ?_, fun h => ?_, fun h => ?_⟩
+      · rw [h] at h1; simp [entryType, stateType] at h1
+      · rw [h] at h1; simp [entryType, snapshotType] at h1
+      · rw [h] at h1; simp [entryType, snapDropType] at h1
+  · rcases hYe r hr with h0 | ⟨h1, h2, h3, h4⟩
+    · refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> rw [h0] at h <;>
+        simp [entryType, stateType, snapshotType, snapDropType] at h
+    · refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+      · obtain ⟨e, he⟩ := h1 h; exact ⟨e, by rw [he, hU.entry]⟩
+      · obtain ⟨x, hx⟩ := h2 h; exact ⟨x, by rw [hx, hU.state]⟩
+      · rcases h3 h with ⟨m, al, hx⟩ | hx
+        · exact ⟨_, by rw [hx, hU.snap]⟩
+        · exact ⟨_, by rw [hx, hU.snap0]⟩
+      · obtain ⟨x, hx⟩ := h4 h; exact ⟨x, by rw [hx, hU.drop]⟩
 
 /-! ## The metadata records
 
@@ -225,16 +236,50 @@ theorem recsOfSegs_md {C : WalCodec} {M : WalMarshal} (md : List w8) (Ss : List 
   intro r hr ht
   exact dsMd_segsDs (M := M) md true [] Ss _ (mem_chainRecs hr) ht
 
-/-- **What the reader reads from the pinned segments carries the metadata** (over
+/-- **At a tail that is not torn, no record the reader reads from the pinned segments has `Type` 0**
+(`walReadFiles_running_nt`). -/
+theorem readFiles_typ {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
+    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
+    (hkk : kk < lay.segs.length) (hnt : ¬ TailTorn C Mr d lay) :
+    ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, r.typ ≠ 0#64 := by
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_nt hC hab hex hwr kk hkk hnt
+  rw [hrun]
+  intro r hr h0
+  rcases List.mem_append.1 hr with hr | hr
+  · exact histRec_typ_ne_zero C Mr _ _ r (List.mem_of_mem_drop hr) h0
+  · have ht := typOk_chainRecs C _ (pendDs Mr es) (dsTyp_pendDs Mr es) r hr
+    simp only [TypOk, h0] at ht
+    simp at ht
+
+/-- What `takeWhile` keeps of `A ++ Y`, where `Y` starts with a record of type 0, is in `A`. -/
+theorem mem_takeWhile_append_head0 {A Y : List WalRec} {r : WalRec} (hY : ∀ y ∈ Y.head?, y.typ = 0#64)
+    (hr : r ∈ (A ++ Y).takeWhile (fun r => r.typ ≠ 0#64)) : r ∈ A := by
+  induction A with
+  | nil =>
+    cases Y with
+    | nil => simp at hr
+    | cons y Y' => simp [List.takeWhile_cons, hY y rfl] at hr
+  | cons a A ih =>
+    rw [List.cons_append, List.takeWhile_cons] at hr
+    split at hr
+    · rcases List.mem_cons.1 hr with rfl | hr
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (ih hr)
+    · simp at hr
+
+/-- **What the reader reads from the pinned segments, before a record of type 0, carries the metadata** (over
 `walReadFiles_running`). -/
 theorem readFiles_md {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
-    ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, RecMd d.metadata r := by
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+    ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs.takeWhile (fun r => r.typ ≠ 0#64),
+      RecMd d.metadata r := by
+  obtain ⟨es, -, Y, hYh, -, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
   rw [hrun]
   intro r hr
+  replace hr := mem_takeWhile_append_head0 hYh hr
   rcases List.mem_append.1 hr with hr | hr
   · exact recsOfSegs_md _ _ r (List.mem_of_mem_drop hr)
   · intro ht

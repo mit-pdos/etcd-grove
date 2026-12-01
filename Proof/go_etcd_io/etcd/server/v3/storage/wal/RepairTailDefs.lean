@@ -38,17 +38,20 @@ def TailMetaRW (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
   bs.length = m.size ∧ m.maps = ∅ ∧ m.lo ≤ m.size ∧ m.size ≤ m.hi
 
 /-- **The tail before `Repair`'s truncate to `tg`** (see the file header): the reader, from `o0` at the
-chain value `c`, accepts a run of entry records in the bytes below `tg`, then nothing (`PendStop`). -/
+chain value `c`, accepts a run of entry records in the bytes below `tg`, then nothing or a type-0 record
+(`PendStopW`); and a tail torn from `o0` is still torn below `tg` (`RepairEnd`: past a torn head `Repair`
+truncates on the reader's path past it; design §34.2 item 6). -/
 def TailMetaRP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 tg : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) :
     Prop :=
   TailMetaR m bs ∧ (tg = o0 ∨ ∃ b x, o0 ≤ b ∧ b < tg ∧ bs[b]? = some x ∧ x.1 ≠ 0) ∧
-    PendStop walCodec Mr ((bs.take tg).map (·.1)) o0 c
+    PendStopW walCodec Mr ((bs.take tg).map (·.1)) o0 c ∧
+    (TornAt walCodec (bs.map (·.1)) o0 c → TornAt walCodec ((bs.take tg).map (·.1)) o0 c)
 
 /-- **The tail after `Repair`'s truncate to `tg` landed**: `TailMetaRW`, and the reader's stop of
 `TailMetaRP` on its bytes. -/
 def TailMetaRWP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) :
     Prop :=
-  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStop walCodec Mr (bs.map (·.1)) o0 c
+  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
 
 theorem TailMetaRWP.tailMetaE [GooseExts] {Mr : WalMarshal} {c : w32} {o0 : Nat} {m : Fs.OsMeta}
     {bs : List Fs.ByteG} (h : TailMetaRWP Mr c o0 m bs) : TailMetaE Mr c o0 m bs :=

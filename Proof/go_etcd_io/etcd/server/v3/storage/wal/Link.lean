@@ -2043,6 +2043,7 @@ theorem wal.wp_Unsaved
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_Decode
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_LastCRC
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_UpdateCRC
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_GetType
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_GetCrc
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_Validate

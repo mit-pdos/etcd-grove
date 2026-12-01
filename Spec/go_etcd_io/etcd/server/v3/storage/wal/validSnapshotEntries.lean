@@ -6,8 +6,9 @@ caller's pin holds (W8 of `notes/wal-fsext-plan.md`; `VsePin.lean`): not atomic,
 * `specPinned`: the WAL `d` pinned in the directory `lay.j` (`VsePinOk`: its layout, its tail idle), the
   program's halves of every segment and of the directory's claim, a path to the directory: the names
   read (`readWALNames`), every segment opened read-only and decoded, the snapshot records at or below the
-  last state's commit returned (`walValidSnaps` of the history from the read position), or an error; the
-  resources back.
+  last state's commit returned (`walValidSnaps` of the history from the read position), or, when the
+  tail is torn (`TailTorn`: a record of type 0 the reader accepts, which the loop reads past), any list
+  of snapshot objects; or an error; the resources back.
 * `specAbsent`: no WAL at `r/nm` (the area's claim holds nothing there): `readWALNames` fails.
 
 Both errors come with `errors.Is(err, os.ErrNotExist)`'s termination (`vseErrIs`: the retry test).
@@ -62,7 +63,8 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinned (Mr
       ([∗list] g ∈ lay.segs, segRes g) ∗ osNames lay.j (.except X) (DFrac.own (1 : Qp).half) hj ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
-          walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))) }}
+          (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+            ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L))) }}
 
 /-- See the file header. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsent : Prop :=

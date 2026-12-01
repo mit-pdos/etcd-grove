@@ -221,6 +221,10 @@ theorem walTailsRes_create (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
   iexists T
   ihave HL := walLentRes_insert_new (W := W) T Ls dir lay hLd
     (fun h => (h hTd).elim) (fun _ => hz0) $$ HL
+  ihave HL := walLentRes_tt (W := W) _ (tornIn_ne' (s' := createSt s dir md) (Ls' := <[dir := lay]> Ls)
+    (fun k hk => by unfold createSt; rw [GMap.lookup_insert_ne _ _ (Ne.symm hk)])
+    (fun k hk => by rw [GMap.lookup_insert_ne _ _ (Ne.symm hk)])
+    (fun h => by obtain ⟨_, _, h1, _⟩ := h; rw [hd] at h1; cases h1)) $$ HL
   iframe Ha HL
   isplitr
   · ipureintro; exact Ho.insert_new hLd hF

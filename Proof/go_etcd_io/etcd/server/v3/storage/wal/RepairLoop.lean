@@ -12,7 +12,7 @@ shape:
 * a record: `goDecode`'s `.ok` step, the decoder live on `[F]`;
 * `io.EOF`: the segment's stream back (`F.S`);
 * any other error (a stop, a failed `Unmarshal`, a reader's I/O error): the stream back, and
-  `errors.Is(err, io.ErrUnexpectedEOF)` answers `true` only if `off` is the end of the frames
+  `errors.Is(err, io.ErrUnexpectedEOF)` answers `true` only if `off` is the end of the frames or, past a torn head, a point of the reader's path (`RepairEnd`)
   (`errUeAns`): on a stop and a failed `Unmarshal` because they are at the end (`repairAt_stop`,
   `repairAt_fail`), on an I/O error because it answers `false`.
 
@@ -129,14 +129,14 @@ theorem goFail_one {C : WalCodec} {bs : List w8} {off : Nat} {c : w32} {s : WalS
 /-- **`decPostB` by `Repair`'s switch** (see the file header). -/
 theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoInterface) (F : DecFile GF)
     (rs : List WalRec) (off : Nat) (c : w32) (err : GoInterface) (hRF : RepairFile walCodec F.bs rs)
-    (hat : RepairAt walCodec rs off c) (hIoN : ¬ IoE GoInterface.nil) :
+    (hat : RepairAt walCodec F.bs rs off c) (hIoN : ¬ IoE GoInterface.nil) :
     decEnv (GF := GF) IoE eof ueof ∗ decUe err ∗ decPostB walCodec d rp IoE eof ueof [F] off c err ⊢
       (∃ (r : WalRec) (off' : Nat) (c' : w32),
           ⌜err = GoInterface.nil ∧ goDecode walCodec [F.bs] off c = .ok r [F.bs] off' c'⌝ ∗ ownRec rp r ∗
           ownDecoder d IoE eof [F] off' c' true) ∨
       (⌜err = eof⌝ ∗ ∃ q, F.S q) ∨
       (⌜err ≠ GoInterface.nil ∧ err ≠ eof⌝ ∗ (∃ q, F.S q) ∗
-        errUeAns err ueof (off = (recFrames walCodec rs).length)) := by
+        errUeAns err ueof (RepairEnd walCodec F.bs rs off c)) := by
   iintro ⟨#Henv, #Hue, Hp⟩
   ihave %hnn := decEnv_nonnil IoE eof ueof $$ Henv
   ihave #Henv2 := Henv

@@ -120,6 +120,8 @@ theorem walTailsRes_cut (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls 
   unfold walTailsRes tailVar
   iintro ⟨%T, HTa, %HTo, %HTi, HTm, HL⟩ Hk Hv
   icases walTailKey_lookup T dir γ $$ HTa Hk with %HT
+  icases walLentRes_tt_key (W := W) dir γ (by rw [HT]; simp) (fun d => d ≠ dir ∧ tornIn C Mr s Ls d)
+    (fun d e h => ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
   icases walLentRes_free (W := W) T Ls dir γ $$ Hk HL with ⟨Hk, HL⟩
   ihave ⟨Hent, HTm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
     iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
@@ -138,6 +140,8 @@ theorem walTailsRes_cut (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls 
   obtain ⟨hg', hZ, hB, hF, hFo⟩ := hp
   iexists T
   ispecialize HL $$ %lay' %hZ
+  ihave HL := walLentRes_tt (W := W) _ (tornIn_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
+    (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) $$ HL
   iframe HTa HL
   isplitr
   · ipureintro; exact HTo.insert HT hl hg hg' hFo

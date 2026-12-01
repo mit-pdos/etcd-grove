@@ -115,12 +115,14 @@ theorem tInv_dirAu (W : WalGS GF) (e : TEnv) (γ : TGS) (od : Option WalDur) :
     iframe
     ipureintro; rfl
 
-/-- **`ReadAll`'s update, committed with the state unchanged**, given its premise on the state. -/
-theorem tInv_readAu (W : WalGS GF) (e : TEnv) (γ : TGS) (d : WalDur) (P : WalDur → Prop) (hP : P d) :
-    TInv (W := W) e γ ∗ tWalOwn γ (some d) ⊢
-      AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 d' ∗ ⌜P d'⌝ }> @ WalFs.walAuMask, ∅
+/-- **`ReadAll`'s update, committed with the state unchanged**, given its premise on the state: a pure part
+`P`, and a part `P2` that holds or the incarnation is torn (`walTornI`, persistent). -/
+theorem tInv_readAu (W : WalGS GF) (e : TEnv) (γ : TGS) (d : WalDur) (P P2 : WalDur → Prop) (hP : P d) :
+    TInv (W := W) e γ ∗ tWalOwn γ (some d) ∗ □ (⌜P2 d⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0) ⊢
+      AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 d' ∗ ⌜P d'⌝ ∗
+          (⌜P2 d'⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0) }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 d', COMM ⌜d' = d⌝ ∗ tWalOwn γ (some d) }> := by
-  iintro ⟨#Hinv, Hwo⟩
+  iintro ⟨#Hinv, Hwo, #Hp2⟩
   iauintro
   unfold atomic_acc
   iunfold TInv at Hinv
@@ -136,8 +138,10 @@ theorem tInv_readAu (W : WalGS GF) (e : TEnv) (γ : TGS) (d : WalDur) (P : WalDu
   unfold WalFs.walDiskAtI
   iexists d
   iframe Hwd
-  isplitr
-  · ipureintro; exact hP
+  isplitl []
+  · isplitr
+    · ipureintro; exact hP
+    · iexact Hp2
   isplit
   · iintro ⟨Hwd, -⟩
     imod Hclose2 with -

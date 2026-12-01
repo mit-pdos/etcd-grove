@@ -103,44 +103,72 @@ theorem noCollision_running {C : WalCodec} {c0 : w32} {rs : List WalRec} {last :
     simp
 
 /-- **The reader on a last file holding the frames of `chainRecs C c D ++ X`, then nothing it
-accepts**: all of `D`, then `X` (`LastDec`). -/
+accepts but a record of `Type` 0** (`StopAt`): all of `D`, then `X`, then what the reader goes on to read
+there (`Y`: nothing, or a run headed by a `Type`-0 record, W1 step 2). -/
 theorem lastDec_running {C : WalCodec} (hC : C.Ok) {c : w32} {D : List (w64 × List w8)}
     {X : List WalRec} {last : List w8} (hfit : RecsFit C (chainRecs C c D ++ X))
     (hch : ChainOk C c (chainRecs C c D ++ X)) (hpre : recFrames C (chainRecs C c D ++ X) <+: last)
-    (hend : ∀ r len c', decStep C true last (recFrames C (chainRecs C c D ++ X)).length
-      (chainEnd C c (chainRecs C c D ++ X)) ≠ .accept r len c') :
-    LastDec C c D D.length X last := by
+    (hend : StopAt C true last (recFrames C (chainRecs C c D ++ X)).length
+      (chainEnd C c (chainRecs C c D ++ X))) :
+    (∀ y ∈ (walDecodeFrom C true last (recFrames C (chainRecs C c D ++ X)).length
+        (chainEnd C c (chainRecs C c D ++ X))).recs.head?, y.typ = 0#64) ∧
+    LastDec C c D D.length (X ++ (walDecodeFrom C true last (recFrames C (chainRecs C c D ++ X)).length
+        (chainEnd C c (chainRecs C c D ++ X))).recs) last := by
   have hlen : (chainRecs C c D).take D.length = chainRecs C c D := by
     rw [List.take_of_length_le (by simp [length_chainRecs])]
-  refine ⟨?_, D.length, Nat.le_refl _, ?_⟩
+  refine ⟨?_, ?_, D.length, Nat.le_refl _, ?_⟩
+  · rw [walDecodeFrom_unfold]
+    cases hd : decStep C true last (recFrames C (chainRecs C c D ++ X)).length
+        (chainEnd C c (chainRecs C c D ++ X)) with
+    | stop s => simp
+    | accept r len c' =>
+      intro y hy
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+      subst hy
+      exact hend _ _ _ hd
   · rw [hlen]
     exact List.IsPrefix.trans (by rw [recFrames_append]; exact List.prefix_append _ _) hpre
   · obtain ⟨rest, hrest⟩ := hpre
     have h := walDecodeFrom_frames hC (last := true) (bs := last) (chainRecs C c D ++ X) (off := 0)
       (c := c) (rest := rest) hfit hch (by rw [List.drop_zero, hrest])
     rw [h, hlen]
-    simp only [Nat.zero_add]
-    rw [walDecodeFrom_unfold]
-    cases hd : decStep C true last (recFrames C (chainRecs C c D ++ X)).length
-        (chainEnd C c (chainRecs C c D ++ X)) with
-    | stop s => simp
-    | accept r len c' => exact absurd hd (hend r len c')
+    simp only [Nat.zero_add, List.append_assoc]
 
 /-- **The reader on the running WAL's files from segment `p` on** (see the file header): the WAL's
 segments `A ++ [Sl]`, the files from `p ≤ |A|` on the frames of each segment of `A`, then `last`,
 the last segment's frames followed by the frames of records `X` (chained on: a torn `Save`'s entry
-records, `PendStop`; `X = []` when nothing is pending), then bytes the reader accepts nothing on. -/
-theorem walDecodeFiles_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md : List w8)
+records, `PendStop`; `X = []` when nothing is pending), then bytes the reader accepts nothing on but a
+record of `Type` 0 (`StopAt`): the reader reads those records, then `Y`, nothing or a run headed by a
+`Type`-0 record (W1 step 2; `walDecodeFiles_running` hides `Y`). -/
+theorem walDecodeFiles_running_recs {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md : List w8)
     (A : List WalHist) (Sl : WalHist) (p : Nat) (hp : p ≤ A.length) (last : List w8)
     (X : List WalRec)
     (hfit : RecsFit C (recsOfSegs C M md (A ++ [Sl]))) (hfitX : RecsFit C X)
     (hchX : ChainOk C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)
     (hpre : recFrames C (lastRecs C M md A Sl ++ X) <+: last)
-    (hend : ∀ r len c', decStep C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
-      (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X) ≠ .accept r len c') :
+    (hend : StopAt C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
+      (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)) :
+    (∀ y ∈ (walDecodeFrom C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
+        (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)).recs.head?, y.typ = 0#64) ∧
     (walDecodeFiles C (((chainSegs C 0#32 (segsDs M md true [] A)).drop p).map (recFrames C) ++ [last])
         0#32).recs =
-      (recsOfSegs C M md (A ++ [Sl])).drop (recsOfSegs C M md (A.take p)).length ++ X := by
+      (recsOfSegs C M md (A ++ [Sl])).drop (recsOfSegs C M md (A.take p)).length ++ X ++
+        (walDecodeFrom C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
+          (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)).recs := by
+  generalize hYdef : (walDecodeFrom C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
+      (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)).recs = Y
+  have hY0 : ∀ y ∈ Y.head?, y.typ = 0#64 := by
+    rw [← hYdef, walDecodeFrom_unfold]
+    cases hd : decStep C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
+        (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X) with
+    | stop s => simp
+    | accept r len c' =>
+      intro y hy
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+      subst hy
+      exact hend _ _ _ hd
+  refine ⟨hY0, ?_⟩
+  rw [List.append_assoc]
   have hfitL : RecsFit C (lastRecs C M md A Sl) := fun r hr => hfit r (by
     rw [recsOfSegs_snocR]; exact List.mem_append_right _ hr)
   have hchL : ChainOk C (crcAfter C 0#32 (segsDs M md true [] A).flatten) (lastRecs C M md A Sl) := by
@@ -156,16 +184,18 @@ theorem walDecodeFiles_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md :
         (segHdrDs M md first' P' ++ Sl.flatMap (opDs M)) →
       LastDec C (crcAfter C 0#32 (segsDs M md true [] A).flatten)
         (segHdrDs M md first' P' ++ Sl.flatMap (opDs M))
-        ((segHdrDs M md first' P').length + ((Sl.take Sl.length).flatMap (opDs M)).length) X last := by
+        ((segHdrDs M md first' P').length + ((Sl.take Sl.length).flatMap (opDs M)).length) (X ++ Y)
+        last := by
     intro first' P' hL
     rw [List.take_length]
-    have := lastDec_running hC (D := segHdrDs M md first' P' ++ Sl.flatMap (opDs M)) (X := X)
+    have := (lastDec_running hC (D := segHdrDs M md first' P' ++ Sl.flatMap (opDs M)) (X := X)
       (last := last) (by rw [← hL]; intro r hr; rcases List.mem_append.1 hr with h | h
                          · exact hfitL r h
                          · exact hfitX r h)
       (by rw [← hL, chainOk_append, chainEnd_lastRecs]; exact ⟨hchL, hchX⟩)
       (by rw [← hL]; exact hpre)
-      (by rw [← hL, chainEnd_append, chainEnd_lastRecs]; exact hend)
+      (by rw [← hL, chainEnd_append, chainEnd_lastRecs]; exact hend)).2
+    rw [← hL, chainEnd_append, chainEnd_lastRecs, hYdef] at this
     simpa using this
   have hseg0 : ∀ (rs : List WalRec), segFile C rs 0 = recFrames C rs := by
     intro rs; simp [segFile]
@@ -179,7 +209,7 @@ theorem walDecodeFiles_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md :
   · -- From the first file.
     subst hp0
     have hfit' : RecsFit C (chainRecs C 0#32 (segsDs M md true [] (A ++ [Sl])).flatten) := hfit
-    obtain ⟨n, hn, hdec⟩ := walDecodeFiles_core hC M md Sl Sl.length X last A
+    obtain ⟨n, hn, hdec⟩ := walDecodeFiles_core hC M md Sl Sl.length (X ++ Y) last A
       (List.replicate A.length 0) true [] 0#32 (by simp) (by simp) hfit'
       (by simp only [List.nil_append]; exact hLD _ _ rfl)
     have hint : intactFiles C M md true [] 0#32 A (List.replicate A.length 0) =
@@ -213,7 +243,7 @@ theorem walDecodeFiles_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md :
     have hfit' : RecsFit C (recsOfSegs C M md (A.take p ++ A.drop p ++ Sl :: [])) := by
       rw [hss]; exact hfit
     obtain ⟨n, hn, hdec⟩ := walDecodeFiles_suffix hC M md (A.take p) (A.drop p) Sl []
-      (List.replicate (A.drop p).length 0) X last Sl.length hpre' (by simp) (by simp) hfit'
+      (List.replicate (A.drop p).length 0) (X ++ Y) last Sl.length hpre' (by simp) (by simp) hfit'
       (by
         simp only [← hA]
         have e : (if A = [] then true else false) = false := if_neg hAne
@@ -230,6 +260,22 @@ theorem walDecodeFiles_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md :
     rw [← hint, hdec, histCut_of_le M Sl n (by simpa using hn),
       histCutRest_of_le M Sl n (by simpa using hn), List.append_nil, ← hss, List.append_assoc,
       recsOfSegs_append C M md hpre', List.drop_left]
+
+/-- **`walDecodeFiles_running_recs` with `Y` hidden.** -/
+theorem walDecodeFiles_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md : List w8)
+    (A : List WalHist) (Sl : WalHist) (p : Nat) (hp : p ≤ A.length) (last : List w8)
+    (X : List WalRec)
+    (hfit : RecsFit C (recsOfSegs C M md (A ++ [Sl]))) (hfitX : RecsFit C X)
+    (hchX : ChainOk C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)
+    (hpre : recFrames C (lastRecs C M md A Sl ++ X) <+: last)
+    (hend : StopAt C true last (recFrames C (lastRecs C M md A Sl ++ X)).length
+      (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) X)) :
+    ∃ Y : List WalRec, (∀ y ∈ Y.head?, y.typ = 0#64) ∧
+    (walDecodeFiles C (((chainSegs C 0#32 (segsDs M md true [] A)).drop p).map (recFrames C) ++ [last])
+        0#32).recs =
+      (recsOfSegs C M md (A ++ [Sl])).drop (recsOfSegs C M md (A.take p)).length ++ X ++ Y :=
+  have h := walDecodeFiles_running_recs hC M md A Sl p hp last X hfit hfitX hchX hpre hend
+  ⟨_, h.1, h.2⟩
 
 end decode
 

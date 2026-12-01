@@ -37,7 +37,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **`ZeroToEnd` of the WAL's registered, not yet zeroed tail at its write position** (see the file
 header; `wal-tc17`'s intended statement, W1 log, twenty-seventh session): the pending tail (`walTailP`,
-the token of kind `true`) with `TailMetaR` (P6 item 2: no zero length word at `o0` assumed); on success the token of kind
+the token of kind `true`) with `TailMetaRT` (P6 item 2: no zero length word at `o0` assumed; W1 Type bytes
+§15.4: the reader accepts no `Type`-0 record from `o0`, which `ReadAll`'s successful loop gives); on success the token of kind
 `false`, `TailMetaZ` and every byte from `o0` on zero-valued, the size unchanged. Proved
 (`ZeroToEnd.wp_specWalTail`, `ZteWalTail.lean`, over `ZeroToEnd.specAu`; `wal-tc19`, which added
 `isPkgInit errors` to the pre, `sz' = sz` to the post, and made `TailMetaZ` the cache fact, not `TailZ`). On an error the tail as `walTailPE` (W4c U5, fifth session). -/
@@ -46,7 +47,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTail (Mr : WalMar
     (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz k : Nat),
   o0 ≤ sz → o0 = (tailStream Mr H md cuts).length →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ isPkgInit (PROP := IProp GF) pkg_id.errors ∗
-      walTailP (W := W) f fd name dir γ i H md cuts o0 sz [] k true TailMetaR }}
+      walTailP (W := W) f fd name dir γ i H md cuts o0 sz [] k true (TailMetaRT (tailCrc Mr H md cuts) o0) }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd)) (Val #f))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ ∃ sz' : Nat, ⌜o0 ≤ sz' ∧ sz' = sz⌝ ∗

@@ -22,7 +22,7 @@ name is optional; a kit without `GOOSE` has no goose project.
 | `KITGEN` | etc/dsv/kitgen.py | the kit's generated plumbing (below, "Adding a kit"; notes/dsv-kitgen.md), and its `prompt` (`system`, `check`: the system and what its driver checks, for the challenge's opening prompt, `challenge-prompt.txt`) |
 | `special(g)` | gen-init.py | returns `{package: configuration}` for the kit's packages, added to `SPECIAL` (`g`: gen-init.py's globals, `g.newvars_cfg`, `g.FIN_PRE`, ...); a package configured twice is an error |
 
-Each kit is generated in a context of its own (`gen-init.py`'s `dsv_kit_raw`): one kit's
+Each kit is generated in a context of its own (`gen-init.py`'s `part_raw`, the kit turned into a `Part` by `kit_part`): one kit's
 `HYP_INITS`, `MAIN` and `OWN` never change another's files. Two kits that generate the same file
 (`Dsverify/Proof/bufio/Init.lean`) must generate it identically, or gen-init stops.
 
