@@ -1,14 +1,14 @@
 /-
-The craq kit's links (the lab's `Craq/Proof/Link.lean`, onto remote and Net): every proof applied
+craq's links (the lab's `Craq/Proof/Link.lean`, onto remote and Net): every proof applied
 to its callees' results. The protocol's laws (`Protocol/`), the codec's laws (`CodecProof.lean`),
 the store, node and coordinator specs, transport/netrpc's clients, the configuration messages over
-Net's `net` specs, Net's `SetCodec`, remote's `Check`/`ServeClient`; then the kit's `Client`,
-`Orch`, `Server`; net/rpc's client over HTTP (`DialHTTP`) is Net's (models-rpc-http's
+Net's `net` specs, Net's `SetCodec`, remote's `Check`/`ServeClient`; the deployment's check
+(`WellFormed`); then the four entry points `Orch`, `Client`, `Coordinator`, `Node` and their
+malformed-deployment variants; net/rpc's client over HTTP (`DialHTTP`) is Net's (models-rpc-http's
 `net.rpc.DialHTTP.wp`, in `RpcClientSpecs`, over Perennial's proofs of `strings.Cut`/`TrimLeft`),
 and so are the package-level `rpc.RegisterName` of a fresh name (`net.rpc.RegisterName.wp_fresh`)
-and `rpc.HandleHTTP` (`net.rpc.HandleHTTP.wp_proof`, over net/http's `Handle`). What is not proved
-stays an argument: the hypothesis classes (instance arguments: `RpcHttpServe`'s
-`http.ListenAndServe`), which the statement takes; `LogSpecs` (the `*Logger` specs) is made from the axioms of `Craq/LogAx.lean` by the statement's proof
+`rpc.HandleHTTP` (`net.rpc.HandleHTTP.wp_proof`, over net/http's `Handle`) and
+`http.ListenAndServe` (`net.http.ListenAndServe.wp_rpc`). `LogSpecs` (the `*Logger` specs) is made from the axioms of `Craq/LogAx.lean` by the statement's proof
 (F1, RemoveNode's obligation: `cnewArg_RemoveNode`; F3, the nodes' `errOk`: `nodeSpec_errOk`).
 -/
 module
@@ -17,7 +17,11 @@ public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.ClientPr
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.ServerProof
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.KitProof
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.ModelProof
-public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.Mains
+public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.EntryBad
+public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.WellFormed
+public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.Deployment__Addrs
+public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.AddrOk
+public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.decimal
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Protocol.All
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Protocol.Simple
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Protocol.Pure
@@ -29,6 +33,7 @@ public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.Svc
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.Start
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.New
 public import Net.Proof.net.rpc.Results
+public import Net.Proof.net.http.ListenAndServe
 public import Net.Proof.net.rpc.HandleHTTP
 public import Net.Proof.net.rpc.Server__HandleHTTP
 public import Net.Proof.net.http.Handle
@@ -48,7 +53,7 @@ set_option linter.unusedSectionVars false
 
 noncomputable section
 
-namespace Perennial.EtcdGrove.dsvcraq
+namespace Perennial.EtcdGrove.craq
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.github_com.despreston.go_craq Perennial.github_com.despreston.go_craq.examples.craqnet
@@ -103,24 +108,42 @@ theorem wp_configure [LogSpecs GF] : configure.spec (GF := GF) (hG := hG) :=
   examples.craqnet.wp_configure net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Read.wp_proof
     net.Conn.Close.wp_proof
 
-/-- Every server machine (F1 discharged, `cnewArg_RemoveNode`; F3 discharged, `nodeSpec_errOk`). -/
-theorem wp_Server [LogSpecs GF] [RpcHttpServe GF] :
-    Server.spec (GF := GF) (hG := hG) :=
-  Server.wp_proof net.rpc.RegisterName.wp_fresh
+theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
+  WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
+
+/-- The coordinator's machine. -/
+theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] : Coordinator.spec (GF := GF) (hG := hG) :=
+  Coordinator.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
     net.rpc.SetCodec.wp coordinator.wp_New coordinator.wp_Start
-    (coordinator.coord_svc assign.holds collect.holds) factory kvp.wp_New node.wp_New
-    (node.wp_Start nodeLaws) (node.node_svc nodeLaws) wp_NewCoordinatorClient wp_awaitConf
+    (coordinator.coord_svc assign.holds collect.holds) factory net.http.ListenAndServe.wp_rpc
+
+/-- Every chain machine (F1 discharged, `cnewArg_RemoveNode`; F3 discharged, `nodeSpec_errOk`). -/
+theorem wp_Node [LogSpecs GF] [craq_dist.DeployCfg] : Node.spec (GF := GF) (hG := hG) :=
+  Node.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
+    (net.rpc.HandleHTTP.wp_proof
+      (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
+    net.rpc.SetCodec.wp kvp.wp_New node.wp_New
+    (node.wp_Start nodeLaws) (node.node_svc nodeLaws) factory wp_NewCoordinatorClient
+    net.http.ListenAndServe.wp_rpc wp_awaitConf
     (fun cfg a => nodeSpec_errOk cfg.γ cfg.chain a)
 
-theorem wp_Client [LogSpecs GF] [ρ : RemoteGS] : Client.spec (GF := GF) (hG := hG) :=
-  Client.wp_proof wp_awaitConf net.rpc.SetCodec.wp wp_NewNodeClient wp_NewCoordinatorClient
-    Codec.wp_proof EtcdGrove.remote.wp_ServeClient
+theorem wp_Client [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] :
+    Client.spec (GF := GF) (hG := hG) :=
+  Client.wp_proof wp_WellFormed wp_awaitConf net.rpc.SetCodec.wp wp_NewNodeClient
+    wp_NewCoordinatorClient Codec.wp_proof EtcdGrove.remote.wp_ServeClient
 
-theorem wp_Orch [LogSpecs GF] [ρ : RemoteGS] : Orch.spec (GF := GF) (hG := hG) :=
-  Orch.wp_proof wp_configure Model.wp_proof Codec.wp_proof Gen.wp_proof EtcdGrove.remote.wp_Check
+theorem wp_Orch [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] : Orch.spec (GF := GF) (hG := hG) :=
+  Orch.wp_proof wp_WellFormed wp_configure Model.wp_proof Codec.wp_proof Gen.wp_proof
+    EtcdGrove.remote.wp_Check
+
+theorem wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG) := Orch.wp_proofBad wp_WellFormed
+theorem wp_Client_bad : Client.specBad (GF := GF) (hG := hG) := Client.wp_proofBad wp_WellFormed
+theorem wp_Coordinator_bad : Coordinator.specBad (GF := GF) (hG := hG) :=
+  Coordinator.wp_proofBad wp_WellFormed
+theorem wp_Node_bad : Node.specBad (GF := GF) (hG := hG) := Node.wp_proofBad wp_WellFormed
 
 end linked
 
-end Perennial.EtcdGrove.dsvcraq
+end Perennial.EtcdGrove.craq
