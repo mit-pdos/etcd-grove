@@ -22,6 +22,7 @@ require (
 	github.com/emirpasic/gods v1.18.1
 	github.com/goose-lang/primitive v0.2.2-0.20260212023729-cb7f52217e65
 	github.com/mit-pdos/etcd-grove/examples/lib/remote v0.0.0-00010101000000-000000000000
+	models.lab v0.0.0-00010101000000-000000000000
 )
 
 require github.com/mit-pdos/etcd-grove/examples/lib/lintest v0.0.0-00010101000000-000000000000 // indirect

@@ -383,7 +383,7 @@ them (they are declared, unreached on `b35f8f67ca`); `KV_Put_dist`/`KV_Get_dist`
    `distPs`/`distCtxs`, not this branch's `clientSvcFacts (clusterMembersOf d) Γ` form; the lead's helper
    merges `nc-n5` and P12 into `etcd-safe-m1-top` on this head.
 4. Step 6 (`dist/kvremote/TopLevelRobustness.lean`): **the lead's agent's** (the statement, its witness and
-   the collection, on this branch's pushed head); not started here. The `robustness` skill was read; its checklist
+   the collection, on this branch's pushed head); not started here. The `scw` skill was read; its checklist
    applies (the statement file is the audit target; the restriction to one `kv` workload is the milestone's
    scope, to be stated as `etcd_robust_nocrash.spec` at such deployments; the only new premise allowed is
    `member_boot_dist` for N5). Needs N7-kv's `orchShare`/`nodeShare` and dispatch (item 2).

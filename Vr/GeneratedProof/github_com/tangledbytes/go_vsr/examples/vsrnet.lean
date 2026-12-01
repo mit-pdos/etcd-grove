@@ -6,6 +6,7 @@ public import GeneratedProof.encoding.json
 public import GeneratedProof.github_com.anishathalye.porcupine
 public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.examples.vsrkv
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.examples.vsrwire
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.client
