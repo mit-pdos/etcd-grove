@@ -1705,6 +1705,43 @@ obligation's response case turns raft's `∃ g, tieC i g ∗ monoNatLbOwn g k'` 
 client's, built) before the read. Tracer plumbing in `TracerDefs`, `RxDefs`, `Tracer__reportReply`, `Tracer__flushReply`,
 `tracedTransport__deliverOne`, `New` (~0.2-0.3k); only `aeRepH`'s `.seen` case needs it.
 
+### Helper hj (2026-12-01): §12.2 built, `AeFolH` and `AppFolH` proved; `aeFol` and `appFol` out of `AntOpenAt`
+
+Branch `hraft-antithesis-h2b-hj/2026-12-01` (from the lead's `b546f77e35`); commits `4e24a526b1` (§12.2's P table, before
+building), `86c14902b5` (the open entry's `vfP`), `7e5fe457df` (`FolRec.lean`), and the one with this entry. Packet
+`/shared/tmp/zeldovich-proving-3/h2b/hj/PACKET.md`. No axiom, `sorry`, premise of a top-level statement, `TopLevel*` text,
+raft (`core/`, `iface/`), kit or trusted change: every Lean file changed is under `examples/antithesis`. The antithesis
+tree builds on the VM to `TopLevelRobustness` (b3); `hraft_antithesis_robust_nocrash_of'` prints `propext,
+Classical.choice, Quot.sound, net.http.wp_initialize'`. ~0.6k lines (FolRec.lean 0.4k).
+
+**Built.**
+- **The open entry's `vfP`** (§12.2's added table, rows P-1..P-9): the lookup needed two facts D1-D3 do not give, the
+  view's `flight` (D2's pin is between `antRV` and the deliverer, out of the FSM's reach) and the request's sender's
+  leadership of `T` with `snd ≠ i` (`aeValid` names some leader, not the sender; `sim_fsmApply`'s third arm and
+  `AeFolH`'s refutation at `T = Tf` need the sender). `slotX` gains `vfO γ i (openMsg E o)`: an open append entry
+  holds a quarter of the pin at its fact (`vfQ`), the sender's `Tok.leader` and `⌜snd ≠ i⌝`. The deliverer splits its
+  half at the append's `rpc.recv` (`ant_aeRxLaw`): a quarter captured by the set step (`ant_rxSet`, `ant_setFlight`),
+  one to the obligation; the flight's ends give it back (`ant_endErr`, `ant_endRep` return `vfP`). The wire's append
+  annotation (`antWaReq .ae`) carries the sender's leader token and `⌜snd ≠ j⌝` (`ant_aeSend` has both: raft's `led`,
+  `aeOwnP`'s `j ≠ i`).
+- **`ant_folRec`** (`FolRec.lean`): the answer `antDone … γc true T` of an append; the entry closed (by its reply: D3's
+  `RpOk`) gives the record's `c' ≥ min lci (prev+|ents|)` (`aeLow`, FC2's bound, which `ant_endRep`'s caller supplies)
+  and `Tok.cidx i c'`, `Tok.reci T c'`; open, the frozen image (`SlotOk.frz`, `respFreshImg`) gives `σ.term i ≤ T`
+  and, with the view given, its term `T` and log `σ.log i` (`ImgD`, `ImgOk`), the pin its `flight`, and the sender's
+  token its leadership (`Sim.leaders`) at a state later than the caller's bound and the copy.
+- **`ant_appFol : AppFolH`**: closed, `ApWhy.seen`; open, `ApWhy.fol` (the request's `AEok` and `i`'s ack from
+  `cidxFol`'s `aeValid`/`ackIs`, the agreement from `IAcks` at `σ.term i ≤ T`). `AppFolH` (and `RepAccA`) now lend
+  `antRV`'s half of the pin (`vfH ac.γ i v.flight`), which `antV_apply` has.
+- **`ant_aeFol : AeFolH`** (statement unchanged): closed, `Tok.reci Tf c'`; open, refuted (`leaderIs T i` and the
+  frozen term give `T = Tf`, two leaders of `Tf`, `snd ≠ i`).
+- `AntOpenAt.aeFol`, `.appFol` deleted; `ant_rcLawsC` applies the two proofs (`hdone` from the hooks).
+
+**For helper hh** (the reply reports, `aeRepH`): its premise is now a **quarter** of the pin (`vfQ`); `ant_endRep`
+returns the entry's `vfP` (for an append, the other quarter); the reply's pin update needs `antRV`'s half, the
+obligation's quarter and `ant_endRep`'s, so call `ant_endRep` inside the report's continuation (`antRV` held, as
+`ant_tnRep` does) before rebuilding `antRV`. `ant_endRep`'s `hxy` (`aeOk y → x.2 = some T ∧ aeLow y.1 ≤ x.1`) is where
+FC2's reply read enters; nothing else of §12.2 needs it.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 - (helper hf, 2026-12-01) X1 stopped at the design (§12.3.A): S2, a binding gap (a TimeoutNow received before raft's own candidacy is credited to it; the later transfer election is REJECTED, `check/testdata/races/gen-s2.py`), makes the transfer's election and X1's client grant false as things stand: coordinator-E decides the fix (candidate: `role candidate` never consumes `tn`); then X1 by design G (`respLaw(.tn)` returns `tnSt true`, the flag's mirror, relational `processRPC`/`timeoutNow`, ~0.7-0.9k) and X2.
@@ -1861,6 +1898,9 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   "Helper he"); `rx` narrowed to `rxRep` (the append's, vote's and pre-vote's reply reports) and `rxTn` (`TnRoleH`, the
   TimeoutNow reply's `tnIn → candidate`, waiting on S and X2); FC2's reply read not built (plan in §8); §11 C2, §12.0 D2
   amended.
+- (helper hj, 2026-12-01) §12.2 built (§8 "Helper hj"): `AeFolH`, `AppFolH` proved (`FolRec.lean`), `aeFol`/`appFol` out of
+  `AntOpenAt`; the open entry's `vfP` (pin quarter, sender's leader token, `snd ≠ i`; §12.2 rows P-1..P-9); `aeRepH`'s
+  pin is a quarter, `ant_endRep` returns the other (hh).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3982,6 +4022,30 @@ FC2 0.25-0.4k (F1 counted in 12.1). The handoff's 0.3-0.5k each assumed the reco
 | F-14 | identical heartbeats, two deliveries | two entries | A: `done` names `γc` |
 | F-15 | raft never answers | stays `ans` open | A for `AppFolH` (F-3); `AeFolH` R (F-8: leading needs an election write, frozen) |
 | F-16 | a stale `chan` `respLaw` on a closed entry (§11 C2) | — | R with F1 (no stale `chan`) |
+
+**(helper hj, 2026-12-01) What the lookup needs beyond D1-D3, and the table of the fix (written before building).**
+Two facts of the open case are not in the slot as (d) left it: (1) the view's `flight` is the request's fact (D2 is a pin
+between `antRV` and the delivering goroutine, so the FSM's apply, holding `antRV`'s half, cannot see the other); (2) the
+request's sender leads its term and is not `i` (`AeFolH`'s refutation at `T = Tf`: `i` leads `Tf`, the request's sender
+too; `aeValid` names some leader, not the sender; `sim_fsmApply`'s third arm needs `σ.leader T = some src`). Fix:
+**the open entry of an append holds `vfP`**: a quarter of the pin at the request's fact (`vfQ`), the sender's
+`Tok.leader (nameOf snd) T` and `⌜snd ≠ i⌝` (`slotX`'s new conjunct `vfO (openMsg E o)`); the deliverer splits its half at
+`rpc.recv` (a quarter to the set step, which deposits it with the wire's two facts, a quarter to the obligation);
+the flight's end (`ant_endErr`, `ant_endRep`) gives `vfP` back. The wire's append annotation (`antWaReq .ae`) gains the
+sender's leader token and `⌜snd ≠ j⌝` (the sender's send law has both: raft's `led`, `aeOwnP`'s `j ≠ i`). The lookup
+reads (1) by agreement with `antRV`'s half, (2) by the token in the invariant's map (`TokOk`, `Sim.leaders`).
+
+| # | step | open entry of an append `m` | outcome |
+|---|---|---|---|
+| P-1 | `rpc.recv` report (deliverer, both pin halves) | none (cell idle) | pin at `aeFact m`; deliverer's half split ¼ + ¼ |
+| P-2 | set step (`ant_setFlight`, the captured ¼, leader token, `snd ≠ i`) | new, pending | A: `vfP m` deposited (`openMsg = some m`) |
+| P-3 | `respLaw`, a wand's send, a deposit (`ant_depFlight`) | stage moves, `m` kept | A: `openMsg` unchanged (`slotX_set` takes `e'.m = e.m`) |
+| P-4 | `AppFolH`/`AeFolH`'s lookup (`antRV`'s ½ or none) | `ans`/`sent` | A: `v.flight = some (aeFact m)` by agreement; `σ.leader T = some snd` by the token |
+| P-5 | error answer (`ant_endErr`) | pending, closed | A: `vfP m` back to the obligation (¼ + ¼ = the deliverer's ½) |
+| P-6 | reply report (`ant_endRep`, inside the report's continuation, `antRV` held) | answered, closed | A: `vfP m` back; the reply's pin update needs ½ + ¼ + ¼ (`aeRepH` now gets the ¼) |
+| P-7 | another report while open (`antV_reportKeep*`, flight unchanged) | any | A: the pin's value unchanged, nothing moves |
+| P-8 | a rv/pv/tn entry | — | A: `vfP` is `True` |
+| P-9 | two entries open | — | R: `SlotOk.opn` (one open entry, the cell's) |
 
 ### 12.3 `stWrite` at `stWinRest`: the transfer's election (pre-vote on, TimeoutNow)
 

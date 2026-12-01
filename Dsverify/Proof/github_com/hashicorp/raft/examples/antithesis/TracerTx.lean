@@ -68,7 +68,7 @@ instance antWaAe_persistent γ γg j snd T prev ents lci :
   unfold antWaAe; infer_instance
 
 /-- **What a request to `j` carries on the deployment's wire**: an append its copy ticket (`cpAnn`) and its
-sender's term token; a vote request its sender's term token and vote fact; a TimeoutNow its fact; an install
+sender's term token (helper hj: and leadership token, and the sender not `j`: §12.2 P-2); a vote request its sender's term token and vote fact; a TimeoutNow its fact; an install
 its sender's term token (never sent: no snapshot); a pre-vote nothing. Raft's request annotations (`reqAnn`)
 are made from them at the delivery. -/
 def antWaReq (γ : AntNames) (γg : gprot.GNames) (j : SID) : NetMsg → IProp GF

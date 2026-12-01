@@ -78,6 +78,7 @@ Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Flight  # the reply
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Rx  # the flight map's set step and ends (rx) over Flight (linking by its import)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxLaws  # the deployment's receive laws over Rx/TracerAe (linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxRep  # the reply reports (rxRep) over RxLaws/TracerApply (linking by its imports)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.FolRec  # the follower commit's record (AeFolH, AppFolH) over Flight/TracerApply (lkC's slot, antRV; linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores  # the deployment's store laws over TracerInv/TracerTx (antRV, the arm slot; linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot  # the deployment's bootLaw over TracerInv/TracerTx (antRV, antV_ack; linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerAe  # the deployment's aeLaw over TracerInv/TracerTx (linking by its imports)

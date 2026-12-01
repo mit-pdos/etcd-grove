@@ -67,13 +67,14 @@ theorem cpOut_recvTk (γ : AntNames) (x : CpT) : cpOut (GF := GF) γ (some x, tr
 /-! ## The open part: the reply reports -/
 
 /-- (helper he) **An append's reply report** (`aeReplyObl`'s response case), from what its delivery leaves it: the
-idle token's half, the view's flight pin at the request's fact, its copy ticket, the request's facts, (helper hh) the
-wire's facts for the reply (`antWaAe`: the sender's leadership, `aePrev`, the sender not the receiver). -/
+idle token's half, (helper hj) a quarter of the view's flight pin at the request's fact (the other quarter is the open
+entry's, `vfP`, which `ant_endRep` gives back), its copy ticket, the request's facts, (helper hh) the wire's facts for
+the reply (`antWaAe`: the sender's leadership, `aePrev`, the sender not the receiver). -/
 def aeRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap)
       (γi γo : SpscNames) (id : Nat),
     ⌜snd.length ≤ 64⌝ -∗ aeReq tc.γ rq snd T prev pt ents lci ss -∗ frH ac.γ tc.i -∗
-    vfH ac.γ tc.i (some (aeFact snd tc.i T prev pt ents lci)) -∗
+    vfQ ac.γ tc.i (some (aeFact snd tc.i T prev pt ents lci)) -∗
     cpTk ac.γ (tc.i, aeFact snd tc.i T prev pt ents lci, id) -∗ antWaAe ac.γ ac.γg tc.i snd T prev ents lci -∗
     aeReplyResp tc wa rq snd T prev pt ents lci ss γi γo)
 
@@ -146,13 +147,13 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 (`reqAnn` but the flight token, which the step mints). -/
 theorem ant_rxSet (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) (m : NetMsg) (γc : SpscNames) :
-    antInv ac ∗ (ftH ac.γ i (some m) -∗ reqAnn tc.rc.hk tc.i m) ⊢ rxSet tc m γc := by
-  iintro ⟨#Hinv, HR⟩
+    antInv ac ∗ vfP ac.γ i m ∗ (ftH ac.γ i (some m) -∗ reqAnn tc.rc.hk tc.i m) ⊢ rxSet tc m γc := by
+  iintro ⟨#Hinv, Hvp, HR⟩
   unfold rxSet
   rw [H.hcell, H.hchan]
   iintro Hcn Hsc
-  imod ant_setFlight ac γa H.hlk i (List.mem_of_getElem? H.hik) m γc $$ [Hcn Hsc] with ⟨Hsc, Hcs, Hft, Hfr⟩
-  · iframe Hinv Hcn Hsc
+  imod ant_setFlight ac γa H.hlk i (List.mem_of_getElem? H.hik) m γc $$ [Hcn Hsc Hvp] with ⟨Hsc, Hcs, Hft, Hfr⟩
+  · iframe Hinv Hcn Hsc Hvp
   imodintro
   iframe Hsc Hcs
   isplitl [HR Hft]
@@ -166,7 +167,7 @@ and the pending fragment; the flight ends (`ant_endErr`), the idle token (with t
 binding keeps the request pending) and the null cell back. -/
 theorem ant_rxErr (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) (m : NetMsg) (γi : SpscNames) :
-    antInv ac ∗ frH ac.γ i ∗ (∃ f : Option Fact, vfH ac.γ i f) ⊢
+    antInv ac ∗ frH ac.γ i ∗ (vfP ac.γ i m -∗ ∃ f : Option Fact, vfH ac.γ i f) ⊢
       ((raftAnn tc.rc.hk tc.i).back m γi -∗ tc.cellR (some γi) -∗ chanUsed γi ={⊤}=∗
         tc.flightR null ∗ tc.cellR none) := by
   iintro ⟨#Hinv, Hfh, Hvf⟩ Hb Hcs Hu
@@ -177,8 +178,9 @@ theorem ant_rxErr (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
   icases Hb with ⟨Hft, Hfr, -⟩
   rw [H.hcell, H.hfR]
   dsimp only
-  imod ant_endErr ac γa H.hlk i (List.mem_of_getElem? H.hik) m γi $$ [Hft Hfr Hcs Hu] with Hcn
+  imod ant_endErr ac γa H.hlk i (List.mem_of_getElem? H.hik) m γi $$ [Hft Hfr Hcs Hu] with ⟨Hcn, Hvp⟩
   · iframe Hinv Hft Hfr Hcs Hu
+  ihave Hvf := Hvf $$ Hvp
   imodintro
   iframe Hfh Hvf Hcn
 
@@ -197,6 +199,9 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   rw [H.hi] at *
   simp only [antWa, antWaReq]
   icases Hwq with ⟨Hcp, #Htm, %hsl, #Hwae⟩
+  ihave #Hwae' := Hwae
+  iunfold antWaAe at Hwae'
+  icases Hwae' with ⟨#Hlt, -, -, %hne⟩
   ihave ⟨%id, Htk⟩ := cpAnn_ae ac.γ snd i T prev pt ents lci $$ Hcp
   simp only [cpTkO]
   rw [H.hfR]
@@ -260,6 +265,8 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   unfold vfH
   imod ghostVar_update_halves (some (aeFact snd i T prev pt ents lci)) (ac.γ.vf i) _ _ $$ Hvf' Hvf
     with ⟨Hvf', Hvf⟩
+  -- (helper hj, P-1) the deliverer's half split: a quarter to the set step (the open entry's `vfP`), one kept
+  ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half (ac.γ.vf i) (1 : Qp).half (some (aeFact snd i T prev pt ents lci))).1 $$ Hvf
   imodintro
   rw [antSCV_R]
   isplitl [Hidle Hrs Harm Happ Hrole Hvf']
@@ -277,9 +284,13 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
     dsimp only
     unfold vfH
     iexact Hvf'
-  isplitr
+  isplitl [Hq1]
   · iapply ant_rxSet ac γa γr k i tc H (.ae snd T prev pt ents lci) γc
     iframe Hinv
+    isplitl [Hq1]
+    · simp only [vfP, vfQ]
+      iframe Hq1 Hlt
+      ipureintro; exact hne
     iintro Hft
     rw [H.hi]
     simp only [reqAnn]
@@ -289,12 +300,16 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   isplit
   · iapply ant_rxErr ac γa γr k i tc H (.ae snd T prev pt ents lci) γc
     iframe Hinv Hfh
+    simp only [vfP, vfQ]
+    iintro ⟨Hq1, -, -⟩
+    ihave Hvf := (ghostVar_split_half (ac.γ.vf i) (1 : Qp).half (some (aeFact snd i T prev pt ents lci))).2 $$ [Hq1 Hq2]
+    · iframe Hq1 Hq2
     iexists _; unfold vfH; iexact Hvf
   · iunfold aeRepH at Hrep
     rw [H.hi]
-    unfold vfH
-    iapply Hrep $$ %rq %snd %T %prev %pt %ents %lci %ss %γc %γo %id [] Hrq Hfh Hvf Htk Hwae
-    ipureintro; exact hsl
+    iapply Hrep $$ %rq %snd %T %prev %pt %ents %lci %ss %γc %γo %id [] Hrq Hfh [Hq2] Htk Hwae
+    · ipureintro; exact hsl
+    · unfold vfQ; iexact Hq2
 
 /-- (helper he) **A vote request's delivery** (`rvRxLaw`, not reported): the set step and the reply's obligation. -/
 theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
@@ -311,6 +326,7 @@ theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   isplitr
   · iapply ant_rxSet ac γa γr k i tc H (.rv c0 T li lt) γc
     iframe Hinv
+    isplitr; · simp only [vfP]; itrivial
     iintro Hft
     rw [H.hi]
     simp only [reqAnn]
@@ -319,7 +335,8 @@ theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   unfold rvReplyObl
   isplit
   · iapply ant_rxErr ac γa γr k i tc H (.rv c0 T li lt) γc
-    iframe Hinv Hfh Hvf
+    iframe Hinv Hfh
+    iintro -; iexact Hvf
   · iunfold rvRepH at Hrep
     rw [H.hi]
     iapply Hrep $$ %rq %c0 %T %li %lt %γc %γo Hrq Hfh Hvf
@@ -337,6 +354,7 @@ theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   isplitr
   · iapply ant_rxSet ac γa γr k i tc H (.pv c0 T) γc
     iframe Hinv
+    isplitr; · simp only [vfP]; itrivial
     iintro Hft
     rw [H.hi]
     simp only [reqAnn]
@@ -406,6 +424,7 @@ theorem ant_tnRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   isplitr
   · iapply ant_rxSet ac γa γr k i tc H (.tn c0) γc
     iframe Hinv
+    isplitr; · simp only [vfP]; itrivial
     iintro Hft
     rw [H.hi]
     simp only [reqAnn]
@@ -491,7 +510,7 @@ theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
   iframe Hinv Hg Hrd Hcs Htr Hfd
   iintro %r' HR Hcs
   imod ant_endRep ac γa H.hlk i (List.mem_of_getElem? H.hik) γi (.tn c0, true, 0, im) (0, none)
-    (fun h => by obtain ⟨-, _, _, _, _, _, _, h⟩ := h; cases h) $$ [Hcs Hu] with ⟨Hcn, -⟩
+    (fun h => by obtain ⟨-, _, _, _, _, _, _, h⟩ := h; cases h) $$ [Hcs Hu] with ⟨Hcn, -, -⟩
   · iframe Hinv Hfd Hcs Hu
     simp only [repB]; itrivial
   imodintro

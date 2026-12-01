@@ -233,10 +233,10 @@ theorem entB_closeRep (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) (hp : 
 `m`; the cell at `γc`; raft's flight token minted, and the channel's pending fragment (raft's `chan`). -/
 theorem ant_setFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
     (hi : i ∈ ac.ids) (m : NetMsg) (γc : SpscNames) :
-    antInv ac ∗ cellH ac.γ i none ∗ spscConsumer (V := RPCResponse) γc [] ⊢
+    antInv ac ∗ cellH ac.γ i none ∗ spscConsumer (V := RPCResponse) γc [] ∗ vfP ac.γ i m ⊢
       |={⊤}=> spscConsumer (V := RPCResponse) γc [] ∗ cellH ac.γ i (some γc) ∗ ftH ac.γ i (some m) ∗
         γc ↪[ac.γ.fl i] (m, FSt.pend) := by
-  iintro ⟨#Hinv, Hcn, Hsc⟩
+  iintro ⟨#Hinv, Hcn, Hsc, Hvp⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
   icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
@@ -244,7 +244,7 @@ theorem ant_setFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
   · iframe Hc Hcn
   subst ho
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, -, %hx⟩
   have hf : f = none := by
     cases f with
     | none => rfl
@@ -276,16 +276,18 @@ theorem ant_setFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
     ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨m, .pend, false, false⟩)
       ((gmap_get?_eq EE γc).trans hE)).2 $$ [Hn HE]
     · iframe Hn HE
-    imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hrp Hrpm] with -
+    imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hrp Hrpm Hvp] with -
     · unfold srvSlot
       iexists a, Md, kc, F.insert γc (m, FSt.pend), FD, EE.insert γc ⟨m, .pend, false, false⟩, some γc
       unfold cellH
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hrp Hrpm]
+      isplitl [Hf Hrp Hrpm Hvp]
       · unfold slotX
         iexists some m, RP
         unfold ftH
-        iframe Hf Hrp Hrpm
+        rw [openMsg_open (GMap.lookup_insert EE γc (⟨m, .pend, false, false⟩ : Ent))]
+        simp only [vfO]
+        iframe Hf Hrp Hrpm Hvp
         isplitr
         · simp only [ftB]; itrivial
         ipureintro; exact slotXOk_new hx.2 γc m hE
@@ -298,7 +300,7 @@ pending fragment; the entry is closed (keeping the used consumer token and the f
 theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
     (hi : i ∈ ac.ids) (m : NetMsg) (γc : SpscNames) :
     antInv ac ∗ ftH ac.γ i (some m) ∗ γc ↪[ac.γ.fl i] (m, FSt.pend) ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ⊢
-      |={⊤}=> cellH ac.γ i none := by
+      |={⊤}=> cellH ac.γ i none ∗ vfP ac.γ i m := by
   iintro ⟨#Hinv, Hft, Hfr, Hcs, Hu⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
@@ -307,7 +309,7 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   · iframe Hc Hcs
   subst ho
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, Hvo, %hx⟩
   unfold ftH
   ihave %hf := ghostVar_agree _ _ _ _ _ $$ Hf Hft
   subst hf
@@ -315,6 +317,7 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   obtain ⟨e, he, hem, hes⟩ := slot_entry hok.fl γc m .pend hF
   subst hem
   have hcl : e.cl = false := (hok.opn γc e he).2 rfl
+  rw [openMsg_open he]
   imod ghostVar_update_halves (none : Option NetMsg) (ac.γ.ft i) _ _ $$ Hf Hft with ⟨Hf, Hft⟩
   unfold cellH
   imod ghostVar_update_halves (none : Option SpscNames) (ac.γ.cell i) _ _ $$ Hc Hcs with ⟨Hc, Hcs⟩
@@ -334,7 +337,9 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     · unfold slotX
       iexists none, RP
       unfold ftB ftH
+      rw [openMsg_none]
       iframe Hf Hft Hrp Hrpm
+      isplitr; · unfold vfO; itrivial
       ipureintro
       rw [GMap.insert_delete]
       exact slotXOk_closeErr hx.2 γc e he hcl hes
@@ -342,7 +347,8 @@ theorem ant_endErr (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     rw [GMap.insert_delete]
     exact slotOk_close γc hok e he
   imodintro
-  iexact Hcs
+  iframe Hcs
+  unfold vfO; iexact Hvo
 
 /-- (helper he, rows I1, I2, D3) **The flight's end at the reply's report**: the open answered entry of record `y` is
 closed with its report's record `x` (persistent, `γ.rp`), the report's tokens kept (`repB`); the cell idle. -/
@@ -350,7 +356,7 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     (hi : i ∈ ac.ids) (γc : SpscNames) (y : NetMsg × Bool × Nat × Img) (x : RepV)
     (hxy : aeOk y → x.2 = some y.2.2.1 ∧ aeLow y.1 ≤ x.1) :
     antInv ac ∗ γc ↪[ac.γ.fd i]□ y ∗ cellH ac.γ i (some γc) ∗ chanUsed γc ∗ repB ac.γ i x ⊢
-      |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x := by
+      |={⊤}=> cellH ac.γ i none ∗ γc ↪[ac.γ.rp i]□ x ∗ vfP ac.γ i y.1 := by
   iintro ⟨#Hinv, #Hy, Hcs, Hu, Hb⟩
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
@@ -359,9 +365,10 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   · iframe Hc Hcs
   subst ho
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, %hx⟩
   icombine Hy HFD gives %hy
-  obtain ⟨e, he, -, hp⟩ := hok.fdm γc y hy
+  obtain ⟨e, he, hem, hp⟩ := hok.fdm γc y hy
+  rw [openMsg_open he, hem]
   have hcl : e.cl = false := (hok.opn γc e he).2 rfl
   obtain ⟨hf, hx'⟩ := slotXOk_closeRep hx γc e he rfl hp y hy x hxy
   subst hf
@@ -402,7 +409,9 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     isplitl [Hf Hfb Hrp Hrpm]
     · unfold slotX
       iexists none, RP.insert γc x
+      rw [openMsg_none]
       iframe Hf Hfb Hrp Hrpm
+      isplitr; · unfold vfO; itrivial
       ipureintro
       rw [GMap.insert_delete]
       exact hx'
@@ -411,6 +420,7 @@ theorem ant_endRep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     exact slotOk_close γc hok e he
   imodintro
   iframe Hcs Hrx
+  unfold vfO; iexact Hvo
 
 end defs
 
