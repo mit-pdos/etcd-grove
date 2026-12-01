@@ -44,13 +44,13 @@ pending until its statement exists) are the two so far.
 
 DIR (the agent's tree; the tracked tree with exclusions, as kitgen's):
 - left out: the example's proofs (every module of `proof_roots` neither in the statement's closure nor
-  given); every other example's proofs (the kits' trees, kitgen's `kit_roots`; the other plain parts'
-  `<Root>/{Spec,Proof}`) **but what gen-init needs of them**: their generated `Init`/`PkgTable` that are
-  no proof, with what those import (gen-init finds a package's fact by its `IsPkgInit` instance in the
-  package's `Base.lean`; without them it crashes); their `InitLinked` (proofs) are left out and listed
-  as `left-gen-init:`, which gen-init skips while absent; the kits' and other examples' trust-base
-  baselines; notes, `.claude` but the skill, `old/dsverify`, the findings tracker, coordination files,
-  the experiment scripts, and the export's own files (`etc/challenge-export.py`, `etc/challenges/`);
+  given); **every other example's Lean** (kitgen's `other_examples`: each kit's trees, `Dsverify/{Spec,
+  Proof,Code,GeneratedProof,...}/<kit root>`, and each other plain part, `<Root>/`; a module of their
+  `Spec`/`Proof` with their package path anywhere else), its proofs and its `Base`/`Init`/`PkgTable`
+  alike, but the translations a shipped module imports (`prune_translations`, after the import closure
+  below) and the `Spec`/`Proof` modules the statement imports (none so far); the kits' and other examples'
+  trust-base baselines; notes, `.claude` but the skill, `old/dsverify`, the findings tracker, coordination
+  files, the experiment scripts, and the export's own files (`etc/challenge-export.py`, `etc/challenges/`);
   then, iterated, every module importing a left-out one (an error if it is given);
 - the goal's file, kitgen's stub (`theorem <thm> : <thm>.spec := by sorry`);
 - `CLAUDE.md` from `etc/challenges/challenge-CLAUDE.md`: the goal, "Done" (Lean's three axioms and the
@@ -60,7 +60,9 @@ DIR (the agent's tree; the tracked tree with exclusions, as kitgen's):
   `gen-init.py --check`, `tier-check.py --check`). It says that where the dsverify skill's
   `CHALLENGE.md` describes a kit (kit file, `KitLibs`, `Dsverify/` paths), CLAUDE.md is what holds;
 - `CHALLENGE.txt`: `source:`, `example:`, `project:`, `skill:`, `claude-md:`, `statement: plain`,
-  `left-gen-init:` lines;
+  `left-gen-init:` lines (the example's own gen-init outputs not given), `left-kit:`/`left-part:` lines (the
+  examples left out, by their name in etc/gen-init.py: `DSV_KITS`, `PLAIN_PARTS`; "gen-init in a
+  challenge" below);
 - tier-check's lists filtered as kitgen's.
 
 DIR.lab: `prompt.txt` (from `etc/challenges/challenge-prompt.txt`), `comparator/challenge.conf`
@@ -71,8 +73,10 @@ kits, no kitgen, no KitLibs"; pending coordinator-E's confirmation). Adding one 
 template, a variant writer and a `kitlibs-check/` directory in `export`, as kitgen's.
 
 **The leak check** (after every export): (1) of the example's trees only the closure, the given and
-the stub, and no module of its `owned` path anywhere else (outside the translations); (2) of the other
-examples' proof trees only what gen-init needs; (3) none of the left-out kinds above; (4) the statement
+the stub, and no module of its `owned` path anywhere else (outside the translations); (2) no other
+example's Lean but translations, and **the export test** (kitgen's `other_example_leaks`, shared by both
+leak checks): no module of another example's `Spec`/`Proof` (its trees, or its package path anywhere)
+with a `theorem` or `lemma`; (3) none of the left-out kinds above; (4) the statement
 byte-identical to the source's, the goal the stub, every `left-gen-init` file absent; (5) every import
 of a repository module present; (6) no `sorry` in the statement's closure but Goose's
 axiomatized-type instances; (7) kitgen's people-name check.
@@ -82,7 +86,27 @@ axiomatized-type instances; (7) kitgen's people-name check.
 `etc/challenge-export.py` imports `etc/dsv/kitgen.py` as a module and uses its tiers/imports, closure,
 tracked files, the exclusion lists, the stub, the name check, and helpers factored out of its export
 for both: `filter_tier_lists`, `gen_init_list`, `perennial_pin`, `write_offline`, `plain_parts` (the
-plain examples: gen-init's `PLAIN_PARTS` and `etc/challenges/*.toml`) and `plain_gen_keep`.
+plain examples: gen-init's `PLAIN_PARTS` and `etc/challenges/*.toml`), and the other examples' handling,
+`other_examples`, `example_of`, `prune_translations`, `other_example_leaks` (the export test) and
+`left_example_lines`. (`plain_gen_keep`, which kept the plain parts' gen-init inputs, is gone.)
+
+## gen-init in a challenge (2026-12-01, plain-export-2)
+
+Until `plain-export-2`, both exporters kept every other example's generated `Init`/`PkgTable` with what
+they import, so that `gen-init --check` could run in the challenge (it finds a package's fact by its
+`IsPkgInit` instance in the package's `Base.lean`). hraft's `Base`s import its protocol library, so every
+challenge shipped `Dsverify/Proof/github_com/hashicorp/raft/proto/*`, `iface/Stores` and more (29
+non-generated modules with theorems; zeldovich-coordinator, #76 comment 7317646570). Now the export
+leaves the other examples out whole and names them in CHALLENGE.txt (`left-kit: NAME`, `left-part: NAME`);
+etc/gen-init.py reads those lines and does not generate those examples at all (`dsv_inits` drops the left
+kits, and generates nothing of `Dsverify/` when none is left; `PLAIN_PARTS` entries are skipped). The
+registrations modules (`Proof/runtime/PkgInitExt.lean`, a part's `PkgInitDsv.lean`: `EXT_PATHS`) are
+generated from what is shipped, so in a challenge they are checked to hold at least those lines (the
+left-out examples' registrations stay; `--check` would otherwise fail on the shipped file). A kit and a
+plain part of the same name (swiftpaxos, while both existed) are the same system: the other form is left
+out by its trees only (its package path is the exported example's). The alternative, moving what hraft's
+`Base` needs into a defs module without lemmas, was not taken: it changes hraft's tree, and the next
+example's `Base` could import its library again.
 
 Changes to kitgen's own export (2026-12-01), found here:
 - **A kit's export broke `gen-init --check` in the challenge since vr-plain**: it left `Vr/` out wholly,

@@ -297,9 +297,17 @@ def excluded(f, c, pl):
 PROOF_STUB = kg.PROOF_STUB
 
 
-def stub(c):
-    return PROOF_STUB.format(spec=c['statement'], pkg=c['namespace'], thm=c['theorem'],
-                             spec_file=mod_path(c['statement']))
+def stub(c, pl):
+    """The goal's file as shipped (and the comparator's challenge module but its header): kitgen's stub,
+    importing besides the statement the modules declaring the allowlisted axioms that the statement's
+    closure lacks. (plain-export-2, 2026-12-01: without them the comparator's challenge environment has no
+    such axiom, and lean4export stops on the first, "Constant Perennial.encoding.gob.Decoder.Decode.wp_proof
+    not found in environment", swiftpaxos.)"""
+    s = PROOF_STUB.format(spec=c['statement'], pkg=c['namespace'], thm=c['theorem'],
+                          spec_file=mod_path(c['statement']))
+    extra = sorted(set(axiom_modules(c, pl['imports']).values()) - pl['cs'])
+    imp = f'public import {c["statement"]}\n'
+    return s.replace(imp, imp + ''.join(f'public import {m}\n' for m in extra), 1)
 
 
 def axioms_done(c):
@@ -396,7 +404,7 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
     # the goal's file: a `sorry`
     pf = os.path.join(dest, mod_path(c['proof']))
     os.makedirs(os.path.dirname(pf), exist_ok=True)
-    open(pf, 'w').write(stub(c))
+    open(pf, 'w').write(stub(c, pl))
     fixed = [mod_path(c['statement'])] + sorted(mod_path(m) for m, why in allow.items()
                                                  if why == 'statement' and m != c['statement'])
     given = sorted(mod_path(m) for m, why in allow.items() if why != 'statement')
@@ -435,7 +443,7 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
         + ''.join(f'allowed_axioms={a["name"]}\n' for a in c['allowed_axioms']))
     open(os.path.join(cd, 'Challenge.lean'), 'w').write(
         f'/-\nThe comparator\'s challenge: `{c["theorem"]}.spec`, its proof a `sorry` (the exported tree\'s\n'
-        f'`{mod_path(c["proof"])}`). Written by {ME} {c["name"]}.\n-/\n' + stub(c))
+        f'`{mod_path(c["proof"])}`). Written by {ME} {c["name"]}.\n-/\n' + stub(c, pl))
     kg.write_offline(lab, dest, head, pin)
     with open(os.path.join(lab, 'MANIFEST.txt'), 'w') as fh:
         fh.write(f'# {ME} {c["name"]} {dest}: etcd-grove {head}, Perennial {pin}\n')
@@ -511,7 +519,7 @@ def leak_check(c, dest):
             open(os.path.join(dest, sp), 'rb').read() != open(os.path.join(ROOT, sp), 'rb').read():
         bad.append(f'statement: {sp} is not the source\'s, byte for byte')
     gp = os.path.join(dest, mod_path(c['proof']))
-    if not os.path.exists(gp) or open(gp).read() != stub(c):
+    if not os.path.exists(gp) or open(gp).read() != stub(c, pl):
         bad.append(f'goal: {mod_path(c["proof"])} is not the stub')
     ch = os.path.join(dest, 'CHALLENGE.txt')
     if not os.path.exists(ch):
