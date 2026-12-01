@@ -23,3 +23,7 @@ Deleted with the kit (not set aside: phase 2 writes their successors from vr's):
 `Mains`, `TopLevelWitness`, `NonVacuityLinked`, the twelve commands' `cmd/<n>/{Base,Init,PkgTable}.lean`
 and their translations. `Addrs.lean` (the literal addresses) stays in the part: `Core/Proto.lean`
 imports it until phase 2's deployment class (§5, item 1).
+
+Moved back (phase 2, D1, 2026-12-01): `Kit.lean` and `KitSpecs.lean`, renamed by content
+(`Rabia/Proof/rabia/examples/rabianet/ClientSpec.lean`, `Specs.lean`; the entry points' specs to
+`Rabia/Spec/rabia/examples/rabianet/{Orch,Client,Server}.lean`), over the deployment (`RbCfg`).

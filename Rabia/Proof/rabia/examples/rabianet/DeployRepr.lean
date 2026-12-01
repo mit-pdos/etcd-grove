@@ -18,7 +18,7 @@ noncomputable section
 
 namespace Perennial
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 namespace rabia_dist
 
@@ -42,6 +42,19 @@ def deployRepr (v : rabia.examples.rabianet.Deployment) (D : Deployment) : IProp
 instance deployRepr_persistent (v : rabia.examples.rabianet.Deployment)
     (D : Deployment) : Persistent (deployRepr (GF := GF) v D) := by
   unfold deployRepr; infer_instance
+
+/-- The slices' lengths are the deployment's numbers of servers and clients. -/
+theorem deployRepr_lens (v : rabia.examples.rabianet.Deployment) (D : Deployment) :
+    deployRepr (GF := GF) v D ⊢
+      ⌜D.ns = sint.nat v.Servers'.len ∧ 0 ≤ sint.Z v.Servers'.len ∧
+        D.nc = sint.nat v.Clients'.len ∧ 0 ≤ sint.Z v.Clients'.len⌝ := by
+  unfold deployRepr
+  iintro ⟨#Hs, #Hc⟩
+  ihave %Hs := ownSlice_len _ _ _ $$ Hs
+  ihave %Hc := ownSlice_len _ _ _ $$ Hc
+  ipureintro
+  simp only [List.length_map] at Hs Hc
+  exact ⟨Hs.1, Hs.2, Hc.1, Hc.2⟩
 
 end repr
 

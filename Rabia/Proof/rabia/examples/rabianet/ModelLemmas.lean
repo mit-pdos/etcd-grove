@@ -4,7 +4,7 @@ that `CodecProof` and `OrchProof` see them without importing a proof; CLAUDE.md,
 -/
 module
 
-public import Rabia.Proof.rabia.examples.rabianet.KitModel
+public import Rabia.Proof.rabia.examples.rabianet.ModelSpecs
 
 @[expose] public section
 

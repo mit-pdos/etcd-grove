@@ -1,9 +1,9 @@
 /-
 The key-value map with pending puts, pure (notes/dsv-rabia.md; as paxos's `ModelSet.lean` for its
 register): the store `kvB` (linkv's pending-writes store of the key-value map `kv`, on bounded
-inputs `KIn` and outputs `KOut`), the set of configurations a model state (`kit.go`'s `State`: per
+inputs `KIn` and outputs `KOut`), the set of configurations a model state (`rabianet.go`'s `State`: per
 key its value `Cur`, its old pending puts `Old`, its new ones `Pend`) stands for (`kvSet`), and
-**`stepG_pSeq`**: `step` (kit.go) on the state is the pending model's step on the set.
+**`stepG_pSeq`**: `step` (rabianet.go) on the state is the pending model's step on the set.
 
 Per key, with `cur` the value, `O` the old and `N` the new pending puts, the configurations are
 those reached from `cur` with `N` and some of `O` pending (an old put may have taken effect before
@@ -96,7 +96,7 @@ theorem kvB_kv (i : KIn) (σ : KSt) :
 
 /-! ## The model's state -/
 
-/-- One key's entry (kit.go's `Entry`): its key, value (`[]`: none), old and new pending puts. -/
+/-- One key's entry (rabianet.go's `Entry`): its key, value (`[]`: none), old and new pending puts. -/
 structure EntV where
   k : GoString
   cur : GoString
@@ -106,16 +106,16 @@ structure EntV where
 /-- A value string as an optional value (`""`: none). -/
 def optS (s : GoString) : Option GoString := if s = [] then none else some s
 
-/-- kit.go's `find`: `k`'s first entry, or an empty one. -/
+/-- rabianet.go's `find`: `k`'s first entry, or an empty one. -/
 def findE (es : List EntV) (k : GoString) : EntV :=
   (es.find? (fun e => decide (e.k = k))).getD ⟨k, [], [], []⟩
 
-/-- kit.go's `set`: every entry of `e`'s key replaced by `e`, or `e` added. -/
+/-- rabianet.go's `set`: every entry of `e`'s key replaced by `e`, or `e` added. -/
 def setE (es : List EntV) (e : EntV) : List EntV :=
   if es.any (fun x => decide (x.k = e.k)) then es.map (fun x => if x.k = e.k then e else x)
   else es ++ [e]
 
-/-- kit.go's `step` on the pure state: its verdict and next entries. -/
+/-- rabianet.go's `step` on the pure state: its verdict and next entries. -/
 def stepG (es : List EntV) (i : KIn) (a : Ans KOut) : Bool × List EntV :=
   match i.1, a with
   | .put k v, .err => (true, setE es ⟨k, (findE es k).cur, (findE es k).old, (findE es k).new ++ [v]⟩)
