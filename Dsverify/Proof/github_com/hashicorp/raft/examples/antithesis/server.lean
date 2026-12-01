@@ -250,7 +250,7 @@ theorem server.wp_proof
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
   icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD, hwch, hnsT⟩ := Hfacts
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD, hwch, hwbk, hnsT⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -371,7 +371,7 @@ theorem server.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo T.K.D.srvA T.K.D.ns) _ T.γ
     T.snapP T.wa T.K.W antCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, antCodecLaws, hwch _⟩
+    ipureintro; exact ⟨Hb.1, antCodecLaws, hwch _, hwbk _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr T.γ T.snapP T.wa (sidOf (W64 (j : Int))) T.K.W antCodec) as %rcv #Hrcv
@@ -566,7 +566,7 @@ theorem server.wp_proof
   icases Harmed with ⟨#Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
   imod Hrest $$ HQb Hctok Hdi with Hrc
   iunfold rcLaws at Hrc
-  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, #Htie⟩
+  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, #Htie, #HtieC⟩
   imodintro
   -- the wrappers
   wp_apply (wp_TFSM tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa fsm)
@@ -641,7 +641,7 @@ theorem server.wp_proof
   dsimp only [tcOf]
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
-    $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Htie $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Htie $HtieC $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir $Hready Hfo HapH0] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
   · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp⟩
     isplitr; · iexact Hrole

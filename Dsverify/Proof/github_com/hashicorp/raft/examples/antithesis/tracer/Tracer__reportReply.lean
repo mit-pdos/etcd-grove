@@ -67,7 +67,8 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
   · wp_auto
     simp only [He]
     wp_auto
-    wp_apply wp_commitIndex t tc γa $$ [$Ht] as %c #Hcp
+    wp_apply wp_commitIndex t tc γa 0 $$ [$Ht] as %c ⟨#Hcp, -⟩
+    · ileft; ipureintro; rfl
     try wp_auto
     icases Hc with (⟨%p, %q, %rq, %rp, %snd, %k0, %ents, %Hcr, #Hp, #Hh, #Hl, Hq, Hk⟩ |
       ⟨%p, %q, %rq, %rp, %snd, %Hcr, #Hp, #Hh, Hq, Hk⟩ |

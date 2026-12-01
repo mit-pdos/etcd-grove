@@ -1574,9 +1574,59 @@ building it now would leave `rx` unprovable at the next flight; the slot is read
 (`AntCtx.lk` over the views) and D3 (a closed entry's `rep` and minted tokens) are additions to `SlotOk`/`Ent` with no
 conflict with (d) as built. **Left for (e)**: the lemmas the obligations need on top of `srvSlot` (the set step minting an
 entry, B1-B4; the flight's end closing it, I4/J1; the reply's report reading `Frz` and `done`'s record, I1/I2).
+### Helper hc (2026-12-01): raft's hook items F1, N1, FC1, FC2 (§12.0) built
+
+Branch `hraft-antithesis-h2b-hc/2026-12-01` (from the lead's `3ead5e4075`); commits F1 `5782e4f7c7`, N1 `a0d19cb5e7`,
+FC1 `7869b899fe`, FC2 `5ad94b60e6`. Packet (Today/With/Why/Risk per item, every changed contract):
+`/shared/tmp/zeldovich-proving-3/h2b/hc/PACKET.md`. No axiom, `sorry`, trusted text or `TopLevel*` text changed; the
+kits discharge every new hook trivially (`True`). Built on the VM: raft's `Link`, `snapstore.Link`, `hraftnet.Link`,
+`hraftnet.TopLevelRobustness` (`hraft_robust`, `hraft_nocrash_robust` and their `_kit`s; rserver in its cone),
+`antithesis.TopLevelRobustness`. `#print axioms` of `hraft_robust`, `hraft_nocrash_robust`,
+`hraft_antithesis_robust_nocrash_of'`: `[propext, Classical.choice, Quot.sound, net.http.wp_initialize']`, as on the base.
+
+- **F1** (error answers give back the request's tokens). `rpcRespP ty P E r := (errOk r.Error' ∗ E) ∨ …` (and
+  `rpcRespAnyP`); `ChanAnn.back` (default `True`), `raftAnn`'s and `hbAnn`'s `back m γc := flight j m ∗ chan j m γc`;
+  `hbRpcP` hands the handler its `back` (a heartbeat carries no flight token; `hbAnn_trivial` stays `rfl`). Raft's four
+  error answers (installSnapshot's create-sink and copy failures, processHeartbeat's two refusals) give it back;
+  appendEntries and requestVote never answer with an error. The kit's transport takes the wire's `back` as a premise
+  (`isTrans`'s `Hwbk`, `New.spec`), discharged by `raftAnn_trivial_back` and (antithesis) `antWa_back`
+  (`LawCh.wa_back`, `antSrvShare`'s pure facts). The tracer's reply obligations' error branch receives raft's `back`
+  (the open `rxLaws`: `ha` uses it).
+- **N1**. `discLo … (.discard _) (.del …) := ⌜rc.hk.noSnap = false⌝ ∗ …`; the install's two discards get it from
+  `latLb_noSnap`, `NewRaft`'s fix 2 from the new `NewRaftBoot.bootV_noSnap` (the boot pin at `lat ≠ none` against
+  `snapNone`).
+- **FC1**. `appendEntries`' success path calls `respFire_pw` right after `ackFollower_R`, before the commit update; the
+  commit's `wp_join` carries the kept `pw ½` (the freeze from the commit to the send); the freshness at the new site is
+  the old site's (`respFreshS` of `{s with term := T, log := L5, dur := d5}`: the commit changes neither term nor log).
+  `cidxWhy`/`cidxFol`/`cidxFolAt`'s follower case carries `∃ γc, done i (.ae snd T prev pt ents lci) γc true T`
+  (`fseen` kept); `NetHooks.done_pers` (default `by intros; infer_instance`). The antithesis' `done` is the parameter
+  of `tracerHooks`, abstract there: `tracerHooks` takes its persistent part (`done := <pers> done`, the same once `ha`'s
+  `done` is a persistent fragment); `antCh_respLaw`'s hypothesis follows.
+- **FC2** (the success answer carries a commit lower bound). `aeRespQ`'s fifth conjunct
+  `⌜rp.Success' = false⌝ ∨ ∃ g, ca.tc g ∗ monoNatLbOwn g (min lci (prev + |ents|))`; `ChanAnn.tc` (default `True`),
+  `raftAnn`'s/`hbAnn`'s `tc := hk.net.tieC j`; `NetHooks.tieC` (default `True`), `srvDurInv` keeps
+  `□ tieC i rc.dur.ci` (`NewRaft`'s premise, `bootEnd`, `srvDurInv_tieC`; kits `tieC_trivial`; antithesis `rcLaws`
+  carries it, `True` today). Raft: appendEntries' success gives `cidxLb` of the new commit (`setCommitIndex`'s) or of the
+  kept one (new `DurHelpers.cidxCell_lb_R`, read before the branch; `min … ≤ s.cidx` from the branch condition
+  `idx ≤ commitIndex`); processHeartbeat's success `0` (`monoNatLbOwn_0`). The tracer: `aeReplyObl`'s success branch
+  receives raft's bound and returns the wire's (`antWa.tc := True`); `Tracer.commitIndex.spec` takes
+  `⌜k = 0⌝ ∨ attDone ∗ cidxLb tc.rc k` and returns `⌜k ≤ c⌝` (`reportReply` passes `k = 0` today).
+
+**Left for the client (`ha`, (d)/(e)), not built here** (beyond trivial instantiation, in `ha`'s files):
+1. `AntNames.tieC` (per server, allocated unset at the start as `AntNames.tie`), set to raft's `rc.dur.ci` by the
+   per-context step (`antRcInit`), `tracerHooks`' `tieC i g := dghostVar (γ.tieC i) □ (some g)`; `rcLaws`' `□ tieC`
+   from it.
+2. The reply's read of the commit index under the bound: `replyStep`'s AE success case carries `∃ k, attDone ∗
+   cidxLb tc.rc k ∗ ⌜min lci (prev+|ents|) ≤ k⌝` (the flight step converts raft's `∃ g, tieC i g ∗ lb g k` through the
+   tie's agreement; `attDone` holds in the flight: the deliverer starts after `Attach`, `deliver`'s `await`), and its
+   continuation gets `⌜k ≤ c⌝`; `reportReply` passes `k` to `commitIndex`. This changes `replyStep` (`TracerDefs`) and the
+   obligations (`RxDefs`): a two-phase obligation (the client converts raft's bound before the read), or the agreement
+   in `isTracer`.
+3. `done`: `ha`'s persistent fragment (the `<pers>` in `tracerHooks` is then the identity).
 
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hc, 2026-12-01) Raft's hook items F1, N1, FC1, FC2 of §12.0 built (`5782e4f7c7`, `a0d19cb5e7`, `7869b899fe`, `5ad94b60e6`; §8 "Helper hc"; kits `True`, axioms unchanged). Left for the client: `AntNames.tieC` set by the per-context step, and the reply's commit read under raft's bound (`replyStep`/obligations, `reportReply` passes `k` to `commitIndex`); `done` as `ha`'s persistent fragment.
 - (helper fg, 2026-11-30) `rx`: ff's fix built (`49554ffc40`, `flushSent`); the interface audit, (d), (b), (e), (f) left (§8 "Helper fg"; handed off).
 - (helper ff, 2026-11-30) `rx`: fe's fix built (`K` lent `cellR none`, `9ae89ed3b4`). Open: `flushArg`'s sent case can be taken twice per flight (gap and fix in "Helper ff": the sent case keeps `cellR (some γi)` until the producer's token is back), then (d), (b), (e), (f).
 

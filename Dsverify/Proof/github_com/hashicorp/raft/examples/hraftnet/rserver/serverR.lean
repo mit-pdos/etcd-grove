@@ -394,7 +394,8 @@ theorem serverR.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo K.D.srvA K.D.ns) _ (K.γs n)
     (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _⟩
+    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _,
+      github_com.hashicorp.raft.raftAnn_trivial_back _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)
@@ -666,6 +667,7 @@ theorem serverR.wp_proof
   ihave #HST := isStableStore_trivW _ _ (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))) rfl $$ HST
   ihave #HIL := imgLaw_inv (K.γs n) (snapsOwn gs) (sidOf (W64 (j : Int))) $$ Hii
   ihave #Htie := github_com.hashicorp.raft.RaftHooks.tie_trivial (GF := GF) (sidOf (W64 (j : Int))) rg.dn.pw
+  ihave #HtieC := github_com.hashicorp.raft.RaftHooks.tieC_trivial (GF := GF) (sidOf (W64 (j : Int))) rg.dn.ci
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
     wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
@@ -683,7 +685,7 @@ theorem serverR.wp_proof
   · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
     iapply github_com.hashicorp.raft.snapNone_false
   wp_apply hNR
-    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Htie $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Htie $HtieC $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · iapply role_trivial
     isplitr; · iapply ready_trivial

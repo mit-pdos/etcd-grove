@@ -200,12 +200,13 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
 
 open proto gprot in
 theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
-    (lci : Nat) (ss : Snap) (γc : SpscNames) (l : Loc) (rpv : AppendEntriesResponse) :
+    (lci : Nat) (ss : Snap) (γc : SpscNames) (l : Loc) (rpv : AppendEntriesResponse) {E : IProp GF} :
     l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
       ca.resp (.ae snd T prev pt ents lci) γc rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
-      (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
+      (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss ∗
+        ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) ∗
       hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss γc)
+    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss γc) E
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, #Hf, Hca, #Hok, Hs, #Hh⟩
   unfold rpcRespP
@@ -216,11 +217,19 @@ theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt :
   unfold aeRespQ
   iexists rpv
   iframe Hl
-  isplitr [Hca]
-  · unfold aeResp
-    iframe Hok Hs
-    iexists i; iexact Hh
-  · iframe Hca; iexact Hf
+  icases Hs with (%Hs | ⟨Ha, Hw, Hc⟩)
+  · isplitr [Hca]
+    · unfold aeResp
+      iframe Hok
+      isplitr; · ileft; ipureintro; exact Hs
+      iexists i; iexact Hh
+    iframe Hca Hf; ileft; ipureintro; exact Hs
+  · isplitr [Hca Hc]
+    · unfold aeResp
+      iframe Hok
+      isplitl [Ha Hw]; · iright; iframe Ha Hw
+      iexists i; iexact Hh
+    iframe Hca Hf; iright; iexact Hc
 
 open proto gprot in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote, for a term that does
@@ -321,10 +330,10 @@ theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (s
 
 open proto gprot in
 theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (γc : SpscNames) (l : Loc)
-    (rpv : RequestVoteResponse) :
+    (rpv : RequestVoteResponse) {E : IProp GF} :
     l ↦ rpv ∗ ca.resp (.rv c T li lt) γc rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
       (∃ b : List w8, rpv.Peers' ↦*□ b) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt γc)
+    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt γc) E
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, #Hok, Hs, #Hpe, #Hh⟩
   unfold rpcRespP

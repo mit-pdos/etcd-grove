@@ -391,10 +391,10 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     try wp_auto
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R b eof HnWT Hb63 $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag] as ⟨rpc, -⟩
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hannf] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
-      ileft; ipureintro; simp
+      ileft; iframe Hannf; ipureintro; simp
     iapply HΦ
     iexists { { s with term := T } with dur := d }, st1
     iframe Htok
@@ -454,10 +454,10 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R (b.drop kr) eof HnWT (by simp; omega)
       $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag] as ⟨rpc, -⟩
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hannf] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
-      ileft; ipureintro; simp
+      ileft; iframe Hannf; ipureintro; simp
     iapply HΦ
     iexists { { s with term := T } with dur := d }, st1
     iframe Htok
@@ -666,8 +666,15 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         · exact absurd h (by simp)
         wp_apply (wp_getLastLog.1 r γ rc i _ _) $$ [$Hr $Hll] as %li0 %lt0 ⟨%Hlilt, Hll⟩
         have Hli62 : uint.nat li0 < 2 ^ 62 := by rw [Hlilt.1]; exact Hsf.2.2.2.2.2.2.1
+        -- (#68 H2b, helper hc: N1) a snapshot exists (`latLb x`, `1 ≤ x`), so the hook `noSnap` is off
+        ihave #Hsnn := isRaft_snapNone r γ rc i $$ Hr
+        iapply wp_ncfupd _ _ rfl
+        iintro Hnc
+        imod (latLb_noSnap γ rc i x Hx1) $$ [$Hdur $Hsnn $Hlatx] Hnc with ⟨Hnc, %hns⟩
+        iframe Hnc
+        imodintro
         ihave Hwin := deleteRange_discard_win γ rc i { { s with term := T } with dur := d } ⟨x, stx, snd⟩ sst1 g
-          (uint.nat li0) c ⟨Hsnd, Hx1, HNPM⟩ (by have := Hlilt.1; simp only at this ⊢; omega)
+          (uint.nat li0) c ⟨Hsnd, Hx1, HNPM⟩ (by have := Hlilt.1; simp only at this ⊢; omega) hns
           iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ s'' : SState, srvV rc s'' ∗ stVS rc sst1 g ∗
             ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
             monoNatAuthOwn rc.dur.comp (1 : Qp).half x ∗ durLb γ i x ∗
@@ -930,8 +937,15 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
           · exact absurd h (by simp)
           wp_apply (wp_getLastLog.1 r γ rc i _ _) $$ [$Hr $Hll] as %li0 %lt0 ⟨%Hlilt, Hll⟩
           have Hli62 : uint.nat li0 < 2 ^ 62 := by rw [Hlilt.1]; exact Hsf.2.2.2.2.2.2.1
+          -- (#68 H2b, helper hc: N1) a snapshot exists (`latLb x`, `1 ≤ x`), so the hook `noSnap` is off
+          ihave #Hsnn := isRaft_snapNone r γ rc i $$ Hr
+          iapply wp_ncfupd _ _ rfl
+          iintro Hnc
+          imod (latLb_noSnap γ rc i x Hx1) $$ [$Hdur $Hsnn $Hlatx] Hnc with ⟨Hnc, %hns⟩
+          iframe Hnc
+          imodintro
           ihave Hwin := deleteRange_discard_win γ rc i { { s with term := T } with dur := d } ⟨x, stx, snd⟩ sst1 g
-            (uint.nat li0) c ⟨Hsnd, Hx1, HNPM⟩ (by have := Hlilt.1; simp only at this ⊢; omega)
+            (uint.nat li0) c ⟨Hsnd, Hx1, HNPM⟩ (by have := Hlilt.1; simp only at this ⊢; omega) hns
             iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ s'' : SState, srvV rc s'' ∗ stVS rc sst1 g ∗
               ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
               monoNatAuthOwn rc.dur.comp (1 : Qp).half x ∗ durLb γ i x ∗

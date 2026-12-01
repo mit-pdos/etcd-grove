@@ -146,7 +146,7 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      □ rc.hk.net.tie (sidOf j) rc.dur.pw)
+      □ rc.hk.net.tie (sidOf j) rc.dur.pw ∗ □ rc.hk.net.tieC (sidOf j) rc.dur.ci)
 
 instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by
   unfold rcLaws; infer_instance
@@ -245,7 +245,7 @@ protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
       srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote ∧
-      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ T.hk.noSnap = true⌝ ∗
+      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ (∀ k m γc, ⊢ (T.wa k).back m γc) ∧ T.hk.noSnap = true⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗

@@ -101,7 +101,9 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     req := req
     resp := fun j m ok _ => respTok γ j m ok
     flight := flight
-    done := done
+    -- (#68 H2b, helper hc: FC1) raft's `done` is persistent (`NetHooks.done_pers`): the persistent part of the
+    -- client's (its own is persistent: then the same)
+    done := fun j m γc ok rt => iprop(<pers> done j m γc ok rt)
     fseen := fun _ _ => iprop(True)
     chan := chan
     tie := tie
@@ -113,6 +115,7 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
       unfold respTok; rcases m with _ | _ | _ | _ | _ <;> rcases ok <;> infer_instance
     tn_pers := fun _ => by infer_instance
     fseen_pers := fun _ _ => by infer_instance
+    done_pers := fun _ _ _ _ _ => by infer_instance
     fseen_mint := fun _ _ => by iintro H; isplitl [H]; · iexact H
                                 itrivial }
   elect := {}

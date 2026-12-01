@@ -94,6 +94,9 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   /-- (#68 H2b, helper fm) the wire carries nothing about a response channel (`ChanAnn.ch`: the kit's
   transport hands raft's requests on with it, `rpctransport.isTrans`) -/
   wa_ch : ∀ j m γc, ⊢ (wa j).ch m γc
+  /-- (#68 H2b, helper hc: F1) the wire's error answers give nothing back (`ChanAnn.back`: the kit's transport
+  hands a heartbeat to raft's handler with it, `rpctransport.isTrans`) -/
+  wa_back : ∀ j m γc, ⊢ (wa j).back m γc
   /-- (#68 H2b, helper rxa) the response channel's token (`NetHooks.chan`) and the tie of raft's pending-write
   name (`NetHooks.tie`) -/
   chan : SID → NetMsg → SpscNames → IProp GF
@@ -733,7 +736,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
       exact ⟨hss, ⟨rfl, hγ.1, hγ.2.1, hγ.2.2.1, hγ.2.2.2⟩, rfl, hcss,
         ant_srvArmP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ sh j hj,
         ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hrc j hj,
-        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig], ch.wa_ch, rfl⟩
+        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig], ch.wa_ch, ch.wa_back, rfl⟩
     iframe Hra Hrac
     isplitr
     · iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS)

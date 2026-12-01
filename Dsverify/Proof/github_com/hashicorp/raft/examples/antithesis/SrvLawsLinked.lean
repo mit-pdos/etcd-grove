@@ -108,6 +108,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   ext := iprop(True)
   rcInit := fun i => iprop(antRcInit γr γo γd N.γ.tie i ∗ monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0)
   wa_ch := antWa_ch N.γ
+  wa_back := antWa_back N.γ
   chan := fun i m γc => antChan (antACc D N h) i m γc
   tie := fun i g => tieF N.γ i g
 
@@ -520,7 +521,10 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hsw
   isplitr; · iexact Hlw
   isplitr; · iexact Hld
-  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieF; iintro !>; iexact Htie
+  -- (#68 H2b, helper hc: FC2) the commit tie: `True` (the tracer's hooks leave `tieC` at its default)
+  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieF
+  isplitr; · iintro !>; iexact Htie
+  iintro !>; itrivial
 
 /-! ## `antSrvLaws.law` -/
 
