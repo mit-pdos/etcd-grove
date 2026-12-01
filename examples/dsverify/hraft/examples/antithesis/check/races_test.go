@@ -62,3 +62,33 @@ func TestRaceTimeoutNowAfterOwnCandidacy(t *testing.T) {
 		}
 	}
 }
+
+// Fix (b) of S2 (notes/hraft-antithesis-h2-refinement.md, 12.5), pinned on the same runs: the tracer reporting a
+// TimeoutNow's receive together with its reply (immediately before it) accepts S2's run and its control; S's run
+// stays REJECTED (S needs its own fix) and S's fixed run ACCEPTED. The naive form (the receive reported once the
+// deliverer's handoff returns, which main's own flush can overtake) is REJECTED even on the control. TLC agrees on
+// the four -b2 streams (helper hg, 2026-12-01). The streams are testdata/races/gen-b2.py's.
+func TestRaceTimeoutNowRecvWithReply(t *testing.T) {
+	cfg := check.ConfigByName("RaftBinding.cfg")
+	for _, c := range []struct {
+		file string
+		kind check.Kind
+		k    int
+	}{
+		{"s2-timeoutnow-after-own-candidacy-b2.ndjson", check.Accepted, 55},
+		{"s2-control-received-as-leader-b2.ndjson", check.Accepted, 55},
+		{"syncrole-before-timeoutnow-reply-b2.ndjson", check.Rejected, 83},
+		{"syncrole-before-timeoutnow-reply-fixed-b2.ndjson", check.Accepted, 83},
+		{"s2-timeoutnow-after-own-candidacy-naive.ndjson", check.Rejected, 55},
+		{"s2-control-received-as-leader-naive.ndjson", check.Rejected, 55},
+	} {
+		evs, err := ndjson.ReadFile(filepath.Join("testdata", "races", c.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := check.Check(cfg, evs)
+		if v.Kind != c.kind || v.K != c.k {
+			t.Errorf("%s: %v, want kind %v at %d", c.file, v, c.kind, c.k)
+		}
+	}
+}

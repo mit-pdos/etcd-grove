@@ -4022,3 +4022,94 @@ Order: S's confirmation first (it decides whether 12.3 and (e)'s TimeoutNow repl
 (d) now; F1 and FC1/FC2 before (e) (they shape the obligation and `respLaw`'s call site); 12.1 then 12.2 after (e); 12.3 last.
 No item changes statement text, trusted text or an axiom, or adds a premise a client proves non-trivially, **except S**, which
 changes the tracer's Go (the statement's program): coordinator-E.
+
+### 12.5 (helper hg, 2026-12-01): TLC on the race streams; S2's fix (b) designed and checked, fix (a) measured
+
+Branch `hraft-antithesis-h2b-hg/2026-12-01` (from `0db215662f`). No Lean, tracer, checker or binding changed: test
+streams and a test only (`check/testdata/races/gen-b2.py`, `races_test.go`'s `TestRaceTimeoutNowRecvWithReply`). Fix (a)
+was measured on a scratch overlay of the Go checker and a scratch copy of the TLA+ binding (helper's scratch
+`/shared/tmp/zeldovich-proving-3/h2b/hg/`: `fixa/`, `tlc-races.sh`, `run-harness*.sh`).
+
+**TLC agrees with the Go checker on the four race streams** (VM, `/opt/i68-hrf/antithesis-fm`'s `streamcheck.py`, whose
+`RaftBinding.tla`, `HashicorpRaft.tla`, cfgs and manifest are identical to `third_party/hashicorp-raft-formalized/spec/`;
+`RaftBinding.cfg`):
+
+| stream | Go `check.Check` | TLC | TLC, binding with fix (a) | Go and TLC, stream as (b) emits it (`-b2`) |
+|---|---|---|---|---|
+| `syncrole-before-timeoutnow-reply` (S) | REJECTED 83 | REJECTED 83 (`stable.set CurrentTerm 5`) | REJECTED 83 | REJECTED 83 |
+| `syncrole-before-timeoutnow-reply-fixed` | ACCEPTED 83 | ACCEPTED 83 | ACCEPTED 83 | ACCEPTED 83 |
+| `s2-timeoutnow-after-own-candidacy` (S2) | REJECTED 55 | REJECTED 55 (`stable.set CurrentTerm 4`) | **ACCEPTED 55** | **ACCEPTED 55** |
+| `s2-control-received-as-leader` | ACCEPTED 55 | ACCEPTED 55 | ACCEPTED 55 | ACCEPTED 55 |
+
+Both fixes close S2 and neither closes S: S's own fix (read the role, flush, report, under `roleMu`: 12.0.S) is needed
+with either.
+
+**Fix (b): what the tracer can do.** The consumer channel is already unbuffered (`Transport`: `make(chan raft.RPC)`), so
+`tt.consumer <- handed` returns only once raft's main loop has received the request. After the take, main runs
+`processRPC` → `checkRPCHeader` → `timeoutNow`: `setLeader("", "")` (a `LeaderObservation`, which `observe` ignores),
+`setState(Candidate)` (its observer, `flushReply` then `reportRole`, only if the state changes), the flag, `Respond` (into
+`f.in`); then, if raft was not a candidate, `runCandidate` → `electSelf` → `setCurrentTerm` → `beforeWrite` (`flushReply`
+first); if it was, back to its `select`. The tracer sees nothing of the take itself. Three placements of the receive:
+- **(b0) naive**: `Emit(evRecv timeoutnow)` after `tt.consumer <- handed` returns. **Wrong**: main can reach `electSelf`'s
+  `beforeWrite` before the deliverer runs again, and that flush reports the reply with `n ∉ tn` (no step), then the
+  election's term write with `transfer` false: REJECTED; the late receive then leaves `n` in `tn`. `gen-b2.py`'s `-naive`
+  streams (each receive just after its reply): REJECTED 55 on S2's run **and on its control**.
+- **(b1) first reporter**: `inFlight` gains `recvd`; the deliverer, after the handoff returns, emits the receive under
+  `replyMu` unless done; `flushReply`, finding an answer, emits it first if not done. Correct (rows below), but two emitters
+  and a flag for no gain over (b2).
+- **(b2) with its reply**: `deliverOne` emits nothing for a TimeoutNow; `reportReply`'s `*raft.TimeoutNowRequest` case
+  emits `evRecv("timeoutnow", src, {})` then `evReplyTN(src)`, both under `replyMu` (nothing for an error answer, as for
+  the reply today). Go: 3 lines deleted, 1 added; nothing else in the tracer moves.
+
+**The interleavings, (b2) against B as it stands** (A accepted, R rejected; "today" is the tracer at `0db215662f`):
+
+| # | run (raft at the take; what follows) | reports, in order | B | outcome |
+|---|---|---|---|---|
+| B1 | follower takes it (X-1) | `role candidate` (observer); `rpc.recv`, `rpc.reply` (`electSelf`'s `beforeWrite` flush, or the deliverer's poll); `stable.set CurrentTerm T+1` | `BecomeCandidate` (`n ∉ tn`); `tn ∪ {n}`; `TimeoutNow(n)`: candidate, `transfer`; `StartElection` by `transfer` | A (b1: if the deliverer's receive precedes the observer's report, `Role` takes `TimeoutNow`, the reply no step: A; b0: R, above) |
+| B2 | leader takes it (S2's control) | as B1; the `candidate` report is from leader | `BecomeCandidate` has no guard on the old role (M 100), then as B1 | A (`…control…-b2`; the note `T-timeoutnow-to-leader` no longer fires, coverage only) |
+| B3 | **S2**: the heartbeat timer fires before the take | `role candidate` (own), pre-vote, election, `role leader`, noop; then B2 | own candidacy `BecomeCandidate` (`n ∉ tn`: the receive is not reported), election by pre-grants; then B2 | **A** (`s2-…-b2` ACCEPTED 55; today REJECTED 55) |
+| B4 | candidate in its round takes it (no observer); the round times out (the `defer` clears the flag), the next round pre-votes | `rpc.recv`, `rpc.reply` at the deliverer's poll or the next write's flush; pre-vote sends; `stable.set` | `TimeoutNow(n)`: `transfer` (raft has no flag: B is more permissive, as today, X-10); the election accepted by pre-grants or `transfer` | A |
+| B5 | candidate takes it, then `setState(Follower)` (a higher term) on main | observer: `rpc.recv`, `rpc.reply` (`Respond` came before), then `role follower`; the adopt write | `TimeoutNow(n)` (the reported role is already candidate), `BecomeFollower` clears `transfer`, `AdoptTerm` | A |
+| B6 | candidate takes it, then `setState(Leader)` | observer: receive, reply, `role leader` | `TimeoutNow`, `BecomeLeader` clears `transfer` | A |
+| B7 | **S**: as B5, another goroutine's `syncRole` reads `Follower` before main's observer flushes | without S's fix: `role follower`, then receive, reply | `TimeoutNow(n)`: candidate with `transfer` while raft follows; the next adopt is `StartElection`: R | **R** (`syncrole-…-b2` REJECTED 83): (b) does not close S. With S's fix the reader's flush (it read the state stored after main's `Respond`) emits receive and reply first: A (`…-fixed-b2`). (b2) emits the receive inside the flush, so 12.0.S's argument is unchanged: (b) does not reopen S |
+| B8 | can a `role` report fall between the receive and its reply (two `Emit`s under `replyMu`, not `roleMu`)? | — | — | only S's report (B7): main is the flusher or waits on `replyMu` in its observer; a `candidate` report cannot (main's last `setState(Candidate)` before `Respond` was reported before `Respond`); with S's fix every role report flushes first and comes after both. So on (b2)'s streams `tn` is non-empty only between the two events, and `Role`'s `TimeoutNow` branch never fires: B behaves on them as with fix (a) |
+| B9 | an error answer (`checkRPCHeader`; not reachable in H2: one protocol version) | nothing | `tn` unchanged | A. Today: a receive with no reply leaves `n ∈ tn` until a boot or the next TimeoutNow reply, and the node's next own candidacy is taken for a transfer (`transfer` true while raft pre-votes: over-permissive, not a rejection); (b2) removes it |
+| B10 | crash between the take and the reply | nothing for the TimeoutNow | — | A (today: the receive, `tn` cleared by `boot`) |
+| B11 | the deliverer's `syncRole` before the handoff | unchanged | — | as today (no request in flight) |
+| B12 | **the append receive** | unchanged: `rpc.recv append` stays before the handoff | — | not moved. 12.1's design needs it there: `pending[n]` (B's `Replied`) holds the request's fact from the receive, which `Garbage` then keeps while raft writes for it; the client's flight token is minted at the set, before the handoff (D1, L4); no guard of B orders an append receive against a role report. Only `timeoutnow` moves |
+
+**(b2) on real streams.** `gen-b2.py IN OUT` applies (b2) to a stream (each `rpc.recv timeoutnow` moved just before the
+node's next `rpc.reply timeoutnow`; dropped at a `boot` or the stream's end first): raft's run is the same, so this is
+the stream (b2)'s tracer would emit. On the 200 H0 harness streams (`/shared/tmp/i68/streams{,-live}/`, 174 with
+TimeoutNows, 800 receives, 2 dropped): all 200 ACCEPTED, as before the transform.
+
+**Fix (a) measured** (`role candidate` → `BecomeCandidate` always; `tn` loses the `role` clause; 2 lines of TLA+, 5 of
+`binding.go`, as an overlay): the 560 differential fixtures agree with TLC's recorded verdicts exactly as before (kind,
+event, notes, state counts: nothing moved; 4 of the 7 recorded traces have TimeoutNows); the 200 harness streams all
+ACCEPTED, identical lines; TLC with the patched TLA+ gives the table's column and leaves the 7 recorded traces ACCEPTED at
+their lengths. On (b2)'s streams (a) changes nothing (B8).
+
+**What each changes.**
+- (b2): the tracer's Go (the statement's program; 4 lines) and its proof: `deliverOne`'s TimeoutNow branch loses its
+  report (`RxDefs`' `tnRxLaw` becomes report-free: `rxSet` and the obligation), the TimeoutNow reply obligation
+  (`tnReplyObl`, `reportReply`'s TimeoutNow case) reports two events (`accOk_recvTimeoutNow` then
+  `accOk_replyTimeoutNow`, both proved); the client's discharge of the two laws. B, the checker (Go, Goose translation,
+  Lean transcription, its proofs), `Sim` and the differential: unchanged. X1 (12.3.A, design G): at `respLaw(.tn)` the
+  view has `tnIn = false` (the receive is not reported yet), so the client grants `tnSt i true` from the flight map's
+  entry instead: invariant `xf = true ⇒ (V i).xfer ∨ the open entry is an answered .tn`, kept because the freeze reports
+  that reply (receive then reply: `xfer`) before the election's write. `sim_replyTimeoutNow`'s premise `tnIn → role =
+  candidate` is then needed at the reply's obligation, and still needs S's fix and X2. Lean ~0.1-0.2k.
+- (a): the vendored binding (Antithesis's spec, `third_party/`: our copy diverges from upstream's) and with it the
+  checker, the statement's other program: `binding.go` (5 lines; its Goose translation), `Tla/Binding.lean`, the
+  checker's refinement proofs that read `tn` (`State__Role_`, whose callees lose `Set.Has`/`TimeoutNow`; `State__Step`'s
+  `tn'`; `Within/*`; `StateLaws`, `Rep`), `Sim/Defs`' `roleV` (`tnIn` no longer cleared by `candidate`) and `Sim/Role`'s two
+  cases, `LeanDiff`; the differential's TLC verdicts should be regenerated under the new TLA+ for the record (none moved
+  in Go). X1: `xf = true ⇒ (V i).xfer ∨ (V i).tnIn` (hf). Lean ~0.2-0.4k, mostly deletions, spread over the proved checker.
+
+**Recommendation: (b), in its form (b2).** It changes only this repository's tracer, the smallest change in Go and in
+Lean, and leaves the vendored binding and the checker, whose agreement with TLC on 560 fixtures is the evidence that the
+statement means what B means, untouched; it also removes the stale-`tn` over-permissiveness (B9). Its risks: the stream
+no longer marks when the transport received a TimeoutNow (B cannot tell; coverage note `T-timeoutnow-to-leader` stops
+firing on our streams), and the naive form (b0) is wrong, so the Go change must be (b2)'s and not "emit after the
+handoff". (a) is the right fix if B is meant to accept a tracer that reports the receive at the transport (any such
+tracer hits S2), and could go upstream; it is compatible with (b2) (B8). Either way S's fix is still needed (B7).
