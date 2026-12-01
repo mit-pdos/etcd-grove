@@ -19,6 +19,13 @@ caller needed more, or a statement turned out false of the code. The method fron
 re-statement. The challenge's own `CLAUDE.md` is authoritative for paths and commands; where it
 and this skill differ, it wins.
 
+**The direction (2026-12-01).** This skill and its files describe the kit challenges, an experiment
+coordinated on #47. In this repository, new work follows CLAUDE.md, "Top-level results and trust":
+no "kit" terminology (an example is an ordinary goose project with a hand-written statement, and a
+challenge is made from its top-level theorem and driver), and an unproved assumption is a named
+axiom (interim ones allowlisted by name), never a premise or hypothesis of the statement. Where this
+skill's files say otherwise (`KitLibs`, working hypotheses), that rule is the direction (#47, #76).
+
 ## The files
 
 | file | read it when |

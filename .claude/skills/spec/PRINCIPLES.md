@@ -450,7 +450,9 @@ Review)
   place where a change in that package forces this spec, and its callers' proofs, to change: in this
   repository's history the main cause of spec revisions.
 - **Size**: the statement's length, its binders and its premises: a cost to every reader and to
-  every caller's proof.
+  every caller's proof. An example of what a simple spec leaves out: a binder another binder already
+  implies (`[go.BasicIntoValInj]` beside `[sem : go.Semantics]`, of which it is an instance; vr's
+  `vr_robust.spec` takes only the latter. The user, 2026-12-01.)
 - **Law coverage**: the laws exported next to each predicate (persistence, timelessness, fractions,
   agreement, exclusivity) against the laws its callers use. A missing law shows up as a caller
   unfolding the predicate.
