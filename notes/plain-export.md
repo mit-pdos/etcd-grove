@@ -254,3 +254,12 @@ The exporter (branch plain-export-3, ported from rabia-fips's and swiftpaxos-pla
 
 The section "The agent's trees: the whole part" above was the first step (rabia's first export); a
 configuration names its roots now, and the part's other trees follow.
+
+Tested (h54, on the VM, `/mnt/rocq/zp3-i76-h54/`): vr exported from this branch: leak check ok (25,047 Lean
+modules; the statement's closure 81), the export test (one shared translation, no other example's theorem),
+the real proof's closure needs nothing the export lacks; `challenge.conf` has `owned_tree=Vr/Spec`,
+`Vr/Proof` and `Vr/{Code,GeneratedProof}/github_com/tangledbytes/go_vsr` (vr's roots are the whole part, so no
+part environment line in CLAUDE.md); `gen-init --check`, `tier-check --check`, the statement's and the
+stub's builds pass; `goal-check.sh` refuses the stub for `sorryAx` alone; with vr's real proof (`Vr/{Spec,
+Proof}`, 162 files) as the solution, `comparator-check.sh` PASSES (Lean's three axioms, both kernels) and
+`goal-check.sh` passes.
