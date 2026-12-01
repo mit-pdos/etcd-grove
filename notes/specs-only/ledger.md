@@ -8,6 +8,18 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: kvraft's `splitImages`/`Storage.saveReady` over the sequential driver (#66 T3, helper v)
+
+- **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/{splitImages,Storage__saveReady}.lean`;
+  the specs of `entsSplit`, `snapSplit` and `holds` deleted with their Go.
+- **Defect.** They described T3a's four-write plan, with the Go log checks (`entsSplit`/`snapSplit`) that coordinator-E's
+  decision (#66, 7304953314) removed from the driver.
+- **Evidence.** The Go (`split.go`): the snapshot image, then one image per entry, then the hard state, for every `Ready`.
+- **Change.** `splitImages(before, snap, ents, changed, st)` returns `splitPre M so k es` (the snapshot image if any, then
+  `entImgs`, one image per entry, with the hard state before the `Ready`); `saveReady` appends the image with the new hard
+  state. kvraft-internal (its callers are kvraft's own); `kvraft_robust`/`kvraft_udp_robust` unchanged.
+- **Decision.** zp3-t3 lead, 2026-12-01 (the driver change approved by coordinator-E, 7304953314).
+
 ## 2026-12-01: `ReadyCrashPt`'s term-keeping cut without the log check (#66 T3, helper s)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/ApiVocab.lean` (`ReadyCrashPt`, `RawNode.Ready.form`'s crash law: `RawNode__Ready`'s
