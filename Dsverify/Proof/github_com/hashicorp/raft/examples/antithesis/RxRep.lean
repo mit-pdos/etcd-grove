@@ -684,3 +684,112 @@ end commit
 end HraftAnt
 end EtcdGrove
 end Perennial
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftAnt
+
+open Iris Iris.BI HraftCheck HraftSim HraftCollect HraftTrace
+open github_com.hashicorp.raft github_com.hashicorp.raft.proto
+open github_com.hashicorp.raft.gprot (GNames Img)
+
+/-! ## The report, with the view's flight pin lent -/
+
+section report
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+/-- (helper hh) **A report's acceptance with the view and its flight pin lent** (`RepAccL` with the report state's
+half of the view's `flight`, given back): an append's reply reads the view's `flight` against its quarter. -/
+def RepAccLF (ac : AntCtx GF) (γr : SID → GName) (i : SID) (ev : Event) (f : NodeV → NodeV) (P : IProp GF)
+    (Post : NodeV → IProp GF) : Prop :=
+  ∀ v : NodeV, iprop(⌜v.ann = none⌝ ∗ roleG γr i v.role ∗ tokSet ac.γ (viewToks i v) ∗ viewH ac.γ i v ∗
+      vfH ac.γ i v.flight ∗ P) ⊢
+    |={⊤}=> ∃ (toks nt : List Tok) (A : PState → Prop) (c : CpIO) (σ1 : PState),
+      ⌜AccOkC ac.cfg i v (atNode (nameOf i) ev) (f v) toks nt A c.1 ∧ AStableT i v A ∧ A σ1 ∧
+        CpOk (atNode (nameOf i) ev) c ∧ (f v).dur = v.dur⌝ ∗
+      tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗ gprot.psLb ac.γg σ1 ∗ viewH ac.γ i v ∗ vfH ac.γ i v.flight ∗
+      (tokSet ac.γ nt -∗ cpOut ac.γ c -∗ Post v)
+
+/-- (helper hh) `antV_reportL` with the view's flight pin lent to the acceptance (`RepAccLF`). -/
+theorem antV_reportLF (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
+    (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
+    (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF) (Post : NodeV → IProp GF)
+    (hC : RepAccLF ac γr i ev f P Post)
+    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
+      (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
+        ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
+        vfH ac.γ i v.flight -∗ Post v ={⊤}=∗ Q r') ⊢
+    emitStep (antSCV ac γa γr k i) ev r Q := by
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
+  iunfold emitStep
+  rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
+  iintro HR Hrc
+  iunfold antRV at HR
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
+  iunfold idleTok at Hidle
+  icases Hidle with ⟨Hsl, Hview⟩
+  ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
+  · iframe Hrc Hrs
+  have hle := ReceiptBoundLe.le (GF := GF) (2 ^ 62)
+  have hr : r + 1 < 2 ^ 64 := by omega
+  imod hC v $$ [Hrole HP Hview Hvf] with ⟨%toks, %nt, %A, %c, %σ1, %hacc, #Hts, Hcin, #Hlb, Hview, Hvf, HPost⟩
+  · iframe Hrole Hvt HP Hview Hvf
+    ipureintro; exact hann
+  ihave Hidle : idleTok ac i r v $$ [Hsl Hview]
+  · unfold idleTok; iframe
+  obtain ⟨hacc, hst, hA1, hcp, hvd⟩ := hacc
+  imod ant_register_syncC ac hs hL ⊤ CoPset.subseteq_top hE' k i r v (atNode (nameOf i) ev) (f v) toks nt A c
+    σ1 hik hr hacc hst hboot hvd hcp rfl hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb Hrdy] with ⟨Hw, Hsent⟩
+  · iframe Hinv Hidle Hts Hcin Hg Hlb Hrdy
+  imodintro
+  isplitr
+  · ipureintro; exact ⟨hr, hfit⟩
+  isplitl [Hsent]
+  · simp only [antSCV, antProto]
+    have hn : uint.nat (W64 ((k + 1 : Nat) : Int)) = k + 1 := by word
+    rw [hn, w64_succ]
+    iexact Hsent
+  iintro #Hok
+  iunfold waitTokC at Hw
+  icases Hw with ⟨Hsl, #Hreg, %hr'⟩
+  imod antV_ack ac γa γr k i hik hk r ev (f v) nt c $$ [Hinv Hsl Hreg Hok] with ⟨Hidle, #Hnt, Hout⟩
+  · iframe Hinv Hok
+    unfold waitTokC
+    iframe Hsl Hreg
+    ipureintro; exact hr'
+  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] Hvf [HPost Hout]
+  · ipureintro; rfl
+  · ipureintro; rw [hvd]; exact ht1
+  iapply HPost $$ Hnt Hout
+
+/-- The view's flight pin back at `none`: the report state's half and the two quarters of the request's. -/
+theorem vf_close (γ : AntNames) (i : SID) (f0 fa : Option Fact) :
+    vfH (GF := GF) γ i f0 ∗ vfQ γ i fa ∗ vfQ γ i fa ⊢ |={⊤}=> vfH γ i none ∗ vfH γ i none := by
+  unfold vfH vfQ
+  iintro ⟨H1, H2, H3⟩
+  ihave Hh := (ghostVar_split_half (γ.vf i) (1 : Qp).half fa).2 $$ [H2 H3]
+  · iframe H2 H3
+  imod ghostVar_update_halves (none : Option Fact) (γ.vf i) f0 fa $$ H1 Hh with ⟨Ha, Hb⟩
+  imodintro
+  iframe Ha Hb
+
+/-- An `rpc.reply` report fits (its kind, its source and its request's entries bounded). -/
+theorem repFits_reply (sc : SinkCtx GF) (r : Nat) (kind src : Str) (rq : Req) (rs : Resp) (c : w64)
+    (hn : sc.name.length ≤ 68) (hk : kind.length ≤ 16) (hp : src.length ≤ 68)
+    (hq : logN rq.entries ≤ 9 + 1072 * 64) :
+    repFits (repOf sc r (evReplyV kind src rq rs c)) := by
+  apply repFits_name sc r _ rfl
+  have he : (go!"rpc.reply" : List w8).length ≤ 16 := by decide
+  have hb : evBoundN (evReplyV kind src rq rs c) ≤ 1065 + kind.length + src.length + logN rq.entries := by
+    simp only [evBoundN, evReplyV, logN, entN, List.length_nil, List.map_nil, List.sum_nil]
+    omega
+  omega
+
+end report
+
+end HraftAnt
+end EtcdGrove
+end Perennial
