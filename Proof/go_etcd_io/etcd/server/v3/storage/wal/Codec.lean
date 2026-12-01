@@ -121,5 +121,15 @@ theorem walCodec_dec_typ_set (x : List w8) (t : w8) (h8 : x.head? = some 8#8) (h
       | some n => left; rfl
       | none => right; simp
 
+/-- **A writer record's encoding starts with its `Type` field** (W1 type bytes, stage 5, `enc_head`; design
+§46.1): tag `0x08` and the type as one varint byte (types 1..6). Proved from the encoder, not trusted. -/
+theorem walCodec_enc_head (r : WalRec) (ht : TypOk r) :
+    (walCodec.encRec r).take 2 = [8#8, BitVec.ofNat 8 r.typ.toNat] := by
+  show (recEnc (recOf r)).take 2 = _
+  have ht' : uint.nat r.typ < 128 := by simp only [TypOk] at ht; simp [uint.nat]; omega
+  simp only [recEnc, recOf, optVarintField, Option.map, Wire.varintEnc_lt128 ht',
+    Wire.varintEnc_lt128 (show 1 * 8 < 128 by omega)]
+  simp [uint.nat]
+
 end EtcdGrove
 end Perennial
