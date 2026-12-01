@@ -21,17 +21,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The decimal digits of `n` with fuel `f` (none for `0`). -/
-def ipv4port.digitsF : Nat → Nat → List w8
-  | 0, _ => []
-  | f + 1, n => if n = 0 then [] else ipv4port.digitsF f (n / 10) ++ [W8 (48 + (n % 10 : Nat))]
-
-/-- The decimal digits of `n` (none for `0`). -/
-def ipv4port.digits (n : Nat) : List w8 := ipv4port.digitsF n n
-
-/-- `n` in decimal, as `fmt`'s `%d`. -/
-def ipv4port.decStr (n : Nat) : List w8 := if n = 0 then [W8 48] else ipv4port.digits n
-
 theorem ipv4port.digitsF_fuel (f : Nat) : ∀ (g n : Nat), n ≤ f → n ≤ g →
     ipv4port.digitsF f n = ipv4port.digitsF g n := by
   induction f with

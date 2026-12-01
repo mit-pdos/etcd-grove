@@ -1,0 +1,138 @@
+/- Lean-first (no Rocq counterpart).
+
+# go-vsr's `ipv4port`, as pure functions
+
+`(*IPv4Port).FromHostPort`'s parse (`fhp`: the four octet runs, each at most three digits, separated
+by dots and a colon, then the port's digits, its loops as recursions on fuel, step for step as the
+Go), its `String()` (`render`, the fields in canonical decimal, `decimal`'s `decStr`), and `Less` on
+two parses (`lessP`: by port on equal IPs, else by the IPs' first two bytes). What
+`vsrnet.WellFormed` checks of a go-vsr address (`parsesBack`: the parse succeeds and renders to
+the address) and of two servers' (`lessAddr`).
+-/
+module
+
+public import Perennial.Golang.Defn
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial.github_com.tangledbytes.go_vsr.pkg
+
+/-- The decimal digits of `n` with fuel `f` (none for `0`). -/
+def ipv4port.digitsF : Nat → Nat → List w8
+  | 0, _ => []
+  | f + 1, n => if n = 0 then [] else ipv4port.digitsF f (n / 10) ++ [W8 (48 + (n % 10 : Nat))]
+
+/-- The decimal digits of `n` (none for `0`). -/
+def ipv4port.digits (n : Nat) : List w8 := ipv4port.digitsF n n
+
+/-- `n` in decimal, as `fmt`'s `%d`. -/
+def ipv4port.decStr (n : Nat) : List w8 := if n = 0 then [W8 48] else ipv4port.digits n
+
+/-- `c` is a decimal digit (`'0' <= c && c <= '9'`). -/
+def ipv4port.isDig (c : w8) : Bool := decide (48 ≤ c.toNat ∧ c.toNat ≤ 57)
+
+/-- A digit's value (`int(c - '0')`). -/
+def ipv4port.dval (c : w8) : Nat := c.toNat - 48
+
+/-- The byte at `i` (`0` past the end: never read there). -/
+def ipv4port.hget (h : List w8) (i : Nat) : w8 := h.getD i 0
+
+/-- An octet's digit loop from `i` with value `v`, the octet started at `start`, with fuel `f`
+(at most three digits): the index and value it stops at. -/
+def ipv4port.octInner (h : List w8) (start : Nat) : Nat → Nat → Nat → Nat × Nat
+  | 0, i, v => (i, v)
+  | f + 1, i, v =>
+    if i < h.length ∧ ipv4port.isDig (ipv4port.hget h i) = true ∧ i - start < 3 then
+      ipv4port.octInner h start f (i + 1) (v * 10 + ipv4port.dval (ipv4port.hget h i))
+    else (i, v)
+
+/-- Octet `k`'s parse from `i`: its digits (one to three, no leading zero, at most 255), then its
+separator (`.`, `:` after the last), past which it stops; or the error. -/
+def ipv4port.octStep (h : List w8) (k i : Nat) : Option (Nat × w8) :=
+  let r := ipv4port.octInner h i 3 i 0
+  let dg := r.1 - i
+  if dg = 0 ∨ 255 < r.2 ∨ (1 < dg ∧ ipv4port.hget h i = W8 48) then none
+  else if h.length ≤ r.1 ∨ ipv4port.hget h r.1 ≠ (if k = 3 then W8 58 else W8 46) then none
+  else some (r.1 + 1, W8 (r.2 : Int))
+
+/-- The octets' loop, `f` octets left (octet `4 - f` next), from `i`, with the octets `acc` so far. -/
+def ipv4port.octLoop (h : List w8) : Nat → Nat → List w8 → Option (Nat × List w8)
+  | 0, i, acc => some (i, acc)
+  | f + 1, i, acc =>
+    match ipv4port.octStep h (3 - f) i with
+    | none => none
+    | some (i', o) => ipv4port.octLoop h f i' (acc ++ [o])
+
+/-- The port's digit loop from `i` with value `p`, fuel `f` (refused once `p > (1<<31)/10`
+before a digit). -/
+def ipv4port.portLoop (h : List w8) : Nat → Nat → Nat → Option (Nat × Nat)
+  | 0, i, p => some (i, p)
+  | f + 1, i, p =>
+    if i < h.length ∧ ipv4port.isDig (ipv4port.hget h i) = true then
+      if 214748364 < p then none
+      else ipv4port.portLoop h f (i + 1) (p * 10 + ipv4port.dval (ipv4port.hget h i))
+    else some (i, p)
+
+/-- **`FromHostPort(h)`'s parse**: the four octets and the port, or `none` (an error). -/
+def ipv4port.fhp (h : List w8) : Option (List w8 × Nat) :=
+  match ipv4port.octLoop h 4 0 [] with
+  | none => none
+  | some (i, o) =>
+    match ipv4port.portLoop h (h.length - i) i 0 with
+    | none => none
+    | some (j, p) => if j = i ∨ j ≠ h.length then none else some (o, p)
+
+/-- A parse's `String()`: the octets and the port in decimal, `a.b.c.d:p`. -/
+def ipv4port.render (o : List w8) (p : Nat) : List w8 :=
+  ipv4port.decStr (o.getD 0 0).toNat ++ [W8 46] ++ ipv4port.decStr (o.getD 1 0).toNat ++ [W8 46] ++
+    ipv4port.decStr (o.getD 2 0).toNat ++ [W8 46] ++ ipv4port.decStr (o.getD 3 0).toNat ++ [W8 58] ++
+    ipv4port.decStr p
+
+/-- A parse's IP field (`First`): the 16-byte form of the IPv4 address. -/
+def ipv4port.ipBytes (o : List w8) : List w8 :=
+  [W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 255, W8 255] ++ o
+
+/-- **`a` parses back**: `FromHostPort(a)` succeeds and its `String()` is `a`. -/
+def ipv4port.parsesBack (a : List w8) : Bool :=
+  match ipv4port.fhp a with
+  | some (o, p) => decide (ipv4port.render o p = a)
+  | none => false
+
+/-- `Less` on two parses: by port on equal IPs, else by the IPs' first two bytes. -/
+def ipv4port.lessP (o : List w8) (p : Nat) (o' : List w8) (p' : Nat) : Bool :=
+  if o = o' then decide (p < p')
+  else decide ((o.getD 0 0).toNat * 256 + (o.getD 1 0).toNat <
+    (o'.getD 0 0).toNat * 256 + (o'.getD 1 0).toNat)
+
+/-- `Less` on the parses of `a` and `b` (`false` if either does not parse). -/
+def ipv4port.lessAddr (a b : List w8) : Bool :=
+  match ipv4port.fhp a, ipv4port.fhp b with
+  | some (o, p), some (o', p') => ipv4port.lessP o p o' p'
+  | _, _ => false
+
+theorem ipv4port.lessP_irrefl (o : List w8) (p : Nat) : ipv4port.lessP o p o p = false := by
+  simp [ipv4port.lessP]
+
+theorem ipv4port.lessP_asymm (o : List w8) (p : Nat) (o' : List w8) (p' : Nat)
+    (h : ipv4port.lessP o p o' p' = true) : ipv4port.lessP o' p' o p = false := by
+  unfold ipv4port.lessP at *
+  by_cases ho : o = o'
+  · subst ho; simp at h ⊢; try omega
+  · rw [if_neg ho] at h; rw [if_neg (Ne.symm ho)]; simp at h ⊢; try omega
+
+theorem ipv4port.lessAddr_irrefl (a : List w8) : ipv4port.lessAddr a a = false := by
+  unfold ipv4port.lessAddr
+  cases ipv4port.fhp a with
+  | none => rfl
+  | some x => exact ipv4port.lessP_irrefl _ _
+
+theorem ipv4port.lessAddr_asymm (a b : List w8) (h : ipv4port.lessAddr a b = true) :
+    ipv4port.lessAddr b a = false := by
+  unfold ipv4port.lessAddr at *
+  rcases ha : ipv4port.fhp a with _ | ⟨o, p⟩ <;> rcases hb : ipv4port.fhp b with _ | ⟨o', p'⟩ <;>
+    simp only [ha, hb] at h ⊢
+  all_goals first | exact ipv4port.lessP_asymm _ _ _ _ h | cases h
+
+end Perennial.github_com.tangledbytes.go_vsr.pkg
