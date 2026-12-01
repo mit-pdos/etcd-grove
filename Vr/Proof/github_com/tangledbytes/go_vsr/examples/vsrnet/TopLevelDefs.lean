@@ -1,28 +1,19 @@
-/-
-The vr kit's top-level definitions (notes/dsv-vr.md), as paxos's: a command's boot program, the
-system of the twelve machines (the orchestrator, client machines 0..5, servers 1..5, each a command
-of `examples/vsrnet/cmd`), the deployment's addresses, and a machine's heap (`heapAt`).
+/- Lean-first (no Rocq counterpart).
+
+# vr: the definitions its top-level statement is written in
+
+The definitions `Vr/Spec/.../vsrnet/TopLevelRobustness.lean` names: the deployment as the programs
+receive it (a Go value: `vr_dist.Deployment`, `Deployment.lean`; `deploymentLit`), the machines'
+programs (`orchProg`, `clientProg`, `serverProg`) and the machines (`vr_dist.machines`). There is no
+premise on the deployment: every program checks it first (Go's `vsrnet.WellFormed`) and returns at
+once if it fails.
 -/
 module
 
 public import GooseLang.Ext.Net.Adequacy
-public import GooseLang.Ext.Net.Deploy
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.orch.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client0.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client1.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client2.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client3.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client4.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client5.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server1.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server2.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server3.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server4.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server5.Base
-public import Vr.Proof.github_com.tangledbytes.go_vsr.Wire.Addrs
-public import Net.Statement.DistDeploy
+public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.examples.vsrnet
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment
 public import Robustness.Statement
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 
 @[expose] public section
 
@@ -32,34 +23,66 @@ set_option linter.iris.style.nameCheck false
 
 namespace Perennial
 
-open Iris Iris.BI Net
+namespace vr_dist
 
-namespace github_com.tangledbytes.go_vsr.examples.vsrnet
+section programs
+variable [GooseExts] [GoGlobalContext]
 
-open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
+open github_com.tangledbytes.go_vsr.examples in
+/-- **The deployment as a Go value**: the composite literal
+`vsrnet.Deployment{Servers: []vsrnet.ServerAddrs{{VSR: …, Conf: …}, …},
+Clients: []vsrnet.ClientAddrs{{Serve: …, Conf: …, VSR: …}, …}}`, field for field `d`. -/
+def deploymentLit (d : Deployment) : Expr :=
+  let lit (t : go.GoType) (es : List keyed_element) :=
+    App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
+  let fld (n : GoString) (t : go.GoType) (e : Expr) :=
+    KeyedElement (some (KeyField n)) (ElementExpression t e)
+  let srvE (s : ServerAddrs) := KeyedElement none (ElementExpression vsrnet.ServerAddrs.ty
+    (lit vsrnet.ServerAddrs.ty [fld go!"VSR" go.string (Val #s.vsr), fld go!"Conf" go.string (Val #s.conf)]))
+  let cliE (c : ClientAddrs) := KeyedElement none (ElementExpression vsrnet.ClientAddrs.ty
+    (lit vsrnet.ClientAddrs.ty [fld go!"Serve" go.string (Val #c.serve),
+      fld go!"Conf" go.string (Val #c.conf), fld go!"VSR" go.string (Val #c.vsr)]))
+  lit vsrnet.Deployment.ty
+    [fld go!"Servers" (go.GoType.SliceType vsrnet.ServerAddrs.ty)
+       (lit (go.GoType.SliceType vsrnet.ServerAddrs.ty) (d.servers.map srvE)),
+     fld go!"Clients" (go.GoType.SliceType vsrnet.ClientAddrs.ty)
+       (lit (go.GoType.SliceType vsrnet.ClientAddrs.ty) (d.clients.map cliE))]
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+variable [GoSemanticsFunctions]
 
-/-- The boot program of a command: run its package's initializer `init`, then call its `main`. -/
-def boot [GoGlobalContext] (init : val) (main : GoString) : Expr :=
-  Seq (App (Val init) (Val #()))
-    (App (App (Val (GoInstruction (FuncResolve main []))) (Val #())) (Val #()))
+open github_com.tangledbytes.go_vsr.examples in
+/-- **The orchestrator's machine's program**: `vsrnet`'s initialization, then `vsrnet.Orch(d)`
+(`WellFormed(d)`, then: the configuration chosen and sent, `remote.Check` of the clients'
+operations). -/
+def orchProg (d : Deployment) : Expr :=
+  vsrnet.initialize' #() ;;
+  App (Val (@! vsrnet.Orch)) (deploymentLit d)
 
-/-- The system: the twelve machines, from the local states `σ i`: the orchestrator, client
-machines 0..5, servers 1..5 (each a command of `examples/vsrnet/cmd`). -/
-def system [GoGlobalContext] (σ : Nat → state) : List (Expr × state) :=
-  [(boot cmd.orch.initialize' cmd.orch.main, σ 0), (boot cmd.client0.initialize' cmd.client0.main, σ 1), (boot cmd.client1.initialize' cmd.client1.main, σ 2), (boot cmd.client2.initialize' cmd.client2.main, σ 3), (boot cmd.client3.initialize' cmd.client3.main, σ 4), (boot cmd.client4.initialize' cmd.client4.main, σ 5), (boot cmd.client5.initialize' cmd.client5.main, σ 6), (boot cmd.server1.initialize' cmd.server1.main, σ 7), (boot cmd.server2.initialize' cmd.server2.main, σ 8), (boot cmd.server3.initialize' cmd.server3.main, σ 9), (boot cmd.server4.initialize' cmd.server4.main, σ 10), (boot cmd.server5.initialize' cmd.server5.main, σ 11)]
+open github_com.tangledbytes.go_vsr.examples in
+/-- **Client `c`'s machine's program**: `vsrnet`'s initialization, then `vsrnet.Client(d, c)`
+(`WellFormed(d)` and `c < len(d.Clients)`, then its go-vsr client and `remote.ServeClient` at its
+serve address). -/
+def clientProg (d : Deployment) (c : Nat) : Expr :=
+  vsrnet.initialize' #() ;;
+  App (App (Val (@! vsrnet.Client)) (deploymentLit d)) (Val #(W64 c))
 
-/-- The deployment's addresses: go-vsr's (`Addrs()`), the configuration's (`CfgAddrs()`) and the
-client machines' (`ClientAddrs()`). -/
-def vrKitAddrs : List GoString := VsrWire.addrs ++ cfgAddrs ++ clientAddrs
+open github_com.tangledbytes.go_vsr.examples in
+/-- **Server `i`'s machine's program**: `vsrnet`'s initialization, then `vsrnet.Server(d, i)`
+(`WellFormed(d)` and `i < len(d.Servers)`, then go-vsr replica `i`). -/
+def serverProg (d : Deployment) (i : Nat) : Expr :=
+  vsrnet.initialize' #() ;;
+  App (App (Val (@! vsrnet.Server)) (deploymentLit d)) (Val #(W64 i))
 
-/-- A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (the heaps the
-proof makes, one per machine): the global ghost state `G` and the local `L`, its local context
-`lctx`. The statement's premises hold of every such heap. -/
-abbrev heapAt [lctx : GoLocalContext] (G : GooseGlobalGS HasLC.hasLC remoteGF)
-    (L : GooseLocalGS remoteGF) : HeapGS HasLC.hasLC remoteGF :=
-  ⟨G, { L with goose_go_local_context := lctx }⟩
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`: the
+orchestrator (`σ 0`), client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`), server `i`'s
+machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`). -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (orchProg d, σ 0) ::
+    ((List.range d.clients.length).map (fun c => (clientProg d c, σ (1 + c))) ++
+     (List.range d.servers.length).map (fun i => (serverProg d i, σ (1 + d.clients.length + i))))
 
-end github_com.tangledbytes.go_vsr.examples.vsrnet
+end programs
+
+end vr_dist
+
 end Perennial

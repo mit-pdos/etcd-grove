@@ -10,6 +10,7 @@ public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.examples.vsrkv
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.examples.vsrwire
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.client
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.events
+public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.ipv4port
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.log
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.network
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.replica
@@ -33,6 +34,194 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace github_com.tangledbytes.go_vsr.examples.vsrnet
+
+namespace ServerAddrs
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
+
+noncomputable instance ServerAddrs_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs where
+  typedPointstoDef l v dq := iprop(
+    "VSR" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"VSR" l) v.VSR' dq ∗
+    "Conf" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"Conf" l) v.Conf' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance ServerAddrs_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ServerAddrs_access_load_VSR (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"VSR" l) v.VSR' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"VSR" l) v.VSR' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerAddrs_access_store_VSR (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs) (VSR' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"VSR" l) v.VSR' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"VSR" l) VSR' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with VSR' := VSR' } : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerAddrs_access_load_Conf (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"Conf" l) v.Conf' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"Conf" l) v.Conf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerAddrs_access_store_Conf (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs) (Conf' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"Conf" l) v.Conf' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs go!"Conf" l) Conf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Conf' := Conf' } : github_com.tangledbytes.go_vsr.examples.vsrnet.ServerAddrs) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end ServerAddrs
+
+namespace ClientAddrs
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
+
+noncomputable instance ClientAddrs_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs where
+  typedPointstoDef l v dq := iprop(
+    "Serve" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Serve" l) v.Serve' dq ∗
+    "Conf" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Conf" l) v.Conf' dq ∗
+    "VSR" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"VSR" l) v.VSR' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance ClientAddrs_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ClientAddrs_access_load_Serve (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Serve" l) v.Serve' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Serve" l) v.Serve' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientAddrs_access_store_Serve (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (Serve' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Serve" l) v.Serve' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Serve" l) Serve' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Serve' := Serve' } : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientAddrs_access_load_Conf (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Conf" l) v.Conf' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Conf" l) v.Conf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientAddrs_access_store_Conf (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (Conf' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Conf" l) v.Conf' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"Conf" l) Conf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Conf' := Conf' } : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientAddrs_access_load_VSR (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"VSR" l) v.VSR' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"VSR" l) v.VSR' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientAddrs_access_store_VSR (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (VSR' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"VSR" l) v.VSR' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs go!"VSR" l) VSR' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with VSR' := VSR' } : github_com.tangledbytes.go_vsr.examples.vsrnet.ClientAddrs) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end ClientAddrs
+
+namespace Deployment
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
+
+noncomputable instance Deployment_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment where
+  typedPointstoDef l v dq := iprop(
+    "Servers" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Servers" l) v.Servers' dq ∗
+    "Clients" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Clients" l) v.Clients' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Deployment_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Deployment_access_load_Servers (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Servers" l) v.Servers' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Servers" l) v.Servers' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_Servers (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (Servers' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Servers" l) v.Servers' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Servers" l) Servers' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Servers' := Servers' } : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_load_Clients (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Clients" l) v.Clients' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Clients" l) v.Clients' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_Clients (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (Clients' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Clients" l) v.Clients' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment go!"Clients" l) Clients' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clients' := Clients' } : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Deployment
 
 namespace Conf
 section def_
@@ -122,6 +311,7 @@ noncomputable instance Sys_typed_pointsto :
     "net" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"net" l) v.net' dq ∗
     "c" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"c" l) v.c' dq ∗
     "id" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"id" l) v.id' dq ∗
+    "nc" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"nc" l) v.nc' dq ∗
     "started" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"started" l) v.started' dq ∗
     "gaveUp" ∷ typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"gaveUp" l) v.gaveUp' dq ∗
     "_" ∷ True)
@@ -178,6 +368,22 @@ noncomputable instance Sys_access_store_id (l : Loc) (v : github_com.tangledbyte
       (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"id" l) v.id' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"id" l) id' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with id' := id' } : github_com.tangledbytes.go_vsr.examples.vsrnet.Sys) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Sys_access_load_nc (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Sys) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"nc" l) v.nc' dq)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"nc" l) v.nc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Sys_access_store_nc (l : Loc) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Sys) (nc' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"nc" l) v.nc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tangledbytes.go_vsr.examples.vsrnet.Sys go!"nc" l) nc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with nc' := nc' } : github_com.tangledbytes.go_vsr.examples.vsrnet.Sys) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

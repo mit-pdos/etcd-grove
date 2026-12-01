@@ -24,9 +24,9 @@ type ClientAddrs struct {
 	VSR   string
 }
 
-// Deployment is the system's deployment: the server machines (Servers[i] runs replica i, if the
-// orchestrator's configuration has more than i replicas) and the client machines (Clients[c] is
-// client c's, go-vsr client ID c+1). The orchestrator listens nowhere, so it has no address.
+// Deployment is the system's deployment: the server machines (Servers[i] runs replica i) and the
+// client machines (Clients[c] is client c's, go-vsr client ID c+1). The orchestrator listens
+// nowhere, so it has no address.
 type Deployment struct {
 	Servers []ServerAddrs
 	Clients []ClientAddrs
@@ -34,15 +34,15 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// MaxServers: the configuration carries its number of replicas N (1..len(Servers)) in one
-	// byte (Conf.encode).
+	// MaxServers: the configuration carries its number of replicas N (len(Servers)) in one byte
+	// (Conf.encode).
 	MaxServers uint64 = 255
 	// MaxClients: a bound of the proof, not of the code (which has none below 2^63): a view's log
 	// holds at most MaxClients * 2^28 entries (each client's requests are numbered below 2^28),
 	// and every message line, which may carry a whole log, must stay below 2^60 bytes (the
-	// decoder's buffer arithmetic); 255 clients leave a wide margin (notes/vr-plain-plan.md,
-	// "Bounds").
-	MaxClients uint64 = 255
+	// decoder's buffer arithmetic): 2^13 * 2^28 entries of at most 2^18 + 101 bytes each are
+	// about 2^59 + 2^48 bytes (notes/vr-plain-plan.md, "Bounds").
+	MaxClients uint64 = 1 << 13
 )
 
 // Addrs is every address of d: the servers' go-vsr addresses, then their configuration

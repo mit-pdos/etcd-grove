@@ -212,6 +212,7 @@ const (
 	childVar = "VSRNET_CHILD" // "1": this process is a run's child
 	runsVar  = "VSRNET_RUNS"  // how many runs TestDeployment makes (default 8)
 	parVar   = "VSRNET_PAR"   // how many runs at once (default 4)
+	nsVar    = "VSRNET_NS"    // a child's number of servers (TestDeployment: run i has 1 + i % runMaxServers)
 )
 
 // runMaxServers and runMaxClients bound a run's deployment (all its machines in one process).
@@ -229,9 +230,9 @@ func envInt(name string, def int) int {
 
 // TestDeployment (the non-vacuity test) makes VSRNET_RUNS runs, each of a random well-formed
 // deployment and a random configuration, each in a child process of its own (the servers never
-// stop, and hold their ports): porcupine must accept every history, and over the runs puts and
-// gets must be answered, some get must find a value, and the configurations must have 1 replica,
-// and more than 2.
+// stop, and hold their ports), run i with 1 + i % runMaxServers servers: porcupine must accept every history, and over the runs puts and
+// gets must be answered, some get must find a value, and deployments of 1 server and of more
+// than 2 must run.
 func TestDeployment(t *testing.T) {
 	if os.Getenv(childVar) != "" {
 		t.Skip("a child runs TestDeploymentRun only")
@@ -252,7 +253,7 @@ func TestDeployment(t *testing.T) {
 			defer wg.Done()
 			defer func() { <-sem }()
 			cmd := exec.Command(exe, "-test.run=^TestDeploymentRun$", "-test.v", "-test.count=1")
-			cmd.Env = append(os.Environ(), childVar+"=1")
+			cmd.Env = append(os.Environ(), childVar+"=1", fmt.Sprintf("%s=%d", nsVar, 1+i%runMaxServers))
 			out, err := cmd.CombinedOutput()
 			mu.Lock()
 			defer mu.Unlock()
@@ -279,7 +280,7 @@ func TestDeployment(t *testing.T) {
 		}
 	}
 	if runs >= 8 && (totals["N=1"] == 0 || totals["N>2"] == 0) {
-		t.Errorf("over %d runs, no configuration of 1 replica or none of more than 2: %v", runs, totals)
+		t.Errorf("over %d runs, no deployment of 1 server or none of more than 2: %v", runs, totals)
 	}
 }
 
@@ -287,13 +288,12 @@ func TestDeployment(t *testing.T) {
 // runMaxClients clients, at addresses free now), in this process (a child of TestDeployment):
 // its servers and client machines (Server(d, i) and Client(d, c), as the theorem's machines run
 // them), then the orchestrator's steps (Orch's, with remote.Run in place of remote.Check, at
-// Ops operations per client, with the answered operations counted). Every other run has one
-// replica (N = 1), so that both small and larger clusters are exercised.
+// Ops operations per client, with the answered operations counted).
 func TestDeploymentRun(t *testing.T) {
 	if os.Getenv(childVar) == "" {
 		t.Skip("run by TestDeployment, in a process of its own")
 	}
-	d := randomDeployment(1+rnd(runMaxServers), 1+rnd(runMaxClients), true)
+	d := randomDeployment(uint64(envInt(nsVar, 1+int(rnd(runMaxServers)))), 1+rnd(runMaxClients), true)
 	if !WellFormed(d) {
 		t.Fatalf("a random deployment is not well formed: %v", d)
 	}
@@ -306,9 +306,6 @@ func TestDeploymentRun(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	conf := choose(ns)
-	if rnd(2) == 0 {
-		conf.N = 1
-	}
 	Configure(d, conf)
 	counts := map[string]*atomic.Int64{"put": {}, "get": {}, "get-found": {}}
 	cdc := Codec()
@@ -333,9 +330,9 @@ func TestDeploymentRun(t *testing.T) {
 		t.Fatalf("porcupine: %v (configuration %v, deployment %v)", r, conf, d)
 	}
 	nk := "N>2"
-	if conf.N == 1 {
+	if ns == 1 {
 		nk = "N=1"
-	} else if conf.N == 2 {
+	} else if ns == 2 {
 		nk = "N=2"
 	}
 	fmt.Printf("vsrnet-count %s 1\n", nk)

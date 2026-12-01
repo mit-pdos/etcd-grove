@@ -5,19 +5,19 @@
 // server and per client and the orchestrator's, each running one of three programs, which receive
 // d and first check it (WellFormed), returning at once if it fails:
 //
-//   - the orchestrator (Orch): it chooses a configuration at random (choose: the number of
-//     replicas N, 1 to len(d.Servers), and the replicas' heartbeat and the clients' request
-//     timeouts) and sends it to every client machine and to servers 0..N-1 (Configure), each until
-//     it acknowledges it; then remote.Check of the clients' puts and gets, 1 to Ops each (a number
+//   - the orchestrator (Orch): it chooses a configuration (choose: the replicas' heartbeat and
+//     the clients' request timeouts, at random; the number of replicas N is len(d.Servers)) and
+//     sends it to every client machine and every server (Configure), each until it acknowledges
+//     it; then remote.Check of the clients' puts and gets, 1 to Ops each (a number
 //     drawn at random), made at the clients' own machines, against the key-value map with pending
 //     puts (Model): it panics unless porcupine accepts the history;
 //   - client c's machine, 0 <= c < len(d.Clients) (Client): it waits for the configuration,
 //     makes its go-vsr client (ID c+1, over a network.TCP of its own, with the configuration's
 //     replicas as its members), then remote.ServeClient at d.Clients[c].Serve, whose operation is
 //     one request through that client (Op);
-//   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration and,
-//     if i < N, runs go-vsr replica i (members: the go-vsr addresses of servers 0..N-1) serving
-//     the key-value store vsrkv; a server that is not one of the N replicas only waits.
+//   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration, then
+//     runs go-vsr replica i (members: every server's go-vsr address) serving the key-value store
+//     vsrkv. Every server is a replica.
 //
 // The workload. Each client's operations are drawn at random (Gen): a put of a fresh-looking value
 // ("v<c>-<r>", c the client, r below 1000) or a get, at one of NKeys keys. A put is the replicated
@@ -89,7 +89,7 @@ const confAck = 0x6b
 // primary sends a Commit after a heartbeat timeout; a client broadcasts its pending request to
 // every replica after its request timeout).
 type Conf struct {
-	N         uint64 // replicas: 1..len(d.Servers) (f = (N-1)/2), servers 0..N-1 of d, replica ids 0..N-1
+	N         uint64 // replicas: len(d.Servers) (f = (N-1)/2), replica i on server i
 	Heartbeat uint64 // replica.Config's HeartbeatTimeout: heartbeatMs(Heartbeat) ms
 	Request   uint64 // client.Config's RequestTimeout: requestMs(Request) ms
 }
@@ -110,10 +110,10 @@ func requestMs(i uint64) uint64 {
 	return []uint64{10, 20, 50, 100, 200, 500, 1000}[i]
 }
 
-// choose picks a configuration for ns servers (ns > 0) at random (in the theorem, any choice): 1
-// to ns replicas, and the timeouts.
+// choose picks a configuration for ns servers at random (in the theorem, any choice): ns
+// replicas, and the timeouts.
 func choose(ns uint64) Conf {
-	return Conf{N: 1 + primitive.RandomUint64()%ns, Heartbeat: primitive.RandomUint64() % NHeartbeats,
+	return Conf{N: ns, Heartbeat: primitive.RandomUint64() % NHeartbeats,
 		Request: primitive.RandomUint64() % NRequests}
 }
 
@@ -125,7 +125,7 @@ func (c Conf) encode() []byte {
 // decode is the configuration b encodes, if b is one choose(ns) can pick.
 func decode(b []byte, ns uint64) (Conf, bool) {
 	c := Conf{N: uint64(b[0]), Heartbeat: uint64(b[1]), Request: uint64(b[2])}
-	return c, 1 <= c.N && c.N <= ns && c.Heartbeat < NHeartbeats && c.Request < NRequests
+	return c, c.N == ns && c.Heartbeat < NHeartbeats && c.Request < NRequests
 }
 
 // sendConf sends the configuration b to the machine at addr and waits for its acknowledgment;
@@ -146,16 +146,16 @@ func sendConf(addr string, b []byte) bool {
 	return ok
 }
 
-// Configure sends the configuration conf to every client machine of d and to servers
-// 0..conf.N-1, each at its configuration address, until it acknowledges it.
+// Configure sends the configuration conf to every client machine and every server of d, each at
+// its configuration address, until it acknowledges it.
 func Configure(d Deployment, conf Conf) {
 	for _, c := range d.Clients {
 		for !sendConf(c.Conf, conf.encode()) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
-	for i := uint64(0); i < conf.N; i++ {
-		for !sendConf(d.Servers[i].Conf, conf.encode()) {
+	for _, s := range d.Servers {
+		for !sendConf(s.Conf, conf.encode()) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
@@ -199,11 +199,11 @@ func waitConf(addr string, ns uint64) Conf {
 	return <-ch
 }
 
-// replicas is the replicas' go-vsr addresses in the configuration conf: servers 0..conf.N-1's.
-func replicas(d Deployment, conf Conf) []string {
+// replicas is the replicas' go-vsr addresses: every server's.
+func replicas(d Deployment) []string {
 	var ms []string
-	for i := uint64(0); i < conf.N; i++ {
-		ms = append(ms, d.Servers[i].VSR)
+	for _, s := range d.Servers {
+		ms = append(ms, s.VSR)
 	}
 	return ms
 }
@@ -228,13 +228,13 @@ type Sys struct {
 }
 
 // mkClient is client c's go-vsr client, ID c+1, over a network.TCP at its go-vsr address
-// d.Clients[c].VSR, with the configuration conf's replicas as its members.
+// d.Clients[c].VSR, with every server as its members.
 func mkClient(d Deployment, conf Conf, c uint64) *Sys {
 	RegisterJSON()
 	tcp := network.NewTCP(d.Clients[c].VSR)
 	vc, err := client.New(client.Config{
 		ID:             c + 1,
-		Members:        replicas(d, conf),
+		Members:        replicas(d),
 		Network:        tcp,
 		Time:           vsrtime.NewReal(),
 		RequestTimeout: requestMs(conf.Request) * vsrtime.MILLISECOND,
@@ -584,15 +584,13 @@ func runClient(d Deployment, c uint64) {
 
 // Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
 // once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
-// the configuration, then runs replica i if i < N, else only waits. It never returns then.
+// the configuration, then runs replica i. It never returns then.
 func Server(d Deployment, i uint64) {
 	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
 		return
 	}
 	conf := waitConf(d.Servers[i].Conf, uint64(len(d.Servers)))
-	if i < conf.N {
-		runReplica(d, conf, i)
-	}
+	runReplica(d, conf, i)
 	for {
 		time.Sleep(10 * time.Second)
 	}
@@ -612,7 +610,7 @@ func runReplica(d Deployment, conf Conf, i uint64) {
 		Network:          tcp,
 		Time:             vsrtime.NewReal(),
 		ID:               i,
-		Members:          replicas(d, conf),
+		Members:          replicas(d),
 		Logger:           logger(),
 	})
 	if err != nil {
