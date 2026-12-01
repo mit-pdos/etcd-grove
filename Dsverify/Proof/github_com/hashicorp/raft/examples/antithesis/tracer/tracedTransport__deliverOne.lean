@@ -392,30 +392,11 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · itrivial
         · iexact Hstep
       try wp_auto
-      ihave #Hp' := Hp
-      iStructNamed Hp'
-      iStructNamed RPCHeader
-      ihave #Hrq' := Hrq
-      iunfold github_com.hashicorp.raft.tnReq at Hrq'
-      ihave #Hh' := Hrq'
-      iunfold github_com.hashicorp.raft.hdrOk at Hh'
-      icases Hh' with ⟨-, #Hid, -⟩
+      -- (#68 H2b, helper hy: §12.8.b, race S2 (b2)) not reported here: with its reply
+      iunfold tnRxLaw at Htn
+      imod Htn $$ %rq %c0 %γs %γc Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
-      wp_apply wp_bytes_to_string $$ Hid as -
-      wp_apply wp_Name (c0 : GoString)
-      try wp_auto
-      ihave #Hz := reqRO_zero (GF := GF)
-      wp_apply wp_evRecv go!"timeoutnow" (nameV c0) (Perennial.zero_val G.Req) ({} : Req) $$ [$Hz] as %pe Hpe
-      wp_apply wp_Emit sk tc.sc pe (evRecvV go!"timeoutnow" (nameV c0) {})
-          iprop(rxSet tc (.tn c0) γs ∗
-            tnReplyObl tc wa c0 γs γc)
-          $$ [Hpe Hwreq Hidle] as ⟨-, Hset, HK⟩
-      · iframe Hsink Hpe
-        iintro %r
-        iunfold tnRxLaw at Htn
-        iapply Htn $$ %rq %c0 %r %γs %γc Hidle Hrq Hwreq
-      try wp_auto
       wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv

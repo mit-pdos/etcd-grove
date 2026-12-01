@@ -8,6 +8,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.roleName
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.evRole
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Sink__Emit
+public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__flushReply
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__State
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
@@ -34,13 +35,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
 set_option goose.wp.extras true
 
 theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF))
     (wp_State : github_com.hashicorp.raft.Raft.State.spec (GF := GF) (hG := hG))
     (wp_roleName : roleName.spec (GF := GF)) (wp_evRole : evRole.spec (GF := GF))
-    (wp_Emit : Sink.Emit.spec (GF := GF))
+    (wp_Emit : Sink.Emit.spec (GF := GF)) (wp_flushReply : Tracer.flushReply.spec (GF := GF))
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     Tracer.syncRole.spec (GF := GF) := by
@@ -81,10 +83,17 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
       github_com.hashicorp.raft.isRaft r' tc.γ { tc.rc with names := nm' } tc.i) $$ []
   · iexists r, nm; iexact Hraft
   ihave Hpk := Hstep $$ %old HR Hex Hreg
-  wp_apply wp_State.2.2 r tc.γ { tc.rc with names := nm } tc.i (fun st => roleStep1 tc old (roleNameV (uint.nat st)) Q)
+  wp_apply wp_State.2.2 r tc.γ { tc.rc with names := nm } tc.i
+    (fun st => iprop(∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ roleStep1 tc old (roleNameV (uint.nat st)) Q)))
     $$ [$Hraft Hpk] as %st Hst
   · iexact Hpk
   wp_apply wp_roleName st
+  (try wp_auto)
+  icases Hst with ⟨%P', Hf, Hst⟩
+  wp_apply wp_flushReply t tc γa false P' $$ [Hf] as %b ⟨-, HP⟩
+  · iframe Ht Hf
+    ileft; ipureintro; rfl
+  ihave Hst := Hst $$ HP
   iunfold roleStep1 at Hst
   (try wp_auto)
   wp_if_destruct

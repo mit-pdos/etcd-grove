@@ -10,7 +10,8 @@ it, and hands it to raft on the traced consumer (raft's annotations, `rpcP … (
 reports (`flushReply`, the flight cell's step) before passing it on to the wire's channel (`out`).
 
 **The caller's steps** (persistent laws, the hypotheses the protocol's `Proto/` lemmas supply), per kind:
-* at the delivery (`aeRxLaw`, `tnRxLaw`: the report `rpc.recv`; `rvRxLaw`, `pvRxLaw`: no report), from
+* at the delivery (`aeRxLaw`: the report `rpc.recv`; `rvRxLaw`, `pvRxLaw`, `tnRxLaw`: no report, a TimeoutNow's
+  receive being reported with its reply, §12.8.b), from
   the idle token `flightR null` (helper rxb: the deliverer's, `dlTok`; the reply's obligation gives it back),
   raft's request facts and the wire's request annotation, (helper rxd) the set step `rxSet` (raft's annotations
   of the request, `reqAnn`, from the null cell's token `cellR` at the set) and the reply's obligation;
@@ -140,11 +141,13 @@ def pvReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.ha
         (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.pv c0 T li lt e) γo rp.Granted' (uint.nat rp.Term') ∗
           (tc.flightR null ∗ tc.cellR none))))
 
-/-- A TimeoutNow's reply obligation (raft never answers one with an error). -/
+/-- A TimeoutNow's reply obligation (raft never answers one with an error). (#68 H2b, helper hy: §12.8.b, race S2
+(b2)) Two reports, nested: the request's receive `rpc.recv`, then its reply. -/
 def tnReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (c0 : SID) (γi γo : SpscNames) : IProp GF :=
   iprop(tc.rc.hk.net.done tc.i (.tn c0) γi true 0 -∗ tc.cellR (some γi) -∗ chanUsed γi -∗ ∀ r : Nat,
-      emitStep tc.sc (evReplyTNV (nameV c0)) r
-        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.tn c0) γo true 0 ∗ (tc.flightR null ∗ tc.cellR none))))
+      emitStep tc.sc (evRecvV go!"timeoutnow" (nameV c0) {}) r (fun r' => iprop(tc.sc.R r' ∗
+        ∀ r2 : Nat, emitStep tc.sc (evReplyTNV (nameV c0)) r2
+          (fun r'' => iprop(tc.sc.R r'' ∗ (wa tc.i).resp (.tn c0) γo true 0 ∗ (tc.flightR null ∗ tc.cellR none))))))
 
 /-- (helper rxd) **The deliverer's set step** of the request `m` answered on the channel of spsc names `γc`: at the
 set (the request stored as the one in flight, under `replyMu`), from the null cell's token `cellR`, raft's
@@ -176,12 +179,12 @@ def pvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
     tc.flightR null -∗ pvReq rq c0 T li lt -∗ (wa tc.i).req (.pv c0 T li lt e) ={⊤}=∗
     rxSet tc (.pv c0 T li lt e) γc ∗ pvReplyObl tc wa rq c0 T li lt e γc γo)
 
-/-- A TimeoutNow's delivery: its report `rpc.recv` (an empty request). -/
+/-- A TimeoutNow's delivery (not reported: (#68 H2b, helper hy: §12.8.b, race S2 (b2)) its receive is reported with
+its reply, `tnReplyObl`). -/
 def tnRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop(□ ∀ (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID) (r : Nat) (γc γo : SpscNames),
-    tc.flightR null -∗ tnReq rq c0 -∗ (wa tc.i).req (.tn c0) -∗
-    emitStep tc.sc (evRecvV go!"timeoutnow" (nameV c0) {}) r
-      (fun r' => iprop(tc.sc.R r' ∗ rxSet tc (.tn c0) γc ∗ tnReplyObl tc wa c0 γc γo)))
+  iprop(□ ∀ (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID) (γc γo : SpscNames),
+    tc.flightR null -∗ tnReq rq c0 -∗ (wa tc.i).req (.tn c0) ={⊤}=∗
+    rxSet tc (.tn c0) γc ∗ tnReplyObl tc wa c0 γc γo)
 
 /-- **The receive path's laws** (the caller's steps). -/
 def rxLaws (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
@@ -436,7 +439,12 @@ theorem tnFlightStep (t : Loc) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rp
   iintro %r
   ihave Hs := HK $$ %r
   iapply emitStep_wand $$ Hs
-  iintro %r' ⟨HR, Hw, HF⟩
+  iintro %r' ⟨HR, HK⟩
+  iframe HR
+  iintro %r2
+  ihave Hs := HK $$ %r2
+  iapply emitStep_wand $$ Hs
+  iintro %r'' ⟨HR, Hw, HF⟩
   iframe HR HF
   iunfold rpcRespOkP
   iexists q

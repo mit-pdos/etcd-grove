@@ -8,7 +8,7 @@ Go = `examples/dsverify/hraft/examples/antithesis/` and the fork's `raft.go`.
 
 ## 0. Conclusions
 
-1. **The statement was false for the tracer as first translated (two races), fixed in Go 2026-11-30
+1. **The statement was false for the tracer as first translated (two races, C1 and C2), fixed in Go 2026-11-30
    (lead, commit "the tracer's role races": every outgoing call waits for `Attach`, every report point
    reports the role first, read under `roleMu`).**
    Both leave the checker with `role[n] = follower` while raft is a candidate, so with pre-vote on the
@@ -29,7 +29,20 @@ Go = `examples/dsverify/hraft/examples/antithesis/` and the fork's `raft.go`.
      `reportRole` but reading inside the lock. (Order of a reply and a role report does not matter: no
      guard of `Reply` reads `role`. **Wrong** for the TimeoutNow reply, which writes it: race S, §12.0, confirmed
      by a stream in 12.0.S.)
-   With C1 and C2 fixed, nothing found makes the H2 statement false; it becomes a matter of the raft-side
+   - **S (race 3; found 2026-12-01, helper hb; confirmed hd, §12.0.S): a role report off raft's main goroutine
+     comes before an answered TimeoutNow's reply.** `syncRole` (from `beforeSend` and `tracedFSM.Apply`) read
+     and reported the role without flushing the reply; main can answer a TimeoutNow as a candidate, then store
+     `Follower`, and the reply reported after `role follower` makes the follower a transfer candidate in B: a
+     later term adoption is REJECTED as an election. **Fix (Go, 2026-12-01, helper hv, approved by
+     coordinator-E, #68 comment 7304636748):** `syncRole` reads the role, flushes the reply, then reports the
+     role, all under `roleMu` (lock order `roleMu` → `replyMu`); flush-then-read is not enough off main (§12.0.S).
+   - **S2 (race 4; found 2026-12-01, helper hf; §12.3.A, §12.5): the TimeoutNow's receive was reported at the
+     transport**, before raft's main loop takes it, so B credits the node's own candidacy in between to the
+     TimeoutNow (`Role`'s `n ∈ tn`), and the late TimeoutNow's election is REJECTED. **Fix (Go, same approval;
+     helper hg's (b2)):** `deliverOne` no longer reports a TimeoutNow's receive; `reportReply` reports the
+     receive and then the reply, under `replyMu`. B, the checker and the statement's text are unchanged.
+   With C1, C2, S and S2 fixed (§12.7: the Go change, its tests, a 60-run batch through the live checker,
+   porcupine and TLC), nothing found makes the H2 statement false; it becomes a matter of the raft-side
    facts below.
 2. **Stability holds** (§3): every guard a pending report needs is about its own node's fields (which only
    its own reports change: at most one in flight), about facts whose `Garbage` condition is false while the
@@ -1911,7 +1924,31 @@ over `XferH`; `stWinRest`, `stWinRest_stWin`, `ant_stRest` deleted; `AntOpenAt.s
 TopLevelRobustness builds; axioms unchanged. Waits: X3 (the lead's go), then the token (12.8.d) and `XferH`; hv's
 retranslation, then 12.8.a/b and `TnRoleH`.
 
+### Helper hy (2026-12-01): §12.8.a and §12.8.b built over hv's retranslation; `TnRoleH` (12.8.c) waits on X3
+
+Branch `hraft-antithesis-h2b-hy/2026-12-01` (from `253fd80c94`, hv merged). The three failing proofs build again; no
+caller's spec moved (S-1..S-8, B-1..B-5 hold as tabled):
+- **S (12.8.a)**: `syncStep` (`tracer/TracerDefs.lean`) ends, after the peek, in `∃ P', flushArg tc P' ∗ (P' -∗ roleStep1 …)`;
+  `Tracer.syncRole`'s proof calls `flushReply` at `dl = false` between `State()` and the compare (`flushReply.spec` a new
+  callee). The client's `ant_syncGenE` flushes at `P' := True` for now (`TnFl` comes with 12.8.c); `syncStep_mono`
+  carries the flush. `tracedFSM.Apply`'s and `syncRole`'s proof files gain the `Net.NetProtoGS` section variables (the
+  linked `wp_flushReply` needs them).
+- **S2 (b2) (12.8.b)**: `tnRxLaw` no longer reports (an update, as `rvRxLaw`); `tnReplyObl` and `replyStep`'s TimeoutNow
+  disjunct report the receive and then (`∀ r2`, as `Sink.Emit`'s spec composes) the reply; `reportReply` emits both,
+  `deliverOne` neither. Client: `tnRepH` takes the wire's fact (`tokF (.fact (tnFact c0 i))`, the delivery keeps it);
+  `ant_tnRxLaw` is the set step and the obligation; `ant_tnRep` reports `accOk_recvTimeoutNow` then
+  `accOk_replyTimeoutNow` (still over `TnRoleH`).
+- `Link.lean` regenerated (`etc/gen-link.py --hraft-ant`). TopLevelRobustness builds; axioms of
+  `hraft_antithesis_robust_nocrash_of'` unchanged; `etc/goose.py --check --project dsv-hraft` passes.
+- **Not built: 12.8.c** (`tnA`, `TnR`, `TnFl`, `REq` strengthened, `TnRoleH`, `AntOpenAt.rxTn`). Its establishing row T-1
+  is `ant_respLaw`'s `.tn` case over raft's X3 (helper hx, not on this base), and `TnR`/`tnA` sit in `roleSI` and the slot
+  beside hx's XR/`xf`: building them in parallel would fork `roleSI` and `ant_respLaw`. No row found false; T-1' stays open.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hy, 2026-12-01) §12.8.a (`syncStep`'s flush, the client at `P' := True`) and §12.8.b (S2 (b2)) built; the three
+  tracer proofs build. Open: 12.8.c (`TnRoleH`, `AntOpenAt.rxTn`), to build on hx's X3 and `ant_respLaw(.tn)`: T-1 deposits
+  `tnA := some false` there; then `TnFl` replaces `P' := True` in `ant_syncGenE`, and the observer's flush takes `tnFlushed`.
 
 - (helper hw, 2026-12-01) §12.8 designed; the transfer's election proved over `XferH` (`AntOpenAt.stWrite` → `.xfer`). Open:
   `rxTn` and `xfer`, both needing raft's **X3** (the TimeoutNow's answer lent the mirror at `Candidate` and `ready`) and,
@@ -1921,6 +1958,24 @@ retranslation, then 12.8.a/b and `TnRoleH`.
   P5-G9 (raft hook class: `pvLend` over the store write) and the election's justification taken apart once (§12.6.2.A).
   `AntOpenAt` keeps `rxTn`, `stWrite`.
 
+### Helper hv (2026-12-01): races S and S2 fixed in the tracer's Go (approved), tests, the 60-run batch, `wrap.go`
+
+Branch `hraft-antithesis-h2b-hv/2026-12-01` (from `db15aaa123`). Coordinator-E approved both fixes (#68 comment
+7304636748). Go only, translation regenerated, no Lean touched (§12.7):
+- S: `syncRole` reads the role, flushes the answered reply, reports the role, all under `roleMu` (`roleMu` → `replyMu`).
+- S2 (b2): `deliverOne` no longer reports a TimeoutNow's receive; `reportReply` reports receive then reply under `replyMu`.
+- `tracer/races_test.go`: five tests, three of which fail on the old tracer; `check`'s race fixtures unchanged and passing.
+- 60 runs (`ANT_VERIFIED=1`, as H2's rerun), 1,161,249 events: live checker 60/60, porcupine 60/60, TLC 60/60 ACCEPTED;
+  309 TimeoutNow receives, each just before its reply.
+- Antithesis's `wrap.go` @ `abcc6e40`: S2 exactly (receive at the transport, 436-439, before the handoff, 447); S in shape
+  at `attach` (199) and the snapshot sink's `Close` (370-371, flush-then-read off main), not at the sends or `Apply`
+  (which report no role there).
+- Lean to adapt (the lead, later): the proofs of `syncRole`, `reportReply`, `deliverOne` (bodies changed), and with
+  `syncRole.spec`'s flush and the TimeoutNow reply's two reports their callers (§12.7).
+
+## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hv, 2026-12-01) Races S and S2 fixed in the tracer's Go (approved, #68 7304636748; §0, §12.7): `syncRole` read/flush/report under `roleMu`; a TimeoutNow's receive reported with its reply (b2). Tests, translation regenerated, 60-run batch all accepted (live, porcupine, TLC). Open for the lead: adapt the Lean proofs the new bodies break (§12.7, "What the regenerated translation breaks"); then `rxTn` and §12.3's `stWrite` over S/S2's order.
 - (helper hs, 2026-12-01) P5's client half stopped at the design (§12.6.1 rows P5-G5, P5-G6): the open cannot see the role mirror (raft lends it at `pvOpen`, or the client's kill path through a stored `state` cell), and the epoch's term/log invariant needs a half beside the view in `nodeInv`, kept by every view-changing report (the leader's log store refuted by the role). ~1.4-2.1k with G2's role part; decide G5(a) (raft hook) vs (b) (client) and split. `AntOpenAt.rxPv` stays.
 - (helper ht, 2026-12-01) §12.6.2: the pre-vote path end to end, every row closed with two more raft rows (P5-G7 the election's window gave its lent tokens twice; P5-G8 the made step saw no epoch). Built the raft half: (a) (`pvOpen` with the mirror), G7 (`stWinB` over `winResB`), G8 (`pvLend` in `imgPre`/`imgPost`, the leader writers lend their closed slot). Left: the client half (~1.5-2.5k, §8 Helper ht). `AntOpenAt.rxPv` stays.
 - (helper hr, 2026-12-01) Repair (a) + P5, the raft half built with G1 (§8 "Helper hr", §12.6.1 "Repair (a) + P5, the raft half built"): `NetMsg.pv … e`, `pvSt`/`pvRd`/`pvOpen`, G3 (every role store closes the epoch, the follower log windows lend it closed), O5's relational handler posts and the armed `runCandidate` loop; kits trivial, the antithesis `pvSt`, `pvRd := True`. Open: the client half (part 2: P5d-e's client side, G2, `pvRepH`, `rxPv`); P5-G4 (installs with snapshots on).
@@ -5107,3 +5162,90 @@ class): the `tnA`/`xf` ghosts and `TnR`/XR/XV, `ant_respLaw`'s `.tn` case, the a
 `XferH` (deleting `AntOpenAt.xfer`). After hv (the retranslation): `syncStep`'s flush (12.8.a: `syncRole`'s proof, the
 client's `ant_syncGenE`), `tnRxLaw`/`tnReplyObl`/`replyStep` (12.8.b: `deliverOne`'s, `reportReply`'s proofs), `TnFl`,
 `TnRoleH` (T-1..T-13, deleting `AntOpenAt.rxTn`). Sizes: X3 raft 0.1-0.2k; client after X3 0.5-0.8k; after hv 0.4-0.7k.
+
+**Built (helper hy, 2026-12-01).** 12.8.a as above, the client choosing `P' := True` (no `TnFl` yet: it needs `tnA`);
+12.8.b as above, `tnRepH` given the wire's fact for the receive's report. 12.8.c not built (waits on X3 in `ant_respLaw`).
+### 12.7 (helper hv, 2026-12-01): races S and S2 fixed in the tracer's Go; tests, the 60-run batch, Antithesis's `wrap.go`
+
+Approved by coordinator-E (#68 comment 7304636748): the two tracer-only fixes below, the statement's text unchanged.
+Branch `hraft-antithesis-h2b-hv/2026-12-01` (from `db15aaa123`). No Lean proof touched; the translation regenerated
+(`etc/goose.py --project dsv-hraft`, `--check` passes: only `Dsverify/Code/.../antithesis/tracer.lean` changes).
+
+**The Go** (`examples/dsverify/hraft/examples/antithesis/tracer/`):
+- **S** (`tracer.go`, `syncRole`): under `roleMu`, read the role (`roleName(r.State())`), then `t.flushReply()`, then
+  report the role if it differs from `lastRole`. Lock order `roleMu` → `replyMu`; nothing takes them the other way:
+  `flushReply` (and `reportReply` inside it) takes `replyMu` and the sink's lock only; `observe` and `beforeWrite` call
+  `flushReply` and then take `roleMu` one after the other (`beforeWrite`'s `syncRole` now flushes a second time:
+  harmless, main is the only answerer); `deliverOne` calls `syncRole` with no request in flight, then takes `replyMu`
+  alone. The answer `flushReply` passes on goes to the kit transport's `respCh`, buffered (1), so `syncRole` never
+  blocks on it while holding `roleMu`.
+- **S2, (b2)** (`transport.go`, `deliverOne`; `tracer.go`, `reportReply`): `deliverOne`'s `*raft.TimeoutNowRequest`
+  case is deleted (it reports only an append's receive before the handoff, §12.5 B12); `reportReply`'s TimeoutNow case,
+  on a non-error answer, emits `evRecv("timeoutnow", src, {})` and then `evReplyTN(src)`, both inside `flushReply`'s
+  `replyMu`. An error answer reports neither (B9).
+- Comments: `events.go`'s table (a TimeoutNow's receive comes just before its reply), `sink.go`'s package comment (the
+  differences from W: S and S2).
+
+**Tests.**
+- `tracer/races_test.go` (new; a recording `Sender`, a real raft held a follower by hour-long timeouts for `State()`, a
+  stand-in for raft's main goroutine):
+  - `TestRaceSyncRoleFlushesAnsweredReply` (S, §12.5 B7): an answered TimeoutNow in flight, the role stored `Follower`
+    with `candidate` last reported; a vote goroutine's `beforeSend` must report receive, reply, `role follower` in that
+    order. **Fails before the fix** (`role follower` first, the receive not in the reply's place).
+  - `TestRaceSyncRoleUnansweredStaysInFlight`: an unanswered request stays in flight, the role is reported.
+  - `TestRaceSyncRoleConcurrent` (`-race`): `syncRole` and the observer's flush-then-role on four goroutines against 200
+    deliveries: no deadlock, each receive immediately followed by its reply, 200 of each.
+  - `TestRaceTimeoutNowRecvWithReply` (S2, B3): the node's own `candidate`, `leader` before raft takes the TimeoutNow;
+    nothing of it may be reported before the take; then `timeoutNow`'s `candidate`, the answer, `beforeWrite`'s flush and
+    the term write: `candidate, leader, candidate, recv, reply, stable.set`. **Fails before the fix** (the receive is
+    reported before the take).
+  - `TestRaceTimeoutNowErrorAnswerUnreported` (B9): an error answer reports nothing. **Fails before the fix.**
+- The checker's race fixtures (`check/races_test.go`: the S streams and their `-fixed`/`-b2` forms, the S2 streams and
+  their `-b2`/`-naive` forms) pass unchanged.
+- `go test` (toolchain go1.27.3, `etc/goose.py`'s `GO_TOOLCHAIN`) of `examples/antithesis/...` (the program, `check`,
+  `collector`, `tracer`): all pass; `tracer` with `-race` too; `go vet` of `tracer` clean.
+
+**The 60-run batch** (as H2's rerun after C1/C2, `/shared/tmp/i68h2/run3.log`: on the VM, `examples/dsverify/
+hraftantithesis`, `ANT_RUN=1 ANT_VERIFIED=1 ANT_ROUNDS=60 ANT_OPS=400 ANT_WARM_MS=2000`, 3/5 servers and pre-vote on/off
+in turn, network faults on, no kills; streams in `/opt/zp3-hv-streams` on the VM, TLC by `antithesis-fm`'s
+`streamcheck.py` through a copy of `/shared/tmp/i68h2/tlc-h2.sh`; log `/shared/tmp/zeldovich-proving-3/h2b/hv/batch.log`):
+- **60 runs, 1,161,249 events** (15 each of `RaftBinding{,5,NoPV,NoPV5}.cfg`; 105 partitions, 48 link faults in all;
+  `TestAntithesis` PASS in 405 s).
+- **Live checker: all 60 ACCEPTED** (the collector checks each report as it arrives); **porcupine: all 60 passed**
+  (`INDEX.tsv`: 0 runs not `ok`, 0 duplicates or stale reports).
+- **TLC: 60/60 ACCEPTED**, each at the stream's full length (the event counts agree with `INDEX.tsv` on all 60).
+- The streams hold 309 TimeoutNow receives; every one is, per node, the event just before its own reply (309 replies; checked on the VM over all 60 streams), as (b2) emits them.
+- For comparison, H2's rerun after C1/C2 (the program before S/S2): 60 runs, 1,222,076 events, all passed, TLC 60/60.
+
+**Antithesis's own tracer** (`antithesis-fm/server/wrap.go` of `antithesishq/hashicorp-raft-formalized` @ `abcc6e40`, the
+copy H0 used: `/shared/tmp/i68/hrf/antithesis-fm/server/wrap.go`, `RaftBinding.tla`'s sha256 matching our vendored
+`third_party/hashicorp-raft-formalized/`). By reading; nothing run, nothing filed upstream.
+- **(i) Race S: yes, in shape, at two report points other than ours.** W's `syncRole` (wrap.go 174-179) reads
+  `r.State()` outside `roleMu` and reports through `reportRole` (162-169) with no `flushReply` (C2's shape as well). Its
+  callers: the store wrappers (267-268, 276-277, 297-298, 305-306) flush first and run on raft's main goroutine, so they
+  are safe (§12.0.S's table); but **`attach`** (199: the server's goroutine, `main.go` 192, after `t.raft.Store(r)` at
+  198 has released `deliver`'s `await`) reports the role with no flush, and **`tracedSink.Close`** (370-371: for a
+  snapshot raft takes itself, on raft's snapshot goroutine, 362-364) is flush-then-read off main, which §12.0.S shows does
+  not close S (main answers a TimeoutNow as a candidate and stores `Follower` between the flush and the read; the reply
+  is then reported after `role follower`). W's outgoing RPC wrappers (454-476, 582-622) and `tracedFSM.Apply` (391-401)
+  report no role at all, so the run of §12.0.S (a vote goroutine's `beforeSend`) does not exist in W: our `syncRole`
+  there came with our C1/C2 fix. With snapshots on (W's default; our H4), the `Close` window is the one their runs can
+  hit; `attach`'s is once per boot and narrow.
+- **(ii) Race S2: yes, exactly ours.** W's `deliver` (426-452) reports `rpc.recv timeoutnow` (436-439, commented "the
+  change of role it causes is reported before its reply") before `tt.consumer <- handed` (447), so raft's own candidacy
+  between the two is credited to the TimeoutNow by `RaftBinding.tla`'s `Role` (`n ∈ tn`), byte-identical to ours; the run
+  of §12.3.A applies to W unchanged. (W also reports `rpc.recv snapshot` there, 440-442: H4's question, not checked here.)
+- Recorded here only (their harness, not the verified code: no `issues/`/`nonissues/` entry, nothing upstream).
+
+**What the regenerated translation breaks** (the lead adapts after the other helpers merge; no Lean touched here).
+Bodies changed in `Dsverify/Code/.../antithesis/tracer.lean`: `Tracer.syncRole.impl` (the flush inside the lock),
+`Tracer.reportReply.impl` (the TimeoutNow case: two emits), `tracedTransport.deliverOne.impl` (no TimeoutNow case); every
+other change in the file is a docstring's line number. A VM build of `TopLevelRobustness` with the specs unchanged fails in exactly three modules (Lake's list): **`tracer/Tracer__syncRole`**, **`tracer/Tracer__reportReply`**, **`tracer/tracedTransport__deliverOne`** (each `wp_proof` steps through its
+changed body); every other module that built is unaffected, and the linking modules above them (`antithesis/Link`, ..., `TopLevelRobustness`) wait on them. What the
+adaptation needs beyond those three bodies: `Tracer.syncRole.spec` must cover the flush (it calls `flushReply` under
+`roleMu`: `flushReply.spec` becomes its callee, its precondition the flush's, the step S's order: `syncStep` gains the
+flush, as §12.0.S proposed), which reaches its five callers' proofs (`Tracer.beforeSend`, `Tracer.Attach`,
+`Tracer.beforeWrite`, `tracedFSM.Apply`, `tracedTransport.deliverOne`) and `Link`; the TimeoutNow reply's obligation
+(`reportReply`'s case, `RxDefs`' `tnRxLaw`/`tnReplyObl`) reports two events, `accOk_recvTimeoutNow` then
+`accOk_replyTimeoutNow` (both proved), and `deliverOne`'s TimeoutNow branch loses its report (§12.5, "What each changes":
+Lean ~0.1-0.2k for S2; S's part with `syncStep`).

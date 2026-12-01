@@ -935,9 +935,13 @@ theorem winRes_fill (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pen
 theorem syncStep_mono (tc : TracerCtx GF) (P Q : IProp GF) : syncStep tc P ∗ (P -∗ Q) ⊢ syncStep tc Q := by
   unfold syncStep
   iintro ⟨Hs, Hw⟩ %old Hro Hr Hreg %st Hst
-  imod Hs $$ %old Hro Hr Hreg %st Hst with ⟨H1, H2, H3⟩
+  imod Hs $$ %old Hro Hr Hreg %st Hst with ⟨H1, H2, %P', Hf, H3⟩
   imodintro
   iframe H1 H2
+  iexists P'
+  iframe Hf
+  iintro HP
+  ihave H3 := H3 $$ HP
   unfold roleStep1
   isplit
   · iintro %h
