@@ -1,0 +1,26 @@
+diff --git a/antithesis-fm/server/wrap.go b/antithesis-fm/server/wrap.go
+index f889ab2..0ee59b9 100644
+--- a/antithesis-fm/server/wrap.go
++++ b/antithesis-fm/server/wrap.go
+@@ -123,6 +123,10 @@ func (t *tracer) reportReply(rpc raft.RPC, resp raft.RPCResponse) {
+ 		}
+ 	case *raft.TimeoutNowRequest:
+ 		if _, ok := resp.Response.(*raft.TimeoutNowResponse); ok && resp.Error == nil {
++			// Reported here, with its reply, not when the transport hands it
++			// to raft: raft may change role on its own before it takes the
++			// request, and the model would credit that change to the request.
++			t.sink.Emit("rpc.recv", "kind", "timeoutnow", "src", string(req.ID), "req", map[string]any{})
+ 			t.sink.Emit("rpc.reply", "kind", "timeoutnow", "src", string(req.ID), "req", map[string]any{})
+ 		}
+ 	case *raft.InstallSnapshotRequest:
+@@ -433,10 +437,6 @@ func (tt *tracedTransport) deliver() {
+ 		case *raft.AppendEntriesRequest:
+ 			// The checker must know that the request is being handled.
+ 			tt.t.sink.Emit("rpc.recv", "kind", "append", "src", string(req.ID), "req", appendReq(req))
+-		case *raft.TimeoutNowRequest:
+-			// And this one: the change of role it causes is reported
+-			// before its reply.
+-			tt.t.sink.Emit("rpc.recv", "kind", "timeoutnow", "src", string(req.ID), "req", map[string]any{})
+ 		case *raft.InstallSnapshotRequest:
+ 			// And this one: the snapshot is stored before its reply.
+ 			tt.t.sink.Emit("rpc.recv", "kind", "snapshot", "src", string(req.ID), "req", snapReq(req))

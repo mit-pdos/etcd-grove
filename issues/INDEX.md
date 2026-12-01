@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (84)
+## Not reported (85)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -48,6 +48,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [raft: TLA+ trace validation rejects a correct run where a follower installs a snapshot](raft-tla-snapshot-committed-follower.md) | yes | etcd-io/raft#381 pr open |
 | [raft: TLA+ trace validation rejects a correct run where a new member receives a snapshot](raft-tla-snapshot-response-subtype.md) | yes | etcd-io/raft#381 pr open |
 | [raft: TLA+ trace validation rejects a correct run in which a follower that knows its leader refuses a vote](raft-tla-vote-refused-known-leader.md) | yes | etcd-io/raft#381 pr open |
+| [antithesis-fm: a TimeoutNow reported as received before raft takes it makes a correct leadership transfer fail the trace check](antithesis-hraft-timeoutnow-recv-before-handoff.md) | no |  |
 | [bbolt: `Cursor.Last` never returns after deleting every key of a bucket in the same transaction](bbolt-cursor-last-empty-leaves-hang.md) | no | etcd-io/bbolt#734 pr merged; boltdb/bolt#450 issue closed |
 | [bbolt: `Cursor.Prev` returns nil in the middle of a bucket after deletes in the same transaction](bbolt-cursor-prev-empty-leaf.md) | no | etcd-io/bbolt#734 pr merged; boltdb/bolt#450 issue closed |
 | [bbolt: `Get` panics on values committed together whose sizes add up to more than 2 GiB](bbolt-large-values-leaf-unreadable.md) | no | etcd-io/bbolt#931 issue closed; etcd-io/bbolt#182 issue closed |
