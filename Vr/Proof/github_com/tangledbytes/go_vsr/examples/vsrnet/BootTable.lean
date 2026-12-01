@@ -71,11 +71,19 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `vsrnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
-  e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
+  e_models_lab_jsoncodec : G pkg_id.models_lab.jsoncodec = isPkgInit (PROP := IProp GF) pkg_id.models_lab.jsoncodec
+  e_sync_atomic : G pkg_id.sync.atomic = isPkgInit (PROP := IProp GF) pkg_id.sync.atomic
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
+  e_internal_sync : G pkg_id.internal.sync = isPkgInit (PROP := IProp GF) pkg_id.internal.sync
+  e_internal_race : G pkg_id.internal.race = isPkgInit (PROP := IProp GF) pkg_id.internal.race
+  e_internal_synctest : G pkg_id.internal.synctest = isPkgInit (PROP := IProp GF) pkg_id.internal.synctest
+  e_sync : G pkg_id.sync = isPkgInit (PROP := IProp GF) pkg_id.sync
+  e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
   e_internal_reflectcore : G pkg_id.internal.reflectcore = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectcore
   e_internal_reflectlite : G pkg_id.internal.reflectlite = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectlite
   e_errors : G pkg_id.errors = isPkgInit (PROP := IProp GF) pkg_id.errors
+  e_io : G pkg_id.io = isPkgInit (PROP := IProp GF) pkg_id.io
+  e_encoding_json : G pkg_id.encoding.json = isPkgInit (PROP := IProp GF) pkg_id.encoding.json
   e_internal_bytealg : G pkg_id.internal.bytealg = isPkgInit (PROP := IProp GF) pkg_id.internal.bytealg
   e_internal_stringslite : G pkg_id.internal.stringslite = isPkgInit (PROP := IProp GF) pkg_id.internal.stringslite
   e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
@@ -83,12 +91,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_internal_strconv : G pkg_id.internal.strconv = isPkgInit (PROP := IProp GF) pkg_id.internal.strconv
   e_unicode_utf8 : G pkg_id.unicode.utf8 = isPkgInit (PROP := IProp GF) pkg_id.unicode.utf8
   e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
-  e_sync_atomic : G pkg_id.sync.atomic = isPkgInit (PROP := IProp GF) pkg_id.sync.atomic
-  e_internal_sync : G pkg_id.internal.sync = isPkgInit (PROP := IProp GF) pkg_id.internal.sync
-  e_internal_race : G pkg_id.internal.race = isPkgInit (PROP := IProp GF) pkg_id.internal.race
-  e_internal_synctest : G pkg_id.internal.synctest = isPkgInit (PROP := IProp GF) pkg_id.internal.synctest
-  e_sync : G pkg_id.sync = isPkgInit (PROP := IProp GF) pkg_id.sync
-  e_io : G pkg_id.io = isPkgInit (PROP := IProp GF) pkg_id.io
   e_iter : G pkg_id.iter = isPkgInit (PROP := IProp GF) pkg_id.iter
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
@@ -104,8 +106,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_os : G pkg_id.os = isPkgInit (PROP := IProp GF) pkg_id.os
   e_net : G pkg_id.net = isPkgInit (PROP := IProp GF) pkg_id.net
   e_github_com_tangledbytes_go_vsr_pkg_ipv4port : G pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port
-  e_models_lab_jsoncodec : G pkg_id.models_lab.jsoncodec = isPkgInit (PROP := IProp GF) pkg_id.models_lab.jsoncodec
-  e_encoding_json : G pkg_id.encoding.json = isPkgInit (PROP := IProp GF) pkg_id.encoding.json
   e_github_com_tangledbytes_go_vsr_pkg_log : G pkg_id.github_com.tangledbytes.go_vsr.pkg.log = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.log
   e_github_com_tangledbytes_go_vsr_pkg_events : G pkg_id.github_com.tangledbytes.go_vsr.pkg.events = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.events
   e_strings : G pkg_id.strings = isPkgInit (PROP := IProp GF) pkg_id.strings
@@ -130,13 +130,37 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_tangledbytes_go_vsr_pkg_replica : G pkg_id.github_com.tangledbytes.go_vsr.pkg.replica = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica
   e_github_com_tangledbytes_go_vsr_examples_vsrnet : G pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
-theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.abi G :=
-  And.intro h.e_internal_abi True.intro
+theorem wf_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.models_lab.jsoncodec G :=
+  And.intro h.e_models_lab_jsoncodec True.intro
+
+theorem wf_sync_atomic {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.sync.atomic G :=
+  And.intro h.e_sync_atomic True.intro
 
 theorem wf_internal_gomodel {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.gomodel G :=
   And.intro h.e_internal_gomodel True.intro
+
+theorem wf_internal_sync {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.sync G :=
+  And.intro h.e_internal_sync ⟨wf_sync_atomic h, wf_internal_gomodel h, True.intro⟩
+
+theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.race G :=
+  And.intro h.e_internal_race True.intro
+
+theorem wf_internal_synctest {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.synctest G :=
+  And.intro h.e_internal_synctest True.intro
+
+theorem wf_sync {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.sync G :=
+  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_sync h, wf_internal_gomodel h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
+
+theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.abi G :=
+  And.intro h.e_internal_abi True.intro
 
 theorem wf_internal_reflectcore {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.reflectcore G :=
@@ -149,6 +173,14 @@ theorem wf_internal_reflectlite {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_errors {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.errors G :=
   And.intro h.e_errors ⟨wf_internal_reflectlite h, True.intro⟩
+
+theorem wf_io {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.io G :=
+  And.intro h.e_io ⟨wf_errors h, wf_sync h, True.intro⟩
+
+theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.encoding.json G :=
+  And.intro h.e_encoding_json ⟨wf_sync h, wf_io h, True.intro⟩
 
 theorem wf_internal_bytealg {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.bytealg G :=
@@ -177,30 +209,6 @@ theorem wf_unicode_utf8 {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_strconv {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.strconv G :=
   And.intro h.e_strconv ⟨wf_errors h, wf_internal_strconv h, wf_internal_stringslite h, wf_unicode_utf8 h, True.intro⟩
-
-theorem wf_sync_atomic {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.sync.atomic G :=
-  And.intro h.e_sync_atomic True.intro
-
-theorem wf_internal_sync {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.sync G :=
-  And.intro h.e_internal_sync ⟨wf_sync_atomic h, wf_internal_gomodel h, True.intro⟩
-
-theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.race G :=
-  And.intro h.e_internal_race True.intro
-
-theorem wf_internal_synctest {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.synctest G :=
-  And.intro h.e_internal_synctest True.intro
-
-theorem wf_sync {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.sync G :=
-  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_sync h, wf_internal_gomodel h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
-
-theorem wf_io {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.io G :=
-  And.intro h.e_io ⟨wf_errors h, wf_sync h, True.intro⟩
 
 theorem wf_iter {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.iter G :=
@@ -261,14 +269,6 @@ theorem wf_net {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_github_com_tangledbytes_go_vsr_pkg_ipv4port {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port G :=
   And.intro h.e_github_com_tangledbytes_go_vsr_pkg_ipv4port ⟨wf_errors h, wf_fmt h, wf_net h, True.intro⟩
-
-theorem wf_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.models_lab.jsoncodec G :=
-  And.intro h.e_models_lab_jsoncodec True.intro
-
-theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.encoding.json G :=
-  And.intro h.e_encoding_json ⟨wf_sync h, wf_io h, True.intro⟩
 
 theorem wf_github_com_tangledbytes_go_vsr_pkg_log {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.pkg.log G :=
@@ -360,17 +360,47 @@ theorem wf_github_com_tangledbytes_go_vsr_pkg_replica {G : GoString → IProp GF
 
 theorem wf_github_com_tangledbytes_go_vsr_examples_vsrnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet G :=
-  And.intro h.e_github_com_tangledbytes_go_vsr_examples_vsrnet ⟨wf_github_com_tangledbytes_go_vsr_pkg_ipv4port h, wf_models_lab_jsoncodec h, wf_encoding_json h, wf_github_com_tangledbytes_go_vsr_pkg_events h, wf_github_com_tangledbytes_go_vsr_pkg_log h, wf_io h, wf_log_slog h, wf_math_rand h, wf_net h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_tangledbytes_go_vsr_examples_vsrkv h, wf_github_com_tangledbytes_go_vsr_examples_vsrwire h, wf_github_com_tangledbytes_go_vsr_pkg_client h, wf_github_com_tangledbytes_go_vsr_pkg_network h, wf_github_com_tangledbytes_go_vsr_pkg_replica h, wf_github_com_tangledbytes_go_vsr_pkg_time h, True.intro⟩
+  And.intro h.e_github_com_tangledbytes_go_vsr_examples_vsrnet ⟨wf_models_lab_jsoncodec h, wf_encoding_json h, wf_github_com_tangledbytes_go_vsr_pkg_events h, wf_github_com_tangledbytes_go_vsr_pkg_log h, wf_io h, wf_log_slog h, wf_math_rand h, wf_net h, wf_sort h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_tangledbytes_go_vsr_examples_vsrkv h, wf_github_com_tangledbytes_go_vsr_examples_vsrwire h, wf_github_com_tangledbytes_go_vsr_pkg_client h, wf_github_com_tangledbytes_go_vsr_pkg_ipv4port h, wf_github_com_tangledbytes_go_vsr_pkg_network h, wf_github_com_tangledbytes_go_vsr_pkg_replica h, wf_github_com_tangledbytes_go_vsr_pkg_time h, True.intro⟩
 
-theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.abi ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_abi) True.intro
+theorem wfO_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.models_lab.jsoncodec (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.models_lab.jsoncodec ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_models_lab_jsoncodec) True.intro
+
+theorem wfO_sync_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync.atomic (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync.atomic ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_sync_atomic) True.intro
 
 theorem wfO_internal_gomodel {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.gomodel (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.gomodel ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_gomodel) True.intro
+
+theorem wfO_internal_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.sync (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.sync ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_gomodel h S hS, True.intro⟩
+
+theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_race) True.intro
+
+theorem wfO_internal_synctest {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.synctest (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.synctest ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_synctest) True.intro
+
+theorem wfO_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_sync h S hS, wfO_internal_gomodel h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
+
+theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.abi ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_abi) True.intro
 
 theorem wfO_internal_reflectcore {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.reflectcore (gOff S G) :=
@@ -386,6 +416,11 @@ theorem wfO_errors {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.errors (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.errors ∉ ownedPkgs) (hS _ hm))).trans
     h.e_errors) ⟨wfO_internal_reflectlite h S hS, True.intro⟩
+
+theorem wfO_io {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.io (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.io ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_io) ⟨wfO_errors h S hS, wfO_sync h S hS, True.intro⟩
 
 theorem wfO_internal_bytealg {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.bytealg (gOff S G) :=
@@ -421,36 +456,6 @@ theorem wfO_strconv {G : GoString → IProp GF} (h : BootG G) (S : List GoString
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strconv (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.strconv ∉ ownedPkgs) (hS _ hm))).trans
     h.e_strconv) ⟨wfO_errors h S hS, wfO_internal_strconv h S hS, wfO_internal_stringslite h S hS, wfO_unicode_utf8 h S hS, True.intro⟩
-
-theorem wfO_sync_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync.atomic (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync.atomic ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sync_atomic) True.intro
-
-theorem wfO_internal_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.sync (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.sync ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_gomodel h S hS, True.intro⟩
-
-theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_race) True.intro
-
-theorem wfO_internal_synctest {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.synctest (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.synctest ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_synctest) True.intro
-
-theorem wfO_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_sync h S hS, wfO_internal_gomodel h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
-
-theorem wfO_io {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.io (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.io ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_io) ⟨wfO_errors h S hS, wfO_sync h S hS, True.intro⟩
 
 theorem wfO_iter {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.iter (gOff S G) :=
@@ -526,11 +531,6 @@ theorem wfO_github_com_tangledbytes_go_vsr_pkg_ipv4port {G : GoString → IProp 
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∉ ownedPkgs) (hS _ hm))).trans
     h.e_github_com_tangledbytes_go_vsr_pkg_ipv4port) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_net h S hS, True.intro⟩
-
-theorem wfO_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.models_lab.jsoncodec (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.models_lab.jsoncodec ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_models_lab_jsoncodec) True.intro
 
 theorem wfO_strings {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strings (gOff S G) :=

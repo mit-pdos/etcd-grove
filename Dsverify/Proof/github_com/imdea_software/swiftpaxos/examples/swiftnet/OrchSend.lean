@@ -90,7 +90,7 @@ theorem sendConf.wp_proof (D : SwNetDeps (hG := hG)) : sendConf.spec (hG := hG) 
       try wp_auto
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
         show (W64 1 - W64 0 : w64) = W64 1 from rfl]
-      wp_apply rabia.examples.rabianet.wp_connReadFull D.read D.readFullLt t cid false a la ra ed
+      wp_apply net.wp_connReadFull D.read D.readFullLt t cid false a la ra ed
           Q [] _ _ $$ [$Hio $Hca $Hed $HRL $Hsl]
         as %n %err ⟨%data, %Hd, Hsl, Hrecv⟩
       obtain ⟨-, hdl, herr⟩ := Hd

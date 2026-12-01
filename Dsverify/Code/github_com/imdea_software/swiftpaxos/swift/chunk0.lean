@@ -7,7 +7,7 @@ public import Dsverify.Code.github_com.imdea_software.swiftpaxos.replica
 public import Dsverify.Code.github_com.imdea_software.swiftpaxos.replica.defs
 public import Dsverify.Code.github_com.imdea_software.swiftpaxos.state
 public import Code.bufio
-public import Dsverify.Code.encoding.gob
+public import Code.encoding.gob
 public import Perennial.Code.fmt
 public import Perennial.Code.io
 public import Perennial.Code.sync

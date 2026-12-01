@@ -9,14 +9,15 @@ Branch `vr-plain/2026-12-01`, off `origin/lean` `dafd6c14e8`.
 Lean's three axioms (`etc/tcb-collections/vr.txt`: no axiom, no `sorry`). The old `vr_remote_robust`, its 13
 `cmd` packages, `Mains.lean`, `BootCmdsLinked.lean` and kitgen's vr files are gone; `etc/dsv/vr.py` is gone
 (kitgen sees eight kits). The user's decisions on §7's questions: `MaxClients = 2 ^ 13` (Q1); `InOrder`'s
-order check kept, the nonissue kept (Q2); no corollary at the old deployment (Q3); names `vr_robust`,
+order check kept, the nonissue kept (Q2; superseded the same day: `InOrder` dropped by fixing `Less`,
+"Conventions to revisit", the member order); no corollary at the old deployment (Q3); names `vr_robust`,
 `vr_dist`, project `vr`, collection `vr.txt`, vr's Lean in a part of its own, `Vr/` (Q4); all three client
 addresses kept (Q5); every server a replica, `N` the number of servers (Q6); no `go.BasicIntoValInj` binder
 (an instance of `go.Semantics`). What differs from the plan below:
 
 * **`AddrOk` implies go-vsr's parse** (the user's, 2026-12-01: the driver's design is not changed to ease
-  the proof, `WellFormed` as permissive as it can be): `WellFormed` is milestone 2's (`InOrder`, no
-  parse-back check, the reads `d.Clients[c].VSR` and the like, not through local variables), and
+  the proof, `WellFormed` as permissive as it can be): `WellFormed` is milestone 2's (`InOrder` then,
+  dropped since; no parse-back check, the reads `d.Clients[c].VSR` and the like, not through local variables), and
   `Proof/ipv4port/AddrOk.lean` proves that on every `AddrOk` address `FromHostPort` succeeds and `String()`
   gives the address back (`ipv4port.fhp_of_addrOk`, `parsesBack_of_addrOk`; `VsrWire.addrs_back` from
   `WF.ok`). A check briefly added for it (`VsrOk`, `parsesBack`) was reverted.
@@ -457,12 +458,22 @@ merges into `lean`; kept current):
   `main_gen`, `hyp_inits`, `init_class_hyps`, `special`, ...), passed its root (no global swap); a
   later example adds an entry. `Dsverify/`'s kits go through the same functions, each kit file turned
   into a `Part` by `kit_part`.
-- **The member order is a deployment check.** `vsrnet.WellFormed`'s `InOrder` refuses servers that
-  `ipv4port.Less` does not order pairwise in the list's order (distinct IPs in one /16, servers not
-  listed sorted), so that `sort.Sort`'s spec (a strict weak order) applies and replica `i`'s ID is its
-  position in the sorted members. Dropping it needs every machine's sort to agree (the ghost replica
-  identity `repOwn γ r` is keyed by go-vsr's ID): a determinism spec of `sort.Sort` for any `Less`, a
-  Perennial change; a later item (the user's, 2026-12-01).
+- **The member order is no longer a deployment check** (branch `vr-less/2026-12-01`; was `InOrder`).
+  go-vsr's `ipv4port.Less` compared only the first two bytes of different IPs, which is not a strict
+  weak order (`issues/go-vsr-ipv4port-less-16bit.md`: shown on upstream, the sorted members depend on
+  their input order). Our copy compares all four bytes, then the port (system code changed because it
+  is buggy, the user's rule): a strict total order on distinct addresses (`Model.lean`'s
+  `lessP_iff`, `Proof/ipv4port/Rank.lean`'s `lessAddr_total`). `WellFormed` checks only the sizes and
+  that every address is valid and distinct. The driver no longer passes server `i` the ID `i`: it
+  computes go-vsr's ID contract, its address's position among the members sorted by go-vsr's own
+  `sort.Sort(ipv4port.ByLess)` (`replicaID`, its only other change). The proof: `ByLess` sorts by
+  `rank` (the number of members below, in `Less`), a strict weak order on every value
+  (`ByLess.swo`, unchanged); on the members `Less` is the order of their ranks (`lessAddr_rank`), and
+  `sort.Sort`'s spec (a sorted permutation, Perennial's, unchanged) leaves the one sorted list, the
+  member at `j` of rank `j` (`rank_sorted`), so `replicaID(d, i)` returns `VsrWire.rid i`, the rank of
+  server `i`'s address, which every machine computes alike; the boot gives server `i`
+  `repOwn γ (rid i)` (`srvShare`), a permutation of the ghost layer's replicas (`rid_perm`). No
+  determinism spec of `sort.Sort` for an arbitrary `Less` was needed, and no Perennial change.
 - **`MaxClients` is the proof's bound** (`2 ^ 13`, the message-line bound), where hraft's bounds are
   the code's.
 - **Common homes, moved for vr only** (the user's, 2026-12-01: `Vr/` holds no copy of `Dsverify/`):

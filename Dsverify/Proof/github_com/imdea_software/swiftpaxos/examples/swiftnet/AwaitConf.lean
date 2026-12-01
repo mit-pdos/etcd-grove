@@ -108,7 +108,7 @@ theorem awaitConf.wp_proof (D : SwNetDeps (hG := hG)) : awaitConf.spec (hG := hG
       try wp_auto
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
         show (W64 9 - W64 0 : w64) = W64 9 from rfl]
-      wp_apply rabia.examples.rabianet.wp_connReadFull D.read D.readFullLt tc cid true a la ra ed
+      wp_apply net.wp_connReadFull D.read D.readFullLt tc cid true a la ra ed
           P [] _ _ $$ [$Hio $Hca $Hed $HRL $Hsl]
         as %n %err ⟨%data, %Hd, Hsl, Hrecv⟩
       obtain ⟨-, hdl, herr⟩ := Hd

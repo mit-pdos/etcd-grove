@@ -11,7 +11,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.state.KeyCompa
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.state.NIL
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.state.InitState
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.state.Command__Execute
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.treemap.Results
+public import Proof.github_com.emirpasic.gods.maps.treemap.Results
 
 @[expose] public section
 
