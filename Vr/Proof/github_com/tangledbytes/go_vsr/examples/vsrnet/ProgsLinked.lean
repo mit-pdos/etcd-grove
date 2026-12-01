@@ -39,6 +39,28 @@ namespace vr_dist
 section machines
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
+open github_com.tangledbytes.go_vsr.examples in
+/-- The orchestrator's program (`machines`' first). -/
+abbrev orchProg (d : Deployment) : Expr :=
+  vsrnet.initialize' #() ;; (@! vsrnet.Orch) (deploymentLit d)
+
+open github_com.tangledbytes.go_vsr.examples in
+/-- Client `c`'s program (`machines`'). -/
+abbrev clientProg (d : Deployment) (c : Nat) : Expr :=
+  vsrnet.initialize' #() ;; (@! vsrnet.Client) (deploymentLit d) #(W64 c)
+
+open github_com.tangledbytes.go_vsr.examples in
+/-- Server `i`'s program (`machines`'). -/
+abbrev serverProg (d : Deployment) (i : Nat) : Expr :=
+  vsrnet.initialize' #() ;; (@! vsrnet.Server) (deploymentLit d) #(W64 i)
+
+/-- `machines` in terms of the three programs (the definitions agree by `rfl`). -/
+theorem machines_eq (d : Deployment) (σ : Nat → state) :
+    machines d σ = (orchProg d, σ 0) ::
+      ((List.range d.clients.length).map (fun c => (clientProg d c, σ (1 + c))) ++
+       (List.range d.servers.length).map (fun i => (serverProg d i, σ (1 + d.clients.length + i)))) :=
+  rfl
+
 theorem getElem?_map_range {α : Type _} (n i : Nat) (f : Nat → α) (a : α)
     (h : ((List.range n).map f)[i]? = some a) : i < n ∧ a = f i := by
   rw [List.getElem?_map] at h
@@ -55,7 +77,7 @@ theorem machines_getElem? (d : Deployment) (σ : Nat → state) (i : Nat) (m : E
     (∃ c, c < d.clients.length ∧ i = 1 + c ∧ m = (clientProg d c, σ (1 + c))) ∨
     (∃ k, k < d.servers.length ∧ i = 1 + d.clients.length + k ∧
       m = (serverProg d k, σ (1 + d.clients.length + k))) := by
-  unfold machines at h
+  rw [machines_eq] at h
   cases i with
   | zero =>
     left
@@ -113,7 +135,7 @@ theorem vrPs_split [ρ : RemoteGS] [GoSemanticsFunctions] (γ : Names) (γp : Pe
       ([∗list] s ∈ List.range VsrWire.Cfg.cfgD.servers.length, srvShare (G := G) γ s) ⊢
       [∗list] i ↦ _m ∈ vr_dist.machines VsrWire.Cfg.cfgD σ, vrPs (G := G) γ γp VsrWire.Cfg.cfgD.clients.length i := by
   iintro ⟨Ho, Hcs, Hss⟩
-  unfold vr_dist.machines
+  rw [vr_dist.machines_eq]
   iapply BigSepL.bigSepL_cons.2
   isplitl [Ho]
   · simp only [vrPs, ↓reduceIte]; iexact Ho

@@ -62,8 +62,8 @@ with its bodies); the axioms the proof rests on are listed in `etc/tcb-collectio
 
 This file holds everything the theorem is stated in beyond the translated Go and the framework, in
 reading order: the deployment (`vr_dist.Deployment`, Go's `vsrnet.Deployment` field by field), the
-deployment as a Go value (`deploymentLit`), the three programs (`orchProg`, `clientProg`,
-`serverProg`), the machines (`machines`), and the statement (`vr_robust.spec`).
+deployment as a Go value (`deploymentLit`), the machines and their programs (`machines`), and the
+statement (`vr_robust.spec`).
 -/
 module
 
@@ -136,35 +136,22 @@ def deploymentLit (d : Deployment) : Expr :=
 variable [GoSemanticsFunctions]
 
 open github_com.tangledbytes.go_vsr.examples in
-/-- **The orchestrator's machine's program**: `vsrnet`'s initialization, then `vsrnet.Orch(d)`
-(`WellFormed(d)`, then: the configuration chosen and sent, `remote.Check` of the clients'
-operations). -/
-def orchProg (d : Deployment) : Expr :=
-  vsrnet.initialize' #() ;;
-  App (Val (@! vsrnet.Orch)) (deploymentLit d)
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`, each
+running `vsrnet`'s initialization, then its entry point on the deployment as a Go value:
 
-open github_com.tangledbytes.go_vsr.examples in
-/-- **Client `c`'s machine's program**: `vsrnet`'s initialization, then `vsrnet.Client(d, c)`
-(`WellFormed(d)` and `c < len(d.Clients)`, then its go-vsr client and `remote.ServeClient` at its
-serve address). -/
-def clientProg (d : Deployment) (c : Nat) : Expr :=
-  vsrnet.initialize' #() ;;
-  App (App (Val (@! vsrnet.Client)) (deploymentLit d)) (Val #(W64 c))
-
-open github_com.tangledbytes.go_vsr.examples in
-/-- **Server `i`'s machine's program**: `vsrnet`'s initialization, then `vsrnet.Server(d, i)`
-(`WellFormed(d)` and `i < len(d.Servers)`, then go-vsr replica `i`). -/
-def serverProg (d : Deployment) (i : Nat) : Expr :=
-  vsrnet.initialize' #() ;;
-  App (App (Val (@! vsrnet.Server)) (deploymentLit d)) (Val #(W64 i))
-
-/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`: the
-orchestrator (`σ 0`), client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`), server `i`'s
-machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`). -/
+* the orchestrator (`σ 0`): `vsrnet.Orch(d)` (`WellFormed(d)`, then: the configuration chosen and
+  sent, `remote.Check` of the clients' operations);
+* client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`): `vsrnet.Client(d, c)` (`WellFormed(d)`
+  and `c < len(d.Clients)`, then its go-vsr client and `remote.ServeClient` at its serve address);
+* server `i`'s machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`): `vsrnet.Server(d, i)`
+  (`WellFormed(d)` and `i < len(d.Servers)`, then go-vsr replica `i`). -/
 def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
-  (orchProg d, σ 0) ::
-    ((List.range d.clients.length).map (fun c => (clientProg d c, σ (1 + c))) ++
-     (List.range d.servers.length).map (fun i => (serverProg d i, σ (1 + d.clients.length + i))))
+  (vsrnet.initialize' #() ;; (@! vsrnet.Orch) (deploymentLit d), σ 0) ::
+    ((List.range d.clients.length).map (fun (c : Nat) =>
+      (vsrnet.initialize' #() ;; (@! vsrnet.Client) (deploymentLit d) #(W64 c), σ (1 + c))) ++
+     (List.range d.servers.length).map (fun (i : Nat) =>
+      (vsrnet.initialize' #() ;; (@! vsrnet.Server) (deploymentLit d) #(W64 i),
+        σ (1 + d.clients.length + i))))
 
 end programs
 
