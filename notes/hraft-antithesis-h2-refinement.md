@@ -5591,3 +5591,14 @@ flush, as §12.0.S proposed), which reaches its five callers' proofs (`Tracer.be
 (`reportReply`'s case, `RxDefs`' `tnRxLaw`/`tnReplyObl`) reports two events, `accOk_recvTimeoutNow` then
 `accOk_replyTimeoutNow` (both proved), and `deliverOne`'s TimeoutNow branch loses its report (§12.5, "What each changes":
 Lean ~0.1-0.2k for S2; S's part with `syncStep`).
+
+## 13. Done: `hraft_antithesis_robust_nocrash` proved (lead zeldovich-proving-3 (h2b), 2026-12-01)
+
+`theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec`
+(`Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness.lean`) has no hypothesis: `antOpenLaws` is
+gone (helper ib), every law it bundled is proved (§11-§12.8). The statement file is unchanged since Upamanyu's approval.
+Axioms: `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`; collection
+`etc/tcb-collections/hraft-antithesis-nocrash.txt` (1 axiom, 0 sorries, 1 opaque), a subset of `dsv-hraft.txt`'s.
+The program changed once since the approval, with Upamanyu's approval (#68 7304636748): the tracer races S and S2 (§0, §12.7).
+H4 items stay as in `notes/hraft-antithesis-plan.md` ("H4: required work deferred from H2b"), plus P5-G4 (§12.6.1:
+`installSnapshot` at the candidate's own term must close the pre-election epoch once snapshots return).
