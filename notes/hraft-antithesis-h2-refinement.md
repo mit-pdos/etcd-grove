@@ -3330,3 +3330,78 @@ o` (new `AntNames` name), `chan` an exclusive pending element of a per-server do
 `spscRecvName`, minted at `rxSet` (fresh by the kept `chanUsed`s), `respLaw` (opening `antInv` through `chan`) turning it into
 a persistent record `(m, ok, rt, im)` and parking `pw½ none` named through `γ.tie`, its wand taking the producer's token,
 `done` the record), (b), (e), (f).
+
+## 10. Handoff (lead i68-h2b → zeldovich-proving-3, 2026-11-30)
+
+Goal: `theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec` (statement approved by Upamanyu,
+text frozen: `Dsverify/Spec/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness.lean`). Proved today:
+`hraft_antithesis_robust_nocrash_of' (HO : antOpenLaws)` in `Dsverify/Proof/.../antithesis/TopLevelRobustness.lean`
+(axioms: propext, Classical.choice, Quot.sound, net.http.wp_initialize'). The landed theorem must close `antOpenLaws`
+completely, with no hypothesis or premise (coordinator). Then add the TCB collection
+`etc/tcb-collections/hraft-antithesis-nocrash.txt` (axioms ⊆ dsv-hraft's).
+
+## Branch heads
+- Lead: `hraft-antithesis-h2b/2026-11-30` @ e70ee3bc4a (pushed; full gates passed there: TCB 355/0/86, 73 collections).
+  Worktree /shared/etcd-grove-wt/hraft-antithesis-h2. Landing points 1-24 landed; 25 (48681d34f5) queued.
+- Helper `hraft-antithesis-h2b-fg/2026-11-30` @ 845cd75f5c (pushed; NOT gated, only `Tracer__flushReply` built):
+  ff's fix (flushArg's sent case keeps `cellR (some γi)` until the producer token is back: `flushSent`,
+  `flushSent_recv`, 49554ffc40) + notes. Merge it first, then run the full hraft + antithesis build.
+  Worktree /shared/etcd-grove-wt/hraft-antithesis-h2b-fg; state /shared/tmp/i68h2/fg/PROGRESS.md.
+No other live helper branches.
+
+## What remains in `antOpenLaws` (`antithesis/SrvLawsLinked.lean`, `AntOpenAt`)
+1. `rx` (rxLaws) — the reply freeze. Raft side DONE (C1 spsc RespChan; C2' image + respFreshImg lent to respLaw;
+   C3'' respLaw parks `pw½ none`, wand after send; option (a): `done`/`ChanAnn.resp` name the channel; Q1 `tie`;
+   fz: image law takes the pending-write record; fy: `pwW` quarters + `ImgHooks.wb`, `LastVoteCand` sets
+   `pw := some (.vote …)`; interleaving table in §8 "Helper fy", all rows closed). Client side DONE so far:
+   `cellR : Option SpscNames → IProp`, `rxSet`, `dlTok`, `flushArg` (+fe's `cellR none` lend, +ff's fix on fg's
+   branch), deposit slot `depSlot`/`antWb` in `lkC` + image law's receipt case (fc), `chanUsed` freshness (fe), tie
+   name in `AntNames` (fd). LEFT, in order (plans: /shared/tmp/i68h2/{fe,ff,fg,fc}/PROGRESS.md, §8 "Helper fe"):
+   - the full tracer-interface audit table (asked by the coordinator after 3 successive gaps; not started): every
+     tracer law/wand × channel state (pending/answered/sent/ended) × cell state, incl. repeated/out-of-order/stale calls;
+   - (d) per-channel flight state in `lkC` (fe's sketch: cell's other half under a new AntNames name; `chan` an
+     exclusive pending element of a done map keyed by `spscRecvName`; respLaw makes it a persistent (m,ok,rt,im)
+     record and parks `pw½ none` via `γ.tie`; ended channels keep `chanUsed`);
+   - (b) `beforeWrite` takes `flushArg tc P'`, store laws build `P'` with `ant_deposit`, the arm records the key;
+   - (e) `rx` over `accOk_recv*`/`accOk_reply*` (commit reasons: mx's `matchJ_acks`/`ledCommit_get`, fo's `Tok.reci`).
+   Estimate ≈ 1.8-2.5k.
+2. `aeFol` (follower case of `Tok.recd` at an AE send): needs "no write since delivery" from the flight invariant;
+   `fseen` names a per-delivery record the reply fills (fo's notes). ≈0.3-0.5k after rx.
+3. `appFol` (follower commit at an apply, `AppFolH`): same fact (fa's notes). ≈0.3-0.5k after rx.
+4. `stWrite` narrowed to the leadership-transfer election (pre-vote on, TimeoutNow-triggered): needs the view's
+   `xfer` (TimeoutNow receive) + raft's role at Respond (a `respLaw` role peek; approved). After rx.
+5. `logWrite` narrowed to `logWinRest` (follower append/truncate) and `logDel`: need an exclusive flight token
+   returned on every answer (error answers too) — after rx's flight state.
+Done and gone: lead (LeadAcc), tnSend, rvSend, rvRet, pvSend, aeSend, apply (leader case), boot, ae (narrowed).
+
+## Approved hook classes / decisions (all proof-internal, kits trivial/mechanical; coordinator approved)
+R1-R9, rx items, isLogStoreH gaps, FixedCfg, LeaderSelfAck, route B `noSnap`, repFits via `opTok`/`GNames.cp`,
+peer id, `|ents|≤64`, `rvOwn`, `pvOwn`, AE premise (snd=i, j≠i, leaderIs, `lciP`, `led i T`), `aeFail` on the kit
+transport, `cidxLb`, isFSM Restore iff noSnap=false, roleLaw persistent IProp, `ran`, `led` (exact via design F,
+`srvV` lent to roleLaw part 2), `voteQuorum` llogPre, C1/C2'/C3''/(a)/Q1/tie, fz/fy pw lends, `respLaw` role peek.
+Today/With/Why/Risk per item: /shared/tmp/i68h2/<helper>/PACKET.md (rf, mx, ev, lc, lcc, lcd, tn, af, fm, fl, fz,
+fy, sl, ae, ci, ap, da, mz). Escalate only statement text, trusted text, axioms, premises, kit-statement changes.
+
+## Tables
+- §8 "Helper fy": raft-window interleaving table (respLaw/wand × flush/report/commit/step/return), all rows closed.
+- Tracer-interface audit table: NOT written yet (first task for the successor, before (d)).
+
+## Landing practice
+Send the coordinator ("main") a packet per natural point (SHA, gates result, diff stat, Today/With/Why/Risk for any
+raft/kit contract change); the coordinator posts `land-queue:` on #8. Never post on GitHub, never push to lean.
+Before a packet: merge origin/lean, `etc/gen-link.py --hraft-ant` (regenerate Link), full gates on the VM
+(`VM_CMD='etc/gates.sh' /shared/tmp/vm-build.sh`), push the branch only after the previous point landed.
+
+## Open H4 items (plan: notes/hraft-antithesis-plan.md, "H4: required work deferred from H2b")
+- `noSnap` (route B) must be removed/false when snapshots return; route A's gaps: gap 1 (lastIndex ≤ |llog T| after a
+  snapshot send, ~0.5-0.9k) and the compaction frontier (~0.6-0.8k).
+- lc's boot-view fact: no longer needed (closed by `ran`), paragraph updated by lcd.
+- `noSnap`-conditioned items: isFSM Restore row, matchJ install case, compaction window.
+
+## Rules
+VM-only builds (/shared/tmp/vm-build.sh from your own worktree, never /shared/etcd-grove); never touch /dev in any
+form (no /dev/null, /dev/stdout, /dev/stderr, /dev/shm, on the VM too); no `pkill -f`; no `& disown`; ≤3 helpers,
+helpers spawn nothing; blocking waits; delete only branches you created; never edit Code/GeneratedProof; don't touch
+Proof/go_etcd_io/raft; Lean merge conflicts: resolve by a helper or carefully by hand (never blind marker stripping
+outside notes). Commits end with the session's Co-Authored-By/Claude-Session lines. Helper brief:
+/shared/tmp/i68h2/BRIEF.md; lead log: /shared/tmp/i68h2/LEAD-HANDOFF.md.
