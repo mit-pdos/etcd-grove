@@ -170,7 +170,7 @@ def idBox (m B : Nat) : List (Nat × Nat) :=
 
 theorem idBox_length (m B : Nat) : (idBox m B).length = m * B := by
   induction m with
-  | zero => rfl
+  | zero => simp [idBox]
   | succ m ih =>
     unfold idBox at ih ⊢
     rw [List.range_succ (n := m), List.flatMap_append, List.length_append, ih]
