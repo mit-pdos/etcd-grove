@@ -1,10 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`vsrnet.decimal`'s spec: `s` as a canonical decimal numeral at most `mx` (etcd/dist's `decimalM`).
+`scw.decimal`'s spec: `s` as a canonical decimal numeral at most `mx` (etcd/dist's `decimalM`).
 -/
 module
 
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.DeployRepr
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Addrs
 
 @[expose] public section
@@ -20,15 +20,15 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.scw.Assumptions]
 
-open github_com.tangledbytes.go_vsr.examples.vsrnet vr_dist
+open github_com.mit_pdos.etcd_grove.examples.lib.scw
 
 /-- See the file header. -/
-abbrev github_com.tangledbytes.go_vsr.examples.vsrnet.decimal.spec : Prop :=
+abbrev github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal.spec : Prop :=
   ∀ (s : GoString) (mx : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet }}
-    (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.decimal)) (Val #s)) (Val #mx))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal)) (Val #s)) (Val #mx))
   {{ (n : w64) (ok : Bool), RET (PairV #n #ok);
       ⌜(if ok then some (uint.nat n) else none) = EtcdGrove.etcd_dist.decimalM s (uint.nat mx)⌝ }}
 

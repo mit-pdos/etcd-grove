@@ -7,7 +7,7 @@ Every machine runs `swiftnet`'s initializer (the statement's `machines`), whose 
 remote, `dlog`, `config`, then **`client`** (whose closure runs net/rpc's: the first run of net/rpc and
 net/http on the machine), `primitive`, porcupine, `time`, `sync/atomic`, `sync`, net/http, `net`, `math/rand`, `log`,
 `io`, then **`swift`** (whose closure runs **concurrent-map**'s first, and `client`'s again), `master`,
-net/rpc, `defs`, `errors`, `strings`, `fmt`. The packages whose first run hands the machine owned
+net/rpc, `defs`, `errors`, `scw`, `strings`, `fmt`. The packages whose first run hands the machine owned
 resources are initialized here for the first time, from a table (`gOff S G`, `BootTable.lean`) in
 which they are not initialized yet:
 * `client`'s returns the node's fresh ghost (`client.ghostFresh`), and, through net/rpc's first
@@ -41,6 +41,7 @@ public import Perennial.Proof.encoding.binary.Link
 public import Perennial.Proof.errors.NewVar
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.master.InitLinked
 public import Net.Proof.net.rpc.InitLinked
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 
 @[expose] public section
 
@@ -444,6 +445,8 @@ theorem boot_swiftnet :
   wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica_defs hk) $$ Hown as ⟨Hown, #Hg_github_com_imdea_software_swiftpaxos_replica_defs⟩
   try wp_auto
   wp_apply errors.wp_initialize' _ (wf_errors hk) $$ Hown as ⟨Hown, #Hg_errors⟩
+  try wp_auto
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _ (wf_github_com_mit_pdos_etcd_grove_examples_lib_scw hk) $$ Hown as ⟨Hown, #Hg_github_com_mit_pdos_etcd_grove_examples_lib_scw⟩
   try wp_auto
   wp_apply strings.wp_initialize' _ (wf_strings hk) $$ Hown as ⟨Hown, #Hg_strings⟩
   try wp_auto

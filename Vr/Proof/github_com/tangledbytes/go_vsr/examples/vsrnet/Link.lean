@@ -22,8 +22,7 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.KitProof
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.MkClientProof
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.OpProof
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.WellFormed
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.AddrOk
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.decimal
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment__Addrs
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.Results
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.client.Results
@@ -80,7 +79,7 @@ variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumpti
 
 /-- The deployment's check (no deployment fixed: also the malformed deployments' machines). -/
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
-  WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
+  WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk
 
 end wellformed
 

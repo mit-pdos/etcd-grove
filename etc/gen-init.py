@@ -6592,6 +6592,9 @@ NET_PKGS = ['net', 'github_com.mit_pdos.etcd_grove.examples.net.wire'] + \
 NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec']
 # (2026-11-22, notes/remote-port-plan.md) clients on machines of their own (`examples/lib/remote`).
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote']
+# (2026-12-01, notes/scw.md) generic support for the self-checking workloads (`examples/lib/scw`), which
+# vr's, paxos's and swiftpaxos's workloads import.
+NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.scw']
 # (2026-11-22) its counter instance (R4) and the instance's four commands, programs of the part.
 REMOTE_NODES = ['orch', 'client0', 'client1', 'server']
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote.counter'] + \
