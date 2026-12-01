@@ -101,8 +101,8 @@ theorem github_com.hashicorp.raft.Raft.run.wp_proof
     iapply BigAndL.bigAndL_nil.2
     itrivial
   wp_auto
-  icases (mainOwn_unfold r γ rc i).1 $$ Hm with ⟨%s, %st, Hm, Hl0⟩
-  icases mainOwnAt_state r γ rc i s st $$ Hm with ⟨Hst, Hm⟩
+  icases (mainOwn_unfold r γ rc i).1 $$ Hm with ⟨%s, %st, %F, Hm, Hl0⟩
+  icases mainOwnC_state r γ rc i s st F $$ Hm with ⟨Hst, Hm⟩
   wp_apply (wp_getState.1 r rc i st) $$ [$Hsc $Hst] with Hst
   ihave Hm := Hm $$ Hst
   wp_if_destruct
@@ -111,14 +111,18 @@ theorem github_com.hashicorp.raft.Raft.run.wp_proof
     wp_for_post
     iframe
   wp_if_destruct
-  · wp_apply (wp_runCandidate r γ rc i s) $$ [Hm Htok] with ⟨Hm, Htok⟩
+  · wp_apply (wp_runCandidate r γ rc i s tid F) $$ [Hm Htok] with ⟨Hm, Htok⟩
     · iframe; iframe #
     wp_for_post
     iframe
   wp_if_destruct
   · icases Hl0 with (%Hne | ⟨#Hlen0, Hcc2, Hph, #Hled⟩)
     · exact absurd rfl Hne
-    wp_apply (wp_runLeader r γ rc i s) $$ [Hm Hls Htok Hcc2 Hph] with ⟨Hm, Hls, Htok⟩
+    -- (#68 H2b, helper hk: X1) a leader: the transfer flag is clear
+    iunfold mainOwnC at Hm
+    icases mainOwnP_ne r γ rc i false s _ F (by first | decide | simp_all [stCandidate]) $$ Hm with ⟨%hF, Hcf, Hm⟩
+    subst hF
+    wp_apply (wp_runLeader r γ rc i s) $$ [Hm Hcf Hls Htok Hcc2 Hph] with ⟨Hm, Hls, Htok⟩
     · iframe; iframe #
     wp_for_post
     iframe

@@ -1075,7 +1075,7 @@ theorem winRes_pers (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pen
     winRes γ rc i s p ⊢ winRes γ rc i s p ∗ pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ := by
   iintro HW
   iunfold winRes at HW
-  icases HW with ⟨Hpw, Hq, Hst, #Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
+  icases HW with ⟨Hpw, Hq, Hst, #Hh, #Han, %hpp, Hro, Hel, Hfl⟩
   iframe Hh Han
   isplitl
   · iunfold winRes
@@ -1088,7 +1088,7 @@ theorem winRes_persX (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pe
     winResX γ rc i s p X ⊢ winResX γ rc i s p X ∗ pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ := by
   iintro HW
   iunfold winResX at HW
-  icases HW with ⟨Hpw, Hq, Hst, #Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
+  icases HW with ⟨Hpw, Hq, Hst, #Hh, #Han, %hpp, Hro, Hel, Hfl⟩
   iframe Hh Han
   isplitl
   · iunfold winResX
@@ -1635,14 +1635,14 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
   -- the window's persistent leadership, its batch's size and commands (for the report's fit)
   iunfold winResX at HW
-  icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
+  icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, Hel, Hfl⟩
   have ehh : pendHyps (GF := GF) ac.γg i s (.app es) = iprop(gprot.leaderIs ac.γg s.term i ∗ ⧗ es.length ∗
       ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, gprot.opTok ac.γg e.data n)) := rfl
   irevert Hh
   rw [ehh]
   iintro ⟨#Hl, Hrc, Hops⟩
   ihave ⟨Hops, %hcp⟩ := gprot.opToks_cp ac.γg _ $$ Hops
-  ihave HW : winResX ac.γg tc.rc i s (.app es) (pwQ tc.rc (.app es)) $$ [Hpw Hq Hst Hrc Hops Hro Hfl]
+  ihave HW : winResX ac.γg tc.rc i s (.app es) (pwQ tc.rc (.app es)) $$ [Hpw Hq Hst Hrc Hops Hro Hel Hfl]
   · iunfold winResX
     iframe Hpw Hq Hro Hel Hfl Han
     isplitl [Hst]
@@ -1744,18 +1744,22 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   iframe Hinv Hg Hrd Hsi Hc Hd Hl HaR
   iexact HP
 
-/-- (helper ev) The election's justification (`winElect`) read off its window. -/
+/-- (helper ev) The election's justification (`winElect`) read off its window; (#68 H2b, helper hk: X1) at the value
+of the TimeoutNow token the window lends. -/
 theorem winRes_elect (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) :
-    winRes γ rc i s (.term .elect) ⊢ winRes γ rc i s (.term .elect) ∗ electWhy γ rc i (s.term + 1) := by
+    winRes γ rc i s (.term .elect) ⊢ winRes γ rc i s (.term .elect) ∗ ∃ b : Bool, electWhy γ rc i (s.term + 1) b := by
   iintro HW
   iunfold winRes at HW
-  icases HW with ⟨Hpw, Hq, Hst, Hh, Ha, %hpp, Hro, #Hel, Hfl⟩
-  isplitl [Hpw Hq Hst Hh Ha Hro Hfl]
+  icases HW with ⟨Hpw, Hq, Hst, Hh, Ha, %hpp, Hro, Hel, Hfl⟩
+  iunfold winElect at Hel
+  icases Hel with ⟨%b, Htn, #Hwhy⟩
+  isplitl [Hpw Hq Hst Hh Ha Hro Htn Hfl]
   · iunfold winRes
-    iframe Hpw Hq Hst Hh Ha Hro Hel Hfl
-    ipureintro; exact hpp
-  · iunfold winElect at Hel
-    iexact Hel
+    iframe Hpw Hq Hst Hh Ha Hro Hfl
+    isplitr; · ipureintro; exact hpp
+    iunfold winElect
+    iexists b; iframe Htn; iexact Hwhy
+  · iexists b; iexact Hwhy
 
 /-- (helper ev) **Why an election may start, as the checker's guard needs it** (`sim_stableSetElect`'s third
 premise but the transfer): pre-vote disabled (raft's `rc.pvd`, the checker's `!preVote`), or a pre-election won
@@ -1930,8 +1934,9 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     isplitr
     · ipureintro; rfl
     unfold winPost
-    simp only [H.hterm, H.hvote, H.hel.ran]
+    simp only [H.hterm, H.hvote, H.hel.ran, H.hel.tn]
     iframe Htm Hvf Hsw
+    try itrivial
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
     (.term (uint.nat (W64 (s.term + 1))))
     (fun v => { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })
@@ -2018,7 +2023,7 @@ theorem ant_logFol (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
   iunfold winResX at HW
-  icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
+  icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, Hel, Hfl⟩
   have ehh : pendHyps (GF := GF) ac.γg i s (.fstore prev pt ents lci j lc snd) =
       gprot.aeValid ac.γg s.term prev pt ents lci := rfl
   irevert Hh
@@ -2027,7 +2032,7 @@ theorem ant_logFol (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
   ihave %hlen := gprot.aeValid_len ac.γg s.term prev pt ents lci $$ Hh
   ihave #He := gprot.aeValid_ents ac.γg s.term prev pt ents lci $$ Hh
   ihave HW : winResX ac.γg tc.rc i s (.fstore prev pt ents lci j lc snd) (pwQ tc.rc (.fstore prev pt ents lci j lc snd))
-      $$ [Hpw Hq Hst Hro Hfl]
+      $$ [Hpw Hq Hst Hro Hel Hfl]
   · iunfold winResX
     iframe Hpw Hq Hro Hel Hfl Han
     isplitl [Hst]
@@ -2152,14 +2157,14 @@ theorem ant_logTrunc (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (�
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
   iunfold winResX at HW
-  icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
+  icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, Hel, Hfl⟩
   have ehh : pendHyps (GF := GF) ac.γg i s (.trunc prev pt ents lci j snd) =
       gprot.aeValid ac.γg s.term prev pt ents lci := rfl
   irevert Hh
   rw [ehh]
   iintro #Hh
   ihave HW : winResX ac.γg tc.rc i s (.trunc prev pt ents lci j snd) (pwQ tc.rc (.trunc prev pt ents lci j snd))
-      $$ [Hpw Hq Hst Hro Hfl]
+      $$ [Hpw Hq Hst Hro Hel Hfl]
   · iunfold winResX
     iframe Hpw Hq Hro Hel Hfl Han
     isplitl [Hst]
@@ -2242,17 +2247,18 @@ theorem ant_logTrunc (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (�
 /-! ### The laws, but at the windows they leave -/
 
 /-- **The stable store's windows this file does not discharge** (`stWin`'s): (helper ev) the election's term write
-started by a leadership transfer (raft's `electWhy` by the TimeoutNow token `rc.hk.net.tn i`, pre-vote on): its
+started by a leadership transfer (raft's `electWhy` by the TimeoutNow token at `true`, `rc.hk.elect.tnSt i true`, lent in
+the window; pre-vote on): its
 acceptance needs the view's `xfer` (the binding's `transfer`, set by the TimeoutNow's receipt and the role report
 that follows it), which the receive's reports record (`rxLaws`, the flight design). The other elections (pre-vote
 off, a pre-election won) and the own vote's writes are proved (`ant_stElect`, `ant_stVoteTerm`, `ant_stVoteCand`). -/
 def stWinRest (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
-  iprop(∃ s : SState, ⌜pendStOk s (.term .elect) op⌝ ∗ winRes γ rc i s (.term .elect) ∗ rc.hk.net.tn i)
+  iprop(∃ s : SState, ⌜pendStOk s (.term .elect) op⌝ ∗ winRes γ rc i s (.term .elect))
 
 theorem stWinRest_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) :
     stWinRest (GF := GF) γ rc i op ⊢ stWin γ rc i op := by
   unfold stWinRest stWin
-  iintro ⟨%s, %h, HW, -⟩
+  iintro ⟨%s, %h, HW⟩
   ileft; iexists s, .term .elect; iframe HW; ipureintro; exact h
 
 /-- A law's step at a window family, given back at a larger one. -/
@@ -2370,9 +2376,9 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
       iintro HW
       iapply ant_stTermSet ac γa γr γo γd k i LF tc H s t pre hpre
       iframe Hctx HW
-    · ihave ⟨HW, #Hwhy⟩ := winRes_elect ac.γg tc.rc i s $$ HW
+    · ihave ⟨HW, %bw, #Hwhy⟩ := winRes_elect ac.γg tc.rc i s $$ HW
       iunfold electWhy at Hwhy
-      icases Hwhy with (%hp | #Htn | #Hq)
+      icases Hwhy with (%hp | %hbw | #Hq)
       · iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.term .elect) (fun d => by simp) pre
         iframe Hinv Htie HW
         iintro HW
@@ -2383,7 +2389,7 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         iframe Hrest
         iunfold stWinRest
         iexists s
-        iframe HW Htn
+        iframe HW
         ipureintro; exact hok
       · iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.term .elect) (fun d => by simp) pre
         iframe Hinv Htie HW

@@ -38,7 +38,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
     (wp_observe : github_com.hashicorp.raft.Raft.observe.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.setState.spec (GF := GF) (hG := hG) := by
   intro r γ rc i st0 st s tid
-  wp_start as ⟨#His, Hst, Hldr, Harg, Htok⟩
+  wp_start as ⟨#His, Hst, Hldr, Harg, Htn, Htok⟩
   ihave #Hcell := isRaft_stateCell r γ rc i $$ His
   ihave #Hd := isRaft_durInv r γ rc i $$ His
   iapply wp_fupd
@@ -56,8 +56,8 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   ihave ⟨Hldr, %hst2⟩ := ldrArg_valid rc s st0 st $$ Hldr
   obtain ⟨hst, hlc⟩ := hst2
   wp_apply (wp_rsSetState r γ rc i st iprop(ghostVar rc.dur.role (1 : Qp).half.half st ∗
-      ghostVar rc.names.ob (1 : Qp).half true ∗ ldrArg rc s st0 st ∗
-      ∃ k : Nat, rc.hk.elect.due i st k s.term ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) $$ [Hst Hldr]
+      ghostVar rc.names.ob (1 : Qp).half true ∗ ldrArg rc s st0 st ∗ tnOut rc.hk i st ∗
+      ∃ k : Nat, rc.hk.elect.due i st k s.term ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) $$ [Hst Hldr Htn]
   · iframe #
     isplitr; · ipureintro; exact hst
     iintro %y %X ⟨Hg, Hro, Hob, Hc⟩
@@ -81,7 +81,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
     subst hy
     ihave ⟨Hready, Hob, Hw⟩ := cellObs_ready rc i y y $$ [Hob Hw]
     · iframe
-    imod Hrl1 $$ %y %st %s %hst %hlc [Harg Hro Hready] with ⟨Hro, %k, Hdue, #Hk, %hk⟩
+    imod Hrl1 $$ %y %st %s %hst %hlc [Harg Hro Hready Htn] with ⟨Hro, Htn, %k, Hdue, #Hk, %hk⟩
     · iframe; iframe #
     imod (ghostVar_update st rc.dur.role y) $$ Hw with Hw
     ihave ⟨Hw1, Hw2⟩ := (ghostVar_split_half rc.dur.role 1 st).1 $$ Hw
@@ -107,9 +107,9 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
     iframe Hc1 Hro Hc
     isplitl [Hp1 Hob1]
     · unfold cellObs; iright; iframe
-    iframe Hp2 Hob2 Hldr
+    iframe Hp2 Hob2 Hldr Htn
     iexists k; iframe Hdue; iframe #; ipureintro; exact hk
-  iintro ⟨Hq, Hobm, Hldr, %k, Hdue, #Hk, %hk⟩
+  iintro ⟨Hq, Hobm, Hldr, Htn, %k, Hdue, #Hk, %hk⟩
   wp_auto
   -- the observers (if the role changed), which settle the observation token; then the client takes it back
   wp_if_destruct

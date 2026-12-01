@@ -566,7 +566,7 @@ theorem server.wp_proof
   icases Harmed with ⟨#Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
   imod Hrest $$ HQb Hctok Hdi with Hrc
   iunfold rcLaws at Hrc
-  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, #Htie, #HtieC⟩
+  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, %htnS, #Htie, #HtieC⟩
   imodintro
   -- the wrappers
   wp_apply (wp_TFSM tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa fsm)
@@ -643,7 +643,8 @@ theorem server.wp_proof
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
     $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Htie $HtieC $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir $Hready Hfo HapH0] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
-  · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp⟩
+  · isplitr; · rw [htnS false]; iintro; itrivial
+    isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp⟩
     isplitr; · iexact Hrole
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f
     isplitr; · ipureintro; go_type_set

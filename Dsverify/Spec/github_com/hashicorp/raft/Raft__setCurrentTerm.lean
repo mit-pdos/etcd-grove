@@ -44,7 +44,7 @@ abbrev github_com.hashicorp.raft.Raft.setCurrentTerm.spec : Prop :=
         | .elect => iprop(candIs γ i (s.term + 1) s.log.length (lastTerm s.log) ∗
             pubOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0 ∗
             rc.hk.net.term i (s.term + 1) ∗ rc.hk.net.vote i (s.term + 1) s.log.length (lastTerm s.log) ∗
-            rc.hk.elect.ran i (s.term + 1))) }}
+            rc.hk.elect.ran i (s.term + 1) ∗ rc.hk.elect.tnSt i false)) }}
 
 end spec
 

@@ -1757,8 +1757,38 @@ No axiom, `sorry`, premise, `TopLevel*` text, raft, kit, `Sim/` or trusted chang
 - Deleted: `logWinRest`, `logWinRest_logWin`, `ant_logRest`, `AntOpenAt.logWrite`, `AntOpenAt.logDel`.
 Rows amended: §12.1.A (L1', L2', L12', L13'). Left in `AntOpenAt`: `rxRep`, `rxTn`, `stWrite`.
 
+### Helper hk (2026-12-01): X1 by design G and X2 built (raft hook class; kits `True`)
+
+Branch `hraft-antithesis-h2b-hk/2026-12-01` (from `18eb8c2ab9`). Design G of §12.3.A fit raft's code at every call site;
+no obstacle, §12.3.A's plan built as written but for the points below. Kits discharge every new hook trivially (`tnSt`
+default `True`, `tnSt_trivial`); `hraft_robust`, `hraft_nocrash_robust` keep their text and axioms. No axiom, `sorry`,
+`TopLevel*` text, trusted, `Sim/` or Go change. Contracts, with Today/With/Why/Risk: the helper's `PACKET.md`.
+- Raft (X1): `ElectHooks.tnSt` (`NewRaft`'s caller gives `tnSt i false`); `RNames.cft` and `cftCell r γf` (the flag's
+  mirror), `cftH`, `wp_cft_LoadM`/`StoreM`; `mainOwnAt`'s (and `mainOwnAtSt`'s, the leader's `mainRest`'s) slot `∃ b,
+  tnSt i b`; `mainOwnAtG` (slot `P`); `mainOwnP F0 s st F` (flag unchanged with `mainOwnAt`, or set as a candidate with
+  `mainOwnAtG … (tnSt i true)`), `mainOwnC := mainOwnP false`, `mainOwn := ∃ s st F, mainOwnC …`; `electWhy … b`,
+  `winElect` lends the token (`b = true` the transfer disjunct), `winPost`/`setCurrentTerm(.elect)` give it back
+  `false`; `tnIn`/`tnOut` in `setState` and `roleLaw` (a change away from `Candidate` takes it to `false`); `timeoutNow`
+  (`cftH F` in, `cftH true ∗ mainOwnAtG … (tnSt i true)` out), `processRPC` (post `mainOwnP F …`), `electSelf` (`∀ b`,
+  `mainOwnAtG … (tnSt i b) ∗ electWhy … b`), `runCandidate` (pre `mainOwnC s Cand F`: the flag read with the mirror,
+  the `defer`'s store with it), `runLeader`/`leaderLoop` (`cftH false`). `respLaw` at `.tn` takes the token at `b` and
+  returns it `true` (`tnArg`).
+- Raft (X2): `respLaw` is lent main's role quarter (`ghostVar role ¼ st`, `roleW`) and its wand returns it with the
+  record's half after the send; `respFire*`/`respSent_pw` carry it (9 `Respond` sites).
+- Points the design did not spell out: (1) `leaderLoop`'s invariant is a disjunction, the old one with `cftH false`, or
+  *armed* (a TimeoutNow made it a candidate with the flag set: `mainOwnAtG … (tnSt true) ∗ cftH true`, with what the exit
+  needs), which exits at the next check (`ileft` at its 20 exits); (2) `runCandidate`'s loop forgets the armed state
+  (`∃ F, cftH F`, any token): a TimeoutNow answered inside a round is harmless (the round's `defer` clears the flag);
+  (3) `tnIn st := ⌜st = Cand⌝ ∨ ∃ b, tnSt i b` lets the two `setState(Candidate)` sites lend nothing.
+- Client (minimal; `tnSt := True` kept): `ant_respLaw` frames the quarter through its wand (and takes `htn`); `ElAt.tn`,
+  `ant_roleLaw` gives back `True`; `rcLaws` `+ ⌜∀ b, tnSt (sidOf j) b = True⌝` (for `NewRaft`'s premise);
+  `winRes_elect` returns `∃ b, electWhy … b`; `stWinRest` loses its `hk.net.tn i` conjunct (raft no longer cites it; the
+  window alone: a superset, which §12.3 deletes). `NetHooks.tn` stays in `reqAnn`, unused by raft.
+Open (unchanged): the client's real token (`AntNames.xf`, §12.3) once coordinator-E decides S and S2 (§12.5's (b2)).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hk, 2026-12-01) X1 by design G and X2 built (§8 "Helper hk"): raft's `tnSt` token (main's slot, the flag's mirror `cftH`, `mainOwnP`/`mainOwnC`, relational `processRPC`/`timeoutNow`, `setState`/`roleLaw` take it to `false`, the election window lends it), `respLaw` returns it `true` at `.tn` and parks the role quarter to the send; kits `True`, antithesis `tnSt := True` for now. Left for §12.3: the client's `xf` token and `ant_stXfer` (after coordinator-E on S/S2).
 - (helper hi, 2026-12-01) §12.1 built (§8 "Helper hi"): `AntOpenAt.logWrite` and `.logDel` discharged (`ant_logWriteLaw`, `ant_logDelLaw`), `logWinRest` deleted; the follower windows read the view's flight through hj's `vfP`; nothing left of §12.1.
 ### Helper hh (2026-12-01): FC2's reply read built; the append's and the vote's reply reports proved, `rxRep` narrowed
 
@@ -4275,6 +4305,11 @@ grant `true` always (X-1, X-2 with `tnIn` alone).
    loops and `processRPC`/`timeoutNow` 0.25-0.35k, windows/`electWhy`/`winPost` persistence 0.1-0.15k), ~0.05k client
    (defaults, `ant_stElect`'s disjunct). Over 12.0's 0.3-0.6k, and only worth building once S2 is decided (with fix (a)
    the client's `true` is provable; without it the obligation is false).
+
+#### 12.3.B (helper hk, 2026-12-01): design G built, as written
+X1 and X2 built on raft by design G (§8 "Helper hk"); no call site where the design did not fit. Beyond §12.3.A: the leader
+loop's invariant gains an *armed* disjunct (the TimeoutNow case leaves the loop at its next check); `runCandidate`'s loop
+keeps only `∃ F, cftH F`; `setState(Candidate)` lends no token (`tnIn`). The client still has `tnSt := True`.
 
 ### 12.4 Summary and order
 

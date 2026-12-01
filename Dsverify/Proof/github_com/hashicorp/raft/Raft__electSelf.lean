@@ -66,11 +66,11 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     (wp_persistVote : github_com.hashicorp.raft.Raft.persistVote.spec (GF := GF) (hG := hG))
     (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.electSelf.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i s tid => by
+  fun r γ rc i s tid b => by
   wp_start as ⟨#Hr, Hmo, #Hwhy, Htok⟩
-  unfold mainOwnAt
+  unfold mainOwnAtG
   icases Hmo with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, ⟨%g, HownS, %Hg⟩, %Hvm, Hll, Hst,
-    Hldr, -, Hvreg, Happ, %Ha, Hfsm, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hcc, #Hcmt, #Hlch, #Hlchan,
+    Hldr, Htn0, Hvreg, Happ, %Ha, Hfsm, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hcc, #Hcmt, #Hlch, #Hlchan,
     Hlown, %Hcap⟩
   ihave ⟨#HInv, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
@@ -104,16 +104,19 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   have hgt : (↑gprotN : CoPset) ⊆ ⊤ \ ↑termN := by unfold gprotN termN raftN; solve_ndisj
   have ht : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
     have := Hsf.2.2.2.2.2.1; word
-  wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst]
-    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2, #Hetm, #Hevt, #Hran⟩
+  wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst Htn0]
+    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2, #Hetm, #Hevt, #Hran, Htnf⟩
   · iframe #; iframe Hsrv Hpw HownS Hst
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
     isplitl []
     · unfold pendAnn; itrivial
-    isplitl []
-    · unfold winElect; iexact Hwhy
+    isplitl [Htn0]
+    · unfold winElect; iexists b; iframe Htn0; iexact Hwhy
     · ipureintro; right; exact ⟨rfl, ht, rfl⟩
+  -- (#68 H2b, helper hk: X1) the TimeoutNow token, given back at `false` by the election's window
+  ihave Htnf : (∃ b : Bool, rc.hk.elect.tnSt i b) $$ [Htnf]
+  · iexists false; iexact Htnf
   rw [ht]
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
@@ -366,10 +369,10 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     ihave #Hcmt2 := cmtIdx_mono γ s.term (s.term + 1) s.log s.log (uint.nat cidx) (by omega) rfl $$ Hcmt
     iapply HΦ
     iexists γv, γc, { s with term := s.term + 1 }
-    isplitl [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp]
+    isplitl [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp Htnf]
     · ihave Hmo := mainOwnAt_intro' r γ rc i { s with term := s.term + 1 } stCandidate a _ g cfg ccfg cidx li
         lch γl bs cmp (voteMatches_term sst s _ _ Hvm (by omega)) Hg Ha Hcmp Hcc Hcap
-        $$ [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp]
+        $$ [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp Htnf]
       · iframe; iframe #; ileft; ipureintro; decide
       unfold mainOwnAt
       iexact Hmo
@@ -392,10 +395,10 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   ihave #Hcmt2 := cmtIdx_mono γ s.term (s.term + 1) s.log s.log (uint.nat cidx) (by omega) rfl $$ Hcmt
   iapply HΦ
   iexists γv, γc, { s with term := s.term + 1, vterm := s.term + 1, vcand := i }
-  isplitl [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp]
+  isplitl [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp Htnf]
   · ihave Hmo := mainOwnAt_intro' r γ rc i { s with term := s.term + 1, vterm := s.term + 1, vcand := i }
       stCandidate a _ g cfg ccfg cidx li lch γl bs cmp hvm Hg Ha Hcmp Hcc Hcap
-      $$ [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp]
+      $$ [Hsrv Hpw HownS Hll Hst Happ Hfsm Hcfgs Hlown Hvreg Hpnd Hcomp Htnf]
     · iframe; iframe #; ileft; ipureintro; decide
     unfold mainOwnAt
     iexact Hmo

@@ -154,6 +154,13 @@ structure ElectHooks (GF : BundledGFunctors) where
   transfers' `TimeoutNow` and its replication goroutines' `AppendEntries` (`isTransport`'s premises). -/
   led : SID → Nat → IProp GF := fun _ _ => iprop(True)
   led_pers : ∀ j T, Persistent (led j T) := by intros; infer_instance
+  /-- (#68 H2b, helper hk: X1, design G) `tnSt j b` (exclusive, two-state; `True` by default): **the TimeoutNow
+  token**. `NewRaft`'s caller gives it at `false`; the main goroutine owns it (`core.mainOwnAt`'s slot). The client's
+  response law at a TimeoutNow (`core.respLaw`, `core.tnArg`) takes it and returns it `true`; its role law
+  (`core.roleLaw`) at a change to a role other than `Candidate` takes it and returns it `false`; an election's term
+  write lends it in its window (`core.winElect`: `true` justifies an election without a pre-election) and the store
+  gives it back `false` (`core.winPost`). -/
+  tnSt : SID → Bool → IProp GF := fun _ _ => iprop(True)
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;

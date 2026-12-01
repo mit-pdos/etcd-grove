@@ -220,7 +220,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, Hrole0, Hready, %Hcfg, #Hrlaw, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
+  wp_start as ⟨Hcp, Hrole0, Hready, Htn0, %Hcfg, #Hrlaw, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
     #Hinv, #HIL, #Htie, #HtieC, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
@@ -479,11 +479,13 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   imod ghost_map_alloc_empty (K := Loc) (V := Unit) with ⟨%γvnm, Hvnm⟩
   icases (ghostMapAuth_halves γvnm (∅ : GMap Loc Unit)).mp $$ Hvnm with ⟨Hvnm, Hvnm'⟩
   imod ghostVar_alloc false with ⟨%γob, Hob⟩
-  let rc0 : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, ⟨γfsm, γll, γll⟩, γb, γvtok, γvreg, γvlive, γvnm, γob⟩ }
+  imod ghostVar_alloc false with ⟨%γcft, Hcft⟩
+  icases (ghostVar_split_half γcft 1 false).mp $$ Hcft with ⟨Hcft, Hcft'⟩
+  let rc0 : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, ⟨γfsm, γll, γll⟩, γb, γvtok, γvreg, γvlive, γvnm, γob, γcft⟩ }
   imod start_spsc fsmCh (fsmP γ rc0 i) (fun _ => iprop(False)) γfsm $$ HfsmCh [HfsmOwn]
     with ⟨%γspsc, #HfsmSpsc, HfsmProd, HfsmCons⟩
   · iright; iexact HfsmOwn
-  let rc' : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, γspsc, γb, γvtok, γvreg, γvlive, γvnm, γob⟩ }
+  let rc' : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, γspsc, γb, γvtok, γvreg, γvlive, γvnm, γob, γcft⟩ }
   have hfsmP : fsmP γ rc0 i = fsmP γ rc' i := rfl
   rw [hfsmP] at *
   -- lastLock, its fields pinned by NewRaft (`llb`)
@@ -1149,10 +1151,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr; · ipureintro; left; rfl
     unfold cellObs; ileft; iframe
   imod inv_alloc cftN ⊤ iprop(∃ b : Bool, sync.atomic.ownBool
-      (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ rc'.hk.net.tn i))
-    $$ [candidateFromLeadershipTransfer] with #HcftCell
+      (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ ghostVar rc'.names.cft (1 : Qp).half b)
+    $$ [candidateFromLeadershipTransfer Hcft'] with #HcftCell
   · inext; iexists false
-    isplitl; rotate_left; · ileft; ipureintro; rfl
+    isplitl [candidateFromLeadershipTransfer]; rotate_left; · iexact Hcft'
     rw [sync.atomic.ownBool_unseal]; unfold sync.atomic.ownBoolDef
     rw [show (zeroValDef : sync.atomic.Bool') =
       ({ «_#0'» := zero_val _, v' := sync.atomic.b32w false } : sync.atomic.Bool') from rfl]
@@ -1503,12 +1505,15 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   icases Hcf3 with ⟨#Hli, #Hcidx, %Hcfgf, #Hcmt⟩
   rw [List.take_length] at Hcfgf
   ihave Hmain : (mainOwn r γ rc' i : IProp GF) $$ [Hsv Hpw HstV Hgll Hgst Happ HfsmProd Hcfgs
-      HlchOwn Hvtok Hvreg Hvlive Hvnm Hpend Hcomp]
+      HlchOwn Hvtok Hvreg Hvlive Hvnm Hpend Hcomp Hcft Htn0]
   · unfold mainOwn
-    iexists { s1 with cidx := k }, (W32 0)
+    iexists { s1 with cidx := k }, (W32 0), false
     isplitl
     rotate_left
     · ileft; ipureintro; decide
+    unfold mainOwnC mainOwnP
+    isplitl [Hcft]; · unfold cftH; iexact Hcft
+    ileft; isplitr; · ipureintro; rfl
     unfold mainOwnAt
     iexists (Max.max (latIdx X.lat) k), D', cfg, ccfg2, cidx2, li, leaderCh, γlch, [], c1
     dsimp only
@@ -1518,6 +1523,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     · iexists X.A.staged; iframe HstV; ipureintro; exact hg1
     isplitr; · ipureintro; exact hvm1
     isplitr; · ileft; ipureintro; decide
+    isplitl [Htn0]; · iexists false; iexact Htn0
     isplitl [Hvtok Hvreg Hvlive Hvnm]
     · unfold verifyRegistry
       iexists ∅, ∅, ∅, ∅

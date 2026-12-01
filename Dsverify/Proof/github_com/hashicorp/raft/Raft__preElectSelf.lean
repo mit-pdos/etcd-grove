@@ -64,7 +64,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   ihave #Hdur := isRaft_durInv r γ rc sid $$ Hr
   unfold mainOwnAt
   icases Hmain with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, HS, %Hvm, Hll, Hst, Hldr,
-    -, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
+    Htn, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   ihave %hcv := isRaft_cv r γ rc sid $$ Hr
   icases cfgAtIs_srvsV γ s.log _ cfg hcv Hcc.1 $$ Hcfg with ⟨%ss, #Hss, %Hok0⟩
   obtain ⟨Hok, Hvs⟩ := Hok0

@@ -493,6 +493,12 @@ theorem ready_trivial (j : SID) : ⊢ (RaftHooks.trivial (GF := GF)).elect.ready
   iintro
   itrivial
 
+/-- (#68 H2b, helper hk: X1) The trivial hooks' TimeoutNow token. -/
+theorem tnSt_trivial (j : SID) (b : Bool) : ⊢ (RaftHooks.trivial (GF := GF)).elect.tnSt j b := by
+  simp only [RaftHooks.trivial]
+  iintro
+  itrivial
+
 /-- The trivial hooks' request annotations hold. -/
 theorem reqAnn_trivial (j : SID) (m : NetMsg) : ⊢ reqAnn (GF := GF) RaftHooks.trivial j m := by
   rcases m <;> (simp only [reqAnn, RaftHooks.trivial, NetHooks.trivial]; iintro; itrivial)
