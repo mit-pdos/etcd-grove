@@ -71,6 +71,7 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `vsrnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_models_lab_jsoncodec : G pkg_id.models_lab.jsoncodec = isPkgInit (PROP := IProp GF) pkg_id.models_lab.jsoncodec
   e_sync_atomic : G pkg_id.sync.atomic = isPkgInit (PROP := IProp GF) pkg_id.sync.atomic
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
@@ -129,6 +130,10 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_math : G pkg_id.math = isPkgInit (PROP := IProp GF) pkg_id.math
   e_github_com_tangledbytes_go_vsr_pkg_replica : G pkg_id.github_com.tangledbytes.go_vsr.pkg.replica = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica
   e_github_com_tangledbytes_go_vsr_examples_vsrnet : G pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.models_lab.jsoncodec G :=
@@ -360,7 +365,12 @@ theorem wf_github_com_tangledbytes_go_vsr_pkg_replica {G : GoString → IProp GF
 
 theorem wf_github_com_tangledbytes_go_vsr_examples_vsrnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet G :=
-  And.intro h.e_github_com_tangledbytes_go_vsr_examples_vsrnet ⟨wf_models_lab_jsoncodec h, wf_encoding_json h, wf_github_com_tangledbytes_go_vsr_pkg_events h, wf_github_com_tangledbytes_go_vsr_pkg_log h, wf_io h, wf_log_slog h, wf_math_rand h, wf_net h, wf_sort h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_tangledbytes_go_vsr_examples_vsrkv h, wf_github_com_tangledbytes_go_vsr_examples_vsrwire h, wf_github_com_tangledbytes_go_vsr_pkg_client h, wf_github_com_tangledbytes_go_vsr_pkg_ipv4port h, wf_github_com_tangledbytes_go_vsr_pkg_network h, wf_github_com_tangledbytes_go_vsr_pkg_replica h, wf_github_com_tangledbytes_go_vsr_pkg_time h, True.intro⟩
+  And.intro h.e_github_com_tangledbytes_go_vsr_examples_vsrnet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_models_lab_jsoncodec h, wf_encoding_json h, wf_github_com_tangledbytes_go_vsr_pkg_events h, wf_github_com_tangledbytes_go_vsr_pkg_log h, wf_io h, wf_log_slog h, wf_math_rand h, wf_net h, wf_sort h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_tangledbytes_go_vsr_examples_vsrkv h, wf_github_com_tangledbytes_go_vsr_examples_vsrwire h, wf_github_com_tangledbytes_go_vsr_pkg_client h, wf_github_com_tangledbytes_go_vsr_pkg_ipv4port h, wf_github_com_tangledbytes_go_vsr_pkg_network h, wf_github_com_tangledbytes_go_vsr_pkg_replica h, wf_github_com_tangledbytes_go_vsr_pkg_time h, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.models_lab.jsoncodec (gOff S G) :=

@@ -135,6 +135,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_mit_pdos_etcd_grove_examples_lib_lintest : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest
   e_github_com_mit_pdos_etcd_grove_examples_lib_lintest_perclient : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
   e_github_com_mit_pdos_etcd_grove_examples_lib_remote : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_github_com_despreston_go_craq_examples_craqnet : G pkg_id.github_com.despreston.go_craq.examples.craqnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.examples.craqnet
 
 theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
@@ -397,9 +398,13 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
     GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote G :=
   And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_remote ⟨wf_net h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_lintest h, wf_github_com_mit_pdos_etcd_grove_examples_lib_lintest_perclient h, True.intro⟩
 
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
+
 theorem wf_github_com_despreston_go_craq_examples_craqnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.despreston.go_craq.examples.craqnet G :=
-  And.intro h.e_github_com_despreston_go_craq_examples_craqnet ⟨wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_despreston_go_craq_coordinator h, wf_github_com_despreston_go_craq_node h, wf_github_com_despreston_go_craq_store_kv h, wf_github_com_despreston_go_craq_transport_netrpc h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_despreston_go_craq_transport h, True.intro⟩
+  And.intro h.e_github_com_despreston_go_craq_examples_craqnet ⟨wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_despreston_go_craq_coordinator h, wf_github_com_despreston_go_craq_node h, wf_github_com_despreston_go_craq_store_kv h, wf_github_com_despreston_go_craq_transport_netrpc h, wf_github_com_goose_lang_primitive h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_errors h, wf_github_com_despreston_go_craq_transport h, True.intro⟩
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
@@ -710,6 +715,11 @@ theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString →
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∉ ownedPkgs) (hS _ hm))).trans
     h.e_github_com_mit_pdos_etcd_grove_examples_lib_remote) ⟨wfO_net h S hS, wfO_time h S hS, wfO_github_com_anishathalye_porcupine h S hS, wfO_github_com_goose_lang_primitive h S hS, wfO_github_com_mit_pdos_etcd_grove_examples_lib_lintest h S hS, wfO_github_com_mit_pdos_etcd_grove_examples_lib_lintest_perclient h S hS, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 end table
 

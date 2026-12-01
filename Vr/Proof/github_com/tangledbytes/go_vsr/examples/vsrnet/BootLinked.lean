@@ -238,6 +238,8 @@ theorem boot_vsrnet [HasExt reflectExt] :
   wp_apply encoding.json.wp_initialize' _ (wf_encoding_json hk) $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply models_lab.jsoncodec.wp_initialize' _ (wf_models_lab_jsoncodec hk)
     $$ Hown as ⟨Hown, #Hd1⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _
+    (wf_github_com_mit_pdos_etcd_grove_examples_lib_scw hk) $$ Hown as ⟨Hown, #Hd20⟩
   try wp_auto
   iframe Hown HR
   isplitr

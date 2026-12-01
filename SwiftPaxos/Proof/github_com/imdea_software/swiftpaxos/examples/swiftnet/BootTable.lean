@@ -92,6 +92,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
   e_strings : G pkg_id.strings = isPkgInit (PROP := IProp GF) pkg_id.strings
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_bufio : G pkg_id.bufio = isPkgInit (PROP := IProp GF) pkg_id.bufio
   e_math : G pkg_id.math = isPkgInit (PROP := IProp GF) pkg_id.math
@@ -242,6 +243,10 @@ theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_strings {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.strings G :=
   And.intro h.e_strings ⟨wf_internal_gomodel h, wf_internal_bytealg h, wf_unicode_utf8 h, wf_internal_stringslite h, wf_io h, wf_sync h, True.intro⟩
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bytes G :=
@@ -489,7 +494,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_imdea_software_swiftpaxos_examples_swiftnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet G :=
-  And.intro h.e_github_com_imdea_software_swiftpaxos_examples_swiftnet ⟨wf_fmt h, wf_strings h, wf_errors h, wf_github_com_imdea_software_swiftpaxos_replica_defs h, wf_net_rpc h, wf_github_com_imdea_software_swiftpaxos_master h, wf_github_com_imdea_software_swiftpaxos_swift h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_client h, wf_github_com_imdea_software_swiftpaxos_config h, wf_github_com_imdea_software_swiftpaxos_dlog h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, True.intro⟩
+  And.intro h.e_github_com_imdea_software_swiftpaxos_examples_swiftnet ⟨wf_fmt h, wf_strings h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_errors h, wf_github_com_imdea_software_swiftpaxos_replica_defs h, wf_net_rpc h, wf_github_com_imdea_software_swiftpaxos_master h, wf_github_com_imdea_software_swiftpaxos_swift h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_client h, wf_github_com_imdea_software_swiftpaxos_config h, wf_github_com_imdea_software_swiftpaxos_dlog h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, True.intro⟩
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
@@ -600,6 +605,11 @@ theorem wfO_strings {G : GoString → IProp GF} (h : BootG G) (S : List GoString
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strings (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.strings ∉ ownedPkgs) (hS _ hm))).trans
     h.e_strings) ⟨wfO_internal_gomodel h S hS, wfO_internal_bytealg h S hS, wfO_unicode_utf8 h S hS, wfO_internal_stringslite h S hS, wfO_io h S hS, wfO_sync h S hS, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=

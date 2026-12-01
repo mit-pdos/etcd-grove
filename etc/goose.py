@@ -1152,6 +1152,20 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "remote")],
     ),
     Project(
+        name="scw",
+        # Generic support for stating self-checking workloads (notes/scw.md; mit-pdos/etcd-grove#76):
+        # `examples/lib/scw` (a Go module of its own), `AddrOk` and its `decimal` helper, which every
+        # workload's deployment check calls. Into the part `Net/`, beside the address lemmas, once for
+        # all the workloads (until 2026-12-01 each workload's copy, translated and proved in its part).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "lib", "scw"),
+        root="Net",
+        lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/scw=Net"],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "scw")],
+    ),
+    Project(
         name="slog",
         # `log/slog` from its model (models/log/slog, std_models; notes/vr-plain-plan.md), translated with
         # its bodies into the main tree (`Code/log/slog.toml`): its specs (`Spec/log/slog/`) are proved from
@@ -1180,6 +1194,7 @@ PROJECTS = [
         root="Vr",
         lean_roots=["github.com/tangledbytes/go-vsr=Vr", "log/slog=",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "encoding/json=", "models.lab=Net",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
@@ -1243,6 +1258,7 @@ PROJECTS = [
         root="Paxos",
         lean_roots=["github.com/xiang90/paxos=Paxos",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
         packages=[".", "./examples/paxosnet"],
@@ -1263,6 +1279,7 @@ PROJECTS = [
         root="Craq",
         lean_roots=["github.com/despreston/go-craq=Craq",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                     "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
@@ -1328,6 +1345,7 @@ PROJECTS = [
         root="SwiftPaxos",
         lean_roots=["github.com/imdea-software/swiftpaxos=SwiftPaxos",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "github.com/emirpasic/gods=", "github.com/google/uuid=SwiftPaxos",
                     "github.com/orcaman/concurrent-map=SwiftPaxos", "encoding/gob=",

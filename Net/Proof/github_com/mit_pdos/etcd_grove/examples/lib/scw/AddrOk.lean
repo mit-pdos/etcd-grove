@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`vsrnet.AddrOk`'s proof: hraftnet's (`Dsverify/Proof/.../hraftnet/AddrOk.lean`), itself etcd/dist's
-`deployment.AddrOk` proof, copied, the code being the same. The first loop follows `scanGo` (the
+`scw.AddrOk`'s proof (notes/scw.md; until 2026-12-01 vsrnet's, paxosnet's and swiftnet's copies, of
+hraftnet's, itself etcd/dist's `deployment.AddrOk` proof, the code being the same). The first loop follows `scanGo` (the
 pieces between the separators into `parts`), the second runs `decimal` on each piece (`decimalM`),
 the result is `goAddrOk a`, which is `addrOk a` (`goAddrOk_eq`). Etcd's premise
 `a.length + 1 < 2 ^ 63` comes from the loop condition's `len(a)` (`wp_string_len_maxAddr`: at most
@@ -9,8 +9,8 @@ the result is `goAddrOk a`, which is `addrOk a` (`goAddrOk_eq`). Etcd's premise
 -/
 module
 
-public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.AddrOk
-public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.decimal
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
@@ -23,7 +23,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProofMode Net EtcdGrove.etcd_dist
 
-namespace github_com.tangledbytes.go_vsr.examples.vsrnet
+namespace github_com.mit_pdos.etcd_grove.examples.lib.scw
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -312,6 +312,6 @@ theorem AddrOk.wp_proof (wp_decimal : decimal.spec (GF := GF) (hG := hG)) : Addr
 
 end proof
 
-end github_com.tangledbytes.go_vsr.examples.vsrnet
+end github_com.mit_pdos.etcd_grove.examples.lib.scw
 
 end Perennial

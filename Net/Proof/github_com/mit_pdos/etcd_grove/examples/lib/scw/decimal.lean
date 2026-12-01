@@ -1,13 +1,13 @@
 /- Lean-first (no Rocq counterpart).
 
-`vsrnet.decimal`'s proof: hraftnet's (`Dsverify/Proof/.../hraftnet/decimal.lean`), itself etcd/dist's
-`deployment.decimal` proof, copied, the code being the same. The guard (empty, more than five
+`scw.decimal`'s proof (notes/scw.md; until 2026-12-01 vsrnet's, paxosnet's and swiftnet's copies, of
+hraftnet's, itself etcd/dist's `deployment.decimal` proof, the code being the same). The guard (empty, more than five
 digits, a leading zero), then the loop over the digits, `n` the value of the prefix read
 (`digitsVal`), below `10 ^ i` (no overflow: at most five digits).
 -/
 module
 
-public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.decimal
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
@@ -18,7 +18,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProofMode Net EtcdGrove.etcd_dist
 
-namespace github_com.tangledbytes.go_vsr.examples.vsrnet
+namespace github_com.mit_pdos.etcd_grove.examples.lib.scw
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -140,6 +140,6 @@ theorem decimal.wp_proof : decimal.spec (GF := GF) (hG := hG) := by
 
 end proof
 
-end github_com.tangledbytes.go_vsr.examples.vsrnet
+end github_com.mit_pdos.etcd_grove.examples.lib.scw
 
 end Perennial

@@ -11,6 +11,7 @@ public import Craq.GeneratedProof.github_com.despreston.go_craq.transport
 public import Craq.GeneratedProof.github_com.despreston.go_craq.transport.netrpc
 public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.log
 public import Perennial.GeneratedProof.math.rand

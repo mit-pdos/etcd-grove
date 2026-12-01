@@ -20,8 +20,7 @@ public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.ModelPro
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.EntryBad
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.WellFormed
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.Deployment__Addrs
-public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.AddrOk
-public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.decimal
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Protocol.All
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Protocol.Simple
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Protocol.Pure
@@ -109,7 +108,7 @@ theorem wp_configure [LogSpecs GF] : configure.spec (GF := GF) (hG := hG) :=
     net.Conn.Close.wp_proof
 
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
-  WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
+  WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk
 
 /-- The coordinator's machine. -/
 theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] : Coordinator.spec (GF := GF) (hG := hG) :=

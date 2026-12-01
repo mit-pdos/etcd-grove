@@ -9,8 +9,7 @@ module
 public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.DriverProof
 public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.ModelProof
 public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.WellFormed
-public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.AddrOk
-public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.decimal
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.PaxosAddrs
 public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.Deployment__Addrs
 public import Paxos.Proof.github_com.xiang90.paxos.Link
@@ -38,13 +37,11 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.xiang90.paxos.examples.paxosnet.Assumptions]
 
 -- the deployment
-theorem wp_decimal : decimal.spec (GF := GF) (hG := hG) := decimal.wp_proof
-theorem wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG) := AddrOk.wp_proof wp_decimal
 theorem wp_PaxosAddrs : PaxosAddrs.spec (GF := GF) (hG := hG) := PaxosAddrs.wp_proof
 theorem wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG) :=
   Deployment.Addrs.wp_proof wp_PaxosAddrs
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
-  WellFormed.wp_proof wp_Addrs wp_AddrOk
+  WellFormed.wp_proof wp_Addrs EtcdGrove.scw.wp_AddrOk
 -- the driver's helpers
 theorem wp_attempt : attempt.spec (GF := GF) (hG := hG) := attempt.wp_proof
 theorem wp_digit : digit.spec (GF := GF) (hG := hG) := digit.wp_proof
