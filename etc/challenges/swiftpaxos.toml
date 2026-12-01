@@ -1,7 +1,6 @@
 # swiftpaxos's proving challenge (etc/challenge-export.py swiftpaxos DIR; notes/plain-export.md): a plain
-# example (notes/swiftpaxos-plain-plan.md), its Lean in the part SwiftPaxos/; `swiftpaxos_robust` proved on
-# branch swiftpaxos-plain/2026-12-01 (exported from it as a canary before landing, #76). Until the
-# conversion lands, `--check` on `lean` reports it pending (its statement does not exist yet).
+# example (notes/swiftpaxos-plain-plan.md), its Lean in the part SwiftPaxos/; `swiftpaxos_robust` proved
+# (exported as a canary before landing, #76).
 
 title = "SwiftPaxos"
 project = "swiftpaxos"
