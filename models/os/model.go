@@ -31,15 +31,17 @@ import (
 	"internal/gomodel"
 	"io"
 	"syscall"
+	"sync"
 	"sync/atomic"
 	"internal/poll"
 )
 
-// MODEL: file is Go's layout (file_unix.go) with one field added, off, the kernel's file offset of
+// MODEL: file is Go's layout (file_unix.go) with two fields added: off, the kernel's file offset of
 // the fd's open file description (f_pos), which Go does not keep and the extension, whose reads and
-// writes name their offsets, does not either. An unexported field of an unexported type: no code
-// outside os can observe it (reflection and unsafe are not modelled), and inside os only the models
-// read or write it.
+// writes name their offsets, does not either; and wmu, the write lock of Go's poll.FD (its fdMutex,
+// which the model's poll.FD does not have), held by Write. Unexported fields of an unexported type:
+// no code outside os can observe them (reflection and unsafe are not modelled), and inside os only
+// the models read or write them.
 type file struct {
 	pfd         poll.FD
 	name        string
@@ -49,6 +51,7 @@ type file struct {
 	appendMode  bool                    // whether file is opened for appending
 	inRoot      bool                    // whether file is opened in a Root
 	off         int64                   // MODEL: the kernel's file offset (f_pos)
+	wmu         sync.Mutex              // MODEL: poll.FD's write lock, held by Write
 }
 
 const (
@@ -127,6 +130,39 @@ func OpenFile(name string, flag int, perm FileMode) (*File, error) {
 		}
 	}
 }
+
+// MODEL: NewFile (file.go, file_unix.go's newFileFromNewFile and newFile with kindNewFile): nil for
+// a negative fd (Go's first check), else a *File of fd named name, as OpenFile builds one, with
+// stdoutOrErr for fd 1 and 2 (Go's). Go also reads the fd's flags (unix.Fcntl, to keep a
+// non-blocking fd pollable), registers a pollable fd with the runtime poller and sets a finalizer,
+// none of which Go code observes: the extension has no non-blocking or pollable fd, and the
+// finalizer is NOT COVERED as for OpenFile. The kernel's offset of an fd the program did not open
+// is unknown to the model (-1: Write and Read are stuck on it), but for the standard streams below.
+func NewFile(fd uintptr, name string) *File {
+	fdi := int(fd)
+	if fdi < 0 {
+		return nil
+	}
+	return &File{modelNewFile(fdi, name, -1)}
+}
+
+// modelNewFile is NewFile's *file of fd, named name, at the kernel's offset off.
+func modelNewFile(fd int, name string, off int64) *file {
+	inner := &file{name: name, stdoutOrErr: fd == 1 || fd == 2, off: off}
+	inner.pfd.Sysfd = fd
+	inner.pfd.IsStream = true
+	inner.pfd.ZeroReadIsEOF = true
+	return inner
+}
+
+// MODEL: the standard output and standard error (file.go: `Stdout = NewFile(uintptr(syscall.Stdout),
+// "/dev/stdout")`, `Stderr = NewFile(uintptr(syscall.Stderr), "/dev/stderr")`): NewFile's *File, at
+// the kernel's offset 0, which the extension's boot assumption gives fd 1 and fd 2 (each process
+// starts with them open write-only at offset 0 on a file of the roots' trees: GooseLang/Ext/Fs/
+// Impl.lean, FsInit and MachineCrash). Stdin stays trusted: not allocated (Code/os.toml).
+var Stdout = &File{modelNewFile(1, "/dev/stdout", 0)}
+
+var Stderr = &File{modelNewFile(2, "/dev/stderr", 0)}
 
 // MODEL: (*File).Close (file_posix.go, file_unix.go's file.close): a nil *File returns ErrInvalid
 // without a system call (Go's own first line); a closed one (fd -1) returns
@@ -297,12 +333,14 @@ func (f *File) Seek(offset int64, whence int) (ret int64, err error) {
 // a zero-byte write(2) whose answer depends on the fd's mode (EBADF on a read-only fd), returns
 // (0, nil) or (0, f.wrapErr("write", e)) for any errno, changing nothing (POSIX; measured,
 // TestEmptyWrite; examples/osfs/semantics/model_os_writefile.go). Not modelled: a closed file, an
-// unknown offset, a write reaching modelOffMax. Concurrent Write or Read calls on one File, which
-// Go serializes (poll.FD's fdMutex; Linux's f_pos update is atomic), read and write off without a
-// lock here: the model has at least Go's outcomes (also lost offset updates, which Go has not; in
-// gc builds os's TestWriteAtConcurrent fails for that reason).
+// unknown offset, a write reaching modelOffMax. Concurrent Write calls on one File are serialized
+// by wmu, held for the whole call, as poll.FD.Write holds fdMutex's write lock (os.Stderr is shared
+// by every logger of a program). A Read concurrent with a Write reads off without a lock (Go: the
+// read lock, a separate one, and Linux's atomic f_pos update): a race on off, which no proof has.
 func (f *File) Write(b []byte) (n int, err error) {
 	inner := f.file
+	inner.wmu.Lock()
+	defer inner.wmu.Unlock()
 	fd := inner.pfd.Sysfd
 	off := inner.off
 	l := len(b)

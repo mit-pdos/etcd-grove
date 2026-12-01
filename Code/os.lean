@@ -974,6 +974,9 @@ noncomputable def modelWrapErrno [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def modelMode [GooseExts] [GoGlobalContext] : GoString :=
   go!"os.modelMode"
 
+noncomputable def modelNewFile [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.modelNewFile"
+
 noncomputable def modelStatAbove [GooseExts] [GoGlobalContext] : GoString :=
   go!"os.modelStatAbove"
 
@@ -1082,7 +1085,7 @@ noncomputable def fsWithCall [GooseExts] [GoGlobalContext] : GoString :=
     Perennial's append treats as an assumption already
     (examples/osfs/semantics/model_os_readdirnames_len.go).
 
-    go: model.go:491:16 -/
+    go: model.go:529:16 -/
 noncomputable def File.Readdirnames.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "n"
@@ -1332,6 +1335,49 @@ noncomputable def LinkError.Error.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- MODEL: NewFile (file.go, file_unix.go's newFileFromNewFile and newFile with kindNewFile): nil for
+    a negative fd (Go's first check), else a *File of fd named name, as OpenFile builds one, with
+    stdoutOrErr for fd 1 and 2 (Go's). Go also reads the fd's flags (unix.Fcntl, to keep a
+    non-blocking fd pollable), registers a pollable fd with the runtime poller and sets a finalizer,
+    none of which Go code observes: the extension has no non-blocking or pollable fd, and the
+    finalizer is NOT COVERED as for OpenFile. The kernel's offset of an fd the program did not open
+    is unknown to the model (-1: Write and Read are stuck on it), but for the standard streams below.
+
+    go: model.go:141:6 -/
+noncomputable def NewFile.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fd"
+  (Lam "name"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType File.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType File.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "fd" (App (Val (GoInstruction (GoAlloc go.uintptr))) (Var "fd"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "fd")))
+  (Let "fdi" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc File.ty))) (Let "$v0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fdi"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelNewFile []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral File.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType file.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType File.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "fdi")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType File.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType File.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "fdi") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType File.ty)))) (Var "$res0"))))))
+
 /-- MODEL: (*File).Read (file.go, file_posix.go's read, poll.FD.Read): for a non-empty b, one
     read(2) at the file offset of at most modelMaxRW bytes, EINTR retried; the offset advances by
     what was read; 0 bytes is io.EOF; an error is f.wrapErr("read", e) with n = 0, the offset
@@ -1339,7 +1385,7 @@ noncomputable def LinkError.Error.impl [GooseExts] [GoGlobalContext] : val :=
     copied into b). An empty b returns 0, nil at once (poll.FD.Read). Not modelled: a closed file, an
     unknown offset, a read reaching modelOffMax.
 
-    go: model.go:340:16 -/
+    go: model.go:378:16 -/
 noncomputable def File.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "b"
@@ -1500,7 +1546,7 @@ noncomputable def File.Read.impl [GooseExts] [GoGlobalContext] : val :=
     followed by another. fsPRead's data is copied into b (a failed pread may have written a prefix of
     b, which is copied and not counted, as in Go).
 
-    go: model.go:169:16 -/
+    go: model.go:205:16 -/
 noncomputable def File.ReadAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "b"
@@ -1783,12 +1829,12 @@ noncomputable def genericReadFrom.impl [GooseExts] [GoGlobalContext] : val :=
     a zero-byte write(2) whose answer depends on the fd's mode (EBADF on a read-only fd), returns
     (0, nil) or (0, f.wrapErr("write", e)) for any errno, changing nothing (POSIX; measured,
     TestEmptyWrite; examples/osfs/semantics/model_os_writefile.go). Not modelled: a closed file, an
-    unknown offset, a write reaching modelOffMax. Concurrent Write or Read calls on one File, which
-    Go serializes (poll.FD's fdMutex; Linux's f_pos update is atomic), read and write off without a
-    lock here: the model has at least Go's outcomes (also lost offset updates, which Go has not; in
-    gc builds os's TestWriteAtConcurrent fails for that reason).
+    unknown offset, a write reaching modelOffMax. Concurrent Write calls on one File are serialized
+    by wmu, held for the whole call, as poll.FD.Write holds fdMutex's write lock (os.Stderr is shared
+    by every logger of a program). A Read concurrent with a Write reads off without a lock (Go: the
+    read lock, a separate one, and Linux's atomic f_pos update): a race on off, which no proof has.
 
-    go: model.go:304:16 -/
+    go: model.go:340:16 -/
 noncomputable def File.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "b"
@@ -1796,11 +1842,14 @@ noncomputable def File.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (Var "n")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "$res1" (Var "err")
-  (Seq (App (Val exceptionDo)
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
   (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType File.ty)))) (Var "f"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (App (Val (GoInstruction (StructFieldRef File.ty go!"file"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType File.ty)))) (Var "f"))))
   (Let "inner" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType file.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType file.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.internal.poll.FD.ty go!"Sysfd"))) (App (Val (GoInstruction (StructFieldRef file.ty go!"pfd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner")))))
   (Let "fd" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1918,7 +1967,15 @@ noncomputable def File.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "fd") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType file.ty)))) (Pair (Var "inner") (Var "$r0"))))))))))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef file.ty go!"wmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef file.ty go!"wmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType file.ty)))) (Pair (Var "inner") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
 /-- MODEL: (*File).WriteAt (file.go, poll.FD.Pwrite). A negative offset returns Go's error without a
@@ -1928,7 +1985,7 @@ noncomputable def File.Write.impl [GooseExts] [GoGlobalContext] : val :=
     extension's PWriteStart and PWriteFinish), never of empty data; with errno 0 it always writes
     something, so Pwrite's io.ErrUnexpectedEOF branch is unreachable.
 
-    go: model.go:207:16 -/
+    go: model.go:243:16 -/
 noncomputable def File.WriteAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "b"
@@ -2205,7 +2262,7 @@ noncomputable def genericWriteTo.impl [GooseExts] [GoGlobalContext] : val :=
     htree's end, 2^63-1, not from the size), a directory's result past modelSeekMax (its limit is
     2^63-1), a result at or past modelOffMax.
 
-    go: model.go:247:16 -/
+    go: model.go:283:16 -/
 noncomputable def File.Seek.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "offset"
@@ -2487,7 +2544,7 @@ noncomputable def Open.impl [GooseExts] [GoGlobalContext] : val :=
     not model. A name with a NUL byte (Go: EINVAL without a system call) is not a path of the roots'
     trees: the extension is stuck on it.
 
-    go: model.go:115:6 -/
+    go: model.go:118:6 -/
 noncomputable def OpenFile.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "name"
   (Lam "flag"
@@ -2579,7 +2636,7 @@ noncomputable def OpenFile.impl [GooseExts] [GoGlobalContext] : val :=
     (the extension's Rename, after its own CallBegin, each attempt). Go's body is not translated: its
     SameFile reads fileStat.sys, which the models leave zero.
 
-    go: model.go:460:6 -/
+    go: model.go:498:6 -/
 noncomputable def Rename.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "oldpath"
   (Lam "newpath"
@@ -2866,7 +2923,7 @@ noncomputable def WriteFile.impl [GooseExts] [GoGlobalContext] : val :=
     a directory's fd, OutClose for a directory's outside the roots' trees (fsFdKind, a query of the
     model's state, not a system call, decides).
 
-    go: model.go:139:16 -/
+    go: model.go:175:16 -/
 noncomputable def File.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
@@ -2992,7 +3049,7 @@ noncomputable def syscallMode.impl [GooseExts] [GoGlobalContext] : val :=
     looking at the fd, without a system call (the extension's ftruncate is stuck on it). fsFtruncate
     is the extension's FtruncateStart and FtruncateFinish. Not modelled: a closed file.
 
-    go: model.go:405:16 -/
+    go: model.go:443:16 -/
 noncomputable def File.Truncate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "size"
@@ -3071,7 +3128,7 @@ noncomputable def File.Truncate.impl [GooseExts] [GoGlobalContext] : val :=
     directory's outside the roots' trees (fsFdKind). A failed Fsync changes nothing (the extension
     assumes no failed writeback) and never returns EINTR.
 
-    go: model.go:430:16 -/
+    go: model.go:468:16 -/
 noncomputable def File.Sync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
@@ -3520,7 +3577,7 @@ noncomputable def MkdirAll.impl [GooseExts] [GoGlobalContext] : val :=
     strictly below a root and canonical: the model is stuck on any other (as every path step).
     examples/osfs/semantics/model_os_removeall.go.
 
-    go: model.go:806:6 -/
+    go: model.go:844:6 -/
 noncomputable def RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -3903,7 +3960,7 @@ noncomputable def newRawConn.impl [GooseExts] [GoGlobalContext] : val :=
 /-- MODEL: Stat (stat.go): testlog.Stat(name), a no-op outside go test's logging (its logger is
     nil), then statNolog: modelStat with Op "stat".
 
-    go: model.go:604:6 -/
+    go: model.go:642:6 -/
 noncomputable def Stat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "name"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc FileInfo.ty))) (App (Val (GoInstruction (GoZeroVal FileInfo.ty))) (Val #())))
@@ -3931,7 +3988,7 @@ noncomputable def Stat.impl [GooseExts] [GoGlobalContext] : val :=
     roots' trees there are no symlinks and no root is one (the extension's environment), so lstat
     answers as stat does on every path below an ancestor of a root.
 
-    go: model.go:611:6 -/
+    go: model.go:649:6 -/
 noncomputable def Lstat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "name"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc FileInfo.ty))) (App (Val (GoInstruction (GoZeroVal FileInfo.ty))) (Val #())))
@@ -3960,7 +4017,7 @@ noncomputable def Lstat.impl [GooseExts] [GoGlobalContext] : val :=
     extension's Fstat gives only the size, and is stuck on a directory's fd, so the mode is a regular
     file's (modelMode(0)); the name is filepathlite.Base(f.name), as fillFileStatFromSys sets it.
 
-    go: model.go:382:16 -/
+    go: model.go:420:16 -/
 noncomputable def File.Stat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
@@ -4415,7 +4472,7 @@ noncomputable def File.spliceToFile.impl [GooseExts] [GoGlobalContext] : val :=
     their kernel offsets, which poll.FD does not hold). Go reads the function from the package
     variable pollCopyFileRange, which only os's tests reassign.
 
-    go: model.go:954:16 -/
+    go: model.go:992:16 -/
 noncomputable def File.copyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "r"
@@ -4795,7 +4852,7 @@ noncomputable def tryLimitedReader.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelErrno is syscall's errnoErr of an errno: nil for 0, else Errno(e) as an error.
 
-    go: model.go:73:6 -/
+    go: model.go:76:6 -/
 noncomputable def modelErrno.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -4821,7 +4878,7 @@ noncomputable def modelErrno.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelPathError is &PathError{Op: op, Path: path, Err: err} as an error.
 
-    go: model.go:81:6 -/
+    go: model.go:84:6 -/
 noncomputable def modelPathError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "path"
@@ -4845,7 +4902,7 @@ noncomputable def modelPathError.impl [GooseExts] [GoGlobalContext] : val :=
 /-- modelPathErrorPtr is &PathError{Op: op, Path: path, Err: err}, the pointer (RemoveAll's model
     changes its Path after making it, as Go does).
 
-    go: model.go:87:6 -/
+    go: model.go:90:6 -/
 noncomputable def modelPathErrorPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "path"
@@ -4868,7 +4925,7 @@ noncomputable def modelPathErrorPtr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelWrapErrno is f.wrapErr(op, Errno(e)) for an errno e != 0 of the file inner.
 
-    go: model.go:92:6 -/
+    go: model.go:95:6 -/
 noncomputable def modelWrapErrno.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "inner"
@@ -4894,7 +4951,7 @@ noncomputable def modelWrapErrno.impl [GooseExts] [GoGlobalContext] : val :=
     ModeDir for a directory, ModeSymlink for a symlink): the type, and arbitrary other bits (the
     extension does not model permissions, so any of them may be set).
 
-    go: model.go:99:6 -/
+    go: model.go:102:6 -/
 noncomputable def modelMode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ty"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc FileMode.ty))) (App (Val (GoInstruction (GoZeroVal FileMode.ty))) (Val #())))
@@ -4908,6 +4965,46 @@ noncomputable def modelMode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore FileMode.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad FileMode.ty))) (Var "$res0")))))
 
+/-- modelNewFile is NewFile's *file of fd, named name, at the kernel's offset off.
+
+    go: model.go:150:6 -/
+noncomputable def modelNewFile.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fd"
+  (Lam "name"
+  (Lam "off"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType file.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType file.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "off" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "off"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "fd" (App (Val (GoInstruction (GoAlloc go.int))) (Var "fd"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc file.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$v1" (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "fd")) (Val #(W64 1)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "fd")) (Val #(W64 2)))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.int64))) (Var "off"))
+  (App (Val (GoInstruction (CompositeLiteral file.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"stdoutOrErr")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"off")) (ElementExpression go.int64 (Var "$v2")))]))))))
+  (Let "inner" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType file.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType file.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType file.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.internal.poll.FD.ty go!"ZeroReadIsEOF"))) (App (Val (GoInstruction (StructFieldRef file.ty go!"pfd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner")))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.internal.poll.FD.ty go!"IsStream"))) (App (Val (GoInstruction (StructFieldRef file.ty go!"pfd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner")))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.internal.poll.FD.ty go!"Sysfd"))) (App (Val (GoInstruction (StructFieldRef file.ty go!"pfd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "inner")))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType file.ty)))) (Pair (Var "inner") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType file.ty)))) (Var "$res0")))))))
+
 /-- modelStatAbove is Stat's and Lstat's body at a strict ancestor of a root (fsPathKind 2), with no
     extension step: a fresh fileStat of arbitrary size whose mode is ModeDir or ModeSymlink with
     arbitrary other bits, and a nil error; or a nil FileInfo and &PathError{op, name, Errno(e)}, e any
@@ -4916,7 +5013,7 @@ noncomputable def modelMode.impl [GooseExts] [GoGlobalContext] : val :=
     ENOMEM, ...), and neither changes anything; the model also lets Stat see a symlink (only more
     answers). examples/osfs/semantics/model_os_stat_above.go.
 
-    go: model.go:528:6 -/
+    go: model.go:566:6 -/
 noncomputable def modelStatAbove.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "name"
@@ -5011,7 +5108,7 @@ noncomputable def modelStatAbove.impl [GooseExts] [GoGlobalContext] : val :=
     modelled), and where it fails Open can fail with the same errno. At an ancestor of a root
     (fsPathKind 2), modelStatAbove. examples/osfs/semantics/model_os_stat.go, model_os_stat_above.go.
 
-    go: model.go:559:6 -/
+    go: model.go:597:6 -/
 noncomputable def modelStat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "name"
@@ -5176,7 +5273,7 @@ noncomputable def modelStat.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelUnlinkLoop is unlink(2) of p, each attempt after its own CallBegin, EINTR retried: the errno.
 
-    go: model.go:616:6 -/
+    go: model.go:654:6 -/
 noncomputable def modelUnlinkLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
@@ -5205,7 +5302,7 @@ noncomputable def modelUnlinkLoop.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelRmdirLoop is rmdir(2) of p, each attempt after its own CallBegin, EINTR retried: the errno.
 
-    go: model.go:626:6 -/
+    go: model.go:664:6 -/
 noncomputable def modelRmdirLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
@@ -5235,7 +5332,7 @@ noncomputable def modelRmdirLoop.impl [GooseExts] [GoGlobalContext] : val :=
 /-- modelOpenLoop is open(p, O_RDONLY|O_CLOEXEC), each attempt after its own CallBegin, EINTR
     retried: (fd, errno).
 
-    go: model.go:637:6 -/
+    go: model.go:675:6 -/
 noncomputable def modelOpenLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -5279,7 +5376,7 @@ noncomputable def modelOpenLoop.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelCloseFd closes the fd of a file or of a directory (fsFdKind), ignoring the errno.
 
-    go: model.go:647:6 -/
+    go: model.go:685:6 -/
 noncomputable def modelCloseFd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "fd"
   (Seq (App (Val exceptionDo)
@@ -5296,7 +5393,7 @@ noncomputable def modelCloseFd.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelPrefixPath is `pe.Path = pre + "/" + pe.Path` for a non-nil pe (removeall_at.go).
 
-    go: model.go:656:6 -/
+    go: model.go:694:6 -/
 noncomputable def modelPrefixPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pe"
   (Lam "pre"
@@ -5355,7 +5452,7 @@ noncomputable def modelPrefixPath.impl [GooseExts] [GoGlobalContext] : val :=
     more exactly when a chunk was full, which depends on the directory's size and on entries added
     meanwhile. Errnos: ENOENT 2, ENOTDIR 20, EISDIR 21, EPERM 1, EACCES 13.
 
-    go: model.go:703:6 -/
+    go: model.go:741:6 -/
 noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "parent"
   (Lam "base"
@@ -5655,7 +5752,7 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
     modelled: a closed file, an unknown offset, offsets reaching modelOffMax.
     examples/osfs/semantics/model_os_copy_file_range.go.
 
-    go: model.go:858:6 -/
+    go: model.go:896:6 -/
 noncomputable def modelCopyFileRangeRound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
   (Lam "src"
@@ -5802,7 +5899,7 @@ noncomputable def modelCopyFileRangeRound.impl [GooseExts] [GoGlobalContext] : v
 /-- modelHandleCopyFileRangeErr is internal/poll's handleCopyFileRangeErr (copy_file_range_linux.go),
     copied verbatim: os cannot call poll's unexported function.
 
-    go: model.go:890:6 -/
+    go: model.go:928:6 -/
 noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Lam "copied"
@@ -5885,7 +5982,7 @@ noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext]
     copyFileRange's writeLock/readLock (fdMutex, failing only on a closed file) are not modelled (as
     Read/Write do not lock either); one round is modelCopyFileRangeRound, EINTR retried.
 
-    go: model.go:922:6 -/
+    go: model.go:960:6 -/
 noncomputable def modelPollCopyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
   (Lam "src"
@@ -6106,6 +6203,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -6151,7 +6250,17 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Signal.ty Signal.ty))) (Val #(W64 9)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc File.ty))) (Let "$v0" (Let "$a0" (Val #(W64 1))
+  (Let "$a1" (Val #(go!"/dev/stdout"))
+  (Let "$a2" (Val #(W64 0))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelNewFile []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral File.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType file.ty) (Var "$v0")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc File.ty))) (Let "$v0" (Let "$a0" (Val #(W64 2))
+  (Let "$a1" (Val #(go!"/dev/stderr"))
+  (Let "$a2" (Val #(W64 0))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelNewFile []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral File.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType file.ty) (Var "$v0")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"os: invalid use of WriteAt on file opened with O_APPEND"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
@@ -6192,9 +6301,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errWriteAtInAppendMode))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val Stderr.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType File.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr Stderr))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val Stdout.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType File.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr Stdout))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val Stdin.init) (Val #()))))))
   (App (Val doExecute)
@@ -6271,6 +6380,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc Interrupt Signal.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc Kill Signal.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc Stdout (go.GoType.PointerType File.ty))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc Stderr (go.GoType.PointerType File.ty))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc errWriteAtInAppendMode go.error)) (Val #()))))))
   (App (Val doExecute)
@@ -7085,9 +7198,10 @@ structure file [GooseExts] where
   appendMode' : Bool
   inRoot' : Bool
   off' : w64
+  wmu' : _root_.Perennial.sync.Mutex
 
 noncomputable instance file.zero_val [GooseExts] : ZeroVal file :=
-  ⟨file.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨file.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def file.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"pfd" _root_.Perennial.internal.poll.FD.ty),
@@ -7097,7 +7211,8 @@ noncomputable instance file.zero_val [GooseExts] : ZeroVal file :=
 (go.field_decl.FieldDecl go!"stdoutOrErr" go.bool),
 (go.field_decl.FieldDecl go!"appendMode" go.bool),
 (go.field_decl.FieldDecl go!"inRoot" go.bool),
-(go.field_decl.FieldDecl go!"off" go.int64)]
+(go.field_decl.FieldDecl go!"off" go.int64),
+(go.field_decl.FieldDecl go!"wmu" _root_.Perennial.sync.Mutex.ty)]
 
 @[irreducible] noncomputable def file.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   file.fieldsUnsealed
@@ -7128,6 +7243,8 @@ class file.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_inRoot : ∀ (x : file) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet file.underlying go!"inRoot") (PairV #x #y) (Val #(({ x with inRoot' := y } : file)))
   get_off : ∀ (x : file), go.IsGoStepPureDetTagged under (StructFieldGet file.underlying go!"off") #x (Val #(x.off'))
   set_off : ∀ (x : file) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet file.underlying go!"off") (PairV #x #y) (Val #(({ x with off' := y } : file)))
+  get_wmu : ∀ (x : file), go.IsGoStepPureDetTagged under (StructFieldGet file.underlying go!"wmu") #x (Val #(x.wmu'))
+  set_wmu : ∀ (x : file) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet file.underlying go!"wmu") (PairV #x #y) (Val #(({ x with wmu' := y } : file)))
   method_set : go.MethodSetIs file.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType file.ty) [(go!"os.close", (some (go.signature.Signature [] false [go.error])))]
 
@@ -7149,6 +7266,8 @@ attribute [instance] file.TypeAssumptions.type_repr
   file.TypeAssumptions.set_inRoot
   file.TypeAssumptions.get_off
   file.TypeAssumptions.set_off
+  file.TypeAssumptions.get_wmu
+  file.TypeAssumptions.set_wmu
   file.TypeAssumptions.method_set
   file.TypeAssumptions.ptr_method_set
 
@@ -7552,6 +7671,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   errNoDeadline_unfold : FuncUnfold errNoDeadline [] errNoDeadline.impl
   errDeadlineExceeded_unfold : FuncUnfold errDeadlineExceeded [] errDeadlineExceeded.impl
   NewSyscallError_unfold : FuncUnfold NewSyscallError [] NewSyscallError.impl
+  NewFile_unfold : FuncUnfold NewFile [] NewFile.impl
   genericReadFrom_unfold : FuncUnfold genericReadFrom [] genericReadFrom.impl
   genericWriteTo_unfold : FuncUnfold genericWriteTo [] genericWriteTo.impl
   Mkdir_unfold : FuncUnfold Mkdir [] Mkdir.impl
@@ -7584,6 +7704,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   modelPathErrorPtr_unfold : FuncUnfold modelPathErrorPtr [] modelPathErrorPtr.impl
   modelWrapErrno_unfold : FuncUnfold modelWrapErrno [] modelWrapErrno.impl
   modelMode_unfold : FuncUnfold modelMode [] modelMode.impl
+  modelNewFile_unfold : FuncUnfold modelNewFile [] modelNewFile.impl
   modelStatAbove_unfold : FuncUnfold modelStatAbove [] modelStatAbove.impl
   modelStat_unfold : FuncUnfold modelStat [] modelStat.impl
   modelUnlinkLoop_unfold : FuncUnfold modelUnlinkLoop [] modelUnlinkLoop.impl
@@ -7656,6 +7777,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.errNoDeadline_unfold
   Assumptions.errDeadlineExceeded_unfold
   Assumptions.NewSyscallError_unfold
+  Assumptions.NewFile_unfold
   Assumptions.genericReadFrom_unfold
   Assumptions.genericWriteTo_unfold
   Assumptions.Mkdir_unfold
@@ -7688,6 +7810,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.modelPathErrorPtr_unfold
   Assumptions.modelWrapErrno_unfold
   Assumptions.modelMode_unfold
+  Assumptions.modelNewFile_unfold
   Assumptions.modelStatAbove_unfold
   Assumptions.modelStat_unfold
   Assumptions.modelUnlinkLoop_unfold

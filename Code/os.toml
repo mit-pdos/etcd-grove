@@ -70,10 +70,11 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   "modelOpenLoop", "modelOtherBits", "modelPathError", "modelPathErrorPtr",
   "modelPollCopyFileRange", "modelPrefixPath", "modelRemoveAllFrom", "modelRmdirLoop",
   "modelSeekMax", "modelStat", "modelStatAbove", "modelUnlinkLoop", "modelWrapErrno",
+  "modelNewFile",
   # the declarations the model replaces (its Go, translated)
   "file", "OpenFile", "File.Close", "File.ReadAt", "File.WriteAt", "File.Seek", "File.Write",
   "File.Read", "File.Stat", "File.Truncate", "File.Sync", "Rename", "File.Readdirnames", "Stat",
-  "Lstat", "RemoveAll", "File.copyFileRange"]
+  "Lstat", "RemoveAll", "File.copyFileRange", "NewFile", "Stdout", "Stderr"]
 # what the models use: errors.New, io.EOF, fs.PathError and FileInfo, syscall.Errno
 imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "sync/atomic", "time",
   "internal/filepathlite", "internal/gomodel",
@@ -94,12 +95,11 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsFdKind", "fsClose", "fsDirClose",
   # a model body would replace the runtime's in gc builds, whose programs (and os's own tests) need
   # the real arguments.
   "runtime_args",
-  # (2026-11-07) the initializer's standard streams, the user's decisions (Perennial fix-semantics
-  # Case 33; TrustedCode/os.lean): `Stdin`/`Stdout` do nothing (variables not allocated); `Stderr`
-  # allocates its variable and stores an arbitrary in-range address with no cell, not reserved
-  # (`GoPrealloc`). Translated code (raft's default logger, dsverify's dlog) loads them, so they
-  # cannot be skipped, and an address with no cell has no Go expression.
-  "Stdin", "Stdout", "Stderr",
+  # (2026-11-07) the initializer's standard input, the user's decision (Perennial fix-semantics
+  # Case 33; TrustedCode/os.lean): `Stdin` does nothing (the variable is not allocated). `Stdout`
+  # and `Stderr` are the model's since #72 (2026-12-01, the user's approval of P4: the model's
+  # `NewFile` at the boot assumption's offset; below).
+  "Stdin",
   # (zap-z2, 2026-11-23, as Perennial's os.toml) `runtime_beforeExit` (a `go:linkname` into the
   # runtime's `os_beforeExit`, which `Exit` calls): nothing (TrustedCode/os.lean)
   "runtime_beforeExit"]
@@ -117,7 +117,9 @@ translate_types = true
 dir = "models/os"
 replaces = ["file", "OpenFile", "File.Close", "File.ReadAt", "File.WriteAt", "File.Seek",
   "File.Write", "File.Read", "File.Stat", "File.Truncate", "File.Sync", "Rename",
-  "File.Readdirnames", "Stat", "Lstat", "RemoveAll", "File.copyFileRange"]
+  "File.Readdirnames", "Stat", "Lstat", "RemoveAll", "File.copyFileRange",
+  # (#72, 2026-12-01) the standard streams over the boot assumption's fd 1 and fd 2
+  "NewFile", "Stdout", "Stderr"]
 
 [[skip]]
 names = ["modelDirNames", "modelDirNamesMu"]

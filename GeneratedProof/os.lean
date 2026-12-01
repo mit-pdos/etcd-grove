@@ -687,6 +687,7 @@ noncomputable instance file_typed_pointsto :
     "appendMode" ∷ typedPointsto (structFieldRef os.file go!"appendMode" l) v.appendMode' dq ∗
     "inRoot" ∷ typedPointsto (structFieldRef os.file go!"inRoot" l) v.inRoot' dq ∗
     "off" ∷ typedPointsto (structFieldRef os.file go!"off" l) v.off' dq ∗
+    "wmu" ∷ typedPointsto (structFieldRef os.file go!"wmu" l) v.wmu' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -821,6 +822,22 @@ noncomputable instance file_access_store_off (l : Loc) (v : os.file) (off' : w64
       (typedPointsto (structFieldRef os.file go!"off" l) v.off' (DFrac.own 1))
       (typedPointsto (structFieldRef os.file go!"off" l) off' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with off' := off' } : os.file) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance file_access_load_wmu (l : Loc) (v : os.file) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef os.file go!"wmu" l) v.wmu' dq)
+      (typedPointsto (structFieldRef os.file go!"wmu" l) v.wmu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance file_access_store_wmu (l : Loc) (v : os.file) (wmu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef os.file go!"wmu" l) v.wmu' (DFrac.own 1))
+      (typedPointsto (structFieldRef os.file go!"wmu" l) wmu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wmu' := wmu' } : os.file) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

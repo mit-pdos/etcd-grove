@@ -168,43 +168,19 @@ var (
 `NewFile` wraps the descriptor in a `*File`: it reads the descriptor's flags (`unix.Fcntl`, a
 system call), registers it with the runtime's poller (`runtime_pollServerInit`,
 `runtime_pollOpen`, linknames) and sets a finalizer (`runtime.SetFinalizer(f.file,
-(*file).close)`). It cannot panic. These initializers are not translated, by the user's decision
+(*file).close)`). It cannot panic. `Stdout` and `Stderr` are the Go model's (`models/os/model.go`:
+`NewFile`'s model at the offset 0 the file extension's boot assumption gives fd 1 and fd 2; #72,
+2026-12-01, the user's approval of P4). `Stdin` is not translated, by the user's decision
 (Perennial fix-semantics Case 33, 2026-11-04: "I don't want to reason about any of that. What about a
 trusted model that does nothing? This is conservative because it leaves Stdin, Stdout, Stderr as
 undefined, so any code relying on it will be unprovable. I do not want to follow the rule
-'translatable => *must* verify' in this case."). The models give a proof less than Go does,
+'translatable => *must* verify' in this case."). Its model gives a proof less than Go does,
 never more: -/
 
 /-- `Stdin`'s initializer. The model does nothing: the variable is not allocated, so code that
 loads `os.Stdin` is stuck (has no proof), where Go reads a `*File`. -/
 def Stdin.init : val :=
   λ: <>, #()
-
-/-- `Stdout`'s initializer. The model does nothing: the variable is not allocated, so code that
-loads `os.Stdout` is stuck (has no proof), where Go reads a `*File`. -/
-def Stdout.init : val :=
-  λ: <>, #()
-
-/-- `Stderr`'s initializer. Unlike `Stdin` and `Stdout`, the model allocates the variable,
-because package initializers that only load `os.Stderr` (raft's `defaultLogger`,
-`log.New(os.Stderr, ...)`) must be provable. It stores a pointer from `GoPrealloc`: an arbitrary
-address in `(0, maxAddr)` (`go_prealloc_step`), at which the model allocates no cell. So the
-variable holds a non-`nil` `*File`, as in Go, and loading it steps; anything that reads or writes
-through it (a method call, a field, `*os.Stderr = File{}`) has no proof: a proof covers every
-placement, and in those where no later allocation lands at that address the access is stuck,
-where Go reads or writes the `File`. `GoPrealloc` reserves nothing: a later allocation may land at
-the address, so the address's order against allocations, and whether it equals a later
-allocation's, are nondeterministic; a program that compares them (`unsafe.Pointer(os.Stderr) ==
-unsafe.Pointer(new(File))`) may then fail in the model where Go does not, which only makes the
-model less defined than Go. (2026-11-07, the review of `os-init-lean`: first a fresh `Alloc #()`,
-a writable cell, so `*os.Stderr = os.File{}; log.Printf("x")` ran in the model and panics in Go;
-then `maxAddr + 1`, outside every allocation, which a program walking addresses from
-`os.Stderr` up to a later allocation could tell apart from Go's.) -/
-def Stderr.init : val :=
-  λ: <>,
-    go.GlobalAlloc go!"os.Stderr" (go.GoType.PointerType (go.GoType.Named go!"os.File" [])) #() ;;
-    GlobalVarAddr go!"os.Stderr" #() <-[go.GoType.PointerType (go.GoType.Named go!"os.File" [])]
-      (GoPrealloc #())
 
 end code
 end os
