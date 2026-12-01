@@ -1212,10 +1212,13 @@ PROJECTS = [
         repo=None,
         rev=None,
         local=os.path.join("models", "gods"),
-        lean_roots=["github.com/emirpasic/gods="],
+        # (encoding/json, which the red-black tree's and treemap's JSON methods name: the main tree's,
+        # from its model, J1 of mit-pdos/etcd-grove#24)
+        lean_roots=["github.com/emirpasic/gods=", "encoding/json="],
         packages=["./utils", "./containers", "./maps", "./trees", "./trees/redblacktree",
                   "./maps/treemap"],
         owned=[os.path.join("github_com", "emirpasic")],
+        std_models=["encoding/json"],
     ),
     Project(
         name="dist-std",

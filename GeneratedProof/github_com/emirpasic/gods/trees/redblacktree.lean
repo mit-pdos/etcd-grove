@@ -2,7 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
-public import Perennial.GeneratedProof.encoding.json
+public import GeneratedProof.encoding.json
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.emirpasic.gods.containers
 public import GeneratedProof.github_com.emirpasic.gods.trees
