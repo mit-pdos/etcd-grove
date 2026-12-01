@@ -8,7 +8,8 @@ from the drawn invariants every server's caller laws hold), discharged as far as
 the rest an explicit bundle `antOpenLaws`:
 
 * **the concrete choices** (`antCh`): (helper lcd) the election hooks `antElect` (the role mirror, the pending
-  observation, the synced flag, over the packed per-server names `γd`), no per-request hook (`req`/`flight`/`done`/`flightR` are `True`), the wire `antWa` (helper sr),
+  observation, the synced flag, over the packed per-server names `γd`), (helper ha) the reply freeze's hooks (`chan` = `antChan`, `done` = `antDone`, `cellR` = `cellH`, `flightR` = `frH`, the
+  tie `tieF`; `req`/`flight` are `True`), the wire `antWa` (helper sr),
   the report state `antRV` (helper tv), `roleMu`'s ghost `antRoleR` over per-server names `γr`/`γo` (helper rp),
   no `fired` evidence, the σ link's mask `gprotN`, and per server the one-shot piece `rcInit` (the role
   invariant's quarter of the role reported, its half of the sync record, its empty deposit map);
@@ -18,7 +19,7 @@ the rest an explicit bundle `antOpenLaws`:
   (`Tok.ready`: the boot report mints it, every other law needs it); from it, `rcInit` and the generation's crash
   token, the role invariant `roleSI` of the server's raft context (`roleSI_init`) and the crash token's invariant
   (`antCrN`, which `ant_winView` reads) are allocated, and the other laws hold;
-* **proved** at every server: `respLaw` (no per-request hook), `roleLaw` (`ant_roleLaw`), `syncLaw`
+* **proved** at every server: `respLaw` (helper ha: `ant_respLaw`, the reply freeze, `Flight.lean`), `roleLaw` (`ant_roleLaw`), `syncLaw`
   (`ant_syncLaw`), `obsLaw` (`ant_obsLaw`, the role reports' fit by `repFits_role`), `rvLaw`/`pvLaw`/`tnLaw`
   (`ant_rvLaw`, `ant_pvLaw`, `ant_tnLaw`, their fail laws `ant_failLawsV`), raft's image law (`ant_imgLaw`, in
   `ant_srvLaws`), the arm (`ant_srvArm`);
@@ -96,10 +97,10 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   elect := antElect N.γ N.γg γd
   req := fun _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
-  done := fun _ _ _ _ _ => iprop(True)
+  done := fun i m γc ok rt => antDone N.γ i m γc ok rt
   wa := antWa N.γ
-  flightR := fun _ _ => iprop(True)
-  cellR := fun _ _ => iprop(True)
+  flightR := fun i _ => frH N.γ i
+  cellR := fun i o => cellH N.γ i o
   R := antRV (antACc D N h) N.γa γr
   roleR := fun i => antRoleR N.γ N.γg γr (γo i) i
   fired := fun _ _ => iprop(True)
@@ -107,8 +108,8 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   ext := iprop(True)
   rcInit := fun i => iprop(antRcInit γr γo γd N.γ.tie i ∗ monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0)
   wa_ch := antWa_ch N.γ
-  chan := fun _ _ _ => iprop(True)
-  tie := fun i g => dghostVar (N.γ.tie i) DFrac.discard (some g)
+  chan := fun i m γc => antChan (antACc D N h) i m γc
+  tie := fun i g => tieF N.γ i g
 
 /-- The start's choices at the concrete `LawCh`. -/
 abbrev antTc (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
@@ -121,7 +122,7 @@ invariant (`roleSI`, helper rp) and raft's crash token's invariant (`antCrN`, he
 with raft's crash invariant (`srvDurInvRaw`, which `ant_winView` opens). -/
 def antLawCtx (T : SrvT GF) (γr γo : SID → GName) (γd : SID → RoleD) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(antInv T.ac ∗ gprot.Inv T.γ ∗ tokF T.ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI T.γ γr (γo i) (γd i) rc i) ∗
-    inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw T.γ rc i)
+    inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw T.γ rc i ∗ tieF T.ac.γ i rc.dur.pw)
 
 instance antLawCtx_persistent T γr γo γd rc i : Persistent (antLawCtx (GF := GF) T γr γo γd rc i) := by
   unfold antLawCtx; infer_instance
@@ -248,7 +249,7 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
     (i : SID) :
     antRoleG3 (GF := GF) (γr i) (γo i) (γd i) ⊢ chInit N (antCh D N h γr γo γd) i := by
   unfold antRoleG3 chInit
-  iintro ⟨Hr, Ho, Hd, Hm, Hp, Hsy⟩ ⟨Hv, Hs, Ha, Hbt, Happ, Ht⟩
+  iintro ⟨Hr, Ho, Hd, Hm, Hp, Hsy⟩ ⟨Hv, Hs, Ha, Hbt, Happ, Ht, Hcel, Hfr⟩
   ihave ⟨Hr1, Hr2⟩ := (ghostVar_split_half (γr i) 1 follower).1 $$ Hr
   ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half (γr i) (1 : Qp).half follower).1 $$ Hr2
   ihave ⟨Ho1, Ho2⟩ := (ghostVar_split_half (γo i) 1 ((false, (0 : w32), none, 0) : SyncRec)).1 $$ Ho
@@ -280,7 +281,7 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
     isplitl [Hq1]; · iexact Hq1
     iexists _, _, _; iframe Ho1
     ileft; ipureintro; decide
-  isplitr; · itrivial
+  isplitl [Hcel Hfr]; · iframe Hfr Hcel
   isplitl [Hq2 Ho2 Hd Hm1 Hp1 Hsy Hbt Ht]
   · unfold antRcInit antRcInit0 roleQ
     iframe Hq2 Ho2 Hd Hm1 Hp1 Hsy Hbt Ht
@@ -311,19 +312,6 @@ theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γT : SI
   unfold antRcInit
   iintro H
   iexact H
-
-/-- The concrete hooks' response law: no per-request hook. -/
-theorem antCh_respLaw (rc : RCtx GF) (i : SID)
-    (hdone : rc.hk.net.done = fun _ _ _ _ _ => iprop(True)) (γ : GNames) : respLaw γ rc i := by
-  intro m ok rt A B im γc _ _
-  rw [hdone]
-  iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
-  imodintro
-  isplitr; · itrivial
-  iframe HL HS Hq
-  iintro %r -
-  imodintro
-  iexact Hpw
 
 theorem antTc_wa (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) : (antTc K D N h γr γo γd).wa = antWa N.γ := rfl
@@ -361,6 +349,8 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
   hcl := by show rc.hk.img.cl = _; rw [hhk]
   hresp := by show rc.hk.net.resp = _; rw [hhk]; rfl
   hpvd := hpvd
+  hcell := rfl
+  hwb := by show rc.hk.img.wb = _; rw [hhk]
 
 /-- **The laws at server `k + 1`** (`antRcLaws` at the concrete choices), from the open ones: the boot's law at
 the readiness token; from it, `rcInit` and the crash token, the role invariant and the crash token's invariant
@@ -415,7 +405,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact Hrd
     isplitr; · iexact Hsi
     isplitr; · iexact Hcr
-    iexact Hdi
+    isplitr; · iexact Hdi
+    unfold tieF; iexact Htie
   imodintro
   have hel : ElAt rc (sidOf (W64 ((k + 1 : Nat) : Int))) N.γ N.γg (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) :=
     elAt_of rc _ N.γ N.γg γd (by rw [hhk]; rfl)
@@ -431,7 +422,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   unfold rcLaws
   isplitr
   · ipureintro
-    exact antCh_respLaw rc _ (by rw [hhk]; rfl) _
+    exact ant_respLaw (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rc _ (List.mem_of_getElem? hik)
+      (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl)
   isplitr
   · iapply ant_roleLaw N.γg N.γ γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
       hel
@@ -449,7 +441,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   · rw [tcOf_rc]
     iframe Hai HI Hrd Hsi Hcr Hdi
   have hnet : (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net =
-      (tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ _ => iprop(True))
+      (tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (antCh D N h.2.2.2 γr γo γd).done
         (antCh D N h.2.2.2 γr γo γd).chan (antCh D N h.2.2.2 γr γo γd).tie).net := by
     show rc.hk.net = _
     rw [hhk]; rfl
@@ -508,11 +500,11 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   ihave #Hlwr := O.logWrite $$ Hctx
   ihave #Hld := O.logDel $$ Hctx
   iunfold antLawCtx at Hctx
-  icases Hctx with ⟨#Hc1, #Hc2, #Hc3, #Hc4, #Hc5, #Hc6⟩
+  icases Hctx with ⟨#Hc1, #Hc2, #Hc3, #Hc4, #Hc5, #Hc6, #Hc7⟩
   ihave #Hsw := hsw $$ [Hswr]
-  · iframe Hc1 Hc2 Hc3 Hc4 Hc5 Hc6 Hswr
+  · iframe Hc1 Hc2 Hc3 Hc4 Hc5 Hc6 Hc7 Hswr
   ihave #Hlw := hlw $$ [Hlwr]
-  · iframe Hc1 Hc2 Hc3 Hc4 Hc5 Hc6 Hlwr
+  · iframe Hc1 Hc2 Hc3 Hc4 Hc5 Hc6 Hc7 Hlwr
   isplitr; · iexact Hsync
   isplitr; · iexact Hobs
   isplitr; · iexact Hap
@@ -528,7 +520,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hsw
   isplitr; · iexact Hlw
   isplitr; · iexact Hld
-  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; iintro !>; iexact Htie
+  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieF; iintro !>; iexact Htie
 
 /-! ## `antSrvLaws.law` -/
 

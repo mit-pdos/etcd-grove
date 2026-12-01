@@ -467,9 +467,15 @@ def antWb (γ : AntNames) (i : SID) (g : GName) : IProp GF := iprop(∃ k : Nat,
 /-- (helper ha) **What an arm needs** (row K2): its deposit's receipt (read: the deposit is in the slot until the write's
 step), or, a write with no deposit (`NewRaft`'s rewrite of the stored term, `stWin`'s third disjunct), the stored term
 rewritten (row K7: the step leaves the image unchanged). -/
-def armEv (γ : AntNames) (i : SID) (w : Write) (v : NodeV) : Bool → IProp GF
-  | true => iprop(∃ g : GName, antWb γ i g)
-  | false => iprop(⌜w = .term v.dur.term⌝)
+def armEv (γ : AntNames) (i : SID) (w : Write) (v : NodeV) : Option GName → IProp GF
+  | some g => antWb γ i g
+  | none => iprop(⌜w = .term v.dur.term⌝)
+
+/-- (helper ha) What a writer carries to its arm: its deposit's receipt (`some g`), or nothing (`none`, a rewrite of the
+stored term, whose fact the report gives). -/
+def armR (γ : AntNames) (i : SID) : Option GName → IProp GF
+  | some g => antWb γ i g
+  | none => iprop(True)
 
 /-- **The per-server link** (`AntCtx.lk`'s instance): the client's quarter of each server's image (`M j`, its image at
 the copy `σ`, its stores' contents those of the views, `D`), and each server's slot at its image. -/
@@ -676,9 +682,9 @@ theorem lookup_delete_sub (Md : GMap Nat GName) (k j : Nat) (g : GName) (h : (Md
 /-- **The image law of the traced deployment** (`imgLaw`, hook R9's client side): raft's step of node `i`'s
 image happens inside the report protocol's invariant. A write's step (the store's armed token) makes the
 write (`sim_madeH.law`); `i`'s election syncs the copy (`sim_sync.law`); a write under a snapshot cannot
-happen (the snapshot store is empty). (helper ha) The reply freeze (rows K2-K5): the open flight's answer parked refutes
-a write's step (the record lent whole and the parked half), an answer sent leaves the step only a rewrite of the stored
-term (no deposit in the slot: the arm's evidence), which keeps the image's read fields; an election keeps them. -/
+happen (the snapshot store is empty). (helper ha) The reply freeze (rows K2-K5, K7): while the open flight is answered,
+no deposit is in the slot, so the armed write is a rewrite of the stored term (the arm's evidence, `SlotOk.arm`), which
+keeps the image's read fields (`Frz`); an election keeps them too. -/
 theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hids : ac.γg.srvs = ac.ids) (hm : sim_madeH.law) (hs : sim_sync.law) (hk : RaftHooks GF)
     (hN : hk.img.N = antN) (har : hk.img.ar = antAr γa) (hcl : hk.img.cl = antCl γa)
@@ -948,7 +954,7 @@ tell, at the disarm, that the view made was its own.) (helper ha) It reads its e
 receipt, or a rewrite of the stored term. -/
 theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
     (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (r : Nat) (v : NodeV) (w : Write)
-    (hann : v.ann = some w) (dep : Bool) :
+    (hann : v.ann = some w) (dep : Option GName) :
     antInv (GF := GF) ac ∗ slotQ ac.γ i r ∗ viewH ac.γ i v ∗ armRec ac.γ i r v ∗ armH γa i none ∗
       armEv ac.γ i w v dep ⊢
       |={E}=> armH γa i (some (w, r, v, false)) ∗ armEv ac.γ i w v dep := by
@@ -961,7 +967,7 @@ theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ 
   subst hae
   ihave Hx : iprop(⌜(∃ j g, Md.lookup j = some g) ∨ w = .term v.dur.term⌝ ∗ armEv ac.γ i w v dep ∗
       ghostMapAuth (ac.γ.dep i) 1 Md) $$ [Hev HMd]
-  · cases dep
+  · rcases dep with _ | g
     · simp only [armEv]
       icases Hev with %h
       iframe HMd
@@ -970,12 +976,12 @@ theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ 
       ipureintro; exact h
     · simp only [armEv]
       unfold antWb
-      icases Hev with ⟨%g, %j, Hj⟩
+      icases Hev with ⟨%j, Hj⟩
       icombine HMd Hj gives %hj
       iframe HMd
       isplitr
       · ipureintro; exact Or.inl ⟨j, g, hj⟩
-      iexists g, j; iexact Hj
+      iexists j; iexact Hj
   icases Hx with ⟨%hev, Hev, HMd⟩
   imod ghostVar_update_halves (some (w, r, v, false) : ArmV) (γa i) _ _ $$ Ha' Ha with ⟨Ha', Ha⟩
   imod Hcl $$ Hq [Ha' Hs Hv HMd Hmd HF HFD Hc Hfr HE] with -

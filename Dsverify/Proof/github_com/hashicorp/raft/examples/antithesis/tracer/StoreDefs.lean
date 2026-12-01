@@ -84,7 +84,9 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 variable [rsem : github_com.hashicorp.raft.Assumptions]
 
-/-- **A stable store write's report** (the caller's step): with raft's window for `op`, (helper rp) first the
+/-- **A stable store write's report** (the caller's step): with raft's window for `op`, (helper ha, design (b)) first the
+reply's flush (`beforeWrite`'s `flushReply`, `flushArg tc P'`: a writer deposits its window's second quarter there and
+gets `P'`, the receipt, back), then
 wrapper's role sync (`beforeWrite`'s `syncArgPre`, made unless `pre`, `NewRaft`'s own writes; the caller's `P` after it:
 e.g. the window with the role reported pinned to it), then the report of `op` (`stEvV`), which gives back the
 window (helper ev: as raft takes it back, `Wb`), the armed token, and the step from the made token back to the report
@@ -92,8 +94,9 @@ state. (helper sl) A write not waiting for `Attach` (`pre`) is `CurrentTerm` set
 (`SetUint64`'s condition). -/
 def stWriteLaw (tc : TracerCtx GF) (b0 : w64) (Ws Wb Ar Cl : StableOp → IProp GF) : IProp GF :=
   iprop(□ ∀ (op : StableOp) (pre : Bool), ⌜pre = true → op = .setU (go!"CurrentTerm" : List w8) b0⌝ -∗
-    Ws op -∗ ∃ P : IProp GF, syncArgPre tc pre P ∗
-    (P -∗ ∀ r : Nat, emitStep tc.sc (stEvV op) r (fun r' => iprop(Wb op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r')))))
+    Ws op -∗ ∃ P' : IProp GF, flushArg tc P' ∗
+    (P' -∗ syncArgPre tc pre iprop(∀ r : Nat, emitStep tc.sc (stEvV op) r
+      (fun r' => iprop(Wb op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r'))))))
 
 instance stWriteLaw_persistent (tc : TracerCtx GF) (b0 : w64) (Ws Wb Ar Cl : StableOp → IProp GF) :
     Persistent (stWriteLaw (GF := GF) tc b0 Ws Wb Ar Cl) := by
@@ -103,10 +106,10 @@ instance stWriteLaw_persistent (tc : TracerCtx GF) (b0 : w64) (Ws Wb Ar Cl : Sta
 `es` at `first..`, the report `log.store` (`evLogStore(first, entriesOf(logs))`), as `stWriteLaw` (its sync
 always made: every append waits for `Attach`). -/
 def logWriteLaw (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) : IProp GF :=
-  iprop(□ ∀ (first : Nat) (es : RLog), ⌜es ≠ []⌝ -∗ Wl (.store first es) -∗ ∃ P : IProp GF,
-    syncArgPre tc false P ∗ (P -∗ ∀ r : Nat,
+  iprop(□ ∀ (first : Nat) (es : RLog), ⌜es ≠ []⌝ -∗ Wl (.store first es) -∗ ∃ P' : IProp GF,
+    flushArg tc P' ∗ (P' -∗ syncArgPre tc false iprop(∀ r : Nat,
     emitStep tc.sc (evLogStoreV (W64 (first : Int)) (entsOf es)) r
-      (fun r' => iprop(Wi (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r')))))
+      (fun r' => iprop(Wi (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r'))))))
 
 instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) :
     Persistent (logWriteLaw (GF := GF) tc Wl Wi Ar Cl) := by
@@ -117,12 +120,12 @@ report `log.delete` (`delEvV`) of the store's `FirstIndex()` read `first` and, w
 index `c` raft's `CommitIndex()` returned (its provenance), as `stWriteLaw` (its sync first, made unless the
 write is `NewRaft`'s own, `pre`). -/
 def logDelLaw (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) : IProp GF :=
-  iprop(□ ∀ (main pre : Bool) (mn mx : w64), Wl (.del main (uint.nat mn) (uint.nat mx)) -∗ ∃ P : IProp GF,
-    syncArgPre tc pre P ∗ (P -∗ ∀ (first : w64) (c : Option w64) (r : Nat),
+  iprop(□ ∀ (main pre : Bool) (mn mx : w64), Wl (.del main (uint.nat mn) (uint.nat mx)) -∗ ∃ P' : IProp GF,
+    flushArg tc P' ∗ (P' -∗ syncArgPre tc pre iprop(∀ (first : w64) (c : Option w64) (r : Nat),
     (∀ c0 : w64, ⌜c = some c0⌝ -∗ github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i (uint.nat c0)) -∗
     emitStep tc.sc (delEvV mn mx first c) r
       (fun r' => iprop(Wi (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
-        (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r')))))
+        (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r'))))))
 
 instance logDelLaw_persistent (tc : TracerCtx GF) (Wl Wi Ar Cl : LogOp → IProp GF) :
     Persistent (logDelLaw (GF := GF) tc Wl Wi Ar Cl) := by
