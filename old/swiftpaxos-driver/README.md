@@ -13,7 +13,14 @@ What failed, and why (the others import one of these):
 - `ServersSpecs.lean`, `ClientNodeDefs.lean`: `examples.swiftnet.Addrs`, `at` are gone (the
   addresses are the deployment's); `ServersSpecs`'s `setMaxDesc.spec`, which the replica's linked
   results prove, stays in the part (`examples/swiftnet/MaxDescSpec.lean`);
-- `Decode.lean`, `OrchParts.lean`: `decode` takes the replica count (`decode(b, n)`).
+- `Decode.lean`, `OrchParts.lean`: `decode` takes the replica count (`decode(b, n)`);
+- `BootLinked.lean` (the machine's first-run boot): `swiftnet`'s initializer runs its imports in
+  another order (remote, dlog, config, then `client`, before `swift`): `client`'s first run (and
+  net/rpc's, net/http's inside it) now comes before `swift`'s, whose closure then finds `client`
+  initialized, so the boot's tables (`bootS1`..`bootSR`) and `boot_swift`/`boot_client` are to be
+  restructured (phase 2, with the four entry points). Its switch to the main tree's
+  `Proof/runtime/PkgInitFirst.lean` (`EtcdGrove.wp_package_init_first`, the same statement as the
+  kit's copy `InitFirst.lean`, deleted) and to the generated `BootTable.lean`'s `BootG` is done.
 
 Their importers, set aside with them: `Addr`, `AwaitConf`, `ClientConnect`, `ClientLeaders`,
 `ClientMachine`, `ClientNodeAddr`, `ClientNodeShare`, `ClientOp`, `Link` (the machines' specs from
