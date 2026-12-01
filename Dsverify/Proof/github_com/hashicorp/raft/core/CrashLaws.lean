@@ -3734,7 +3734,7 @@ def respFreshS (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) : Prop :=
   | .ae _ T prev pt ents _ => rt = s.term ∧
       (ok = true → rt = T ∧ prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents ents.length)
   | .rv c T _ _ => rt = s.term ∧ (ok = true → rt = T ∧ s.vterm = T ∧ s.vcand = c)
-  | .pv _ T => rt = s.term ∨ (rt = T ∧ s.term < T)
+  | .pv _ T li lt => (rt = s.term ∨ (rt = T ∧ s.term < T)) ∧ (ok = true → s.term ≤ T ∧ upToDate li lt s.log)
   | .tn _ => True
   | .is _ _ _ _ => rt = s.term
 
@@ -3753,7 +3753,7 @@ theorem respFresh_of (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (fx : Bool
     · cases h
   have hent : ∀ k e, A.m.lookup k = some e → termAt s.log k = e.term := fun k e h => by
     simp only [termAt, hlo.1 k e h]
-  rcases m with ⟨snd, T, prev, pt, ents, lci⟩ | ⟨c, T, li, lt⟩ | ⟨c, T⟩ | ⟨c⟩ | ⟨snd, T, x, st⟩
+  rcases m with ⟨snd, T, prev, pt, ents, lci⟩ | ⟨c, T, li, lt⟩ | ⟨c, T, li, lt⟩ | ⟨c⟩ | ⟨snd, T, x, st⟩
   · dsimp only [respFreshS] at hf
     dsimp only [respFresh]
     obtain ⟨hrt, hok⟩ := hf
@@ -3776,7 +3776,7 @@ theorem respFresh_of (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (fx : Bool
     · right; rw [h0, hvc]
   · dsimp only [respFreshS] at hf
     dsimp only [respFresh]
-    rcases hf with h | ⟨h1, h2⟩
+    rcases hf.1 with h | ⟨h1, h2⟩
     · left; omega
     · right; exact ⟨h1, by omega⟩
   · dsimp only [respFresh]
@@ -3798,7 +3798,7 @@ theorem respFreshImg_of (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (A : Lo
     · exact h
     · cases h
     · cases h
-  rcases m with ⟨snd, T, prev, pt, ents, lci⟩ | ⟨c, T, li, lt⟩ | ⟨c, T⟩ | ⟨c⟩ | ⟨snd, T, x, st⟩
+  rcases m with ⟨snd, T, prev, pt, ents, lci⟩ | ⟨c, T, li, lt⟩ | ⟨c, T, li, lt⟩ | ⟨c⟩ | ⟨snd, T, x, st⟩
   · dsimp only [respFreshS] at hf
     dsimp only [respFreshImg]
     rw [hct, hl]
@@ -3816,7 +3816,7 @@ theorem respFreshImg_of (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (A : Lo
     · right; rw [hsc]; unfold candD; rw [h0]; rfl
   · dsimp only [respFreshS] at hf
     dsimp only [respFreshImg]
-    rw [hct]; exact hf
+    rw [hct, hl]; exact hf
   · dsimp only [respFreshImg]
   · dsimp only [respFreshS] at hf
     dsimp only [respFreshImg]

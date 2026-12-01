@@ -75,14 +75,15 @@ theorem ant_pvSendF (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
-      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (r : Nat),
-        gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ ⌜pvOwn tc.rc.pvd rq⌝ -∗
+      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) (r : Nat),
+        gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ ⌜pvOwn tc.rc.pvd rq⌝ -∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗
+        gprot.isSrv tc.γ c -∗
         PvSendH ac γr i T (uint.nat rq.LastLogIndex') (uint.nat rq.LastLogTerm') -∗
         emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
-          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ ac.γg j).req (.pv c T) ∗
+          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ ac.γg j).req (.pv c T li lt) ∗
             tokF ac.γ (.fact (pvFactOf i T (uint.nat rq.LastLogIndex') (uint.nat rq.LastLogTerm'))))) := by
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %r #Hj #Hrq %Hown HH
+  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %li %lt %r #Hj #Hrq %Hown %Hcj #Hc HH
   iapply emitStep_pre _ _ _ _ (j.length ≤ 64 ∧ uint.nat rq.Term' = T)
   isplitr [HH]
   · imod isSrv_len ac hsz j $$ [Hg Hj] with %h1
@@ -90,7 +91,7 @@ theorem ant_pvSendF (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     ihave #Hrq' := Hrq
     iunfold pvReq at Hrq'
     icases Hrq' with ⟨%h2, -⟩
-    imodintro; ipureintro; exact ⟨h1, h2⟩
+    imodintro; ipureintro; exact ⟨h1, h2.1⟩
   iintro %h
   obtain ⟨h1, hT⟩ := h
   subst hT
@@ -145,7 +146,7 @@ theorem ant_pvSendF (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
   isplitl [HR]
   · iexact HR
   isplitr
-  · simp only [antWa, antWaReq]; itrivial
+  · simp only [antWa, antWaReq]; iframe Hc; ipureintro; intro h; exact Hcj.2 (h ▸ Hcj.1)
   iexact Ht
 
 end tracer

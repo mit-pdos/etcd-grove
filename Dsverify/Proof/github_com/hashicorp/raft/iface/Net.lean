@@ -350,9 +350,11 @@ def rvResp (γ : GNames) (rp : RequestVoteResponse) (j c : SID) (T : Nat) : IPro
   iprop(termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T c) ∗
     (∃ b : List w8, rp.Peers' ↦*□ b) ∗ (∃ snd : SID, hdrOk rp.RPCHeader' snd))
 
-/-- A pre-vote request of term `T` (no protocol effect). -/
-def pvReq (rq : RequestPreVoteRequest) (c : SID) (T : Nat) : IProp GF :=
-  iprop(⌜uint.nat rq.Term' = T⌝ ∗ hdrOk rq.RPCHeader' c)
+/-- A pre-vote request of term `T` from `c` with last entry `(li, lt)` (no protocol effect; (#68 H2b, helper ho:
+P4) the fields pinned, as `rvReq`'s). -/
+def pvReq (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) : IProp GF :=
+  iprop(⌜uint.nat rq.Term' = T ∧ uint.nat rq.LastLogIndex' = li ∧ uint.nat rq.LastLogTerm' = lt⌝ ∗
+    hdrOk rq.RPCHeader' c)
 
 /-- (stage 2) A TimeoutNow request from `c` (`initiateLeadershipTransfer`: header only; no protocol
 facts, the receiver only starts an election, `timeoutNow`). -/
@@ -446,7 +448,7 @@ def respFresh (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) :
   | .rv c T _ _ => stCurTerm B = rt ∧
       (ok = true → rt = T ∧ stVoteTerm B = T ∧
         (T = 0 ∨ B.bytes.lookup (go!"LastVoteCand" : List w8) = some c))
-  | .pv _ T => stCurTerm B = rt ∨ (rt = T ∧ stCurTerm B < T)
+  | .pv _ T _ _ => stCurTerm B = rt ∨ (rt = T ∧ stCurTerm B < T)
   | .tn _ => True
   | .is _ _ _ _ => stCurTerm B = rt
 
@@ -458,7 +460,7 @@ def reqAnn (hk : RaftHooks GF) (j : SID) : NetMsg → IProp GF
       hk.net.flight j (.ae snd T prev pt ents lci))
   | .rv c T li lt => iprop(hk.net.term c T ∗ hk.net.vote c T li lt ∗ hk.net.req j (.rv c T li lt) ∗
       hk.net.flight j (.rv c T li lt))
-  | .pv c T => iprop(hk.net.req j (.pv c T) ∗ hk.net.flight j (.pv c T))
+  | .pv c T li lt => iprop(hk.net.req j (.pv c T li lt) ∗ hk.net.flight j (.pv c T li lt))
   | .tn c => iprop(hk.net.tn j ∗ hk.net.req j (.tn c) ∗ hk.net.flight j (.tn c))
   | .is snd T x st => iprop(hk.net.term snd T ∗ hk.net.req j (.is snd T x st) ∗ hk.net.flight j (.is snd T x st))
 
@@ -468,7 +470,7 @@ its term is the request's, for a pre-vote response. -/
 def respAnn (hk : RaftHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : IProp GF :=
   match m with
   | .rv _ _ _ _ => iprop(hk.net.term j rt ∗ hk.net.resp j m ok rt)
-  | .pv _ T => iprop((⌜rt = T⌝ ∨ hk.net.term j rt) ∗ hk.net.resp j m ok rt)
+  | .pv _ T _ _ => iprop((⌜rt = T⌝ ∨ hk.net.term j rt) ∗ hk.net.resp j m ok rt)
   | .ae _ _ _ _ _ _ | .tn _ | .is _ _ _ _ => hk.net.resp j m ok rt
 
 instance respAnn_persistent hk j m ok rt : Persistent (respAnn (GF := GF) hk j m ok rt) := by
@@ -584,9 +586,9 @@ def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (γc : S
     ca.resp (.rv c T li lt) γc rp.Granted' (uint.nat rp.Term'))
 
 /-- (#68 H2b) The response asked of server `j` for a pre-vote. -/
-def pvRespQ (γ : GNames) (ca : ChanAnn GF) (c : SID) (T : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
+def pvRespQ (γ : GNames) (ca : ChanAnn GF) (c : SID) (T li lt : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : RequestPreVoteResponse, q ↦ rp ∗ pvResp γ rp T ∗
-    ca.resp (.pv c T) γc rp.Granted' (uint.nat rp.Term'))
+    ca.resp (.pv c T li lt) γc rp.Granted' (uint.nat rp.Term'))
 
 /-- (#68 H2b) The response asked for a TimeoutNow (no fields: `true`, `0`). -/
 def tnRespQ (ca : ChanAnn GF) (c : SID) (γc : SpscNames) (q : Loc) : IProp GF :=
@@ -720,12 +722,12 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
         respCh γc v.RespChan'
           (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt γc) (ca.back (.rv c T li lt) γc)) ∗
         ca.ch (.rv c T li lt) γc) ∨
-     (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : SpscNames),
+     (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
-        p ↦□ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
+        p ↦□ rq ∗ pvReq rq c T li lt ∗ ca.req (.pv c T li lt) ∗
         respCh γc v.RespChan'
-          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T γc)) ∗
-        ca.ch (.pv c T) γc) ∨
+          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T li lt γc)) ∗
+        ca.ch (.pv c T li lt) γc) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
@@ -864,7 +866,8 @@ pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf
 `AppendEntries`, `RequestVote`, `RequestPreVote` or `TimeoutNow` is the target's server ID, its address `j`
 (raft calls them with a configuration server's `ID` and `Address`, equal in scope: `srvsOkIn`), so a
 wrapper that reports the peer by its ID reports a server; (#68 H2b, helper la) a pre-vote request is sent only with
-pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`). (#68 H2b, helper ae) An `AppendEntries` request is
+pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`), (#68 H2b, helper ho: P1/P2) the
+sender's own (`c = i`, a server) to another server (`j ≠ i`). (#68 H2b, helper ae) An `AppendEntries` request is
 the sender's own, to another server, the sender the leader of its term (`⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i`), and
 its commit index has the sender's provenance `lciP T` (raft's: `cidxProvLe γ rc i T`, the `commitIndex` cell's, read by
 `setupAppendEntries`, a leader commit's term at most `T`, helper mx; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with.
@@ -921,12 +924,13 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
         WP (App (App (App (App (Val #(methods x.ty go!"RequestVote" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
     □ (∀ (j : SID) (args resp : Loc) (rq : RequestPreVoteRequest)
-          (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T : Nat) (tid : Nat)
+          (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T li lt : Nat) (tid : Nat)
           (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T -∗ ⌜pvOwn pvd rq⌝ -∗ resp ↦ rp0 -∗ rtok tid -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T li lt -∗ ⌜pvOwn pvd rq⌝ -∗ ⌜c = i ∧ j ≠ i⌝ -∗ isSrv γ c -∗
+        resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
-              respAnn hk j (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
+              respAnn hk j (.pv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨
            (errOk err ∗ errNotIn err unexpCmd ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"RequestPreVote" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗

@@ -101,8 +101,8 @@ instance rvReq_persistent' (γ : GNames) (rq : RequestVoteRequest) (c : SID) (T 
     Persistent (rvReq (GF := GF) γ rq c T li lt) := by
   unfold rvReq; infer_instance
 
-instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T : Nat) :
-    Persistent (pvReq (GF := GF) rq c T) := by
+instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) :
+    Persistent (pvReq (GF := GF) rq c T li lt) := by
   unfold pvReq; infer_instance
 
 /-! ## `candidateFromLeadershipTransfer` (holds any bool, stage 2) -/
@@ -542,7 +542,7 @@ def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γ
     p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗ (j ↪[γp] () : IProp GF) ∗ ⌜j ∈ V⌝ ∗
     (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')) ∗
     (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
-      respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
+      ∃ li lt : Nat, respAnn hk j (.pv i T li lt) rp.Granted' (uint.nat rp.Term')))
 
 /-- The granted votes counted so far by candidate `i` in term `T`: distinct voters (their
 tokens), each with its vote and (#68 H2 R3) its report (`voteAnn`: the candidate's own vote, or the voter's

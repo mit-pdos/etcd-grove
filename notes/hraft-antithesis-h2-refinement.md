@@ -1887,8 +1887,26 @@ Classical.choice, Quot.sound, net.http.wp_initialize'`.
 Not built: the wire (`antWaReq (.pv …)`) cannot carry the token while the kit's `NetMsg.pv c T` has no `li lt` (P4), and
 `pvLaw`'s send premise has no `PvSendH`; an abandoned round's late send (S4/S5) has no token. `AntOpenAt.rxPv` stays.
 
+### Helper ho (2026-12-01): R11's P1-P4 built on raft (raft hook class; kits trivial); P5's raft hook designed
+
+Branch `hraft-antithesis-h2b-ho/2026-12-01` (from `ff63133ab1`, hn's `506653e73c` merged). Packet (Today/With/Why/Risk):
+`/shared/tmp/zeldovich-proving-3/h2b/ho/PACKET.md`. Rows: §12.6.1 "R11's P1-P4, built; P5's raft hook, designed". No
+axiom, `sorry`, `TopLevel*` text, trusted, `Sim/` or Go change; `hraft_robust`, `hraft_nocrash_robust`,
+`hraft_antithesis_robust_nocrash_of'` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`. Built on
+the VM: raft's `Link`, snapstore's `Link`, hraftnet's `Link` and `TopLevelRobustness`, antithesis `TopLevelRobustness`.
+- Raft: `NetMsg.pv c T li lt`; `pvReq` pins the fields; `respFreshS`/`respFreshImg`'s `.pv` grant `term ≤ T ∧ upToDate li
+  lt log` (`requestPreVote` carries its checks to the grant); `isTransport`'s pre-vote premise `⌜c = i ∧ j ≠ i⌝ ∗ isSrv γ c`
+  (`preElectSelf`); `pvP`/`pgAnn` annotate `∃ li lt`.
+- Kits: `pvReqW v c T li lt`, `raftSvc`'s pre-vote `∃ li lt`; the transports ignore the new premise.
+- Antithesis: the tracer's `RequestPreVote`/`pvLaw` pass P1/P2 to the wire (`antWaReq (.pv c T li lt) := isSrv γg c ∗ ⌜c ≠
+  j⌝`, `ant_pvSend`, `ant_pvSendF`); `pvRepH` takes the received request's wire annotation. `respTok`'s `.pv` arity.
+Not built: P5's raft hook (§12.6.1's P5a-e: a pre-election epoch token `pvSt` in `mainOwnAt`, opened at `preElectSelf`,
+closed at `roleLaw`/term windows, the epoch at the send and the tally; est. raft 0.5-0.8k, client 0.3-0.5k), so `pvRepH`'s
+grant case and `AntOpenAt.rxPv` stay open.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper ho, 2026-12-01) R11's P1-P4 built on raft (§8 "Helper ho", §12.6.1): `NetMsg.pv c T li lt`, the grant's freshness `term ≤ T ∧ upToDate`, the sender premise `c = i`, `isSrv c`, `j ≠ i` carried by the wire to `pvRepH`. Open: P5's raft hook (pre-election epochs, §12.6.1 P5a-e: `PvSendH` is unprovable at a late send, so the wire needs `token ∨ dead e`), then `pvRepH`'s grant and `rxPv`.
 - (helper hn, 2026-12-01) R11's P5 client/`Sim` side built (§8 "Helper hn", §12.6.1 "R11's P5"): `TokOk`'s pre-vote arm (`PvTok`), `sim_sendPrevoteF_ok`, `accOk_sendPrevoteF`, `ant_pvSendF` over `PvSendH` (raft's hypothesis, stated). Open for raft: `PvSendH` at `preElectSelf`'s sends (current round only), `NetMsg.pv c T li lt` (P4) so `antWaReq` carries the token, the abandoned-round case (S4/S5) in the wire's annotation; then `rxPv`.
 
 - (helper hl, 2026-12-01) R7 built (§8 "Helper hl", §12.6.1): `NetHooks.hb`/`ChanAnn.hb` (kits `True`, antithesis `False`); `AntOpenAt.rxHb` and `AeHbAckH` deleted, axioms unchanged. R11 (`rxPv`) designed, not built: needs a `Sim` law exporting the pre-vote request's fact token at the send, an election hook for `preElectSelf`'s sender, and the raft-side `NetMsg.pv c T li lt` freshness (P1-P5 of §12.6.1).
@@ -4553,3 +4571,38 @@ the first case (`respTok`/`pgAnn` then count only the current round's). (2) The 
 `(li, lt)`; and `pvLaw`'s send premise (`tracer/TxDefs.lean`) takes no `PvSendH`. Once raft gives both, `ant_pvLaw`'s send
 is `ant_pvSendF` and `antWaReq (.pv c T li lt)` carries the token; `pvRepH`'s grant then gets `PvTok` by `tokOk_pv` (with
 P1-P4 for the rest).
+
+**R11's P1-P4, built; P5's raft hook, designed (helper ho, 2026-12-01).** Built (raft hook class, kits trivial; the
+contracts' Today/With/Why/Risk in ho's `PACKET.md`):
+- `NetMsg.pv c T li lt` (the request's last entry) everywhere; `pvReq rq c T li lt` pins `Term`, `LastLogIndex`,
+  `LastLogTerm` (as `rvReq`); `pgAnn`'s and `pvP`'s response annotations are `∃ li lt` (the tally needs no fields).
+- P3/P4: `respFreshS`/`respFreshImg (.pv c T li lt) ok rt` gain `ok = true → term ≤ T ∧ upToDate li lt log` (the image's
+  `ub`, `log`): `requestPreVote` carries its term check (`req.Term < currentTerm` refused) and its `getLastEntry`
+  comparison out of their `wp_join`s to the grant. `respFresh` (the stores) unchanged but arity.
+- P1/P2: `isTransport`'s pre-vote premise gains `⌜c = i ∧ j ≠ i⌝ -∗ isSrv γ c` (`preElectSelf`: its header is its own,
+  `isSrv γ i` from `srvOwn_facts_R`, the `ID == localID` branch skipped); the kit transports ignore it; the tracer's
+  `RequestPreVote` passes it to `pvLaw`'s send, and the wire carries it: `antWaReq (.pv c T li lt) := gprot.isSrv γg c ∗
+  ⌜c ≠ j⌝` (`ant_pvSend`, hn's `ant_pvSendF`); `pvRepH` takes the received request's wire annotation `(wa tc.i).req (.pv
+  c0 T li lt)`, so a refusal's report has P1 and a grant's P2.
+- Left in `pvRepH` (`AntOpenAt.rxPv` stays): a grant's pre-grant token (P5).
+
+**P5, why `PvSendH` cannot be raft's at the send, and the hook that can.** The sending goroutine holds nothing of
+main's state, and the view moves under it (S4/S5): no raft hook makes `PvSendOk` true at a late send. What raft can
+give is *which round* a send belongs to and *whether that round is still live*, so that the client mints the fact
+token when the round is live (then the view is the round's: S1-S3) and an "abandoned" record otherwise, and the tally
+(which counts only its own round's answers) refutes "abandoned". Keying by the request `(i, T, li, lt)` is not enough:
+round 1 at `(T, L)` steps down without a log change, a late send records "abandoned `(i, T, L)`", a later round 2 at
+the same `(T, L)` cannot refute it. So rounds are epochs:
+
+| | Today | With | Why | Risk |
+|---|---|---|---|---|
+| **P5a** a pre-election epoch token, main's | none | `ElectHooks.pvSt : SID → Option (Nat × Nat × Nat × Nat) → IProp` (exclusive, `True` default; `NewRaft`'s caller gives `pvSt i none`), in `mainOwnAt`'s slot beside `tnSt`; `some (e, T, li, lt)`: main is in pre-election epoch `e` for that request | the client's invariant ties a live epoch to the view (`some (e, T, li, lt)` with main ⇒ the view is a candidate at `T-1` with last `(li, lt)`) | medium: `mainOwnAt` is wide (hk's X1 precedent: ~0.3-0.6k) |
+| **P5b** the round opens at `preElectSelf` | `preElectSelf` asks nothing of the client | a client law `pvOpen` (with `respLaw`/`roleLaw` in `isRaft`): from main's state (`srvVq`, the role quarter at `Candidate`, `s.term + 1 = T`, `(li, lt)` = last of `s.log`) and `pvSt i o`, it gives `pvSt i (some (e, T, li, lt))` and a persistent `hk.elect.pvRd i e T li lt` for a fresh `e` | the goroutines carry the epoch; main keeps the live token | low-medium |
+| **P5c** the round closes | — | `roleLaw` at a change away from `Candidate`, and the `.term` windows (`winElect`/`winPost`, any term write), take `pvSt i o` and give back `pvSt i none` (as `tnIn`/`tnOut`) | after them the view may leave the round's state | medium (the same sites as X1) |
+| **P5d** the send | `isTransport`'s pre-vote: P1/P2 (built) | `+ hk.elect.pvRd i e T li lt` for the request's fields | the client's send mints `tokF (.fact (pvFactOf i T li lt))` if epoch `e` is live (its invariant gives `PvSendOk`, hn's `ant_pvSendF`), else a persistent `dead e` record; the wire carries `token ∨ dead e` with `e` | low |
+| **P5e** the tally | `pvP`/`pgAnn` count `respAnn` | `pvP`'s response annotation names the round's epoch (`e` of `preElectSelf`, as `γp`); `pvTally`/`pvQuorum` carry it to `electWhy`, which main reaches holding `pvSt i (some (e, …))` | the client's `ant_stElect` refutes `dead e` against the live token, so every counted grant has its pre-grant token | medium |
+
+The replier's grant (`respTok (.pv …) true`) then becomes `tokF pregrant ∨ dead e` (the binding adds no pre-grant for a
+non-fact request, `State.reply`'s `prevote` arm: a grant of an abandoned round's request is accepted without one), and
+`pvRepH`'s grant is `sim_replyPrevote` with `PvTok` by `tokOk_pv` in the first case and without in the second.
+Estimate: raft ~0.5-0.8k (P5a/c mostly at X1's sites), client ~0.3-0.5k. Not built by ho (budget).

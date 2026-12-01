@@ -465,7 +465,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           have hgt : s0.term + 1 < uint.nat rp.Term' := by word
           icases Hterm with (%Heq | #Hok)
           · exfalso; omega
-          icases Hpann with (%Hpl | #Hpa)
+          icases Hpann with (%Hpl | ⟨%pli, %plt, #Hpa⟩)
           · exfalso; have := Hpl.1; omega
           iunfold respAnn at Hpa
           icases Hpa with ⟨(%Hpeq | #HpT), -⟩
@@ -503,13 +503,13 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         -- (#68 H2 R3) a granted pre-vote is reported: the candidate's own, or its voter's response annotation
         ihave #Hpg : (⌜rp.Granted' = false⌝ ∨ pgAnn rc.hk i (s0.term + 1) pj : IProp GF) $$ [Hpann]
         · unfold pgAnn
-          icases Hpann with (%Hpl | #Hpa)
+          icases Hpann with (%Hpl | ⟨%pli, %plt, #Hpa⟩)
           · rcases Hpl.2 with h | h
             · ileft; ipureintro; exact h
             · iright; ileft; ipureintro; exact h
           · cases hgv : rp.Granted'
             · ileft; ipureintro; rfl
-            · iright; iright; iexists (uint.nat rp.Term'); iexact Hpa
+            · iright; iright; iexists pli, plt, (uint.nat rp.Term'); iexact Hpa
         generalize rp.Granted' = gr
         -- count the pre-vote
         wp_join iprop(∃ (pg' pr' : w64) (G' : List SID), preVoteGrantedVotes_ptr ↦ pg' ∗

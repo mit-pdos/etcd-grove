@@ -63,7 +63,7 @@ set_option hygiene false in
 macro "pv_fin" rvv:term:max : tactic => `(tactic| (
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    ihave Hdn := respFire_pw γ rc i (.pv c T) ($rvv).Granted' (uint.nat ($rvv).Term') s γc Hlaw Hrf $$ [Hs Hfl Hch Hpw Hst]
+    ihave Hdn := respFire_pw γ rc i (.pv c T rli rlt) ($rvv).Granted' (uint.nat ($rvv).Term') s γc Hlaw Hrf $$ [Hs Hfl Hch Hpw Hst]
     · iframe; iframe Hdur HI
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hst, Hw⟩
     iframe Hnc
@@ -102,14 +102,15 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
     (wp_getLastEntry : github_com.hashicorp.raft.raftState.getLastEntry.spec (GF := GF) (hG := hG))
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestPreVote.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc p rq c T γc s st tid => by
+  fun r γ rc i rpc p rq c T rli rlt γc s st tid => by
   wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann, Hch⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     Htn, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hok⟩
   unfold pvReq
-  icases Hreq with ⟨%HTe, #Hhdr⟩
+  icases Hreq with ⟨%HTe3, #Hhdr⟩
+  obtain ⟨HTe, Hrli, Hrlt⟩ := HTe3
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
@@ -132,10 +133,12 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   imodintro
   have Hst62 : s.term < 2 ^ 62 := Hsf.2.2.2.2.2.1
   ihave Hrsp : (∃ rv : RequestPreVoteResponse, «$r0_ptr» ↦ rv ∗ ⌜rv.RPCHeader' = h0⌝ ∗
-      ⌜respFreshS (.pv c T) rv.Granted' (uint.nat rv.Term') s⌝ ∗
+      ⌜respFreshS (.pv c T rli rlt) rv.Granted' (uint.nat rv.Term') s⌝ ∗
       (⌜uint.nat rv.Term' = T⌝ ∨ termOk γ (uint.nat rv.Term'))) $$ [Hrsp]
   · iexists _; iframe Hrsp; isplitr; · ipureintro; rfl
-    isplitr; · ipureintro; left; simp only [uint.nat]; word
+    isplitr
+    · ipureintro; refine ⟨Or.inl (by simp only [uint.nat]; word), fun h => ?_⟩
+      simp only [Bool.false_eq_true] at h
     iright; iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
   icases Hrsp with ⟨%rv, Hrsp, %Hrv, %Hrf, #Hrvt⟩
   ipersist r
@@ -188,14 +191,16 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   subst Hv2
   wp_auto
   -- an older term
-  wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∨ ⌜v = returnVal #()⌝) ∗ srvV rc s))
+  wp_join (Q := fun v => iprop((⌜v = executeVal ∧ s.term ≤ T⌝ ∨ ⌜v = returnVal #()⌝) ∗ srvV rc s))
     at next with [Hs]
   · wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
     repeat' wp_if_destruct
-    all_goals q_any
+    all_goals first
+      | (iframe; iright; ipureintro; trivial)
+      | (iframe; ileft; ipureintro; refine ⟨trivial, ?_⟩; rw [← HTe]; word)
   rename_i v3
   iintro ⟨Hv3, Hs⟩
-  icases Hv3 with (%Hv3 | %Hv3)
+  icases Hv3 with (⟨%Hv3, %HsT⟩ | %Hv3)
   rotate_left
   · subst Hv3
     wp_auto
@@ -204,7 +209,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   wp_auto
   -- a newer term: answer with it
   wp_join iprop(∃ rv1 : RequestPreVoteResponse, «$r0_ptr» ↦ rv1 ∗ ⌜rv1.RPCHeader' = h0⌝ ∗
-      ⌜respFreshS (.pv c T) rv1.Granted' (uint.nat rv1.Term') s⌝ ∗
+      ⌜respFreshS (.pv c T rli rlt) rv1.Granted' (uint.nat rv1.Term') s⌝ ∗
       (⌜uint.nat rv1.Term' = T⌝ ∨ termOk γ (uint.nat rv1.Term')) ∗ srvV rc s)
     at next with [Hrsp Hs]
     as ⟨%rv1, Hrsp, %Hrv1, %Hrf1, #Hrvt1, Hs⟩
@@ -213,7 +218,9 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
     · try wp_join_done
       iexists _; iframe Hrsp Hs; isplitr; · ipureintro; exact Hrv
       isplitr
-      · ipureintro; right; refine ⟨HTe, ?_⟩; rw [← HTe]; simp only [uint.nat]; word
+      · ipureintro; refine ⟨Or.inr ⟨HTe, ?_⟩, fun h => ?_⟩
+        · rw [← HTe]; simp only [uint.nat]; word
+        · exact Hrf.2 h
       ileft; ipureintro; exact HTe
     · try wp_join_done
       iexists _; iframe Hrsp Hrvt Hs; ipureintro; exact ⟨Hrv, Hrf⟩
@@ -238,28 +245,42 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   wp_auto
   wp_apply wp_getLastEntry r γ rc i s a $$ [$Hr $Hll $Hs $Happ] as %lx %ly ⟨%Hlxy, Hll, Hs, Happ⟩
   · ipureintro; exact Ha.1
-  wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∨ ⌜v = returnVal #()⌝)) at next with []
+  wp_join (Q := fun v => iprop(⌜v = executeVal ∧ lastTerm s.log ≤ rlt⌝ ∨ ⌜v = returnVal #()⌝)) at next with []
   · repeat' (first | wp_if_destruct | wp_auto)
-    all_goals (first | (ileft; ipureintro; first | rfl | trivial) | (iright; ipureintro; first | rfl | trivial))
+    all_goals first
+      | (iright; ipureintro; trivial)
+      | (ileft; ipureintro; refine ⟨trivial, ?_⟩; rw [← Hlxy.2, ← Hrlt]; word)
   rename_i v5
   iintro %Hv5
-  rcases Hv5 with Hv5 | Hv5
+  rcases Hv5 with ⟨Hv5, Hlt5⟩ | Hv5
   rotate_left
   · subst Hv5
     wp_auto
     pv_fin rv1
   subst Hv5
   wp_auto
-  wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∨ ⌜v = returnVal #()⌝)) at next with [lastIdx]
+  wp_join (Q := fun v => iprop(⌜v = executeVal ∧ (lastTerm s.log = rlt → s.log.length ≤ rli)⌝ ∨
+      ⌜v = returnVal #()⌝)) at next with [lastIdx]
   · repeat' (first | wp_if_destruct | wp_auto)
-    all_goals (first | (ileft; ipureintro; first | rfl | trivial) | (iright; ipureintro; first | rfl | trivial))
+    all_goals first
+      | (iright; ipureintro; trivial)
+      | (ileft; ipureintro; refine ⟨trivial, fun he => ?_⟩; rw [← Hlxy.1, ← Hrli]; rw [← Hlxy.2, ← Hrlt] at he;
+         word)
   rename_i v6
   iintro %Hv6
-  rcases Hv6 with Hv6 | Hv6
+  rcases Hv6 with ⟨Hv6, Hlt6⟩ | Hv6
   rotate_left
   · subst Hv6
     wp_auto
     pv_fin rv1
   subst Hv6
   wp_auto
+  -- (#68 H2b, helper ho: P3/P4) the grant is past the term check and the last-entry comparison
+  have Hrf : respFreshS (.pv c T rli rlt) ({ rv1 with Granted' := true } : RequestPreVoteResponse).Granted'
+      (uint.nat ({ rv1 with Granted' := true } : RequestPreVoteResponse).Term') s := by
+    refine ⟨Hrf1.1, fun _ => ⟨HsT, ?_⟩⟩
+    unfold upToDate
+    rcases Nat.lt_or_eq_of_le Hlt5 with h | h
+    · exact Or.inl h
+    · exact Or.inr ⟨h, Hlt6 h⟩
   pv_fin ({ rv1 with Granted' := true })

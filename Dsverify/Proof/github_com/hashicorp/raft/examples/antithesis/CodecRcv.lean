@@ -584,7 +584,7 @@ theorem raftSvc_encOf_RequestPreVote (γ : github_com.hashicorp.raft.gprot.GName
   intro args Φ
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
-  iintro ⟨%v, %c, %T, ⟨%Hbs, -⟩, -⟩
+  iintro ⟨%v, %c, %T, %li, %lt, ⟨%Hbs, -⟩, -⟩
   ipureintro
   exact ⟨v, Hbs⟩
 

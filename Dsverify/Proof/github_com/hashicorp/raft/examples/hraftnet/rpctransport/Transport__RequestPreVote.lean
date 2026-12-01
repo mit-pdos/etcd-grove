@@ -36,10 +36,10 @@ set_option goose.wp.extras true
 theorem raftSvc_RequestPreVote (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF)
     (j : github_com.hashicorp.raft.proto.SID) (bs : List w8) (Φ : List w8 → GoString → IProp GF) :
     raftSvc (GF := GF) γ snapP wa j go!"RequestPreVote" bs Φ ⊣⊢
-      iprop(∃ (v : PreVoteReqV) (c : github_com.hashicorp.raft.proto.SID) (T : Nat),
-        ⌜bs = encPreVoteReq v ∧ pvReqW v c T⌝ ∗ (wa j).req (.pv c T) ∗
+      iprop(∃ (v : PreVoteReqV) (c : github_com.hashicorp.raft.proto.SID) (T li lt : Nat),
+        ⌜bs = encPreVoteReq v ∧ pvReqW v c T li lt⌝ ∗ (wa j).req (.pv c T li lt) ∗
         answers (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T ∗
-          wAnn (wa j) (.pv c T) r.failed r.granted (uint.nat r.term))) Φ) := by
+          wAnn (wa j) (.pv c T li lt) r.failed r.granted (uint.nat r.term))) Φ) := by
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
   exact .rfl
@@ -50,13 +50,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
     (wp_fromPreVoteResp : github_com.hashicorp.raft.examples.hraftnet.rpctransport.fromPreVoteResp.spec (GF := GF) (hG := hG))
     (wp_PreVoteReqBound : github_com.hashicorp.raft.examples.hraftnet.rpctransport.PreVoteReqBound.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP wa i W C id j args resp rq rp0 dq c T
+  intro t γ snapP wa i W C id j args resp rq rp0 dq c T li lt
   wp_start as ⟨#Ht, Hargs, Hrq, Hresp, Hwr⟩
   ihave #Ht2 := Ht
   iunfold isTrans at Ht2
   iNamed Ht2
   iunfold github_com.hashicorp.raft.pvReq at Hrq
-  icases Hrq with ⟨%HT, Hh⟩
+  icases Hrq with ⟨%HT3, Hh⟩
+  obtain ⟨HT, HLI, HLT⟩ := HT3
   iunfold github_com.hashicorp.raft.hdrOk at Hh
   icases Hh with ⟨%Hpv, #Hid, #Had⟩
   (try wp_auto)
@@ -75,10 +76,10 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
   (try wp_auto)
   wp_apply (wp_send t γ snapP wa i W C j go!"RequestPreVote" _ _
       (okAns (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T ∗
-        wAnn (wa j) (.pv c T) r.failed r.granted (uint.nat r.term)))) iprop(True)
+        wAnn (wa j) (.pv c T li lt) r.failed r.granted (uint.nat r.term)))) iprop(True)
       iprop(«$r0_ptr» ↦ (_root_.Perennial.zero_val PreVoteResp))
       (fun _ _ => iprop(∃ (w' : PreVoteResp) (r : PreVoteRespV), «$r0_ptr» ↦ w' ∗
-        preVoteRespOwn w' (DFrac.own 1) r ∗ pvRespW γ r T ∗ wAnn (wa j) (.pv c T) r.failed r.granted (uint.nat r.term))))
+        preVoteRespOwn w' (DFrac.own 1) r ∗ pvRespW γ r T ∗ wAnn (wa j) (.pv c T li lt) r.failed r.granted (uint.nat r.term))))
     $$ [$Ht $«$r0» Hw Hsi Hsa Hwr] as %err Herr
   · isplitr
     · ipureintro
@@ -100,9 +101,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
           word
         isplitl
         · iapply (raftSvc_RequestPreVote γ snapP wa j _ _).2
-          iexists ⟨⟨rq.RPCHeader'.ProtocolVersion', c, c⟩, rq.Term', rq.LastLogIndex', rq.LastLogTerm'⟩, c, T
+          iexists ⟨⟨rq.RPCHeader'.ProtocolVersion', c, c⟩, rq.Term', rq.LastLogIndex', rq.LastLogTerm'⟩, c, T, li, lt
           isplitr
-          · ipureintro; exact ⟨rfl, HT, Hpv, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, HT, HLI, HLT, Hpv, rfl, rfl⟩
           isplitl [Hwr]; · iexact Hwr
           iapply answers_okAns
         · itrivial

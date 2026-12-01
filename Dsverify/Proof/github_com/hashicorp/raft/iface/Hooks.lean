@@ -43,12 +43,12 @@ open proto
 /-- **A request, as the hooks see it**: the protocol-level fields of each of the five kinds raft sends
 (`aeReq`'s, `rvReq`'s, `pvReq`'s, `tnReq`'s, `isReq`'s): an AppendEntries from `snd` of term `T` with
 previous entry `(prev, pt)`, entries `ents` and commit index `lci`; a RequestVote of candidate `c` in
-`T` with last entry `(li, lt)`; a pre-vote of `c` for `T`; a TimeoutNow from `c`; an InstallSnapshot
+`T` with last entry `(li, lt)`; a pre-vote of `c` for `T` with last entry `(li, lt)` (#68 H2b, helper ho: P4); a TimeoutNow from `c`; an InstallSnapshot
 from `snd` of term `T` for the snapshot `(s, st)`. -/
 inductive NetMsg where
   | ae (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
   | rv (c : SID) (T li lt : Nat)
-  | pv (c : SID) (T : Nat)
+  | pv (c : SID) (T li lt : Nat)
   | tn (c : SID)
   | is (snd : SID) (T s st : Nat)
 

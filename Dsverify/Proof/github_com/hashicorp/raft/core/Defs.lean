@@ -1435,7 +1435,7 @@ def respFreshImg (m : NetMsg) (ok : Bool) (rt : Nat) (im : Img) : Prop :=
   | .ae _ T prev pt ents _ => rt = im.ub ∧
       (ok = true → rt = T ∧ prevMatch im.log prev pt ∧ matchedUpTo im.log prev ents ents.length)
   | .rv c T _ _ => rt = im.ub ∧ (ok = true → rt = T ∧ im.vterm = T ∧ (T = 0 ∨ im.sc = c))
-  | .pv _ T => rt = im.ub ∨ (rt = T ∧ im.ub < T)
+  | .pv _ T li lt => (rt = im.ub ∨ (rt = T ∧ im.ub < T)) ∧ (ok = true → im.ub ≤ T ∧ upToDate li lt im.log)
   | .tn _ => True
   | .is _ _ _ _ => rt = im.ub
 
@@ -1588,7 +1588,7 @@ def pendDp : Pend → Option DiscPend
 /-- (#68 H2 R3) **`j`'s pre-vote grant to candidate `i` for `T`, as reported** (persistent): the candidate's own, or
 a granted pre-vote response carrying its voter's annotation (`respAnn`, hook R2). -/
 def pgAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
-  iprop(⌜j = i⌝ ∨ ∃ rt : Nat, respAnn hk j (.pv i T) true rt)
+  iprop(⌜j = i⌝ ∨ ∃ (li lt rt : Nat), respAnn hk j (.pv i T li lt) true rt)
 
 instance pgAnn_persistent hk i T j : Persistent (pgAnn (GF := GF) hk i T j) := by
   unfold pgAnn; infer_instance

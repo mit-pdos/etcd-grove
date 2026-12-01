@@ -1804,7 +1804,7 @@ theorem ant_electQ (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
     obtain ⟨n, hn⟩ := List.getElem?_of_mem hjG
     icases BigSepL.bigSepL_lookup_acc hn $$ HG with ⟨Hj, -⟩
     iunfold pgAnn at Hj
-    icases Hj with (%e | ⟨%rt, Hra⟩)
+    icases Hj with (%e | ⟨%pli, %plt, %rt, Hra⟩)
     · exfalso; simp only [ne_eq, decide_eq_true_eq] at hji; exact hji e
     iunfold respAnn at Hra
     icases Hra with ⟨-, Hr⟩

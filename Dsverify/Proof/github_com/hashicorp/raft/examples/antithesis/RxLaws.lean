@@ -86,8 +86,9 @@ def rvRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IPro
 
 /-- (helper he) **A pre-vote's reply report** (`pvReplyObl`). -/
 def pvRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop(□ ∀ (rq : RequestPreVoteRequest) (c0 : SID) (T : Nat) (γi γo : SpscNames),
-    pvReq rq c0 T -∗ frH ac.γ tc.i -∗ (∃ f : Option Fact, vfH ac.γ tc.i f) -∗ pvReplyObl tc wa rq c0 T γi γo)
+  iprop(□ ∀ (rq : RequestPreVoteRequest) (c0 : SID) (T li lt : Nat) (γi γo : SpscNames),
+    pvReq rq c0 T li lt -∗ (wa tc.i).req (.pv c0 T li lt) -∗ frH ac.γ tc.i -∗ (∃ f : Option Fact, vfH ac.γ tc.i f) -∗
+    pvReplyObl tc wa rq c0 T li lt γi γo)
 
 /-- (helper he) **A TimeoutNow's reply report** (`tnReplyObl`), its sender's name bounded. -/
 def tnRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
@@ -348,12 +349,12 @@ theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
     antInv ac ∗ pvRepH ac tc (antWa ac.γ ac.γg) ⊢ pvRxLaw tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hrep⟩
   unfold pvRxLaw
-  iintro !> %rq %c0 %T %γc %γo Hfr #Hrq -
+  iintro !> %rq %c0 %T %li %lt %γc %γo Hfr #Hrq Hwq
   rw [H.hfR]
   icases Hfr with ⟨Hfh, Hvf⟩
   imodintro
   isplitr
-  · iapply ant_rxSet ac γa γr k i tc H (.pv c0 T) γc
+  · iapply ant_rxSet ac γa γr k i tc H (.pv c0 T li lt) γc
     iframe Hinv
     isplitr; · simp only [vfP]; itrivial
     iintro Hft
@@ -363,7 +364,7 @@ theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
     iframe Hft
   iunfold pvRepH at Hrep
   rw [H.hi]
-  iapply Hrep $$ %rq %c0 %T %γc %γo Hrq Hfh Hvf
+  iapply Hrep $$ %rq %c0 %T %li %lt %γc %γo Hrq Hwq Hfh Hvf
 
 /-- (helper he) **A TimeoutNow's delivery** (`tnRxLaw`): its `rpc.recv` report (`sim_noStep`, the view's `tnIn`), the
 set step and the reply's obligation (the open `tnRepH`). -/

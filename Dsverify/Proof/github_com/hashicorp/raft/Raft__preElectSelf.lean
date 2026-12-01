@@ -84,7 +84,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   ihave H2 := srvOwn_facts_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
-  imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf⟩
+  imod H2 $$ Hnc with ⟨Hnc, Hsrv, #Hself, %Hsf⟩
   -- (#68 H2b, helper la) the last entry's term is at most the term (the request's fields below `2^63`, `pvOwn`)
   ihave H3 := srvOwn_lastTerm_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
   imod H3 $$ Hnc with ⟨Hnc, Hsrv, %Hlt3⟩
@@ -197,16 +197,20 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
         unfold isTransport
         icases Ht with ⟨-, -, -, -, -, -, -, -, -, #HRPV, -⟩
         rw [hsv.2]
-        wp_apply HRPV $$ [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
+        wp_apply HRPV $$ [] [] [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
         · iexact Hvj
         · iexact Hrqfull
         · unfold pvReq
           isplitl
-          · ipureintro; exact (rfl : uint.nat (W64 (s.term : Int) + W64 1) = uint.nat (W64 (s.term : Int) + W64 1))
+          · ipureintro; exact ⟨rfl, rfl, rfl⟩
           iexact Hhdr
         · ipureintro
           have := Hsf.2.2.2.2.2.1; have := Hsf.2.2.2.2.2.2.1; have := Hlilt.1; have := Hlilt.2
           refine ⟨Hpvd0, ?_, ?_, ?_⟩ <;> simp only <;> word
+        · -- (#68 H2b, helper ho: P1/P2) the sender's own request, to another server
+          ipureintro; refine ⟨rfl, ?_⟩
+          exact Hif
+        · iexact Hself
         · iexact RequestPreVoteResponse
         · iexact Htok
         icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, #Hni, %rp, Hrp⟩)
@@ -224,7 +228,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
             rw [← hT]
             isplitl [Hpv]
             · iexact Hpv
-            iright; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
+            iright; iexists _, _; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
           iframe
           ipureintro; rfl
         · unfold errNotIn
