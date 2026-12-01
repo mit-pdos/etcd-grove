@@ -284,6 +284,9 @@ theorem RawNode.ReadIndex.wp_absProof
     · imodintro
       iintro %h
       exact absurd h.1 (by msg_ne)
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
     isplitl [Hm]
     · isplitl [Hm]
       · rw [flag_moves (by decide : movesB (W32 15) = true)]; iexact Hm

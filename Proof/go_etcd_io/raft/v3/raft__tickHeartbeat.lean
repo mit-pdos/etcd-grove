@@ -159,6 +159,9 @@ theorem raft.tickHeartbeat.wp_proof
         ihave Hmsg := msgIn_of_msgPtsC_cap _ _ _ $$ Hmsg
         isplitr
         · imodintro; iintro %Hc; exact absurd Hc.1 (by msg_ne)
+        -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+        isplitr
+        · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
         isplitl [Hmsg]
         · isplitl [Hmsg]
           · rw [show tickMsg MsgCheckQuorum id = { (zero_val MessageM) with Type' := W32 12, From' := id } from rfl]
@@ -344,6 +347,9 @@ theorem raft.tickHeartbeat.wp_proof
       ihave Hmsg := msgIn_of_msgPtsC_cap _ _ _ $$ Hmsg
       isplitr
       · imodintro; iintro %Hc; exact absurd Hc.1 (by msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
       isplitl [Hmsg]
       · isplitl [Hmsg]
         · rw [show tickMsg MsgBeat id = { (zero_val MessageM) with Type' := W32 1, From' := id } from rfl]

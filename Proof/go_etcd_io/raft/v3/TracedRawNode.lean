@@ -241,6 +241,9 @@ theorem RawNode.Step.traced
       · simp only [HnP, ↓reduceIte, named]
         isplitr
         · imodintro; iintro %h; exact absurd h.1 HnX
+        -- (2026-12-01, T2 phase 4b) F3, out of the message's `isRaftMsg`
+        isplitr
+        · iapply isRaftMsg_f3 γ id _ $$ Hraft
         isplitl [Hm Hmb]
         · isplitl [Hm Hmb]
           · -- (out_size C3) at its content, with its size under the node's flag (`certLink`)
@@ -505,6 +508,9 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     · imodintro
       iintro %h
       exact absurd h.1 (by simp [MsgProp, MsgTransferLeader])
+    -- (2026-12-01, T2 phase 4b) F3: a proposal's is `True`
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by rw [Hty]; simp [MsgApp, MsgProp]) (by rw [Hty]; simp [MsgSnap, MsgProp])
     isplitl [Hmin Htk]
     · simp only [named]
       isplitl [Hmin]

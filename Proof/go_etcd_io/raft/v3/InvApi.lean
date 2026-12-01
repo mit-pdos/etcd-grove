@@ -5830,6 +5830,8 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
         $$ Hl
       iapply isMessageC_isMessage $$ Hx
     · rw [Hs] at Hty; cases Hty; exact absurd rfl Hne
+  -- (2026-12-01, T2 phase 4b) its F3 (`isRaftMsg`'s last conjunct)
+  ihave #Hf3 := isRaftMsg_f3 γ.raft src st $$ Hraft0
   by_cases Hp : st.msg.Type' = MsgProp
   · imodintro
     unfold stepIn
@@ -5911,6 +5913,8 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     · iexact Hxw
     isplitr
     · iexact Hmsg
+    isplitr
+    · iexact Hf3
     isplitr
     · imodintro
       iintro %Hty

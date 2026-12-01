@@ -558,6 +558,8 @@ abbrev raft.Step.untracedNsTriple : Prop :=
       -- `ownStepGhost_xferRefute` refutes a follower of that term with a leader, which would forward
       -- it again (`send` panics on a stamped `MsgTransferLeader`); until then `RestMsgOk`'s premise
       "#Hxfer" ∷ □ (⌜m.Type' = MsgTransferLeader ∧ m.Term' ≠ W64 0⌝ -∗ isLeader γ id m.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) `raft.Step.spec`'s F3
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a) ∗
       -- The message's `Entries` slice, holding `ents` (`[]` for a message without
       -- entries, `Entries = nil`):
       -- - a proposal is a local message whose batch the caller owns outright --
@@ -747,7 +749,7 @@ theorem raft.Step.untracedNs (h : raft.Step.spec (GF := GF) (hG := hG)) :
     raft.Step.untracedNsTriple (GF := GF) (hG := hG) := by
   intro c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr hal
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap, #Hcap, %Hprev0, %Hns0⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, #Hcap, %Hprev0, %Hns0⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave #Hnc := noSnapG_true_of_cap (GF := GF) s.gh.tr s.logst Hprev0 $$ Hcap
   ihave Hgates := stepGates_ns (GF := GF) c r id s m ents sn ctx rs tl
@@ -771,7 +773,7 @@ theorem raft.Step.untracedNs (h : raft.Step.spec (GF := GF) (hG := hG)) :
   · rw [hgi]
     unfold noSnapR
     dsimp only
-    iframe Hinit Hphys Hghost Hxfer Hm Hcred Hlc Hsnap Hgates
+    iframe Hinit Hphys Hghost Hxfer Hf3 Hm Hcred Hlc Hsnap Hgates
     isplitr
     · ipureintro; exact Hns0
     unfold stepClose

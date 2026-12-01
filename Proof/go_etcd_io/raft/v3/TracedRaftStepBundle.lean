@@ -565,6 +565,8 @@ abbrev raft.Step.tracedTriple : Prop :=
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       "Hghost" ∷ ownStepGhost γ md c id s ∗
       "#Hxfer" ∷ □ (⌜m.Type' = MsgTransferLeader ∧ m.Term' ≠ W64 0⌝ -∗ isLeader γ id m.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) `raft.Step.spec`'s F3
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a) ∗
       "Hm" ∷ (
          -- (out_size C3, `raft.Step.spec`'s) at its content, sized under the node's flag for the
          -- types whose objects the step moves
@@ -643,7 +645,7 @@ theorem raft.Step.traced (h : raft.Step.spec (GF := GF) (hG := hG))
   intro c md γ r id s ml m ents ctx sn rs γd Λ bt Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
     htr hpv hcq hty hloc hapT hto hT hmT hok hfit hlrn hdom hnpc hsh hbatch hnode hsnn hal hlt0
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap, Hcap, Htok, #Hmc, #Hnosnap⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, Hcap, Htok, #Hmc, #Hnosnap⟩ HΦ
   ihave Hb : (trCapB s.gh.tr γ r id c bt (fun C => SimIdle C s) Λ ∗
       (recvTokOf γd m ents ctx ∗
         □ (∀ ty : MsgType, ⌜mtypeOf m.Type' = some ty ∧ ty.traced = true⌝ -∗
@@ -663,7 +665,7 @@ theorem raft.Step.traced (h : raft.Step.spec (GF := GF) (hG := hG))
     (fun hp _ => noConf_of_normal ents (hbatch hp).2)
     (fun hx => absurd hx (stepTrTy_ne_xfer hty)) (fun ha _ => hlt0 ha)
     $$ [Hphys Hghost Hm Hcred Hlc HG Hgates Hclose]
-  · iframe Hinit Hphys Hghost Hxfer Hm Hcred Hlc Hsnap HG Hgates Hclose
+  · iframe Hinit Hphys Hghost Hxfer Hf3 Hm Hcred Hlc Hsnap HG Hgates Hclose
   inext
   iintro %err %s' %c' %md' H
   iapply HΦ $$ %err %s' %c' %md'

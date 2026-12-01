@@ -58,6 +58,8 @@ local macro "prop_frame" : tactic => `(tactic| (
     · imodintro
       iintro %h
       exact absurd h.1 (by msg_ne)
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by simp [MsgApp]) (by simp [MsgSnap])
     isplitl [Hm Htk]
     · simp only [named]
       isplitl [Hm]

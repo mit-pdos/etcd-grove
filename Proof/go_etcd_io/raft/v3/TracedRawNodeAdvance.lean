@@ -380,6 +380,8 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
         "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
         "Hghost" ∷ ownStepGhost γ md c id s ∗
         "#Hxfer" ∷ □ (⌜m.Type' = MsgTransferLeader ∧ m.Term' ≠ W64 0⌝ -∗ isLeader γ id m.Term') ∗
+        -- (2026-12-01, #66 T2 phase 4b) `raft.Step.spec`'s F3
+        "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a) ∗
         "Hm" ∷ (
            "Hmsg_in" ∷ msgIn ml (if m.Type' = MsgProp then DFrac.own 1 else DFrac.discard)
                          ⟨m, ents, sn, ctx, rs⟩ ∗
@@ -440,7 +442,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
         "Herr" ∷ (⌜err = interface.nil⌝ ∨
                   (⌜m.Type' = MsgProp⌝ ∗
                    globalAddr ErrProposalDropped ↦□ err)) }} := by
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap, Hrntr, Htok⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, Hrntr, Htok⟩ HΦ
   -- (merge with `raft-entsize`) `Step` takes the message at a content; none of these types moves
   icases Hm with ⟨Hmin, Hents, %Hprop', %Hnors, %Happly, #Hmsg⟩
   ihave Hmin := msgIn_toC (b := s.gh.sn.sz) (movesB_false_of (t := m.Type') (by adv_ne) (by adv_ne)
@@ -451,7 +453,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     iapply raft.Step.untraced wp_raft_Step c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp
       Hprevote Hprevoteresp Happ Hhb Happresp Hhbresp Hsnapt Hbeat (fun h => (Hprop h).1) Hsar Hsapr Hri Hrir Hrest Hwf
       Hpre Hnsx htr $$ [Hphys Hghost Hmin Hents Hcred Hlc]
-    · iframe Hinit Hphys Hghost Hxfer Hcred Hlc Hsnap
+    · iframe Hinit Hphys Hghost Hxfer Hf3 Hcred Hlc Hsnap
       isplitl [Hmin]
       · iexact Hmin
       isplitl [Hents]
@@ -520,7 +522,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
       Hshape (by adv_ne) Hnode Hsnn (fun _ _ => Hpure.2.2.1) (fun _ => Hpure.1.1)
       $$ [Hphys Hghost Hmin Hents Hcred Hlc Hcap Htok]
     · rw [htr]
-      iframe Hinit Hphys Hghost Hxfer Hcred Hlc Hsnap Hcap Htok
+      iframe Hinit Hphys Hghost Hxfer Hf3 Hcred Hlc Hsnap Hcap Htok
       isplitl [Hmin Hents]
       · isplitl [Hmin]
         · iexact Hmin
@@ -709,6 +711,9 @@ private theorem wp_step_pending_g
       · imodintro
         iintro %h
         exact absurd h.1 (by first | not_self | msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | not_self | (rw [Hty]; simp [MsgApp, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgApp]) | msg_ne | simp [MsgApp] | decide) (by first | not_self | (rw [Hty]; simp [MsgSnap, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgSnap]) | msg_ne | simp [MsgSnap] | decide)
       isplitl [Hmin]
       · isplitl [Hmin]
         · iexact Hmin
@@ -813,6 +818,9 @@ private theorem wp_step_pending_g
       · imodintro
         iintro %h
         exact absurd h.1 (by first | not_self | msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | not_self | (rw [Hty]; simp [MsgApp, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgApp]) | msg_ne | simp [MsgApp] | decide) (by first | not_self | (rw [Hty]; simp [MsgSnap, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgSnap]) | msg_ne | simp [MsgSnap] | decide)
       isplitl [Hmin]
       · isplitl [Hmin]
         · iexact Hmin
@@ -885,6 +893,9 @@ private theorem wp_step_pending_g
       · imodintro
         iintro %h
         exact absurd h.1 (by first | not_self | msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | not_self | (rw [Hty]; simp [MsgApp, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgApp]) | msg_ne | simp [MsgApp] | decide) (by first | not_self | (rw [Hty]; simp [MsgSnap, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgSnap]) | msg_ne | simp [MsgSnap] | decide)
       isplitl [Hmin]
       · isplitl [Hmin]
         · iexact Hmin
@@ -1206,6 +1217,9 @@ private theorem wp_step_snapack
     · imodintro
       iintro %h
       exact absurd h.1 (by first | not_self | msg_ne)
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by first | not_self | (rw [Hty]; simp [MsgApp, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgApp]) | msg_ne | simp [MsgApp] | decide) (by first | not_self | (rw [Hty]; simp [MsgSnap, MsgProp]) | (rcases Hty with h | h | h <;> rw [h] <;> simp [MsgSnap]) | msg_ne | simp [MsgSnap] | decide)
     isplitl [Hmin]
     · isplitl [Hmin]
       · iapply msgIn_toC (movesB_false_of (by first | not_self | msg_ne | (intro Hc; simp [appendAckM, applyAckM, MsgStorageAppendResp, MsgStorageApplyResp, MsgProp, MsgApp, MsgHeartbeat, MsgReadIndex, MsgTransferLeader] at Hc)) (by first | not_self | msg_ne | (intro Hc; simp [appendAckM, applyAckM, MsgStorageAppendResp, MsgStorageApplyResp, MsgProp, MsgApp, MsgHeartbeat, MsgReadIndex, MsgTransferLeader] at Hc)) (by first | not_self | msg_ne | (intro Hc; simp [appendAckM, applyAckM, MsgStorageAppendResp, MsgStorageApplyResp, MsgProp, MsgApp, MsgHeartbeat, MsgReadIndex, MsgTransferLeader] at Hc)) (by first | not_self | msg_ne | (intro Hc; simp [appendAckM, applyAckM, MsgStorageAppendResp, MsgStorageApplyResp, MsgProp, MsgApp, MsgHeartbeat, MsgReadIndex, MsgTransferLeader] at Hc)) (by first | not_self | msg_ne | (intro Hc; simp [appendAckM, applyAckM, MsgStorageAppendResp, MsgStorageApplyResp, MsgProp, MsgApp, MsgHeartbeat, MsgReadIndex, MsgTransferLeader] at Hc))) _ _ _ $$ Hmin
