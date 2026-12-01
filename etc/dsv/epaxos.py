@@ -141,7 +141,7 @@ specs, over the interim trust-boundary axioms listed in `etc/tcb-collections/dsv
 Proved in `Dsverify/Proof/github_com/imdea_software/swiftpaxos_epaxos/examples/epaxosnet/TopLevelRobustness.lean`.''',
         # the landed statement's imports, in its order (Bounds first; gods' treemap interface, remote's
         # `remoteGF`)
-        import_list=['public import Dsverify.Proof.Bounds',
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds',
                      f'public import Dsverify.Proof.{EPAXOS}.examples.epaxosnet.TopLevelDefs',
                      f'public import Dsverify.Proof.{EPAXOS}.Interface.Treemap',
                      'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',

@@ -81,7 +81,7 @@ theorem W1G.prefix {C : WalCodec} {js : List Ino} {img : Ino → List w8}
     W1G C js img bsOf := by
   intro k p hp i bs hi hbs hsz
   obtain ⟨bs', hbs', hl, hc⟩ := hb i bs hbs
-  exact AsOfW.congr (fun b _ h2 => hc b (by omega)) (fun _ _ _ => rfl)
+  exact AsOfWB.congr (fun b hb => hc b (by have := hb.2.1; omega)) (fun _ _ => rfl)
     (h k p hp i bs' hi hbs' (by omega))
 
 end WalFs

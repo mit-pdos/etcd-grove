@@ -30,7 +30,7 @@ Proved in
 module
 
 public import Dsverify.Proof.rabia.examples.rabianet.TopLevelDefs
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Net.Statement.DistDeploy
 public import Robustness.Statement
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared

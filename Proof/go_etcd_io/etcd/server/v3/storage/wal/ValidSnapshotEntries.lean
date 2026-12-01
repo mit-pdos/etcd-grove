@@ -206,7 +206,7 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
   iintro Hnc
   imod walInv_openAll walCodec Mr R jr r dir nm N _ h Wn Q ic hin (hok.1 nm hnm)
     $$ Hinv Hsi Hnc Hu Hau HN Hsf with ⟨Hnc, HN, Hsf, %o, HQ, Hcase⟩
-  icases Hcase with (⟨⟨%ho, %hNnm, %hcn⟩, Hu⟩ | ⟨%d, %lay, %X, %hj, ⟨%hle, %hpin⟩, Hpin, -⟩)
+  icases Hcase with (⟨⟨%ho, %hNnm, %hcn⟩, Hu⟩ | ⟨%d, %lay, %X, %hj, ⟨%hle, %hpin⟩, Hpin, -, Htorn⟩)
   · -- no WAL: every attempt fails at `readWALNames`
     subst ho
     imodintro
@@ -232,7 +232,8 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
       (fun sl err => iprop(osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
-          walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))))
+          (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+           WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L))))
       wp_String wp_Int wp_Error wp_Warn hcall) $$ [Hp Hperm HN Hsf Hcl Hu HQ] as %sl %err HΨ
     · iframe; iframe #
       iintro %sl %err ⟨-, -, -, -, Hp, Hperm, HN⟩ Hout Hnc
@@ -270,7 +271,8 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
               osNames lay.j (.except X) (DFrac.own (1 : Qp).half) hj)) ∗
           ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨
            (⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
-              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))) }} := by
+              (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+                ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L))) }} := by
       iintro %Φ' ⟨#Hpk, #Hz, #Hok2, Hpd', Hperm', HS', Hj'⟩ HΦ'
       wp_apply wp_pinned lg R jr r dir qd d lay X hj ⟨hljr, hX, hcoh, habs, hidle, hnd, hsn⟩ hdl
         $$ [Hpd' Hperm' HS' Hj'] as %sl %err ⟨Hpd', Hperm', HS', Hj', Hres⟩
@@ -280,13 +282,15 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
       iframe; iframe #
     wp_apply (wal.ValidSnapshotEntries.wp_core lg dir _
       (fun sl => iprop(∃ ps : List Loc, sl ↦*□ ps ∗
-        walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut)))
+        (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+          ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L)))
       (fun sl err => iprop(osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
-          walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))))
+          (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+           WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L))))
       wp_String wp_Int wp_Error wp_Warn hcall)
-      $$ [Hpd Hperm HS Hj Hp HN Hsf Hcl HQ Hl Htf Hnf Ho] as %sl %err HΨ
+      $$ [Hpd Hperm HS Hj Hp HN Hsf Hcl HQ Hl Htf Hnf Ho Htorn] as %sl %err HΨ
     · iframe; iframe #
       iintro %sl %err ⟨-, -, -, Hpd, Hperm, HS, Hj⟩ Hout Hnc
       imod walInv_dirPathRetD walCodec Mr R jr r dir nmd qd lay.j hdn $$ Hinv Hnc Hnf Hpd with ⟨Hnc, Hnf⟩
@@ -311,8 +315,14 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
         isplitr
         · ipureintro; rfl
         iframe Hsl
-        rw [hdc'.1, hdc'.2.2.2.1]
-        iexact Hsn
+        icases Hsn with (Hsn | ⟨%ht, %L, HL⟩)
+        · ileft
+          rw [hdc'.1, hdc'.2.2.2.1]
+          iexact Hsn
+        · iright
+          icases Htorn with (%hnt | #Ht)
+          · exact absurd ht hnt
+          · iframe Ht; iexists L; iexact HL
     iapply HΦ $$ HΨ
 
 

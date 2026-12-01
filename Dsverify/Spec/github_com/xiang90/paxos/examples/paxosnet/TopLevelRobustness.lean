@@ -13,7 +13,7 @@ net extension allows. Proved in `Dsverify/Proof/.../paxosnet/TopLevelRobustness.
 module
 
 public import Dsverify.Proof.github_com.xiang90.paxos.examples.paxosnet.TopLevelDefs
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 
 @[expose] public section
 

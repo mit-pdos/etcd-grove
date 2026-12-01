@@ -165,10 +165,10 @@ theorem walAbsD_syncW {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     simp only [syncLayW, syncLay, List.take_length]
     rw [htail]; exact Nat.le_refl _
   · exact segStart_le hc _
-  · intro hz; apply pendStop_nil; intro r len c'
+  · intro hz
     simp only [syncLayW, syncLay, hSm] at hz ⊢
     have hz0 : lay.z0 = lay.wr := by omega
-    apply decStep_zeros_any C true (z := g0.bs.length - lay.wr)
+    apply pendStopW_zeros (z := g0.bs.length - lay.wr)
     rw [hz0, List.drop_append_of_le_length (by simp <;> omega),
       List.drop_eq_nil_of_le (by simp <;> omega),
       List.nil_append]

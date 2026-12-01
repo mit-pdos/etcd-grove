@@ -116,7 +116,11 @@ theorem vr_start :
     · iapply BigSepL.bigSepL_lookup (vr_dist.Deployment.serveAddrs_getD c hc) $$ Hra
     ipureintro
     rw [Hρ, if_pos (List.mem_of_getElem? (vr_dist.Deployment.serveAddrs_getD c hc))]
-  · iapply (BigSepL.bigSepL_impl (Φ := fun _ r => repOwn (G := G) γ r VsrModel.initRep)) $$ Hreps
+  · -- the replicas' states, each at its server's replica ID (`VsrWire.rid_perm`)
+    ihave Hreps := (BigSepL.bigSepL_perm (Φ := fun r => repOwn (G := G) γ r VsrModel.initRep)
+      VsrWire.rid_perm).2 $$ Hreps
+    ieval (simp only [BigSepL.bigSepL_map]) at Hreps
+    iapply (BigSepL.bigSepL_impl (Φ := fun _ s => repOwn (G := G) γ (VsrWire.rid s) VsrModel.initRep)) $$ Hreps
     imodintro
     iintro %k %s %hk Hr
     unfold srvShare

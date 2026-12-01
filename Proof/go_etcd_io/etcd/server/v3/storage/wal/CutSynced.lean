@@ -177,10 +177,7 @@ theorem crashTo_synced (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalL
         rw [hb.val_unw]
         exact hold0 b (by omega) (by simp at h1; omega)
     rw [himg]
-    refine ⟨List.prefix_append _ _, pendStop_nil fun r len c' => ?_⟩
-    rw [decStep_zeros C true (z := lay.old.length - S.length) (by rw [← htail]; exact hz)
-      (by simp)]
-    simp
+    exact ⟨List.prefix_append _ _, pendStopW_zeros (z := lay.old.length - S.length) (by simp)⟩
 
 end synced
 

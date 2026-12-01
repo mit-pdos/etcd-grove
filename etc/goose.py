@@ -1207,8 +1207,8 @@ PROJECTS = [
         # (`Code/github_com/emirpasic/gods/**`; its treemap's and red-black tree's specs proved,
         # `Proof/github_com/emirpasic/gods/`, notes/gods-verified.md), for the examples that keep a
         # treemap (swiftpaxos's and epaxos's `state`). Until 2026-12-01 translated into the part
-        # `Dsverify/` by both kits (notes/swiftpaxos-plain-plan.md, the shared pieces). The model is
-        # the translation's Go module (it imports nothing but the standard library).
+        # `Dsverify/` by both kits (mit-pdos/etcd-grove#76, the shared pieces' common homes). The
+        # model is the translation's Go module (it imports nothing but the standard library).
         repo=None,
         rev=None,
         local=os.path.join("models", "gods"),
@@ -1227,9 +1227,9 @@ PROJECTS = [
         # `Code/<pkg>.toml`): `encoding/gob` names and types only (swiftpaxos's and quepaxa's; its
         # `wp_initialize'` a trust-boundary axiom, `Proof/encoding/gob/Init.lean`) and `os/signal`
         # with its variables' initializers (swiftpaxos's and rabia's; its `wp_initialize'` proved).
-        # Until 2026-12-01 translated into the part `Dsverify/` by the kits (notes/swiftpaxos-plain-plan.md,
-        # the shared pieces). From the toolchain's source; the Go module is models.lab's (any module
-        # resolves a standard-library package).
+        # Until 2026-12-01 translated into the part `Dsverify/` by the kits (mit-pdos/etcd-grove#76,
+        # the shared pieces' common homes). From the toolchain's source; the Go module is
+        # models.lab's (any module resolves a standard-library package).
         repo=None,
         rev=None,
         local="models",

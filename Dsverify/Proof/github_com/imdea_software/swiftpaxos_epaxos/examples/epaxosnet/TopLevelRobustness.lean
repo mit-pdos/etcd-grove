@@ -15,7 +15,7 @@ module
 public import Dsverify.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.TopLevelRobustness
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Link
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Mains
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
+public import Net.Statement.DistBridgeLis
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.BootCmdsLinked
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.RpcHttpAddrNet
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.KeyComparator
@@ -167,7 +167,7 @@ theorem clientAddrs_eq : clientAddrs = epClientAddrs := rfl
 /-- **The EPaxos kit, closed** (see the statement's file). -/
 theorem epaxos_remote_robust : epaxos_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 s13 s14 s15 s16 bvi σ g
-  refine robust_of_distProtoLisRBTT (GF := remoteGF) epAddrs epLas (system σ) g (2 ^ 30) (2 ^ 63)
+  refine Net.robust_of_distProtoLisRBTT (GF := remoteGF) epAddrs epLas (system σ) g (2 ^ 30) (2 ^ 63)
     epLas_pairwise epLas_disj ?_
   intro G π hrb
   letI := netRpcHttpAddr remoteGF (Gg := G)

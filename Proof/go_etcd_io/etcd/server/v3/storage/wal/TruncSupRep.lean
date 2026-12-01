@@ -87,100 +87,179 @@ theorem osBytes_agree_at (i : Ino) (dq dq' : DFrac) (bs : List ByteG) (b : Nat) 
   simp only [List.cons.injEq, and_true] at hxx
   ipureintro; rw [List.getElem?_eq_getElem hb, hxx]
 
-/-- **The nonzero byte of the run in `Repair`'s tie**: none at `tg = wr`; past it, the caller's half of
-byte `b ∈ [wr, tg)`, nonzero. -/
-def repNZ (i : Ino) (wr tg : Nat) : Option (Nat × ByteG) → IProp GF
-  | none => iprop(⌜tg = wr⌝)
-  | some (b, x) => iprop(⌜wr ≤ b ∧ b < tg ∧ x.1 ≠ 0⌝ ∗ osBytes i b (DFrac.own (1 : Qp).half) [x])
+/-- **`Repair`'s fact on the bytes below `tg`** (§34.2 item 5 of `notes/axiom-review/w1-typebytes-design.md`):
+their length, a nonzero byte in `[wr, tg)` past `wr` (the length word of the run's first frame), and, the
+token's bit set (the directory torn), the reader from `wr` meets a `Type`-0 record in them. -/
+def RepTieP (Mr : WalMarshal) (b : Bool) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
+    (wr tg : Nat) (ys : List ByteG) : Prop :=
+  ys.length = tg ∧ (tg = wr ∨ ∃ j x, wr ≤ j ∧ j < tg ∧ ys[j]? = some x ∧ x.1 ≠ 0) ∧
+    (b = true → TornAt walCodec (ys.map (·.1)) wr (tailCrc Mr H md cuts))
 
-/-- **`Repair`'s tie** (see the file header): the pending token and the tail record's half, and the
-run's nonzero byte (`repNZ`). -/
-def repTie (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
-    (cuts : List Nat) (wr : Nat) (i : Ino) (tg : Nat) (nz : Option (Nat × ByteG)) : IProp GF :=
-  iprop(walTailKeyL (W := W) dir γ (some (k, true)) ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗
-    repNZ i wr tg nz)
+/-- **`Repair`'s tie** (see the file header): the pending token with its bit `b`, the tail record's half,
+and the caller's half of the bytes below `tg`, with `RepTieP`. -/
+def repTie (Mr : WalMarshal) (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (H : List (WalOpG WalEnt))
+    (md : List w8) (cuts : List Nat) (wr : Nat) (i : Ino) (tg : Nat) (ys : List ByteG) : IProp GF :=
+  iprop(walLentTokBB (W := W) dir γ k true b ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗
+    osBytes i 0 (DFrac.own (1 : Qp).half) ys ∗ ⌜RepTieP Mr b H md cuts wr tg ys⌝)
 
-/-- **The run's nonzero byte lent out of the bytes below `tg`**, and back. -/
-theorem osBytes_repNZ (i : Ino) (ys : List ByteG) (o0 tg : Nat) (hyl : ys.length = tg)
-    (hnz : tg = o0 ∨ ∃ b x, o0 ≤ b ∧ b < tg ∧ ys[b]? = some x ∧ x.1 ≠ 0) :
-    (osBytes i 0 (DFrac.own (1 : Qp).half) ys : IProp GF) ⊢
-      ∃ nz, repNZ i o0 tg nz ∗ (repNZ i o0 tg nz -∗ osBytes i 0 (DFrac.own (1 : Qp).half) ys) := by
-  rcases hnz with he | ⟨b, x, h1, h2, h3, h4⟩
-  · iintro H
-    iexists none
-    simp only [repNZ]
-    isplitr
-    · ipureintro; exact he
-    · iintro -; iexact H
-  · iintro H
-    iexists (some (b, x))
-    simp only [repNZ]
-    have hb : b < ys.length := by omega
-    have hx : ys[b] = x := by rw [List.getElem?_eq_getElem hb] at h3; exact Option.some.inj h3
-    have e : ys.drop b = [x] ++ ys.drop (b + 1) := by
-      rw [List.singleton_append, ← hx, List.drop_eq_getElem_cons hb]
-    icases (osBytes_takeDrop i _ ys b (by omega)).1 $$ H with ⟨Hbt, Hbd⟩
-    rw [e]
-    iunfold osBytes at Hbd
-    icases (bytesG_append _ _ _ _ _ _).1 $$ Hbd with ⟨H1, H2⟩
-    isplitl [H1]
-    · isplitr
-      · ipureintro; exact ⟨h1, h2, h4⟩
-      · iunfold osBytes; iexact H1
-    · iintro ⟨-, Hx⟩
-      iapply (osBytes_takeDrop i _ ys b (by omega)).2
-      iframe Hbt
-      rw [e]
-      unfold osBytes
-      iapply (bytesG_append _ _ _ _ _ _).2
-      iframe H2
-      iexact Hx
+/-- **The token's bit set, the lent registry's predicate holds of the directory** (`TornReg`'s second half). -/
+theorem walLentRes_tornB {tt : GoString → Prop} (T : GMap GoString GName) (Ls : GMap GoString WalLay)
+    (dir : GoString) (γ : GName) (k : Nat) (b : Bool) :
+    ⊢ walLentTokBB (W := W) dir γ k true b -∗ walLentRes (W := W) T Ls tt -∗
+      ⌜b = true → tt dir⌝ ∗ walLentTokBB (W := W) dir γ k true b ∗ walLentRes (W := W) T Ls tt := by
+  unfold walLentRes walTornRes
+  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, Htc, %htc⟩, Hm⟩
+  icases walLentTok_lookup M dir γ k true b $$ Ha Hl with %hM
+  isplitr
+  · ipureintro
+    rintro rfl
+    exact htc.1 dir ((htc.2 dir).2 γ k hM)
+  iframe Hl
+  iexists M
+  iframe Ha Hm
+  isplitr
+  · ipureintro; exact HZ
+  isplitr
+  · ipureintro; exact HI
+  iexists Tc
+  iframe Htc
+  ipureintro; exact htc
+
+/-- **The token's bit set, the registered tail's bytes are torn** (§34.2 item 6, read-only): from the
+invariant's contents, the raw token, the tail record's half and the caller's halves of the tail's
+metadata and bytes, the reader from the stream's end meets a `Type`-0 record in those bytes
+(`TornReg`, `tornIn`'s `TornHandle`, the halves' agreement). -/
+theorem walInvBody_tornB (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (s : AbsDiskState)
+    (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (H : List (WalOpG WalEnt)) (md : List w8)
+    (cuts : List Nat) (wr : Nat) (i : Ino) (m : OsMeta) (bs : List ByteG) (hbl : bs.length = m.size) :
+    ⊢ walInvBody (W := W) walCodec Mr R jr r s -∗ walLentTokBB (W := W) dir γ k true b -∗
+      tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
+      osMeta i (DFrac.own (1 : Qp).half) m -∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs -∗
+      ⌜b = true → TornAt walCodec (bs.map (·.1)) (tailStream Mr H md cuts).length (tailCrc Mr H md cuts)⌝ ∗
+      walInvBody (W := W) walCodec Mr R jr r s ∗ walLentTokBB (W := W) dir γ k true b ∗
+      tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗
+      osMeta i (DFrac.own (1 : Qp).half) m ∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs := by
+  letI := walAllG (W := W)
+  unfold tailVar
+  iintro Hb Hk Hv Hm Hbs
+  unfold walInvBody
+  icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hn, Hlays, %HW, %HWC, HCR, Htl, Hrest⟩
+  unfold walTailsRes
+  icases Htl with ⟨%T, HTa, %HTo, %HTi, HTm, HL⟩
+  icases walLentRes_tornB T Ls dir γ k b $$ Hk HL with ⟨%htt, Hk, HL⟩
+  ihave Hk : walTailKeyLB (W := W) dir γ (some (k, true)) b $$ [Hk]
+  · rw [walTailKeyLB_true]; iexact Hk
+  icases walTailKeyLB_lookup T Ls dir γ (some (k, true)) b $$ HTa HL Hk with ⟨%HTk, HTa, HL, Hk⟩
+  obtain ⟨HT, -, -⟩ := HTk
+  ihave ⟨Hent, HTm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
+    iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
+      ⌜s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ lay.segs.getLast? = some g ∧ TailZ0 lay ∧
+        TailBound walCodec Mr d lay⌝ ∗
+      ghostVar γ (1 : Qp).half (tailG d lay g.ino (F !! g.ino)))) HT).1 $$ HTm
+  icases Hent with ⟨%d, %lay, %g0, %hp, Hv'⟩
+  obtain ⟨hd, hl, hg, hZ0, hB⟩ := hp
+  icases ghostVar_agree _ _ _ _ _ $$ Hv Hv' with %Htg
+  have htg := Htg
+  simp only [tailG, Prod.mk.injEq] at htg
+  obtain ⟨hH, hmd, hcuts, hwr, hino, hF⟩ := htg
+  obtain ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, habs, hcr⟩ := HW.1 dir d hd
+  rw [hl] at hl1; cases hl1
+  have hg0m : g0 ∈ lay.segs := List.mem_of_getLast? hg
+  have hsz := (habs.metas g0 hg0m).1
+  obtain ⟨pre, hs⟩ := List.getLast?_eq_some_iff.1 hg
+  icases (laysResF_del F Ls dir lay hl).1 $$ Hlays with ⟨Hsegs, Hlrest⟩
+  rw [hs]
+  icases (BigSepL.bigSepL_append (PROP := IProp GF)).1 $$ Hsegs with ⟨Hpre, Hlast⟩
+  icases (BigSepL.bigSepL_singleton (PROP := IProp GF)).1 $$ Hlast with Hlast
+  have eseg : segResF (GF := GF) F g0 = iprop(osMeta g0.ino (DFrac.own (1 : Qp).half) g0.om ∗
+      osBytes g0.ino 0 (DFrac.own (1 : Qp).half) g0.bs) := by
+    unfold segResF segRes; rw [← hF]
+  rw [eseg]
+  icases Hlast with ⟨Hm2, Hb2⟩
+  subst hino
+  icases osMeta_agree2 _ _ _ _ _ $$ Hm2 Hm with %hmm
+  subst hmm
+  icases osBytes_agree g0.ino _ _ 0 g0.bs bs (by omega) $$ Hb2 Hbs with %hbb
+  subst hbb
+  isplitr
+  · ipureintro
+    intro hb
+    obtain ⟨d', la, h1, h2, h3, h4⟩ := htt hb
+    rw [hd] at h1; cases h1
+    rw [hl] at h2; cases h2
+    have h5 := h4 g0 hg
+    rw [h3.1] at h5
+    subst hH hmd hcuts
+    unfold tailCrc
+    rw [tailStream_eq, show histN d.H = histM d by rw [histM]]
+    exact h5
+  ihave Hk : walLentTokBB (W := W) dir γ k true b $$ [Hk]
+  · rw [walTailKeyLB_true]; iexact Hk
+  iframe Hk Hv Hm Hbs
+  iexists Ls, cl, n, F
+  iframe Hg Hcl Hn HCR Hrest
+  isplitr
+  · ipureintro; exact Har
+  isplitl [Hpre Hm2 Hb2 Hlrest]
+  · iapply (laysResF_del F Ls dir lay hl).2
+    iframe Hlrest
+    rw [hs]
+    iapply (BigSepL.bigSepL_append (PROP := IProp GF)).2
+    iframe Hpre
+    iapply (BigSepL.bigSepL_singleton (PROP := IProp GF)).2
+    rw [eseg]
+    iframe
+  isplitr
+  · ipureintro; exact HW
+  isplitr
+  · ipureintro; exact HWC
+  iexists T
+  iframe HTa HL
+  isplitr
+  · ipureintro; exact HTo
+  isplitr
+  · ipureintro; exact HTi
+  iapply (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
+    iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
+      ⌜s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ lay.segs.getLast? = some g ∧ TailZ0 lay ∧
+        TailBound walCodec Mr d lay⌝ ∗
+      ghostVar γ (1 : Qp).half (tailG d lay g.ino (F !! g.ino)))) HT).2
+  iframe HTm
+  iexists d, lay, g0
+  iframe Hv'
+  ipureintro; exact ⟨hd, hl, hg, hZ0, hB⟩
 
 /-- **`Repair`'s state property**: the size it found (`S0`) or the target, and `LoWr` at `tg = wr`. -/
 def RepP (wr tg S0 : Nat) (m : OsMeta) : Prop :=
   (tg = wr → LoWr m wr) ∧ (m.size = S0 ∨ m.size = tg)
 
 /-- The caller's part of the start's update (`truncStartP` with `repTie`). -/
-def truncStartPR (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
-    (cuts : List Nat) (wr : Nat) (i : Ino) (tg : Nat) (nz : Option (Nat × ByteG)) (m0 : OsMeta)
+def truncStartPR (Mr : WalMarshal) (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (H : List (WalOpG WalEnt))
+    (md : List w8) (cuts : List Nat) (wr : Nat) (i : Ino) (tg : Nat) (ys : List ByteG) (m0 : OsMeta)
     (xs0 : List ByteG) : IProp GF :=
-  iprop(repTie (W := W) dir γ k H md cuts wr i tg nz ∗
+  iprop(repTie (W := W) Mr dir γ k b H md cuts wr i tg ys ∗
     osMeta i (DFrac.own (1 : Qp).half) m0 ∗ osBytes i (min m0.size tg) (DFrac.own (1 : Qp).half) xs0)
 
-/-- **F-Z and a nonzero byte past `wr` cannot meet** (`WalAbsD.zeroPast`). -/
-theorem repTie_nz {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents} {g0 : SegG}
-    {wr tg : Nat} (nz : Option (Nat × ByteG)) (habs : WalAbsD C Mr d lay ents)
-    (hg0 : lay.segs.getLast? = some g0) (hwr : lay.wr = wr) (htg : tg ≤ g0.bs.length) :
-    ⊢ (osBytes g0.ino 0 (DFrac.own (1 : Qp).half) g0.bs : IProp GF) -∗ repNZ g0.ino wr tg nz -∗
-      ⌜tg = wr ∨ ¬ TailZeros lay⌝ := by
-  rcases nz with _ | ⟨b, x⟩
-  · iintro - Hnz
-    simp only [repNZ]
-    icases Hnz with %he
-    ipureintro; exact .inl he
-  · iintro Hb Hnz
-    simp only [repNZ]
-    icases Hnz with ⟨%hbx, Hx⟩
-    icases osBytes_agree_at (GF := GF) g0.ino _ _ g0.bs b x (by omega) $$ Hb Hx with %hgb
-    ipureintro
-    right
-    intro hZ0
-    exact hbx.2.2 (habs.zeroPast g0 hg0 hZ0 b x (by rw [hwr]; exact hbx.1) hgb)
+/-- `rzSeg` keeps the bytes' values (it only announces the resize on them). -/
+theorem rzSeg_vals (g0 : SegG) (tr : Bool) (tg n : Nat) :
+    (rzSeg g0 tr tg n).bs.map (·.1) = g0.bs.map (·.1) := by
+  conv => rhs; rw [← List.take_append_drop (min g0.om.size tg) g0.bs]
+  simp [rzSeg, rsAnn, Function.comp_def]
 
 /-- **The supply of `Repair`'s truncate at `tg ∈ [wr, S0]`** (see the file header). -/
 theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
-    (i : Ino) (tg S0 : Nat) (nz : Option (Nat × ByteG))
+    (γ : GName) (k : Nat) (b : Bool) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (i : Ino) (tg S0 : Nat) (ys : List ByteG)
     (hS : wr = (tailStream Mr H md cuts).length) (hwt : wr ≤ tg) (htS : tg ≤ S0) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
-      os.truncSup (repTie (W := W) dir γ k H md cuts wr i tg nz) i tg (RepP wr tg S0) := by
+      os.truncSup (repTie (W := W) Mr dir γ k b H md cuts wr i tg ys) i tg (RepP wr tg S0) := by
   iintro #Hinv
   unfold os.truncSup
   iintro !> %m0 %xs0 %hxs0 %hP0 HK Hm Hbx
   unfold os.truncAuW
-  ihave HP : truncStartPR (W := W) dir γ k H md cuts wr i tg nz m0 xs0 $$ [HK Hm Hbx]
+  ihave HP : truncStartPR (W := W) Mr dir γ k b H md cuts wr i tg ys m0 xs0 $$ [HK Hm Hbx]
   · unfold truncStartPR; iframe
-  iapply osAUnc_coiter _ _ _ (truncStartPR (W := W) dir γ k H md cuts wr i tg nz m0 xs0) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (truncStartPR (W := W) Mr dir γ k b H md cuts wr i tg ys m0 xs0) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -188,8 +267,10 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
   rw [show osAuMask \ (↑walN : CoPset) = walAuMask from rfl]
   icases Hb with ⟨%s, Hb⟩
   unfold truncStartPR repTie
-  icases HP with ⟨⟨Hk, Hv, HNZ⟩, Hm, Hbx⟩
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, true)) _ m0 $$ Hb Hk Hv [Hm] with
+  icases HP with ⟨⟨Hk, Hv, HY, %hY⟩, Hm, Hbx⟩
+  ihave Hk : walTailKeyLB (W := W) dir γ (some (k, true)) b $$ [Hk]
+  · rw [walTailKeyLB_true]; iexact Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, true)) b _ m0 $$ Hb Hk Hv [Hm] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm, Hclose⟩
   · dsimp only [tailHeld]; iexact Hm
   dsimp only [tailHeld]
@@ -215,9 +296,20 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
   have htg : tg ≤ g0.om.size := by rcases hP0.2 with h | h <;> omega
   have hmin : min g0.om.size tg = tg := Nat.min_eq_right htg
   have hwrl' : lay.wr = wr := hwrl.symm
-  -- F-Z past `wr` and a nonzero byte of the run there cannot meet
-  icases repTie_nz nz habs hg0l hwrl' (by omega) $$ Hb2 HNZ with %hZR
   icases (osBytes_takeDrop g0.ino _ g0.bs (min g0.om.size tg) (by omega)).1 $$ Hb2 with ⟨Hbt, Hbd⟩
+  -- the caller's bytes below `tg` are the invariant's
+  icases osBytes_agree g0.ino _ _ 0 (g0.bs.take (min g0.om.size tg)) ys
+    (by rw [List.length_take, hY.1]; omega) $$ Hbt HY with %hys
+  rw [hmin] at hys
+  -- F-Z past `wr` and a nonzero byte of the run there cannot meet
+  have hZR : tg = wr ∨ ¬ TailZeros lay := by
+    rcases hY.2.1 with he | ⟨j, x, h1, h2, h3, h4⟩
+    · exact .inl he
+    · right
+      intro hZ0
+      have hgb : g0.bs[j]? = some x := by
+        rw [← hys, List.getElem?_take, if_pos h2] at h3; exact h3
+      exact h4 (habs.zeroPast g0 hg0l hZ0 j x (by rw [hwrl']; exact h1) hgb)
   icases osBytes_agree g0.ino _ _ (min g0.om.size tg) (g0.bs.drop (min g0.om.size tg)) xs0
     (by rw [List.length_drop, hxs0]; omega) $$ Hbd Hbx with %hxx
   subst hxx
@@ -241,11 +333,13 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       iapply (osBytes_takeDrop g0.ino _ g0.bs (min g0.om.size tg) (by omega)).2
       iframe
     ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g0 hW hl hs
-      (some (k, true)) hZ.rk $$ Hclose Hseg Hv'
+      (some (k, true)) hZ.rk b $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
     imodintro
+    rw [walTailKeyLB_true]
     iframe
+    ipureintro; exact hY
   · iintro %tn Hβ
     rcases tn with ⟨t, n⟩
     dsimp only
@@ -287,7 +381,13 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       $$ Hv Hv' with ⟨Hv, Hv'⟩
     ihave Hb := Hclose $$ %(rzSeg g0 true tg n) %wr
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) [] [Htok Hbt] Hv'
-    · ipureintro; exact ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR'⟩
+    · ipureintro
+      refine ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun _ _ _ _ hTH g hg => ?_⟩
+      simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
+        Option.some.injEq] at hg
+      subst hg
+      rw [rzSeg_vals]
+      exact hTH g0 hg0l
     · unfold segResF
       rw [show (rzSeg g0 true tg n).ino = g0.ino from rfl, hFg]
       dsimp only
@@ -298,14 +398,18 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     · iexists s; iexact Hb
     imodintro
     rw [etg]
-    ihave Hfin := walTail_truncFin Mr R jr r dir γ (some (k, true)) H md cuts wr tg g0.ino t n g0.om g0.bs
+    ihave Hfin := walTail_truncFin Mr R jr r dir γ (some (k, true)) b H md cuts wr tg g0.ino t n g0.om g0.bs
       $$ Hinv [Hk Hv]
     · unfold truncFinP
       iframe
-      ipureintro; exact ⟨by omega, htg, hwt⟩
-    iapply osAUnc_frameW _ _ _ _ _ $$ [] HNZ Hfin
-    iintro !> %e ⟨⟨Ho, Hk, Hv⟩, HNZ⟩
+      ipureintro
+      refine ⟨by omega, htg, hwt, fun _ _ hb => ⟨hS, ?_⟩⟩
+      rw [hys]; exact hY.2.2 hb
+    iapply osAUnc_frameW _ _ _ _ _ $$ [] HY Hfin
+    iintro !> %e ⟨⟨Ho, Hk, Hv⟩, HY⟩
+    rw [walTailKeyLB_true]
     iframe
+    ipureintro; exact hY
 
 end au
 

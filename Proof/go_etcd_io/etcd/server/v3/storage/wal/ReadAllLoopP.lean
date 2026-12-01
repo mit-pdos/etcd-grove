@@ -56,6 +56,18 @@ theorem rdLoopP_start (C : WalCodec) (U : WalUnmarshal) (s : w64 × w64) (fs0 : 
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ h => by simp at h, fun _ h => by simp at h, rfl,
     .refl _ _ _, fun h => absurd rfl h⟩
 
+/-- The records handled and pending have no record of type 0: the fold errs on one, and the pending
+ones are entries. -/
+theorem rdLoopP_typ_ne {C : WalCodec} {U : WalUnmarshal} {s : w64 × w64} {fs0 : List (List w8)}
+    {accA accP : List WalRec} {pend : List EntryM} {fs : List (List w8)} {off : Nat}
+    {c : w32} {st : RAState} {ix : w64 × w64} {pOff : Nat} {pC : w32}
+    (hL : RdLoopP C U s fs0 accA accP pend fs off c st ix pOff pC) :
+    ∀ x ∈ accA ++ accP, x.typ ≠ 0#64 := by
+  intro x hx
+  rcases List.mem_append.1 hx with hx | hx
+  · exact foldlM_raStep_typ_ne hL.fold x hx
+  · rw [hL.pendT x hx]; simp [entryType]
+
 /-- A record the reader does not reject is one of the reader's records. -/
 theorem rdLoopP_mem {C : WalCodec} {U : WalUnmarshal} {s : w64 × w64} {fs0 : List (List w8)}
     {accA accP : List WalRec} {pend : List EntryM} {fs fs' : List (List w8)} {off off' : Nat}
@@ -64,6 +76,19 @@ theorem rdLoopP_mem {C : WalCodec} {U : WalUnmarshal} {s : w64 × w64} {fs0 : Li
     (h : goDecode C fs off c = .ok r fs' off' c') (hok : ¬ (r.typ = crcType ∧ crcRecBad c' r)) :
     r ∈ (rdRest C fs0 0 0#32).recs := by
   rw [hL.recs, rdRest_ok h hok]; simp
+
+/-- A record the reader does not reject, not of type 0, is among the reader's records before its first
+record of type 0 (the records before it have none: `rdLoopP_typ_ne`). -/
+theorem rdLoopP_memTW {C : WalCodec} {U : WalUnmarshal} {s : w64 × w64} {fs0 : List (List w8)}
+    {accA accP : List WalRec} {pend : List EntryM} {fs fs' : List (List w8)} {off off' : Nat}
+    {c c' : w32} {st : RAState} {ix : w64 × w64} {pOff : Nat} {pC : w32} {r : WalRec}
+    (hL : RdLoopP C U s fs0 accA accP pend fs off c st ix pOff pC)
+    (h : goDecode C fs off c = .ok r fs' off' c') (hok : ¬ (r.typ = crcType ∧ crcRecBad c' r))
+    (hr0 : r.typ ≠ 0#64) :
+    r ∈ (rdRest C fs0 0 0#32).recs.takeWhile (fun r => decide (r.typ ≠ 0#64)) := by
+  rw [hL.recs, rdRest_ok h hok, List.takeWhile_append_of_pos (fun x hx => by
+    simpa using rdLoopP_typ_ne hL x hx)]
+  simp [List.takeWhile_cons, hr0]
 
 /-- **An entry record goes to `pending`**; with nothing pending before, `pendOff`/`pendCRC` become the
 decoder's state before it (`lastOff`/`lastCRC`). -/
@@ -288,7 +313,8 @@ theorem rdLoopP_eof_wal {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
         crcAfter C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (pendDs Mr es) ∧
       (accP ≠ [] → pOff = lay.wr ∧
         pC = chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
-  obtain ⟨es, hes, hrec, hoff, hcrc, fl, hreach⟩ := walReadFiles_running_end hC hab hex hwr kk hkk
+  obtain ⟨es, hes, hrec, hoff, hcrc, fl, hreach⟩ := walReadFiles_running_end_no0 hC hab hex hwr kk hkk
+    (by rw [← rdRest_start, hR]; exact rdLoopP_typ_ne hL)
   rw [rdRest_start, hrec] at hR
   have hY : ∀ r ∈ chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
       (pendDs Mr es), r.typ = entryType := by

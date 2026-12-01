@@ -209,7 +209,7 @@ theorem w1G_durable (C : WalCodec) (js : List Ino) (img : Ino → List w8)
   simp only [Option.map_some, Option.some.injEq] at hx
   subst hx
   left
-  intro b hb1 hb2
+  rintro b ⟨hb1, hb2, -, -⟩
   show (img i).getD b 0 = valAt (bs.getD b (0, [])).2 0
   rcases himg with himg | himg
   · have hlt : b < (img i).length := by omega

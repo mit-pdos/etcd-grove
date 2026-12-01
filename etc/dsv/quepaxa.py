@@ -232,7 +232,7 @@ encoding/gob, grpc/codes; their `wp_initialize'`); every axiom the result rests 
 `etc/tcb-collections/dsv-quepaxa.txt`. math/rand's initializer and package-level `Intn` are
 Perennial's proofs.
 Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.''',
-        import_list=['public import Dsverify.Proof.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Dsverify.Proof.github_com.go_redis.redis.v8.Init', 'public import Dsverify.Proof.google_golang_org.grpc.Init'],
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Dsverify.Proof.github_com.go_redis.redis.v8.Init', 'public import Dsverify.Proof.google_golang_org.grpc.Init'],
         opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
         heap_at='spec',
         heap_at_doc='''A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (the heaps the

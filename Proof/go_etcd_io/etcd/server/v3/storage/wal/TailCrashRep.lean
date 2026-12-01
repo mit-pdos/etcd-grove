@@ -8,10 +8,11 @@ so `TailPend` (`TailCrashPend.lean`) does not hold, and a crash may leave the by
 the durable image's and the truncate's zeros (the W7-W12 log, eleventh session, L4's finding). The
 argument (the coordinator's, the W7-W12 log, twelfth session): every candidate of a byte from `wr` on is
 the durable one (stamp 0) or a resize's zero (its stamp among the file's resize stamps), nothing being
-written past the stream (`WinShape`, the stream ending at `wr`). W1's exact form (`AsOfW`) accepts a
-frame at `wr` only if
+written past the stream (`WinShape`, the stream ending at `wr`). W1's exact form (`AsOfOneG`, over the core but
+bytes 8-9) accepts a frame at `wr` only if
 
-* every byte of its core is its value as of the last sync: then the core is the durable image's frame
+* every byte of its core but bytes 8-9 is its value as of the last sync: then the core, bytes 8-9 aside (`pendStopW_transferB`), is the
+  durable image's frame
   at `wr` (`RepOld`: the stamp-0 values from `wr` on are `old`'s, the segment no longer than `old`),
   which the reader rejects (`WalAbsD.tailStop`: nothing appended, `z0 = wr = |S|`; the decoder reads only
   the core and the length, `decStep_congr`); or
@@ -181,37 +182,561 @@ theorem decStep_core_le {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} 
 section rep
 variable [GooseExts]
 
-/-- **A pending run carries over to an image that agrees with `old` on every frame it accepts** (the
-image no longer than `old`, its bytes from `off` `old`'s or zero): from `off`, the image's reader accepts a prefix of `old`'s pending run, then
-stops. -/
-theorem pendStop_transfer {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {old img : List w8}
-    (hl : img.length ≤ old.length) :
+/-! ## W1 type bytes, stage 5 step 2 (WIP, W1T-39): `Typ89` and the reader's step over bytes 8-9 -/
+
+/-- **What an accepted step read** (W1T-40): a nonzero length word, the record bytes (the core past the
+length word) decoding to the record, and the chain's check of a non-CRC record. -/
+theorem decStep_accept_rec {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} {c : w32}
+    {r : WalRec} {len : Nat} {c' : w32} (h : decStep C last bs off c = .accept r len c') :
+    leToU64 ((bs.drop off).take 8) ≠ 0#64 ∧
+    C.decRec (((bs.drop off).drop 8).take (frameCore bs off - 8)) = some r ∧
+    (r.typ ≠ crcType → c' = C.crc32c c r.data ∧ r.crc = C.crc32c c r.data) := by
+  unfold decStep at h
+  unfold frameCore
+  rw [Nat.add_sub_cancel_left]
+  simp only at h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i hl0
+  split at h; · cases h
+  split at h; · cases h
+  rw [List.take_take, Nat.min_eq_left (Nat.le_add_right _ _)] at h
+  refine ⟨hl0, ?_⟩
+  split at h
+  · cases h
+  · rename_i r0 hr0
+    by_cases ht : r0.typ ≠ crcType
+    · rw [if_pos ht] at h
+      by_cases hc : r0.crc = C.crc32c c r0.data
+      · rw [if_pos hc] at h
+        cases h
+        exact ⟨hr0, fun _ => ⟨rfl, hc⟩⟩
+      · rw [if_neg hc] at h; cases h
+    · rw [if_neg ht] at h
+      split at h; · cases h
+      cases h
+      exact ⟨hr0, fun h' => absurd h' ht⟩
+
+/-- **A step that reads other record bytes** (W1T-40): where `bs` accepts `r`, an image `bs'` with the
+same length word whose record bytes decode to `r''`, which is `r` or (neither a CRC record) `r` with
+another type, accepts `r''` with the same length and chain. -/
+theorem decStep_congr_rec {C : WalCodec} {last : Bool} {bs bs' : List w8} {off : Nat} {c : w32}
+    {r r'' : WalRec} {len : Nat} {c' : w32} (h : decStep C last bs off c = .accept r len c')
+    (hl : bs.length ≤ bs'.length)
+    (h8 : (bs'.drop off).take 8 = (bs.drop off).take 8)
+    (hrec : C.decRec (((bs'.drop off).drop 8).take (frameCore bs off - 8)) = some r'')
+    (hbr : r'' = r ∨ (r.typ ≠ crcType ∧ r''.typ ≠ crcType ∧ r''.crc = r.crc ∧ r''.data = r.data)) :
+    decStep C last bs' off c = .accept r'' len c' := by
+  have hcb := decStep_core_bound h
+  have hrb := decStep_rec_bound h
+  unfold frameCore at hrec
+  rw [Nat.add_sub_cancel_left] at hrec
+  unfold decStep at h ⊢
+  simp only at h ⊢
+  split at h; · cases h
+  split at h; · cases h
+  rename_i h1 h2
+  rw [h8]
+  split at h; · cases h
+  rename_i h3
+  split at h; · cases h
+  rename_i h4
+  split at h; · cases h
+  rename_i h5
+  have hl' : (bs.drop off).length ≤ (bs'.drop off).length := by
+    simp only [List.length_drop]; omega
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right h3,
+    ite_eq_right (by omega), ite_eq_right (by omega),
+    List.take_take, Nat.min_eq_left (Nat.le_add_right _ _), hrec]
+  rw [List.take_take, Nat.min_eq_left (Nat.le_add_right _ _)] at h
+  split at h
+  · cases h
+  · rename_i r0 _
+    by_cases ht : r0.typ ≠ crcType
+    · rw [if_pos ht] at h
+      by_cases hc : r0.crc = C.crc32c c r0.data
+      · rw [if_pos hc] at h
+        cases h
+        rcases hbr with rfl | ⟨-, h2', h3', h4'⟩
+        · simp only [if_pos ht, if_pos hc]
+        · simp only [ne_eq, h2', not_false_eq_true, if_true, h3', h4', hc]
+      · rw [if_neg hc] at h; cases h
+    · rw [if_neg ht] at h
+      split at h; · cases h
+      rename_i hcc
+      cases h
+      rcases hbr with rfl | ⟨h1', -⟩
+      · simp only [if_neg ht, if_neg hcc]
+      · exact absurd h1' ht
+
+/-- **The reader's step over W1's narrower clause** (design §43.3, the heart of `pendStopW_transfer` over
+`W1Bytes`): a frame the image accepts, agreeing with `old` on its core but bytes 8-9, which are `old`'s or
+zero, with `old`'s bytes 8-9 a writer's (`Typ89At`), is accepted by `old` too, with the same length and
+chain, as the same record or (the image's of `Type` 0) that record with `old`'s type. Proof plan: the
+length words agree (`hv` on bytes `< p+8`); if bytes 8 and 9 agree (or 9 is outside the core), the whole
+core does (`decStep_congr`); else the image's byte 9 is 0, `old`'s is `t` in 1..6 but 4, byte 8 agrees
+(the image's is not 0: `dec_zero`) and is `0x08`; `old`'s record bytes are the image's `.set 1 t`;
+`DecTypSet` gives `old`'s record, of a non-CRC type, so the CRC check passes with the same chain. -/
+theorem decStep_congrB {C : WalCodec} (hC : C.Ok) {old img : List w8} {p : Nat}
+    {cc : w32} {r : WalRec} {len : Nat} {c' : w32} (h : decStep C true img p cc = .accept r len c')
+    (hl : img.length ≤ old.length)
+    (hv : ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 → img.getD b 0 = old.getD b 0)
+    (h8 : img.getD (p + 8) 0 = old.getD (p + 8) 0 ∨ img.getD (p + 8) 0 = 0)
+    (h9 : img.getD (p + 9) 0 = old.getD (p + 9) 0 ∨ img.getD (p + 9) 0 = 0)
+    (ht : Typ89At old p) :
+    ∃ r', decStep C true old p cc = .accept r' len c' ∧ (r' = r ∨ r.typ = 0#64) := by
+  have hcb := decStep_core_bound h
+  have hrb := decStep_rec_bound h
+  obtain ⟨hl0, hrecI, -⟩ := decStep_accept_rec h
+  have hF8 : 8 ≤ frameCore img p := by unfold frameCore; omega
+  -- `getD` inside the image's core, as an element of the list
+  have gI : ∀ i (hi : p + i < img.length), img.getD (p + i) 0 = (img.drop p)[i]'(by simp; omega) := by
+    intro i hi
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; simp
+  have gO : ∀ i (hi : p + i < old.length), old.getD (p + i) 0 = (old.drop p)[i]'(by simp; omega) := by
+    intro i hi
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; simp
+  -- the length words agree
+  have hw : (old.drop p).take 8 = (img.drop p).take 8 := by
+    apply List.ext_getElem
+    · simp only [List.length_take, List.length_drop]; omega
+    · intro i h1 h2
+      simp only [List.length_take, List.length_drop] at h1 h2
+      have e := hv (p + i) (by omega) (by omega) (by omega) (by omega)
+      rw [gI i (by omega), gO i (by omega)] at e
+      simp only [List.getElem_take]
+      exact e.symm
+  by_cases hA : (frameCore img p ≤ 8 ∨ img.getD (p + 8) 0 = old.getD (p + 8) 0) ∧
+      (frameCore img p ≤ 9 ∨ img.getD (p + 9) 0 = old.getD (p + 9) 0)
+  · refine ⟨r, decStep_congr h hl (fun b hb1 hb2 => ?_), .inl rfl⟩
+    by_cases e8 : b = p + 8
+    · subst e8; rcases hA.1 with h' | h'
+      · omega
+      · exact h'.symm
+    by_cases e9 : b = p + 9
+    · subst e9; rcases hA.2 with h' | h'
+      · omega
+      · exact h'.symm
+    exact (hv b hb1 hb2 e8 e9).symm
+  -- the record bytes of the image and of `old`
+  generalize hxI : ((img.drop p).drop 8).take (frameCore img p - 8) = xI at hrecI
+  generalize hxO : ((old.drop p).drop 8).take (frameCore img p - 8) = xO
+  have hxIl : xI.length = frameCore img p - 8 := by rw [← hxI]; simp; omega
+  have hxOl : xO.length = frameCore img p - 8 := by rw [← hxO]; simp; omega
+  have eI : ∀ i (hi : i < xI.length), xI[i] = img.getD (p + 8 + i) 0 := by
+    intro i hi; subst hxI; simp only [List.getElem_take, List.getElem_drop]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp at hi; omega)]; simp; congr 1; omega
+  have eO : ∀ i (hi : i < xO.length), xO[i] = old.getD (p + 8 + i) 0 := by
+    intro i hi; subst hxO; simp only [List.getElem_take, List.getElem_drop]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp at hi; omega)]; simp; congr 1; omega
+  -- byte 8, if in the core, is not zero in the image (`dec_zero`)
+  have h8n : 9 ≤ frameCore img p → img.getD (p + 8) 0 ≠ 0#8 := by
+    intro h9 hz
+    obtain ⟨y, ys, hy⟩ : ∃ y ys, xI = y :: ys := by
+      cases xI with
+      | nil => simp at hxIl; omega
+      | cons y ys => exact ⟨y, ys, rfl⟩
+    have := eI 0 (by omega)
+    simp only [hy, List.getElem_cons_zero, Nat.add_zero] at this
+    rw [hy, this, hz, hC.dec_zero] at hrecI
+    cases hrecI
+  have hA8 : frameCore img p ≤ 8 ∨ img.getD (p + 8) 0 = old.getD (p + 8) 0 := by
+    by_cases h9 : 9 ≤ frameCore img p
+    · rcases h8 with h' | h'
+      · exact .inr h'
+      · exact absurd h' (h8n h9)
+    · exact .inl (by omega)
+  have h9c : 10 ≤ frameCore img p ∧ img.getD (p + 9) 0 ≠ old.getD (p + 9) 0 := by
+    by_cases h10 : 10 ≤ frameCore img p
+    · refine ⟨h10, fun e => hA ⟨hA8, .inr e⟩⟩
+    · exact absurd ⟨hA8, .inl (by omega)⟩ hA
+  obtain ⟨h10, hne9⟩ := h9c
+  have hi9 : img.getD (p + 9) 0 = 0#8 := by
+    rcases h9 with h' | h'
+    · exact absurd h' hne9
+    · exact h'
+  have he8 : img.getD (p + 8) 0 = old.getD (p + 8) 0 := by
+    rcases hA8 with h' | h'
+    · omega
+    · exact h'
+  -- `old`'s bytes 8-9: the tag and a writer type
+  rcases ht with ht | ⟨ht8, ht9⟩
+  · exact absurd h (decStep_zeroWord C true (fun j hj =>
+      (hv (p + j) (by omega) (by omega) (by omega) (by omega)).trans (ht j hj)) r len c')
+  have hO8 : old.getD (p + 8) 0 = 8#8 := by
+    rcases ht8 with h' | h'
+    · exact h'
+    · exact absurd (he8.trans h') (h8n (by omega))
+  have hO9 : 1 ≤ (old.getD (p + 9) 0).toNat ∧ (old.getD (p + 9) 0).toNat ≤ 6 ∧
+      old.getD (p + 9) 0 ≠ 4#8 := by
+    rcases ht9 with h' | h'
+    · exact absurd (hi9.trans h'.symm) hne9
+    · exact h'
+  generalize htt : old.getD (p + 9) 0 = t at hO9
+  -- the image's record bytes are `old`'s with byte 1 zeroed; `old`'s are themselves with byte 1 `t`
+  have hxIs : xI = xO.set 1 0#8 := by
+    apply List.ext_getElem
+    · simp [hxIl, hxOl]
+    · intro i h1 h2
+      rw [List.getElem_set, eI i h1]
+      split
+      · rename_i e; subst e; exact hi9
+      · rw [eO i (by simpa using h2)]
+        rcases Nat.lt_or_ge i 1 with hi | hi
+        · have : i = 0 := by omega
+          subst this; exact he8
+        · exact hv (p + 8 + i) (by omega) (by omega) (by omega) (by omega)
+  have hxOs : xO.set 1 t = xO := by
+    apply List.ext_getElem
+    · simp
+    · intro i h1 h2
+      rw [List.getElem_set]
+      split
+      · rename_i e; subst e; rw [eO 1 h2]; exact htt.symm
+      · rfl
+  have hhd : xO.head? = some 8#8 := by
+    cases xO with
+    | nil => simp at hxOl; omega
+    | cons y ys =>
+      have := eO 0 (by simp)
+      simp only [List.getElem_cons_zero, Nat.add_zero] at this
+      exact congrArg some (this.trans hO8)
+  have htl : t.toNat < 128 := by omega
+  obtain ⟨hsome, hrel⟩ := hC.dec_typ_set xO t hhd htl
+  rw [← hxIs, hrecI, hxOs] at hsome
+  obtain ⟨r'', hr''⟩ := Option.isSome_iff_exists.1 (by rw [hsome]; rfl : (C.decRec xO).isSome)
+  have hrel' := hrel r'' r (by rw [hxOs]; exact hr'') (by rw [← hxIs]; exact hrecI)
+  have hrecO : C.decRec (((old.drop p).drop 8).take (frameCore img p - 8)) = some r'' := by
+    rw [hxO]; exact hr''
+  have hO := decStep_congr_rec h hl hw hrecO (by
+    rcases hrel' with e | ⟨e, h0⟩
+    · exact .inl e
+    · refine .inr ⟨by rw [h0]; decide, ?_, by rw [e], by rw [e]⟩
+      rw [e]; show BitVec.ofNat 64 t.toNat ≠ crcType
+      intro hc
+      apply hO9.2.2
+      have := congrArg BitVec.toNat hc
+      simp [crcType] at this
+      apply BitVec.eq_of_toNat_eq
+      simp; omega)
+  refine ⟨r'', hO, ?_⟩
+  rcases hrel' with e | ⟨-, h0⟩
+  · exact .inl e
+  · exact .inr h0
+
+/-- **The image's reader stays on `old`'s path, and `Typ89` carries over** (W1T-40, over W1's narrower
+clause): each frame the image accepts agrees with `old`'s on its core but bytes 8-9, every byte from
+`off` on is `old`'s or zero, and `Typ89` of `old` from `off`. -/
+theorem typ89_transferB {C : WalCodec} (hC : C.Ok) {old img : List w8}
+    (hl : img.length ≤ old.length) (off : Nat) (c : w32)
+    (hag : ∀ p cc r len c', p ∈ acceptsFrom C true img off c → decStep C true img p cc = .accept r len c' →
+      ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 → img.getD b 0 = old.getD b 0)
+    (hvals : ∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0)
+    (h : Typ89 C old off c) : Typ89 C img off c := by
+  have hm0 : Typ89At img off := Typ89At.mono (fun j _ => hvals (off + j) (by omega)) h.head
+  intro p hp
+  cases himg : decStep C true img off c with
+  | stop s =>
+    rw [acceptsFrom_unfold, himg, walDecodeFrom_unfold, himg] at hp
+    rcases hp with hp | hp
+    · simp at hp
+    · subst hp; exact hm0
+  | accept r len c' =>
+    have hm : off ∈ acceptsFrom C true img off c := by
+      rw [acceptsFrom_accept himg]; exact List.mem_cons_self ..
+    obtain ⟨r', hold, -⟩ := decStep_congrB hC himg hl (hag off c r len c' hm himg)
+      (hvals (off + 8) (by omega)) (hvals (off + 9) (by omega)) h.head
+    have hb := decStep_rec_bound himg
+    rw [acceptsFrom_accept himg, walDecodeFrom_unfold C true img off, himg] at hp
+    simp only [List.mem_cons] at hp
+    rcases hp with (rfl | hp) | hp
+    · exact hm0
+    · exact typ89_transferB hC hl (off + len) c'
+        (fun p cc r' len' c'' hp' => hag p cc r' len' c'' (by
+          rw [acceptsFrom_accept himg]; exact List.mem_cons_of_mem _ hp'))
+        (fun b hb' => hvals b (by omega)) (h.next hold) p (.inl hp)
+    · exact typ89_transferB hC hl (off + len) c'
+        (fun p cc r' len' c'' hp' => hag p cc r' len' c'' (by
+          rw [acceptsFrom_accept himg]; exact List.mem_cons_of_mem _ hp'))
+        (fun b hb' => hvals b (by omega)) (h.next hold) p (.inr hp)
+termination_by img.length - off
+decreasing_by all_goals omega
+
+/-- **`RestEnc` carries over under W1's narrower clause** (`restEnc_transfer` over `W1Bytes`, W1T-40):
+`old`'s reader accepts at each of the image's frames the same record, or the image's is of `Type` 0
+(`decStep_congrB`). -/
+theorem restEnc_transferB {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
+    {old img : List w8} (hl : img.length ≤ old.length) (off : Nat) (c : w32)
+    (hag : ∀ p cc r len c', p ∈ acceptsFrom C true img off c → decStep C true img p cc = .accept r len c' →
+      ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 → img.getD b 0 = old.getD b 0)
+    (hvals : ∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0)
+    (hty : Typ89 C old off c) (h : RestEnc C Mr old off c) : RestEnc C Mr img off c := by
+  intro y hy
+  rw [walDecodeFrom_unfold] at hy
+  split at hy
+  · simp at hy
+  · rename_i r len c' himg
+    have hm : off ∈ acceptsFrom C true img off c := by
+      rw [acceptsFrom_accept himg]; exact List.mem_cons_self ..
+    obtain ⟨r', h', hrr⟩ := decStep_congrB hC himg hl (hag off c r len c' hm himg)
+      (hvals (off + 8) (by omega)) (hvals (off + 9) (by omega)) hty.head
+    have hold : (walDecodeFrom C true old off c).recs =
+        r' :: (walDecodeFrom C true old (off + len) c').recs := by
+      rw [walDecodeFrom_unfold C true old, h']
+    have hb := decStep_rec_bound himg
+    simp only [List.mem_cons] at hy
+    rcases hy with rfl | hy
+    · rcases hrr with rfl | h0
+      · exact h _ (by rw [hold]; exact List.mem_cons_self ..)
+      · exact .inl h0
+    · refine restEnc_transferB hC hl (off + len) c'
+        (fun p cc r' len' c'' hp => hag p cc r' len' c'' ?_)
+        (fun b hb' => hvals b (by omega)) (hty.next h') (fun y hy => h y ?_) y hy
+      · rw [acceptsFrom_accept himg]; exact List.mem_cons_of_mem _ hp
+      · rw [hold]; exact List.mem_cons_of_mem _ hy
+termination_by img.length - off
+decreasing_by omega
+
+/-- **`HeadAt` carries over to an image that agrees with `old` on the frame it accepts** (and is `old`'s
+or zero past `off`): the frame's core is `old`'s, its padding zero in both. -/
+theorem headAt_transfer {C : WalCodec} {old img : List w8} (hl : img.length ≤ old.length) {off : Nat}
+    {c : w32}
+    (hag : ∀ r len c', decStep C true img off c = .accept r len c' →
+      ∀ b, off ≤ b → b < off + frameCore img off → img.getD b 0 = old.getD b 0)
+    (hvals : ∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0)
+    (h : HeadAt C old off c) : HeadAt C img off c := by
+  intro r len c' himg
+  have hag0 := hag r len c' himg
+  have h' := decStep_congr himg hl (fun b hb1 hb2 => (hag0 b hb1 hb2).symm)
+  obtain ⟨y, h1, h2, h3, rest, hbs⟩ := h r len c' h'
+  refine ⟨y, h1, h2, h3, ?_⟩
+  generalize hx : (C.encRec y).set 1 0#8 = x at hbs
+  have hfit : x.length < 2 ^ 56 := by rw [← hx, List.length_set]; exact h3
+  have hp := framePad_lt x.length
+  have htakeO : (old.drop off).take 8 = u64Le (encodeFrameSize x.length).1 := by
+    rw [← hbs]; simp only [frame, List.append_assoc]
+    exact List.take_left' (u64Le_length _)
+  have hl' := decStep_accept_len h'
+  rw [htakeO, u64Le_to_word, decodeFrameSize_encode _ hfit] at hl'
+  simp only at hl'
+  have hrb := decStep_rec_bound himg
+  have hcb := decStep_core_bound himg
+  have hc8 : 8 ≤ frameCore img off := by unfold frameCore; omega
+  have hlenO : (old.drop off).length = 8 + x.length + framePad x.length + rest.length := by
+    rw [← hbs, List.length_append, frame_length]
+  have hOld : ∀ i (hi : i < (old.drop off).length), old.getD (off + i) 0 = (old.drop off)[i]'hi := by
+    intro i hi
+    have hi' := hi
+    simp only [List.length_drop] at hi'
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
+      List.getElem_drop]
+  have hImg : ∀ i (hi : off + i < img.length), img.getD (off + i) 0 = (img.drop off)[i]'(by simp; omega) := by
+    intro i hi
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some, List.getElem_drop]
+  -- the header: the image's is `old`'s
+  have hhd : (img.drop off).take 8 = (old.drop off).take 8 := by
+    apply List.ext_getElem
+    · simp only [List.length_take, List.length_drop]; omega
+    · intro i h1 h2
+      simp only [List.length_take, List.length_drop] at h1 h2
+      have := hag0 (off + i) (by omega) (by omega)
+      rw [hImg i (by omega), hOld i (by simp only [List.length_drop]; omega)] at this
+      simp only [List.getElem_take]
+      exact this
+  have hcI : frameCore img off = 8 + x.length := by
+    unfold frameCore; rw [hhd, htakeO, u64Le_to_word, decodeFrameSize_encode _ hfit]
+  -- every byte of the frame agrees
+  have hall : (img.drop off).take (frame x).length = (old.drop off).take (frame x).length := by
+    apply List.ext_getElem
+    · simp only [List.length_take, List.length_drop, frame_length]; omega
+    · intro i h1 h2
+      simp only [List.length_take, List.length_drop, frame_length] at h1 h2
+      simp only [List.getElem_take]
+      rw [← hImg i (by omega), ← hOld i (by simp only [List.length_drop]; omega)]
+      by_cases hi : i < 8 + x.length
+      · exact hag0 (off + i) (by omega) (by omega)
+      · have hz : old.getD (off + i) 0 = 0 := by
+          rw [hOld i (by simp only [List.length_drop]; omega)]
+          simp only [← hbs, frame, List.append_assoc]
+          rw [List.getElem_append_right (by simp [u64Le_length]; omega),
+            List.getElem_append_right (by simp [u64Le_length]; omega),
+            List.getElem_append_left (by simp [u64Le_length]; omega)]
+          simp
+        rcases hvals (off + i) (by omega) with e | e
+        · exact e
+        · rw [e, hz]
+  rw [List.prefix_iff_eq_take, hall, ← hbs, List.take_left' rfl]
+
+/-- **The record bytes of a frame at `off`, by offset** (`getD` past the length word). -/
+theorem getD_frame_prefix {bs x : List w8} {off : Nat} (h : frame x <+: bs.drop off) (i : Nat)
+    (hi : i < x.length) : bs.getD (off + 8 + i) 0 = x[i] := by
+  obtain ⟨t, ht⟩ := h
+  have e := congrArg (fun l => l[8 + i]?) ht
+  simp only [frame, List.append_assoc, List.getElem?_drop] at e
+  rw [List.getElem?_append_right (by rw [u64Le_length]; omega), u64Le_length,
+    show 8 + i - 8 = i by omega, List.getElem?_append_left hi, List.getElem?_eq_getElem hi] at e
+  rw [List.getD_eq_getElem?_getD, show off + 8 + i = off + (8 + i) by omega, ← e]
+  rfl
+
+/-- **`HeadAt` carries over under W1's narrower clause** (`headAt_transfer` over `W1Bytes`, W1T-41): the
+image's whole core is `old`'s. Its byte 8 is not zero (`dec_zero`), so `old`'s; `old` accepts there
+(`decStep_congrB`), so its frame is a torn head, whose byte 9 is 0: the image's (`old`'s or 0) too. -/
+theorem headAt_transferB {C : WalCodec} (hC : C.Ok) {old img : List w8}
+    (hl : img.length ≤ old.length) {off : Nat} {c : w32}
+    (hag : ∀ r len c', decStep C true img off c = .accept r len c' →
+      ∀ b, off ≤ b → b < off + frameCore img off → b ≠ off + 8 → b ≠ off + 9 →
+        img.getD b 0 = old.getD b 0)
+    (hvals : ∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0)
+    (hty : Typ89At old off) (h : HeadAt C old off c) : HeadAt C img off c := by
+  refine headAt_transfer hl (fun r len c' himg => ?_) hvals h
+  have hag0 := hag r len c' himg
+  obtain ⟨r', h', -⟩ := decStep_congrB hC himg hl hag0 (hvals (off + 8) (by omega))
+    (hvals (off + 9) (by omega)) hty
+  obtain ⟨y, -, -, h3, rest, hbs⟩ := h r' len c' h'
+  generalize hx : (C.encRec y).set 1 0#8 = x at hbs
+  have hfit : x.length < 2 ^ 56 := by rw [← hx, List.length_set]; exact h3
+  have hcb := decStep_core_bound himg
+  have hrb := decStep_rec_bound himg
+  have hc8 : 8 ≤ frameCore img off := by unfold frameCore; omega
+  have htakeO : (old.drop off).take 8 = u64Le (encodeFrameSize x.length).1 := by
+    rw [← hbs]; simp only [frame, List.append_assoc]
+    exact List.take_left' (u64Le_length _)
+  have hlenO : (old.drop off).length = 8 + x.length + framePad x.length + rest.length := by
+    rw [← hbs, List.length_append, frame_length]
+  have hhd : (img.drop off).take 8 = (old.drop off).take 8 := by
+    apply List.ext_getElem
+    · simp only [List.length_take, List.length_drop]; omega
+    · intro i h1 h2
+      simp only [List.length_take, List.length_drop] at h1 h2
+      have := hag0 (off + i) (by omega) (by omega) (by omega) (by omega)
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
+        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at this
+      simp only [Option.getD_some] at this
+      simp only [List.getElem_take, List.getElem_drop]
+      exact this
+  have hcI : frameCore img off = 8 + x.length := by
+    unfold frameCore; rw [hhd, htakeO, u64Le_to_word, decodeFrameSize_encode _ hfit]
+  intro b hb1 hb2
+  by_cases e8 : b = off + 8
+  · subst e8
+    rcases hvals (off + 8) (by omega) with e | e
+    · exact e
+    · exfalso
+      obtain ⟨-, hrecI, -⟩ := decStep_accept_rec himg
+      have hxl : 0 < (((img.drop off).drop 8).take (frameCore img off - 8)).length := by
+        simp only [List.length_take, List.length_drop]; omega
+      obtain ⟨z, zs, hz⟩ := List.exists_cons_of_length_pos hxl
+      have hz0 : z = 0#8 := by
+        have e0 := congrArg (fun l => l[0]?) hz
+        simp only [List.getElem?_take, List.getElem?_drop, List.getElem?_cons_zero] at e0
+        rw [if_pos (by omega)] at e0
+        have e' := e
+        rw [List.getD_eq_getElem?_getD, show off + 8 = off + (8 + 0) by rfl, e0] at e'
+        exact e'
+      rw [hz, hz0, hC.dec_zero] at hrecI
+      cases hrecI
+  by_cases e9 : b = off + 9
+  · subst e9
+    have hx1 : 1 < x.length := by omega
+    have hO : old.getD (off + 9) 0 = 0#8 := by
+      have := getD_frame_prefix ⟨rest, hbs⟩ 1 hx1
+      rw [show off + 8 + 1 = off + 9 by omega] at this
+      rw [this]; simp only [← hx, List.getElem_set_self]
+    rcases hvals (off + 9) (by omega) with e | e
+    · exact e
+    · rw [e, hO]; rfl
+  exact hag0 b hb1 hb2 e8 e9
+
+/-- **`dec_zero` at an accepted frame** (W1T-41): the record bytes' first byte, if in the core, is not 0. -/
+theorem decStep_byte8_ne {C : WalCodec} (hC : C.Ok) {last : Bool} {bs : List w8} {p : Nat} {c : w32}
+    {r : WalRec} {len : Nat} {c' : w32} (h : decStep C last bs p c = .accept r len c')
+    (h9 : 9 ≤ frameCore bs p) : bs.getD (p + 8) 0 ≠ 0#8 := by
+  intro e
+  have hcb := decStep_core_bound h
+  obtain ⟨-, hrecI, -⟩ := decStep_accept_rec h
+  have hxl : 0 < (((bs.drop p).drop 8).take (frameCore bs p - 8)).length := by
+    simp only [List.length_take, List.length_drop]; omega
+  obtain ⟨z, zs, hz⟩ := List.exists_cons_of_length_pos hxl
+  have e0 := congrArg (fun l => l[0]?) hz
+  simp only [List.getElem?_take, List.getElem?_drop, List.getElem?_cons_zero] at e0
+  rw [if_pos (by omega)] at e0
+  have e' := e
+  rw [List.getD_eq_getElem?_getD, show p + 8 = p + (8 + 0) by rfl, e0] at e'
+  rw [hz, show z = 0#8 from e', hC.dec_zero] at hrecI
+  cases hrecI
+
+/-- **A list read byte by byte at `off`** is a prefix of `bs.drop off`. -/
+theorem drop_eq_of_getD {bs l : List w8} {off : Nat} (hl : off + l.length ≤ bs.length)
+    (h : ∀ i (hi : i < l.length), bs.getD (off + i) 0 = l[i]) :
+    bs.drop off = l ++ (bs.drop off).drop l.length := by
+  have ht : (bs.drop off).take l.length = l := by
+    apply List.ext_getElem
+    · simp only [List.length_take, List.length_drop]; omega
+    · intro i h1 h2
+      have := h i h2
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at this
+      simp only [List.getElem_take, List.getElem_drop]
+      exact this
+  conv => lhs; rw [← List.take_append_drop l.length (bs.drop off)]
+  rw [ht]
+
+/-- **A frame's padding is zeros.** -/
+theorem frame_getElem_pad (x : List w8) (i : Nat) (h1 : 8 + x.length ≤ i)
+    (h2 : i < (frame x).length) : (frame x)[i] = 0#8 := by
+  simp only [frame, List.append_assoc]
+  rw [List.getElem_append_right (by rw [u64Le_length]; omega),
+    List.getElem_append_right (by rw [u64Le_length]; omega), List.getElem_replicate]
+
+/-- **A torn head's frame is the frame with byte 9 zeroed** (record bytes of at least two bytes). -/
+theorem frame_set1 (x : List w8) (v : w8) (hx : 1 < x.length) :
+    frame (x.set 1 v) = (frame x).set 9 v := by
+  simp only [frame, List.length_set, List.append_assoc]
+  rw [List.set_append_right _ _ (by rw [u64Le_length]; omega), u64Le_length,
+    List.set_append_left _ _ (by omega)]
+
+/-- **`RestEnc` before an accepted frame.** -/
+theorem RestEnc.cons {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {p : Nat} {c : w32} {r : WalRec}
+    {len : Nat} {c' : w32} (hd : decStep C true bs p c = .accept r len c')
+    (h0 : r.typ = 0#64 ∨ RecEnc Mr r) (h : RestEnc C Mr bs (p + len) c') : RestEnc C Mr bs p c := by
+  intro y hy
+  have hold : (walDecodeFrom C true bs p c).recs = r :: (walDecodeFrom C true bs (p + len) c').recs := by
+    rw [walDecodeFrom_unfold C true bs p, hd]
+  rw [hold] at hy
+  rcases List.mem_cons.1 hy with rfl | hy
+  · exact h0
+  · exact h y hy
+
+/-- **`RestEnc` and `Typ89` from a pending run's start** (W1T-41): its entry frames, then the run's end. -/
+theorem pend_restEnc_typ89 {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
+    {bs : List w8} :
     ∀ (es : List EntryM) (off : Nat) (c : w32),
     RecsFit C (chainRecs C c (pendDs Mr es)) →
-    recFrames C (chainRecs C c (pendDs Mr es)) <+: old.drop off →
-    (∀ r len c', decStep C true old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-      (crcAfter C c (pendDs Mr es)) ≠ .accept r len c') →
-    (∀ p cc r len c', p ∈ acceptsFrom C true img off c → decStep C true img p cc = .accept r len c' →
-      ∀ b, p ≤ b → b < p + frameCore img p → img.getD b 0 = old.getD b 0) →
-    (∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0) →
-    PendStop C Mr img off c
-  | [], off, c, _, _, hst, hag, _ => by
-    apply pendStop_nil
-    intro r len c' h
-    have hm : off ∈ acceptsFrom C true img off c := by
-      rw [acceptsFrom_accept h]; exact List.mem_cons_self ..
-    have h' := decStep_congr h hl (fun b hb1 hb2 => (hag off c r len c' hm h b hb1 hb2).symm)
-    exact hst r len c' (by simpa [pendDs, chainRecs, recFrames_nil, crcAfter] using h')
-  | e :: es, off, c, hfit, hpre, hst, hag, hvals => by
+    recFrames C (chainRecs C c (pendDs Mr es)) <+: bs.drop off →
+    RestEnc C Mr bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) →
+    Typ89 C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) →
+    RestEnc C Mr bs off c ∧ Typ89 C bs off c
+  | [], off, c, _, _, hre, hty => by
+    have e1 : off + (recFrames C (chainRecs C c (pendDs Mr ([] : List EntryM)))).length = off := by
+      simp [pendDs, chainRecs, recFrames_nil]
+    have e2 : crcAfter C c (pendDs Mr ([] : List EntryM)) = c := by simp [pendDs, crcAfter]
+    rw [e1, e2] at hre hty
+    exact ⟨hre, hty⟩
+  | e :: es, off, c, hfit, hpre, hre, hty => by
+    have hrec := recEnc_chainRecs C Mr c _ (dsEnc_pendDs Mr (e :: es))
     generalize hr : (⟨entryType, C.crc32c c (Mr.encEntry e), Mr.encEntry e⟩ : WalRec) = r
     have hX : chainRecs C c (pendDs Mr (e :: es)) =
         r :: chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es) := by
       rw [← hr]; rfl
     have hA : crcAfter C c (pendDs Mr (e :: es)) =
         crcAfter C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es) := rfl
-    rw [hX] at hfit hpre hst
-    rw [hA] at hst
+    rw [hX] at hfit hpre hre hty hrec
+    rw [hA] at hre hty
     have hrt : r.typ ≠ crcType := by rw [← hr]; show entryType ≠ crcType; unfold entryType crcType; decide
+    have htO : TypOk r := by
+      rw [← hr]; exact ⟨(by decide : 1 ≤ entryType.toNat), (by decide : entryType.toNat ≤ 6)⟩
     have hcrc : CrcOk C c r := by unfold CrcOk; rw [if_pos hrt, ← hr]
     have hnext : crcNext C c r = C.crc32c c (Mr.encEntry e) := by
       unfold crcNext; rw [if_pos hrt, ← hr]
@@ -221,28 +746,128 @@ theorem pendStop_transfer {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {old img 
     have hfr0 := hfit r (List.mem_cons_self ..)
     have hold := decStep_frame hC true hfr0 ht hcrc
     rw [hnext] at hold
+    have hfit' : RecsFit C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) :=
+      fun q hq => hfit q (List.mem_cons_of_mem _ hq)
+    have hpre' : recFrames C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) <+:
+        bs.drop (off + (frame (C.encRec r)).length) := by
+      refine ⟨t, ?_⟩
+      rw [← List.drop_drop, ht, List.drop_left]
+    rw [recFrames_cons, List.length_append, ← Nat.add_assoc] at hre hty
+    obtain ⟨h1, h2⟩ := pend_restEnc_typ89 hC es _ _ hfit' hpre' hre hty
+    exact ⟨RestEnc.cons hold (.inr (hrec r (List.mem_cons_self ..))) h1,
+      Typ89.cons hold (typ89At_frame hC.enc_head htO hrt ht) h2⟩
+
+/-- **A pending run carries over under W1's narrower clause** (`pendStopW_transfer` over `W1Bytes`,
+W1T-41). At an entry
+frame of `old`'s run the image accepts the same frame (and goes on), stops, or (its byte 9 zeroed)
+accepts the torn head as `Type` 0 and stops there (`decStep_tornHead`). -/
+theorem pendStopW_transferB {C : WalCodec} (hC : C.Ok)
+    {Mr : WalMarshal} {old img : List w8} (hl : img.length ≤ old.length) :
+    ∀ (es : List EntryM) (off : Nat) (c : w32),
+    RecsFit C (chainRecs C c (pendDs Mr es)) →
+    recFrames C (chainRecs C c (pendDs Mr es)) <+: old.drop off →
+    StopAt C true old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) →
+    RestEnc C Mr old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) →
+    HeadAt C old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) →
+    Typ89 C old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) →
+    (∀ p cc r len c', p ∈ acceptsFrom C true img off c → decStep C true img p cc = .accept r len c' →
+      ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 → img.getD b 0 = old.getD b 0) →
+    (∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0) →
+    PendStopW C Mr img off c
+  | [], off, c, _, _, hst, hre, hhd, hty, hag, hvals => by
+    have e1 : off + (recFrames C (chainRecs C c (pendDs Mr ([] : List EntryM)))).length = off := by
+      simp [pendDs, chainRecs, recFrames_nil]
+    have e2 : crcAfter C c (pendDs Mr ([] : List EntryM)) = c := by simp [pendDs, crcAfter]
+    rw [e1, e2] at hst hre hhd hty
+    refine ⟨[], fun _ h => by simp [pendDs, chainRecs] at h, by simp [pendDs, chainRecs, recFrames_nil],
+      ?_, ?_, ?_, ?_⟩ <;> rw [e1, e2]
+    · intro r len c' h
+      have hm : off ∈ acceptsFrom C true img off c := by
+        rw [acceptsFrom_accept h]; exact List.mem_cons_self ..
+      obtain ⟨r', h', hrr⟩ := decStep_congrB hC h hl (hag off c r len c' hm h)
+        (hvals (off + 8) (by omega)) (hvals (off + 9) (by omega)) hty.head
+      rcases hrr with rfl | h0
+      · exact hst _ _ _ h'
+      · exact h0
+    · exact restEnc_transferB hC hl off c hag hvals hty hre
+    · exact headAt_transferB hC hl (fun r len c' h => hag off c r len c'
+        (by rw [acceptsFrom_accept h]; exact List.mem_cons_self ..) h) hvals hty.head hhd
+    · exact typ89_transferB hC hl off c hag hvals hty
+  | e :: es, off, c, hfit, hpre, hst, hre, hhd, hty, hag, hvals => by
+    have hRT := pend_restEnc_typ89 hC (e :: es) off c hfit hpre hre hty
+    generalize hr : (⟨entryType, C.crc32c c (Mr.encEntry e), Mr.encEntry e⟩ : WalRec) = r
+    have hX : chainRecs C c (pendDs Mr (e :: es)) =
+        r :: chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es) := by
+      rw [← hr]; rfl
+    have hA : crcAfter C c (pendDs Mr (e :: es)) =
+        crcAfter C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es) := rfl
+    rw [hX] at hfit hpre hst hre hhd hty
+    rw [hA] at hst hre hhd hty
+    have hrt : r.typ ≠ crcType := by rw [← hr]; show entryType ≠ crcType; unfold entryType crcType; decide
+    have htO : TypOk r := by
+      rw [← hr]; exact ⟨(by decide : 1 ≤ entryType.toNat), (by decide : entryType.toNat ≤ 6)⟩
+    have hcrc : CrcOk C c r := by unfold CrcOk; rw [if_pos hrt, ← hr]
+    have hnext : crcNext C c r = C.crc32c c (Mr.encEntry e) := by
+      unfold crcNext; rw [if_pos hrt, ← hr]
+    obtain ⟨t, ht⟩ := hpre
+    rw [recFrames_cons, List.append_assoc] at ht
+    replace ht := ht.symm
+    have hfr0 := hfit r (List.mem_cons_self ..)
+    have hold := decStep_frame hC true hfr0 ht hcrc
+    rw [hnext] at hold
+    have hT0 : Typ89At old off := typ89At_frame hC.enc_head htO hrt ht
+    have hl2 : 2 ≤ (C.encRec r).length := by
+      have := congrArg List.length (hC.enc_head r htO); simp at this; omega
     have hcO : frameCore old off = 8 + (C.encRec r).length := by
       unfold frameCore
       have htake : (old.drop off).take 8 = u64Le (encodeFrameSize (C.encRec r).length).1 := by
         rw [ht]; simp only [frame, List.append_assoc]
         exact List.take_left' (u64Le_length _)
       rw [htake, u64Le_to_word, decodeFrameSize_encode _ hfr0]
+    have hOf : ∀ i (hi : i < (frame (C.encRec r)).length),
+        old.getD (off + i) 0 = (frame (C.encRec r))[i] := getD_of_drop_eq ht
+    have e1 : off + (recFrames C (chainRecs C c (pendDs Mr ([] : List EntryM)))).length = off := by
+      simp [pendDs, chainRecs, recFrames_nil]
+    have e2 : crcAfter C c (pendDs Mr ([] : List EntryM)) = c := by simp [pendDs, crcAfter]
+    have hnil : StopAt C true img off c → RestEnc C Mr img off c → HeadAt C img off c →
+        Typ89 C img off c → ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
+          recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
+          StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+            (crcAfter C c (pendDs Mr es)) ∧
+          RestEnc C Mr img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+            (crcAfter C c (pendDs Mr es)) ∧
+          HeadAt C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+            (crcAfter C c (pendDs Mr es)) ∧
+          Typ89 C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+            (crcAfter C c (pendDs Mr es)) := fun a b c' d =>
+      ⟨[], fun _ h => by simp [pendDs, chainRecs] at h, by simp [pendDs, chainRecs, recFrames_nil],
+        by rw [e1, e2]; exact a, by rw [e1, e2]; exact b, by rw [e1, e2]; exact c',
+        by rw [e1, e2]; exact d⟩
     cases himg : decStep C true img off c with
-    | stop sx => exact pendStop_nil (fun r' len c' h => by rw [himg] at h; cases h)
+    | stop sx =>
+      have hne : ∀ r' len c', decStep C true img off c ≠ .accept r' len c' := by
+        intro r' len c' h; rw [himg] at h; cases h
+      exact hnil (StopAt.of_ne hne) (restEnc_of_ne hne) (HeadAt.of_ne hne)
+        (Typ89.of_stop himg (Typ89At.mono (fun j _ => hvals (off + j) (by omega)) hT0))
     | accept r1 len1 c1 =>
       have hm : off ∈ acceptsFrom C true img off c := by
         rw [acceptsFrom_accept himg]; exact List.mem_cons_self ..
       have hag0 := hag off c r1 len1 c1 hm himg
-      have h' := decStep_congr himg hl (fun b hb1 hb2 => (hag0 b hb1 hb2).symm)
+      obtain ⟨r', h', -⟩ := decStep_congrB hC himg hl hag0 (hvals (off + 8) (by omega))
+        (hvals (off + 9) (by omega)) hT0
       rw [hold] at h'
       simp only [DecStep.accept.injEq] at h'
       obtain ⟨rfl, rfl, rfl⟩ := h'
       have hcb := decStep_core_bound himg
       have hrb := decStep_rec_bound himg
+      have hc8 : 8 ≤ frameCore img off := by unfold frameCore; omega
       -- the image's core is `old`'s: the same length word
       have hcI : frameCore img off = 8 + (C.encRec r).length := by
         rw [← hcO]
-        have hc8 : 8 ≤ frameCore img off := by unfold frameCore; omega
         unfold frameCore
         congr 4
         apply List.ext_getElem
@@ -251,80 +876,99 @@ theorem pendStop_transfer {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {old img 
           omega
         · intro i h1 h2
           simp only [List.length_take, List.length_drop] at h1 h2
-          have := hag0 (off + i) (by omega) (by unfold frameCore at hc8 ⊢; omega)
+          have := hag0 (off + i) (by omega) (by unfold frameCore at hc8 ⊢; omega) (by omega) (by omega)
           rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
             List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at this
           simp only [Option.getD_some] at this
           simp only [List.getElem_take, List.getElem_drop]
           exact this
-      have hfit' : RecsFit C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) :=
-        fun q hq => hfit q (List.mem_cons_of_mem _ hq)
-      have hpre' : recFrames C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) <+:
-          old.drop (off + (frame (C.encRec r)).length) := by
-        refine ⟨t, ?_⟩
-        rw [← List.drop_drop, ht, List.drop_left]
-      have hst' : ∀ r' len c', decStep C true old (off + (frame (C.encRec r)).length +
-          (recFrames C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es))).length)
-          (crcAfter C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) ≠ .accept r' len c' := by
-        intro r' len c'
-        have := hst r' len c'
-        rwa [recFrames_cons, List.length_append, ← Nat.add_assoc] at this
-      have hag' : ∀ p cc r' len c', p ∈ acceptsFrom C true img (off + (frame (C.encRec r)).length)
-          (C.crc32c c (Mr.encEntry e)) → decStep C true img p cc = .accept r' len c' →
-          ∀ b, p ≤ b → b < p + frameCore img p → img.getD b 0 = old.getD b 0 := by
-        intro p cc r' len c' hp
-        apply hag p cc r' len c'
-        rw [acceptsFrom_accept himg]; exact List.mem_cons_of_mem _ hp
-      obtain ⟨es', hf', hp', hs'⟩ := pendStop_transfer hC hl es _ _ hfit' hpre' hst' hag'
-        (fun b hb => hvals b (by omega))
-      have hX' : chainRecs C c (pendDs Mr (e :: es')) =
-          r :: chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es') := by
-        rw [← hr]; rfl
-      refine ⟨e :: es', ?_, ?_, ?_⟩
-      · rw [hX']
-        intro q hq
-        rcases List.mem_cons.1 hq with rfl | hq
-        · exact hfr0
-        · exact hf' q hq
-      · rw [hX', recFrames_cons]
-        obtain ⟨u, hu⟩ := hp'
-        refine ⟨u, ?_⟩
-        have hfr : (img.drop off).take (frame (C.encRec r)).length = frame (C.encRec r) := by
-          apply List.ext_getElem
-          · simp only [List.length_take, List.length_drop]; omega
-          · intro i h1 h2
-            simp only [List.length_take, List.length_drop] at h1
-            have hi : i < (frame (C.encRec r)).length := by omega
-            have e2 := congrArg (fun l => l[i]?) ht
-            simp only [List.getElem?_drop] at e2
-            rw [List.getElem?_append_left hi, List.getElem?_eq_getElem hi] at e2
-            have hio : off + i < old.length := by
-              have := (List.getElem?_eq_some_iff.1 e2).1; exact this
-            have hoi : old[off + i] = (frame (C.encRec r))[i] := (List.getElem?_eq_some_iff.1 e2).2
-            simp only [List.getElem_take, List.getElem_drop]
-            rw [← hoi]
-            have hgi : img.getD (off + i) 0 = old.getD (off + i) 0 := by
-              by_cases hc : i < 8 + (C.encRec r).length
-              · exact hag0 (off + i) (by omega) (by rw [hcI]; omega)
-              · rcases hvals (off + i) (by omega) with h | h
-                · exact h
-                · rw [h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hio, Option.getD_some, hoi]
-                  simp only [frame, List.append_assoc]
-                  rw [List.getElem_append_right (by rw [u64Le_length]; omega),
-                    List.getElem_append_right (by rw [u64Le_length]; omega), List.getElem_replicate]
-                  rfl
-            rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
-              List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hio] at hgi
-            simpa using hgi
-        rw [List.append_assoc, hu]
-        have := List.take_append_drop (frame (C.encRec r)).length (img.drop off)
-        rw [hfr, List.drop_drop] at this
-        exact this
-      · intro r' len c'
+      have hb8 : img.getD (off + 8) 0 = old.getD (off + 8) 0 := by
+        rcases hvals (off + 8) (by omega) with h | h
+        · exact h
+        · exact absurd h (decStep_byte8_ne hC himg (by omega))
+      -- every byte of the frame but byte 9 is `old`'s frame's
+      have hbytes : ∀ i (hi : i < (frame (C.encRec r)).length), i ≠ 9 →
+          img.getD (off + i) 0 = (frame (C.encRec r))[i] := by
+        intro i hi h9
+        rw [← hOf i hi]
+        by_cases h8 : i = 8
+        · subst h8; exact hb8
+        by_cases hc : i < 8 + (C.encRec r).length
+        · exact hag0 (off + i) (by omega) (by rw [hcI]; omega) (by omega) (by omega)
+        · rcases hvals (off + i) (by omega) with h | h
+          · exact h
+          · rw [h, hOf i hi, frame_getElem_pad _ _ (by omega) hi]; rfl
+      have hlenF : off + (frame (C.encRec r)).length ≤ img.length := hrb.2
+      by_cases hE9 : img.getD (off + 9) 0 = old.getD (off + 9) 0
+      · -- intact: the image's frame is `old`'s; the run goes on
+        have hfr : img.drop off = frame (C.encRec r) ++ (img.drop off).drop (frame (C.encRec r)).length := by
+          refine drop_eq_of_getD hlenF (fun i hi => ?_)
+          by_cases h9 : i = 9
+          · subst h9; rw [hE9]; exact hOf 9 hi
+          · exact hbytes i hi h9
+        have hfit' : RecsFit C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) :=
+          fun q hq => hfit q (List.mem_cons_of_mem _ hq)
+        have hpre' : recFrames C (chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es)) <+:
+            old.drop (off + (frame (C.encRec r)).length) := by
+          refine ⟨t, ?_⟩
+          rw [← List.drop_drop, ht, List.drop_left]
+        rw [recFrames_cons, List.length_append, ← Nat.add_assoc] at hst hre hhd hty
+        have hag' : ∀ p cc r' len c', p ∈ acceptsFrom C true img (off + (frame (C.encRec r)).length)
+            (C.crc32c c (Mr.encEntry e)) → decStep C true img p cc = .accept r' len c' →
+            ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 →
+              img.getD b 0 = old.getD b 0 := by
+          intro p cc r' len c' hp
+          apply hag p cc r' len c'
+          rw [acceptsFrom_accept himg]; exact List.mem_cons_of_mem _ hp
+        obtain ⟨es', hf', hp', hs', hr', hh', hy'⟩ := pendStopW_transferB hC hl es _ _ hfit' hpre'
+          hst hre hhd hty hag' (fun b hb => hvals b (by omega))
+        have hX' : chainRecs C c (pendDs Mr (e :: es')) =
+            r :: chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es') := by
+          rw [← hr]; rfl
         have hA' : crcAfter C c (pendDs Mr (e :: es')) =
             crcAfter C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es') := rfl
-        rw [hX', hA', recFrames_cons, List.length_append, ← Nat.add_assoc]
-        exact hs' r' len c'
+        refine ⟨e :: es', ?_, ?_, ?_, ?_, ?_, ?_⟩
+        · rw [hX']
+          intro q hq
+          rcases List.mem_cons.1 hq with rfl | hq
+          · exact hfr0
+          · exact hf' q hq
+        · rw [hX', recFrames_cons]
+          obtain ⟨u, hu⟩ := hp'
+          refine ⟨u, ?_⟩
+          rw [List.append_assoc, hu]
+          have h' := hfr
+          rw [List.drop_drop] at h'
+          exact h'.symm
+        · rw [hX', hA', recFrames_cons, List.length_append, ← Nat.add_assoc]; exact hs'
+        · rw [hX', hA', recFrames_cons, List.length_append, ← Nat.add_assoc]; exact hr'
+        · rw [hX', hA', recFrames_cons, List.length_append, ← Nat.add_assoc]; exact hh'
+        · rw [hX', hA', recFrames_cons, List.length_append, ← Nat.add_assoc]; exact hy'
+      · -- torn: byte 9 is 0, the image accepts the torn head as `Type` 0 and stops there
+        have hi9 : img.getD (off + 9) 0 = 0#8 := by
+          rcases hvals (off + 9) (by omega) with h | h
+          · exact absurd h hE9
+          · exact h
+        have hfrT : img.drop off = frame ((C.encRec r).set 1 0#8) ++
+            (img.drop off).drop (frame ((C.encRec r).set 1 0#8)).length := by
+          rw [frame_set1 _ _ (by omega)]
+          refine drop_eq_of_getD (by rw [List.length_set]; exact hlenF) (fun i hi => ?_)
+          rw [List.length_set] at hi
+          rw [List.getElem_set]
+          split
+          · rename_i h9; subst h9; exact hi9
+          · rename_i h9; exact hbytes i hi (Ne.symm h9)
+        have hT := decStep_tornHead hC htO hrt hfr0 hcrc hfrT
+        rw [himg] at hT
+        simp only [DecStep.accept.injEq] at hT
+        obtain ⟨rfl, -, -⟩ := hT
+        refine hnil (fun r2 len2 c2 h2 => ?_) (restEnc_transferB hC hl off c hag hvals hRT.2 hRT.1)
+          (fun _ _ _ _ => ⟨r, htO, fun h => hrt h.1, hfr0, _, hfrT.symm⟩)
+          (typ89_transferB hC hl off c hag hvals hRT.2)
+        rw [himg] at h2
+        simp only [DecStep.accept.injEq] at h2
+        obtain ⟨rfl, -, -⟩ := h2
+        rfl
 
 /-- **An exact tail with `wr = z0` has `RepOld`**: past `wr` its bytes are unsynced, `old`'s byte
 stamped 0 first, then writes' candidates stamped `> 0` (`ByteOk`); the segment is `old` long. -/
@@ -483,7 +1127,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
   · intro g'' hg''
     rw [hg] at hg''
     cases hg''
-    change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStop C Mr
+    change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
       (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length
         (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
     have himgf : imgOf (fo g.ino) = f.contents := by simp only [imgOf, hf, Option.map_some, Option.getD_some]
@@ -534,7 +1178,8 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hag : ∀ p cc r len c', p ∈ acceptsFrom C true f.contents (recFrames C R).length
         (WalEnc.chainEnd C (lastC0 C Mr d lay.cuts) R) →
         decStep C true f.contents p cc = .accept r len c' →
-        ∀ b, p ≤ b → b < p + frameCore f.contents p → f.contents.getD b 0 = lay.old.getD b 0 := by
+        ∀ b, p ≤ b → b < p + frameCore f.contents p → b ≠ p + 8 → b ≠ p + 9 →
+          f.contents.getD b 0 = lay.old.getD b 0 := by
       intro p cc r len c' hp hd
       have hpw : lay.wr ≤ p := by rw [← hRl]; exact acceptsFrom_ge _ _ _ _ _ p hp
       have hp' : (0, p) ∈ acceptsFiles C (((walInos (entsOf m' lay.j)).drop
@@ -552,8 +1197,8 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       unfold AsOfOneG at h1
       rcases h1 with h1 | ⟨n, hn0, h1⟩
       · -- as of the last sync: the durable image's bytes
-        intro b hb1 hb2
-        have e := h1 b hb1 hb2
+        intro b hb1 hb2 hb3 hb4
+        have e := h1 b ⟨hb1, hb2, hb3, hb4⟩
         simp only at e
         rw [e]; exact (hR.2 g hg b (by omega) (by omega)).2
       · -- as of a change: each byte from `wr` on positive-stamped is a resize's zero, so the length
@@ -561,7 +1206,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         exfalso
         obtain ⟨-, -, -, -, -, -, -, -, -, hWC⟩ := habs.lastWin g hg
         refine decStep_zeroWord C true (fun j hj => ?_) r len c' hd
-        obtain ⟨q', hq', hv, hq0⟩ := h1 (p + j) (by omega) (by omega)
+        obtain ⟨q', hq', hv, hq0⟩ := h1 (p + j) ⟨by omega, by omega, by omega, by omega⟩
         have hpm := (latestAt_mem hq').1
         simp only at hv
         rw [hv]
@@ -571,8 +1216,8 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         · omega
     have hP := habs.tailStop (by rw [← hR.1, hS])
     rw [← hR.1, ← hS, hSR, chainEnd_allRecs_split, hR'] at hP
-    obtain ⟨es, hfE, hpE, hsE⟩ := hP
-    refine pendStop_transfer hC (by rw [contents_length]; omega) es _ _ hfE hpE hsE ?_ ?_
+    obtain ⟨es, hfE, hpE, hsE, hrE, hhE, hyE⟩ := hP
+    refine pendStopW_transferB hC (by rw [contents_length]; omega) es _ _ hfE hpE hsE hrE hhE hyE ?_ ?_
     · exact hag
     · intro b hb
       by_cases hbf : b < f.size

@@ -104,7 +104,7 @@ theorem asOfOneG_durable {bs : List ByteG} {img : List w8} {o len : Nat}
     (hdur : ∀ y ∈ bs, y = durB y.1) (himg : img = bs.map (·.1)) (hb : o + len ≤ img.length) :
     AsOfOneG bs img o len := by
   left
-  intro b hb1 hb2
+  rintro b ⟨hb1, hb2, -, -⟩
   show img.getD b 0 = valAt (bs.getD b (0, [])).2 0
   have hlt : b < img.length := by omega
   rw [himg] at hlt ⊢

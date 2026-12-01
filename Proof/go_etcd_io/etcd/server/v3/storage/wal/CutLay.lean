@@ -206,11 +206,8 @@ theorem cutLay_abs (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) 
     rw [segStart_snoc_last]; omega
   · exact hfit
   · intro hz0
-    apply pendStop_nil
-    intro r len c'
     simp only [cutLay, List.length_append, List.length_singleton] at hz0 ⊢
-    rw [decStep_zeros C true (z := g.bs.length) (by rw [← Nat.sub_zero g.bs.length]; rw [hwr, ← hz0] at hz; simpa using hz) (by simp)]
-    simp
+    exact pendStopW_zeros (z := g.bs.length) (by simp)
   · simp [cutLay]
   · intro b hb
     simp only [cutLay, List.mem_append, List.mem_singleton] at hb

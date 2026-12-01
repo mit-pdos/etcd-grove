@@ -13,6 +13,7 @@ until the invariant holds it; the plan's W3/W5 log, fourteenth session).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllDecode
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailTorn
 
 @[expose] public section
 
@@ -60,18 +61,21 @@ theorem tailLast_img {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
       congr 1; omega
 
 /-- **What `ReadAll`'s reader reads from the named segments from the `kk`-th on** (see the file
-header). -/
+header): the WAL's records, a torn `Save`'s entry records, then `Y`, nothing or a run headed by a
+`Type`-0 record (`StopAt`, W1 step 2), the latter only on a torn tail (`TailTorn`). -/
 theorem walReadFiles_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∃ es : List EntryM,
       (es ≠ [] → lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length) ∧
+      ∃ Y : List WalRec, (∀ y ∈ Y.head?, y.typ = 0#64) ∧ (∀ y ∈ Y, y.typ = 0#64 ∨ RecEnc Mr y) ∧
+      (Y ≠ [] → TailTorn C Mr d lay) ∧
       (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs =
         (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
           (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length ++
         chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
-          (pendDs Mr es) := by
+          (pendDs Mr es) ++ Y := by
   have hne : lay.segs ≠ [] := hab.nonempty
   obtain ⟨-, -, hfl⟩ := hab.cuts
   -- The history's segments.
@@ -127,18 +131,16 @@ theorem walReadFiles_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : W
   rw [hfiles]
   have hfit : RecsFit C (recsOfSegs C Mr d.metadata (A ++ [Sl])) := by
     rw [← hsplit, ← hSs]; exact hab.fit
-  have hpendS := hab.tailStop
+  have hpendS := hab.tailStop -- `PendStopW`, read as `PendStopT` (`PendStopW.toT`)
   rw [hSs, hsplit] at hpendS
   rw [hsplit, List.take_append_of_le_length (by omega)]
   obtain ⟨-, -, h3, h4, -, h6, h7, h8⟩ := hTL
   generalize hS : segStream C Mr d lay.cuts lay.cuts.length = S at *
   by_cases hz : lay.z0 < S.length
-  · refine ⟨[], fun h => absurd rfl h, ?_⟩
-    simp only [pendDs, List.map_nil, chainRecs]
-    apply walDecodeFiles_running hC Mr d.metadata A Sl (lay.first + kk) (by omega) (segImg gL) []
-      hfit (fun _ h => by cases h) trivial
-    · rw [List.append_nil, himg, ← hstreamL]; exact List.prefix_append _ _
-    · intro r len c'
+  · have hzs : ∀ r len c', decStep C true (segImg gL)
+        (recFrames C (lastRecs C Mr d.metadata A Sl ++ [])).length
+        (chainEnd C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (A ++ [Sl]))) []) ≠ .accept r len c' := by
+      intro r len c'
       rw [List.append_nil, ← hstreamL]
       apply decStep_zeros_any C true (z := lay.old.length - S.length)
       rw [himg, List.drop_left]
@@ -148,24 +150,84 @@ theorem walReadFiles_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : W
         simp only [List.getElem_drop, List.getElem_replicate]
         have := h8 hz (S.length + b) (by omega) (by simp at hb1; omega)
         rwa [getD_of_lt _ _ _ (by simp at hb1; omega)] at this
+    have hY := walDecodeFiles_running_recs hC Mr d.metadata A Sl (lay.first + kk) (by omega) (segImg gL) []
+      hfit (fun _ h => by cases h) trivial
+      (by rw [List.append_nil, himg, ← hstreamL]; exact List.prefix_append _ _) (StopAt.of_ne hzs)
+    have hYnil : (walDecodeFrom C true (segImg gL) (recFrames C (lastRecs C Mr d.metadata A Sl ++ [])).length
+        (chainEnd C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (A ++ [Sl]))) [])).recs = [] := by
+      rw [walDecodeFrom_unfold]
+      cases hd : decStep C true (segImg gL) (recFrames C (lastRecs C Mr d.metadata A Sl ++ [])).length
+          (chainEnd C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (A ++ [Sl]))) []) with
+      | stop s => rfl
+      | accept r len c' => exact absurd hd (hzs r len c')
+    refine ⟨[], fun h => absurd rfl h, _, hY.1, ?_, fun hne => absurd hYnil hne, ?_⟩
+    · intro y hy; simp only [hYnil, List.not_mem_nil] at hy
+    · simpa only [pendDs, List.map_nil, chainRecs] using hY.2
   · have hz0 : lay.z0 = S.length := by omega
     have hold : segImg gL = lay.old := by
       rw [himg]
       have : S = lay.old.take S.length := by rw [← hz0, ← h7, hz0, List.take_length]
       conv => lhs; arg 1; rw [this]
       exact List.take_append_drop _ _
-    obtain ⟨es, hfE, hpE, hrE⟩ := hpendS hz0
-    refine ⟨es, fun _ => hz0, ?_⟩
+    obtain ⟨es, hfE, hpE, hrE, hRE, -⟩ := hpendS hz0
     have hSo : S = lay.old.take lay.z0 := by rw [hz0, ← hold, himg, List.take_left' rfl]
-    apply walDecodeFiles_running hC Mr d.metadata A Sl (lay.first + kk) (by omega) (segImg gL) _
-      hfit hfE (chainOk_chainRecs hC _ _ (by intro q hq h; simp [pendDs] at hq; obtain ⟨e, -, rfl⟩ := hq; cases h))
-    · rw [hold, recFrames_append, ← hstreamL]
-      obtain ⟨t, ht⟩ := hpE
-      refine ⟨t, ?_⟩
-      rw [List.append_assoc, ht, hSo, List.take_append_drop]
-    · intro r len c'
-      rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-      exact hrE r len c'
+    have hchX := chainOk_chainRecs hC (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (A ++ [Sl]))) (pendDs Mr es)
+      (by intro q hq h; simp [pendDs] at hq; obtain ⟨e, -, rfl⟩ := hq; cases h)
+    obtain ⟨t, ht⟩ := hpE
+    have hY := walDecodeFiles_running_recs hC Mr d.metadata A Sl (lay.first + kk) (by omega) (segImg gL) _
+      hfit hfE hchX
+      (by
+        rw [hold, recFrames_append, ← hstreamL]
+        refine ⟨t, ?_⟩
+        rw [List.append_assoc, ht, hSo, List.take_append_drop])
+      (by rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]; exact hrE)
+    refine ⟨es, fun _ => hz0, _, hY.1, ?_, fun hne => ?_, hY.2⟩
+    · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
+      exact hRE
+    obtain ⟨y, Y', hYc⟩ := List.exists_cons_of_ne_nil hne
+    have hy0 := hY.1 y (by rw [hYc]; rfl)
+    refine ⟨by rw [hS]; exact hz0, y, ?_, hy0⟩
+    rw [hSs, hsplit, walDecodeFrom_pend hC hfE ht.symm]
+    rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0] at hYc
+    rw [hYc]
+    simp
+
+/-- **`walReadFiles_running` where the reader reads no record of type 0**: then nothing follows the pending run
+(`Y = []`). The premise holds where `ReadAll`'s fold succeeds (`readAllFoldP_typ0`) and at a tail that is not torn. -/
+theorem walReadFiles_running_no0 {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
+    (hkk : kk < lay.segs.length)
+    (h0 : ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, r.typ ≠ 0#64) :
+    ∃ es : List EntryM,
+      (es ≠ [] → lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length) ∧
+      (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs =
+        (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
+          (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length ++
+        chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+          (pendDs Mr es) := by
+  obtain ⟨es, hes, Y, hYh, -, -, hrec⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  cases Y with
+  | nil => exact ⟨es, hes, by simpa using hrec⟩
+  | cons y Y' =>
+    exact absurd (hYh y rfl) (h0 y (by rw [hrec]; simp))
+
+/-- **`walReadFiles_running` where the tail is not torn.** -/
+theorem walReadFiles_running_nt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
+    (hkk : kk < lay.segs.length) (hnt : ¬ TailTorn C Mr d lay) :
+    ∃ es : List EntryM,
+      (es ≠ [] → lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length) ∧
+      (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs =
+        (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
+          (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length ++
+        chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+          (pendDs Mr es) := by
+  obtain ⟨es, hes, Y, -, -, hYt, hrec⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  cases Y with
+  | nil => exact ⟨es, hes, by simpa using hrec⟩
+  | cons y Y' => exact absurd (hYt (List.cons_ne_nil _ _)) hnt
 
 end files
 

@@ -1,12 +1,15 @@
 /-
-**The deployment bridge over wildcard listeners** (a local copy of `Net/Statement/DistBridge.lean`'s
+**The deployment bridge over wildcard listeners** (over `DistBridge.lean`'s
 `robust_of_distBootRB`/`robust_of_distProtoRB`; notes/dsv-epaxos.md, "Design finding (Net/remote):
 the master's wildcard listener at the top level"). The master listens on the wildcard `":7501"`,
 whose resource `lisUnset ":7501"` only `addrs_lis_start` (`GooseLang/Ext/Net/Proto.lean`) gives;
 Net's bridge gives the addresses' (`addrs_start`). `robust_of_distProtoLisRB` is
 `robust_of_distProtoRB` with `addrs_lis_start` in place of `addrs_start`: the start obligation also
 gets the listeners `las` unset (pairwise disjoint, and disjoint from `addrs`). Proved from Net's
-lemmas only; Net could offer it.
+lemmas only. Until 2026-12-01 dsv-epaxos's `examples/epaxosnet/Bridge.lean` (namespace
+`github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet`); here, beside `DistBridge.lean`,
+for every example over the net extension that starts wildcard listeners or bounds its machines'
+threads (mit-pdos/etcd-grove#76), unchanged.
 -/
 module
 
@@ -22,7 +25,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Robustness Net
 
-namespace github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
+namespace Net
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
   GooseGlobalGS.gooseInvGS
@@ -230,5 +233,5 @@ theorem robust_of_distProtoLisRBTT [lctx : GoLocalContext] (addrs las : List GoS
 
 end bridgeLis
 
-end github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
+end Net
 end Perennial

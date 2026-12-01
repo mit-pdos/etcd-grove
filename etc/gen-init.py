@@ -6924,7 +6924,7 @@ def part_hyp_fix(root, path, txt, need):
     d = os.path.dirname(path)[len(f'{root}/Proof/'):]
     for q in need.get(d, []):
         # (2026-12-01) the main tree's hand-written `Init.lean` when the part has none (encoding/gob's,
-        # shared by swiftpaxos's part and quepaxa's kit)
+        # shared by the kits swiftpaxos and quepaxa: mit-pdos/etcd-grove#76)
         mod = (f'{root}.Proof.{q}.Init' if os.path.exists(f'{root}/Proof/{dirof(q)}/Init.lean')
                or not os.path.exists(f'Proof/{dirof(q)}/Init.lean') else f'Proof.{q}.Init')
         txt = txt.replace(f'public import Perennial.Proof.{q}.Link\n', f'public import {mod}\n')
@@ -7113,11 +7113,12 @@ PLAIN_PARTS = [
 ]
 
 
-# (swiftpaxos-plain, 2026-12-01) gods (project gods: the model with its bodies) and os/signal (project
-# dist-std), the main tree's, for swiftpaxos and the kits epaxos (gods) and rabia (os/signal): roots, so
-# that their `Init.lean` are the main tree's (the parts' `main_gen` share them). (encoding/gob, names
-# only, is no root: its `wp_initialize'` is the trust-boundary axiom `Proof/encoding/gob/Init.lean`,
-# hand-written, the parts' `hyp_inits`.)
+# (2026-12-01, mit-pdos/etcd-grove#76) gods (project gods: the model with its bodies) and os/signal
+# (project dist-std), the main tree's, for swiftpaxos's part and the kits epaxos (gods) and rabia
+# (os/signal): roots, so that their `Init.lean` are the main tree's (the kits' `MAIN_GEN` and the
+# parts' `main_gen` share them). (encoding/gob, names only, is no root: its `wp_initialize'` is the
+# trust-boundary axiom `Proof/encoding/gob/Init.lean`, hand-written, the kits' `HYP_INITS` and the
+# parts' `hyp_inits`.) `GODS` is defined above, before `PLAIN_PARTS`.
 ROOTS += GODS + ['os.signal']
 # os/signal (dsv-retire-1-inits, 2026-11-25; until 2026-12-01 kit rabia's): the zero-valued
 # `handlers`, `watchSignalLoopOnce`, `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)

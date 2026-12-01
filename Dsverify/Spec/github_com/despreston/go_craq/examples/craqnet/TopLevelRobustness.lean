@@ -36,7 +36,7 @@ Proved in `Dsverify/Proof/github_com/despreston/go_craq/examples/craqnet/TopLeve
 -/
 module
 
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.TopLevelDefs
 public import Dsverify.Proof.github_com.despreston.go_craq.Craq.HttpRpc
 public import Net.Statement.DistDeploy

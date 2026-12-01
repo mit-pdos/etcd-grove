@@ -215,9 +215,10 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   result is an instance, in two files named `TopLevelRobustness.lean`:
   `Spec/<example>/TopLevelRobustness.lean` states it (`def <name>.spec : Prop`, nothing else: the
   file to audit) and `Proof/<example>/TopLevelRobustness.lean` proves it (`theorem <name> :
-  <name>.spec`, from the example's closed theorem); the program and the other definitions the
-  statement names are in `Proof/<example>/TopLevelDefs.lean` (a defs module, so the Spec file
-  imports no proof); a new example gets all three. (kvraft's statement,
+  <name>.spec`, from the example's closed theorem); the trusted definitions the statement names
+  (the deployment type, the programs, `machines`) are in the statement file too, or in a few `Spec/`
+  files beside it ("Top-level results and trust"; vr's). Older examples keep them in
+  `Proof/<example>/TopLevelDefs.lean` (a defs module) until they convert (#76). (kvraft's statement,
   not proved yet: `Proof/.../examples/raft/kvraft/Robust.lean`.)
 - `models/`: our trusted models of real libraries (executable stand-ins: verified where they are code,
   trusted only in their claim to behave like the library), the Go module `models.lab` (a path naming no
@@ -314,6 +315,45 @@ found, including when a spec sidesteps it with a premise: the premise is where t
 records it, `issues/` is where people find it. `etc/issues-status.py --index` regenerates the
 indexes, `--check` checks the files. Bugs in this repository's own specs and proofs go in
 `notes/` instead. A subagent that finds one says so in its report.
+
+## Top-level results and trust
+
+The user's rulings of 2026-12-01 (the conventions review after vr, `notes/vr-plain-plan.md`). Existing
+examples convert to them over time (#76).
+
+- **The statement file.** `Spec/<example>/TopLevelRobustness.lean` holds the top-level statement and
+  the trusted definitions it names (the deployment type, the programs, `machines`), in that one file,
+  or, if they are a lot, in a few `Spec/` files beside it. vr's is the example.
+- **The deployment is checked in Go.** It is a Go value passed to each program and checked by the
+  program (`WellFormed`), so the statement takes no premise on it. `WellFormed` is as permissive as
+  possible: every rejection shrinks what the theorem covers.
+- **Non-vacuity is a Go test.** Every example has a Go test that runs the real programs on concrete
+  deployments and shows that the driver really exercises the system's code (it does not get
+  trivially stuck at startup on a liveness problem the theorem does not prove). That test is the
+  non-vacuity evidence: no Lean witness that the premises are satisfiable is needed (no gate asks
+  for a `TopLevelWitness.lean`).
+- **The driver stays fixed.** Once a driver is fixed, do not change it to make a proof easier; change
+  it only if it turns out not to exercise the API of the system being specified appropriately.
+- **Assumptions are named axioms.** An unproved assumption is a named axiom, visible in
+  `#print axioms`, never a premise of a top-level or challenge statement. Where a check wants only
+  Lean's axioms, interim axioms are allowlisted by name.
+- **The code under test.** Rewrite it only if it is buggy, or maybe if a self-contained part uses Go
+  semantics Perennial does not support (marshalling). The distributed protocol and its crash and
+  concurrency handling change only for a demonstrated bug: a failing test and an `issues/` entry first.
+- **Printing and logging.** Weak models of them (Perennial's no-op `log.Printf`) are tolerated as
+  documented known limitations (etcd-grove#56, Perennial's `KNOWN_LIMITATIONS`); spend no proof effort
+  on them for now.
+- **Upstream bugs.** Agents never report them upstream. Confirm one by reproducing it on the original
+  upstream code and write it up in `issues/` ("Issues in the verified code"); the user reports it.
+- **Examples, not kits.** New work uses no "kit" terminology: an example is an ordinary goose project
+  with a hand-written statement. A challenge is made by turning an example's top-level theorem and
+  driver into a Lean comparator challenge for a sandboxed agent (#47, #76; `Dsverify/`'s kits, kitgen
+  and `.claude/skills/dsverify/` are the earlier experiment, coordinated on #47).
+- **One part per example** (as `Vr/`). The standard-library, model and harness proofs examples share
+  live once, in their common homes (the main tree, `Net/`), and are imported, never copied;
+  `etc/copy-part.py` is only for genuine version variants.
+- **Plumbing.** Generated boot tables, initializer files and the part machinery are untrusted
+  plumbing: do whatever is simple and reliable.
 
 ## Feedback on specs
 
