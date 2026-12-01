@@ -317,7 +317,9 @@ theorem raftLog.slice.wp_proof
         · reseal_raftLog
         iright
         isplitr
-        · ipureintro; exact ⟨rfl, by rw [← Hfl.1]; exact HloE⟩
+        · ipureintro
+          refine ⟨rfl, by rw [← Hfl.1]; exact HloE, ?_⟩
+          unfold logOff; rw [Hsn]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]; omega
         iframe ErrCompacted
         rw [← Hstor]
         iapply storPast_of_cut
@@ -369,7 +371,9 @@ theorem raftLog.slice.wp_proof
         · reseal_raftLog
         iright
         isplitr
-        · ipureintro; exact ⟨rfl, by rw [← Hfl.1]; exact HloE⟩
+        · ipureintro
+          refine ⟨rfl, by rw [← Hfl.1]; exact HloE, ?_⟩
+          unfold logOff; rw [Hsn]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]; omega
         iframe ErrCompacted
         rw [← Hstor]
         iapply storPast_of_cut

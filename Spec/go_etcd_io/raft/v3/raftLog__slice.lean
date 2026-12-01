@@ -83,7 +83,7 @@ abbrev raftLog.slice.spec : Prop :=
         -- (`Step`'s `Hents_cap`, for `Advance`'s `MsgStorageApplyResp`)
         ownSliceCap Loc s (DFrac.own 1)) ∨
        -- (D19i part 1) `ErrCompacted`: `lo` at most the floor, the storage compacted past it
-       (⌜s = slice.nil ∧ uint.Z lo ≤ uint.Z ls.fl⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
+       (⌜s = slice.nil ∧ uint.Z lo ≤ uint.Z ls.fl ∧ uint.Z lo < logOff ls⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
         storPast ls.storage (uint.Z lo))) }}
 
 end spec

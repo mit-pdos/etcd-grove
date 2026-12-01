@@ -164,7 +164,7 @@ theorem raft.appliedSnap.wp_proof
   -- the tracker replaced by the empty one, the log used meanwhile
   icases ownRaftPhysC_retrack c c.voters (CfgM.simple ∅ ∅).voters
       (c := CfgM.simple ∅ ∅) _ _ _
-      (by intro h; exact absurd Hrole2 h) $$ Hphys with ⟨%tv, Htrkf, Htrk, Hlf, Hlog, Hback⟩
+      (by intro h; exact absurd Hrole2 h) $$ Hphys with ⟨%tv, Htrkf, Htrk, Hlf, Hlog, -, Hback⟩
   icases ownTrackerC_maxinflight $$ Htrk with ⟨%Hmi, -⟩
   wp_auto
   wp_apply wp_MakeProgressTracker as %tv0 %v0 ⟨%Htv0, Hv0, Hvotes0, Hprs0⟩
@@ -208,15 +208,19 @@ theorem raft.appliedSnap.wp_proof
     with ⟨%pvs, Hnew⟩
   -- the struct, re-sealed over the empty configuration
   ihave Htrk0 := ownTrackerC_empty tv0 v0 Htv0arr Htv0l Htv0ln Htv0al Hmi0 $$ Hv0 Hvotes0 Hprs0
+  ihave #Hf2e := prAkW_not_leader (GF := GF) { s2 with votes := ∅, progress := ∅, prvals := ∅, logst := s2.logst }
+    (fun h => absurd (Hrole2.symm.trans h) (by decide))
   ihave Hphys := Hback $$ %tv0 %∅ %∅ %∅ %_ Hlf Htrkf Htrk0 Hlog %Hgh2
-    %(PrvalsOk.not_leader (fun h => absurd (Hrole2.symm.trans h) (by decide)))
+    %(PrvalsOk.not_leader (fun h => absurd (Hrole2.symm.trans h) (by decide))) Hf2e
   generalize HS1 : ({ s2 with votes := ∅, progress := ∅, prvals := ∅, logst := s2.logst } : NState) = s1
   have Hrole1 : s1.role = .follower := by rw [← HS1]; exact Hrole2
   -- `assertConfStatesEquivalent(r.logger, cs, r.switchToConfig(cfg, trk))`
   wp_apply raft.wp_load_loggerC $$ Hphys as %lok0 ⟨Hphys, #Hlg0⟩
   icases ownRaftPhysC_traceLogger _ _ _ _ (by tr_none) $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   icases ownRaftPhysCV_reconfigCore _ (snapCfg sv sv.Metadata'.ConfState'.lists) _ ((snapCfg sv sv.Metadata'.ConfState'.lists).voters ∪ {[id]}) r id s1
-      (fun h => absurd Hrole1 h) $$ Hphys with ⟨%tv1, Htrkf, Hold, Hcore, Hback2⟩
+      (fun h => absurd Hrole1 h) $$ Hphys with ⟨%tv1, Htrkf, Hold, Hcore, -, Hback2⟩
+  ihave #Hf2new := prAkW_not_leader (GF := GF) { s1 with progress := prs, prvals := pvs }
+    (fun h => absurd (Hrole1.symm.trans h) (by decide))
   icases ownTrackerC_votes $$ Hold with ⟨Hvotes, %Hmi1⟩
   have Htr1 : s1.gh.tr = none := by tr_none
   wp_apply wp_raft_switchToConfig (snapCfg sv sv.Metadata'.ConfState'.lists) r id s1 tv1 cfgv prsm prs pvs tl
@@ -225,8 +229,7 @@ theorem raft.appliedSnap.wp_proof
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => by rcases h with h | h <;> rw [Hrole1] at h <;> cases h)
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
-      (fun h => absurd (Hrole1.symm.trans h) (by decide))
-      (fun h => absurd Htr1 h) $$ [$Htrkf $Hcore $Hback2 $Hvotes $Hnew $Htl]
+      (fun h => absurd Htr1 h) $$ [$Htrkf $Hcore $Hback2 $Hvotes $Hnew $Htl $Hf2new]
     as %cs2 %xs2 %os2 %ls2 %lns2 %s2 ⟨Hphys, Hcs2v, %Hcs2, %Hsw, -⟩
   · rw [Htr1]
     isplitr

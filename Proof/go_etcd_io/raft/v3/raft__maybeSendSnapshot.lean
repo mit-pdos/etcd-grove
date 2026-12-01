@@ -101,9 +101,10 @@ theorem raft.maybeSendSnapshot.wp_proof
     raft.maybeSendSnapshot.spec (GF := GF) (hG := hG) := by
   -- (Q8 stage 1, slice 5) `send`'s untraced instance (`TracedUntraced.lean`)
   have wp_raft_send := raft.send.untraced wp_raft_send
-  intro c r id s to pr Hto Hprto Hns Htz Hlt0 Htr Hnx
+  intro c r id s to pr Hto Hprto Hns Htz Hlt0 Htr
   wp_start as H
   iNamed H
+  icases Hnext with ⟨%n, %Hnx, #Hn⟩
   -- (U8 v2) the no-snapshot mode is off at raft's level, and the log's storage names are the ghost
   -- state's (`ownRaftPhysC_sn`)
   icases ownRaftPhysC_sn c r id s $$ Hphys with ⟨%Hnsn, Hphys⟩
@@ -207,8 +208,16 @@ theorem raft.maybeSendSnapshot.wp_proof
     wp_raft_logC
     -- `pr.BecomeSnapshot(sindex)`: borrow `pr` again, give it back at
     -- the new value
-    icases ownRaftPhysC_pr_upd c r id s to pr pp $$ Hphys %Hprto %Hpl with ⟨%Hok, %Hak, %Hnw, Hpr, Hback⟩
+    icases ownRaftPhysC_pr_updV c r id s to pr pp $$ Hphys %Hprto %Hpl with ⟨%Hok, #Hak, %Hnw, Hpr, Hback⟩
     wp_apply wp_Progress_BecomeSnapshot $$ [$Hpr] as Hpr
+    -- (2026-12-01, T2 (A)) F2 at the floor raised to `n` (`Next ≤ cutFloor n`, the storage compacted
+    -- past `n`)
+    ihave #Hak' : □ (⌜s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ to ≠ id⌝ -∗
+        prAkV (GF := GF) s to (progressBecomeSnapshot pp sv.Metadata'.Index')) $$ []
+    · iintro !> %Hg
+      ihave #Hv := Hak $$ %Hg
+      iapply prAkV_raise s to pp _ n (fun c H => (H.floor_mono (Int.le_max_left c n)).becomeSnapshot _
+          (Int.le_trans (Hnx pp Hpl) (cutFloor_mono (Int.le_max_right c n)))) $$ Hv Hn
     ihave Hphys := Hback $$ %(progressBecomeSnapshot pp sv.Metadata'.Index') Hpr %rfl
       %(fun Hl => by
           have H := Hok Hl
@@ -216,7 +225,7 @@ theorem raft.maybeSendSnapshot.wp_proof
           exact H.becomeSnapshot Hnw (by
             obtain ⟨⟨-, -, Hcle⟩, -⟩ := Hcmb
             rw [Hnw.logLast_Z]; omega))
-      %(fun Hl Hf Hne => (Hak Hl Hf Hne).becomeSnapshot _ (Hnx pp Hpl))
+      Hak'
     wp_apply raft.wp_load_idC $$ Hphys as Hphys
     wp_raft_logC
     -- `&pb.Message{To: new(to), Type: pb.MsgSnap.Enum(), Snapshot: snapshot}`: the message owns

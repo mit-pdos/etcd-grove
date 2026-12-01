@@ -132,7 +132,7 @@ theorem raft.applyConfChange.spec_proof
   icases ownRaftPhysC_prvals_ok c r id s $$ Hphys with ⟨%Hok0, %Hnw0, Hphys⟩
   icases ownRaftPhysCV_reconfigCore c c'.cfg c.voters (c'.cfg.voters ∪ {[id]}) r id s
       (fun _ _ => GMap.elem_of_union_r _ (GMap.elem_of_singleton_2 id)) $$ Hphys
-    with ⟨%tv, Htrkf, Htrk, Hcore, Hback⟩
+    with ⟨%tv, Htrkf, Htrk, Hcore, #Hf2, Hback⟩
   icases ownTrackerC_pure c _ _ $$ Htrk with ⟨%Hpure, Htrk⟩
   have Hsz0 : CfgSizeOk c := by
     obtain ⟨-, Hdom, -, Hsize, -⟩ := Hpure
@@ -191,13 +191,13 @@ theorem raft.applyConfChange.spec_proof
     · cases s.gh.tr
       · iclear Hocfg; simp only [trOwn]; iempintro
       · simp only [trOwn]; iframe Hocfg; ipureintro; exact Hsz0
+    ihave #Hf2new := prAkW_prKept (GF := GF) s prs' pvs' (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk) Hnw0 Hlt $$ Hf2
     wp_apply wp_raft_switchToConfig c'.cfg r id s tv cfgv trk prs' pvs' tl c Q
         (fun _ _ => Hmk) Hltz Hcand
         (fun hl => by
           simp only at Hpk; rw [Hli'] at Hpk
           exact Hpk.prOkN (fun v p hv => Hok0.lookup hl hv) (fun hns => Hli2 hns hl))
-        (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk.prAk Hok0.2 Hnw0 Hlt)
-      Htrg $$ [$Htrkf $Hcore $Hback $Hvotes $Hnew $Htl $Hold $Hfire]
+      Htrg $$ [$Htrkf $Hcore $Hback $Hvotes $Hnew $Htl $Hold $Hfire $Hf2new]
       as %cs %xs %os %ls %lns %s' ⟨Hphys, Hcs, %Hcs0, %Hsw, Hcap⟩
     · ipureintro; exact Hmi
     try wp_auto
@@ -250,13 +250,13 @@ theorem raft.applyConfChange.spec_proof
         · cases s.gh.tr
           · iclear Hocfg; simp only [trOwn]; iempintro
           · simp only [trOwn]; iframe Hocfg; ipureintro; exact Hsz0
+        ihave #Hf2new := prAkW_prKept (GF := GF) s prs' pvs' (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk) Hnw0 Hlt $$ Hf2
         wp_apply wp_raft_switchToConfig c'.cfg r id s tv cfgv trk prs' pvs' tl c Q
             (fun _ _ => Hmk) Hltz Hcand
             (fun hl => by
               simp only at Hpk; rw [Hli'] at Hpk
               exact Hpk.prOkN (fun v p hv => Hok0.lookup hl hv) (fun hns => Hli2 hns hl))
-            (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk.prAk Hok0.2 Hnw0 Hlt)
-          Htrg $$ [$Htrkf $Hcore $Hback $Hvotes $Hnew $Htl $Hold $Hfire]
+              Htrg $$ [$Htrkf $Hcore $Hback $Hvotes $Hnew $Htl $Hold $Hfire $Hf2new]
           as %cs %xs %os %ls %lns %s' ⟨Hphys, Hcs, %Hcs0, %Hsw, Hcap⟩
         · ipureintro; exact Hmi
         try wp_auto
@@ -296,13 +296,13 @@ theorem raft.applyConfChange.spec_proof
         · cases s.gh.tr
           · iclear Hocfg; simp only [trOwn]; iempintro
           · simp only [trOwn]; iframe Hocfg; ipureintro; exact Hsz0
+        ihave #Hf2new := prAkW_prKept (GF := GF) s prs' pvs' (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk) Hnw0 Hlt $$ Hf2
         wp_apply wp_raft_switchToConfig c'.cfg r id s tv cfgv trk prs' pvs' tl c Q
             (fun _ _ => Hmk) Hltz Hcand
             (fun hl => by
               simp only at Hpk; rw [Hli'] at Hpk
               exact Hpk.prOkN (fun v p hv => Hok0.lookup hl hv) (fun hns => Hli2 hns hl))
-            (by simp only at Hpk; rw [Hli'] at Hpk; exact Hpk.prAk Hok0.2 Hnw0 Hlt)
-          Htrg $$ [$Htrkf $Hcore $Hback $Hvotes $Hnew $Htl $Hold $Hfire]
+              Htrg $$ [$Htrkf $Hcore $Hback $Hvotes $Hnew $Htl $Hold $Hfire $Hf2new]
           as %cs %xs %os %ls %lns %s' ⟨Hphys, Hcs, %Hcs0, %Hsw, Hcap⟩
         · ipureintro; exact Hmi
         try wp_auto

@@ -82,8 +82,8 @@ at or above the floor always no error. Every caller that relies on success reads
 **A read above what is known compacted** (2026-12-01, #66 T2 (A)): given a compaction point `k`
 (`storPast`; `0` when none is needed), a successful read is at or above it, or answered by the log
 itself (at or above `logOff`: the unstable entries, or the pending snapshot). `maybeSendAppend` needs
-it: after `term(Next - 1)` succeeds, the leader's compaction mark (`NGhost.cmp`) is at most `Next`
-or above the log's own part. -/
+it: after `term(Next - 1)` succeeds, the peer's storage-backed floor is at most `Next`; after it fails
+in range (`ErrCompacted` from the storage), `Next` is at most `logOff`. -/
 abbrev raftLog.term.spec : Prop :=
   ∀ (l : Loc) (ls : LogState) (i : w64) (k : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
@@ -101,7 +101,10 @@ abbrev raftLog.term.spec : Prop :=
           uint.Z ls.fl ≤ uint.Z i → err = interface.nil)⌝ ∗
       ⌜err = interface.nil →
         plogTermAt ls.prev (ls.sents ++ ls.uents) i = some t⌝ ∗
-      ⌜err = interface.nil → k ≤ uint.Z i ∨ logOff ls ≤ uint.Z i⌝ ∗
+      ⌜(err = interface.nil → k ≤ uint.Z i ∨ logOff ls ≤ uint.Z i) ∧
+        (err ≠ interface.nil → uint.Z ls.prev.index' ≤ uint.Z i →
+          uint.Z i < logOff ls ∨
+          uint.Z ls.prev.index' + (ls.sents.length : Int) + (ls.uents.length : Int) < uint.Z i)⌝ ∗
       (⌜err = interface.nil⌝ ∨ globalAddr ErrCompacted ↦□ err ∨
        globalAddr ErrUnavailable ↦□ err) ∗
       -- (D19i part 1) an error in the range: the storage is compacted past `i`

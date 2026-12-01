@@ -1136,6 +1136,7 @@ theorem newRaft.wp_proof
         outbox := [], stepfn := func.nil, ticking := false, progress := prs, log := l, logst := ls2,
         prvals := pvs, prevote := cv.PreVote', gh := { sn := sn }, isLearner := bl,
         sdr := cv'.StepDownOnRemoval', cq := cv.CheckQuorum' }
+    ihave #Hf20 := prAkW_not_leader (GF := GF) s2 (by simp only [s2]; decide)
     ihave Hphys := ownRaftPhysCV_intro cs'.cfg cs'.cfg.voters «$r0_ptr» cv.ID' s2 rv2 [] [] lok
       HpID rfl rfl rfl rfl rfl ⟨HpPV, fun h => absurd h (by simp only [s2]; decide)⟩
       (by simp only [rv2]; rw [HpDPF, Hdpf]) (fun h => by simp only [rv2]; rw [HpMSP]; exact Hmms h)
@@ -1153,7 +1154,7 @@ theorem newRaft.wp_proof
       (XfOk.nil (ht := fun h => absurd h (by simp only [s2]; decide)) (h0 := by
           simp only [s2]; first | exact Ht0 | (unfold raisedTerm at Ht0 ⊢; split at Ht0 <;> split <;> omega))
         (h1 := fun h => absurd h (by simp only [s2]; decide))) (LqOk.nil _ _) (HldOk.not_leader (by simp only [s2]; decide))
-      $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0
+      $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0 Hf20
     try wp_auto
     -- `r.becomeFollower(r.Term, None)`
     wp_apply wp_bfU _ _ _ s2 s2.term (W64 0) (Int.le_refl _) (by tr_none) $$ [$Hphys]
@@ -1641,6 +1642,7 @@ theorem newRaft.wp_proof
     · iExactEq Htrk; rfl
     ihave HL : ownRaftLog (GF := GF) rv2.raftLog' s2.logst $$ [HL]
     · iExactEq HL; rfl
+    ihave #Hf20 := prAkW_not_leader (GF := GF) s2 (by simp only [s2]; decide)
     ihave Hphys := ownRaftPhysCV_intro (cfgState ∅ ∅).cfg (cfgState ∅ ∅).cfg.voters «$r0_ptr» cv.ID' s2 rv2 [] [] lok
       HpID rfl rfl rfl rfl rfl ⟨HpPV, fun h => absurd h (by simp only [s2]; decide)⟩
       (by simp only [rv2]; rw [HpDPF, Hdpf]) (fun h => by simp only [rv2]; rw [HpMSP]; exact Hmms h)
@@ -1661,7 +1663,7 @@ theorem newRaft.wp_proof
             have : uint.Z (W64 0) = 0 := rfl; omega
           rw [raisedTerm_noop _ _ HlT0] at Ht0; simp only [s2]; exact Ht0)
         (h1 := fun h => absurd h (by simp only [s2]; decide))) (LqOk.nil _ _) (HldOk.not_leader (by simp only [s2]; decide))
-      $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0
+      $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0 Hf20
     try wp_auto
     -- `r.becomeFollower(r.Term, None)`
     -- position 2: `r.becomeFollower(r.Term, None)`, a bootstrap line (`b = false`)

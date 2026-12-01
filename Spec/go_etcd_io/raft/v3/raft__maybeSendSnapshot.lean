@@ -79,12 +79,14 @@ abbrev raft.maybeSendSnapshot.spec : Prop :=
   -- hooks see a nil logger (`TraceLoggerOkS`); stage 1 replaces this premise by the traced
   -- capability (`trCapB s.gh.tr …`, `TracedHooksDraft.lean`)
   s.gh.tr = none →
-  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) the peer's `Next` at most past the commit index:
-  -- `maybeSendAppend` falls back to a snapshot only when `Next - 1` is below the log's base (at most
-  -- `committed`) or below the floor (`fl ≤ committed`), so `BecomeSnapshot` keeps F2 (`PrAk`)
-  (∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
+      -- (2026-12-01, #66 tier 2, T2 (A): F2) the peer's `Next` at most a floor the storage is
+      -- compacted past (`cutFloor`): `maybeSendAppend` falls back to a snapshot only when `Next - 1`
+      -- is below the log's base (`n = 0`), or the storage answered `ErrCompacted` for it (`n = Next`,
+      -- below `logOff`), so `BecomeSnapshot` keeps F2 at the raised floor (`prAkW`)
+      "#Hnext" ∷ (∃ n : Int, ⌜∀ p, s.prvals !! to = some p → uint.Z p.next ≤ cutFloor n s.logst⌝ ∗
+        storPast s.logst.storage n) ∗
       -- (2026-10-16, stage R8a, D11) the log is compacted, so the storage's snapshot is
       -- non-empty (`raftLog.snapshot`'s premise); `maybeSendAppend` has it from
       -- `term(pr.Next - 1)`'s failure. (D19i part 1, 2026-10-18) Or the storage is, by the

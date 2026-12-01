@@ -150,21 +150,24 @@ theorem ownRaftPhysCV_reconfigCore (c c' : CfgM) (V V' : GSet w64) (r : Loc) (id
     ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
       ∃ tv, r.[raft, go!"trk"] ↦ tv ∗
         ownTrackerC c tv ⟨s.votes, s.progress, s.prvals⟩ ∗ ownRaftCore r id s ∗
+        -- (2026-12-01, T2 (A)) F2 of the old state, to derive the new one's
+        prAkW s ∗
         (∀ tv' prs' pvs', ownRaftCore r id s -∗ r.[raft, go!"trk"] ↦ tv' -∗
            ownTrackerC c' tv' ⟨s.votes, prs', pvs'⟩ -∗
            ⌜PrvalsOk { s with progress := prs', prvals := pvs' }⌝ -∗
+           prAkW { s with progress := prs', prvals := pvs' } -∗
            ownRaftPhysCV c' V' r id { s with progress := prs', prvals := pvs' }) := by
   iintro H
   iNamed_physC' H
   ihave #Hfid := raftOwn_id _ _ $$ Hr
   icases raft_split_trk_core r rv $$ Hr with ⟨Hf, HfT, HfV, HfS, HfL, Hback⟩
   iexists rv.trk'
-  iframe Hf Htrk
+  iframe Hf Htrk Hf2
   isplitl [HfT HfV HfS HfL Hlog]
   · unfold ownRaftCore
     rw [← Hid, ← Hterm, ← Hvote, ← Hstate, ← Hlogp]
     iframe HfT HfV HfS HfL Hlog Hfid
-  iintro %tv' %prs' %pvs' Hcore Hf Htrk %Hok
+  iintro %tv' %prs' %pvs' Hcore Hf Htrk %Hok #Hf2
   unfold ownRaftCore
   icases Hcore with ⟨-, HfT, HfV, HfS, HfL, Hlog⟩
   ihave HfT : r.[raft, go!"Term"] ↦ rv.Term' $$ [HfT]
@@ -183,7 +186,7 @@ theorem ownRaftPhysCV_reconfigCore (c c' : CfgM) (V V' : GSet w64) (r : Loc) (id
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out Hgh_unst Hv
     Hok Hnsl Hxf Hlq Hhld
-    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert
+    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- The trace logger, shared, with its contract at the node's mode (the nil logger untraced), in
 either mode (`ownRaftPhysC_traceLogger` is the untraced case). -/
@@ -202,7 +205,7 @@ theorem ownRaftPhysC_traceLoggerG (c : CfgM) (V : GSet w64) (r : Loc) (id : w64)
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out
     Hgh_unst Hvoter Hprok Hnsl Hxf Hlq Hhld
-    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert
+    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- The configuration's maps out of the tracker, given back. -/
 theorem ownTrackerC_cfg (c : CfgM) (tv : tracker.ProgressTracker) (t : Trk) :

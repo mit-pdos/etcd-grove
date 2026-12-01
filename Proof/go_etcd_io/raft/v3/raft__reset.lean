@@ -105,8 +105,6 @@ private theorem resetInv_prvalsOk (id : w64) (s : NState) (term : w64) (pvs : GM
     (D : GSet w64) (H : ResetInv id (logLast s.logst) s.prvals pvs D) (Hok : PrvalsOk s)
     (Hnw : LogNoWrap s.logst) (Hw : s.role = .leader → s.stepfn ≠ stepFuncOf .leader) :
     PrvalsOk { resetTo0 s term with prvals := pvs } := by
-  -- (2026-11-30, T2 stage 2: F2) `PrAkOk` asks nothing: `r.step` is not `stepLeader` at a leader
-  refine ⟨?_, fun hl hf => absurd hf (Hw hl)⟩
   intro Hl v p Hv
   simp only [resetTo0] at Hl Hv ⊢
   obtain ⟨H1, H2⟩ := H.2 v p Hv
@@ -193,7 +191,16 @@ theorem raft.reset.wp_proof
   -- `Visit` owns the tracker field and lends it to the closure together with one
   -- `Progress`. The caller invariant is the rest of the struct -- the wand of
   -- `ownRaftPhysC_tracker_prvals` -- and `ResetInv`.
-  icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv1, Htrkf, Htrk, HI⟩
+  icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv1, Htrkf, Htrk, -, HI⟩
+  -- (2026-12-01, T2 (A)) F2 asks nothing: `r.step` is not `stepLeader` at a leader
+  ihave HI : (∀ tvx pvsx', r.[raft, go!"trk"] ↦ tvx -∗
+      ownTrackerC c tvx ⟨(resetTo0 s term).votes, (resetTo0 s term).progress, pvsx'⟩ -∗
+      ⌜PrvalsOk { resetTo0 s term with prvals := pvsx' }⌝ -∗
+      ownRaftPhysCV (GF := GF) c V r id { resetTo0 s term with prvals := pvsx' }) $$ [HI]
+  · iintro %tvx %pvsx' H1 H2 %H3
+    iapply HI $$ %tvx %pvsx' H1 H2 %H3
+    iapply prAkW_vacuous
+    intro hl hf; exact Hrstep hl hf
   icases ownTrackerC_prvals_dom $$ Htrk with ⟨%Hpdom, Htrk⟩
   icases ownTrackerC_progress_map $$ Htrk with ⟨-, %Hprdom, Htrk⟩
   have Hdomcfg : domSet s.prvals = domSet s.progress := Hpdom

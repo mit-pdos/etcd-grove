@@ -118,34 +118,17 @@ private theorem ownRaftPhys_pr_at (r : Loc) (id : w64) (s : NState) (pvs : GMap 
          ownRaftPhysCV c c.voters r id { s with prvals := <[to := p']> pvs }) := by
   iintro Hphys %Hlk %Hv
   icases ownRaftPhysC_pr_upd c r id { s with prvals := pvs } to pr p $$ Hphys %Hlk %Hv
-    with ⟨%Hok, #Hak, %Hnw, Hp, Hback⟩
+    with ⟨%Hok, %cf, %Hak, %Hnw, Hp, Hback⟩
   isplitr
   · ipureintro; exact Hok
   isplitr
   · ipureintro; exact Hnw
-  by_cases Hg : s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ to ≠ id
-  · ihave #Hv' := Hak $$ %Hg
-    iunfold prAkV at Hv'
-    icases Hv' with ⟨%cf, #Hcf, %Hpk⟩
-    iexists cf
-    isplitr
-    · ipureintro; exact fun _ _ _ => Hpk
-    iframe Hp
-    iintro %p' Hp %Hl %Hok' %Hak'
-    iapply Hback $$ %p' Hp %Hl %Hok'
-    iintro !> %Hg'
-    iunfold prAkV
-    iexists cf
-    iframe Hcf
-    ipureintro; exact Hak' Hg'.1 Hg'.2.1 Hg'.2.2
-  · iexists 0
-    isplitr
-    · ipureintro; exact fun h1 h2 h3 => absurd ⟨h1, h2, h3⟩ Hg
-    iframe Hp
-    iintro %p' Hp %Hl %Hok' %Hak'
-    iapply Hback $$ %p' Hp %Hl %Hok'
-    iintro !> %Hg'
-    exact absurd Hg' Hg
+  iexists cf
+  isplitr
+  · ipureintro; exact Hak
+  iframe Hp
+  iintro %p' Hp %Hl %Hok' %Hak'
+  iapply Hback $$ %p' Hp %Hl %Hok' %Hak'
 
 set_option hygiene false in
 /-- The leader's progress bound of the value a `Progress` write leaves (2026-10-16, stage R8a,

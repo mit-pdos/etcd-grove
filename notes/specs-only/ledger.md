@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `raft.maybeSendSnapshot.spec` takes the peer's `Next` under a storage-backed floor (replaces option (B)'s commit premise); `switchToConfig`'s `"Hback"` and premise carry F2 as `prAkW` (#66 tier 2, T2 (A), phase 3)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__maybeSendSnapshot.lean`; `Spec/go_etcd_io/raft/v3/raft__switchToConfig.lean`.
+- **Defect.** Option (B)'s premise `Next ≤ committed + 1` is withdrawn with (B) (the entry below). Under (A), refined to
+  per-peer floors (`notes/kvraft-noatomic-packet.md`, "T2 resumed"), F2 lives in `ownRaftPhys`'s persistent `prAkW`
+  (each peer recorded or `PrAk` at a floor `c` with `storPast c`), no longer in the pure `PrvalsOk`.
+- **Evidence.** The packet's table: `BecomeSnapshot` keeps F2 only when `Next` is at most the raised floor;
+  `switchToConfig`'s `"Hback"` takes `PrvalsOk` of new values it cannot know.
+- **Change.** `maybeSendSnapshot`: the premise `(∀ p, prvals !! to = some p → Next ≤ committed + 1)` becomes the precondition
+  `∃ n, ⌜∀ p, prvals !! to = some p → Next ≤ cutFloor n s.logst⌝ ∗ storPast s.logst.storage n` (only caller
+  `maybeSendAppend`: `n = 0` below the base, `n = Next` on the storage's `ErrCompacted`). `switchToConfig`: 2b's pure premise
+  (F2 of `pvs`) becomes the precondition `prAkW { s with progress := prs, prvals := pvs }`; `"Hback"` takes `prAkW` of the new
+  state beside `PrvalsOk` (its caller, `applyConfChange`'s proof, gives it back from its own `prAkW` and `PrKept`). Raft-internal
+  callers only.
+- **Decision.** Under route (A) (zeldovich-coordinator, #66 7285622973), refined by zeldovich-proving-3 (t2) to fewer spec
+  changes than (A)'s `NGhost.cmp` (no post or frame changes); 2026-12-01.
 ## 2026-12-01: `raftLog.term`/`raftLog.snapshot` (and `entries`/`slice`): a read above a known compaction point, or the log's own (#66 tier 2, T2 (A), phase 2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__term.lean`, `raftLog__snapshot.lean` (and, with the refinement's (F-b)/(F-c),

@@ -1388,6 +1388,27 @@ theorem prAkW_insert (s : NState) (k : w64) (p' : Progress) :
     iapply prAkV_transfer s { s with prvals := <[k := p']> s.prvals } v v p p rfl
       (fun c H => H.congr rfl rfl rfl) $$ Hv
 
+/-- `prAkW` across a reconfiguration's new progress map (`PrKept`): a kept peer's fields are its old
+ones (the same floor), a new one (`initProgress`: `Next = max(lastIndex, 1)`) is within the log's last
+entry, of the leader's term (`LastTermOk`), at floor `0`. -/
+theorem prAkW_prKept (s : NState) (prs : GMap w64 Loc) (pvs : GMap w64 Progress)
+    (H : PrKept s.prvals pvs (logLast s.logst)) (Hnw : LogNoWrap s.logst)
+    (Hlast : s.role = .leader → LastTermOk s.logst s.term) :
+    prAkW (GF := GF) s ⊢ prAkW { s with progress := prs, prvals := pvs } := by
+  iintro #H0
+  unfold prAkW
+  iintro !> %v %p %Hg
+  obtain ⟨h1, h2, h3, h4⟩ := Hg
+  simp only at h1 h2 h3 h4
+  rcases H v p h3 with ⟨p0, Hp0, hm, hn, -, hst⟩ | ⟨-, hn, -, hst⟩
+  · iunfold prAkW at H0
+    ihave #Hv := H0 $$ %v %p0 %(⟨h1, h2, Hp0, h4⟩ : _ ∧ _ ∧ _ ∧ _)
+    iapply prAkV_transfer s { s with progress := prs, prvals := pvs } v v p0 p rfl
+      (fun c Hc => (Hc.fields hn hm hst).congr rfl rfl rfl) $$ Hv
+  · iapply prAkV_of_pure { s with progress := prs, prvals := pvs } v p
+    refine .inr ⟨TermFromL.of_last Hnw (Hlast h1) (by omega), fun hs => ?_, fun hs => ?_⟩ <;>
+      (rw [hst] at hs; cases hs)
+
 /-- `prAkW` with the log changed at a leader stepping as one (`TermsKept`: the terms kept or the
 leader's, the floor not lower), the storage unchanged. -/
 theorem prAkW_log (s : NState) (ls' : LogState)
@@ -2965,8 +2986,9 @@ theorem ownRaftPhysC_pr (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc)
   iapply Hback $$ Htrkf Htrk
 
 /-- The same, given back at new values, which the state then records -- for a write
-(`SentEntries`). -/
-theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc)
+(`SentEntries`). (2026-12-01, T2 (A)) F2 as `prAkV`, its floor not chosen: for a write that raises it
+(`maybeSendSnapshot`'s `BecomeSnapshot`); `ownRaftPhysC_pr_upd` fixes it. -/
+theorem ownRaftPhysC_pr_updV (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc)
     (p : Progress) :
     ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
       ⌜s.progress !! to = some pr⌝ -∗
@@ -3008,6 +3030,53 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
     ipureintro; exact ⟨h1, h2, by rw [← Hhl h1 h2]; exact h3⟩
   ihave #Hf2' := prAkW_insert s to p'' $$ Hf2 Hak''
   iapply Hback $$ Htrkf Htrk %(Hok.insert Hok') Hf2'
+
+/-- The same, given back at new values, which the state then records -- for a write
+(`SentEntries`). (2026-12-01, T2 (A)) F2 at the peer's floor `cf` (`prAkV`), kept for the new value. -/
+theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc)
+    (p : Progress) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜s.progress !! to = some pr⌝ -∗
+      ⌜s.prvals !! to = some p⌝ -∗
+      ⌜s.role = .leader → PrOkN s.gh.ns s.logst p⌝ ∗
+      ∃ cf : Int, ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p⌝ ∗
+      ⌜LogNoWrap s.logst⌝ ∗
+      ownProgress pr p ∗
+      (∀ p', ownProgress pr p' -∗ ⌜p'.learner = p.learner⌝ -∗
+         ⌜s.role = .leader → PrOkN s.gh.ns s.logst p'⌝ -∗
+         ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p'⌝ -∗
+         ownRaftPhysCV c V r id { s with prvals := <[to := p']> s.prvals }) := by
+  iintro Hphys %Hlk %Hv
+  icases ownRaftPhysC_pr_updV r id s to pr p $$ Hphys %Hlk %Hv with ⟨%Hok, #Hak, %Hnw, Hp, Hback⟩
+  isplitr
+  · ipureintro; exact Hok
+  by_cases Hg : s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ to ≠ id
+  · ihave #Hv' := Hak $$ %Hg
+    iunfold prAkV at Hv'
+    icases Hv' with ⟨%cf, #Hcf, %Hpk⟩
+    iexists cf
+    isplitr
+    · ipureintro; exact fun _ _ _ => Hpk
+    isplitr
+    · ipureintro; exact Hnw
+    iframe Hp
+    iintro %p' Hp %Hl %Hok' %Hak'
+    iapply Hback $$ %p' Hp %Hl %Hok'
+    iintro !> %Hg'
+    iunfold prAkV
+    iexists cf
+    iframe Hcf
+    ipureintro; exact Hak' Hg'.1 Hg'.2.1 Hg'.2.2
+  · iexists 0
+    isplitr
+    · ipureintro; exact fun h1 h2 h3 => absurd ⟨h1, h2, h3⟩ Hg
+    isplitr
+    · ipureintro; exact Hnw
+    iframe Hp
+    iintro %p' Hp %Hl %Hok' %Hak'
+    iapply Hback $$ %p' Hp %Hl %Hok'
+    iintro !> %Hg'
+    exact absurd Hg' Hg
 
 /-- The log, at the state `s` records, put back at any state. This is the accessor for
 a function that changes the log (`appendEntry`'s `append`, `loadState`'s `committed`,
