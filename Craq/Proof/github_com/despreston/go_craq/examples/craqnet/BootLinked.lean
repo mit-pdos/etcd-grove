@@ -3,15 +3,15 @@
 the boot; as dsv-epaxos's `BootLinked.lean`). A linking module: it composes the initializers'
 proofs.
 
-Every client and server command imports `craqnet` only, whose initializer runs, innermost first,
+Every machine runs `craqnet`'s initializer, which runs, innermost first,
 `transport`, `errors`, remote, primitive, then `transport/netrpc`'s (whose initializer runs
 net/rpc's, the first run of net/rpc and of net/http on the machine: Net's
 `net.rpc.wp_init_first_http`, given Net's proved `NewServer.spec_owned`, on a machine of at most
 `2 ^ 30` threads, `Threads30`), then go-craq's other packages, ... . The packages whose first run
 hands the machine owned resources are initialized here for the first time, from a table (`gOff S
 G`, `BootTable.lean`) in which they are not initialized yet: `boot_netrpc` and `boot_craqnet`
-return the machine's net/rpc boot resources (`rpcBootRes`), and so does every command's boot
-(`BootCmdsLinked.lean`).
+return the machine's net/rpc boot resources (`rpcBootRes`), and so does every machine's boot
+(`ProgsLinked.lean`).
 -/
 module
 
@@ -62,7 +62,7 @@ theorem ownInitializing_of_empty [GooseExts] [GooseSemantics] [GooseInterp]
   iempintro
 
 /-- The machine's thread bound, as net/http's first initialization needs it (a class, so that the
-commands' generated boots take it; the top-level proof gives it from `Robust`'s `2 ^ 30`). -/
+machines' boots take it; the top-level proof gives it from `Robust`'s `2 ^ 30`). -/
 class Threads30 [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
     [hG : HeapGS HasLC.hasLC GF] : Prop where
   le : threadBound GF ≤ 2 ^ 30
@@ -94,7 +94,7 @@ theorem boot_netrpc [HasExt reflectExt] :
   wp_apply (net.rpc.wp_init_first_http net.rpc.NewServer.wp_owned (gOff bootSR G) G
       (gOff_off _ _ _ (by decide)) (gOff_off _ _ _ (by decide)) (wf_net_rpc hk)
       (fun p h1 h2 => (gOff_ne _ _ _ (by simp [bootSR, h1, h2])).symm)) $$ [Hown]
-    as ⟨Hown, #Hrp, Hres, #Hht, Hmux, -⟩
+    as ⟨Hown, #Hrp, Hres, #Hht, Hmux, #Hsenv⟩
   · iframe Hown; ipureintro; exact Threads30.le
   try wp_auto
   wp_apply github_com.despreston.go_craq.transport.wp_initialize' _ (wf_github_com_despreston_go_craq_transport hk) $$ Hown as ⟨Hown, #Hc0⟩
@@ -107,7 +107,7 @@ theorem boot_netrpc [HasExt reflectExt] :
   icases Hres with ⟨Hcu, Hds⟩
   ihave HR : rpcBootRes $$ [Hmux Hcu Hds]
   · unfold rpcBootRes codecFresh defaultSrvFresh
-    iframe Hmu Hcu Hsrv He Hcon Hmux Hds
+    iframe Hmu Hcu Hsrv He Hcon Hmux Hds Hsenv
   iframe Hown HR
   try (isplitr; · ipureintro; exact isPanic_intoVal ())
   is_pkg_init_finish

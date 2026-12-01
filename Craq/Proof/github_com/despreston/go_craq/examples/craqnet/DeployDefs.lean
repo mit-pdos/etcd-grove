@@ -11,7 +11,8 @@ what the proofs say of it:
   configuration addresses `cfgAddrs` (the clients', then the chain machines', `configure`'s order),
   the serve addresses `serveAddrs`, and the sizes `nn`, `nc`;
 * **`WF`**, the deployment Go's `craqnet.WellFormed` accepts: 1 to 255 chain nodes, at least one
-  client, every address valid and distinct.
+  client, every address valid and distinct;
+* the class `DeployCfg` (a well-formed deployment), which the driver's proofs take.
 -/
 module
 
@@ -117,6 +118,12 @@ theorem Deployment.WF.cfg_nodup {d : Deployment} (h : d.WF) : d.cfgAddrs.Nodup :
   refine ⟨h1.2.1, h3.2.1, ?_⟩
   intro x hx y hy hxy
   exact h1.2.2 y (List.mem_append_left _ (List.mem_append_right _ hy)) x hx hxy.symm
+
+/-- **The deployment the proofs run in** (a class, vr's `VsrWire.Cfg`): a well-formed deployment;
+the top-level proof makes it from the statement's `d` once `WellFormed(d)` holds. -/
+class DeployCfg where
+  cfgD : Deployment
+  cfgWF : cfgD.WF
 
 theorem Deployment.serveAddrs_getD {d : Deployment} (c : Nat) (hc : c < d.nc) :
     d.serveAddrs[c]? = some (d.serveAddrs.getD c []) := by
