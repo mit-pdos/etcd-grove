@@ -82,7 +82,7 @@ attribute [irreducible] Sys.ty
   #(W64 255)
 
 @[reducible] noncomputable def MaxClients [GooseExts] [GoGlobalContext] : val :=
-  #(W64 4294967296)
+  #(W64 536870912)
 
 @[reducible] noncomputable def K [GooseExts] [GoGlobalContext] : val :=
   #(W64 8)
@@ -262,7 +262,7 @@ noncomputable def runServer [GooseExts] [GoGlobalContext] : GoString :=
     their configuration addresses, then the clients' serve addresses, then their configuration
     addresses.
 
-    go: deployment.go:47:21 -/
+    go: deployment.go:50:21 -/
 noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -371,7 +371,7 @@ noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
 /-- WellFormed says whether d is a deployment the system runs: 1 to MaxServers servers, 1 to
     MaxClients clients, every address (Addrs) valid (AddrOk) and distinct from the others.
 
-    go: deployment.go:69:6 -/
+    go: deployment.go:72:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -442,7 +442,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     1-223, the port 1-65535 outside Linux's ephemeral range. hraftnet's AddrOk's code (itself
     etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
 
-    go: deployment.go:88:6 -/
+    go: deployment.go:91:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -552,7 +552,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:118:6 -/
+    go: deployment.go:121:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -630,7 +630,7 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
     addresses 7631..7636 and configuration addresses 7641..7646), as the old ProxyAddrs(),
     NetAddrs(), ServerConfAddrs(), ClientAddrs() and ClientConfAddrs() had them.
 
-    go: deployment.go:137:6 -/
+    go: deployment.go:140:6 -/
 noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (App (Val (GoInstruction (GoZeroVal Deployment.ty))) (Val #())))

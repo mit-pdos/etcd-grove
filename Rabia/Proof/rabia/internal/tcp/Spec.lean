@@ -37,6 +37,8 @@ public import Rabia.Proof.rabia.internal.tcp.Base
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.tcp
@@ -51,7 +53,7 @@ structure ClNames where
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 /-- The open listener `li` (id `l`) at `a`, owned (`net.Listen`'s result). -/
 def ownListener (li : GoInterface) (l : w64) (a : GoString) : IProp GF :=
@@ -144,7 +146,7 @@ end defs
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.internal.tcp.Assumptions]
 
 /-- `ClientTcpInit(c, addr)`: client `c`'s endpoint, its channels set up (no request sent yet). -/
@@ -166,11 +168,11 @@ abbrev ClientTCP.Connect.spec : Prop :=
   {{ RET #(); True }}
 
 /-- `ProxyTcpInit(k, addr, toProxy)` of proxy `k`: it listens on its address (retrying until it
-succeeds); the client channel is `ClientsToProxy`; the receipts of its clients' requests. Its
-wait group counts two routines per client (`2 * nC`) in Go's `int32` counter, so `nC < 2 ^ 30`. -/
+succeeds); the client channel is `ClientsToProxy`; the receipts of its clients' requests. (Its
+wait group counts two routines per client, `2 * nC`, in Go's `int32` counter: `nC_lt_wg`.) -/
 abbrev ProxyTcpInit.spec : Prop :=
   ∀ (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (id : w32) (toProxy : GoChan),
-    id.toNat = k → k < cf.n → nC < 2 ^ 30 →
+    id.toNat = k → k < cf.n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ confRO cf ∗
       shared γ ∗ isChanBag γl.c2p toProxy (c2pP γ cf k γl) ∗
       [∗list] c ∈ List.range nC, [∗list] n ∈ List.range opBudget, pRcpt γl c n }}

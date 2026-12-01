@@ -24,6 +24,8 @@ public import Rabia.Proof.rabia.roles.server.layers.consensus.Pure
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -59,7 +61,7 @@ def ExLogPos (L : List MsgV) (t ρs : Nat) : Prop :=
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 
 /-- The executor's global ghost knowledge. -/
@@ -224,7 +226,7 @@ end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 
 /-- (Unfolds Ghost's `rabiaInvAt`, `KeysOk`.) A writer's key set is the recorded keys it writes. -/
@@ -285,7 +287,7 @@ end laws
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 

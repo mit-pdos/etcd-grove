@@ -21,6 +21,8 @@ public import Net.Spec.net.Conn__Close
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -32,7 +34,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 /-- The table with client `c'`'s entry replaced. -/
 theorem table_update (γ : Names) (cs : List Loc) (chs : List GoChan) (c' : Nat) (cl : Loc)
@@ -107,7 +109,7 @@ end lemmas
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [package_sem : rabia.internal.tcp.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
@@ -215,10 +217,10 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
             (0 ≤ sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32))) ∧
               sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32))) < sint.Z sl.len) := by
           intro sl h2 h3; rw [hi]; constructor <;> word
-        have hbc := hb cns (by rw [← Hcl.1, hl2]; rfl) Hcl.2
-        have hbs := hb scs (by rw [← Hsl'.1, hl1]; rfl) Hsl'.2
-        have hbr := hb rds (by rw [← Hrl.1, hl3]; rfl) Hrl.2
-        have hbw := hb wrs (by rw [← Hwl.1, hl4]; rfl) Hwl.2
+        have hbc := hb cns (by rw [← Hcl.1, hl2]) Hcl.2
+        have hbs := hb scs (by rw [← Hsl'.1, hl1]) Hsl'.2
+        have hbr := hb rds (by rw [← Hrl.1, hl3]) Hrl.2
+        have hbw := hb wrs (by rw [← Hwl.1, hl4]) Hwl.2
         list_elem cs c' as cl0
         simp only [hbc, _root_.and_self, ↓reduceIte]
         wp_apply wp_load_slice_index cns _ cs _ cl0 hbc.1 $$ [Hcns] with Hcns

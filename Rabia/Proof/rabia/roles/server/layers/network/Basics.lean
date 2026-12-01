@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.roles.server.layers.network.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.network
@@ -21,7 +23,7 @@ set_option linter.unusedSectionVars false
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 instance serLb_persistent (γs : GName) (l : List Bool) : Persistent (serLb (GF := GF) γs l) := by
   unfold serLb; infer_instance
@@ -114,7 +116,15 @@ theorem cfgIs_n_le (γ : Names) (cf : RCfg) :
   unfold cfgIs
   iintro ⟨-, %h⟩
   ipureintro
-  exact Nat.le_of_eq h.2
+  exact h.n_le_maxS
+
+/-- A recorded configuration has at most 255 servers. -/
+theorem cfgIs_n_le255 (γ : Names) (cf : RCfg) :
+    cfgIs (GF := GF) γ.rab cf ⊢ ⌜cf.n ≤ 255⌝ := by
+  unfold cfgIs
+  iintro ⟨-, %h⟩
+  ipureintro
+  exact h.n_bounds.2
 
 /-- The serializer appends `m` to `B_k` (the invariant's half joins its own). -/
 theorem bcast_append (γ : Names) (cf : RCfg) (k : Nat) (B : List MsgV) (m : MsgV) (hk : k < cf.n)
@@ -382,7 +392,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 section ghost2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 /-- The serializer's step on the `R`-th forward `m` (log `bl ++ [b]`): `B_k ++ [m]` keeps its
 rounds in order, its client requests' permits, its other messages a prefix of `E_k`. -/
@@ -573,7 +583,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 section ghost3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 /-- An object with registered requests is small (unfolds `Proto.lean`'s `objOk` and `Ghost.lean`'s
 `regFacts`: a missing law). The batch's bound (`≤ 10`, `ProxyBatchSize`) is not in `objOk` since

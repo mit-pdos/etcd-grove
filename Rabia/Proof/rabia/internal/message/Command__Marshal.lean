@@ -12,6 +12,8 @@ public import Rabia.Proof.rabia.internal.message.MsgWire
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 theorem encScalar_length (t : w8) (n : Nat) :

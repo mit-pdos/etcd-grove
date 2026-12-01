@@ -11,12 +11,14 @@ and of clients `nC`, server `k`'s proxy, network and configuration addresses (`p
 clients' serve addresses, which are remote's) and the addresses the start takes (`startAddrs`).
 From `WF.nodup` each address has one role (`count_le`: its counts in the five lists sum to at most
 one), hence the lists' distinctness and disjointness; from `WF`'s bounds, `maxS ≤ 255` and
-`nC ≤ 2 ^ 32` (Rabia's client ids are `uint32`s). The top-level proof makes the instance from a
-well-formed deployment.
+`nC ≤ 2 ^ 29` (Go's `MaxClients`: each proxy's `uint32` batch numbers, up to 8 batches per client). The top-level proof makes the instance from a
+well-formed deployment, and gives the configuration's number of servers (`model.RabiaNs`,
+`RCfg.Ok`'s `n`: `toRabiaNs`, `ns := maxS`).
 -/
 module
 
 public import Rabia.Proof.rabia.examples.rabianet.DeployDefs
+public import Rabia.Proof.rabia.Core.Model
 
 @[expose] public section
 
@@ -70,7 +72,18 @@ abbrev startAddrs : List GoString := protoAddrs ++ RbCfg.cfgD.serveAddrs
 theorem maxS_pos : 1 ≤ maxS := RbCfg.cfgWF.ns_pos
 theorem maxS_le : maxS ≤ 255 := RbCfg.cfgWF.ns_le
 theorem nC_pos : 1 ≤ nC := RbCfg.cfgWF.nc_pos
-theorem nC_le : nC ≤ 2 ^ 32 := RbCfg.cfgWF.nc_le
+theorem nC_le29 : nC ≤ 2 ^ 29 := RbCfg.cfgWF.nc_le
+theorem nC_le : nC ≤ 2 ^ 32 := by have := nC_le29; omega
+
+/-- The proxy's wait group (two routines per client) fits Go's `int32` counter. -/
+theorem nC_lt_wg : nC < 2 ^ 30 := by have := nC_le29; omega
+
+/-- The protocol's number of servers (`RCfg.Ok`'s `n`) is the deployment's. -/
+instance RbCfg.toRabiaNs : model.RabiaNs := ⟨maxS, maxS_pos, maxS_le⟩
+
+/-- A configuration's servers are the deployment's. -/
+theorem _root_.Perennial.rabia.model.RCfg.Ok.n_le_maxS {c : model.RCfg} (h : c.Ok) : c.n ≤ maxS :=
+  Nat.le_of_eq h.n_eq
 
 theorem lt_w32_of_lt_nC {c : Nat} (h : c < nC) : c < 2 ^ 32 := Nat.lt_of_lt_of_le h nC_le
 theorem lt_w32_of_lt_maxS {k : Nat} (h : k < maxS) : k < 2 ^ 32 := by

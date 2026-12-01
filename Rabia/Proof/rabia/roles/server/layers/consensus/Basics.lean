@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.roles.server.layers.consensus.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -21,7 +23,7 @@ set_option linter.unusedSectionVars false
 
 section timeless
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 
 theorem prefixFacts_timeless (γ : RabiaNames) :
@@ -126,7 +128,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 section acc
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 variable [package_sem : rabia.internal.ledger.Assumptions]
 

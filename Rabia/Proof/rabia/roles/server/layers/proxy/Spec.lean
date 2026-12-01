@@ -27,6 +27,8 @@ public import Rabia.Proof.github_com.rs.zerolog.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.proxy
@@ -36,7 +38,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 /-- What server `k`'s proxy needs at its start (`ServerInit` gives it). -/
 def proxyBootRes (γ : Names) (k : Nat) (γl : SrvNames) : IProp GF :=
@@ -109,13 +111,13 @@ end defs
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
 /-- `ProxyInit(k, done, wg, proxyAddr k, ClientsToProxy, ProxyToNet, NetToProxy, ledger)`. -/
 abbrev ProxyInit.spec : Prop :=
   ∀ (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (id : w32) (wg : Loc)
-    (ledger : GoSlice), id.toNat = k → k < cf.n → nC < 2 ^ 30 →
+    (ledger : GoSlice), id.toNat = k → k < cf.n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server.layers.proxy ∗ confRO cf ∗
       srvChans γ cf k γl ch ∗ ledgerRO γl ledger ∗ slotsInv γ cf k γl γc ∗ shared γ ∗
       proxyBootRes γ k γl }}

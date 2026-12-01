@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.internal.config.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.config
@@ -18,7 +20,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.config.Assumptions]
 
 theorem Config.CalcConstants.wp_proof : Config.CalcConstants.spec (GF := GF) := by

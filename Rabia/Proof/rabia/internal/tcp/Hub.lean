@@ -13,6 +13,8 @@ public import Rabia.Proof.rabia.internal.tcp.ProtoLemmas
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -24,7 +26,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section protos
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 theorem proxyQ_hub (γ : Names) (k : Nat) (cid : Nat) (W : List w8) (hW : W ≠ []) :
     proxyQ (GF := GF) γ k cid W ⊢ ∃ (c : Nat) (rs : List CmdV),

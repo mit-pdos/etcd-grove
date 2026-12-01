@@ -165,10 +165,21 @@ def execCmd (s : KStore) (cmd : GoString) : KStore × GoString :=
 
 /-! ## The deployment's configuration (stage 2)
 
-The client node's `New` chooses it (`kit.go`'s `choose`, any value of `math/rand.Intn`) and sends
-it to the server nodes (`Conf.encode`, five bytes). `RCfg` mirrors the adapter's `Conf`: `N`, `F`
-and the positions of the proxies' batch size, batch timeout and the phase arrays' length in their
-lists (`batchSize`, `batchMs`, `blocks`). -/
+The orchestrator chooses it (`rabianet.go`'s `choose(ns)`, any value of `math/rand.Intn`) and sends
+it to every machine (`Conf.encode`, five bytes), which accepts it only if `decode(b, ns)` does.
+`RCfg` mirrors the driver's `Conf`: `N`, `F` and the positions of the proxies' batch size, batch
+timeout and the phase arrays' length in their lists (`batchSize`, `batchMs`, `blocks`). -/
+
+/-- **The number of servers** of the deployment (`ns`, Go's `len(d.Servers)`: every server machine
+runs Rabia, so a configuration's `N` is `ns`), 1 to 255 (`rabianet.WellFormed`'s `MaxServers`: the
+configuration carries `N` in one byte). A class, as swiftpaxos's `SwCounts`: the configuration's
+validity (`RCfg.Ok`, below) is part of the protocol's ghost state (`cfgIs`, `Valid`), so every
+predicate built on it would otherwise take `ns` as an extra argument; the deployment's proof
+provides the instance (`ns := d.servers.length`, from a well-formed `d`). -/
+class RabiaNs where
+  ns : Nat
+  ns_pos : 1 ≤ ns
+  ns_le : ns ≤ 255
 
 /-- The adapter's `Conf`. -/
 structure RCfg where
@@ -179,12 +190,14 @@ structure RCfg where
   blocks : Nat
 deriving DecidableEq, Inhabited
 
-/-- A configuration `choose` can pick (and `decode` accepts). -/
-def RCfg.Ok (c : RCfg) : Prop :=
-  ((c.n = 3 ∧ c.f = 1) ∨ (c.n = 5 ∧ c.f = 1) ∨ (c.n = 5 ∧ c.f = 2)) ∧
+/-- A configuration `choose(ns)` can pick (and `decode(b, ns)` accepts): `N` is the number of
+servers, and `F` any number with `2F < N` (Rabia's `NFaulty < NServers/2`; `F = 0` included, the
+only choice for one or two servers). -/
+def RCfg.Ok [RabiaNs] (c : RCfg) : Prop :=
+  (c.n = RabiaNs.ns ∧ 2 * c.f < c.n) ∧
   c.batch < 4 ∧ c.bms < 5 ∧ c.blocks < 4
 
-instance (c : RCfg) : Decidable c.Ok := by unfold RCfg.Ok; infer_instance
+instance [RabiaNs] (c : RCfg) : Decidable c.Ok := by unfold RCfg.Ok; infer_instance
 
 /-- The proxies' batch size (`batchSize(Batch)`): 1, 2, 3 or 10 client requests. -/
 def RCfg.batchSize (c : RCfg) : Nat := [1, 2, 3, 10].getD c.batch 0
@@ -207,38 +220,59 @@ def RCfg.enc (c : RCfg) : List w8 :=
   [BitVec.ofNat 8 c.n, BitVec.ofNat 8 c.f, BitVec.ofNat 8 c.batch, BitVec.ofNat 8 c.bms,
    BitVec.ofNat 8 c.blocks]
 
-/-- `decode`: the configuration five bytes encode, if `choose` can pick it. -/
-def RCfg.dec (b : List w8) : Option RCfg :=
+/-- `decode(b, ns)`: the configuration five bytes encode, if `choose(ns)` can pick it. -/
+def RCfg.dec (ns : Nat) (b : List w8) : Option RCfg :=
   match b with
   | [n, f, ba, bm, bl] =>
     let c : RCfg := ⟨n.toNat, f.toNat, ba.toNat, bm.toNat, bl.toNat⟩
-    if (c.n = 3 ∨ c.n = 5) ∧ 1 ≤ c.f ∧ 2 * c.f < c.n ∧ c.batch < 4 ∧ c.bms < 5 ∧ c.blocks < 4
+    if c.n = ns ∧ 2 * c.f < c.n ∧ c.batch < 4 ∧ c.bms < 5 ∧ c.blocks < 4
     then some c else none
   | _ => none
 
-theorem RCfg.dec_enc (c : RCfg) (h : c.Ok) : RCfg.dec c.enc = some c := by
+theorem RCfg.dec_enc [RabiaNs] (c : RCfg) (h : c.Ok) : RCfg.dec RabiaNs.ns c.enc = some c := by
   obtain ⟨c1, c2, c3, c4, c5⟩ := c
   simp only [RCfg.Ok] at h
-  obtain ⟨hnf, hb, hm, hl⟩ := h
+  obtain ⟨⟨hn, hf⟩, hb, hm, hl⟩ := h
+  have := RabiaNs.ns_le
+  have e1 : c1 % 2 ^ 8 = c1 := Nat.mod_eq_of_lt (by omega)
+  have e2 : c2 % 2 ^ 8 = c2 := Nat.mod_eq_of_lt (by omega)
   have e3 : c3 % 2 ^ 8 = c3 := Nat.mod_eq_of_lt (by omega)
   have e4 : c4 % 2 ^ 8 = c4 := Nat.mod_eq_of_lt (by omega)
   have e5 : c5 % 2 ^ 8 = c5 := Nat.mod_eq_of_lt (by omega)
-  rcases hnf with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> subst h1 h2 <;>
-    simp [RCfg.dec, RCfg.enc, e3, e4, e5, hb, hm, hl]
+  simp [RCfg.dec, RCfg.enc, e1, e2, e3, e4, e5, hb, hm, hl, hf, hn.symm]
+
+/-- What `decode(b, RabiaNs.ns)` accepts is a configuration `choose` can pick. -/
+theorem RCfg.dec_ok [RabiaNs] {b : List w8} {c : RCfg} (h : RCfg.dec RabiaNs.ns b = some c) :
+    c.Ok := by
+  unfold RCfg.dec at h
+  split at h
+  · dsimp only at h
+    split at h
+    · rename_i hc; cases h; exact ⟨⟨hc.1, hc.2.1⟩, hc.2.2⟩
+    · cases h
+  · cases h
 
 theorem RCfg.batchSize_le10 (c : RCfg) : c.batchSize ≤ 10 := by
   unfold RCfg.batchSize
   match c.batch with
   | 0 => decide | 1 => decide | 2 => decide | 3 => decide | _ + 4 => simp
 
-theorem RCfg.Ok.batchSize_le {c : RCfg} (h : c.Ok) : 1 ≤ c.batchSize ∧ c.batchSize ≤ 10 := by
+theorem RCfg.Ok.batchSize_le [RabiaNs] {c : RCfg} (h : c.Ok) : 1 ≤ c.batchSize ∧ c.batchSize ≤ 10 := by
   obtain ⟨-, hb, -, -⟩ := h
   unfold RCfg.batchSize
   have : c.batch = 0 ∨ c.batch = 1 ∨ c.batch = 2 ∨ c.batch = 3 := by omega
   rcases this with h | h | h | h <;> simp [h]
 
-/-- What the protocol's safety needs of the numbers: `n ≥ 2f + 1`, `f ≥ 1`. -/
-theorem RCfg.Ok.nf {c : RCfg} (h : c.Ok) : 1 ≤ c.f ∧ 2 * c.f + 1 ≤ c.n := by
+/-- What the protocol's safety needs of the numbers: `n ≥ 2f + 1` (any `f`, `0` included). -/
+theorem RCfg.Ok.nf [RabiaNs] {c : RCfg} (h : c.Ok) : 2 * c.f + 1 ≤ c.n := by
   unfold RCfg.Ok at h; omega
+
+/-- The number of servers: 1 to 255. -/
+theorem RCfg.Ok.n_bounds [RabiaNs] {c : RCfg} (h : c.Ok) : 1 ≤ c.n ∧ c.n ≤ 255 := by
+  have := RabiaNs.ns_pos; have := RabiaNs.ns_le
+  unfold RCfg.Ok at h; omega
+
+/-- The configuration's `N` is the number of servers. -/
+theorem RCfg.Ok.n_eq [RabiaNs] {c : RCfg} (h : c.Ok) : c.n = RabiaNs.ns := h.1.1
 
 end Perennial.rabia.model

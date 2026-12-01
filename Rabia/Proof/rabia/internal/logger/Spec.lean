@@ -15,6 +15,8 @@ public import Rabia.Proof.github_com.rs.zerolog.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.logger
@@ -24,7 +26,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode rabia.internal.config
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.logger.Assumptions]
 
 /-- `InitLogger(component, svrId, subId, loggerType)`: a logger made by `zerolog.New(nil)`

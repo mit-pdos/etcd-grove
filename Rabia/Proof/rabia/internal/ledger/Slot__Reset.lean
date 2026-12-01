@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.internal.ledger.Slot__wakeWaiters
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger
@@ -20,7 +22,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.ledger.Assumptions]
 
 /-- `Reset` at a configuration `choose` can pick (phase arrays of 2..10 entries). -/

@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.internal.message.ConsensusObj__Marshal
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 /-- The object field's segment of `encMsg`. -/

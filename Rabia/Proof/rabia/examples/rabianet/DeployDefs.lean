@@ -9,7 +9,7 @@ and what the proofs say of it:
   `netAddrs(d)`, `Conf.Peers`) and configuration addresses `cfgAddrs`, the clients' serve addresses
   `serveAddrs` (Go's `serveAddrs(d)`) and configuration addresses `cliCfgAddrs`, every address `addrs`
   (Go's `Deployment.Addrs()`: those five lists in that order), and the sizes `ns`, `nc`;
-* **`WF`**, the deployment Go's `rabianet.WellFormed` accepts: 1 to 255 servers, 1 to `2 ^ 32`
+* **`WF`**, the deployment Go's `rabianet.WellFormed` accepts: 1 to 255 servers, 1 to `2 ^ 29`
   clients, every address valid and distinct.
 -/
 module
@@ -54,7 +54,7 @@ abbrev Deployment.nc (d : Deployment) : Nat := d.clients.length
 abbrev maxServers : Nat := 255
 
 /-- The most clients (Go's `MaxClients`). -/
-abbrev maxClients : Nat := 2 ^ 32
+abbrev maxClients : Nat := 2 ^ 29
 
 /-- **A well-formed deployment** (Go's `rabianet.WellFormed`). -/
 structure Deployment.WF (d : Deployment) : Prop where

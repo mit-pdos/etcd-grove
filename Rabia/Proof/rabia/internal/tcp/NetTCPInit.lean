@@ -14,6 +14,8 @@ public import Net.Proof.net.AtAddr
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -25,7 +27,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.internal.tcp.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
 
@@ -37,8 +39,7 @@ theorem NetTCPInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)) 
   ihave #Hconf0 := Hconf
   unfold confRO
   icases Hconf with ⟨%hok, %ps, #Hconf, #Hps⟩
-  have hn : cf.n ≤ maxS := Nat.le_of_eq hok.2
-  have hn255 := maxS_le
+  have hn : cf.n ≤ maxS := hok.n_le_maxS
   have hkm : k < maxS := by omega
   ihave #Hproto := shared_netProto γ k hkm $$ Hsh
   ihave %Haok := addrTok_ok (netAddr k) $$ [Hproto]
@@ -77,7 +78,7 @@ theorem NetTCPInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)) 
     wp_auto
     wp_apply (chan.wp_make1 (V := Unit)) as %done %γd ⟨#Hdone, -, Hdo⟩
     imod start_bag (doneP (GF := GF)) .Idle done γd (by simp) $$ Hdone Hdo with #Hdb
-    imod wg_alloc «$v1_ptr» (2 * cf.n) (by unfold wgMax; omega) $$ «$v1» with Hwg
+    imod wg_alloc «$v1_ptr» (2 * cf.n) (by have := maxS_le; unfold wgMax; omega) $$ «$v1» with Hwg
     wp_apply (chan.wp_make2 (V := Msg) (W64 500000)) as %rc %γrc ⟨#Hrc, -, Hrco⟩
     · ipureintro; decide
     imod start_ord rc cf.n (recvP (GF := GF) γ cf k γl) γrc $$ Hrc [Hrco] with ⟨%γr, %Hγr, #Hord, Hcons, Hprods⟩

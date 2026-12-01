@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.roles.server.layers.network.Basics
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.network
@@ -22,7 +24,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.layers.network.Assumptions]
 
 set_option goose.wp.extras true
@@ -31,7 +33,7 @@ set_option maxHeartbeats 4000000 in
 theorem Network.MsgRouter.wp_proof (hM : Msg.Marshal.spec (GF := GF)) :
     Network.MsgRouter.spec (GF := GF) := fun γ cf k γl ch n => by
   wp_start as ⟨#Hconf, #Hsh, #Hcfg, Hres⟩
-  ihave %hnS := cfgIs_n_le γ cf $$ Hcfg
+  ihave %hnS := cfgIs_n_le255 γ cf $$ Hcfg
   unfold networkRouterRes
   icases Hres with ⟨%nv, %γr, %γts, %γsl, %γs, %Hf, #Hn, #Hch, #Hrecv, #Hsend, #Hts, Hloop⟩
   wp_apply wp_with_defer as %defer Hdefer
@@ -128,12 +130,12 @@ theorem Network.MsgRouter.wp_proof (hM : Msg.Marshal.spec (GF := GF)) :
     ihave %Hchslen := ownSlice_len _ _ _ $$ Hchs
     icases replyOk_phase γ cf j m $$ Hok with ⟨Hok, %Hph⟩
     have hjZ : sint.Z (W64 (uint.Z v.Phase')) = (j : Int) := by
-      rw [Hf.2.1, ← Hph]; have : j < 5 := by have := maxS_le; omega
+      rw [Hf.2.1, ← Hph]; have : j < 256 := by omega
       word
     have Hid : 0 ≤ sint.Z (W64 (uint.Z v.Phase')) ∧ sint.Z (W64 (uint.Z v.Phase')) < sint.Z ssl.len := by
       have hlen : sint.Z ssl.len = (cf.n : Int) := by
         have h1 := Hchslen.1; rw [Hlens.1] at h1; have h2 := Hchslen.2
-        have := maxS_le; word
+        word
       rw [hjZ, hlen]; omega
     simp only [Hid, _root_.and_self, ↓reduceIte]
     obtain ⟨cj, Hcj⟩ : ∃ cj, chs[j]? = some cj := ⟨_, List.getElem?_eq_getElem (by omega)⟩

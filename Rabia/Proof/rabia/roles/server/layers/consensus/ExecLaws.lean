@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.roles.server.layers.consensus.ExecDefs
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -21,7 +23,7 @@ set_option linter.unusedSectionVars false
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 
 theorem fact_mine_proof (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (W : Writer)

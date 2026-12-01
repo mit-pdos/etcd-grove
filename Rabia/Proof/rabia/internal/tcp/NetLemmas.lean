@@ -14,6 +14,8 @@ public import Rabia.Proof.rabia.internal.tcp.Frames
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -31,7 +33,7 @@ theorem bcastPart_prefix {a b : List MsgV} (h : a <+: b) : bcastPart a <+: bcast
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 /-- Two handshakes' streams, one a prefix of the other, are the same server's. -/
 theorem hs_prefix' {c c' : Nat} (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32) {Y F : List w8}

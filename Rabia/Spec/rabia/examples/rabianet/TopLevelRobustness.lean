@@ -5,10 +5,12 @@ fork of Rabia and our driver, `examples/dsverify/rabia`), **over every deploymen
 (`rabia_dist.Deployment`, Go's `rabianet.Deployment`: each server machine's proxy, network and
 configuration addresses, each client machine's serve and configuration addresses), passed to every
 machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
-`rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 32` clients, every address valid and distinct from
+`rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 29` clients, every address valid and distinct from
 the others) and returns at once if the check fails, so the statement takes no premise on `d`: on a
 malformed deployment every machine stops after its check. The bounds are the code's: the configuration
-carries its number of servers in one byte; Rabia's client ids are `uint32`s. The machines
+carries its number of servers in one byte; each proxy numbers its batches with a `uint32` (`ProSeq`),
+and with up to 8 operations per client a proxy may make up to 8 batches per client; each proxy's
+`WaitGroup` counts two routines per client in Go's `int32` counter. The machines
 (`rabia_dist.machines d σ`, from the local states `σ k`), none of which crashes:
 
 * the orchestrator (`σ 0`, `rabianet.Orch(d)`): chooses a configuration (the number of servers `N`, all
@@ -101,7 +103,7 @@ structure ClientAddrs where
 
 /-- Go's `rabianet.Deployment`: the server machines (`servers[i]` runs Rabia server `i`) and the client
 machines (`clients[c]` is client `c`'s, Rabia client id `c`). Which deployments the programs run is
-Go's `rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 32` clients, every address valid
+Go's `rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 29` clients, every address valid
 (`Net.addrOk`) and distinct from the others; on any other deployment every machine's program returns
 at once. -/
 structure Deployment where

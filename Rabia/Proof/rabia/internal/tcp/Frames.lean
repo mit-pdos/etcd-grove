@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.internal.tcp.Enc
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 theorem frames_cons (a : List w8) (A : List (List w8)) : frames (a :: A) = frame a ++ frames A := by

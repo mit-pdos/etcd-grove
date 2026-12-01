@@ -13,6 +13,8 @@ public import Perennial.Proof.sync
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -25,7 +27,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
@@ -137,8 +139,7 @@ theorem hLoop_next (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames) (c 
   iframe
 
 /-- Server `X`'s broadcast log's invariant, from the shared state. -/
-theorem mh_cf_n_le {cf : RCfg} (hc : cf.Ok) : cf.n ≤ maxS := by
-  unfold RCfg.Ok at hc; have := maxS_le; omega
+theorem mh_cf_n_le {cf : RCfg} (hc : cf.Ok) : cf.n ≤ maxS := hc.n_le_maxS
 
 theorem shared_bcast (γ : Names) (X : Nat) (hX : X < maxS) :
     shared (GF := GF) γ ⊢ inv (bcastN X) (bcastInv γ X) := by
@@ -590,7 +591,7 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
     Consensus.MsgHandler.spec (GF := GF) := fun γ cf k γl γc ch c => by
   wp_start as ⟨#Hconf, #Hsh, #Hcfg, Hres⟩
   ihave %hcok : ⌜cf.Ok⌝ $$ [Hcfg]
-  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h.1
+  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h
   iapply fupd_wp
   imod hLoop_init γ k γl γc ch c $$ Hres with ⟨#Hro, HI⟩
   imodintro
@@ -730,8 +731,8 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
         iframe
         ipureintro; exact ht.total (Or.inl rfl)
       wp_if_destruct
-      · have hcq : 0 < cf.q ∧ cf.q ≤ cf.n ∧ cf.n ≤ 5 := by
-          have := hcok; unfold RCfg.Ok at this; unfold RCfg.q; omega
+      · have hcq : 0 < cf.q ∧ cf.q ≤ cf.n ∧ cf.n ≤ 255 := by
+          have := hcok.n_bounds; have := hcok; unfold RCfg.Ok at this; unfold RCfg.q; omega
         have h2 : (tally ents 0).length = cf.q := by
           have := (hinfo.2 0).1; omega
         have hwf0 : ∀ e ∈ ents, msgRound e.2.2.2 = some (v.Value'.toNat, e.1) :=

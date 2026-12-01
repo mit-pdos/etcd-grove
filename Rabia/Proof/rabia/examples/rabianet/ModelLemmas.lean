@@ -8,6 +8,8 @@ public import Rabia.Proof.rabia.examples.rabianet.KitModel
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 
@@ -162,7 +164,7 @@ end dec
 
 section masks
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 theorem pendN_rabia : (↑pendN : CoPset) ⊆ ⊤ \ rabiaE := by
   intro p hp
@@ -190,7 +192,7 @@ end masks
 
 section pend
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [bvi : go.BasicIntoValInj] [package_sem : rabia.examples.rabianet.Assumptions]
 
 /-- Distinct outputs have distinct bytes. -/

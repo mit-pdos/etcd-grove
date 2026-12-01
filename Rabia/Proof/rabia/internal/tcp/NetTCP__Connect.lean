@@ -22,6 +22,8 @@ public import Net.Spec.net.Conn__Close
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -33,7 +35,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.internal.tcp.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
@@ -129,7 +131,7 @@ theorem wp_NetTCP_dialing (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k :
   wp_if_destruct
   · obtain ⟨hi0, hi3, hγs, hcl, hsl, hwl⟩ := Hi
     have hjn : sint.nat i < cf.n := by word
-    have hjm : sint.nat i < maxS := by have := maxS_le; omega
+    have hjm : sint.nat i < maxS := by have := RCfg.n_le_maxS cf Hok; omega
     have hix : (sint.Z i).toNat = sint.nat i := rfl
     have hbp : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z ps.len := by rw [hps]; constructor <;> word
     simp only [hbp, _root_.and_self, ↓reduceIte]
@@ -366,7 +368,7 @@ theorem wp_NetTCP_accepting (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
   ihave %Hok := cfgIs_ok γ.rab cf $$ Hcf
   have hn5 : cf.n ≤ 255 := Nat.le_trans (RCfg.n_le_maxS cf Hok) maxS_le
   have hNZ : sint.Z (W64 (cf.n : Int)) = cf.n := by word
-  ihave #Hproto := shared_netProto γ k (by have := maxS_le; omega) $$ Hsh
+  ihave #Hproto := shared_netProto γ k (by have := RCfg.n_le_maxS cf Hok; omega) $$ Hsh
   ihave #Hconf' := Hconf
   iunfold confRO at Hconf'
   icases Hconf' with ⟨-, %ps, #Hc, -⟩

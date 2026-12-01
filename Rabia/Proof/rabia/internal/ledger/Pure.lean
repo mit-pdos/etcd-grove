@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.internal.ledger.Sorting
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger

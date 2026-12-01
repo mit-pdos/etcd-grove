@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.internal.tcp.Defs
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -19,7 +21,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia sync
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [sync.Assumptions]
 
 /-- `d` routines' rights to call `Done`. -/
@@ -156,7 +158,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode sync sync.join
 
 section join2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [sync.Assumptions]
 
 /-- The join idiom's `Add(2)` from a fresh adder: two `Done` permissions with `P1`, `P2`. -/

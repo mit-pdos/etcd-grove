@@ -35,10 +35,13 @@ const (
 	// MaxServers: the configuration carries its number of servers N (len(Servers)) in one byte
 	// (Conf.encode).
 	MaxServers uint64 = 255
-	// MaxClients: Rabia's client ids are uint32s (message.Command's CliId, tcp.ClientTcpInit's
-	// Id; client c's is uint32(c)), and a proxy keys its client table by them (tcp.ProxyTCP's
-	// Conns): beyond 2^32 clients, two clients would share an id.
-	MaxClients uint64 = 1 << 32
+	// MaxClients: each proxy numbers the batches it proposes with a uint32 (ConsensusObj's
+	// ProSeq), and a batch holds at least one request: with up to K = 8 operations per client,
+	// a proxy (of one server, N = 1) makes up to 8 * len(Clients) batches, which must stay within
+	// 2^32 (two batches with one ProSeq would be taken for one). This is also below the proxy's
+	// WaitGroup bound (tcp.ProxyTCP's Wg: two routines per client, in Go's int32 counter: 2^30
+	// clients overflow it) and Rabia's uint32 client ids (message.Command's CliId: 2^32).
+	MaxClients uint64 = 1 << 29
 )
 
 // Addrs is every address of d: the servers' proxy addresses, then their network addresses, then

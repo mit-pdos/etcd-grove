@@ -12,6 +12,8 @@ import all Init.Data.List.Sort.Basic
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger

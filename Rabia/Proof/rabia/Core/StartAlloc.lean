@@ -11,6 +11,8 @@ public import Rabia.Proof.rabia.Core.PkgState
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia
@@ -18,7 +20,7 @@ namespace Perennial.rabia
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model
 
 section ghostmaps
-variable {GF : BundledGFunctors} [AllG GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [AllG GF]
 variable {K V : Type} [DecidableEq K] [Pos.Countable K] [Pos.Countable V]
 
 /-- A ghost map with the keys `ks`, each at `v`: its authority, one half of each element in a
@@ -104,7 +106,7 @@ end ghostmaps
 
 section rabia
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -121,9 +123,13 @@ def allWriters : List Writer :=
 theorem allWriters_nodup : allWriters.Nodup := by
   unfold allWriters
   rw [List.nodup_append, List.nodup_append]
-  refine ⟨List.nodup_range.map (fun _ _ h => Writer.cli.inj h),
-    ⟨List.nodup_range.map (fun _ _ h => Writer.srv.inj h), by simp, by simp⟩, ?_⟩
-  simp
+  refine ⟨List.Pairwise.map Writer.cli (fun _ _ h e => h (Writer.cli.inj e)) List.nodup_range,
+    ⟨List.Pairwise.map Writer.srv (fun _ _ h e => h (Writer.srv.inj e)) List.nodup_range, by simp,
+      by simp⟩, ?_⟩
+  intro a ha b hb
+  simp only [List.mem_map, List.mem_append, List.mem_singleton] at ha hb
+  obtain ⟨_, _, rfl⟩ := ha
+  rcases hb with ⟨_, _, rfl⟩ | rfl <;> simp
 
 /-- The facts' invariant at the empty record, with the key-value state's other half and each
 writer's (empty) key set. -/

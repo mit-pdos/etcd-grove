@@ -19,6 +19,8 @@ public import Rabia.Proof.rabia.internal.message.Varint
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.internal.message
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model
 

@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.internal.ledger.Slot__recvBCMsgsT
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger
@@ -20,10 +22,10 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.ledger.Assumptions]
 
-/-- `HasEnoughMsg` at a configuration `choose` can pick (`NMinusF` at most 4). -/
+/-- `HasEnoughMsg` at a configuration `choose` can pick (`NMinusF` at most 255). -/
 theorem Slot.HasEnoughMsg.wp_proof_ok (cf : RCfg) (hc : cf.Ok) (s : Loc) (γ : GName) (q : GoChan)
     (phase round : w32) (hr : round = 1 ∨ round = 2) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.ledger -∗ isSlot s γ q -∗

@@ -11,6 +11,8 @@ public import Rabia.Proof.rabia.roles.server.layers.proxy.naiveExecuteCmd
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.proxy
@@ -23,7 +25,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
 /-- The facts the replies to the requests `rs` (commands `bc`) of object `id`, decided at slot
@@ -180,7 +182,7 @@ theorem Proxy.wp_singleExecuteAndReply
         rw [ite_eq_left (by rw [hiZ, hseqZ]; omega)]
         wp_apply wp_load_slice_index _ _ _ _ (BitVec.ofNat 32 r.2) (by rw [hiZ]; omega) $$ [$Hseqs] as -
         · ipureintro; rw [hiZ]; simp [hr]
-        have hcn : (BitVec.ofNat 32 r.1).toNat = r.1 := by simp [nC] at hrc ⊢; omega
+        have hcn : (BitVec.ofNat 32 r.1).toNat = r.1 := by have := nC_le; simp; omega
         have hnn : (BitVec.ofNat 32 r.2).toNat = r.2 := by simp; omega
         wp_apply wp_bag_send γch ch _ (repP γ (BitVec.ofNat 32 r.1).toNat) $$ [$Hbag]
         · unfold repP

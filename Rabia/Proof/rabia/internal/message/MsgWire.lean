@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.internal.message.Varint
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 theorem encScalar_ne_nil {t : w8} {n : Nat} (h : encScalar t n ≠ []) :

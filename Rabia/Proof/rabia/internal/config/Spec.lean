@@ -24,6 +24,8 @@ public import Rabia.Proof.rabia.internal.config.Base
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.config
@@ -33,7 +35,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- The servers' network addresses (`Conf.Peers`, the driver's `netAddrs(d)`): server `k`'s at `k`. -/
@@ -58,7 +60,7 @@ def confVal (cf : model.RCfg) (ps : GoSlice) : Config :=
 
 /-- `Conf` holds the deployment's configuration `cf`, read-only (persistent). -/
 def confRO (cf : model.RCfg) : IProp GF :=
-  iprop(⌜cf.Ok ∧ cf.n = maxS⌝ ∗ ∃ ps, (globalAddr Conf ↦□ confVal cf ps : IProp GF) ∗ ps ↦*□ peerStrs cf)
+  iprop(⌜cf.Ok⌝ ∗ ∃ ps, (globalAddr Conf ↦□ confVal cf ps : IProp GF) ∗ ps ↦*□ peerStrs cf)
 
 /-- The configuration's value (a law: clients do not unfold `confRO`). -/
 theorem confRO_val (cf : model.RCfg) :
@@ -67,11 +69,7 @@ theorem confRO_val (cf : model.RCfg) :
 
 /-- The configuration is one `choose` can pick (H2-ledger-1). -/
 theorem confRO_ok (cf : model.RCfg) : confRO (GF := GF) cf ⊢ ⌜cf.Ok⌝ := by
-  unfold confRO; iintro ⟨%h, -⟩; ipureintro; exact h.1
-
-/-- The configuration's servers are the deployment's. -/
-theorem confRO_n (cf : model.RCfg) : confRO (GF := GF) cf ⊢ ⌜cf.n = maxS⌝ := by
-  unfold confRO; iintro ⟨%h, -⟩; ipureintro; exact h.2
+  unfold confRO; iintro ⟨%h, -⟩; ipureintro; exact h
 
 instance confRO_persistent (cf : model.RCfg) : Persistent (confRO (GF := GF) cf) := by
   unfold confRO; infer_instance
@@ -81,7 +79,7 @@ end defs
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.config.Assumptions]
 
 /-- `(*Config).CalcConstants()`: the derived constants (`n - f`, quorums, lengths, sizes,

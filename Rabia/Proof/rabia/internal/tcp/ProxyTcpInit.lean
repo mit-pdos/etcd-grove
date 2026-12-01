@@ -14,6 +14,8 @@ public import Perennial.Proof.sync
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -26,7 +28,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [package_sem : rabia.internal.tcp.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj] [sync.Assumptions]
 
@@ -50,10 +52,10 @@ theorem table_init (γ : Names) (n : Nat) :
   ileft; ipureintro; exact hx'
 
 theorem ProxyTcpInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)) : ProxyTcpInit.spec (GF := GF) := by
-  intro γ cf k γl id toProxy hid hk hnc
+  intro γ cf k γl id toProxy hid hk
   wp_start as ⟨#Hconf, #Hsh, #Hc2p, Hrcpts⟩
-  ihave %Hn := confRO_n cf $$ Hconf
-  ihave #Hproto := shared_proxyProto γ k (Nat.lt_of_lt_of_le hk (Nat.le_of_eq Hn)) $$ Hsh
+  ihave %Hok := confRO_ok cf $$ Hconf
+  ihave #Hproto := shared_proxyProto γ k (Nat.lt_of_lt_of_le hk (RCfg.n_le_maxS cf Hok)) $$ Hsh
   ihave %Haddr := addrTok_ok (proxyAddr k) $$ [Hproto]
   · iapply addrProto_tok $$ Hproto
   unfold confRO
@@ -85,15 +87,15 @@ theorem ProxyTcpInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)
     wp_auto
     wp_apply (chan.wp_make1 (V := Unit)) as %done %γd ⟨#Hdone, -, Hdo⟩
     imod start_bag (doneP (GF := GF)) .Idle done γd (by simp) $$ Hdone Hdo with #Hdb
-    imod wg_alloc «$v1_ptr» (2 * nC) (by unfold wgMax; omega) $$ «$v1» with Hwg
+    imod wg_alloc «$v1_ptr» (2 * nC) (by have := nC_lt_wg; unfold wgMax; omega) $$ «$v1» with Hwg
     wp_apply (wp_slice_make2 (V := GoChan) _) as %scs ⟨Hscs, -⟩
-    · ipureintro; decide
+    · ipureintro; have := nC_le; word
     wp_apply (wp_slice_make2 (V := Loc) _) as %cns ⟨Hcns, -⟩
-    · ipureintro; decide
+    · ipureintro; have := nC_le; word
     wp_apply (wp_slice_make2 (V := Loc) _) as %rds ⟨Hrds, -⟩
-    · ipureintro; decide
+    · ipureintro; have := nC_le; word
     wp_apply +noauto (wp_slice_make2 (V := Loc) _) as %wrs ⟨Hwrs, -⟩
-    · ipureintro; decide
+    · ipureintro; have := nC_le; word
     wp_pures
     wp_alloc p as Hp
     iStructNamed Hp
@@ -104,7 +106,7 @@ theorem ProxyTcpInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)
       iexists _, _, _, _
       iframe
       isplitr
-      · ipureintro; simp [nC]
+      · ipureintro; have := nC_le; simp [nC] at this ⊢; word
       iapply table_init
     ipersist SendChan
     ipersist Conns

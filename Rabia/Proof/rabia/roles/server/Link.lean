@@ -87,6 +87,8 @@ public import Perennial.Proof.fmt.Link
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -103,7 +105,7 @@ open rabia.roles.server rabia.roles.server.layers rabia.internal.message rabia.i
 section link
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.Assumptions]
 variable [tcp_sem : rabia.internal.tcp.Assumptions] [msg_sem : rabia.internal.message.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]

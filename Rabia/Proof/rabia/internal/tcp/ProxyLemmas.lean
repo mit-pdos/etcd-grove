@@ -14,6 +14,8 @@ public import Rabia.Proof.rabia.internal.tcp.Frames
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -25,7 +27,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 theorem hs_prefix {c c' : Nat} (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32) {Y F : List w8}
     (h : hsBytes c ++ Y <+: hsBytes c' ++ F) : c = c' := by

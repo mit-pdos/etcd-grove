@@ -17,6 +17,8 @@ public import Perennial.Proof.time
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.proxy
@@ -29,16 +31,22 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
 /-- The pairs `(c, n)` of the clients' requests within the budget. -/
 def reqBox : List (Nat × Nat) :=
   (List.range nC).flatMap fun c => (List.range opBudget).map fun n => (c, n)
 
-theorem reqBox_length : reqBox.length = nC * opBudget := by
-  unfold reqBox
-  simp [List.length_flatMap, List.sum_replicate]
+theorem pairs_length (n m : Nat) :
+    ((List.range n).flatMap fun c => (List.range m).map fun k => (c, k)).length = n * m := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range_succ, List.flatMap_append, List.length_append, ih]
+    simp [Nat.succ_mul]
+
+theorem reqBox_length : reqBox.length = nC * opBudget := pairs_length _ _
 
 theorem mem_reqBox {r : Nat × Nat} (h : r.1 < nC ∧ r.2 < opBudget) : r ∈ reqBox := by
   simp only [reqBox, List.mem_flatMap, List.mem_range, List.mem_map]
@@ -252,7 +260,7 @@ theorem objOk_batch (γ : Names) (cf : RCfg) (k : Nat) (id ps : w32) (q : Nat) (
   · intro r hr
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
     obtain ⟨h1, -, h3, -⟩ := hP x hx
-    exact ⟨h1, by simp only [opBudget] at h3; omega⟩
+    exact ⟨h1, by have := opBudget_le; omega⟩
   · intro cmd hcmd
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hcmd
     exact (hP x hx).2.2.2
@@ -294,7 +302,7 @@ theorem Proxy.CmdReceiver.wp_proof : Proxy.CmdReceiver.spec (GF := GF) := by
   intro γ cf k γl ch p
   wp_start as ⟨#Hconf, #Hsh, #Hcfg, Hres⟩
   ihave %hcf : ⌜cf.Ok⌝ $$ [Hcfg]
-  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h.1
+  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h
   obtain ⟨hB1, hB10⟩ := batchSize_bounds hcf
   obtain ⟨hM1, hM50⟩ := batchMs_bounds hcf
   wp_apply wp_with_defer as %dfr Hdfr

@@ -11,6 +11,8 @@ public import Rabia.Proof.rabia.roles.server.layers.consensus.Helpers
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -33,7 +35,7 @@ local macro "ledger_load" : tactic =>
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
@@ -134,8 +136,7 @@ theorem hstep_agree (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames) (s
   iframe
   ipureintro; exact h
 
-theorem cf_n_le {cf : RCfg} (hc : cf.Ok) : cf.n ≤ maxS := by
-  unfold RCfg.Ok at hc; have := maxS_le; omega
+theorem cf_n_le {cf : RCfg} (hc : cf.Ok) : cf.n ≤ maxS := hc.n_le_maxS
 
 theorem cf_q_pos {cf : RCfg} (hc : cf.Ok) : 0 < cf.q ∧ cf.q ≤ cf.n := by
   unfold RCfg.Ok at hc; unfold RCfg.q; omega
@@ -149,8 +150,7 @@ theorem pure_before {s : Nat} {st : SlotSt} {ents : List Ent} {ql : List (Option
   have ht := h.1.total (p := p) hr
   have hle := (h.2.2.1 (2 * p + r - 1)).1
   have hq := cf_q_pos hc
-  have hn := cf_n_le hc
-  unfold maxS at hn
+  have hn := hc.n_bounds
   refine ⟨fun hge => ?_, fun hlt => by omega, by omega⟩
   have h2 : (tally ents (2 * p + r - 1)).length = cf.q := by omega
   rcases (h.2.2.2.2.1 _).2 h2 with h3 | h3

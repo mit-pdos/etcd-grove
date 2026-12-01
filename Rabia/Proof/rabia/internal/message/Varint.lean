@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.Core.Model
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 theorem varint_lt (n : Nat) (h : n < 128) : varint n = [BitVec.ofNat 8 n] := by

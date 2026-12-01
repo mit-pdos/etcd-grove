@@ -12,6 +12,8 @@ public import Rabia.Proof.rabia.internal.ledger.Basics
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -27,7 +29,7 @@ local macro "slice_index_if" : tactic =>
 
 section basics
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 
 /-- (A missing law of `message`: unfolds `objRep`.) Setting a represented object's `SvrSeq`. -/
@@ -71,10 +73,9 @@ instance exb_bcastInv_timeless (γ : Names) (X : Nat) : Timeless (bcastInv (GF :
 
 /-- (Unfolds Ghost's `cfgIs`.) The recorded configuration is one `choose` picks. -/
 theorem cfgIs_ok (γ : RabiaNames) (c : RCfg) : cfgIs (GF := GF) γ c ⊢ ⌜c.Ok⌝ := by
-  unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h.1
+  unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h
 
-theorem cfOk_maxS {c : RCfg} (hc : c.Ok) : c.n ≤ maxS := by
-  unfold RCfg.Ok at hc; have := maxS_le; omega
+theorem cfOk_maxS {c : RCfg} (hc : c.Ok) : c.n ≤ maxS := hc.n_le_maxS
 
 /-- Two pending objects (each with the receipt of its client request) are distinct objects. -/
 theorem pendOk_ne (hc : cf.Ok) (γ : Names) (γl : SrvNames) (o o' : ObjV) :
@@ -475,7 +476,7 @@ end basics
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS] [math.rand.Hyps GF]
 

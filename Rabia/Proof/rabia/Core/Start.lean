@@ -21,6 +21,8 @@ public import Rabia.Proof.rabia.Core.StartAlloc
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -31,7 +33,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 section start
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -99,7 +101,7 @@ theorem nodup_pairs (m : Nat) : ∀ l : List Nat, l.Nodup →
   | c :: l, h => by
     rw [List.flatMap_cons, List.nodup_append]
     obtain ⟨hc, hl⟩ := List.nodup_cons.1 h
-    refine ⟨List.nodup_range.map (fun _ _ e => (Prod.mk.inj e).2), nodup_pairs m l hl, ?_⟩
+    refine ⟨List.Pairwise.map _ (fun _ _ h e => h (Prod.mk.inj e).2) List.nodup_range, nodup_pairs m l hl, ?_⟩
     intro a ha b hb hab
     simp only [List.mem_map, List.mem_range, List.mem_flatMap] at ha hb
     obtain ⟨k, -, rfl⟩ := ha

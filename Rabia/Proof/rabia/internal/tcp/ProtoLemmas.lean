@@ -13,6 +13,8 @@ public import Rabia.Proof.rabia.internal.tcp.Basics
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -23,7 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 
 instance estab_persistent (γ : Names) (c k : Nat) (cid : Nat) :
     Persistent (estab (GF := GF) γ c k cid) := by unfold estab; infer_instance
@@ -118,12 +120,11 @@ theorem noneP_closed : ProtoPrefixClosed (GF := GF) noneP :=
   ProtoPrefixClosed.of_pure (fun _ W => W = []) (fun _ => rfl)
     (fun _ a b h hb => by subst hb; exact List.prefix_nil.mp h)
 
-theorem RCfg.n_le_maxS (cf : RCfg) (h : cf.Ok ∧ cf.n = maxS) : cf.n ≤ maxS := Nat.le_of_eq h.2
+theorem RCfg.n_le_maxS (cf : RCfg) (h : cf.Ok) : cf.n ≤ maxS := h.n_le_maxS
 
-theorem RCfg.n_pos (cf : RCfg) (h : cf.Ok ∧ cf.n = maxS) : 0 < cf.n := by
-  have := maxS_pos; omega
+theorem RCfg.n_pos (cf : RCfg) (h : cf.Ok) : 0 < cf.n := h.n_bounds.1
 
-theorem cfgIs_ok (γ : RabiaNames) (cf : RCfg) : cfgIs (GF := GF) γ cf ⊢ ⌜cf.Ok ∧ cf.n = maxS⌝ := by
+theorem cfgIs_ok (γ : RabiaNames) (cf : RCfg) : cfgIs (GF := GF) γ cf ⊢ ⌜cf.Ok⌝ := by
   unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h
 
 theorem hsCmd_enc_len (c : Nat) (hc : c < 2 ^ 32) : (encCmd (hsCmd c)).length < 2 ^ 32 := by

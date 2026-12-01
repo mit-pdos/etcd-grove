@@ -38,6 +38,8 @@ public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia
@@ -118,7 +120,7 @@ def srvKeysN (k : Nat) : Namespace := ndot (ndot rabiaR "keys") (toString k)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-! ## Local ghost state -/
 
@@ -264,7 +266,7 @@ end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- Allocation, from server `k`'s (empty) key set and the two parts' fresh ghost variables. -/
 theorem srvKeys_alloc (γ : Names) (k : Nat) (γl : SrvNames) (E : CoPset) :

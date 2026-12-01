@@ -13,6 +13,8 @@ public import Rabia.Proof.rabia.Core.Ghost
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 noncomputable section
 
 namespace Perennial.rabia

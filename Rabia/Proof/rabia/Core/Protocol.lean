@@ -29,6 +29,8 @@ public import Rabia.Proof.rabia.Core.Model
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 /-- A request id: client `c`'s `n`-th request (the ghost counter; the wire's `CliSeq` is `n` as a

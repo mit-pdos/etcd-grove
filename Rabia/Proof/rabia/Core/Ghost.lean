@@ -33,7 +33,6 @@ takes `Q`).
 module
 
 public import Rabia.Proof.rabia.Core.Protocol
-public import Rabia.Proof.rabia.examples.rabianet.RbCfg
 public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.SavedProp
@@ -42,6 +41,8 @@ public import Iris.ProgramLogic.Atomic
 public import Perennial.GooseLang.Lifting
 
 @[expose] public section
+
+variable [Perennial.rabia.model.RabiaNs]
 
 noncomputable section
 
@@ -310,10 +311,10 @@ def prefixFacts (γ : RabiaNames) : Nat → List GoString → IProp GF
        | .obj id => iprop(∃ rs bc, fact γ (.pobj id) (.reqs rs) ∗ regFacts γ rs bc ∗
            ⌜cmds = cmds0 ++ bc⌝)))
 
-/-- The deployment's configuration is `c` (recorded first, by the orchestrator; persistent; two
-agree: `cfgIs_agree`): one `choose` can pick, its number of servers the deployment's (`maxS`). -/
-def cfgIs [RbCfg] (γ : RabiaNames) (c : RCfg) : IProp GF :=
-  iprop(fact γ .cfg (.cfgv c) ∗ ⌜c.Ok ∧ c.n = maxS⌝)
+/-- The deployment's configuration is `c` (recorded first, by the orchestrator's `New`;
+persistent; two agree: `cfgIs_agree`). -/
+def cfgIs (γ : RabiaNames) (c : RCfg) : IProp GF :=
+  iprop(fact γ .cfg (.cfgv c) ∗ ⌜c.Ok⌝)
 
 /-- The writers' key sets agree with `M`'s keys. -/
 def KeysOk (M : Facts) (KS : GMap Writer (List FKey)) : Prop :=
@@ -368,10 +369,10 @@ instance regFacts_persistent (γ : RabiaNames) (rs : List ReqId) (bc : List GoSt
 instance regFacts_timeless (γ : RabiaNames) (rs : List ReqId) (bc : List GoString) :
     Timeless (regFacts (GF := GF) γ rs bc) := by unfold regFacts; infer_instance
 
-instance cfgIs_persistent [RbCfg] (γ : RabiaNames) (c : RCfg) : Persistent (cfgIs (GF := GF) γ c) := by
+instance cfgIs_persistent (γ : RabiaNames) (c : RCfg) : Persistent (cfgIs (GF := GF) γ c) := by
   unfold cfgIs; infer_instance
 
-instance cfgIs_timeless [RbCfg] (γ : RabiaNames) (c : RCfg) : Timeless (cfgIs (GF := GF) γ c) := by
+instance cfgIs_timeless (γ : RabiaNames) (c : RCfg) : Timeless (cfgIs (GF := GF) γ c) := by
   unfold cfgIs; infer_instance
 
 theorem prefixFacts_persistent' (γ : RabiaNames) :
@@ -1743,7 +1744,7 @@ end invlemmas
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [RbCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -1871,7 +1872,7 @@ theorem newObj (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (c : RCfg) 
   have hXlt : X < c.n := by
     obtain ⟨r0, hr0⟩ := List.exists_mem_of_ne_nil rs hne
     rw [← hX r0 hr0]
-    exact Nat.mod_lt _ (by have := hcOk.1.nf; omega)
+    exact Nat.mod_lt _ (by have := hcOk.nf; omega)
   have hV' := Valid.insertObj M hcfM HV (X, q) rs hfree1 hne hnd hXlt (fun r hr => by
     refine ⟨?_, ?_, (hX r hr).symm⟩
     · have := hfree2 r hr
@@ -1893,7 +1894,7 @@ theorem newObj (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (c : RCfg) 
 
 /-- The configuration `c` is recorded first, by the orchestrator (writer `.orch`; stage 3). -/
 theorem setCfg (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (c : RCfg) (K : List FKey) :
-    isRabia (GF := GF) γ ∗ keysOf γ .orch K ∗ ⌜FKey.cfg ∉ K ∧ c.Ok ∧ c.n = maxS⌝ ⊢
+    isRabia (GF := GF) γ ∗ keysOf γ .orch K ∗ ⌜FKey.cfg ∉ K ∧ c.Ok⌝ ⊢
       |={E}=> keysOf γ .orch (.cfg :: K) ∗ cfgIs γ c := by
   unfold isRabia
   iintro ⟨#Hinv, HK, %hK⟩
@@ -1913,7 +1914,7 @@ theorem setCfg (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (c : RCfg) 
     · unfold CfgOf at hc'; rw [hfree] at hc'; cases hc'
     · have : M = fun _ => none := funext h0
       subst this
-      exact Valid.setCfg c hc.1
+      exact Valid.setCfg c hc
   imod Hclose $$ [Hi] with -
   · inext
     iexists M.set .cfg (.cfgv c)
@@ -2011,7 +2012,7 @@ theorem decideSlot (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E)
     cases v with
     | dval d0 =>
       have hd : d = d0 := by
-        apply agree M hcOk.1 hVc s d d0 _ (Or.inr (Or.inl hds))
+        apply agree M hcOk hVc s d d0 _ (Or.inr (Or.inl hds))
         rcases hJ M hcfM hVc hS with h | h
         · exact Or.inl h
         · exact Or.inr (Or.inl h)

@@ -40,6 +40,8 @@ public import Perennial.Ghost.MonoList
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia
@@ -100,7 +102,7 @@ structure Names where
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [RbCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -238,6 +240,12 @@ def opBudget : Nat := 2 ^ 32 / nC
 
 theorem nC_mul_opBudget : nC * opBudget ≤ 2 ^ 32 := Nat.mul_div_le _ _
 
+theorem opBudget_le : opBudget ≤ 2 ^ 32 := Nat.div_le_self _ _
+
+/-- Every client may run the driver's up to 8 operations (`MaxClients = 2 ^ 29`). -/
+theorem opBudget_ge : 8 ≤ opBudget :=
+  (Nat.le_div_iff_mul_le (by have := nC_pos; omega)).2 (by have := nC_le29; omega)
+
 /-- What a client writes to server `k`'s proxy (`k = c mod n` at the recorded configuration): its
 handshake, then, on its established connection only, its registered requests in increasing
 sequence numbers (`Op` numbers them `cl.next`; the endpoint writes them in order and skips one whose
@@ -328,7 +336,7 @@ end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [RbCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-! ### The address tables (each address has one role: `RbCfg.count_le`) -/
 

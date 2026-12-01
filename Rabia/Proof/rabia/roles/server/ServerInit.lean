@@ -17,6 +17,8 @@ public import Rabia.Proof.rabia.internal.logger.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RbCfg]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server
@@ -30,7 +32,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.Assumptions]
 
 /-- `make(ledger.Ledger, int(config.Conf.LenLedger))` (FINDING S-1 closed by the fork's G11:
@@ -53,7 +55,7 @@ theorem confRO_elim (cf : RCfg) : (confRO cf : IProp GF) ⊢
 
 /-- The recorded configuration is one `choose` picks (unfolds Ghost's `cfgIs`: a missing law). -/
 theorem cfgIs_ok (γr : RabiaNames) (cf : RCfg) : (cfgIs γr cf : IProp GF) ⊢ ⌜cf.Ok⌝ := by
-  unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h.1
+  unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h
 
 /-- A fresh slot's resources (`Reset`'s postcondition). -/
 def slotRes (L : Nat) (e : SlotV) : IProp GF :=
@@ -63,7 +65,7 @@ def slotRes (L : Nat) (e : SlotV) : IProp GF :=
 theorem ServerInit.wp_proof (hReset : Slot.Reset.spec (GF := GF))
     (hProxy : ProxyInit.spec (GF := GF)) (hNet : NetworkInit.spec (GF := GF))
     (hCons : ConsensusInit.spec (GF := GF)) : ServerInit.spec (GF := GF) := by
-  intro γ cf k id hid hk hnc
+  intro γ cf k id hid hk
   wp_start as ⟨#Hconf, #Hcfg, Hshare⟩
   ihave %hc := cfgIs_ok γ.rab cf $$ Hcfg
   ihave ⟨%cps, #Hc, #Hcps⟩ := confRO_elim cf $$ Hconf
@@ -212,7 +214,7 @@ theorem ServerInit.wp_proof (hReset : Slot.Reset.spec (GF := GF))
   icases Hshare with ⟨#Hsh, Htokp, Htokn, Hkeys, Hbc⟩
   imod srvKeys_alloc γ k γl ⊤ $$ [Hkeys Hkp Hke] with ⟨#Hsk, Hkpp, Hkpe⟩
   · iframe
-  wp_apply hProxy γ cf k γl γc ch id «$v1_ptr» ledger hid hk hnc $$ [Htokp Hkpp Hcrp Hprc] as %p ⟨Hpok, #Hpro⟩
+  wp_apply hProxy γ cf k γl γc ch id «$v1_ptr» ledger hid hk $$ [Htokp Hkpp Hcrp Hprc] as %p ⟨Hpok, #Hpro⟩
   · ihave Hprc := prc_of γl gprc rfl $$ Hprc
     isplitr; · iexact Hconf
     isplitr; · iexact Hchans
