@@ -12,7 +12,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -27,12 +27,12 @@ def makeBallotSt (σ : RState) (x : InstId) (w : InstRec) (lb : LbRec) : RState 
     (nextBallot σ w.bal lb.lastTriedBallot).getD lb.lastTriedBallot } }
 
 theorem makeBallotZ_eq (σ : RState) (bal lt : w32) : makeBallotZ σ bal lt =
-    if σ.isLeader ∧ (max (max (sint.Z bal) (sint.Z lt)) 0 / 5 + 1) * 5 + σ.id <
+    if σ.isLeader ∧ (max (max (sint.Z bal) (sint.Z lt)) 0 / (nR : Int) + 1) * (nR : Int) + σ.id <
         sint.Z σ.maxRecvBallot then
-      (max (max (sint.Z bal) (sint.Z lt)) 0 / 5 + 1) * 5 + σ.id +
-        5 * ((sint.Z σ.maxRecvBallot - ((max (max (sint.Z bal) (sint.Z lt)) 0 / 5 + 1) * 5 + σ.id)
-          + 5 - 1) / 5)
-    else (max (max (sint.Z bal) (sint.Z lt)) 0 / 5 + 1) * 5 + σ.id := rfl
+      (max (max (sint.Z bal) (sint.Z lt)) 0 / (nR : Int) + 1) * (nR : Int) + σ.id +
+        (nR : Int) * ((sint.Z σ.maxRecvBallot - ((max (max (sint.Z bal) (sint.Z lt)) 0 / (nR : Int) + 1) *
+          (nR : Int) + σ.id) + (nR : Int) - 1) / (nR : Int))
+    else (max (max (sint.Z bal) (sint.Z lt)) 0 / (nR : Int) + 1) * (nR : Int) + σ.id := rfl
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -55,7 +55,9 @@ theorem wp_nextBallot
   wp_start as ⟨#Hrr, #Hfro, Hpt, Hlead, Hmrb⟩
   ihave ⟨#HN, -, #HId, -, -, -, -, -, -, -, -, -, -, %HLn⟩ := fwRO_fields _ _ _ _ _ $$ Hfro
   have hL5 : L.length = nR := HLn.1
-  have hi : i < 5 := by have := HLn.2; rw [hL5] at this; exact this
+  have hi : i < nR := by have := HLn.2; rw [hL5] at this; exact this
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   rw [hL5]
   ihave %Hptnn := typedPointsto_not_null _ _ _ $$ Hpt
   iStructNamed Hpt
@@ -88,21 +90,21 @@ theorem wp_nextBallot
     omega
   have hn0 : sint.Z ((BitVec.sdiv (W64 (max (max (sint.Z y.bal') (sint.Z lt)) 0)) (W64 (nR : Int)) +
       W64 1) * W64 (nR : Int) + W64 (sint.Z (W32 (i : Int)))) =
-      (max (max (sint.Z y.bal') (sint.Z lt)) 0 / 5 + 1) * 5 + i := by
+      (max (max (sint.Z y.bal') (sint.Z lt)) 0 / (nR : Int) + 1) * (nR : Int) + i := by
     generalize max (max (sint.Z y.bal') (sint.Z lt)) 0 = bZ at hb0 hb1 ⊢
-    rw [show ((nR : Nat) : Int) = 5 from rfl]; word
+    rcases nR_cases with h | h <;> (rw [h] at hi ⊢; push_cast; word)
   generalize ((BitVec.sdiv (W64 (max (max (sint.Z y.bal') (sint.Z lt)) 0)) (W64 (nR : Int)) +
       W64 1) * W64 (nR : Int) + W64 (sint.Z (W32 (i : Int)))) = n0 at hn0 ⊢
   generalize hbz : max (max (sint.Z y.bal') (sint.Z lt)) 0 = bZ at hb0 hb1 hn0
   have hZ : makeBallotZ σ y.bal' lt =
       if σ.isLeader ∧ sint.Z n0 < sint.Z σ.maxRecvBallot then
-        sint.Z n0 + 5 * ((sint.Z σ.maxRecvBallot - sint.Z n0 + 5 - 1) / 5)
+        sint.Z n0 + (nR : Int) * ((sint.Z σ.maxRecvBallot - sint.Z n0 + (nR : Int) - 1) / (nR : Int))
       else sint.Z n0 := by
     rw [makeBallotZ_eq, hbz, hid, hn0]
   have hmrb := (show -2^31 ≤ sint.Z σ.maxRecvBallot ∧ sint.Z σ.maxRecvBallot < 2^31 by
     constructor <;> word)
-  have hn0b : 0 ≤ sint.Z n0 ∧ sint.Z n0 < 2^31 + 10 := by
-    rw [hn0]; constructor <;> omega
+  have hn0b : 0 ≤ sint.Z n0 ∧ sint.Z n0 < 2^31 + 16 := by
+    rw [hn0]; rcases nR_cases with h | h <;> (rw [h] at hi ⊢; push_cast; constructor <;> omega)
   wp_join iprop(∃ nf : w64, n_ptr ↦ nf ∗ r_ptr ↦ r ∗ efld r go!"maxRecvBallot" ↦ σ.maxRecvBallot ∗
       ⌜sint.Z nf = makeBallotZ σ y.bal' lt⌝) at (if: _ then _ else _) with [n r Hmrb]
       as ⟨%nf, n, r, Hmrb, %Hnf⟩
@@ -112,8 +114,8 @@ theorem wp_nextBallot
       iexists n0; iframe; ipureintro; rw [hZ, hl]; simp
     · wp_auto
       ihave HL : (∃ (m : Nat) (nf : w64), "n" ∷ n_ptr ↦ nf ∗
-          "%Hm" ∷ ⌜sint.Z nf = sint.Z n0 + 5 * m ∧
-            (m = 0 ∨ sint.Z n0 + 5 * ((m : Int) - 1) < sint.Z σ.maxRecvBallot)⌝ : IProp GF)
+          "%Hm" ∷ ⌜sint.Z nf = sint.Z n0 + (nR : Int) * m ∧
+            (m = 0 ∨ sint.Z n0 + (nR : Int) * ((m : Int) - 1) < sint.Z σ.maxRecvBallot)⌝ : IProp GF)
           $$ [n]
       · iexists 0, n0; iframe; ipureintro; exact ⟨by omega, Or.inl rfl⟩
       wp_for HL
@@ -125,27 +127,25 @@ theorem wp_nextBallot
         ipureintro
         have he : sint.Z (W64 (sint.Z σ.maxRecvBallot)) = sint.Z σ.maxRecvBallot := by word
         rw [he] at Hif
-        have hs : sint.Z (nf + W64 (nR : Int)) = sint.Z nf + 5 := by
-          rw [show ((nR : Nat) : Int) = 5 from rfl]
+        have hs : sint.Z (nf + W64 (nR : Int)) = sint.Z nf + nR := by
           have := Hm.1; word
         rw [hs, Hm.1]
         constructor
-        · push_cast; omega
-        · right; push_cast; omega
+        · push_cast; rw [Int.mul_add, Int.mul_one]; omega
+        · right; push_cast; rw [Int.add_sub_cancel]; omega
       · wp_join_done
         iexists nf; iframe; ipureintro
         rw [hZ, hl]
         have he : sint.Z (W64 (sint.Z σ.maxRecvBallot)) = sint.Z σ.maxRecvBallot := by word
         rw [he] at Hif
+        have key := Hm
         by_cases hc : sint.Z n0 < sint.Z σ.maxRecvBallot
-        · rw [if_pos ⟨rfl, hc⟩, Hm.1]
-          rcases Hm.2 with h | h
-          · subst h; omega
-          · omega
-        · rw [if_neg (fun h => hc h.2), Hm.1]
-          rcases Hm.2 with h | h
-          · subst h; omega
-          · omega
+        · rw [if_pos ⟨rfl, hc⟩]
+          rcases nR_cases with hN | hN <;> simp only [hN] at key ⊢ <;> (try push_cast at key ⊢) <;>
+            omega
+        · rw [if_neg (fun h => hc h.2)]
+          rcases nR_cases with hN | hN <;> simp only [hN] at key ⊢ <;> (try push_cast at key ⊢) <;>
+            omega
   have hm : sint.Z (W64 2147483647) = 2 ^ 31 - 1 := by word
   rw [hm]
   ihave Hpt : pt ↦{dq} y $$ [Cmds bal vbal Status Seq Deps lb Index Lowlink bfilter proposeTime id]

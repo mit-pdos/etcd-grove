@@ -19,7 +19,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -59,6 +59,8 @@ theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         (Val #l))
     {{ RET #(); repDone γ i r }} := by
   wp_start as ⟨#Hctx, Hrep, Hm, Hf, Houts⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   ihave #Hctx0 := Hctx
   unfold hdCtx
   icases Hctx with ⟨#Hpe, #Hpr, #Hrr, #Hfw, #Hro, #Hinv, #Hpo⟩
@@ -141,6 +143,7 @@ theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
   rw [show decide (lb.status = W8 3) = true from decide_eq_true hs]
   wp_auto
   wp_if_destruct
+  all_goals try simp only [sintZ_nR] at Hif
   · have hc : stGe w.status stCOMMITTED = true :=
       (stGe_iff _ _).mpr (by rw [← Hyf.2.2.1]; exact Hif)
     rw [hAR_ret1 σ m w lb hw.hw hw.hlb (Or.inr hc)]
@@ -174,6 +177,7 @@ theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     · exact Hif (by rw [Hyf.2.2.1]; exact (stGe_iff _ _).mp h)
   rw [Hylf.2.2.2.2.2.2.2.1]
   wp_if_destruct
+  all_goals try simp only [sintZ_nR] at Hif
   · have hb : lb.lastTriedBallot.slt w.bal = true := by rw [slt_iff, ← Hyf.1]; exact Hif
     rw [hAR_ret2 σ m w lb hw.hw hw.hlb h1 hb]
     iapply HΦ
@@ -243,10 +247,12 @@ theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
   ihave ⟨#HN, #HF, #HId, #HSt, #HRPC, #HPC, #HThr, #HEx, #HDr, #HSh, #HStats, #HStm, #HAl, %HLn⟩ :=
     fwRO_fields _ _ _ _ _ $$ Hfro
   wp_auto
-  have hL5 : L.length = 5 := HLn.1
+  have hL5 : L.length = nR := HLn.1
   rw [hL5, Hylf.2.2.2.1]
-  have hN2 : sint.Z (BitVec.sdiv (W64 ((5 : Nat) : Int)) (W64 2)) = sint.Z (W64 (nR / 2 : Nat)) := rfl
+  have hN2 : sint.Z (BitVec.sdiv (W64 ((nR : Nat) : Int)) (W64 2)) = sint.Z (W64 (nR / 2 : Nat)) := by
+    rcases nR_cases with h | h <;> rw [h] <;> rfl
   wp_if_destruct
+  all_goals try simp only [sintZ_nR] at Hif
   · -- a majority: commit
     have hq : (W64 (nR / 2 : Nat)).slt (lb.acceptOKs + 1 + 1) = true := by
       rw [slt_iff]; have h' := Hif; rw [hN2] at h'; exact h'

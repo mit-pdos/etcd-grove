@@ -3,7 +3,7 @@
 epaxos's top-level result (`Epaxos/Spec/.../epaxosnet/TopLevelRobustness.lean`), proved as vr's and
 swiftpaxos's: by cases on the deployment `d`.
 
-* **Well formed** (`d.WF`): the deployment class `EpCfg := ⟨d, hD⟩`; the deployment bridge
+* **Well formed** (`d.WF`): the replica count `epNOf d hD` and the deployment class `EpCfg := ⟨d, hD, _⟩`; the deployment bridge
   (`Net/Statement/DistBridgeLis.lean`, `robust_of_distProtoLisRBTT`, with each machine's thread bound
   and the main thread's token) at the exact addresses `epAddrs` (the replicas' peer and net/rpc
   addresses, the clients' serve addresses: distinct and valid by `WF`) and the master's wildcard
@@ -35,7 +35,7 @@ set_option maxRecDepth 100000
 noncomputable section
 
 namespace Perennial
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness
 
@@ -56,7 +56,8 @@ theorem epaxos_robust : epaxos_robust.spec := by
   have hnetL : ∀ m ∈ epaxos_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
   by_cases hD : d.WF
-  · letI ecfg : EpCfg := ⟨d, hD⟩
+  · letI : model.EpN := epNOf d hD
+    letI ecfg : EpCfg := ⟨d, hD, by rw [model.nR_unfold]⟩
     refine Net.robust_of_distProtoLisRBTT (GF := remoteGF) epAddrs epLas
       (epaxos_dist.machines d σ) g rpcThreadBound remoteStepBound epLas_pairwise epLas_disj ?_
       ⟨epAddrs_nodup, epAddrs_ok, hnetG, hnetL⟩ hfresh hg hl
@@ -112,8 +113,7 @@ theorem epaxos_robust : epaxos_robust.spec := by
         iintro HP Hgs Htok
         iapply (wp_masterProg EtcdGrove.dsvepaxos.wp_Master γ W hb') $$ HP Hgs Htok
       · simp only [epPs]
-        have hk5 : k < 5 := by
-          have := hD.nr_eq; simp only [epaxos_dist.Deployment.nr, epaxos_dist.nReplicas] at this; omega
+        have hk5 : k < model.nR := by rw [model.nR_unfold]; exact hk
         rw [if_neg (by omega), if_neg (by omega),
           show 2 + d.clients.length + k - d.clients.length = k + 2 by omega]
         iintro HP Hgs Htok

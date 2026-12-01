@@ -15,7 +15,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -42,26 +42,28 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
   intro γ knode id L sl als cfg logger proxy c
   wp_start as ⟨%Hkn, #Hlf, #Hsl, #HCI, Hrs, #Hcfg, %Hpx, #Hproxy, #Hlog⟩
   ihave %Hok := listFinal_ok $$ Hlf
-  have hL5 : L.length = 5 := by unfold finalListOk at Hok; rw [Hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
-  have hid : id < 5 := by
+  have hL5 : L.length = nR := by unfold finalListOk at Hok; rw [Hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
+  have hid : id < nR := by
     have := (List.getElem?_eq_some_iff.mp Hkn.2).1; omega
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
-  have hslen : sl.len = W64 5 := by
+  have hslen : sl.len = W64 (nR : Int) := by
     have h1 := Hsll.1; rw [hL5] at h1; have := Hsll.2
     apply BitVec.eq_of_toInt_eq; word
   wp_auto
   rw [hslen]
-  wp_apply (wp_slice_make2 (V := GoInterface) (W64 5)) as %peers ⟨Hpeers, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := Loc) (W64 5)) as %readers ⟨Hreaders, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := Loc) (W64 5)) as %writers ⟨Hwriters, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := GoInterface) (W64 (nR : Int))) as %peers ⟨Hpeers, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := Loc) (W64 (nR : Int))) as %readers ⟨Hreaders, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := Loc) (W64 (nR : Int))) as %writers ⟨Hwriters, -⟩
+  · ipureintro; word
   wp_apply (wp_map_make1 (K := w32) (V := Loc) _ _) as %cw Hcw
-  wp_apply (wp_slice_make2 (V := Bool) (W64 5)) as %alive ⟨Halive, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %ppo ⟨Hppo, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := Bool) (W64 (nR : Int))) as %alive ⟨Halive, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %ppo ⟨Hppo, -⟩
+  · ipureintro; word
   have hIS' := hIS
   unfold state.InitState.spec at hIS'
   wp_apply hIS' as %st Hst
@@ -70,13 +72,13 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
   wp_apply hNT as %tbl Htbl
   wp_apply (wp_map_make1 (K := GoString) (V := w64) _ _) as %sm Hsm
   wp_apply (chan.wp_make2 (V := Loc) (W64 2000000)) as %pch %γp ⟨#Hpch, %Hpcap, Hpo⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := Loc) (W64 2000000)) as %bch %γb ⟨#Hbch, -, Hbo⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := w64) (W64 5)) as %ewma ⟨Hewma, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := w64) (W64 5)) as %lat ⟨Hlat, -⟩
-  · ipureintro; decide
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := w64) (W64 (nR : Int))) as %ewma ⟨Hewma, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := w64) (W64 (nR : Int))) as %lat ⟨Hlat, -⟩
+  · ipureintro; word
   -- `defs.LatencyConf` is `""` (the `defs` package's state, `defsPkgStateDef`), so `Dt` stays nil
   ihave #Hdefs : (isPkgInit pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs : IProp GF) $$ []
   · iPkgInit
@@ -106,32 +108,34 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
     $$ Hbch Hbo with #Hbbag
   imodintro
   ihave HI : (∃ k : Nat, "i" ∷ i_ptr ↦ W64 (k : Int) ∗
-      "Hppo" ∷ ppo ↦* (((List.range k).map fun (j : Nat) => W32 (((id + 1 + j) % 5 : Nat) : Int)) ++
-        List.replicate (5 - k) (W32 0)) ∗
-      "%Hk" ∷ ⌜k ≤ 5⌝ : IProp GF) $$ [i Hppo]
+      "Hppo" ∷ ppo ↦* (((List.range k).map fun (j : Nat) => W32 (((id + 1 + j) % nR : Nat) : Int)) ++
+        List.replicate (nR - k) (W32 0)) ∗
+      "%Hk" ∷ ⌜k ≤ nR⌝ : IProp GF) $$ [i Hppo]
   · iexists 0; iframe; ipureintro; omega
   wp_for HI
   wp_if_destruct
-  · have hk5 : k < 5 := by word
+  all_goals try simp only [sintZ_nR] at Hif
+  · have hk5 : k < nR := by word
     ihave %Hpl := ownSlice_len _ _ _ $$ Hppo
-    have hpl : sint.Z ppo.len = 5 := by
+    have hpl : sint.Z ppo.len = nR := by
       have h1 := Hpl.1; simp only [List.length_append, List.length_map, List.length_range,
         List.length_replicate] at h1
-      rw [show k + (5 - k) = 5 by omega] at h1; have := Hpl.2; word
+      rw [show k + (nR - k) = nR by omega] at h1; have := Hpl.2; word
     have hkz : sint.Z (W64 (k : Int)) = (k : Int) := by word
     have hval : W32 (sint.Z (BitVec.srem (W64 (sint.Z (W32 (id : Int))) + W64 1 + W64 (k : Int))
-        (W64 5))) = W32 (((id + 1 + k) % 5 : Nat) : Int) := by
-      rcases id with _ | _ | _ | _ | _ | id <;> rcases k with _ | _ | _ | _ | _ | k <;>
+        (W64 (nR : Int)))) = W32 (((id + 1 + k) % nR : Nat) : Int) := by
+      rcases nR_cases with hN | hN <;> rw [hN] at hid hk5 ⊢ <;>
+        rcases id with _ | _ | _ | _ | _ | _ | _ | id <;> rcases k with _ | _ | _ | _ | _ | _ | _ | k <;>
         first | decide | omega
     rw [hval, hkz, hpl, if_pos (by omega)]
-    wp_apply wp_store_slice_index ppo (k : Int) _ (W32 (((id + 1 + k) % 5 : Nat) : Int))
+    wp_apply wp_store_slice_index ppo (k : Int) _ (W32 (((id + 1 + k) % nR : Nat) : Int))
       $$ [Hppo] as Hppo
     · iframe; ipureintro; simp; omega
     ihave %Hel := ownSlice_len _ _ _ $$ Hewma
     ihave %Hll := ownSlice_len _ _ _ $$ Hlat
-    have hel : sint.Z ewma.len = 5 := by
+    have hel : sint.Z ewma.len = nR := by
       have h1 := Hel.1; simp only [List.length_replicate] at h1; have := Hel.2; word
-    have hll : sint.Z lat.len = 5 := by
+    have hll : sint.Z lat.len = nR := by
       have h1 := Hll.1; simp only [List.length_replicate] at h1; have := Hll.2; word
     rw [hkz, hel, if_pos (by omega)]
     wp_apply wp_store_slice_index ewma (k : Int) _ (W64 0) $$ [Hewma] as Hewma
@@ -146,21 +150,19 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
     iframe
     iexists k + 1
     rw [show W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) by word]
-    have hset : ((List.range k).map (fun (j : Nat) => W32 (((id + 1 + j) % 5 : Nat) : Int)) ++
-        List.replicate (5 - k) (W32 0)).set k (W32 (((id + 1 + k) % 5 : Nat) : Int)) =
-        (List.range (k + 1)).map (fun (j : Nat) => W32 (((id + 1 + j) % 5 : Nat) : Int)) ++
-        List.replicate (5 - (k + 1)) (W32 0) := by
-      obtain ⟨m, hm⟩ : ∃ m, 5 - k = m + 1 := ⟨4 - k, by omega⟩
-      rw [hm, show 5 - (k + 1) = m by omega, List.set_append_right _ _ (by simp),
+    have hset : ((List.range k).map (fun (j : Nat) => W32 (((id + 1 + j) % nR : Nat) : Int)) ++
+        List.replicate (nR - k) (W32 0)).set k (W32 (((id + 1 + k) % nR : Nat) : Int)) =
+        (List.range (k + 1)).map (fun (j : Nat) => W32 (((id + 1 + j) % nR : Nat) : Int)) ++
+        List.replicate (nR - (k + 1)) (W32 0) := by
+      obtain ⟨m, hm⟩ : ∃ m, nR - k = m + 1 := ⟨nR - 1 - k, by omega⟩
+      rw [hm, show nR - (k + 1) = m by omega, List.set_append_right _ _ (by simp),
         List.range_succ, List.map_append]
       simp [List.replicate_succ]
     rw [hset]
     iframe
     ipureintro; omega
-  · have hk : k = 5 := by
-      have : ¬ (sint.Z (W64 (k : Int)) < 5) := by
-        intro h; exact Hif (by rw [show sint.Z (W64 5) = 5 by decide]; exact h)
-      have : ¬ ((k : Int) < 5) := by word
+  · have hk : k = nR := by
+      have : ¬ ((k : Int) < nR) := by word
       omega
     subst hk
     iapply HΦ

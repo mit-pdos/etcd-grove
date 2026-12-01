@@ -55,7 +55,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -336,7 +336,7 @@ the file header. -/
 def fwRODef (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs) :
     IProp GF :=
   iprop(fld r go!"Logger" ↦□ p.logger ∗ p.logger ↦□ (zeroValDef : dlog.Logger) ∗
-    fld r go!"N" ↦□ W64 L.length ∗ fld r go!"F" ↦□ W64 2 ∗ fld r go!"Id" ↦□ W32 id ∗
+    fld r go!"N" ↦□ W64 L.length ∗ fld r go!"F" ↦□ W64 (fR : Int) ∗ fld r go!"Id" ↦□ W32 id ∗
     fld r go!"Alias" ↦□ p.aliasStr ∗ fld r go!"PeerAddrList" ↦□ p.addrs ∗ p.addrs ↦*□ L ∗
     fld r go!"Peers" ↦□ p.peers ∗ fld r go!"PeerReaders" ↦□ p.readers ∗
     fld r go!"PeerWriters" ↦□ p.writers ∗ fld r go!"ClientWriters" ↦□ p.cwriters ∗
@@ -490,7 +490,7 @@ theorem isReplicaFw_lock (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString)
 /-- The fields epaxos reads (`r.N`, `r.Id`, the flags; through the embedded pointer). -/
 theorem fwRO_fields (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs) :
     fwRO (GF := GF) γ r id L p ⊢
-      fld r go!"N" ↦□ W64 L.length ∗ fld r go!"F" ↦□ W64 2 ∗ fld r go!"Id" ↦□ W32 id ∗
+      fld r go!"N" ↦□ W64 L.length ∗ fld r go!"F" ↦□ W64 (fR : Int) ∗ fld r go!"Id" ↦□ W32 id ∗
       fld r go!"State" ↦□ p.st ∗ fld r go!"RPC" ↦□ p.tbl ∗ fld r go!"ProposeChan" ↦□ p.pchan ∗
       fld r go!"Thrifty" ↦□ true ∗ fld r go!"Exec" ↦□ true ∗ fld r go!"Dreply" ↦□ true ∗
       fld r go!"Shutdown" ↦□ false ∗ fld r go!"Stats" ↦□ p.stats ∗

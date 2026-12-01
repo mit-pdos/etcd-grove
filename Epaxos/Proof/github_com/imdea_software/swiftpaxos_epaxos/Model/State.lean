@@ -77,10 +77,12 @@ class EpN where
   f_ge : 2 ≤ f
   f_le : f ≤ 3
 
-/-- `r.N`: the number of replicas. -/
-def nR [EpN] : Nat := EpN.n
+/-- `r.N`: the number of replicas. Irreducible: a term such as `W64 nR` stays stuck at `nR`
+instead of unfolding into the instance's arithmetic (which made `omega`'s and `word`'s
+definitional checks time out). -/
+@[irreducible] def nR [EpN] : Nat := EpN.n
 /-- `r.F`: the number of tolerated failures (`epaxos.New(..., failures = (N-1)/2, ...)`). -/
-def fR [EpN] : Nat := EpN.f
+@[irreducible] def fR [EpN] : Nat := EpN.f
 
 theorem _root_.List.length_range_filter_ne {n c : Nat} (hc : c < n) :
     ((List.range n).filter (· ≠ c)).length = n - 1 := by
@@ -92,6 +94,16 @@ theorem mod_lt_two {a n : Nat} (h : a < 2 * n) : a % n = if a < n then a else a 
   split
   · exact Nat.mod_eq_of_lt ‹_›
   · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- The first `k ≤ n` replicas after `r` in the cyclic order are distinct. -/
+theorem cyc_nodup {n r k : Nat} (hr : r < n) (hk : k ≤ n) :
+    ((List.range k).map (fun j => (r + 1 + j) % n)).Nodup := by
+  rw [List.Nodup, List.pairwise_map]
+  refine List.Pairwise.imp_of_mem ?_ List.nodup_range
+  intro x y hx hy hne h
+  simp only [List.mem_range] at hx hy
+  rw [mod_lt_two (by omega), mod_lt_two (by omega)] at h
+  split at h <;> split at h <;> omega
 
 /-- The first `k < n` peers after `r` in the cyclic order (`(r + 1 + j) % n`): distinct, below `n`,
 other than `r`. -/
@@ -113,16 +125,16 @@ theorem cyc_peers {n r k : Nat} (hr : r < n) (hk : k + 1 ≤ n) :
 
 section EpNFacts
 variable [EpN]
-theorem nR_eq : nR = 2 * fR + 1 := EpN.n_eq
-theorem fR_ge : 2 ≤ fR := EpN.f_ge
-theorem fR_le : fR ≤ 3 := EpN.f_le
+theorem nR_unfold : nR = EpN.n := by unfold nR; rfl
+theorem fR_unfold : fR = EpN.f := by unfold fR; rfl
+theorem nR_eq : nR = 2 * fR + 1 := by rw [nR_unfold, fR_unfold]; exact EpN.n_eq
+theorem fR_ge : 2 ≤ fR := by rw [fR_unfold]; exact EpN.f_ge
+theorem fR_le : fR ≤ 3 := by rw [fR_unfold]; exact EpN.f_le
 theorem nR_ge : 5 ≤ nR := by have := nR_eq; have := fR_ge; omega
 theorem nR_le : nR ≤ 7 := by have := nR_eq; have := fR_le; omega
-theorem nR_unfold : nR = EpN.n := rfl
 /-- The two replica counts of this step (`2 ≤ F ≤ 3`): for the arithmetic that `omega` cannot do
 with a variable divisor. -/
 theorem nR_cases : nR = 5 ∨ nR = 7 := by have := nR_eq; have := fR_ge; have := fR_le; omega
-theorem fR_unfold : fR = EpN.f := rfl
 end EpNFacts
 
 /-- `ep_n`: the facts on `nR`/`fR` (`nR = 2 fR + 1`, `2 ≤ fR ≤ 3`, also unfolded) in the context,

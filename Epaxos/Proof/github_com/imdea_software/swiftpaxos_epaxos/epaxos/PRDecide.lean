@@ -11,7 +11,7 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PR
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 theorem find?_findIdx? {α : Type} [Inhabited α] (l : List α) (p : α → Bool) :
     l.find? p = (l.findIdx? p).map (fun j => l.getD j default) := by

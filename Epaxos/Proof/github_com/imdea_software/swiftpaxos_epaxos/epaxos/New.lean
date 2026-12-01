@@ -17,7 +17,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model
@@ -33,11 +33,11 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem set_pad5 {A : Type} (l : List A) (k : Nat) (hl : l.length = k) (hk : k < 5) (x y : A) :
-    (l ++ List.replicate (5 - k) x).set (sint.Z (W64 (k : Int))).toNat y =
-      (l ++ [y]) ++ List.replicate (5 - (k + 1)) x := by
-  have e : (sint.Z (W64 (k : Int))).toNat = l.length := by rw [hl]; word
-  rw [e, show 5 - k = (5 - (k + 1)) + 1 by omega, List.set_append_right _ _ (Nat.le_refl _),
+theorem set_pad5 {A : Type} (l : List A) (k : Nat) (hl : l.length = k) (hk : k < nR) (x y : A) :
+    (l ++ List.replicate (nR - k) x).set (sint.Z (W64 (k : Int))).toNat y =
+      (l ++ [y]) ++ List.replicate (nR - (k + 1)) x := by
+  have e : (sint.Z (W64 (k : Int))).toNat = l.length := by rw [hl]; have := nR_le; word
+  rw [e, show nR - k = (nR - (k + 1)) + 1 by omega, List.set_append_right _ _ (Nat.le_refl _),
     Nat.sub_self, List.replicate_succ]
   simp
 
@@ -65,7 +65,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
         logger ↦ (zeroValDef : dlog.Logger) }}
       (App (App (App (App (App (App (App (App (App (App (App
         (Val (@! epaxos.New)) (Val #c.Alias')) (Val #(W64 i))) (Val #sl)) (Val #true))
-        (Val #false)) (Val #false)) (Val #(W64 0))) (Val #false)) (Val #(W64 2))) (Val #cfg))
+        (Val #false)) (Val #false)) (Val #(W64 0))) (Val #false)) (Val #(W64 (fR : Int)))) (Val #cfg))
         (Val #logger))
     {{ (r : Loc), RET #r; isReplica γ i r ∗ ⌜r ≠ null⌝ }} := by
   wp_start as ⟨%Hk, Hid, Hfws, Heps, #Hlf, Hsl, #HCI, Hcfg, Hproxy, %Hc, Hlog⟩
@@ -75,11 +75,13 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
   ipersist Hlog
   ipersist Hsl
   ihave %Hok := listFinal_ok $$ Hlf
-  have hL5 : L.length = 5 := by unfold finalListOk at Hok; rw [Hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
-  have hi5 : i < 5 := by
+  have hL5 : L.length = nR := by unfold finalListOk at Hok; rw [Hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
+  have hi5 : i < nR := by
     have := (List.getElem?_eq_some_iff.mp Hk.2).1; omega
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
-  have hslen : sl.len = W64 5 := by
+  have hslen : sl.len = W64 nR := by
     have h1 := Hsll.1; rw [hL5] at h1; have := Hsll.2
     apply BitVec.eq_of_toInt_eq; word
   ipersist Hproxy
@@ -88,49 +90,49 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
     $Hproxy $Hlog] as %rr ⟨%p, %Hp, Hfresh⟩
   · ipureintro; exact ⟨Hk, rfl⟩
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch0 %γ0 ⟨#Hch0, -, Ho0⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch1 %γ1 ⟨#Hch1, -, Ho1⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch2 %γ2 ⟨#Hch2, -, Ho2⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch3 %γ3 ⟨#Hch3, -, Ho3⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch4 %γ4 ⟨#Hch4, -, Ho4⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 6000000)) as %ch5 %γ5 ⟨#Hch5, -, Ho5⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 6000000)) as %ch6 %γ6 ⟨#Hch6, -, Ho6⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 4000000)) as %ch7 %γ7 ⟨#Hch7, -, Ho7⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch8 %γ8 ⟨#Hch8, -, Ho8⟩
-  · ipureintro; decide
+  · ipureintro; word
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 2000000)) as %ch9 %γ9 ⟨#Hch9, -, Ho9⟩
-  · ipureintro; decide
+  · ipureintro; word
   rw [hslen]
-  wp_apply (wp_slice_make2 (V := GoSlice) (W64 5)) as %iss ⟨Hiss, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := GoSlice) (W64 (nR : Int))) as %iss ⟨Hiss, -⟩
+  · ipureintro; word
   try rw [hslen]
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %crt ⟨Hcrt, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %crt ⟨Hcrt, -⟩
+  · ipureintro; word
   try rw [hslen]
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %cut ⟨Hcut, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %cut ⟨Hcut, -⟩
+  · ipureintro; word
   try rw [hslen]
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %eut ⟨Heut, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %eut ⟨Heut, -⟩
+  · ipureintro; word
   try rw [hslen]
-  wp_apply (wp_slice_make2 (V := GoMap) (W64 5)) as %cfs ⟨Hcfs, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := GoMap) (W64 (nR : Int))) as %cfs ⟨Hcfs, -⟩
+  · ipureintro; word
   try rw [hslen]
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %ls ⟨Hls, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %ls ⟨Hls, -⟩
+  · ipureintro; word
   try rw [hslen]
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %lp ⟨Hlp, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %lp ⟨Hlp, -⟩
+  · ipureintro; word
   wp_apply (wp_map_make1 (K := w64) (V := w32) _ _) as %msk Hmsk
   wp_apply_core (chan.wp_make2 (V := Loc) (W64 2000000))
-  · ipureintro; decide
+  · ipureintro; word
   iintro %rch %γrc ⟨#Hrch, -, Hrco⟩
   wp_pures
   wp_load
@@ -155,16 +157,16 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
     fwRO_fields _ _ _ _ _ $$ Hro
   wp_auto
   -- the rows
-  ihave HI : (∃ k : Nat, "i" ∷ i_ptr ↦ W64 (k : Int) ∗ "%Hk5" ∷ ⌜k ≤ 5⌝ ∗
-      "Hrw" ∷ (∃ rows : List GoSlice, iss ↦* (rows ++ List.replicate (5 - k) (zero_val GoSlice)) ∗
+  ihave HI : (∃ k : Nat, "i" ∷ i_ptr ↦ W64 (k : Int) ∗ "%Hk5" ∷ ⌜k ≤ nR⌝ ∗
+      "Hrw" ∷ (∃ rows : List GoSlice, iss ↦* (rows ++ List.replicate (nR - k) (zero_val GoSlice)) ∗
         ⌜rows.length = k⌝ ∗
         [∗list] row ∈ rows, row ↦* List.replicate MAX_INSTANCE (null : Loc)) ∗
-      "Hcrt" ∷ crt ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (zero_val w32)) ∗
-      "Hcut" ∷ cut ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (zero_val w32)) ∗
-      "Heut" ∷ eut ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (zero_val w32)) ∗
-      "Hls" ∷ ls ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (zero_val w32)) ∗
-      "Hlp" ∷ lp ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (zero_val w32)) ∗
-      "Hcm" ∷ (∃ cms : List GoMap, cfs ↦* (cms ++ List.replicate (5 - k) (zero_val GoMap)) ∗
+      "Hcrt" ∷ crt ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (zero_val w32)) ∗
+      "Hcut" ∷ cut ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (zero_val w32)) ∗
+      "Heut" ∷ eut ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (zero_val w32)) ∗
+      "Hls" ∷ ls ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (zero_val w32)) ∗
+      "Hlp" ∷ lp ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (zero_val w32)) ∗
+      "Hcm" ∷ (∃ cms : List GoMap, cfs ↦* (cms ++ List.replicate (nR - k) (zero_val GoMap)) ∗
         ⌜cms.length = k⌝ ∗ [∗list] m ∈ cms, m ↦$ (∅ : GMap w64 Loc)) : IProp GF)
     $$ [i Hiss Hcrt Hcut Heut Hls Hlp Hcfs]
   · iexists 0
@@ -180,9 +182,9 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
     iapply BigSepL.bigSepL_nil.2; iempintro
   wp_for HI
   wp_if_destruct
-  · have hk5 : k < 5 := by rw [hL5] at *; word
+  · have hk5 : k < nR := by rw [hL5] at *; word
     wp_apply (wp_slice_make2 (V := Loc) (W64 10485760)) as %row ⟨Hrow, -⟩
-    · ipureintro; decide
+    · ipureintro; word
     icases Hrw with ⟨%rows, Hiss, %Hrl, Hrows⟩
     icases Hcm with ⟨%cms, Hcfs, %Hcml, Hcms⟩
     ihave %Hl_Hiss := ownSlice_len _ _ _ $$ Hiss
@@ -253,7 +255,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
     · ipureintro; simp [Hcml]
     iapply BigSepL.bigSepL_nil.2; iempintro
   -- after the rows: k = 5
-  have hk5 : k = 5 := by rw [hL5] at Hif; have : ¬ ((k : Int) < 5) := by word
+  have hk5 : k = nR := by rw [hL5] at Hif; have : ¬ ((k : Int) < nR) := by word
                          omega
   subst hk5
   icases Hrw with ⟨%rows, Hiss, %Hrl, Hrows⟩
@@ -266,7 +268,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
   generalize «$r0_ptr» = ep
   iStructNamedPrefix «$r0» "e_"
   wp_apply (wp_slice_make2 (V := state.Command) (W64 0)) as %cpm ⟨-, -⟩
-  · ipureintro; decide
+  · ipureintro; word
   -- the channels' bags
   iapply fupd_wp
   imod (start_bag (V := GoInterface) (deliverChanP γ i .prepare) (ChanState.Buffered []) ch0 γ0 trivial)
@@ -466,7 +468,7 @@ abbrev EpaxosNewSpecEp (isRep : EpNames → Nat → Loc → IProp GF) : Prop :=
       logger ↦ (zeroValDef : dlog.Logger) }}
     (App (App (App (App (App (App (App (App (App (App (App
       (Val (@! epaxos.New)) (Val #c.Alias')) (Val #(W64 i))) (Val #sl)) (Val #true))
-      (Val #false)) (Val #false)) (Val #(W64 0))) (Val #false)) (Val #(W64 2))) (Val #cfg))
+      (Val #false)) (Val #false)) (Val #(W64 0))) (Val #false)) (Val #(W64 (fR : Int)))) (Val #cfg))
       (Val #logger))
   {{ (r : Loc), RET #r; isRep γ i r ∗ ⌜r ≠ null⌝ }}
 

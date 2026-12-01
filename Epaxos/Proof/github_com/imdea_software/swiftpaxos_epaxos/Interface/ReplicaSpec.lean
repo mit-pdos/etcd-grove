@@ -32,7 +32,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -150,19 +150,19 @@ def replica.Replica.ComputeClosestPeers.spec : Prop :=
     (App (Val (fwMethod r go!"ComputeClosestPeers")) (Val #()))
   {{ (sl : GoSlice), RET #sl; ∃ ord : List w32, prefOrder r id L ord }}
 
-/-- `r.FastQuorumSize()`: `F + (F + 1) / 2` with `F = 2`. -/
+/-- `r.FastQuorumSize()`: `F + (F + 1) / 2`. -/
 def replica.Replica.FastQuorumSize.spec : Prop :=
   ∀ (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs),
   {{ pkgInit_replica (GF := GF) ∗ fwRO γ r id L p }}
     (App (Val (fwMethod r go!"FastQuorumSize")) (Val #()))
-  {{ RET #(W64 3); True }}
+  {{ RET #(W64 ((fR + (fR + 1) / 2 : Nat) : Int)); True }}
 
-/-- `r.SlowQuorumSize()`: `(N + 1) / 2` with `N = 5`. -/
+/-- `r.SlowQuorumSize()`: `(N + 1) / 2`. -/
 def replica.Replica.SlowQuorumSize.spec : Prop :=
   ∀ (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs),
   {{ pkgInit_replica (GF := GF) ∗ fwRO γ r id L p }}
     (App (Val (fwMethod r go!"SlowQuorumSize")) (Val #()))
-  {{ RET #(W64 3); True }}
+  {{ RET #(W64 (((nR + 1) / 2 : Nat) : Int)); True }}
 
 end heap
 

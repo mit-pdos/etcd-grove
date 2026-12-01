@@ -14,7 +14,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -152,7 +152,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
   have Hpre : ∃ S : Sys, Inv S ∧ i < nR ∧ S.rep i = σ := by
     obtain ⟨S, h1, h2⟩ := Hpre0; exact ⟨S, h1, hi, h2⟩
   obtain ⟨hid, hconf, hcrt1, hcrt2⟩ := propose_facts Hpre
-  have ei : sint.Z (W64 (sint.Z (W32 (i : Int)))) = i := by have : i < 5 := hi; word
+  have ei : sint.Z (W64 (sint.Z (W32 (i : Int)))) = i := by have := nR_le; word
   have ein : (sint.Z (W64 (sint.Z (W32 (i : Int))))).toNat = i := by rw [ei]; simp
   have hb : 0 ≤ sint.Z (W64 (sint.Z (W32 (i : Int)))) ∧ sint.Z (W64 (sint.Z (W32 (i : Int)))) < sint.Z crt.len := by
     rw [ei]; have h1 := Hclen.1; have h2 := Hclen.2
@@ -275,6 +275,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
       have : sint.Z ln < 2 ^ 63 - 1 := hov
       word
     wp_if_destruct
+    all_goals try simp only [sintZ_nR] at Hif
     · -- one more proposal
       have hkb : k < bs := by
         have h' : sint.Z (W64 (k : Int)) < sint.Z (ln + W64 1) := Hif
@@ -358,7 +359,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
     -- the model's state after `crtInstance[r.Id]++`, and the step's result
     obtain ⟨σ1, hσ1⟩ : ∃ σ1 : RState, σ1 = { σ with crtInstance := upd σ.crtInstance i (σ.crtInstance i + 1) } := ⟨_, rfl⟩
     have htoN : toN (W32 (i : Int)) = i := by
-      unfold toN; have : i < 5 := hi
+      unfold toN; have := nR_le
       rw [show sint.Z (W32 (i : Int)) = (i : Int) by word]; simp
     have hP : hPropose σ ps = ((startPhase1 σ1 (ps.map (·.cmd))
         ⟨toN (W32 (i : Int)), toN (σ.crtInstance i + 1)⟩ (W32 (i : Int)) (σ.crtInstance i + 1)
@@ -417,7 +418,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
     have hconf1 : ConfWf σ1 := by rw [hσ1]; exact hconf
     have hout1 := outsWf_tail _ _ (by have := propose_outsWf (σ := σ) ps hlen Hpv.2; rwa [hP] at this)
     have hq1 : 0 ≤ zz (W32 (i : Int)) ∧ zz (W32 (i : Int)) < nR := by
-      unfold zz; have : i < 5 := hi
+      unfold zz; have := nR_le
       rw [show sint.Z (W32 (i : Int)) = (i : Int) by word]; ep_n; unfold nR at *; omega
     wp_apply (wp_startPhase1 hS γ i r rr L p Rext ord σ1 csl (ps.map (·.cmd)) (W32 (i : Int))
       (σ.crtInstance i + 1) (W32 (i : Int)) psl (some ps) hwf1 hq1 hn0 hcsnn hconf1

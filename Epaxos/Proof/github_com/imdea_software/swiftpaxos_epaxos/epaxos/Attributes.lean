@@ -13,7 +13,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -297,6 +297,7 @@ theorem conflictRow_read_present (m : GoMap) (row : w64 → Option InstPair) (K 
   iapply Hclose
   rw [h]; simp only [Option.map_some, Option.getD_some]; iexact Hl
 
+set_option maxHeartbeats 1000000 in
 /-- `updateAttributes(cmds, seq, deps, replica, instance)`: reads the conflicts map, the
 instances it points to (`InstanceSpace[q][d].Seq`, through any slot predicate `P` that lets it
 read `Seq`: `SeqReadable`), `maxSeqPerKey`, `lastScan`/`lastPut` (fix S1); writes `deps` in

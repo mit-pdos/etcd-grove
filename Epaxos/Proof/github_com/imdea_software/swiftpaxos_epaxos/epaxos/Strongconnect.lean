@@ -16,7 +16,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof tarjan
@@ -48,6 +48,8 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
   intro F σ t v idxp wv hok hvis hv hc hroot hedge
   iloeb as IH generalizing %σ %t %v %idxp %wv %hok %hvis %hv %hc %hroot %hedge
   wp_start as ⟨#Hctx, Hheap⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   obtain ⟨hwf, hib, hi, hT, hcnt⟩ := hok
   obtain ⟨hvq, hvi⟩ := hwf.ids v wv hv
   unfold exHeap stackOwn
@@ -213,7 +215,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
     · iexists _; iframe Hst Hs Hcap; ipureintro
       simp only [slice.slice]; rw [show s1.cap - W64 0 = s1.cap by word]; have := Hs1.2; omega
     ipureintro
-    refine ⟨by decide, by ep_n; unfold nR; decide, ExRel.refl σ, hwf, hib,
+    refine ⟨by decide, by show sint.Z (W32 0) ≤ (nR : Int); have : sint.Z (W32 0) = 0 := rfl; omega, ExRel.refl σ, hwf, hib,
       push_visCount hcnt hvis hvq (by omega), push_ext hvis, by show t.n + 1 ≤ t.n + 1; omega,
       hT1, rfl, ⟨t.n, by simp [St.push]⟩, by simp [St.push], ⟨[], rfl⟩, fun y _ hy => ?_⟩
     simp only [zz, show sint.Z (W32 0) = 0 from rfl] at hy; omega
@@ -221,7 +223,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
   obtain ⟨Hq0, HqN, Hlp⟩ := Hq
   simp only [zz] at Hq0 HqN
   have hNz : sint.Z (W32 (sint.Z (W64 (L.length : Int)))) = (nR : Int) := by
-    rw [hNn]; ep_n; unfold nR; decide
+    rw [hNn]; word
   rw [hNz]
   wp_if_destruct
   · -- an iteration of the outer loop: row `q`

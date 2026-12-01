@@ -30,7 +30,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 namespace github_com.imdea_software.swiftpaxos_epaxos
 
@@ -52,14 +52,22 @@ theorem mem_replicaNodes {k : Nat} : k ∈ replicaNodes ↔ 2 ≤ k ∧ k ≤ mo
   · rintro ⟨a, ha, rfl⟩; omega
   · intro h; exact ⟨k - 2, by omega, by omega⟩
 
+theorem replicaNodes_nodup : replicaNodes.Nodup :=
+  List.Pairwise.map _ (fun _ _ h e => h (Nat.add_right_cancel e)) List.nodup_range
+
+theorem replicaNodes_length : replicaNodes.length = model.nR := by simp [replicaNodes]
+
 /-- The replica count of a well-formed deployment: `N = d.Replicas.length` (odd, 5 to 7),
 `F = (N - 1) / 2`. -/
-def epNOf (d : epaxos_dist.Deployment) (h : d.WF) : model.EpN where
+@[reducible] def epNOf (d : epaxos_dist.Deployment) (h : d.WF) : model.EpN where
   n := d.replicas.length
   f := (d.replicas.length - 1) / 2
   n_eq := by have := h.nr_odd; simp only [epaxos_dist.Deployment.nr] at this; omega
-  f_ge := by have := h.nr_ge; simp only [epaxos_dist.Deployment.nr] at this; omega
-  f_le := by have := h.nr_le; simp only [epaxos_dist.Deployment.nr] at this; omega
+  f_ge := by
+    have := h.nr_ge; have := h.nr_odd
+    simp only [epaxos_dist.Deployment.nr, epaxos_dist.minReplicas] at *; omega
+  f_le := by
+    have := h.nr_le; simp only [epaxos_dist.Deployment.nr, epaxos_dist.maxReplicas] at this; omega
 
 section cfg
 variable [EpCfg]

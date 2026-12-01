@@ -27,7 +27,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
   github_com.imdea_software.swiftpaxos_epaxos.kvs
@@ -87,19 +87,25 @@ theorem Op.wp_proof
   wp_auto
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   have hir := opAddr_get c
-  have hlen5 : sl.len = W64 5 := by
+  have hn5 := model.nR_ge
+  have hn7 := model.nR_le
+  have hlen5 : sl.len = W64 (model.nR : Int) := by
     have h1 : replicaAddrs.length = sint.nat sl.len := Hlen.1
-    have : replicaAddrs.length = 5 := by rw [replicaAddrs_eq_cfg, cfg_nr]
+    have : replicaAddrs.length = model.nR := by rw [replicaAddrs_eq_cfg, cfg_nr]
     have h2 := Hlen.2
     word
-  rw [hlen5, if_neg (by decide)]
+  rw [hlen5, if_neg (by word)]
   try wp_auto
-  have hi0 : 0 ≤ sint.Z (c % W64 5) := by word
-  have hi5 : sint.Z (c % W64 5) < sint.Z sl.len := by rw [hlen5]; word
+  have hi0 : 0 ≤ sint.Z (c % W64 (model.nR : Int)) := by word
+  have hi5 : sint.Z (c % W64 (model.nR : Int)) < sint.Z sl.len := by
+    rw [hlen5]
+    have := opAddr_lt c
+    word
   simp only [hi0, hi5, _root_.and_self, ↓reduceIte]
   wp_apply wp_load_slice_index sl _ replicaAddrs _ (opAddr c) hi0 $$ [Hsl] as -
   · iframe #; ipureintro
-    rw [show (sint.Z (c % W64 5)).toNat = uint.nat (c % W64 5) by word]; exact hir
+    rw [show (sint.Z (c % W64 (model.nR : Int))).toNat = uint.nat (c % W64 (model.nR : Int)) by
+      have := opAddr_lt c; word]; exact hir
   unfold clientInvs
   icases Hinvs with ⟨#Haps, #Hrole⟩
   ihave #Hap := BigSepL.bigSepL_lookup hir $$ Haps

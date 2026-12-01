@@ -11,7 +11,7 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Mo
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 /-- The replies after `m` is recorded. -/
 def prReps (lb : LbRec) (m : PrepareReply) : List PReply := lb.prepareReplies ++ [⟨m, false⟩]

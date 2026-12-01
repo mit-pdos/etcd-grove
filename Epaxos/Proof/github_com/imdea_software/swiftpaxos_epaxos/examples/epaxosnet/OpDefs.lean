@@ -4,7 +4,7 @@
 `repAccP_client`, `replyEnc_prefix`, `reply_nextIs`, `reply_read`).
 
 `Op(reps, c, in)` (`epaxosnet.go`): client `c` dials the replica address `reps[c mod len(reps)]`
-(`reps` the deployment's five replicas: `replicaAddrs[c mod 5]`), registers the connection as its op (`escrow_register`, with the
+(`reps` the deployment's `N` replicas: `replicaAddrs[c mod N]`), registers the connection as its op (`escrow_register`, with the
 dialer's fresh token and the update `opU`), writes the `PROPOSE` tag and its `Propose`
 (`proposeBytes c i`), reads a `ProposeReplyTS` (the protocol `repAccP` of a client connection: it
 carries `fired γ cid o` and the output's value), claims its escrow (`escrow_claim`) and returns
@@ -27,7 +27,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
   github_com.imdea_software.swiftpaxos_epaxos.kvs
@@ -62,11 +62,19 @@ section opaddr
 variable [EpCfg]
 
 /-- The replica address client `c` dials: `reps[c mod len(reps)]`, `reps` the deployment's replicas. -/
-def opAddr (c : w64) : GoString := replicaAddrs.getD (uint.nat (c % W64 5)) []
+def opAddr (c : w64) : GoString := replicaAddrs.getD (uint.nat (c % W64 (model.nR : Int))) []
 
-theorem opAddr_get (c : w64) : replicaAddrs[uint.nat (c % W64 5)]? = some (opAddr c) := by
-  have h5 : uint.nat (c % W64 5) < 5 := by word
-  have hl : replicaAddrs.length = 5 := by rw [replicaAddrs_eq_cfg, cfg_nr]
+theorem opAddr_lt (c : w64) : uint.nat (c % W64 (model.nR : Int)) < model.nR := by
+  have := model.nR_ge; have := model.nR_le
+  have h : uint.nat (W64 (model.nR : Int)) = model.nR := by word
+  have h' : uint.nat (c % W64 (model.nR : Int)) = uint.nat c % uint.nat (W64 (model.nR : Int)) := by
+    simp only [uint.nat, BitVec.toNat_umod]
+  rw [h', h]; exact Nat.mod_lt _ (by omega)
+
+theorem opAddr_get (c : w64) :
+    replicaAddrs[uint.nat (c % W64 (model.nR : Int))]? = some (opAddr c) := by
+  have h5 := opAddr_lt c
+  have hl : replicaAddrs.length = model.nR := by rw [replicaAddrs_eq_cfg, cfg_nr]
   unfold opAddr
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
   rfl

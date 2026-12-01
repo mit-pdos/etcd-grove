@@ -11,7 +11,7 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -94,7 +94,7 @@ theorem inv0_step_execBump' (S : Sys) (i q : Nat) (hS : Inv0 S) (hq : q < nR)
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 theorem mem_sccSort (σ : RState) (C : List InstId) (x : InstId) : x ∈ sccSort σ C ↔ x ∈ C := by
   simp only [sccSort]; exact List.mem_mergeSort

@@ -20,7 +20,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -91,8 +91,9 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
   · inext
     unfold masterLockInv masterLists
     iexists [], x.nodeList', x.addrList', x.portList', x.leader', x.alive', x.latencies',
-      List.replicate 5 false, List.replicate 5 false, List.replicate 5 (W64 0), false
-    simp only [List.length_nil, List.map_nil, Nat.zero_lt_succ, ↓reduceIte]
+      List.replicate model.nR false, List.replicate model.nR false, List.replicate model.nR (W64 0), false
+    have h0 : 0 < model.nR := by have := model.nR_ge; omega
+    simp only [List.length_nil, List.map_nil, h0, ↓reduceIte]
     iframe
     iframe leader alive latencies
     ipureintro
@@ -121,7 +122,7 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
   wp_apply (wp_Master_Printf hP) $$ [$Logger $Hlog]
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
     (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #(W64 5)]
+  iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #(W64 (model.nR : Int))]
   wp_auto
   isplitl []
   · ipureintro; rfl

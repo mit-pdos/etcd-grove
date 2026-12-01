@@ -12,7 +12,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -131,7 +131,7 @@ theorem masterGetReplicaList.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF)) 
     wp_auto
     wp_apply wp_slice_append $$ [$Hrl $Hrlc $Hsl1] as %rl' ⟨Hrl, Hrlc, -⟩
     have hkl : ks.length = sint.nat nl.len := by simpa using Hnll.1
-    have hiw5 : sint.nat iw < 5 := by word
+    have hiw5 : sint.nat iw < model.nR := by word
     list_elem alv (sint.nat iw) as y
     rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z alsl.len by simp [halvl] at Halvl; word)]
     wp_apply wp_load_slice_index alsl (sint.Z iw) _ _ y (by word) $$ [$Halv] as Halv

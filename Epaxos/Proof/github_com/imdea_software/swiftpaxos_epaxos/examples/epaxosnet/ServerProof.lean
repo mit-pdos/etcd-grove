@@ -32,7 +32,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 open github_com.imdea_software.swiftpaxos_epaxos.netrpcw
@@ -52,11 +52,12 @@ variable [log.Assumptions] [net.http.Assumptions]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The deployment's replicas slice has five elements. -/
+/-- The deployment's replicas slice has `N` elements. -/
 theorem replicas_len (v : examples.epaxosnet.Deployment)
     (h : EpCfg.cfgD.nr = sint.nat v.Replicas'.len ∧ 0 ≤ sint.Z v.Replicas'.len) :
-    v.Replicas'.len = W64 5 := by
+    v.Replicas'.len = W64 (model.nR : Int) := by
   have := cfg_nr
+  have := model.nR_le
   simp only [epaxos_dist.Deployment.nr] at h
   word
 
@@ -189,7 +190,9 @@ theorem Replica.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
   try wp_auto
   have hN := wp_New γ (i + 2) (uint.nat rid) L nl cfg «$a10_ptr» c
   rw [show (W64 ((uint.nat rid : Nat) : Int)) = rid from by word] at hN
-  rw [hlen, show BitVec.sdiv (W64 5 - W64 1) (W64 2) = W64 2 by decide]
+  rw [hlen, show BitVec.sdiv (W64 (model.nR : Int) - W64 1) (W64 2) = W64 (model.fR : Int) by
+    rcases (show model.fR = 2 ∨ model.fR = 3 by have := model.fR_ge; have := model.fR_le; omega)
+      with h | h <;> rw [model.nR_eq, h] <;> decide]
   ihave #Hep : isPkgInit (PROP := IProp GF)
     pkg_id.github_com.imdea_software.swiftpaxos_epaxos.epaxos $$ []
   · iPkgInit

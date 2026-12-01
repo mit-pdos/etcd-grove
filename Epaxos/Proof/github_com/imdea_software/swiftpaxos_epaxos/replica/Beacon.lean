@@ -17,7 +17,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -32,7 +32,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 /-- The stream of peer `t`'s connection may continue with a beacon (reply) `m`. -/
 theorem slot_beacon_ok (γ : EpNames) (id : Nat) (L : List GoString) (t : Nat) (cid : Nat)
     (side : Bool) (ws : List Msg) (m : Msg) (ht : t < L.length) (hid : id < L.length)
-    (hL : L.length = 5) (hwf : ∀ x ∈ ws, x.wf) (hm : m.wf) (hp : m.isProto = false) :
+    (hL : L.length = nR) (hwf : ∀ x ∈ ws, x.wf) (hm : m.wf) (hp : m.isProto = false) :
     listFinal (GF := GF) γ L -∗ roleElem γ cid (.peer (W64 (dialerOf id t side))) -∗
       peerConn γ (if side then t else id) (if side then id else t) cid -∗
       sentHalf γ id t (protoMsgs ws) -∗
@@ -55,7 +55,8 @@ theorem slot_beacon_ok (γ : EpNames) (id : Nat) (L : List GoString) (t : Nat) (
     iframe Hrole
     simp only
     have hd : uint.nat (W64 (id : Int)) = id := by
-      have : id < 5 := by omega
+      have : id < nR := by omega
+      have := nR_le
       word
     ihave Hok := peerStreamOk_snoc (GF := GF) γ (L.getD t []) (W64 (id : Int)) false cid t ws m hm $$ Ha
     rw [hd] at *
@@ -72,7 +73,8 @@ theorem slot_beacon_ok (γ : EpNames) (id : Nat) (L : List GoString) (t : Nat) (
     iframe Hrole
     simp only
     have hd : uint.nat (W64 (t : Int)) = t := by
-      have : t < 5 := by omega
+      have : t < nR := by omega
+      have := nR_le
       word
     ihave Hok := peerStreamOk_snoc (GF := GF) γ (L.getD id []) (W64 (t : Int)) true cid id ws m hm $$ Ha
     rw [hd] at *
@@ -125,11 +127,12 @@ theorem replica.Replica.ReplyBeacon.specI_holds (hPrintf : dlog.Logger.Printf.sp
   icases fwPeers_open γ id L _ _ _ _ _ t Ht.1 Ht.2 $$ Hpeers
     with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hslot, Hpeers⟩
   ihave %Hwl := ownSlice_len _ _ _ $$ Hws
-  have hL5 : L.length = 5 := HL.1
-  have ht5 : t < 5 := by have := Ht.1; omega
+  have hL5 : L.length = nR := HL.1
+  have hnR7 := nR_le
+  have ht5 : t < nR := by have := Ht.1; omega
   have htz : sint.Z (W64 (sint.Z (W32 (t : Int)))) = (t : Int) := by word
-  have hws5 : ws.length = 5 := by rw [Hlen.2.1, hL5]
-  have hwlen : sint.Z p.writers.len = 5 := by
+  have hws5 : ws.length = nR := by rw [Hlen.2.1, hL5]
+  have hwlen : sint.Z p.writers.len = nR := by
     have h1 := Hwl.1; rw [hws5] at h1; have h2 := Hwl.2; word
   rw [htz, if_pos (show 0 ≤ (t : Int) ∧ (t : Int) < sint.Z p.writers.len by omega)]
   have hwt : ws[t]? = some (ws.getD t null) := by
@@ -284,11 +287,12 @@ theorem replica.Replica.SendBeacon.spec_holds (hPrintf : dlog.Logger.Printf.spec
   icases fwPeers_open γ id L _ _ _ _ _ t Ht.1 Ht.2 $$ Hpeers
     with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hslot, Hpeers⟩
   ihave %Hwl := ownSlice_len _ _ _ $$ Hws
-  have hL5 : L.length = 5 := HL.1
-  have ht5 : t < 5 := by have := Ht.1; omega
+  have hL5 : L.length = nR := HL.1
+  have hnR7 := nR_le
+  have ht5 : t < nR := by have := Ht.1; omega
   have htz : sint.Z (W64 (sint.Z (W32 (t : Int)))) = (t : Int) := by word
-  have hws5 : ws.length = 5 := by rw [Hlen.2.1, hL5]
-  have hwlen : sint.Z p.writers.len = 5 := by
+  have hws5 : ws.length = nR := by rw [Hlen.2.1, hL5]
+  have hwlen : sint.Z p.writers.len = nR := by
     have h1 := Hwl.1; rw [hws5] at h1; have h2 := Hwl.2; word
   rw [htz, if_pos (show 0 ≤ (t : Int) ∧ (t : Int) < sint.Z p.writers.len by omega)]
   have hwt : ws[t]? = some (ws.getD t null) := by

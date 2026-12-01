@@ -17,7 +17,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -53,13 +53,13 @@ theorem prefPeers_ok (i : Nat) (ord : List w32) (hp : (ord.map (fun x => sint.na
     have h1 : (ord.map (fun x => sint.nat x))[k]'(by simp; omega) =
         (ord.map (fun x => sint.nat x))[nR - 1]'(by simp [hlen]; ep_n; unfold nR; omega) := by
       simp only [List.getElem_map, he, hl']
-      have : i < 5 := hi
+      have := nR_le
       unfold sint.nat; word
     have := hnd.getElem_inj.mp h1
     ep_n; unfold nR at this hk; omega
   have hnn' : 0 ≤ sint.Z ord[k] := hnn _ (List.getElem_mem hk')
   have ho : ord[k] = W32 (sint.nat ord[k] : Int) := by
-    have : sint.nat ord[k] < 5 := hlt
+    have := nR_le
     unfold sint.nat at *
     apply BitVec.eq_of_toInt_eq
     have e : ((sint.Z ord[k]).toNat : Int) = sint.Z ord[k] := Int.toNat_of_nonneg hnn'
@@ -292,7 +292,6 @@ theorem wp_bcastAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   · -- an iteration: peer `ord[k]`
     have hk : k < nR - 1 := by
       have h := Hif; rw [hL5] at h; ep_n; unfold nR at *; have := Hks.1
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       have : sint.Z (W64 ((k : Nat) : Int)) = (k : Int) := by word
       word
     obtain ⟨t, hot, htn, hti, htt⟩ := prefPeers_ok i ord hperm hlast hi hord k hk
@@ -331,7 +330,7 @@ theorem wp_bcastAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     imodintro
     rw [bcastRep_noTrack _ _ _ rfl]
     have hk1 : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
-      have : k < 4 := hk; word
+      have := nR_le; word
     have hdrop' : (bcastAcceptOf σ ⟨toN replica, toN n⟩ (acceptOf σ replica n lb)).peers.drop k =
         t :: (bcastAcceptOf σ ⟨toN replica, toN n⟩ (acceptOf σ replica n lb)).peers.drop (k + 1) := by
       rw [hpeers]; exact hdrop
@@ -385,7 +384,8 @@ theorem wp_bcastAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
         iexact Ho
       iintro ⟨-, Ho⟩
       wp_auto
-      have hn2 : sint.Z (BitVec.sdiv (W64 (L.length : Int)) (W64 2)) = 2 := by rw [hL5]; rfl
+      have hn2 : sint.Z (BitVec.sdiv (W64 (L.length : Int)) (W64 2)) = ((nR / 2 : Nat) : Int) := by
+        rw [hL5]; rcases nR_cases with h | h <;> rw [h] <;> rfl
       have hs1 : sint.Z (W64 (s : Int) + W64 1) = (s : Int) + 1 := by
         have := Hks.2; ep_n; unfold nR at *; word
       rw [hn2, hs1]
@@ -421,7 +421,6 @@ theorem wp_bcastAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   · -- every peer read: the loop ends
     have hk4 : k = nR - 1 := by
       have h := Hif; rw [hL5] at h; have := Hks.1; ep_n; unfold nR at *
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hnone : ({ bcastAcceptOf σ ⟨toN replica, toN n⟩ (acceptOf σ replica n lb) with
         peers := (bcastAcceptOf σ ⟨toN replica, toN n⟩ (acceptOf σ replica n lb)).peers.drop k,

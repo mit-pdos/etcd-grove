@@ -15,7 +15,7 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -347,7 +347,7 @@ theorem inv_step_execBump' (S : Sys) (i q : Nat) (hS : Inv S) (hq : q < nR)
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs AuxProof BcastProof
 
@@ -527,7 +527,7 @@ theorem inv_step_bcast' (S : Sys) (i : Nat) (b : Bcast) (a : Bool) (hS : Inv S)
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 /-- (MODEL-REQUEST epaxos-2) A sent Commit, Accept or PreAccept carries a non-empty command
 list. -/

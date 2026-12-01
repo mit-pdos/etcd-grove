@@ -17,7 +17,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -256,11 +256,11 @@ theorem wp_handleCommit (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStrin
       | some lb => iprop(⌜y.lb' ≠ null⌝ ∗ ownLb γ i false y.lb' lb))
     with [Hc Hcs Hylb Houts inst Hy] as ⟨inst, Hy, Hc, Hcs, Hylb⟩
   · -- the instance's own leader
-    have hi5 : (i : Int) < 5 := by
+    have hi5 : (i : Int) < nR := by
       have := HLn.2; have := HLn.1; ep_n; simp only [nRep] at *; omega
     have hid : toN m.replica = σ.id := by
       rw [hw.id, Hif]; simp only [toN]
-      have : sint.Z (W32 (i : Int)) = (i : Int) := by word
+      have : sint.Z (W32 (i : Int)) = (i : Int) := by have := nR_le; word
       rw [this]; simp
     have hskip : ∀ (hs : commitRp σ m (commitW0 σ m) = (commitW0 σ m, [])),
         (c ↦ epaxos.Commit.mk m.leaderId m.replica m.inst m.ballot cs m.seq ds ∗

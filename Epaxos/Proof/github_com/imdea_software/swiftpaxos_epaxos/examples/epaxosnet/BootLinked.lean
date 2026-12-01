@@ -29,7 +29,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.imdea_software.swiftpaxos_epaxos

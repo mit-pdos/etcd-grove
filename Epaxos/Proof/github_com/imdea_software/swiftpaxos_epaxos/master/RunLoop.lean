@@ -20,7 +20,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -103,7 +103,7 @@ theorem wp_btl (hBtl : btlCall.spec (GF := GF)) (W : net.rpc.RpcWorld GF) (k : N
   icases Hpost with (⟨-, Hbl⟩ | ⟨-, Hbl⟩) <;> iexact Hbl
 
 set_option goose.wp.extras true in
-set_option maxHeartbeats 3200000 in
+set_option maxHeartbeats 0 in
 theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     (hF : dlog.Logger.Fatal.spec (GF := GF)) (hNew : NewBeTheLeaderReply.specM (GF := GF))
     (hUpd : UpdateBeTheLeaderReply.specM (GF := GF)) (hBtl : btlCall.spec (GF := GF))
@@ -111,6 +111,8 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     Master.run.specM (GF := GF) γ W := by
   intro m
   wp_start as ⟨#Hm, Hr⟩
+  have hnR5 := model.nR_ge
+  have hnR7 := model.nR_le
   unfold isMaster
   icases Hm with ⟨#Hpkg, %mu, %cfg, %logger, %ic, %c, #Hlock, #Hmu, #Hic, #Hcond, #HN, #Hcfgf, #Hcfg, %Hld, #Hlogf, #Hlog⟩
   ihave #Hdefs : isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs $$ []
@@ -128,15 +130,15 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
   icases (masterLockInv_iff γ m).1 $$ Hinv with ⟨%ks, %nl, %al, %pl, %ldsl, %alsl, %latsl, %ld, %alv, %lat, %fi, %Hks, Hlists, #Hldf, Hld, #Half, Halv, #Hlatf, Hlat, Hfi⟩
   obtain ⟨hnd, hsub, hnlc, halc, hplc, hldl, halvl, hlatl⟩ := Hks
   have hks5 := ks_le ks hnd hsub
-  by_cases h5 : ks.length < 5
+  by_cases h5 : ks.length < model.nR
   · unfold masterLists
     rw [ite_eq_left_of_eq_true _ _ (eq_true h5)]
     icases Hlists with ⟨Hnlf, Hnl, Hnlc, Hadf, Hal, Halc, Hplf, Hpl, Hplc, Hunset⟩
     ihave %Hnll := ownSlice_len _ _ _ $$ Hnl
     wp_auto
-    rw [decide_eq_false (show ¬ nl.len = W64 5 by
+    rw [decide_eq_false (show ¬ nl.len = W64 (model.nR : Int) by
       intro h; rw [h, List.length_map] at Hnll; have h1 := Hnll.1
-      have : sint.nat (W64 5) = 5 := rfl
+      have : sint.nat (W64 (model.nR : Int)) = model.nR := by ep_n; word
       omega)]
     wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hld Halv Hlat Hfi Hnlf Hnl Hnlc Hadf Hal Halc
@@ -155,9 +157,9 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     rw [ite_eq_right_of_eq_false _ _ (eq_false h5)]
     icases Hlists with ⟨#Hnlf, #Hnl, #Hadf, #Hal, #Hplf, #Hpl, #Hlf⟩
     ihave %Hnll := ownSlice_len _ _ _ $$ Hnl
-    have hk5 : ks.length = 5 := by omega
+    have hk5 : ks.length = model.nR := by omega
     wp_auto
-    rw [decide_eq_true (show nl.len = W64 5 by
+    rw [decide_eq_true (show nl.len = W64 (model.nR : Int) by
       rw [List.length_map, hk5] at Hnll; word)]
     wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hld Halv Hlat Hfi]
@@ -174,7 +176,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         "i" ∷ i_ptr ↦ iw ∗ "Hndsf" ∷ mfld m go!"nodes" ↦ nds ∗ "Hnds" ∷ nds ↦* ns ∗
         "Hnext" ∷ mfld m go!"nextLeader" ↦ W64 (-1) ∗
         "#Hcl" ∷ clisOk W ns (sint.nat iw) ∗
-        "%Hi" ∷ ⌜0 ≤ sint.Z iw ∧ sint.Z iw ≤ 5 ∧ ns.length = 5⌝ : IProp GF)
+        "%Hi" ∷ ⌜0 ≤ sint.Z iw ∧ sint.Z iw ≤ model.nR ∧ ns.length = model.nR⌝ : IProp GF)
         $$ [i Hndsf Hnds Hnext]
     · iexists (W64 0), _
       iframe
@@ -184,8 +186,9 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       ipureintro; simp
     wp_for HI
     wp_if_destruct
-    · have hlt : sint.Z iw < 5 := by
-        have h5' : sint.Z (W64 5) = 5 := rfl
+    all_goals try simp only [sintZ_nR] at Hif
+    · have hlt : sint.Z iw < model.nR := by
+        have h5' : sint.Z (W64 (model.nR : Int)) = model.nR := by ep_n; word
         omega
       have hkl : sint.nat iw < ks.length := by rw [hk5]; word
       obtain ⟨k, hkget⟩ : ∃ k, ks[sint.nat iw]? = some k := ⟨_, List.getElem?_eq_getElem hkl⟩
@@ -261,7 +264,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       icases (masterLockInv_iff γ m).1 $$ Hinv with ⟨%ks', %nl', %al', %pl', %ldsl', %alsl', %latsl', %ld', %alv', %lat', %fi', %Hks', Hlists', #Hldf', Hld', #Half', Halv', #Hlatf', Hlat', Hfi'⟩
       icombine Hldf Hldf' gives %Hldeq
       subst Hldeq
-      have hldl' : ld'.length = 5 := Hks'.2.2.2.2.2.1
+      have hldl' : ld'.length = model.nR := Hks'.2.2.2.2.2.1
       have hiw5 : sint.nat iw < ld'.length := by rw [hldl']; word
       obtain ⟨b, hb⟩ : ∃ b, ld'[sint.nat iw]? = some b := ⟨_, List.getElem?_eq_getElem hiw5⟩
       ihave %Hldl' := ownSlice_len _ _ _ $$ Hld'
@@ -298,8 +301,9 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_alloc la as Hla
       wp_auto
       ihave %Hndsl2 := ownSlice_len _ _ _ $$ Hnds
-      rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z nds.len by
-        rw [Hi.2.2] at Hndsl; word)]
+      have hndl : sint.Z iw < sint.Z nds.len :=
+        sintZ_lt_of_toNat (Hi.2.2 ▸ Hndsl.1).symm Hndsl.2 hlt
+      rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z nds.len from ⟨Hi.1, hndl⟩)]
       wp_apply wp_load_slice_index nds (sint.Z iw) _ _ cl (by word) $$ [$Hnds] as Hnds
       · ipureintro; rw [List.getElem?_set_self]; rw [Hi.2.2]; word
       wp_apply (wp_btl hBtl W k cl la bl hkr (hssR HW.1 k hkr)) $$ [$Hready $Hcli $Hla $Hbl] as %e Hbl
@@ -337,7 +341,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       all_goals iframe Hcl'
       all_goals ipureintro; refine ⟨by word, by word, ?_⟩; simp [Hi.2.2]
     -- the dial loop is over: five clients
-    have hiw5 : sint.nat iw = 5 := by word
+    have hiw5 : sint.nat iw = model.nR := toNat_eq_of_le Hi.2.1 (by first | exact Hif | (rw [← sintZ_nR]; exact Hif))
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
     icases (masterLockInv_iff γ m).1 $$ Hinv with ⟨%ks', %nl', %al', %pl', %ldsl', %alsl', %latsl', %ld', %alv', %lat', %fi', %Hks', Hlists', #Hldf', Hld', #Half', Halv', #Hlatf', Hlat', Hfi'⟩
     icombine Half0 Half' gives %Haleq
@@ -347,11 +351,11 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     icombine Halv0 Halv' as Halv
     rename_i ivar_ptr
     irename : (ivar_ptr ↦ (zero_val w64) : IProp GF) => Hkey
-    have hld5 : ld'.length = 5 := Hks'.2.2.2.2.2.1
+    have hld5 : ld'.length = model.nR := Hks'.2.2.2.2.2.1
     ihave HP : (∃ (jw kv : w64) (nv : Loc) (alv ld : List Bool) (nlb : Bool),
         "i" ∷ i_ptr ↦ jw ∗ "Hkey" ∷ ivar_ptr ↦ kv ∗ "node" ∷ node_ptr ↦ nv ∗
         "Halv" ∷ alsl0 ↦* alv ∗ "Hld'" ∷ ldsl' ↦* ld ∗ "new_leader" ∷ new_leader_ptr ↦ nlb ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z jw ∧ sint.Z jw ≤ 5 ∧ alv.length = 5 ∧ ld.length = 5⌝ : IProp GF)
+        "%Hj" ∷ ⌜0 ≤ sint.Z jw ∧ sint.Z jw ≤ model.nR ∧ alv.length = model.nR ∧ ld.length = model.nR⌝ : IProp GF)
         $$ [i Hkey node Halv Hld' new_leader]
     · iexists (W64 0), _, _, _, _, _
       iframe
@@ -360,7 +364,8 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     wp_for HP
     irename i => Hctr
     wp_if_destruct
-    · have hj5 : sint.nat jw < 5 := by rw [Hi.2.2] at Hndsl; word
+    all_goals try simp only [sintZ_nR] at Hif
+    · have hj5 : sint.nat jw < model.nR := by rw [Hi.2.2] at Hndsl; word
       unfold clisOk
       ihave ⟨%cj, %Hcj, #Hcj⟩ := Hcl $$ %(sint.nat jw) %(by rw [hiw5]; exact hj5)
       unfold cliOk
@@ -380,10 +385,12 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_apply (hPing W kj cj pa pr hkj (hssR HW.1 kj hkj)) $$ [$Hready $Hclj $Hpa $Hpr] as %e -
       ihave %Halvl := ownSlice_len _ _ _ $$ Halv
       ihave %Hldl := ownSlice_len _ _ _ $$ Hld'
-      have hja : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len := by
-        rw [Hj.2.2.1] at Halvl; word
-      have hjl : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl'.len := by
-        rw [Hj.2.2.2] at Hldl; word
+      have hjw : sint.Z jw < model.nR := by
+        have := hj5; change (sint.Z jw).toNat < _ at this; omega
+      have hja : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len :=
+        ⟨Hj.1, sintZ_lt_of_toNat (Hj.2.2.1 ▸ Halvl.1).symm Halvl.2 hjw⟩
+      have hjl : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl'.len :=
+        ⟨Hj.1, sintZ_lt_of_toNat (Hj.2.2.2 ▸ Hldl.1).symm Hldl.2 hjw⟩
       rcases e with ei | _
       · wp_auto
         rw [ite_eq_left hja]
@@ -430,11 +437,11 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       iframe Hldf' Half0 Hlatf'
       ipureintro; exact ⟨hnd', hsub', hnlc', halc', hplc', Hj.2.2.2, Hj.2.2.1, hlatl'⟩
     -- the endless loop
-    have halvl : alv.length = 5 := Hj.2.2.1
+    have halvl : alv.length = model.nR := Hj.2.2.1
     clear Hj
     ihave HL : (∃ (alv : List Bool) (nlb : Bool),
         "Halv0" ∷ alsl0 ↦*{DFrac.own (1 : Qp).half} alv ∗ "new_leader" ∷ new_leader_ptr ↦ nlb ∗
-        "%Halvl" ∷ ⌜alv.length = 5⌝ : IProp GF) $$ [Halv0 new_leader]
+        "%Halvl" ∷ ⌜alv.length = model.nR⌝ : IProp GF) $$ [Halv0 new_leader]
     · iexists alv, nlb
       iframe
       ipureintro; exact halvl
@@ -446,7 +453,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     ihave HP : (∃ (jw kv : w64) (nv : Loc) (alv : List Bool) (nlb : Bool),
         "i" ∷ i_ptr ↦ jw ∗ "Hkey" ∷ ivar_ptr ↦ kv ∗ "node" ∷ node_ptr ↦ nv ∗
         "Halv0" ∷ alsl0 ↦*{DFrac.own (1 : Qp).half} alv ∗ "new_leader" ∷ new_leader_ptr ↦ nlb ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z jw ∧ sint.Z jw ≤ 5 ∧ alv.length = 5⌝ : IProp GF)
+        "%Hj" ∷ ⌜0 ≤ sint.Z jw ∧ sint.Z jw ≤ model.nR ∧ alv.length = model.nR⌝ : IProp GF)
         $$ [i Hkey node Halv0 new_leader]
     · iexists (W64 0), _, _, _, _
       iframe
@@ -454,7 +461,8 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     wp_for HP
     irename i => Hctr
     wp_if_destruct
-    · have hj5 : sint.nat jw < 5 := by rw [Hi.2.2] at Hndsl; word
+    all_goals try simp only [sintZ_nR] at Hif
+    · have hj5 : sint.nat jw < model.nR := by rw [Hi.2.2] at Hndsl; word
       unfold clisOk
       ihave ⟨%cj, %Hcj, #Hcj⟩ := Hcl $$ %(sint.nat jw) %(by rw [hiw5]; exact hj5)
       unfold cliOk
@@ -488,7 +496,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         rw [hld2] at Hldl; word
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
-          "%Hl" ∷ ⌜alv'.length = 5 ∧ ld'.length = 5⌝ : IProp GF) $$ [Halv Hld2 new_leader]
+          "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
       · iexists _, _, _
         iframe
         ipureintro; exact ⟨Hj.2.2, hld2⟩
@@ -507,7 +515,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_auto
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
-          "%Hl" ∷ ⌜alv'.length = 5 ∧ ld'.length = 5⌝ : IProp GF) $$ [Halv Hld2 new_leader]
+          "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
       · iexists _, _, _
         iframe
         ipureintro; simp [Hl]
@@ -518,7 +526,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       · ipureintro; rw [Hl.2]; word
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
-          "%Hl" ∷ ⌜alv'.length = 5 ∧ ld'.length = 5⌝ : IProp GF) $$ [Halv Hld2 new_leader]
+          "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
       · iexists _, _, _
         iframe
         ipureintro; simp [Hl]
@@ -530,7 +538,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       · ipureintro; rw [Hl.1]; word
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
-          "%Hl" ∷ ⌜alv'.length = 5 ∧ ld'.length = 5⌝ : IProp GF) $$ [Halv Hld2 new_leader]
+          "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
       · iexists _, _, _
         iframe
         ipureintro; simp [Hl]
@@ -558,17 +566,18 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     wp_auto
     rename_i ivar_ptr
     irename : (ivar_ptr ↦ (zero_val w64) : IProp GF) => Hkey
-    have halv5 : alv.length = 5 := Hj.2.2
+    have halv5 : alv.length = model.nR := Hj.2.2
     clear Hj
     ihave HB : (∃ (jw kv : w64), "i" ∷ i_ptr ↦ jw ∗ "Hkey" ∷ ivar_ptr ↦ kv ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z jw ∧ sint.Z jw ≤ 5⌝ : IProp GF) $$ [i Hkey]
+        "%Hj" ∷ ⌜0 ≤ sint.Z jw ∧ sint.Z jw ≤ model.nR⌝ : IProp GF) $$ [i Hkey]
     · iexists (W64 0), _
       iframe
       ipureintro; simp
     wp_for HB
     irename i => Hctr
     wp_if_destruct
-    · have hj5 : sint.nat jw < 5 := by rw [Hi.2.2] at Hndsl; word
+    all_goals try simp only [sintZ_nR] at Hif
+    · have hj5 : sint.nat jw < model.nR := by rw [Hi.2.2] at Hndsl; word
       unfold clisOk
       ihave ⟨%cj, %Hcj, #Hcj⟩ := Hcl $$ %(sint.nat jw) %(by rw [hiw5]; exact hj5)
       unfold cliOk

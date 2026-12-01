@@ -12,7 +12,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
-variable [EpN]
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -32,7 +32,10 @@ theorem replica.Replica.FastQuorumSize.wp_proof : replica.Replica.FastQuorumSize
   wp_method_call
   wp_call
   wp_auto
-  rw [show W64 2 + BitVec.sdiv (W64 2 + W64 1) (W64 2) = W64 3 by decide]
+  rw [show W64 (fR : Int) + BitVec.sdiv (W64 (fR : Int) + W64 1) (W64 2) =
+      W64 ((fR + (fR + 1) / 2 : Nat) : Int) by
+    rcases (show fR = 2 ∨ fR = 3 by have := fR_ge; have := fR_le; omega) with h | h <;>
+      rw [h] <;> decide]
   wp_end
 
 theorem replica.Replica.SlowQuorumSize.wp_proof : replica.Replica.SlowQuorumSize.spec (GF := GF) := by
@@ -44,7 +47,8 @@ theorem replica.Replica.SlowQuorumSize.wp_proof : replica.Replica.SlowQuorumSize
   wp_method_call
   wp_call
   wp_auto
-  rw [show BitVec.sdiv (W64 (nRep : Int) + W64 1) (W64 2) = W64 3 by decide]
+  rw [show BitVec.sdiv (W64 (nRep : Int) + W64 1) (W64 2) = W64 (((nR + 1) / 2 : Nat) : Int) by
+    rcases nR_cases with h | h <;> rw [nRep, h] <;> decide]
   wp_end
 
 end heap
