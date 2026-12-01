@@ -20,7 +20,7 @@ public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.Link
 public import Dsverify.Proof.github_com.despreston.go_craq.Craq.LogAx
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.BootCmdsLinked
 public import Net.Statement.DistBridge
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
+public import Net.Statement.DistBridgeLis
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.orch.PkgTable
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.orch.Init
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.client0.PkgTable
@@ -179,7 +179,7 @@ proofs of `strings.Cut`/`TrimLeft` (`Link.lean`'s `rpcClientSpecs`). -/
 theorem craq_remote_robust : craq_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 bvi
     rs σ g
-  refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRBT
+  refine Net.robust_of_distProtoLisRBT
     (GF := remoteGF) craqKitAddrs [] (system σ) g (2 ^ 30) (2 ^ 63) List.Pairwise.nil
     (fun _ _ _ h => by simp at h) ?_
   intro G π hrb

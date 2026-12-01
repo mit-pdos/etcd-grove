@@ -8,9 +8,9 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swift
 public import Proof.encoding.json.Base
 public import Net.Proof.net.rpc.PkgInit
 public import Net.Proof.net.http.PkgInit
-public import Dsverify.Proof.os.signal.Init
+public import Proof.os.signal.Init
 public import Perennial.Proof.math.rand.Link
-public import Dsverify.Proof.encoding.gob.Init
+public import Proof.encoding.gob.Init
 public import Dsverify.Proof.github_com.google.uuid.Init
 
 @[expose] public section

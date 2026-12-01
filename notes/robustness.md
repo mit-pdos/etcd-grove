@@ -84,7 +84,7 @@ the property. Go's run of a machine that exits is, up to the exit, one of the mo
 and after it is like a machine the scheduler stops picking (an execution `Robust` covers); the model
 also lets the other goroutines run on, which the proof must show safe too (more executions than Go:
 sound). `etc/exit-check.py` (in `etc/gates.sh` and CI) lists the exits in the own code (under
-`examples/`) of every program a `TopLevelDefs.lean` boots, type-checked by `etc/exitcheck`; each needs
+`examples/`) of every program a `TopLevelDefs.lean` or a statement file boots, type-checked by `etc/exitcheck`; each needs
 an entry in `etc/exit-allow.txt` with its reason (a usage error of a command line, before any check
 runs), so no check of a robustness theorem's program exits on a violation.
 
@@ -100,12 +100,14 @@ directory (2026-11-18, the user's: easy to find, and a statement to audit apart 
   from the example's closed theorem (in its `Results.lean`, or `Adequacy.lean` for lintest's and
   `mvccrand`).
 
-- `Proof/<example>/TopLevelDefs.lean` holds the definitions the statement is written in that
+- `Proof/<example>/TopLevelDefs.lean` held (and in the examples not yet converted, #76, holds) the
+  definitions the statement is written in that
   used to sit in `Adequacy.lean`/`Results.lean` (the program; for the etcd-server examples also the
   ghost-state bundle, its heap helper and the lists of names and addresses), moved unchanged, so
   that the Spec file imports no proof: "specs never import proofs" (CLAUDE.md, "Import tiers",
   which landed the same day). `etc/tier-check.py` counts the `Proof/` side's
-  `TopLevelRobustness` as a linking module.
+  `TopLevelRobustness` as a linking module. Since 2026-12-01 (CLAUDE.md, "Top-level results and
+  trust") the statement file holds them itself, or a few `Spec/` files beside it (vr's).
 
 (The parts have theirs under `Net/`, `RaftWitness/`, `RaftTla/` and, as copies, `RaftNoAx/`.
 `etc/proof_roots.py` counts the proof files as results files, so the trust-base report covers

@@ -5,7 +5,7 @@ module
 
 public import Dsverify.GeneratedProof.rabia.internal.system
 public import Net.Proof.net.Base
-public import Dsverify.Proof.os.signal.Base
+public import Proof.os.signal.Base
 public import Proof.os.PkgInit
 public import Proof.syscall.PkgInit
 

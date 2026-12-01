@@ -15,7 +15,7 @@ public import Perennial.Proof.sync.PoolDefs
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.crypto.sha256.Link
 public import Perennial.Proof.encoding.binary.Link
-public import Dsverify.Proof.encoding.gob.Init
+public import Proof.encoding.gob.Init
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
@@ -36,7 +36,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.state.Init
 public import Dsverify.Proof.github_com.orcaman.concurrent_map.Base
 public import Proof.encoding.json.Base
 public import Net.Proof.net.rpc.PkgInit
-public import Dsverify.Proof.os.signal.Init
+public import Proof.os.signal.Init
 public import Perennial.Proof.math.rand.Link
 public import Dsverify.Proof.github_com.google.uuid.Init
 

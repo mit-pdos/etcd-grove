@@ -2,7 +2,7 @@
 module
 
 public import Perennial.Code.bytes
-public import Dsverify.Code.encoding.gob
+public import Code.encoding.gob
 public import Dsverify.Code.raxos.proto
 public import Perennial.Code.time
 public import Perennial.Golang.Defn

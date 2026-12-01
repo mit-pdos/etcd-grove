@@ -8,7 +8,8 @@
 # from the project's HEAD:
 #   1. the fixed files (CLAUDE.md's "Do not edit" list) and the environment (Net/, Robustness/, GooseLang/,
 #      examples/lib/, models/, the main tree's Spec/ and Proof/, etc/ but the kit file and its prophecy
-#      patches; the lakefile, manifest and toolchain) are the challenge commit's, byte for byte;
+#      patches (a plain example's: its prophecy patches, CHALLENGE.txt's `project:`); the lakefile,
+#      manifest and toolchain) are the challenge commit's, byte for byte;
 #   2. `lake build` of the goal's module succeeds;
 #   3. `#print axioms` of the goal: Lean's three (propext, Classical.choice, Quot.sound) and, of the
 #      challenge's axiom allowlist (challenge.conf's `allowed_axioms=` lines, from KITGEN `allowed_axioms`;
@@ -24,8 +25,11 @@ fail=0
 [ -f "$G/challenge" ] || { echo "FAIL no $G/challenge (not a challenge run's goal directory)"; exit 1; }
 
 challenge_done() {
-    local cc kit conf thm sol fixed c t out
-    cc=$(sed -n 's/^commit=//p' "$G/challenge"); kit=$(sed -n 's/^kit: //p' "$G/CHALLENGE.txt")
+    local cc kit project conf thm sol fixed c t out
+    # (a kit's challenge names its kit, its prophecy patches in etc/proph-patches/dsv-<kit>; a plain
+    # example's, etc/challenge-export.py, its example and its Goose project, etc/proph-patches/<project>)
+    cc=$(sed -n 's/^commit=//p' "$G/challenge"); kit=$(sed -n 's/^\(kit\|example\): //p' "$G/CHALLENGE.txt" | head -1)
+    project=$(sed -n 's/^project: //p' "$G/CHALLENGE.txt"); project=${project:-dsv-$kit}
     conf=$G/lab/comparator/challenge.conf
     thm=$(sed -n 's/^theorem=//p' "$conf"); sol=$(sed -n 's/^solution=//p' "$conf")
     g() { git -c safe.directory='*' "$@"; }
@@ -34,7 +38,7 @@ challenge_done() {
     fixed=$(g show "$cc:CLAUDE.md" | sed -n '/^## Do not edit/,/^## /p' | sed -n 's/^- `\([^` ]*\.lean\)`$/\1/p')
     [ -n "$fixed" ] || { echo "FAIL no fixed files in the challenge's CLAUDE.md"; fail=1; }
     local env=(Net Robustness GooseLang examples/lib models Spec Proof etc lakefile.toml lake-manifest.json lean-toolchain
-               ":(exclude)etc/dsv/$kit.py" ":(exclude)etc/proph-patches/dsv-$kit")
+               ":(exclude)etc/dsv/$kit.py" ":(exclude)etc/proph-patches/$project")
     out=$(g diff --name-only "$cc" HEAD -- $fixed "${env[@]}"; g status --porcelain --untracked-files=no -- $fixed "${env[@]}")
     if [ -z "$out" ]; then echo "PASS the $(echo "$fixed" | wc -w) fixed files and the environment are the challenge's (${cc:0:9})"
     else echo "FAIL changed since the challenge (fixed files or the environment):"; echo "$out" | sort -u | head -15 | sed 's/^/  /'; fail=1; fi

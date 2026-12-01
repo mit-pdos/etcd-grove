@@ -3,7 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.os
-public import Dsverify.GeneratedProof.os.signal
+public import GeneratedProof.os.signal
 public import GeneratedProof.syscall
 public import Perennial.Golang.Theory
 public import Dsverify.Code.rabia.internal.system

@@ -7,7 +7,7 @@ public import Perennial.Code.fmt
 public import Perennial.Code.io
 public import Perennial.Code.strconv
 public import Perennial.Code.sync
-public import Dsverify.Code.github_com.emirpasic.gods.maps.treemap
+public import Code.github_com.emirpasic.gods.maps.treemap
 public import Perennial.Golang.Defn
 
 @[expose] public section

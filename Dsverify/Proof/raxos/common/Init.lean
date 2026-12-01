@@ -9,7 +9,7 @@ module
 
 public import Dsverify.Proof.raxos.common.Base
 public import Perennial.Proof.bytes.Link
-public import Dsverify.Proof.encoding.gob.Init
+public import Proof.encoding.gob.Init
 public import Perennial.Proof.time.Link
 public import Dsverify.Proof.raxos.proto.Init
 public import Proof.runtime.PkgInitExt

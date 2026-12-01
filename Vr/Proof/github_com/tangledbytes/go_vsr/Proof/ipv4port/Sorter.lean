@@ -3,12 +3,13 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/ipv4port/Sorter.lean (
 over any `GF`, on the net extension.
 -/
 /-
-`ByLess` as a `sort.Interface` on parsed members: `Less` is their rank order (the deployment's
-`order`, `lessAddr_rank`).
+`ByLess` as a `sort.Interface` on parsed members: `Less` is their rank order (`lessAddr_rank`,
+`Rank.lean`: `Less` is a strict total order on the members).
 -/
 module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.ipv4port
+public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.Rank
 public import Perennial.Proof.sort.SorterBasics
 
 @[expose] public section
@@ -27,31 +28,6 @@ section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : ipv4port.Assumptions] [vsrCfg : VsrWire.Cfg]
-
-/-- On two members, `Less` is the rank order (the deployment's `order`: the members increase in
-`lessAddr`, which is asymmetric). -/
-theorem ipv4port.lessAddr_rank (sa sb : GoString) (ha : sa ∈ VsrWire.members)
-    (hb : sb ∈ VsrWire.members) :
-    ipv4port.lessAddr sa sb = decide (ipv4port.rank sa < ipv4port.rank sb) := by
-  have hord : VsrWire.members.Pairwise (fun a b => ipv4port.lessAddr a b = true) :=
-    VsrWire.Cfg.cfgWF.order
-  unfold ipv4port.rank
-  have hia := List.idxOf_lt_length_of_mem ha
-  have hib := List.idxOf_lt_length_of_mem hb
-  have ea : VsrWire.members[VsrWire.members.idxOf sa] = sa := List.getElem_idxOf hia
-  have eb : VsrWire.members[VsrWire.members.idxOf sb] = sb := List.getElem_idxOf hib
-  rcases Nat.lt_trichotomy (VsrWire.members.idxOf sa) (VsrWire.members.idxOf sb) with hl | he | hg
-  · rw [decide_eq_true hl]
-    have := List.pairwise_iff_getElem.1 hord _ _ hia hib hl
-    rwa [ea, eb] at this
-  · rw [decide_eq_false (by omega)]
-    have : sa = sb := by rw [← ea, ← eb]; simp only [he]
-    subst this
-    exact ipv4port.lessAddr_irrefl _
-  · rw [decide_eq_false (by omega)]
-    have := List.pairwise_iff_getElem.1 hord _ _ hib hia hg
-    rw [ea, eb] at this
-    exact ipv4port.lessAddr_asymm _ _ this
 
 theorem ipv4port.cfgs_swap (l : List ipv4port.IPv4Port) (i j : Nat) (a b : ipv4port.IPv4Port)
     (ha : l[i]? = some a) (hb : l[j]? = some b) :

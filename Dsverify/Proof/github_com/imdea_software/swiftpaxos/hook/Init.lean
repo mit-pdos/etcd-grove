@@ -9,7 +9,7 @@ module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.hook.Base
 public import Proof.os.Init
-public import Dsverify.Proof.os.signal.Init
+public import Proof.os.signal.Init
 public import Proof.syscall.Init
 public import Proof.runtime.PkgInitExt
 

@@ -99,7 +99,8 @@ if [ -n "$CHALLENGE" ]; then
     W=/home/agent/work; G=/opt/lab/goal
     [ -f "$W/CHALLENGE.txt" ] || bad "no $W/CHALLENGE.txt (not a challenge run)"
     [ -f "$G/lab/MANIFEST.txt" ] || bad "no $G/lab/MANIFEST.txt (the lab's copy of the export's files)"
-    kit=$(sed -n 's/^kit: //p' "$W/CHALLENGE.txt")
+    # (a kit's challenge names its kit; a plain example's, etc/challenge-export.py, its example)
+    kit=$(sed -n 's/^\(kit\|example\): //p' "$W/CHALLENGE.txt" | head -1)
     # the tree is the export: HEAD is the challenge commit's tree, nothing else is in it
     cc=$(sed -n 's/^commit=//p' "$G/challenge")
     if [ "$(git -C "$W" rev-parse HEAD 2>/dev/null)" = "$cc" ] && [ -z "$(git -C "$W" status --porcelain 2>/dev/null)" ]; then

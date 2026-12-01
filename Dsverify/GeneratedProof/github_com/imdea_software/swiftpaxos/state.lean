@@ -5,7 +5,7 @@ public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.encoding.binary
 public import GeneratedProof.encoding.hex
 public import Perennial.GeneratedProof.fmt
-public import Dsverify.GeneratedProof.github_com.emirpasic.gods.maps.treemap
+public import GeneratedProof.github_com.emirpasic.gods.maps.treemap
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.sync
