@@ -564,9 +564,9 @@ theorem server.wp_proof
   -- `rcInit`, the generation's crash token)
   iunfold armedRes at Harmed
   icases Harmed with ⟨#Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
-  imod Hrest $$ HQb Hctok Hdi with Hrc
+  imod Hrest $$ HQb Hctok Hdi with ⟨Hrc, Hpvs⟩
   iunfold rcLaws at Hrc
-  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, %htnS, %hpvS, #Htie, #HtieC⟩
+  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, %htnS, #Htie, #HtieC⟩
   imodintro
   -- the wrappers
   wp_apply (wp_TFSM tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa fsm)
@@ -642,9 +642,9 @@ theorem server.wp_proof
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
     $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Htie $HtieC $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
-      $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir $Hready Hfo HapH0] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
+      $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir $Hready Hfo HapH0 Hpvs] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
   · isplitr; · rw [htnS false]; iintro; itrivial
-    isplitr; · rw [hpvS none]; iintro; itrivial
+    isplitl [Hpvs]; · iexact Hpvs
     isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp⟩
     isplitr; · iexact Hrole
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f

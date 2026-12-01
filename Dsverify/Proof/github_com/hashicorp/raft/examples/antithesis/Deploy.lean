@@ -143,7 +143,8 @@ fa) its half of the FSM position at `0` (the other half is the traced FSM's, `sr
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
       monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 ∗
-      dghostVar (N.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH N.γ i none ∗ frH N.γ i ∗ trX N.γ i -∗
+      dghostVar (N.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH N.γ i none ∗ frH N.γ i ∗ trX N.γ i ∗
+      epX N.γ i -∗
     ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i none) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
       ch.elect.ready i)
 
@@ -151,7 +152,8 @@ def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
 def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(□ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP ∧ rc.pvd = !T.ac.cfg.preVote⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
-        (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc))
+        (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc ∗
+          rc.hk.elect.pvSt (sidOf j) none))
 
 instance antRcLaws_persistent (T : SrvT GF) (j : w64) : Persistent (antRcLaws T j) := by
   unfold antRcLaws; infer_instance
@@ -181,6 +183,7 @@ def antSrvLaws.law : Prop :=
     (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg),
     hraft_ant.wellFormed D → D.kit = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp →
     ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit (hG := hG) N ch i) ∗ □ ch.ext ∗
+      ⌜∀ j o, ch.elect.pvSt j o = pvStA N.γ j o⌝ ∗
       ⌜∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
           (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ K.D.ns →
         (antInv (hG := heapAt (hG := hG) Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
@@ -306,11 +309,11 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
   iintro ⟨Hpkg, Hini⟩
   unfold antSrvPkg
-  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap, Htie, Hcel, Hfr, Htx⟩
+  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap, Htie, Hcel, Hfr, Htx, Hepx⟩
   ihave ⟨Hap1, Hap2⟩ := (ghostVar_split_half (N.γ.app (sidOf (W64 (j : Int)))) 1 (0 : Nat)).1 $$ Hap
   unfold chInit
-  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1 Htie Hcel Hfr Htx]
-  · iframe Hv Hs Ha Hbt Htie Hcel Hfr Htx; unfold appH; iexact Hap1
+  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1 Htie Hcel Hfr Htx Hepx]
+  · iframe Hv Hs Ha Hbt Htie Hcel Hfr Htx Hepx; unfold appH; iexact Hap1
   ihave Hap2 : appH N.γ (sidOf (W64 (j : Int))) 0 $$ [Hap2]
   · unfold appH; iexact Hap2
   unfold srvPiece
@@ -321,12 +324,13 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
 report protocol's invariant) and the tracer's caller laws (`antRcLaws`). Generic in `T`, as `ant_srvArm`. -/
 theorem ant_srvLaws (T : SrvT GF) (γa : SID → GName) (hids : T.γ.srvs = T.ac.ids)
     (hlk : T.ac.lk = lkC T.ac.γ T.ac.γg T.ac.ids γa) (hN : T.hk.img.N = antN) (har : T.hk.img.ar = antAr γa)
-    (hcl : T.hk.img.cl = antCl γa) (hwb : T.hk.img.wb = antWb T.ac.γ) (k : Nat) (j : w64) (hik : T.ac.ids[k]? = some (sidOf j)) :
+    (hcl : T.hk.img.cl = antCl γa) (hwb : T.hk.img.wb = antWb T.ac.γ)
+    (hpv : ∀ j o, T.hk.elect.pvSt j o = pvStA T.ac.γ j o) (k : Nat) (j : w64) (hik : T.ac.ids[k]? = some (sidOf j)) :
     antInv T.ac ∗ gprot.Inv T.γ ∗ antRcLaws T j ⊢ srvLaws T j := by
   iintro ⟨#Hai, #HI, #Hrc⟩
   iapply srvLaws_split
   isplitl []
-  · iapply (ant_imgLaw T.ac γa hlk hids sim_madeH sim_sync T.hk hN har hcl hwb
+  · iapply (ant_imgLaw T.ac γa hlk hids sim_madeH sim_sync T.hk hN har hcl hwb hpv
       tracer.noSnapsOwn (fun lat => by unfold tracer.noSnapsOwn; iintro %hl; ipureintro; exact hl) k
       (sidOf j) hik)
     iframe Hai HI
@@ -543,7 +547,7 @@ theorem ant_srvArmP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N 
 with the first rpc world `W0`). -/
 theorem ant_srvLawsP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : AntNm) (ch : LawCh GF)
     (h : RunNames D N.γg) (hcp : N.γg.cp = antCp) (γc : GName) (g : hraftnet.KG) (fr : GName)
-    (W0 W : net.rpc.RpcWorld GF) (sh : GName)
+    (W0 W : net.rpc.RpcWorld GF) (sh : GName) (hpvc : ∀ j o, ch.elect.pvSt j o = pvStA N.γ j o)
     (hrc : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
         (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ D.kit.ns →
       (antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
@@ -559,7 +563,7 @@ theorem ant_srvLawsP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N
         (W64 ((j : Nat) : Int))) := (hrc Lexts Lheap Lgs Lthr Lcr j hj.1 hj.2).trans .rfl
   iintro ⟨#Hai, #HI, #Hext⟩
   iapply (ant_srvLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) _ N.γa rfl (by with_unfolding_all rfl) rfl (by with_unfolding_all rfl)
-    (by with_unfolding_all rfl) (by with_unfolding_all rfl) (j - 1) (W64 (j : Int))
+    (by with_unfolding_all rfl) (by with_unfolding_all rfl) (fun j o => by have := hpvc j o; with_unfolding_all exact this) (j - 1) (W64 (j : Int))
     (by show N.γg.srvs[j - 1]? = _; rw [h.1]; exact sidsUpTo_get _ j hj))
   iframe Hai HI
   iapply h1
@@ -614,7 +618,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := net.rpc.RpcConnNames) with ⟨%γw, Hw⟩
   -- the laws' prover's choices
   imod (HL (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ hγ hD
-    rfl rfl hcp) with ⟨%ch, Hfl, #Hext, %hrc⟩
+    rfl rfl hcp) with ⟨%ch, Hfl, #Hext, %hpvc, %hrc⟩
   have hfx : γg.cfgFixed = true := hγ.2.2.2
   -- the rpc world
   obtain ⟨SS, hSS⟩ : ∃ SS, antSSOf (antT (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D
@@ -737,7 +741,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
     · ipureintro
       exact ⟨hss, ⟨rfl, hγ.1, hγ.2.1, hγ.2.2.1, hγ.2.2.2⟩, rfl, hcss,
         ant_srvArmP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ sh j hj,
-        ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hrc j hj,
+        ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hpvc hrc j hj,
         by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig], ch.wa_ch, ch.wa_back, rfl⟩
     iframe Hra Hrac
     isplitr

@@ -279,10 +279,10 @@ theorem ant_pvSync [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assump
   iframe Hinv Hg Hrd Hsi Hcr Hdi Hprd
   dsimp only [pvRdO]; iexact Hprd
 
-include package_sem in
 /-- **The deployment's `pvLaw`** (over the wire `antWa`; helper hu: §12.6.2): the sync's result `seenA ∨ deadA` of
 the request's epoch, its send (`ant_pvSendF` over `pvSendH_of`), return and fail. -/
-theorem ant_pvLawE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions] (ac : AntCtx GF)
+theorem ant_pvLawE [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions]
+    [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions] (ac : AntCtx GF)
     (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)

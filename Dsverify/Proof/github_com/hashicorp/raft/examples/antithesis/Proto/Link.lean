@@ -536,6 +536,14 @@ def vfH (γ : AntNames) (i : SID) (o : Option Fact) : IProp GF := ghostVar (γ.v
 def trX (γ : AntNames) (i : SID) : IProp GF :=
   iprop(ghostVar (γ.vf i) 1 (none : Option Fact) ∗ dghostVar (γ.tci i) (DFrac.own 1) (none : Option GName))
 
+/-- (#68 H2b, helper hu: §12.6.2) **The epoch names at the draw, but the node part's quarter**: raft's half of the live
+epoch and the role invariant's quarter (at `none`), the closed and seen counters at `0`, no record. -/
+def epX (γ : AntNames) (i : SID) : IProp GF :=
+  iprop(ghostVar (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat)) ∗
+    ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
+    monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) (γ.prd i) 1 ∅ ∗
+    monoNatAuthOwn (γ.psn i) 1 0)
+
 /-- (helper he) The slot's extra names at the draw: the flight token whole at `none`, no report. -/
 def slX0 (γ : AntNames) (i : SID) : IProp GF :=
   iprop(ghostVar (γ.ft i) 1 (none : Option NetMsg) ∗ ghostMapAuth (γ.rp i) 1 (∅ : GMap SpscNames RepV))
