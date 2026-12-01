@@ -137,6 +137,9 @@ theorem RawNode.ReportUnreachable.traced
     · imodintro
       iintro %h
       exact absurd h.1 (by msg_ne)
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by msg_ne) (by msg_ne)
     isplitl [Hm]
     · isplitl [Hm]
       · -- (out_size C3) `raft.Step` takes the message at its content; this type moves nothing
