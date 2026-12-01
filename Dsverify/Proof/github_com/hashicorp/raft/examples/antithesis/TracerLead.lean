@@ -1106,7 +1106,15 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
   unfold obsLaw roleStep
   rw [hsc, hrR, hi, hγ]
   simp only [hel.due]
-  iintro !> %s %st %kd #Harg Hro Hdue - %old Hold
+  iintro !> %s %st %kd #Harg Hro Hdue -
+  -- (#68 H2b, helper hz: §12.8.f T-8) the observer's flush, nothing kept yet
+  iexists iprop(True)
+  isplitr
+  · iunfold flushArg
+    isplit
+    · iintro %b Hb Hcr; imodintro; iframe Hb Hcr
+    · iintro %γi Hcr; imodintro; iunfold flushSent; ileft; iframe Hcr
+  iintro - %old Hold
   unfold antDueS antRoleR
   icases Hdue with ⟨%st0, Hd, #Hdr⟩
   icases Hold with ⟨Hq, ⟨%opn, %pin, %lt, Hx, #Hlo⟩⟩

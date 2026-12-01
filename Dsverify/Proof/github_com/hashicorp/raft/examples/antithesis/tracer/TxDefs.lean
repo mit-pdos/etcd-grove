@@ -94,14 +94,16 @@ theorem syncLaw_open (tc : TracerCtx GF) : syncLaw tc ⊢ syncStep tc iprop(True
 
 /-- **The report of a role change raft announces** (the caller's step, from the role observer, `observe`):
 raft's main goroutine changes its role to `st` and lends the observer its role quarter at `st` and what it
-knows of the change (`obsArg`: for `Leader`, the election won); the role is reported, keeping both. -/
+knows of the change (`obsArg`: for `Leader`, the election won); the role is reported, keeping both. (#68 H2b, helper
+hz: notes §12.8.f T-8) The observer flushes the reply in flight first (`flushReply`): the caller names the flush's step
+`flushArg tc P'`, whose `P'` the report is given. -/
 def obsLaw (tc : TracerCtx GF) : IProp GF :=
   iprop(□ ∀ (s : github_com.hashicorp.raft.proto.SState) (st : w32) (k : Nat),
     github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) -∗
     roleW tc.rc st -∗ tc.rc.hk.elect.due tc.i st k s.term -∗ github_com.hashicorp.raft.obsDueOk tc.rc false k -∗
-    roleStep tc (roleNameV (uint.nat st))
+    ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ roleStep tc (roleNameV (uint.nat st))
       iprop(github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) ∗
-        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' s.term ∗ ⌜k' ≠ 1⌝))
+        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' s.term ∗ ⌜k' ≠ 1⌝)))
 
 instance obsLaw_persistent (tc : TracerCtx GF) : Persistent (obsLaw (GF := GF) tc) := by
   unfold obsLaw; infer_instance

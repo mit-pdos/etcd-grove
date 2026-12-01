@@ -72,14 +72,14 @@ theorem Tracer.observe.wp_proof (wp_flushReply : Tracer.flushReply.spec (GF := G
   · subst Hd
     simp only [interface.mkOk, ↓reduceIte, _root_.decide_true]
     wp_auto
-    wp_apply wp_flushReply t tc γa false iprop(True) $$ [$Ht] as %b -
-    · isplitr
-      · ileft; ipureintro; rfl
-      iapply flushArg_true
+    -- (#68 H2b, helper hz: §12.8.f T-8) the flush's step and the report's, from the caller's law
+    iunfold obsLaw at Hlaw
+    ihave ⟨%P', Hfa, Hstep⟩ := Hlaw $$ %s %st %k Harg Hw Hdue Hk
+    wp_apply wp_flushReply t tc γa false P' $$ [$Ht $Hfa] as %b ⟨-, HP⟩
+    · ileft; ipureintro; rfl
     try wp_auto
     wp_apply wp_roleName st
-    iunfold obsLaw at Hlaw
-    ihave Hstep := Hlaw $$ %s %st %k Harg Hw Hdue Hk
+    ihave Hstep := Hstep $$ HP
     wp_apply wp_reportRole t tc γa (roleNameV (uint.nat st)) _ $$ [$Ht $Hstep] as ⟨Harg, Hw, %k', Hdue, %hk'⟩
     try wp_auto
     iapply HΦ
