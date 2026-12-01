@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Copy into the parts `RaftNoAx/` and `KvRaft/` the modules of other trees their closures need.
+"""Copy into the parts `RaftNoAx/`, `KvRaft/`, `Dsverify/` and `Vr/` the modules of other trees their
+closures need.
 
 usage: etc/copy-part.py [--part NAME]... [--check] [--list]
 
-  --part    only this part (RaftNoAx, KvRaft or Dsverify; repeatable; default: all).
+  --part    only this part (RaftNoAx, KvRaft, Dsverify or Vr; repeatable; default: all).
   --check   write nothing; exit 1 if a copy differs from what is checked in (or is missing, or a
             copy is stale), listing the files.
   --list    print the modules of the closure that the part has (copied or generated), with why
@@ -46,6 +47,10 @@ The copies, by kind:
   copied, with the imports of the modules the part has prefixed by `<Part>.`, `RENAME`'s package
   paths replaced (the Lean namespace, dotted, and the directory, slashed), and a first line naming
   the source (a source part's own first line, when it is a copy itself, dropped).
+
+- `Vr/` (notes/vr-plain-plan.md): vr's proof (project vr), its own modules the roots, read with the
+  part's own files first; its sources `Dsverify/` (the three modules of the kits it uses) and the main
+  tree.
 
 A file of the part whose first line does not name this script is the part's own (as the hand-written
 modules of `RaftTla/`, etc/gen-raft-tla.py, whose design this follows): a copy that stopped following
@@ -326,11 +331,19 @@ def dsverify_gen_init_paths():
     return [f"Proof/{DSV_DURABLE[len('Proof.'):].replace('.', '/')}/Init.lean"]
 
 
+def vr_gen_init_paths():
+    return sorted(gen_init().vr_paths())
+
+
 PARTS = {
     "RaftNoAx": Part("RaftNoAx", [""], raftnoax_roots, False, {}, raftnoax_gen_init_paths),
     "Dsverify": Part("Dsverify", ["WalTester", ""], dsverify_roots, True, {}, dsverify_gen_init_paths),
     "KvRaft": Part("KvRaft", ["Net", "WalTester", "RaftNoAx", ""], own_roots, True, {},
                   kvraft_gen_init_paths),
+    # vr (notes/vr-plain-plan.md): its own modules, over the part `Net/`'s `net` and remote (imported
+    # as `Net.*`, not copied) and the main tree; from `Dsverify/` only the few modules of the kits it
+    # still uses (the step bound, `rand.Intn`'s lemma, the first-run lemma), copied
+    "Vr": Part("Vr", ["Dsverify", ""], own_roots, True, {}, vr_gen_init_paths),
 }
 
 
