@@ -1130,7 +1130,7 @@ def challenge_plan(kit, kg):
     gen_all = set()
     for k, m in kits.items():
         gen_all |= {g for g in gen_outputs(m) if g in imports}
-    # (only those in the kit's trees: a generated file outside them, vr's `log.slog` model's, swiftpaxos's
+    # (only those in the kit's trees: a generated file outside them, swiftpaxos's
     # gods' and uuid's `Init`, is the shared tree's, exported as such)
     missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and in_roots(g, roots) and g not in allow)
     if missing:
@@ -1188,6 +1188,12 @@ def excluded(f, kit, allow, others, roots, other_roots):
         return 'another kit\'s trust-base baseline'
     if f.startswith('Dsverify/Scratch/'):
         return 'scratch'
+    # (vr-plain, 2026-12-01) vr, a plain example in a part of its own (`Vr/`, notes/vr-plain-plan.md),
+    # no kit: its proof is no challenge's (its gen-init outputs are then the challenge's `left-gen-init`,
+    # which gen-init --check skips while absent); its Go, examples/dsverify/vr, stays (the gates'
+    # jsongen check reads it)
+    if top == 'Vr' or f == 'etc/tcb-collections/vr.txt':
+        return "vr's proof (the part Vr/, not a kit)"
     if f.startswith('etc/kitlibs-check-test/'):
         return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
     if f.endswith('.lean') and top == 'Dsverify':

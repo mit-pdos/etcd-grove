@@ -1152,6 +1152,55 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "remote")],
     ),
     Project(
+        name="slog",
+        # `log/slog` from its model (models/log/slog, std_models; notes/vr-plain-plan.md), translated with
+        # its bodies into the main tree (`Code/log/slog.toml`): its specs (`Spec/log/slog/`) are proved from
+        # them (`Proof/log/slog/`), for every program that logs through it (vr's go-vsr). The model's
+        # module, models/log, is the translation's Go module (it imports nothing but the standard library).
+        repo=None,
+        rev=None,
+        local=os.path.join("models", "log"),
+        lean_roots=["log/slog="],
+        packages=["log/slog"],
+        owned=[os.path.join("log", "slog")],
+        std_models=["log/slog"],
+    ),
+    Project(
+        name="vr",
+        # vr (notes/vr-plain-plan.md; etcd-grove#70): a key-value store replicated by go-vsr
+        # (Viewstamped Replication), dsverify-lab's vsr-bump-1 fork of tangledbytes/go-vsr
+        # (examples/vr/fork/go-vsr at lab master 915f964) with our driver on examples/lib/remote,
+        # `examples/dsverify/vr` (a Go module of its own, module path the fork's). Into the part
+        # `Vr/`, with remote and `net` the part `Net/`'s, lintest, porcupine and `encoding/json` (the
+        # model, `models/encoding/json`: the main tree's, J1/J2 of mit-pdos/etcd-grove#24) the main
+        # tree's; `log/slog` (the model) the main tree's (project slog).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "vr"),
+        root="Vr",
+        lean_roots=["github.com/tangledbytes/go-vsr=Vr", "log/slog=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "encoding/json=", "models.lab=Net",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=["./pkg/assert", "./pkg/log", "./pkg/ipv4port", "./pkg/events", "./pkg/queue",
+                  "./pkg/time", "./pkg/network", "./pkg/client", "./pkg/replica",
+                  "./examples/vsrwire", "./examples/vsrkv", "./examples/vsrnet"],
+        owned=[os.path.join("github_com", "tangledbytes")],
+        std_models=["encoding/json", "log/slog"],
+        # (#24 J3) the named JSON types get jsongen's same-package methods (`JSONModel*`,
+        # `json_model_gen.go` in their packages, by goose's overlay: `jsonmodel_roots` below): every
+        # message type `events.Event` carries, the event itself, vsrwire's frame and go-vsr's
+        # `log.Logs` (whose own MarshalJSON/UnmarshalJSON the methods call). The unnamed roots
+        # (`[]log.Log`, the unnamed frame) are the registered codec's (`examples/vsrnet/json.toml`).
+        jsonmodel_roots=["github.com/tangledbytes/go-vsr/pkg/events." + t
+                         for t in ("Event", "Request", "Reply", "Prepare", "PrepareOK", "Commit",
+                                   "StartViewChange", "DoViewChange", "StartView", "GetState",
+                                   "NewState", "Heartbeat")]
+                        + ["github.com/tangledbytes/go-vsr/examples/vsrwire.Frame",
+                           "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
+    ),
+    Project(
         name="models-net",
         # Our models of standard-library packages (models/README.md; notes/dsverify-net-port-plan.md,
         # phase 5.2): `net/rpc` and `net/http`, Go 1.27.3's source with the parts goose cannot take

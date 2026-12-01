@@ -11,7 +11,8 @@ code, which must have an entry in `etc/exit-allow.txt` with its reason (an exit 
 the command line, before any check runs; never one on a check's failure).
 
 The programs: every `TopLevelDefs.lean` (`<part>/Proof/<mangled Go path>/TopLevelDefs.lean`, the
-module holding the programs a `TopLevelRobustness` statement names) boots packages by their
+module holding the programs a `TopLevelRobustness` statement names), and every statement file
+`<part>/Spec/<mangled Go path>/TopLevelRobustness.lean` that holds its programs itself (vr's), boots packages by their
 `<X>.initialize'`; `X` resolves, as Lean resolves it inside the example's namespace, to a package
 of the translations (`<part>/Code/**.lean`: `def <X> : GoString := go!"<Go path>"`). Their own code:
 every non-test Go package of their compiled closure (`go list -deps`, in their Go module) whose
@@ -53,10 +54,10 @@ def go_env():
 
 
 def part_of(rel):
-    """The part root of a module file ('' for the main tree): the directory above `Proof/`/`Code/`."""
+    """The part root of a module file ('' for the main tree): the directory above `Proof/`/`Code/`/`Spec/`."""
     parts = rel.parts
     for i, s in enumerate(parts):
-        if s in ("Proof", "Code"):
+        if s in ("Proof", "Code", "Spec"):
             return "/".join(parts[:i])
     return None
 
@@ -76,9 +77,13 @@ def gostrings():
 def programs(defs):
     """[(TopLevelDefs file, sorted Go paths)], and errors."""
     out, errs = [], []
-    for rel in sorted(walk("TopLevelDefs.lean")):
+    # (vr-plain, 2026-12-01) a statement file that holds its programs itself (vr's: no
+    # TopLevelDefs.lean; notes/vr-plain-plan.md, "Conventions to revisit before merging")
+    stmts = [r for r in walk("TopLevelRobustness.lean") if "Spec" in r.parts
+             and "initialize'" in (ROOT / r).read_text(errors="replace")]
+    for rel in sorted(walk("TopLevelDefs.lean")) + sorted(stmts):
         part = part_of(rel)
-        i = rel.parts.index("Proof")
+        i = rel.parts.index("Proof" if "Proof" in rel.parts else "Spec")
         ns = list(rel.parts[i + 1:-1])
         text = (ROOT / rel).read_text(errors="replace")
         paths = set()

@@ -1,5 +1,8 @@
 # dsv-vr: dsverify-lab's vr kit on the net extension (phase 6)
 
+(2026-12-01) vr is being made a plain example in hraft's statement form, without the kit machinery:
+`notes/vr-plain-plan.md`. This file is its history.
+
 Branch `dsv-vr` (2026-11-23), off `origin/dsv-paxos` (`e3eaf5cd0d`). Plan:
 `notes/dsverify-net-port-plan.md`, phase 6; the pattern: `notes/dsv-paxos.md`. Source: dsverify-lab
 `master` `915f964`, `examples/vr/` (run **`vsr-bump-1`**, the end of vsr-net-1 → vsr-net-clients-1 →

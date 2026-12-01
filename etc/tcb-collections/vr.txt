@@ -1,0 +1,12 @@
+# vr (notes/vr-plain-plan.md): a key-value store replicated by go-vsr (Viewstamped Replication) over
+# the net extension, with the driver examples/dsverify/vr/examples/vsrnet, in the part Vr/ (etc/goose.py's
+# project vr). Its theorem `vr_robust` (Vr/Spec/.../examples/vsrnet/TopLevelRobustness.lean) rests on no
+# axiom and no `sorry`; the roots are its Link, TopLevelRobustness and Results modules.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/vr.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/vr.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/vr.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline: none.
+roots ^Vr/Proof/github_com/tangledbytes/
