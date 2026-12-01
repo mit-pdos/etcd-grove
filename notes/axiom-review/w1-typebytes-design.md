@@ -1809,3 +1809,57 @@ other two spec texts). One spec text changed so far: `validSnapshotEntries.specP
 | `VseAttemptPure`, `VseAttemptLemmas`, `UnsavedDefs`, `Unsaved`, `validSnapshotEntriesPinned`, spec `validSnapshotEntries` | check |
 | `Ghost` (`walTornAuth_insert`), `Inv`/`VsePin` (insertion), `ValidSnapshotEntries`, specs `ValidSnapshotEntries`/`WAL__ReadAll`, `WAL__ReadAll` proof, `Link`, WalTester | not started (39.2) |
 | all others | as §38.5 |
+
+## 40. W1T-34 (2026-12-01): §39.2 items 1-3 done in the WAL (WIP); next WalTester's `restartRead`, then step 13
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t34-wip.patch` (`git apply` on the head; = W1T-33's patch plus this session's edits; **no
+`sorry`**). The WAL's files all check (`etc/lean-check.py --fast`, 0 errors); the tree does not build yet: WalTester's
+`restartRead` (item 3's last part) is not adapted. `Link.lean` not yet regenerated.
+
+### 40.1 Done (each checked with `etc/lean-check.py --fast`, 0 errors)
+- `Ghost`: `walTornAuth_insertG`/`_insert` (insert `(dir, incOf I dir)`, or reuse the existing element;
+  `Tc' = <[dir := ()]> Tc`), `walTornAuth_lookup` (`walTornI dir (incOf I dir)` and a quarter ⇒ `dir ∈ Tc`).
+- `TailTorn`: `drop_vals_of_tailLast`, `tornAt_of_tailLast` moved down from `ZteWalTail` (unchanged).
+- `Inv`: `tornHandle_of_idle` (§31.2 item 7: `TornHandle` of an idle torn tail, `WalAbsD.lastEx`);
+  `walTornRes_insert` (`T !! dir = none`, `tt dir`); `walTailsRes_tornIns` (lock held: `¬ TailTorn ∨ walTornI dir
+  (incOf I dir)`); `walTailsRes_tornLook`, `walTailsRes_tornOr` (`P ∨ walTornI` ⇒ `P ∨ tornIn`).
+- `RepairPin`: `walInvBody_pinIdle`'s post gains `⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI dir (incOf I dir)` (the
+  insertion, after `walTailsRes_idle`, before the lock's quarter goes back); `walInvBody_pinLast` drops it.
+- `VsePin`: `walInvBody_pinAll` takes and returns `walIncQ I0`, its disjunct at `incOf I0 dir`
+  (`walLockedTokI_incQ_agree`); `walInv_openAll`'s pinned arm gains `⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI dir ic`
+  (the pin before the commit, so the AU's quarter fixes `ic`).
+- `ValidSnapshotEntries`: spec text exactly §15.2 (and §2.4's sentence); proof: `specPinned`'s torn arm and the
+  pin's disjunct give `walTornI dir ic ∗ ∃ L, walSnapsAt ps L` (the `¬ TailTorn` side contradicts).
+- `WAL__ReadAll` spec: text exactly §15.2 (and §2.5's sentence, in the first paragraph).
+- `ReadAllRegCommit`: `walInvBody_readReg` takes `P` and `⌜P⌝ ∨ walTornI dir i`, returns `⌜P ∨ (TailTorn ∧
+  TornHandle)⌝` (of the registered `d`, `lay`; `walTailsRes_tornOr` before the registration); the law's proof passes
+  `True`. `walInv_readCommitReg` takes `Pre Pre2`, the AU `⌜Pre d⌝ ∗ (⌜Pre2 d⌝ ∨ walTornI dir ic)` (opened before
+  `readReg` now), its pure post gains a last conjunct `Pre2 dc ∨ (TailTorn ∧ TornHandle)`.
+- `WAL__ReadAll` proof: `readAll_pre_of_ne0` (new: no type-0 record in the read ⇒ `Y = []` ⇒ not `TornAt` at
+  `wr = z0`, against `TornHandle`); the three uses of the newest-pair premise get it from that (the eof branch by
+  `rdLoopP_typ_ne`, the success by `readAllFoldP_typ0` on `hfold`); `hpre1` is now `openPos ∧ mono`.
+
+### 40.2 Next, in order
+1. **WalTester `restartRead`** (`WalTester/Proof/.../examples/etcd/wal/`; TOP-LEVEL statement unchanged): VSE's post
+   (line ~102) is now `walSnapsAt ps (walValidSnaps …) ∨ walTornI dir ic ∗ ∃ L, walSnapsAt ps L`: fold it into
+   `∃ L, walSnapsAt ps L ∗ (⌜L = walValidSnaps …⌝ ∨ walTornI (tWalDir e.area) ic)` and run the newest-pair loop over
+   `L` (lines 120-200 name `walValidSnaps (d.H…) d.cut` ~8 times); `RestartAu.tInv_readAu` gains a persistent
+   disjunct (AU pre `walDiskAtI … 0 d' ∗ ⌜P d'⌝ ∗ (⌜P2 d'⌝ ∨ walTornI … 0)`, from `□ (⌜P2 d⌝ ∨ walTornI … 0)`
+   since `d' = d`); check VSE's `ic` there is `0` (ReadAll's `i`). `hnp1` (line 291) splits into `P` and `P2`.
+2. `LAKE_OPTS=--packages=/shared/tmp/manifest-d76f.json etc/gen-link.py --walfs` (Unsaved's `fmt.ErrorfErrs`).
+3. Step 13: full build, `etc/tier-check.py --check`, `etc/tcb-report.py --check` + the three WAL collections.
+
+### 40.3 Per-file table (changes over §39.3)
+| file | state |
+|---|---|
+| `Ghost`, `TailTorn`, `ZteWalTail`, `Inv`, `RepairPin`, `VsePin`, `ReadAllRegCommit`, `ValidSnapshotEntries`, `WAL__ReadAll`, specs `ValidSnapshotEntries`/`WAL__ReadAll` | check |
+| WalTester `restartRead`/`RestartAu`, `Link` | not started (40.2) |
+| all others | as §39.3 |
+
+### 40.4 Spec texts changed on the branch (before/after)
+- `ValidSnapshotEntries.spec`'s post: §15.2's first item, exactly.
+- `WAL.ReadAll.spec`'s AU: §15.2's second item, exactly.
+- `validSnapshotEntries.specPinned` (decided, §38.2/§39.1).
+Internal (not spec text): `walInv_readCommitReg`, `walInvBody_readReg`, `walInvBody_pinIdle`, `walInvBody_pinAll`,
+`walInv_openAll` gain the parameters/conjuncts above (forms decided under "internal lemmas").
