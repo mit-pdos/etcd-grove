@@ -311,7 +311,7 @@ theorem RawNode.TransferLeader.wp_absProof
     · ipureintro; exact Hnsq
   have hP : (W32 13 : w32) ≠ MsgProp := by simp [MsgProp]
   simp only [hP]
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, -, %Hxwf, %Htm, -, -, -, Herr,
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, -, %Hxwf, %Htm, -, -, %Hslg, Herr,
     %Hend, -, %Hns', -⟩
   have Hc := Href.commit_mono
   have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
@@ -392,7 +392,7 @@ theorem RawNode.TransferLeader.wp_absProof
       (by rw [Hgx]; exact Hgtr) (by rw [Hgx]; exact Hglq)
       $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
     · -- (durability stage II (i)) the step keeps `durTie`'s fields
-      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) $$ Hdur
+      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) (Hslg.2 (by msg_ne) (by msg_ne)) $$ Hdur
   · exfalso; revert Hc'; msg_ne
 
 end proof

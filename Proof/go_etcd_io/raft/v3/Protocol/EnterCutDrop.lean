@@ -1013,6 +1013,98 @@ theorem durPers_cutLagDrop_step (E' : CoPset) (γ : RaftNames) (id : w64) (S0 : 
   iframe Hsh Hd
   ipureintro; exact Htm
 
+/-- (2026-12-01, #66 T3, helper s) A term a durable state's log holds is at most its term. -/
+theorem durPers_termAt_le (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) (j t : w64) :
+    plogTermAt S.base S.ents j = some t →
+    ⊢ durPers (GF := GF) γ id S E -∗ ⌜uint.Z t ≤ uint.Z S.term⌝ := by
+  intro h
+  iintro #Hd
+  unfold durPers
+  icases Hd with ⟨%kd, %fp, %Hp, -⟩
+  ipureintro
+  obtain ⟨-, -, -, -, Hfull, -, Hterms, -, -⟩ := Hp
+  have hj := (plogTermAt_some_range _ _ _ _ h).1
+  rw [← full_term_at S.base fp S.ents j Hfull hj] at h
+  exact Hterms _ _ h
+
+/-- (2026-12-01, #66 T3, helper s) **F3's bound at a cut**: a drop witness's bound held by F3 to a
+term the cut's durable state `S0` holds is at most `S0`'s term: the term at most `S0`'s, or an
+entered acknowledgement (every minted one is, `durShares_ackFrag`), at most `S0`'s term (`durPers`). -/
+theorem dropTB_le (γ : RaftNames) (id : w64) (q : Qp) (S0 : RaftState) (E0 : DurMaps) (T t j : w64) :
+    plogTermAt S0.base S0.ents j = some t →
+    ⊢ durShares (GF := GF) γ id q E0 -∗ durPers γ id S0 E0 -∗ dropTB γ id T t -∗
+      durShares γ id q E0 ∗ ⌜uint.Z T ≤ uint.Z S0.term⌝ := by
+  intro Hj
+  iintro Hsh #Hd #Htb
+  ihave %Ht := durPers_termAt_le γ id S0 E0 j t Hj $$ Hd
+  unfold dropTB
+  icases Htb with (%HT | ⟨%T'', %i, %HT, #Ha⟩)
+  · iframe Hsh; ipureintro; omega
+  · icases durShares_ackFrag γ id T'' i q E0 $$ Hsh Ha with ⟨Hsh, %Hin⟩
+    iframe Hsh
+    iunfold durPers at Hd
+    icases Hd with ⟨%kd, %fp, %Hpd, -⟩
+    ipureintro
+    have h1 := Hpd.2.1 (T'', i) Hin
+    simp only at h1
+    omega
+
+/-- (2026-12-01, #66 T3, helper s) **The held batch's drop witness at the cut**: against the cut's
+durable state `S0`, which holds the batch's first entry or snapshot, the witness and the snapshot's
+certificate the `Ready` handed out (`dropHeldW`) are of leaders up to `S0`'s term (`dropTB_le`): what
+the cut laws take (`durPers_cutDrop`, `durPers_cutLagDrop`). -/
+theorem dropHeldW_resolve (γ : RaftNames) (id : w64) (q : Qp) (S0 : RaftState) (E0 : DurMaps)
+    (T : w64) (snap : Option SnapshotM) (es : List EntryM) :
+    DropHeld S0 snap es →
+    ⊢ durShares (GF := GF) γ id q E0 -∗ durPers γ id S0 E0 -∗ dropHeldW γ id S0 T snap es -∗
+      durShares γ id q E0 ∗ dropW γ S0 (firstPos snap es) S0.term ∗ dropSnapCert γ snap S0.term := by
+  intro Hh
+  iintro Hsh #Hd #Hw
+  unfold dropHeldW
+  icases Hw with ⟨%T', -, #Hdw, #Hsc, #Htb⟩
+  have Hj : ∃ j, plogTermAt S0.base S0.ents j = some (firstTerm snap es) := by
+    unfold DropHeld at Hh
+    cases snap with
+    | some sn => exact ⟨_, Hh⟩
+    | none =>
+      obtain ⟨e0, he0, Hh0⟩ := Hh
+      refine ⟨e0.Index', ?_⟩
+      simp only [firstTerm, he0]; exact Hh0
+  obtain ⟨j, Hj⟩ := Hj
+  icases dropTB_le γ id q S0 E0 T' _ j Hj $$ Hsh Hd Htb with ⟨Hsh, %HT⟩
+  iframe Hsh
+  isplitr
+  · iapply dropW_mono γ S0 _ _ _ _ (Int.le_refl _) HT $$ Hdw
+  · iapply dropSnapCert_mono γ snap _ _ HT $$ Hsc
+
+/-- (2026-12-01, #66 T3, helper s) `durPers_cutDrop_step` from the held batch's drop witness. -/
+theorem durPers_cutDropH_step (E' : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState)
+    (E0 W : DurMaps) (T c : w64) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    ↑(raftLogN γ) ⊆ E' → DropOk S0 snap es k → DropHeld S0 snap es →
+    ⊢ durShares (GF := GF) γ id (1 : Qp).half E0 -∗ durPers γ id S0 E0 -∗
+      durPers γ id (S0.next S0.term S0.vote c snap es) W -∗ durFrags γ id E0 -∗
+      dropHeldW γ id S0 T snap es ={E'}=∗
+      durShares γ id (1 : Qp).half E0 ∗ durPers γ id (S0.cutAt snap es k) E0 ∗ ⌜True⌝ := by
+  intro HlE Hok Hh
+  iintro Hsh #Hd0 #Hd' #Hfr #Hw
+  icases dropHeldW_resolve γ id (1 : Qp).half S0 E0 T snap es Hh $$ Hsh Hd0 Hw with ⟨Hsh, #Hdw, -⟩
+  iapply durPers_cutDrop_step E' γ id S0 E0 W c snap es k HlE Hok $$ Hsh Hd0 Hd' Hfr Hdw
+
+/-- (2026-12-01, #66 T3, helper s) `durPers_cutLagDrop_step` from the held batch's drop witness. -/
+theorem durPers_cutLagDropH_step (E' : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState)
+    (E0 W : DurMaps) (T T1 V1 c : w64) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    ↑(raftLogN γ) ⊆ E' → DropOk S0 snap es k → DropHeld S0 snap es →
+    ⊢ durShares (GF := GF) γ id (1 : Qp).half E0 -∗ durPers γ id S0 E0 -∗
+      durPers γ id (S0.next T1 V1 c snap es) W -∗ durFrags γ id E0 -∗
+      dropHeldW γ id S0 T snap es ={E'}=∗
+      durShares γ id (1 : Qp).half E0 ∗ durPers γ id (S0.cutLag snap es k) E0 ∗
+        ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
+  intro HlE Hok Hh
+  iintro Hsh #Hd0 #Hd' #Hfr #Hw
+  icases dropHeldW_resolve γ id (1 : Qp).half S0 E0 T snap es Hh $$ Hsh Hd0 Hw with ⟨Hsh, #Hdw, #Hsc⟩
+  iapply durPers_cutLagDrop_step E' γ id S0 E0 W T1 V1 c snap es k HlE Hok $$ Hsh Hd0 Hd' Hfr
+  iframe Hdw Hsc
+
 /-- (2026-12-01, #66 T3b) **Moving the durable half to a cut state of the queue's head, for any
 step of the durable invariants** (`raft_cut_core`/`raft_cut_coreLag` with the step abstracted): the
 durable half at `S` (the state before the batch `S0`, or an earlier cut of it, whose `S0`-invariants
@@ -1201,18 +1293,19 @@ theorem raft_crash_cutQG (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
 
 
 variable [CrashGS GF] in
-/-- (2026-12-01, #66 T3b) **A term-keeping cut of the queue's head, live, with no log check**: within
-the batch's bounds (`DropBnds`, the hand-out's) and part way through its entries, `raft_cutQ` when
-`S0` does not hold the batch's first entry (or snapshot), else through the drop witness the
-`Ready` handed out (`durPers_cutDrop`). -/
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: the held witness bounded by F3) **A term-keeping cut of
+the queue's head, live, with no log check**: within the batch's bounds (`DropBnds`, the hand-out's)
+and part way through its entries, `raft_cutQ` when `S0` does not hold the batch's first entry (or
+snapshot), else through the drop witness the `Ready` handed out (`dropHeldW`, resolved at `S0`'s term
+by `dropHeldW_resolve`; `durPers_cutDrop`). -/
 theorem raft_cutQB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (x : CrashNames)
-    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c : w64) (snap : Option SnapshotM)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c T : w64) (snap : Option SnapshotM)
     (es : List EntryM) (k : Nat) :
     ↑(raftN γ) ⊆ E → S' = S0.next S0.term S0.vote c snap es → (k = 0 ∨ k < es.length) →
     DropBnds S0 snap es →
     ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
-      □ (⌜DropHeld S0 snap es⌝ -∗ dropW γ S0 (firstPos snap es) S0.term) ={E}=∗
+      □ (⌜DropHeld S0 snap es⌝ -∗ dropHeldW γ id S0 T snap es) ={E}=∗
       notCrashed ∗ ownDurGhost γ id (S0.cutAt snap es k) ∗ genView γ id x q g ∗
         pendBatchAtE γ id g n S' W E0 ∗ durPers γ id S0 E0 := by
   intro HE HS' Hk Hb
@@ -1222,8 +1315,8 @@ theorem raft_cutQB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (
     have Hok : DropOk S0 snap es k := DropOk.of_bnds (by rcases Hk with h | h <;> omega) Hb hh
     subst HS'
     imod raft_cutQG E γ id S S0 x q g n _ W E0 (S0.cutAt snap es k)
-        (dropW γ S0 (firstPos snap es) S0.term) True HE
-        (fun E' HlE' => durPers_cutDrop_step E' γ id S0 E0 W c snap es k HlE' Hok)
+        (dropHeldW γ id S0 T snap es) True HE
+        (fun E' HlE' => durPers_cutDropH_step E' γ id S0 E0 W T c snap es k HlE' Hok hh)
       $$ Hnc Hdur Hlive Hpend Hhd Hbase Hw with ⟨Hnc, Hdur, Hlive, Hpend, #Hd0, -⟩
     imodintro
     iframe Hnc Hdur Hlive Hpend Hd0
@@ -1233,13 +1326,13 @@ theorem raft_cutQB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (
 variable [CrashGS GF] in
 /-- (2026-12-01, #66 T3b) `raft_cutQB` at a crash (`raft_crash_cutQ`, or through the drop witness). -/
 theorem raft_crash_cutQB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
-    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c : w64)
+    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c T : w64)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
     ↑(raftN γ) ⊆ E → S' = S0.next S0.term S0.vote c snap es → (k = 0 ∨ k < es.length) →
     DropBnds S0 snap es →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
-      □ (⌜DropHeld S0 snap es⌝ -∗ dropW γ S0 (firstPos snap es) S0.term) ={E}=∗
+      □ (⌜DropHeld S0 snap es⌝ -∗ dropHeldW γ id S0 T snap es) ={E}=∗
       raftCrashTok γ id x ∗ ownDurGhost γ id (S0.cutAt snap es k) ∗ genView γ id x q g := by
   intro HE HS' Hk Hb
   iintro #Hc Htok Hdur Hlive Hpend #Hhd Hbase #Hdw
@@ -1248,8 +1341,8 @@ theorem raft_crash_cutQB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
     have Hok : DropOk S0 snap es k := DropOk.of_bnds (by rcases Hk with h | h <;> omega) Hb hh
     subst HS'
     imod raft_crash_cutQG E γ id S S0 x q g n _ W E0 (S0.cutAt snap es k)
-        (dropW γ S0 (firstPos snap es) S0.term) True HE
-        (fun E' HlE' => durPers_cutDrop_step E' γ id S0 E0 W c snap es k HlE' Hok)
+        (dropHeldW γ id S0 T snap es) True HE
+        (fun E' HlE' => durPers_cutDropH_step E' γ id S0 E0 W T c snap es k HlE' Hok hh)
       $$ Hc Htok Hdur Hlive Hpend Hhd Hbase Hw with ⟨Htok, Hdur, Hlive, -⟩
     imodintro
     iframe Htok Hdur Hlive
@@ -1257,46 +1350,35 @@ theorem raft_crash_cutQB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSt
       $$ Hc Htok Hdur Hlive Hpend Hhd Hbase
 
 variable [CrashGS GF] in
-/-- (2026-12-01, #66 T3b) **A lag cut of the queue's head, live, with no log check for a `Ready` that
-keeps the term**: within the batch's bounds (`DropBnds`) and the range (`k ≤ es.length`, something
-written), `raft_cutQLag` when `S0` does not hold the batch's first entry (or snapshot), through the
-lag cut's witness (`lagWit`, in a cluster without a bootstrap log); else, at a `Ready` of `S0`'s term
-(`T1`), through the drop witness and snapshot certificate the `Ready` handed out
-(`durPers_cutLagDrop`). A `Ready` that changes the term needs `CutOkLe` (the batch's first entry new
-to `S0`), as before. -/
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: every `Ready`, the held witness bounded by F3) **A lag
+cut of the queue's head, live, with no log check**: within the batch's bounds (`DropBnds`) and the
+range (`k ≤ es.length`, something written), `raft_cutQLag` when `S0` does not hold the batch's first
+entry (or snapshot), through the lag cut's witness (`lagWit`, in a cluster without a bootstrap log);
+else through the drop witness and snapshot certificate the `Ready` handed out (`dropHeldW`), which
+F3 bounds by `S0`'s term, at most the lag state's (`dropHeldW_resolve`, `durPers_cutLagDrop`): the
+packet's "T3, F3 bounds the drop witness by `D.term`". (Until helper s, a `Ready` that changed the
+term needed `CutOkLe`, the batch's first entry new to `S0`.) -/
 theorem raft_cutQLagB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (x : CrashNames)
-    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T T1 V1 c : w64)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
     ↑(raftN γ) ⊆ E → γ.reBoot = [] → S' = S0.next T1 V1 c snap es → k ≤ es.length →
-    (snap.isSome ∨ 0 < k) → DropBnds S0 snap es → (T1 = S0.term ∨ CutOkLe S0 snap es k) →
+    (snap.isSome ∨ 0 < k) → DropBnds S0 snap es →
     ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
       lagWit γ id S0 snap es -∗
-      □ (⌜DropHeld S0 snap es⌝ -∗ dropW γ S0 (firstPos snap es) T1 ∗ dropSnapCert γ snap T1) ={E}=∗
+      □ (⌜DropHeld S0 snap es⌝ -∗ dropHeldW γ id S0 T snap es) ={E}=∗
       notCrashed ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g ∗
         pendBatchAtE γ id g n S' W E0 ∗ durPers γ id S0 E0 ∗
         ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
-  intro HE Hboot HS' Hk Hpos Hb HT
+  intro HE Hboot HS' Hk Hpos Hb
   iintro Hnc Hdur Hlive Hpend #Hhd Hbase #Hlw #Hdw
   by_cases hh : DropHeld S0 snap es
-  · have HT1 : T1 = S0.term := by
-      rcases HT with h | h
-      · exact h
-      · exfalso
-        obtain ⟨-, Hc⟩ := h
-        cases snap with
-        | none =>
-          obtain ⟨e0, he0, Hh0⟩ := hh
-          have hk0 : k ≠ 0 := by simp at Hpos; omega
-          exact (Hc hk0 e0 he0).2.2 Hh0
-        | some sn => exact Hc.2 hh
-    subst HT1
-    ihave #Hw := Hdw $$ %hh
+  · ihave #Hw := Hdw $$ %hh
     have Hok : DropOk S0 snap es k := DropOk.of_bnds Hk Hb hh
     subst HS'
     iapply raft_cutQG E γ id S S0 x q g n _ W E0 (S0.cutLag snap es k)
-        iprop(dropW γ S0 (firstPos snap es) S0.term ∗ dropSnapCert γ snap S0.term) _ HE
-        (fun E' HlE' => durPers_cutLagDrop_step E' γ id S0 E0 W S0.term V1 c snap es k HlE' Hok)
+        (dropHeldW γ id S0 T snap es) _ HE
+        (fun E' HlE' => durPers_cutLagDropH_step E' γ id S0 E0 W T T1 V1 c snap es k HlE' Hok hh)
       $$ Hnc Hdur Hlive Hpend Hhd Hbase Hw
   · have Hcut := CutOkLe.of_bnds Hk Hb hh
     ihave #Hwit := lagWit_cutWitM γ id S0 snap es k Hboot Hcut Hpos $$ Hlw
@@ -1306,37 +1388,25 @@ theorem raft_cutQLagB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState
 variable [CrashGS GF] in
 /-- (2026-12-01, #66 T3b) `raft_cutQLagB` at a crash. -/
 theorem raft_crash_cutQLagB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
-    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64)
+    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T T1 V1 c : w64)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
     ↑(raftN γ) ⊆ E → γ.reBoot = [] → S' = S0.next T1 V1 c snap es → k ≤ es.length →
-    (snap.isSome ∨ 0 < k) → DropBnds S0 snap es → (T1 = S0.term ∨ CutOkLe S0 snap es k) →
+    (snap.isSome ∨ 0 < k) → DropBnds S0 snap es →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
       lagWit γ id S0 snap es -∗
-      □ (⌜DropHeld S0 snap es⌝ -∗ dropW γ S0 (firstPos snap es) T1 ∗ dropSnapCert γ snap T1) ={E}=∗
+      □ (⌜DropHeld S0 snap es⌝ -∗ dropHeldW γ id S0 T snap es) ={E}=∗
       raftCrashTok γ id x ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g ∗
         ⌜uint.Z S0.term ≤ uint.Z T1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1⌝ := by
-  intro HE Hboot HS' Hk Hpos Hb HT
+  intro HE Hboot HS' Hk Hpos Hb
   iintro #Hc Htok Hdur Hlive Hpend #Hhd Hbase #Hlw #Hdw
   by_cases hh : DropHeld S0 snap es
-  · have HT1 : T1 = S0.term := by
-      rcases HT with h | h
-      · exact h
-      · exfalso
-        obtain ⟨-, Hc⟩ := h
-        cases snap with
-        | none =>
-          obtain ⟨e0, he0, Hh0⟩ := hh
-          have hk0 : k ≠ 0 := by simp at Hpos; omega
-          exact (Hc hk0 e0 he0).2.2 Hh0
-        | some sn => exact Hc.2 hh
-    subst HT1
-    ihave #Hw := Hdw $$ %hh
+  · ihave #Hw := Hdw $$ %hh
     have Hok : DropOk S0 snap es k := DropOk.of_bnds Hk Hb hh
     subst HS'
     iapply raft_crash_cutQG E γ id S S0 x q g n _ W E0 (S0.cutLag snap es k)
-        iprop(dropW γ S0 (firstPos snap es) S0.term ∗ dropSnapCert γ snap S0.term) _ HE
-        (fun E' HlE' => durPers_cutLagDrop_step E' γ id S0 E0 W S0.term V1 c snap es k HlE' Hok)
+        (dropHeldW γ id S0 T snap es) _ HE
+        (fun E' HlE' => durPers_cutLagDropH_step E' γ id S0 E0 W T T1 V1 c snap es k HlE' Hok hh)
       $$ Hc Htok Hdur Hlive Hpend Hhd Hbase Hw
   · have Hcut := CutOkLe.of_bnds Hk Hb hh
     ihave #Hwit := lagWit_cutWitM γ id S0 snap es k Hboot Hcut Hpos $$ Hlw

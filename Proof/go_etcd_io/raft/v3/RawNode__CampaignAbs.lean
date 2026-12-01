@@ -150,7 +150,7 @@ local macro "hup_tail" : tactic => `(tactic| (
           (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hsn (.inl (Hip4 (by msg_ne)))) rfl (by omega)
           (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
           $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
-        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) $$ Hdur
+        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) (Hslg.2 (by msg_ne) (by msg_ne)) $$ Hdur
       ipureintro
       refine ⟨by rw [Htrm]; exact ⟨Ht1, Ht2'⟩, Herr, ?_⟩
       intro md hmd
@@ -247,7 +247,7 @@ theorem RawNode.Campaign.wp_absProof
       · ipureintro; exact Hp0 md0 hmd0
       · ipureintro; exact ((Hscope md0 hmd0).1.2.2.2.2.1 (hsc0 md0 hmd0).1).2.2.2
     simp only [hP]
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr,
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, Herr,
       %Hend, -, %Hns', -⟩
     have Hx : ∀ md, sc = some md → StepEnd cf id ({ (zero_val MessageM) with Type' := W32 0 } : MessageM)
         [] [] s s' ∧ fp = [] ∧ NoSnapL s'.outbox := fun _ _ => ⟨Hend, Hfp0, Hns'⟩
@@ -267,7 +267,7 @@ theorem RawNode.Campaign.wp_absProof
       iintro %Hc
       simp [MsgSnap] at Hc
     simp only [hP]
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, Herr⟩
     have Hx : ∀ md, sc = some md → StepEnd cf id ({ (zero_val MessageM) with Type' := W32 0 } : MessageM)
         [] [] s s' ∧ fp = [] ∧ NoSnapL s'.outbox := fun md h => absurd ⟨md, h⟩ hsc
     hup_tail

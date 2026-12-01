@@ -427,13 +427,32 @@ message's batch the log did not have), and only at the message's term. With the 
 message carries (`isMessage`), this is what the `RawNode` keeps of a batch a `Ready` handed out
 that a `MsgApp` cut (`ackLostW`, `InvRawnode.lean`), for a later restore's Log Matching. -/
 def AppTrunc [GooseExts] (m : MessageM) (ents : List EntryM) (s s' : NState) : Prop :=
-  uint.Z s'.logst.inprogress < uint.Z s.logst.inprogress →
-  s'.term = m.Term' ∧ TruncAt s.logst ents s'.logst.inprogress
+  (uint.Z s'.logst.inprogress < uint.Z s.logst.inprogress →
+    s'.term = m.Term' ∧ TruncAt s.logst ents s'.logst.inprogress) ∧
+  -- (2026-12-01, #66 T3, helper s) and what the log holds at and above `offsetInProgress`
+  -- afterwards: what it held before, if `offsetInProgress` did not move back, or the message's
+  -- entries, the message not older than the node (`maybeAppend` writes the batch from its first
+  -- conflict on). The `RawNode`'s drop witness reads it with the message's F3 (`rawDrop`).
+  (∀ j t, uint.Z s'.logst.inprogress ≤ uint.Z j → uint.Z s'.logst.prev.index' < uint.Z j →
+    plogTermAt s'.logst.prev (s'.logst.sents ++ s'.logst.uents) j = some t →
+    (uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∧
+      uint.Z s.logst.prev.index' < uint.Z j ∧
+      plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j = some t) ∨
+    (uint.Z s.term ≤ uint.Z m.Term' ∧ ∃ e ∈ ents, e.Term' = t))
 
-/-- A step that keeps `offsetInProgress`. -/
+/-- A step that keeps the log (and so `offsetInProgress`). (Until 2026-12-01 `AppTrunc.of_ip`, of
+`offsetInProgress` only.) -/
 theorem AppTrunc.of_ip [GooseExts] {m : MessageM} {ents : List EntryM} {s s' : NState}
-    (h : s'.logst.inprogress = s.logst.inprogress) : AppTrunc m ents s s' :=
-  fun hl => absurd hl (by rw [h]; exact Int.lt_irrefl _)
+    (h : s'.logst = s.logst) : AppTrunc m ents s s' := by
+  refine ⟨fun hl => absurd hl (by rw [h]; exact Int.lt_irrefl _), fun j t _ hj ht => .inl ?_⟩
+  rw [h] at hj ht ⊢
+  exact ⟨Int.le_refl _, hj, ht⟩
+
+/-- (2026-12-01, #66 T3, helper s) **What a step does to the log, for the `RawNode`'s drop witness**:
+a `MsgApp`'s `AppTrunc`; any other step's but a `MsgSnap`'s (`SnapLogStep`) adds only entries of a
+term at least the node's (`LogG`: a leader's own appends). -/
+def StepLog [GooseExts] (m : MessageM) (ents : List EntryM) (s s' : NState) : Prop :=
+  (m.Type' = MsgApp → AppTrunc m ents s s') ∧ (m.Type' ≠ MsgApp → m.Type' ≠ MsgSnap → LogG s s')
 
 /-- A dropped snapshot's step. -/
 theorem SnapStep.refl [GooseExts] (m : MessageM) (s : NState) : SnapStep m s s :=
@@ -869,8 +888,9 @@ abbrev raft.Step.spec : Prop :=
       "%Hsnapfr" ∷ ⌜m.Type' = MsgSnap → SnapStep m s s' ∧
                      -- (D22 S-d3b) and what it did to the log (`SnapLogStep`)
                      ∀ sv, sn = some sv → SnapLogStep sv m s s'⌝ ∗
-      -- (D22 S-d3b, 2026-10-21) a `MsgApp`'s truncation's mark (`AppTrunc`)
-      "%Htrunc" ∷ ⌜m.Type' = MsgApp → AppTrunc m ents s s'⌝ ∗
+      -- (D22 S-d3b, 2026-10-21) a `MsgApp`'s truncation's mark (`AppTrunc`); (2026-12-01, #66 T3)
+      -- and what every other step but a `MsgSnap`'s does to the log (`StepLog`)
+      "%Htrunc" ∷ ⌜StepLog m ents s s'⌝ ∗
       -- only a proposal can be dropped, with `ErrProposalDropped`
       "Herr" ∷ (⌜err = interface.nil⌝ ∨
                 (⌜m.Type' = MsgProp⌝ ∗

@@ -224,7 +224,7 @@ theorem ownRawNodeAt_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
       snapLocOk γ id s.logst.snap -∗
       restoredSnapHistory γ id s.logst.ksn -∗
       restoreLedger γ id rs.sn s -∗
-      durTie γ rs s -∗
+      durTie γ id rs s -∗
       rnTrace γ rnv.raft' id c rs.delivered s -∗
       rnScopeAt γ id sc rs s -∗
       -- (2026-11-30, T2 step 2b) the view of the last cut state
@@ -324,9 +324,9 @@ theorem ownRaftPhysC_ipFacts (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s :
 
 /-- In the scope (the log's boundary at `base0`, no snapshot pending), the recorded durable state is
 the storage's view (`durTie` at the empty full prefix). -/
-theorem durTie_scope (γ : RaftNames) (sc : Bool) (rs : RNState) (s : NState)
+theorem durTie_scope (γ : RaftNames) {id : w64} (sc : Bool) (rs : RNState) (s : NState)
     (H : sc = true → RnScopeBasic rs s) :
-    durTie (GF := GF) γ rs s ⊢ ⌜sc = true → DurFull rs.dur s.logst.stored ∧
+    durTie (GF := GF) γ id rs s ⊢ ⌜sc = true → DurFull rs.dur s.logst.stored ∧
       uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝ := by
   cases sc with
   | false => iintro -; ipureintro; intro h; cases h
@@ -341,9 +341,9 @@ theorem durTie_scope (γ : RaftNames) (sc : Bool) (rs : RNState) (s : NState)
 
 /-- (antithesis parity B1, step C3) `durTie_scope` at an `Option RnMode` scope: at each mode it names, the
 log's boundary at `base0` and no snapshot pending. -/
-theorem durTie_scopeOpt (γ : RaftNames) (sc : Option RnMode) (rs : RNState) (s : NState)
+theorem durTie_scopeOpt (γ : RaftNames) {id : w64} (sc : Option RnMode) (rs : RNState) (s : NState)
     (H : ∀ md, sc = some md → s.logst.prev = base0 ∧ s.logst.snap = none) :
-    durTie (GF := GF) γ rs s ⊢ ⌜∀ md, sc = some md → DurFull rs.dur s.logst.stored ∧
+    durTie (GF := GF) γ id rs s ⊢ ⌜∀ md, sc = some md → DurFull rs.dur s.logst.stored ∧
       uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝ := by
   cases sc with
   | none => iintro -; ipureintro; intro md h; cases h

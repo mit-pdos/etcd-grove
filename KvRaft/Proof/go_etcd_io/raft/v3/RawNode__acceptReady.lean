@@ -1223,7 +1223,7 @@ theorem RawNode.acceptReady.wp_proof
       rw [Hprev, Hsents, List.nil_append] at Hidx'
       exact DurFull_next_snap _ _ _ _ _ _ _ Hfp Hidx'
   -- (2026-12-01, #66 T3b) and the drop witness, vacuous: the batch is all of the log, its snapshot lent
-  ihave #HdurN : durTie γ rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
+  ihave #HdurN : durTie γ id rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
     $$ []
   · have Hp' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.prev = s.logst.prev := by
       rw [Hlogst, Haf1, Hf_prev]

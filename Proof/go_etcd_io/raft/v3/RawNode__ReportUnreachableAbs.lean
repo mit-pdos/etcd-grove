@@ -194,7 +194,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
     · ipureintro; exact Hnsq
   have hP : (W32 10 : w32) ≠ MsgProp := by simp [MsgProp]
   simp only [hP]
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr,
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, Herr,
     %Hend, -, %Hns', -⟩
   -- the end state: `s` but for the `Progress` values, of the same `Match`
   obtain ⟨pvs, Hpm, Hse⟩ := unreachEnd (s := s) (s' := s') rfl rfl Hend
@@ -237,7 +237,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
       (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
       $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
     · -- (durability stage II (i)) the step keeps `durTie`'s fields
-      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) $$ Hdur
+      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) (Hslg.2 (by msg_ne) (by msg_ne)) $$ Hdur
   · exfalso; revert Hc'; msg_ne
 
 end proof

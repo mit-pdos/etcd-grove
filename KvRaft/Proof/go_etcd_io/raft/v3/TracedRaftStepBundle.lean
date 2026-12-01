@@ -628,7 +628,7 @@ abbrev raft.Step.tracedTriple : Prop :=
       "%Hresp" ∷ ⌜RespStep m s s'⌝ ∗
       "%Hsnapfr" ∷ ⌜m.Type' = MsgSnap → SnapStep m s s' ∧
                      ∀ sv, sn = some sv → SnapLogStep sv m s s'⌝ ∗
-      "%Htrunc" ∷ ⌜m.Type' = MsgApp → AppTrunc m ents s s'⌝ ∗
+      "%Htrunc" ∷ ⌜StepLog m ents s s'⌝ ∗
       "Herr" ∷ (⌜err = interface.nil⌝ ∨
                 (⌜m.Type' = MsgProp⌝ ∗
                  globalAddr ErrProposalDropped ↦□ err)) ∗

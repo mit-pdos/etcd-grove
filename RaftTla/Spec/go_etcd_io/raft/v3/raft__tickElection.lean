@@ -37,11 +37,14 @@ def TickStep [GooseExts] (s s' : NState) : Prop :=
   SnapRoleBack s s' ∧
   -- (2026-11-12, trace-check implementation step 3) a follower leaves the role only by the
   -- campaign, with `hup`'s check (`RoleUp`'s, for the `MsgHup` the tick steps)
-  (s'.role ≠ .follower → s.role = .follower → ∃ s0 : NState, HupFact s0 s')
+  (s'.role ≠ .follower → s.role = .follower → ∃ s0 : NState, HupFact s0 s') ∧
+  -- (2026-12-01, #66 T3, helper s) the log grown only by entries of the node's term (`LogG`: a
+  -- campaign's win at a single voter appends the leader's empty entry)
+  LogG s s'
 
 theorem TickStep.refl [GooseExts] (s : NState) : TickStep s s :=
   ⟨NetFrame.refl s, Int.le_refl _, by omega, Int.le_refl _, fun _ => rfl, fun _ h => h,
-    fun h1 h2 => ⟨h1, h2⟩, fun h1 h2 => absurd h2 h1⟩
+    fun h1 h2 => ⟨h1, h2⟩, fun h1 h2 => absurd h2 h1, LogG.refl s⟩
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]

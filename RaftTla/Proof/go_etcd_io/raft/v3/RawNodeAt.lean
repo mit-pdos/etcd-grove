@@ -378,7 +378,7 @@ def ownRawNodeAt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RSta
   "Hledger" ∷ restoreLedger γ id rs.sn s ∗
   "%Hsdt" ∷ ⌜SdtTie rs s⌝ ∗
   "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
-  "#Hdur" ∷ durTie γ rs s ∗
+  "#Hdur" ∷ durTie γ id rs s ∗
   -- (2026-11-30, #66 tier 2, T2 step 2b) as `ownRawNode`'s
   "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half rs.dur ∗
   "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗

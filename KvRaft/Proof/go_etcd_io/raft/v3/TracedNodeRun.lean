@@ -404,7 +404,7 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
         %(by decide)
       rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
       ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
-      iapply ackInv_app γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Htrc Happ) Hrel Hpr.1
+      iapply ackInv_app γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Htrc.1 Happ) Hrel Hpr.1
         $$ Hstrecs Hents
     · iapply ackInv_keep γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Hip4 Happ) $$ Hstrecs
   ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
@@ -463,10 +463,16 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
           %(by decide)
         rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
         ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
+        have Hto : m.To' = id := NetMsgOk.to_app_snap Hok (.inl Happ)
+        ihave #Hf3a : appF3 (GF := GF) γ id m ents $$ []
+        · unfold appF3
+          rw [← Hto, ← msgF3_absApp γ m ents ctx]
+          iapply Hf3n $$ %(absMsg .app m ents ctx)
+            %(Or.inr (Or.inl ⟨.app, by rw [Happ]; exact mtypeOf_MsgApp, by decide, rfl⟩))
         iapply durTie_app γ (rs := rs) (rs' := { rs with term := s'.term }) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1
-          (Htrc Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents
+          (Htrc.1 Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents Hf3a
       · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd)
-          Ht1 (Hip4 Happ) $$ Hdur
+          Ht1 (Hip4 Happ) (Htrc.2 Happ HnS) $$ Hdur
   ipureintro
   rw [Htrm]
   exact ⟨Ht1, by rw [Hpvoff.2.1]; exact Hle, Ht3'⟩
@@ -585,7 +591,7 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
       simp [MsgSnap] at Hc
     iframe HG Hgates Hclose
   simp only [hP]
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, -, HG⟩
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, -, HG⟩
   have Hc := Href.commit_mono
   have e1 := Href.keep (by hup_ne) (by hup_ne) (fun h => absurd h (by hup_ne)); subst e1
   have e2 := Hcc (by hup_ne); subst c'
@@ -640,7 +646,7 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
       (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
       $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hdd
     · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd)
-        Ht1 (Hip4 (by hup_ne)) $$ Hdur
+        Ht1 (Hip4 (by hup_ne)) (Hslg.2 (by hup_ne) (by hup_ne)) $$ Hdur
   ipureintro
   rw [Htrm]
   exact ⟨Ht1, Ht2'⟩
@@ -799,7 +805,7 @@ theorem wp_applyConf_dyn_g
         isCommitted γ rs.delivered ∗ ackInv γ rs s ∗
         loanCom γ rs.slent ∗ snapLocOk γ id s.logst.snap ∗ restoredSnapHistory γ id s.logst.ksn ∗
         restoreLedger γ id rs.sn s ∗ ownConfChangeV2 cc dq ccm ∗ £ 1 ∗
-        isCommitted γ D ∗ durTie γ rs s ∗ rnTrace γ rnv.raft' id cf rs.delivered s ∗
+        isCommitted γ D ∗ durTie γ id rs s ∗ rnTrace γ rnv.raft' id cf rs.delivered s ∗
         cview γ id CrashNames.d (1 : Qp).half rs.dur }}
       (App (Val (rnv.raft' @!! go.GoType.PointerType raft.ty @!! go!"applyConfChange")) (Val #cc))
     {{ (cs : Loc) (xs os ls lns : List w64), RET #cs;
@@ -1019,7 +1025,7 @@ theorem wp_applyConf_dyn_g
       (Hphs.keep rfl rfl rfl (HsLe.of_step (applyCCOkC_voteLe Hok) Hc') (by rw [Hls'])
         (.inl (by rw [Hls']; exact Int.le_refl _))) $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap0 Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hdd
     · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rw [Hls']) (by rw [Hls'])
-        (by rw [Hls']) (HsLe.of_step (applyCCOkC_voteLe Hok) Hc').1 (by rw [Hls']; exact Int.le_refl _) $$ Hdur
+        (by rw [Hls']) (HsLe.of_step (applyCCOkC_voteLe Hok) Hc').1 (by rw [Hls']; exact Int.le_refl _) (LogG.of_eq (by rw [Hls']) (by rw [Hls'])) $$ Hdur
   ipureintro; exact Hcs0
 
 

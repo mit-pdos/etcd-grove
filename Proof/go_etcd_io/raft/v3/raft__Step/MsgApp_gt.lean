@@ -141,7 +141,7 @@ theorem wp_Step_MsgApp_gt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG 
   refine ⟨StepEndG.fn_bf hbf hlead (by rw [Hty]; w32_ne) (by rw [Hty]; w32_ne) pvs
       (StepFnEnd.follower rfl Hres), nstateWf_handle_app _ _ _ _ _ Hwf1 Happ, ?_, rfl,
     and_assoc.mp ⟨app_frame Hty Happ (NetFrame.refl _) (Int.le_of_lt Hgt) (Int.le_max_right _ _),
-    trunc_handle_app Happ rfl rfl⟩⟩
+    trunc_handle_app Happ rfl rfl (Int.le_of_lt Hgt) Hpwf⟩⟩
   refine ⟨[absMsg .app m ents] ++ [absMsg .app m ents], ?_, ?_⟩
   · intro m' Hm'; simpa using Hm'
   · refine StepCD.frame ?_ (RFrame.trans (by rframe) (rframe_handle_app _ _ _ _ _ Happ))

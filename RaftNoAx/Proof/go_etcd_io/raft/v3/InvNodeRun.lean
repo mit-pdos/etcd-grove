@@ -858,9 +858,15 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
         -- (2026-12-01, #66 T3b) the restore's drop witness (`durTie_snap`)
         ihave #HGc := isMessage_snap_cert γ m sv0 scfg0 $$ [Hm0]
         · iapply isMessageC_isMessage γ _ $$ Hm0
+        have Hto : m.To' = id := NetMsgOk.to_app_snap Hok (.inr Hs)
+        ihave #Hf3s : snapF3 (GF := GF) γ id m sv0 $$ []
+        · unfold snapF3
+          rw [← Hto, ← msgF3_absSnap γ m sv0 sv0.Metadata'.ConfState'.lists]
+          iapply Hf3n $$ %(absSnap m sv0 sv0.Metadata'.ConfState'.lists)
+            %(Or.inr (Or.inr ⟨sv0, by rw [Hs]; exact mtypeOf_MsgSnap, Hsn0, rfl⟩))
         iapply durTie_snap γ (rs := rs) (rs' := { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }) (s := s) (by rfl) (by rfl) Hsd Ht1 Hsl0 Hpr
           (snapCond_sip Hloan Hgh0.1.2.1) Hspv (fun l hl => (Hloan.2.2.1 l hl).2.2.1)
-          Hphs.durTV.1 $$ Hdur HGc
+          Hphs.durTV.1 $$ Hdur HGc Hf3s
     ipureintro
     rw [Htrm]
     exact ⟨Ht1, by rw [Hpvoff.2.1]; exact Hle, Ht3'⟩
@@ -904,7 +910,7 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
     · ihave #Hm' := Hmsg $$ %MsgType.app %(by rw [Happ]; exact mtypeOf_MsgApp) %(by decide)
       rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
       ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
-      iapply ackInv_app γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Htrc Happ) Hrel Hpr.1 $$ Hstrecs Hents
+      iapply ackInv_app γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Htrc.1 Happ) Hrel Hpr.1 $$ Hstrecs Hents
     · iapply ackInv_keep γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Hip4 Happ) $$ Hstrecs
   ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
   ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
@@ -935,10 +941,16 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
       · ihave #Hm' := Hmsg $$ %MsgType.app %(by rw [Happ]; exact mtypeOf_MsgApp) %(by decide)
         rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
         ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
+        have Hto : m.To' = id := NetMsgOk.to_app_snap Hok (.inl Happ)
+        ihave #Hf3a : appF3 (GF := GF) γ id m ents $$ []
+        · unfold appF3
+          rw [← Hto, ← msgF3_absApp γ m ents ctx]
+          iapply Hf3n $$ %(absMsg .app m ents ctx)
+            %(Or.inr (Or.inl ⟨.app, by rw [Happ]; exact mtypeOf_MsgApp, by decide, rfl⟩))
         iapply durTie_app γ (rs := rs) (rs' := { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1
-          (Htrc Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents
+          (Htrc.1 Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents Hf3a
       · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd)
-          Ht1 (Hip4 Happ) $$ Hdur
+          Ht1 (Hip4 Happ) (Htrc.2 Happ Hs) $$ Hdur
   ipureintro
   rw [Htrm]
   exact ⟨Ht1, by rw [Hpvoff.2.1]; exact Hle, Ht3'⟩
@@ -1156,7 +1168,7 @@ theorem wp_rn_raft_Step_prop (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG
     · imodintro
       iintro %Hc
       simp [MsgProp, MsgSnap] at Hc
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, %Hloc, %_, %_, %Htm, %_, -, -, Herr⟩
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, %Hloc, %_, %_, %Htm, %_, -, %Hslg, Herr⟩
   icases ownRaftPhysC_sn _ rnv.raft' id s' $$ Hphys with ⟨%Hsn1, Hphys⟩
   ihave #Hstep : stepErr err $$ [Herr]
   · unfold stepErr
@@ -1203,7 +1215,8 @@ theorem wp_rn_raft_Step_prop (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG
     (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hfr'.2.2.2.1 (.inl Hfr'.2.1))
     (by rw [LocalFrame.ns Hfr']; exact Hgtr) (by rw [LocalFrame.ns Hfr']; exact Hglq) $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hdd
   · -- (durability stage II (i)) the step keeps `durTie`'s fields
-    iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr'.2.2.2.1 Hfr'.2.2.2.2.1 (logStoreRec_stored Hfr'.2.2.2.2.2.1) (by rw [Hfr'.1]; exact Int.le_refl _) Hfr'.2.1 $$ Hdur
+    iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr'.2.2.2.1 Hfr'.2.2.2.2.1 (logStoreRec_stored Hfr'.2.2.2.2.2.1) (by rw [Hfr'.1]; exact Int.le_refl _) Hfr'.2.1
+          (Hslg.2 (by rw [Hty]; simp [MsgApp, MsgProp]) (by rw [Hty]; simp [MsgSnap, MsgProp])) $$ Hdur
 
 end step
 
@@ -1472,7 +1485,7 @@ theorem wp_applyConf_dyn
         isCommitted γ rs.delivered ∗ ackInv γ rs s ∗
         loanCom γ rs.slent ∗ snapLocOk γ id s.logst.snap ∗ restoredSnapHistory γ id s.logst.ksn ∗
         restoreLedger γ id rs.sn s ∗ ownConfChangeV2 cc dq ccm ∗ £ 1 ∗
-        isCommitted γ D ∗ durTie γ rs s ∗ cview γ id CrashNames.d (1 : Qp).half rs.dur }}
+        isCommitted γ D ∗ durTie γ id rs s ∗ cview γ id CrashNames.d (1 : Qp).half rs.dur }}
       (App (Val (rnv.raft' @!! go.GoType.PointerType raft.ty @!! go!"applyConfChange")) (Val #cc))
     {{ (cs : Loc) (xs os ls lns : List w64), RET #cs;
         ownRawNode γ rn id { rs with cfg := cs', capplied := k + 1 } ∗
@@ -1647,7 +1660,7 @@ theorem wp_applyConf_dyn
       (Hphs.keep rfl rfl rfl (HsLe.of_step (applyCCOkC_voteLe Hok) Hc') (by rw [Hls'])
         (.inl (by rw [Hls']; exact Int.le_refl _))) $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hdd
     · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rw [Hls']) (by rw [Hls'])
-        (by rw [Hls']) (HsLe.of_step (applyCCOkC_voteLe Hok) Hc').1 (by rw [Hls']; exact Int.le_refl _) $$ Hdur
+        (by rw [Hls']) (HsLe.of_step (applyCCOkC_voteLe Hok) Hc').1 (by rw [Hls']; exact Int.le_refl _) (LogG.of_eq (by rw [Hls']) (by rw [Hls'])) $$ Hdur
   ipureintro; exact Hcs0
 
 /-! ### The static mode -/
@@ -1704,7 +1717,7 @@ theorem rawNode_applyCC_reseal (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
       -- (raft-final phase 2) the leader witness and the transfer records' witnesses
       leadW γ id (toPState s) -∗ xfW γ s -∗
       -- (2026-11-01, durability stage I fix G2) the durable state's tie
-      durTie γ rs s -∗ cview γ id CrashNames.d (1 : Qp).half rs.dur -∗ notCrashed -∗ £ 1 ={⊤}=∗
+      durTie γ id rs s -∗ cview γ id CrashNames.d (1 : Qp).half rs.dur -∗ notCrashed -∗ £ 1 ={⊤}=∗
       notCrashed ∗ ownRawNode γ rn id rs := by
   obtain ⟨Hst, Hro, Hsf, Htk, Htm, Hpv, Hgh, Hls, Hc⟩ :=
     (applyCCOkC_step (B := 0) _ _ _ _ Hok).resolve_right
@@ -1753,7 +1766,7 @@ theorem rawNode_applyCC_reseal (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     (by rw [Hgh]; exact Hglq)
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstr' Hloanc Hcl' Hsloc' Hhist' Hledger' Hlw' Hxw' [Hdur] Hdd
   iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rw [Hls]) (by rw [Hls])
-    (by rw [Hls]) (HsLe.of_step (applyCCOkC_voteLe Hok) Hc).1 (by rw [Hls]; exact Int.le_refl _) $$ Hdur
+    (by rw [Hls]) (HsLe.of_step (applyCCOkC_voteLe Hok) Hc).1 (by rw [Hls]; exact Int.le_refl _) (LogG.of_eq (by rw [Hls]) (by rw [Hls])) $$ Hdur
 
 /-- `r.applyConfChange(cc)` on the node's raft struct, for a change that leaves the
 configuration unchanged (`node.run`'s `confc` arm); the ghost step inside. -/

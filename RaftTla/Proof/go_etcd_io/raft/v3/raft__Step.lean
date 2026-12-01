@@ -452,6 +452,7 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
       (StepProof.outTrStep_commitAt s pvs1 b N _ Hot) (fun _ h => StepProof.stepOut_appResp_md Hty h)
       (StepProof.stepOut_of_stepCD_appResp Hstep Hty (fun dec c0 h0 g hmd =>
         ⟨(Hdyn0 dec c0 h0 g hmd).1, Hdh _ dec c0 h0 g hmd _ (Hdyn0 dec c0 h0 g hmd).2⟩))
+      (LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom]))
       $$ Hnc Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
 
@@ -614,6 +615,7 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
       (fun _ h => StepProof.stepOut_appResp_md Hty h)
       (StepProof.stepOut_of_stepCD_appResp Hstep Hty (fun dec c0 h0 g hmd =>
         ⟨(Hdyn0 dec c0 h0 g hmd).1, HdhY _ dec c0 h0 g hmd _ (Hdyn0 dec c0 h0 g hmd).2⟩))
+      (LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom]))
       $$ Hnc Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
 
@@ -924,7 +926,8 @@ private theorem dispatch_ReadIndex {nc : Bool} (P : raft.Step.Postulates (GF := 
   iapply HΦ $$ %err %s' %c %md'
   iframe Hphys Hghost Herr' HGq
   ipureintro
-  exact ⟨Hwf', Hout, fun _ => rfl, fun _ => Hfr, fun _ => Htm, by resp_other⟩
+  exact ⟨Hwf', Hout, fun _ => rfl, fun _ => Hfr, fun _ => Htm, by resp_other,
+    LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom])⟩
 
 /-- `MsgReadIndexResp` (2026-10-13): a leader's answer to a forwarded request. -/
 private theorem dispatch_ReadIndexResp {nc : Bool} (P : raft.Step.Postulates (GF := GF) (hG := hG))
@@ -1206,7 +1209,9 @@ theorem raft.Step.wp_proof
     isplitr
     · ipureintro; exact fun h => absurd h (by rw [Hty]; w32_ne)
     isplitr
-    · ipureintro; exact fun h => absurd h (by rw [Hty]; w32_ne)
+    · ipureintro
+      exact ⟨fun h => absurd h (by rw [Hty]; w32_ne),
+        fun _ _ => LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom])⟩
     icases Herr with (%Herr | #Hd)
     · ileft; ipureintro; exact Herr
     · iright; iframe Hd; ipureintro; exact Hty
@@ -1267,7 +1272,9 @@ theorem raft.Step.wp_proof
       isplitr
       · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
       isplitr
-      · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
+      · ipureintro
+        exact ⟨fun h => absurd h (by rw [HtyA]; w32_ne),
+          fun _ _ => LogG.of_stepC Hst.1 (fun _ h => absurd h List.not_mem_nil)⟩
       ileft; ipureintro; exact Herr
     · -- (D22 S-d2) with a snapshot: `appliedSnap` (after `stableTo` in the current-term arm),
       -- invisible to the protocol, in the static mode
@@ -1360,7 +1367,8 @@ theorem raft.Step.wp_proof
       isplitr
       · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
       isplitr
-      · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
+      · ipureintro
+        exact ⟨fun h => absurd h (by rw [HtyA]; w32_ne), fun _ _ => LogG.of_toPState Hps⟩
       ileft; ipureintro; exact Herr
   by_cases HtyB : m.Type' = MsgStorageApplyResp
   · -- MsgStorageApplyResp: `appliedTo`, and (2026-10-29, stage U5) a leader's automatic leave,
@@ -1451,7 +1459,10 @@ theorem raft.Step.wp_proof
     isplitr
     · ipureintro; exact fun h => absurd h (by rw [HtyB]; w32_ne)
     isplitr
-    · ipureintro; exact fun h => absurd h (by rw [HtyB]; w32_ne)
+    · ipureintro
+      exact ⟨fun h => absurd h (by rw [HtyB]; w32_ne),
+        fun _ _ => LogG.of_stepC Hst.1 (fun x hx => by
+          rw [Hrecv.1 x hx]; simp [leaveAbs, absMsg, absMsgFrom])⟩
     ileft; ipureintro; exact Herr
   by_cases Hns : m.Type' = MsgSnap
   · -- MsgSnap: `dispatch_Snap`, with the snapshot from `"Hsnap"` (either mode since 2026-10-14,
@@ -1473,7 +1484,7 @@ theorem raft.Step.wp_proof
          fun h => absurd h (by rw [Hns]; w32_ne)⟩,
         fun h => absurd Hns h, by xwf_ne, fun h => absurd Hns h, Hresp',
         fun _ => ⟨Hsf.1, Hsf.2.2⟩,
-        fun h => absurd h (by rw [Hns]; w32_ne)⟩
+        ⟨fun h => absurd h (by rw [Hns]; w32_ne), fun _ h => absurd Hns h⟩⟩
     icases Hsnap $$ %Hns with ⟨%sv, %scfg, %Hsc, #Hm', #Hdat⟩
     obtain ⟨Hsn, Hcl, Hidx⟩ := Hsc
     have Hnsf : s.gh.ns = false := Hnsx Hns
@@ -1502,7 +1513,7 @@ theorem raft.Step.wp_proof
       exact ⟨Hwf', Href, fun _ => Hc' Hns, ⟨fun _ Hl => by rcases Hl with h | h | h <;> contradiction,
           fun h => absurd h HtyA⟩,
         fun h _ _ _ _ => (Hfr' h).toAk, by xwf_ne, Htm', Hresp',
-        fun h => absurd h Hns, fun _ => Htr⟩
+        fun h => absurd h Hns, ⟨fun _ => Htr, fun h => absurd HtyApp h⟩⟩
     ihave #Hm' := Hmsg0 $$ %MsgType.app %(by rw [HtyApp]; exact mtypeOf_MsgApp) %(by decide)
     -- (2026-12-01, T2 phase 4b) the append's F3 (at no context: `msgF3` reads none)
     ihave #Hf3a : msgF3 (GF := GF) γ (absMsg .app m ents) $$ []
@@ -1742,7 +1753,7 @@ theorem raft.Step.wp_proof
     · inext
       unfold stepPost
       iframe Hlc
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', Herr, HG⟩
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', %Hlg, Herr, HG⟩
       iapply HΦ $$ %err %s' %c' %md'
       iframe Hphys Hghost Herr HG
       ipureintro
@@ -1756,7 +1767,7 @@ theorem raft.Step.wp_proof
           by rw [hg], fun p hp => by rw [hg]; exact HX p hp, fun p hp => by rw [hg] at hp; exact HXg p hp,
           fun f hf => by rw [hg] at hf; exact (HZg f hf).imp (fun h => h) (fun h => ⟨HtyX, h⟩),
           .inl (by rw [hg])⟩,
-        Htm', Hresp', fun h => absurd h Hns, fun h => absurd h HtyApp⟩
+        Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     ihave Hmi := msgInC_moves (by rw [HtyX]; decide) _ _ _ $$ Hmi
     wp_apply (wp_Step_MsgTransferLeader (B := plogLastIndexZ (toPState s).base (toPState s).log) P PB c r id
       { s with gh := { s.gh with xw := X, xt := Y, xs := b, xsrc := Z } } ml m ents sn ctx rs (ghostIn γ md c id s R) Hxtr Hxsb
@@ -1942,7 +1953,7 @@ theorem raft.Step.wp_proof
     · inext
       unfold stepPost
       iframe Hlc
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', Herr, HG⟩
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', %Hlg, Herr, HG⟩
       iapply HΦ $$ %err %s' %c' %md'
       iframe Hphys Hghost Herr HG
       ipureintro
@@ -1964,7 +1975,7 @@ theorem raft.Step.wp_proof
             · exact absurd (h Hty hf) hlt, hAk⟩,
         fun _ => ⟨hNF, by rw [hg], fun p hp => by rw [hg]; exact hp, fun p hp => by rw [hg] at hp; exact .inl hp,
           fun f hf => by rw [hg] at hf; exact .inl hf, hAk⟩,
-        Htm', Hresp', fun h => absurd h Hns, fun h => absurd h HtyApp⟩
+        Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     iapply dispatch_AppRespX P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh0 Hwf Hty (Happresp Hty)
       Hnl.boot Hltr Hxr Y A HdhY HYa HAa $$ Hinit Hphys Hghost Hrest Hrec2 Hmi Hm' HG Hgates Hclose HΦ
   have Hnx : ¬ XtRec id m s := HxR
@@ -1972,7 +1983,7 @@ theorem raft.Step.wp_proof
   · inext
     unfold stepPost
     iframe Hlc
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', Herr, HG⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', %Hlg, Herr, HG⟩
     iapply HΦ $$ %err %s' %c' %md'
     iframe Hphys Hghost Herr HG
     ipureintro
@@ -1985,7 +1996,7 @@ theorem raft.Step.wp_proof
           | none => rfl
           | some _ => exact absurd (Hltr h.1 (by rw [ht]; simp)) h.2.2⟩⟩ HxR), Htm', Hresp',
       fun h => absurd h Hns,
-      fun h => absurd h HtyApp⟩
+      ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
   -- the remaining types are no storage acknowledgement and no snapshot: the dynamic premises
   -- from `Hpre`
   have Hdh : ∀ s', DynHypFor md m s s' := fun _ _ _ _ _ hmd _ HI =>
@@ -2094,6 +2105,7 @@ theorem raft.Step.wp_proof
         (StepProof.outTrStep_won id s m pvs1 _ Hot) (fun _ h => StepProof.stepOut_vote_md Hty h)
         (StepProof.stepOut_of_stepCD_vote Hstep Hty (fun dec c0 h0 g hmd =>
           ⟨(Hdyn0 dec c0 h0 g hmd).1, Hdh _ dec c0 h0 g hmd _ (Hdyn0 dec c0 h0 g hmd).2⟩))
+        (LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom]))
         $$ Hnc Hghost Hrest Hphys [] HGq HΦ
       ileft; ipureintro; exact Herr
   by_cases Hty : m.Type' = MsgPreVote

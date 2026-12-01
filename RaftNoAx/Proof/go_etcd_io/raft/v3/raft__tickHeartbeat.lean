@@ -178,7 +178,7 @@ theorem raft.tickHeartbeat.wp_proof
         iintro %Hc
         simp [MsgSnap, MsgCheckQuorum] at Hc
       simp only [hP]
-      iintro %err %s0 %c' %md' ⟨Hphys, Hghost, %Hwf0, %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr, HG⟩
+      iintro %err %s0 %c' %md' ⟨Hphys, Hghost, %Hwf0, %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg0, Herr, HG⟩
       have Hcm0 := TickProgress.mk Href.commit_mono Href.voteLe Href.snapQueue
       have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
       have e2 := Hcc (by msg_ne); subst c'
@@ -193,10 +193,11 @@ theorem raft.tickHeartbeat.wp_proof
         have Hi := Hi (by msg_ne)
         have Hf := NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))) (by msg_ne)
         have Heq : s0.term = s.term := by word
-        intro s' ⟨Hf', Hl', Hu', Hi', Hp', Hg', Hs', Hr'⟩
+        intro s' ⟨Hf', Hl', Hu', Hi', Hp', Hg', Hs', Hr', Hlg'⟩
         refine ⟨Hf.trans Hf', by omega, by omega, by omega, fun h => (Hp' h).trans Heq,
           fun fp hg => Hg' fp (PreGuardF.step (Htm (by msg_ne)) hg),
-          fun h1 h2 => (Htm (by msg_ne)).2.2.2.2.2.2.1 (Hs' h1 h2).1 (Hs' h1 h2).2, fun h1 h2 => ?_⟩
+          fun h1 h2 => (Htm (by msg_ne)).2.2.2.2.2.2.1 (Hs' h1 h2).1 (Hs' h1 h2).2, fun h1 h2 => ?_,
+          LogG.trans (Hslg0.2 (by msg_ne) (by msg_ne)) Hlg' (by omega)⟩
         -- (2026-11-12, implementation step 3) a `MsgCheckQuorum` makes no follower a candidate
         by_cases hf0 : s0.role = .follower
         · exact Hr' h1 hf0
@@ -366,7 +367,7 @@ theorem raft.tickHeartbeat.wp_proof
       iintro %Hc
       simp [MsgSnap, MsgBeat] at Hc
     simp only [hP]
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr, HG⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, Herr, HG⟩
     have Hcm := TickProgress.mk Href.commit_mono Href.voteLe Href.snapQueue
     have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
     have e2 := Hcc (by msg_ne); subst c'
@@ -390,7 +391,7 @@ theorem raft.tickHeartbeat.wp_proof
            rw [Int.max_eq_left h0] at Ht3; omega,
         Hi (by msg_ne), fun h => (Hpc'.1 h).1, fun _ hg => PreGuardF.step (Htm (by msg_ne)) hg,
         Hpc'.2.1, fun h1 h2 => ((Hpc'.2.2 h1 h2).1.elim (fun h => absurd h (by msg_ne))
-          (fun h => absurd h (by msg_ne)))⟩
+          (fun h => absurd h (by msg_ne))), Hslg.2 (by msg_ne) (by msg_ne)⟩
     · exfalso; revert Hc'; msg_ne
   · rw [decide_eq_false Hhb]
     wp_auto

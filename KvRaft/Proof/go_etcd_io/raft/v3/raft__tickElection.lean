@@ -143,7 +143,7 @@ theorem raft.tickElection.wp_proof
     imodintro
     iintro %Hc
     simp [MsgSnap, MsgHup] at Hc
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', -, %Hfr, -, %Htm, -, -, -, Herr, HG⟩
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', -, %Hfr, -, %Htm, -, -, %Hslg, Herr, HG⟩
   have Hcm := TickProgress.mk Href.commit_mono Href.voteLe Href.snapQueue
   have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
   have e2 := Hc' (by msg_ne); subst c'
@@ -160,7 +160,7 @@ theorem raft.tickElection.wp_proof
       obtain ⟨Ht1, Ht2, -, Hi, -, Hpc'⟩ := Htm (by msg_ne)
       exact ⟨NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))) (by msg_ne), Ht1, Ht2 rfl, Hi (by msg_ne),
         fun h => (Hpc'.1 h).1, fun _ hg => PreGuardF.step Htm' hg, Hpc'.2.1,
-        fun h1 h2 => ⟨s, (Hpc'.2.2 h1 h2).2⟩⟩
+        fun h1 h2 => ⟨s, (Hpc'.2.2 h1 h2).2⟩, Hslg.2 (by msg_ne) (by msg_ne)⟩
     iright; iexact HG
   · exfalso; revert Hc''; msg_ne
 

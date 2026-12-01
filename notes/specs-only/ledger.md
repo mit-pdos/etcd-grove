@@ -8,6 +8,35 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `ReadyCrashPt`'s term-keeping cut without the log check (#66 T3, helper s)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/ApiVocab.lean` (`ReadyCrashPt`, `RawNode.Ready.form`'s crash law: `RawNode__Ready`'s
+  spec, `RawNodeAbsSpecs`, `TracedRawNodeReady`), statements unchanged.
+- **Defect.** Its second disjunct (a cut of landing point A, the `Ready` keeping the term and the vote) took `CutOk S
+  (L.map (·.snap)) es k`: the range and "the batch's first entry (or snapshot) not in the stored log", which a client
+  checks only by reading the stored log, and which raft's `Ready` can fail (G3).
+- **Evidence.** As `CutOkAt`'s entry (helper r); the crash law now cuts through `raft_crash_cutQB` with the drop
+  witness the `Ready` handed out (`lagWitD`, captured at the hand-out in `RawNode.Ready`'s proof).
+- **Change.** `∃ k, (k = 0 ∨ k < es.length) ∧ D = S.cutAt (L.map (·.snap)) es k`. Implied by the old one: the crash
+  law's premise only weakens. The third disjunct (a point that writes the `Ready`'s term and vote, `cutAtTV`) keeps
+  `CutOk`, as does `CrashOkTV` (`NodeApiVocab.lean`): the cut at the new term needs a drop-witness form of
+  `durPers_cutTV`, not written (see the packet's "T3, helper s").
+- **Decision.** zp3-t3-s, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: `CutOkLag` without the log check for every `Ready` (#66 T3, the lead's shape; helper s's proof)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`); laws `readyEnterAt_cutLag`/
+  `_crashCutLag` (`InvNode.lean`), statements unchanged.
+- **Defect.** After helper r, a `Ready` that changes the term still needed `CutOkLe` (a log check): the drop witness the
+  `RawNode` kept was bounded by the node's term, above the lag state's when the term changed (G3's interleaving).
+- **Evidence.** The packet's "T3 (lead): F3 bounds the drop witness by `D.term`" and "T3, helper s": the witness is
+  now held to the batch's first term by F3 (`dropHeldW`, `rawDrop`'s `ipTB`), which the durable state holds, so it is
+  at most the durable state's term at the cut (`dropHeldW_resolve`).
+- **Change.** (The lead's `5c6470ee9f`.) `CutOkLag … := … ∧ (L.isSome ∨ 0 < wp.k) ∧ wp.k ≤ es.length`: the range only.
+  Implied by the old one; names kept. Proved for every `Ready` (`cutOkLag_states` without `sorry`; `raft_cutQLagB`/
+  `raft_crash_cutQLagB` without their `T1 = S0.term ∨ CutOkLe` premise).
+- **Decision.** The t3 lead (`5c6470ee9f`); proof zp3-t3-s, 2026-12-01.
+
 ## 2026-12-01: `CutOkAt` without the log check (#66 T3b, helper r)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkAt`); laws `readyEnterAt_cut`/

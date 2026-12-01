@@ -137,7 +137,7 @@ theorem wp_Step_MsgApp_eq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG 
     ipureintro
     refine ⟨by end_nobf, nstateWf_handle_app _ _ _ _ _ Hwf1 Happ, ⟨[absMsg .app m ents], ?_, ?_⟩, rfl,
       and_assoc.mp ⟨app_frame Hty Happ (NetFrame.refl _) (Int.le_refl _) (Int.le_max_left _ _),
-      trunc_handle_app Happ rfl Hteq.symm⟩⟩
+      trunc_handle_app Happ rfl Hteq.symm (Int.le_of_eq (by rw [Hteq])) Hpwf⟩⟩
     · intro m' Hm'; simpa using Hm'
     · refine StepCD.frame ?_ (RFrame.trans (by rframe) (rframe_handle_app _ _ _ _ _ Happ))
       exact step_handle_app c id _ _ m ents s1 (adopt_follower s m.From' Hrole Hvs) Hto Hteq
@@ -168,7 +168,7 @@ theorem wp_Step_MsgApp_eq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG 
     ipureintro
     refine ⟨by end_nobf, nstateWf_handle_app _ _ _ _ _ Hwf1 Happ, ⟨[absMsg .app m ents], ?_, ?_⟩, rfl,
       and_assoc.mp ⟨app_frame Hty Happ (NetFrame.refl _) (Int.le_refl _) (Int.le_max_left _ _),
-      trunc_handle_app Happ rfl Hteq.symm⟩⟩
+      trunc_handle_app Happ rfl Hteq.symm (Int.le_of_eq (by rw [Hteq])) Hpwf⟩⟩
     · intro m' Hm'; simpa using Hm'
     · refine StepCD.frame ?_ (RFrame.trans (by rframe) (rframe_handle_app _ _ _ _ _ Happ))
       exact step_handle_app c id _ _ m ents s1 (adopt_candidate s m.From' pvs (by rw [Hrole]; decide)) Hto Hteq
@@ -231,7 +231,7 @@ theorem wp_Step_MsgApp_eq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG 
     ipureintro
     refine ⟨by end_nobf, nstateWf_handle_app _ _ _ _ _ Hwf1 Happ, ⟨[absMsg .app m ents], ?_, ?_⟩, rfl,
       and_assoc.mp ⟨app_frame Hty Happ (NetFrame.refl _) (Int.le_refl _) (Int.le_max_left _ _),
-      trunc_handle_app Happ rfl Hteq.symm⟩⟩
+      trunc_handle_app Happ rfl Hteq.symm (Int.le_of_eq (by rw [Hteq])) Hpwf⟩⟩
     · intro m' Hm'; simpa using Hm'
     · refine StepCD.frame ?_ (RFrame.trans (by rframe) (rframe_handle_app _ _ _ _ _ Happ))
       exact step_handle_app c id _ _ m ents s1 (adopt_candidate s m.From' pvs (by rw [Hrole]; decide)) Hto Hteq

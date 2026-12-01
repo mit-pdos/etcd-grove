@@ -343,10 +343,11 @@ def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :
 /-- (2026-12-01, #66 tier 2, T2 stage 3) **A write point of a `Ready` that changes the term or the
 vote, its hard state not written** (#66's order, entries before the hard state, for every `Ready`):
 its snapshot written iff the `Ready` has one, something of the batch written (its snapshot or an
-entry), and the batch cut where `CutOk` allows (2026-12-01, T3: `CutOkLe`, all of the entries
-included: the write before the hard state's). (2026-12-01, #66 T3b) For a `Ready` that keeps the
-term (changes only the vote) any point of that range (`k ≤ es.length`): no log check; a `Ready` that
-changes the term still needs `CutOkLe`. The durable state there is the cut with the term and
+entry), and any point of the batch's entries, all of them included (`k ≤ es.length`: the write before
+the hard state's). No log check (2026-12-01, #66 T3: until T3b `CutOkLe`, the batch's first entry new
+to the durable state; until helper s, for a `Ready` that changes the term): where the durable state
+holds the batch's first entry or snapshot, raft's drop witness, bounded by its term through F3,
+justifies the cut (`raft_cutQLagB`). The durable state there is the cut with the term and
 vote of the state before the batch, which raft's restart raises to the cut log's last term (no vote)
 when that is above it (`NodeDriverState.cutState`, `RaftState.cutLag`). The cut law
 `readyEnterAt_cutLag` moves the durable state there, live, and `readyEnterAt_crashCutLag` at a
