@@ -8,15 +8,22 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-- Done: `crash/MemberGen.lean` ported unchanged; `crash/ClusterStartC.lean` new: `memberPcD` and its pieces (moved
-  from `MemberCrashBoot.lean`, verbatim) and the statement `clusterStartDCC` (one `sorry`). Both check.
-- **Hard stop (new axiom):** `MemberCrash.lean`'s keep (`memberKeepR`) and assembly (`memberGen_crash_law_holds`)
+- Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
+  `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
+  statement `clusterStartDCC`). Sorries on the branch: **1**, `clusterStartDCC`'s proof. No axiom.
+- Not committed (does not check yet): `crash/MemberCrash.lean`, the C-I1-free part (old lines 1-708), saved as
+  `/shared/tmp/t7/mg1-wip.patch` (apply with `git apply`). Two errors, both row 3's in `memberDur_crash`: line
+  383, `walFilesC`'s history facts now carry a fourth conjunct `walIdxLe (2 ^ 61 - 1) (List.take j Hs)`
+  (`walFilesC_idxLe`); line 388, the frame now includes `walDanglingValid γn.cl (γn.snapLoc id) Hc`
+  (`rnRestartWal`'s new `cl sl` rows). Fix those, then the rest of the file is unchecked past them.
+- **Hard stop (new axiom):** `MemberCrash`'s keep (`memberKeepR`) and assembly (`memberGen_crash_law_holds`)
   rest on C-I1 (`backend/CrashInterim.lean`: 6 axioms `dbCrashKeep_new/_take/_putSame/_putStep/_close`,
-  `dbCrash`, 2 opaques), which is **not on `lean`**. `MemberBoot`, `BackendImage`, `MemberCrashBoot` import
-  `MemberCrash`, so all four wait on the decision below. Options in "The C-I1 decision".
-- Next once decided: port MemberCrash (its C-I1-free part first: durable paths, stop, T2+T5 durability, snapshot
-  slots and geometry, restart image: lines 1-708 and 847-949 of the old file), then the other three; then prove
-  `clusterStartDCC` from `clusterStartDC` + P3 + P4.
+  `dbCrash`, 2 opaques), **not on `lean`**. `MemberBoot`, `BackendImage`, `MemberCrashBoot` wait on it too.
+  Options in "The C-I1 decision" (recommended: 2, the backend's crash as a named law, no axiom).
+- Next once decided: finish MemberCrash's C-I1-free part (above), restate `crashImage_of` over row 3's
+  `srvFilesC` (it used `snapRowB2`, gone), then the keep/assembly and the other three; then prove
+  `clusterStartDCC` from `clusterStartDC` + P3 + P4. `notes/STATUS.md` not updated yet (stopped at the
+  context limit).
 
 ## Survey (per module; paths under `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`)
 
