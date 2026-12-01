@@ -114,12 +114,12 @@ theorem crashTo_tailP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
   · intro g'' hg''
     rw [hg] at hg''
     cases hg''
-    change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStop C Mr
+    change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
       (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length _
     simp only [imgOf, hf, Option.map_some, Option.getD_some]
     generalize segStream C Mr d lay.cuts lay.cuts.length = S at hlen hval ⊢
     refine ⟨prefix_of_getD (by rw [contents_length]; exact hlen) (fun b hb => ?_),
-      pendStop_nil fun r len c' => decStep_zeroWord C true (fun j hj => ?_) r len c'⟩
+      (pendStop_nil fun r len c' => decStep_zeroWord C true (fun j hj => ?_) r len c').toW⟩
     · rw [contents_getD f b (by omega)]; exact hval b (by omega) (by omega)
     · by_cases hb : S.length + j < f.size
       · rw [contents_getD f _ hb, hval _ hb (by omega), List.getD_eq_getElem?_getD,

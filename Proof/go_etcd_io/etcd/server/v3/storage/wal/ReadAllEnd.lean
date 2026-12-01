@@ -331,7 +331,7 @@ theorem walReadFiles_running_end {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d
   rw [hfiles]
   have hfit : RecsFit C (recsOfSegs C Mr d.metadata (A ++ [Sl])) := by
     rw [← hsplit, ← hSs]; exact hab.fit
-  have hpendS := hab.tailStop -- stage 2: the strong `PendStop`, read weak (`PendStop.toT`)
+  have hpendS := hab.tailStop -- `PendStopW`, read as `PendStopT` (`PendStopW.toT`)
   rw [hSs, hsplit] at hpendS
   rw [hsplit, List.take_append_of_le_length (by omega)]
   obtain ⟨-, -, h3, h4, -, h6, h7, h8⟩ := hTL
@@ -418,13 +418,13 @@ theorem walReadFiles_wr_le {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : 
   simp only [segImg, List.length_map, List.length_append] at this
   omega
 
-/-- **Stage-2 scaffold** (W1 Type bytes, `notes/axiom-review/w1-typebytes-design.md` §12 (b)): `walReadFiles_running_end` with its
-torn branch closed under today's invariant (`WalAbsD.not_tailTorn`: `tailStop` is still the strong `PendStop`).
-Stage 3 replaces its uses (`TornOk`). -/
-theorem walReadFiles_running_end_strong {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+/-- **`walReadFiles_running_end` where no record read has type 0** (`ReadAll`'s fold succeeded:
+`readAllFoldP_typ0`): no records past the pending run, and the decoder ends at its end. -/
+theorem walReadFiles_running_end_no0 {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
-    (hkk : kk < lay.segs.length) :
+    (hkk : kk < lay.segs.length)
+    (h0 : ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, r.typ ≠ 0#64) :
     ∃ es : List EntryM,
       (es ≠ [] → lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length) ∧
       (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs =
@@ -442,19 +442,10 @@ theorem walReadFiles_running_end_strong {C : WalCodec} (hC : C.Ok) {Mr : WalMars
         ((recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
           (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length).length := by
   obtain ⟨es, hes, Z, hZ0, hrec, hoc, -, hR⟩ := walReadFiles_running_end hC hab hex hwr kk hkk
-  obtain ⟨es', -, hrec'⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   have hZ : Z = [] := by
-    rw [hrec', List.append_assoc] at hrec
-    have h2 := List.append_cancel_left hrec
     cases Z with
     | nil => rfl
-    | cons z Z' =>
-      have hz : z ∈ chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
-          (pendDs Mr es') := by rw [h2]; simp
-      have ht := typOk_chainRecs C _ (pendDs Mr es') (dsTyp_pendDs Mr es') z hz
-      have h0 := hZ0 z rfl
-      simp only [TypOk, h0] at ht
-      simp at ht
+    | cons z Z' => exact absurd (hZ0 z rfl) (h0 z (by rw [hrec]; simp))
   subst hZ
   exact ⟨es, hes, by simpa using hrec, (hoc rfl).1, (hoc rfl).2, hR⟩
 

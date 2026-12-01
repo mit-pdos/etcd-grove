@@ -186,20 +186,40 @@ theorem split_crc_pend {X Y A B : List (w64 × List w8)} {d : List w8}
       obtain ⟨rfl, -⟩ := hB
       exact ⟨c', hX⟩
 
+/-- A record not of type 0 in `X ++ Y`, after records none of type 0, with `Y` headed by a
+record of type 0, is in `X`. -/
+theorem split_pre_zero {X Y A B : List (w64 × List w8)} {q : w64 × List w8}
+    (h : X ++ Y = A ++ q :: B) (hY : ∀ y ∈ Y.head?, y.1 = 0#64) (hA : ∀ a ∈ A, a.1 ≠ 0#64)
+    (hq : q.1 ≠ 0#64) : ∃ B', X = A ++ q :: B' := by
+  rcases List.append_eq_append_iff.1 h with ⟨a', hA', hY'⟩ | ⟨c', hX, hB⟩
+  · exfalso
+    rcases a' with _ | ⟨a, a'⟩
+    · simp only [List.nil_append] at hY'
+      exact hq (hY q (by rw [hY']; rfl))
+    · exact hA a (by rw [hA']; simp) (hY a (by rw [hY']; rfl))
+  · rcases c' with _ | ⟨c, c'⟩
+    · exfalso
+      simp only [List.nil_append] at hB
+      exact hq (hY q (by rw [← hB]; rfl))
+    · simp only [List.cons_append, List.cons.injEq] at hB
+      obtain ⟨rfl, -⟩ := hB
+      exact ⟨c', hX⟩
+
 private theorem readAll_segment_records {C : WalCodec} (hC : C.Ok) {M : WalMarshal}
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C M d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C M d lay.cuts lay.cuts.length).length)
     (kk : Nat) (hkk : kk < lay.segs.length) :
     let Ss := segsOf (histM d) lay.cuts
     let p := lay.first + kk
-    ∃ es : List EntryM,
+    ∃ (es : List EntryM) (Y : List WalRec), (∀ y ∈ Y.head?, y.typ = 0#64) ∧
     ((walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs.map (fun record => (record.typ, record.data))) =
-      (segsDs M d.metadata (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten ++ pendDs M es := by
+      ((segsDs M d.metadata (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten ++ pendDs M es) ++
+        Y.map (fun record => (record.typ, record.data)) := by
   dsimp only
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
-  refine ⟨es, ?_⟩
-  rw [hrun, List.map_append, chainRecs_map]
-  congr 1
+  obtain ⟨es, -, Y, hYh, -, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  refine ⟨es, Y, hYh, ?_⟩
+  rw [hrun, List.map_append, List.map_append, chainRecs_map]
+  congr 2
   let Ss := segsOf (histM d) lay.cuts
   let p := lay.first + kk
   change ((recsOfSegs C M d.metadata Ss).drop (recsOfSegs C M d.metadata (Ss.take p)).length).map _ = _
@@ -225,10 +245,22 @@ accounted for every lock. The Go branch therefore skips the lock lookup. -/
 theorem readAll_crc_count {C : WalCodec} (hC : C.Ok) {M : WalMarshal}
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C M d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C M d lay.cuts lay.cuts.length).length)
-    (kk : Nat) (hkk : kk < lay.segs.length) :
+    (kk : Nat) (hkk : kk < lay.segs.length)
+    (h0 : ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, r.typ ≠ 0#64) :
     (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs.countP (fun r => decide (r.typ = crcType)) =
       (lay.segs.drop kk).length := by
-  obtain ⟨es, hes⟩ := readAll_segment_records hC hab hex hwr kk hkk
+  obtain ⟨es, Y, hYh, hes⟩ := readAll_segment_records hC hab hex hwr kk hkk
+  have hY : Y = [] := by
+    rcases Y with _ | ⟨y, Y'⟩
+    · rfl
+    · exfalso
+      have hm : (y.typ, y.data) ∈
+          (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs.map (fun record => (record.typ, record.data)) := by
+        rw [hes]; simp
+      obtain ⟨r, hr, hre⟩ := List.mem_map.1 hm
+      simp only [Prod.mk.injEq] at hre
+      exact h0 r hr (hre.1.trans (hYh y rfl))
+  rw [hY, List.map_nil, List.append_nil] at hes
   have h := congrArg (List.countP (fun p : w64 × List w8 => decide (p.1 = crcType))) hes
   have hp0 : (pendDs M es).countP (fun p : w64 × List w8 => decide (p.1 = crcType)) = 0 := by
     rw [List.countP_eq_zero]
@@ -252,7 +284,7 @@ theorem readAll_crc_lock {C : WalCodec} (hC : C.Ok) {M : WalMarshal} {U : WalUnm
     (hwr : lay.wr = (segStream C M d lay.cuts lay.cuts.length).length)
     (kk : Nat) (hkk : kk < lay.segs.length) (acc tail : List WalRec) (r : WalRec) (s : w64 × w64)
     (hrec : (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs = acc ++ r :: tail)
-    (hcrc : r.typ = crcType) :
+    (hcrc : r.typ = crcType) (hacc : ∀ x ∈ acc, x.typ ≠ 0#64) :
     let n := acc.countP (fun record => decide (record.typ = crcType))
     let snapi := (acc.foldl (raIdx U s) (W64 0, W64 0)).2
     ∃ g sq nameIdx, (lay.segs.drop kk)[n]? = some g ∧ g.name = walFileName sq nameIdx ∧
@@ -267,9 +299,17 @@ theorem readAll_crc_lock {C : WalCodec} (hC : C.Ok) {M : WalMarshal} {U : WalUnm
   let ds := acc.map (fun record => (record.typ, record.data))
   have he : ∃ tl, (segsDs M d.metadata (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten =
       ds ++ (crcType, r.data) :: tl := by
-    obtain ⟨es, hm⟩ := readAll_segment_records hC hab hex hwr kk hkk
+    obtain ⟨es, Y, hYh, hm⟩ := readAll_segment_records hC hab hex hwr kk hkk
     rw [hrec, List.map_append, List.map_cons, hcrc] at hm
-    exact split_crc_pend hm.symm (fun q hq => by
+    obtain ⟨B', hm⟩ := split_pre_zero hm.symm
+      (fun y hy => by
+        rcases Y with _ | ⟨y0, Y'⟩
+        · simp at hy
+        · simp only [List.map_cons, List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+          subst hy; exact hYh y0 rfl)
+      (fun a ha => by obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ha; exact hacc x hx)
+      (by simp [crcType])
+    exact split_crc_pend hm (fun q hq => by
       simp only [pendDs, List.mem_map] at hq
       obtain ⟨e, -, rfl⟩ := hq
       exact crcType_ne_entry.symm)
@@ -327,7 +367,7 @@ theorem readAll_crc_boundary {C : WalCodec} (hC : C.Ok) {M : WalMarshal} {U : Wa
     {acc : List WalRec} {r : WalRec} {s ix : w64 × w64}
     (hLr : (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs = acc ++ (rdRest C fs off c).recs)
     (hLi : acc.foldl (raIdx U s) (W64 0, W64 0) = ix)
-    (hd : goDecode C fs off c = .ok r fs' off' c') (hcrc : r.typ = crcType) :
+    (hd : goDecode C fs off c = .ok r fs' off' c') (hcrc : r.typ = crcType) (hacc : ∀ x ∈ acc, x.typ ≠ 0#64) :
     let n := acc.countP (fun record => decide (record.typ = crcType))
     n = (lay.segs.drop kk).length ∨
     ∃ g sq nameIdx, (lay.segs.drop kk)[n]? = some g ∧ g.name = walFileName sq nameIdx ∧
@@ -338,10 +378,10 @@ theorem readAll_crc_boundary {C : WalCodec} (hC : C.Ok) {M : WalMarshal} {U : Wa
   · left
     rw [(rdRest_crcRec hd ⟨hcrc, hb⟩).1, List.append_nil] at hr
     rw [← hr]
-    exact readAll_crc_count hC hab hex hwr kk hkk
+    exact readAll_crc_count hC hab hex hwr kk hkk (by rw [hr]; exact hacc)
   · right
     rw [rdRest_ok hd (fun h => hb h.2)] at hr
-    have h := readAll_crc_lock hC hU hab hex hwr kk hkk acc _ r s hr hcrc
+    have h := readAll_crc_lock hC hU hab hex hwr kk hkk acc _ r s hr hcrc hacc
     simpa only [hLi] using h
 
 end Perennial.EtcdGrove.WalFs

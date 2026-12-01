@@ -61,10 +61,11 @@ theorem vse_streams (d : Loc) (IoE : GoInterface → Prop) (eof : GoInterface) (
 theorem vse_exit_streams {C : WalCodec} (hC : C.Ok) (d rp : Loc) (IoE : GoInterface → Prop)
     (eof ueof : GoInterface) (fs fsD : List (DecFile GF)) (kD off : Nat) (c : w32) (e : GoInterface)
     (R0 : DecOut) (acc : List WalRec) (hL : VsLoop C R0 acc (fsD.map (·.bs)) off c)
-    (hFA : FilesAt C (fsD.map (·.bs)) off c) (hLO : LaterOk C (fsD.map (·.bs))) (hkD : fsD = fs.drop kD)
-    (he : e ≠ GoInterface.nil) (hR0z : ∀ y ∈ R0.recs, y.typ ≠ 0#64) :
+    {T : Prop} (hFA : FilesAt C (fsD.map (·.bs)) off c ∨ T) (hLO : LaterOk C (fsD.map (·.bs)))
+    (hkD : fsD = fs.drop kD) (he : e ≠ GoInterface.nil) :
     decPostB C d rp IoE eof ueof fsD off c e ∗ ([∗list] F ∈ fs.take kD, ∃ q, F.S q) ⊢
-      ([∗list] F ∈ fs, ∃ q, F.S q) ∗ (⌜R0.recs = acc⌝ ∨ (⌜IoE e⌝ ∗ notUeof e)) := by
+      ([∗list] F ∈ fs, ∃ q, F.S q) ∗
+        (⌜(∃ rest, R0.recs = acc ++ rest ∧ ∀ y ∈ rest.head?, y.typ = 0#64) ∨ T⌝ ∨ (⌜IoE e⌝ ∗ notUeof e)) := by
   iintro ⟨Hpb, Hleft⟩
   unfold decPostB
   icases Hpb with (⟨%k, Hk, Hm⟩ | ⟨%hio, #Hn, -, %k, %off', %c', Hk, Hdec⟩ |
@@ -79,7 +80,7 @@ theorem vse_exit_streams {C : WalCodec} (hC : C.Ok) (d rp : Loc) (IoE : GoInterf
         iframe
       ileft
       ipureintro
-      exact vsLoop_stop hL hgd
+      exact .inl ⟨[], by rw [vsLoop_stop hL hgd, List.append_nil], by simp⟩
   · isplitl [Hleft Hk Hdec]
     · iapply vse_streams d IoE eof fs fsD kD k off' c' false hkD
       iframe
@@ -94,16 +95,12 @@ theorem vse_exit_streams {C : WalCodec} (hC : C.Ok) (d rp : Loc) (IoE : GoInterf
       iframe
     ileft
     ipureintro
-    have h0 := filesAt_fail hC hFA hgf
-    -- stage 2 (design §12 (b)): `filesAt_fail`'s `Type`-0 exit closed by the scaffold `hR0z`
-    have hnil : (rdRest C (fsD.map (·.bs)) off c).recs = [] := by
-      cases hrr : (rdRest C (fsD.map (·.bs)) off c).recs with
-      | nil => rfl
-      | cons y ys =>
-        exfalso
-        rw [hrr] at h0
-        exact hR0z y (by rw [hL.recs, hrr]; simp) (h0 y rfl)
-    rw [hL.recs, hnil, List.append_nil]
+    rcases hFA with hFA | hT
+    · have h0 := filesAt_fail hC hFA hgf
+      refine .inl ⟨(rdRest C (fsD.map (·.bs)) off c).recs, hL.recs, ?_⟩
+      intro y hy
+      exact h0 y (by simpa using hy)
+    · exact .inr hT
 
 /-- **The closer's precondition from the tie's files** (read mode). -/
 theorem walTie_closable (dir : GoString) (write : Bool) :

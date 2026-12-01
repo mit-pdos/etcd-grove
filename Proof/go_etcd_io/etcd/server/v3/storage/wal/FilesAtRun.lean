@@ -155,7 +155,7 @@ theorem walFilesAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {la
   rw [hfiles]
   have hfit : RecsFit C (recsOfSegs C Mr d.metadata (A ++ [Sl])) := by
     rw [← hsplit, ← hSs]; exact hab.fit
-  have hpendS := hab.tailStop -- stage 2: the strong `PendStop`, read weak (`PendStop.toT`)
+  have hpendS := hab.tailStop -- `PendStopW`, read as `PendStopT` (`PendStopW.toT`)
   rw [hSs, hsplit] at hpendS
   obtain ⟨-, -, h3, h4, -, h6, h7, h8⟩ := hTL
   generalize hS : segStream C Mr d lay.cuts lay.cuts.length = S at *

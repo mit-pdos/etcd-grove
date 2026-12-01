@@ -277,15 +277,15 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   subst hdI
   try wp_auto
   -- the loop (law L2): the decoder at the end of a prefix of the segment's records
-  obtain ⟨rs, -, hRF, hRT, -⟩ := walRepairFile walCodec_ok habs hidle.1 hidle.2.1 gL hgL
+  obtain ⟨rs, -, hRF, -, -⟩ := walRepairFile walCodec_ok habs hidle.1 hidle.2.1 gL hgL
   have hFbs : F.bs = segImg gL := by rw [← hF]; rfl
   ihave Hra : ownRecAny «$r0_ptr» $$ [«$r0»]
   · unfold ownRecAny; iexists _; iexact «$r0»
   ihave HI : (∃ (off : Nat) (c : w32), "Hdec" ∷ ownDecoder dec IoE eof [F] off c true ∗
-      "Hra" ∷ ownRecAny «$r0_ptr» ∗ "%hat" ∷ ⌜RepairAt walCodec rs off c⌝) $$ [Hdec Hra]
+      "Hra" ∷ ownRecAny «$r0_ptr» ∗ "%hat" ∷ ⌜RepairAt walCodec F.bs rs off c⌝) $$ [Hdec Hra]
   · iexists 0, 0#32
     iframe
-    ipureintro; exact repairAt_start _ _
+    ipureintro; exact repairAt_start _ _ _
   irename «rec» => Hrec
   wp_for HI
   try wp_auto
@@ -303,11 +303,9 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     subst he
     try wp_auto
     have hnext : ∀ c2, ¬ (r.typ = crcType ∧ crcRecBad c2 r) → c2 = c1x →
-        RepairAt walCodec rs off1 (rdCrc c1x r) := fun c2 hok hc2 => by
+        RepairAt walCodec F.bs rs off1 (rdCrc c1x r) := fun c2 hok hc2 => by
       subst hc2
-      -- stage 2 (design §12 (b)): no torn tail, from today's strong `tailStop` (stage 3: `TornOk`)
-      refine ((repairAt_ok walCodec_ok hRF' hat hg hok).resolve_right fun ht => ?_).2
-      exact habs.not_tailTorn walCodec_ok (hRT (by rw [← hFbs]; exact ht))
+      exact (repairAt_ok walCodec_ok hRF' hat hg hok).2
     wp_apply wp_GetType $$ Hr as Hr
     wp_if_destruct
     · -- `CrcType`
@@ -421,7 +419,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     isplitl [Hu]
     · ileft; iexact Hu
     iexists o; iexact HQ
-  · -- any other error: `errors.Is(err, io.ErrUnexpectedEOF)` true only at the end of the frames
+  · -- any other error: `errors.Is(err, io.ErrUnexpectedEOF)` true only at the end of the frames (or past a torn head, on the reader's path)
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
       cases err with
       | ok ei => exact ⟨ei, rfl⟩
@@ -457,8 +455,8 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       try wp_auto
       wp_for_post
       repair_false
-    · -- `io.ErrUnexpectedEOF`, at the end of the frames: the copy, the truncate, the fsync
-      have hoff : off = (recFrames walCodec rs).length := hbu rfl
+    · -- `io.ErrUnexpectedEOF`, at the end of the frames or on the torn path (`RepairEnd`): the copy, the truncate, the fsync
+      have hoff : RepairEnd walCodec (segImg gL) rs off c := hbu rfl
       rw [decide_eq_true rfl]
       try wp_auto
       wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
@@ -469,7 +467,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       iintro Hnc
       imod walInv_keyExcl walCodec Mr R jr r ⊤ CoPset.subseteq_top dir _ lay.j X $$ Hinv Hnc Hkey
         with ⟨Hnc, %hXb⟩
-      imod repair_register Mr R jr r dir I d lay X hj gL rs habs hnd hsn hgL hSz hRF
+      imod repair_register Mr R jr r dir I d lay X hj gL rs habs hnd hsn hgL hSz hRF off c hoff
         $$ Hinv Hnc Hkey Hl Hj Htf Hm Hb with ⟨Hnc, Hl, Hj, Hm, Hb, %γ, %H, %md, %cuts, %k, %wr, Htf, Hpt, Hv, ⟨%hwrS, %hwt, %hTM⟩⟩
       imodintro
       iframe Hnc
@@ -559,9 +557,8 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       imodintro
       iframe Hnc
       -- `f.Truncate(lastOffset)`, by the pending token
-      subst hoff
-      have hle : (recFrames walCodec rs).length ≤ gL.om.size := by
-        have := hRF.pre.length_le; simp only [segImg, List.length_map] at this; omega
+      have hle : off ≤ gL.om.size := by
+        have := (hoff.le hRF).2; simp only [segImg, List.length_map] at this; omega
       wp_apply (wp_lockedTrunc lf f _ _ _
           (wp_Trunc R jr r f fd (child dir gL.name) dir γ gL.ino H md cuts wr _ gL.om.size k os' hwt hle hwrS))
         $$ [Hf Hfd Hlks Hoff Hpt Hm Hb Hv] as %terr Htr

@@ -117,6 +117,15 @@ theorem restartRead.wp_proof
     · ipureintro; exact ⟨by simp, Option.Rel.some ⟨rfl, hok⟩⟩
     rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
     itrivial
+  -- fold the post: the valid snapshots, or any list on a torn incarnation
+  ihave #HL : (∃ L : List (w64 × w64), walSnapsAt ps L ∗
+      (⌜L = walValidSnaps (d.H.map WalOpG.toM) d.cut⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0) : IProp GF)
+      $$ []
+  · icases Hps with (#Hps | ⟨#Ht, %L, #Hps⟩)
+    · iexists _; iframe #; ileft; ipureintro; rfl
+    · iexists L; iframe #
+  iclear Hps
+  icases HL with ⟨%L, #Hps, #HLt⟩
   -- the newest valid pair
   have hsl0 : sl.len ≠ W64 0 := Hif
   ihave %hlps := ownSlice_len $$ Hsl0
@@ -125,7 +134,7 @@ theorem restartRead.wp_proof
   ihave HI : (∃ (j : w64) (pr : w64 × w64),
       "i" ∷ i_ptr ↦ j ∗ "idx" ∷ idx_ptr ↦ pr.1 ∗ "term" ∷ term_ptr ↦ pr.2 ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z sl.len ∧
-        pr = ((walValidSnaps (d.H.map WalOpG.toM) d.cut).take (sint.nat j)).foldl tNewestStep
+        pr = (L.take (sint.nat j)).foldl tNewestStep
           (W64 0, W64 0)⌝ : IProp GF) $$ [i idx term]
   · iexists W64 0, (W64 0, W64 0)
     simp only [named]
@@ -138,7 +147,7 @@ theorem restartRead.wp_proof
   wp_if_destruct
   · have hjlt : sint.nat j < ps.length := by rw [hlps.1]; word
     obtain ⟨p, hp⟩ : ∃ p, ps[sint.nat j]? = some p := ⟨_, List.getElem?_eq_getElem hjlt⟩
-    obtain ⟨s, hs⟩ : ∃ s, (walValidSnaps (d.H.map WalOpG.toM) d.cut)[sint.nat j]? = some s :=
+    obtain ⟨s, hs⟩ : ∃ s, L[sint.nat j]? = some s :=
       ⟨_, List.getElem?_eq_getElem (hlsn ▸ hjlt)⟩
     ihave #Hpk := BigSepL2.bigSepL2_lookup (PROP := IProp GF) hp hs $$ Hps
     have hkb : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨hj0, Hif⟩
@@ -149,8 +158,8 @@ theorem restartRead.wp_proof
     · iexact Hpk
     try wp_auto
     have hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by word
-    have htake : (walValidSnaps (d.H.map WalOpG.toM) d.cut).take (sint.nat (j + W64 1)) =
-        (walValidSnaps (d.H.map WalOpG.toM) d.cut).take (sint.nat j) ++ [s] := by
+    have htake : L.take (sint.nat (j + W64 1)) =
+        L.take (sint.nat j) ++ [s] := by
       rw [hj1, List.take_succ, hs]; rfl
     wp_if_destruct
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hkb)]
@@ -187,16 +196,16 @@ theorem restartRead.wp_proof
       simp only [List.foldl_cons, List.foldl_nil, tNewestStep]
       rw [if_neg (by word)]
   -- the loop's exit: the newest valid pair
-  have hjn : sint.nat j = (walValidSnaps (d.H.map WalOpG.toM) d.cut).length := by
+  have hjn : sint.nat j = L.length := by
     rw [← hlsn, hlps.1]; word
   rw [hjn, List.take_length] at hpr
-  have hne : walValidSnaps (d.H.map WalOpG.toM) d.cut ≠ [] := by
+  have hne : L ≠ [] := by
     intro h
     have h0 : ps.length = 0 := by rw [hlsn, h]; rfl
     apply hsl0
     have := hlps.1
     word
-  have hnp : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) = some pr := by
+  have hnp : walNewestPair L = some pr := by
     rw [walNewestPair_loop _ hne, hpr]
   try wp_auto
   -- the attempts
@@ -288,20 +297,23 @@ theorem restartRead.wp_proof
   | nil =>
   wp_auto
   -- `ReadAll`
-  have hnp1 : some pr = walNewestPair (walValidSnaps ((walOpenRaise pr dc).H.map WalOpG.toM)
-      (walOpenRaise pr dc).cut) ∧
-      walOpenPos ((walOpenRaise pr dc).H.map WalOpG.toM) pr.1 ≤ (walOpenRaise pr dc).unl ∧
+  have hnp1 : walOpenPos ((walOpenRaise pr dc).H.map WalOpG.toM) pr.1 ≤ (walOpenRaise pr dc).unl ∧
       walCommitMono ((walOpenRaise pr dc).H.map WalOpG.toM) := by
-    refine ⟨by simp only [walOpenRaise, hdH, hdcut]; exact hnp.symm, ?_, tCandOk_commitMono hok2⟩
+    refine ⟨?_, tCandOk_commitMono hok2⟩
     simp only [walOpenRaise]; exact Nat.le_max_right _ _
+  ihave #Hnp2 : (⌜some pr = walNewestPair (walValidSnaps ((walOpenRaise pr dc).H.map WalOpG.toM)
+      (walOpenRaise pr dc).cut)⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0 : IProp GF) $$ []
+  · icases HLt with (%hL | #Ht)
+    · ileft; ipureintro; simp only [walOpenRaise, hdH, hdcut]; rw [← hL]; exact hnp.symm
+    · iright; iexact Ht
   wp_apply (wp_readAll W e.R e.jr e.area (tWalDir e.area) go!"wal" w pr qp (1 : Qp).half
       (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 hia hca)
       $$ [Hpath Hph Hopening Hwo]
     as %mdp %hp %esl %err3 ⟨Hpath, Hph, %dd, ⟨%hdd, Hwo⟩, Hr3⟩
   · iframe; iframe #
     iapply tInv_readAu W e γ (walOpenRaise pr dc)
-      (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut) ∧
-        walOpenPos (dd.H.map WalOpG.toM) pr.1 ≤ dd.unl ∧ walCommitMono (dd.H.map WalOpG.toM)) hnp1
+      (fun dd => walOpenPos (dd.H.map WalOpG.toM) pr.1 ≤ dd.unl ∧ walCommitMono (dd.H.map WalOpG.toM))
+      (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut)) hnp1
     iframe; iframe #
   subst hdd
   icases Hr3 with (⟨%herr3, Hfail⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,

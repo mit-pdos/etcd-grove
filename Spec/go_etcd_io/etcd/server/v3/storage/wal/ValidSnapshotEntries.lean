@@ -37,7 +37,10 @@ WAL's names (`readWALNames`), opening every segment read-only (`openWALFilesFn`,
 mode, from the first), decoding them to the end (`io.EOF` and `io.ErrUnexpectedEOF` both accepted) and
 keeping the snapshot records at or below the last state record's commit. Its result is
 `walValidSnaps` of the history from the read position `cut` (the first remaining segment's start), or
-an error; with no WAL at `dir` (`o = none`) it fails (`readWALNames`).
+an error; with no WAL at `dir` (`o = none`) it fails (`readWALNames`). Or the files hold a record whose
+`Type` a crash tore to 0 (`walTornI`): the loop has no `default` arm (S/wal.go:1080-1114) and reads on past
+it, so its commit may be the torn `Save`'s; then the list is any list of snapshot objects, and `ReadAll` on
+this incarnation fails (its premise).
 
 The caller holds the lock token (`walUnlockedTok`, framed, as the main tree's: W4a.1, finding F-W4b-2):
 no handle of the generation is open, so the whole history is in the segments and no segment changes
@@ -58,7 +61,8 @@ abbrev wal.ValidSnapshotEntries.spec (Mr : WalMarshal) : Prop :=
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       ∃ o : Option WalDur, Q o ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
-        walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut)) }}
+        (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+         WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L)) }}
 
 end spec
 

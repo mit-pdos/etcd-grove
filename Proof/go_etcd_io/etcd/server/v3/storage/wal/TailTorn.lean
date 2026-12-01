@@ -9,8 +9,8 @@ tail into it or today's "pending run, then nothing" (`pendStopT_dichotomy`), and
 fails on any record list holding a type-0 record (`readAllFoldP_typ0`).
 
 `PendStopT` is `PendStop`'s weakened form (its last conjunct `StopAt`, item 1 of `w1-restate.md` §25);
-until stage 2 makes it `PendStop` itself, `PendStop.toT` and `pendStop_not_tornAt` relate the two, and
-under today's invariant no layout is torn (`WalAbsD.not_tailTorn`).
+until stage 2 makes it `PendStop` itself, `PendStop.toT` and `pendStop_not_tornAt` relate the two; the
+invariant's `tailStop` is `PendStopW` (stage 3), so a layout may be torn (`TailTorn`, `TornOk`).
 
 Why the last segment's tail is the only place to look (design Q5): every segment but the last holds
 exactly its stream, durable (`WalAbsD.intact`, all synced: `lastSynced`); the last one's bytes below `z0`
@@ -139,11 +139,6 @@ theorem pendStop_not_tornAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : 
   · rename_i r len c' heq
     exact absurd heq (hstop' r len c')
 
-/-- **Under today's invariant no layout is torn** (`tailStop`'s `PendStop`). -/
-theorem WalAbsD.not_tailTorn {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
-    {ents : Ents} (h : WalAbsD C Mr d lay ents) : ¬ TailTorn C Mr d lay :=
-  fun ⟨hz, ht⟩ => pendStop_not_tornAt hC (h.tailStop hz) ht
-
 /-- **Zeros (any number of them) read as no record**: the end, or `shortLen` for fewer than 8. -/
 theorem walDecodeFrom_zeros_recs (C : WalCodec) {last : Bool} {bs : List w8} {off z : Nat} {c : w32}
     (hbs : bs.drop off = List.replicate z (0#8)) : (walDecodeFrom C last bs off c).recs = [] := by
@@ -224,22 +219,6 @@ theorem readAllFoldP_typ0 (U : WalUnmarshal) (s : w64 × w64) (write : Bool) (re
     (recs.map (fun r => (r.typ, r.data))) (raInit, [])
     ⟨(y.typ, y.data), List.mem_map.mpr ⟨y, hy, rfl⟩, h0⟩
   exact ⟨e, by unfold readAllFoldP; rw [he]; rfl⟩
-
-/-- **The reader from `off` reads the image from `off` on only** (`decStep` at `p ≥ off` reads
-`bs.drop p` and `bs.length`). -/
-theorem walDecodeFrom_congr_ge (C : WalCodec) (last : Bool) {img img' : List w8} (off : Nat) (c : w32)
-    (hlen : img'.length = img.length) (hq : ∀ q, off ≤ q → img'.drop q = img.drop q) :
-    walDecodeFrom C last img' off c = walDecodeFrom C last img off c := by
-  have e : decStep C last img' off c = decStep C last img off c := by
-    unfold decStep; rw [hq off (Nat.le_refl _), hlen]
-  rw [walDecodeFrom_unfold, walDecodeFrom_unfold C last img, e]
-  split
-  · rfl
-  · rename_i r len c' h
-    have hb := decStep_rec_bound h
-    rw [walDecodeFrom_congr_ge C last (off + len) c' hlen (fun q hq' => hq q (by omega))]
-termination_by img.length - off
-decreasing_by omega
 
 /-- **`TornAt` reads the image from `off` on only.** -/
 theorem tornAt_congr {C : WalCodec} {img img' : List w8} {off : Nat} {c : w32}
@@ -356,6 +335,115 @@ theorem walDecodeFrom_take_stop (C : WalCodec) (last : Bool) (img : List w8) (of
 termination_by img.length - off
 decreasing_by have := decStep_rec_bound ‹_›; omega
 
+/-- **The reader's path** from `(o, c)` to `(o', c')`: a run of records the reader accepts (`Repair`'s
+decoder past a torn head, design §24.2: a failed `Unmarshal` may stop it at any point of it). -/
+inductive RepPath (C : WalCodec) (bs : List w8) : Nat → w32 → Nat → w32 → Prop where
+  | refl (o : Nat) (c : w32) : RepPath C bs o c o c
+  | step {o : Nat} {c : w32} {r : WalRec} {len : Nat} {c1 : w32} {o' : Nat} {c' : w32} :
+      decStep C true bs o c = .accept r len c1 → RepPath C bs (o + len) c1 o' c' → RepPath C bs o c o' c'
+
+theorem RepPath.snoc {C : WalCodec} {bs : List w8} {o o' : Nat} {c c' c1 : w32} {r : WalRec} {len : Nat}
+    (h : RepPath C bs o c o' c') (ha : decStep C true bs o' c' = .accept r len c1) :
+    RepPath C bs o c (o' + len) c1 := by
+  induction h with
+  | refl o c => exact .step ha (.refl _ _)
+  | step hs _ ih => exact .step hs (ih ha)
+
+theorem RepPath.le {C : WalCodec} {bs : List w8} {o o' : Nat} {c c' : w32} (h : RepPath C bs o c o' c') :
+    o ≤ o' ∧ (o ≤ bs.length → o' ≤ bs.length) := by
+  induction h with
+  | refl => exact ⟨Nat.le_refl _, id⟩
+  | step hs _ ih =>
+    have hb := decStep_rec_bound hs
+    exact ⟨by omega, fun _ => ih.2 hb.2⟩
+
+/-- At the end of the image the reader accepts nothing. -/
+theorem decStep_end_ne (C : WalCodec) (last : Bool) {bs : List w8} {o : Nat} {c : w32} (ho : bs.length ≤ o)
+    (r : WalRec) (len : Nat) (c' : w32) : decStep C last bs o c ≠ .accept r len c' := by
+  intro h; have := decStep_rec_bound h; omega
+
+/-- **Truncating the image at a point of the reader's path**: the reader of the prefix reads the path's
+records and stops at its end; they are a prefix of the image's records (design §24.2 (3)). -/
+theorem walDecodeFrom_take_path {C : WalCodec} {bs : List w8} {o o' : Nat} {c c' : w32}
+    (h : RepPath C bs o c o' c') (ho : o ≤ bs.length) :
+    ∃ ys, (walDecodeFrom C true bs o c).recs = (walDecodeFrom C true (bs.take o') o c).recs ++ ys := by
+  have hle := h.le
+  have ho' := hle.2 ho
+  induction h with
+  | refl o c =>
+    refine ⟨(walDecodeFrom C true bs o c).recs, ?_⟩
+    rw [walDecodeFrom_unfold C true (bs.take o)]
+    cases ha : decStep C true (bs.take o) o c with
+    | stop s => rfl
+    | accept r len c1 => exact absurd ha (decStep_end_ne C true (by simp only [List.length_take]; omega) r len c1)
+  | @step o c r len c1 o' c' hs hp ih =>
+    have hb := decStep_rec_bound hs
+    have hp' := hp.le
+    obtain ⟨ys, hys⟩ := ih hb.2 hp' ho'
+    have ha' : decStep C true (bs.take o') o c = .accept r len c1 := by
+      apply decStep_of_append (zs := bs.drop o') (by rw [List.take_append_drop]; exact hs)
+      simp only [List.length_take]; omega
+    refine ⟨ys, ?_⟩
+    rw [walDecodeFrom_unfold C true bs, hs, walDecodeFrom_unfold C true (bs.take o'), ha']
+    simp only [hys, List.cons_append]
+
+/-- **`StopAt` survives truncating the image.** -/
+theorem StopAt.take {C : WalCodec} {bs : List w8} {o : Nat} {c : w32} (h : StopAt C true bs o c) (t : Nat) :
+    StopAt C true (bs.take t) o c := by
+  intro r len c' ha
+  have := decStep_append (bs.drop t) ha
+  rw [List.take_append_drop] at this
+  exact h r len c' this
+
+/-- **`HeadAt` survives truncating the image**: a record accepted on the prefix is accepted on the image,
+and its frame, the torn head's, lies within the prefix. -/
+theorem HeadAt.take {C : WalCodec} {bs : List w8} {o : Nat} {c : w32} (h : HeadAt C bs o c) (t : Nat) :
+    HeadAt C (bs.take t) o c := by
+  intro r len c' ha
+  have hb := decStep_rec_bound ha
+  have ha' := decStep_append (bs.drop t) ha
+  rw [List.take_append_drop] at ha'
+  obtain ⟨y, h1, h2, h3, rest, hbs⟩ := h r len c' ha'
+  refine ⟨y, h1, h2, h3, ?_⟩
+  have hl := decStep_accept_len ha'
+  have hfit : ((C.encRec y).set 1 0#8).length < 2 ^ 56 := by rw [List.length_set]; exact h3
+  have htake : (bs.drop o).take 8 = u64Le (encodeFrameSize ((C.encRec y).set 1 0#8).length).1 := by
+    rw [← hbs]; simp only [frame, List.append_assoc]
+    exact List.take_left' (u64Le_length _)
+  rw [htake, u64Le_to_word, decodeFrameSize_encode _ hfit] at hl
+  simp only [List.length_take] at hb
+  rw [List.drop_take, List.prefix_take_iff]
+  refine ⟨⟨rest, hbs⟩, ?_⟩
+  rw [frame_length]; omega
+
+/-- **`PendStopW` on a prefix ending on the reader's path** past the run's end (`Repair`'s truncate). -/
+theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off : Nat} {c : w32}
+    {es : List EntryM} (hfit : RecsFit C (chainRecs C c (pendDs Mr es)))
+    (hpre : recFrames C (chainRecs C c (pendDs Mr es)) <+: bs.drop off)
+    (hstop : StopAt C true bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)))
+    (hrest : RestEnc C Mr bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)))
+    (hhead : HeadAt C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)))
+    {tg : Nat} {c' : w32}
+    (hp : RepPath C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) tg c')
+    (hle : off ≤ bs.length) : PendStopW C Mr (bs.take tg) off c := by
+  obtain ⟨t, ht⟩ := hpre
+  have hfe : off + (recFrames C (chainRecs C c (pendDs Mr es))).length ≤ bs.length := by
+    have := congrArg List.length ht; simp only [List.length_append, List.length_drop] at this; omega
+  have htg := hp.le
+  refine ⟨es, hfit, ?_, StopAt.take hstop tg, ?_, HeadAt.take hhead tg⟩
+  · refine ⟨t.take (tg - off - (recFrames C (chainRecs C c (pendDs Mr es))).length), ?_⟩
+    rw [List.drop_take, ← ht]
+    have e : tg - off = (recFrames C (chainRecs C c (pendDs Mr es))).length +
+        (tg - off - (recFrames C (chainRecs C c (pendDs Mr es))).length) := by omega
+    rw [e, List.take_length_add_append, Nat.add_sub_cancel_left]
+  · intro y hy
+    obtain ⟨ys, hys⟩ := walDecodeFrom_take_path hp hfe
+    exact hrest y (by rw [hys]; exact List.mem_append_left _ hy)
+
 /-- `ReadAll`'s loop step fails on a record of type 0 (`default`, wal.go:756). -/
 theorem raStep_typ0 (U : WalUnmarshal) (s : w64 × w64) (st : RAState) (d : List w8) :
     ∃ e, raStep U s st (0#64, d) = .error e := by
@@ -372,6 +460,35 @@ theorem foldlM_raStep_typ_ne {U : WalUnmarshal} {s : w64 × w64} {recs : List Wa
     (fun sp p hp => by obtain ⟨t, dd⟩ := p; simp only at hp; subst hp; exact raStep_typ0 U s sp dd)
     (recs.map (fun r => (r.typ, r.data))) b ⟨(y.typ, y.data), List.mem_map.mpr ⟨y, hy, rfl⟩, h0⟩
   rw [h] at he; cases he
+
+/-- **An exact tail's values from the write position on are `old`'s** (`TailLast`'s `ByteOk`: the bytes
+at and past `wr` are not written, not synced; `|bs| = |old|`). -/
+theorem drop_vals_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {g : SegG}
+    (hT : TailLast C Mr d lay g) : (g.bs.map (·.1)).drop lay.wr = lay.old.drop lay.wr := by
+  obtain ⟨hso, -, hlen, -, hB, -⟩ := hT
+  apply List.ext_getElem
+  · simp [hlen]
+  · intro i h1 h2
+    simp only [List.length_drop, List.length_map] at h1
+    simp only [List.getElem_drop, List.getElem_map]
+    have hx : g.bs[lay.wr + i]? = some (g.bs[lay.wr + i]'(by omega)) := List.getElem?_eq_getElem _
+    have h := hB _ _ hx
+    rw [decide_eq_false (show ¬ (lay.wr + i < lay.wr) by omega),
+      decide_eq_false (show ¬ (lay.wr + i < lay.so) by omega)] at h
+    rw [h.val_unw, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
+
+/-- **A torn layout's last file is torn at the write position** (`TailLast`: its values from `wr` on
+are `old`'s; `TailTorn`'s `z0` is the stream's end, `wr`). -/
+theorem tornAt_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {g : SegG}
+    (hT : TailLast C Mr d lay g) (hS : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
+    (ht : TailTorn C Mr d lay) :
+    TornAt C (g.bs.map (·.1)) lay.wr
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+  obtain ⟨hz0, htn⟩ := ht
+  have hdv := drop_vals_of_tailLast hT
+  obtain ⟨-, -, hlen, hwo, -⟩ := hT
+  rw [hz0, ← hS] at htn
+  exact tornAt_congr hdv (by omega) (by simp; omega) htn
 
 end torn
 

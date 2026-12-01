@@ -38,7 +38,9 @@ def walPendDrop (I : WalHist) : Option HardStateM :=
   if walNeedsDrop I then some (walLastHS I) else none
 
 /-- **`w.ReadAll()`** (S/wal.go:512-684, write mode, with F-Z and F-N4): from the newest valid
-snapshot `s` (the atomic precondition's premise, as the main tree's), decode every record of the
+snapshot `s` (the atomic precondition's premise, as the main tree's, or the incarnation is torn
+(`walTornI`): then the read fails, at the `Type`-0 record (S/wal.go:754-756, `default`: "unexpected block
+type")), decode every record of the
 files `Open` selected (`decoder.Decode` to `io.EOF`; a torn or corrupt tail is an error: plan
 §2.5), fold them (`readAllFold`, `WalEncFold.lean`), then zero the tail past the last record
 (`ZeroToEnd`) and fdatasync it (F-Z, needed under power loss: plan §2.4 item 2), fsync the WAL
@@ -69,8 +71,9 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗
       walOpeningF w dir s i ∗
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
-          ⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∧
-            walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ }> @ walAuMask, ∅
+          ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ ∗
+          (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }>
+        @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir i d, COMM Q d }> }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
       (Val #()))

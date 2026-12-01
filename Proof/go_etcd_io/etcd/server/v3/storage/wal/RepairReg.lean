@@ -7,8 +7,9 @@
 (`walInvRegisterPendLaw_holds` at `gs = [gL]`). The registration's layout reads the same records from the
 segment as the decoder loop did (`walRepairFile` on it, `repairFile_unique`): the tail record is stated at
 the stream's end `wr`, and the decoder's `LastOffset()` at the stop, `(recFrames rs).length`, is `wr` or,
-past a pending run (P6), the run's end: `TailMetaRP` at it (the run's first length word nonzero, the
-reader's stop at `wr` on the bytes below it; what `os.File.Truncate.specRepTail` takes).
+past a pending run (P6), the run's end, or past a torn head a point `tg` of the reader's path (`RepairEnd`,
+design §24.2): `TailMetaRP` at it (a nonzero byte below it, the reader's stop at `wr` on the bytes below
+it; what `os.File.Truncate.specRepTail` takes).
 -/
 module
 
@@ -40,7 +41,8 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
     (I : GMap GoString Nat) (d : WalDur) (lay : WalLay) (X : List GoString) (hj : NamesH) (gL : SegG) (rs : List WalRec)
     (habs : WalAbsD walCodec Mr d lay hj.cur) (hnd : (lay.segs.map (·.ino)).Nodup)
     (hsn : SegsNamed lay.segs hj.cur) (hgL : lay.segs.getLast? = some gL)
-    (hSz : gL.om.size = gL.bs.length) (hRF : RepairFile walCodec (segImg gL) rs) :
+    (hSz : gL.om.size = gL.bs.length) (hRF : RepairFile walCodec (segImg gL) rs) (tg : Nat) (ctg : w32)
+    (htg : RepairEnd walCodec (segImg gL) rs tg ctg) :
     ⊢ walInv (L := hG.goose_localGS) (W := W) walCodec Mr R jr r -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ walDirKey (W := W) dir (incOf I dir) lay.j X -∗
       walLockedTokI (W := W) I -∗ osNames (L := hG.goose_localGS) lay.j (.except X) (DFrac.own (1 : Qp).half) hj -∗
@@ -54,8 +56,8 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
       ∃ (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (k wr : Nat),
         walTailsFrag (W := W) (<[dir := γ]> (∅ : GMap GoString GName)) ∗ walPendTok (W := W) dir γ k ∗
         tailVar (W := W) γ ((H, md, cuts, wr, gL.ino, none) : TailG) ∗
-        ⌜wr = (tailStream Mr H md cuts).length ∧ wr ≤ (recFrames walCodec rs).length ∧
-          TailMetaRP Mr (tailCrc Mr H md cuts) wr (recFrames walCodec rs).length gL.om gL.bs⌝ := by
+        ⌜wr = (tailStream Mr H md cuts).length ∧ wr ≤ tg ∧
+          TailMetaRP Mr (tailCrc Mr H md cuts) wr tg gL.om gL.bs⌝ := by
   iintro #Hinv Hnc #Hk HlI Hn Htf Hm Hb
   icases walLockedTokI_incQ (W := W) I $$ HlI with ⟨HI, HlI⟩
   have hgLm : gL ∈ lay.segs := List.mem_of_getLast? hgL
@@ -77,7 +79,7 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
       (fun g hg => by rw [List.mem_singleton] at hg; subst hg; exact hSz) rfl
     $$ Hinv Hnc Hk HI Hn Htf Hh with ⟨Hnc, HI, Hn, Hh, %d', %lay', %kk, %γ, Htf, Hpt, Hv, %hrs⟩
   obtain ⟨-, habs', hex', hwr', hdr', hTM, -, -⟩ := hrs
-  obtain ⟨rs', es, hRF', -, hrsw', -, hpS, hnz⟩ :=
+  obtain ⟨rs', es, hRF', -, hrsw', -, hpS, hTk, hnz⟩ :=
     walRepairFile walCodec_ok habs' hex' hwr' gL (getLast?_of_drop (by rw [hdr']; rfl))
   have hrr : rs = rs' := repairFile_unique walCodec_ok hRF hRF'
   subst hrr
@@ -91,8 +93,10 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
   isplitl [Hv]
   · unfold tailVar tailG; iexact Hv
   ipureintro
+  have hle := htg.le hRF
+  obtain ⟨cp, hpath⟩ := htg.path
   refine ⟨by rw [hwr', tailStream_eq], by omega, hTM, ?_, ?_⟩
-  · rcases hnz with h | ⟨b, h1, h2, h3⟩
+  · rcases htg.nz hnz with h | ⟨b, h1, h2, h3⟩
     · exact .inl h
     · have hb : b < gL.bs.length := by
         apply Classical.byContradiction; intro hb
@@ -105,7 +109,8 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
     unfold segImg at hpS
     unfold tailCrc
     rw [show histN d'.H = histM d' by rw [histM]]
-    exact hpS
+    refine ⟨hpS tg cp hpath, fun hT => ?_⟩
+    exact hTk tg ctg htg hT
 
 end iris
 

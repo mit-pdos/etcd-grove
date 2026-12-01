@@ -215,15 +215,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
 given back at any incarnations. -/
 theorem walUnlockedTokX_open :
     walUnlockedTokX (W := W) ⊢ ∃ I : GMap GoString Nat, walIncQ (W := W) I ∗
-      walOutFrag (W := W) WalOut.empty ∗
+      walOutFrag (W := W) WalOut.empty ∗ walTailsFrag (W := W) ∅ ∗
       ∀ I' : GMap GoString Nat, walIncQ (W := W) I' -∗ walOutFrag (W := W) WalOut.empty -∗
-        walUnlockedTokX (W := W) := by
+        walTailsFrag (W := W) ∅ -∗ walUnlockedTokX (W := W) := by
   unfold walUnlockedTokX walIncAny
   iintro ⟨H1, H2, H3, H4, H5, %I, H6⟩
   iexists I
-  iframe H6 H4
-  iintro %I' H6' H4'
-  iframe H1 H2 H3 H4' H5
+  iframe H6 H4 H5
+  iintro %I' H6' H4' H5'
+  iframe H1 H2 H3 H4' H5'
   iexists I'; iexact H6'
 
 /-- **The pipeline reserve out of the parked state** (the lock free: the record of what is out empty,
@@ -407,9 +407,9 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       iunfold walGhost at Hg
       icases Hg with ⟨%I, Hg⟩
       -- the five shares of the incarnations
-      icases walUnlockedTokX_open $$ Hu with ⟨%I2, HI2, Hu4, Hu⟩
+      icases walUnlockedTokX_open $$ Hu with ⟨%I2, HI2, Hu4, Htf, Hu⟩
       icases walParked_incE Ls _ F $$ Hpk Hu4 with ⟨%I4, HI4, Hu4, Hpk⟩
-      icases walKeysTails_bump C Mr _ _ _ K $$ Hdk Htl with ⟨%I3, HI3, Hdk⟩
+      icases walKeysTails_bump C Mr _ _ _ K $$ Hdk Htl Htf with ⟨Htf, %I3, HI3, Hdk⟩
       have hle := walLeI_unname s I dir
       imod walGhostI_bump s (unnameS s dir) I (<[dir := incOf I dir + 1]> I) I1 I2 I3 I4 M hle
         (walKeysInArea_upd s dir _) (fun _ hn => hn.upd (fun _ => rfl))
@@ -532,8 +532,8 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
         exact ⟨walsBounded_upd Hbd.1 (fun _ => rfl) (fun _ => rfl), Hbd.2.upd⟩
       imodintro
       simp only [discQ]
-      isplitl [Hu HI2 Hu4]
-      · iapply Hu $$ %(<[dir := incOf I dir + 1]> I) [HI2] Hu4
+      isplitl [Hu HI2 Hu4 Htf]
+      · iapply Hu $$ %(<[dir := incOf I dir + 1]> I) [HI2] Hu4 Htf
         unfold walIncQ; iexact HI2
       isplitl [HQ]
       · iexists d0; iexact HQ

@@ -285,23 +285,40 @@ theorem stopErr_ne_nil {eof ueof : GoInterface} (h1 : eof ≠ GoInterface.nil) (
   all_goals try rename_i t; cases t
   all_goals (simp only [stopErr]; first | exact h1' | exact h2' | exact fun h => h.1 rfl)
 
-/-- **A record step of the loop's invariant** (`VsLoop ∧ FilesAt ∧ LaterOk`): the decoder's `.ok`, the
-reader's CRC check passed. -/
+/-- **A record step of the loop's invariant** (`VsLoop ∧ (FilesAt ∨ T) ∧ LaterOk`): the decoder's `.ok`, the
+reader's CRC check passed. `T` is what holds once the read may have passed a `Type`-0 record (VSE: the tail is
+torn; `False` where the caller stops at such a record): `filesAt_ok`'s `Type`-0 exit is `T`, or excluded by `hz`. -/
 theorem vse_step {GF : BundledGFunctors} {C : WalCodec} (hC : C.Ok) {R0 : DecOut} {acc : List WalRec}
+    {fs fsD : List (DecFile GF)} {kD k off off' : Nat} {c c' : w32} {r : WalRec} {fs' : List (List w8)}
+    {T : Prop}
+    (hL : VsLoop C R0 acc (fsD.map (·.bs)) off c) (hFA : FilesAt C (fsD.map (·.bs)) off c ∨ T)
+    (hLO : LaterOk C (fsD.map (·.bs))) (hkD : fsD = fs.drop kD)
+    (h : goDecode C (fsD.map (·.bs)) off c = .ok r fs' off' c') (hfs : (fsD.drop k).map (·.bs) = fs')
+    (hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r)) (hz : ¬ T → r ∈ R0.recs → r.typ ≠ 0#64) :
+    r ∈ R0.recs ∧ VsLoop C R0 (acc ++ [r]) ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∧
+      (FilesAt C ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∨ T) ∧ LaterOk C ((fsD.drop k).map (·.bs)) ∧
+      fsD.drop k = fs.drop (kD + k) := by
+  subst hfs
+  obtain ⟨h1, h2⟩ := vsLoop_ok hL h hnc
+  refine ⟨h1, h2, ?_, ?_, ?_⟩
+  · by_cases hT : T
+    · exact .inr hT
+    · exact .inl ((filesAt_ok hC (hFA.resolve_right hT) h hnc).resolve_right (hz hT h1))
+  · rw [List.map_drop]; exact laterOk_drop hLO k
+  · rw [hkD, List.drop_drop]
+
+/-- `vse_step` where the caller stops at a `Type`-0 record (`T := False`): the record's type is not 0. -/
+theorem vse_step_ne0 {GF : BundledGFunctors} {C : WalCodec} (hC : C.Ok) {R0 : DecOut} {acc : List WalRec}
     {fs fsD : List (DecFile GF)} {kD k off off' : Nat} {c c' : w32} {r : WalRec} {fs' : List (List w8)}
     (hL : VsLoop C R0 acc (fsD.map (·.bs)) off c) (hFA : FilesAt C (fsD.map (·.bs)) off c)
     (hLO : LaterOk C (fsD.map (·.bs))) (hkD : fsD = fs.drop kD)
     (h : goDecode C (fsD.map (·.bs)) off c = .ok r fs' off' c') (hfs : (fsD.drop k).map (·.bs) = fs')
-    (hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r)) (hR0z : ∀ y ∈ R0.recs, y.typ ≠ 0#64) :
+    (hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r)) (hr : r.typ ≠ 0#64) :
     r ∈ R0.recs ∧ VsLoop C R0 (acc ++ [r]) ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∧
       FilesAt C ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∧ LaterOk C ((fsD.drop k).map (·.bs)) ∧
       fsD.drop k = fs.drop (kD + k) := by
-  subst hfs
-  obtain ⟨h1, h2⟩ := vsLoop_ok hL h hnc
-  -- stage 2 (design §12 (b)): `filesAt_ok`'s `Type`-0 exit closed by the scaffold `hR0z`
-  refine ⟨h1, h2, (filesAt_ok hC hFA h hnc).resolve_right (hR0z r h1), ?_, ?_⟩
-  · rw [List.map_drop]; exact laterOk_drop hLO k
-  · rw [hkD, List.drop_drop]
+  obtain ⟨h1, h2, h3, h4, h5⟩ := vse_step (T := False) hC hL (.inl hFA) hLO hkD h hfs hnc (fun _ _ => hr)
+  exact ⟨h1, h2, h3.resolve_right id, h4, h5⟩
 
 theorem rdCrc_ne {c : w32} {r : WalRec} (h : r.typ ≠ crcType) : rdCrc c r = c := by
   simp [rdCrc, h]

@@ -389,7 +389,7 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hfr : recFrames C (R.take j) =
         recFrames C LI ++ recFrames C (chainRecs C (chainEnd C (lastC0 C Mr d lay.cuts) LI) (pendDs Mr es)) := by
       rw [← hlastI, recFrames_append]
-    refine ⟨List.IsPrefix.trans (by rw [hfr]; exact List.prefix_append _ _) hpre, es, ?_, ?_, ?_⟩
+    refine ⟨List.IsPrefix.trans (by rw [hfr]; exact List.prefix_append _ _) hpre, PendStop.toW ⟨es, ?_, ?_, ?_⟩⟩
     · intro r hr
       apply hfit
       have : r ∈ R.take j := by rw [← hlastI]; exact List.mem_append_right _ hr

@@ -4,7 +4,7 @@ CRC-32C (`hash.crc32.crc32c`, the model of `crc32.Update` over the Castagnoli ta
 `Spec/hash/crc32/Model.lean`), the record bytes the WAL's encoder writes (`WalEnc.walRecEnc`,
 the transparent wire format of `walpb.Record` at the content `recOf r`) and `proto.Unmarshal`'s view
 (`recDecode`, the registered `walpb.Record`'s `wire`, `PbRecord.lean`). Its laws (`walCodec_ok`)
-are proved: `dec_enc` from the record type's encoder axiom `recEncC_ok`.
+are proved: `dec_enc` from the record type's encoder axiom `recEncC_ok`, the others from the definitions.
 -/
 module
 
@@ -60,6 +60,13 @@ theorem walCodec_ok : walCodec.Ok where
       recDecodeRaw_enc c0 ufWire.nil hd]
     have hdata : (recOf r).data.getD [] = r.data := congrArg WalRec.data (recOf_model r)
     simp only [RecC.model, c0, Option.getD_some, hdata]
+  enc_typ0 r ht hn := by
+    show (recEnc (recOf r)).set 1 0#8 = recEnc (recOf { r with typ := 0#64 })
+    have ht' : uint.nat r.typ < 128 := by simp only [TypOk] at ht; simp [uint.nat]; omega
+    have h0 : ¬ ((0#64 : w64) = crcType ∧ r.data = []) := by simp [crcType]
+    simp only [recEnc, recOf, hn, h0, ite_false, optVarintField, Option.map, Wire.varintEnc_lt128 ht',
+      Wire.varintEnc_lt128 (show 1 * 8 < 128 by omega), Wire.varintEnc_lt128 (show uint.nat (0#64) < 128 by simp [uint.nat])]
+    simp [uint.nat]
 
 end EtcdGrove
 end Perennial

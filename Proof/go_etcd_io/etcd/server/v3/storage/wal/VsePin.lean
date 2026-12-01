@@ -52,22 +52,28 @@ def walPinAllRes (dir : GoString) (lay : WalLay) (X : List GoString) (hj : Names
     ([∗list] g ∈ lay.segs, segRes (L := L) g) ∗
     osNames (L := L) lay.j (.except X) (DFrac.own (1 : Qp).half) hj)
 
-/-- **The pin of every segment** (`walInvBody_pinIdle` at `k = 0`). -/
+/-- **The pin of every segment** (`walInvBody_pinIdle` at `k = 0`), and `dir`'s layout not torn, or recorded
+torn at the incarnation of a share `I0` (W1 Type bytes; the lock's incarnations are `I0`'s). -/
 theorem walInvBody_pinAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
-    (s : AbsDiskState) (dir : GoString) (d : WalDur) (hd : s.wal !! dir = some d) :
-    ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walUnlockedTok (W := W) ==∗
-      walInvBody (L := L) (W := W) C Mr R jr r s ∗ ∃ (lay : WalLay) (X : List GoString) (hj : NamesH),
-        ⌜VsePinOk C Mr jr d lay X hj⌝ ∗ walPinAllRes (L := L) (W := W) dir lay X hj := by
-  iintro Hb Hu
+    (s : AbsDiskState) (dir : GoString) (d : WalDur) (hd : s.wal !! dir = some d) (I0 : GMap GoString Nat) :
+    ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walUnlockedTok (W := W) -∗ walIncQ (W := W) I0 ==∗
+      walInvBody (L := L) (W := W) C Mr R jr r s ∗ walIncQ (W := W) I0 ∗
+        ∃ (lay : WalLay) (X : List GoString) (hj : NamesH),
+        ⌜VsePinOk C Mr jr d lay X hj⌝ ∗ walPinAllRes (L := L) (W := W) dir lay X hj ∗
+        (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir (incOf I0 dir)) := by
+  iintro Hb Hu HI0
   imod walInvBody_pinIdle C Mr R jr r s dir d hd (fun _ => 0) $$ Hb Hu with
-    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj⟩
+    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn⟩
+  icases walLockedTokI_incQ_agree (W := W) I I0 $$ Hl HI0 with ⟨Hl, HI0, %e⟩
+  subst e
   obtain ⟨-, h1, h2, h3, h4, h5, h6, h7⟩ := hp
   simp only [List.drop_zero]
   imodintro
-  iframe Hb
+  iframe Hb HI0
   iexists lay, X, hj
   isplitr
   · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  iframe Htorn
   unfold walPinAllRes
   iexists I
   iframe
@@ -89,7 +95,7 @@ theorem walInvBody_stepsAt (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
 
 /-- **`ValidSnapshotEntries`' update and pin** (see the file header): the update committed unchanged;
 the WAL absent (the area holds nothing at `nm`, the token kept), or the pin of every segment of the WAL
-`d`, the client's state below it. -/
+`d`, the client's state below it, and `d`'s layout not torn or recorded torn at `ic` (W1 Type bytes). -/
 theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir nm : GoString) (N : NameSet) (dq : DFrac)
     (h : NamesH) (Wn : List GoString) (Q : Option WalDur → IProp GF) (ic : Nat)
@@ -104,7 +110,8 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
         ((⌜o = none ∧ N.Mem nm ∧ h.cur !! nm = none⌝ ∗ walUnlockedTok (W := W)) ∨
          (∃ (d : WalDur) (lay : WalLay) (X : List GoString) (hj : NamesH),
            ⌜walOptLe o (some d) ∧ VsePinOk C Mr jr d lay X hj⌝ ∗
-           walPinAllRes (L := L) (W := W) dir lay X hj ∗ ⧖ d.H.length)) := by
+           walPinAllRes (L := L) (W := W) dir lay X hj ∗ ⧖ d.H.length ∗
+           (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir ic))) := by
   iintro #Hinv #Hsi Hnc Hu Hau Hn Hsf
   imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   imod walInvBody_areaAt C Mr R jr r s dir nm N dq h Wn hin hN walN_osShN_top' $$ Hb Hsi Hn Hsf
@@ -120,10 +127,10 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
   icases walInvBody_mapLe C Mr R jr r s M $$ Hb HM with ⟨%HMs, Hb, HM⟩
   icases Hucl with ⟨-, Hcommit⟩
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-  imod Hcommit $$ [HM HI] with HQ
-  · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
   cases o with
   | none =>
+    imod Hcommit $$ [HM HI] with HQ
+    · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
     have hMd : M !! dir = none := (walOptLe_none_iff _).1 HMd
     have hsd : s.wal !! dir = none := by
       have := HMs dir; rw [hMd] at this; exact (walOptLe_none_iff _).1 this
@@ -143,7 +150,10 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
       rw [hM0] at h1
       exact (walOptLe_some_iff _ _).1 h1
     icases walInvBody_stepsAt C Mr R jr r s dir ds hsd $$ Hb with ⟨Hb, #Hst⟩
-    imod walInvBody_pinAll C Mr R jr r s dir ds hsd $$ Hb Hu with ⟨Hb, %lay, %X, %hj, %hp, Hp⟩
+    imod walInvBody_pinAll C Mr R jr r s dir ds hsd I $$ Hb Hu HI with ⟨Hb, HI, %lay, %X, %hj, %hp, Hp, Htorn⟩
+    rw [hic]
+    imod Hcommit $$ [HM HI] with HQ
+    · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
     imod Hcl $$ [Hb] with -
     · iexists s; iexact Hb
     imodintro
@@ -152,7 +162,7 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
     iframe HQ
     iright
     iexists ds, lay, X, hj
-    iframe Hp Hst
+    iframe Hp Hst Htorn
     ipureintro; exact ⟨walDurLe_trans hle0 hle1, hp⟩
 
 /-- **The put-back of every pinned segment, unchanged** (`walInv_unpin` in read mode). -/

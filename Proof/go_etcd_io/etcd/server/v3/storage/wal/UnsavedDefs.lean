@@ -119,26 +119,6 @@ theorem unsAcc_segs_blank {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md 
     have hm : (snapDropType, M.encDrop hd) ∈ opDs M (.drop hd) := by simp [opDs]
     exact (h _ (hsub _ hm)).1.2 rfl
 
-/-- **`Unsaved`'s `true` on what its reader reads from every named segment, read from the first
-segment** (`first = 0`; the WAL's static relation at the pin, its tail idle): the history is blank. -/
-theorem unsaved_blank {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
-    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (h0 : lay.first = 0)
-    (hacc : UnsAcc U ((walDecodeFiles C (lay.segs.map segImg) 0#32).recs.map (fun r => (r.typ, r.data)))) :
-    walBlank (d.H.map WalOpG.toM) := by
-  have hne : lay.segs ≠ [] := hab.nonempty
-  have hkk : 0 < lay.segs.length := List.length_pos_iff.2 hne
-  obtain ⟨hcp, hlt, -⟩ := hab.cuts
-  have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr 0 hkk
-  rw [List.drop_zero, Nat.add_zero, h0, List.take_zero] at hrun
-  have hz : (recsOfSegs C Mr d.metadata []).length = 0 := by simp [recsOfSegs, segsDs, chainRecs]
-  rw [hz, List.drop_zero] at hrun
-  rw [hrun, List.map_append, chainRecs_map, recsOfSegs_map] at hacc
-  have hb := unsAcc_segs_blank hU d.metadata _ es hacc
-  rw [segsOf_flatten _ _ (hlt.imp Nat.le_of_lt) hle] at hb
-  exact walBlank_of_normFrom hsZero _ hb
-
 /-- **A record type the WAL writes**: entry, state, snapshot, metadata or CRC (`Unsaved`'s `default`
 arm, an unknown type, is never reached on a WAL's records). -/
 def WalTypKnown (t : w64) : Prop :=
@@ -191,32 +171,69 @@ theorem segsDs_typ (M : WalMarshal) (md : List w8) :
       exact opDs_typ M o td ho
     · exact segsDs_typ M md Ss false (P ++ S) td h
 
-/-- **Every record the reader reads from every named segment has a known type** (the WAL's static
-relation at the pin, its tail idle). -/
-theorem running_typ {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
-    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) :
-    ∀ r ∈ (walDecodeFiles C (lay.segs.map segImg) 0#32).recs, WalTypKnown r.typ := by
+theorem walTypKnown_ne0 {t : w64} (h : WalTypKnown t) : t ≠ 0#64 := by
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [entryType, stateType, snapshotType, metadataType, crcType, snapDropType]
+
+/-- **The records a WAL's segments and pending entries encode have known types.** -/
+theorem segsPend_typ {C : WalCodec} (Mr : WalMarshal) (md : List w8) (Ss : List WalHist) (c0 : w32)
+    (es : List EntryM) :
+    ∀ r ∈ recsOfSegs C Mr md Ss ++ chainRecs C c0 (pendDs Mr es), WalTypKnown r.typ := by
   intro r hr
-  have hkk : 0 < lay.segs.length := List.length_pos_iff.2 hab.nonempty
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr 0 hkk
-  rw [List.drop_zero] at hrun
-  rw [hrun] at hr
-  have hm : (r.typ, r.data) ∈ (segsDs Mr d.metadata true [] (segsOf (histM d) lay.cuts)).flatten ++
-      pendDs Mr es := by
-    rcases List.mem_append.1 hr with h | h
-    · apply List.mem_append_left
-      rw [← recsOfSegs_map]
-      exact List.mem_map_of_mem (List.mem_of_mem_drop h)
-    · apply List.mem_append_right
-      rw [← chainRecs_map C _ (pendDs Mr es)]
-      exact List.mem_map_of_mem h
-  rcases List.mem_append.1 hm with h | h
-  · exact segsDs_typ Mr d.metadata _ true [] _ h
-  · simp only [pendDs, List.mem_map] at h
-    obtain ⟨e, -, he⟩ := h
+  rcases List.mem_append.1 hr with h | h
+  · have hm : (r.typ, r.data) ∈ (segsDs Mr md true [] Ss).flatten := by
+      rw [← recsOfSegs_map]; exact List.mem_map_of_mem h
+    exact segsDs_typ Mr md _ true [] _ hm
+  · have hm : (r.typ, r.data) ∈ pendDs Mr es := by
+      rw [← chainRecs_map C _ (pendDs Mr es)]; exact List.mem_map_of_mem h
+    simp only [pendDs, List.mem_map] at hm
+    obtain ⟨e, -, he⟩ := hm
     have : r.typ = entryType := (congrArg Prod.fst he).symm
     rw [this]; exact Or.inl rfl
+
+/-- A read `X ++ Y` (`X` of no `Type`-0 record, `Y` headed by one) that a reader accepted up to a
+`Type`-0 head (`acc ++ rest`) has `X` as a prefix of `acc`. -/
+theorem prefix_of_typ0 {X Y acc rest : List WalRec} (hX : ∀ x ∈ X, x.typ ≠ 0#64)
+    (hr : ∀ y ∈ rest.head?, y.typ = 0#64) (h : acc ++ rest = X ++ Y) : ∃ Z, acc = X ++ Z := by
+  rcases List.append_eq_append_iff.1 h with ⟨a', hXa, hra⟩ | ⟨c', hac, -⟩
+  · cases a' with
+    | nil => exact ⟨[], by simp [hXa]⟩
+    | cons a t =>
+      exfalso
+      exact hX a (by rw [hXa]; simp) (hr a (by rw [hra]; simp))
+  · exact ⟨c', hac⟩
+
+/-- **`Unsaved`'s `true` on what its reader read from every named segment, read from the first
+segment** (`first = 0`; the WAL's static relation at the pin, its tail idle), up to a `Type`-0 head
+(`rest`: past it is a torn tail's, which `Unsaved` never reaches): the history is blank. -/
+theorem unsaved_blank {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
+    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (h0 : lay.first = 0)
+    {acc : List WalRec}
+    (hpre : ∃ rest, (walDecodeFiles C (lay.segs.map segImg) 0#32).recs = acc ++ rest ∧
+      ∀ y ∈ rest.head?, y.typ = 0#64)
+    (hacc : UnsAcc U (acc.map (fun r => (r.typ, r.data)))) :
+    walBlank (d.H.map WalOpG.toM) := by
+  have hne : lay.segs ≠ [] := hab.nonempty
+  have hkk : 0 < lay.segs.length := List.length_pos_iff.2 hne
+  obtain ⟨hcp, hlt, -⟩ := hab.cuts
+  have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
+  obtain ⟨es, -, Y, -, -, -, hrun⟩ := walReadFiles_running hC hab hex hwr 0 hkk
+  rw [List.drop_zero, Nat.add_zero, h0, List.take_zero] at hrun
+  have hz : (recsOfSegs C Mr d.metadata []).length = 0 := by simp [recsOfSegs, segsDs, chainRecs]
+  rw [hz, List.drop_zero] at hrun
+  obtain ⟨rest, hrr, hr0⟩ := hpre
+  obtain ⟨Z, hZ⟩ := prefix_of_typ0
+    (fun x hx => walTypKnown_ne0 (segsPend_typ Mr d.metadata _ _ es x hx)) hr0 (hrr.symm.trans hrun)
+  have hacc' : UnsAcc U ((recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts) ++
+      chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+        (pendDs Mr es)).map (fun r => (r.typ, r.data))) := by
+    intro td htd
+    exact hacc td (by rw [hZ, List.map_append]; exact List.mem_append_left _ htd)
+  rw [List.map_append, chainRecs_map, recsOfSegs_map] at hacc'
+  have hb := unsAcc_segs_blank hU d.metadata _ es hacc'
+  rw [segsOf_flatten _ _ (hlt.imp Nat.le_of_lt) hle] at hb
+  exact walBlank_of_normFrom hsZero _ hb
 
 end pure
 
