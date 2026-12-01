@@ -1624,6 +1624,71 @@ kits discharge every new hook trivially (`True`). Built on the VM: raft's `Link`
    in `isTracer`.
 3. `done`: `ha`'s persistent fragment (the `<pers>` in `tracerHooks` is then the identity).
 
+### Helper he (2026-12-01): §12.0 D1-D3, FC2's commit tie, (e)'s deliveries and the TimeoutNow reply; the reply reports open
+
+Branch `hraft-antithesis-h2b-he/2026-12-01` (from the lead's `ca93bdecd3`); commits `ac44b3f585` (D1, D2, D3, tie),
+`6c0c0c25ae` (`Rx.lean`), `68221c6479` (`RxLaws.lean`), `cb4e0526e5` (`rx` narrowed), `b67bc382f6` (the TimeoutNow reply). Plan and
+packet: `/shared/tmp/zeldovich-proving-3/h2b/he/{PROGRESS,PACKET}.md`. No axiom, `sorry`, premise, `TopLevel*` text, raft
+(`core/`, `iface/`), kit or trusted change: every file changed is under `examples/antithesis`. The antithesis tree builds on
+the VM to `TopLevelRobustness` (b6); `hraft_antithesis_robust_nocrash_of'` prints `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`. +1359/-151 lines (16 files).
+
+**Built.**
+- **D1** (`AntNames.ft`; `Link.lean`'s `ftH`, `ftB`, `FtOk` in the slot's new extras `slotX`): raft's `flight i m` is
+  `ftH (some m)`, a half; the set step mints it from `none` (the cell idle, so no token is out: `FtOk`), `ant_respLaw` (new
+  premise `hfl`) absorbs it (both halves back at `none`), an error answer gives it back (F1, `ant_endErr`). With it, a closed
+  pending entry keeps its pending fragment (`stB .pend true`), so `respLaw`'s entry is the open one: **§11 C2 is R** (row
+  amended below).
+- **D2, as a pin** (`AntNames.vf`, `vfH`): the report state `antRV` holds a half of the view's `flight`; the other half is the
+  delivering goroutine's (`flightR null := frH ∗ ∃ f, vfH f`, and the reply obligation's while a request is in flight). Every
+  report that keeps the view's `flight` keeps the pin (`antV_reportKeep(L)`, `ant_wrStep`, `antV_writeV`: a new hypothesis
+  `hfl`/`hff`, `rfl` by default); the append's `rpc.recv` moves it (both halves) to the request's fact. **Not** hb's form
+  (`AntCtx.lk` over the views): the invariant's views change at the collector's takes, which are generic in the event, so
+  `lkC` reading flights would need every take to know which report closes which entry; the pin needs no change to the
+  takes (row amended below).
+- **D3** (`AntNames.rp`, `RepV`, `repB`, `RpOk`): a closed answered entry has its report's record (persistent, `γ.rp`:
+  the commit read and, for an append's success, its term), the tokens it minted (`Tok.cidx`, `Tok.reci`) in the slot, and
+  (FC2) the record's commit is at least the answer's bound `min lci (prev+|ents|)` (`aeLow`); every closed answered entry
+  has one (an error closes only pending entries). Made by `ant_endRep`.
+- **FC2, the tie** (`AntNames.tci`, `tieCF`; `tracerHooks`' and `LawCh`'s `tieC`): unset at the draw (in `rcInit`), set to
+  `rc.dur.ci` and persisted by the per-raft-context step; `rcLaws`' `□ tieC` is now the client's tie.
+- **(e)'s flight steps** (`Rx.lean`): `ant_setFlight` (B1-B4: the fresh channel by `chanUsed` against the consumer's empty
+  token, the new open pending entry, the token and the pending fragment), `ant_endErr` (I4, J1, F1), `ant_endRep` (I1, I2's
+  close, D3; E6 refuted).
+- **(e)'s deliveries** (`RxLaws.lean`, `ant_rxLaws`): `ant_aeRxLaw` (`rpc.recv` by `accOkC_recvAppendDep`, the copy ticket
+  deposited and given back, the pin moved), `ant_tnRxLaw` (`rpc.recv` by `accOk_recvTimeoutNow`, the view's `tnIn`),
+  `ant_rvRxLaw`, `ant_pvRxLaw` (not reported); the set step `ant_rxSet`; every obligation's error case `ant_rxErr`. The
+  reports' fit needed the sender's name bounded: the wire's request annotation (`antWaReq`) now carries `⌜snd.length ≤ 64⌝`
+  for an append and `⌜c.length ≤ 64⌝` for a TimeoutNow (their senders' send laws give it from `AntSizes`). The obligations'
+  response cases are split out of `aeReplyObl`/`rvReplyObl` (`aeReplyResp`, `rvReplyResp`, `RxDefs.lean`, same meaning).
+- **The TimeoutNow reply** (`ant_tnRep`): the report by `accOk_replyTimeoutNow` (view lent, `antV_reportKeepL`), the flight's
+  end (`ant_endRep`, no record kept), the wire's empty response annotation, the idle token back; its premise `tnIn → role =
+  candidate` is the open `TnRoleH` (below).
+
+**Open (`AntOpenAt`, `rx` replaced by two fields).**
+- `rxRep : antLawCtx … ⊢ antRepLaws ac tc (antWa N.γ)` = `aeRepH ∗ rvRepH ∗ pvRepH`: the append's, vote's and pre-vote's
+  reply reports, each from what its delivery leaves the obligation (the idle token's half `frH`, the view's flight pin `vfH`
+  (the append's at its fact), an append's copy ticket `cpTk`, the request's facts, an append's sender name bound) to the
+  obligation's response case (`aeReplyResp`, `rvReplyResp`, `pvReplyObl`). What each needs: the reply's acceptance at the
+  frozen image (I1/I2: inside `RepAccL`, open the slot, `SlotOk.frz` and `ImgD` give the view's `dur` the record's image;
+  the pin gives `v.flight` for `accOk_replyAppendOk`/`Fail`), the commit reasons (the read's `cidxProv`: `0`; a leader
+  commit, `accOk_reply*Led` with mx's `matchJ_acks`/`ledCommit_get` as `ant_aeWhy`; a follower commit by FC1's `done … γc`:
+  open and frozen it is the reply's own request, `.follower`; closed, D3's record gives `Tok.cidx c'` with `c ≤ c'` **once the
+  reply's read carries FC2's bound**, below), then `ant_endRep` with the minted tokens.
+- `rxTn : antLawCtx … ⊢ TnRoleH ac γr i` (`RxLaws.lean`): `□ ∀ v c0 γi, antDone γ i (.tn c0) γi true 0 -∗ cellH γ i (some γi)
+  -∗ viewH γ i v -∗ roleG γr i v.role -∗ |={⊤}=> ⌜v.tnIn = true → v.role = candidate⌝ ∗ (the three back)`: at the report of
+  a TimeoutNow answer the view's `tnIn` holds only with the role reported `candidate`. Needs §12.0 S's tracer fix
+  (coordinator-E) and raft's X2 (the role parked at `respLaw`); with both, the role park (X2) and the reports' order (S)
+  give it.
+
+**Not built: FC2's reply read.** The reply must pass its bound to `commitIndex()` (`Tracer.commitIndex.spec` takes
+`attDone ∗ cidxLb tc.rc k`, gives `k ≤ c`): `replyStep`'s append case carries `∃ k, (⌜k = 0⌝ ∨ A ∗ cidxLb tc.rc k) ∗ (… ⌜k ≤
+c⌝ -∗ …)` with `A` the tracer's `attDone t tc γa`, which the flight cell must hold (the deliverer has it: `deliver` awaits
+`Attach`): `flightCell`/`replyInv` take `t γa` (or `A`), `reportReply` passes `k`, `aeFlightStep` takes `□ A`, and the
+obligation's response case turns raft's `∃ g, tieC i g ∗ monoNatLbOwn g k'` into `cidxLb tc.rc k'` through `tieCF` (the
+client's, built) before the read. Tracer plumbing in `TracerDefs`, `RxDefs`, `Tracer__reportReply`, `Tracer__flushReply`,
+`tracedTransport__deliverOne`, `New` (~0.2-0.3k); only `aeRepH`'s `.seen` case needs it.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 - (helper hc, 2026-12-01) Raft's hook items F1, N1, FC1, FC2 of §12.0 built (`5782e4f7c7`, `a0d19cb5e7`, `7869b899fe`, `5ad94b60e6`; §8 "Helper hc"; kits `True`, axioms unchanged). Left for the client: `AntNames.tieC` set by the per-context step, and the reply's commit read under raft's bound (`replyStep`/obligations, `reportReply` passes `k` to `commitIndex`); `done` as `ha`'s persistent fragment.
@@ -1775,6 +1840,10 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   keeps the used channels' (**lead's decision**; §8 "Helper fd"). (b), (d), (e), (f) left.
 - (helper ha, 2026-12-01) (d) and (b) built (`4e2d00e6b2`; §8 "Helper ha"): `srvSlot` with the freeze, `ant_respLaw`,
   `ant_flushDep`, the arm reading its receipt; §11 rows K2, K7, D3, E5/F amended; §12 D1-D3 and (e)'s set/end lemmas left.
+- (helper he, 2026-12-01) D1, D2 (as a pin in `antRV`), D3, FC2's tie and (e)'s deliveries built (`b67bc382f6`; §8
+  "Helper he"); `rx` narrowed to `rxRep` (the append's, vote's and pre-vote's reply reports) and `rxTn` (`TnRoleH`, the
+  TimeoutNow reply's `tnIn → candidate`, waiting on S and X2); FC2's reply read not built (plan in §8); §11 C2, §12.0 D2
+  amended.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3625,6 +3694,15 @@ linearity (a wand or a lent token cannot be used twice). "Open" means the cell's
 | E5' | flight conjunct, sent home | | A: the entry goes "out" keeping the tracer's cell half only; the stage's fragment goes with the flusher's first wand, which needs it back (so the first wand finds "out" or two fragments) |
 | K3' | `imgLaw (.w op)` with an open answered entry | | A (no refutation needed): the frozen slot has no deposit, so `SlotOk.arm` makes the step a stored-term rewrite |
 
+### Rows amended by helper he (2026-12-01, while building §12.0 D1-D3 and (e))
+
+| # | call | state | outcome |
+|---|---|---|---|
+| C2' | `respLaw` on a stale `chan` | `(pend m, closed)` | R, not A: an error answer gives raft's flight token and pending fragment back (F1), the closed pending entry keeps the fragment (`stB .pend true`), so a second fragment is refuted; and raft's flight token `ftH (some m)` is of the open pending entry (`FtOk`) |
+| B2' | `rxSet`, `γc` used | | R as stated, by the closed entry's `usedC` (`entB_used`) against the consumer's empty token |
+| I4' | the error case | `pend`, open | A: the entry closed **pending**, with `chanUsed` and the fragment; the flight token absorbed (both halves at `none`) |
+| I1'/I2' | the reply's report | `ans`/`sent`, open | A: closed keeping the parked half or the sent fragment (a sent entry's producer token dropped), the report's record `γ.rp` made with the minted tokens (D3); `out` refuted by three halves of the cell (E6) |
+
 ### What the rows ask of (d), (b), (e)
 - (d): `flightR` exclusive (A2); `cellR`, `chan`, `done` as above; `lkC`'s flight map with the freeze; `respLaw`
   proved from it (C1-C5, D1-D4); `flushArg`'s client part (E-H) proved in the store laws' and the other flushers'
@@ -3768,6 +3846,12 @@ reads neither. So the order matters only between a `role` report and an answered
   `durs V` only (`Proto/Defs.lean` 688, `antLk`); make it `lk : PState → (SID → NodeV) → IProp` (`lkC` reads `durs V` and the
   flights; `LinkSync`, `ant_imgLaw`, `antLk`'s users mechanical, ~50-100 lines). (e) needs the same fact (`accOk_replyAppendOk`'s
   `hfl`) at I1/I2.
+  - *(helper he, 2026-12-01, amended: built as a pin, not in `lk`)* The views of the invariant change at the collector's
+    takes, which are generic in the event: `lkC` reading the flights would need every take to know which report closes
+    which entry. Built instead: `AntNames.vf`, a half of the view's `flight` in the report state `antRV`, the other the
+    delivering goroutine's (its idle token, then the reply obligation); every report but the append's `rpc.recv` and
+    reply keeps it (`antV_reportKeep`'s `hfl`). 12.1's windows read it through the deliverer's half (to be moved into the
+    open entry when 12.1 is built, the writer holding `ftH`).
 - **D3. A closed entry keeps how it closed**: the entry's record gains `rep : Option Nat` (closed by the reported reply, with the
   commit `c'` the tracer read), and a closed success reply keeps its minted `tokF (.cidx i c')` and `tokF (.reci T c')`
   (persistent). Set by the cell's wand / the obligation (I1/I2), not by `respLaw`. 12.2 reads it.

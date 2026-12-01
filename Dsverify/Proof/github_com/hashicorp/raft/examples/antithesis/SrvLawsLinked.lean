@@ -140,7 +140,9 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   other cases are proved, `ant_aeWhy`; "Helper mx", "Helper fo");
 * `rxRep` (helper he, narrowed from `rx`: the deliveries, their `rpc.recv` reports, the set step and the obligations'
   error cases are proved, `RxLaws.lean`'s `ant_rxLaws`): the reply reports, `antRepLaws` (the obligations' response
-  cases from what the delivery leaves them: the idle token's half, the view's flight pin, an append's copy ticket);
+  cases from what the delivery leaves them: the idle token's half, the view's flight pin, an append's copy ticket), but
+  the TimeoutNow's (`ant_tnRep`); `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
+  the tracer's fix S and raft's X2);
 * `appFol`: helper fa's `AppFolH` (`applyLaw` is `ant_applyLaw` over it: a follower commit applied is already
   reported or within the request in flight; the leader case and the rest are proved, "Helper fa");
 * `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
