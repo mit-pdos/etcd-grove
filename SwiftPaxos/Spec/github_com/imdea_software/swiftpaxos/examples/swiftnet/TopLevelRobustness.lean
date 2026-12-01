@@ -44,7 +44,8 @@ The start message narrows the runs: a client machine connects only once every se
 acknowledged its configuration.
 
 **What porcupine is asked to accept.** An operation is a put of a value at one of two keys, or a get
-of a key; values are drawn from `"v0".."v999"` (not distinct). The model (`Model()`) accepts a
+of a key; client `c`'s `j`-th operation, if a put, puts `"v<c>-<j>"` (`c` and `j` in decimal), so no
+two puts put the same value and a get's value names the one put it can come from. The model (`Model()`) accepts a
 history only if its operations can be put in one order, consistent with real time (an operation
 that returned before another was called comes first), in which every answered put sets its key to
 its value, every answered get returns its key's value at its point (`""` if none), and every put of

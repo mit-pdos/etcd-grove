@@ -394,7 +394,7 @@ theorem wp_Orch [ρ : RemoteGS] : examples.swiftnet.Orch.spec (hG := hG) :=
     (fun γ => orch.configure.wp_proof γ (sendConf.wp_proof swNetDeps) net.rpc.log.Println.wp
       orch.Conf.String.wp_proof orch.Conf.encode.wp_proof orch.mine.wp_proof)
     orch.serveAddrs.wp_proof examples.swiftnet.Model.wp_proof examples.swiftnet.Codec.wp_proof
-    (examples.swiftnet.Gen.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
+    (examples.swiftnet.gens.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
     EtcdGrove.remote.wp_Check
 
 /-- **The master's machine** (`Master(d)`), linked. -/

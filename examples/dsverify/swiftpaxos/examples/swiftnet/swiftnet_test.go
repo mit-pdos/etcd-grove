@@ -357,7 +357,7 @@ func TestDeploymentRun(t *testing.T) {
 		}
 		return o, ok
 	}
-	if r := remote.Run(Model(), serveAddrs(d), cdc, Gen, int(K), callTime(), 0); r != porcupine.Ok {
+	if r := remote.Run(Model(), serveAddrs(d), cdc, gens(uint64(len(d.Clients))), int(K), callTime(), 0); r != porcupine.Ok {
 		t.Fatalf("porcupine: %v (configuration %v, deployment %v)", r, conf, d)
 	}
 	select {
@@ -400,7 +400,7 @@ func TestControlPhantom(t *testing.T) {
 		go remote.ServeClient(c, addrs[c], func(int) any { return nil }, phantom, Codec(), callTime())
 	}
 	time.Sleep(200 * time.Millisecond)
-	if r := remote.Run(Model(), addrs, Codec(), Gen, int(K), callTime(), 0); r != porcupine.Illegal {
+	if r := remote.Run(Model(), addrs, Codec(), gens(uint64(len(addrs))), int(K), callTime(), 0); r != porcupine.Illegal {
 		t.Fatalf("porcupine: %v, want Illegal", r)
 	}
 }
@@ -444,14 +444,18 @@ func TestModel(t *testing.T) {
 	}
 }
 
-// Gen's inputs decode as they encode, their keys are below NKeys and put values never empty.
+// gens' inputs decode as they encode, their keys are below NKeys, put values are never empty and
+// no two puts put the same value.
 func TestGenCodec(t *testing.T) {
 	cd := Codec()
-	for i := 0; i < 1000; i++ {
-		in := Gen(i % int(MaxClients)).(In)
-		if in.K >= NKeys || (in.Put && in.V == "") {
+	g := gens(MaxClients)
+	seen := map[string]bool{}
+	for i := 0; i < 10000; i++ {
+		in := g(i % int(MaxClients)).(In)
+		if in.K >= NKeys || (in.Put && in.V == "") || (in.Put && seen[in.V]) {
 			t.Fatalf("bad input %+v", in)
 		}
+		seen[in.V] = in.Put
 		got, ok := cd.DecIn(cd.EncIn(in))
 		if !ok || got.(In) != in {
 			t.Fatalf("codec: %+v -> %+v", in, got)

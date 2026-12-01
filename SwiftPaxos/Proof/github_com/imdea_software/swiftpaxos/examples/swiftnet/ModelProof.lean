@@ -11,13 +11,16 @@ kit over remote"; as dsv-paxos's `ModelProof.lean`/`KitProof.lean` and dsv-rabia
   (`ModelSet.equal_unsound`), so no `Equal` comparing values could meet `equalSpec` (as dsv-epaxos's
   model, `notes/dsv-epaxos.md`, "Equal is always false"); `false` only costs porcupine's caching.
 * `Codec.wp_proof : Codec.spec`: `Codec()`'s seven functions meet remote's `codecOk (swR sys E)`.
-* `Gen.wp_proof` (premise: primitive's `RandomUint64` spec): `Gen`'s inputs are `KIn`s.
+* `gens.wp_proof` (premise: primitive's `RandomUint64` spec): `gens(nc)`'s inputs are `KIn`s
+  (`wp_Gen`: `Gen(c, j)`'s, a put's value `"v<c>-<j>"`); its counters are a slice of `nc`
+  `uint64`s in an invariant, each `atomic.AddUint64` opening it for one step (as rabia's).
 -/
 module
 
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ModelLemmas
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Perennial.Spec.github_com.goose_lang.primitive.RandomUint64
+public import Perennial.Proof.sync.atomic.Results
 
 @[expose] public section
 
@@ -864,34 +867,113 @@ theorem wp_digits (n : w64) (k : Nat) (hk : uint.nat n < 10 ^ k) (hk1 : 1 ≤ k)
     have := Hs1.2.1
     omega
 
-theorem Gen.wp_proof
-    (wp_RandomUint64 : github_com.goose_lang.primitive.RandomUint64.spec (GF := GF) (hG := hG)) :
-    Gen.spec (GF := GF) (hG := hG) := by
-  unfold Gen.spec EtcdGrove.lintest.genSpec
-  iintro %id
-  wp_start as _
+/-- `Gen(c, j)`: an input of the store (a put's value `"v<c>-<j>"`, at most 42 bytes). -/
+theorem wp_Gen
+    (wp_RandomUint64 : github_com.goose_lang.primitive.RandomUint64.spec (GF := GF) (hG := hG))
+    (c j : w64) :
+    {{ (True : IProp GF) }}
+      (App (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.Gen)) (Val #c))
+        (Val #j))
+    {{ (x : In), RET #x; ⌜∃ i : KIn, x = inVal i⌝ }} := by
+  wp_start as -
   wp_auto
   wp_apply wp_RandomUint64 as %n -
   have hk : uint.nat (n % W64 2) < 2 := by word
   have hkw : W64 ((uint.nat (n % W64 2) : Nat) : Int) = n % W64 2 := by word
   wp_if_destruct
-  · wp_apply wp_digits _ 3 (by word) (by omega) as %d %Hd
+  · wp_apply wp_digits c 20 (by word) (by omega) as %d1 %Hd1
+    wp_apply wp_digits j 20 (by word) (by omega) as %d2 %Hd2
     iapply HΦ
-    imodintro
     ipureintro
-    refine ⟨⟨(true, uint.nat (n % W64 2), [118#8] ++ d), hk, ?_⟩, ?_⟩
-    · show ([118#8] ++ d).length < 2 ^ 48
-      simp only [List.length_append, List.length_singleton]
-      have := Hd.2.1
+    refine ⟨⟨(true, uint.nat (n % W64 2), [118#8] ++ d1 ++ [45#8] ++ d2), hk, ?_⟩, ?_⟩
+    · show ([118#8] ++ d1 ++ [45#8] ++ d2).length < 2 ^ 48
+      simp only [List.length_append, List.length_cons, List.length_nil]
+      have := Hd1.2.1
+      have := Hd2.2.1
       omega
-    · simp only [inV, inVal, KIn.put, KIn.key, KIn.val]
+    · simp only [inVal, KIn.put, KIn.key, KIn.val]
       rw [hkw]
   · iapply HΦ
-    imodintro
     ipureintro
     refine ⟨⟨(false, uint.nat (n % W64 2), []), hk, by simp⟩, ?_⟩
-    simp only [inV, inVal, KIn.put, KIn.key, KIn.val]
+    simp only [inVal, KIn.put, KIn.key, KIn.val]
     rw [hkw]
+
+/-- The namespace of `gens(nc)`'s counters' invariant. -/
+def gensN : Namespace := nroot.@"swiftnet_gens"
+
+theorem gens.wp_proof
+    (wp_RandomUint64 : github_com.goose_lang.primitive.RandomUint64.spec (GF := GF) (hG := hG)) :
+    gens.spec (GF := GF) (hG := hG) := by
+  intro nc hnc
+  wp_start
+  wp_auto
+  wp_apply +noauto wp_slice_make2 (V := w64) nc $$ [] as %sl ⟨Hsl, -⟩
+  · ipureintro; exact hnc
+  ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
+  have hsln : sint.Z sl.len = sint.Z nc := by
+    have := Hsll.1; simp only [List.length_replicate] at this; word
+  iapply fupd_wp
+  imod (inv_alloc gensN ⊤ (iprop(∃ vs : List w64, sl ↦* vs ∗ ⌜vs.length = sint.nat nc⌝) : IProp GF))
+    $$ [Hsl] with #Hinv
+  · inext; iexists _; iframe Hsl; ipureintro; simp
+  imodintro
+  iapply wp_fupd
+  wp_auto
+  ipersist next
+  ipersist nc
+  imodintro
+  iapply HΦ
+  unfold lintest.genSpec
+  iintro %id
+  iintro !> %Φ' %Hid HΦ'
+  have : sync.atomic.Assumptions := Assumptions.import_atomic_Assumption
+  ihave #Hap : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  wp_auto
+  rw [decide_eq_false (show ¬ sint.Z id < sint.Z (W64 0) by
+    rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
+  wp_auto
+  wp_if_destruct
+  · wp_apply wp_Gen wp_RandomUint64 as %x %hx
+    iapply HΦ'
+    imodintro
+    ipureintro
+    obtain ⟨i, rfl⟩ := hx
+    exact ⟨i, rfl⟩
+  · have hb : 0 ≤ sint.Z id ∧ sint.Z id < sint.Z sl.len := by
+      refine ⟨Hid, ?_⟩; rw [hsln]; word
+    rw [ite_eq_left hb]
+    wp_auto
+    wp_apply_core (sync.atomic.wp_AddUint64 (sliceIndexRef w64 (sint.Z id) sl) (W64 1))
+      $$ [] [-Hap]
+    · iexact Hap
+    iinv Hinv with Hi Hclose
+    iapply fupd_mask_intro Std.LawfulSet.empty_subset
+    iintro Hmask
+    inext
+    icases Hi with ⟨%vs, Hvs, %Hvl⟩
+    obtain ⟨w, hw⟩ : ∃ w, vs[(sint.Z id).toNat]? = some w :=
+      ⟨_, List.getElem?_eq_getElem (by rw [Hvl]; word)⟩
+    icases (ownSlice_elem_acc (sint.Z id) w sl _ vs Hid hw) $$ Hvs with ⟨Hw, Hback⟩
+    iexists w
+    iframe Hw
+    iintro Hw
+    imod Hmask with -
+    imod Hclose $$ [Hw Hback] with -
+    · inext
+      iexists vs.set (sint.Z id).toNat (w + W64 1)
+      isplitl [Hw Hback]
+      · iapply Hback $$ Hw
+      · ipureintro; simp [Hvl]
+    imodintro
+    wp_auto
+    wp_apply wp_Gen wp_RandomUint64 as %x %hx
+    iapply HΦ'
+    imodintro
+    ipureintro
+    obtain ⟨i, rfl⟩ := hx
+    exact ⟨i, rfl⟩
 
 end proof
 

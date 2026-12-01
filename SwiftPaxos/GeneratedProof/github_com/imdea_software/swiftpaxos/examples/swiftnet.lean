@@ -21,6 +21,7 @@ public import Net.GeneratedProof.net.http
 public import Net.GeneratedProof.net.rpc
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.examples.swiftnet

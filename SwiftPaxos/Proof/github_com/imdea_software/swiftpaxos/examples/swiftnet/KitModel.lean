@@ -10,7 +10,7 @@
   here depends on them.
 * **porcupine's model** `swS0`/`swS`: `pSeq swB` through the decoder `swDec`; a model value (kit.go's
   `State{Cur, Pend}`, read-only) simulates its set (`Sim`, `ModelSet.lean`).
-* **The specs** of `Model()` (porcupine's `isModel swS`), `Codec()` and `Gen`. kit.go's `Equal` is
+* **The specs** of `Model()` (porcupine's `isModel swS`), `Codec()` and `gens(nc)`. kit.go's `Equal` is
   always `false`: a model value does not determine its set (`ModelSet.equal_unsound`).
 -/
 module
@@ -202,11 +202,13 @@ abbrev Codec.spec : Prop :=
   {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
       codecOk (swR sys E) cd }}
 
-/-- `Gen`: a client's input, one of the store's. -/
-abbrev Gen.spec : Prop :=
-  ⊢ EtcdGrove.lintest.genSpec (GF := GF)
-      (functions github_com.imdea_software.swiftpaxos.examples.swiftnet.Gen [])
-      (fun x => iprop(∃ i : KIn, ⌜x = inV i⌝))
+/-- `gens(nc)`: a generator of inputs of the store (any `nc` that `make` takes). -/
+abbrev gens.spec : Prop :=
+  ∀ nc : w64, 0 ≤ sint.Z nc →
+  {{ isPkgInit (PROP := IProp GF) kpkg }}
+    (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.gens)) (Val #nc))
+  {{ (g : GoFunc), RET #g;
+      EtcdGrove.lintest.genSpec (GF := GF) g (fun x => iprop(∃ i : KIn, ⌜x = inV i⌝)) }}
 
 end specs
 

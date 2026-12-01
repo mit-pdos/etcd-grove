@@ -456,7 +456,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.imdea_software.swif
   have h83 : GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h20, h21, h4, h49, h63, h66, h78, h17, h50, h68, h48, h61, h16, h29, h79, h69, h71, h64, h65, h82, True.intro⟩
+    exact ⟨h20, h21, h4, h49, h63, h66, h78, h17, h50, h68, h48, h61, h16, h12, h29, h79, h69, h71, h64, h65, h82, True.intro⟩
   exact h83
 
 end table

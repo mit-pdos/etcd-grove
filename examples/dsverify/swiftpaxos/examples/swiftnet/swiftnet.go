@@ -34,8 +34,9 @@
 // returned, asks a replica to become the leader, as SwiftPaxos's master does when it suspects the
 // leader (the replica's BeTheLeader over net/rpc).
 //
-// The workload. Each client's operations are drawn at random (Gen): a put (one in two) of a value
-// "v0".."v999" or a get, at one of NKeys keys. A put is BufferClient.Write, a get
+// The workload. Each client's operations are drawn at random (Gen, gens): a put (one in two) or a
+// get, at one of NKeys keys; client c's j-th operation, if a put, puts "v<c>-<j>", so that no two
+// puts put the same value. A put is BufferClient.Write, a get
 // BufferClient.Read; both wait for the SwiftPaxos client's reply. An operation whose client
 // cannot connect, past MaxOps operations, or with a value of MaxVal bytes or more, has an unknown
 // outcome (Out{Unknown: true}): a put of unknown outcome may have taken effect, may take effect
@@ -47,8 +48,8 @@
 // get returns its key's value at its point ("" if it has none), and every put of unknown outcome
 // takes effect once, at some point after its call, or never. So a get that returns a value no put
 // of its key wrote, or a value overwritten before the get was called (a stale read), is rejected,
-// unless some such order explains it (values need not be distinct: porcupine searches every
-// order). A get of unknown outcome constrains nothing.
+// unless some such order explains it (porcupine searches every order; the puts' values are
+// distinct, so a get's value names the one put it can come from). A get of unknown outcome constrains nothing.
 //
 // Faults (lost, late, cut connections, refused dials) come from the network; nothing here makes
 // any. Time is not modeled in the theorem: the timeouts, sleeps and waits only shape the runs of
@@ -69,6 +70,7 @@ import (
 	"net/http"
 	"net/rpc"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/anishathalye/porcupine"
@@ -436,15 +438,31 @@ func digits(n uint64) string {
 	return digits(n/10) + digits(n%10)
 }
 
-// Gen is a client's input, at random: a put (one in two) or a get of one of the NKeys keys, a
-// put's value one of "v0".."v999" (never empty).
-func Gen(c int) any {
+// Gen is client c's j-th input, at random (in the theorem, any choice): a put (one in two) or a
+// get of one of the NKeys keys; a put's value is "v<c>-<j>" (c and j in decimal), so that no two
+// operations put the same value, and never empty.
+func Gen(c uint64, j uint64) In {
 	n := primitive.RandomUint64()
 	k := n % NKeys
 	if (n/NKeys)%2 == 0 {
-		return In{Put: true, K: k, V: "v" + digits((n/(2*NKeys))%1000)}
+		return In{Put: true, K: k, V: "v" + digits(c) + "-" + digits(j)}
 	}
 	return In{Put: false, K: k, V: ""}
+}
+
+// gens is remote's generator over Gen for nc clients: client c's next input (remote's generator is
+// given the client only; each client's count of the inputs it was given is its own atomic
+// counter). A client index outside the deployment's (which remote.Check never passes) gets its
+// first input.
+func gens(nc uint64) func(int) any {
+	next := make([]uint64, nc)
+	return func(c int) any {
+		if c < 0 || uint64(c) >= nc {
+			return Gen(uint64(c), 0)
+		}
+		j := atomic.AddUint64(&next[c], 1) - 1
+		return Gen(uint64(c), j)
+	}
 }
 
 // State is the model's state: per key k, its value Cur[k] ("": none) and the puts of unknown
@@ -614,7 +632,8 @@ func Orch(d Deployment) {
 	conf := choose(uint64(len(d.Replicas)))
 	configure(d, conf, plan(conf, uint64(len(d.Clients))))
 	time.Sleep(time.Duration(StartMs) * time.Millisecond)
-	remote.Check(Model(), serveAddrs(d), Codec(), Gen, 1+rand.Intn(int(K)), callTime())
+	remote.Check(Model(), serveAddrs(d), Codec(), gens(uint64(len(d.Clients))), 1+rand.Intn(int(K)),
+		callTime())
 }
 
 // Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at

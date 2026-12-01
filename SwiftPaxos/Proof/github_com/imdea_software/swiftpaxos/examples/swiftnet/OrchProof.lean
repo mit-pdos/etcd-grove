@@ -78,7 +78,7 @@ theorem examples.swiftnet.Orch.wp_proof
     (wp_serveAddrs : orch.serveAddrs.spec (hG := hG))
     (wp_Model : Model.spec (GF := netDistGF) (hG := hG))
     (wp_Codec : Codec.spec (GF := netDistGF) (hG := hG))
-    (wp_Gen : Gen.spec (GF := netDistGF) (hG := hG))
+    (wp_gens : gens.spec (GF := netDistGF) (hG := hG))
     (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := netDistGF)
       (hG := hG) (St := St) (I := KIn) (O := BStr)) :
     examples.swiftnet.Orch.spec (hG := hG) := by
@@ -128,6 +128,7 @@ theorem examples.swiftnet.Orch.wp_proof
   imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
   imodintro
   wp_apply (wp_Codec (sysK γk) swEop) as %cd #Hcd
+  wp_apply wp_gens v.Clients'.len hlc0 as %g #Hg
   ihave #Hrand : isPkgInit (PROP := IProp netDistGF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 8) (by decide)
@@ -147,16 +148,15 @@ theorem examples.swiftnet.Orch.wp_proof
     have h8 : (nClients : Int) ≤ 8 := by have := hnc.2; omega
     have := Int.mul_le_mul h8 hx1 hx0 (by omega)
     omega
-  wp_apply wp_Check (swRK γk) swS γp m addrs clientAddrs cd _ (W64 1 + x) d pendN_sw lintestN_sw
+  wp_apply wp_Check (swRK γk) swS γp m addrs clientAddrs cd g (W64 1 + x) d pendN_sw lintestN_sw
     (swS_pendDec _ _) (swR_encOut_inj _ _) (fun st => sysK_timeless γk st) hrb
     (by rw [hlen']; have := hnc.2; omega) hx0 hprod 24
     (by simp only [readTries]; word)
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := netDistGF)
-        (functions github_com.imdea_software.swiftpaxos.examples.swiftnet.Gen [])
-        (fun x => iprop(∃ i, ⌜x = (swRK (G := hG.goose_globalGS) γk).iv i⌝)) from wp_Gen)
+    simp only [swRK, swR]
+    iexact Hg
   iapply HΦ
   itrivial
 

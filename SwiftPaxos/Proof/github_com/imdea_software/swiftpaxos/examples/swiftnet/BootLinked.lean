@@ -5,7 +5,7 @@ initializer order). A linking module: it composes the initializers' proofs.
 
 Every machine runs `swiftnet`'s initializer (the statement's `machines`), whose imports run, in order,
 remote, `dlog`, `config`, then **`client`** (whose closure runs net/rpc's: the first run of net/rpc and
-net/http on the machine), `primitive`, porcupine, `time`, `sync`, net/http, `net`, `math/rand`, `log`,
+net/http on the machine), `primitive`, porcupine, `time`, `sync/atomic`, `sync`, net/http, `net`, `math/rand`, `log`,
 `io`, then **`swift`** (whose closure runs **concurrent-map**'s first, and `client`'s again), `master`,
 net/rpc, `defs`, `errors`, `strings`, `fmt`. The packages whose first run hands the machine owned
 resources are initialized here for the first time, from a table (`gOff S G`, `BootTable.lean`) in
@@ -420,6 +420,8 @@ theorem boot_swiftnet :
   wp_apply github_com.anishathalye.porcupine.wp_initialize' _ (wfO_github_com_anishathalye_porcupine hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_anishathalye_porcupine⟩
   try wp_auto
   wp_apply time.wp_initialize' _ (wfO_time hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_time⟩
+  try wp_auto
+  wp_apply sync.atomic.wp_initialize' _ (wfO_sync_atomic hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_sync_atomic⟩
   try wp_auto
   wp_apply sync.wp_initialize' _ (wfO_sync hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_sync⟩
   try wp_auto
