@@ -1588,6 +1588,10 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   `respLaw` between the two is not refutable by any client resource (§8 "Helper fw"). Proposed: raft lends its `pw` half to
   the image law at a write's step (`imgPre`/`imgPost`, R9 class, ~0.1-0.15k), the flight state in `lkC`; (A), (P) and the
   deposit then unneeded (**lead's decision**).
+- (helper fz, 2026-11-30) R9's lend built: raft lends `rc.dur.pw` whole at all eight `.w` image steps (`LastVoteCand`,
+  `NewRaft`'s pre write included). Residual: a `respLaw` and its wand both between a writer's flush and its image step leave
+  nothing the step sees (the reply then reported stale); proposed: the window's `pw` half deposited at the flush and given
+  back to raft through `imgPost`, raft lending its own half at the step (**lead's decision**; §8 "Helper fz").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3028,3 +3032,42 @@ without a `pw` at `some` (`LastVoteCand`, `NewRaft`'s `pre`) as fmc's design.
 
 **Left**: the decision above; then the flight state in `lkC` (step 2 in that form), `respLaw` over it, the flush's look,
 step 7 (`rx` over `accOk_recv*`/`accOk_reply*`), `aeFol`/`appFol`.
+
+### Helper fz (2026-11-30): `rx` continued: raft lends its pending-write record to the image law (built); a residual gap, the answer sent inside a write
+
+Branch `hraft-antithesis-h2b-fz/2026-11-30` (from the lead's `be5f73239b`; plan `/shared/tmp/i68h2/fz/PROGRESS.md`, the raft
+change as Today/With/Why/Risk `/shared/tmp/i68h2/fz/PACKET.md`). No axiom, premise, `sorry` or `TopLevel*` text change; kits
+mechanical.
+
+**Built: hook R9 extended, raft lends `pw` to the image law** (fw's proposal, the lead's decision). `imgLaw` quantifies the
+lent record (`∀ E e g v`); `imgPre … g v (.w op) = hk.img.ar i op ∗ hk.net.tie i g ∗ ghostVar g 1 v`, `imgPost … g v (.w op)
+= hk.img.cl i op ∗ ghostVar g 1 v`. Raft lends `rc.dur.pw` **whole**, not ½ at `some p`: at all eight `.w` sites it holds
+the record whole (it updates it to `none` at the AU's opening, before the step), and two windows have no `some p` half
+(`LastVoteCand`, `NewRaft`'s pre write); whole lending makes the eight uniform and both of those covered (fmc's
+separate design for them is not needed): `set_voteCand_win` takes and returns `pw 1 none` (`persistVote` passes its own),
+`bootRewrite_S` takes `□ tie` and `pw 1 none` (`NewRaft` passes its own). `Pend`/`TermPend`/`DiscPend` moved, unchanged,
+from `core/Defs.lean` to `iface/Img.lean`. `imgLaw_inv` and `ant_imgLaw` pass the record back. A client holding a half of
+`pw` (an answer parked by `respLaw`) now refutes any write's image step (½ + 1 > 1).
+
+**Found: the lend closes "parked at the step", not "answered and sent inside a write"** (checked against `respLaw`'s wand,
+`flushArg`, `Proto/Laws.lean`'s `accOk_reply*`, the traced writes' order). `respLaw` parks `pw½ none` and its wand (raft's,
+after the send, with `spscProducer γc [r]`) takes it back. Between a writer's flush (`beforeWrite`) and its image step the
+client holds no piece of `pw` (the window goes writer → inner store → raft at the AU's opening; with (A)+deposit, the
+client's custody ends at the AU's opening): a `respLaw` and its wand both there (vacuous in Go: the main goroutine is in
+the store call; in the logic only raft's own resources exclude it) leave no trace the image step can see, and the reply
+then reported after the write is stale (`accOk_replyPrevote` needs `v.cur.term ≤ T ∧ upToDate li lt v.cur.log` at the
+report, `accOk_replyAppendOk` the view's term; both move with a write). So the flight state in `lkC` with the image step's
+refutation (steps 1-4 as briefed) is not sound by itself; it needs the client to hold a piece of `pw` continuously from
+the flush to the image step. Not built (no Lean beyond the hook).
+
+**Proposed (raft-side, R9 class; the lead's call): the window's `pw` half comes back to raft through the image law.**
+The writer deposits its window's `pw½ (some p)` in `lkC` at the flush (`flushArg`'s idle/fl branches; the answered phase is
+refuted there, the sent phase reported); the inner store and raft's AU opening get the window without that half (`logWin`/
+`stWin`'s `winRes` split: the `pw` half out of the family the store carries, (A)'s `commitLaw` the identity on the rest);
+raft keeps its own `pw½ (some p)` (not updated at the AU's opening) and lends it at the step (`imgPre (.w op)`, ½), and
+`imgPost` returns `pw 1 (some p)` (the deposit with it); raft then updates to `none`. The client holds `pw½ (some p)` from the
+flush to the step, so any `respLaw` there is refuted at once (½ none + ½ some p). Raft side ~0.2-0.3k (the eight AU
+proofs: recombine after the step; `winRes_back` without the `pw` half), client: `flushArg` deposit (the four wrappers), the
+flight state in `lkC` (step 2), then step 7.
+
+**Left**: the decision above; steps 1-7 of the brief; `aeFol`/`appFol`.

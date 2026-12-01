@@ -291,39 +291,6 @@ instance ownValue_discard_persistent (u : Loc) (x : GoInterface) :
 
 /-! ## Cells (atomics with invariants) -/
 
-/-- (hraft_robust L0, R1 §2.3) A term step made durable (`SetUint64(CurrentTerm)` synced) but not yet
-taken (the `currentTerm` atomic's store, where `setTerm_upd`/`electTerm_upd` fire): adopt `t`, or
-start an election (`electSelf`, the term `s.term + 1`). -/
-inductive TermPend where
-  | set (t : Nat)
-  | elect
-  deriving DecidableEq
-
-instance termPend_countable : Pos.Countable TermPend :=
-  Pos.Countable.ofInjective
-    (fun p => match p with | .set t => Pos.Countable.encode (some t) | .elect => Pos.Countable.encode (none : Option Nat))
-    (by
-      intro a b h
-      cases a <;> cases b <;> simp only at h <;> first | rfl | (have h := Pos.encode_inj h; simp_all))
-
-/-- (hraft_robust L0, R1 §6.2, fix 2) An install's discard pending: the snapshot `(x, st)` from the
-leader `ℓ` is durable (its sink closed), the log not yet discarded (`installDiscard_upd`). -/
-structure DiscPend where
-  x : Nat
-  st : Nat
-  ℓ : SID
-  deriving DecidableEq
-
-instance discPend_countable : Pos.Countable DiscPend :=
-  Pos.Countable.ofInjective (fun d => Pos.Countable.encode (d.x, d.st, d.ℓ))
-    (by
-      intro a b h
-      have h := Pos.encode_inj h
-      cases a; cases b
-      simp only [Prod.mk.injEq] at h
-      obtain ⟨h1, h2, h3⟩ := h
-      subst h1; subst h2; subst h3; rfl)
-
 /-- (hraft_robust L0) **The main goroutine's view of its protocol state** `s` (½; `durBody` holds the
 other half, at the crash state's `X.s`). Replaces `srvOwn` in `mainOwnAt`: `srvOwn` itself lives in
 `srvDurInv`, which survives a crash. -/
@@ -1444,45 +1411,6 @@ instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i
   unfold srvDurInv; infer_instance
 
 /-! ### Window resources (R1 §3) -/
-
-/-- (hraft_robust L0, R1 §2.2) **A durable step pending at a store write's commit point**: the model
-step that the write's atomic update fires, recorded in the window resource the write lends to the
-store (`winRes`), so that a crash that keeps the write's new contents can fire it (`pend_fire`).
-* `app es`: the leader's appends (`leaderAppendCmd_upd`: no-ops, barriers, commands), `StoreLogs`;
-* `cfg e k p`: a configuration entry (`leaderAppendCfg_upd`), `StoreLogs`;
-* `trunc prev pt ents lci j snd`: the follower's truncation (`truncate_upd`), `DeleteRange`;
-* `fstore prev pt ents lci j lc snd`: the follower's append (`followerStore_upd`), then, if `lc = some v`,
-  the commit learnt with it (`learnCommitFollower` of `min lci v`, the written commit index),
-  `StoreLogs`;
-* `discard d`: an install's discard (`installDiscard_upd`), `DeleteRange`;
-* `vote c li lt`: the vote (`grantVote_upd`), the second vote write (`SetUint64(LastVoteTerm)`);
-* `term tp`: a term step made durable (`SetUint64(CurrentTerm)`): recorded as `durBody`'s `tp`. -/
-inductive Pend where
-  | app (es : RLog)
-  | cfg (e : Entry) (k p : Nat)
-  | trunc (prev pt : Nat) (ents : RLog) (lci j : Nat) (snd : SID)
-  | fstore (prev pt : Nat) (ents : RLog) (lci j : Nat) (lc : Option Nat) (snd : SID)
-  | discard (d : DiscPend)
-  | vote (c : SID) (li lt : Nat)
-  | term (tp : TermPend)
-
-/-- (hraft_robust, R2 req. 2) `Pend` is countable (the main goroutine's pending-write record `pw`). -/
-def Pend.code : Pend → Nat × Pos
-  | .app es => (0, Pos.Countable.encode es)
-  | .cfg e k p => (1, Pos.Countable.encode (e, k, p))
-  | .trunc prev pt ents lci j snd => (2, Pos.Countable.encode (prev, pt, ents, lci, j, snd))
-  | .fstore prev pt ents lci j lc snd => (3, Pos.Countable.encode (prev, pt, ents, lci, j, lc, snd))
-  | .discard d => (4, Pos.Countable.encode d)
-  | .vote c li lt => (5, Pos.Countable.encode (c, li, lt))
-  | .term tp => (6, Pos.Countable.encode tp)
-
-instance pend_countable : Pos.Countable Pend :=
-  Pos.Countable.ofInjective (fun p => Pos.Countable.encode p.code)
-    (by
-      intro a b h
-      have h := Pos.encode_inj h
-      cases a <;> cases b <;> (try simp only [Pend.code, Prod.mk.injEq] at h) <;> (try omega) <;>
-        (obtain ⟨-, h⟩ := h; have h := Pos.encode_inj h; simp_all))
 
 /-! ### The client's response law (#68 H2b, R5) -/
 

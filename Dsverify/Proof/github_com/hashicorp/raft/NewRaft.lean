@@ -451,7 +451,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   iframe Hboot Hsv
   isplitl [HstV]
   · unfold stVS; iexact HstV
-  iintro Hboot Hsv HstV
+  isplitl [Hpw]
+  · iexact Hpw
+  iintro Hboot Hsv HstV Hpw
   wp_auto
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setCurrentTerm")]
   wp_call

@@ -403,7 +403,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   iintro ⟨#Hinv, #Hg⟩
   unfold imgLaw
   rw [hN]
-  iintro !> %E %e %hE Hpre
+  iintro !> %E %e %gp %pv %hE Hpre
   obtain ⟨hNE, hGE⟩ := hE
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
   rcases e with op | ⟨op, lat⟩ | lat | _
@@ -490,7 +490,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     simp only [imgPre, imgPost]
     rw [har, hcl]
     unfold antAr
-    icases Hpre with ⟨%w, %r, %v, %hop, Ha⟩
+    icases Hpre with ⟨⟨%w, %r, %v, %hop, Ha⟩, -, Hpw⟩
     subst hop
     unfold antInv
     imod inv_acc_timeless hNE $$ Hinv with ⟨HX, Hclose⟩
@@ -601,6 +601,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
         exact imgD_step (hM j hj).2 hst
       · simp only [M', upd_ne M i j m' hji, upd_ne (durs X.V) i j _ hji]; exact (hM j hj).2
     imodintro
+    iframe Hpw
     unfold antCl armH
     iexists w, r, v
     iframe Ha

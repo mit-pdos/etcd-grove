@@ -132,18 +132,27 @@ theorem srvDurInv_tie : srvDurInv γ rc i ⊢ □ rc.hk.net.tie i rc.dur.pw := b
   iintro ⟨-, -, -, #H⟩
   iexact H
 
-theorem img_open' {E : CoPset} (e : ImgEv) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
-    imgLaw γ rc.hk rc.ownSS i ∗ imgPre rc.hk rc.ownSS i e ⊢ |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
-      (∀ m', ⌜ImgStep e mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗ imgPost rc.hk rc.ownSS i e) := by
+theorem img_open' {E : CoPset} (e : ImgEv) (g : GName) (v : Option Pend)
+    (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
+    imgLaw γ rc.hk rc.ownSS i ∗ imgPre rc.hk rc.ownSS i g v e ⊢ |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
+      (∀ m', ⌜ImgStep e mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗ imgPost rc.hk rc.ownSS i g v e) := by
   unfold imgLaw
   iintro ⟨#HL, Har⟩
-  iapply HL $$ %E %e %hm Har
+  iapply HL $$ %E %e %g %v %hm Har
 
-/-- **Opening the client's image law at a store write's commit** (`ImgEv.w`). -/
-theorem img_open {E : CoPset} (op : WOp) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
-    imgLaw γ rc.hk rc.ownSS i ∗ rc.hk.img.ar i op ⊢ |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
-      (∀ m', ⌜ImgStep (.w op) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗ rc.hk.img.cl i op) :=
-  img_open' γ rc i (.w op) hm
+/-- **Opening the client's image law at a store write's commit** (`ImgEv.w`), (#68 H2b, helper fz) lending
+it the pending-write record, whole. -/
+theorem img_open {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
+    imgLaw γ rc.hk rc.ownSS i ∗ rc.hk.img.ar i op ∗ □ rc.hk.net.tie i rc.dur.pw ∗ ghostVar rc.dur.pw 1 v ⊢
+      |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
+      (∀ m', ⌜ImgStep (.w op) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗
+        rc.hk.img.cl i op ∗ ghostVar rc.dur.pw 1 v) := by
+  show _ ⊢ |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
+      (∀ m', ⌜ImgStep (.w op) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗
+        imgPost rc.hk rc.ownSS i rc.dur.pw v (.w op))
+  iintro ⟨#HL, Har, #Ht, Hpw⟩
+  iapply (img_open' γ rc i (.w op) rc.dur.pw v hm)
+  iframe #; simp only [imgPre]; iframe; iexact Ht
 
 /-- **Opening the client's image law at a write under a snapshot** (`ImgEv.wsnap`). -/
 theorem img_open_snap {E : CoPset} (op : WOp) (lat : SnapLatest) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
@@ -151,20 +160,20 @@ theorem img_open_snap {E : CoPset} (op : WOp) (lat : SnapLatest) (hm : ↑rc.hk.
       |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
       (∀ m', ⌜ImgStep (.wsnap op lat) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗
         iprop(rc.hk.img.cl i op ∗ ▷ rc.ownSS lat)) :=
-  img_open' γ rc i (.wsnap op lat) hm
+  img_open' γ rc i (.wsnap op lat) rc.dur.pw none hm
 
 /-- **Opening the client's image law at a step under a snapshot with no write** (`ImgEv.snap`). -/
 theorem img_open_snap0 {E : CoPset} (lat : SnapLatest) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
     imgLaw γ rc.hk rc.ownSS i ∗ iprop(▷ rc.ownSS lat ∗ ⌜lat ≠ none⌝) ⊢
       |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
       (∀ m', ⌜ImgStep (.snap lat) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗ ▷ rc.ownSS lat) :=
-  img_open' γ rc i (.snap lat) hm
+  img_open' γ rc i (.snap lat) rc.dur.pw none hm
 
 /-- **Opening the client's image law at an election** (`ImgEv.lead`). -/
 theorem img_open_lead {E : CoPset} (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
     imgLaw γ rc.hk rc.ownSS i ⊢ |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
       (∀ m', ⌜ImgStep .lead mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗ True) :=
-  (sep_emp.2.trans (sep_mono_right true_intro)).trans (img_open' γ rc i .lead hm)
+  (sep_emp.2.trans (sep_mono_right true_intro)).trans (img_open' γ rc i .lead rc.dur.pw none hm)
 
 /-- A leader's append (`StoreLogs` at the log's end, in its term) is the image's step. -/
 theorem imgStep_app (m : Img) (T : Nat) (es : RLog) (L : RLog) (hl : m.log = L) (hub : m.ub = T) :
@@ -2047,7 +2056,8 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
   iunfold pendHyps at Hh
   icases Hh with ⟨#Hl, Hr, Hops⟩
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.store (s'.log.length + 1) es) (img_masks rc.hk.img)) $$ [HL Har] with ⟨%mc, Hqc, Hicl⟩
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.store (s'.log.length + 1) es) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw] with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgQ_peek γ _ (img_masks rc.hk.img).2 i s' m) $$ [HI Ho Hq] with ⟨Ho, Hq, %hpk⟩
   · iframe #; try iframe
@@ -2056,7 +2066,7 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
   · iframe #; try iframe
   have hst : ImgStep (.w (.store (s'.log.length + 1) es)) mc (m.app s'.term es) := by
     rw [hmc]; exact imgStep_app m s'.term es s'.log hpk.1 hub
-  imod Hicl $$ %(m.app s'.term es) %hst Hqc with Hcl
+  imod Hicl $$ %(m.app s'.term es) %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i X.D $$ [Hq]
   · iunfold imgDur; iexists (m.app s'.term es); iframe; ipureintro; exact hm
   unfold srvV
@@ -2142,7 +2152,8 @@ theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : S
   iunfold pendHyps at Hh
   icases Hh with ⟨#Hl, Hcf, #Hci, Hr⟩
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.store (s'.log.length + 1) [e]) (img_masks rc.hk.img)) $$ [HL Har] with ⟨%mc, Hqc, Hicl⟩
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.store (s'.log.length + 1) [e]) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw] with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgQ_peek γ _ (img_masks rc.hk.img).2 i s' m) $$ [HI Ho Hq] with ⟨Ho, Hq, %hpk⟩
   · iframe #; try iframe
@@ -2151,7 +2162,7 @@ theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : S
   · iframe #; try iframe
   have hst : ImgStep (.w (.store (s'.log.length + 1) [e])) mc (m.app s'.term [e]) := by
     rw [hmc]; exact imgStep_app m s'.term [e] s'.log hpk.1 hub
-  imod Hicl $$ %(m.app s'.term [e]) %hst Hqc with Hcl
+  imod Hicl $$ %(m.app s'.term [e]) %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i X.D $$ [Hq]
   · iunfold imgDur; iexists (m.app s'.term [e]); iframe; ipureintro; exact hm
   unfold srvV
@@ -2266,7 +2277,8 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
     · exact h
     · omega
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.store (prev + k + 1) (ents.drop k)) (img_masks rc.hk.img)) $$ [HL Har] with ⟨%mc, Hqc, Hicl⟩
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.store (prev + k + 1) (ents.drop k)) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw] with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgQ_peek γ _ (img_masks rc.hk.img).2 i s' m) $$ [HI Ho Hq] with ⟨Ho, Hq, %hpk⟩
   · iframe #; try iframe
@@ -2275,7 +2287,7 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
   · iframe #; try iframe
   have hst : ImgStep (.w (.store (prev + k + 1) (ents.drop k))) mc { m with log := s'.log ++ ents.drop j } := by
     subst hk; rw [hmc]; exact imgStep_fstore m s'.log (ents.drop k) (prev + k) hpk.1 hcase1.2
-  imod Hicl $$ %_ %hst Hqc with Hcl
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i X.D $$ [Hq]
   · iunfold imgDur; iexists { m with log := s'.log ++ ents.drop j }; iframe; ipureintro; exact hm
   rcases lc with _ | v
@@ -2416,7 +2428,8 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   iunfold pendHyps at Hh
   icases Hh with #Hae
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.del (prev + 1 + j) s'.log.length) (img_masks rc.hk.img)) $$ [HL Har] with ⟨%mc, Hqc, Hicl⟩
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.del (prev + 1 + j) s'.log.length) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw] with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgQ_peek γ _ (img_masks rc.hk.img).2 i s' m) $$ [HI Ho Hq] with ⟨Ho, Hq, %hpk⟩
   · iframe #; try iframe
@@ -2425,7 +2438,7 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   · iframe #; try iframe
   have hst : ImgStep (.w (.del (prev + 1 + j) s'.log.length)) mc { m with log := s'.log.take (prev + j) } := by
     rw [hmc, show prev + 1 + j = prev + j + 1 by omega]; exact imgStep_trunc m s'.log (prev + j) _ hpk.1
-  imod Hicl $$ %_ %hst Hqc with Hcl
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i X.D $$ [Hq]
   · iunfold imgDur; iexists { m with log := s'.log.take (prev + j) }; iframe; ipureintro; exact hm
   unfold srvV
@@ -2674,7 +2687,8 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   iunfold imgDur at Him
   icases Him with ⟨%m, Hq, %hm⟩
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv))) (img_masks rc.hk.img)) $$ [HL Har]
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv))) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   have hu : s'.term ≤ uint.nat (W64 tv) := by
@@ -2685,7 +2699,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   have hst : ImgStep (.w (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))) mc
       { m with ub := uint.nat (W64 tv), sc := m.sc } := by
     rw [hmc]; exact imgStep_term m _
-  imod Hicl $$ %_ %hst Hqc with Hcl
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i { X.D with ints := X.D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } $$ [Hq]
   · iunfold imgDur; iexists { m with ub := uint.nat (W64 tv), sc := m.sc }; iframe; ipureintro
     refine ⟨?_, hm.2⟩
@@ -2734,8 +2748,8 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
 theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : List w8) (li lt : Nat)
     (hv : s.vterm < s.term) (hu : upToDate li lt s.log) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ srvV rc s -∗ stVS rc D g -∗ candIs γ c s.term li lt -∗
-      pendAnn rc.hk i s (.vote c li lt) -∗ ghostVar rc.dur.role (1 : Qp).half st -∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g
+      pendAnn rc.hk i s (.vote c li lt) -∗ ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g
         ={⊤ \ ↑storeN}=∗ Ψ) -∗
       stWin γ rc i (.set (go!"LastVoteCand" : List w8) c) ∗
       (stWinB γ rc i (.set (go!"LastVoteCand" : List w8) c) -∗
@@ -2743,7 +2757,7 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
           (rc.ownS { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c } ∗
             rc.hk.img.ar i (.set (go!"LastVoteCand" : List w8) c)
             ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.set (go!"LastVoteCand" : List w8) c) ∗ Ψ)) := by
-  iintro #HI #Hd Hv Hst Hcand Ha Hro Hk
+  iintro #HI #Hd Hv Hst Hcand Ha Hro Hpw Hk
   unfold srvV
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hv
   ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hro
@@ -2780,11 +2794,11 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
   ihave Hk := Hk $$ Hro
   iapply (stableWrite_auH γ rc i (fun D0 => { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c })
     (.set (go!"LastVoteCand" : List w8) c)
-    iprop(srvV rc s ∗ stVS rc D g ∗
-      (srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ)
-    $$ Hd [Hv Hst Hk]
+    iprop(srvV rc s ∗ stVS rc D g ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ)
+    $$ Hd [Hv Hst Hpw Hk]
   · iframe
-  iintro %X Hc ⟨Hv, Hst, Hk⟩ Har
+  iintro %X Hc ⟨Hv, Hst, Hpw, Hk⟩ Har
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s $$ [Hc Hv]
   · iframe
   ihave ⟨Hc, Hst, %Hag2⟩ := durCore_stVS_agree γ rc i X D g $$ [Hc Hst]
@@ -2798,7 +2812,8 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
   iunfold imgDur at Him
   icases Him with ⟨%m, Hq, %hm⟩
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.set (go!"LastVoteCand" : List w8) c) (img_masks rc.hk.img)) $$ [HL Har]
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.set (go!"LastVoteCand" : List w8) c) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   have hu : s.term ≤ m.ub := by rw [hm.1, termDurOk_none _ _ htd]; exact Nat.le_refl _
@@ -2807,7 +2822,7 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
   · iframe #; try iframe
   have hst : ImgStep (.w (.set (go!"LastVoteCand" : List w8) c)) mc { m with ub := m.ub, sc := c } := by
     rw [hmc]; exact imgStep_cand m _
-  imod Hicl $$ %_ %hst Hqc with Hcl
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) c } $$ [Hq]
   · iunfold imgDur; iexists { m with ub := m.ub, sc := c }; iframe; ipureintro
     refine ⟨hm.1, ?_⟩
@@ -2836,7 +2851,7 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
   isplitl [Hcl]; · iexact Hcl
   rw [hD, hstg]
   dsimp only
-  ihave HΨ := Hk $$ Hv Hst
+  ihave HΨ := Hk $$ Hpw Hv Hst
   iexact HΨ
 
 /-- (R2) **`SetUint64(LastVoteTerm, s.term)`'s commit** (`persistVote`'s second write): the vote
@@ -2903,7 +2918,8 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
   · iframe #; try iframe
   have hT : uint.nat (W64 s'.term) = s'.term := by have := hf.2.2.2.2.2.1; word
   ihave #HL := srvDurInv_img γ rc i $$ Hd
-  imod (img_open γ rc i (.setU (go!"LastVoteTerm" : List w8) (uint.nat (W64 s'.term))) (img_masks rc.hk.img)) $$ [HL Har]
+  ihave #Ht := srvDurInv_tie γ rc i $$ Hd
+  imod (img_open γ rc i (.setU (go!"LastVoteTerm" : List w8) (uint.nat (W64 s'.term))) none (img_masks rc.hk.img)) $$ [HL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.grantVote_upd γ _ (img_masks rc.hk.img).2 i c s' li lt hpre.1 hpre.2 m mc) $$ [HI Ho Hcand Hq Hqc]
@@ -2913,7 +2929,7 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
     rw [hm.2]; unfold candD; rw [hD, hc]; rfl
   have hst : ImgStep (.w (.setU (go!"LastVoteTerm" : List w8) (uint.nat (W64 s'.term)))) mc (m.vote s'.term c) := by
     rw [hmc, hT]; exact imgStep_vote m s'.term c hsc
-  imod Hicl $$ %_ %hst Hqc with Hcl
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcl, Hpw⟩
   ihave Him : imgDur γ i { X.D with ints := X.D.ints.insert (go!"LastVoteTerm" : List w8) (W64 s'.term) } $$ [Hq]
   · iunfold imgDur; iexists m.vote s'.term c; iframe; ipureintro
     refine ⟨?_, hm.2⟩
