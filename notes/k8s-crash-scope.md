@@ -327,3 +327,121 @@ cost no calendar time, and the crash statement is reviewed once instead of twice
 decides tomorrow, **etcd-wide**, the axioms: the five `EtcdEnv` fields, `EtcdVerifyOff`, `GodebugFips140Off`, and
 `bootFacts_of_wf` (axiom, or proved). If he would rather decide those with etcd-dist's conversion, take the old form
 now: the draft as it stands, converted together with etcd-dist later.
+
+## KC-4: the statement for review
+
+KC-4, 2026-12-01, per Upamanyu's rulings on #50 (coordinator-E's posts of 23:21Z and 23:23Z). Merged lean
+`dc0999fbb2` first. The statement is written and elaborates; it is posted for review before any proof.
+
+**The statement** (`Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness.lean`, after
+`k8s_robust_nocrash.spec`, which is untouched):
+
+```lean
+def members (d : Deployment) (σs : Nat → state) : List (Expr × state) :=
+  (List.range d.cluster.members.length).map (fun i => (serverProg d i, σs i))
+
+def others (d : Deployment) (σo σn : Nat → state) : List (Expr × state) :=
+  (List.range orchCount).map (fun j => (orchProg d j, σo j)) ++
+  (List.range d.nodeCount).map (fun n => (nodeProg d n, σn n))
+
+def k8s_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    [log.NewModel]
+    (d : Deployment) (σs σo σn : Nat → state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
+    (etcdVerifyEnv = "" ∨ etcdVerifyEnv = "off") →
+    (∀ (i : Nat) (m : etcd_dist.Member), d.cluster.members[i]? = some m →
+      (∃ j, (go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
+        ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none) ∧
+      (∃ j, (go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
+        ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none)) →
+    Robust (members d σs) (others d σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+```
+
+**The header** (the section text above it in the file): for every deployment `d` (checked by every program:
+`dist.WellFormed`, the members `deployment.WellFormed`), with the members on machines that crash and restart
+(each restart runs `serverProg` again on the files `etcdFsSem`'s crash relation keeps: a power loss, or a kill
+then a sync) and the orchestrators and client machines never crashing, in every execution with crashes of
+fewer than `etcdSteps` steps along which every machine keeps fewer than `etcdThreads` live threads, no thread
+of any machine is stuck or has an unrecovered panic -- provided the run's `fips140` setting is unset or `off`,
+the run's `ETCD_VERIFY` is unset or `off`, and each member's data directory `/tmp/etcd-grove-data/<name>.etcd`
+and WAL area `/tmp/etcd-grove-wal/<name>.etcd` are empty roots of its file system. What panics, the bounds and
+the trusted gaps are as for `k8s_safe_nocrash`; the crash adds assumptions of the semantics only (`etcdFsSem`'s
+crash relation; `idIssueCrash`: the wall clock does not step back across a restart). The words "premise" and
+"assumption" are not used for the three conditions.
+
+**Choices to review.**
+- *Start states as functions* (`σs σo σn : Nat → state`, vr's indexing), so no length premises; `ClientStart`
+  and `ServerStart`'s `FsInit` gone (`Robust`'s antecedent, `initLocal`).
+- *`ETCD_VERIFY`*: written "the same" as fips140, `= "" ∨ = "off"`. Narrower than `EtcdVerifyOff` (every value
+  whose lower-case form is not `all`/`assert`/`lock`); the wider plain form needs `strings.lowersTo` in the text.
+- *Empty directories*: both roots wholly empty (`treeDur.entry j b = none` for every `b`). Narrower than
+  `ServerStart`'s `etcdWalAreasInit` (the WAL area empty only at WAL names, `WalFs.AreaSlot`). Because of this
+  and the previous item, `k8s_robust_nocrash.spec` as it stands is not a corollary; `k8s_safe_nocrash_of_crash`
+  is removed until the no-crash statement is restated in the new form (approval needed).
+
+**Not done (context budget): the definition moves.** `Deployment`, `orchProg`/`nodeProg`/`serverProg`,
+`orchCount`, `nodeCount` are still in `Proof/.../k8s/dist/TopLevelDefs.lean`, and etcd-dist's `Deployment`,
+`Member`, `deploymentLit`, `serverProg`, `etcdThreads`/`etcdSteps` in `Proof/.../etcd/dist/TopLevelDefs.lean`.
+Plan (mechanical, ~0.5 session): (1) a new `Spec/.../etcd/dist/Deployment.lean` takes, verbatim, `Member`,
+`ServerCfg`, `Workload`, `Deployment`, the programs section (`deploymentLit` .. `machines`) and the two bounds;
+the Proof `TopLevelDefs` publicly imports it (etcd_robust's statement file unchanged, or one added import);
+(2) k8s's `TopLevelDefs` content moves verbatim into the k8s statement file above the statements, and its three
+importers (`DeploymentDefs`, `LocalDummy`, `Start`) import the statement file. The k8s statement file then still
+imports the Proof etcd `TopLevelDefs` only for the no-crash statement's `BootFacts`/`EtcdEnv`/`ServerStart`.
+
+**Go `WellFormed` additions needed** (post before adding):
+- *`BootFacts`*: none. `bootDataOk` needs each boot entry's data ≤ `2^27 − 64` (`bootCtxMax`); the context is
+  a member's JSON, bounded by the existing checks (`MaxNameLen = 200`, `MaxLen = 255` for the peer and token,
+  `MaxMembers = 1000`): even with every byte escaped (6×) it is a few KB. The proof needs a length bound on
+  `json.Marshal`'s model and on the ConfChange's encoding (`proto.Marshal`'s spec), not a new check.
+- *`apply.backendUnderQuota`*: **yes**. The backend grows with every write (no etcd compactor; bbolt does not
+  shrink), and `WellFormed` bounds only `Clients·Ops + Watchers·WOps < 2^48`. Needed: the k8s workloads' total
+  writes times the largest per-write backend growth below the quota (`storage.DefaultQuotaBytes`, 2 GiB,
+  `quota.go:30`), i.e. a bound on `Clients·Ops` (store) and `Rounds` (compactor) of order `2^31 / (object
+  size + key + revision + bbolt overhead)`; the exact constant needs the store's largest object encoding.
+- *`grpcRepliesFit`*: **probably yes**, the same bound: a k8s `List` returns every object of the store, so the
+  reply is bounded by the number of keys times their encoding, which must stay below `grpcReplyMax`; the bound
+  above (total data < 2 GiB) suffices if `grpcReplyMax ≥ 2^31`, else a tighter one.
+- *`authRecordsFit`*, *`leasePeersOk`*: none (`WellFormed` already refuses `Cfg.Auth` and k8s sends no auth
+  request; every peer address is a member's peer handler, `deployment.WellFormed`).
+
+**The `storage.diskOk` verdict: it cannot be written as a non-redundant plain condition, and it need not be.**
+`diskOk = dbOpensOk ∧ (∀ ss, snap.dirReadOk ss) ∧ (∀ src dst, backend.renameOk src dst) ∧ backend.dbCloseOk`.
+- What it is about is already excluded by the trusted semantics the statement has: the file extension at
+  `etcdFsSem` (`FsNoErrAll`) has no I/O error on any file operation, no `flock`/`mmap` error. `dbCloseOk` and
+  bbolt's `dbOpenOk` are already `True` (S3e: `Open_kv`/`Close_kv` proved over the model); `renameOk` is unused
+  (`os.Rename` proved from the model, S5).
+- The two left, `dbOpensOk` and `dirReadOk`, are opaque only because two functions are trust-boundary axioms:
+  `storage.OpenBackend` (`newBackend`'s goroutine untranslated) and `snap.Snapshotter.DBFilePath`
+  (`snap/db.go` untranslated). They are unindexed `Prop`s, not predicates of a state or a trace: the operations
+  they speak of are not steps of the execution `Robust` quantifies over (they happen inside the axioms), so no
+  condition over `Robust`'s vocabulary, the machines' initial states or the extensions can imply them in Lean.
+  A plain "no I/O error" condition in the statement would be redundant with the semantics and still not
+  discharge them.
+- What is needed: make them `True` as `dbCloseOk` was, by (a) proving `OpenBackend`/`newBackend` and
+  `DBFilePath` with their bodies over the file model (S3e's route; est. 1-2 sessions), or (b) revising the two
+  axioms to drop the opaque premise, justified by `FsNoErrAll` (an axiom change: axiom-skill review, ~0.5
+  session). Until then the ruling's fallback applies: a named axiom (`storage.diskOk`), to be said on #50 first.
+
+**The same structural point for the four workload fields.** `authRecordsFit`, `apply.backendUnderQuota`,
+`grpcRepliesFit`, `leasePeersOk` are also unindexed opaque `Prop`s (no deployment or run argument), each a
+premise of a trust-boundary axiom (`NewAuthStore`, `NewBackendQuota`, the gRPC server's, `leaseTimeToLive`). An
+opaque `Prop` cannot be proved, from `WellFormed` or anything; "proved from the k8s workload's bounds" first
+needs each re-expressed: indexed by what bounds it (the deployment's workload, or a ghost invariant of the run)
+in the axioms that take it, or turned into a definition. That is an axiom change per field (review each).
+
+**Internal obligations** (in `CrashDraft.lean`, untrusted; no axiom, no `sorry`: hypotheses of the skeleton):
+| Obligation | Where | Estimate |
+|---|---|---|
+| `ObBootFacts`: `WellFormed → ∃ boot, BootFacts d.cluster boot` (`BootGoD.of_wf` has the ids; missing: `BootLog`, `wire`, `data` with the JSON length bound) | for `K8sBootC`'s discharge | 1-2 sessions |
+| `ObEnv` `authRecordsFit` (no auth request) | after re-indexing | 0.5 incl. axiom change |
+| `ObEnv` `leasePeersOk` (peers are members' handlers) | after re-indexing | 0.5 incl. axiom change |
+| `ObEnv` `backendUnderQuota` (Go bound + a backend size invariant; bbolt's `Size()` must be modelled) | after re-indexing | 2-4 sessions, riskiest |
+| `ObEnv` `grpcRepliesFit` (reply ≤ store contents) | after re-indexing | 1-2 sessions |
+| `ObEnv` `diskOk` (verdict above) | OpenBackend/DBFilePath | 0.5-2 sessions |
+| `ObEnv` `noExpiry`, `peerRequests` (`etcdEnv_of`) | done | 0 |
+| `ObFsInit`: each machine's `FsInit` (the bridge's `Hfs`; `Robust`'s antecedent since D4a) | a bridge variant without `Hfs` | 0.25 |
+| `K8sBootC`/`K8sBootCBad` (now over `CrashConds`, `Nat → state`) | etcd_safe's crash cluster start | as KC-2 |

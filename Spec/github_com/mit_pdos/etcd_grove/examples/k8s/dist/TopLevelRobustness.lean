@@ -130,6 +130,61 @@ def k8s_robust_nocrash.spec : Prop :=
     (Hfips : crypto.fips140.GodebugFips140Off),
     Robust [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
 
+/-! ## `k8s_safe`: members crash (KC-4, 2026-12-01, for review; Upamanyu's rulings on #50)
+
+**For every deployment** `d` (Go's `dist.Deployment`, checked by every program: `dist.WellFormed`, the
+members `deployment.WellFormed`; no premise on it), with the etcd members on machines that **crash and
+restart** (each restart runs the member's program `serverProg` again on the files `etcdFsSem`'s crash
+relation keeps: a power loss, or a kill then a sync) and the two orchestrators and the client machines on
+machines that never crash, **in every execution** of Perennial's distributed semantics with crashes (any
+interleaving, every net fault, any crash of a member at any step) of fewer than `etcdSteps` (`2 ^ 48`) steps
+along which every machine keeps fewer than `etcdThreads` (`2 ^ 28`) live threads, **no thread of any machine
+is stuck or has an unrecovered panic** -- provided the run's settings and the members' disks start as
+follows:
+- the run's `fips140` GODEBUG setting is unset or `off` (`crypto/sha1`, with which the deployment checks
+  compute the member ids, panics in `fips140=only`);
+- the run's `ETCD_VERIFY` is unset or `off` (etcd's runtime checks, `verify.IsVerificationEnabled`, off);
+- each member's data directory `/tmp/etcd-grove-data/<name>.etcd` and WAL area
+  `/tmp/etcd-grove-wal/<name>.etcd` are roots of its machine's file system, empty.
+The members' machine start states are `σs i` (member `i`, in the cluster's order), the orchestrators'
+`σo j` (`0` the store, `1` the compactor), the client machines' `σn n`. What the panics check, the bounds
+and the trusted gaps are as in this file's header for `k8s_safe_nocrash`. The crash adds assumptions of the
+semantics, not of the statement: `etcdFsSem`'s crash relation (what a power loss or a kill keeps), the
+request ids' issue record across restarts (`idIssueCrash`: the wall clock does not step back across a
+restart). -/
+
+section crashprog
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- **The etcd members' machines** (the machines that crash), member `i` with start state `σs i`. -/
+def members (d : Deployment) (σs : Nat → state) : List (Expr × state) :=
+  (List.range d.cluster.members.length).map (fun i => (serverProg d i, σs i))
+
+/-- **The other machines** (never crashing): the two orchestrators (`σo j`), then the client machines
+(`σn n`). -/
+def others (d : Deployment) (σo σn : Nat → state) : List (Expr × state) :=
+  (List.range orchCount).map (fun j => (orchProg d j, σo j)) ++
+  (List.range d.nodeCount).map (fun n => (nodeProg d n, σn n))
+
+end crashprog
+
+/-- **`k8s_safe`** (see the section's text above): every deployment of an etcd cluster whose members crash
+and restart, and of the two Kubernetes workloads over it, is robust. -/
+def k8s_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    [log.NewModel]
+    (d : Deployment) (σs σo σn : Nat → state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
+    (etcdVerifyEnv = "" ∨ etcdVerifyEnv = "off") →
+    (∀ (i : Nat) (m : etcd_dist.Member), d.cluster.members[i]? = some m →
+      (∃ j, (go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
+        ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none) ∧
+      (∃ j, (go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
+        ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none)) →
+    Robust (members d σs) (others d σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+
 end k8s_dist
 end EtcdGrove
 end Perennial
