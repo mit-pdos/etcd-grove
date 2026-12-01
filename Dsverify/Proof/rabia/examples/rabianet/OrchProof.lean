@@ -11,7 +11,7 @@ public import Dsverify.Proof.rabia.examples.rabianet.KitSpecs
 public import Dsverify.Proof.rabia.examples.rabianet.ModelLemmas
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Perennial.Proof.time
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

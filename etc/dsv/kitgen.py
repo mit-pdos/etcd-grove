@@ -249,7 +249,7 @@ def spec_file(kit, kg):
         o.append(lines(st['import_list']))
     else:
         o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-        o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+        o.append('public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds\n')  # remoteStepBound (fix 5a)
         o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
@@ -1073,7 +1073,9 @@ def kit_roots(m):
     goose project's first owned directory."""
     kg = getattr(m, 'KITGEN', {})
     if 'proof_roots' in kg:
-        return kg['proof_roots']
+        # (2026-12-01, plain-export) a root written as a path (hraft's `github_com/hashicorp`) matched no
+        # module, so every other kit's challenge shipped hraft's proofs: a root is a module prefix
+        return [r.replace('/', '.') for r in kg['proof_roots']]
     owned = getattr(m, 'GOOSE', {}).get('owned', [])
     return [owned[0].replace('/', '.')] if owned else []
 
@@ -1127,27 +1129,17 @@ def challenge_plan(kit, kg):
     bad = sorted(m for m in allow if tiers[m] not in ('spec', 'defs'))
     if bad:
         sys.exit('kitgen: challenge_allow names proof modules:\n  ' + '\n  '.join(bad))
-    gen_all = set()
-    for k, m in kits.items():
-        gen_all |= {g for g in gen_outputs(m) if g in imports}
-    # (only those in the kit's trees: a generated file outside them, swiftpaxos's
-    # gods' and uuid's `Init`, is the shared tree's, exported as such)
     missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and in_roots(g, roots) and g not in allow)
     if missing:
         sys.exit('kitgen: gen-init\'s generated files of the kit are not on challenge_allow:\n  ' + '\n  '.join(missing))
-    # other kits' trees: what this kit's landed proof uses of them, and every kit's generated
-    # files (gen-init --check reads them) with what they import
-    other_roots = [r for k, m in kits.items() if k != kit for r in kit_roots(m)]
-    used = closure([proof_module(kg)], imports, stop=lambda x: in_roots(x, roots))
-    gclos = closure(gen_all, imports)
-    others = {}
-    for m in sorted(used | gclos):
-        if in_roots(m, other_roots) and not in_roots(m, roots):
-            others[m] = 'used by the kit' if m in used else ('generated' if m in gen_all else 'imported by generated')
-    for m in gclos:
-        if in_roots(m, roots) and m not in allow:
-            sys.exit(f'kitgen: gen-init\'s generated files import the kit\'s {m} ({tiers[m]}): it would leak')
-    return allow, others, roots, other_roots, stmt, tiers, imports
+    # the other examples (kits and plain parts): none of their Lean but the translations a shipped module
+    # imports (`prune_translations`, in the export) -- not their proofs, not their gen-init outputs, which
+    # gen-init skips in the challenge (CHALLENGE.txt's `left-kit:`/`left-part:`); (until 2026-12-01 their
+    # generated files were kept with what they import, and with them hraft's protocol library); of their
+    # Spec/Proof only what the statement imports (none so far), which the export test checks has no theorem
+    exs = other_examples(kit=kit)
+    others = {m: 'statement' for m in cs if example_of(m, exs) and not is_translation(m)}
+    return allow, others, roots, exs, stmt, tiers, imports
 
 
 def tracked():
@@ -1164,9 +1156,12 @@ EXPERIMENT = ('etc/dsv/sandbox.sh', 'etc/dsv/run.sh', 'etc/dsv/experiment.sh', '
               'etc/dsv/model-hook.sh', 'etc/dsv/managed-settings.json', 'etc/dsv/loadlog.sh',
               'etc/dsv/snapshot.sh', 'etc/dsv/tokens.py', 'etc/dsv/backtrack.py', 'etc/dsv/parallel.py',
               'etc/dsv/compare.py', 'etc/dsv/rundone.py')
+# the plain examples' export (etc/challenge-export.py, notes/plain-export.md): the lab's side too (its
+# prompt template and per-example configurations), in no challenge
+PLAIN_EXPORT = ('etc/challenge-export.py', 'etc/challenges')
 
 
-def excluded(f, kit, allow, others, roots, other_roots):
+def excluded(f, kit, allow, others, roots, exs):
     """Why the export leaves tracked file `f` out, or None."""
     top = f.split('/', 1)[0]
     if top == 'notes':
@@ -1183,25 +1178,30 @@ def excluded(f, kit, allow, others, roots, other_roots):
         return 'coordination (sessions, people)'
     if f in EXPERIMENT or f == PROMPT_TEMPLATE or f.startswith('etc/dsv/statement/'):
         return 'the experiment scripts (the lab\'s side of a run)'
+    if f == PLAIN_EXPORT[0] or f.startswith(PLAIN_EXPORT[1] + '/'):
+        return 'the plain examples\' export (the lab\'s side)'
     mt = re.match(r'etc/tcb-collections/dsv-(\w+)\.txt$', f)
     if mt and mt.group(1) != kit:
         return 'another kit\'s trust-base baseline'
     if f.startswith('Dsverify/Scratch/'):
         return 'scratch'
-    # (vr-plain, 2026-12-01) vr, a plain example in a part of its own (`Vr/`, notes/vr-plain-plan.md),
-    # no kit: its proof is no challenge's (its gen-init outputs are then the challenge's `left-gen-init`,
-    # which gen-init --check skips while absent); its Go, examples/dsverify/vr, stays (the gates'
-    # jsongen check reads it)
-    if top == 'Vr' or f == 'etc/tcb-collections/vr.txt':
-        return "vr's proof (the part Vr/, not a kit)"
+    # every plain example's trust-base baseline (vr-plain, 2026-12-01: vr is no kit, its proof no
+    # challenge's; its Go, examples/dsverify/vr, stays: the gates' jsongen check reads it)
+    for name, pp_ in plain_parts().items():
+        if f == pp_['tcb']:
+            return f"{name}'s trust-base baseline (the part {pp_['root']}/, not a kit)"
     if f.startswith('etc/kitlibs-check-test/'):
         return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
-    if f.endswith('.lean') and top == 'Dsverify':
+    if f.endswith('.lean'):
         m = f[:-5].replace('/', '.')
-        if in_roots(m, roots) and m not in allow:
-            return 'the kit\'s proof'
-        if in_roots(m, other_roots) and m not in others:
-            return 'another kit\'s proof'
+        if top == 'Dsverify' and in_roots(m, roots):
+            return None if m in allow else 'the kit\'s proof'
+        # another example's Lean (a kit's, a plain part's): all of it but what the statement imports; its
+        # translations are kept here and pruned after (`prune_translations`) unless a shipped module
+        # imports them
+        e = example_of(m, exs)
+        if e and not is_translation(m) and m not in others:
+            return f"another example's Lean ({e['name']})"
     return None
 
 
@@ -1318,7 +1318,7 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     dirty = git('status', '--porcelain', '--untracked-files=no')
     if dirty and not allow_dirty:
         sys.exit('kitgen: the work tree has uncommitted changes (commit them, or --allow-dirty)')
-    allow, others, roots, other_roots, stmt, tiers, imports = challenge_plan(kit, kg)
+    allow, others, roots, exs, stmt, tiers, imports = challenge_plan(kit, kg)
     os.makedirs(dest, exist_ok=True)
     lab = dest.rstrip('/') + '.lab'
     os.makedirs(lab, exist_ok=True)
@@ -1327,7 +1327,7 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     left = {}
     files = tracked()
     for f in files:
-        why = excluded(f, kit, allow, others, roots, other_roots)
+        why = excluded(f, kit, allow, others, roots, exs)
         if why:
             left[f] = why
     # the landed statement's premise classes (the reference solution) are left out unless a shipped
@@ -1352,6 +1352,10 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
                 kept.discard(m)
                 left[mod_path(m)] = f'imports the left-out {miss[0]}'
                 changed = True
+    # the other examples' translations no shipped module imports
+    for m in prune_translations(kept, imports, exs):
+        kept.discard(m)
+        left[mod_path(m)] = f"another example's translation ({example_of(m, exs)['name']}), imported by nothing shipped"
     for f in files:
         if f in left:
             continue
@@ -1369,24 +1373,10 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     # kit's `InitLinked`: a linking module, its proof), which CHALLENGE.txt lists for gen-init to skip
     exported = {f[:-5].replace('/', '.') for f in files if f.endswith('.lean') and f not in left} | \
         {proof_module(kg), kitlibs_module(kg), kitlibs_instance_module(kg)}
-    tier_left = []
-    for tf in ('etc/tier-linking.txt', 'etc/tier-baseline.txt'):
-        d = os.path.join(dest, tf)
-        if not os.path.exists(d):
-            continue
-        keep = []
-        for line in open(d):
-            mods = line.split('#', 1)[0].split()
-            if line.startswith('#') or all(x in exported for x in mods):
-                keep.append(line)
-            else:
-                tier_left.append(f'{tf}: {line.split("#", 1)[0].strip()}')
-        open(d, 'w').write(''.join(keep))
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'etc', 'gen-init.py'), '--list'], cwd=ROOT,
-                       capture_output=True, text=True)
-    if r.returncode:
-        sys.exit(f'kitgen: etc/gen-init.py --list failed:\n{r.stderr}')
-    gen_left = sorted(p_ for p_ in r.stdout.split() if p_ in left)
+    tier_left = filter_tier_lists(dest, exported)
+    # (the left-out examples' are skipped whole, `left-kit:`/`left-part:`)
+    gen_left = sorted(p_ for p_ in gen_init_list() if p_ in left and not
+                      (p_.endswith('.lean') and example_of(p_[:-5].replace('/', '.'), exs)))
     # the skill from another revision
     skill_tree = 'none'
     if skill:
@@ -1399,8 +1389,19 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     pp, pkg, thm = pkg_path(kg), kg['lean_pkg'], kg['statement']['theorem']
     pf = os.path.join(dest, 'Dsverify', 'Proof', pp, 'TopLevelRobustness.lean')
     os.makedirs(os.path.dirname(pf), exist_ok=True)
-    open(pf, 'w').write(PROOF_STUB.format(spec=stmt, pkg=pkg, thm=thm,
-                                          spec_file=f'Dsverify/Spec/{pp}/TopLevelRobustness.lean'))
+    # (with the allowlisted axioms' modules the statement lacks: the comparator's challenge needs them)
+    axf, axmiss = axiom_modules([a for a, _ in allowed_axioms(kg)], imports)
+    if axmiss:
+        sys.exit('kitgen: allowlisted axioms not declared in any module of the tree:\n  ' + '\n  '.join(axmiss))
+    vimps = [i for i in IMP.findall(kitlibs_spec_file(kit, kg)) if i != kitlibs_module(kg)]
+    axmods = set(axf.values()) - closure(vimps, imports) - {stmt}
+    lost = sorted(m for m in axmods if mod_path(m) in left)
+    if lost:
+        sys.exit('kitgen: the export would leave out allowlisted axioms\' modules:\n  ' + '\n  '.join(lost))
+    goal_stub = stub_with_axioms(PROOF_STUB.format(spec=stmt, pkg=pkg, thm=thm,
+                                                   spec_file=f'Dsverify/Spec/{pp}/TopLevelRobustness.lean'),
+                                 stmt, axmods)
+    open(pf, 'w').write(goal_stub)
     # the statement: the KitLibs variant, over the agent's `KitLibs` (shipped empty, from the
     # template) and its non-vacuity module (a `sorry` stub, which kitlibs-check refuses)
     sf = os.path.join(dest, 'Dsverify', 'Spec', pp, 'TopLevelRobustness.lean')
@@ -1444,12 +1445,12 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
             fh.write(f'omitted: {f}\n')
         for f in gen_left:
             fh.write(f'left-gen-init: {f}\n')
+        fh.write(left_example_lines(exs))
     # the lab's files (outside the agent's tree): the comparator's, and the manifest
     c = os.path.join(lab, 'comparator')
     os.makedirs(c, exist_ok=True)
     import json
-    pin = next(x['rev'] for x in json.load(open(os.path.join(ROOT, 'lake-manifest.json')))['packages']
-               if x['name'] == 'perennial')
+    pin = perennial_pin()
     gomod = re.search(r'(?m)^module (\S+)', open(os.path.join(ROOT, kg['go_module_dir'], 'go.mod')).read()).group(1)
     open(os.path.join(c, 'challenge.conf'), 'w').write(
         f'# the comparator\'s check of the goal (etc/dsv/statement/comparator-check.sh\'s conventions),\n'
@@ -1463,7 +1464,7 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     open(os.path.join(c, 'Challenge.lean'), 'w').write(
         f'/-\nThe comparator\'s challenge: `{thm}.spec`, its proof a `sorry` (the exported tree\'s\n'
         f'`Dsverify/Proof/{pp}/TopLevelRobustness.lean`). Written by {ME} --export-challenge {kit}.\n-/\n'
-        + PROOF_STUB.format(spec=stmt, pkg=pkg, thm=thm, spec_file=f'Dsverify/Spec/{pp}/TopLevelRobustness.lean'))
+        + goal_stub)
     # kitlibs-check as the lab runs it: its own copies (the agent could edit the tree's)
     kd = os.path.join(lab, 'kitlibs-check')
     os.makedirs(kd, exist_ok=True)
@@ -1472,6 +1473,233 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     open(os.path.join(kd, os.path.basename(kitlibs_conf_name(kit))), 'w').write(conf)
     open(os.path.join(kd, os.path.basename(kitlibs_fixed_name(kit))), 'w').write('\n'.join(fixed_mods) + '\n')
     # what the challenge needs offline (no network in a run): the lab's image provides it
+    write_offline(lab, dest, head, pin)
+    with open(os.path.join(lab, 'MANIFEST.txt'), 'w') as fh:
+        fh.write(f'# kitgen --export-challenge {kit} {dest}: etcd-grove {head}, Perennial {pin}\n')
+        for m, why in sorted(allow.items()):
+            fh.write(f'allow {m} {why} {tiers[m]}\n')
+        for m, why in sorted(others.items()):
+            fh.write(f'other {m} {why} {tiers[m]}\n')
+        for f, why in sorted(left.items()):
+            fh.write(f'left {f} ({why})\n')
+        for x in tier_left:
+            fh.write(f'left {x} (names a left-out module)\n')
+        fh.write(f'left etc/dsv/README.md#{EXPERIMENT_SECTION[3:]} (the section on the experiment scripts: '
+                 f'stripped from the exported README)\n')
+    return allow, others, left, omitted
+
+
+# ---------------------------------------------------------------------------------------------
+# Shared with etc/challenge-export.py (the plain examples' export, notes/plain-export.md), which
+# imports this file: the export's steps that do not depend on a kit
+
+_PLAIN = None
+
+
+def plain_parts():
+    """The plain examples, each in a Lean part of its own (notes/vr-plain-plan.md): name -> {root, tcb (its
+    trust-base collection), owned (its Lean package path, when etc/challenges/ configures it), gen (it is
+    an entry of etc/gen-init.py's `PLAIN_PARTS`)}, from `PLAIN_PARTS` and etc/challenges/*.toml (the
+    exportable ones). A kit's export leaves each of them out; a plain export, every other one."""
+    global _PLAIN
+    if _PLAIN is None:
+        import tomllib
+        spec = importlib.util.spec_from_file_location('kitgen_geninit', os.path.join(ROOT, 'etc', 'gen-init.py'))
+        gi = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gi)
+        _PLAIN = {p_.name: dict(root=p_.root, tcb=f'etc/tcb-collections/{p_.name}.txt', owned=None, gen=True)
+                  for p_ in gi.PLAIN_PARTS}
+        d = os.path.join(ROOT, PLAIN_EXPORT[1])
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.endswith('.toml'):
+                c = tomllib.load(open(os.path.join(d, f), 'rb'))
+                e = _PLAIN.setdefault(f[:-5], dict(root=c['root'], gen=False))
+                e.update(root=c['root'], tcb=c.get('tcb_collection', f'etc/tcb-collections/{f[:-5]}.txt'),
+                         owned=c.get('owned'))
+    return _PLAIN
+
+
+# (2026-12-01, plain-export-2) A challenge ships none of another example's Lean but the translations
+# something shipped imports: not its proofs, not its `Base`/`Init`/`PkgTable` either (until then both
+# exports kept every example's gen-init outputs, with what they import, for `gen-init --check`: hraft's
+# `Base` imports brought its protocol library, ~20 modules and ~600 theorems, into every challenge).
+# CHALLENGE.txt's `left-kit:`/`left-part:` lines name the examples left out, whose generation
+# etc/gen-init.py then skips (notes/plain-export.md).
+TRANSLATION_TREES = ('Code', 'GeneratedProof', 'TrustedCode', 'ManualProof')
+
+
+def other_examples(kit=None, plain=None):
+    """Every example but the kit `kit` or the plain example `plain` (by name): a list of {name, kind
+    ('kit': a Dsverify kit, `left-kit:`; 'part': a plain part, `left-part:` when etc/gen-init.py has its
+    entry), prefixes (its whole Lean trees, as module prefixes), paths (its Lean package paths: a
+    module of `Spec`/`Proof` with one of them is the example's wherever it is)}."""
+    out = []
+    for k, m in kit_files().items():
+        if not (hasattr(m, 'KITGEN') or hasattr(m, 'GOOSE')) or k == kit:
+            continue
+        roots = kit_roots(m)
+        # (the same system in the other form, swiftpaxos's kit beside its plain part: left out by its
+        # trees only, its package path being the exported example's too)
+        out.append(dict(name=k, kind='kit', gen=True, paths=[] if k == plain else roots,
+                        prefixes=[f'Dsverify.{t}.{r}' for r in roots
+                                  for t in ('Spec', 'Proof') + TRANSLATION_TREES]))
+    mine = plain_parts().get(plain, {}).get('root')
+    for n, p_ in plain_parts().items():
+        if n == plain or p_['root'] == mine:
+            continue
+        out.append(dict(name=n, kind='part', gen=p_['gen'], paths=[p_['owned']] if p_['owned'] and n != kit else [],
+                        prefixes=[p_['root']]))
+    return out
+
+
+def example_of(m, exs):
+    """The example of `exs` whose Lean module `m` is, or None."""
+    for e in exs:
+        if any(m == x or m.startswith(x + '.') for x in e['prefixes']) or \
+                any(f'.{t}.{x}.' in f'.{m}.' for t in ('Spec', 'Proof') for x in e['paths']):
+            return e
+    return None
+
+
+def is_translation(m):
+    return any(f'.{t}.' in f'.{m}.' for t in TRANSLATION_TREES)
+
+
+def prune_translations(kept, imports, exs):
+    """Of the import-closed module set `kept`, the other examples' translations that no other kept
+    module imports (directly or not): the export leaves them out too."""
+    core = [m for m in kept if not example_of(m, exs)]
+    need = closure(core, {m: [i for i in imports.get(m, []) if i in kept] for m in kept})
+    return sorted(m for m in kept if m not in need and example_of(m, exs))
+
+
+DECL_THM = re.compile(r'(?m)^[ \t]*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|public)\s+)*'
+                      r'(?:theorem|lemma)\s')
+
+
+def other_example_leaks(dest, exs):
+    """The export test (every export runs it, in its leak check): the modules of the exported tree
+    `dest` that are another example's (`exs`, `other_examples`) and under a `Proof` or `Spec` tree,
+    with a `theorem` or `lemma` (comments aside): (leaks [(module, example)], how many of the other
+    examples' modules the tree holds at all, of which translations)."""
+    leaks, n, nt = [], 0, 0
+    for m in sorted(lean_modules(dest)):
+        e = example_of(m, exs)
+        if not e:
+            continue
+        n += 1
+        if is_translation(m):
+            nt += 1
+            continue
+        if not ({'Proof', 'Spec'} & set(m.split('.'))):
+            continue
+        t = open(os.path.join(dest, mod_path(m)), errors='replace').read()
+        if DECL_THM.search(COMMENT.sub('', t)):
+            leaks.append((m, e['name']))
+    return leaks, n, nt
+
+
+DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*'
+                  r'(axiom|theorem|lemma)\s+([^\s:({\[]+)')
+SCOPE = re.compile(r'^(?:noncomputable\s+|@\[[^\]]*\]\s*|public\s+)*(namespace|section|end)\b\s*([\w.«»\'!?]*)')
+
+
+def decls(m):
+    """(kind, full name) of each `axiom`/`theorem`/`lemma` of module `m`, its namespaces resolved (`_root_.`
+    honoured), read off the source text."""
+    f = os.path.join(ROOT, mod_path(m))
+    if not os.path.exists(f):
+        return []
+    out, stack = [], []
+    for line in COMMENT.sub('', open(f, errors='replace').read()).splitlines():
+        sm = SCOPE.match(line)
+        if sm:
+            kind, name = sm.groups()
+            if kind == 'end':
+                if stack:
+                    stack.pop()
+            else:
+                stack.append(name if kind == 'namespace' else '')
+            continue
+        dm = DECL.match(line)
+        if dm:
+            n = dm.group(2)
+            full = n[len('_root_.'):] if n.startswith('_root_.') else \
+                '.'.join(x for x in stack + [n] if x)
+            out.append((dm.group(1), full))
+    return out
+
+
+def axiom_modules(names, imports):
+    """The declaring module of each axiom of `names` (full names) among the repository's modules
+    `imports`: (found: name -> module, the names not found)."""
+    want = set(names)
+    if not want:
+        return {}, []
+    shorts = {w.rsplit('.', 1)[-1] for w in want}
+    found = {}
+    for m in imports:
+        f = os.path.join(ROOT, mod_path(m))
+        if not os.path.exists(f):
+            continue
+        t = open(f, errors='replace').read()
+        if 'axiom' not in t or not any(x in t for x in shorts):
+            continue
+        for kind, full in decls(m):
+            if kind == 'axiom' and full in want:
+                found[full] = m
+    return found, sorted(want - set(found))
+
+
+def stub_with_axioms(stub, stmt, axmods):
+    """A goal stub that imports, besides the statement `stmt`, the modules `axmods` (declaring allowlisted
+    axioms the statement's closure lacks: the comparator's challenge environment must have every permitted
+    axiom, else lean4export stops on the first, plain-export-2, 2026-12-01)."""
+    imp = f'public import {stmt}\n'
+    return stub.replace(imp, imp + ''.join(f'public import {m}\n' for m in sorted(axmods)), 1)
+
+
+def left_example_lines(exs):
+    """CHALLENGE.txt's lines naming the examples left out, for etc/gen-init.py to skip."""
+    return ''.join(f'left-{e["kind"]}: {e["name"]}\n' for e in exs if e['gen'])
+
+
+def filter_tier_lists(dest, exported):
+    """tier-check's lists in the exported tree `dest` without the lines naming a module not in
+    `exported` (it refuses a listed module the tree lacks); returns the dropped lines, for MANIFEST.txt."""
+    tier_left = []
+    for tf in ('etc/tier-linking.txt', 'etc/tier-baseline.txt'):
+        d = os.path.join(dest, tf)
+        if not os.path.exists(d):
+            continue
+        keep = []
+        for line in open(d):
+            mods = line.split('#', 1)[0].split()
+            if line.startswith('#') or all(x in exported for x in mods):
+                keep.append(line)
+            else:
+                tier_left.append(f'{tf}: {line.split("#", 1)[0].strip()}')
+        open(d, 'w').write(''.join(keep))
+    return tier_left
+
+
+def gen_init_list():
+    """Every file etc/gen-init.py generates (its `--list`), as paths."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'etc', 'gen-init.py'), '--list'], cwd=ROOT,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'{ME}: etc/gen-init.py --list failed:\n{r.stderr}')
+    return r.stdout.split()
+
+
+def perennial_pin():
+    import json
+    return next(x['rev'] for x in json.load(open(os.path.join(ROOT, 'lake-manifest.json')))['packages']
+                if x['name'] == 'perennial')
+
+
+def write_offline(lab, dest, head, pin):
+    """`lab`/OFFLINE.txt: what the exported tree `dest` needs with no network."""
     gt = re.search(r'(?m)^GO_TOOLCHAIN = "(\S+)"', open(os.path.join(ROOT, 'etc', 'goose.py')).read())
     gomods = sorted(os.path.relpath(dp, dest) for dp, _, fs in os.walk(dest)
                     if 'go.mod' in fs and '/.lake' not in dp and '/old/' not in dp + '/')
@@ -1487,19 +1715,6 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
                  f'# GOFLAGS=-modcacherw): the kit\'s, the models\', etc/prophcheck (prophcheck\'s module) and the rest\n')
         for d in gomods:
             fh.write(f'go-module: {d}\n')
-    with open(os.path.join(lab, 'MANIFEST.txt'), 'w') as fh:
-        fh.write(f'# kitgen --export-challenge {kit} {dest}: etcd-grove {head}, Perennial {pin}\n')
-        for m, why in sorted(allow.items()):
-            fh.write(f'allow {m} {why} {tiers[m]}\n')
-        for m, why in sorted(others.items()):
-            fh.write(f'other {m} {why} {tiers[m]}\n')
-        for f, why in sorted(left.items()):
-            fh.write(f'left {f} ({why})\n')
-        for x in tier_left:
-            fh.write(f'left {x} (names a left-out module)\n')
-        fh.write(f'left etc/dsv/README.md#{EXPERIMENT_SECTION[3:]} (the section on the experiment scripts: '
-                 f'stripped from the exported README)\n')
-    return allow, others, left, omitted
 
 
 def lean_modules(dest):
@@ -1586,20 +1801,24 @@ def leak_check(kit, kg, dest):
     `old/dsverify`, nothing of `.claude` but the skill, no other kit's tcb baseline; (4) every import
     of a module this repository has is present (or reported); (5) no `sorry` in the statement's
     closure but Goose's instances of axiomatized types. Returns (failures, warnings, counts)."""
-    allow, others, roots, other_roots, stmt, tiers, imports = challenge_plan(kit, kg)
+    allow, others, roots, exs, stmt, tiers, imports = challenge_plan(kit, kg)
     present = lean_modules(dest)
     goal = proof_module(kg)
     bad, warn = [], []
     for m in sorted(present):
-        if in_roots(m, roots) and m not in allow and m not in (goal, kitlibs_module(kg), kitlibs_instance_module(kg)):
-            bad.append(f'leak: {m} (the kit\'s, not on the allow-list)')
-        elif in_roots(m, other_roots) and not in_roots(m, roots) and m not in others:
-            bad.append(f'leak: {m} (another kit\'s)')
+        if in_roots(m, roots):
+            if m not in allow and m not in (goal, kitlibs_module(kg), kitlibs_instance_module(kg)):
+                bad.append(f'leak: {m} (the kit\'s, not on the allow-list)')
+        elif (e := example_of(m, exs)) and not is_translation(m) and m not in others:
+            bad.append(f"leak: {m} (another example's, {e['name']})")
+    # the export test: no other example's Spec/Proof module with a theorem or lemma
+    leaks, _, _ = other_example_leaks(dest, exs)
+    bad += [f"leak: {m} (another example's ({e}), with theorems)" for m, e in leaks]
     for p in ('notes', 'old/dsverify', 'etc/kitlibs-check-test'):
         if os.path.exists(os.path.join(dest, p)):
             bad.append(f'leak: {p}/')
     # the experiment scripts, the prompt's template, the README's section on them
-    for f in EXPERIMENT + (PROMPT_TEMPLATE, 'etc/dsv/statement'):
+    for f in EXPERIMENT + (PROMPT_TEMPLATE, 'etc/dsv/statement') + PLAIN_EXPORT:
         if os.path.exists(os.path.join(dest, f)):
             bad.append(f'leak: {f} (the experiment scripts)')
     rd = os.path.join(dest, 'etc', 'dsv', 'README.md')

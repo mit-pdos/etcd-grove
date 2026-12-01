@@ -27,12 +27,13 @@ func goFromHostPort(hostport string) (net.IP, int, string, error) {
 	return parsedIP, parsedPort, fmt.Sprintf("%s:%d", parsedIP.String(), parsedPort), nil
 }
 
-// goLess is Less as released.
+// goLess is Less as released, with its fix (Uint32 for Uint16: all four bytes of different
+// addresses compared, issues/go-vsr-ipv4port-less-16bit.md).
 func goLess(a, b IPv4Port) bool {
 	if a.GetIP().Equal(b.GetIP()) {
 		return a.GetPort() < b.GetPort()
 	}
-	return binary.BigEndian.Uint16(a.GetIP().To4()) < binary.BigEndian.Uint16(b.GetIP().To4())
+	return binary.BigEndian.Uint32(a.GetIP().To4()) < binary.BigEndian.Uint32(b.GetIP().To4())
 }
 
 // The plain-Go FromHostPort gives the released result on every dotted-quad address with a
@@ -68,7 +69,8 @@ func TestFromHostPortAsReleased(t *testing.T) {
 	}
 }
 
-// Less gives the released result on every pair of parsed addresses.
+// Less gives the released result, with its fix, on every pair of parsed addresses, and is a
+// strict total order on distinct addresses.
 func TestLessAsReleased(t *testing.T) {
 	rng := rand.New(rand.NewSource(2))
 	var ps []IPv4Port
@@ -84,6 +86,14 @@ func TestLessAsReleased(t *testing.T) {
 		for _, b := range ps {
 			if a.Less(b) != goLess(a, b) {
 				t.Fatalf("Less(%v, %v) = %v, released %v", a, b, a.Less(b), goLess(a, b))
+			}
+			if (a.String() == b.String()) == (a.Less(b) || b.Less(a)) || (a.Less(b) && b.Less(a)) {
+				t.Fatalf("%v, %v: Less not a strict total order", a, b)
+			}
+			for _, c := range ps[:30] {
+				if a.Less(b) && b.Less(c) && !a.Less(c) {
+					t.Fatalf("%v < %v < %v but not %v < %v", a, b, c, a, c)
+				}
 			}
 		}
 	}

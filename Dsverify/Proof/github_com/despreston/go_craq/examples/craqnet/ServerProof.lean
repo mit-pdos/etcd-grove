@@ -19,7 +19,7 @@ public import Dsverify.Proof.github_com.despreston.go_craq.Craq.Netrpc.BindingsP
 public import Net.Spec.net.rpc.SetCodec
 public import Net.Spec.net.rpc.RegisterName
 public import Net.Spec.net.rpc.HandleHTTP
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

@@ -15,11 +15,11 @@ public import Dsverify.Proof.github_com.rs.zerolog.Init
 public import Dsverify.Proof.github_com.gogo.protobuf.proto.Init
 public import Dsverify.Proof.github_com.gogo.protobuf.gogoproto.Init
 public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
-public import Dsverify.Proof.os.signal.Init
+public import Proof.os.signal.Init
 public import Dsverify.Code.rabia.internal.message
 public import Dsverify.Proof.github_com.gogo.protobuf.proto.Base
 public import Dsverify.Proof.github_com.rs.zerolog.Base
-public import Dsverify.Proof.os.signal.Base
+public import Proof.os.signal.Base
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Proof.math.rand.Base
 

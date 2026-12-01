@@ -47,10 +47,11 @@ what we rely on. Write it as a spec, not as a test:
 
 ## The deployment and the statement
 
-- **Layout** (CLAUDE.md): `Spec/<example>/TopLevelRobustness.lean` states it (`def <name>.spec :
-  Prop`, nothing else: the file to audit); `Proof/<example>/TopLevelDefs.lean` holds the programs
-  and definitions it names (a defs module); `Proof/<example>/TopLevelRobustness.lean` proves it.
-  Strongest theorem, plainest name.
+- **Layout** (CLAUDE.md, "Top-level results and trust"): `Spec/<example>/TopLevelRobustness.lean`
+  states it (`def <name>.spec : Prop`) and holds the trusted definitions it names (the deployment
+  type, the programs, `machines`), or a few `Spec/` files beside it do if they are a lot: the files
+  to audit (vr's); `Proof/<example>/TopLevelRobustness.lean` proves it. Strongest theorem, plainest
+  name.
 - **No pure premises the program can establish.** Configurations (member lists, addresses, options,
   sizes) are generated or read by the Go program and validated in Go (`if !ok { return }` is a safe
   run); the theorem then covers whatever the code produces. A validation that might never pass gets
@@ -63,10 +64,10 @@ what we rely on. Write it as a spec, not as a test:
   `etcdserver.bootstrap`, with `bootMarshal`, `rnLoggerZapOk`, `rnTimeoutDetectorOk`); an Iris
   entailment about a package's values (`Hctx : ContextReadErrs`); a type class carrying a function's
   body or contract (`[DialWithBalancerBody]`).
-- **What may remain a premise:** genuine start-state and environment facts (files as on disk,
-  unused addresses, `ETCD_VERIFY` off), each with a compiled satisfiability witness (the premise
-  gate refuses a statement without one), and the package-assumption classes of the translations
-  (`<pkg>.Assumptions`, field layouts) listed as trusted.
+- **What may remain a binder:** the package-assumption classes of the translations
+  (`<pkg>.Assumptions`, field layouts), listed as trusted. An unproved start-state or environment
+  fact (files as on disk, unused addresses, `ETCD_VERIFY` off) is a named axiom, visible in
+  `#print axioms`, never a premise (CLAUDE.md, "Top-level results and trust").
 - **The thread and step bounds.** `Robust crashing stable g threads bound` takes them separately.
   `bound` (steps) is as high as the proof allows (`2^63 - 1` through `goose_dist_adequacy_below`,
   or the proof's own cap, e.g. raft's `readyFits` at `2^61`), and the header says what caps it.
@@ -77,8 +78,10 @@ what we rely on. Write it as a spec, not as a test:
 - **Fix the extensions** (an instance list such as `kvraftExts`), and state their environment
   assumptions (closed world, one process per file system, ...) in the header's prose.
 - **Reuse audited definitions.** Prefer premises and vocabulary already reviewed over new ones.
-- **Check the statement is not vacuous.** Besides the Go non-vacuity tests, every premise bundle
-  must be satisfiable in Lean (a past statement held because a premise implied `False`).
+- **Check the statement is not vacuous** with a Go test that runs the real programs on concrete
+  deployments and shows the driver really exercises the system's code (not trivially stuck at
+  startup on a liveness problem the theorem does not prove). No Lean witness of the premises'
+  satisfiability is needed.
 - **The header is the plan, concisely.** What it says, the premises and why each remains, the
   extensions and their environment assumptions, what is trusted. Technical, present tense: no
   history ("adapted here", "added on ..."), no narrative; those go in `notes/`. The same for every
@@ -88,9 +91,9 @@ what we rely on. Write it as a spec, not as a test:
 ## Checklist before the statement packet
 
 1. **Unfold every premise and every class** in the statement down to its kind, and classify it:
-   - *start state* (files on disk, empty roots, fresh process) — allowed, with a witness;
-   - *environment* (address unused, nothing else touches the tree) — allowed, with a witness, or prose
-     for an extension's assumption;
+   - *start state* (files on disk, empty roots) or *environment* (address unused, nothing else
+     touches the tree) — not a premise: a named axiom, or prose for an extension's assumption
+     (a fresh process and the extensions' initial states are `Robust`'s own antecedents);
    - *package assumption* of a translation (`<pkg>.Assumptions`, `FieldAssumptions`, a name's model) —
      allowed, listed as trusted;
    - *a pure fact the program could check* (configuration validity, lengths, address syntax) — not
@@ -101,8 +104,8 @@ what we rely on. Write it as a spec, not as a test:
 2. **Bounds:** `bound` the highest the proof allows, never lowered to cap threads; `threads` a cap
    only if the proof needs one (from the real limit), else `bound + 1`; both named, each with why.
 3. **No bare literals:** every size, count and bound a named constant or abstract fact.
-4. **Non-vacuity:** the Go test (validation passes, every assertion reached, many seeds) and the Lean
-   satisfiability witness of the premises; plus a concrete example instance.
+4. **Non-vacuity:** the Go test (the real programs on concrete deployments: validation passes, every
+   assertion reached, many seeds); plus a concrete example instance.
 5. **Extensions** fixed and listed; their environment assumptions in prose.
 6. **Trust** listed in the header: translations, models, package assumptions, extensions, axioms.
 7. **Header** concise and technical, no history.

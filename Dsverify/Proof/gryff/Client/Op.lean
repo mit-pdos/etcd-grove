@@ -17,7 +17,7 @@ public import Dsverify.Proof.gryff.Client.Conn
 public import Dsverify.Proof.gryff.Client.Stream
 public import Dsverify.Proof.gryff.Wire.Specs
 public import Perennial.Proof.time.Link
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

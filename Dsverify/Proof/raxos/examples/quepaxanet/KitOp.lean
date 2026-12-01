@@ -17,7 +17,7 @@ module
 public import Dsverify.Proof.raxos.examples.quepaxanet.KitOpLib
 public import Dsverify.Proof.raxos.Proxy.SliceLit
 public import Perennial.Spec.time.After
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

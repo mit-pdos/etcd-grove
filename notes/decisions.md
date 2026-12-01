@@ -42811,3 +42811,15 @@ The design and the safety argument are in `notes/kvraft-contract-design.md`, sec
 **Not covered** (the second tier, Upamanyu's call): a `Ready` that changes the term or vote, torn from its entries;
 and torn entry prefixes. `StorageHolds` keeps `σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote`. A Go test shows the
 term-0 case can make raft panic (`notes/specs-only/ledger.md`, 2026-11-29, #64).
+
+## The conventions review after vr: premise witnesses dropped, the statement file holds its definitions (2026-12-01 · the user's rulings · branch `rules-conventions/2026-12-01`)
+
+The user's rulings are in CLAUDE.md, "Top-level results and trust" (that section binds; this entry
+only records what they superseded). The premise-witness gate (`etc/premise-witness.py`, its baseline,
+`premise_sat%` witnesses required of every top-level statement, 2026-11-24) is gone: "we should not
+need witnesses for 'premise' satisfiability"; a statement takes no premise on its deployment (checked
+in Go by `WellFormed`), unproved assumptions are named axioms, and the evidence that a theorem is not
+vacuous is a Go test running the real programs on concrete deployments. The existing
+`TopLevelWitness.lean` files and `Robustness/PremiseSat.lean` stay until their owners remove them
+(vr's is deleted). `Proof/<example>/TopLevelDefs.lean` (2026-11-18) is superseded for new examples by
+the statement file holding the trusted definitions (vr's); older examples convert over time (#76).
