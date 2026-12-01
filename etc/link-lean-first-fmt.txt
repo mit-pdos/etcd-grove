@@ -1,6 +1,9 @@
 # etcd-grove's trust boundary of `fmt` (axioms, `Proof/fmt/`), read by `etc/gen-link.py --fmt`:
 # `fmt.Errorf` and `fmt.Printf` for arguments that are basic or have an `Error()`/`String()`
 # returning some string (`fmt.argsOk`, `Spec/fmt/Errorf.lean`). The cache's and mvcc's Links
-# take them as `@` callees.
+# take them as `@` callees. `fmt.Appendf` (the verified subset, exact) and `fmt.Appendln` (its output
+# unspecified), proved over Perennial's printer, for `log`'s translation (#72).
 fmt_Errorf:
 fmt_Printf:
+fmt_Appendf:
+fmt_Appendln:

@@ -8,6 +8,8 @@ hand.
 -/
 module
 
+public import Proof.fmt.Appendf
+public import Proof.fmt.Appendln
 public import Proof.fmt.Errorf
 public import Proof.fmt.Printf
 
@@ -26,6 +28,14 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.fmt.Assumptions]
+
+theorem fmt.wp_Appendf :
+    fmt.Appendf.spec (GF := GF) (hG := hG) :=
+  fmt.Appendf.wp_proof
+
+theorem fmt.wp_Appendln :
+    fmt.Appendln.spec (GF := GF) (hG := hG) :=
+  fmt.Appendln.wp_proof
 
 theorem fmt.wp_Errorf :
     fmt.Errorf.spec (GF := GF) (hG := hG) :=
