@@ -4772,3 +4772,78 @@ sync `□ ∀ e T li lt, pvRd i e T li lt -∗ syncStep tc (seen i e ∨ dead i 
 14 `roleSI` repacks in `TracerInv.lean` (~0.3-0.5k). With G5(b) and G6, P5d-e (`respTok`, `ant_stElect`'s refutation),
 `pvRepH` (~0.2-0.3k) and `RoleD`'s new names (`packD`, `SrvLawsLinked` allocation): **~1.4-2.1k**, against this helper's
 1-1.6k and its 2k stop line, and G5(a) is a raft change outside the brief. Nothing built; `AntOpenAt.rxPv` stays.
+
+#### 12.6.2 (helper ht, 2026-12-01): the pre-vote path end to end, every row closed on paper before building
+
+The whole pre-vote path as the deployment runs it (raft `dd4346d`: `runCandidate` 286-357, `preElectSelf` 2073-2147,
+`requestPreVote`; the tracer: `beforeSend`/`syncRole`/`RequestPreVote`, `deliverOne`, `reportReply`), with the lead's
+decisions (P5-G5 by fix (a), P5-G6 by an epoch half beside the view, P5-G4 refuted by `noSnap = true`). Each row says who
+holds which token and the outcome: **A** (the client acts within its invariant), **R** (refuted: `False` from what is held
+and lent), **open** (a misfit, with its fix).
+
+**The client's epoch state** (per server `i`; all new, the client's): `c` (ghost variable `γpv i`: the live epoch
+`some (e, T, li, lt)` or `none`) in three pieces, main's ½ (`pvSt i o := ghostVar (γpv i) ½ o`, in raft's `mslot`), ¼ in
+`roleSI` and ¼ in `nodeInv`; the closed counter `cl` (`monoNat`, in `roleSI`: every epoch below `cl` is closed;
+`dead i e := monoNatLb (γcl i) (e + 1)`); the epoch records (a ghost map `e ↦ (T, li, lt)`, persistent elements:
+`pvRd i e T li lt`, keys `≤ cl`, `< cl` when `c = none`, `c = some (e, …) → e = cl` and the record); the seen counter `sn`
+(`monoNat`, in `roleSI`: `seen i e := monoNatLb (γsn i) (e + 1)`, `sn ≤ cl + 1`). Pure parts: `roleSI`: `c = some (e, …) →
+m = Candidate ∧ (sn = e + 1 → r = candidate)` (`m` the mirror, `r` the role reported); `nodeInv`: `EpOk c (V i).dur :=
+c = some (e, T, li, lt) → T ≤ dur.term ∨ (T = dur.term + 1 ∧ li = |dur.log| ∧ lt = lastTerm dur.log)` (over `dur`, not
+`cur`: a take keeps `dur`, `node_take`; only the made step moves it, `madeOf`; at a send the node is idle, `ann = none`,
+so `cur = dur` and `EpOk` is `PvSendOk`'s term/log half).
+
+| # | step (who) | tokens held / lent | outcome |
+|---|---|---|---|
+| O1 | `preElectSelf` opens the round (main, `runCandidate`, role `Candidate`, `mslot` at `(b, o)`) | raft (a): opens `stateCell` (its value `Candidate`: main's role ½ agrees), lends the mirror `role i Candidate` to `pvOpen` at `⊤ \ stateN` with `srvVq rc s`, `roleW rc Candidate`, `pvSt i o` | **A**: the client opens `roleSI` (`m = Candidate`, the lent mirror agrees), `antInv`'s `nodeInv i` (`(V i).dur` against `s` through the crash state, `ant_winView`'s peek with `srvVq rc s`: `dur.term = s.term`, `dur.log = s.log`), closes `o` if `some e₀` (`cl := e₀ + 1`), opens `e := cl` with its record `(s.term + 1, |s.log|, lastTerm s.log)`, `c := some e`: both relations hold (`EpOk` by the match, the mirror's `Candidate`); gives `pvSt i (some …)` and `pvRd` |
+| O2 | the same, `o = none` (first round, after a store, after an election) | as O1 | **A** (nothing to close) |
+| O3 | a new round of a re-run `runCandidate` (election timeout, no store between: raft 320-357 returns, `run` calls it again) | `o = some e₀` live | **A**: O1's close kills `e₀`; its pending goroutines' sends are S5/S6 |
+| S1 | a goroutine of round `e` (`askPeer`), `tracedTransport.RequestPreVote` → `beforeSend`: `await` (Attach), `syncRole` under `roleMu` | the goroutine: `pvRd i e T li lt` (persistent) and the request; the sync: `roleR`, `isRaft`, at the peek the mirror `role i st` and the cell's role ¼ (`syncStep`) | **A**: the client's sync opens `roleSI`: `c = some e` ⇒ `st = m = Candidate`, the sync reports `candidate` if `lastRole` differs (`roleStep1`), sets `sn := e + 1`, returns `seen i e`; `c ≠ some e` ⇒ `e < cl` (the record: `e ≤ cl`; `c = some e'` ⇒ `e' = cl ≠ e`; `c = none` ⇒ keys `< cl`), returns `dead i e`. New: `beforeSend.spec` takes `syncStep tc Q`, gives `Q` (the four transports), `pvLaw`'s sync part `□ ∀ e T li lt, pvRd i e T li lt -∗ syncStep tc (seen i e ∨ dead i e)` |
+| S2 | between the sync and the send's report: other role reports | `roleSI` | **A**: while `c = some e`, a sync reads `m = Candidate` (reports `candidate`); an observer reports its change's target, `m` by `RInv` (`Candidate`); a leader report needs `m = Leader` (R); every store closes `c` first (I1) |
+| S3 | `rpc.send prevote` (`pvLaw`'s send, under the sink lock, the node idle at `v = V i`) | `seen i e ∨ dead i e`, `pvRd`, P1/P2 | **A**: `seen` and `c = some e`: `sn = e + 1` ⇒ `r = candidate = v.role` (`roleG`/`roleQ`), `nodeInv`'s `EpOk` ⇒ `PvSendOk v T li lt` ⇒ `ant_pvSendF` mints `tokF (.fact (pvFactOf i T li lt))`; `c ≠ some e` (closed meanwhile) or `dead`: `T ≤ v.dur.term` ⇒ the token by S3 of 12.6.1 (`PvSendOk`'s right disjunct), else `dead i e` (persistent: `cl > e` read now). The wire: `antWaReq (.pv c T li lt e) := isSrv c ∗ ⌜c ≠ j⌝ ∗ (tokF pvFact ∨ dead c e)` |
+| S4 | two goroutines of `e` send (S2 of 12.6.1: the fact already in `msgs`) | as S3 | **A** (both mint the same token) |
+| S5 | a late send of an abandoned round (12.6.1's S4/S5: stepped down, appended, new round) | the record of `e`, `c ≠ some e` | **A**: `dead i e` (or the token if `T ≤` the term) |
+| S6 | a late send after the round's election (`e` closed at T2, the term `T`) | as S5 | **A**: `T ≤ v.dur.term`: the token (12.6.1's S3) |
+| W1 | the wire to `j`, `deliverOne`: `syncRole`, no `rpc.recv` for a pre-vote, the flight set (`pvRxLaw`), raft's `requestPreVote` answers | `j`'s `antWa` request annotation; raft's `respFresh (.pv …)` (P3/P4) | **A** |
+| W2 | `j`'s reply report (`reportReply` → `pvRepH`, now `ant_pvRep`) | the frozen image (`respFreshImg`: term, `upToDate li lt`), the wire's `isSrv c ∗ c ≠ j ∗ (tok ∨ dead c e)` | **A**: `sim_replyPrevote` (P1 `c ∈ srvs`, a grant's P2-P4), `PvTok` by `tokOk_pv` in the `tok` case (the pre-grant minted), none in the `dead` case (the binding accepts a grant of a non-fact request without one); the response `(⌜rt = T⌝ ∨ tokF term j rt) ∗ respTok (.pv c T li lt e) ok`, `respTok … true := tokF pregrant ∨ dead c e` (`dead` forwarded); a refusal `True` |
+| W3 | the answer back, `rpc.return prevote` (`ant_pvReturn`) / `rpc.fail` | the wire's response | **A** (unchanged but `respTok`'s shape; a failure is a refusal, `errNotIn`) |
+| W4 | identical requests of two rounds (G1) | the epoch in `NetMsg.pv … e` | **A** |
+| T1 | the tally (`pvTally`/`pvQuorum γ hk i T e`), `electSelf` at the quorum, the election's term write (`.term .elect`) | main's `mslot` at `some (e, T, li, lt)` live (the armed loop, `F = false`); the window lends `tnSt i b ∗ pvSt i (some …) ∗ electWhy` | **A** |
+| T2 | the election's report (`ant_stElect`, `ant_electQ`) | the lent ½ `some e`, the grants' `tokF pregrant ∨ dead i e` | **R** for `dead`: the lent ½ and `roleSI`'s ¼ give `c = some e`, so `cl = e`, against `dead i e` (`cl ≥ e + 1`); then the close `c := none`, `cl := e + 1`, giving `winPost`'s `pvSt i none`. **Open, P5-G7** (below): the given-back window also needs `winRes`'s `winElect` with its own `pvSt i o'` |
+| T3 | a TimeoutNow inside the round (repair (a)) | `timeoutNow`'s `setState(Candidate)` → `roleLaw` (I2) closes `e`; the loop's quorum cites `b = true` | **A** here (the pre-vote route not taken; the transfer's acceptance is §12.3's open `stXfer`) |
+| I1 | a role store away from `Candidate` (`roleLaw`: step-down; `Leader` after T2) | `tnIn`'s `∃ o, pvSt i o`, the mirror | **A**: the client closes `c` (opening `roleSI` and `antInv`), moves the mirror; `c = none` after |
+| I2 | `Candidate → Candidate` (`timeoutNow`) | as I1 | **A** (as I1, the mirror kept) |
+| I3 | a term write's made step (`.term (.set t)` after a step-down: `c = none`; the election, closed at T2) | the made step (`ant_imgLaw`, `madeOf`) | **A**: `EpOk` kept by `t ≥ dur.term` (the image's term grows, `ImgStep`/`GrowsH`; to check at the build) or by the lent token (P5-G8) |
+| I4 | a follower's log write (`.fstore`/`.trunc`), its **made step** | the window lends `pvSt i none` (hr's G3) to the report, given back at the report's end; the made step (`ant_imgLaw`) holds `imgPre (.w op)`: the arm, the pending-write record, nothing of `pvSt` | **open, P5-G8**: `EpOk` must survive `dur := cur`, which needs `c = none` *at the made step* |
+| I5 | a leader's log write (`.app`/`.cfg`) | `winFlight` lends nothing (raft's `mslot` at `Leader` has `o = none`) | **open, P5-G8** |
+| I6 | a vote write | term and log unchanged | **A** |
+| I7 | an install (P5-G4) | `noSnap = true`: no install write | **R** |
+| I8 | syncs of other goroutines (FSM `Apply`, other senders, `deliverOne`, `Attach`) | as S1 | **A** (`c` live ⇒ they read `Candidate`; they may set `sn`) |
+| I9 | an observer's report (a change before the open, its observation pending) | `RInv`: its target is the mirror | **A** (`Candidate` while `c` is live) |
+| I10 | `Attach` after the open, or never before the send (G5) | (a) gives the mirror at the open; `beforeSend` awaits `Attach` | **A** |
+| I11 | the replier is the sender | P2 (`c ≠ j`) | **R** |
+
+**P5-G7: the election's window gives its lent tokens twice.** `winElect (.term .elect)` lends `tnSt i b ∗ pvSt i o`; the
+given-back window `stWinB` is `winRes … ∗ winPost …`, whose `winRes` holds `winElect` again (any `b o`) and whose
+`winPost` mints `tnSt i false ∗ pvSt i none`; raft drops the given-back `winElect` (`winRes_back`'s pattern). With
+exclusive tokens the client cannot give both (the antithesis's `tnSt`, `pvSt` were `True`, so nobody noticed; any client
+with a real `tnSt` would have hit it). Fix (raft hook class, kits unchanged): `stWinB`'s given-back window is `winResB`
+(`winRes` without `winElect`), `winRes_back` takes it (it drops `winElect` anyway), `stWinB_stWin` needs no election
+(its users are the vote writes and `NewRaft`'s boot rewrite). ~0.1-0.2k.
+
+**P5-G8: the made step does not see the epoch.** `nodeInv`'s view changes its `dur` only at the made step (`ant_imgLaw`,
+`Proto/Link.lean`: `madeOf`), at the store's commit, after the report's window was given back; there the client holds
+the arm and the pending-write record, not `pvSt`. A log write made with `c = some e` would break `EpOk`, and the client
+cannot refute it there. Fix (raft hook class, kits unchanged): raft lends `pvSt i none` at the commit of a log write
+(`imgPre (.w op)` gains `pvLend hk i v` — `pvSt i none` for a pending `.fstore`/`.trunc`/`.app`/`.cfg`, `True` else —
+and `imgPost` returns it; raft holds it there: the follower's from `winRes_back`'s `winFlight`, the leader's from
+`mainOwnAt`'s slot at `Leader`, which `winFlight (.app|.cfg)` then lends as the follower's do). ~0.3-0.5k
+(`iface/Img.lean`, `img_open`, the four log commits of `CrashLaws.lean`, `dispatchLogs`, `appendConfigurationEntry`,
+`imgLaw_inv`'s trivial law). The client's made step then reads `c = none` (the lent ½ and `nodeInv`'s ¼) and `EpOk`
+holds trivially.
+
+With G7 and G8 every row is closed. Sizes: raft (a) ~0.1k, G7 ~0.1-0.2k, G8 ~0.3-0.5k; client: the epoch ghost and its
+allocation ~0.15k, `roleSI`'s relations ~0.3-0.5k, `nodeInv`'s `EpOk` with the made step and `pvOpen` ~0.3-0.5k,
+`roleLaw`'s and the election's closes ~0.2-0.3k, the sync's `seen`/`dead` with `beforeSend`'s `Q` ~0.2-0.3k, the send and
+`pvLaw` ~0.15k, `respTok`, the wire and `ant_pvRep` ~0.2-0.3k: **~2.1-3.1k**, past this helper's 2.5k stop line at its
+upper end. Order: the raft half first ((a), G7, G8; the antithesis keeps `pvSt`, `pvRd := True`, builds alone), then the
+client half.
