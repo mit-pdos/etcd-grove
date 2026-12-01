@@ -22,8 +22,12 @@ driver runs `epaxos.New(..., (n-1)/2, ...)` (`examples/epaxosnet/epaxosnet.go:20
 `WellFormed` requires exactly `NReplicas` = 5 replicas (`examples/epaxosnet/deployment.go:28`,
 `:83`). The fork (imdea-software/swiftpaxos's EPaxos, dsverify-lab's `epaxos-e1nogs-1`, in
 `examples/dsverify/epaxos`) does not carry upstream's launcher, and its configuration
-(`config/config.go`) has no failure count, so whether upstream ever runs an even N with this F
-cannot be told from the fork; nothing in its code or comments says N must be odd. Shown by a
+(`config/config.go`) has no failure count; upstream (imdea-software/swiftpaxos `35c6936`) neither
+states nor enforces an odd N (its README and `aws.conf` say nothing, and its launcher runs any
+replica count with `f := (len(c.ReplicaAddrs) - 1) / 2`, `run.go:30`, thrifty on,
+`epaxos/epaxos.go:136`), and this test, ported onto upstream's `epaxos` package (the harness less
+the fork's `lastScan`/`lastPut`/`Exec.stack` fields), fails there the same way at N = 4 (found
+2026-12-01, helper h48 of track i76): it meets `issues/`'s bar, and moving it there is pending. Shown by a
 deterministic test on the fork's in-memory harness, not on a real deployment.
 
 ## Proof

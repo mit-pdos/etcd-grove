@@ -583,3 +583,146 @@ empty and deleted.
 
 Left (not this step's): Q6 (`etc/dsv-epaxos/port.py`, untouched), the bridge docstrings of the other kits
 (Q7), and a challenge export of epaxos (the coordinator's call).
+
+## 9. The replica range: every F the code supports (2026-12-01, helper h48 of i76)
+
+Upamanyu's request (#76, comment 7327061144): `epaxos_robust` for every F (N = 2F+1) the code supports,
+not only F = 2. This section is the range, with its evidence, and the plan; nothing Lean is changed yet.
+Go experiments: `/shared/tmp/zeldovich-proving-3/i76/h48/` (`fork/epaxos/h48_f0_test.go`,
+`h48_f1_test.go` over the fork's `cluster_test.go` harness; `upstream-swiftpaxos/` is upstream at
+`35c6936` with that harness ported).
+
+### 9.1 The range: 0 ≤ F ≤ 2^30 - 1 (N odd, 1 ≤ N ≤ 2^31 - 1)
+
+**Upper end: the int32 replica id, nothing narrower.** No fixed-width field carries N or a replica id
+below int32: replica ids are `int32` (`replica/replica.go:70` `Id: int32(id)`, every message's
+`LeaderId`/`Replica`/`AcceptorId`), the code loops `for q := int32(0); q < int32(r.N)`
+(`epaxos/epaxos.go:448,634`, `exec.go:76`, `replica/sender.go:150`), so N ≤ 2^31 - 1, odd: N = 2^31 - 1,
+F = 2^30 - 1. Checked and not narrower: the dependency vectors and `CommittedDeps` are varint-length
+slices of int32 (`epaxos/defs.go:200-257`, no maximum); the peer handshake is a 4-byte little-endian
+`uint32` compared with `uint32(r.N)` (`replica/replica.go:421,431`); ballots are int32 with the next
+one computed in int64 and checked (`nextBallot`, `epaxos.go:513-519`: for N > 2^30 an instance has no
+recovery ballot, a liveness gap only); `int8`/`uint8` fields are statuses and RPC codes, `uint16` a
+string length (`state/state.go:230`), none a count of replicas; `MAX_INSTANCE` (`epaxos.go:17`) is a
+row's capacity (80 MiB of pointers per row, N rows per replica: memory, not width); the master
+(`master/master.go:41-54`) sizes its lists by N; no bitmap or constant-size array is indexed by
+replica. The handshake's peer/client test (`serveConn`) would take a client's stream for a peer when
+N > 256 and its first `CommandId` has a low byte ≠ 0, but the deployment's client always sends
+`CommandId: 0` (`examples/epaxosnet/epaxosnet.go:112`, prefix `00 00 00 00`, id 0, never above
+`r.Id`): no cap for the verified deployment.
+
+**Lower end: F = 0 (N = 1) is safe, with no progress.** `fastQuorumReplies()` is -1 (`epaxos.go:615`)
+but every commit decision is in a reply handler (`handlePreAcceptReply`, `handleAcceptReply`,
+`handlePrepareReply`, `handleTryPreAcceptReply`), and a lone replica sends nothing: `bcastPreAccept`,
+`bcastAccept`, `bcastPrepare`, `bcastTryPreAccept` loop over the N - 1 = 0 peers (`:559-576,591-608,
+634,662-668`), and no handler replies to itself. So proposals stay PREACCEPTED, recovery
+(`startRecoveryForInstance`, every `COMMIT_GRACE_PERIOD`) records its own `PrepareReply` and waits
+for others' (`:1393`: `SlowQuorumSize` is checked only on a received reply), nothing commits, nothing
+executes, no client is answered (they time out: `AttemptMs`). No panic, no index out of range (the
+slices of length N - 1 = 0, `replica.go:378`, are never indexed). Test `TestH48N1` (propose three
+commands, recover three instances, settle, execute): no message sent, nothing committed, agreement
+and deps checks pass; the same test passes on upstream's code. **In the range.** No `issues/` or
+`nonissues/` entry (a liveness gap of a configuration that cannot make progress by design).
+
+**Upstream** (imdea-software/swiftpaxos `35c6936`) neither states nor enforces N = 2F+1: its README and
+`aws.conf` (5 replicas) say nothing about parity, and its launcher computes `f := (len(c.ReplicaAddrs) -
+1) / 2` for any replica count (`run.go:30`) with thrifty on (`epaxos/epaxos.go:136`). The even-N test
+(`nonissues/epaxos-even-replicas-disjoint-fast-quorums/evenn_test.go`), with the harness ported to
+upstream's package, fails there at N = 4 exactly as on the fork: the finding meets `issues/`'s bar
+(a Go test failing at an upstream commit, reached as upstream's launcher uses the code). The nonissue
+file says so; moving it to `issues/` (with an upstream report: the fork's `2F-1` fast quorum differs
+from upstream's `F + (F+1)/2`, but at N = 4 both are 2) is the lead's call.
+
+**`WellFormed`**: `n%2 == 1 && n <= MaxReplicas` with `MaxReplicas = 1<<31 - 1` (N = 1 included);
+the header says why even N is excluded (outside N = 2F+1, the disjoint-fast-quorum example).
+
+### 9.2 What the code does differently across the range
+
+- **F = 0 (N = 1)**: nothing (above).
+- **F = 1 (N = 3)**: `handlePreAcceptReply` skips the equality check (`epaxos.go:1013`, `r.N <= 3 &&
+  r.Thrifty`; thrifty is always on, `replica.New(..., true, ...)`, `epaxos.go:155`). **The skip is
+  inert**: the leader decides at its first counted reply (`2F - 1 = 1`; and `N/2 = 1`, so the slow
+  path starts there too when the fast one is excluded), and at that reply its bookkeeping's `ballot`
+  is -1 (`newLeaderBookkeeping`, `:1714`), below the reply's `VBallot` (the initial ballot, ≥ 0), so
+  `lb` takes the reply's attributes (`:1004-1009`) and `mergeAttributes` merges the reply with itself:
+  `allEqual` would be true there anyway. The fast-committed value is the replier's pre-accepted
+  value, the case `fastReplies` with one reply already describes. Tested: `TestH48N3MergedIsReply`
+  (the leader's deps `[-1 -1 -1]`, the replier's `[-1 0 -1]`, fast-committed `[-1 0 -1]`), and with
+  the skip deleted from the code the fork's whole test suite and this test pass unchanged.
+- **F = 2, 3 (N = 5, 7)**: the proved path.
+- **F ≥ 4 (N ≥ 9)**: `allCommitted` (`:1025-1036`): the leader keeps `lb.committedDeps` (the maximum of
+  the replies' `CommittedDeps` and its own `CommittedUpTo`) and takes the fast path only if every row
+  of `inst.Deps` (its own Phase-1 deps) is committed there. A conjunct of the fast path's
+  precondition: it only removes fast commits, and moves the slow path earlier (`slowQuorum`'s
+  `!precondition`, `:1049`), so the leader may Accept at the initial ballot a value `v` that `2F - 1`
+  identical replies also make fast-choosable.
+
+### 9.3 The plan, in order
+
+**Step 1, F = 2, 3: the replica count a parameter (the bulk).** Today `nR := 5`, `fR := 2`
+(`Model/State.lean:71,73`) and `nRep := 5` (`Interface/Net.lean:62`).
+- A class `EpN` in `Model/State.lean` (`n f : Nat`, `n = 2 * f + 1`, `n < 2 ^ 31`), `nR`, `fR`, `nRep`
+  its fields (pure tier: the Model does not import the deployment); `EpCfg` gives the instance from
+  `d.Replicas.length` (`WellFormed`). `variable [EpN]` in every module that names them, transitively
+  (about 200 files, one line each: a script).
+- The proofs that compute with 5: by grep, about 550-700 lines in 60-65 files (the earlier count, 530
+  in 75, is the same order): `replica/ClosestPeers.lean` (86: `R5`, `List.range 5`, `decide`d nodup and
+  lengths), `epaxos/BcastOthers.lean` (44: `cyc_step` etc. `unfold nR` then `decide`/`omega` on
+  `% 5`), `replica/{ServeConn,Dial,New,Connect,ReplicaListener,Beacon,WaitPeers}` (~120: the
+  handshake's `id < 5`, slices of length 5), `epaxos/{New,StartPhase1,Attributes,Bcast,Ballot,
+  HandlePrepareReply,ExecuteCommandsProof,Strongconnect,...}` (~190), `master/{Defs,RunLoop,Register,
+  New}` (~70: `master.New(5, ...)`), `Model/Proof/{HDecide,Decide,Safe,HAcceptReply,HRecover,HPARSlow,
+  HPARFast,...}` (~110: `simp [nR]; omega`, `c = 0 ∨ ... ∨ c = 4` enumerations), driver (~40). Each
+  becomes the general lemma (`List.nodup_range`, `Nat.mod_lt`, `word` with `nR < 2 ^ 31`); the loops
+  are already proved by invariants, not unrolled (checked: `replica/New.lean`'s `List.replicate (5 - k)`),
+  and the fast-path blocking set `2 ≤ B.length` (`fastBlocked`, `InvDefs.lean:537`) is `N - 2F + 1`,
+  2 for every odd N: unchanged.
+- The Go: `WellFormed` (9.1), `Gen`'s `NReplicas` (its only other use: gets for the first five
+  clients) a constant of its own; regenerate (`etc/goose.py --project epaxos`).
+- The driver and top level: `WellFormed`'s proof, `Start.lean` over `List.range n` replica shares
+  (the clients already are), `ServerProof` (`(n-1)/2`, `master.New(n, ...)`), `OpProof`
+  (`reps[c mod n]`), `Interface/Registry` (`replicaNodes` = 2..n+1).
+- Estimate: 1.5-3k lines changed (rewriting a `decide` takes more lines than it had), 4-6 helper-days,
+  three or four whole-part rebuilds (the Model's 31k lines are the critical path). Risk: hidden uses of
+  5 behind `decide` on goals that do not mention `nR` by name (found only by building); word bounds
+  that were closed by computation now need `nR < 2 ^ 31` threaded in.
+
+**Step 2, F = 1 (N = 3): small, after step 1.** The model's `hPreAcceptReply` (`State.lean:668-701`)
+gets the Go's branch (`nR ≤ 3`: `allEqual` unchanged); `HandlePreAcceptReply.lean:471` (today
+`decide (5 ≤ 3) = false`) proves both branches (+50-100). The invariant: at N = 3 a PREACCEPTED
+bookkeeping at the initial ballot has counted no reply (`preAcceptOKs = 0`: the first one decides,
+fast or slow), and at phase 1's start `lb.ballot = -1` (likely already in `Inv.lbInv`, `InvDefs.lean:342`),
+so `lbInv`'s `allEqual = true → m.seq = lb.seq ∧ m.deps = lb.deps` holds at the counted reply by the
+`VBallot` replacement; `fast_agree` (`FastPath.lean`) is unchanged (its `Q` has one reply). Estimate
+200-500 lines, 1 day. Risk: low; the argument is the test above, not a new safety argument (the
+earlier "1-2k lines, uncertain" assumed merged attributes had to be justified; they never differ from
+the reply's).
+
+**Step 3, F ≥ 4 (N ≥ 9): the `allCommitted` step.** Model: `lb.committedDeps` (the field exists in the
+model's `LeaderBookkeeping`, `State.lean:41`, unread today) updated by the reply's `committedDeps` and
+`CommittedUpTo`, and `allCommitted` in the precondition when `nR > 7`. Code proof: the loop over N
+(three conditionals, writes of `lb.committedDeps[q]`) in `HandlePreAcceptReply.lean`, with the
+lengths of `pareply.CommittedDeps`, `lb.committedDeps`, `inst.Deps` and `CommittedUpTo` equal to N
+(a message invariant like `reportDeps`, for `PreAcceptReply.committedDeps`) (+200-400). Invariant:
+`accInit` (`AuxDefs.lean`: an Accept at the initial ballot ⇒ `∀ w, fastBlocked x w`) weakens to
+`∀ w ≠ v` (as `safeAcc` already is above the initial ballot); `HPARSlow` establishes it in the new case
+(identical replies, `allCommitted` false) from the counted replies, at least `N/2 = F ≥ 2` replicas
+that pre-accepted `v` and so (`paUnique`) no `w ≠ v`, a blocking set; `fast_agree` uses it with
+`u = v` allowed. The 44 uses of `accInit`/`fastBlocked` over 20 files are mostly framing. Estimate
+500-900 lines, 2-3 days. Risk: medium (an invariant change under the whole Model's frame lemmas).
+
+**Step 4, F = 0 (N = 1).** `fastReplies` (`InvDefs.lean:150`) needs `2 * fR - 1 ≤ Q.length` with
+Nat subtraction, vacuous at fR = 0 (every value would be "fast-choosable" with no reply): add the
+floor `1 ≤ Q.length` (the fast path runs in a reply handler; same meaning for F ≥ 1), and write the
+model's threshold as Go's int (`2F - 1 = -1`) in `hPreAcceptReply` and the bcast's `need`. Then every
+reply-handler step is vacuous at N = 1 (no message has a sender other than its receiver; an invariant
+the Model has or gets), and the lemmas that assume two distinct peers get an `nR = 1` case. Estimate
+200-500 lines, 1 day. Risk: low-medium (hidden `3 ≤ nR` assumptions). It can go with step 2 (both
+touch the fast path's definitions).
+
+**Total**: about 2.5-5k lines changed, 8-11 helper-days, steps 1, 2+4, 3 in that order (each lands on
+its own: after step 1 `WellFormed` takes `N ∈ {5, 7}`; after step 2+4 `N ∈ {1, 3, 5, 7}`; after step 3
+every odd N ≤ 2^31 - 1). Cross-cutting checks for every step: thread accounting (a replica runs N - 1
+peer listeners; `Robust`'s bound is per run, `rpcThreadBound`, but any per-replica token
+preallocation must become N-dependent) and the top-level statement's header (the range, the even-N
+exclusion).
