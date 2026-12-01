@@ -95,7 +95,8 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
         isplitr
         · iunfold isSpsc at Hin; icases Hin with ⟨$, -⟩
         iapply spsc_nb_recv_au_flush γi inC (fun _ v => Pin v) P'
-          (fun r => iprop(spscProducer (V := github_com.hashicorp.raft.RPCResponse) γi [r] ={⊤}=∗ P')) _ _ Hcp
+          (fun r => iprop(spscProducer (V := github_com.hashicorp.raft.RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗
+            tc.cellR none ∗ P')) _ _ Hcp
           $$ Hlc1 Hin Hrcv Hx
         isplit
         · inext
@@ -108,8 +109,9 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
           icases Hout with ⟨#Hosp, Hopr⟩
           wp_apply (wp_spsc_send γo outC (fun _ v => Pout v) (fun _ => iprop(False)) [] resp) $$ [$Hosp $Hopr $HPo] as -
           try wp_auto
-          imod flushArg_close P' γi $$ Hx with HP
-          ihave HR := nullCell_of tc γd $$ [$Hg $HR]
+          icases HR with ⟨HR, Hcn⟩
+          imod flushArg_close tc P' γi $$ [$Hx $Hcn] with ⟨Hcn, HP⟩
+          ihave HR := nullCell_of tc γd $$ [$Hg $HR $Hcn]
           imod nullCell_flush tc γd dl $$ [$HR $Hd] with ⟨HR, Hd⟩
           wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hown Hf HR]
           · iframe Hfl Hown

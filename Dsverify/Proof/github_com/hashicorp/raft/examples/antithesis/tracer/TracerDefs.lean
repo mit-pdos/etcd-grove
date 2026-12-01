@@ -312,7 +312,7 @@ def flushArg (tc : TracerCtx GF) (P' : IProp GF) : IProp GF :=
       (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR none ∗ P') ∧
     (∀ γi : SpscNames, tc.cellR (some γi) ={⊤}=∗ tc.cellR (some γi) ∗
       (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-        (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P'))))
+        (spscProducer (V := RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'))))
 
 theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(True) := by
   iunfold flushArg
@@ -345,20 +345,22 @@ open github_com.hashicorp.raft (RPCResponse) in
 theorem flushArg_flight (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
     flushArg tc P' ∗ tc.cellR (some γi) ⊢ |={⊤}=> tc.cellR (some γi) ∗
       (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-        (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')) := by
+        (spscProducer (V := RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗ tc.cellR none ∗ P')) := by
   iintro ⟨Hf, Hcr⟩
   iunfold flushArg at Hf
   icases Hf with ⟨-, Hf⟩
   iapply Hf $$ Hcr
 
 open github_com.hashicorp.raft (RPCResponse) in
-/-- (helper rxc) After the select: `P'` (an answer sent: once its reply is reported). -/
-theorem flushArg_close (P' : IProp GF) (γi : SpscNames) :
+/-- (helper rxc) After the select: `P'` (an answer sent: once its reply is reported; helper ff: the sent answer's wand is
+lent the null cell's token, so it knows the flight is over). -/
+theorem flushArg_close (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
     (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')) ⊢ |={⊤}=> P' := by
-  iintro (HP | ⟨%r, Hpr, HK⟩)
-  · imodintro; iexact HP
-  · iapply HK $$ Hpr
+      (spscProducer (V := RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗ tc.cellR none ∗ P')) ∗ tc.cellR none ⊢
+      |={⊤}=> tc.cellR none ∗ P' := by
+  iintro ⟨(HP | ⟨%r, Hpr, HK⟩), Hcn⟩
+  · imodintro; iframe HP Hcn
+  · iapply HK $$ Hpr Hcn
 
 /-- **What `Attach` needs to publish**: the `r` field (nil), the channel's close. -/
 def attachTok (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
