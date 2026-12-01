@@ -1623,3 +1623,49 @@ Then item 6 (step 8) as §31.2.
 | `TailSyncPendE` | `:233` (step 8); not rechecked against the new `tornIn` |
 | others naming `tornIn` (`Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv`) | not rechecked |
 | all others | as §33.3 |
+
+## 36. W1T-30 (2026-12-01): §34.2 items 5-6 and step 8 done (WIP); next §22.1 steps 10-13
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t30-wip.patch` (`git apply` on the head; = W1T-29's patch plus this session's edits; still the
+`-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be committed). The tree does not build (steps 10-11). Decision in
+force: (B') of §31.2 with §32.2's repair; §34.2's forms.
+
+### 36.1 Done (each checked with `etc/lean-check.py -a --fast`, 0 errors)
+- **Item 5, `TruncSupRep`**: `repNZ`/`osBytes_repNZ`/`repTie_nz` gone. `RepTieP Mr b H md cuts wr tg ys` (length,
+  the nonzero byte as a pure fact on `ys`, `b = true → TornAt (ys.map fst) wr (tailCrc …)`); `repTie Mr dir γ k b … tg ys`
+  holds the raw token `walLentTokBB … true b`, `tailVar`, the caller's prefix half `osBytes i 0 ½ ys` and `RepTieP`.
+  `walTail_truncSupR` takes `b ys`, passes `bt := b`; the start agrees the prefix with the invariant's
+  (`osBytes_agree`: `g0.bs.take tg = ys`), derives F-Z ⊥ nonzero byte purely, discharges the continuation's
+  `TornHandle` premise by `rzSeg_vals` (new: `rzSeg` keeps the bytes' values); the finish's fact is `hS` and
+  `RepTieP`'s third conjunct.
+- **Item 6**: `walLentRes_tornB` (raw token + `walLentRes` → `b = true → tt dir`) and `walInvBody_tornB` (read-only:
+  `walInvBody` + raw token + `tailVar` + the caller's meta/bytes halves → `b = true → TornAt (bs.map fst)
+  |tailStream| (tailCrc …)`), both in `TruncSupRep.lean` (not `Inv.lean`: fewer rebuilds). `RepairTruncate`: destructs
+  `walLentTokB` (`walLentTokB_open`), opens the invariant with `wp_notCrashed_acc` + `walInv_open ⊤` (no step), then
+  `RepTieP` from `TailMetaRP`'s new fourth conjunct.
+- **Gap found and filled (internal, Forms decided)**: §34.2 item 6 assumed `RepairEnd` reaches `RepairTruncate` "in
+  `hpv`"; it does not (`TailMetaRP` held only `PendStopW` on `take tg`). `TailMetaRP` (a `Proof/` defs body; the spec
+  text of `RepairCallees` is unchanged) gains `TornAt (bs.map fst) o0 c → TornAt ((bs.take tg).map fst) o0 c`, an extra
+  premise on the internal spec `specRepTail` that its one caller discharges: `RepairReg` from a new conjunct of
+  `walRepairFile` (`RepairDecode`), proved by the new pure `not_tornAt_pend` (non-torn arm of `RepairEnd`: nothing
+  after the pending run) and `tornAt_take_pend` (torn arm).
+- **Step 8**: `syncLay_anyE` (`TailSyncLayP`) gains `TailTorn d lay → TornHandle d lay → TailTorn d L ∧ TornHandle d L`
+  (F-Z arm vacuous by `tailZeros_not_tailTorn`; `syncLayP` arm by `tornAt_congr`, `z0 = wr`, `TailWin`'s `wr ≤ |bs|`).
+  `walTailsRes_cutPE` (`TailSyncPendE`): `hnt` gone; the continuation's pure premise gains `p = true → TailTorn d lay →
+  TornHandle d lay → TailTorn d lay' ∧ TornHandle d lay'`, and `tornIn` of `dir` is carried to the new layout;
+  `walInvBody_syncPE` passes `syncLay_anyE`'s conjunct. `FdatasyncLentE`, `RepairFsync`, `Repair` check unchanged.
+- Rechecked, unchanged: `Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv`, `RepairReg`.
+
+### 36.2 Next, in order
+1. §22.1 step 10 (ReadAll's users; the TEMP `sorry` in `ReadAllFiles` goes with it), step 11 (VSE: the insertion into
+   `Tc` owes `TornHandle` from the exact tail, §31.2 item 7), step 12 (specs §15.2, `Link`), step 13 (full build,
+   `tier-check`, `tcb-report --check` + the three WAL collections).
+
+### 36.3 Per-file table (changes over §35.3)
+| file | state |
+|---|---|
+| `TruncSupRep`, `RepairTruncate`, `RepairTailDefs`, `RepairDecode`, `RepairReg`, `Repair`, `TailSyncLayP`, `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync` | check |
+| `Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv` | check (unchanged) |
+| ReadAll's users, VSE, specs (§22.1 steps 10-12) | not started |
+| all others | as §35.3 |
