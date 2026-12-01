@@ -8,7 +8,7 @@ fires.
 module
 
 public import Dsverify.Proof.rabia.internal.system.Spec
-public import Dsverify.Proof.os.signal.Spec
+public import Proof.os.signal.Spec
 
 @[expose] public section
 

@@ -2,8 +2,8 @@
 
 The bounds of the distributed examples over `examples/lib/remote` (mit-pdos/etcd-grove#49 fix 5a:
 named, no bare literal in a statement): each statement's `Robust … threads steps` takes them.
-(`Dsverify/Proof/Bounds.lean` is the dsverify kits' copy, declaring the same names: no closure imports
-both.)
+The dsverify kits' statements take them from here too (until 2026-12-01 from their copy,
+`Dsverify/Proof/Bounds.lean`, the same definitions: mit-pdos/etcd-grove#76).
 -/
 module
 

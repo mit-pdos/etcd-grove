@@ -16,8 +16,9 @@
 //     replicas as its members), then remote.ServeClient at d.Clients[c].Serve, whose operation is
 //     one request through that client (Op);
 //   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration, then
-//     runs go-vsr replica i (members: every server's go-vsr address) serving the key-value store
-//     vsrkv. Every server is a replica.
+//     runs a go-vsr replica (members: every server's go-vsr address; its ID its address's position
+//     among them as go-vsr sorts them, replicaID) serving the key-value store vsrkv. Every server
+//     is a replica.
 //
 // The workload. Each client's operations are drawn at random (Gen): a put of a fresh-looking value
 // ("v<c>-<r>", c the client, r below 1000) or a get, at one of NKeys keys. A put is the replicated
@@ -46,6 +47,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"net"
+	"sort"
 	"time"
 
 	"github.com/anishathalye/porcupine"
@@ -56,6 +58,7 @@ import (
 	// events' FromDecoder needs; nothing else links it.
 	_ "github.com/tangledbytes/go-vsr/examples/vsrwire"
 	"github.com/tangledbytes/go-vsr/pkg/client"
+	"github.com/tangledbytes/go-vsr/pkg/ipv4port"
 	"github.com/tangledbytes/go-vsr/pkg/network"
 	"github.com/tangledbytes/go-vsr/pkg/replica"
 	vsrtime "github.com/tangledbytes/go-vsr/pkg/time"
@@ -89,7 +92,7 @@ const confAck = 0x6b
 // primary sends a Commit after a heartbeat timeout; a client broadcasts its pending request to
 // every replica after its request timeout).
 type Conf struct {
-	N         uint64 // replicas: len(d.Servers) (f = (N-1)/2), replica i on server i
+	N         uint64 // replicas: len(d.Servers) (f = (N-1)/2), one replica on each server
 	Heartbeat uint64 // replica.Config's HeartbeatTimeout: heartbeatMs(Heartbeat) ms
 	Request   uint64 // client.Config's RequestTimeout: requestMs(Request) ms
 }
@@ -206,6 +209,27 @@ func replicas(d Deployment) []string {
 		ms = append(ms, s.VSR)
 	}
 	return ms
+}
+
+// replicaID is server i's go-vsr replica ID: the position of its go-vsr address among the members
+// (replicas(d)) sorted as replica.New and client.New sort them (sort.Sort(ipv4port.ByLess)), which
+// is what go-vsr's replica ID is ("the index of the replica in the ClusterMembers list"). In a
+// well-formed deployment every member parses, and Less is a strict total order on distinct
+// addresses, so every machine sorts the members into the same list, whatever their order in d.
+func replicaID(d Deployment, i uint64) uint64 {
+	ms := make([]ipv4port.IPv4Port, len(d.Servers))
+	for j := 0; j < len(d.Servers); j++ {
+		if err := ms[j].FromHostPort(d.Servers[j].VSR); err != nil {
+			panic("vsrnet: replicaID: a member does not parse")
+		}
+	}
+	sort.Sort(ipv4port.ByLess(ms))
+	for j := 0; j < len(ms); j++ {
+		if ms[j].String() == d.Servers[i].VSR {
+			return uint64(j)
+		}
+	}
+	panic("vsrnet: replicaID: not a member")
 }
 
 // logger is the logger every go-vsr client and replica gets: it writes nothing (go-vsr's
@@ -584,7 +608,7 @@ func runClient(d Deployment, c uint64) {
 
 // Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
 // once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
-// the configuration, then runs replica i. It never returns then.
+// the configuration, then runs its replica. It never returns then.
 func Server(d Deployment, i uint64) {
 	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
 		return
@@ -596,8 +620,8 @@ func Server(d Deployment, i uint64) {
 	}
 }
 
-// runReplica runs replica i of the configuration conf at server i's go-vsr address
-// d.Servers[i].VSR, with the configuration's replicas as its members, serving the key-value store
+// runReplica runs server i's replica of the configuration conf (its ID replicaID(d, i)) at server
+// i's go-vsr address d.Servers[i].VSR, with the configuration's replicas as its members, serving the key-value store
 // vsrkv (go-vsr's cmd/example server's event loop: the network's events submitted to the replica,
 // the replica run, and a pause when nothing arrived).
 func runReplica(d Deployment, conf Conf, i uint64) {
@@ -609,7 +633,7 @@ func runReplica(d Deployment, conf Conf, i uint64) {
 		SrvHandler:       store.Handle,
 		Network:          tcp,
 		Time:             vsrtime.NewReal(),
-		ID:               i,
+		ID:               replicaID(d, i),
 		Members:          replicas(d),
 		Logger:           logger(),
 	})

@@ -130,7 +130,7 @@ abbrev heapAt [lctx : GoLocalContext] (G : GooseGlobalGS HasLC.hasLC remoteGF)
 '''
 
 KEEP_IMPORTS = ('TopLevelDefs', 'Net.Statement.DistDeploy', 'Robustness.Statement',
-                'examples.lib.remote.counter.Shared', 'Dsverify.Proof.Bounds')
+                'examples.lib.remote.counter.Shared', 'examples.lib.remote.Bounds')
 
 
 def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True, allowed_axioms=()):

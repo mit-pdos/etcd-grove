@@ -8,7 +8,7 @@ public import Dsverify.Proof.raxos.Proposer.Esp
 public import Dsverify.Proof.raxos.Proposer.Conv
 public import Perennial.Proof.sync.WaitGroupJoin
 public import Perennial.Proof.sync.Results
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

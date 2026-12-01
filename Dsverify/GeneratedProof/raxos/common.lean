@@ -3,7 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.bytes
-public import Dsverify.GeneratedProof.encoding.gob
+public import GeneratedProof.encoding.gob
 public import Dsverify.GeneratedProof.raxos.proto
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory

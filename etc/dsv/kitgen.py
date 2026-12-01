@@ -249,7 +249,7 @@ def spec_file(kit, kg):
         o.append(lines(st['import_list']))
     else:
         o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-        o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+        o.append('public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds\n')  # remoteStepBound (fix 5a)
         o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'

@@ -6,7 +6,7 @@ public import GeneratedProof.bufio
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.crypto.sha256
 public import Perennial.GeneratedProof.encoding.binary
-public import Dsverify.GeneratedProof.encoding.gob
+public import GeneratedProof.encoding.gob
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import Dsverify.GeneratedProof.github_com.imdea_software.swiftpaxos.client

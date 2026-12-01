@@ -4,7 +4,7 @@ The package fact of `github_com.imdea_software.swiftpaxos.hook` (dsv-swiftpaxos,
 module
 
 public import Dsverify.GeneratedProof.github_com.imdea_software.swiftpaxos.hook
-public import Dsverify.Proof.os.signal.Init
+public import Proof.os.signal.Init
 public import Proof.os.Init
 public import Proof.syscall.Init
 
