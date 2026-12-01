@@ -92,3 +92,20 @@ model for every file).
 
 Not proposed: `2>&1` (one description, one offset; the model keeps an offset per `*File`), `>>`
 (`O_APPEND` ignores `pwrite`'s offset), fd 0.
+
+## Stage 3 prerequisite (found 2026-12-01): `time`'s calendar and the local zone
+
+`log`'s `output` calls `formatHeader(buf, time.Now(), ...)`, which with the standard logger's
+`LstdFlags` calls `t.Date()` and `t.Clock()` (`Lmicroseconds`: `t.Nanosecond()`). Perennial's
+`time.toml` translates none of them. They run `t.locabs()`, which looks up the Location: for `Local`
+(the default without `LUTC`), `localLoc` is initialized once by `initLocal` (`TZ`, `/etc/localtime`,
+zoneinfo files read through `syscall`). So `log.Printf` through any logger with a date or time flag
+needs, in Perennial:
+- `Time.Date`, `Time.Clock`, `Time.Nanosecond`, `Time.UTC` (already), and their `abs*` helpers,
+  translated (plain arithmetic);
+- a Go model of the local zone: `initLocal` (or `Location.lookup` for `Local`) giving an arbitrary
+  offset. A model fixing `Local` to UTC removes behaviours (a program could panic unless the hour is
+  UTC's), so it would be unsound. Trusted: for Upamanyu's review, with stage 2.
+Without it, stage 3 can prove only loggers whose flags have neither `Ldate` nor `Ltime` (`New` with
+flags 0 or `Lmsgprefix`, the setters, `Output`, `Panic*` on such a logger): not `log.std`, not raft's
+`DefaultLogger` (`log.LstdFlags`).
