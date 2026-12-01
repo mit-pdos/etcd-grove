@@ -314,46 +314,218 @@ def armDep (γ : AntNames) (i : SID) : ArmV → IProp GF
   | some (w, r, v, false) => iprop(slotQ γ i r ∗ viewH γ i v ∗ ⌜v.ann = some w⌝ ∗ armRec γ i r v)
   | some (w, r, v, true) => iprop(slotQ γ i r ∗ viewH γ i (madeOf v) ∗ ⌜v.ann = some w⌝ ∗ armRec γ i r v)
 
-def armSlot (γ : AntNames) (γa : SID → GName) (i : SID) : IProp GF :=
-  iprop(∃ a : ArmV, armH γa i a ∗ armDep γ i a)
 
-/-- (#68 H2b, helper fc) **Node `i`'s deposit slot**: the write windows' second quarters of raft's pending-write
-record (`iface/Img.lean`'s `pwW`) deposited with the client at the writers' flush, each at a pending step, under
-a receipt (`antWb`: an element of the ghost map `γ.dep i`, its key below the counter `kc`). -/
-def depSlot (γ : AntNames) (i : SID) : IProp GF :=
-  iprop(∃ (Md : GMap Nat GName) (kc : Nat), ghostMapAuth (γ.dep i) 1 Md ∗
-    ([∗map] _k ↦ g ∈ Md, ∃ p : Pend, ghostVar g (1 : Qp).half.half (some p)) ∗
-    ⌜∀ j g, Md.lookup j = some g → j < kc⌝)
+/-! ### (#68 H2b, helper ha) The reply freeze: the flight state (design (d), `notes/hraft-antithesis-h2-refinement.md` §11)
+
+Per server `i`, the σ link holds (`srvSlot`, beside the arm slot and the deposit slot) the client's half of the tracer's
+cell (`cellH`: the response channel of the request in flight, `cellR`'s other half), the other half of the idle token
+(`frH`: `flightR` is exclusive, row A2), and the **flight map**: each response channel the set step annotated a request
+with (`Ent`: its request, its stage, closed or open, its sent answer's producer token out with a flusher or home). The
+stage's exclusive fragment (`γ.fl i`) is raft's `chan` while pending, the answer's wand's once answered, the link's once
+sent; the answer's record (`γ.fd i`) is persistent (raft's `done`). **The freeze** (`SlotOk.frz`): once the open entry is
+answered, the image's fields the reply reads agree with the answer's (`Frz`), and no deposit is in the slot; an unmade arm
+has a deposit in the slot or rewrites the stored term (`SlotOk.arm`). -/
+
+end link
+
+section flightTypes
+
+/-- A request's code (the flight map's values are countable). -/
+def netMsgCode : NetMsg → Nat × Pos
+  | .ae snd T prev pt ents lci => (0, Pos.Countable.encode (snd, T, prev, pt, ents, lci))
+  | .rv c T li lt => (1, Pos.Countable.encode (c, T, li, lt))
+  | .pv c T => (2, Pos.Countable.encode (c, T))
+  | .tn c => (3, Pos.Countable.encode c)
+  | .is snd T s st => (4, Pos.Countable.encode (snd, T, s, st))
+
+instance netMsg_countable : Pos.Countable NetMsg :=
+  Pos.Countable.ofInjective (fun m => Pos.Countable.encode (netMsgCode m))
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> (try simp only [netMsgCode, Prod.mk.injEq] at h) <;> (try omega) <;>
+        (obtain ⟨-, h⟩ := h; have h := Pos.encode_inj h; simp_all))
+
+/-- A response channel's names, as a tuple. -/
+def spscCode (x : SpscNames) : (GName × GName × GName × GName × GName × w64) × GName × GName :=
+  ((x.chanName.stateName, x.chanName.offerLockName, x.chanName.offerParkedPropName, x.chanName.offerParkedPredName,
+    x.chanName.offerContinuationName, x.chanName.chanCap), x.spscSentName, x.spscRecvName)
+
+theorem spscCode_inj : Function.Injective spscCode := by
+  rintro ⟨⟨a1, a2, a3, a4, a5, a6⟩, a7, a8⟩ ⟨⟨b1, b2, b3, b4, b5, b6⟩, b7, b8⟩ h
+  simp only [spscCode, Prod.mk.injEq] at h
+  obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩ := h
+  rfl
+
+instance spscNames_countable : Pos.Countable SpscNames :=
+  Pos.Countable.ofInjective (fun x => Pos.Countable.encode (spscCode x)) (fun _ _ h => spscCode_inj (Pos.encode_inj h))
+
+instance spscNames_decEq : DecidableEq SpscNames := fun a b =>
+  if h : spscCode a = spscCode b then isTrue (spscCode_inj h) else isFalse (fun e => h (e ▸ rfl))
+
+/-- A flight's stage: pending (raft holds `chan`), answered (raft's `respLaw` made `done`, the answer not yet sent), sent. -/
+inductive FSt where
+  | pend
+  | ans
+  | sent
+  deriving DecidableEq
+
+def FSt.toNat : FSt → Nat
+  | .pend => 0
+  | .ans => 1
+  | .sent => 2
+
+instance fst_countable : Pos.Countable FSt :=
+  Pos.Countable.ofInjective (fun s => Pos.Countable.encode s.toNat)
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> first | rfl | (simp [FSt.toNat] at h))
+
+/-- **A flight map entry** (the link's record of a response channel): the request, the stage, closed (its flight is
+over: the channel's consumer token at one answer received is kept, `usedC`), and (sent and open) the answer's producer
+token out with a flusher (`out`: the tracer's half of the cell is kept instead, the stage's fragment is the flusher's
+wand's, `flushSent`). -/
+structure Ent where
+  m : NetMsg
+  st : FSt
+  cl : Bool
+  out : Bool
+
+end flightTypes
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- The tie of server `i` (persistent): raft's pending-write record is named `g`. -/
+def tieF (γ : AntNames) (i : SID) (g : GName) : IProp GF := dghostVar (γ.tie i) DFrac.discard (some g)
+
+/-- The link's half of node `i`'s cell (the tracer's `cellR`). -/
+def cellH (γ : AntNames) (i : SID) (o : Option SpscNames) : IProp GF := ghostVar (γ.cell i) (1 : Qp).half o
+
+/-- A half of node `i`'s idle token (the tracer's `flightR`, exclusive). -/
+def frH (γ : AntNames) (i : SID) : IProp GF := ghostVar (γ.fr i) (1 : Qp).half true
+
+/-- A used response channel: its consumer's token at one answer received (the tracer's `chanUsed`). -/
+def usedC (γc : SpscNames) : IProp GF := iprop(∃ v : RPCResponse, spscConsumer (V := RPCResponse) γc [v])
+
+/-- **A parked half** of raft's pending-write record at `none` (an answer's, `respLaw`), of the tied name. -/
+def parked (γ : AntNames) (i : SID) : IProp GF :=
+  iprop(∃ g : GName, ghostVar g (1 : Qp).half (none : Option Pend) ∗ tieF γ i g)
+
+/-- **A deposit** (a writer's window quarter of the tied record, at a pending step). -/
+def depE (γ : AntNames) (i : SID) (g : GName) : IProp GF :=
+  iprop(∃ p : Pend, ghostVar g (1 : Qp).half.half (some p) ∗ tieF γ i g)
+
+def clB (k : SpscNames) : Bool → IProp GF
+  | true => usedC k
+  | false => iprop(True)
+
+def stB (γ : AntNames) (i : SID) (k : SpscNames) (m : NetMsg) : FSt → Bool → Bool → IProp GF
+  | .pend, _, _ => iprop(True)
+  | .ans, _, _ => parked γ i
+  | .sent, true, _ => iprop(k ↪[γ.fl i] (m, FSt.sent))
+  | .sent, false, true => cellH γ i (some k)
+  | .sent, false, false => iprop(k ↪[γ.fl i] (m, FSt.sent) ∗
+      ∃ r : RPCResponse, spscProducer (V := RPCResponse) k [r])
+
+/-- **What the link holds of a flight map entry.** -/
+def entB (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) : IProp GF :=
+  iprop(clB k e.cl ∗ stB γ i k e.m e.st e.cl e.out)
+
+/-- **The fields of the image a reply reads** agree (`respFreshImg`'s and `ImgD`'s). -/
+def Frz (m im : Img) : Prop := m.ub = im.ub ∧ m.log = im.log ∧ m.vterm = im.vterm ∧ m.sc = im.sc
+
+/-- **The slot's pure invariant** at the image `m`: the arm `a`, the deposits `Md` (keys below `kc`), the flight map's
+stages `F` and records `FD`, the entries `E`, the cell `o`. -/
+structure SlotOk (m : Img) (a : ArmV) (Md : GMap Nat GName) (kc : Nat) (F : GMap SpscNames (NetMsg × FSt))
+    (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent) (o : Option SpscNames) : Prop where
+  kc : ∀ j g, Md.lookup j = some g → j < kc
+  arm : ∀ w r v, a = some (w, r, v, false) → (∃ j g, Md.lookup j = some g) ∨ w = .term v.dur.term
+  fl : ∀ k, F.lookup k = (E.lookup k).map (fun e => (e.m, e.st))
+  fdm : ∀ k x, FD.lookup k = some x → ∃ e, E.lookup k = some e ∧ e.m = x.1 ∧ e.st ≠ .pend
+  fdn : ∀ k e, E.lookup k = some e → e.st ≠ .pend → FD.lookup k ≠ none
+  opn : ∀ k e, E.lookup k = some e → (e.cl = false ↔ o = some k)
+  cell : ∀ k, o = some k → E.lookup k ≠ none
+  out : ∀ k e, E.lookup k = some e → e.out = true → e.st = .sent ∧ e.cl = false
+  frz : ∀ k x, o = some k → FD.lookup k = some x → Frz m x.2.2.2 ∧ ∀ j, Md.lookup j = none
+
+/-- **Node `i`'s slot in the σ link** at its image `m`: its arm slot (the tracer's write armed), its deposit slot (helper
+fc: the windows' quarters deposited at the writers' flush, under receipts `antWb`), and (helper ha) its flight state. -/
+def srvSlot (γ : AntNames) (γa : SID → GName) (i : SID) (m : Img) : IProp GF :=
+  iprop(∃ (a : ArmV) (Md : GMap Nat GName) (kc : Nat) (F : GMap SpscNames (NetMsg × FSt))
+      (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent) (o : Option SpscNames),
+    armH γa i a ∗ armDep γ i a ∗ ghostMapAuth (γ.dep i) 1 Md ∗ ([∗map] _k ↦ g ∈ Md, depE γ i g) ∗
+    ghostMapAuth (γ.fl i) 1 F ∗ ghostMapAuth (γ.fd i) 1 FD ∗ cellH γ i o ∗ frH γ i ∗
+    ([∗map] k ↦ e ∈ E, entB γ i k e) ∗ ⌜SlotOk m a Md kc F FD E o⌝)
 
 /-- (#68 H2b, helper fc) **The receipt of a write window's deposit** (`hk.img.wb`): the deposit slot of node `i`
 holds a quarter of the record `g` under it. -/
 def antWb (γ : AntNames) (i : SID) (g : GName) : IProp GF := iprop(∃ k : Nat, k ↪[γ.dep i] g)
 
-/-- **The per-server link** (`AntCtx.lk`'s instance): the client's quarter of each
-server's image (`M j`, its image at the copy `σ`, its stores' contents those of the views, `D`), and
-each server's arm slot and (helper fc) deposit slot. -/
+/-- (helper ha) **What an arm needs** (row K2): its deposit's receipt (read: the deposit is in the slot until the write's
+step), or, a write with no deposit (`NewRaft`'s rewrite of the stored term, `stWin`'s third disjunct), the stored term
+rewritten (row K7: the step leaves the image unchanged). -/
+def armEv (γ : AntNames) (i : SID) (w : Write) (v : NodeV) : Option GName → IProp GF
+  | some g => antWb γ i g
+  | none => iprop(⌜w = .term v.dur.term⌝)
+
+/-- (helper ha) What a writer carries to its arm: its deposit's receipt (`some g`), or nothing (`none`, a rewrite of the
+stored term, whose fact the report gives). -/
+def armR (γ : AntNames) (i : SID) : Option GName → IProp GF
+  | some g => antWb γ i g
+  | none => iprop(True)
+
+/-- **The per-server link** (`AntCtx.lk`'s instance): the client's quarter of each server's image (`M j`, its image at
+the copy `σ`, its stores' contents those of the views, `D`), and each server's slot at its image. -/
 def lkC (γ : AntNames) (γg : GNames) (ids : List SID) (γa : SID → GName) (σ : PState) (D : SID → Dur) :
     IProp GF :=
-  iprop((∃ M : SID → Img, ([∗list] j ∈ ids, imgQ γg j (M j)) ∗ ⌜∀ j ∈ ids, ImgOk σ j (M j) ∧ ImgD (M j) (D j)⌝) ∗
-    ([∗list] j ∈ ids, armSlot γ γa j) ∗ [∗list] j ∈ ids, depSlot γ j)
+  iprop(∃ M : SID → Img, ([∗list] j ∈ ids, imgQ γg j (M j)) ∗ ⌜∀ j ∈ ids, ImgOk σ j (M j) ∧ ImgD (M j) (D j)⌝ ∗
+    [∗list] j ∈ ids, srvSlot γ γa j (M j))
 
 instance armH_timeless γa i a : Timeless (armH (GF := GF) γa i a) := by unfold armH; infer_instance
 instance armDep_timeless γ i a : Timeless (armDep (GF := GF) γ i a) := by
   rcases a with _ | ⟨w, r, v, _ | _⟩ <;> (unfold armDep; unfold slotQ viewH armRec regF) <;> infer_instance
-instance armSlot_timeless γ γa i : Timeless (armSlot (GF := GF) γ γa i) := by
-  unfold armSlot; infer_instance
-instance depSlot_timeless γ i : Timeless (depSlot (GF := GF) γ i) := by
-  unfold depSlot; infer_instance
+instance tieF_persistent γ i g : Persistent (tieF (GF := GF) γ i g) := by unfold tieF; infer_instance
+instance tieF_timeless γ i g : Timeless (tieF (GF := GF) γ i g) := by unfold tieF; infer_instance
+instance depE_timeless γ i g : Timeless (depE (GF := GF) γ i g) := by unfold depE; infer_instance
+instance clB_timeless k b : Timeless (clB (GF := GF) k b) := by
+  cases b <;> simp only [clB, usedC, spscConsumer] <;> infer_instance
+instance stB_timeless γ i k m st cl ou : Timeless (stB (GF := GF) γ i k m st cl ou) := by
+  cases st <;> cases cl <;> cases ou <;> simp only [stB, parked, cellH, tieF, spscProducer] <;> infer_instance
+instance entB_timeless γ i k e : Timeless (entB (GF := GF) γ i k e) := by
+  unfold entB; infer_instance
+instance srvSlot_timeless γ γa i m : Timeless (srvSlot (GF := GF) γ γa i m) := by
+  unfold srvSlot cellH frH; infer_instance
 
 instance lkC_timeless γ γg ids γa σ D : Timeless (lkC (GF := GF) γ γg ids γa σ D) := by
   unfold lkC
   have h1 : ∀ M : SID → Img, Timeless ([∗list] j ∈ ids, imgQ (GF := GF) γg j (M j)) :=
     fun M => BigSepL.bigSepL_timeless (fun _ => inferInstance)
-  have h2 : Timeless ([∗list] j ∈ ids, armSlot (GF := GF) γ γa j) :=
-    BigSepL.bigSepL_timeless (fun _ => inferInstance)
-  have h3 : Timeless ([∗list] j ∈ ids, depSlot (GF := GF) γ j) :=
-    BigSepL.bigSepL_timeless (fun _ => inferInstance)
+  have h2 : ∀ M : SID → Img, Timeless ([∗list] j ∈ ids, srvSlot (GF := GF) γ γa j (M j)) :=
+    fun M => BigSepL.bigSepL_timeless (fun _ => inferInstance)
   infer_instance
+
+/-- The slot at an image whose read fields stay (an election's step). -/
+theorem srvSlot_frz (γ : AntNames) (γa : SID → GName) (i : SID) (m m' : Img) (h : ∀ x : Img, Frz m x → Frz m' x) :
+    srvSlot (GF := GF) γ γa i m ⊢ srvSlot γ γa i m' := by
+  unfold srvSlot
+  iintro ⟨%a, %Md, %kc, %F, %FD, %E, %o, H1, H2, H3, H4, H5, H6, H7, H8, H9, %hok⟩
+  iexists a, Md, kc, F, FD, E, o
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9
+  ipureintro
+  exact { hok with frz := fun k x ho hx => ⟨h _ (hok.frz k x ho hx).1, (hok.frz k x ho hx).2⟩ }
+
+/-- The whole record and another half of it cannot both be held. -/
+theorem ghostVar_one_half (g : GName) (a b : Option Pend) :
+    ghostVar (GF := GF) g 1 a ∗ ghostVar g (1 : Qp).half b ⊢ iprop(False) := by
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %h
+  exfalso
+  have h1 := h.1
+  simp only [Qp.le_iff, Qp.val_add, Qp.val_one, Qp.val_half] at h1
+  grind
 
 theorem psLb_srvs (γg : GNames) (σ : PState) : gprot.psLb (GF := GF) γg σ ⊢ ⌜σ.srvs = γg.srvs⌝ := by
   unfold gprot.psLb
@@ -367,7 +539,7 @@ theorem lkC_linkSync (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
   intro E σ σ1 D hE
   rw [hlk]
   unfold lkC
-  iintro ⟨#Hg, #Hlb, #Hlb1, ⟨%M, Hq, %hM⟩, Harm⟩
+  iintro ⟨#Hg, #Hlb, #Hlb1, ⟨%M, Hq, %hM, Hsl⟩⟩
   ihave %hs := psLb_srvs ac.γg σ $$ Hlb
   imod gprot.psLb_img E (fun p hp => hE p (hmask p hp)) ac.γg σ σ1 ac.ids (fun j hj => by rw [hids]; exact hj) M
     $$ [Hg Hlb Hlb1 Hq] with ⟨%σ', %h, #Hlb', Hq⟩
@@ -381,8 +553,7 @@ theorem lkC_linkSync (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
     have hj' : j ∈ ac.ids := by rw [← hids, ← hs]; exact hj
     exact nodeKeeps_of_img hgi.1 hg (hM j hj').1 (hM' j hj') (hM j hj').2
   isplitr; · iexact Hlb'
-  iframe Harm
-  iexists M; iframe Hq
+  iexists M; iframe Hq Hsl
   ipureintro; exact fun j hj => ⟨hM' j hj, (hM j hj).2⟩
 
 
@@ -406,50 +577,86 @@ theorem antAt_lk (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ
   exact ⟨by iintro ⟨H1, H2, H8, H3, H4, ⟨H5, H6⟩, H7⟩; iframe,
          by iintro ⟨H1, H2, H8, H3, H4, H5, H6, H7⟩; iframe⟩
 
-/-- (helper fc) **A deposit**: a window's quarter of the record `g` (at a pending step) into node `i`'s deposit
-slot, under a fresh receipt. -/
-theorem depSlot_deposit (γ : AntNames) (i : SID) (g : GName) (p : Pend) (E : CoPset) :
-    depSlot (GF := GF) γ i ∗ ghostVar g (1 : Qp).half.half (some p) ⊢ |={E}=> depSlot γ i ∗ antWb γ i g := by
-  iintro ⟨Hs, Hq⟩
-  unfold depSlot
-  icases Hs with ⟨%Md, %kc, HM, Hm, %hM⟩
+/-- (helper ha) **Node `i`'s slot, opened** (an accessor of the invariant): its image's quarter and its slot, closed at
+the same image. -/
+theorem ant_slotAcc (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
+    (hE : ↑antN ⊆ E) (i : SID) (hi : i ∈ ac.ids) :
+    antInv (GF := GF) ac ⊢ |={E, E \ ↑antN}=> ∃ m : Img, imgQ ac.γg i m ∗ srvSlot ac.γ γa i m ∗
+      (imgQ ac.γg i m -∗ srvSlot ac.γ γa i m ={E \ ↑antN, E}=∗ True) := by
+  iintro #Hinv
+  unfold antInv
+  imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
+  unfold antBody
+  icases HX with ⟨%X, HX⟩
+  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
+  unfold lkC
+  icases Hl with ⟨%M, Hq, %hM, Hs⟩
+  ihave ⟨Hqi, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ Hq
+  ihave ⟨Hsi, Hscl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => srvSlot (GF := GF) ac.γ γa j (M j)) $$ Hs
+  imodintro
+  iexists (M i)
+  iframe Hqi Hsi
+  iintro Hqi Hsi
+  ihave Hq := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M j)) %(fun _ _ => rfl) Hqi
+  ihave Hs := Hscl $$ %(fun j => srvSlot (GF := GF) ac.γ γa j (M j)) %(fun _ _ => rfl) Hsi
+  iapply Hclose
+  iexists X
+  iapply (antAt_lk ac γa hlk X).2
+  iframe Hcoll Htok Hcp Hall Hlb Hnodes
+  isplitr; · ipureintro; exact hp
+  unfold lkC
+  iexists M
+  iframe Hq Hs
+  ipureintro; exact hM
+
+/-- (helper fc, ha) **A deposit**: a window's quarter of the tied record `g` (at a pending step) into node `i`'s deposit
+map, under a fresh receipt. -/
+theorem depM_deposit (γ : AntNames) (i : SID) (Md : GMap Nat GName) (kc : Nat) (hkc : ∀ j g, Md.lookup j = some g → j < kc)
+    (g : GName) (p : Pend) (E : CoPset) :
+    ghostMapAuth (GF := GF) (γ.dep i) 1 Md ∗ ([∗map] _k ↦ g' ∈ Md, depE γ i g') ∗
+      ghostVar g (1 : Qp).half.half (some p) ∗ tieF γ i g ⊢
+      |={E}=> ghostMapAuth (γ.dep i) 1 (Md.insert kc g) ∗ ([∗map] _k ↦ g' ∈ Md.insert kc g, depE γ i g') ∗
+        antWb γ i g := by
+  iintro ⟨HM, Hm, Hq, #Ht⟩
   have hfresh : Md.lookup kc = none := by
     cases hk : Md.lookup kc with
     | none => rfl
-    | some g' => exact absurd (hM kc g' hk) (Nat.lt_irrefl _)
+    | some g' => exact absurd (hkc kc g' hk) (Nat.lt_irrefl _)
   imod ghost_map_insert kc g hfresh $$ HM with ⟨HM, Htok⟩
   imodintro
-  isplitl [HM Hm Hq]
-  · iexists Md.insert kc g, kc + 1
-    iframe HM
-    isplitl [Hm Hq]
-    · iapply (BigSepM.bigSepM_insert (Φ := fun (_ : Nat) (g : GName) =>
-        iprop(∃ p : Pend, ghostVar (GF := GF) g (1 : Qp).half.half (some p))) ((gmap_get?_eq Md kc).trans hfresh)).2
-      iframe Hm
-      iexists p; iexact Hq
-    ipureintro
-    intro j g' hj
-    by_cases hkj : kc = j
-    · subst hkj; omega
-    · rw [GMap.lookup_insert_ne Md g hkj] at hj
-      have := hM j g' hj; omega
+  iframe HM
+  isplitl [Hm Hq]
+  · iapply (BigSepM.bigSepM_insert (Φ := fun (_ : Nat) (g : GName) => depE (GF := GF) γ i g)
+      ((gmap_get?_eq Md kc).trans hfresh)).2
+    iframe Hm
+    unfold depE
+    iexists p; iframe Hq Ht
   unfold antWb
   iexists kc; iexact Htok
 
+theorem depM_kc (Md : GMap Nat GName) (kc : Nat) (g : GName) (hkc : ∀ j g, Md.lookup j = some g → j < kc) :
+    ∀ j g', (Md.insert kc g).lookup j = some g' → j < kc + 1 := by
+  intro j g' hj
+  by_cases hkj : kc = j
+  · subst hkj; omega
+  · rw [GMap.lookup_insert_ne Md g hkj] at hj
+    have := hkc j g' hj; omega
+
 /-- (helper fc) **A receipt redeemed** (at the write's step): the deposited quarter back, with raft's half and the
 window's first quarter the record whole. -/
-theorem depSlot_take (γ : AntNames) (i : SID) (g : GName) (v : Option Pend) (E : CoPset) :
-    depSlot (GF := GF) γ i ∗ ghostVar g (1 : Qp).half v ∗ ghostVar g (1 : Qp).half.half v ∗ antWb γ i g ⊢
-      |={E}=> depSlot γ i ∗ ghostVar g 1 v := by
-  iintro ⟨Hs, Hh, Hq, Hw⟩
-  unfold depSlot antWb
-  icases Hs with ⟨%Md, %kc, HM, Hm, %hM⟩
+theorem depM_take (γ : AntNames) (i : SID) (Md : GMap Nat GName) (g : GName) (v : Option Pend) (E : CoPset) :
+    ghostMapAuth (GF := GF) (γ.dep i) 1 Md ∗ ([∗map] _k ↦ g' ∈ Md, depE γ i g') ∗ ghostVar g (1 : Qp).half v ∗
+      ghostVar g (1 : Qp).half.half v ∗ antWb γ i g ⊢
+      |={E}=> ∃ k : Nat, ⌜Md.lookup k = some g⌝ ∗ ghostMapAuth (γ.dep i) 1 (Md.delete k) ∗
+        ([∗map] _k ↦ g' ∈ Md.delete k, depE γ i g') ∗ ghostVar g 1 v := by
+  iintro ⟨HM, Hm, Hh, Hq, Hw⟩
+  unfold antWb
   icases Hw with ⟨%k, Htok⟩
   icombine HM Htok gives %hk'
   have hk := (gmap_get?_eq Md k).trans hk'
-  ihave ⟨Hk, Hm⟩ := (BigSepM.bigSepM_delete (Φ := fun (_ : Nat) (g : GName) =>
-      iprop(∃ p : Pend, ghostVar (GF := GF) g (1 : Qp).half.half (some p))) hk).1 $$ Hm
-  icases Hk with ⟨%p, Hk⟩
+  ihave ⟨Hk, Hm⟩ := (BigSepM.bigSepM_delete (Φ := fun (_ : Nat) (g : GName) => depE (GF := GF) γ i g) hk).1 $$ Hm
+  unfold depE
+  icases Hk with ⟨%p, Hk, -⟩
   ihave %he := ghostVar_agree g _ _ _ _ $$ Hq Hk
   subst he
   imod ghost_map_delete $$ HM Htok with HM
@@ -462,62 +669,27 @@ theorem depSlot_take (γ : AntNames) (i : SID) (g : GName) (v : Option Pend) (E 
     · iexact Hh
     · iexact Hhh
   imodintro
-  iframe Hw
-  iexists Md.delete k, kc
-  iframe HM Hm
-  ipureintro
-  intro j g' hj
+  iexists k
+  iframe HM Hm Hw
+  ipureintro; exact hk'
+
+theorem lookup_delete_sub (Md : GMap Nat GName) (k j : Nat) (g : GName) (h : (Md.delete k).lookup j = some g) :
+    Md.lookup j = some g := by
   by_cases hkj : k = j
-  · subst hkj; rw [GMap.lookup_delete] at hj; cases hj
-  · rw [GMap.lookup_delete_ne Md hkj] at hj; exact hM j g' hj
-
-/-- (helper fc) What raft lends at a write's step (`pwW_close`'s), closed through the deposit slot: the record
-whole. -/
-theorem depSlot_close (hk : RaftHooks GF) (γ : AntNames) (i : SID) (hwb : hk.img.wb = antWb γ) (g : GName)
-    (v : Option Pend) (E : CoPset) :
-    depSlot (GF := GF) γ i ∗ (ghostVar g 1 v ∨
-        (ghostVar g (1 : Qp).half v ∗ ghostVar g (1 : Qp).half.half v ∗ hk.img.wb i g)) ⊢
-      |={E}=> depSlot γ i ∗ ghostVar g 1 v := by
-  rw [hwb]
-  iintro ⟨Hs, (H1 | ⟨Hh, Hq, Hw⟩)⟩
-  · imodintro; iframe Hs H1
-  · iapply depSlot_take γ i g v E
-    iframe Hs Hh Hq Hw
-
-/-- (helper fc) **A writer's deposit** (at its flush): its window's second quarter of the record `g` into node
-`i`'s deposit slot, the receipt back. -/
-theorem ant_deposit (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
-    (hE : ↑antN ⊆ E) (i : SID) (hi : i ∈ ac.ids) (g : GName) (p : Pend) :
-    antInv (GF := GF) ac ∗ ghostVar g (1 : Qp).half.half (some p) ⊢ |={E}=> antWb ac.γ i g := by
-  iintro ⟨#Hinv, Hq⟩
-  unfold antInv
-  imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
-  unfold antBody
-  icases HX with ⟨%X, HX⟩
-  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
-  unfold lkC
-  icases Hl with ⟨HM, Harm, Hdp⟩
-  ihave ⟨Hdi, Hdcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => depSlot (GF := GF) ac.γ j) $$ Hdp
-  imod depSlot_deposit ac.γ i g p (E \ ↑antN) $$ [Hdi Hq] with ⟨Hdi, Hw⟩
-  · iframe Hdi Hq
-  ihave Hdp := Hdcl $$ %(fun j => depSlot (GF := GF) ac.γ j) %(fun _ _ => rfl) Hdi
-  imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hdp Hnodes] with -
-  · iexists X
-    iapply (antAt_lk ac γa hlk X).2
-    iframe Hcoll Htok Hcp Hall Hlb Hnodes
-    isplitr; · ipureintro; exact hp
-    unfold lkC; iframe HM Harm Hdp
-  imodintro
-  iexact Hw
+  · subst hkj; rw [GMap.lookup_delete] at h; cases h
+  · rw [GMap.lookup_delete_ne Md hkj] at h; exact h
 
 /-- **The image law of the traced deployment** (`imgLaw`, hook R9's client side): raft's step of node `i`'s
 image happens inside the report protocol's invariant. A write's step (the store's armed token) makes the
 write (`sim_madeH.law`); `i`'s election syncs the copy (`sim_sync.law`); a write under a snapshot cannot
-happen (the snapshot store is empty). -/
+happen (the snapshot store is empty). (helper ha) The reply freeze (rows K2-K5, K7): while the open flight is answered,
+no deposit is in the slot, so the armed write is a rewrite of the stored term (the arm's evidence, `SlotOk.arm`), which
+keeps the image's read fields (`Frz`); an election keeps them too. -/
 theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hids : ac.γg.srvs = ac.ids) (hm : sim_madeH.law) (hs : sim_sync.law) (hk : RaftHooks GF)
     (hN : hk.img.N = antN) (har : hk.img.ar = antAr γa) (hcl : hk.img.cl = antCl γa)
-    (hwb : hk.img.wb = antWb ac.γ) (ownSS : SnapLatest → IProp GF) (hss : ∀ lat, ownSS lat ⊢ ⌜lat = none⌝) (k : Nat) (i : SID)
+    (hwb : hk.img.wb = antWb ac.γ) (ownSS : SnapLatest → IProp GF)
+    (hss : ∀ lat, ownSS lat ⊢ ⌜lat = none⌝) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) :
     antInv (GF := GF) ac ∗ gprot.Inv ac.γg ⊢ imgLaw ac.γg hk ownSS i := by
   iintro ⟨#Hinv, #Hg⟩
@@ -550,7 +722,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
     obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
     unfold lkC
-    icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm⟩
+    icases Hl with ⟨%M, Hq, %hM, Hsl⟩
     ihave ⟨Hqi, Hqcl⟩ := sids_acc ac.ids hnd i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ Hq
     imodintro
     iexists (M i)
@@ -561,6 +733,12 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     let M' : SID → Img := upd M i m'
     ihave Hq := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M' j)) %(fun j hj => by simp [M', upd_ne M i j m' hj]) [Hq']
     · simp only [M', upd_same]; iexact Hq'
+    ihave ⟨Hsi, Hscl⟩ := sids_acc ac.ids hnd i hi (fun j => srvSlot (GF := GF) ac.γ γa j (M j)) $$ Hsl
+    ihave Hsi := srvSlot_frz ac.γ γa i (M i) m' (fun x hx => by
+      obtain ⟨a1, a2, a3, a4⟩ := hx
+      refine ⟨?_, ?_, ?_, ?_⟩ <;> (rw [hst1]; assumption)) $$ Hsi
+    ihave Hsl := Hscl $$ %(fun j => srvSlot (GF := GF) ac.γ γa j (M' j)) %(fun j hj => by simp [M', upd_ne M i j m' hj]) [Hsi]
+    · simp only [M', upd_same]; iexact Hsi
     imod gprot.psLb_img (E \ ↑antN) hGE ac.γg X.σ X.σ ac.ids (fun j hj => by rw [hids]; exact hj) M'
       $$ [Hg Hlb Hq] with ⟨%σ', %h, #Hlb', Hq⟩
     · iframe; iframe #
@@ -586,7 +764,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       · ipureintro; exact hx
       · iapply nodeInv_move ac y x (X.V y) X.σ σ' hg
           (hkp y (by rw [hsrvs]; exact List.mem_of_getElem? hy)) $$ H
-    imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Harm Hn] with -
+    imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Hsl Hn] with -
     · iexists ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩
       iapply (antAt_lk ac γa hlk _).2
       iframe Hcoll Htok Hcp Hall Hlb' Hn
@@ -594,8 +772,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       · ipureintro; exact ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi,
           fun k i x hk hx hr => hR.2 k i x hk hx hr⟩
       unfold lkC
-      iframe Harm
-      iexists M'; iframe Hq
+      iexists M'; iframe Hq Hsl
       ipureintro
       intro j hj
       refine ⟨hM' j hj, ?_⟩
@@ -620,21 +797,30 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
     obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
     unfold lkC
-    icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm, Hdp⟩
+    icases Hl with ⟨%M, Hq, %hM, Hsl⟩
+    ihave ⟨Hsi, Hscl⟩ := sids_acc ac.ids hnd i hi (fun j => srvSlot (GF := GF) ac.γ γa j (M j)) $$ Hsl
+    iunfold srvSlot at Hsi
+    icases Hsi with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha', Hdep, HMd, Hmd, HF, HFD, Hc, Hfr, HE, %hok⟩
     -- (helper fc) the record whole, the window's deposited quarter (if any) taken back
-    ihave ⟨Hdi, Hdcl⟩ := sids_acc ac.ids hnd i hi (fun j => depSlot (GF := GF) ac.γ j) $$ Hdp
-    imod depSlot_close hk ac.γ i hwb gp pv (E \ ↑antN) $$ [Hdi Hpw] with ⟨Hdi, Hpw⟩
-    · iframe Hdi Hpw
-    ihave Hdp := Hdcl $$ %(fun j => depSlot (GF := GF) ac.γ j) %(fun _ _ => rfl) Hdi
-    ihave ⟨Hqi, Hqcl⟩ := sids_acc ac.ids hnd i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ Hq
+    rw [hwb]
+    ihave Htake : iprop(|={E \ ↑antN}=> ∃ Md' : GMap Nat GName,
+        ⌜∀ j g, Md'.lookup j = some g → Md.lookup j = some g⌝ ∗
+        ghostMapAuth (ac.γ.dep i) 1 Md' ∗ ([∗map] _k ↦ g' ∈ Md', depE (GF := GF) ac.γ i g') ∗ ghostVar gp 1 pv)
+      $$ [HMd Hmd Hpw]
+    · icases Hpw with (H1 | ⟨Hh, Hq1, Hw⟩)
+      · imodintro; iexists Md; iframe HMd Hmd H1; ipureintro; exact fun _ _ h => h
+      · imod depM_take ac.γ i Md gp pv (E \ ↑antN) $$ [HMd Hmd Hh Hq1 Hw] with ⟨%kd, %hkd, HMd, Hmd, H1⟩
+        · iframe HMd Hmd Hh Hq1 Hw
+        imodintro; iexists Md.delete kd; iframe HMd Hmd H1
+        ipureintro; exact fun j g h => lookup_delete_sub Md kd j g h
+    imod Htake with ⟨%Md', %hsub, HMd, Hmd, Hpw⟩
     -- the arm slot: armed with `w`, the tracer's view deposited
-    ihave ⟨Hai, Hacl⟩ := sids_acc ac.ids hnd i hi (fun j => armSlot (GF := GF) ac.γ γa j) $$ Harm
-    unfold armSlot armH
-    icases Hai with ⟨%a, Ha', Hdep⟩
+    unfold armH
     ihave %hae := ghostVar_agree (γa i) a _ _ _ $$ Ha' Ha
     subst hae
     unfold armDep
     icases Hdep with ⟨Hslot', Hview', %hann, #Hrec⟩
+    ihave ⟨Hqi, Hqcl⟩ := sids_acc ac.ids hnd i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ Hq
     -- node `i`'s part: idle at `r`, view `v`
     ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
     ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
@@ -653,6 +839,25 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     icases Hc with (%hw | ⟨%hw, -⟩)
     rotate_left
     · simp at hw
+    -- (helper ha) the freeze kept (rows K4, K7): an answer sent leaves no deposit, so the write is the stored term's
+    -- rewrite, which keeps the image
+    have hfrz' : ∀ kk y, o = some kk → FD.lookup kk = some y → Frz m' y.2.2.2 ∧ ∀ j, Md'.lookup j = none := by
+      intro kk y hko hy
+      obtain ⟨e, he, -, -⟩ := hok.fdm kk y hy
+      obtain ⟨hf, hmd⟩ := hok.frz kk y hko hy
+      refine ⟨?_, fun j => ?_⟩
+      · rcases hok.arm w r v rfl with ⟨j, g, hj⟩ | hw'
+        · rw [hmd j] at hj; cases hj
+        · subst hw'
+          have hub : (M i).ub = v.dur.term := by
+            rw [(hM i hi).2.2.1]; show (X.V i).dur.term = v.dur.term; rw [hvw]
+          simp only [wop, ImgStep, if_true] at hst
+          subst hst
+          obtain ⟨a1, a2, a3, a4⟩ := hf
+          exact ⟨hub.symm.trans a1, a2, a3, a4⟩
+      · cases h : Md'.lookup j with
+        | none => rfl
+        | some g => have := hsub j g h; rw [hmd j] at this; cases this
     let M' : SID → Img := upd M i m'
     ihave Hq := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M' j)) %(fun j hj => by simp [M', upd_ne M i j m' hj]) [Hq']
     · simp only [M', upd_same]; iexact Hq'
@@ -697,15 +902,24 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       exact ⟨hg, hkeep j (by rw [hsrvs]; exact hj) hji⟩
     ihave #Hf := nodes_frame_move (GF := GF) ac X X' k i hik hnd rfl (fun j hj => upd_ne X.V i j _ hj) hmv
     ihave Hn := Hrest $$ %(nodeAt (GF := GF) ac X') Hf Hk
-    ihave Harm := Hacl $$ %(fun j => armSlot (GF := GF) ac.γ γa j) %(fun _ _ => rfl) [Ha' Hslot' Hview']
-    · unfold armSlot armH
-      iexists (some (w, r, v, true))
-      iframe Ha'
-      simp only [armDep]
-      unfold slotQ viewH
-      iframe Hslot' Hview' Hrec
-      ipureintro; exact hann
-    imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Harm Hdp Hn] with -
+    ihave Hsl := Hscl $$ %(fun j => srvSlot (GF := GF) ac.γ γa j (M' j))
+      %(fun j hj => by simp [M', upd_ne M i j m' hj]) [Ha' Hslot' Hview' HMd Hmd HF HFD Hc Hfr HE]
+    · simp only [M', upd_same]
+      unfold srvSlot
+      iexists (some (w, r, v, true)), Md', kc, F, FD, EE, o
+      unfold armH
+      iframe Ha' HMd Hmd HF HFD Hc Hfr HE
+      isplitl [Hslot' Hview']
+      · simp only [armDep]
+        unfold slotQ viewH
+        iframe Hslot' Hview' Hrec
+        ipureintro; exact hann
+      ipureintro
+      exact { hok with
+        kc := fun j g h => hok.kc j g (hsub j g h)
+        arm := fun w' r' v' h => by simp at h
+        frz := hfrz' }
+    imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Hsl Hn] with -
     · iexists X'
       iapply (antAt_lk ac γa hlk X').2
       iframe Hcoll Htok Hcp Hall Hlb' Hn
@@ -714,8 +928,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
         exact ⟨by show Sim ac.cfg X.S σ' (upd X.V i (madeOf v)); rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi,
           fun k i x hk hx hr => hR.2 k i x hk hx hr⟩
       unfold lkC
-      iframe Harm Hdp
-      iexists M'; iframe Hq
+      iexists M'; iframe Hq Hsl
       ipureintro
       intro j hj
       refine ⟨hM' j hj, ?_⟩
@@ -737,42 +950,57 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
 report, its write `w` announced): its view and a quarter of its slot go into the invariant's arm slot, with
 the record of the report that announced it (`armRec`); the tracer keeps the slot's other quarter, the
 wrapper the armed token (`antAr`'s). (helper tv: was the whole `idleTok`, which left the tracer no way to
-tell, at the disarm, that the view made was its own.) -/
+tell, at the disarm, that the view made was its own.) (helper ha) It reads its evidence (`armEv`, row K2): its deposit's
+receipt, or a rewrite of the stored term. -/
 theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
     (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (r : Nat) (v : NodeV) (w : Write)
-    (hann : v.ann = some w) :
-    antInv (GF := GF) ac ∗ slotQ ac.γ i r ∗ viewH ac.γ i v ∗ armRec ac.γ i r v ∗ armH γa i none ⊢
-      |={E}=> armH γa i (some (w, r, v, false)) := by
-  iintro ⟨#Hinv, Hs, Hv, #Hrec, Ha⟩
-  unfold antInv
-  imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
-  unfold antBody
-  icases HX with ⟨%X, HX⟩
-  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
-  unfold lkC
-  icases Hl with ⟨HM, Harm, Hdp⟩
-  ihave ⟨Hai, Hacl⟩ := sids_acc ac.ids hp.2.2.2.1 i (List.mem_of_getElem? hik)
-    (fun j => armSlot (GF := GF) ac.γ γa j) $$ Harm
-  unfold armSlot armH
-  icases Hai with ⟨%a, Ha', Hdep⟩
+    (hann : v.ann = some w) (dep : Option GName) :
+    antInv (GF := GF) ac ∗ slotQ ac.γ i r ∗ viewH ac.γ i v ∗ armRec ac.γ i r v ∗ armH γa i none ∗
+      armEv ac.γ i w v dep ⊢
+      |={E}=> armH γa i (some (w, r, v, false)) ∗ armEv ac.γ i w v dep := by
+  iintro ⟨#Hinv, Hs, Hv, #Hrec, Ha, Hev⟩
+  imod ant_slotAcc ac γa hlk E hE i (List.mem_of_getElem? hik) $$ Hinv with ⟨%m, Hq, Hsl, Hcl⟩
+  iunfold srvSlot at Hsl
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha', Hdep, HMd, Hmd, HF, HFD, Hc, Hfr, HE, %hok⟩
+  unfold armH
   ihave %hae := ghostVar_agree (γa i) a _ _ _ $$ Ha' Ha
   subst hae
+  ihave Hx : iprop(⌜(∃ j g, Md.lookup j = some g) ∨ w = .term v.dur.term⌝ ∗ armEv ac.γ i w v dep ∗
+      ghostMapAuth (ac.γ.dep i) 1 Md) $$ [Hev HMd]
+  · rcases dep with _ | g
+    · simp only [armEv]
+      icases Hev with %h
+      iframe HMd
+      isplitr
+      · ipureintro; exact Or.inr h
+      ipureintro; exact h
+    · simp only [armEv]
+      unfold antWb
+      icases Hev with ⟨%j, Hj⟩
+      icombine HMd Hj gives %hj
+      iframe HMd
+      isplitr
+      · ipureintro; exact Or.inl ⟨j, g, hj⟩
+      iexists j; iexact Hj
+  icases Hx with ⟨%hev, Hev, HMd⟩
   imod ghostVar_update_halves (some (w, r, v, false) : ArmV) (γa i) _ _ $$ Ha' Ha with ⟨Ha', Ha⟩
-  ihave Harm := Hacl $$ %(fun j => armSlot (GF := GF) ac.γ γa j) %(fun _ _ => rfl) [Ha' Hs Hv]
-  · unfold armSlot armH
-    iexists (some (w, r, v, false))
-    iframe Ha'
-    simp only [armDep]
-    iframe Hs Hv Hrec
-    ipureintro; exact hann
-  imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hdp Hnodes] with -
-  · iexists X
-    iapply (antAt_lk ac γa hlk X).2
-    iframe Hcoll Htok Hcp Hall Hlb Hnodes
-    isplitr; · ipureintro; exact hp
-    unfold lkC; iframe HM Harm Hdp
+  imod Hcl $$ Hq [Ha' Hs Hv HMd Hmd HF HFD Hc Hfr HE] with -
+  · unfold srvSlot
+    iexists (some (w, r, v, false)), Md, kc, F, FD, EE, o
+    unfold armH
+    iframe Ha' HMd Hmd HF HFD Hc Hfr HE
+    isplitl [Hs Hv]
+    · simp only [armDep]; iframe Hs Hv Hrec; ipureintro; exact hann
+    ipureintro
+    have harm : ∀ w' r' v', some (w, r, v, false) = some (w', r', v', false) →
+        (∃ j g, Md.lookup j = some g) ∨ w' = .term v'.dur.term := by
+      intro w' r' v' h
+      simp only [Option.some.injEq, Prod.mk.injEq, and_true] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact hev
+    exact { hok with arm := harm }
   imodintro
-  iexact Ha
+  iframe Ha Hev
 
 /-- **Disarming** (the store wrapper, after its store returned the made token): its view back, after
 the write, with the slot's quarter and the record (`armRec`) that tie it to the tracer's own. -/
@@ -781,33 +1009,24 @@ theorem ant_disarm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     antInv (GF := GF) ac ∗ armH γa i (some (w, r, v, true)) ⊢ |={E}=>
       armH γa i none ∗ slotQ ac.γ i r ∗ viewH ac.γ i (madeOf v) ∗ armRec ac.γ i r v ∗ ⌜v.ann = some w⌝ := by
   iintro ⟨#Hinv, Ha⟩
-  unfold antInv
-  imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
-  unfold antBody
-  icases HX with ⟨%X, HX⟩
-  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
-  unfold lkC
-  icases Hl with ⟨HM, Harm, Hdp⟩
-  ihave ⟨Hai, Hacl⟩ := sids_acc ac.ids hp.2.2.2.1 i (List.mem_of_getElem? hik)
-    (fun j => armSlot (GF := GF) ac.γ γa j) $$ Harm
-  unfold armSlot armH
-  icases Hai with ⟨%a, Ha', Hdep⟩
+  imod ant_slotAcc ac γa hlk E hE i (List.mem_of_getElem? hik) $$ Hinv with ⟨%m, Hq, Hsl, Hcl⟩
+  iunfold srvSlot at Hsl
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha', Hdep, HMd, Hmd, HF, HFD, Hc, Hfr, HE, %hok⟩
+  unfold armH
   ihave %hae := ghostVar_agree (γa i) a _ _ _ $$ Ha' Ha
   subst hae
   unfold armDep
   icases Hdep with ⟨Hs, Hv, %hann, #Hrec⟩
   imod ghostVar_update_halves (none : ArmV) (γa i) _ _ $$ Ha' Ha with ⟨Ha', Ha⟩
-  ihave Harm := Hacl $$ %(fun j => armSlot (GF := GF) ac.γ γa j) %(fun _ _ => rfl) [Ha']
-  · unfold armSlot armH
-    iexists (none : ArmV)
-    iframe Ha'
-    simp only [armDep]; itrivial
-  imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hdp Hnodes] with -
-  · iexists X
-    iapply (antAt_lk ac γa hlk X).2
-    iframe Hcoll Htok Hcp Hall Hlb Hnodes
-    isplitr; · ipureintro; exact hp
-    unfold lkC; iframe HM Harm Hdp
+  imod Hcl $$ Hq [Ha' HMd Hmd HF HFD Hc Hfr HE] with -
+  · unfold srvSlot
+    iexists (none : ArmV), Md, kc, F, FD, EE, o
+    unfold armH
+    iframe Ha' HMd Hmd HF HFD Hc Hfr HE
+    isplitr
+    · simp only [armDep]; itrivial
+    ipureintro
+    exact { hok with arm := fun w' r' v' h => by cases h }
   imodintro
   isplitl [Ha]; · iexact Ha
   iframe Hs Hv Hrec

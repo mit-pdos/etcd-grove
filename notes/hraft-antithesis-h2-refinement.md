@@ -1520,6 +1520,61 @@ no-receive branch has `D := cellR (some γi) ∗ P'`.
 **Left** (handed off to zeldovich-proving-3): the tracer-side interface audit table (the brief's step 2), then (d), (b),
 (e), (f), as in "Helper fe"/"Helper ff".
 
+### Helper ha (2026-12-01): (d) the reply freeze's client side and (b) the writers' deposit, built
+
+Branch `hraft-antithesis-h2b-ha/2026-12-01` (from the lead's `bd8b5c891b`, the lead's `3ead5e4075` merged), commits
+`3f1f743d82` (WIP), `4e2d00e6b2`; plan `/shared/tmp/zeldovich-proving-3/h2b/ha/PROGRESS.md`, packet `PACKET.md` there. No
+axiom, `sorry`, premise, `TopLevel*` text, raft, kit or trusted change. The whole antithesis tree builds on the VM (b9);
+`hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'` (hraft kits
+not rebuilt: nothing outside `examples/antithesis` changed). +1592/-426 lines (17 files), at the 2k budget: stopped there.
+
+**Built (d).**
+- `AntNames.cell`, `.fr`, `.fl`, `.fd` (allocated at the draw, `antFlts_alloc`; the tracer's halves through `antSrvPkg` →
+  `chInit`). `Proto/Link.lean`: `lkC` is now `∃ M, imgQs ∗ ⌜ImgOk ∧ ImgD⌝ ∗ [∗list] srvSlot γ γa j (M j)`; **`srvSlot`**
+  holds the arm slot, the deposit map (each deposit with its tie, `depE`), the flight map's stages (`γ.fl i`: exclusive
+  `(m, pend|ans|sent)`), the answers' records (`γ.fd i`: persistent `(m, ok, rt, im)`), the link's halves of the cell
+  (`cellH`) and of the idle token (`frH`), each entry's body (`entB`: `usedC` once closed; `parked` (raft's `pw½ none`,
+  tied) once answered; once sent and open the stage's fragment with the producer's token ("home"), or the tracer's half of
+  the cell ("out", the fragment with the flusher's wand)), and **`SlotOk`** (the freeze `frz`: the open answered entry's
+  image agrees with `M i` on `ub`, `log`, `vterm`, `sc` (`Frz`) and no deposit is in the slot; `arm`: an unmade arm has a
+  deposit in the slot or rewrites the stored term). `ant_slotAcc` (an accessor), `ant_arm`/`ant_disarm`/`ant_imgLaw` over
+  it.
+- `antCh`: `chan := antChan` (the pending fragment, with `antInv`), `done := antDone` (the record and `respFreshImg` at
+  its image), `cellR := cellH`, `flightR := frH` (exclusive: row A2), `tie := tieF`; `antLawCtx` gains the tie.
+- `Flight.lean`: **`ant_respLaw`** (raft's `respLaw`, replacing `antCh_respLaw`): C4 (a deposit's quarter vs raft's
+  `½ none`, same tied name), the record at `im = M i` (the two image quarters agree), raft's half parked; the wand (D1-D4)
+  takes the answer's stage fragment (captured at `respLaw`, so a second call cannot be mistaken) back, returns the half,
+  keeps the producer's token. **`ant_flushDep`** (`flushArg tc (antWb γ i g)` from the window's second quarter):
+  `ant_depIdle` (H1, G1), `ant_depFlight` (E2 pending: deposit; E3 answered: refuted by the parked half; E5 sent home: the
+  token out with the stage's fragment, F1-F3 its wand back, G the deposit at the flight's end; E6 out: three halves).
+- `ant_imgLaw`: the election keeps `Frz` (K5); a write's step keeps it because, frozen, the slot has no deposit, so
+  the armed write rewrites the stored term (K4, K7), which leaves `ub = v.dur.term = (M i).ub`. K3 (the parked half against
+  the record lent whole) is not needed: the arm's evidence covers the answered state too.
+
+**Built (b).** `Tracer.beforeWrite.spec` takes `flushArg tc P' ∗ (P' -∗ syncArgPre tc pre Q)`; the store laws
+(`stWriteLaw`, `logWriteLaw`, `logDelLaw`) give `∃ P', flushArg tc P' ∗ (P' -∗ syncArgPre tc pre (step))` (the four
+wrappers' proofs follow). `TracerStores.lean`: `flushCore`/`flushWin` (the window's second quarter flushed, `ant_flushSlot`;
+a window given with a receipt: nothing to deposit), `flushNone` (the stored term's rewrite, the open laws), `syncArgPre_mono`;
+the deposit cases (`ant_stVoteTerm`, `ant_stTermSet`, `ant_stElect`, `ant_stVoteCand`, `ant_logLeader`) take the window as
+`winResX … (pwQ …)` (`TracerInv.lean`: the window with its pending-write half replaced; `winRes_roleX`, `ant_winWithdrawX`,
+`ant_syncWinX`, `winRes_viewX`, `ant_winBackX`, `winRes_persX`) and the receipt `armR … (some pw)`, which
+`antV_writeV` hands to **`ant_arm`** (it reads it: K2) and gives back to fill the window (`winRes_fill`); `ant_stSame`
+arms with `none` and the report's fact that the term is the stored one (K7).
+
+**§11 rows that needed a change (written into §11, "Rows amended by helper ha").** K7 (the freeze's "no unmade arm"
+cannot be kept: a `stWin` third-disjunct write has no deposit and nothing refutes its arm; the freeze allows it, it rewrites
+the stored term), K2 (the arm needs its receipt *read*: the receipt is in the window, so the writer carries the window with
+its quarter apart until the arm), D3 (a second wand call is excluded by the stage fragment the wand captures, not by the
+producer's token, which is not exclusive), E5/F (the "out" state keeps the tracer's cell half only; the stage's fragment
+goes with the flusher's first wand, which needs it back). No change to raft, a kit, a statement or an axiom.
+
+**Not taken: §12 D1-D3** (the lead's message of 2026-12-01). D1 (`flight` an exclusive `ghostVar (γ.ft i) ½ (some m)`):
+`rxSet` would mint it from `ft = none`, which after an error answer needs raft's half back (F1, raft side, not built), so
+building it now would leave `rx` unprovable at the next flight; the slot is ready to take it (a field beside `cellH`). D2
+(`AntCtx.lk` over the views) and D3 (a closed entry's `rep` and minted tokens) are additions to `SlotOk`/`Ent` with no
+conflict with (d) as built. **Left for (e)**: the lemmas the obligations need on top of `srvSlot` (the set step minting an
+entry, B1-B4; the flight's end closing it, I4/J1; the reply's report reading `Frz` and `done`'s record, I1/I2).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 - (helper fg, 2026-11-30) `rx`: ff's fix built (`49554ffc40`, `flushSent`); the interface audit, (d), (b), (e), (f) left (§8 "Helper fg"; handed off).
@@ -1668,6 +1723,8 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   set step's channel is not known fresh, so a stale `chan` of an error-answered flight can answer a later flight on the
   same names. Proposed: `rxSet` lent `spscConsumer γc []`, the flight's end gives the client `spscConsumer γi [v]`, `lkC`
   keeps the used channels' (**lead's decision**; §8 "Helper fd"). (b), (d), (e), (f) left.
+- (helper ha, 2026-12-01) (d) and (b) built (`4e2d00e6b2`; §8 "Helper ha"): `srvSlot` with the freeze, `ant_respLaw`,
+  `ant_flushDep`, the arm reading its receipt; §11 rows K2, K7, D3, E5/F amended; §12 D1-D3 and (e)'s set/end lemmas left.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3507,6 +3564,16 @@ linearity (a wand or a lent token cannot be used twice). "Open" means the cell's
 | K5 | `imgLaw (.lead)` | any | A: moves `led` only, which the freeze does not read |
 | K6 | `imgLaw (.wsnap/.snap)` | | R (as built: `noSnap`, the empty snapshot store) |
 | K7 | `NewRaft`'s pre write (whole record at `none`) | before `Attach`: no flight (the deliverer awaits `Attach`) | A: the image is unchanged (fy) |
+
+### Rows amended by helper ha (2026-12-01, while building (d) and (b))
+
+| # | call | state | outcome |
+|---|---|---|---|
+| K7' | `ant_arm` of a write with no deposit (`stWin`'s third disjunct: its window holds `pw½ none`, no quarter at `some`) | an open `sent` entry (frozen) | A, not R: nothing the arm holds refutes the frozen state, so the freeze cannot say "no unmade arm"; it says (`SlotOk.arm`) an unmade arm has a deposit in the slot **or** rewrites the stored term (`w = .term v.dur.term`, the report's fact), and the step then keeps `Frz` (K7's outcome) |
+| K2' | `ant_arm` of a deposited write | any | A: the arm **reads** its receipt (`antWb`, the deposit is in the slot until its own step: only a step redeems, and it makes the arm); the receipt is in the window, so the writer carries the window with its second quarter apart (`winResX`) and the receipt beside it until the arm, then fills the window (`winRes_fill`). A half-receipt design (the arm keeping half) fails at a stored-term rewrite's step lent another writer's receipt |
+| D3' | `respLaw`'s wand twice | | L, by the answered stage's exclusive fragment the wand captures (the producer's token is a half `dghostVar`, not exclusive) |
+| E5' | flight conjunct, sent home | | A: the entry goes "out" keeping the tracer's cell half only; the stage's fragment goes with the flusher's first wand, which needs it back (so the first wand finds "out" or two fragments) |
+| K3' | `imgLaw (.w op)` with an open answered entry | | A (no refutation needed): the frozen slot has no deposit, so `SlotOk.arm` makes the step a stored-term rewrite |
 
 ### What the rows ask of (d), (b), (e)
 - (d): `flightR` exclusive (A2); `cellR`, `chan`, `done` as above; `lkC`'s flight map with the freeze; `respLaw`

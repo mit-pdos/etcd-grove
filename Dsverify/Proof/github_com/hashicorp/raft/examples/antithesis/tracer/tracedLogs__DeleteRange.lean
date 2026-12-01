@@ -61,7 +61,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   wp_apply wp_raftOrNil t tc γa false $$ [$Htr $Hdf] as %r0 -
   iunfold logDelLaw at Hlaw
   ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %main %(decide (r0 = null)) %mn %mx HW
-  wp_apply wp_beforeWrite t tc γa _ P $$ [$Htr $Hsy] as HP
+  wp_apply wp_beforeWrite t tc γa _ P _ $$ [$Htr $Hsy $Hrep] as HP
   try wp_auto
   -- the store's first index
   wp_bind (App (Val #(methods _ _ _)) _)
@@ -122,9 +122,9 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   wp_apply wp_Begin sk tc.sc p (delEvV mn mx first c)
       (fun r => iprop(Wi (.del main (uint.nat mn) (uint.nat mx)) ∗ Aw (.del main (uint.nat mn) (uint.nat mx)) ∗
         (Cw (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r)))
-      $$ [$Hsink $Hp HP Hrep] as ⟨%r', Hheld, -, HW, HAr, HCl⟩
+      $$ [$Hsink $Hp HP] as ⟨%r', Hheld, -, HW, HAr, HCl⟩
   · iintro %r
-    iapply Hrep $$ HP %first %c %r Hc
+    iapply HP $$ %first %c %r Hc
   try wp_auto
   wp_bind (App (App (Val #(methods _ _ _)) _) _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cw (.del main (uint.nat mn) (uint.nat mx)) ∗

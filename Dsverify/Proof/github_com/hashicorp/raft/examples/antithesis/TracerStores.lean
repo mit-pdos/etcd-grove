@@ -34,6 +34,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerTx
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerLead
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.StoreDefs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Flight
 
 @[expose] public section
 
@@ -228,16 +229,17 @@ theorem antV_writeV (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64) (ev : Event) (w : Write) (f : NodeV → NodeV)
     (hboot : ev.e ≠ go!"boot") (hcp : CpOk (atNode (nameOf i) ev) cpNone)
-    (hf : ∀ v, (f v).dur = v.dur ∧ (f v).ann = some w ∧ (f v).role = v.role) (P W : IProp GF)
+    (hf : ∀ v, (f v).dur = v.dur ∧ (f v).ann = some w ∧ (f v).role = v.role) (dep : Option GName) (P W : IProp GF)
     (hC : RepAccV ac γr i ev f P
       (fun v => iprop(roleG γr i v.role ∗ tokSet ac.γ (viewToks i (madeOf (f v))) ∗
-        ⌜1 ≤ (madeOf (f v)).dur.term ∧ (madeOf (f v)).dur.term < 2 ^ 63⌝ ∗ W)))
+        ⌜1 ≤ (madeOf (f v)).dur.term ∧ (madeOf (f v)).dur.term < 2 ^ 63⌝ ∗ ⌜dep = none → w = .term v.dur.term⌝ ∗ W)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev))
     (hfa : ∀ v, (f v).applied = v.applied) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ armR ac.γ i dep ⊢
     emitStep (antSCV ac γa γr k i) ev r
-      (fun r' => iprop(W ∗ antAr γa i (wop w) ∗ (antCl γa i (wop w) ={⊤}=∗ antRV ac γa γr i r'))) := by
-  iintro ⟨#Hinv, #Hg, #Hrdy, HP⟩
+      (fun r' => iprop(W ∗ armR ac.γ i dep ∗ antAr γa i (wop w) ∗
+        (antCl γa i (wop w) ={⊤}=∗ antRV ac γa γr i r'))) := by
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, HaR⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
@@ -277,13 +279,17 @@ theorem antV_writeV (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     unfold waitTokC
     iframe Hsl Hreg
     ipureintro; exact hr'
-  ihave ⟨Hrole, #Hvt', %ht2, HW⟩ := HPost $$ Hnt
+  ihave ⟨Hrole, #Hvt', %ht2, %hno, HW⟩ := HPost $$ Hnt
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩
   ihave ⟨Hq1, Hq2⟩ := (slotH_split ac.γ i (r + 1)).1 $$ Hsl
-  imod ant_arm ac γa hlk ⊤ CoPset.subseteq_top k i hik (r + 1) (f v) w (hf v).2.1
-    $$ [Hinv Hq1 Hview Harm Hreg] with Harm
-  · iframe Hinv Hq1 Hview Harm
+  ihave Hev : armEv ac.γ i w (f v) dep $$ [HaR]
+  · rcases dep with _ | g
+    · simp only [armEv]; ipureintro; rw [(hf v).1]; exact hno rfl
+    · simp only [armEv, armR]; iexact HaR
+  imod ant_arm ac γa hlk ⊤ CoPset.subseteq_top k i hik (r + 1) (f v) w (hf v).2.1 dep
+    $$ [Hinv Hq1 Hview Harm Hreg Hev] with ⟨Harm, Hev⟩
+  · iframe Hinv Hq1 Hview Harm Hev
     unfold armRec
     iexists ((atNode (nameOf i) ev, f v, nt, cpNone) : RegV)
     iframe Hreg
@@ -291,6 +297,10 @@ theorem antV_writeV (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
   imodintro
   dsimp only
   iframe HW
+  isplitl [Hev]
+  · rcases dep with _ | g
+    · simp only [armR]; itrivial
+    · simp only [armEv, armR]; iexact Hev
   isplitl [Harm]
   · unfold antAr
     iexists w, r + 1, f v
@@ -355,16 +365,16 @@ theorem termDurOk_none' {D : StableAbs} {s : SState} (h : termDurOk D s none) : 
 /-- **A write window's state against the view** (`ant_winView` at the window's quarters): the view's log, vote
 term and term are the window's state's (no term step pending in a window), its candidate the window's stable
 store's, with the state's bounds. -/
-theorem winRes_view (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (k : Nat) (i : SID)
-    (hik : ac.ids[k]? = some i) (rc : RCtx GF) (v : NodeV) (s : SState) (p : Pend) :
+theorem winRes_viewX (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (k : Nat) (i : SID)
+    (hik : ac.ids[k]? = some i) (rc : RCtx GF) (v : NodeV) (s : SState) (p : Pend) (X : IProp GF) :
     antInv ac ∗ inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw ac.γg rc i ∗ gprot.Inv ac.γg ∗ viewH ac.γ i v ∗
-      winRes ac.γg rc i s p ⊢
-    |={⊤}=> viewH ac.γ i v ∗ winRes ac.γg rc i s p ∗
+      winResX ac.γg rc i s p X ⊢
+    |={⊤}=> viewH ac.γ i v ∗ winResX ac.γg rc i s p X ∗
       ⌜v.dur.log = s.log ∧ v.dur.vterm = s.vterm ∧ v.dur.term = s.term ∧ s.term < 2 ^ 62 ∧
         s.log.length < 2 ^ 62 ∧ s.vterm ≤ s.term ∧ ∃ D g, winPure s D g p ∧ v.dur.vcand = candD D⌝ := by
   obtain ⟨m0, m1, m2, m3⟩ := ant_masks
   iintro ⟨#Hinv, #Hc, #Hd, #Hg, Hv, HW⟩
-  unfold winRes
+  unfold winResX
   icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hrest⟩
   imod ant_winView ac γa hlk ⊤ m0 m1 m2 m3 k i hik rc v iprop(srvVPq rc s none (pendDp p) ∗ stVq rc D g)
     (fun X => X.s = s ∧ X.tp = none ∧ X.D = D)
@@ -394,6 +404,15 @@ theorem winRes_view (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     ipureintro; exact hw
   ipureintro
   exact ⟨h1, h2, h3.trans (termDurOk_none' h5), h7, h8, h9, D, g, hw, h4⟩
+
+theorem winRes_view (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (k : Nat) (i : SID)
+    (hik : ac.ids[k]? = some i) (rc : RCtx GF) (v : NodeV) (s : SState) (p : Pend) :
+    antInv ac ∗ inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw ac.γg rc i ∗ gprot.Inv ac.γg ∗ viewH ac.γ i v ∗
+      winRes ac.γg rc i s p ⊢
+    |={⊤}=> viewH ac.γ i v ∗ winRes ac.γg rc i s p ∗
+      ⌜v.dur.log = s.log ∧ v.dur.vterm = s.vterm ∧ v.dur.term = s.term ∧ s.term < 2 ^ 62 ∧
+        s.log.length < 2 ^ 62 ∧ s.vterm ≤ s.term ∧ ∃ D g, winPure s D g p ∧ v.dur.vcand = candD D⌝ := by
+  rw [winRes_X]; exact winRes_viewX ac γa hlk k i hik rc v s p _
 
 /-- **The vote-candidate write's state against the view** (its window's quarter `srvVq`, no stable store's). -/
 theorem srvVq_view (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (k : Nat) (i : SID)
@@ -529,6 +548,9 @@ structure SlHyp (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : 
   hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok
   /-- (helper ev) raft's pre-vote flag is the checker's (helper la's per-context premise) -/
   hpvd : tc.rc.pvd = !ac.cfg.preVote
+  /-- (helper ha) the tracer's cell is the σ link's (`cellH`), the windows' receipts the deposit slot's (`antWb`) -/
+  hcell : tc.cellR = cellH ac.γ i
+  hwb : tc.rc.hk.img.wb = antWb ac.γ
 
 /-- The store laws' persistent context: the report protocol's invariant, raft's, the node's readiness, its role
 invariant, raft's crash token's invariant and raft's crash invariant. -/
@@ -539,6 +561,23 @@ def slCtx (ac : AntCtx GF) (γr : SID → GName) (γo : GName) (γd : RoleD) (tc
 instance slCtx_persistent ac γr γo γd tc i : Persistent (slCtx (GF := GF) ac γr γo γd tc i) := by
   unfold slCtx; infer_instance
 
+/-- A report's step, its continuation weakened (`RxDefs`' `emitStep_wand`, here). -/
+theorem emitStep_wand' (sc : SinkCtx GF) (ev : Event) (r : Nat) (Q Q' : Nat → IProp GF) :
+    emitStep sc ev r Q ⊢ (∀ r', Q r' -∗ Q' r') -∗ emitStep sc ev r Q' := by
+  iintro Hs Hw
+  iunfold emitStep at Hs
+  iunfold emitStep
+  iintro HR Hrc
+  imod Hs $$ HR Hrc with ⟨%Hfit, Hsent, Hk⟩
+  imodintro
+  iframe Hsent
+  isplitr
+  · ipureintro; exact Hfit
+  iintro #Hok
+  imod Hk $$ Hok with HQ
+  imodintro
+  iapply Hw $$ %(r + 1) HQ
+
 /-- A write's step in the store laws' shape (`stWriteLaw`'s body after the sync). -/
 def wrStep (tc : TracerCtx GF) (ev : Event) (Wop Arop Clop : IProp GF) : IProp GF :=
   iprop(∀ r : Nat, emitStep tc.sc ev r (fun r' => iprop(Wop ∗ Arop ∗ (Clop ={⊤}=∗ tc.sc.R r'))))
@@ -547,20 +586,26 @@ def wrStep (tc : TracerCtx GF) (ev : Event) (Wop Arop Clop : IProp GF) : IProp G
 theorem ant_wrStep (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (ev : Event) (w : Write)
     (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (hcp : CpOk (atNode (nameOf i) ev) cpNone)
-    (hf : ∀ v, (f v).dur = v.dur ∧ (f v).ann = some w ∧ (f v).role = v.role) (P Wop : IProp GF) (op : WOp)
-    (hw : wop w = op)
+    (hf : ∀ v, (f v).dur = v.dur ∧ (f v).ann = some w ∧ (f v).role = v.role) (dep : Option GName) (P Wop : IProp GF)
+    (op : WOp) (hw : wop w = op)
     (hC : RepAccV ac γr i ev f P
       (fun v => iprop(roleG γr i v.role ∗ tokSet ac.γ (viewToks i (madeOf (f v))) ∗
-        ⌜1 ≤ (madeOf (f v)).dur.term ∧ (madeOf (f v)).dur.term < 2 ^ 63⌝ ∗ Wop)))
+        ⌜1 ≤ (madeOf (f v)).dur.term ∧ (madeOf (f v)).dur.term < 2 ^ 63⌝ ∗ ⌜dep = none → w = .term v.dur.term⌝ ∗
+        (armR ac.γ i dep -∗ Wop))))
     (hfit : ∀ r, repFits (repOf (antSCV ac γa γr k i) (r + 1) ev))
     (hfa : ∀ v, (f v).applied = v.applied := by intro v; rfl) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ armR ac.γ i dep ⊢
       wrStep tc ev Wop (tc.rc.hk.img.ar i op) (tc.rc.hk.img.cl i op) := by
   unfold wrStep
   rw [H.hsc, H.har, H.hcl, antSCV_R, ← hw]
-  iintro ⟨#Hinv, #Hg, #Hrd, HP⟩ %r
-  iapply antV_writeV ac H.hs H.hL H.hE' γa γr H.hlk k i H.hik H.hk ev w f hboot hcp hf P Wop hC r (hfit r) hfa
-  iframe Hinv Hg Hrd HP
+  iintro ⟨#Hinv, #Hg, #Hrd, HP, HaR⟩ %r
+  ihave Hs := antV_writeV ac H.hs H.hL H.hE' γa γr H.hlk k i H.hik H.hk ev w f hboot hcp hf dep P
+    iprop(armR ac.γ i dep -∗ Wop) hC r (hfit r) hfa $$ [HP HaR]
+  · iframe Hinv Hg Hrd HP HaR
+  iapply emitStep_wand' $$ Hs
+  iintro %r' ⟨HW, HaR, Har, Hcl⟩
+  iframe Har Hcl
+  iapply HW $$ HaR
 
 /-- **A plain sync** (`beforeWrite`'s, for a write whose window holds no role quarter): nothing deposited. -/
 theorem ant_syncPlain (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
@@ -593,13 +638,13 @@ def synced (γd : RoleD) (rc : RCtx GF) (st : w32) (pre : Bool) (Wr : IProp GF) 
     (roleW rc st ∗ ((roleW rc st -∗ Wr) ∗ iprop(True)) ∗ ⌜pre = true⌝))
 
 /-- **The window back after the sync's deposit** (`ant_winWithdraw`), or (no sync: `pre`) from the quarter kept. -/
-theorem ant_winBack (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
-    (p : Pend) (st : w32) (hst : winRoleOk s p st) (pre : Bool) (a : Str) :
-    inv roleRN (roleSI γ γr γo γd rc i) ∗ synced γd rc st pre (winRes γ rc i s p) ∗ roleG γr i a ⊢
-      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ((⌜roleOkV s p a⌝ ∗ synW γd) ∨ ⌜pre = true⌝) := by
+theorem ant_winBackX (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (X : IProp GF) (st : w32) (hst : winRoleOk s p st) (pre : Bool) (a : Str) :
+    inv roleRN (roleSI γ γr γo γd rc i) ∗ synced γd rc st pre (winResX γ rc i s p X) ∗ roleG γr i a ⊢
+      |={⊤}=> winResX γ rc i s p X ∗ roleG γr i a ∗ ((⌜roleOkV s p a⌝ ∗ synW γd) ∨ ⌜pre = true⌝) := by
   unfold synced
   iintro ⟨#Hsi, (⟨Hd, Hcl, -⟩ | ⟨Hw, ⟨Hcl, -⟩, %hp⟩), Hg⟩
-  · imod ant_winWithdraw γr γo γd γ rc i s p st hst a $$ [Hsi Hd Hcl Hg] with ⟨HW, Hg, %h, #Hsw⟩
+  · imod ant_winWithdrawX γr γo γd γ rc i s p X st hst a $$ [Hsi Hd Hcl Hg] with ⟨HW, Hg, %h, #Hsw⟩
     · iframe Hsi Hd Hcl Hg
     imodintro
     iframe HW Hg
@@ -609,6 +654,109 @@ theorem ant_winBack (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNam
     isplitl [Hcl Hw]
     · iapply Hcl $$ Hw
     iright; ipureintro; exact hp
+
+theorem ant_winBack (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (st : w32) (hst : winRoleOk s p st) (pre : Bool) (a : Str) :
+    inv roleRN (roleSI γ γr γo γd rc i) ∗ synced γd rc st pre (winRes γ rc i s p) ∗ roleG γr i a ⊢
+      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ((⌜roleOkV s p a⌝ ∗ synW γd) ∨ ⌜pre = true⌝) := by
+  rw [winRes_X]; exact ant_winBackX γr γo γd γ rc i s p _ st hst pre a
+
+/-- (helper ha) A quarter of raft's pending-write record at the step `p`. -/
+abbrev pwQ (rc : RCtx GF) (p : Pend) : IProp GF := ghostVar rc.dur.pw (1 : Qp).half.half (some p)
+
+/-- (helper ha, design (b)) **A window's second quarter apart** (a write's, not a discard's). -/
+theorem winRes_take (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) :
+    winRes γ rc i s p ⊢ winResX γ rc i s p (pwQ rc p) ∗ (pwQ rc p ∨ rc.hk.img.wb i rc.dur.pw) := by
+  have e : pwWin rc i p = pwW rc.hk i rc.dur.pw (some p) := by
+    rcases p with _ | _ | _ | _ | d | _ | _
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · exact absurd rfl (hp d)
+    · rfl
+    · rfl
+  rw [winRes_X, e]
+  unfold winResX pwW pwQ
+  iintro ⟨⟨H1, H2⟩, H⟩
+  iframe H1 H2 H
+
+/-- (helper ha) The window whole again, the receipt in its second quarter's place. -/
+theorem winRes_fill (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d)
+    (aγ : AntNames) (hwb : rc.hk.img.wb = antWb aγ) :
+    winResX γ rc i s p (pwQ rc p) ∗ armR aγ i (some rc.dur.pw) ⊢ winRes γ rc i s p := by
+  have e : pwWin rc i p = pwW rc.hk i rc.dur.pw (some p) := by
+    rcases p with _ | _ | _ | _ | d | _ | _
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · exact absurd rfl (hp d)
+    · rfl
+    · rfl
+  rw [winRes_X, e]
+  unfold winResX pwW pwQ
+  simp only [armR]
+  rw [hwb]
+  iintro ⟨⟨H1, H⟩, Hw⟩
+  iframe H1 H
+  iright; iexact Hw
+
+/-- (helper ha) A role sync's step, its continuation weakened. -/
+theorem syncStep_mono (tc : TracerCtx GF) (P Q : IProp GF) : syncStep tc P ∗ (P -∗ Q) ⊢ syncStep tc Q := by
+  unfold syncStep
+  iintro ⟨Hs, Hw⟩ %old Hro Hr Hreg %st Hst
+  imod Hs $$ %old Hro Hr Hreg %st Hst with ⟨H1, H2, H3⟩
+  imodintro
+  iframe H1 H2
+  unfold roleStep1
+  isplit
+  · iintro %h
+    icases H3 with ⟨H3, -⟩
+    imod H3 $$ %h with ⟨Hro, HP⟩
+    imodintro
+    iframe Hro
+    iapply Hw $$ HP
+  · iintro %h %r
+    icases H3 with ⟨-, H3⟩
+    ihave H := H3 $$ %h %r
+    iapply emitStep_wand' $$ H
+    iintro %r' ⟨HR, Hro, HP⟩
+    iframe HR Hro
+    iapply Hw $$ HP
+
+theorem syncArgPre_mono (tc : TracerCtx GF) (pre : Bool) (P Q : IProp GF) :
+    syncArgPre tc pre P ∗ (P -∗ Q) ⊢ syncArgPre tc pre Q := by
+  cases pre
+  · exact syncStep_mono tc P Q
+  · unfold syncArgPre
+    iintro ⟨H, Hw⟩
+    isplit
+    · icases H with ⟨HP, -⟩
+      iapply Hw $$ HP
+    · icases H with ⟨-, HS⟩
+      iapply syncStep_mono tc P Q
+      iframe HS Hw
+
+/-- (helper ha, design (b)) **A writer's flush** of its window's second quarter: deposited (`ant_flushDep`), its receipt
+after the flush; or, a window given with a receipt already, nothing to deposit. -/
+theorem ant_flushSlot (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (tc : TracerCtx GF)
+    (i : SID) (hi : i ∈ ac.ids) (hcell : tc.cellR = cellH ac.γ i) (hwb : tc.rc.hk.img.wb = antWb ac.γ) (p : Pend) :
+    antInv ac ∗ tieF ac.γ i tc.rc.dur.pw ∗
+      (ghostVar tc.rc.dur.pw (1 : Qp).half.half (some p) ∨ tc.rc.hk.img.wb i tc.rc.dur.pw) ⊢
+      ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ armR ac.γ i (some tc.rc.dur.pw)) := by
+  simp only [armR]
+  rw [hwb]
+  iintro ⟨#Hinv, #Ht, (Hq | Hw)⟩
+  · iexists antWb ac.γ i tc.rc.dur.pw
+    isplitl [Hq]
+    · iapply ant_flushDep ac γa hlk tc i hi hcell tc.rc.dur.pw p
+      iframe Hinv Ht Hq
+    iintro H; iexact H
+  · iexists iprop(True)
+    isplitr
+    · iapply flushArg_true
+    iintro -; iexact Hw
 
 /-- (helper lcd) `ant_winBack`'s role fact, pure. -/
 theorem winBack_pure (A B : Prop) (γd : RoleD) : ((⌜A⌝ ∗ synW (GF := GF) γd) ∨ ⌜B⌝) ⊢ ⌜A ∨ B⌝ := by
@@ -688,6 +836,19 @@ theorem winRes_pers (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pen
     ipureintro; exact hpp
   ipureintro; exact hpp
 
+theorem winRes_persX (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (X : IProp GF)
+    [hP : Persistent (pendHyps (GF := GF) γ i s p)] :
+    winResX γ rc i s p X ⊢ winResX γ rc i s p X ∗ pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ := by
+  iintro HW
+  iunfold winResX at HW
+  icases HW with ⟨Hpw, Hq, Hst, #Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
+  iframe Hh Han
+  isplitl
+  · iunfold winResX
+    iframe Hpw Hq Hst Hh Han Hro Hel Hfl
+    ipureintro; exact hpp
+  ipureintro; exact hpp
+
 instance pendHyps_vote_pers (γ : GNames) (i : SID) (s : SState) (c : SID) (li lt : Nat) :
     Persistent (pendHyps (GF := GF) γ i s (.vote c li lt)) := by
   unfold pendHyps; infer_instance
@@ -702,15 +863,16 @@ in the term (`pendPre`); the view's vote token minted. -/
 theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (s : SState) (c : SID)
     (li lt : Nat) (pre : Bool) :
-    slCtx ac γr γo γd tc i ∗ winRes ac.γg tc.rc i s (.vote c li lt) ⊢
+    slCtx ac γr γo γd tc i ∗ winResX ac.γg tc.rc i s (.vote c li lt) (pwQ tc.rc (.vote c li lt)) ∗
+      armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)))
         (stWinB ac.γg tc.rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)))
         (tc.rc.hk.img.ar i (StableOp.setU (go!"LastVoteTerm" : List w8) (W64 s.term)).w)
         (tc.rc.hk.img.cl i (StableOp.setU (go!"LastVoteTerm" : List w8) (W64 s.term)).w)) := by
-  iintro ⟨#Hctx, HW⟩
+  iintro ⟨#Hctx, HW, HaR⟩
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-  ihave ⟨HW, #Hh, #Han, %hpp⟩ := winRes_pers ac.γg tc.rc i s (.vote c li lt) $$ HW
+  ihave ⟨HW, #Hh, #Han, %hpp⟩ := winRes_persX ac.γg tc.rc i s (.vote c li lt) _ $$ HW
   have ehh : pendHyps (GF := GF) ac.γg i s (.vote c li lt) = gprot.candIs ac.γg c s.term li lt := rfl
   irevert Hh
   rw [ehh]
@@ -720,8 +882,8 @@ theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
   irevert Han
   rw [hann]
   iintro #Htok
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWin ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
-    H.hi H.hresp H.hsz pre ac.γg s (.vote c li lt) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+    H.hi H.hresp H.hsz pre ac.γg s (.vote c li lt) (pwQ tc.rc (.vote c li lt)) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
   iframe Hsy
@@ -729,20 +891,21 @@ theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
   have hC : RepAccV ac γr i (stEvV (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)))
       (fun v => { v with ann := some (.vterm (uint.nat (W64 (s.term : Int)))) })
       iprop(slCtx ac γr γo γd tc i ∗ gprot.candIs ac.γg c s.term li lt ∗
-        tokF ac.γ (.fact (voteFactOf c s.term li lt)) ∗ synced γd tc.rc st pre (winRes ac.γg tc.rc i s (.vote c li lt)))
+        tokF ac.γ (.fact (voteFactOf c s.term li lt)) ∗ synced γd tc.rc st pre (winResX ac.γg tc.rc i s (.vote c li lt) (pwQ tc.rc (.vote c li lt))))
       (fun v => iprop(roleG γr i v.role ∗
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.vterm (uint.nat (W64 (s.term : Int)))) })) ∗
         ⌜1 ≤ (madeOf { v with ann := some (.vterm (uint.nat (W64 (s.term : Int)))) }).dur.term ∧
           (madeOf { v with ann := some (.vterm (uint.nat (W64 (s.term : Int)))) }).dur.term < 2 ^ 63⌝ ∗
-        stWinB ac.γg tc.rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)))) := by
+        ⌜some tc.rc.dur.pw = none → (.vterm (uint.nat (W64 (s.term : Int))) : Write) = .term v.dur.term⌝ ∗
+        (armR ac.γ i (some tc.rc.dur.pw) -∗ stWinB ac.γg tc.rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term))))) := by
     intro v
     iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hcand, #Htok, HP⟩
     unfold slCtx
     icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-    imod ant_winBack γr γo γd ac.γg tc.rc i s (.vote c li lt) st hst pre v.role $$ [Hsi HP Hrole]
+    imod ant_winBackX γr γo γd ac.γg tc.rc i s (.vote c li lt) (pwQ tc.rc (.vote c li lt)) st hst pre v.role $$ [Hsi HP Hrole]
       with ⟨HW, Hrole, -⟩
     · iframe Hsi HP Hrole
-    imod winRes_view ac γa H.hlk k i H.hik tc.rc v s (.vote c li lt) $$ [Hinv Hc Hd Hg Hview HW]
+    imod winRes_viewX ac γa H.hlk k i H.hik tc.rc v s (.vote c li lt) (pwQ tc.rc (.vote c li lt)) $$ [Hinv Hc Hd Hg Hview HW]
       with ⟨Hview, HW, %hv⟩
     · iframe Hinv Hc Hd Hg Hview HW
     obtain ⟨hlog, hvt, hterm, hT62, -, -, D, g, hwp, hvc⟩ := hv
@@ -781,6 +944,11 @@ theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
       iframe Hvt Hnt
     isplitr
     · ipureintro; exact hbd
+    isplitr
+    · ipureintro; intro h; cases h
+    iintro HaR'
+    ihave HW := winRes_fill ac.γg tc.rc i s (.vote c li lt) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
+    · iframe HW HaR'
     iunfold stWinB
     ileft
     iexists s, .vote c li lt
@@ -790,12 +958,12 @@ theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     unfold winPost; itrivial
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)))
     (.vterm (uint.nat (W64 (s.term : Int)))) (fun v => { v with ann := some (.vterm (uint.nat (W64 (s.term : Int)))) })
-    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) _ _
+    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) (some tc.rc.dur.pw) _ _
     (StableOp.setU (go!"LastVoteTerm" : List w8) (W64 s.term)).w rfl hC
     (fun r => repFits_stU _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik) (by decide))
   iframe Hinv Hg Hrd
   unfold slCtx
-  iframe Hinv Hg Hrd Hsi Hc Hd Hcand Htok
+  iframe Hinv Hg Hrd Hsi Hc Hd Hcand Htok HaR
   unfold synced
   iexact HP
 
@@ -807,15 +975,16 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (s : SState) (t : Nat)
     (pre : Bool) (hpre : pre = true →
       StableOp.setU (go!"CurrentTerm" : List w8) (W64 (t : Int)) = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
-    slCtx ac γr γo γd tc i ∗ winRes ac.γg tc.rc i s (.term (.set t)) ⊢
+    slCtx ac γr γo γd tc i ∗ winResX ac.γg tc.rc i s (.term (.set t)) (pwQ tc.rc (.term (.set t))) ∗
+      armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))
         (stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))
         (tc.rc.hk.img.ar i (StableOp.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))).w)
         (tc.rc.hk.img.cl i (StableOp.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))).w)) := by
-  iintro ⟨#Hctx, HW⟩
+  iintro ⟨#Hctx, HW, HaR⟩
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-  ihave ⟨HW, #Hh, #Han, %hpp⟩ := winRes_pers ac.γg tc.rc i s (.term (.set t)) $$ HW
+  ihave ⟨HW, #Hh, #Han, %hpp⟩ := winRes_persX ac.γg tc.rc i s (.term (.set t)) _ $$ HW
   have ehh : pendHyps (GF := GF) ac.γg i s (.term (.set t)) = gprot.termOk ac.γg t := rfl
   irevert Hh
   rw [ehh]
@@ -827,8 +996,8 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   rw [hann]
   iintro #Han
   have hle : s.term ≤ t := hpp
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWin ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
-    H.hi H.hresp H.hsz pre ac.γg s (.term (.set t)) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+    H.hi H.hresp H.hsz pre ac.γg s (.term (.set t)) (pwQ tc.rc (.term (.set t))) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
   iframe Hsy
@@ -838,20 +1007,21 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
     have hC : RepAccV ac γr i (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))
         (fun v => { v with ann := some (.term (uint.nat (W64 (t : Int)))) })
         iprop(slCtx ac γr γo γd tc i ∗ gprot.termOk ac.γg t ∗
-          synced γd tc.rc st pre (winRes ac.γg tc.rc i s (.term (.set t))))
+          synced γd tc.rc st pre (winResX ac.γg tc.rc i s (.term (.set t)) (pwQ tc.rc (.term (.set t)))))
         (fun v => iprop(roleG γr i v.role ∗
           tokSet ac.γ (viewToks i (madeOf { v with ann := some (.term (uint.nat (W64 (t : Int)))) })) ∗
           ⌜1 ≤ (madeOf { v with ann := some (.term (uint.nat (W64 (t : Int)))) }).dur.term ∧
             (madeOf { v with ann := some (.term (uint.nat (W64 (t : Int)))) }).dur.term < 2 ^ 63⌝ ∗
-          stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))) := by
+          ⌜some tc.rc.dur.pw = none → (.term (uint.nat (W64 (t : Int))) : Write) = .term v.dur.term⌝ ∗
+          (armR ac.γ i (some tc.rc.dur.pw) -∗ stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int)))))) := by
       intro v
       iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hto, HP⟩
       unfold slCtx
       icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-      imod ant_winBack γr γo γd ac.γg tc.rc i s (.term (.set t)) st hst pre v.role $$ [Hsi HP Hrole]
+      imod ant_winBackX γr γo γd ac.γg tc.rc i s (.term (.set t)) (pwQ tc.rc (.term (.set t))) st hst pre v.role $$ [Hsi HP Hrole]
         with ⟨HW, Hrole, -⟩
       · iframe Hsi HP Hrole
-      imod winRes_view ac γa H.hlk k i H.hik tc.rc v s (.term (.set t)) $$ [Hinv Hc Hd Hg Hview HW]
+      imod winRes_viewX ac γa H.hlk k i H.hik tc.rc v s (.term (.set t)) (pwQ tc.rc (.term (.set t))) $$ [Hinv Hc Hd Hg Hview HW]
         with ⟨Hview, HW, %hv⟩
       · iframe Hinv Hc Hd Hg Hview HW
       obtain ⟨-, -, hterm, hT62, -, -, -⟩ := hv
@@ -883,6 +1053,11 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       · ipureintro
         show 1 ≤ uint.nat (W64 (t : Int)) ∧ uint.nat (W64 (t : Int)) < 2 ^ 63
         rw [h0, hts, ← hterm]; exact hbd
+      isplitr
+      · ipureintro; intro h; cases h
+      iintro HaR'
+      ihave HW := winRes_fill ac.γg tc.rc i s (.term (.set t)) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
+      · iframe HW HaR'
       iunfold stWinB
       ileft
       iexists s, .term (.set t)
@@ -892,12 +1067,12 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       unfold winPost; itrivial
     iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))
       (.term (uint.nat (W64 (t : Int)))) (fun v => { v with ann := some (.term (uint.nat (W64 (t : Int)))) })
-      (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) _ _
+      (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) (some tc.rc.dur.pw) _ _
       (StableOp.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))).w rfl hC
       (fun r => repFits_stU _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik) (by decide))
     iframe Hinv Hg Hrd
     unfold slCtx synced
-    iframe Hinv Hg Hrd Hsi Hc Hd Hto
+    iframe Hinv Hg Hrd Hsi Hc Hd Hto HaR
     iexact HP
   · -- an adoption
     have hlt : s.term < t := by omega
@@ -906,21 +1081,22 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
     have hC : RepAccV ac γr i (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))
         (fun v => { v with ann := some (.term (uint.nat (W64 (t : Int)))), xfer := false })
         iprop(slCtx ac γr γo γd tc i ∗ gprot.termOk ac.γg t ∗ tokF ac.γ (.term (nameOf j) (t : Int)) ∗
-          synced γd tc.rc st pre (winRes ac.γg tc.rc i s (.term (.set t))))
+          synced γd tc.rc st pre (winResX ac.γg tc.rc i s (.term (.set t)) (pwQ tc.rc (.term (.set t)))))
         (fun v => iprop(roleG γr i v.role ∗
           tokSet ac.γ (viewToks i (madeOf { v with ann := some (.term (uint.nat (W64 (t : Int)))), xfer := false })) ∗
           ⌜1 ≤ (madeOf { v with ann := some (.term (uint.nat (W64 (t : Int)))), xfer := false }).dur.term ∧
             (madeOf { v with ann := some (.term (uint.nat (W64 (t : Int)))), xfer := false }).dur.term < 2 ^ 63⌝ ∗
-          stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))) := by
+          ⌜some tc.rc.dur.pw = none → (.term (uint.nat (W64 (t : Int))) : Write) = .term v.dur.term⌝ ∗
+          (armR ac.γ i (some tc.rc.dur.pw) -∗ stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int)))))) := by
       intro v
       iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hto, #Htok, HP⟩
       unfold slCtx
       icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-      imod ant_winBack γr γo γd ac.γg tc.rc i s (.term (.set t)) st hst pre v.role $$ [Hsi HP Hrole]
+      imod ant_winBackX γr γo γd ac.γg tc.rc i s (.term (.set t)) (pwQ tc.rc (.term (.set t))) st hst pre v.role $$ [Hsi HP Hrole]
         with ⟨HW, Hrole, Hro⟩
       · iframe Hsi HP Hrole
       ihave %hro := winBack_pure _ _ γd $$ Hro
-      imod winRes_view ac γa H.hlk k i H.hik tc.rc v s (.term (.set t)) $$ [Hinv Hc Hd Hg Hview HW]
+      imod winRes_viewX ac γa H.hlk k i H.hik tc.rc v s (.term (.set t)) (pwQ tc.rc (.term (.set t))) $$ [Hinv Hc Hd Hg Hview HW]
         with ⟨Hview, HW, %hv⟩
       · iframe Hinv Hc Hd Hg Hview HW
       obtain ⟨-, hvt, hterm, -, -, hvle, -⟩ := hv
@@ -965,6 +1141,11 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       · ipureintro
         show 1 ≤ uint.nat (W64 (t : Int)) ∧ uint.nat (W64 (t : Int)) < 2 ^ 63
         rw [h0]; omega
+      isplitr
+      · ipureintro; intro h; cases h
+      iintro HaR'
+      ihave HW := winRes_fill ac.γg tc.rc i s (.term (.set t)) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
+      · iframe HW HaR'
       iunfold stWinB
       ileft
       iexists s, .term (.set t)
@@ -975,12 +1156,12 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
     iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))))
       (.term (uint.nat (W64 (t : Int))))
       (fun v => { v with ann := some (.term (uint.nat (W64 (t : Int)))), xfer := false })
-      (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) _ _
+      (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) (some tc.rc.dur.pw) _ _
       (StableOp.setU (go!"CurrentTerm" : List w8) (W64 (t : Int))).w rfl hC
       (fun r => repFits_stU _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik) (by decide))
     iframe Hinv Hg Hrd
     unfold slCtx synced
-    iframe Hinv Hg Hrd Hsi Hc Hd Hto Htok
+    iframe Hinv Hg Hrd Hsi Hc Hd Hto Htok HaR
     iexact HP
 
 /-- **The vote's first write** (`LastVoteCand`, `accOk_stableSetVoteCand`): its window's
@@ -992,7 +1173,8 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     (hpre : pre = true →
       StableOp.set (go!"LastVoteCand" : List w8) vb = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
     slCtx ac γr γo γd tc i ∗ srvVq tc.rc s ∗ gprot.candIs ac.γg vb s.term li lt ∗
-      pendAnn tc.rc.hk i s (.vote vb li lt) ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt)) ∗ roleW tc.rc st ⊢
+      pendAnn tc.rc.hk i s (.vote vb li lt) ∗ pwQ tc.rc (.vote vb li lt) ∗ roleW tc.rc st ∗
+      armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV (.set (go!"LastVoteCand" : List w8) vb))
         (stWinB ac.γg tc.rc i (.set (go!"LastVoteCand" : List w8) vb))
         (tc.rc.hk.img.ar i (StableOp.set (go!"LastVoteCand" : List w8) vb).w)
@@ -1002,7 +1184,7 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     · rfl
     · exact absurd (hpre rfl) (by simp)
   subst hpf
-  iintro ⟨#Hctx, Hq, #Hcand, #Han, HpwW, Hw⟩
+  iintro ⟨#Hctx, Hq, #Hcand, #Han, HpwW, Hw, HaR⟩
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
   have hann : pendAnn tc.rc.hk i s (.vote vb li lt) = tokF ac.γ (.fact (voteFactOf vb s.term li lt)) := by
@@ -1010,7 +1192,7 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
   ihave #Htok : tokF ac.γ (.fact (voteFactOf vb s.term li lt)) $$ [Han]
   · rw [← hann]; iexact Han
   ihave Hsy := ant_syncDep ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
-    H.hi H.hresp H.hsz false iprop(srvVq tc.rc s ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt))) st $$ [Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW]
+    H.hi H.hresp H.hsz false iprop(srvVq tc.rc s ∗ pwQ tc.rc (.vote vb li lt)) st $$ [Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW]
   · iframe Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW
   iexists _
   iframe Hsy
@@ -1019,13 +1201,14 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
       (fun v => { v with ann := some (.vcand vb) })
       iprop(slCtx ac γr γo γd tc i ∗ gprot.candIs ac.γg vb s.term li lt ∗ pendAnn tc.rc.hk i s (.vote vb li lt) ∗
         tokF ac.γ (.fact (voteFactOf vb s.term li lt)) ∗
-        ((depTok γd st ∗ (srvVq tc.rc s ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt)))) ∨
-          (roleW tc.rc st ∗ (srvVq tc.rc s ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt))) ∗ ⌜false = true⌝)))
+        ((depTok γd st ∗ (srvVq tc.rc s ∗ pwQ tc.rc (.vote vb li lt))) ∨
+          (roleW tc.rc st ∗ (srvVq tc.rc s ∗ pwQ tc.rc (.vote vb li lt)) ∗ ⌜false = true⌝)))
       (fun v => iprop(roleG γr i v.role ∗
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.vcand vb) })) ∗
         ⌜1 ≤ (madeOf { v with ann := some (.vcand vb) }).dur.term ∧
           (madeOf { v with ann := some (.vcand vb) }).dur.term < 2 ^ 63⌝ ∗
-        stWinB ac.γg tc.rc i (.set (go!"LastVoteCand" : List w8) vb))) := by
+        ⌜some tc.rc.dur.pw = none → (.vcand vb : Write) = .term v.dur.term⌝ ∗
+        (armR ac.γ i (some tc.rc.dur.pw) -∗ stWinB ac.γg tc.rc i (.set (go!"LastVoteCand" : List w8) vb)))) := by
     intro v
     iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hcand, #Han, #Htok, HP⟩
     unfold slCtx
@@ -1065,6 +1248,15 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
       iexact Hvt
     isplitr
     · ipureintro; exact hbd
+    isplitr
+    · ipureintro; intro h; cases h
+    iintro HaR'
+    ihave HpwW : pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt)) $$ [HpwW HaR']
+    · unfold pwW pwQ
+      simp only [armR]
+      rw [H.hwb]
+      iframe HpwW
+      iright; iexact HaR'
     iunfold stWinB
     iright; ileft
     iexists vb, s
@@ -1086,13 +1278,13 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
   iintro %hvbl
   ihave Hst := ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.set (go!"LastVoteCand" : List w8) vb))
     (.vcand vb) (fun v => { v with ann := some (.vcand vb) })
-    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) _ _
+    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) (some tc.rc.dur.pw) _ _
     (StableOp.set (go!"LastVoteCand" : List w8) vb).w rfl hC
     (fun r => repFits_stS _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik) (by decide)
-      (by have := nameV_len vb; omega)) $$ [HP]
+      (by have := nameV_len vb; omega)) $$ [HP HaR]
   · iframe Hinv Hg Hrd
     unfold slCtx
-    iframe Hinv Hg Hrd Hsi Hc Hd Hcand Han Htok
+    iframe Hinv Hg Hrd Hsi Hc Hd Hcand Han Htok HaR
     iexact HP
   iunfold wrStep at Hst
   iapply Hst
@@ -1123,7 +1315,8 @@ theorem ant_stSame (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.term (uint.nat v0)) })) ∗
         ⌜1 ≤ (madeOf { v with ann := some (.term (uint.nat v0)) }).dur.term ∧
           (madeOf { v with ann := some (.term (uint.nat v0)) }).dur.term < 2 ^ 63⌝ ∗
-        stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) v0))) := by
+        ⌜(none : Option GName) = none → (.term (uint.nat v0) : Write) = .term v.dur.term⌝ ∗
+        (armR ac.γ i none -∗ stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) v0)))) := by
     intro v
     iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, Hq, Hpw⟩
     unfold slCtx
@@ -1157,6 +1350,9 @@ theorem ant_stSame (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
     · ipureintro
       show 1 ≤ uint.nat v0 ∧ uint.nat v0 < 2 ^ 63
       rw [← hv]; exact hbd
+    isplitr
+    · ipureintro; intro _; rw [hv]
+    iintro -
     iunfold stWinB
     iright; iright
     iexists (go!"CurrentTerm" : List w8), v0, D, g
@@ -1164,13 +1360,15 @@ theorem ant_stSame (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
     ipureintro; exact ⟨rfl, hv0, rfl⟩
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) v0))
     (.term (uint.nat v0)) (fun v => { v with ann := some (.term (uint.nat v0)) })
-    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) _ _
+    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) none _ _
     (StableOp.setU (go!"CurrentTerm" : List w8) v0).w rfl hC
     (fun r => repFits_stU _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik) (by decide))
   iframe Hinv Hg Hrd
   unfold slCtx
   iframe Hinv Hg Hrd Hsi Hc Hd
-  iexact HP
+  isplitl [HP]
+  · iexact HP
+  simp only [armR]; itrivial
 
 /-- **A leader's append** (`.app es`, `accOk_logStoreLeader'`): the role reported leader (the deposit, `winRoleOk`),
 the leadership of the window's term (its `leaderIs`, a lower bound of raft's state that has it, `psLb_leaderIs`),
@@ -1178,17 +1376,18 @@ the entries of the term at the end of the view's log (`pendPre`, `pendLogOk`, th
 theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (s : SState) (es : RLog)
     (hes : es ≠ []) :
-    slCtx ac γr γo γd tc i ∗ winRes ac.γg tc.rc i s (.app es) ⊢
+    slCtx ac γr γo γd tc i ∗ winResX ac.γg tc.rc i s (.app es) (pwQ tc.rc (.app es)) ∗
+      armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc false P ∗ (P -∗ wrStep tc
         (evLogStoreV (W64 ((s.log.length + 1 : Nat) : Int)) (HraftTrace.entsOf es))
         (logWin ac.γg tc.rc i (.store (s.log.length + 1) es))
         (tc.rc.hk.img.ar i (LogOp.store (s.log.length + 1) es).w)
         (tc.rc.hk.img.cl i (LogOp.store (s.log.length + 1) es).w)) := by
-  iintro ⟨#Hctx, HW⟩
+  iintro ⟨#Hctx, HW, HaR⟩
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
   -- the window's persistent leadership, its batch's size and commands (for the report's fit)
-  iunfold winRes at HW
+  iunfold winResX at HW
   icases HW with ⟨Hpw, Hq, ⟨%D, %g, Hst, %hw⟩, Hh, #Han, %hpp, Hro, #Hel, Hfl⟩
   have ehh : pendHyps (GF := GF) ac.γg i s (.app es) = iprop(gprot.leaderIs ac.γg s.term i ∗ ⧗ es.length ∗
       ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, gprot.opTok ac.γg e.data n)) := rfl
@@ -1196,8 +1395,8 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   rw [ehh]
   iintro ⟨#Hl, Hrc, Hops⟩
   ihave ⟨Hops, %hcp⟩ := gprot.opToks_cp ac.γg _ $$ Hops
-  ihave HW : winRes ac.γg tc.rc i s (.app es) $$ [Hpw Hq Hst Hrc Hops Hro Hfl]
-  · iunfold winRes
+  ihave HW : winResX ac.γg tc.rc i s (.app es) (pwQ tc.rc (.app es)) $$ [Hpw Hq Hst Hrc Hops Hro Hfl]
+  · iunfold winResX
     iframe Hpw Hq Hro Hel Hfl Han
     isplitl [Hst]
     · iexists D, g; iframe Hst; ipureintro; exact hw
@@ -1208,8 +1407,8 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   have hdata : ∀ e ∈ es, e.kind = kCommand → e.data.length ≤ 1000 := fun e he hk =>
     H.hsz.2.2 _ (hcp e (List.mem_filter.2 ⟨he, by simp [hk]⟩))
   have hpp' : ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier) := hpp
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWin ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
-    H.hi H.hresp H.hsz false ac.γg s (.app es) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+    H.hi H.hresp H.hsz false ac.γg s (.app es) (pwQ tc.rc (.app es)) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
   iframe Hsy
@@ -1217,17 +1416,18 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
   have hC : RepAccV ac γr i (evLogStoreV (W64 ((s.log.length + 1 : Nat) : Int)) (HraftTrace.entsOf es))
       (fun v => { v with ann := some (.store (s.log.length + 1) es) })
       iprop(slCtx ac γr γo γd tc i ∗ gprot.leaderIs ac.γg s.term i ∗
-        synced γd tc.rc st false (winRes ac.γg tc.rc i s (.app es)))
+        synced γd tc.rc st false (winResX ac.γg tc.rc i s (.app es) (pwQ tc.rc (.app es))))
       (fun v => iprop(roleG γr i v.role ∗
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.store (s.log.length + 1) es) })) ∗
         ⌜1 ≤ (madeOf { v with ann := some (.store (s.log.length + 1) es) }).dur.term ∧
           (madeOf { v with ann := some (.store (s.log.length + 1) es) }).dur.term < 2 ^ 63⌝ ∗
-        logWin ac.γg tc.rc i (.store (s.log.length + 1) es))) := by
+        ⌜some tc.rc.dur.pw = none → (.store (s.log.length + 1) es : Write) = .term v.dur.term⌝ ∗
+        (armR ac.γ i (some tc.rc.dur.pw) -∗ logWin ac.γg tc.rc i (.store (s.log.length + 1) es)))) := by
     intro v
     iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hl, HP⟩
     unfold slCtx
     icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-    imod ant_winBack γr γo γd ac.γg tc.rc i s (.app es) st hst false v.role $$ [Hsi HP Hrole]
+    imod ant_winBackX γr γo γd ac.γg tc.rc i s (.app es) (pwQ tc.rc (.app es)) st hst false v.role $$ [Hsi HP Hrole]
       with ⟨HW, Hrole, Hro⟩
     · iframe Hsi HP Hrole
     ihave %hro := winBack_pure _ _ γd $$ Hro
@@ -1235,7 +1435,7 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       rcases hro with h | h
       · exact h
       · cases h
-    imod winRes_view ac γa H.hlk k i H.hik tc.rc v s (.app es) $$ [Hinv Hc Hd Hg Hview HW]
+    imod winRes_viewX ac γa H.hlk k i H.hik tc.rc v s (.app es) (pwQ tc.rc (.app es)) $$ [Hinv Hc Hd Hg Hview HW]
       with ⟨Hview, HW, %hv⟩
     · iframe Hinv Hc Hd Hg Hview HW
     obtain ⟨hlog, -, hterm, hT62, hL62, -, -⟩ := hv
@@ -1269,6 +1469,11 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       iexact Hvt
     isplitr
     · ipureintro; exact hbd
+    isplitr
+    · ipureintro; intro h; cases h
+    iintro HaR'
+    ihave HW := winRes_fill ac.γg tc.rc i s (.app es) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
+    · iframe HW HaR'
     iunfold logWin
     ileft
     iexists s, .app es
@@ -1284,12 +1489,12 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
     (cpOk_none (by show ([] : Str) ≠ go!"snapshot"; decide)
       (by show (go!"log.store" : Str) ≠ go!"rpc.send"; decide)
       (by show (go!"log.store" : Str) ≠ go!"rpc.reply"; decide))
-    (fun v => ⟨rfl, rfl, rfl⟩) _ _ (LogOp.store (s.log.length + 1) es).w rfl hC
+    (fun v => ⟨rfl, rfl, rfl⟩) (some tc.rc.dur.pw) _ _ (LogOp.store (s.log.length + 1) es).w rfl hC
     (fun r => repFits_logStore _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik)
       (by have := logN_entsOf es hdata; omega))
   iframe Hinv Hg Hrd
   unfold slCtx synced
-  iframe Hinv Hg Hrd Hsi Hc Hd Hl
+  iframe Hinv Hg Hrd Hsi Hc Hd Hl HaR
   iexact HP
 
 /-- (helper ev) The election's justification (`winElect`) read off its window. -/
@@ -1367,16 +1572,16 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     (hok : pendStOk s (.term .elect) op) (pre : Bool)
     (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
     slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ pvQuorum ac.γg tc.rc.hk i (s.term + 1)) ∗
-      winRes ac.γg tc.rc i s (.term .elect) ⊢
+      winResX ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect)) ∗ armR ac.γ i (some tc.rc.dur.pw) ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op)
         (tc.rc.hk.img.ar i op.w) (tc.rc.hk.img.cl i op.w)) := by
   have hop : op = .setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1)) := hok
   subst hop
-  iintro ⟨#Hctx, #Hwhy, HW⟩
+  iintro ⟨#Hctx, #Hwhy, HW, HaR⟩
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWin ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
-    H.hi H.hresp H.hsz pre ac.γg s (.term .elect) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
+  ihave ⟨%st, %hst, Hsy⟩ := ant_syncWinX ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
+    H.hi H.hresp H.hsz pre ac.γg s (.term .elect) (pwQ tc.rc (.term .elect)) (fun d => by simp) iprop(True) $$ [Hinv Hg Hrd Hsi Hc Hd HW]
   · iframe Hinv Hg Hrd Hsi Hc Hd HW
   iexists _
   iframe Hsy
@@ -1384,12 +1589,13 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
   have hC : RepAccV ac γr i (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
       (fun v => { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })
       iprop(slCtx ac γr γo γd tc i ∗ (⌜tc.rc.pvd = true⌝ ∨ pvQuorum ac.γg tc.rc.hk i (s.term + 1)) ∗
-        synced γd tc.rc st pre (winRes ac.γg tc.rc i s (.term .elect)))
+        synced γd tc.rc st pre (winResX ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect))))
       (fun v => iprop(roleG γr i v.role ∗
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })) ∗
         ⌜1 ≤ (madeOf { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false }).dur.term ∧
           (madeOf { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false }).dur.term < 2 ^ 63⌝ ∗
-        stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))) := by
+        ⌜some tc.rc.dur.pw = none → (.term (uint.nat (W64 (s.term + 1))) : Write) = .term v.dur.term⌝ ∗
+        (armR ac.γ i (some tc.rc.dur.pw) -∗ stWinB ac.γg tc.rc i (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1)))))) := by
     intro v
     iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hwhy, HP⟩
     unfold slCtx
@@ -1397,11 +1603,11 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     imod ant_electQ ac γa γr γo γd k i LF tc H (s.term + 1) $$ [Hg Hwhy] with ⟨%Q, %hQA, #HQt⟩
     · iframe Hg Hwhy
     obtain ⟨hQ, hQi, hA⟩ := hQA
-    imod ant_winBack γr γo γd ac.γg tc.rc i s (.term .elect) st hst pre v.role $$ [Hsi HP Hrole]
+    imod ant_winBackX γr γo γd ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect)) st hst pre v.role $$ [Hsi HP Hrole]
       with ⟨HW, Hrole, Hro⟩
     · iframe Hsi HP Hrole
     ihave %hro := winBack_pure _ _ γd $$ Hro
-    imod winRes_view ac γa H.hlk k i H.hik tc.rc v s (.term .elect) $$ [Hinv Hc Hd Hg Hview HW]
+    imod winRes_viewX ac γa H.hlk k i H.hik tc.rc v s (.term .elect) (pwQ tc.rc (.term .elect)) $$ [Hinv Hc Hd Hg Hview HW]
       with ⟨Hview, HW, %hv⟩
     · iframe Hinv Hc Hd Hg Hview HW
     obtain ⟨hlog, hvt, hterm, hT62, -, hvle, -⟩ := hv
@@ -1465,6 +1671,11 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     · ipureintro
       show 1 ≤ uint.nat (W64 (s.term + 1)) ∧ uint.nat (W64 (s.term + 1)) < 2 ^ 63
       rw [h0]; omega
+    isplitr
+    · ipureintro; intro h; cases h
+    iintro HaR'
+    ihave HW := winRes_fill ac.γg tc.rc i s (.term .elect) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
+    · iframe HW HaR'
     iunfold stWinB
     ileft
     iexists s, .term .elect
@@ -1477,12 +1688,12 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
     (.term (uint.nat (W64 (s.term + 1))))
     (fun v => { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })
-    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) _ _
+    (stEvV_boot _) (cpOk_stSet i _) (fun v => ⟨rfl, rfl, rfl⟩) (some tc.rc.dur.pw) _ _
     (StableOp.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))).w rfl hC
     (fun r => repFits_stU _ _ _ _ (antSCV_name ac H.hsz γa γr k i H.hik) (by decide))
   iframe Hinv Hg Hrd
   unfold slCtx synced
-  iframe Hinv Hg Hrd Hsi Hc Hd Hwhy
+  iframe Hinv Hg Hrd Hsi Hc Hd Hwhy HaR
   iexact HP
 
 /-! ### The laws, but at the windows they leave -/
@@ -1534,32 +1745,80 @@ theorem wrStep_mono (tc : TracerCtx GF) (ev : Event) (W1 W2 Ar Cl : IProp GF) :
   iframe H2 H3
   iapply Hw $$ H1
 
+/-- (helper ha, design (b)) **A writer's flush, then its sync**: the window's second quarter (or a receipt it came with)
+flushed (`ant_flushSlot`), the receipt for the rest (the arm reads it, `ant_arm`). -/
+theorem flushCore (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (tc : TracerCtx GF)
+    (i : SID) (hi : i ∈ ac.ids) (hcell : tc.cellR = cellH ac.γ i) (hwb : tc.rc.hk.img.wb = antWb ac.γ) (v : Pend)
+    (pre : Bool) (K : IProp GF) :
+    antInv ac ∗ tieF ac.γ i tc.rc.dur.pw ∗ (pwQ tc.rc v ∨ tc.rc.hk.img.wb i tc.rc.dur.pw) ∗
+      (armR ac.γ i (some tc.rc.dur.pw) -∗ ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ K)) ⊢
+      ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ syncArgPre tc pre K) := by
+  iintro ⟨#Hinv, #Ht, Hs2, Hrest⟩
+  ihave ⟨%P', Hfa, Hk⟩ := ant_flushSlot ac γa hlk tc i hi hcell hwb v $$ [Hs2]
+  · iframe Hinv Ht Hs2
+  iexists P'
+  iframe Hfa
+  iintro HP'
+  ihave HaR := Hk $$ HP'
+  ihave ⟨%P, Hsy, Hw⟩ := Hrest $$ HaR
+  iapply syncArgPre_mono
+  iframe Hsy Hw
+
+/-- A write's window, its second quarter flushed. -/
+theorem flushWin (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (tc : TracerCtx GF)
+    (i : SID) (hi : i ∈ ac.ids) (hcell : tc.cellR = cellH ac.γ i) (hwb : tc.rc.hk.img.wb = antWb ac.γ) (s : SState)
+    (p : Pend) (hp : ∀ d, p ≠ .discard d) (pre : Bool) (K : IProp GF) :
+    antInv ac ∗ tieF ac.γ i tc.rc.dur.pw ∗ winRes ac.γg tc.rc i s p ∗
+      (winResX ac.γg tc.rc i s p (pwQ tc.rc p) ∗ armR ac.γ i (some tc.rc.dur.pw) -∗
+        ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ K)) ⊢
+      ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ syncArgPre tc pre K) := by
+  iintro ⟨#Hinv, #Ht, HW, Hrest⟩
+  ihave ⟨HW, Hs2⟩ := winRes_take ac.γg tc.rc i s p hp $$ HW
+  iapply flushCore ac γa hlk tc i hi hcell hwb p pre K
+  iframe Hinv Ht Hs2
+  iintro HaR
+  iapply Hrest
+  iframe HW HaR
+
+/-- No deposit (a rewrite of the stored term, or a law left open): the flush asks nothing. -/
+theorem flushNone (tc : TracerCtx GF) (pre : Bool) (K : IProp GF) :
+    (∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ K)) ⊢
+      ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ syncArgPre tc pre K) := by
+  iintro ⟨%P, Hsy, Hw⟩
+  iexists iprop(True)
+  isplitr
+  · iapply flushArg_true
+  iintro -
+  iapply syncArgPre_mono
+  iframe Hsy Hw
+
 /-- The stable store law at the windows left, used at one of them. -/
 theorem ant_stRest (ac : AntCtx GF) (tc : TracerCtx GF) (i : SID) (op : StableOp) (pre : Bool)
     (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
     stWriteLaw tc (W64 1) (stWinRest ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ∗ stWinRest ac.γg tc.rc i op ⊢
-      ∃ P : IProp GF, syncArgPre tc pre P ∗
-        (P -∗ wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w) (tc.rc.hk.img.cl i op.w)) := by
+      ∃ P' : IProp GF, flushArg tc P' ∗
+        (P' -∗ syncArgPre tc pre (wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w)
+          (tc.rc.hk.img.cl i op.w))) := by
   iintro ⟨#Hl, HW⟩
   iunfold stWriteLaw at Hl
-  ihave ⟨%P, Hsy, Hk⟩ := Hl $$ %op %pre %hpre HW
-  iexists P
-  iframe Hsy
-  iintro HP
   unfold wrStep
-  iapply Hk $$ HP
+  iapply Hl $$ %op %pre %hpre HW
 
 /-- **The stable store law's body at a window** of `stWin`. -/
 theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (op : StableOp) (pre : Bool)
     (hpre : pre = true → op = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
-    slCtx ac γr γo γd tc i ∗
+    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗
       stWriteLaw tc (W64 1) (stWinRest ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ∗ stWin ac.γg tc.rc i op ⊢
-      ∃ P : IProp GF, syncArgPre tc pre P ∗
-        (P -∗ wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w) (tc.rc.hk.img.cl i op.w)) := by
-  iintro ⟨#Hctx, #Hrest, HW⟩
+      ∃ P' : IProp GF, flushArg tc P' ∗
+        (P' -∗ syncArgPre tc pre (wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w)
+          (tc.rc.hk.img.cl i op.w))) := by
+  have hi : i ∈ ac.ids := List.mem_of_getElem? H.hik
+  iintro ⟨#Hctx, #Htie, #Hrest, HW⟩
+  ihave #Hinv : antInv ac $$ [Hctx]
+  · unfold slCtx; icases Hctx with ⟨H1, -⟩; iexact H1
   iunfold stWin at HW
   icases HW with (⟨%s, %p, %hok, HW⟩ | ⟨%vb, %s, %hop, Hq, ⟨%li, %lt, #Hcand, %hup, #Han, HpwW⟩, %st, Hro⟩ |
     ⟨%kb, %v0, %D, %g, %hop, Hst, Hpw⟩)
@@ -1572,16 +1831,25 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
     · exact (hok : False).elim
     · have hop : op = .setU (go!"LastVoteTerm" : List w8) (W64 s.term) := hok
       subst hop
+      iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.vote c li lt) (fun d => by simp) pre
+      iframe Hinv Htie HW
+      iintro HW
       iapply ant_stVoteTerm ac γa γr γo γd k i LF tc H s c li lt pre
       iframe Hctx HW
     · have hop : op = .setU (go!"CurrentTerm" : List w8) (W64 (t : Int)) := hok
       subst hop
+      iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.term (.set t)) (fun d => by simp) pre
+      iframe Hinv Htie HW
+      iintro HW
       iapply ant_stTermSet ac γa γr γo γd k i LF tc H s t pre hpre
       iframe Hctx HW
     · ihave ⟨HW, #Hwhy⟩ := winRes_elect ac.γg tc.rc i s $$ HW
       iunfold electWhy at Hwhy
       icases Hwhy with (%hp | #Htn | #Hq)
-      · iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre
+      · iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.term .elect) (fun d => by simp) pre
+        iframe Hinv Htie HW
+        iintro HW
+        iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre
         iframe Hctx HW
         ileft; ipureintro; exact hp
       · iapply ant_stRest ac tc i _ pre hpre
@@ -1590,13 +1858,23 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         iexists s
         iframe HW Htn
         ipureintro; exact hok
-      · iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre
+      · iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.term .elect) (fun d => by simp) pre
+        iframe Hinv Htie HW
+        iintro HW
+        iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre
         iframe Hctx HW
         iright; iexact Hq
   · obtain ⟨rfl, hvt⟩ := hop
+    unfold pwW
+    icases HpwW with ⟨Hq1, Hs2⟩
+    iapply flushCore ac γa H.hlk tc i hi H.hcell H.hwb (.vote vb li lt) pre
+    iframe Hinv Htie Hs2
+    iintro HaR
     iapply ant_stVoteCand ac γa γr γo γd k i LF tc H vb s li lt st hvt hup pre hpre
-    iframe Hctx Hq Hcand Han HpwW Hro
+    iframe Hctx Hq Hcand Han Hro HaR
+    iexact Hq1
   · obtain ⟨rfl, hv0, rfl⟩ := hop
+    iapply flushNone
     iapply ant_stSame ac γa γr γo γd k i LF tc H D g v0 hv0 pre
     iframe Hctx Hst Hpw
 
@@ -1604,18 +1882,18 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
 the law at the windows it leaves (`stWinRest`). -/
 theorem ant_stWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) :
-    slCtx ac γr γo γd tc i ∗
+    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗
       stWriteLaw tc (W64 1) (stWinRest ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ⊢
       stWriteLaw tc (W64 1) (stWin ac.γg tc.rc i) (stWinB ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) := by
-  iintro ⟨#Hctx, #Hrest⟩
+  iintro ⟨#Hctx, #Htie, #Hrest⟩
   unfold stWriteLaw
   iintro !> %op %pre %hpre HW
   have h := ant_stBody ac γa γr γo γd k i LF tc H op pre hpre
   unfold wrStep at h
   iapply h
-  iframe Hctx HW
+  iframe Hctx Htie HW
   unfold stWriteLaw
   iexact Hrest
 
@@ -1623,20 +1901,24 @@ theorem ant_stWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
 theorem ant_logRest (ac : AntCtx GF) (tc : TracerCtx GF) (i : SID) (first : Nat) (es : RLog) (hes : es ≠ []) :
     logWriteLaw tc (logWinRest ac.γg tc.rc i) (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ∗ logWinRest ac.γg tc.rc i (.store first es) ⊢
-      ∃ P : IProp GF, syncArgPre tc false P ∗
-        (P -∗ wrStep tc (evLogStoreV (W64 (first : Int)) (HraftTrace.entsOf es))
+      ∃ P' : IProp GF, flushArg tc P' ∗
+        (P' -∗ syncArgPre tc false (wrStep tc (evLogStoreV (W64 (first : Int)) (HraftTrace.entsOf es))
           (logWin ac.γg tc.rc i (.store first es)) (tc.rc.hk.img.ar i (LogOp.store first es).w)
-          (tc.rc.hk.img.cl i (LogOp.store first es).w)) := by
+          (tc.rc.hk.img.cl i (LogOp.store first es).w))) := by
   iintro ⟨#Hl, HW⟩
   iunfold logWriteLaw at Hl
-  ihave ⟨%P, Hsy, Hk⟩ := Hl $$ %first %es %hes HW
-  iexists P
+  ihave ⟨%P', Hfa, Hk⟩ := Hl $$ %first %es %hes HW
+  iexists P'
+  iframe Hfa
+  iintro HP'
+  ihave Hsy := Hk $$ HP'
+  iapply syncArgPre_mono
   iframe Hsy
-  iintro HP
+  iintro Hst
   iapply wrStep_mono tc _ (logWinRest ac.γg tc.rc i (.store first es)) _ _ _
-  isplitl [Hk HP]
+  isplitl [Hst]
   · unfold wrStep
-    iapply Hk $$ HP
+    iexact Hst
   iapply logWinRest_logWin
 
 /-- **The deployment's log store append law** (`logWriteLaw` at raft's windows `logWin`), from the law at the
@@ -1644,26 +1926,30 @@ windows it leaves (`logWinRest`): a leader's append (`ant_logLeader`); a configu
 run's configuration is fixed); a delete's window is no append's. -/
 theorem ant_logWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) :
-    slCtx ac γr γo γd tc i ∗
+    slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗
       logWriteLaw tc (logWinRest ac.γg tc.rc i) (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ⊢
       logWriteLaw tc (logWin ac.γg tc.rc i) (logWin ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) := by
-  iintro ⟨#Hctx, #Hrest⟩
+  have hi : i ∈ ac.ids := List.mem_of_getElem? H.hik
+  iintro ⟨#Hctx, #Htie, #Hrest⟩
   unfold logWriteLaw
   iintro !> %first %es %hes HW
-  suffices h : slCtx ac γr γo γd tc i ∗ logWriteLaw tc (logWinRest ac.γg tc.rc i) (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
+  suffices h : slCtx ac γr γo γd tc i ∗ tieF ac.γ i tc.rc.dur.pw ∗ logWriteLaw tc (logWinRest ac.γg tc.rc i)
+        (logWinRest ac.γg tc.rc i) (fun op => tc.rc.hk.img.ar i op.w)
         (fun op => tc.rc.hk.img.cl i op.w) ∗ logWin ac.γg tc.rc i (.store first es) ⊢
-      ∃ P : IProp GF, syncArgPre tc false P ∗
-        (P -∗ wrStep tc (evLogStoreV (W64 (first : Int)) (HraftTrace.entsOf es))
+      ∃ P' : IProp GF, flushArg tc P' ∗
+        (P' -∗ syncArgPre tc false (wrStep tc (evLogStoreV (W64 (first : Int)) (HraftTrace.entsOf es))
           (logWin ac.γg tc.rc i (.store first es)) (tc.rc.hk.img.ar i (LogOp.store first es).w)
-          (tc.rc.hk.img.cl i (LogOp.store first es).w)) by
+          (tc.rc.hk.img.cl i (LogOp.store first es).w))) by
     unfold wrStep at h
     iapply h
-    iframe Hctx HW
+    iframe Hctx Htie HW
     unfold logWriteLaw
     iexact Hrest
-  iintro ⟨#Hctx, #Hrest, HW⟩
+  iintro ⟨#Hctx, #Htie, #Hrest, HW⟩
+  ihave #Hinv : antInv ac $$ [Hctx]
+  · unfold slCtx; icases Hctx with ⟨H1, -⟩; iexact H1
   iunfold logWin at HW
   icases HW with (⟨%s, %p, %hok, Hd, HW⟩ | ⟨%mn, %mx, %h, -⟩)
   rotate_left
@@ -1673,6 +1959,9 @@ theorem ant_logWriteLaw (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName)
   · have hop : LogOp.store first es = .store (s.log.length + 1) es' := hok
     simp only [LogOp.store.injEq] at hop
     obtain ⟨rfl, rfl⟩ := hop
+    iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.app es) (fun d => by simp) false
+    iframe Hinv Htie HW
+    iintro HW
     iapply ant_logLeader ac γa γr γo γd k i LF tc H s es hes
     iframe Hctx HW
   · iunfold winRes at HW

@@ -443,7 +443,7 @@ theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
   icases HX with ⟨%X, HX⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
-  icases Hl with ⟨⟨%M, HM, %hM⟩, Harm⟩
+  icases Hl with ⟨%M, HM, %hM, Harm⟩
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
   ihave ⟨Hq, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ HM
   -- the tracer's view is the invariant's
@@ -472,9 +472,8 @@ theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
     iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC
-    iframe Harm
     iexists M
-    iframe HM
+    iframe HM Harm
     ipureintro; exact hM
   imodintro
   iframe Hv HR
@@ -1827,11 +1826,23 @@ theorem roleOkV_of (s : SState) (p : Pend) (st : w32) (h : winRoleOk s p st) :
   · intro hlt; rw [h hlt]; rfl
   · subst h; rfl
 
+/-- (#68 H2b, helper ha) **A write's window, its pending-write half replaced by `X`** (`winRes` is `X := pwWin`): a writer
+that deposited its window's second quarter carries the window as `X :=` the first quarter until its arm, which reads
+the deposit's receipt (design (b), row K2). -/
+def winResX (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (X : IProp GF) : IProp GF :=
+  iprop(X ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
+    winFlight rc.hk i s p)
+
+theorem winRes_X (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) :
+    winRes γ rc i s p = winResX γ rc i s p (pwWin rc i p) := rfl
+
 /-- **A write's window, its role quarter apart** (any write but a discard): the quarter of raft's role at the role
 the write is made in, and the rest of the window. -/
-theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) :
-    winRes γ rc i s p ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winRes γ rc i s p) := by
-  unfold winRes winRole
+theorem winRes_roleX (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (X : IProp GF)
+    (hp : ∀ d, p ≠ .discard d) :
+    winResX γ rc i s p X ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winResX γ rc i s p X) := by
+  unfold winResX winRole
   iintro ⟨H1, H2, H3, H4, H5, H6, (⟨%st, Hw, %hst⟩ | %hd), H8, H9⟩
   · iexists st
     iframe Hw
@@ -1843,12 +1854,16 @@ theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pen
   · obtain ⟨d, hd⟩ := hd
     exact absurd hd (hp d)
 
+theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) :
+    winRes γ rc i s p ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winRes γ rc i s p) := by
+  rw [winRes_X]; exact winRes_roleX γ rc i s p _ hp
+
 /-- **A write's report withdraws its deposit** (`roleSI_withdraw`): the window whole again, and the role reported
 `a` (the report state's half) is the one the write is made in (`roleOkV`: the Sim law's role premise). -/
-theorem ant_winWithdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
-    (p : Pend) (st : w32) (hst : winRoleOk s p st) (a : Str) :
-    inv roleRN (roleSI γ γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winRes γ rc i s p) ∗ roleG γr i a ⊢
-      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ ∗ synW γd := by
+theorem ant_winWithdrawX (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (X : IProp GF) (st : w32) (hst : winRoleOk s p st) (a : Str) :
+    inv roleRN (roleSI γ γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winResX γ rc i s p X) ∗ roleG γr i a ⊢
+      |={⊤}=> winResX γ rc i s p X ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ ∗ synW γd := by
   iintro ⟨#Hsi, Hd, Hcl, Hg⟩
   imod roleSI_withdraw γ γr γo γd rc i a st $$ [Hd Hg] with ⟨Hw, Hg, %ha, #Hsw⟩
   · iframe Hsi Hd Hg
@@ -1857,6 +1872,12 @@ theorem ant_winWithdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : 
   isplitl [Hcl Hw]
   · iapply Hcl $$ Hw
   ipureintro; rw [ha]; exact roleOkV_of s p st hst
+
+theorem ant_winWithdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (st : w32) (hst : winRoleOk s p st) (a : Str) :
+    inv roleRN (roleSI γ γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winRes γ rc i s p) ∗ roleG γr i a ⊢
+      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ ∗ synW γd := by
+  rw [winRes_X]; exact ant_winWithdrawX γr γo γd γ rc i s p _ st hst a
 
 end defs
 
