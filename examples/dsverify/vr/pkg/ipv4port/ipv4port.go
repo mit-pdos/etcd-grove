@@ -114,20 +114,32 @@ func ip4(ip net.IP) []byte {
 	return ip
 }
 
-// Less orders by IP and then port, as before over net.IP.Equal and IP.To4: equal addresses
-// compare ports; otherwise the first two bytes of the addresses, as a big-endian uint16, are
-// compared (nonissues/ipv4port-less-16bit.md).
+// Less orders by IP and then port: the first of the addresses' four bytes that differ decides
+// (the order of the addresses as big-endian uint32s), and on equal addresses the ports. That is
+// released go-vsr's Less (over net.IP.Equal, IP.To4 and binary.BigEndian) with its fix below.
+//
+// Fixed here: go-vsr compared only the first two bytes of different addresses
+// (binary.BigEndian.Uint16 for Uint32), which is not a strict weak order (10.77.1.1:2 and
+// 10.77.2.1:1 are incomparable, 10.77.2.1:1 and 10.77.1.1:1 too, but 10.77.1.1:1 is less than
+// 10.77.1.1:2). So sort.Sort's contract was not met, and the members' sorted order, which gives
+// each replica its ID, depended on the order they were listed in
+// (issues/go-vsr-ipv4port-less-16bit.md). Now Less is a strict total order on distinct addresses.
 func (ipPort IPv4Port) Less(other IPv4Port) bool {
 	curr := ip4(ipPort.GetIP())
 	otherIP := ip4(other.GetIP())
-	if curr[0] == otherIP[0] && curr[1] == otherIP[1] && curr[2] == otherIP[2] && curr[3] == otherIP[3] {
-		return ipPort.GetPort() < other.GetPort()
+	if curr[0] != otherIP[0] {
+		return curr[0] < otherIP[0]
 	}
-
-	parsedCurr := uint16(curr[0])<<8 | uint16(curr[1])
-	parsedOther := uint16(otherIP[0])<<8 | uint16(otherIP[1])
-
-	return parsedCurr < parsedOther
+	if curr[1] != otherIP[1] {
+		return curr[1] < otherIP[1]
+	}
+	if curr[2] != otherIP[2] {
+		return curr[2] < otherIP[2]
+	}
+	if curr[3] != otherIP[3] {
+		return curr[3] < otherIP[3]
+	}
+	return ipPort.GetPort() < other.GetPort()
 }
 
 // ByLess sorts IPv4Ports with Less (sort.Sort; same algorithm and comparisons as sort.Slice

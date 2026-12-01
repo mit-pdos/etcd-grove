@@ -81,7 +81,6 @@ variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumpti
 /-- The deployment's check (no deployment fixed: also the malformed deployments' machines). -/
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
   WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
-    pkg.ipv4port.IPv4Port.FromHostPort.wp_gen pkg.ipv4port.IPv4Port.Less.wp
 
 end wellformed
 
@@ -179,7 +178,9 @@ theorem wp_Server (j : JsonHyps (GF := GF) (hG := hG)) :
         log.slog.Logger.Warn.wp_proof log.slog.Logger.Error.wp_proof
         (pkg.network.TCP.Send.wp log.slog.Debug.wp_proof j.newDecoder)
         (pkg.events.Event.ToWriter.wp encoding.json.NewEncoder.wp_proof encEncodeConn (vsrCodecOk j)))
-      pkg.replica.Replica.Submit.wp)
+      pkg.replica.Replica.Submit.wp
+      (replicaID.wp_proof pkg.ipv4port.IPv4Port.FromHostPort.wp pkg.ipv4port.ByLess.sorter.wp
+        pkg.ipv4port.IPv4Port.String_ptr.wp))
 
 theorem wp_Client (j : JsonHyps (GF := GF) (hG := hG)) :
     Client.spec (GF := GF) (hG := hG) :=

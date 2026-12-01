@@ -5,9 +5,11 @@ Cross-package specs of `pkg/ipv4port`: an `IPv4Port` value's string (`ipOwn`), a
 addresses (`ipCfg`: a go-vsr address of the deployment, `VsrWire.addrs`, which parses back to
 itself), `FromHostPort` on any string (`spec_gen`) and on a configured address (`spec`),
 `FromAddrString`, `String`, `Less` on two parses, and `ByLess` as a `sort.Interface` (`sort.Sort`
-in `client.New`, `replica.New`) on the members (`VsrWire.members`): `Less` is the members' order
-there (the deployment's `order`: increasing in `lessAddr`), so `ByLess` sorts by the rank in the
-members' list (`rankLt`), a strict weak order; `sort.Sort` gives back a permutation.
+in `client.New`, `replica.New`, the driver's `replicaID`) on the members (`VsrWire.members`): `Less`
+is a strict total order on them (`lessAddr`, `Proof/ipv4port/Rank.lean`), so on them it is the order
+of their ranks (`rank`: the number of members below), and `ByLess` sorts by rank (`rankLt`), a strict
+weak order on every value; `sort.Sort` gives back the members sorted by rank, which is the one such
+list (`ipv4port.rank_sorted`).
 -/
 module
 
@@ -27,10 +29,12 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The rank of a string among the members (its index; past them, the members' number). -/
-def ipv4port.rank [VsrWire.Cfg] (s : GoString) : Nat := VsrWire.members.idxOf s
+/-- The rank of a string among the members: how many members are below it in `Less`'s order
+(`lessAddr`). A member's rank is its position among the members sorted. -/
+def ipv4port.rank [VsrWire.Cfg] (s : GoString) : Nat :=
+  VsrWire.members.countP (fun m => ipv4port.lessAddr m s)
 
-/-- The order `ByLess` sorts the members by: their rank in the members' list. -/
+/-- The order `ByLess` sorts the members by: their ranks. -/
 def ipv4port.rankLt [GooseExts] [VsrWire.Cfg] (a b : ipv4port.IPv4Port) : Prop :=
   ipv4port.rank a.str' < ipv4port.rank b.str'
 
@@ -162,9 +166,8 @@ abbrev ipv4port.IPv4Port.FromHostPort.spec : Prop :=
       (Val #a))
   {{ RET #(interface.nil : GoInterface); ∃ v : ipv4port.IPv4Port, p ↦ v ∗ ipv4port.ipCfg v a }}
 
-/-- `ByLess(sl)` as a `sort.Interface` sorts a slice of parsed members by their rank in the
-members' list (`Less` is the members' order: the deployment's `order`): `sort.Sort` leaves a
-permutation. -/
+/-- `ByLess(sl)` as a `sort.Interface` sorts a slice of parsed members by their ranks (on the
+members, `Less` is the order of their ranks): `sort.Sort` leaves a permutation, sorted by rank. -/
 abbrev ipv4port.ByLess.sorter.spec : Prop :=
   ∀ (sl : GoSlice),
   isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ⊢

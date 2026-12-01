@@ -211,6 +211,8 @@ theorem boot_vsrnet [HasExt reflectExt] :
   wp_apply boot_replica hk $$ Hown as ⟨Hown, #Hd16, HR⟩
   wp_apply pkg.network.wp_initialize' _ (wf_github_com_tangledbytes_go_vsr_pkg_network hk)
     $$ Hown as ⟨Hown, #Hd15⟩
+  wp_apply pkg.ipv4port.wp_initialize' _ (wf_github_com_tangledbytes_go_vsr_pkg_ipv4port hk)
+    $$ Hown as ⟨Hown, #Hd0⟩
   wp_apply pkg.client.wp_initialize' _ (wf_github_com_tangledbytes_go_vsr_pkg_client hk)
     $$ Hown as ⟨Hown, #Hd14⟩
   wp_apply examples.vsrwire.wp_initialize' _ (wf_github_com_tangledbytes_go_vsr_examples_vsrwire hk)
@@ -224,6 +226,7 @@ theorem boot_vsrnet [HasExt reflectExt] :
   wp_apply github_com.anishathalye.porcupine.wp_initialize' _
     (wf_github_com_anishathalye_porcupine hk) $$ Hown as ⟨Hown, #Hd9⟩
   wp_apply time.wp_initialize' _ (wf_time hk) $$ Hown as ⟨Hown, #Hd8⟩
+  wp_apply sort.wp_initialize' _ (wf_sort hk) $$ Hown as ⟨Hown, #Hd19⟩
   wp_apply net.wp_initialize' _ (wf_net hk) $$ Hown as ⟨Hown, #Hd7⟩
   wp_apply math.rand.wp_initialize' _ (wf_math_rand hk) $$ Hown as ⟨Hown, #Hd18⟩
   wp_apply log.slog.wp_initialize' _ (wf_log_slog hk) $$ Hown as ⟨Hown, #Hd6⟩
@@ -235,8 +238,6 @@ theorem boot_vsrnet [HasExt reflectExt] :
   wp_apply encoding.json.wp_initialize' _ (wf_encoding_json hk) $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply models_lab.jsoncodec.wp_initialize' _ (wf_models_lab_jsoncodec hk)
     $$ Hown as ⟨Hown, #Hd1⟩
-  wp_apply pkg.ipv4port.wp_initialize' _ (wf_github_com_tangledbytes_go_vsr_pkg_ipv4port hk)
-    $$ Hown as ⟨Hown, #Hd0⟩
   try wp_auto
   iframe Hown HR
   isplitr

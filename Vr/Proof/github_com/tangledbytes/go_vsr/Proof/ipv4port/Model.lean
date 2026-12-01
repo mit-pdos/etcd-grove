@@ -5,7 +5,8 @@
 `(*IPv4Port).FromHostPort`'s parse (`fhp`: the four octet runs, each at most three digits, separated
 by dots and a colon, then the port's digits, its loops as recursions on fuel, step for step as the
 Go), its `String()` (`render`, the fields in canonical decimal, `decimal`'s `decStr`), and `Less` on
-two parses (`lessP`: by port on equal IPs, else by the IPs' first two bytes). What
+two parses (`lessP`: the first of the IPs' four bytes that differ, else the ports: by `ipNum`, then
+the port, `lessP_iff`). What
 `vsrnet.WellFormed` checks of a go-vsr address (`parsesBack`: the parse succeeds and renders to
 the address) and of two servers' (`lessAddr`).
 -/
@@ -100,11 +101,13 @@ def ipv4port.parsesBack (a : List w8) : Bool :=
   | some (o, p) => decide (ipv4port.render o p = a)
   | none => false
 
-/-- `Less` on two parses: by port on equal IPs, else by the IPs' first two bytes. -/
+/-- `Less` on two parses: the first of the IPs' four bytes that differ decides, else the ports. -/
 def ipv4port.lessP (o : List w8) (p : Nat) (o' : List w8) (p' : Nat) : Bool :=
-  if o = o' then decide (p < p')
-  else decide ((o.getD 0 0).toNat * 256 + (o.getD 1 0).toNat <
-    (o'.getD 0 0).toNat * 256 + (o'.getD 1 0).toNat)
+  if o.getD 0 0 ≠ o'.getD 0 0 then decide ((o.getD 0 0).toNat < (o'.getD 0 0).toNat)
+  else if o.getD 1 0 ≠ o'.getD 1 0 then decide ((o.getD 1 0).toNat < (o'.getD 1 0).toNat)
+  else if o.getD 2 0 ≠ o'.getD 2 0 then decide ((o.getD 2 0).toNat < (o'.getD 2 0).toNat)
+  else if o.getD 3 0 ≠ o'.getD 3 0 then decide ((o.getD 3 0).toNat < (o'.getD 3 0).toNat)
+  else decide (p < p')
 
 /-- `Less` on the parses of `a` and `b` (`false` if either does not parse). -/
 def ipv4port.lessAddr (a b : List w8) : Bool :=
@@ -112,15 +115,85 @@ def ipv4port.lessAddr (a b : List w8) : Bool :=
   | some (o, p), some (o', p') => ipv4port.lessP o p o' p'
   | _, _ => false
 
+/-- An IP's four bytes as a big-endian number (`binary.BigEndian.Uint32`). -/
+def ipv4port.ipNum (o : List w8) : Nat :=
+  (o.getD 0 0).toNat * 16777216 + (o.getD 1 0).toNat * 65536 + (o.getD 2 0).toNat * 256 +
+    (o.getD 3 0).toNat
+
+/-- `lessP` is the order by `ipNum`, then the port. -/
+theorem ipv4port.lessP_iff (o : List w8) (p : Nat) (o' : List w8) (p' : Nat) :
+    ipv4port.lessP o p o' p' = true ↔
+      ipv4port.ipNum o < ipv4port.ipNum o' ∨ (ipv4port.ipNum o = ipv4port.ipNum o' ∧ p < p') := by
+  have a0 : (o.getD 0 0).toNat < 256 := (o.getD 0 0).isLt
+  have a1 : (o.getD 1 0).toNat < 256 := (o.getD 1 0).isLt
+  have a2 : (o.getD 2 0).toNat < 256 := (o.getD 2 0).isLt
+  have a3 : (o.getD 3 0).toNat < 256 := (o.getD 3 0).isLt
+  have b0 : (o'.getD 0 0).toNat < 256 := (o'.getD 0 0).isLt
+  have b1 : (o'.getD 1 0).toNat < 256 := (o'.getD 1 0).isLt
+  have b2 : (o'.getD 2 0).toNat < 256 := (o'.getD 2 0).isLt
+  have b3 : (o'.getD 3 0).toNat < 256 := (o'.getD 3 0).isLt
+  unfold ipv4port.lessP ipv4port.ipNum
+  simp only [ne_eq, ← BitVec.toNat_inj]
+  repeat' split
+  all_goals
+    rename_i h
+    simp only [Classical.not_not, decide_eq_true_eq] at *
+    omega
+
+/-- On four-byte IPs, `ipNum` tells them apart. -/
+theorem ipv4port.ipNum_inj {o o' : List w8} (h : o.length = 4) (h' : o'.length = 4)
+    (e : ipv4port.ipNum o = ipv4port.ipNum o') : o = o' := by
+  rcases o with _ | ⟨x0, _ | ⟨x1, _ | ⟨x2, _ | ⟨x3, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+    simp only [List.length_cons, List.length_nil] at h <;> try omega
+  rcases o' with _ | ⟨y0, _ | ⟨y1, _ | ⟨y2, _ | ⟨y3, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+    simp only [List.length_cons, List.length_nil] at h' <;> try omega
+  have a0 : x0.toNat < 256 := x0.isLt
+  have a1 : x1.toNat < 256 := x1.isLt
+  have a2 : x2.toNat < 256 := x2.isLt
+  have a3 : x3.toNat < 256 := x3.isLt
+  have b0 : y0.toNat < 256 := y0.isLt
+  have b1 : y1.toNat < 256 := y1.isLt
+  have b2 : y2.toNat < 256 := y2.isLt
+  have b3 : y3.toNat < 256 := y3.isLt
+  unfold ipv4port.ipNum at e
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
+    Option.getD_some] at e
+  have e0 : x0 = y0 := BitVec.eq_of_toNat_eq (by omega)
+  have e1 : x1 = y1 := BitVec.eq_of_toNat_eq (by omega)
+  have e2 : x2 = y2 := BitVec.eq_of_toNat_eq (by omega)
+  have e3 : x3 = y3 := BitVec.eq_of_toNat_eq (by omega)
+  rw [e0, e1, e2, e3]
+
 theorem ipv4port.lessP_irrefl (o : List w8) (p : Nat) : ipv4port.lessP o p o p = false := by
-  simp [ipv4port.lessP]
+  cases h : ipv4port.lessP o p o p
+  · rfl
+  · have := (ipv4port.lessP_iff _ _ _ _).1 h; omega
 
 theorem ipv4port.lessP_asymm (o : List w8) (p : Nat) (o' : List w8) (p' : Nat)
     (h : ipv4port.lessP o p o' p' = true) : ipv4port.lessP o' p' o p = false := by
-  unfold ipv4port.lessP at *
-  by_cases ho : o = o'
-  · subst ho; simp at h ⊢; try omega
-  · rw [if_neg ho] at h; rw [if_neg (Ne.symm ho)]; simp at h ⊢; try omega
+  have h1 := (ipv4port.lessP_iff _ _ _ _).1 h
+  cases h2 : ipv4port.lessP o' p' o p
+  · rfl
+  · have := (ipv4port.lessP_iff _ _ _ _).1 h2; omega
+
+theorem ipv4port.lessP_trans (o : List w8) (p : Nat) (o' : List w8) (p' : Nat) (o'' : List w8)
+    (p'' : Nat) (h1 : ipv4port.lessP o p o' p' = true) (h2 : ipv4port.lessP o' p' o'' p'' = true) :
+    ipv4port.lessP o p o'' p'' = true := by
+  have := (ipv4port.lessP_iff _ _ _ _).1 h1
+  have := (ipv4port.lessP_iff _ _ _ _).1 h2
+  exact (ipv4port.lessP_iff _ _ _ _).2 (by omega)
+
+/-- On four-byte IPs, `lessP` orders any two different parses. -/
+theorem ipv4port.lessP_total {o o' : List w8} (p p' : Nat) (h : o.length = 4)
+    (h' : o'.length = 4) (hne : (o, p) ≠ (o', p')) :
+    ipv4port.lessP o p o' p' = true ∨ ipv4port.lessP o' p' o p = true := by
+  rw [ipv4port.lessP_iff, ipv4port.lessP_iff]
+  by_cases e : ipv4port.ipNum o = ipv4port.ipNum o'
+  · have ho := ipv4port.ipNum_inj h h' e
+    subst ho
+    have : p ≠ p' := fun hp => hne (by rw [hp])
+    omega
+  · omega
 
 theorem ipv4port.lessAddr_irrefl (a : List w8) : ipv4port.lessAddr a a = false := by
   unfold ipv4port.lessAddr
@@ -134,6 +207,13 @@ theorem ipv4port.lessAddr_asymm (a b : List w8) (h : ipv4port.lessAddr a b = tru
   rcases ha : ipv4port.fhp a with _ | ⟨o, p⟩ <;> rcases hb : ipv4port.fhp b with _ | ⟨o', p'⟩ <;>
     simp only [ha, hb] at h ⊢
   all_goals first | exact ipv4port.lessP_asymm _ _ _ _ h | cases h
+
+theorem ipv4port.lessAddr_trans (a b c : List w8) (h1 : ipv4port.lessAddr a b = true)
+    (h2 : ipv4port.lessAddr b c = true) : ipv4port.lessAddr a c = true := by
+  unfold ipv4port.lessAddr at *
+  rcases ha : ipv4port.fhp a with _ | ⟨o, p⟩ <;> rcases hb : ipv4port.fhp b with _ | ⟨o', p'⟩ <;>
+    rcases hc : ipv4port.fhp c with _ | ⟨o'', p''⟩ <;> simp only [ha, hb, hc] at h1 h2 ⊢
+  all_goals first | exact ipv4port.lessP_trans _ _ _ _ _ _ h1 h2 | cases h1 | cases h2
 
 /-- The octets' loop adds one octet per round. -/
 theorem ipv4port.octLoop_length (h : List w8) :
