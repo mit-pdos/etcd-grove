@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "MG-3" at the end.** (The bullets below are MG-1's, superseded.)
+**Current: § "MG-4" at the end.** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -135,3 +135,32 @@ MemberCrashBoot (they import the `memberPcD` part from `ClusterStartC`). Sorries
   `backend.CrashInterim`, which is not on `lean`.
 - Next: P6 (`memberGenS_crash_law_holds`, the stopped case: T7's restart case with `hBc`), then P3/P4, then
   `clusterStartDCC` from `clusterStartDC` + P3 + P4.
+
+## MG-4 (2026-12-01, agent MG-4 of etcd-grove-03)
+
+**START HERE.** Nothing proved; no Lean change. Stopped at a design step false in Lean (hard stop: a law restatement).
+- **P6 is blocked: `bkImage.memberBackend.law` (`BackendImage.lean`) cannot be applied in any order.** It takes
+  `crashRest Q L L' [] false V'` (nothing taken, tree not taken) together with `memberDurOut` and the new generation's
+  `osPathS`/`osCallPerm`/`osNames … "db"` at `L'`. Those come only after the tree is taken: the snapshot claims from
+  `snapDir_split` over `osShared (L := L')`, `memberDurOut` from `memberDur_crash`, whose `memberWalCrash` holds the
+  WAL directory's call permission at `L'` (also from `osShared`). `osShared (L := L')` comes only from
+  `crashRest_treeS'`, which turns the flag to `true`. Neither the flag nor `dbCrash` (it needs flag `false`) can go
+  back. The proved restart case avoids this by splitting the take (`dbCrash`, first) from the image (`hB1`, last).
+- **Proposed restatement (curried, same content, T10's planned proof unchanged in substance):**
+  `KeepB L k -∗ crashed -∗ crashRest Q L L' [] false V' ={⊤}=∗ ∃ i0, ⌜V'.now.entry k.J "db" = some (.file i0)⌝ ∗
+  crashRest Q L L' [i0] false V' ∗ ∀ S σ l q qc, (memberDurOut … -∗ osPathS … -∗ osCallPerm … -∗ osNames … ={⊤}=∗
+  ∃ i A D m, memberDurOut … ∗ memberImageRowsR … k cfg.DataDir' σ i A D m)`. (Or two laws, take and image.) The same
+  defect would hit T7's restart case when the design swaps `hB1`/`hB1n`/`dbCrash` for this law (d6 §2).
+- With it, P6's stopped case is the restart case's script with the law's first phase in place of `hB1n` + `dbCrash`
+  (its `i0` and entry give `hDw`, `hD` as now) and its continuation in place of `hB1`, plus one internal lemma
+  `crashImage_ofR` (`srvCrashImageAt` from `memberImageRowsR`: `confRowW`/`snapRowB2` given; the `srvCIPair` row from
+  `bkTermRow` and `srvRLogLb_ciPair`, with `metaTermOf` of `encMeta`). Estimate: 1 session.
+- **P4 (`member_crash_boot`) is blocked on axioms that do not exist in Lean:** `NewServerC_dist`, `Serve_distR`,
+  `serve_dist`, the restated `NewServer_dist` (`notes/etcd-dist-restart-axioms.md` §3-4, "not compiled"). Not started.
+- **`memberNamesShare` (open, unresolved):** `memberFirst`/`memberPcD` have no row for it; `NewServer.specG_dist`
+  takes the lessor name `γl` with its half and slot unconditionally (and `γa`'s fresh authorities with auth on), and
+  B4 (`memberFirstCrash.law`) must return `memberFirst` after a crash inside the first `NewServer`, which consumed
+  them. A persistent row cannot carry them and `memberPcD` is every generation's. Options for the coordinator: make
+  `NewServer_dist`'s lessor precondition conditional on the lease mode (at `.none`, auth off, nothing needed), or
+  keep the names in the generation's keep slot (`notes/etcd-dist-restart-axioms.md`, "Design findings").
+- Sorries unchanged (4): `memberGenS_crash_law_holds`, `member_crash_boot`, `etcdBootCOff_holds`, `clusterStartDCC`.
