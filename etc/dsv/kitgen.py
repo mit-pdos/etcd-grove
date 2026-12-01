@@ -1164,6 +1164,9 @@ EXPERIMENT = ('etc/dsv/sandbox.sh', 'etc/dsv/run.sh', 'etc/dsv/experiment.sh', '
               'etc/dsv/model-hook.sh', 'etc/dsv/managed-settings.json', 'etc/dsv/loadlog.sh',
               'etc/dsv/snapshot.sh', 'etc/dsv/tokens.py', 'etc/dsv/backtrack.py', 'etc/dsv/parallel.py',
               'etc/dsv/compare.py', 'etc/dsv/rundone.py')
+# the plain examples' export (etc/challenge-export.py, notes/plain-export.md): the lab's side too (its
+# prompt template and per-example configurations), in no challenge
+PLAIN_EXPORT = ('etc/challenge-export.py', 'etc/challenges')
 
 
 def excluded(f, kit, allow, others, roots, other_roots):
@@ -1183,6 +1186,8 @@ def excluded(f, kit, allow, others, roots, other_roots):
         return 'coordination (sessions, people)'
     if f in EXPERIMENT or f == PROMPT_TEMPLATE or f.startswith('etc/dsv/statement/'):
         return 'the experiment scripts (the lab\'s side of a run)'
+    if f == PLAIN_EXPORT[0] or f.startswith(PLAIN_EXPORT[1] + '/'):
+        return 'the plain examples\' export (the lab\'s side)'
     mt = re.match(r'etc/tcb-collections/dsv-(\w+)\.txt$', f)
     if mt and mt.group(1) != kit:
         return 'another kit\'s trust-base baseline'
@@ -1191,9 +1196,10 @@ def excluded(f, kit, allow, others, roots, other_roots):
     # (vr-plain, 2026-12-01) vr, a plain example in a part of its own (`Vr/`, notes/vr-plain-plan.md),
     # no kit: its proof is no challenge's (its gen-init outputs are then the challenge's `left-gen-init`,
     # which gen-init --check skips while absent); its Go, examples/dsverify/vr, stays (the gates'
-    # jsongen check reads it)
-    if top == 'Vr' or f == 'etc/tcb-collections/vr.txt':
-        return "vr's proof (the part Vr/, not a kit)"
+    # jsongen check reads it). The same for every plain example (`plain_parts`)
+    for name, pp_ in plain_parts().items():
+        if top == pp_['root'] or f == pp_['tcb']:
+            return f"{name}'s proof (the part {pp_['root']}/, not a kit)"
     if f.startswith('etc/kitlibs-check-test/'):
         return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
     if f.endswith('.lean') and top == 'Dsverify':
@@ -1369,24 +1375,8 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     # kit's `InitLinked`: a linking module, its proof), which CHALLENGE.txt lists for gen-init to skip
     exported = {f[:-5].replace('/', '.') for f in files if f.endswith('.lean') and f not in left} | \
         {proof_module(kg), kitlibs_module(kg), kitlibs_instance_module(kg)}
-    tier_left = []
-    for tf in ('etc/tier-linking.txt', 'etc/tier-baseline.txt'):
-        d = os.path.join(dest, tf)
-        if not os.path.exists(d):
-            continue
-        keep = []
-        for line in open(d):
-            mods = line.split('#', 1)[0].split()
-            if line.startswith('#') or all(x in exported for x in mods):
-                keep.append(line)
-            else:
-                tier_left.append(f'{tf}: {line.split("#", 1)[0].strip()}')
-        open(d, 'w').write(''.join(keep))
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'etc', 'gen-init.py'), '--list'], cwd=ROOT,
-                       capture_output=True, text=True)
-    if r.returncode:
-        sys.exit(f'kitgen: etc/gen-init.py --list failed:\n{r.stderr}')
-    gen_left = sorted(p_ for p_ in r.stdout.split() if p_ in left)
+    tier_left = filter_tier_lists(dest, exported)
+    gen_left = sorted(p_ for p_ in gen_init_list() if p_ in left)
     # the skill from another revision
     skill_tree = 'none'
     if skill:
@@ -1448,8 +1438,7 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     c = os.path.join(lab, 'comparator')
     os.makedirs(c, exist_ok=True)
     import json
-    pin = next(x['rev'] for x in json.load(open(os.path.join(ROOT, 'lake-manifest.json')))['packages']
-               if x['name'] == 'perennial')
+    pin = perennial_pin()
     gomod = re.search(r'(?m)^module (\S+)', open(os.path.join(ROOT, kg['go_module_dir'], 'go.mod')).read()).group(1)
     open(os.path.join(c, 'challenge.conf'), 'w').write(
         f'# the comparator\'s check of the goal (etc/dsv/statement/comparator-check.sh\'s conventions),\n'
@@ -1472,6 +1461,84 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     open(os.path.join(kd, os.path.basename(kitlibs_conf_name(kit))), 'w').write(conf)
     open(os.path.join(kd, os.path.basename(kitlibs_fixed_name(kit))), 'w').write('\n'.join(fixed_mods) + '\n')
     # what the challenge needs offline (no network in a run): the lab's image provides it
+    write_offline(lab, dest, head, pin)
+    with open(os.path.join(lab, 'MANIFEST.txt'), 'w') as fh:
+        fh.write(f'# kitgen --export-challenge {kit} {dest}: etcd-grove {head}, Perennial {pin}\n')
+        for m, why in sorted(allow.items()):
+            fh.write(f'allow {m} {why} {tiers[m]}\n')
+        for m, why in sorted(others.items()):
+            fh.write(f'other {m} {why} {tiers[m]}\n')
+        for f, why in sorted(left.items()):
+            fh.write(f'left {f} ({why})\n')
+        for x in tier_left:
+            fh.write(f'left {x} (names a left-out module)\n')
+        fh.write(f'left etc/dsv/README.md#{EXPERIMENT_SECTION[3:]} (the section on the experiment scripts: '
+                 f'stripped from the exported README)\n')
+    return allow, others, left, omitted
+
+
+# ---------------------------------------------------------------------------------------------
+# Shared with etc/challenge-export.py (the plain examples' export, notes/plain-export.md), which
+# imports this file: the export's steps that do not depend on a kit
+
+_PLAIN = None
+
+
+def plain_parts():
+    """The plain examples, each in a Lean part of its own (notes/vr-plain-plan.md): name -> {root, tcb (its
+    trust-base collection)}, from etc/gen-init.py's `PLAIN_PARTS` and etc/challenges/*.toml (the
+    exportable ones). A kit's export leaves each of them out; a plain export, every other one."""
+    global _PLAIN
+    if _PLAIN is None:
+        import tomllib
+        spec = importlib.util.spec_from_file_location('kitgen_geninit', os.path.join(ROOT, 'etc', 'gen-init.py'))
+        gi = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gi)
+        _PLAIN = {p_.name: dict(root=p_.root, tcb=f'etc/tcb-collections/{p_.name}.txt') for p_ in gi.PLAIN_PARTS}
+        d = os.path.join(ROOT, PLAIN_EXPORT[1])
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.endswith('.toml'):
+                c = tomllib.load(open(os.path.join(d, f), 'rb'))
+                _PLAIN[f[:-5]] = dict(root=c['root'], tcb=c.get('tcb_collection', f'etc/tcb-collections/{f[:-5]}.txt'))
+    return _PLAIN
+
+
+def filter_tier_lists(dest, exported):
+    """tier-check's lists in the exported tree `dest` without the lines naming a module not in
+    `exported` (it refuses a listed module the tree lacks); returns the dropped lines, for MANIFEST.txt."""
+    tier_left = []
+    for tf in ('etc/tier-linking.txt', 'etc/tier-baseline.txt'):
+        d = os.path.join(dest, tf)
+        if not os.path.exists(d):
+            continue
+        keep = []
+        for line in open(d):
+            mods = line.split('#', 1)[0].split()
+            if line.startswith('#') or all(x in exported for x in mods):
+                keep.append(line)
+            else:
+                tier_left.append(f'{tf}: {line.split("#", 1)[0].strip()}')
+        open(d, 'w').write(''.join(keep))
+    return tier_left
+
+
+def gen_init_list():
+    """Every file etc/gen-init.py generates (its `--list`), as paths."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'etc', 'gen-init.py'), '--list'], cwd=ROOT,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'{ME}: etc/gen-init.py --list failed:\n{r.stderr}')
+    return r.stdout.split()
+
+
+def perennial_pin():
+    import json
+    return next(x['rev'] for x in json.load(open(os.path.join(ROOT, 'lake-manifest.json')))['packages']
+                if x['name'] == 'perennial')
+
+
+def write_offline(lab, dest, head, pin):
+    """`lab`/OFFLINE.txt: what the exported tree `dest` needs with no network."""
     gt = re.search(r'(?m)^GO_TOOLCHAIN = "(\S+)"', open(os.path.join(ROOT, 'etc', 'goose.py')).read())
     gomods = sorted(os.path.relpath(dp, dest) for dp, _, fs in os.walk(dest)
                     if 'go.mod' in fs and '/.lake' not in dp and '/old/' not in dp + '/')
@@ -1487,19 +1554,6 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
                  f'# GOFLAGS=-modcacherw): the kit\'s, the models\', etc/prophcheck (prophcheck\'s module) and the rest\n')
         for d in gomods:
             fh.write(f'go-module: {d}\n')
-    with open(os.path.join(lab, 'MANIFEST.txt'), 'w') as fh:
-        fh.write(f'# kitgen --export-challenge {kit} {dest}: etcd-grove {head}, Perennial {pin}\n')
-        for m, why in sorted(allow.items()):
-            fh.write(f'allow {m} {why} {tiers[m]}\n')
-        for m, why in sorted(others.items()):
-            fh.write(f'other {m} {why} {tiers[m]}\n')
-        for f, why in sorted(left.items()):
-            fh.write(f'left {f} ({why})\n')
-        for x in tier_left:
-            fh.write(f'left {x} (names a left-out module)\n')
-        fh.write(f'left etc/dsv/README.md#{EXPERIMENT_SECTION[3:]} (the section on the experiment scripts: '
-                 f'stripped from the exported README)\n')
-    return allow, others, left, omitted
 
 
 def lean_modules(dest):
@@ -1599,7 +1653,7 @@ def leak_check(kit, kg, dest):
         if os.path.exists(os.path.join(dest, p)):
             bad.append(f'leak: {p}/')
     # the experiment scripts, the prompt's template, the README's section on them
-    for f in EXPERIMENT + (PROMPT_TEMPLATE, 'etc/dsv/statement'):
+    for f in EXPERIMENT + (PROMPT_TEMPLATE, 'etc/dsv/statement') + PLAIN_EXPORT:
         if os.path.exists(os.path.join(dest, f)):
             bad.append(f'leak: {f} (the experiment scripts)')
     rd = os.path.join(dest, 'etc', 'dsv', 'README.md')
