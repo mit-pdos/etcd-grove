@@ -260,7 +260,7 @@ theorem antN_durN : (↑antN : CoPset) ⊆ ⊤ \ ↑durN := by
 
 /-- (helper ha) **Raft's response law** (`core.respLaw`, rows C1-C5, D1-D4), at the deployment's hooks. -/
 theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (rc : RCtx GF)
-    (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = antDone ac.γ)
+    (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
     (htie : rc.hk.net.tie = tieF ac.γ) : respLaw ac.γg rc i := by
   intro m ok rt A B im γc _ hfi
   rw [hchan, hdone, htie]
@@ -321,7 +321,9 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     exact slotOk_ans hok γc e he hes hmd (e.m, ok, rt, m0) rfl (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
   imodintro
   isplitr
-  · unfold antDone
+  · -- (helper hc: FC1) raft's `done` is the persistent part of the record
+    iapply (antDone_persistent (GF := GF) _ _ _ _ _ _).persistent
+    unfold antDone
     iexists m0
     isplitr; · ipureintro; exact hfi
     iexact Hdone
