@@ -61,10 +61,10 @@ its sender's term token (never sent: no snapshot); a pre-vote nothing. Raft's re
 are made from them at the delivery. -/
 def antWaReq (γ : AntNames) (j : SID) : NetMsg → IProp GF
   | .ae snd T prev pt ents lci =>
-      iprop(cpAnn γ j (.ae snd T prev pt ents lci) ∗ tokF γ (.term (nameOf snd) (T : Int)))
+      iprop(cpAnn γ j (.ae snd T prev pt ents lci) ∗ tokF γ (.term (nameOf snd) (T : Int)) ∗ ⌜snd.length ≤ 64⌝)
   | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)))
   | .pv _ _ => iprop(True)
-  | .tn c => tokF γ (.fact (tnFact c j))
+  | .tn c => iprop(tokF γ (.fact (tnFact c j)) ∗ ⌜c.length ≤ 64⌝)
   | .is snd T _ _ => tokF γ (.term (nameOf snd) (T : Int))
 
 /-- **What `j`'s response carries on the deployment's wire**: raft's response annotation over the tracer's
@@ -790,7 +790,9 @@ theorem ant_tnSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         · ipureintro; exact hj
         iapply tokSet_cons; iframe Hrd; iapply tokSet_one; iexact Hl)
     (by iintro ⟨#Hnt, -⟩; imodintro; simp only [antWa, antWaReq, tnFact]
-        iapply tokSet_elem _ _ _ List.mem_cons_self; iexact Hnt) r hfit
+        isplitl
+        · iapply tokSet_elem _ _ _ List.mem_cons_self; iexact Hnt
+        ipureintro; exact hsz.2.1 i (List.mem_of_getElem? hik)) r hfit
   iframe Hinv Hg Hj Hrd Hl
   isplitr
   · itrivial

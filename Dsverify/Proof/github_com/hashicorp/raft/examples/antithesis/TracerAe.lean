@@ -494,7 +494,9 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         · iunfold tokSet at Hnt; iapply Hnt; ipureintro; simp
         simp only [antWa, antWaReq]
         iframe Htt
-        iapply cpOut_send $$ Hout)
+        isplitl
+        · iapply cpOut_send $$ Hout
+        ipureintro; exact hsz.2.1 i (List.mem_of_getElem? hik))
     r hfit
   iframe Hinv Hg Hrd Htl Htw Hlb
   iintro %r' HR Ha
