@@ -253,15 +253,6 @@ theorem C.sim_replyAppendFail : C.sim_replyAppendFail.law := by
 
 /-! ### The pre-vote reply -/
 
-theorem isGarbage_prevote_true {S : State} {m : Fact} (ht : m.type = go!"prevote")
-    (h : S.isGarbage m = .ok true) : S.currentTerm[posN S m.src]! ≥ m.term := by
-  unfold State.isGarbage at h
-  simp +decide only [ht, ↓reduceIte] at h
-  obtain ⟨k, hk, h2⟩ := ebind_ok h
-  rw [posN_of_idx hk]
-  injection h2 with h2
-  exact of_decide_eq_true h2
-
 theorem posN_congr {S S' : State} (h : S'.cfg = S.cfg) (n : Str) : posN S' n = posN S n := by
   unfold posN State.pos; rw [h]
 

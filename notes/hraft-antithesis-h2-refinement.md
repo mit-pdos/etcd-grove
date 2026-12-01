@@ -1841,7 +1841,25 @@ s.log` on a grant, `isTransport`'s pre-vote premise `isSrv γ c ∗ ⌜c ≠ j�
 left them unbuilt (a ~25-file `NetMsg` change overlapping hk's `respLaw`/`requestPreVote` edits).
 Left in `AntOpenAt`: `rxFailMoved` (hm), `rxPv`, `rxTn`, `stWrite`.
 
+### Helper hn (2026-12-01): R11's P5, the pre-vote send's token (client and `Sim` side; no raft change)
+
+Branch `hraft-antithesis-h2b-hn/2026-12-01` (from the lead's `5e99903b43`). Packet:
+`/shared/tmp/zeldovich-proving-3/h2b/hn/PACKET.md`. Table and statement: §12.6.1, "R11's P5". No axiom, `sorry`, premise,
+`TopLevel*` text, raft (`core/`, `iface/`), kit or trusted change; no existing `Sim/` statement changed. Built on the VM:
+antithesis `TopLevelRobustness`, `Sim.SendPrevote`, `TracerPv`; `hraft_antithesis_robust_nocrash_of'` prints `propext,
+Classical.choice, Quot.sound, net.http.wp_initialize'`.
+- `TokOk`'s `prevote` arm (was `False`): `m ∈ msgs ∨ m.term ≤ currentTerm[m.src]` (= `PvTok`); `tokOk_step`/`tokOk_gc`
+  extended (`isGarbage_prevote_true` moved from `Sim/Commit.lean` to `Sim/Step.lean`), so `tok_stable` holds unchanged.
+- `Sim/SendPrevote.lean` (defs): `PvSendOk`, `sim_sendPrevoteF.law` and its proof `sim_sendPrevoteF_ok` (the send mints
+  `TokOk (.fact (pvFactOf i T li lt))` at a view `PvSendOk`), `tokOk_pv` (that token is `PvTok`).
+- `TracerPv.lean` (linking: imports `TracerTx`; `etc/tier-linking.txt`): `accOk_sendPrevoteF`, `PvSendH` (what raft must
+  give the sending goroutine), `ant_pvSendF` (`ant_pvSend` over `PvSendH`, minting the token for the sender).
+Not built: the wire (`antWaReq (.pv …)`) cannot carry the token while the kit's `NetMsg.pv c T` has no `li lt` (P4), and
+`pvLaw`'s send premise has no `PvSendH`; an abandoned round's late send (S4/S5) has no token. `AntOpenAt.rxPv` stays.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hn, 2026-12-01) R11's P5 client/`Sim` side built (§8 "Helper hn", §12.6.1 "R11's P5"): `TokOk`'s pre-vote arm (`PvTok`), `sim_sendPrevoteF_ok`, `accOk_sendPrevoteF`, `ant_pvSendF` over `PvSendH` (raft's hypothesis, stated). Open for raft: `PvSendH` at `preElectSelf`'s sends (current round only), `NetMsg.pv c T li lt` (P4) so `antWaReq` carries the token, the abandoned-round case (S4/S5) in the wire's annotation; then `rxPv`.
 
 - (helper hl, 2026-12-01) R7 built (§8 "Helper hl", §12.6.1): `NetHooks.hb`/`ChanAnn.hb` (kits `True`, antithesis `False`); `AntOpenAt.rxHb` and `AeHbAckH` deleted, axioms unchanged. R11 (`rxPv`) designed, not built: needs a `Sim` law exporting the pre-vote request's fact token at the send, an election hook for `preElectSelf`'s sender, and the raft-side `NetMsg.pv c T li lt` freshness (P1-P5 of §12.6.1).
 
@@ -4460,3 +4478,43 @@ request's fact `pvFactOf c T li lt ∈ S.msgs`, or `T ≤ currentTerm[c]`).
 Without P5 a grant's reply report cannot give the wire's pre-grant token, so `pvRepH` stays open; P1-P4 alone would
 close only the refusals. hl does not build R11 (P1-P4's ~25-file `NetMsg` change, conflicting with hk's
 `respLaw`/`requestPreVote` edits, buys nothing until P5 exists): `AntOpenAt.rxPv` stays, its gap now precise (above).
+
+**R11's P5, the send's token (helper hn, 2026-12-01).** The take of a pre-vote's `rpc.send`
+of node `c`, term `T`, last entry `(li, lt)`, against the sender's view `v` at the take (the binding's `State.send`
+`prevote` arm: `SendPreVote` iff the fact is not in `msgs`, `role = candidate`, and the request equals
+`PreVoteRequest(k, currentTerm + 1)`; `PvTok` = the fact in `msgs` or `T ≤ currentTerm[c]`):
+
+| # | `v` at the take (raft: `preElectSelf`'s goroutine sends concurrently with the main loop) | binding | `PvTok` after |
+|---|---|---|---|
+| S1 | candidate at `T - 1`, last entry `(li, lt)`, fact not in `msgs` | `SendPreVote` adds it | yes (in `msgs`) |
+| S2 | as S1, fact already in `msgs` (the same round's send to another voter, or a re-run round at the same term and log) | unchanged | yes (in `msgs`) |
+| S3 | term `≥ T` (elected, or adopted a later term, since `preElectSelf`) | no fact, or any | yes (`T ≤ currentTerm`) |
+| S4 | candidate at `T - 1`, a different last entry (stepped down, appended, a new round at `T - 1`) | no fact for this request | **no** |
+| S5 | follower at `T - 1` (stepped down at the same term) | no fact | **no** |
+
+S1-S3 are `PvSendOk v T li lt` (`Sim/SendPrevote.lean`): `(v.role = candidate ∧ T = v.cur.term + 1 ∧ li = |v.cur.log| ∧
+lt = lastTerm v.cur.log) ∨ T ≤ v.cur.term`. **Built** (no existing `Sim/` statement changed; `TokOk`'s `prevote` arm, `False`
+before, is now `m ∈ msgs ∨ m.term ≤ currentTerm[m.src]`, i.e. `PvTok`; `tok_stable` kept: steps grow `msgs` and terms,
+`GC` drops the fact only when `T ≤ currentTerm[c]`, `isGarbage_prevote_true`, moved to `Sim/Step.lean`):
+- `HraftSim.sim_sendPrevoteF.law` / `sim_sendPrevoteF_ok` (`Sim/SendPrevote.lean`): `sim_sendPrevote.law`'s premises and
+  `PvSendOk (V i) T li lt` give `Sim` and `TokOk S' (.fact (pvFactOf i T li lt))`; `tokOk_pv : TokOk S (.fact (pvFactOf c
+  T li lt)) ↔ PvTok S c T li lt` (what the replier passes to `sim_replyPrevote`);
+- `accOk_sendPrevoteF` and `ant_pvSendF` (`TracerPv.lean`, linking by its import of `TracerTx`): `ant_pvSend`'s step over
+  **the hypothesis raft must supply** to the sending goroutine, for the request `rq` it sends (fields `li =
+  uint.nat rq.LastLogIndex'`, `lt = uint.nat rq.LastLogTerm'`, `T` its term):
+
+  `PvSendH ac γr i T li lt := ∀ v : NodeV, roleG γr i v.role -∗ viewH ac.γ i v ={⊤}=∗ ⌜PvSendOk v T li lt⌝ ∗ roleG γr i v.role ∗ viewH ac.γ i v`
+
+  (at the send's take, against the tracer's view of node `i`: its half `viewH` and the role it reported `roleG`, both
+  given back), and it mints `tokF ac.γ (.fact (pvFactOf i T li lt))` for the sender (`i` the reporting node; the wire's
+  `c` is `i` by P1).
+
+**Left open (precise).** (1) S4/S5 are reachable in raft (an abandoned round's goroutine sends late) and no token exists
+for them; their grants are never counted (the round's response channel is dropped), so raft's hook should give
+`PvSendH` only for the current round and the wire's annotation must allow the abandoned case: `antWaReq (.pv c T li lt)
+:= tokF (.fact (pvFactOf c T li lt)) ∨ <round abandoned>`, with the grant's response carrying the pre-grant token only in
+the first case (`respTok`/`pgAnn` then count only the current round's). (2) The wire cannot carry the token yet: the kit's
+`NetMsg.pv c T` has no `li lt` (P4's `NetMsg.pv c T li lt`), so no annotation of the received request names the reply's
+`(li, lt)`; and `pvLaw`'s send premise (`tracer/TxDefs.lean`) takes no `PvSendH`. Once raft gives both, `ant_pvLaw`'s send
+is `ant_pvSendF` and `antWaReq (.pv c T li lt)` carries the token; `pvRepH`'s grant then gets `PvTok` by `tokOk_pv` (with
+P1-P4 for the rest).

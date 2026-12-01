@@ -962,7 +962,13 @@ theorem tokOk_step {s s' : State} (h : StepMono s s') (t : Tok) (ht : TokOk s t)
         · right
           rw [hs] at hl'
           exact (d3.mono_t hl').step h
-    · simp +decide only [h1, h2, h3, h4, h5, ↓reduceIte] at ht
+    by_cases h6 : m.type = go!"prevote"
+    · simp +decide only [h6, ↓reduceIte] at ht ⊢
+      rw [posN_mono hb]
+      rcases ht with hm | ho
+      · exact Or.inl (hb.msgs _ hm)
+      · right; have := hb.ct (posN s m.src); omega
+    · simp +decide only [h1, h2, h3, h4, h5, h6, ↓reduceIte] at ht
 
 /-- **`tok_stable.law` holds** (`Proto/Defs.lean`'s statement): `GC` keeps every token (`tokOk_gc`) and so
 does every step but `boot` (`step_mono`, `tokOk_step`). -/
