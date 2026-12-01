@@ -1,6 +1,7 @@
 /-
 Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/ClientNodeShare.lean (lab master
-915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md).
+915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md); over the deployment (`SwCfg`, for every
+client `c < nClients`: notes/swiftpaxos-plain-plan.md §8, "B3b-cl").
 
 Client node `c`'s share (`clientNodeShare γ c`), split as `newClient` uses it: the configuration
 port's protocols (`conf.dialPC γ`, `conf.ackQP γ (cl c)`), the start port's (`conf.startP γ`,
@@ -11,6 +12,8 @@ services, the replicas' ports' protocols, `sp.inv`).
 module
 
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeDefs
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deps
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Start
 public import GooseLang.Ext.Net.Decide
 
 @[expose] public section
@@ -28,42 +31,66 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netSh
 namespace cnode
 
 /-- Client node `c`'s configuration port. -/
-abbrev confAddrC (c : Nat) : GoString := clientConfAddrs.getD c go!""
+abbrev confAddrC [SwCfg] (c : Nat) : GoString := clientConfAddrs.getD c go!""
 
 /-- Client node `c`'s start port. -/
-abbrev startAddrC (c : Nat) : GoString := clientStartAddrs.getD c go!""
+abbrev startAddrC [SwCfg] (c : Nat) : GoString := clientStartAddrs.getD c go!""
 
-theorem confAddrC_mem (c : Nat) (hc : c < 6) : confAddrC c ∈ clientConfAddrs := by
-  unfold confAddrC
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [clientConfAddrs]; omega)]
-  exact List.getElem_mem _
+section addrs
+variable [SwCfg]
 
-theorem startAddrC_mem (c : Nat) (hc : c < 6) : startAddrC c ∈ clientStartAddrs := by
-  unfold startAddrC
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [clientStartAddrs]; omega)]
-  exact List.getElem_mem _
+theorem confAddrC_get {c : Nat} (hc : c < nClients) : clientConfAddrs[c]? = some (confAddrC c) := by
+  obtain ⟨ca, -, -, h, -⟩ := client_get hc
+  simp [confAddrC, List.getD_eq_getElem?_getD, h]
 
-/-- The master's address is one the master's wildcard listener takes. -/
-theorem masterAddr_lis : lisAccepts go!":7001" masterAddr := lisAcceptsB_iff.1 (by decide)
+theorem startAddrC_get {c : Nat} (hc : c < nClients) : clientStartAddrs[c]? = some (startAddrC c) := by
+  obtain ⟨ca, -, -, -, h⟩ := client_get hc
+  simp [startAddrC, List.getD_eq_getElem?_getD, h]
 
-theorem masterAddr_ok : addrOk masterAddr = true := by decide
-
-theorem replicaRpcAddrs_ok : ∀ a ∈ replicaRpcAddrs, addrOk a = true := by decide
-
-/-- Replica node `k`'s peer address is one its wildcard listener takes. -/
+/-- Replica `k`'s peer address is one its wildcard listener takes. -/
 theorem replicaLis_acc : ∀ (k : Nat) (a : GoString), replicaAddrs[k]? = some a →
     ∃ la, replicaLis[k]? = some la ∧ addrOk a = true ∧ lisAccepts la a := by
   intro k a h
-  match k, h with
-  | 0, h | 1, h | 2, h | 3, h | 4, h =>
-    simp only [replicaAddrs, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Option.some.injEq] at h
-    subst h
-    exact ⟨_, rfl, by decide, lisAcceptsB_iff.1 (by decide)⟩
-  | _ + 5, h => simp [replicaAddrs] at h
+  have hok := replicaAddrs_ok a (List.mem_of_getElem? h)
+  refine ⟨wildOfAddr a, ?_, hok, Or.inr ⟨_, swiftpaxos_dist.wildPort_zero _,
+    swiftpaxos_dist.portOf_addrOk hok⟩⟩
+  rw [show replicaLis = replicaAddrs.map wildOfAddr from rfl, List.getElem?_map, h]
+  rfl
+
+/-! ## Slice lengths and indices of the deployment's Go value -/
+
+/-- A slice's length `x` whose count `n` is at most `m`. -/
+theorem len_le {x : w64} {n m : Nat} (h1 : n = sint.nat x) (h2 : 0 ≤ sint.Z x) (h3 : n ≤ m) :
+    0 ≤ sint.Z x ∧ sint.Z x ≤ m := by
+  have h4 : (sint.nat x : Int) = sint.Z x := Int.toNat_of_nonneg h2
+  omega
+
+/-- An index `i` below a slice's length `x` (its count `n`) is in bounds. -/
+theorem idx_lt {i x : w64} {n : Nat} (h1 : n = sint.nat x) (h2 : 0 ≤ sint.Z x) (h3 : uint.nat i < n) :
+    0 ≤ sint.Z i ∧ sint.Z i < sint.Z x ∧ (sint.Z i).toNat = uint.nat i := by
+  have h5 : (sint.nat x : Int) = sint.Z x := Int.toNat_of_nonneg h2
+  have h6 : (uint.nat i : Int) < sint.Z x := by omega
+  have h7 : sint.Z x < 2 ^ 63 := by word
+  refine ⟨?_, ?_, ?_⟩ <;> word
+
+/-- A client's index as a `uint64`. -/
+theorem uint_nat_W64_lt {c : Nat} (hc : c < nClients) : uint.nat (W64 (c : Int)) = c := by
+  have := nClients_bounds
+  have : c < 2 ^ 64 := by omega
+  word
+
+/-- A slice's length `x` of count `n` is `W64 n`. -/
+theorem len_eq {x : w64} {n : Nat} (h1 : n = sint.nat x) (h2 : 0 ≤ sint.Z x) : x = W64 (n : Int) := by
+  have h5 : (sint.nat x : Int) = sint.Z x := Int.toNat_of_nonneg h2
+  subst h1
+  rw [h5]
+  word
+
+end addrs
 
 section share
 variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [SwiftNetPkgState netDistGF]
+variable [SwCfg]
 
 /-- The replicas' peer addresses' protocols, from their wildcard listeners'. -/
 theorem lis_replicaAddrs (P Q : Proto netDistGF) :
@@ -75,49 +102,10 @@ theorem lis_replicaAddrs (P Q : Proto netDistGF) :
         ((BigSepL.bigSepL_lookup (Φ := fun _ la => lisProto la P Q) hla).trans
           (lisProto_addr la a P Q hok hacc)))
 
-theorem protoP_confAddrC (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6) :
-    protoP γ (confAddrC c) = conf.dialPC γ := by
-  match c, hc with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ =>
-    simp [protoP, confAddrC, clientConfAddrs, confAddrs]
-
-theorem protoQ_confAddrC (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6) :
-    protoQ γ (confAddrC c) = conf.ackQP γ (sp.PNode.cl c) := by
-  match c, hc with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ =>
-    simp [protoQ, confAddrC, clientConfAddrs, List.idxOf?, List.findIdx?, List.findIdx?.go]
-
-theorem protoP_startAddrC (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6) :
-    protoP γ (startAddrC c) = conf.startP γ := by
-  match c, hc with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ =>
-    simp [protoP, startAddrC, clientStartAddrs, clientConfAddrs, confAddrs]
-
-theorem protoQ_startAddrC (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6) :
-    protoQ γ (startAddrC c) = conf.ackQ := by
-  match c, hc with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ =>
-    simp [protoQ, startAddrC, clientStartAddrs, clientConfAddrs, List.idxOf?, List.findIdx?,
-      List.findIdx?.go]
-
-theorem protos_replica (γ : SwiftNames netDistGF) :
-    ∀ a ∈ replicaAddrs, protoP γ a = sp.inP γ.sp γ.conf γ.mem ∧
-      protoQ γ a = sp.outQ γ.sp γ.conf γ.mem := by
-  have hd : ∀ a ∈ replicaAddrs, (replicaAddrs.idxOf? a).isSome ∧ a ∉ confAddrs ∧
-      a ∉ clientConfAddrs ∧ a ∉ clientStartAddrs ∧ clientConfAddrs.idxOf? a = none ∧
-      confAddrs.idxOf? a = none := by
-    decide
-  intro a ha
-  obtain ⟨h1, h2, h3, h3', h4, h5⟩ := hd a ha
-  obtain ⟨k, hk⟩ := Option.isSome_iff_exists.mp h1
-  unfold protoP protoQ
-  rw [_root_.if_neg h2, _root_.if_neg h3, _root_.if_neg h3', hk, h4, _root_.if_neg h3', h5]
-  exact ⟨rfl, rfl⟩
-
 variable [RpcHttpAddr netDistGF]
 
 /-- Client node `c`'s share, split. -/
-theorem clientNodeShare_split (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6) :
+theorem clientNodeShare_split (γ : SwiftNames netDistGF) (c : Nat) (hc : c < nClients) :
     clientNodeShare γ c ⊢
       addrProto (confAddrC c) (conf.dialPC γ) (conf.ackQP γ (sp.PNode.cl c)) ∗
       addrProto (startAddrC c) (conf.startP γ) conf.ackQ ∗
@@ -130,32 +118,34 @@ theorem clientNodeShare_split (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
         addrProto a (sp.inP γ.sp γ.conf γ.mem) (sp.outQ γ.sp γ.conf γ.mem)) ∗
       sp.inv γ.sp γ.conf γ.mem γ.lin := by
   unfold clientNodeShare
-  iintro ⟨-, -, -, Hst, Hpt, Hcom⟩
+  iintro ⟨-, -, Hst, Hpt, Hcom⟩
   ihave Hseq := sp.clientStart_elim (γ := γ.sp) c $$ Hst
   unfold common
   icases Hcom with ⟨#Hps, #Hlis, %HSS, #Hrpc, #Hinv⟩
+  have hcg := confAddrC_get hc
+  have hsg := startAddrC_get hc
   have hp : confAddrC c ∈ plainAddrs := by
-    have := confAddrC_mem c hc
-    unfold plainAddrs; simp only [List.cons_append, List.mem_cons, List.mem_append]
-    exact Or.inr (Or.inl (Or.inl (Or.inr this)))
+    have := List.mem_of_getElem? hcg
+    simp only [plainAddrs, List.mem_append]
+    exact Or.inl (Or.inl this)
   have hs : startAddrC c ∈ plainAddrs := by
-    have := startAddrC_mem c hc
-    unfold plainAddrs; simp only [List.cons_append, List.mem_cons, List.mem_append]
-    exact Or.inr (Or.inl (Or.inr this))
+    have := List.mem_of_getElem? hsg
+    simp only [plainAddrs, List.mem_append]
+    exact Or.inl (Or.inr this)
   ihave #Hcp : addrProto (confAddrC c) (conf.dialPC γ) (conf.ackQP γ (sp.PNode.cl c))
     $$ [Hps]
-  · rw [← protoP_confAddrC γ c hc, ← protoQ_confAddrC γ c hc]
+  · rw [← (protoP_clientConf γ c _ hcg).1, ← (protoP_clientConf γ c _ hcg).2]
     iapply BigSepL.bigSepL_mem (Φ := fun a => addrProto a (protoP γ a) (protoQ γ a))
       hp $$ Hps
   ihave #Hsp : addrProto (startAddrC c) (conf.startP γ) conf.ackQ $$ [Hps]
-  · rw [← protoP_startAddrC γ c hc, ← protoQ_startAddrC γ c hc]
+  · rw [← (protoP_clientStart γ c _ hsg).1, ← (protoP_clientStart γ c _ hsg).2]
     iapply BigSepL.bigSepL_mem (Φ := fun a => addrProto a (protoP γ a) (protoQ γ a))
       hs $$ Hps
   iframe Hcp Hsp Hseq Hpt Hinv
   unfold rpcLis
   icases BigSepL.bigSepL_cons.1 $$ Hrpc with ⟨#Hm, #Hr⟩
   isplitr
-  · iapply RpcHttpAddr.rpcLisP_addr γ.W go!":7001" _ _ masterAddr masterAddr_ok masterAddr_lis $$ Hm
+  · iapply RpcHttpAddr.rpcLisP_addr γ.W masterLis _ _ masterAddr masterAddr_ok masterLis_master $$ Hm
   isplitr
   · iapply BigSepL.bigSepL_mono ?_ $$ Hr
     intro k x hx

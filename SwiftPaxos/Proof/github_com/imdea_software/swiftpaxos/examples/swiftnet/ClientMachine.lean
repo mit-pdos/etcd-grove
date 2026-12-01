@@ -1,23 +1,29 @@
 /-
-Client machine `c` (`kit.go`'s `newClient`, `clientNode`, `Client`; the lab's `ClientNodeNew.lean`
-and `ClientNode.lean`, for the kit over remote):
+Client machine `c` (`swiftnet.go`'s `newClient`, `clientNode`, `Client`; the lab's
+`ClientNodeNew.lean` and `ClientNode.lean`, for the kit over remote; over the deployment `d`,
+`SwCfg`, since B3b-cl of notes/swiftpaxos-plain-plan.md §8):
 
-* `newClient(addrs, c)`: it waits for the configuration on the node's configuration port
-  (`awaitConf` over a one-slot channel, a future whose contract carries the configuration fact,
-  the node's leader changes and the node's claimed ghost, which `awaitConf` registered before its
-  first acknowledgment, `client.claimGhost.spec`), then for the start message on its start port
-  (a second `awaitConf`, whose future carries every predicted node's registration,
-  `sp.allPredsReg`), registers the rpc codec, builds the `Sys` (read-only `addrs`, `conf`; `mu`
-  over `done`; `opMu` over `ops` = 0 and `b` = nil with the client's sequence number 0) and starts
-  the node's leader changes;
-* `clientNode(addrs, caddr, c)`: `newClient`, then remote's `ServeClient` with `op` (`op.spec`)
-  over `isSysL` and the link invariant;
-* `Client(c)`: `clientNode(Addrs(), ClientAddrs()[c], c)`.
+* `newClient(d, c)`: it waits for the configuration on the node's configuration address
+  `d.Clients[c].Conf` (`awaitConf` for `len(d.Replicas)` replicas over a one-slot channel, a future
+  whose contract carries the configuration fact (of `nReplicas` replicas: `awaitConf`'s check), the
+  node's leader changes and the node's claimed ghost, which `awaitConf` registered before its first
+  acknowledgment, `client.claimGhost.spec`), then for the start message on its start address
+  `d.Clients[c].Start` (a second `awaitConf`, whose future carries every predicted node's
+  registration, `sp.allPredsReg`), registers the rpc codec, builds the `Sys` (read-only `d`, `conf`;
+  `mu` over `done`; `opMu` over `ops` = 0 and `b` = nil with the client's sequence number 0) and
+  starts the node's leader changes (each at a replica's index: `decode`'s check);
+* `clientNode(d, c)`: `newClient`, then remote's `ServeClient` at `d.Clients[c].Serve` with `op`
+  (`op.spec`) over `isSysL` and the link invariant;
+* `Client(d, c)`: `WellFormed(d)` (true: `SwCfg.cfgWF`), `c < len(d.Clients)`, `clientNode(d, c)`.
+
+The addresses are read off `d` through `deployRepr` (`client_get`: client `c`'s entry of each list).
 -/
 module
 
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeShare
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.KitDeps
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deps
+public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.Client
+public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.WellFormed
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient
 
 @[expose] public section
@@ -36,14 +42,15 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netSh
 
 namespace cnode
 
-/-- A valid change of a valid configuration is at a replica's server node (2..6). -/
-theorem changes_node (cf : Conf) (cs : List Change) (hv : cf.valid) (hcs : cf.changesOk cs) :
-    ∀ ch ∈ cs.map goChange, 2 ≤ uint.nat ch.Node' ∧ uint.nat ch.Node' ≤ 6 := by
+/-- A valid change of a configuration of the deployment's `nReplicas` replicas is at a replica's
+index. -/
+theorem changes_node [SwCfg] (cf : Conf) (cs : List Change) (hn : cf.n = nReplicas)
+    (hcs : cf.changesOk cs) : ∀ ch ∈ cs.map goChange, uint.nat ch.Node' < nReplicas := by
   intro ch hch
   obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hch
   have h := hcs.2 x hx
   unfold Change.valid at h
-  have hn : cf.n ≤ 5 := by rcases hv.1 with h | h <;> omega
+  have h7 := nReplicas_bounds
   simp only [goChange]
   have : uint.nat (W64 (x.node : Int)) = x.node := by
     have : x.node < 2 ^ 64 := by omega
@@ -85,7 +92,7 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [net.Assumptions] [net.rpc.Assumptions] [log.Assumptions]
   [net.http.Assumptions] [client.Assumptions] [examples.swiftnet.Assumptions] [io.Assumptions]
 variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
-variable [ρ : RemoteGS]
+variable [ρ : RemoteGS] [SwCfg]
 
 /-- A dialer's boot state and the addresses' protocols: each address over HTTP. -/
 theorem rpcHttp_all (W : net.rpc.RpcWorld netDistGF) :
@@ -105,17 +112,35 @@ theorem rpcHttp_all (W : net.rpc.RpcWorld netDistGF) :
 
 set_option goose.wp.extras true
 
-theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
+theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < nClients)
     (wp_awaitConf : awaitConf.spec (hG := hG))
-    (wp_atConf : atConf.spec) (wp_atStart : atStart.spec)
     (wp_claim : client.claimGhost.spec)
     (wp_Register : Register.spec)
     (wp_changeLeaders : Sys.changeLeaders.spec γ c) :
     newClient.spec γ c := by
-  intro asl
-  wp_start as ⟨Hasl, Hsh, Hfr, Hcfr, #Hboot, #Hpool⟩
+  intro v
+  wp_start as ⟨#Hrepr, Hsh, Hfr, Hcfr, #Hboot, #Hpool⟩
   ihave ⟨#Hcp, #Hsp, Hseq, Hpt, #Hm, #Hrpcs, %HSS, #Hreps, #Hinv⟩ :=
     clientNodeShare_split γ c hc $$ Hsh
+  ihave %Hlens := swiftpaxos_dist.deployRepr_lens $$ Hrepr
+  ihave #Hrepr' := Hrepr
+  iunfold swiftpaxos_dist.deployRepr at Hrepr'
+  icases Hrepr' with ⟨-, -, #HC⟩
+  have hnr := nReplicas_bounds
+  have hrl : v.Replicas'.len = W64 (nReplicas : Int) := len_eq Hlens.1 Hlens.2.1
+  obtain ⟨ca, hca, -, hcf, hst⟩ := client_get hc
+  have hcf' : confAddrC c = ca.conf := Option.some.inj ((confAddrC_get hc).symm.trans hcf)
+  have hst' : startAddrC c = ca.start := Option.some.inj ((startAddrC_get hc).symm.trans hst)
+  have hcu : uint.nat (W64 (c : Int)) = c := uint_nat_W64_lt hc
+  obtain ⟨hb0, hb1, hbn⟩ := idx_lt Hlens.2.2.1 Hlens.2.2.2 (hcu ▸ hc)
+  have hsel : (SwCfg.cfgD.clients.map swiftpaxos_dist.ClientAddrs.val)[(sint.Z (W64 (c : Int))).toNat]? =
+      some ca.val := by
+    rw [hbn, hcu]
+    simp [hca]
+  icases ownSlice_elem_acc (sint.Z (W64 (c : Int))) _ _ _ _ hb0 hsel $$ HC with ⟨He, -⟩
+  ihave He := typedPointsto_split _ _ _ $$ He
+  simp only [TypedPointsto.typedPointstoDef]
+  icases He with ⟨-, #HeC, #HeS, -⟩
   ihave #Hcpkg : isPkgInit (PROP := IProp netDistGF)
       pkg_id.github_com.imdea_software.swiftpaxos.client $$ []
   · iPkgInit
@@ -126,15 +151,17 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
   imod start_future (V := examples.swiftnet.msg) chl γch _ (Or.inr rfl) $$ Hch Hoc
     with ⟨%γf, #Hfut, Haw⟩
   imod future_alloc_promise γf chl
-    (confMsg γ (fun _ _ => True) (client.nodeGhostOk γ.sp (sp.PNode.cl c))) [] $$ Hfut Haw
-    with ⟨Hful, Haw⟩
-  wp_apply wp_atConf asl (DFrac.own 1) c hc $$ [$Hasl] as Hasl
+    (confMsg γ (fun c' _ => True ∧ c'.n = nReplicas) (client.nodeGhostOk γ.sp (sp.PNode.cl c)))
+    [] $$ Hfut Haw with ⟨Hful, Haw⟩
+  rw [ite_eq_left ⟨hb0, hb1⟩]
+  wp_auto
+  rw [hrl, ← hcf']
   wp_apply wp_fork $$ [Hful Hpt Hfr]
-  · wp_apply wp_awaitConf γ (confAddrC c) chl γf (conf.dialPC γ) (conf.ackQP γ (sp.PNode.cl c))
-      (fun _ _ => True)
+  · wp_apply wp_awaitConf γ (confAddrC c) nReplicas chl γf (conf.dialPC γ)
+      (conf.ackQP γ (sp.PNode.cl c)) (fun _ _ => True)
       iprop(sp.inv γ.sp γ.conf γ.mem γ.lin ∗ sp.predTok γ.sp (sp.PNode.cl c) ∗ client.ghostFresh)
       (sp.predReg γ.sp (sp.PNode.cl c)) (client.nodeGhostOk γ.sp (sp.PNode.cl c)) iprop(True)
-      (conf.dialPC_closed γ) (dialPC_fullX γ) (ackQP_of_reg γ (sp.PNode.cl c)) ?_
+      (by omega) (conf.dialPC_closed γ) (dialPC_fullX γ) (ackQP_of_reg γ (sp.PNode.cl c)) ?_
       $$ [Hful Hpt Hfr]
     · iintro #Hpkg ⟨#Hi, Htok, Hfresh⟩ -
       ihave #Hcl : isPkgInit (PROP := IProp netDistGF)
@@ -148,13 +175,15 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
     · iframe Hcp Hfut Hful Hinv Hpt Hfr
     · iintro %Hf; exact Hf.elim
   wp_apply (wp_future_await (t := examples.swiftnet.msg.ty) γf chl _) $$ [$Hfut $Haw]
-    as %v %P %pre %post ⟨%Hpend, HP, -⟩
-  have hP : P = confMsg γ (fun _ _ => True) (client.nodeGhostOk γ.sp (sp.PNode.cl c)) := by
+    as %mv %P %pre %post ⟨%Hpend, HP, -⟩
+  have hP : P = confMsg γ (fun c' _ => True ∧ c'.n = nReplicas)
+      (client.nodeGhostOk γ.sp (sp.PNode.cl c)) := by
+    clear Hlens hrl hbn hcu hsel hcf' hst' hb0 hb1
     rcases pre with _ | ⟨_, _ | _⟩ <;> simp_all
   subst hP
   iunfold confMsg at HP
   icases HP with ⟨%cf, %cs, #Hcf, %Hv, Hcs, #Hgok⟩
-  obtain ⟨hcv, hcs, -, hvc⟩ := Hv
+  obtain ⟨hcv, hcs, ⟨-, hcn⟩, hvc⟩ := Hv
   -- the start message
   try wp_auto
   wp_apply (chan.wp_make2 (V := examples.swiftnet.msg) (W64 1)) as %chs %γch2 ⟨#Hch2, %Hcap2, Hoc2⟩
@@ -162,14 +191,16 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
   imod start_future (V := examples.swiftnet.msg) chs γch2 _ (Or.inr rfl) $$ Hch2 Hoc2
     with ⟨%γf2, #Hfut2, Haw2⟩
   imod future_alloc_promise γf2 chs
-    (confMsg γ (fun _ cs => cs = []) (sp.allPredsReg γ.sp γ.conf)) [] $$ Hfut2 Haw2
-    with ⟨Hful2, Haw2⟩
-  wp_apply wp_atStart asl (DFrac.own 1) c hc $$ [$Hasl] as Hasl
+    (confMsg γ (fun c' cs => cs = [] ∧ c'.n = nReplicas) (sp.allPredsReg γ.sp γ.conf)) []
+    $$ Hfut2 Haw2 with ⟨Hful2, Haw2⟩
+  rw [ite_eq_left ⟨hb0, hb1⟩]
+  wp_auto
+  rw [← hst']
   wp_apply wp_fork $$ [Hful2]
-  · wp_apply wp_awaitConf γ (startAddrC c) chs γf2 (conf.startP γ) conf.ackQ
+  · wp_apply wp_awaitConf γ (startAddrC c) nReplicas chs γf2 (conf.startP γ) conf.ackQ
       (fun _ cs => cs = []) iprop(True) iprop(True) (sp.allPredsReg γ.sp γ.conf)
       (sp.allPredsReg γ.sp γ.conf)
-      (conf.startP_closed γ) (conf.startP_full γ) ackQ_ok ?_ $$ [Hful2]
+      (by omega) (conf.startP_closed γ) (conf.startP_full γ) ackQ_ok ?_ $$ [Hful2]
     · iintro - - #Hr
       imodintro
       iframe Hr
@@ -178,7 +209,9 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
     · iintro %Hf; exact Hf.elim
   wp_apply (wp_future_await (t := examples.swiftnet.msg.ty) γf2 chs _) $$ [$Hfut2 $Haw2]
     as %v2 %P2 %pre2 %post2 ⟨%Hpend2, HP2, -⟩
-  have hP2 : P2 = confMsg γ (fun _ cs => cs = []) (sp.allPredsReg γ.sp γ.conf) := by
+  have hP2 : P2 = confMsg γ (fun c' cs => cs = [] ∧ c'.n = nReplicas)
+      (sp.allPredsReg γ.sp γ.conf) := by
+    clear Hlens hrl hbn hcu hsel hcf' hst' hb0 hb1
     rcases pre2 with _ | ⟨_, _ | _⟩ <;> simp_all
   subst hP2
   iunfold confMsg at HP2
@@ -188,12 +221,11 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
   wp_apply wp_Register $$ [$Hcfr] as #HcodecSet
   ihave HS := typedPointsto_split _ _ _ $$ «$r0»
   simp only [TypedPointsto.typedPointstoDef]
-  icases HS with ⟨Haddrs, Hconf, Hb, Hmu, Hdone, Hopmu, Hops, -⟩
+  icases HS with ⟨Hd, Hconf, Hb, Hmu, Hdone, Hopmu, Hops, -⟩
   rw [show goConf cf = confV cf from rfl] at hvc
   rw [hvc]
-  imod (typedPointsto_dfractional _ _).dfractional_persist $$ Haddrs with #Haddrs
+  imod (typedPointsto_dfractional _ _).dfractional_persist $$ Hd with #Hd
   imod (typedPointsto_dfractional _ _).dfractional_persist $$ Hconf with #Hconf
-  imod ownSlice_persist $$ Hasl with #Hasl
   imod ownSlice_persist $$ Hcs with #Hcs
   imod sync.init_Mutex iprop(∃ d : w64, «$r0_ptr».[examples.swiftnet.Sys, go!"done"] ↦ d) ⊤
     _ $$ Hmu [Hdone] with #Hmutex
@@ -212,8 +244,10 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
     iexact Hseq
   ihave #HsysL : isSysL γ c «$r0_ptr» $$ []
   · iunfold isSysL
-    iexists cf, asl
-    iframe Haddrs Hasl Hconf Hcf Hmutex Hopmutex Hgok Hreg
+    iexists cf, v
+    iframe Hd Hrepr Hconf Hcf Hmutex Hopmutex Hgok Hreg
+    isplitr
+    · ipureintro; exact hcn
     iunfold nodeEnv
     iunfold cliBoot at Hboot
     icases Hboot with ⟨%Hrb, #Hce, #Hde⟩
@@ -227,30 +261,50 @@ theorem newClient.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
     · ipureintro; exact HSS
     iunfold net.rpc.kitCodecOk; itrivial
   wp_apply wp_fork $$ []
-  · wp_apply wp_changeLeaders «$r0_ptr» v.cs' (cs.map goChange) (changes_node cf cs hcv hcs) $$ []
+  · wp_apply wp_changeLeaders «$r0_ptr» mv.cs' (cs.map goChange) (changes_node cf cs hcn hcs) $$ []
     · iframe HsysL Hcs
     itrivial
   iapply HΦ
   iframe HsysL
 
-theorem clientNode.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) (hc : c < 6)
+theorem clientNode.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) (hc : c < nClients)
     (wp_newClient : newClient.spec γ c) (wp_op : op.spec γ γk c)
     (wp_Codec : Codec.spec (GF := netDistGF) (hG := hG))
     (wp_ServeClient : github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
       (GF := netDistGF) (hG := hG) (I := KIn) (O := BStr)) :
     clientNode.spec γ γk c := by
-  intro asl
-  wp_start as ⟨Hasl, Hres⟩
+  intro v
+  wp_start as ⟨#Hrepr, Hres⟩
   iunfold clientRes at Hres
   icases Hres with ⟨Hsh, Hfr, Hcfr, #Hboot, #Hpool, #Hlink, #Hra, #Hmap⟩
+  ihave %Hlens := swiftpaxos_dist.deployRepr_lens $$ Hrepr
+  ihave #Hrepr' := Hrepr
+  iunfold swiftpaxos_dist.deployRepr at Hrepr'
+  icases Hrepr' with ⟨-, -, #HC⟩
+  obtain ⟨ca, hca, hsv, -, -⟩ := client_get hc
+  have hsv' : clientAddrs.getD c go!"" = ca.serve := by
+    simp [List.getD_eq_getElem?_getD, hsv]
+  have hcu : uint.nat (W64 (c : Int)) = c := uint_nat_W64_lt hc
+  obtain ⟨hb0, hb1, hbn⟩ := idx_lt Hlens.2.2.1 Hlens.2.2.2 (hcu ▸ hc)
+  have hsel : (SwCfg.cfgD.clients.map swiftpaxos_dist.ClientAddrs.val)[(sint.Z (W64 (c : Int))).toNat]? =
+      some ca.val := by
+    rw [hbn, hcu]
+    simp [hca]
+  icases ownSlice_elem_acc (sint.Z (W64 (c : Int))) _ _ _ _ hb0 hsel $$ HC with ⟨He, -⟩
+  ihave He := typedPointsto_split _ _ _ $$ He
+  simp only [TypedPointsto.typedPointstoDef]
+  icases He with ⟨#HeV, -, -, -⟩
   ihave #Hrp : isPkgInit (PROP := IProp netDistGF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_newClient asl $$ [$Hasl $Hsh $Hfr $Hcfr] as %s #Hs
+  wp_apply wp_newClient v $$ [$Hsh $Hfr $Hcfr] as %s #Hs
   · iframe #
   ipersist s
   ipersist c
+  rw [ite_eq_left ⟨hb0, hb1⟩]
+  wp_auto
+  rw [← hsv']
   wp_apply (wp_Codec (sysK γk) swEop) as %cd #Hcd
   wp_apply wp_callTime as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (swRK γk)) _ _ _ _ cd d
@@ -285,31 +339,44 @@ theorem clientNode.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) 
     iapply HΦr
     ipureintro; rfl
 
-theorem Client.wp_proof (wp_clientNode : ∀ γ γk c, c < 6 → clientNode.spec γ γk c)
-    (wp_Addrs : AddrsC.spec) (wp_ClientAddrs : ClientAddrs.spec) :
-    Client.spec (hG := hG) := by
-  intro γ γk c hc
-  wp_start as Hres
-  wp_auto
-  wp_apply wp_Addrs as %asl Hasl
-  wp_apply wp_ClientAddrs as %csl Hcsl
-  have hlen : clientAddrs.length = 6 := rfl
-  ihave %Hcl := ownSlice_len _ _ _ $$ Hcsl
-  have hcsl : sint.Z csl.len = 6 := by have := Hcl.1; rw [hlen] at this; word
-  list_elem clientAddrs c as a
-  have hca : a = clientAddrs.getD c go!"" := by
-    simp [List.getD_eq_getElem?_getD, Ha_lookup]
-  subst hca
-  rw [ite_eq_left ⟨by word, by rw [hcsl]; word⟩]
-  wp_apply wp_load_slice_index csl (sint.Z (W64 (c : Int))) clientAddrs _ _ (by word) $$ [Hcsl]
-    as Hcsl
-  · iframe; ipureintro
-    rw [show (sint.Z (W64 (c : Int))).toNat = c by word]; exact Ha_lookup
-  wp_apply wp_clientNode γ γk c hc asl $$ [$Hasl $Hres] as Hf
-  iexfalso; iexact Hf
-
 end proof
 
 end cnode
+
+section entry
+variable [go_gctx : GoGlobalContext]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [net.Assumptions] [net.rpc.Assumptions] [log.Assumptions]
+  [net.http.Assumptions] [client.Assumptions] [examples.swiftnet.Assumptions]
+variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
+variable [ρ : RemoteGS] [SwCfg]
+
+set_option goose.wp.extras true
+
+/-- `Client(d, c)` on the well-formed deployment and a client's index: `WellFormed(d)` is true
+(`SwCfg.cfgWF`), `len(d.Clients) > c`, then `clientNode(d, c)`, which never returns. -/
+theorem examples.swiftnet.Client.wp_proof
+    (wp_WellFormed : examples.swiftnet.WellFormed.spec (GF := netDistGF) (hG := hG))
+    (wp_clientNode : ∀ γ γk c, c < nClients → cnode.clientNode.spec γ γk c) :
+    examples.swiftnet.Client.spec (hG := hG) := by
+  intro γ γk c v hc
+  wp_start as ⟨#Hrepr, Hres⟩
+  ihave %Hlen := swiftpaxos_dist.deployRepr_lens v SwCfg.cfgD $$ Hrepr
+  have hcu : uint.nat (W64 (c : Int)) = c := cnode.uint_nat_W64_lt hc
+  have hl := cnode.len_le Hlen.2.2.1 Hlen.2.2.2 nClients_bounds.2
+  have h4 : (sint.nat v.Clients'.len : Int) = sint.Z v.Clients'.len := Int.toNat_of_nonneg Hlen.2.2.2
+  have hc' : (c : Int) < sint.Z v.Clients'.len := by
+    have := Hlen.2.2.1; simp only [nClients] at hc; omega
+  wp_auto
+  wp_apply wp_WellFormed v SwCfg.cfgD $$ [Hrepr]
+  · iframe #
+  rw [decide_eq_true SwCfg.cfgWF]
+  wp_auto
+  wp_if_destruct
+  · exfalso; word
+  wp_apply wp_clientNode γ γk c hc v $$ [$Hrepr $Hres] as Hf
+  iexfalso; iexact Hf
+
+end entry
 
 end Perennial.github_com.imdea_software.swiftpaxos

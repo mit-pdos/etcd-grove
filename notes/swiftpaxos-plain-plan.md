@@ -937,3 +937,45 @@ adapted; specs in the foundation modules above unless said; every proof takes it
 `BootLinked.lean` (the boot of `swiftnet`'s initializer in its new order, `client` before `swift`), a
 `ProgsLinked.lean` (vr's: `orchProg`, `clientProg`, `masterProg`, `replicaProg`, `machines_eq`, the `_bad`
 programs) and the top level, for whoever finishes first or the lead.
+
+### B3b-cl: the client machine's proofs (done 2026-12-01, helper h17 of i76)
+
+Branch `swiftpaxos-plain-cl/2026-12-01` (off B3b-0, `d2b955f99a`). `lake build SwiftPaxos` on the VM: 4337
+jobs, no error; no `sorry`, no axiom; `etc/tier-check.py --check` passes. Moved back from
+`old/swiftpaxos-driver/` and redone over the deployment (`ClientNodeAddr.lean` deleted: its `at`/`host`/`port`
+literals have no Go left). No foundation module (Deps, ClientNodeDefs, ...) or B3b-0 spec was changed.
+
+- **`ClientNodeShare.lean`** (defs): `clientNodeShare_split γ c (hc : c < nClients)`, statement unchanged
+  (`confAddrC c`/`startAddrC c` are still the `getD`s of `clientNodeShare`); `confAddrC_get`,
+  `startAddrC_get` (from `client_get`), the protocols from `protoP_clientConf`/`protoP_clientStart`, the
+  master's rpc listener by `Start.lean`'s `masterLis_master`, `replicaLis_acc` (replica `k`'s listener
+  `wildOfAddr a` takes `a`: `wildPort_zero`, `portOf_addrOk`). New pure facts for the proofs (one place, as
+  proofs import no proof): `len_le`, `idx_lt` (a `uint64` index below a slice's count is in bounds, and its
+  `sint.Z` is its `uint.nat`), `len_eq` (`len = W64 count`), `uint_nat_W64_lt` (`c < nClients`).
+- **`ClientConnect.lean`**: `Sys.connect.wp_proof γ c (hc : c < nClients)` over `host.spec`, `port.spec`,
+  `NewClientLog`, `NewBufferClient`, `BufferClient.Connect.spec`, `Disconnect.spec`, `swift.NewClient.spec`:
+  the stagger's `rand.Intn(len(s.d.Clients)*200+1)` (`deployRepr_lens`, `nClients ≤ 8`), `m = s.d.Master.Addr`
+  (`deployRepr_master`; `isSysL`'s `s.d ↦□ v` split into its fields), `masterAddrPort` (`sp.addrPort (hostOf
+  m) (W64 (portNat m)) = m`, from `master.addrPort_eq`, `addrOk_shape`; was the literal `127.0.0.1:7001`), the
+  master's service at `masterLis` (`services`), `cidOf_pnode` from `c < 8`.
+- **`ClientLeaders.lean`**: `Sys.changeLeaders.wp_proof γ c` over `RPCAddr.spec`, `NewBeTheLeaderReply`,
+  `callBtl.spec`, `Client.Close`: `s.d.Replicas[ch.Node].Addr` read through `deployRepr`'s slice
+  (`ownSlice_elem_acc`, the element's fields), bounds by `idx_lt` (`Node < nReplicas`, the spec's premise),
+  `RPCAddr(a)` = `replicaRpcAddrs[Node]` by `replica_get`; the rpc service by `services`' second case.
+- **`ClientOp.lean`**: `Sys.returned`, `op1`, `op.wp_proof` unchanged but the `isSysL` patterns (`[SwCfg]`
+  in the sections). They need no bound on `c` (`op.spec` takes none; `Sys.connect`'s proof takes it).
+- **`ClientMachine.lean`**: `newClient.wp_proof γ c (hc : c < nClients)` (callees `awaitConf.spec`,
+  `client.claimGhost.spec`, `Register.spec`, `Sys.changeLeaders.spec`): `n = uint64(len(d.Replicas))` is
+  `W64 nReplicas` (`len_eq`), `d.Clients[c].Conf`/`.Start` through `deployRepr`'s slice (`client_get`,
+  `confAddrC_get`), each `awaitConf` at `nReplicas` with the futures' `Ok` conjoined with `c.n = nReplicas`
+  (which gives `isSysL`'s `⌜cf.n = nReplicas⌝`), the `Sys{d: d, …}` field persisted with `deployRepr`; the
+  leader changes' `Node < nReplicas` (`changes_node`, from `Change.valid` and `c.n = nReplicas`).
+  `clientNode.wp_proof γ γk c (hc : c < nClients)` (callees `newClient.spec`, `op.spec`, `Codec.spec`,
+  `ServeClient.spec`): `d.Clients[c].Serve` is `clientAddrs.getD c ""` (`client_get`), remote's address.
+  `examples.swiftnet.Client.wp_proof` (callees `WellFormed.spec`, `∀ γ γk c, c < nClients →
+  clientNode.spec γ γk c`) proves `Client.spec`: `WellFormed` true (`decide_eq_true SwCfg.cfgWF`), the branch
+  `len(d.Clients) <= c` impossible (`deployRepr_lens`).
+
+What remains of the client side: nothing; its linking (`Link.lean`: `wp_Client` from these with the
+callees' linked specs, `host`/`port`/`RPCAddr`/`WellFormed` from B1's proofs) is with the others'.
+

@@ -1,5 +1,5 @@
 /-
-`op(s, c, in)` (`kit.go`), client `c`'s operation on its node, over remote's update (the lab's
+`op(s, c, in)` (`swiftnet.go`), client `c`'s operation on its node, over remote's update (the lab's
 `ClientOp.lean`, whose operation was logically atomic over the lab driver's update, redone for the
 kit over remote): under `opMu` (`opInv`), `op1` answers unknown past `MaxOps` operations or for a
 value of `MaxVal` bytes or more; otherwise it counts the operation, connects at the first
@@ -32,7 +32,7 @@ namespace cnode
 section calls
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
-variable [ρ : RemoteGS]
+variable [ρ : RemoteGS] [SwCfg]
 
 /-- A slot's update gives its `lin` (a read's persistently). -/
 theorem slotUpd_lin {St J I O : Type} (R : RBase netDistGF St J I O) (i : I) (Φ : O → IProp netDistGF) :
@@ -92,7 +92,7 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [net.Assumptions] [net.rpc.Assumptions] [log.Assumptions]
   [net.http.Assumptions] [client.Assumptions] [examples.swiftnet.Assumptions]
 variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
-variable [ρ : RemoteGS]
+variable [ρ : RemoteGS] [SwCfg]
 
 set_option goose.wp.extras true
 
@@ -104,7 +104,7 @@ theorem Sys.returned.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (s : Loc) :
   {{ RET #(); True }} := by
   wp_start as #Hs
   iunfold isSysL at Hs
-  icases Hs with ⟨%conf, %asl, -, -, -, -, #Hmu, -⟩
+  icases Hs with ⟨%conf, %v, -, -, -, -, -, #Hmu, -⟩
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
@@ -277,7 +277,7 @@ theorem op.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat)
   wp_start as ⟨#Hs, #Hinv, Hupd⟩
   ihave #Hs' := Hs
   iunfold isSysL at Hs'
-  icases Hs' with ⟨%conf, %asl, -, -, -, -, -, #Hopmu, -⟩
+  icases Hs' with ⟨%conf, %v, -, -, -, -, -, -, #Hopmu, -⟩
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hopmu

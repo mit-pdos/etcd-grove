@@ -2,9 +2,9 @@
 Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/ClientConnect.lean (lab master 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md).
 -/
 /-
-`s.connect(c)` (`kit.go`): client node `c`'s SwiftPaxos client (id `c + 1`), as main.go's
-`runSingleClient` makes one: `client.NewClientLog` for the master at `addrs[NC+1]`
-(`127.0.0.1:7001`), the id set, `NewBufferClient`, `Connect`, and on success
+`s.connect(c)` (`swiftnet.go`): client node `c`'s SwiftPaxos client (id `c + 1`), as main.go's
+`runSingleClient` makes one, after a stagger over `len(s.d.Clients)`: `client.NewClientLog` for
+the master at `host(m)`, `port(m)` (`m = s.d.Master.Addr`, the deployment's: `masterAddrPort`), the id set, `NewBufferClient`, `Connect`, and on success
 `swift.NewClient(b, N)` with the configuration's `N` (the connected membership's size:
 `sp.cfg_conf`), the node's claimed ghost and the registrations (stage 2); on failure
 `Disconnect`. Every callee is used through its frozen spec (hypotheses), `host`/`port` of the
@@ -12,7 +12,10 @@ master's address through their instances (hypotheses: the adapter's `host`/`port
 -/
 module
 
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeDefs
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeShare
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.master.Addr
+public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.host
+public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.port
 public import Perennial.Proof.time
 public import Proof.math.rand.IntnPos
 
@@ -31,6 +34,7 @@ namespace cnode
 section laws
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [SwCfg]
 
 /-- A connected client's view of the configuration (an unfold of `client.connected`). -/
 theorem connected_cfg (b : Loc) (γ : sp.Names) (γc γm : GName) (cid : w32) (N : Nat) :
@@ -68,54 +72,52 @@ variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
 
 set_option goose.wp.extras true
 
-theorem digitChar_toNat (n : Nat) (h : n < 10) : (Nat.digitChar n).toNat = 48 + n := by
-  match n, h with
-  | 0, _ => rw [Nat.digitChar_eq_zero.2 rfl]; rfl
-  | 1, _ => rw [Nat.digitChar_eq_one.2 rfl]; rfl
-  | 2, _ => rw [Nat.digitChar_eq_two.2 rfl]; rfl
-  | 3, _ => rw [Nat.digitChar_eq_three.2 rfl]; rfl
-  | 4, _ => rw [Nat.digitChar_eq_four.2 rfl]; rfl
-  | 5, _ => rw [Nat.digitChar_eq_five.2 rfl]; rfl
-  | 6, _ => rw [Nat.digitChar_eq_six.2 rfl]; rfl
-  | 7, _ => rw [Nat.digitChar_eq_seven.2 rfl]; rfl
-  | 8, _ => rw [Nat.digitChar_eq_eight.2 rfl]; rfl
-  | 9, _ => rw [Nat.digitChar_eq_nine.2 rfl]; rfl
+/-- The master's address from its host and port (`host(m)`, `port(m)`), as `Connect` takes it. -/
+theorem masterAddrPort [SwCfg] :
+    sp.addrPort (swiftpaxos_dist.hostOf masterAddr) (W64 (swiftpaxos_dist.portNat masterAddr : Int)) =
+      masterAddr := by
+  have hle := (swiftpaxos_dist.portNat_le masterAddr_ok).2
+  have ht : (W64 (swiftpaxos_dist.portNat masterAddr : Int)).toNat = swiftpaxos_dist.portNat masterAddr := by
+    simp only [BitVec.toNat_ofInt]; omega
+  rw [master.addrPort_eq, ht]
+  have hs := (swiftpaxos_dist.addrOk_shape masterAddr_ok).1
+  conv => rhs; rw [hs]
+  simp
 
-theorem masterAddrPort : sp.addrPort go!"127.0.0.1" (W64 7001) = masterAddr := by
-  simp [sp.addrPort, masterAddr, Nat.toDigits_of_base_le, Nat.toDigits_of_lt_base,
-    digitChar_toNat]
-
-theorem Sys.connect.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
-    (wp_host : hostMaster.spec) (wp_port : portMaster.spec)
+theorem Sys.connect.wp_proof [SwCfg] (γ : SwiftNames netDistGF) (c : Nat) (hc : c < nClients)
+    (wp_host : examples.swiftnet.host.spec (GF := netDistGF))
+    (wp_port : examples.swiftnet.port.spec (GF := netDistGF))
     (wp_NewClientLog : client.NewClientLog.spec)
     (wp_NewBufferClient : client.NewBufferClient.spec)
-    (wp_Connect : client.BufferClient.Connect.specG)
-    (wp_Disconnect : client.BufferClient.Disconnect.specG)
+    (wp_Connect : client.BufferClient.Connect.spec)
+    (wp_Disconnect : client.BufferClient.Disconnect.spec)
     (wp_NewClient : swift.NewClient.spec) :
     Sys.connect.spec γ c := fun s => by
   wp_start as ⟨#Hs, Hb, Hseq⟩
   iunfold isSysL at Hs
-  icases Hs with ⟨%conf, %asl, #Haddrs, #Hasl, #Hconf, #Hconfis, #Hmu, -, #Henv, #Hgok, #Hreg⟩
-  ihave %Hasl_len := ownSlice_len $$ Hasl
-  have hb1 : 0 ≤ sint.Z (W64 6 + W64 1) ∧ sint.Z (W64 6 + W64 1) < sint.Z asl.len := by
-    obtain ⟨h1, h2⟩ := Hasl_len
-    have : addrs.length = 13 := rfl
-    constructor <;> word
-  have ha1 : addrs[(sint.Z (W64 6 + W64 1)).toNat]? = some go!"127.0.0.1:7001" := rfl
+  icases Hs with ⟨%conf, %v, #Hd, #Hrepr, #Hconf, #Hconfis, %Hn, #Hmu, -, #Henv, #Hgok, #Hreg⟩
+  ihave %Hlens := swiftpaxos_dist.deployRepr_lens $$ Hrepr
+  ihave %Hm := swiftpaxos_dist.deployRepr_master $$ Hrepr
+  have hnc := nClients_bounds
+  have hc8 : c < 8 := by omega
+  have hlen := len_le Hlens.2.2.1 Hlens.2.2.2 hnc.2
+  ihave Hdd := typedPointsto_split _ _ _ $$ Hd
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hdd with ⟨#HdM, #HdR, #HdC, -⟩
+  ihave HdMM := typedPointsto_split _ _ _ $$ HdM
+  simp only [TypedPointsto.typedPointstoDef]
+  icases HdMM with ⟨#HmA, #HmC, -⟩
   ihave #Hrand : isPkgInit (PROP := IProp netDistGF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_auto
-  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 6 * W64 200 + W64 1)
-    (by decide) as %w0 -
+  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) _ (by word) as %w0 -
   wp_apply time.wp_Sleep
-  simp only [hb1, and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index asl (sint.Z (W64 6 + W64 1)) addrs _ _ hb1.1 $$ [] as -
-  · iframe Hasl; ipureintro; exact ha1
+  rw [Hm.1]
   wp_apply wp_host
-  wp_apply wp_port
+  wp_apply wp_port masterAddr masterAddr_ok
   ihave %Hlgnn := typedPointsto_not_null $$ «$a6»
   imod (typedPointsto_dfractional _ _).dfractional_persist $$ «$a6» with #Hlg
-  wp_apply wp_NewClientLog [] go!"127.0.0.1" (W64 7001) false «$a6_ptr» $$ [] as %cl ⟨%cid0, Hfresh⟩
+  wp_apply wp_NewClientLog [] _ _ false «$a6_ptr» $$ [] as %cl ⟨%cid0, Hfresh⟩
   · iunfold dlog.quiet
     iframe Hlg
     ipureintro; exact Hlgnn
@@ -125,18 +127,18 @@ theorem Sys.connect.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
   ihave ⟨%v, Hcl, Hback⟩ := client.fresh_setId cl cid0 (cidOf c) _ _ $$ Hfresh
   wp_auto
   ihave Hfresh := Hback $$ Hcl
-  wp_apply wp_NewBufferClient cl (cidOf c) _ (W64 7001) (W64 8) $$ [Hfresh] as %b Hbuf
+  wp_apply wp_NewBufferClient cl (cidOf c) _ _ (W64 8) $$ [Hfresh] as %b Hbuf
   · iframe Hfresh
     ipureintro; constructor <;> decide
   iunfold nodeEnv at Henv
   icases Henv with ⟨#Hmaster, #Hrpcs, %HSS, #HcodecSet, #HcodecOk, #Hprotos, #Hinv, #Hpool⟩
-  wp_apply wp_Connect b (cidOf c) go!"127.0.0.1" (W64 7001) γ.W γ.sp γ.conf γ.mem γ.lin $$ [Hbuf]
+  wp_apply wp_Connect b (cidOf c) _ _ γ.W γ.sp γ.conf γ.mem γ.lin $$ [Hbuf]
     as %err Herr
   · iframe Hbuf Hmaster HcodecSet HcodecOk Hprotos Hinv
     ipureintro
     refine ⟨masterAddrPort, ?_⟩
     rw [HSS]; unfold services
-    rw [if_pos ⟨by decide, rfl⟩]
+    rw [ite_eq_left ⟨lisAcceptsB_iff.2 masterLis_master, rfl⟩]
   icases Herr with (⟨%Herr, %N, Hconn⟩ | ⟨%Herr, Hfailed⟩)
   · subst Herr
     wp_auto
@@ -151,7 +153,7 @@ theorem Sys.connect.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (hc : c < 6)
     wp_auto
     unfold confV
     wp_apply wp_NewClient b γ.sp γ.conf γ.mem γ.lin (cidOf c) conf.n $$ [Hconn Hseq] as %cl' Hready
-    · rw [cidOf_pnode c hc]
+    · rw [cidOf_pnode c hc8]
       iframe
       iframe Hinv Hgok Hreg Hpool
     ihave ⟨Hready, %Hbnn⟩ := ready_ne_null $$ Hready
