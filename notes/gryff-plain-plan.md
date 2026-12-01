@@ -572,5 +572,8 @@ split of the units, per client) is redone with the deployment.
   `old/gryff-driver/` deleted. Two traps met: `simp` on a goal holding `gid c g` (now `W32 (c + nc *
   g)`, `nc` a variable) did not terminate (a `simp only` instead); `word` on `W64 c + W64 nc * gen`
   (a product of two words) needs the product generalized first (`w64_mul_nat`, `gid_eq`).
+- `etc/tcb-report.py --collection etc/tcb-collections/gryff.txt --check`: matches (5 axioms, 0 sorries,
+  1 opaque). Local checks: `gen-init --check`, `gen-gryff-boot --check`, `goose --check --project gryff`,
+  `tier-check --check`, `exit-check` pass.
 - **Left**: the files keep the kit's names (`KitSpecs`, `KitProof`, `KitOp`; §4's renames by content
-  not done); the interfaces, `etc/tcb-report.py --check` on the VM, STATUS.
+  not done); the full `etc/gates.sh` not run; the `ShiftInts` nonissue is another helper's (lead).
