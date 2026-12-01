@@ -282,8 +282,7 @@ theorem raft.reset.wp_proof
       fun I hl => PrOkN.of_reset_vals Hnw (by simp only [progressOf]; rw [Hli']) (.inl rfl) rfl rfl
         (HliP hl)
     ihave Hphys := HI $$ Htrkf [Htrk]
-      %(PrvalsOk.insert (pvs := <[i := p]> pvs0) Hok1 (fun hl => Hfresh _ hl)
-        (by intro hl hf; exact absurd hf (Hrstep hl)))
+      %(PrvalsOk.insert (pvs := <[i := p]> pvs0) Hok1 (fun hl => Hfresh _ hl))
     · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
       rfl
     -- the bound of what is now written, for the node's own second write
@@ -327,7 +326,7 @@ theorem raft.reset.wp_proof
           (by simp only [progressOf]; rw [Habs2.2.2.2.2.2.1, ← Option.some.inj Hp2]; rfl)
           (by simp only [progressOf]; rw [← Option.some.inj Hp2]; rfl)
           (HliP hl)
-      ihave Hphys := HI $$ Htrkf [Htrk] %(PrvalsOk.insert Hok2 (fun hl => Hown _ hl) (by intro hl hf; exact absurd hf (Hrstep hl)))
+      ihave Hphys := HI $$ Htrkf [Htrk] %(PrvalsOk.insert Hok2 (fun hl => Hown _ hl))
       · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
         rfl
       icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, HI⟩

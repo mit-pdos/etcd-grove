@@ -185,10 +185,8 @@ local macro "msa_fetch" : tactic => `(tactic| (
         unfold cutFloor; rw [Hsle3]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
         omega
       wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none)
-          $$ [Hphys]
+          $$ [$Hphys $Hcompact $Hnext]
         as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
-      · iframe
-        try iexact Hcompact
       ihave HG : G ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox $$ [HG]
       · rw [Hidx.eq Htr Hnc ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox s.outbox]; iexact HG
       iapply HΦ

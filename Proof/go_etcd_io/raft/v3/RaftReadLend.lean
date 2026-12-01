@@ -227,7 +227,7 @@ theorem ownRaftPhysC_readT (c : CfgM) (r : Loc) (id : w64) (s : NState) :
   icases ownRaftPhysC_prvals_ok c r id s $$ H with ⟨%Hok, -, H⟩
   icases ownRaftPhysC_voter c r id s $$ H with ⟨%Hvt, H⟩
   icases ownRaftPhysCV_reconfigCore c c c.voters c.voters r id s Hvt $$ H
-    with ⟨%tv, Hf, Htrk, Hcore, Hback⟩
+    with ⟨%tv, Hf, Htrk, Hcore, #Hf2, Hback⟩
   icases ownTrackerC_pure c _ _ $$ Htrk with ⟨%Hpure, Htrk⟩
   obtain ⟨-, Hdom, -, Hsize, -⟩ := Hpure
   have Hsz : CfgSizeOk c := by
@@ -245,7 +245,9 @@ theorem ownRaftPhysC_readT (c : CfgM) (r : Loc) (id : w64) (s : NState) :
   unfold ownRaftReadT
   icases Hrd with ⟨Hcore, Hf, Hcfg, -⟩
   ihave Htrk := Htback $$ Hcfg
-  ihave H := Hback $$ %tv %s.progress %s.prvals Hcore Hf Htrk %(by cases s; exact Hok)
+  ihave #Hf2 := prAkW_congr (GF := GF) s { s with progress := s.progress, prvals := s.prvals }
+    rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2
+  ihave H := Hback $$ %tv %s.progress %s.prvals Hcore Hf Htrk %(by cases s; exact Hok) Hf2
   iapply ownRaftPhysC_eq (c := c) (V := c.voters) r id _ _ (by cases s; rfl) $$ H
 
 /-- **The core out of the whole struct**, given back (`raft.hardState`'s callers). -/
