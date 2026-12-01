@@ -876,6 +876,17 @@ theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString →
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∉ ownedPkgs) (hS _ hm))).trans
     h.e_github_com_mit_pdos_etcd_grove_examples_lib_remote) ⟨wfO_net h S hS, wfO_time h S hS, wfO_github_com_anishathalye_porcupine h S hS, wfO_github_com_goose_lang_primitive h S hS, wfO_github_com_mit_pdos_etcd_grove_examples_lib_lintest h S hS, wfO_github_com_mit_pdos_etcd_grove_examples_lib_lintest_perclient h S hS, True.intro⟩
 
+/-- net/http's facts at a table in which it is initialized (its imports avoid the owned packages). -/
+theorem wfX_net_http {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) (hn : pkg_id.net.http ∉ S) : GetIsPkgInitProp pkg_id.net.http (gOff S G) :=
+  And.intro ((gOff_ne S G _ hn).trans h.e_net_http) ⟨wfO_context h S hS, wfO_crypto_tls h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_io h S hS, wfO_log h S hS, wfO_net_http_internal_ascii h S hS, wfO_net_url h S hS, wfO_slices h S hS, wfO_strings h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, wfO_vendor_golang_org_x_net_http_httpguts h S hS, wfO_net h S hS, wfO_mime_multipart h S hS, wfO_net_textproto h S hS, wfO_strconv h S hS, wfO_math h S hS, wfO_path h S hS, wfO_sort h S hS, wfO_bufio h S hS, wfO_runtime h S hS, True.intro⟩
+
+/-- net/rpc's facts at a table in which it and the owned libraries it imports are initialized (its other imports avoid the owned packages). -/
+theorem wfX_net_rpc {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) (hn : pkg_id.net.rpc ∉ S) (hn_net_http : pkg_id.net.http ∉ S) :
+    GetIsPkgInitProp pkg_id.net.rpc (gOff S G) :=
+  And.intro ((gOff_ne S G _ hn).trans h.e_net_rpc) ⟨wfO_bufio h S hS, wfO_errors h S hS, wfO_io h S hS, wfO_log h S hS, wfO_net h S hS, wfX_net_http h S hS hn_net_http, wfO_sync h S hS, wfO_go_token h S hS, True.intro⟩
+
 end table
 
 end github_com.imdea_software.swiftpaxos.examples.swiftnet

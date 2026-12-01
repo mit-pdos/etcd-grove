@@ -36,7 +36,11 @@ class Driver:
     owned packages are;
   - `g_off_le`: also emit `gOff_le` (`gOff S G p ⊢ G p`);
   - `wfx`: owned libraries (with their names in the docs) whose facts are also emitted at a table in
-    which they are initialized (`wfX_*`), when their imports avoid the owned packages."""
+    which they are initialized (`wfX_*`), when their imports avoid the owned packages;
+  - `wfx_chain`: also when their imports are owned libraries of `wfx` (net/rpc's net/http), each of
+    which then takes its own `pkg_id.r ∉ S` (`hn_r`): swiftpaxos's boot, where `client`'s first run
+    (with net/rpc's and net/http's) comes before `swift`'s, and net/rpc's facts are needed at the
+    table in which `swift` and concurrent-map are not initialized yet."""
   root: str
   pkg: str
   dir: str
@@ -48,6 +52,7 @@ class Driver:
   owned_doc: str
   g_off_le: bool = False
   wfx: dict = dataclasses.field(default_factory=dict)
+  wfx_chain: bool = False
 
 
 EX='github_com.mit_pdos.etcd_grove.examples.net'
@@ -87,7 +92,8 @@ DRIVERS={
                        owned_doc="those whose first initialization the boot proves, `swiftnet`, `swift`,"
                        " concurrent-map, `client`: `BootLinked.lean`; and net/rpc's and net/http's,"
                        " `RpcFirstInit`",
-                       g_off_le=True),
+                       g_off_le=True, wfx={'net.rpc': 'net/rpc', 'net.http': 'net/http'},
+                       wfx_chain=True),
 }
 
 
@@ -193,10 +199,20 @@ theorem gOff_nil (G : GoString → IProp GF) : gOff [] G = G := by
       if q not in free: continue
       k=''.join(f'wfO_{wfname(c)} h S hS, ' for c in cs)
       o.append(f'theorem wfO_{wfname(q)} {{G : GoString → IProp GF}} (h : BootG G) (S : List GoString)\n    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.{q} (gOff S G) :=\n  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.{q} ∉ ownedPkgs) (hS _ hm))).trans\n    h.e_{wfname(q)}) {tup(k)}\n')
+  wfxd=[]
   for q,cs in chain:
-      if q not in e.wfx or not all(c in free for c in cs): continue
-      k=''.join(f'wfO_{wfname(c)} h S hS, ' for c in cs)
-      o.append(f'/-- {e.wfx[q]}\'s facts at a table in which it is initialized (its imports avoid the owned packages). -/\ntheorem wfX_{wfname(q)} {{G : GoString → IProp GF}} (h : BootG G) (S : List GoString)\n    (hS : ∀ q ∈ S, q ∈ ownedPkgs) (hn : pkg_id.{q} ∉ S) : GetIsPkgInitProp pkg_id.{q} (gOff S G) :=\n  And.intro ((gOff_ne S G _ hn).trans h.e_{wfname(q)}) {tup(k)}\n')
+      if q not in e.wfx: continue
+      if all(c in free for c in cs):
+          k=''.join(f'wfO_{wfname(c)} h S hS, ' for c in cs)
+          o.append(f'/-- {e.wfx[q]}\'s facts at a table in which it is initialized (its imports avoid the owned packages). -/\ntheorem wfX_{wfname(q)} {{G : GoString → IProp GF}} (h : BootG G) (S : List GoString)\n    (hS : ∀ q ∈ S, q ∈ ownedPkgs) (hn : pkg_id.{q} ∉ S) : GetIsPkgInitProp pkg_id.{q} (gOff S G) :=\n  And.intro ((gOff_ne S G _ hn).trans h.e_{wfname(q)}) {tup(k)}\n')
+          wfxd.append(q)
+      elif e.wfx_chain and all(c in free or c in wfxd for c in cs):
+          rs=[r for r,_ in chain if r in wfxd and r in closure[q]]
+          def hns(x): return ''.join(f' hn_{wfname(r)}' for r,_ in chain if r in wfxd and r in closure[x] and r != x)
+          k=''.join((f'wfO_{wfname(c)} h S hS, ' if c in free else f'wfX_{wfname(c)} h S hS hn_{wfname(c)}{hns(c)}, ') for c in cs)
+          hyps=''.join(f' (hn_{wfname(r)} : pkg_id.{r} ∉ S)' for r in rs)
+          o.append(f'/-- {e.wfx[q]}\'s facts at a table in which it and the owned libraries it imports are initialized (its other imports avoid the owned packages). -/\ntheorem wfX_{wfname(q)} {{G : GoString → IProp GF}} (h : BootG G) (S : List GoString)\n    (hS : ∀ q ∈ S, q ∈ ownedPkgs) (hn : pkg_id.{q} ∉ S){hyps} :\n    GetIsPkgInitProp pkg_id.{q} (gOff S G) :=\n  And.intro ((gOff_ne S G _ hn).trans h.e_{wfname(q)}) {tup(k)}\n')
+          wfxd.append(q)
   o.append('end table\n')
   o.append(f'end {PKG}\nend Perennial\n')
   return f'{DIR}/BootTable.lean', '\n'.join(o), len(chain), len(free)

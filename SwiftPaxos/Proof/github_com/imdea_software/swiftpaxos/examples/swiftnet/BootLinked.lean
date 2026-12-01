@@ -1,22 +1,26 @@
 /-
-**The kit's boot: the owned packages' first initializations, proved** (notes/dsv-swiftpaxos.md,
-"State (thirteenth session)", the boot; the lab's `SrvInit.lean` (`init_cmap_first`,
-`init_client_first`, `init_swift_first`, `swiftnetInitSrv_first`), retargeted at the kit over
-remote, as dsv-gryff's `wp_gryff_own`). A linking module: it composes the initializers' proofs.
+**The machine's boot: the owned packages' first initializations, proved** (notes/swiftpaxos-plain-plan.md
+§8, "B3c"; the lab's `SrvInit.lean`, retargeted at the kit over remote, then at the plain example's
+initializer order). A linking module: it composes the initializers' proofs.
 
-Every command imports `swiftnet` only, whose initializer runs, innermost first, `errors`, remote,
-`swift` (whose closure runs `concurrent-map`'s and `client`'s, and `client`'s runs net/rpc's,
-the first run of net/rpc and net/http on the machine), then `defs`, `master`, ... . The kit's
-packages whose first run hands the machine owned resources are initialized here for the first
-time, from a table (`gOff S G`, `BootTable.lean`) in which they are not initialized yet:
-* `concurrent-map`'s returns `SHARD_COUNT ↦ 32`;
+Every machine runs `swiftnet`'s initializer (the statement's `machines`), whose imports run, in order,
+remote, `dlog`, `config`, then **`client`** (whose closure runs net/rpc's: the first run of net/rpc and
+net/http on the machine), `primitive`, porcupine, `time`, `sync`, net/http, `net`, `math/rand`, `log`,
+`io`, then **`swift`** (whose closure runs **concurrent-map**'s first, and `client`'s again), `master`,
+net/rpc, `defs`, `errors`, `strings`, `fmt`. The packages whose first run hands the machine owned
+resources are initialized here for the first time, from a table (`gOff S G`, `BootTable.lean`) in
+which they are not initialized yet:
 * `client`'s returns the node's fresh ghost (`client.ghostFresh`), and, through net/rpc's first
-  run (`RpcFirstInit`, a premise), net/rpc's boot resources (`rpcBootRes`);
-* `swift`'s returns those and `MaxDescRoutines ↦ 100`, `useFastAckPool ↦ false`
-  (`swift.mutGlobalsInit`, with `SHARD_COUNT`);
-* `swiftnet`'s returns them (`bootRes`), and every command's (`cmd/*`: `bootCmd`) too.
-`client`'s second run (from `swiftnet`'s own import list) finds it initialized: `init_client`
-(its generic initialization, which keeps nothing).
+  run (`RpcFirstInit`, a premise), net/rpc's boot resources (`rpcBootRes`); after it, until `swift`'s
+  first run, the table is `gOff bootSW G` (`swift` and concurrent-map not initialized yet), where
+  net/rpc's and net/http's facts are `BootTable.lean`'s `wfX_*`;
+* concurrent-map's returns `SHARD_COUNT ↦ 32`;
+* `swift`'s returns `MaxDescRoutines ↦ 100`, `useFastAckPool ↦ false` and `SHARD_COUNT`
+  (`swift.mutGlobalsInit`);
+* `swiftnet`'s returns them all (`bootRes`).
+`client`'s second run (from `swift`'s import list) finds it initialized: `init_client` (its generic
+initialization, which keeps nothing). (Until B3c, 2026-12-01, the kit's initializer ran `swift`
+before `client`, so `client`'s first run was inside `swift`'s.)
 -/
 module
 
@@ -56,14 +60,15 @@ local notation "swiftPkg" => pkg_id.github_com.imdea_software.swiftpaxos.swift
 local notation "cmapPkg" => pkg_id.github_com.orcaman.concurrent_map
 local notation "clientPkg" => pkg_id.github_com.imdea_software.swiftpaxos.client
 
-/-- The tables of the boot (`gOff S G`): `S1` before `swiftnet`'s first run, `S2` before
-`swift`'s, `S3` before `concurrent-map`'s, `S4` before `client`'s, `SR` before net/rpc's. -/
+/-- The tables of the boot (`gOff S G`): `S1` before `swiftnet`'s first run, `S2` in its body,
+before `client`'s first run, `SR` in `client`'s body, before net/rpc's first run, `SW` after
+`client`'s, before `swift`'s first run, `SC` in `swift`'s body, before concurrent-map's. -/
 abbrev bootS1 : List GoString :=
-  [swiftnetPkg, swiftPkg, cmapPkg, clientPkg, pkg_id.net.rpc, pkg_id.net.http]
-abbrev bootS2 : List GoString := [swiftPkg, cmapPkg, clientPkg, pkg_id.net.rpc, pkg_id.net.http]
-abbrev bootS3 : List GoString := [cmapPkg, clientPkg, pkg_id.net.rpc, pkg_id.net.http]
-abbrev bootS4 : List GoString := [clientPkg, pkg_id.net.rpc, pkg_id.net.http]
-abbrev bootSR : List GoString := [pkg_id.net.rpc, pkg_id.net.http]
+  [swiftnetPkg, clientPkg, pkg_id.net.rpc, pkg_id.net.http, swiftPkg, cmapPkg]
+abbrev bootS2 : List GoString := [clientPkg, pkg_id.net.rpc, pkg_id.net.http, swiftPkg, cmapPkg]
+abbrev bootSR : List GoString := [pkg_id.net.rpc, pkg_id.net.http, swiftPkg, cmapPkg]
+abbrev bootSW : List GoString := [swiftPkg, cmapPkg]
+abbrev bootSC : List GoString := [cmapPkg]
 
 /-- A machine's empty package state is `ownInitializing` of any table. -/
 theorem ownInitializing_of_empty [go_gctx : GoGlobalContext] [hG : HeapGS HasLC.hasLC netDistGF]
@@ -97,22 +102,22 @@ set_option goose.wp.extras true
 
 /-- `concurrent-map`'s first initialization: `SHARD_COUNT ↦ 32`, owned. -/
 theorem boot_cmap :
-    {{ ownInitializing (gOff bootS3 G) }}
+    {{ ownInitializing (gOff bootSC G) }}
       (App (Val github_com.orcaman.concurrent_map.initialize') (Val #()))
-    {{ RET #(); ownInitializing (gOff bootS4 G) ∗ isPkgInit (PROP := IProp netDistGF) cmapPkg ∗
+    {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) cmapPkg ∗
         typedPointsto (globalAddr github_com.orcaman.concurrent_map.SHARD_COUNT) (W64 32)
           (DFrac.own 1) }} := by
   wp_start as Hown
-  iapply EtcdGrove.wp_package_init_first (gA := gOff bootS3 G) (gB := gOff bootS4 G) (gC := gOff bootS4 G)
-    (hA := gOff_off _ _ _ (by decide)) (hAB := gOff_sub _ _ _ (by decide))
-    (heq := (gOff_ne _ _ _ (by decide)).trans hk.e_github_com_orcaman_concurrent_map) $$ [Hown] HΦ
+  iapply EtcdGrove.wp_package_init_first (gA := gOff bootSC G) (gB := G) (gC := G)
+    (hA := gOff_off _ _ _ (by decide)) (hAB := gOff_le _ _)
+    (heq := hk.e_github_com_orcaman_concurrent_map) $$ [Hown] HΦ
   iframe Hown
   iintro Hown
   try wp_auto
   repeat (first
     | wp_apply wp_GlobalAlloc (V := w64) github_com.orcaman.concurrent_map.SHARD_COUNT go.int as H_SHARD_COUNT
-    | wp_apply sync.wp_initialize' _ (wfO_sync hk bootS4 (by decide)) $$ Hown as ⟨Hown, #H1⟩
-    | wp_apply encoding.json.wp_initialize' _ (wfO_encoding_json hk bootS4 (by decide)) $$ Hown as ⟨Hown, #H2⟩
+    | wp_apply sync.wp_initialize' _ (wf_sync hk) $$ Hown as ⟨Hown, #H1⟩
+    | wp_apply encoding.json.wp_initialize' _ (wf_encoding_json hk) $$ Hown as ⟨Hown, #H2⟩
     | wp_auto)
   iframe Hown
   isplitl [H_SHARD_COUNT]
@@ -167,6 +172,33 @@ local macro "client_pre_R" : tactic => `(tactic| (
 
 set_option hygiene false in
 local macro "client_post" : tactic => `(tactic| (
+  wp_apply fmt.wp_initialize' _ (wfO_fmt hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc10⟩
+  try wp_auto
+  wp_apply encoding.binary.wp_initialize' _ (wfO_encoding_binary hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc11⟩
+  try wp_auto
+  wp_apply bufio.wp_initialize' _ (wfO_bufio hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc12⟩
+  try wp_auto
+  wp_apply github_com.imdea_software.swiftpaxos.state.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_state hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc13⟩
+  try wp_auto
+  wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_replica_defs hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc14⟩
+  try wp_auto
+  wp_apply github_com.google.uuid.wp_initialize' _ (wfO_github_com_google_uuid hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc15⟩
+  try wp_auto
+  wp_apply time.wp_initialize' _ (wfO_time hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc16⟩
+  try wp_auto
+  wp_apply sync.wp_initialize' _ (wfO_sync hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc17⟩
+  try wp_auto
+  wp_apply net.wp_initialize' _ (wfO_net hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc18⟩
+  try wp_auto
+  wp_apply math.rand.wp_initialize' _ (wfO_math_rand hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc19⟩
+  try wp_auto
+  wp_apply errors.wp_initialize' _ (wfO_errors hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc20⟩
+  try wp_auto
+  wp_apply client_wp_NewGhost as %g ⟨%p, %pvs, %Hgn, Hgp, Hgmu, Hpr⟩
+  try wp_auto))
+
+set_option hygiene false in
+local macro "client_post_G" : tactic => `(tactic| (
   wp_apply fmt.wp_initialize' _ (wf_fmt hk) $$ Hown as ⟨Hown, #Hc10⟩
   try wp_auto
   wp_apply encoding.binary.wp_initialize' _ (wf_encoding_binary hk) $$ Hown as ⟨Hown, #Hc11⟩
@@ -193,7 +225,7 @@ local macro "client_post" : tactic => `(tactic| (
   try wp_auto))
 
 set_option maxHeartbeats 4000000 in
-/-- `client`'s initialization when it is not its first (`swiftnet` imports it after `swift`):
+/-- `client`'s initialization when it is not its first (`swift` imports it, after `client`'s first run):
 its package fact is `True`, and the ghost a run would make is dropped. -/
 theorem init_client :
     {{ ownInitializing G }}
@@ -207,7 +239,7 @@ theorem init_client :
   client_pre_G
   wp_apply net.rpc.wp_initialize' _ (wf_net_rpc hk) $$ Hown as ⟨Hown, #H13⟩
   try wp_auto
-  client_post
+  client_post_G
   iclear Hgp Hgmu Hpr H_nodeGhost
   iframe Hown
   is_pkg_init_finish
@@ -216,22 +248,26 @@ set_option maxHeartbeats 4000000 in
 /-- `client`'s first initialization (net/rpc's first run inside it, `RpcFirstInit`): the node's
 fresh ghost and net/rpc's boot resources. -/
 theorem boot_client :
-    {{ ownInitializing (gOff bootS4 G) }}
+    {{ ownInitializing (gOff bootS2 G) }}
       (App (Val github_com.imdea_software.swiftpaxos.client.initialize') (Val #()))
-    {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) clientPkg ∗
+    {{ RET #(); ownInitializing (gOff bootSW G) ∗ isPkgInit (PROP := IProp netDistGF) clientPkg ∗
         client.ghostFresh ∗ rpcBootRes }} := by
   wp_start as Hown
-  iapply EtcdGrove.wp_package_init_first (gA := gOff bootS4 G) (gB := gOff bootSR G) (gC := G)
+  iapply EtcdGrove.wp_package_init_first (gA := gOff bootS2 G) (gB := gOff bootSR G)
+    (gC := gOff bootSW G)
     (hA := gOff_off _ _ _ (by decide)) (hAB := gOff_sub _ _ _ (by decide))
-    (heq := hk.e_github_com_imdea_software_swiftpaxos_client) $$ [Hown] HΦ
+    (heq := (gOff_ne _ _ _ (by decide)).trans hk.e_github_com_imdea_software_swiftpaxos_client)
+    $$ [Hown] HΦ
   iframe Hown
   iintro Hown
   iapply wp_fupd
   try wp_auto
   client_pre_R
-  wp_apply (RpcFirstInit.wp_init_first (gOff bootSR G) G (gOff_off _ _ _ (by decide))
-        (gOff_off _ _ _ (by decide)) (wf_net_rpc hk) (wf_net_http hk)
-            (fun p h1 h2 => (gOff_ne _ _ _ (by simp [bootSR, h1, h2])).symm)) $$ Hown
+  wp_apply (RpcFirstInit.wp_init_first (gOff bootSR G) (gOff bootSW G)
+        (gOff_off _ _ _ (by decide)) (gOff_off _ _ _ (by decide))
+        (wfX_net_rpc hk bootSW (by decide) (by decide) (by decide))
+        (wfX_net_http hk bootSW (by decide) (by decide))
+        (fun p h1 h2 => by unfold gOff; simp [bootSR, bootSW, h1, h2])) $$ Hown
         as ⟨Hown, #H13, Hrb⟩
   try wp_auto
   client_post
@@ -248,14 +284,14 @@ theorem boot_client :
 
 set_option maxHeartbeats 8000000 in
 /-- `swift`'s first initialization: the mutable globals at their initial values and, through
-`concurrent-map`'s and `client`'s first initializations, `SHARD_COUNT`, the node's fresh ghost and
-net/rpc's boot resources. -/
+concurrent-map's first initialization, `SHARD_COUNT` (`swift.mutGlobalsInit`). -/
 theorem boot_swift :
-    {{ ownInitializing (gOff bootS2 G) }}
+    {{ ownInitializing (gOff bootSW G) }}
       (App (Val github_com.imdea_software.swiftpaxos.swift.initialize') (Val #()))
-    {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) swiftPkg ∗ bootRes }} := by
+    {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) swiftPkg ∗
+        swift.mutGlobalsInit }} := by
   wp_start as Hown
-  iapply EtcdGrove.wp_package_init_first (gA := gOff bootS2 G) (gB := gOff bootS3 G) (gC := G)
+  iapply EtcdGrove.wp_package_init_first (gA := gOff bootSW G) (gB := gOff bootSC G) (gC := G)
     (hA := gOff_off _ _ _ (by decide)) (hAB := gOff_sub _ _ _ (by decide))
     (heq := hk.e_github_com_imdea_software_swiftpaxos_swift) $$ [Hown] HΦ
   iframe Hown
@@ -271,47 +307,47 @@ theorem boot_swift :
     | wp_apply wp_GlobalAlloc (V := w64) github_com.imdea_software.swiftpaxos.swift.MaxDescRoutines go.int as H_MaxDescRoutines
     | wp_apply wp_GlobalAlloc (V := GoInterface) github_com.imdea_software.swiftpaxos.swift.errVarintOverflow go.error as H_errVarintOverflow
     | wp_auto)
-  wp_apply errors.wp_initialize' _ (wfO_errors hk bootS3 (by decide)) $$ Hown as ⟨Hown, #Hs0⟩
+  wp_apply errors.wp_initialize' _ (wfO_errors hk bootSC (by decide)) $$ Hown as ⟨Hown, #Hs0⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.hook.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_hook hk bootS3 (by decide)) $$ Hown as ⟨Hown, #Hs1⟩
+  wp_apply github_com.imdea_software.swiftpaxos.hook.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_hook hk bootSC (by decide)) $$ Hown as ⟨Hown, #Hs1⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.dlog.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_dlog hk bootS3 (by decide)) $$ Hown as ⟨Hown, #Hs2⟩
+  wp_apply github_com.imdea_software.swiftpaxos.dlog.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_dlog hk bootSC (by decide)) $$ Hown as ⟨Hown, #Hs2⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.config.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_config hk bootS3 (by decide)) $$ Hown as ⟨Hown, #Hs3⟩
+  wp_apply github_com.imdea_software.swiftpaxos.config.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_config hk bootSC (by decide)) $$ Hown as ⟨Hown, #Hs3⟩
   try wp_auto
-  wp_apply sync.atomic.wp_initialize' _ (wfO_sync_atomic hk bootS3 (by decide)) $$ Hown as ⟨Hown, #Hs4⟩
+  wp_apply sync.atomic.wp_initialize' _ (wfO_sync_atomic hk bootSC (by decide)) $$ Hown as ⟨Hown, #Hs4⟩
   try wp_auto
   wp_apply boot_cmap hk $$ Hown as ⟨Hown, #Hcm, Hsc⟩
   try wp_auto
-  wp_apply log.wp_initialize' _ (wfO_log hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs5⟩
+  wp_apply log.wp_initialize' _ (wf_log hk) $$ Hown as ⟨Hown, #Hs_log⟩
   try wp_auto
-  wp_apply encoding.binary.wp_initialize' _ (wfO_encoding_binary hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs6⟩
+  wp_apply encoding.binary.wp_initialize' _ (wf_encoding_binary hk) $$ Hown as ⟨Hown, #Hs_encoding_binary⟩
   try wp_auto
-  wp_apply slices.wp_initialize' _ (wfO_slices hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs7⟩
+  wp_apply slices.wp_initialize' _ (wf_slices hk) $$ Hown as ⟨Hown, #Hs_slices⟩
   try wp_auto
-  wp_apply crypto.sha256.wp_initialize' _ (wfO_crypto_sha256 hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hsha⟩
+  wp_apply crypto.sha256.wp_initialize' _ (wf_crypto_sha256 hk) $$ Hown as ⟨Hown, #Hs_crypto_sha256⟩
   try wp_auto
-  wp_apply bytes.wp_initialize' _ (wfO_bytes hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs8⟩
+  wp_apply bytes.wp_initialize' _ (wf_bytes hk) $$ Hown as ⟨Hown, #Hs_bytes⟩
   try wp_auto
-  wp_apply time.wp_initialize' _ (wfO_time hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs9⟩
+  wp_apply time.wp_initialize' _ (wf_time hk) $$ Hown as ⟨Hown, #Hs_time⟩
   try wp_auto
-  wp_apply sync.wp_initialize' _ (wfO_sync hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs10⟩
+  wp_apply sync.wp_initialize' _ (wf_sync hk) $$ Hown as ⟨Hown, #Hs_sync⟩
   try wp_auto
-  wp_apply io.wp_initialize' _ (wfO_io hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs11⟩
+  wp_apply io.wp_initialize' _ (wf_io hk) $$ Hown as ⟨Hown, #Hs_io⟩
   try wp_auto
-  wp_apply fmt.wp_initialize' _ (wfO_fmt hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs12⟩
+  wp_apply fmt.wp_initialize' _ (wf_fmt hk) $$ Hown as ⟨Hown, #Hs_fmt⟩
   try wp_auto
-  wp_apply encoding.gob.wp_initialize' _ (wfO_encoding_gob hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs13⟩
+  wp_apply encoding.gob.wp_initialize' _ (wf_encoding_gob hk) $$ Hown as ⟨Hown, #Hs_encoding_gob⟩
   try wp_auto
-  wp_apply bufio.wp_initialize' _ (wfO_bufio hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs14⟩
+  wp_apply bufio.wp_initialize' _ (wf_bufio hk) $$ Hown as ⟨Hown, #Hs_bufio⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.state.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_state hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs15⟩
+  wp_apply github_com.imdea_software.swiftpaxos.state.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_state hk) $$ Hown as ⟨Hown, #Hs_github_com_imdea_software_swiftpaxos_state⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_replica_defs hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs16⟩
+  wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica_defs hk) $$ Hown as ⟨Hown, #Hs_github_com_imdea_software_swiftpaxos_replica_defs⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.replica.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_replica hk bootS4 (by decide)) $$ Hown as ⟨Hown, #Hs17⟩
+  wp_apply github_com.imdea_software.swiftpaxos.replica.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica hk) $$ Hown as ⟨Hown, #Hs_github_com_imdea_software_swiftpaxos_replica⟩
   try wp_auto
-  wp_apply boot_client hk $$ Hown as ⟨Hown, #Hcl, Hfr, Hrb⟩
+  wp_apply init_client hk $$ Hown as ⟨Hown, #Hcl⟩
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.rpc.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_rpc hk) $$ Hown as ⟨Hown, #Hrp⟩
   repeat (first
@@ -342,8 +378,8 @@ theorem boot_swift :
   ipersist H_errVarintOverflow
   imodintro
   iframe Hown
-  isplitl [H_MaxDescRoutines H_useFastAckPool Hsc Hfr Hrb]
-  · unfold bootRes swift.mutGlobalsInit
+  isplitl [H_MaxDescRoutines H_useFastAckPool Hsc]
+  · unfold swift.mutGlobalsInit
     iframe
   isplitr
   · ipureintro; exact isPanic_intoVal ()
@@ -358,7 +394,8 @@ theorem boot_swift :
     ipureintro; intro hf; cases hf
 
 set_option maxHeartbeats 8000000 in
-/-- **`swiftnet`'s first initialization**: through `swift`'s, the machine's boot resources. -/
+/-- **`swiftnet`'s first initialization**: through `client`'s and `swift`'s, the machine's boot
+resources. -/
 theorem boot_swiftnet :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.swiftnet.initialize') (Val #()))
@@ -370,47 +407,50 @@ theorem boot_swiftnet :
   iframe Hown
   iintro Hown
   try wp_auto
-  wp_apply errors.wp_initialize' _ (wfO_errors hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn0⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.remote.wp_initialize' _ (wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_mit_pdos_etcd_grove_examples_lib_remote⟩
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.remote.wp_initialize' _ (wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn1⟩
+  wp_apply github_com.imdea_software.swiftpaxos.dlog.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_dlog hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_imdea_software_swiftpaxos_dlog⟩
   try wp_auto
-  wp_apply boot_swift hk $$ Hown as ⟨Hown, #Hn2, HR⟩
+  wp_apply github_com.imdea_software.swiftpaxos.config.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_config hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_imdea_software_swiftpaxos_config⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica_defs hk) $$ Hown as ⟨Hown, #Hg0⟩
+  wp_apply boot_client hk $$ Hown as ⟨Hown, #Hcl, Hfr, Hrb⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.master.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_master hk) $$ Hown as ⟨Hown, #Hg1⟩
+  wp_apply github_com.goose_lang.primitive.wp_initialize' _ (wfO_github_com_goose_lang_primitive hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_goose_lang_primitive⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.dlog.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_dlog hk) $$ Hown as ⟨Hown, #Hg2⟩
+  wp_apply github_com.anishathalye.porcupine.wp_initialize' _ (wfO_github_com_anishathalye_porcupine hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_anishathalye_porcupine⟩
   try wp_auto
-  wp_apply github_com.imdea_software.swiftpaxos.config.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_config hk) $$ Hown as ⟨Hown, #Hg3⟩
+  wp_apply time.wp_initialize' _ (wfO_time hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_time⟩
   try wp_auto
-  wp_apply init_client hk $$ Hown as ⟨Hown, #Hg4⟩
+  wp_apply sync.wp_initialize' _ (wfO_sync hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_sync⟩
   try wp_auto
-  wp_apply github_com.goose_lang.primitive.wp_initialize' _ (wf_github_com_goose_lang_primitive hk) $$ Hown as ⟨Hown, #Hg5⟩
+  wp_apply net.http.wp_initialize' _ (wfX_net_http hk bootSW (by decide) (by decide)) $$ Hown as ⟨Hown, #Hn_http⟩
   try wp_auto
-  wp_apply github_com.anishathalye.porcupine.wp_initialize' _ (wf_github_com_anishathalye_porcupine hk) $$ Hown as ⟨Hown, #Hg6⟩
+  wp_apply net.wp_initialize' _ (wfO_net hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_net⟩
   try wp_auto
-  wp_apply time.wp_initialize' _ (wf_time hk) $$ Hown as ⟨Hown, #Hg7⟩
+  wp_apply math.rand.wp_initialize' _ (wfO_math_rand hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_math_rand⟩
   try wp_auto
-  wp_apply sync.wp_initialize' _ (wf_sync hk) $$ Hown as ⟨Hown, #Hg8⟩
+  wp_apply log.wp_initialize' _ (wfO_log hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_log⟩
   try wp_auto
-  wp_apply strings.wp_initialize' _ (wf_strings hk) $$ Hown as ⟨Hown, #Hg9⟩
+  wp_apply io.wp_initialize' _ (wfO_io hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_io⟩
   try wp_auto
-  wp_apply net.rpc.wp_initialize' _ (wf_net_rpc hk) $$ Hown as ⟨Hown, #Hg10⟩
+  wp_apply boot_swift hk $$ Hown as ⟨Hown, #Hsw, Hmg⟩
   try wp_auto
-  wp_apply net.http.wp_initialize' _ (wf_net_http hk) $$ Hown as ⟨Hown, #Hg11⟩
+  wp_apply github_com.imdea_software.swiftpaxos.master.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_master hk) $$ Hown as ⟨Hown, #Hg_github_com_imdea_software_swiftpaxos_master⟩
   try wp_auto
-  wp_apply net.wp_initialize' _ (wf_net hk) $$ Hown as ⟨Hown, #Hg12⟩
+  wp_apply net.rpc.wp_initialize' _ (wf_net_rpc hk) $$ Hown as ⟨Hown, #Hg_net_rpc⟩
   try wp_auto
-  wp_apply math.rand.wp_initialize' _ (wf_math_rand hk) $$ Hown as ⟨Hown, #Hg13⟩
+  wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica_defs hk) $$ Hown as ⟨Hown, #Hg_github_com_imdea_software_swiftpaxos_replica_defs⟩
   try wp_auto
-  wp_apply log.wp_initialize' _ (wf_log hk) $$ Hown as ⟨Hown, #Hg14⟩
+  wp_apply errors.wp_initialize' _ (wf_errors hk) $$ Hown as ⟨Hown, #Hg_errors⟩
   try wp_auto
-  wp_apply io.wp_initialize' _ (wf_io hk) $$ Hown as ⟨Hown, #Hg15⟩
+  wp_apply strings.wp_initialize' _ (wf_strings hk) $$ Hown as ⟨Hown, #Hg_strings⟩
   try wp_auto
-  wp_apply fmt.wp_initialize' _ (wf_fmt hk) $$ Hown as ⟨Hown, #Hg16⟩
+  wp_apply fmt.wp_initialize' _ (wf_fmt hk) $$ Hown as ⟨Hown, #Hg_fmt⟩
   try wp_auto
-  iframe Hown HR
+  iframe Hown
+  isplitl [Hfr Hmg Hrb]
+  · unfold bootRes
+    iframe
   is_pkg_init_finish
 
 end boot
