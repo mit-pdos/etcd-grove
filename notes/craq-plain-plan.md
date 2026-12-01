@@ -570,3 +570,31 @@ states and `WF`; `craq_alloc` at `cfgD.chain`, the net/rpc world at the coordina
 `etc/tcb-report.py --collection etc/tcb-collections/craq.txt --check` (expected: craq's three log
 axioms, Net's two net/http init ones); the craq challenge export (§6; `etc/challenges/craq.toml`, not
 written: the lead's).
+
+### The client bound, Orch, the links and `craq_robust` (2026-12-01, helper h27; same branch)
+
+- **The lead's option (a)**: `MaxClients = 1 << 30` in the driver's `WellFormed` (`deployment.go`; `m :=
+  uint64(len(d.Clients))`, `m < 1 || MaxClients < m`), the proof's bound, remote's checker's (`Check.spec`:
+  fewer than `2 ^ 31` addresses, `len * ops < 2 ^ 60`); `TestWellFormed`'s doc (more than `MaxClients`
+  clients is not tried: 32 GiB; the size is checked first); translation regenerated; `Deployment.WF`'s
+  `nc_le` (`maxClients`); the statement's header (its bounds sentences and `Deployment`'s doc);
+  `WellFormed.wp_proof`. `go vet`, `go test ./examples/craqnet/` pass.
+- `Orch.wp_proof` (`ClientProof.lean`, with `wp_serveAddrs`); `deployRepr_lens` moved to `DeployRepr.lean`.
+- `Link.lean` (namespace `EtcdGrove.craq`, was `dsvcraq`): `wp_WellFormed`, `wp_Coordinator`, `wp_Node`,
+  `wp_Client`, `wp_Orch` and the four `_bad`, over Net's `net.http.ListenAndServe.wp_rpc`.
+- `ProgsLinked.lean`: `orchProg`/`clientProg`/`coordProg`/`nodeProg`, `machines_eq` (`rfl`),
+  `machines_getElem?`, the shares (`orchShare`, `clientShare` (persistent, one for all clients),
+  `coordShare`, `nodeShare cfg a`), `craqPs`, `craqPs_split`, the eight program WPs (from the empty
+  package state and the machine's thread token).
+- `TopLevelRobustness.lean`: **`craq_robust` proved** over `Net.robust_of_distProtoLisRBTT` (`las = []`;
+  on a well-formed `d`, `DistDeploy d.addrs` from `WF` and `Robust`'s initial states; on a malformed
+  one, at no address). `lake build` (all default targets) green; no `sorry`.
+- **Axioms** (`#print axioms craq_robust`): Lean's three; craq's `LogDefault`, `LoggerPrintf`,
+  `LoggerPrintln`; Net's `net.http.wp_init_first`, `net.http.wp_initialize'`; and **two more than
+  `dsv-craq.txt` had, `context.WithCancel.wp_proofValBg` and `context.WithValue.wp_proofPtr`**: Net's
+  proved `http.ListenAndServe` (`ListenAndServe.wp_rpc`, over `Serve.wp_rpc`) rests on these two
+  interim context axioms, which the retired `RpcHttpServe` premise used to hide. They are existing
+  axioms of `etc/tcb-baseline.txt` (rpcdriver's, epaxos's, gryff's, swiftpaxos's collections list them),
+  so the global `tcb-report --check` passes unchanged (355 axioms, 0 sorries); `tcb-report --collection
+  etc/tcb-collections/craq.txt --check` FAILS on exactly these two ("NEW in the trust base"). `craq.txt` is
+  left as it was (not `--update`d): adding the two lines is the lead's call (2026-12-01).
