@@ -78,8 +78,8 @@ theorem cidxProv_names (γ : GNames) (rc : RCtx GF) (i : github_com.hashicorp.ra
 
 /-- (helper sv) An observation's role quarter does not depend on raft's internal names. -/
 theorem obsRole_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) (i : github_com.hashicorp.raft.proto.SID) (st0 : w32) (b : Bool)
-    (d : GoInterface) :
-    github_com.hashicorp.raft.obsRole { rc with names := nm } i st0 b d ⊣⊢ github_com.hashicorp.raft.obsRole rc i st0 b d := by
+    (d : GoInterface) (T : Nat) :
+    github_com.hashicorp.raft.obsRole { rc with names := nm } i st0 b d T ⊣⊢ github_com.hashicorp.raft.obsRole rc i st0 b d T := by
   constructor <;> with_unfolding_all exact .rfl
 
 /-- (helper lcd) The observer registration does not depend on raft's internal names. -/

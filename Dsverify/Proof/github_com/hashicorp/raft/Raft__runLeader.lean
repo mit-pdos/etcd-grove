@@ -153,7 +153,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     iframe; iframe #
     ipureintro; exact ⟨Hvm, Ha, Hcp, Hli, Hlcap.1, by simp⟩
   ihave Hl := leaderOwnM_mono r γ rc i s.term _ (fun _ => True) _ (fun _ _ => trivial) $$ Hl
-  wp_apply (wp_startStopReplication r γ rc i s tid) $$ [$Hr $Hm $Hl $Htok] as ⟨Hm, Hl, Htok⟩
+  wp_apply (wp_startStopReplication r γ rc i s tid) $$ [$Hr $Hm $Hl $Htok $Hled] as ⟨Hm, Hl, Htok⟩
   iStructNamedPrefix «$r0» "N"
   iStructNamedPrefix NdeferError "D"
   ipersist DerrCh
@@ -176,7 +176,9 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     as ⟨%s2, Hm, %Hs2, Hl, -⟩
   · isplitr; · ipureintro; simp
     iapply BigSepL.bigSepL_singleton.2; iexact Hnoop
-  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok $Hled] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
+  ihave #Hled2 : rc.hk.elect.led i s2.term $$ []
+  · rw [Hs2.1]; iexact Hled
+  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok $Hled2] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
   · rw [Hs2.1]; iframe
     iexists s.log.length; iframe #; ipureintro; exact Hs2.2
   wp_apply (wp_setLastContact r γ rc i) $$ [$Hr]

@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.Raft.replicateTo.spec : Prop :=
     (γs : StopNames) (lastIndex : w64) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      replShared r γ rc i T j s ∗ leaderIs γ T i ∗ termLb γ i T ∗ replStopCh s γs ∗
-     replFields s ∗ rtok tid }}
+     replFields s ∗ rtok tid ∗ rc.hk.elect.led i T }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"replicateTo")) (Val #s))
       (Val #lastIndex))
   {{ (b : Bool), RET #b; rtok tid ∗ replFields s }}

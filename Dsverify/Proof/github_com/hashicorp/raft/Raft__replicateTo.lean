@@ -61,7 +61,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     (wp_max : github_com.hashicorp.raft.max.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.replicateTo.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s γs lastIndex tid => by
-  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hf, Htok⟩
+  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hf, Htok, #Hled⟩
   ihave #Hcell := replShared_nextCell r γ rc i T j s $$ Hs
   ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
   wp_auto
@@ -256,7 +256,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     omega
   ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProvLe γ rc i T lci) $$ []
   · iframe Hl Hlprov'; ipureintro; exact ⟨rfl, hji⟩
-  iapply HAE $$ Hvj req Haer Hpv Hown resp Htok
+  iapply HAE $$ Hvj req Haer Hpv Hown Hled resp Htok
   iintro %err req Htok Hres
   icases Hres with (⟨%Herr, %rp1, resp, #Hresp, #Hfail, #Hra⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left

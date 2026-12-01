@@ -1441,7 +1441,9 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         wp_apply (wp_getLeadershipTransferInProgress r γ rc i) $$ [$Hr] as %b -
         wp_if_destruct
         · -- a configuration change: appendConfigurationEntry
-          wp_apply (wp_appendConfigurationEntry r γ rc i s' f tid) $$ [$Hr $HmSt Hl $Hf $Hstab $Htok]
+          ihave #Hled' : rc.hk.elect.led i s'.term $$ []
+          · rw [Hterm]; iexact Hled
+          wp_apply (wp_appendConfigurationEntry r γ rc i s' f tid) $$ [$Hr $HmSt Hl $Hf $Hstab $Htok $Hled']
             as ⟨%s2, Hm, %Hs2, Hl, Htok⟩
           · rw [Hterm]; iexact Hl
           wp_for_post

@@ -39,7 +39,7 @@ abbrev github_com.hashicorp.raft.Raft.runLeader.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
       mainOwnAt r γ rc i s stLeader ∗ len0Is γ s.term s.log.length ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ pubHalf γ i s.term 0 ∗ leaderStateAny r rc ∗
-      rtok tid ∗ (∃ T : Nat, rc.hk.elect.led i T) }}
+      rtok tid ∗ rc.hk.elect.led i s.term }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"runLeader")) (Val #()))
   {{ RET #(); mainOwn r γ rc i ∗ leaderStateAny r rc ∗ rtok tid }}
 

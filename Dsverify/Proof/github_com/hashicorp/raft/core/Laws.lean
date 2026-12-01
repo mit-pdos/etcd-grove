@@ -515,8 +515,8 @@ theorem obsArg_leader {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
 /-! ## (#68 H2b, helper lc) The observation token through the observers -/
 
 /-- A settled observation is one before the observers too. -/
-theorem obsRole_weaken (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoInterface) :
-    obsRole rc i st0 b d ⊢ obsRole rc i st0 false d := by
+theorem obsRole_weaken (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoInterface) (T : Nat) :
+    obsRole rc i st0 b d T ⊢ obsRole rc i st0 false d T := by
   unfold obsRole
   iintro (%h | ⟨%st, %h, Hq, %k, Hd, Hk⟩)
   · ileft; ipureintro; exact h
@@ -533,9 +533,9 @@ theorem obsRole_weaken (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoIn
 
 /-- **No observer registered** (the registration counter at `0`, `observersP`): the observation is settled. -/
 theorem obsRole_settle (rc : RCtx GF) (i : SID) (st0 : w32) (d : GoInterface) (b : Bool) (q : Qp) (n : Nat)
-    (h : b = false → n = 0) :
-    obsRole rc i st0 b d ∗ monoNatAuthOwn rc.dur.reg q n ⊢
-      obsRole rc i st0 true d ∗ monoNatAuthOwn rc.dur.reg q n := by
+    (h : b = false → n = 0) (T : Nat) :
+    obsRole rc i st0 b d T ∗ monoNatAuthOwn rc.dur.reg q n ⊢
+      obsRole rc i st0 true d T ∗ monoNatAuthOwn rc.dur.reg q n := by
   unfold obsRole
   iintro ⟨Hro, Ha⟩
   icases Hro with (%h' | ⟨%st, %hd, Hq, %k, Hd, Hk⟩)

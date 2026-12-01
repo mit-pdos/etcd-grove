@@ -113,7 +113,7 @@ theorem Transport_isTransport
     inext; iintro %p %err Hr; iapply HΦ; ileft; iexact Hr
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - - Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - - - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
     iapply wp_AppendEntries t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq snd T prev pt ents lci ss
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]

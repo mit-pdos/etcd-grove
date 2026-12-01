@@ -57,7 +57,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   obtain ⟨hst, hlc⟩ := hst2
   wp_apply (wp_rsSetState r γ rc i st iprop(ghostVar rc.dur.role (1 : Qp).half.half st ∗
       ghostVar rc.names.ob (1 : Qp).half true ∗ ldrArg rc s st0 st ∗
-      ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) $$ [Hst Hldr]
+      ∃ k : Nat, rc.hk.elect.due i st k s.term ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) $$ [Hst Hldr]
   · iframe #
     isplitr; · ipureintro; exact hst
     iintro %y %X ⟨Hg, Hro, Hob, Hc⟩
@@ -114,7 +114,9 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   -- the observers (if the role changed), which settle the observation token; then the client takes it back
   wp_if_destruct
   · have hk1 : k ≠ 1 := hk (by assumption)
-    imod Hrl2 $$ %st %k %hk1 Hdue with ⟨Hready, #Hled⟩
+    ihave ⟨Hv, Hldrb⟩ := ldrArg_srvVIf rc s st0 st $$ Hldr
+    imod Hrl2 $$ %st %k %s %hk1 Hdue Hv with ⟨Hready, Hv, #Hled⟩
+    ihave Hldr := Hldrb $$ Hv
     imod (cellObs_close rc i r st) $$ [Hq Hobm Hready] with Hst
     · iframe; iframe #
     iapply HΦ; iframe; try iframe #
@@ -137,7 +139,9 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
       simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at h
       exact (go.intoVal_inj h).symm
     subst hst'
-    imod Hrl2 $$ %st' %k' %hk' Hdue with ⟨Hready, #Hled⟩
+    ihave ⟨Hv, Hldrb⟩ := ldrArg_srvVIf rc s st0 st' $$ Hldr
+    imod Hrl2 $$ %st' %k' %s %hk' Hdue Hv with ⟨Hready, Hv, #Hled⟩
+    ihave Hldr := Hldrb $$ Hv
     imod (cellObs_close rc i r st') $$ [Hq Hobm Hready] with Hst
     · iframe; iframe #
     iapply HΦ; iframe; try iframe #

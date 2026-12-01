@@ -122,8 +122,10 @@ structure ElectHooks (GF : BundledGFunctors) where
   `st`**, minted by the role law at the change, passed by `Raft.observe` to every registered observer's filter and
   handed back by `setState` (`roleLaw`'s second part). `k = 1`: the client had registered an observer at the change
   (the role law then gives raft its registration, `core.obsRegW`), so a filter must run (`k ≠ 1` after it); `k ≠ 1`:
-  settled (no observer was registered, or a filter ran). -/
-  due : SID → w32 → Nat → IProp GF := fun _ _ _ => iprop(True)
+  settled (no observer was registered, or a filter ran). (#68 H2b, helper af) `T` is the term of the protocol state the
+  change was made at (`roleLaw`'s `s.term`: for `Leader`, the term led), so the client can tie what it records for the
+  observation to the term `setState` gives back. -/
+  due : SID → w32 → Nat → Nat → IProp GF := fun _ _ _ _ => iprop(True)
   /-- (#68 H2b, helper lcc) `ran j T` (persistent; `True` by default): **`j`'s election write of `T` was made**, as
   the client saw it: the stable store gives it back with the election's term write (`core.winPost`), `electSelf`
   returns it, the candidacy carries it to `setState(Leader)`, and the leader's observers and crash state hold it
@@ -131,10 +133,11 @@ structure ElectHooks (GF : BundledGFunctors) where
   ran : SID → Nat → IProp GF := fun _ _ => iprop(True)
   ran_pers : ∀ j T, Persistent (ran j T) := by intros; infer_instance
   ran_tl : ∀ j T, Timeless (ran j T) := by intros; infer_instance
-  /-- (#68 H2b, helper tn) `led j T` (persistent; `True` by default): **`j` was observed as the leader** (of the
-  term `T`, the client's choice): the client gives it back with the observation of `j`'s change to `Leader`
-  (`core.roleLaw`'s second part), `setState` returns it, the main goroutine keeps it while leader (`core.mainOwn`),
-  and the leader loop hands it to its transfers' `TimeoutNow` (`isTransport`'s premise). -/
+  /-- (#68 H2b, helper tn) `led j T` (persistent; `True` by default): **`j` was observed as the leader** of the
+  term `T`: the client gives it back with the observation of `j`'s change to `Leader` (`core.roleLaw`'s second part),
+  (helper af) at the term `j` leads (`setState`'s `s.term`, raft's protocol state, lent to the client then), `setState`
+  returns it, the main goroutine keeps it while leader (`core.mainOwn`), and the leader loop hands it to its
+  transfers' `TimeoutNow` and its replication goroutines' `AppendEntries` (`isTransport`'s premises). -/
   led : SID → Nat → IProp GF := fun _ _ => iprop(True)
   led_pers : ∀ j T, Persistent (led j T) := by intros; infer_instance
 

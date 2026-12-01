@@ -144,7 +144,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     · iexact Hjv
     · unfold tnReq; iexact Hh
     · ipureintro; exact ⟨rfl, Hji⟩
-    · iexact Hled
+    · iexists T; iexact Hled
     icases Hres with (⟨%Herr, -⟩ | ⟨#Herr, %Hnf, -⟩)
     · subst Herr
       wp_auto
