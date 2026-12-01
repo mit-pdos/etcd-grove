@@ -1322,3 +1322,12 @@ gives, with `lagWit`: the batch's bounds (`ReadyFacts`: `e0.Index ≤ D.last + 1
 second witness form: the cut log is `D`'s up to the batch's first new position or below, and `dropW D u` gives an `okL`
 pair diverging at or below every dropped position (`hist_drop`: `D`'s own `hist` at the drop position against the
 witness's log).
+
+**T3b core, helper c (2026-12-01, `kvraft-noatomic-t3-c/2026-12-01` @ `e027578754`, `Protocol/EnterCutDrop.lean`).** `dropW γ
+D0 p T` (an entry `f` new to `D0` at or below `p`, in a leader's full log of a term `L'` with `D0.term ≤ L' ≤ T`, or the
+bootstrap log's), `DropOk` (`CutOkLe`'s bounds, no "not held" clause), and two laws: `durPers_cutDrop` (term-keeping cut,
+`T = S0.term`) and `durPers_cutLagDrop` (lag cut, `T` = the lag state's term, plus a snapshot certificate at a term not
+above it). **The lag law does not cover G3's own interleaving**: there the lag state's term is `t_s` (the truncated log's
+last term), the only witness is `t_u > t_s`, and `hist` of an acknowledgement `(t_s, i > o)` needs two diverging logs of
+leaders in `[t_s, t_s + 1)`: false in that state, though raft is safe there (`t_u`'s election shows the entries were
+never committed; etcd's WAL can reach the state). Options (a)–(d) posted on #66 (7303515491).
