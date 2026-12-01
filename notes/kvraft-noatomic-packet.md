@@ -1259,6 +1259,11 @@ state (`cutLag`: term raised to the cut log's last term, no vote) has the image'
 `StorageHolds`' lag disjunct, not `StorageHoldsTV`. Lag states arise only inside the `dmu` hold of a V/T `Ready`
 (writes 1–3) and at a restart after a crash there; the snapshotter (which needs `StorageHoldsTV`) runs only at
 `dmu` idle. So: the window's file record takes `StorageHolds`, the idle phase keeps `StorageHoldsTV`.
+(Helper k, 2026-12-01: not quite. After a crash at a lag point the restart's hard state is raised (`σ.rhsAt S`), but
+`openStorage` built the image from the file's lower term, and no later `Ready` writes the raised term (raft's
+`prevHardSt` is the raised one), so the idle image stayed below the driver's state for many `Ready`s. Fixed in Go:
+`openStorage` raises a stored term below the log's last entry's to it, with no vote, as `newRaft`'s step 1 does; the
+image then holds the restart state in `StorageHoldsTV`, and only the file record weakens to `StorageHolds`.)
 
 **G3** (raft, large, not in the T-plan): **raft's `Ready` can fail `CutOk`**, so dropping the Go check needs new raft
 reasoning, not only a premise on the laws. The interleaving (v3.7, `log.go` `maybeAppend`, `log_unstable.go`
