@@ -1086,3 +1086,12 @@ left disjunct and stay recorded: `ak` only grows).**
 k ≤ i ∨ logOff ≤ i` (unstable entries and the pending snapshot are at or above `logOff`, a storage read is above `k` by the
 storage law). `raftLog.snapshot` given `storPast k`: the snapshot at or past `k` or `logOff`. Still to add: `raftLog.term`'s
 in-range error below `logOff`, and `entries`/`slice`'s `ErrCompacted` with `lo < logOff`.
+
+**Refinement, as built (2026-12-01, later the same session).** `logOff` is gone: the floor is
+`cutFloor c ls := if ls.snap.isSome then base else max c base` (a pending snapshot is the log's own base; with none, the
+peer's storage-backed `c`). `TermsKept` carries the base not lower, no snapshot newly pending, and the storage. The fallbacks:
+(F-a) below the base, floor `0`; (F-b) `term`'s storage `ErrCompacted` in range, no snapshot pending (`term`'s new post),
+floor `Next`; (F-c) `entries`' `ErrCompacted`, no snapshot pending (`slice`'s new post), floor `Next`. `raftLog.term` keeps
+its old precondition (no `k`). **Phase 4 needs** the success law at the send: `entries(Next)` succeeds only at or above
+`firstIndex`, which is above every `storPast k` (no snapshot pending): `raftLog.firstIndex`'s post `ls.snap = none → k < i`
+given `storPast k` (the view's `HFirstIndex` with `n`), passed through `mustCheckOutOfBounds`/`slice`/`entries`. Not built yet.

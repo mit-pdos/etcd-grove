@@ -24,20 +24,24 @@ One entry per defect, newest first, in this format:
   callers only.
 - **Decision.** Under route (A) (zeldovich-coordinator, #66 7285622973), refined by zeldovich-proving-3 (t2) to fewer spec
   changes than (A)'s `NGhost.cmp` (no post or frame changes); 2026-12-01.
-## 2026-12-01: `raftLog.term`/`raftLog.snapshot` (and `entries`/`slice`): a read above a known compaction point, or the log's own (#66 tier 2, T2 (A), phase 2)
+## 2026-12-01: `raftLog.snapshot` at or past a known compaction point; `raftLog.term`/`firstIndex`/`mustCheckOutOfBounds`/`slice`/`entries` say what a pending snapshot excludes (#66 tier 2, T2 (A), phase 2)
 
-- **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__term.lean`, `raftLog__snapshot.lean` (and, with the refinement's (F-b)/(F-c),
-  `raftLog__entries.lean`, `raftLog__slice.lean`); the vocabulary `logOff` (`Proof/go_etcd_io/raft/v3/Defs.lean`).
-- **Defect.** Their posts say nothing of where a successful read stands relative to the storage's compaction, which F2/F3
-  need at `maybeSendAppend`/`maybeSendSnapshot` (the packet's T2 table: a read that succeeds is at or above the peer's
-  storage-backed floor; one that fails in range is below the log's own part).
-- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 resumed (2026-12-01)", the table; the code: `term` answers the
-  unstable entries and the pending snapshot itself (`unstable.maybeTerm`), else `Storage.Term`; `snapshot` the pending one or
-  `Storage.Snapshot()`; `slice` reads the storage only below `unstable.offset`.
-- **Change.** `raftLog.term`: a further `k : Int` and `storPast ls.storage k` in the precondition; the post adds `err = nil →
-  k ≤ i ∨ logOff ls ≤ i`. `raftLog.snapshot`: the same `k`; the success adds `k ≤ index ∨ logOff ls ≤ index`. Callers that do
-  not need it pass `k = 0` (`storPast_zero`). Internal to raft (eight callers of `term`, one of `snapshot`).
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__snapshot.lean`, `raftLog__term.lean`, `raftLog__firstIndex.lean`,
+  `raftLog__mustCheckOutOfBounds.lean`, `raftLog__slice.lean`, `raftLog__entries.lean`.
+- **Defect.** F2 at a peer's storage-backed floor (`cutFloor`: the base with a snapshot pending, else `max c base`) needs, at
+  `maybeSendAppend`'s fallbacks, that a failure in range (`term`'s storage `ErrCompacted`, `entries`' `ErrCompacted`) happens
+  only with no snapshot pending, and at `maybeSendSnapshot` that the snapshot is at or past the floor.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 resumed (2026-12-01)", the table; the code: with a snapshot pending
+  `firstIndex` is its index + 1, `term` answers the snapshot's index and the unstable entries itself, `snapshot` returns the
+  pending one.
+- **Change.** `raftLog.snapshot`: a further `k : Int` and `storPast ls.storage k` in the precondition; the success adds
+  `k ≤ index ∨ ls.snap.isSome` (one caller, `maybeSendSnapshot`). `raftLog.term`: the post adds `err ≠ nil → ls.snap.isSome →
+  i < base ∨ last < i`. `raftLog.firstIndex`: the post adds `ls.snap.isSome → i = base + 1`. `mustCheckOutOfBounds`, `slice`,
+  `entries`: the `ErrCompacted` disjunct adds `ls.snap = none`. Posts only stronger (proved); raft-internal callers adjust
+  their patterns. (A first version gave `term` a precondition `storPast k` and a post over a `logOff`; withdrawn the same day: the
+  per-peer floor does not need it.)
 - **Decision.** Under route (A) (zeldovich-coordinator, #66 7285622973); applied by zeldovich-proving-3 (t2), 2026-12-01.
+
 ## 2026-12-01: the storage contract's `Term`/`Entries` and `MemoryStorage.Term`/`.Entries`: a successful read is above what is known compacted (#66 tier 2, T2 (A), phase 1)
 
 - **Spec.** `isStorageP` (`Proof/go_etcd_io/raft/v3/InvStorage.lean`; the API's `isStorage γ id st` is it at raft's
