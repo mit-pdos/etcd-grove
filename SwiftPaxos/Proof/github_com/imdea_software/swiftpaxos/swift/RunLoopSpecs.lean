@@ -99,7 +99,7 @@ def swift.runLoopPre (rp : Loc) (γ : sp.Names) (γc γm γl : GName) (N k : Nat
       (km hm pm propm accm waitm sam : GoMap) (sq fq : replica.QuorumI) (d : w64),
     -- persistent context
     swift.rcvrRes rp γc γm ∗ sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗
-    ⌜sp.rid me < N ∧ nodeOf l (sp.rid me) = some k ∧ 0 ≤ sint.Z me ∧ 1 ≤ N ∧ N ≤ 7⌝ ∗
+    ⌜sp.rid me < N ∧ nodeOf l (sp.rid me) = some k ∧ 0 ≤ sint.Z me ∧ 1 ≤ N ∧ N ≤ 30⌝ ∗
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.isReplica rr γ γc γm γw N me ∗
     swift.fld rp go!"sender" ↦□ s ∗ isChanBag γs s (replica.sendArgP rr γ γc γm N) ∗
     swift.fld rp go!"batcher" ↦□ b ∗ swift.batcherH γ γc γm rp b ∗

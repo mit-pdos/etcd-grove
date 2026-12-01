@@ -42,13 +42,14 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// MaxReplicas: a bound of the proof (its quorum arithmetic, replica.QuorumSpecs: 1 <= N <= 7),
-	// below the code's (the configuration message carries N, and each leader change its
-	// replica's index, in one byte: Conf.encode). The code has no hard bound below 255, but every
-	// replica enumerates all C(N, N/2+1) majority quorums at its start (replica.NewQuorumSet), and
-	// its ballots run through them (an int32), which makes a large N impractical
-	// (notes/swiftpaxos-plain-plan.md, §1).
-	MaxReplicas uint64 = 7
+	// MaxReplicas: a bound of the proof (its quorum arithmetic, replica.QuorumSpecs: 1 <= N <= 30,
+	// so that each leader's at most 2^N fast quorums fit an int32), below the code's: the
+	// configuration message carries N, and each leader change its replica's index, in one byte
+	// (Conf.encode), and the quorum table's int32(len(qs[repId])) (replica/quorum.go) wraps from
+	// N = 35. Every replica enumerates all C(N, N/2+1) majority quorums at its start
+	// (replica.NewQuorumSet), about 2^N time and memory, which makes a large N impractical
+	// (N = 22: 2 GB; notes/swiftpaxos-plain-plan.md, §1).
+	MaxReplicas uint64 = 30
 	// MaxClients: a bound of the proof, not of the code (whose client IDs are int32): the new
 	// leader's MSync carries every client's commands, at most MaxOps of each, and its gob
 	// encoding must stay under the size encoding/gob's axioms bound (2^31 bytes of the measure

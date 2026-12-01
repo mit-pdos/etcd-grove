@@ -291,7 +291,7 @@ def swift.runPre (rp : Loc) (γ : sp.Names) (γc γm γl : GName) (N k : Nat) (m
       (csv : swift.CommunicationSupply) (ents : GMap w8 rpc.Pair') (nid : w8) (d : w64),
     -- persistent context
     swift.rcvrRes rp γc γm ∗ sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗
-    ⌜sp.rid me < N ∧ nodeOf l (sp.rid me) = some k ∧ 0 ≤ sint.Z me ∧ 1 ≤ N ∧ N ≤ 7⌝ ∗
+    ⌜sp.rid me < N ∧ nodeOf l (sp.rid me) = some k ∧ 0 ≤ sint.Z me ∧ 1 ≤ N ∧ N ≤ 30⌝ ∗
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.fld rr go!"Shutdown" ↦□ false ∗
     replica.fld rr go!"N" ↦□ (W64 N) ∗ replica.fld rr go!"Id" ↦□ me ∗
     swift.fld rp go!"sender" ↦□ s ∗ isChanBag γs s (replica.sendArgP rr γ γc γm N) ∗

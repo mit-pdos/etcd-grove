@@ -263,27 +263,27 @@ theorem cp_add1_w64 (k : w64) (h0 : 0 ≤ sint.Z k) (h1 : sint.Z k < 1000) :
 theorem cp_add1_w32 (k : w32) (h0 : 0 ≤ sint.Z k) (h1 : sint.Z k < 1000) :
     sint.Z (k + W32 1) = sint.Z k + 1 := by word
 
-theorem cp_sub1 (N : Nat) (h : 1 ≤ N) (h2 : N ≤ 7) :
+theorem cp_sub1 (N : Nat) (h : 1 ≤ N) (h2 : N ≤ 30) :
     sint.Z (W64 (N : Int) - W64 1) = (N : Int) - 1 := by word
 
 /-! The facts about `W64 N`, `W32 (sint.Z (W64 N))`, `W64 N - W64 1` are kept out of the main
 proof's context: `omega` expands every `BitVec.toInt (BitVec.ofInt ..)` it finds there into
 `Int.bmod` problems over `2^64`, and with several of them in scope each of the proof's many
 `omega` calls cost seconds and GBs (the file grew past 24 GB). -/
-theorem cp_Nz (N : Nat) (h : N ≤ 7) : sint.Z (W64 (N : Int)) = N := by
+theorem cp_Nz (N : Nat) (h : N ≤ 30) : sint.Z (W64 (N : Int)) = N := by
   simp only [W64, sint.Z]; rw [BitVec.toInt_ofInt]
   exact Int.bmod_eq_of_le (by omega) (by omega)
 
-theorem cp_N32 (N : Nat) (h : N ≤ 7) : sint.Z (W32 (sint.Z (W64 (N : Int)))) = N := by
+theorem cp_N32 (N : Nat) (h : N ≤ 30) : sint.Z (W32 (sint.Z (W64 (N : Int)))) = N := by
   rw [cp_Nz N h]; simp only [W32, sint.Z]; rw [BitVec.toInt_ofInt]
   exact Int.bmod_eq_of_le (by omega) (by omega)
 
-theorem cp_Nn (N : Nat) (h : N ≤ 7) : sint.nat (W64 (N : Int)) = N := by
+theorem cp_Nn (N : Nat) (h : N ≤ 30) : sint.nat (W64 (N : Int)) = N := by
   have := cp_Nz N h
   have : sint.nat (W64 (N : Int)) = (sint.Z (W64 (N : Int))).toNat := rfl
   omega
 
-theorem cp_N1n (N : Nat) (h : 1 ≤ N) (h2 : N ≤ 7) : sint.nat (W64 (N : Int) - W64 1) = N - 1 := by
+theorem cp_N1n (N : Nat) (h : 1 ≤ N) (h2 : N ≤ 30) : sint.nat (W64 (N : Int) - W64 1) = N - 1 := by
   have := cp_sub1 N h h2
   have : sint.nat (W64 (N : Int) - W64 1) = (sint.Z (W64 (N : Int) - W64 1)).toNat := rfl
   omega

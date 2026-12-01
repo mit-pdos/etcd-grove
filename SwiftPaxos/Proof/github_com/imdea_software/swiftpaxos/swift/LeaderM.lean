@@ -26,7 +26,7 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [swift.Assumptions] [replica.Assumptions]
 
 theorem swift.Replica.wp_leader (wp_Leader : replica.Leader.spec) (rp rr : Loc) (b : w32)
-    (q : DFrac) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 7) :
+    (q : DFrac) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 30) :
     {{ (typedPointsto (swift.fld rp go!"ballot") b q : IProp netDistGF) ∗ swift.fld rp go!"Replica" ↦□ rr ∗
         replica.fld rr go!"N" ↦□ (W64 N) }}
       (App (Val (rp @!! go.GoType.PointerType swift.Replica.ty @!! go!"leader")) (Val #()))

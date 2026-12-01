@@ -103,7 +103,7 @@ def swift.descCtxE (γ : sp.Names) (γc γm γl γw γv γe γo γx γxe γxm γ
   iprop(∃ (me : w32) (fr : Bool) (l : List GoString) (dm : GoSlice) (dc : Loc) (ex dr oe : Bool)
       (γa γrm : GName) (rc : Loc) (γrc : ChanNames),
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.isReplica rr γ γc γm γw N me ∗
-    ⌜sp.rid me = r ∧ 0 ≤ sint.Z me ∧ r < N ∧ 1 ≤ N ∧ N ≤ 7 ∧ nodeOf l r = some k⌝ ∗
+    ⌜sp.rid me = r ∧ 0 ≤ sint.Z me ∧ r < N ∧ 1 ≤ N ∧ N ≤ 30 ∧ nodeOf l r = some k⌝ ∗
     replica.fld rr go!"Exec" ↦□ ex ∗ replica.fld rr go!"Dreply" ↦□ dr ∗
     swift.fld rp go!"optExec" ↦□ oe ∗
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗

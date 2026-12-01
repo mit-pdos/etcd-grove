@@ -12,8 +12,8 @@ client and must fit gob's limit, `swift.syncFits_of`, which holds for up to 9 cl
 A class rather than an explicit parameter: `sp.inv` and every predicate built on it take it by
 instance, so their statements and the hundreds of uses of `sp.inv γ γc γm γl` are unchanged; a
 deployment's proof provides the instance from its deployment (`nc := d.Clients.length`). The
-replica nodes need no such parameter: `sp.inv` allocates `MaxReplicas` = 7 replica slots and a
-configuration of `N ≤ 7` replicas uses the first `N` (`Conf.valid`).
+replica nodes need no such parameter: `sp.inv` allocates `MaxReplicas` = 30 replica slots and a
+configuration of `N ≤ 30` replicas uses the first `N` (`Conf.valid`).
 -/
 module
 

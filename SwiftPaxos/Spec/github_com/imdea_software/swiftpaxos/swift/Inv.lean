@@ -174,9 +174,9 @@ def predReg (γ : Names) (n : PNode) : IProp netDistGF :=
 def predTok (γ : Names) (n : PNode) : IProp netDistGF :=
   ghostMapElem γ.preg n (DFrac.own (1 : Qp).half) ()
 
-/-- Every predicted node of the deployment: the `nc` clients, the seven replica slots
+/-- Every predicted node of the deployment: the `nc` clients, the thirty replica slots
 (`MaxReplicas`; a configuration of `N` replicas uses the first `N`). -/
-def allPNodes : List PNode := (List.range SwCounts.nc).map PNode.cl ++ (List.range 7).map PNode.rep
+def allPNodes : List PNode := (List.range SwCounts.nc).map PNode.cl ++ (List.range 30).map PNode.rep
 
 /-- **L2: every predicted node of the configuration registered its prediction**: the `nc`
 clients and the configuration's `N` replicas (what the orchestrator gathers from the
@@ -609,7 +609,7 @@ def invBody (γ : Names) (γc γm γl : GName) : IProp netDistGF :=
     -- the protocol: nothing before the configuration and the membership (only invocations);
     -- then `PInv`, with each replica's state its node's, the history's snapshots (`HistOk`) and
     -- the decided results (`decOk`)
-    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 7 then some RState.init else none) ∧
+    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 30 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr sh S) ∧ ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
         ⌜S.PInv N fr ∧ (∀ r k, r < N → nodeOf l r = some k → mN.lookup k = some (S.rs r)) ∧
@@ -1119,7 +1119,7 @@ invariant until the client node claims it, `lin_claim`). -/
 theorem alloc (γc γm γl : GName) :
     ghostVar (A := List (GoString × GoString)) γl (1 : Qp).half [] ⊢
       |={⊤}=> ∃ γ : Names, inv γ γc γm γl ∗ clientsStart γ ∗
-        ([∗list] k ∈ List.range 7, replicaStart γ k) ∗ [∗list] n ∈ allPNodes, predTok γ n := by
+        ([∗list] k ∈ List.range 30, replicaStart γ k) ∗ [∗list] n ∈ allPNodes, predTok γ n := by
   iintro Hl
   imod ghost_map_alloc_empty (GF := netDistGF) (K := CmdId) (V := Cmd) with ⟨%gC, HC⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := Nat × Nat × Nat) (V := CmdId) with ⟨%gL, HL⟩
@@ -1138,10 +1138,11 @@ theorem alloc (γc γm γl : GName) :
   icases (monoList_halves gH ([] : List Ev)).1 $$ HH with ⟨HH1, HH2⟩
   imod ghostMap_alloc_list (fun c : Nat => W32 (((c : Nat) + 1 : Nat) : Int)) (0 : Nat)
     (List.range SwCounts.nc) clientIds_nodup with ⟨%gQ, %mQ, HQ, %HmQ, HQs, Hcl⟩
-  imod ghostMap_alloc_list (fun k : Nat => k) RState.init (List.range 7) (by decide)
+  imod ghostMap_alloc_list (fun k : Nat => k) RState.init (List.range 30)
+    (by rw [List.map_id']; exact List.nodup_range)
     with ⟨%gN, %mN, HN, %HmN, HNs, Hrs⟩
   imod ghostMap_alloc_full (fun k : Nat => ((k, none) : Nat × Option (Nat × CmdId))) (W64 0)
-    (List.range 7) (by decide) with ⟨%gNu, %mNu, HNu, %HmNu, HNus⟩
+    (List.range 30) (List.nodup_range.map _ (fun a b h e => h (by simpa using e))) with ⟨%gNu, %mNu, HNu, %HmNu, HNus⟩
   imod ghostMap_alloc_list (fun n : PNode => n) () allPNodes allPNodes_nodup
     with ⟨%gPr, %mPr, HPrA, %HmPr, HPrs, HPr⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := PNode) (V := Unit) with ⟨%gRg, HRg⟩
@@ -1278,12 +1279,12 @@ which is linearizable (`lin_now`). -/
 theorem proto_invoke (S : PState) (mN : GMap Nat RState) (mD : GMap CmdId (List w8)) (sh : SHist)
     (x : CmdId) (c : Cmd) (hx : S.cmds x = none) (hnew : ∀ c' S', (Ev.inv x c', S') ∉ sh)
     (hpg : c.isPut = true ∨ c.isGet = true) :
-    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 7 then some RState.init else none) ∧
+    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 30 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr sh S) ∧ ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
         ⌜S.PInv N fr ∧ (∀ r k, r < N → nodeOf l r = some k → mN.lookup k = some (S.rs r)) ∧
           S.syncRows N ∧ HistOk N fr sh S ∧ decOk N S mD⌝ : IProp netDistGF) ⊢
-    (⌜(S.register x c).empty ∧ (∀ k, mN.lookup k = if k < 7 then some RState.init else none) ∧
+    (⌜(S.register x c).empty ∧ (∀ k, mN.lookup k = if k < 30 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr (sh ++ [(Ev.inv x c, S)]) (S.register x c)) ∧
         ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗

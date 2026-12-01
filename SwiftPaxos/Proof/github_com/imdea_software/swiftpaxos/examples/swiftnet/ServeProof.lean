@@ -225,7 +225,7 @@ theorem runMaster.wp_proof (γ : SwiftNames netDistGF)
   have hrl : v.Replicas'.len = W64 (nReplicas : Int) := by
     have h1 : SwCfg.cfgD.replicas.length = (sint.Z v.Replicas'.len).toNat := Hlens.1
     have h2 : 0 ≤ sint.Z v.Replicas'.len := Hlens.2.1
-    have h3 : SwCfg.cfgD.replicas.length ≤ 7 := hnr.2
+    have h3 : SwCfg.cfgD.replicas.length ≤ 30 := hnr.2
     show v.Replicas'.len = W64 (SwCfg.cfgD.replicas.length : Int)
     rw [h1]; word
   iunfold serverRes at Hres
@@ -334,7 +334,7 @@ theorem runReplica.wp_proof (D : SwNetDeps (hG := hG)) (γ : SwiftNames netDistG
   have hlr : SwCfg.cfgD.replicas.length = (sint.Z v.Replicas'.len).toNat := Hlens.1
   have hlr0 : 0 ≤ sint.Z v.Replicas'.len := Hlens.2.1
   have hrl : v.Replicas'.len = W64 (nReplicas : Int) := by
-    have h3 : SwCfg.cfgD.replicas.length ≤ 7 := hnr.2
+    have h3 : SwCfg.cfgD.replicas.length ≤ 30 := hnr.2
     show v.Replicas'.len = W64 (SwCfg.cfgD.replicas.length : Int)
     rw [hlr]; word
   obtain ⟨s, hs, hra, hconf, hrpc⟩ := replica_get hi
@@ -627,7 +627,7 @@ theorem examples.swiftnet.Replica.wp_proof
   have hlr : SwCfg.cfgD.replicas.length = (sint.Z v.Replicas'.len).toNat := Hlens.1
   have hlr0 : 0 ≤ sint.Z v.Replicas'.len := Hlens.2.1
   have hrl : v.Replicas'.len = W64 (nReplicas : Int) := by
-    have h3 : SwCfg.cfgD.replicas.length ≤ 7 := hnr.2
+    have h3 : SwCfg.cfgD.replicas.length ≤ 30 := hnr.2
     show v.Replicas'.len = W64 (SwCfg.cfgD.replicas.length : Int)
     rw [hlr]; word
   wp_auto

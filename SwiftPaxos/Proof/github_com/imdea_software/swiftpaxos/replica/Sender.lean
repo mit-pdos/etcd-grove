@@ -125,9 +125,8 @@ theorem replica.sendToAll.wp_proof
   · iexists _; iframe; ipureintro; simp
   have h7 := Hlens.2.2.2
   have hN : sint.Z (W32 (sint.Z (W64 (N : Int)))) = N := by
-    match N, h7 with
-    | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl | 4, _ => rfl | 5, _ => rfl
-    | 6, _ => rfl | 7, _ => rfl
+    have h64 : sint.Z (W64 (N : Int)) = N := by word
+    rw [h64]; word
   wp_for HL
   try wp_auto
   rw [hN]
@@ -216,9 +215,8 @@ theorem replica.sendToAllExcept.wp_proof
   · iexists _; iframe; ipureintro; simp
   have h7 := Hlens.2.2.2
   have hN : sint.Z (W32 (sint.Z (W64 (N : Int)))) = N := by
-    match N, h7 with
-    | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl | 4, _ => rfl | 5, _ => rfl
-    | 6, _ => rfl | 7, _ => rfl
+    have h64 : sint.Z (W64 (N : Int)) = N := by word
+    rw [h64]; word
   wp_for HL
   try wp_auto
   rw [hN]
@@ -255,9 +253,8 @@ theorem replica.sendToQuorum.wp_proof
   · iexists _; iframe; ipureintro; simp
   have h7 := Hlens.2.2.2
   have hN : sint.Z (W32 (sint.Z (W64 (N : Int)))) = N := by
-    match N, h7 with
-    | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl | 4, _ => rfl | 5, _ => rfl
-    | 6, _ => rfl | 7, _ => rfl
+    have h64 : sint.Z (W64 (N : Int)) = N := by word
+    rw [h64]; word
   wp_for HL
   try wp_auto
   rw [hN]
@@ -297,9 +294,8 @@ theorem replica.sendExcept.wp_proof
   · iexists _; iframe; ipureintro; simp
   have h7 := Hlens.2.2.2
   have hN : sint.Z (W32 (sint.Z (W64 (N : Int)))) = N := by
-    match N, h7 with
-    | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl | 4, _ => rfl | 5, _ => rfl
-    | 6, _ => rfl | 7, _ => rfl
+    have h64 : sint.Z (W64 (N : Int)) = N := by word
+    rw [h64]; word
   wp_for HL
   try wp_auto
   rw [hN]

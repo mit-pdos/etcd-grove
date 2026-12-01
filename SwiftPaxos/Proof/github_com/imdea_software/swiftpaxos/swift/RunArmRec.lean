@@ -42,7 +42,7 @@ theorem swift.runLoopCtx_rcvr (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : 
   iframe Hr Hfm
 
 /-- D56 N1-c: an own ballot (`swift.ownBallot`) at the replica's `N` and `Id`. -/
-theorem swift.ownBallot_val (rp rr : Loc) (N : Nat) (me b : w32) (hN : N ≤ 7) :
+theorem swift.ownBallot_val (rp rr : Loc) (N : Nat) (me b : w32) (hN : N ≤ 30) :
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.fld rr go!"N" ↦□ (W64 N) ∗
       replica.fld rr go!"Id" ↦□ me ∗ swift.ownBallot rp b ⊢
       ⌜0 ≤ sint.Z b ∧ sint.Z b % (N : Int) = sint.Z me⌝ := by
@@ -59,14 +59,14 @@ theorem swift.ownBallot_val (rp rr : Loc) (N : Nat) (me b : w32) (hN : N ≤ 7) 
   subst e3
   have hNN : N = N2 := by
     have h1 := congrArg (fun w : w64 => w.toNat) e2
-    have : N2 ≤ 7 := Hb.2.1
+    have : N2 ≤ 30 := Hb.2.1
     rw [show (W64 (N : Int)).toNat = N by word, show (W64 (N2 : Int)).toNat = N2 by word] at h1
     exact h1
   subst hNN
   ipureintro; exact ⟨Hb.2.2.1, Hb.2.2.2⟩
 
 /-- An own ballot from the replica's `N` and `Id`. -/
-theorem swift.ownBallot_intro (rp rr : Loc) (N : Nat) (me b : w32) (hN : 1 ≤ N ∧ N ≤ 7)
+theorem swift.ownBallot_intro (rp rr : Loc) (N : Nat) (me b : w32) (hN : 1 ≤ N ∧ N ≤ 30)
     (hb : 0 ≤ sint.Z b ∧ sint.Z b % (N : Int) = sint.Z me) :
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.fld rr go!"N" ↦□ (W64 N) ∗
       replica.fld rr go!"Id" ↦□ me ⊢ swift.ownBallot rp b := by
@@ -128,8 +128,8 @@ theorem swift.runArm_recBal (wp_Max : replica.MaxBallot.spec (hG := hG))
   · iapply typedPointsto_agree_wand _ _ _ _ _ $$ HN FN'
   have hNN : x.N = N' := by
     have h1 := congrArg (fun w : w64 => w.toNat) HNN
-    have : N' ≤ 7 := Hn'.2.1
-    have : x.N ≤ 7 := Hids.2.2.2.2.1
+    have : N' ≤ 30 := Hn'.2.1
+    have : x.N ≤ 30 := Hids.2.2.2.2.1
     rw [show (W64 (N' : Int)).toNat = N' by word, show (W64 (x.N : Int)).toNat = x.N by word] at h1
     exact h1
   subst hNN
@@ -144,7 +144,7 @@ theorem swift.runArm_recBal (wp_Max : replica.MaxBallot.spec (hG := hG))
     isplitr [Hpd]
     · iunfold swift.runSt; iframe
     · iframe Hpd; ipureintro; exact Hn
-  have hN1 : 1 ≤ x.N ∧ x.N ≤ 7 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
+  have hN1 : 1 ≤ x.N ∧ x.N ≤ 30 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
   have hme : 0 ≤ sint.Z me ∧ sint.Z me < x.N := ⟨Hlen.2.1, Hlen.2.2.1⟩
   -- D56 N1-c: the channel's value is `-1` or an own ballot
   ihave %Hnb : ⌜sint.Z nb = -1 ∨ (0 ≤ sint.Z nb ∧ sint.Z nb % (x.N : Int) = sint.Z me)⌝ $$ []

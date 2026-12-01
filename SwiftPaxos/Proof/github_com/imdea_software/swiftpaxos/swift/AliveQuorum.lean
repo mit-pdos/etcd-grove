@@ -61,7 +61,7 @@ theorem swift.Replica.aliveQuorumBallot.wp_proof
   wp_auto
   ihave HL : (∃ (bv : w32) (tr : w64) (qa : Bool),
       "b" ∷ b_ptr ↦ bv ∗ "tries" ∷ tries_ptr ↦ tr ∗ "qa" ∷ quorumIsAlive_ptr ↦ qa ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z bv ∧ 0 ≤ sint.Z tr ∧ sint.Z tr ≤ 36 ∧
+      "%Hi" ∷ ⌜0 ≤ sint.Z bv ∧ 0 ≤ sint.Z tr ∧ sint.Z tr ≤ 2 ^ 30 + 1 ∧
         sint.Z bv % (N : Int) = sint.Z me⌝ : IProp netDistGF)
     $$ [b tries quorumIsAlive]
   · iexists b, _, _
@@ -82,9 +82,9 @@ theorem swift.Replica.aliveQuorumBallot.wp_proof
       -- `r.M` (`lockInv`: `N` entries), `NextBallotOfOk` (`b ≥ 0` kept), `break`/`return`.
       -- The invariant carries every loop resource and `HΦ` (the body is persistent and may return).
       have htr1 : sint.Z (tr + W64 1) = sint.Z tr + 1 := by
-        have : sint.Z tr ≤ 36 := Hi.2.2.1
+        have : sint.Z tr ≤ 2 ^ 30 + 1 := Hi.2.2.1
         word
-      have htr : sint.Z tr ≤ 35 := by
+      have htr : sint.Z tr ≤ 2 ^ 30 := by
         have h1 := go.intoVal_inj Hif
         have h2 := of_decide_eq_true h1
         have h3 := (numAQ_pos N (sint.Z me).toNat ⟨hN1, hN7⟩ (by omega)).2

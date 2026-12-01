@@ -221,8 +221,8 @@ theorem replica.QuorumSet.AQ.wp_proof (wp_Leader : replica.Leader.spec) :
   wp_auto
   wp_apply (wp_map_len (K := w32) (V := Loc) (t := replica.QuorumsOfLeader.ty)) $$ [$Hmi] as -
   rw [lqs_size mi _ Hdomi.1 Hdomi.2]
-  obtain ⟨hpos, h35⟩ := numAQ_pos N (bn % N) HN hl
-  unfold numAQ at hpos h35
+  obtain ⟨hpos, hmax⟩ := numAQ_pos N (bn % N) HN hl
+  unfold numAQ at hpos hmax
   have hL64 : sint.Z (W64 ((lqs N (bn % N)).length : Int)) = (lqs N (bn % N)).length :=
     sint_W64 _ (by omega) (by omega)
   rw [hL64]

@@ -131,8 +131,8 @@ theorem replica.QuorumSystem.SameHigherOk.wp_proof (wp_Leader : replica.Leader.s
     icases Hacc with ⟨%m', %p, #Hm', %Hp, %Hdom', #Hl, -⟩
     iunfold lqsOwn at Hl
     icases Hl with ⟨%mi, #Hmi, %Hdomi, -⟩
-    obtain ⟨hpos, h35⟩ := numAQ_pos N ln HN hlN
-    unfold numAQ at hpos h35
+    obtain ⟨hpos, hmax⟩ := numAQ_pos N ln HN hlN
+    unfold numAQ at hpos hmax
     have hL64 : sint.Z (W64 ((lqs N ln).length : Int)) = (lqs N ln).length :=
       sint_W64 _ (by omega) (by omega)
     wp_apply (wp_map_lookup1 (K := w32) (V := Loc)) $$ [$Hm'] as -
@@ -156,7 +156,7 @@ theorem replica.QuorumSystem.SameHigherOk.wp_proof (wp_Leader : replica.Leader.s
         rename_i hlo _
         refine ⟨(replica.sameHigher_range _ _ N HN.2 hlo Hif rfl).1,
           (replica.sameHigher_range _ _ N HN.2 hlo Hif rfl).2, ?_⟩
-        exact replica.sameHigher_leader sameAs higherThan _ N _ rfl ⟨hpos, h35⟩ HN hlo Hif
+        exact replica.sameHigher_leader sameAs higherThan _ N _ rfl ⟨hpos, hmax⟩ HN hlo Hif
 
 /-- `MaxBallot`, linked. -/
 theorem replica.wp_MaxBallot : replica.MaxBallot.spec (hG := hG) :=

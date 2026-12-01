@@ -108,8 +108,8 @@ theorem swift.runInv_alloc (hhooks : swift.HooksFact)
   · iapply typedPointsto_agree_wand _ _ _ _ _ $$ HN FN'
   have hNN : N = N' := by
     have h1 := congrArg (fun w : w64 => w.toNat) HNN
-    have : N' ≤ 7 := Hn'.2.1
-    have : N ≤ 7 := Hids.2.2.2.2
+    have : N' ≤ 30 := Hn'.2.1
+    have : N ≤ 30 := Hids.2.2.2.2
     rw [show (W64 (N' : Int)).toNat = N' by word, show (W64 (N : Int)).toNat = N by word] at h1
     exact h1
   subst hNN

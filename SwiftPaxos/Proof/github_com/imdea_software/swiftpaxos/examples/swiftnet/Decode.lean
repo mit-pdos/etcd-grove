@@ -42,7 +42,7 @@ theorem encodeC_change (c : Conf) (cs : List Change) (i : Nat) (ch : Change)
   | _ :: _ :: _ :: _, _, _ => simp at hl
 
 theorem Change.valid_lt {c : Conf} {ch : Change} (hc : c.valid) (h : ch.valid c) :
-    ch.node < 7 ∧ ch.after < 8 := by
+    ch.node < 30 ∧ ch.after < 8 := by
   obtain ⟨⟨-, h1⟩, -, -, -⟩ := hc
   obtain ⟨h2, -, h3⟩ := h
   omega

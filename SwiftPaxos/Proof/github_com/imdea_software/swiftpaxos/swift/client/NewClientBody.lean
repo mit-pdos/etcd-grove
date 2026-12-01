@@ -52,7 +52,7 @@ theorem NewClient.wp_proofI (facts : ClientPkgFacts)
   haveI := cmdId_intoValInj (sem := sem)
   ihave ⟨%cf, #Hcf, %Hcfn⟩ := sp.cfg_confIs _ _ _ $$ Hcfg
   ihave %Hvalid := confIs_valid _ _ $$ Hcf
-  have hN : 1 ≤ N ∧ N ≤ 7 := by rw [← Hcfn.1]; exact Hvalid.1
+  have hN : 1 ≤ N ∧ N ≤ 30 := by rw [← Hcfn.1]; exact Hvalid.1
   have hN62 : N < 2 ^ 62 := by omega
   wp_auto
   wp_apply (wp_map_make1 (K := swift.CommandId) (V := GoMap)) as %mreps Hmreps

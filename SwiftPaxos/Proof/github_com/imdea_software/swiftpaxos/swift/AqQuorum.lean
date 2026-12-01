@@ -52,7 +52,7 @@ theorem swift.rid_w32n (x : Nat) (hx : x < 2 ^ 31) : sp.rid (replica.quorum.w32n
     exact Int.bmod_eq_of_le (by omega) (by omega)
   rw [h]; simp
 
-theorem swift.aq_quorumIs (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 7) (q : Loc) :
+theorem swift.aq_quorumIs (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (q : Loc) :
     replica.quorum.qOwn q DFrac.discard (replica.quorum.aqOf N b) ⊢
       replica.mset.quorumIs (interface.mkOk replica.Quorum.ty #q) (replica.quorum.aqOf N b).length
         (fun k => k ∈ (replica.quorum.aqOf N b).map replica.quorum.w32n) ∗
@@ -87,7 +87,7 @@ theorem swift.aq_leader (N b : Nat) (hN : 1 ≤ N) (i : w32) (h0 : 0 ≤ sint.Z 
   rw [← swift.w32n_rid i h0, replica.quorum.aqOf_eq_AQ]
   exact List.mem_map_of_mem (hl ▸ (sp.AQ_majority N b (by omega)).2)
 
-theorem swift.aq_fqOk (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 7) (q : Loc) :
+theorem swift.aq_fqOk (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (q : Loc) :
     replica.quorum.qOwn q DFrac.discard (replica.quorum.aqOf N b) ⊢
       swift.fqOk (interface.mkOk replica.Quorum.ty #q) N b := by
   iintro #H

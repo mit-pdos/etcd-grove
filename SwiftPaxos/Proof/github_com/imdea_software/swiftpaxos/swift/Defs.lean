@@ -92,7 +92,7 @@ abbrev swift.deliveredR : GoString → GoInterface → IProp netDistGF := fun _ 
 def swift.ownBallot (r : Loc) (b : w32) : IProp netDistGF :=
   iprop(∃ (rr : Loc) (N : Nat) (me : w32), swift.fld r go!"Replica" ↦□ rr ∗
     replica.fld rr go!"N" ↦□ (W64 N) ∗ replica.fld rr go!"Id" ↦□ me ∗
-    ⌜1 ≤ N ∧ N ≤ 7 ∧ 0 ≤ sint.Z b ∧ sint.Z b % (N : Int) = sint.Z me⌝)
+    ⌜1 ≤ N ∧ N ≤ 30 ∧ 0 ≤ sint.Z b ∧ sint.Z b % (N : Int) = sint.Z me⌝)
 
 /-- **The `recover` channel's values** (D56 N1-c): `-1` (`BallotAt(1)` without a quorum file,
 the kit's configuration) or one of this replica's own ballots. -/
@@ -115,7 +115,7 @@ def swift.rcvrRes [SwCfg] (r : Loc) (γc γm : GName) : IProp netDistGF :=
       (qs : Loc) (rc : Loc) (γrc : ChanNames) (γdl : GName),
     swift.fld r go!"Replica" ↦□ rr ∗ replica.fld rr go!"N" ↦□ (W64 N) ∗
     replica.fld rr go!"Id" ↦□ me ∗ sp.cfg γc γm N fr l ∗
-    ⌜1 ≤ N ∧ N ≤ 7 ∧ 0 ≤ sint.Z me ∧ sint.Z me < N⌝ ∗
+    ⌜1 ≤ N ∧ N ≤ 30 ∧ 0 ≤ sint.Z me ∧ sint.Z me < N⌝ ∗
     swift.fld r go!"delivered" ↦□ dm ∗ github_com.orcaman.concurrent_map.isCMapV dm γdl swift.deliveredR ∗
     swift.anyInv r ∗
     swift.fld r go!"qs" ↦□ qs ∗ replica.quorum.isQS qs N ∗

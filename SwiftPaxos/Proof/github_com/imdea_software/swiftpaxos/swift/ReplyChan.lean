@@ -135,7 +135,7 @@ theorem swift.NewReplyChan.wp_proof (wp_cc : swift.clientChecksum.specR (hG := h
       iunfold replica.isReplica at R2
       icases R2 with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl, %pws,
         %cwm, -, -, #HN, #HId, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %HNp, -⟩
-      have hN : 1 ≤ N ∧ N ≤ 7 := by
+      have hN : 1 ≤ N ∧ N ≤ 30 := by
         obtain ⟨_, h1, h2, h3⟩ := HNp; refine ⟨?_, h3⟩; have := Int.lt_of_le_of_lt h1 h2; omega
       ihave #C2 := Hcs
       iStructNamedPrefix C2 "C"
@@ -339,7 +339,7 @@ theorem swift.replyChan.reply.wp_proofE : swift.replyChan.reply.specE (hG := hG)
   icases R2 with ⟨%lg, %cfgp, %tbl, %pc, %fr', %nid, %ents, %γpc, %pwsl, %alsl, %latsl, %pws,
     %cwm, -, -, #HN, #HId, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %HNp, -⟩
   icombine HN HN' gives %HNeq
-  have hN : 1 ≤ N ∧ N ≤ 7 := by
+  have hN : 1 ≤ N ∧ N ≤ 30 := by
     obtain ⟨_, h1, h2, h3⟩ := HNp; refine ⟨?_, h3⟩; have := Int.lt_of_le_of_lt h1 h2; omega
   have hNN : N' = N := by
     have h7 := Hcodes.2

@@ -236,7 +236,7 @@ def replica.isReplica (r : Loc) (γ : sp.Names) (γc γm γw : GName) (N : Nat) 
     replica.fld r go!"PeerWriters" ↦□ pwsl ∗ pwsl ↦*□ pws ∗
     replica.fld r go!"Alive" ↦□ alsl ∗ replica.fld r go!"Latencies" ↦□ latsl ∗
     replica.fld r go!"ClientWriters" ↦□ cwm ∗
-    ⌜pws.length = N ∧ 0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 7⌝ ∗
+    ⌜pws.length = N ∧ 0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 30⌝ ∗
     sync.isMutex (replica.fld r go!"M") (replica.lockInv γ γc γm γw me N pws alsl latsl cwm))
 
 set_option synthInstance.maxSize 4096 in

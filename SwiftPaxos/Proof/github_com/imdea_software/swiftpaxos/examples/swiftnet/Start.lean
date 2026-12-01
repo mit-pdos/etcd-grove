@@ -143,7 +143,7 @@ theorem addrUnset_lisUnset (a : GoString) (h : addrOk a = true) :
 
 /-- **The ghost start** (see the file header), over the deployment: client `c`'s share for each of
 its `nClients` clients, server `i`'s for the master (`i = 0`) and each of its `nReplicas` replicas
-(`sp.alloc`'s replica slots from `nReplicas` to 6 are dropped). -/
+(`sp.alloc`'s replica slots from `nReplicas` to 29 are dropped). -/
 theorem sw_start [RA : RpcHttpAddr netDistGF] :
     ⊢ regCtx (Gg := G) -∗ ([∗list] a ∈ swStartAddrs, addrUnset a) -∗
       ([∗list] la ∈ swLas, lisUnset la) ={⊤}=∗
@@ -153,8 +153,8 @@ theorem sw_start [RA : RpcHttpAddr netDistGF] :
         ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
         ([∗list] i ∈ List.range (nReplicas + 1), serverShare γ i) := by
   have hnr := nReplicas_bounds
-  have h7 : List.range 7 =
-      List.range nReplicas ++ (List.range (7 - nReplicas)).map (nReplicas + ·) := by
+  have h7 : List.range 30 =
+      List.range nReplicas ++ (List.range (30 - nReplicas)).map (nReplicas + ·) := by
     rw [← List.range_add]; congr 1; omega
   rw [show nClients = SwCounts.nc from rfl]
   iintro #Hreg Hs Hl

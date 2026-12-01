@@ -190,7 +190,7 @@ theorem length_clientConfAddrs : clientConfAddrs.length = nClients := by
 theorem length_clientStartAddrs : clientStartAddrs.length = nClients := by
   simp [clientStartAddrs, nClients]
 
-theorem nReplicas_bounds : 1 ≤ nReplicas ∧ nReplicas ≤ 7 := ⟨SwCfg.cfgWF.nr_pos, SwCfg.cfgWF.nr_le⟩
+theorem nReplicas_bounds : 1 ≤ nReplicas ∧ nReplicas ≤ 30 := ⟨SwCfg.cfgWF.nr_pos, SwCfg.cfgWF.nr_le⟩
 
 theorem nClients_bounds : 1 ≤ nClients ∧ nClients ≤ 8 := ⟨SwCfg.cfgWF.nc_pos, SwCfg.cfgWF.nc_le⟩
 

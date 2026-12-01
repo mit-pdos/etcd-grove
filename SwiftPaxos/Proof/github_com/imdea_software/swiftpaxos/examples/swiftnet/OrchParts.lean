@@ -90,7 +90,7 @@ theorem plan.wp_proof : plan.spec := fun c hc => by
   wp_start
   wp_auto
   wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 2) (by decide) as %x1 %Hx1
-  have hcn : 1 ≤ c.n ∧ c.n ≤ 7 := hc.1
+  have hcn : 1 ≤ c.n ∧ c.n ≤ 30 := hc.1
   have hnc := nClients_bounds
   ihave Hnil := ownSlice_nil (V := examples.swiftnet.change) (GF := netDistGF) (DFrac.own 1)
   ihave Hcap := ownSliceCap_nil (V := examples.swiftnet.change) (GF := netDistGF)

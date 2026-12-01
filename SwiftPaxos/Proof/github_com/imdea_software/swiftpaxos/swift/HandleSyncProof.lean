@@ -1161,7 +1161,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
     %pws', %cwm', -, -, -, #HId4, -⟩
   ihave %Hmeq := typedPointsto_agree_wand _ _ _ _ _ $$ HId HId4
   subst Hmeq
-  have hN := (⟨Hcf3.2.2.2.1, Hcf3.2.2.2.2.1⟩ : 1 ≤ N ∧ N ≤ 7)
+  have hN := (⟨Hcf3.2.2.2.1, Hcf3.2.2.2.2.1⟩ : 1 ≤ N ∧ N ≤ 30)
   wp_auto
   wp_apply (swift.Replica.wp_leader wp_Leader rp rr bl _ N hN) $$ [$Hbal $Hrr $HN] as Hbal
   try wp_auto

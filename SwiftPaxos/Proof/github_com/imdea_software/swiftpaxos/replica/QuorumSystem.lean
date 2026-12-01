@@ -135,8 +135,8 @@ theorem replica.QuorumSystem.SameHigher.wp_proof (wp_Leader : replica.Leader.spe
   iunfold lqsOwn at Hl
   icases Hl with ⟨%mi, #Hmi, %Hdomi, -⟩
   have hN64 : sint.Z (W64 (N : Int)) = N := sint_W64 _ (by omega) (by omega)
-  obtain ⟨hpos, h35⟩ := numAQ_pos N (bn % N) HN hl
-  unfold numAQ at hpos h35
+  obtain ⟨hpos, hmax⟩ := numAQ_pos N (bn % N) HN hl
+  unfold numAQ at hpos hmax
   have hL64 : sint.Z (W64 ((lqs N (bn % N)).length : Int)) = (lqs N (bn % N)).length :=
     sint_W64 _ (by omega) (by omega)
   have hL32 : sint.Z (W32 ((lqs N (bn % N)).length : Int)) = (lqs N (bn % N)).length :=

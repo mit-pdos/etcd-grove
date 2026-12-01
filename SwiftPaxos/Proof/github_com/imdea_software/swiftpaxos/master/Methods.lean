@@ -73,7 +73,7 @@ theorem master.Master.GetReplicaList.wp_proof
   icases Hl with ⟨#HnlF, #HalF, #HplF, #Hnl, #Hal, #Hpl, #Hmem⟩
   ihave %Hnllen := ownSlice_len _ _ _ $$ Hnl
   ihave %Halen := ownSlice_len _ _ _ $$ Halives
-  have hN : N ≤ 7 := HN.2
+  have hN : N ≤ 30 := HN.2
   have hlen : nl.len = W64 N := by word
   wp_auto
   rw [decide_eq_true hlen]

@@ -51,7 +51,7 @@ def swift.runCtx (γ : sp.Names) (γc γm γl γw γv : GName) (rp : Loc) (N r k
     IProp netDistGF :=
   iprop(∃ (rr : Loc) (me : w32) (fr : Bool) (l : List GoString) (dm : GoSlice),
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.isReplica rr γ γc γm γw N me ∗
-    ⌜sp.rid me = r ∧ 0 ≤ sint.Z me ∧ r < N ∧ 1 ≤ N ∧ N ≤ 7 ∧ nodeOf l r = some k⌝ ∗
+    ⌜sp.rid me = r ∧ 0 ≤ sint.Z me ∧ r < N ∧ 1 ≤ N ∧ N ≤ 30 ∧ nodeOf l r = some k⌝ ∗
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗
     inv swift.nodeN (swift.nodeInv γ γv k) ∗
     swift.fld rp go!"delivered" ↦□ dm ∗

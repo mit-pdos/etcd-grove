@@ -47,7 +47,7 @@ theorem swift.epRunL_rc (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.
 /-- **The creator's obligation for the reply channel object** (round 45, D54/D55 (1)): at a
 record `c`, `RCh … rcp bw` from the epoch's `replyChanH … bw rcp` with its filled cell
 (`descDS`/`epRunL`), the sending context of `ackCtx` (inside `proposeCtxB`) and `descCtx`'s
-replica (`Replica ↦□ rr`, `isReplica`'s `N` field and `N ≤ 7`). -/
+replica (`Replica ↦□ rr`, `isReplica`'s `N` field and `N ≤ 30`). -/
 theorem swift.RCh_of (c : swift.DC) (γl : swift.CellNames) (bw : w32) (rcp : Loc) :
     c.ctx ∗ swift.proposeCtxB c ∗ swift.replyChanH c.γ c.γc c.γm c.rp γl bw rcp ∗
       swift.cellFilled γl ⊢ swift.RCh c.γ c.γc c.γm c.rp rcp bw := by

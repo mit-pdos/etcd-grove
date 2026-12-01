@@ -46,6 +46,19 @@ theorem swift.wp_replicaPrintln (wp_Println : dlog.Logger.Println.spec (GF := ne
   wp_apply wp_Println $$ [$Hq]
   wp_end
 
+/-- `N/2 + 1` in int64 (the quorum size `New` passes) for `N ≤ 30`. -/
+theorem swift.half_succ (L : Nat) (hL : L ≤ 30) :
+    BitVec.sdiv (W64 (L : Int)) (W64 2) + W64 1 = W64 ((L : Int) / 2 + 1) := by
+  apply BitVec.eq_of_toInt_eq
+  have hl64 : (W64 (L : Int)).toInt = L := by word
+  have hd : (BitVec.sdiv (W64 (L : Int)) (W64 2)).toInt = (L : Int) / 2 := by
+    rw [BitVec.toInt_sdiv, hl64, show (W64 2 : w64).toInt = 2 from rfl,
+      Int.tdiv_eq_ediv_of_nonneg (by omega)]
+    exact Int.bmod_eq_of_le (by omega) (by omega)
+  rw [BitVec.toInt_add, hd, show (W64 1 : w64).toInt = 1 from rfl,
+    Int.bmod_eq_of_le (by omega) (by omega)]
+  exact (replica.quorum.sint_W64 _ (by omega) (by omega)).symm
+
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 20000 in
 theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
@@ -81,14 +94,14 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   ihave ⟨%cf, #Hcf, %Hcfn⟩ := sp.cfg_confIs _ _ _ $$ Hcfg
   ihave %Hvalid := confIs_valid _ _ $$ Hcf
   obtain ⟨hka, hla, hip⟩ := Hpure
-  have hN : 1 ≤ N ∧ N ≤ 7 := by rw [← Hcfn.1]; exact Hvalid.1
+  have hN : 1 ≤ N ∧ N ≤ 30 := by rw [← Hcfn.1]; exact Hvalid.1
   subst HlN
   have hrid1 : uint.nat rid < l.length := by
     rcases Nat.lt_or_ge (uint.nat rid) l.length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hla; cases hla
-  have hrid : 0 ≤ sint.Z rid ∧ sint.Z rid < l.length ∧ l.length ≤ 7 := by
-    have hl5 : l.length ≤ 7 := by omega
+  have hrid : 0 ≤ sint.Z rid ∧ sint.Z rid < l.length ∧ l.length ≤ 30 := by
+    have hl5 : l.length ≤ 30 := by omega
     refine ⟨?_, ?_, by omega⟩ <;> word
   wp_apply wp_RNew al rid f addrs l false true false cfgp lg γ $$ [$Haddrs $Hlat] as %rr Hrr
   · ipureintro; exact hrid
@@ -166,9 +179,7 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   rw [hq0]
   wp_auto
   have hdiv : BitVec.sdiv (W64 (l.length : Int)) (W64 2) + W64 1 = W64 ((l.length : Int) / 2 + 1) := by
-    have hl : l.length = 1 ∨ l.length = 2 ∨ l.length = 3 ∨ l.length = 4 ∨ l.length = 5 ∨
-        l.length = 6 ∨ l.length = 7 := by omega
-    rcases hl with h | h | h | h | h | h | h <;> rw [h] <;> decide
+    exact swift.half_succ l.length (by omega)
   rw [hdiv]
   wp_apply wp_qs rr DFrac.discard l.length go!"Quorum file is not provided" $$ [$Hnqf $RN] as %qs ⟨-, #Hqs⟩
   · ipureintro; omega
@@ -188,7 +199,7 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   ihave Htbl : rpc.tblOwn rv.RPC' (W8 9) ∅ $$ [HRPC]
   · iunfold rpc.tblOwn; iunfold rpc.isTable at HRPC; iexact HRPC
   wp_apply wp_initCs $$ [$Fcs $Htbl] as ⟨%csv, %M, Fcs, Htbl, Hchans, %Hcs⟩
-  have hNr : 1 ≤ l.length ∧ l.length ≤ 7 := by omega
+  have hNr : 1 ≤ l.length ∧ l.length ≤ 30 := by omega
   wp_apply (swift.Replica.wp_leader wp_Leader «$r0_ptr» rr _ _ l.length hNr) $$ [$Fballot $FReplica $RN] as Fballot
   ipersist RLogger
   ihave #Hlg' := Hlg
