@@ -5212,6 +5212,87 @@ the `tie` hook), K3/K4 (the role law), K10/K11 (the election's close), K12-K14 (
 independently). **Not built**: XV, K2, K9 (`XferH` stays open as `AntOpenAt.xfer`), 12.8.c. Until XV, `roleSI` holds `xf`'s
 other half (not a quarter).
 
+#### 12.8.f (helper hz, 2026-12-01): XV placed (a mirror of the view's `xfer`/`tnIn`), two rows of 12.8.c do not hold (G1, G2), amended before building
+
+**XV's placement (decision).** Of hx's two options, the mirror: `xvH γ i (v.xfer, v.tnIn)` (`AntNames.xm`, a
+`ghostVar (Bool × Bool)`), ½ in the report state `antRV` beside the flight pin `vfH` (the same precedent: he's/hi's
+`vfH ac.γ i v.flight`, kept by the generic steps through `hfl`), ½ in `roleSI`'s `pvPart` beside `xf`. The generic report
+steps (`antV_reportL`, `antV_report`, `antV_reportKeep(L)`, `antV_reportLF`, `antV_writeV`, apply, boot) gain one argument
+`hxt : ∀ v, (f v).xfer = v.xfer ∧ (f v).tnIn = v.tnIn` (default `by intro v; exact ⟨rfl, rfl⟩`, as `hfl`/`hap`) and keep the
+mirror; the sites whose `f` moves either field (the role reports `roleV`, the leader reports, the TimeoutNow receive and
+reply, the adopt and the election's term writes) get the mirror lent (a `…X` variant of the step, the mirror in and out of
+the acceptance), and update both halves with `roleSI` open. The other option (an `xfer`-preservation premise threaded
+through every report into `nodeInv`) puts the obligation at the collector's take, where neither `xf` nor the clearing
+report's reason is visible: rejected. Size: the mirror's threading ~0.3k (14 sites building `antRV`), the sites moving it
+~0.3k.
+
+**The relations in `roleSI`** (over `x` = `xf`, `(xm, tm)` the mirror, `a` the answered TimeoutNow `tnA` (12.8.c, slot-tied,
+below), `tr` "its receive reported", a bit of `roleSI`'s, `r`, `m`, `pk`):
+- **XQ** (new, part of XR): `x = true → r = candidate` (with XR: a sync reading, or an observer reporting, a role other
+  than `Candidate` has `x = false`, so every report clearing `xfer` but the election's has `x = false`).
+- **XV**: `x = true → xm = true ∨ tm = true ∨ (a ≠ none ∧ tr = false)`.
+- **TI**: `tm = true → tr = true`; `tr = true → a ≠ none`.
+
+| # | step | mirror / relation | outcome |
+|---|---|---|---|
+| M-1 | a generic report (`f` keeps `xfer`, `tnIn`: `hxt` by `rfl`) | mirror kept by the step | A |
+| M-2 | K1: `respLaw(.tn)` | `a := some false`, `x := true` (XV by the third disjunct; XQ: `r = candidate`, row T-1, needs G2) | A (with G2) |
+| M-3 | the TimeoutNow's receive (`ant_tnRep`'s first report: `tnIn := true`) | `tr := true`, `tm := true` (`a = some true`: the slot, 12.8.c) | A: XV by `tm`, TI |
+| M-4 | a candidate role report (`roleV _ candidate`: `xfer := xfer ‖ tnIn`, `tnIn := false`) | `xm := xm ‖ tm`, `tm := false` | A: XV (`xm ∨ tm` kept), TI |
+| M-5 (K2) | the reply's report (`xfer := xfer ‖ tnIn`, `tnIn := false`) | as M-4 | A (no `TnRoleH` strengthening needed: XV carries `xm ∨ tm` from M-3) |
+| M-6 | the TimeoutNow flight's end (`ant_endRep` at the `.tn` entry) | `a := none`, `tr := false`: XV from `xm ∨ tm` (since `tr = true`), `tm = false` (M-5) so `xm` | A |
+| M-7 | a follower/leader report (sync or observer), an adopt | `xm := false`: `x = false` by XQ (`r` becomes `follower`/`leader`; the adopt's deposit is at `pin = Follower`, `r = roleName pin`) | A |
+| M-8 (K9) | the transfer's election (`XferH`: the window lends `tnSt i true`) | `a = none`: the writer's deposit receipt (`armR`, lent to the acceptance) and `SlotOk.frz` (an open answered entry excludes every deposit) give `taOf E o = none`; TI: `tm = false`; XV: `xm = true`, the mirror gives `v.xfer = true`; then K10 `x := false`, `xm := false` | A |
+| M-9 | K3 (`roleLaw`, `x := false`) | XV, XQ vacuous | A |
+
+**12.8.c amended: the answered TimeoutNow `tnA` is tied to the slot, not deposited.** `a := tnA i : Option Bool`, ½ in
+`slotX` at `taOf E o` (the open entry: a `.tn` at `.ans` → `some false`, at `.sent` → `some true`, else `none`), ½ in
+`roleSI`. Every slot step but three keeps `taOf` (a lemma per step kind, as `openMsg_insert_same`); the three are K1
+(`respLaw`, `roleSI` through `tieX`), the send (`respLaw`'s wand, same), and the `.tn` flight's end (`ant_tnRep`, `roleSI`
+from the law context). T-3 reads `a = some true` at the reply from `cellH (some γi)`, `antDone (.tn c0) γi` and the slot.
+
+**G1 (row T-4/T-9 does not hold as written).** T-4 needs every window opened while `a = some false` to read `Candidate`.
+The design reads it from the parked role ¼ (X2), which `respLaw` holds as `ghostVar rc.dur.role ¼ st` of *its* `rc`, while
+the sync's peek holds the cell's ¼ of `tc.rc.dur.role` and the role invariant `tieX` gives is of some `rc'`: `respLaw` is a
+pure premise proved for every `rc` with the deployment's hooks, and nothing it is lent names `rc.dur.role` against the
+per-server tie (only `rc.dur.pw` is tied, `tieF`): the two quarters cannot be compared (two `RCtx` may share `dur.pw` and
+differ in `dur.role`). The other reading, the mirror `m` (γd-named, rc-free), holds only if `roleLaw` is refuted while
+`a = some false` (T-9 "L"): it is not, the client holds nothing `roleLaw` lends (`role`, `ready` go back to the `state`
+cell at the law's end; raft's `tnSt` half is returned at once by X3). **Fix G1 (raft hook class, kits trivial): raft's
+TimeoutNow token is returned at the send, not at the answer** — `respLaw`'s post keeps `▷ role i stCandidate ∗ ▷ ready i`
+(the cell's) and moves `tnSt i true` into the send wand (`tnRet hk i m`: `tnSt i true` at `.tn`, `True` else); raft's
+`timeoutNow` needs the token only after `Respond` (`mainOwnAt`'s slot, after `respSent_pw`). The client keeps raft's half
+in `roleSI` while `a = some false` (`TnR`: `a = some false → xfStA γ i true` held), so `roleLaw` at a non-candidate store
+lends a third half of `xf`: **T-9 becomes R**; `roleLaw` at `Candidate` keeps `m = Candidate`; so `a = some false → m =
+Candidate`, and a peek then reads `m` (T-4 **A**). ~0.1k raft (`core/Defs.lean` `respLaw`, `respLaw_trivial`,
+`core/CrashLaws.lean` `respFire_tn_pw`, `respSent_pw`, `Raft__timeoutNow`), client `ant_respLaw`.
+
+**G2 (row T-1, with T-13, does not hold as written).** T-1 needs `r = candidate` at the answer (TnR, and XQ for M-2).
+`REq` holds only at `pk = none`; inside the first sync window ever (`sy = 0` at its peek) the role reported may be the
+initial `follower` while the mirror is `Candidate` (raft became a candidate before the tracer attached: no observer then,
+the change at `k = 0`, `ready` back at once), and `respLaw` cannot refute an answer in that window: T-13's "no `rxSet` before
+a sync" is true of the Go (`deliver` awaits `Attach`, `deliverOne` syncs before the set), but no ghost carries it — the
+deliverer's sync is `syncLaw`'s, at `Q := True`. **Fix G2 (tracer proofs, client)**: (i) `RInv` gains `2 ≤ sy → REq r m p`
+(every transition keeps it: `rinv_law` at `k = 1`, `rinv_back` at `k ≠ 1`, the observer's report, the sync's report as
+`rinv_setSync`), and a sync window's close sets `sy := max sy 2`; (ii) the receive path's sync is the client's: `rxLaws`
+holds `∃ Q, □ syncStep tc Q ∗ tnRxLawQ tc wa Q` (Q persistent), `deliverOne` syncs with it and passes `Q` to the TimeoutNow's
+set step; the client's `Q := monoNatLbOwn (synN γd) 2`, carried by the TimeoutNow's `chan` hook (`antChan` at `.tn`) to
+`respLaw`, where `REq` gives `r = roleName m = candidate`. ~0.2-0.3k (tracer `RxDefs`, `deliverOne`; client
+`ant_syncGenE`'s close, `ant_rxLaws`, `antChan`).
+
+| # | row (12.8.c) | amended |
+|---|---|---|
+| T-1 | `REq` at the answer | with G2: `sy ≥ 2` from the `chan` hook; **A** |
+| T-4 | a peek while `a = some false` reads `Candidate` | with G1: through the mirror (`a = some false → m = Candidate`); **A** |
+| T-6' | the flush at an `ans` TimeoutNow entry | `P' := ⌜st = Candidate⌝` from T-4 (the window read `m`) or T-1 (opened before); **A** |
+| T-7 | a sync's report of `st ≠ Candidate` | `TnFl i st := ⌜st = Candidate⌝ ∨ flTok γ i`: the flush at `a = none` (or after reporting a sent answer) sets `roleSI`'s bit `fl := true` and gives its half; `fl = true → a = none ∨ pk reads Candidate` (an answer in the window needs T-1's read); the report reclaims it; **A** |
+| T-8 | an observer's report of `st ≠ Candidate` | `a = some false` refuted (`m = Candidate` vs the observer's `m = st`); `a = some true`: the observer's flush (after the store) reports and ends the flight, and no answer follows while the observation is pending (X3's `ready`): `P' := ⌜a = none⌝` kept by `p ≠ none`; **A** |
+| T-9 | `roleLaw` at a non-candidate store while `a = some false` | **R** with G1 (was L) |
+
+**Sizes (whole)**: G1 0.1k, G2 0.25k, `tnA` + slot tie 0.3k, `roleSI` relations (TnR, XQ, XV, TI, `fl`) through its ~20
+lemmas 0.4k, `TnFl` and the observer's flush 0.3k, the mirror 0.6k, `ant_tnRep`/end 0.2k, `XferH` 0.1k: ~2.2-2.5k, over
+one helper's budget. Built by hz: see §8 "Helper hz".
+
 ### 12.7 (helper hv, 2026-12-01): races S and S2 fixed in the tracer's Go; tests, the 60-run batch, Antithesis's `wrap.go`
 
 Approved by coordinator-E (#68 comment 7304636748): the two tracer-only fixes below, the statement's text unchanged.
