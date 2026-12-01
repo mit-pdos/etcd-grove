@@ -486,3 +486,32 @@ No bug found in go-craq or the driver by this phase (the deployment test passes 
 reaches `issues/` or `nonissues/`). One observation, not a bug of the verified deployment: go-craq's
 coordinator accepts `AddNode` and `RemoveNode` of any address from any caller (no authentication);
 the deployment's closed world makes only its nodes and clients call them.
+
+## 8. Phase 2
+
+### Step A: the part move (done 2026-12-01, helper h27 of i76)
+
+Branch `craq-plain-a/2026-12-01`. `lake build Craq` on the VM: 3237 jobs, no error.
+
+- **Moved**: `Dsverify/{Code,GeneratedProof,Proof,Spec}/github_com/despreston/` to `Craq/` (modules
+  `Craq.*`; the protocol proof's folder keeps its name). No shared piece needed a common home: craq
+  imported nothing of `Dsverify/` but its registrations module (`PkgInitDsv`, now the part's own,
+  generated) and the old statement's (gone).
+- **Plumbing**: `etc/goose.py`'s project `craq` (was `dsv-craq`; packages without the twelve
+  `cmd/*`), translation regenerated (26 files: `examples/craqnet` and the commands' gone);
+  `etc/dsv/craq.py` deleted; gen-init's `PLAIN_PARTS` entry `craq` (`craq_special`: the
+  `errors.New` facts, unchanged), so `Craq/Proof/.../craqnet/PkgTable.lean` and
+  `Craq/Proof/runtime/PkgInitDsv.lean`; `etc/gen-driver-boottable.py`'s `craq` (`BootTable.lean`:
+  `BootG`, was kitgen's `KitG`); lakefile `lean_lib Craq` (a default target);
+  `etc/tcb-collections/craq.txt` (was `dsv-craq.txt`, same axiom lines); the `RpcHttpServe` line of
+  `etc/iris-premise-baseline.txt` gone; `etc/dsv/README.md`; CLAUDE.md's Layout bullet. Kitgen's
+  export leaves `Craq/` out (it reads `PLAIN_PARTS`); `kitgen --check` passes (7 kits), `gen-init
+  --check`, `gen-driver-boottable --check`, `tier-check --check` pass.
+- **Deleted**: the kit's statement (`craq_remote_robust`, `Spec/.../craqnet/TopLevelRobustness.lean`)
+  and its proof, `TopLevelDefs`, `TopLevelWitness`, `Addrs`, `Mains`, `BootCmdsLinked`, the twelve
+  commands' generated files and translations; `KitDefs`' `wp_ServerAddrs`/`wp_ClientAddrs`/`wp_ConfAddrs`.
+- **Set aside** (`old/craq-driver/`, its README says why): `KitSpecs`, `ConfProof`, `ClientProof`,
+  `ServerProof`, `BootLinked`, `Link`. The protocol proof (`Craq/`), `KitDefs`, `KitProof` (`Gen`,
+  `Codec`), `Kit`, `Model*`, `Conf` build unchanged.
+- `etc/tcb-baseline.txt` keeps craq's three log axioms (no root reaches them until the top level is
+  back: `tcb-report --check` differs on this branch meanwhile).

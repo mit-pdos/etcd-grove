@@ -1,0 +1,23 @@
+# craq (notes/craq-plain-plan.md): a key-value store replicated by go-craq's chain replication over
+# net/rpc over HTTP over the net extension, with the driver examples/dsverify/craq/examples/craqnet, in
+# the part Craq/ (etc/goose.py's project craq). Its theorem `craq_robust`
+# (Craq/Spec/.../examples/craqnet/TopLevelRobustness.lean) rests on craq's three axioms of Go's `log`
+# (Craq/LogAx.lean: `log.Default`, `*Logger`'s `Printf`/`Println` over the opaque `StdLogger`; review
+# notes/axiom-review/dsv-fix6/log-logger-5.md) and Net's interim axioms of net/http's initializer
+# (`net.http.wp_initialize'`, `net.http.wp_init_first`). Until 2026-12-01 the kit's collection
+# dsv-craq.txt (notes/dsv-craq.md), with the same axioms.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/craq.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/craq.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/craq.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline.
+roots ^Craq/Proof/github_com/despreston/
+axiom Perennial.github_com.despreston.go_craq.LogDefault.wp_proof
+axiom Perennial.github_com.despreston.go_craq.LoggerPrintf.wp_proof
+axiom Perennial.github_com.despreston.go_craq.LoggerPrintln.wp_proof
+axiom Perennial.net.http.wp_init_first
+axiom Perennial.net.http.wp_initialize'
+opaque Perennial.github_com.despreston.go_craq.StdLogger
+opaque Perennial.net.http.godebugHttpmuxgo121

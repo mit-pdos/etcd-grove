@@ -13,7 +13,8 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
-`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md). A new example adds an entry.
+`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), craq's `craqnet` (the part `Craq/`,
+notes/craq-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,6 +65,7 @@ def net_driver(d, libs):
 
 
 VR='github_com.tangledbytes.go_vsr'
+CRAQ='github_com.despreston.go_craq'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -75,6 +77,14 @@ DRIVERS={
                owned_doc="the path of encoding/json's first run, `vsrnet`, go-vsr's `replica` and"
                " `network`, encoding/json, whose first initializations the boot proves: `BootLinked.lean`",
                g_off_le=True),
+  'craq': Driver(root='Craq', pkg=f'{CRAQ}.examples.craqnet', dir=f'{CRAQ.replace(".", "/")}/examples/craqnet',
+                 table='PkgTable.lean', owned=[f'{CRAQ}.transport.netrpc', 'net.rpc', 'net.http'],
+                 name='craqnet', title='craq',
+                 source="`craqnet`'s `PkgTable.lean`: every machine runs `craqnet`'s initialization, then"
+                 " its entry point",
+                 owned_doc="`craqnet` and `transport/netrpc`, whose first initializations the boot proves"
+                 " (`BootLinked.lean`), and net/rpc's and net/http's, Net's first runs",
+                 g_off_le=True),
 }
 
 
