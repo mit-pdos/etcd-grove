@@ -282,7 +282,8 @@ theorem server.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo K.D.srvA K.D.ns) _ (K.γs n)
     (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _⟩
+    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _,
+      github_com.hashicorp.raft.raftAnn_trivial_back _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)

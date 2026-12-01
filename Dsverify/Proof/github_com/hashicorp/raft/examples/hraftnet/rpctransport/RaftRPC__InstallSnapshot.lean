@@ -68,7 +68,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
   wp_apply wp_deliver t γ snapP wa i W C (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.InstallSnapshotRequest.ty) #p)
       (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty) #rd) false
       (fun γi => github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.InstallSnapshotResponse.ty
-        (github_com.hashicorp.raft.isRespQ γ (wa i) snd T s0 st γi))
+        (github_com.hashicorp.raft.isRespQ γ (wa i) snd T s0 st γi) ((wa i).back (.is snd T s0 st) γi))
       $$ [$Ht Hp HR HsP Hwr] as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, Hq⟩
   · iintro %ch %γc Hbag
     isplit
@@ -113,7 +113,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
         ipureintro; exact ⟨Hwt, Hvlen⟩
     · iintro %Hf; exact absurd Hf (by simp)
   unfold github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.isRespQ
-  icases Hq with (%Hne | ⟨%q, ⟨%He, %Hr⟩, %rp, Hq, Hrp, HA⟩)
+  icases Hq with (⟨%Hne, -⟩ | ⟨%q, ⟨%He, %Hr⟩, %rp, Hq, Hrp, HA⟩)
   · rcases err with ei | _
     · wp_auto
       simp only [installFailed]

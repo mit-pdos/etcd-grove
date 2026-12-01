@@ -30,7 +30,8 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.spec : Prop 
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ peers ↦${dq} M ∗
         ([∗map] a ↦ na ∈ M, net.rpc.rpcAddr (Gg := hG.goose_globalGS) W na ∗ svcAt γ snapP wa W a na) ∗
         ⌜receiptBound GF ≤ 2 ^ 64⌝ ∗ net.rpc.codecSet C ∗ ⌜CodecLaws C⌝ ∗
-        ⌜∀ m γc, ⊢ github_com.hashicorp.raft.ChanAnn.ch (wa lc) m γc⌝ }}
+        ⌜∀ m γc, ⊢ github_com.hashicorp.raft.ChanAnn.ch (wa lc) m γc⌝ ∗
+        ⌜∀ m γc, ⊢ github_com.hashicorp.raft.ChanAnn.back (wa lc) m γc⌝ }}
       (App (App (App (Val (@! New)) (Val #lc)) (Val #peers)) (Val #d))
     {{ (t : Loc), RET #t; peers ↦${dq} M ∗ isTrans t γ snapP wa lc W C }}
 

@@ -107,6 +107,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   ext := iprop(True)
   rcInit := fun i => iprop(antRcInit γr γo γd N.γ.tie i ∗ monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0)
   wa_ch := antWa_ch N.γ
+  wa_back := antWa_back N.γ
   chan := fun _ _ _ => iprop(True)
   tie := fun i g => dghostVar (N.γ.tie i) DFrac.discard (some g)
 
