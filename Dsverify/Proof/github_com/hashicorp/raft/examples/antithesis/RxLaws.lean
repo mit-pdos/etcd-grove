@@ -371,12 +371,14 @@ theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
 /-- (helper he) **A TimeoutNow's delivery** (`tnRxLaw`): (#68 H2b, helper hy: §12.8.b) no report (the receive is
 reported with the reply, `ant_tnRep`); the set step and the reply's obligation (`tnRepH`), given the wire's fact. -/
 theorem ant_tnRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
-    (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tnRepH ac tc (antWa ac.γ ac.γg) ⊢
+    (H : RxHyp ac γa γr k i tc) (Q : IProp GF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tnRepH ac tc (antWa ac.γ ac.γg) ∗ □ syncStep tc Q ⊢
       tnRxLaw tc (antWa ac.γ ac.γg) := by
-  iintro #⟨Hinv, -, -, Hrep⟩
+  iintro #⟨Hinv, -, -, Hrep, Hsq⟩
   unfold tnRxLaw
-  iintro !> %rq %c0 %γc %γo Hfr #Hrq Hwq
+  iexists Q
+  isplitr; · iexact Hsq
+  iintro !> %rq %c0 %γc %γo - Hfr #Hrq Hwq
   rw [H.hi] at *
   simp only [antWa, antWaReq]
   icases Hwq with ⟨#Htf, %hcl⟩
@@ -529,10 +531,11 @@ theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
 
 /-- (helper he) **The receive path's laws** (`rxLaws`) from the reply reports (`antRepLaws`). -/
 theorem ant_rxLaws (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
-    (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ antRepLaws ac tc (antWa ac.γ ac.γg) ∗ TnRoleH ac γr i ⊢
+    (H : RxHyp ac γa γr k i tc) (Q : IProp GF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ antRepLaws ac tc (antWa ac.γ ac.γg) ∗ TnRoleH ac γr i ∗
+      □ syncStep tc Q ⊢
       rxLaws tc (antWa ac.γ ac.γg) := by
-  iintro #⟨Hinv, Hg, Hrd, Hrep, Htr⟩
+  iintro #⟨Hinv, Hg, Hrd, Hrep, Htr, Hsq⟩
   unfold antRepLaws
   icases Hrep with ⟨#Hae, #Hrv, #Hpv⟩
   ihave #Htn := ant_tnRep ac γa γr k i tc H $$ [Hinv Hg Hrd Htr]
@@ -544,7 +547,7 @@ theorem ant_rxLaws (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID
   · iapply ant_rvRxLaw ac γa γr k i tc H; iframe Hinv Hrv
   isplitr
   · iapply ant_pvRxLaw ac γa γr k i tc H; iframe Hinv Hpv
-  iapply ant_tnRxLaw ac γa γr k i tc H; iframe Hinv Hg Hrd Htn
+  iapply ant_tnRxLaw ac γa γr k i tc H Q; iframe Hinv Hg Hrd Htn Hsq
 
 end laws
 

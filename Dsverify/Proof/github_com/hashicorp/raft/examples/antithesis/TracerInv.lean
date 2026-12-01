@@ -573,7 +573,7 @@ candidate, and awaits an observer only once synced; a sync in its window has syn
 window, `REq`; a sync in its window, `PWin`. -/
 def RInv (r : Str) (m : w32) (p : PendObs) (sy : Nat) (pk : Option (w32 × Bool)) : Prop :=
   (∀ st0 st k, p = some (st0, st, k) → m = st ∧ (st = stLeader → st0 = stCandidate) ∧ (sy = 0 → k ≠ 1)) ∧
-  (pk ≠ none → 1 ≤ sy) ∧ (1 ≤ sy → pk = none → REq r m p) ∧ (∀ st f, pk = some (st, f) → PWin st f m p)
+  (pk ≠ none → 1 ≤ sy) ∧ (1 ≤ sy → (pk = none ∨ 2 ≤ sy) → REq r m p) ∧ (∀ st f, pk = some (st, f) → PWin st f m p)
 
 /-- (helper af) **The leader report's freshness**: a change to `Leader` awaiting its observer, the role reported
 `leader` and no unfrozen sync in its window: the last leader report was made at a term at least the change's. -/
@@ -928,7 +928,8 @@ theorem rinv_peek (r : Str) (st : w32) (p : PendObs) (sy : Nat) (hR : RInv r st 
     RInv r st p (max sy 1) (some (st, pendK1 st p)) ∧
       (st = stLeader → r ≠ leader → pendK1 st p = true ∧ r = candidate) := by
   obtain ⟨h1, -, h3, -⟩ := hR
-  refine ⟨⟨fun st0 st' k hp => ?_, fun _ => by omega, fun _ h => (nomatch h), fun s f hpk => ?_⟩, ?_⟩
+  refine ⟨⟨fun st0 st' k hp => ?_, fun _ => by omega,
+    fun _ h => h.elim (fun h => (nomatch h)) (fun h2 => h3 (by omega) (Or.inr (by omega))), fun s f hpk => ?_⟩, ?_⟩
   · obtain ⟨a, b, -⟩ := h1 st0 st' k hp
     exact ⟨a, b, fun h => by omega⟩
   · simp only [Option.some.injEq, Prod.mk.injEq] at hpk
@@ -943,7 +944,7 @@ theorem rinv_peek (r : Str) (st : w32) (p : PendObs) (sy : Nat) (hR : RInv r st 
       simp [pendK1] at hf0
   · intro hst hr
     subst hst
-    obtain ⟨hn, hs⟩ := h3 (hL rfl) rfl
+    obtain ⟨hn, hs⟩ := h3 (hL rfl) (Or.inl rfl)
     rcases p with _ | ⟨x, s', k⟩
     · exact absurd ((hn rfl).trans roleNameV_stLeader) hr
     · obtain ⟨hm, hc, -⟩ := h1 x s' k rfl
@@ -1043,7 +1044,7 @@ theorem rinv_obsLead (r : Str) (m : w32) (p : PendObs) (sy : Nat) (st0 : w32) (k
     r = candidate := by
   obtain ⟨h1, -, h3, -⟩ := hR
   obtain ⟨-, hc, -⟩ := h1 st0 stLeader k hp
-  rcases (h3 hsy rfl).2 st0 stLeader k hp with h | ⟨-, h⟩
+  rcases (h3 hsy (Or.inl rfl)).2 st0 stLeader k hp with h | ⟨-, h⟩
   · exact absurd (h.trans roleNameV_stLeader) hr
   · rw [hc rfl, roleNameV_stCandidate] at h; exact h
 
@@ -1094,7 +1095,7 @@ theorem ldfresh_law {r : Str} {st0 st : w32} {sy : Nat} {pk : Option (w32 × Boo
   obtain ⟨e, -⟩ := Prod.mk.inj h2
   obtain ⟨-, -, h3, h4⟩ := hR
   rcases pk with _ | ⟨st', f, q⟩
-  · have := (h3 (hsy e) rfl).1 rfl
+  · have := (h3 (hsy e) (Or.inl rfl)).1 rfl
     rw [hlc e] at this
     exact absurd (this.symm.trans hr) roleNameV_stCandidate_ne
   · rcases f
@@ -1432,6 +1433,57 @@ theorem roleSI_close (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo :
     ipureintro; exact ⟨hM.1, hR', fun _ _ h => (nomatch h), hF⟩
   imodintro
   iframe
+
+/-- (#68 H2b, helper hz: notes §12.8.f G2) **A sync window has closed** (persistent): the synced flag at `2` or more, from
+which the role reported agrees with the mirror whenever nothing is pending (`RInv`'s third clause, windows included). -/
+def synW2 (γd : RoleD) : IProp GF := monoNatLbOwn (synN γd) 2
+
+instance synW2_persistent γd : Persistent (synW2 (GF := GF) γd) := by unfold synW2; infer_instance
+instance synW2_timeless γd : Timeless (synW2 (GF := GF) γd) := by unfold synW2; infer_instance
+
+/-- (helper hz: G2) **A closed sync window marks the flag `2`** (no sync in its window: `roleMu`'s half of the sync
+record at `pk = none`, the flag set): `REq` holds then, so every later state keeps it. -/
+theorem roleSI_syn2 (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF) (i : SID)
+    (opn : Bool) (pin : w32) (lt : Nat) :
+    inv roleRN (roleSI γ γg γr γo γd rc i) ∗ ghostVar γo (1 : Qp).half ((opn, pin, none, lt) : SyncRec) ∗ synW γd ⊢
+    |={⊤}=> ghostVar γo (1 : Qp).half ((opn, pin, none, lt) : SyncRec) ∗ synW2 γd := by
+  iintro ⟨#Hsi, Hx, #Hsw⟩
+  imod inv_acc_timeless (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn', %pin', %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, #Hc1,
+    Hpv, %hM⟩
+  icombine Ho Hx gives %hx
+  obtain ⟨-, hx⟩ := hx
+  simp only [Prod.mk.injEq] at hx
+  obtain ⟨h1, h2, h3, h4⟩ := hx
+  subst opn' pin' lt0
+  subst h3
+  unfold synW
+  ihave %hv := monoNatLbOwn_valid _ _ _ _ $$ Hsa Hsw
+  have hsy : 1 ≤ sy := hv.2
+  imod (mono_nat_own_update (γ := synN γd) (max sy 2) (by omega)) $$ Hsa with ⟨Hsa, #Hlb⟩
+  obtain ⟨hd, hR, hq, hF⟩ := hM
+  have hR' : RInv r m p (max sy 2) (pkB none) := by
+    obtain ⟨a1, a2, a3, a4⟩ := hR
+    refine ⟨fun x y k e => ?_, fun _ => by omega, fun _ _ => a3 hsy (Or.inl rfl), a4⟩
+    obtain ⟨b1, b2, -⟩ := a1 x y k e
+    exact ⟨b1, b2, fun h => by omega⟩
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hpv] with -
+  · unfold roleSI
+    iexists r, opn, pin, none, lt, kc, M, m, p, pt, max sy 2
+    iframe Hr Ho HM Hw Hmi Hp Hsa Hpv
+    isplitl [Hsr]
+    · icases Hsr with (%h0 | Hsr)
+      · exfalso; omega
+      · iright; iexact Hsr
+    isplitr
+    · iexact Hc1
+    ipureintro
+    exact ⟨fun j s e => by obtain ⟨b1, b2, b3, b4, -⟩ := hd j s e; exact ⟨b1, b2, b3, b4, by omega⟩, hR', hq, hF⟩
+  imodintro
+  iframe Hx
+  unfold synW2
+  iapply monoNatLbOwn_le 2 (by omega) $$ Hlb
 
 /-- The report state's half and `roleMu`'s quarter of the role reported agree. -/
 theorem roleGQ_agree (γr : SID → GName) (i : SID) (a b : Str) :

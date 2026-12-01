@@ -180,10 +180,12 @@ def pvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
     rxSet tc (.pv c0 T li lt e) γc ∗ pvReplyObl tc wa rq c0 T li lt e γc γo)
 
 /-- A TimeoutNow's delivery (not reported: (#68 H2b, helper hy: §12.8.b, race S2 (b2)) its receive is reported with
-its reply, `tnReplyObl`). -/
+its reply, `tnReplyObl`). (#68 H2b, helper hz: notes §12.8.f G2) With the role sync `deliverOne` makes before the set
+(`deliver` awaits `Attach`, so the sync reads and reports), at the caller's `Q`, which the set step is given: what the
+caller learns of a completed sync. -/
 def tnRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop(□ ∀ (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID) (γc γo : SpscNames),
-    tc.flightR null -∗ tnReq rq c0 -∗ (wa tc.i).req (.tn c0) ={⊤}=∗
+  iprop(∃ Q : IProp GF, □ syncStep tc Q ∗ □ ∀ (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID) (γc γo : SpscNames),
+    Q -∗ tc.flightR null -∗ tnReq rq c0 -∗ (wa tc.i).req (.tn c0) ={⊤}=∗
     rxSet tc (.tn c0) γc ∗ tnReplyObl tc wa c0 γc γo)
 
 /-- **The receive path's laws** (the caller's steps). -/

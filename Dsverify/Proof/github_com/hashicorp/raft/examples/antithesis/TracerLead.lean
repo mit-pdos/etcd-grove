@@ -978,6 +978,30 @@ theorem ant_syncLaw [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
       itrivial)
   iframe Hinv Hg Hrd Hsi Hcr Hdi
 
+/-- (#68 H2b, helper hz: notes §12.8.f G2) **The receive path's sync** (`deliverOne`'s, before a TimeoutNow's set):
+`ant_syncGen` whose finish marks the closed window (`roleSI_syn2`), giving `synW2`. -/
+theorem ant_syncLaw2 [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions] (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
+    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
+    (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
+    (hrR : tc.roleR = antRoleR ac.γ ac.γg γr γo i) (hel : ElAt tc.rc i ac.γ ac.γg γd) (hi : tc.i = i)
+    (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI ac.γ ac.γg γr γo γd tc.rc i) ∗
+      inv antCrN (srvCrashTok tc.rc) ∗ srvDurInvRaw ac.γg tc.rc i ⊢
+      □ syncStep tc (synW2 γd) := by
+  iintro #⟨Hinv, Hg, Hrd, Hsi, Hcr, Hdi⟩
+  imodintro
+  iapply ant_syncGen ac hs hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hel hi hresp hsz iprop(True) (synW2 γd)
+    (fun _ => iprop(True)) (fun st => by iintro ⟨-, Hc⟩; iframe Hc)
+    (fun st opn pin lt role _ _ => by
+      iintro ⟨#Hsi', #Hsw, -, Hq, Hx⟩
+      imod roleSI_syn2 ac.γ ac.γg γr γo γd tc.rc i opn pin lt $$ [Hsi' Hx Hsw] with ⟨Hx, #H2⟩
+      · iframe Hsi' Hx Hsw
+      imodintro
+      iframe Hq H2
+      iexists _, _; iexact Hx)
+  iframe Hinv Hg Hrd Hsi Hcr Hdi
+
 /-- **A writer's sync** (`beforeWrite`'s `syncArgPre`, helper rp): the window's quarter of raft's role at `st0`
 (and the rest `W`); after the sync, deposited (`depTok`), the role reported `st0`'s (`ant_syncGen`, the role read
 the window's by the lent half, then `roleSI_deposit`); for `NewRaft`'s own writes (`pre`), maybe no sync at all. -/

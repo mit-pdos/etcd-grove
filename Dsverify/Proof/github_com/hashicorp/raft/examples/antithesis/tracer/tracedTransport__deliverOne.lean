@@ -383,18 +383,17 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ihave %Hfn := typedPointsto_not_null _ _ _ $$ Hf
       ipersist Hf
       try wp_auto
-      ihave Hstep := syncLaw_open tc $$ Hsync
-      wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
+      -- (#68 H2b, helper hz: §12.8.f G2) the sync with the TimeoutNow law's `Q`, which its set step takes
+      iunfold tnRxLaw at Htn
+      icases Htn with ⟨%Qs, #HsQ, #Htn⟩
+      wp_apply wp_syncRole t tc γa true Qs $$ [$Htr] as HQ
       · isplitr
-        · iapply attDone_false
-        iapply syncArg_false
-        isplit
-        · itrivial
-        · iexact Hstep
+        · iintro -; iexact Hatt
+        iapply syncArg_true
+        iexact HsQ
       try wp_auto
       -- (#68 H2b, helper hy: §12.8.b, race S2 (b2)) not reported here: with its reply
-      iunfold tnRxLaw at Htn
-      imod Htn $$ %rq %c0 %γs %γc Hidle Hrq Hwreq with ⟨Hset, HK⟩
+      imod Htn $$ %rq %c0 %γs %γc HQ Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
       wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩

@@ -535,8 +535,15 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
       (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ N.γg) $$ []
   · unfold antRepLaws; iframe Haer Hrvr Hpvr
   ihave #Htr := O.rxTn $$ Hctx
-  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR $$ [Hai HI Hrd Hrr Htr]
-  · iframe Hai HI Hrd Hrr Htr
+  -- (#68 H2b, helper hz: §12.8.f G2) the receive path's sync, marking a closed window
+  ihave #Hsy2 := ant_syncLaw2 _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
+    (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hel rfl hresp hsz
+    $$ [Hai HI Hrd Hsi Hcr Hdi]
+  · rw [tcOf_rc]
+    iframe Hai HI Hrd Hsi Hcr Hdi
+  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR _ $$ [Hai HI Hrd Hrr Htr Hsy2]
+  · iframe Hai HI Hrd Hrr Htr Hsy2
   ihave #HapF := ant_appFol (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rfl k _ hik rc hdone $$ [Hai HI]
   · iframe Hai HI
   ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz
