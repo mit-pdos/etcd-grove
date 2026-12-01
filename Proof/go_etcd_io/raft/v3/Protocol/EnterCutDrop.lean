@@ -1413,6 +1413,110 @@ theorem raft_crash_cutQLagB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : Raf
     iapply raft_crash_cutQLag E γ id S S0 x q g n S' W E0 T1 V1 c snap es k HE HS' Hcut
       $$ Hc Htok Hdur Hlive Hpend Hhd Hbase Hwit
 
+/-- (2026-12-01, #66 T3, helper tv) The lag cut at the batch's term and vote is the term-first cut
+(`RaftState.cutLag` and `RaftState.cutAtTV` share the cut log). -/
+theorem RaftState.cutLag_withTV (S0 : RaftState) (snap : Option SnapshotM) (es : List EntryM)
+    (k : Nat) (T1 V1 : w64) :
+    ({ S0.cutLag snap es k with term := T1, vote := V1 } : RaftState) = S0.cutAtTV T1 V1 snap es k := by
+  unfold RaftState.cutLag RaftState.lagOf RaftState.cutAtTV
+  split <;> rfl
+
+/-- (2026-12-01, #66 T3, helper tv) A term and vote past `S0`'s are past its lag cut's, when the
+lag cut's term is at most the term (the lag cut raises the term only with no vote). -/
+theorem RaftState.cutLag_durTVLe (S0 : RaftState) (snap : Option SnapshotM) (es : List EntryM)
+    (k : Nat) (T1 V1 : w64) :
+    DurTVLe S0 T1 V1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1 →
+    DurTVLe (S0.cutLag snap es k) T1 V1 := by
+  intro HTV Hle
+  refine ⟨Hle, fun h => ?_⟩
+  unfold RaftState.cutLag RaftState.lagOf at h ⊢
+  split
+  · left; rfl
+  · rename_i hn
+    simp only [hn, ↓reduceIte, RaftState.cutAt_term, RaftState.cutAt_vote] at h ⊢
+    exact HTV.2 h
+
+/-- (2026-12-01, #66 T3, helper tv) The batch's term. -/
+theorem RaftState.next_term (S0 : RaftState) (T1 V1 c : w64) (snap : Option SnapshotM)
+    (es : List EntryM) : (S0.next T1 V1 c snap es).term = T1 := by
+  unfold RaftState.next; cases snap <;> rfl
+
+theorem RaftState.next_vote (S0 : RaftState) (T1 V1 c : w64) (snap : Option SnapshotM)
+    (es : List EntryM) : (S0.next T1 V1 c snap es).vote = V1 := by
+  unfold RaftState.next; cases snap <;> rfl
+
+/-- (2026-12-01, #66 T3, helper tv) **The term-first cut through a drop witness, as a `CutYStep`**:
+the lag cut's invariants over the entered maps (`durPers_cutLagDrop`, the witness `Pw`) raised to
+the batch's term and vote (`durPers_raise`): the lag cut's term is at most the batch's, its vote none
+when raised, so the batch's term and vote are past it. -/
+theorem durPers_cutYDrop_step (γ : RaftNames) (id : w64) (S0 : RaftState) (E0 W : DurMaps) (c : w64)
+    (snap : Option SnapshotM) (es : List EntryM) (k : Nat) (T1 V1 : w64) :
+    DurTVLe S0 T1 V1 → uint.Z (S0.cutLag snap es k).term ≤ uint.Z T1 →
+    CutYStep (GF := GF) γ id S0 (virt E0 []) W c snap es T1 V1 (S0.cutAtTV T1 V1 snap es k)
+      (durPers γ id (S0.cutLag snap es k) E0) := by
+  intro HTV Hle E' Y _HlE HXY HYW HvhY HcpY HevY HclY
+  have Hge := RaftState.cutLag_term_ge S0 snap es k
+  have Hsame : T1 = S0.term → T1 = (S0.cutLag snap es k).term := by
+    intro h
+    have : uint.Z (S0.cutLag snap es k).term = uint.Z T1 := by rw [h] at Hle ⊢; omega
+    exact (uint_Z_inj.mp this).symm
+  iintro #Hpw - #Hd' Hlk #Hai #Hvl
+  ihave #Hpw' : durPers γ id (S0.cutLag snap es k) (virt E0 []) $$ []
+  · rw [virt_nil]; iexact Hpw
+  rw [← RaftState.cutLag_withTV]
+  imodintro
+  iapply durPers_raise γ id (S0.cutLag snap es k) (S0.next T1 V1 c snap es) (virt E0 []) Y W T1 V1
+    HXY (RaftState.cutLag_durTVLe S0 snap es k T1 V1 HTV Hle) (RaftState.next_term _ _ _ _ _ _)
+    (RaftState.next_vote _ _ _ _ _ _) ⟨HvhY.1, HvhY.2⟩ HcpY HevY
+    (HclY.imp (fun h => ⟨Hsame h.1, h.2⟩) (fun h => h)) $$ Hpw' Hd' [Hlk] Hai Hvl
+  icases Hlk with (%Hp | Hn)
+  · ileft; ipureintro; exact Hp.imp (fun h => ⟨Hsame h.1, h.2⟩) (fun h => h)
+  · iright; iexact Hn
+
+variable [CrashGS GF] in
+/-- (2026-12-01, #66 T3, helper tv) **A term-first cut of the queue's head at a crash, with no log
+check** (`raft_crash_cutQTV` without `CutOk`): within the batch's bounds (`DropBnds`, the hand-out's)
+and part way through its entries, at the batch's term and vote, its snapshot written or nothing of
+the batch; `raft_crash_cutQTV` when `S0` does not hold the batch's first entry (or snapshot), else
+through the drop witness the `Ready` handed out (`dropHeldW`, resolved at `S0`'s term): the lag cut
+(`durPers_cutLagDropH_step`, its term at most the batch's) raised to the batch's term and vote
+(`durPers_cutYDrop_step`). -/
+theorem raft_crash_cutQTVB (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
+    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c T : w64)
+    (snap : Option SnapshotM) (es : List EntryM) (k : Nat) (T1 V1 : w64) (snap' : Option SnapshotM) :
+    ↑(raftN γ) ⊆ E → S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 → (k = 0 ∨ k < es.length) →
+    DropBnds S0 snap es → (snap' = snap ∨ (snap' = none ∧ k = 0)) →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
+      □ (⌜DropHeld S0 snap es⌝ -∗ dropHeldW γ id S0 T snap es) ={E}=∗
+      raftCrashTok γ id x ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ genView γ id x q g := by
+  intro HE HS' HTV Hk Hb Hsn'
+  iintro #Hc Htok Hdur Hgv Hpend #Hhd Hbase #Hdw
+  rcases Hsn' with Hs | ⟨Hs, Hk0⟩
+  · subst Hs
+    by_cases hh : DropHeld S0 snap' es
+    · ihave #Hw := Hdw $$ %hh
+      have Hok : DropOk S0 snap' es k := DropOk.of_bnds (by rcases Hk with h | h <;> omega) Hb hh
+      subst HS'
+      iapply raft_crash_cutQTVG E γ id S S0 x q g n _ W E0 (S0.cutAtTV T1 V1 snap' es k)
+          (dropHeldW γ id S0 T snap' es) HE
+          (fun E' HlE π HW Hfr => by
+            iintro Hsh #Hd0 #Hd' #Hfr0 #Hj #Hai #Hw
+            imod durPers_cutLagDropH_step E' γ id S0 E0 W T T1 V1 c snap' es k HlE Hok hh
+              $$ Hsh Hd0 Hd' Hfr0 Hw with ⟨Hsh, #Hdl, %Htm⟩
+            imod durPersR_cutG E' γ id S0 E0 W π c snap' es T1 V1 (S0.cutAtTV T1 V1 snap' es k)
+                (durPers γ id (S0.cutLag snap' es k) E0) HlE HW Hfr HTV rfl
+                (durPers_cutYDrop_step γ id S0 E0 W c snap' es k T1 V1 HTV (Htm HTV.1))
+              $$ Hdl Hd0 Hd' Hj Hai with #Hdc
+            imodintro
+            iframe Hsh Hdc)
+        $$ Hc Htok Hdur Hgv Hpend Hhd Hbase Hw
+    · iapply raft_crash_cutQTV E γ id S S0 x q g n S' W E0 c snap' es k T1 V1 snap' HE HS' HTV
+        (CutOk.of_bnds Hk Hb hh) (.inl rfl) $$ Hc Htok Hdur Hgv Hpend Hhd Hbase
+  · subst Hs Hk0
+    iapply raft_crash_cutQTV E γ id S S0 x q g n S' W E0 c snap es 0 T1 V1 none HE HS' HTV
+      ⟨.inl rfl, fun h => absurd rfl h⟩ (.inr ⟨rfl, rfl⟩) $$ Hc Htok Hdur Hgv Hpend Hhd Hbase
+
 end dropLaws
 
 end EtcdGrove

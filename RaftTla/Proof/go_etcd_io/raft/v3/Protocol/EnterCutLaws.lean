@@ -228,23 +228,21 @@ in the cut state, `ownDurGhostR`): the slot read, not changed.
 the durable half at `S` (the state before the batch, `S0`, or an earlier cut state of it, whose
 `S0`-invariants the caller keeps: `durPers γ id S0 E0`) moves to `S0.cutAt snap es k`; the batch
 stays queued, and the caller gets (or keeps) `S0`'s invariants over the batch's entered maps. -/
-theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (g n : Nat)
-    (S' : RaftState) (W E0 : DurMaps) (c : w64) (snap : Option SnapshotM) (es : List EntryM)
-    (k : Nat) (T1 V1 : w64) (snap' : Option SnapshotM) (R : IProp GF)
+theorem raft_cut_coreTVG (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (g n : Nat)
+    (S' : RaftState) (W E0 : DurMaps) (Sc : RaftState) (Wt : IProp GF) [Persistent Wt] (R : IProp GF)
     (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
     (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
       ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
-        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
-    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 →
-    CutOk S0 snap' es k →
-    (snap' = snap ∨ (snap' = none ∧ k = 0)) →
+        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝)
+    (Hstep : ∀ π, W = virt E0 π → PromsFresh E0 π →
+      ⊢ durShares (GF := GF) γ id (1 : Qp).half E0 -∗ durPers γ id S0 E0 -∗ durPers γ id S' W -∗
+        durFrags γ id E0 -∗ promsJust γ id E0 π -∗ ([∗map] k ↦ _u ∈ E0.acks, ackInF γ k.1 k.2) -∗
+        Wt ={E \ ↑(slotN γ id)}=∗ durShares γ id (1 : Qp).half E0 ∗ durPersR γ id Sc E0) :
     ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗
-      (⌜S = S0⌝ ∨ durPers γ id S0 E0) ={E}=∗
-      R ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
+      (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗ Wt ={E}=∗
+      R ∗ ownDurGhostR γ id Sc ∗ pendBatchAtE γ id g n S' W E0 ∗
         durPers γ id S0 E0 := by
-  intro HS' HTV Hcut Hsn'
-  subst HS'
-  iintro HR Hdur Hpend #Hhd Hbase
+  iintro HR Hdur Hpend #Hhd Hbase #Hwt
   unfold ownDurGhost
   icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv⟩
   iunfold pendBatchAtE at Hpend
@@ -259,7 +257,7 @@ theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSta
   imod Hag γs g0 Hγs $$ HR Hg0 with ⟨HR, Hg0, %Hgg⟩
   subst Hgg
   icombine Hq Hpf gives %HMq
-  have HMq' : Mq !! (g, n) = some (SlotEnt.queued ((S0.next T1 V1 c snap es, W, E0) : RaftBatch)) := HMq
+  have HMq' : Mq !! (g, n) = some (SlotEnt.queued ((S', W, E0) : RaftBatch)) := HMq
   icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
   obtain ⟨Hok1, Hch⟩ := Hok
   obtain ⟨Hnh, Q', HQ⟩ := Hok1.queued_head HMq' Hh
@@ -277,12 +275,11 @@ theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSta
   ihave #Hbo2 := Hbo
   iunfold batchOk at Hbo2
   icases Hbo2 with ⟨%π, %Hπ, #Hj, #Hdp'⟩
-  imod durPersR_cut (E \ ↑(slotN γ id)) γ id S0 E0 W π c snap snap' es k T1 V1 HlE Hπ.1 Hπ.2 HTV
-      Hcut Hsn' $$ Hd0 Hdp' Hj Hai0 with #Hdc
+  imod Hstep π Hπ.1 Hπ.2 $$ Hsh0 Hd0 Hdp' Hfr0 Hj Hai0 Hwt with ⟨Hsh0, #Hdc⟩
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, E0, g, hd, (((S0.next T1 V1 c snap es, W, E0) : RaftBatch) :: Q'), Mq
+    iexists γs, E0, g, hd, (((S', W, E0) : RaftBatch) :: Q'), Mq
     iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
     ipureintro
     exact ⟨Hγs, Hok1, Hch⟩
@@ -295,6 +292,34 @@ theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSta
   iframe Hbo
   ipureintro; exact Hγs
 
+/-- (2026-11-30, S0) `raft_cut_coreTVG` where `CutOk` allows (`durPersR_cut`). -/
+theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (g n : Nat)
+    (S' : RaftState) (W E0 : DurMaps) (c : w64) (snap : Option SnapshotM) (es : List EntryM)
+    (k : Nat) (T1 V1 : w64) (snap' : Option SnapshotM) (R : IProp GF)
+    (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
+    (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
+      ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
+        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
+    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 →
+    CutOk S0 snap' es k →
+    (snap' = snap ∨ (snap' = none ∧ k = 0)) →
+    ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗
+      (⌜S = S0⌝ ∨ durPers γ id S0 E0) ={E}=∗
+      R ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
+        durPers γ id S0 E0 := by
+  intro HS' HTV Hcut Hsn'
+  subst HS'
+  iintro HR Hdur Hpend #Hhd Hbase
+  iapply raft_cut_coreTVG E γ id S S0 g n _ W E0 (S0.cutAtTV T1 V1 snap' es k) iprop(True) R HsE HlE
+    Hag (fun π HW Hfr => by
+      iintro Hsh #Hd0 #Hd' - #Hj #Hai -
+      imod durPersR_cut (E \ ↑(slotN γ id)) γ id S0 E0 W π c snap snap' es k T1 V1 HlE HW Hfr HTV
+        Hcut Hsn' $$ Hd0 Hd' Hj Hai with #Hdc
+      imodintro
+      iframe Hsh Hdc)
+    $$ HR Hdur Hpend Hhd Hbase []
+  itrivial
+
 variable [CrashGS GF] in
 /-- (2026-11-30, S0) **Moving the durable half to a cut state of the queue's head at a crash, at the
 batch's term and vote** (`raft_crash_cutQ` over `raft_cut_coreTV`; the cut's vote pending, which the
@@ -302,17 +327,17 @@ vacancy then enters, `raft_vacant_mint`)
 (`raft_crash_enterQ`'s counterpart): after the generation's crash, the arm's token (which keeps the
 generation live in the arm's crash invariant) moves the durable half to the cut state the storage
 kept; the batch stays queued, dead with its generation (`raft_crash` then gives the slot back). -/
-theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (x : CrashNames)
-    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c : w64) (snap : Option SnapshotM)
-    (es : List EntryM) (k : Nat) (T1 V1 : w64) (snap' : Option SnapshotM) :
-    ↑(raftN γ) ⊆ E →
-    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 →
-    CutOk S0 snap' es k →
-    (snap' = snap ∨ (snap' = none ∧ k = 0)) →
+theorem raft_crash_cutQTVG (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (x : CrashNames)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (Sc : RaftState) (Wt : IProp GF)
+    [Persistent Wt] (HE : ↑(raftN γ) ⊆ E)
+    (Hstep : ∀ E', ↑(raftLogN γ) ⊆ E' → ∀ π, W = virt E0 π → PromsFresh E0 π →
+      ⊢ durShares (GF := GF) γ id (1 : Qp).half E0 -∗ durPers γ id S0 E0 -∗ durPers γ id S' W -∗
+        durFrags γ id E0 -∗ promsJust γ id E0 π -∗ ([∗map] k ↦ _u ∈ E0.acks, ackInF γ k.1 k.2) -∗
+        Wt ={E'}=∗ durShares γ id (1 : Qp).half E0 ∗ durPersR γ id Sc E0) :
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
-      pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) ={E}=∗
-      raftCrashTok γ id x ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ genView γ id x q g := by
-  intro HE HS' HTV Hcut Hsn'
+      pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
+      Wt ={E}=∗
+      raftCrashTok γ id x ∗ ownDurGhostR γ id Sc ∗ genView γ id x q g := by
   have HC : (↑(crashN γ id x) : CoPset) ⊆ E :=
     fun p hp => HE p (crashNs_raftN γ id p (crashN_sub γ id x p hp))
   have Hdisj : ∀ {s : String}, s ≠ "crash" → ∀ p, p ∈ (↑(raftN γ .@ s) : CoPset) →
@@ -331,7 +356,7 @@ theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftS
     refine ⟨⟨raftLogN_of HE p hp, Hdisj (show "log" ≠ "crash" by decide) p hp⟩, fun h => ?_⟩
     have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
     exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
-  iintro #Hc Htok Hdur Hgv Hpend #Hhd Hb
+  iintro #Hc Htok Hdur Hgv Hpend #Hhd Hb #Hwt
   unfold raftCrashTok
   icases Htok with ⟨Htok, #Hinv, #Hslot, #Hcinv, #Hrci, %Hnz⟩
   ihave #Hinv0 := Hinv
@@ -348,7 +373,7 @@ theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftS
   icases Hgv with ⟨#Hgi, Hgv⟩
   icases ghostVar_agree _ _ _ _ _ $$ Hgv Hxg with %Hg1
   subst Hg1
-  imod raft_cut_coreTV (E \ ↑(crashN γ id x)) γ id S S0 g n S' W E0 c snap es k T1 V1 snap' (slotLive γ id 1 g)
+  imod raft_cut_coreTVG (E \ ↑(crashN γ id x)) γ id S S0 g n S' W E0 Sc Wt (slotLive γ id 1 g)
       HsE HlE
       (fun γs' g0 Hγs' => by
         unfold slotLive
@@ -359,8 +384,8 @@ theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftS
         iframe Hg0
         isplitl [Hl]
         · iexists γs'; iframe Hl; ipureintro; exact Hγs'
-        ipureintro; exact Hgg) HS' HTV Hcut Hsn'
-    $$ Hl1 Hdur Hpend Hhd Hb with ⟨Hl1, Hdur, -, -⟩
+        ipureintro; exact Hgg) (Hstep _ HlE)
+    $$ Hl1 Hdur Hpend Hhd Hb Hwt with ⟨Hl1, Hdur, -, -⟩
   imod Hclose $$ [Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq] with -
   · inext; ileft
     iunfold crashLeft
@@ -374,6 +399,31 @@ theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftS
     isplitr; · iexact Hinv
     ipureintro; exact Hnz
   iframe Hgi Hgv
+
+variable [CrashGS GF] in
+/-- (2026-11-30, S0) `raft_crash_cutQTVG` where `CutOk` allows (`durPersR_cut`). -/
+theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (x : CrashNames)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c : w64) (snap : Option SnapshotM)
+    (es : List EntryM) (k : Nat) (T1 V1 : w64) (snap' : Option SnapshotM) :
+    ↑(raftN γ) ⊆ E →
+    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 →
+    CutOk S0 snap' es k →
+    (snap' = snap ∨ (snap' = none ∧ k = 0)) →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) ={E}=∗
+      raftCrashTok γ id x ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ genView γ id x q g := by
+  intro HE HS' HTV Hcut Hsn'
+  subst HS'
+  iintro #Hc Htok Hdur Hgv Hpend #Hhd Hb
+  iapply raft_crash_cutQTVG E γ id S S0 x q g n _ W E0 (S0.cutAtTV T1 V1 snap' es k) iprop(True) HE
+    (fun E' HlE π HW Hfr => by
+      iintro Hsh #Hd0 #Hd' - #Hj #Hai -
+      imod durPersR_cut E' γ id S0 E0 W π c snap snap' es k T1 V1 HlE HW Hfr HTV
+        Hcut Hsn' $$ Hd0 Hd' Hj Hai with #Hdc
+      imodintro
+      iframe Hsh Hdc)
+    $$ Hc Htok Hdur Hgv Hpend Hhd Hb []
+  itrivial
 
 end cutLaws
 

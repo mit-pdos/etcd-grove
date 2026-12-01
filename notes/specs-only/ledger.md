@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `CrashOkTV` without the log check (#66 T3, helper tv)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CrashOkTV`, the premise of the node API's
+  `readyEnterAt_crashTV`).
+- **Defect.** It took `CutOk st.durable snap es wp.k` (the range, and the batch's first entry or snapshot not in the stored
+  log) at a point that writes the `Ready`'s term and vote (#67's term-first order): a log check a client cannot make, which
+  raft's `Ready` can fail (G3), as `CutOkAt`'s (helper r's entry).
+- **Evidence.** `readyEnterAtI_crashTV` (`InvApi.lean`) now cuts through `raft_crash_cutQTVB` (`EnterCutDrop.lean`) with the
+  drop witness `readyEnterAtI` carries (`lagWitD`): see the next entry.
+- **Change.** `… ∧ (wp.k = 0 ∨ wp.k < es.length)`. Implied by the old one: the law's premise only weakens, names kept;
+  kvraft constructs no `CrashOkTV`.
+- **Decision.** zp3-t3-tv, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: `ReadyCrashPt`'s term-first cut without the log check (#66 T3, helper tv)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/ApiVocab.lean` (`ReadyCrashPt`'s third disjunct; `RawNode.Ready.form`'s crash law:
+  `RawNode__Ready`'s spec, `RawNodeAbsSpecs`, `TracedRawNodeReady`; also `RaftNoAx`'s own `ApiVocab`), statements unchanged.
+- **Defect.** Its third disjunct (a point that writes the `Ready`'s term and vote, `cutAtTV`) took `CutOk S snap es k`, the
+  log check helper s removed from the second.
+- **Evidence.** `rawReady_crashTV` cuts through `raft_crash_cutQTVB` (`EnterCutDrop.lean`): where `S` does not hold the
+  batch's first entry or snapshot, `raft_crash_cutQTV` (`CutOk.of_bnds`); where it does, the `Ready`'s drop witness
+  (`dropRdy`/`dropHeldW`, resolved at `S`'s term by F3) gives the lag cut (`durPers_cutLagDropH_step`, its term at most the
+  `Ready`'s), raised to the `Ready`'s term and vote (`durPers_raise` in `durPers_cutYDrop_step`; the lag cut's log is the
+  term-first cut's, `RaftState.cutLag_withTV`), the pending vote and campaign handled as before (`durPersR_cutG`).
+- **Change.** `∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ (k = 0 ∨ k < es.length) ∧ D = S.cutAtTV h'.Term'
+  h'.Vote' snap es k`. Implied by the old one: the crash law's premise only weakens.
+- **Decision.** zp3-t3-tv, 2026-12-01, for the t3 lead's review.
+
 ## 2026-12-01: kvraft's `splitImages`/`Storage.saveReady` over the sequential driver (#66 T3, helper v)
 
 - **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/{splitImages,Storage__saveReady}.lean`;

@@ -4371,7 +4371,7 @@ theorem crashOkTV_states (st st' : NodeDriverState) (wp : WritePt) (es : List En
       (if wp.snap then L.map (·.snap) else none) es wp.k ∧
     st'.durable = st.durable.next st'.hardState.Term' st'.hardState.Vote' st'.hardState.Commit'
       (L.map (·.snap)) es ∧
-    CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k ∧
+    (wp.k = 0 ∨ wp.k < es.length) ∧
     ((if wp.snap then L.map (·.snap) else none) = L.map (·.snap) ∨
       ((if wp.snap then L.map (·.snap) else none) = none ∧ wp.k = 0)) := by
   obtain ⟨Htv, es', L', Hh', Hsn, Hcut⟩ := Hc
@@ -4402,7 +4402,7 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
   intro HE Hc' _
   unfold readyEnterAtI
   iintro #Hc Htok #Harm Hrun ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab,
-    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, -, Hbase⟩ Hrs
+    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, #Hlw, Hbase⟩ Hrs
   obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
   subst Hid
   obtain ⟨Hst', HS', Hcut, Hsn'⟩ := crashOkTV_states st st' wp' es L Hh HS Hc'
@@ -4441,10 +4441,17 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
     · isplitr; · ipureintro; exact Hcw.elim (·.1) (·.1)
       iright; rw [← Hnok.1]; iexact Hd
   iunfold nodeCrashTokU at Htok
-  imod raft_crash_cutQTV E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
-      st'.durable W E0 st'.hardState.Commit' (L.map (·.snap)) es wp'.k st'.hardState.Term'
-      st'.hardState.Vote' _ HrE HS' Hdtv Hcut Hsn'
-    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb with ⟨Htok, Hdg, -⟩
+  -- (2026-12-01, #66 T3, helper tv) the batch's bounds and the drop witness the `Ready` handed out
+  ihave #Hdr := lagWitD_drop γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es $$ Hlw
+  iunfold dropRdy at Hdr
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
+  ihave #Hdw : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
+      dropHeldW γ.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es) $$ []
+  · rw [← Hnok.1]; iexact Hdh
+  imod raft_crash_cutQTVB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
+      st'.durable W E0 st'.hardState.Commit' st'.hardState.Term' (L.map (·.snap)) es wp'.k
+      st'.hardState.Term' st'.hardState.Vote' _ HrE HS' Hdtv Hcut Hbnd Hsn'
+    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb Hdw with ⟨Htok, Hdg, -⟩
   imod raft_crash E γ.raft γn.id γ1.cx HrE $$ Hc Htok with Hslot
   imod raft_vacant_mint E γ.raft γn.id _ HrE $$ Hslot Hdg with ⟨Hslot, Hdg⟩
   imodintro

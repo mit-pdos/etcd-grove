@@ -326,7 +326,9 @@ def NodeDriverState.CutOkAt (st st' : NodeDriverState) (wp : WritePt) : Prop :=
 /-- (2026-11-30, #66/#67 S0) **A write point that writes the `Ready`'s term and vote, which a crash
 may leave** (#67's term-first order: the hard state with the new term and vote and the old commit
 first, then the entries, then the commit): its snapshot written iff the `Ready` has one, or nothing but
-the hard state; part way through its entries where `CutOk` allows. Only a crash moves the durable state
+the hard state; part way through its entries (2026-12-01, #66 T3, helper tv: no log check, until then
+where `CutOk` allows: where the durable state holds the batch's first entry or snapshot, the `Ready`'s
+drop witness justifies the cut, `raft_crash_cutQTVB`). Only a crash moves the durable state
 there (`readyEnterAt_crashTV`). (2026-11-30, #66 tier 2: of every `Ready`, term changes included; a
 campaign of the new term pending at the point, never sent, is the node's, which the next boot marks
 as never won, `winMark`.) The
@@ -339,7 +341,7 @@ def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :
   wp.tv = true ∧
   ∃ es L, st'.handling = some (es, L) ∧
     (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
-    CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k
+    (wp.k = 0 ∨ wp.k < es.length)
 
 /-- (2026-12-01, #66 tier 2, T2 stage 3) **A write point of a `Ready` that changes the term or the
 vote, its hard state not written** (#66's order, entries before the hard state, for every `Ready`):

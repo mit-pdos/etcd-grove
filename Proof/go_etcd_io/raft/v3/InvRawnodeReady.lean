@@ -3303,20 +3303,23 @@ batch is cut from) to the point (`raft_crash_cutQTV`, its vote pending), the vac
 (`raft_crash`) and enters the pending vote (`raft_vacant_mint`). -/
 theorem rawReady_crashTV (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
     (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
-    (snap : Option SnapshotM) (k : Nat) :
+    (snap : Option SnapshotM) (k : Nat) (T : w64) :
     ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' →
-    (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) → CutOk S snap es k →
-    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+    (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) → (k = 0 ∨ k < es.length) →
+    ⊢ dropRdy (GF := GF) γ id S T (L.map (·.snap)) es -∗
+      crashed -∗ raftCrashTok γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g (readyDurable S h' L es) W ={E}=∗
       ownDurGhost γ id (S.cutAtTV h'.Term' h'.Vote' snap es k) ∗ raftIdSlot γ id := by
-  intro HE Htv Hsn Hcut
-  iintro #Hc Htok Hdur Hgv Hpb
+  intro HE Htv Hsn Hk
+  iintro #Hdr #Hc Htok Hdur Hgv Hpb
+  unfold dropRdy
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
   unfold pendBatch
   icases Hpb with ⟨%n, Hpa, #Hhd, -⟩
   icases (pendBatchAt_E γ id g n (readyDurable S h' L es) W).1 $$ Hpa with ⟨%E0, Hpa⟩
-  imod raft_crash_cutQTV E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit'
-      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv Hcut Hsn
-    $$ Hc Htok Hdur Hgv Hpa Hhd [] with ⟨Htok, Hdur, -⟩
+  imod raft_crash_cutQTVB E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit' T
+      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv Hk Hbnd Hsn
+    $$ Hc Htok Hdur Hgv Hpa Hhd [] Hdh with ⟨Htok, Hdur, -⟩
   · ileft; ipureintro; rfl
   imod raft_crash E γ id x HE $$ Hc Htok with Hslot
   imod raft_vacant_mint E γ id _ HE $$ Hslot Hdur with ⟨Hslot, Hdur⟩
@@ -3352,8 +3355,9 @@ theorem rawReady_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames)
     imod raft_crash E γ id x HE $$ Hc Htok with Hslot
     imodintro
     iframe Hdur Hslot
-  · iintro - #Hc Htok Hdur Hgv Hpb
-    iapply rawReady_crashTV E γ id x q g S h' L es W snap k HE Htv Hsn Hcut $$ Hc Htok Hdur Hgv Hpb
+  · iintro #Hdr #Hc Htok Hdur Hgv Hpb
+    iapply rawReady_crashTV E γ id x q g S h' L es W snap k T HE Htv Hsn Hcut
+      $$ Hdr Hc Htok Hdur Hgv Hpb
 
 end rawnodeReady
 

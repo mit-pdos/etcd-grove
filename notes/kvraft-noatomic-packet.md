@@ -1506,3 +1506,29 @@ itself), not written.
 **Builds (VM):** `Proof.go_etcd_io.raft.v3.Link`, `RaftTla.Proof.go_etcd_io.raft.v3.Link`, `RaftNoAx.…Link`,
 `Proof.go_etcd_io.etcd.server.v3.etcdserver.Link`, `…examples.raft.antithesis.Results`; copies by `etc/gen-raft-tla.py`
 and `etc/copy-part.py` (KvRaft's copies regenerated; KvRaft itself not built on this branch).
+
+### T3 follow-up, helper tv (2026-12-01): the term-first crash points without `CutOk`
+
+Branch `kvraft-noatomic-t3-tv/2026-12-01` (off the lead's `fc1dde5107`). Ledger: the two 2026-12-01 "helper tv" entries.
+No axiom, `sorry`, trusted code, `TopLevel*`, `StepC`/`PState`, kvraft-own or `Sim/` file changed. No fact beyond what the
+drop witness gives was needed.
+
+**`ReadyCrashPt` (`ApiVocab.lean`, and `RaftNoAx`'s own copy).** *Today:* its third disjunct (a point that writes the
+`Ready`'s term and vote, `cutAtTV`) takes `CutOk S snap es k`. *With:* `(k = 0 ∨ k < es.length)`. *Why:* G3, as helper s's
+term-keeping disjunct: a client checks nothing of the log. *Risk:* none for clients (weaker premise, names kept).
+
+**`CrashOkTV` (`NodeApiVocab.lean`).** *Today:* `… ∧ CutOk st.durable snap es wp.k`. *With:* `… ∧ (wp.k = 0 ∨ wp.k <
+es.length)`. *Why:* as above, for the node API's `readyEnterAt_crashTV`. *Risk:* none (kvraft constructs no `CrashOkTV`).
+
+**The proof (internal, for review).** The term-first cut through the drop witness is the lag cut raised: where the durable
+state `S0` holds the batch's first entry or snapshot, `durPers_cutLagDropH_step` (helper s) gives `durPers (S0.cutLag snap
+es k) E0` with its term at most the `Ready`'s `T1` (F3 bounds the witness by `S0.term`); the lag cut's log is the term-first
+cut's (`RaftState.cutLag_withTV`), its vote none when its term is raised, so `(T1, V1)` is past it
+(`RaftState.cutLag_durTVLe`) and `durPers_raise` lifts it to `S0.cutAtTV T1 V1 snap es k` over the pending maps `Y`
+(`durPers_cutYDrop_step`). To reuse the pending vote and campaign bookkeeping, `durPersR_tail`/`durPersR_cut` became
+`durPersR_tailG`/`durPersR_cutG` over an abstract step `CutYStep` with a persistent witness (`EnterCut.lean`;
+`durPers_cutY_step` is `CutOk`'s, `durPersR_cut` its wrapper), and `raft_cut_coreTV`/`raft_crash_cutQTV` became
+`raft_cut_coreTVG`/`raft_crash_cutQTVG` over an abstract step under the slot's promise share (`EnterCutLaws.lean`, the old
+names wrappers). `raft_crash_cutQTVB` (`EnterCutDrop.lean`): `CutOk` at `snap' = none, k = 0` or when not held, else the
+drop path. `rawReady_crashTV` takes the hand-out's `dropRdy` (which `rawReady_crash` already had); `readyEnterAtI_crashTV`
+takes it from `readyEnterAtI`'s `lagWitD`, as `readyEnterAtI_crashCut` does.
