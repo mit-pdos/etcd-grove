@@ -165,7 +165,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 
-theorem kitG_own : KitG (getIsPkgInit (GF := GF)) := by
+theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
   constructor <;> rfl
 
 -- Finish a program after the deployment's check returned `false`.
@@ -187,7 +187,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) 
   iintro Hsh Hgs
   unfold vr_dist.orchProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
-  wp_apply (boot_vsrnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
+  wp_apply (boot_vsrnet bootG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (vr_dist.deploymentLit VsrWire.Cfg.cfgD)
   iapply vr_dist.wp_deploymentLit
@@ -207,7 +207,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   iintro Hsh Hgs
   unfold vr_dist.clientProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
-  wp_apply (boot_vsrnet kitG_own) $$ Hown as ⟨-, #Hkp, Hfr⟩
+  wp_apply (boot_vsrnet bootG_own) $$ Hown as ⟨-, #Hkp, Hfr⟩
   wp_pures
   wp_bind (vr_dist.deploymentLit VsrWire.Cfg.cfgD)
   iapply vr_dist.wp_deploymentLit
@@ -229,7 +229,7 @@ theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG)) (γ : Name
   iintro Hsh Hgs
   unfold vr_dist.serverProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
-  wp_apply (boot_vsrnet kitG_own) $$ Hown as ⟨-, #Hkp, Hfr⟩
+  wp_apply (boot_vsrnet bootG_own) $$ Hown as ⟨-, #Hkp, Hfr⟩
   wp_pures
   wp_bind (vr_dist.deploymentLit VsrWire.Cfg.cfgD)
   iapply vr_dist.wp_deploymentLit
@@ -249,7 +249,7 @@ theorem wp_orchProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   iintro Hgs
   unfold vr_dist.orchProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
-  wp_apply (boot_vsrnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
+  wp_apply (boot_vsrnet bootG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (vr_dist.deploymentLit d)
   iapply vr_dist.wp_deploymentLit
@@ -270,7 +270,7 @@ theorem wp_clientProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)
   iintro Hgs
   unfold vr_dist.clientProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
-  wp_apply (boot_vsrnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
+  wp_apply (boot_vsrnet bootG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (vr_dist.deploymentLit d)
   iapply vr_dist.wp_deploymentLit
@@ -291,7 +291,7 @@ theorem wp_serverProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)
   iintro Hgs
   unfold vr_dist.serverProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
-  wp_apply (boot_vsrnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
+  wp_apply (boot_vsrnet bootG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (vr_dist.deploymentLit d)
   iapply vr_dist.wp_deploymentLit

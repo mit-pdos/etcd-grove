@@ -33,7 +33,7 @@ k.HYP_INITS = [q for q in k.HYP_INITS if q not in targets]
 k.PKGS = list(k.PKGS) + [t for t in targets if t not in k.PKGS]
 base = (g.inv, g.inst, g.inventory(f'{g.NET_ROOT}/Code'), g.instances(f'{g.NET_ROOT}/Proof/'),
         g.inventory(f'{g.DSV_ROOT}/Code'), g.instances(f'{g.DSV_ROOT}/Proof/'))
-raw, need = g.dsv_kit_raw(k, base)
+raw, need = g.part_raw(g.kit_part(k), base)
 want = {f'{g.DSV_ROOT}/Proof/{g.dirof(t)}/Init.lean': t for t in targets}
 made = {p for p, _ in raw}
 
@@ -100,14 +100,14 @@ theorem initHyp_holds : InitHyp GF := ⟨local_wp_initialize'⟩
 def merge_linked(init, linked):
     """(gen-init splits a translated package's walk into `Init.lean`, its axioms, and `InitLinked.lean`,
     its `wp_initialize'`: "Import tiers") one text as before the split: the imports of both (the axioms'
-    module's, then the linked module's but its import of `Init` itself, which `dsv_hyp_fix` adds), the
+    module's, then the linked module's but its import of `Init` itself, which `part_hyp_fix` adds), the
     axioms' sections, then the linked module's `init` section."""
     imps = lambda t: re.findall(r'(?m)^public import \S+\n', t)
     li, ii = imps(linked), imps(init)
     seen, out = set(), []
     for x in li[:1] + ii + li[1:]:
         if x.endswith('.Init\n') and x == li[0]:
-            continue  # its hypothesis module's import, which dsv_hyp_fix adds
+            continue  # its hypothesis module's import, which part_hyp_fix adds
         if x not in seen:
             seen.add(x)
             out.append(x)
@@ -127,7 +127,7 @@ for path, txt in raw:
     if lk in rawd:
         txt = merge_linked(txt, rawd[lk])
     p = want[path]
-    t = transform(p, g.dsv_hyp_fix(path, fix(re.sub(r'(?m)^(public import )(\S+)', imp, txt)), need))
+    t = transform(p, g.part_hyp_fix(g.DSV_ROOT, path, fix(re.sub(r'(?m)^(public import )(\S+)', imp, txt)), need))
     out = f'{g.DSV_ROOT}/Proof/{g.dirof(p)}/InitInstancesLinked.lean'
     old = open(out).read() if os.path.exists(out) else None
     if old == t:

@@ -54,7 +54,7 @@ theorem ownInitializing_of_empty (g : GoString → IProp GF) :
 
 theorem httpLe : ∀ q ∈ [pkg_id.net.http], q ∈ ownedPkgs := by decide
 
-variable {G : GoString → IProp GF} (hk : KitG G) (HEnv : net.http.GodebugHttpmuxgo121Not1)
+variable {G : GoString → IProp GF} (hk : BootG G) (HEnv : net.http.GodebugHttpmuxgo121Not1)
 include hk HEnv
 
 set_option goose.wp.extras true
