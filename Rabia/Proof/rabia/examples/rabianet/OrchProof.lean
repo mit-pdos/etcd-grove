@@ -104,7 +104,7 @@ theorem Orch.wp_proof
     rw [rabia_dist.Deployment.length_serveAddrs] at h1
     unfold nC; rw [h1]; exact (Int.toNat_of_nonneg h2).symm
   have hnc1 := nC_pos
-  have hnc2 := nC_le29
+  have hnc2 := nC_le27
   have hx8 : sint.Z (W64 8) = 8 := rfl
   have hops : sint.Z (W64 1 + x) = 1 + sint.Z x := by word
   have c1 : sint.Z addrs.len < 2 ^ 31 := by rw [hlen']; omega
