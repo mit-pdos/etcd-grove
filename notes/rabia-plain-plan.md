@@ -693,3 +693,39 @@ theorem start :
 - **For the driver step**: `RbCfg` from `deployRepr v d` and `WellFormed`'s `decide d.WF`; the
   configuration's `n = maxS` is `RCfg.Ok.n_eq` (`RabiaNs.ns` is `maxS`); a client's operations within
   `opBudget` (`opBudget_ge`); `ServerInit.spec` and `ProxyInit.spec` unchanged in form (`k < cf.n`).
+
+### D2: the boot, the client and server machines (done 2026-12-01, helper h25 of i76)
+
+Branch `rabia-plain-d2/2026-12-01` (off B1 `fe9046b858`, D1's first commit `62ca5fe952` merged). VM:
+`lake build` of the three modules green, no `sorry`, no axiom; `etc/tier-check.py --check` ok.
+
+- **`BootLinked.lean`** (`Rabia/Proof/rabia/examples/rabianet/`): no package of `rabianet`'s closure hands
+  its first run's state to the entry points (vr's encoding/json, swiftpaxos's `client`/`swift`), so the
+  boot is `rabianet`'s generated `wp_initialize'` at the table `G` (`BootG G`; the table's owned packages,
+  `rabianet` alone, fit: `ownedPkgs` is only used through `gOff_le`). `boot_rabianet hk : {{
+  ownInitializing (gOff ownedPkgs G) }} initialize' #() {{ isPkgInit rabianet ∗ ∃ σ, ownGoState σ }}`
+  (the package state after it, with which a client and a server claim `config.Conf`), `wp_boot` (from
+  `ownGoState ∅` at `getIsPkgInit`), `bootG_own`, `ownInitializing_of_empty`, `ownInitializing_goState`.
+  Its variables carry go-redis's `InitHyp` and gogo's `proto.Hyps` (the generated `Init`'s: Q1).
+- **`ServerProof.lean`**: `runServer.wp_proof` (`configure(netAddrs(d), conf, len(d.Clients))` with `Conf`
+  claimed, `ServerInit(uint32(i), d.Servers[i].Proxy, d.Servers[i].Net)` through `deployRepr`'s slice,
+  `Prologue`, `ServerMain`) and **`Server.wp_proof`** (`Server.spec`; `WellFormed` true, the index check
+  false by `deployRepr_lens`, `waitConf(d.Servers[i].Conf, len(d.Servers))`, `i < cf.n` from
+  `RCfg.Ok.n_eq`: every server runs Rabia, no idle branch). Callees: `WellFormed`, `waitConf`,
+  `netAddrs`, `configure`, `ServerInit`, `Prologue`, `ServerMain`.
+- **`ClientProof.lean`**: `mkClient.wp_proof` (`mkClient.spec`; `configure` as the server's, the proxy
+  `d.Servers[c % conf.N].Proxy` = `proxyAddr (c % cf.n)`, `ClientTcpInit`, `Connect`, the mutex over
+  `clientAt`), `runClient.wp_proof` (`waitConf(d.Clients[c].Conf, len(d.Servers))`, `mkClient`, then
+  `remote.ServeClient` at `d.Clients[c].Serve` = `cliAddr c` with `Op`), **`Client.wp_proof`**
+  (`Client.spec`; callees `WellFormed`, `Codec`, `ServeClient`, `waitConf`, `mkClient`, `Op`, `attempt`).
+  Pure: `client_val_get`, `cl_server_val_get` (a deployment entry as its Go value).
+- **Not done: `op1`/`Op.wp_proof`** (still in `old/rabia-driver/.../ClientProof.lean`). **Blocked on the
+  Go**: `op1` refuses a request when `x.next >= SeqBudget`, the constant `1 << 29`, but since B1 the
+  proof's budget is `opBudget = 2 ^ 32 / nC` (`clientAt`'s `n ≤ opBudget`, the proxy protocol's
+  `cliSeq < opBudget`, from `nC * opBudget ≤ 2 ^ 32`: a proxy's batches, numbered by a `uint32`
+  `ProSeq`, must not wrap), which is below `2 ^ 29` once `nC > 8`. Then a client may send a request
+  numbered past `opBudget`, and `clientAt` cannot be re-established: `remote.ServeClient`'s contract
+  allows any number of operations, so with `nC > 8` clients of one proxy the batches can exceed `2 ^ 32`.
+  Fix (a driver change, not made): the budget per deployment, e.g. `Sys.budget = uint32((1 << 32) /
+  uint64(len(d.Clients)))` set by `mkClient` and `op1` testing `x.next >= x.budget` (then `clientAt`'s
+  bound is met exactly).
