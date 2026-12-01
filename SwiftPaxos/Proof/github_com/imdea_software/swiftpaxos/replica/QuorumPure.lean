@@ -6,7 +6,7 @@ The pure model of `replica/quorum.go`'s quorum system without a quorum file (the
 `config.plain`: `conf.Quorum = ""`): the quorums of `N / 2 + 1` replicas in `subsets`'
 enumeration order (`qcomb`), each leader's list of them (`lqs`), the fast quorum of a ballot
 (`aqOf`), and the facts the specs' proofs need (no division by zero: every leader of a
-non-negative ballot has a quorum; the int32 conversions are exact for `N ≤ 30`).
+non-negative ballot has a quorum; the int32 conversions are exact for `N ≤ 34`: a leader's `C(N - 1, N / 2)` quorums).
 
 `qcomb` is a local copy of `Spec/swift/Model.lean`'s `combos` (that file is being rewritten; the
 relation is `QuorumModel.lean`'s, nothing else depends on it).
@@ -152,19 +152,6 @@ theorem mem_lqs (N l : Nat) (s : List Nat) (h : s ∈ lqs N l) :
   simp only [List.mem_filter, decide_eq_true_eq] at h
   exact h
 
-/-- `qcomb k l` has at most `2 ^ |l|` elements (one per subset of `l`'s positions). -/
-theorem qcomb_length_le (k : Nat) (l : List Nat) : (qcomb k l).length ≤ 2 ^ l.length := by
-  induction l generalizing k with
-  | nil => cases k <;> simp [qcomb]
-  | cons a l ih =>
-    cases k with
-    | zero => simp only [qcomb, List.length_cons]; exact Nat.one_le_two_pow
-    | succ k =>
-      simp only [qcomb, List.length_append, List.length_map, List.length_cons, Nat.pow_succ]
-      have h1 := ih k
-      have h2 := ih (k + 1)
-      omega
-
 /-- Every sublist of `l` of length `k` is enumerated by `qcomb k l`. -/
 theorem qcomb_of_sublist {s l : List Nat} (h : s.Sublist l) : s ∈ qcomb s.length l := by
   induction h with
@@ -196,26 +183,138 @@ theorem exists_quorum_mem (N l : Nat) (hl : l < N) : ∃ s ∈ quorums N, l ∈ 
     simpa [quorums] using this
   · rw [List.mem_range'_1]; omega
 
-theorem quorums_length (N : Nat) (hN : N ≤ 30) : (quorums N).length ≤ 2 ^ 30 := by
-  have h2 := qcomb_length_le (N / 2 + 1) (List.range N)
-  have h3 : 2 ^ N ≤ 2 ^ 30 := Nat.pow_le_pow_right (by omega) hN
-  simp only [List.length_range] at h2
-  unfold quorums
-  omega
+/-! ## The number of a leader's quorums
 
-/-- Every replica of a configuration of 1 to 30 replicas leads at least one fast quorum, and at
-most `2 ^ 30` (so `NumAQ` is positive: `AQ` does not divide by zero, and fits an int32). -/
-theorem numAQ_pos (N l : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hl : l < N) :
-    0 < numAQ N l ∧ numAQ N l ≤ 2 ^ 30 := by
+`(qcomb k l).length` is the binomial coefficient `C(|l|, k)`, `pascal n k` below (Pascal's row
+`n`, computed row by row so that `decide` evaluates it); leader `l`'s quorums are those of the
+`N / 2 + 1`-subsets of `[0, N)` containing `l`, `C(N - 1, N / 2)` of them, below `2 ^ 31` for
+`N ≤ 34` (`C(33, 17) = 1166803110`; at `N = 35`, `C(34, 17) = 2333606220` is not: the code's own
+limit). -/
+
+/-- Pascal's row `n`: `[C(n, 0), …, C(n, n)]`. -/
+def pascalRow : Nat → List Nat
+  | 0 => [1]
+  | n + 1 => List.zipWith (· + ·) (0 :: pascalRow n) (pascalRow n ++ [0])
+
+/-- `C(n, k)`. -/
+def pascal (n k : Nat) : Nat := (pascalRow n).getD k 0
+
+theorem pascalRow_length (n : Nat) : (pascalRow n).length = n + 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [pascalRow, List.length_zipWith, ih]
+
+theorem getD_zipWith_add (a b : List Nat) (h : a.length = b.length) (j : Nat) :
+    (List.zipWith (· + ·) a b).getD j 0 = a.getD j 0 + b.getD j 0 := by
+  induction a generalizing b j with
+  | nil => cases b <;> simp_all
+  | cons x a ih =>
+    cases b with
+    | nil => simp at h
+    | cons y b =>
+      cases j with
+      | zero => simp
+      | succ j =>
+        rw [List.zipWith_cons_cons, List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ]
+        exact ih b (by simpa using h) j
+
+theorem getD_append_zero (a : List Nat) (j : Nat) : (a ++ [0]).getD j 0 = a.getD j 0 := by
+  induction a generalizing j with
+  | nil => cases j <;> simp
+  | cons x a ih =>
+    cases j with
+    | zero => simp
+    | succ j => rw [List.cons_append, List.getD_cons_succ, List.getD_cons_succ]; exact ih j
+
+theorem pascal_succ (n k : Nat) : pascal (n + 1) (k + 1) = pascal n k + pascal n (k + 1) := by
+  unfold pascal
+  rw [pascalRow, getD_zipWith_add _ _ (by simp [pascalRow_length]), getD_append_zero]
+  simp
+
+theorem pascal_zero_right (n : Nat) : pascal n 0 = 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    unfold pascal at ih ⊢
+    rw [pascalRow, getD_zipWith_add _ _ (by simp [pascalRow_length]), getD_append_zero]
+    simpa using ih
+
+theorem pascal_zero_succ (k : Nat) : pascal 0 (k + 1) = 0 := by
+  simp [pascal, pascalRow]
+
+theorem qcomb_length (k : Nat) (l : List Nat) : (qcomb k l).length = pascal l.length k := by
+  induction l generalizing k with
+  | nil => cases k <;> simp [qcomb, pascal_zero_right, pascal_zero_succ]
+  | cons a l ih =>
+    cases k with
+    | zero => simp [qcomb, pascal_zero_right]
+    | succ k => simp [qcomb, ih, pascal_succ]
+
+/-- The `k + 1`-subsets of a list without duplicates that contain one of its elements `a`:
+`C(|L| - 1, k)`. -/
+theorem qcomb_filter_mem_length (k : Nat) (L : List Nat) (hnd : L.Nodup) (a : Nat) (ha : a ∈ L) :
+    ((qcomb (k + 1) L).filter (fun s => decide (a ∈ s))).length = pascal (L.length - 1) k := by
+  induction L generalizing k with
+  | nil => simp at ha
+  | cons b L ih =>
+    rw [List.nodup_cons] at hnd
+    simp only [qcomb, List.filter_append, List.length_append, List.filter_map, List.length_map,
+      List.length_cons, Nat.add_sub_cancel]
+    by_cases hab : a = b
+    · subst hab
+      have h1 : (qcomb k L).filter ((fun s => decide (a ∈ s)) ∘ (a :: ·)) = qcomb k L := by
+        apply List.filter_eq_self.mpr; intro s _; simp
+      have h2 : (qcomb (k + 1) L).filter (fun s => decide (a ∈ s)) = [] := by
+        apply List.filter_eq_nil_iff.mpr
+        intro s hs
+        have := (mem_qcomb _ _ _ hs).2
+        simp only [decide_eq_true_eq]
+        exact fun h => hnd.1 (this.subset h)
+      rw [h1, h2, qcomb_length]; simp
+    · have haL : a ∈ L := by simpa [hab] using ha
+      have hL : 1 ≤ L.length := List.length_pos_of_mem haL
+      have h1 : (qcomb k L).filter ((fun s => decide (a ∈ s)) ∘ (b :: ·)) =
+          (qcomb k L).filter (fun s => decide (a ∈ s)) := by
+        apply List.filter_congr; intro s _; simp [hab]
+      rw [h1, ih k hnd.2 haL]
+      obtain ⟨m, hm⟩ : ∃ m, L.length = m + 1 := ⟨L.length - 1, by omega⟩
+      rw [hm, Nat.add_sub_cancel]
+      cases k with
+      | zero => simp [qcomb, pascal_zero_right]
+      | succ k => rw [ih k hnd.2 haL, hm, Nat.add_sub_cancel, pascal_succ m k]
+
+/-- Leader `l < N`'s quorums: `C(N - 1, N / 2)`. -/
+theorem numAQ_eq (N l : Nat) (hl : l < N) : numAQ N l = pascal (N - 1) (N / 2) := by
+  unfold numAQ lqs quorums
+  rw [qcomb_filter_mem_length _ _ List.nodup_range l (by simpa using hl), List.length_range]
+
+/-- `C(N - 1, N / 2) < 2 ^ 31` for `N ≤ 34` (by evaluation; the kernel's). -/
+theorem pascal_half_lt : ∀ N, N < 35 → pascal (N - 1) (N / 2) < 2 ^ 31 := by
+  decide +kernel
+
+/-- Every replica of a configuration of 1 to 34 replicas leads at least one fast quorum, and
+fewer than `2 ^ 31` (so `NumAQ` is positive: `AQ` does not divide by zero, and fits an int32). -/
+theorem numAQ_pos (N l : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hl : l < N) :
+    0 < numAQ N l ∧ numAQ N l < 2 ^ 31 := by
   obtain ⟨s, hs, hls⟩ := exists_quorum_mem N l hl
   refine ⟨List.length_pos_of_mem (a := s) ?_, ?_⟩
   · unfold lqs; simp only [List.mem_filter, decide_eq_true_eq]; exact ⟨hs, hls⟩
-  · unfold numAQ lqs
-    have h1 := List.length_filter_le (fun s => decide (l ∈ s)) (quorums N)
-    have h2 := quorums_length N hN.2
-    omega
+  · rw [numAQ_eq N l hl]; exact pascal_half_lt N (by omega)
 
-theorem aqOf_mem (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) :
+/-- Any `l` is in fewer than `2 ^ 31` quorums of `1 ≤ N ≤ 34` replicas (none for `l ≥ N`). -/
+theorem numAQ_lt (N l : Nat) (hN : 1 ≤ N ∧ N ≤ 34) : numAQ N l < 2 ^ 31 := by
+  by_cases hl : l < N
+  · exact (numAQ_pos N l hN hl).2
+  · have : lqs N l = [] := by
+      unfold lqs
+      apply List.filter_eq_nil_iff.mpr
+      intro s hs h
+      simp only [decide_eq_true_eq] at h
+      have := (mem_quorums N s hs).2.2 l h
+      omega
+    unfold numAQ; rw [this]; simp
+
+theorem aqOf_mem (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) :
     aqOf N b ∈ lqs N (b % N) := by
   unfold aqOf
   have h := (numAQ_pos N (b % N) hN (Nat.mod_lt _ (by omega))).1
@@ -225,7 +324,7 @@ theorem aqOf_mem (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) :
 
 /-- The fast quorum of a ballot: `N / 2 + 1` distinct replicas, among them the ballot's
 leader. -/
-theorem aqOf_ok (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) :
+theorem aqOf_ok (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) :
     (aqOf N b).length = N / 2 + 1 ∧ (aqOf N b).Nodup ∧ (∀ x ∈ aqOf N b, x < N) ∧
       b % N ∈ aqOf N b := by
   obtain ⟨h1, h2⟩ := mem_lqs _ _ _ (aqOf_mem N b hN)

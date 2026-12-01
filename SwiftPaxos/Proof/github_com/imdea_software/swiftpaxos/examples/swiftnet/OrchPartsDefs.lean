@@ -67,10 +67,10 @@ variable [examples.swiftnet.Assumptions]
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet
 
-/-- `choose(n)`, `n` the deployment's number of replicas (1 to 30): a valid configuration of `n`
+/-- `choose(n)`, `n` the deployment's number of replicas (1 to 34): a valid configuration of `n`
 replicas (any: `math/rand`'s model). -/
 abbrev choose.spec : Prop :=
-  ∀ (n : w64), 1 ≤ uint.nat n → uint.nat n ≤ 30 →
+  ∀ (n : w64), 1 ≤ uint.nat n → uint.nat n ≤ 34 →
   {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
     (App (Val (@! examples.swiftnet.choose)) (Val #n))
   {{ (c : Conf), RET #(confV c); ⌜c.valid ∧ c.n = uint.nat n⌝ }}

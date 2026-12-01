@@ -61,7 +61,7 @@ theorem master.Master.Run.wp_proof_full
   icases Hcr with ⟨%v, %c, %fr, Hm, #Hq, #Hc, Hauth, Hnl, Hal, Hpl, Hcnl, Hcal, Hcpl, Hnodes,
     Hleaders, Halives, Hlats, #Hplain, Hlk, #Hcd, %Hp⟩
   ihave %Hv := confIs_valid γc c $$ Hc
-  have hN5 : N ≤ 30 := by have := Hv.1; omega
+  have hN5 : N ≤ 34 := by have := Hv.1; omega
   have hN1 : 1 ≤ N := by have := Hv.1; omega
   icases typedPointsto_not_null_dup _ _ _ $$ Hm with ⟨Hm, %Hmnn⟩
   icases typedPointsto_split _ _ _ $$ Hm with Hm

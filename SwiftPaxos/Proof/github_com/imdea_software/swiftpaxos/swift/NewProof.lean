@@ -46,8 +46,8 @@ theorem swift.wp_replicaPrintln (wp_Println : dlog.Logger.Println.spec (GF := ne
   wp_apply wp_Println $$ [$Hq]
   wp_end
 
-/-- `N/2 + 1` in int64 (the quorum size `New` passes) for `N ≤ 30`. -/
-theorem swift.half_succ (L : Nat) (hL : L ≤ 30) :
+/-- `N/2 + 1` in int64 (the quorum size `New` passes) for `N ≤ 34`. -/
+theorem swift.half_succ (L : Nat) (hL : L ≤ 34) :
     BitVec.sdiv (W64 (L : Int)) (W64 2) + W64 1 = W64 ((L : Int) / 2 + 1) := by
   apply BitVec.eq_of_toInt_eq
   have hl64 : (W64 (L : Int)).toInt = L := by word
@@ -94,14 +94,14 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   ihave ⟨%cf, #Hcf, %Hcfn⟩ := sp.cfg_confIs _ _ _ $$ Hcfg
   ihave %Hvalid := confIs_valid _ _ $$ Hcf
   obtain ⟨hka, hla, hip⟩ := Hpure
-  have hN : 1 ≤ N ∧ N ≤ 30 := by rw [← Hcfn.1]; exact Hvalid.1
+  have hN : 1 ≤ N ∧ N ≤ 34 := by rw [← Hcfn.1]; exact Hvalid.1
   subst HlN
   have hrid1 : uint.nat rid < l.length := by
     rcases Nat.lt_or_ge (uint.nat rid) l.length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hla; cases hla
-  have hrid : 0 ≤ sint.Z rid ∧ sint.Z rid < l.length ∧ l.length ≤ 30 := by
-    have hl5 : l.length ≤ 30 := by omega
+  have hrid : 0 ≤ sint.Z rid ∧ sint.Z rid < l.length ∧ l.length ≤ 34 := by
+    have hl5 : l.length ≤ 34 := by omega
     refine ⟨?_, ?_, by omega⟩ <;> word
   wp_apply wp_RNew al rid f addrs l false true false cfgp lg γ $$ [$Haddrs $Hlat] as %rr Hrr
   · ipureintro; exact hrid
@@ -199,7 +199,7 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   ihave Htbl : rpc.tblOwn rv.RPC' (W8 9) ∅ $$ [HRPC]
   · iunfold rpc.tblOwn; iunfold rpc.isTable at HRPC; iexact HRPC
   wp_apply wp_initCs $$ [$Fcs $Htbl] as ⟨%csv, %M, Fcs, Htbl, Hchans, %Hcs⟩
-  have hNr : 1 ≤ l.length ∧ l.length ≤ 30 := by omega
+  have hNr : 1 ≤ l.length ∧ l.length ≤ 34 := by omega
   wp_apply (swift.Replica.wp_leader wp_Leader «$r0_ptr» rr _ _ l.length hNr) $$ [$Fballot $FReplica $RN] as Fballot
   ipersist RLogger
   ihave #Hlg' := Hlg
