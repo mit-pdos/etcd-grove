@@ -1841,9 +1841,35 @@ term/log half needs a home beside the view (`nodeInv`) and every view-changing r
 refuted by the role. With G2's role part (`roleSI` epoch state, `beforeSend` returning its sync's `Q`, `pvLaw`'s sync),
 ~1.4-2.1k: past the budget. No Lean change, no build; `AntOpenAt.rxPv` stays.
 
+### Helper ht (2026-12-01): the pre-vote path end to end (§12.6.2), and the raft half it needs built
+
+Branch `hraft-antithesis-h2b-ht/2026-12-01` (from `88d3c8dda4`). First the whole pre-vote path as the deployment runs it,
+every interleaving a row (§12.6.2: the open O1-O3, the send S1-S6, the wire W1-W4, the tally and election T1-T3, the
+interleavings I1-I11), against the client epoch state the lead chose (main's `pvSt` ½, the rest in `roleSI` and
+`nodeInv`, the closed counter, the records, the seen counter). Two more misfits, both raft hook class: **P5-G7** the
+election's window gave its lent `tnSt`/`pvSt` back twice (`stWinB` held `winRes`'s `winElect` besides `winPost`'s fresh
+tokens; unprovable for exclusive tokens), and **P5-G8** the view's `dur` moves only at the made step (`ant_imgLaw`), where
+the client held no epoch token, so a log write's made step could not keep the term/log half. Built (raft hook class, kits
+unchanged, the antithesis's `pvSt`, `pvRd` still `True`; Today/With/Why/Risk in `/shared/tmp/zeldovich-proving-3/h2b/ht/PACKET.md`):
+- P5-G5 fix (a): `pvOpen` takes and gives back `▷ hk.elect.role i stCandidate` at `⊤ \ stateN`; `preElectSelf` opens the
+  `state` cell around it (its value `Candidate` by main's role ½).
+- P5-G7: `winResB` (`winRes` without `winElect`); `stWinB`'s given-back window is `winResB`; `winResB_back` (and
+  `winRes_back` through it); `stWinB_stWin` for ops no election writes; `NewRaft`'s boot rewrite reads `stWinB` directly.
+- P5-G8: `iface.pvLend hk i v` (`pvSt i none` at a pending log write, `True` else) in `imgPre (.w op)` and `imgPost (.w op)`;
+  `img_open` lends it, `img_openL` (log writes, the token apart), `img_openT` (other writes); the four log commits lend it
+  (the follower's from its window's `winFlight`, the leader's from `mainOwnAt`'s slot at `Leader`: `storeLogs_app_win`,
+  `storeLogs_cfg_win` take and give back `pvSt i none`; `mainRest_stVpv`; `dispatchLogs`, `appendConfigurationEntry`
+  thread it); the antithesis's made step returns it (`ant_imgLaw`).
+Left (the client half, §12.6.2's design, ~1.5-2.5k): the epoch ghost and its allocation; `roleSI`'s relations (`c` live
+⇒ mirror `Candidate`, seen ⇒ reported `candidate`); `nodeInv`'s `EpOk` over `dur` (the made step reads `pvLend`'s `none`;
+`pvOpen` against the crash state); the closes at `roleLaw` and the election (`ant_stElect` refuting `dead e`); the sync's
+`seen`/`dead` with `beforeSend.spec` taking `syncStep tc Q`; the send's mint or `dead e`; `respTok … true := tokF pregrant ∨
+dead c e`; `ant_pvRep`; `AntOpenAt.rxPv` deleted. `AntOpenAt.rxPv` stays.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 - (helper hs, 2026-12-01) P5's client half stopped at the design (§12.6.1 rows P5-G5, P5-G6): the open cannot see the role mirror (raft lends it at `pvOpen`, or the client's kill path through a stored `state` cell), and the epoch's term/log invariant needs a half beside the view in `nodeInv`, kept by every view-changing report (the leader's log store refuted by the role). ~1.4-2.1k with G2's role part; decide G5(a) (raft hook) vs (b) (client) and split. `AntOpenAt.rxPv` stays.
+- (helper ht, 2026-12-01) §12.6.2: the pre-vote path end to end, every row closed with two more raft rows (P5-G7 the election's window gave its lent tokens twice; P5-G8 the made step saw no epoch). Built the raft half: (a) (`pvOpen` with the mirror), G7 (`stWinB` over `winResB`), G8 (`pvLend` in `imgPre`/`imgPost`, the leader writers lend their closed slot). Left: the client half (~1.5-2.5k, §8 Helper ht). `AntOpenAt.rxPv` stays.
 - (helper hr, 2026-12-01) Repair (a) + P5, the raft half built with G1 (§8 "Helper hr", §12.6.1 "Repair (a) + P5, the raft half built"): `NetMsg.pv … e`, `pvSt`/`pvRd`/`pvOpen`, G3 (every role store closes the epoch, the follower log windows lend it closed), O5's relational handler posts and the armed `runCandidate` loop; kits trivial, the antithesis `pvSt`, `pvRd := True`. Open: the client half (part 2: P5d-e's client side, G2, `pvRepH`, `rxPv`); P5-G4 (installs with snapshots on).
 - (helper hq, 2026-12-01) Repair (a) + P5 stopped at the plan (§12.6.1 rows P5-G1..G3): the wire needs a ghost epoch in `NetMsg.pv` (G1), the client's epoch invariant must use the role mirror and `beforeSend`'s sync (G2), the epoch closes at every `roleLaw` store with `flag ⇒ pvSt none` in `cftCell` and the follower log windows lend it (G3). 2.1-3.4k in all: split raft (P5a-c, G3, O5, armed loop; client `pvSt := True`) from the wire and client (G1, P5d-e, G2, `pvRepH`).
 - (helper hp, 2026-12-01) P5 (§12.6.1, ho's epochs) stopped before building: a TimeoutNow inside a live pre-vote round (the flagged candidate stores without stepping down) breaks the epoch invariant at the log windows; rows P5-O1..O5 and repairs (a)/(b) in §12.6.1 ("P5 does not fit"). Next: the lead decides (a) (relational handler posts O5, the armed `runCandidate` loop, `respLaw(.tn)` closing the round), ~1.5-2k in all.
