@@ -151,14 +151,66 @@ def ImgStep : ImgEv → Img → Img → Prop
   | .setU kb v => .setU kb (uint.nat v)
   | .set kb vb => .set kb vb
 
+/-- (#68 H2b, helper fy) **A write window's half of the pending-write record `g` at `v`**, as two quarters: the first
+stays in the window (raft identifies the window by it when it comes back), the second the window's holder may deposit
+with the client, leaving the client's receipt `hk.img.wb i g` (the antithesis' traced stores, at their flush); raft
+lends it at the write's step (`imgPre`) and the client returns the record whole (`imgPost`). -/
+def pwW (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) : IProp GF :=
+  iprop(ghostVar g (1 : Qp).half.half v ∗ (ghostVar g (1 : Qp).half.half v ∨ hk.img.wb i g))
+
+/-- A half of the record makes the window's, nothing deposited. -/
+theorem pwW_of (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
+    ghostVar (GF := GF) g (1 : Qp).half v ⊢ pwW hk i g v := by
+  iintro H
+  ihave ⟨H1, H2⟩ := (ghostVar_split_half g (1 : Qp).half v).1 $$ H
+  unfold pwW; iframe H1; ileft; iexact H2
+
+/-- The whole record, split into raft's half and the window's. -/
+theorem pw_lend (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
+    ghostVar (GF := GF) g 1 v ⊢ ghostVar g (1 : Qp).half v ∗ pwW hk i g v := by
+  iintro H
+  ihave ⟨H1, H2⟩ := (ghostVar_split_half g 1 v).1 $$ H
+  iframe H1; iapply pwW_of $$ H2
+
+/-- The window's half agrees with any other piece of the record. -/
+theorem pwW_agree (hk : RaftHooks GF) (i : SID) (g : GName) (v v' : Option Pend) (q : Qp) :
+    pwW (GF := GF) hk i g v ∗ ghostVar g q v' ⊢ ⌜v = v'⌝ ∗ pwW hk i g v ∗ ghostVar g q v' := by
+  unfold pwW
+  iintro ⟨⟨H1, H2⟩, H⟩
+  icombine H1 H gives %h
+  have e := h.2
+  try simp only [Option.some.injEq] at e
+  iframe; ipureintro; exact e
+
+/-- What raft lends at a write's step, closed: the record whole, or its three quarters and the client's receipt of
+the fourth (deposited with the client). -/
+theorem pwW_close (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
+    ghostVar (GF := GF) g (1 : Qp).half v ∗ pwW hk i g v ⊢
+      ghostVar g 1 v ∨ (ghostVar g (1 : Qp).half v ∗ ghostVar g (1 : Qp).half.half v ∗ hk.img.wb i g) := by
+  unfold pwW
+  iintro ⟨H, H1, (H2 | Hw)⟩
+  · ileft
+    ihave Hq := (ghostVar_split_half g (1 : Qp).half v).2 $$ [H1 H2]
+    · iframe
+    iapply (ghostVar_split_half g 1 v).2
+    isplitl [H]
+    · iexact H
+    · iexact Hq
+  · iright
+    isplitl [H]
+    · iexact H
+    isplitl [H1]
+    · iexact H1
+    · iexact Hw
+
 /-- What raft brings to the image law at the step `e`: the store's evidence of the write; under a
 snapshot, also the snapshot store's client view, at a latest that is not empty. (#68 H2b, helper fz) At a
-store write's step (`w`), raft also lends its pending-write record `g` whole (`ghostVar g 1 v`, named
-through the client's `tie`): raft holds it at every write's commit, so a client that keeps a half of it
+store write's step (`w`), raft also lends its pending-write record `g` whole (named through the client's `tie`):
+(helper fy) its own half and the window's (`pwW`, its second quarter possibly the client's receipt of a deposit): raft holds it at every write's commit, so a client that keeps a half of it
 (an answer parked by `core.respLaw`) knows no write's step comes while it does. -/
 def imgPre (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) (g : GName) (v : Option Pend) :
     ImgEv → IProp GF
-  | .w op => iprop(hk.img.ar i op ∗ hk.net.tie i g ∗ ghostVar g 1 v)
+  | .w op => iprop(hk.img.ar i op ∗ hk.net.tie i g ∗ ghostVar g (1 : Qp).half v ∗ pwW hk i g v)
   | .wsnap op lat => iprop(hk.img.ar i op ∗ ▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .snap lat => iprop(▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .lead => iprop(True)
@@ -206,7 +258,10 @@ theorem imgLaw_inv (γ : GNames) (ownSS : SnapLatest → IProp GF) (i : SID) :
   imodintro
   rcases e with op | ⟨op, lat⟩ | lat | _ <;> simp only [imgPost, imgPre] at *
   · icases Hpre with ⟨-, -, Hg⟩
-    iframe Hg; simp only [RaftHooks.trivial]; itrivial
+    ihave Hg := pwW_close _ i g v $$ Hg
+    icases Hg with (Hg | ⟨-, -, Hf⟩)
+    · iframe Hg; simp only [RaftHooks.trivial]; itrivial
+    · simp only [RaftHooks.trivial]; icases Hf with ⟨⟩
   · icases Hpre with ⟨-, Hss, -⟩
     isplitr
     · simp only [RaftHooks.trivial]; itrivial

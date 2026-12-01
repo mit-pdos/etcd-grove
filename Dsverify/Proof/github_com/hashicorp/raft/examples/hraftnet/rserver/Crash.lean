@@ -632,8 +632,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     icases Hw with (⟨%s, %p, %hp, -, Hwr⟩ | ⟨%mn, %mx, %ho, -, #Hcl, #Hll, -, #Hmn⟩)
     · unfold winRes
       icases Hwr with ⟨Hpw', -⟩
-      icombine Hpw Hpw' gives %hag
-      exact absurd hag.2 (by simp)
+      iexfalso; iapply pwWin_none _ _ p _ $$ [Hpw' Hpw]; iframe
     · subst ho
       ihave ⟨Hc, -, %hmn⟩ := dead_compact_lo (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X mn rfl $$ [Hc Hloa Hmn]
       · iframe Hc Hloa Hmn
@@ -651,8 +650,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq, Hx, Hro⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
     · unfold winRes
       icases Hwr with ⟨Hpw', -⟩
-      icombine Hpw Hpw' gives %hag
-      exact absurd hag.2 (by simp)
+      iexfalso; iapply pwWin_none _ _ p _ $$ [Hpw' Hpw]; iframe
     · obtain ⟨ho, hvt⟩ := ho
       subst ho
       ihave HW : iprop(stWin (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (.set (go!"LastVoteCand" : List w8) vb))

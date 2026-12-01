@@ -381,6 +381,10 @@ def antAr (γa : SID → GName) (i : SID) (op : WOp) : IProp GF :=
 def antCl (γa : SID → GName) (i : SID) (op : WOp) : IProp GF :=
   iprop(∃ (w : Write) (r : Nat) (v : NodeV), ⌜wop w = op⌝ ∗ armH γa i (some (w, r, v, true)))
 
+/-- (#68 H2b, helper fy) **The receipt of a write window's deposit** (`hk.img.wb`): none yet (the traced stores
+deposit nothing). -/
+def antWb (γa : SID → GName) (i : SID) (g : GName) : IProp GF := iprop(False)
+
 /-- The invariant at `X`, its per-server link open (`ac.lk = lkC`). -/
 theorem antAt_lk (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (X : AntSt) :
     antAt (GF := GF) ac X ⊣⊢ ghostVar ac.γ.coll (1 : Qp).half (X.nodes, X.S) ∗ ghostMapAuth ac.γ.tok 1 X.Tm ∗
@@ -397,7 +401,7 @@ happen (the snapshot store is empty). -/
 theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hids : ac.γg.srvs = ac.ids) (hm : sim_madeH.law) (hs : sim_sync.law) (hk : RaftHooks GF)
     (hN : hk.img.N = antN) (har : hk.img.ar = antAr γa) (hcl : hk.img.cl = antCl γa)
-    (ownSS : SnapLatest → IProp GF) (hss : ∀ lat, ownSS lat ⊢ ⌜lat = none⌝) (k : Nat) (i : SID)
+    (hwb : hk.img.wb = antWb γa) (ownSS : SnapLatest → IProp GF) (hss : ∀ lat, ownSS lat ⊢ ⌜lat = none⌝) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) :
     antInv (GF := GF) ac ∗ gprot.Inv ac.γg ⊢ imgLaw ac.γg hk ownSS i := by
   iintro ⟨#Hinv, #Hg⟩
@@ -491,6 +495,10 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     rw [har, hcl]
     unfold antAr
     icases Hpre with ⟨⟨%w, %r, %v, %hop, Ha⟩, -, Hpw⟩
+    ihave Hpw := pwW_close hk i gp pv $$ Hpw
+    icases Hpw with (Hpw | ⟨-, -, Hwb⟩)
+    rotate_left
+    · rw [hwb]; unfold antWb; icases Hwb with ⟨⟩
     subst hop
     unfold antInv
     imod inv_acc_timeless hNE $$ Hinv with ⟨HX, Hclose⟩

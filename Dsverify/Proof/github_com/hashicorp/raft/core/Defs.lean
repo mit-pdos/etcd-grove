@@ -1628,6 +1628,28 @@ def winPure (s : SState) (D : StableAbs) (g : w64) : Pend → Prop
   | .vote c _ _ => D.bytes.lookup (go!"LastVoteCand" : List w8) = some c
   | _ => True
 
+/-- (#68 H2b, helper fy) **A window's half of the main goroutine's pending-write record**, at `some p`: for a
+write that fires a step at its commit, the window's quarters (`pwW`: the second one the store may deposit with the
+client, raft lending both at the step); for a discard (a write under a snapshot, no record lent), a half. -/
+def pwWin (rc : RCtx GF) (i : SID) (p : Pend) : IProp GF :=
+  match p with
+  | .discard _ => iprop(ghostVar rc.dur.pw (1 : Qp).half (some p))
+  | .app _ | .cfg _ _ _ | .trunc _ _ _ _ _ _ | .fstore _ _ _ _ _ _ _ | .vote _ _ _ | .term _ =>
+    pwW rc.hk i rc.dur.pw (some p)
+
+/-- (helper fy) A window's half of the record refutes the record at `none` (no window open). -/
+theorem pwWin_none (rc : RCtx GF) (i : SID) (p : Pend) (q : Qp) :
+    pwWin rc i p ∗ ghostVar rc.dur.pw q (none : Option Pend) ⊢ False := by
+  cases p <;> simp only [pwWin]
+  case discard d =>
+    iintro ⟨H1, H⟩
+    icombine H1 H gives %h
+    exact absurd h.2 (by simp)
+  all_goals
+    iintro H
+    ihave ⟨%e, -⟩ := pwW_agree rc.hk i rc.dur.pw _ (none : Option Pend) q $$ H
+    exact absurd e (by simp)
+
 /-- (hraft_robust L0, R1 §3) **The window resource of a write that fires `p`** at the state `s` (a
 parameter; the crash law and a store's window take `∃ s p`): a quarter of the main goroutine's views of
 `s` and of the stable store (R2: the writer keeps the other quarters, so the window it gets back agrees
@@ -1636,7 +1658,7 @@ goroutine's view of `s` (lent to the store, so `s` is frozen in the window: only
 changes it), and the law's premises over `s`. The write's caller lends it (the contracts' `W`); the
 write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
 def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
-  iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
+  iprop(pwWin rc i p ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
     pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
     winFlight rc.hk i s p)
 
@@ -1924,7 +1946,8 @@ def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
 write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
 goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
-candidate keeps `voteMatches`, `dead_voteCand`), (#68 H2b) with the candidate's election in that term, not
+candidate keeps `voteMatches`, `dead_voteCand`), (#68 H2b, helper fy) the window's half of the pending-write record,
+set to the vote's (`pwW`, as `winRes`'s), (#68 H2b) with the candidate's election in that term, not
 behind the log, and the client's vote token (`pendAnn`), and (#68 H2 R6) a quarter of the role. The windows carry
 the client's tokens (`pendAnn`). (#68 H2b, helper sl) The rewrite of a value already stored (the third disjunct) is
 `NewRaft`'s of `CurrentTerm` only (`setCurrentTerm(currentTerm)`): the tracer reports it as the checker's unchanged term. -/
@@ -1932,7 +1955,7 @@ def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
       srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
-        pendAnn rc.hk i s (.vote vb li lt)) ∗ ∃ st : w32, roleW rc st) ∨
+        pendAnn rc.hk i s (.vote vb li lt) ∗ pwW rc.hk i rc.dur.pw (some (.vote vb li lt))) ∗ ∃ st : w32, roleW rc st) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
@@ -1961,7 +1984,7 @@ def stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p ∗ winPost rc.hk i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
       srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
-        pendAnn rc.hk i s (.vote vb li lt)) ∗ ∃ st : w32, roleW rc st) ∨
+        pendAnn rc.hk i s (.vote vb li lt) ∗ pwW rc.hk i rc.dur.pw (some (.vote vb li lt))) ∗ ∃ st : w32, roleW rc st) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))

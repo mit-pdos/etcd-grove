@@ -992,7 +992,7 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     (hpre : pre = true →
       StableOp.set (go!"LastVoteCand" : List w8) vb = .setU (go!"CurrentTerm" : List w8) (W64 1)) :
     slCtx ac γr γo γd tc i ∗ srvVq tc.rc s ∗ gprot.candIs ac.γg vb s.term li lt ∗
-      pendAnn tc.rc.hk i s (.vote vb li lt) ∗ roleW tc.rc st ⊢
+      pendAnn tc.rc.hk i s (.vote vb li lt) ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt)) ∗ roleW tc.rc st ⊢
       ∃ P : IProp GF, syncArgPre tc pre P ∗ (P -∗ wrStep tc (stEvV (.set (go!"LastVoteCand" : List w8) vb))
         (stWinB ac.γg tc.rc i (.set (go!"LastVoteCand" : List w8) vb))
         (tc.rc.hk.img.ar i (StableOp.set (go!"LastVoteCand" : List w8) vb).w)
@@ -1002,7 +1002,7 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     · rfl
     · exact absurd (hpre rfl) (by simp)
   subst hpf
-  iintro ⟨#Hctx, Hq, #Hcand, #Han, Hw⟩
+  iintro ⟨#Hctx, Hq, #Hcand, #Han, HpwW, Hw⟩
   unfold slCtx
   icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
   have hann : pendAnn tc.rc.hk i s (.vote vb li lt) = tokF ac.γ (.fact (voteFactOf vb s.term li lt)) := by
@@ -1010,8 +1010,8 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
   ihave #Htok : tokF ac.γ (.fact (voteFactOf vb s.term li lt)) $$ [Han]
   · rw [← hann]; iexact Han
   ihave Hsy := ant_syncDep ac H.hs H.hL H.hE' γa γr H.hlk H.hfx γo γd k i H.hik H.hk tc H.hsc H.hrR H.hel
-    H.hi H.hresp H.hsz false (srvVq tc.rc s) st $$ [Hinv Hg Hrd Hsi Hc Hd Hw Hq]
-  · iframe Hinv Hg Hrd Hsi Hc Hd Hw Hq
+    H.hi H.hresp H.hsz false iprop(srvVq tc.rc s ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt))) st $$ [Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW]
+  · iframe Hinv Hg Hrd Hsi Hc Hd Hw Hq HpwW
   iexists _
   iframe Hsy
   iintro HP
@@ -1019,7 +1019,8 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
       (fun v => { v with ann := some (.vcand vb) })
       iprop(slCtx ac γr γo γd tc i ∗ gprot.candIs ac.γg vb s.term li lt ∗ pendAnn tc.rc.hk i s (.vote vb li lt) ∗
         tokF ac.γ (.fact (voteFactOf vb s.term li lt)) ∗
-        ((depTok γd st ∗ srvVq tc.rc s) ∨ (roleW tc.rc st ∗ srvVq tc.rc s ∗ ⌜false = true⌝)))
+        ((depTok γd st ∗ (srvVq tc.rc s ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt)))) ∨
+          (roleW tc.rc st ∗ (srvVq tc.rc s ∗ pwW tc.rc.hk i tc.rc.dur.pw (some (.vote vb li lt))) ∗ ⌜false = true⌝)))
       (fun v => iprop(roleG γr i v.role ∗
         tokSet ac.γ (viewToks i (madeOf { v with ann := some (.vcand vb) })) ∗
         ⌜1 ≤ (madeOf { v with ann := some (.vcand vb) }).dur.term ∧
@@ -1029,7 +1030,7 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     iintro ⟨%hann0, %hbd, Hrole, #Hvt, Hview, #Hctx, #Hcand, #Han, #Htok, HP⟩
     unfold slCtx
     icases Hctx with ⟨Hinv, Hg, Hrd, Hsi, Hc, Hd⟩
-    icases HP with (⟨Hdt, Hq⟩ | ⟨-, -, %hf⟩)
+    icases HP with (⟨Hdt, Hq, HpwW⟩ | ⟨-, -, %hf⟩)
     rotate_left
     · cases hf
     imod roleSI_withdraw ac.γg γr γo γd tc.rc i v.role st $$ [Hsi Hdt Hrole] with ⟨Hw, Hrole, -, -⟩
@@ -1070,9 +1071,9 @@ theorem ant_stVoteCand (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     isplitr
     · ipureintro; exact ⟨rfl, hvt⟩
     iframe Hq
-    isplitr
+    isplitr [Hw]
     · iexists li, lt
-      iframe Hcand Han
+      iframe Hcand Han HpwW
       ipureintro; exact hup
     iexists st; iexact Hw
   unfold wrStep
@@ -1560,7 +1561,7 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         (P -∗ wrStep tc (stEvV op) (stWinB ac.γg tc.rc i op) (tc.rc.hk.img.ar i op.w) (tc.rc.hk.img.cl i op.w)) := by
   iintro ⟨#Hctx, #Hrest, HW⟩
   iunfold stWin at HW
-  icases HW with (⟨%s, %p, %hok, HW⟩ | ⟨%vb, %s, %hop, Hq, ⟨%li, %lt, #Hcand, %hup, #Han⟩, %st, Hro⟩ |
+  icases HW with (⟨%s, %p, %hok, HW⟩ | ⟨%vb, %s, %hop, Hq, ⟨%li, %lt, #Hcand, %hup, #Han, HpwW⟩, %st, Hro⟩ |
     ⟨%kb, %v0, %D, %g, %hop, Hst, Hpw⟩)
   · rcases p with es | ⟨e, k', p'⟩ | ⟨prev, pt, ents, lci, j, snd⟩ | ⟨prev, pt, ents, lci, j, lc, snd⟩ | d |
       ⟨c, li, lt⟩ | (t | _)
@@ -1594,7 +1595,7 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         iright; iexact Hq
   · obtain ⟨rfl, hvt⟩ := hop
     iapply ant_stVoteCand ac γa γr γo γd k i LF tc H vb s li lt st hvt hup pre hpre
-    iframe Hctx Hq Hcand Han Hro
+    iframe Hctx Hq Hcand Han HpwW Hro
   · obtain ⟨rfl, hv0, rfl⟩ := hop
     iapply ant_stSame ac γa γr γo γd k i LF tc H D g v0 hv0 pre
     iframe Hctx Hst Hpw

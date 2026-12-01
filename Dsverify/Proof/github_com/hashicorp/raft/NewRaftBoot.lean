@@ -416,7 +416,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   icases Him with ⟨%m, Hq, %hm⟩
   have hu : X.s.term ≤ uint.nat v := by
     have := termDurOk_le _ _ _ Hp.2.2.2.1; unfold curTermD at this; rw [h] at this; exact this
-  imod (img_open γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) none (img_masks rc.hk.img)) $$ [HIL Har Ht Hpw]
+  imod (img_open1 γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) none (img_masks rc.hk.img)) $$ [HIL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgSet_upd γ _ (img_masks rc.hk.img).2 i X.s m mc (uint.nat v) m.sc hu) $$ [HI H1 Hq Hqc]
@@ -751,7 +751,7 @@ theorem bootDiscard_win [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLat
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn', %mx', %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g ⟨d, rfl⟩ $$ [HW Hpw Hq Hsq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.discard d)) $$ Hpw

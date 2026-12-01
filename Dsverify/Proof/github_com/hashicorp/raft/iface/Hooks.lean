@@ -166,6 +166,10 @@ structure ImgHooks (GF : BundledGFunctors) where
   N : Namespace := nroot .@ "hraftimg"
   ar : SID → WOp → IProp GF := fun _ _ => iprop(True)
   cl : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper fy) **A write window's deposit receipt**: what a store that took the second quarter of the
+  window's pending-write record `g` (`pwW`, the client's deposit) leaves in its place, for raft to lend at the
+  write's step. None by default (`False`: the window comes back as lent). -/
+  wb : SID → GName → IProp GF := fun _ _ => iprop(False)
   /-- `N` is apart from raft's (`raftN`), the protocol's (`gprotN`) and the stores' (`storeN`)
   namespaces, which raft holds open where it calls the law. -/
   N_disj : (↑N : CoPset) ## ↑(nroot .@ "raft" : Namespace) ∧ (↑N : CoPset) ## ↑(nroot .@ "gprot" : Namespace) ∧

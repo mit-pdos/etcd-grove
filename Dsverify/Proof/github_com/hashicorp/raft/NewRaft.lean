@@ -436,8 +436,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
   · unfold winRes
     icases Hwr with ⟨HpwQ, -⟩
-    icombine Hpw HpwQ gives %Hag
-    cases Hag.2
+    iexfalso; iapply pwWin_none _ _ p' _ $$ [HpwQ Hpw]; iframe
   · cases Hvb.1
   iunfold stVq at HstQ
   icombine HstV HstQ gives %Hag

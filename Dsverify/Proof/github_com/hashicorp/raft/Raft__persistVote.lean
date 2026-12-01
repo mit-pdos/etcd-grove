@@ -47,8 +47,9 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
     iprop(srvV rc s ∗ stVS rc { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗ ghostVar rc.dur.pw 1 (none : Option Pend))
     $$ HInv Hdur Hs Hst Hci Ha Hro Hpw
-  ihave ⟨HW, HAU⟩ := Hwin $$ []
+  ihave Hwin1 := Hwin $$ []
   · iintro Hro Hpw Hs Hst; imodintro; iframe
+  imod Hwin1 with ⟨HW, HAU⟩
   wp_auto
   wp_apply_core Hset $$ Hk2s Hcs HW
   iintro HW Hnc
