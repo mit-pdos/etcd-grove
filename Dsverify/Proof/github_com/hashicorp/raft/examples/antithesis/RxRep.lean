@@ -793,3 +793,410 @@ end report
 end HraftAnt
 end EtcdGrove
 end Perennial
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftAnt
+
+open Iris Iris.BI HraftCheck HraftSim HraftCollect HraftTrace
+open github_com.hashicorp.raft github_com.hashicorp.raft.proto
+open github_com.hashicorp.raft.gprot (GNames Img)
+
+/-! ## The append's reply report -/
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+/-- (helper hh, §12.6 R7; open) **A heartbeat-shaped append answered with success acknowledges index `0`**: the
+answer's record (a success, at the request's term) gives raft's `ackIs i T 0`. Raft's `aeResp` allows its `isHb`
+disjunct instead (`processHeartbeat`'s); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` is not
+passed on), where `appendEntries` acknowledges, but its interface does not say so. -/
+def AeHbAckH (ac : AntCtx GF) (i : SID) : IProp GF :=
+  iprop(□ ∀ (snd : SID) (T pt : Nat) (γi : SpscNames) (im : Img),
+    γi ↪[ac.γ.fd i]□ ((NetMsg.ae snd T 0 pt [] 0, true, T, im) : NetMsg × Bool × Nat × Img) -∗
+    |={⊤}=> gprot.ackIs ac.γg i T 0)
+
+instance AeHbAckH_persistent ac i : Persistent (AeHbAckH (GF := GF) ac i) := by
+  unfold AeHbAckH; infer_instance
+
+/-- (helper hh, §12.6 R1-R9) **An append's reply report** (`aeRepH`), but for a heartbeat-shaped success's ack
+(`AeHbAckH`) and a failure's moved leader commit (`sim_replyAppendFailMoved.law`): FC2's bound named before the read
+(raft's bound on the success answer through the commit tie); the report at the frozen view (`ant_viewImg`), by the
+commit's case (`ant_repCommit`, `lateCommit_or_covered`); the flight's end (`ant_endRep`, D3's record with the bound),
+the view's flight pin back at `none` (`vf_close`). -/
+theorem ant_aeRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
+    (H : RxHyp ac γa γr k i tc) (hids : ac.γg.srvs = ac.ids)
+    (hresp : ∀ j m ok rt, tc.rc.hk.net.resp j m ok rt = respTok ac.γ j m ok) (hns : tc.rc.hk.noSnap = true)
+    (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length)
+    (htc : tc.rc.hk.net.tieC = fun j g => tieCF ac.γ j g) (hfm : sim_replyAppendFailMoved.law) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tieCF ac.γ i tc.rc.dur.ci ∗ AeHbAckH ac i ⊢
+      aeRepH ac tc (antWa ac.γ ac.γg) := by
+  have hi : i ∈ ac.ids := List.mem_of_getElem? H.hik
+  have hiγ : i ∈ ac.γg.srvs := by rw [hids]; exact hi
+  iintro #⟨Hinv, Hg, Hrd, Htie, Hhb⟩
+  unfold aeRepH aeReplyResp
+  rw [H.hdone, H.hcell, H.hfR, H.hsc, hns]
+  simp only [htc]
+  rw [H.hi, H.hγ]
+  iintro !> %rq %snd %T %prev %pt %ents %lci %ss %γi %γo %id %hsl #Hrq Hfh Hvq Htk #Hwae %rp #Hresp #Hfl #Hd #Hb Hcs Hu
+  iunfold antDone at Hd
+  icases Hd with ⟨%im, %hfr, #Hy⟩
+  -- (FC2) the read's bound
+  ihave #Hkb : (∃ kk : Nat, (⌜kk = 0⌝ ∨ cidxLb tc.rc kk) ∗
+      ⌜rp.Success' = true → Nat.min lci (prev + ents.length) ≤ kk⌝) $$ []
+  · icases Hb with (%hf | ⟨%g, #Hgt, #Hlb⟩)
+    · iexists 0
+      isplitr
+      · ileft; ipureintro; rfl
+      ipureintro; intro h; rw [hf] at h; cases h
+    · ihave %hge := dghostVar_agree (ac.γ.tci i) (some g) DFrac.discard (some tc.rc.dur.ci) DFrac.discard $$ [Hgt] [Htie]
+      · unfold tieCF; iexact Hgt
+      · unfold tieCF; iexact Htie
+      have hg : g = tc.rc.dur.ci := Option.some.inj hge
+      subst hg
+      iexists (Nat.min lci (prev + ents.length))
+      isplitr
+      · iright; iexact Hlb
+      ipureintro; intro _; exact Nat.le_refl _
+  icases Hkb with ⟨%kk, #Hkk, %hkk⟩
+  imodintro
+  iexists kk
+  isplitr
+  · iexact Hkk
+  iintro %c #Hc %hkc %r
+  ihave #Hw' := Hwae
+  iunfold antWaAe at Hw'
+  icases Hw' with ⟨#Hlt, #Hli, #Hpv, %hne⟩
+  -- the request's and the response's facts, before the report
+  iapply emitStep_preI _ _ _ _
+    iprop(⌜logN (HraftTrace.entsOf ents) ≤ 9 + 1072 * 64 ∧ gprot.AeBnd T prev pt ents lci ∧
+      (uint.nat rq.Term' = T ∧ uint.nat rq.PrevLogEntry' = prev ∧ uint.nat rq.PrevLogTerm' = pt ∧
+        uint.nat rq.LeaderCommitIndex' = lci) ∧ uint.nat rp.Term' < 2 ^ 63 ∧ uint.nat c < 2 ^ 62⌝)
+  isplitl []
+  · imod aeReq_len ac H.hsz rq snd T prev pt ents lci ss $$ [Hg Hrq] with %h2
+    · iframe Hg Hrq
+    ihave #Hrq' := Hrq
+    iunfold aeReq at Hrq'
+    icases Hrq' with ⟨%h4, -, -, -, #Hv, -⟩
+    imod gprot.aeValid_get ac.γg ⊤ CoPset.subseteq_top T prev pt ents lci $$ [Hg Hv] with ⟨%σ1, %hσ, -⟩
+    · iframe Hg Hv
+    ihave #Hrp' := Hresp
+    iunfold aeResp at Hrp'
+    icases Hrp' with ⟨#Hto, -⟩
+    imod gprot.termOk_lt ac.γg ⊤ (fun _ _ => CoPset.mem_full) (uint.nat rp.Term') $$ [Hg Hto] with %h3
+    · iframe Hg Hto
+    ihave #Hdc : (⌜uint.nat c = 0⌝ ∨ gprot.durLb ac.γg i (uint.nat c)) $$ []
+    · iunfold cidxProv at Hc
+      icases Hc with (%h | ⟨#Hd, -⟩)
+      · ileft; ipureintro; exact h
+      · iright; iexact Hd
+    imod dur_facts ac.γg i hiγ (uint.nat c) $$ [Hg Hdc] with ⟨%σd, %hσd, -⟩
+    · iframe Hg Hdc
+    imodintro; ipureintro; exact ⟨h2, hσ.2.2, h4, by omega, hσd.2.2.1⟩
+  iintro %hpre
+  obtain ⟨h2, hbnd, hf, hrt, hc62⟩ := hpre
+  have hfit := repFits_reply (antSCV ac γa γr k i) (r + 1) go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c
+    (antSCV_name ac H.hsz γa γr k i H.hik) (by decide) (by have := nameV_len snd; omega) h2
+  have hev : evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c =
+      evReply go!"append" (nameOf snd) (aeReqOf T prev pt ents lci) (aeRespOf (uint.nat rp.Term') rp.Success')
+        (uint.nat c) := by
+    rw [aeReqV_eq rq ents T prev pt lci hf hbnd, aeRespV_eq rp hrt]
+    unfold evReplyV evReply
+    rw [sint_nat c (by omega)]
+    rfl
+  rw [hev] at hfit ⊢
+  simp only [respFreshImg] at hfr
+  obtain ⟨hrtim, hok⟩ := hfr
+  cases hs : rp.Success'
+  · -- a failure (R8, R9)
+    rw [hs] at hfit
+    have hC : RepAccLF ac γr i (evReply go!"append" (nameOf snd) (aeReqOf T prev pt ents lci)
+        (aeRespOf (uint.nat rp.Term') false) (uint.nat c)) (fun v => { v with flight := none })
+        iprop(cellH ac.γ i (some γi) ∗ vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)) ∗ cpTk ac.γ (i, aeFact snd i T prev pt ents lci, id) ∗ antInv ac ∗
+          gprot.Inv ac.γg ∗
+          γi ↪[ac.γ.fd i]□ ((NetMsg.ae snd T prev pt ents lci, false, uint.nat rp.Term', im) : NetMsg × Bool × Nat × Img) ∗
+          cidxProv ac.γg tc.rc i (uint.nat c) ∗ tokF ac.γ (.ready (nameOf i)))
+        (fun v => iprop(⌜v.ann = none⌝ ∗ roleG γr i v.role ∗ tokSet ac.γ (viewToks i { v with flight := none }) ∗
+          cellH ac.γ i (some γi) ∗ vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)))) := by
+      intro v
+      iintro ⟨%hann, Hrole, #Hvt, Hv, Hvf, Hcs, Hvq, Htk, #Hinv, #Hg, #Hy, #Hc, #Hrd⟩
+      imod ant_viewImg ac γa H.hlk k i H.hik v γi _ $$ [Hv Hcs] with ⟨Hv, Hcs, %hfz⟩
+      · iframe Hinv Hv Hcs Hy
+      simp only at hfz
+      imod gprot.psLb_get ⊤ CoPset.subseteq_top ac.γg $$ Hg with ⟨%σ0, -, #H0⟩
+      imod ant_repCommit ac γa H.hlk hids k i H.hik tc.rc hresp hns hboot hn H.hdone v γi _ (uint.nat c) σ0
+        $$ [Hv Hcs] with ⟨Hv, Hcs, %σ, %hσ, #Hlb, Hw⟩
+      · iframe Hinv Hg H0 Hc Hv Hcs Hy
+      obtain ⟨hgσ, h0σ, hlog, hterm, hdur, -, hiσ⟩ := hσ
+      have hcur : v.cur = v.dur := NodeV.cur_none hann
+      ihave #Hwy : (∃ w : RWhy, ⌜w.V v (uint.nat c) ∧ w.A i (uint.nat c) σ⌝ ∗ tokSet ac.γ (w.toks i)) $$ [Hw]
+      · icases Hw with (%h0 | ⟨%c', %hc', #Htk'⟩ | ⟨%T', %Q, %hQ, #Hts, -⟩ | %hown)
+        · iexists RWhy.zr
+          isplitr
+          · ipureintro; exact ⟨h0, trivial⟩
+          simp only [RWhy.toks]
+          iapply tokSet_nil
+        · iexists RWhy.tok c'
+          isplitr
+          · ipureintro; exact ⟨hc', trivial⟩
+          simp only [RWhy.toks]
+          iapply tokSet_one; iexact Htk'
+        · iexists RWhy.led T' Q
+          isplitr
+          · ipureintro; exact ⟨⟨hQ.1, by rw [hcur]; omega⟩, hQ.2.1⟩
+          simp only [RWhy.toks]
+          iexact Hts
+        · exfalso
+          obtain ⟨_, _, _, _, _, _, -, h1, -⟩ := hown
+          simp at h1
+      icases Hwy with ⟨%w, %hwV, #Hwt⟩
+      imodintro
+      iexists (Tok.ready (nameOf i) :: w.toks i), [],
+        (fun σ => i ∈ σ.srvs ∧ uint.nat c ≤ (σ.srv i).dur.1 ∧ w.A i (uint.nat c) σ),
+        ((some (i, aeFact snd i T prev pt ents lci, id), false, none) : CpIO), σ
+      isplitr
+      · ipureintro
+        exact ⟨(accOk_replyAppendFailW simLaws.replyAppendFail hfm ac.cfg i snd v T prev pt ents lci
+            (uint.nat rp.Term') (uint.nat c) w (by rw [hcur]; omega) hwV.1).c _,
+          aStable_failW i v (uint.nat c) w, ⟨hiσ, hdur, hwV.2⟩,
+          cpOk_reply id (repliesAE_reply i snd T prev pt ents lci _ _), rfl⟩
+      isplitr
+      · iapply tokSet_cons; iframe Hrd; iexact Hwt
+      isplitl [Htk]
+      · simp only [cpTkO]; iexact Htk
+      iframe Hlb Hv Hvf
+      iintro - -
+      dsimp only
+      iframe Hrole Hcs Hvq
+      isplitr
+      · ipureintro; exact hann
+      iapply (show tokSet (GF := GF) ac.γ (viewToks i v) ⊢ tokSet ac.γ (viewToks i { v with flight := none })
+        from .rfl)
+      iexact Hvt
+    iapply antV_reportLF ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ (fun v => { v with flight := none })
+      (by show go!"rpc.reply" ≠ go!"boot"; decide) _ _ hC r hfit
+    iframe Hinv Hg Hrd Hcs Hvq Htk Hy Hc
+    iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, Hcs, Hvq⟩
+    imod ant_endRep ac γa H.hlk i hi γi
+      ((NetMsg.ae snd T prev pt ents lci, false, uint.nat rp.Term', im) : NetMsg × Bool × Nat × Img)
+      ((uint.nat c), none) (fun h => by obtain ⟨h1, -⟩ := h; simp at h1)
+      $$ [Hcs Hu] with ⟨Hcn, -, Hvp⟩
+    · iframe Hinv Hy Hcs Hu
+      simp only [repB]; itrivial
+    iunfold vfP at Hvp
+    icases Hvp with ⟨Hvq2, -, -⟩
+    imod vf_close ac.γ i v.flight (some (aeFact snd i T prev pt ents lci)) $$ [Hvf Hvq Hvq2] with ⟨Hv1, Hv2⟩
+    · iframe Hvf Hvq Hvq2
+    imodintro
+    rw [antSCV_R]
+    isplitl [Hidle Hrs Harm Happ Hrole Hv1]
+    · iunfold antRV
+      iexists { v with flight := none }
+      iframe Hidle Hrs Harm Hrole Happ Hv1 Hvt
+      isplitr
+      · ipureintro; exact hann
+      ipureintro; exact ht1
+    isplitr
+    · simp only [antWa, antWaResp, respTok]; itrivial
+    isplitr
+    · simp only [antWa]; iexact Hfl
+    isplitr
+    · ileft; ipureintro; rfl
+    iframe Hfh Hcn
+    iexists none; iexact Hv2
+  · -- a success (R1-R7)
+    rw [hs] at hfit hkk
+    obtain ⟨hrtT, hpm, hmu⟩ := hok hs
+    rw [hrtT] at hfit hrtim
+    rw [hrtT]
+    have hkc' : Nat.min lci (prev + ents.length) ≤ uint.nat c := Nat.le_trans (hkk rfl) hkc
+    have hC : RepAccLF ac γr i (evReply go!"append" (nameOf snd) (aeReqOf T prev pt ents lci)
+        (aeRespOf T true) (uint.nat c)) (fun v => { v with flight := none })
+        iprop(cellH ac.γ i (some γi) ∗ vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)) ∗ cpTk ac.γ (i, aeFact snd i T prev pt ents lci, id) ∗ antInv ac ∗
+          gprot.Inv ac.γg ∗
+          γi ↪[ac.γ.fd i]□ ((NetMsg.ae snd T prev pt ents lci, true, T, im) : NetMsg × Bool × Nat × Img) ∗
+          cidxProv ac.γg tc.rc i (uint.nat c) ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeHbAckH ac i ∗
+          aeResp ac.γg rp i T (prev + ents.length) (isHb prev ents lci) ss ∗ aeReq ac.γg rq snd T prev pt ents lci ss ∗
+          tokF ac.γ (.leader (nameOf snd) (T : Int)) ∗ gprot.leaderIs ac.γg T snd ∗ aePrev ac.γg true i T prev ents lci)
+        (fun v => iprop(⌜v.ann = none⌝ ∗ roleG γr i v.role ∗ tokSet ac.γ (viewToks i { v with flight := none }) ∗
+          cellH ac.γ i (some γi) ∗ vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)) ∗
+          tokF ac.γ (.fact (ackFactOf i snd T (prev + ents.length))) ∗
+          tokF ac.γ (.cidx (nameOf i) (uint.nat c : Int)) ∗ tokF ac.γ (.reci (T : Int) (uint.nat c : Int)))) := by
+      intro v
+      iintro ⟨%hann, Hrole, #Hvt, Hv, Hvf, Hcs, Hvq, Htk, #Hinv, #Hg, #Hy, #Hc, #Hrd, #Hhb, #Hresp, #Hrq, #Hlt, #Hli,
+        #Hpv⟩
+      iunfold vfH at Hvf
+      iunfold vfQ at Hvq
+      ihave %hfl := ghostVar_agree _ _ _ _ _ $$ Hvf Hvq
+      ihave Hvf : vfH ac.γ i v.flight $$ [Hvf]
+      · unfold vfH; iexact Hvf
+      ihave Hvq : vfQ ac.γ i (some (aeFact snd i T prev pt ents lci)) $$ [Hvq]
+      · unfold vfQ; iexact Hvq
+      imod ant_viewImg ac γa H.hlk k i H.hik v γi _ $$ [Hv Hcs] with ⟨Hv, Hcs, %hfz⟩
+      · iframe Hinv Hv Hcs Hy
+      simp only at hfz
+      have hvT : v.dur.term = T := by rw [hfz.1]; exact hrtim.symm
+      -- the replier's ack (a heartbeat shape: the open `AeHbAckH`)
+      ihave Hak : (|={⊤}=> gprot.ackIs ac.γg i T (prev + ents.length)) $$ []
+      · ihave #Hrp' := Hresp
+        iunfold aeResp at Hrp'
+        icases Hrp' with ⟨-, (%hf' | ⟨(%hhb | #Hak), -⟩), -⟩
+        · rw [hs] at hf'; cases hf'
+        · obtain ⟨h1, h2, h3⟩ := hhb
+          subst h1 h2 h3
+          simp only [List.length_nil, Nat.add_zero]
+          iunfold AeHbAckH at Hhb
+          iapply Hhb $$ %snd %T %pt %γi %im Hy
+        · imodintro; iexact Hak
+      imod Hak with #Hak
+      ihave #Hrq' := Hrq
+      iunfold aeReq at Hrq'
+      icases Hrq' with ⟨-, -, -, -, #Hv0, -⟩
+      ihave #Hdc : (⌜uint.nat c = 0⌝ ∨ gprot.durLb ac.γg i (uint.nat c)) $$ []
+      · iunfold cidxProv at Hc
+        icases Hc with (%h | ⟨#Hd, -⟩)
+        · ileft; ipureintro; exact h
+        · iright; iexact Hd
+      imod ae_reply_facts ac.γg i snd hiγ T prev pt ents lci (prev + ents.length) (uint.nat c) true
+        $$ [Hg Hv0 Hli Hdc] with ⟨%σa, %hσa, #Ha⟩
+      · iframe Hg Hv0 Hli Hdc
+        iright; iexact Hak
+      obtain ⟨-, haeA, hlA, hackA, -, -, -⟩ := hσa
+      imod ant_repCommit ac γa H.hlk hids k i H.hik tc.rc hresp hns hboot hn H.hdone v γi _ (uint.nat c) σa
+        $$ [Hv Hcs] with ⟨Hv, Hcs, %σ, %hσ, #Hlb, Hw⟩
+      · iframe Hinv Hg Ha Hc Hv Hcs Hy
+      obtain ⟨hgσ, haσ, hlog, hterm, hdur, -, hiσ⟩ := hσ
+      ihave #Hpv' : aePrev ac.γg tc.rc.hk.noSnap i T prev ents lci $$ []
+      · rw [hns]; iexact Hpv
+      ihave Hwy : (|={⊤}=> ∃ w : SWhy, ⌜w.V v (uint.nat c) lci (prev + ents.length) ∧ w.cw.A i (uint.nat c) σ⌝ ∗
+          tokSet ac.γ (w.toks i)) $$ [Hw]
+      · icases Hw with (%h0 | ⟨%c', %hc', #Htk'⟩ | ⟨%T', %Q, %hQ, #Hts, #Hld⟩ | %hown)
+        · imodintro
+          iexists SWhy.fol
+          isplitr
+          · ipureintro; exact ⟨⟨by omega, by omega⟩, trivial⟩
+          simp only [SWhy.toks]
+          iapply tokSet_nil
+        · imodintro
+          iexists SWhy.tok c'
+          isplitr
+          · ipureintro; exact ⟨hc', trivial⟩
+          simp only [SWhy.toks]
+          iapply tokSet_one; iexact Htk'
+        · have hT : T' ≤ T := by have := hQ.2.2; omega
+          ihave Hlc := lateCommit_or_covered ac.γg tc.rc i snd T T' (uint.nat c) prev ents lci hns hT hne
+            $$ [Hld Hli Hpv']
+          · iframe Hld Hli Hpv'
+          imod (fupd_mask_mono (E1 := (↑gprot.gprotN : CoPset)) (E2 := ⊤) (by simp)) $$ Hlc with %hlc
+          imodintro
+          rcases hlc with hlt | hcov
+          · iexists SWhy.led T' Q
+            isplitr
+            · ipureintro; exact ⟨⟨hQ.1, hlt, by omega⟩, hQ.2.1⟩
+            simp only [SWhy.toks]
+            iexact Hts
+          · iexists SWhy.fol
+            isplitr
+            · ipureintro; exact ⟨hcov, trivial⟩
+            simp only [SWhy.toks]
+            iapply tokSet_nil
+        · obtain ⟨snd0, T0, prev0, pt0, ents0, lci0, hy1, -, hc1, hc2⟩ := hown
+          simp only at hy1
+          cases hy1
+          imodintro
+          iexists SWhy.fol
+          isplitr
+          · ipureintro; exact ⟨⟨hc1, hc2⟩, trivial⟩
+          simp only [SWhy.toks]
+          iapply tokSet_nil
+      imod Hwy with ⟨%w, %hwV, #Hwt⟩
+      have hAe : AEok σ T prev pt ents lci := AEok_growsH haσ haeA
+      have hA : ReplyOkA i snd v prev pt ents lci (uint.nat c) w.cw σ := by
+        refine ⟨hiσ, ?_, ?_, ?_, ?_, hdur, hwV.2⟩
+        · rw [hvT]; exact haσ.2.2.1 T snd hlA
+        · rw [hvT]; exact haσ.2.2.2.2.2.2.1 i T _ (hackA rfl)
+        · rw [hvT]; exact hAe
+        · rw [hvT, hlog]
+          exact ae_agreeT σ hgσ.1 i hiσ T prev pt ents lci hAe (by rw [← hlog, hfz.2.1]; exact hpm)
+            (by rw [← hlog, hfz.2.1]; exact hmu)
+      have hacc := accOk_replyAppendOkW simLaws.replyAppendOk ac.cfg i snd v prev pt ents lci (uint.nat c) w hann
+        (by rw [hvT]; exact hfl) hwV.1
+      rw [hvT] at hacc
+      imodintro
+      iexists (Tok.ready (nameOf i) :: Tok.leader (nameOf snd) T :: w.toks i),
+        [Tok.fact (ackFactOf i snd T (prev + ents.length)), Tok.cidx (nameOf i) (uint.nat c), Tok.reci T (uint.nat c)],
+        ReplyOkA i snd v prev pt ents lci (uint.nat c) w.cw, ((some (i, aeFact snd i T prev pt ents lci, id), false, none) : CpIO), σ
+      isplitr
+      · ipureintro
+        exact ⟨hacc.c _, aStable_replyOk i snd v prev pt ents lci (uint.nat c) w.cw, hA,
+          cpOk_reply id (repliesAE_reply i snd T prev pt ents lci _ _), rfl⟩
+      isplitr
+      · iapply tokSet_cons; iframe Hrd; iapply tokSet_cons; iframe Hlt; iexact Hwt
+      isplitl [Htk]
+      · simp only [cpTkO]; iexact Htk
+      iframe Hlb Hv Hvf
+      iintro #Hnt -
+      dsimp only
+      iframe Hrole Hcs Hvq
+      isplitr
+      · ipureintro; exact hann
+      isplitr
+      · iapply (show tokSet (GF := GF) ac.γ (viewToks i v) ⊢ tokSet ac.γ (viewToks i { v with flight := none })
+          from .rfl)
+        iexact Hvt
+      iunfold tokSet at Hnt
+      isplitr
+      · iapply Hnt; ipureintro; simp
+      isplitr
+      · iapply Hnt; ipureintro; simp
+      iapply Hnt; ipureintro; simp
+    iapply antV_reportLF ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ (fun v => { v with flight := none })
+      (by show go!"rpc.reply" ≠ go!"boot"; decide) _ _ hC r hfit
+    iframe Hinv Hg Hrd Hcs Hvq Htk Hy Hc Hhb Hresp Hrq Hlt Hli Hpv
+    iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, Hcs, Hvq, #Hak, #Hci, #Hre⟩
+    imod ant_endRep ac γa H.hlk i hi γi
+      ((NetMsg.ae snd T prev pt ents lci, true, T, im) : NetMsg × Bool × Nat × Img)
+      ((uint.nat c), some T) (fun _ => ⟨rfl, hkc'⟩) $$ [Hcs Hu] with ⟨Hcn, -, Hvp⟩
+    · iframe Hinv Hy Hcs Hu
+      simp only [repB]
+      iframe Hci Hre
+    iunfold vfP at Hvp
+    icases Hvp with ⟨Hvq2, -, -⟩
+    imod vf_close ac.γ i v.flight (some (aeFact snd i T prev pt ents lci)) $$ [Hvf Hvq Hvq2] with ⟨Hv1, Hv2⟩
+    · iframe Hvf Hvq Hvq2
+    imodintro
+    rw [antSCV_R]
+    isplitl [Hidle Hrs Harm Happ Hrole Hv1]
+    · iunfold antRV
+      iexists { v with flight := none }
+      iframe Hidle Hrs Harm Hrole Happ Hv1 Hvt
+      isplitr
+      · ipureintro; exact hann
+      ipureintro; exact ht1
+    isplitr
+    · simp only [antWa, antWaResp, respTok]; iexact Hak
+    isplitr
+    · simp only [antWa]; iexact Hfl
+    isplitr
+    · icases Hb with (%hf' | ⟨%g, -, #Hlb⟩)
+      · cases hf'
+      iright
+      iexists g
+      simp only [antWa]
+      isplitr
+      · itrivial
+      iexact Hlb
+    iframe Hfh Hcn
+    iexists none; iexact Hv2
+
+end laws
+
+end HraftAnt
+end EtcdGrove
+end Perennial
