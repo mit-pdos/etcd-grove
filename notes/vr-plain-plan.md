@@ -30,7 +30,9 @@ addresses kept (Q5); every server a replica, `N` the number of servers (Q6); no 
   read through `wp_load_slice_index`.
 * **The boot table** is `etc/gen-driver-boottable.py`'s (its `vr` entry).
 
-Helpers proved `FromHostPort`/`Less` (h1), `WellFormed`/`AddrOk`/`decimal`/`Deployment.Addrs` (h2) and the
+Built in full on the VM (32526 jobs; `vr_robust` on `propext`, `Classical.choice`, `Quot.sound`), `etc/gates.sh`
+all passed on the VM (2026-12-01; run in the VM's sync directory with a scratch git index, since the
+sync carries no `.git`). Helpers proved `FromHostPort`/`Less` (h1), `WellFormed`/`AddrOk`/`decimal`/`Deployment.Addrs` (h2) and the
 configuration protocol (h3).
 
 The sections below are the phase-1 plan, kept as written then (§3's draft statement is superseded by the
