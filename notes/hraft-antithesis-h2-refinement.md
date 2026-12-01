@@ -1607,6 +1607,11 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   `γi` is the channel of the client's outstanding answer, so a sent answer on another channel can be neither handed out nor
   refuted. Proposed: the in-flight cell holds the client's channel token (`cellR : Option SpscNames → IProp`), lent to
   `flushArg`; and the tie's name in `AntNames` so `lkC` can name it (**lead's decision**; §8 "Helper fc").
+- (helper fd, 2026-11-30) fc's fixes built (`adbea4915d`: `cellR : Option SpscNames → IProp`, lent to `flushArg`'s flight
+  conjunct; `13f4c89f05`: `AntNames.tie`, owned through `antSrvPkg` → `chInit` → `rcInit`, `γt` gone). Stopped at a gap: the
+  set step's channel is not known fresh, so a stale `chan` of an error-answered flight can answer a later flight on the
+  same names. Proposed: `rxSet` lent `spscConsumer γc []`, the flight's end gives the client `spscConsumer γi [v]`, `lkC`
+  keeps the used channels' (**lead's decision**; §8 "Helper fd"). (b), (d), (e), (f) left.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3208,3 +3213,46 @@ Quot.sound, net.http.wp_initialize'`. ~0.9k lines added, 0.5k removed (raft ~0.1
   of `AeSendH`; the term token is minted by the send's report (`accOk_sendAeW`'s minted list `[.recd T lci, .term i T]`:
   `leader_le_term`, `Sim.term`, `SimC.curTerm`). `AeSendH` and `AntOpenAt.aeSend` are gone.
 
+
+### Helper fd (2026-11-30): fc's two fixes built; stopped at a gap: the set step's channel is not known fresh
+
+Branch `hraft-antithesis-h2b-fd/2026-11-30` (from the lead's `fc3b026b08`), commits `adbea4915d`, `13f4c89f05`; plan
+`/shared/tmp/i68h2/fd/PROGRESS.md`. No axiom, premise, `sorry` or `TopLevel*` text change; kits and raft untouched;
+`hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'` (all hraft
+targets built; `hraft_robust`/`hraft_nocrash_robust` not rebuilt: nothing they import changed). +218/-169 lines (10 files).
+
+**Built (fc's fixes, approved).**
+- `TracerCtx.cellR : Option SpscNames → IProp` (`adbea4915d`): the idle cell holds `cellR none`; `rxSet tc m γc := cellR
+  none ={⊤}=∗ cellR (some γc) ∗ reqAnn … ∗ chan …`; `flightCell`'s in-flight branch holds `cellR (some γi)` and its wand
+  takes it (`Pin resp -∗ cellR (some γi) -∗ |={⊤}=> replyStep … (Pout resp ∗ flightR null ∗ cellR none)`); `flushArg`'s
+  flight conjunct is lent it (`∀ γi, cellR (some γi) ={⊤}=∗ cellR (some γi) ∗ (P' ∨ …)`); the obligations' error branch
+  `cellR (some γi) ={⊤}=∗ flightR null ∗ cellR none`, their response branch takes `cellR (some γi)` after `done` and ends in
+  `cellR none`. `deliverOne`, `flushReply`, `New`'s spec, `ServerDefs`/`Deploy`'s field, `antCh` (`True`) follow.
+- The tie's name in `AntNames` (`13f4c89f05`): `AntNames.tie` allocated unset with the draw (`antTies_alloc`, `antPre`),
+  owned through `antSrvPkg` → `chInit` (a new premise of its wand) → `rcInit` (`antRcInit … N.γ.tie`); `antCh.tie i g :=
+  dghostVar (N.γ.tie i) discard (some g)`; the per-server name `γt` is gone from `antCh`, `antRoleG3`/`antRole_alloc` (a
+  triple now), `AntOpenAt`, `antOpenLaws`, `antLawCtx`.
+
+**Found: the set step's channel `γc` is not known fresh** (a placement the interface allows, Go does not). The flight
+state must be per channel (`done` names `γc`, helper da), so `rxSet` mints an exclusive per-channel `chan i m γc` and the
+reply's obligation identifies its answer by `γc`. Nothing in `rxSet`'s premises says `γc` was never used. Interleaving:
+(1) flight 1 at server `i` on a channel of names `γ`: `rxSet` mints `chan i m γ`; raft answers with an error (the
+interface allows it: `rpcRespP`'s `errOk` disjunct; raft's `processHeartbeat` does, unreachable in the antithesis since the
+traced transport drops `SetHeartbeatHandler`) without `respLaw`, keeping `chan i m γ`; the obligation's error branch ends
+the flight. (2) Flight 2: the deliverer's new channel has, for all the client can tell, the names `γ` again, same request
+`m`. With a per-channel `chan` the client cannot mint it (the key is taken: stuck); with a per-flight key (a counter) it
+can, but (3) raft calls `respLaw` with flight 1's `chan` at its image then, moves its image, and answers flight 2 on `γ`
+with that stale `done`: flight 2's obligation cannot tell it from its own flight's answer and reports a stale reply. In
+Go, `deliverOne` makes a new channel per request (`make(chan raft.RPCResponse, 1)`).
+**Proposed (tracer interface, proof-internal; the lead's call):** the set step is lent the new channel's consumer token at
+nothing received, `rxSet tc m γc := cellR none -∗ spscConsumer γc [] ={⊤}=∗ spscConsumer γc [] ∗ cellR (some γc) ∗ …`
+(`deliverOne` holds it then), and the flight's end gives the client the consumer token at the one value received
+(`spscConsumer γi [v]`: the cell's wand and both obligation branches take it; `flushReply` has it after the receive, now
+dropped). The client keeps the used channels' consumer halves in `lkC` (each at a one-element list), so a reused `γc` is
+refuted at the set (`dghostVar` agreement, `[] ≠ [v]`). Est. +60-100 lines (TracerDefs, RxDefs, `deliverOne`,
+`flushReply`); then (d) per channel as designed.
+
+**Left**: the decision above; then (d) (the flight state in `lkC` per channel: `chan` exclusive, `respLaw` parking `pw½
+none`, `done` a persistent record of `(ok, rt)` with the image frozen since, the wand's producer token kept for the
+flusher, the used channels), (b) (`beforeWrite` takes `flushArg tc P'`, the store laws build `P'` with `ant_deposit`; the
+arm records its deposit's key), (e) `rx`, (f) `aeFol`/`appFol`.
