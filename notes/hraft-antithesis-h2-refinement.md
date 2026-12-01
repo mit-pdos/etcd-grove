@@ -4196,3 +4196,31 @@ no longer marks when the transport received a TimeoutNow (B cannot tell; coverag
 firing on our streams), and the naive form (b0) is wrong, so the Go change must be (b2)'s and not "emit after the
 handoff". (a) is the right fix if B is meant to accept a tracer that reports the receive at the transport (any such
 tracer hits S2), and could go upstream; it is compatible with (b2) (B8). Either way S's fix is still needed (B7).
+
+### 12.6 (helper hh, 2026-12-01): the reply reports (`rxRep`) and FC2's reply read, case table
+
+Written before building (the rule: the interleavings first). FC2's read: `reportReply` reads `CommitIndex()` before it
+switches on the request's kind (tracer.go 131), so the read's bound `k` is named by the reply's step before the read
+(`replyStep`'s `∃ k, (⌜k = 0⌝ ∨ attS ∗ cidxLb k) ∗ ∀ c, cidxProv c -∗ ⌜k ≤ c⌝ -∗ …`): an append's obligation names
+`k = min lci (prev+|ents|)` for a success (raft's bound on the answer, `ChanAnn.tc`, through the client's commit tie
+`tieCF`), `0` otherwise; `attS` (`Attach` has run, at some names of the `attached` channel: `replyStep` is part of
+`isTracer`'s lock invariant, so it cannot name `isTracer`'s; `isTracer_att` moves `isTracer` to them) comes from the
+deliverer (`deliverOne` now takes `attDone`, `deliver` has it from `await`).
+
+The reply's report of an append (A), vote (V), pre-vote (P) answer `ok`, term `rt`, with commit `c` read. Every row is
+at the frozen image (§11 I1/I2: the open answered entry `γi`'s record `im` agrees with the image `M i` on `ub`, `log`,
+`vterm`, `sc`, `SlotOk.frz`; the view's stores are `M i`'s, `ImgD`), with `respFreshImg m ok rt im`.
+
+| # | case | commit `c`'s provenance | outcome |
+|---|---|---|---|
+| R1 | A success, not a heartbeat shape | `c = 0` | A: `.follower` (`0 ≤ lci`, `0 ≤ prev+|ents|`) |
+| R2 | A success | `c ≤ lci ∧ c ≤ prev+|ents|` (any provenance) | A: `.follower` |
+| R3 | A success | follower commit naming `done … γc` with `γc = γi` (this flight) | A: the records agree, so `c ≤ lci ∧ c ≤ prev+|ents|`: R2 |
+| R4 | A success | follower commit of an earlier flight `γc ≠ γi` | A: `γc`'s entry is closed (one open entry: the cell's), answered (a `done` is an answered stage), so D3's record `x` with `aeLow m0 ≤ x.1` (FC2) and `Tok.cidx x.1`: `.seen` at `x.1 ≥ c` |
+| R5 | A success | leader commit of `T' ≤ T` (`cidxLead`) | `lateCommit_or_covered` (the wire's `aePrev`, the sender's `leaderIs`, `snd ≠ i`): `lci < c`, `.leader T' Q` (`matchJ_acks`, `ledCommit_get`; `T' ≤ v.dur.term` from `σ.term i ≤ v.dur.term`); or covered: R2 |
+| R6 | any | boot | R (`boot` hook `False`) |
+| R7 | A success, heartbeat shape (`prev = 0, ents = [], lci = 0`) | any | **open**: `sim_replyAppendOk` needs `σ.acked i T 0`, raft's `aeResp` gives `⌜isHb⌝ ∨ ackIs` (the `hb` disjunct is `processHeartbeat`'s); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` is not passed on), where raft's `appendEntries` does ack, but its interface does not say so |
+| R8 | A failure | `c = 0`, R4 | A: `sim_replyAppendFail` (the commit not moved: `Tok.cidx`, `0` from `Sim`'s `commitOk`); a follower commit of this flight is refuted (the record's `ok = false` vs `done`'s `true`) |
+| R9 | A failure | leader commit not yet reported | **open**: B accepts (`LateCommit`, B 406-407), `sim_replyAppendFail.law` covers only the unmoved commit; a stale leader's append to a leader of a later term that has committed `c` and not yet sent or applied it reaches this. Needs `sim_replyAppendFailMoved.law` (as `sim_replyVoteMoved`) |
+| R10 | V any | `0`, R4 (`γc = γi` refuted: the records' requests differ, `.ae` vs `.rv`), leader | A: `accOk_replyVote`/`accOk_replyVoteLed` (a grant: the view's vote token, `viewToks`, from `respFreshImg`'s `vterm = T`, `sc = c` and the frozen image; `c ∈ srvs` by `candIs_srv`) |
+| R11 | P any | any | **open**: `sim_replyPrevote` needs `c ∈ σ.srvs` (no fact of a pre-vote request reaches the replier: the wire's pre-vote annotation is `True`, `pvReq` is the header) and, for a grant, `upToDate li lt` against the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give |

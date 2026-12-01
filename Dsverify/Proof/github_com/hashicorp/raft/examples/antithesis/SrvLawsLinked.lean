@@ -100,7 +100,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   req := fun _ _ => iprop(True)
   flight := fun i m => ftH N.γ i (some m)
   done := fun i m γc ok rt => antDone N.γ i m γc ok rt
-  wa := antWa N.γ
+  wa := antWa N.γ N.γg
   flightR := fun i _ => iprop(frH N.γ i ∗ ∃ f : Option Fact, vfH N.γ i f)
   cellR := fun i o => cellH N.γ i o
   R := antRV (antACc D N h) N.γa γr
@@ -109,8 +109,8 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   linkMask := ↑gprotN
   ext := iprop(True)
   rcInit := fun i => iprop(antRcInit γr γo γd N.γ.tie N.γ.tci i ∗ monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0)
-  wa_ch := antWa_ch N.γ
-  wa_back := antWa_back N.γ
+  wa_ch := antWa_ch N.γ N.γg
+  wa_back := antWa_back N.γ N.γg
   chan := fun i m γc => antChan (antACc D N h) i m γc
   tie := fun i g => tieF N.γ i g
   tieC := fun i g => tieCF N.γ i g
@@ -156,7 +156,7 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
   aeFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rxRep : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    antRepLaws (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
+    antRepLaws (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ N.γg)
   rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     TnRoleH (antTc K D N h γr γo γd).ac γr (sidOf (W64 ((k + 1 : Nat) : Int)))
   appFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -333,7 +333,7 @@ theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γT γC 
   iexact H
 
 theorem antTc_wa (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
-    (γr γo : SID → GName) (γd : SID → RoleD) : (antTc K D N h γr γo γd).wa = antWa N.γ := rfl
+    (γr γo : SID → GName) (γd : SID → RoleD) : (antTc K D N h γr γo γd).wa = antWa N.γ N.γg := rfl
 
 theorem tcOf_rc (T : SrvT GF) (j : w64) (rc : RCtx GF) : (tcOf T j rc).rc = rc := rfl
 

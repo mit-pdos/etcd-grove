@@ -67,13 +67,14 @@ theorem cpOut_recvTk (γ : AntNames) (x : CpT) : cpOut (GF := GF) γ (some x, tr
 /-! ## The open part: the reply reports -/
 
 /-- (helper he) **An append's reply report** (`aeReplyObl`'s response case), from what its delivery leaves it: the
-idle token's half, the view's flight pin at the request's fact, its copy ticket, the request's facts. -/
+idle token's half, the view's flight pin at the request's fact, its copy ticket, the request's facts, (helper hh) the
+wire's facts for the reply (`antWaAe`: the sender's leadership, `aePrev`, the sender not the receiver). -/
 def aeRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap)
       (γi γo : SpscNames) (id : Nat),
     ⌜snd.length ≤ 64⌝ -∗ aeReq tc.γ rq snd T prev pt ents lci ss -∗ frH ac.γ tc.i -∗
     vfH ac.γ tc.i (some (aeFact snd tc.i T prev pt ents lci)) -∗
-    cpTk ac.γ (tc.i, aeFact snd tc.i T prev pt ents lci, id) -∗
+    cpTk ac.γ (tc.i, aeFact snd tc.i T prev pt ents lci, id) -∗ antWaAe ac.γ ac.γg tc.i snd T prev ents lci -∗
     aeReplyResp tc wa rq snd T prev pt ents lci ss γi γo)
 
 /-- (helper he) **A vote request's reply report** (`rvReplyObl`'s response case). -/
@@ -188,14 +189,14 @@ and given back), the view's flight pin moved to the request's fact, the set step
 case `ant_rxErr`, its response case the open `aeRepH`). -/
 theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ aeRepH ac tc (antWa ac.γ) ⊢
-      aeRxLaw tc (antWa ac.γ) := by
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ aeRepH ac tc (antWa ac.γ ac.γg) ⊢
+      aeRxLaw tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hg, Hrd, Hrep⟩
   unfold aeRxLaw
   iintro !> %rq %snd %T %prev %pt %ents %lci %ss %r %γc %γo Hfr #Hrq Hwq
   rw [H.hi] at *
   simp only [antWa, antWaReq]
-  icases Hwq with ⟨Hcp, #Htm, %hsl⟩
+  icases Hwq with ⟨Hcp, #Htm, %hsl, #Hwae⟩
   ihave ⟨%id, Htk⟩ := cpAnn_ae ac.γ snd i T prev pt ents lci $$ Hcp
   simp only [cpTkO]
   rw [H.hfR]
@@ -292,13 +293,13 @@ theorem ant_aeRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   · iunfold aeRepH at Hrep
     rw [H.hi]
     unfold vfH
-    iapply Hrep $$ %rq %snd %T %prev %pt %ents %lci %ss %γc %γo %id [] Hrq Hfh Hvf Htk
+    iapply Hrep $$ %rq %snd %T %prev %pt %ents %lci %ss %γc %γo %id [] Hrq Hfh Hvf Htk Hwae
     ipureintro; exact hsl
 
 /-- (helper he) **A vote request's delivery** (`rvRxLaw`, not reported): the set step and the reply's obligation. -/
 theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ rvRepH ac tc (antWa ac.γ) ⊢ rvRxLaw tc (antWa ac.γ) := by
+    antInv ac ∗ rvRepH ac tc (antWa ac.γ ac.γg) ⊢ rvRxLaw tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hrep⟩
   unfold rvRxLaw
   iintro !> %rq %c0 %T %li %lt %γc %γo Hfr #Hrq Hwq
@@ -326,7 +327,7 @@ theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
 /-- (helper he) **A pre-vote's delivery** (`pvRxLaw`, not reported). -/
 theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ pvRepH ac tc (antWa ac.γ) ⊢ pvRxLaw tc (antWa ac.γ) := by
+    antInv ac ∗ pvRepH ac tc (antWa ac.γ ac.γg) ⊢ pvRxLaw tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hrep⟩
   unfold pvRxLaw
   iintro !> %rq %c0 %T %γc %γo Hfr #Hrq -
@@ -349,8 +350,8 @@ theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
 set step and the reply's obligation (the open `tnRepH`). -/
 theorem ant_tnRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tnRepH ac tc (antWa ac.γ) ⊢
-      tnRxLaw tc (antWa ac.γ) := by
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ tnRepH ac tc (antWa ac.γ ac.γg) ⊢
+      tnRxLaw tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hg, Hrd, Hrep⟩
   unfold tnRxLaw
   iintro !> %rq %c0 %r %γc %γo Hfr #Hrq Hwq
@@ -438,7 +439,7 @@ theorem cpOk_replyTN (n src : Str) : CpOk (atNode n (evReplyTN src)) cpNone := b
 (`sim_replyTimeoutNow`, the view's `xfer` and `tnIn`), then the flight's end at it (`ant_endRep`, no record kept). -/
 theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ TnRoleH ac γr i ⊢ tnRepH ac tc (antWa ac.γ) := by
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ TnRoleH ac γr i ⊢ tnRepH ac tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hg, Hrd, Htr⟩
   unfold tnRepH tnReplyObl
   rw [H.hi, H.hdone, H.hcell, H.hfR, H.hsc]
@@ -502,8 +503,8 @@ theorem ant_tnRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
 /-- (helper he) **The receive path's laws** (`rxLaws`) from the reply reports (`antRepLaws`). -/
 theorem ant_rxLaws (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
     (H : RxHyp ac γa γr k i tc) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ antRepLaws ac tc (antWa ac.γ) ∗ TnRoleH ac γr i ⊢
-      rxLaws tc (antWa ac.γ) := by
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ antRepLaws ac tc (antWa ac.γ ac.γg) ∗ TnRoleH ac γr i ⊢
+      rxLaws tc (antWa ac.γ ac.γg) := by
   iintro #⟨Hinv, Hg, Hrd, Hrep, Htr⟩
   unfold antRepLaws
   icases Hrep with ⟨#Hae, #Hrv, #Hpv⟩
