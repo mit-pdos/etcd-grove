@@ -1742,8 +1742,46 @@ obligation's quarter and `ant_endRep`'s, so call `ant_endRep` inside the report'
 `ant_tnRep` does) before rebuilding `antRV`. `ant_endRep`'s `hxy` (`aeOk y → x.2 = some T ∧ aeLow y.1 ≤ x.1`) is where
 FC2's reply read enters; nothing else of §12.2 needs it.
 
+### Helper hh (2026-12-01): FC2's reply read built; the append's and the vote's reply reports proved, `rxRep` narrowed
+
+Branch `hraft-antithesis-h2b-hh/2026-12-01` (from the lead's `b546f77e35`, the lead's `6e694fc563` merged: hj). Plan and
+packet: `/shared/tmp/zeldovich-proving-3/h2b/hh/{PROGRESS,PACKET}.md`. No axiom, `sorry`, premise, `TopLevel*` text, raft
+(`core/`, `iface/`), kit or trusted change; every file changed is under `examples/antithesis` (the tracer's Lean specs
+included). The antithesis tree builds on the VM to `TopLevelRobustness`; `hraft_antithesis_robust_nocrash_of'` prints
+`propext, Classical.choice, Quot.sound, net.http.wp_initialize'`. Case table: §12.6.
+
+**Built.**
+- **FC2's read** (§12.2 F-11, F-12): `replyStep t tc …` names the read's bound before the kind switch (tracer.go reads
+  `CommitIndex()` first): `∃ k, (⌜k = 0⌝ ∨ attS t tc ∗ cidxLb tc.rc k) ∗ ∀ c, cidxProv c -∗ ⌜k ≤ c⌝ -∗ …`; `attS` (`Attach`
+  has run at some names of `attached`: the flight cell is inside `isTracer`, so it cannot name `isTracer`'s), `isTracer_att`;
+  `reportReply` passes the bound to `commitIndex`; `deliverOne` takes `attDone` (`deliver` has it from `await`);
+  `aeReplyResp` names `k` (`min lci (prev+|ents|)` for a success, from raft's bound through `tieCF`); `aeFlightStep` takes `attS`.
+- **The wire** (`antWaAe`, `antWaReq` over the protocol's names: `antWa γ γg j`): an append carries its sender's leader
+  token and `leaderIs`, `aePrev` (under `noSnap`) and `snd ≠ j` (rb's `lateCommit_or_covered` reads them at the reply); hj's
+  leader token and `snd ≠ j` are in it; a vote request carries `li < 2^63` (the reply's event).
+- **`RxRep.lean`**: `ant_viewImg` (I1/I2: the view's stores are the frozen record's image), `ant_repRec` (a follower commit's
+  `done`: this flight's, or a closed entry with D3's record and FC2's bound), `ae_reply_facts`, `dur_facts`, `vote_facts`,
+  `ant_repCommit` (the commit's case: `0`, a reported `c' ≥ c`, a leader commit with its acks, this flight's follower
+  commit), the acceptances by case (`RWhy`, `SWhy`, `accOk_replyAppendOkW`, `accOk_replyAppendFailW`, `accOk_replyVoteW`),
+  `antV_reportLF` (the view's flight pin lent), **`ant_aeRep`** (`aeRepH`) and **`ant_rvRep`** (`rvRepH`).
+
+**`AntOpenAt.rxRep` deleted**, replaced by three narrower fields:
+- `rxHb : antLawCtx ⊢ AeHbAckH ac i`: a heartbeat-shaped append (`prev = 0`, no entries, `lci = 0`) answered with success
+  acknowledges index `0` (`gprot.ackIs i T 0`). Raft's `aeResp` allows `⌜isHb⌝` instead of `ackIs` (`processHeartbeat`'s
+  disjunct); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` not passed on), where `appendEntries`
+  does ack. Fix: raft's consumer path (`aeRpcP`) gives `ackIs` always (hook class), or a lemma that `appendEntries` acks.
+- `rxFailMoved : sim_replyAppendFailMoved.law`: `Sim`'s law of an append's failure reply whose commit moved (a leader
+  commit of the replier not yet reported: a stale leader's append reaching a leader of a later term that has committed and
+  not yet sent or applied it). The binding accepts it (`LateCommit`, B 406-407); `sim_replyAppendFail.law` states only the
+  unmoved case. A `Sim/Commit.lean`-level proof, as `sim_replyVoteMoved`'s (a `Sim` contract: not mine to add).
+- `rxPv : antLawCtx ⊢ pvRepH …`: the pre-vote's reply report. `sim_replyPrevote.law` needs `c ∈ σ.srvs` (no fact of a
+  pre-vote request reaches the replier: the wire's pre-vote annotation is `True`), and for a grant `upToDate li lt` against
+  the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give (raft's `respFresh`
+  for a pre-vote says nothing of the log).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hh, 2026-12-01) FC2's reply read built (the read's bound through `replyStep`); `AntOpenAt.rxRep` deleted: the append's and the vote's reply reports proved (`RxRep.lean`, §8 "Helper hh", §12.6). Open: `rxHb` (a heartbeat-shaped success's `ackIs`: raft's `aeResp` `isHb` disjunct), `rxFailMoved` (`sim_replyAppendFailMoved.law`, a `Sim` law), `rxPv` (the pre-vote reply: no request fact, the grant's up-to-date check).
 - (helper hf, 2026-12-01) X1 stopped at the design (§12.3.A): S2, a binding gap (a TimeoutNow received before raft's own candidacy is credited to it; the later transfer election is REJECTED, `check/testdata/races/gen-s2.py`), makes the transfer's election and X1's client grant false as things stand: coordinator-E decides the fix (candidate: `role candidate` never consumes `tn`); then X1 by design G (`respLaw(.tn)` returns `tnSt true`, the flag's mirror, relational `processRPC`/`timeoutNow`, ~0.7-0.9k) and X2.
 - (helper hc, 2026-12-01) Raft's hook items F1, N1, FC1, FC2 of §12.0 built (`5782e4f7c7`, `a0d19cb5e7`, `7869b899fe`, `5ad94b60e6`; §8 "Helper hc"; kits `True`, axioms unchanged). Left for the client: `AntNames.tieC` set by the per-context step, and the reply's commit read under raft's bound (`replyStep`/obligations, `reportReply` passes `k` to `commitIndex`); `done` as `ha`'s persistent fragment.
 - (helper fg, 2026-11-30) `rx`: ff's fix built (`49554ffc40`, `flushSent`); the interface audit, (d), (b), (e), (f) left (§8 "Helper fg"; handed off).
@@ -4283,8 +4321,8 @@ at the frozen image (§11 I1/I2: the open answered entry `γi`'s record `im` agr
 | R4 | A success | follower commit of an earlier flight `γc ≠ γi` | A: `γc`'s entry is closed (one open entry: the cell's), answered (a `done` is an answered stage), so D3's record `x` with `aeLow m0 ≤ x.1` (FC2) and `Tok.cidx x.1`: `.seen` at `x.1 ≥ c` |
 | R5 | A success | leader commit of `T' ≤ T` (`cidxLead`) | `lateCommit_or_covered` (the wire's `aePrev`, the sender's `leaderIs`, `snd ≠ i`): `lci < c`, `.leader T' Q` (`matchJ_acks`, `ledCommit_get`; `T' ≤ v.dur.term` from `σ.term i ≤ v.dur.term`); or covered: R2 |
 | R6 | any | boot | R (`boot` hook `False`) |
-| R7 | A success, heartbeat shape (`prev = 0, ents = [], lci = 0`) | any | **open**: `sim_replyAppendOk` needs `σ.acked i T 0`, raft's `aeResp` gives `⌜isHb⌝ ∨ ackIs` (the `hb` disjunct is `processHeartbeat`'s); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` is not passed on), where raft's `appendEntries` does ack, but its interface does not say so |
+| R7 | A success, heartbeat shape (`prev = 0, ents = [], lci = 0`, any `pt`) | any | **open** (`AntOpenAt.rxHb`): `sim_replyAppendOk` needs `σ.acked i T 0`, raft's `aeResp` gives `⌜isHb⌝ ∨ ackIs` (the `hb` disjunct is `processHeartbeat`'s); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` is not passed on), where raft's `appendEntries` does ack, but its interface does not say so |
 | R8 | A failure | `c = 0`, R4 | A: `sim_replyAppendFail` (the commit not moved: `Tok.cidx`, `0` from `Sim`'s `commitOk`); a follower commit of this flight is refuted (the record's `ok = false` vs `done`'s `true`) |
-| R9 | A failure | leader commit not yet reported | **open**: B accepts (`LateCommit`, B 406-407), `sim_replyAppendFail.law` covers only the unmoved commit; a stale leader's append to a leader of a later term that has committed `c` and not yet sent or applied it reaches this. Needs `sim_replyAppendFailMoved.law` (as `sim_replyVoteMoved`) |
+| R9 | A failure | leader commit not yet reported | **open** (`AntOpenAt.rxFailMoved`): B accepts (`LateCommit`, B 406-407), `sim_replyAppendFail.law` covers only the unmoved commit; a stale leader's append to a leader of a later term that has committed `c` and not yet sent or applied it reaches this. Needs `sim_replyAppendFailMoved.law` (as `sim_replyVoteMoved`) |
 | R10 | V any | `0`, R4 (`γc = γi` refuted: the records' requests differ, `.ae` vs `.rv`), leader | A: `accOk_replyVote`/`accOk_replyVoteLed` (a grant: the view's vote token, `viewToks`, from `respFreshImg`'s `vterm = T`, `sc = c` and the frozen image; `c ∈ srvs` by `candIs_srv`) |
-| R11 | P any | any | **open**: `sim_replyPrevote` needs `c ∈ σ.srvs` (no fact of a pre-vote request reaches the replier: the wire's pre-vote annotation is `True`, `pvReq` is the header) and, for a grant, `upToDate li lt` against the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give |
+| R11 | P any | any | **open** (`AntOpenAt.rxPv`): `sim_replyPrevote` needs `c ∈ σ.srvs` (no fact of a pre-vote request reaches the replier: the wire's pre-vote annotation is `True`, `pvReq` is the header) and, for a grant, `upToDate li lt` against the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give |
