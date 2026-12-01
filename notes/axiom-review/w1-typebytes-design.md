@@ -2644,3 +2644,25 @@ succeed together (`dec_typ_set`).
 Full build `20261201-032841-3975995` (all roots): green, no `sorry` warning. `etc/tier-check.py --check`: ok (204
 known). `etc/tcb-report.py --check`: matches (355 axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2),
 `wal-safe` (18/0/3), `wal-tester` (11/0/2): match. Goal grep: only `W1.lean`.
+
+## 51. W1T-45 (2026-12-01): §43.4 step 5, the trusted edit, committed (`c84d3a93af`); merge and gates left
+
+### 51.1 START HERE
+
+Branch `w1-typebytes/2026-11-30`. `c84d3a93af` is §50.2-50.4 exactly (approved by the user 2026-12-01):
+`W1.lean` (`W1Bytes`; `AsOfW` over a byte set; lemmas restated; `AsOfOne` over `W1Bytes`; `W1Sat`'s line; header
+text, the 50.2 paragraph re-wrapped to the file's width, words as 50.2), `Abs.lean`'s `w1G_of_W1` `h1' := h1`
+(50.3), new `examples/osfs/semantics/premise_w1.go` (`W1Premise`) and `doc.go`'s row (50.4; gofmt, go vet clean).
+No axiom, statement, `sorry`, opaque or `Link` changed.
+
+**Next (the coordinator's split, 2026-12-01: W1T-45 stopped here near its context limit):** brief steps 2-4:
+merge the newest lean (`git fetch https://github.com/mit-pdos/etcd-grove.git lean`; merge drivers configured
+in this clone), build with a manifest matching the merged pin, full `etc/gates.sh` (log
+`/shared/tmp/w1type/gates45.log`), then the landing summary (commits, gates, TCB, the trusted diff = `c84d3a93af`
+alone, the three spec changes of stage 3, ledger entries) as §52 and a STATUS entry.
+
+### 51.2 Checks
+
+Full build `20261201-115837-4033287` (all roots, manifest `/shared/tmp/manifest-d76f.json`, pin `d76fe0fd5`):
+green, no `sorry` warning. `etc/tier-check.py --check`: ok (204 known). `etc/tcb-report.py --check`: matches (355
+axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2), `wal-safe` (18/0/3), `wal-tester` (11/0/2): match.
