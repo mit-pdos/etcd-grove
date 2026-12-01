@@ -295,6 +295,9 @@ theorem RawNode.acceptReady.wp_proof
   imod qCerts_of_srcs γ _ (ms1 ++ ms2) ⊤ CoPset.subseteq_top $$ Hlink HscertAll with #Hqc
   icases ownRaftGhost_storedRecs_keep _ _ _ $$ Hghost with ⟨Hghost, #Hlr⟩
   icases ownRaftGhost_terms_le _ _ _ $$ Hghost with ⟨%Htle, Hghost⟩
+  -- (2026-12-01, #66 T3b) a full prefix of the boundary with its records, for `durTie_intro`
+  icases (entails_wand (persistent_entails_left (ownRaftGhost_cmt γ id _))) $$ Hghost
+    with ⟨Hghost, %fpR, %HfpR, #HfrR, -⟩
   -- (2026-11-11, slice 28n) at a traced cluster, the log's numbers within the trace's bound, for the
   -- `Ready` line's event (`Hbnd`'s receipts' fit)
   imod ownRaftGhost_traceBoundIf γ id _ (γ.reTrace ≠ none) (fun h => (Hbnd h).2) $$ Hghost
@@ -1172,7 +1175,9 @@ theorem RawNode.acceptReady.wp_proof
       rw [Hlogst, Haf11, Hf_sents, Hf_uents]]
     exact Hip_last
   -- (durability stage II, G2; (i)) the durable state's tie after the `Ready`
-  ihave #HdurN : durTie γ rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
+  ihave #HdurS : durTieS γ rs s $$ []
+  · iapply durTie_tie γ rs s $$ Hdur
+  ihave #HdurNS : durTieS γ rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
     $$ []
   · -- (durability stage II, G2; (i)) the `Ready` keeps the durable state's tie: the batch handed out
     -- (`readyDurable`) is what the storage holds once it is appended, the whole log (`durFull_cut`)
@@ -1181,14 +1186,14 @@ theorem RawNode.acceptReady.wp_proof
     have Hst' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.stored =
         s.logst.sents ++ s.logst.uents := by
       rw [Hlogst, Haf11, Hf_sents, Hf_uents]
-    unfold durTie
+    unfold durTieS
     rw [Hp', Hst']
     iintro !> %_ %fp %Hfp #Hrec
     rw [← List.append_assoc]
     cases hl : L with
     | none =>
       have Hsn : s.logst.snap = none := (Hrdp.1 hl).2
-      ihave %H := Hdur $$ %(.inl Hsn) %fp %Hfp Hrec
+      ihave %H := HdurS $$ %(.inl Hsn) %fp %Hfp Hrec
       ipureintro
       obtain ⟨H1, H2⟩ := H
       show DurFull (readyDurable rs.dur (phsNext rs.phs hrd) L (nextUnstable s.logst)) _ ∧
@@ -1216,6 +1221,34 @@ theorem RawNode.acceptReady.wp_proof
       have Hidx' := Hidx
       rw [Hprev, Hsents, List.nil_append] at Hidx'
       exact DurFull_next_snap _ _ _ _ _ _ _ Hfp Hidx'
+  -- (2026-12-01, #66 T3b) and the drop witness, vacuous: the batch is all of the log, its snapshot lent
+  ihave #HdurN : durTie γ rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
+    $$ []
+  · have Hp' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.prev = s.logst.prev := by
+      rw [Hlogst, Haf1, Hf_prev]
+    have Hst' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.stored =
+        s.logst.sents ++ s.logst.uents := by
+      rw [Hlogst, Haf11, Hf_sents, Hf_uents]
+    have Hsn' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.snap =
+        L.map (fun l => snapId l.snap) := by
+      rw [Hlogst, Haf2, Hf_snap]
+      cases hl : L with
+      | none => exact (Hrdp.1 hl).2
+      | some l => exact (Hrdp.2 l hl).2.1
+    iapply durTie_intro γ rsN _ fpR (by rw [Hp']; exact HfpR)
+      (fun x hx => by
+        rw [Hsn'] at hx
+        cases hl : L with
+        | none => rw [hl] at hx; cases hx
+        | some l => rw [hl] at hx; exact ⟨l, hl, (Option.some.inj hx).symm⟩)
+      (fun _ => by
+        rw [Hp', Hst']
+        have := Hip_last
+        unfold plogLastIndexZ at this
+        simp only [List.length_append] at this ⊢
+        push_cast at this ⊢
+        omega) $$ HdurNS
+    iexact HfrR
   -- (#33 S4) the scope after: no snapshot handed out in it (none pending), what it reads kept
   have HLn : s.logst.snap = none → L = none := fun H => by
     cases hl : L with

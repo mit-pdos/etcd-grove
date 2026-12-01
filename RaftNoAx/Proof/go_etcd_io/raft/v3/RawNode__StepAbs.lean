@@ -327,14 +327,12 @@ local macro "step_tail" : tactic => `(tactic| (
               (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
               $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc'
                 Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
-          · rcases Hsl0 with ⟨Hpv0, Hsn0', -, -⟩ | ⟨-, Hpv0, Hsn0', -, Hc0, -⟩
-            · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn0' Hpv0 Hsd $$ Hdur
-            · iapply durTie_vac γ Hsn0'
-              intro l hl heq
-              obtain ⟨-, -, Hlc, -⟩ := Hloan.2.2.1 l hl
-              have : uint.Z (snapId sv0).index' = uint.Z (snapId l.snap).index' := by rw [heq]
-              simp only [snapId] at this
-              omega
+          · -- (2026-12-01, #66 T3b) the restore's drop witness (`durTie_snap`)
+            ihave #HGc := isMessage_snap_cert γ m sv0 scfg0 $$ [Hm0]
+            · iapply isMessageC_isMessage γ _ $$ Hm0
+            iapply durTie_snap γ (rs := rs) (rs' := { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }) (s := s) (by rfl) (by rfl) Hsd Ht1 Hsl0 Hpr
+              (snapCond_sip Hloan Hgh0.1.2.1) Hspv (fun l hl => (Hloan.2.2.1 l hl).2.2.1)
+              Hphs.durTV.1 $$ Hdur HGc
         isplitr
         · ipureintro
           rw [Htrm]
@@ -561,7 +559,15 @@ local macro "step_tail" : tactic => `(tactic| (
             (by rw [Hgx]; exact Hgtr) (by rw [Hgx]; exact Hglq)
             $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc'
               Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
-        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) $$ Hdur
+        · -- (2026-12-01, #66 T3b) a truncation's drop witness (`durTie_app`)
+          by_cases Happ : m.Type' = MsgApp
+          · ihave #Hm' := Hmsg $$ %MsgType.app %(by rw [Happ]; exact mtypeOf_MsgApp) %(by decide)
+            rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
+            ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
+            iapply durTie_app γ (rs := rs) (rs' := { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1
+              (Htrc Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents
+          · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd)
+              Ht1 (Hip4 Happ) $$ Hdur
       isplitr
       · ipureintro
         rw [Htrm]
@@ -798,7 +804,7 @@ theorem RawNode.Step.wp_absProof
           (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hfr.2.2.2.1 (.inl Hfr.2.1)) rfl (by omega)
           (by rw [LocalFrame.ns Hfr]; exact Hgtr) (by rw [LocalFrame.ns Hfr]; exact Hglq)
           $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
-        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) $$ Hdur
+        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) (by rw [Hfr.1]; exact Int.le_refl _) Hfr.2.1 $$ Hdur
       isplitr
       · ipureintro
         rw [Hfr.1, ← Htrm]
@@ -923,6 +929,7 @@ theorem RawNode.Step.wp_absProof
       have HnP : m.Type' ≠ MsgProp := by not_net
       icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
       icases ownRaftPhysC_persistRel cf rnv.raft' id s $$ Hphys with ⟨%Hpr, Hphys⟩
+      icases ownRaftPhysC_snapPrev cf rnv.raft' id s $$ Hphys with ⟨%Hspv, Hphys⟩
       icases ownRaftPhysC_gh cf rnv.raft' id s $$ Hphys with ⟨%Hgh0, Hphys⟩
       have Hrel := fun h => Hpr.2 (ack_snap_sip Hloan Hgh0.1.2.1 h)
       icases ownRaftPhysC_applying cf rnv.raft' id s $$ Hphys with ⟨%Hac0, Hphys⟩

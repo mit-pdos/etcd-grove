@@ -898,8 +898,8 @@ private theorem wp_RestartNode_impl
     simp only [restartP]; rw [HsT]
   ihave #Hph : prevHS γ.raft rnv.prevHardSt' hprev rs0.phs $$ []
   · iapply prevHS_intro γ.raft _ hprev $$ Hhard Hphw
-  ihave #Hdurt : durTie γ.raft rs0 s1 $$ []
-  · unfold durTie
+  ihave #HdurtS : durTieS γ.raft rs0 s1 $$ []
+  · unfold durTieS
     iintro !> %_ %fp' %Hfp2 #Hr2
     have Hfp2' : FullOk σ.base fp' := by
       have : s1.logst.prev = σ.base := Hlp
@@ -911,6 +911,16 @@ private theorem wp_RestartNode_impl
       rw [Hsd]; show DurFull S (fp' ++ σ.ents); rw [Hse]; exact H
     · show uint.Z S.base.index' ≤ uint.Z s.logst.prev.index'
       rw [Hlp]; exact Hsb
+  -- (2026-12-01, #66 T3b) the drop witness, vacuous: no snapshot pending, all of the log stable
+  ihave #Hdurt : durTie γ.raft rs0 s1 $$ []
+  · iapply durTie_intro γ.raft rs0 s1 fp
+      (by have h : s1.logst.prev = σ.base := Hlp; rw [h]; exact Hfp')
+      (fun x hx => by change s.logst.snap = some x at hx; rw [Hsn0] at hx; cases hx)
+      (fun _ => by
+        show uint.Z s.logst.prev.index' + (s.logst.stored.length : Int) < uint.Z s.logst.inprogress
+        have h2 := Hsvr.2
+        rw [Hlp, Hsd]
+        omega) $$ HdurtS Hfr
   -- (2026-11-02, stage II (t): stage II (m)'s `PhsOk`) `prevHardSt`'s record the node's hard state
   -- (the stored one), the lower bound zero, the commit below the unstable entries' start, no snapshot
   have HphsR : PhsOk rs0 s1 := by
