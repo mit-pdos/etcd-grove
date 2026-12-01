@@ -31,14 +31,14 @@ theorem raftLog.mustCheckOutOfBounds.wp_proof
     (wp_raftLog_firstIndex : raftLog.firstIndex.spec (GF := GF) (hG := hG))
     (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG)) :
     raftLog.mustCheckOutOfBounds.spec (GF := GF) (hG := hG) := by
-  intro l ls lo hi Hrange
+  intro l ls lo hi k Hrange
   wp_start as H
   iNamed H
   icases ownRaftLog_nowrap l ls $$ Hlog with ⟨%Hnw, Hlog⟩
   wp_auto
   wp_if_destruct
   · exfalso; word
-  wp_apply wp_raftLog_firstIndex _ ls $$ [$Hlog] as %fi ⟨Hlog, %Hfi, #Hcut⟩
+  wp_apply wp_raftLog_firstIndex _ ls k $$ [$Hlog $Hk] as %fi ⟨Hlog, %Hfi, #Hcut⟩
   wp_if_destruct
   · -- (D19i part 1) below the storage's boundary: `ErrCompacted`
     ihave #Hinit := isInitialized_access $$ Hpkg
@@ -54,7 +54,7 @@ theorem raftLog.mustCheckOutOfBounds.wp_proof
       refine ⟨by word, ?_⟩
       cases hs : ls.snap with
       | none => rfl
-      | some sid => exfalso; have := Hfi.2.2 (by simp [hs]); word
+      | some sid => exfalso; have := Hfi.2.2.1 (by simp [hs]); word
     iframe ErrCompacted
     iapply storPast_mono _ _ _ (by word : uint.Z lo ≤ uint.Z fi - 1)
     iapply storPast_of_cut
@@ -64,7 +64,8 @@ theorem raftLog.mustCheckOutOfBounds.wp_proof
   · exfalso; word
   iapply HΦ
   iframe Hlog
-  ileft; ipureintro; rfl
+  ileft; ipureintro
+  exact ⟨rfl, fun hs => by have := Hfi.2.2.2 hs; word⟩
 
 end proof
 

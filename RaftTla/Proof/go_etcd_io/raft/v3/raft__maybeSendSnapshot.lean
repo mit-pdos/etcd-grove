@@ -198,7 +198,8 @@ theorem raft.maybeSendSnapshot.wp_proof
     wp_apply raft.wp_load_idC $$ Hphys as Hphys
     wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
     icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
-    wp_apply wp_raftLog_firstIndex _ _ $$ [$Hlog] as %fi ⟨Hlog, %Hfi, -⟩
+    wp_apply wp_raftLog_firstIndex _ _ 0 $$ [$Hlog] as %fi ⟨Hlog, %Hfi, -⟩
+    · iapply storPast_zero
     ihave Hphys := Hlogback $$ Hlog
     wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
     icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩

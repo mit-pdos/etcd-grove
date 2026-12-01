@@ -610,12 +610,12 @@ def isStorageWith (sz : Bool) (P : StorState → IProp GF) (CT : Int → IProp G
      {{ (li : w64), RET (PairV #li #interface.nil);
          ⌜uint.Z li = uint.Z σ.prev.index' + (σ.ents.length : Int)⌝ ∗
          P σ }}) ∗
-  "#HFirstIndex" ∷ (∀ (σ : StorState),
-     {{ P σ }}
+  "#HFirstIndex" ∷ (∀ (σ : StorState) (n : Int),
+     {{ P σ ∗ (⌜n ≤ 0⌝ ∨ CT n) }}
        (App (Val #(methods i.ty go!"FirstIndex" i.v)) (Val #()))
      {{ (fi : w64), RET (PairV #fi #interface.nil);
          ⌜uint.Z σ.prev.index' + 1 ≤ uint.Z fi ∧
-           uint.Z fi ≤ max (uint.Z σ.prev.index') (uint.Z σ.fl) + 1⌝ ∗
+           uint.Z fi ≤ max (uint.Z σ.prev.index') (uint.Z σ.fl) + 1 ∧ n < uint.Z fi⌝ ∗
          (⌜uint.Z fi = uint.Z σ.prev.index' + 1⌝ ∨ CT (uint.Z fi - 1)) ∗
          P σ }}) ∗
   "#HTerm" ∷ (∀ (σ : StorState) (i0 : w64) (ec : GoInterface) (n : Int),
@@ -652,6 +652,11 @@ def isStorageWith (sz : Bool) (P : StorState → IProp GF) (CT : Int → IProp G
            es <+: (σ.ents.take (uint.Z hi - uint.Z σ.prev.index' - 1).toNat).drop
                     (uint.Z lo - uint.Z σ.prev.index' - 1).toNat⌝ ∗
          P σ) }}) ∗
+  -- (2026-12-01, #66 T2 phase 4a) a compaction point raft knows of is at most its floor or the
+  -- storage's boundary (`view_bound`)
+  "#HcutLe" ∷ □ (∀ (σ : StorState) (n : Int),
+     P σ -∗ CT n ={⊤}=∗
+     ⌜n ≤ max (uint.Z σ.prev.index') (uint.Z σ.fl)⌝ ∗ P σ) ∗
   "#Hbounded" ∷ □ (∀ (σ : StorState),
      P σ -∗
      ⌜(σ.pend = [] → uint.Z σ.prev.index' + (σ.ents.length : Int) < 2^61) ∧

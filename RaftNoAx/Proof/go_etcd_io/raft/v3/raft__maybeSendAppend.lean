@@ -124,12 +124,13 @@ local macro "msa_fetch" : tactic => `(tactic| (
   wp_apply raft.wp_load_maxMsgSizeC $$ Hphys as %mms ⟨%Hmms, Hphys⟩
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
-  wp_apply wp_raftLog_entries _ s.logst _ _ Hlo $$ [Hlog]
+  wp_apply wp_raftLog_entries _ s.logst _ _ 0 Hlo $$ [Hlog]
     as %sl_e %es_e %err_e ⟨Hlog, Hentr⟩
   · iframe
+    iapply storPast_zero
   icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflc, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
-  icases Hentr with (⟨%Herr_e, #HentsC0, %Hin, %Hpre⟩ | ⟨%Hsle, #Herr_e, #Hcut_e⟩)
+  icases Hentr with (⟨%Herr_e, #HentsC0, %Hin, %Hpre, %_⟩ | ⟨%Hsle, #Herr_e, #Hcut_e⟩)
   rotate_left
   · -- (D19i part 1) `ErrCompacted`: the application compacted past `pr.Next`; no entries, so
     -- `false` without `sendIfEmpty`, else a snapshot

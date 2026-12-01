@@ -144,7 +144,8 @@ theorem raftLog.term.wp_proof
     wp_auto
     ihave Hlog : ownRaftLog l ls $$ [Hl HStorage Huents Huents_cap]
     · reseal_raftLog
-    wp_apply wp_raftLog_firstIndex _ ls $$ [$Hlog] as %fi ⟨Hlog, %Hfi, #Hcut⟩
+    wp_apply wp_raftLog_firstIndex _ ls 0 $$ [$Hlog] as %fi ⟨Hlog, %Hfi, #Hcut⟩
+    · iapply storPast_zero
     by_cases Hb1 : uint.Z (i + W64 1) < uint.Z fi
     · -- below the compaction boundary: `ErrCompacted` (D19i part 1: possibly the
       -- application's, up to the floor)
@@ -226,7 +227,7 @@ theorem raftLog.term.wp_proof
       Hidx Hnowrap Hb1 Hb2 Hfi Hli Hcm Hap Hstore
       Hapg Hip Hsip Hsipn Hasz Hamx Hipb Hpersist Happlying Hpaused Huoff Hstor Hpend Hfl
       Hlent Hq Hprel Hsat Hfr
-    iclear HisStorage HLastIndex HFirstIndex HTerm HEntries Hbounded HSnapshot
+    iclear HisStorage HLastIndex HFirstIndex HTerm HEntries HcutLe Hbounded HSnapshot
       Hl_logger
       Hu_logger Husnap Hpksn Hcut
     clear lv uv' isv fi li σ

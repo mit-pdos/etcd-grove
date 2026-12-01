@@ -110,12 +110,12 @@ theorem raftLog.nextCommittedEnts.wp_proof
     -- (D19i part 1) from `applying + 1`, above the floor: no `ErrCompacted`
     icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflb, Hlog⟩
     icases ownRaftLog_ready_wf _ _ $$ Hlog with ⟨%Hrwf, Hlog⟩
-    wp_apply wp_raftLog_slice l ls (ls.applying + W64 1) (hi0 + W64 1) (ls.apmax - ls.apsize) ?_
+    wp_apply wp_raftLog_slice l ls (ls.applying + W64 1) (hi0 + W64 1) (ls.apmax - ls.apsize) 0 ?_
       $$ [Hlog] as %s %es %err0 ⟨Hlog, Hsr⟩
     · obtain ⟨⟨Hcb1, Hcb2, Hcb3⟩, Hcb4⟩ := Hcb
       specialize Hcb4 Hsn
       refine ⟨?_, ?_, ?_⟩ <;> word
-    · iexact Hlog
+    · iframe Hlog; iapply storPast_zero
     icases Hsr with (⟨%Herr0, #Hs, %Hes, Hcap⟩ | ⟨%Hle0, -, -⟩)
     ihave #Hs := entsCutRO_entsRO _ _ _ _ $$ Hs
     rotate_left
@@ -125,7 +125,7 @@ theorem raftLog.nextCommittedEnts.wp_proof
       word
     subst Herr0
     wp_auto
-    obtain ⟨-, Hlen, -, Hpre⟩ := Hes
+    obtain ⟨-, Hlen, -, Hpre, -⟩ := Hes
     iapply HΦ
     iframe Hlog Hs Hcap
     ipureintro

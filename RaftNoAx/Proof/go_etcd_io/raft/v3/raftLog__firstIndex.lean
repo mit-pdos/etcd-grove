@@ -29,9 +29,11 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 theorem raftLog.firstIndex.wp_proof
     (wp_unstable_maybeFirstIndex : unstable.maybeFirstIndex.spec (GF := GF) (hG := hG)) :
     raftLog.firstIndex.spec (GF := GF) (hG := hG) := by
-  intro l ls
+  intro l ls k
   wp_start as H
   iNamed H
+  unfold storPast
+  icases Hk with ⟨%n, %Hkn, #Hn⟩
   iNamed Hlog
   wp_auto
   ihave #Hsto : isStorageWith ls.sn.sz (ownStorage ls.sn lv.storage') (storCut lv.storage') (svCert ls.sn) lv.storage' $$ [HisStorage]
@@ -56,7 +58,7 @@ theorem raftLog.firstIndex.wp_proof
       have := word.unsigned_range sid.index'
       word
     isplitr
-    · ipureintro; exact ⟨by omega, by omega, fun _ => Hfe⟩
+    · ipureintro; exact ⟨by omega, by omega, fun _ => Hfe, fun h => by simp at h⟩
     ileft; ipureintro; exact Hfe
   | none =>
     rw [decide_eq_false (by simp [Hs])]
@@ -65,14 +67,15 @@ theorem raftLog.firstIndex.wp_proof
     wp_auto
     obtain ⟨Hsp, -, -⟩ : LogStoreOk none σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
     take_storage Hs
-    wp_apply HFirstIndex $$ HStorage as %fi2 ⟨%Hfi2, #Hcut, HStorage⟩
+    wp_apply HFirstIndex $$ %σ %n [$HStorage] as %fi2 ⟨%Hfi2, #Hcut, HStorage⟩
+    · iright; rw [← Hstok, Hstor]; iexact Hn
     rw [← Hstok]
     iapply HΦ
     isplitl [Hl HStorage Huents Huents_cap]
     · reseal_raftLog
     rw [Hsp, Hfl.1] at Hfi2
     isplitr
-    · ipureintro; exact ⟨Hfi2.1, Hfi2.2, fun h => by simp [Hs] at h⟩
+    · ipureintro; exact ⟨Hfi2.1, Hfi2.2.1, fun h => by simp [Hs] at h, fun _ => by omega⟩
     rw [Hsp, ← Hstor]
     iexact Hcut
 

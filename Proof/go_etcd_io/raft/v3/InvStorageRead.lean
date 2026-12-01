@@ -214,23 +214,30 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
     ipureintro; exact Hw
   -- FirstIndex
   isplitr
-  · iintro %σ
+  · iintro %σ %n
     imodintro
-    iintro %Φ Hown HΦ
+    iintro %Φ ⟨Hown, #Hn⟩ HΦ
     unfold ownStorage
     icases Hown with ⟨%e0, #Hcomp, #HFr, HO, Hend, Hau, %Hw⟩
+    have h2 := uint_nat_eq σ.prev.index'
+    ihave #Hc : storCompacted st (max (uint.nat σ.prev.index') n.toNat) $$ []
+    · icases Hn with (%Hn | #Hn)
+      · rw [Nat.max_eq_left (by omega)]; iexact Hcomp
+      · unfold storCut
+        by_cases Hle : n.toNat ≤ uint.nat σ.prev.index'
+        · rw [Nat.max_eq_left Hle]; iexact Hcomp
+        · rw [Nat.max_eq_right (by omega)]; iexact Hn
     iapply wp_fupd
-    wp_apply HF $$ %(uint.nat σ.prev.index') [$Hcomp] as %fi ⟨%Hfi, #Hfc⟩
+    wp_apply HF $$ %(max (uint.nat σ.prev.index') n.toNat) [$Hc] as %fi ⟨%Hfi, #Hfc⟩
     imod view_bound sn st σ Bnd _ $$ Hb Hconv Hau Hfc with ⟨Hau, %Hle⟩
     imodintro
     iapply HΦ
-    have h1 := uint_nat_eq fi; have h2 := uint_nat_eq σ.prev.index'; have h3 := uint_nat_eq σ.fl
+    have h1 := uint_nat_eq fi; have h3 := uint_nat_eq σ.fl
     isplitr
     · ipureintro
       obtain ⟨-, -, -, -, Hsg⟩ := Hw
-      constructor
-      · omega
-      · rcases Hle with h | h <;> omega
+      refine ⟨by omega, ?_, by omega⟩
+      rcases Hle with h | h <;> omega
     isplitr
     · iright
       unfold storCut
@@ -380,6 +387,22 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
       iexists e0
       iframe Hcomp HFr HO Hau Hend
       ipureintro; exact ⟨Ht0, H1, H2, H3, H4⟩
+  -- (#66 T2 phase 4a) a known compaction point is at most the floor or the boundary
+  isplitr
+  · iintro !> %σ %n Hown #Hn
+    unfold ownStorage
+    icases Hown with ⟨%e0, #Hcomp, #HFr, HO, Hend, Hau, %Hw⟩
+    unfold storCut
+    imod view_bound sn st σ Bnd _ $$ Hb Hconv Hau Hn with ⟨Hau, %Hle⟩
+    imodintro
+    isplitr
+    · ipureintro
+      obtain ⟨-, -, -, -, Hsg⟩ := Hw
+      have h2 := uint_nat_eq σ.prev.index'; have h3 := uint_nat_eq σ.fl
+      rcases Hle with h | h <;> omega
+    iexists e0
+    iframe Hcomp HFr HO Hau Hend
+    ipureintro; exact Hw
   -- the no-wrap bound
   isplitr
   · iintro !> %σ Hown
