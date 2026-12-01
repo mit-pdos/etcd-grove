@@ -644,11 +644,11 @@ the header says why even N is excluded (outside N = 2F+1, the disjoint-fast-quor
   inert**: the leader decides at its first counted reply (`2F - 1 = 1`; and `N/2 = 1`, so the slow
   path starts there too when the fast one is excluded), and at that reply its bookkeeping's `ballot`
   is -1 (`newLeaderBookkeeping`, `:1714`), below the reply's `VBallot` (the initial ballot, ≥ 0), so
-  `lb` takes the reply's attributes (`:1004-1009`) and `mergeAttributes` merges the reply with itself:
+  `lb` takes the reply's attributes (`:1003-1008`) and `mergeAttributes` merges the reply with itself:
   `allEqual` would be true there anyway. The fast-committed value is the replier's pre-accepted
   value, the case `fastReplies` with one reply already describes. Tested: `TestH48N3MergedIsReply`
   (the leader's deps `[-1 -1 -1]`, the replier's `[-1 0 -1]`, fast-committed `[-1 0 -1]`), and with
-  the skip deleted from the code the fork's whole test suite and this test pass unchanged.
+  the skip deleted from the code this test and the fork's whole `epaxos` test suite (mostly N = 5) still pass.
 - **F = 2, 3 (N = 5, 7)**: the proved path.
 - **F ≥ 4 (N ≥ 9)**: `allCommitted` (`:1025-1036`): the leader keeps `lb.committedDeps` (the maximum of
   the replies' `CommittedDeps` and its own `CommittedUpTo`) and takes the fast path only if every row
@@ -687,7 +687,7 @@ the header says why even N is excluded (outside N = 2F+1, the disjoint-fast-quor
   5 behind `decide` on goals that do not mention `nR` by name (found only by building); word bounds
   that were closed by computation now need `nR < 2 ^ 31` threaded in.
 
-**Step 2, F = 1 (N = 3): small, after step 1.** The model's `hPreAcceptReply` (`State.lean:668-701`)
+**Step 2, F = 1 (N = 3): small, after step 1.** The model's `hPreAcceptReply` (`State.lean:657-697`)
 gets the Go's branch (`nR ≤ 3`: `allEqual` unchanged); `HandlePreAcceptReply.lean:471` (today
 `decide (5 ≤ 3) = false`) proves both branches (+50-100). The invariant: at N = 3 a PREACCEPTED
 bookkeeping at the initial ballot has counted no reply (`preAcceptOKs = 0`: the first one decides,
