@@ -10,7 +10,7 @@ GOOSE = dict(
     # packages the kit runs, with its kit ported onto examples/lib/remote,
     # `examples/dsverify/epaxos` (a Go module of its own, module path the fork's with
     # "-epaxos": the swiftpaxos kit translates the same repository). Into the part `Dsverify/`,
-    # with gods (the real v1.18.1) translated into it too; remote, `net`, net/rpc and net/http
+    # with gods the main tree's (project gods, 2026-12-01; until then translated into the part); remote, `net`, net/rpc and net/http
     # the part `Net/`'s, lintest, porcupine, bufio and encoding/json (its model's names, J1 of
     # mit-pdos/etcd-grove#24) the main tree's.
     repo=None,
@@ -18,22 +18,17 @@ GOOSE = dict(
     local=os.path.join("examples", "dsverify", "epaxos"),
     root="Dsverify",
     lean_roots=["github.com/imdea-software/swiftpaxos-epaxos=Dsverify",
-                "github.com/emirpasic/gods=Dsverify",
+                "github.com/emirpasic/gods=",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                 "bufio=", "encoding/json=", "net/url=", "path=", "crypto/tls=",
                 "golang.org/x/net/http/httpguts=Net", "vendor=Net", "go/token=Net"],
-    packages=["github.com/emirpasic/gods/utils", "github.com/emirpasic/gods/containers",
-              "github.com/emirpasic/gods/maps", "github.com/emirpasic/gods/trees",
-              "github.com/emirpasic/gods/trees/redblacktree",
-              "github.com/emirpasic/gods/maps/treemap",
-              "./rpc", "./dlog", "./config", "./state", "./replica/defs", "./replica",
+    packages=["./rpc", "./dlog", "./config", "./state", "./replica/defs", "./replica",
               "./epaxos", "./master", "./examples/epaxosnet", "./examples/epaxosnet/cmd/orch"]
              + ["./examples/epaxosnet/cmd/client%d" % c for c in range(10)]
              + ["./examples/epaxosnet/cmd/server%d" % s for s in range(1, 7)],
-    owned=[os.path.join("github_com", "imdea_software", "swiftpaxos_epaxos"),
-           os.path.join("github_com", "emirpasic")],
+    owned=[os.path.join("github_com", "imdea_software", "swiftpaxos_epaxos")],
     std_models=["net/rpc", "net/http", "encoding/json"],
     # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
     # Next/Prev, rewritten without goto: models/README.md), so that the iterator is translated
@@ -41,12 +36,12 @@ GOOSE = dict(
     module_models={"github.com/emirpasic/gods": "models/gods"},
 )
 
-# etc/gen-init.py: gods' packages, the fork's, the kit's and its 17 programs
+# etc/gen-init.py: the fork's packages, the kit's and its 17 programs (gods' are the main tree's, `MAIN`)
 EPAXOS = 'github_com.imdea_software.swiftpaxos_epaxos'
 EPAXOS_NODES = ['orch'] + [f'client{c}' for c in range(10)] + [f'server{s}' for s in range(1, 7)]
-PKGS = [f'github_com.emirpasic.gods.{p}' for p in
-        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']] + \
-    [f'{EPAXOS}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+GODS = [f'github_com.emirpasic.gods.{p}' for p in
+        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+PKGS = [f'{EPAXOS}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
                                'epaxos', 'master', 'examples.epaxosnet']] + \
     [f'{EPAXOS}.examples.epaxosnet.cmd.{n}' for n in EPAXOS_NODES]
 PROGRAMS = {f'{EPAXOS}.examples.epaxosnet.cmd.{n}':
@@ -54,10 +49,10 @@ PROGRAMS = {f'{EPAXOS}.examples.epaxosnet.cmd.{n}':
             for n in EPAXOS_NODES}
 # the main tree's packages the part's closure adds to `NET_MAIN` (EPaxos: bufio, encoding/json
 # and net/http's)
-MAIN = ['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls']
+MAIN = ['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + GODS
 # of which the part generates the `Init.lean` (the main tree's, `shared_inits`, L1, 2026-11-24):
 # encoding/json's `wp_initialize'` is proved (J1, mit-pdos/etcd-grove#24), no longer an `InitHyp`
-MAIN_GEN = ['bufio', 'encoding.json']
+MAIN_GEN = ['bufio', 'encoding.json'] + GODS
 # initializers that are hypotheses: none.
 # net/rpc's and net/http's initializers are `Net/`'s (external; their `wp_initialize'` and
 # first-run `wp_init_first` Net's interim axioms, `etc/gen-init.py`'s `NET_AXIOM_INITS`)
@@ -146,7 +141,7 @@ specs, over the interim trust-boundary axioms listed in `etc/tcb-collections/dsv
 Proved in `Dsverify/Proof/github_com/imdea_software/swiftpaxos_epaxos/examples/epaxosnet/TopLevelRobustness.lean`.''',
         # the landed statement's imports, in its order (Bounds first; gods' treemap interface, remote's
         # `remoteGF`)
-        import_list=['public import Dsverify.Proof.Bounds',
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds',
                      f'public import Dsverify.Proof.{EPAXOS}.examples.epaxosnet.TopLevelDefs',
                      f'public import Dsverify.Proof.{EPAXOS}.Interface.Treemap',
                      'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',

@@ -24,7 +24,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swift
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.cmd.server5.Base
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.cmd.server6.Base
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Addrs
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Exts
+public import GooseLang.Ext.Net.ShaExts
 
 @[expose] public section
 

@@ -10,7 +10,7 @@ translated by this repository (the part's own translations, or `Net/`'s). Genera
 module
 
 public import Proof.runtime.PkgInitExt
-public import Dsverify.Code.encoding.gob
+public import Code.encoding.gob
 public import Dsverify.Code.github_com.go_redis.redis.v8.chunk0
 public import Dsverify.Code.github_com.gogo.protobuf.gogoproto
 public import Dsverify.Code.github_com.gogo.protobuf.proto

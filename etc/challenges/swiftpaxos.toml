@@ -1,0 +1,55 @@
+# swiftpaxos's proving challenge (etc/challenge-export.py swiftpaxos DIR; notes/plain-export.md): a plain
+# example (notes/swiftpaxos-plain-plan.md), its Lean in the part SwiftPaxos/. Written ahead of the
+# conversion (branch swiftpaxos-plain/2026-12-01): `--check` reports it pending until its statement
+# exists; export it once the conversion has landed.
+
+title = "SwiftPaxos"
+project = "swiftpaxos"
+root = "SwiftPaxos"
+go_dir = "examples/dsverify/swiftpaxos"
+go_pkg_dir = "examples/swiftnet"
+
+statement = "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.TopLevelRobustness"
+proof = "SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.TopLevelRobustness"
+namespace = "github_com.imdea_software.swiftpaxos.examples.swiftnet"
+theorem = "swiftpaxos_robust"
+
+proof_roots = ["SwiftPaxos.Spec", "SwiftPaxos.Proof"]
+owned = "github_com.imdea_software.swiftpaxos"
+# the package facts and gen-init's initializers and package table of every package of the part (the
+# system's, google/uuid's, concurrent-map's); `**` any name parts. `InitLinked` (master's) is a proof:
+# not given, left out as `left-gen-init`
+give = [
+  "SwiftPaxos.Proof.**.Base",
+  "SwiftPaxos.Proof.**.Init",
+  "SwiftPaxos.Proof.**.PkgTable",
+  # the vocabulary the gob axioms and the package facts are stated in (the wire model: fixed definitions,
+  # accepted on #47; the lead, 2026-12-01)
+  "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.RpcWire",
+  "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Counts",
+  "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Wire",
+]
+tcb_collection = "etc/tcb-collections/swiftpaxos.txt"
+
+# the trust-boundary axioms the landed kit's proof rests on (etc/tcb-collections/dsv-swiftpaxos.txt on
+# lean, 2026-12-01), allowlisted by name (the lead's list, #76). The export gives each one's declaring
+# module (the gob ones are the part's, `SwiftPaxos/Proof/encoding/gob/`) with the part's modules it imports
+allowed_axioms = [
+  { name = "Perennial.encoding.gob.Decoder.Decode.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.Encoder.EncodeW.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.NewDecoder.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.NewEncoder.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.wireBytes_exists", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.wireBytes_peel", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.wireFits_of", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.wp_initialize'", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.os.signal.Notify.wp_proofUsr1Sigs", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.context.WithCancel.wp_proofValBg", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.context.WithValue.wp_proofPtr", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.net.http.wp_init_first", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.net.http.wp_initialize'", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+]
+
+[prompt]
+system = "SwiftPaxos (a fast-path Paxos variant) over Go's net/rpc, for every deployment the driver accepts"
+check = "whose driver runs a linearizability check of the clients' history"

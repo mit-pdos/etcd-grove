@@ -13,10 +13,10 @@ GOOSE = dict(
     # net/rpc and net/http models the part `Net/`'s (std_models), lintest, porcupine, bufio and
     # encoding/hex and encoding/json (its model's names, J1 of mit-pdos/etcd-grove#24) the main
     # tree's. Names and types only, in the part (no model yet: their
-    # specs are the proof's hypotheses): encoding/gob, os/signal, github.com/google/uuid,
-    # github.com/orcaman/concurrent-map (`Dsverify/Code/**.toml`). gods v1.18.1 translated as
-    # project dsv-epaxos translates it (the same files: the red-black tree's iterator Next/Prev
-    # names only); its treemap's specs are hypotheses here too.
+    # specs are the proof's hypotheses): github.com/google/uuid,
+    # github.com/orcaman/concurrent-map (`Dsverify/Code/**.toml`). gods (project gods), encoding/gob
+    # and os/signal (project dist-std) the main tree's (2026-12-01, mit-pdos/etcd-grove#76; until
+    # then translated into the part).
     repo=None,
     rev=None,
     local=os.path.join("examples", "dsverify", "swiftpaxos"),
@@ -24,25 +24,20 @@ GOOSE = dict(
     lean_roots=["github.com/imdea-software/swiftpaxos=Dsverify",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
-                "github.com/emirpasic/gods=Dsverify", "github.com/google/uuid=Dsverify",
-                "github.com/orcaman/concurrent-map=Dsverify", "encoding/gob=Dsverify",
-                "os/signal=Dsverify",
+                "github.com/emirpasic/gods=", "github.com/google/uuid=Dsverify",
+                "github.com/orcaman/concurrent-map=Dsverify", "encoding/gob=",
+                "os/signal=",
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                 "bufio=", "encoding/hex=", "encoding/json=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
                 "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
-    packages=["github.com/emirpasic/gods/utils", "github.com/emirpasic/gods/containers",
-              "github.com/emirpasic/gods/maps", "github.com/emirpasic/gods/trees",
-              "github.com/emirpasic/gods/trees/redblacktree",
-              "github.com/emirpasic/gods/maps/treemap", "github.com/google/uuid", "github.com/orcaman/concurrent-map", "encoding/gob",
-              "os/signal",
+    packages=["github.com/google/uuid", "github.com/orcaman/concurrent-map",
               "./rpc", "./dlog", "./config", "./state", "./hook", "./replica/defs", "./replica",
               "./client", "./swift", "./master", "./examples/swiftnet",
               "./examples/swiftnet/cmd/orch"]
              + ["./examples/swiftnet/cmd/client%d" % c for c in range(6)]
              + ["./examples/swiftnet/cmd/server%d" % s for s in range(1, 7)],
-    owned=[os.path.join("github_com", "imdea_software"), os.path.join("github_com", "emirpasic"),
-           os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "orcaman"),
-           os.path.join("encoding", "gob"), os.path.join("os", "signal")],
+    owned=[os.path.join("github_com", "imdea_software"),
+           os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "orcaman")],
     std_models=["net/rpc", "net/http", "encoding/json"],
     # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
     # Next/Prev, rewritten without goto: models/README.md), so that the iterator is translated
@@ -54,8 +49,8 @@ GOOSE = dict(
                    "github.com/google/uuid": "models/uuid"},
 )
 
-# etc/gen-init.py: gods' packages and the fork's packages whose initializers keep nothing for the
-# node (generated `Init.lean`, over each package's hand-written `Base.lean`). Not here: `client`,
+# etc/gen-init.py: the fork's packages whose initializers keep nothing for the node (gods' are the
+# main tree's since 2026-12-01, `MAIN`; generated `Init.lean`, over each package's hand-written `Base.lean`). Not here: `client`,
 # `swift`, `concurrent-map`, the kit and its programs, whose first initialization hands the node's
 # boot thread owned resources (the mutable globals `swift.MaxDescRoutines`, `useFastAckPool`,
 # `concurrent-map`'s `SHARD_COUNT`, and `client`'s node ghost: `swift.mutGlobalsInit`,
@@ -69,16 +64,19 @@ SWIFT_NODES = ['orch'] + [f'client{c}' for c in range(6)] + [f'server{s}' for s 
 PROGRAMS = {f'{SWIFT}.examples.swiftnet.cmd.{n}':
             f'Proof/github_com/imdea_software/swiftpaxos/examples/swiftnet/cmd/{n}/PkgTable.lean'
             for n in SWIFT_NODES}
-PKGS = [f'github_com.emirpasic.gods.{p}' for p in
-        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']] + \
-    ['github_com.google.uuid'] + \
+GODS = [f'github_com.emirpasic.gods.{p}' for p in
+        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+PKGS = ['github_com.google.uuid'] + \
     [f'{SWIFT}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'hook', 'replica.defs', 'replica',
                               'master']]
 # the main tree's packages the part's closure adds to `NET_MAIN` (bufio, encoding/hex,
 # encoding/json, and net/http's); encoding/json's `wp_initialize'` is proved (J1,
-# mit-pdos/etcd-grove#24), no longer an `InitHyp`
-MAIN = ['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls']
-MAIN_GEN = ['bufio', 'encoding.hex', 'encoding.json']
+# mit-pdos/etcd-grove#24), no longer an `InitHyp`; (2026-12-01, mit-pdos/etcd-grove#76) gods, os/signal
+# and encoding/gob's names, the main tree's (encoding/gob's `wp_initialize'` the main tree's
+# trust-boundary axiom, `Proof/encoding/gob/Init.lean`: `HYP_INITS`)
+MAIN = ['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls',
+        'os.signal', 'encoding.gob'] + GODS
+MAIN_GEN = ['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS
 # initializers whose `wp_initialize'` is a trust-boundary axiom (their hand-written `Init.lean`;
 # dsv-fix3, #8 2026-11-25T02:20:53Z: until then the class `InitHyp`, a premise of the statement): the
 # names-only encoding/gob, github.com/google/uuid. Their imports: all (the default). Not
@@ -89,7 +87,7 @@ MAIN_GEN = ['bufio', 'encoding.hex', 'encoding.json']
 # by hand (until math-rand-isinit, 2026-11-24, `Dsverify/Proof/math/rand/Init.lean`'s `InitHyp`, a
 # premise of the statement).
 # Not os/signal (dsv-retire-1-inits, 2026-11-25): its `wp_initialize'` is proved (its `Init.lean`
-# generated, kit rabia's `PKGS`).
+# generated, the main tree's since 2026-12-01).
 # Not github.com/google/uuid (dsv-retire-2, 2026-11-25, #49 step 2): translated from its model
 # (models/uuid) with its variable `xvalues`, its `Init.lean` generated with a proved `wp_initialize'`
 HYP_INITS = ['encoding.gob']
@@ -198,7 +196,7 @@ initializations) are `Net/`'s proved specs, over the interim trust-boundary axio
 `Serve`, net/rpc's and net/http's `wp_initialize'`). The kit's own packages' first initializations
 are proved (`BootLinked.lean`, `BootCmdsLinked.lean`).
 Proved in `Dsverify/Proof/github_com/imdea_software/swiftpaxos/examples/swiftnet/TopLevelRobustness.lean`.''',
-        import_list=['public import Dsverify.Proof.Bounds',
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds',
                      f'public import Dsverify.Proof.{SWIFT}.examples.swiftnet.TopLevelDefs',
                      'public import Net.Statement.DistDeploy', 'public import Robustness.Statement'],
         open='open Iris Iris.BI Net Dsv',

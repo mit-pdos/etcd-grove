@@ -5,7 +5,7 @@ as hypotheses.
 -/
 module
 
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 public import Dsverify.Proof.gryff.examples.gryffnet.KitSpecs
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient

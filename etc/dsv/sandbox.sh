@@ -230,9 +230,10 @@ config_apply() {
     NSPAWN_ARGS+=(--setenv="LAB_AGENT_MODEL=${CFG[subagents]:-opus}")
 }
 
-# Challenges: exported by `etc/dsv/kitgen.py --export-challenge DIR KIT`: DIR the tree the agent gets
-# (CHALLENGE.txt, CLAUDE.md, the skill in .claude/skills/dsverify unless --no-skill), DIR.lab the
-# lab's files (OFFLINE.txt, MANIFEST.txt, comparator/, kitlibs-check/), never in a run's view.
+# Challenges: exported by `etc/dsv/kitgen.py --export-challenge DIR KIT` (a kit) or
+# `etc/challenge-export.py EXAMPLE DIR` (a plain example, notes/plain-export.md): DIR the tree the agent
+# gets (CHALLENGE.txt, CLAUDE.md, the skill in .claude/skills/dsverify unless --no-skill), DIR.lab the
+# lab's files (OFFLINE.txt, MANIFEST.txt, comparator/, a kit's kitlibs-check/), never in a run's view.
 # Their Go modules come from cache/gomod-challenge (a module cache of its own: one file proxy serves
 # one copy of each module version); their Lake packages, built, from cache/lean/lakepkgs-<key>/
 # (`sandbox.sh lakepkgs DIR`).
@@ -242,7 +243,7 @@ challenge_lab() {
     local d=$1
     [ -f "$d/CHALLENGE.txt" ] || die "$d: no CHALLENGE.txt (not an exported challenge)"
     [ -f "$d.lab/OFFLINE.txt" ] && [ -f "$d.lab/comparator/challenge.conf" ] ||
-        die "no $d.lab/OFFLINE.txt or $d.lab/comparator/challenge.conf (kitgen writes them beside the export)"
+        die "no $d.lab/OFFLINE.txt or $d.lab/comparator/challenge.conf (the export writes them beside it)"
     echo "$d.lab"
 }
 # lakepkgs_key DIR: the key of DIR's Lake packages: the manifest's packages, the toolchain, and the
@@ -569,7 +570,7 @@ EOF
         git -C "$W" init -q
         git -C "$W" add -A
         git -C "$W" -c user.name="dsverify lab" -c user.email=lab@localhost \
-            commit -q -m "challenge: $(sed -n 's/^kit: //p' "$W/CHALLENGE.txt") from etcd-grove $(sed -n 's/^source: //p' "$W/CHALLENGE.txt")"
+            commit -q -m "challenge: $(sed -n 's/^\(kit\|example\): //p' "$W/CHALLENGE.txt") from etcd-grove $(sed -n 's/^source: //p' "$W/CHALLENGE.txt")"
         git -C "$W" tag challenge
         chcommit=$(git -C "$W" rev-parse HEAD)
         [ -z "$(git -C "$W" status --porcelain)" ] || die "the work tree is not clean after the initial commit"

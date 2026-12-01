@@ -18,8 +18,8 @@ dsv-rabia's (`Dsverify/Proof/math/rand/Spec.lean`, the class `math.rand.Hyps`).
 module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Base
-public import Dsverify.Proof.math.rand.Spec
-public import Dsverify.Proof.os.signal.Spec
+public import Proof.math.rand.Spec
+public import Proof.os.signal.Spec
 
 @[expose] public section
 

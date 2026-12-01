@@ -217,7 +217,7 @@ trust-boundary axioms (their first-run initializers, net/http's `Handle` and `Se
 the result rests on is listed in `etc/tcb-collections/dsv-gryff.txt`. `encoding/binary`'s varint
 functions are Perennial's.''',
         # the landed statement's imports, in its order (Bounds first)
-        import_list=['public import Dsverify.Proof.Bounds',
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds',
                      f'public import Dsverify.Proof.{GRYFF}.examples.gryffnet.TopLevelDefs',
                      'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',
                      'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared'],

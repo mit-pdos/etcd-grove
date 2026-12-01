@@ -14,7 +14,7 @@ public import Dsverify.Proof.raxos.Hyp
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.log.Base
 public import Perennial.Proof.strings.Base
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

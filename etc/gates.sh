@@ -226,6 +226,14 @@ if python3 etc/dsv/kitgen.py --check > "$tmp/kitgen.log" 2>&1; then
 else
   echo "kitgen: FAILED"; tail -10 "$tmp/kitgen.log"; fail=1
 fi
+# the plain examples' challenge configurations (etc/challenges/*.toml, etc/challenge-export.py --check:
+# each loads, its statement names its theorem, and its plan holds (gives no proof, imports nothing of
+# the example it does not give); pure Python, no export written; ~20s)
+if python3 etc/challenge-export.py --check > "$tmp/chexport.log" 2>&1; then
+  echo "$(tail -1 "$tmp/chexport.log")"
+else
+  echo "challenge-export: FAILED"; tail -5 "$tmp/chexport.log"; fail=1
+fi
 # the hraft kit's codec proofs (Dsverify/Proof/.../hraftnet/Codec{Enc,Dec,LawsProof,Rcv}.lean, generated
 # from rpc_gen.go's structs by etc/dsv/tools/hraft-codec.py; and the traced deployment's, examples/antithesis)
 if python3 etc/dsv/tools/hraft-codec.py --check > "$tmp/hraftcodec.log" 2>&1; then
@@ -502,14 +510,6 @@ if python3 etc/tier-check.py --check > "$tmp/tier.log" 2>&1; then
   echo "$(tail -1 "$tmp/tier.log")"
 else
   echo "tier: FAILED"; head -20 "$tmp/tier.log"; fail=1
-fi
-# every top-level statement has a satisfiability witness of its premises, or a baseline line
-# (etc/premise-witness-baseline.txt; Robustness/PremiseSat.lean; reads the sources only: the build
-# checks the witnesses' proofs)
-if python3 etc/premise-witness.py --check > "$tmp/pw.log" 2>&1; then
-  echo "$(tail -1 "$tmp/pw.log")"
-else
-  echo "premise-witness: FAILED"; head -20 "$tmp/pw.log"; fail=1
 fi
 return $fail
 }

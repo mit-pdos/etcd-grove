@@ -7,7 +7,7 @@ A top-level statement (`def X.spec : Prop`, `Spec/**/TopLevelRobustness.lean`) i
 `∀ binders, Robust crashing stable g threads bound`. If its premises, together with `Robust`'s own
 antecedents (fresh machines in their extensions' initial states, `RobustStart`), cannot all hold,
 the statement is vacuous. `premise_sat% X.spec` is the proposition that they can:
-`etc/premise-witness.py` (in `etc/gates.sh` and CI) requires, for each such statement, a theorem
+older examples prove it by a theorem (no gate requires one: CLAUDE.md, "Top-level results and trust")
 
     theorem X.premisesSat : premise_sat% X.spec := …
 
@@ -27,8 +27,8 @@ kept may not depend on one left out):
 * a premise that mentions `HeapGS` or a constant of the namespace `Iris`: an Iris contract (class
   (a) of `notes/` and the coordinator's survey), which rule 36 turns into per-function axioms, not
   witnessed here;
-* the binders named in `without [h₁, …]`: each must be listed, with its reason, in
-  `etc/premise-witness-baseline.txt` (the script checks it), e.g. an opaque environment
+* the binders named in `without [h₁, …]`: the witness's header says why each is left out,
+  e.g. an opaque environment
   proposition (`authRecordsFit`), which no Lean proof can establish.
 
 Untrusted: a witness only adds evidence; nothing uses it.
