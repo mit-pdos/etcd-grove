@@ -19,7 +19,7 @@ instance of `kitLibs.premise`. The landed kit's own premises are one solution.
 -/
 module
 
-public import Dsverify.Proof.github_com.xiang90.paxos.examples.paxosnet.TopLevelDefs
+public import KitLibsCheckTest.paxoskit.TopLevelDefs
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 public import KitLibsCheckTest.paxos.KitLibs
 
