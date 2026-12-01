@@ -110,12 +110,17 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   · iapply (wf_false Φ D (fun h => by
       have := h.nn_le; simp only [Deployment.nn, maxNodes] at this; omega)) $$ HΦ
   have hns2 := Hif
+  have h30 : uint.Z (W64 1073741824) = 1073741824 := rfl
   wp_if_destruct
   · iapply (wf_false Φ D (fun h => by
-      have := h.nc_pos; simp only [Deployment.nc] at this; word)) $$ HΦ
+      have := h.nc_pos; simp only [Deployment.nc] at this; omega)) $$ HΦ
   have hnc1 := Hif
-  have hns : 1 ≤ D.nn ∧ D.nn ≤ maxNodes ∧ 1 ≤ D.nc := by
-    simp only [Deployment.nn, Deployment.nc, maxNodes]; refine ⟨by omega, by omega, by word⟩
+  wp_if_destruct
+  · iapply (wf_false Φ D (fun h => by
+      have := h.nc_le; simp only [Deployment.nc, maxClients] at this; omega)) $$ HΦ
+  have hnc2 := Hif
+  have hns : 1 ≤ D.nn ∧ D.nn ≤ maxNodes ∧ 1 ≤ D.nc ∧ D.nc ≤ maxClients := by
+    simp only [Deployment.nn, Deployment.nc, maxNodes, maxClients]; omega
   wp_apply (wp_map_make1 (K := GoString) (V := Bool)) as %mp Hm
   wp_method_call
   wp_call
@@ -184,7 +189,7 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     subst hkl
     rw [List.take_length] at Hok
     try wp_auto
-    iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2, Hok.2.1, Hok.2.2⟩) $$ HΦ
+    iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2.1, hns.2.2.2, Hok.2.1, Hok.2.2⟩) $$ HΦ
 
 end proof
 

@@ -75,8 +75,10 @@ func clone(d Deployment) Deployment {
 }
 
 // TestWellFormed: WellFormed accepts random deployments of every size within the bounds (1 to
-// MaxNodes chain nodes, 1 or more clients) and ExampleDeployment, and refuses each kind of
-// malformed one (a size out of the bounds, a repeated address, an invalid one).
+// MaxNodes chain nodes, 1 to MaxClients clients; up to 2000 clients tried) and ExampleDeployment,
+// and refuses each kind of malformed one (a size out of the bounds, a repeated address, an invalid
+// one). More than MaxClients clients (2^30 + 1 addresses, 32 GiB) is not tried: WellFormed checks
+// the size first, as it checks MaxNodes + 1 nodes.
 func TestWellFormed(t *testing.T) {
 	if !WellFormed(ExampleDeployment()) {
 		t.Fatalf("ExampleDeployment is not well formed")

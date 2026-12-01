@@ -139,6 +139,9 @@ attribute [irreducible] rpcNotModelled.ty
 @[reducible] noncomputable def MaxNodes [GooseExts] [GoGlobalContext] : val :=
   #(W64 255)
 
+@[reducible] noncomputable def MaxClients [GooseExts] [GoGlobalContext] : val :=
+  #(W64 1073741824)
+
 noncomputable def rnd [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/despreston/go-craq/examples/craqnet.rnd"
 
@@ -2824,7 +2827,7 @@ noncomputable def runNode.impl [GooseExts] [GoGlobalContext] : val :=
     their configuration addresses, then the clients' serve addresses, then their configuration
     addresses.
 
-    go: deployment.go:44:21 -/
+    go: deployment.go:48:21 -/
 noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -2917,10 +2920,10 @@ noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "as") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
 
-/-- WellFormed says whether d is a deployment the system runs: 1 to MaxNodes chain nodes, at least
-    one client, and every address (Addrs) valid (AddrOk) and distinct from the others.
+/-- WellFormed says whether d is a deployment the system runs: 1 to MaxNodes chain nodes, 1 to
+    MaxClients clients, and every address (Addrs) valid (AddrOk) and distinct from the others.
 
-    go: deployment.go:63:6 -/
+    go: deployment.go:67:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2929,6 +2932,10 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType NodeAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Nodes"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType NodeAddrs.ty)]))) (Val #())) (Var "$a0"))))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ClientAddrs.ty)]))) (Val #())) (Var "$a0"))))
+  (Let "m" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.bool)]))) (Val #())) (Val #()))
@@ -2968,8 +2975,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "a") (Var "$value")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "seen") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val #(W64 1)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (Val MaxNodes) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n"))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d")))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ClientAddrs.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val #(W64 1)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (Val MaxNodes) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n"))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m")) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (Val MaxClients) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m"))))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -2979,6 +2985,8 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "m") (Var "$r0")))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
@@ -2986,7 +2994,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     1-223, the port 1-65535 outside Linux's ephemeral range. hraftnet's AddrOk's code (itself
     etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
 
-    go: deployment.go:81:6 -/
+    go: deployment.go:86:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -3096,7 +3104,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:111:6 -/
+    go: deployment.go:116:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -3175,7 +3183,7 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
     7521..7525), as the old ServerAddrs(), ClientAddrs() and ConfAddrs() had them, less the
     coordinator's unused configuration address.
 
-    go: deployment.go:131:6 -/
+    go: deployment.go:136:6 -/
 noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (App (Val (GoInstruction (GoZeroVal Deployment.ty))) (Val #())))

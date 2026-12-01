@@ -34,9 +34,13 @@ type Deployment struct {
 
 // MaxNodes bounds a deployment's chain: the configuration message carries the number of chain
 // nodes N (len(Nodes)), and each removal its node's index, in one byte (Conf.encode). The code
-// needs at least one node and one client (choose and plan draw a number below each), and has no
-// bound on the clients (client c is c's index in Clients; remote's clients are a slice).
+// needs at least one node and one client (choose and plan draw a number below each).
 const MaxNodes uint64 = 255
+
+// MaxClients bounds a deployment's clients: the proof's bound, remote's checker's (remote.Check's
+// spec takes fewer than 2^31 client addresses, and their number times the operations per client
+// below 2^60). The code itself has none (client c is c's index in Clients).
+const MaxClients uint64 = 1 << 30
 
 // Addrs is every address of d: the coordinator's, then the chain machines' net/rpc addresses, then
 // their configuration addresses, then the clients' serve addresses, then their configuration
@@ -58,11 +62,12 @@ func (d Deployment) Addrs() []string {
 	return as
 }
 
-// WellFormed says whether d is a deployment the system runs: 1 to MaxNodes chain nodes, at least
-// one client, and every address (Addrs) valid (AddrOk) and distinct from the others.
+// WellFormed says whether d is a deployment the system runs: 1 to MaxNodes chain nodes, 1 to
+// MaxClients clients, and every address (Addrs) valid (AddrOk) and distinct from the others.
 func WellFormed(d Deployment) bool {
 	n := uint64(len(d.Nodes))
-	if n < 1 || MaxNodes < n || len(d.Clients) < 1 {
+	m := uint64(len(d.Clients))
+	if n < 1 || MaxNodes < n || m < 1 || MaxClients < m {
 		return false
 	}
 	seen := make(map[string]bool)

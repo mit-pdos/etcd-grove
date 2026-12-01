@@ -11,7 +11,7 @@ what the proofs say of it:
   configuration addresses `cfgAddrs` (the clients', then the chain machines', `configure`'s order),
   the serve addresses `serveAddrs`, and the sizes `nn`, `nc`;
 * **`WF`**, the deployment Go's `craqnet.WellFormed` accepts: 1 to 255 chain nodes, at least one
-  client, every address valid and distinct;
+  client and at most `2 ^ 30` (remote's checker's bound), every address valid and distinct;
 * the class `DeployCfg` (a well-formed deployment), which the driver's proofs take.
 -/
 module
@@ -52,19 +52,25 @@ abbrev Deployment.nc (d : Deployment) : Nat := d.clients.length
 /-- The most chain nodes (Go's `MaxNodes`). -/
 abbrev maxNodes : Nat := 255
 
+/-- The most clients (Go's `MaxClients`): the proof's bound, remote's checker's (`Check.spec`
+takes fewer than `2 ^ 31` client addresses, and their number times the operations per client below
+`2 ^ 60`). -/
+abbrev maxClients : Nat := 2 ^ 30
+
 /-- **A well-formed deployment** (Go's `craqnet.WellFormed`). -/
 structure Deployment.WF (d : Deployment) : Prop where
   nn_pos : 1 ≤ d.nn
   nn_le : d.nn ≤ maxNodes
   nc_pos : 1 ≤ d.nc
+  nc_le : d.nc ≤ maxClients
   nodup : d.addrs.Nodup
   ok : ∀ a ∈ d.addrs, Net.addrOk a = true
 
 instance Deployment.WF.decidable (d : Deployment) : Decidable d.WF :=
-  decidable_of_iff (1 ≤ d.nn ∧ d.nn ≤ maxNodes ∧ 1 ≤ d.nc ∧ d.addrs.Nodup ∧
+  decidable_of_iff (1 ≤ d.nn ∧ d.nn ≤ maxNodes ∧ 1 ≤ d.nc ∧ d.nc ≤ maxClients ∧ d.addrs.Nodup ∧
       (∀ a ∈ d.addrs, Net.addrOk a = true))
-    ⟨fun ⟨a, b, c, f, g⟩ => ⟨a, b, c, f, g⟩,
-     fun ⟨a, b, c, f, g⟩ => ⟨a, b, c, f, g⟩⟩
+    ⟨fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩,
+     fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩⟩
 
 theorem Deployment.chain_sub (d : Deployment) : ∀ a ∈ d.chain, a ∈ d.addrs := by
   intro a h
