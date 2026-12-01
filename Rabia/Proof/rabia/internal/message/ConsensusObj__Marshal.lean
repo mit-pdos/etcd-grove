@@ -11,6 +11,8 @@ public import Rabia.Proof.rabia.internal.message.ObjWire
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 /-- The payload of a packed field. -/

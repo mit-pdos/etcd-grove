@@ -24,6 +24,8 @@ public import Rabia.Proof.rabia.internal.config.Base
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.config

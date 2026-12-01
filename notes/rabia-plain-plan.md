@@ -3,7 +3,7 @@
 Branch `rabia-plain-h3/2026-12-01` (helper h3 of #76's lead), off `rabia-plain/2026-12-01` `a6b94d03b1`.
 Template: vr (`notes/vr-plain-plan.md`, landed: `Vr/`, `examples/dsverify/vr/examples/vsrnet/`).
 
-## State (2026-12-01): phase 1 done (this plan and the Go driver change); phase 2 step A (the part move, §8) done
+## State (2026-12-01): phase 1 done (this plan and the Go driver change); phase 2 step A (the part move, §8) and B2 (the configuration over any number of servers, §8) done
 
 Phase 1 changes only our driver, `examples/dsverify/rabia/examples/rabianet/` (§2); Rabia's own packages
 (`internal/`, `roles/`) are unchanged. No Lean file is touched, so the branch is **not landable** until
@@ -482,7 +482,7 @@ every deployment run without a malformed `GODEBUG`); (b)/(c) remove the trust en
 system's code for a reason rule 5 does not list. Whatever is chosen, quepaxa's replica keeps go-redis in
 its closure (its own conversion decides there; (a') would serve both).
 
-**Q2. `F = 0`.** `choose` now draws `F` in `0..(N-1)/2` (Rabia's `NFaulty < NServers/2`, no lower bound
+**Q2. `F = 0`.** (Decided: kept; done in §8 B2, needing nothing but the general bounds.) `choose` now draws `F` in `0..(N-1)/2` (Rabia's `NFaulty < NServers/2`, no lower bound
 in the code; 24 of 48 test runs had `F = 0`, all accepted). The proof's `RCfg.Ok.nf` states `1 ≤ f`, but
 by hand its uses need only `2f + 1 ≤ n` (§5, item 2). Keep `F = 0` (the code's range, and the only `F`
 for 1 or 2 servers), or exclude it (then `WellFormed` must refuse 1 and 2 servers, or `F` is forced to
@@ -573,3 +573,55 @@ Branch `rabia-plain-a/2026-12-01` (off `rabia-plain/2026-12-01` `3697789b09`). D
   left `etc/tcb-baseline.txt` (now 344 axioms, 0 sorries, 86 opaques), and `rabia.txt`'s baseline is
   empty (those and `runtime.initFuncsOk`; phase 2's top level brings them back); every other
   collection matches (74 collections checked, all match after the update).
+
+### B2: the configuration, any number of servers, `F = 0` included (done 2026-12-01, helper h23 of i76)
+
+Branch `rabia-plain-rb2/2026-12-01` (off `rabia-plain/2026-12-01` `ef042f4fb2`). `lake build Rabia` green
+(no `sorry`, no axiom added); `etc/tier-check.py --check`, `etc/gen-init.py --check` ok.
+
+- **The number of servers is a class**, `RabiaNs` (`ns`, `1 ≤ ns`, `ns ≤ 255`; `Core/Model.lean`), for the
+  reason swiftpaxos's B2 made `SwCounts` one: `RCfg.Ok` is inside the protocol's ghost state (`cfgIs`,
+  `Valid`, hence `isRabia`, `shared`, and every predicate built on them), so an explicit `ns` would be an
+  extra argument of all of them. Every module importing `Core/Model` (138) has one more
+  `variable [Perennial.rabia.model.RabiaNs]` (39 modules; the 99 that import `Core/Proto`, `Proto` included:
+  `[Perennial.rabia.RabiaSlots]`, next item) after its `@[expose] public section`; nothing else in their statements changed. The deployment's
+  proof provides the instance (`ns := d.servers.length`, from a well-formed `d`).
+- **`RCfg.Ok`** is `(c.n = RabiaNs.ns ∧ 2 * c.f < c.n) ∧ c.batch < 4 ∧ c.bms < 5 ∧ c.blocks < 4` (the
+  four-conjunct shape kept, so the `obtain ⟨-, hb, -, -⟩` of the batch/timeout/blocks bounds,
+  `CmdReceiver`'s `bms` cases included, are unchanged). **`RCfg.dec ns b`** takes `ns` as Go's
+  `decode(b, ns)` does and checks exactly its condition (`c.N == ns && 2*c.F < c.N && …`);
+  `RCfg.dec_enc : c.Ok → RCfg.dec RabiaNs.ns c.enc = some c`, new `RCfg.dec_ok : RCfg.dec RabiaNs.ns b =
+  some c → c.Ok`. **`RCfg.Ok.nf`** is `2 * c.f + 1 ≤ c.n` (lost `1 ≤ f`); new `RCfg.Ok.n_bounds` (`1 ≤ n ≤
+  255`), `RCfg.Ok.n_eq` (`n = ns`).
+- **`F = 0` (and `N = 1`, `N = 2`) needed nothing but the bounds below.** `RCfg.Ok.nums` (its eleven
+  inequalities), `Ghost`'s `0 < n`, `consensus/Spec`'s `0 < q` hold from `2f + 1 ≤ n` alone, unchanged.
+  The one use of `n ≥ 3` was `ExecFind.cf_bounds`'s `2 ≤ q`, whose only consumer (`objsOf_ne`) needs `0 < q`.
+  The fixed-size bounds became the general ones: `cf_bounds` is `2f+1 ≤ n ∧ n ≤ 255 ∧ 1 ≤ q ∧ q ≤ n ∧ maj
+  ≤ n ∧ mpf ≤ n ∧ fp1 ≤ n ∧ maj ≤ q` (was `1 ≤ f ∧ n ≤ 5 ∧ 2 ≤ q ∧ … ∧ maj ≤ 3 ∧ mpf ≤ 5 ∧ fp1 ≤ 3`);
+  `ledger.q_ok` is `q ≤ 255` (was `≤ 4`); `Handler.pure_before`, `MsgHandler`'s round-0 quorum,
+  `network/MsgSerializer` and `MsgRouter`'s word arithmetic use `n ≤ 255` (new `cfgIs_n_le255`, in place of
+  `cfgIs_n_le`'s `n ≤ maxS` with `maxS` unfolded to 5). Elaboration unchanged (the slowest modules,
+  `ConsensusObj__Marshal` 96 s, `ExecWait` 18 s, `CmdReceiver` 13 s, `ExecBefore` 11 s, `Handler` 10 s, as at
+  step A); `lake build Rabia` after the change 147 s on the VM (140 modules rebuilt).
+- **Interim, address-bound (for h22): `RabiaSlots`** (`Core/Slots.lean`, imported by `Core/Proto.lean`):
+  `class RabiaSlots extends RabiaNs where ns_le_maxS : ns ≤ maxS`, and `RCfg.Ok.n_le_maxS : c.Ok → c.n ≤
+  maxS`, its only use. While `maxS` is `Addrs.lean`'s literal 5, a server index `< n` must be `< maxS` to
+  look up (a) its address in the tables (`internal/tcp`: `ProtoLemmas.RCfg.n_le_maxS`, `NetTCPInit`,
+  `NetTCP__{Connect,RecvHandler,SendHandler}`, `NetLemmas`, `ProxyTCP__Connect`, `ProxyTcpInit`,
+  `ClientTCP__Connect`, `Hub`) and (b) its broadcast log's invariant in `shared`'s `[∗list] X ∈ List.range
+  maxS, inv (bcastN X) …` (`network/Basics.cfgIs_n_le`/`bcast_append`, `consensus/ExecBefore.cfOk_maxS`,
+  `MsgHandler.mh_cf_n_le`/`shared_bcast`/`prevWit_of`, `Handler.cf_n_le`, `HandlerSlot`). Outside h22's files
+  `maxS` is never unfolded any more (checked: no `unfold maxS`, `range_maxS`, `maxS_cases` there). When the
+  address class makes `maxS` the deployment's number of servers, it provides `RabiaNs` (or replaces
+  `RabiaSlots` token for token in the `variable` lines) and `ns_le_maxS` is `le_refl`; `Slots.lean` goes.
+  `shared`'s broadcast list should then be over the servers (`List.range ns`), not the address slots.
+  Touched in h22's files only mechanically: the `variable` line, `Proto.lean`'s import of `Slots`,
+  `ProtoLemmas`' `RCfg.n_le_maxS`/`RCfg.n_pos` (now `h.n_le_maxS`/`h.n_bounds.1`), `NetTCPInit:42`.
+- **Shapes the driver proofs will see** (`old/rabia-driver/`, to redo): the configuration is
+  `RCfg.Ok` under `[RabiaNs]`; `decode(b, ns)`'s proof targets `RCfg.dec ns b` (`ConfProof`'s
+  `n = 3 ∨ n = 5` key lemma, `:213`, becomes `n = ns ∧ 2f < n`, and its `hn5 : cf.n ≤ 5`, `:633`, and
+  `ClientProof:369`/`ServerProof:58,121`'s `cf.n ≤ maxS` by unfolding go: `Hok.n_eq`/`n_le_maxS`);
+  `choose(ns)`'s result is `Ok` from `ns = len(d.Servers)`, `F < (ns-1)/2 + 1`; a server gets `i < cf.n`
+  from `cf.n = ns` (`RCfg.Ok.n_eq`). Still fixed, not server-bound (§5 item 3, for the client count):
+  `nC` in `proxy/{Spec,CmdReceiver,singleExecuteAndReply}`, `server/Alloc`, `Core/Chans:173`
+  (`c < nC`, the receipts `List.range nC × opBudget`, `q < 2 ^ 32` from `nC * opBudget`).

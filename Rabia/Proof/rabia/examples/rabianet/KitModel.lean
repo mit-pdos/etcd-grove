@@ -22,6 +22,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Defs
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 

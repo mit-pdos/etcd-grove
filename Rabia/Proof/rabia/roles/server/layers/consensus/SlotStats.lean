@@ -10,6 +10,8 @@ public import Perennial.Proof.sync
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus

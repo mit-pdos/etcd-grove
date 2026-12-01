@@ -11,6 +11,8 @@ public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.proxy

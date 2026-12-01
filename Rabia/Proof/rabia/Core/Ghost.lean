@@ -42,6 +42,8 @@ public import Perennial.GooseLang.Lifting
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 noncomputable section
 
 namespace Perennial.rabia

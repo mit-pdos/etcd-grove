@@ -11,6 +11,8 @@ public import Rabia.Proof.github_com.rs.zerolog.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.logger

@@ -14,6 +14,8 @@ public import Net.Proof.net.AtAddr
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -37,7 +39,7 @@ theorem NetTCPInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)) 
   ihave #Hconf0 := Hconf
   unfold confRO
   icases Hconf with ⟨%hok, %ps, #Hconf, #Hps⟩
-  have hn : cf.n ≤ maxS := by unfold maxS; unfold RCfg.Ok at hok; omega
+  have hn : cf.n ≤ maxS := hok.n_le_maxS
   have hkm : k < maxS := by omega
   ihave #Hproto := shared_netProto γ k hkm $$ Hsh
   ihave %Haok := addrTok_ok (netAddr k) $$ [Hproto]

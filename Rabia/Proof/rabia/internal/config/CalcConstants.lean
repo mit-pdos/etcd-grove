@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.internal.config.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.config

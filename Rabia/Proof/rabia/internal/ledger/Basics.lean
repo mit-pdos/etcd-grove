@@ -13,6 +13,8 @@ public import Perennial.Proof.sort
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger
@@ -31,9 +33,9 @@ theorem blockLen_ok {cf : RCfg} (hc : cf.Ok) : 1 ≤ cf.blockLen ∧ cf.blockLen
   simp only at hb ⊢
   obtain _ | _ | _ | _ | bl := bl <;> first | decide | omega
 
-/-- A configuration `choose` can pick has a quorum of at most 4. -/
-theorem q_ok {cf : RCfg} (hc : cf.Ok) : cf.q ≤ 4 := by
-  obtain ⟨h, -⟩ := hc
+/-- A configuration `choose` can pick has a quorum of at most 255 (`n ≤ 255`). -/
+theorem q_ok {cf : RCfg} (hc : cf.Ok) : cf.q ≤ 255 := by
+  have := hc.n_bounds
   unfold RCfg.q
   omega
 

@@ -6,6 +6,8 @@ public import Rabia.Proof.rabia.internal.message.Varint
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 /-! ## Varints (`varint_ne_nil`: `message/Varint.lean`) -/

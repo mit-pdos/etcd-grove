@@ -37,6 +37,8 @@ public import Rabia.Proof.rabia.internal.tcp.Base
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.tcp

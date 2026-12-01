@@ -14,6 +14,8 @@ public import Rabia.Proof.rabia.internal.message.Base
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.message

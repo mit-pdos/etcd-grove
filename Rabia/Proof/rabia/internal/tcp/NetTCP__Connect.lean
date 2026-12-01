@@ -22,6 +22,8 @@ public import Net.Spec.net.Conn__Close
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

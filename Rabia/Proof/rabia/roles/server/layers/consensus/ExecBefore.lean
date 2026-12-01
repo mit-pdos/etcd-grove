@@ -12,6 +12,8 @@ public import Rabia.Proof.rabia.internal.ledger.Basics
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus
@@ -73,8 +75,7 @@ instance exb_bcastInv_timeless (γ : Names) (X : Nat) : Timeless (bcastInv (GF :
 theorem cfgIs_ok (γ : RabiaNames) (c : RCfg) : cfgIs (GF := GF) γ c ⊢ ⌜c.Ok⌝ := by
   unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h
 
-theorem cfOk_maxS {c : RCfg} (hc : c.Ok) : c.n ≤ maxS := by
-  unfold RCfg.Ok at hc; unfold maxS; omega
+theorem cfOk_maxS {c : RCfg} (hc : c.Ok) : c.n ≤ maxS := hc.n_le_maxS
 
 /-- Two pending objects (each with the receipt of its client request) are distinct objects. -/
 theorem pendOk_ne (hc : cf.Ok) (γ : Names) (γl : SrvNames) (o o' : ObjV) :

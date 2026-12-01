@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.internal.tcp.Hub
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

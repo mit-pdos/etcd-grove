@@ -14,6 +14,8 @@ public import Perennial.Proof.encoding.binary.Results
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.message

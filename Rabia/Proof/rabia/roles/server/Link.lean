@@ -87,6 +87,8 @@ public import Perennial.Proof.fmt.Link
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section

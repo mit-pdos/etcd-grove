@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.roles.server.layers.network.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.network
@@ -114,8 +116,15 @@ theorem cfgIs_n_le (γ : Names) (cf : RCfg) :
   unfold cfgIs
   iintro ⟨-, %h⟩
   ipureintro
-  obtain ⟨h, -⟩ := h
-  unfold maxS; omega
+  exact h.n_le_maxS
+
+/-- A recorded configuration has at most 255 servers. -/
+theorem cfgIs_n_le255 (γ : Names) (cf : RCfg) :
+    cfgIs (GF := GF) γ.rab cf ⊢ ⌜cf.n ≤ 255⌝ := by
+  unfold cfgIs
+  iintro ⟨-, %h⟩
+  ipureintro
+  exact h.n_bounds.2
 
 /-- The serializer appends `m` to `B_k` (the invariant's half joins its own). -/
 theorem bcast_append (γ : Names) (cf : RCfg) (k : Nat) (B : List MsgV) (m : MsgV) (hk : k < cf.n)

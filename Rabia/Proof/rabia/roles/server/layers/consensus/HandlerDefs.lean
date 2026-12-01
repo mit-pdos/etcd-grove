@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.roles.server.layers.consensus.Pure
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.consensus

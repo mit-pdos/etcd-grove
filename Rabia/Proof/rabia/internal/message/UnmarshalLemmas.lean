@@ -9,6 +9,8 @@ public import Rabia.Proof.rabia.internal.message.Internal
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.internal.message
 
 theorem w32_ofNat_toNat' (x : w32) : BitVec.ofNat 32 x.toNat = x := by simp

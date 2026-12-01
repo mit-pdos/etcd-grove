@@ -11,6 +11,8 @@ public import Rabia.Proof.rabia.roles.server.layers.proxy.Spec
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.roles.server.layers.proxy

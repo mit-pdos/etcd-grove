@@ -14,6 +14,8 @@ public import Rabia.Proof.rabia.internal.ledger.Slot__wakeWaiters
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger

@@ -13,6 +13,8 @@ public import Rabia.Proof.rabia.internal.tcp.Basics
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -121,11 +123,9 @@ theorem noneP_closed : ProtoPrefixClosed (GF := GF) noneP :=
 theorem maxS_cases (k : Nat) (hk : k < maxS) : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by
   unfold maxS at hk; omega
 
-theorem RCfg.n_le_maxS (cf : RCfg) (h : cf.Ok) : cf.n ≤ maxS := by
-  unfold RCfg.Ok at h; unfold maxS; omega
+theorem RCfg.n_le_maxS (cf : RCfg) (h : cf.Ok) : cf.n ≤ maxS := h.n_le_maxS
 
-theorem RCfg.n_pos (cf : RCfg) (h : cf.Ok) : 0 < cf.n := by
-  unfold RCfg.Ok at h; omega
+theorem RCfg.n_pos (cf : RCfg) (h : cf.Ok) : 0 < cf.n := h.n_bounds.1
 
 theorem cfgIs_ok (γ : RabiaNames) (cf : RCfg) : cfgIs (GF := GF) γ cf ⊢ ⌜cf.Ok⌝ := by
   unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h

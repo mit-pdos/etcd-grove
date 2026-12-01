@@ -12,6 +12,8 @@ public import Perennial.Proof.math.bits
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 namespace Perennial.rabia.model
 
 /-- `xs` written over `bs` at `i`. -/

@@ -28,6 +28,8 @@ public import GooseLang.Ext.Net.Proto
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.tcp

@@ -18,6 +18,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.PendMode
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section

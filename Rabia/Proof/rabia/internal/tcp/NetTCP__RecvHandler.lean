@@ -14,6 +14,8 @@ public import Rabia.Proof.rabia.internal.tcp.NetLemmas
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

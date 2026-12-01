@@ -35,10 +35,13 @@ module
 
 public import Rabia.Proof.rabia.Core.Ghost
 public import Rabia.Proof.rabia.examples.rabianet.Addrs
+public import Rabia.Proof.rabia.Core.Slots
 public import GooseLang.Ext.Net.Proto
 public import Perennial.Ghost.MonoList
 
 @[expose] public section
+
+variable [Perennial.rabia.RabiaSlots]
 
 noncomputable section
 

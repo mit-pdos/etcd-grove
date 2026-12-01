@@ -10,6 +10,8 @@ public import Rabia.Proof.rabia.examples.rabianet.ModelLemmas
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 

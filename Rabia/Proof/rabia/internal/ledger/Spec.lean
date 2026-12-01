@@ -29,6 +29,8 @@ public import Rabia.Proof.rabia.internal.ledger.Base
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.ledger

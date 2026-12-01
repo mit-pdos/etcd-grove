@@ -38,6 +38,8 @@ public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 
 @[expose] public section
 
+variable [Perennial.rabia.RabiaSlots]
+
 noncomputable section
 
 namespace Perennial.rabia

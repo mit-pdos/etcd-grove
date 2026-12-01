@@ -12,6 +12,8 @@ public import Perennial.Proof.sort.SorterBasics
 
 @[expose] public section
 
+variable [Perennial.rabia.model.RabiaNs]
+
 noncomputable section
 
 namespace Perennial.rabia.internal.queue
