@@ -1952,6 +1952,7 @@ def pvOpen (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
 instance pvOpen_persistent γ rc i : Persistent (pvOpen (GF := GF) γ rc i) := by
   unfold pvOpen; infer_instance
 
+omit sem package_sem in
 /-- (helper hr) A client whose epoch tokens are `True` opens nothing. -/
 theorem pvOpen_true (γ : GNames) (rc : RCtx GF) (i : SID)
     (hp : ∀ o, rc.hk.elect.pvSt i o = iprop(True)) (hr : ∀ e T li lt, rc.hk.elect.pvRd i e T li lt = iprop(True)) :

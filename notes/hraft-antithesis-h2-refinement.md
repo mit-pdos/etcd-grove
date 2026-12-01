@@ -1808,8 +1808,30 @@ log write cannot refute a live epoch without raft's evidence, and closing at `re
 close at every `roleLaw` store and keep `flag ⇒ pvSt none` in `cftCell` (G3). Sized 2.1-3.4k with O5, past the stop line;
 a two-helper split proposed (raft first, then the wire and the client). No Lean change, no build; `AntOpenAt.rxPv` stays.
 
+### Helper hr (2026-12-01): repair (a) + P5, the raft half built, with G1 (hq's split, part 1)
+
+Branch `hraft-antithesis-h2b-hr/2026-12-01` (from `069f25a297`). Packet (Today/With/Why/Risk) and plan:
+`/shared/tmp/zeldovich-proving-3/h2b/hr/{PACKET,PROGRESS}.md`; what was built, with the exact statements: §12.6.1 "Repair (a) +
+P5, the raft half built". No axiom, `sorry`, `TopLevel*` text, trusted, `Sim/`, `StepC`, `PState` or Go change; raft hook
+class (kits discharge every new hook by `True`: `pvSt_trivial`, `pvOpen_true` inside `roleLaw_trivial`); `hraft_robust`,
+`hraft_nocrash_robust` keep their text and axioms.
+- G1: `NetMsg.pv c T li lt e` (ghost epoch) everywhere (raft, kits, tracer); `pvP`/`pgAnn`/`pvTally`/`pvQuorum` at `e`.
+- P5a-c, G3: `ElectHooks.pvSt`/`pvRd`; the slot `mslot` (`tnSt ∗ pvSt`, closed unless a candidate); `pvOpen` (in `roleLaw`)
+  opened at `preElectSelf`; every role store closes the epoch (`tnIn`/`tnOut`); the election window lends it and gives it
+  back closed; the follower log windows lend it closed (`winFlight`; `appendEntries` reads the flag with its mirror).
+- O5 and the armed loop: the handlers' relational posts (`mainOwnAtV`, `mslotJ`, `mainOwnR`), `runCandidate`'s
+  `candPhase`/`candRel`: the pre-vote quorum's election cites `pvQuorum` of the live epoch, or `b = true` after a TimeoutNow
+  inside the round (repair (a)); `respLaw(.tn)` unchanged (the epoch is closed at `timeoutNow`'s `setState(Candidate)`).
+- Antithesis (minimal): `ElAt.pv`/`.rd` (`True`), `rcLaws` `+ ⌜∀ o, pvSt = True⌝`, `ant_roleLaw` proves `pvOpen` trivially,
+  `winRes_elect`/`ant_stElect`/`ant_folWin` follow the windows. One more row, P5-G4 (§12.6.1): an InstallSnapshot of the
+  candidate's own term changes the log of a live epoch (snapshots on only; at the antithesis refuted by `noSnap`).
+Open for part 2 (the client): the real `pvSt`/`pvRd` (`AntNames` epoch auth), `pvOpen` (G2: over the role mirror and
+`beforeSend`'s sync), the send's mint or `dead e` (`pvRd` at `isTransport`, hn's `ant_pvSendF`), `respTok (.pv … e) true :=
+tokF pregrant ∨ dead c e`, `ant_stElect` refuting `dead e`, `pvRepH`, and `AntOpenAt.rxPv` deleted.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hr, 2026-12-01) Repair (a) + P5, the raft half built with G1 (§8 "Helper hr", §12.6.1 "Repair (a) + P5, the raft half built"): `NetMsg.pv … e`, `pvSt`/`pvRd`/`pvOpen`, G3 (every role store closes the epoch, the follower log windows lend it closed), O5's relational handler posts and the armed `runCandidate` loop; kits trivial, the antithesis `pvSt`, `pvRd := True`. Open: the client half (part 2: P5d-e's client side, G2, `pvRepH`, `rxPv`); P5-G4 (installs with snapshots on).
 - (helper hq, 2026-12-01) Repair (a) + P5 stopped at the plan (§12.6.1 rows P5-G1..G3): the wire needs a ghost epoch in `NetMsg.pv` (G1), the client's epoch invariant must use the role mirror and `beforeSend`'s sync (G2), the epoch closes at every `roleLaw` store with `flag ⇒ pvSt none` in `cftCell` and the follower log windows lend it (G3). 2.1-3.4k in all: split raft (P5a-c, G3, O5, armed loop; client `pvSt := True`) from the wire and client (G1, P5d-e, G2, `pvRepH`).
 - (helper hp, 2026-12-01) P5 (§12.6.1, ho's epochs) stopped before building: a TimeoutNow inside a live pre-vote round (the flagged candidate stores without stepping down) breaks the epoch invariant at the log windows; rows P5-O1..O5 and repairs (a)/(b) in §12.6.1 ("P5 does not fit"). Next: the lead decides (a) (relational handler posts O5, the armed `runCandidate` loop, `respLaw(.tn)` closing the round), ~1.5-2k in all.
 - (helper hk, 2026-12-01) X1 by design G and X2 built (§8 "Helper hk"): raft's `tnSt` token (main's slot, the flag's mirror `cftH`, `mainOwnP`/`mainOwnC`, relational `processRPC`/`timeoutNow`, `setState`/`roleLaw` take it to `false`, the election window lends it), `respLaw` returns it `true` at `.tn` and parks the role quarter to the send; kits `True`, antithesis `tnSt := True` for now. Left for §12.3: the client's `xf` token and `ant_stXfer` (after coordinator-E on S/S2).
@@ -4678,3 +4700,39 @@ O5 and the armed loop 0.5-0.8k; client P5 0.3-0.5k, G2 0.3-0.5k, `pvRepH` 0.2-0.
 line (2.3k). Suggested split: (1) raft only, P5a-c with G3, O5, the armed loop, kits `True`, the antithesis `pvSt := True`
 (no client change, builds alone, ~1.1-1.8k); (2) G1 (the wire's epoch) and the client (P5d-e, G2, `pvRepH`, `rxPv`
 deleted), ~1-1.6k. `AntOpenAt.rxPv` stays.
+
+**Repair (a) + P5, the raft half built (helper hr, 2026-12-01).** hq's split, part 1, with G1 (raft hook class; kits trivial;
+the antithesis keeps `pvSt`, `pvRd := True` and proves `pvOpen` trivially; contracts' Today/With/Why/Risk:
+`/shared/tmp/zeldovich-proving-3/h2b/hr/PACKET.md`). As built:
+- G1: `NetMsg.pv c T li lt e` (ghost epoch); `rpcP`/`raftSvc` `∃ e`; `isTransport`'s pre-vote `∀ e`, with the premise
+  `hk.elect.pvRd c e T li lt` (P5d); `pvP … γp e`, `pgAnn hk i T e j`, `pvTally … e`, `pvQuorum γ hk i T e` (P5e).
+- P5a: `ElectHooks.pvSt : SID → Option (Nat × Nat × Nat × Nat) → IProp` (default `True`), `ElectHooks.pvRd` (persistent,
+  default `True`); `mainOwnAt`'s slot `mslot hk i st := ∃ b o, tnSt i b ∗ pvSt i o ∗ ⌜st ≠ Candidate → o = none⌝`;
+  `mainOwnAtV s st b o` (`mainOwnAtG` at `mslotV`); `NewRaft` takes `pvSt i none`.
+- P5b: `pvOpen γ rc i` (the client's open law, `roleLaw`'s third part, so `isRaft` keeps it and `NewRaft` takes it):
+  `□ ∀ s o, srvVq rc s -∗ roleW rc Candidate -∗ pvSt i o ={⊤}=∗ ∃ e, srvVq rc s ∗ roleW rc Candidate ∗
+  pvSt i (some (e, s.term + 1, |s.log|, lastTerm s.log)) ∗ pvRd i e (s.term + 1) |s.log| (lastTerm s.log)`;
+  `preElectSelf` calls it (before its goroutines, with main's view and role quarters) and sends every request at `e`.
+- P5c/G3: `tnIn`/`tnOut` (so `setState` and `roleLaw` part 1) also take `∃ o, pvSt i o` and give back `pvSt i none` at
+  every store, `Candidate` too: `timeoutNow`'s `setState(Candidate)` closes the epoch before the flag's store;
+  `winElect (.term .elect) := ∃ b o, tnSt i b ∗ pvSt i o ∗ electWhy … b o`, `winPost (.term .elect)` `+ pvSt i none`
+  (and `setCurrentTerm(.elect)`'s post); `winFlight (.fstore|.trunc) := flight ∗ pvSt i none` (the follower's log write
+  lends the closed epoch: `appendEntries` reads the flag with its mirror, `F = true → o = none`, and a follower's is
+  `none` by the slot's invariant).
+- P5e: `electWhy γ rc i T b o := ⌜pvd⌝ ∨ ⌜b⌝ ∨ ∃ e li lt, ⌜o = some (e, T, li, lt)⌝ ∗ pvQuorum γ rc.hk i T e`.
+- O5: `appendEntries` (pre `+ cftH F ∗ ⌜F → o = none⌝`, post `+ cftH F`), `requestVote`, `requestPreVote`,
+  `installSnapshot`: pre `mainOwnAtV s st b o`, post `∃ s' st' b' o', mainOwnAtV s' st' b' o' ∗ ⌜(st' = st ∧ b' = b ∧ o' = o)
+  ∨ (st' = Follower ∧ o' = none)⌝`; `timeoutNow` post `mainOwnAtV s Candidate true none ∗ cftH true`; `processRPC` pre
+  `mainOwnAtV s st b o ∗ cftH F ∗ ⌜F → o = none⌝`, post `mainOwnR F st b o s' st' F'` (kept, armed with the epoch closed,
+  or stepped down); `mainOwnP` over `mainOwnAtV` with `F → o = none`; `electSelf` pre `mainOwnAtV s Cand b o ∗ electWhy …
+  b o`, post `mainOwnAtV s1 Cand false none`.
+- The armed loop: `runCandidate`'s loop keeps `mainOwnAtV s st bv ov ∗ cftH F1` and, in the pre-election phase of epoch
+  `e`, `(F1 = false ∧ ov = some (e, s0.term+1, |s0.log|, lastTerm s0.log)) ∨ (F1 = true ∧ bv = true)` (`candPhase`,
+  `candRel`): at the pre-vote quorum `electSelf` cites `pvQuorum e` at the live epoch, or (a TimeoutNow inside the round,
+  repair (a)) `b = true`. `respLaw(.tn)` unchanged (the epoch is already closed there, G3).
+
+One more row, found while building (not a misfit of the built raft half; for the client half):
+
+| # | step | raft | outcome |
+|---|---|---|---|
+| P5-G4 | a candidate in a live pre-election epoch at `T-1` receives an InstallSnapshot of `T-1` | `installSnapshot` steps down only on a newer term (raft.go 1866), so it installs (its `.discard` and log windows) with the epoch live: the epoch's `(li, lt)` no longer the log's last entry | **the client's epoch invariant breaks with snapshots on**; at the antithesis `noSnap = true` and raft makes the install's writes only with `noSnap = false` (`latLb_noSnap`), so the client half refutes it there (no raft change needed now; with H4's snapshots the install windows must lend `pvSt i none` after a step down, or `installSnapshot` must close the epoch) |
