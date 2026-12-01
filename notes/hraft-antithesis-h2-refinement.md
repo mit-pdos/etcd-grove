@@ -1602,6 +1602,11 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   window's `pw` half given back. Nothing built (**lead's decision**). Then built (`777699b6f9`, the lead's go): the
   raft side in a quarter form (`pwW`, hook `wb`), `LastVoteCand` lending `pw` at `some (.vote …)`; the table's rows all
   closed. Client side left: the deposit slot and receipt (`antWb`), the wrappers' deposit, the flight state, step 7.
+- (helper fc, 2026-11-30) The deposit slot and receipt built (`3c702e9659`: `AntNames.dep`, `depSlot` in `lkC`, `antWb`,
+  `ant_imgLaw` redeems it, `ant_deposit`). Stopped at a gap: `flushArg`'s flight conjunct (`∀ γi`) gives no evidence that
+  `γi` is the channel of the client's outstanding answer, so a sent answer on another channel can be neither handed out nor
+  refuted. Proposed: the in-flight cell holds the client's channel token (`cellR : Option SpscNames → IProp`), lent to
+  `flushArg`; and the tie's name in `AntNames` so `lkC` can name it (**lead's decision**; §8 "Helper fc").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -3138,6 +3143,42 @@ lines (11 files). With the fix every image-moving window row of the table is clo
 receipt; the answered phase refuted there, the sent phase reported); `ant_imgLaw`'s receipt case (take the deposit back,
 return the record whole, slot idle); the flight state in `lkC` with `respLaw` parking `pw½ none` via the `chan` hook
 (refuted against a deposit); step 7 (`rx` over `accOk_recv*`/`accOk_reply*`); `aeFol`/`appFol`.
+
+### Helper fc (2026-11-30): the deposit slot built; stopped at a gap in `flushArg`'s flight conjunct
+
+Branch `hraft-antithesis-h2b-fc/2026-11-30` (from the lead's `1b67172a48`), commit `3c702e9659`; plan
+`/shared/tmp/i68h2/fc/PROGRESS.md`. No axiom, premise, `sorry` or `TopLevel*` text change; kits untouched;
+`hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'` (hraftnet
+not rebuilt: nothing it imports changed). +186/-28 lines (4 files).
+
+**Built (steps (a) and (c)).** `AntNames.dep` (per server, allocated empty in `antPre`, `antDeps_alloc`); `depSlot γ i`
+(`Proto/Link.lean`): a ghost map `Nat → GName` of deposits, each entry holding the window's quarter `ghostVar g ¼ (some p)`,
+keys below a counter; `antWb γ i g := ∃ k, k ↪[γ.dep i] g` (the receipt; was `False`); `lkC` = the images, the arm slots
+and the deposit slots. `depSlot_deposit`/`ant_deposit` (a writer's quarter in, the receipt out: for step (b)),
+`depSlot_take`/`depSlot_close` (raft's half, the window's first quarter and the receipt give the record whole);
+`ant_imgLaw`'s write step redeems the receipt. A map, not one cell: the client cannot refute two deposits at once (the
+quarters it holds sum to ½).
+
+**Found: `flushArg`'s flight conjunct gives the client no evidence of the cell's channel** (checked against
+`TracerDefs.lean`'s `flushArg`, `flightCell`, `rxSet`, `RxDefs.lean`'s obligations). At a request in flight the flusher
+asks `∀ γi, |={⊤}=> P' ∨ ∃ r, spscProducer γi [r] ∗ …`. The client's flight state knows its outstanding answer's channel
+`γc` (minted at `rxSet`, parked at `respLaw`/its wand), but nothing it is lent says `γi = γc`: the in-flight cell holds no
+client token (the obligation, which could, is inside the cell's wand). With an answer sent on `γc` and `γi ≠ γc` the client
+can neither hand out `γi`'s producer token nor refute; depositing lets the image move under an unreported answer, whose
+later report is stale. In Go there is one flight at a time and the cell's channel is the current one.
+**Proposed (tracer interface, proof-internal; the lead's call):** the in-flight cell holds the client's token of its
+channel: `cellR : Option SpscNames → IProp` (the null cell `cellR none`; `rxSet … γc := cellR none ={⊤}=∗ cellR (some γc) ∗
+reqAnn … ∗ chan …`; `flightCell`'s in-flight branch `cellR (some γi)`; `flushArg`'s flight conjunct `∀ γi, cellR (some γi) -∗
+|={⊤}=> cellR (some γi) ∗ (P' ∨ …)`; the obligations' ends and the flight step turn it back into `flightR null ∗ cellR
+none`). Est. 0.15-0.25k lines (`TracerDefs`, `RxDefs`, `deliverOne`, `flushReply`, `New`, the deployment's piece).
+**Also needed (plumbing, proof-internal):** `lkC` cannot name raft's tie (`antCh`'s `γt` is chosen after `antACc`): move
+its name into `AntNames` (own 1 through `antSrvPkg` → `chInit` → `rcInit`), so the deposits and the parked halves are
+known to be of the tied record. With it, the arm can record its deposit's key so that a step that lends the record whole
+(no deposit: the interface allows a store not to deposit) while armed is refuted.
+
+**Left**: the decision above; then (b) (`beforeWrite`'s spec takes `flushArg tc P'`; the store laws build `P'` from the
+window's second quarter with `ant_deposit`), (d) (the flight state in `lkC`, `respLaw` parking `pw½ none`), (e) `rx`,
+(f) `aeFol`/`appFol`.
 
 ### Helper af (2026-11-30): `aeSend` discharged, design F (exact `led`)
 
