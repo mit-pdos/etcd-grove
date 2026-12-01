@@ -16,10 +16,10 @@ module
 public import Dsverify.Spec.gryff.examples.gryffnet.TopLevelRobustness
 public import Dsverify.Proof.gryff.examples.gryffnet.Link
 public import Dsverify.Proof.gryff.examples.gryffnet.StrIndexHolds
-public import Dsverify.Proof.math.rand.Seed
+public import Proof.math.rand.Seed
 public import Proof.math.Pow
 public import Dsverify.Proof.gryff.examples.gryffnet.Mains
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
+public import Net.Statement.DistBridgeLis
 public import Dsverify.Proof.gryff.Start
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.orch.PkgTable
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.orch.Init
@@ -154,7 +154,7 @@ end boot
 proofs of `strings.Cut`/`TrimLeft` (Net's `DialHTTP.wp`, in `Link.lean`'s `wp_Server`). -/
 theorem gryff_remote_robust : gryff_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 bvi rsem σ g
-  refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRBTT (GF := remoteGF) gryffKitAddrs gryffLas (system σ) g (2 ^ 30)
+  refine Net.robust_of_distProtoLisRBTT (GF := remoteGF) gryffKitAddrs gryffLas (system σ) g (2 ^ 30)
     (2 ^ 63) gryffLas_pairwise gryffLas_disj ?_
   intro G π hrb
   letI := netRpcHttpAddr remoteGF (Gg := G)

@@ -41,10 +41,13 @@ translation, and `Closures.lean`, the func literals its package fact names (`DAG
   etc/gen-init.py PKG...     regenerate these packages (Lean names, `go_etcd_io.etcd.pkg.v3.wait`)
   etc/gen-init.py --list     print the paths of every file it generates (writes nothing)
 
-In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`), the generated files the
-export leaves out (the other kits' linking modules, `InitLinked.lean`: their proofs), which its
-`CHALLENGE.txt` lists as `left-gen-init: PATH`, are neither written nor checked while absent; every
-other generated file is, as here.
+In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`, `etc/challenge-export.py`),
+the generated files the export leaves out, which its `CHALLENGE.txt` lists as `left-gen-init: PATH`,
+are neither written nor checked while absent; the examples it leaves out whole (every other one: their
+Lean is not shipped, notes/plain-export.md), which it lists as `left-kit: NAME` (a kit of `Dsverify/`)
+and `left-part: NAME` (a `PLAIN_PARTS` entry), are not generated at all, and a registrations module
+(`PkgInitExt`, a part's `PkgInitDsv`) is then checked to hold at least the registrations the shipped
+examples' files name (the left-out examples' stay in it); every other generated file is, as here.
 """
 import dataclasses, glob, json, os, re, sys, types
 
@@ -6102,9 +6105,13 @@ def gen_ext():
             ext_local('Proof/runtime/PkgInitExtRaft.lean', EXT_RAFT_DOC, EXT_MAIN)]
 
 
+EXT_PATHS = {'Proof/runtime/PkgInitExt.lean'}  # the registrations modules (`gen_ext`, `ext_local`)
+
+
 def ext_local(path, doc, exts):
     """A tree's registrations module (`path`) of the external initializers `exts` (package -> its
     translation's module)."""
+    EXT_PATHS.add(path)
     L = [doc, 'module', '', 'public import Proof.runtime.PkgInitExt']
     L += [f'public import {m}' for m in sorted(set(exts.values()))]
     L = ext_ns(L)
@@ -6858,6 +6865,10 @@ def kvraft_inits():
 #   etc/dsv/README.md; `goose.dsv_kits()` loads them), which `kit_part` turns into an entry.
 DSV_ROOT = 'Dsverify'
 DSV_KITS = _goose.DSV_KITS
+# an exported challenge's left-out examples (the module docstring): not generated
+_CHALLENGE = open('CHALLENGE.txt').read() if os.path.exists('CHALLENGE.txt') else ''
+LEFT_KITS = set(re.findall(r'(?m)^left-kit: (\S+)$', _CHALLENGE))
+LEFT_PARTS = set(re.findall(r'(?m)^left-part: (\S+)$', _CHALLENGE))
 
 
 @dataclasses.dataclass
@@ -6923,12 +6934,14 @@ def part_hyp_fix(root, path, txt, need):
     `InitHyp`, which the file's sections take as an instance."""
     d = os.path.dirname(path)[len(f'{root}/Proof/'):]
     for q in need.get(d, []):
-        txt = txt.replace(f'public import Perennial.Proof.{q}.Link\n',
-                          f'public import {root}.Proof.{q}.Init\n')
-        if f'public import {root}.Proof.{q}.Init\n' not in txt:
+        # (2026-12-01) the main tree's hand-written `Init.lean` when the part has none (encoding/gob's,
+        # shared by the kits swiftpaxos and quepaxa: mit-pdos/etcd-grove#76)
+        mod = (f'{root}.Proof.{q}.Init' if os.path.exists(f'{root}/Proof/{dirof(q)}/Init.lean')
+               or not os.path.exists(f'Proof/{dirof(q)}/Init.lean') else f'Proof.{q}.Init')
+        txt = txt.replace(f'public import Perennial.Proof.{q}.Link\n', f'public import {mod}\n')
+        if f'public import {mod}\n' not in txt:
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
-                         lambda m: m.group(1) + f'public import {root}.Proof.{q}.Init\n', txt,
-                         count=1)
+                         lambda m: m.group(1) + f'public import {mod}\n', txt, count=1)
         if q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                          lambda m: m.group(1) + f'\nvariable [_root_.Perennial.{q}.InitHyp GF]', txt)
@@ -7017,6 +7030,84 @@ Its initializer allocates `ErrNoConn` (an `errors.New` call) and initializes its
     return SPECIAL
 
 
+# swiftpaxos (notes/swiftpaxos-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/swiftpaxos.py`'s `special`, unchanged).
+SWIFT_PKG = 'github_com.imdea_software.swiftpaxos'
+GODS = [f'github_com.emirpasic.gods.{p}' for p in
+        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+
+
+def swift_special(g):
+    """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
+    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    SPECIAL['github_com.google.uuid'] = dict(
+        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
+(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
+v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
+trust-boundary axiom).''',
+        alloc_types={'xvalues': 'GoArray w8 256'},
+        before={'xvalues': ['try wp_auto']},
+        # the literal's 256 nested `Let`s
+        rec_depth=100000, heavy=True)
+    SPECIAL[f'{SWIFT}.dlog'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates `DLOG` and stores
+`false`.''',
+        alloc_types={'DLOG': 'Bool'})
+    SPECIAL[f'{SWIFT}.replica.defs'] = dict(
+        doc='''Its fact is `LatencyConf ↦□ ""` (no code writes it). Its initializer initializes its
+imports, allocates `LatencyConf`, `Storage` and `StoreFilname` and stores their string constants.''',
+        alloc_types={'LatencyConf': 'GoString', 'Storage': 'GoString', 'StoreFilname': 'GoString'},
+        finish=['ipersist HLatencyConf', 'iframe Hown', 'is_pkg_init_finish'])
+    SPECIAL[f'{SWIFT}.replica'] = newvars_cfg(dict(
+        doc='''Its fact (`Base.lean`): its two error variables hold their `errors.New` errors for
+good (`errors.newVar`; `NewQuorumSystem` compares with them). Its initializer initializes its
+imports, allocates them and runs their translated initializers (`quorum.go`: `errors.New`
+calls).''',
+        finish=['ipersist HNO_QUORUM_FILE', 'ipersist HTHREE_QUARTERS'] + FIN_PRE + [
+            'iunfold _root_.Perennial.errors.newVar',
+            'isplitl []', '· iexists _; iframe #', '· iexists _; iframe #']),
+        ['NO_QUORUM_FILE', 'THREE_QUARTERS'])
+    for x in ['NO_QUORUM_FILE', 'THREE_QUARTERS']:
+        SPECIAL[f'{SWIFT}.replica']['before'][x] = [
+            'try wp_auto',
+            f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#F{x}, #M{x}⟩']
+    return SPECIAL
+PAXOS_PKG = 'github_com.xiang90.paxos'
+
+
+# craq (notes/craq-plain-plan.md): its own part `Craq/` (etc/goose.py's project craq): go-craq's
+# packages and the driver `craqnet` (every machine's program: `craqnet`'s initialization, then its entry
+# point; its package table, `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external;
+# their `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`). Until
+# 2026-12-01 the kit `etc/dsv/craq.py`.
+CRAQ_PKG = 'github_com.despreston.go_craq'
+
+
+def craq_special(g):
+    """Configurations of craq's packages (`g`: this file's globals)."""
+    SPECIAL, FIN_PRE, DSV_CRAQ = {}, g.FIN_PRE, CRAQ_PKG
+    # go-craq's `errors.New` package variables: each package's fact (its `Base.lean`) is their
+    # `errors.newVar`s (as the lab's `PkgState.lean`)
+    _CRAQ_ERRS = {'store': ['ErrNotFound', 'ErrDirtyItem'],
+                  'node': ['errNoSuccessor', 'errNoTail', 'errNotTail', 'errTailVersion'],
+                  'coordinator': ['ErrEmptyChain', 'errLastNode', 'errDisconnected', 'ErrVersions']}
+    for _p, _xs in _CRAQ_ERRS.items():
+        SPECIAL[f'{DSV_CRAQ}.{_p}'] = dict(
+            doc=f'''Its fact (`Base.lean`): its error variables ({", ".join("`" + x + "`" for x in _xs)}, translated
+`errors.New` calls) each hold `errors.New` of their message (`errors.newVar`). Its initializer
+allocates them, initializes its imports and runs their translated initializers.''',
+            imports=['Perennial.Proof.errors.NewVar'],
+            alloc_types={x: 'GoInterface' for x in _xs},
+            before=dict({x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+                         for x in _xs}, **{'$end': ['try wp_auto']}),
+            finish=[f'ipersist H{x}' for x in _xs] + FIN_PRE[:6] + ['imodintro',
+                   'unfold _root_.Perennial.errors.newVar'] +
+                   [l for x in _xs[:-1] for l in ['isplitr', f'· iexists _; iframe H{x} S{x} M{x}']] +
+                   [f'iexists _; iframe H{_xs[-1]} S{_xs[-1]} M{_xs[-1]}'])
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7036,7 +7127,74 @@ PLAIN_PARTS = [
         special=vr_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # swiftpaxos (notes/swiftpaxos-plain-plan.md): its own part `SwiftPaxos/` (etc/goose.py's project
+    # swiftpaxos): the fork's packages, google/uuid, and the driver `swiftnet` (every machine's
+    # program; its package table, `PkgTable.lean`). Not `client`, `swift`, `concurrent-map` and the
+    # driver, whose first initialization hands the node's boot thread owned resources (the mutable
+    # globals `swift.MaxDescRoutines`, `useFastAckPool`, `concurrent-map`'s `SHARD_COUNT`, and
+    # `client`'s node ghost: `swift.mutGlobalsInit`, `client.freshAt`), which Perennial's
+    # `wp_initialize'` cannot return: their initializations are hand-written first-run proofs
+    # (`BootLinked.lean`, over the main tree's `Proof/runtime/PkgInitFirst.lean`). gods, os/signal
+    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is the main
+    # tree's trust-boundary axiom (`Proof/encoding/gob/Init.lean`: `hyp_inits`). (Until 2026-12-01
+    # the kit `etc/dsv/swiftpaxos.py`, into `Dsverify/`.)
+    Part(
+        name='swiftpaxos', root='SwiftPaxos',
+        pkgs=['github_com.google.uuid'] +
+        [f'{SWIFT_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'hook', 'replica.defs',
+                                      'replica', 'master']],
+        programs={f'{SWIFT_PKG}.examples.swiftnet':
+                  f'Proof/{SWIFT_PKG.replace(".", "/")}/examples/swiftnet/PkgTable.lean'},
+        # the main tree's packages its closure adds to `NET_MAIN` (bufio, encoding/hex, encoding/json,
+        # net/http's; gods, os/signal, encoding/gob's names)
+        main=['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url',
+              'crypto.tls', 'os.signal', 'encoding.gob'] + GODS,
+        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS,
+        hyp_inits=['encoding.gob'],
+        special=swift_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
+    # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
+    # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
+    Part(
+        name='paxos', root='Paxos',
+        pkgs=[PAXOS_PKG, f'{PAXOS_PKG}.examples.paxosnet'],
+        programs={f'{PAXOS_PKG}.examples.paxosnet':
+                  f'Proof/{PAXOS_PKG.replace(".", "/")}/examples/paxosnet/PkgTable.lean'},
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    Part(
+        name='craq', root='Craq',
+        pkgs=[f'{CRAQ_PKG}.{p}' for p in ['transport', 'store', 'store.kv', 'node', 'coordinator',
+                                          'transport.netrpc', 'examples.craqnet']],
+        programs={f'{CRAQ_PKG}.examples.craqnet':
+                  f'Proof/{CRAQ_PKG.replace(".", "/")}/examples/craqnet/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as Net's rpcdriver)
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=craq_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
 ]
+
+
+# (2026-12-01, mit-pdos/etcd-grove#76) gods (project gods: the model with its bodies) and os/signal
+# (project dist-std), the main tree's, for swiftpaxos's part and the kits epaxos (gods) and rabia
+# (os/signal): roots, so that their `Init.lean` are the main tree's (the kits' `MAIN_GEN` and the
+# parts' `main_gen` share them). (encoding/gob, names only, is no root: its `wp_initialize'` is the
+# trust-boundary axiom `Proof/encoding/gob/Init.lean`, hand-written, the kits' `HYP_INITS` and the
+# parts' `hyp_inits`.) `GODS` is defined above, before `PLAIN_PARTS`.
+ROOTS += GODS + ['os.signal']
+# os/signal (dsv-retire-1-inits, 2026-11-25; until 2026-12-01 kit rabia's): the zero-valued
+# `handlers`, `watchSignalLoopOnce`, `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)
+SPECIAL['os.signal'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates `handlers`, `watchSignalLoopOnce` and
+`watchSignalLoop` (zero values), initializes its imports `os` and `sync`, and runs its `init`, which
+stores the function value `loop` (not called) in `watchSignalLoop`.''',
+    alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
+                 'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
+                 'watchSignalLoop': 'GoFunc'})
 
 
 # (vr-plain, 2026-12-01) `log/slog`, the main tree's (project slog: the model with its bodies), for
@@ -7208,7 +7366,10 @@ def part_inits(main_txt, root, parts, always_ext=False):
 def dsv_inits(main_txt):
     """`Dsverify/`'s generated files (`part_inits` of every kit, with the part's registrations
     module `PkgInitDsv.lean` always), and the stale ones."""
-    return part_inits(main_txt, DSV_ROOT, [kit_part(k) for k in DSV_KITS], always_ext=True)
+    kits = [kit_part(k) for k in DSV_KITS if k.KIT not in LEFT_KITS]
+    if not kits:
+        return [], []  # (a challenge that ships no kit: nothing of `Dsverify/` is generated)
+    return part_inits(main_txt, DSV_ROOT, kits, always_ext=True)
 
 
 def main(argv):
@@ -7233,6 +7394,8 @@ def main(argv):
         outs += o
         stale += st
         for part in PLAIN_PARTS:
+            if part.name in LEFT_PARTS:
+                continue
             o, st = part_inits(main_txt, part.root, [part])
             outs += o
             stale += st
@@ -7253,8 +7416,8 @@ def main(argv):
             print(path)
         return
     # an exported challenge's left-out generated files (the module docstring): skipped while absent
-    if os.path.exists('CHALLENGE.txt'):
-        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', open('CHALLENGE.txt').read()))
+    if _CHALLENGE:
+        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', _CHALLENGE))
         outs = [(path, txt) for path, txt in outs if not (path in left and not os.path.exists(path))]
     # the files of the parts' that are now the main tree's (`shared_inits`), and the parts' former
     # copies of `PkgInitExt` (L1, 2026-11-24): stale, to delete
@@ -7268,6 +7431,11 @@ def main(argv):
     for path, txt in outs:
         old = open(path).read() if os.path.exists(path) else None
         if old == txt:
+            continue
+        if (LEFT_KITS or LEFT_PARTS) and path in EXT_PATHS and old is not None and \
+                set(txt.splitlines()) <= set(old.splitlines()):
+            # a challenge's registrations module: the left-out examples' registrations stay (the shipped
+            # examples' files name a subset of them)
             continue
         if check:
             bad.append(path)

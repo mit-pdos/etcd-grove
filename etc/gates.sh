@@ -226,6 +226,14 @@ if python3 etc/dsv/kitgen.py --check > "$tmp/kitgen.log" 2>&1; then
 else
   echo "kitgen: FAILED"; tail -10 "$tmp/kitgen.log"; fail=1
 fi
+# the plain examples' challenge configurations (etc/challenges/*.toml, etc/challenge-export.py --check:
+# each loads, its statement names its theorem, and its plan holds (gives no proof, imports nothing of
+# the example it does not give); pure Python, no export written; ~20s)
+if python3 etc/challenge-export.py --check > "$tmp/chexport.log" 2>&1; then
+  echo "$(tail -1 "$tmp/chexport.log")"
+else
+  echo "challenge-export: FAILED"; tail -5 "$tmp/chexport.log"; fail=1
+fi
 # the hraft kit's codec proofs (Dsverify/Proof/.../hraftnet/Codec{Enc,Dec,LawsProof,Rcv}.lean, generated
 # from rpc_gen.go's structs by etc/dsv/tools/hraft-codec.py; and the traced deployment's, examples/antithesis)
 if python3 etc/dsv/tools/hraft-codec.py --check > "$tmp/hraftcodec.log" 2>&1; then
@@ -357,6 +365,12 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
+# (swiftpaxos-plain, craq-plain, 2026-12-01) net/rpc codecs of the plain examples (the kits' are kitgen's `codecs`)
+for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsverify/swiftpaxos/examples/swiftnet:swiftnet" \
+         "examples/dsverify/craq/examples/craqnet/rpc.toml:examples/dsverify/craq/examples/craqnet:craqnet"; do
+  IFS=: read -r t o p <<< "$x"
+  python3 models/net/rpc/rpcgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+done
 for t in $(git grep -l '^\[json\]' -- '*.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$jsoninputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done

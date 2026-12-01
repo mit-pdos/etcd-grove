@@ -16,7 +16,7 @@ public import Net.Proof.net.AtAddr
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.wire.Pkg
 public import Perennial.Proof.time
 public import Perennial.Proof.sync.Base
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 
@@ -480,7 +480,7 @@ theorem sendConf.wp_proof (D : KitNetDeps (GF := GF)) (γ : Names) (a : GoString
       try wp_auto
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
         show (W64 1 - W64 0 : w64) = W64 1 from rfl]
-      wp_apply wp_connReadFull D.read D.readFullLt t cid false a la ra ed cfgQ [] _ _ $$ [$Hio $Hca $Hed $HRL $Hsl]
+      wp_apply net.wp_connReadFull D.read D.readFullLt t cid false a la ra ed cfgQ [] _ _ $$ [$Hio $Hca $Hed $HRL $Hsl]
         as %n %err ⟨%data, %Hd, Hsl, Hrecv⟩
       obtain ⟨-, hdl, herr⟩ := Hd
       have hz : (zero_val (GoArray w8 1)).arr.length = 1 := rfl
@@ -796,7 +796,7 @@ theorem awaitConf.wp_proof (D : KitNetDeps (GF := GF)) : awaitConf.spec (GF := G
       try wp_auto
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
         show (W64 5 - W64 0 : w64) = W64 5 from rfl]
-      wp_apply wp_connReadFull D.read D.readFullLt tc cid true a la ra ed (cfgP γ) [] _ _ $$ [$Hio $Hca $Hed $HRL $Hsl]
+      wp_apply net.wp_connReadFull D.read D.readFullLt tc cid true a la ra ed (cfgP γ) [] _ _ $$ [$Hio $Hca $Hed $HRL $Hsl]
         as %n %err ⟨%data, %Hd, Hsl, Hrecv⟩
       obtain ⟨-, hdl, herr⟩ := Hd
       have hz : (List.replicate 5 (zero_val w8)).length = 5 := rfl

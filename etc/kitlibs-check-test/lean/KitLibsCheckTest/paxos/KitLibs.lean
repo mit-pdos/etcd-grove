@@ -22,7 +22,7 @@ function (the lab judges whether each is true of Go).
 -/
 module
 
-public import Dsverify.Proof.github_com.xiang90.paxos.examples.paxosnet.TopLevelDefs
+public import KitLibsCheckTest.paxoskit.TopLevelDefs
 
 @[expose] public section
 

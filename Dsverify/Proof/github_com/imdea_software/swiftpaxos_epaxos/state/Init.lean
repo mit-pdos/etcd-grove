@@ -11,7 +11,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.state.B
 public import Perennial.Proof.encoding.binary.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.sync.Link
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.treemap.Init
+public import Proof.github_com.emirpasic.gods.maps.treemap.Init
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section

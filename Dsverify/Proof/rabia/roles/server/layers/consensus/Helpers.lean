@@ -7,7 +7,7 @@ term is always 0), the pending queue (`QPush`, `QPop`), `toNet`, the coin.
 module
 
 public import Dsverify.Proof.rabia.roles.server.layers.consensus.Basics
-public import Dsverify.Proof.math.rand.Spec
+public import Proof.math.rand.Spec
 
 @[expose] public section
 

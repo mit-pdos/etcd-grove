@@ -62,7 +62,7 @@ def k8s_robust_nocrash.spec : Prop :=
     that a timed-out run checks nothing.
 - **Premises:** exactly etcd_safe_nocrash's (`BootFacts`, `EtcdEnv`, `ServerStart`, `ClientStart`,
   `EtcdVerifyOff`, fips140 off), at `d.cluster`. `k8s_all`'s other premises go, as the skill requires
-  (`.claude/skills/robustness/SKILL.md`, checklist 1):
+  (`.claude/skills/scw/SKILL.md`, checklist 1):
   - `Hafter`, `RealClock.After`'s contract: a function contract as a premise (`k8s/all/TopLevelRobustness.lean:94`).
     It becomes an axiom in `Proof/k8s_io/utils/clock/RealClock__After.lean`, or is proved.
   - `Hprem₁`/`Hprem₂`, Iris premise bundles: gone. The members are etcd-dist's, whose contracts are

@@ -1,0 +1,48 @@
+# vr's proving challenge (etc/challenge-export.py vr DIR; notes/plain-export.md): a plain example
+# (notes/vr-plain-plan.md), its Lean in the part Vr/. Nothing here is generated or trusted: the statement
+# is the hand-written file below, exported byte for byte.
+
+title = "vr"
+# etc/goose.py's project (the challenge's `goose.py --check --project`; prophecy patches in
+# etc/proph-patches/<project>/)
+project = "vr"
+# the part (Vr/{Code,GeneratedProof,Spec,Proof}/) and the system's Go module (with the driver package
+# in it: the comparator configuration's test=)
+root = "Vr"
+go_dir = "examples/dsverify/vr"
+go_pkg_dir = "examples/vsrnet"
+
+# the goal: `theorem <theorem> : <theorem>.spec` in namespace Perennial.<namespace>, stated in the module
+# `statement`, proved in the module `proof` (shipped as a `sorry` stub)
+statement = "Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.TopLevelRobustness"
+proof = "Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.TopLevelRobustness"
+namespace = "github_com.tangledbytes.go_vsr.examples.vsrnet"
+theorem = "vr_robust"
+
+# the example's own Lean trees (module prefixes): the export leaves out every module under them but the
+# statement's closure and `give`; and its Lean package path, whose modules anywhere in the tree (outside
+# the translations) must be the given ones (the leak check)
+proof_roots = ["Vr.Spec", "Vr.Proof"]
+owned = "github_com.tangledbytes.go_vsr"
+# the modules of proof_roots the challenge gives besides the statement's closure (patterns, `*` one name
+# part): the package facts (`Base`) and gen-init's initializers and package table, which etc/gen-init.py
+# --check regenerates from its (fixed) configuration of vr; never a proof (tier spec or defs only)
+give = [
+  "Vr.Proof.github_com.tangledbytes.go_vsr.pkg.*.Base",
+  "Vr.Proof.github_com.tangledbytes.go_vsr.pkg.*.Init",
+  "Vr.Proof.github_com.tangledbytes.go_vsr.examples.*.Base",
+  "Vr.Proof.github_com.tangledbytes.go_vsr.examples.*.Init",
+  "Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.PkgTable",
+]
+# the trust-base baseline of the example's own proof (exported, as a kit's own; other examples' are
+# left out)
+tcb_collection = "etc/tcb-collections/vr.txt"
+
+# the axioms the goal's proof may rest on besides Lean's three (the comparator's permitted axioms), each
+# `{ name = "Perennial.<full name>", why = "..." }` (none: vr's proof rests on Lean's three)
+allowed_axioms = []
+
+# the opening prompt's sentences about the system (etc/challenges/challenge-prompt.txt)
+[prompt]
+system = "a key-value store over go-vsr (Viewstamped Replication) over Go's net, for every deployment the driver accepts"
+check = "whose driver runs a linearizability check of the clients' history"

@@ -2,7 +2,7 @@
 module
 
 public import Code.os
-public import Dsverify.Code.os.signal
+public import Code.os.signal
 public import Code.syscall
 public import Perennial.Golang.Defn
 

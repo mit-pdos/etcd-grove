@@ -25,7 +25,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Progs
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.SrvLawsLinked
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StartAt
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Machines
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
+public import Net.Statement.DistBridgeLis
 
 @[expose] public section
 
@@ -250,7 +250,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
       rcases List.mem_append.1 ha with h | h
       · exact hD.1.ok a h
       · simp only [List.mem_singleton] at h; subst h; exact hD.2.2.1
-    refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRBTT
+    refine Net.robust_of_distProtoLisRBTT
       (GF := remoteGF) (d.kit.addrs ++ [d.collector]) [] (hraft_ant.machines d σ) g hraftThreadBound
       hraftStepBound List.Pairwise.nil (fun _ _ _ h => by simp at h) ?_ ⟨hnd, hok, hnetG, hnetL⟩ hfresh hg hl
     intro G π hrb
@@ -319,7 +319,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iapply collShare_at G' Lexts Lheap Lgs Lthr Lcr _ _ d $$ HP
     · iapply antPs_split (hG := atStart lctx G) (ρ := ρ) K γp T d σ
       iframe Ho Hcs Hss Hcol
-  · refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRBTT
+  · refine Net.robust_of_distProtoLisRBTT
       (GF := remoteGF) [] [] (hraft_ant.machines d σ) g hraftThreadBound hraftStepBound
       List.Pairwise.nil (fun _ _ _ h => by simp at h) ?_ ⟨List.nodup_nil, by simp, hnetG, hnetL⟩
       hfresh hg hl

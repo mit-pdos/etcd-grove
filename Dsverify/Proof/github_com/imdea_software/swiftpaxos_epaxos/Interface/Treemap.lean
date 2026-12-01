@@ -23,7 +23,7 @@ from it by `StateTreemap.ofGods` with `enc = keyIface`, `cmpOk KeyComparator key
 module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.state.Base
-public import Dsverify.Spec.github_com.emirpasic.gods.maps.treemap.Specs
+public import Spec.github_com.emirpasic.gods.maps.treemap.Specs
 
 @[expose] public section
 

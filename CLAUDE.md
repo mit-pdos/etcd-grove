@@ -177,6 +177,26 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (`Proof/runtime/PkgInitFirst.lean`); no copies. Its result `vr_robust` is hraft's form (every
   deployment a Go value, checked by the programs); its initializers by `etc/gen-init.py` (its entry
   of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
+- `Paxos/` is another, converted to vr's form (`notes/paxos-plain-plan.md`, in progress: its top-level
+  statement `paxos_robust` is phase 2's): a write-once register decided by dsverify-lab's fork of
+  xiang90/paxos with our driver `examples/dsverify/paxos/examples/paxosnet` (project `paxos`), over
+  `Net/`'s `net` and remote and the main tree's lintest and porcupine. Initializers: its entry of
+  `PLAIN_PARTS`; boot table: its entry of `DRIVERS`. Nothing outside it imports it; trust base:
+  `etc/tcb-collections/paxos.txt`.
+- `SwiftPaxos/` is another, converted to vr's form (`notes/swiftpaxos-plain-plan.md`, in progress: its
+  top-level statement is phase 2's): dsverify-lab's SwiftPaxos fork with our driver
+  `examples/dsverify/swiftpaxos/examples/swiftnet` (project `swiftpaxos`), google/uuid and concurrent-map,
+  over `Net/` and the main tree's gods (project `gods`), `encoding/gob`'s names and `os/signal` (project
+  `dist-std`), `math/rand` lemmas and `PkgInitFirst`; its extension list `netShaExts` is
+  `GooseLang/Ext/Net/ShaExts.lean`. Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of
+  `DRIVERS`. Nothing outside it imports it; trust base: `etc/tcb-collections/swiftpaxos.txt`.
+- `Craq/` is another: craq (`notes/craq-plain-plan.md`), a key-value store replicated by go-craq's chain
+  replication (dsverify-lab's fork of despreston/go-craq) over net/rpc over HTTP, with our driver
+  `examples/dsverify/craq/examples/craqnet` (project `craq`), over `Net/`'s `net`, net/rpc, net/http,
+  remote and its bounds and the main tree's lintest, porcupine and first-run lemma; no copies. Its
+  result `craq_robust` is vr's form; its initializers by `etc/gen-init.py` (its entry of `PLAIN_PARTS`),
+  its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports
+  it; trust base: `etc/tcb-collections/craq.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py
