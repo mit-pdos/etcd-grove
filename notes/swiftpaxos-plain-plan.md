@@ -478,6 +478,40 @@ Open questions for the user:
   valid address with its port (D21), on any machine. Accept (a model bound, stated in the header),
   or make the net extension know a machine's own addresses (a change to `GooseLang/Ext/Net`, then
   `WellFormed` could check per host)?
+  **Soundness or completeness?** (coordinator-E's question, 2026-12-01) Only completeness. The net
+  extension's behaviours contain Linux's (`GooseLang/Ext/Net/Impl.lean` D6, D7, D21): `Listen` never
+  fails for another node's listener (only `sys`, which Linux's `EADDRINUSE`/`EADDRNOTAVAIL` also give,
+  and always `sys` for a second open listener at the same string on the same node), so the model adds
+  no listen failure; what it adds is an `Accept` behaviour: a wildcard listener at port `p` on any
+  machine may accept a connection dialed to *any* valid address with port `p` (`lisAccepts`), where
+  Linux delivers it only to a listener on the address's own machine. The theorem stays sound (every
+  Linux run is a model run); but in the model, with another address at the wildcard's port (say client
+  `c`'s serve address `10.0.0.5:7070` and replica 2 on `":7070"` elsewhere), replica 2's listener may
+  accept the orchestrator's connection to client `c`, a run Linux cannot make and the proof cannot
+  rule out. So the proof needs the tokens of every address with that port (`lisToks`), and
+  `WellFormed` must give them: the restriction is a consequence of the model being coarser than Linux.
+
+  **Option (b)'s trusted diff, sketched.** Give each node its machine's IPs, and let a wildcard take
+  only those:
+  - `NetLocal` gains `ips : List GoString` (the machine's IPv4 addresses, fixed for the node's life;
+    a crash keeps it), and `NetLocal.init` takes them; `initLocal` of `Robust`'s machines then needs
+    them, so `Robustness.Robust`'s machine list (or `netExts`' `initLocal`) carries each machine's IPs:
+    a change to the statement's shape (every example's), unless the IPs are an extension parameter
+    fixed per machine index.
+  - `lisAccepts la a` becomes `la = a ∨ ∃ p, wildPort la = some p ∧ portOf a = some p ∧ ipOf a ∈
+    L.ips`, so `AcceptStep` takes `L` (a node step sees its local state; today it passes `(a,
+    isOpen)` and `g` only).
+  - Optionally `Listen` of a valid address not in `L.ips` fails `sys` (`EADDRNOTAVAIL`), as Linux
+    does; not needed for (b), and it only removes behaviours.
+  - Evidence: `examples/net/semantics/`'s `TestWildcardListen` extended to two network namespaces
+    (a wildcard in one does not accept a connection to the other's address), a new D-entry.
+  - Ghost side (`Ghost.lean`): `lisToks` of a wildcard becomes the tokens of the machine's own
+    addresses at the port; each example's start splits the tokens per machine.
+  With it, `WellFormed`'s `portAlone` becomes "no other address *of the same host* has the master's or
+  a replica's port" (per host, as Linux), which admits one replica per host at a common port. It is a
+  Net-semantics change (Upamanyu's; a Perennial PR if the extension's trusted part is Perennial's,
+  else this repository's `GooseLang/Ext/Net`), shared with quepaxa's PLAN Q2 (its recorder's
+  `0.0.0.0:port`).
 - **Q3. `MaxReplicas = 7`** is the proof's (`1 ≤ N ≤ 7` throughout the replica and quorum proofs);
   the code's hard bound is 255, with `C(N, N/2+1)` quorums enumerated per replica. Keep 7, or
   generalize the quorum proofs (their int32 arithmetic) to a larger N?
