@@ -209,7 +209,7 @@ end spec
 
 variable [EpCfg] in
 /-- The client machines' serve addresses (`d.Clients`), for the orchestrator's calls. -/
-def clientAddrs : List GoString := EpCfg.cfgD.clients
+abbrev clientAddrs : List GoString := EpCfg.cfgD.clients
 
 /-! ## The specs -/
 

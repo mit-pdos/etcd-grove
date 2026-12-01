@@ -1,18 +1,16 @@
-/-
-The EPaxos kit's client machines and orchestrator: their specs (kit.go's `Client(c)`, `Orch()`), in
-paxos's shape (`paxosnet/Kit.lean`) over remote's `ServeClient`/`Check` and the far side's store
-`epR γ` (`Kit.lean`). A defs module: `ClientProof.lean` proves them, the top level uses them.
+/- Lean-first (no Rocq counterpart).
 
-* `Client(c)`: client machine `c < 10`, from the replicas' shared facts its `Op` needs
-  (`clientInvs γ`), remote's protocol of its address (`remoteAddr (epR γ)`) and remote's map of
-  inputs (`mapCtx`); it never returns.
-* `Orch()`: the orchestrator, from remote's protocols of the client machines' addresses, the map
-  of inputs and the pending library's invariant over porcupine's model `epS0`; it returns
-  (porcupine accepts the history).
+`epaxosnet.Orch(d)`'s specs: on the well-formed deployment the proof is about (`EpCfg.cfgD`), from
+remote's protocols of the client machines' serve addresses (`clientAddrs`, `d.Clients`), the map of
+inputs and the pending library's invariant over porcupine's model `epS0` of the store `epR γ`, and
+the serve addresses' call units, it returns (porcupine accepted the history: `remote.Check` panics
+otherwise). On a malformed deployment, from nothing, it returns at once (`WellFormed`). (Until
+2026-12-01 the kit's `Orch()`, `KitSpecs.lean`.)
 -/
 module
 
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Kit
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.DeployRepr
 
 @[expose] public section
 
@@ -34,32 +32,29 @@ open EtcdGrove EtcdGrove.linkv github_com.mit_pdos.etcd_grove.examples.lib.remot
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [EpCfg]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Assumptions]
 variable [π : NetProtoGS]
 
 local notation "kpkg" => pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
 
-/-- `Client(c)`: client machine `c` (`c < NC = 10`); it never returns. -/
-abbrev Client.spec [RemoteGS] : Prop :=
-  ∀ (γ : EpNames) (c : w64), uint.nat c < 10 →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗ clientInvs γ ∗
-      remoteAddr (Gg := hG.goose_globalGS) (epR γ) (clientAddrs.getD (uint.nat c) []) ∗
-      mapCtx (Gg := hG.goose_globalGS) (I := EIn) }}
-    (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Client)) (Val #c))
-  {{ RET #(); False }}
-
-/-- `Orch()`: the orchestrator; it returns (porcupine accepts the history). -/
-abbrev Orch.spec [RemoteGS] : Prop :=
-  ∀ (γ : EpNames) (γp : PendNames), receiptBound GF ≤ 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗
+/-- `Orch(d)` on the well-formed deployment (`EpCfg.cfgD`). -/
+abbrev Orch.spec [EpCfg] [RemoteGS] : Prop :=
+  ∀ (γ : EpNames) (γp : PendNames) (v : examples.epaxosnet.Deployment), receiptBound GF ≤ 2 ^ 63 →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ epaxos_dist.deployRepr v EpCfg.cfgD ∗
       ([∗list] a ∈ clientAddrs, remoteAddr (Gg := hG.goose_globalGS) (epR γ) a) ∗
       mapCtx (Gg := hG.goose_globalGS) (I := EIn) ∗
       pendCtx (Gg := hG.goose_globalGS) (epR γ) (epS0 (GF := GF)) γp ∗
       pendLib (Gg := hG.goose_globalGS) (epS0 (GF := GF)) γp (epS0 (GF := GF)).M.init ∗
       [∗list] a ∈ clientAddrs, budUnits (Gg := hG.goose_globalGS) a 6 }}
-    (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Orch)) (Val #()))
+    (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Orch)) (Val #v))
+  {{ RET #(); True }}
+
+/-- `Orch(d)` on a malformed deployment `D` (`¬ D.WF`): it returns at once. -/
+abbrev Orch.specBad : Prop :=
+  ∀ (v : examples.epaxosnet.Deployment) (D : epaxos_dist.Deployment), ¬ D.WF →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ epaxos_dist.deployRepr v D }}
+    (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Orch)) (Val #v))
   {{ RET #(); True }}
 
 end specs

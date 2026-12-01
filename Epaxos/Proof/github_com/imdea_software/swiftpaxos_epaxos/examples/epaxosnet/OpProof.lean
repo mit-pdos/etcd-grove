@@ -76,7 +76,7 @@ theorem Op.wp_proof
     (wp_WriteByte : EtcdGrove.bufio.Writer.WriteByte.spec (GF := GF))
     (wp_Flush : EtcdGrove.bufio.Writer.Flush.spec (GF := GF)) :
     Op.spec (GF := GF) := by
-  intro γ sl c i Ψ hpre hc
+  intro γ sl c i Ψ hpre
   unfold state.NIL.spec at wp_NIL
   unfold replica.defs.Propose.Marshal.spec marshalTriple at wp_Marshal
   unfold replica.defs.ProposeReplyTS.Unmarshal.spec unmarshalTriple at wp_Unmarshal
@@ -85,15 +85,20 @@ theorem Op.wp_proof
   wp_start as ⟨#Hsl, #Hinvs, HU⟩
   wp_auto
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
-  obtain ⟨hi0, hi6, hia, hir⟩ := opAddr_idx c
-  have hlen6 : sint.Z sl.len = 6 := by
-    have h1 : serverAddrs.length = sint.nat sl.len := Hlen.1
-    have : serverAddrs.length = 6 := rfl
+  have hir := opAddr_get c
+  have hlen5 : sl.len = W64 5 := by
+    have h1 : replicaAddrs.length = sint.nat sl.len := Hlen.1
+    have : replicaAddrs.length = 5 := by rw [replicaAddrs_eq_cfg, cfg_nr]
     have h2 := Hlen.2
     word
-  rw [if_pos ⟨hi0, by omega⟩]
-  wp_apply wp_load_slice_index sl _ serverAddrs _ (opAddr c) hi0 $$ [Hsl] as -
-  · iframe #; ipureintro; exact hia
+  rw [hlen5, if_neg (by decide)]
+  try wp_auto
+  have hi0 : 0 ≤ sint.Z (c % W64 5) := by word
+  have hi5 : sint.Z (c % W64 5) < sint.Z sl.len := by rw [hlen5]; word
+  simp only [hi0, hi5, _root_.and_self, ↓reduceIte]
+  wp_apply wp_load_slice_index sl _ replicaAddrs _ (opAddr c) hi0 $$ [Hsl] as -
+  · iframe #; ipureintro
+    rw [show (sint.Z (c % W64 5)).toNat = uint.nat (c % W64 5) by word]; exact hir
   unfold clientInvs
   icases Hinvs with ⟨#Haps, #Hrole⟩
   ihave #Hap := BigSepL.bigSepL_lookup hir $$ Haps

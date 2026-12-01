@@ -1,24 +1,26 @@
 /-
-The EPaxos kit's client machines and orchestrator (kit.go's `Client`, `Orch`, `ClientAddrs`, `start`,
-`attempt`), in paxos's shape (`paxosnet/KitProof.lean`): the callees' specs (`Op`, `ServerAddrs`,
-`Model`, `Codec`, `Gen`, remote's `ServeClient` and `Check`, `time.Sleep`, `time.Now`,
-`time.Since`) are theorem arguments,
-discharged at the top level.
+The client machines and the orchestrator (`epaxosnet.go`'s `Client(d, c)`, `Orch(d)`, `start`,
+`attempt`; until 2026-12-01 the kit's `Client(c)`, `Orch()`), in paxos's shape
+(`paxosnet/KitProof.lean`): the callees' specs (`WellFormed`, `Op`, `Model`, `Codec`, `Gen`,
+remote's `ServeClient` and `Check`, `time.Sleep`, `time.Now`, `time.Since`) are theorem arguments,
+discharged by the links.
 
-* `Client(c)`: remote's `newClient` returns the server addresses' slice (read-only, `tok sys`
-  says which: a pure fact). `op` sleeps what is left of `start(c)` (a random delay) since `t0` (`Client`'s
-  `time.Now()`, written once: read-only), then is `Op` on the slice; its update is
-  remote's `lin` through `lin_opU`, and an answer's bytes are below `2 ^ 16` (`Op.spec`), so
-  `epR_ov` applies.
-* `Orch()`: remote's `Check`, whose premises on the store (`PendDec (epR γ) epS`, the outputs'
-  bytes injective) are `ModelDefs.lean`'s `epS_pendDec`, `epR_encOut_inj`.
+* `Client(d, c)`: `WellFormed(d)` (true: `EpCfg.cfgWF`) and `c < len(d.Clients)`; remote's `newClient`
+  returns the replicas' slice `d.Replicas` (read-only, `tok sys` says which: a pure fact). `op`
+  sleeps what is left of `start(len(reps))` (a random delay) since `t0` (`Client`'s `time.Now()`,
+  written once: read-only), then is `Op` on the slice; its update is remote's `lin` through
+  `lin_opU`, and an answer's bytes are below `2 ^ 16` (`Op.spec`), so `epR_ov` applies.
+* `Orch(d)`: `WellFormed(d)`, then remote's `Check` at `d.Clients`, whose premises on the store
+  (`PendDec (epR γ) epS`, the outputs' bytes injective) are `ModelDefs.lean`'s `epS_pendDec`,
+  `epR_encOut_inj`.
 -/
 module
 
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.KitSpecs
+public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Orch
+public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Client
+public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.WellFormed
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ModelDefs
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.OpDefs
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ServerSpecs
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient
 public import Perennial.Spec.time.Sleep
@@ -59,25 +61,6 @@ local notation "kpkg" => pkg_id.github_com.imdea_software.swiftpaxos_epaxos.exam
 
 set_option goose.wp.extras true
 
-/-- `ClientAddrs()` returns a new slice of the client machines' addresses. -/
-theorem wp_ClientAddrs :
-    {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ClientAddrs))
-        (Val #()))
-    {{ (sl : GoSlice), RET #sl; sl ↦* clientAddrs }} := by
-  wp_start as -
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoString) (t := go.string) clientAddrs
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexact Hsl
-
 /-- `attempt()`: some duration. -/
 theorem wp_attempt :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
@@ -89,11 +72,11 @@ theorem wp_attempt :
   iapply HΦ
   itrivial
 
-/-- `start(c)`: some duration (StartMs and a random stagger). -/
-theorem wp_startDelay (c : w64) :
+/-- `start(n)`: some duration (StartMs and a random stagger), for five replicas. -/
+theorem wp_startDelay :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.start))
-        (Val #c))
+        (Val #(W64 5)))
     {{ (d : w64), RET #d; True }} := by
   wp_start
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
@@ -138,34 +121,52 @@ theorem pendLib_epS (γp : PendNames) :
 
 /-- **Orch**, from `remote.Check`'s spec, with its premises on the store `epR γ` and its model
 `epS` (`ModelDefs.lean`'s `epS_pendDec`, `epR_encOut_inj`). -/
-theorem Orch.wp_proof (wp_Model : Model.spec (GF := GF) (hG := hG))
+theorem Orch.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+    (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Gen : Gen.spec (GF := GF) (hG := hG))
     (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := GF) (hG := hG)
       (St := KvS) (I := EIn) (O := BStr)) :
     Orch.spec (GF := GF) (hG := hG) := by
-  intro γ γp hrb
+  intro γ γp v hrb
   rw [pendCtx_epS, pendLib_epS]
-  wp_start as ⟨#Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  wp_start as ⟨#Hrepr, #Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  ihave #Hrepr' := Hrepr
+  iunfold epaxos_dist.deployRepr at Hrepr'
+  icases Hrepr' with ⟨-, -, #Haddrs⟩
+  try wp_auto
+  wp_apply wp_WellFormed v EpCfg.cfgD $$ [Hrepr]
+  · iframe #
+  rw [decide_eq_true EpCfg.cfgWF]
+  try wp_auto
   ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
     iPkgInit
   wp_apply wp_Model as %m #Hm
-  wp_apply wp_ClientAddrs as %addrs Haddrs
-  iapply fupd_wp
-  imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
-  imodintro
+  try wp_auto
   wp_apply (wp_Codec γ) as %cd #Hcd
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 2) (by decide) as %x %Hx
   wp_apply wp_attempt as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
-  have hlen' : sint.Z addrs.len = 10 := by
-    have := Hal.1; simp only [clientAddrs, List.length_cons, List.length_nil] at this; word
-  wp_apply wp_Check (epR γ) epS γp m addrs clientAddrs cd _ (W64 1 + x) d pendN_ep lintestN_ep
-    (epS_pendDec γ) (epR_encOut_inj γ) (fun st => epR_timeless γ st) hrb (by rw [hlen']; decide)
-    (by word) (by rw [hlen']; word) 6 (by simp only [readTries]; word) $$ [Hlib Hbud]
+  have hnc' : EpCfg.cfgD.clients.length < 2 ^ 31 := by
+    have := EpCfg.cfgWF.nc_le
+    simp only [epaxos_dist.Deployment.nc, epaxos_dist.maxClients] at this; omega
+  have hlen' : sint.Z v.Clients'.len = EpCfg.cfgD.clients.length := by
+    have h1 := Hal.1; have h2 := Hal.2
+    word
+  have hops0 : 0 ≤ sint.Z (W64 1 + x) := by word
+  have hops : sint.Z (W64 1 + x) ≤ 2 := by word
+  have hl31 : sint.Z v.Clients'.len < 2 ^ 31 := by rw [hlen']; omega
+  have hprod : sint.Z v.Clients'.len * sint.Z (W64 1 + x) < 2 ^ 60 := by
+    rw [hlen']
+    have : (EpCfg.cfgD.clients.length : Int) * sint.Z (W64 1 + x) ≤ (EpCfg.cfgD.clients.length : Int) * 2 :=
+      Int.mul_le_mul_of_nonneg_left hops (by omega)
+    omega
+  wp_apply wp_Check (epR γ) epS γp m v.Clients' clientAddrs cd _ (W64 1 + x) d pendN_ep lintestN_ep
+    (epS_pendDec γ) (epR_encOut_inj γ) (fun st => epR_timeless γ st) hrb hl31
+    hops0 hprod 6 (by simp only [readTries]; word) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
     iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
@@ -186,8 +187,8 @@ theorem slotUpd_lin (R : RBase GF KvS EIn EIn BStr) (i : EIn) (Φ : BStr → IPr
   · exact BI.intuitionistically_elim
 
 
-theorem Client.wp_proof (wp_Op : examples.epaxosnet.Op.spec (GF := GF) (hG := hG))
-    (wp_ServerAddrs : ServerAddrs.spec (GF := GF) (hG := hG))
+theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+    (wp_Op : examples.epaxosnet.Op.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Sleep : time.Sleep.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
@@ -195,43 +196,66 @@ theorem Client.wp_proof (wp_Op : examples.epaxosnet.Op.spec (GF := GF) (hG := hG
     (wp_ServeClient : github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
       (GF := GF) (hG := hG) (I := EIn) (O := BStr)) :
     Client.spec (GF := GF) (hG := hG) := by
-  intro γ c hc
-  wp_start as ⟨#Hci, #Hra, #Hmap⟩
+  intro γ c v hc
+  wp_start as ⟨#Hrepr, #Hci, #Hra, #Hmap⟩
+  ihave %Hlens := epaxos_dist.deployRepr_lens v _ $$ Hrepr
+  ihave #Hrepr' := Hrepr
+  iunfold epaxos_dist.deployRepr at Hrepr'
+  icases Hrepr' with ⟨-, #Hreps, #Hcls⟩
   ihave #Hrp : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
   · iPkgInit
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
-  wp_auto
-  wp_apply wp_ServerAddrs as %sl #Hsl
+  have hnc := EpCfg.cfgWF.nc_le
+  simp only [epaxos_dist.Deployment.nc, epaxos_dist.maxClients] at hnc hc
+  have hcw : uint.nat (W64 (c : Int)) = c := by word
+  try wp_auto
+  wp_apply wp_WellFormed v EpCfg.cfgD $$ [Hrepr]
+  · iframe #
+  rw [decide_eq_true EpCfg.cfgWF]
+  try wp_auto
+  have hlc : ¬ (uint.Z (W64 (EpCfg.cfgD.clients.length : Int)) ≤ uint.Z (W64 (c : Int))) := by word
+  have hlc' : v.Clients'.len = W64 (EpCfg.cfgD.clients.length : Int) := by
+    obtain ⟨-, -, h1, h2⟩ := Hlens
+    simp only [epaxos_dist.Deployment.nc] at h1
+    word
+  rw [hlc', decide_eq_false hlc]
+  try wp_auto
   wp_apply wp_Now as %t0 -
   ipersist t0
   ipersist c
-  ipersist addrs
+  ipersist reps
   ipersist newClient
   ipersist op
-  wp_apply wp_ClientAddrs as %asl Hasl
-  ihave %Hal := ownSlice_len _ _ _ $$ Hasl
-  have hal : sint.Z asl.len = 10 := by
-    have := Hal.1; simp only [clientAddrs, List.length_cons, List.length_nil] at this; word
-  have hcn : uint.nat c < clientAddrs.length := by
-    simp only [clientAddrs, List.length_cons, List.length_nil]; omega
-  list_elem clientAddrs (uint.nat c) as a
-  have hca : a = clientAddrs.getD (uint.nat c) [] := by
+  try wp_auto
+  have hcn : c < clientAddrs.length := hc
+  list_elem clientAddrs c as a
+  have hca : a = clientAddrs.getD c [] := by
     simp [List.getD_eq_getElem?_getD, Ha_lookup]
   subst hca
-  rw [ite_eq_left ⟨by word, by rw [hal]; word⟩]
-  wp_apply wp_load_slice_index asl (sint.Z c) clientAddrs _ _ (by word) $$ [Hasl] with Hasl
-  · iframe; ipureintro; rw [show (sint.Z c).toNat = uint.nat c by word]; exact Ha_lookup
+  have hc0 : 0 ≤ sint.Z (W64 (c : Int)) := by word
+  have hcl : sint.Z (W64 (c : Int)) < sint.Z v.Clients'.len := by rw [hlc']; word
+  simp only [hc0, hcl, _root_.and_self, ↓reduceIte]
+  wp_apply (wp_load_slice_index v.Clients' (sint.Z (W64 (c : Int))) clientAddrs _ _ hc0) $$ [] as -
+  · iframe #; ipureintro; rw [show (sint.Z (W64 (c : Int))).toNat = c by word]; exact Ha_lookup
+  try wp_auto
+  ihave #Hreps' : (v.Replicas' ↦*□ replicaAddrs : IProp GF) $$ []
+  · rw [replicaAddrs_eq_cfg]; iexact Hreps
+  have hrl : v.Replicas'.len = W64 5 := by
+    obtain ⟨h1, h2, -, -⟩ := Hlens
+    have := cfg_nr
+    simp only [epaxos_dist.Deployment.nr] at h1
+    word
   wp_apply (wp_Codec γ) as %cd #Hcd
   wp_apply wp_attempt as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (epR γ)) _ _ _ _ cd d
-    (fun sys => iprop(⌜sys = interface.mkOk (go.GoType.SliceType go.string) #sl⌝)) $$ [] as ⟨⟩
+    (fun sys => iprop(⌜sys = interface.mkOk (go.GoType.SliceType go.string) #v.Replicas'⌝)) $$ [] as ⟨⟩
   iframe #
   isplit
   · iapply codecOk_wireOk $$ Hcd
   isplit
-  · -- the operation: `start(c)`, then `Op` on the server addresses
+  · -- the operation: `start(len(reps))`, then `Op` on the replicas' addresses
     iapply opMaybe_svcOp
     unfold opMaybe
     iintro %sys %i %Ψ
@@ -241,12 +265,14 @@ theorem Client.wp_proof (wp_Op : examples.epaxosnet.Op.spec (GF := GF) (hG := hG
     ihave HU := lin_opU γ i Ψ $$ HU
     simp only [epR, ivE, inV, inE]
     wp_auto
-    wp_apply wp_startDelay c as %dl -
+    rw [hrl]
+    try wp_auto
+    wp_apply wp_startDelay as %dl -
     wp_apply wp_Since as %el -
     wp_if_destruct
     all_goals (try wp_apply wp_Sleep)
     all_goals
-      wp_apply wp_Op γ sl c i.1 (fun o => Ψ (bnd (outBytes o))) i.2 hc $$ [HU] as %o Ho
+      wp_apply wp_Op γ v.Replicas' (W64 (c : Int)) i.1 (fun o => Ψ (bnd (outBytes o))) i.2 $$ [HU] as %o Ho
       · iframe #
         iframe HU
       iapply HΦr
@@ -263,7 +289,7 @@ theorem Client.wp_proof (wp_Op : examples.epaxosnet.Op.spec (GF := GF) (hG := hG
         ipureintro
         rw [bnd_of (by omega)]
         rfl
-  · -- the client's system: the server addresses
+  · -- the client's system: the replicas' addresses
     iintro %Φr HΦr
     wp_auto
     iapply HΦr
