@@ -1514,12 +1514,13 @@ theorem ant_pvRepK (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID
     ihave #Hrp' := Hresp
     iunfold pvResp at Hrp'
     icases Hrp' with ⟨#Hto, -⟩
-    ihave %h4 : ⌜uint.nat rp.Term' < 2 ^ 63⌝ $$ []
+    ihave H4 : (|={⊤}=> ⌜uint.nat rp.Term' < 2 ^ 63⌝) $$ []
     · icases Hto with (%h | #Hto)
-      · ipureintro; omega
+      · imodintro; ipureintro; omega
       · imod gprot.termOk_lt ac.γg ⊤ (fun _ _ => CoPset.mem_full) (uint.nat rp.Term') $$ [Hg Hto] with %h4
         · iframe Hg Hto
         imodintro; ipureintro; omega
+    imod H4 with %h4
     ihave #Hdc : (⌜uint.nat c = 0⌝ ∨ gprot.durLb ac.γg i (uint.nat c)) $$ []
     · iunfold cidxProv at Hc
       icases Hc with (%h | ⟨#Hd, -⟩)
@@ -1624,13 +1625,14 @@ theorem ant_pvRepK (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID
       · iright; iapply Hnt; ipureintro; simp [hle]
       · ileft; ipureintro
         rcases hrtim with h | ⟨h, -⟩
-        · exfalso; apply hle; rw [h, hz1]
+        · exfalso; apply hle; omega
         · exact h
     cases hg : rp.Granted'
     · simp only [respTok]; itrivial
     · simp only [respTok]
       cases tk
-      · iright; iexact Htk
+      · simp only [Bool.false_eq_true, ite_false]
+        iright; iexact Htk
       · ileft; iapply Hnt; ipureintro; simp
   iapply antV_reportKeepL ac simLaws.sync H.hL H.hE' γa γr k i H.hik H.hk _ (fun v => v)
     (by show go!"rpc.reply" ≠ go!"boot"; decide) _
