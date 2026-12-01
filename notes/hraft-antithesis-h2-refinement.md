@@ -1964,7 +1964,50 @@ Branch `hraft-antithesis-h2b-hx/2026-12-01` (lead's `0a31e1e76e`, hy's §12.8.a-
 - Builds: the five targets; axioms of `hraft_robust`, `hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of'`
   unchanged (`propext, Classical.choice, Quot.sound, net.http.wp_initialize'`).
 
+### Helper hz (2026-12-01): XV placed, 12.8.c amended (G1, G2 found); G1, half of G2 and the observer's flush step built; `TnRoleH`, `XferH` open
+
+Branch `hraft-antithesis-h2b-hz/2026-12-01` (from hx's `d066588a2a`). §12.8.f has the decisions and rows (written before
+building). Found, before building, that 12.8.c does not close as designed:
+- **G1** (T-4/T-9): `respLaw`'s parked role ¼ cannot be compared with a sync's peek (only `rc.dur.pw` is tied; `tieX`'s
+  role invariant is of some `rc'`), and the mirror is not frozen while an answer waits (the client holds nothing `roleLaw`
+  lends). Fix (raft hook class, kits trivial), **built**: the TimeoutNow token comes back with the send (`tnRet`, the
+  wand's), the mirror and `ready` at once (`tnArgR`); `core/Defs.lean`, `core/CrashLaws.lean` (`respFire`,
+  `respFire_tn_pw`, `respSent_pwX`), `Raft__timeoutNow`; the client keeps raft's token to the send (`ant_respLaw`, for now in
+  the wand's closure: `TnR` will park it in `roleSI` while `tnA = some false`, which refutes `roleLaw` at a non-candidate
+  store, T-9 R).
+- **G2** (T-1/T-13): `REq` at the answer fails inside the first sync window ever (role reported `follower`, mirror
+  `Candidate`), and nothing carries T-13's "a sync closed before the set". Fix (tracer proofs, client), **half built**:
+  `RInv`'s third clause holds in every window once `sy ≥ 2` (`1 ≤ sy → (pk = none ∨ 2 ≤ sy) → REq`), a closed window marks
+  `sy ≥ 2` (`roleSI_syn2`, `synW2`); the TimeoutNow delivery law carries its own sync at the caller's `Q` (tracer
+  `RxDefs.tnRxLaw := ∃ Q, □ syncStep tc Q ∗ □ (Q -∗ …)`; `deliverOne` syncs with it, `attDone` in hand), the client's
+  `Q := synW2` (`ant_syncLaw2`). **Not built**: the consumer (the `chan` hook at `.tn` carrying `synW2` from the set step to
+  `respLaw`, where `REq` gives `r = candidate`).
+- **T-8**: the observer's flush gave the client nothing (`Tracer.observe` flushed at `flushArg_true`). **Built** (tracer):
+  `obsLaw := □ ∀ …, ∃ P', flushArg tc P' ∗ (P' -∗ roleStep …)`, `observe` flushes with it; the client at `P' := True`.
+
+**Open (in order, sizes from §12.8.f)**: (1) `tnA` (`AntNames.ta`, slot half `taH γ i (taOf E o)` in `slotX`, role half
+in `roleSI`), with the flush tokens `fls`/`flo`: a work-in-progress patch of the names, `taOf`/`taOfM`/`taH`, the `slotX`
+tie, `epX` and the draw's allocation is `/shared/tmp/zeldovich-proving-3/h2b/hz/tnA-plumbing-wip.patch` (not built; the
+role half still to place: `pvPart`'s xf conjunct as `xfA γ i x := ghostVar xf ½ x ∗ tnA γ i` touches only `pvPart_init`,
+`_xfOn`, `_xfOff`, `xfQ_*`, `pv_close3`'s `hQ`); the slot steps keeping `taOf` (`taOf_insert_same`; new, close: `none`),
+the three that move it (`respLaw`'s answer and send, `ant_endRep` at `.tn` through a premise opening `roleSI`); (2) `TnRel`
+in `roleSI` (it needs `p`: a `tnPart γ i r m p pk` conjunct beside `pvPart`, or `pvPart` indexed by `p`) through the ~25
+`roleSI` lemmas; (3) `TnFl` in `ant_syncGenE` (the flush always issues the `fls` token, after ending a sent TimeoutNow's
+flight as `ant_depFlight`'s sent case does; the sync record's half lent to the flush and returned in `P'`) and the
+observer's `P'` (`flo`, the `due` lent); (4) G2's consumer; (5) `TnRoleH` (as a lemma over `roleSI`, `AntOpenAt.rxTn`
+deleted); (6) XV's mirror and `XferH` (M-1..M-9). ~2k in all: two or three helpers.
+
+Builds: the five targets at each commit (b2, b3, b5; `final` at the head); axioms of `hraft_robust`,
+`hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of'` unchanged (`propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`). `AntOpenAt` keeps `rxTn` and `xfer`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hz, 2026-12-01) §12.8.f: XV placed (a mirror of the view's `xfer`/`tnIn` in the report state and `roleSI`;
+  K2, K9 amended, M-1..M-9); 12.8.c's T-4/T-9 (G1) and T-1/T-13 (G2) do not hold as designed. Built: G1 (raft hook class:
+  the TimeoutNow token returned at the send), G2's first half (`REq` once a window closed; the delivery law's own sync),
+  the observer's flush step (tracer `obsLaw`). Open: `tnA` and its slot tie (WIP patch in hz's scratch), `TnRel`, `TnFl`,
+  G2's consumer, `TnRoleH`, XV's mirror, `XferH` (§8 "Helper hz", ~2k).
 
 - (helper hx, 2026-12-01) X3 built; the TimeoutNow token `xf` with XR, K1 (via the `tie` hook, `tieX`), K3, K10 built
   (§12.8.e). Open: XV's placement (every view-changing report re-proves `nodeInv`: thread an `xfer`-preservation premise
