@@ -7,8 +7,7 @@ Both commands import `rpcdriver` only, whose initializer runs, innermost first, 
 the interim axiom `net.http.wp_init_first`; and its server's variables, `httpSrvEnv`), `net`, net/rpc's (its first run: `codecUnset` and `DefaultServer`'s owned registry,
 `net.rpc.wp_init_first`, an interim axiom), `service`, `errors`; then allocates and stores its
 variables (`drvFacts`). Here from a table in which the owned packages are not initialized yet
-(`gOff ownedPkgs G`, `BootTable.lean`), as the dsverify kits' boots (`BootLinked.lean`). A linking
-module: it composes the initializers' proofs.
+(`gOff ownedPkgs G`, `BootTable.lean`). A linking module: it composes the initializers' proofs.
 -/
 module
 
@@ -55,7 +54,7 @@ theorem ownInitializing_of_empty (g : GoString → IProp GF) :
 theorem rpcLe : ∀ q ∈ [pkg_id.net.rpc], q ∈ ownedPkgs := by decide
 theorem rpcHttpLe : ∀ q ∈ [pkg_id.net.rpc, pkg_id.net.http], q ∈ ownedPkgs := by decide
 
-variable {G : GoString → IProp GF} (hk : KitG G) (hT : threadBound GF ≤ 2 ^ 30)
+variable {G : GoString → IProp GF} (hk : BootG G) (hT : threadBound GF ≤ 2 ^ 30)
 include hk hT
 
 set_option goose.wp.extras true

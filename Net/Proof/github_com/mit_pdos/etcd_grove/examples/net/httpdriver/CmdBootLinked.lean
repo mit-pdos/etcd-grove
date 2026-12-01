@@ -4,8 +4,8 @@
 
 Each command's initialization from the machine's empty package state, its first, through
 `httpdriver`'s (`BootLinked.lean`, `boot_httpdriver`), at the command's table (`getIsPkgInit`, its
-`PkgTable.lean`; `kitG`): it returns the machine's boot resources (`bootRes`). As the dsverify kits'
-`BootCmdsLinked.lean` (`etc/dsv/kitgen.py`'s template). A linking module.
+`PkgTable.lean`; `bootG`): it returns the machine's boot resources (`bootRes`). A linking
+module.
 -/
 module
 
@@ -33,7 +33,7 @@ variable [package_sem : Assumptions]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem kitG : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.KitG (getIsPkgInit (GF := GF)) := by
+theorem bootG : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.BootG (getIsPkgInit (GF := GF)) := by
   constructor <;> rfl
 
 set_option maxHeartbeats 4000000 in
@@ -55,7 +55,7 @@ theorem wp_boot [HasExt reflectExt] (HEnv : net.http.GodebugHttpmuxgo121Not1) :
   iframe Hown
   iintro Hown
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.net.httpdriver.boot_httpdriver kitG HEnv $$ Hown as ⟨Hown, #Hd, HR⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.net.httpdriver.boot_httpdriver bootG HEnv $$ Hown as ⟨Hown, #Hd, HR⟩
   try wp_auto
   iframe Hown HR
   isplitr
@@ -75,7 +75,7 @@ variable [package_sem : Assumptions]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem kitG : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.KitG (getIsPkgInit (GF := GF)) := by
+theorem bootG : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.BootG (getIsPkgInit (GF := GF)) := by
   constructor <;> rfl
 
 set_option maxHeartbeats 4000000 in
@@ -97,7 +97,7 @@ theorem wp_boot [HasExt reflectExt] (HEnv : net.http.GodebugHttpmuxgo121Not1) :
   iframe Hown
   iintro Hown
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.net.httpdriver.boot_httpdriver kitG HEnv $$ Hown as ⟨Hown, #Hd, HR⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.net.httpdriver.boot_httpdriver bootG HEnv $$ Hown as ⟨Hown, #Hd, HR⟩
   try wp_auto
   iframe Hown HR
   isplitr
