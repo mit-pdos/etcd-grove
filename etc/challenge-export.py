@@ -192,7 +192,10 @@ def plan(c, gen_paths=None):
     for m in sorted(set(axm.values())):
         if under(m, roots):
             allow.setdefault(m, 'axiom')
-    for m in sorted(kg.closure([m for m, w in allow.items() if w == 'axiom'], imports)):
+    # (the vocabulary of every allowlisted axiom's module, whether that module is the example's or ships
+    # as the environment: swiftpaxos's gob axioms, `SwiftPaxos/Proof/encoding/gob/`, are outside its
+    # proof_roots and state their specs over the system's codec modules; h41, 2026-12-01)
+    for m in sorted(kg.closure(sorted(set(axm.values())), imports)):
         if under(m, roots):
             allow.setdefault(m, 'axiom vocabulary')
     bad = sorted(f'{m}: {", ".join(t)}' for m in allow if allow[m].startswith('axiom') and (t := wp_theorems(m)))
