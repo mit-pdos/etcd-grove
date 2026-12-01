@@ -47,7 +47,7 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) (Val _)) (Val _))
   iapply wp_map_for_range (fun _ (n : Int) => iprop(obsArg γ rc.hk i s d ∗
-    (∃ b : Bool, obsRole rc i st0 b d ∗ ⌜0 < n → b = true⌝) ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
+    (∃ b : Bool, obsRole rc i st0 b d s.term ∗ ⌜0 < n → b = true⌝) ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
     ∃ v : Loc, or_ptr ↦ v)) _ go.uint64 _ m mv _ $$ Hmv
   iintro %keys %Hkeys
   isplitl [Harg Hro r o or]
@@ -59,7 +59,7 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
     ihave #Hov := (BigSepM.bigSepM_lookup Hkv.2) $$ Hobs
     unfold obsOk
     icases Hov with ⟨%fl, %id, #Hch, #Hbl, #Hf, #Hid, #Hfl, %Hnn⟩
-    ihave Hro := obsRole_weaken rc i st0 b d $$ Hro
+    ihave Hro := obsRole_weaken rc i st0 b d s.term $$ Hro
     wp_auto
     wp_if_destruct
     · exfalso; first | exact Hnn rfl | simp_all
@@ -84,7 +84,7 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
     split
     · rfl
     · have := hb (by omega)
-      simp_all) $$ [Hro Hreg]
+      simp_all) s.term $$ [Hro Hreg]
   · iframe
   wp_auto
   wp_apply (sync.RWMutex.wp_RUnlock _ (observersP γ rc i r)) $$ [$Hrl Hm Hmv Hreg] as Hown

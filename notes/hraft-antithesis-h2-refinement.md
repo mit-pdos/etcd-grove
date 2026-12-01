@@ -1566,6 +1566,9 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   the registration window closed by `ran` (no H4 item). Left: `tnSend` (routes in §8 "Helper lcd").
 - (helper tn, 2026-11-30) ~~`tnSend`~~: discharged by raft's hook `led` (§8 "Helper tn"); `TnSendH` deleted, out of
   `antOpenLaws`. Left in `antOpenLaws`: `aeSend`, `aeFol`, `rx`, `appFol`, the store laws' windows.
+- (helper af, 2026-11-30) ~~`aeSend`~~: discharged by design F (§8 "Helper af"): raft's `led i s.term` exact (the role
+  law's second part lent `srvV`), `isTransport`'s `AppendEntries` takes `led i T`; the term token minted at the send's
+  report; `AeSendH` deleted, out of `antOpenLaws`. Left in `antOpenLaws`: `aeFol`, `rx`, `appFol`, the store laws' windows.
 - (helper rxd, 2026-11-30) `rx`: rxc's gap is fixed (the null cell's token `cellR`, the delivery laws' set step
   `rxSet`); a second gap found: `done` names no channel, so raft may carry a stale `done` (kept after an error answer)
   on a later channel of a request with the same contents; proposed: `done` (and `ChanAnn.resp`) take the channel's spsc names
@@ -3071,3 +3074,32 @@ proofs: recombine after the step; `winRes_back` without the `pw` half), client: 
 flight state in `lkC` (step 2), then step 7.
 
 **Left**: the decision above; steps 1-7 of the brief; `aeFol`/`appFol`.
+
+### Helper af (2026-11-30): `aeSend` discharged, design F (exact `led`)
+
+Branch `hraft-antithesis-h2b-af/2026-11-30` (on the lead's 0d78ad3875): raft side 1f8f840dd7, client b37e05c32e. Packet
+`/shared/tmp/i68h2/af/PACKET.md` (R-af1..4, Today/With/Why/Risk), shared changes `/shared/tmp/i68h2/af/SHARED.md`. No
+axiom, premise of a top-level statement, `TopLevel*` text change or `sorry`; kits mechanical (`due`, `led` stay `True`);
+`hraft_robust`, `hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice,
+Quot.sound, net.http.wp_initialize'`. ~0.9k lines added, 0.5k removed (raft ~0.1k net).
+
+- **Raft**: `due j st k T` (the change's term: `roleLaw`'s first part mints it at `s.term`; `obsRole … T`, `filterOk`
+  and `observe` at `s.term`); `roleLaw`'s second part `∀ st k s, k ≠ 1 -∗ due i st k s.term -∗ srvVIf rc s st -∗
+  |={⊤}=> ready ∗ srvVIf rc s st ∗ ledIf hk i st s.term` (`srvVIf`: at `Leader` raft's `srvV rc s`, lent from
+  `setState`'s `ldrArg`, `ldrArg_srvVIf`); `ledIf … T` exact; `mainOwn`'s leader arm, `runLeader`, `leaderLoop`,
+  `startStopReplication`, `appendConfigurationEntry` carry `led i s.term`, `leadershipTransfer` `led i T`, `replOwn`
+  `led i T`, `heartbeat`/`replicateTo` take it; `isTransport`'s `AppendEntries` takes `hk.elect.led i T`.
+- **Client**: the pending observation's ghost holds `(p, pt)` (`PendV`, `pt` the change's term); `roleSI γg …` holds
+  `termLb γg i pt` for a pending change to `Leader` (from `obsArg`'s `leaderIs`, `leaderIs_termLb`), a frozen sync's read
+  of `pt` (`SyncRec`'s `some (st, true, q)`, `q = pt`) and the last leader report's term `lt` (`SyncRec`'s fourth part,
+  roleMu's `antRoleR` holding `ldAt γ γg i lt`: the token and `termLb`), with `LdFresh` (a change to `Leader` awaiting its
+  observer, role reported `leader`, no unfrozen sync: `pt ≤ lt`; pure lemmas `ldfresh_peek/close/law`; `PWin`'s unfrozen
+  read pinned to `k ≠ 1`). The leader reports (`ant_leadObs`: `roleSI_obsLead`'s `termLb T`; `ant_leadSync`:
+  `roleSI_frozen`'s `termLb q`) read the crash state with the lower bound (`ant_ldrPeek`/`ant_ldrView` take `termLb T0`,
+  give `T0 ≤ t` and `termLb t`), so the report's term is at least the change's; the observer that reports nothing uses
+  `LdFresh`. `antDueS … T` keeps `ldRec γ γg i T` (a token of `T' ≥ T` with `termLb T'`); `ant_roleLaw`'s second part
+  opens raft's crash state with the lent `srvV` (`ant_srvVLe`, `srvOwn_termLb_le`: `T' ≤ s.term`), so `T' = s.term`.
+- **TracerAe**: `aeOwnP` carries `led tc.i T`; `ant_aeSend`/`ant_aeReturn`/`ant_aeLaw` take `hled` (`ElAt.led`) instead
+  of `AeSendH`; the term token is minted by the send's report (`accOk_sendAeW`'s minted list `[.recd T lci, .term i T]`:
+  `leader_le_term`, `Sim.term`, `SimC.curTerm`). `AeSendH` and `AntOpenAt.aeSend` are gone.
+

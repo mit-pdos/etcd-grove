@@ -37,7 +37,7 @@ abbrev github_com.hashicorp.raft.Raft.appendConfigurationEntry.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (f : Loc) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAtSt r γ rc i s ∗ leaderOwnC r γ rc i s.term s.log ∗ ccfP γ f ∗
-     (∃ k p : Nat, commitIs γ s.term k p ∗ ⌜lastCfgIdx s.log ≤ k⌝) ∗ rtok tid }}
+     (∃ k p : Nat, commitIs γ s.term k p ∗ ⌜lastCfgIdx s.log ≤ k⌝) ∗ rtok tid ∗ rc.hk.elect.led i s.term }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"appendConfigurationEntry")) (Val #f))
   {{ RET #(); ∃ s' : SState, mainOwnAt r γ rc i s' stLeader ∗
       ⌜s'.term = s.term ∧ s.log.length ≤ s'.log.length⌝ ∗

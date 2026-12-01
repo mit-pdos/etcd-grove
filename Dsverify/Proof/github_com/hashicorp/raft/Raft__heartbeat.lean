@@ -52,7 +52,7 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
     (wp_vote : github_com.hashicorp.raft.verifyFuture.vote.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.heartbeat.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s stopCh γh tid => by
-  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hcons, Htok⟩
+  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hcons, Htok, #Hled⟩
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   iapply wp_ncmod _ _ rfl (termLb_bound r γ rc i T)
@@ -182,7 +182,7 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   · iframe Hl
     isplitr; · ipureintro; exact ⟨rfl, hji⟩
     unfold cidxProvLe; ileft; ipureintro; rfl
-  iapply HAE $$ Hvj req Haer Hpv Hown resp Htok
+  iapply HAE $$ Hvj req Haer Hpv Hown Hled resp Htok
   iintro %err req Htok Hres
   icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -, -⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left

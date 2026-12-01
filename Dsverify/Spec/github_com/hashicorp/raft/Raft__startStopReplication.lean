@@ -32,7 +32,8 @@ peer (under `peerLock`), and stops each removed one's (`stopCh <- lastIdx; close
 abbrev github_com.hashicorp.raft.Raft.startStopReplication.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     mainOwnAt r γ rc i s stLeader ∗ leaderOwnM r γ rc i s.term (fun _ => True) s.log.length ∗ rtok tid }}
+     mainOwnAt r γ rc i s stLeader ∗ leaderOwnM r γ rc i s.term (fun _ => True) s.log.length ∗ rtok tid ∗
+     rc.hk.elect.led i s.term }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"startStopReplication")) (Val #()))
   {{ RET #(); mainOwnAt r γ rc i s stLeader ∗ leaderOwnC r γ rc i s.term s.log ∗ rtok tid }}
 

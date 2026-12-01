@@ -53,7 +53,7 @@ theorem github_com.hashicorp.raft.Raft.replicate.wp_proof
     github_com.hashicorp.raft.Raft.replicate.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T s tid => by
   wp_start as ⟨#Hr, Hown, Htok⟩
-  icases replOwn_fields r γ rc i T s $$ Hown with ⟨%j, #Hs, #Hl, #Hlb, ⟨%γs, #Hstop⟩, Hf⟩
+  icases replOwn_fields r γ rc i T s $$ Hown with ⟨%j, #Hs, #Hl, #Hlb, #Hled, ⟨%γs, #Hstop⟩, Hf⟩
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply (chan.wp_make1 (V := Unit)) as %hch %γc ⟨#Hhch, -, Hoc⟩
   imod (start_spsc hch (fun _ _ => iprop(False)) (fun _ => iprop(True)) γc) $$ Hhch [Hoc]
@@ -66,7 +66,7 @@ theorem github_com.hashicorp.raft.Raft.replicate.wp_proof
   wp_apply wp_goFunc $$ [$Hr $Htok Hhcons]
   · iintro %tid' Htok'
     wp_auto
-    wp_apply wp_heartbeat $$ [$Hr $Hs $Hl $Hlb $Htok' Hhcons] as Htok'
+    wp_apply wp_heartbeat $$ [$Hr $Hs $Hl $Hlb $Htok' Hhcons $Hled] as Htok'
     · unfold hbStop; iframe #; iframe
     iframe; ipureintro; rfl
   iintro Htok
@@ -118,7 +118,7 @@ theorem github_com.hashicorp.raft.Raft.replicate.wp_proof
       wp_auto
       wp_if_destruct
       · -- best effort up to `maxIndex` (a removed server: not in scope, but harmless)
-        wp_apply (wp_replicateTo r γ rc i T j s γs mi tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok]
+        wp_apply (wp_replicateTo r γ rc i T j s γs mi tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok $Hled]
           as %b' ⟨Htok, Hf⟩
         iright; iframe; ipureintro; rfl
       · iright; iframe
@@ -135,7 +135,7 @@ theorem github_com.hashicorp.raft.Raft.replicate.wp_proof
       iintro %d Hd
       wp_auto
       wp_apply (wp_getLastLog.2 r γ rc i) $$ [$Hr] as %li %lt -
-      wp_apply (wp_replicateTo r γ rc i T j s γs li tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok]
+      wp_apply (wp_replicateTo r γ rc i T j s γs li tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok $Hled]
         as %b' ⟨Htok, Hf⟩
       cases b'
       · wp_auto
@@ -174,7 +174,7 @@ theorem github_com.hashicorp.raft.Raft.replicate.wp_proof
       iintro %u -
       wp_auto
       wp_apply (wp_getLastLog.2 r γ rc i) $$ [$Hr] as %li %lt -
-      wp_apply (wp_replicateTo r γ rc i T j s γs li tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok]
+      wp_apply (wp_replicateTo r γ rc i T j s γs li tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok $Hled]
         as %b' ⟨Htok, Hf⟩
       ileft
       isplitr; · ipureintro; rfl
@@ -194,7 +194,7 @@ theorem github_com.hashicorp.raft.Raft.replicate.wp_proof
       iintro %u -
       wp_auto
       wp_apply (wp_getLastLog.2 r γ rc i) $$ [$Hr] as %li %lt -
-      wp_apply (wp_replicateTo r γ rc i T j s γs li tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok]
+      wp_apply (wp_replicateTo r γ rc i T j s γs li tid) $$ [$Hr $Hs $Hl $Hlb $Hstop $Hf $Htok $Hled]
         as %b' ⟨Htok, Hf⟩
       ileft
       isplitr; · ipureintro; rfl
