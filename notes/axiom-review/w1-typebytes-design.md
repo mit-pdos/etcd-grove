@@ -1915,3 +1915,183 @@ stages 3-4, one commit; nothing uncommitted).
 Next: stage 5 (the crash owes `RestEnc`/`HeadAt`: W1's `W1Bytes`, §17 and §27-§28: a Save record's byte 9 read back 0
 is `frame_set01` with `b9 = 0`; `CrashTo`'s `PendStopW` from the crash's own torn frames, no longer excluded by W1),
 then the coordinator's review and the land stop.
+
+## 43. W1T-37 (2026-12-01): the stage-5 design (for the user's review; no Lean edited)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head `1354a2d33c` + this notes commit. Stage 5 is designed
+below and **not started**. Verdict: the trusted claim on bytes 8-9 is **not needed** (it excludes no behaviour
+the proof must exclude), but dropping it costs more than §5's "0.5 session": the proof uses it in one place
+beyond the crash's own torn frames (43.3), which needs a new invariant conjunct and a new (proved) codec law.
+Estimate **4-5 agent sessions**, the trusted edit last; every step before it builds against today's W1.
+
+### 43.1 The trusted text, before and after
+
+The only trusted text about bytes 8-9 is `Proof/go_etcd_io/etcd/server/v3/storage/wal/W1.lean` (the premise of
+WalTester's `etcd_wal_safe.spec` through `TopLevelDefs.lean:44`, `tQ := W1 walCodec`; no other top-level statement
+names W1: `git grep storage.wal.W1` finds only `Abs.lean` and that file). `GooseLang/Ext/Fs/Impl.lean` and the
+OsFile semantics say nothing of WAL frames (the crash rule is per byte, `data_crash_candidates.go`); `W1Bytes`,
+`RestEnc`, `HeadAt` occur only in `Proof/.../wal/` (defs tier, not trusted).
+
+**Before** (as of `d09733d2b5`):
+
+- `W1.lean:202-205`
+  ```lean
+  def AsOfW (cs : Nat → Cands) (v : Nat → w8) (o len : Nat) : Prop :=
+    (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
+    ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
+      ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+  ```
+- `W1.lean:266` `def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache o len`
+- `W1.lean:270-276` `W1` applies `AsOfOne f f' p.2 (frameCore (fs.getD p.1 []) p.2)` to each accepted frame
+  (`frameCore`, `:86`: `8 +` the record's size: length word and **every** record byte, `Type` included).
+- Header `:25-29`: "(The core is all of the record's bytes, its `Type` field, bytes 8-9 of every frame etcd writes,
+  included: more than the approved text's bytes. Kept so by the user's decision, 2026-11-30, `w1-restate.md` §30:
+  exempting bytes 8-9 lets the reader accept a torn frame's `Type`-0 record and go on, which the WAL's specs cannot
+  state.)"
+- Header `:45-53`, the bullet "a tear confined to the record's `Type` field ... W1, which says the core is one
+  moment's, **excludes that crash**: the CRC evidence does not justify it. ... The user decided (2026-11-30) to keep
+  W1 as stated, not to weaken it to the `Data` bytes and prove the type field's case from wire facts (W3)."
+
+**After** (the `w1-restate.md` §5 form; `W1` itself and `frameCore` unchanged):
+
+```lean
+/-- The bytes W1 is about in the frame core `[o, o + len)`: all but bytes 8-9 (in every frame etcd
+writes, types 1-6, the record's `Type` field: its tag and one-byte varint). -/
+def W1Bytes (o len b : Nat) : Prop := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9
+
+def AsOfW (cs : Nat → Cands) (v : Nat → w8) (B : Nat → Prop) : Prop :=
+  (∀ b, B b → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, B b → ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache (W1Bytes o len)
+```
+
+(`AsOfW.congr`/`.weak`/`.of_last`/`.split_zero` and `W1Sat` restated over `B`; their proofs only shrink.) Header:
+`:25-29` → "The core's bytes 8-9 (the record's `Type` field: its tag `0x08` and the one-byte type) are exempt: a
+torn type is proved harmless (`w1-typebytes-design.md`): the reader reads it as a record of `Type` 0, `ReadAll`
+fails on it, `ValidSnapshotEntries` and `Repair` read past it." The bullet `:45-53` → "a tear confined to the
+record's `Type` field passes the CRC with no collision, as a record of another type. W1 says nothing of those two
+bytes: the byte under an unsynced frame is zero (`fallocate`'s zeros, `ZeroToEnd`), so the torn type is 0 (or the
+tag 0, which the decoder refuses), and the WAL's proof handles it (`TailTorn`, `walTornI`)." The approved English
+text (`w1-restate.md` §5: "length word, CRC field and `Data`") then matches the Lean exactly.
+
+**What shrinks.** No axiom, `sorry` or opaque: `etc/tcb-baseline.txt` and the `wal-fsext`/`wal-safe`/`wal-tester`
+collections' lines stay identical (W1 is a definition; `--check` must still match). What shrinks is the meaning of
+the premise `tQ` of `etcd_wal_safe.spec`: it claims nothing of 2 bytes per accepted frame (a weaker premise, a
+stronger theorem); `etc/theorem-loc.py etcd_wal_safe` counts the same premise file, a few lines longer (`W1Bytes`).
+The codec law of 43.4 is proved from the concrete decoder (`Codec.lean`), not trusted.
+
+### 43.2 Where the crash is, what the invariant gives there
+
+W1 enters at one place: `walInv_crash` (`Crash.lean:257`) → `walCrash_pure` (`CrashPure.lean:586`) →
+`crashGood_exists` (`:478`) → `w1G_of_W1` (`Abs.lean:912`, W1 over the state to `W1G`, `:877`, over the ghost
+candidates). `W1G` is consumed by the last segment's crash producers of `CrashTo` (each ends in `PendStop.toW`):
+
+| producer | the tail | W1 used for |
+|---|---|---|
+| `crashTo_tailL` (`TailCrash.lean:400`, `tail_decode` `:524`, `.toW` `:580`) | exact (`TailCands`) | frames past the sync = intended |
+| `crashTo_tailW` (`TailCrashW.lean:209`, `tail_decodeV` `:336`, `.toW` `:392`) | resize window (`TailShape`) | same |
+| `crashTo_tailR` (`TailCrashRep.lean:557`, `hag` `:661`, `pendStopW_transfer` `:699`) | `RepOld`: Repair's truncate / `ReadAll`'s zeroing from `pendOff` | frames from `wr` on = `old`'s |
+| `crashTo_tailP` (`TailCrashPend.lean:66`) | zero length word at `wr` | none |
+
+and transported unchanged in form by `CutCrash` (`:204,236`), `PurgeW1` (`:103-126`), `RzW1` (`W1G.prefix`, `:76`),
+`TailCrash.w1G_sync` (`:699`), `TailSyncIdle` (`:126`), `TailSyncWin`, `TailSyncLayP`, `WinCrash` (all: a frame
+wholly as of the sync satisfies the narrower clause a fortiori).
+
+What the invariant gives at the crash, without W1: `TailVals` (`TailCrashPure.lean:158`, from `TailCands.vals`/
+`TailShape.vals`): every byte of the crashed tail is the intended stream's, or zero past `max so z0`. So bytes 8-9
+of every frame past the sync are `{intended, 0}`, which is what the wire lemma (`decStep_frame_torn_stopAt`,
+`WalEncDecode.lean:337`, from `dec_zero`/`dec_typ0`) needs. **The gap at the exact and window tails**:
+`tail_frame_matchV` (`TailCrashPure.lean:307`) and `tail_decodeV` (`:426`) conclude "the reader accepts nothing at
+`R.take j`" from the whole core; with `W1Bytes` they must conclude `PendStopW`'s last three conjuncts instead:
+at the first frame not accepted intact, the reader stops or accepts `frame ((encRec y).set 1 0)` (`StopAt`,
+`HeadAt`); past it, the reader keeps walking the intended boundaries (the length word and `Data` are covered, the
+chain does not read the type for non-CRC records), each record intact or of `Type` 0 (`RestEnc`, needing
+`RecEnc` of every writer record: a new `DsEnc` lemma beside `dsTyp_opDs`, `WalEncRecs.lean:353`). The
+decomposition `R.take j = LI ++ chainRecs … (pendDs es)` is unchanged (any `j`).
+
+### 43.3 Risk check: the one place W1's bytes-8-9 claim does real work
+
+**The crash's own torn frames** (the question asked): yes, the per-byte crash rule leaves a frame whose type byte
+is the zero under it while its length word, CRC and `Data` are the intended ones, so the tail stays decodable
+past it; the proof above covers it from `TailVals`, no trust needed.
+
+**The `RepOld` window** (`crashTo_tailR`) is the real gap. A crash between `Repair`'s `ftruncate` and its end, or
+inside `ReadAll`'s `ZeroToEnd` from `pendOff`, leaves each byte from `wr` on as `old`'s (stamp 0) or a resize's
+zero. Today W1 forces an accepted frame's whole core to be `old`'s, so the reader stops where `old`'s does
+(`decStep_congr`). With `W1Bytes`, bytes 8-9 may be zero while the rest is `old`'s: a frame `old`'s reader rejects
+could become accepted with byte 9 zeroed, and `old`'s bytes are not known to be a writer's (the invariant keeps
+only `PendStopW` of `old`). Example the model admits with no further fact: `old`'s frame at its stop has tag `0x08`,
+a byte 9 that is a varint continuation (`0x80`) making `decRec` fail, intact CRC and `Data`; zeroing byte 9 gives a
+decodable record whose CRC matches: accepted, of `Type` 0, not a `TornHead` (so `HeadAt` fails). In reality
+`old` past `z0` came from a crash over zeros, so byte 8 is `0x08` or 0 and byte 9 a writer type or 0; that fact must
+be **kept in the invariant**:
+
+```lean
+/-- **Bytes 8-9 of every frame on the reader's path from `off` are a writer's or zero** (its accepted frames and the
+frame it stops at): the length word zero, or byte 8 `0x08`/0 and byte 9 a non-CRC writer type or 0. -/
+def Typ89 (C : WalCodec) (img : List w8) (off : Nat) (c : w32) : Prop := ∀ p ∈ readerPath C true img off c,
+  leToU64 ((img.drop p).take 8) = 0 ∨
+  (img.getD (p+8) 0 = 0x08#8 ∨ img.getD (p+8) 0 = 0) ∧
+  (img.getD (p+9) 0 = 0 ∨ (TypOk' (img.getD (p+9) 0) ∧ img.getD (p+9) 0 ≠ 4))
+```
+
+(A sketch: `readerPath` = `acceptsFrom` plus the stop offset, `TypOk'` a byte in 1..6.) It survives mixing with zeros (0 is in every set), so a
+`RepOld`-window crash re-establishes it for the new `old` without W1, and the crash proper gives it from `TailVals`
+(every offset on the path is an intended boundary, a non-CRC record past the synced headers, or past the stream,
+zeros). With the new codec law (43.4), zeroing bytes 8/9 of a frame satisfying `Typ89` rejects (byte 8, `dec_zero`)
+or accepts exactly when the original is accepted, as `Type` 0 (byte 9); so `pendStopW_transfer`'s `hag` weakens to
+`W1Bytes` and the stop, the head and `RestEnc` transfer. So the claim is replaceable: stage 5 does **not** weaken the
+model and does not raise a statement question.
+
+**Configuration C** (the semantics examples): the per-byte rule allows the bytes-8-9-only tear
+(`data_crash_candidates.go`), but no measured mechanism produces it: sector/page tears are at 8-aligned offsets and
+bytes 8-9 sit in one aligned word (§0 item 4); mechanism A (`data_torn_source_page.go`) tears at a source-page
+crossing at any byte, but it keeps a write's prefix and loses its suffix, so a frame torn at `o+10` keeps its type
+and loses its `Data` (rejected by the CRC). A type-only tear needs bytes 8-9 lost and 10+ landed, which none of the
+examples allows on C. So today's claim excludes a crash the model admits and C (as measured) does not produce;
+dropping it is a pure weakening of the premise, as §1 said. No soundness finding.
+
+### 43.4 Steps (riskiest first) and estimate
+
+Steps 1-4 need no trusted edit: the new `W1G` (over `W1Bytes`) follows from today's W1 (`w1G_of_W1` keeps
+working: the narrower clause is implied), so the proof is finished and built before the hard stop.
+
+1. **The crash's decoding (1.5 sessions; riskiest: the trichotomy lemma and its walk past a head).** A new
+   `WalCodec.Ok` field, proved in `Codec.lean` from the Wire decoder (not trusted):
+   `dec_typ_set : x.head? = some 0x08 → t.toNat < 128 → (decRec (x.set 1 t)).isSome = (decRec (x.set 1 0)).isSome`,
+   the two records agreeing but for `typ ∈ {t, 0}` (equal if a later field 1 overrides). `TailAsOf` over `W1Bytes`;
+   `tail_frame_matchV` → intact / torn head / rejected; `tail_decodeV`/`tail_decode` conclude the `PendStopW`
+   tail (`StopAt`, `HeadAt`, `RestEnc`) and `Typ89`; `DsEnc` (writer records are `RecEnc`) and "records past
+   the headers are not CRC records". Check: `etc/lean-check.py` on `Codec`, `WalEncDecode`, `WalEncRecs`,
+   `TailCrashPure`.
+2. **`Typ89` in the invariant (1.5 sessions + full build).** As `PendStopW`'s sixth conjunct (recommended: every
+   producer is already a `PendStopW` producer) or a `WalAbsD` field beside `tailStop`. Producers: the three crash
+   lemmas (step 3), `PendStop.toW` callers with a zero length word (`HandlePend.pendStopW_of_vals`, F-Z tails:
+   `pendStop_zeroWord`), `RepairDecode:449`, `TailTorn.take` (`:432`), the congr/transfer lemmas (`Abs.lean:456`,
+   `TailSyncLayP`, `TailSyncPendE`, `ZteWalTail`, `FdatasyncLentE`). Consumer: `TailCrashRep`'s
+   `restEnc_transfer`/`headAt_transfer`/`pendStopW_transfer` (`:186-400`) over `W1Bytes` with `Typ89`.
+3. **The producers (1 session).** `crashTo_tailL`/`_tailW` on step 1's lemma (no `.toW`), `crashTo_tailR` on step
+   2's transfer; `W1G` over `W1Bytes` (`Abs.lean:877`), `w1G_of_W1` from today's W1, the transports (`CutCrash`,
+   `PurgeW1`, `RzW1`, `w1G_sync`, `TailSync*`, `WinCrash`). Full build; collections unchanged.
+4. **Hard stop: the trusted text (report the 43.1 before/after to the coordinator; the user reviews).**
+5. **The trusted edit (0.5 session + full build).** `W1.lean` per 43.1, `w1G_of_W1` restated (one line),
+   the Go example and `doc.go` (43.5) in the same commit; `etc/tcb-report.py --check` and the three collections;
+   gates; land stop.
+
+Total 4.5-5 sessions (one or two full builds: after step 3 and after step 5).
+
+### 43.5 Go semantics examples that change
+
+W1 has **no example of its own** today: `examples/osfs/semantics/doc.go:140-142` lists it under `premise_p1.go`
+("(etcd's crash theorems; pending review, D6 Q2, 2026-11-24) AsOfOne, AsOfW, W1Sat"), whose text is minibolt's P1
+only. With the trusted edit (CLAUDE.md: same commit): a new `premise_w1.go` (`W1Premise`): a frame appended over
+preallocated zeros, then a crash; Decision (not part of the semantics; a client premise of the WAL's crash
+theorems); Lean `W1.lean`: `W1`, `W1Bytes`, `AsOfW`, `AsOfOne`, `W1Sat`; **allowed under the premise**: the frame as
+of the sync (zeros), the intended frame, any mix the reader rejects, and the intended frame with bytes 8-9 from any
+of their states (its type torn to 0: accepted as `Type` 0, proved harmless); **excluded**: a mix of the length word,
+CRC field and `Data` (bytes other than 8-9) that the reader accepts and that is no one moment's; **why**: the WAL
+relies on CRC32-C to reject a torn `Data` (`decoder.go:133-150`); assumed (W3), with the W4c CP1 runs as support,
+nothing assumed of bytes 8-9. `doc.go`'s row moves from `premise_p1.go` to `premise_w1.go`. No data/meta example
+changes (the semantics is untouched). Optional evidence for `dec_typ_set` beside `record_typ0_test.go`
+(`examples/stdlib/walpb/`): `proto.Unmarshal` of `08 t …` and `08 00 …` succeed together.
