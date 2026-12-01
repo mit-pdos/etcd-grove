@@ -78,3 +78,36 @@ Forms decided: the statement is a theorem with a `sorry` (not an `abbrev … .la
 `member_crash_boot`; `memberPcD`'s pieces moved into the statement's module so that it imports neither
 `MemberCrash` nor C-I1. Open for P3 (from `MemberCrashBoot`'s note): `memberFirst` drops `memberShareD`'s
 `memberNamesShare`, which `NewServer_dist` needs on a first start.
+
+## MG-2 (2026-12-01, agent MG-2 of etcd-grove-03)
+
+**START HERE.** Committed and checked (`etc/lean-check.py -a`, 0 errors, no `sorry`): `crash/MemberCrash.lean`'s part
+that does not depend on C-I1 (old lines 1-708). Row 3's two errors, fixed as follows:
+- `rnDurK_crash.law` (`InvWalCrash.lean`) gets a stronger callback hypothesis: the crash prefix's `walIdxLe (2 ^ 61 - 1)
+  (Hs.take j)`, which `walHistH_crash`'s continuation has asked for since row 3 item 2. Its proof
+  (`InvWalCrashLaws.lean`) already had the fact (`walIdxLe_take Hhr.1 j`, the one it gives `walReadFacts_of_read`).
+  Only `MemberCrash` uses the law (`etc/importers.py --uses`). (Forms decided: a stronger internal law, not a copy.)
+- `memberDur_crash` now returns `walDanglingValid γn.cl (γn.snapLoc id) Hc` next to `walFilesC … Hc` (the restart
+  image `srvCrashImageAt` wants it at the same `Hc`); `memberDurOut` now uses `StorageHoldsHF` (as
+  `wal.crashImageR` does).
+
+**Decision needed (stopped here): C-I1 is already on `lean`, and proved.** `Proof/go_etcd_io/etcd/server/v3/storage/
+backend/CrashLaws.lean` (importable, `etc/api/backend.txt`) defines `dbCrashKeep`/`dbCrashHole` as bbolt's sealed crash
+record (`boltCrashRec`) and **proves** all six laws as theorems (`dbCrashKeep_new/_take/_putSame/_putStep/_close`,
+`dbCrash`; bbolt's crash proof, the C★ commits `7eb8901bfc`, `6478432fc7`). Nothing in it is trusted except the
+premise `bbolt.BoltCrashDb`, which was already reviewed (it is in `etcdCQ`). MG-1's survey and the option (2)
+decision both assumed C-I1 was not on `lean`. `lean`'s `dbCrash` differs from the reviewed C-I1 text: premise
+`hQ : Q → bbolt.BoltCrashDb` (not `BoltCrashWhole (· = i0)`), `hN : bbolt.DbNamed V'.now i0` (the name `db`; not
+`Named`), output `bbolt.fileHoldsMDurC` (stronger than `fileHoldsM`: `fileHoldsMDurC_dur`, then
+`fileHoldsMDur_holds`), and an explicit `[sem]` at `L`. Options:
+- (A, recommended) Use `lean`'s proved theorems directly: `memberKeepR` keeps `backend.dbCrashKeep` (now a definition),
+  and `memberGen_crash_law_holds` applies `backend.dbCrash`. `hA1` becomes `∀ st st', Q st st' → bbolt.BoltCrashDb st
+  st'`. `hN` is `⟨J, hdb⟩` from `memberDbNamed.law`. `Hfm` goes through `fileHoldsMDurC_dur`/`fileHoldsMDur_holds`.
+  This needs no new law, axiom or opaque, and nothing new to review.
+- (B, the coordinator's constraint as sent) `abbrev … .law`s in C-I1's exact reviewed text. They would be stated over
+  `lean`'s `dbCrashKeep`, and are then dischargeable from `lean`'s theorems only through a bridge (`BoltCrashWhole
+  (· = i0)` vs `BoltCrashDb`, `Named` vs `DbNamed`). This adds review and proof work for nothing.
+
+Next (under A): add `public import …backend.CrashLaws` and port old lines 709-1158 (keep, image rows, B1/B4 laws,
+`crashImage_of` over `∃ Hs, srvFilesCH … Hs D ∗ walDanglingValid …`, the assembly), then BackendImage, MemberBoot and
+MemberCrashBoot (they import the `memberPcD` part from `ClusterStartC`). Sorries on the branch: `clusterStartDCC` only.
