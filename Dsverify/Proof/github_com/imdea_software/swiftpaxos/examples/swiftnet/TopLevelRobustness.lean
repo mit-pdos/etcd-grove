@@ -11,8 +11,8 @@ specs (`Link.lean`).
 module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.HypsHoldLinked
-public import Dsverify.Proof.math.rand.RandsLinked
-public import Dsverify.Proof.os.signal.Notify
+public import Proof.math.rand.RandsLinked
+public import Proof.os.signal.Notify
 public import Dsverify.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.TopLevelRobustness
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Link
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Mains

@@ -8,9 +8,9 @@ specs (`Dsverify/Spec/github_com/emirpasic/gods/maps/treemap/Specs.lean`) are pr
 -/
 module
 
-public import Dsverify.Spec.github_com.emirpasic.gods.maps.treemap.Specs
+public import Spec.github_com.emirpasic.gods.maps.treemap.Specs
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.treemap.Rep
+public import Proof.github_com.emirpasic.gods.maps.treemap.Rep
 
 @[expose] public section
 

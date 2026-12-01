@@ -38,7 +38,7 @@ functions are Perennial's.
 -/
 module
 
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Dsverify.Proof.gryff.examples.gryffnet.TopLevelDefs
 public import Net.Statement.DistDeploy
 public import Robustness.Statement

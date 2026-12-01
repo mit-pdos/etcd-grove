@@ -10,7 +10,7 @@ module
 
 public import Dsverify.Proof.rabia.examples.rabianet.Mains
 public import Dsverify.Proof.rabia.examples.rabianet.ConfProof
-public import Dsverify.Proof.rabia.examples.rabianet.ConnReadFull
+public import Net.Proof.net.ConnReadFull
 public import Dsverify.Proof.rabia.examples.rabianet.ClientProof
 public import Dsverify.Proof.rabia.examples.rabianet.ServerProof
 public import Dsverify.Proof.rabia.examples.rabianet.OrchProof
@@ -56,7 +56,7 @@ theorem kitNetDeps : KitNetDeps (GF := GF) where
   read := net.Conn.Read.wp_proof
   write := net.Conn.Write.wp_proof
   close := net.Conn.Close.wp_proof
-  readFullLt := io.ReadFull.wp_proofLt
+  readFullLt := net.io.ReadFull.wp_proofLt
   calcConstants := rabia.internal.config.Config.CalcConstants.wp_proof
   println := log.Println.wp_proof
 theorem wp_configure_linked : configure.spec (GF := GF) := configure.wp_proof kitNetDeps

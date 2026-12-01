@@ -1201,6 +1201,44 @@ PROJECTS = [
                            "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
     ),
     Project(
+        name="gods",
+        # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
+        # Next/Prev, rewritten without goto: models/README.md), with its bodies, into the main tree
+        # (`Code/github_com/emirpasic/gods/**`; its treemap's and red-black tree's specs proved,
+        # `Proof/github_com/emirpasic/gods/`, notes/gods-verified.md), for the examples that keep a
+        # treemap (swiftpaxos's and epaxos's `state`). Until 2026-12-01 translated into the part
+        # `Dsverify/` by both kits (mit-pdos/etcd-grove#76, the shared pieces' common homes). The
+        # model is the translation's Go module (it imports nothing but the standard library).
+        repo=None,
+        rev=None,
+        local=os.path.join("models", "gods"),
+        # (encoding/json, which the red-black tree's and treemap's JSON methods name: the main tree's,
+        # from its model, J1 of mit-pdos/etcd-grove#24)
+        lean_roots=["github.com/emirpasic/gods=", "encoding/json="],
+        packages=["./utils", "./containers", "./maps", "./trees", "./trees/redblacktree",
+                  "./maps/treemap"],
+        owned=[os.path.join("github_com", "emirpasic")],
+        std_models=["encoding/json"],
+    ),
+    Project(
+        name="dist-std",
+        # Standard-library packages the distributed examples use that no other project translates,
+        # into the main tree as the main tree's other standard-library packages (configured by
+        # `Code/<pkg>.toml`): `encoding/gob` names and types only (swiftpaxos's and quepaxa's; its
+        # `wp_initialize'` a trust-boundary axiom, `Proof/encoding/gob/Init.lean`) and `os/signal`
+        # with its variables' initializers (swiftpaxos's and rabia's; its `wp_initialize'` proved).
+        # Until 2026-12-01 translated into the part `Dsverify/` by the kits (mit-pdos/etcd-grove#76,
+        # the shared pieces' common homes). From the toolchain's source; the Go module is
+        # models.lab's (any module resolves a standard-library package).
+        repo=None,
+        rev=None,
+        local="models",
+        lean_roots=["encoding/gob=", "os/signal=", "os=", "syscall=", "io/fs=", "internal/poll=",
+                    "internal/syscall="],
+        packages=["encoding/gob", "os/signal"],
+        owned=[os.path.join("encoding", "gob"), os.path.join("os", "signal")],
+    ),
+    Project(
         name="models-net",
         # Our models of standard-library packages (models/README.md; notes/dsverify-net-port-plan.md,
         # phase 5.2): `net/rpc` and `net/http`, Go 1.27.3's source with the parts goose cannot take

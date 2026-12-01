@@ -65,7 +65,7 @@ public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
 public import Net.Proof.net.Conn__Close
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
-public import Dsverify.Proof.rabia.examples.rabianet.ConnReadFull
+public import Net.Proof.net.ConnReadFull
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.OrchParts
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.slices.SortFuncOnLinked
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.swift.UpdateLogsLinked

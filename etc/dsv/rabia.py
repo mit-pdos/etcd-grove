@@ -10,7 +10,8 @@ GOOSE = dict(
     # rabia-r1wake-1) with its kit ported onto examples/lib/remote, `examples/dsverify/rabia`
     # (module `rabia`). Into the part `Dsverify/`, with remote and `net` the part `Net/`'s,
     # lintest, porcupine, bufio, container/heap and path the main tree's; zerolog, gogo/protobuf,
-    # go-redis and os/signal names only into the part (no model here: notes/dsv-rabia.md).
+    # go-redis names only into the part (no model here: notes/dsv-rabia.md); os/signal the main
+    # tree's (project dist-std, 2026-12-01; until then translated into the part).
     # go-redis is v8.11.5 (the fork pins v8.8.2), the version the QuePaxa kit builds with: this
     # project owns the one go-redis translation in `Dsverify/`, which both kits' theorems use
     # (issue #24).
@@ -21,7 +22,7 @@ GOOSE = dict(
     expand_comment_tabs=True,
     lean_roots=["rabia=Dsverify", "github.com/rs/zerolog=Dsverify",
                 "github.com/gogo/protobuf=Dsverify", "github.com/go-redis/redis/v8=Dsverify",
-                "os/signal=Dsverify", "io/ioutil=Dsverify",
+                "os/signal=", "io/ioutil=Dsverify",
                 "encoding/json=", "path/filepath=", "internal/filepathlite=",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
@@ -29,7 +30,7 @@ GOOSE = dict(
                 "bufio=", "container/heap=", "path="],
     packages=["github.com/rs/zerolog", "github.com/rs/zerolog/internal/json", "github.com/gogo/protobuf/proto",
               "github.com/gogo/protobuf/gogoproto", "github.com/go-redis/redis/v8",
-              "github.com/go-redis/redis/v8/internal/proto", "os/signal", "./internal/config", "./internal/message", "./internal/queue", "./internal/ledger",
+              "github.com/go-redis/redis/v8/internal/proto", "./internal/config", "./internal/message", "./internal/queue", "./internal/ledger",
               "./internal/tcp", "./internal/logger", "./internal/system",
               "./roles/server/layers/network", "./roles/server/layers/consensus",
               "./roles/server/layers/proxy", "./roles/server", "./examples/rabianet",
@@ -39,13 +40,13 @@ GOOSE = dict(
     # (dsv-retire-3) zerolog's `InterfaceMarshalFunc = json.Marshal`: encoding/json the model's names
     std_models=["encoding/json"],
     owned=["rabia", os.path.join("github_com", "rs"), os.path.join("github_com", "gogo"),
-           os.path.join("github_com", "go_redis"), os.path.join("os", "signal")],
+           os.path.join("github_com", "go_redis")],
 )
 
 # etc/gen-init.py: Rabia's packages, the names-only libraries the lab modelled, the kit and its
 # programs
 RABIA_NODES = ['orch'] + [f'client{c}' for c in range(6)] + [f'server{s}' for s in range(1, 6)]
-PKGS = ['os.signal'] + [f'rabia.{p}' for p in ['internal.config', 'internal.message', 'internal.queue',
+PKGS = [f'rabia.{p}' for p in ['internal.config', 'internal.message', 'internal.queue',
                                'internal.ledger', 'internal.tcp', 'internal.logger', 'internal.system',
                                'roles.server.layers.network', 'roles.server.layers.consensus',
                                'roles.server.layers.proxy', 'roles.server', 'examples.rabianet']] + \
@@ -57,7 +58,8 @@ PROGRAMS = {f'rabia.examples.rabianet.cmd.{n}':
 # (their `Init.lean` the main tree's, etc/gen-init.py's `shared_inits`, as `Net/`'s `NET_MAIN`'s; the
 # instances of `container.heap` and `path` the main tree's `Proof/<pkg>/PkgInit.lean` (L1,
 # 2026-11-24); `internal.bytealg` is Perennial's)
-MAIN = ['bufio', 'container.heap', 'path', 'path.filepath', 'internal.filepathlite', 'encoding.json']
+MAIN = ['bufio', 'container.heap', 'path', 'path.filepath', 'internal.filepathlite', 'encoding.json',
+        'os.signal']
 # the names-only libraries are external here, as dsv-vr's: their `wp_initialize'` is a
 # trust-boundary axiom (`Dsverify/Proof/<pkg>/Init.lean`; dsv-fix3, #8 2026-11-25T02:20:53Z: until
 # then the class `InitHyp`, a premise of the statement), but go-redis's, still `InitHyp` and a
@@ -70,21 +72,13 @@ HYP_INITS = ['github_com.gogo.protobuf.proto',
 # Not zerolog nor its `internal/json` (dsv-retire-3, 2026-11-26): translated with bodies, their
 # `Init.lean` generated (`PKGS`) with a proved `wp_initialize'`.
 # Not os/signal (dsv-retire-1-inits, 2026-11-25): its variables and `init` are translated, its
-# `Init.lean` generated (`PKGS`) with a proved `wp_initialize'`
+# `Init.lean` generated with a proved `wp_initialize'` (the main tree's since 2026-12-01: `MAIN`,
+# its configuration in etc/gen-init.py)
 
 
 def special(g):
     """Configurations of the kit's packages (`g`: etc/gen-init.py's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE = {}, g.newvars_cfg, g.FIN_PRE
-    # (dsv-retire-1-inits) os/signal: the zero-valued `handlers`, `watchSignalLoopOnce`,
-    # `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)
-    SPECIAL['os.signal'] = dict(
-        doc='''Its fact is `True`. Its initializer allocates `handlers`, `watchSignalLoopOnce` and
-`watchSignalLoop` (zero values), initializes its imports `os` and `sync`, and runs its `init`, which
-stores the function value `loop` (not called) in `watchSignalLoop`.''',
-        alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
-                     'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
-                     'watchSignalLoop': 'GoFunc'})
     SPECIAL['rabia.internal.config'] = dict(
         doc='''Its fact (`Base.lean`): `Conf`'s invariant `confInv`, as initialized. Its initializer
 allocates `Conf` and initializes its imports.''',
@@ -459,7 +453,7 @@ addresses still unset), remote's map of operations, the client machines' address
 state, and each machine's boot program from its share, through `robust_of_distProtoRB`. The boot
 (`wp_boot`) hands `main` the machine's package state after the initialization (`ownGoState`, out
 of `ownInitializing`): the clients and servers claim `config.Conf` with it.''',
-        imports=['public import Dsverify.Proof.rabia.examples.rabianet.Linked', 'public import Dsverify.Proof.rabia.examples.rabianet.CodecProof', 'public import Dsverify.Proof.rabia.Core.Start', 'public import Net.Statement.DistBridge', 'public import Dsverify.Proof.github_com.gogo.protobuf.proto.HypsHoldLinked', 'public import Dsverify.Proof.github_com.rs.zerolog.HypsHoldLinked', 'public import Dsverify.Proof.math.rand.RandsLinked', 'public import Dsverify.Proof.os.signal.Notify'],
+        imports=['public import Dsverify.Proof.rabia.examples.rabianet.Linked', 'public import Dsverify.Proof.rabia.examples.rabianet.CodecProof', 'public import Dsverify.Proof.rabia.Core.Start', 'public import Net.Statement.DistBridge', 'public import Dsverify.Proof.github_com.gogo.protobuf.proto.HypsHoldLinked', 'public import Dsverify.Proof.github_com.rs.zerolog.HypsHoldLinked', 'public import Proof.math.rand.RandsLinked', 'public import Proof.os.signal.Notify'],
         options=['set_option linter.unusedSectionVars false', 'set_option maxRecDepth 100000'],
         opens=['open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote rabia', 'open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
         boot='gostate',

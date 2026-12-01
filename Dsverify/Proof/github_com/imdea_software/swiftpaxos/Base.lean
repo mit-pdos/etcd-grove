@@ -14,35 +14,35 @@ The swiftpaxos kit's common base (notes/dsv-swiftpaxos.md), in place of the lab'
 -/
 module
 
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Exts
+public import GooseLang.Ext.Net.ShaExts
 public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Dsverify.GeneratedProof.github_com.imdea_software.swiftpaxos.examples.swiftnet
 public import GooseLang.Ext.Net.Adequacy
 public import GooseLang.Ext.Net.Proto
 public import Perennial.GooseLang.Ext.Sha256.Specs
 public import Perennial.Proof.crypto.sha256
-public import Dsverify.GeneratedProof.github_com.emirpasic.gods.utils
+public import GeneratedProof.github_com.emirpasic.gods.utils
 public import Dsverify.GeneratedProof.github_com.google.uuid
-public import Dsverify.GeneratedProof.os.signal
+public import GeneratedProof.os.signal
 public import Net.Proof.net.Base
 public import Dsverify.Spec.github_com.imdea_software.swiftpaxos.swift.Wire
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.treemap.Defs
+public import Proof.github_com.emirpasic.gods.maps.treemap.Defs
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base
 public import Proof.net.url.PkgInit
 public import Proof.os.PkgInit
 public import Proof.bufio.PkgInit
 public import Proof.syscall.PkgInit
 public import Proof.math.rand.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.utils.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.containers.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.trees.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.trees.redblacktree.Base
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.treemap.Base
+public import Proof.github_com.emirpasic.gods.utils.Base
+public import Proof.github_com.emirpasic.gods.containers.Base
+public import Proof.github_com.emirpasic.gods.maps.Base
+public import Proof.github_com.emirpasic.gods.trees.Base
+public import Proof.github_com.emirpasic.gods.trees.redblacktree.Base
+public import Proof.github_com.emirpasic.gods.maps.treemap.Base
 public import Proof.encoding.json.Base
-public import Dsverify.Proof.encoding.gob.Init
+public import Proof.encoding.gob.Init
 public import Dsverify.Proof.github_com.google.uuid.Init
-public import Dsverify.Proof.os.signal.Init
+public import Proof.os.signal.Init
 public import Net.Proof.net.rpc.PkgInit
 public import Net.Proof.net.http.PkgInit
 public import Dsverify.Proof.github_com.orcaman.concurrent_map.Base

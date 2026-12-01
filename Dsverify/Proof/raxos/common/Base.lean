@@ -5,7 +5,7 @@ module
 
 public import Dsverify.GeneratedProof.raxos.common
 public import Net.Proof.net.Base
-public import Dsverify.Proof.encoding.gob.Base
+public import Proof.encoding.gob.Base
 public import Dsverify.Proof.raxos.proto.Base
 public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.time.Base

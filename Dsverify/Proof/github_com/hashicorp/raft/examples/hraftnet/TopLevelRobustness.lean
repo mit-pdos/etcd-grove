@@ -17,7 +17,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StartAt
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ProgsLinked
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Machines
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
+public import Net.Statement.DistBridgeLis
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StableBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.BootLinked
 
@@ -108,7 +108,7 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
   have hnetL : ∀ m ∈ hraft_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
   by_cases hD : d.WF
-  · refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRBTT
+  · refine Net.robust_of_distProtoLisRBTT
       (GF := remoteGF) d.addrs [] (hraft_dist.machines d σ) g hraftThreadBound hraftStepBound
       List.Pairwise.nil (fun _ _ _ h => by simp at h) ?_ ⟨hD.nodup, hD.ok, hnetG, hnetL⟩ hfresh hg hl
     intro G π hrb
@@ -151,7 +151,7 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
         iapply srvShare_at G' Lexts Lheap Lgs Lthr Lcr K (k + 1) $$ HP
     · iapply kitPs_split (hG := atStart lctx G) (ρ := ρ) K γp d σ
       iframe Ho Hcs Hss
-  · refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRBTT
+  · refine Net.robust_of_distProtoLisRBTT
       (GF := remoteGF) [] [] (hraft_dist.machines d σ) g hraftThreadBound hraftStepBound
       List.Pairwise.nil (fun _ _ _ h => by simp at h) ?_ ⟨List.nodup_nil, by simp, hnetG, hnetL⟩
       hfresh hg hl

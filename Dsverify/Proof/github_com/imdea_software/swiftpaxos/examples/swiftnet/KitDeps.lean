@@ -10,7 +10,7 @@ dsv-rabia's `KitNetDeps`; and the kit's own specs its proofs share (`awaitConf.s
 module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ServersDefs
-public import Dsverify.Proof.rabia.examples.rabianet.ConnRead
+public import Net.Proof.net.ConnRead
 public import Net.Spec.net.Dial
 public import Net.Spec.net.Listen
 public import Net.Spec.net.Listener__Accept

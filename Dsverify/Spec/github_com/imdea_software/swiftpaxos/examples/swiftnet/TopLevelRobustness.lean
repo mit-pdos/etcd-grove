@@ -50,7 +50,7 @@ Proved in `Dsverify/Proof/github_com/imdea_software/swiftpaxos/examples/swiftnet
 -/
 module
 
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.TopLevelDefs
 public import Net.Statement.DistDeploy
 public import Robustness.Statement
