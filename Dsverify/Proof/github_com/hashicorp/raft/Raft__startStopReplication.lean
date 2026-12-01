@@ -137,7 +137,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
     (wp_Now : time.Now.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.startStopReplication.spec (GF := GF) (hG := hG) := by
   intro r γ rc i s tid
-  wp_start as ⟨#Hr, Hm, Hl, Htok⟩
+  wp_start as ⟨#Hr, Hm, Hl, Htok, #Hled⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Hcells := isRaft_cells r γ rc i $$ Hr
   unfold raftCells

@@ -257,9 +257,9 @@ theorem replFields_elim (s : Loc) :
 /-- A replication goroutine's resources as its loop uses them. -/
 theorem replOwn_fields (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (s : Loc) :
     replOwn (GF := GF) r γ rc i T s ⊢ ∃ j : SID, replShared r γ rc i T j s ∗ leaderIs γ T i ∗
-      termLb γ i T ∗ (∃ γs : StopNames, replStopCh s γs) ∗ replFields s := by
+      termLb γ i T ∗ rc.hk.elect.led i T ∗ (∃ γs : StopNames, replStopCh s γs) ∗ replFields s := by
   unfold replOwn replFields nextHalf
-  iintro ⟨%j, Hs, Hl, Hlb, Hst, Hf, Ha, Hn⟩
+  iintro ⟨%j, Hs, Hl, Hlb, Hled, Hst, Hf, Ha, Hn⟩
   iexists j
   iframe
 

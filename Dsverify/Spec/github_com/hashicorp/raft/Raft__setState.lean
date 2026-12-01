@@ -32,7 +32,7 @@ abbrev github_com.hashicorp.raft.Raft.setState.spec : Prop :=
      obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setState")) (Val #st))
   {{ RET #(); ghostVar rc.dur.role (1 : Qp).half st ∗
-      (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ ldrArg rc s st0 st ∗ ledIf rc.hk i st) ∗ rtok tid }}
+      (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ ldrArg rc s st0 st ∗ ledIf rc.hk i st s.term) ∗ rtok tid }}
 
 end spec
 

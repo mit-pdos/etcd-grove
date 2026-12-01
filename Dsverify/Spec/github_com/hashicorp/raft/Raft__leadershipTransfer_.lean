@@ -37,7 +37,7 @@ abbrev github_com.hashicorp.raft.Raft.leadershipTransfer.spec : Prop :=
     (repl stopCh doneCh : Loc) (γst γd : ChanNames) (Pst : IProp GF) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      replShared r γ rc i T j repl ∗ ownBroadcastChan stopCh γst Pst .Unknown ∗
-     isChanBag (V := GoInterface) γd doneCh (fun _ => iprop(True)) ∗ rtok tid ∗ (∃ T' : Nat, rc.hk.elect.led i T') }}
+     isChanBag (V := GoInterface) γd doneCh (fun _ => iprop(True)) ∗ rtok tid ∗ rc.hk.elect.led i T }}
     (App (App (App (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"leadershipTransfer"))
       (Val #(j : ServerID))) (Val #(j : ServerAddress))) (Val #repl)) (Val #stopCh)) (Val #doneCh))
   {{ RET #(); rtok tid }}

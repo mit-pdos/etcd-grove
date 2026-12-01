@@ -51,7 +51,7 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.appendConfigurationEntry.spec (GF := GF) (hG := hG) := by
   intro r γ rc i s f tid
-  wp_start as ⟨#Hr, Hm, Hl, Hf, ⟨%k, %p, #Hcm, %Hk⟩, Htid⟩
+  wp_start as ⟨#Hr, Hm, Hl, Hf, ⟨%k, %p, #Hcm, %Hk⟩, Htid, #Hled⟩
   ihave ⟨#HInv, #Hsrvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave %Hcv := isRaft_cv r γ rc i $$ Hr
   ihave #HdurI := isRaft_durInv r γ rc i $$ Hr
@@ -252,7 +252,7 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof
     rw [hLT]
     iframe; iframe #
     ipureintro; exact Ha
-  wp_apply (wp_startStopReplication r γ rc i { s with log := s.log ++ [e] } tid) $$ [$Hr $Hm $Hl $Htid]
+  wp_apply (wp_startStopReplication r γ rc i { s with log := s.log ++ [e] } tid) $$ [$Hr $Hm $Hl $Htid $Hled]
     as ⟨Hm, Hl, Htid⟩
   iapply HΦ
   iexists { s with log := s.log ++ [e] }
