@@ -330,10 +330,48 @@ macro "vk_comp" : tactic => `(tactic| (first
     | (vk_wops; done)))
 
 set_option hygiene false in
+/-- `vk_norm` on the goal only, once `vk_norm` has normalized the hypotheses (before the goal was
+split): the equations of its three cases derived again (`vk_norm`'s own were rewritten to `True`). -/
+macro "vk_gnorm" : tactic => `(tactic| (
+  try (refine (fun hu => ?_) (updateCommitted_v ‹updateCommitted _ _ = some _›)
+       obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hu
+       simp only [g1, g2, g3, g4, g5, g6])
+  try (refine (fun hu => ?_) (shortCircuit_v (Q := Q) ‹shortCircuit _ _ _ _ = some _›)
+       obtain ⟨⟨g1, g2, g3, g4, g5, -⟩, -⟩ := hu
+       simp only [g1, g2, g3, g4, g5])
+  try (refine (fun hu => ?_) (shortCircuit_ite_v (Q := Q)
+         ‹(if _ then shortCircuit _ _ _ _ else some _) = some _›)
+       obtain ⟨⟨g1, g2, g3, g4, g5, -⟩, -⟩ := hu
+       simp only [g1, g2, g3, g4, g5])
+  try simp only [RState.setInst, RState.setCrt, uc_val, uc_tag, uc_prev, uc_inst, uc_rops,
+    uc_wops, overwrite_prev, overwrite_inst, overwrite_wops, ow_rops, RState.storeVT, QV, VCopy,
+    VRd, VWr]))
+
+set_option hygiene false in
+/-- The five goals of a `VS Q s'` (store, prev, inst, rops, wops), in order: each tries first the
+alternatives of `vk_comp` that close its kind of goal, then `vk_comp`. -/
+macro "vk_vs" : tactic => `(tactic| (
+  next => vk_gnorm; all_goals first | (vk_pair; done) | vk_comp
+  next => vk_gnorm; all_goals first
+    | (exact hs.prev; done)
+    | (intro vt hvt; first | (exact hs.prev vt hvt; done) | (cases hvt; vk_pair; done))
+    | vk_comp
+  next => vk_gnorm; all_goals first | (exact hs.inst; done) | (vk_inst; done) | vk_comp
+  next => vk_gnorm; all_goals first
+    | (exact hs.rops; done)
+    | (intro K rd h; refine hs.rops K rd (SCF.r ?_ K rd h); assumption)
+    | (intro K rd h; exact hs.rops K rd (u6 K rd h))
+    | (vk_rops; done)
+    | vk_comp
+  next => vk_gnorm; all_goals first | (exact hs.wops; done) | (vk_wops; done) | vk_comp))
+
+set_option hygiene false in
+/-- The whole `VS Q s' ∧ VO Q o` goal: the hypotheses normalized once, then each of the six goals. -/
 macro "vk_fin" : tactic => `(tactic| (
+  vk_norm
   refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
-  all_goals vk_norm
-  all_goals vk_comp))
+  vk_vs
+  next => vk_gnorm; all_goals first | (vk_out; done) | vk_comp))
 
 section
 variable {Q : w64 → model.Tag → Prop}
@@ -355,9 +393,11 @@ theorem leaderCommit_v {s s' : RState} {q i : w32} {c : Copy} {lb : LB} {o : Lis
 
 set_option hygiene false in
 macro "vk_lc" : tactic => `(tactic| (
+  vk_norm
   refine leaderCommit_v h hq0 ⟨?_, ?_, ?_, ?_, ?_⟩ ?_ (fun ir hir => ?_)
-  all_goals vk_norm
-  all_goals vk_comp))
+  vk_vs
+  all_goals vk_gnorm
+  all_goals first | (vk_pair; done) | vk_comp))
 
 set_option maxHeartbeats 4000000 in
 theorem stepPreAccept_v {s s' : RState} {m : PreAcceptM} {o : List Out}
@@ -442,9 +482,9 @@ theorem stepPrepareReply_v {s s' : RState} {m : PrepareReplyM} {o : List Out}
   peel h
   all_goals first
     | (cases h; vk_fin)
-    | (refine startPhase1_v h hq0 ⟨?_, ?_, ?_, ?_, ?_⟩
-       all_goals vk_norm
-       all_goals vk_comp)
+    | (vk_norm
+       refine startPhase1_v h hq0 ⟨?_, ?_, ?_, ?_, ?_⟩
+       vk_vs)
 
 theorem stepExecuteOverwrite_v {s s' : RState} {m : ExecuteOverwriteM} {o : List Out}
     (h : stepExecuteOverwrite s m = .ok (s', o)) (hq0 : Q 0 model.tag0) (hs : VS Q s)
@@ -453,9 +493,9 @@ theorem stepExecuteOverwrite_v {s s' : RState} {m : ExecuteOverwriteM} {o : List
   peel h
   all_goals first
     | (cases h; vk_fin)
-    | (refine handleExecuted_v h hq0 ⟨?_, ?_, ?_, ?_, ?_⟩
-       all_goals vk_norm
-       all_goals vk_comp)
+    | (vk_norm
+       refine handleExecuted_v h hq0 ⟨?_, ?_, ?_, ?_, ?_⟩
+       vk_vs)
 
 /-- The source: an execution's result. -/
 theorem stepExec_v {s s' : RState} {q i : w32} {o : List Out}
@@ -512,9 +552,7 @@ theorem stepRead1Reply_v {s s' : RState} {m : Read1ReplyM} {o : List Out}
     (hm : QV Q m.vt) : VS Q s' ∧ VO Q o := by
   unfold stepRead1Reply at h
   peel h
-  all_goals (cases h; refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩)
-  all_goals vk_norm
-  all_goals vk_comp
+  all_goals (cases h; vk_fin)
 
 theorem stepRead2Reply_v {s s' : RState} {m : Read2ReplyM} {o : List Out}
     (h : stepRead2Reply s m = .ok (s', o)) (hq0 : Q 0 model.tag0) (hs : VS Q s) :
@@ -528,9 +566,10 @@ theorem stepWrite2Reply_v {s s' : RState} {m : Write2ReplyM} {o : List Out}
     VS Q s' ∧ VO Q o := by
   unfold stepWrite2Reply at h
   peel h
-  all_goals (cases h; refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩)
-  all_goals vk_norm
+  all_goals (cases h; vk_norm; refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩; vk_vs)
+  all_goals vk_gnorm
   all_goals first
+    | (vk_out; done)
     | vk_comp
     | exact VO.append (shortCircuit_ite_v ‹(if _ then shortCircuit _ _ _ _ else some _) = some _›).2 VO.ext
 
@@ -539,9 +578,10 @@ theorem stepClientWrite_v {s s' : RState} {rid cid : w32} {k v : w64} {d : Dep} 
     VS Q s' ∧ VO Q o := by
   unfold stepClientWrite at h
   peel h
-  all_goals (cases h; refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩)
-  all_goals vk_norm
+  all_goals (cases h; vk_norm; refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩; vk_vs)
+  all_goals vk_gnorm
   all_goals first
+    | (vk_out; done)
     | vk_comp
     | (apply VO.ofMapSendTo ‹List.mapM _ _ = some _›
        intro hk
@@ -608,8 +648,8 @@ theorem stepWrite1Reply_v {s s' : RState} {m : Write1ReplyM} {o : List Out}
                   have e3 := sge_of_0 hw1
                   simp only [e1, e2, e3, sge_0_two, Bool.false_eq_true, Bool.and_false,
                     if_false] at *))
-  all_goals (refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩)
-  all_goals vk_norm
+  all_goals (vk_norm; refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩)
+  all_goals vk_gnorm
   all_goals first
     | vk_comp
     | (intro K w hw
