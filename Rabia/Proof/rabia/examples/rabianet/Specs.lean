@@ -52,8 +52,6 @@ section conf
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.examples.rabianet.Assumptions]
-variable [math.rand.Hyps GF]
-variable [_root_.Perennial.io.Assumptions] [net.Assumptions] [go.BasicIntoValInj]
 
 /-- `netAddrs(d)`: the servers' network addresses of the deployment `D` the Go value holds. -/
 abbrev netAddrs.spec : Prop :=
@@ -80,6 +78,9 @@ abbrev attempt.spec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet }}
       (App (Val (@! rabia.examples.rabianet.attempt)) (Val #()))
     {{ (d : w64), RET #d; True }}
+
+variable [math.rand.Hyps GF]
+variable [_root_.Perennial.io.Assumptions] [net.Assumptions] [go.BasicIntoValInj]
 
 /-- The network callees of the configuration protocol (`sendConf`, `awaitConf`) and
 `Config.CalcConstants` (`configure`): hypotheses of `ConfProof`'s proofs. -/

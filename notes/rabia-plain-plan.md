@@ -729,3 +729,18 @@ Branch `rabia-plain-d2/2026-12-01` (off B1 `fe9046b858`, D1's first commit `62ca
   Fix (a driver change, not made): the budget per deployment, e.g. `Sys.budget = uint32((1 << 32) /
   uint64(len(d.Clients)))` set by `mkClient` and `op1` testing `x.next >= x.budget` (then `clientAt`'s
   bound is met exactly).
+- **The lead's route for `op1`/`Op` (remote's call budget, no driver change) checked, 2026-12-01:** the
+  far side's `svcOp` hands each call one unit (`budUnit a`), and `budUsed_add` bounds the calls served
+  by `ρ.bud a = some N`; with the units `Orch.spec` takes (`budUnits a 24`: `K = 8` operations,
+  `readTries = 3` attempts each; the Go makes at most 16: 4 puts of 1 attempt, 4 gets of 3) a client
+  machine serves up to 24 `Op`s, each taking a sequence number. `clientAt` needs them `≤ opBudget =
+  2 ^ 32 / nC`, so `24 * nC ≤ 2 ^ 32`, i.e. `nC ≤ 178956970`; `MaxClients = 2 ^ 29` (536870912) is above
+  it (`opBudget_ge` gives only 8). And not only the proof: with `N = 1` and `2 ^ 29` clients of 16 calls
+  each, the proxy's `uint32` `ProSeq` can wrap. So either `MaxClients ≤ 2 ^ 32 / 24` (e.g. `2 ^ 27`:
+  `deployment.go`, the statement's header, `DeployDefs.maxClients`, `RbCfg.nC_le29` and its users) and
+  the budget route goes through (`clientAt` gains `budUsed (cliAddr c) n`, `Op.spec`/`is_sys` the
+  address's budget fact `ρ.bud (cliAddr c) = some 24`), or the per-deployment `SeqBudget` above. Not
+  done; waiting for the lead's decision.
+- `Specs.lean`: the `conf` section's `[math.rand.Hyps GF] [io.Assumptions] [net.Assumptions]
+  [go.BasicIntoValInj]` moved below `netAddrs`/`serveAddrs`/`choose`/`attempt.spec` (they no longer take
+  them). `cfgIs_ok'` (below them) still does, so `ServerProof`/`ClientProof` keep those variables.
