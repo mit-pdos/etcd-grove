@@ -937,3 +937,52 @@ adapted; specs in the foundation modules above unless said; every proof takes it
 `BootLinked.lean` (the boot of `swiftnet`'s initializer in its new order, `client` before `swift`), a
 `ProgsLinked.lean` (vr's: `orchProg`, `clientProg`, `masterProg`, `replicaProg`, `machines_eq`, the `_bad`
 programs) and the top level, for whoever finishes first or the lead.
+
+### B3b-os: the orchestrator's and the servers' proofs (done 2026-12-01, helper h16 of i76)
+
+Branch `swiftpaxos-plain-os/2026-12-01` (off B3b-0, `d2b955f99a`). `lake build SwiftPaxos` on the VM: 4338
+jobs, no error; no `sorry`, no axiom; `etc/tier-check.py --check` passes. Moved back from
+`old/swiftpaxos-driver/` (`git mv`) into `SwiftPaxos/Proof/.../examples/swiftnet/` and redone over the
+deployment; every `wp_proof` takes its callees' specs (or `SwNetDeps`) as hypotheses. No spec of B3b-0
+changed, and no foundation module was edited.
+
+- **`OrchParts.lean`**: `choose.wp_proof` (`choose(n)`: `c.n = uint.nat n`, the three draws), `plan.wp_proof`
+  (`Client` from `rand.Intn(nc)`, `Node` from `rand.Intn(conf.N)`, `1 ≤ N ≤ 7`), `mine`, `Conf.encode` (its
+  `c.n < 2^32` from the new `Conf.valid`), `Conf.String` unchanged; new **`serveAddrs.wp_proof`** (a range
+  loop over `d.Clients` appending `Serve`, invariant `(clients.take k).map serve`). `math.rand.Hyps` gone
+  from the variables (Perennial proves `Intn`: `Proof/math/rand/IntnPos.lean`).
+- **`OrchSend.lean`**: `sendConf.wp_proof`, unchanged but `KitDeps` → `Deps`, `kit_ed_init` → `swiftnet_ed_init`.
+- **`OrchNew.lean`**: **`configure.wp_proof`** (spec `OrchPartsDefs.configure.spec`): the master's loop at
+  `d.Master.Conf` (`deployRepr_master`, `confAddrs[0]`), a range loop over `d.Replicas` (`replica_get`:
+  `confAddrs[k+1]`, `srvAckQ γ (k+1)` = replica `k`'s registration; invariant the registrations of the first
+  `k` replicas), one over `d.Clients` with its index (`client_get`, `mine(cs, uint64(c))`, the client's
+  registration), then the start messages (`clientStartAddrs`, `conf.startP` with `allPredsReg_of`, now over
+  `List.range nClients`). `New.wp_proof` gone. (`lt_of_toNat`/`eq_of_toNat`: an `omega` inside the loop
+  proofs left a kernel-rejected auxiliary proof; the two lemmas avoid it.)
+- **`OrchProof.lean`**: **`examples.swiftnet.Orch.wp_proof`** against `Spec/.../swiftnet/Orch.lean`'s spec:
+  `WellFormed` (true, `decide_eq_true SwCfg.cfgWF`), `choose(len(d.Replicas))` (`deployRepr_lens`,
+  `nReplicas_bounds`), `conf.write`, `plan(conf, len(d.Clients))` at `W64 nClients`, `configure`, `Sleep`,
+  then `remote.Check` at `serveAddrs(d)` (persisted, length `nClients ≤ 8`); the namespace lemmas
+  (`lintestN_sw`, ...) stay in `cnode`. Callees: `WellFormed`, `choose`, `plan`, `configure`, `serveAddrs`,
+  `Model`, `Codec`, `Gen`, `remote.Check`.
+- **`Register.lean`**: `register.wp_proof` (`register.spec`, unchanged): the args' frame bound from
+  `Net.addrOk_length` (21 bytes, was the literal 14), `services`' master entry by `lisAcceptsB_iff` of
+  `masterLis`'s acceptance of `masterAddr` (was `by decide`).
+- **`ServeProof.lean`**: the kit's `serve` split into **`runMaster.wp_proof γ`** (`awaitConf` at
+  `d.Master.Conf` with `n = nReplicas`, `Register`, `port(d.Master.Addr)` = `masterPort`, `nodeConfig`,
+  `master.New`/`Run`; `worldOk_of` over `masterLis` by `masterLis_alone` + `masterAddr_not_sw`),
+  **`runReplica.wp_proof D γ i (hi : i < nReplicas)`** (`d.Replicas[i]` through `ownSlice_elem_acc` and
+  `iStructNamed`; `awaitConf` at `.Conf`, `port`/`digits`/`nodeConfig`/`host`, `register(host(a), p,
+  d.Master.Addr)` with `sp.addrPort (hostOf a) (W64 (portNat a)) = a`, `setMaxDesc`, `swift.New` (the peer
+  listener `replica.wildOf a = wildOfAddr a` by `wildOf_eq`, every replica address's protocols from
+  `replicaLis`: `srv_lis_replicaAddrs`), `rpc.Register`, `HandleHTTP`, `net.Listen` at `RPCAddr(a)` =
+  `replicaRpcAddrs[i]`, `http.Serve`; a listen error now falls through to the idle loop, as the Go does),
+  **`examples.swiftnet.Master.wp_proof`** and **`examples.swiftnet.Replica.wp_proof`** (`WellFormed` true;
+  the index check false by `deployRepr_lens`). `Server.wp_proof` gone. The literal-address lemmas
+  (`replicaAddrs_addrPort`, `wildOf_lis`, `lis7001_not_rpc`) are replaced by deployment facts; ServeProof
+  no longer imports `ClientNodeShare` (its own `srv_replicaLis_acc`, `srv_lis_replicaAddrs`).
+
+What remains of B3b: the client side (h17), then the linking (`Link.lean`: `wp_Orch` from
+`Orch.wp_proof` with `choose`/`plan`/`configure`/`serveAddrs`/`sendConf`/... linked, `wp_Master` from
+`runMaster.wp_proof`, `wp_Replica` from `runReplica.wp_proof` at `swNetDeps`, the `wp_proofBad`s),
+`BootLinked`, `ProgsLinked` and the top level.
