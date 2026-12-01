@@ -1,24 +1,46 @@
-// Package rabianet is the rabia kit (dsverify-lab's rabia-r1wake-1, notes/dsv-rabia.md) as an
-// instance of examples/lib/remote: Rabia's replicated key-value store, one process per machine,
-// each client on a machine of its own, checked by porcupine on an orchestrator machine. Twelve
-// machines, each a command of cmd/:
+// Package rabianet is Rabia's replicated key-value store (the dsverify-lab fork of Rabia's
+// randomized consensus, notes/dsv-rabia.md) over TCP (Go's net package), whose clients each run
+// on a machine of their own, checked by porcupine on an orchestrator machine
+// (examples/lib/remote). A deployment d (Deployment, deployment.go: 1 to MaxServers servers and 1
+// to MaxClients clients, at the addresses d gives) has one machine per server and per client and
+// the orchestrator's, each running one of three programs, which receive d and first check it
+// (WellFormed), returning at once if it fails:
 //
-//   - the orchestrator (Orch): chooses the configuration at random and sends it to every client
-//     machine and to the server machines that run Rabia servers (New), waits StartMs, then
-//     remote.Check of NC clients' K operations each, made at the clients' own machines, against
-//     the key-value map with pending puts (Model);
-//   - client machine c (Client, c < NC): waits for the configuration, configures Rabia, connects
-//     Rabia client endpoint c to the proxy of server c mod N, then remote.ServeClient whose
-//     operation is one request on that endpoint (Op);
-//   - server machine id (Server, 1 <= id <= MaxServers): waits for the configuration and, if id is
-//     one of its N servers, runs Rabia server id-1; else only waits.
+//   - the orchestrator (Orch): it chooses a configuration (choose: the number of faulty servers
+//     tolerated F, 0 <= 2F < N, and the proxies' batch size and batch timeout and the length of a
+//     ledger slot's per-phase arrays, at random; the number of servers N is len(d.Servers)) and
+//     sends it to every client machine and every server (Configure), each until it acknowledges
+//     it; it waits a random 0 to StartMs; then remote.Check of the clients' puts and gets, 1 to K
+//     each (a number drawn at random), made at the clients' own machines, against the key-value
+//     map with pending puts (Model): it panics unless porcupine accepts the history;
+//   - client c's machine, 0 <= c < len(d.Clients) (Client): it waits for the configuration,
+//     configures Rabia, connects its Rabia client endpoint (client id c) to the proxy of server
+//     c mod N, then remote.ServeClient at d.Clients[c].Serve, whose operation is one request on
+//     that endpoint (Op);
+//   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration,
+//     configures Rabia, then runs Rabia server i (its proxy at d.Servers[i].Proxy, its network
+//     layer at d.Servers[i].Net, the peers every server's network address) forever. Every server
+//     runs a Rabia server.
 //
-// The configuration: 3 or 5 servers with f = 1, or 2 of 5, faulty; the proxies' batch size and
-// batch timeout; the length of a ledger slot's per-phase arrays.
+// The workload. Client c's j-th operation (Gen) is a put (j even) of the value "v<c>-<j>" (c and
+// j in decimal: distinct, never empty) or a get (j odd) of the key the put before it wrote, one
+// of NKeys keys of KeyLen bytes. Both are client commands Rabia orders through its consensus
+// ("0"+key+value, "1"+key) and its proxies execute on the in-memory store; a get is answered
+// with the key's value ("" for none). An operation whose request gets no reply within OpMs, or
+// past the client's sequence budget, has an unknown outcome (Out{Unknown: true}): a put may have
+// taken effect, may take effect later, or never.
 //
-// A put whose call fails, or that gets no reply within OpMs, has an unknown outcome
-// (Out{Unknown: true}): it may have taken effect, may take effect later, or never. A get whose
-// calls fail answers unknown too, and constrains nothing.
+// What porcupine is asked to accept. The model (Model) accepts a history only if its operations
+// can be put in one order, consistent with real time (an operation that returned before another
+// was called comes first), in which every answered put sets its key to its value, every answered
+// get returns its key's value at its point (nothing if none), and every put of unknown outcome
+// takes effect once, at some point after its call, or never. So a get that returns a value no put
+// of its key wrote, or a value overwritten before the get was called (a stale read), or nothing
+// after an answered put of its key, is rejected. A get of unknown outcome constrains nothing.
+//
+// Faults (lost, late, cut connections, refused dials) come from the network; nothing here makes
+// any. Time is not modeled in the theorem: the timeouts and sleeps only shape the runs of the
+// tests.
 //
 // (dsverify-lab's kit ran on its own Remote harness with the lab's recorder and key-value checker
 // and its porcupine axiom; here they are remote's, lintest's and the verified porcupine. Its
@@ -42,89 +64,27 @@ import (
 	"rabia/roles/server"
 )
 
-// The configuration of the test: NC clients, K operations each, MaxServers server machines,
-// NKeys keys of KeyLen bytes, how long an operation waits for Rabia's reply (OpMs), how long a
+// The workload's and the timing's constants: K operations at most per client (Orch draws 1 to
+// K), NKeys keys of KeyLen bytes, how long an operation waits for Rabia's reply (OpMs), how long a
 // failed Listen or an unacknowledged configuration waits before it is tried again (RetryMs), how
-// long the orchestrator waits after the configuration before the clients' first operations
-// (StartMs: the servers connect to one another before their proxies accept clients).
+// long the orchestrator waits at most after the configuration before the clients' first
+// operations (StartMs: the servers connect to one another before their proxies accept clients).
 const (
-	NC         uint64 = 6
-	K          uint64 = 8
-	MaxServers uint64 = 5
-	NKeys      uint64 = 2
-	KeyLen     uint64 = 8
-	OpMs       uint64 = 8000
-	RetryMs    uint64 = 100
-	StartMs    uint64 = 3000
+	K       uint64 = 8
+	NKeys   uint64 = 2
+	KeyLen  uint64 = 8
+	OpMs    uint64 = 8000
+	RetryMs uint64 = 100
+	StartMs uint64 = 3000
 )
 
 // AttemptMs bounds one call between the orchestrator and a client machine: longer than an
 // operation's wait (OpMs).
 const AttemptMs uint64 = 12000
 
-// ProjectFolder is Rabia's Conf.ProjectFolder (its logger's directory; the kit's logger writes
-// nothing).
+// ProjectFolder is Rabia's Conf.ProjectFolder (its logger's directory; the logger writes
+// nothing at the level configure sets).
 const ProjectFolder = "/tmp/rabia-net"
-
-// ProxyAddrs is the server machines' proxy addresses (server machine id at index id-1), where
-// clients connect.
-func ProxyAddrs() []string {
-	return []string{
-		"127.0.0.1:7601",
-		"127.0.0.1:7602",
-		"127.0.0.1:7603",
-		"127.0.0.1:7604",
-		"127.0.0.1:7605",
-	}
-}
-
-// NetAddrs is the server machines' network-layer addresses (Conf.Peers: server machine id at index
-// id-1), where the servers connect to one another.
-func NetAddrs() []string {
-	return []string{
-		"127.0.0.1:7611",
-		"127.0.0.1:7612",
-		"127.0.0.1:7613",
-		"127.0.0.1:7614",
-		"127.0.0.1:7615",
-	}
-}
-
-// ServerConfAddrs is the server machines' configuration addresses (server machine id at index
-// id-1), where they wait for the configuration.
-func ServerConfAddrs() []string {
-	return []string{
-		"127.0.0.1:7621",
-		"127.0.0.1:7622",
-		"127.0.0.1:7623",
-		"127.0.0.1:7624",
-		"127.0.0.1:7625",
-	}
-}
-
-// ClientAddrs is the client machines' addresses for the orchestrator's calls (remote.Serve).
-func ClientAddrs() []string {
-	return []string{
-		"127.0.0.1:7631",
-		"127.0.0.1:7632",
-		"127.0.0.1:7633",
-		"127.0.0.1:7634",
-		"127.0.0.1:7635",
-		"127.0.0.1:7636",
-	}
-}
-
-// ClientConfAddrs is the client machines' configuration addresses.
-func ClientConfAddrs() []string {
-	return []string{
-		"127.0.0.1:7641",
-		"127.0.0.1:7642",
-		"127.0.0.1:7643",
-		"127.0.0.1:7644",
-		"127.0.0.1:7645",
-		"127.0.0.1:7646",
-	}
-}
 
 // confAck is a machine's answer to a configuration it accepted.
 const confAck = 0x6b
@@ -136,8 +96,8 @@ const confLen = 5
 // its ProxyBatchSize, ProxyBatchTimeout and LenBlockArray in batchSize's, batchMs's and blocks's
 // lists.
 type Conf struct {
-	N       uint64 // servers: 3 or 5, on server machines 1..N, Rabia server ids 0..N-1 (Conf.NServers)
-	F       uint64 // faulty servers tolerated: 1 <= F <= (N-1)/2 (Conf.NFaulty)
+	N       uint64 // servers: len(d.Servers), Rabia server i on server i (Conf.NServers)
+	F       uint64 // faulty servers tolerated: 0 <= F, 2F < N (Conf.NFaulty; Rabia's NFaulty < NServers/2)
 	Batch   uint64 // a proxy's batch: up to batchSize(Batch) client requests (Conf.ProxyBatchSize)
 	BatchMs uint64 // a proxy's batch timeout: batchMs(BatchMs) ms (Conf.ProxyBatchTimeout)
 	Blocks  uint64 // a ledger slot's per-phase arrays: blocks(Blocks) phases (Conf.LenBlockArray)
@@ -169,20 +129,12 @@ func blocks(i uint64) uint64 {
 	return []uint64{2, 3, 5, 10}[i]
 }
 
-// choose picks a configuration at random (math/rand: in the theorem, any choice).
-func choose() Conf {
-	n := uint64(3)
-	f := uint64(1)
-	s := rand.Intn(3)
-	if s == 1 {
-		n = 5
-	}
-	if s == 2 {
-		n = 5
-		f = 2
-	}
-	return Conf{N: n, F: f, Batch: uint64(rand.Intn(NBatches)), BatchMs: uint64(rand.Intn(NBatchMs)),
-		Blocks: uint64(rand.Intn(NBlocks))}
+// choose picks a configuration for ns servers at random (math/rand: in the theorem, any
+// choice): ns servers, F of them faulty for an F at random with 2F < ns, and the proxies' batch
+// size and batch timeout and the phase arrays' length.
+func choose(ns uint64) Conf {
+	return Conf{N: ns, F: uint64(rand.Intn(int((ns-1)/2) + 1)), Batch: uint64(rand.Intn(NBatches)),
+		BatchMs: uint64(rand.Intn(NBatchMs)), Blocks: uint64(rand.Intn(NBlocks))}
 }
 
 // encode is c on the wire: five bytes, N, F, Batch, BatchMs and Blocks.
@@ -190,11 +142,10 @@ func (c Conf) encode() []byte {
 	return []byte{byte(c.N), byte(c.F), byte(c.Batch), byte(c.BatchMs), byte(c.Blocks)}
 }
 
-// decode is the configuration b (confLen bytes) encodes, if b is one choose can pick.
-func decode(b []byte) (Conf, bool) {
+// decode is the configuration b (confLen bytes) encodes, if b is one choose(ns) can pick.
+func decode(b []byte, ns uint64) (Conf, bool) {
 	c := Conf{N: uint64(b[0]), F: uint64(b[1]), Batch: uint64(b[2]), BatchMs: uint64(b[3]), Blocks: uint64(b[4])}
-	return c, (c.N == 3 || c.N == 5) && 1 <= c.F && 2*c.F < c.N && c.Batch < NBatches && c.BatchMs < NBatchMs &&
-		c.Blocks < NBlocks
+	return c, c.N == ns && 2*c.F < c.N && c.Batch < NBatches && c.BatchMs < NBatchMs && c.Blocks < NBlocks
 }
 
 // String is c for the log: "servers N, f F, batch B, batch timeout T ms, phase arrays L".
@@ -204,13 +155,13 @@ func (c Conf) String() string {
 }
 
 // configure sets Rabia's global configuration Conf as main.go's Conf.LoadConfigs does from the
-// environment (a server's or a client's variables), for the kit's deployment in configuration
-// conf: conf.N servers, conf.F of them faulty, NC clients, a proxy batch of up to
+// environment (a server's or a client's variables), for a deployment of nc clients in
+// configuration conf: conf.N servers, conf.F of them faulty, nc clients, a proxy batch of up to
 // batchSize(conf.Batch) client requests of one command each, sent after batchMs(conf.BatchMs) ms,
 // the in-memory store, peers at peers; then Rabia's own CalcConstants (the ledger's length
 // LenLedger = 10000, channel and buffer sizes, 8-byte keys), the per-slot phase arrays'
 // length blocks(conf.Blocks) in place of CalcConstants' 10, and loadRedisVars' StorageMode 0.
-func configure(peers []string, conf Conf) {
+func configure(peers []string, conf Conf, nc uint64) {
 	c := &config.Conf
 	c.Role = "svr"
 	c.LogLevel = "warn"
@@ -219,7 +170,7 @@ func configure(peers []string, conf Conf) {
 	c.ClosedLoop = true
 	c.NServers = int(conf.N)
 	c.NFaulty = int(conf.F)
-	c.NClients = int(NC)
+	c.NClients = int(nc)
 	c.NConcurrency = 1
 	c.ProxyBatchSize = int(batchSize(conf.Batch))
 	c.ProxyBatchTimeout = time.Duration(batchMs(conf.BatchMs)) * time.Millisecond
@@ -252,32 +203,27 @@ func sendConf(addr string, b []byte) bool {
 	return ok
 }
 
-// send sends the configuration conf to every client machine and to server machines 1..conf.N, at
-// their configuration addresses, each until it acknowledges it.
-func send(conf Conf) {
+// Configure sends the configuration conf to every client machine and every server of d, each at
+// its configuration address, until it acknowledges it.
+func Configure(d Deployment, conf Conf) {
 	log.Println("rabianet: configuration: " + conf.String())
-	for c := uint64(0); c < NC; c++ {
-		for !sendConf(ClientConfAddrs()[c], conf.encode()) {
+	for _, c := range d.Clients {
+		for !sendConf(c.Conf, conf.encode()) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
-	for id := uint64(1); id <= conf.N; id++ {
-		for !sendConf(ServerConfAddrs()[id-1], conf.encode()) {
+	for _, s := range d.Servers {
+		for !sendConf(s.Conf, conf.encode()) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
 }
 
-// New is the orchestrator's setup of the deployment: it chooses the configuration at random and
-// sends it to every machine that needs it.
-func New() {
-	send(choose())
-}
-
-// awaitConf listens on addr (retrying a failed Listen) and answers every configuration it reads
-// with an acknowledgment (the orchestrator sends again until it has one); the first is sent on ch.
-// A connection that fails, or whose bytes are not a configuration, is closed without an answer.
-func awaitConf(addr string, ch chan Conf) {
+// awaitConf listens on addr (retrying a failed Listen) and answers every configuration for a
+// deployment of ns servers it reads with an acknowledgment (the orchestrator sends again until it
+// has one); the first is sent on ch. A connection that fails, or whose bytes are not such a
+// configuration, is closed without an answer.
+func awaitConf(addr string, ns uint64, ch chan Conf) {
 	l, err := net.Listen("tcp", addr)
 	for err != nil {
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
@@ -291,7 +237,7 @@ func awaitConf(addr string, ch chan Conf) {
 		}
 		var b [confLen]byte
 		if _, err := io.ReadFull(c, b[:]); err == nil {
-			if conf, ok := decode(b[:]); ok {
+			if conf, ok := decode(b[:], ns); ok {
 				if first {
 					ch <- conf
 					first = false
@@ -303,12 +249,30 @@ func awaitConf(addr string, ch chan Conf) {
 	}
 }
 
-// waitConf is the configuration the orchestrator sends to the machine whose configuration
-// address is addr (awaitConf, which goes on answering).
-func waitConf(addr string) Conf {
+// waitConf is the configuration a machine of a deployment of ns servers receives at its
+// configuration address addr (awaitConf, which goes on answering).
+func waitConf(addr string, ns uint64) Conf {
 	ch := make(chan Conf, 1)
-	go awaitConf(addr, ch)
+	go awaitConf(addr, ns, ch)
 	return <-ch
+}
+
+// netAddrs is the servers' network addresses, server i's at index i (Rabia's Conf.Peers).
+func netAddrs(d Deployment) []string {
+	var as []string
+	for _, s := range d.Servers {
+		as = append(as, s.Net)
+	}
+	return as
+}
+
+// serveAddrs is the clients' serve addresses, client c's at index c (remote.Check's).
+func serveAddrs(d Deployment) []string {
+	var as []string
+	for _, c := range d.Clients {
+		as = append(as, c.Serve)
+	}
+	return as
 }
 
 // In is an operation of the key-value map: a put of V at K (Put), or a get of K.
@@ -555,7 +519,7 @@ func getU64(b []byte) uint64 {
 
 // mix is a fixed hash of client c's round r (multiply-xorshift, wrapping uint64 arithmetic): Gen's
 // key for the round is mix(c, r) mod NKeys, so the rounds spread over the keys (TestGen checks it
-// for NC and K) without a fixed per-client pattern of the keys' order and without state.
+// for the clients and rounds of a run) without a fixed per-client pattern of the keys' order and without state.
 func mix(c uint64, r uint64) uint64 {
 	x := c*0x9E3779B97F4A7C15 + r*0xBF58476D1CE4E5B9 + 1
 	x ^= x >> 31
@@ -579,23 +543,24 @@ func digits(n uint64) string {
 
 // Gen is client c's j-th input: a put (j even) and then a get (j odd) of the same key, round j/2's
 // key "key0000<mix(c, j/2) mod NKeys>" (KeyLen, 8 bytes; the get reads the key its own put wrote,
-// and every key is written and read by several clients); put values "v<c><j>" are distinct and
-// never empty (c and j below 10).
+// and every key is written and read by several clients); put values "v<c>-<j>" (c and j in
+// decimal) are distinct and never empty.
 func Gen(c uint64, j uint64) In {
 	k := "key0000" + digit(mix(c, j/2)%NKeys)
 	if j%2 == 0 {
-		return In{Put: true, K: k, V: "v" + digit(c) + digit(j)}
+		return In{Put: true, K: k, V: "v" + digits(c) + "-" + digits(j)}
 	}
 	return In{Put: false, K: k, V: ""}
 }
 
-// gens is remote's generator over Gen: client c's next input (lintest's generator is given the
-// client only; each client's count of the inputs it was given is its own atomic counter). A
-// client index outside the deployment's (which remote.Check never passes) gets its first input.
-func gens() func(int) any {
-	next := make([]uint64, NC)
+// gens is remote's generator over Gen for nc clients: client c's next input (lintest's generator
+// is given the client only; each client's count of the inputs it was given is its own atomic
+// counter). A client index outside the deployment's (which remote.Check never passes) gets its
+// first input.
+func gens(nc uint64) func(int) any {
+	next := make([]uint64, nc)
 	return func(c int) any {
-		if c < 0 || uint64(c) >= NC {
+		if c < 0 || uint64(c) >= nc {
 			return Gen(uint64(c), 0)
 		}
 		j := atomic.AddUint64(&next[c], 1) - 1
@@ -608,13 +573,17 @@ func attempt() time.Duration {
 	return time.Duration(AttemptMs) * time.Millisecond
 }
 
-// Orch is the orchestrator's program: it sends the configuration (New), waits a random 0 to
+// Orch is the orchestrator machine's program: it returns at once if d is not well formed
+// (WellFormed); otherwise it chooses and sends the configuration (Configure), waits a random 0 to
 // StartMs, draws each client's number of operations, 1 to K, and panics unless porcupine accepts
-// the history of the clients' operations.
-func Orch() {
-	New()
+// the history of the clients' operations (remote.Check).
+func Orch(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	Configure(d, choose(uint64(len(d.Servers))))
 	time.Sleep(time.Duration(rand.Intn(int(StartMs)+1)) * time.Millisecond)
-	remote.Check(Model(), ClientAddrs(), Codec(), gens(), 1+rand.Intn(int(K)), attempt())
+	remote.Check(Model(), serveAddrs(d), Codec(), gens(uint64(len(d.Clients))), 1+rand.Intn(int(K)), attempt())
 }
 
 // Sys is a client machine's view of the deployment: the configuration, its one Rabia client
@@ -629,15 +598,14 @@ type Sys struct {
 	next uint32
 }
 
-// newClient is client c's side of the deployment: it waits for the configuration, configures
-// Rabia's Conf from it (as the servers do) and connects client c, with Rabia client id c, to the
-// proxy of server c mod N (Rabia's "modulo" distribution), through ClientTcpInit and Connect
-// (which dials until it connects, sends the handshake and starts the endpoint's send and receive
-// routines).
-func newClient(c uint64) *Sys {
-	conf := waitConf(ClientConfAddrs()[c])
-	configure(NetAddrs()[:conf.N], conf)
-	t := tcp.ClientTcpInit(uint32(c), ProxyAddrs()[c%conf.N])
+// mkClient is client c's side of the well-formed deployment d in the configuration conf: it
+// configures Rabia's Conf from it (as the servers do) and connects client c, with Rabia client id
+// c, to the proxy of server c mod N (Rabia's "modulo" distribution), through ClientTcpInit and
+// Connect (which dials until it connects, sends the handshake and starts the endpoint's send and
+// receive routines).
+func mkClient(d Deployment, conf Conf, c uint64) *Sys {
+	configure(netAddrs(d), conf, uint64(len(d.Clients)))
+	t := tcp.ClientTcpInit(uint32(c), d.Servers[c%conf.N].Proxy)
 	t.Connect()
 	return &Sys{conf: conf, t: t, mu: new(sync.Mutex)}
 }
@@ -652,7 +620,7 @@ func command(in In) string {
 	return "1" + in.K
 }
 
-// Op is client c's operation, run on client machine c with its endpoint (newClient's Sys), one
+// Op is client c's operation, run on client machine c with its endpoint (mkClient's Sys), one
 // request as Rabia's closed-loop client sends it: a Command with the client's id, a fresh sequence
 // number and one command ("0"+key+value for a put, "1"+key for a get) on the endpoint's send
 // channel; then the client waits for the reply with that sequence number on the endpoint's
@@ -705,43 +673,56 @@ func op1(x *Sys, c uint64, in In) Out {
 	}
 }
 
-// Client is client machine c's program (c < NC): its Rabia client endpoint, made once before
-// serving (remote.ServeClient's newClient may be called any number of times as far as its
-// contract says, and it waits for the configuration at a listener of its own), served at its
-// address in ClientAddrs. It never returns.
-func Client(c uint64) {
-	sys := newClient(c)
-	mk := func(id int) any {
+// Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at
+// once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs
+// client c (runClient).
+func Client(d Deployment, c uint64) {
+	if !WellFormed(d) || uint64(len(d.Clients)) <= c {
+		return
+	}
+	runClient(d, c)
+}
+
+// runClient is client c's program in the well-formed deployment d: it waits for the configuration
+// and makes its Rabia client endpoint, once before serving (remote.ServeClient's newClient may be
+// called any number of times as far as its contract says, and a second endpoint of client id c
+// would reuse its sequence numbers), then serves the orchestrator's calls at d.Clients[c].Serve
+// with Op. It never returns.
+func runClient(d Deployment, c uint64) {
+	sys := mkClient(d, waitConf(d.Clients[c].Conf, uint64(len(d.Servers))), c)
+	newClient := func(id int) any {
 		return sys
 	}
 	op := func(s any, in any) any {
 		return Op(s.(*Sys), c, in.(In))
 	}
-	remote.ServeClient(int(c), ClientAddrs()[c], mk, op, Codec(), attempt())
+	remote.ServeClient(int(c), d.Clients[c].Serve, newClient, op, Codec(), attempt())
 }
 
-// serveAt runs Rabia server id-1 of the configuration conf with its proxy at proxyAddr and the
-// servers' network addresses ps: ServerInit with its proxy address and its network address,
-// Prologue (the signal listener, the network layer's connections to every server, itself
-// included, the proxy's accept routine, the terminal logger), then ServerMain (the proxy, network
-// and consensus routines; it returns only when the server is told to exit, which nothing in the
-// deployment does).
-func serveAt(id uint64, proxyAddr string, ps []string, conf Conf) {
-	configure(ps, conf)
-	svr := server.ServerInit(uint32(id-1), proxyAddr, ps[id-1])
-	svr.Prologue()
-	svr.ServerMain()
-}
-
-// Server is server machine id's program (1 <= id <= MaxServers): it waits for the configuration
-// and, if id is one of its N servers, runs Rabia server id-1 (main.go's RunServer without the
-// benchmark controller); else it only waits. It never returns.
-func Server(id uint64) {
-	conf := waitConf(ServerConfAddrs()[id-1])
-	if id <= conf.N {
-		serveAt(id, ProxyAddrs()[id-1], NetAddrs()[:conf.N], conf)
+// Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
+// once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
+// the configuration, then runs Rabia server i (runServer: main.go's RunServer without the
+// benchmark controller). It never returns then.
+func Server(d Deployment, i uint64) {
+	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
+		return
 	}
+	conf := waitConf(d.Servers[i].Conf, uint64(len(d.Servers)))
+	runServer(d, conf, i)
 	for {
 		time.Sleep(10 * time.Second)
 	}
+}
+
+// runServer runs Rabia server i of the well-formed deployment d in the configuration conf, its
+// proxy at d.Servers[i].Proxy and its network layer at d.Servers[i].Net, the peers every server's
+// network address: ServerInit, Prologue (the signal listener, the network layer's connections to
+// every server, itself included, the proxy's accept routine, the terminal logger), then
+// ServerMain (the proxy, network and consensus routines; it returns only when the server is told
+// to exit, which nothing in the deployment does).
+func runServer(d Deployment, conf Conf, i uint64) {
+	configure(netAddrs(d), conf, uint64(len(d.Clients)))
+	svr := server.ServerInit(uint32(i), d.Servers[i].Proxy, d.Servers[i].Net)
+	svr.Prologue()
+	svr.ServerMain()
 }

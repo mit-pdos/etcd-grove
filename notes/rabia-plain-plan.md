@@ -1,0 +1,522 @@
+# rabia as a plain top-level example (2026-12-01; etcd-grove#76)
+
+Branch `rabia-plain-h3/2026-12-01` (helper h3 of #76's lead), off `rabia-plain/2026-12-01` `a6b94d03b1`.
+Template: vr (`notes/vr-plain-plan.md`, landed: `Vr/`, `examples/dsverify/vr/examples/vsrnet/`).
+
+## State (2026-12-01): phase 1 done (this plan and the Go driver change); phase 2 (the Lean) not started
+
+Phase 1 changes only our driver, `examples/dsverify/rabia/examples/rabianet/` (§2); Rabia's own packages
+(`internal/`, `roles/`) are unchanged. No Lean file is touched, so the branch is **not landable** until
+phase 2: `etc/goose.py --check` (the translation of `rabianet` and of the deleted `cmd/`) and
+`etc/dsv/kitgen.py --check` (the deleted `cmd/*/main.go`, which kitgen still generates from
+`etc/dsv/rabia.py`'s `KITGEN`) fail until phase 2 regenerates the translation and retires the kit, as on
+vr's branch after its phase 1.
+
+Decided before this plan (coordinator-E, #76, 2026-12-01): rabia's axioms (gogo's `proto`/`gogoproto`
+initializers and the three `Register*`, `runtime.initFuncsOk`, the five zerolog `Event` methods,
+`os.signal.Notify.wp_proofQuietSigs`) stay named axioms for the conversion. **Later, separate item:**
+drop `message.pb.go`'s two registration `init()`s (`internal/message/message.pb.go:279-286`, gogo's
+reflection registry, which rabia's own `Marshal`/`Unmarshal` never read) under #76's rule 5, in the
+fork's source or its generator, not by hand in the generated file; gogo's initializers, the three
+`Register*` axioms and possibly `runtime.initFuncsOk` would then leave the closure. Not part of this
+conversion. The new statement has no premise, so go-redis's `InitHyp` premise must go: §7 Q1 (for the
+lead; not decided here).
+
+## 1. The deployment's bounds (from the Go)
+
+What Rabia and the driver support, and so what `WellFormed` checks
+(`examples/dsverify/rabia/examples/rabianet/deployment.go`):
+
+| check | why | where |
+|---|---|---|
+| 1 to `MaxServers` = 255 servers | the configuration carries its number of servers `N` (`len(d.Servers)`) in one byte (`byte(c.N)`); Rabia itself has no bound of its own below `int` (`Conf.NServers`, server ids `uint32`) | `rabianet.go:141` (`Conf.encode`), `:146` (`decode`) |
+| at least 1 server | `choose` makes `N = len(d.Servers)`, `F` in `0..(N-1)/2`; Rabia runs with `N = 1` (`NMinusF = 1`, every round decided by the server's own message) and `N = 2`: the test runs them (§2) | `rabianet.go:135` |
+| 1 to `MaxClients` = 2^32 clients | **the code's**: Rabia's client ids are `uint32` (`message.Command.CliId`, `internal/message/message.pb.go:121`; `tcp.ClientTcpInit(Id uint32, …)`, the driver's `uint32(c)`, `rabianet.go:608`, `:650`), and each proxy keys its client table by them (`internal/tcp/tcp.go:261-266`, `p.Conns[CliId]`, tables of length `Conf.NClients = len(d.Clients)`, `:222-226`): beyond 2^32 clients two clients share an id, and a reply could reach the wrong client. The proof's batch entries already carry `cliId < 2^32` (`Core/Proto.lean:138`) | `deployment.go:41` |
+| every address `AddrOk` (the net extension's `addrOk`: canonical `a.b.c.d:p`, first octet 1-223, port outside Linux's ephemeral range) | Rabia parses no address (`net.Listen`/`net.Dial` take the strings); the check is the network model's (`DistDeploy`'s `∀ a ∈ addrs, addrOk a` today): it tells configured addresses from the ephemeral sources of accepted connections | hraftnet's/vsrnet's `AddrOk` and `decimal`, copied (`deployment.go:85-128`) |
+| every address distinct from the others | one listener per address: each server's proxy (`tcp.ProxyTcpInit`), network layer (`tcp.NetTCPInit`) and configuration listener (`awaitConf`); each client's `remote.ServeClient` and configuration listener | `deployment.go:69-82` |
+
+No order check (vr's `InOrder`): Rabia does not sort its peers; server `i`'s id is its index in
+`Conf.Peers` (`netAddrs(d)`), as `ServerInit(uint32(i), …)` gets it (`rabianet.go:723-728`).
+
+Configuration (chosen by the orchestrator, checked by each machine's `decode`): `N = len(d.Servers)`
+(vr's Q6 answer: every server runs Rabia; today 3 or 5 of 5 server machines, the others idle);
+`F` at random with `2F < N` (Rabia's `NFaulty < NServers/2`, `internal/config/config.go:69`; today `F` was
+1 for `N = 3`, 1 or 2 for `N = 5`): **`F = 0` is new** (open question Q2); the batch size, batch
+timeout and phase arrays' length as today. Per client: 1 to `K` = 8 operations (`Orch` draws it), as
+today. Values: `Gen(c, j)`'s put values are now `"v<c>-<j>"` (`c`, `j` in decimal), distinct between
+clients for every `c` (they were `"v<c%10><j%10>"`, distinct for `c, j < 10` only).
+
+## 2. The Go change (done)
+
+`examples/dsverify/rabia/examples/rabianet/` (our driver; Rabia's `internal/` and `roles/` unchanged):
+
+- `deployment.go` (new): `ServerAddrs{Proxy, Net, Conf}`, `ClientAddrs{Serve, Conf}` (a client's Rabia
+  endpoint only dials, so it has no third address, unlike vr's), `Deployment{Servers, Clients}`,
+  `MaxServers`, `MaxClients`, `Deployment.Addrs()`, `WellFormed`, `AddrOk` and `decimal` (vsrnet's,
+  itself hraftnet's, copied byte for byte so that their proofs are reused), `ExampleDeployment()` (the
+  old fixed addresses, `127.0.0.1:76xx`).
+- `rabianet.go` (was `kit.go`): a package header in vsrnet's style (the machines, the workload, exactly
+  what porcupine accepts); `Orch(d)`, `Client(d, c)`, `Server(d, i)` (0-based), each first `WellFormed(d)`
+  and an index check, returning at once if either fails; `choose(ns)` (`N = ns`, `F` at random with
+  `2F < N`), `decode(b, ns)` accepts exactly what `choose(ns)` can pick; `configure(peers, conf, nc)`
+  (`Conf.NClients = nc`), `Configure(d, conf)` (to every client machine, then every server), `awaitConf`/
+  `waitConf(addr, ns)`, `netAddrs(d)`, `serveAddrs(d)`, `mkClient(d, conf, c)` (proxy of server
+  `c mod N`), `runClient`, `runServer(d, conf, i)`; `gens(nc)`; `Gen`'s values as above. Gone: `NC`,
+  `MaxServers` (now the deployment's bound), the five address functions, `send`, `New`, `newClient`,
+  `serveAt`, and the idle-server branch.
+- `cmd/` (the twelve per-machine mains, kitgen's) deleted: the programs are the entry points applied to
+  the deployment's Go value, as vr's and hraft's.
+- `rabianet_test.go` (was `kit_test.go`): `TestWellFormed` (random deployments of 1 to 255 servers and 1
+  to 1000 clients, the corners, `ExampleDeployment`; each kind of malformed one refused: sizes, repeated
+  addresses within and across roles, ephemeral port, no port, host name, leading zero, port 0, empty,
+  octet 256, class E; `MaxClients` itself is beyond what a test can build), `TestBadDeployment` (every
+  program returns at once on a malformed deployment, an empty one, or an index that is no machine's),
+  `TestDeployment` (non-vacuity: `RABIANET_RUNS` runs, default 8, `RABIANET_PAR` at once, default 2; run
+  `i` a random well-formed deployment of `1 + i % 7` servers and 1-6 clients on loopback addresses
+  (127.0.0.0/8, no namespace needed), every machine a process of its own (this test binary re-executed
+  with the deployment as JSON and its role, since Rabia's `config.Conf` is a process global) running the
+  real `Server(d, i)`/`Client(d, c)`, then `Orch`'s steps with `remote.Run` in place of `remote.Check`:
+  porcupine must accept every history, every run must answer some operation (no machine stuck at its
+  start), puts and gets answered and gets finding values over the runs, and runs with `N = 1`, `N = 2`,
+  `N > 2`, `F = 0` and `F > 0`), and the old `TestControlPhantom`, `TestModel`, `TestGen` (values
+  distinct over 300 clients), `TestCodec`, `TestConfig` (per `ns`: every `choose(ns)` configuration
+  crosses the wire, a machine of another size refuses it, `configure` sets `Conf`).
+
+Results (go1.27.3, `GOTOOLCHAIN` as `etc/goose.py` pins): `go build ./...`, `go vet ./...`, `gofmt` clean;
+`go test ./...` passes (the module, 13 s for `rabianet`). `RABIANET_RUNS=48 RABIANET_PAR=6`: 48 runs, 26 s,
+porcupine `Ok` in every one, 644 puts and 644 gets answered (every operation of every run: each get reads
+its client's own put's key, so all 644 found a value), `N = 1` in 7 runs, `N = 2` in 7, `N > 2` in 34
+(up to 7), `F = 0` in 24, `F > 0` in 24 (up to `F = 3` of 7), 30 distinct (servers, clients) shapes.
+
+`etc/goose.py --check --project dsv-rabia`, with `etc/dsv/rabia.py`'s package list without
+`./examples/rabianet/cmd/*` (a local edit, not committed): translates without error; it reports the
+expected 26 differing files (`Code` and `GeneratedProof` of `rabianet`, and the 24 of the removed
+commands). The regenerated translation is not in the tree (phase 2).
+
+## 3. The statement (draft)
+
+Name: `rabia_robust` (the strongest theorem, the plain name; `rabia_remote_robust` retires with the
+user's approval of the new one). Its form is vr's: every deployment, no premise, the machines from
+`rabia_dist.machines d σ`, the thread bound universally quantified (`threads`: the proof needs no cap,
+as today's statement, "with any number of threads": no net/http, no `RWMutex` reader pools), no
+`go.BasicIntoValInj` binder (an instance of `go.Semantics`), one `Assumptions` class (`rabianet`'s, in
+place of the twelve commands'). The definitions are in the statement file (vr's: no `TopLevelDefs.lean`),
+and there is no `TopLevelWitness.lean` (#76 rule 6).
+
+`Rabia/Spec/rabia/examples/rabianet/TopLevelRobustness.lean`, draft:
+
+```lean
+/- Lean-first (no Rocq counterpart).
+
+**rabia: a key-value store replicated by Rabia's randomized consensus over Go's net** (dsverify-lab's
+fork of Rabia and our driver, `examples/dsverify/rabia`), **over every deployment** `d`
+(`rabia_dist.Deployment`, Go's `rabianet.Deployment`: each server machine's proxy, network and
+configuration addresses, each client machine's serve and configuration addresses), passed to every
+machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
+`rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 32` clients, every address valid and distinct from
+the others) and returns at once if the check fails, so the statement takes no premise on `d`: on a
+malformed deployment every machine stops after its check. The bounds are the code's: the configuration
+carries its number of servers in one byte; Rabia's client ids are `uint32`s. The machines
+(`rabia_dist.machines d σ`, from the local states `σ k`), none of which crashes:
+
+* the orchestrator (`σ 0`, `rabianet.Orch(d)`): chooses a configuration (the number of servers `N`, the
+  number of servers; at random, the number of faulty servers tolerated `F`, `2F < N`, the proxies'
+  batch size and batch timeout and the length of a ledger slot's per-phase arrays) and sends it to every
+  client machine and every server, each until it acknowledges it; then `remote.Check` of the clients'
+  operations, a number drawn at random from 1 to `K` (8) each, against the key-value map with pending
+  puts (porcupine over `rabianet.go`'s `Model()`, run to completion; below);
+* client `c`'s machine (`σ (1 + c)`, `rabianet.Client(d, c)`): waits for the configuration, configures
+  Rabia, connects its Rabia client endpoint (client id `c`) to the proxy of server `c mod N`, then
+  `remote.ServeClient` at its serve address, an operation one request on that endpoint, waited for
+  until its reply or a timeout;
+* server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `rabianet.Server(d, i)`): waits for
+  the configuration, configures Rabia, then runs Rabia server `i` (its proxy and network layer at its
+  addresses, every server's network address a peer) forever. Every server runs Rabia.
+
+**What porcupine is asked to accept.** Client `c`'s `j`-th operation is a put (`j` even) of the value
+`"v<c>-<j>"` at one of two keys, or a get (`j` odd) of the key its put before wrote; so two puts never
+write the same value. Both are client commands Rabia orders through its consensus and its proxies
+execute on their in-memory stores; a get is answered with the key's value. An operation that gets no
+reply within its wait is unknown. The model (`Model()`) accepts a history only if its operations can be
+put in one order, consistent with real time (an operation that returned before another was called comes
+first), in which every answered put sets its key to its value, every answered get returns its key's
+value at its point (nothing if it has none), and every put of unknown outcome takes effect once, at some
+point after its call, or never. So a get that returns a value no put of its key wrote, a value
+overwritten before the get was called, or nothing after an answered put of its key, is rejected. A get
+of unknown outcome constrains nothing.
+
+In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps, along which every machine keeps
+fewer than `threads` live threads, for every `threads`, no thread of any machine is stuck and none has a
+top-level panic (`Robust`, `Robustness/Statement.lean`). Since the orchestrator panics unless porcupine
+accepts the history, this says porcupine accepts every history, under every fault the net extension
+allows (connections cut at any read or write, any delay, a dial refused); Rabia's and the driver's own
+panics (a reply without one result, an index out of range) are excluded too.
+
+**The bounds.** Deployment: the code's (above). Steps: the proof's; remote's clock hands out one receipt
+per step and its counters must not wrap (`remoteStepBound`, `Net/Proof/.../examples/lib/remote/
+Bounds.lean`). Threads: none.
+
+**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen by
+the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to be a
+fresh Go process and the machines and the network to start in their extensions' initial states (no
+listener, no connection). The class is the translation's package assumption (`rabianet.Assumptions`);
+the extension is the net extension (`netExts`), closed world (only the deployment's machines use the
+network). Trusted besides: the Goose translation of the fork and the driver (`Rabia/Code/rabia/`), of
+zerolog (with its bodies) and of gogo `proto`/`gogoproto` (names only), and the named axioms listed in
+`etc/tcb-collections/rabia.txt`: gogo's two initializers and three `Register*` calls, the five zerolog
+`Event` methods, `runtime.initFuncsOk`, `os.signal.Notify` on SIGINT/SIGTERM (an environment claim:
+nobody sends those signals to the deployment's processes) [, and go-redis's initializer with its
+environment claim: §7 Q1].
+
+This file holds everything the theorem is stated in beyond the translated Go and the framework, in
+reading order: the deployment (`rabia_dist.Deployment`, Go's `rabianet.Deployment` field by field), the
+deployment as a Go value (`deploymentLit`), the machines and their programs (`machines`), and the
+statement (`rabia_robust.spec`).
+-/
+module
+
+public import GooseLang.Ext.Net.Adequacy
+public import Rabia.GeneratedProof.rabia.examples.rabianet
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
+public import Robustness.Statement
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.iris.style.nameCheck false
+
+namespace Perennial
+
+open Iris Iris.BI Net
+
+namespace rabia_dist
+
+/-! ## The deployment, as the programs receive it -/
+
+/-- Go's `rabianet.ServerAddrs`: a server machine's Rabia proxy address (where clients connect), its
+network layer's (where the servers connect to one another) and its configuration listener's. -/
+structure ServerAddrs where
+  proxy : GoString
+  net : GoString
+  conf : GoString
+
+/-- Go's `rabianet.ClientAddrs`: a client machine's serve address (the orchestrator's calls) and its
+configuration listener's. -/
+structure ClientAddrs where
+  serve : GoString
+  conf : GoString
+
+/-- Go's `rabianet.Deployment`: the server machines (`servers[i]` runs Rabia server `i`) and the client
+machines (`clients[c]` is client `c`'s, Rabia client id `c`). Which deployments the programs run is
+Go's `rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 32` clients, every address valid
+(`Net.addrOk`) and distinct from the others; on any other deployment every machine's program returns
+at once. -/
+structure Deployment where
+  servers : List ServerAddrs
+  clients : List ClientAddrs
+
+/-! ## The programs -/
+
+section programs
+variable [GooseExts] [GoGlobalContext]
+
+/-- **The deployment as a Go value**: the composite literal
+`rabianet.Deployment{Servers: []rabianet.ServerAddrs{{Proxy: …, Net: …, Conf: …}, …},
+Clients: []rabianet.ClientAddrs{{Serve: …, Conf: …}, …}}`, field for field `d`. -/
+def deploymentLit (d : Deployment) : Expr :=
+  let lit (t : go.GoType) (es : List keyed_element) :=
+    App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
+  let fld (n : GoString) (t : go.GoType) (e : Expr) :=
+    KeyedElement (some (KeyField n)) (ElementExpression t e)
+  let srvE (s : ServerAddrs) := KeyedElement none (ElementExpression rabia.examples.rabianet.ServerAddrs.ty
+    (lit rabia.examples.rabianet.ServerAddrs.ty [fld go!"Proxy" go.string (Val #s.proxy),
+      fld go!"Net" go.string (Val #s.net), fld go!"Conf" go.string (Val #s.conf)]))
+  let cliE (c : ClientAddrs) := KeyedElement none (ElementExpression rabia.examples.rabianet.ClientAddrs.ty
+    (lit rabia.examples.rabianet.ClientAddrs.ty [fld go!"Serve" go.string (Val #c.serve),
+      fld go!"Conf" go.string (Val #c.conf)]))
+  lit rabia.examples.rabianet.Deployment.ty
+    [fld go!"Servers" (go.GoType.SliceType rabia.examples.rabianet.ServerAddrs.ty)
+       (lit (go.GoType.SliceType rabia.examples.rabianet.ServerAddrs.ty) (d.servers.map srvE)),
+     fld go!"Clients" (go.GoType.SliceType rabia.examples.rabianet.ClientAddrs.ty)
+       (lit (go.GoType.SliceType rabia.examples.rabianet.ClientAddrs.ty) (d.clients.map cliE))]
+
+variable [GoSemanticsFunctions]
+
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`, each
+running `rabianet`'s initialization, then its entry point on the deployment as a Go value:
+
+* the orchestrator (`σ 0`): `rabianet.Orch(d)` (`WellFormed(d)`, then: the configuration chosen and
+  sent, `remote.Check` of the clients' operations);
+* client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`): `rabianet.Client(d, c)` (`WellFormed(d)`
+  and `c < len(d.Clients)`, then its Rabia endpoint and `remote.ServeClient` at its serve address);
+* server `i`'s machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`):
+  `rabianet.Server(d, i)` (`WellFormed(d)` and `i < len(d.Servers)`, then Rabia server `i`). -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (rabia.examples.rabianet.initialize' #() ;; (@! rabia.examples.rabianet.Orch) (deploymentLit d), σ 0) ::
+    ((List.range d.clients.length).map (fun (c : Nat) =>
+      (rabia.examples.rabianet.initialize' #() ;;
+        (@! rabia.examples.rabianet.Client) (deploymentLit d) #(W64 c), σ (1 + c))) ++
+     (List.range d.servers.length).map (fun (i : Nat) =>
+      (rabia.examples.rabianet.initialize' #() ;;
+        (@! rabia.examples.rabianet.Server) (deploymentLit d) #(W64 i), σ (1 + d.clients.length + i))))
+
+end programs
+
+end rabia_dist
+
+/-! ## The statement -/
+
+namespace rabia.examples.rabianet
+
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+
+/-- See the file header. -/
+def rabia_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [rabianet_sem : rabia.examples.rabianet.Assumptions]
+    (d : rabia_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
+    Robustness.Robust [] (rabia_dist.machines d σ) g threads remoteStepBound
+
+end rabia.examples.rabianet
+end Perennial
+```
+
+(The machine order is today's, vr's and hraft's. `rabianet.initialize'` runs every package's first
+initialization on the machine, as each command's did; the boot is §4's `ProgsLinked.lean`. The Go
+package `rabia/examples/rabianet` is translated at the root `Rabia`, namespace `rabia.examples.rabianet`
+as today.)
+
+## 4. What each kit concept becomes, file by file
+
+| today | becomes |
+|---|---|
+| `etc/dsv/rabia.py` `GOOSE` | an ordinary `Project` in `etc/goose.py` (as vr's: name `rabia` (Q5), `root="Rabia"`, `local=examples/dsverify/rabia`), packages without `cmd/`; `lean_roots`: `rabia=Rabia`, `github.com/rs/zerolog=Rabia`, `github.com/gogo/protobuf=Rabia`, `os/signal=` and `io/ioutil=` (the main tree's, below), go-redis per Q1, the rest as today; `owned`: `rabia`, `github_com/rs`, `github_com/gogo` (go-redis per Q1) |
+| `etc/dsv/rabia.py` `PKGS`/`PROGRAMS`/`MAIN`/`HYP_INITS`/`special(g)` | a `Part(name='rabia', root='Rabia', …)` in `etc/gen-init.py`'s `PLAIN_PARTS` (the shared step `plain-parts/2026-12-01`, h1's `18a4aa7bd1`): `pkgs` without the twelve `cmd.*`; `programs={'rabia.examples.rabianet': 'Proof/rabia/examples/rabianet/PkgTable.lean'}`; `main` = today's `MAIN` (+ `os.signal`, `io.ioutil` once main-tree); `hyp_inits` = gogo's `proto`, `gogoproto` (+ go-redis's two per Q1); `special=rabia_special` (today's `special`, moved) |
+| `etc/dsv/rabia.py` `KITGEN` | gone (no codec generation for rabia; `boot`, `challenge_allow`, `prompt`, `proof_roots`: §6) |
+| `Spec/.../rabianet/TopLevelRobustness.lean` (kitgen's) | `Rabia/Spec/rabia/examples/rabianet/TopLevelRobustness.lean`, hand-written (§3) |
+| `Proof/.../rabianet/TopLevelDefs.lean` (kitgen's: `boot`, `system`, `rabiaKitAddrs`, `heapAt`), `Addrs.lean` (kitgen's `addrs_module`: `maxS`, `nC`, `kitAddr`, `proxyAddr`, ...) | gone: the deployment's structures, `deploymentLit`, `machines` in the statement file; the address functions become the deployment's (`d.servers[k].proxy`, ...) through a class (§5) |
+| `TopLevelWitness.lean`, `NonVacuityLinked.lean` | gone (no premise; #76 rule 6: no witness) |
+| `BootTable.lean`, `BootCmdsLinked.lean` (kitgen's) | `BootTable.lean` from `etc/gen-driver-boottable.py` (a `DRIVERS` entry for rabia, as vr's); the twelve command boots replaced by one hand-written `ProgsLinked.lean` (vr's: `rabianet`'s first-run boot, the deployment's literal, `wp_orchProg`/`wp_clientProg`/`wp_serverProg` and their `_bad` variants) |
+| `Proof/.../rabianet/cmd/<node>/{Base,Init,PkgTable}.lean` (36, gen-init's), `Code`/`GeneratedProof` `.../rabianet/cmd/*` (24, goose's) | gone with the regeneration; `Proof/.../rabianet/PkgTable.lean` generated instead |
+| `Mains.lean` (twelve `wp_main`s, kitgen's) | gone (`ProgsLinked.lean`) |
+| `Kit.lean`, `KitSpecs.lean`, `KitModel.lean` | renamed by content: `ClientSpec.lean` (`Op`/`op1`), `Specs.lean` (the entry points' specs), `ModelSpecs.lean` (`Model`/`Codec`/`gens`); new `Deployment.lean`/`WellFormed.lean`/`AddrOk.lean`/`decimal.lean`/`DeploymentLit.lean` (vr's names, adapted) |
+| `Dsverify/{Code,GeneratedProof,Proof,Spec}/rabia/` | `Rabia/{Code,GeneratedProof,Proof,Spec}/rabia/` (`git mv`, modules `Rabia.*`) |
+| `Dsverify/{Code,GeneratedProof,Proof}/github_com/{rs,gogo}/` (rabia's only) | `Rabia/…/github_com/{rs,gogo}/` (with `etc/kitlibs-check-test`'s imports re-pointed or the fixtures retired: §6) |
+| shared with other examples (go-redis, `os/signal`, `io/ioutil`, math/rand's specs, `ConnRead`, `Bounds`, `PkgInitDsv`) | common homes, below |
+| Lean names: `rabiaKitAddrs`, `kitAddr`, `maxS`, `nC`, "the rabia kit" in docstrings; the links' namespace | `d.addrs`/`Deployment.addrs`, the class's fields (§5), "rabia"/"the driver"; `EtcdGrove.dsvrabia` (if any) → `EtcdGrove.rabia` |
+| `notes/dsv-rabia.md` | stays as history; its header points here; `etc/dsv/README.md` drops rabia from the kit lists |
+| `etc/tcb-collections/dsv-rabia.txt` | `etc/tcb-collections/rabia.txt` (vr's Q4), roots `^Rabia/Proof/`; the same twelve axioms (± go-redis per Q1) |
+| `etc/iris-premise-baseline.txt:10` (rabia's anonymous `InitHyp` premise) | the line goes (no premise) |
+| `etc/errorf-wrap-check.py:87` (`Dsverify/Proof/rabia/internal/message/Init.lean`) | the path becomes `Rabia/…` |
+
+**What rabia shares with the rest of `Dsverify/`, and where each must go so that `Rabia/` holds no copy**
+(importers from `git grep` and `etc/importers.py`, 2026-12-01):
+
+| piece | rabia uses | other users | home |
+|---|---|---|---|
+| `Dsverify/Proof/Bounds.lean` (`remoteStepBound`) | the statement | craq, swiftpaxos, epaxos, paxos, gryff, quepaxa | `Net/Proof/.../examples/lib/remote/Bounds.lean` (exists, vr's; same names): just re-point |
+| `Dsverify/Proof/math/rand/{IntnPos,Spec,RandsLinked,HypsLinked,New,NewSource,Seed,rngSource__Int63,RngDefs}.lean` (`math.rand.Hyps`, proved from Perennial's code: no axiom) | consensus's coin (`rand.New(rand.NewSource(…))`, `Intn`), `choose`, `Orch` | swiftpaxos (373 modules import `Spec`), gryff, quepaxa, craq, paxos, epaxos, uuid | the main tree's `Proof/math/rand/` (where `IntnPos.lean` already is, vr's; `Spec.lean` to `Spec/math/rand/`); the Dsverify copies then go (vr-plain-plan's follow-up). **One move for every example**: the same as swiftpaxos's (helper h2) |
+| `Dsverify/Proof/runtime/PkgInitDsv.lean` (generated: the part's `ExternalInit` registrations) | gogo, go-redis registrations | every Dsverify kit | generated per part by `PLAIN_PARTS` (`Rabia/`'s own registration module, as vr's), nothing to move |
+| `os/signal` (`Dsverify/{Code,GeneratedProof}/os/signal.lean`, `Dsverify/Proof/os/signal/{Base,Init,Spec,Notify,HypsLinked}.lean`; translated by both dsv-rabia and dsv-swiftpaxos, owned by both) | `internal/system.SigListen`, `Notify.wp_proofQuietSigs` | swiftpaxos (`wp_proofUsr1Sigs`, 468 modules) | the main tree (a project `signal` like vr's `slog`, `Code/os/signal.lean`, `Proof/os/signal/`, `Spec/os/signal/`); the two axioms keep their names (`Perennial.os.signal.Notify.*`); one owner |
+| `io/ioutil` (`Dsverify/Code/io/ioutil.lean`, `Dsverify/Proof/io/ioutil/`; owned by dsv-quepaxa, translated by dsv-rabia too) | zerolog imports it | quepaxa | the main tree (project of its own, or a main project's `owned`) |
+| go-redis (`Dsverify/{Code,GeneratedProof,Proof}/github_com/go_redis/`, owned by dsv-rabia) | `roles/server/layers/proxy` (names only; `InitHyp` premise) | quepaxa's replica (28 modules) | **Q1**: under (b)/(c) it leaves rabia's closure and moves to dsv-quepaxa's `owned`; under (a) a common home (the main tree, a project `goredis`) |
+| `Dsverify/Proof/rabia/examples/rabianet/{ConnRead,ConnReadFull}.lean` (`io.ReadFull.specLt`, an alias of Perennial's `io.ReadFull.spec`, and `wp_connReadFull`) | the configuration hand-off | **swiftpaxos imports them** (`swiftnet/KitDeps.lean:13`, `Link.lean:68`, 9 modules) | `Net/Proof/net/ConnReadFull.lean` (it is about `net` connections; it imports only Perennial and `Net/`), names out of `rabia.examples.rabianet` |
+| `Proof/runtime/PkgInitExt`, `Proof/{os,bufio,path,container/heap,syscall,net}/Init`, `encoding/json`, `Net/` (net, remote, lintest, porcupine, `DistBridge`) | | | already common homes: unchanged |
+| `etc/kitlibs-check-test/lean/KitLibsCheckTest/rabia{,bad,self}/` | — | kitgen's kitlibs-check test, with rabia as its reference | §6 |
+
+No lemma is imported from another example's proof tree (rabia imports nothing of craq, paxos, vr, ...);
+the one import the other way is swiftpaxos's of `ConnRead`/`ConnReadFull`. The math/rand, `os/signal`,
+`io/ioutil` and `ConnRead` moves serve rabia and swiftpaxos alike and should be **one shared step** (as
+`plain-parts` was), not done twice by the two conversions.
+
+## 5. The Lean proof work (phase 2) and its size
+
+The per-machine protocol proofs (Rabia's consensus layer, the network and proxy layers, `tcp`, the
+ledger, `message`'s codec, `Core/Protocol.lean`'s and `Core/Ghost.lean`'s model of the randomized
+consensus, the porcupine model `ModelSet`/`ModelProof`) keep their logic. Three changes reach them:
+
+1. **The addresses become the deployment's.** Today the address vocabulary is fixed: `Addrs.lean`
+   (`maxS = 5`, `nC = 6`, `kitAddr n = "127.0.0.1:76" ++ digits2 n`, `proxyAddr k = kitAddr (1 + k)`,
+   `netAddr`, `cfgAddr`, `cliAddr`, `cliCfgAddr`), `TopLevelDefs.rabiaKitAddrs`, and `Core/Proto.lean`'s
+   `addrP`/`addrQ` (a fold over `List.range maxS`/`range nC` of `if a = proxyAddr k then …`). The places
+   that decide facts on the literals (`git grep`, 2026-12-01):
+   - `Core/Proto.lean:332-357` (`digits2_inj`, `kitAddr_inj`/`_ne`, `maxS_cases'`, `nC_cases`,
+     `range_maxS'`, `range_nC`), `:360-460` (the `addr_pick` macro, `decide` on whole addresses, and
+     the twelve `addrP_*`/`addrQ_*`/`protoAddrs_*`/`shared_*Proto` table lemmas by five- and six-way
+     case splits);
+   - `internal/tcp/ProtoLemmas.lean:121` (`maxS_cases`), `ProxyTCP__Connect.lean` (33 uses),
+     `NetTCP__Connect.lean` (19), `ClientTCP__Connect.lean` (13), `NetTCPInit`, `ProxyTcpInit`,
+     `NetLemmas`, `ProxyLemmas`, `Spec`, `Hub`, `Defs`;
+   - `examples/rabianet/ConfProof.lean:111`, `:160`, `:213-228`, `:606-640` (`send`'s loops over `NC`
+     and `1..N`, `n = 3 ∨ n = 5`), `ClientProof.lean:73`, `:348`, `:481` (`have hc6 : c < 6`),
+     `ServerProof.lean` (15 uses; the idle-server branch), `OrchProof.lean`, `CodecProof.lean:608`
+     (`simp only [NC]`), `Kit.lean`, `KitSpecs.lean`;
+   - `Core/Start.lean` (24 uses), `Core/StartAlloc.lean` (7), `Core/Chans.lean:171`;
+   - `TopLevelRobustness.lean:124-172` (`robust_of_distProtoRB rabiaKitAddrs`, six `bigSepL_cons` for
+     the clients and five for the servers, `[0, 1, 2, 3, 4, 5]`), `Mains.lean`, `TopLevelWitness.lean:36`
+     (`decide +kernel` on `rabiaKitAddrs`).
+   Proposed (vr's `VsrWire.Cfg`): a class `RabiaWire.Cfg` (fields: the server and client address lists,
+   or `d` itself, with `addrs.Nodup` and `∀ a ∈ addrs, Net.addrOk a`); `proxyAddr k`, `netAddr k`,
+   `cfgAddr k`, `cliAddr c`, `cliCfgAddr c` become lookups into it, `maxS`/`nC` its lengths; `addrP`/
+   `addrQ` become a lookup by role (each address has one role, by `Nodup`), and the table lemmas are
+   proved once from `Nodup` (`List.Nodup` + index), replacing the case splits and `addr_pick`. The
+   hubs' and proofs' `variable` lines take `[RabiaWire.Cfg]`; the start instantiates it from a
+   well-formed `d`.
+2. **The configuration.** `RCfg.Ok` (`Core/Model.lean:183`: `(n,f) ∈ {(3,1),(5,1),(5,2)}`) becomes
+   `n = ns ∧ 2f < n ∧ …` with `ns` the number of servers (`1 ≤ ns ≤ 255`); `RCfg.dec` takes `ns`;
+   `RCfg.Ok.nf` (`:241`, `1 ≤ f ∧ 2f + 1 ≤ n`) loses `1 ≤ f`. Its uses: `Core/Protocol.lean:348`
+   (`RCfg.Ok.nums`, whose eleven inequalities hold for `f = 0` too given `2f + 1 ≤ n`, checked by hand),
+   `Core/Ghost.lean:1873` (`0 < n`), `consensus/Spec.lean:399` (`0 < q`): none needs `f ≥ 1` (to
+   confirm in phase 2; Q2). The other `cf.Ok` uses (consensus `ExecBefore`, `ExecFind`, `Handler`,
+   `MsgHandler`, `CmdReceiver:290`'s `bms` cases) carry it unchanged.
+3. **The client count and `Gen`.** `nC` becomes `d.clients.length` (`c < nC` and `c < 2 ^ 32` from
+   `MaxClients`, so that `BitVec.ofNat 32 c` is injective, `Core/Proto.lean:56`, `:138`); `Gen`'s values
+   `"v" ++ digits c ++ "-" ++ digits j` (vr's `KitProofDefs.lean` `wp_digit`/`wp_digits` and their
+   injectivity, adapted: a third copy unless a common home is made, Q6).
+
+New or rewritten proofs:
+
+| piece | today | phase 2 | estimate |
+|---|---|---|---|
+| `Core/Proto.lean`'s address tables, `Addrs.lean` | literal addresses, case splits, `decide` | `RabiaWire.Cfg`, role lookup, table lemmas from `Nodup` | 300-450 changed |
+| `internal/tcp/*` Connect/Init/lemmas (13 files, ~3.1k lines) | `k < maxS` with `maxS_cases`, literal tables | over the class (`k < servers.length`); mostly binders and the table lemmas' new names | 300-500 changed |
+| `ConfProof.lean` (944), `Core/Model.lean` | `n = 3 ∨ n = 5`, `NC`, `send` to servers `1..N` | `choose(ns)`/`decode(b, ns)`, `Configure`'s two loops over `d`, `waitConf(addr, ns)` | 250-400 changed |
+| driver: `WellFormed`, `AddrOk`, `decimal`, `Deployment.Addrs`, `netAddrs`, `serveAddrs`, `deploymentLit` | `Addrs.lean`, `rabiaKitAddrs` | vr's `WellFormed.lean` (397, less `InOrder`), `AddrOk.lean` (317), `decimal.lean` (145), `Deployment__Addrs.lean` (263), `DeploymentLit` adapted; `netAddrs`/`serveAddrs` new (small loops) | 900-1200 (mostly adapted copies) |
+| `OrchProof`, `ClientProof`, `ServerProof`, `CodecProof` (`gens(nc)`, `Gen`), `Kit*` | constants, `c < 6`, idle servers, one-digit values | over `d` (an index check, `WellFormed` first), `mkClient`, `runServer`; `Gen`'s `digits` | 400-600 changed |
+| `Core/Start.lean`, `Core/StartAlloc.lean` (422) | twelve machines' shares, `range 6`/`range 5` | over `d`'s lists (vr's `Start.lean`) | 250-400 |
+| `TopLevelRobustness.lean` (384), `Mains.lean` (424), `BootCmdsLinked`, `ProgsLinked`, `BootLinked` | twelve literal cases, `robust_of_distProtoRB rabiaKitAddrs` under `DistDeploy` and `InitHyp` | vr's: `by_cases hD : d.WF`, the bridge at `d.addrs` (well formed) or at no address (malformed: `wp_*Prog_bad`), three machine kinds; no `InitHyp` (Q1) | 600-900 |
+| the shared moves (§4: math/rand, `os/signal`, `io/ioutil`, `ConnRead`, gogo/zerolog to `Rabia/`) | | `git mv` and import rewrites; one shared step with swiftpaxos | mechanical, ~100 files touched |
+
+Total: about 3-4.5k lines new or changed, of which 1.5-2.5k new proof (the size of vr's); deleted:
+about 1.9k lines (`Mains`, `BootCmdsLinked`, `TopLevelDefs`, `Addrs`, `TopLevelWitness`,
+`NonVacuityLinked`, the 36 generated `cmd` files and the 24 translated ones). Order: the shared moves
+and the go-redis decision first, then the address class and the table lemmas (the bulk), the
+configuration, the driver's `WellFormed`, the start and the top level.
+
+**What `DistDeploy rabiaKitAddrs` and `InitHyp` gave, and where they come from now.** `DistDeploy`'s four
+fields (`addrs.Nodup`, `∀ a ∈ addrs, addrOk a`, the network's initial global state, each machine's initial
+local state): the last two from `Robust`'s premises (`extsInitGlobal g`, `∀ m, extsInitLocal m.2 g`), the
+first two from a well-formed `d` (vr's answer). `InitHyp` (go-redis's initializer): Q1.
+
+## 6. Kitgen, the gates and the other kits
+
+The other kits (craq, epaxos, gryff, hraft, paxos, quepaxa, swiftpaxos) stay untouched by this
+conversion, but for the shared moves of §4. What reads `etc/dsv/rabia.py`:
+
+- `etc/goose.py`'s `dsv_kits()` and `etc/gen-init.py`'s kit parts: with `rabia.py` gone, rabia is not
+  loaded; its `Project` and `PLAIN_PARTS` entry take its place.
+- `etc/dsv/kitgen.py --check` (in `etc/gates.sh:224`): iterates the files with `KITGEN`; rabia is no
+  longer among them. Its generated files (the statement, `TopLevelDefs`, `Addrs`, `BootTable`,
+  `BootCmdsLinked`, `Mains`, `NonVacuityLinked`, the twelve `cmd/*/main.go`) are deleted or replaced in
+  the same commit. **On this branch (phase 1) the check fails** on the twelve deleted mains.
+- **`etc/kitlibs-check-test/`** (kitgen's tests of the challenge export's `KitLibs` check): its fixtures
+  `KitLibsCheckTest/rabia{,bad,self}/` are rabia's reference `KitLibs` and statement and import rabia's
+  `Dsverify/` modules (gogo, go-redis, zerolog `Init`); `etc/dsv/README.md:155` names them. When rabia
+  stops being a kit they need either another kit as reference (quepaxa or swiftpaxos, while those are
+  kits) or a frozen standalone copy, or retire with the kit export (decide with kitgen's owner; Q7).
+- **A rabia challenge export** (#76: section 5's challenges use these examples, and rabia's runs are
+  blocked until the new form): vr-plain-plan's §6 options apply unchanged ((a) none, (b) a kit file with
+  only the export's keys, (c) the export taking a plain example, (d) export from a commit before the
+  change); kitgen's `kit_files()` must also learn the plain parts' roots so that another kit's export
+  does not ship `Rabia/` (vr-plain-plan §6, "about 15 lines"). zeldovich-coordinator decides.
+- `etc/gates.sh`: `gen-init --check`, `tier-check`, `exit-check` (reads the programs of a statement file
+  holding an `initialize'`: the new one names `rabianet.Orch`/`Client`/`Server`, whose code has no exit),
+  `goose --check` read rabia through the ordinary entries. No jsongen input for rabia.
+
+## 7. Risks and open questions
+
+**Q1 (for the lead; not decided here). go-redis's initializer, the statement's last premise.**
+
+*Why go-redis is in the closure.* Only Rabia's proxy imports it (`roles/server/layers/proxy/proxy.go:27`,
+`redis.go:19`), for two storage modes the deployment never uses: `ProxyInit` calls `RedisInit(svrId)`
+(`proxy.go:87`), which makes a client only if `Conf.StorageMode` is 1 or 2 (`redis.go:23-31`), and
+`proxy.go:98-109` installs the redis executors only then; the driver's `configure` sets `StorageMode = 0`
+(`rabianet.go:164-186`), so no go-redis function is ever called, in Go or in the proof (`ProxyInit`'s proof
+takes `RedisInit`'s `nil` branch; go-redis is translated names only). **But every machine runs its
+initializer**: every program is `rabianet`'s, which imports `roles/server` -> `proxy` -> go-redis, so Go
+initializes go-redis and its imports at every process start, orchestrator and clients included. Its
+imports reach `crypto/sha1` and `crypto/tls`, hence `crypto/internal/fips140`, whose `init` panics on an
+unknown `GODEBUG=fips140=…` value (the review, `notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`).
+`go list -deps` of `rabianet` (go1.27.3): **go-redis is the only package of the closure reaching
+`crypto/internal/fips140`** (via `crypto/sha1` and `crypto/tls`); nothing else of rabia, zerolog, gogo,
+`os/signal`, remote, lintest or porcupine does.
+
+Options:
+
+- **(a) A narrowed named axiom with an environment claim** (#76 rule 6). `github_com.go_redis.redis.v8.
+  wp_initialize'` becomes a trust-boundary axiom again, its docstring stating the claim that excludes the
+  refuting environment: every machine's process runs with `GODEBUG`'s `fips140` setting unset or one of
+  `off`, `on`, `only`, `debug` (the values Go accepts). The form of `os.signal.Notify.wp_proofQuietSigs`
+  ("nobody sends SIGINT or SIGTERM"), already in rabia's trust base. Variant **(a')**: the review's own
+  restatement, made rule-6: the claim is its own named axiom `fips140Off : crypto.fips140.GodebugFips140Off`
+  (over Perennial's opaque `godebugFips140`, `TrustedCode/crypto/fips140.lean`), and the initializer axiom
+  takes `GodebugFips140Off` as a hypothesis: two axioms, but the environment claim is one explicit fact
+  every example can share (etcd/dist and k8s/dist take the same `GodebugFips140Off` as a statement
+  premise today; quepaxa's grpc initializer has the same gap). Either needs a fresh `axiom` review. Proof
+  cost: none (the statement's premise becomes the axiom; `NonVacuityLinked` goes). go-redis then needs a
+  common home shared with quepaxa (the main tree). Behaviour: unchanged.
+- **(b) go-redis leaves the closure: the fork drops its two redis storage modes.** Delete `redis.go`, the
+  `RedisClient`/`RedisCtx` fields (`proxy.go:54-55`, `:87-88`) and the cases 1 and 2 (`proxy.go:102-107`,
+  which then fall to the existing `panic("storage mode … not supported")`), and go-redis from `go.mod`.
+  The deployment's behaviour (`StorageMode = 0`) is unchanged: the same executor, the same replies; what
+  no longer runs is go-redis's initializer and those of its imports (`crypto/tls`, `crypto/internal/
+  fips140`, ...), unobservable but for the panic above. No axiom, no premise; the proof gets smaller
+  (`ProxyInit` without `RedisInit`; 28 generated `Init.lean` lose an import; `InitInstancesLinked`/
+  `NonVacuityLinked` go); go-redis's translation stays for quepaxa (`owned` moves to dsv-quepaxa).
+  **But** it rewrites the system under test, which #76 rule 5 allows only for a bug or for Go semantics
+  Perennial lacks; this is neither (it removes an unused, environment-dependent dependency).
+- **(c) (b) behind a build tag.** The fork keeps the redis modes under `//go:build rabia_redis` (`redis.go`,
+  and a small file holding the proxy's redis fields and the two cases), with a default-build stub
+  (`RedisInit` returning `nil`); Goose translates the default build, as `RaftTla/` translates raft
+  with and without `with_tla`. Upstream's redis modes still build with the tag; the verified program is
+  the default build. Same proof effect as (b), and the same rule-5 question, with less code removed.
+- **(d) Translate go-redis's initializer with bodies.** Its imports' initializers reach `crypto/
+  internal/fips140`'s, which Perennial models with the opaque `godebugFips140`: the proof would need
+  `GodebugFips140Off` anyway, so (d) is (a') with much more work. Not recommended.
+- **(e) Keep a premise** (`InitHyp`, or `GodebugFips140Off` as etcd/dist has it): excluded by the target
+  form (no premise).
+
+Trade-off: (a)/(a') keep the system as is and add one or two environment axioms (the claim is true of
+every deployment run without a malformed `GODEBUG`); (b)/(c) remove the trust entirely but change the
+system's code for a reason rule 5 does not list. Whatever is chosen, quepaxa's replica keeps go-redis in
+its closure (its own conversion decides there; (a') would serve both).
+
+**Q2. `F = 0`.** `choose` now draws `F` in `0..(N-1)/2` (Rabia's `NFaulty < NServers/2`, no lower bound
+in the code; 24 of 48 test runs had `F = 0`, all accepted). The proof's `RCfg.Ok.nf` states `1 ≤ f`, but
+by hand its uses need only `2f + 1 ≤ n` (§5, item 2). Keep `F = 0` (the code's range, and the only `F`
+for 1 or 2 servers), or exclude it (then `WellFormed` must refuse 1 and 2 servers, or `F` is forced to
+`max(1, …)`)?
+
+**Q3. `N = len(d.Servers)`** (vr's Q6 answer: every server runs Rabia), instead of today's `N` drawn among
+the server machines with the others idle. Both cover every cluster size over all deployments; the idle
+branch of `Server` and its proof go.
+
+**Q4. `MaxClients = 2 ^ 32`**, the code's (Rabia's `uint32` client ids). A test cannot build such a
+deployment (`TestWellFormed` covers up to 1000 clients; the bound is checked by reading); the proof
+needs `c < 2 ^ 32` exactly there (`Core/Proto.lean:56`, `:138`). Keep?
+
+**Q5. Names**: `rabia_robust`, `rabia_dist`, the part `Rabia/`, the goose project `rabia` (vr's `dsv-vr`
+became `vr`), the collection `rabia.txt`.
+
+**Q6. Copies of `AddrOk`/`decimal`.** The Go functions are copied into each driver (hraftnet, vsrnet,
+rabianet; etcd/dist's original), and so are their proofs (vr's `AddrOk.lean` 317 + `decimal.lean` 145
+lines; rabia's would be the third copy, swiftpaxos's the fourth). A common home needs a shared Go package
+(e.g. `examples/lib/deploy`, with one proof in `Net/`), which each example's Go module would `replace`
+as it does remote: a separate item, not this conversion's?
+
+**Q7. `etc/kitlibs-check-test`'s rabia fixtures** (§6): re-point to another kit, freeze, or retire.
+
+**Q8. A corollary at `ExampleDeployment`** (the old twelve machines): none, as vr (its Q3)?
+
+Risks:
+- The address tables are the bulk of the change: `Core/Proto.lean`'s and `tcp`'s proofs were closed by
+  case splits on five servers and six clients (`maxS_cases`, `addr_pick`, `decide`); a lemma that only
+  holds by computation on the literals would surface late. `etc/importers.py --uses maxS_cases` (and
+  `range_nC`, `addr_pick`, `kitAddr_ne`) lists them before phase 2 starts.
+- `F = 0` and `N ∈ {1, 2}` in the consensus proof (Q2): `nums` holds by hand; a hidden use of `n ≥ 3`
+  (a `decide` on `cf.n`, a `rcases` on `n = 3 ∨ n = 5`) would need rework (ConfProof's `:213` is one).
+- The shared moves (§4) touch swiftpaxos's tree (ConnRead, os/signal, math/rand) while helper h2
+  converts swiftpaxos: do them once, as a shared step, before either conversion's phase 2.
+- The branch is not landable until phase 2 regenerates the translation (`goose --check`) and retires the
+  kit (`kitgen --check`); phase 1 lands nothing.
