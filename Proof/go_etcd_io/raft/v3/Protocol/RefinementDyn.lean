@@ -288,7 +288,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     (id : w64) (B : Int) (HB : B < 2 ^ 64) (r : RState) (recv : List Msg) (r' : RState) :
     StepR (AdmS (effDec decB M) c0 S) (effDec decB M) id B r recv r' →
     ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ decLb (GF := GF) γ M -∗ regsOwn γ -∗ (□ ∀ (fp : List EntryM), ⌜S fp⌝ -∗ logRecs (GF := GF) γ base0 fp) -∗
-      ([∗list] m ∈ recv, isMessage γ m) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗
+      ([∗list] m ∈ recv, recvMsg γ m) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗
       ownRaftGhostR γ (effDec decB M) c0 id r ={⊤ \ ↑(raftRegN γ)}=∗
       regsOwn γ ∗ notCrashed ∗ ownRaftGhostR γ (effDec decB M) c0 id r' := by
   intro Hstep
@@ -298,7 +298,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     imodintro; iframe Hnc Hregs Hown
   | trans r0 m1 r1 m2 r2 _ _ IH1 IH2 =>
     iintro Hnc #Hrc #HM Hregs #HS Hrecv Hcr Htk Hown
-    icases (BigSepL.bigSepL_append (Φ := fun _ m => isMessage (GF := GF) γ m)).1 $$ Hrecv with
+    icases (BigSepL.bigSepL_append (Φ := fun _ m => recvMsg (GF := GF) γ m)).1 $$ Hrecv with
       ⟨Hr1, Hr2⟩
     rw [rdCount_append]
     icases (rdCred_split γ (rdCount m1) (rdCount m2)).1 $$ Hcr with ⟨Hc1, Hc2⟩
@@ -313,6 +313,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_higherTerm γ id m r.p h1 h2 h3 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -326,6 +327,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_grantVote γ id m r.p h1 h2 h3 h4 h5 h6 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -339,6 +341,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_rejectVote γ id m r.p h1 h2 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -352,6 +355,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_recordVote γ id m r.p h1 h2 h3 h4 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -365,6 +369,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_lose γ r.cfg.cfg id r.p h1 h2 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -378,6 +383,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_drain γ id r.p o' h1 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -391,6 +397,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_takeReads γ id r.p $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -404,6 +411,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_sendFree γ id r.p m h1 h2 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -417,6 +425,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_abandon γ id r.p h1 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -430,6 +439,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_zeroAck γ id r.p dst $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -441,7 +451,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_app_stale γ id r.p m h1 h3 h4 h5 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
     imodintro
     iframe Hnc
@@ -456,7 +466,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_app_reject γ id r.p m hint hintterm h1 h3 h5 h6 h7 h8 $$ Hm Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -468,7 +478,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_heartbeat γ id r.p m h1 h2 h4 h3 h5 h6 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
     imodintro
     iframe Hnc
@@ -483,7 +493,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_app_resp γ id r.p m x h1 h3 h4 h5 h6 $$ Hm Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -497,7 +507,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     ihave Htk := (msgsTks_singleton γ m).1 $$ Htk
     imod ownRaftGhost_step_prop_forward γ id r.p m h1 $$ Hm Htk Hg with Hg
     imodintro
@@ -510,7 +520,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_snap_fastfwd γ id r.p m h1 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
     imodintro
     iframe Hnc
@@ -523,7 +533,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_snap_stale γ id r.p m h1 h3 h4 h5 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
     imodintro
     iframe Hnc
@@ -538,7 +548,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     imod ownRaftGhost_step_read_state γ id r.p m e h1 h2 $$ Hm Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -590,7 +600,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, h1]]
     imod ownRaftGhost_step_read_fwd γ id r.p m h1 h2 h3 $$ Hm Hcr Hg with Hg
     imodintro
@@ -605,7 +615,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, h1]]
     imod ownRaftGhost_step_read_pend γ id r.p m pm h1 h2 $$ Hm Hcr Hg with Hg
     imodintro
@@ -618,7 +628,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, h1]]
     imod ownRaftGhost_step_read_arrive γ id r.p m h1 h2 h3 $$ Hnc Hm Hcr Hg with ⟨Hnc, Hg⟩
     imodintro
@@ -678,7 +688,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     ihave #Henv := ownRaftGhostR_env γ decB M c0 h0 HD id r HI $$ HM Hfr
     imod ownRaftGhost_step_read_ack γ r.cfg.cfg id r.p m N h1 h2 h3 h4 h5 h6 $$ Henv Hm Hg with Hg
     imodintro
@@ -691,7 +701,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     rw [show rdCount [m] = 1 by simp [rdCount_singleton, h1]]
     ihave #Henv := ownRaftGhostR_env γ decB M c0 h0 HD id r HI $$ HM Hfr
     imod ownRaftGhost_step_read_single γ r.cfg.cfg id r.p m h1 h2 h3 h4 $$ Hnc Henv Hm Hcr Hg with ⟨Hnc, Hg⟩
@@ -723,6 +733,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     icases Hown with ⟨Hg, %HI, #Hfr⟩
     ihave #Henv := ownRaftGhostR_env γ decB M c0 h0 HD id r HI $$ HM Hfr
     ihave #HcI1 := ownRaftGhostR_campI1 γ decB M c0 h0 HD id r HI h4' $$ Hfr
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_campaign γ r.cfg.cfg id r.p peers cl h1 h2 h5 h6 $$ Henv HcI1 Hrecv Hcr Hg
       with Hg
     imodintro
@@ -738,7 +749,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    ihave #Hm := recvR_one γ _ $$ Hrecv
     iunfold isMessage at Hm
     rw [h1]
     icases Hm with ⟨%Hmp, #Hed⟩
@@ -831,8 +842,8 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
-    imod ownRaftGhost_step_snap_restore γ id r.p m h1 h2 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
+    icases recvR_oneF γ _ $$ Hrecv with ⟨#Hm, #Hf3⟩
+    imod ownRaftGhost_step_snap_restore γ id r.p m h1 h2 h3 h4 h5 h6 h7 $$ Hnc Hm Hf3 Hg with ⟨Hnc, Hg⟩
     ihave #Hfr' := HS $$ %fp' %h10.2
     imodintro
     iframe Hnc
@@ -847,13 +858,13 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hregs
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
-    ihave #Hm := recv_one γ _ $$ Hrecv
+    icases recvR_oneF γ _ $$ Hrecv with ⟨#Hm, #Hf3⟩
     -- what the message tells the receiver for I1 (`AppKnow`), from its knowledge and records
     icases ownRaftGhost_logRecs γ id r.p true $$ Hg with ⟨%HwL, #HrL⟩
     ihave #HrR : logRecs γ base0 r.full $$ []
     · unfold RState.full; iapply logRecs_full γ r.p.base r.fp r.p.log HI.full $$ Hfr HrL
     icases appKnow_of_msg γ r m h1 (reDyn_of HD) (full_wf _ _ _ HI.full HwL) $$ Hm HrR with %HK
-    imod ownRaftGhost_step_app_accept γ id r.p m lastnewi es' h1 h2 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
+    imod ownRaftGhost_step_app_accept γ id r.p m lastnewi es' h1 h2 h3 h4 h5 h6 h7 $$ Hnc Hm Hf3 Hg with ⟨Hnc, Hg⟩
     imodintro
     iframe Hnc
     iunfold ownRaftGhostR
@@ -867,6 +878,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iframe Hnc
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
+    ihave Hrecv := recvMsgs_isMessage γ _ $$ Hrecv
     imod ownRaftGhost_step_stepDown γ id r.p h1 $$ Hrecv Hcr Hg with Hg
     imodintro
     iunfold ownRaftGhostR
@@ -882,7 +894,7 @@ theorem ownRaftGhostR_stepR (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 : C
     StepR (AdmS (effDec decB M) c0 S) (effDec decB M) id B r recv r' →
     ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ decLb (GF := GF) γ M -∗
       (□ ∀ (fp : List EntryM), ⌜S fp⌝ -∗ logRecs (GF := GF) γ base0 fp) -∗
-      ([∗list] m ∈ recv, isMessage γ m) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
+      ([∗list] m ∈ recv, recvMsg γ m) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       ownRaftGhostR γ (effDec decB M) c0 id r ={⊤}=∗ notCrashed ∗ ownRaftGhostR γ (effDec decB M) c0 id r' := by
   intro Hstep
   iintro Hnc #Hrc #HM #HS Hrecv Hcr Htk Hlc Hown
@@ -890,7 +902,7 @@ theorem ownRaftGhostR_stepR (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 : C
   · iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, -⟩
     iapply ownRaftGhost_inv_md γ id r.p $$ Hg
-  iapply regs_open γ iprop(notCrashed ∗ ([∗list] m ∈ recv, isMessage (GF := GF) γ m) ∗
+  iapply regs_open γ iprop(notCrashed ∗ ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) ∗
       rdCred γ (rdCount recv) ∗ msgsTks γ recv ∗ ownRaftGhostR γ (effDec decB M) c0 id r)
       iprop(notCrashed ∗ ownRaftGhostR γ (effDec decB M) c0 id r')
     $$ Hinv Hlc [] [Hnc Hrecv Hcr Htk Hown]
