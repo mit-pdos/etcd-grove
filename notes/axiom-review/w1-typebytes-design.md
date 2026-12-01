@@ -2666,3 +2666,18 @@ alone, the three spec changes of stage 3, ledger entries) as §52 and a STATUS e
 Full build `20261201-115837-4033287` (all roots, manifest `/shared/tmp/manifest-d76f.json`, pin `d76fe0fd5`):
 green, no `sorry` warning. `etc/tier-check.py --check`: ok (204 known). `etc/tcb-report.py --check`: matches (355
 axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2), `wal-safe` (18/0/3), `wal-tester` (11/0/2): match.
+
+## 52. W1T-47 (2026-12-01): lean merged, gates green (landing summary, brief)
+
+Merged lean `8781ffdcc7` (pin `d76fe0fd5` both sides) as `aca9664153`. One conflict, `examples/osfs/semantics/doc.go`:
+resolved by etcd-grove-03's decision: lean's `premise_w1_one_moment.go` (`W1OneMoment`) kept and updated to the new W1
+(core but bytes 8-9, `W1Bytes`; a torn type allowed and proved harmless, the user's decision 2026-12-01; only the
+zeros-over-zeros crash still excluded; allowed-outcome line for torn bytes 8-9 and the `record_typ0_test.go`
+measurement folded in from ours); our `premise_w1.go` and its row deleted; gofmt, go vet clean. No other conflict.
+
+Gates: `etc/gates.sh` all passed, log `/shared/tmp/w1type/gates47.log` (build ok, 32575 jobs, 1722s; tier, links,
+goose, issues, bounds ok). TCB: matches `etc/tcb-baseline.txt` (355 axioms, 0 sorries, 86 opaques); collections 73
+match, 0 differ. Since lean: 60 commits ahead; trusted diff = `W1.lean` + the example (`doc.go`,
+`premise_w1_one_moment.go`); spec texts: `ValidSnapshotEntries`, `validSnapshotEntries`, `WAL__ReadAll`,
+`ReadAllTailCallees` (the ledger's 2026-11-30 entry and its 2026-12-01 amendment); top-level statements: no diff.
+The rest of the summary: the coordinator.
