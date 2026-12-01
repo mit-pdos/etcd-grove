@@ -79,7 +79,8 @@ def antWaReq (γ : AntNames) (γg : gprot.GNames) (j : SID) : NetMsg → IProp G
         antWaAe γ γg j snd T prev ents lci)
   | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)) ∗
       ⌜li < 2 ^ 63⌝)
-  | .pv c T li lt e => iprop(gprot.isSrv γg c ∗ ⌜c ≠ j⌝ ∗ (tokF γ (.fact (pvFactOf c T li lt)) ∨ deadA γ c e))
+  | .pv c T li lt e => iprop(gprot.isSrv γg c ∗ ⌜c ≠ j ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63⌝ ∗
+      (tokF γ (.fact (pvFactOf c T li lt)) ∨ deadA γ c e))
   | .tn c => iprop(tokF γ (.fact (tnFact c j)) ∗ ⌜c.length ≤ 64⌝)
   | .is snd T _ _ => tokF γ (.term (nameOf snd) (T : Int))
 

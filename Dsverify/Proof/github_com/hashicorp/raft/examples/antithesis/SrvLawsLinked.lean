@@ -141,8 +141,7 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * the reply reports (helper hh, narrowed from he's `rxRep`: the append's and the vote's are proved, `RxRep.lean`'s
   `ant_aeRep`, `ant_rvRep`, the TimeoutNow's `ant_tnRep`; notes §12.6; helper hl: row R7's heartbeat ack is raft's,
   `NetHooks.hb`, §12.6.1; row R9, an append's failure reply whose commit moved, is proved:
-  `sim_replyAppendFailMoved_holds`, helper hm): `rxPv`, the pre-vote's reply report (`pvRepH`, row R11: no fact of the request's sender, and
-  a grant's up-to-date check and pre-grant token, reach the replier); `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
+  `sim_replyAppendFailMoved_holds`, helper hm; the pre-vote's, `ant_pvRep`, helper hu: §12.6.2): `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
   the tracer's fix S and raft's X2);
 * `stWrite`: the stable store law at the window `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
   only the election's term write started by a leadership transfer, which needs the view's `xfer`), the rest proved
@@ -151,8 +150,6 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   the compaction refuted by raft's `noSnap = false`). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
-  rxPv : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    pvRepH (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ N.γg)
   rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     TnRoleH (antTc K D N h γr γo γd).ac γr (sidOf (W64 ((k + 1 : Nat) : Int)))
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -520,7 +517,9 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   have hresp' : ∀ j m ok rt, (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net.resp j m ok rt =
       respTok (antTc K D N h.2.2.2 γr γo γd).ac.γ j m ok := fun j m ok rt => by
     show rc.hk.net.resp j m ok rt = _; rw [hhk]; rfl
-  ihave #Hpvr := O.rxPv $$ Hctx
+  -- (#68 H2b, helper hu: §12.6.2 W2) the pre-vote's reply report
+  ihave #Hpvr := ant_pvRep _ N.γa γr k _ _ HR rfl hresp' hns hboot hn2 $$ [Hai HI Hrd]
+  · iframe Hai HI Hrd
   ihave #HtC : tieCF (antTc K D N h.2.2.2 γr γo γd).ac.γ (sidOf (W64 ((k + 1 : Nat) : Int)))
       (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.dur.ci $$ []
   · rw [tcOf_rc, show (antTc K D N h.2.2.2 γr γo γd).ac.γ = N.γ from rfl]; unfold tieCF; iexact HtieC

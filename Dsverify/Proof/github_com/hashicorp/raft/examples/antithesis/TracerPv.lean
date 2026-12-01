@@ -239,7 +239,7 @@ theorem ant_pvSendF (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
   · iexact HR
   simp only [antWa, antWaReq]
   iframe Hc Ht
-  ipureintro; intro h; exact Hcj.2 (by rw [hi]; exact h.symm)
+  ipureintro; exact ⟨fun h => Hcj.2 (by rw [hi]; exact h.symm), h2, h3, h4⟩
 
 /-- (helper hu: §12.6.2 S1) **A pre-vote's sync** (`ant_syncGenE` at the request's epoch): the role reported
 `candidate` within the live epoch (`seenA`), or the epoch closed. -/
