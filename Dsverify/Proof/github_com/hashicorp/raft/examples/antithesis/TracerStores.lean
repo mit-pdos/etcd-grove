@@ -1196,6 +1196,7 @@ theorem ant_stVoteTerm (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) 
     iintro HaR'
     ihave HW := winRes_fill ac.γg tc.rc i s (.vote c li lt) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
     · iframe HW HaR'
+    ihave HW := winRes_winResB _ _ _ _ _ $$ HW
     iunfold stWinB
     ileft
     iexists s, .vote c li lt
@@ -1305,6 +1306,7 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       iintro HaR'
       ihave HW := winRes_fill ac.γg tc.rc i s (.term (.set t)) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
       · iframe HW HaR'
+      ihave HW := winRes_winResB _ _ _ _ _ $$ HW
       iunfold stWinB
       ileft
       iexists s, .term (.set t)
@@ -1393,6 +1395,7 @@ theorem ant_stTermSet (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
       iintro HaR'
       ihave HW := winRes_fill ac.γg tc.rc i s (.term (.set t)) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
       · iframe HW HaR'
+      ihave HW := winRes_winResB _ _ _ _ _ $$ HW
       iunfold stWinB
       ileft
       iexists s, .term (.set t)
@@ -1928,6 +1931,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     iintro HaR'
     ihave HW := winRes_fill ac.γg tc.rc i s (.term .elect) (fun d => by simp) ac.γ H.hwb $$ [HW HaR']
     · iframe HW HaR'
+    ihave HW := winRes_winResB _ _ _ _ _ $$ HW
     iunfold stWinB
     ileft
     iexists s, .term .elect

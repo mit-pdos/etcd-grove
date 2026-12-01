@@ -417,7 +417,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   icases Him with ⟨%m, Hq, %hm⟩
   have hu : X.s.term ≤ uint.nat v := by
     have := termDurOk_le _ _ _ Hp.2.2.2.1; unfold curTermD at this; rw [h] at this; exact this
-  imod (img_open1 γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) none (img_masks rc.hk.img)) $$ [HIL Har Ht Hpw]
+  imod (img_open1 γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) none (img_masks rc.hk.img) (by simp only [pvLend]; iintro; itrivial)) $$ [HIL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgSet_upd γ _ (img_masks rc.hk.img).2 i X.s m mc (uint.nat v) m.sc hu) $$ [HI H1 Hq Hqc]

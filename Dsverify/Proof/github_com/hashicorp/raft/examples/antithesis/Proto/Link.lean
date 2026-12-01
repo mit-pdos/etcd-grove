@@ -886,8 +886,9 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     simp only [imgPre, imgPost]
     rw [har, hcl]
     unfold antAr
-    icases Hpre with ⟨⟨%w, %r, %v, %hop, Ha⟩, -, Hpw⟩
-    ihave Hpw := pwW_close hk i gp pv $$ Hpw
+    icases Hpre with ⟨⟨%w, %r, %v, %hop, Ha⟩, -, Hpw1, Hpw2, Hpvl⟩
+    ihave Hpw := pwW_close hk i gp pv $$ [Hpw1 Hpw2]
+    · iframe
     subst hop
     unfold antInv
     imod inv_acc_timeless hNE $$ Hinv with ⟨HX, Hclose⟩
@@ -1039,7 +1040,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
         exact imgD_step (hM j hj).2 hst
       · simp only [M', upd_ne M i j m' hji, upd_ne (durs X.V) i j _ hji]; exact (hM j hj).2
     imodintro
-    iframe Hpw
+    iframe Hpw Hpvl
     unfold antCl armH
     iexists w, r, v
     iframe Ha

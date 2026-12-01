@@ -128,6 +128,27 @@ theorem mainRest_stV (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SStat
   iframe
   ipureintro; exact Hvm
 
+/-- (#68 H2b, helper ht: P5-G8) `mainRest_stV` with the pre-election epoch token lent, closed (`mslot` at `Leader`):
+a leader's log write lends it at its commit. -/
+theorem mainRest_stVpv (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (a : Nat) :
+    mainRest r γ rc i s a ⊢ ∃ (D : StableAbs) (g : w64), stVS rc D g ∗ ⌜uint.nat g ≤ s.dur.1⌝ ∗
+      ghostVar rc.dur.role (1 : Qp).half stLeader ∗ rc.hk.elect.pvSt i none ∗
+      (∀ g' : w64, stVS rc D g' -∗ ⌜uint.nat g' ≤ s.dur.1⌝ -∗ ghostVar rc.dur.role (1 : Qp).half stLeader -∗
+        rc.hk.elect.pvSt i none -∗ mainRest r γ rc i s a) := by
+  unfold mainRest mslot mslotV
+  iintro ⟨%sst, %lch, %γl, %bs, %c, ⟨%g, Hst, %Hg⟩, %Hvm, Hro, ⟨%b, %o, Htn, Hpv, %ho⟩, H⟩
+  have e : o = none := ho (by unfold stLeader stCandidate; decide)
+  subst e
+  iexists sst, g
+  iframe Hst Hro Hpv
+  isplitr; · ipureintro; exact Hg
+  iintro %g' Hst %Hg' Hro Hpv
+  iexists sst, lch, γl, bs, c
+  isplitl [Hst]; · iexists g'; iframe; ipureintro; exact Hg'
+  iframe Hro H
+  isplitr; · ipureintro; exact Hvm
+  iexists b, none; iframe Htn Hpv; ipureintro; intro _; rfl
+
 /-- (hraft_robust R4b) A leader's `mainOwnAt`, opened: its view `srvV`, `lastLog`, `lastApplied`, `leaderIs`,
 the rest and the configurations part. -/
 theorem mainOwnAt_lopen (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) :
