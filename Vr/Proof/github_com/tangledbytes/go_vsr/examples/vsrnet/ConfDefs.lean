@@ -6,6 +6,7 @@ module
 public import Net.Proof.net.AtAddr
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Kit
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Wire.Addrs
+public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.DeployRepr
 public import Perennial.Proof.github_com.goose_lang.primitive.RandomUint64
 public import Perennial.Proof.io.Link
 public import Perennial.Golang.Theory.Chan.Idioms.Future
@@ -41,8 +42,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 positions in their lists). -/
 def confBytes (n h r : Nat) : List w8 := [W8 (n : Int), W8 (h : Int), W8 (r : Int)]
 
-/-- A configuration `decode` accepts: N = 3 or 5, the timeouts' positions in their lists. -/
-def ConfOk (n h r : Nat) : Prop := (n = 3 ∨ n = 5) ∧ h < 8 ∧ r < 7
+/-- A configuration `decode(b, ns)` accepts: N = `ns` (the number of servers), the timeouts'
+positions in their lists. -/
+def ConfOk (ns n h r : Nat) : Prop := n = ns ∧ h < 8 ∧ r < 7
 
 section conf
 variable [GooseExts]
@@ -59,19 +61,21 @@ end conf
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [vsrCfg : VsrWire.Cfg]
 
 /-- The protocol of what the orchestrator writes to a configuration address: a prefix of one
 accepted configuration's bytes, whose number of replicas is the system's (`fact γ (.size n)`:
 the orchestrator fixed it before it sends; only it writes, and only its one choice). -/
 def confProto (γ : Names) : Proto GF :=
-  fun _cid W => iprop(∃ n h r : Nat, ⌜W <+: confBytes n h r ∧ ConfOk n h r⌝ ∗ fact γ (.size n))
+  fun _cid W => iprop(∃ n h r : Nat, ⌜W <+: confBytes n h r ∧ ConfOk VsrWire.Cfg.cfgD.ns n h r⌝ ∗
+    fact γ (.size n))
 
 /-- The protocol of a configuration address's answers (one byte; it means nothing). -/
 def ackProto : Proto GF := fun _cid _W => iprop(True)
 
 /-- Every configuration address's protocols (persistent; the start sets them). -/
 def confProtos (γ : Names) : IProp GF :=
-  iprop([∗list] a ∈ cfgAddrs, addrProto a (confProto γ) ackProto)
+  iprop([∗list] a ∈ VsrWire.Cfg.cfgD.cfgAddrs, addrProto a (confProto γ) ackProto)
 
 instance confProtos_persistent (γ : Names) : Persistent (confProtos (GF := GF) γ) := by
   unfold confProtos; infer_instance
@@ -79,16 +83,16 @@ instance confProtos_persistent (γ : Names) : Persistent (confProtos (GF := GF) 
 /-- What a machine learns: a configuration `decode` accepts, whose number of replicas is the
 system's. -/
 def confOk (γ : Names) (cf : Conf) : IProp GF :=
-  iprop(∃ n h r : Nat, ⌜cf = confOf n h r ∧ ConfOk n h r⌝ ∗ fact γ (.size n))
+  iprop(∃ n h r : Nat, ⌜cf = confOf n h r ∧ ConfOk VsrWire.Cfg.cfgD.ns n h r⌝ ∗ fact γ (.size n))
 
 instance confOk_persistent (γ : Names) (cf : Conf) : Persistent (confOk (GF := GF) γ cf) := by
   unfold confOk; infer_instance
 
 /-- The orchestrator fixes the number of replicas of its chosen configuration (`ghost_size` of its
 `sizeTok`, as the lab's `wp_New_proof`), before it sends the configuration (`Configure`). -/
-theorem conf_size (γ : Names) {n h r : Nat} (hc : ConfOk n h r) :
+theorem conf_size (γ : Names) {n h r : Nat} (hc : ConfOk VsrWire.Cfg.cfgD.ns n h r) :
     sysInv (GF := GF) γ -∗ sizeTok γ ={⊤}=∗ fact γ (.size n) :=
-  ghost_size γ ⊤ CoPset.subseteq_top n (by rcases hc.1 with rfl | rfl <;> decide)
+  ghost_size γ ⊤ CoPset.subseteq_top n (by rw [hc.1]; exact VsrWire.Cfg.cfgWF.ns_pos)
 
 end defs
 
@@ -141,17 +145,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 variable [π : NetProtoGS]
-variable [bvi : go.BasicIntoValInj]
+variable [vsrCfg : VsrWire.Cfg]
 
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
 set_option goose.wp.extras true
-
-/-- `CfgAddrs()`: a new slice of the configuration addresses. -/
-abbrev CfgAddrs.spec : Prop :=
-  {{ isPkgInit (PROP := IProp GF) kpkg }}
-    (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.CfgAddrs)) (Val #()))
-  {{ (sl : GoSlice), RET #sl; sl ↦* cfgAddrs }}
 
 theorem wp_heartbeatMs (i : w64) (hi : uint.nat i < 8) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
@@ -216,11 +214,11 @@ theorem wp_requestMs (i : w64) (hi : uint.nat i < 7) :
   · ipureintro; exact hx
   iapply HΦ; itrivial
 
-/-- `choose()`: some configuration `decode` accepts. -/
-theorem wp_choose :
+/-- `choose(ns)`: `ns` replicas and some timeouts' positions in their lists. -/
+theorem wp_choose (ns : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.choose)) (Val #()))
-    {{ (n h r : Nat), RET #(confOf n h r); ⌜ConfOk n h r⌝ }} := by
+      (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.choose)) (Val #ns))
+    {{ (h r : Nat), RET #(confOf (uint.nat ns) h r); ⌜h < 8 ∧ r < 7⌝ }} := by
   wp_start
   wp_auto
   wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %x1 -
@@ -244,7 +242,7 @@ theorem wp_choose :
        refine ⟨Or.inl rfl, ?_, ?_⟩ <;> word)
 
 /-- `c.encode()`: the configuration's three bytes. -/
-theorem wp_Conf_encode (n h r : Nat) (hc : ConfOk n h r) :
+theorem wp_Conf_encode (n h r : Nat) (hn : n < 256) (hh : h < 8) (hr : r < 7) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (confOf n h r @!! Conf.ty @!! go!"encode")) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* confBytes n h r }} := by
@@ -267,13 +265,13 @@ theorem wp_Conf_encode (n h r : Nat) (hc : ConfOk n h r) :
   iapply HΦ
   iexact Hsl
 
-/-- `decode(b)` of three bytes: the configuration they spell, accepted exactly when `ConfOk`. -/
-theorem wp_decode (sl : GoSlice) (x y z : w8) (dq : DFrac) :
+/-- `decode(b, ns)` of three bytes: the configuration they spell, accepted only when `ConfOk`. -/
+theorem wp_decode (sl : GoSlice) (ns : w64) (x y z : w8) (dq : DFrac) :
     {{ (sl ↦*{dq} [x, y, z] : IProp GF) }}
-      (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.decode)) (Val #sl))
+      (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.decode)) (Val #sl)) (Val #ns))
     {{ (cf : Conf) (ok : Bool), RET (PairV #cf #ok); sl ↦*{dq} [x, y, z] ∗
         ⌜ok = true → cf = confOf (uint.nat x) (uint.nat y) (uint.nat z) ∧
-          ConfOk (uint.nat x) (uint.nat y) (uint.nat z)⌝ }} := by
+          ConfOk (uint.nat ns) (uint.nat x) (uint.nat y) (uint.nat z)⌝ }} := by
   wp_start as Hsl
   ihave %Hlen := ownSlice_len $$ Hsl
   have hl : sint.Z sl.len = 3 := by
@@ -350,7 +348,7 @@ theorem wp_sendConf (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
-    (γ : Names) (a : GoString) (b : GoSlice) (n h r : Nat) (hc : ConfOk n h r) :
+    (γ : Names) (a : GoString) (b : GoSlice) (n h r : Nat) (hc : ConfOk VsrWire.Cfg.cfgD.ns n h r) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗
         addrProto (Gg := hG.goose_globalGS) a (confProto γ) ackProto ∗ fact γ (.size n) ∗
         b ↦* confBytes n h r }}
@@ -451,16 +449,17 @@ theorem wp_sendConf (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     · iframe Hca Hconn
     iapply HΦ; itrivial
 
-/-- `Configure(cfgs, conf)`: the configuration `conf` (an accepted one, whose number of replicas
-`n` the orchestrator fixed, `fact γ (.size n)`) is sent to machines `1 .. NC + n`, each until it
-acknowledges it. -/
+/-- `Configure(d, conf)`: the configuration `conf` (an accepted one, whose number of replicas `n`
+the orchestrator fixed, `fact γ (.size n)`) is sent to every client and every server of the
+deployment `d` holds (`VsrWire.Cfg.cfgD`), each until it acknowledges it. -/
 abbrev Configure.spec : Prop :=
-  ∀ (γ : Names) (cfgs : GoSlice) (dq : DFrac) (n h r : Nat), ConfOk n h r →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗ cfgs ↦*{dq} cfgAddrs ∗
+  ∀ (γ : Names) (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (n h r : Nat),
+  ConfOk VsrWire.Cfg.cfgD.ns n h r →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ vr_dist.deployRepr v VsrWire.Cfg.cfgD ∗
       confProtos (G := hG.goose_globalGS) γ ∗ fact γ (.size n) }}
-    (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Configure)) (Val #cfgs))
+    (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Configure)) (Val #v))
       (Val #(confOf n h r)))
-  {{ RET #(); cfgs ↦*{dq} cfgAddrs }}
+  {{ RET #(); True }}
 
 /-- The three bytes read on a configuration address, `decode`d, are what a machine learns. -/
 theorem conf_learn (γ : Names) (cid : Nat) (x y z : w8) (cf : Conf)
@@ -495,8 +494,8 @@ theorem wp_awaitConf (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) kpkg ∗
         addrProto (Gg := hG.goose_globalGS) addr (confProto γ) ackProto ∗
         isFuture Conf γf ch ∗ Fulfill γf (confOk (G := hG.goose_globalGS) γ) }}
-      (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.awaitConf)) (Val #addr))
-        (Val #ch))
+      (App (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.awaitConf)) (Val #addr))
+        (Val #(W64 (VsrWire.Cfg.cfgD.ns : Int)))) (Val #ch))
     {{ RET #(); True }} := by
   wp_start as ⟨#Hpr, #Hfut, Hful⟩
   ihave ⟨%eof, %ueof, %ed, %Hev, #Heof, #Hue, #Hed⟩ := errs_init $$ Hpkg
@@ -684,16 +683,15 @@ theorem wp_awaitConf (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     iframe
     iexists false; iframe first; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
 
-/-- `waitConf(cfgs, m)`: machine `m`'s configuration (received at its configuration address
-`cfgs[m]` by `awaitConf`, in a goroutine of its own, through a channel): an accepted one, whose
-number of replicas is the system's (`confOk γ`). -/
+/-- `waitConf(addr, ns)`: the configuration a machine receives at its configuration address `addr`
+(by `awaitConf`, in a goroutine of its own, through a channel): an accepted one, whose number of
+replicas is the system's (`confOk γ`). -/
 abbrev waitConf.spec : Prop :=
-  ∀ (γ : Names) (cfgs : GoSlice) (dq : DFrac) (m : w64), uint.nat m < 12 →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗ cfgs ↦*{dq} cfgAddrs ∗
-      confProtos (G := hG.goose_globalGS) γ }}
-    (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.waitConf)) (Val #cfgs))
-      (Val #m))
-  {{ (cf : Conf), RET #cf; cfgs ↦*{dq} cfgAddrs ∗ confOk (G := hG.goose_globalGS) γ cf }}
+  ∀ (γ : Names) (addr : GoString), addr ∈ VsrWire.Cfg.cfgD.cfgAddrs →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ confProtos (G := hG.goose_globalGS) γ }}
+    (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.waitConf)) (Val #addr))
+      (Val #(W64 (VsrWire.Cfg.cfgD.ns : Int))))
+  {{ (cf : Conf), RET #cf; confOk (G := hG.goose_globalGS) γ cf }}
 
 end proof
 
