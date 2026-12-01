@@ -1201,6 +1201,35 @@ PROJECTS = [
                            "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
     ),
     Project(
+        name="epaxos",
+        # epaxos (notes/epaxos-plain-plan.md; etcd-grove#76): dsverify-lab's epaxos-e1nogs-1 fork of
+        # imdea-software/swiftpaxos (fork commit 71d99d4), the packages the system runs, with our
+        # driver on examples/lib/remote (`examples/epaxosnet`: every machine's program, its entry
+        # point chosen by a deployment value), `examples/dsverify/epaxos` (a Go module of its own,
+        # module path the fork's with "-epaxos": swiftpaxos's project translates the same
+        # repository). Into the part `Epaxos/`, with remote, `net` and the net/rpc and net/http models
+        # the part `Net/`'s (std_models); gods (project gods), lintest, porcupine, bufio and
+        # encoding/json (its model's names) the main tree's. Until 2026-12-01 the kit dsv-epaxos
+        # (`etc/dsv/epaxos.py`, into `Dsverify/`, with the driver's seventeen `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "epaxos"),
+        root="Epaxos",
+        lean_roots=["github.com/imdea-software/swiftpaxos-epaxos=Epaxos",
+                    "github.com/emirpasic/gods=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "encoding/json=", "net/url=", "path=", "crypto/tls=",
+                    "golang.org/x/net/http/httpguts=Net", "vendor=Net", "go/token=Net"],
+        packages=["./rpc", "./dlog", "./config", "./state", "./replica/defs", "./replica",
+                  "./epaxos", "./master", "./examples/epaxosnet"],
+        owned=[os.path.join("github_com", "imdea_software", "swiftpaxos_epaxos")],
+        std_models=["net/rpc", "net/http", "encoding/json"],
+        # gods v1.18.1 from its model, models/gods (as project gods translates it)
+        module_models={"github.com/emirpasic/gods": "models/gods"},
+    ),
+    Project(
         name="gods",
         # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
         # Next/Prev, rewritten without goto: models/README.md), with its bodies, into the main tree

@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Epaxos"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -153,6 +153,13 @@ globs = ["Dsverify.+"]
 [[lean_lib]]
 name = "Vr"
 globs = ["Vr.+"]
+
+# epaxos (notes/epaxos-plain-plan.md): dsverify-lab's EPaxos fork of swiftpaxos and our driver (etc/goose.py's
+# project epaxos, examples/dsverify/epaxos), and its proof, over the part Net's `net`, net/rpc, net/http and
+# remote, the main tree's gods, lintest and porcupine. Nothing outside Epaxos imports it.
+[[lean_lib]]
+name = "Epaxos"
+globs = ["Epaxos.+"]
 
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's

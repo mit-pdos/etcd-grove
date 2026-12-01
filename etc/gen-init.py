@@ -7030,6 +7030,40 @@ Its initializer allocates `ErrNoConn` (an `errors.New` call) and initializes its
     return SPECIAL
 
 
+# epaxos (notes/epaxos-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/epaxos.py`'s `special`, unchanged).
+EPAXOS_PKG = 'github_com.imdea_software.swiftpaxos_epaxos'
+EPAXOS_GODS = [f'github_com.emirpasic.gods.{p}' for p in
+               ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+
+
+def epaxos_special(g):
+    """Configurations of epaxos's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, EP = {}, g.newvars_cfg, EPAXOS_PKG
+    SPECIAL[f'{EP}.dlog'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates `DLOG` and stores
+`false`.''',
+        alloc_types={'DLOG': 'Bool'})
+    SPECIAL[f'{EP}.replica.defs'] = dict(
+        doc='''Its fact is `LatencyConf ↦□ ""` (no code writes it). Its initializer initializes its
+imports, allocates `LatencyConf`, `Storage` and `StoreFilname` and stores their string constants.''',
+        alloc_types={'LatencyConf': 'GoString', 'Storage': 'GoString', 'StoreFilname': 'GoString'},
+        finish=['ipersist HLatencyConf', 'iframe Hown', 'is_pkg_init_finish'])
+    SPECIAL[f'{EP}.replica'] = newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its two error
+variables and runs their translated initializers (`quorum.go`: `errors.New` calls).'''),
+        ['NO_QUORUM_FILE', 'THREE_QUARTERS'])
+    SPECIAL[f'{EP}.epaxos'] = newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates
+`errVarintOverflow` (an `errors.New` call, `varint.go`) and `deferMap` (`make(map[uint64]uint64)`,
+`epaxos.go`) and runs their translated initializers.''',
+        alloc_types={'deferMap': 'GoMap'}), ['errVarintOverflow'])
+    SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow'] = [
+        'try wp_auto', 'wp_apply (wp_map_make1 (K := w64) (V := w64) go.uint64 go.uint64) as %mdm Hdm',
+        'try wp_auto'] + SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow']
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7047,6 +7081,24 @@ PLAIN_PARTS = [
         init_class_hyps={f'{VR_PKG}.examples.vsrwire':
                          f'_root_.Perennial.{VR_PKG}.examples.vsrwire.SetFrameDecoderHyp (GF := GF)'},
         special=vr_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # epaxos (notes/epaxos-plain-plan.md): its own part `Epaxos/` (etc/goose.py's project epaxos):
+    # the fork's packages and the driver `epaxosnet` (every machine's program; its package table,
+    # `PkgTable.lean`). gods, bufio and encoding/json are the main tree's (`main`); net/rpc's and
+    # net/http's initializers are `Net/`'s (external; their `wp_initialize'` and first-run
+    # `wp_init_first` Net's interim axioms). (Until 2026-12-01 the kit `etc/dsv/epaxos.py`, into
+    # `Dsverify/`, with the driver's seventeen commands' tables.)
+    Part(
+        name='epaxos', root='Epaxos',
+        pkgs=[f'{EPAXOS_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+                                            'epaxos', 'master', 'examples.epaxosnet']],
+        programs={f'{EPAXOS_PKG}.examples.epaxosnet':
+                  f'Proof/{EPAXOS_PKG.replace(".", "/")}/examples/epaxosnet/PkgTable.lean'},
+        # the main tree's packages its closure adds to `NET_MAIN` (bufio, encoding/json and net/http's)
+        main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
+        main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
+        special=epaxos_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
 ]

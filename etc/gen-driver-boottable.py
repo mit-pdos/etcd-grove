@@ -13,7 +13,8 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
-`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md). A new example adds an entry.
+`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md) and epaxos's `epaxosnet` (the part `Epaxos/`,
+notes/epaxos-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,6 +65,7 @@ def net_driver(d, libs):
 
 
 VR='github_com.tangledbytes.go_vsr'
+EP='github_com.imdea_software.swiftpaxos_epaxos'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -75,6 +77,15 @@ DRIVERS={
                owned_doc="the path of encoding/json's first run, `vsrnet`, go-vsr's `replica` and"
                " `network`, encoding/json, whose first initializations the boot proves: `BootLinked.lean`",
                g_off_le=True),
+  'epaxos': Driver(root='Epaxos', pkg=f'{EP}.examples.epaxosnet',
+                   dir=f'{EP.replace(".", "/")}/examples/epaxosnet', table='PkgTable.lean',
+                   owned=[f'{EP}.examples.epaxosnet', f'{EP}.master', 'net.rpc', 'net.http'],
+                   name='epaxosnet', title='epaxos',
+                   source="`epaxosnet`'s `PkgTable.lean`: every machine runs `epaxosnet`'s initialization,"
+                   " then its entry point",
+                   owned_doc="those whose first initialization the boot proves, `epaxosnet`, `master`:"
+                   " `BootLinked.lean`; and net/rpc's and net/http's, `RpcFirstInit`",
+                   g_off_le=True, wfx={'net.rpc': 'net/rpc', 'net.http': 'net/http'}),
 }
 
 
