@@ -11,7 +11,7 @@ The response cases of the reply obligations (`RxLaws.lean`'s `aeRepH`, `rvRepH`)
   `im`'s, which `respFreshImg` describes;
 * **the commit reasons** of the commit `c` read (`cidxProv`): `0`; a follower commit (FC1's `cidxFol` names `done …
   γc`): of this flight (`γc` the cell's), covered by the request, or of an earlier one, whose closed entry's record
-  (D3, with FC2's bound `aeLow m ≤ c'`) gives `Tok.cidx c'` (`ant_folRec`); a leader commit (mx's `matchJ_acks`,
+  (D3, with FC2's bound `aeLow m ≤ c'`) gives `Tok.cidx c'` (`ant_repRec`); a leader commit (mx's `matchJ_acks`,
   `ledCommit_get`; rb's `lateCommit_or_covered` with the wire's `aePrev`); a boot's is refuted;
 * **the report** (`antV_reportLF`: `antV_reportL` with the view's flight pin lent, which gives `v.flight` for
   `accOk_replyAppendOk`), then the flight's end (`ant_endRep`, D3's record).
@@ -182,7 +182,7 @@ theorem ant_viewImg (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
 /-- (helper hh, §12.2 F-4, F-10) **A follower commit's record** at a reply's report (the cell at its open entry `γi`):
 the answer named by FC1's `done` (an append's success, record `(m0, true, T0, im0)` on `γc`) is this flight's, or its
 entry is closed, with D3's record: the commit `c'` that reply reported, at least FC2's bound `aeLow m0`, its token. -/
-theorem ant_folRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
+theorem ant_repRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
     (hi : i ∈ ac.ids) (γi γc : SpscNames) (m0 : NetMsg) (T0 : Nat) (im0 : Img) (ha : aeOk (m0, true, T0, im0)) :
     antInv ac ∗ cellH ac.γ i (some γi) ∗ γc ↪[ac.γ.fd i]□ ((m0, true, T0, im0) : NetMsg × Bool × Nat × Img) ⊢
       |={⊤}=> cellH ac.γ i (some γi) ∗
@@ -197,20 +197,20 @@ theorem ant_folRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   icombine Hy HFD gives %hy
   obtain ⟨e, he, -, hp⟩ := hok.fdm γc _ hy
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvp, %hx⟩
   cases hcl : e.cl
   · -- open: the cell's entry
     have hγ : γc = γi := by
       have h0 := (hok.opn γc e he).1 hcl
       cases h0; rfl
-    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm] with -
+    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp] with -
     · unfold srvSlot
       iexists a, Md, kc, F, FD, EE, some γi
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hfb Hrp Hrpm]
+      isplitl [Hf Hfb Hrp Hrpm Hvp]
       · unfold slotX
         iexists f, RP
-        iframe Hf Hfb Hrp Hrpm
+        iframe Hf Hfb Hrp Hrpm Hvp
         ipureintro; exact hx
       ipureintro; exact hok
     imodintro
@@ -229,14 +229,14 @@ theorem ant_folRec (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     simp only at hx2 hlow
     subst hx2
     ihave #Htk := repB_cidx ac.γ i x1 T0 $$ Hb
-    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm] with -
+    imod Hcl $$ Hq [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvp] with -
     · unfold srvSlot
       iexists a, Md, kc, F, FD, EE, some γi
       iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-      isplitl [Hf Hfb Hrp Hrpm]
+      isplitl [Hf Hfb Hrp Hrpm Hvp]
       · unfold slotX
         iexists f, RP
-        iframe Hf Hfb Hrp Hrpm
+        iframe Hf Hfb Hrp Hrpm Hvp
         ipureintro; exact hx
       ipureintro; exact hok
     imodintro
