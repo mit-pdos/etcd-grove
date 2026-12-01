@@ -305,10 +305,11 @@ theorem roleSI_init (γ : AntNames) (γg : GNames) (γr γo : SID → GName) (γ
   imod inv_alloc roleRN E (roleSI γ γg γr (γo i) (γd i) rc i) $$ [H Hq Hcl HR Hsn] with #Hi
   · inext
     unfold antRcInit0
+    icases H with ⟨H1, H2, H3, H4, H5, H6⟩
     iapply roleSI_intro
-    iframe H
+    iframe H1 H2 H3 H4 H5 H6
     iapply pvPart_init
-    iframe
+    iframe Hq Hcl HR Hsn
   imodintro
   iframe Hi
   unfold pvStA; iexact Hpv
