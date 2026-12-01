@@ -659,6 +659,9 @@ structure AntNames where
   /-- (#68 H2b, helper fa) node `i`'s FSM position (`appH`): the index of the last command its tracer reported
   applied, one half in the report state (`antRV`, the view's `applied`), the other in the traced FSM's state. -/
   app : SID → GName
+  /-- (#68 H2b, helper fc) node `i`'s deposit slot (`depSlot`, in the σ link `lkC`): the write windows' quarters of
+  raft's pending-write record deposited with the client (a ghost map of receipts `antWb`, keys fresh). -/
+  dep : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:

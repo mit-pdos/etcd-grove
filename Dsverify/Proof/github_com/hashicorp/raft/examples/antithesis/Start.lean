@@ -136,6 +136,29 @@ theorem antSrvs_alloc (v0 : NodeV) (vs : List SID) (hnd : vs.Nodup) :
       have : i ≠ j := fun h => hj (h ▸ hi)
       simp only [if_neg this]
 
+/-- (helper fc) Each server's deposit slot's map, allocated empty. -/
+theorem antDeps_alloc (vs : List SID) (hnd : vs.Nodup) :
+    ⊢ |==> ∃ N : SID → GName, [∗list] i ∈ vs, ghostMapAuth (GF := GF) (K := Nat) (V := GName) (N i) 1 ∅ := by
+  induction vs with
+  | nil =>
+    iexists (fun _ => 0)
+    imodintro
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+  | cons j rest ih =>
+    rw [List.nodup_cons] at hnd
+    obtain ⟨hj, hrest⟩ := hnd
+    imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%a, Ha⟩
+    imod (ih hrest) with ⟨%N, HN⟩
+    iexists (fun y => if y = j then a else N y)
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Ha]
+    · simp only [if_true]; iexact Ha
+    · iapply bigSepL_congr_mem rest (fun i => ghostMapAuth (GF := GF) (K := Nat) (V := GName) (N i) 1 ∅) _ ?_ $$ HN
+      intro i hi
+      have : i ≠ j := fun h => hj (h ▸ hi)
+      simp only [if_neg this]
+
 /-- **The report protocol's ghost state before raft's protocol exists** (names `γ`, arm slots `γa`, over
 the servers `ids`): the collector's table at `(nodes0, S0)`, the empty token and ticket maps, and each
 server's view at `v0`, slot at `(0, false)`, taken counter at `0`, no registration, arm slot empty. -/
@@ -143,7 +166,8 @@ def antPre (γ : AntNames) (γa : SID → GName) (ids : List SID) (nodes0 : List
     (v0 : NodeV) : IProp GF :=
   iprop(ghostVar γ.coll 1 (nodes0, S0) ∗ ghostMapAuth γ.tok 1 (∅ : GMap Tok Unit) ∗
     ghostMapAuth γ.cp 1 (∅ : GMap CpT Unit) ∗
-    [∗list] i ∈ ids, antSrvG (γ.view i, γ.slot i, γ.tk i, γ.reg i, γa i, γ.app i) v0)
+    ([∗list] i ∈ ids, antSrvG (γ.view i, γ.slot i, γ.tk i, γ.reg i, γa i, γ.app i) v0) ∗
+    [∗list] i ∈ ids, ghostMapAuth (K := Nat) (V := GName) (γ.dep i) 1 ∅)
 
 /-- **The report protocol's names, allocated** (no receipt needed). -/
 theorem antPre_alloc (ids : List SID) (hnd : ids.Nodup) (nodes0 : List (w64 × w64)) (S0 : State)
@@ -152,13 +176,14 @@ theorem antPre_alloc (ids : List SID) (hnd : ids.Nodup) (nodes0 : List (w64 × w
   imod ghost_map_alloc_empty (GF := GF) (K := Tok) (V := Unit) with ⟨%gt, Ht⟩
   imod ghost_map_alloc_empty (GF := GF) (K := CpT) (V := Unit) with ⟨%gp, Hp⟩
   imod antSrvs_alloc (GF := GF) v0 ids hnd with ⟨%N, HN⟩
+  imod antDeps_alloc (GF := GF) ids hnd with ⟨%Nd, HNd⟩
   imodintro
   iexists ⟨gc, fun i => (N i).1, fun i => (N i).2.1, fun i => (N i).2.2.1, fun i => (N i).2.2.2.1, gt, gp,
-    fun i => (N i).2.2.2.2.2⟩
+    fun i => (N i).2.2.2.2.2, Nd⟩
   iexists fun i => (N i).2.2.2.2.1
   unfold antPre
-  iframe Hc Ht Hp
-  iexact HN
+  iframe Hc Ht Hp HN
+  iexact HNd
 
 end names
 
@@ -251,7 +276,7 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   imod alloc_init γg E hnd hne hg1 hgk hcv (fun _ => hall) $$ [Hpre Hr] with ⟨#HI, Hsrvs, Himgs⟩
   · iframe Hpre Hr
   unfold antPre
-  icases Hant with ⟨Hcoll, Htok, Hcp, Hns⟩
+  icases Hant with ⟨Hcoll, Htok, Hcp, Hns, Hdeps⟩
   ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half γ.coll 1 _).1 $$ Hcoll
   -- each server's names: its node part, its arm slot, its tracer's halves
   ihave Hns := BigSepL.bigSepL_mono (l := γg.srvs)
@@ -275,9 +300,21 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   · unfold tokAll
     iintro !> %t %h
     simp at h
-  ihave Hlk : lkC (GF := GF) γ γg γg.srvs γa (init γg.srvs γg.g γg.cv) (durs (fun _ => bootV γg.g)) $$ [Harm Hq2]
+  ihave Hdeps : [∗list] i ∈ γg.srvs, depSlot (GF := GF) γ i $$ [Hdeps]
+  · iapply BigSepL.bigSepL_mono ?_ $$ Hdeps
+    intro k' y _
+    iintro H
+    unfold depSlot
+    iexists ∅, 0
+    iframe H
+    isplitl []
+    · iapply BigSepM.bigSepM_empty.2; iempintro
+    ipureintro
+    intro j g hj
+    simp at hj
+  ihave Hlk : lkC (GF := GF) γ γg γg.srvs γa (init γg.srvs γg.g γg.cv) (durs (fun _ => bootV γg.g)) $$ [Harm Hq2 Hdeps]
   · unfold lkC
-    iframe Harm
+    iframe Harm Hdeps
     iexists img0 γg.cv γg.g
     iframe Hq2
     ipureintro

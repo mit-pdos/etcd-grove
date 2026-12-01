@@ -117,7 +117,7 @@ the report protocol's namespace). -/
 abbrev antHooks (γ : AntNames) (γa : SID → GName) (ch : LawCh GF) : RaftHooks GF :=
   { tracerHooks γ ch.req ch.flight ch.done ch.chan ch.tie with
     elect := ch.elect
-    img := { N := antN, ar := antAr γa, cl := antCl γa, wb := antWb γa, N_disj := by unfold antN; solve_ndisj } }
+    img := { N := antN, ar := antAr γa, cl := antCl γa, wb := antWb γ, N_disj := by unfold antN; solve_ndisj } }
 
 /-- The report protocol's context of the run (`antCtxOf` at the deployment's checker configuration). -/
 abbrev antAC (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF) (h : N.γg.cfgFixed = true) :
@@ -317,7 +317,7 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
 report protocol's invariant) and the tracer's caller laws (`antRcLaws`). Generic in `T`, as `ant_srvArm`. -/
 theorem ant_srvLaws (T : SrvT GF) (γa : SID → GName) (hids : T.γ.srvs = T.ac.ids)
     (hlk : T.ac.lk = lkC T.ac.γ T.ac.γg T.ac.ids γa) (hN : T.hk.img.N = antN) (har : T.hk.img.ar = antAr γa)
-    (hcl : T.hk.img.cl = antCl γa) (hwb : T.hk.img.wb = antWb γa) (k : Nat) (j : w64) (hik : T.ac.ids[k]? = some (sidOf j)) :
+    (hcl : T.hk.img.cl = antCl γa) (hwb : T.hk.img.wb = antWb T.ac.γ) (k : Nat) (j : w64) (hik : T.ac.ids[k]? = some (sidOf j)) :
     antInv T.ac ∗ gprot.Inv T.γ ∗ antRcLaws T j ⊢ srvLaws T j := by
   iintro ⟨#Hai, #HI, #Hrc⟩
   iapply srvLaws_split
