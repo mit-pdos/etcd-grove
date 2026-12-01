@@ -41,6 +41,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerApply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxLaws
 
 @[expose] public section
 
@@ -137,7 +138,9 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * `aeFol`: helper mx's `AeFolH`, narrowed by helper fo (a follower commit index such a request carries, learnt from a
   request of `Tf ≤ T`: the record `Tok.reci Tf c'` its success reply mints, carried to the send; the commit index's
   other cases are proved, `ant_aeWhy`; "Helper mx", "Helper fo");
-* `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
+* `rxRep` (helper he, narrowed from `rx`: the deliveries, their `rpc.recv` reports, the set step and the obligations'
+  error cases are proved, `RxLaws.lean`'s `ant_rxLaws`): the reply reports, `antRepLaws` (the obligations' response
+  cases from what the delivery leaves them: the idle token's half, the view's flight pin, an append's copy ticket);
 * `appFol`: helper fa's `AppFolH` (`applyLaw` is `ant_applyLaw` over it: a follower commit applied is already
   reported or within the request in flight; the leader case and the rest are proved, "Helper fa");
 * `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
@@ -150,8 +153,8 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
   aeFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
-  rx : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    rxLaws (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
+  rxRep : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
+    antRepLaws (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
   appFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AppFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -496,7 +499,19 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact Hrd
     rw [tcOf_rc]
     iframe Haf
-  ihave #Hrx := O.rx $$ Hctx
+  ihave #Hrr := O.rxRep $$ Hctx
+  have HR : RxHyp (antTc K D N h.2.2.2 γr γo γd).ac N.γa γr k (sidOf (W64 ((k + 1 : Nat) : Int)))
+      (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) :=
+    { hL := hL, hE' := gprotN_antN, hlk := rfl, hik := hik, hk := hk64, hsz := hsz, hsc := rfl, hγ := rfl, hi := rfl,
+      hcell := rfl, hfR := rfl
+      hterm := fun j t => by show rc.hk.net.term j t = _; rw [hhk]; rfl
+      hvote := fun c T li lt => by show rc.hk.net.vote c T li lt = _; rw [hhk]; rfl
+      hreq := fun j m => by show rc.hk.net.req j m = _; rw [hhk]; rfl
+      hfl := by show rc.hk.net.flight = _; rw [hhk]; rfl
+      hchan := by show rc.hk.net.chan = _; rw [hhk]; rfl
+      htn := fun j => by show rc.hk.net.tn j = _; rw [hhk]; rfl }
+  ihave #Hrx := ant_rxLaws _ N.γa γr k _ _ HR $$ [Hai HI Hrd Hrr]
+  · iframe Hai HI Hrd Hrr
   ihave #HapF := O.appFol $$ Hctx
   ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz
     (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl
