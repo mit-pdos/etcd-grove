@@ -1898,3 +1898,20 @@ regenerated WAL `Link.lean` included; **no `sorry`**). Full build `20261201-0108
   → `⌜walOpenPos … s.1 ≤ d.unl ∧ walCommitMono …⌝ ∗ (⌜some s = walNewestPair (walValidSnaps …)⌝ ∨ WalFs.walTornI dir i)`.
 - `validSnapshotEntries.specPinned` success: `walSnapsAt ps (walValidSnaps …)` → `(walSnapsAt ps (walValidSnaps …) ∨
   ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L)`.
+
+## 42. W1T-36 (2026-12-01): stage 3 DONE and committed (`d09733d2b5`); next stage 5
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this notes commit on top of `d09733d2b5` (Lean + Spec + Link of
+stages 3-4, one commit; nothing uncommitted).
+
+- §41.2 item 1: `Unsaved.lean:165` splits the pinned case's last conjunct as `⟨#Hstp, -⟩` (the `¬TailTorn ∨ walTornI`
+  disjunct of `walInvBody_pinIdle`'s post is unused there: `Unsaved`'s Type-0 arm already errs). Checks (`-a`).
+- Full build `20261201-013003-3683095` (all roots, 32563 jobs): green. No `sorry` added (`git diff` has no `+…sorry`).
+- `etc/tier-check.py --check`: ok (204 known). `etc/tcb-report.py --check`: matches (355 axioms, 0 sorries, 86 opaques);
+  collections `wal-fsext` (12/0/2), `wal-safe` (18/0/3), `wal-tester` (11/0/2): match. Trust base unchanged.
+- Files changed outside the WAL proofs: the three spec texts of §41.3 and WalTester's `restartRead`/`RestartAu` proofs
+  (stage 4 of §15.6, done in W1T-35's WIP); no top-level statement (WalTester's included), axiom or trusted text.
+
+Next: stage 5 (the crash owes `RestEnc`/`HeadAt`: W1's `W1Bytes`, §17 and §27-§28: a Save record's byte 9 read back 0
+is `frame_set01` with `b9 = 0`; `CrashTo`'s `PendStopW` from the crash's own torn frames, no longer excluded by W1),
+then the coordinator's review and the land stop.
