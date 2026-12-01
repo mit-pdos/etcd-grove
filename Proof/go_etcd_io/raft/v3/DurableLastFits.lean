@@ -2,13 +2,17 @@
 the receipts' bound past the bootstrap log at most `2^61`), a node's durable state's last index is at most
 `2^61 - 1`. Its last index has a record (`durPers_lastRec`: the last entry's, or the base's), whose time
 receipt (`lastRec_receipt`) is below the receipts' bound (`preceipt_lt`). What a restart's read facts take
-(the WAL's I2, `walReadFacts`: etcd's stop, `StopShutdown.lean`). -/
+(the WAL's I2, `walReadFacts`: etcd's stop, `StopShutdown.lean`). (2026-12-01, #66 T3a) And its log's
+last term is at most its term (`raftState_lastTerm`, `durPers_lastTerm`): what a client that raises a
+stored term below the log's last entry's, as raft's restart does (kvraft's `openStorage`), needs to
+know the raise does not fire on a storage holding the term and the vote. -/
 module
 public import Proof.go_etcd_io.raft.v3.InvNodeRule
 import all Proof.go_etcd_io.raft.v3.InvNodeRule
 import all Proof.go_etcd_io.raft.v3.InvNode
 import Proof.go_etcd_io.raft.v3.InvApi
 import Proof.go_etcd_io.raft.v3.Protocol.Refinement
+import Proof.go_etcd_io.raft.v3.Protocol.EnterCutLag
 
 @[expose] public section
 noncomputable section
@@ -47,5 +51,25 @@ theorem raftState_lastFits (γ : Cluster) (N : Namespace) (id : w64) (S : RaftSt
   unfold plogLastIndexZ at Hrcl
   have := uint_nat_eq S.base.index'
   omega
+
+/-- (2026-12-01, #66 T3a) **A node's durable log's last term is at most its term**. -/
+theorem raftState_lastTerm (γ : Cluster) (id : w64) (S : RaftState) :
+    raftState (GF := GF) γ id S ⊢
+      raftState γ id S ∗ ⌜uint.Z (plogLast S.base S.ents).term' ≤ uint.Z S.term⌝ := by
+  iintro Hstate
+  iunfold raftState at Hstate
+  iunfold ApiImpl.raftStateU at Hstate
+  icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
+  iunfold ownDurGhost at Hdur
+  icases Hdur with ⟨%Em, Hshares, #Hpers, Hslot⟩
+  ihave %HlT := durPers_lastTerm _ id S Em $$ Hpers
+  isplitl [Hshares Hslot]
+  · iunfold raftState
+    iunfold ApiImpl.raftStateU
+    iframe Hterm Hbudget
+    iunfold ownDurGhost
+    iexists Em
+    iframe Hshares Hpers Hslot
+  ipureintro; exact HlT
 end EtcdGrove
 end Perennial

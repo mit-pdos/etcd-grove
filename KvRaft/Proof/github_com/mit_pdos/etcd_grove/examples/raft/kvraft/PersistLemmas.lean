@@ -73,7 +73,7 @@ def kdPendIn (γ : KdNames) (id : w64) (n : NodeH) (S : RaftState) :
         (mv : KdMove),
       readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp ∗ nodeRunning n γ.r.cluster kdRaftN q' ∗
       savedPropOwn γb DFrac.discard (kdMoveRes γ id n st st' ms mv) ∗
-      ⌜st.cutState st' wp = S ∧ kdMoveTo st st' mv = S2 ∧ kdMoveOk st st' wp mv⌝)
+      ⌜st.cutState st' wp = S ∧ kdMoveTo st st' mv = S2 ∧ kdMoveOk γ.r.cluster st st' wp mv⌝)
 
 /-- The record a pending batch leaves in the file's invariant (`kdBatchRec`), at the writer's node. -/
 def kdPendRec (γ : KdNames) (id : w64) (x : CrashNames) (n : NodeH) (S : RaftState) :
@@ -93,7 +93,7 @@ def kdPendOut : Option (GName × RaftState × Qp) → IProp GF
 
 /-- The encoding of a file `openStorage` accepts, which holds `S`, holds `S`. -/
 theorem fileHolds_some (γ : KdNames) (S : RaftState) (M : StorFile) (hM : KdFileOk M)
-    (hS : StorageHoldsTV S (kdContents (some M))) :
+    (hS : StorageHolds S (kdContents (some M))) :
     kdSnapCert (GF := GF) γ M.snap ⊢ fileHolds γ S (some (encStor M)) := by
   iintro #Hcert
   iunfold fileHolds
@@ -111,7 +111,7 @@ its node existentially (`kdFileState`); the writer recognizes it by the saved pr
 at the rename (`γr`), which costs the sync a second later credit. -/
 theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : Qp) (S : RaftState)
     (o : Option StorFile) (M : StorFile) (pb : Option (GName × RaftState × Qp)) (Ψ0 : IProp GF)
-    (hM : KdFileOk M) (hS : StorageHoldsTV (pbTarget S pb) (kdContents (some M))) :
+    (hM : KdFileOk M) (hS : StorageHolds (pbTarget S pb) (kdContents (some M))) :
     ⊢ kdFileInvK γ id ph.fl -∗ nodeArm n γ.r.cluster ph.fl.x -∗ kdWriter ph.fl S o -∗ £ 1 -∗ £ 1 -∗
       kdRunKeep γ n q pb -∗ kdSnapCert γ M.snap -∗ kdPendIn γ id n S pb -∗
       (kdWriter ph.fl (pbTarget S pb) (some M) -∗ nodeRunning n γ.r.cluster kdRaftN (pbQ q pb) -∗
@@ -307,8 +307,16 @@ theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : 
         iframe Hdrv Hmsgs
       | cut wp' =>
         obtain ⟨Hc, Hle⟩ := Hmv
-        imod readyEnterAt_cut n γ.r.cluster kdRaftN id st st' ms wp wp' _ q' (kdRaftN_sub_durAu id)
-          Hc Hle $$ Henter Hnc [$HrS $Hrun'] with ⟨Hnc, Hent', HrS, Hrun'⟩
+        ihave Hcut : iprop(|={DurFs.durAuMask \ ↑(kdRepN .@ uint.nat id)}=> notCrashed ∗
+            readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp' ∗
+            raftState γ.r.cluster id (st.cutState st' wp') ∗ nodeRunning n γ.r.cluster kdRaftN q')
+          $$ [Henter Hnc HrS Hrun']
+        · rcases Hc with Hc | ⟨Hbl, Hc⟩
+          · iapply readyEnterAt_cut n γ.r.cluster kdRaftN id st st' ms wp wp' _ q' (kdRaftN_sub_durAu id)
+              Hc Hle $$ Henter Hnc [$HrS $Hrun']
+          · iapply readyEnterAt_cutLag n γ.r.cluster kdRaftN id st st' ms wp wp' _ q'
+              (kdRaftN_sub_durAu id) Hbl Hc Hle $$ Henter Hnc [$HrS $Hrun']
+        imod Hcut with ⟨Hnc, Hent', HrS, Hrun'⟩
         imodintro
         simp only [kdMoveTo] at Hst2
         rw [← Hst2]
@@ -352,7 +360,8 @@ def kdWstR (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverState) (ms 
 (`KdStepOk`): what `kd_writeAU` takes, and how `run` gets its state at `w'` back from what the write
 leaves (the move's results, by the saved proposition's agreement, with a later credit). -/
 theorem kd_pend_prep (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverState) (ms : List QMsg)
-    (w w' : KdWst) (mv : Option KdMove) (q : Qp) (E : CoPset) (Hstep : KdStepOk st st' w mv w') :
+    (w w' : KdWst) (mv : Option KdMove) (q : Qp) (E : CoPset) (Hbl : γ.r.cluster.bootLen = 0)
+    (Hstep : KdStepOk st st' w mv w') :
     ⊢ kdWstR (GF := GF) γ id n st st' ms w -∗ nodeRunning n γ.r.cluster kdRaftN q ==∗
       ∃ pb : Option (GName × RaftState × Qp), kdRunKeep γ n q pb ∗
         ⌜pbQ q pb = q ∧ pbTarget (w.S st st') pb = w'.S st st'⌝ ∗ kdPendIn γ id n (w.S st st') pb ∗
@@ -381,10 +390,12 @@ theorem kd_pend_prep (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverS
         cases mv with
         | live => cases Hstep; rfl
         | cut wp' => obtain ⟨-, -, rfl⟩ := Hstep; rfl
-      have Hok : kdMoveOk st st' wp mv := by
+      have Hok : kdMoveOk γ.r.cluster st st' wp mv := by
         cases mv with
         | live => trivial
-        | cut wp' => obtain ⟨h1, h2, -⟩ := Hstep; exact ⟨h1, h2⟩
+        | cut wp' =>
+          obtain ⟨h1, h2, -⟩ := Hstep
+          exact ⟨h1.elim Or.inl (fun h => Or.inr ⟨Hbl, h⟩), h2⟩
       imodintro
       iexists some (γb, w'.S st st', q)
       isplitr
@@ -417,8 +428,8 @@ to `w'` by a move the plan allows (`KdStepOk`; `I` holds the state at `w'`), wit
 theorem wp_kd_write (wp_Write : github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.spec (GF := GF) (hG := hG))
     (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (st st' : NodeDriverState) (ms : List QMsg)
     (w w' : KdWst) (mv : Option KdMove) (q qc : Qp) (I : StorFile) (o : Option StorFile)
-    (Hstep : KdStepOk st st' w mv w') (hI : KdFileOk I)
-    (hS : StorageHoldsTV (w'.S st st') (kdContents (some I)))
+    (Hbl : γ.r.cluster.bootLen = 0) (Hstep : KdStepOk st st' w mv w') (hI : KdFileOk I)
+    (hS : StorageHolds (w'.S st st') (kdContents (some I)))
     (Hdf : ph.fl.df.Ok) (Hdl : (encStor I).length < 2 ^ 63) :
     ⊢ ∀ Φ : val → IProp GF,
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable -∗
@@ -433,7 +444,7 @@ theorem wp_kd_write (wp_Write : github_com.mit_pdos.etcd_grove.examples.lib.dura
       WP (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.durable.Write)) (Val #ph.fl.df.name))
         (Val #(encStor I))) {{ Φ }} := by
   iintro %Φ #Hdur #Hos #HosS #Hdi Hdh Hcpm #HfInv #Harm Hwr Hlc1 Hlc2 Hlc3 Hrun #Hcert Hw HΦ
-  imod kd_pend_prep γ id n st st' ms w w' mv q ⊤ Hstep $$ Hw Hrun
+  imod kd_pend_prep γ id n st st' ms w w' mv q ⊤ Hbl Hstep $$ Hw Hrun
     with ⟨%pb, Hkeep, %Hpb, Hpend, Hpost⟩
   obtain ⟨HpbQ, HpbT⟩ := Hpb
   iapply wp_fupd

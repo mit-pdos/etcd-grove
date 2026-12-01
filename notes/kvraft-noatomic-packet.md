@@ -1331,3 +1331,33 @@ above it). **The lag law does not cover G3's own interleaving**: there the lag s
 last term), the only witness is `t_u > t_s`, and `hist` of an acknowledgement `(t_s, i > o)` needs two diverging logs of
 leaders in `[t_s, t_s + 1)`: false in that state, though raft is safe there (`t_u`'s election shows the entries were
 never committed; etcd's WAL can reach the state). Options (a)–(d) posted on #66 (7303515491).
+
+### T3a kvraft proof (2026-12-01, helper k): every `Ready` split, the lag points, G2 at the restart
+
+Branch `kvraft-noatomic-t3-k/2026-12-01`. `kvraft_robust`/`kvraft_udp_robust` and their `TopLevelDefs` unchanged; no axiom,
+`sorry` or trusted code.
+
+**G2 was wider than the table said.** A crash at a lag point leaves a file whose hard state is below the durable state
+(`cutLag`: the term raised, no vote). `RestartNode` takes that (`StorageHolds`' lag disjunct), but `openStorage` kept
+the file's hard state in the image and `run`'s `hs`, while raft's `prevHardSt` is the raised one, so no `Ready` writes
+the raised term: the idle `dmu` invariant (`StorageHoldsTV` of the image, `KdImgC`'s same term) failed after such a
+restart, for an unbounded time. Fix (Go, lead's `f2fad2dfbe`): `openStorage` raises a stored term below the log's last
+entry's, no vote, as `newRaft`'s step 1 does (`imgRaise`). The image and the `MemoryStorage` then hold the hard state
+raft restarts at; only the file record (`fileHolds`) takes `StorageHolds`.
+
+**Raft addition (main tree, `Proof/go_etcd_io/raft/v3/DurableLastFits.lean`; copies by `etc/copy-part.py`):**
+`raftState_lastTerm : raftState γ id S ⊢ raftState γ id S ∗ ⌜uint.Z (plogLast S.base S.ents).term' ≤ uint.Z S.term⌝`
+(from `durPers_lastTerm`). `kv_restartAu` uses it at the durable state in the file invariant: a file holding `S` in the
+term-and-vote disjunct is not raised (`holds_raise`).
+
+**kvraft (internal).**
+- `SplitDefs`: `write3B M so ch es = ch && (snapSplitB M so || (so.isNone && entsSplit))`; `ReadyImgs` has no `split`.
+- `SplitPlan`: `KdStepOk`'s cut takes `CutOkAt ∨ CutOkLag`; `PlanFrom` holds `StorageHolds`; `cut_holds` (a cut image is
+  a `CutOkAt` point holding `cutAt`, or a `CutOkLag` point holding `cutLag` by `holds_lagOf`, the lag disjunct); write 3
+  of a V/T `Ready` is a lag cut at `k = len` (`plan_tail_cut`), write 4 its enter; `cutState_none`/`_some` take the
+  "keeps term and vote" premise; `cutOk_ents`/`cutOk_snap` give `CutOkLe`.
+- `kdMoveOk γc`: a cut is `CutOkAt ∨ (γc.bootLen = 0 ∧ CutOkLag)`; `isReplica` carries `bootLen = 0` (`newReplica`'s
+  premise, `start`'s `kvStartGlobals`); `kd_writeAU`/`BootLemmas` apply `readyEnterAt_cutLag`/`_crashCutLag`.
+- `fileHolds`, `holds_commit_only`, `kd_enter_now`: `StorageHolds`; the idle phase keeps `StorageHoldsTV`.
+- Specs: `Storage.saveReady` (no `split`), `openStorage` (the raised image), `newReplica` (`M = imgRaise f`,
+  `bootLen = 0`); `splitAllowed` deleted. Links regenerated.

@@ -1,7 +1,8 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/Storage__saveReady.lean`. Lean-first (no
 Rocq counterpart): the image copied (`before`, `ownImage_to_pt`), the `Ready` applied through the
-`Storage` calls' specs, then `splitImages` on the copy and the image after, and the image after encoded.
+`Storage` calls' specs, then `splitImages` (of every `Ready`, 2026-12-01) on the copy and the image
+after, and the image after encoded.
 -/
 module
 
@@ -37,7 +38,7 @@ theorem Storage.saveReady.wp_proof
     (wp_encode : Storage.encode.spec (GF := GF) (hG := hG))
     (wp_splitImages : splitImages.spec (GF := GF) (hG := hG)) :
     Storage.saveReady.spec (GF := GF) (hG := hG) := by
-  intro s ms γs ip M hm snap sp dq sv ch hsp h sl k es write split sts eood R0 R1 R2
+  intro s ms γs ip M hm snap sp dq sv ch hsp h sl k es write sts eood R0 R1 R2
     Hns Hidx Hk Hks Hb Hbs Hms Hma
   wp_start as ⟨#Hrec, #Himg, HM, Hmeta, #Hh, #Hes, #Hstats, #Heood, HR0⟩
   icases ownImage_to_pt ip M $$ HM with ⟨%v, Hip, #Hv⟩
@@ -111,51 +112,27 @@ theorem Storage.saveReady.wp_proof
     · ipureintro; simp [ReadyImgs]
     iapply Hfin $$ Hsv HR2
   try wp_auto
-  -- the split images
-  ihave Hnil : (slice.nil ↦* ([] : List GoSlice) : IProp GF) $$ []
-  · iapply ownSlice_nil
-  ihave Hnilc := ownSliceCap_nil (GF := GF) (V := GoSlice)
-  wp_join iprop(∃ (bl : List GoSlice) (isl : GoSlice) (cs : List Nat),
-      imgs_ptr ↦ isl ∗ isl ↦* bl ∗ ownSliceCap GoSlice isl (DFrac.own 1) ∗
-      ([∗list] b;I ∈ bl;(if split then splitPre M (if snap then some sv else none) ch A k es cs else []),
-        b ↦* encStor I) ∗ ⌜ChunkCuts es.length cs⌝ ∗
-      ownImage ip A ∗ (if snap then ownSnapM sp dq sv else emp) ∗ s_ptr ↦ s)
-    with [imgs Hnil Hnilc HM Hsv s Hbf snap sn ents changed st]
-  · -- not split
-    iexists [], slice.nil, []
-    iframe imgs Hnil Hnilc HM Hsv s
-    isplitr
-    · iapply BigSepL2.bigSepL2_nil.2; iempintro
-    ipureintro; exact ⟨List.Pairwise.nil, fun _ h => absurd h List.not_mem_nil⟩
-  · -- split
-    try wp_auto
-    wp_join iprop(rs_ptr ↦ (if snap then sp else null) ∗ sn_ptr ↦ sp) with [rs sn]
-    iintro ⟨rs, sn⟩
-    wp_auto
-    ihave ⟨Hso, Hsvb⟩ : iprop(snapOpt (if snap then sp else null) dq (if snap then some sv else none) ∗
-        (snapOpt (if snap then sp else null) dq (if snap then some sv else none) -∗
-          (if snap then ownSnapM sp dq sv else emp))) $$ [Hsv]
-    · cases snap
-      · simp only [Bool.false_eq_true, ↓reduceIte, snapOpt]; isplitr
-        · ipureintro; trivial
-        iintro -; iempintro
-      · simp only [↓reduceIte, snapOpt]; iframe; iintro H; iexact H
-    wp_apply wp_splitImages before_ptr ip M A _ dq (if snap then some sv else none) sl k es ch sts eood
-        (fun sv' h => by cases snap <;> simp at h; subst h; exact Hns rfl)
-        Hidx
-        (fun h => by cases snap <;> simp at h; simpa [snapImg] using Hk)
-        (fun sv' h hne => by cases snap <;> simp at h; subst h; exact Hks rfl hne)
-        Hb (fun sv' h => by cases snap <;> simp at h; subst h; exact Hbs rfl)
-      $$ [$Hpkg $Hbf $HM $Hso $Hes $Hstats $Heood] as %isl ⟨%bl, %cs, Hil, Hilc, Hbig, %Hcs, -, HM, Hso, -⟩
-    ihave Hsv := Hsvb $$ Hso
-    try wp_auto
-    wp_join_done
-    iexists bl, isl, cs
-    try simp only [↓reduceIte]
-    iframe
-    try (ipureintro; exact Hcs)
-  iintro ⟨%bl, %isl, %cs, imgs, Hil, Hilc, Hbig, %Hcs, HM, Hsv, s⟩
+  -- the split images (2026-12-01, #66 T3a: of every `Ready`)
+  wp_join iprop(rs_ptr ↦ (if snap then sp else null) ∗ sn_ptr ↦ sp) with [rs sn]
+  iintro ⟨rs, sn⟩
   wp_auto
+  ihave ⟨Hso, Hsvb⟩ : iprop(snapOpt (if snap then sp else null) dq (if snap then some sv else none) ∗
+      (snapOpt (if snap then sp else null) dq (if snap then some sv else none) -∗
+        (if snap then ownSnapM sp dq sv else emp))) $$ [Hsv]
+  · cases snap
+    · simp only [Bool.false_eq_true, ↓reduceIte, snapOpt]; isplitr
+      · ipureintro; trivial
+      iintro -; iempintro
+    · simp only [↓reduceIte, snapOpt]; iframe; iintro H; iexact H
+  wp_apply wp_splitImages before_ptr ip M A _ dq (if snap then some sv else none) sl k es ch sts eood
+      (fun sv' h => by cases snap <;> simp at h; subst h; exact Hns rfl)
+      Hidx
+      (fun h => by cases snap <;> simp at h; simpa [snapImg] using Hk)
+      (fun sv' h hne => by cases snap <;> simp at h; subst h; exact Hks rfl hne)
+      Hb (fun sv' h => by cases snap <;> simp at h; subst h; exact Hbs rfl)
+    $$ [$Hpkg $Hbf $HM $Hso $Hes $Hstats $Heood] as %isl ⟨%bl, %cs, Hil, Hilc, Hbig, %Hcs, -, HM, Hso, -⟩
+  ihave Hsv := Hsvb $$ Hso
+  try wp_auto
   wp_apply wp_encode s ip A $$ [$Hpkg $Himg $HM] as %b ⟨Hb, -, HM⟩
   try wp_auto
   wp_apply wp_slice_literal (V := GoSlice) [b]
@@ -166,7 +143,7 @@ theorem Storage.saveReady.wp_proof
   wp_apply wp_slice_append isl bl _ [b] (DFrac.own 1) $$ [$Hil $Hilc $Hl] as %isl' ⟨Hil, -, -⟩
   try wp_auto
   iapply HΦ
-  iexists bl ++ [b], (if split then splitPre M (if snap then some sv else none) ch A k es cs else []) ++ [A]
+  iexists bl ++ [b], splitPre M (if snap then some sv else none) ch A k es cs ++ [A]
   iframe Hil HM Hmeta Hes
   isplitl [Hbig Hb]
   · iapply BigSepL2.bigSepL2_snoc.2

@@ -14,12 +14,13 @@ batch is written, its messages sent after its writes, except at role leader (`re
 then applied and advanced. Nothing is promised of its end: the loop's results are the store
 invariant's.
 
-The write (2026-11-29, #66): a `Ready` that keeps the term and the vote (`splitAllowed`) is written as
-several images, in etcd's order (`split.go`): its snapshot alone, chunks of its entries, all its
-entries, each with the hard state before it, then the image after it; each write either moves the
-batch's durable state to a cut (`readyEnterAt_cut`) or enters it (`readyEnterAt_live`), or moves
-nothing once it is entered (`SplitPlan.lean`). Any other `Ready` is the one image. (#64, until
-2026-11-29: entries then hard state, `persistEntries` then `persist`.) The spec does not change.
+The write (2026-11-29, #66): a `Ready` is written as several images, in etcd's order (`split.go`): its
+snapshot alone, chunks of its entries, all its entries, each with the hard state before it, then the
+image after it; each write either moves the batch's durable state to a cut (`readyEnterAt_cut`; of a
+`Ready` that changes the term or the vote, a lag cut, `readyEnterAt_cutLag`) or enters it
+(`readyEnterAt_live`), or moves nothing once it is entered (`SplitPlan.lean`). (#64, until 2026-11-29:
+entries then hard state, `persistEntries` then `persist`; until 2026-12-01, #66 T3a, a `Ready` that
+changes the term or the vote was the one image, `splitAllowed`.) The spec does not change.
 -/
 module
 

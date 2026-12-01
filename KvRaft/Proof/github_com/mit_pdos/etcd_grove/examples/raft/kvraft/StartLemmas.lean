@@ -8,6 +8,8 @@ update the generation's `notCrashed` (ledger 2026-11-22, raft's `RestartNode`), 
 module
 
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.BootLemmas
+public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.SplitPlan
+public import KvRaft.Proof.go_etcd_io.raft.v3.DurableLastFits
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.KdStorageApi
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.QLogger
 public import KvRaft.Proof.go_etcd_io.raft.v3.InvLogger
@@ -42,16 +44,22 @@ attribute [local instance] kdStorageModel
 
 /-- **The update `RestartNode` takes** (kvdurable's `kd_restartAu`): over the durable state in the
 generation's file invariant, opened inside the update with the crash token `RestartNode` lends it
-(refuting the invariant's crashed side); the writer's half pins the state at `S`, which the storage `σ`
-holds. It gives the writer's half back, with the fact that the state is `S`. -/
-theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (σ : StorContents) (S : RaftState)
-    (o : Option StorFile) (Hσ : StorageHoldsTV S σ) :
+(refuting the invariant's crashed side); the writer's half pins the state at `S`, which the file `f`
+holds. (2026-12-01, #66 T3a) The storage raft restarts from is `f` raised (`imgRaise`, `openStorage`'s),
+which holds `S` with its term and vote (`holds_raise`, from raft's `raftState_lastTerm` at the
+invariant's durable state). It gives the writer's half back, with the fact that the state is `S`,
+which the raised file holds (`StorageHoldsTV`). -/
+theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (f F : StorFile) (S : RaftState)
+    (o : Option StorFile) (Hσ : StorageHolds S (kdContents (some f))) (HF : imgRaise f = F) :
     kdFileInvK (GF := GF) γ id fl ∗ kdWriter fl S o ⊢
       (notCrashed -∗
-        AU <{ ∃∃ (S' : RaftState), ▷ raftState γ.r.cluster id S' ∗ ⌜StorageHolds S' σ⌝ }>
+        AU <{ ∃∃ (S' : RaftState), ▷ raftState γ.r.cluster id S' ∗
+              ⌜StorageHolds S' (kdContents (some F))⌝ }>
            @ ⊤ \ ↑kdRaftN, ∅
            <{ raftState γ.r.cluster id S',
-              COMM notCrashed ∗ (fun S' => iprop(kdWriter fl S o ∗ ⌜S' = S⌝)) S' }>) := by
+              COMM notCrashed ∗ (fun S' => iprop(kdWriter fl S o ∗
+                ⌜S' = S ∧ StorageHoldsTV S (kdContents (some F))⌝)) S' }>) := by
+  subst HF
   have : Inhabited RaftState := ⟨RaftState.init⟩
   iintro ⟨#Hinv, Hwr⟩ Hnc
   iauintro
@@ -71,6 +79,11 @@ theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (σ : StorCont
   obtain ⟨rfl, rfl, rfl⟩ := Hag
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   icases Hb with ⟨HrS, Hfs⟩
+  ihave HrS2 : ▷ (raftState γ.r.cluster id S ∗
+      ⌜uint.Z (plogLast S.base S.ents).term' ≤ uint.Z S.term⌝) $$ [HrS]
+  · inext; iapply raftState_lastTerm $$ HrS
+  icases later_sep.1 $$ HrS2 with ⟨HrS, >%HlT⟩
+  have HTV := holds_raise S f Hσ HlT
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑kdRaftN) \ ↑(kdRepN .@ uint.nat id) from
     Std.LawfulSet.empty_subset)
   iintro Hclose2
@@ -78,7 +91,7 @@ theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (σ : StorCont
   iexists S
   iframe HrS
   isplitr
-  · ipureintro; exact Hσ.holds
+  · ipureintro; exact HTV.holds
   isplit
   · iintro ⟨HrS, -⟩
     imod Hclose2 with -
@@ -106,7 +119,7 @@ theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (σ : StorCont
     iframe Hnc
     unfold kdWriter
     iframe Hwr
-    ipureintro; rfl
+    ipureintro; exact ⟨rfl, HTV⟩
 
 end start
 
@@ -144,6 +157,17 @@ theorem kdFreshSnap_index (f : StorFile) :
 /-- No file restores the empty image's contents. -/
 theorem kdContents_none : kdContents none = kdContents (some imgEmpty) := by
   simp [kdContents, kdEmpty, imgEmpty, memSnapEmpty]
+
+/-- (2026-12-01, #66 T3a) `openStorage`'s raise keeps its checks (they read no term or vote). -/
+theorem kdFileOk_raise (f : StorFile) (h : KdFileOk f) : KdFileOk (imgRaise f) := by
+  unfold imgRaise; split
+  · exact h
+  · exact h
+
+/-- The empty image is not raised. -/
+theorem imgRaise_empty : imgRaise imgEmpty = imgEmpty := by
+  unfold imgRaise
+  rw [if_neg (by simp [imgLastTerm, imgEmpty])]
 
 /-- The empty image passes `openStorage`'s checks. -/
 theorem kdFileOk_imgEmpty : KdFileOk imgEmpty := by

@@ -265,7 +265,7 @@ theorem start.wp_proof
   · unfold kdStorBoot; iframe Hsb0 HbootO
   wp_bind (If _ _ _)
   iapply (wp_wand_r (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ boot_ptr ↦ bp ∗
-    startStor st_ptr bp (raft_kvreconf.bootCS vs) (kdImgOf o'))))
+    startStor st_ptr bp (raft_kvreconf.bootCS vs) (imgRaise (kdImgOf o')))))
   isplitl [boot st data HmsF0 Himage0 Hend0 Hsn0 Hmeta0 Hfresh0]
   · cases o' with
     | none =>
@@ -278,7 +278,7 @@ theorem start.wp_proof
       iframe boot
       unfold startStor
       iexists s0, ms0, ip0, γs0, zero_val EntryM
-      have hF : kdImgOf none = imgEmpty := rfl
+      have hF : imgRaise (kdImgOf none) = imgEmpty := imgRaise_empty
       have hS : kdFreshSnap imgEmpty = memSnapEmpty := by
         simp [kdFreshSnap, imgEmpty, memSnapEmpty]
       rw [hF, hS]
@@ -310,23 +310,25 @@ theorem start.wp_proof
       iframe boot
       unfold startStor kdImgOf kdFreshSnap
       iexists s, ms, ip, γs, e0
-      simp only [Option.getD_some]
+      simp only [Option.getD_some, imgRaise_prev, imgRaise_snap, imgRaise_prevTerm, imgRaise_ents]
       iframe st Hrec Hsb Hl Hfresh Hmeta Himg Himage Hd0 Hfro Hents Hend Hcmp Hslb
       ipureintro; exact He0
   iintro %v ⟨%Hv, boot, Hstor⟩
   subst Hv
-  -- the contents `F`
-  have HFok : KdFileOk (kdImgOf o') := by
+  -- the contents `F`: the file's, raised (2026-12-01, #66 T3a: `openStorage`'s `imgRaise`)
+  have HFok : KdFileOk (imgRaise (kdImgOf o')) := by
+    apply kdFileOk_raise
     cases o' with
     | none => exact kdFileOk_imgEmpty
     | some f => exact Hoko f rfl
-  have HFSH : StorageHoldsTV S (kdContents (some (kdImgOf o'))) := by
+  have HSH0 : StorageHolds S (kdContents (some (kdImgOf o'))) := by
     cases o' with
-    | none => show StorageHoldsTV S (kdContents (some imgEmpty)); rw [← kdContents_none]; exact HSHo
+    | none => show StorageHolds S (kdContents (some imgEmpty)); rw [← kdContents_none]; exact HSHo
     | some f => exact HSHo
-  have HFof : ∀ f, o' = some f → f = kdImgOf o' := by intro f h; subst h; rfl
-  ihave #Hcert : kdSnapCert γ (kdImgOf o').snap $$ []
-  · cases o' with
+  have HFof : ∀ f, o' = some f → imgRaise (kdImgOf o') = imgRaise f := by intro f h; subst h; rfl
+  ihave #Hcert : kdSnapCert γ (imgRaise (kdImgOf o')).snap $$ []
+  · rw [imgRaise_snap]
+    cases o' with
     | none =>
       unfold kdImgOf kdSnapCert
       ileft; ipureintro; rfl
@@ -334,7 +336,7 @@ theorem start.wp_proof
       unfold kdImgOf
       simp only [Option.getD_some]
       iapply HcF $$ %f %rfl
-  generalize HF : kdImgOf o' = F at HFok HFSH HFof ⊢
+  generalize HF : imgRaise (kdImgOf o') = F at HFok HFof ⊢
   iunfold startStor at Hstor
   icases Hstor with ⟨%s, %ms, %ip, %γs, %e0, st, #Hrec, #Hsb, #Hl, Hfresh, Hmeta, #Himg, Himage,
     %He0, #Hd0, #Hfro, Hents, Hend, #Hcmp, #Hslb⟩
@@ -549,7 +551,7 @@ theorem start.wp_proof
     (by word) Hsc
     $$ Hpkg Hrec Hsb Hl Hfresh Hmeta Hd0 Hfro Hents Hend Hcmp Hval []
   · iintro %K Hm Hi; iframe Hm Hi
-  ihave Hau := kv_restartAu (GF := GF) γ cfg.ID' fl (kdContents (some F)) S o' HFSH $$ [$HfInv Hwr]
+  ihave Hau := kv_restartAu (GF := GF) γ cfg.ID' fl (kdImgOf o') F S o' HSH0 HF $$ [$HfInv Hwr]
   · unfold kdWriter; iexact Hwr
   ihave #Hlogger := qLogger_isLogger wp_Debugf wp_Errorf wp_Infof wp_Warningf
   have Hiface : kdStorIface s =
@@ -562,7 +564,7 @@ theorem start.wp_proof
   wp_apply (wp_RestartNode γ.r.cluster kdRaftN cp cv qLogger
       ⟨go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage.ty, #s⟩
       (kdContents (some F)) (kdInitCS (raft_kvreconf.bootCS vs) F) (uint.nat F.snap.Metadata'.Index') m
-      (fun S' => iprop(kdWriter fl S o' ∗ ⌜S' = S⌝))
+      (fun S' => iprop(kdWriter fl S o' ∗ ⌜S' = S ∧ StorageHoldsTV S (kdContents (some F))⌝))
       (fun K => iprop(memStorMeta ms γs F.hs ∗ memStorInvP ms γs (kdJ γ.r.cluster K)))
       (snapshotValid γ.r.cluster) (fun _ => by iintro H; iexact H)
       HcV HcLg HcSt HcM HcDP HcRO HcDC HcSz HcAS (fun h => absurd Hmd h)
@@ -584,6 +586,7 @@ theorem start.wp_proof
     isplitl [Hau]
     · iexact Hau
     rw [← Haplen]; iexact Hcap
+  obtain ⟨HS', HFSH⟩ := HS'
   subst Hnd HS'
   try wp_auto
   ihave #HisNode' : isNode n γ.r.cluster kdRaftN cfg.ID' $$ []
@@ -624,12 +627,13 @@ theorem start.wp_proof
   have Hl0' : uint.nat F.prev ≤ l.length := by rw [Hl0]; omega
   have Htk := tick_pos rt Hrt'
   rw [Hdfn]
-  -- (2026-11-30) raft restarts at the file's hard state, its term and vote `S`'s (`StorageHoldsTV`)
+  -- (2026-11-30) raft restarts at the storage's hard state, its term and vote `S`'s (`StorageHoldsTV`;
+  -- 2026-12-01, #66 T3a: the file's raised, `imgRaise`)
   rw [StorageHoldsTV.rhsAt HFSH]
   wp_apply (wp_newReplica γ vs cfg.Dir' cfg.ID' n s sp ms γs K mK mA csp Kv A ap l m
       ccs ip F.hs (kdContents (some F)).rhs S' o' F rf _ _ fl qc Htk rfl HFok HFSH (kdImgC_rhs F) Hap61
       Hrafted HFof (by omega) Hl0' (by omega)
-      Hid1 Hidm Hmsz Haplen HKfit HAfit HdfOk Hdfn)
+      Hid1 Hidm Hmsz Haplen HKfit HAfit HdfOk Hdfn Hbl0)
     $$ [$Hpkg $Hcci $Hcl $Hstats' $Hos $HosS $Hdi $HfInv $Hdh $Hcpm $Harm $HisNode' $Hdrv $Hncfg $Hrun
       $Hrec $HmsInv $Hmeta $Himg $Himage $Hcert $Hwr $Hcmp $Hfz $Hfzt $Hslb $HK $HA $Hcso $Hap $Hcap
       $Hsend]

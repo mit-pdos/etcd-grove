@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: new node-API law `raftState_lastTerm` (#66 tier 2, T3a)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/DurableLastFits.lean` (importable module of `etc/api/raft.txt`): `raftState γ id S ⊢
+  raftState γ id S ∗ ⌜uint.Z (plogLast S.base S.ents).term' ≤ uint.Z S.term⌝`.
+- **Defect.** Nothing exported said a durable state's log's last term is at most its term, so kvraft's restart could not
+  show that `openStorage`'s raise (a stored term below the log's last entry's) leaves a file holding `S` in the
+  term-and-vote form unchanged.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T3a kvraft proof"; proved from `durPers_lastTerm` (raft-internal).
+- **Change.** Additive: a new law, no premise.
+- **Decision.** Helper k, 2026-12-01; reviewed by zeldovich-proving-3 (t3).
+
 ## 2026-12-01: `CutOkLag` cuts at `k ≤ len` (`CutOkLe`) (#66 tier 2, T3a)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`), `Protocol/RaftState.lean` (new
