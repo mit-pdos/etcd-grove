@@ -209,3 +209,9 @@ waiver of #50's rule.
    that assumes the member's crash boot (C), or should it wait for `etcd_safe` and carry no such axiom (A)?
 3. **The no-crash theorem.** Once `k8s_safe` (with crashes) holds, should `k8s_safe_nocrash` become a corollary and
    leave Figure 4 (`verify.tex:122` then reports the crash theorem), or stay its own row?
+
+## Decisions (the user, 2026-12-01)
+
+1. **A:** only the etcd members crash; the Kubernetes API server, compactor and orchestrator machines stay stable.
+2. **No interim axiom (not C):** build the k8s skeleton over `EtcdBootC` now; the theorem closes when `etcd_safe`'s crash boot lands.
+3. **`k8s_safe_nocrash` becomes a corollary** of the crash theorem (via `Robust c s → Robust [] (c ++ s)`); Figure 4 keeps only the crash row.
