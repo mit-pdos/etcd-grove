@@ -5,7 +5,8 @@
 **The append's crash condition, its decoding core.** After this generation appended to the WAL's last
 segment, a crash may keep, of each byte of the tail, any of its candidates. What the reader of the
 crashed tail then reads is a prefix of the tail's intended records, at least those below the synced
-offset, ending at a record the reader rejects (`tail_decode`). The facts it rests on:
+offset, ending where the reader stops (`tail_decodeB`): at a frame it rejects, or at a torn head it
+reads as a record of `Type` 0 (`TornHead`). The facts it rests on:
 
 * **the candidates** (`TailCands`, of the intended stream `X`, the bytes under it `Y`, the synced
   offset `so`, the end of the frames found at the generation's start `z0`): below `so`, the one
@@ -14,11 +15,12 @@ offset, ending at a record the reader rejects (`tail_decode`). The facts it rest
   frames found) and zero from `z0` on (F-Z, the preallocation: plan §2.4 item 2);
 * **the boundary**: `max so z0` ends a record of the intended records (a sync is issued after a
   flush, at the end of the records encoded; `z0` is where the frames found end);
-* **W1** (`AsOf`, `W1G`'s form, `Abs.lean`): every frame the reader accepts has its core as of the
-  last sync (each byte its candidate stamped 0) or as of one change `n > 0` by which each of its
+* **W1** (`AsOf`, `W1G`'s form, `Abs.lean`): every frame the reader accepts has its core but bytes 8-9
+  (the record's `Type` field) as of the last sync (each byte its candidate stamped 0) or as of one change `n > 0` by which each of its
   bytes was announced.
 
-Then a frame the reader accepts at a record boundary is the intended frame there: as of one change,
+Then a frame the reader accepts at a record boundary is the intended frame there, up to its bytes 8-9
+(`tail_frame_matchB`: else a torn head, read as `Type` 0, or rejected): as of one change,
 its core is the intended bytes (every candidate stamped after the sync is the intended byte); as of
 the sync, its core is the intended bytes below `max so z0` and zeros above it, whose length word,
 zero, the reader rejects. The padding is the intended zeros, since the bytes under the stream past
@@ -57,16 +59,19 @@ structure TailCands (X Y : Nat → w8) (cs : Nat → Cands) (so z0 : Nat) : Prop
   old_hi : ∀ b, z0 ≤ b → Y b = 0
 
 /-- **W1 of a frame core** (`AsOfOneG`'s form over a candidate function): the image bytes `img` of
-`[o, o + len)` are each byte's candidate as of the last sync, or each byte's as of one change `n`
-by which every one of them was announced. -/
+`[o, o + len)` but bytes 8-9 are each byte's candidate as of the last sync, or each byte's as of one
+change `n` by which every one of them was announced. -/
 def AsOf (cs : Nat → Cands) (img : List w8) (o len : Nat) : Prop :=
-  (∀ b, o ≤ b → b < o + len → img.getD b 0 = valAt (cs b) 0) ∨
-  ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
+  (∀ b, o ≤ b → b < o + len → b ≠ o + 8 → b ≠ o + 9 → img.getD b 0 = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len → b ≠ o + 8 → b ≠ o + 9 →
     img.getD b 0 = valAt (cs b) n ∧ ∃ q ∈ cs b, 0 < q.2 ∧ q.2 ≤ n
 
 theorem asOfOneG_asOf {bs : List ByteG} {img : List w8} {o len : Nat}
     (h : AsOfOneG bs img o len) :
-    AsOf (fun b => (bs.getD b (0, [])).2) img o len := AsOfW.weak h
+    AsOf (fun b => (bs.getD b (0, [])).2) img o len := by
+  rcases AsOfWB.weak h with h | ⟨n, hn, h⟩
+  · exact .inl fun b h1 h2 h3 h4 => h b ⟨h1, h2, h3, h4⟩
+  · exact .inr ⟨n, hn, fun b h1 h2 h3 h4 => h b ⟨h1, h2, h3, h4⟩⟩
 
 theorem valAt_single (x : w8) (n : Nat) : valAt [(x, 0)] n = x := by
   simp [valAt]
@@ -138,53 +143,37 @@ theorem TailCands.mem_val (h : TailCands X Y cs so z0) {b : Nat} {v : w8} {s : N
       · exact Or.inr ⟨by omega, hv.trans (h.old_hi b (by omega))⟩
     · exact Or.inl (hex _ hm).1
 
+/-- **... and its frames' cores** (W1 as the decoding reads it, `TailCands.asOf`'s two cases; `TailVals` below says what it reads of the bytes): the
+bytes of `[o, o + len)` but bytes 8-9 (`W1BytesG`: the record's `Type` field in every frame the WAL
+writes) as of the last sync (the intended stream below `max so z0`, zero above) or all the intended
+stream's. -/
+def TailAsOfB (X : Nat → w8) (so z0 : Nat) (img : List w8) (o len : Nat) : Prop :=
+  (∀ b, o ≤ b → b < o + len → b ≠ o + 8 → b ≠ o + 9 → img.getD b 0 = if b < max so z0 then X b else 0) ∨
+  (∀ b, o ≤ b → b < o + len → b ≠ o + 8 → b ≠ o + 9 → img.getD b 0 = X b)
+
 /-- What a core `AsOf` says, over these candidates. -/
 theorem TailCands.asOf (h : TailCands X Y cs so z0) {img : List w8} {o len : Nat}
-    (ha : AsOf cs img o len) :
-    (∀ b, o ≤ b → b < o + len → img.getD b 0 = if b < max so z0 then X b else 0) ∨
-    (∀ b, o ≤ b → b < o + len → img.getD b 0 = X b) := by
+    (ha : AsOf cs img o len) : TailAsOfB X so z0 img o len := by
   rcases ha with ha | ⟨n, -, ha⟩
-  · left; intro b h1 h2; rw [ha b h1 h2, h.val0]
-  · right; intro b h1 h2
-    obtain ⟨e, hq⟩ := ha b h1 h2
+  · left; intro b h1 h2 h3 h4; rw [ha b h1 h2 h3 h4, h.val0]
+  · right; intro b h1 h2 h3 h4
+    obtain ⟨e, hq⟩ := ha b h1 h2 h3 h4
     rw [e, h.valn hq]
 
 end cands
 
 /-- **What the decoding reads of a crashed tail's image `img`, its values** (W6 log, twenty-third session;
-`tail_decodeV`): each byte the intended stream's, or (past `max so z0`) a zero. Of an exact tail,
+`tail_decodeB`): each byte the intended stream's, or (past `max so z0`) a zero. Of an exact tail,
 `TailCands.mem_val` (`TailCands.vals`); of a tail in a resize window, its candidates' shapes
 (`WinShape`). -/
 def TailVals (X : Nat → w8) (so z0 : Nat) (img : List w8) : Prop :=
   ∀ b, b < img.length → img.getD b 0 = X b ∨ (max so z0 ≤ b ∧ img.getD b 0 = 0)
-
-/-- **... and its frames' cores** (W1 as the decoding reads it): the bytes of `[o, o + len)` as of the
-last sync (the intended stream below `max so z0`, zero above) or all the intended stream's
-(`TailCands.asOf`'s two cases). -/
-def TailAsOf (X : Nat → w8) (so z0 : Nat) (img : List w8) (o len : Nat) : Prop :=
-  (∀ b, o ≤ b → b < o + len → img.getD b 0 = if b < max so z0 then X b else 0) ∨
-  (∀ b, o ≤ b → b < o + len → img.getD b 0 = X b)
-
-/-- **`TailAsOf` over the bytes W1's narrower clause speaks of** (design §43.1, `W1Bytes`): the core but
-bytes 8-9 of the frame (the record's `Type` field in every frame the WAL writes). -/
-def TailAsOfB (X : Nat → w8) (so z0 : Nat) (img : List w8) (o len : Nat) : Prop :=
-  (∀ b, o ≤ b → b < o + len → b ≠ o + 8 → b ≠ o + 9 → img.getD b 0 = if b < max so z0 then X b else 0) ∨
-  (∀ b, o ≤ b → b < o + len → b ≠ o + 8 → b ≠ o + 9 → img.getD b 0 = X b)
-
-theorem TailAsOf.toB {X : Nat → w8} {so z0 : Nat} {img : List w8} {o len : Nat}
-    (h : TailAsOf X so z0 img o len) : TailAsOfB X so z0 img o len := by
-  rcases h with h | h
-  · exact Or.inl fun b h1 h2 _ _ => h b h1 h2
-  · exact Or.inr fun b h1 h2 _ _ => h b h1 h2
 
 theorem TailCands.vals {X Y : Nat → w8} {cs : Nat → Cands} {so z0 : Nat}
     (h : TailCands X Y cs so z0) {img : List w8}
     (himg : ∀ b, b < img.length → ∃ s, (img.getD b 0, s) ∈ cs b) : TailVals X so z0 img :=
   fun b hb => h.mem_val (himg b hb).choose_spec
 
-theorem TailCands.tailAsOf {X Y : Nat → w8} {cs : Nat → Cands} {so z0 : Nat}
-    (h : TailCands X Y cs so z0) {img : List w8} {o len : Nat} (ha : AsOf cs img o len) :
-    TailAsOf X so z0 img o len := h.asOf ha
 
 
 /-! ## Frames at record boundaries -/
@@ -313,113 +302,6 @@ theorem set_getD_self (l : List w8) {i : Nat} (hi : i < l.length) : l.set i (l.g
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some, List.set_getElem_self]
 
 variable {C : WalCodec} {R : List WalRec} {Y : Nat → w8} {cs : Nat → Cands} {so z0 : Nat}
-
-/-- **A frame the reader accepts at a record boundary is the intended frame there** (see the file
-header). -/
-theorem tail_frame_matchV (hfit : RecsFit C R) {so z0 jE : Nat}
-    (hEb : (recFrames C (R.take jE)).length = max so z0)
-    {img : List w8} (hV : TailVals (fun b => (recFrames C R).getD b 0) so z0 img)
-    {xs ys : List WalRec} (hxs : xs ++ ys = R) {c : w32} {r : WalRec} {len : Nat} {c' : w32}
-    (hd : decStep C true img (recFrames C xs).length c = .accept r len c')
-    (ha : TailAsOf (fun b => (recFrames C R).getD b 0) so z0 img (recFrames C xs).length
-      (frameCore img (recFrames C xs).length)) :
-    ∃ y ys', ys = y :: ys' ∧ len = (frame (C.encRec y)).length ∧
-      (img.drop (recFrames C xs).length).take (frame (C.encRec y)).length = frame (C.encRec y) := by
-  generalize hp : (recFrames C xs).length = p at hd ha
-  unfold TailAsOf at ha
-  dsimp only at ha
-  unfold TailVals at hV
-  dsimp only at hV
-  obtain ⟨hl0, hp8, hlen⟩ := decStep_accept_shape hd
-  have hbnd := (decStep_rec_bound hd).2
-  have hS : recFrames C R = recFrames C xs ++ recFrames C ys := by rw [← hxs, recFrames_append]
-  have hX : ∀ i, (recFrames C R).getD (p + i) 0 = (recFrames C ys).getD i 0 := by
-    intro i; rw [hS, ← hp, List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega),
-      ← List.getD_eq_getElem?_getD]; congr 1; omega
-  have hcore8 : 8 ≤ frameCore img p := by unfold frameCore; omega
-  -- the image's bytes at the frame: the intended ones (as of one change, or below `max so z0`)
-  have hval : ∀ b, b < img.length → b < max so z0 → img.getD b 0 = (recFrames C R).getD b 0 := by
-    intro b hb hbE
-    rcases hV b hb with h | ⟨h1, -⟩
-    · exact h
-    · omega
-  have hzero : ∀ b, b < img.length → (recFrames C R).getD b 0 = 0 → img.getD b 0 = 0 := by
-    intro b hb hx
-    rcases hV b hb with h | ⟨-, h⟩
-    · rw [h, hx]
-    · exact h
-  -- the length word is the intended one
-  have hword : ∀ i, i < 8 → img.getD (p + i) 0 = (recFrames C ys).getD i 0 := by
-    rcases ha with ha | ha
-    · -- as of the sync: below `max so z0`, else the word is zero
-      by_cases hpE : p < max so z0
-      · obtain ⟨y, ys', rfl, hle⟩ := frame_at_lt C hxs (by rw [hp, hEb]; exact hpE)
-        intro i hi
-        have := frame_length_ge (C.encRec y)
-        rw [← hX]; exact hval _ (by omega) (by rw [← hEb, ← hp]; omega)
-      · exfalso; apply hl0
-        rw [take8_ext (w := List.replicate 8 (0#8)) (by simp) hp8 (fun i hi => by
-          rw [ha (p + i) (by omega) (by omega), if_neg (by omega), getD_rep8 hi])]
-        exact leToU64_zero8
-    · intro i hi; rw [ha (p + i) (by omega) (by omega), hX]
-  cases ys with
-  | nil =>
-    exfalso; apply hl0
-    rw [take8_ext (w := List.replicate 8 (0#8)) (by simp) hp8 (fun i hi => by
-      rw [hword i hi, getD_rep8 hi]; rfl)]
-    exact leToU64_zero8
-  | cons y ys' =>
-    refine ⟨y, ys', rfl, ?_⟩
-    have hfy := hfit y (by rw [← hxs]; simp)
-    have hfr : recFrames C (y :: ys') = frame (C.encRec y) ++ recFrames C ys' := recFrames_cons C y ys'
-    have hw8 : (img.drop p).take 8 = u64Le (encodeFrameSize (C.encRec y).length).1 := by
-      apply take8_ext (u64Le_length _) hp8
-      intro i hi
-      rw [hword i hi, hfr, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-        List.getElem?_append_left (by rw [frame_length]; omega)]
-      simp only [frame, List.append_assoc]
-      rw [List.getElem?_append_left (by rw [u64Le_length]; exact hi)]
-    have hdec : decodeFrameSize (leToU64 ((img.drop p).take 8)) =
-        ((C.encRec y).length, framePad (C.encRec y).length) := by
-      rw [hw8, u64Le_to_word]; exact decodeFrameSize_encode _ hfy
-    have hlenF : len = (frame (C.encRec y)).length := by rw [hlen, hdec, frame_length]
-    refine ⟨hlenF, ?_⟩
-    have hcore : frameCore img p = 8 + (C.encRec y).length := by unfold frameCore; rw [hdec]
-    -- every byte of the frame
-    have hall : ∀ i, i < (frame (C.encRec y)).length →
-        img.getD (p + i) 0 = (frame (C.encRec y)).getD i 0 := by
-      intro i hi
-      have hXi : (recFrames C R).getD (p + i) 0 = (frame (C.encRec y)).getD i 0 := by
-        rw [hX, hfr, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-          List.getElem?_append_left hi]
-      rw [← hXi]
-      by_cases hc : i < 8 + (C.encRec y).length
-      · rcases ha with ha | ha
-        · by_cases hpE : p < max so z0
-          · obtain ⟨y', ys'', hyy, hle⟩ := frame_at_lt C hxs (by rw [hp, hEb]; exact hpE)
-            cases hyy
-            exact hval _ (by omega) (by rw [← hEb, ← hp]; omega)
-          · exfalso; apply hl0
-            rw [take8_ext (w := List.replicate 8 (0#8)) (by simp) hp8 (fun i hi => by
-              rw [ha (p + i) (by omega) (by omega), if_neg (by omega), getD_rep8 hi])]
-            exact leToU64_zero8
-        · exact ha (p + i) (by omega) (by rw [hcore]; omega)
-      · -- the padding: intended zeros, and zeros under them
-        have hpad : (frame (C.encRec y)).getD i 0 = 0 := by
-          rw [frame_length] at hi
-          simp only [frame, List.append_assoc, List.getD_eq_getElem?_getD]
-          rw [List.getElem?_append_right (by rw [u64Le_length]; omega),
-            List.getElem?_append_right (by rw [u64Le_length]; omega), u64Le_length,
-            List.getElem?_replicate]
-          rw [if_pos (by omega)]; rfl
-        rw [hXi, hpad]
-        exact hzero _ (by omega) (by rw [hXi, hpad])
-    apply List.ext_getElem (by have := frame_length (C.encRec y); simp; omega)
-    intro i h1 h2
-    have := hall i h2
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
-      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2] at this
-    simpa using this
 
 /-- **The trichotomy at a record boundary** (W1 type bytes, stage 5, design §43.4 step 1): with W1's
 moment clause over the core but bytes 8-9 (`TailAsOfB`), a frame the reader accepts there is the intended
@@ -728,124 +610,6 @@ end dsenc
 
 section decode
 variable {C : WalCodec} {R : List WalRec} {Y : Nat → w8} {cs : Nat → Cands} {so z0 : Nat}
-
-/-- **The reader of the crashed tail** (see the file header): it accepts the intended records up to
-some `j`, at least `jE` (those below `max so z0`), and rejects the next frame. -/
-theorem tail_decodeV (hC : C.Ok) (hfit : RecsFit C R) {c0 : w32} (hch : ChainOk C c0 R)
-    {so z0 jE : Nat} (hjE : jE ≤ R.length)
-    (hEb : (recFrames C (R.take jE)).length = max so z0)
-    {img : List w8} (hV : TailVals (fun b => (recFrames C R).getD b 0) so z0 img)
-    (hlen : max so z0 ≤ img.length)
-    (hW : ∀ p ∈ acceptsFrom C true img 0 c0,
-      TailAsOf (fun b => (recFrames C R).getD b 0) so z0 img p (frameCore img p)) :
-    ∃ j, jE ≤ j ∧ j ≤ R.length ∧ recFrames C (R.take j) <+: img ∧
-      ∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ≠
-        .accept r len c' := by
-  -- the image is the intended stream below `max so z0`
-  have hval : ∀ b, b < img.length → b < max so z0 → img.getD b 0 = (recFrames C R).getD b 0 := by
-    intro b hb hbE
-    rcases hV b hb with h | ⟨h1, -⟩
-    · exact h
-    · omega
-  have key : ∀ ys xs, xs ++ ys = R → recFrames C xs <+: img →
-      (∀ p ∈ acceptsFrom C true img (recFrames C xs).length (chainEnd C c0 xs),
-        p ∈ acceptsFrom C true img 0 c0) →
-      ∃ j, jE ≤ j ∧ j ≤ R.length ∧ recFrames C (R.take j) <+: img ∧
-        ∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ≠
-          .accept r len c' := by
-    intro ys
-    induction ys with
-    | nil =>
-      intro xs hxs hpre hsub
-      have hR : xs = R := by simpa using hxs
-      subst hR
-      refine ⟨xs.length, hjE, Nat.le_refl _, by rw [List.take_length]; exact hpre, ?_⟩
-      intro r len c' hd
-      rw [List.take_length] at hd
-      have hm := hsub _ (by rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..)
-      obtain ⟨y, ys', hy, -⟩ := tail_frame_matchV hfit hEb hV (List.append_nil xs) hd (hW _ hm)
-      cases hy
-    | cons y ys ih =>
-      intro xs hxs hpre hsub
-      have hx : R.take xs.length = xs := by rw [← hxs]; simp
-      have hchy : ChainOk C (chainEnd C c0 xs) (y :: ys) :=
-        ((chainOk_append C c0 xs (y :: ys)).mp (hxs ▸ hch)).2
-      have hfy := hfit y (by rw [← hxs]; simp)
-      cases hd : decStep C true img (recFrames C xs).length (chainEnd C c0 xs) with
-      | stop s =>
-        refine ⟨xs.length, ?_, by rw [← hxs]; simp, by rw [hx]; exact hpre, ?_⟩
-        · -- below `jE` the image holds the next intended frame, which the reader accepts
-          apply Nat.le_of_not_lt; intro hlt
-          have hlt' : (recFrames C xs).length < (recFrames C (R.take jE)).length := by
-            have := recFrames_take_mono C R (show xs.length + 1 ≤ jE by omega)
-            have hxl : xs.length < R.length := by rw [← hxs]; simp
-            rw [recFrames_take_succ C R hxl, hx, List.length_append] at this
-            have := frame_length_ge (C.encRec R[xs.length]); omega
-          obtain ⟨y', ys', hyy, hle⟩ := frame_at_lt C hxs hlt'
-          cases hyy
-          have hbs : img.drop (recFrames C xs).length = frame (C.encRec y) ++
-              (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
-            have e : (img.drop (recFrames C xs).length).take (frame (C.encRec y)).length =
-                frame (C.encRec y) := by
-              apply List.ext_getElem (by have := frame_length (C.encRec y); simp; omega)
-              intro i h1 h2
-              have hb : (recFrames C xs).length + i < img.length := by simp at h1; omega
-              have := hval _ hb (by omega)
-              rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hb,
-                List.getD_eq_getElem?_getD, ← hxs, recFrames_append, recFrames_cons,
-                List.getElem?_append_right (by omega), List.getElem?_append_left (by omega)] at this
-              simp only [Nat.add_sub_cancel_left, List.getElem?_eq_getElem h2, Option.getD_some]
-                at this
-              simpa using this
-            have := List.take_append_drop (frame (C.encRec y)).length
-              (img.drop (recFrames C xs).length)
-            rw [e] at this; exact this.symm
-          have := decStep_frame hC true hfy hbs hchy.1
-          rw [hd] at this; cases this
-        · intro r len c' h; rw [hx, hd] at h; cases h
-      | accept r len c' =>
-        have hm := hsub _ (by rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..)
-        obtain ⟨y', ys', hyy, hlenF, hwin⟩ := tail_frame_matchV hfit hEb hV hxs hd (hW _ hm)
-        cases hyy
-        have hbs : img.drop (recFrames C xs).length = frame (C.encRec y) ++
-            (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
-          have := List.take_append_drop (frame (C.encRec y)).length
-            (img.drop (recFrames C xs).length)
-          rw [hwin] at this; exact this.symm
-        have hst := decStep_frame hC true hfy hbs hchy.1
-        rw [hd] at hst
-        injection hst with h1 h2 h3
-        subst h1 h2 h3
-        have hpre' : recFrames C (xs ++ [r]) <+: img := by
-          obtain ⟨t, ht⟩ := hpre
-          rw [recFrames_append, recFrames_cons, recFrames_nil, List.append_nil]
-          refine ⟨(img.drop (recFrames C xs).length).drop (frame (C.encRec r)).length, ?_⟩
-          rw [List.append_assoc, ← hbs]
-          have : (recFrames C xs).length = (recFrames C xs).length := rfl
-          rw [← ht, List.drop_left' rfl]
-        obtain ⟨j, h1, h2, h3, h4⟩ := ih (xs ++ [r]) (by rw [List.append_assoc]; exact hxs) hpre'
-          (by
-            intro p hp
-            apply hsub
-            rw [acceptsFrom_accept hd]
-            apply List.mem_cons_of_mem
-            rw [recFrames_append, chainEnd_append, List.length_append] at hp
-            simpa [recFrames_cons, recFrames_nil, chainEnd] using hp)
-        exact ⟨j, h1, h2, h3, h4⟩
-  have := key R [] rfl (by simp [recFrames_nil]) (by simp [recFrames_nil, chainEnd])
-  exact this
-
-/-- `tail_decodeV` over the candidates of an exact tail (`TailCands`). -/
-theorem tail_decode (hC : C.Ok) (hfit : RecsFit C R) {c0 : w32} (hch : ChainOk C c0 R)
-    (hT : TailCands (fun b => (recFrames C R).getD b 0) Y cs so z0) {jE : Nat} (hjE : jE ≤ R.length)
-    (hEb : (recFrames C (R.take jE)).length = max so z0)
-    {img : List w8} (himg : ∀ b, b < img.length → ∃ s, (img.getD b 0, s) ∈ cs b)
-    (hlen : max so z0 ≤ img.length)
-    (hW : ∀ p ∈ acceptsFrom C true img 0 c0, AsOf cs img p (frameCore img p)) :
-    ∃ j, jE ≤ j ∧ j ≤ R.length ∧ recFrames C (R.take j) <+: img ∧
-      ∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ≠
-        .accept r len c' :=
-  tail_decodeV hC hfit hch hjE hEb (hT.vals himg) hlen (fun p hp => hT.tailAsOf (hW p hp))
 
 /-- **A record boundary at or past the sync's is at or past its index** (frames are at least 8 bytes). -/
 theorem jE_le_of_frames (C : WalCodec) (R : List WalRec) {xs ys : List WalRec} (hxs : xs ++ ys = R)
@@ -1208,8 +972,7 @@ theorem tail_decodeB (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, TypOk 
             exact ⟨y, htyy, fun h => hnc y hyd h.1, hfy, _, hbs.symm⟩
   exact key R [] rfl (by simp [recFrames_nil]) (by simp [recFrames_nil, chainEnd])
 
-/-- `tail_decodeB` over the candidates of an exact tail (`TailCands`), from today's whole-core clause
-(`TailAsOf.toB`). -/
+/-- `tail_decodeB` over the candidates of an exact tail (`TailCands`). -/
 theorem tail_decodeB_cands (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, TypOk y) {c0 : w32}
     (hch : ChainOk C c0 R) (hT : TailCands (fun b => (recFrames C R).getD b 0) Y cs so z0) {jE : Nat}
     (hjE : jE ≤ R.length) (hEb : (recFrames C (R.take jE)).length = max so z0)
@@ -1224,7 +987,7 @@ theorem tail_decodeB_cands (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, 
       (∀ z ∈ (walDecodeFrom C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j))).recs,
         z.typ = 0#64 ∨ z ∈ R.drop j) ∧
       Typ89 C img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) :=
-  tail_decodeB hC hfit hty hch hjE hEb hnc (hT.vals himg) hlen (fun p hp => (hT.tailAsOf (hW p hp)).toB)
+  tail_decodeB hC hfit hty hch hjE hEb hnc (hT.vals himg) hlen (fun p hp => hT.asOf (hW p hp))
 
 end decode
 

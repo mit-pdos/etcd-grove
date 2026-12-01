@@ -2364,3 +2364,283 @@ step 5 changes `W1.lean` and the one proof of `w1G_of_W1`.
 Full build `20261201-024731-3852541` (all roots): green, no `sorry` warning. `etc/tier-check.py --check`: ok (204
 known). `etc/tcb-report.py --check`: matches (355 axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2),
 `wal-safe` (18/0/3), `wal-tester` (11/0/2): match.
+
+## 50. W1T-44 (2026-12-01): §49.2 done; the trusted edit now touches only `W1.lean` and `w1G_of_W1`
+
+### 50.1 START HERE
+
+Branch `w1-typebytes/2026-11-30`, head = this commit. `W1.lean` and all trusted text untouched; no statement,
+axiom, `sorry` or opaque changed. Done:
+- **Deleted** (dead since §49): `tail_frame_matchV`, `tail_decodeV`, `tail_decode` (`TailCrashPure.lean`), and with
+  them `TailAsOf`, `TailAsOf.toB`, `TailCands.tailAsOf` (an alias of `TailCands.asOf`). Comments naming them
+  (`Inv.lean`, `TailCrash.lean`, `TailCrashPure.lean`'s header, `TailCrashW.lean`) now name `tail_decodeB`.
+- **The proof's own W1 form** (`Abs.lean`, defs tier): `W1BytesG o len b` (the core but bytes 8-9; the copy of
+  §43.1's `W1Bytes`, a different name so the trusted edit adds `W1Bytes` without a clash), `AsOfWB cs v B`
+  (§43.1's after-`AsOfW`, verbatim but the name), `AsOfWB.congr`, `AsOfWB.weak`; **`AsOfOneG` is
+  `AsOfWB … (W1BytesG o len)`**, so `W1G` claims nothing of bytes 8-9. `w1G_of_W1` proves it from today's W1
+  (an inline `h1'`: the full core gives the core but 8-9).
+- Moved over (§49.2's table): `TailCrashPure` (`AsOf` over the core but 8-9; `asOfOneG_asOf` by
+  `AsOfWB.weak`; `TailCands.asOf` concludes `TailAsOfB`), `TailCrashW` (`TailShape.asOf` from `AsOfWB`,
+  concludes `TailAsOfB`; `crashTo_tailW`'s `hW` is `TailAsOfB`), `TailCrash` (`crashTo_tailL`'s `hW`;
+  `w1G_sync`), `TailCrashRep` (`crashTo_tailR`'s `hag` is the core-but-8-9 agreement that
+  `pendStopW_transferB` takes), `PurgeW1` (`asOfOneG_durable`), `RzW1` (`W1G.prefix`, `AsOfWB.congr`),
+  `CutCrash` (`w1G_durable`).
+- **Goal check**: `git grep -n "AsOfW\b\|AsOfOne\b" -- Proof` lists only `W1.lean` (no other file names
+  them, not even in comments; `w1G_of_W1` reads `AsOfOne` through `hw1`'s type).
+- **The step-5 edit checked ahead** (not committed; `/shared/tmp/w1type/W1AfterTest.lean`): a scratch module
+  importing `Abs` with 50.2's after-text in a namespace of its own, a copy of `W1`/`W1Sat` over it, and a copy
+  of `w1G_of_W1` whose `h1'` is just `:= h1` (50.3): `etc/lean-check.py` 0 errors. So after the trusted edit
+  `AsOfOne f f' o len` is definitionally `AsOfWB f.cand f'.cache (W1BytesG o len)`.
+
+**Next: §43.4 step 5, the trusted edit (hard stop: the user reviews 50.2-50.4 first).**
+
+### 50.2 `W1.lean`, before and after (re-checked against the file at this commit)
+
+**Before, the header `:25-29`:**
+```
+says a mix that is no such moment (a frame partly changed since the sync, or mixed from several
+changes) does not pass the reader. (The core is all of the record's bytes, its `Type` field, bytes
+8-9 of every frame etcd writes, included: more than the approved text's bytes. Kept so by the user's
+decision, 2026-11-30, `notes/axiom-review/w1-restate.md` §30: exempting bytes 8-9 lets the reader
+accept a torn frame's `Type`-0 record and go on, which the WAL's specs cannot state.)
+```
+**After:**
+```
+says a mix that is no such moment (a frame partly changed since the sync, or mixed from several
+changes) does not pass the reader. The core's bytes 8-9 (in every frame etcd writes, the record's
+`Type` field: its tag `0x08` and the one-byte type) are exempt (`W1Bytes`): a torn type is proved
+harmless (`notes/axiom-review/w1-typebytes-design.md`): the reader reads it as a record of `Type` 0,
+`ReadAll` fails on it, `ValidSnapshotEntries` and `Repair` read past it.
+```
+(The approved text, `w1-restate.md` §5, "length word, CRC field and `Data`", then matches the Lean; the header's
+`:10-11` paragraph quoting it stays.)
+
+**Before, the bullet `:45-53`:**
+```
+* a tear confined to the record's `Type` field (a frame spanning a sector boundary, the type's
+  varint before it and the data after) passes the CRC with no collision, as a record of another
+  type. W1, which says the core is one moment's, **excludes that crash**: the CRC evidence does not
+  justify it. In reachable states the byte under a fresh frame is a zero (`fallocate`'s zeros,
+  `ZeroToEnd` and F-Z's fdatasync before any append, plan §2.4 item 2), so the torn type is 0,
+  `ReadAll`'s "unexpected block type" error; but a stale `N.tmp` (`nonissues/etcd-wal-cut-reuses-stale-tmp.md`)
+  has nonzero bytes under its headers, though it is fsynced before it is named `.wal`. The user
+  decided (2026-11-30) to keep W1 as stated, not to weaken it to the `Data` bytes and prove the type
+  field's case from wire facts (W3).
+```
+**After:**
+```
+* a tear confined to the record's `Type` field (a frame spanning a sector boundary, the type's
+  varint before it and the data after) passes the CRC with no collision, as a record of another
+  type. W1 says nothing of those two bytes (`W1Bytes`). In reachable states the byte under a fresh
+  frame is a zero (`fallocate`'s zeros, `ZeroToEnd` and F-Z's fdatasync before any append, plan §2.4
+  item 2), so the torn type is 0 (or the tag is 0, which the decoder refuses), and the WAL's proof
+  handles it (`TailTorn`, `walTornI`); where the bytes under a frame are not zeros (the durable image
+  in `Repair`'s window, `RepOld`), the invariant keeps them a writer's type or zero (`Typ89`).
+```
+
+**Before, the definitions `:199-266`** (`AsOfW` over `o len`, its lemmas, `AsOfOne`):
+```lean
+/-- The values `v` of the bytes `[o, o + len)` are those of the candidates `cs` **as of one
+moment**: the last sync (each its candidate stamped 0), or a change `n > 0` by which each of them had
+been changed (the candidate `valAt (cs b) n` reads, `latestAt`, is stamped in `(0, n]`). -/
+def AsOfW (cs : Nat → Cands) (v : Nat → w8) (o len : Nat) : Prop :=
+  (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
+    ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+/-- `AsOfW` reads `cs` and `v` only on the range. -/
+theorem AsOfW.congr {cs cs' : Nat → Cands} {v v' : Nat → w8} {o len : Nat}
+    (hcs : ∀ b, o ≤ b → b < o + len → cs b = cs' b) (hv : ∀ b, o ≤ b → b < o + len → v b = v' b)
+    (h : AsOfW cs v o len) : AsOfW cs' v' o len := by
+  rcases h with h | ⟨n, hn, h⟩
+  · left; intro b h1 h2; rw [← hcs b h1 h2, ← hv b h1 h2]; exact h b h1 h2
+  · right; refine ⟨n, hn, fun b h1 h2 => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b h1 h2
+    exact ⟨p, hcs b h1 h2 ▸ hp, hv b h1 h2 ▸ hvp, hp0⟩
+
+/-- **`AsOfW`'s weak form**: as of the last sync, or each byte `valAt (cs b) n` with some candidate
+stamped in `(0, n]`. -/
+theorem AsOfW.weak {cs : Nat → Cands} {v : Nat → w8} {o len : Nat}
+    (h : AsOfW cs v o len) :
+    (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
+    ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
+      v b = valAt (cs b) n ∧ ∃ q ∈ cs b, 0 < q.2 ∧ q.2 ≤ n := by
+  rcases h with h | ⟨n, hn, h⟩
+  · exact Or.inl h
+  · right; refine ⟨n, hn, fun b h1 h2 => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b h1 h2
+    obtain ⟨hpm, hpn⟩ := latestAt_mem hp
+    exact ⟨by rw [valAt_latestAt, hp, hvp]; rfl, p, hpm, hp0, hpn⟩
+
+/-! ### What `AsOfW` allows and excludes (sanity checks) -/
+
+theorem latestAt_append_last (c0 : Cands) (x : w8) {s n : Nat} (hs : s ≤ n) :
+    latestAt (c0 ++ [(x, s)]) n = some (x, s) := by
+  simp [latestAt, List.filter_append, hs]
+
+/-- **A frame each of whose bytes was last changed since the sync** is as of the latest of those
+changes. -/
+theorem AsOfW.of_last {cs : Nat → Cands} {v : Nat → w8} {o len n : Nat}
+    (hn : 0 < n)
+    (h : ∀ b, o ≤ b → b < o + len → ∃ c0 s, cs b = c0 ++ [(v b, s)] ∧ 0 < s ∧ s ≤ n) :
+    AsOfW cs v o len := by
+  right; refine ⟨n, hn, fun b h1 h2 => ?_⟩
+  obtain ⟨c0, s, hc, hs0, hsn⟩ := h b h1 h2
+  exact ⟨(v b, s), by rw [hc]; exact latestAt_append_last c0 (v b) hsn, rfl, hs0⟩
+
+/-- **Allowed: a frame split across two changes whose second share of the core is all zeros**
+(the data's trailing zeros; the padding is outside the core), the crash keeping the intended frame
+after both were announced: the bytes `[o, o + k)` last changed by a change stamped `s1`, the rest of
+the core by one stamped `s2 ≥ s1` with zeros. (`wal-tc3`'s W1, `WroteIn`, excluded it: the second
+change wrote no nonzero byte of the core.) -/
+theorem AsOfW.split_zero {cs : Nat → Cands} {v : Nat → w8} {o k len s1 s2 : Nat}
+    (hs1 : 0 < s1) (h12 : s1 ≤ s2)
+    (h1 : ∀ b, o ≤ b → b < o + k → ∃ c0, cs b = c0 ++ [(v b, s1)])
+    (h2 : ∀ b, o + k ≤ b → b < o + len → v b = 0 ∧ ∃ c0, cs b = c0 ++ [(0, s2)]) :
+    AsOfW cs v o len := by
+  refine AsOfW.of_last (n := s2) (by omega) (fun b hb1 hb2 => ?_)
+  by_cases hk : b < o + k
+  · obtain ⟨c0, hc⟩ := h1 b hb1 hk
+    exact ⟨c0, s1, hc, hs1, h12⟩
+  · obtain ⟨hv, c0, hc⟩ := h2 b (by omega) hb2
+    exact ⟨c0, s2, by rw [hc, hv], by omega, Nat.le_refl _⟩
+
+/-- The bytes `[o, o + len)` of the crashed file `f'` are those of `f` **as of one moment**
+(`AsOfW` of `f`'s candidates and `f'`'s page cache). -/
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache o len
+```
+**After** (`AsOfW` over a byte set `B`; `W1Bytes` new; lemmas restated over `B`, `split_zero` concluding over
+`W1Bytes o len`; `W1` and `frameCore` unchanged):
+```lean
+/-- The bytes W1 is about in the frame core `[o, o + len)`: all but bytes 8-9 (in every frame etcd
+writes, types 1-6, the record's `Type` field: its tag and one-byte varint). -/
+def W1Bytes (o len b : Nat) : Prop := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9
+
+/-- The values `v` of the bytes `B` are those of the candidates `cs` **as of one moment**: the last
+sync (each its candidate stamped 0), or a change `n > 0` by which each of them had been changed (the
+candidate `valAt (cs b) n` reads, `latestAt`, is stamped in `(0, n]`). -/
+def AsOfW (cs : Nat → Cands) (v : Nat → w8) (B : Nat → Prop) : Prop :=
+  (∀ b, B b → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, B b → ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+/-- `AsOfW` reads `cs` and `v` only on `B`. -/
+theorem AsOfW.congr {cs cs' : Nat → Cands} {v v' : Nat → w8} {B : Nat → Prop}
+    (hcs : ∀ b, B b → cs b = cs' b) (hv : ∀ b, B b → v b = v' b)
+    (h : AsOfW cs v B) : AsOfW cs' v' B := by
+  rcases h with h | ⟨n, hn, h⟩
+  · left; intro b hb; rw [← hcs b hb, ← hv b hb]; exact h b hb
+  · right; refine ⟨n, hn, fun b hb => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b hb
+    exact ⟨p, hcs b hb ▸ hp, hv b hb ▸ hvp, hp0⟩
+
+/-- **`AsOfW`'s weak form**: as of the last sync, or each byte `valAt (cs b) n` with some candidate
+stamped in `(0, n]`. -/
+theorem AsOfW.weak {cs : Nat → Cands} {v : Nat → w8} {B : Nat → Prop}
+    (h : AsOfW cs v B) :
+    (∀ b, B b → v b = valAt (cs b) 0) ∨
+    ∃ n, 0 < n ∧ ∀ b, B b → v b = valAt (cs b) n ∧ ∃ q ∈ cs b, 0 < q.2 ∧ q.2 ≤ n := by
+  rcases h with h | ⟨n, hn, h⟩
+  · exact Or.inl h
+  · right; refine ⟨n, hn, fun b hb => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b hb
+    obtain ⟨hpm, hpn⟩ := latestAt_mem hp
+    exact ⟨by rw [valAt_latestAt, hp, hvp]; rfl, p, hpm, hp0, hpn⟩
+
+/-! ### What `AsOfW` allows and excludes (sanity checks) -/
+
+theorem latestAt_append_last (c0 : Cands) (x : w8) {s n : Nat} (hs : s ≤ n) :
+    latestAt (c0 ++ [(x, s)]) n = some (x, s) := by
+  simp [latestAt, List.filter_append, hs]
+
+/-- **A frame each of whose bytes was last changed since the sync** is as of the latest of those
+changes. -/
+theorem AsOfW.of_last {cs : Nat → Cands} {v : Nat → w8} {B : Nat → Prop} {n : Nat}
+    (hn : 0 < n)
+    (h : ∀ b, B b → ∃ c0 s, cs b = c0 ++ [(v b, s)] ∧ 0 < s ∧ s ≤ n) :
+    AsOfW cs v B := by
+  right; refine ⟨n, hn, fun b hb => ?_⟩
+  obtain ⟨c0, s, hc, hs0, hsn⟩ := h b hb
+  exact ⟨(v b, s), by rw [hc]; exact latestAt_append_last c0 (v b) hsn, rfl, hs0⟩
+
+/-- **Allowed: a frame split across two changes whose second share of the core is all zeros**
+(the data's trailing zeros; the padding is outside the core), the crash keeping the intended frame
+after both were announced: the bytes `[o, o + k)` last changed by a change stamped `s1`, the rest of
+the core by one stamped `s2 ≥ s1` with zeros. (`wal-tc3`'s W1, `WroteIn`, excluded it: the second
+change wrote no nonzero byte of the core.) -/
+theorem AsOfW.split_zero {cs : Nat → Cands} {v : Nat → w8} {o k len s1 s2 : Nat}
+    (hs1 : 0 < s1) (h12 : s1 ≤ s2)
+    (h1 : ∀ b, o ≤ b → b < o + k → ∃ c0, cs b = c0 ++ [(v b, s1)])
+    (h2 : ∀ b, o + k ≤ b → b < o + len → v b = 0 ∧ ∃ c0, cs b = c0 ++ [(0, s2)]) :
+    AsOfW cs v (W1Bytes o len) := by
+  refine AsOfW.of_last (n := s2) (by omega) (fun b ⟨hb1, hb2, _, _⟩ => ?_)
+  by_cases hk : b < o + k
+  · obtain ⟨c0, hc⟩ := h1 b hb1 hk
+    exact ⟨c0, s1, hc, hs1, h12⟩
+  · obtain ⟨hv, c0, hc⟩ := h2 b (by omega) hb2
+    exact ⟨c0, s2, by rw [hc, hv], by omega, Nat.le_refl _⟩
+
+/-- The bytes `[o, o + len)` but bytes 8-9 (`W1Bytes`) of the crashed file `f'` are those of `f` **as
+of one moment** (`AsOfW` of `f`'s candidates and `f'`'s page cache). -/
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache (W1Bytes o len)
+```
+**Before, `W1Sat` `:280-285`:**
+```lean
+theorem W1Sat (C : WalCodec) (st st' : OsState)
+    (h : ∀ i f f', st.fs.files !! i = some f → st'.fs.files !! i = some f' →
+      ∀ b, f'.cache b = valAt (f.cand b) 0) :
+    W1 C st st' := by
+  intro j d _ k _ _ p _ i f f' _ hf hf'
+  exact Or.inl (fun b _ _ => h i f f' hf hf' b)
+```
+**After:** its last line becomes `  exact Or.inl (fun b _ => h i f f' hf hf' b)`.
+
+The header's first paragraph `:20-21` ("the frame's *core* (its length word and its record bytes, `frameCore`;
+not its 0-7 padding bytes) came back **as of one moment** (`AsOfOne`, `AsOfW`)") gains "but bytes 8-9
+(`W1Bytes`)" after "padding bytes)".
+
+### 50.3 The proof change in the same commit
+
+`Abs.lean`'s `w1G_of_W1`, the four lines
+```lean
+      have h1' : AsOfWB f.cand f'.cache (W1BytesG p.2 (frameCore f'.contents p.2)) := by
+        rcases h1 with h | ⟨n, hn, h⟩
+        · exact .inl fun b hb => h b hb.1 hb.2.1
+        · exact .inr ⟨n, hn, fun b hb => h b hb.1 hb.2.1⟩
+```
+become `      have h1' : AsOfWB f.cand f'.cache (W1BytesG p.2 (frameCore f'.contents p.2)) := h1`. Nothing else in
+`Proof/` changes (checked, 50.1).
+
+### 50.4 The Go semantics example (same commit, CLAUDE.md)
+
+New `examples/osfs/semantics/premise_w1.go`, `func W1Premise(dir string, rec []byte)` in `premise_p1.go`'s form:
+a `.wal` file preallocated (zeros) and synced, a frame (length word, record `08 t …`, CRC inside the record,
+padding) written over it, then a crash. Comment: **Decision**: not part of the semantics; a client premise of
+the WAL's crash theorems (`etcd_wal_safe.spec`'s `tQ`). **Lean**: `W1.lean`: `W1`, `W1Bytes`, `AsOfW`, `AsOfOne`,
+`W1Sat` (a crash keeping every file as of its last sync satisfies it). **Allowed under the premise**: the frame
+as of the sync (zeros), the intended frame, any mix the reader rejects, and the intended frame with bytes 8-9
+from any of their states (its type torn to 0: accepted as `Type` 0, proved harmless). **Excluded**: a mix of the
+length word, CRC field and `Data` (the core's bytes other than 8-9) that the reader accepts and that is no one
+moment's. Without the premise (the semantics): any mix. **Why**: the WAL relies on CRC32-C to reject a torn
+`Data` (`decoder.go:133-150`); assumed (the WAL W3 decision), the W4c CP1 runs as support; nothing assumed of
+bytes 8-9. `doc.go`'s rows `:140-142`: `premise_p1.go`'s second line pair "(etcd's crash theorems; pending
+review, D6 Q2, 2026-11-24) AsOfOne, AsOfW, W1Sat" moves to a new row
+`premise_w1.go  a torn WAL frame's core (but its Type)  W1, W1Bytes, AsOfW, AsOfOne, W1Sat (W1.lean)`
+`               does not pass the reader (assumed, W3)`.
+Optional evidence beside `examples/stdlib/walpb/record_typ0_test.go`: `proto.Unmarshal` of `08 t …` and `08 00 …`
+succeed together (`dec_typ_set`).
+
+### 50.5 What the final commit touches
+
+1. `Proof/go_etcd_io/etcd/server/v3/storage/wal/W1.lean` (trusted): 50.2.
+2. `Proof/go_etcd_io/etcd/server/v3/storage/wal/Abs.lean`: the proof of `w1G_of_W1` only (50.3).
+3. `examples/osfs/semantics/premise_w1.go` (new) and `examples/osfs/semantics/doc.go` (the row): 50.4.
+4. Notes: this file, STATUS. No `Link` regeneration (no spec or callee changes), no baseline change: re-run the
+   full build, `etc/tier-check.py --check`, `etc/tcb-report.py --check` and the `wal-fsext`/`wal-safe`/
+   `wal-tester` collections, all expected to match (W1 is a definition); `etc/theorem-loc.py etcd_wal_safe`
+   counts the premise file a few lines longer.
+
+### 50.6 Checks
+
+Full build `20261201-032841-3975995` (all roots): green, no `sorry` warning. `etc/tier-check.py --check`: ok (204
+known). `etc/tcb-report.py --check`: matches (355 axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2),
+`wal-safe` (18/0/3), `wal-tester` (11/0/2): match. Goal grep: only `W1.lean`.

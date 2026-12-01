@@ -8,10 +8,11 @@ so `TailPend` (`TailCrashPend.lean`) does not hold, and a crash may leave the by
 the durable image's and the truncate's zeros (the W7-W12 log, eleventh session, L4's finding). The
 argument (the coordinator's, the W7-W12 log, twelfth session): every candidate of a byte from `wr` on is
 the durable one (stamp 0) or a resize's zero (its stamp among the file's resize stamps), nothing being
-written past the stream (`WinShape`, the stream ending at `wr`). W1's exact form (`AsOfW`) accepts a
-frame at `wr` only if
+written past the stream (`WinShape`, the stream ending at `wr`). W1's exact form (`AsOfOneG`, over the core but
+bytes 8-9) accepts a frame at `wr` only if
 
-* every byte of its core is its value as of the last sync: then the core is the durable image's frame
+* every byte of its core but bytes 8-9 is its value as of the last sync: then the core, bytes 8-9 aside (`pendStopW_transferB`), is the
+  durable image's frame
   at `wr` (`RepOld`: the stamp-0 values from `wr` on are `old`'s, the segment no longer than `old`),
   which the reader rejects (`WalAbsD.tailStop`: nothing appended, `z0 = wr = |S|`; the decoder reads only
   the core and the length, `decStep_congr`); or
@@ -1177,7 +1178,8 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hag : ∀ p cc r len c', p ∈ acceptsFrom C true f.contents (recFrames C R).length
         (WalEnc.chainEnd C (lastC0 C Mr d lay.cuts) R) →
         decStep C true f.contents p cc = .accept r len c' →
-        ∀ b, p ≤ b → b < p + frameCore f.contents p → f.contents.getD b 0 = lay.old.getD b 0 := by
+        ∀ b, p ≤ b → b < p + frameCore f.contents p → b ≠ p + 8 → b ≠ p + 9 →
+          f.contents.getD b 0 = lay.old.getD b 0 := by
       intro p cc r len c' hp hd
       have hpw : lay.wr ≤ p := by rw [← hRl]; exact acceptsFrom_ge _ _ _ _ _ p hp
       have hp' : (0, p) ∈ acceptsFiles C (((walInos (entsOf m' lay.j)).drop
@@ -1195,8 +1197,8 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       unfold AsOfOneG at h1
       rcases h1 with h1 | ⟨n, hn0, h1⟩
       · -- as of the last sync: the durable image's bytes
-        intro b hb1 hb2
-        have e := h1 b hb1 hb2
+        intro b hb1 hb2 hb3 hb4
+        have e := h1 b ⟨hb1, hb2, hb3, hb4⟩
         simp only at e
         rw [e]; exact (hR.2 g hg b (by omega) (by omega)).2
       · -- as of a change: each byte from `wr` on positive-stamped is a resize's zero, so the length
@@ -1204,7 +1206,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         exfalso
         obtain ⟨-, -, -, -, -, -, -, -, -, hWC⟩ := habs.lastWin g hg
         refine decStep_zeroWord C true (fun j hj => ?_) r len c' hd
-        obtain ⟨q', hq', hv, hq0⟩ := h1 (p + j) (by omega) (by omega)
+        obtain ⟨q', hq', hv, hq0⟩ := h1 (p + j) ⟨by omega, by omega, by omega, by omega⟩
         have hpm := (latestAt_mem hq').1
         simp only at hv
         rw [hv]
@@ -1216,7 +1218,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     rw [← hR.1, ← hS, hSR, chainEnd_allRecs_split, hR'] at hP
     obtain ⟨es, hfE, hpE, hsE, hrE, hhE, hyE⟩ := hP
     refine pendStopW_transferB hC (by rw [contents_length]; omega) es _ _ hfE hpE hsE hrE hhE hyE ?_ ?_
-    · exact fun p cc r len c' hp hd b hb1 hb2 _ _ => hag p cc r len c' hp hd b hb1 hb2
+    · exact hag
     · intro b hb
       by_cases hbf : b < f.size
       · rw [contents_getD f b hbf]; exact hvhi b (by omega) hbf

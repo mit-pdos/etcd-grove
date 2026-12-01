@@ -14,7 +14,7 @@ resize's zero, the stream's byte stamped by a write). Here the decoding over suc
   a zero, those stamped 0 the byte under the stream, one stamped 0 below `z0`, those positive-stamped
   the intended byte (a resize's zero only where the intended byte is zero). `TailCands.shape` (exact tails), `tailShape_win`
   (from `ByteOk` below `wr` and `WinShape` from `wr` on).
-* `TailShape.vals`/`TailShape.asOf`: the image's values and W1 (`AsOfW`) as `tail_decodeV` reads them.
+* `TailShape.vals`/`TailShape.asOf`: the image's values and W1 (`AsOfWB`) as `tail_decodeB` reads them.
 * `crashTo_tailW`: `crashTo_tailL` for a tail in a window (the image up to `segBytesX`).
 -/
 module
@@ -46,7 +46,7 @@ structure TailShape (X : Nat → w8) (so z0 : Nat) (cs : Nat → Cands) : Prop w
 
 variable {X : Nat → w8} {so z0 : Nat} {cs : Nat → Cands}
 
-/-- The image's values (`tail_decodeV`'s `TailVals`): each byte a candidate, or a zero past
+/-- The image's values (`tail_decodeB`'s `TailVals`): each byte a candidate, or a zero past
 `max so z0` (a crash's zero at or past `lo`, `WinLo`, or past the zeros known). -/
 theorem TailShape.vals (h : TailShape X so z0 cs) {img : List w8}
     (himg : ∀ b, b < img.length →
@@ -61,13 +61,13 @@ theorem TailShape.vals (h : TailShape X so z0 cs) {img : List w8}
     exact .inl (Prod.mk.inj hs).1
   · exact h.val b _ (by omega) hs
 
-/-- W1 of a frame core (`AsOfW`) as the decoding reads it (`TailAsOf`). -/
+/-- W1 of a frame core but bytes 8-9 (`AsOfWB`) as the decoding reads it (`TailAsOfB`). -/
 theorem TailShape.asOf (h : TailShape X so z0 cs) {img : List w8} {o len : Nat}
-    (ha : AsOfW cs (fun b => img.getD b 0) o len) : TailAsOf X so z0 img o len := by
+    (ha : AsOfWB cs (fun b => img.getD b 0) (W1BytesG o len)) : TailAsOfB X so z0 img o len := by
   rcases ha with ha | ⟨n, hn, ha⟩
   · left
-    intro b h1 h2
-    have hb := ha b h1 h2
+    intro b h1 h2 h3 h4
+    have hb := ha b ⟨h1, h2, h3, h4⟩
     dsimp only at hb
     rw [hb]
     by_cases hbs : b < so
@@ -91,8 +91,8 @@ theorem TailShape.asOf (h : TailShape X so z0 cs) {img : List w8} {o len : Nat}
           exact hl q hq (by simp [hq0])
         · rw [if_neg (by omega)]
   · right
-    intro b h1 h2
-    obtain ⟨p, hp, hv, hp0⟩ := ha b h1 h2
+    intro b h1 h2 h3 h4
+    obtain ⟨p, hp, hv, hp0⟩ := ha b ⟨h1, h2, h3, h4⟩
     obtain ⟨hpm, -⟩ := latestAt_mem hp
     dsimp only at hv
     rw [hv]
@@ -277,10 +277,10 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     · omega
   -- W1 along the reader's path, from the fresh reader's
   have hW : ∀ p ∈ acceptsFrom C true f.contents 0 (lastC0 C Mr d lay.cuts),
-      TailAsOf (fun b => (recFrames C R).getD b 0) lay.so lay.z0 f.contents p
+      TailAsOfB (fun b => (recFrames C R).getD b 0) lay.so lay.z0 f.contents p
         (frameCore f.contents p) := by
     have hW0 : ∀ p ∈ acceptsFrom C true f.contents 0 0#32,
-        TailAsOf (fun b => (recFrames C R).getD b 0) lay.so lay.z0 f.contents p
+        TailAsOfB (fun b => (recFrames C R).getD b 0) lay.so lay.z0 f.contents p
           (frameCore f.contents p) := by
       intro p hp
       have hjs : (walInos (entsOf m' lay.j)).drop ((walInos (entsOf m' lay.j)).length - 1) =
@@ -337,7 +337,7 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     rw [← hR]; exact fun k hk => lastRecs_drop_noCrc_recEnc C Mr d lay.cuts hk
   have hty : ∀ y ∈ R, TypOk y := by rw [← hR]; exact lastRecs_typOk C Mr d lay.cuts
   obtain ⟨j, hjj, hjR, hpre, hstop, hhead, hrest, h89⟩ := tail_decodeB hC hfit hty hch hjE hEb
-    (fun y hy => (hRnc jE (by omega) y hy).1) hV hlenI (fun p hp => (hW p hp).toB)
+    (fun y hy => (hRnc jE (by omega) y hy).1) hV hlenI hW
   have hLH : segStart lay.cuts lay.cuts.length ≤ d.H.length := by omega
   have hhdr : (lastHdr Mr d lay.cuts).length ≤ j := by omega
   obtain ⟨nI, hnI⟩ : ∃ nI, nI = j - (lastHdr Mr d lay.cuts).length := ⟨_, rfl⟩

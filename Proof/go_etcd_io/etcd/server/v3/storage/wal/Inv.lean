@@ -281,7 +281,7 @@ found at the generation's start ends a record of the last segment's intended rec
 frames `ReadAll` found (0 for a segment this generation created); a tail's fdatasync comes after the
 encoder's flush, at the end of the records encoded (`sync`'s commit re-establishes it from the
 handle's `pend = []`; `cut`'s and `ReadAll`'s syncs end at a boundary too). The crash of an append
-rests on it (`tail_decode`'s `hEb`, `TailCrashPure.lean`): a frame the reader accepts at a boundary
+rests on it (`tail_decodeB`'s `hEb`, `TailCrashPure.lean`): a frame the reader accepts at a boundary
 is the intended one. It depends on the WAL only through its history and metadata. -/
 def TailBound (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
   ∃ jE, jE ≤ ((segRecs C Mr d lay.cuts).getD lay.cuts.length []).length ∧

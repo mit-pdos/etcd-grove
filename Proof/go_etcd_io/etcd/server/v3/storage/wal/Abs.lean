@@ -1049,15 +1049,53 @@ theorem segExact_metas {g : SegG} {lay : WalLay} (h : SegExact g) :
 
 /-! ## W1 over the ghost candidates -/
 
-/-- The ghost form of `AsOfOne`: the image bytes `img` of `[o, o + len)` against the bytes `bs`'
-candidates. -/
+/-- **The bytes of a frame core `[o, o + len)` the proof uses W1 of**: all but bytes 8-9 (in every frame
+the WAL writes, the record's `Type` field: its tag and one-byte varint; a torn type is handled by the
+proof, `TailCrashPure.lean`'s `tail_decodeB`). The proof's own copy of the byte set of W1's narrower
+clause (design §43.1, `W1Bytes`), not trusted: `w1G_of_W1` alone reads W1. -/
+def W1BytesG (o len b : Nat) : Prop := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9
+
+/-- W1's moment clause (`W1.lean`) over a set of bytes `B`: the values `v` of the bytes in `B` are those of the candidates `cs`
+as of one moment (the last sync, or a change `n > 0` by which each of them had been changed). -/
+def AsOfWB (cs : Nat → Cands) (v : Nat → w8) (B : Nat → Prop) : Prop :=
+  (∀ b, B b → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, B b → ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+omit [GooseExts] in
+/-- `AsOfWB` reads `cs` and `v` only on `B`. -/
+theorem AsOfWB.congr {cs cs' : Nat → Cands} {v v' : Nat → w8} {B : Nat → Prop}
+    (hcs : ∀ b, B b → cs b = cs' b) (hv : ∀ b, B b → v b = v' b)
+    (h : AsOfWB cs v B) : AsOfWB cs' v' B := by
+  rcases h with h | ⟨n, hn, h⟩
+  · left; intro b hb; rw [← hcs b hb, ← hv b hb]; exact h b hb
+  · right; refine ⟨n, hn, fun b hb => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b hb
+    exact ⟨p, hcs b hb ▸ hp, hv b hb ▸ hvp, hp0⟩
+
+omit [GooseExts] in
+/-- **`AsOfWB`'s weak form**: as of the last sync, or each byte `valAt (cs b) n` with some candidate
+stamped in `(0, n]`. -/
+theorem AsOfWB.weak {cs : Nat → Cands} {v : Nat → w8} {B : Nat → Prop}
+    (h : AsOfWB cs v B) :
+    (∀ b, B b → v b = valAt (cs b) 0) ∨
+    ∃ n, 0 < n ∧ ∀ b, B b → v b = valAt (cs b) n ∧ ∃ q ∈ cs b, 0 < q.2 ∧ q.2 ≤ n := by
+  rcases h with h | ⟨n, hn, h⟩
+  · exact Or.inl h
+  · right; refine ⟨n, hn, fun b hb => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b hb
+    obtain ⟨hpm, hpn⟩ := latestAt_mem hp
+    exact ⟨by rw [valAt_latestAt, hp, hvp]; rfl, p, hpm, hp0, hpn⟩
+
+/-- W1's clause over the ghost candidates: the image bytes `img` of `[o, o + len)` but bytes 8-9 (`W1BytesG`)
+against the bytes `bs`' candidates. -/
 def AsOfOneG (bs : List ByteG) (img : List w8) (o len : Nat) : Prop :=
-  AsOfW (fun b => (bs.getD b (0, [])).2) (fun b => img.getD b 0) o len
+  AsOfWB (fun b => (bs.getD b (0, [])).2) (fun b => img.getD b 0) (W1BytesG o len)
 
 /-- **W1 over a crashed WAL directory**, from the ghost candidates: its `.wal` files `js` (in name
 order), their images `img`, read from any of them on with a fresh reader; a file that is a segment
 the invariant knows (`bsOf i = some bs`) has every accepted frame whose core lies in `bs` (`wal-tc3`;
-was: the whole image no longer than `bs`) as of one change of `bs`' candidates. (The image may be longer
+was: the whole image no longer than `bs`) as of one change of `bs`' candidates, but bytes 8-9 of the
+core (`AsOfOneG`). (The image may be longer
 than the bytes the invariant knows in a resize window, I3b: a frame past them is the state's, which the
 ghost state does not see.) -/
 def W1G (C : WalCodec) (js : List Ino) (img : Ino → List w8) (bsOf : Ino → Option (List ByteG)) :
@@ -1140,8 +1178,12 @@ theorem w1G_of_W1 (C : WalCodec) (st st' : Fs.OsState) (m' : Tree) (lay : WalLay
           simp only [hf', imgOf, Option.map_some, Option.getD_some] at hsz; omega
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbl]
         exact (hcand b _ (List.getElem?_eq_getElem hbl)).symm
-      exact AsOfW.congr (fun b hb1 hb2 => (hbyte b hb1 hb2).2.symm)
-        (fun b hb1 hb2 => (hbyte b hb1 hb2).1.symm) h1
+      have h1' : AsOfWB f.cand f'.cache (W1BytesG p.2 (frameCore f'.contents p.2)) := by
+        rcases h1 with h | ⟨n, hn, h⟩
+        · exact .inl fun b hb => h b hb.1 hb.2.1
+        · exact .inr ⟨n, hn, fun b hb => h b hb.1 hb.2.1⟩
+      exact AsOfWB.congr (fun b hb => (hbyte b hb.1 hb.2.1).2.symm)
+        (fun b hb => (hbyte b hb.1 hb.2.1).1.symm) h1'
 
 /-! ## The layout as of the last directory sync (unit `locks`, session 7) -/
 

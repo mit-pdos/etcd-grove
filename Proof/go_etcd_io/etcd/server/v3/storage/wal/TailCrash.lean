@@ -2,8 +2,8 @@
 
 # The tail's crash after appends, lifted to `CrashTo` (W6, pure; `notes/wal-fsext-plan.md`, "W6 implementation log")
 
-`TailCrashPure.lean`'s `tail_decode` says what the reader of a crashed tail reads: the intended records of
-the last segment up to some `j`, at least those below `max so z0`, then a frame it rejects. Here that is
+`TailCrashPure.lean`'s `tail_decodeB` says what the reader of a crashed tail reads: the intended records of
+the last segment up to some `j`, at least those below `max so z0`, then where it stops (`StopAt`). Here that is
 lifted to the WAL's crash condition:
 
 * **the last segment's records** (`lastSegRecs`): the chain from the CRC after every earlier segment
@@ -524,9 +524,9 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         intro b hb; rw [← hcs]; simp only; rw [if_pos (by omega)]
       replace h1 := asOfOneG_asOf h1
       rcases h1 with h1 | ⟨n, hn0, h1⟩
-      · left; intro b hb1 hb2; rw [hcsb b hb2]; exact h1 b hb1 hb2
-      · right; refine ⟨n, hn0, fun b hb1 hb2 => ?_⟩
-        rw [hcsb b hb2]; exact h1 b hb1 hb2
+      · left; intro b hb1 hb2 hb3 hb4; rw [hcsb b hb2]; exact h1 b hb1 hb2 hb3 hb4
+      · right; refine ⟨n, hn0, fun b hb1 hb2 hb3 hb4 => ?_⟩
+        rw [hcsb b hb2]; exact h1 b hb1 hb2 hb3 hb4
     by_cases hc0 : lay.cuts = []
     · rw [hc0, lastC0_nil]; exact hW0
     · -- the first frame is the CRC record, intact: the fresh reader reads as the chained one
@@ -747,7 +747,7 @@ theorem w1G_sync (C : WalCodec) (js : List Ino) (img : Ino → List w8)
   simp only [Option.map_some, Option.some.injEq] at hx
   subst hx
   left
-  intro b hb1 hb2
+  rintro b ⟨hb1, hb2, -, -⟩
   exact h i bs hbs b (by omega)
 
 /-- `CrashTo` reads the files only at the layout's segments. -/
