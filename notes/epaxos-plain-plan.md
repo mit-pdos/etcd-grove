@@ -497,3 +497,32 @@ Open questions for the lead:
   `robust_of_distProtoLisRB*` and, for gryff and quepaxa, the old path), through their `etc/dsv/*.py`
   and kitgen. Do it with the move (comments only, no `Prop` changes), or leave the stale paths until
   each converts (the proofs' imports must change either way)?
+
+## 8. Phase 2
+
+### Step A: the part move (done 2026-12-01, helper h29 of i76)
+
+Branch `epaxos-plain-a/2026-12-01`. `lake build Epaxos` on the VM: 3601 jobs, no error; `etc/gen-init.py
+--check`, `etc/gen-driver-boottable.py --check`, `etc/goose.py --check --project epaxos`, `etc/tier-check.py
+--check`, `etc/dsv/kitgen.py --check` pass.
+
+- **Moved**: the fork's and the driver's translation (regenerated from phase 1's driver: the 17 `cmd`
+  packages gone) and its proofs, `Dsverify/{Code,GeneratedProof,Spec,Proof}/github_com/imdea_software/
+  swiftpaxos_epaxos` to `Epaxos/` (modules `Dsverify.*` to `Epaxos.*`); gods, `Bounds`, `IntnPos`,
+  `DistBridgeLis` were already common homes. The part's registrations module
+  `Epaxos/Proof/runtime/PkgInitDsv.lean` (generated).
+- **Plumbing**: `etc/goose.py` project `epaxos` (`etc/dsv/epaxos.py` deleted); gen-init's `PLAIN_PARTS`
+  entry `epaxos` (`epaxos_special`, the kit's `special` unchanged; programs: `epaxosnet`'s
+  `PkgTable.lean`); `etc/gen-driver-boottable.py`'s `epaxos` (owned `epaxosnet`, `master`, net/rpc,
+  net/http, `g_off_le`, `wfx` net/rpc and net/http; the table's `KitG` is now `BootG`); lakefile
+  `Epaxos` (in `defaultTargets`); `etc/tcb-collections/epaxos.txt` (was `dsv-epaxos.txt`, roots
+  `^Epaxos/Proof/...`, axioms unchanged); `examples/dsverify/epaxos/go.mod` requires `models.lab`;
+  `etc/gates.sh` runs `rpcgen.py --check` of `examples/epaxosnet/rpc.toml`; `etc/exit-allow.txt`'s
+  reasons name `epaxosnet.go`; CLAUDE.md's layout bullet.
+- **Deleted**: the kit's statement (`epaxos_remote_robust`), `TopLevelRobustness`, `TopLevelDefs`,
+  `TopLevelWitness`, `Mains`, `BootCmdsLinked`, the commands' `cmd/<n>/{Base,Init,InitLinked,PkgTable}`.
+  `Addrs.lean` stays (hand-written now) until step B's deployment class replaces it.
+- **Set aside** (`old/epaxos-driver/`, its README says why): `OpProof` (`Op(reps, c, x)`), `ServeDefs`
+  (`serve` gone) and their importers `ServeHelpers`, `ServeReplica`, `ServerSpecs`, `ServerProof`,
+  `ClientProof`, `Link`, and `KitSpecs` (the old `Client(c)`/`Orch()` specs). `BootLinked` builds
+  unchanged (`epaxosnet`'s initializer order is the old one).
