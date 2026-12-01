@@ -286,7 +286,7 @@ theorem accOk_replyVoteW (hm : sim_replyVoteMoved.law) (hu : sim_replyVote.law) 
   rcases List.mem_append.mp ht with ht | ht
   · cases g
     · simp at ht
-    · simp only [if_true, List.mem_singleton] at ht; subst ht; exact hgr rfl
+    · simp only [ite_true, List.mem_singleton] at ht; subst ht; exact hgr rfl
   · rw [List.mem_singleton] at ht
     subst ht
     obtain ⟨k', hN, -, -, hposi⟩ := hS'.node hi
@@ -503,7 +503,183 @@ theorem ae_reply_facts (γ : GNames) (i snd : SID) (hi : i ∈ γ.srvs) (T prev 
   have h2 := proto.log_le_maxI σ i hg.1 hv
   exact ⟨hg, hae, hl, ha, hd, by omega, hv⟩
 
+/-- (helper hh) **A commit read's durable facts, in a lower bound of raft's state**: within the replier's durable
+prefix (`durLb`, or `0`) and below `2^62`. -/
+theorem dur_facts (γ : GNames) (i : SID) (hi : i ∈ γ.srvs) (c : Nat) :
+    gprot.Inv (GF := GF) γ ∗ (⌜c = 0⌝ ∨ gprot.durLb γ i c) ⊢
+    |={⊤}=> ∃ σ : PState, ⌜gprot.GInv γ σ ∧ c ≤ (σ.srv i).dur.1 ∧ c < 2 ^ 62 ∧ i ∈ σ.srvs⌝ ∗ gprot.psLb γ σ := by
+  apply gprot.Inv_read γ ⊤ CoPset.subseteq_top
+  intro σ
+  iintro ⟨Hb, #Hd⟩
+  ihave ⟨Hb, #Hlb⟩ := gprot.InvBody_psLb γ σ $$ Hb
+  unfold gprot.InvBody
+  icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
+  ihave ⟨Hi, Hcl⟩ := gprot.srvs_peek γ σ i hi $$ Hs
+  ihave Hd2 : (gprot.srvG γ i (σ.srv i) ∗ ⌜c ≤ (σ.srv i).dur.1⌝) $$ [Hi]
+  · icases Hd with (%h | #Hd)
+    · iframe Hi; ipureintro; omega
+    · iapply gprot.srvG_dur_lb γ i (σ.srv i) c
+      iframe Hi Hd
+  icases Hd2 with ⟨Hi, %hd⟩
+  ihave Hs := Hcl $$ Hi
+  ihave ⟨Hr, %hb⟩ := gprot.receipt_bound _ $$ Hr
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  iexists σ
+  iframe Hlb
+  ipureintro
+  have hv : i ∈ σ.srvs := by rw [hg.2.1]; exact hi
+  have h1 := proto.dur_le_log σ i hg.1 hv
+  have h2 := proto.log_le_maxI σ i hg.1 hv
+  exact ⟨hg, hd, by omega, hv⟩
+
 end facts
+
+/-! ## The commit read's case, at the frozen view -/
+
+section commit
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+/-- (helper hh, §12.6 R1-R6, R8, R10) **The case of a reply's commit `c`** (`cidxProv`), at the view `v` the report
+finds (the cell at the open entry `γi` of record `y`): `0`; a commit already reported, `c' ≥ c` (a follower commit of
+a closed entry, D3's record with FC2's bound); a leader commit of `T'` (its quorum's acks, `LedA`, `T'` at most `i`'s
+term), with its `cidxLead`; or a follower commit of this flight (`y`'s request an append's success covering `c`). A boot's
+commit is refuted. With a state `σ` later than `σ0` whose log of `i` is `v`'s. -/
+theorem ant_repCommit (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
+    (hids : ac.γg.srvs = ac.ids) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (rc : RCtx GF)
+    (hresp : ∀ j m ok rt, rc.hk.net.resp j m ok rt = respTok ac.γ j m ok) (hns : rc.hk.noSnap = true)
+    (hboot : ∀ c, rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length)
+    (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
+    (v : NodeV) (γi : SpscNames) (y : NetMsg × Bool × Nat × Img) (c : Nat) (σ0 : PState) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ gprot.psLb ac.γg σ0 ∗ cidxProv ac.γg rc i c ∗ viewH ac.γ i v ∗
+      cellH ac.γ i (some γi) ∗ γi ↪[ac.γ.fd i]□ y ⊢
+    |={⊤}=> viewH ac.γ i v ∗ cellH ac.γ i (some γi) ∗ ∃ σ : PState,
+      ⌜gprot.GInv ac.γg σ ∧ GrowsH σ0 σ ∧ v.dur.log = σ.log i ∧ σ.term i ≤ v.dur.term ∧ c ≤ (σ.srv i).dur.1 ∧
+        c < 2 ^ 62 ∧ i ∈ σ.srvs⌝ ∗ gprot.psLb ac.γg σ ∗
+      (⌜c = 0⌝ ∨ (∃ c' : Nat, ⌜c ≤ c'⌝ ∗ tokF ac.γ (.cidx (nameOf i) (c' : Int))) ∨
+       (∃ (T' : Nat) (Q : List (SID × Nat)), ⌜Q ≠ [] ∧ LedA i T' c Q σ ∧ T' ≤ σ.term i⌝ ∗
+          tokSet ac.γ (Q.map (fun jm => Tok.fact (ackFactOf jm.1 i T' jm.2))) ∗ cidxLead ac.γg rc i c T') ∨
+       ⌜∃ (snd0 : SID) (T0 prev0 pt0 : Nat) (ents0 : RLog) (lci0 : Nat), y.1 = .ae snd0 T0 prev0 pt0 ents0 lci0 ∧
+          y.2.1 = true ∧ c ≤ lci0 ∧ c ≤ prev0 + ents0.length⌝) := by
+  iintro ⟨#Hinv, #Hg, #H0, #Hc, Hv, Hcs, #Hy⟩
+  have hi : i ∈ ac.ids := List.mem_of_getElem? hik
+  have hiγ : i ∈ ac.γg.srvs := by rw [hids]; exact hi
+  ihave #Hdc : (⌜c = 0⌝ ∨ gprot.durLb ac.γg i c) $$ []
+  · iunfold cidxProv at Hc
+    icases Hc with (%h | ⟨#Hd, -⟩)
+    · ileft; ipureintro; exact h
+    · iright; iexact Hd
+  imod dur_facts ac.γg i hiγ c $$ [Hg Hdc] with ⟨%σd, %hσd, #Hd⟩
+  · iframe Hg Hdc
+  obtain ⟨-, hdd, hc62, hid⟩ := hσd
+  iunfold cidxProv at Hc
+  icases Hc with (%h0 | ⟨-, #Hw⟩)
+  · imod ant_viewNow ac γa hlk hids k i hik v σ0 σd $$ [Hv] with ⟨Hv, %σ, %hσ, #Hlb⟩
+    · iframe Hinv Hg Hv H0 Hd
+    obtain ⟨hgσ, h0σ, hdσ, hlog, hterm⟩ := hσ
+    imodintro
+    iframe Hv Hcs
+    iexists σ
+    iframe Hlb
+    isplitr
+    · ipureintro
+      exact ⟨hgσ, h0σ, hlog, hterm, Nat.le_trans hdd (hdσ.2.2.2.2.2.2.2.2.2.2.1 i hid), hc62,
+        by rw [hdσ.1]; exact hid⟩
+    ileft; ipureintro; exact h0
+  iunfold cidxWhy at Hw
+  icases Hw with (⟨%T', #Hld⟩ | #Hf | #Hb)
+  · -- a leader commit of `T'`
+    ihave #Hld' := Hld
+    iunfold cidxLead at Hld
+    icases Hld with ⟨%n0, #HlT, #Hn0, %hn0, ⟨%kk, %p, %hkk, #Hcm⟩, #HlC, -⟩
+    iunfold ledCommit at HlC
+    icases HlC with ⟨%p', %ec, %Q, #Hll, %hQ, #HQ⟩
+    ihave ⟨%Q', %hQ', #Hts⟩ := matchJ_acks ac.γ ac.γg rc i T' c hresp hns Q $$ HQ
+    imod gprot.ledCommit_get ac.γg ⊤ CoPset.subseteq_top σd i T' c n0 kk p p' ec Q hn0 hQ.1 hQ.2 ac.fixed
+      $$ [Hg Hd HlT Hn0 Hcm Hll] with ⟨%σ2, %hσ2, #H2⟩
+    · iframe Hg Hd HlT Hn0 Hcm Hll
+    obtain ⟨hg2, hgr, hl, hlen0, hcm, hQsrv, hQlen⟩ := hσ2
+    have hnd : Q.Nodup := hQ.2.1
+    have hsrvs : σ2.srvs = ac.γg.srvs := hg2.2.1
+    have hle := length_le_filter_ne Q i hnd
+    have hlen' : (Q'.map Prod.fst).length = (Q.filter (fun x => x ≠ i)).length := by rw [hQ'.1]
+    rw [List.length_map] at hlen'
+    have hQne : Q' ≠ [] := by
+      intro e; rw [e, List.length_nil] at hlen'
+      rw [hsrvs] at hQlen; omega
+    have hA : LedA i T' c Q' σ2 := by
+      refine ⟨hl, hlen0, ⟨kk, p, hkk, hcm⟩, ?_, fun jm hjm => ?_, by omega⟩
+      · rw [hQ'.1]; exact hnd.filter _
+      · have hm : jm.1 ∈ Q.filter (fun x => x ≠ i) := by
+          rw [← hQ'.1]; exact List.mem_map_of_mem hjm
+        rw [List.mem_filter] at hm
+        exact ⟨hQsrv _ hm.1, by simpa using hm.2, hQ'.2 jm hjm⟩
+    imod ant_viewNow ac γa hlk hids k i hik v σ0 σ2 $$ [Hv] with ⟨Hv, %σ, %hσ, #Hlb⟩
+    · iframe Hinv Hg Hv H0 H2
+    obtain ⟨hgσ, h0σ, h2σ, hlog, hterm⟩ := hσ
+    have hdσ := GrowsH.trans hgr h2σ
+    have hlσ : σ.leader T' = some i := h2σ.2.2.1 T' i hl
+    imodintro
+    iframe Hv Hcs
+    iexists σ
+    iframe Hlb
+    isplitr
+    · ipureintro
+      exact ⟨hgσ, h0σ, hlog, hterm, Nat.le_trans hdd (hdσ.2.2.2.2.2.2.2.2.2.2.1 i hid), hc62,
+        by rw [hdσ.1]; exact hid⟩
+    iright; iright; ileft
+    iexists T', Q'
+    iframe Hts Hld'
+    ipureintro
+    exact ⟨hQne, LedA.growsH hA h2σ, leader_le_term hgσ.1 hlσ⟩
+  · -- a follower commit: this flight's, or a closed entry's record
+    icases Hf with ⟨%T0, %prev0, %pt0, %ents0, %lci0, %snd0, %γc, -, -, -, #Hdn, -, %hcov⟩
+    rw [hdone]
+    dsimp only
+    iunfold antDone at Hdn
+    icases Hdn with ⟨%im0, -, #Hy0⟩
+    imod ant_repRec ac γa hlk i hi γi γc (.ae snd0 T0 prev0 pt0 ents0 lci0) T0 im0
+      ⟨rfl, snd0, T0, prev0, pt0, ents0, lci0, rfl⟩ $$ [Hcs] with ⟨Hcs, Hr⟩
+    · iframe Hinv Hcs Hy0
+    imod ant_viewNow ac γa hlk hids k i hik v σ0 σd $$ [Hv] with ⟨Hv, %σ, %hσ, #Hlb⟩
+    · iframe Hinv Hg Hv H0 Hd
+    obtain ⟨hgσ, h0σ, hdσ, hlog, hterm⟩ := hσ
+    icases Hr with (%hγ | ⟨%c', %hlow, #Htk⟩)
+    · subst γc
+      ihave %hyy := ghostMapElem_agree γi (ac.γ.fd i) DFrac.discard DFrac.discard y _ $$ Hy Hy0
+      imodintro
+      iframe Hv Hcs
+      iexists σ
+      iframe Hlb
+      isplitr
+      · ipureintro
+        exact ⟨hgσ, h0σ, hlog, hterm, Nat.le_trans hdd (hdσ.2.2.2.2.2.2.2.2.2.2.1 i hid), hc62,
+          by rw [hdσ.1]; exact hid⟩
+      iright; iright; iright
+      ipureintro
+      rw [hyy]
+      exact ⟨snd0, T0, prev0, pt0, ents0, lci0, rfl, rfl, hcov.1, hcov.2⟩
+    · imodintro
+      iframe Hv Hcs
+      iexists σ
+      iframe Hlb
+      isplitr
+      · ipureintro
+        exact ⟨hgσ, h0σ, hlog, hterm, Nat.le_trans hdd (hdσ.2.2.2.2.2.2.2.2.2.2.1 i hid), hc62,
+          by rw [hdσ.1]; exact hid⟩
+      iright; ileft
+      iexists c'
+      iframe Htk
+      ipureintro
+      exact Nat.le_trans (Nat.le_min.mpr hcov) hlow
+  · -- restored at boot: none
+    iexfalso
+    iapply hboot c $$ Hb
+
+end commit
 
 end HraftAnt
 end EtcdGrove
