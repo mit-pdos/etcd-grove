@@ -1073,7 +1073,9 @@ def kit_roots(m):
     goose project's first owned directory."""
     kg = getattr(m, 'KITGEN', {})
     if 'proof_roots' in kg:
-        return kg['proof_roots']
+        # (2026-12-01, plain-export) a root written as a path (hraft's `github_com/hashicorp`) matched no
+        # module, so every other kit's challenge shipped hraft's proofs: a root is a module prefix
+        return [r.replace('/', '.') for r in kg['proof_roots']]
     owned = getattr(m, 'GOOSE', {}).get('owned', [])
     return [owned[0].replace('/', '.')] if owned else []
 
