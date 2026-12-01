@@ -1,5 +1,9 @@
 # dsv-paxos: dsverify-lab's paxos kit on the net extension (phase 6, first kit)
 
+**History (2026-12-01):** paxos is no longer a kit: it is the plain part `Paxos/` (project `paxos`,
+collection `paxos.txt`), converted to vr's form (`notes/paxos-plain-plan.md`). This note describes the kit
+as it was; the paths below are its paths then.
+
 Branch `dsv-paxos` (2026-11-22). Plan: `notes/dsverify-net-port-plan.md`, phase 6. Source:
 dsverify-lab `master` `7a84fb35`, `examples/paxos/` (run `paxos-net-3`, proof at tag `final`,
 bumped there to Perennial `3afd77e35`; read only, nothing in the lab changed).

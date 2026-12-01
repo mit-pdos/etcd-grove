@@ -13,7 +13,8 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
-`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md) and swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
+`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
+notes/paxos-plain-plan.md) and swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
 notes/swiftpaxos-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
@@ -26,7 +27,7 @@ ARGS=[a for a in sys.argv[1:] if not a.startswith('-')]
 class Driver:
   """One driver's boot table.
 
-  - `root`: its part's module root (`Net`, `Vr`, `SwiftPaxos`);
+  - `root`: its part's module root (`Net`, `Vr`, `Paxos`, `SwiftPaxos`);
   - `pkg`: its program's package (the namespace of the table);
   - `dir`: its package's directory under `<root>/Proof/` (`BootTable.lean` is written there);
   - `table`: its `PkgTable.lean`, relative to `dir`;
@@ -82,6 +83,15 @@ DRIVERS={
                owned_doc="the path of encoding/json's first run, `vsrnet`, go-vsr's `replica` and"
                " `network`, encoding/json, whose first initializations the boot proves: `BootLinked.lean`",
                g_off_le=True),
+  'paxos': Driver(root='Paxos', pkg='github_com.xiang90.paxos.examples.paxosnet',
+                  dir='github_com/xiang90/paxos/examples/paxosnet', table='PkgTable.lean', owned=[],
+                  name='paxosnet', title='paxos',
+                  source="`paxosnet`'s `PkgTable.lean`: every machine runs `paxosnet`'s initialization,"
+                  " then its entry point",
+                  owned_doc="`paxosnet` alone: every other package's first initialization is its"
+                  " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
+                  " point after it)",
+                  g_off_le=True),
   'swiftpaxos': Driver(root='SwiftPaxos', pkg=f'{SW}.examples.swiftnet',
                        dir=f'{SW.replace(".", "/")}/examples/swiftnet', table='PkgTable.lean',
                        owned=[f'{SW}.swift', 'github_com.orcaman.concurrent_map', f'{SW}.client',

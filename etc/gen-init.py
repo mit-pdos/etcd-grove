@@ -41,10 +41,13 @@ translation, and `Closures.lean`, the func literals its package fact names (`DAG
   etc/gen-init.py PKG...     regenerate these packages (Lean names, `go_etcd_io.etcd.pkg.v3.wait`)
   etc/gen-init.py --list     print the paths of every file it generates (writes nothing)
 
-In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`), the generated files the
-export leaves out (the other kits' linking modules, `InitLinked.lean`: their proofs), which its
-`CHALLENGE.txt` lists as `left-gen-init: PATH`, are neither written nor checked while absent; every
-other generated file is, as here.
+In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`, `etc/challenge-export.py`),
+the generated files the export leaves out, which its `CHALLENGE.txt` lists as `left-gen-init: PATH`,
+are neither written nor checked while absent; the examples it leaves out whole (every other one: their
+Lean is not shipped, notes/plain-export.md), which it lists as `left-kit: NAME` (a kit of `Dsverify/`)
+and `left-part: NAME` (a `PLAIN_PARTS` entry), are not generated at all, and a registrations module
+(`PkgInitExt`, a part's `PkgInitDsv`) is then checked to hold at least the registrations the shipped
+examples' files name (the left-out examples' stay in it); every other generated file is, as here.
 """
 import dataclasses, glob, json, os, re, sys, types
 
@@ -6102,9 +6105,13 @@ def gen_ext():
             ext_local('Proof/runtime/PkgInitExtRaft.lean', EXT_RAFT_DOC, EXT_MAIN)]
 
 
+EXT_PATHS = {'Proof/runtime/PkgInitExt.lean'}  # the registrations modules (`gen_ext`, `ext_local`)
+
+
 def ext_local(path, doc, exts):
     """A tree's registrations module (`path`) of the external initializers `exts` (package -> its
     translation's module)."""
+    EXT_PATHS.add(path)
     L = [doc, 'module', '', 'public import Proof.runtime.PkgInitExt']
     L += [f'public import {m}' for m in sorted(set(exts.values()))]
     L = ext_ns(L)
@@ -6858,6 +6865,10 @@ def kvraft_inits():
 #   etc/dsv/README.md; `goose.dsv_kits()` loads them), which `kit_part` turns into an entry.
 DSV_ROOT = 'Dsverify'
 DSV_KITS = _goose.DSV_KITS
+# an exported challenge's left-out examples (the module docstring): not generated
+_CHALLENGE = open('CHALLENGE.txt').read() if os.path.exists('CHALLENGE.txt') else ''
+LEFT_KITS = set(re.findall(r'(?m)^left-kit: (\S+)$', _CHALLENGE))
+LEFT_PARTS = set(re.findall(r'(?m)^left-part: (\S+)$', _CHALLENGE))
 
 
 @dataclasses.dataclass
@@ -7062,6 +7073,7 @@ calls).''',
             'try wp_auto',
             f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#F{x}, #M{x}⟩']
     return SPECIAL
+PAXOS_PKG = 'github_com.xiang90.paxos'
 
 
 # The plain parts, one entry each (notes/vr-plain-plan.md).
@@ -7108,6 +7120,16 @@ PLAIN_PARTS = [
         main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS,
         hyp_inits=['encoding.gob'],
         special=swift_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
+    # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
+    # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
+    Part(
+        name='paxos', root='Paxos',
+        pkgs=[PAXOS_PKG, f'{PAXOS_PKG}.examples.paxosnet'],
+        programs={f'{PAXOS_PKG}.examples.paxosnet':
+                  f'Proof/{PAXOS_PKG.replace(".", "/")}/examples/paxosnet/PkgTable.lean'},
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
 ]
@@ -7300,7 +7322,10 @@ def part_inits(main_txt, root, parts, always_ext=False):
 def dsv_inits(main_txt):
     """`Dsverify/`'s generated files (`part_inits` of every kit, with the part's registrations
     module `PkgInitDsv.lean` always), and the stale ones."""
-    return part_inits(main_txt, DSV_ROOT, [kit_part(k) for k in DSV_KITS], always_ext=True)
+    kits = [kit_part(k) for k in DSV_KITS if k.KIT not in LEFT_KITS]
+    if not kits:
+        return [], []  # (a challenge that ships no kit: nothing of `Dsverify/` is generated)
+    return part_inits(main_txt, DSV_ROOT, kits, always_ext=True)
 
 
 def main(argv):
@@ -7325,6 +7350,8 @@ def main(argv):
         outs += o
         stale += st
         for part in PLAIN_PARTS:
+            if part.name in LEFT_PARTS:
+                continue
             o, st = part_inits(main_txt, part.root, [part])
             outs += o
             stale += st
@@ -7345,8 +7372,8 @@ def main(argv):
             print(path)
         return
     # an exported challenge's left-out generated files (the module docstring): skipped while absent
-    if os.path.exists('CHALLENGE.txt'):
-        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', open('CHALLENGE.txt').read()))
+    if _CHALLENGE:
+        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', _CHALLENGE))
         outs = [(path, txt) for path, txt in outs if not (path in left and not os.path.exists(path))]
     # the files of the parts' that are now the main tree's (`shared_inits`), and the parts' former
     # copies of `PkgInitExt` (L1, 2026-11-24): stale, to delete
@@ -7360,6 +7387,11 @@ def main(argv):
     for path, txt in outs:
         old = open(path).read() if os.path.exists(path) else None
         if old == txt:
+            continue
+        if (LEFT_KITS or LEFT_PARTS) and path in EXT_PATHS and old is not None and \
+                set(txt.splitlines()) <= set(old.splitlines()):
+            # a challenge's registrations module: the left-out examples' registrations stay (the shipped
+            # examples' files name a subset of them)
             continue
         if check:
             bad.append(path)

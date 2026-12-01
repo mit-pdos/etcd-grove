@@ -177,6 +177,12 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (`Proof/runtime/PkgInitFirst.lean`); no copies. Its result `vr_robust` is hraft's form (every
   deployment a Go value, checked by the programs); its initializers by `etc/gen-init.py` (its entry
   of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
+- `Paxos/` is another, converted to vr's form (`notes/paxos-plain-plan.md`, in progress: its top-level
+  statement `paxos_robust` is phase 2's): a write-once register decided by dsverify-lab's fork of
+  xiang90/paxos with our driver `examples/dsverify/paxos/examples/paxosnet` (project `paxos`), over
+  `Net/`'s `net` and remote and the main tree's lintest and porcupine. Initializers: its entry of
+  `PLAIN_PARTS`; boot table: its entry of `DRIVERS`. Nothing outside it imports it; trust base:
+  `etc/tcb-collections/paxos.txt`.
 - `SwiftPaxos/` is another, converted to vr's form (`notes/swiftpaxos-plain-plan.md`, in progress: its
   top-level statement is phase 2's): dsverify-lab's SwiftPaxos fork with our driver
   `examples/dsverify/swiftpaxos/examples/swiftnet` (project `swiftpaxos`), google/uuid and concurrent-map,

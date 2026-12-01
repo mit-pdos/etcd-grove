@@ -1201,6 +1201,25 @@ PROJECTS = [
                            "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
     ),
     Project(
+        name="paxos",
+        # paxos (notes/paxos-plain-plan.md; etcd-grove#76; until 2026-12-01 the kit dsv-paxos,
+        # notes/dsv-paxos.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos
+        # (examples/paxos/fork/paxos at lab master 7a84fb35) with our driver on examples/lib/remote,
+        # `examples/dsverify/paxos` (a Go module of its own, module path the fork's). Into the part
+        # `Paxos/`, with remote and `net` the part `Net/`'s, lintest and porcupine the main tree's,
+        # marshal Perennial's.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "paxos"),
+        root="Paxos",
+        lean_roots=["github.com/xiang90/paxos=Paxos",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=[".", "./examples/paxosnet"],
+        owned=[os.path.join("github_com", "xiang90")],
+    ),
+    Project(
         name="gods",
         # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
         # Next/Prev, rewritten without goto: models/README.md), with its bodies, into the main tree
