@@ -63,6 +63,45 @@ theorem wp_digit (n : w64) :
   iapply HΦ
   itrivial
 
+theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
+    {{ (True : IProp GF) }}
+      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digits)) (Val #n))
+    {{ (s : GoString), RET #s; True }} := by
+  induction k with
+  | zero =>
+    intro n hn
+    wp_start as -
+    wp_auto
+    wp_if_destruct
+    · wp_apply wp_digit
+      iapply HΦ
+      itrivial
+    · exfalso; simp at hn; word
+  | succ k ih =>
+    intro n hn
+    wp_start as -
+    wp_auto
+    wp_if_destruct
+    · wp_apply wp_digit
+      iapply HΦ
+      itrivial
+    · wp_apply ih (n / W64 10) (by rw [Nat.pow_succ] at hn; word) as %s1 -
+      wp_apply wp_digit
+      iapply HΦ
+      itrivial
+
+/-- `digits(n)`: some string (`n` in decimal; the log's). -/
+theorem wp_digits (n : w64) :
+    {{ (True : IProp GF) }}
+      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digits)) (Val #n))
+    {{ (s : GoString), RET #s; True }} := by
+  iintro %Φ - HΦ
+  iapply wp_digits_aux 19 n (by word) $$ []
+  · itrivial
+  iintro !> %s -
+  iapply HΦ
+  itrivial
+
 /-- `flag(x)`: `flagB x`. -/
 theorem wp_flag (x : Bool) :
     {{ (True : IProp GF) }}

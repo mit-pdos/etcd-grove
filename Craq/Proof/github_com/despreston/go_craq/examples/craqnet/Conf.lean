@@ -47,26 +47,27 @@ instance msg_countable [GooseExts] : Pos.Countable msg :=
       obtain ⟨h1, h2⟩ := h
       subst h1 h2; rfl)
 
-/-- A configuration `decode` accepts: a chain of 3 to `MaxChain` = 5, at most 2 late, a read
-mode. -/
-def confOk [GooseExts] (conf : Conf) : Prop :=
-  3 ≤ uint.Z conf.N' ∧ uint.Z conf.N' ≤ 5 ∧ uint.Z conf.Late' ≤ 2 ∧ uint.Z conf.ReadTail' ≤ 1
+/-- A configuration `decode(b, n)` accepts: a chain of `N = n` nodes (every chain machine), at
+most `MaxLate` = 2 of them late and fewer than `N`, a read mode. -/
+def confOk [GooseExts] (n : Nat) (conf : Conf) : Prop :=
+  uint.Z conf.N' = n ∧ uint.Z conf.Late' ≤ 2 ∧ uint.Z conf.Late' < uint.Z conf.N' ∧
+    uint.Z conf.ReadTail' ≤ 1
 
-/-- A removal `decode` accepts for `conf`: of a chain node `2..N+1`, after `1..K-1` operations. -/
+/-- A removal `decode` accepts for `conf`: of a chain node (an index below `N`), after `1..K-1`
+operations. -/
 def remOk [GooseExts] (conf : Conf) (r : removal) : Prop :=
-  2 ≤ uint.Z r.Node' ∧ uint.Z r.Node' ≤ uint.Z conf.N' + 1 ∧ 1 ≤ uint.Z r.After' ∧
-    uint.Z r.After' < 6
+  uint.Z r.Node' < uint.Z conf.N' ∧ 1 ≤ uint.Z r.After' ∧ uint.Z r.After' < 6
 
 /-- The removals of an accepted message: at most `MaxRemovals` = 2, each `remOk`. -/
 def remsOk [GooseExts] (conf : Conf) (rs : List removal) : Prop :=
   rs.length ≤ 2 ∧ ∀ r ∈ rs, remOk conf r
 
-/-- What `plan` picks: one or two removals, each asked for by a client machine below `NC` = 5,
-each `remOk`. -/
-def planOk [GooseExts] (conf : Conf) (rs : List removal) : Prop :=
-  1 ≤ rs.length ∧ rs.length ≤ 2 ∧ ∀ r ∈ rs, uint.Z r.Client' < 5 ∧ remOk conf r
+/-- What `plan(conf, nc)` picks: one or two removals, each asked for by a client machine below
+`nc`, each `remOk`. -/
+def planOk [GooseExts] (nc : Nat) (conf : Conf) (rs : List removal) : Prop :=
+  1 ≤ rs.length ∧ rs.length ≤ 2 ∧ ∀ r ∈ rs, uint.Z r.Client' < nc ∧ remOk conf r
 
-theorem planOk_len [GooseExts] {conf : Conf} {rs : List removal} (h : planOk conf rs) :
+theorem planOk_len [GooseExts] {nc : Nat} {conf : Conf} {rs : List removal} (h : planOk nc conf rs) :
     rs.length ≤ 2 := h.2.1
 
 theorem remsOk_nil [GooseExts] (conf : Conf) : remsOk conf [] := by

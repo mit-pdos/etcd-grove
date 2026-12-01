@@ -32,6 +32,7 @@ module
 
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.KitDefs
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.Conf
+public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.DeployRepr
 public import Craq.Proof.github_com.despreston.go_craq.Craq.LogHyp
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Pkg
 public import Net.Spec.net.Dial
@@ -322,10 +323,10 @@ variable [package_sem' : github_com.despreston.go_craq.examples.craqnet.Assumpti
 trusts only what `decode` checks). -/
 def confProto : Proto GF := fun _ _ => iprop(True)
 
-/-- A message `awaitConf` sends on its channel: an accepted configuration and its removals, the
-slice owned (fresh from `decode`). -/
-def msgOk (m : msg) : IProp GF :=
-  iprop(⌜confOk m.conf'⌝ ∗ ∃ rs : List removal, m.rs' ↦* rs ∗ ⌜remsOk m.conf' rs⌝)
+/-- A message `awaitConf` sends on its channel (in a deployment of `n` chain nodes): an accepted
+configuration and its removals, the slice owned (fresh from `decode`). -/
+def msgOk (n : Nat) (m : msg) : IProp GF :=
+  iprop(⌜confOk n m.conf'⌝ ∗ ∃ rs : List removal, m.rs' ↦* rs ∗ ⌜remsOk m.conf' rs⌝)
 
 end defs
 
@@ -355,27 +356,34 @@ theorem wp_rnd (n : w64) (hn : n ≠ W64 0) :
   have hlt : x % n < n := BitVec.umod_lt x (by word)
   word
 
-/-- `choose()`: a configuration `decode` accepts. -/
-theorem wp_choose :
+/-- `choose(n)` of `n ≥ 1`: a configuration `decode(b, n)` accepts. -/
+theorem wp_choose (n : w64) (hn : 1 ≤ uint.Z n) :
     {{ (True : IProp GF) }}
-      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.choose)) (Val #()))
-    {{ (conf : Conf), RET #conf; ⌜confOk conf⌝ }} := by
+      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.choose)) (Val #n))
+    {{ (conf : Conf), RET #conf; ⌜confOk (uint.nat n) conf⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_rnd (W64 3) (by decide) as %a %Ha
-  wp_apply wp_rnd (W64 3) (by decide) as %b %Hb
-  wp_apply wp_rnd (W64 2) (by decide) as %c %Hc
-  iapply HΦ
-  ipureintro
-  unfold confOk
-  simp only
-  refine ⟨by word, by word, by word, by word⟩
+  wp_if_destruct
+  · wp_apply wp_rnd n (by intro h; subst h; word) as %a %Ha
+    wp_apply wp_rnd (W64 2) (by decide) as %c %Hc
+    iapply HΦ
+    ipureintro
+    unfold confOk
+    simp only
+    refine ⟨by word, by word, by word, by word⟩
+  · wp_apply wp_rnd (W64 3) (by decide) as %a %Ha
+    wp_apply wp_rnd (W64 2) (by decide) as %c %Hc
+    iapply HΦ
+    ipureintro
+    unfold confOk
+    simp only
+    refine ⟨by word, by word, by word, by word⟩
 
-/-- `plan(conf)` of an accepted `conf`: one or two removals, `planOk`. -/
-theorem wp_plan (conf : Conf) (hok : confOk conf) :
+/-- `plan(conf, nc)` of an accepted `conf` and `nc ≥ 1` clients: one or two removals, `planOk`. -/
+theorem wp_plan (n : Nat) (conf : Conf) (hok : confOk n conf) (nc : w64) (hnc : 1 ≤ uint.Z nc) :
     {{ (True : IProp GF) }}
-      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.plan)) (Val #conf))
-    {{ (rs : GoSlice), RET #rs; ∃ rl : List removal, rs ↦* rl ∗ ⌜planOk conf rl⌝ }} := by
+      (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.plan)) (Val #conf)) (Val #nc))
+    {{ (rs : GoSlice), RET #rs; ∃ rl : List removal, rs ↦* rl ∗ ⌜planOk (uint.nat nc) conf rl⌝ }} := by
   wp_start
   wp_auto
   wp_apply wp_rnd (W64 2) (by decide) as %n %Hn
@@ -383,7 +391,7 @@ theorem wp_plan (conf : Conf) (hok : confOk conf) :
       "i" ∷ i_ptr ↦ j ∗ "rs" ∷ rs_ptr ↦ rsl ∗ "Hrs" ∷ rsl ↦* l ∗
       "Hcap" ∷ ownSliceCap removal rsl (DFrac.own 1) ∗
       "%Hinv" ∷ ⌜l.length = uint.nat j ∧ uint.Z j ≤ uint.Z (W64 1 + n) ∧
-        ∀ r ∈ l, uint.Z r.Client' < 5 ∧ remOk conf r⌝ : IProp GF) $$ [i rs]
+        ∀ r ∈ l, uint.Z r.Client' < uint.nat nc ∧ remOk conf r⌝ : IProp GF) $$ [i rs]
   · iexists W64 0, slice.nil, []
     iframe i rs
     isplitr; · iapply ownSlice_nil
@@ -393,11 +401,11 @@ theorem wp_plan (conf : Conf) (hok : confOk conf) :
   wp_for HI
   wp_if_destruct
   · have hN : conf.N' ≠ W64 0 := by intro h; unfold confOk at hok; rw [h] at hok; word
-    wp_apply wp_rnd (W64 5) (by decide) as %rc %Hrc
+    wp_apply wp_rnd nc (by intro h; subst h; word) as %rc %Hrc
     wp_apply wp_rnd conf.N' hN as %rn %Hrn
     wp_apply wp_rnd (W64 6 - W64 1) (by decide) as %ra %Hra
     wp_apply wp_slice_literal (V := removal)
-      (l := [({ Client' := rc, Node' := W64 2 + rn, After' := W64 1 + ra } : removal)])
+      (l := [({ Client' := rc, Node' := rn, After' := W64 1 + ra } : removal)])
     isplitr
     · ipureintro; rfl
     iintro %kp ⟨Htmp, -⟩
@@ -415,7 +423,7 @@ theorem wp_plan (conf : Conf) (hok : confOk conf) :
     · exact Hinv.2.2 r h
     · simp only [List.mem_singleton] at h; subst h
       unfold confOk at hok; unfold remOk; simp only
-      refine ⟨by word, by word, by word, by word, by word⟩
+      refine ⟨by word, by word, by word, by word⟩
   · iapply HΦ
     iexists l
     iframe Hrs
@@ -495,12 +503,12 @@ theorem wp_Conf_String (conf : Conf) :
   wp_pures
   iStructNamed c
   wp_if_destruct
-  · wp_apply wp_digit
-    wp_apply wp_digit
-    wp_apply wp_digit
+  · wp_apply wp_digits as %ds -
+    wp_apply wp_digits as %ds -
+    wp_apply wp_digits as %ds -
     iapply HΦ; itrivial
-  · wp_apply wp_digit
-    wp_apply wp_digit
+  · wp_apply wp_digits as %ds -
+    wp_apply wp_digits as %ds -
     iapply HΦ; itrivial
 
 set_option hygiene false in
@@ -628,9 +636,6 @@ local macro "dec_body" iv:term:max bA:term:max bB:term:max : tactic => `(tactic|
   wp_if_destruct
   · wp_for_post
     dec_fail
-  wp_if_destruct
-  · wp_for_post
-    dec_fail
   wp_apply wp_slice_literal
     (l := [({ Client' := W64 0, Node' := W64 (uint.Z $bA), After' := W64 (uint.Z $bB) } :
       removal)])
@@ -654,13 +659,13 @@ local macro "dec_body" iv:term:max bA:term:max bB:term:max : tactic => `(tactic|
     unfold confOk at hok; unfold remOk; simp only; word))
 
 
-/-- `decode(b)` of eight bytes: `ok` only for a message whose configuration and removals meet
-`msgOk`. -/
-theorem wp_decode (b : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 8) :
+/-- `decode(b, n)` of eight bytes: `ok` only for a message whose configuration and removals meet
+`msgOk n`. -/
+theorem wp_decode (b : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 8) (n : w64) :
     {{ (b ↦*{dq} bs : IProp GF) }}
-      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.decode)) (Val #b))
+      (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.decode)) (Val #b)) (Val #n))
     {{ (conf : Conf) (rs : GoSlice) (ok : Bool), RET (PairV (PairV #conf #rs) #ok);
-        b ↦*{dq} bs ∗ (⌜ok = false⌝ ∨ msgOk { conf' := conf, rs' := rs }) }} := by
+        b ↦*{dq} bs ∗ (⌜ok = false⌝ ∨ msgOk (uint.nat n) { conf' := conf, rs' := rs }) }} := by
   wp_start as Hb
   ihave %Hl := ownSlice_len _ _ _ $$ Hb
   have hbl : sint.Z b.len = 8 := by have := Hl.1; rw [hlen] at this; word
@@ -673,6 +678,7 @@ theorem wp_decode (b : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 
   ld_byte b1
   ld_byte b2
   wp_if_destruct
+  rotate_left
   · dec_fail
   wp_if_destruct
   · dec_fail
@@ -683,7 +689,7 @@ theorem wp_decode (b : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 
   ld_byte b3
   wp_if_destruct
   · dec_fail
-  have hok : confOk { N' := W64 (uint.Z b0), Late' := W64 (uint.Z b1), ReadTail' := W64 (uint.Z b2) } := by
+  have hok : confOk (uint.nat (W64 (uint.Z b0))) { N' := W64 (uint.Z b0), Late' := W64 (uint.Z b1), ReadTail' := W64 (uint.Z b2) } := by
     unfold confOk; simp only at *; word
   generalize hcf : ({ N' := W64 (uint.Z b0), Late' := W64 (uint.Z b1), ReadTail' := W64 (uint.Z b2) } :
     Conf) = cf at *
@@ -861,31 +867,45 @@ theorem wp_sendConf
     iapply HΦ
     iexact Hb
 
-theorem confAddrs_proto (i : Nat) (a : GoString) (h : confAddrs[i]? = some a) :
-    ([∗list] x ∈ confAddrs, addrProto (Gg := hG.goose_globalGS) x confProto confProto) ⊢
-      addrProto (Gg := hG.goose_globalGS) a confProto confProto := by
-  iintro H
-  iapply BigSepL.bigSepL_lookup h $$ H
+theorem cfgAddrs_client (D : craq_dist.Deployment) (c : Nat) (ca : craq_dist.ClientAddrs)
+    (h : D.clients[c]? = some ca) : D.cfgAddrs[c]? = some ca.conf := by
+  have hc : c < D.clients.length := by
+    rcases (List.getElem?_eq_some_iff.1 h) with ⟨hc, -⟩; exact hc
+  unfold craq_dist.Deployment.cfgAddrs
+  rw [List.getElem?_append_left (by simpa using hc), List.getElem?_map, h]; rfl
 
-/-- `configure(conf, rs)` of an accepted configuration and at most two removals: every client
-machine's configuration address and chain machine `2..N+1`'s, each until acknowledged. -/
+theorem cfgAddrs_node (D : craq_dist.Deployment) (i : Nat) (na : craq_dist.NodeAddrs)
+    (h : D.nodes[i]? = some na) : D.cfgAddrs[D.clients.length + i]? = some na.conf := by
+  unfold craq_dist.Deployment.cfgAddrs
+  rw [List.getElem?_append_right (by simp), List.length_map,
+    show D.clients.length + i - D.clients.length = i by omega, List.getElem?_map, h]; rfl
+
+/-- `configure(d, conf, rs)` of an accepted configuration and at most two removals: every client
+machine's configuration address and every chain machine's, each until acknowledged. -/
 theorem wp_configure [LogSpecs GF]
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
+    (v : Deployment) (D : craq_dist.Deployment) (n : Nat)
     (conf : Conf) (rs : GoSlice) (rl : List removal) (dq : DFrac) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ rs ↦*{dq} rl ∗ ⌜confOk conf ∧ rl.length ≤ 2⌝ ∗
-        [∗list] a ∈ confAddrs, addrProto (Gg := hG.goose_globalGS) a confProto confProto }}
-      (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.configure)) (Val #conf))
-        (Val #rs))
+    {{ isPkgInit (PROP := IProp GF) kpkg ∗ craq_dist.deployRepr v D ∗ rs ↦*{dq} rl ∗
+        ⌜confOk n conf ∧ rl.length ≤ 2⌝ ∗
+        [∗list] a ∈ D.cfgAddrs, addrProto (Gg := hG.goose_globalGS) a confProto confProto }}
+      (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.configure)) (Val #v))
+        (Val #conf)) (Val #rs))
     {{ RET #(); rs ↦*{dq} rl }} := by
-  wp_start as ⟨Hrs, %Hok, #Hpr⟩
+  wp_start as ⟨#Hd, Hrs, %Hok, #Hpr⟩
+  iunfold craq_dist.deployRepr at Hd
+  icases Hd with ⟨%Hco, #Hns, #Hcs⟩
+  ihave %Hln := ownSlice_len _ _ _ $$ Hns
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hcs
+  rw [List.length_map] at Hln Hlc
   ihave #Hlog : (isPkgInit (PROP := IProp GF) pkg_id.log) $$ []
   · iPkgInit
   wp_auto
   wp_apply wp_Conf_String_ptr conf_ptr conf _ $$ [$conf] as %s1 conf
-  wp_apply wp_digit
+  wp_apply wp_digits as %ds -
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoInterface) (t := go.InterfaceType [])
@@ -898,27 +918,28 @@ theorem wp_configure [LogSpecs GF]
     iapply argOks_of_wf _ (fmt.ArgsWf.cons_string _ _ fmt.ArgsWf.nil)
   iintro -
   wp_auto
-  wp_apply wp_ConfAddrs as %cfgs Hcfgs
-  ihave %Hcl := ownSlice_len _ _ _ $$ Hcfgs
-  have hcl : sint.Z cfgs.len = 11 := by
-    have := Hcl.1; simp only [confAddrs, List.length_cons, List.length_nil] at this; word
-  ihave HI : (∃ c : w64, "c" ∷ c_ptr ↦ c ∗ "%Hc" ∷ ⌜uint.Z c ≤ 5⌝ : IProp GF) $$ [c]
+  ihave HI : (∃ c : w64, "c" ∷ c_ptr ↦ c ∗ "%Hc" ∷ ⌜0 ≤ sint.Z c ∧ sint.Z c ≤ D.clients.length⌝ : IProp GF)
+    $$ [c]
   · iexists W64 0; iframe; ipureintro; word
   wp_for HI
   wp_if_destruct
-  · have hc5 : uint.Z c < 5 := Hif
-    have hcn : sint.nat c < confAddrs.length := by
-      simp only [confAddrs, List.length_cons, List.length_nil]; word
-    list_elem confAddrs (sint.nat c) as a
+  · have hcn : sint.nat c < D.clients.length := by word
+    obtain ⟨ca, hca⟩ : ∃ ca, D.clients[sint.nat c]? = some ca :=
+      ⟨_, List.getElem?_eq_getElem hcn⟩
     wp_for
     rw [ite_eq_left ⟨by word, by word⟩]
-    wp_apply wp_load_slice_index cfgs (sint.Z c) confAddrs _ a (by word) $$ [Hcfgs] with Hcfgs
-    · iframe; ipureintro; exact Ha_lookup
+    icases ownSlice_elem_acc (sint.Z c) ca.val v.Clients' DFrac.discard
+      (D.clients.map craq_dist.ClientAddrs.val) (by word)
+      (by rw [List.getElem?_map, show (sint.Z c).toNat = sint.nat c from rfl, hca]; rfl)
+      $$ Hcs with ⟨#Hca, -⟩
+    icases (ClientAddrs.ClientAddrs_access_load_Conf (GF := GF) _ ca.val DFrac.discard).access_strict
+      $$ Hca with ⟨Hf, -⟩
+    wp_auto
     wp_apply wp_mine rs rl dq c $$ [$Hrs] as %m ⟨%ml, Hm, %Hml, Hrs⟩
     wp_apply wp_Conf_encode_ptr conf_ptr conf _ m ml _ (by have := Hml.length_le; omega)
       $$ [$conf $Hm] as %b ⟨%bs, Hb, -, conf, -⟩
-    ihave #Hp := confAddrs_proto _ _ Ha_lookup $$ Hpr
-    wp_apply wp_sendConf wp_Dial wp_Write wp_Read wp_Close a b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
+    ihave #Hp := BigSepL.bigSepL_lookup (cfgAddrs_client D _ ca hca) $$ Hpr
+    wp_apply wp_sendConf wp_Dial wp_Write wp_Read wp_Close ca.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
     cases ok
     · simp only [Bool.not_false, decide_true, ↓reduceIte]
       wp_auto
@@ -933,28 +954,28 @@ theorem wp_configure [LogSpecs GF]
       iframe
       ipureintro; word
   (try wp_auto)
-  have hN := Hok.1
-  unfold confOk at hN
-  ihave HK : (∃ k : w64, "k" ∷ k_ptr ↦ k ∗
-      "%Hk" ∷ ⌜2 ≤ uint.Z k ∧ uint.Z k ≤ uint.Z conf.N' + 2⌝ : IProp GF) $$ [k]
-  · iexists W64 2; iframe; ipureintro; word
+  ihave HK : (∃ i : w64, "i" ∷ i_ptr ↦ i ∗ "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ D.nodes.length⌝ : IProp GF)
+    $$ [i]
+  · iexists W64 0; iframe; ipureintro; word
   wp_for HK
   wp_if_destruct
-  · have hNw : uint.Z (conf.N' + W64 1) = uint.Z conf.N' + 1 := by word
-    have hk : uint.Z k ≤ uint.Z conf.N' + 1 := by rw [← hNw]; exact Hif
-    have hidx : sint.Z (W64 5 + k - W64 1) = 4 + uint.Z k := by word
-    have hkn : sint.nat (W64 5 + k - W64 1) < confAddrs.length := by
-      simp only [confAddrs, List.length_cons, List.length_nil]; word
-    list_elem confAddrs (sint.nat (W64 5 + k - W64 1)) as a
+  · have hin : sint.nat i < D.nodes.length := by word
+    obtain ⟨na, hna⟩ : ∃ na, D.nodes[sint.nat i]? = some na :=
+      ⟨_, List.getElem?_eq_getElem hin⟩
     wp_for
     rw [ite_eq_left ⟨by word, by word⟩]
-    wp_apply wp_load_slice_index cfgs _ confAddrs _ a (by word) $$ [Hcfgs] with Hcfgs
-    · iframe; ipureintro; exact Ha_lookup
+    icases ownSlice_elem_acc (sint.Z i) na.val v.Nodes' DFrac.discard
+      (D.nodes.map craq_dist.NodeAddrs.val) (by word)
+      (by rw [List.getElem?_map, show (sint.Z i).toNat = sint.nat i from rfl, hna]; rfl)
+      $$ Hns with ⟨#Hna, -⟩
+    icases (NodeAddrs.NodeAddrs_access_load_Conf (GF := GF) _ na.val DFrac.discard).access_strict
+      $$ Hna with ⟨Hf, -⟩
+    wp_auto
     ihave Hnil := ownSlice_nil (V := removal) (GF := GF) (DFrac.own 1)
     wp_apply wp_Conf_encode_ptr conf_ptr conf _ slice.nil [] _ (by simp) $$ [$conf $Hnil]
       as %b ⟨%bs, Hb, -, conf, -⟩
-    ihave #Hp := confAddrs_proto _ _ Ha_lookup $$ Hpr
-    wp_apply wp_sendConf wp_Dial wp_Write wp_Read wp_Close a b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
+    ihave #Hp := BigSepL.bigSepL_lookup (cfgAddrs_node D _ na hna) $$ Hpr
+    wp_apply wp_sendConf wp_Dial wp_Write wp_Read wp_Close na.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
     cases ok
     · simp only [Bool.not_false, decide_true, ↓reduceIte]
       wp_auto
@@ -965,7 +986,7 @@ theorem wp_configure [LogSpecs GF]
       cleanup_bool_decide
       wp_for_post
       iframe
-      iexists k + W64 1
+      iexists i + W64 1
       iframe
       ipureintro; word
   · (try wp_auto)
@@ -1008,12 +1029,12 @@ theorem wp_awaitConf
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
-    (a : GoString) (γch : ChanNames) (ch : Loc) :
+    (a : GoString) (n : w64) (γch : ChanNames) (ch : Loc) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗
         addrProto (Gg := hG.goose_globalGS) a confProto confProto ∗
-        isChanBag γch ch (V := msg) (msgOk (hG := hG)) }}
-      (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.awaitConf)) (Val #a))
-        (Val #ch))
+        isChanBag γch ch (V := msg) (msgOk (hG := hG) (uint.nat n)) }}
+      (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.awaitConf)) (Val #a))
+        (Val #n)) (Val #ch))
     {{ RET #(); False }} := by
   wp_start as ⟨#Ha, #Hbag⟩
   ihave ⟨#Hio, ⟨%eof, #Heof⟩, ⟨%ueof, #Hueof⟩, ⟨%ed, #Hed⟩⟩ := kit_net_init $$ Hpkg
@@ -1125,7 +1146,7 @@ theorem wp_awaitConf
     have := Hys.2
     have h1 : (zero_val (GoArray w8 8)).arr.length = 8 := rfl
     simp only [List.length_append, List.length_drop, List.length_replicate, h1] at this ⊢; omega
-  wp_apply wp_decode _ _ _ hl8 $$ [$Hsl] as %conf %rs %ok ⟨Hsl, Hm⟩
+  wp_apply wp_decode _ _ _ hl8 n $$ [$Hsl] as %conf %rs %ok ⟨Hsl, Hm⟩
   cases ok
   · await_close
   icases Hm with (%Hf | Hm)
@@ -1141,23 +1162,23 @@ theorem wp_awaitConf
     await_ack
 
 /-- `<-ch` on a configuration channel (`awaitConf`'s): a `msgOk` message. -/
-theorem wp_recv_msg (γch : ChanNames) (ch : Loc) :
-    {{ isChanBag γch ch (V := msg) (msgOk (hG := hG)) }}
+theorem wp_recv_msg (n : Nat) (γch : ChanNames) (ch : Loc) :
+    {{ isChanBag γch ch (V := msg) (msgOk (hG := hG) n) }}
       (App (Val (chan.receive msg.ty)) (Val #ch))
-    {{ (m : msg), RET (PairV #m #true); msgOk (hG := hG) m }} :=
-  wp_bag_receive γch ch msgOk
+    {{ (m : msg), RET (PairV #m #true); msgOk (hG := hG) n m }} :=
+  wp_bag_receive γch ch (msgOk n)
 
 /-- `make(chan msg, 1)`: a configuration channel (`newSys`'s and `Server`'s). -/
-theorem wp_make_conf_chan :
+theorem wp_make_conf_chan (n : Nat) :
     {{ (True : IProp GF) }}
       (App (Val #(functions go.make2 [go.GoType.ChannelType go.ChanDir.sendrecv msg.ty]))
         (Val #(W64 1)))
-    {{ (ch : Loc), RET #ch; ∃ γch, isChanBag γch ch (V := msg) (msgOk (hG := hG)) }} := by
+    {{ (ch : Loc), RET #ch; ∃ γch, isChanBag γch ch (V := msg) (msgOk (hG := hG) n) }} := by
   iintro %Φ - HΦ
   iapply wp_fupd
   wp_apply chan.wp_make2 (V := msg) (W64 1) $$ [] as %ch %γch ⟨#Hch, %Hcap, Hoc⟩
   · ipureintro; constructor <;> decide
-  imod start_bag (V := msg) (msgOk (hG := hG)) (.Buffered []) ch γch trivial $$ Hch Hoc with #Hbag
+  imod start_bag (V := msg) (msgOk (hG := hG) n) (.Buffered []) ch γch trivial $$ Hch Hoc with #Hbag
   imodintro
   iapply HΦ
   iexists γch
