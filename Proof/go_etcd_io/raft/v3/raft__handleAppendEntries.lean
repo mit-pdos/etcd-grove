@@ -209,6 +209,7 @@ theorem raft.handleAppendEntries.wp_proof
           Hmagh.2.2.1.2.2.2.2.2.2.2.1.trans Hgh0.1.2.2⟩,
          fun _ => Hkeep, Hkeep.2.2.1, by rw [Hmagh.2.2.1.2.2.2.1]; exact List.Subset.refl _⟩)
       %(fun h => absurd h Hnl)
+      %(fun h => absurd h Hnl)
     cases Hpm : plogMaybeAppend s.logst.prev (s.logst.sents ++ s.logst.uents)
         (entryID.mk m.LogTerm' m.Index') ents with
     | some res =>
@@ -255,7 +256,7 @@ theorem raft.handleAppendEntries.wp_proof
       wp_apply wp_GetIndex.1 $$ [$Hm] as Hm
       wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
       icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
-      wp_apply wp_raftLog_term $$ [$Hlog] as %t %err ⟨Hlog, -, -, #Herr, -⟩
+      wp_apply wp_raftLog_term $$ [$Hlog] as %t %err ⟨Hlog, -, -, -, #Herr, -⟩
       ihave Hphys := Hlogback $$ Hlog
       wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
       wp_apply wp_raftLog_zeroTermOnOutOfBounds $$ [$Herr] as %t' -

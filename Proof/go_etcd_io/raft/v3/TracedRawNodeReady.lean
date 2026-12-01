@@ -118,7 +118,7 @@ theorem RawNode.Ready.traced
   iintro Hnc
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
-    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml, #Hmss, #Hsrcs, -, -, %Hdtv⟩
+    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml, #Hmss, #Hsrcs, -, -, %Hdtv, #Hlwd⟩
   imodintro
   iframe Hnc
   ihave Hsc0 := rnScopeAt_none (GF := GF) (γ := γ) (id := id) { rs with bw := W } s
@@ -148,8 +148,9 @@ theorem RawNode.Ready.traced
         $$ Hmw Hfr
     -- (2026-11-30, S0's RawNode staging) at a crash, to a write point (`rawReady_crash`)
     · iintro %E %q' %D %HE %Hpt #Hc Htok ⟨Hd, Hl⟩
-      iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D HE Hdtv Hpt
-        $$ Hc Htok Hd Hl Hpb
+      ihave #Hdrd := lagWitD_drop γ id rs.dur _ (L.map (·.snap)) es $$ Hlwd
+      iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D _ HE Hdtv Hpt
+        $$ Hdrd Hc Htok Hd Hl Hpb
   isplitr
   · iexact Hml
   isplitr

@@ -129,9 +129,10 @@ theorem raftLog.scan.wp_proof
     have Hsl : uint.Z ls.prev.index' + 1 ≤ uint.Z cur ∧ uint.Z cur < uint.Z hi ∧
         uint.Z hi ≤ uint.Z ls.prev.index' + (ls.sents.length : Int)
           + (ls.uents.length : Int) + 1 := by omega
-    wp_apply wp_raftLog_slice l ls cur hi pageSize Hsl $$ [$Hlog]
+    wp_apply wp_raftLog_slice l ls cur hi pageSize 0 Hsl $$ [$Hlog]
       as %s %es %err0 ⟨Hlog, Hsr⟩
-    icases Hsr with (⟨%Herr0, #Hes, ⟨%Hne, %Hlen, %_, %Hpre⟩, -⟩ | ⟨%Hle0, -, -⟩)
+    · iapply storPast_zero
+    icases Hsr with (⟨%Herr0, #Hes, ⟨%Hne, %Hlen, %_, %Hpre, -⟩, -⟩ | ⟨%Hle0, -, -⟩)
     ihave #Hes := entsCutRO_entsRO _ _ _ _ $$ Hes
     rotate_left
     · exfalso; have := Hcur.1; omega

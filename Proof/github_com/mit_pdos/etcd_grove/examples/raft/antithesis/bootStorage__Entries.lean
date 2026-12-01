@@ -28,14 +28,14 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem bootStorage.Entries.wp_proof (wp : MemoryStorage.Entries.spec (GF := GF) (hG := hG)) :
     bootStorage.Entries.spec (GF := GF) (hG := hG) := by
-  intro s ms vs γs k dq1 dq2 a b lo hi maxSize ec
+  intro s ms vs γs k dq1 dq2 a b lo hi maxSize ec c
   wp_start as ⟨#Hrec, HP⟩
   iunfold bootStorRec at Hrec
   icases Hrec with ⟨%vsl, #Hms, -⟩
   ihave #Hraft : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
   try wp_auto
-  wp_apply wp ms γs k dq1 dq2 a b lo hi maxSize ec $$ [$Hraft HP] as %sl %es %err HQ
+  wp_apply wp ms γs k dq1 dq2 a b lo hi maxSize ec c $$ [$Hraft HP] as %sl %es %err HQ
   · iexact HP
   try wp_auto
   iapply HΦ

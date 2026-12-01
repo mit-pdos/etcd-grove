@@ -291,7 +291,7 @@ theorem fileHolds_init (γ : KdNames) : ⊢ fileHolds (GF := GF) γ RaftState.in
   unfold fileHolds
   iexists none
   isplitr
-  · ipureintro; exact ⟨rfl, fun _ h => absurd h (by simp), kvEmpty_holds⟩
+  · ipureintro; exact ⟨rfl, fun _ h => absurd h (by simp), kvEmpty_holds.holds⟩
   · iintro %f %h; cases h
 
 /-- **The first generation** (see the file header): the file extension's start resources of a

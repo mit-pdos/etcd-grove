@@ -322,7 +322,7 @@ theorem wp_stepLeader_prop
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM) (ents : List EntryM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (cs : List (Option ConfChangeIM)) (k0 : Nat)
     (Hty : m.Type' = MsgProp) (Hne : ents ≠ [])
-    (Hsmall : (ents.length : Int) < 2^61) (Hnz : s.term ≠ W64 0) (Hlead : s.role = .leader)
+    (Hsmall : (ents.length : Int) < 2^61) (Hnz : s.term ≠ W64 0) (Hlead : s.role = .leader) (Hsf : s.stepfn = stepFuncOf .leader)
     -- (slice 9) the conf-change hook (`traceChangeConfEvent`) is untraced: a traced node proposes no
     -- conf change (the Draft's P3)
     (Hncc : s.gh.tr ≠ none → ∀ e ∈ ents, ¬ IsConfEnt e)
@@ -735,7 +735,7 @@ theorem wp_stepLeader_prop
       iexact ErrPropDropped
     · icases Hphys with ⟨Hphys, HG2⟩
       wp_auto
-      wp_apply wp_raft_bcastAppend c r id _ Gp2 (by exact Hlead) (by exact Hnz) (by exact HiP) $$ [$Hphys HG2]
+      wp_apply wp_raft_bcastAppend c r id _ Gp2 (by exact Hlead) (by first | exact Hsf | simp_all) (by exact Hnz) (by exact HiP) $$ [$Hphys HG2]
         as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG2⟩
       · -- (slice 9) `bcastAppend`'s gate, at the appended state
         isplitr

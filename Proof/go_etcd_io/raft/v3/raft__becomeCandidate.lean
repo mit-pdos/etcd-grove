@@ -43,12 +43,12 @@ theorem raft.becomeCandidate.wp_proof
   wp_if_destruct
   · exact absurd Hif Hnl
   -- `r.step := stepCandidate`, then `reset` at `r.Term + 1`
-  wp_apply raft.wp_store_stepC $$ Hphys as Hphys
+  wp_apply raft.wp_store_stepC (Hhf := fun h => absurd h Hrole) $$ Hphys as Hphys
   wp_apply raft.wp_load_TermC $$ Hphys as Hphys
   -- `reset`'s state is left to the frame (in Rocq, giving it explicitly ran for 24
   -- minutes before failing, 2026-09-22)
   wp_apply wp_raft_reset c r id { s with stepfn := functions stepCandidate [] }
-    (s.term + W64 1) (by word) $$ [$Hphys] as %pvs ⟨Hphys, -⟩
+    (s.term + W64 1) (by word) (fun h => absurd h Hrole) $$ [$Hphys] as %pvs ⟨Hphys, -⟩
   -- `Match` is irrelevant for a non-leader (`toPState`)
   -- `r.tick`, `r.Vote := r.id`, `r.state := StateCandidate`
   wp_apply raft.wp_store_tickC (Hf := .inl rfl) $$ Hphys as Hphys

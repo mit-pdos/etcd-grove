@@ -455,6 +455,18 @@ theorem isRaftMsg_isMessage_s (γ : RaftNames) (id : w64) (st : MsgSt) (q : Msg)
     iapply isMessageC_isMessage $$ H
   · rw [hty] at Hs; cases Hs; exact absurd rfl hns'
 
+/-- (2026-12-01, #66 T2 phase 4b) **Raft's F3 of a message it hands out** (`msgF3` of its protocol
+reading, not a snapshot; `isRaftMsg`'s last conjunct). -/
+theorem isRaftMsg_f3_s (γ : RaftNames) (id : w64) (st : MsgSt) (q : Msg)
+    (habs : absMsgOf st = some q) (hns : q.ty ≠ .snap) :
+    isRaftMsg (GF := GF) γ id st ⊢ □ msgF3 γ q := by
+  obtain ⟨ty, hty, rfl⟩ := absMsgOf_cases_s habs hns
+  have hns' : ty ≠ .snap := hns
+  iintro #H
+  ihave #Hf := isRaftMsg_f3 γ id st $$ H
+  imodintro
+  iapply Hf $$ %(absMsg ty st.msg st.ents st.ctx) %(Or.inr (Or.inl ⟨ty, hty, hns', rfl⟩))
+
 theorem sentW_of_lb (γ : AntNames) (net : List Msg) (m : Msg) (h : m ∈ net) :
     sentLb (GF := GF) γ net ⊢ sentW γ m := by
   obtain ⟨i, hi, he⟩ := List.getElem_of_mem h
@@ -481,6 +493,7 @@ theorem sendFacts_of (γ : AntNames) (id : w64) (st : MsgSt) (q : Msg) (habs : a
       sendFacts γ st := by
   iintro ⟨#Hr, Ht, #Hs⟩
   ihave #Hm := isRaftMsg_isMessage_s γ.raft.raftNames id st q habs hns $$ Hr
+  ihave #Hf3 := isRaftMsg_f3_s γ.raft.raftNames id st q habs hns $$ Hr
   iunfold sendFacts
   iright
   ileft
@@ -489,6 +502,8 @@ theorem sendFacts_of (γ : AntNames) (id : w64) (st : MsgSt) (q : Msg) (habs : a
   · ipureintro; exact hnf
   isplitr
   · iexact Hm
+  isplitr
+  · iexact Hf3
   isplitl [Ht]
   · iexact Ht
   iexact Hs
@@ -501,7 +516,7 @@ theorem sendFacts_of_x (γ : AntNames) (id : w64) (st : MsgSt) (x : XMsg)
       sendFacts γ st := by
   iintro ⟨#Hr, Ht, #Hs⟩
   unfold isRaftMsg
-  icases Hr with ⟨-, -, -, -, #Hxf, -, -, #Hto⟩
+  icases Hr with ⟨-, -, -, -, #Hxf, -, -, #Hto, -⟩
   iunfold sendFacts
   iright
   iright

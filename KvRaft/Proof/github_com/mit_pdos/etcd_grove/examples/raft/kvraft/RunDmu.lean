@@ -34,17 +34,20 @@ section pure
 variable [GooseExts]
 
 /-- **A commit-only batch on stored contents**: the durable state's term and vote kept, its commit
-moved to one at least the stored one; contents that held it hold the new one. -/
+moved to one at least the stored one; contents that held it hold the new one (2026-12-01, #66 T3a: in
+`StorageHolds`, the lag disjunct kept). -/
 theorem holds_commit_only (S : RaftState) (σ : StorContents) (h : HardStateM)
-    (Hh : StorageHoldsTV S σ) (Ht : h.Term' = S.term) (Hv : h.Vote' = S.vote)
+    (Hh : StorageHolds S σ) (Ht : h.Term' = S.term) (Hv : h.Vote' = S.vote)
     (Hc : σ.commit ≤ uint.nat h.Commit') (Hb : σ.b ≤ uint.nat h.Commit')
     (Hs : ∀ sv, σ.snap = some sv → uint.nat sv.Metadata'.Index' ≤ uint.nat h.Commit') :
-    StorageHoldsTV (readyDurable S h none []) σ := by
-  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
+    StorageHolds (readyDurable S h none []) σ := by
+  obtain ⟨H1, H2, H3, H4, H6, H7, H8, H9⟩ := Hh
   unfold readyDurable
   simp only [Option.map_none, RaftState.next, appendEnts]
-  exact ⟨H1, H2, H3, H4.trans Ht.symm, H5.trans Hv.symm, Hb, Hc,
-    fun sv hsv => ⟨(H8 sv hsv).1, Hs sv hsv⟩, H9⟩
+  refine ⟨H1, H2, H3, ?_, Hb, Hc, fun sv hsv => ⟨(H8 sv hsv).1, Hs sv hsv⟩, H9⟩
+  rcases H4 with ⟨H4, H5⟩ | ⟨hlt, heq, hv0⟩
+  · exact .inl ⟨H4.trans Ht.symm, H5.trans Hv.symm⟩
+  · exact .inr ⟨hlt, heq.trans Ht.symm, Hv.trans hv0⟩
 
 /-- (2026-11-29, #66) Two file values with the same bytes, the found one accepted by `openStorage`
 and the other's contents well-formed, are the same. -/
@@ -102,7 +105,7 @@ theorem contents_commit_only (S : RaftState) (o : Option StorFile) (M : StorFile
       uint.nat f.snap.Metadata'.Index' ≤ uint.nat M.snap.Metadata'.Index')
     (HMok : KdFileOk M) (Hmc : KdImgC M c) (Hc : uint.nat c.Commit' ≤ uint.nat h'.Commit')
     (Ht : h'.Term' = S.term) (Hv : h'.Vote' = S.vote) :
-    StorageHoldsTV S (kdContents o) → StorageHoldsTV (readyDurable S h' none []) (kdContents o) := by
+    StorageHolds S (kdContents o) → StorageHolds (readyDurable S h' none []) (kdContents o) := by
   intro Hh
   have Hsc := img_snap_le_c M c HMok Hmc
   obtain ⟨⟨-, -, Hmc1⟩, Hmc2, -⟩ := Hmc
@@ -165,7 +168,7 @@ half) without a write; the file kept, which holds the new state (`Hfile`: its co
 theorem kd_enter_now (γ : KdNames) (id : w64) (n : NodeH) (fl : KdFileNames) (S : RaftState)
     (o : Option StorFile) (stI stI' : NodeDriverState) (qs : List QMsg)
     (HS : stI.durable = S) (Ho : ∀ f, o = some f → StorWf f)
-    (Hfile : StorageHoldsTV S (kdContents o) → StorageHoldsTV stI'.durable (kdContents o)) :
+    (Hfile : StorageHolds S (kdContents o) → StorageHolds stI'.durable (kdContents o)) :
     £ 1 ∗ notCrashed ∗ kdFileInvK γ id fl ∗ kdWriter fl S o ∗
       readyEnter n γ.r.cluster kdRaftN id stI stI' qs ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half
       ={⊤}=∗

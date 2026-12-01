@@ -15,32 +15,8 @@ func hsOf(term, vote, commit uint64) *pb.HardState {
 	return &pb.HardState{Term: new(term), Vote: new(vote), Commit: new(commit)}
 }
 
-// TestSplitAllowed checks the split's condition: a Ready that changes the term or the vote from the
-// durable hard state is never split; one with a snapshot may be.
-func TestSplitAllowed(t *testing.T) {
-	d := hsOf(3, 2, 5)
-	for _, c := range []struct {
-		hs   *pb.HardState
-		dhs  *pb.HardState
-		want bool
-	}{
-		{hsOf(3, 2, 7), d, true},  // commit only (with or without a snapshot)
-		{hsOf(3, 2, 5), d, true},  // nothing changed (entries only)
-		{hsOf(4, 2, 5), d, false}, // the term
-		{hsOf(4, 0, 5), d, false}, // the term, the vote cleared
-		{hsOf(3, 1, 5), d, false}, // the vote
-		{hsOf(1, 0, 0), nil, false},
-		{nil, nil, true},
-		{hsOf(0, 0, 1), nil, true},
-	} {
-		if got := splitAllowed(c.hs, c.dhs); got != c.want {
-			t.Fatalf("splitAllowed(%v, %v) = %v", c.hs, c.dhs, got)
-		}
-	}
-}
-
 // member is a replica driven by hand: a RawNode on a storage, persisted as Replica.run does by the
-// driver's own functions (splitAllowed, saveReady) to its file in dir, and restarted from it as
+// driver's own function (saveReady) to its file in dir, and restarted from it as
 // start does (openStorage, a random Config.Applied from the log's start to the snapshot's index, or
 // 0). Its state machine is a hash chain of the entries it applied (h, at index ai), its snapshots'
 // data; snapshots and compactions are taken at the applied index as the snapshotter does (snap).
@@ -170,17 +146,15 @@ func (m *member) snap() {
 	}
 }
 
-// ready handles one Ready as Replica.run does (split when splitAllowed, the atomic image otherwise;
-// forceSplit splits regardless, to show what splitAllowed prevents), crashing after crash(rd, imgs)
+// ready handles one Ready as Replica.run does (split, #66 T3), crashing after crash(rd, imgs)
 // of its writes imgs (crash nil, or a result outside 0..len(imgs): no crash) and then restarting
 // from the file. It returns the Ready's messages if they were sent (no crash) and its committed
 // entries (applied).
-func (m *member) ready(forceSplit bool, crash func(rd *raft.Ready, imgs [][]byte) int) ([]*pb.Message, []*pb.Entry) {
+func (m *member) ready(crash func(rd *raft.Ready, imgs [][]byte) int) ([]*pb.Message, []*pb.Entry) {
 	rd := m.rn.Ready()
 	snap := !raft.IsEmptySnap(rd.Snapshot)
 	changed := !raft.IsEmptyHardState(rd.HardState)
 	sync := snap || len(rd.Entries) != 0 || (changed && raft.MustSync(rd.HardState, m.hs, 0))
-	prev := m.hs
 	if changed {
 		m.hs = rd.HardState
 	}
@@ -192,11 +166,10 @@ func (m *member) ready(forceSplit bool, crash func(rd *raft.Ready, imgs [][]byte
 			write = oneIn(2)
 		}
 	}
-	split := splitAllowed(m.hs, prev) || forceSplit
 	m.r.dmu.Lock()
-	imgs := m.r.storage.saveReady(snap, rd.Snapshot, changed, rd.HardState, rd.Entries, write, split, m.r.stats)
+	imgs := m.r.storage.saveReady(snap, rd.Snapshot, changed, rd.HardState, rd.Entries, write, m.r.stats)
 	m.r.dmu.Unlock()
-	m.split = write && split
+	m.split = write
 	m.writes = len(imgs)
 	k := -1
 	if crash != nil {
@@ -226,89 +199,80 @@ func after(k int) func(*raft.Ready, [][]byte) int {
 	return func(*raft.Ready, [][]byte) int { return k }
 }
 
-// TestContractTier2TermZero is the tier-2 panic scenario, at the driver: a first Ready that raises
-// the term 0 -> 1 with entry 1@1, crashed between the two writes it would make if it were split,
-// then a pre-vote the restarted replica rejects. The driver writes that Ready as the atomic image
-// (the term changed), so the crash leaves the Ready either wholly durable or not at all, and the
-// rejection does not panic ("term should be set when sending MsgPreVoteResp"). With the split
-// forced (what tier 1 excludes), the outcome is logged.
+// TestContractTier2TermZero is the tier-2 scenario, at the driver: a first Ready that raises the term
+// 0 -> 1 with entry 1@1, crashed between its two writes (the entry with the hard state of term 0,
+// then the hard state), then a pre-vote the restarted replica rejects. Since #66 tier 2 the driver
+// splits that Ready, and raft's restart raises the term to the log's last entry's (step 1 of the
+// fork's newRaft), so the rejection does not panic ("term should be set when sending
+// MsgPreVoteResp"), as it did before the raise.
 func TestContractTier2TermZero(t *testing.T) {
-	for _, force := range []bool{false, true} {
-		t.Run("forceSplit="+strconv.FormatBool(force), func(t *testing.T) {
-			boot := &pb.ConfState{Voters: []uint64{1, 2, 3}}
-			dir := t.TempDir()
-			ms := map[uint64]*member{}
-			for id := uint64(1); id <= 3; id++ {
-				ms[id] = newMember(t, dir, id, boot)
+	boot := &pb.ConfState{Voters: []uint64{1, 2, 3}}
+	dir := t.TempDir()
+	ms := map[uint64]*member{}
+	for id := uint64(1); id <= 3; id++ {
+		ms[id] = newMember(t, dir, id, boot)
+	}
+	var net []*pb.Message
+	ready := func(id uint64) {
+		msgs, _ := ms[id].ready(nil)
+		net = append(net, msgs...)
+	}
+	deliver := func(keep func(*pb.Message) bool) {
+		msgs := net
+		net = nil
+		for _, m := range msgs {
+			if keep(m) {
+				ms[m.GetTo()].rn.Step(m)
 			}
-			var net []*pb.Message
-			ready := func(id uint64) {
-				msgs, _ := ms[id].ready(false, nil)
-				net = append(net, msgs...)
-			}
-			deliver := func(keep func(*pb.Message) bool) {
-				msgs := net
-				net = nil
-				for _, m := range msgs {
-					if keep(m) {
-						ms[m.GetTo()].rn.Step(m)
-					}
-				}
-			}
-			all := func(*pb.Message) bool { return true }
-			to := func(id uint64) func(*pb.Message) bool {
-				return func(m *pb.Message) bool { return m.GetTo() == id }
-			}
-			// 1. replica 1 wins term 1 with replica 2's votes; replica 3 hears nothing
-			ms[1].rn.Campaign()
-			ready(1)
-			deliver(to(2))
-			ready(2)
-			deliver(all)
-			ready(1)
-			deliver(to(2))
-			ready(2)
-			deliver(all)
-			ready(1)
-			if ms[1].rn.Status().RaftState != raft.StateLeader {
-				t.Fatalf("replica 1 is %v", ms[1].rn.Status().RaftState)
-			}
-			// 2. only replica 3 gets the MsgApp: its Ready raises the term 0 -> 1 and carries 1@1;
-			// it crashes after the first write
-			deliver(to(3))
-			if !ms[3].rn.HasReady() {
-				t.Fatal("replica 3 has no Ready")
-			}
-			ms[3].ready(force, after(1))
-			if !force && ms[3].split {
-				t.Fatal("a term change split")
-			}
-			if force && ms[3].writes != 2 {
-				t.Fatalf("the forced split made %d writes, want 2", ms[3].writes)
-			}
-			st := ms[3].rn.Status().HardState
-			last, _ := ms[3].r.storage.LastIndex()
-			t.Logf("replica 3 restarted at term %d, last index %d (split %v)", st.GetTerm(), last, ms[3].split)
-			if !force && (st.GetTerm() != 1 || last != 1) {
-				t.Fatalf("replica 3: term %d, last index %d after the atomic image", st.GetTerm(), last)
-			}
-			net = nil
-			// 3. replica 2 (term 1, empty log) pre-campaigns; replica 3 rejects (its log is ahead)
-			ms[2].rn.Campaign()
-			ready(2)
-			var panicked any
-			func() {
-				defer func() { panicked = recover() }()
-				deliver(to(3))
-				for ms[3].rn.HasReady() {
-					ready(3)
-				}
-			}()
-			if panicked != nil && !force {
-				t.Fatalf("replica 3 panicked: %v", panicked)
-			}
-			t.Logf("panic: %v", panicked)
-		})
+		}
+	}
+	all := func(*pb.Message) bool { return true }
+	to := func(id uint64) func(*pb.Message) bool {
+		return func(m *pb.Message) bool { return m.GetTo() == id }
+	}
+	// 1. replica 1 wins term 1 with replica 2's votes; replica 3 hears nothing
+	ms[1].rn.Campaign()
+	ready(1)
+	deliver(to(2))
+	ready(2)
+	deliver(all)
+	ready(1)
+	deliver(to(2))
+	ready(2)
+	deliver(all)
+	ready(1)
+	if ms[1].rn.Status().RaftState != raft.StateLeader {
+		t.Fatalf("replica 1 is %v", ms[1].rn.Status().RaftState)
+	}
+	// 2. only replica 3 gets the MsgApp: its Ready raises the term 0 -> 1 and carries 1@1; it
+	// crashes after the first of its two writes
+	deliver(to(3))
+	if !ms[3].rn.HasReady() {
+		t.Fatal("replica 3 has no Ready")
+	}
+	ms[3].ready(after(1))
+	if ms[3].writes != 2 {
+		t.Fatalf("the split made %d writes, want 2", ms[3].writes)
+	}
+	st := ms[3].rn.Status().HardState
+	last, _ := ms[3].r.storage.LastIndex()
+	if st.GetTerm() != 1 || last != 1 {
+		t.Fatalf("replica 3 restarted at term %d, last index %d; want the term raised to 1", st.GetTerm(), last)
+	}
+	net = nil
+	// 3. replica 2 (term 1, empty log) pre-campaigns; replica 3 rejects (its log is ahead)
+	ms[2].rn.Campaign()
+	ready(2)
+	var panicked any
+	func() {
+		defer func() { panicked = recover() }()
+		deliver(to(3))
+		for ms[3].rn.HasReady() {
+			ready(3)
+		}
+	}()
+	if panicked != nil {
+		t.Fatalf("replica 3 panicked: %v", panicked)
 	}
 }
 
@@ -373,7 +337,7 @@ func TestContractCrashes(t *testing.T) {
 					}
 					return k
 				}
-				msgs, _ := m.ready(false, crash)
+				msgs, _ := m.ready(crash)
 				now := m.r.stats.Snapshot()
 				if crashed {
 					crashes++
@@ -424,11 +388,11 @@ func TestContractSplitAfterCompaction(t *testing.T) {
 	m.commitWrite = never
 	m.rn.Campaign()
 	for m.rn.HasReady() {
-		m.ready(false, nil)
+		m.ready(nil)
 	}
 	m.rn.Propose([]byte("a"))
 	for m.rn.HasReady() {
-		m.ready(false, nil)
+		m.ready(nil)
 	}
 	applied := m.hs.GetCommit()
 	data, _ := durable.Read(m.r.file)
@@ -450,7 +414,7 @@ func TestContractSplitAfterCompaction(t *testing.T) {
 	var panicked any
 	func() {
 		defer func() { panicked = recover() }()
-		m.ready(false, after(1))
+		m.ready(after(1))
 	}()
 	if panicked != nil {
 		t.Fatalf("restart after the split's first write: %v", panicked)

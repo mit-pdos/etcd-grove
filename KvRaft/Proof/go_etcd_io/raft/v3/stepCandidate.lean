@@ -236,7 +236,7 @@ theorem stepCandidate.wp_proof
         all_goals rfl
       wp_apply wp_raft_bcastAppend c r id
         { becomeLeader id { s with votes := recordVote s.votes m.From' (!m.Reject') } with prvals := pvs1 }
-        G' (by rfl)
+        G' (by rfl) (by rfl)
         (by first | exact Hterm' ▸ Hmnz | (simp only [becomeLeader, resetTo, resetTo0]; exact Hterm' ▸ Hmnz) | simp_all)
         Hidx'
         $$ [$Hphys $HG $Hgate $Hnosnap2] as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG⟩

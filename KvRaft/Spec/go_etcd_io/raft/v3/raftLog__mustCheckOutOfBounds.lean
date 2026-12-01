@@ -33,18 +33,20 @@ path.
 
 (D19i part 1, 2026-10-18) The application may have compacted the storage up to the floor
 (`LogState.fl`): then `lo < firstIndex` is possible, and the result is `ErrCompacted`, with
-`lo` at most the floor and the storage compacted past it (`storPast`). -/
+`lo` at most the floor and the storage compacted past it (`storPast`). (2026-12-01, #66 T2 phase 4a) Over a known compaction point `k` (`storPast`; `0` when none is known,
+`storPast_zero`), a success with no snapshot pending is past it. -/
 abbrev raftLog.mustCheckOutOfBounds.spec : Prop :=
-  ∀ (l : Loc) (ls : LogState) (lo hi : w64),
+  ∀ (l : Loc) (ls : LogState) (lo hi : w64) (k : Int),
   uint.Z ls.prev.index' + 1 ≤ uint.Z lo ∧ uint.Z lo ≤ uint.Z hi ∧
     uint.Z hi ≤ uint.Z ls.prev.index' + (ls.sents.length : Int)
       + (ls.uents.length : Int) + 1 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
+      "#Hk" ∷ storPast ls.storage k }}
     (App (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"mustCheckOutOfBounds"))
       (Val #lo)) (Val #hi))
   {{ (err : GoInterface), RET #err; ownRaftLog l ls ∗
-      (⌜err = interface.nil⌝ ∨
-       (⌜uint.Z lo ≤ uint.Z ls.fl⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
+      (⌜err = interface.nil ∧ (ls.snap = none → k < uint.Z lo)⌝ ∨
+       (⌜uint.Z lo ≤ uint.Z ls.fl ∧ ls.snap = none⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
         storPast ls.storage (uint.Z lo))) }}
 
 end spec

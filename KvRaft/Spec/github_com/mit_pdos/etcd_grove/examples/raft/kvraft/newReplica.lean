@@ -48,7 +48,9 @@ abbrev newReplica.spec : Prop :=
   -- the log's start (`StorContents.rhs`), which the image is below (`KdImgC`)
   KdImgC M hd →
   (ap.length : Int) < 2 ^ 61 → uint.nat rafted = l.length →
-  (∀ f, o = some f → f = M) → l.length ≤ ap.length →
+  -- (2026-12-01, #66 T3a) the image the file's contents with the term raised (`openStorage`'s
+  -- `imgRaise`)
+  (∀ f, o = some f → M = imgRaise f) → l.length ≤ ap.length →
   uint.nat M.prev ≤ l.length → l.length ≤ max (uint.nat M.prev) (uint.nat M.hs.Commit') →
   1 ≤ uint.nat id → uint.nat id ≤ γ.max → GMap.size m.ids < 2 ^ 61 →
   ap.length = uint.nat M.snap.Metadata'.Index' →
@@ -56,6 +58,8 @@ abbrev newReplica.spec : Prop :=
   MapFits Kv → MapFits A →
   -- (2026-11-22, decision C) the file
   fl.df.Ok → fl.df.name = kdFileName dir id →
+  -- (2026-12-01, #66 T3a) no bootstrap log (raft's lag cut laws)
+  γ.r.cluster.bootLen = 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗ context.isClosedchanInit ∗
       kdCluster γ vs ∗ isStats sts ∗
       Fs.osInv ∗ Fs.osSharedInv fl.fR ∗ DurFs.durInv fl.γd fl.df ∗ kdFileInvK γ id fl ∗

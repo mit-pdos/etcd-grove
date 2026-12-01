@@ -39,6 +39,7 @@ abbrev raft.maybeSendAppend.untracedTriple : Prop :=
   to ≠ id →
   to ∈ domSet s.progress →
   s.role = .leader →
+  s.stepfn = stepFuncOf .leader →
   s.term ≠ W64 0 →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -53,10 +54,10 @@ abbrev raft.maybeSendAppend.untracedTriple : Prop :=
 /-- `raft.maybeSendAppend.spec`'s untraced instance. -/
 theorem raft.maybeSendAppend.untraced (h : raft.maybeSendAppend.spec (GF := GF) (hG := hG)) :
     raft.maybeSendAppend.untracedTriple (GF := GF) (hG := hG) := by
-  intro c r id s to sie Hto Hcfg Hl Htz htr
+  intro c r id s to sie Hto Hcfg Hl Hsf Htz htr
   iintro %Φ ⟨#Hpkg, Hphys⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
-  iapply h c r id s to sie (fun _ => iprop(emp)) Hto Hcfg Hl Htz (IdxFree.const _ _) $$ [Hphys]
+  iapply h c r id s to sie (fun _ => iprop(emp)) Hto Hcfg Hl Hsf Htz (IdxFree.const _ _) $$ [Hphys]
   · iframe Hpkg Hphys
     isplitr
     · iintro %mm %_ %_ -
@@ -79,6 +80,7 @@ abbrev raft.sendAppend.untracedTriple : Prop :=
   to ≠ id →
   to ∈ domSet s.progress →
   s.role = .leader →
+  s.stepfn = stepFuncOf .leader →
   s.term ≠ W64 0 →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -92,10 +94,10 @@ abbrev raft.sendAppend.untracedTriple : Prop :=
 /-- `raft.sendAppend.spec`'s untraced instance. -/
 theorem raft.sendAppend.untraced (h : raft.sendAppend.spec (GF := GF) (hG := hG)) :
     raft.sendAppend.untracedTriple (GF := GF) (hG := hG) := by
-  intro c r id s to Hto Hcfg Hl Htz htr
+  intro c r id s to Hto Hcfg Hl Hsf Htz htr
   iintro %Φ ⟨#Hpkg, Hphys⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
-  iapply h c r id s to (fun _ => iprop(emp)) Hto Hcfg Hl Htz (IdxFree.const _ _) $$ [Hphys]
+  iapply h c r id s to (fun _ => iprop(emp)) Hto Hcfg Hl Hsf Htz (IdxFree.const _ _) $$ [Hphys]
   · iframe Hpkg Hphys
     isplitr
     · iintro %mm %_ %_ -
@@ -116,6 +118,7 @@ theorem raft.sendAppend.untraced (h : raft.sendAppend.spec (GF := GF) (hG := hG)
 abbrev raft.bcastAppend.untracedTriple : Prop :=
   ∀ (c : CfgM) (r : Loc) (id : w64) (s : NState),
   s.role = .leader →
+  s.stepfn = stepFuncOf .leader →
   s.term ≠ W64 0 →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ ownRaftPhysCV c c.voters r id s }}
@@ -128,10 +131,10 @@ abbrev raft.bcastAppend.untracedTriple : Prop :=
 /-- `raft.bcastAppend.spec`'s untraced instance: every gate the struct's nil logger. -/
 theorem raft.bcastAppend.untraced (h : raft.bcastAppend.spec (GF := GF) (hG := hG)) :
     raft.bcastAppend.untracedTriple (GF := GF) (hG := hG) := by
-  intro c r id s Hl Htz htr
+  intro c r id s Hl Hsf Htz htr
   iintro %Φ ⟨#Hpkg, Hphys⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
-  iapply h c r id s (fun _ => iprop(emp)) Hl Htz (IdxFree.const _ _) $$ [Hphys]
+  iapply h c r id s (fun _ => iprop(emp)) Hl Hsf Htz (IdxFree.const _ _) $$ [Hphys]
   · iframe Hpkg Hphys
     isplitr
     · imodintro

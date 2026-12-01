@@ -125,6 +125,10 @@ abbrev RawNode.Step.spec : Prop :=
       -- the node leads its term (`raft.Step`'s `"#Hxfer"`; `isRaftMsg`'s transfer clause)
       "#Hxfer" ∷ □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
         isLeader γ id st.msg.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`msgF3`: an append request's entries, a
+      -- snapshot, of its term, or the receiver's acknowledgement of the term entered; `True` for any
+      -- other message), `isRaftMsg`'s last conjunct, which `raft.Step` takes (`"#Hf3"`)
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) ∗
       -- (2026-10-20, D22 S-c) but a snapshot's, whose abstraction is `absSnap` (`"#Hsnap"`)
       "#Hmsg" ∷ □ (∀ ty, ⌜mtypeOf st.msg.Type' = some ty⌝ -∗ ⌜ty ≠ .snap⌝ -∗
         isMessage γ (absMsg ty st.msg st.ents st.ctx)) ∗

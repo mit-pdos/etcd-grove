@@ -27,7 +27,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 section helpers
-variable [GooseExts]
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
 /-- What `reset`'s `Visit` has done after visiting the ids in `D`: the `Progress`
 values range over the same peers as before, and every visited peer's `Match` is
@@ -104,7 +104,8 @@ private theorem resetInv_done (id li : w64) (P0 pvs : GMap w64 Progress)
 leader's `becomeFollower` runs `reset` with the role still `StateLeader`. -/
 private theorem resetInv_prvalsOk (id : w64) (s : NState) (term : w64) (pvs : GMap w64 Progress)
     (D : GSet w64) (H : ResetInv id (logLast s.logst) s.prvals pvs D) (Hok : PrvalsOk s)
-    (Hnw : LogNoWrap s.logst) : PrvalsOk { resetTo0 s term with prvals := pvs } := by
+    (Hnw : LogNoWrap s.logst) (Hw : s.role = .leader → s.stepfn ≠ stepFuncOf .leader) :
+    PrvalsOk { resetTo0 s term with prvals := pvs } := by
   intro Hl v p Hv
   simp only [resetTo0] at Hl Hv ⊢
   obtain ⟨H1, H2⟩ := H.2 v p Hv
@@ -156,7 +157,7 @@ theorem raft.reset.wp_proof
       raft.resetRandomizedElectionTimeout.spec (GF := GF) (hG := hG))
     (wp_raft_abortLeaderTransfer : raft.abortLeaderTransfer.spec (GF := GF) (hG := hG)) :
     raft.reset.spec (GF := GF) (hG := hG) := by
-  intro c V r id s term Hle
+  intro c V r id s term Hle Hrstep
   wp_start as Hphys
   -- `lastIndex()` does not wrap: the closure's `pr.Match = lastIndex()` is then `logLast`; and
   -- (stage R8a) the leader's progress bound of the values the `Visit` has not yet reset
@@ -168,7 +169,7 @@ theorem raft.reset.wp_proof
   wp_join iprop(r_ptr ↦ r ∗ term_ptr ↦ term ∗ ownRaftPhysCV c V r id
       { s with term := term, vote := if term = s.term then s.vote else W64 0 })
     with [r term Hphys] as ⟨r, term, Hphys⟩
-  · wp_apply raft.wp_store_TermC (Hle := Hle) $$ Hphys as Hphys
+  · wp_apply raft.wp_store_TermC (Hle := Hle) (Hpt := by intro h hf; exact absurd hf (Hrstep h)) $$ Hphys as Hphys
     wp_apply raft.wp_store_VoteC $$ Hphys as Hphys
     isplitr
     · ipureintro; exact rfl
@@ -176,7 +177,7 @@ theorem raft.reset.wp_proof
     iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys
     rw [ite_eq_right (Ne.symm Hif)]
   -- `lead := None`, `electionElapsed := 0`, `heartbeatElapsed := 0`
-  wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+  wp_apply raft.wp_store_leadC (Hhl := by intro h hf; exact absurd hf (Hrstep h)) $$ Hphys as Hphys
   wp_apply raft.wp_store_electionElapsedC $$ Hphys as Hphys
   wp_apply raft.wp_store_heartbeatElapsedC $$ Hphys as Hphys
   wp_apply wp_raft_resetRandomizedElectionTimeout $$ [$Hphys] as Hphys
@@ -191,7 +192,16 @@ theorem raft.reset.wp_proof
   -- `Visit` owns the tracker field and lends it to the closure together with one
   -- `Progress`. The caller invariant is the rest of the struct -- the wand of
   -- `ownRaftPhysC_tracker_prvals` -- and `ResetInv`.
-  icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv1, Htrkf, Htrk, HI⟩
+  icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv1, Htrkf, Htrk, -, HI⟩
+  -- (2026-12-01, T2 (A)) F2 asks nothing: `r.step` is not `stepLeader` at a leader
+  ihave HI : (∀ tvx pvsx', r.[raft, go!"trk"] ↦ tvx -∗
+      ownTrackerC c tvx ⟨(resetTo0 s term).votes, (resetTo0 s term).progress, pvsx'⟩ -∗
+      ⌜PrvalsOk { resetTo0 s term with prvals := pvsx' }⌝ -∗
+      ownRaftPhysCV (GF := GF) c V r id { resetTo0 s term with prvals := pvsx' }) $$ [HI]
+  · iintro %tvx %pvsx' H1 H2 %H3
+    iapply HI $$ %tvx %pvsx' H1 H2 %H3
+    iapply prAkW_vacuous
+    intro hl hf; exact Hrstep hl hf
   icases ownTrackerC_prvals_dom $$ Htrk with ⟨%Hpdom, Htrk⟩
   icases ownTrackerC_progress_map $$ Htrk with ⟨-, %Hprdom, Htrk⟩
   have Hdomcfg : domSet s.prvals = domSet s.progress := Hpdom
@@ -220,7 +230,7 @@ theorem raft.reset.wp_proof
     have Hpri' : (resetTo0 s term).progress !! i = some pr := Hpri
     ihave Htrk := Hprback $$ %p Hpr %rfl
     have Hok1 : PrvalsOk { resetTo0 s term with prvals := <[i := p]> pvs0 } := by
-      rw [GMap.insert_id _ _ _ Hpvi]; exact resetInv_prvalsOk _ _ _ _ _ Hinv0 Hok0 Hnw
+      rw [GMap.insert_id _ _ _ Hpvi]; exact resetInv_prvalsOk _ _ _ _ _ Hinv0 Hok0 Hnw Hrstep
     ihave Hphys := HI $$ Htrkf Htrk %Hok1
     wp_auto
     wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
@@ -229,7 +239,7 @@ theorem raft.reset.wp_proof
     ihave Hphys := Hphys $$ Hlog
     -- `r.trk.MaxInflight`, `r.trk.MaxInflightBytes` through the tracker field, then
     -- `pr.IsLearner` and the store through `pr`
-    icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv2, Htrkf, Htrk, HI⟩
+    icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv2, Htrkf, Htrk, -, HI⟩
     ihave Htrk := ownTrackerC_cast c tv2 _
       ⟨(resetTo0 s term).votes, (resetTo0 s term).progress, <[i := p]> pvs0⟩ ?_ $$ Htrk
     · rfl
@@ -273,9 +283,10 @@ theorem raft.reset.wp_proof
       fun I hl => PrOkN.of_reset_vals Hnw (by simp only [progressOf]; rw [Hli']) (.inl rfl) rfl rfl
         (HliP hl)
     ihave Hphys := HI $$ Htrkf [Htrk]
-      %(PrvalsOk.insert (pvs := <[i := p]> pvs0) Hok1 (fun hl => Hfresh _ hl))
+      %(PrvalsOk.insert (pvs := <[i := p]> pvs0) Hok1 (fun hl => Hfresh _ hl)) []
     · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
       rfl
+    · iapply prAkW_vacuous; intro hl hf; exact Hrstep hl hf
     -- the bound of what is now written, for the node's own second write
     icases ownRaftPhysC_prvals_ok c r id _ $$ Hphys with ⟨%Hok2, -, Hphys⟩
     wp_apply raft.wp_load_idC $$ Hphys as Hphys
@@ -289,7 +300,7 @@ theorem raft.reset.wp_proof
       wp_apply wp_raftLog_lastIndex $$ [$Hlog] as %li2 ⟨Hlog, %Hli1⟩
       ihave Hphys := Hphys $$ Hlog
       -- `pr.Match = lastIndex()`: borrow `pr` once more
-      icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, HI⟩
+      icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, -, HI⟩
       ihave Htrk := ownTrackerC_cast c tv3 _
         ⟨(resetTo0 s term).votes, (resetTo0 s term).progress, _⟩ ?_ $$ Htrk
       · rfl
@@ -317,10 +328,11 @@ theorem raft.reset.wp_proof
           (by simp only [progressOf]; rw [Habs2.2.2.2.2.2.1, ← Option.some.inj Hp2]; rfl)
           (by simp only [progressOf]; rw [← Option.some.inj Hp2]; rfl)
           (HliP hl)
-      ihave Hphys := HI $$ Htrkf [Htrk] %(PrvalsOk.insert Hok2 (fun hl => Hown _ hl))
+      ihave Hphys := HI $$ Htrkf [Htrk] %(PrvalsOk.insert Hok2 (fun hl => Hown _ hl)) []
       · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
         rfl
-      icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, HI⟩
+      · iapply prAkW_vacuous; intro hl hf; exact Hrstep hl hf
+      icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, -, HI⟩
       ihave Htrk := ownTrackerC_cast c tv3 _
         ⟨(resetTo0 s term).votes, (resetTo0 s term).progress, _⟩ ?_ $$ Htrk
       · rfl
@@ -338,13 +350,14 @@ theorem raft.reset.wp_proof
         · simp only [progressOf]; rw [Habs2.2.2.2.2.2.1, ← Option.some.inj Hp2]; rfl
         · simp only [progressOf]; rw [← Option.some.inj Hp2]; rfl
       iintro %tvx %pvsx Hf Ht %Hokx
-      ihave Hphys := HI $$ %tvx %pvsx Hf [Ht] %Hokx
+      ihave Hphys := HI $$ %tvx %pvsx Hf [Ht] %Hokx []
       · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Ht
         rfl
+      · iapply prAkW_vacuous; intro hl hf; exact Hrstep hl hf
       iapply ownRaftPhysC_eq c r id _ _ (by rfl) $$ Hphys
     · rw [decide_eq_false Hii]
       wp_auto
-      icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, HI⟩
+      icases ownRaftPhysC_tracker_prvals $$ Hphys with ⟨%tv3, Htrkf, Htrk, -, HI⟩
       ihave Htrk := ownTrackerC_cast c tv3 _
         ⟨(resetTo0 s term).votes, (resetTo0 s term).progress, _⟩ ?_ $$ Htrk
       · rfl
@@ -359,12 +372,13 @@ theorem raft.reset.wp_proof
         · simp only [progressOf]; rw [Hli']
         · simp only [progressOf, ite_eq_right Hii]
       iintro %tvx %pvsx Hf Ht %Hokx
-      ihave Hphys := HI $$ %tvx %pvsx Hf [Ht] %Hokx
+      ihave Hphys := HI $$ %tvx %pvsx Hf [Ht] %Hokx []
       · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Ht
         rfl
+      · iapply prAkW_vacuous; intro hl hf; exact Hrstep hl hf
       iapply ownRaftPhysC_eq c r id _ _ (by rfl) $$ Hphys
   -- `Visit` hands the field and the tracker back
-  ihave Hphys := HI $$ %tvfin %pvsfin Htrkf [Htrk] %(resetInv_prvalsOk _ _ _ _ _ Hinv Hok0 Hnw)
+  ihave Hphys := HI $$ %tvfin %pvsfin Htrkf [Htrk] %(resetInv_prvalsOk _ _ _ _ _ Hinv Hok0 Hnw Hrstep)
   · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
     rfl
   -- `pendingConfIndex := 0`, `uncommittedSize := 0`

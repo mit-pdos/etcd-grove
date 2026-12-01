@@ -217,8 +217,8 @@ theorem roleFn_of_stepEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List Entr
   have hT : ∀ t : w32, m.Type' = t → StepEndTy t → StepEndTy m.Type' := fun t e h => e ▸ h
   have hB : StepEndTy m.Type' → m.Type' ≠ MsgHup → RoleFn c id s s' :=
     fun hT hh => by
-      obtain ⟨Y, hb⟩ := h.body_xt hT
-      exact (roleFn_of_body (s := { s with gh := { s.gh with xt := Y } }) hh hty hb : _)
+      obtain ⟨Y, A, hb⟩ := h.body_xt hT
+      exact (roleFn_of_body (s := { s with gh := { s.gh with xt := Y, ak := A } }) hh hty hb : _)
   rcases netTypesK_cases hty with e | e | e | e | e | e | e | e | e | e | e | e
   rotate_left 6
   · -- `MsgPreVote`

@@ -931,7 +931,7 @@ theorem recvEnd_of_stepEnd_stale {c : CfgM} {id : w64} {m : MessageM} {ents : Li
     RecvEnd k c id (toPState s) (absMsg ty m ents ctx) (toPState s') :=
   -- (option (b)) the body at `s` but for `gh.xt` (an append response `Step` records first)
   (h.body_xt (by unfold StepEndTy; rcases hty with e | e | e | e | e | e <;> ie_tyclose e)).elim
-    fun Y hb => ie_recvEnd_stale (s := { s with gh := { s.gh with xt := Y } }) hsc
+    fun Y ⟨A, hb⟩ => ie_recvEnd_stale (s := { s with gh := { s.gh with xt := Y, ak := A } }) hsc
       (by rcases hty with e | e | e | e | e | e <;> (rw [e]; ie_tyclose MsgPreVote)) hst hb
 
 /-- **`MsgHeartbeat`**. -/
@@ -972,8 +972,8 @@ theorem recvEnd_of_stepEnd_appResp {c : CfgM} {id : w64} {m : MessageM} {ents : 
     (h0 : m.Term' ≠ W64 0) (hns : NoSnapSent (toPState s) (toPState s'))
     (h : StepEnd c id m ents ctx s s') :
     RecvEnd k c id (toPState s) (absMsg .appResp m ents ctx) (toPState s') :=
-  (h.body_xt (by unfold StepEndTy; ie_tyclose hty)).elim fun Y hb =>
-  ie_recvEnd_fn (s := { s with gh := { s.gh with xt := Y } }) hsc (by rw [hty]; ie_tyclose MsgPreVote)
+  (h.body_xt (by unfold StepEndTy; ie_tyclose hty)).elim fun Y ⟨A, hb⟩ =>
+  ie_recvEnd_fn (s := { s with gh := { s.gh with xt := Y, ak := A } }) hsc (by rw [hty]; ie_tyclose MsgPreVote)
     (by rw [hty]; ie_tyclose MsgHup) (by rw [hty]; ie_tyclose MsgVote) h0
     (by unfold PreBF; ie_tyclose hty) (by unfold preLead; ie_tyclose hty) (ie_not_preTermKeep (by decide) (by decide))
     (fun _ hsc' ho H => ie_handle_appResp hsc' hty (hns.of_outbox ho) H) hb
@@ -1039,7 +1039,7 @@ theorem recvEnd_of_stepEnd_staleK {c : CfgM} {id : w64} {m : MessageM} {ents : L
     (hmt : mtypeOf m.Type' = some ty) (hst : StaleMsg s m) (h : StepEnd c id m ents ctx s s') :
     RecvEnd k c id (toPState s) (absMsg ty m ents ctx) (toPState s') :=
   (h.body_xt (by unfold StepEndTy; rcases hty with e | e | e | e | e | e <;> ie_tyclose e)).elim
-    fun Y hb => ie_recvEnd_staleK (s := { s with gh := { s.gh with xt := Y } }) ⟨hsc.1, hsc.2.1⟩ hmt
+    fun Y ⟨A, hb⟩ => ie_recvEnd_staleK (s := { s with gh := { s.gh with xt := Y, ak := A } }) ⟨hsc.1, hsc.2.1⟩ hmt
       (by rcases hty with e | e | e | e | e | e <;> (rw [e]; ie_tyclose MsgPreVote)) hst hb
 
 /-- **`MsgHeartbeat`** over `LiftScopeK`. -/
@@ -1081,8 +1081,8 @@ theorem recvEnd_of_stepEnd_appRespK {c : CfgM} {id : w64} {m : MessageM} {ents :
     (h0 : m.Term' ≠ W64 0) (hns : NoSnapSent (toPState s) (toPState s'))
     (h : StepEnd c id m ents ctx s s') :
     RecvEnd k c id (toPState s) (absMsg .appResp m ents ctx) (toPState s') :=
-  (h.body_xt (by unfold StepEndTy; ie_tyclose hty)).elim fun Y hb =>
-  ie_recvEnd_fnK (s := { s with gh := { s.gh with xt := Y } }) hsc (by rw [hty]; rfl)
+  (h.body_xt (by unfold StepEndTy; ie_tyclose hty)).elim fun Y ⟨A, hb⟩ =>
+  ie_recvEnd_fnK (s := { s with gh := { s.gh with xt := Y, ak := A } }) hsc (by rw [hty]; rfl)
     (by rw [hty]; ie_tyclose MsgPreVote)
     (by rw [hty]; ie_tyclose MsgHup) (by rw [hty]; ie_tyclose MsgVote) h0
     (by unfold PreBF; ie_tyclose hty) (by unfold preLead; ie_tyclose hty) (ie_not_preTermKeep (by decide) (by decide))

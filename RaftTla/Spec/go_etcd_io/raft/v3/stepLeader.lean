@@ -394,6 +394,9 @@ abbrev stepLeader.spec : Prop :=
     m.Type' = MsgUnreachable ∨ m.Type' = MsgSnapStatus ∨ m.Type' = MsgTransferLeader ∨
     m.Type' = MsgCheckQuorum)) →
   s.role = .leader →
+  -- (2026-12-01, #66 T2 phase 4b: F3) stepping as one (`r.step = stepLeader`, `NStateWf`): a peer's F2
+  -- (`prAkW`) is known where it sends appends (`maybeSendAppend`'s premise)
+  s.stepfn = stepFuncOf .leader →
   -- (2026-10-29, stage U7) the term past `0` that `send` stamps (`SentMsgShape`): a heartbeat's
   -- (`bcastHeartbeat`) and a transfer's (`sendTimeoutNow`, `sendAppend`); the other sending paths
   -- have it from the premises below
@@ -464,6 +467,12 @@ abbrev stepLeader.spec : Prop :=
      (s.gh.xt !! (m.From', s.term)).isSome) →
   (m.Type' = MsgAppResp → m.Reject' = false → m.From' = s.lt → m.Index' = logLast s.logst →
      (s.gh.xt !! (m.From', s.term)).isSome) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2) a rejecting append response, or one accepting a non-zero
+  -- index, recorded with its sender and the node's term (`NGhost.ak`, which `raft.Step` records
+  -- before the step from the response's `isMessage`): only a recorded peer's `Next` may drop below
+  -- the leader's own entries (F2); not the leader's own response (`Advance`'s), whose `Progress` sends nothing
+  (m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+     (s.gh.ak !! (m.From', s.term)).isSome) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (stage R4) the message, as `Step` received it: its entry pointers owned for a

@@ -88,46 +88,47 @@ theorem Storage.wp_LastIndex (wp : MemoryStorage.LastIndex.spec (GF := GF) (hG :
 
 theorem Storage.wp_Term (wp : MemoryStorage.Term.spec (GF := GF) (hG := hG))
     (s ms : Loc) (γs : MemStorNames) (k : Nat) (dq : DFrac) (es : List EntryM) (i0 : w64)
-    (ec : GoInterface) :
+    (ec : GoInterface) (c : Nat) :
   {{ kdStorRec (GF := GF) s ms γs ∗
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ memStorLock ms γs ∗
       memLog γs k dq es ∗ ⌜k ≤ uint.nat i0 ∧ uint.nat i0 < k + es.length⌝ ∗
-      globalAddr ErrCompacted ↦□ ec) }}
+      globalAddr ErrCompacted ↦□ ec ∗ memCompacted γs c) }}
     (App (Val (s @!! go.GoType.PointerType kStorageTy @!! go!"Term")) (Val #i0))
   {{ (t : w64) (err : GoInterface), RET (PairV #t #err);
       memLog γs k dq es ∗
-      (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t⌝ ∨
+      (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t ∧
+         c ≤ uint.nat i0⌝ ∨
        (⌜err = ec⌝ ∗ memCompacted γs (uint.nat i0 + 1))) }} := by
   wp_start as ⟨#Hrec, HP⟩
   iunfold kdStorRec at Hrec
   icases Hrec with ⟨#Hf, -⟩
   try wp_auto
-  wp_apply wp ms γs k dq es i0 ec $$ [HP] as %t %err HQ
+  wp_apply wp ms γs k dq es i0 ec c $$ [HP] as %t %err HQ
   · iexact HP
   iapply HΦ
   iexact HQ
 
 theorem Storage.wp_Entries (wp : MemoryStorage.Entries.spec (GF := GF) (hG := hG))
     (s ms : Loc) (γs : MemStorNames) (k : Nat) (dq1 dq2 : DFrac) (a b : List EntryM)
-    (lo hi maxSize : w64) (ec : GoInterface) :
+    (lo hi maxSize : w64) (ec : GoInterface) (c : Nat) :
   {{ kdStorRec (GF := GF) s ms γs ∗
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ memStorLock ms γs ∗
       memLog γs k dq1 a ∗ memLog γs (k + a.length) dq2 b ∗
       ⌜k ≤ uint.nat lo ∧ uint.nat lo < uint.nat hi ∧ uint.nat hi ≤ k + a.length + b.length⌝ ∗
-      globalAddr ErrCompacted ↦□ ec) }}
+      globalAddr ErrCompacted ↦□ ec ∗ memCompacted γs c) }}
     (App (App (App (Val (s @!! go.GoType.PointerType kStorageTy @!! go!"Entries")) (Val #lo))
       (Val #hi)) (Val #maxSize))
   {{ (sl : GoSlice) (es : List EntryM) (err : GoInterface), RET (PairV #sl #err);
       memLog γs k dq1 a ∗ memLog γs (k + a.length) dq2 b ∗
       ((⌜err = ec⌝ ∗ memCompacted γs (uint.nat lo)) ∨
        (⌜err = interface.nil⌝ ∗ entsRO sl es ∗
-        ⌜es ≠ [] ∧ sl.cap = sl.len ∧
+        ⌜es ≠ [] ∧ sl.cap = sl.len ∧ c < uint.nat lo ∧
           es <+: ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo)⌝)) }} := by
   wp_start as ⟨#Hrec, HP⟩
   iunfold kdStorRec at Hrec
   icases Hrec with ⟨#Hf, -⟩
   try wp_auto
-  wp_apply wp ms γs k dq1 dq2 a b lo hi maxSize ec $$ [HP] as %sl %es %err ⟨Ha, Hb, HQ⟩
+  wp_apply wp ms γs k dq1 dq2 a b lo hi maxSize ec c $$ [HP] as %sl %es %err ⟨Ha, Hb, HQ⟩
   · iexact HP
   iapply HΦ $$ %sl %es %err
   iframe Ha Hb
@@ -138,7 +139,7 @@ theorem Storage.wp_Entries (wp : MemoryStorage.Entries.spec (GF := GF) (hG := hG
   isplitr; · ipureintro; exact He
   isplitr
   · iapply entsPtsC_entsPts _ _ _ cs es Hcm.1 $$ Hcs
-  ipureintro; exact ⟨Hr.1, Hr.2.1, Hr.2.2.1⟩
+  ipureintro; exact ⟨Hr.1, Hr.2.1, Hr.2.2.1, Hr.2.2.2.1⟩
 
 end promoted
 
@@ -194,11 +195,12 @@ theorem kdStorage_isStorage
     iframe He
     ipureintro; exact Hli
   isplitr
-  · iintro %k %dq %es %i0 %ec
+  · iintro %k %dq %es %i0 %ec %c
     imodintro
-    iintro %Φ ⟨H, %Hr, #Hec⟩ HΦ
+    iintro %Φ ⟨H, %Hr, #Hec, #Hc⟩ HΦ
     ihave H := kdStorLog_to s ms γs k dq es $$ Hrec H
-    wp_apply Storage.wp_Term wp_Term s ms γs k dq es i0 ec $$ [$Hrec $Hinit $Hl $H $Hec]
+    ihave #Hc := kdStorCompacted_to s ms γs c $$ Hrec Hc
+    wp_apply Storage.wp_Term wp_Term s ms γs k dq es i0 ec c $$ [$Hrec $Hinit $Hl $H $Hec $Hc]
       as %t %err ⟨H, Ht⟩
     · ipureintro; exact Hr
     iapply HΦ
@@ -211,13 +213,14 @@ theorem kdStorage_isStorage
       · ipureintro; exact Ht
       iapply kdStorCompacted_of s ms γs _ $$ Hrec Hc
   isplitr
-  · iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec
+  · iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec %c
     imodintro
-    iintro %Φ ⟨Ha, Hb, %Hr, #Hec⟩ HΦ
+    iintro %Φ ⟨Ha, Hb, %Hr, #Hec, #Hc⟩ HΦ
     ihave Ha := kdStorLog_to s ms γs k dq1 a $$ Hrec Ha
     ihave Hb := kdStorLog_to s ms γs (k + a.length) dq2 b $$ Hrec Hb
-    wp_apply Storage.wp_Entries wp_Entries s ms γs k dq1 dq2 a b lo hi maxSize ec
-      $$ [$Hrec $Hinit $Hl $Ha $Hb $Hec] as %sl %es %err ⟨Ha, Hb, Hres⟩
+    ihave #Hc := kdStorCompacted_to s ms γs c $$ Hrec Hc
+    wp_apply Storage.wp_Entries wp_Entries s ms γs k dq1 dq2 a b lo hi maxSize ec c
+      $$ [$Hrec $Hinit $Hl $Ha $Hb $Hec $Hc] as %sl %es %err ⟨Ha, Hb, Hres⟩
     · ipureintro; exact Hr
     iapply HΦ $$ %sl %es %err
     ihave Ha := kdStorLog_of s ms γs k dq1 a $$ Hrec Ha
@@ -234,7 +237,7 @@ theorem kdStorage_isStorage
       isplitr; · ipureintro; exact He
       isplitr
       · iexists cs; iframe Hcs; ipureintro; exact ⟨Hcm, fun h => absurd h (by simp)⟩
-      ipureintro; exact Hr
+      ipureintro; exact ⟨Hr.1, Hr.2.1, Hr.2.2.2, Hr.2.2.1⟩
   isplitr
   · iintro %c
     imodintro

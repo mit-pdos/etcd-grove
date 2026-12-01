@@ -31,8 +31,8 @@ raft's facts on a `Ready` are its `readyRest` laws (G4, G7-G10, G14, G17, G20, G
 state's commit index, the image's: `img_snap_fresh_hs`). (G23: `MemoryStorage.ApplySnapshot`'s
 `memSnapLb γs 0` is `isReplicaR`'s `#HsnLb`.)
 
-`run`'s write (2026-11-29, #66): after the `Ready`'s hard-state, `write`, `split` and `first`
-decisions, one hold of `dmu`: the batch entered at once if commit-only (`kd_enter_now`), `saveReady`
+`run`'s write (2026-11-29, #66): after the `Ready`'s hard-state, `write` and `first` decisions (2026-12-01,
+#66 T3: the sequential driver, every `Ready` as its snapshot, one image per entry, then its hard state), one hold of `dmu`: the batch entered at once if commit-only (`kd_enter_now`), `saveReady`
 (its images, `ReadyImgs`, planned by `plan_none`/`plan_snap`: each a cut or the enter or no move,
 `PlanFrom`), the images written in order (`wp_kd_write`, three credits each), then `dmu` closed at the
 image after the `Ready` with the driver's new hard state (`KdImgC`). Then the snapshot installed, the
@@ -42,7 +42,6 @@ messages sent (if not first), and the rest as before. `run`'s own `hs` is below 
 module
 
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__run
-public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitAllowed
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage__saveReady
 public import KvRaft.Proof.go_etcd_io.raft.v3.LemmasMiscR
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__applyEntry
@@ -216,7 +215,6 @@ theorem Replica.run.wp_proof
     (wp_install : Replica.install.spec (GF := GF) (hG := hG))
     (wp_answer : Replica.answer.spec (GF := GF) (hG := hG))
     (wp_request : Replica.request.spec (GF := GF) (hG := hG))
-    (wp_splitAllowed : splitAllowed.spec (GF := GF) (hG := hG))
     (wp_saveReady : Storage.saveReady.spec (GF := GF) (hG := hG))
     (wp_Write : github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.spec (GF := GF) (hG := hG))
     (wp_add : Stats.add.spec (GF := GF) (hG := hG))
@@ -422,11 +420,6 @@ theorem Replica.run.wp_proof
         · try wp_auto
           wp_join_done
           iexists true; iframe; ipureintro; intro _; rfl
-      -- `split := splitAllowed(hs, prev)`: the term and vote kept
-      wp_apply wp_splitAllowed hsp' hsp hl' hl $$ [$Hpkg $HhsO' $HhsO] as %sb %Hsb
-      have Hsplit : sb = true → (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
-        intro hsb; rw [Hsb] at hsb; simp only [Bool.and_eq_true, decide_eq_true_eq] at hsb
-        exact ⟨by rw [← Hhl'.1, hsb.1, Hhl.1, Htie.1], by rw [← Hhl'.2.1, hsb.2, Hhl.2.1, Htie.2]⟩
       try wp_auto
       -- `first`: at role leader, a cut batch's messages sent before the write one time in two
       wp_join (Q := fun v => iprop(⌜∃ fb : Bool, v = #fb ∧ (fb = true → syncb = true ∧ lead' = true)⌝ ∗
@@ -607,7 +600,7 @@ theorem Replica.run.wp_proof
       simp only [Bool.not_true]
       wp_apply wp_saveReady st ρ.ms ρ.γs ip M M.hs false rdv.Snapshot' DFrac.discard memSnapEmpty
           (!decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0)) rdv.HardState' h rdv.Entries'
-          k es wb sb sts _
+          k es wb sts _
           iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ memStorLock ρ.ms ρ.γs ∗
             (if es = [] then emp else memLog ρ.γs k (DFrac.own 1) old ∗ memEnd ρ.γs (k + old.length)))
           iprop(emp)
@@ -663,27 +656,28 @@ theorem Replica.run.wp_proof
       have HAsnap : AI.snap = M.snap := by rw [HsA, imgAppend_snap]; rfl
       have HAhs : AI.hs = if ch then h else M.hs := by rw [HsA, imgAppend_hs]; rfl
       have Hplan : PlanFrom st0 st0' w0 Is := by
-        refine plan_none st0 st0' M ch h k es wb sb Is w0 HRI Hw0
+        refine plan_none st0 st0' M ch h k es wb Is w0 HRI Hw0
           (by rw [HAd]; exact HAok) ?_
-        intro hsb _ cs Hcs
-        have Htv := Hsplit hsb
-        rw [HAd]
-        refine split_plan_none st0 st0' M AI ch k es cs Hh0' (by rw [Hhs0', Hd0]; exact Htv)
-          (by rw [Hd0]; exact HSM) HMok h1 G20 (fun _ => h2) (by rw [Hd0]; exact G9')
-          (fun hne => by have := G17' hne; omega) Hcs HAok ?_
         intro _
+        rw [HAd]
+        have Hi3 : imgSetHardState AI M.hs = imgAppend M k es := by
+          rw [HsA, imgSetHardState_imgAppend]
+          congr 1
+        refine split_plan_none st0 st0' M AI k es Hh0'
+          (by rw [Hd0]; exact HSM) HMok h1 G20 (fun _ => h2) (by rw [Hd0]; exact G9')
+          (fun hne => by have := G17' hne; omega) (fun hne => by have := G17' hne; omega) HAok Hi3 ?_
+        intro Hkept
+        have Htv : (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
+          rw [Hhs0', Hd0] at Hkept; exact Hkept
         have H3 := img_next_ok M S M.hs (phsNext hd h).Term' (phsNext hd h).Vote'
           (phsNext hd h).Commit' es k HSM HMok ⟨by rw [Htv.1]; exact HSM.2.2.2.1, by rw [Htv.2]; exact HSM.2.2.2.2.1⟩
           (by omega) (by omega) (by simpa using Hsm7)
           h1 G20 (fun _ => h2) G8 G9' (fun hne => by have := G17' hne; omega)
           (fun hne => by have := G17' hne; omega)
         rw [imgSetHardState_self] at H3
-        have Hi3 : imgSetHardState AI M.hs = imgAppend M k es := by
-          rw [HsA, imgSetHardState_imgAppend]
-          congr 1
         rw [Hi3, Hd0']
         exact H3
-      have Hsnaps := readyImgs_snap M none ch h k es wb sb Is HRI
+      have Hsnaps := readyImgs_snap M none ch h k es wb Is HRI
       have HMA : uint.nat M.hs.Commit' ≤ uint.nat AI.hs.Commit' := by
         rw [HAhs]; cases ch
         · simp
@@ -741,7 +735,7 @@ theorem Replica.run.wp_proof
         have Hdl : (encStor I).length < 2 ^ 63 := by have := HbIl.1; word
         rw [← Hdf.2]
         have HsnI : I.snap = M.snap := Hsnaps I (List.mem_of_getElem? HI)
-        wp_apply wp_kd_write wp_Write γ id n ρ.ph st0 st0' ms w w' mv (1 : Qp).half qc I o' Hstep HIok HIS
+        wp_apply wp_kd_write wp_Write γ id n ρ.ph st0 st0' ms w w' mv (1 : Qp).half qc I o' HbootL Hstep HIok HIS
             Hdf.1 Hdl $$ Hdur Hos HosS Hdi Hdh Hcpm HfInv Harm Hwr Hlc1 Hlc2 Hlc3 Hrun [] Hw
         · rw [HsnI]; iexact Hcert
         iintro Hdh Hcpm Hwr Hrun Hw
@@ -758,7 +752,7 @@ theorem Replica.run.wp_proof
         refine ⟨by word, by omega, Hpl', ?_⟩
         intro f hf
         cases hf
-        obtain ⟨HIp, HIh⟩ := readyImgs_shape M none ch h k es wb sb Is HRI I (List.mem_of_getElem? HI)
+        obtain ⟨HIp, HIh⟩ := readyImgs_shape M none ch h k es wb Is HRI I (List.mem_of_getElem? HI)
         rw [HAd] at HIh
         refine ⟨HIok.1, ?_, by rw [HIp, HAprev]; exact Nat.le_refl _, by rw [HsnI, HAsnap]; exact Nat.le_refl _⟩
         rcases HIh with h' | h'
@@ -1294,11 +1288,6 @@ theorem Replica.run.wp_proof
       wp_auto
       -- `write`: a snapshot's batch is always written
       try wp_auto
-      -- `split := splitAllowed(hs, prev)`: the term and vote kept
-      wp_apply wp_splitAllowed hsp' hsp hl' hl $$ [$Hpkg $HhsO' $HhsO] as %sb %Hsb
-      have Hsplit : sb = true → (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
-        intro hsb; rw [Hsb] at hsb; simp only [Bool.and_eq_true, decide_eq_true_eq] at hsb
-        exact ⟨by rw [← Hhl'.1, hsb.1, Hhl.1, Htie.1], by rw [← Hhl'.2.1, hsb.2, Hhl.2.1, Htie.2]⟩
       try wp_auto
       -- `first`: at role leader, the messages sent before the write one time in two
       wp_join (Q := fun v => iprop(⌜∃ fb : Bool, v = #fb ∧ (fb = true → lead' = true)⌝ ∗
@@ -1477,7 +1466,7 @@ theorem Replica.run.wp_proof
       rw [← Hptr]
       wp_apply wp_saveReady st ρ.ms ρ.γs ip M M.hs true lo.ptr (DFrac.own (Qp.half (Qp.half 1))) lo.snap
           (!decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0)) rdv.HardState' h rdv.Entries'
-          (uint.nat lo.snap.Metadata'.Index' + 1) es true sb sts _ _ _ _
+          (uint.nat lo.snap.Metadata'.Index' + 1) es true sts _ _ _ _
           (fun _ => img_snap_fresh M hd lo.snap HMok Hmc G7.1) h1
           (fun _ => by simp [snapImg, imgApplySnapshot]) (fun _ _ => rfl) hb (fun _ => by omega)
           (fun _ => HtripS) (by simp only [↓reduceIte]; exact HmaS)
@@ -1516,24 +1505,23 @@ theorem Replica.run.wp_proof
       have HAsnap : AI.snap = lo.snap := by rw [HsA, imgAppend_snap]; rfl
       have HAhs : AI.hs = h := by rw [HsA, imgAppend_hs]; rfl
       have Hplan : PlanFrom st0 st0' (KdWst.at WritePt.init) Is := by
-        refine plan_snap st0 st0' M lo.snap _ h _ es sb Is HRI (by rw [HAd]; exact HAok) ?_
-        intro hsb cs Hcs
-        have Htv := Hsplit hsb
-        rw [Hph1] at Htv
+        refine plan_snap st0 st0' M lo.snap _ h _ es Is HRI ?_
         rw [HAd]
-        refine split_plan_snap st0 st0' M AI _ lo es cs Hh0' (by rw [Hhs0', Hd0, Hph1]; exact Htv)
-          (by rw [Hd0]; exact HSM) Hsw Hpos H61 h1 G20 h2 (by omega) Hcs HAok ?_
-        intro _
+        have Hi3 : imgSetHardState AI M.hs =
+            imgAppend (imgApplySnapshot M lo.snap) (uint.nat lo.snap.Metadata'.Index' + 1) es := by
+          rw [HsA, imgSetHardState_imgAppend]; rfl
+        refine split_plan_snap st0 st0' M AI lo es Hh0'
+          (by rw [Hd0]; exact HSM) Hsw Hpos H61 h1 G20 h2 (by omega) HAok Hi3 ?_
+        intro Hkept
+        have Htv : h.Term' = S.term ∧ h.Vote' = S.vote := by
+          rw [Hhs0', Hd0, Hph1] at Hkept; exact Hkept
         have H3 := img_next_snap_ok M S M.hs h.Term' h.Vote' h.Commit' lo.snap es Hsw Hpos H61 h1 G20 h2
           ⟨by rw [Htv.1]; exact HSM.2.2.2.1, by rw [Htv.2]; exact HSM.2.2.2.2.1⟩ (by omega) G72
           (by simpa [readyDurable] using G8)
         rw [show imgSetHardState (imgApplySnapshot M lo.snap) M.hs = imgApplySnapshot M lo.snap from rfl] at H3
-        have Hi3 : imgSetHardState AI M.hs =
-            imgAppend (imgApplySnapshot M lo.snap) (uint.nat lo.snap.Metadata'.Index' + 1) es := by
-          rw [HsA, imgSetHardState_imgAppend]; rfl
         rw [Hi3, Hd0', Hph1]
         simpa [readyDurable] using H3
-      have Hsnaps := readyImgs_snap M (some lo.snap) _ h _ es true sb Is HRI
+      have Hsnaps := readyImgs_snap M (some lo.snap) _ h _ es true Is HRI
       have HMA : uint.nat M.hs.Commit' ≤ uint.nat AI.hs.Commit' := by rw [HAhs]; omega
       ihave #HcertA : kdSnapCert γ lo.snap $$ []
       · unfold kdSnapCert
@@ -1596,7 +1584,7 @@ theorem Replica.run.wp_proof
         have Hdl : (encStor I).length < 2 ^ 63 := by have := HbIl.1; word
         rw [← Hdf.2]
         have HsnI : I.snap = lo.snap := Hsnaps I (List.mem_of_getElem? HI)
-        wp_apply wp_kd_write wp_Write γ id n ρ.ph st0 st0' ms w w' mv (1 : Qp).half qc I o' Hstep HIok HIS
+        wp_apply wp_kd_write wp_Write γ id n ρ.ph st0 st0' ms w w' mv (1 : Qp).half qc I o' HbootL Hstep HIok HIS
             Hdf.1 Hdl $$ Hdur Hos HosS Hdi Hdh Hcpm HfInv Harm Hwr Hlc1 Hlc2 Hlc3 Hrun [] Hw
         · rw [HsnI]; iexact HcertA
         iintro Hdh Hcpm Hwr Hrun Hw
@@ -1613,7 +1601,7 @@ theorem Replica.run.wp_proof
         refine ⟨by word, by omega, Hpl', ?_⟩
         intro f hf
         cases hf
-        obtain ⟨HIp, HIh⟩ := readyImgs_shape M (some lo.snap) _ h _ es true sb Is HRI I (List.mem_of_getElem? HI)
+        obtain ⟨HIp, HIh⟩ := readyImgs_shape M (some lo.snap) _ h _ es true Is HRI I (List.mem_of_getElem? HI)
         rw [HAd] at HIh
         refine ⟨HIok.1, ?_, by rw [HIp, HAprev]; exact Nat.le_refl _, by rw [HsnI, HAsnap]; exact Nat.le_refl _⟩
         rcases HIh with h' | h'

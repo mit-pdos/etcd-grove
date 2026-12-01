@@ -215,23 +215,30 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
     ipureintro; exact Hw
   -- FirstIndex
   isplitr
-  · iintro %σ
+  · iintro %σ %n
     imodintro
-    iintro %Φ Hown HΦ
+    iintro %Φ ⟨Hown, #Hn⟩ HΦ
     unfold ownStorage
     icases Hown with ⟨%e0, #Hcomp, #HFr, HO, Hend, Hau, %Hw⟩
+    have h2 := uint_nat_eq σ.prev.index'
+    ihave #Hc : storCompacted st (max (uint.nat σ.prev.index') n.toNat) $$ []
+    · icases Hn with (%Hn | #Hn)
+      · rw [Nat.max_eq_left (by omega)]; iexact Hcomp
+      · unfold storCut
+        by_cases Hle : n.toNat ≤ uint.nat σ.prev.index'
+        · rw [Nat.max_eq_left Hle]; iexact Hcomp
+        · rw [Nat.max_eq_right (by omega)]; iexact Hn
     iapply wp_fupd
-    wp_apply HF $$ %(uint.nat σ.prev.index') [$Hcomp] as %fi ⟨%Hfi, #Hfc⟩
+    wp_apply HF $$ %(max (uint.nat σ.prev.index') n.toNat) [$Hc] as %fi ⟨%Hfi, #Hfc⟩
     imod view_bound sn st σ Bnd _ $$ Hb Hconv Hau Hfc with ⟨Hau, %Hle⟩
     imodintro
     iapply HΦ
-    have h1 := uint_nat_eq fi; have h2 := uint_nat_eq σ.prev.index'; have h3 := uint_nat_eq σ.fl
+    have h1 := uint_nat_eq fi; have h3 := uint_nat_eq σ.fl
     isplitr
     · ipureintro
       obtain ⟨-, -, -, -, Hsg⟩ := Hw
-      constructor
-      · omega
-      · rcases Hle with h | h <;> omega
+      refine ⟨by omega, ?_, by omega⟩
+      rcases Hle with h | h <;> omega
     isplitr
     · iright
       unfold storCut
@@ -242,9 +249,13 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
     ipureintro; exact Hw
   -- Term
   isplitr
-  · iintro %σ %i0 %ec
+  · iintro %σ %i0 %ec %n
     imodintro
-    iintro %Φ ⟨Hown, %Hr, %Hpf, #Hec⟩ HΦ
+    iintro %Φ ⟨Hown, %Hr, %Hpf, #Hec, #Hn⟩ HΦ
+    ihave #Hcn : storCompacted st n.toNat $$ []
+    · icases Hn with (%Hn | #Hn)
+      · rw [show n.toNat = 0 by omega]; iapply StorageModel.storCompacted_zero
+      · unfold storCut; iexact Hn
     unfold ownStorage
     icases Hown with ⟨%e0, #Hcomp, #HFr, HO, Hend, Hau, %Hw⟩
     obtain ⟨Ht0, H1, H2, H3, H4⟩ := Hw
@@ -253,7 +264,8 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
     by_cases Hcase : uint.nat i0 ≤ σ.fr
     · iapply wp_fupd
       wp_apply HT $$ %(uint.nat σ.prev.index') %DFrac.discard
-          %(e0 :: σ.ents.take (σ.fr - uint.nat σ.prev.index')) %i0 %ec [$HFr $Hec] as %t %err ⟨-, Hres⟩
+          %(e0 :: σ.ents.take (σ.fr - uint.nat σ.prev.index')) %i0 %ec %n.toNat [$HFr $Hec $Hcn]
+          as %t %err ⟨-, Hres⟩
       · ipureintro
         rw [view_frozen_len σ e0 H1 H2 H3]
         omega
@@ -262,7 +274,7 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
         iapply HΦ
         isplitr
         · ileft; ipureintro
-          exact ⟨Hres.1, termAt_of_frozen σ e0 i0 t Ht0 (by omega) Hcase Hres.2⟩
+          exact ⟨Hres.1, termAt_of_frozen σ e0 i0 t Ht0 (by omega) Hcase Hres.2.1, by omega⟩
         iexists e0
         iframe Hcomp HFr HO Hau Hend
         ipureintro; exact ⟨Ht0, H1, H2, H3, H4⟩
@@ -282,7 +294,7 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
     · iapply wp_fupd
       wp_apply HT $$ %(σ.fr + 1) %(DFrac.own 1)
           %((σ.ents.take (σ.kOut - uint.nat σ.prev.index' - 1)).drop (σ.fr - uint.nat σ.prev.index'))
-          %i0 %ec [$HO $Hec] as %t %err ⟨HO, Hres⟩
+          %i0 %ec %n.toNat [$HO $Hec $Hcn] as %t %err ⟨HO, Hres⟩
       · ipureintro
         rw [view_owned_len σ H1 H2 H3]
         omega
@@ -291,7 +303,7 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
         iapply HΦ
         isplitr
         · ileft; ipureintro
-          exact ⟨Hres.1, termAt_of_owned σ i0 t (by omega) (by omega) H1 Hres.2⟩
+          exact ⟨Hres.1, termAt_of_owned σ i0 t (by omega) (by omega) H1 Hres.2.1, by omega⟩
         iexists e0
         iframe Hcomp HFr HO Hau Hend
         ipureintro; exact ⟨Ht0, H1, H2, H3, H4⟩
@@ -310,9 +322,13 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
         ipureintro; exact ⟨Ht0, H1, H2, H3, H4⟩
   -- Entries
   isplitr
-  · iintro %σ %lo %hi %maxSize %ec
+  · iintro %σ %lo %hi %maxSize %ec %n
     imodintro
-    iintro %Φ ⟨Hown, %Hr, %Hpf, #Hec⟩ HΦ
+    iintro %Φ ⟨Hown, %Hr, %Hpf, #Hec, #Hn⟩ HΦ
+    ihave #Hcn : storCompacted st n.toNat $$ []
+    · icases Hn with (%Hn | #Hn)
+      · rw [show n.toNat = 0 by omega]; iapply StorageModel.storCompacted_zero
+      · unfold storCut; iexact Hn
     unfold ownStorage
     icases Hown with ⟨%e0, #Hcomp, #HFr, HO, Hend, Hau, %Hw⟩
     obtain ⟨Ht0, H1, H2, H3, H4⟩ := Hw
@@ -331,7 +347,7 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
     wp_apply HE $$ %(uint.nat σ.prev.index') %DFrac.discard %(DFrac.own 1)
         %(e0 :: σ.ents.take (σ.fr - uint.nat σ.prev.index'))
         %((σ.ents.take (σ.kOut - uint.nat σ.prev.index' - 1)).drop (σ.fr - uint.nat σ.prev.index'))
-        %lo %hi %maxSize %ec [$HFr $HO $Hec] as %sl %es %err ⟨-, HO, Hres⟩
+        %lo %hi %maxSize %ec %n.toNat [$HFr $HO $Hec $Hcn] as %sl %es %err ⟨-, HO, Hres⟩
     · ipureintro
       rw [Hlen, view_owned_len σ H1 H2 H3]
       omega
@@ -359,11 +375,11 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
       isplitr
       · ipureintro; exact Herr
       iframe Hes
-      obtain ⟨Hne, Hcap, Hpre⟩ := Hpost
+      obtain ⟨Hne, Hcap, Hpre, Hclo⟩ := Hpost
       rw [entries_view σ e0 lo hi H1 H2 (by omega) (by omega)] at Hpre
       isplitr
       · ipureintro
-        refine ⟨Hne, ?_, ?_, Hcap, Hpre⟩
+        refine ⟨Hne, by omega, ?_, ?_, Hcap, Hpre⟩
         · have := Hpre.length_le
           simp only [List.length_drop, List.length_take] at this
           omega
@@ -372,6 +388,22 @@ theorem isStorage_of_V (sn : StorNames) (st : Storage) :
       iexists e0
       iframe Hcomp HFr HO Hau Hend
       ipureintro; exact ⟨Ht0, H1, H2, H3, H4⟩
+  -- (#66 T2 phase 4a) a known compaction point is at most the floor or the boundary
+  isplitr
+  · iintro !> %σ %n Hown #Hn
+    unfold ownStorage
+    icases Hown with ⟨%e0, #Hcomp, #HFr, HO, Hend, Hau, %Hw⟩
+    unfold storCut
+    imod view_bound sn st σ Bnd _ $$ Hb Hconv Hau Hn with ⟨Hau, %Hle⟩
+    imodintro
+    isplitr
+    · ipureintro
+      obtain ⟨-, -, -, -, Hsg⟩ := Hw
+      have h2 := uint_nat_eq σ.prev.index'; have h3 := uint_nat_eq σ.fl
+      rcases Hle with h | h <;> omega
+    iexists e0
+    iframe Hcomp HFr HO Hau Hend
+    ipureintro; exact Hw
   -- the no-wrap bound
   isplitr
   · iintro !> %σ Hown

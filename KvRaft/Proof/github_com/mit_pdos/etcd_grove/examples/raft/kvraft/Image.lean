@@ -107,6 +107,40 @@ it. (Does not panic when `i ≤ prev + |ents|`.) -/
 def imgCompact (I : StorFile) (i : w64) : StorFile :=
   ⟨I.hs, I.snap, i, imgTermAt I i, I.ents.drop (uint.nat i - uint.nat I.prev)⟩
 
+/-- (2026-12-01, #66 T3a) The term of the log's last entry, the start's on an empty log (`openStorage`'s
+`lt`). -/
+def imgLastTerm (I : StorFile) : w64 :=
+  match I.ents.getLast? with
+  | some e => e.Term'
+  | none => I.prevTerm
+
+/-- (2026-12-01, #66 T3a) **`openStorage`'s raise**: a stored term below the log's last entry's raised
+to it, with no vote (as raft's restart raises it: a file left between a term-changing `Ready`'s
+snapshot or entries and its hard state); otherwise the contents unchanged. -/
+def imgRaise (I : StorFile) : StorFile :=
+  if uint.Z I.hs.Term' < uint.Z (imgLastTerm I) then
+    imgSetHardState I { I.hs with Term' := imgLastTerm I, Vote' := W64 0 }
+  else I
+
+theorem imgRaise_eq (I : StorFile) :
+    imgRaise I = ⟨(imgRaise I).hs, I.snap, I.prev, I.prevTerm, I.ents⟩ := by
+  unfold imgRaise; split <;> rfl
+
+theorem imgRaise_commit (I : StorFile) : (imgRaise I).hs.Commit' = I.hs.Commit' := by
+  unfold imgRaise; split <;> rfl
+
+@[simp] theorem imgRaise_snap (I : StorFile) : (imgRaise I).snap = I.snap := by
+  unfold imgRaise; split <;> rfl
+
+@[simp] theorem imgRaise_prev (I : StorFile) : (imgRaise I).prev = I.prev := by
+  unfold imgRaise; split <;> rfl
+
+@[simp] theorem imgRaise_prevTerm (I : StorFile) : (imgRaise I).prevTerm = I.prevTerm := by
+  unfold imgRaise; split <;> rfl
+
+@[simp] theorem imgRaise_ents (I : StorFile) : (imgRaise I).ents = I.ents := by
+  unfold imgRaise; split <;> rfl
+
 end pure
 
 /-! ## The image's points-to -/

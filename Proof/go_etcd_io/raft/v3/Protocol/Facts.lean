@@ -1775,7 +1775,7 @@ theorem ownRaftGhost_step_0 (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) (i
   iintro Hnc #Hrc Hlc Hown
   imod rdCred_zero (GF := GF) γ with Hcr
   iapply ownRaftGhost_stepC γ c HC id HT B HB s [] s' Hstep $$ Hnc Hrc [] [Hcr] [] Hlc Hown
-  · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => isMessage (GF := GF) γ m)).2
+  · iapply (BigSepL.bigSepL_nil (Φ := fun _ m => recvMsg (GF := GF) γ m)).2
     iempintro
   · rw [show rdCount ([] : List Msg) = 0 from rfl]; iexact Hcr
   · iapply msgsTks_nil

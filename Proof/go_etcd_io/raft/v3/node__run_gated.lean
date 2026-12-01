@@ -383,7 +383,7 @@ theorem node.run.gated_of
     inext
     iintro %ml Hnet
     iunfold netP at Hnet
-    icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hmsg, #Hsnap, #Hlbm, Hcred, Htc, Hng⟩ | Hhup)
+    icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hf3n, #Hmsg, #Hsnap, #Hlbm, Hcred, Htc, Hng⟩ | Hhup)
     rotate_left
     · -- (2026-10-29, stage U7) `Campaign`'s `MsgHup`: its tick credit raises the term ceiling by
       -- one, past the campaign's term (as a tick's)
@@ -511,7 +511,7 @@ theorem node.run.gated_of
         (by simp only; omega)
         (fun h => by simp only; rw [ite_eq_left h] at Htb; omega) Hflw
         (fun h => ⟨tc_bound Hrbtb (Hrb h), Hfit h⟩) $$ [Hrn Hm Hcred Hlc1 Hng] as %err %t ⟨Hrn, %Ht⟩
-      · iframe Hrn Hm Hrnraft Hxf Hmsg Hsnap Hcred Hlc1 Hng
+      · iframe Hrn Hm Hrnraft Hxf Hf3n Hmsg Hsnap Hcred Hlc1 Hng
       ihave Hrest := headRest_step γ nv rs ac rc' rdv' t tb (decide (st.msg.Type' = MsgSnap))
         $$ Hrest Hlbtb
       try wp_auto
@@ -1026,7 +1026,7 @@ theorem node.run.gated_of
     ihave #HhhO := hsOptC_hsOpt _ _ $$ Hhh
     imod ownRawNodeReady_handout ⊤ γ.raft nv.rn' id rs rdv' ce es ms L γ.cx (1 : Qp).half γ.gen h
       CoPset.subseteq_top CoPset.subseteq_top $$ HhhO Hnc Hsl Hfree Hrn
-      with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv⟩
+      with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv, #Hlw⟩
     -- (step 4) the escrow's key for the handed-out messages (the driver's claim), at the commit
     imod rtk_keyG γ.raft γ.esc ms ⊤ (by solve_ndisj) $$ Hrtki Hrtk with ⟨Hrtk, Hel⟩
     imodintro
@@ -1124,7 +1124,9 @@ theorem node.run.gated_of
       · iapply termLB_le γ.bud rs.tc _ (by rw [readyDurable_term]; exact Htc) $$ Hlb'
       isplitr
       · ipureintro; exact Hrf
-      ipureintro; exact Hdtv
+      isplitr
+      · ipureintro; exact Hdtv
+      iexact Hlw
     inext
     iintro -
     wp_auto

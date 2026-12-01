@@ -616,6 +616,9 @@ def netP (γ : NodeNames) (id : w64) (ml : Loc) : IProp GF :=
       -- (D22 S-d4) but a snapshot's, whose abstraction is `absSnap` (`RawNode.Step`'s `#Hmsg`)
       □ (∀ ty, ⌜mtypeOf st.msg.Type' = some ty⌝ -∗ ⌜ty ≠ .snap⌝ -∗
         isMessage γ.raft (absMsg ty st.msg st.ents st.ctx)) ∗
+      -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`isRaftMsg`'s last conjunct, `RawNode.Step`'s
+      -- `"#Hf3"`)
+      □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ.raft a) ∗
       -- (D22 S-d4) a snapshot's facts and certificate (`RawNode.Step`'s `"#Hsnap"`): the snapshot
       -- the message holds, its index below `2^61`, its abstraction certified (`isMessageC`, which a
       -- sender's `isRaftMsg` gives)
@@ -703,6 +706,8 @@ theorem netP_local (γ : NodeNames) (id : w64) (ml : Loc) (st : MsgSt)
     rw [Hmt] at Hty'
     cases Hty'
   isplitr
+  · iapply msgF3s_of_ne γ.raft st (fun h => by rw [h] at Hmt; cases Hmt) Hns
+  isplitr
   · imodintro
     iintro %h
     exact absurd h Hns
@@ -728,7 +733,7 @@ theorem netP_split (γ : NodeNames) (id : w64) (ml : Loc) :
       (msgPtsC ml dqh DFrac.discard false st -∗ netP γ id ml) := by
   iintro Hnet
   unfold netP
-  icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hab, #Hsn, #Hlb, Hcr, Htc⟩ | Hhup)
+  icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hab, #Hf3, #Hsn, #Hlb, Hcr, Htc⟩ | Hhup)
   · icases msgInC_halfD _ ml st $$ Hm with ⟨Hm, Hmb⟩
     iexists st
     iframe Hm
@@ -738,7 +743,7 @@ theorem netP_split (γ : NodeNames) (id : w64) (ml : Loc) :
     ihave Hm := Hmb $$ Hm
     ileft
     iexists st
-    iframe Hm Hxf Hab Hsn Hlb Hcr Htc
+    iframe Hm Hxf Hab Hf3 Hsn Hlb Hcr Htc
     ipureintro; exact Hok
   · unfold hupP
     icases Hhup with ⟨Hm, Htc⟩
@@ -915,7 +920,11 @@ def readyCut (γ : NodeNames) (rd : Ready) (d ce es : List EntryM) (ms : List QM
     ⌜ReadyFacts x.1 p p' d ce es L⌝ ∗
     -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the recorded durable state (`PhsOk`'s
     -- `DurTVLe`): what a write point with the batch's term and vote written needs
-    ⌜DurTVLe x.1 p'.Term' p'.Vote'⌝)
+    ⌜DurTVLe x.1 p'.Term' p'.Vote'⌝ ∗
+    -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against the recorded durable state
+    -- (`lagWit`, the hand-out's), for the node API's lag cut laws; (2026-12-01, #66 T3b) with the
+    -- batch's bounds and the drop witness at the `Ready`'s term (`lagWitD`)
+    lagWitD γ.raft γ.id x.1 p'.Term' (L.map (·.snap)) es)
 
 /-- A `Ready` on `readyc` (see the file header): `run`'s half of `dlv` at `d`, the other half
 of its record, and the data. (D22 S-d4, 2026-10-21) The record has the `Ready`'s snapshot, if any
@@ -1323,9 +1332,11 @@ instance nodeLiveRaw_fractional (γ : NodeNames) :
 /-- (2026-11-01, durability stage II (n), the stop's option (c)) **`run`'s answer on `stop`**: its
 share of the generation (`nodeLiveRaw`'s, `slotLive` at `½`) and its node's volatile protocol
 state (`ownRaftGhost`), which `run` gives up when it stops. `Stop` takes them, adds its own share of
-the generation, and gives the id's slot back itself (`raft_stop`, `nodeVacant`). -/
+the generation, and gives the id's slot back itself (`raft_stop`, `nodeVacant`). (2026-11-30, #66
+tier 2, T2 step 2b) With the `RawNode`'s view of the last cut state, which `raft_stop` joins. -/
 def stopAns (γ : NodeNames) (id : w64) : IProp GF :=
-  iprop(genView γ.raft id γ.cx (1 : Qp).half γ.gen ∗ ∃ (s : PState) (md : Bool), ownRaftGhost γ.raft id s md)
+  iprop(genView γ.raft id γ.cx (1 : Qp).half γ.gen ∗ ∃ (s : PState) (md : Bool), ownRaftGhost γ.raft id s md ∗
+    ∃ D : RaftState, cview γ.raft id CrashNames.d (1 : Qp).half D)
 
 /-- (2026-10-29, stage U9a) **The node stopped** (persistent): `run` closed `done`, the
 broadcast's proposition. -/

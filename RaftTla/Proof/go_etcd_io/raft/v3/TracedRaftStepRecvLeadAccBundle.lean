@@ -262,9 +262,15 @@ theorem stepBundle_traced_leadAcc : stepBundle_traced.on (GF := GF) (hG := hG) L
   · -- the closing wand
     iunfold stepClose
     iintro %s' %B %recv %_ %hend %_ Hout
-    obtain ⟨pvsF, hfe⟩ := (hend hty (by xtrec_tac)).2.2.2 hns hnHup hnV
-    rw [hpre pvsF] at hfe
-    have hsc := leadAcc_scope hp hfe
+    -- (2026-11-30, #66 tier 2, T2 stage 2) at the state with the append-response record
+    -- (`StepEnd.body_xt`), which `leadAcc_end`/`leadAcc_scope` do not read
+    obtain ⟨Y, A, hbody⟩ := hend.body_xt hty
+    obtain ⟨pvsF, hfe⟩ := hbody.2.2.2 hns hnHup hnV
+    rw [show preState { s with gh := { s.gh with xt := Y, ak := A } } m pvsF = { s with gh := { s.gh with xt := Y, ak := A } } by
+      unfold preState
+      exact ite_cond_eq_false _ _ (eq_false (show ¬ PreBF m { s with gh := { s.gh with xt := Y, ak := A } } from hnbf))] at hfe
+    have hsc : TrScope s → TrScope s' ∧ ∀ x ∈ s'.outbox, x.ty = .readIndexResp → x ∈ s.outbox :=
+      leadAcc_scope (s := { s with gh := { s.gh with xt := Y, ak := A } }) hp hfe
     obtain ⟨pvsE, n, hpvsE, hranE, hnranE, hlogE, hSE⟩ : ∃ (pvs : GMap w64 Progress) (n : w64),
         prvalsMatch pvs = appRespMatch s m.From' m.Index' ∧
         (AppRespRan s m.From' m.Index' → ∃ (b : Bool) (N : w64),
@@ -272,9 +278,14 @@ theorem stepBundle_traced_leadAcc : stepBundle_traced.on (GF := GF) (hG := hG) L
         (¬ AppRespRan s m.From' m.Index' → n = s.logst.committed) ∧
         s'.logst = { s.logst with committed := n } ∧
         ∀ C, SimIdleS C s' = SimIdleS C { s with logst := { s.logst with committed := n }, prvals := pvs } := by
-      obtain ⟨pvs, h⟩ := (hend hty (by xtrec_tac)).2.2.2 hns hnHup hnV
-      rw [hpre pvs] at h
-      exact leadAcc_end hp h
+      obtain ⟨pvs, h⟩ := hbody.2.2.2 hns hnHup hnV
+      rw [show preState { s with gh := { s.gh with xt := Y, ak := A } } m pvs = { s with gh := { s.gh with xt := Y, ak := A } } by
+        unfold preState
+        exact ite_cond_eq_false _ _ (eq_false (show ¬ PreBF m { s with gh := { s.gh with xt := Y, ak := A } } from hnbf))] at h
+      obtain ⟨pvs', n, h1, h2, h3, h4, h5⟩ := leadAcc_end (s := { s with gh := { s.gh with xt := Y, ak := A } }) hp h
+      refine ⟨pvs', n, h1, fun hr => ?_, h3, h4, h5⟩
+      obtain ⟨b, N, ho, hn⟩ := h2 hr
+      exact ⟨b, N, ho, by cases b <;> exact hn⟩
     unfold stepOutG
     dsimp only [leadAccR]
     icases Hout with (⟨%hg, ⟨%ho, Hgh, Hc⟩⟩ | ⟨%hg, ⟨%ho, Hgh, Hc⟩⟩ | %h | %h | ⟨%b, %N, H⟩)

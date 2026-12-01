@@ -11,6 +11,7 @@ idle at the end state (a report logs no line).
 -/
 module
 
+public import Proof.go_etcd_io.raft.v3.AkFrame
 public import Proof.go_etcd_io.raft.v3.TracedRawNode
 public import Proof.go_etcd_io.raft.v3.TracedRaftStepUnreach
 public import Spec.go_etcd_io.raft.v3.RawNode__ReportUnreachable
@@ -136,6 +137,9 @@ theorem RawNode.ReportUnreachable.traced
     · imodintro
       iintro %h
       exact absurd h.1 (by msg_ne)
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by msg_ne) (by msg_ne)
     isplitl [Hm]
     · isplitl [Hm]
       · -- (out_size C3) `raft.Step` takes the message at its content; this type moves nothing
@@ -154,12 +158,15 @@ theorem RawNode.ReportUnreachable.traced
     iframe HG Hgates Hclose
   have hP : (W32 10 : w32) ≠ MsgProp := by simp [MsgProp]
   simp only [hP]
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr, HG⟩
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, Herr, HG⟩
   have Hc := Href.commit_mono
   have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
   have e2 := Hcc (by msg_ne); subst c'
   wp_auto
-  obtain ⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, Hgh, Hfl', Hap'⟩ := Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
+  obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgh0, Hak0⟩ := Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
+  simp only at Ha Hsn Hu Hpv Hsd Hsg Hpre Hfl' Hap'
+  -- (2026-11-30, #66 tier 2, T2 stage 2) `ak` kept off an append response
+  have Hgh : s'.gh = s.gh := by rw [Hgh0, Hak0.resolve_right (fun h => absurd h.1 (by msg_ne))]
   icases ownRaftPhysC_sn cf rnv.raft' id s' $$ Hphys with ⟨%Hsn1, Hphys⟩
   obtain ⟨Ht1, -, Ht3, Hip4, -, Hpcs⟩ := Htm (by msg_ne)
   have Ht3 := Ht3 (by msg_ne) (by msg_ne) (by msg_ne)
@@ -216,8 +223,8 @@ theorem RawNode.ReportUnreachable.traced
       (Hsdt.ofRec Hsn Hsd) Hrole
         (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hsn (.inl (Hip4 (by msg_ne))))
         (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
-      $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr
-    · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) $$ Hdur
+      $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hdd
+    · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) (Hslg.2 (by msg_ne) (by msg_ne)) $$ Hdur
   · exfalso; revert Hc'; msg_ne
 
 end traced

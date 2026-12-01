@@ -367,11 +367,12 @@ theorem memStorage_isStorageP
     iframe He
     ipureintro; exact Hli
   isplitr
-  · iintro %k %dq %es %i0 %ec
+  · iintro %k %dq %es %i0 %ec %c
     imodintro
-    iintro %Φ ⟨H, %Hr, #Hec⟩ HΦ
+    iintro %Φ ⟨H, %Hr, #Hec, #Hc⟩ HΦ
     ihave H := memStorLog_to ms γs k dq es $$ Hreg H
-    wp_apply wp_Term ms γs k dq es i0 ec $$ [$Hl $H $Hec] as %t %err ⟨H, Ht⟩
+    ihave #Hc := memStorCompacted_to ms γs c $$ Hreg Hc
+    wp_apply wp_Term ms γs k dq es i0 ec c $$ [$Hl $H $Hec $Hc] as %t %err ⟨H, Ht⟩
     · ipureintro; exact Hr
     iapply HΦ
     ihave H := memStorLog_of ms γs k dq es $$ Hreg H
@@ -383,12 +384,13 @@ theorem memStorage_isStorageP
       · ipureintro; exact Ht
       iapply memStorCompacted_of ms γs _ $$ Hreg Hc
   isplitr
-  · iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec
+  · iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec %c
     imodintro
-    iintro %Φ ⟨Ha, Hb, %Hr, #Hec⟩ HΦ
+    iintro %Φ ⟨Ha, Hb, %Hr, #Hec, #Hc⟩ HΦ
     ihave Ha := memStorLog_to ms γs k dq1 a $$ Hreg Ha
     ihave Hb := memStorLog_to ms γs (k + a.length) dq2 b $$ Hreg Hb
-    wp_apply wp_Entries ms γs k dq1 dq2 a b lo hi maxSize ec $$ [$Hl $Ha $Hb $Hec]
+    ihave #Hc := memStorCompacted_to ms γs c $$ Hreg Hc
+    wp_apply wp_Entries ms γs k dq1 dq2 a b lo hi maxSize ec c $$ [$Hl $Ha $Hb $Hec $Hc]
       as %sl %es %err ⟨Ha, Hb, Hres⟩
     · ipureintro; exact Hr
     iapply HΦ $$ %sl %es %err
@@ -401,10 +403,10 @@ theorem memStorage_isStorageP
       · ipureintro; exact He
       iapply memStorCompacted_of ms γs _ $$ Hreg Hc
     · iright
-      icases Hres with ⟨%he, Hread, %hn, %hcap, %hp, -⟩
+      icases Hres with ⟨%he, Hread, %hn, %hcap, %hc, %hp, -⟩
       iframe Hread
       isplitr; · ipureintro; exact he
-      ipureintro; exact ⟨hn, hcap, hp⟩
+      ipureintro; exact ⟨hn, hcap, hp, hc⟩
   isplitr
   · iintro %c
     imodintro

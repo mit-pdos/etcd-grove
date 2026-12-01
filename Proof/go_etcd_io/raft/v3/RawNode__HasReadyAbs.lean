@@ -94,7 +94,7 @@ set_option hygiene false in
 local macro "close_view" : tactic => `(tactic| (
   ihave Hphys := Hclose $$ %sl1 %sl2 %ms1 %ms2 %s.outbox %s.logst %s.gh %rss %s.rd Hf_Term Hf_Vote
     Hf_readStates HreadStates HreadStates_cap %(⟨rfl, rfl, rfl⟩ : _ ∧ _ ∧ _) Hf_raftLog Hf_state Hf_lead Hf_msgs Hmsgs Hmsgs_cap Hf_msgsAA HmsgsAA
-    HmsgsAA_cap Houtbox %HmsgsAA_ok %Hout_term %Hgh_out %(Hgh_unst.1) %(⟨rfl, Hgh_unst.2.1, fun _ h => h⟩) %(fun _ => Int.le_refl _) %Hxf Hscert %(rfl : s.gh.tr = s.gh.tr) %Hlq Hlog))
+    HmsgsAA_cap Houtbox %HmsgsAA_ok %Hout_term %Hgh_out %(Hgh_unst.1) %(⟨rfl, Hgh_unst.2.1, fun _ h => h⟩) %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl⟩) %Hxf Hscert %(rfl : s.gh.tr = s.gh.tr) %Hlq Hlog))
 
 set_option hygiene false in
 /-- Refold `ownRawNodeAt` unchanged, return `true` (the struct closed). -/
@@ -106,7 +106,7 @@ local macro "finish0" : tactic => `(tactic| (
   iapply ownRawNodeAt_intro γ rn id rs ps qs ip sc s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen
     Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hps Hip
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr Hsc))
+      Hledger Hdur Hrntr Hsc Hdd))
 
 set_option hygiene false in
 /-- Close the view, refold `ownRawNodeAt` unchanged, return `true`. -/
@@ -158,11 +158,11 @@ local macro "finish_false" : tactic => `(tactic| (
       Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt
       ⟨Hout0, Hnu, Hrd0, Hsn.2 rfl⟩
       Hrole Hphs Hhsi $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs
-        Hloanc Hsloc Hhist Hledger Hdur Hrntr
+        Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
   · iapply ownRawNodeAt_intro γ rn id rs ps qs ip sc s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen
       Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hps Hip
       $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-        Hledger Hdur Hrntr Hsc))
+        Hledger Hdur Hrntr Hsc Hdd))
 
 set_option hygiene false in
 /-- The rest of `HasReady` once the hard-state test fell through. -/

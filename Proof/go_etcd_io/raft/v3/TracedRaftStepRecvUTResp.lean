@@ -51,10 +51,10 @@ theorem ownRaftGhost_logFacts (γ : RaftNames) (id : w64) (s : PState) {md : Boo
   subst h1 h2
   rw [hb]
   simp only [cprefix, List.nil_append]
-  isplitl [Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd]
+  isplitl [Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw]
   · iunfold ownRaftGhost
     iexists γs, V, πc, kl
-    iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd
+    iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw
     ipureintro; exact ⟨Hsname, Hfresh, Hidnz, Hhist, Hlead_ok, Hfollower_votes, Hrole_ok, Hmode⟩
   isplitr
   · iframe Hr Hcp Hcom

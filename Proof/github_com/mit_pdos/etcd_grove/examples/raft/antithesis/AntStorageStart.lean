@@ -209,11 +209,15 @@ theorem antStorage_isStorage
     iframe He
     ipureintro; exact Hli
   isplitr
-  · iintro %k %dq %es %i0 %ec
+  · iintro %k %dq %es %i0 %ec %c
     imodintro
-    iintro %Φ ⟨H, %Hr, #Hec⟩ HΦ
+    iintro %Φ ⟨H, %Hr, #Hec, #Hc⟩ HΦ
+    imod antStorCompactedNC_zero _ c $$ Hc with %Hc0
+    subst Hc0
+    ihave #Hm0 : memCompacted γs 0 $$ []
+    · unfold memCompacted; ileft; ipureintro; rfl
     ihave H := antNC_log_to s ms γs k dq es $$ Hrec H
-    wp_apply wp_Term s ms vs γs k dq es i0 ec $$ [$Hpkg $Hboot $Hl $H $Hec] as %t %err ⟨H, Ht⟩
+    wp_apply wp_Term s ms vs γs k dq es i0 ec 0 $$ [$Hpkg $Hboot $Hl $H $Hec $Hm0] as %t %err ⟨H, Ht⟩
     · ipureintro; exact Hr
     iapply HΦ
     ihave H := antNC_log_of s ms γs k dq es $$ Hrec H
@@ -225,13 +229,17 @@ theorem antStorage_isStorage
       · ipureintro; exact Ht
       iapply antNC_compacted_of _ ms γs γ K _ $$ Hinv Hc
   isplitr
-  · iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec
+  · iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec %c
     imodintro
-    iintro %Φ ⟨Ha, Hb, %Hr, #Hec⟩ HΦ
+    iintro %Φ ⟨Ha, Hb, %Hr, #Hec, #Hc⟩ HΦ
+    imod antStorCompactedNC_zero _ c $$ Hc with %Hc0
+    subst Hc0
+    ihave #Hm0 : memCompacted γs 0 $$ []
+    · unfold memCompacted; ileft; ipureintro; rfl
     ihave Ha := antNC_log_to s ms γs k dq1 a $$ Hrec Ha
     ihave Hb := antNC_log_to s ms γs (k + a.length) dq2 b $$ Hrec Hb
-    wp_apply wp_Entries s ms vs γs k dq1 dq2 a b lo hi maxSize ec
-      $$ [$Hpkg $Hboot $Hl $Ha $Hb $Hec] as %sl %es %err ⟨Ha, Hb, Hres⟩
+    wp_apply wp_Entries s ms vs γs k dq1 dq2 a b lo hi maxSize ec 0
+      $$ [$Hpkg $Hboot $Hl $Ha $Hb $Hec $Hm0] as %sl %es %err ⟨Ha, Hb, Hres⟩
     · ipureintro; exact Hr
     iapply HΦ $$ %sl %es %err
     ihave Ha := antNC_log_of s ms γs k dq1 a $$ Hrec Ha
@@ -249,7 +257,7 @@ theorem antStorage_isStorage
         ihave Hcs' := entsPtsC_unsize _ _ _ _ $$ Hcs
         iframe Hcs'
         ipureintro; exact ⟨Hcm.1, fun h => absurd h (by simp)⟩
-      ipureintro; exact ⟨Hr'.1, Hr'.2.1, Hr'.2.2.1⟩
+      ipureintro; exact ⟨Hr'.1, Hr'.2.1, Hr'.2.2.2.1, Hr'.2.2.1⟩
   isplitr
   · iintro %c
     imodintro

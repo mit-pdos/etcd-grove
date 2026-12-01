@@ -296,6 +296,9 @@ theorem RawNode.acceptReady.wp_proof
   imod qCerts_of_srcs γ _ (ms1 ++ ms2) ⊤ CoPset.subseteq_top $$ Hlink HscertAll with #Hqc
   icases ownRaftGhost_storedRecs_keep _ _ _ $$ Hghost with ⟨Hghost, #Hlr⟩
   icases ownRaftGhost_terms_le _ _ _ $$ Hghost with ⟨%Htle, Hghost⟩
+  -- (2026-12-01, #66 T3b) a full prefix of the boundary with its records, for `durTie_intro`
+  icases (entails_wand (persistent_entails_left (ownRaftGhost_cmt γ id _))) $$ Hghost
+    with ⟨Hghost, %fpR, %HfpR, #HfrR, -⟩
   -- (2026-11-11, slice 28n) at a traced cluster, the log's numbers within the trace's bound, for the
   -- `Ready` line's event (`Hbnd`'s receipts' fit)
   imod ownRaftGhost_traceBoundIf γ id _ (γ.reTrace ≠ none) (fun h => (Hbnd h).2) $$ Hghost
@@ -834,7 +837,7 @@ theorem RawNode.acceptReady.wp_proof
     %rs' %({ s.rd with states := [] } : RdState)
     Hf_Term Hf_Vote Hf_readStates HreadStates' HreadStates_cap' %(⟨rfl, rfl, rfl⟩ : _ ∧ _ ∧ _)
     Hf_raftLog Hf_state Hf_lead Hf_msgs [] [] Hf_msgsAA [] []
-    [] [] [] [] [] [] [] [] [] %rfl %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
+    [] [] [] [] [] [] [] [] [] [] %rfl %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
   · rw [List.map_nil]; iapply ownSlice_nil
   · iapply ownSliceCap_nil
   · rw [List.map_nil]; iapply ownSlice_nil
@@ -854,6 +857,11 @@ theorem RawNode.acceptReady.wp_proof
     exact ⟨rfl, fun _ => ⟨by rw [a1, Hf_prev], by rw [a2, Hf_snap], by rw [a3, Hf_st],
       by rw [a4, Hf_cm]; exact Int.le_refl _⟩, fun _ h => by cases h⟩
   · ipureintro; intro _; rw [logLast_acceptApplying, logLast_acceptUnstable, HlL]; exact Int.le_refl _
+  · -- (2026-11-30, T2 stage 2: F2) the log's terms and the commit index unchanged, `NGhost.ak` too
+    ipureintro; intro _ _
+    refine ⟨TermsKept.of_eq (by rw [Haf.1, Hf_prev]) ?_ (.inl (by rw [Haf.2.1, Hf_snap])) (by rw [Haf.2.2.1, Hf_st]), rfl⟩
+    rw [Haf.2.2.2.2.2.2.2.2.2.2.2.2.2, Haf.2.2.2.2.2.2.2.2.2.2.2.2.1]
+    exact congr (congrArg (· ++ ·) Hf_sents) Hf_uents
   · ipureintro
     exact Hxf.drain
   · rw [List.append_nil]; iapply qSrcs_nil
@@ -1168,7 +1176,9 @@ theorem RawNode.acceptReady.wp_proof
       rw [Hlogst, Haf11, Hf_sents, Hf_uents]]
     exact Hip_last
   -- (durability stage II, G2; (i)) the durable state's tie after the `Ready`
-  ihave #HdurN : durTie γ rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
+  ihave #HdurS : durTieS γ rs s $$ []
+  · iapply durTie_tie γ rs s $$ Hdur
+  ihave #HdurNS : durTieS γ rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
     $$ []
   · -- (durability stage II, G2; (i)) the `Ready` keeps the durable state's tie: the batch handed out
     -- (`readyDurable`) is what the storage holds once it is appended, the whole log (`durFull_cut`)
@@ -1177,14 +1187,14 @@ theorem RawNode.acceptReady.wp_proof
     have Hst' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.stored =
         s.logst.sents ++ s.logst.uents := by
       rw [Hlogst, Haf11, Hf_sents, Hf_uents]
-    unfold durTie
+    unfold durTieS
     rw [Hp', Hst']
     iintro !> %_ %fp %Hfp #Hrec
     rw [← List.append_assoc]
     cases hl : L with
     | none =>
       have Hsn : s.logst.snap = none := (Hrdp.1 hl).2
-      ihave %H := Hdur $$ %(.inl Hsn) %fp %Hfp Hrec
+      ihave %H := HdurS $$ %(.inl Hsn) %fp %Hfp Hrec
       ipureintro
       obtain ⟨H1, H2⟩ := H
       show DurFull (readyDurable rs.dur (phsNext rs.phs hrd) L (nextUnstable s.logst)) _ ∧
@@ -1212,6 +1222,34 @@ theorem RawNode.acceptReady.wp_proof
       have Hidx' := Hidx
       rw [Hprev, Hsents, List.nil_append] at Hidx'
       exact DurFull_next_snap _ _ _ _ _ _ _ Hfp Hidx'
+  -- (2026-12-01, #66 T3b) and the drop witness, vacuous: the batch is all of the log, its snapshot lent
+  ihave #HdurN : durTie γ id rsN (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
+    $$ []
+  · have Hp' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.prev = s.logst.prev := by
+      rw [Hlogst, Haf1, Hf_prev]
+    have Hst' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.stored =
+        s.logst.sents ++ s.logst.uents := by
+      rw [Hlogst, Haf11, Hf_sents, Hf_uents]
+    have Hsn' : (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.snap =
+        L.map (fun l => snapId l.snap) := by
+      rw [Hlogst, Haf2, Hf_snap]
+      cases hl : L with
+      | none => exact (Hrdp.1 hl).2
+      | some l => exact (Hrdp.2 l hl).2.1
+    iapply durTie_intro γ rsN _ fpR (by rw [Hp']; exact HfpR)
+      (fun x hx => by
+        rw [Hsn'] at hx
+        cases hl : L with
+        | none => rw [hl] at hx; cases hx
+        | some l => rw [hl] at hx; exact ⟨l, hl, (Option.some.inj hx).symm⟩)
+      (fun _ => by
+        rw [Hp', Hst']
+        have := Hip_last
+        unfold plogLastIndexZ at this
+        simp only [List.length_append] at this ⊢
+        push_cast at this ⊢
+        omega) $$ HdurNS
+    iexact HfrR
   -- (#33 S4) the scope after: no snapshot handed out in it (none pending), what it reads kept
   have HLn : s.logst.snap = none → L = none := fun H => by
     cases hl : L with
@@ -1393,7 +1431,10 @@ theorem RawNode.acceptReady.wp_proof
     ⟨fun h => readyNstate_guard (Hpvoff.1 h), Hpvoff.2.1, Hpvoff.2.2.1, Hpvoff.2.2.2.1,
       readyNstate_snapFol Hpvoff.2.2.2.2⟩ rfl rfl
     (by rw [Hlogst, Haf4, Hf_cm]; exact Hrs_clb) HrnflN HloanN
-    HsdtN HroleN HphsN (toRState_ready rs rsN fp s L ce sz ⟨rfl, rfl⟩) (by omega) $$ Hrn Hphys Hghost Hsdrf Hpsp Hph Hsteps Hsteps_cap Hpend Hcommitted Hstrecs' Hloanc Hsloc' Hhist' Hledger' HdurN Hrntr Hsc
+    HsdtN HroleN HphsN (toRState_ready rs rsN fp s L ce sz ⟨rfl, rfl⟩) (by omega) $$ Hrn Hphys Hghost Hsdrf Hpsp Hph Hsteps Hsteps_cap Hpend Hcommitted Hstrecs' Hloanc Hsloc' Hhist' Hledger' HdurN Hrntr Hsc [Hdd]
+  -- (2026-11-30, T2 step 2b) the view of the last cut state: the cut set it to the batch's state
+  · iExactEq Hdd
+    simp only [rsN, Hhseq, ↓reduceIte]
 
 end proof
 

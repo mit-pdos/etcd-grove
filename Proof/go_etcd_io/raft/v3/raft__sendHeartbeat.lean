@@ -85,7 +85,7 @@ theorem raft.sendHeartbeat.wp_proof
     msg_nulls
   have Hok : SendOk id s ⟨W32 8, to, 0, 0, 0, 0, cm, 0, false, 0⟩ [] cl
       [Msg.mkV .heartbeat id to s.term false (W64 0) (W64 0) cm (W64 0) [] [] cl] :=
-    Or.inr (Or.inl ⟨.heartbeat, Or.inr (Or.inl rfl), rfl, rfl, Hto, Htz, rfl⟩)
+    Or.inr (Or.inl ⟨.heartbeat, Or.inr (Or.inl rfl), rfl, rfl, Hto, Htz, fun h => absurd h (by simp [MsgApp]), rfl⟩)
   -- (Q8 stage 1, slice 5) the caller's gate at this commit
   obtain ⟨Hlv1, -⟩ := Hlv
   have Hmin : uint.Z cm = min (uint.Z p.matched) (uint.Z lv.committed') := w64Min_spec _ _
@@ -109,9 +109,10 @@ theorem raft.sendHeartbeat.wp_proof
     · iapply tsSrc_ne; exact (fun h => absurd h (by simp [MsgSnap]))
     simp only
     iexact Hgate
-  icases ownRaftPhysC_pr_upd _ _ _ _ _ _ p $$ Hphys %Hlk %Hpvs with ⟨%Hok, -, Hpa, Hpback⟩
+  icases ownRaftPhysC_pr_upd _ _ _ _ _ _ p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %cf, %Hak, -, Hpa, Hpback⟩
   wp_apply wp_Progress_SentCommit $$ [$Hpa] as Hpa
   ihave Hphys := Hpback $$ %_ Hpa %rfl %(fun Hl => (Hok Hl).sentCommit _)
+    %(fun Hl Hf Hne => (Hak Hl Hf Hne).fields rfl rfl rfl)
   iapply HΦ $$ %cm %_
   iframe Hphys HQ
   ipureintro

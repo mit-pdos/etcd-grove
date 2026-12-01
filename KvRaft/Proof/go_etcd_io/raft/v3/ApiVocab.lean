@@ -253,17 +253,17 @@ def readyDurable [GooseExts] (S : RaftState) (h' : HardStateM) (L : Option SnapL
 written** (the `RawNode` API's write points: `RawNode.Ready.form`'s crash law, the node API's
 `CutOkAt`/`CrashOkTV` over `S`, the hard state after the `Ready` `h'`, its snapshot's loan `L` and its
 entries `es`): the whole batch (`readyDurable`); a cut of landing point A (the `Ready` keeps the term
-and the vote, its snapshot written iff it has one, part way through its entries where `CutOk` allows:
-`RaftState.cutAt`); or a point that writes the `Ready`'s term and vote (#67's term-first order: with
-its snapshot, if any, and part way through its entries where `CutOk` allows, or nothing but the hard
-state: `RaftState.cutAtTV`), of every `Ready`, term changes included (2026-11-30, #66 tier 2; the node
+and the vote, its snapshot written iff it has one, part way through its entries: `RaftState.cutAt`;
+2026-12-01, #66 T3, helper s: no log check, until then where `CutOk` allows); or a point that writes the `Ready`'s term and vote (#67's term-first order: with
+its snapshot, if any, and part way through its entries, or nothing but the hard state:
+`RaftState.cutAtTV`; 2026-12-01, #66 T3, helper tv: no log check, until then where `CutOk` allows), of every `Ready`, term changes included (2026-11-30, #66 tier 2; the node
 API's `CrashOkTV`). -/
 def ReadyCrashPt [GooseExts] (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM)
     (D : RaftState) : Prop :=
   D = readyDurable S h' L es ∨
   (h'.Term' = S.term ∧ h'.Vote' = S.vote ∧
-    ∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k) ∨
-  (∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧
+    ∃ k, (k = 0 ∨ k < es.length) ∧ D = S.cutAt (L.map (·.snap)) es k) ∨
+  (∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ (k = 0 ∨ k < es.length) ∧
     D = S.cutAtTV h'.Term' h'.Vote' snap es k)
 
 /-- What the application sees of a `RawNode` (2026-10-09). -/
@@ -477,11 +477,64 @@ def isRaftMsg (γ : RaftNames) (id : w64) (st : MsgSt) : IProp GF :=
     -- index past `0` at its term (durable, `isAcked`; from the sender's `xtW`): the receiver reads the
     -- message's term as at most its own durable term (the Antithesis harness's `isAcked_term_le`)
     □ (⌜st.msg.Type' = MsgTimeoutNow⌝ -∗
-      ∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked γ st.msg.To' st.msg.Term' i))
+      ∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked γ st.msg.To' st.msg.Term' i) ∗
+    -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`msgF3`): a `MsgApp`'s entries, a
+    -- `MsgSnap`'s snapshot, of its term, or its destination's acknowledgement of the term entered
+    -- (`ackFrag`; from the sender's outbox clause `MsgF3Q` and its `akW`); `True` for every other
+    -- message. What the receiver's `raft.Step` takes (`"#Hf3"`) for the volatile witness of the log it
+    -- accepts (`durWit_accept`, `durWit_restore`)
+    □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a))
 
 instance isRaftMsg_pers (γ : RaftNames) (id : w64) (st : MsgSt) :
     Persistent (isRaftMsg (GF := GF) γ id st) := by
   unfold isRaftMsg; infer_instance
+
+/-- (2026-12-01, #66 T2 phase 4b) A message's F3, out of `isRaftMsg` (its last conjunct). -/
+theorem isRaftMsg_f3 (γ : RaftNames) (id : w64) (st : MsgSt) :
+    isRaftMsg (GF := GF) γ id st ⊢ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) := by
+  unfold isRaftMsg
+  iintro ⟨-, -, -, -, -, -, -, -, #H⟩
+  iexact H
+
+/-- (T2 phase 4b) The type `mtypeOf` reads as an append request. -/
+theorem mtypeOf_eq_app_of (t : w32) (h : mtypeOf t = some .app) : t = MsgApp := by
+  have h3 : uint.Z t = 3 := by
+    unfold mtypeOf at h
+    split at h <;> first | (cases h; done) | assumption | (simp at h)
+  show t = W32 3
+  word
+
+/-- (T2 phase 4b) ... as a snapshot. -/
+theorem mtypeOf_eq_snap_of (t : w32) (h : mtypeOf t = some .snap) : t = MsgSnap := by
+  have h7 : uint.Z t = 7 := by
+    unfold mtypeOf at h
+    split at h <;> first | (cases h; done) | assumption | (simp at h)
+  show t = W32 7
+  word
+
+/-- (T2 phase 4b) **F3 of a message neither an append request nor a snapshot**: its abstraction's
+`msgF3` is `True`. What a step of a local message (a proposal, a tick's, an acknowledgement) passes as
+`raft.Step`'s `"#Hf3"`. -/
+theorem msgF3s_of_ne (γ : RaftNames) (st : MsgSt) (h1 : st.msg.Type' ≠ MsgApp)
+    (h2 : st.msg.Type' ≠ MsgSnap) :
+    ⊢ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 (GF := GF) γ a) := by
+  iintro !> %a %Ha
+  iapply msgF3_of_ne γ a
+  rcases Ha with ⟨-, h⟩ | ⟨ty, Hty, Hne, h⟩ | ⟨sv, Hty, -, -⟩
+  · cases h
+  · cases h
+    refine ⟨fun e => h1 (mtypeOf_eq_app_of _ (by rw [Hty]; exact congrArg some e)), fun e => Hne e⟩
+  · exact absurd (mtypeOf_eq_snap_of _ Hty) h2
+
+/-- (T2 phase 4b) F3 of a `MsgSnap`'s abstraction. -/
+theorem msgF3_absSnap (γ : RaftNames) (m : MessageM) (sv : SnapshotM) (vs : CSLists) :
+    msgF3 (GF := GF) γ (absSnap m sv vs) =
+      iprop(⌜uint.Z m.Term' ≤ uint.Z sv.Metadata'.Term'⌝ ∨ ∃ i, ackFrag γ m.To' m.Term' i) := rfl
+
+/-- (T2 phase 4b) F3 of a `MsgApp`'s abstraction. -/
+theorem msgF3_absApp (γ : RaftNames) (m : MessageM) (ents : List EntryM) (ctx : List w8) :
+    msgF3 (GF := GF) γ (absMsg .app m ents ctx) =
+      iprop(⌜∀ e ∈ ents, e.Term' = m.Term'⌝ ∨ ∃ i, ackFrag γ m.To' m.Term' i) := rfl
 
 /-- (D22 S-r) A message's data certificate, out of `isRaftMsg`. -/
 theorem isRaftMsg_dat (γ : RaftNames) (id : w64) (st : MsgSt) :
@@ -1105,9 +1158,11 @@ with no learner. -/
 def bootInit (γ : RaftNames) (md : RNMode) (id : w64) (V : GSet w64) (bootLog : List EntryM) :
     IProp GF :=
   match md with
-  | .static => ownRaftGhost γ id (bootPState bootLog)
+  | .static => iprop(ownRaftGhost γ id (bootPState bootLog) ∗
+      cview γ id CrashNames.d (1 : Qp).half RaftState.init)
   | .dyn dec c0 h0 _ => iprop(⌜γ.dyn = some (DynCfg.ofFold dec c0 h0) ∧ c0 = cfgState V ∅⌝ ∗
-      ownRaftGhostR γ dec c0 id (rboot c0 bootLog))
+      ownRaftGhostR γ dec c0 id (rboot c0 bootLog) ∗
+      cview γ id CrashNames.d (1 : Qp).half RaftState.init)
 
 end
 

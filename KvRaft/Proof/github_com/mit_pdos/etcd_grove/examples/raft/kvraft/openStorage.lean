@@ -64,6 +64,18 @@ private def trivJ : MemJust GF where
   B_timeless _ := inferInstance
   DL_pers _ := inferInstance
 
+private theorem sint_len_sub_one (n : Nat) (h : n < 2 ^ 61) (h0 : 0 < n) :
+    sint.Z (W64 n - W64 1) = (n : Int) - 1 := by
+  word
+
+private theorem w64_len_pos (n : Nat) (h : n < 2 ^ 61) :
+    uint.Z (W64 0) < uint.Z (W64 n) ↔ 0 < n := by
+  word
+
+private theorem sint_len (s : GoSlice) (n : Nat) (h : n = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
+    sint.Z s.len = n := by
+  word
+
 theorem openStorage.wp_proof
     (wp_NewMemoryStorage : NewMemoryStorage.spec (GF := GF) (hG := hG))
     (wp_getUint64 : getUint64.spec (GF := GF) (hG := hG))
@@ -478,17 +490,64 @@ theorem openStorage.wp_proof
         rw [Hsp, Nat.sub_self, List.take_zero, List.drop_zero]
         iframe Hlog HslP
         iapply memLog_nil
+    -- (2026-12-01, #66 T3a) the log's last term, and the term raised to it, no vote (`imgRaise`)
+    wp_join iprop(lt_ptr ↦ imgLastTerm f ∗ ents_ptr ↦ sv ∗ n_ptr ↦ W64 f.ents.length)
+      with [lt ents n] as ⟨lt, ents, n⟩
+    · have Hn0 : 0 < f.ents.length := (w64_len_pos _ (by omega)).1 (by assumption)
+      obtain ⟨e, He⟩ : ∃ e, f.ents[f.ents.length - 1]? = some e :=
+        ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      icases entsRO_lookup sv f.ents _ e He $$ HentsO with ⟨%ls', %l, #Hls', #Hel, %Hl⟩
+      ihave %Hsvl := entsPts_len _ _ _ $$ HentsO
+      have Hs1 := sint_len_sub_one f.ents.length (by omega) Hn0
+      have Hsl := sint_len sv f.ents.length Hsvl.1 Hsvl.2
+      try wp_auto
+      rw [ite_eq_left ⟨by omega, by omega⟩]
+      wp_apply wp_load_slice_index sv (sint.Z (W64 f.ents.length - W64 1)) ls'
+        DFrac.discard l (by omega) $$ [Hls'] with -
+      · iframe Hls'; ipureintro
+        rw [show (sint.Z (W64 f.ents.length - W64 1)).toNat = f.ents.length - 1 by omega]
+        exact Hl.1
+      wp_apply wp_EGetTerm.1 l DFrac.discard e $$ [Hel] with -
+      · iframe Hel
+      try wp_auto
+      have Hlt : imgLastTerm f = e.Term' := by
+        unfold imgLastTerm; rw [List.getLast?_eq_getElem?, He]
+      rw [Hlt]
+      try wp_join_done
+      try iframe
+    · have Hn : f.ents = [] := List.eq_nil_of_length_eq_zero
+        (Nat.eq_zero_of_not_pos (fun h => absurd ((w64_len_pos _ (by omega)).2 h) (by assumption)))
+      have Hlt : imgLastTerm f = f.prevTerm := by unfold imgLastTerm; rw [Hn]; rfl
+      rw [Hlt]
+      try wp_join_done
+      try iframe
+    try wp_auto
+    wp_join iprop(term_ptr ↦ (imgRaise f).hs.Term' ∗ vote_ptr ↦ (imgRaise f).hs.Vote')
+      with [term vote lt] as ⟨term, vote⟩
+    · have Hr : imgRaise f = imgSetHardState f { f.hs with Term' := imgLastTerm f, Vote' := W64 0 } := by
+        unfold imgRaise; rw [if_pos (by word)]
+      rw [Hr]
+      try wp_auto
+      try wp_join_done
+      try iframe
+    · have Hr : imgRaise f = f := by
+        unfold imgRaise; rw [if_neg (by word)]
+      rw [Hr]
+      try wp_join_done
+      try iframe
+    try wp_auto
+    rw [← imgRaise_commit f]
     -- the hard state
     imod cellRO_alloc _ _ $$ «$v0» with #cT
     imod cellRO_alloc _ _ $$ «$v1» with #cV
     imod cellRO_alloc _ _ $$ «$v2» with #cC
-    imod hsRO_of_struct «$r0_ptr» ⟨zeroValDef, «$v0_ptr», «$v1_ptr», «$v2_ptr», slice.nil, 0⟩ f.hs ⊤ rfl
+    imod hsRO_of_struct «$r0_ptr» ⟨zeroValDef, «$v0_ptr», «$v1_ptr», «$v2_ptr», slice.nil, 0⟩ (imgRaise f).hs ⊤ rfl
       $$ [«$r0»] with #Hhs
     · iframe «$r0»; iframe cT cV cC
-    ihave #HhsO : hsOpt «$r0_ptr» f.hs $$ []
+    ihave #HhsO : hsOpt «$r0_ptr» (imgRaise f).hs $$ []
     · iunfold hsOpt; iright; iexact Hhs
     iapply wp_fupd
-    wp_apply wp_SetHardState ms γs _ «$r0_ptr» f.hs $$ [$Hmeta $HhsO] as Hmeta
+    wp_apply wp_SetHardState ms γs _ «$r0_ptr» (imgRaise f).hs $$ [$Hmeta $HhsO] as Hmeta
     -- the image
     rename_i hsp
     ihave %HnnI := typedPointsto_not_null $$ «$r0»
@@ -506,7 +565,7 @@ theorem openStorage.wp_proof
     isplitl [Ihs Isnap Iprev IprevTerm Ients]
     · iunfold ownImage
       iexists hsp, sp, sv
-      simp only [named]
+      simp only [named, imgRaise_snap, imgRaise_prev, imgRaise_prevTerm, imgRaise_ents]
       iframe Ihs Isnap Iprev IprevTerm Ients HhsO HsM HentsO
       ipureintro; exact ⟨by omega, HnnI⟩
     ipureintro; exact He0t

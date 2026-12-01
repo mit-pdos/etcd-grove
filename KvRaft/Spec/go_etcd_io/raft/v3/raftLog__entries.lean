@@ -44,11 +44,13 @@ message. (Until 2026-09-29 it was lent, and the log came back "on loan of the pa
 `logstate.page`.)
 
 (D19i part 1, 2026-10-18) `ErrCompacted` is possible again, at or below the floor
-(`raftLog.slice`); `maybeSendAppend` then sends a snapshot, as Go does. -/
+(`raftLog.slice`); `maybeSendAppend` then sends a snapshot, as Go does. (2026-12-01, #66 T2 phase 4a) Over a known compaction point `k` (`storPast`; `0` when none is known,
+`storPast_zero`), a success with no snapshot pending is past it. -/
 abbrev raftLog.entries.spec : Prop :=
-  ∀ (l : Loc) (ls : LogState) (i maxSize : w64),
+  ∀ (l : Loc) (ls : LogState) (i maxSize : w64) (k : Int),
   uint.Z ls.prev.index' + 1 ≤ uint.Z i →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
+      "#Hk" ∷ storPast ls.storage k }}
     (App (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"entries")) (Val #i))
       (Val #maxSize))
   {{ (s : GoSlice) (es : List EntryM) (err : GoInterface), RET (PairV #s #err);
@@ -58,9 +60,11 @@ abbrev raftLog.entries.spec : Prop :=
         -- every entry returned is an entry of the log, and they are the log's from `i` on,
         -- cut short by `maxSize` (`raftLog.slice`)
         ⌜(∀ e, e ∈ es → e ∈ ls.sents ++ ls.uents) ∧
-          es <+: plogFrom ls.prev (ls.sents ++ ls.uents) i⌝) ∨
+          es <+: plogFrom ls.prev (ls.sents ++ ls.uents) i ∧
+          -- (#66 T2 phase 4a) past a known compaction point
+          (ls.snap = none → k < uint.Z i)⌝) ∨
        -- (D19i part 1) `ErrCompacted`: `i` at most the floor, the storage compacted past it
-       (⌜s = slice.nil ∧ uint.Z i ≤ uint.Z ls.fl⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
+       (⌜s = slice.nil ∧ uint.Z i ≤ uint.Z ls.fl ∧ ls.snap = none⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
         storPast ls.storage (uint.Z i))) }}
 
 end spec

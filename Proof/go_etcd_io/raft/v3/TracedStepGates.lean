@@ -784,6 +784,101 @@ theorem stepGates_xt {nc : Bool} (c : CfgM) (r : Loc) (id : w64) (s : NState) (m
     ihave Hl := Hl $$ %hl
     iapply leaderGates_xt' c r id s _ m ents _ _ _ _ _ _ Y rfl $$ Hl
 
+/-! ### An append response's gates at the state with its sender's acknowledgement recorded
+(`NGhost.ak`; 2026-11-30, #66 tier 2, T2 stage 2) -/
+
+/-- The preamble's result at a state whose ghost `ak` differs: the same, with that `ak`. -/
+theorem preState_ak (s : NState) (m : MessageM) (pvs : GMap w64 Progress) (A : GSet (w64 × w64)) :
+    preState ({ s with gh := { s.gh with ak := A } } : NState) m pvs =
+      { preState s m pvs with gh := { (preState s m pvs).gh with ak := A } } := by
+  rw [preState_gh]
+  by_cases h : PreBF m s
+  · have h' : PreBF m ({ s with gh := { s.gh with ak := A } } : NState) := h
+    rw [preState_bf h, preState_bf h']
+    rfl
+  · have h' : ¬ PreBF m ({ s with gh := { s.gh with ak := A } } : NState) := h
+    rw [preState_nobf h, preState_nobf h']
+
+/-- `maybeCommit`'s outcome at a state whose ghost `ak` differs: the same, with that `ak`. -/
+theorem commitAt_ak (s : NState) (b : Bool) (N : w64) (A : GSet (w64 × w64)) :
+    commitAt ({ s with gh := { s.gh with ak := A } } : NState) b N =
+      { commitAt s b N with gh := { (commitAt s b N).gh with ak := A } } := by
+  cases b <;> rfl
+
+/-- A leader's gates read no `ak` (`maybeCommit`'s outcome commuted, `commitAt_ak`). -/
+theorem leaderGates_ak {nc : Bool} (c : CfgM) (r : Loc) (id : w64) (t : NState) (m : MessageM)
+    (ents : List EntryM) (Tp : IProp GF) (G G' : List Msg → IProp GF) (Gp1 : IProp GF)
+    (Gp2 : List Msg → IProp GF) (Gc : Bool → w64 → List Msg → IProp GF) (A : GSet (w64 × w64)) :
+    leaderGates c r id ({ t with gh := { t.gh with ak := A } } : NState) m ents Tp G G' Gp1 Gp2 Gc nc =
+      leaderGates c r id t m ents Tp G G' Gp1 Gp2 Gc nc := by
+  unfold leaderGates
+  simp only [commitAt_ak]
+  rfl
+
+/-- `leaderGates_ak` as an entailment, at any spelling `t'` of the state with the record. -/
+theorem leaderGates_ak' {nc : Bool} (c : CfgM) (r : Loc) (id : w64) (t t' : NState) (m : MessageM)
+    (ents : List EntryM) (Tp : IProp GF) (G G' : List Msg → IProp GF) (Gp1 : IProp GF)
+    (Gp2 : List Msg → IProp GF) (Gc : Bool → w64 → List Msg → IProp GF) (A : GSet (w64 × w64))
+    (h : t' = ({ t with gh := { t.gh with ak := A } } : NState)) :
+    leaderGates c r id t m ents Tp G G' Gp1 Gp2 Gc nc ⊢ leaderGates c r id t' m ents Tp G G' Gp1 Gp2 Gc nc := by
+  subst h
+  rw [leaderGates_ak c r id t m ents Tp G G' Gp1 Gp2 Gc A]
+
+/-- **`Step`'s gates for an append response at the state with a append-response record** (`raft.Step`
+records a sender's acknowledgement in `NGhost.ak` before the step, at a leader of the response's
+term): no leader gate reads `ak`; the vote and campaign gates are refuted by the type, the follower's
+and the candidate's by the role (no step-down at the node's term). -/
+theorem stepGates_ak {nc : Bool} (c : CfgM) (r : Loc) (id : w64) (s : NState) (m : MessageM)
+    (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (R : StepG GF)
+    (A : GSet (w64 × w64)) (hty : m.Type' = MsgAppResp) (hl : s.role = .leader)
+    (ht : m.Term' = s.term) :
+    stepGates c r id s m ents sn ctx rs R nc ⊢
+      stepGates c r id { s with gh := { s.gh with ak := A } } m ents sn ctx rs R nc := by
+  have e1 : recvGate id ({ s with gh := { s.gh with ak := A } } : NState) c ⟨m, ents, sn, ctx, rs⟩ =
+      recvGate id s c ⟨m, ents, sn, ctx, rs⟩ := rfl
+  have e2 : preGate (GF := GF) c r id ({ s with gh := { s.gh with ak := A } } : NState) m R.G0 R.G1 =
+      preGate c r id s m R.G0 R.G1 := rfl
+  have e3 : ∀ ty mm, LowSend id ({ s with gh := { s.gh with ak := A } } : NState) m ty mm =
+      LowSend id s m ty mm := fun _ _ => rfl
+  have e4 : ∀ ty mm, sendOutGate id ({ s with gh := { s.gh with ak := A } } : NState) c ty [mm] =
+      sendOutGate id s c ty [mm] := fun _ _ => rfl
+  have hnb : ¬ PreBF m s := PreBF.of_le (by rw [ht]; exact Int.le_refl _)
+  iintro H
+  unfold stepGates
+  icases H with ⟨Hgrecv, Hgpre, Hglow, -, -, Hgstep, %Hgok⟩
+  isplitl [Hgrecv]
+  · rw [e1]; iexact Hgrecv
+  isplitl [Hgpre]
+  · rw [e2]; iexact Hgpre
+  isplitl [Hglow]
+  · simp only [e3, e4]; iexact Hglow
+  isplitr
+  · iintro %h; exfalso
+    rcases h with h | h <;> rw [hty] at h <;> revert h <;>
+      simp only [MsgAppResp, MsgVote, MsgPreVote] <;> intro h <;> exact absurd h (of_decide_eq_true rfl)
+  isplitr
+  · iintro %h; exfalso; rw [hty] at h; revert h
+    simp only [MsgAppResp, MsgHup]; intro h; exact absurd h (of_decide_eq_true rfl)
+  isplitl [Hgstep]
+  rotate_left
+  · ipureintro; exact Hgok
+  unfold stepFnGates
+  iintro %pvs
+  ispecialize Hgstep $$ %pvs
+  rw [preState_ak s m pvs A, preState_nobf hnb]
+  isplit
+  · iintro %h; exfalso
+    have h2 : s.role = .follower := h
+    rw [hl] at h2; cases h2
+  isplit
+  · iintro %h; exfalso
+    have h2 : s.role = .candidate ∨ s.role = .preCandidate := h
+    rw [hl] at h2; rcases h2 with h2 | h2 <;> cases h2
+  · icases Hgstep with ⟨-, -, Hl⟩
+    iintro %_
+    ihave Hl := Hl $$ %hl
+    iapply leaderGates_ak' c r id s _ m ents _ _ _ _ _ _ A rfl $$ Hl
+
 /-! ### The gates of an untraced node -/
 
 /-- `stepOut` at one resource (constant families). -/

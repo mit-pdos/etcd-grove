@@ -99,6 +99,7 @@ public import Proof.go_etcd_io.raft.v3.Protocol.Term0
 -- (2026-11-11, trace-check Q8 stage 1 slice 26n) a self-addressed message's token (`selfTok`)
 public import Proof.go_etcd_io.raft.v3.TracedRecvTok
 public import Proof.go_etcd_io.raft.v3.TracedConfExcl
+public import Proof.go_etcd_io.raft.v3.Protocol.DropWit
 
 @[expose] public section
 
@@ -524,6 +525,17 @@ forwarded proposal, which `node.Step` takes as `fwdP` (D21g (A)). -/
 
 -- (2026-10-26, raft's signature, stage 1) `NetMsgOk.of_sent` moved to `Proof.go_etcd_io.raft.v3.ApiVocab`.
 
+/-- (2026-12-01, #66 T3, helper s) An append request or a snapshot from the network is addressed to
+the node (what its F3's acknowledgement names). -/
+theorem NetMsgOk.to_app_snap {id : w64} {st : MsgSt} (h : NetMsgOk id st)
+    (ht : st.msg.Type' = MsgApp ∨ st.msg.Type' = MsgSnap) : st.msg.To' = id := by
+  refine (h.2.1 ?_).1
+  intro hu
+  rcases ht with ht | ht <;> rw [ht] at hu <;>
+    rcases hu with hu | hu | hu | hu | hu <;>
+    simp [MsgApp, MsgSnap, MsgReadIndex, MsgTransferLeader, MsgForgetLeader, MsgUnreachable,
+      MsgSnapStatus] at hu
+
 /-- What `raft.Step` takes of the types it was extended to last (`RestMsgOk`), from
 `NetMsgOk` and the bound on the terms of a `MsgTimeoutNow`. -/
 theorem NetMsgOk.restMsgOk {id : w64} {s : NState} {st : MsgSt}
@@ -651,6 +663,32 @@ theorem ownRaftPhysC_persistRel (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (
   iframe H
   ipureintro; exact Hb
 
+/-- The in-progress boundary is at least `1` (`Hipb`: at least `offset`, past the log's boundary). -/
+theorem ownRaftPhysC_inprogress_pos (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜1 ≤ uint.nat s.logst.inprogress⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro H
+  icases ownRaftPhysC_log_same c r id s $$ H with ⟨Hlog, Hback⟩
+  icases ownRaftLog_ready_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave H := Hback $$ Hlog
+  iframe H
+  ipureintro
+  have h0 : (0 : Int) ≤ uint.Z s.logst.prev.index' := by word
+  have := Hw.1.1
+  have h1 : (1 : Int) ≤ uint.Z s.logst.inprogress := by omega
+  unfold uint.nat; unfold uint.Z at h1; omega
+
+/-- (2026-12-01, #66 T3b) ... read through the struct: a pending snapshot is the log's boundary. -/
+theorem ownRaftPhysC_snapPrev (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜∀ y, s.logst.snap = some y → s.logst.prev = y⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro H
+  icases ownRaftPhysC_log_same c r id s $$ H with ⟨Hlog, Hback⟩
+  icases ownRaftLog_snap_facts _ _ $$ Hlog with ⟨%Hb, Hlog⟩
+  ihave H := Hback $$ Hlog
+  iframe H
+  ipureintro; exact fun y hy => (Hb.2.2.2 y hy).1
+
 /-- (2026-10-28, stage U4a) ... read through the struct: `applying` at most the commit index. -/
 theorem ownRaftPhysC_applying (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
     ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
@@ -700,6 +738,30 @@ theorem ownRaftPhysC_persistCut (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (
   ihave H := Hback $$ Hlog
   iframe H
   ipureintro; exact Hb
+
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's `LastTermOk` from its last entry's term (the
+caller's ghost state, `ownStepGhost_lastTerm`), the log well-formed. -/
+theorem ownRaftPhysC_lastTerm (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState)
+    (H : s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜s.role = .leader → LastTermOk s.logst s.term⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro Hp
+  icases ownRaftPhysC_log_same c r id s $$ Hp with ⟨Hlog, Hback⟩
+  icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave Hp := Hback $$ Hlog
+  iframe Hp
+  ipureintro; exact fun hl => LastTermOk.of_plogLast Hw (H hl)
+
+theorem ownRaftPhys_lastTerm (cfg : GSet w64) (r : Loc) (id : w64) (s : NState)
+    (H : s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term) :
+    ⊢ ownRaftPhys (GF := GF) cfg r id s -∗
+      ⌜s.role = .leader → LastTermOk s.logst s.term⌝ ∗ ownRaftPhys cfg r id s := by
+  iintro Hp
+  icases ownRaftPhys_log_same cfg r id s $$ Hp with ⟨Hlog, Hback⟩
+  icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave Hp := Hback $$ Hlog
+  iframe Hp
+  ipureintro; exact fun hl => LastTermOk.of_plogLast Hw (H hl)
 
 -- (U8 v2, 2026-10-29) `ownRaftPhysC_last_bound` moved to `InvRaftPhys.lean` (`raft.appliedTo`'s).
 
@@ -1150,6 +1212,16 @@ theorem LoanOk.ack_eq {rs : RNState} {s : NState} (H : LoanOk rs s) {t : w64} {b
     · obtain ⟨pv, t'', h'⟩ := Hpre _ h; cases h'
     · simp only [List.mem_singleton, Pending.appendAck.injEq] at h
       exact ⟨l, rfl, Option.some.inj h.2.2.2, h.2.1⟩
+
+/-- (2026-12-01, #66 T3b) Under `durTie`'s condition the log's in-progress part agrees with the
+storage (`ownRaftPhysC_persistRel`'s premise): no snapshot pending, or the lent one, in progress. -/
+theorem snapCond_sip {rs : RNState} {s : NState} (H : LoanOk rs s) (Hsn : SnpOk s.gh s.logst) :
+    (s.logst.snap = none ∨ ∃ l, rs.slent = some l ∧ s.logst.snap = some (snapId l.snap)) →
+      s.logst.snap = none ∨ s.logst.sip = true := by
+  rintro (h | ⟨l, hl, hsn⟩)
+  · exact .inl h
+  · obtain ⟨a1, -⟩ := H.2.2.1 l hl
+    exact .inr ((Hsn.2.1 _ a1).1 hsn).1
 
 /-- (D22 S-d3b) With a storage acknowledgement queued and no restore since its `Ready` (the boundary
 and the pending snapshot the `Ready`'s), no snapshot is pending or one is in progress (the loan's,
@@ -1707,6 +1779,29 @@ theorem isMessage_snap_leadFull (γ : RaftNames) (m : MessageM) (sv : SnapshotM)
   rw [full_term_at bL fp l _ Hfp.1 Hr]
   exact Hpure
 
+/-- (2026-12-01, #66 T3b) A `MsgSnap`'s snapshot is in its leader's log, with the leader's commit
+certificate at its index (`isMessage`'s `snap`). -/
+theorem isMessage_snap_cert (γ : RaftNames) (m : MessageM) (sv : SnapshotM) (voters : CSLists) :
+    isMessage (GF := GF) γ (absSnap m sv voters) ⊢
+      ∃ G, leadFull γ m.Term' G ∗
+        ⌜plogTermAt base0 G (snapId sv).index' = some (snapId sv).term'⌝ ∗
+        commitIn γ G (snapId sv).index' m.Term' := by
+  unfold isMessage absSnap absSnapFrom
+  iintro ⟨-, -, ⟨%bL, %l, %fp, #Hlp, %Hpure, #Hfull, #Hc, -⟩, -⟩
+  iexists fp ++ l
+  isplitr
+  · iapply leadFull_intro γ m.From' m.Term' bL l fp $$ Hlp Hfull
+  icases lpfull_fp γ m.From' m.Term' bL l fp $$ Hfull with ⟨-, %Hfp⟩
+  isplitr
+  · ipureintro
+    simp only [Msg.mkS] at Hpure
+    have Hr := (plogTermAt_some_range _ _ _ _ Hpure).1
+    show plogTermAt base0 (fp ++ l) sv.Metadata'.Index' = some sv.Metadata'.Term'
+    rw [full_term_at bL fp l _ Hfp.1 Hr]
+    exact Hpure
+  iExactEq Hc
+  all_goals rfl
+
 /-- (D22 S-d3b) **`ackInv` across a `MsgApp`'s step**: as `ackInv_keep`, but for `offsetInProgress`,
 which a truncation moves back (`AppTrunc`) -- to a cut, an entry of the message's batch, which its
 leader's log has (`isMessage_app_leadFull`) and the log, which agreed with `stored` there
@@ -1731,7 +1826,7 @@ theorem ackInv_app (γ : RaftNames) {rs rs' : RNState} {s s' : NState} {m : Mess
   by_cases hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress
   · iapply ackInv_keep γ hst Hstok hterm hpv hsn hsd hip $$ H
   have hlt : uint.Z s'.logst.inprogress < uint.Z s.logst.inprogress := by omega
-  obtain ⟨Htm, Hcm', e, He, Hei, Hnm⟩ := Htr hlt
+  obtain ⟨Htm, Hcm', e, He, Hei, Hnm⟩ := Htr.1 hlt
   unfold ackInv
   iintro %t %b %e0 %sn %hm
   rw [hst] at hm
@@ -2677,31 +2772,469 @@ batch's state directly, `DurFull (rs.dur.next … (nextUnstable s.logst)) (fp ++
 which no step could keep: nothing in the step specs relates the log after a step to the one before
 below `offsetInProgress`.) Persistent; stated against the recorded prefix (`logRecs`), not
 `ownRawNode`'s ghost `fp`, which the static mode leaves unconstrained. -/
-def durTie (γ : RaftNames) (rs : RNState) (s : NState) : IProp GF :=
+def durTieS (γ : RaftNames) (rs : RNState) (s : NState) : IProp GF :=
   iprop(□ (⌜s.logst.snap = none ∨
         ∃ l, rs.slent = some l ∧ s.logst.snap = some (snapId l.snap)⌝ -∗
     ∀ fp, ⌜FullOk s.logst.prev fp⌝ -∗ logRecs γ base0 fp -∗
     ⌜DurFull rs.dur (fp ++ s.logst.stored) ∧
       uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝))
 
-instance durTie_pers (γ : RaftNames) (rs : RNState) (s : NState) :
-    Persistent (durTie (GF := GF) γ rs s) := by
+instance durTieS_pers (γ : RaftNames) (rs : RNState) (s : NState) :
+    Persistent (durTieS (GF := GF) γ rs s) := by
+  unfold durTieS; infer_instance
+
+/-- (2026-12-01, #66 T3b) `durTieS`'s condition: no snapshot pending, or the lent one. -/
+def SnapCondD (rs : RNState) (s : NState) : Prop :=
+  s.logst.snap = none ∨ ∃ l, rs.slent = some l ∧ s.logst.snap = some (snapId l.snap)
+
+/-- (2026-12-01, #66 T3, helper s) **The in-progress region's bound**: every entry of the log above
+its boundary, at or above `offsetInProgress`, is held to the bound `T` by F3 (`dropTB`). -/
+def ipTB (γ : RaftNames) (id : w64) (s : NState) (T : w64) : IProp GF :=
+  iprop(□ ∀ j t, ⌜uint.Z s.logst.inprogress ≤ uint.Z j ∧ uint.Z s.logst.prev.index' < uint.Z j ∧
+    plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j = some t⌝ -∗ dropTB γ id T t)
+
+instance ipTB_pers (γ : RaftNames) (id : w64) (s : NState) (T : w64) :
+    Persistent (ipTB (GF := GF) γ id s T) := by
+  unfold ipTB; infer_instance
+
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: the bounds by F3) **The `RawNode`'s drop witness** against
+the recorded durable state `D = rs.dur` (the one the next `Ready`'s batch is cut from): (1) a pending
+snapshot not lent out (the next batch's snapshot) is above `D`'s base, and has, of leaders up to a
+bound `T` at most the node's term, its restore's commit certificate and a drop witness at its index,
+`T` held to the snapshot's term by the restoring message's F3 (`dropTB`); (2) under `durTieS`'s
+condition, `D`'s log above the log's boundary is what the storage holds (`durTieS`'s `DurFull`, read
+off every full prefix), and (3) if the in-progress boundary (the next batch's first entry) is within
+`D`'s log, a drop witness there, of leaders up to a bound `T` at most the node's term, every entry at
+or above the boundary held to `T` by F3 (`ipTB`). The packet's "T3b, where the drop witness lives":
+(3) is minted by a truncation below the boundary (the new entry, which the truncating `MsgApp`'s
+leader's log has, differs from the log's there, which is `D`'s; `T` the message's term, whose F3
+bounds the entries it writes), (1) by a restore (the snapshot itself, or the boundary's witness when
+`D` holds the snapshot); a step that does not move the boundary back keeps both (the entries it
+writes are a leader's own, of its term, or an append request's, of a term at least the node's, with
+its F3: `StepLog`), and a `Ready` makes them vacuous (its batch ends `D`'s log, a snapshot lent).
+What the bound buys (the packet's "T3, F3 bounds the drop witness by `D.term`"): when `D` holds the
+batch's first entry, `D`'s term is at least it, so at least `T` (`dropHeldW_resolve`). -/
+def rawDrop (γ : RaftNames) (id : w64) (rs : RNState) (s : NState) : IProp GF :=
+  iprop(□ ((∀ x, ⌜s.logst.snap = some x ∧ ∀ l, rs.slent = some l → x ≠ snapId l.snap⌝ -∗
+        ⌜uint.Z rs.dur.base.index' < uint.Z x.index'⌝ ∗
+        ∃ T, ⌜uint.Z T ≤ uint.Z s.term⌝ ∗ dropSnapCertId γ x T ∗ dropW γ rs.dur x.index' T ∗
+          dropTB γ id T x.term') ∗
+      ⌜SnapCondD rs s → uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index' ∧
+        ∀ j : w64, uint.Z s.logst.prev.index' < uint.Z j →
+          plogTermAt rs.dur.base rs.dur.ents j = plogTermAt s.logst.prev s.logst.stored j⌝ ∗
+      (⌜SnapCondD rs s ∧ uint.nat s.logst.inprogress ≤ rs.dur.last⌝ -∗
+        ∃ T, ⌜uint.Z T ≤ uint.Z s.term⌝ ∗ dropW γ rs.dur s.logst.inprogress T ∗ ipTB γ id s T)))
+
+instance rawDrop_pers (γ : RaftNames) (id : w64) (rs : RNState) (s : NState) :
+    Persistent (rawDrop (GF := GF) γ id rs s) := by
+  unfold rawDrop; infer_instance
+
+/-- See `durTieS` (the tie) and `rawDrop` (2026-12-01, #66 T3b: the drop witness, carried with the
+tie, which every step already re-establishes; #66 T3, helper s: of node `id`, whose acknowledgements
+F3 may name). -/
+def durTie (γ : RaftNames) (id : w64) (rs : RNState) (s : NState) : IProp GF :=
+  iprop(durTieS γ rs s ∗ rawDrop γ id rs s)
+
+instance durTie_pers (γ : RaftNames) (id : w64) (rs : RNState) (s : NState) :
+    Persistent (durTie (GF := GF) γ id rs s) := by
   unfold durTie; infer_instance
 
-/-- `durTie` reads only the recorded durable state, the loan, the pending snapshot, the log's
-boundary and what the storage holds. -/
-theorem durTie_congr (γ : RaftNames) {rs rs' : RNState} {s s' : NState}
+theorem durTie_tie (γ : RaftNames) {id : w64} (rs : RNState) (s : NState) :
+    durTie (GF := GF) γ id rs s ⊢ durTieS γ rs s := by
+  unfold durTie; iintro ⟨H, -⟩; iexact H
+
+/-- A full log's state agrees, above a boundary at or above its base, with what follows a full
+prefix of the boundary. -/
+theorem durFull_agree (D : RaftState) (fp st : List EntryM) (b : entryID)
+    (HD : DurFull D (fp ++ st)) (Hfp : FullOk b fp)
+    (Hb : uint.Z D.base.index' ≤ uint.Z b.index') (j : w64) (Hj : uint.Z b.index' ≤ uint.Z j) :
+    plogTermAt D.base D.ents j = plogTermAt b st j := by
+  obtain ⟨He, Hfo⟩ := HD
+  rw [He, ← full_term_at D.base _ _ j Hfo (by omega), List.take_append_drop,
+    full_term_at b fp st j Hfp Hj]
+
+/-- `durTieS` gives `rawDrop`'s agreement clause, from any full prefix of the boundary. -/
+theorem durTieS_agree (γ : RaftNames) (rs : RNState) (s : NState) (fp : List EntryM)
+    (Hfp : FullOk s.logst.prev fp) :
+    ⊢ durTieS (GF := GF) γ rs s -∗ logRecs γ base0 fp -∗
+      ⌜SnapCondD rs s → uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index' ∧
+        ∀ j : w64, uint.Z s.logst.prev.index' < uint.Z j →
+          plogTermAt rs.dur.base rs.dur.ents j = plogTermAt s.logst.prev s.logst.stored j⌝ := by
+  iintro #H #Hr
+  unfold durTieS
+  iintro %Hc
+  ihave %HD := H $$ %Hc %fp %Hfp Hr
+  ipureintro
+  exact ⟨HD.2, fun j hj => durFull_agree _ _ _ _ HD.1 Hfp HD.2 j (by omega)⟩
+
+/-- A durable state's last index is its full log's length. -/
+theorem DurFull.last {S : RaftState} {F : List EntryM} (H : DurFull S F) : S.last = F.length := by
+  obtain ⟨He, Hf⟩ := H
+  have hl := Hf.1
+  have hb := uint_nat_eq S.base.index'
+  have hle : uint.nat S.base.index' ≤ F.length := by
+    have := List.length_take_le (uint.nat S.base.index') F
+    rw [List.length_take] at hl
+    omega
+  unfold RaftState.last
+  rw [He, List.length_drop]; omega
+
+/-- (2026-12-01, #66 T3b) **`durTie` from the tie, at a state with nothing to drop**: no pending
+snapshot that is not lent, and (under the tie's condition) the in-progress boundary past what the
+storage holds (all of it handed out: a `Ready`'s, a fresh node's, a restarted node's), given a full
+prefix of the log's boundary with its records. -/
+theorem durTie_intro (γ : RaftNames) {id : w64} (rs : RNState) (s : NState) (fp : List EntryM)
+    (Hfp : FullOk s.logst.prev fp)
+    (Hsn : ∀ x, s.logst.snap = some x → ∃ l, rs.slent = some l ∧ x = snapId l.snap)
+    (Hip : SnapCondD rs s →
+      uint.Z s.logst.prev.index' + (s.logst.stored.length : Int) < uint.Z s.logst.inprogress) :
+    ⊢ durTieS (GF := GF) γ rs s -∗ logRecs γ base0 fp -∗ durTie γ id rs s := by
+  iintro #H #Hr
+  ihave %Hag := durTieS_agree γ rs s fp Hfp $$ H Hr
+  ihave %HD : ⌜SnapCondD rs s → DurFull rs.dur (fp ++ s.logst.stored)⌝ $$ []
+  · ihave #H' := H
+    iunfold durTieS at H'
+    iintro %hc
+    ihave %HD := H' $$ %hc %fp %Hfp Hr
+    ipureintro; exact HD.1
+  unfold durTie rawDrop
+  iframe H
+  iintro !>
+  isplitr
+  · iintro %x %Hx
+    iexfalso; ipureintro
+    obtain ⟨l, hl, he⟩ := Hsn x Hx.1
+    exact Hx.2 l hl he
+  isplitr
+  · ipureintro; exact Hag
+  iintro %Hc
+  iexfalso; ipureintro
+  obtain ⟨Hc1, Hc2⟩ := Hc
+  have hl := DurFull.last (HD Hc1)
+  have hf : (fp.length : Int) = uint.Z s.logst.prev.index' := Hfp.1
+  have := Hip Hc1
+  have := uint_nat_eq s.logst.inprogress
+  simp only [List.length_append] at hl
+  omega
+
+/-- (2026-12-01, #66 T3, helper s) `ipTB` across a step that keeps the log's boundary, moves neither
+the term nor `offsetInProgress` back, and grows the log only by entries of the node's term
+(`LogG`). -/
+theorem ipTB_keep (γ : RaftNames) (id : w64) {s s' : NState} (T : w64)
+    (hp : s'.logst.prev = s.logst.prev) (hT : uint.Z T ≤ uint.Z s.term) (hlog : LogG s s')
+    (hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress) :
+    ipTB (GF := GF) γ id s T ⊢ ipTB γ id s' T := by
+  unfold ipTB
+  iintro #H
+  iintro !> %j %t %Hj
+  obtain ⟨Hj1, Hj2, Hj3⟩ := Hj
+  rcases hlog j t Hj2 Hj3 with ⟨Hb, Ho⟩ | Hle
+  · iapply H; ipureintro; exact ⟨by omega, Hb, Ho⟩
+  · unfold dropTB; ileft; ipureintro; omega
+
+/-- `rawDrop` across a step that keeps the recorded durable state, the loan, the pending snapshot,
+the boundary and what the storage holds, moves neither the term nor the in-progress boundary back,
+and (2026-12-01, #66 T3, helper s) grows the log only by entries of the node's term (`LogG`). -/
+theorem rawDrop_keep (γ : RaftNames) (id : w64) {rs rs' : RNState} {s s' : NState}
     (hd : rs'.dur = rs.dur) (hl : rs'.slent = rs.slent) (hsn : s'.logst.snap = s.logst.snap)
-    (hp : s'.logst.prev = s.logst.prev) (hst : s'.logst.stored = s.logst.stored) :
-    durTie (GF := GF) γ rs s ⊢ durTie γ rs' s' := by
-  unfold durTie; rw [hd, hl, hsn, hp, hst]
+    (hp : s'.logst.prev = s.logst.prev) (hst : s'.logst.stored = s.logst.stored)
+    (hterm : uint.Z s.term ≤ uint.Z s'.term)
+    (hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress) (hlog : LogG s s') :
+    rawDrop (GF := GF) γ id rs s ⊢ rawDrop γ id rs' s' := by
+  have hc : SnapCondD rs' s' ↔ SnapCondD rs s := by unfold SnapCondD; rw [hsn, hl]
+  unfold rawDrop
+  iintro #⟨#H1, %H2, #H3⟩
+  rw [hd]
+  imodintro
+  isplitr
+  · iintro %x %Hx
+    rw [hsn, hl] at Hx
+    icases H1 $$ %x %Hx with ⟨%Hb, %T, %HT, #Hc, #Hw, #Htb⟩
+    isplitr; · ipureintro; exact Hb
+    iexists T
+    iframe Hc Hw Htb
+    ipureintro; omega
+  isplitr
+  · ipureintro; intro h; rw [hp, hst]; exact H2 (hc.1 h)
+  iintro %Hc
+  obtain ⟨Hc1, Hc2⟩ := Hc
+  have Hc1' : SnapCondD rs s := hc.1 Hc1
+  have Hle : uint.nat s.logst.inprogress ≤ rs.dur.last := by
+    have := uint_nat_eq s.logst.inprogress; have := uint_nat_eq s'.logst.inprogress; omega
+  icases H3 $$ %(And.intro Hc1' Hle) with ⟨%T, %HT, #Hw, #Htb⟩
+  iexists T
+  isplitr; · ipureintro; omega
+  isplitr; · iapply dropW_mono γ rs.dur _ _ _ _ hip (Int.le_refl _) $$ Hw
+  iapply ipTB_keep γ id T hp HT hlog hip $$ Htb
+
+/-- `durTie` reads only the recorded durable state, the loan, the pending snapshot, the log's
+boundary and what the storage holds; (2026-12-01, #66 T3b) with `rawDrop`, of a step that moves
+neither the term nor the in-progress boundary back, and (#66 T3, helper s) grows the log only by
+entries of the node's term (`LogG`). -/
+theorem durTie_congr (γ : RaftNames) {id : w64} {rs rs' : RNState} {s s' : NState}
+    (hd : rs'.dur = rs.dur) (hl : rs'.slent = rs.slent) (hsn : s'.logst.snap = s.logst.snap)
+    (hp : s'.logst.prev = s.logst.prev) (hst : s'.logst.stored = s.logst.stored)
+    (hterm : uint.Z s.term ≤ uint.Z s'.term := by first | exact Int.le_refl _ | omega)
+    (hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress := by
+      first | exact Int.le_refl _ | omega)
+    (hlog : LogG s s' := by first | exact LogG.refl _ | exact LogG.of_logst (by assumption)) :
+    durTie (GF := GF) γ id rs s ⊢ durTie γ id rs' s' := by
+  unfold durTie
+  iintro ⟨#H1, #H2⟩
+  isplitl
+  · unfold durTieS; rw [hd, hl, hsn, hp, hst]; iexact H1
+  · iapply rawDrop_keep γ id hd hl hsn hp hst hterm hip hlog $$ H2
+
+/-- (2026-12-01, #66 T3, helper s) **F3 of an append request to node `id`, as the drop witness reads
+it**: all of its entries of its term, or `id`'s acknowledgement of its term. -/
+def appF3 (γ : RaftNames) (id : w64) (m : MessageM) (ents : List EntryM) : IProp GF :=
+  iprop(⌜∀ e ∈ ents, e.Term' = m.Term'⌝ ∨ ∃ i, ackFrag γ id m.Term' i)
+
+instance appF3_pers (γ : RaftNames) (id : w64) (m : MessageM) (ents : List EntryM) :
+    Persistent (appF3 (GF := GF) γ id m ents) := by
+  unfold appF3; infer_instance
+
+/-- An entry of the message, against a bound at most its term. -/
+theorem appF3_tb (γ : RaftNames) (id : w64) (m : MessageM) (ents : List EntryM) (T t : w64)
+    (HT : uint.Z T ≤ uint.Z m.Term') (He : ∃ e ∈ ents, e.Term' = t) :
+    ⊢ appF3 (GF := GF) γ id m ents -∗ dropTB γ id T t := by
+  iintro #H
+  iapply dropTB_of_f3 γ id T m.Term' t HT
+  unfold appF3
+  icases H with (%Hall | ⟨%i, #Ha⟩)
+  · ileft; ipureintro
+    obtain ⟨e, he, het⟩ := He
+    rw [← het, Hall e he]; exact Int.le_refl _
+  · iright; iexists i; iexact Ha
+
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: the bound by F3) **`rawDrop` across a `MsgApp`'s step**: as
+`rawDrop_keep`, but for the in-progress boundary, which a truncation moves back (`AppTrunc`) to an
+entry of the message's batch, which its leader's log has, and the log, which agreed there with what
+the storage holds (`Hpr`), so with `D`, did not have: a drop witness at the new boundary, of the
+message's leader, every entry from there the message's, bounded by its term through its F3
+(`appF3`); without a truncation the old witness, the entries the message wrote bounded the same
+way. -/
+theorem durTie_app (γ : RaftNames) {id : w64} {rs rs' : RNState} {s s' : NState} {m : MessageM}
+    {ents : List EntryM}
+    (hd : rs'.dur = rs.dur) (hl : rs'.slent = rs.slent) (hsn : s'.logst.snap = s.logst.snap)
+    (hp : s'.logst.prev = s.logst.prev) (hst : s'.logst.stored = s.logst.stored)
+    (hterm : uint.Z s.term ≤ uint.Z s'.term) (Htr : AppTrunc m ents s s')
+    (Hpr : uint.Z s.logst.prev.index' ≤ uint.Z s.logst.committed ∧
+      ((s.logst.snap = none ∨ s.logst.sip = true) →
+        ∀ j : w64, uint.Z s.logst.prev.index' < uint.Z j →
+          uint.Z j < uint.Z s.logst.inprogress →
+          plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j =
+            plogTermAt s.logst.prev s.logst.stored j))
+    (Hsip : SnapCondD rs s → s.logst.snap = none ∨ s.logst.sip = true)
+    (HDT : uint.Z rs.dur.term ≤ uint.Z s.term) :
+    ⊢ durTie (GF := GF) γ id rs s -∗
+      □ (∀ e, ⌜e ∈ ents⌝ -∗ ∃ G, leadFull γ m.Term' G ∗
+          ⌜plogTermAt base0 G e.Index' = some e.Term'⌝) -∗
+      appF3 γ id m ents -∗
+      durTie γ id rs' s' := by
+  iintro #H #Hents #Hf3
+  have hc : SnapCondD rs' s' ↔ SnapCondD rs s := by unfold SnapCondD; rw [hsn, hl]
+  unfold durTie
+  icases H with ⟨#H1, #H2⟩
+  isplitl
+  · unfold durTieS; rw [hd, hl, hsn, hp, hst]; iexact H1
+  unfold rawDrop
+  icases H2 with ⟨#R1, %R2, #R3⟩
+  rw [hd]
+  imodintro
+  isplitr
+  · iintro %x %Hx
+    rw [hsn, hl] at Hx
+    icases R1 $$ %x %Hx with ⟨%Hb, %T, %HT, #Hc, #Hw, #Htb⟩
+    isplitr; · ipureintro; exact Hb
+    iexists T
+    iframe Hc Hw Htb
+    ipureintro; omega
+  isplitr
+  · ipureintro; intro h; rw [hp, hst]; exact R2 (hc.1 h)
+  iintro %Hc
+  obtain ⟨Hc1, Hc2⟩ := Hc
+  have Hc1' : SnapCondD rs s := hc.1 Hc1
+  by_cases hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress
+  · -- no truncation below the boundary: the old witness; the message's entries bounded by its F3
+    have Hle : uint.nat s.logst.inprogress ≤ rs.dur.last := by
+      have := uint_nat_eq s.logst.inprogress; have := uint_nat_eq s'.logst.inprogress; omega
+    icases R3 $$ %(And.intro Hc1' Hle) with ⟨%T, %HT, #Hw, #Htb⟩
+    iexists T
+    isplitr; · ipureintro; omega
+    isplitr; · iapply dropW_mono γ rs.dur _ _ _ _ hip (Int.le_refl _) $$ Hw
+    unfold ipTB
+    iintro !> %j %t %Hj
+    obtain ⟨Hj1, Hj2, Hj3⟩ := Hj
+    rcases Htr.2 j t Hj1 Hj2 Hj3 with ⟨-, Hb, Ho⟩ | ⟨Hmt, He⟩
+    · iapply Htb; ipureintro; exact ⟨by omega, Hb, Ho⟩
+    · iapply appF3_tb γ id m ents T t (by omega) He $$ Hf3
+  have hlt : uint.Z s'.logst.inprogress < uint.Z s.logst.inprogress := by omega
+  obtain ⟨Htm, Hcm', e, He, Hei, Hnm⟩ := Htr.1 hlt
+  obtain ⟨Hdb, Hag⟩ := R2 Hc1'
+  icases Hents $$ %e %He with ⟨%G, #HG, %HGe⟩
+  have Hpj : uint.Z s.logst.prev.index' < uint.Z e.Index' := by rw [Hei]; omega
+  have Hlog := Hpr.2 (Hsip Hc1') e.Index' Hpj (by rw [Hei]; exact hlt)
+  iexists m.Term'
+  isplitr; · ipureintro; rw [Htm]; exact Int.le_refl _
+  isplitr
+  · rw [← Hei]
+    iapply dropW_intro γ rs.dur e.Index' m.Term' m.Term' G (entId e) (Int.le_refl _)
+      ⟨by simp only [entId]; omega, by
+        simp only [entId]
+        rw [Hag e.Index' Hpj, ← Hlog]
+        exact Hnm⟩
+      (by rw [← Htm]; omega) (Int.le_refl _) HGe $$ HG
+  unfold ipTB
+  iintro !> %j %t %Hj
+  obtain ⟨Hj1, Hj2, Hj3⟩ := Hj
+  rcases Htr.2 j t Hj1 Hj2 Hj3 with ⟨Hu, -, -⟩ | ⟨-, He'⟩
+  · exfalso; omega
+  · iapply appF3_tb γ id m ents m.Term' t (Int.le_refl _) He' $$ Hf3
+
+/-- (2026-12-01, #66 T3, helper s) **F3 of a snapshot message to node `id`, as the drop witness reads
+it**: the snapshot of a term at least the message's, or `id`'s acknowledgement of its term. -/
+def snapF3 (γ : RaftNames) (id : w64) (m : MessageM) (sv : SnapshotM) : IProp GF :=
+  iprop(⌜uint.Z m.Term' ≤ uint.Z sv.Metadata'.Term'⌝ ∨ ∃ i, ackFrag γ id m.Term' i)
+
+instance snapF3_pers (γ : RaftNames) (id : w64) (m : MessageM) (sv : SnapshotM) :
+    Persistent (snapF3 (GF := GF) γ id m sv) := by
+  unfold snapF3; infer_instance
+
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: the bound by F3) **`durTie` across a `MsgSnap`'s step**:
+kept (`durTie_congr`) if the log is; after a restore, `durTieS` is vacuous (`durTie_vac`), and
+`rawDrop`'s snapshot clause holds of the restored snapshot: above `D`'s base (past the commit index,
+which is past `D`'s base or the old pending snapshot), with the message's commit certificate, and a
+drop witness at its index: the snapshot itself if `D` does not hold it (its leader's log has it), else
+the old boundary's or old snapshot's witness (the log, which agreed with `D` below the boundary, did
+not hold it); of leaders up to the message's term, which its F3 bounds by the snapshot's
+(`snapF3`). -/
+theorem durTie_snap (γ : RaftNames) {id : w64} {rs rs' : RNState} {s s' : NState} {m : MessageM}
+    {sv : SnapshotM}
+    (hd : rs'.dur = rs.dur) (hl : rs'.slent = rs.slent) (hst : s'.logst.stored = s.logst.stored)
+    (hterm : uint.Z s.term ≤ uint.Z s'.term) (Hsl : SnapLogStep sv m s s')
+    (Hpr : uint.Z s.logst.prev.index' ≤ uint.Z s.logst.committed ∧
+      ((s.logst.snap = none ∨ s.logst.sip = true) →
+        ∀ j : w64, uint.Z s.logst.prev.index' < uint.Z j →
+          uint.Z j < uint.Z s.logst.inprogress →
+          plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j =
+            plogTermAt s.logst.prev s.logst.stored j))
+    (Hsip : SnapCondD rs s → s.logst.snap = none ∨ s.logst.sip = true)
+    (Hsnp' : ∀ y, s.logst.snap = some y → s.logst.prev = y)
+    (Hlent : ∀ l, rs.slent = some l → uint.Z l.snap.Metadata'.Index' ≤ uint.Z s.logst.committed)
+    (HDT : uint.Z rs.dur.term ≤ uint.Z s.term) :
+    ⊢ durTie (GF := GF) γ id rs s -∗
+      (∃ G, leadFull γ m.Term' G ∗
+        ⌜plogTermAt base0 G (snapId sv).index' = some (snapId sv).term'⌝ ∗
+        commitIn γ G (snapId sv).index' m.Term') -∗
+      snapF3 γ id m sv -∗
+      durTie γ id rs' s' := by
+  iintro #H #HG #Hf3
+  have Hsnp : ∀ y, s.logst.snap = some y → uint.Z y.index' ≤ uint.Z s.logst.committed :=
+    fun y hy => by rw [← Hsnp' y hy]; exact Hpr.1
+  rcases Hsl with ⟨hpv, hsn, hlg, hip, -⟩ | ⟨Htm, hpv, hsn, -, Hgt, Hnm, -⟩
+  · iapply durTie_congr γ hd hl hsn hpv hst hterm (by rw [hip]; exact Int.le_refl _)
+      (fun j t hj ht => by rw [hpv, hlg] at *; exact .inl ⟨hj, ht⟩) $$ H
+  icases HG with ⟨%G, #HGl, %HGt, #HGc⟩
+  have Hgt' : uint.Z s.logst.committed < uint.Z (snapId sv).index' := Hgt
+  have Hnl : ∀ l, rs'.slent = some l → snapId sv ≠ snapId l.snap := by
+    intro l hl' heq
+    rw [hl] at hl'
+    have h1 := Hlent l hl'
+    have : uint.Z (snapId sv).index' = uint.Z (snapId l.snap).index' := by rw [heq]
+    simp only [snapId] at this h1 Hgt
+    omega
+  have Hnc : ¬ SnapCondD rs' s' := by
+    unfold SnapCondD; rw [hsn]
+    rintro (h | ⟨l, hl', h⟩)
+    · cases h
+    · exact Hnl l hl' (Option.some.inj h)
+  unfold durTie
+  icases H with ⟨#H1, #H2⟩
+  isplitl
+  · unfold durTieS
+    iintro !> %Hc
+    exact absurd Hc Hnc
+  unfold rawDrop
+  icases H2 with ⟨#R1, %R2, #R3⟩
+  rw [hd]
+  -- `D`'s base is below the commit index
+  have Hbc : uint.Z rs.dur.base.index' ≤ uint.Z s.logst.committed ∨
+      ∃ y, s.logst.snap = some y ∧ ∀ l, rs.slent = some l → y ≠ snapId l.snap := by
+    by_cases hc : SnapCondD rs s
+    · exact .inl (Int.le_trans (R2 hc).1 Hpr.1)
+    · right
+      cases hy : s.logst.snap with
+      | none => exact absurd (.inl hy) hc
+      | some y =>
+        refine ⟨y, rfl, fun l hl' he => hc (.inr ⟨l, hl', by rw [hy, he]⟩)⟩
+  ihave %Hbase : ⌜uint.Z rs.dur.base.index' < uint.Z (snapId sv).index'⌝ $$ []
+  · rcases Hbc with h | ⟨y, hy, hyl⟩
+    · ipureintro; omega
+    · icases R1 $$ %y %(And.intro hy hyl) with ⟨%Hb, -⟩
+      ipureintro; have := Hsnp y hy; omega
+  ihave #Hdw : dropW γ rs.dur (snapId sv).index' m.Term' $$ []
+  · by_cases hh : plogTermAt rs.dur.base rs.dur.ents (snapId sv).index' = some (snapId sv).term'
+    · -- `D` holds the snapshot: the old witness, at or below it
+      by_cases hc : SnapCondD rs s
+      · obtain ⟨Hdb, Hag⟩ := R2 hc
+        by_cases hle : uint.Z s.logst.inprogress ≤ uint.Z (snapId sv).index'
+        · have Hr := (plogTermAt_some_range _ _ _ _ hh).2
+          icases R3 $$ %(And.intro hc (by
+            unfold plogLastIndexZ at Hr; unfold RaftState.last
+            have := uint_nat_eq s.logst.inprogress; have := uint_nat_eq rs.dur.base.index'
+            omega)) with ⟨%T, %HT, #Hw, -⟩
+          iapply dropW_mono γ rs.dur _ _ _ _ hle (by rw [← Htm]; omega) $$ Hw
+        · exfalso
+          have Hpj : uint.Z s.logst.prev.index' < uint.Z (snapId sv).index' := by
+            simp only [snapId] at Hgt ⊢; omega
+          apply Hnm
+          show plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) (snapId sv).index' =
+            some (snapId sv).term'
+          rw [Hpr.2 (Hsip hc) _ Hpj (by omega), ← Hag _ Hpj, hh]
+      · obtain ⟨y, hy, hyl⟩ : ∃ y, s.logst.snap = some y ∧
+            ∀ l, rs.slent = some l → y ≠ snapId l.snap := by
+          cases hy : s.logst.snap with
+          | none => exact absurd (.inl hy) hc
+          | some y => exact ⟨y, rfl, fun l hl' he => hc (.inr ⟨l, hl', by rw [hy, he]⟩)⟩
+        icases R1 $$ %y %(And.intro hy hyl) with ⟨-, %T, %HT, -, #Hw, -⟩
+        iapply dropW_mono γ rs.dur _ _ _ _ (by
+          have := Hsnp y hy; simp only [snapId] at Hgt ⊢; omega) (by rw [← Htm]; omega) $$ Hw
+    · -- `D` does not hold it: the snapshot itself, in its leader's log
+      iapply dropW_intro γ rs.dur (snapId sv).index' m.Term' m.Term' G (snapId sv)
+        (Int.le_refl _) ⟨Hbase, hh⟩ (by rw [← Htm]; omega) (Int.le_refl _) HGt
+        $$ HGl
+  imodintro
+  isplitr
+  · iintro %x %Hx
+    obtain ⟨hx, -⟩ := Hx
+    rw [hsn] at hx
+    cases hx
+    isplitr; · ipureintro; exact Hbase
+    iexists m.Term'
+    isplitr; · ipureintro; rw [Htm]; exact Int.le_refl _
+    isplitr
+    · unfold dropSnapCertId
+      iexists m.Term', G
+      iframe HGl HGc
+      ipureintro; exact ⟨Int.le_refl _, HGt⟩
+    isplitr; · iexact Hdw
+    iapply dropTB_of_f3 γ id m.Term' m.Term' (snapId sv).term' (Int.le_refl _)
+    unfold snapF3
+    icases Hf3 with (%Hle | ⟨%i, #Ha⟩)
+    · ileft; ipureintro; exact Hle
+    · iright; iexists i; iexact Ha
+  isplitr
+  · ipureintro; intro h; exact absurd h Hnc
+  iintro %Hc
+  exact absurd Hc.1 Hnc
 
 /-- (durability stage II (i)) **A restore makes the tie vacuous**: a snapshot pending that is not
 the one lent out (a `MsgSnap`'s restore, above the commit index, so above a lent snapshot). -/
-theorem durTie_vac (γ : RaftNames) {rs : RNState} {s : NState} {x : entryID}
+theorem durTieS_vac (γ : RaftNames) {rs : RNState} {s : NState} {x : entryID}
     (hsn : s.logst.snap = some x) (hl : ∀ l, rs.slent = some l → x ≠ snapId l.snap) :
-    ⊢ durTie (GF := GF) γ rs s := by
-  unfold durTie
+    ⊢ durTieS (GF := GF) γ rs s := by
+  unfold durTieS
   iintro !> %Hc
   exfalso
   rcases Hc with h | ⟨l, h1, h2⟩
@@ -2710,21 +3243,157 @@ theorem durTie_vac (γ : RaftNames) {rs : RNState} {s : NState} {x : entryID}
 
 /-- (durability stage II (i)) **The acknowledgement of a lent snapshot keeps the tie**: the loan
 returned, the boundary and what the storage holds kept, and no snapshot left pending only if the
-lent one was (`stableSnapTo` hits only at its index). -/
-theorem durTie_ack (γ : RaftNames) {rs rs' : RNState} {s s' : NState} {l : SnapLoan}
+lent one was (`stableSnapTo` hits only at its index); (2026-12-01, #66 T3b) a snapshot left pending
+was pending, not the lent one, and neither the term nor the in-progress boundary moves back; (#66 T3,
+helper s) the log grown only by entries of the node's term (`LogG`). -/
+theorem durTie_ack (γ : RaftNames) {id : w64} {rs rs' : RNState} {s s' : NState} {l : SnapLoan}
     (hd : rs'.dur = rs.dur) (hl : rs.slent = some l) (hl' : rs'.slent = none)
     (hp : s'.logst.prev = s.logst.prev) (hst : s'.logst.stored = s.logst.stored)
-    (hsn : s'.logst.snap = none → s.logst.snap = some (snapId l.snap)) :
-    durTie (GF := GF) γ rs s ⊢ durTie γ rs' s' := by
-  unfold durTie
-  iintro #H !> %Hc
-  have Hs' : s'.logst.snap = none := by
-    rcases Hc with h | ⟨l', h1, -⟩
+    (hsn : s'.logst.snap = none → s.logst.snap = some (snapId l.snap))
+    (hsn' : ∀ y, s'.logst.snap = some y → s.logst.snap = some y ∧ y ≠ snapId l.snap)
+    (hterm : uint.Z s.term ≤ uint.Z s'.term)
+    (hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress) (hlog : LogG s s') :
+    durTie (GF := GF) γ id rs s ⊢ durTie γ id rs' s' := by
+  have hc : SnapCondD rs' s' → SnapCondD rs s := by
+    unfold SnapCondD
+    rintro (h | ⟨l', h1, -⟩)
+    · exact .inr ⟨l, hl, hsn h⟩
+    · rw [hl'] at h1; cases h1
+  have Hs' : SnapCondD rs' s' → s'.logst.snap = none := by
+    rintro (h | ⟨l', h1, -⟩)
     · exact h
     · rw [hl'] at h1; cases h1
-  rw [hd, hp, hst]
-  iapply H
-  ipureintro; exact .inr ⟨l, hl, hsn Hs'⟩
+  unfold durTie
+  iintro ⟨#H, #R⟩
+  isplitl
+  · unfold durTieS
+    iintro !> %Hc
+    rw [hd, hp, hst]
+    iapply H
+    ipureintro; exact .inr ⟨l, hl, hsn (Hs' Hc)⟩
+  unfold rawDrop
+  icases R with ⟨#R1, %R2, #R3⟩
+  rw [hd]
+  imodintro
+  isplitr
+  · iintro %x %Hx
+    obtain ⟨Hx1, -⟩ := Hx
+    obtain ⟨Hy1, Hy2⟩ := hsn' x Hx1
+    icases R1 $$ %x %(And.intro Hy1 (fun l' hl'' => by rw [hl] at hl''; cases hl''; exact Hy2))
+      with ⟨%Hb, %T, %HT, #Hc, #Hw, #Htb⟩
+    isplitr; · ipureintro; exact Hb
+    iexists T
+    iframe Hc Hw Htb
+    ipureintro; omega
+  isplitr
+  · ipureintro; intro h; rw [hp, hst]; exact R2 (hc h)
+  iintro %Hc
+  obtain ⟨Hc1, Hc2⟩ := Hc
+  have Hc1' : SnapCondD rs s := hc Hc1
+  have Hle : uint.nat s.logst.inprogress ≤ rs.dur.last := by
+    have := uint_nat_eq s.logst.inprogress; have := uint_nat_eq s'.logst.inprogress; omega
+  icases R3 $$ %(And.intro Hc1' Hle) with ⟨%T, %HT, #Hw, #Htb⟩
+  iexists T
+  isplitr; · ipureintro; omega
+  isplitr; · iapply dropW_mono γ rs.dur _ _ _ _ hip (Int.le_refl _) $$ Hw
+  iapply ipTB_keep γ id T hp HT hlog hip $$ Htb
+
+theorem dropSnapCert_of_snapId (γ : RaftNames) (sn : SnapshotM) (T : w64) :
+    ⊢ dropSnapCertId (GF := GF) γ (snapId sn) T -∗ dropSnapCert γ (some sn) T := by
+  unfold snapId; exact dropSnapCert_of_id γ sn T
+
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: the bound by F3) **The drop witness a `Ready` hands out**
+(`dropRdy`, below the node's term), from `rawDrop`: the batch's snapshot is the pending one, not lent
+(clause 1); without one, the batch's first entry is the log's at the in-progress boundary, above the
+log's boundary, which is at or above `D`'s base (clauses 2, 3). -/
+theorem rawDrop_rdy (γ : RaftNames) {id : w64} (rs : RNState) (s : NState) (snap : Option SnapshotM)
+    (es : List EntryM)
+    (Hcase : (snap = none ∧ s.logst.snap = none ∧
+        uint.Z s.logst.prev.index' < uint.Z s.logst.inprogress ∧
+        ∀ e0, es.head? = some e0 → e0.Index' = s.logst.inprogress ∧
+          uint.nat e0.Index' ≤ rs.dur.last + 1 ∧
+          plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) e0.Index' = some e0.Term') ∨
+      (∃ sn, snap = some sn ∧ s.logst.snap = some (snapId sn) ∧
+        ∀ l, rs.slent = some l → snapId sn ≠ snapId l.snap)) :
+    durTie (GF := GF) γ id rs s ⊢ dropRdy γ id rs.dur s.term snap es := by
+  unfold durTie rawDrop dropRdy
+  iintro ⟨-, #R1, %R2, #R3⟩
+  rcases Hcase with ⟨rfl, Hsn, Hpi, He0⟩ | ⟨sn, rfl, Hsn, Hnl⟩
+  · have Hc : SnapCondD rs s := .inl Hsn
+    obtain ⟨Hdb, -⟩ := R2 Hc
+    isplitr
+    · ipureintro
+      intro e0 he0
+      obtain ⟨h1, h2, -⟩ := He0 e0 he0
+      exact ⟨by rw [h1]; omega, h2⟩
+    iintro !> %Hh
+    obtain ⟨e0, he0, Hh0⟩ := Hh
+    obtain ⟨h1, -, h3⟩ := He0 e0 he0
+    have Hr := (plogTermAt_some_range _ _ _ _ Hh0).2
+    icases R3 $$ %(And.intro Hc (by
+      unfold plogLastIndexZ at Hr; unfold RaftState.last
+      rw [← h1]
+      have := uint_nat_eq e0.Index'; have := uint_nat_eq rs.dur.base.index'
+      omega)) with ⟨%T, %HT, #Hw, #Htb⟩
+    have Hfp : firstPos none es = s.logst.inprogress := by simp only [firstPos, he0]; exact h1
+    have Hft : firstTerm none es = e0.Term' := by simp only [firstTerm, he0]
+    unfold dropHeldW
+    iexists T
+    isplitr; · ipureintro; exact HT
+    isplitr; · rw [Hfp]; iexact Hw
+    isplitr; · unfold dropSnapCert; itrivial
+    rw [Hft]
+    iunfold ipTB at Htb
+    iapply Htb
+    ipureintro; exact ⟨by rw [h1]; exact Int.le_refl _, by rw [h1]; exact Hpi, h3⟩
+  · icases R1 $$ %(snapId sn) %(And.intro Hsn Hnl) with ⟨%Hb, %T, %HT, #Hc, #Hw, #Htb⟩
+    isplitr
+    · ipureintro; exact Hb
+    iintro !> %-
+    unfold dropHeldW
+    iexists T
+    isplitr; · ipureintro; exact HT
+    isplitr
+    · rw [show firstPos (some sn) es = (snapId sn).index' from rfl]; iexact Hw
+    isplitr
+    · iapply dropSnapCert_of_snapId γ sn T $$ Hc
+    rw [show firstTerm (some sn) es = (snapId sn).term' from rfl]
+    iexact Htb
+
+/-- (durability stage II, G2) **A fresh node's tie**: at the initial durable state, with the log's
+boundary at zero and the storage holding nothing after it; (2026-12-01, #66 T3b) no snapshot
+pending and the in-progress boundary past zero (`rawDrop` vacuous). -/
+theorem durTie_fresh (γ : RaftNames) {id : w64} (rs : RNState) (s : NState) (Hd : rs.dur = RaftState.init)
+    (Hp : s.logst.prev = entryID.mk (W64 0) (W64 0)) (Hst : s.logst.stored = [])
+    (Hsn : s.logst.snap = none) (Hip : 0 < uint.Z s.logst.inprogress) :
+    ⊢ durTie (GF := GF) γ id rs s := by
+  unfold durTie
+  isplitl
+  · unfold durTieS
+    iintro !> %_ %fp %Hfp _
+    ipureintro
+    obtain ⟨Hlen, -, -⟩ := Hfp
+    rw [Hp] at Hlen
+    have Hfp0 : fp = [] := List.eq_nil_of_length_eq_zero (by
+      have : uint.Z (entryID.mk (W64 0) (W64 0)).index' = 0 := rfl
+      omega)
+    subst Hfp0
+    rw [Hd, Hst, Hp]
+    refine ⟨⟨rfl, FullOk_base0⟩, Int.le_refl _⟩
+  unfold rawDrop
+  iintro !>
+  isplitr
+  · iintro %x %Hx; rw [Hsn] at Hx; exact absurd Hx.1 (by simp)
+  isplitr
+  · ipureintro; intro _; rw [Hd, Hp, Hst]; exact ⟨Int.le_refl _, fun _ _ => rfl⟩
+  iintro %Hc
+  exfalso
+  have h2 := Hc.2
+  rw [Hd] at h2
+  have h0 : RaftState.init.last = 0 := rfl
+  rw [h0] at h2
+  have := uint_nat_eq s.logst.inprogress
+  omega
 
 /-- (durability stage II, G2) `DurFull` of a batch's state reads only the base and the entries: not
 the hard state's term, vote and commit. -/
@@ -2776,23 +3445,6 @@ theorem nextUnstable_acceptUnstable (ls : LogState)
       uint.Z ls.prev.index' + ls.sents.length + ls.uents.length + 1 := by word
   simp only
   rw [this]; omega
-
-/-- (durability stage II, G2) **A fresh node's tie**: at the initial durable state, with the log's
-boundary at zero and the storage holding nothing after it. -/
-theorem durTie_fresh (γ : RaftNames) (rs : RNState) (s : NState) (Hd : rs.dur = RaftState.init)
-    (Hp : s.logst.prev = entryID.mk (W64 0) (W64 0)) (Hst : s.logst.stored = []) :
-    ⊢ durTie (GF := GF) γ rs s := by
-  unfold durTie
-  iintro !> %_ %fp %Hfp _
-  ipureintro
-  obtain ⟨Hlen, -, -⟩ := Hfp
-  rw [Hp] at Hlen
-  have Hfp0 : fp = [] := List.eq_nil_of_length_eq_zero (by
-    have : uint.Z (entryID.mk (W64 0) (W64 0)).index' = 0 := rfl
-    omega)
-  subst Hfp0
-  rw [Hd, Hst, Hp]
-  refine ⟨⟨rfl, FullOk_base0⟩, Int.le_refl _⟩
 
 /-- (durability stage II (i)) **A `Ready`'s batch is the full log**: if the recorded durable state is
 what the storage holds (`durTie`, with no snapshot pending) and what raft handed out is a prefix of
@@ -3036,12 +3688,12 @@ theorem PhsOk.zero {rs : RNState} {s : NState} (hp : rs.phs = hsZero) (hh : rs.h
 (`AppTrunc`, `TruncAt`). -/
 theorem ip_of_step {m : MessageM} {ents : List EntryM} {s s' : NState}
     (hi : m.Type' ≠ MsgApp → uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress)
-    (ht : m.Type' = MsgApp → AppTrunc m ents s s') :
+    (ht : StepLog m ents s s') :
     uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∨
       uint.Z s.logst.committed < uint.Z s'.logst.inprogress := by
   by_cases h : m.Type' = MsgApp
   · by_cases hlt : uint.Z s'.logst.inprogress < uint.Z s.logst.inprogress
-    · exact .inr (ht h hlt).2.1
+    · exact .inr ((ht.1 h).1 hlt).2.1
     · exact .inl (by omega)
   · exact .inl (hi h)
 
@@ -3261,7 +3913,10 @@ def ownRawNode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp GF 
   -- (2026-11-01, durability stage I fix G2) the recorded role is the last reported soft state's,
   -- and the recorded durable state is the log (`durTie`)
   "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
-  "#Hdur" ∷ durTie γ rs s ∗
+  "#Hdur" ∷ durTie γ id rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) the view of the last cut state at the recorded durable
+  -- state (the volatile half's `durWit` holds the other: the two agree at the cut)
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half rs.dur ∗
   -- (2026-11-01, durability stage II (m)) `prevHardSt`'s record and the hard state's lower bound
   -- below the node's hard state (`PhsOk`)
   "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
@@ -3306,15 +3961,17 @@ theorem ownRawNode_intro_tr (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
       restoredSnapHistory γ id s.logst.ksn -∗
       restoreLedger γ id rs.sn s -∗
       -- (2026-11-01, durability stage I fix G2) the durable state's tie
-      durTie γ rs s -∗
+      durTie γ id rs s -∗
       -- (2026-11-11, Q8 stage 1 slice 25n) the trace capability
       rnTrace γ rnv.raft' id c rs.delivered s -∗
+      -- (2026-11-30, T2 step 2b) the view of the last cut state
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNode γ rn id rs := by
-  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hrntr
+  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hrntr Hdd
   unfold ownRawNode
   iexists s, c, fp, ds, rnv, sv, hprev, steps
   simp only [named]
-  iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+  iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
     Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq⟩
@@ -3351,13 +4008,15 @@ theorem ownRawNode_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
       restoredSnapHistory γ id s.logst.ksn -∗
       restoreLedger γ id rs.sn s -∗
       -- (2026-11-01, durability stage I fix G2) the durable state's tie
-      durTie γ rs s -∗
+      durTie γ id rs s -∗
+      -- (2026-11-30, T2 step 2b) the view of the last cut state
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNode γ rn id rs := by
-  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur
+  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hdd
   ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id c rs.delivered s (Hgtr.trans Hntr)
   iapply ownRawNode_intro_tr γ rn id rs s c fp (ds := ds) rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp
     Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hgtr Hglq
-    $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- (2026-11-12, trace-check implementation step 3; design §3.2 item 1 (e), §3.4 lemma (ii)) **In the
 dynamic mode `applied` is at most the configuration index** the `RawNode` holds (`rs.capplied`, the
@@ -3454,9 +4113,11 @@ theorem ownRawNode_intro_static (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
       -- (raft-final phase 2) the leader witness and the transfer records' witnesses
       leadW γ id (toPState s) -∗ xfW γ s -∗
       -- (2026-11-01, durability stage I fix G2) the durable state's tie
-      durTie γ rs s -∗
+      durTie γ id rs s -∗
+      -- (2026-11-30, T2 step 2b) the view of the last cut state
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNode γ rn id rs := by
-  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hcl #Hsloc #Hhist Hledger #Hlw #Hxw #Hdur
+  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hcl #Hsloc #Hhist Hledger #Hlw #Hxw #Hdur Hdd
   obtain ⟨rfl, Hwf⟩ := Hrel
   ihave %Hst := ownRaftGhost_static γ id _ $$ Hghost
   ihave Hphys := ownRaftPhys_toC' $$ Hphys
@@ -3468,7 +4129,7 @@ theorem ownRawNode_intro_static (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
     ipureintro; exact ⟨Hnl, CfgStatic.simple γ _ Hst, Htrk⟩
   iapply ownRawNode_intro γ rn id rs s _ [] rnv sv hprev steps Hwf (fun _ => Hin) Hasync Hdlen
     Hunp Hsnap Hstok Htrm Hstor (Hpvoff.static_fp Hm) Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hdd
 
 /-- The mode is the ghost state's (2026-10-14, stage B7 part 2): static exactly when `γ` is. -/
 theorem ownRawNode_mode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) :
@@ -3489,7 +4150,7 @@ theorem ownRawNode_mode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) :
     | dyn dec c0 h0 _ => rw [hm] at Hm; simp [RNMode.isDyn] at Hm; simp [Option.isSome_iff_ne_none.1 Hm]
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap
     Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- (2026-11-12, trace-check implementation step 3) **At a traced node the log starts at index `1`**
 (`TrNoSnap`: a compaction is a contradiction), under an update. -/
@@ -3735,7 +4396,7 @@ theorem ownRawNode_raise_tc (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
     (stepsOk_mono s _ _ rfl ⟨rfl, rfl⟩ (Int.le_refl _) rfl Hle' Hstok) Htrm Hstor
     ⟨H1, rfl, Int.le_trans H3 Hle', fun h => Int.le_trans (H4 h) Hle', H5⟩ Hrs_out Hrs_unst Hrs_clb Hrnfl
     ⟨Hloan.1, Hloan.2.1, Hloan.2.2.1, Hloan.2.2.2⟩
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr]
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hdd
   · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
   · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   · iapply rnTrace_congr γ _ id cf (s := s) (s' := { s with gh := { s.gh with tc := tc } }) rfl rfl rfl rfl rfl $$ Hrntr
@@ -3750,7 +4411,7 @@ theorem ownRawNode_term_tc (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
   · ipureintro; rw [Htrm, Hpvoff.2.1]; exact Hpvoff.2.2.1
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap
     Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- The storage handshake, at the RawNode (2026-10-10; until then `ownRawNode_persist`,
 which lent the client the storage itself): the receipt of the application's append of
@@ -3779,6 +4440,7 @@ theorem ownRawNode_appended (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
       omega) $$ Hlog Htok with Hlog
   ihave Hphys := Hlback $$ %_ Hlog %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   ihave Hghost := ownStepGhost_congr γ _ cf id (s := s)
     (s' := { s with logst := { s.logst with unpersisted := [] } }) rfl rfl rfl rfl $$ Hghost
   imodintro
@@ -3789,7 +4451,7 @@ theorem ownRawNode_appended (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
     Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl
     ⟨Hloan.1, Hloan.2.1, (fun l (h : rs.slent = some l) => by rw [Hsl] at h; cases h),
         Hloan.2.2.2⟩
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr]
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hdd
   · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
   · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   · iapply rnTrace_congr γ _ id cf (s := s) (s' := { s with logst := { s.logst with unpersisted := [] } }) rfl rfl rfl rfl rfl $$ Hrntr
@@ -3909,6 +4571,7 @@ theorem ownRawNode_raise_floor (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     have := uint_Z_nonneg s.logst.applying; rw [Hdlen]; omega
   ihave Hphys := Hlback $$ %_ Hlog %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   ihave Hghost := ownStepGhost_congr γ _ cf id (s := s)
     (s' := { s with logst := { s.logst with fl := s.logst.applying } }) rfl rfl rfl rfl $$ Hghost
   imodintro
@@ -3921,7 +4584,7 @@ theorem ownRawNode_raise_floor (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
       ⟨fun h => by simp at h, Hrnfl.2⟩
       ⟨Hloan.1, Hloan.2.1, (fun l (h : rs.slent = some l) => by rw [Hsl] at h; cases h),
         Hloan.2.2.2⟩
-      Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr]
+      Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hdd
     · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
     · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
     · iapply rnTrace_congr γ _ id cf (s := s) (s' := { s with logst := { s.logst with fl := s.logst.applying } }) rfl rfl rfl rfl rfl $$ Hrntr
@@ -3958,7 +4621,7 @@ theorem ownRawNode_capLoan (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
   · ipureintro; exact Hloan.2.2.2.2.1
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap
     Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 end rawnode
 

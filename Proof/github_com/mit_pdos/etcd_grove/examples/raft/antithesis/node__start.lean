@@ -377,11 +377,12 @@ theorem node.start.wp_proofB2
   · by_cases hnil : dk'.log = []
     · have Hli0 : li = W64 0 := by rw [hnil] at Hlin; simp at Hlin; word
       subst Hli0
-      wp_apply +noauto wp_Term ms γs 0 DFrac.discard [zero_val EntryM] (W64 0) errCompacted
-        $$ [$Hraft $Hlock $Hlog0 $ErrCompacted] as %t %err ⟨-, Hres⟩
+      ihave #Hm0 := memCompacted_zero γs
+      wp_apply +noauto wp_Term ms γs 0 DFrac.discard [zero_val EntryM] (W64 0) errCompacted 0
+        $$ [$Hraft $Hlock $Hlog0 $ErrCompacted $Hm0] as %t %err ⟨-, Hres⟩
       · ipureintro; simp
       icases Hres with (%Hok | ⟨%_, #Hbad⟩)
-      · obtain ⟨he, ht⟩ := Hok
+      · obtain ⟨he, ht, -⟩ := Hok
         subst he
         simp at ht
         subst ht
@@ -390,11 +391,12 @@ theorem node.start.wp_proofB2
       · icases memStorFresh_compacted ms γs _ _ _ $$ [$Hfresh $Hbad] with ⟨%hbad, -⟩
         exfalso; word
     · have Hpos : 0 < dk'.log.length := List.length_pos_iff.mpr hnil
-      wp_apply +noauto wp_Term ms γs 1 (DFrac.own 1) dk'.log li errCompacted
-        $$ [$Hraft $Hlock $Hlog1 $ErrCompacted] as %t %err ⟨Hlog1, Hres⟩
+      ihave #Hm0 := memCompacted_zero γs
+      wp_apply +noauto wp_Term ms γs 1 (DFrac.own 1) dk'.log li errCompacted 0
+        $$ [$Hraft $Hlock $Hlog1 $ErrCompacted $Hm0] as %t %err ⟨Hlog1, Hres⟩
       · ipureintro; omega
       icases Hres with (%Hok | ⟨%_, #Hbad⟩)
-      · obtain ⟨he, ht⟩ := Hok
+      · obtain ⟨he, ht, -⟩ := Hok
         subst he
         rw [show uint.nat li - 1 = dk'.log.length - 1 by omega, ← List.getLast?_eq_getElem?] at ht
         have Ht : lastTermW dk'.log = t := by

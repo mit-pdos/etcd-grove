@@ -33,15 +33,21 @@ lemma.
 
 (D19i part 1, 2026-10-18) The application may have compacted the storage, up to the floor raft
 published (`LogState.fl`): the answer is at least one past the log's boundary, at most one past
-the floor, and above the log's only once the storage is compacted (`storCut`). -/
+the floor, and above the log's only once the storage is compacted (`storCut`). (2026-12-01, #66 T2 phase 4a) Over a known compaction point `k` (`storPast`; `0` when none is known,
+`storPast_zero`), a success with no snapshot pending is past it. -/
 abbrev raftLog.firstIndex.spec : Prop :=
-  ∀ (l : Loc) (ls : LogState),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls }}
+  ∀ (l : Loc) (ls : LogState) (k : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
+      "#Hk" ∷ storPast ls.storage k }}
     (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"firstIndex")) (Val #()))
   {{ (i : w64), RET #i;
       ownRaftLog l ls ∗
       ⌜uint.Z ls.prev.index' + 1 ≤ uint.Z i ∧
-        uint.Z i ≤ max (uint.Z ls.prev.index') (uint.Z ls.fl) + 1⌝ ∗
+        uint.Z i ≤ max (uint.Z ls.prev.index') (uint.Z ls.fl) + 1 ∧
+        -- (2026-12-01, #66 T2 (A)) with a snapshot pending, past it
+        (ls.snap.isSome → uint.Z i = uint.Z ls.prev.index' + 1) ∧
+        -- (2026-12-01, #66 T2 phase 4a) past a known compaction point
+        (ls.snap = none → k < uint.Z i)⌝ ∗
       (⌜uint.Z i = uint.Z ls.prev.index' + 1⌝ ∨ storCut ls.storage (uint.Z i - 1)) }}
 
 end spec

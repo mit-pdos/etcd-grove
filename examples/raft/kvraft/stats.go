@@ -47,8 +47,8 @@ const (
 	StUDPAcksReceived        // acknowledgments received matching a snapshot waiting for one
 	StUDPReceivedDropped     // messages received but dropped, their sender's step queue full
 	StSnapshotsWrittenApart  // Readys' snapshots written alone (split.go, write 1)
-	StEntryChunksWritten     // Readys' entries written cut part way (split.go, write 2)
-	StEntriesWrittenApart    // Readys' entries written apart from their hard state (split.go, write 3)
+	StEntryChunksWritten     // Readys' entry prefixes written, one per entry (split.go, write 2)
+	StEntriesWrittenApart    // Readys whose entries were written before a new hard state (split.go)
 	NumStats
 )
 

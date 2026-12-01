@@ -91,8 +91,8 @@ variable [sync_sem : sync.Assumptions]
 arm 0), from the original's persistent facts. -/
 theorem inputOk_of_clone (h_tlb : rnTermLB_persistent.law (GF := GF)) (γ : AntNames) (j : Fin γ.R.N) (st : MsgSt) (cm : MsgC) (inp : H.input)
     (hk : inp.kind' = W64 0) (hc : cm.model = st ∧ cm.csUfNil) (hj : AntSim.nodeId j = st.msg.To') :
-    ((∃ m : Msg, ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗
-        sentW γ m) ∨
+    ((∃ m : Msg, ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗
+        □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m) ∨
       (∃ x : XMsg, ⌜XNetFacts γ.R st x⌝ ∗ rnTermLB γ.raft st.msg.Term' ∗ xsentW γ x ∗
         □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
           isLeader γ.raft.raftNames st.msg.To' st.msg.Term') ∗
@@ -100,8 +100,8 @@ theorem inputOk_of_clone (h_tlb : rnTermLB_persistent.law (GF := GF)) (γ : AntN
           ∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked γ.raft.raftNames st.msg.To' st.msg.Term' i))) ∗
     msgPtsCC (GF := GF) inp.msg' (DFrac.own 1) (DFrac.own 1) true cm ⊢ |==> inputOk γ j inp := by
   haveI := h_tlb
-  iintro ⟨(⟨%m, %hf, #Hism, #Htlb, #Hsent⟩ | ⟨%x, %hf, #Htlb, #Hsent, #Hld, #Hack⟩), Hl⟩
-  · imod netMsg_of_clone γ inp.msg' st m cm hc hf $$ [$Hl $Hism $Htlb $Hsent] with Hn
+  iintro ⟨(⟨%m, %hf, #Hism, #Hf3, #Htlb, #Hsent⟩ | ⟨%x, %hf, #Htlb, #Hsent, #Hld, #Hack⟩), Hl⟩
+  · imod netMsg_of_clone γ inp.msg' st m cm hc hf $$ [$Hl $Hism $Hf3 $Htlb $Hsent] with Hn
     imodintro
     iunfold inputOk
     ileft
