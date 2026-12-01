@@ -31,7 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [sA : gryff.src.serverlib.Assumptions]
 variable [net.rpc.Assumptions]
@@ -124,7 +124,7 @@ theorem wp_RegisterWithMaster' (γ : GryffNames GF) (k : Nat) (hk : k < 3)
         iframe «$r0»
         iintro -
         isplitr
-        · ipureintro; exact encRegArgs_ipOf_length k (portNum k)
+        · ipureintro; exact encRegArgs_ipOf_length k hk (portNum k)
         isplitl
         · unfold masterSvc withErr masterSvc0
           isplit

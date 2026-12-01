@@ -73,7 +73,7 @@ theorem SCF_idx {s xs S idx} (h : SCF s xs S idx) (hS : S.Nodup) :
   omega
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
@@ -90,7 +90,7 @@ theorem ExecLaws.St_open (L : ExecLaws (GF := GF) k ρ r h p) (mtx idxp : Loc) (
 end
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
 variable [time_sem : time.Assumptions]

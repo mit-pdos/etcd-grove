@@ -117,7 +117,7 @@ theorem statsIntKey_not_map (key : GoString) (h : statsIntKey key) : key ∉ sta
   rcases hm with rfl | rfl | rfl | rfl | rfl | rfl <;> revert h <;> decide
 
 section
-variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions] [Perennial.gryff.GryffCfg]
 
 /-- An interface method call `ic.f(args)` (`MethodResolve` on the interface type `T`). -/
 abbrev icall (T : go.GoType) (f : GoString) (ic : GoInterface) : Expr :=
@@ -146,7 +146,7 @@ abbrev epM (h : Loc) (f : GoString) : Expr :=
 end
 
 section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 /- The harness's trusted models the code calls (H1-R6, N-1): `io.ReadFull` / `ReadAtLeast` in every

@@ -108,11 +108,8 @@ def encBTLReply : List w8 := tagged go!"gryff/src/genericsmrproto.BeTheLeaderRep
 
 /-! ## The replicas' registration arguments and the addresses -/
 
-/-- Replica node `k`'s IP (`RegisterWithMaster`'s `myAddr`: `kit.go`'s `hp[0]`). -/
-def ipOf (_k : Nat) : GoString := go!"127.0.0.1"
-
-/-- Replica node `k`'s port (`RegisterWithMaster`'s `portnum`); the lab's `portOf`. -/
-def portNum (k : Nat) : w64 := W64 (7502 + k)
+/-! The replicas' and the master's addresses, `ipOf`, `portNum`, `addrOf`, `masterRpcAddr`, ...: the
+deployment's, `Cfg.lean`. -/
 
 /-! ## The arguments' sizes (`Client.Call.spec`'s frame bound, `maxFrameN` = `2 ^ 30`) -/
 
@@ -124,35 +121,45 @@ theorem encBTLArgs_length : encBTLArgs.length ≤ 2 ^ 30 := by
   unfold encBTLArgs tagged encStr strct
   simp [u64Le_length]
 
-theorem encRegArgs_ipOf_length (k : Nat) (port : w64) :
+theorem encRegArgs_ipOf_eq [GryffCfg] {k : Nat} (hk : k < 3) :
+    encRegArgs (ipOf k) (portNum k) =
+      encStr go!"gryff/src/masterproto.RegisterArgs" ++ (W8 1 :: (W8 1 ::
+        (u64Le (W64 (ipOf k).length) ++ (ipOf k ++ (W8 1 :: u64Le (portNum k)))))) := by
+  have h1 : decide (ipOf k ≠ []) = true := decide_eq_true (ipOf_ne_nil hk)
+  have h2 : decide (portNum k ≠ W64 0) = true := decide_eq_true (portNum_ne_zero hk)
+  unfold encRegArgs tagged strct fStr fU64 fld encStr encU64
+  rw [h1, h2]
+  simp
+
+/-- The registration arguments of two replica nodes are equal only for one node. -/
+theorem encRegArgs_ipOf_inj [GryffCfg] {k k' : Nat} (hk : k < 3) (hk' : k' < 3)
+    (h : encRegArgs (ipOf k) (portNum k) = encRegArgs (ipOf k') (portNum k')) : k = k' := by
+  rw [encRegArgs_ipOf_eq hk, encRegArgs_ipOf_eq hk'] at h
+  have h0 := List.append_cancel_left h
+  obtain ⟨-, h0⟩ := List.cons.inj h0
+  obtain ⟨-, h0⟩ := List.cons.inj h0
+  obtain ⟨hl, h0⟩ := List.append_inj h0 (by simp [u64Le_length])
+  have hl' : (ipOf k).length = (ipOf k').length := by
+    have e := u64Le_inj hl
+    have a1 := ipOf_length hk
+    have a2 := ipOf_length hk'
+    word
+  obtain ⟨hip, h0⟩ := List.append_inj h0 hl'
+  obtain ⟨-, h0⟩ := List.cons.inj h0
+  have hp := u64Le_inj h0
+  apply portAddr_inj hk hk'
+  rw [← portAddr_fmt hk, ← portAddr_fmt hk', hip, hp]
+
+theorem encRegArgs_ipOf_length [GryffCfg] (k : Nat) (hk : k < 3) (port : w64) :
     (encRegArgs (ipOf k) port).length ≤ 2 ^ 30 := by
-  unfold encRegArgs tagged encStr strct fStr fU64 fld encStr encU64 ipOf
-  split <;> split <;> simp [u64Le_length]
-
-/-- Replica node `k`'s `"addr:port"`, as the master formats it (`portAddr k`). -/
-def addrOf (k : Nat) : GoString := portAddr k
-
-/-- The master's rpc address (what the replicas dial). -/
-def masterRpcAddr : GoString := go!"127.0.0.1:7501"
-
-/-- The master's rpc listener (`masterlib.NewMaster`'s `Listen(":7501")`). -/
-def masterRpcLis : GoString := go!":7501"
-
-/-- Replica node `k`'s rpc address (what the master dials: its address, port + 1000). -/
-def replicaRpcAddr (k : Nat) : GoString :=
-  [go!"127.0.0.1:8502", go!"127.0.0.1:8503", go!"127.0.0.1:8504"].getD k go!""
-
-/-- Replica node `k`'s rpc listener (`serverlib.Serve(port + 1000)`'s `Listen(":p")`). -/
-def replicaRpcLis (k : Nat) : GoString :=
-  [go!":8502", go!":8503", go!":8504"].getD k go!""
-
-/-- The replicas' rpc addresses. -/
-def replicaRpcAddrs : List GoString := [replicaRpcAddr 0, replicaRpcAddr 1, replicaRpcAddr 2]
+  have hl := ipOf_length hk
+  unfold encRegArgs tagged encStr strct fStr fU64 fld encStr encU64
+  split <;> split <;> simp [u64Le_length] <;> omega
 
 /-! ## The registry -/
 
 section reg
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.GryffCfg]
 
 /-- The registry's authority (fraction `q`) over the list `L`. -/
 def regAuth (δ : DeployNames) (q : Qp) (L : List GoString) : IProp GF :=
@@ -194,7 +201,7 @@ end reg
 /-! ## Method specs -/
 
 section specs
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.GryffCfg]
 
 /-- A method spec that also accepts error answers (see the file header). -/
 def withErr (S : net.rpc.MethodSpec GF) : net.rpc.MethodSpec GF := fun m args Φ =>

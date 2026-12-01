@@ -60,7 +60,7 @@ theorem lt_peerMark_of_and {hs : w32} (h : hs &&& W32 (2 ^ 31) = 0) : hs < peerM
   exact Bool.noConfusion hb
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [wire.BinaryVarintHyps GF] [net.Assumptions] [netN.NetSpecs GF]

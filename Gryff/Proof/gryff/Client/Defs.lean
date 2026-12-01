@@ -4,12 +4,13 @@ lab master 915f964; notes/dsv-gryff.md), restated for the kit's client on remote
 
 The client machines' Gryff client (`kit.go`'s `Sys`, `client`, `op`): its state, as the lock
 `Sys.mu` holds it (remote's `ServeClient` reaches it only through a persistent token, `sysTok`).
-* `replicaOf c`: client `c`'s replica's port (`ServerAddrs()[1 + c mod 3]` = `portAddr (c % 3)`).
+* `replicaOf c`: client `c`'s replica's port (`sys.reps[c mod len(reps)]` = `d.Replicas[c mod 3]` =
+  `portAddr (c % 3)`).
 * `connOk γ c v`: client `c`'s open connection (`v.conn'`, a `*TCPConn` `tc`, the dialer's end of
   connection `cn` to `replicaOf c`): its bufio reader over `recvTokL cn false (gryffWireQ γ a)`
   (whole replies read so far, `repliesOk`), its bufio writer (healthy, with room for a byte; the
   stream so far the handshake `u32Le hs` and whole requests `clientReqsOk` of Gryff client
-  `hs = c + 6 (gen - 1)`, bound to the connection), the writer's contract (`net.conn_streamWriterOk`'s),
+  `hs = c + nc (gen - 1)`, `nc` the number of clients, bound to the connection), the writer's contract (`net.conn_streamWriterOk`'s),
   and the turn token of `hs`. Port: the lab's `net.ownTCPConn`/`recvTok`/`addrP`/`addrQ` are
   `Net/`'s `connAt`/`recvTokL` and Gryff's wire protocols of the replica's port.
 * `clientSt γ c v`: the `*client`'s state at the start of an operation: the generations used and
@@ -17,8 +18,8 @@ The client machines' Gryff client (`kit.go`'s `Sys`, `client`, `op`): its state,
   open.
 * `sysSt γ c sp`: what `Sys.mu` guards: `started`, `ops` (at most `K = 4`), the `*client`, the
   remaining budget units (`4 - ops`, lab D14).
-* `sysTok γ c sys`: the persistent token: `sys` is a `*Sys` whose fixed fields are client `c`'s,
-  with its lock.
+* `sysTok γ c sys`: the persistent token: `sys` is a `*Sys` whose fixed fields are client `c`'s
+  (its index, the replicas' addresses, the number of clients), with its lock.
 -/
 module
 
@@ -40,6 +41,9 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+section addrs
+variable [GryffCfg]
+
 /-- Client `c`'s replica's peer-and-client port. -/
 def replicaOf (c : Nat) : GoString := portAddr (c % 3)
 
@@ -52,12 +56,10 @@ theorem replicaOf_mem (c : Nat) : replicaOf c ∈ replicaAddrs := by
   · simp
   · omega
 
-/-- The server machines' addresses (`ServerAddrs()`): the master, then the replicas' ports. -/
-def serverAddrs : List GoString :=
-  [go!"127.0.0.1:7501", portAddr 0, portAddr 1, portAddr 2]
+end addrs
 
 section preds
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- The connection's writer bundle (`Net/`'s contract for a `*TCPConn`'s writes). -/
@@ -110,11 +112,13 @@ def sysSt (γ : GryffNames GF) (c : Nat) (sp cl : Loc) : IProp GF :=
     sp.[examples.gryffnet.Sys, go!"ops"] ↦ ops ∗ ⌜uint.nat ops ≤ 4⌝ ∗
     cl ↦ v ∗ clientSt γ c v (uint.nat ops) ∗ budget (GF := GF) γ.proto (4 - uint.nat ops))
 
-/-- The persistent fields of client `c`'s `*Sys` `sp`. -/
+/-- The persistent fields of client `c`'s `*Sys` `sp`: its lock, its index, the replicas' addresses,
+the number of clients, its `*client`. -/
 def sysFixed (c : Nat) (sp mu cl : Loc) : IProp GF :=
-  iprop(∃ ads : GoSlice,
+  iprop(∃ rs : GoSlice,
     sp.[examples.gryffnet.Sys, go!"mu"] ↦□ mu ∗ sp.[examples.gryffnet.Sys, go!"c"] ↦□ W64 c ∗
-    sp.[examples.gryffnet.Sys, go!"addrs"] ↦□ ads ∗ ads ↦*□ serverAddrs ∗
+    sp.[examples.gryffnet.Sys, go!"reps"] ↦□ rs ∗ rs ↦*□ GryffCfg.cfgD.replicas ∗
+    sp.[examples.gryffnet.Sys, go!"nc"] ↦□ W64 nClients ∗
     sp.[examples.gryffnet.Sys, go!"cl"] ↦□ cl)
 
 instance sysFixed_persistent (c : Nat) (sp mu cl : Loc) :
@@ -133,5 +137,22 @@ instance sysTok_persistent (γ : GryffNames GF) (c : Nat) (sys : GoInterface) :
   unfold sysTok; infer_instance
 
 end preds
+
+namespace examples.gryffnet
+
+section lises
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+
+/-- The replica ports' listener protocols a client dials (persistent; `Shares.replicaLis`). -/
+def replicaLises (γ : GryffNames GF) : IProp GF :=
+  [∗list] k ∈ [0, 1, 2], replicaLis γ k
+
+instance replicaLises_persistent (γ : GryffNames GF) : Persistent (replicaLises γ) := by
+  unfold replicaLises; infer_instance
+
+end lises
+
+end examples.gryffnet
 
 end Perennial.gryff

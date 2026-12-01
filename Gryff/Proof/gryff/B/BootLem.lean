@@ -22,7 +22,7 @@ open Perennial.gryff.replica (XS stackOwn stackElems euOwn)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- The executor's own state at the empty search state (H-X-2): the search state's half, the
@@ -113,17 +113,6 @@ theorem predsSet_at (γ : ProtoNames) (i : Fin 3) :
   · iexists w0; iexact H0
   · iexists w1; iexact H1
   · iexists w2; iexact H2
-  · omega
-
-/-- Replica node `k`'s address, its IP and port (port: the kit's `portAddr k`, the lab's
-`addrOf k` / `ipOf k` at `10.77.0.x:700x`). -/
-theorem addrOf_split (k : Nat) (hk : k < 3) :
-    portAddr k = go!"127.0.0.1" ++ go!":" ++ [go!"7502", go!"7503", go!"7504"].getD k go!"" ∧
-      replicaAddrs.getD k go!"" = portAddr k := by
-  rcases k with _ | _ | _ | k
-  · exact ⟨rfl, rfl⟩
-  · exact ⟨rfl, rfl⟩
-  · exact ⟨rfl, rfl⟩
   · omega
 
 /-- `PreferredPeerOrder`'s entries for replica id `id < 3` of three (N-9's list). -/

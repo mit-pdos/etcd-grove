@@ -540,3 +540,37 @@ client count: each client machine gets its 4 units, the units of absent clients 
 start, `StartInit.lean`) is defined by its lookup, `u < 2 ^ 20`: a fold of `2 ^ 20` inserts (its old
 form) sent the elaborator and the kernel into evaluating `List.range 1048576`. `Start.lean` (the start's
 split of the units, per client) is redone with the deployment.
+
+### B1, the deployment class, the driver, the top level (done 2026-12-01)
+
+- **The statement** `Gryff/Spec/gryff/examples/gryffnet/TopLevelRobustness.lean`: §3's draft as written.
+- **The deployment's functions** (copied from epaxos's, `notes/epaxos-plain-plan.md`; the Go is the same
+  but `WellFormed`'s wildcard list): `DeployDefs` (`Deployment.WF`: 3 replicas, 1 to `2 ^ 18` clients,
+  `allAddrs` distinct and valid, every `wildAddrs` address's port its own), `AddrFacts` (+ `hostOf_ne_nil`,
+  the wildcard lemmas over any `wildAddrs` address), `DeployRepr`, `DeploymentLit`, specs and proofs of
+  `AddrOk`, `decimal`, `host`, `port`, `itoa`, `RPCAddr`, `portAlone`, `Deployment.Addrs`, `WellFormed`
+  (with the loop over `wild`), `atoi` (`AtoiDefs`: `decVal (decimalNat n) = n`).
+- **`GryffCfg`** (`Gryff/Proof/gryff/Cfg.lean`): `cfgD`, `cfgWF`; the protocol's address names are its
+  functions (`portAddr k = d.Replicas[k]`, `ipOf`, `portNum`, `addrOf`, `masterRpcAddr = d.Master`,
+  `masterRpcLis`, `replicaRpcAddr = RPCAddr`, `replicaRpcLis`, `clientAddrs`, `nClients`, `masterPort`)
+  and the facts the literals gave by `decide` (validity, distinctness, the renderings
+  `Sprintf("%s:%d", ...)`, the wildcards). `[Perennial.gryff.GryffCfg]` is appended to every `variable`
+  line with `[GooseExts]` in the 152 modules importing `Proto/Wire` or `Rpc/Defs` (mechanical); the
+  literal proofs replaced in `Proto/Wire`, `Rpc/Defs` (`encRegArgs_ipOf_inj`: the registration
+  arguments' injectivity, which `decide` gave), `B/Registry`, `B/BootLem`, `N/WaitPeers`, `N/Connect`,
+  `Server/{Deploy,MasterRegister,MasterNew,MasterRun,ServeProof,SpecsReq}`, `Start`.
+- **Clients' ids** `c + nc * g` (`Shares.gid`, `Start.idPairs` over `nClients`, `gidNat_inj`); the start
+  hands each of `nClients` machines 4 of the `2 ^ 20` budget units (`budget_range`, `rangeMap`).
+- **The driver**: `KitSpecs` (`Orch.spec`/`Client.spec` over `deployRepr v cfgD`, `.specBad`), `ServerSpec`
+  (`Master.spec`, `Replica.spec`, `.specBad`), `ServerProof` (from the kit's `serve`), `KitProof`
+  (`Orch`, `Client`, `newSys(reps, nc, c)`), `Client/{Defs,Conn,Op}` (`Sys` with `reps`, `nc`; `connect`
+  dials `reps[c mod 3]`), `Link` (namespace `EtcdGrove.gryff`), `ProgsLinked`, `TopLevelRobustness`
+  (`gryff_robust`, epaxos's proof shape).
+- **Result**: `lake build Gryff` green on the VM (4244 jobs), no `sorry`; `gryff_robust` depends on
+  Lean's three axioms and `context.WithCancel.wp_proofValBg`, `context.WithValue.wp_proofPtr`,
+  `net.http.wp_init_first`, `net.http.wp_initialize'`, `math.rand.Seed.wp_proof` (the collection's).
+  `old/gryff-driver/` deleted. Two traps met: `simp` on a goal holding `gid c g` (now `W32 (c + nc *
+  g)`, `nc` a variable) did not terminate (a `simp only` instead); `word` on `W64 c + W64 nc * gen`
+  (a product of two words) needs the product generalized first (`w64_mul_nat`, `gid_eq`).
+- **Left**: the files keep the kit's names (`KitSpecs`, `KitProof`, `KitOp`; §4's renames by content
+  not done); the interfaces, `etc/tcb-report.py --check` on the VM, STATUS.

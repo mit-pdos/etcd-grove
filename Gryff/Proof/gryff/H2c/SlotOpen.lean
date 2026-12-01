@@ -53,7 +53,7 @@ theorem setInst_self (s : RState) (q i : w32) (c : Copy) (h : s.inst q i = some 
   · rename_i e; obtain ⟨rfl, rfl⟩ := e; exact h.symm
   · rfl
 
-variable [GooseExts] [GoGlobalContext] in
+variable [GooseExts] [GoGlobalContext] [Perennial.gryff.GryffCfg] in
 theorem epFacts_withCrt (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List Loc)
     (M : GMap replica.Node Loc) (cu : GoArray w32 5) (pm : GMap w64 src.gryffproto.ValTag)
     (l : List w32) (hl : l.length = 3) (Hf : epFacts xs s isp cfs M cu pm) :
@@ -62,7 +62,7 @@ theorem epFacts_withCrt (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List 
   exact ⟨h1, h2, hl, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 
@@ -353,7 +353,7 @@ open Perennial.gryff.replica (XS rowOwn nSlots)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 

@@ -42,7 +42,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 set_option goose.wp.extras true
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -640,7 +640,6 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   -- `connectRes`: what `run` starts from
   have hesc : escrowName ρ = gesc := by subst hρ; rfl
   have c_propose : ρ.chans "propose" = γprop := by subst hρ; rfl
-  obtain ⟨haddr, haddr2⟩ := addrOf_split k hk
   icases predsSet_at γ.proto kr $$ Hpreds with ⟨%ws, #Hpw⟩
   iunfold idSlotRes at Hslot
   icases Hslot with ⟨Htr, Hr0, Hr1, Hr2⟩

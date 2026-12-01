@@ -37,7 +37,7 @@ open Perennial.gryff.replica2
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [net.Assumptions] [nS : NetSpecs GF] [strA : StringsIndexHyp GF]
@@ -123,20 +123,10 @@ def doneRes (γ : GryffNames GF) (k : Fin 3) (gR : Loc) (S : PeerSlices) (la : G
 
 theorem replicaAddrs_colon {ip port : GoString} (ha : ip ++ go!":" ++ port ∈ replicaAddrs) :
     (58#8 : w8) ∉ ip := by
-  generalize hA : ip ++ go!":" ++ port = A at ha
-  have hlen : A.length = 14 := by
-    simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with rfl | rfl | rfl <;> rfl
-  have hone : ∀ i, i < 14 → A[i]? = some (58#8 : w8) → i = 9 := by
-    simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with rfl | rfl | rfl <;> decide
-  have hi : A[ip.length]? = some (58#8 : w8) := by rw [← hA]; simp
-  have hl : ip.length < 14 := by rw [← hlen, ← hA]; simp
-  have h9 := hone _ hl hi
-  have hip : ip = A.take 9 := by rw [← h9, ← hA]; simp
-  rw [hip]
-  simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl <;> decide
+  have hok := replicaAddrs_ok _ ha
+  obtain ⟨h1, -, -⟩ := gryff_dist.prefix_colon hok (ip := ip) ⟨port, rfl⟩
+  rw [h1]
+  exact (gryff_dist.addrOk_shape hok).2.1
 
 /-- The wildcard `waitForPeerConnections` listens at: `":" ++ port`. -/
 theorem lisAddrOf_split {ip port : GoString} (ha : ip ++ go!":" ++ port ∈ replicaAddrs) :
@@ -148,22 +138,12 @@ theorem lisAddrOf_split {ip port : GoString} (ha : ip ++ go!":" ++ port ∈ repl
 
 theorem lisAddr_listenOk {ip port : GoString} (ha : ip ++ go!":" ++ port ∈ replicaAddrs) :
     listenOk (go!":" ++ port) = true := by
-  generalize hA : ip ++ go!":" ++ port = A at ha
-  have hp : port = A.drop (ip.length + 1) := by rw [← hA]; simp
-  have hipl : ip.length = 9 := by
-    have h := replicaAddrs_colon (ip := ip) (port := port) (by rw [hA]; exact ha)
-    have hlen : A.length = 14 := by
-      simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-      rcases ha with rfl | rfl | rfl <;> rfl
-    have hi : A[ip.length]? = some (58#8 : w8) := by rw [← hA]; simp
-    have hl : ip.length < 14 := by rw [← hlen, ← hA]; simp
-    have hone : ∀ i, i < 14 → A[i]? = some (58#8 : w8) → i = 9 := by
-      simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-      rcases ha with rfl | rfl | rfl <;> decide
-    exact hone _ hl hi
-  rw [hp, hipl]
-  simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl <;> decide
+  have hok := replicaAddrs_ok _ ha
+  obtain ⟨-, -, h3⟩ := gryff_dist.prefix_colon hok (ip := ip) ⟨port, rfl⟩
+  have hx : fmt.decimalNat (gryff_dist.portNat (ip ++ go!":" ++ port)) = port :=
+    List.append_cancel_left h3
+  rw [← hx]
+  exact gryff_dist.listenOk_any hok
 
 /-- `poll.ErrDeadlineExceeded`'s value, from `internal/poll`'s initialization (as
 `examples/net/wire/Pkg.lean`'s `ed_of_poll`). -/
@@ -321,12 +301,10 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_apply wp_load_slice_index pal (sint.Z (W64 (sint.Z (rid32 k)))) nodes _ (ip ++ go!":" ++ port)
     (by omega) $$ [Hnodes] as -
   · iframe Hnodes; ipureintro; rw [hidx]; simpa using hn.2
-  have h14 : (ip ++ go!":" ++ port).length = 14 := by
-    simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with h | h | h <;> rw [h] <;> rfl
+  have h14 : (ip ++ go!":" ++ port).length ≤ 21 := Net.addrOk_length (replicaAddrs_ok _ ha)
   wp_apply wp_Index (ip ++ go!":" ++ port) (58#8) ip port rfl (replicaAddrs_colon ha)
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %_
-  have hl2 : ip.length + port.length < 14 := by
+  have hl2 : ip.length + port.length < 21 := by
     simp only [List.length_append, List.length_singleton] at h14; omega
   rw [ite_eq_left_of_eq_true _ _ (eq_true (by
     simp only [List.length_append, List.length_singleton]; constructor <;> try constructor

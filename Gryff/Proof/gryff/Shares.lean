@@ -42,7 +42,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section ghost
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- Gryff's invariant: stage 2's (`Proto2/InvDefs.lean`). -/
@@ -68,16 +68,23 @@ instance replicaLis_persistent (γ : GryffNames GF) (k : Nat) :
     Persistent (replicaLis γ k) := by
   unfold replicaLis; infer_instance
 
-/-- Gryff client id of client `c`'s `g`-th connection (kit.go's `c + NC * gen`). -/
-def gid (c g : Nat) : w32 := W32 (c + 6 * g)
+/-- Gryff client id of client `c`'s `g`-th connection (the driver's `c + nc * gen`, `nc` the number
+of clients). -/
+def gid (c g : Nat) : w32 := W32 (c + nClients * g)
+
+/-- Client `c`'s `g`-th id is below `2 ^ 31` (`c < nc ≤ 2 ^ 18`, `g < 5`). -/
+theorem gidNat_lt' {c g : Nat} (hc : c < nClients) (hg : g < 5) : c + nClients * g < 2 ^ 31 := by
+  have := nClients_le
+  have : nClients * g ≤ nClients * 4 := Nat.mul_le_mul_left _ (by omega)
+  omega
 
 /-- The ids and turns of client `c`'s connection generations `g`, `gen ≤ g < 5` (unused). -/
 def unusedIds (γ : GryffNames GF) (c gen : Nat) : IProp GF :=
   [∗list] g ∈ List.range' gen (5 - gen),
-    iprop(idTok γ (gid c g) ∗ turnTok (GF := GF) γ.proto (c + 6 * g) 0)
+    iprop(idTok γ (gid c g) ∗ turnTok (GF := GF) γ.proto (c + nClients * g) 0)
 
 /-- Client node `c`'s start resources: the id and turn tokens of the Gryff client ids
-`c + 6 g` (`g < 5`) its client may use and its 4 budget units (D14; kit.go's `Op` answers at most
+`c + nc g` (`g < 5`) its client may use and its 4 budget units (D14; kit.go's `Op` answers at most
 `K = 4` operations). -/
 def clientStartRes (γ : GryffNames GF) (c : Nat) : IProp GF :=
   iprop(unusedIds γ c 0 ∗ budget (GF := GF) γ.proto 4)
@@ -96,7 +103,7 @@ def replicaBootRes (γ : GryffNames GF) (k : Nat) : IProp GF :=
 end ghost
 
 section net
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [RA : RpcHttpAddr GF]
 
 /-- The rpc listeners' protocols (persistent): the master's and each replica's net/rpc listener

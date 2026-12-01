@@ -1,12 +1,14 @@
 /-
-The proofs of the gryff kit's functions (`kit.go`, notes/dsv-gryff.md; dsv-paxos's `KitProof.lean`
-pattern), from their callees' specs (remote's `Check`/`ServeClient`, the model's, `op`'s), taken
-as hypotheses.
+The proofs of gryff's driver's functions (`gryffnet.go`; until 2026-12-01 the kit's), from their
+callees' specs (`WellFormed`'s, remote's `Check`/`ServeClient`, the model's, `op`'s), taken as
+hypotheses: `Codec`, `Gen`, `gens.next`, `Orch(d)`, `newSys`, `Op`, `Client(d, c)` (on the deployment
+the proof is about, `GryffCfg`, and on a malformed one).
 -/
 module
 
 public import Proof.math.rand.IntnPos
 public import Gryff.Proof.gryff.examples.gryffnet.KitSpecs
+public import Gryff.Spec.gryff.examples.gryffnet.WellFormed
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient
 
@@ -199,42 +201,6 @@ theorem ownSlice_8 (b : GoSlice) (dq : DFrac) (xs : List w8) (lo hi : w64) (hhi 
   ihave Hall := ownSlice_combine (lo + W64 8) b dq _ _ (W64 0) b.len hw2 $$ H01 H2
   iapply (ownSlice_trivial_slice b dq _).2
   iexact Hall
-
-/-- `ClientAddrs()` returns a new slice of the client machines' addresses. -/
-theorem wp_ClientAddrs :
-    {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! gryff.examples.gryffnet.ClientAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; sl ↦* clientAddrs }} := by
-  wp_start as -
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoString) (t := go.string) clientAddrs
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexact Hsl
-
-/-- `ServerAddrs()` returns a new slice of the server machines' addresses. -/
-theorem wp_ServerAddrs :
-    {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! gryff.examples.gryffnet.ServerAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; sl ↦* serverAddrs }} := by
-  wp_start as -
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoString) (t := go.string) serverAddrs
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexact Hsl
 
 /-- `attempt()`: some duration. -/
 theorem wp_attempt :
@@ -533,20 +499,32 @@ theorem wp_gens_next (g : Loc) (c : w64) :
     wp_apply (Gen.wp_proof _ _) as %x -
     iapply HΦ; itrivial
 
-theorem Orch.wp_proof (wp_Model : Model.spec (GF := GF) (hG := hG))
+theorem Orch.wp_proof [GryffCfg] (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := GF) (hG := hG)
-      (St := w64) (I := In) (O := w64)) :
+      (St := w64) (I := In) (O := w64))
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :
     Orch.spec (GF := GF) (hG := hG) := by
-  intro γ γp hrb
+  intro γ γp v hrb
   rw [pendCtx_casS, pendLib_casS]
-  wp_start as ⟨#Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  wp_start as ⟨#Hrepr, #Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  ihave #Hrepr' := Hrepr
+  iunfold gryff_dist.deployRepr at Hrepr'
+  icases Hrepr' with ⟨-, -, #Hcs⟩
+  ihave %Hcl := ownSlice_len _ _ _ $$ Hcs
+  have hnc := nClients_le
+  have hnc1 := nClients_pos
+  have hclen : sint.Z v.Clients'.len = nClients := by
+    have := Hcl.1; rw [show GryffCfg.cfgD.clients.length = nClients from rfl] at this; word
   ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
     iPkgInit
   wp_auto
-  simp only [gryff.examples.gryffnet.NC]
-  wp_apply (wp_slice_make2 (V := w64) (W64 6)) as %nsl ⟨Hns, -⟩
-  · ipureintro; decide
+  wp_apply (wp_WellFormed v GryffCfg.cfgD) $$ [Hrepr]
+  · iframe #
+  rw [decide_eq_true GryffCfg.cfgWF]
+  wp_auto
+  wp_apply (wp_slice_make2 (V := w64) v.Clients'.len) as %nsl ⟨Hns, -⟩
+  · ipureintro; rw [hclen]; omega
   iapply fupd_wp
   imod sync.init_Mutex (∃ ns : List w64, nsl ↦* ns) ⊤ «$v0_ptr» $$ «$v0» [Hns] with #Hlk
   · inext; iexists _; iexact Hns
@@ -560,21 +538,25 @@ theorem Orch.wp_proof (wp_Model : Model.spec (GF := GF) (hG := hG))
     iframe #
   imodintro
   wp_apply wp_Model as %m #Hm
-  wp_apply wp_ClientAddrs as %addrs Haddrs
-  iapply fupd_wp
-  imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
-  imodintro
   wp_apply (Codec.wp_proof γ) as %cd #Hcd
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 4) (by decide) as %x %Hx
   wp_apply wp_attempt as %d -
-  ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
-  have hlen' : sint.Z addrs.len = 6 := by
-    have := Hal.1; simp only [clientAddrs, List.length_cons, List.length_nil] at this; word
-  wp_apply wp_Check (casR γ) casS γp m addrs clientAddrs cd _ (W64 1 + x) d pendN_gryff
+  have hops : 0 ≤ sint.Z (W64 1 + x) ∧ sint.Z (W64 1 + x) ≤ 4 := by
+    have : sint.Z (W64 4) = 4 := rfl
+    word
+  have hmul : sint.Z v.Clients'.len * sint.Z (W64 1 + x) < 2 ^ 60 := by
+    rw [hclen]
+    have h1 : ((nClients : Nat) : Int) ≤ 2 ^ 18 := by exact_mod_cast hnc
+    have h2 : ((nClients : Nat) : Int) * sint.Z (W64 1 + x) ≤ 2 ^ 18 * 4 :=
+      Int.mul_le_mul h1 hops.2 hops.1 (by decide)
+    omega
+  ihave #Hcs' : v.Clients' ↦*□ clientAddrs $$ []
+  · unfold clientAddrs; iexact Hcs
+  wp_apply wp_Check (casR γ) casS γp m v.Clients' clientAddrs cd _ (W64 1 + x) d pendN_gryff
     lintestN_gryff (casS_pendDec γ) (casR_encOut_inj γ) (fun st => casR_timeless γ st) hrb
-    (by rw [hlen']; decide) (by word) (by rw [hlen']; word) 12 (by simp only [readTries]; word)
+    (by rw [hclen]; omega) hops.1 hmul 12 (by simp only [readTries]; word)
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
@@ -593,15 +575,16 @@ theorem Orch.wp_proof (wp_Model : Model.spec (GF := GF) (hG := hG))
 
 /-- Client `c`'s token for remote's `ServeClient` (persistent): its `*Sys` under its lock, and
 what its operations read (the kit's package, Gryff's invariants, the replica ports' protocols). -/
-def clientTok (γ : GryffNames GF) (c : Nat) (sys : GoInterface) : IProp GF :=
+def clientTok [GryffCfg] (γ : GryffNames GF) (c : Nat) (sys : GoInterface) : IProp GF :=
   iprop(sysTok γ c sys ∗ isPkgInit (PROP := IProp GF) kpkg ∗ □ protoInvs γ ∗ replicaLises γ)
 
-instance clientTok_persistent (γ : GryffNames GF) (c : Nat) (sys : GoInterface) :
+instance clientTok_persistent [GryffCfg] (γ : GryffNames GF) (c : Nat) (sys : GoInterface) :
     Persistent (clientTok γ c sys) := by
   unfold clientTok replicaLises; infer_instance
 
 /-- `Op(sys, in)`: client `c`'s operation, under `Sys.mu` (remote's `opMaybe`). -/
-theorem wp_Op (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : Nat) (hc : c < 6)
+theorem wp_Op [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : Nat)
+    (hc : c < nClients)
     (a : GoString) :
     ⊢ opMaybe (hG := hG) (casR γ.proto) a (clientTok γ c)
         (functions gryff.examples.gryffnet.Op []) := by
@@ -615,7 +598,7 @@ theorem wp_Op (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : 
   subst Hsys
   ihave #Hfix' := Hfix
   iunfold sysFixed at Hfix'
-  icases Hfix' with ⟨%ads, #Hmu, -, -, -, -⟩
+  icases Hfix' with ⟨%rs, #Hmu, -, -, -, -, -⟩
   wp_func_call
   wp_call
   wp_auto
@@ -636,29 +619,30 @@ theorem wp_Op (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : 
   · ileft; iexists o; iframe HΦ; ipureintro; exact Ho
   · iright; ipureintro; exact Hu
 
-/-- `newSys(addrs, c)`: client `c`'s new `*Sys`. -/
-theorem wp_newSys (c : w64) (ads : GoSlice) :
+/-- `newSys(reps, nc, c)`: client `c`'s new `*Sys`. -/
+theorem wp_newSys (rs : GoSlice) (nc c : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (App (Val (@! gryff.examples.gryffnet.newSys)) (Val #ads)) (Val #c))
+      (App (App (App (Val (@! gryff.examples.gryffnet.newSys)) (Val #rs)) (Val #nc)) (Val #c))
     {{ (sp : Loc), RET #sp; ∃ mu cl : Loc,
-        sp ↦ Sys.mk mu c ads cl false (W64 0) ∗ mu ↦ zero_val sync.Mutex ∗
+        sp ↦ Sys.mk mu c rs nc cl false (W64 0) ∗ mu ↦ zero_val sync.Mutex ∗
         cl ↦ zero_val client }} := by
   wp_start as -
   wp_auto
   iapply HΦ
-  iexists «$v0_ptr», «$v3_ptr»
+  iexists «$v0_ptr», «$v4_ptr»
   iframe
 
 /-- Client `c`'s `*Sys`, its state under its lock, from its start resources. -/
-theorem sys_init (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (ads : GoSlice) :
-    sp ↦ Sys.mk mu (W64 c) ads cl false (W64 0) ∗ mu ↦ zero_val sync.Mutex ∗
-        cl ↦ zero_val client ∗ ads ↦*□ serverAddrs ∗ clientStartRes γ c ⊢
+theorem sys_init [GryffCfg] (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (rs : GoSlice) :
+    sp ↦ Sys.mk mu (W64 c) rs (W64 nClients) cl false (W64 0) ∗ mu ↦ zero_val sync.Mutex ∗
+        cl ↦ zero_val client ∗ rs ↦*□ GryffCfg.cfgD.replicas ∗ clientStartRes γ c ⊢
       |={⊤}=> sysFixed c sp mu cl ∗ sync.isMutex mu (sysSt γ c sp cl) := by
-  iintro ⟨Hsp, Hmu, Hcl, #Hads, Hres⟩
+  iintro ⟨Hsp, Hmu, Hcl, #Hrs, Hres⟩
   iStructNamed Hsp
   ipersist mu
   ipersist c
-  ipersist addrs
+  ipersist reps
+  ipersist nc
   ipersist cl
   iunfold clientStartRes at Hres
   icases Hres with ⟨Hids, Hbud⟩
@@ -679,42 +663,57 @@ theorem sys_init (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (ads : GoSlice)
   imodintro
   iframe Hlk
   iunfold sysFixed
-  iexists ads
+  iexists rs
   iframe #
 
-theorem Client.wp_proof (wp_op : op.spec (GF := GF) (hG := hG))
+theorem Client.wp_proof [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG))
     (wp_ServeClient : github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
-      (GF := GF) (hG := hG) (I := In) (O := w64)) :
+      (GF := GF) (hG := hG) (I := In) (O := w64))
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :
     Client.spec (GF := GF) (hG := hG) := by
-  intro γ c hc
-  wp_start as ⟨#Hinv, #Hlis, Hres, #Hra, #Hmap⟩
+  intro γ c v hc
+  wp_start as ⟨#Hrepr, #Hinv, #Hlis, Hres, #Hra, #Hmap⟩
   ihave #Hrp : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
   · iPkgInit
+  ihave #Hrepr' := Hrepr
+  iunfold gryff_dist.deployRepr at Hrepr'
+  icases Hrepr' with ⟨-, #Hrs, #Hcs⟩
+  ihave %Hcl := ownSlice_len _ _ _ $$ Hcs
+  have hnc := nClients_le
+  have hclen : sint.Z v.Clients'.len = nClients := by
+    have := Hcl.1; rw [show GryffCfg.cfgD.clients.length = nClients from rfl] at this; word
   wp_auto
-  wp_apply wp_ServerAddrs as %ads Hads
+  wp_apply (wp_WellFormed v GryffCfg.cfgD) $$ [Hrepr]
+  · iframe #
+  rw [decide_eq_true GryffCfg.cfgWF]
+  wp_auto
+  wp_if_destruct
+  · exfalso; have := hclen; have := nClients_le; word
+  have hlenW : v.Clients'.len = W64 (nClients : Int) := by have := hclen; word
+  rw [hlenW]
+  wp_apply (wp_newSys v.Replicas' (W64 (nClients : Int)) (W64 c)) as %sp ⟨%mu, %cl, Hsp, Hmu, Hcl⟩
   iapply fupd_wp
-  imod ownSlice_persist _ _ _ $$ Hads with #Hads
-  imodintro
-  wp_apply (wp_newSys (W64 c) ads) as %sp ⟨%mu, %cl, Hsp, Hmu, Hcl⟩
-  iapply fupd_wp
-  imod sys_init γ c sp mu cl ads $$ [Hsp Hmu Hcl Hres] with ⟨#Hfix, #Hlk⟩
-  · iframe Hsp Hmu Hcl Hres Hads
+  imod sys_init γ c sp mu cl v.Replicas' $$ [Hsp Hmu Hcl Hres] with ⟨#Hfix, #Hlk⟩
+  · iframe Hsp Hmu Hcl Hres Hrs
   imodintro
   ipersist sys
-  wp_apply wp_ClientAddrs as %asl Hasl
-  ihave %Hal := ownSlice_len _ _ _ $$ Hasl
-  have hal : clientAddrs.length = 6 := rfl
-  have hb : 0 ≤ sint.Z (W64 (c : Int)) ∧ sint.Z (W64 (c : Int)) < sint.Z asl.len := by
-    constructor <;> word
-  simp only [hb, _root_.and_self, ↓reduceIte]
+  have hb : 0 ≤ sint.Z (W64 (c : Int)) ∧ sint.Z (W64 (c : Int)) < sint.Z v.Clients'.len := by
+    rw [hclen]; constructor <;> word
+  have hb' : 0 ≤ sint.Z (W64 (c : Int)) ∧ sint.Z (W64 (c : Int)) < sint.Z (W64 (nClients : Int)) := by
+    rw [← hlenW]; exact hb
+  try simp only [hb, _root_.and_self, ↓reduceIte]
+  try simp only [hb', _root_.and_self, ↓reduceIte]
+  ihave #Hcs' : v.Clients' ↦*□ clientAddrs $$ []
+  · unfold clientAddrs; iexact Hcs
+  have hcl : c < clientAddrs.length := hc
   list_elem clientAddrs c as a
-  wp_apply wp_load_slice_index asl (sint.Z (W64 (c : Int))) clientAddrs _ a hb.1 $$ [Hasl] with Hasl
-  · iframe; ipureintro; rw [show (sint.Z (W64 (c : Int))).toNat = c by word]; exact Ha_lookup
+  wp_apply wp_load_slice_index v.Clients' (sint.Z (W64 (c : Int))) clientAddrs _ a hb.1 $$ [] as -
+  · iframe #; ipureintro; rw [show (sint.Z (W64 (c : Int))).toNat = c by word]; exact Ha_lookup
   have ha : a = clientAddrs.getD c [] := by
     simp [List.getD_eq_getElem?_getD, Ha_lookup]
   subst ha
-  wp_auto
+  try wp_auto
   wp_apply (Codec.wp_proof γ.proto) as %cd #Hcd
   wp_apply wp_attempt as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (casR γ.proto)) _ _ _ _ cd d
@@ -736,6 +735,53 @@ theorem Client.wp_proof (wp_op : op.spec (GF := GF) (hG := hG))
     ipureintro; rfl
 
 end proof
+
+section bad
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem' : gryff.examples.gryffnet.Assumptions]
+
+set_option goose.wp.extras true
+
+theorem Orch.wp_proof_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :
+    Orch.specBad (GF := GF) (hG := hG) := by
+  intro v D hD
+  wp_start as #Hrepr
+  wp_auto
+  wp_apply (wp_WellFormed v D) $$ [Hrepr]
+  · iframe #
+  rw [decide_eq_false hD]
+  wp_auto
+  iapply HΦ; itrivial
+
+theorem Client.wp_proof_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :
+    Client.specBad (GF := GF) (hG := hG) := by
+  intro v D c hD
+  wp_start as #Hrepr
+  ihave %Hl := gryff_dist.deployRepr_lens v D $$ Hrepr
+  wp_auto
+  wp_apply (wp_WellFormed v D) $$ [Hrepr]
+  · iframe #
+  by_cases hW : D.WF
+  · rw [decide_eq_true hW]
+    have hi : D.clients.length ≤ uint.nat c := by
+      rcases hD with h | h
+      · exact absurd hW h
+      · exact h
+    have hle : uint.Z v.Clients'.len ≤ uint.Z c := by
+      obtain ⟨-, -, h1, h2⟩ := Hl
+      simp only [gryff_dist.Deployment.nc] at h1
+      word
+    wp_auto
+    wp_if_destruct
+    · iapply HΦ; itrivial
+    · exfalso; exact Hif hle
+  · rw [decide_eq_false hW]
+    wp_auto
+    iapply HΦ; itrivial
+
+end bad
 
 end gryff.examples.gryffnet
 

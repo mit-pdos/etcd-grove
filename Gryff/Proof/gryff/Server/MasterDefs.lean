@@ -53,7 +53,7 @@ theorem dqOf_open (ks : List Nat) (h : ks.length ≠ 3) : dqOf ks = DFrac.own 1 
   unfold dqOf; rw [if_neg h]
 
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- The ownership of the slices' capacity, while a registration may still append. -/

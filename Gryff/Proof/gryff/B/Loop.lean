@@ -28,7 +28,7 @@ open github_com.goose_lang.primitive (ProphId)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions] [Perennial.gryff.GryffCfg]
 /-- An `*EPaxosRMWHandler` method value. -/
 abbrev epMB (h : Loc) (f : GoString) : Expr :=
   Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! f)
@@ -36,7 +36,7 @@ abbrev epMB (h : Loc) (f : GoString) : Expr :=
 end
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 

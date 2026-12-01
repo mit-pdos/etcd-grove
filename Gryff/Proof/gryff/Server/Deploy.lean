@@ -42,12 +42,14 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+section pureAddr
+variable [GryffCfg]
+
 /-! ## Pure facts about the replicas' addresses -/
 
 theorem addrOf_inj {k1 k2 : Nat} (h1 : k1 < 3) (h2 : k2 < 3) (h : addrOf k1 = addrOf k2) :
-    k1 = k2 := by
-  rcases k1 with _|_|_|k1 <;> rcases k2 with _|_|_|k2 <;>
-    first | rfl | omega | (exfalso; revert h; decide)
+    k1 = k2 :=
+  portAddr_inj h1 h2 h
 
 theorem map_addrOf_inj {ks1 ks2 : List Nat} (h1 : ∀ k ∈ ks1, k < 3) (h2 : ∀ k ∈ ks2, k < 3)
     (h : ks1.map addrOf = ks2.map addrOf) : ks1 = ks2 := by
@@ -83,8 +85,10 @@ theorem nodup_bound_perm {ks : List Nat} (hnd : ks.Nodup) (hb : ∀ k ∈ ks, k 
 
 /-! ## The deployment's invariant and the start resources -/
 
+end pureAddr
+
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 instance nodeIdIs_timeless (γp : ProtoNames) (k : Nat) (id : w64) :
@@ -188,7 +192,7 @@ end defs
 /-! ## The registry's ghost laws -/
 
 section reg
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.GryffCfg]
 
 theorem regAuth_halves (δ : DeployNames) (L : List GoString) :
     regAuth δ 1 L ⊣⊢ regAuth δ (1 : Qp).half L ∗ regAuth δ (1 : Qp).half L := by
@@ -259,7 +263,7 @@ end reg
 
 
 section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- The start's allocation of the registry and its invariant, from the authority of Gryff's

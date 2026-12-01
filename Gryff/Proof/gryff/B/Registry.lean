@@ -29,25 +29,25 @@ open replica2 (rid32)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 theorem addrOf_mem (k : Nat) (hk : k < 3) :
     addrOf k ∈ replicaAddrs ∧ addrOf k = portAddr k := by
+  refine ⟨?_, rfl⟩
+  unfold addrOf replicaAddrs
   rcases k with _ | _ | _ | k
-  · exact ⟨by decide, rfl⟩
-  · exact ⟨by decide, rfl⟩
-  · exact ⟨by decide, rfl⟩
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ List.mem_cons_self
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   · omega
 
 /-- Replica port `k` is a valid address its wildcard listener takes. -/
 theorem portAddr_lis_ok (k : Nat) (hk : k < 3) :
     addrOk (portAddr k) = true ∧ lisAccepts (lisAddrOf (portAddr k)) (portAddr k) := by
-  rcases k with _ | _ | _ | k
-  · exact ⟨by decide, lisAcceptsB_iff.1 (by decide)⟩
-  · exact ⟨by decide, lisAcceptsB_iff.1 (by decide)⟩
-  · exact ⟨by decide, lisAcceptsB_iff.1 (by decide)⟩
-  · omega
+  refine ⟨portAddr_ok hk, ?_⟩
+  rw [lisAddrOf_portAddr hk]
+  exact lisAccepts_own (portAddr_ok hk) (gryff_dist.wildPort_any _)
 
 /-- Replica port `k`'s protocols, from its listener's (`Shares.replicaLis`). -/
 theorem replicaLis_addr (γ : GryffNames GF) (k : Nat) (hk : k < 3) :

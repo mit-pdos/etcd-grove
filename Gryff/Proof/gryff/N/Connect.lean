@@ -32,7 +32,7 @@ open Perennial.gryff.replica2
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -113,11 +113,9 @@ set_option goose.wp.extras true
 /-- A replica port address split at its `:`. -/
 theorem replicaAddrs_split {a : GoString} (ha : a ∈ replicaAddrs) :
     ∃ ip port : GoString, a = ip ++ go!":" ++ port := by
-  simp only [replicaAddrs, portAddr, List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl
-  · exact ⟨go!"127.0.0.1", go!"7502", rfl⟩
-  · exact ⟨go!"127.0.0.1", go!"7503", rfl⟩
-  · exact ⟨go!"127.0.0.1", go!"7504", rfl⟩
+  have hs := (gryff_dist.addrOk_shape (replicaAddrs_ok _ ha)).1
+  exact ⟨gryff_dist.hostOf a, fmt.decimalNat (gryff_dist.portNat a), by
+    rw [gryff_dist.colon_eq]; simpa using hs⟩
 
 theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc)
     (wp_serve : serveClientSpec γ ρ k r gR)

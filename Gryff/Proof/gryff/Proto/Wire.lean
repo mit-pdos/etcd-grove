@@ -28,6 +28,7 @@ Both protocols are prefix-closed: a stream is a prefix of a whole one (`□` of 
 module
 
 public import Gryff.Proof.gryff.Names
+public import Gryff.Proof.gryff.Cfg
 public import Gryff.Proof.gryff.Proto.WireDefs
 public import Gryff.Proof.gryff.Proto2.Wire
 public import GooseLang.Ext.Net.Proto
@@ -45,26 +46,33 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
-
-/-- Replica node `k`'s peer-and-client port (`Shares.replicaAddrs`' `k`-th, `Rpc.Defs.addrOf`;
-spelled here, as both are above this module). -/
-def portAddr (k : Nat) : GoString :=
-  [go!"127.0.0.1:7502", go!"127.0.0.1:7503", go!"127.0.0.1:7504"].getD k go!""
-
-theorem portAddr_inj {k1 k2 : Nat} (h1 : k1 < 3) (h2 : k2 < 3) (h : portAddr k1 = portAddr k2) :
-    k1 = k2 := by
-  rcases k1 with _|_|_|k1 <;> rcases k2 with _|_|_|k2 <;>
-    first | rfl | omega | (exfalso; revert h; decide)
-
-/-- The replicas' peer-and-client ports (the lab's `Shares.replicaAddrs`, the kit's addresses). -/
-def replicaAddrs : List GoString := [portAddr 0, portAddr 1, portAddr 2]
+/-! Replica node `k`'s peer-and-client address `portAddr k` and the list `replicaAddrs`: the
+deployment's, `Cfg.lean`. -/
 
 /-- The address `waitForPeerConnections` listens at for its node's address `a`:
 `a[strings.Index(a, ":"):]`, the wildcard of `a`'s port (`":7502"` for `portAddr 0`). -/
 def lisAddrOf (a : GoString) : GoString := a.drop (a.idxOf (W8 58))
+
+/-- On a valid address, the wildcard of its port. -/
+theorem lisAddrOf_addrOk {a : GoString} (h : addrOk a = true) :
+    lisAddrOf a = go!":" ++ fmt.decimalNat (gryff_dist.portNat a) := by
+  obtain ⟨hs, hh, -, -⟩ := gryff_dist.addrOk_shape h
+  have e : lisAddrOf a = lisAddrOf (gryff_dist.hostOf a ++ (58 : w8) :: fmt.decimalNat (gryff_dist.portNat a)) := by
+    rw [← hs]
+  rw [e]
+  unfold lisAddrOf
+  have hh' : (W8 58) ∉ gryff_dist.hostOf a := hh
+  rw [List.idxOf_append, if_neg hh']
+  simp
+
+/-- Replica `k`'s wildcard listener takes its address. -/
+theorem lisAddrOf_portAddr [GryffCfg] {k : Nat} (hk : k < 3) :
+    lisAddrOf (portAddr k) = go!":" ++ fmt.decimalNat (gryff_dist.portNat (portAddr k)) :=
+  lisAddrOf_addrOk (portAddr_ok hk)
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 instance nodeIdIs_persistent' (γp : ProtoNames) (k : Nat) (id : w64) :
     Persistent (nodeIdIs (GF := GF) γp k id) := by

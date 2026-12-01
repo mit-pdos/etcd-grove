@@ -26,7 +26,7 @@ open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 variable [gryff_sem : src.gryff.Assumptions]

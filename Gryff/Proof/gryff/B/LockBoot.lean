@@ -29,7 +29,7 @@ theorem stOf_nil (k : Fin 3) : pure.stOf k [] = model.RState.init k.val := rfl
 theorem init_id (k : Fin 3) : (model.RState.init k.val).id = replica2.rid32 k := rfl
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 
 /-- `lock_boot` with the replica's prophecy cell (B-R5: the lock's prophecy `p` is the one

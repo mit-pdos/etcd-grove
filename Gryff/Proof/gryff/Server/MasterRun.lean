@@ -32,24 +32,22 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- Replica node `k`'s rpc address. -/
-abbrev rpcAddrOf (k : Nat) : GoString := replicaRpcAddr k
+abbrev rpcAddrOf [GryffCfg] (k : Nat) : GoString := replicaRpcAddr k
 
 section pure
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- `Run`'s `Sprintf("%s:%d", addrList[i], portList[i]+1000)` of replica node `k`. -/
-theorem sprintf_rpcAddr (k : Nat) (hk : k < 3) (pv : w64) (hz : sint.Z pv = 8502 + k)
-    (s : GoString)
+theorem sprintf_rpcAddr (k : Nat) (hk : k < 3) (pv : w64)
+    (hz : sint.Z pv = gryff_dist.portNat (portAddr k) + 1000) (s : GoString)
     (h : s = _root_.Perennial.fmt.render [.dir none _root_.Perennial.fmt.verb_s, .lit go!":", .dir none _root_.Perennial.fmt.verb_d] [.str (ipOf k), .int (sint.Z pv)]) :
     s = rpcAddrOf k := by
-  subst h
-  rw [hz]
-  rcases k with _|_|_|k
-  · simp (config := { decide := true }) [_root_.Perennial.fmt.render, _root_.Perennial.fmt.dirOutFn, decimalPad, padZeros, decimalNat_eq, digitByte, ipOf, rpcAddrOf, replicaRpcAddr]
-  · simp (config := { decide := true }) [_root_.Perennial.fmt.render, _root_.Perennial.fmt.dirOutFn, decimalPad, padZeros, decimalNat_eq, digitByte, ipOf, rpcAddrOf, replicaRpcAddr]
-  · simp (config := { decide := true }) [_root_.Perennial.fmt.render, _root_.Perennial.fmt.dirOutFn, decimalPad, padZeros, decimalNat_eq, digitByte, ipOf, rpcAddrOf, replicaRpcAddr]
-  · omega
+  have e : s = ipOf k ++ go!":" ++ fmt.decimal (sint.Z pv) := by
+    rw [h]; simp (config := { decide := true }) [_root_.Perennial.fmt.dirOutFn, _root_.Perennial.fmt.render,
+      _root_.Perennial.fmt.decimalPad_zero]
+  rw [e, hz, show ((gryff_dist.portNat (portAddr k) : Int) + 1000) = ((gryff_dist.portNat (portAddr k) + 1000 : Nat) : Int) by
+    simp, replicaRpcAddr_fmt hk]
 
 theorem take_set_succ {A : Type} (cs : List A) (j : Nat) (c : A) (h : j < cs.length) :
     (cs.set j c).take (j+1) = cs.take j ++ [c] := by
@@ -65,23 +63,10 @@ theorem rpcAddrOf_mem (k : Nat) (hk : k < 3) : [0, 1, 2][k]? = some k := by
   · rfl
   · omega
 
-/-- Replica node `k`'s rpc address is taken by its own rpc listener, not by the master's. -/
-theorem replicaRpcAddr_lis (k : Nat) (hk : k < 3) :
-    lisAccepts (replicaRpcLis k) (replicaRpcAddr k) ∧ ¬ lisAccepts masterRpcLis (replicaRpcAddr k) := by
-  rcases k with _|_|_|k
-  · exact ⟨lisAcceptsB_iff.1 (by decide), fun h => by
-      have := lisAcceptsB_iff.2 h; revert this; decide⟩
-  · exact ⟨lisAcceptsB_iff.1 (by decide), fun h => by
-      have := lisAcceptsB_iff.2 h; revert this; decide⟩
-  · exact ⟨lisAcceptsB_iff.1 (by decide), fun h => by
-      have := lisAcceptsB_iff.2 h; revert this; decide⟩
-  · omega
-
-
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions]
 variable [net.rpc.Assumptions]
@@ -295,7 +280,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
         _ _ _ _ (by fmt_encode) ?fits ?pa $$ [$HfmtS $Hssl] as %s ⟨-, %Hs⟩
       case pa => exact .str _ _ _ (.int _ _ _ _ (.int _) .nil)
       case fits => fmt_fits
-      rw [sprintf_rpcAddr k hk3 _ (by unfold portNum; word) s Hs]
+      rw [sprintf_rpcAddr k hk3 _ (sint_portNum_rpc hk3) s Hs]
       rw [if_pos ⟨Hj.1, by word⟩]
       ihave #Hra := BigSepL.bigSepL_lookup (Φ := fun _ k => replicaRpcOk (GF := GF) γ k)
         (rpcAddrOf_mem k hk3) $$ Hras

@@ -67,7 +67,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-! ## Pure projections of Go values -/
 
 section proj
-variable [GooseExts] [GoGlobalContext]
+variable [GooseExts] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 
 /-- A Go tag as the model's. -/
 def tagOf (t : src.gryffproto.Tag) : model.Tag := ⟨t.Ts', t.Cid', t.Rmwc'⟩
@@ -191,7 +191,7 @@ structure Repl2Names where
 /-! ## Per-object representations -/
 
 section reps
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 
@@ -378,7 +378,7 @@ end reps
 /-! ## Per-package ownership -/
 
 section owns
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 
@@ -601,7 +601,7 @@ end owns
 /-! ## The network side: obligations, channels -/
 
 section bag
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- A channel field `f` of the struct at `l` (struct type `T`) holding a bag channel named
@@ -615,7 +615,7 @@ end bag
 
 
 section net
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 
 
@@ -1050,7 +1050,7 @@ end net
 /-! ## The executor's own state (stage 1's, over `Repl2Names`) -/
 
 section exec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 
@@ -1084,7 +1084,7 @@ end exec
 Each with the callers that need it (`notes/stage2-interface-code.md`, §2). -/
 
 section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 
 

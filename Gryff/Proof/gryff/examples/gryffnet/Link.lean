@@ -1,6 +1,7 @@
 /-
-The gryff kit's links (dsv-epaxos's and craq's `Link.lean`, paxos's `Linked.lean`): every proof of
-the kit applied to its callees' results. Net's specs (`netN.NetSpecs`: `Conn.Read/Write/Close/
+gryff's links (epaxos's and craq's `Link.lean`): every proof of the driver and of Gryff's machines
+applied to its callees' results: the deployment's functions (`WellFormed` and its helpers, `atoi`),
+the entry points on the deployment the proof is about (`GryffCfg`) and on a malformed one. Net's specs (`netN.NetSpecs`: `Conn.Read/Write/Close/
 RemoteAddr`, `Listener.Accept`, `Listen`, `Dial`, `DialTimeout`) and dsv-bufio's
 (`wire.BufioSpecs`) are built here from their `wp_proof`s (bundles given by `haveI`, never an
 `instance`); the RPC layer's codec laws (`gryffCodecLaws`, `gryffRcvLaws`); Net's net/rpc
@@ -16,7 +17,17 @@ a premise (the statement's): `MathPowHyp`, `RandSeedHyp`; `RpcHttpAddr` is Net's
 -/
 module
 
-public import Gryff.Proof.gryff.examples.gryffnet.KitServer
+public import Gryff.Proof.gryff.examples.gryffnet.ServerProof
+public import Gryff.Proof.gryff.examples.gryffnet.atoi
+public import Gryff.Proof.gryff.examples.gryffnet.WellFormed
+public import Gryff.Proof.gryff.examples.gryffnet.AddrOk
+public import Gryff.Proof.gryff.examples.gryffnet.decimal
+public import Gryff.Proof.gryff.examples.gryffnet.portAlone
+public import Gryff.Proof.gryff.examples.gryffnet.host
+public import Gryff.Proof.gryff.examples.gryffnet.port
+public import Gryff.Proof.gryff.examples.gryffnet.itoa
+public import Gryff.Proof.gryff.examples.gryffnet.RPCAddr
+public import Gryff.Proof.gryff.examples.gryffnet.Deployment__Addrs
 public import Gryff.Proof.gryff.examples.gryffnet.KitProof
 public import Gryff.Proof.gryff.examples.gryffnet.KitOp
 public import Gryff.Proof.gryff.examples.gryffnet.ModelProof
@@ -73,7 +84,7 @@ set_option linter.unusedSectionVars false
 
 noncomputable section
 
-namespace Perennial.EtcdGrove.dsvgryff
+namespace Perennial.EtcdGrove.gryff
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.gryff Perennial.gryff.examples.gryffnet
@@ -126,10 +137,38 @@ end rpc
 variable [package_sem' : gryff.examples.gryffnet.Assumptions]
 variable [π : NetProtoGS] [bvi : go.BasicIntoValInj]
 
+/-! ## The deployment's functions -/
+
+theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof decimal.wp_proof
+
+theorem wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG) := AddrOk.wp_proof decimal.wp_proof
+
+theorem wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG) :=
+  RPCAddr.wp_proof host.wp_proof wp_port itoa.wp_proof
+
+theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
+  WellFormed.wp_proof Deployment.Addrs.wp_proof wp_AddrOk wp_RPCAddr (portAlone.wp_proof wp_port)
+
+/-! ## The entry points on a malformed deployment -/
+
+theorem wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG) := Orch.wp_proof_bad wp_WellFormed
+
+theorem wp_Client_bad : Client.specBad (GF := GF) (hG := hG) := Client.wp_proof_bad wp_WellFormed
+
+theorem wp_Master_bad [net.rpc.Assumptions] [net.http.Assumptions] :
+    Master.specBad (GF := GF) (hG := hG) := Master.wp_proof_bad wp_WellFormed
+
+theorem wp_Replica_bad [net.rpc.Assumptions] [net.http.Assumptions] :
+    Replica.specBad (GF := GF) (hG := hG) := Replica.wp_proof_bad wp_WellFormed
+
+/-! ## The entry points on the deployment the proof is about -/
+
+variable [GryffCfg]
+
 variable [ρ : RemoteGS] in
 /-- The orchestrator. -/
 theorem wp_Orch [NaInvG GF] : Orch.spec (GF := GF) (hG := hG) :=
-  Orch.wp_proof Model.wp_proof EtcdGrove.remote.wp_Check
+  Orch.wp_proof Model.wp_proof EtcdGrove.remote.wp_Check wp_WellFormed
 
 variable [ρ : RemoteGS] in
 /-- Every client machine, from `op`'s proof. -/
@@ -137,7 +176,7 @@ theorem wp_Client [NaInvG GF] [bufio.Assumptions] [net.Assumptions]
     [wire.BinaryVarintHyps GF] : Client.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
-  exact Client.wp_proof op.wp_proof EtcdGrove.remote.wp_ServeClient
+  exact Client.wp_proof op.wp_proof EtcdGrove.remote.wp_ServeClient wp_WellFormed
 
 section server
 variable [fa : gryff.src.fastrpc.Assumptions] [binA : wire.BinaryVarintHyps GF]
@@ -156,17 +195,24 @@ theorem wp_SHandleHTTP : net.rpc.Server.HandleHTTP.spec (GF := GF) (hG := hG) :=
 theorem wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
   net.rpc.HandleHTTP.wp_proof wp_SHandleHTTP
 
-/-- Every server machine (`DialHTTP`: Net's, see `section rpc`). -/
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) := by
+/-- The master's machine (`DialHTTP`: Net's, see `section rpc`). -/
+theorem wp_Master : Master.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
-  exact Server.wp_proof lib.io.ReadFull.wp_proofLt gryffCodecLaws gryffRcvLaws Call_wp
+  exact Master.wp_proof gryffCodecLaws gryffRcvLaws Call_wp net.rpc.DialHTTP.wp SetCodec_wp
+    net.rpc.NewServer.wp_owned net.rpc.Server.Register.wp_fresh wp_SHandleHTTP net.http.Serve.wp_rpc
+    wp_WellFormed atoi.wp_proof
+
+/-- Every replica's machine. -/
+theorem wp_Replica : Replica.spec (GF := GF) (hG := hG) := by
+  haveI := bufioSpecs (GF := GF) (hG := hG)
+  haveI := netSpecs (GF := GF) (hG := hG)
+  exact Replica.wp_proof lib.io.ReadFull.wp_proofLt gryffCodecLaws gryffRcvLaws Call_wp
     net.rpc.DialHTTP.wp SetCodec_wp (replica2.run.wp lib.io.ReadFull.wp_proofLt)
-    net.rpc.Register.wp_fresh net.rpc.NewServer.wp_owned net.rpc.Server.Register.wp_fresh
-    wp_SHandleHTTP wp_HandleHTTP net.http.Serve.wp_rpc
+    net.rpc.Register.wp_fresh wp_HandleHTTP net.http.Serve.wp_rpc wp_WellFormed atoi.wp_proof
 
 end server
 
 end linked
 
-end Perennial.EtcdGrove.dsvgryff
+end Perennial.EtcdGrove.gryff

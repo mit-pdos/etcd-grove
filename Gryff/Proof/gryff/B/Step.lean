@@ -28,7 +28,7 @@ theorem keep_pure {PROP : Type _} [BI PROP] {P : PROP} {φ : Prop} (h : P ⊢ �
   (and_intro .rfl h).trans persistent_and_sep_mp
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 theorem trace_agree (γ : ProtoNames) (k : Fin 3) (T : Fin 3 → List Ev) (t : List Ev) :
@@ -98,7 +98,7 @@ theorem trace_runs (γ : ProtoNames) (k : Fin 3) (t : List Ev) (E : CoPset) (hE 
 end
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 
 /-- `critical_step`'s proof. -/

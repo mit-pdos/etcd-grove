@@ -25,7 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section pure
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- The master's `Sprintf("%s:%d", addr, port)` of replica node `k`'s arguments, as Perennial's
@@ -34,16 +34,12 @@ theorem render_addr (k : Nat) (hk : k < 3) :
     _root_.Perennial.fmt.render [.dir none _root_.Perennial.fmt.verb_s, .lit go!":",
       .dir none _root_.Perennial.fmt.verb_d] [.str (ipOf k), .int (sint.Z (portNum k))] =
       addrOf k := by
-  have hz : sint.Z (portNum k) = 7502 + k := by unfold portNum; word
-  rw [hz]
-  rcases k with _|_|_|k
-  · simp (config := { decide := true }) [_root_.Perennial.fmt.render, _root_.Perennial.fmt.dirOutFn, decimalPad, padZeros, decimalNat_eq, digitByte, ipOf,
-      addrOf, portAddr]; try rfl
-  · simp (config := { decide := true }) [_root_.Perennial.fmt.render, _root_.Perennial.fmt.dirOutFn, decimalPad, padZeros, decimalNat_eq, digitByte, ipOf,
-      addrOf, portAddr]; try rfl
-  · simp (config := { decide := true }) [_root_.Perennial.fmt.render, _root_.Perennial.fmt.dirOutFn, decimalPad, padZeros, decimalNat_eq, digitByte, ipOf,
-      addrOf, portAddr]; try rfl
-  · omega
+  have e : _root_.Perennial.fmt.render [.dir none _root_.Perennial.fmt.verb_s, .lit go!":",
+      .dir none _root_.Perennial.fmt.verb_d] [.str (ipOf k), .int (sint.Z (portNum k))] =
+      ipOf k ++ go!":" ++ fmt.decimal (sint.Z (portNum k)) := by
+    simp (config := { decide := true }) [_root_.Perennial.fmt.dirOutFn, _root_.Perennial.fmt.render,
+      _root_.Perennial.fmt.decimalPad_zero]
+  rw [e]; exact portAddr_fmt hk
 
 theorem bval_true {P : Prop} [Decidable P] (h : (#(decide P) : val) = #true) : P :=
   of_decide_eq_true (GoGlobalContext.intoVal_inj_bool h)
@@ -87,7 +83,7 @@ theorem ownSlice_extend1 {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 
 /-- `*masterproto.RegisterArgs` `p` holds `{addr, port}` (fraction `dq`). -/
@@ -104,7 +100,7 @@ def regReplyPt (p : Loc) (id : w64) (nl : GoSlice) (rd : Bool) : IProp GF :=
 end proof
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [pA : gryff.src.masterlib.Assumptions]
 
@@ -429,7 +425,7 @@ end proof
 
 
 section rcvr
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [pA : gryff.src.masterlib.Assumptions] [kA : examples.gryffnet.Assumptions]
 variable [net.rpc.Assumptions]
@@ -506,9 +502,7 @@ theorem newArg_Register (L : CodecLaws (GF := GF)) (γ : GryffNames GF) (m : Loc
   unfold masterSvc withErr masterSvc0
   icases HS with ⟨⟨-, %k', %hk', #Hcar, HΦ⟩, -⟩
   obtain ⟨hk3', Heq'⟩ := hk'
-  have hkk : k = k' := by
-    rcases k with _|_|_|k <;> rcases k' with _|_|_|k' <;>
-      first | rfl | omega | (exfalso; revert Heq'; decide)
+  have hkk : k = k' := encRegArgs_ipOf_inj hk hk3' Heq'
   subst hkk
   unfold net.rpc.callObl
   wp_func_call

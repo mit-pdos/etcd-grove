@@ -14,6 +14,7 @@ reply with `OK ≠ 1` or another opcode drops the connection (`wp_drop`) and ans
 module
 
 public import Gryff.Proof.gryff.Client.Conn
+public import Gryff.Proof.gryff.examples.gryffnet.Kit
 public import Gryff.Proof.gryff.Client.Stream
 public import Gryff.Proof.gryff.Wire.Specs
 public import Perennial.Proof.time.Link
@@ -35,7 +36,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 attribute [local instance] opReg_persistent opDone_persistent
 
 section small
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions]
 
@@ -59,22 +60,29 @@ theorem wp_noDep :
   wp_auto
   iapply HΦ; ipureintro; rfl
 
-/-- `Start(c)`. -/
-theorem wp_Start (c : w64) :
+/-- `Start(nc)`, for a deployment of at most `2 ^ 18` clients. -/
+theorem wp_Start (nc : w64) (hnc : uint.Z nc ≤ 2 ^ 18) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet }}
-      (App (Val (@! gryff.examples.gryffnet.Start)) (Val #c))
+      (App (Val (@! gryff.examples.gryffnet.Start)) (Val #nc))
     {{ (d : w64), RET #d; True }} := by
   wp_start as -
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_auto
-  wp_apply math.rand.wp_Intn_pos (W64 6 / W64 2 * W64 300 + W64 1) (by decide) as %w0 -
+  have hq : uint.Z (nc / W64 2) ≤ 2 ^ 17 := by word
+  have hpos : 0 < sint.Z (nc / W64 2 * W64 300 + W64 1) := by
+    generalize nc / W64 2 = q at hq ⊢
+    have hn : uint.nat q ≤ 2 ^ 17 := by word
+    rw [show q = W64 ((uint.nat q : Nat) : Int) by word]
+    generalize uint.nat q = n at hn ⊢
+    word
+  wp_apply math.rand.wp_Intn_pos (nc / W64 2 * W64 300 + W64 1) hpos as %w0 -
   iapply HΦ; itrivial
 
 end small
 
 section connOk
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 theorem connOk_conn (γ : GryffNames GF) (c : Nat) (v : examples.gryffnet.client) :
@@ -160,7 +168,7 @@ theorem slotUpd_opAU (γp : ProtoNames) (i : examples.gryffnet.In) (Φ : w64 →
 end connOk
 
 section budget
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 theorem budget_split1 (γp : ProtoNames) (a n : Nat) (h : a = 1 + n) :
@@ -170,7 +178,7 @@ theorem budget_split1 (γp : ProtoNames) (a n : Nat) (h : a = 1 + n) :
 end budget
 
 section op
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF] [wire.BinaryVarintHyps GF]
 variable [net.Assumptions] [nS : NetSpecs GF]
@@ -233,7 +241,7 @@ local macro "ok_post" R2:term:max hR2:term:max : tactic => `(tactic| (
 
 /-- `op(sys, x)`: see the file header (`KitSpecs.lean`'s `op.spec`). -/
 theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryffnet.In)
-    (Φo : w64 → IProp GF) (hc : c < 6) :
+    (Φo : w64 → IProp GF) (hc : c < nClients) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ □ protoInvs γ ∗
         examples.gryffnet.replicaLises γ ∗ sysFixed c sp mu cl ∗ sysSt γ c sp cl ∗
         slotUpd (Gg := hG.goose_globalGS) (examples.gryffnet.casR γ.proto) i Φo }}
@@ -244,7 +252,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
   wp_start as ⟨#Hinv, #Hlis, #Hfix, Hst, HU⟩
   ihave #Hfix' := Hfix
   iunfold sysFixed at Hfix'
-  icases Hfix' with ⟨%ads, #Hmu, #Hcf, #Haddrs, #Hads, #Hcl⟩
+  icases Hfix' with ⟨%rs, #Hmu, #Hcf, #Hreps, #Hrs, #Hnc, #Hcl⟩
   iunfold sysSt at Hst
   icases Hst with ⟨%started, %ops, %v, Hstarted, Hops, %Hops4, Hp, Hcs, Hbud⟩
   wp_auto
@@ -270,7 +278,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
     at (if: _ then _ else _) with [Hstarted sys] as ⟨Hstarted, sys⟩
   · cases started
     · wp_auto
-      wp_apply wp_Start as %d -
+      wp_apply (wp_Start (W64 nClients) (by have := nClients_le; word)) as %d -
       wp_apply time.wp_Sleep
       wp_join_done
     · wp_auto

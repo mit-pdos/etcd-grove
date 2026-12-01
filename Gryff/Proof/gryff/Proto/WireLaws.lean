@@ -56,7 +56,7 @@ def replyBytesOk [GooseExts] (hs req : w32) (o : RegOutput w64) (m : List w8) : 
     r.OK' = W8 1 ∧ o = .done)
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- `clientConnAt` is persistent (H-U3-3). -/

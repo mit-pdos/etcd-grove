@@ -28,7 +28,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions] [sA : gryff.src.serverlib.Assumptions]
 variable [kA : examples.gryffnet.Assumptions]
@@ -44,19 +44,6 @@ variable (wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG))
 variable (wp_Serve : net.http.Serve.spec_rpc (GF := GF) (hG := hG))
 
 omit mA sA kA nS in
-theorem masterRpcAddr_lis : lisAccepts masterRpcLis masterRpcAddr ∧ addrOk masterRpcAddr = true :=
-  ⟨lisAcceptsB_iff.1 (by decide), by decide⟩
-
-omit mA sA kA nS in
-theorem replicaRpcAddr_ok (k : Nat) (hk : k < 3) : addrOk (replicaRpcAddr k) = true := by
-  rcases k with _|_|_|k
-  · decide
-  · decide
-  · decide
-  · omega
-
-omit mA sA kA nS in
-/-- The rpc addresses a node dials, from its share's listeners' protocols. -/
 theorem rpcAddrs_of_share (γ : GryffNames GF) :
     rpcLises γ ⊢ net.rpc.rpcAddrP (Gg := hG.goose_globalGS) γ.rpc masterRpcAddr
         (net.rpc.connectReq net.rpc.defaultRPCPath) net.rpc.connectAns ∗
@@ -102,7 +89,7 @@ theorem NewMaster.wp_req (γ : GryffNames GF) :
         net.http.httpSrvEnv ∗ globalAddr net.rpc.connected ↦□ net.rpc.connectedStatus ∗ dialEnv (GF := GF) ∗ ⌜threadBound GF ≤ 2 ^ 31⌝ ∗
         isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ isPkgInit (PROP := IProp GF) pkg_id.net.http }}
-      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 3))) (Val #(W64 7501)))
+      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 3))) (Val #masterPort))
     {{ (m : Loc), RET #m; masterOk γ m }} := by
   iintro %Φ ⟨#Hpkg, #Hinv, #Hsh, Hstart, #Hcs, #Hse, Hmux, #Hhe, #Hcon, #Hde, %Hth, #Hkit, #Hrpc,
     #Hhttp⟩ HΦ
@@ -158,7 +145,7 @@ theorem RegisterWithMaster.wp_req (γ : GryffNames GF) (k : Nat) (ws : List w64)
 
 include wp_HandleHTTP wp_Serve in
 theorem Serve.wp_req (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (hk : k < 3)
-    (hport : sint.Z port = 8502 + k) :
+    (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗ netShare γ ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
         net.http.muxOwn (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) [] ∗

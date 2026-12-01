@@ -57,7 +57,7 @@ noncomputable def wordsOf [GooseExts] [GoGlobalContext] : List val → List w64
       (fun h => h.choose :: wordsOf vs) (fun _ => [])
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 theorem wordsOf_cons (x : w64) (vs : List val) :

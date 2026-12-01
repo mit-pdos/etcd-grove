@@ -31,7 +31,7 @@ open Perennial.gryff.replica2 (Repl2Names tagOf vtOf depsOf cmdOf rid32 handlerI
 
 
 section reps
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [Perennial.gryff.GryffCfg]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 

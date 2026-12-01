@@ -27,14 +27,14 @@ open github_com.goose_lang.primitive (ProphId)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions] [Perennial.gryff.GryffCfg]
 /-- A `*gryff.Replica` method value (`Replica2/Specs.lean`'s `repM`). -/
 abbrev repMB (r : Loc) (f : GoString) : Expr :=
   Val (r @!! go.GoType.PointerType src.gryff.Replica.ty @!! f)
 end
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 
@@ -1214,7 +1214,7 @@ theorem resolvePreAcceptReply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
 end
 
 section bridge
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 

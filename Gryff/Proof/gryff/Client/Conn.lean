@@ -14,7 +14,8 @@ master 915f964; notes/dsv-gryff.md), restated for the kit's client on remote and
 -/
 module
 
-public import Gryff.Proof.gryff.examples.gryffnet.KitSpecs
+public import Gryff.Proof.gryff.Client.Defs
+public import Gryff.Proof.gryff.examples.gryffnet.Init
 public import Gryff.Proof.gryff.N.NetSpecs
 public import Gryff.Proof.gryff.N.ClientConn
 public import Perennial.Proof.encoding.binary.Results
@@ -34,16 +35,14 @@ open Perennial.gryff.netN
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
-theorem portAddr_ok (k : Nat) (hk : k < 3) :
+theorem portAddr_lis (k : Nat) (hk : k < 3) :
     addrOk (portAddr k) = true ∧ lisAccepts (lisAddrOf (portAddr k)) (portAddr k) := by
-  rcases k with _ | _ | _ | k
-  · exact ⟨by decide, lisAcceptsB_iff.1 (by decide)⟩
-  · exact ⟨by decide, lisAcceptsB_iff.1 (by decide)⟩
-  · exact ⟨by decide, lisAcceptsB_iff.1 (by decide)⟩
-  · omega
+  refine ⟨portAddr_ok hk, ?_⟩
+  rw [lisAddrOf_portAddr hk]
+  exact lisAccepts_own (portAddr_ok hk) (gryff_dist.wildPort_any _)
 
 /-- Client `c`'s replica's port has Gryff's wire protocols. -/
 theorem replica_addrProto (γ : GryffNames GF) (c : Nat) :
@@ -61,13 +60,13 @@ theorem replica_addrProto (γ : GryffNames GF) (c : Nat) :
       · simp
       · omega) $$ H
   unfold replicaLis replicaOf
-  obtain ⟨hok, hacc⟩ := portAddr_ok (c % 3) hk
+  obtain ⟨hok, hacc⟩ := portAddr_lis (c % 3) hk
   iapply lisProto_addr _ _ _ _ hok hacc $$ Hk
 
 /-- The next unused id of client `c` (generation `gen < 5`), with its turn token. -/
 theorem unusedIds_split (γ : GryffNames GF) (c gen : Nat) (h : gen < 5) :
     unusedIds γ c gen ⊣⊢
-      (idTok γ (gid c gen) ∗ turnTok (GF := GF) γ.proto (c + 6 * gen) 0) ∗
+      (idTok γ (gid c gen) ∗ turnTok (GF := GF) γ.proto (c + nClients * gen) 0) ∗
         unusedIds γ c (gen + 1) := by
   unfold unusedIds
   have e : List.range' gen (5 - gen) = gen :: List.range' (gen + 1) (5 - (gen + 1)) := by
@@ -121,15 +120,24 @@ theorem eof_of_io [_root_.Perennial.io.Assumptions] :
   iexists _
   iexact Hx
 
-theorem gid_lt_peerMark (c g : Nat) (hc : c < 6) (hg : g < 5) : gid c g < peerMark := by
-  unfold gid peerMark
-  have : c + 6 * g < 30 := by omega
+theorem w64_mul_nat (a b : Nat) : W64 (a : Int) * W64 (b : Int) = W64 ((a * b : Nat) : Int) := by
+  rw [W64, W64, W64, ← BitVec.ofInt_mul]; push_cast; rfl
+
+/-- `gid c g`'s value, below `2 ^ 31`. -/
+theorem gid_eq (c g : Nat) : gid c g = W32 ((c + nClients * g : Nat) : Int) := by
+  unfold gid; push_cast; rfl
+
+theorem gid_lt_peerMark (c g : Nat) (hc : c < nClients) (hg : g < 5) : gid c g < peerMark := by
+  have := gidNat_lt' hc hg
+  rw [gid_eq]
+  unfold peerMark
+  generalize c + nClients * g = n at *
   word
 
 end laws
 
 section conn
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 variable [net.Assumptions] [nS : NetSpecs GF]
@@ -138,7 +146,7 @@ set_option goose.wp.extras true
 
 /-- `sys.connect()`: see the file header. -/
 theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client)
-    (hc : c < 6) (hgen : uint.nat v.gen' < 4) (hconn : v.conn' = interface.nil)
+    (hc : c < nClients) (hgen : uint.nat v.gen' < 4) (hconn : v.conn' = interface.nil)
     (hseq : 0 ≤ sint.Z v.seq') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ sysFixed c sp mu cl ∗
         □ protoInvs γ ∗ examples.gryffnet.replicaLises γ ∗ cl ↦ v ∗
@@ -152,8 +160,8 @@ theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples
         else cl ↦ v ∗ unusedIds γ c (uint.nat v.gen') }} := by
   wp_start as ⟨#Hfix, #Hinv, #Hlis, Hp, Hids⟩
   iunfold sysFixed at Hfix
-  icases Hfix with ⟨%ads, #Hmu, #Hcf, #Haddrs, #Hads, #Hcl⟩
-  ihave %Hadsl := ownSlice_len _ _ _ $$ Hads
+  icases Hfix with ⟨%rs, #Hmu, #Hcf, #Hreps, #Hrs, #Hnc, #Hcl⟩
+  ihave %Hrsl := ownSlice_len _ _ _ $$ Hrs
   ihave #Hnet : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
   · iPkgInit
   ihave #Hbufio : isPkgInit (PROP := IProp GF) pkg_id.bufio $$ []
@@ -171,23 +179,26 @@ theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples
   icases Hni with ⟨-, -, %pt, #Het⟩
   ihave #Hap := replica_addrProto γ c $$ Hlis
   wp_auto
-  have hads4 : sint.Z ads.len = 4 := by
-    obtain ⟨h1, h2⟩ := Hadsl
-    have h3 : sint.nat ads.len = 4 := by simpa [serverAddrs] using h1.symm
-    have h4 : (sint.Z ads.len).toNat = 4 := h3
+  have hrs3 : sint.Z rs.len = 3 := by
+    obtain ⟨h1, h2⟩ := Hrsl
+    have h3 : sint.nat rs.len = 3 := by rw [← h1]; exact cfg_nr
+    have h4 : (sint.Z rs.len).toNat = 3 := h3
     have h5 := Int.toNat_of_nonneg h2
     rw [h4] at h5
     exact h5.symm
-  have hidx : sint.Z (W64 1 + W64 (c : Int) % W64 3) = ((1 + c % 3 : Nat) : Int) := by word
-  rw [if_pos ⟨by omega, by omega⟩]
-  wp_apply wp_load_slice_index ads _ serverAddrs _ (replicaOf c) (by omega) $$ [Hads] as -
-  · iframe Hads; ipureintro
+  have hlen : rs.len = W64 3 := by have := hrs3; word
+  rw [hlen, if_neg (by decide)]
+  wp_auto
+  have hncl := nClients_le
+  have hidx : sint.Z (W64 (c : Int) % W64 3) = ((c % 3 : Nat) : Int) := by word
+  have hb : 0 ≤ sint.Z (W64 (c : Int) % W64 3) ∧ sint.Z (W64 (c : Int) % W64 3) < sint.Z rs.len := by
+    rw [hidx, hrs3]; omega
+  rw [if_pos hb]
+  wp_apply wp_load_slice_index rs _ GryffCfg.cfgD.replicas _ (replicaOf c) (by omega) $$ [Hrs] as -
+  · iframe Hrs; ipureintro
     rw [hidx, Int.toNat_natCast]
-    have hk : c % 3 < 3 := Nat.mod_lt _ (by decide)
-    unfold serverAddrs replicaOf
-    rcases h : c % 3 with _ | _ | _ | n <;> first | rfl | omega
-  have haok : addrOk (replicaOf c) = true :=
-    (portAddr_ok (c % 3) (Nat.mod_lt _ (by decide))).1
+    exact portAddr_get (Nat.mod_lt _ (by decide))
+  have haok : addrOk (replicaOf c) = true := portAddr_ok (Nat.mod_lt _ (by decide))
   wp_apply (nS.dialTimeout go!"tcp" Perennial.net.tcpNet_tcp (replicaOf c) _ _ ed iprop(True)
       (fun cn => iprop(connEnd cn false (gryffWireP γ (replicaOf c)) (gryffWireQ γ (replicaOf c))
         [] [] ∗ connFresh cn false))) $$ [] as %cv %derr Hres
@@ -229,10 +240,19 @@ theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples
     (Perennial.net.connIface_ne_bufioReader tc) $$ [$Hbufio $Hrok $Hrecv] as %br Hrd
   -- the id, bound to the connection
   have hgen5 : uint.nat v.gen' < 5 := by omega
-  have hid : W32 (uint.Z (W64 (c : Int) + W64 6 * v.gen')) = gid c (uint.nat v.gen') := by
-    unfold gid; word
-  have hidZ : sint.Z (gid c (uint.nat v.gen')) = ((c + 6 * uint.nat v.gen' : Nat) : Int) := by
-    unfold gid; word
+  have hlt := gidNat_lt' hc hgen5
+  have hncl := nClients_le
+  have hid : W32 (uint.Z (W64 (c : Int) + W64 (nClients : Int) * v.gen')) = gid c (uint.nat v.gen') := by
+    rw [gid_eq]
+    have hgW : v.gen' = W64 ((uint.nat v.gen' : Nat) : Int) := by word
+    generalize uint.nat v.gen' = G at hgW hlt ⊢
+    rw [hgW, w64_mul_nat]
+    generalize nClients * G = P at hlt ⊢
+    word
+  have hidZ : sint.Z (gid c (uint.nat v.gen')) = ((c + nClients * uint.nat v.gen' : Nat) : Int) := by
+    rw [gid_eq]
+    generalize c + nClients * uint.nat v.gen' = n at hlt ⊢
+    word
   have hhs := gid_lt_peerMark c (uint.nat v.gen') hc hgen5
   ihave ⟨⟨Hidt, Hturn⟩, Hids⟩ := (unusedIds_split γ c (uint.nat v.gen') hgen5).1 $$ Hids
   iapply fupd_wp
@@ -275,17 +295,19 @@ theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples
   ihave Hwr := wire.writerRoom_mono _ _ _ _ _ _ _ 1 (by simp [u32Le_length]) $$ Hwr
   iexists tc, cid, replicaOf c, la, ra, eof, ed, [], [], [],
     ([] ++ (u32Le (gid c (uint.nat v.gen')) ++ [])), 0
-  rw [show sint.Z (gid c (uint.nat v.gen')) = (c : Int) + 6 * ((uint.nat v.gen' : Nat) : Int) by
+  rw [show sint.Z (gid c (uint.nat v.gen')) = (c : Int) + nClients * ((uint.nat v.gen' : Nat) : Int) by
     rw [hidZ]; push_cast; rfl]
   iframe Hrd Hwok Hwr Hcca Hturn Hown Heof Hed
   isplitr
   · ipureintro
     have hg1 : uint.nat (v.gen' + 1#64) = uint.nat v.gen' + 1 := by word
-    refine ⟨rfl, rfl, ?_, ?_, by simp, ?_, ⟨[], rfl, by simp⟩⟩
+    refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ⟨[], rfl, by simp⟩⟩
     · show 1 ≤ uint.nat (v.gen' + 1#64)
       omega
     · show gid c (uint.nat v.gen') = gid c (uint.nat (v.gen' + 1#64) - 1)
       rw [hg1, Nat.add_sub_cancel]
+    · show [] ++ ([] ++ (u32Le (gid c (uint.nat v.gen')) ++ [])) = u32Le (gid c (uint.nat v.gen')) ++ []
+      simp only [List.nil_append, List.append_nil]
     · show (0 : Int) ≤ sint.Z v.seq' + 1
       omega
   iapply clientReqsOk_nil
@@ -314,7 +336,7 @@ theorem wp_drop (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client) (tc : 
     {{ RET #(); cl ↦ { v with conn' := interface.nil } }} := by
   wp_start as ⟨#Hfix, Hp, #Hcat, #Hcis⟩
   iunfold sysFixed at Hfix
-  icases Hfix with ⟨%ads, #Hmu, #Hcf, #Haddrs, #Hads, #Hcl⟩
+  icases Hfix with ⟨%rs, #Hmu, #Hcf, #Hreps, #Hrs, #Hnc, #Hcl⟩
   wp_auto
   rw [hconn]
   wp_auto

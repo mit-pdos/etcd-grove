@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [sA : gryff.src.serverlib.Assumptions]
 variable [net.rpc.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF]
@@ -53,20 +53,16 @@ theorem rpcServices_replica (γ : GryffNames GF) (hw : worldOk γ) (k : Nat) (hk
   · rw [if_pos h2] at h; exact ⟨h2.2, (Option.some.inj h).symm⟩
   · rw [if_neg h2] at h; cases h
 
-theorem colon_rpcPort (k : Nat) (hk : k < 3) (port : w64) (hport : sint.Z port = 8502 + k) :
+theorem colon_rpcPort (k : Nat) (hk : k < 3) (port : w64)
+    (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) :
     W8 58 :: decimalPad 0 (sint.Z port) = replicaRpcLis k := by
-  rw [hport]
-  rcases k with _|_|_|k
-  · simp [decimalPad, padZeros, decimalNat_eq, digitByte, replicaRpcLis]
-  · simp [decimalPad, padZeros, decimalNat_eq, digitByte, replicaRpcLis]
-  · simp [decimalPad, padZeros, decimalNat_eq, digitByte, replicaRpcLis]
-  · omega
+  rw [_root_.Perennial.fmt.decimalPad_zero, ← replicaRpcLis_fmt port hport]; rfl
 
 set_option goose.wp.extras true
 
 include wp_HandleHTTP wp_Serve in
 theorem wp_Serve' (γ : GryffNames GF) (k : Nat) (hk : k < 3) (port : w64)
-    (hport : sint.Z port = 8502 + k) (γs : GName) :
+    (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) (γs : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
         net.http.muxOwn (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) [] ∗

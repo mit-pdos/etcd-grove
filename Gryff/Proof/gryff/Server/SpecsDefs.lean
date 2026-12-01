@@ -36,7 +36,7 @@ open gryff.boot (gryffGlobals bootProph)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section preds
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 @[irreducible] def registeredAs (_γ : GryffNames GF) (_k : Nat) (_id : w64)
@@ -92,7 +92,7 @@ theorem registeredAs_agree (γ : GryffNames GF) (k1 k2 : Nat) (id1 id2 : w64)
 end preds
 
 section specdefs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [net.rpc.Assumptions] [RA : RpcHttpAddr GF] [net.http.Assumptions]
 

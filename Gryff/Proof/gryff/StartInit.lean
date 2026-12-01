@@ -123,16 +123,19 @@ theorem opsJoin_init : opsJoin ∅ ∅ ∅ := by
 def preds0 : GMap Nat (Option (List w64)) :=
   GMap.insert 0 none (GMap.insert 1 none (GMap.insert 2 none ∅))
 
+/-- The keys below `n`, each with `()` (defined by its lookup: never by evaluation). -/
+def rangeMap (n : Nat) : GMap Nat Unit :=
+  ⟨fun u => if u < n then some () else none,
+   ⟨List.range n, fun k h => by
+     rw [List.mem_range]
+     by_cases hk : k < n
+     · exact hk
+     · rw [if_neg hk] at h; cases h⟩⟩
+
 /-- The budget units at the start (keys `0 .. 2^20 - 1`, `γ.s2.budget`): `2 ^ 20 = 4 * 2 ^ 18`, `K` = 4
 to each of at most `2 ^ 18` client machines (Go's `MaxClients`); the units of absent clients are
 never handed out. Defined by its lookup (a fold of `2 ^ 20` inserts is never to be evaluated). -/
-def budget0 : GMap Nat Unit :=
-  ⟨fun u => if u < 1048576 then some () else none,
-   ⟨List.range 1048576, fun k h => by
-     rw [List.mem_range]
-     by_cases hk : k < 1048576
-     · exact hk
-     · rw [if_neg hk] at h; cases h⟩⟩
+def budget0 : GMap Nat Unit := rangeMap 1048576
 
 theorem budget0_lookup (u : Nat) : budget0.lookup u = if u < 1048576 then some () else none := rfl
 

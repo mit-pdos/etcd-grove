@@ -29,7 +29,7 @@ theorem cmp_char (a b : model.Tag) :
     simp [h1, h2, h3, h4, h5, h6]
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gp_sem : src.gryffproto.Assumptions]
 

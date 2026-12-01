@@ -33,7 +33,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section pure
-variable [GooseExts] [GoGlobalContext]
+variable [GooseExts] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 
 /-- `Sprintf(":%d", port)`. -/
 theorem sprintf_colon_port (pv : w64) (s : GoString)
@@ -43,43 +43,13 @@ theorem sprintf_colon_port (pv : w64) (s : GoString)
   simp only [_root_.Perennial.fmt.render, EtcdGrove.fmt.dirOutFn_int_d, Option.getD_none, List.append_nil]
   rfl
 
-theorem colon_7501 : W8 58 :: decimalPad 0 (sint.Z (W64 7501)) = masterRpcLis := by
-  have : sint.Z (W64 7501) = 7501 := by word
-  rw [this]
-  simp [decimalPad, padZeros, decimalNat_eq, digitByte, masterRpcLis]
-
-/-- No address is taken by both the master's rpc listener and a replica's. -/
-theorem master_not_replica_lis (k : Nat) (hk : k < 3) (a : GoString)
-    (h1 : lisAccepts masterRpcLis a) : ¬ lisAccepts (replicaRpcLis k) a := by
-  have hwm : wildPort masterRpcLis = some go!"7501" := by decide
-  have hpm : ∀ p, portOf masterRpcLis = some p → p = go!"7501" := by
-    intro p hp; have : portOf masterRpcLis = some go!"7501" := by decide
-    rw [this] at hp; exact (Option.some.inj hp).symm
-  obtain ⟨p', hwr, hne, hpr, hlne⟩ : ∃ p', wildPort (replicaRpcLis k) = some p' ∧ p' ≠ go!"7501" ∧
-      (∀ p, portOf (replicaRpcLis k) = some p → p = p') ∧ replicaRpcLis k ≠ masterRpcLis := by
-    rcases k with _|_|_|k
-    · refine ⟨go!"8502", by decide, by decide, fun p hp => ?_, by decide⟩
-      have : portOf (replicaRpcLis 0) = some go!"8502" := by decide
-      rw [this] at hp; exact (Option.some.inj hp).symm
-    · refine ⟨go!"8503", by decide, by decide, fun p hp => ?_, by decide⟩
-      have : portOf (replicaRpcLis 1) = some go!"8503" := by decide
-      rw [this] at hp; exact (Option.some.inj hp).symm
-    · refine ⟨go!"8504", by decide, by decide, fun p hp => ?_, by decide⟩
-      have : portOf (replicaRpcLis 2) = some go!"8504" := by decide
-      rw [this] at hp; exact (Option.some.inj hp).symm
-    · omega
-  intro h2
-  unfold lisAccepts at h1 h2
-  rcases h1 with rfl | ⟨p, hp, ha⟩ <;> rcases h2 with h2 | ⟨q, hq, hb⟩
-  · exact hlne h2
-  · rw [hwr] at hq; cases hq; exact hne (hpm _ hb)
-  · subst h2; rw [hwm] at hp; cases hp; exact hne (hpr _ ha).symm
-  · rw [hwm] at hp; cases hp; rw [hwr] at hq; cases hq; rw [ha] at hb; cases hb; exact hne rfl
+theorem colon_7501 : W8 58 :: decimalPad 0 (sint.Z masterPort) = masterRpcLis := by
+  rw [_root_.Perennial.fmt.decimalPad_zero, ← masterRpcLis_fmt]; rfl
 
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions] [kA : examples.gryffnet.Assumptions]
 variable [net.rpc.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF]
@@ -146,7 +116,7 @@ theorem wp_NewMaster' (γ : GryffNames GF) :
         gryffInv2 γ.proto ∗ ⌜worldOk γ ∧ threadBound GF ≤ 2 ^ 31⌝ ∗
         isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ isPkgInit (PROP := IProp GF) pkg_id.net.http }}
-      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 3))) (Val #(W64 7501)))
+      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 3))) (Val #masterPort))
     {{ (m : Loc), RET #m; masterOkDef γ m }} := by
   wp_start as ⟨#Hcs, #Hse, Hmux, #Hhe, #Hcon, #Hrl, #Hde, #Hras, Hreg, #Hdep, #Hg, %Hw, #Hkit,
     #Hrpc, #Hhttp⟩

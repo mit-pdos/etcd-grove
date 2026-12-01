@@ -31,7 +31,7 @@ open wire.gryffproto
 /-! ## Whole replies -/
 
 section pure
-variable [GooseExts]
+variable [GooseExts] [Perennial.gryff.GryffCfg]
 
 /-- The length of a reply by its opcode. -/
 def replyLen (code : w8) : Nat :=
@@ -117,7 +117,7 @@ end pure
 /-! ## The requests -/
 
 section req
-variable [GooseExts] [GoGlobalContext]
+variable [GooseExts] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 
 /-- The value of `noDep()`: key `-1`, no value. -/
 def noDepV : gryff.src.gryffproto.Dep :=
@@ -142,7 +142,7 @@ end req
 /-! ## Replies -/
 
 section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [net.Assumptions]
 

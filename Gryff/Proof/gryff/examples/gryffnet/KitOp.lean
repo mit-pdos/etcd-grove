@@ -1,11 +1,12 @@
 /-
-**The kit client's `op`** (`KitSpecs.lean`'s `op.spec`): `Client/Op.lean`'s `wp_op` (notes/dsv-gryff.md).
+**The driver's client's `op`** (`KitSpecs.lean`'s `op.spec`): `Client/Op.lean`'s `wp_op` (notes/dsv-gryff.md).
 Its `AllG` is the heap's (`GooseGlobalGS.gooseAllG`, the one `Client/Defs.lean`'s `sysSt` and
 Gryff's ghost state use): this module has no `[AllG GF]` section variable.
 -/
 module
 
 public import Gryff.Proof.gryff.Client.Op
+public import Gryff.Proof.gryff.examples.gryffnet.KitSpecs
 
 @[expose] public section
 
@@ -26,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] 
 variable [gA : gryff.examples.gryffnet.Assumptions] [wire.BufioSpecs GF] [wire.BinaryVarintHyps GF]
 variable [net.Assumptions] [nS : netN.NetSpecs GF] [ρ : RemoteGS]
 
-theorem op.wp_proof : op.spec (GF := GF) (hG := hG) := by
+theorem op.wp_proof [Perennial.gryff.GryffCfg] : op.spec (GF := GF) (hG := hG) := by
   intro γ c sp mu cl i Φ hc
   exact wp_op γ c sp mu cl i Φ hc
 

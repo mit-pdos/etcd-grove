@@ -177,7 +177,7 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (`Proof/runtime/PkgInitFirst.lean`); no copies. Its result `vr_robust` is hraft's form (every
   deployment a Go value, checked by the programs); its initializers by `etc/gen-init.py` (its entry
   of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
-- `Gryff/` is another: gryff (`notes/gryff-plain-plan.md`, in progress), a register with compare-and-swap
+- `Gryff/` is another: gryff (`notes/gryff-plain-plan.md`), a register with compare-and-swap
   replicated by Gryff (dsverify-lab's fork, three replicas registered with Gryff's master over net/rpc)
   with our driver `examples/dsverify/gryff/examples/gryffnet` (project `gryff`), over `Net/`'s `net`,
   net/rpc, net/http and remote and the main tree's lintest and porcupine; no copies. Its result

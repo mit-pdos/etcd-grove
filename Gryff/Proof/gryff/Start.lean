@@ -25,7 +25,6 @@ public import Gryff.Proof.gryff.Shares
 public import Gryff.Proof.gryff.StartInit
 public import Gryff.Proof.gryff.Proto2P.Init
 public import Gryff.Proof.gryff.Proto2P.Ghost
-public import Gryff.Proof.gryff.examples.gryffnet.KitSpecs
 public import GooseLang.Ext.Net.Decide
 
 @[expose] public section
@@ -41,6 +40,9 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto dsverify_lab.ha
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## The listeners -/
+
+section lis
+variable [GryffCfg]
 
 /-- The kit's wildcard listeners: the master's net/rpc listener, the replicas' ports, the
 replicas' net/rpc listeners. -/
@@ -63,33 +65,72 @@ theorem lisAccepts_disj (l1 l2 : GoString)
     · rw [hp, ← he, hw]
   exact hne ((port l1 h1 ha).symm.trans (port l2 h2 hb))
 
-theorem gryffLas_wild : ∀ l ∈ gryffLas, (wildPort l).isSome = true ∧ wildPort l = portOf l := by
-  decide
+/-- The addresses whose port the listeners `gryffLas` listen at, in their order. -/
+def gryffWild : List GoString :=
+  [masterRpcAddr, portAddr 0, portAddr 1, portAddr 2, replicaRpcAddr 0, replicaRpcAddr 1,
+   replicaRpcAddr 2]
 
-theorem gryffLas_ports : (gryffLas.map portOf).Nodup := by
-  decide
+theorem gryffLas_eq :
+    gryffLas = gryffWild.map (fun w => go!":" ++ fmt.decimalNat (gryff_dist.portNat w)) := by
+  unfold gryffLas gryffWild
+  simp only [List.map_cons, List.map_nil]
+  rw [lisAddrOf_portAddr (by decide), lisAddrOf_portAddr (by decide), lisAddrOf_portAddr (by decide),
+    replicaRpcLis_eq (by decide), replicaRpcLis_eq (by decide), replicaRpcLis_eq (by decide)]
+  rfl
+
+theorem gryffWild_wild : ∀ w ∈ gryffWild, w ∈ GryffCfg.cfgD.wildAddrs := by
+  intro w hw
+  unfold gryffWild at hw
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact master_wild
+  all_goals first | exact portAddr_wild (by decide) | exact replicaRpcAddr_wild (by decide)
+
+theorem gryffWild_ok : ∀ w ∈ gryffWild, addrOk w = true :=
+  fun w hw => GryffCfg.cfgWF.ok _ (GryffCfg.cfgD.wildAddrs_sub _ (gryffWild_wild w hw))
+
+theorem gryffWild_nodup : gryffWild.Nodup := by
+  unfold gryffWild
+  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
+    and_true]
+  and_intros
+  all_goals first
+    | (intro h; cases h)
+    | exact master_ne_portAddr (by decide)
+    | exact (replicaRpcAddr_ne_master (by decide)).symm
+    | exact portAddr_ne_rpc (by decide) (by decide)
+    | exact fun h => by have := portAddr_inj (by decide) (by decide) h; omega
+    | exact fun h => by have := replicaRpcAddr_inj (by decide) (by decide) h; omega
 
 theorem gryffLas_pairwise :
     gryffLas.Pairwise (fun l1 l2 => ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a) := by
-  have h : gryffLas.Pairwise (fun l1 l2 => portOf l1 ≠ portOf l2) :=
-    List.pairwise_map.mp gryffLas_ports
-  refine h.imp_of_mem ?_
-  intro l1 l2 hl1 hl2 hne
-  exact lisAccepts_disj l1 l2 (gryffLas_wild l1 hl1) (gryffLas_wild l2 hl2) hne
-
-theorem gryffLas_disjB :
-    ∀ a ∈ examples.gryffnet.clientAddrs, ∀ la ∈ gryffLas, lisAcceptsB la a = false := by
-  decide
+  rw [gryffLas_eq, List.pairwise_map]
+  refine gryffWild_nodup.imp_of_mem ?_
+  intro w1 w2 h1 h2 hne
+  exact wild_disj (gryffWild_wild _ h1) (gryffWild_wild _ h2) hne
 
 theorem gryffLas_disj :
-    ∀ a ∈ examples.gryffnet.clientAddrs, ∀ la ∈ gryffLas, ¬ lisAccepts la a := by
+    ∀ a ∈ clientAddrs, ∀ la ∈ gryffLas, ¬ lisAccepts la a := by
   intro a ha la hla h
-  have := gryffLas_disjB a ha la hla
-  rw [lisAcceptsB_iff.2 h] at this
-  cases this
+  rw [gryffLas_eq] at hla
+  obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hla
+  have e := wild_alone (gryffWild_wild w hw) (clientAddrs_all ha) (gryff_dist.wildPort_any _) h
+  subst e
+  unfold gryffWild at hw
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with h | h | h | h | h | h | h
+  · exact client_ne_master ha h
+  all_goals first
+    | exact client_ne_portAddr ha (by decide) h
+    | exact client_ne_rpc ha (by decide) h
 
 theorem listenOk_gryffLas : ∀ la ∈ gryffLas, listenOk la = true := by
-  decide
+  intro la hla
+  rw [gryffLas_eq] at hla
+  obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hla
+  exact gryff_dist.listenOk_any (gryffWild_ok w hw)
+
+end lis
 
 /-! ## Generic plumbing -/
 
@@ -162,30 +203,148 @@ theorem ghost_map_insert_foldr (γn : GName) (f : K → V) :
     iapply BigSepL.bigSepL_cons.2
     iframe Hx Hs
 
+/-- Allocate the keys below `n` into an empty ghost map of units, getting their elements. -/
+theorem ghost_map_alloc_range (γn : GName) : ∀ n : Nat,
+    (ghostMapAuth γn 1 (∅ : GMap Nat Unit) : IProp GF) ⊢ |==>
+      (ghostMapAuth γn 1 (rangeMap n) ∗ [∗list] k ∈ List.range n, ghostMapElem γn k (DFrac.own 1) ())
+  | 0 => by
+    have e : rangeMap 0 = (∅ : GMap Nat Unit) := GMap.ext (fun u => by
+      show (if u < 0 then some () else none) = none
+      simp)
+    rw [e, List.range_zero]
+    iintro H
+    imodintro
+    iframe H
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | n + 1 => by
+    iintro H
+    imod ghost_map_alloc_range γn n $$ H with ⟨H, Hs⟩
+    have hfr : (rangeMap n).lookup n = none := by
+      show (if n < n then some () else none) = none
+      simp
+    imod ghost_map_insert n () hfr $$ H with ⟨H, Hn⟩
+    have e : (rangeMap n).insert n () = rangeMap (n + 1) := GMap.ext (fun u => by
+      show (if n = u then some () else (if u < n then some () else none)) =
+        (if u < n + 1 then some () else none)
+      by_cases h1 : n = u
+      · subst h1; simp
+      · rw [if_neg h1]
+        by_cases h2 : u < n
+        · rw [if_pos h2, if_pos (by omega)]
+        · rw [if_neg h2, if_neg (by omega)])
+    rw [e]
+    imodintro
+    iframe H
+    rw [List.range_succ]
+    iapply BigSepL.bigSepL_append.2
+    iframe Hs
+    iapply BigSepL.bigSepL_singleton.2; iexact Hn
+
 end ghost
 
 /-! ## The protocol's names -/
 
+section names
+variable [GryffCfg]
+
 /-- The client ids' (client machine, generation) pairs. -/
 def idPairs : List (Nat × Nat) :=
-  (List.range 6).flatMap (fun c => (List.range' 0 (5 - 0)).map (fun g => (c, g)))
+  (List.range nClients).flatMap (fun c => (List.range' 0 (5 - 0)).map (fun g => (c, g)))
+
+/-- Client `c`'s `g`-th id, `c + nc * g`, determines `(c, g)`. -/
+theorem gidNat_inj {nc c c' g g' : Nat} (hc : c < nc) (hc' : c' < nc)
+    (h : c + nc * g = c' + nc * g') : c = c' ∧ g = g' := by
+  have h1 : (c + nc * g) % nc = c := by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hc]
+  have h2 : (c' + nc * g') % nc = c' := by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hc']
+  have hcc : c = c' := by rw [← h1, ← h2, h]
+  subst hcc
+  refine ⟨rfl, ?_⟩
+  exact Nat.eq_of_mul_eq_mul_left (by omega) (Nat.add_left_cancel h)
+
+theorem idPairs_pairwise (R : Nat × Nat → Nat × Nat → Prop)
+    (hR : ∀ c g c' g', c < nClients → c' < nClients → g < 5 → g' < 5 → (c, g) ≠ (c', g') →
+      R (c, g) (c', g')) :
+    idPairs.Pairwise R := by
+  unfold idPairs
+  rw [List.pairwise_flatMap]
+  refine ⟨fun c hc => ?_, ?_⟩
+  · rw [List.pairwise_map]
+    refine (List.nodup_range' (s := 0) (n := 5 - 0)).imp_of_mem ?_
+    intro g g' hg hg' hne
+    rw [List.mem_range'_1] at hg hg'
+    exact hR c g c g' (List.mem_range.1 hc) (List.mem_range.1 hc) (by omega) (by omega)
+      (fun e => hne (Prod.mk.inj e).2)
+  · refine List.nodup_range.imp_of_mem ?_
+    intro c c' hc hc' hne x hx y hy
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨g', hg', rfl⟩ := List.mem_map.1 hy
+    rw [List.mem_range'_1] at hg hg'
+    exact hR c g c' g' (List.mem_range.1 hc) (List.mem_range.1 hc') (by omega) (by omega)
+      (fun e => hne (Prod.mk.inj e).1)
+
+theorem gidNat_lt {c g : Nat} (hc : c < nClients) (hg : g < 5) : c + nClients * g < 2 ^ 31 := by
+  have := nClients_le
+  have : nClients * g ≤ nClients * 4 := Nat.mul_le_mul_left _ (by omega)
+  omega
 
 theorem idPairs_gid_nodup : (idPairs.map (fun p => gid p.1 p.2)).Nodup := by
-  decide
+  rw [List.Nodup, List.pairwise_map]
+  refine idPairs_pairwise _ (fun c g c' g' hc hc' hg hg' hne e => hne ?_)
+  have l1 := gidNat_lt hc hg
+  have l2 := gidNat_lt hc' hg'
+  have e' : c + nClients * g = c' + nClients * g' := by
+    unfold gid at e
+    have := congrArg (fun w : w32 => sint.Z w) e
+    simp only at this
+    have a1 : sint.Z (W32 ((c + nClients * g : Nat) : Int)) = ((c + nClients * g : Nat) : Int) := by word
+    have a2 : sint.Z (W32 ((c' + nClients * g' : Nat) : Int)) = ((c' + nClients * g' : Nat) : Int) := by word
+    push_cast at a1 a2 this
+    omega
+  obtain ⟨h1, h2⟩ := gidNat_inj hc hc' e'
+  rw [h1, h2]
 
-theorem idPairs_turn_nodup : (idPairs.map (fun p => ((p.1 : Int) + 6 * (p.2 : Int)))).Nodup := by
-  decide
+theorem idPairs_turn_nodup :
+    (idPairs.map (fun p => ((p.1 : Int) + nClients * (p.2 : Int)))).Nodup := by
+  rw [List.Nodup, List.pairwise_map]
+  refine idPairs_pairwise _ (fun c g c' g' hc hc' hg hg' hne e => hne ?_)
+  have e' : c + nClients * g = c' + nClients * g' := by exact_mod_cast e
+  obtain ⟨h1, h2⟩ := gidNat_inj hc hc' e'
+  rw [h1, h2]
 
 theorem idPairs_split {PROP : Type _} [BI PROP] (X : Nat → Nat → PROP) :
     ([∗list] p ∈ idPairs, X p.1 p.2) ⊢
-      [∗list] c ∈ List.range 6, [∗list] g ∈ List.range' 0 (5 - 0), X c g := by
+      [∗list] c ∈ List.range nClients, [∗list] g ∈ List.range' 0 (5 - 0), X c g := by
   unfold idPairs
   rw [BigSepL.bigSepL_flatMap]
   refine BigSepL.bigSepL_mono (fun _ => ?_)
   rw [BigSepL.bigSepL_map]
 
-section alloc
+end names
+
+section budgets
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
+
+/-- `4 n + m` budget units are `4` for each of `n` client machines (and `m` more, dropped). -/
+theorem budget_range (γp : ProtoNames) :
+    ∀ n m : Nat, budget (GF := GF) γp (4 * n + m) ⊢ [∗list] _c ∈ List.range n, budget (GF := GF) γp 4
+  | 0, m => by
+    iintro -
+    rw [List.range_zero]
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | n + 1, m => by
+    rw [show 4 * (n + 1) + m = 4 + (4 * n + m) by omega, List.range_succ]
+    iintro H
+    icases budget_split γp 4 (4 * n + m) $$ H with ⟨B, H⟩
+    iapply BigSepL.bigSepL_append.2
+    isplitl [H]
+    · iapply budget_range γp n m $$ H
+    · iapply BigSepL.bigSepL_singleton.2; iexact B
+
+end budgets
+
+section alloc
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- Stage 2's ghost state at the start (D9, D13, D14): the authorities of `gryffInv2Body` at the
@@ -203,11 +362,11 @@ def inv2Init (γp : ProtoNames) : IProp GF :=
 
 /-- Stage 2's start resources: the replica ids' slots (to the registry's invariant,
 `deploy_alloc`), the replica nodes' prediction and claim tokens (`replicaBootRes`), the 24 budget
-units (4 per client machine), and the invariant's authorities (`inv2Init`). -/
+units (`2 ^ 20`: 4 per client machine, for up to `2 ^ 18` of them), and the invariant's authorities (`inv2Init`). -/
 def start2Res (γp : ProtoNames) : IProp GF :=
   iprop(([∗list] i ∈ [0, 1, 2], predSlot γp i ∗ idSlotResN γp i) ∗
     ([∗list] k ∈ [0, 1, 2], predTok γp k ∗ slotClaimTok γp k) ∗
-    budget γp 24 ∗ inv2Init γp)
+    budget γp 1048576 ∗ inv2Init γp)
 
 /-- Allocate stage 2's names (fresh ghost maps and lists at `inv2Init`'s values, with the
 elements `start2Res` hands out). -/
@@ -227,8 +386,7 @@ theorem proto2_alloc :
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%gc, Hc⟩
   imod ghost_map_insert_foldr gc (fun _ => ()) [0, 1, 2] (by decide) $$ Hc with ⟨Hc, Hcs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%gb, Hb⟩
-  imod ghost_map_insert_foldr gb (fun _ => ()) (List.range 24) List.nodup_range $$ Hb
-    with ⟨Hb, Hbs⟩
+  imod ghost_map_alloc_range gb 1048576 $$ Hb with ⟨Hb, Hbs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat × Nat) (V := Nat) with ⟨%gcur, Hcur⟩
   imod ghost_map_insert_foldr gcur (fun _ => (0 : Nat))
     ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)) (by decide) $$ Hcur
@@ -262,7 +420,7 @@ theorem proto2_alloc :
   rw [ep, en, ec, eb, eh, erx, erq, ecr]
   rw [show preds0 = List.foldr (fun x m => GMap.insert x (none : Option (List w64)) m) ∅ [0, 1, 2]
     from rfl, show claims0 = List.foldr (fun x m => GMap.insert x () m) ∅ [0, 1, 2] from rfl,
-    show budget0 = List.foldr (fun x m => GMap.insert x () m) ∅ (List.range 24) from rfl,
+    show budget0 = rangeMap 1048576 from rfl,
     show cur0 = List.foldr (fun x m => GMap.insert x (0 : Nat) m) ∅
       ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)) from rfl]
   rw [show ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)) =
@@ -304,9 +462,9 @@ theorem proto2_alloc :
   · iframe N0 N1 N2 C0 C1 C2
     iapply BigSepL.bigSepL_nil.2; iempintro
   isplitl [Hbs]
-  · iexists List.range 24
+  · iexists List.range 1048576
     iframe Hbs
-    ipureintro; simp
+    ipureintro; exact List.length_range
   rw [e0, e1, e2, ecur]
   iframe
 
@@ -341,7 +499,7 @@ theorem proto_alloc (s2 : Proto2Names) :
       ghostMapAuth (K := Nat) (V := Int) γp.placers (1 : Qp).half ∅ ∗
       ghostMapAuth (K := Nat) (V := Unit) γp.placed 1 ∅ ∗
       [∗list] p ∈ idPairs, ghostMapElem γp.conns (gid p.1 p.2) (DFrac.own 1) (none : Option Nat) ∗
-        ghostMapElem γp.turns ((p.1 : Int) + 6 * (p.2 : Int)) (DFrac.own 1) ((0 : Int), false) := by
+        ghostMapElem γp.turns ((p.1 : Int) + nClients * (p.2 : Int)) (DFrac.own 1) ((0 : Int), false) := by
   imod ghostVar_alloc (GF := GF) (W64 0) with ⟨%γreg, Hreg⟩
   icases (ghostVar_split_half γreg 1 (W64 0)).1 $$ Hreg with ⟨Hreg1, Hreg2⟩
   imod mono_list_own_alloc (GF := GF) ([] : List (OpId × RegOutput w64)) with ⟨%γlin, Hlin, -⟩
@@ -362,7 +520,7 @@ theorem proto_alloc (s2 : Proto2Names) :
     (fun _ => (none : Option Nat)) idPairs ∅ idPairs_gid_nodup (fun _ _ => rfl) $$ Hcn
     with ⟨%mc, Hcn, Hcs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Int) (V := Int × Bool) with ⟨%γtu, Htu⟩
-  imod ghost_map_insert_list γtu (fun p : Nat × Nat => ((p.1 : Int) + 6 * (p.2 : Int)))
+  imod ghost_map_insert_list γtu (fun p : Nat × Nat => ((p.1 : Int) + nClients * (p.2 : Int)))
     (fun _ => ((0 : Int), false)) idPairs ∅ idPairs_turn_nodup (fun _ _ => rfl) $$ Htu
     with ⟨%mt, Htu, Hts⟩
   imodintro
@@ -384,7 +542,7 @@ end alloc
 /-! ## The start -/
 
 section start
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 variable [RA : RpcHttpAddr GF]
 
@@ -404,7 +562,7 @@ theorem gryffWorld_ok (δ : DeployNames) (γp : ProtoNames) (γw : GName) :
 theorem gryff_start :
     ⊢ regCtx (Gg := G) -∗ ([∗list] la ∈ gryffLas, lisUnset la) ={⊤}=∗
       ∃ γ : GryffNames GF, regHalf γ.proto (W64 0) ∗
-        ([∗list] c ∈ [0, 1, 2, 3, 4, 5], clientNodeShare γ c) ∗
+        ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
         ([∗list] i ∈ [0, 1, 2, 3], serverShare γ i) := by
   iintro #Hreg Hl
   imod proto2_alloc (GF := GF) with ⟨%s2, H2⟩
@@ -483,25 +641,29 @@ theorem gryff_start :
   -- the client machines' resources
   ihave Hids := idPairs_split (fun c g => iprop(ghostMapElem γp.conns (gid c g) (DFrac.own 1)
       (none : Option Nat) ∗
-    ghostMapElem γp.turns ((c : Int) + 6 * (g : Int)) (DFrac.own 1) ((0 : Int), false)))
+    ghostMapElem γp.turns ((c : Int) + nClients * (g : Int)) (DFrac.own 1) ((0 : Int), false)))
     $$ Hids
-  rw [show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
-  icases Hids with ⟨I0, I1, I2, I3, I4, I5, -⟩
-  icases budget_split γp 4 20 $$ Hbud with ⟨B0, Hbud⟩
-  icases budget_split γp 4 16 $$ Hbud with ⟨B1, Hbud⟩
-  icases budget_split γp 4 12 $$ Hbud with ⟨B2, Hbud⟩
-  icases budget_split γp 4 8 $$ Hbud with ⟨B3, Hbud⟩
-  icases budget_split γp 4 4 $$ Hbud with ⟨B4, B5⟩
+  ihave Hbuds := budget_range γp nClients (1048576 - 4 * nClients) $$ [Hbud]
+  · rw [show 4 * nClients + (1048576 - 4 * nClients) = 1048576 by have := nClients_le; omega]
+    iexact Hbud
   icases Hnodes with ⟨⟨P0, C0⟩, ⟨P1, C1⟩, ⟨P2, C2⟩, -⟩
   have hW := gryffWorld_ok (GF := GF) δ γp γw
   imodintro
   iexists γ
   iframe HregH
-  isplitl [I0 I1 I2 I3 I4 I5 B0 B1 B2 B3 B4 B5]
-  · iapply bigSepL6_intro'
+  isplitl [Hids Hbuds]
+  · ihave Hcb : [∗list] c ∈ List.range nClients,
+        (([∗list] g ∈ List.range' 0 (5 - 0), iprop(ghostMapElem γp.conns (gid c g) (DFrac.own 1)
+          (none : Option Nat) ∗
+          ghostMapElem γp.turns ((c : Int) + nClients * (g : Int)) (DFrac.own 1) ((0 : Int), false))) ∗
+        budget γp 4) $$ [Hids Hbuds]
+    · iapply BigSepL.bigSepL_sep_eqv.2
+      iframe Hids Hbuds
+    iapply BigSepL.bigSepL_impl $$ Hcb
+    iintro !> %k %c %_ ⟨Hi, Hb⟩
     unfold clientNodeShare clientStartRes unusedIds idTok turnTok
     simp only [Nat.sub_zero]
-    iframe I0 I1 I2 I3 I4 I5 B0 B1 B2 B3 B4 B5 Hns Hsh
+    iframe Hi Hb Hns Hsh
   iapply bigSepL4_intro'
   unfold serverShare
   isplitl [Hda]
