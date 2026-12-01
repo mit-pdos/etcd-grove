@@ -29,6 +29,11 @@ addresses kept (Q5); every server a replica, `N` the number of servers (Q6); no 
 * **The driver binds slice elements before reading their fields** (`me := d.Clients[c]`), which the proofs
   read through `wp_load_slice_index`.
 * **The boot table** is `etc/gen-driver-boottable.py`'s (its `vr` entry).
+* **The programs are written inline in `machines`** with GooseLang's coercions (`(@! vsrnet.Client)
+  (deploymentLit d) #(W64 c)`, the user's review); the only annotation needed is the binder type of the two
+  lambdas (`fun (c : Nat) =>`: without it the lambda's binder is elaborated at `Int`, from `W64 c`). Equal
+  to the earlier `App`/`Val` definitions by `rfl`, and the elaborated term has no `Coe`; the proofs keep
+  the three as proof-side abbreviations (`ProgsLinked.lean`, `machines_eq` by `rfl`).
 
 Built in full on the VM (32526 jobs; `vr_robust` on `propext`, `Classical.choice`, `Quot.sound`), `etc/gates.sh`
 all passed on the VM (2026-12-01; run in the VM's sync directory with a scratch git index, since the
