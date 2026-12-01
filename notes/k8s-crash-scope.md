@@ -215,3 +215,69 @@ waiver of #50's rule.
 1. **A:** only the etcd members crash; the Kubernetes API server, compactor and orchestrator machines stay stable.
 2. **No interim axiom (not C):** build the k8s skeleton over `EtcdBootC` now; the theorem closes when `etcd_safe`'s crash boot lands.
 3. **`k8s_safe_nocrash` becomes a corollary** of the crash theorem (via `Robust c s → Robust [] (c ++ s)`); Figure 4 keeps only the crash row.
+
+## Interface check (KC-2, 2026-12-01; §3 item 4)
+
+**Question.** Does `EtcdBootC` (with `etcd_safe_of_boot`) give the k8s client machines the view the no-crash proof uses?
+
+**What the no-crash proof takes from etcd.** `k8s_safe_nocrash_of_boot` is not stated over `EtcdBootNC`: it takes its
+own `K8sBootNC`, discharged by `k8s_startG` (`k8s/dist/Start.lean`), which calls etcd-dist's **cluster start**
+`clusterStartDC` (`etcd/dist/server/ClusterStartD.lean:484`) and keeps, from its post: the names `c : ClusterNames`;
+`clusterFactsOf c`; the client's history view `etcdKV c.γk (kvModelSt …)` (auth off, `lm = .none`); the client-address
+view `clientSvcFacts (cmsD d) (c.view false)` (hence `membersAt d.eps c.view`, which `EtcdClientDist`/`kvWatcherK`
+read); and per member `memberShareD c .none …`, which the member's boot (`member_boot_dist`) consumes. Every piece
+the k8s machines keep is global ghost state, fixed at the start, mentioning no member generation (K12b-27 made the
+shares global-only).
+
+**What `EtcdBootC` gives.** Nothing the k8s machines can use, as a black box: it is stated over
+`etcd_dist.Deployment` and etcd-dist's own stable programs (`clients d σc ++ nodeMachines d σn`), and its post
+existentially hides the names (`∃ Pc Ps`) inside one update; k8s's `Deployment`, programs and shares are not
+instances of it. This is the same as in the no-crash case (`EtcdBootNC` is not used by k8s either). So item 3's
+`k8s_safe_of_boot : EtcdBootC → EtcdBootCBad → k8s_robust.spec` cannot be proved as worded; the skeleton takes the
+k8s analogues `K8sBootC`/`K8sBootCBad` (as the scope note's `EtcdBootC'` anticipated), and the composition is one
+level down, at the cluster start.
+
+**Is the client-facing view the same across crashes?** By the crash design, yes, with no k8s rework, provided
+etcd_safe's discharge of `EtcdBootC` goes through a crash cluster start of this shape (call it `clusterStartDCC`):
+- the same `c : ClusterNames`, `clusterFactsOf c`, `etcdKV c.γk …` and `clientSvcFacts (cmsD d) (c.view false)` as
+  `clusterStartDC`'s post (the KV history `γk`, the cluster invariant and the client services are global and
+  monotone; D6 §1: "the post unchanged" for `NewServer.specC`; `etcd-dist-restart-axioms.md` §3: `Serve_distR` "as
+  `Serve_dist`", i.e. a restarted member serves the same service predicate at the same client address);
+- `memberShareD c …` replaced by, per member, `Pc i` (D6's `memberPc C cfg id` at these names) with the member
+  program's `Net.CrashBootWpGT etcdCQ …` and the first generation's `Pc i L` from the file start and the empty
+  package state (`EtcdBootC`'s third conjunct).
+Nothing on `lean` states this yet (`etcd/dist/crash/MemberGen.lean`, `memberPc`, is not on `lean`), so the "yes" is
+by the design, not by a Lean statement. A member vanishing mid-call is already a net fault to the k8s clients
+(remote: one attempt, unknown outcome), so the stable machines' proofs need no change.
+
+**Verdict.** Not a gap in the view; a gap in the **hypothesis's shape**: `EtcdBootC` is the wrong unit of reuse.
+Options: (a) *(recommended)* ask etcd_safe to state the crash cluster start `clusterStartDCC` above as a lemma (its
+`EtcdBootC` discharge then uses it, as `EtcdBootNC`'s uses `clusterStartDC`), and discharge `K8sBootC` from it plus
+k8s_startG's unchanged k8s half; (b) generalize `EtcdBootC` over the stable machines (a parameter: the stable
+programs and a share family taking `c`'s client resources), so etcd and k8s both instantiate it: more invasive to a
+statement etcd_safe owns; (c) k8s proves its own crash cluster start by duplicating etcd's: rejected (no twins).
+KC-2 proceeds with the skeleton over `K8sBootC`/`K8sBootCBad` (a reduction like `K8sBootNC`'s, reusable under
+(a) or (b)) and does not depend on `EtcdBootC`.
+
+## KC-2 (2026-12-01): handoff
+
+**START HERE.** Branch `k8s-crash-scope/2026-12-01` (worktree `/shared/etcd-grove-k8scrash`), not landing yet.
+1. *Interface check*: above. Not a view gap; `EtcdBootC` is the wrong unit of reuse. The skeleton takes
+   `K8sBootC`/`K8sBootCBad`; their discharge needs etcd_safe to expose a crash cluster start (`clusterStartDCC`,
+   option (a)): a request to the etcd_safe lead, through the coordinator.
+2. *Corollary*: `Robustness/NoCrash.lean`, `Robust.nocrash : Robust crashing stable g t b → Robust [] (crashing ++
+   stable) g t b` (by `distCrashNstepsBelow_more_boots` at no boot). `Robust`'s definition untouched.
+3. *Draft and skeleton*: `Proof/.../examples/k8s/dist/CrashDraft.lean` (defs tier, NOT a `TopLevelRobustness`):
+   `members`/`others`/`machines_eq`; the DRAFT `k8s_robust.spec` (the §1 sketch, premises exactly
+   `k8s_robust_nocrash.spec`'s); `k8s_safe_nocrash_of_crash : k8s_robust.spec → k8s_robust_nocrash.spec`;
+   `crashStartPost`, `K8sBootC`, `K8sBootCBad`, `k8s_safe_of_boot : K8sBootC → K8sBootCBad → k8s_robust.spec`.
+   No axiom, no `sorry` (the open parts are the two hypotheses, as in `BootSkel`).
+4. *Go*: `TestNonVacuity` gains `DIST_NV_FAULTS=crash` (net faults plus members crashing, `CrashKill`, or
+   `CrashMixed` where `robust.PowerAvailable`; TestDist's `CrashPause`/`Downtime`), counts kills, power losses and
+   restarts per round, fails if no member crashed.
+**Next.** (i) User review of the draft statement (and whether it converts to the statement-file convention,
+§1 conflict 1, with #76). (ii) The etcd_safe lead's answer on `clusterStartDCC`. (iii) Then: `K8sBootC` from it and
+`k8s_startG`'s k8s half (the orchestrators' and client machines' shares are unchanged: the crash bridge's stable
+side is `DistBootWpSLT` as in `K8sBootNC`); `K8sBootCBad` from etcd's crash-bad member boot (`EtcdBootCBad`'s member
+half, at `badAddrs`) and the k8s bad boots; the statement moved to `TopLevelRobustness.lean`, `k8s_safe_nocrash`'s
+proof replaced by the corollary, the collection.

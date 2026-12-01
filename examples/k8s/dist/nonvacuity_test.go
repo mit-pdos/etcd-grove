@@ -2,14 +2,18 @@ package dist
 
 // TestNonVacuity: how much each of the deployment's checks actually checks (K12's pre-landing item 1,
 // notes/k8s-dist-k12-scope.md). It runs random deployments as TestDist does, every machine its own
-// process, but no member crashing (k8s_robust_nocrash.spec: the network faults only, or none with
-// DIST_NV_FAULTS=none), and counts, per deployment:
+// process, with the network faults only (DIST_NV_FAULTS=net, k8s_robust_nocrash.spec's runs), none
+// (DIST_NV_FAULTS=none), or the network faults and the etcd members crashing and restarting
+// (DIST_NV_FAULTS=crash, the crash statement k8s_robust.spec's runs, option A of
+// notes/k8s-crash-scope.md: only members crash, the k8s machines never), and counts, per deployment:
 //
 //   - the store history's operations, the failed calls among them (the driver's EOther or a failed
 //     watch), and the foreign revisions it shows (above the seeds, not written by the store);
 //   - porcupine on SharedModel (CheckShared): its verdict, the operations it checked;
 //   - the compacted-error check: the answers it inspected (every answer), the compacted ones;
-//   - the compactor's CheckLog: the logs checked.
+//   - the compactor's CheckLog: the logs checked;
+//   - with DIST_NV_FAULTS=crash, the members' crashes (kills followed by a sync, power losses where
+//     the harness has disks: robust.PowerAvailable) and restarts.
 //
 // The orchestrators are the program's (MainDeployment, the store's history given to an Observer
 // that counts); the store's API server machines run nvStoreNode, StoreNode with each answer's
@@ -18,8 +22,8 @@ package dist
 // not cross the wire; the wire no longer sends Raw.) The compactor's client machines are NodeDeployment's.
 //
 // DIST_NV=1 runs it (root, for network namespaces); DIST_NV_ROUNDS deployments (default 6),
-// DIST_NV_SIZES=short|full (default short), DIST_NV_FAULTS=net|none (default net). It fails if a
-// check checked nothing over all the deployments.
+// DIST_NV_SIZES=short|full (default short), DIST_NV_FAULTS=net|none|crash (default net). It fails if a
+// check checked nothing over all the deployments, or, with crash, if no member crashed.
 
 import (
 	"encoding/json"
@@ -158,11 +162,14 @@ type nvRound struct {
 	Compacted           int
 	PorcupineOK         bool
 	Logs                int
+	Kills, Powers       uint64 // the members' crashes (DIST_NV_FAULTS=crash)
+	Restarts            uint64
 }
 
-// nvDeploy runs one deployment as deployRound does (no crash; network faults if faults), every k8s
+// nvDeploy runs one deployment as deployRound does (network faults if faults; the members crashing
+// and restarting in mode crash, robust.CrashKill or CrashMixed, if crash is not empty), every k8s
 // machine a roleNV process, and returns its counts.
-func nvDeploy(t *testing.T, round int, netns bool, faults bool, sz Sizes, deadline time.Duration) (nvRound, error) {
+func nvDeploy(t *testing.T, round int, netns bool, faults bool, crash string, sz Sizes, deadline time.Duration) (nvRound, error) {
 	var res nvRound
 	exe, err := os.Executable()
 	if err != nil {
@@ -196,6 +203,10 @@ func nvDeploy(t *testing.T, round int, netns bool, faults bool, sz Sizes, deadli
 	if faults {
 		cfg.NetPause, cfg.NetHold = time.Second, 2*time.Second
 	}
+	if crash != "" {
+		// TestDist's crash configuration (deployRound)
+		cfg.Crash, cfg.CrashPause, cfg.Downtime = crash, 2*time.Second, time.Second
+	}
 	work, err := os.MkdirTemp("", "k8snv-")
 	if err != nil {
 		return res, err
@@ -213,6 +224,7 @@ func nvDeploy(t *testing.T, round int, netns bool, faults bool, sz Sizes, deadli
 	if err == nil {
 		err = r.Err()
 	}
+	res.Kills, res.Powers, res.Restarts = r.Stats.Kills.Load(), r.Stats.PowerLosses.Load(), r.Stats.Restarts.Load()
 	r.Stop()
 	if c != nil {
 		c.Stop()
@@ -297,11 +309,19 @@ func TestNonVacuity(t *testing.T) {
 	if os.Getenv("DIST_NV_SIZES") == "full" {
 		sz, deadline = FullSizes, 20*time.Minute
 	}
-	faults := os.Getenv("DIST_NV_FAULTS") != "none"
-	t.Logf("netns %v, network faults %v, sizes %+v", netns, faults && netns, sz)
+	mode := os.Getenv("DIST_NV_FAULTS")
+	faults := mode != "none"
+	crash := ""
+	if mode == "crash" {
+		crash = robust.CrashKill
+		if robust.PowerAvailable() == nil {
+			crash = robust.CrashMixed
+		}
+	}
+	t.Logf("netns %v, network faults %v, member crashes %q, sizes %+v", netns, faults && netns, crash, sz)
 	var total nvRound
 	for i := 1; i <= rounds; i++ {
-		r, err := nvDeploy(t, i, netns, faults, sz, deadline)
+		r, err := nvDeploy(t, i, netns, faults, crash, sz, deadline)
 		if err != nil {
 			t.Errorf("round %d: %v", i, err)
 			continue
@@ -318,6 +338,11 @@ func TestNonVacuity(t *testing.T) {
 		total.Answers += r.Answers
 		total.Compacted += r.Compacted
 		total.Logs += r.Logs
+		if crash != "" {
+			t.Logf("NV crashes %d: kills %d, power losses %d, restarts %d", i, r.Kills, r.Powers, r.Restarts)
+		}
+		total.Kills += r.Kills
+		total.Powers += r.Powers
 	}
 	t.Logf("NV total over %d rounds: porcupine checked %d ops; compacted check inspected %d answers (%d compacted); "+
 		"CheckLog %d logs",
@@ -330,5 +355,11 @@ func TestNonVacuity(t *testing.T) {
 	}
 	if total.Logs == 0 {
 		t.Error("CheckLog checked no log")
+	}
+	if crash != "" {
+		t.Logf("NV crashes over %d rounds: kills %d, power losses %d", rounds, total.Kills, total.Powers)
+		if total.Kills+total.Powers == 0 {
+			t.Error("no member crashed")
+		}
 	}
 }
