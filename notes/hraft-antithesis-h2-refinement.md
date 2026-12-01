@@ -1866,7 +1866,41 @@ Left (the client half, §12.6.2's design, ~1.5-2.5k): the epoch ghost and its al
 `seen`/`dead` with `beforeSend.spec` taking `syncStep tc Q`; the send's mint or `dead e`; `respTok … true := tokF pregrant ∨
 dead c e`; `ant_pvRep`; `AntOpenAt.rxPv` deleted. `AntOpenAt.rxPv` stays.
 
+### Helper hu (2026-12-01): the pre-vote client half built (§12.6.2), `pvRepH` proved, `AntOpenAt.rxPv` deleted
+
+Branch `hraft-antithesis-h2b-hu/2026-12-01` (from the lead's `db15aaa123`, ht merged). §12.6.2 built as tabled, with the
+amendments written first (§12.6.2.A): **P5-G9** (raft hook class, kits unchanged): `pvLend hk i op` keyed on the store
+write (`.store`/`.del` lend `pvSt i none`), not on the pending record, which the client's image law cannot tie to the write;
+**T2**: the election's `winElect` is taken apart once, in `ant_stBody` (`winRes_elect` returns the window with its election
+slot `True`, `winResXE`, and the tokens with their `electWhy`), so the pre-election's epoch stays linked to the live
+epoch's token that refutes a closed epoch's grants (a re-opened `winElect` gives a fresh `o`; the window plumbing
+`ant_syncWinX`, `ant_winBackX`, `winRes_viewX`, `winRes_roleX` became generic in that slot). Built (Today/With/Why/Risk:
+`/shared/tmp/zeldovich-proving-3/h2b/hu/PACKET.md`):
+- the epoch ghost: `AntNames.pv/pcl/prd/psn` (allocated at the draw, `antEpG`; the node's quarter into `nodeInv`, the
+  rest, `epX`, through `chInit` and `rcInit` to the role invariant and to raft's half, which the per-raft-context step now
+  gives `NewRaft`'s caller: `srvLaws`' continuation `rcLaws ∗ pvSt i none`, the `pvSt = True` premise gone; `antSrvLaws.law`
+  says `ch.elect.pvSt = pvStA`); `pvSt := pvStA` (½), `pvRd := pvRdA` (persistent record), `deadA`, `seenA`;
+- `nodeInv` holds `epN` (¼ and `EpOk` over `dur`), kept by the made step (`ant_imgLaw`: a log write's `pvLend` at `none`,
+  any other by `SimC.curTerm`, `epOk_made`); `roleSI` (now over `AntNames`) holds `pvPart` (¼, the counters, the records,
+  `PvRel`), carried by every role-invariant step (`pvRel_peek`/`setSync`/`setR`/`pkNone`);
+- the role law closes the epoch at every store (`pv_close3`), `pvOpen` closes and opens against the crash state
+  (`ant_epAccS`, `pv_open3`);
+- the sync: `ant_syncGenE` with the request's record (`roleSI_peek`'s `pkOut`: `Candidate` read or the epoch closed),
+  `roleSI_seen` at the finish; `beforeSend.spec` takes `syncStep tc Q`; `pvLaw` is `∃ PQ` (sync for the request's epoch,
+  send with `PQ e`), `tracedTransport.RequestPreVote.spec` takes raft's `pvRd`;
+- the send (`ant_pvSendF` over `PvSendH`, `pvSendH_of`): the token at a `PvSendOk` view (seen, live: `ant_epRead`'s `EpOk`),
+  else `deadA`; the wire `antWaReq (.pv c T li lt e) := isSrv c ∗ ⌜c ≠ j ∧ bounds⌝ ∗ (tokF pvFact ∨ deadA c e)`;
+  `respTok (.pv c T _ _ e) true := tokF pregrant ∨ deadA c e`;
+- the election (`ant_stElect`, `ant_electQ`, `tokSet_grantsX`, `pv_notDead`): a closed epoch's grant refuted by the live
+  epoch's token, then the close (`roleSI_pvClose`) giving `winPost`'s `pvSt i none`;
+- `ant_pvRep` (`ant_pvRepK`, `accOk_replyPrevoteW`): the pre-vote's reply report at the frozen view; `AntOpenAt.rxPv` deleted.
+Left: none of §12.6.2. `AntOpenAt` keeps `rxTn` and `stWrite` (§12.3's transfer).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hu, 2026-12-01) §12.6.2's client half built and `pvRepH` proved: `AntOpenAt.rxPv` deleted (§8 "Helper hu"), with
+  P5-G9 (raft hook class: `pvLend` over the store write) and the election's justification taken apart once (§12.6.2.A).
+  `AntOpenAt` keeps `rxTn`, `stWrite`.
 
 - (helper hs, 2026-12-01) P5's client half stopped at the design (§12.6.1 rows P5-G5, P5-G6): the open cannot see the role mirror (raft lends it at `pvOpen`, or the client's kill path through a stored `state` cell), and the epoch's term/log invariant needs a half beside the view in `nodeInv`, kept by every view-changing report (the leader's log store refuted by the role). ~1.4-2.1k with G2's role part; decide G5(a) (raft hook) vs (b) (client) and split. `AntOpenAt.rxPv` stays.
 - (helper ht, 2026-12-01) §12.6.2: the pre-vote path end to end, every row closed with two more raft rows (P5-G7 the election's window gave its lent tokens twice; P5-G8 the made step saw no epoch). Built the raft half: (a) (`pvOpen` with the mirror), G7 (`stWinB` over `winResB`), G8 (`pvLend` in `imgPre`/`imgPost`, the leader writers lend their closed slot). Left: the client half (~1.5-2.5k, §8 Helper ht). `AntOpenAt.rxPv` stays.

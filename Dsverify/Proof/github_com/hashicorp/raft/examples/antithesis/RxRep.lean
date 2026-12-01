@@ -1473,6 +1473,10 @@ theorem ant_rvRep (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID)
     · simp only [respTok]; iapply Hnt; ipureintro; simp
   iexact Hvf
 
+instance ite_persistent' (P Q : IProp GF) [Persistent P] [Persistent Q] (b : Bool) :
+    Persistent (if b = true then P else Q) := by
+  cases b <;> simp only [Bool.false_eq_true, ite_true, ite_false] <;> infer_instance
+
 /-- (helper hu: §12.6.2 W2) **A pre-vote's reply report** at the request's annotation case `tk` (its fact on the wire, or
 its epoch closed): at the frozen view (`ant_viewImg`), a grant's up-to-date check and term from the view's stores
 (`respFreshImg`), the commit's case (`ant_repCommit`; this flight's follower commit refuted: the record is a pre-vote's),
