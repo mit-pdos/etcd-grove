@@ -2095,3 +2095,37 @@ relies on CRC32-C to reject a torn `Data` (`decoder.go:133-150`); assumed (W3), 
 nothing assumed of bytes 8-9. `doc.go`'s row moves from `premise_p1.go` to `premise_w1.go`. No data/meta example
 changes (the semantics is untouched). Optional evidence for `dec_typ_set` beside `record_typ0_test.go`
 (`examples/stdlib/walpb/`): `proto.Unmarshal` of `08 t …` and `08 00 …` succeed together.
+
+## 44. W1T-38 (2026-12-01): §43.4 step 1, first half: `dec_typ_set` and the trichotomy lemma (committed)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (on `cce4a92451`). Additive Lean only:
+no existing statement or definition changed; `W1.lean` untouched (decided by etcd-grove-03: steps 1-3 build
+against today's W1).
+
+- `wal/Codec.lean`: **`walCodec_dec_typ_set`** (proved from `Wire.lean`'s decoder, no trust):
+  for record bytes `x` with `x.head? = some 8#8` and `t.toNat < 128`, `decRec (x.set 1 t)` and `decRec (x.set 1 0)`
+  succeed together, and their records are equal (a later field 1 overrides) or `r = {r' with typ := ofNat t}`
+  with `r'.typ = 0`. Helpers `decodeLoop_typ`, `lastVarint_typ(_ne)`, `lastLen_typ`. It is a theorem about
+  `walCodec`, **not yet a `WalCodec.Ok` field**: adding the field changes `WalEncDecode.lean` (most of the WAL
+  rebuilds); do it in step 2, where `TailCrashRep`'s transfer (generic over `C`) first needs it, with the full
+  build that step needs anyway (or take it there as a hypothesis the link discharges with this theorem).
+- `wal/TailCrashPure.lean`: `TailAsOfB` (`TailAsOf` but bytes `o+8`, `o+9`: the `W1Bytes` form), `TailAsOf.toB`,
+  and **`tail_frame_matchB`** (the trichotomy): under `TailVals`, `TailAsOfB` and `∀ y ∈ R, TypOk y`, a frame the
+  reader accepts at a record boundary `p` is the intended frame, or `max so z0 ≤ p` and it is
+  `frame ((encRec y).set 1 0)` (a torn head); byte 8 zeroed is refused (`dec_zero`). The crash's own torn
+  frames need only `dec_zero`/`dec_typ0` (bytes 8-9 ∈ {intended, 0} from `TailVals`); `dec_typ_set` is for
+  the `RepOld` transfer (step 2).
+- Checks: `etc/lean-check.py -a` on both files, 0 errors; build of both modules
+  `20261201-020245-3695776` green. No `sorry`, axiom or opaque added (TCB not rerun: no existing definition
+  changed, nothing below the roots uses the new names yet).
+
+**Next (rest of step 1).** `tail_decodeB` beside `tail_decodeV` (`TailCrashPure.lean`), same induction over
+`ys`, hypotheses `hW` over `TailAsOfB` and `hty`, conclusion: `∃ j, jE ≤ j ≤ |R|, recFrames (R.take j) <+: img`,
+`StopAt` and `HeadAt`-raw (an accepted record there comes from a torn head: `tail_frame_matchB`'s second case, then
+`dec_typ0`) at `(|recFrames (R.take j)|, chainEnd c0 (R.take j))`, and `∀ y ∈ (walDecodeFrom C true img that c).recs,
+y.typ = 0 ∨ y ∈ R.drop j` (walk past a torn head: `dec_typ0` keeps `crc` and `data`, so the chain after it is
+`chainEnd (R.take (j+1))`, the next frame again by the trichotomy). The torn head's `TornHead` side conditions
+(`¬(crcType ∧ data = [])`) come from `max so z0 ≤ p`: the records past the sync are no CRC records (a caller fact,
+from the writer's records past the headers). Then `tail_decode` (exact tail) over `AsOf`→`TailAsOfB` (`.toB`),
+the `DsEnc` lemma (writer records are `RecEnc`, beside `dsTyp_opDs`, `WalEncRecs.lean:353`), and the callers
+(`crashTo_tailL`/`_tailW`) switch in step 3.
