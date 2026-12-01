@@ -18,8 +18,8 @@ replicas listen at their port on every local address, which the net extension le
 address with that port. The machines (`swiftpaxos_dist.machines d σ`, from the local states `σ k`),
 none of which crashes:
 
-* the orchestrator (`σ 0`, `swiftnet.Orch(d)`): chooses the configuration at random (the number of
-  replicas, the number of replica machines; fast reads on or off, the replicas' pool level and
+* the orchestrator (`σ 0`, `swiftnet.Orch(d)`): chooses the configuration (the number of replicas,
+  the number of replica machines; at random, fast reads on or off, the replicas' pool level and
   descriptor routines) and one or two leader changes, each made by a random client machine at a
   random replica after 1 to 7 of its client's operations returned; sends the configuration to the
   master, every replica and every client machine (each its own leader changes), each until it
