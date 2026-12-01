@@ -1177,3 +1177,52 @@ term is at least the old one's (`isMessage_snap_recontent`'s new post, by `recs_
 harness fills from `isRaftMsg` (`netMsg`/`sendFacts` gain `□ msgF3 γ m`; `sendFacts_of`, the clone laws and `node__step`;
 the two `isRaftMsg` patterns gain a `-`); nothing in `Sim/`, no `TopLevel*`, no axiom or `sorry`. `msgF3`'s snapshot clause
 is weaker (`≤`), enough for `witE` (`L' ≤ f.term`). Two ledger entries (2026-12-01, phase 4b items 3-5).
+
+### T2 stage 3 (2026-12-01, helper s3): the node-API lag cut laws
+
+Branch `raft-tier2-s3/2026-12-01` (off `ce250e35e1`). Ledger: the five 2026-12-01 "T2 stage 3" entries. No axiom,
+`sorry`, trusted code, `TopLevel*`, client file or existing law statement changed.
+
+**`NodeDriverState.CutOkLag` (`NodeApiVocab.lean`, new).** *Today:* a `Ready` that changes the term or the vote has no
+cut point. *With:* `wp.tv = false ∧ ¬ (term and vote kept) ∧ ∃ es L, st'.handling = some (es, L) ∧ wp.snap = L.isSome ∧
+(L.isSome ∨ 0 < wp.k) ∧ CutOk st.durable (L.map (·.snap)) es wp.k` (stage 1a's planned text). *Why:* #66's order
+(snapshot and entries before the hard state) for every `Ready`. *Risk:* none; new vocabulary.
+
+**`NodeDriverState.cutStateL` (`NodeApiVocab.lean`, new; `cutState` unchanged).** *Today:* `cutState` gives the cut with
+the old term and vote at every `tv = false` point. *With:* `cutStateL` is `RaftState.cutLag` at a point that writes neither
+term nor vote of a `Ready` that changes one and writes something of the batch, else `cutState`; laws `cutStateL_init`,
+`cutStateL_cutOkAt`, `cutStateL_lag`. *Why:* the plan put the lag state in `cutState` itself, but kvraft's `SplitPlan`
+proves `cutState_none`/`cutState_some` by `rfl` at `tv = false` points, which a case split on the term breaks, and this
+stage may not edit kvraft. T3 can fold `cutStateL` into `cutState` once those two lemmas take the `CutOkAt` premise.
+*Risk:* none; new vocabulary. (`RaftState.lagOf`/`cutLag` moved from `Protocol/EnterCutLag.lean` to
+`Protocol/RaftState.lean`, names unchanged, so the vocabulary does not import the protocol's cut laws.)
+
+**`readyEnterAt_cutLag` / `readyEnterAt_crashCutLag` (`InvNode.lean`, new).** *Today:* `readyEnterAt_cut`/`_crashCut`
+at `CutOkAt` points only. *With:* the same at a `CutOkLag` point `wp'`, the states `cutStateL`, and the premise
+`γ.bootLen = 0`. *Why:* T3 (kvraft writes every `Ready` as separate durable writes). *Risk:* the `bootLen` premise
+(deviation from the plan): a booted node's first `Ready` carries the bootstrap entries, whose only volatile witness is
+`witE`'s boot case; `cutWitM` and T1's `cutWit`/`durPers_cutLag_core` have no boot case, so `cutWitV_cut`'s H0 is
+discharged from `γ.reBoot = []` (the batch's first entry is above the base, so not position `0`). kvraft allocates with
+`bootLen = 0` (`cluster_alloc_nb`). Lifting it: a boot case in `cutWit`/`cutWitM` and in `durPers_cutLag_core` (okL's
+third case, `X = γ.reBoot`, at `x ≤ |reBoot|`: `hist_wit` and `cut_ack_wit` each need a variant).
+
+**`readyEnterAt_fromL` (`InvNode.lean`, new).** *Today:* `readyEnterAt_from` enters from `cutState`. *With:*
+`readyEnterAt … wp ⊢ readyEnter … { st with durable := st.cutStateL st' wp } st' ms`. *Why:* after a lag cut the client
+enters the batch from the lag state (the write that completes the batch: `readyEnter`'s live and crash laws). *Risk:* none.
+
+**Internal (for review).**
+- `lagWit γ id D snap es` (`Protocol/GhostState.lean`, after `durWit`): `∃ b l, cutWitV γ id D b l ∗ ⌜H1 ∧ H2⌝`.
+  `ownRawNodeReady_handout(_at)` (`InvRawnodeReady.lean`) gains it as a last output, from the clause `ownRaftGhost_cut`
+  hands out (H1: `Hpvl`, the loan's snapshot is `prev`; H2: the batch is `nextUnstable`, a suffix of the unstable
+  entries); `RawNode__ReadyAbs` and `TracedRawNodeReady` drop it. `readyCut` (`InvNodeChan.lean`) gains it against the
+  recorded durable state (`node__run_gated` passes it); `readyEnterAtI` (`InvApi.lean`) gains it against `st.durable`
+  (`readyEnterAtI_intro`'s new last premise, from `readyCut` at the receive), and its point disjunct reads
+  `⌜CutOkAt ∨ CutOkLag⌝ ∗ durPers …` (existing laws: `Hcw.elim (·.1) (·.1)`).
+- `lagWit_cutWitM` (`Protocol/CutWitV.lean`): `γ.reBoot = [] → CutOk … k → (snap.isSome ∨ 0 < k) → lagWit ⊢ cutWitM`.
+- `durPers_prefix_lastTerm`, `durPers_cutLag_term` (`Protocol/EnterCutLag.lean`): the lag cut's term is at most the
+  batch's; `raft_cut_coreLag`, `raft_cutQLag`, `raft_crash_cutQLag` (no other caller) return it, for `raftState`'s
+  `termLB` at the lag state.
+
+**Not done.** No crash law at a `CrashOkTV` point *after* a lag point (the T3 order writes the hard state last, entering
+the batch); the `CutOk` conflict condition is unchanged (the witness at the cut needs the first entry new to the durable
+state, which `CutOk` states). The API interfaces regenerated (`interface/`).

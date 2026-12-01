@@ -8,6 +8,67 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: new node-API vocabulary `NodeDriverState.CutOkLag` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (new definition, exported vocabulary).
+- **Defect.** The node API had no write point for a `Ready` that changes the term or the vote other than the whole batch
+  (`CutOkAt` requires the term and vote kept; `CrashOkTV` writes them first): #66's order (entries before the hard state,
+  for every `Ready`) had no cut point.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3";
+- **Change.** `CutOkLag st st' wp := wp.tv = false ∧ ¬ (term and vote kept) ∧ ∃ es L, st'.handling = some (es, L) ∧
+  wp.snap = L.isSome ∧ (L.isSome ∨ 0 < wp.k) ∧ CutOk st.durable (L.map (·.snap)) es wp.k` (the plan's text, unchanged).
+  Additive: no existing statement reads it.
+- **Decision.** The T2 plan ("Planned laws", stage 1a), helper s3, 2026-12-01; for the lead's review.
+
+## 2026-12-01: new node-API vocabulary `NodeDriverState.cutStateL` (`cutState` with the lag cuts), not a change of `cutState` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (new definition and its laws `cutStateL_init`,
+  `cutStateL_cutOkAt`, `cutStateL_lag`).
+- **Defect.** The plan had `cutState` give the lag state at a `CutOkLag` point. Changing `cutState`'s definition breaks
+  kvraft's `cutState_none`/`cutState_some` (`KvRaft/.../kvraft/SplitPlan.lean`, `unfold; rw; rfl` at a point with the
+  term kept, which the new definition only reaches through a case split on the term), a client this stage may not edit.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3";
+- **Change.** A new `cutStateL st st' wp`: the lag cut (`st.durable.cutLag (if wp.snap then L.map (·.snap) else none)
+  es wp.k`) where the point writes neither term nor vote of a `Ready` that changes one and writes something; else
+  `cutState`. Equal to `cutState` at `WritePt.init` and every `CutOkAt` point (laws). `RaftState.lagOf`/`cutLag` moved
+  from `Protocol/EnterCutLag.lean` to `Protocol/RaftState.lean` (names unchanged) for the vocabulary. T3 may fold it into
+  `cutState` when kvraft's two lemmas take the `CutOkAt` premise.
+- **Decision.** Helper s3, 2026-12-01 (forced by the no-client-edit rule); for the lead's review.
+
+## 2026-12-01: new node-API law `readyEnterAt_cutLag` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/InvNode.lean` (new theorem; internal `ApiImpl.readyEnterAtI_cutLag`, `InvApi.lean`).
+- **Defect.** No live law moved the durable state to a cut of a term-changing `Ready` (see `CutOkLag`).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3"; Proved from T1's `raft_cutQLag` with the witness `cutWitM` (`lagWit_cutWitM`, over
+  `cutWitV_cut`), H1/H2 discharged at the `RawNode`'s `Ready` (`ownRawNodeReady_handout_at`).
+- **Change.** `↑N ⊆ E → γ.bootLen = 0 → st.CutOkLag st' wp' → wp.le wp' → readyEnterAt … wp -∗ notCrashed -∗
+  raftState γ id (st.cutStateL st' wp) ∗ nodeRunning n γ N q ={E}=∗ notCrashed ∗ readyEnterAt … wp' ∗ raftState γ id
+  (st.cutStateL st' wp') ∗ nodeRunning n γ N q`. **Deviation from the plan:** the premise `γ.bootLen = 0`. A booted
+  node's first `Ready` carries the bootstrap entries, whose only witness is `witE`'s boot case, which `cutWitM` (and T1's
+  `cutWit`, `durPers_cutLag_core`) do not have (`cutWitV_cut`'s H0). kvraft's cluster has `bootLen = 0`
+  (`cluster_alloc_nb`). Removing it needs a boot case in `cutWit`/`cutWitM` and in `durPers_cutLag_core` (okL's third
+  case at `x ≤ |reBoot|`), not attempted.
+- **Decision.** The T2 plan, with the `bootLen` premise added by helper s3, 2026-12-01; for the lead's review.
+
+## 2026-12-01: new node-API law `readyEnterAt_crashCutLag` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/InvNode.lean` (new theorem; internal `ApiImpl.readyEnterAtI_crashCutLag`).
+- **Defect.** As `readyEnterAt_cutLag`, at a crash.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3"; From `raft_crash_cutQLag` and `raft_crash`.
+- **Change.** As `readyEnterAt_crashCut` with `γ.bootLen = 0 → st.CutOkLag st' wp'` for `st.CutOkAt st' wp'` and
+  `cutStateL` for `cutState` (input and output).
+- **Decision.** As `readyEnterAt_cutLag`.
+
+## 2026-12-01: new node-API law `readyEnterAt_fromL` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/InvNode.lean` (new theorem; internal `ApiImpl.readyEnterAtI_fromL`).
+- **Defect.** After a lag cut the client's durable state is `cutStateL`, not `cutState`, so `readyEnterAt_live`/`_crash`
+  (stated at `cutState`) cannot enter the batch from there.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3"; `api_enter` enters from any durable state (as `readyEnterAtI_from`).
+- **Change.** `readyEnterAt … wp ⊢ readyEnter n γ N id { st with durable := st.cutStateL st' wp } st' ms`; the client
+  enters with `readyEnter`'s laws.
+- **Decision.** Helper s3, 2026-12-01 (needed by `cutStateL`); for the lead's review.
+
 ## 2026-12-01: `raft.Step.spec`, `RawNode.Step.spec` and `RawNode.Step.form` (`apiSpec`) take the message's F3 (`"#Hf3"`) (#66 tier 2, T2 (A), phase 4b items 4-5)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raft__Step.lean` (`raft.Step.spec`), `Spec/go_etcd_io/raft/v3/RawNode__Step.lean`
