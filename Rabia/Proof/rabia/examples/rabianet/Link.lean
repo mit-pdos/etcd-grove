@@ -5,8 +5,8 @@
 their proofs (`OrchProof.lean`, `ClientProof.lean`, `ServerProof.lean`) and their callees' linked
 results: the configuration protocol (`ConfProof.lean`, over `net`'s proofs: `confNetDeps`), the
 server's (`roles/server/Link.lean`, `EtcdGrove.dsvrabia`), remote's (`Check`, `ServeClient`), the
-model's and the codec's; the deployment's check (`WellFormed`, over `Deployment.Addrs`, `AddrOk`,
-`decimal`) and the entry points' `specBad`s from it. Hand-written, as vr's and swiftpaxos's (no
+model's and the codec's; the deployment's check (`WellFormed`, over `Deployment.Addrs` and `scw.AddrOk`'s
+linked result, `EtcdGrove.scw.wp_AddrOk`) and the entry points' `specBad`s from it. Hand-written, as vr's and swiftpaxos's (no
 `etc/gen-link.py` mode: the callees' arguments are proofs applied to proofs). The library hypotheses
 (`zerolog.Hyps`, `os.signal.NoSignals`, `math.rand.Hyps`) stay instance arguments; the top level
 supplies them.
@@ -21,8 +21,7 @@ public import Rabia.Proof.rabia.examples.rabianet.CodecProof
 public import Rabia.Proof.rabia.examples.rabianet.ModelProof
 public import Rabia.Proof.rabia.examples.rabianet.EntryBad
 public import Rabia.Proof.rabia.examples.rabianet.WellFormed
-public import Rabia.Proof.rabia.examples.rabianet.AddrOk
-public import Rabia.Proof.rabia.examples.rabianet.decimal
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Rabia.Proof.rabia.examples.rabianet.Deployment__Addrs
 public import Rabia.Proof.rabia.examples.rabianet.attempt
 public import Rabia.Proof.rabia.internal.config.CalcConstants
@@ -61,7 +60,7 @@ variable [package_sem : Perennial.rabia.examples.rabianet.Assumptions]
 /-- **The deployment's check** (`WellFormed(d)`; no deployment fixed: also the malformed
 deployments' machines). -/
 theorem wp_WellFormed : Perennial.rabia.examples.rabianet.WellFormed.spec (GF := GF) (hG := hG) :=
-  WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
+  WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk
 
 /-- The orchestrator on a malformed deployment, linked. -/
 theorem wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG) :=

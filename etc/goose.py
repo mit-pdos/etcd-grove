@@ -1371,6 +1371,7 @@ PROJECTS = [
                     "os/signal=", "io/ioutil=",
                     "encoding/json=", "path/filepath=", "internal/filepathlite=",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                     "bufio=", "container/heap=", "path="],

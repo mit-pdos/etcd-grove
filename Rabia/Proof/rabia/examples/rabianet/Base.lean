@@ -9,6 +9,7 @@ public import Rabia.Proof.rabia.internal.message.Base
 public import Rabia.Proof.rabia.internal.tcp.Base
 public import Rabia.Proof.rabia.roles.server.Base
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base
 public import Perennial.Proof.io.Base
 public import Perennial.Proof.log.Base
 public import Proof.math.rand.Base

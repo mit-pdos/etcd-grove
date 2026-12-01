@@ -513,6 +513,8 @@ rabianet; etcd/dist's original), and so are their proofs (vr's `AddrOk.lean` 317
 lines; rabia's would be the third copy, swiftpaxos's the fourth). A common home needs a shared Go package
 (e.g. `examples/lib/deploy`, with one proof in `Net/`), which each example's Go module would `replace`
 as it does remote: a separate item, not this conversion's?
+Decided (2026-12-01): the shared package `scw` (`notes/scw.md`); rabianet's copy and its proofs are deleted,
+`WellFormed` calls `scw.AddrOk` and its proof takes `scw.AddrOk.spec` (linked: `EtcdGrove.scw.wp_AddrOk`).
 
 **Q7. `etc/kitlibs-check-test`'s rabia fixtures** (§6): re-point to another kit, freeze, or retire.
 

@@ -71,6 +71,7 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `rabianet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
   e_internal_reflectcore : G pkg_id.internal.reflectcore = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectcore
@@ -144,6 +145,10 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_rabia_roles_server_layers_proxy : G pkg_id.rabia.roles.server.layers.proxy = isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server.layers.proxy
   e_rabia_roles_server : G pkg_id.rabia.roles.server = isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server
   e_rabia_examples_rabianet : G pkg_id.rabia.examples.rabianet = isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
@@ -435,7 +440,12 @@ theorem wf_rabia_roles_server {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_rabia_examples_rabianet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.rabia.examples.rabianet G :=
-  And.intro h.e_rabia_examples_rabianet ⟨wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_rabia_internal_config h, wf_rabia_internal_message h, wf_rabia_internal_tcp h, wf_rabia_roles_server h, True.intro⟩
+  And.intro h.e_rabia_examples_rabianet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_rabia_internal_config h, wf_rabia_internal_message h, wf_rabia_internal_tcp h, wf_rabia_roles_server h, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=

@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.github_com.anishathalye.porcupine
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.log
 public import Perennial.GeneratedProof.math.rand
