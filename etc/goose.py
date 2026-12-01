@@ -1233,6 +1233,7 @@ PROJECTS = [
         lean_roots=["github.com/imdea-software/swiftpaxos-epaxos=Epaxos",
                     "github.com/emirpasic/gods=",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                     "bufio=", "encoding/json=", "net/url=", "path=", "crypto/tls=",

@@ -70,6 +70,7 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `epaxosnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
   e_internal_reflectcore : G pkg_id.internal.reflectcore = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectcore
@@ -146,6 +147,10 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_mit_pdos_etcd_grove_examples_lib_lintest_perclient : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
   e_github_com_mit_pdos_etcd_grove_examples_lib_remote : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote
   e_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet : G pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
@@ -449,7 +454,12 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet G :=
-  And.intro h.e_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet ⟨wf_bufio h, wf_encoding_binary h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_time h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_epaxos_config h, wf_github_com_imdea_software_swiftpaxos_epaxos_dlog h, wf_github_com_imdea_software_swiftpaxos_epaxos_epaxos h, wf_github_com_imdea_software_swiftpaxos_epaxos_master h, wf_github_com_imdea_software_swiftpaxos_epaxos_replica_defs h, wf_github_com_imdea_software_swiftpaxos_epaxos_state h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_anishathalye_porcupine h, wf_errors h, True.intro⟩
+  And.intro h.e_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_bufio h, wf_encoding_binary h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_time h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_epaxos_config h, wf_github_com_imdea_software_swiftpaxos_epaxos_dlog h, wf_github_com_imdea_software_swiftpaxos_epaxos_epaxos h, wf_github_com_imdea_software_swiftpaxos_epaxos_master h, wf_github_com_imdea_software_swiftpaxos_epaxos_replica_defs h, wf_github_com_imdea_software_swiftpaxos_epaxos_state h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_anishathalye_porcupine h, wf_errors h, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=

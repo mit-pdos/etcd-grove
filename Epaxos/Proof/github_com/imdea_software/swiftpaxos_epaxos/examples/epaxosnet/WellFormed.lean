@@ -9,7 +9,7 @@ module
 
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.WellFormed
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Deployment__Addrs
-public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.RPCAddr
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.portAlone
 
@@ -97,7 +97,7 @@ private theorem allAddrs_eq (D : epaxos_dist.Deployment) :
   simp [Deployment.allAddrs, Deployment.rpcAddrs]
 
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
-    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG))
+    (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF) (hG := hG))
     (wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG))
     (wp_portAlone : portAlone.spec (GF := GF) (hG := hG)) :
     WellFormed.spec (GF := GF) (hG := hG) := by

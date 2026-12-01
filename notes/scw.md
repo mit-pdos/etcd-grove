@@ -43,6 +43,10 @@ takes `scw.AddrOk.spec` as a callee, which its `Link.lean` passes as `EtcdGrove.
   boot, `BootLinked.lean`, runs scw's initializer between `errors`' and `strings`').
 - craq: `examples/dsverify/craq/examples/craqnet` (part `Craq/`; its hand-written boot runs scw's
   initializer between `errors`' and remote's).
+- epaxos: `examples/dsverify/epaxos/examples/epaxosnet` (part `Epaxos/`; its hand-written boot,
+  `BootLinked.lean`, runs scw's initializer last, after `bufio`'s). It keeps its own `decimal`
+  (`epaxosnet.decimal`, with its proof): its `port(addr)` reads the port with it, and scw exports
+  only `AddrOk`.
 
 (vr's own hand-written boot, `vsrnet/BootLinked.lean`, runs it last, after `jsoncodec`'s.)
 
