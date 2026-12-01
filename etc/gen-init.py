@@ -7079,6 +7079,38 @@ calls).''',
 PAXOS_PKG = 'github_com.xiang90.paxos'
 
 
+# craq (notes/craq-plain-plan.md): its own part `Craq/` (etc/goose.py's project craq): go-craq's
+# packages and the driver `craqnet` (every machine's program: `craqnet`'s initialization, then its entry
+# point; its package table, `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external;
+# their `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`). Until
+# 2026-12-01 the kit `etc/dsv/craq.py`.
+CRAQ_PKG = 'github_com.despreston.go_craq'
+
+
+def craq_special(g):
+    """Configurations of craq's packages (`g`: this file's globals)."""
+    SPECIAL, FIN_PRE, DSV_CRAQ = {}, g.FIN_PRE, CRAQ_PKG
+    # go-craq's `errors.New` package variables: each package's fact (its `Base.lean`) is their
+    # `errors.newVar`s (as the lab's `PkgState.lean`)
+    _CRAQ_ERRS = {'store': ['ErrNotFound', 'ErrDirtyItem'],
+                  'node': ['errNoSuccessor', 'errNoTail', 'errNotTail', 'errTailVersion'],
+                  'coordinator': ['ErrEmptyChain', 'errLastNode', 'errDisconnected', 'ErrVersions']}
+    for _p, _xs in _CRAQ_ERRS.items():
+        SPECIAL[f'{DSV_CRAQ}.{_p}'] = dict(
+            doc=f'''Its fact (`Base.lean`): its error variables ({", ".join("`" + x + "`" for x in _xs)}, translated
+`errors.New` calls) each hold `errors.New` of their message (`errors.newVar`). Its initializer
+allocates them, initializes its imports and runs their translated initializers.''',
+            imports=['Perennial.Proof.errors.NewVar'],
+            alloc_types={x: 'GoInterface' for x in _xs},
+            before=dict({x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+                         for x in _xs}, **{'$end': ['try wp_auto']}),
+            finish=[f'ipersist H{x}' for x in _xs] + FIN_PRE[:6] + ['imodintro',
+                   'unfold _root_.Perennial.errors.newVar'] +
+                   [l for x in _xs[:-1] for l in ['isplitr', f'· iexists _; iframe H{x} S{x} M{x}']] +
+                   [f'iexists _; iframe H{_xs[-1]} S{_xs[-1]} M{_xs[-1]}'])
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7133,6 +7165,18 @@ PLAIN_PARTS = [
         pkgs=[PAXOS_PKG, f'{PAXOS_PKG}.examples.paxosnet'],
         programs={f'{PAXOS_PKG}.examples.paxosnet':
                   f'Proof/{PAXOS_PKG.replace(".", "/")}/examples/paxosnet/PkgTable.lean'},
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    Part(
+        name='craq', root='Craq',
+        pkgs=[f'{CRAQ_PKG}.{p}' for p in ['transport', 'store', 'store.kv', 'node', 'coordinator',
+                                          'transport.netrpc', 'examples.craqnet']],
+        programs={f'{CRAQ_PKG}.examples.craqnet':
+                  f'Proof/{CRAQ_PKG.replace(".", "/")}/examples/craqnet/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as Net's rpcdriver)
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=craq_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
 ]

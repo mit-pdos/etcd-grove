@@ -1236,6 +1236,30 @@ PROJECTS = [
         owned=[os.path.join("github_com", "xiang90")],
     ),
     Project(
+        name="craq",
+        # craq (notes/craq-plain-plan.md; etcd-grove#76): a key-value store replicated by go-craq's
+        # chain replication over net/rpc over HTTP, dsverify-lab's craq-bump-1 fork of
+        # despreston/go-craq (examples/craq/fork/go-craq at lab master 915f964, fork a0238ac) with our
+        # driver on examples/lib/remote, `examples/dsverify/craq` (a Go module of its own, module path
+        # the fork's). Into the part `Craq/`, with remote, `net`, `net/rpc` and `net/http` the part
+        # `Net/`'s (the models: std_models), lintest and porcupine the main tree's. Until 2026-12-01
+        # the kit `etc/dsv/craq.py` (project dsv-craq, into `Dsverify/`, notes/dsv-craq.md).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "craq"),
+        root="Craq",
+        lean_roots=["github.com/despreston/go-craq=Craq",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                    "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=["./transport", "./transport/netrpc", "./store", "./store/kv", "./node",
+                  "./coordinator", "./examples/craqnet"],
+        owned=[os.path.join("github_com", "despreston")],
+        std_models=["net/rpc", "net/http"],
+    ),
+    Project(
         name="gods",
         # gods v1.18.1 from its model, models/gods (gods' code but the red-black tree iterator's
         # Next/Prev, rewritten without goto: models/README.md), with its bodies, into the main tree

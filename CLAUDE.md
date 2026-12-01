@@ -190,6 +190,13 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   `dist-std`), `math/rand` lemmas and `PkgInitFirst`; its extension list `netShaExts` is
   `GooseLang/Ext/Net/ShaExts.lean`. Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of
   `DRIVERS`. Nothing outside it imports it; trust base: `etc/tcb-collections/swiftpaxos.txt`.
+- `Craq/` is another: craq (`notes/craq-plain-plan.md`), a key-value store replicated by go-craq's chain
+  replication (dsverify-lab's fork of despreston/go-craq) over net/rpc over HTTP, with our driver
+  `examples/dsverify/craq/examples/craqnet` (project `craq`), over `Net/`'s `net`, net/rpc, net/http,
+  remote and its bounds and the main tree's lintest, porcupine and first-run lemma; no copies. Its
+  result `craq_robust` is vr's form; its initializers by `etc/gen-init.py` (its entry of `PLAIN_PARTS`),
+  its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports
+  it; trust base: `etc/tcb-collections/craq.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py
