@@ -2,7 +2,7 @@
 module
 
 public import Perennial.Code.io
-public import Vr.Code.log.slog
+public import Code.log.slog
 public import Perennial.Code.math
 public import Perennial.Code.sort
 public import Vr.Code.github_com.tangledbytes.go_vsr.pkg.assert

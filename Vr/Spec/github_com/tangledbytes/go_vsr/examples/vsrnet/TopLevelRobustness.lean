@@ -4,7 +4,7 @@
 fork of tangledbytes/go-vsr and our driver, `examples/dsverify/vr`), **over every deployment** `d`
 (`vr_dist.Deployment`, Go's `vsrnet.Deployment`: each server machine's go-vsr and configuration
 addresses, each client machine's serve, configuration and go-vsr addresses), passed to every machine's
-program as a Go value (`deploymentLit d`, `TopLevelDefs.lean`). Every program first checks `d` (Go's
+program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
 `vsrnet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 13` clients, every address valid and distinct from
 the others, and the servers' go-vsr addresses increasing in go-vsr's member order) and returns at once
 if the check fails, so the statement takes no premise on `d`: on a malformed deployment every machine
@@ -48,7 +48,7 @@ extension allows (connections cut at any read or write, any delay, a dial refuse
 clients' own panics (go-vsr's assertions, an index out of range) are excluded too.
 
 **The bounds** are the proof's. Steps: remote's clock hands out one receipt per step and its counters
-must not wrap (`remoteStepBound`, `Vr/Proof/Bounds.lean`). Threads: none.
+must not wrap (`remoteStepBound`, `Net/Proof/.../examples/lib/remote/Bounds.lean`). Threads: none.
 
 **Premises**: none. The deployment is checked by the programs (above); the configuration is chosen by
 the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to be
@@ -59,11 +59,18 @@ network). Trusted besides: the Goose translation of the fork and the driver
 (`Vr/Code/github_com/tangledbytes/`), the `encoding/json` model (`models/encoding/json`) with the codec
 generated from `examples/vsrnet/json.toml` (`models/json/jsongen.py`), the `log/slog` model (translated
 with its bodies); the axioms the proof rests on are listed in `etc/tcb-collections/vr.txt` (none).
+
+This file holds everything the theorem is stated in beyond the translated Go and the framework, in
+reading order: the deployment (`vr_dist.Deployment`, Go's `vsrnet.Deployment` field by field), the
+deployment as a Go value (`deploymentLit`), the three programs (`orchProg`, `clientProg`,
+`serverProg`), the machines (`machines`), and the statement (`vr_robust.spec`).
 -/
 module
 
-public import Vr.Proof.Bounds
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.TopLevelDefs
+public import GooseLang.Ext.Net.Adequacy
+public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.examples.vsrnet
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
+public import Robustness.Statement
 
 @[expose] public section
 
@@ -74,6 +81,96 @@ set_option linter.iris.style.nameCheck false
 namespace Perennial
 
 open Iris Iris.BI Net
+
+namespace vr_dist
+
+/-! ## The deployment, as the programs receive it -/
+
+/-- Go's `vsrnet.ServerAddrs`: a server machine's go-vsr address (its replica's) and its
+configuration listener's. -/
+structure ServerAddrs where
+  vsr : GoString
+  conf : GoString
+
+/-- Go's `vsrnet.ClientAddrs`: a client machine's serve address (the orchestrator's calls), its
+configuration listener's, and its go-vsr client's own (parsed by go-vsr, never listened on). -/
+structure ClientAddrs where
+  serve : GoString
+  conf : GoString
+  vsr : GoString
+
+/-- Go's `vsrnet.Deployment`: the server machines (`servers[i]` runs replica `i`) and the client
+machines (`clients[c]` is client `c`'s, go-vsr client ID `c + 1`). Which deployments the programs
+run is Go's `vsrnet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 13` clients, every address valid
+(`Net.addrOk`) and distinct from the others, the servers' go-vsr addresses increasing in go-vsr's
+member order; on any other deployment every machine's program returns at once. -/
+structure Deployment where
+  servers : List ServerAddrs
+  clients : List ClientAddrs
+
+/-! ## The programs -/
+
+section programs
+variable [GooseExts] [GoGlobalContext]
+
+open github_com.tangledbytes.go_vsr.examples in
+/-- **The deployment as a Go value**: the composite literal
+`vsrnet.Deployment{Servers: []vsrnet.ServerAddrs{{VSR: …, Conf: …}, …},
+Clients: []vsrnet.ClientAddrs{{Serve: …, Conf: …, VSR: …}, …}}`, field for field `d`. -/
+def deploymentLit (d : Deployment) : Expr :=
+  let lit (t : go.GoType) (es : List keyed_element) :=
+    App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
+  let fld (n : GoString) (t : go.GoType) (e : Expr) :=
+    KeyedElement (some (KeyField n)) (ElementExpression t e)
+  let srvE (s : ServerAddrs) := KeyedElement none (ElementExpression vsrnet.ServerAddrs.ty
+    (lit vsrnet.ServerAddrs.ty [fld go!"VSR" go.string (Val #s.vsr), fld go!"Conf" go.string (Val #s.conf)]))
+  let cliE (c : ClientAddrs) := KeyedElement none (ElementExpression vsrnet.ClientAddrs.ty
+    (lit vsrnet.ClientAddrs.ty [fld go!"Serve" go.string (Val #c.serve),
+      fld go!"Conf" go.string (Val #c.conf), fld go!"VSR" go.string (Val #c.vsr)]))
+  lit vsrnet.Deployment.ty
+    [fld go!"Servers" (go.GoType.SliceType vsrnet.ServerAddrs.ty)
+       (lit (go.GoType.SliceType vsrnet.ServerAddrs.ty) (d.servers.map srvE)),
+     fld go!"Clients" (go.GoType.SliceType vsrnet.ClientAddrs.ty)
+       (lit (go.GoType.SliceType vsrnet.ClientAddrs.ty) (d.clients.map cliE))]
+
+variable [GoSemanticsFunctions]
+
+open github_com.tangledbytes.go_vsr.examples in
+/-- **The orchestrator's machine's program**: `vsrnet`'s initialization, then `vsrnet.Orch(d)`
+(`WellFormed(d)`, then: the configuration chosen and sent, `remote.Check` of the clients'
+operations). -/
+def orchProg (d : Deployment) : Expr :=
+  vsrnet.initialize' #() ;;
+  App (Val (@! vsrnet.Orch)) (deploymentLit d)
+
+open github_com.tangledbytes.go_vsr.examples in
+/-- **Client `c`'s machine's program**: `vsrnet`'s initialization, then `vsrnet.Client(d, c)`
+(`WellFormed(d)` and `c < len(d.Clients)`, then its go-vsr client and `remote.ServeClient` at its
+serve address). -/
+def clientProg (d : Deployment) (c : Nat) : Expr :=
+  vsrnet.initialize' #() ;;
+  App (App (Val (@! vsrnet.Client)) (deploymentLit d)) (Val #(W64 c))
+
+open github_com.tangledbytes.go_vsr.examples in
+/-- **Server `i`'s machine's program**: `vsrnet`'s initialization, then `vsrnet.Server(d, i)`
+(`WellFormed(d)` and `i < len(d.Servers)`, then go-vsr replica `i`). -/
+def serverProg (d : Deployment) (i : Nat) : Expr :=
+  vsrnet.initialize' #() ;;
+  App (App (Val (@! vsrnet.Server)) (deploymentLit d)) (Val #(W64 i))
+
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`: the
+orchestrator (`σ 0`), client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`), server `i`'s
+machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`). -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (orchProg d, σ 0) ::
+    ((List.range d.clients.length).map (fun c => (clientProg d c, σ (1 + c))) ++
+     (List.range d.servers.length).map (fun i => (serverProg d i, σ (1 + d.clients.length + i))))
+
+end programs
+
+end vr_dist
+
+/-! ## The statement -/
 
 namespace github_com.tangledbytes.go_vsr.examples.vsrnet
 

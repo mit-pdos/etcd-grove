@@ -1,7 +1,7 @@
 /-
 Ported from dsverify-lab examples/vr/proof/VsrProof/Spec/client.lean (lab master 915f964;
 notes/dsv-vr.md): over any `GF`, on the net extension; statements the lab's (the configured
-addresses `VsrWire.addrs`; the JSON vocabulary `Spec/jsonlib.lean`'s, the logger `Vr/Spec/log/slog/Logger.lean`'s).
+addresses `VsrWire.addrs`; the JSON vocabulary `Spec/jsonlib.lean`'s, the logger `Spec/log/slog/Logger.lean`'s).
 -/
 /-
 Cross-package specs of `pkg/client` (called by the adapter `examples/vsrnet`): the `*Client`
@@ -16,7 +16,7 @@ module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.network
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.time
-public import Vr.Spec.log.slog.Logger
+public import Spec.log.slog.Logger
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.client.Base
 
 @[expose] public section
@@ -36,6 +36,7 @@ structure client.St where
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : client.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -72,6 +73,7 @@ end defs
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : client.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -86,7 +88,7 @@ with request number 0 and no request pending. -/
 abbrev client.New.spec : Prop :=
   ∀ (F : List w8 → Bool → w64 × w64) (cfg : client.Config) (γ : VsrGhost.Names) (dq : DFrac)
     (ms : List GoString),
-  0 < ms.length → ms.length < 2 ^ 62 → (∀ a ∈ ms, a ∈ VsrWire.addrs) → time.isTime cfg.Time' →
+  0 < ms.length → ms.length < 2 ^ 62 → (∀ a ∈ ms, a ∈ VsrWire.members) → time.isTime cfg.Time' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.client ∗
       cfg.Members' ↦*{dq} ms ∗ network.isNet cfg.Network' γ ∗ network.netSender cfg.Network' ∗
       network.netProtos γ ∗ log.slog.isLogger cfg.Logger' ∗

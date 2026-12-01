@@ -32,6 +32,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -43,7 +44,7 @@ omit [C : models_lab.jsoncodec.JsonCodec GF] in
 /-- The parsed configured members are `addrOk`. -/
 theorem replica.addrs_of_cfg (tcp : Loc) (γ : VsrGhost.Names) (me : GoString)
     (l : List ipv4port.IPv4Port) :
-    network.isTCP (GF := GF) tcp γ me ∗ ([∗list] p ∈ l, ∃ a : GoString, ipv4port.ipCfg p a) ⊢
+    network.isTCP (GF := GF) tcp γ me ∗ ([∗list] p ∈ l, ∃ a : GoString, ⌜a ∈ VsrWire.members⌝ ∗ ipv4port.ipCfg p a) ⊢
       [∗list] m ∈ l, network.addrOk tcp m := by
   induction l with
   | nil =>
@@ -51,7 +52,7 @@ theorem replica.addrs_of_cfg (tcp : Loc) (γ : VsrGhost.Names) (me : GoString)
     iapply (BI.BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   | cons x xs ih =>
     iintro ⟨#Ht, Hl⟩
-    ihave ⟨⟨%a, #Ha⟩, Hl⟩ := (BI.BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hl
+    ihave ⟨⟨%a, -, #Ha⟩, Hl⟩ := (BI.BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hl
     ihave %h := ipv4port.ipCfg_str x a $$ Ha
     iapply (BI.BigSepL.bigSepL_cons (PROP := IProp GF)).2
     isplitl []
@@ -83,7 +84,7 @@ theorem replica.New.wp_proof
   ihave HI : (∃ (n : w64) (ps : List ipv4port.IPv4Port) (k : w64) (s : GoString),
       "i" ∷ i_ptr ↦ n ∗ "Hi0" ∷ ii_ptr ↦ k ∗ "v" ∷ v_ptr ↦ s ∗
       "Hsl" ∷ sl ↦* (ps ++ List.replicate (N - ps.length) (zero_val ipv4port.IPv4Port)) ∗
-      "Hps" ∷ ([∗list] p ∈ ps, ∃ a : GoString, ipv4port.ipCfg p a) ∗
+      "Hps" ∷ ([∗list] p ∈ ps, ∃ a : GoString, ⌜a ∈ VsrWire.members⌝ ∗ ipv4port.ipCfg p a) ∗
       "%Hn" ∷ ⌜sint.nat n = ps.length ∧ ps.length ≤ N ∧ 0 ≤ sint.Z n⌝ : IProp GF)
       $$ [-HΦ Hmem Hstore Hsender Hrep «$res0» «$res1» cfg Hslcap clustermembers]
   · iexists (W64 0), [], _, _
@@ -114,7 +115,7 @@ theorem replica.New.wp_proof
       rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_replicate]
       simp; omega
     ihave ⟨Hel, Hsl⟩ := ownSlice_elem_acc (sint.Z n) _ sl _ _ Hn.2.2 hlk $$ Hsl
-    wp_apply (wp_FromHostPort _ _ a (haddrs a (List.mem_of_getElem? Ha_lookup)))
+    wp_apply (wp_FromHostPort _ _ a (VsrWire.members_sub a (haddrs a (List.mem_of_getElem? Ha_lookup))))
       $$ [Hel] as ⟨%p, Hel, #Hp⟩
     · iexact Hel
     ihave Hsl := Hsl $$ Hel
@@ -138,7 +139,7 @@ theorem replica.New.wp_proof
     iframe
     isplitl []
     · iapply (BI.BigSepL.bigSepL_singleton (PROP := IProp GF)).2
-      iexists a; iexact Hp
+      iexists a; iframe Hp; ipureintro; exact haddrs a (List.mem_of_getElem? Ha_lookup)
     ipureintro
     simp only [List.length_append, List.length_cons, List.length_nil]
     refine ⟨by word, by omega, by word⟩
@@ -154,7 +155,7 @@ theorem replica.New.wp_proof
   ihave #Hsorter := wp_sorter sl $$ []
   · iPkgInit
   wp_apply (sort.wp_Sort (GF := GF) ⟨ipv4port.ByLess.ty, #sl⟩ (ipv4port.cfgList sl)
-      ipv4port.portLt ipv4port.ByLess.swo ps) $$ [Hsl Hps] as %ps' Hpost
+      ipv4port.rankLt ipv4port.ByLess.swo ps) $$ [Hsl Hps] as %ps' Hpost
   · iframe Hsorter
     unfold ipv4port.cfgList
     isplitl [Hsl Hps]

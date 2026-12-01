@@ -17,6 +17,16 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `math/rand`'s `Intn` for a positive bound (vr-plain, 2026-12-01)
+
+- **Limitation.** Perennial proves `math.rand.wp_Intn` with its precondition in a form the drivers do not
+  call it in; the lemma `math.rand.wp_Intn_pos` (`rand.Intn(n)` for `0 < n`: some `x` in `[0, n)`) is a
+  fact about Perennial's own `math/rand`, not about a package of this repository.
+- **Workaround.** `Proof/math/rand/IntnPos.lean` (main tree, moved there from vr's copy of
+  `Dsverify/Proof/math/rand/IntnPos.lean`, which the kits still use).
+- **Proposed change.** Add `wp_Intn_pos` to Perennial's `Proof/math/rand/`; drop both copies.
+- **Status.** Open.
+
 ### `bag_nonblocking_recv_au`: a bag channel's non-blocking receive (2026-11-30, #68, Antithesis's patch R3)
 
 - **Limitation.** `Chan/Idioms/Bag.lean` has the blocking `bag_recv_au` and the non-blocking send

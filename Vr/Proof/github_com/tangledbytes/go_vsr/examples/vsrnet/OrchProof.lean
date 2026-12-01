@@ -8,7 +8,7 @@ porcupine axiom replaced by remote's `Check`, as paxos's kit `Orch.wp_proof`).
 -/
 module
 
-public import Vr.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.ConfDefs
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.KitProofDefs
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check

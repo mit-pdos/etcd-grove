@@ -8,7 +8,7 @@ public import Perennial.GeneratedProof.fmt
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
-public import Vr.Code.log.slog
+public import Code.log.slog
 
 @[expose] public section
 

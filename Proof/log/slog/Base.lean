@@ -7,7 +7,7 @@ are read-only after the initializer (the model has no `SetDefault`).
 module
 
 public import Net.Proof.net.Base
-public import Vr.GeneratedProof.log.slog
+public import GeneratedProof.log.slog
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base

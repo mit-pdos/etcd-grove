@@ -1,6 +1,6 @@
 /-
 The specs of `log/slog` (the model `models/log/slog`, translated with its bodies into the part;
-proved in `Vr/Proof/log/slog/Logger.lean`), the ones the vr kit calls (notes/dsv-vr.md):
+proved in `Proof/log/slog/Logger.lean`), the ones the vr kit calls (notes/dsv-vr.md):
 `New`, the package variable `DiscardHandler`, `Logger.{Debug,Info,Warn,Error}` and the
 package-level `Debug`.
 
@@ -18,7 +18,7 @@ use (a discard handler formats nothing), kept as the vr proofs' call sites state
 -/
 module
 
-public import Vr.Proof.log.slog.Base
+public import Proof.log.slog.Base
 public import Net.Proof.models_lab.Errors
 
 @[expose] public section

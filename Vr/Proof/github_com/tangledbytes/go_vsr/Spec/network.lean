@@ -37,6 +37,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : network.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -135,6 +136,7 @@ end defs
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : network.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]

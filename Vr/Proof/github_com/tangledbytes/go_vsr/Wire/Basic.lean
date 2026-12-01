@@ -123,11 +123,19 @@ theorem protoOf_next (γ : Names) (cid : Nat) (ext R : List w8) (ms : List Msg) 
     ipureintro
     exact ⟨hor, (hpl m hmem).1, (hpl m hmem).2.1, (hpl m hmem).2.2⟩
 
+end defs
+
+section protos
+attribute [local instance] GooseGlobalGS.gooseInvGS
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
+variable [π : NetProtoGS] [vsrCfg : Cfg]
+
 /-- Every configured address's protocols are `protoOf γ` both ways (persistent; the start sets
 them; `network.netProtos` is this). -/
 def protos (γ : Names) : IProp GF :=
   iprop([∗list] a ∈ addrs, addrProto (Gg := G) a (protoOf γ) (protoOf γ))
 
-end defs
+end protos
 
 end VsrWire

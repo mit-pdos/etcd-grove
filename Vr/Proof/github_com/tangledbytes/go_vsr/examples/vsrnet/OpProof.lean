@@ -17,7 +17,7 @@ module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.ClientDefs
 public import Perennial.Spec.time.Sleep
-public import Vr.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.json
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.OpProofDefs
 

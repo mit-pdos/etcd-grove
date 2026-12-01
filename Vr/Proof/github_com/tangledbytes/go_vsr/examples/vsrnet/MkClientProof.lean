@@ -7,7 +7,7 @@ client's invariant (`ClientDefs.lean`).
 
 The library pieces `logger` needs, which no model gives yet (notes/dsv-vr.md, "Hypotheses"), are
 the callees' specs `log.slog.New.spec` and `log.slog.DiscardHandler.load_spec`
-(`Vr/Spec/log/slog/Logger.lean`; `wp_logger`, `KitLib.lean`).
+(`Spec/log/slog/Logger.lean`; `wp_logger`, `KitLib.lean`).
 -/
 module
 

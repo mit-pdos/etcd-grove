@@ -24,7 +24,7 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.log.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.network.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.replica.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.time.Init
-public import Vr.Proof.log.slog.Init
+public import Proof.log.slog.Init
 public import Proof.models_lab.jsoncodec.Init
 public import Proof.net.Init
 public import Proof.runtime.PkgInitExt

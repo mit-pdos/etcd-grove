@@ -9,7 +9,7 @@ the two variables, initializes its imports and runs their translated initializer
 -/
 module
 
-public import Vr.Proof.log.slog.Base
+public import Proof.log.slog.Base
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link

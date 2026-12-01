@@ -1,5 +1,5 @@
--- The copy for the part `Vr/` of `Dsverify/Proof/math/rand/IntnPos.lean` (etc/copy-part.py; rerun it, do not edit).
-/-
+/- Lean-first (no Rocq counterpart).
+
 The package-level `rand.Intn(n)` for a positive `n`, in the form the kits call it (the bound a
 premise of the theorem, `math/rand`'s `isPkgInit` the precondition): Perennial's proved
 `math.rand.wp_Intn` (`Perennial/Proof/math/rand/Intn.lean`, over the trusted models `globalRand`

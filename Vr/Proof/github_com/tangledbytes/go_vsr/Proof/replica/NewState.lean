@@ -30,6 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -106,7 +107,7 @@ theorem replica.wp_onNewState (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc
   ihave #Hfs0 : ([∗list] f ∈ [Fact.msg (.newState (uint.nat ev.ViewNum') logs (uint.nat ev.CommitNum')
       (uint.nat ev.OpNum') (uint.nat ev.ReplicaID'))], VsrGhost.fact γ f) $$ []
   · iapply (BI.BigSepL.bigSepL_singleton (PROP := IProp GF)).2; iexact Hnsf
-  imod VsrReplica.ghost_pure' γ _ (logs.length ≤ 6 * 2 ^ 28)
+  imod VsrReplica.ghost_pure' γ _ (logs.length ≤ 2 ^ 13 * 2 ^ 28)
     (fun s hs hf => by
       have hm : MsgValid s (.newState (uint.nat ev.ViewNum') logs (uint.nat ev.CommitNum')
           (uint.nat ev.OpNum') (uint.nat ev.ReplicaID')) :=

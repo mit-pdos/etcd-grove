@@ -7,7 +7,7 @@ public import Code.encoding.json
 public import Vr.Code.github_com.tangledbytes.go_vsr.pkg.events
 public import Vr.Code.github_com.tangledbytes.go_vsr.pkg.log
 public import Perennial.Code.io
-public import Vr.Code.log.slog
+public import Code.log.slog
 public import Perennial.Code.math.rand
 public import Net.Code.net
 public import Perennial.Code.time
@@ -132,8 +132,11 @@ attribute [irreducible] State.ty
 noncomputable def WellFormed [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/tangledbytes/go-vsr/examples/vsrnet.WellFormed"
 
-noncomputable def InOrder [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/tangledbytes/go-vsr/examples/vsrnet.InOrder"
+noncomputable def parsesBack [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/tangledbytes/go-vsr/examples/vsrnet.parsesBack"
+
+noncomputable def VsrOk [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/tangledbytes/go-vsr/examples/vsrnet.VsrOk"
 
 noncomputable def AddrOk [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/tangledbytes/go-vsr/examples/vsrnet.AddrOk"
@@ -456,7 +459,7 @@ noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- WellFormed says whether d is a deployment the system runs: 1 to MaxServers servers, 1 to
     MaxClients clients, every address (Addrs) valid (AddrOk) and distinct from the others, and the
-    servers' go-vsr addresses in go-vsr's order (InOrder).
+    go-vsr addresses ones go-vsr takes as they are, the servers' in its member order (VsrOk).
 
     go: deployment.go:73:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
@@ -478,7 +481,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (App (App (Val (GoInstruction (FuncResolve InOrder []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve VsrOk []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -526,20 +529,67 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- InOrder says whether the servers' go-vsr addresses are strictly increasing in go-vsr's order
-    (ipv4port's Less: by port on the same IP, else by the IPs' first two bytes), every pair of
-    them: then go-vsr's replicas and clients, which sort the members they are given
-    (sort.Sort(ipv4port.ByLess)), keep them in d's order, so that replica i's own address is the
-    i-th member, and the order sorted is a strict order on them (what sort.Sort's spec needs:
-    ipv4port's Less is not a strict weak order on all addresses, as on 10.77.1.1 and 10.77.2.1,
-    which it does not order, with 10.77.1.1:2 after 10.77.1.1:1). Its addresses must be AddrOk.
+/-- parsesBack says whether go-vsr's parse of a (ipv4port's FromHostPort) succeeds and gives a back
+    (its String()), and returns the parse: what go-vsr's network.TCP keys its connections by and
+    listens at. (On an AddrOk address it always does; checked here, so that the proof need not show
+    that go-vsr's parser and AddrOk agree.)
 
-    go: deployment.go:96:6 -/
-noncomputable def InOrder.impl [GooseExts] [GoGlobalContext] : val :=
+    go: deployment.go:93:6 -/
+noncomputable def parsesBack.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "a" (App (Val (GoInstruction (GoAlloc go.string))) (Var "a"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Var "p"))
+  (Let "$r1" (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty) go!"String"))) (Var "p")) (Val #())) (App (Val (GoInstruction (GoLoad go.string))) (Var "a"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "a"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty) go!"FromHostPort"))) (Var "p")) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Var "p"))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
+
+/-- VsrOk says whether every go-vsr address of d (the clients' and the servers') parses back
+    (parsesBack), and the servers' are strictly increasing in go-vsr's order (ipv4port's Less: by
+    port on the same IP, else by the IPs' first two bytes), every pair of them: then go-vsr's
+    replicas and clients, which sort the members they are given (sort.Sort(ipv4port.ByLess)), keep
+    them in d's order, so that replica i's own address is the i-th member, and the order sorted is
+    a strict order on them (what sort.Sort's spec needs: ipv4port's Less is not a strict weak order
+    on all addresses, as on 10.77.1.1 and 10.77.2.1, which it does not order, with 10.77.1.1:2
+    after 10.77.1.1:1).
+
+    go: deployment.go:109:6 -/
+noncomputable def VsrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ServerAddrs.ty)]))) (Val #())) (Var "$a0"))))
   (Let "ps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Val #())))
@@ -590,11 +640,57 @@ noncomputable def InOrder.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType ServerAddrs.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerAddrs.ty go!"VSR"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty) go!"FromHostPort"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Var "ps")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (Var "$a0")))
-  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerAddrs.ty go!"VSR"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (App (App (Val (GoInstruction (FuncResolve parsesBack []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Var "p"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Var "ps")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty))) (Pair (Var "p") (Var "$r0"))))))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Pair (Var "ps") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ClientAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Clients"))) (Var "d")))
+  (Let "c" (App (Val (GoInstruction (GoAlloc ClientAddrs.ty))) (App (Val (GoInstruction (GoZeroVal ClientAddrs.ty))) (Val #())))
+  (App (App (Val (slice.forRange ClientAddrs.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ClientAddrs.ty go!"VSR"))) (Var "c")))
+  (App (App (Val (GoInstruction (FuncResolve parsesBack []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -604,14 +700,13 @@ noncomputable def InOrder.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
-  (Lam BAnon
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (Var "$r0")))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.ipv4port.IPv4Port.ty)))) (Pair (Var "ps") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore ClientAddrs.ty))) (Pair (Var "c") (Var "$value")))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
 /-- AddrOk is the net extension's addrOk (Lean: Net.addrOk): a canonical a.b.c.d:p, the first octet
@@ -619,7 +714,7 @@ noncomputable def InOrder.impl [GooseExts] [GoGlobalContext] : val :=
     etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
     (On such a string go-vsr's FromHostPort succeeds and its String() is the string itself.)
 
-    go: deployment.go:117:6 -/
+    go: deployment.go:137:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -729,7 +824,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:147:6 -/
+    go: deployment.go:167:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -807,7 +902,7 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
     addresses 7541..7546), as the old Addrs(), CfgAddrs() and ClientAddrs() had them, less the
     orchestrator's unused ones.
 
-    go: deployment.go:166:6 -/
+    go: deployment.go:186:6 -/
 noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (App (Val (GoInstruction (GoZeroVal Deployment.ty))) (Val #())))
@@ -6145,7 +6240,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Pair_instance : Pair.TypeAssumptions
   State_instance : State.TypeAssumptions
   WellFormed_unfold : FuncUnfold WellFormed [] WellFormed.impl
-  InOrder_unfold : FuncUnfold InOrder [] InOrder.impl
+  parsesBack_unfold : FuncUnfold parsesBack [] parsesBack.impl
+  VsrOk_unfold : FuncUnfold VsrOk [] VsrOk.impl
   AddrOk_unfold : FuncUnfold AddrOk [] AddrOk.impl
   decimal_unfold : FuncUnfold decimal [] decimal.impl
   ExampleDeployment_unfold : FuncUnfold ExampleDeployment [] ExampleDeployment.impl
@@ -6246,7 +6342,8 @@ attribute [instance] Assumptions.ServerAddrs_instance
   Assumptions.Pair_instance
   Assumptions.State_instance
   Assumptions.WellFormed_unfold
-  Assumptions.InOrder_unfold
+  Assumptions.parsesBack_unfold
+  Assumptions.VsrOk_unfold
   Assumptions.AddrOk_unfold
   Assumptions.decimal_unfold
   Assumptions.ExampleDeployment_unfold

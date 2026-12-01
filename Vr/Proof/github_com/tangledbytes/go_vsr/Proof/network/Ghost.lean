@@ -15,7 +15,7 @@ registry, the sender's pool).
 module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.network
-public import Vr.Spec.log.slog.Logger
+public import Spec.log.slog.Logger
 public import Net.Proof.net.Errors
 public import Proof.net.ErrOrNil
 
@@ -31,6 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 section connL
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- The `*TCPConn` `c` is the end `s` of `cn` (some dialed address and local/remote addresses;
@@ -42,6 +43,7 @@ end connL
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : network.Assumptions] [π : NetProtoGS]
 

@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/client/Results.lean (lab master 915f964;
 notes/dsv-vr.md): over any `GF`, on the net extension. The callees' specs of other vr packages
 (`network.TCP.Send`, `events.Event.ToWriter`) and the `log/slog` hypotheses (`Logger.Error`,
-`Logger.Debug`, `Vr/Spec/log/slog/Logger.lean`) are arguments.
+`Logger.Debug`, `Spec/log/slog/Logger.lean`) are arguments.
 -/
 /-
 The results of `client`: one theorem per spec of `Spec/client.lean`.
@@ -33,6 +33,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section results
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : client.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]

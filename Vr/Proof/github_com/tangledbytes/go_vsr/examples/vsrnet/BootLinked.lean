@@ -1,6 +1,6 @@
 /-
 **The vr kit's boot: encoding/json's first initialization on a machine, proved** (notes/dsv-vr.md,
-"Round 7", the boot; as swiftpaxos's `BootLinked.lean`). A linking module: it composes the
+"Round 7", the boot). A linking module: it composes the
 initializers' proofs.
 
 Every command imports `vsrnet` only, whose initializer runs, innermost first, go-vsr's `time`,
@@ -22,7 +22,7 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.BootTable
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.events.SetFrameDecoder
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.jsonlib
-public import Vr.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.InitFirst
+public import Proof.runtime.PkgInitFirst
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ noncomputable section
 namespace Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-open github_com.imdea_software.swiftpaxos (wp_package_init_first)
+open EtcdGrove (wp_package_init_first)
 
 local notation "vsrnetPkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 local notation "replicaPkg" => pkg_id.github_com.tangledbytes.go_vsr.pkg.replica

@@ -42,6 +42,7 @@ theorem get_append_rep {α} (ps : List α) (z : α) (n : Nat) (h : ps.length < n
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : client.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -52,14 +53,14 @@ set_option goose.wp.extras true
 
 theorem client.cfg_addrOk (n : GoInterface) (γ : VsrGhost.Names) :
     ∀ ps : List ipv4port.IPv4Port,
-    network.isNet (GF := GF) n γ ∗ ([∗list] v ∈ ps, ∃ a : GoString, ipv4port.ipCfg v a) ⊢
+    network.isNet (GF := GF) n γ ∗ ([∗list] v ∈ ps, ∃ a : GoString, ⌜a ∈ VsrWire.members⌝ ∗ ipv4port.ipCfg v a) ⊢
       [∗list] v ∈ ps, network.netAddrOk n v
   | [] => by
     iintro -
     iapply BigSepL.bigSepL_nil.2; itrivial
   | v :: l => by
     iintro ⟨#Hn, Hl⟩
-    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨⟨%a, #H⟩, Hl⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨⟨%a, -, #H⟩, Hl⟩
     iapply BigSepL.bigSepL_cons.2
     isplitl []
     · ihave %Hs := ipv4port.ipCfg_str v a $$ H
@@ -116,7 +117,7 @@ theorem client.New.wp_proof
     icases ownSlice_elem_acc (sint.Z k) (zero_val ipv4port.IPv4Port) sl (DFrac.own 1) _ Hk.2.1
       (by rw [hkp]; exact get_append_rep ps _ _ hpl) $$ Hsl with ⟨Hp, Hsl⟩
     have hma : a ∈ ms := List.mem_of_getElem? Ha
-    wp_apply (wp_FromHostPort _ _ a (hcfg a hma)) $$ [Hp] as ⟨%pv, Hp, #Hcfg⟩
+    wp_apply (wp_FromHostPort _ _ a (VsrWire.members_sub a (hcfg a hma))) $$ [Hp] as ⟨%pv, Hp, #Hcfg⟩
     · iexact Hp
     ihave Hsl := Hsl $$ Hp
     rw [hkp, set_append_rep ps _ _ _ hpl]
@@ -145,12 +146,13 @@ theorem client.New.wp_proof
     · unfold ipv4port.cfgList
       iframe
       iapply (BigSepL.bigSepL_mono_of_forall
-        (Ψ := fun _ v => iprop(∃ a : GoString, ipv4port.ipCfg v a)) ?_) $$ Hps
+        (Ψ := fun _ v => iprop(∃ a : GoString, ⌜a ∈ VsrWire.members⌝ ∗ ipv4port.ipCfg v a)) ?_) $$ Hps
       intro k x
-      iintro ⟨%a, -, H⟩
+      iintro ⟨%a, %hk, H⟩
       iexists a
-      iexact H
-    wp_apply (sort.wp_Sort ⟨ipv4port.ByLess.ty, #sl⟩ (ipv4port.cfgList sl) ipv4port.portLt
+      iframe H
+      ipureintro; exact hcfg a (List.mem_of_getElem? hk)
+    wp_apply (sort.wp_Sort ⟨ipv4port.ByLess.ty, #sl⟩ (ipv4port.cfgList sl) ipv4port.rankLt
       ipv4port.ByLess.swo ps) $$ [Hown] as %ps' ⟨Hown, %Hperm, -⟩
     · iframe; iframe #; ipureintro
       omega

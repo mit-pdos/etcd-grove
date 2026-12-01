@@ -18,7 +18,7 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.log.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.network.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.queue.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.time.Init
-public import Vr.Proof.log.slog.Init
+public import Proof.log.slog.Init
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section

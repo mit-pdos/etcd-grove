@@ -172,10 +172,11 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   main), its initializers by `etc/gen-init.py` (`KVRAFT_INITS`). Nothing outside it imports it.
 - `Vr/` is another: vr (`notes/vr-plain-plan.md`), a key-value store replicated by go-vsr (Viewstamped
   Replication; dsverify-lab's fork of tangledbytes/go-vsr) with our driver `examples/dsverify/vr/examples/vsrnet`
-  (project `vr`, with `log/slog`'s model translated into the part), over `Net/`'s `net` and remote, imported as
-  `Net.*`; its result `vr_robust` is hraft's form (every deployment a Go value, checked by the programs). Copies of
-  the few `Dsverify/` modules it uses by `etc/copy-part.py --part Vr`, its initializers by `etc/gen-init.py`
-  (`VR`, `vr_inits`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
+  (project `vr`), over `Net/`'s `net`, remote and its bounds, imported as `Net.*`, and the main tree's
+  `log/slog` (project `slog`, the model with its bodies), `math/rand` lemma and first-run lemma
+  (`Proof/runtime/PkgInitFirst.lean`); no copies. Its result `vr_robust` is hraft's form (every
+  deployment a Go value, checked by the programs); its initializers by `etc/gen-init.py` (`VR`,
+  `vr_inits`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py

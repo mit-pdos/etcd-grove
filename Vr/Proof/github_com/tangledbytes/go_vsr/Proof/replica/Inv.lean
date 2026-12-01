@@ -1,7 +1,7 @@
 /-
 Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/replica/Inv.lean (lab master 915f964;
 notes/dsv-vr.md): over any `GF`, on the net extension; the codec class `models_lab.jsoncodec.JsonCodec`,
-`codecSet`/`kitCodecOk` of `Spec/jsonlib.lean`, the logger `Vr/Spec/log/slog/Logger.lean`'s. Definitions the lab's.
+`codecSet`/`kitCodecOk` of `Spec/jsonlib.lean`, the logger `Spec/log/slog/Logger.lean`'s. Definitions the lab's.
 -/
 /-
 The replica's representation (the body of the sealed `replica.isReplica`): the Go state of a
@@ -22,7 +22,7 @@ module
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.network
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.time
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.vsrkv
-public import Vr.Spec.log.slog.Logger
+public import Spec.log.slog.Logger
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.replica.Base
 
 @[expose] public section
@@ -76,6 +76,7 @@ open Classical
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]

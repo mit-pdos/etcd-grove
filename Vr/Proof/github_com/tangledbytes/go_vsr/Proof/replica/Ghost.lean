@@ -32,6 +32,7 @@ theorem sys_reg_disj : (↑sysN : CoPset) ∩ ↑VsrGhost.regN = (∅ : CoPset) 
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 theorem fact_plain' (γ : Names) (m : Msg) :

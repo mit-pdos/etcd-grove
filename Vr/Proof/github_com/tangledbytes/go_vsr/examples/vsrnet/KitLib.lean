@@ -1,7 +1,7 @@
 /-
 The vr kit's small functions both machine kinds call (`kit.go`; notes/dsv-vr.md): `Addrs()` (the
 go-vsr addresses, `VsrWire.addrs`), `logger()` (`slog.New(slog.DiscardHandler)`, over its callees' specs
-`log.slog.New.spec` and `log.slog.DiscardHandler.load_spec`, `Vr/Spec/log/slog/Logger.lean`), and
+`log.slog.New.spec` and `log.slog.DiscardHandler.load_spec`, `Spec/log/slog/Logger.lean`), and
 `kit_frameDecoderSet`: the hook is set for good, `vsrwire`'s package fact (the kit links
 `vsrwire`), and `RegisterJSON()` (jsongen's: `json.SetCodec(&json.Codec{jsonMarshal,
 jsonUnmarshal, jsoncodec.Scan})`, over the main tree's `SetCodec.spec`, from encoding/json's fresh
@@ -13,7 +13,7 @@ module
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.ConfDefs
 public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.JsonHyps
 public import Spec.encoding.json.Codec.SetCodec
-public import Vr.Spec.log.slog.Logger
+public import Spec.log.slog.Logger
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Wire.Addrs
 public import Net.Spec.net.Dial
 public import Net.Spec.net.Listen

@@ -10,7 +10,7 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.events.Base
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.ipv4port.Base
 public import Proof.encoding.json.Base
 public import Perennial.Proof.errors.Base
-public import Vr.Proof.log.slog.Base
+public import Proof.log.slog.Base
 public import Net.Proof.net.Base
 public import Perennial.Proof.sync.Base
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.assert.Base

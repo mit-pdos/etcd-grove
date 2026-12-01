@@ -71,6 +71,7 @@ macro "prep_close" : tactic => `(tactic| (
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -131,12 +132,12 @@ theorem replica.wp_onPrepare (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc)
   have hr3 : r < n := Hid.2
   ihave #Hnil : ([∗list] f ∈ ([] : List Fact), VsrGhost.fact γ f) $$ []
   · iapply (BI.BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  imod VsrReplica.ghost_pure_rep' γ n r _ [] (lg.length ≤ 6 * 2 ^ 28)
+  imod VsrReplica.ghost_pure_rep' γ n r _ [] (lg.length ≤ 2 ^ 13 * 2 ^ 28)
     (fun s hs hsn hrp _ => by
       have := VsrModel.repLog_length_le s hs r (show r < s.n from hsn ▸ hr3); rw [hrp] at this; exact this)
     $$ Hsize Hsys Hrep Hnil with ⟨Hrep, %Hblen⟩
   have hop1 : uint.nat (v.state'.OpNum' + W64 1) = lg.length + 1 := by
-    have : uint.nat v.state'.OpNum' ≤ 6 * 2 ^ 28 := by omega
+    have : uint.nat v.state'.OpNum' ≤ 2 ^ 13 * 2 ^ 28 := by omega
     rw [← Hopnum]; word
   have hopk : uint.nat ev.OpNum' = lg.length + 1 := by rw [← Hnext]; exact hop1
   ihave #Hfs : ([∗list] f ∈ [Fact.msg (.prepare (uint.nat ev.ViewNum') (uint.nat ev.OpNum')

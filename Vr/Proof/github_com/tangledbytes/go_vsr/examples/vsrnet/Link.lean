@@ -33,7 +33,7 @@ public import Net.Proof.net.Listener__Accept
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
 public import Net.Proof.net.Conn__Close
-public import Vr.Proof.log.slog.Logger
+public import Proof.log.slog.Logger
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
 public import Proof.encoding.json.Results
 public import Proof.encoding.json.Codec.NewEncoder

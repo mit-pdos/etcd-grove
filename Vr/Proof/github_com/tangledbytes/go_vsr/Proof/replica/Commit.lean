@@ -30,6 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -102,7 +103,7 @@ theorem replica.wp_onCommit (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) 
     $$ Hsize Hsys Hrep Hcf1 with ⟨Hrep, #Hcom⟩
   ihave #Hnil : ([∗list] f ∈ ([] : List Fact), VsrGhost.fact γ f) $$ []
   · iapply (BI.BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  imod VsrReplica.ghost_pure_rep' γ n r _ [] (lg.length ≤ 6 * 2 ^ 28)
+  imod VsrReplica.ghost_pure_rep' γ n r _ [] (lg.length ≤ 2 ^ 13 * 2 ^ 28)
     (fun s hs hsn hrp _ => by
       have := VsrModel.repLog_length_le s hs r (show r < s.n from hsn ▸ hr3); rw [hrp] at this; exact this)
     $$ Hsize Hsys Hrep Hnil with ⟨Hrep, %Hblen⟩

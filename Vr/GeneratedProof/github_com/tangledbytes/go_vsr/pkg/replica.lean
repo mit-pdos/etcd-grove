@@ -10,7 +10,7 @@ public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.network
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.queue
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.time
 public import Perennial.GeneratedProof.io
-public import Vr.GeneratedProof.log.slog
+public import GeneratedProof.log.slog
 public import Perennial.GeneratedProof.math
 public import Perennial.GeneratedProof.sort
 public import Perennial.Golang.Theory

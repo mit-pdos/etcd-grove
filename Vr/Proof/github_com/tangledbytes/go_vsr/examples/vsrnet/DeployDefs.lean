@@ -2,7 +2,7 @@
 
 # vr's deployment, as the proofs see it
 
-The statement's deployment `vr_dist.Deployment` (`Deployment.lean`) and what the proofs say of it:
+The statement's deployment `vr_dist.Deployment` (`Vr/Spec/.../vsrnet/TopLevelRobustness.lean`) and what the proofs say of it:
 
 * its derived lists: every address `addrs` (Go's `Deployment.Addrs()`: the servers' go-vsr
   addresses, their configuration addresses, the clients' serve, configuration and go-vsr
@@ -16,7 +16,7 @@ The statement's deployment `vr_dist.Deployment` (`Deployment.lean`) and what the
 -/
 module
 
-public import Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment
+public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.TopLevelRobustness
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.Model
 public import GooseLang.Ext.Net.Impl
 

@@ -1,7 +1,7 @@
 /-
 Ported from dsverify-lab examples/vr/proof/VsrProof/Spec/replica.lean (lab master 915f964;
 notes/dsv-vr.md): over any `GF`, on the net extension; statements the lab's (the configured addresses
-`VsrWire.addrs`; the JSON vocabulary `Spec/jsonlib.lean`'s, the logger `Vr/Spec/log/slog/Logger.lean`'s).
+`VsrWire.addrs`; the JSON vocabulary `Spec/jsonlib.lean`'s, the logger `Spec/log/slog/Logger.lean`'s).
 -/
 /-
 Cross-package specs of `pkg/replica` (called by the server node's program, `vsrnet.serve`): the
@@ -30,6 +30,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -43,6 +44,7 @@ end defs
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]
@@ -59,7 +61,7 @@ abbrev replica.New.spec : Prop :=
   ∀ (F : List w8 → Bool → w64 × w64) (cfg : replica.Config) (γ : VsrGhost.Names) (n r : Nat)
     (tcp : Loc) (me : GoString) (dq : DFrac) (ms : List GoString)
     (P : VsrModel.Store → IProp GF),
-  uint.nat cfg.ID' = r → r < n → ms.length = n → n < 2 ^ 62 → (∀ a ∈ ms, a ∈ VsrWire.addrs) →
+  uint.nat cfg.ID' = r → r < n → ms.length = n → n < 2 ^ 62 → (∀ a ∈ ms, a ∈ VsrWire.members) →
   cfg.Network' = interface.mkOk (go.GoType.PointerType network.TCP.ty) #tcp →
   time.isTime cfg.Time' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗

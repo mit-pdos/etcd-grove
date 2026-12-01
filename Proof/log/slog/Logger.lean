@@ -1,5 +1,5 @@
 /-
-The proofs of `log/slog`'s specs (`Vr/Spec/log/slog/Logger.lean`) from the model's code
+The proofs of `log/slog`'s specs (`Spec/log/slog/Logger.lean`) from the model's code
 (`models/log/slog`, translated with its bodies): `New` at `DiscardHandler`'s value, the load of
 `DiscardHandler`, a `DiscardHandler` logger's `Debug`/`Info`/`Warn`/`Error` (its `Enabled` is
 false: `log` returns at once) and the package-level `Debug` (the default logger's `defaultHandler`
@@ -7,7 +7,7 @@ is enabled from `LevelInfo` up, so not at `LevelDebug`).
 -/
 module
 
-public import Vr.Spec.log.slog.Logger
+public import Spec.log.slog.Logger
 
 @[expose] public section
 

@@ -218,7 +218,7 @@ def InputBounded : KvInput GoString GoString → Prop
 /-- The bounds of a registration (SF4, D5): client `c` of `1..6`, request number `n` of
 `1..2^28 - 1` (each client's budget), its input's strings short. -/
 def RegBound (c n : Nat) (i : KvInput GoString GoString) : Prop :=
-  1 ≤ c ∧ c ≤ 6 ∧ 1 ≤ n ∧ n < 2 ^ 28 ∧ InputBounded i
+  1 ≤ c ∧ c ≤ 2 ^ 13 ∧ 1 ≤ n ∧ n < 2 ^ 28 ∧ InputBounded i
 
 /-- A well-formed input's operation string is plain. -/
 theorem encOp_plain (i : KvInput GoString GoString) (hi : InputOk i) :
@@ -1939,20 +1939,29 @@ theorem stepLin_kv (s : Sys) (l mine : List Entry) (k : Nat) (h : Inv s)
 
 
 private theorem keys_length_le (L : List (Nat × Nat)) (hnd : L.Nodup)
-    (hb : ∀ p ∈ L, 1 ≤ p.1 ∧ p.1 ≤ 6 ∧ p.2 < 2 ^ 28) : L.length ≤ 6 * 2 ^ 28 := by
-  have hsub : L ⊆ (List.range' 1 6).flatMap (fun c => (List.range (2 ^ 28)).map (Prod.mk c)) := by
+    (hb : ∀ p ∈ L, 1 ≤ p.1 ∧ p.1 ≤ 2 ^ 13 ∧ p.2 < 2 ^ 28) : L.length ≤ 2 ^ 13 * 2 ^ 28 := by
+  have hsub : L ⊆ (List.range' 1 (2 ^ 13)).flatMap (fun c => (List.range (2 ^ 28)).map (Prod.mk c)) := by
     intro p hp
     obtain ⟨h1, h2, h3⟩ := hb p hp
     simp only [List.mem_flatMap, List.mem_map, List.mem_range', List.mem_range]
     exact ⟨p.1, ⟨p.1 - 1, by omega, by omega⟩, p.2, h3, rfl⟩
   have := hnd.length_le_of_subset hsub
-  simp [List.length_flatMap] at this
-  exact Nat.le_trans this (by decide)
+  rw [List.length_flatMap] at this
+  have hmap : (List.range' 1 (2 ^ 13)).map
+      (fun c => ((List.range (2 ^ 28)).map (Prod.mk c)).length) =
+      (List.range' 1 (2 ^ 13)).map (fun _ => 2 ^ 28) := by simp
+  have hc : ∀ l : List Nat, (l.map (fun _ => (2 ^ 28 : Nat))).sum = l.length * 2 ^ 28 := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons x l ih => rw [List.map_cons, List.sum_cons, ih, List.length_cons, Nat.succ_mul]; omega
+  rw [hmap, hc, List.length_range'] at this
+  exact this
 
 /-- Every view's log is bounded: its entries are registered requests without duplicates, and
-the registrations are bounded (six clients, request numbers below 2^28). -/
+the registrations are bounded (at most 2^13 clients, request numbers below 2^28). -/
 theorem vlog_length_le (s : Sys) (h : Inv s) (v : Nat) (L : List Entry)
-    (hL : s.vlog v = some L) : L.length ≤ 6 * 2 ^ 28 := by
+    (hL : s.vlog v = some L) : L.length ≤ 2 ^ 13 * 2 ^ 28 := by
   obtain ⟨_, _, _, hnd, hreg⟩ := h.vlog_ok hL
   have hb : ∀ e ∈ L, ∃ i, RegBound e.cid e.req i := by
     intro e he
@@ -1968,7 +1977,7 @@ theorem vlog_length_le (s : Sys) (h : Inv s) (v : Nat) (L : List Entry)
 
 /-- Every replica's log is bounded (as `vlog_length_le`). -/
 theorem repLog_length_le (s : Sys) (h : Inv s) (r : Nat) (hr : r < s.n) :
-    (s.reps r).log.length ≤ 6 * 2 ^ 28 := by
+    (s.reps r).log.length ≤ 2 ^ 13 * 2 ^ 28 := by
   obtain ⟨-, -, r3, r4⟩ := h.rep hr
   cases hst : (s.reps r).status with
   | viewChange =>

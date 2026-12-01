@@ -6,7 +6,7 @@ public import Vr.Code.github_com.tangledbytes.go_vsr.pkg.events
 public import Vr.Code.github_com.tangledbytes.go_vsr.pkg.ipv4port
 public import Code.encoding.json
 public import Perennial.Code.errors
-public import Vr.Code.log.slog
+public import Code.log.slog
 public import Net.Code.net
 public import Perennial.Code.sync
 public import Vr.Code.github_com.tangledbytes.go_vsr.pkg.assert

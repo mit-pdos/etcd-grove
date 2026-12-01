@@ -3,8 +3,8 @@ Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/ipv4port/Sorter.lean (
 over any `GF`, on the net extension.
 -/
 /-
-`ByLess` as a `sort.Interface` on parsed configured addresses: `Less` compares their ports
-(the port's addresses share their IP; the lab's: `Less` is always false there).
+`ByLess` as a `sort.Interface` on parsed members: `Less` is their rank order (the deployment's
+`order`, `lessAddr_rank`).
 -/
 module
 
@@ -26,90 +26,37 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [package_sem : ipv4port.Assumptions]
+variable [package_sem : ipv4port.Assumptions] [vsrCfg : VsrWire.Cfg]
 
-theorem ipv4port.wp_GetIP_ptr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
-        p ↦{dq} v }}
-      (App (Val (p @!! go.GoType.PointerType ipv4port.IPv4Port.ty @!! go!"GetIP")) (Val #()))
-    {{ RET #v.First'; p ↦{dq} v }} := by
-  wp_start as Hp
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  iapply HΦ $$ Hp
-
-theorem ipv4port.wp_GetPort_ptr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
-        p ↦{dq} v }}
-      (App (Val (p @!! go.GoType.PointerType ipv4port.IPv4Port.ty @!! go!"GetPort")) (Val #()))
-    {{ RET #v.Second'; p ↦{dq} v }} := by
-  wp_start as Hp
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  iapply HΦ $$ Hp
-
-theorem ipv4port.wp_ip4 (ip : GoSlice) (bs : List w8) (h : bs.length = 16) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
-        ip ↦*□ bs }}
-      (App (Val (@! ipv4port.ip4)) (Val #ip))
-    {{ RET #(slice.slice ip w8 (W64 12) (W64 16)); True }} := by
-  wp_start as #Hip
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hip
-  ihave %Hwf := ownSlice_wf _ _ _ $$ Hip
-  wp_auto
-  wp_if_destruct
-  · rw [if_pos (by word)]
-    wp_auto
-    wp_end
-  · exfalso; apply Hif; word
-
-theorem ipv4port.ip_sub (s : GoSlice) :
-    (s ↦*□ ([W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0, W8 0,
-      W8 255, W8 255, W8 127, W8 0, W8 0, W8 1] : List w8) : IProp GF) ⊢
-      slice.slice s w8 (W64 12) (W64 16) ↦*□ ([W8 127, W8 0, W8 0, W8 1] : List w8) := by
-  iintro #H
-  ihave %Hlen := ownSlice_len _ _ _ $$ H
-  simp only [List.length_cons, List.length_nil] at Hlen
-  icases (ownSlice_slice (W64 12) (W64 16) s DFrac.discard _ ⟨by word, by word, by word⟩).1 $$ H
-    with ⟨-, H2, -⟩
-  iExactEq H2
-  rfl
-
-theorem ipv4port.wp_Less_cfg (a b : ipv4port.IPv4Port) (sa sb : GoString) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
-        ipv4port.ipCfg a sa ∗ ipv4port.ipCfg b sb }}
-      (App (Val (a @!! ipv4port.IPv4Port.ty @!! go!"Less")) (Val #b))
-    {{ RET #(decide (sint.Z a.Second' < sint.Z b.Second')); True }} := by
-  wp_start as ⟨#Ha, #Hb⟩
-  rw [show ipv4port.ipCfg (GF := GF) (hG := hG) a sa = ipv4port.ipCfgDef a sa by with_unfolding_all rfl,
-    show ipv4port.ipCfg (GF := GF) (hG := hG) b sb = ipv4port.ipCfgDef b sb by with_unfolding_all rfl]
-  unfold ipv4port.ipCfgDef
-  icases Ha with ⟨%Ha, #Hsa⟩
-  icases Hb with ⟨%Hb, #Hsb⟩
-  wp_auto
-  wp_apply ipv4port.wp_GetIP_ptr $$ [$ipPort] as ipPort
-  wp_apply ipv4port.wp_ip4 a.First' _ (by rfl) $$ [$Hsa]
-  wp_apply ipv4port.wp_GetIP_ptr $$ [$other] as other
-  wp_apply ipv4port.wp_ip4 b.First' _ (by rfl) $$ [$Hsb]
-  ihave #Ha4 := ipv4port.ip_sub $$ Hsa
-  ihave #Hb4 := ipv4port.ip_sub $$ Hsb
-  repeat (first
-    | (wp_apply (wp_load_slice_index _ _ _ _ _ (by word)) $$ [$Ha4] as -; ipureintro; rfl)
-    | (wp_apply (wp_load_slice_index _ _ _ _ _ (by word)) $$ [$Hb4] as -; ipureintro; rfl)
-    | wp_auto)
-  wp_apply ipv4port.wp_GetPort_ptr $$ [$ipPort] as ipPort
-  wp_apply ipv4port.wp_GetPort_ptr $$ [$other] as other
-  iapply HΦ
-  try itrivial
+/-- On two members, `Less` is the rank order (the deployment's `order`: the members increase in
+`lessAddr`, which is asymmetric). -/
+theorem ipv4port.lessAddr_rank (sa sb : GoString) (ha : sa ∈ VsrWire.members)
+    (hb : sb ∈ VsrWire.members) :
+    ipv4port.lessAddr sa sb = decide (ipv4port.rank sa < ipv4port.rank sb) := by
+  have hord : VsrWire.members.Pairwise (fun a b => ipv4port.lessAddr a b = true) :=
+    VsrWire.Cfg.cfgWF.order
+  unfold ipv4port.rank
+  have hia := List.idxOf_lt_length_of_mem ha
+  have hib := List.idxOf_lt_length_of_mem hb
+  have ea : VsrWire.members[VsrWire.members.idxOf sa] = sa := List.getElem_idxOf hia
+  have eb : VsrWire.members[VsrWire.members.idxOf sb] = sb := List.getElem_idxOf hib
+  rcases Nat.lt_trichotomy (VsrWire.members.idxOf sa) (VsrWire.members.idxOf sb) with hl | he | hg
+  · rw [decide_eq_true hl]
+    have := List.pairwise_iff_getElem.1 hord _ _ hia hib hl
+    rwa [ea, eb] at this
+  · rw [decide_eq_false (by omega)]
+    have : sa = sb := by rw [← ea, ← eb]; simp only [he]
+    subst this
+    exact ipv4port.lessAddr_irrefl _
+  · rw [decide_eq_false (by omega)]
+    have := List.pairwise_iff_getElem.1 hord _ _ hib hia hg
+    rw [ea, eb] at this
+    exact ipv4port.lessAddr_asymm _ _ this
 
 theorem ipv4port.cfgs_swap (l : List ipv4port.IPv4Port) (i j : Nat) (a b : ipv4port.IPv4Port)
     (ha : l[i]? = some a) (hb : l[j]? = some b) :
-    ([∗list] v ∈ l, ∃ s : GoString, ipv4port.ipCfg (GF := GF) (hG := hG) v s) ⊢
-      [∗list] v ∈ (l.set i b).set j a, ∃ s : GoString, ipv4port.ipCfg v s := by
+    ([∗list] v ∈ l, ∃ s : GoString, ⌜s ∈ VsrWire.members⌝ ∗ ipv4port.ipCfg (GF := GF) (hG := hG) v s) ⊢
+      [∗list] v ∈ (l.set i b).set j a, ∃ s : GoString, ⌜s ∈ VsrWire.members⌝ ∗ ipv4port.ipCfg v s := by
   iintro #H
   ihave #H2 := BigSepL.bigSepL_forall_intro $$ H
   iapply BigSepL.bigSepL_forall_elim
@@ -124,7 +71,8 @@ theorem ipv4port.cfgs_swap (l : List ipv4port.IPv4Port) (i j : Nat) (a b : ipv4p
   obtain ⟨k', hk'⟩ := hmem
   iapply H2 $$ %k' %x %hk'
 
-theorem ipv4port.ByLess.sorter.wp_proof : ipv4port.ByLess.sorter.spec (GF := GF) (hG := hG) := fun sl => by
+theorem ipv4port.ByLess.sorter.wp_proof (wp_Less : ipv4port.IPv4Port.Less.spec (GF := GF) (hG := hG)) :
+    ipv4port.ByLess.sorter.spec (GF := GF) (hG := hG) := fun sl => by
   iintro #Hpkg
   iapply sort.isSorter_intro
   isplitr
@@ -151,8 +99,13 @@ theorem ipv4port.ByLess.sorter.wp_proof : ipv4port.ByLess.sorter.spec (GF := GF)
     have hjb : sint.nat j < l.length := (List.getElem?_eq_some_iff.1 hb).1
     ihave Ha := BigSepL.bigSepL_lookup ha $$ Hcfg
     ihave Hb := BigSepL.bigSepL_lookup hb $$ Hcfg
-    icases Ha with ⟨%sa, #Ha⟩
-    icases Hb with ⟨%sb, #Hb⟩
+    icases Ha with ⟨%sa, %hsa, #Ha⟩
+    icases Hb with ⟨%sb, %hsb, #Hb⟩
+    rw [show ipv4port.ipCfg (GF := GF) (hG := hG) a sa = ipv4port.ipCfgDef a sa by with_unfolding_all rfl,
+      show ipv4port.ipCfg (GF := GF) (hG := hG) b sb = ipv4port.ipCfgDef b sb by with_unfolding_all rfl]
+    unfold ipv4port.ipCfgDef
+    icases Ha with ⟨%Ha', #Hpa⟩
+    icases Hb with ⟨%Hb', #Hpb⟩
     rw [if_pos ⟨hj, by word⟩]
     wp_apply (wp_load_slice_index _ _ _ _ _ hj) $$ [$Hsl] as Hsl
     · ipureintro; exact hb
@@ -162,12 +115,16 @@ theorem ipv4port.ByLess.sorter.wp_proof : ipv4port.ByLess.sorter.spec (GF := GF)
     wp_call
     wp_apply (wp_load_slice_index _ _ _ _ _ hi) $$ [$Hsl] as Hsl
     · ipureintro; exact ha
-    wp_apply ipv4port.wp_Less_cfg a b sa sb $$ [$Ha $Hb]
+    wp_apply wp_Less a b sa sb $$ [$Hpa $Hpb]
     iapply HΦ
     iframe Hsl
     isplitl []
     · iexact Hcfg
-    · ipureintro; simp [ipv4port.portLt]
+    · ipureintro
+      rw [ipv4port.lessAddr_rank sa sb hsa hsb]
+      unfold ipv4port.rankLt
+      rw [Ha'.2, Hb'.2]
+      exact decide_eq_true_iff
   · iintro !> %l %i %j %a %b %Hij %Φ !> Hown HΦ
     dsimp only
     rw [method_unfold (t := ipv4port.ByLess.ty)]

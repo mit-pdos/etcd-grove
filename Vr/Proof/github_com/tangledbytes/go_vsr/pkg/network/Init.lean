@@ -16,7 +16,7 @@ public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.assert.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.events.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.ipv4port.Init
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.queue.Init
-public import Vr.Proof.log.slog.Init
+public import Proof.log.slog.Init
 public import Proof.net.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt

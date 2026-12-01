@@ -40,6 +40,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 section inj
 variable [GooseExts] [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions] [sem : go.Semantics]
+variable [vsrCfg : VsrWire.Cfg]
 variable [package_sem : replica.Assumptions]
 
 /-- A struct field's value is determined by the struct's value (its `StructFieldGet` is a
@@ -93,6 +94,7 @@ end inj
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]

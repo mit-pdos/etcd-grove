@@ -9,7 +9,7 @@ public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.events
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.ipv4port
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.queue
 public import Perennial.GeneratedProof.io
-public import Vr.GeneratedProof.log.slog
+public import GeneratedProof.log.slog
 public import Net.GeneratedProof.net
 public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory

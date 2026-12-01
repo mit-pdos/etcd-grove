@@ -105,10 +105,10 @@ theorem ser_logJV (e : Entry) (hb : EntryBound e) :
   unfold logJV; omega
 
 /-- A log whose operations are short and whose length is bounded. -/
-def LogShort (l : List Entry) : Prop := l.length ≤ 6 * 2 ^ 28 ∧ ∀ e ∈ l, e.op.length < 2 ^ 18
+def LogShort (l : List Entry) : Prop := l.length ≤ 2 ^ 13 * 2 ^ 28 ∧ ∀ e ∈ l, e.op.length < 2 ^ 18
 
 theorem ser_logsJV (es : List Entry) (hs : LogShort es) (hb : ∀ e ∈ es, EntryBound e) :
-    (ser (logsJV es)).length ≤ 2 ^ 50 := by
+    (ser (logsJV es)).length ≤ 2 ^ 59 + 2 ^ 48 := by
   have h1 : (ser (logsJV es)).length ≤ 2 + es.length * (2 ^ 18 + 101) := by
     have := serVs_len_le (es.map logJV)
     have h2 := sum_le es (fun e => (ser (logJV e)).length + 1) (2 ^ 18 + 101) (by
@@ -119,7 +119,7 @@ theorem ser_logsJV (es : List Entry) (hs : LogShort es) (hb : ∀ e ∈ es, Entr
     simp only [List.map_map, Function.comp_def] at this
     simp only [logsJV, ser, List.length_cons, List.length_append, List.length_nil]
     omega
-  have h3 : es.length * (2 ^ 18 + 101) ≤ 6 * 2 ^ 28 * (2 ^ 18 + 101) :=
+  have h3 : es.length * (2 ^ 18 + 101) ≤ 2 ^ 13 * 2 ^ 28 * (2 ^ 18 + 101) :=
     Nat.mul_le_mul_right _ hs.1
   omega
 
@@ -134,7 +134,7 @@ def MsgShort : Msg → Prop
   | _ => True
 
 theorem ser_payJV (m : Msg) (hb : MsgBound m) (hs : MsgShort m) :
-    (ser (payJV m)).length ≤ 2 ^ 51 := by
+    (ser (payJV m)).length ≤ 2 ^ 59 + 2 ^ 49 := by
   cases m with
   | request id cid op =>
     obtain ⟨b1, b2⟩ := hb
@@ -219,7 +219,7 @@ theorem typeN_lt (m : Msg) : typeN m < 2 ^ 64 := by
   cases m <;> simp [typeN]
 
 theorem encEvent_len (m : Msg) (hb : MsgBound m) (hs : MsgShort m) :
-    (VsrJson.encEvent m).length ≤ 2 ^ 52 := by
+    (VsrJson.encEvent m).length ≤ 2 ^ 59 + 2 ^ 50 := by
   unfold VsrJson.encEvent
   split
   · have h1 := ser_payJV m hb hs
@@ -350,7 +350,7 @@ theorem msgValid_short (s : Sys) (h : Inv s) (m : Msg) (hm : MsgValid s m) : Msg
 
 /-- `VsrWire.line_bound`'s content: a valid, bounded message's encoding is short. -/
 theorem encEvent_bound (s : Sys) (h : Inv s) (m : Msg) (hm : MsgValid s m) (hb : MsgBound m) :
-    (VsrJson.encEvent m).length ≤ 2 ^ 52 :=
+    (VsrJson.encEvent m).length ≤ 2 ^ 59 + 2 ^ 50 :=
   encEvent_len m hb (msgValid_short s h m hm)
 
 end VsrLineBound

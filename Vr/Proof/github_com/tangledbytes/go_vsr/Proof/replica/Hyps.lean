@@ -15,7 +15,7 @@ their proofs.
 module
 
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.replica
-public import Vr.Spec.log.slog.Logger
+public import Spec.log.slog.Logger
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.assert
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.ipv4port
 public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.queue
@@ -32,6 +32,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 section hyps
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : replica.Assumptions] [π : NetProtoGS]
 variable [encoding.json.DecoderRep GF]

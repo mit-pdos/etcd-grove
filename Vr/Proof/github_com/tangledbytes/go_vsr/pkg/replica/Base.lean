@@ -7,7 +7,7 @@ module
 public import Net.Proof.net.Base
 public import Vr.GeneratedProof.github_com.tangledbytes.go_vsr.pkg.replica
 public import Perennial.Proof.io.Base
-public import Vr.Proof.log.slog.Base
+public import Proof.log.slog.Base
 public import Perennial.Proof.math.Base
 public import Perennial.Proof.sort.Base
 public import Vr.Proof.github_com.tangledbytes.go_vsr.pkg.assert.Base

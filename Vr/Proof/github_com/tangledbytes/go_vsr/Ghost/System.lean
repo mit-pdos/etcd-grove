@@ -230,7 +230,7 @@ request message is valid, and the client keeps a ticket. The registration is bou
 `c` one of the six clients, `n` within the client's budget (below 2^28), the input's strings
 short (`InputBounded`). -/
 theorem ghost_register (γ : Names) (E : CoPset) (hE : ↑sysN ⊆ E) (hR : ↑regN ⊆ E)
-    (N c n : Nat) (i : KvIn) (hi : InputOk i) (hc : 1 ≤ c ∧ c ≤ 6) (hn : 1 ≤ n ∧ n < 2 ^ 28)
+    (N c n : Nat) (i : KvIn) (hi : InputOk i) (hc : 1 ≤ c ∧ c ≤ 2 ^ 13) (hn : 1 ≤ n ∧ n < 2 ^ 28)
     (hb : InputBounded i)
     (Q : Store → Store → KvOut → IProp GF) :
     fact γ (.size N) -∗ sysInv γ -∗ regInv γ -∗ nextReq γ c n -∗
