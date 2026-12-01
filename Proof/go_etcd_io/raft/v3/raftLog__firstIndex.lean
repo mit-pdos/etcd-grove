@@ -55,7 +55,7 @@ theorem raftLog.firstIndex.wp_proof
       have := word.unsigned_range sid.index'
       word
     isplitr
-    · ipureintro; omega
+    · ipureintro; exact ⟨by omega, by omega, fun _ => Hfe⟩
     ileft; ipureintro; exact Hfe
   | none =>
     rw [decide_eq_false (by simp [Hs])]
@@ -71,7 +71,7 @@ theorem raftLog.firstIndex.wp_proof
     · reseal_raftLog
     rw [Hsp, Hfl.1] at Hfi2
     isplitr
-    · ipureintro; exact Hfi2
+    · ipureintro; exact ⟨Hfi2.1, Hfi2.2, fun h => by rw [Hs] at h; cases h⟩
     rw [Hsp, ← Hstor]
     iexact Hcut
 

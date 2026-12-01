@@ -65,9 +65,7 @@ theorem raftLog.snapshot.wp_proof
     simp only [snapId] at Hsid0 Happlied ⊢
     isplitr
     · ipureintro
-      refine ⟨fun Hz => by rw [Hz] at Hsid0; simp at Hsid0, Or.inr ?_⟩
-      unfold logOff; rw [Hsn]; simp only [Option.isSome_some, ↓reduceIte]; rw [← Hsid]
-      simp [snapId]
+      refine ⟨fun Hz => by rw [Hz] at Hsid0; simp at Hsid0, Or.inr (by rw [Hsn]; rfl)⟩
     ileft
     isplitr
     · ipureintro

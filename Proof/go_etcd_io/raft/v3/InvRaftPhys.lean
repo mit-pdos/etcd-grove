@@ -1401,8 +1401,7 @@ theorem prAkW_prKept (s : NState) (prs : GMap w64 Loc) (pvs : GMap w64 Progress)
   obtain ⟨h1, h2, h3, h4⟩ := Hg
   simp only at h1 h2 h3 h4
   rcases H v p h3 with ⟨p0, Hp0, hm, hn, -, hst⟩ | ⟨-, hn, -, hst⟩
-  · iunfold prAkW at H0
-    ihave #Hv := H0 $$ %v %p0 %(⟨h1, h2, Hp0, h4⟩ : _ ∧ _ ∧ _ ∧ _)
+  · ihave #Hv := H0 $$ %v %p0 %(⟨h1, h2, Hp0, h4⟩ : _ ∧ _ ∧ _ ∧ _)
     iapply prAkV_transfer s { s with progress := prs, prvals := pvs } v v p0 p rfl
       (fun c Hc => (Hc.fields hn hm hst).congr rfl rfl rfl) $$ Hv
   · iapply prAkV_of_pure { s with progress := prs, prvals := pvs } v p
@@ -3047,7 +3046,7 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
          ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p'⌝ -∗
          ownRaftPhysCV c V r id { s with prvals := <[to := p']> s.prvals }) := by
   iintro Hphys %Hlk %Hv
-  icases ownRaftPhysC_pr_updV r id s to pr p $$ Hphys %Hlk %Hv with ⟨%Hok, #Hak, %Hnw, Hp, Hback⟩
+  icases ownRaftPhysC_pr_updV c r id s to pr p $$ Hphys %Hlk %Hv with ⟨%Hok, #Hak, %Hnw, Hp, Hback⟩
   isplitr
   · ipureintro; exact Hok
   by_cases Hg : s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ to ≠ id

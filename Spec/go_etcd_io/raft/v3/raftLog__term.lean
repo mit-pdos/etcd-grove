@@ -79,15 +79,12 @@ compacted past it (`storPast`). So the iff is now: no error only in the range, a
 at or above the floor always no error. Every caller that relies on success reads at or above
 `applied`, above the floor (`ownRaftLog`'s `Hfl`).
 
-**A read above what is known compacted** (2026-12-01, #66 T2 (A)): given a compaction point `k`
-(`storPast`; `0` when none is needed), a successful read is at or above it, or answered by the log
-itself (at or above `logOff`: the unstable entries, or the pending snapshot). `maybeSendAppend` needs
-it: after `term(Next - 1)` succeeds, the peer's storage-backed floor is at most `Next`; after it fails
-in range (`ErrCompacted` from the storage), `Next` is at most `logOff`. -/
+**With a snapshot pending, no error in range** (2026-12-01, #66 T2 (A)): the log answers the snapshot's
+index and the unstable entries itself, so an error is below the base or past the end: `maybeSendAppend`'s
+snapshot fallback at a pending snapshot is below its base. -/
 abbrev raftLog.term.spec : Prop :=
-  ∀ (l : Loc) (ls : LogState) (i : w64) (k : Int),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
-      "#Hk" ∷ storPast ls.storage k }}
+  ∀ (l : Loc) (ls : LogState) (i : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls }}
     (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"term")) (Val #i))
   {{ (t : w64) (err : GoInterface), RET (PairV #t #err);
       ownRaftLog l ls ∗
@@ -101,10 +98,8 @@ abbrev raftLog.term.spec : Prop :=
           uint.Z ls.fl ≤ uint.Z i → err = interface.nil)⌝ ∗
       ⌜err = interface.nil →
         plogTermAt ls.prev (ls.sents ++ ls.uents) i = some t⌝ ∗
-      ⌜(err = interface.nil → k ≤ uint.Z i ∨ logOff ls ≤ uint.Z i) ∧
-        (err ≠ interface.nil → uint.Z ls.prev.index' ≤ uint.Z i →
-          uint.Z i < logOff ls ∨
-          uint.Z ls.prev.index' + (ls.sents.length : Int) + (ls.uents.length : Int) < uint.Z i)⌝ ∗
+      ⌜err ≠ interface.nil → ls.snap.isSome → uint.Z i < uint.Z ls.prev.index' ∨
+          uint.Z ls.prev.index' + (ls.sents.length : Int) + (ls.uents.length : Int) < uint.Z i⌝ ∗
       (⌜err = interface.nil⌝ ∨ globalAddr ErrCompacted ↦□ err ∨
        globalAddr ErrUnavailable ↦□ err) ∗
       -- (D19i part 1) an error in the range: the storage is compacted past `i`

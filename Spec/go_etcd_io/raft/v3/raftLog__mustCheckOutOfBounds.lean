@@ -43,7 +43,7 @@ abbrev raftLog.mustCheckOutOfBounds.spec : Prop :=
       (Val #lo)) (Val #hi))
   {{ (err : GoInterface), RET #err; ownRaftLog l ls ∗
       (⌜err = interface.nil⌝ ∨
-       (⌜uint.Z lo ≤ uint.Z ls.fl⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
+       (⌜uint.Z lo ≤ uint.Z ls.fl ∧ ls.snap = none⌝ ∗ globalAddr ErrCompacted ↦□ err ∗
         storPast ls.storage (uint.Z lo))) }}
 
 end spec

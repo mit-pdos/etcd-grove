@@ -431,13 +431,6 @@ structure LogState [GooseExts] where
   `committed`); every step keeps it. -/
   dtk : Nat := 0
 
-/-- (2026-12-01, #66 T2 (A)) **Where the log answers from without the storage**: the first index of
-the unstable entries (`prev.index + |sents| + 1`), or, with a snapshot pending, its index
-(`prev.index`, `LogStoreOk`). `raftLog.term` and `raftLog.snapshot` answer at or above it from the log
-itself; below it from the `Storage`, where a known compaction point (`storPast`) bounds the read. -/
-def logOff [GooseExts] (ls : LogState) : Int :=
-  if ls.snap.isSome then uint.Z ls.prev.index' else uint.Z ls.prev.index' + (ls.sents.length : Int) + 1
-
 /-! ## The tracker's records (2026-10-02)
 
 The public representation predicates of the tracker side -- `ownInflights l i`,
@@ -1376,31 +1369,29 @@ theorem TermFromL.past {ls : LogState} {T : w64} {x : Int} (Hnw : LogNoWrap ls)
 
 /-- (F2) **A new log keeps the old one's terms, or has `T`**: what a leader's log change keeps of F2
 (an append of entries of the term, stabilisation, a commit, compaction), with (2026-12-01, T2 (A):
-the floor `cutFloor` not lower) the base and `logOff` not lower. -/
+the floor `cutFloor` not lower) the base not lower and no snapshot newly pending. -/
 def TermsKept (T : w64) (ls ls' : LogState) : Prop :=
   (∀ (j t : w64), plogTermAt ls'.prev (ls'.sents ++ ls'.uents) j = some t →
     plogTermAt ls.prev (ls.sents ++ ls.uents) j = some t ∨ t = T) ∧
-  uint.Z ls.prev.index' ≤ uint.Z ls'.prev.index' ∧ logOff ls ≤ logOff ls' ∧
+  uint.Z ls.prev.index' ≤ uint.Z ls'.prev.index' ∧ (ls'.snap.isSome → ls.snap.isSome) ∧
   -- the storage, whose compaction backs the floors (`ownRaftPhys`'s `prAkW`): constant
   ls'.storage = ls.storage
 
 theorem TermsKept.of_eq {T : w64} {ls ls' : LogState} (hp : ls'.prev = ls.prev)
     (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents)
-    (hlo : logOff ls ≤ logOff ls' := by
-      first | exact Int.le_refl _ | (unfold logOff; simp_all; done) | (unfold logOff; simp_all <;> omega))
+    (hsn : ls'.snap.isSome → ls.snap.isSome := by first | exact id | (intro h; simp_all))
     (hst : ls'.storage = ls.storage := by rfl) :
     TermsKept T ls ls' := by
-  refine ⟨?_, by rw [hp]; exact Int.le_refl _, hlo, hst⟩
+  refine ⟨?_, by rw [hp]; exact Int.le_refl _, hsn, hst⟩
   intro j t h; left; rw [hp, he] at h; exact h
 
 /-- An append of entries of `T` (`appendEntry`'s stamped batch) keeps the old terms. -/
 theorem TermsKept.app {T : w64} {ls ls' : LogState} (es : List EntryM) (hp : ls'.prev = ls.prev)
     (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents ++ es) (hT : ∀ e ∈ es, e.Term' = T)
-    (hlo : logOff ls ≤ logOff ls' := by
-      first | exact Int.le_refl _ | (unfold logOff; simp_all; done) | (unfold logOff; simp_all <;> omega))
+    (hsn : ls'.snap.isSome → ls.snap.isSome := by first | exact id | (intro h; simp_all))
     (hst : ls'.storage = ls.storage := by rfl) :
     TermsKept T ls ls' := by
-  refine ⟨?_, by rw [hp]; exact Int.le_refl _, hlo, hst⟩
+  refine ⟨?_, by rw [hp]; exact Int.le_refl _, hsn, hst⟩
   intro j t h
   rw [hp, he] at h
   unfold plogTermAt at h ⊢
@@ -1427,23 +1418,25 @@ theorem TermFromL.kept {ls ls' : LogState} {T : w64} {x : Int} (H : TermFromL ls
 
 /-- (2026-12-01, #66 T2 (A)) **A peer's floor**: what a leader knows is not sent from its own log's
 older entries -- its storage-backed compaction point `c` (`storPast`, held per peer in `ownRaftPhys`'s
-`prAkW`), at least the log's base, but at most `logOff` (where the log answers by itself: a read at or
-above it never fails, so it says nothing of the storage). -/
+`prAkW`), at least the log's base; with a snapshot pending, the base (the log answers from there on
+by itself). A read the storage answers at or above `firstIndex` is above `c`, so a send's
+`entries(Next)` puts the floor at most `Next`. -/
 def cutFloor (c : Int) (ls : LogState) : Int :=
-  min (max c (uint.Z ls.prev.index')) (logOff ls)
+  if ls.snap.isSome then uint.Z ls.prev.index' else max c (uint.Z ls.prev.index')
 
 theorem cutFloor_mono {c c' : Int} {ls : LogState} (h : c ≤ c') : cutFloor c ls ≤ cutFloor c' ls := by
-  unfold cutFloor; omega
+  unfold cutFloor; split <;> omega
 
 theorem cutFloor_kept {T : w64} {c : Int} {ls ls' : LogState} (hk : TermsKept T ls ls') :
     cutFloor c ls ≤ cutFloor c ls' := by
-  have := hk.2.1; have := hk.2.2.1; unfold cutFloor; omega
+  have h1 := hk.2.1; have h2 := hk.2.2.1
+  unfold cutFloor
+  by_cases hs' : ls'.snap.isSome
+  · rw [if_pos (h2 hs'), if_pos hs']; exact h1
+  · rw [if_neg hs']; split <;> omega
 
-theorem cutFloor_le_logOff (c : Int) (ls : LogState) : cutFloor c ls ≤ logOff ls := by
-  unfold cutFloor; omega
-
-theorem prev_le_logOff (ls : LogState) : uint.Z ls.prev.index' ≤ logOff ls := by
-  unfold logOff; split <;> omega
+theorem prev_le_cutFloor (c : Int) (ls : LogState) : uint.Z ls.prev.index' ≤ cutFloor c ls := by
+  unfold cutFloor; split <;> omega
 
 /-- (F2) **A leader's view of an unrecorded peer**, at floor `c`: the entries from `Next` on (above the
 floor) are of the node's term; in `StateSnapshot` all from the floor (`BecomeProbe` may put `Next`

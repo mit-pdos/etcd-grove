@@ -73,11 +73,9 @@ theorem raftLog.term.wp_proof
     (wp_raftLog_firstIndex : raftLog.firstIndex.spec (GF := GF) (hG := hG))
     (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG)) :
     raftLog.term.spec (GF := GF) (hG := hG) := by
-  intro l ls i k
+  intro l ls i
   wp_start as H
   iNamed H
-  have Hlo : logOff ls ≤ uint.Z ls.prev.index' + (ls.sents.length : Int) + 1 := by
-    unfold logOff; split <;> omega
   ihave #Hinit := isInitialized_access $$ Hpkg
   iNamed Hinit
   iNamed Hlog
@@ -122,7 +120,7 @@ theorem raftLog.term.wp_proof
           omega
         · omega
       isplitr
-      · ipureintro; exact ⟨fun _ => .inr (by omega), fun h => absurd rfl h⟩
+      · ipureintro; exact fun h => absurd rfl h
       isplitr
       · ileft; ipureintro; rfl
       ileft; ipureintro; left; rfl
@@ -133,8 +131,7 @@ theorem raftLog.term.wp_proof
       isplitr
       · ipureintro; exact fun _ => plogTermAt_base _ _
       isplitr
-      · ipureintro
-        exact ⟨fun _ => .inr (by unfold logOff; rw [Hs]; simp), fun h => absurd rfl h⟩
+      · ipureintro; exact fun h => absurd rfl h
       isplitr
       · ileft; ipureintro; rfl
       ileft; ipureintro; left; rfl
@@ -165,26 +162,18 @@ theorem raftLog.term.wp_proof
       · ipureintro; intro Hc; exact absurd Hc HErrCompacted
       isplitr
       · ipureintro
-        refine ⟨fun Hc => absurd Hc HErrCompacted, fun _ Hp => ?_⟩
-        by_cases Hl : uint.Z i ≤ uint.Z ls.prev.index' + (ls.sents.length : Int) + (ls.uents.length : Int)
-        · left
-          unfold logOff
-          cases Hs : ls.snap with
-          | none => simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]; omega
-          | some sid =>
-            exfalso
-            obtain ⟨Hsid, Hse, -⟩ : LogStoreOk (some sid) σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
-            have := Hsoff sid Hs
-            by_cases hi : i = sid.index'
-            · exact Hnotsnap sid Hs hi
-            · apply Hnotin
-              rw [Hse, List.length_nil] at Hl
-              rw [Hsid] at Hp Hl
-              constructor
-              · have : uint.Z i ≠ uint.Z sid.index' := fun h => hi (by word)
-                omega
-              · omega
-        · right; omega
+        intro _ Hsome
+        obtain ⟨sid, Hs⟩ := Option.isSome_iff_exists.1 Hsome
+        obtain ⟨Hsid, Hse, -⟩ : LogStoreOk (some sid) σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
+        have := Hsoff sid Hs
+        by_cases hi : i = sid.index'
+        · exact absurd hi (Hnotsnap sid Hs)
+        · rw [Hse, List.length_nil] at *
+          rw [Hsid] at *
+          have : uint.Z i ≠ uint.Z sid.index' := fun h => hi (by word)
+          by_contra hc
+          apply Hnotin
+          constructor <;> omega
       isplitr
       · iright; ileft; iexact ErrCompacted
       by_cases Hr : uint.Z ls.prev.index' ≤ uint.Z i ∧
@@ -212,7 +201,7 @@ theorem raftLog.term.wp_proof
       isplitr
       · ipureintro; intro Hc; exact absurd Hc HErrUnavailable
       isplitr
-      · ipureintro; exact ⟨fun Hc => absurd Hc HErrUnavailable, fun _ _ => .inr (by omega)⟩
+      · ipureintro; exact fun _ _ => .inr (by omega)
       isplitr
       · iright; iright; iexact ErrUnavailable
       ileft; ipureintro; right; omega
@@ -250,25 +239,20 @@ theorem raftLog.term.wp_proof
     unfold isStorageWith
     icases Hsto with ⟨%isv, #Hsto⟩
     iNamed Hsto
-    -- (2026-12-01, T2 (A)) the caller's compaction point, for the storage's read
-    iunfold storPast at Hk
-    icases Hk with ⟨%n, %Hkn, #Hkc⟩
-    ihave #Hkc' : storCut (GF := GF) lv.storage' n $$ []
-    · rw [Hstor]; iexact Hkc
     rw [Hstok]
     obtain ⟨Hsp, Hstored, -⟩ : LogStoreOk none σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
     have Hstlen := Hstored.length_le
     take_storage Hs
-    wp_apply HTerm $$ %σ %i %errCompacted %n [$HStorage] as %t2 %err2 ⟨Ht2, HStorage⟩
+    wp_apply HTerm $$ %σ %i %errCompacted %(0 : Int) [$HStorage] as %t2 %err2 ⟨Ht2, HStorage⟩
     · isplitr
       · ipureintro; rw [Hsp]; omega
       isplitr
       · ipureintro; exact pendFrom_of_logOk σ ls Hpend Hs _ (by omega)
       isplitr
       · iexact ErrCompacted
-      iright; iexact Hkc'
+      ileft; ipureintro; omega
     icases Ht2 with (%Ht2 | ⟨%Ht2, #Hcut⟩)
-    · obtain ⟨rfl, Ht2, Hni⟩ := Ht2
+    · obtain ⟨rfl, Ht2, -⟩ := Ht2
       rw [Hsp] at Ht2
       wp_auto
       rw [← Hstok]
@@ -280,7 +264,7 @@ theorem raftLog.term.wp_proof
       isplitr
       · ipureintro; exact fun _ => termAt_visible _ _ _ _ _ _ Hstored Hrange Ht2
       isplitr
-      · ipureintro; exact ⟨fun _ => .inl (by omega), fun h => absurd rfl h⟩
+      · ipureintro; exact fun h => absurd rfl h
       isplitr
       · ileft; ipureintro; rfl
       ileft; ipureintro; left; rfl
@@ -301,9 +285,7 @@ theorem raftLog.term.wp_proof
     isplitr
     · ipureintro; intro Hc; exact absurd Hc Hecn
     isplitr
-    · ipureintro
-      refine ⟨fun Hc => absurd Hc Hecn, fun _ _ => .inl ?_⟩
-      unfold logOff; rw [Hs]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]; omega
+    · ipureintro; intro _ h; rw [Hs] at h; cases h
     isplitr
     · iright; ileft; iexact ErrCompacted
     iright

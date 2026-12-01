@@ -182,7 +182,8 @@ local macro "msa_fetch" : tactic => `(tactic| (
         iframe Hcut_e
         ipureintro
         intro p' hp'; rw [Hpvs] at hp'; cases hp'
-        unfold cutFloor; omega
+        unfold cutFloor; rw [Hsle3]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+        omega
       wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none)
           $$ [Hphys]
         as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
@@ -499,8 +500,7 @@ theorem raft.maybeSendAppend.wp_proof
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
   icases ownRaftLog_nowrap _ _ $$ Hlog with ⟨%Hnw, Hlog⟩
   icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hlwf, Hlog⟩
-  wp_apply wp_raftLog_term _ s.logst _ 0 $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, %Hkl, -, #Hcut⟩
-  · iapply storPast_zero
+  wp_apply wp_raftLog_term _ s.logst _ $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, %Hkl, -, #Hcut⟩
   icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflc, Hlog⟩
   icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcmc, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
@@ -557,35 +557,35 @@ theorem raft.maybeSendAppend.wp_proof
     -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
     icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
     -- (2026-12-01, T2 (A)) `Next - 1` below the base (floor `0`), or the storage compacted past it in
-    -- range, below `logOff` (floor `Next`)
+    -- range, no snapshot pending (floor `Next`)
     ihave #Hnext : (∃ n : Int, ⌜∀ p', s.prvals !! to = some p' → uint.Z p'.next ≤ cutFloor n s.logst⌝ ∗
         storPast (GF := GF) s.logst.storage n) $$ []
     · obtain ⟨h1, h2, -, -, -⟩ := Hpok.1
       have Hll := (show LogNoWrap s.logst from Hnw).logLast_Z
-      have Hpl := prev_le_logOff s.logst
-      icases Hcut with (%Hc | #Hc)
+      have Hpl := prev_le_cutFloor 0 s.logst
+      by_cases Hbelow : uint.Z p.next ≤ uint.Z s.logst.prev.index'
       · iexists 0
         isplitr
         · ipureintro
-          intro p' hp'; rw [Hpvs] at hp'; cases hp'
-          rcases Hc with Hc | Hnot
-          · cases Hc
-          have : uint.Z p.next ≤ uint.Z s.logst.prev.index' := by
-            by_contra hc; apply Hnot; constructor <;> word
-          unfold cutFloor; omega
+          intro p' hp'; rw [Hpvs] at hp'; cases hp'; omega
         · iapply storPast_zero
-      · iexists (uint.Z p.next)
-        isplitr
-        · ipureintro
-          intro p' hp'; rw [Hpvs] at hp'; cases hp'
-          have hlo : uint.Z p.next ≤ logOff s.logst := by
-            by_cases hp : uint.Z s.logst.prev.index' ≤ uint.Z (p.next - W64 1)
-            · rcases Hkl.2 (fun h => by cases h) hp with h | h
-              · word
-              · exfalso; word
-            · word
-          unfold cutFloor; omega
-        · iapply storPast_mono s.logst.storage (uint.Z (p.next - W64 1) + 1) (uint.Z p.next) (by word) $$ Hc
+      icases Hcut with (%Hc | #Hc)
+      · exfalso
+        rcases Hc with Hc | Hnot
+        · cases Hc
+        apply Hnot; constructor <;> word
+      · cases Hsn : s.logst.snap with
+        | some sid =>
+          exfalso
+          rcases Hkl (fun h => by cases h) (by simp [Hsn]) with h | h <;> word
+        | none =>
+          iexists (uint.Z p.next)
+          isplitr
+          · ipureintro
+            intro p' hp'; rw [Hpvs] at hp'; cases hp'
+            unfold cutFloor; rw [Hsn]; simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+            omega
+          · iapply storPast_mono s.logst.storage (uint.Z (p.next - W64 1) + 1) (uint.Z p.next) (by word) $$ Hc
     wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) $$ [$Hphys $Hcompact $Hnext]
       as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
     ihave HG : G ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox $$ [HG]

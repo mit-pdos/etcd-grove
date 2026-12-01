@@ -83,8 +83,8 @@ abbrev raft.maybeSendSnapshot.spec : Prop :=
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (2026-12-01, #66 tier 2, T2 (A): F2) the peer's `Next` at most a floor the storage is
       -- compacted past (`cutFloor`): `maybeSendAppend` falls back to a snapshot only when `Next - 1`
-      -- is below the log's base (`n = 0`), or the storage answered `ErrCompacted` for it (`n = Next`,
-      -- below `logOff`), so `BecomeSnapshot` keeps F2 at the raised floor (`prAkW`)
+      -- is below the log's base (`n = 0`), or the storage answered `ErrCompacted` for it (`n = Next`, no
+      -- snapshot pending), so `BecomeSnapshot` keeps F2 at the raised floor (`prAkW`)
       "#Hnext" ∷ (∃ n : Int, ⌜∀ p, s.prvals !! to = some p → uint.Z p.next ≤ cutFloor n s.logst⌝ ∗
         storPast s.logst.storage n) ∗
       -- (2026-10-16, stage R8a, D11) the log is compacted, so the storage's snapshot is

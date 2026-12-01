@@ -45,7 +45,6 @@ theorem raftLog.findConflictByTerm.wp_proof
   wp_for IH
   wp_if_destruct
   · wp_apply wp_raftLog_term $$ [$Hlog] as %t %err ⟨Hlog, %Herr, %Ht, -⟩
-    · iapply storPast_zero
     cases err with
     | ok eok =>
       wp_auto

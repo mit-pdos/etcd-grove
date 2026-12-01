@@ -100,8 +100,7 @@ theorem raftLog.findConflict.wp_proof
       wp_apply wp_raftLog_lastIndex l _ $$ [$Hlog] as %li ⟨Hlog, %Hli⟩
       wp_if_destruct
       · -- `id.index <= lastIndex()`: the `Infof`
-        wp_apply wp_raftLog_term l _ e.Index' 0 $$ [$Hlog] as %t %err ⟨Hlog, %Herr, -, -, -, -⟩
-        · iapply storPast_zero
+        wp_apply wp_raftLog_term l _ e.Index' $$ [$Hlog] as %t %err ⟨Hlog, %Herr, -, -, -, -⟩
         have Herr0 : err = interface.nil :=
           Herr.2 ⟨Hgee, by omega⟩ (Hgefl e (List.mem_of_getElem? He_lookup))
         subst Herr0
