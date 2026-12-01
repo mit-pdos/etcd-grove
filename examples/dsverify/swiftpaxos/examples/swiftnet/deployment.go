@@ -54,14 +54,18 @@ const (
 	// (replica.NewQuorumSet), about 2^N time and memory, which makes a large N impractical
 	// (N = 22: 2 GB; notes/swiftpaxos-plain-plan.md, §1).
 	MaxReplicas uint64 = 34
-	// MaxClients: a bound of the proof, not of the code (whose client IDs are int32): the new
-	// leader's MSync carries every client's commands, fewer than MaxOps of each, and its gob
-	// encoding must stay under the size encoding/gob's axioms bound (2^31 bytes of the measure
-	// swift.syncFits_of counts: about 2^16 + 120 bytes per entry, a command depending on at most
-	// two others per entry in all), which clients*1000 entries meet for up to 32 clients. The
-	// code's own limit is about 130 clients (gob refuses a message over 2^33 bytes;
-	// notes/swiftpaxos-plain-plan.md, §1).
-	MaxClients uint64 = 32
+	// MaxClients: the code's own bound, gob's message limit. A new leader's MSync carries every
+	// client's commands, fewer than MaxOps (1000) of each: E <= clients*MaxOps entries. Go's
+	// encoding/gob refuses a message of tooBig = 2^33 bytes or more on 64-bit platforms
+	// (go1.27.3, encoding/gob/decoder.go:19, encoder.go:71), and its axioms (encoding.gob.wireFits_of)
+	// bound the MSync's size measure below 2^33 - 2^12 (gob's value message is at most the
+	// measure plus 13 bytes). A worst-case entry measures 65656 bytes (swift.syncFits_of): its
+	// phase 24, its command 40 + 2^16 (a value shorter than MaxVal = 2^16 bytes), its dependency
+	// list 24 plus 16 per id, at most two ids per entry in all (32); the whole MSync adds 43.
+	// So 43 + 65656*E < 2^33 - 2^12 = 8589930496 needs E <= 130832: 130 clients
+	// (43 + 65656*130000 = 8535280043) fit, 131 (43 + 65656*131000 = 8600936043 > 2^33) may not
+	// (notes/swiftpaxos-plain-plan.md, §1; notes/axiom-review/gob-wirefits-2-33.md).
+	MaxClients uint64 = 130
 )
 
 // RPCOff is a replica's net/rpc port's offset above its SwiftPaxos port: the master dials replica
