@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `CutOkLag` cuts at `k ≤ len` (`CutOkLe`) (#66 tier 2, T3a)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`), `Protocol/RaftState.lean` (new
+  `CutOkLe`, `CutOk.le`); the internal lag lemmas `durPers_cutLag`, `durPers_cutLag_term`, `raft_cut(Q)/crash_cutQLag`,
+  `cutWitV_cut`, `lagWit_cutWitM` take `CutOkLe`.
+- **Defect.** `CutOkLag`'s last conjunct was `CutOk …`, whose `k = 0 ∨ k < len` excludes the point with all of the
+  entries and the old hard state: kvraft's write 3 of a `Ready` that changes the term or the vote (row 5 of the packet's
+  T3 table). For a term-keeping `Ready` that point is the enter; for a lag `Ready` it is a cut.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T3 … the interleaving table", G1; `durPers_cutLag_core` already takes
+  any prefix of the batch's log holding the conflict (only `durPers_cutLag`'s case split used `k < len`).
+- **Change.** `CutOkLe S snap es k := k ≤ es.length ∧ (CutOk's second conjunct)`; `CutOkLag … := … ∧ CutOkLe st.durable
+  (L.map (·.snap)) es wp.k`. Weaker premise of `readyEnterAt_cutLag`/`_crashCutLag` (more points); `CutOk`, `CutOkAt`,
+  `CrashOkTV` unchanged.
+- **Decision.** zeldovich-proving-3 (t3), 2026-12-01 (proof-internal, raft's own vocabulary; its only client is kvraft).
+
+## 2026-12-01: `cutStateL` folded into `NodeDriverState.cutState`; `readyEnterAt_fromL` removed (#66 tier 2, T3a)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`cutState`, `cutState_term`, `cutState_lag`; `cutStateL`,
+  `cutStateL_init`, `cutStateL_cutOkAt`, `cutStateL_lag` deleted), `InvNode.lean` (`readyEnterAt_cutLag`/`_crashCutLag`
+  read `cutState`; `readyEnterAt_fromL` deleted: it is now `readyEnterAt_from`).
+- **Defect.** Two durable-state functions for one write point (stage 3's interim, forced by its no-client-edit rule: the
+  entry below): a client had to pick `cutState` or `cutStateL` by the kind of `Ready`.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3" (`cutStateL`'s *Why*); kvraft's `cutState_none`/`_some`
+  now take the "keeps the term and the vote" premise (helper k).
+- **Change.** `cutState` at a point with `tv = false` is `cutLag` where the `Ready` changes the term or the vote and the
+  point writes something of the batch, else `cutAt` (as before). `cutState_term` takes the premise that the `Ready` keeps
+  the term and the vote (its two callers, `readyEnterAtI_cut`/`_crashCut`, have it from `CutOkAt`). `cutState` is unchanged
+  at every point a `Ready` that keeps the term and the vote reaches, so `readyEnterAt_cut`/`_crashCut`/`_live`/`_crashTV`
+  mean what they did.
+- **Decision.** zeldovich-proving-3 (t3), 2026-12-01 (the fold stage 3 planned for T3).
+
 ## 2026-12-01: new node-API vocabulary `NodeDriverState.CutOkLag` (#66 tier 2, T2 stage 3)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (new definition, exported vocabulary).
