@@ -203,32 +203,30 @@ theorem pwW_close (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
     · iexact H1
     · iexact Hw
 
-/-- (#68 H2b, helper ht: P5-G8) **The pre-election epoch token a log write's step lends** (pending `v`): a log write
-(a follower's append or truncation, a leader's append or configuration entry) is made with the epoch closed (raft's
-`mslot`: a follower's and a leader's is, a transfer candidate's was closed by `timeoutNow`'s store), so raft lends
-`pvSt i none` to the image law at its step and gets it back (`imgPre`, `imgPost`): the client's made step knows no
-pre-election epoch is live when the log changes. Nothing for the other writes. -/
-def pvLend (hk : RaftHooks GF) (i : SID) : Option Pend → IProp GF
-  | some (.app _) => hk.elect.pvSt i none
-  | some (.cfg _ _ _) => hk.elect.pvSt i none
-  | some (.trunc _ _ _ _ _ _) => hk.elect.pvSt i none
-  | some (.fstore _ _ _ _ _ _ _) => hk.elect.pvSt i none
+/-- (#68 H2b, helper ht: P5-G8; helper hu: P5-G9, keyed on the write) **The pre-election epoch token a log write's
+step lends** (the store write `op`): a log write (`StoreLogs`, `DeleteRange`: a follower's append or truncation, a
+leader's append or configuration entry) is made with the epoch closed (raft's `mslot`: a follower's and a leader's is, a
+transfer candidate's was closed by `timeoutNow`'s store), so raft lends `pvSt i none` to the image law at its step and
+gets it back (`imgPre`, `imgPost`): the client's made step knows no pre-election epoch is live when the log changes.
+Nothing for the stable store's writes. (P5-G9: keyed on `op`, the write whose step moves the client's view, not on the
+pending record, which the client's law cannot tie to `op`.) -/
+def pvLend (hk : RaftHooks GF) (i : SID) : WOp → IProp GF
+  | .store _ _ => hk.elect.pvSt i none
+  | .del _ _ => hk.elect.pvSt i none
   | _ => iprop(True)
 
-/-- (helper ht) A write that is no log write lends no epoch token. -/
-theorem pvLend_true (hk : RaftHooks GF) (i : SID) (v : Option Pend)
-    (h : ∀ p, v = some p → (∀ es, p ≠ .app es) ∧ (∀ e k q, p ≠ .cfg e k q) ∧
-      (∀ a b c d e f, p ≠ .trunc a b c d e f) ∧ (∀ a b c d e f g, p ≠ .fstore a b c d e f g)) :
-    ⊢ pvLend (GF := GF) hk i v := by
-  rcases v with _ | ⟨_ | _ | _ | _ | _ | _ | _⟩
-  all_goals first
-    | (unfold pvLend; iintro; itrivial)
-    | (exfalso; obtain ⟨h1, h2, h3, h4⟩ := h _ rfl
-       first | exact h1 _ rfl | exact h2 _ _ _ rfl | exact h3 _ _ _ _ _ _ rfl | exact h4 _ _ _ _ _ _ _ rfl)
+/-- (helper ht; helper hu: P5-G9) A stable store write lends no epoch token. -/
+theorem pvLend_true (hk : RaftHooks GF) (i : SID) (op : WOp)
+    (h : (∀ f es, op ≠ .store f es) ∧ ∀ mn mx, op ≠ .del mn mx) :
+    ⊢ pvLend (GF := GF) hk i op := by
+  rcases op with ⟨f, es⟩ | ⟨mn, mx⟩ | _ | _
+  · exact absurd rfl (h.1 f es)
+  · exact absurd rfl (h.2 mn mx)
+  all_goals (unfold pvLend; iintro; itrivial)
 
 /-- (helper ht) Under the trivial hooks a log write lends nothing. -/
-theorem pvLend_triv (i : SID) (v : Option Pend) : ⊢ pvLend (GF := GF) RaftHooks.trivial i v := by
-  rcases v with _ | ⟨_ | _ | _ | _ | _ | _ | _⟩ <;> (unfold pvLend; simp only [RaftHooks.trivial]; iintro; itrivial)
+theorem pvLend_triv (i : SID) (op : WOp) : ⊢ pvLend (GF := GF) RaftHooks.trivial i op := by
+  rcases op with _ | _ | _ | _ <;> (unfold pvLend; simp only [RaftHooks.trivial]; iintro; itrivial)
 
 /-- What raft brings to the image law at the step `e`: the store's evidence of the write; under a
 snapshot, also the snapshot store's client view, at a latest that is not empty. (#68 H2b, helper fz) At a
@@ -237,7 +235,7 @@ store write's step (`w`), raft also lends its pending-write record `g` whole (na
 (an answer parked by `core.respLaw`) knows no write's step comes while it does. -/
 def imgPre (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) (g : GName) (v : Option Pend) :
     ImgEv → IProp GF
-  | .w op => iprop(hk.img.ar i op ∗ hk.net.tie i g ∗ ghostVar g (1 : Qp).half v ∗ pwW hk i g v ∗ pvLend hk i v)
+  | .w op => iprop(hk.img.ar i op ∗ hk.net.tie i g ∗ ghostVar g (1 : Qp).half v ∗ pwW hk i g v ∗ pvLend hk i op)
   | .wsnap op lat => iprop(hk.img.ar i op ∗ ▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .snap lat => iprop(▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .lead => iprop(True)
@@ -246,7 +244,7 @@ def imgPre (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) (g : 
 P5-G8) a log write's epoch token. -/
 def imgPost (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) (g : GName) (v : Option Pend) :
     ImgEv → IProp GF
-  | .w op => iprop(hk.img.cl i op ∗ ghostVar g 1 v ∗ pvLend hk i v)
+  | .w op => iprop(hk.img.cl i op ∗ ghostVar g 1 v ∗ pvLend hk i op)
   | .wsnap op lat => iprop(hk.img.cl i op ∗ ▷ ownSS lat)
   | .snap lat => iprop(▷ ownSS lat)
   | .lead => iprop(True)

@@ -151,10 +151,10 @@ theorem img_open' {E : CoPset} (e : ImgEv) (g : GName) (v : Option Pend)
 it the pending-write record, whole; (helper ht: P5-G8) and a log write's epoch token (`pvLend`), given back. -/
 theorem img_open {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
     imgLaw γ rc.hk rc.ownSS i ∗ rc.hk.img.ar i op ∗ □ rc.hk.net.tie i rc.dur.pw ∗
-      (ghostVar rc.dur.pw (1 : Qp).half v ∗ pwW rc.hk i rc.dur.pw v ∗ pvLend rc.hk i v) ⊢
+      (ghostVar rc.dur.pw (1 : Qp).half v ∗ pwW rc.hk i rc.dur.pw v ∗ pvLend rc.hk i op) ⊢
       |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
       (∀ m', ⌜ImgStep (.w op) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗
-        rc.hk.img.cl i op ∗ ghostVar rc.dur.pw 1 v ∗ pvLend rc.hk i v) := by
+        rc.hk.img.cl i op ∗ ghostVar rc.dur.pw 1 v ∗ pvLend rc.hk i op) := by
   show _ ⊢ |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
       (∀ m', ⌜ImgStep (.w op) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗
         imgPost rc.hk rc.ownSS i rc.dur.pw v (.w op))
@@ -164,7 +164,7 @@ theorem img_open {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N 
 
 /-- (helper ht: P5-G8) `img_open` at a log write, its epoch token `L` (`pvLend`'s value) apart. -/
 theorem img_openL {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N)
-    (L : IProp GF) (hL : pvLend (GF := GF) rc.hk i v = L) :
+    (L : IProp GF) (hL : pvLend (GF := GF) rc.hk i op = L) :
     imgLaw γ rc.hk rc.ownSS i ∗ rc.hk.img.ar i op ∗ □ rc.hk.net.tie i rc.dur.pw ∗
       (ghostVar rc.dur.pw (1 : Qp).half v ∗ pwW rc.hk i rc.dur.pw v) ∗ L ⊢
       |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
@@ -177,7 +177,7 @@ theorem img_openL {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N
 
 /-- (helper ht: P5-G8) `img_open` at a write that is no log write (its `pvLend` is `True`). -/
 theorem img_openT {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N)
-    (hv : ⊢ pvLend (GF := GF) rc.hk i v) :
+    (hv : ⊢ pvLend (GF := GF) rc.hk i op) :
     imgLaw γ rc.hk rc.ownSS i ∗ rc.hk.img.ar i op ∗ □ rc.hk.net.tie i rc.dur.pw ∗
       (ghostVar rc.dur.pw (1 : Qp).half v ∗ pwW rc.hk i rc.dur.pw v) ⊢
       |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
@@ -197,7 +197,7 @@ theorem img_openT {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N
 
 /-- `img_open` with the record held whole (a write whose window carries none of it: `NewRaft`'s pre write). -/
 theorem img_open1 {E : CoPset} (op : WOp) (v : Option Pend) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N)
-    (hv : ⊢ pvLend (GF := GF) rc.hk i v) :
+    (hv : ⊢ pvLend (GF := GF) rc.hk i op) :
     imgLaw γ rc.hk rc.ownSS i ∗ rc.hk.img.ar i op ∗ □ rc.hk.net.tie i rc.dur.pw ∗ ghostVar rc.dur.pw 1 v ⊢
       |={E, E \ ↑rc.hk.img.N}=> ∃ mc : Img, imgQ γ i mc ∗
       (∀ m', ⌜ImgStep (.w op) mc m'⌝ -∗ imgQ γ i m' ={E \ ↑rc.hk.img.N, E}=∗
