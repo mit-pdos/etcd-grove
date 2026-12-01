@@ -142,11 +142,12 @@ theorem raft.maybeSendSnapshot.wp_proof
     exact ⟨fun _ h => (nomatch h), rfl⟩
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
-  wp_apply wp_raftLog_snapshot _ _ _ $$ [$Hlog $ErrSnapUnavail $Hcompact] as %snap %err ⟨Hlog, Herr⟩
+  wp_apply wp_raftLog_snapshot _ _ _ 0 $$ [$Hlog $ErrSnapUnavail $Hcompact] as %snap %err ⟨Hlog, Herr⟩
+  · iapply storPast_zero
   -- (stage R8a) the commit index is within the log: `BecomeSnapshot`'s index is at most it
   icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcmb, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
-  icases Herr with (%Herr | ⟨%Herr, %sv, Hsnap, %Hnz, Hsrcs⟩)
+  icases Herr with (%Herr | ⟨%Herr, %sv, Hsnap, ⟨%Hnz, -⟩, Hsrcs⟩)
   · -- `ErrSnapshotTemporarilyUnavailable`: log and return `false`. The
     -- `panic(err)` that follows the inner `if` is never reached.
     subst Herr

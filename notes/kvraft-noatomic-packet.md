@@ -1025,3 +1025,64 @@ Raft never sends f there without n's acknowledgement at term 6: after a failed s
 - Its ghost machinery (the `ak` record, F2) has no user until F3 and stage 3 exist.
 - `232eecd4b9` is gated, but it too only adds machinery without a consumer.
 - Both stay on their branches until T2 resumes.
+
+### T2 resumed (2026-12-01, zeldovich-proving-3, track t2): (A) refined to per-peer floors, the full table first
+
+Branch `raft-tier2-t2-wip2/2026-11-30`, merged with `lean` @ `48681d34f5` (`d75fbd423a`, full build green).
+
+**Phase 1 (built): the storage law.** `isStorageP`'s `HTerm`/`HEntries` take `storCompacted st c` (any `c`) and a
+success reads at or above it (`c ≤ i0`, `c < lo`); the same at `MemoryStorage.Term/Entries.spec` (`memCompacted γs c`,
+proved from the lock's compaction point), Antithesis' `bootStorage.Term/Entries.spec` (wrappers, mirrored), kvraft's
+`Storage.wp_Term/_Entries` (lemmas), and the view `isStorageWith` (`n`, `⌜n ≤ 0⌝ ∨ CT n`). Provers: `memStorage_isStorageP`,
+`antStorage_isStorage` (`c = 0` by `antStorCompactedNC_zero`), `kdStorage_isStorage`; the trace check's harness goes
+through `memStorage_isStorageP`. Clients passing `c = 0`: the server's `replayTermsFromStorage`, Antithesis' `node__start`.
+Ledger: the 2026-12-01 storage-law entry.
+
+**The refinement (why not `NGhost.cmp`).** Raising a node-wide `NGhost.cmp` in `maybeSendAppend` changes the post state of
+`maybeSendAppend`, `maybeSendSnapshot`, `sendAppend`, `bcastAppend` and every frame above them (`stepLeader`'s results,
+`stepCandidate`, `switchToConfig`/`applyConfChange`, `raft.Step`'s `NetFrameAk`/`AkStep`, `advFrame`), about fifteen Spec
+files and their readers. The knowledge `cmp` carries is per peer and only needs to be *known*, not named by the state:
+so F2 moves out of `PrvalsOk` (back to the bounds) into a persistent conjunct of `ownRaftPhys`, each peer with its own
+storage-backed floor:
+
+    prAkV s v p := ⌜(s.gh.ak !! (v, s.term)).isSome⌝ ∨ ∃ c, storPast s.logst.storage c ∗ ⌜PrAkC c s v p⌝
+    PrAkC c s v p := TF (max Next F) ∧ (snapshot → TF F) ∧ (replicate → TF (max (Match+1) F))
+      where F := min (max c prev.index) (logOff s.logst),  TF x := TermFromL s.logst s.term x
+    prAkW s := □ ∀ v p, ⌜s.prvals !! v = some p ∧ s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ v ≠ s.lead⌝ → prAkV s v p
+    logOff ls := if ls.snap.isSome then prev.index else prev.index + |sents| + 1   (where the log answers itself)
+
+No `NState`/`NGhost` field, no post or frame changes. Spec text: `switchToConfig`'s `"Hback"` takes `prAkW` of the new state
+and the 2b pure premise becomes a precondition `prAkW { s with prvals := pvs }`; `maybeSendSnapshot`'s (B) premise becomes
+`⌜Next ≤ prev.index⌝ ∨ storPast storage Next` (with `Next ≤ logOff`); `raftLog.term/snapshot/entries/slice` gain the
+storage-law posts (below). (B)'s `TermFromC` goes.
+
+**The table: every transition of a tracked peer `v ≠ id` of a leader stepping as one, unrecorded (recorded peers are F2's
+left disjunct and stay recorded: `ak` only grows).**
+
+| transition | `Next` / state after | floor `c` | why `PrAkC` holds after |
+|---|---|---|---|
+| `reset` (`becomeLeader`) | `last+1`, probe | `0` | `TF (last+1)` vacuous (`TermFromL.past`) |
+| `initProgress` (confchange, new peer) | `max(last,1)`, probe | `0` | `LastTermOk` (premise of `applyConfChange`): `TF last` |
+| confchange, kept peer (`PrKept`) | unchanged | old | the same `PrAkC` (fields kept) |
+| `SentEntries` | `Next` grows | same | `TF` monotone in `x` |
+| `MaybeUpdate`/`MaybeDecrTo` at a non-zero accept / reject | any | - | recorded (`stepLeader`'s premise, step 1) |
+| accept at index `0`, probe shortcut `BecomeReplicate` | `Match+1 = Next` | same | replicate clause = `TF (max Next F)` |
+| `BecomeProbe` from replicate | `Match+1` | same | replicate clause |
+| `BecomeProbe` from snapshot (`MsgSnapStatus` accept or reject, `MsgUnreachable`?) | `max(Match,Pending)+1` or `Match+1` | same | snapshot clause `TF F` ⇒ `TF (max Next F)` |
+| `BecomeSnapshot(i)` after (F-a) `term(Next-1)` failed below `prev` | `i+1`, snapshot | same | `Next ≤ prev ≤ F`: `TF F = TF (max Next F)` |
+| `BecomeSnapshot(i)` after (F-b) `term(Next-1)` failed in range (storage) | `i+1`, snapshot | `max c Next` | `storPast Next` (term's D19i post), `Next ≤ logOff` (new post: in-range errors are below `logOff`); `F' ≥ max Next F` |
+| `BecomeSnapshot(i)` after (F-c) `entries(Next)` `ErrCompacted` | `i+1`, snapshot | `max c Next` | `storPast Next`, `Next < logOff` (new post of `entries`/`slice`) |
+| log change at the leader (append, `stableTo`, `stableSnapTo`, commit, `appliedTo`) | unchanged | same | `TermsKept` (terms kept or `T`), `prev` and `logOff` not lower, so `F` not lower |
+| `ak` grows, term/role/`lead`/`stepfn` stores | - | - | as 2b (vacuous outside the guards, `HldOk`) |
+
+**The sends (F3), where `PrAkC` is used.**
+
+| send | why the entries / snapshot are of the term `T` |
+|---|---|
+| `maybeSendAppend`, `term(Next-1)` and `entries(Next)` succeed | `raftLog.term` with `k := c` (`storPast c`): `c ≤ Next-1` (storage read) or `logOff ≤ Next-1` (the log's own part); with `prev ≤ Next-1`, `F ≤ Next`, so `TF Next`: every entry sent (`es <+: plogFrom … Next`) is of `T` |
+| `maybeSendSnapshot` after (F-a/b/c) | snapshot index `i`: `raftLog.snapshot` with `k := c'`: `c' ≤ i` (storage, with `prev ≤ i`) or `logOff ≤ i` (pending); so `F' ≤ i`, `TF F'`, and `i` is in the log (`plogTermAt … i = some sv.Term`): `sv.Term = T` |
+
+**The reads' new posts (phase 2; built with phase 1, ledger entry below).** `raftLog.term(i)` given `storPast k`: `err = nil →
+k ≤ i ∨ logOff ≤ i` (unstable entries and the pending snapshot are at or above `logOff`, a storage read is above `k` by the
+storage law). `raftLog.snapshot` given `storPast k`: the snapshot at or past `k` or `logOff`. Still to add: `raftLog.term`'s
+in-range error below `logOff`, and `entries`/`slice`'s `ErrCompacted` with `lo < logOff`.

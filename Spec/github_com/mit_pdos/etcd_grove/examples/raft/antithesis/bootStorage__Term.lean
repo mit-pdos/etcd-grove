@@ -30,14 +30,15 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 /-- See the file header. -/
 abbrev bootStorage.Term.spec : Prop :=
   ∀ (s ms : Loc) (vs : List w64) (γs : MemStorNames) (k : Nat) (dq : DFrac) (es : List EntryM) (i0 : w64)
-    (ec : GoInterface),
+    (ec : GoInterface) (c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗ bootStorRec s ms vs ∗ memStorLock ms γs ∗
       memLog γs k dq es ∗ ⌜k ≤ uint.nat i0 ∧ uint.nat i0 < k + es.length⌝ ∗
-      globalAddr ErrCompacted ↦□ ec }}
+      globalAddr ErrCompacted ↦□ ec ∗ memCompacted γs c }}
     (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage.ty @!! go!"Term")) (Val #i0))
   {{ (t : w64) (err : GoInterface), RET (PairV #t #err);
       memLog γs k dq es ∗
-      (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t⌝ ∨
+      (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t ∧
+         c ≤ uint.nat i0⌝ ∨
        (⌜err = ec⌝ ∗ memCompacted γs (uint.nat i0 + 1))) }}
 
 end spec

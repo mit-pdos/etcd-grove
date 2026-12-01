@@ -431,6 +431,13 @@ structure LogState [GooseExts] where
   `committed`); every step keeps it. -/
   dtk : Nat := 0
 
+/-- (2026-12-01, #66 T2 (A)) **Where the log answers from without the storage**: the first index of
+the unstable entries (`prev.index + |sents| + 1`), or, with a snapshot pending, its index
+(`prev.index`, `LogStoreOk`). `raftLog.term` and `raftLog.snapshot` answer at or above it from the log
+itself; below it from the `Storage`, where a known compaction point (`storPast`) bounds the read. -/
+def logOff [GooseExts] (ls : LogState) : Int :=
+  if ls.snap.isSome then uint.Z ls.prev.index' else uint.Z ls.prev.index' + (ls.sents.length : Int) + 1
+
 /-! ## The tracker's records (2026-10-02)
 
 The public representation predicates of the tracker side -- `ownInflights l i`,

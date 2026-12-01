@@ -297,13 +297,15 @@ theorem raftLog.slice.wp_proof
       rw [decide_eq_true Hcut]
       wp_auto
       rw [Hstok]
-      wp_apply HEntries $$ %σ %lo %hi %maxSize %(GoInterface.ok ec) [$HStorage]
+      wp_apply HEntries $$ %σ %lo %hi %maxSize %(GoInterface.ok ec) %(0 : Int) [$HStorage]
         as %se %ese %errE HE
       · isplitr
         · ipureintro; rw [Hsp]; omega
         isplitr
         · ipureintro; exact pendFrom_of_logOk σ ls Hpend Hsn _ (by omega)
-        iexact ErrCompacted
+        isplitr
+        · iexact ErrCompacted
+        ileft; ipureintro; omega
       icases HE with (⟨%HerrE, #HcutE, HStorage⟩ | ⟨%HerrE, ⟨%cse, #HseC, %Hcse⟩, %Hpost, HStorage⟩)
       · -- (D19i part 1) the application compacted past `lo`: `ErrCompacted`, returned
         obtain ⟨rfl, HloE⟩ := HerrE
@@ -327,7 +329,7 @@ theorem raftLog.slice.wp_proof
       · unfold entsCutRO; iexists cse; iframe HseC; ipureintro; exact Hcse
       rw [Hsp] at Hpost
       rw [← Hstok]
-      obtain ⟨Hnee, Hlene, Hine, Hcape, Hpre⟩ := Hpost
+      obtain ⟨Hnee, -, Hlene, Hine, Hcape, Hpre⟩ := Hpost
       wp_auto
       rw [decide_eq_true (by omega)]
       wp_auto
@@ -347,13 +349,15 @@ theorem raftLog.slice.wp_proof
       rw [decide_eq_false Hcut]
       wp_auto
       rw [Hstok]
-      wp_apply HEntries $$ %σ %lo %lv.unstable'.offset' %maxSize %(GoInterface.ok ec) [$HStorage]
+      wp_apply HEntries $$ %σ %lo %lv.unstable'.offset' %maxSize %(GoInterface.ok ec) %(0 : Int) [$HStorage]
         as %se %ese %errE HE
       · isplitr
         · ipureintro; rw [Hsp]; omega
         isplitr
         · ipureintro; exact pendFrom_of_logOk σ ls Hpend Hsn _ (by omega)
-        iexact ErrCompacted
+        isplitr
+        · iexact ErrCompacted
+        ileft; ipureintro; omega
       icases HE with (⟨%HerrE, #HcutE, HStorage⟩ | ⟨%HerrE, ⟨%cse, #HseC, %Hcse⟩, %Hpost, HStorage⟩)
       · -- (D19i part 1) the application compacted past `lo`: `ErrCompacted`, returned
         obtain ⟨rfl, HloE⟩ := HerrE
@@ -377,7 +381,7 @@ theorem raftLog.slice.wp_proof
       · unfold entsCutRO; iexists cse; iframe HseC; ipureintro; exact Hcse
       rw [Hsp] at Hpost
       rw [← Hstok]
-      obtain ⟨Hnee, Hlene, Hine, Hcape, Hpre⟩ := Hpost
+      obtain ⟨Hnee, -, Hlene, Hine, Hcape, Hpre⟩ := Hpost
       ihave %Hselen := entsPts_len $$ Hse
       wp_auto
       wp_if_destruct

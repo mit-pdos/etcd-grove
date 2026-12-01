@@ -32,11 +32,11 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 /-- See the file header. -/
 abbrev bootStorage.Entries.spec : Prop :=
   ∀ (s ms : Loc) (vs : List w64) (γs : MemStorNames) (k : Nat) (dq1 dq2 : DFrac) (a b : List EntryM)
-    (lo hi maxSize : w64) (ec : GoInterface),
+    (lo hi maxSize : w64) (ec : GoInterface) (c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗ bootStorRec s ms vs ∗ memStorLock ms γs ∗
       memLog γs k dq1 a ∗ memLog γs (k + a.length) dq2 b ∗
       ⌜k ≤ uint.nat lo ∧ uint.nat lo < uint.nat hi ∧ uint.nat hi ≤ k + a.length + b.length⌝ ∗
-      globalAddr ErrCompacted ↦□ ec }}
+      globalAddr ErrCompacted ↦□ ec ∗ memCompacted γs c }}
     (App (App (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage.ty @!! go!"Entries")) (Val #lo)) (Val #hi)) (Val #maxSize))
   {{ (sl : GoSlice) (es : List EntryM) (err : GoInterface), RET (PairV #sl #err);
       memLog γs k dq1 a ∗ memLog γs (k + a.length) dq2 b ∗
@@ -45,7 +45,7 @@ abbrev bootStorage.Entries.spec : Prop :=
         (∃ (cs : List EntryC), entsPtsC γs.sz sl DFrac.discard cs ∗
           ⌜cs.map EntryC.model = es ∧
             (γs.sz = true → uint.nat maxSize ≤ entsCutMax → entsCut maxSize cs)⌝) ∗
-        ⌜es ≠ [] ∧ sl.cap = sl.len ∧
+        ⌜es ≠ [] ∧ sl.cap = sl.len ∧ c < uint.nat lo ∧
           (es <+: ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo)) ∧
           (maxSize = W64 (-1) → es = ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo))⌝)) }}
 

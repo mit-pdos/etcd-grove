@@ -29,11 +29,11 @@ and, when it is sized and `maxSize ≤ entsCutMax`, cut at `maxSize` (`entsCut`:
 `storage.go:150`). -/
 abbrev MemoryStorage.Entries.spec : Prop :=
   ∀ (ms : Loc) (γs : MemStorNames) (k : Nat) (dq1 dq2 : DFrac) (a b : List EntryM)
-    (lo hi maxSize : w64) (ec : GoInterface),
+    (lo hi maxSize : w64) (ec : GoInterface) (c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ memStorLock ms γs ∗
       memLog γs k dq1 a ∗ memLog γs (k + a.length) dq2 b ∗
       ⌜k ≤ uint.nat lo ∧ uint.nat lo < uint.nat hi ∧ uint.nat hi ≤ k + a.length + b.length⌝ ∗
-      globalAddr ErrCompacted ↦□ ec }}
+      globalAddr ErrCompacted ↦□ ec ∗ memCompacted γs c }}
     (App (App (App (Val (ms @!! go.GoType.PointerType MemoryStorage.ty @!! go!"Entries")) (Val #lo)) (Val #hi)) (Val #maxSize))
   {{ (s : GoSlice) (es : List EntryM) (err : GoInterface), RET (PairV #s #err);
       memLog γs k dq1 a ∗ memLog γs (k + a.length) dq2 b ∗
@@ -42,7 +42,7 @@ abbrev MemoryStorage.Entries.spec : Prop :=
         (∃ (cs : List EntryC), entsPtsC γs.sz s DFrac.discard cs ∗
           ⌜cs.map EntryC.model = es ∧
             (γs.sz = true → uint.nat maxSize ≤ entsCutMax → entsCut maxSize cs)⌝) ∗
-        ⌜es ≠ [] ∧ s.cap = s.len ∧
+        ⌜es ≠ [] ∧ s.cap = s.len ∧ c < uint.nat lo ∧
           (es <+: ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo)) ∧
           (maxSize = W64 (-1) → es = ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo))⌝)) }}
 

@@ -238,7 +238,9 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 contents (`entsPtsC sz`), each `entSizeOk` when `sz`, and, when `sz` and `maxSize ≤ entsCutMax`, cut at
 `maxSize` (`entsCut`: one entry, or their protobuf sizes sum to at most `maxSize`; Go's `limitSize`
 in `MemoryStorage.Entries`). At `sz = false` the post is today's `entsRO s es`
-(`entsPtsC_entsPtsZ`, `entsPtsZ_false`). -/
+(`entsPtsC_entsPtsZ`, `entsPtsZ_false`). (2026-12-01, #66 T2 (A)) `Term`/`Entries` take any known
+compaction point `c` (`storCompacted st c`; `0` when none is needed): a read that succeeds is above it
+(`c ≤ i0`, `c < lo`), as the storage's compaction answers `ErrCompacted` below it. -/
 def isStorageP (sz : Bool) (SV : SnapshotM → IProp GF) (Bnd : Nat → IProp GF)
     (DL : Nat → IProp GF) (st : Storage) : IProp GF :=
   iprop(∃ (i : GoInterfaceOk),
@@ -248,21 +250,22 @@ def isStorageP (sz : Bool) (SV : SnapshotM → IProp GF) (Bnd : Nat → IProp GF
        (App (Val #(methods i.ty go!"LastIndex" i.v)) (Val #()))
      {{ (li : w64), RET (PairV #li #interface.nil);
          storEnd st e ∗ ⌜uint.nat li + 1 = e⌝ }}) ∗
-  "#HTerm" ∷ (∀ (k : Nat) (dq : DFrac) (es : List EntryM) (i0 : w64) (ec : GoInterface),
+  "#HTerm" ∷ (∀ (k : Nat) (dq : DFrac) (es : List EntryM) (i0 : w64) (ec : GoInterface) (c : Nat),
      {{ storLog st k dq es ∗ ⌜k ≤ uint.nat i0 ∧ uint.nat i0 < k + es.length⌝ ∗
-         globalAddr ErrCompacted ↦□ ec }}
+         globalAddr ErrCompacted ↦□ ec ∗ storCompacted st c }}
        (App (Val #(methods i.ty go!"Term" i.v)) (Val #i0))
      {{ (t : w64) (err : GoInterface), RET (PairV #t #err);
          storLog st k dq es ∗
-         (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t⌝ ∨
+         (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t ∧
+            c ≤ uint.nat i0⌝ ∨
           (⌜err = ec⌝ ∗ storCompacted st (uint.nat i0 + 1))) }}) ∗
   -- two pieces, a frozen prefix and an owned tail (possibly empty): N4
   "#HEntries" ∷ (∀ (k : Nat) (dq1 dq2 : DFrac) (a b : List EntryM) (lo hi maxSize : w64)
-      (ec : GoInterface),
+      (ec : GoInterface) (c : Nat),
      {{ storLog st k dq1 a ∗ storLog st (k + a.length) dq2 b ∗
          ⌜k ≤ uint.nat lo ∧ uint.nat lo < uint.nat hi ∧
            uint.nat hi ≤ k + a.length + b.length⌝ ∗
-         globalAddr ErrCompacted ↦□ ec }}
+         globalAddr ErrCompacted ↦□ ec ∗ storCompacted st c }}
        (App (App (App (Val #(methods i.ty go!"Entries" i.v)) (Val #lo)) (Val #hi))
          (Val #maxSize))
      {{ (s : GoSlice) (es : List EntryM) (err : GoInterface), RET (PairV #s #err);
@@ -272,7 +275,8 @@ def isStorageP (sz : Bool) (SV : SnapshotM → IProp GF) (Bnd : Nat → IProp GF
            (∃ (cs : List EntryC), entsPtsC sz s DFrac.discard cs ∗
              ⌜cs.map EntryC.model = es ∧ (sz = true → uint.nat maxSize ≤ entsCutMax → entsCut maxSize cs)⌝) ∗
            ⌜es ≠ [] ∧ s.cap = s.len ∧
-             es <+: ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo)⌝)) }}) ∗
+             es <+: ((a ++ b).drop (uint.nat lo - k)).take (uint.nat hi - uint.nat lo) ∧
+             c < uint.nat lo⌝)) }}) ∗
   "#HFirstIndex" ∷ (∀ (c : Nat),
      {{ storCompacted st c }}
        (App (Val #(methods i.ty go!"FirstIndex" i.v)) (Val #()))
@@ -313,10 +317,10 @@ theorem isStorageP_unsize (sz : Bool) (SV : SnapshotM → IProp GF) (Bnd : Nat �
   iframe HL HT HF HS Hb Hlen
   isplitr
   · ipureintro; exact Hi
-  iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec
+  iintro %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec %c
   imodintro
   iintro %Φ Hpre HΦ
-  wp_apply HE $$ %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec [$Hpre] as %sl %es %err ⟨H1, H2, Hres⟩
+  wp_apply HE $$ %k %dq1 %dq2 %a %b %lo %hi %maxSize %ec %c [$Hpre] as %sl %es %err ⟨H1, H2, Hres⟩
   iapply HΦ $$ %sl %es %err
   iframe H1 H2
   icases Hres with (Hl | ⟨%Herr, ⟨%cs, Hcs, %Hcs⟩, %Hpost⟩)
@@ -566,6 +570,16 @@ theorem storPast_mono (st : Storage) (m m' : Int) (h : m' ≤ m) :
   iframe H
   ipureintro; omega
 
+/-- (2026-12-01, #66 T2 (A)) Every storage is compacted past `0`. -/
+theorem storPast_zero (st : Storage) : ⊢ storPast (GF := GF) st 0 := by
+  unfold storPast
+  iexists 0
+  isplitr
+  · ipureintro; exact Int.le_refl _
+  unfold storCut
+  rw [show (0 : Int).toNat = 0 from rfl]
+  iapply StorageModel.storCompacted_zero
+
 theorem storPast_one (st : Storage) (x : w64) :
     storPast (GF := GF) st (uint.Z x + 1) ⊢ storPast st 1 :=
   storPast_mono st _ 1 (by have := word.unsigned_range x; omega)
@@ -603,23 +617,25 @@ def isStorageWith (sz : Bool) (P : StorState → IProp GF) (CT : Int → IProp G
            uint.Z fi ≤ max (uint.Z σ.prev.index') (uint.Z σ.fl) + 1⌝ ∗
          (⌜uint.Z fi = uint.Z σ.prev.index' + 1⌝ ∨ CT (uint.Z fi - 1)) ∗
          P σ }}) ∗
-  "#HTerm" ∷ (∀ (σ : StorState) (i0 : w64) (ec : GoInterface),
+  "#HTerm" ∷ (∀ (σ : StorState) (i0 : w64) (ec : GoInterface) (n : Int),
      {{ P σ ∗
          ⌜uint.Z σ.prev.index' ≤ uint.Z i0 ∧
             uint.Z i0 ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)⌝ ∗
          ⌜PendFrom σ (uint.Z i0 + 1)⌝ ∗
-         globalAddr ErrCompacted ↦□ ec }}
+         globalAddr ErrCompacted ↦□ ec ∗
+         (⌜n ≤ 0⌝ ∨ CT n) }}
        (App (Val #(methods i.ty go!"Term" i.v)) (Val #i0))
      {{ (t : w64) (err : GoInterface), RET (PairV #t #err);
-         (⌜err = interface.nil ∧ termAt σ.prev σ.ents i0 = some t⌝ ∨
+         (⌜err = interface.nil ∧ termAt σ.prev σ.ents i0 = some t ∧ n ≤ uint.Z i0⌝ ∨
           (⌜err = ec ∧ uint.Z i0 < uint.Z σ.fl⌝ ∗ CT (uint.Z i0 + 1))) ∗ P σ }}) ∗
   "#HEntries" ∷ (∀ (σ : StorState)
-      (lo hi maxSize : w64) (ec : GoInterface),
+      (lo hi maxSize : w64) (ec : GoInterface) (n : Int),
      {{ P σ ∗
          ⌜uint.Z σ.prev.index' + 1 ≤ uint.Z lo ∧ uint.Z lo < uint.Z hi ∧
             uint.Z hi ≤ uint.Z σ.prev.index' + (σ.ents.length : Int) + 1⌝ ∗
          ⌜PendFrom σ (uint.Z hi)⌝ ∗
-         globalAddr ErrCompacted ↦□ ec }}
+         globalAddr ErrCompacted ↦□ ec ∗
+         (⌜n ≤ 0⌝ ∨ CT n) }}
        (App (App (App (Val #(methods i.ty go!"Entries" i.v)) (Val #lo)) (Val #hi))
          (Val #maxSize))
      {{ (s : GoSlice) (es : List EntryM) (err : GoInterface),
@@ -628,7 +644,7 @@ def isStorageWith (sz : Bool) (P : StorState → IProp GF) (CT : Int → IProp G
          (⌜err = interface.nil⌝ ∗
          (∃ (cs : List EntryC), entsPtsC sz s DFrac.discard cs ∗
            ⌜cs.map EntryC.model = es ∧ (sz = true → uint.nat maxSize ≤ entsCutMax → entsCut maxSize cs)⌝) ∗
-         ⌜es ≠ [] ∧
+         ⌜es ≠ [] ∧ n < uint.Z lo ∧
            (es.length : Int) ≤ uint.Z hi - uint.Z lo ∧
            (∀ e, e ∈ es → e ∈ σ.ents.take (uint.Z hi - uint.Z σ.prev.index' - 1).toNat) ∧
            s.cap = s.len ∧

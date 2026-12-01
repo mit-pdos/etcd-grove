@@ -371,14 +371,16 @@ private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (
   wp_auto
   rw [Hst]
   wp_auto
-  wp_apply HTerm $$ %σ %li %errCompacted [$HSto] as %t %err ⟨Ht, HSto⟩
+  wp_apply HTerm $$ %σ %li %errCompacted %(0 : Int) [$HSto] as %t %err ⟨Ht, HSto⟩
   · isplitr
     · ipureintro; omega
     isplitr
     · ipureintro; intro e0 He0; rw [Hpend] at He0; cases He0
-    iexact ErrCompacted
+    isplitr
+    · iexact ErrCompacted
+    ileft; ipureintro; omega
   icases Ht with (%Ht | ⟨%Ht, -⟩)
-  · obtain ⟨rfl, Htt⟩ := Ht
+  · obtain ⟨rfl, Htt, -⟩ := Ht
     wp_auto
     iapply HΦ $$ %(entryID.mk t li)
     iframe Hl HSto

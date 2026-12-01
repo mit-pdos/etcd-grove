@@ -55,8 +55,9 @@ theorem raftLog.lastEntryID.wp_proof
   -- `raftLog.term`'s triple is total (`Spec/raftLog__term.lean`); here the index is
   -- `lastIndex`, so the in-range clause of its postcondition applies and the error is
   -- `nil` -- which is what makes the `Panicf` on the next line unreachable.
-  wp_apply wp_raftLog_term _ ls li $$ [$Hlog]
-    as %t %err ⟨Hlog, %Herr, %Ht, -, -⟩
+  wp_apply wp_raftLog_term _ ls li 0 $$ [$Hlog]
+    as %t %err ⟨Hlog, %Herr, %Ht, -, -, -⟩
+  · iapply storPast_zero
   have Herr' := Herr.2 Hb (by omega)
   subst Herr'
   have Ht' := Ht rfl

@@ -23,17 +23,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- `ms.Term(i0)` for `i0` in a range `es` from `k` the caller holds (at any fraction). -/
+/-- `ms.Term(i0)` for `i0` in a range `es` from `k` the caller holds (at any fraction). (2026-12-01,
+#66 T2 (A)) A known compaction point `c` (`memCompacted γs c`): a successful read is at or above it. -/
 abbrev MemoryStorage.Term.spec : Prop :=
   ∀ (ms : Loc) (γs : MemStorNames) (k : Nat) (dq : DFrac) (es : List EntryM) (i0 : w64)
-    (ec : GoInterface),
+    (ec : GoInterface) (c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ memStorLock ms γs ∗
       memLog γs k dq es ∗ ⌜k ≤ uint.nat i0 ∧ uint.nat i0 < k + es.length⌝ ∗
-      globalAddr ErrCompacted ↦□ ec }}
+      globalAddr ErrCompacted ↦□ ec ∗ memCompacted γs c }}
     (App (Val (ms @!! go.GoType.PointerType MemoryStorage.ty @!! go!"Term")) (Val #i0))
   {{ (t : w64) (err : GoInterface), RET (PairV #t #err);
       memLog γs k dq es ∗
-      (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t⌝ ∨
+      (⌜err = interface.nil ∧ (fun e : EntryM => e.Term') <$> es[uint.nat i0 - k]? = some t ∧
+         c ≤ uint.nat i0⌝ ∨
        (⌜err = ec⌝ ∗ memCompacted γs (uint.nat i0 + 1))) }}
 
 end spec

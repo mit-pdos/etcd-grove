@@ -29,7 +29,7 @@ clone of the storage's `ss` (`HSnapshot`), related to the log by `StoredSnapOk`.
 theorem raftLog.snapshot.wp_proof
     (wp_proto_CloneSnapshot : raftpb.CloneSnapshot.spec (GF := GF) (hG := hG)) :
     raftLog.snapshot.spec (GF := GF) (hG := hG) := by
-  intro l ls esu
+  intro l ls esu k
   wp_start as H
   iNamed H
   iNamed Hlog
@@ -65,7 +65,10 @@ theorem raftLog.snapshot.wp_proof
     rw [← Hsid] at Hsid0 Happlied ⊢
     simp only [snapId] at Hsid0 Happlied ⊢
     isplitr
-    · ipureintro; intro Hz; rw [Hz] at Hsid0; simp at Hsid0
+    · ipureintro
+      refine ⟨fun Hz => by rw [Hz] at Hsid0; simp at Hsid0, Or.inr ?_⟩
+      unfold logOff; rw [Hsn]; simp only [Option.isSome_some, ↓reduceIte]; rw [← Hsid]
+      simp [snapId]
     ileft
     isplitr
     · ipureintro
@@ -80,20 +83,28 @@ theorem raftLog.snapshot.wp_proof
     wp_auto
     take_storage Hsn
     -- (D19i part 1) what raft knows of the compaction: its own boundary, or the application's
+    -- (2026-12-01, T2 (A)) and the caller's compaction point `k`
+    iunfold storPast at Hk
+    icases Hk with ⟨%n2, %Hn2, #Hc2⟩
     ihave Hn : (∃ n : Int, (⌜n ≤ 0⌝ ∨ storCut (GF := GF) lv.storage' n) ∗
-        ⌜uint.Z ls.prev.index' ≠ 0 ∨ 1 ≤ n⌝) $$ []
+        ⌜(uint.Z ls.prev.index' ≠ 0 ∨ 1 ≤ n) ∧ k ≤ n⌝) $$ []
     · icases Hcompact with (%Hc | #Hc)
-      · iexists 0
+      · iexists n2
         isplitr
-        · ileft; ipureintro; exact Int.le_refl _
-        ipureintro; left; exact Hc
+        · iright; rw [Hstor]; iexact Hc2
+        ipureintro; exact ⟨Or.inl Hc, Hn2⟩
       · iunfold storPast at Hc
         icases Hc with ⟨%n, %Hn, #Hc⟩
-        iexists n
-        isplitr
-        · iright; rw [Hstor]; iexact Hc
-        ipureintro; right; exact Hn
-    icases Hn with ⟨%n, #Hncut, %Hnpre⟩
+        by_cases hle : n ≤ n2
+        · iexists n2
+          isplitr
+          · iright; rw [Hstor]; iexact Hc2
+          ipureintro; exact ⟨Or.inr (by omega), Hn2⟩
+        · iexists n
+          isplitr
+          · iright; rw [Hstor]; iexact Hc
+          ipureintro; exact ⟨Or.inr Hn, by omega⟩
+    icases Hn with ⟨%n, #Hncut, ⟨%Hnpre, %Hkn⟩⟩
     rw [Hstok]
     wp_auto
     wp_apply HSnapshot $$ %σ %esu %n [$HStorage $Hesu $Hncut] as %snap %err ⟨HStorage, Herr⟩
@@ -119,7 +130,7 @@ theorem raftLog.snapshot.wp_proof
     iexists sv
     iframe Hv
     isplitr
-    · ipureintro; exact Hnz
+    · ipureintro; exact ⟨Hnz, Or.inl (by have := Hsv.2.2; omega)⟩
     icases Hvc with (%Hz | ⟨#Hvc, %Hdt⟩)
     · exact absurd Hz Hnz
     iright

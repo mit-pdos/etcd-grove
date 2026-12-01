@@ -30,7 +30,8 @@ theorem raftLog.matchTerm.wp_proof
   wp_start as Hpre
   iNamed Hpre
   wp_auto
-  wp_apply wp_raftLog_term l ls $$ [$Hlog] as %t %err ⟨Hlog, %Herr, %Ht, -, -⟩
+  wp_apply wp_raftLog_term l ls _ 0 $$ [$Hlog] as %t %err ⟨Hlog, %Herr, %Ht, -, -, -⟩
+  · iapply storPast_zero
   cases err with
   | ok eok =>
     -- `err != nil`: `id.index` is out of range, or (D19i part 1) compacted below the floor

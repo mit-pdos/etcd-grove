@@ -8,6 +8,40 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `raftLog.term`/`raftLog.snapshot` (and `entries`/`slice`): a read above a known compaction point, or the log's own (#66 tier 2, T2 (A), phase 2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__term.lean`, `raftLog__snapshot.lean` (and, with the refinement's (F-b)/(F-c),
+  `raftLog__entries.lean`, `raftLog__slice.lean`); the vocabulary `logOff` (`Proof/go_etcd_io/raft/v3/Defs.lean`).
+- **Defect.** Their posts say nothing of where a successful read stands relative to the storage's compaction, which F2/F3
+  need at `maybeSendAppend`/`maybeSendSnapshot` (the packet's T2 table: a read that succeeds is at or above the peer's
+  storage-backed floor; one that fails in range is below the log's own part).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 resumed (2026-12-01)", the table; the code: `term` answers the
+  unstable entries and the pending snapshot itself (`unstable.maybeTerm`), else `Storage.Term`; `snapshot` the pending one or
+  `Storage.Snapshot()`; `slice` reads the storage only below `unstable.offset`.
+- **Change.** `raftLog.term`: a further `k : Int` and `storPast ls.storage k` in the precondition; the post adds `err = nil →
+  k ≤ i ∨ logOff ls ≤ i`. `raftLog.snapshot`: the same `k`; the success adds `k ≤ index ∨ logOff ls ≤ index`. Callers that do
+  not need it pass `k = 0` (`storPast_zero`). Internal to raft (eight callers of `term`, one of `snapshot`).
+- **Decision.** Under route (A) (zeldovich-coordinator, #66 7285622973); applied by zeldovich-proving-3 (t2), 2026-12-01.
+## 2026-12-01: the storage contract's `Term`/`Entries` and `MemoryStorage.Term`/`.Entries`: a successful read is above what is known compacted (#66 tier 2, T2 (A), phase 1)
+
+- **Spec.** `isStorageP` (`Proof/go_etcd_io/raft/v3/InvStorage.lean`; the API's `isStorage γ id st` is it at raft's
+  names) `"#HTerm"`/`"#HEntries"`; `Spec/go_etcd_io/raft/v3/MemoryStorage__Term.lean`, `MemoryStorage__Entries.lean`;
+  raft's derived view `isStorageWith` (`"#HTerm"`/`"#HEntries"`, internal).
+- **Defect.** The contract's success disjuncts say only what was read. Option (A) of T2 (the compaction mark `NGhost.cmp`)
+  needs, at `maybeSendAppend`, that a `Term(i)`/`Entries(lo, …)` that succeeds is above every point the leader knows the
+  storage compacted to (F3: then the entries it sends from `Next` are of its term or the peer is recorded).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Option (A) with route (b)", item 1-2 and Condition 1; the code:
+  `MemoryStorage.Term` returns `ErrCompacted` at `i < offset`, `Entries` at `lo <= offset` (`storage.go`), and
+  `memCompacted γs c` is a lower bound of the lock's compaction point `offset`.
+- **Change.** `HTerm`/`HEntries` take a further `c : Nat` and `storCompacted st c` in the precondition; the success disjunct
+  adds `c ≤ uint.nat i0` (`Term`) / `c < uint.nat lo` (`Entries`). The same at `MemoryStorage.Term/Entries.spec` over
+  `memCompacted γs c`, and at the view over `CT` (`n : Int`, `⌜n ≤ 0⌝ ∨ CT n`, as its `HSnapshot`: success `n ≤ i0` /
+  `n < lo`). Every implementation proves it from code (Condition 1: `memStorage_isStorageP`, Antithesis'
+  `antStorage_isStorage`, kvraft's `kdStorage_isStorage`, the trace check's harness, all over `MemoryStorage`); callers
+  that do not need it pass `c = 0` (`storCompacted_zero`). A stronger exported contract (more for raft, more for each
+  storage to prove); no client premise, no top-level text.
+- **Decision.** Route (A) approved by zeldovich-coordinator under the escalation scope (#66, 7285622973; Condition 1
+  checked); applied by zeldovich-proving-3 (t2), 2026-12-01.
 ## 2026-11-30: option (B) of T2 step 2b withdrawn (F3's committed case is unsound for the lag cut); option (A), a compaction mark, with F3 on `isRaftMsg`, proposed (#66 tier 2, T2 stage 2)
 
 - **Spec.** Withdrawn: `raft.maybeSendSnapshot.spec`'s premise `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z

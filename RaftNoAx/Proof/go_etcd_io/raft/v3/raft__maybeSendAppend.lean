@@ -494,7 +494,8 @@ theorem raft.maybeSendAppend.wp_proof
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hlogback⟩
   icases ownRaftLog_nowrap _ _ $$ Hlog with ⟨%Hnw, Hlog⟩
   icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hlwf, Hlog⟩
-  wp_apply wp_raftLog_term _ s.logst _ $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, -, #Hcut⟩
+  wp_apply wp_raftLog_term _ s.logst _ 0 $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, -, -, #Hcut⟩
+  · iapply storPast_zero
   icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflc, Hlog⟩
   icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcmc, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
