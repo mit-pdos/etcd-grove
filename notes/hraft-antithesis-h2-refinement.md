@@ -1786,8 +1786,20 @@ default `True`, `tnSt_trivial`); `hraft_robust`, `hraft_nocrash_robust` keep the
   window alone: a superset, which §12.3 deletes). `NetHooks.tn` stays in `reqAnn`, unused by raft.
 Open (unchanged): the client's real token (`AntNames.xf`, §12.3) once coordinator-E decides S and S2 (§12.5's (b2)).
 
+### Helper hp (2026-12-01): P5 stopped at the design, an interleaving it misses (nothing built)
+
+Branch `hraft-antithesis-h2b-hp/2026-12-01` (from `b7ae723304`). Before building, ho's P5 (§12.6.1) was checked against
+the pinned raft: a TimeoutNow inside a live pre-vote round leaves the round running, and the flagged candidate stores
+entries of its term without stepping down (raft.go 1480), so the client's epoch invariant breaks at a log window that
+lends no `pvSt`, and the round's `electSelf` is B's transfer election, not a pre-grant one (§12.6.1, "P5 does not fit",
+rows P5-O1..O5). Every repair needs relational handler posts keeping main's slot across `processRPC` (O5), which ho's
+estimate omits; repair (a) (close the round at `respLaw(.tn)`, cite `b = true` at O4) is ~1-1.5k raft + 0.3-0.5k client,
+over this helper's budget, and its TimeoutNow case lands in `stWrite`'s open transfer case (§12.3). No Lean change, no
+build; `AntOpenAt.rxPv` stays.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hp, 2026-12-01) P5 (§12.6.1, ho's epochs) stopped before building: a TimeoutNow inside a live pre-vote round (the flagged candidate stores without stepping down) breaks the epoch invariant at the log windows; rows P5-O1..O5 and repairs (a)/(b) in §12.6.1 ("P5 does not fit"). Next: the lead decides (a) (relational handler posts O5, the armed `runCandidate` loop, `respLaw(.tn)` closing the round), ~1.5-2k in all.
 - (helper hk, 2026-12-01) X1 by design G and X2 built (§8 "Helper hk"): raft's `tnSt` token (main's slot, the flag's mirror `cftH`, `mainOwnP`/`mainOwnC`, relational `processRPC`/`timeoutNow`, `setState`/`roleLaw` take it to `false`, the election window lends it), `respLaw` returns it `true` at `.tn` and parks the role quarter to the send; kits `True`, antithesis `tnSt := True` for now. Left for §12.3: the client's `xf` token and `ant_stXfer` (after coordinator-E on S/S2).
 - (helper hi, 2026-12-01) §12.1 built (§8 "Helper hi"): `AntOpenAt.logWrite` and `.logDel` discharged (`ant_logWriteLaw`, `ant_logDelLaw`), `logWinRest` deleted; the follower windows read the view's flight through hj's `vfP`; nothing left of §12.1.
 ### Helper hh (2026-12-01): FC2's reply read built; the append's and the vote's reply reports proved, `rxRep` narrowed
