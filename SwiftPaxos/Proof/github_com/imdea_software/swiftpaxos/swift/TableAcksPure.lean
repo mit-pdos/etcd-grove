@@ -18,7 +18,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 
 namespace swift.tbl
 
-variable [sp.GobFmt] [SwCounts]
+variable [sp.GobFmt] [SwCfg]
 
 open sp in
 /-- After the encodings of the well-formed `xs`, fewer than the well-formed `ys` whose

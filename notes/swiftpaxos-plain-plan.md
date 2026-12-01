@@ -683,3 +683,93 @@ with the literal facts each decides:
 Besides these, the files h11 generalizes (`Inv.lean`'s client and replica counts, `L2Laws`, `SyncFits`,
 `master/New`) and the set-aside driver proofs (`old/swiftpaxos-driver/`), which phase 2 redoes over `d`
 (`deployRepr`, `WellFormed`'s `decide D.WF`, `wp_deploymentLit`, `SwCfg` from a well-formed `d`).
+
+### B3a: the deployment replaces the literal addresses (done 2026-12-01, helper h12 of i76)
+
+Branch `swiftpaxos-plain-b3/2026-12-01` (off B1+B2's merge `e759ef8ecd`). `SwiftPaxos` builds (`lake
+build SwiftPaxos` on the VM: 4316 jobs, no error), no `sorry`, no axiom added; `etc/tier-check.py --check`
+passes.
+
+- **Integration of B1 and B2**: `SwCfg` imports `Counts.lean` and gives the instance
+  `SwCfg.toSwCounts : SwCounts := ⟨nClients, …⟩` (`swCounts_nc : SwCounts.nc = nClients := rfl`). In
+  every module importing `Spec/.../swiftnet/Base.lean` (the old `Addrs.lean`'s cone, 359 modules),
+  `[SwCounts]` became `[SwCfg]` (variables, `omit` lines, inline binders): one instance argument, the
+  count derived from the deployment. Below that cone (`Counts`, `Wire`, the quorum/state/cmap files)
+  `[SwCounts]` stays. Where `[SwCfg]` is now needed outside a section that has it, the declaration
+  takes it (`memIs`/`memIs_*`, `nodeOf`, `mem.is`/`mem.write`, `swift.replicaNode`, `swift.rcvrRes`,
+  `master.regOk*`, `rlPhi`, `nodeOf_lt`/`nodeOf_inj`, `planOk`, `mineL_ok`); `BatcherDefs`' `omit`s
+  no longer omit it (its lemmas mention `swift.rcvrRes`).
+- **Deleted**: `Proof/.../swiftnet/Addrs.lean` (the literal lists; `Spec/.../swiftnet/Base.lean` imports
+  `SwCfg` in its place) and `ClientAddr.lean`.
+- **The literal facts, replaced** (all from `addrOk`, so for every well-formed deployment):
+  `master/Addr.lean`: `replicaIps`, `replicaAddrs_eq`, `replicaRpcAddrs_eq` gone; `addrPort_eq`
+  (`sp.addrPort ip p = ip ++ [W8 58] ++ decimalNat p.toNat`), `addrPort_valid` (a valid `sp.addrPort ip
+  port` names its host `ip` and port, `port.toNat ≤ 65535`), `addrPort_replica` (now `k < nReplicas ∧
+  ip = hostOf _ ∧ port.toNat = portNat _ ∧ port.toNat ≤ 65535`); `master.rpc_of_reg` gives the
+  registration's port `p` (was `W64 (7002 + k)`) and `replicaRpcAddrs[k]? = some (ip ++ ":" ++ decimal
+  (sint.Z (p + W64 1000)))` (`replicaRpcAddrs_get`, `RPCAddr`'s); `client.cn.masterAddr_port`:
+  `port.toNat ≤ 65535 ∧ port = masterPort`; `replica/ConnAddr.addr_split` is `replica_addr_split`;
+  `swift.replicaAddrs_idxOf` (decided per literal) is `SwCfg.replicaAddrs_idxOf` (from
+  `replicaAddrs_nodup`); `Steps.nodeOf_lt` from `length_replicaAddrs ≤ 7`.
+- **The master's port**: `masterPort : w64 := W64 (portNat masterAddr)` (the driver's
+  `port(d.Master.Addr)`, `port.lean`'s `RET`), listener `masterLis` (`":" ++ decimalNat (portNat
+  masterAddr)`), `masterLis_sprintf` (`fmt.Sprintf(":%d", port)`): in `master.Master.Run.spec`,
+  `run.spec`, `Run.specFull`, `master.worldOk` and `Run.lean` in place of `W64 7001`/`":7001"`;
+  `services` (`Interface.lean`) at `lisAcceptsB masterLis`.
+- **B2's leftovers**: `memIs` is over `replicaAddrs` of the deployment (any `N ≤ 7`);
+  `Change.valid` is `ch.node < c.n ∧ 1 ≤ ch.after ∧ ch.after < 8` (`decode`'s `ch.Node >= c.N` check: a
+  replica index); `orch.planOk`'s client is `< nClients` (`plan`'s `rand.Intn(nc)`).
+- **New pure facts** (`AddrFacts.lean`): `decNat_portNat`, `portOf_any`/`portOf_zero` (the listeners'
+  ports), `listenOk_any`/`listenOk_zero`, `wild_disj` (two wildcards at different ports take no address
+  in common). (`SwCfg.lean`): `count_flatMap2/3`, `Deployment.count_allAddrs`, `count_sw` (each address
+  once among `swAddrs`, `replicaAddrs`, `[masterAddr]`, from `WF.nodup`), `swAddrs_nodup`,
+  `replicaAddrs_nodup`, `replicaAddrs_idxOf`, `masterAddr_not_sw`, `replica_not_sw`,
+  `masterAddr_not_replica`, `swAddrs_sub`, `replica_port_ne_master`, `replica_port_ne` (from
+  `WF.alone`), `length_confAddrs`, `length_clientConfAddrs`, `length_clientStartAddrs`.
+- **`Interface.lean`'s shares**: `orchShare` without the orchestrator's address token (it has none);
+  `clientNodeShare γ c` holds the tokens of client `c`'s configuration and start addresses only (its
+  serve address stays remote's); `serverAddrs`/`serverShare` unchanged in form (index 0 the master,
+  `i + 1` replica `i`).
+
+**What the driver proofs build on** (step B3b, `old/swiftpaxos-driver/`):
+
+```lean
+-- SwiftPaxos/Proof/.../examples/swiftnet/SwCfg.lean, namespace Perennial.github_com.imdea_software.swiftpaxos
+class SwCfg where
+  cfgD : swiftpaxos_dist.Deployment
+  cfgWF : cfgD.WF
+instance SwCfg.toSwCounts [SwCfg] : SwCounts            -- nc := nClients
+-- [SwCfg] ⊢ abbrevs: nReplicas (= cfgD.nr), nClients (= cfgD.nc), masterAddr, replicaAddrs,
+--   replicaRpcAddrs (map rpcAddrOf), clientAddrs (serve), clientConfAddrs, clientStartAddrs,
+--   confAddrs (master's :: replicas'), masterPort, masterLis, wildOfAddr, replicaLis, rpcLis,
+--   rpcAddrs, plainAddrs (clientConf ++ clientStart ++ conf), swStartAddrs (plain ++ replicaRpc),
+--   swAddrs (swStart ++ clientAddrs)
+-- facts: *_ok, length_*, nReplicas_bounds (1..7), nClients_bounds (1..8), swAddrs_nodup,
+--   replicaAddrs_nodup, count_sw, swAddrs_sub, masterLis_alone, replicaLis_alone, masterLis_sprintf,
+--   replicaAddrs_hostPort, masterAddr_hostPort, replicaRpcAddrs_get, replica_addr_split, wildOf_eq
+
+-- SwiftPaxos/Proof/.../examples/swiftnet/Start.lean
+def swLas [SwCfg] : List GoString := masterLis :: replicaLis
+theorem swLas_pairwise [SwCfg] :
+    swLas.Pairwise (fun l1 l2 => ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a)
+theorem swLas_disj [SwCfg] : ∀ a ∈ swAddrs, ∀ la ∈ swLas, ¬ lisAccepts la a
+theorem masterLis_ok [SwCfg] : listenOk masterLis = true
+theorem replicaLis_ok [SwCfg] : ∀ la ∈ replicaLis, listenOk la = true
+theorem masterLis_master [SwCfg] : lisAccepts masterLis masterAddr
+-- variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [SwiftNetPkgState netDistGF] [SwCfg]
+theorem sw_start [RA : RpcHttpAddr netDistGF] :
+    ⊢ regCtx (Gg := G) -∗ ([∗list] a ∈ swStartAddrs, addrUnset a) -∗
+      ([∗list] la ∈ swLas, lisUnset la) ={⊤}=∗
+      ∃ (γ : SwiftNames netDistGF) (γk : GName),
+        common γ ∗ conf.writer γ ∗ cnode.linkInv γ γk ∗
+        cnode.sysK γk (examples.swiftnet.swB.init) ∗
+        ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
+        ([∗list] i ∈ List.range (nReplicas + 1), serverShare γ i)
+```
+
+The bridge (`Bridge.lean`'s `robust_of_distProtoLisRBTT_sha`) takes the exact addresses and the
+listeners with `swAddrs_nodup`, `swAddrs_ok`, `swLas_pairwise`, `swLas_disj`; it starts from
+`DistDeploy swAddrs` (the kit's premise), which the plain statement has no more: B3b gives it from
+`Robust`'s initial state and `WF` at the deployment's addresses (vr's `DistBridge` form), or at none
+for a malformed `d` (`wp_*Prog_bad`). Not done here: `serveAddrs`' remote setup (`clientAddrs`, the
+top level's, as before), the `WellFormed` check in the programs, the `SwCfg` instance from `deployRepr`.

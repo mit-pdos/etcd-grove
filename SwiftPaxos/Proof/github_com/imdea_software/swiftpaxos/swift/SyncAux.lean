@@ -164,7 +164,7 @@ theorem sp.syncOrder_complete (M : sp.SyncMsg) (hnd : (M.map Prod.fst).Nodup) (x
     exact List.mem_mergeSort.mpr hx
 
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCfg]
 variable {γ : sp.Names} {γc γm γl : GName}
 
 theorem sp.cmdIs_all (mC : GMap sp.CmdId sp.Cmd) (l : List sp.CmdId) :
@@ -262,7 +262,7 @@ end ghost
 
 section props
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 variable [swift.Assumptions]
 
 theorem swift.props_cmdIs (γ : sp.Names) (pM : GMap swift.CommandId Loc) :

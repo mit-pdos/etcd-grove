@@ -66,7 +66,7 @@ theorem swift.small_ids_len (l : List sp.CmdId) (hnd : l.Nodup) (hs : ∀ x ∈ 
   simpa using this
 
 section laws
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 variable {γ : sp.Names} {γc γm γl : GName}
 
 /-- **A registered command's id is small** (`sp.inv`'s body). -/

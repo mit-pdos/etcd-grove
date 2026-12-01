@@ -6,7 +6,7 @@ The vocabulary the hubs share with the SwiftPaxos slot (`Spec/swift/Inv.lean`), 
 `Spec/swiftnet/Interface.lean` so that both can use it:
 
 * `Conf`, the leader changes and their wire encoding (the adapter's `Conf.encode`, nine bytes);
-* the deployment's addresses (`Addrs.lean`, generated, imported);
+* the deployment's addresses (`SwCfg.lean`'s class `SwCfg`, imported);
 * the configuration and membership slots over their ghost names (`confIs`, `memIs`: write-once
   mono-lists; `Interface.lean`'s `conf.is`, `mem.is` are these at `SwiftNames`' names);
 * the abstract key-value state (`linOwn`, the client spec's `own_state`; the other half is in
@@ -17,7 +17,7 @@ module
 
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.lib.Model
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Base
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Addrs
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.SwCfg
 
 @[expose] public section
 
@@ -49,17 +49,18 @@ instance Conf.countable : Pos.Countable Conf :=
 def Conf.valid (c : Conf) : Prop :=
   (1 ≤ c.n ∧ c.n ≤ 7) ∧ c.fastRead ≤ 1 ∧ c.pool ≤ 2 ∧ (c.desc = 0 ∨ c.desc = 2 ∨ c.desc = 100)
 
-/-- A planned leader change as a client node gets it (`kit.go`'s `change` less its `Client`):
-once `after` of the node's client's operations returned, the node asks server node `node` (a
-replica) `BeTheLeader`. -/
+/-- A planned leader change as a client machine gets it (`swiftnet.go`'s `change` less its
+`Client`): once `after` of the machine's client's operations returned, the machine asks replica
+`node` (an index into `d.Replicas`) `BeTheLeader`. -/
 structure Change where
   node : Nat
   after : Nat
   deriving DecidableEq
 
-/-- `decode`'s check of a change for the configuration `c` (`K` = 8 operations). -/
+/-- `decode`'s check of a change for the configuration `c` (`K` = 8 operations): its node is a
+replica's index (`ch.Node < c.N`). -/
 def Change.valid (c : Conf) (ch : Change) : Prop :=
-  2 ≤ ch.node ∧ ch.node ≤ c.n + 1 ∧ 1 ≤ ch.after ∧ ch.after < 8
+  ch.node < c.n ∧ 1 ≤ ch.after ∧ ch.after < 8
 
 /-- `MaxChanges`. -/
 def maxChanges : Nat := 2
@@ -87,7 +88,7 @@ def Conf.changesOk (c : Conf) (cs : List Change) : Prop :=
 def confAck : w8 := W8 0x6b
 
 /-- The replica node (index into `replicaAddrs`) of replica id `r` in the membership `l`. -/
-def nodeOf (l : List GoString) (r : Nat) : Option Nat :=
+def nodeOf [SwCfg] (l : List GoString) (r : Nat) : Option Nat :=
   (l[r]?).bind (fun a => replicaAddrs.idxOf? a)
 
 section slots
@@ -103,7 +104,7 @@ def confIs (γc : GName) (c : Conf) : IProp netDistGF :=
 
 /-- The replicas' addresses, by replica id, are `l` (persistent; the master's `NodeList`, the
 `"ip:port"` of each replica's first port: distinct addresses of `replicaAddrs`). -/
-def memIs (γm : GName) (l : List GoString) : IProp netDistGF :=
+def memIs [SwCfg] (γm : GName) (l : List GoString) : IProp netDistGF :=
   iprop(monoListLbOwn (A := List GoString) γm [l] ∗ ⌜l.Nodup ∧ ∀ a ∈ l, a ∈ replicaAddrs⌝)
 
 /-! ## The abstract state -/
@@ -123,7 +124,7 @@ def linOwn (γl : GName) (σ : (kv GoString GoString).State) : IProp netDistGF :
 instance confIs_persistent (γc : GName) (c : Conf) : Persistent (confIs γc c) := by
   unfold confIs; infer_instance
 
-instance memIs_persistent (γm : GName) (l : List GoString) : Persistent (memIs γm l) := by
+instance memIs_persistent [SwCfg] (γm : GName) (l : List GoString) : Persistent (memIs γm l) := by
   unfold memIs; infer_instance
 
 /-- The configuration is written once: two of its facts agree. -/
@@ -142,7 +143,7 @@ theorem confIs_valid (γc : GName) (c : Conf) : confIs γc c ⊢ ⌜c.valid⌝ :
   ipureintro; exact H
 
 /-- The membership is written once: two of its facts agree. -/
-theorem memIs_agree (γm : GName) (l1 l2 : List GoString) :
+theorem memIs_agree [SwCfg] (γm : GName) (l1 l2 : List GoString) :
     memIs γm l1 ∗ memIs γm l2 ⊢ ⌜l1 = l2⌝ := by
   unfold memIs
   iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
@@ -151,7 +152,7 @@ theorem memIs_agree (γm : GName) (l1 l2 : List GoString) :
   rcases H with ⟨t, ht⟩ | ⟨t, ht⟩ <;> simp at ht <;> simp [ht.1]
 
 /-- A membership's addresses are distinct replica addresses. -/
-theorem memIs_ok (γm : GName) (l : List GoString) :
+theorem memIs_ok [SwCfg] (γm : GName) (l : List GoString) :
     memIs γm l ⊢ ⌜l.Nodup ∧ ∀ a ∈ l, a ∈ replicaAddrs⌝ := by
   unfold memIs
   iintro ⟨-, %H⟩
@@ -171,7 +172,7 @@ theorem confIs_write (γc : GName) (c : Conf) :
   ipureintro; exact Hv
 
 /-- The master's writer token writes the membership once. -/
-theorem memIs_write (γm : GName) (l : List GoString) :
+theorem memIs_write [SwCfg] (γm : GName) (l : List GoString) :
     ⌜l.Nodup ∧ ∀ a ∈ l, a ∈ replicaAddrs⌝ ∗ monoListAuthOwn (A := List GoString) γm 1 [] ⊢
       |==> (memIs γm l ∗ monoListAuthOwn (A := List GoString) γm 1 [l]) := by
   iintro ⟨%Hv, H⟩

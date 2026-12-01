@@ -209,7 +209,7 @@ end specs0
 section specs
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF]
-variable [sem : go.Semantics] [replica.Assumptions] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [sem : go.Semantics] [replica.Assumptions] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 
 /-- `NewMsgSet(q, accept, freeMsg, handler)` over a quorum `q` (`quorumIs q sz mem`). -/
 abbrev NewMsgSet.specQ : Prop :=
@@ -237,7 +237,7 @@ abbrev MsgSet.ReinitMsgSet.specQ : Prop :=
       (Val #q)) (Val #acc)) (Val #fr)) (Val #hd))
   {{ (ms' : Loc), RET #ms'; ownQ ms' q sz mem P A PL RA (R ms') (Rdone ms') }}
 
-omit [replica.Assumptions] [SwiftNetPkgState netDistGF] [SwCounts] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] in
+omit [replica.Assumptions] [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] in
 theorem set_mid {α : Type} (l : List α) (n : Nat) (z x : α) (h : 0 < n) :
     (l ++ List.replicate n z).set l.length x = (l ++ [x]) ++ List.replicate (n - 1) z := by
   obtain ⟨n, rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩

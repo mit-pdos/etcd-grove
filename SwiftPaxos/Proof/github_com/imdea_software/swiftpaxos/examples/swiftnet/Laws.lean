@@ -35,7 +35,7 @@ theorem confIs_write' (γc : GName) (c : Conf) :
   iframe Ha Hlb
   ipureintro; exact Hv
 
-theorem memIs_write' (γm : GName) (l : List GoString) :
+theorem memIs_write' [SwCfg] (γm : GName) (l : List GoString) :
     ⌜l.Nodup ∧ ∀ a ∈ l, a ∈ replicaAddrs⌝ ∗ monoListAuthOwn (A := List GoString) γm 1 [] ⊢
       |==> (memIs γm l ∗ monoListAuthOwn (A := List GoString) γm 1 [l]) := by
   iintro ⟨%Hv, H⟩

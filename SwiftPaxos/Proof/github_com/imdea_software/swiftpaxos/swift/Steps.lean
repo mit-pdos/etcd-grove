@@ -62,7 +62,7 @@ theorem PState.PInv_emptyInit (S : PState) (h : S.empty) (N : Nat) (fr : Bool) :
       fun x => by simp [hc, RState.init], by simp [hr, RState.repAt, RState.init]⟩
   · simp [hG]
 
-theorem nodeOf_lt {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k < 7 := by
+theorem nodeOf_lt [SwCfg] {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k < 7 := by
   unfold nodeOf at h
   cases hl : l[r]? with
   | none => rw [hl] at h; cases h
@@ -70,10 +70,11 @@ theorem nodeOf_lt {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k 
     rw [hl] at h
     simp only [Option.bind_some] at h
     obtain ⟨hlt, -⟩ := List.idxOf?_eq_some_iff.mp h
-    have h5 : replicaAddrs.length = 5 := rfl
+    have h5 := length_replicaAddrs
+    have h7 := nReplicas_bounds.2
     omega
 
-theorem nodeOf_inj {l : List GoString} (hnd : l.Nodup) {r1 r2 k : Nat}
+theorem nodeOf_inj [SwCfg] {l : List GoString} (hnd : l.Nodup) {r1 r2 k : Nat}
     (h1 : nodeOf l r1 = some k) (h2 : nodeOf l r2 = some k) : r1 = r2 := by
   unfold nodeOf at h1 h2
   cases e1 : l[r1]? with
@@ -96,7 +97,7 @@ theorem nodeOf_inj {l : List GoString} (hnd : l.Nodup) {r1 r2 k : Nat}
       exact (List.Nodup.getElem?_inj l2 hnd).mp (e2.trans e1.symm) |>.symm
 
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 variable {γ : Names} {γc γm γl : GName}
 
 instance nodeSt_timeless (k : Nat) (q : Qp) (st : RState) : Timeless (nodeSt γ k q st) := by

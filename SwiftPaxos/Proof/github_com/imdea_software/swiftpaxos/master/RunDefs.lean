@@ -22,12 +22,12 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- Registration `i`'s rpc address: `addrList[i]:portList[i]+1000` is replica node `k`'s rpc
-address. -/
-theorem master.rpc_of_reg {N : Nat} {nodes addrs : List GoString} {ports : List w64} {i : Nat}
+address (`RPCAddr`). -/
+theorem master.rpc_of_reg [SwCfg] {N : Nat} {nodes addrs : List GoString} {ports : List w64} {i : Nat}
     (h : master.regOk N nodes addrs ports) (hi : i < nodes.length) :
-    ∃ (k : Nat) (ip : GoString), addrs[i]? = some ip ∧ ports[i]? = some (W64 (7002 + k)) ∧
+    ∃ (k : Nat) (ip : GoString) (p : w64), addrs[i]? = some ip ∧ ports[i]? = some p ∧
       replicaRpcAddrs[k]? =
-        some (ip ++ go!":" ++ decimal (sint.Z (W64 (7002 + k) + W64 1000))) := by
+        some (ip ++ go!":" ++ decimal (sint.Z (p + W64 1000))) := by
   obtain ⟨h1, h2, -, h4, -, h6⟩ := h
   have hai : i < addrs.length := by omega
   have hpi : i < ports.length := by omega
@@ -36,13 +36,12 @@ theorem master.rpc_of_reg {N : Nat} {nodes addrs : List GoString} {ports : List 
   have hmem : sp.addrPort addrs[i] ports[i] ∈ replicaAddrs :=
     List.mem_of_mem_take (h6 _ (List.mem_of_getElem? hn))
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hmem
-  obtain ⟨hk5, hip, hport⟩ := master.addrPort_replica hk
-  refine ⟨k, addrs[i], List.getElem?_eq_getElem hai, by rw [List.getElem?_eq_getElem hpi, hport], ?_⟩
-  rw [master.replicaRpcAddrs_eq k hk5, hip]
-  simp only [Option.map_some]
+  obtain ⟨-, hip, hport, hle⟩ := master.addrPort_replica hk
+  refine ⟨k, addrs[i], ports[i], List.getElem?_eq_getElem hai, List.getElem?_eq_getElem hpi, ?_⟩
+  rw [replicaRpcAddrs_get hk, ← hip, ← hport]
   congr 1
-  have : sint.Z (W64 (7002 + ↑k) + W64 1000) = ((8002 + k : Nat) : Int) := by
-    have := hk5; word
+  have : sint.Z (ports[i] + W64 1000) = ((ports[i].toNat + 1000 : Nat) : Int) := by
+    word
   rw [this, decimal_natCast]
   simp [List.append_assoc]
 

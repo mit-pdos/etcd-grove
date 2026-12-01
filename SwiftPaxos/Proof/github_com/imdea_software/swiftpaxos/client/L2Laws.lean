@@ -29,7 +29,7 @@ namespace sp
 /-! ## Pure helpers -/
 
 section pure
-variable [SwCounts]
+variable [SwCfg]
 
 theorem cfgPNodes_cl {N k : Nat} (hk : k < SwCounts.nc) : PNode.cl k ∈ cfgPNodes N := by
   unfold cfgPNodes; simp [hk]
@@ -151,7 +151,7 @@ theorem predsOf_upd {N : Nat} {mW : GMap PNode (List w64)} {l : List GoString} {
 end pure
 
 section laws
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 variable {γ : Names} {γc γm γl : GName}
 
 attribute [local instance] cfg_timeless_acc

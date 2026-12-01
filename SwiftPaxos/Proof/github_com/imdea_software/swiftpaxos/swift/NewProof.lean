@@ -28,7 +28,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [replica.Assumptions] [github_com.orcaman.concurrent_map.Assumptions]
   [sync.Assumptions] [examples.swiftnet.Assumptions] [dlog.Assumptions] [hook.Assumptions]
   [time.Assumptions] [config.Assumptions] [net.rpc.Assumptions]
@@ -45,11 +45,6 @@ theorem swift.wp_replicaPrintln (wp_Println : dlog.Logger.Println.spec (GF := ne
   wp_auto
   wp_apply wp_Println $$ [$Hq]
   wp_end
-
-/-- A replica node's index in `replicaAddrs` (the addresses are distinct). -/
-theorem swift.replicaAddrs_idxOf (k : Nat) (a : GoString) (h : replicaAddrs[k]? = some a) :
-    replicaAddrs.idxOf? a = some k := by
-  rcases k with _ | _ | _ | _ | _ | k <;> simp [replicaAddrs] at h <;> subst h <;> decide
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 20000 in
@@ -342,7 +337,7 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
       isplitr
       · ipureintro
         refine ⟨by rw [hme2]; exact hrid1, ?_, by word, by omega, by omega⟩
-        rw [hme2]; unfold nodeOf; rw [hla]; exact swift.replicaAddrs_idxOf k a hka
+        rw [hme2]; unfold nodeOf; rw [hla]; exact replicaAddrs_idxOf hka
       isplitr
       · -- `MaxDescRoutines`' bound (change log C21: New.spec's C14 premise)
         ipureintro

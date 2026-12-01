@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Spec/master/Master__Run.lean 
 -/
 /-
 `m.Run()`: registers the master's rpc service on `DefaultServer` (`rpc.Register`), routes it over
-HTTP (`rpc.HandleHTTP`), listens on the wildcard `":7001"` and serves it (`http.Serve`, which
+HTTP (`rpc.HandleHTTP`), listens on the wildcard `masterLis` (`":port"`) and serves it (`http.Serve`, which
 returns only on a listener error), and in another goroutine waits for the replicas, dials their rpc ports, makes the
 first leader and pings them, making another one `BeTheLeader` when the leader's ping fails.
 
@@ -37,15 +37,15 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section spec
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwCfg]
 variable [master.Assumptions] [examples.swiftnet.Assumptions]
 variable [net.rpc.Assumptions] [log.Assumptions] [net.http.Assumptions]
 variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
 
-/-- The master's world: every address the wildcard `":7001"` takes offers the master's service
+/-- The master's world: every address the wildcard `masterLis` (`":port"`) takes offers the master's service
 only, and every replica's rpc port the replica's. -/
 def master.worldOk (γc γm : GName) (W : net.rpc.RpcWorld netDistGF) : Prop :=
-  (∀ a svc, lisAccepts go!":7001" a →
+  (∀ a svc, lisAccepts masterLis a →
       W.SS a svc = if svc = go!"Master" then some (withErr (sp.masterSpec γc γm)) else none) ∧
     ∀ a ∈ replicaRpcAddrs, W.SS a go!"Replica" = some (withErr (sp.replicaRpcSpec γc γm))
 
@@ -53,12 +53,12 @@ def master.worldOk (γc γm : GName) (W : net.rpc.RpcWorld netDistGF) : Prop :=
 abbrev master.Master.Run.spec : Prop :=
   ∀ (m : Loc) (γc γm : GName) (N : Nat) (W : net.rpc.RpcWorld netDistGF),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.master ∗
-      master.created m γc γm N (W64 7001) ∗
+      master.created m γc γm N (masterPort) ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.net.rpc ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.net.http ∗
       ⌜threadBound netDistGF ≤ 2 ^ 31⌝ ∗ net.rpc.srvEnv ∗ muxOwner [] ∗
       (∃ γs γf, net.rpc.defaultServerO γs γf ∗ net.rpc.svcOwn γf ∅) ∗ dialEnv ∗ threadTok ∗
-      RpcHttpAddr.rpcLisP W go!":7001" (connectReq defaultRPCPath) connectAns ∗
+      RpcHttpAddr.rpcLisP W masterLis (connectReq defaultRPCPath) connectAns ∗
       ([∗list] a ∈ replicaRpcAddrs, rpcHttp W a) ∗ ⌜master.worldOk γc γm W⌝ ∗
       net.rpc.codecSet net.rpc.RpcCodec.spec }}
     (App (Val (m @!! go.GoType.PointerType master.Master.ty @!! go!"Run")) (Val #()))

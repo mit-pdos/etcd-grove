@@ -44,7 +44,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions] [examples.swiftnet.Assumptions] [dlog.Assumptions]
 variable [replica.defs.Assumptions]
 -- the codec (decision D6, Proof/swiftnet/KitLike.lean)
@@ -366,15 +366,15 @@ theorem master.Master.run.wp_proof
   wp_if_destruct
   · ihave %Hcsl := ownSlice_len _ _ _ $$ Hns
     have hjN : sint.nat j < nodes.length := by rw [Hfull.2]; word
-    obtain ⟨k, ip, hip, hport, hra⟩ := master.rpc_of_reg Hfull.1 hjN
+    obtain ⟨k, ip, pt, hip, hport, hra⟩ := master.rpc_of_reg Hfull.1 hjN
     rw [if_pos (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z alr.len by word)]
     wp_apply wp_load_slice_index _ (sint.Z j) _ _ ip Hj.1 $$ [HaddrsR] as -
     · iframe HaddrsR; ipureintro; exact hip
     rw [if_pos (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z plr.len by word)]
-    wp_apply wp_load_slice_index _ (sint.Z j) _ _ (W64 (7002 + k)) Hj.1 $$ [HportsR] as -
+    wp_apply wp_load_slice_index _ (sint.Z j) _ _ (pt) Hj.1 $$ [HportsR] as -
     · iframe HportsR; ipureintro; exact hport
     wp_apply wp_slice_literal (V := GoInterface)
-      [interface.mkOk go.string #ip, interface.mkOk go.int #(W64 (7002 + k) + W64 1000)]
+      [interface.mkOk go.string #ip, interface.mkOk go.int #(pt + W64 1000)]
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
@@ -410,7 +410,7 @@ theorem master.Master.run.wp_proof
         iexists nl, al, pl, nodes, addrs, ports, leaders, alive, lats, fi
         iframe
         ipureintro; exact Hwf
-      have ha : ip ++ [W8 58] ++ decimal (sint.Z (W64 (7002 + k) + W64 1000)) ∈ replicaRpcAddrs :=
+      have ha : ip ++ [W8 58] ++ decimal (sint.Z (pt + W64 1000)) ∈ replicaRpcAddrs :=
         List.mem_of_getElem? hra
       have Hjl0 : sint.Z j < N := by have := Hwf.2.1; word
       wp_join iprop(∃ (j' nlv' : w64), i_ptr ↦ j' ∗ master.fld m go!"nextLeader" ↦ nlv' ∗
@@ -573,7 +573,7 @@ theorem master.Master.run.wp_proof
       · wp_auto
         wp_apply wp_slice_literal (V := GoInterface)
           [interface.mkOk go.int #j,
-            interface.mkOk go.string #(ip ++ [W8 58] ++ decimal (sint.Z (W64 (7002 + k) + W64 1000)))]
+            interface.mkOk go.string #(ip ++ [W8 58] ++ decimal (sint.Z (pt + W64 1000)))]
         isplitr
         · ipureintro; rfl
         iintro %psl ⟨-, -⟩

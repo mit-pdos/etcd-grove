@@ -29,7 +29,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [client.Assumptions] [net.Assumptions] [net.rpc.Assumptions]
 variable [examples.swiftnet.Assumptions] [dlog.Assumptions] [fmt.Assumptions] [errors.Assumptions]
 -- the codec (decision D6, Proof/swiftnet/KitLike.lean): `kitCodec` for the frozen statements,
@@ -59,7 +59,7 @@ theorem client.Client.dialMaster.wp_proof
       (.int v.masterPort') .nil)) $$ [$Hasl] as %str ⟨-, %Hs⟩
   have Hs := master.sprintf_str_d _ _ str Hs
   have hport := client.cn.masterAddr_port Hv.2
-  rw [master.decimal_addrPort _ _ (by rw [hport]; decide), Hv.2] at Hs
+  rw [master.decimal_addrPort _ _ (by have := hport.1; word), Hv.2] at Hs
   subst Hs
   ipersist addr
   ihave HI : (∃ t : w64, "Htry" ∷ try_ptr ↦ t ∗ "Hcl" ∷ cl ↦ v ∗

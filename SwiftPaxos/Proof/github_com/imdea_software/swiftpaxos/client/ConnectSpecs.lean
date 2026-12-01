@@ -47,22 +47,16 @@ namespace client.cn
 
 /-! ## Pure facts -/
 
-/-- The master's address names port 7001. -/
-theorem masterAddr_port {ip : GoString} {port : w64} (h : sp.addrPort ip port = masterAddr) :
-    port = W64 7001 := by
-  have hm : masterAddr = go!"127.0.0.1" ++ W8 58 :: Perennial.fmt.decimalNat 7001 := by
-    simp [Perennial.fmt.decimalNat_eq, Perennial.fmt.digitByte, masterAddr]
-  rw [hm] at h
-  unfold sp.addrPort at h
-  have hd : (Nat.toDigits 10 port.toNat).map (fun ch => W8 ch.toNat) =
-      (Nat.toDigits 10 port.toNat).map master.digitW8 := rfl
-  rw [hd, List.append_assoc, List.singleton_append, master.decimalNat_toDigits] at h
-  obtain ⟨-, h2⟩ := master.split_last (master.colon_not_mem_digits _)
-    (master.colon_not_mem_digits _) h
-  have := master.toDigits_inj h2
+/-- The master's address names its port (`masterPort`, below 65536). -/
+theorem masterAddr_port [SwCfg] {ip : GoString} {port : w64} (h : sp.addrPort ip port = masterAddr) :
+    port.toNat ≤ 65535 ∧ port = masterPort := by
+  have ha : Net.addrOk (sp.addrPort ip port) = true := h ▸ masterAddr_ok
+  obtain ⟨-, h2, h3⟩ := master.addrPort_valid ha
+  refine ⟨h3, ?_⟩
+  rw [h] at h2
   apply BitVec.eq_of_toNat_eq
-  rw [this]
-  simp only [W64, BitVec.toNat_ofInt]
+  rw [h2]
+  simp only [masterPort, W64, BitVec.toNat_ofInt]
   omega
 
 -- (The lab codec's injectivity facts `grl_inj`, `nodes_body_bound`, `merge_grl` are gone with
@@ -81,7 +75,7 @@ instance client.cn.rpcAddr_persistent [GooseExts] [GooseSemantics] [GooseInterp]
 
 section spec
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [client.Assumptions] [net.Assumptions] [net.rpc.Assumptions]
 variable [examples.swiftnet.Assumptions]
 -- the codec (decision D6, Proof/swiftnet/KitLike.lean): `kitCodec` for the frozen statements,

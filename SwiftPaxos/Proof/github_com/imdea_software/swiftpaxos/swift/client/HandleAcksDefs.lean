@@ -24,10 +24,10 @@ namespace swift.handler
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [client.Assumptions] [time.Assumptions] [dlog.Assumptions]
 
-omit [SwiftNetPkgState netDistGF] [SwCounts] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] [client.Assumptions] [time.Assumptions]
+omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] [client.Assumptions] [time.Assumptions]
   [dlog.Assumptions] in
 /-- A command not delivered, of the client, has no delivery token yet. -/
 theorem fresh_seq (H : HC) (D : GMap swift.CommandId Unit) (Dn : GMap Nat Unit)

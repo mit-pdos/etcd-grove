@@ -161,7 +161,7 @@ def linPuts (G : Seq) : List (GoString × GoString) :=
   (G.filter (fun p => p.2.isPut)).map (fun p => (lin.keyName p.2.key, p.2.val))
 
 section defs
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCfg]
 
 /-! ## Persistent facts -/
 
@@ -662,7 +662,7 @@ end defs
 /-! ## Laws (the Prove phase's) -/
 
 section laws
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCfg]
 variable {γ : Names} {γc γm γl : GName}
 
 instance inv_persistent : Persistent (inv γ γc γm γl) := by unfold inv; infer_instance

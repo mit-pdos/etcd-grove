@@ -40,7 +40,7 @@ theorem depsIn_not_self (s : Seq) (x : CmdId) : x ∉ depsIn s x := by
   · simp at h
 
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [GobFmt] [SwCfg]
 variable {γ : Names} {γc γm γl : GName}
 
 /-- A pre-acceptance's dependencies do not contain the command (an identity step of
@@ -87,7 +87,7 @@ theorem swift.nodup_w32_len (l : List w32) (h : l.Nodup) : l.length ≤ 2 ^ 32 :
 
 section dstep
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 variable [swift.Assumptions]
 
 /-- `preacc_notSelf` from a descriptor's tokens. -/
@@ -131,7 +131,7 @@ end dstep
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions]
 
 /-- `(&dep1).Equals(dep2)` on any lists: some Boolean. -/
@@ -177,10 +177,10 @@ end specs
 
 section proofs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions]
 
-omit [SwiftNetPkgState netDistGF] [SwCounts] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] in
+omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] in
 /-- `slice_array` at any fraction (as `swift.handler.slice_array_dq`). -/
 theorem swift.slice_array_dq' {V : Type} [ZeroVal V] [TypedPointsto (GF := netDistGF) V] (l : Loc)
     (n : Int) (a : GoArray V n) (dq : DFrac) (hn : n < 2 ^ 63) :

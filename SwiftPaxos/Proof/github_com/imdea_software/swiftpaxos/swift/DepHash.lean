@@ -64,7 +64,7 @@ theorem swift.keysOf.wp_proofNS : swift.keysOf.specNS := by
   wp_auto
   iapply HΦ $$ Hsl
 
-theorem swift.Replica.getDepAndHashes.wp_proof [SwiftNetPkgState netDistGF] [SwCounts] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+theorem swift.Replica.getDepAndHashes.wp_proof [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
     (wp_keysOf : swift.keysOf.specNS)
     (wp_newLKI : swift.lki.newLightKeyInfo.spec)
     (wp_add : swift.lki.lightKeyInfo.add.spec)

@@ -44,7 +44,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- A replica node's IP: the host of one of the replicas' addresses. -/
-def swift.replicaNode (ip : GoString) : Prop := ∃ a ∈ replicaAddrs, ip ++ [W8 58] <+: a
+def swift.replicaNode [SwCfg] (ip : GoString) : Prop := ∃ a ∈ replicaAddrs, ip ++ [W8 58] <+: a
 
 section defs
 variable [go_gctx : GoGlobalContext]

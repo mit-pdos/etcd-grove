@@ -80,7 +80,7 @@ def peerWrKind (me : w32) (i : Nat) : WrKind :=
   if (i : Int) < me.toInt then .peerOut me else .peerIn
 
 section gob
-variable [GobFmt] [SwCounts]
+variable [GobFmt] [SwCfg]
 
 /-- After a type byte `c`, the bytes `d` a peer stream delivers are a prefix of the body of a
 well-formed peer message of type `c` (then more). (No such message has the type of the five
@@ -95,7 +95,7 @@ end sp
 
 section defs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions]
 
 namespace sp

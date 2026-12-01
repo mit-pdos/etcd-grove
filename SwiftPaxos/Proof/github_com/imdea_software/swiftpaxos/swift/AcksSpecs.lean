@@ -97,7 +97,7 @@ abbrev swift.DC.sn (c : swift.DC) : swift.StN := ⟨c.γxm, c.γout, c.γcl, c.s
 
 section defs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 variable [swift.Assumptions] [hook.Assumptions]
 
 /-- **A record's base** (round 35, table rev 7b §3.12, G-hrec): the record with its owner-kind
@@ -515,7 +515,7 @@ end defs
 
 section defsOcf
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 variable [swift.Assumptions] [hook.Assumptions]
 
 /-- **The stored closures once the condition holds** (round 29, G14): nothing stored at the false
@@ -575,7 +575,7 @@ end defsOcf
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [hook.Assumptions]
 
 /-- **`r.getCmdDesc(y, nil, nil)` from a descriptor's owner at its record `c`** (round 37; table rev
@@ -685,7 +685,7 @@ end specs
 
 section specsOcf
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [hook.Assumptions]
 
 /-- `r.fastAckFromLeader(msg, desc)` by `x`'s descriptor's owner, `msg` the ballot's leader's
@@ -756,7 +756,7 @@ end specsOcf
 
 section shLemmas
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 variable [swift.Assumptions]
 
 /-- `shOwn`'s `status` and `FQ` shares out, and back (round 24). -/
@@ -1237,7 +1237,7 @@ end shLemmas
 
 section capLemmas
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 variable [swift.Assumptions] [hook.Assumptions]
 
 /-- **`rowPhaseOk` after the handler's `COMMIT`** (:736): every clause holds at phase 3. -/

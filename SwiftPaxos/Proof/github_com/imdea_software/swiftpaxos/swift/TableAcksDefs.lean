@@ -24,7 +24,7 @@ def slowV (s : sp.SlowAck) : swift.MLightSlowAck := ⟨s.rep, s.bal, ofCmdId s.i
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 
 /-- `(*MAcks).Unmarshal(br)`: without an error, the bytes read are the body of a well-formed
 `.acks fs ss`, which `t` represents (`swift.msgRepM`'s shape). -/
@@ -47,7 +47,7 @@ end specs
 
 section proofs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [io.Assumptions] [errors.Assumptions]
   [bufio.Assumptions]
 
@@ -142,7 +142,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 namespace swift.tbl
 
 section pureGob
-variable [sp.GobFmt] [SwCounts]
+variable [sp.GobFmt] [SwCfg]
 
 theorem fastAck_of_next {d : List w8} (h : sp.nextOk (W8 9) d) : fastAckNext d := by
   obtain ⟨m, w, hw, -, hc, hp⟩ := h
@@ -153,7 +153,7 @@ end pureGob
 
 section entries
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [io.Assumptions] [errors.Assumptions]
   [bufio.Assumptions]
 

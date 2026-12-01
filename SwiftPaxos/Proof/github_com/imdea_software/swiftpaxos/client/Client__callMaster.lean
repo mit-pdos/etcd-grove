@@ -37,7 +37,7 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [examples.swiftnet.Assumptions] [π : NetProtoGS]
 
 /-- The master's answer to `GetReplicaList`. -/
-def rlPhi (γc γm : GName) : List w8 → GoString → IProp netDistGF := fun rep _ =>
+def rlPhi [SwCfg] (γc γm : GName) : List w8 → GoString → IProp netDistGF := fun rep _ =>
   iprop(∃ (nodes : List GoString) (alive : List Bool),
     ⌜rep = (sp.KitVal.getReplicaListReply nodes alive true).encode ∧
       alive.length = nodes.length⌝ ∗ ∃ fr, sp.cfg γc γm nodes.length fr nodes)
@@ -66,7 +66,7 @@ end client.cn
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [client.Assumptions] [net.Assumptions] [net.rpc.Assumptions]
 variable [examples.swiftnet.Assumptions] [errors.Assumptions] [replica.defs.Assumptions]
 -- the codec (decision D6, Proof/swiftnet/KitLike.lean): `kitCodec` for the frozen statements,

@@ -21,7 +21,7 @@ namespace replica.leader
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [replica.Assumptions]
 
 /-- `Leader(b, N)` for `1 ≤ N < 2^31`. -/
@@ -33,7 +33,7 @@ abbrev Leader.specI : Prop :=
   {{ (r : w32), RET #r; ⌜0 ≤ b.toInt → ∀ k : w32, 0 ≤ k.toInt →
       (k = r ↔ sp.rid k = sp.leaderOf N (sp.bal b))⌝ }}
 
-omit [SwiftNetPkgState netDistGF] [SwCounts] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [replica.Assumptions] in
+omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [replica.Assumptions] in
 theorem srem_leader (b : w32) (N : Nat) (hN : 1 ≤ N ∧ N < 2 ^ 31) (hb : 0 ≤ b.toInt) (k : w32)
     (hk : 0 ≤ k.toInt) :
     k = BitVec.srem b (W32 (sint.Z (W64 (N : Int)))) ↔ sp.rid k = sp.leaderOf N (sp.bal b) := by

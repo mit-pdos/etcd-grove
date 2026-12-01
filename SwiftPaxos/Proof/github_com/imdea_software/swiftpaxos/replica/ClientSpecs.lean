@@ -38,7 +38,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [replica.defs.Assumptions] [state.Assumptions] [sp.GobFmt] [SwCounts]
+variable [replica.defs.Assumptions] [state.Assumptions] [sp.GobFmt] [SwCfg]
 
 /-- `(*Propose).Unmarshal(rd)`: see the file header. -/
 abbrev replica.defs.Propose.Unmarshal.spec : Prop :=
@@ -57,7 +57,7 @@ end generic
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions] [config.Assumptions]
 
 /-- `(*LatencyTable)(nil).WaitDuration(addr)`: no delay. -/

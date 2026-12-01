@@ -247,6 +247,18 @@ theorem addrOk_shape {a : GoString} (h : addrOk a = true) :
     rw [hhost, hpn, hdec]
     exact ⟨ha, hip, hsplit, h.2⟩
 
+/-- A valid address's port, in decimal, parses back (`decNat`) to its value. -/
+theorem decNat_portNat {a : GoString} (h : addrOk a = true) :
+    decNat (fmt.decimalNat (portNat a)) = some (portNat a) := by
+  unfold addrOk at h
+  cases hp : parseAddr a with
+  | none => rw [hp] at h; cases h
+  | some q =>
+    obtain ⟨n1, n2, n3, n4, p⟩ := q
+    have hpn : portNat a = p := by unfold portNat; rw [hp]
+    obtain ⟨ip, ps, -, -, -, -, -, -, -, -, -, -, h5⟩ := Net.parseAddr_some hp
+    rw [hpn, decimalNat_of_decNat h5, h5]
+
 theorem portNat_le {a : GoString} (h : addrOk a = true) : 1 ≤ portNat a ∧ portNat a ≤ 65535 := by
   have := (addrOk_shape h).2.2.2
   simp only [portOk, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] at this
@@ -392,6 +404,46 @@ theorem wildPort_zero (p : GoString) : wildPort (go!"0.0.0.0:" ++ p) = some p :=
   have : stripPrefix go!":" (go!"0.0.0.0:" ++ p) = none := by
     simp [stripPrefix]
   rw [this]; rfl
+
+/-- The port of the master's listener `":p"` (as the net extension reads an address's port). -/
+theorem portOf_any (p : GoString) : portOf (go!":" ++ p) = some p := by
+  have h := dropWhile_free [] p (List.not_mem_nil)
+  rw [List.nil_append] at h
+  unfold portOf; rw [colon_eq, List.singleton_append, h]
+
+/-- The port of a replica's listener `"0.0.0.0:p"`. -/
+theorem portOf_zero (p : GoString) : portOf (go!"0.0.0.0:" ++ p) = some p := by
+  have h := dropWhile_free go!"0.0.0.0" p (by decide)
+  have e : (go!"0.0.0.0:" ++ p : GoString) = go!"0.0.0.0" ++ (58 : w8) :: p := by rfl
+  unfold portOf; rw [e, h]
+
+/-- The master's listener at a valid address's port may be listened at. -/
+theorem listenOk_any {a : GoString} (h : addrOk a = true) :
+    listenOk (go!":" ++ fmt.decimalNat (portNat a)) = true := by
+  have hw : wildOk (go!":" ++ fmt.decimalNat (portNat a)) = true := by
+    unfold wildOk; rw [wildPort_any]; simp only [decNat_portNat h]; exact (addrOk_shape h).2.2.2
+  unfold listenOk; rw [hw, Bool.or_true]
+
+/-- A replica's listener at a valid address's port may be listened at. -/
+theorem listenOk_zero {a : GoString} (h : addrOk a = true) :
+    listenOk (go!"0.0.0.0:" ++ fmt.decimalNat (portNat a)) = true := by
+  have hw : wildOk (go!"0.0.0.0:" ++ fmt.decimalNat (portNat a)) = true := by
+    unfold wildOk; rw [wildPort_zero]; simp only [decNat_portNat h]; exact (addrOk_shape h).2.2.2
+  unfold listenOk; rw [hw, Bool.or_true]
+
+/-- Two wildcard listeners at different ports take no address in common. -/
+theorem wild_disj {l1 l2 p1 p2 : GoString} (h1 : wildPort l1 = some p1) (h2 : wildPort l2 = some p2)
+    (hp1 : portOf l1 = some p1) (hp2 : portOf l2 = some p2) (hne : p1 ≠ p2) :
+    ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a := by
+  intro a ha hb
+  unfold lisAccepts at ha hb
+  rcases ha with rfl | ⟨q, hq, ha⟩
+  · rcases hb with heq | ⟨r, hr, hb⟩
+    · subst heq; rw [h1] at h2; cases h2; exact hne rfl
+    · rw [hp1] at hb; cases hb; rw [h2] at hr; cases hr; exact hne rfl
+  · rcases hb with rfl | ⟨r, hr, hb⟩
+    · rw [hp2] at ha; cases ha; rw [h1] at hq; cases hq; exact hne rfl
+    · rw [ha] at hb; cases hb; rw [h1] at hq; cases hq; rw [h2] at hr; cases hr; exact hne rfl
 
 /-- A wildcard listener (`wildPort la = some p`) takes a valid address exactly when the address has
 its port. -/

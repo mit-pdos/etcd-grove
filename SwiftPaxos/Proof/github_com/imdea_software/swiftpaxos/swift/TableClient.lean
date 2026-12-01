@@ -39,7 +39,7 @@ open swift.handler (shashOf)
 open swift.rd
 
 section pureGob
-variable [sp.GobFmt] [SwCounts]
+variable [sp.GobFmt] [SwCfg]
 
 /-! ## Pure: the counts are the encoding's -/
 
@@ -107,7 +107,7 @@ theorem nextOk_reply (d : List w8) (h : sp.nextOk (W8 15) d) : replyNext d := by
 end pureGob
 
 section law
-variable [go_gctx : GoGlobalContext] [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [go_gctx : GoGlobalContext] [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 
 /-- The stream law at any bytes `B` read: whatever `B` extends `R` with satisfies `L`. -/
 theorem streamLaw_at (br : Loc) (rd : GoInterface) (I : List w8 → IProp netDistGF)
@@ -134,7 +134,7 @@ end law
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCfg]
 
 /-- `(*MFastAckClient).Unmarshal(br)` on a peer reader whose next bytes are of an
 `MFastAckClient` (type 10). -/
@@ -171,7 +171,7 @@ end specs
 
 section proofs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions] [io.Assumptions] [errors.Assumptions]
   [bufio.Assumptions]
 

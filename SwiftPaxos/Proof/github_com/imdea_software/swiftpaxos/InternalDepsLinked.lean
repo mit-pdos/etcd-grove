@@ -25,7 +25,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section heap
 variable [GoGlobalContext] [hG : HeapGS HasLC.hasLC netDistGF] [go.Semantics]
-variable [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwCounts]
+variable [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwCfg]
   [SwiftNetDeps netDistGF]
 
 theorem swiftKitDeps_holds : SwiftKitDeps where

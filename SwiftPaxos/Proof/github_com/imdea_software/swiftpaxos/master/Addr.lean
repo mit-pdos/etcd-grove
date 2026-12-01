@@ -21,10 +21,6 @@ open Iris Iris.BI Net Dsv Perennial.fmt
 
 namespace master
 
-/-- The replicas' IPs (`replicaAddrs[k]` is `replicaIps[k]:(7002 + k)`). -/
-def replicaIps : List GoString :=
-  [go!"127.0.0.1", go!"127.0.0.1", go!"127.0.0.1", go!"127.0.0.1", go!"127.0.0.1"]
-
 theorem w8_toNat_of_lt (n : Nat) (h : n < 256) : (W8 n).toNat = n := by
   simp only [W8, BitVec.toNat_ofInt]
   omega
@@ -146,40 +142,34 @@ theorem toDigits_inj {n n' : Nat}
   have := digitW8_inj_digits (digits_lt256 n) (digits_lt256 n') h
   rw [← Nat.ofDigitChars_ten_toDigits (n := n), ← Nat.ofDigitChars_ten_toDigits (n := n'), this]
 
-/-- The address of replica node `k`, split. -/
-theorem replicaAddrs_eq : ∀ k < 5, replicaAddrs[k]? =
-    replicaIps[k]?.map (fun ip => ip ++ W8 58 :: decimalNat (7002 + k))
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => by
-    simp [decimalNat_eq, digitByte, replicaAddrs, replicaIps]
-  | _ + 5, h => by omega
+/-- `sp.addrPort ip p` is `ip`, `:`, `p` in decimal. -/
+theorem addrPort_eq (ip : GoString) (p : w64) :
+    sp.addrPort ip p = ip ++ [W8 58] ++ decimalNat p.toNat := by
+  unfold sp.addrPort; rw [swiftpaxos_dist.toDigits_map]
 
-theorem replicaRpcAddrs_eq : ∀ k < 5, replicaRpcAddrs[k]? =
-    replicaIps[k]?.map (fun ip => ip ++ W8 58 :: decimalNat (8002 + k))
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => by
-    simp [decimalNat_eq, digitByte, replicaRpcAddrs, replicaIps]
-  | _ + 5, h => by omega
+/-- **A valid `addrPort ip port` names its host and port**: `ip` is its host, `port` its port. -/
+theorem addrPort_valid {ip : GoString} {port : w64} (ha : Net.addrOk (sp.addrPort ip port) = true) :
+    ip = swiftpaxos_dist.hostOf (sp.addrPort ip port) ∧
+      port.toNat = swiftpaxos_dist.portNat (sp.addrPort ip port) ∧ port.toNat ≤ 65535 := by
+  have hpre : ip ++ [(58 : w8)] <+: sp.addrPort ip port := ⟨_, (addrPort_eq ip port).symm⟩
+  obtain ⟨h1, -, h3⟩ := swiftpaxos_dist.prefix_colon ha hpre
+  have h4 := h3.trans (addrPort_eq ip port)
+  have h5 : decimalNat (swiftpaxos_dist.portNat (sp.addrPort ip port)) = decimalNat port.toNat :=
+    List.append_cancel_left h4
+  have h6 := swiftpaxos_dist.decimalNat_inj h5
+  have hle := (swiftpaxos_dist.portNat_le ha).2
+  exact ⟨h1, h6.symm, by omega⟩
 
-/-- `addrPort ip port` is replica node `k`'s address only for its IP and port `7002 + k`. -/
-theorem addrPort_replica {ip : GoString} {port : w64} {k : Nat}
+/-- **`addrPort ip port` is replica node `k`'s address only for its host and port** (for every
+deployment: the address is valid, `SwCfg`). -/
+theorem addrPort_replica [SwCfg] {ip : GoString} {port : w64} {k : Nat}
     (h : replicaAddrs[k]? = some (sp.addrPort ip port)) :
-    k < 5 ∧ replicaIps[k]? = some ip ∧ port = W64 (7002 + k) := by
-  have hk : k < 5 := by
+    k < nReplicas ∧ ip = swiftpaxos_dist.hostOf (sp.addrPort ip port) ∧
+      port.toNat = swiftpaxos_dist.portNat (sp.addrPort ip port) ∧ port.toNat ≤ 65535 := by
+  have hk : k < nReplicas := by
     have := (List.getElem?_eq_some_iff.mp h).1
-    simpa [replicaAddrs] using this
-  rw [replicaAddrs_eq k hk] at h
-  obtain ⟨ip', hip, h⟩ := Option.map_eq_some_iff.mp h
-  unfold sp.addrPort at h
-  have hd : (Nat.toDigits 10 port.toNat).map (fun ch => W8 ch.toNat) =
-      (Nat.toDigits 10 port.toNat).map digitW8 := rfl
-  rw [hd, List.append_assoc, List.singleton_append, decimalNat_toDigits] at h
-  obtain ⟨h1, h2⟩ := split_last (colon_not_mem_digits _) (colon_not_mem_digits _) h
-  subst h1
-  have := toDigits_inj h2
-  refine ⟨hk, hip, ?_⟩
-  apply BitVec.eq_of_toNat_eq
-  rw [← this]
-  simp only [W64, BitVec.toNat_ofInt]
-  omega
+    rwa [length_replicaAddrs] at this
+  exact ⟨hk, addrPort_valid (replicaAddrs_ok _ (List.mem_of_getElem? h))⟩
 
 end master
 

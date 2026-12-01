@@ -29,16 +29,17 @@ def confV (c : Conf) : examples.swiftnet.Conf :=
 /-- A planned change as a client node gets it (its `Client` is not on the wire). -/
 def toChange (ch : examples.swiftnet.change) : Change := ⟨uint.nat ch.Node', uint.nat ch.After'⟩
 
-/-- `plan`'s changes: made by a client node (`Client < 6`), valid for the configuration. -/
-def planOk (c : Conf) (ch : examples.swiftnet.change) : Prop :=
-  uint.nat ch.Client' < 6 ∧ (toChange ch).valid c
+/-- `plan`'s changes: made by one of the deployment's clients (`Client < len(d.Clients)`), valid for
+the configuration. -/
+def planOk [SwCfg] (c : Conf) (ch : examples.swiftnet.change) : Prop :=
+  uint.nat ch.Client' < nClients ∧ (toChange ch).valid c
 
 /-- `mine(cs, c)`: the changes of client `c`. -/
 def mineL (cs : List examples.swiftnet.change) (c : w64) : List examples.swiftnet.change :=
   cs.filter (fun ch => decide (ch.Client' = c))
 
 /-- The changes a client node gets are valid (`decode`'s check). -/
-theorem mineL_ok (c : Conf) (cs : List examples.swiftnet.change) (cl : w64)
+theorem mineL_ok [SwCfg] (c : Conf) (cs : List examples.swiftnet.change) (cl : w64)
     (hl : cs.length ≤ maxChanges) (hok : ∀ ch ∈ cs, planOk c ch) :
     c.changesOk ((mineL cs cl).map toChange) := by
   refine ⟨?_, ?_⟩
@@ -55,7 +56,7 @@ theorem confV_nat (a b c d : w64) :
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [examples.swiftnet.Assumptions]
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet
@@ -104,7 +105,7 @@ end specs
 
 section proofs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [examples.swiftnet.Assumptions]
 
 set_option goose.wp.extras true

@@ -99,7 +99,7 @@ theorem entry_dep_nodup {S : PState} {N : Nat} {fr : Bool} (HI : S.PInv N fr) {r
   · obtain ⟨-, -, -, hD, -⟩ := HI.pre_ok r c e.id e.dep hpre
     rw [hD]; exact depsIn_nodup _ _ (hnd _ _)
 
-theorem cmds_len [SwCounts] {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
+theorem cmds_len [SwCfg] {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
     (hrepr : ∀ x, mC.lookup x = S.cmds x)
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
@@ -202,7 +202,7 @@ namespace swift
 open sp
 
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 variable {γ : sp.Names} {γc γm γl : GName}
 
 /-- The reports' commands are registered (round 18, sv-swc; for `swift.syncFits`): any list of

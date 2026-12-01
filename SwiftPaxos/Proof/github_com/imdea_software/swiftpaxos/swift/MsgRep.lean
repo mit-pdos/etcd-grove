@@ -78,7 +78,7 @@ end sp
 
 section defs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 
 /-- An `MNewLeaderAckN` entry's command and dependencies (owned). -/
 def swift.repEntryOwn (cm : state.Command) (sd : swift.SDep) (e : sp.RepEntry) :

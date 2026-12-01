@@ -35,7 +35,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section spec
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions] [examples.swiftnet.Assumptions]
 variable [net.rpc.Assumptions] [log.Assumptions] [net.http.Assumptions]
 variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
@@ -44,7 +44,7 @@ end spec
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions] [examples.swiftnet.Assumptions] [dlog.Assumptions]
 variable [net.rpc.Assumptions] [log.Assumptions] [net.http.Assumptions]
 variable [net.Assumptions]
@@ -104,7 +104,7 @@ theorem master.Master.Run.wp_proof_full
     ipureintro; exact ⟨Hp.1, hN5⟩
   rw [Hp.2.1, Hp.2.2.1]
   wp_auto
-  wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(W64 7001)]
+  wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(masterPort)]
   isplitr
   · ipureintro; rfl
   iintro %s1 ⟨-, -⟩
@@ -129,7 +129,7 @@ theorem master.Master.Run.wp_proof_full
   subst Hrerr
   try wp_auto
   -- rpc.HandleHTTP(): every valid address the wildcard takes serves the master's service
-  ihave #Hsrv : □ ∀ a, ⌜addrOk a = true ∧ lisAccepts go!":7001" a⌝ →
+  ihave #Hsrv : □ ∀ a, ⌜addrOk a = true ∧ lisAccepts masterLis a⌝ →
       net.rpc.srvServes γs net.rpc.RpcCodec.spec W a ∗
         ⌜W.hs a ≠ [] ∧ W.hsAns a = net.rpc.connectAns⌝ $$ []
   · iintro !> %a %Ha
@@ -145,35 +145,33 @@ theorem master.Master.Run.wp_proof_full
         iapply withErr_errOk
       · rw [if_neg hsvc] at HS
         cases HS
-    · iapply rpcLisP_hs W go!":7001" a Ha $$ Hlp
+    · iapply rpcLisP_hs W masterLis a Ha $$ Hlp
   ihave #Hdsa := net.rpc.defaultServerO_any γs γf $$ Hds
   iunfold dialEnv at Hde
   icases Hde with ⟨#Hhe, #Hcon⟩
   wp_apply (H.HandleHTTP_spec γs net.rpc.RpcCodec.spec W
-    (fun a => addrOk a = true ∧ lisAccepts go!":7001" a) [] (by simp) (by simp))
+    (fun a => addrOk a = true ∧ lisAccepts masterLis a) [] (by simp) (by simp))
     $$ [$Hhttp $Hmo $Hdsa $Hsrv $Henv $Hcs $Hcon] as ⟨-, #Hmux⟩
   · ipureintro; exact Hthr
-  have hdec : decimal 7001 = go!"7001" := by simp [decimal, decimalNat_eq, digitByte]
-  have hport : go!":" ++ decimal (sint.Z (W64 7001)) = go!":7001" := by
-    rw [show sint.Z (W64 7001) = (7001 : Int) from rfl, hdec]; rfl
-  ihave %Hlok := RpcHttpAddr.rpcLisP_ok W go!":7001" _ _ $$ Hlp
-  wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(W64 7001)]
+  have hport := masterLis_sprintf
+  ihave %Hlok := RpcHttpAddr.rpcLisP_ok W masterLis _ _ $$ Hlp
+  wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(masterPort)]
   isplitr
   · ipureintro; rfl
   iintro %s3 ⟨Hs3, -⟩
   wp_auto
   wp_apply _root_.Perennial.EtcdGrove.fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!":%d"
       [.lit go!":", .dir none _root_.Perennial.fmt.verb_d]
-      _ _ _ _ (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int (W64 7001)) .nil)
+      _ _ _ _ (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int (masterPort)) .nil)
       $$ [$Hs3] as %str ⟨-, %Hstr⟩
   rw [master.sprintf_colon_d _ _ Hstr, hport]
-  wp_apply net.Listen.labProofU go!":7001" Hlok $$ [] as %lv %lerr Hl
-  · iapply RpcHttpAddr.rpcLisP_lis W go!":7001" _ _ $$ Hlp
+  wp_apply net.Listen.labProofU masterLis Hlok $$ [] as %lv %lerr Hl
+  · iapply RpcHttpAddr.rpcLisP_lis W masterLis _ _ $$ Hlp
   -- the retry loop: listen until it succeeds
   ihave HI : (∃ (lv lerr : GoInterface), l_ptr ↦ lv ∗ err_ptr ↦ lerr ∗
       ((∃ (l : Loc) (lid : w64),
           ⌜lv = interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #l ∧
-            lerr = interface.nil⌝ ∗ net.ownListener l lid go!":7001") ∨
+            lerr = interface.nil⌝ ∗ net.ownListener l lid masterLis) ∨
        (∃ i, ⌜lerr = interface.ok i⌝)) : IProp netDistGF)
     $$ [l err Hl]
   · iexists lv, lerr
@@ -195,8 +193,8 @@ theorem master.Master.Run.wp_proof_full
         iintro %Hf; exact Hf.elim
       iunfold net.ownListener at Hl
       icases Hl with ⟨%x, #Hat, #Hon, #Hinv⟩
-      ihave #Hlpn := RpcHttpAddr.rpcLisP_net W go!":7001" _ _ $$ Hlp
-      wp_apply (H.Serve_spec W go!":7001" net.rpc.defaultRPCPath _ lid
+      ihave #Hlpn := RpcHttpAddr.rpcLisP_net W masterLis _ _ $$ Hlp
+      wp_apply (H.Serve_spec W masterLis net.rpc.defaultRPCPath _ lid
           net.rpc.litPattern_rpc net.rpc.defaultRPCPath_short) $$ [$Hhttp $Hhe $Hlpn $Hmux $Hon $Hinv $Htok]
       · isplitr
         · ipureintro; exact Hthr
@@ -221,18 +219,18 @@ theorem master.Master.Run.wp_proof_full
       wp_auto
       wp_apply master.wp_Fatal wp_Fatal $$ [$Logger $Hq]
       wp_apply time.wp_Sleep
-      wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(W64 7001)]
+      wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(masterPort)]
       isplitr
       · ipureintro; rfl
       iintro %s5 ⟨Hs5, -⟩
       wp_auto
       wp_apply _root_.Perennial.EtcdGrove.fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!":%d"
           [.lit go!":", .dir none _root_.Perennial.fmt.verb_d]
-          _ _ _ _ (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int (W64 7001))
+          _ _ _ _ (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int (masterPort))
           .nil) $$ [$Hs5] as %str' ⟨-, %Hstr'⟩
       rw [master.sprintf_colon_d _ _ Hstr', hport]
-      wp_apply net.Listen.labProofU go!":7001" Hlok $$ [] as %lv2 %lerr2 Hl
-      · iapply RpcHttpAddr.rpcLisP_lis W go!":7001" _ _ $$ Hlp
+      wp_apply net.Listen.labProofU masterLis Hlok $$ [] as %lv2 %lerr2 Hl
+      · iapply RpcHttpAddr.rpcLisP_lis W masterLis _ _ $$ Hlp
       wp_for_post
       iframe
       iexists lv2, lerr2
@@ -243,7 +241,7 @@ end proof
 
 section frozen
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions] [examples.swiftnet.Assumptions] [dlog.Assumptions]
 variable [net.rpc.Assumptions] [log.Assumptions] [net.http.Assumptions]
 variable [net.Assumptions]

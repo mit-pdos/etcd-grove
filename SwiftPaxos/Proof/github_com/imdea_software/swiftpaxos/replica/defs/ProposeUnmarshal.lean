@@ -30,8 +30,8 @@ section proofs
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [github_com.imdea_software.swiftpaxos.SwiftHyps GF] [github_com.imdea_software.swiftpaxos.SwiftBufioDeps GF] [SwCounts]
-variable [sp.GobFmt] [replica.defs.Assumptions] [state.Assumptions] [io.Assumptions] [SwCounts]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [github_com.imdea_software.swiftpaxos.SwiftHyps GF] [github_com.imdea_software.swiftpaxos.SwiftBufioDeps GF] [SwCfg]
+variable [sp.GobFmt] [replica.defs.Assumptions] [state.Assumptions] [io.Assumptions] [SwCfg]
   [errors.Assumptions] [encoding.binary.Assumptions]
 
 set_option goose.wp.extras true

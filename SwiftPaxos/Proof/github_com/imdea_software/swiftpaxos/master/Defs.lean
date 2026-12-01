@@ -40,13 +40,13 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- The registrations' pure facts. -/
-def master.regOk (N : Nat) (nodes addrs : List GoString) (ports : List w64) : Prop :=
+def master.regOk [SwCfg] (N : Nat) (nodes addrs : List GoString) (ports : List w64) : Prop :=
   addrs.length = nodes.length ∧ ports.length = nodes.length ∧ nodes.length ≤ N ∧
     nodes = List.zipWith sp.addrPort addrs ports ∧ nodes.Nodup ∧
     ∀ a ∈ nodes, a ∈ replicaAddrs.take N
 
 /-- Every registered member is a configured replica node (R-E2: `sp.cfg`'s fact). -/
-theorem master.regOk_nodeOf {N : Nat} {nodes addrs : List GoString} {ports : List w64}
+theorem master.regOk_nodeOf [SwCfg] {N : Nat} {nodes addrs : List GoString} {ports : List w64}
     (h : master.regOk N nodes addrs ports) : ∀ r k, nodeOf nodes r = some k → k < N := by
   intro r k hk
   unfold nodeOf at hk
@@ -65,7 +65,7 @@ theorem master.regOk_nodeOf {N : Nat} {nodes addrs : List GoString} {ports : Lis
     · omega
 
 /-- An address of the configuration absent from the registrations: there is room. -/
-theorem master.regOk_lt {N : Nat} {nodes addrs : List GoString} {ports : List w64} {a : GoString}
+theorem master.regOk_lt [SwCfg] {N : Nat} {nodes addrs : List GoString} {ports : List w64} {a : GoString}
     (h : master.regOk N nodes addrs ports) (ha : a ∈ replicaAddrs.take N) (hn : a ∉ nodes) :
     nodes.length < N := by
   have hnd : (a :: nodes).Nodup := List.nodup_cons.mpr ⟨hn, h.2.2.2.2.1⟩
@@ -79,7 +79,7 @@ theorem master.regOk_lt {N : Nat} {nodes addrs : List GoString} {ports : List w6
   omega
 
 /-- A new registration keeps the facts. -/
-theorem master.regOk_snoc {N : Nat} {nodes addrs : List GoString} {ports : List w64}
+theorem master.regOk_snoc [SwCfg] {N : Nat} {nodes addrs : List GoString} {ports : List w64}
     {ip : GoString} {port : w64}
     (h : master.regOk N nodes addrs ports) (ha : sp.addrPort ip port ∈ replicaAddrs.take N)
     (hn : sp.addrPort ip port ∉ nodes) :
@@ -109,7 +109,7 @@ theorem master.set_last {A : Type} (l : List A) (y x : A) (n : Nat) (h : n = l.l
 
 section defs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions]
 
 /-- Field `f` of the master at `m`. -/
@@ -298,7 +298,7 @@ end defs
 
 section logger
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions] [dlog.Assumptions]
 
 /-- The promoted `m.Printf(...)` (the embedded quiet logger's). -/

@@ -110,7 +110,7 @@ and `Id`, the configuration's view, `delivered` and `deliveredAny`'s invariant (
 bundle of `delivered` any more), the quorum
 system (the map's ghost view `γdl` is the run loop's), the `recover` channel (its values
 `swift.recoverOk`: -1 or this replica's own ballots, D56 N1-c), `ballotL`. -/
-def swift.rcvrRes (r : Loc) (γc γm : GName) : IProp netDistGF :=
+def swift.rcvrRes [SwCfg] (r : Loc) (γc γm : GName) : IProp netDistGF :=
   iprop(∃ (rr : Loc) (N : Nat) (fr : Bool) (l : List GoString) (me : w32) (dm : GoSlice)
       (qs : Loc) (rc : Loc) (γrc : ChanNames) (γdl : GName),
     swift.fld r go!"Replica" ↦□ rr ∗ replica.fld rr go!"N" ↦□ (W64 N) ∗
@@ -124,7 +124,7 @@ def swift.rcvrRes (r : Loc) (γc γm : GName) : IProp netDistGF :=
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
-instance swift.rcvrRes_persistent (r : Loc) (γc γm : GName) :
+instance swift.rcvrRes_persistent [SwCfg] (r : Loc) (γc γm : GName) :
     Persistent (swift.rcvrRes r γc γm) := by
   unfold swift.rcvrRes; infer_instance
 

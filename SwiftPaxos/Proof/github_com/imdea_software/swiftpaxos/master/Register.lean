@@ -30,14 +30,14 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section spec
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions]
 
 end spec
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [master.Assumptions] [dlog.Assumptions]
 
 set_option maxHeartbeats 4000000 in
@@ -68,8 +68,8 @@ theorem master.Master.Register.wp_proof
   ihave %Hcc := confIs_agree γc cc c $$ [Hc Hconf]
   · iframe Hc Hconf
   subst Hcc
-  obtain ⟨hk5, hip, hport⟩ := master.addrPort_replica Hk.1
-  rw [master.decimal_addrPort ip port (by subst hport; word)] at Hs
+  obtain ⟨-, -, -, hle⟩ := master.addrPort_replica Hk.1
+  rw [master.decimal_addrPort ip port (by word)] at Hs
   subst Hs
   ipersist master
   ipersist args

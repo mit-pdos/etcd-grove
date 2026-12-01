@@ -7,8 +7,8 @@ master dial with `rpc.DialHTTP`. Every one of those calls is `Net/`'s spec, used
 `http.Serve.spec_rpc`), so that the proofs take one premise; `Link.lean`'s `netRpcHttpHyp` gives it
 from `Net/`'s proofs, and the statement has no premise for it.
 
-**Wildcard listeners.** The master listens at `":7001"`, a wildcard, which in `Net/`'s model takes
-a connection dialed to *any* valid address with port 7001 (D21). `RpcHttpAddr` (below; Net's,
+**Wildcard listeners.** The master listens at `":port"` (`masterLis`), a wildcard, which in `Net/`'s model takes
+a connection dialed to *any* valid address with its port (D21). `RpcHttpAddr` (below; Net's,
 `netRpcHttpAddr`, `RpcHttpAddrNet.lean`) gives a listener address's rpc protocols, `rpcLisP W la hs
 hsAns` (persistent): every valid address `la` takes serves `W` behind the handshake
 (`rpcLisP_addr`), the right to listen at `la` (`rpcLisP_lis`) and `listenOk la` (`rpcLisP_ok`); made
