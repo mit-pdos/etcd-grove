@@ -2230,3 +2230,46 @@ and `enc_head` as `WalCodec.Ok` fields (`WalEncDecode.lean`; proofs in `Codec.le
 `etc/lean-check.py -a` on `TailCrashRep.lean`: 0 errors. Module build of `TailCrashRep`
 `20261201-021853-3723992`: green, no `sorry` outside Perennial's generated code. TCB not rerun: no
 existing statement or definition changed and no root reaches the new names.
+
+## 47. W1T-41 (2026-12-01): step 2 done (`headAt_transferB`, `pendStopW_transferB`); `walCodec_enc_head` proved; step 3 not begun
+
+### 47.1 START HERE (W1T-41's handoff)
+
+Branch `w1-typebytes/2026-11-30`, head = this notes commit, on `3ac9a3306f`. `W1.lean` and all trusted text
+untouched; everything additive, no `sorry`.
+
+**Done (commits `a1327adbd9`, `3ac9a3306f`):**
+- `wal/TailCrashRep.lean` (section `rep`): **`headAt_transferB`** (calls `headAt_transfer` after deriving the
+  whole-core agreement: byte 8 by `decStep_byte8_ne`, byte 9 is the torn head's 0 in `old`); **`pendStopW_transferB`**,
+  hypotheses `pendStopW_transfer`'s with `hag` over `W1Bytes` plus `hts : DecTypSet C`, `hh : EncHead C` and
+  `Typ89 C old` at `old`'s run end; conclusion **written out as the six-conjunct `PendStopW`** (the five, then
+  `Typ89 C img` at the image's run end): in step 3, once `PendStopW` has the sixth conjunct, replace the
+  conclusion by `PendStopW C Mr img off c` (same order, defeq). At an entry frame of `old`'s run the image stops
+  (`Typ89At` by `typ89At_frame` + `.mono`), accepts the same frame (byte 9 = `old`'s: recursion), or byte 9 is 0:
+  it accepts the torn head as `Type` 0 (`decStep_tornHead`) and stops there, `RestEnc`/`Typ89` from `old`'s at
+  `off` (`pend_restEnc_typ89`, then the `…_transferB`s). Helpers: `EncHead` (the `enc_head` law as a
+  hypothesis, as `DecTypSet`), `typ89At_frame`, `Typ89.cons`/`.of_stop`, `RestEnc.cons`, `pend_restEnc_typ89`,
+  `decStep_byte8_ne`, `frame_set1`, `frame_getElem_pad`, `getD_of_drop_eq`, `drop_eq_of_getD`, `getD_frame_prefix`.
+- `wal/Codec.lean`: **`walCodec_enc_head`** (`TypOk r → (walCodec.encRec r).take 2 = [8#8, ofNat 8 r.typ.toNat]`,
+  proved by `enc_typ0`'s `simp`): with `walCodec_dec_typ_set` it discharges `EncHead walCodec`/`DecTypSet walCodec`.
+
+**Next = step 3 (§46.2 item 3), then item 4.** (a) Move `Typ89At`, `Typ89`, `DecTypSet`, `EncHead` (and
+`Typ89At.mono`, `Typ89.head/.next/.cons/.of_stop`) from `TailCrashRep` to `Abs.lean` beside `PendStopW`;
+`Typ89` its sixth conjunct; `PendStop.toW` then needs `Typ89At img (stop)` (or take it as a hypothesis).
+(b) `dec_typ_set`/`enc_head` as `WalCodec.Ok` fields (`WalEncDecode.lean`; `walCodec_ok` in `Codec.lean`
+fills them with `walCodec_dec_typ_set`/`walCodec_enc_head`; check `git grep 'WalCodec.Ok where'` for other
+constructors), then drop `hts`/`hh` from the `…B` lemmas (use `hC.dec_typ_set`, `hC.enc_head`).
+(c) The producers, per §46.1's table: the 15 modules of `etc/importers.py --uses PendStopW
+Proof/go_etcd_io/etcd/server/v3/storage/wal/Abs.lean --files` (8026 lines: Abs, TailCrashRep, TailSyncLayP,
+TailSyncPendE, FdatasyncLentE, TailTorn, ReadAllFiles, ReadAllEnd, FilesAtRun, TailCrashPend, HandlePend,
+RepairDecode, RepairTailDefs, TailCrashPure, ZteWalTail); `crashTo_tailR` switches to `pendStopW_transferB`
+(its `hag` is then over `W1Bytes`, implied by today's), `crashTo_tailL`/`_tailW` to `tail_decodeB` (+ `Typ89` at
+the crash from `TailVals`: every path offset an intended boundary past the headers, `enc_head` +
+`noCrc_recsOf_drop`, or zeros); the old `pendStopW_transfer`/`headAt_transfer`/`restEnc_transfer` can go once
+unused. (d) Full build, `etc/tier-check.py --check`, `etc/tcb-report.py --check` + the three WAL collections.
+
+### 47.2 Checks
+
+`etc/lean-check.py -a` on `TailCrashRep.lean` and `Codec.lean`: 0 errors. Module build of `TailCrashRep`
+`20261201-022624-3732921`: green, no `sorry` in the repository's files. TCB not rerun: no existing statement or
+definition changed, no root reaches the new names.
