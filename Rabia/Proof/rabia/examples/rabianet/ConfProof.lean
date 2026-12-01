@@ -1,17 +1,18 @@
 /-
 (Ported from dsverify-lab `examples/rabia/proof/Proof/rabia/examples/rabianet/{Configure,SendConf,
-AwaitConf,New}.lean`, run `rabia-r1wake-1`, onto this kit's Go and `Net/`.)
+AwaitConf,New}.lean`, run `rabia-r1wake-1`, onto our driver's Go and `Net/`.)
 
-The kit's configuration protocol (`kit.go`): `batchSize`, `batchMs`, `blocks`, `configure` (from
-`Conf`'s points-to), `choose` (`math/rand.Intn`: any value), `encode`, `decode`, `digit(s)`,
-`String`, `sendConf` (dial, write the five bytes, read the acknowledgment, close), `send`, `New`
-(`setCfg`), `awaitConf` (listen, retrying; accept and answer every configuration it reads),
-`waitConf`.
+The driver's configuration protocol (`rabianet.go`), over the well-formed deployment (`RbCfg`):
+`batchSize`, `batchMs`, `blocks`, `configure(peers, conf, nc)` (from `Conf`'s points-to),
+`choose(ns)` (`math/rand.Intn`: any value), `encode`, `decode(b, ns)`, `String`, `sendConf` (dial,
+write the five bytes, read the acknowledgment, close), `netAddrs(d)`, `serveAddrs(d)`,
+`Configure(d, conf)` (to every client machine, then every server, each until it acknowledges),
+`awaitConf` (listen, retrying; accept and answer every configuration it reads), `waitConf`.
 -/
 module
 
-public import Rabia.Proof.rabia.examples.rabianet.Kit
-public import Rabia.Proof.rabia.examples.rabianet.KitSpecs
+public import Rabia.Proof.rabia.examples.rabianet.Specs
+public import Rabia.Proof.rabia.examples.rabianet.Digits
 public import Net.Proof.net.AtAddr
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.wire.Pkg
 public import Perennial.Proof.time
@@ -19,6 +20,8 @@ public import Perennial.Proof.sync.Base
 public import Proof.math.rand.IntnPos
 
 @[expose] public section
+
+variable [Perennial.rabia.RbCfg]
 
 noncomputable section
 
@@ -43,7 +46,7 @@ def confPre (cf : RCfg) (ps : GoSlice) : Config :=
     NetworkPort' := (zeroValDef : Config).NetworkPort', Peers' := ps,
     ProxyAddr' := (zeroValDef : Config).ProxyAddr', ClosedLoop' := true, NServers' := W64 cf.n,
     NFaulty' := W64 cf.f,
-    NClients' := W64 6, NConcurrency' := W64 1, NClientRequests' := W64 8,
+    NClients' := W64 nC, NConcurrency' := W64 1, NClientRequests' := W64 8,
     ClientThinkTime' := W64 0, ClientBatchSize' := W64 1, ProxyBatchSize' := W64 cf.batchSize,
     ProxyBatchTimeout' := W64 cf.batchMs * W64 1000000, NetworkBatchSize' := W64 0,
     NetworkBatchTimeout' := W64 0, NMinusF' := (zeroValDef : Config).NMinusF', Majority' := (zeroValDef : Config).Majority',
@@ -138,6 +141,15 @@ theorem blocks.wp_proof (cf : RCfg) (hi : cf.blocks < 4) :
     rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
   iapply HΦ; itrivial
 
+/-- A non-negative word's signed half. -/
+theorem sdiv2_eq (n : Nat) (h : n < 2 ^ 63) : (W64 (n : Int)).sdiv (W64 2) = W64 ((n / 2 : Nat) : Int) := by
+  have h1 : (W64 (n : Int)).msb = false := by
+    rw [BitVec.msb_eq_false_iff_two_mul_lt]; simp; omega
+  have h2 : (W64 2).msb = false := by decide
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.sdiv_eq, h1, h2]
+  simp; omega
+
 /-- `CalcConstants`' fields at a configuration `choose` can pick, then `LenBlockArray`. -/
 theorem confVal_eq (cf : RCfg) (hc : cf.Ok) (ps : GoSlice) :
     { confPre cf ps with
@@ -152,22 +164,31 @@ theorem confVal_eq (cf : RCfg) (hc : cf.Ok) (ps : GoSlice) :
       ValLen' := W64 8, SvrLogInterval' := W64 4000000000,
       ClientLogInterval' := W64 15000000000, ConsensusStartAfter' := W64 0,
       StorageMode' := W64 0 } = confVal cf ps := by
+  have hnb := hc.n_bounds
   obtain ⟨n, f, ba, bm, bl⟩ := cf
   simp only [RCfg.Ok] at hc
-  obtain ⟨hnf, -, hbm, -⟩ := hc
+  obtain ⟨⟨-, hf⟩, -, hbm, -⟩ := hc
+  simp only at hnb hf
   have hms : W64 (([1, 2, 5, 10, 50] : List Nat).getD bm 0 : Nat) * W64 1000000 =
       W64 ((([1, 2, 5, 10, 50] : List Nat).getD bm 0) * 1000000 : Nat) := by
     rcases (show bm = 0 ∨ bm = 1 ∨ bm = 2 ∨ bm = 3 ∨ bm = 4 by omega) with
       rfl | rfl | rfl | rfl | rfl <;> decide
-  rcases hnf with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    simp only [confPre, confVal, RCfg.q, RCfg.maj, RCfg.mpf, RCfg.fp1, RCfg.batchMs, hms] <;>
-    rfl
+  have hsd : (W64 (n : Int)).sdiv (W64 2) = W64 ((n / 2 : Nat) : Int) := sdiv2_eq n (by omega)
+  simp only [confPre, confVal, RCfg.q, RCfg.maj, RCfg.mpf, RCfg.fp1, RCfg.batchMs, hms, hsd]
+  have e1 : W64 (n : Int) - W64 (f : Int) = W64 ((n - f : Nat) : Int) := by word
+  have e2 : W64 ((n / 2 : Nat) : Int) + W64 1 = W64 ((n / 2 + 1 : Nat) : Int) := by word
+  have e3 : W64 ((n / 2 : Nat) : Int) + W64 (f : Int) + W64 1 = W64 ((n / 2 + f + 1 : Nat) : Int) := by
+    word
+  have e4 : W64 (f : Int) + W64 1 = W64 ((f + 1 : Nat) : Int) := by word
+  rw [e1, e2, e3, e4]
+  rfl
 
 set_option goose.wp.extras true in
-theorem wp_configure (D : KitNetDeps (GF := GF)) (ps : GoSlice) (cf : RCfg) (hc : cf.Ok) :
+theorem wp_configure (D : ConfNetDeps (GF := GF)) (ps : GoSlice) (cf : RCfg) (hc : cf.Ok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗
         (globalAddr rabia.internal.config.Conf ↦ (zeroValDef : rabia.internal.config.Config)) }}
-      (App (App (Val (@! rabia.examples.rabianet.configure)) (Val #ps)) (Val #(confV cf)))
+      (App (App (App (Val (@! rabia.examples.rabianet.configure)) (Val #ps)) (Val #(confV cf)))
+        (Val #(W64 nC)))
     {{ RET #(); globalAddr rabia.internal.config.Conf ↦ confVal cf ps }} := by
   wp_start as Hc
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hc
@@ -195,47 +216,34 @@ theorem wp_configure (D : KitNetDeps (GF := GF)) (ps : GoSlice) (cf : RCfg) (hc 
   rfl
 
 set_option goose.wp.extras true in
-/-- `choose()`: some configuration `choose` can pick. -/
-theorem choose.wp_proof :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet }}
-      (App (Val (@! rabia.examples.rabianet.choose)) (Val #()))
-    {{ (cf : RCfg), RET #(confV cf); ⌜cf.Ok⌝ }} := by
+/-- `choose(ns)` (`choose.spec`). -/
+theorem choose.wp_proof : choose.spec (GF := GF) := by
   wp_start
+  have hm1 := maxS_pos
+  have hm2 := maxS_le
   wp_auto
-  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 3) (by decide) as %s %Hs
-  have hs : s = W64 0 ∨ s = W64 1 ∨ s = W64 2 := by
-    have h1 : sint.Z s = 0 ∨ sint.Z s = 1 ∨ sint.Z s = 2 := by
-      have : sint.Z (W64 3) = 3 := rfl; omega
-    rcases h1 with h | h | h
-    · left; apply BitVec.eq_of_toInt_eq; exact h
-    · right; left; apply BitVec.eq_of_toInt_eq; exact h
-    · right; right; apply BitVec.eq_of_toInt_eq; exact h
-  have key : ∀ (n f : Nat), ((n = 3 ∧ f = 1) ∨ (n = 5 ∧ f = 1) ∨ (n = 5 ∧ f = 2)) →
-      ∀ (a b c : w64), (0 ≤ sint.Z a ∧ sint.Z a < 4) → (0 ≤ sint.Z b ∧ sint.Z b < 5) →
-        (0 ≤ sint.Z c ∧ sint.Z c < 4) →
-      ∃ cf : RCfg, cf.Ok ∧ confV cf = ⟨W64 (n : Int), W64 (f : Int), a, b, c⟩ := by
-    intro n f hnf a b c ha hb hc
-    refine ⟨⟨n, f, uint.nat a, uint.nat b, uint.nat c⟩, ?_, ?_⟩
-    · simp only [RCfg.Ok]; refine ⟨hnf, ?_, ?_, ?_⟩ <;> word
-    · simp only [confV]; congr 1 <;> word
-  rcases hs with rfl | rfl | rfl
-  all_goals
-    wp_auto
-    wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 4) (by decide) as %a %Ha
-    wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 5) (by decide) as %b %Hb
-    wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 4) (by decide) as %c %Hc
-    rw [show sint.Z (W64 4) = 4 from rfl] at Ha Hc
-    rw [show sint.Z (W64 5) = 5 from rfl] at Hb
-    first
-    | (obtain ⟨cf, hok, hv⟩ := key 3 1 (by decide) a b c Ha Hb Hc
-       rw [show (⟨W64 3, W64 1, a, b, c⟩ : Conf) = confV cf from hv.symm]
-       iapply HΦ; ipureintro; exact hok)
-    | (obtain ⟨cf, hok, hv⟩ := key 5 1 (by decide) a b c Ha Hb Hc
-       rw [show (⟨W64 5, W64 1, a, b, c⟩ : Conf) = confV cf from hv.symm]
-       iapply HΦ; ipureintro; exact hok)
-    | (obtain ⟨cf, hok, hv⟩ := key 5 2 (by decide) a b c Ha Hb Hc
-       rw [show (⟨W64 5, W64 2, a, b, c⟩ : Conf) = confV cf from hv.symm]
-       iapply HΦ; ipureintro; exact hok)
+  have hpos : 0 < sint.Z ((W64 (maxS : Int) - W64 1) / W64 2 + W64 1) := by word
+  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) _ hpos as %s %Hs
+  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 4) (by decide) as %a %Ha
+  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 5) (by decide) as %b %Hb
+  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := GF)) (W64 4) (by decide) as %c %Hc
+  rw [show sint.Z (W64 4) = 4 from rfl] at Ha Hc
+  rw [show sint.Z (W64 5) = 5 from rfl] at Hb
+  have hs : uint.nat s ≤ (maxS - 1) / 2 := by
+    have : sint.Z ((W64 (maxS : Int) - W64 1) / W64 2 + W64 1) =
+      ((maxS - 1) / 2 + 1 : Nat) := by word
+    rw [this] at Hs
+    word
+  have hok : RCfg.Ok ⟨maxS, uint.nat s, uint.nat a, uint.nat b, uint.nat c⟩ := by
+    unfold RCfg.Ok
+    refine ⟨⟨rfl, ?_⟩, ?_, ?_, ?_⟩ <;> dsimp only <;> word
+  have hv : (⟨W64 (maxS : Int), s, a, b, c⟩ :
+      _root_.Perennial.rabia.examples.rabianet.Conf) =
+      confV ⟨maxS, uint.nat s, uint.nat a, uint.nat b, uint.nat c⟩ := by
+    simp only [confV]; congr 1 <;> word
+  rw [hv]
+  iapply HΦ
+  ipureintro; exact hok
 
 set_option goose.wp.extras true in
 /-- `conf.encode()` (through `*Conf`): the five bytes `RCfg.enc`. -/
@@ -250,6 +258,7 @@ theorem encode.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
   have hw8 : ∀ x : Nat, x < 256 → W8 (uint.Z (W64 (x : Int))) = BitVec.ofNat 8 x := by
     intro x hx; word
   have hok := hc
+  have hnb := hc.n_bounds
   simp only [RCfg.Ok] at hok
   rw [hw8 cf.n (by omega), hw8 cf.f (by omega), hw8 cf.batch (by omega), hw8 cf.bms (by omega),
     hw8 cf.blocks (by omega)]
@@ -262,43 +271,6 @@ theorem encode.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
   iframe
 
 set_option goose.wp.extras true in
-theorem digit.wp_conf (n : w64) :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.digit)) (Val #n))
-    {{ RET #([BitVec.ofNat 8 (48 + uint.nat n % 10)] : GoString); True }} := by
-  wp_start
-  wp_auto
-  wp_apply wp_slice_literal (V := w8) (t := go.byte) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, _⟩
-  wp_apply wp_bytes_to_string $$ Hsl as Hsl
-  have e : W8 (uint.Z (W64 48 + n % W64 10)) = BitVec.ofNat 8 (48 + uint.nat n % 10) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_ofNat]
-    word
-  rw [e]
-  iapply HΦ; itrivial
-
-set_option goose.wp.extras true in
-/-- `digits(n)`: some string (`n` in decimal; only logged). -/
-theorem digits.wp_conf (n : w64) :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.digits)) (Val #n))
-    {{ (s : GoString), RET #s; True }} := by
-  induction h : uint.nat n using Nat.strongRecOn generalizing n with
-  | ind m ih =>
-  wp_start
-  wp_auto
-  wp_if_destruct
-  · wp_apply digit.wp_conf
-    iapply HΦ; itrivial
-  · have hlt : uint.nat (n / W64 10) < m := by rw [← h]; simp at Hif; word
-    wp_apply ih _ hlt (n / W64 10) rfl as %s1 -
-    wp_apply digit.wp_conf
-    iapply HΦ; itrivial
-
-set_option goose.wp.extras true in
 /-- `conf.String()` (through `*Conf`): some string (only logged). -/
 theorem String.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗ (l ↦ confV cf : IProp GF) }}
@@ -308,24 +280,27 @@ theorem String.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply digits.wp_conf as %s1 -
-  wp_apply digits.wp_conf as %s2 -
+  wp_apply wp_digits as %s1 -
+  wp_apply wp_digits as %s2 -
   wp_apply batchSize.wp_proof cf hc.2.1
-  wp_apply digits.wp_conf as %s3 -
+  wp_apply wp_digits as %s3 -
   wp_apply batchMs.wp_proof cf hc.2.2.1
-  wp_apply digits.wp_conf as %s4 -
+  wp_apply wp_digits as %s4 -
   wp_apply blocks.wp_proof cf hc.2.2.2
-  wp_apply digits.wp_conf as %s5 -
+  wp_apply wp_digits as %s5 -
   iapply HΦ
   iframe
 
 set_option goose.wp.extras true in
-/-- `decode(b)` of a recorded configuration's encoding: the configuration, accepted. -/
+/-- `decode(b, ns)` of a recorded configuration's encoding, for the deployment's number of servers:
+the configuration, accepted. -/
 theorem decode.wp_proof (b : GoSlice) (dq : DFrac) (cf : RCfg) (hc : cf.Ok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗ b ↦*{dq} cf.enc }}
-      (App (Val (@! rabia.examples.rabianet.decode)) (Val #b))
+      (App (App (Val (@! rabia.examples.rabianet.decode)) (Val #b)) (Val #(W64 maxS)))
     {{ RET (PairV #(confV cf) #true); b ↦*{dq} cf.enc }} := by
   wp_start as Hb
+  have hnb := hc.n_bounds
+  have hn := hc.n_eq
   obtain ⟨n, f, ba, bm, bl⟩ := cf
   have henc : RCfg.enc ⟨n, f, ba, bm, bl⟩ = [BitVec.ofNat 8 n, BitVec.ofNat 8 f, BitVec.ofNat 8 ba,
     BitVec.ofNat 8 bm, BitVec.ofNat 8 bl] := rfl
@@ -351,30 +326,34 @@ theorem decode.wp_proof (b : GoSlice) (dq : DFrac) (cf : RCfg) (hc : cf.Ok) :
   have hw : ∀ x : Nat, x < 256 → W64 (uint.Z (BitVec.ofNat 8 x)) = W64 x := by
     intro x hx; word
   simp only [RCfg.Ok] at hc
-  obtain ⟨hnf, hba, hbm, hbl⟩ := hc
-  have hb3 : sint.Z (W64 ba) = ba := by word
-  rw [hw ba (by omega), hw bm (by omega), hw bl (by omega)]
+  obtain ⟨⟨-, hf⟩, hba, hbm, hbl⟩ := hc
+  simp only at hnb hn hf hba hbm hbl
+  have hm : n = maxS := hn
+  rw [hw n (by omega), hw f (by omega), hw ba (by omega), hw bm (by omega), hw bl (by omega)]
+  subst hm
+  simp only [decide_true]
+  wp_auto
+  have e0 : decide (uint.Z (W64 2 * W64 (f : Int)) < uint.Z (W64 (maxS : Int))) = true := by
+    rw [decide_eq_true_eq]; word
   have e1 : decide (uint.Z (W64 (ba : Int)) < uint.Z (W64 4)) = true := by
     rw [decide_eq_true_eq]; word
   have e2 : decide (uint.Z (W64 (bm : Int)) < uint.Z (W64 5)) = true := by
     rw [decide_eq_true_eq]; word
   have e3 : decide (uint.Z (W64 (bl : Int)) < uint.Z (W64 4)) = true := by
     rw [decide_eq_true_eq]; word
-  rcases hnf with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-  · rw [hw _ (by decide), hw _ (by decide)]
-    wp_auto
-    rw [e1]
-    wp_auto
-    rw [e2]
-    wp_auto
-    rw [e3]
-    simp only [confV]
-    iapply HΦ
-    iexact Hb
-
+  rw [e0]
+  wp_auto
+  rw [e1]
+  wp_auto
+  rw [e2]
+  wp_auto
+  rw [e3]
+  simp only [confV]
+  iapply HΦ
+  iexact Hb
 
 /-- `configure(ps, conf)` (`configure.spec`). -/
-theorem configure.wp_proof (D : KitNetDeps (GF := GF)) : configure.spec (GF := GF) := by
+theorem configure.wp_proof (D : ConfNetDeps (GF := GF)) : configure.spec (GF := GF) := by
   intro ps cf
   iintro %Φ ⟨#Hpkg, %hc, HC, #Hps⟩ HΦ
   iapply wp_fupd
@@ -388,8 +367,8 @@ theorem configure.wp_proof (D : KitNetDeps (GF := GF)) : configure.spec (GF := G
   iexists ps
   iframe #
 
-/-- `poll.ErrDeadlineExceeded`'s value, from the kit's initialization. -/
-theorem kit_ed_init :
+/-- `poll.ErrDeadlineExceeded`'s value, from the driver's initialization. -/
+theorem conf_ed_init :
     isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ⊢
       ∃ ed : GoInterface, globalAddr internal.poll.ErrDeadlineExceeded ↦□ ed := by
   iintro #Hpkg
@@ -398,7 +377,7 @@ theorem kit_ed_init :
   iapply github_com.mit_pdos.etcd_grove.examples.net.wire.ed_of_poll $$ Hpoll
 
 /-- `c.Close()` of a connection's end: it returns. -/
-theorem wp_closeConn (D : KitNetDeps (GF := GF)) (t : Loc) (cn : Nat) (s : Bool) (a : GoString) (la ra : GoInterface) :
+theorem wp_closeConn (D : ConfNetDeps (GF := GF)) (t : Loc) (cn : Nat) (s : Bool) (a : GoString) (la ra : GoInterface) :
     {{ net.connAt t cn s a la ra ∗ connIs (Gg := hG.goose_globalGS) cn }}
       (App (Val #(methods (go.GoType.PointerType net.TCPConn.ty) go!"Close" #t)) (Val #()))
     {{ (err : GoInterface), RET #err; True }} := by
@@ -420,7 +399,7 @@ theorem wp_closeConn (D : KitNetDeps (GF := GF)) (t : Loc) (cn : Nat) (s : Bool)
 set_option goose.wp.extras true in
 /-- `sendConf(a, b)` of the recorded configuration's encoding at a configuration address `a`
 (`cfgP`/`cfgQ`): it writes (a prefix of) `cf.enc` on a connection to `a`. -/
-theorem sendConf.wp_proof (D : KitNetDeps (GF := GF)) (γ : Names) (a : GoString) (cf : RCfg) (b : GoSlice) :
+theorem sendConf.wp_proof (D : ConfNetDeps (GF := GF)) (γ : Names) (a : GoString) (cf : RCfg) (b : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗
         addrProto (Gg := hG.goose_globalGS) a (cfgP γ) cfgQ ∗ cfgIs γ.rab cf ∗ b ↦* cf.enc }}
       (App (App (Val (@! rabia.examples.rabianet.sendConf)) (Val #a)) (Val #b))
@@ -428,7 +407,7 @@ theorem sendConf.wp_proof (D : KitNetDeps (GF := GF)) (γ : Names) (a : GoString
   wp_start as ⟨#Hproto, #Hcfg, Hb⟩
   ihave %Haok := addrTok_ok a $$ [Hproto]
   · iapply addrProto_tok $$ Hproto
-  ihave ⟨%ed, #Hed⟩ := kit_ed_init $$ Hpkg
+  ihave ⟨%ed, #Hed⟩ := conf_ed_init $$ Hpkg
   ihave #Hio : (isPkgInit (PROP := IProp GF) pkg_id.io) $$ []
   · iPkgInit
   wp_auto
@@ -514,147 +493,181 @@ theorem sendConf.wp_proof (D : KitNetDeps (GF := GF)) (γ : Names) (a : GoString
       exact absurd (Hne.2 (by simp)) (by intro h; obtain ⟨_, h⟩ := h; cases h)
 
 set_option goose.wp.extras true in
-/-- `ProxyAddrs()`. -/
-theorem ProxyAddrs.wp_proof :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.ProxyAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; ∃ L, sl ↦* L ∗ ⌜L = (List.range maxS).map proxyAddr⌝ }} := by
-  wp_start
+/-- `netAddrs(d)` (`netAddrs.spec`). -/
+theorem netAddrs.wp_proof : netAddrs.spec (GF := GF) := by
+  intro v D
+  wp_start as #Hd
   wp_auto
-  wp_apply wp_slice_literal (V := GoString) (t := go.string) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexists _
-  iframe Hsl
-  ipureintro; rfl
+  iunfold rabia_dist.deployRepr at Hd
+  icases Hd with ⟨#Hs, -⟩
+  ihave %Hls := ownSlice_len _ _ _ $$ Hs
+  rw [List.length_map] at Hls
+  ihave HI : (∃ (k : Nat) (mv : rabia.examples.rabianet.ServerAddrs) (asl : GoSlice),
+      "i" ∷ i_ptr ↦ W64 k ∗ "s" ∷ s_ptr ↦ mv ∗ "Hasp" ∷ as_ptr ↦ asl ∗
+      "Has" ∷ asl ↦* (D.servers.take k).map rabia_dist.ServerAddrs.net ∗
+      "Hcap" ∷ ownSliceCap GoString asl (DFrac.own 1) ∗
+      "%Hk" ∷ ⌜k ≤ D.servers.length⌝ : IProp GF)
+    $$ [i s «as»]
+  · iexists 0, _, slice.nil
+    iframe
+    isplitl []
+    · simp only [List.take_zero, List.map_nil]
+      iapply ownSlice_nil
+    isplitl []
+    · iapply ownSliceCap_nil
+    ipureintro
+    omega
+  wp_for HI
+  wp_if_destruct
+  · have hk : k < D.servers.length := by word
+    have hc : sint.Z (W64 (k : Int)) < sint.Z v.Servers'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hc, and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, D.servers[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Servers' (sint.Z (W64 (k : Int)))
+      (D.servers.map rabia_dist.ServerAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    wp_apply wp_slice_literal (V := GoString) [mm.net]
+    isplitr
+    · ipureintro; rfl
+    iintro %csl ⟨Hcsl, -⟩
+    wp_apply (wp_slice_append asl _ _ [mm.net] (DFrac.own 1)) $$ [Has Hcap Hcsl]
+      as %asl2 ⟨Has, Hcap, -⟩
+    · iframe
+    have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+      rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+    wp_for_post
+    iframe
+    iexists (k + 1), _, asl2
+    rw [hwk, List.take_add_one, hmm, Option.toList_some, List.map_append]
+    iframe
+    ipureintro
+    exact hk
+  · have hkl : k = D.servers.length := by word
+    subst hkl
+    rw [List.take_length]
+    unfold rabia_dist.Deployment.netAddrs
+    iapply HΦ
+    iexact Has
 
 set_option goose.wp.extras true in
-/-- `NetAddrs()`. -/
-theorem NetAddrs.wp_proof :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.NetAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; ∃ L, sl ↦* L ∗ ⌜L = (List.range maxS).map netAddr⌝ }} := by
-  wp_start
+/-- `serveAddrs(d)` (`serveAddrs.spec`). -/
+theorem serveAddrs.wp_proof : serveAddrs.spec (GF := GF) := by
+  intro v D
+  wp_start as #Hd
   wp_auto
-  wp_apply wp_slice_literal (V := GoString) (t := go.string) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexists _
-  iframe Hsl
-  ipureintro; rfl
+  iunfold rabia_dist.deployRepr at Hd
+  icases Hd with ⟨-, #Hc⟩
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hlc
+  ihave HI : (∃ (k : Nat) (mv : rabia.examples.rabianet.ClientAddrs) (asl : GoSlice),
+      "i" ∷ i_ptr ↦ W64 k ∗ "c" ∷ c_ptr ↦ mv ∗ "Hasp" ∷ as_ptr ↦ asl ∗
+      "Has" ∷ asl ↦* (D.clients.take k).map rabia_dist.ClientAddrs.serve ∗
+      "Hcap" ∷ ownSliceCap GoString asl (DFrac.own 1) ∗
+      "%Hk" ∷ ⌜k ≤ D.clients.length⌝ : IProp GF)
+    $$ [i c «as»]
+  · iexists 0, _, slice.nil
+    iframe
+    isplitl []
+    · simp only [List.take_zero, List.map_nil]
+      iapply ownSlice_nil
+    isplitl []
+    · iapply ownSliceCap_nil
+    ipureintro
+    omega
+  wp_for HI
+  wp_if_destruct
+  · have hk : k < D.clients.length := by word
+    have hc : sint.Z (W64 (k : Int)) < sint.Z v.Clients'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hc, and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, D.clients[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Clients' (sint.Z (W64 (k : Int)))
+      (D.clients.map rabia_dist.ClientAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    wp_apply wp_slice_literal (V := GoString) [mm.serve]
+    isplitr
+    · ipureintro; rfl
+    iintro %csl ⟨Hcsl, -⟩
+    wp_apply (wp_slice_append asl _ _ [mm.serve] (DFrac.own 1)) $$ [Has Hcap Hcsl]
+      as %asl2 ⟨Has, Hcap, -⟩
+    · iframe
+    have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+      rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+    wp_for_post
+    iframe
+    iexists (k + 1), _, asl2
+    rw [hwk, List.take_add_one, hmm, Option.toList_some, List.map_append]
+    iframe
+    ipureintro
+    exact hk
+  · have hkl : k = D.clients.length := by word
+    subst hkl
+    rw [List.take_length]
+    unfold rabia_dist.Deployment.serveAddrs
+    iapply HΦ
+    iexact Has
+
+theorem cliCfgAddr_of {k : Nat} {mm : rabia_dist.ClientAddrs} (h : RbCfg.cfgD.clients[k]? = some mm) :
+    mm.conf = cliCfgAddr k := by
+  simp [cliCfgAddr, rabia_dist.Deployment.cliCfgAddrs, List.getD, h]
+
+theorem cfgAddr_of {k : Nat} {mm : rabia_dist.ServerAddrs} (h : RbCfg.cfgD.servers[k]? = some mm) :
+    mm.conf = cfgAddr k := by
+  simp [cfgAddr, rabia_dist.Deployment.cfgAddrs, List.getD, h]
 
 set_option goose.wp.extras true in
-/-- `ServerConfAddrs()`. -/
-theorem ServerConfAddrs.wp_proof :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.ServerConfAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; ∃ L, sl ↦* L ∗ ⌜L = (List.range maxS).map cfgAddr⌝ }} := by
-  wp_start
-  wp_auto
-  wp_apply wp_slice_literal (V := GoString) (t := go.string) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexists _
-  iframe Hsl
-  ipureintro; rfl
-
-set_option goose.wp.extras true in
-/-- `ClientAddrs()`. -/
-theorem ClientAddrs.wp_proof :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.ClientAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; ∃ L, sl ↦* L ∗ ⌜L = (List.range nC).map cliAddr⌝ }} := by
-  wp_start
-  wp_auto
-  wp_apply wp_slice_literal (V := GoString) (t := go.string) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexists _
-  iframe Hsl
-  ipureintro; rfl
-
-set_option goose.wp.extras true in
-/-- `ClientConfAddrs()`. -/
-theorem ClientConfAddrs.wp_proof :
-    {{ (True : IProp GF) }}
-      (App (Val (@! rabia.examples.rabianet.ClientConfAddrs)) (Val #()))
-    {{ (sl : GoSlice), RET #sl; ∃ L, sl ↦* L ∗ ⌜L = (List.range nC).map cliCfgAddr⌝ }} := by
-  wp_start
-  wp_auto
-  wp_apply wp_slice_literal (V := GoString) (t := go.string) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, -⟩
-  wp_auto
-  iapply HΦ
-  iexists _
-  iframe Hsl
-  ipureintro; rfl
-
-theorem send_step1 (j : w64) (hj : uint.nat j < nC) : uint.nat (j + W64 1) ≤ nC := by
-  unfold nC at hj ⊢; word
-
-theorem send_step2 (j : w64) (n : Nat) (hn : n ≤ 5) (h1 : 1 ≤ uint.nat j) (h2 : uint.nat j ≤ n) :
-    1 ≤ uint.nat (j + W64 1) ∧ uint.nat (j + W64 1) ≤ n + 1 := by
-  constructor <;> word
-
-theorem send_init2 (n : Nat) (hn : 1 ≤ n) : 1 ≤ uint.nat (W64 1) ∧ uint.nat (W64 1) ≤ n + 1 := by
-  constructor <;> word
-
-set_option goose.wp.extras true in
-/-- `send(conf)` of the recorded configuration: it returns once every client machine and servers
-`1..n` acknowledged it. -/
-theorem send.wp_proof (D : KitNetDeps (GF := GF)) (γ : Names) (cf : RCfg) (hc : cf.Ok) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗ shared γ ∗ cfgIs γ.rab cf }}
-      (App (Val (@! rabia.examples.rabianet.send)) (Val #(confV cf)))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hsh, #Hcfg⟩
+/-- `Configure(d, conf)` (`Configure.spec`). -/
+theorem Configure.wp_proof (D : ConfNetDeps (GF := GF)) : Configure.spec (GF := GF) := by
+  intro γ v cf
+  wp_start as ⟨#Hd, #Hsh, #Hcfg⟩
+  ihave %hc := cfgIs_ok' γ.rab cf $$ Hcfg
   ihave #Hlog : (isPkgInit (PROP := IProp GF) pkg_id.log) $$ []
   · iPkgInit
+  iunfold rabia_dist.deployRepr at Hd
+  icases Hd with ⟨#Hs, #Hc⟩
+  ihave %Hls := ownSlice_len _ _ _ $$ Hs
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hls Hlc
   wp_auto
   wp_apply String.wp_proof conf_ptr cf hc $$ [$conf] as %str conf
   wp_apply wp_slice_literal (V := GoInterface) (t := go.any) _
   isplitr
   · ipureintro; rfl
   iintro %ls ⟨Hls, -⟩
-  wp_apply D.println _ _ _ (_root_.Perennial.fmt.ArgsWf.cons_string _ _ _root_.Perennial.fmt.ArgsWf.nil) $$ [$Hlog $Hls] as -
-  have hn5 : cf.n ≤ 5 := by have := hc; unfold RCfg.Ok at this; omega
-  have hn1 : 1 ≤ cf.n := by have := hc; unfold RCfg.Ok at this; omega
-  ihave HI : (∃ j : w64, "c" ∷ c_ptr ↦ j ∗ "conf" ∷ conf_ptr ↦ confV cf ∗
-      "%Hj" ∷ ⌜uint.nat j ≤ nC⌝ : IProp GF) $$ [c conf]
-  · iexists W64 0; iframe; ipureintro; simp [nC]
+  wp_apply D.println _ _ _ (_root_.Perennial.fmt.ArgsWf.cons_string _ _ _root_.Perennial.fmt.ArgsWf.nil)
+    $$ [$Hlog $Hls] as -
+  -- the client machines
+  ihave HI : (∃ (k : Nat) (mv : rabia.examples.rabianet.ClientAddrs),
+      "i" ∷ i_ptr ↦ W64 k ∗ "c" ∷ c_ptr ↦ mv ∗ "conf" ∷ conf_ptr ↦ confV cf ∗
+      "%Hk" ∷ ⌜k ≤ RbCfg.cfgD.clients.length⌝ : IProp GF)
+    $$ [i c conf]
+  · iexists 0, _
+    iframe
+    ipureintro
+    omega
   wp_for HI
   wp_if_destruct
-  · have hj : uint.nat j < nC := by unfold nC; word
-    ihave #Hproto := shared_cliCfgProto γ (uint.nat j) hj $$ Hsh
-    ihave HJ : ("conf" ∷ conf_ptr ↦ confV cf : IProp GF) $$ [conf]
-    · iframe
+  · have hk : k < RbCfg.cfgD.clients.length := by word
+    have hc' : sint.Z (W64 (k : Int)) < sint.Z v.Clients'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hc', _root_.and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, RbCfg.cfgD.clients[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Clients' (sint.Z (W64 (k : Int)))
+      (RbCfg.cfgD.clients.map rabia_dist.ClientAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    ihave #Hproto : addrProto (Gg := hG.goose_globalGS) mm.conf (cfgP γ) cfgQ $$ []
+    · rw [cliCfgAddr_of hmm]; iapply shared_cliCfgProto γ k hk $$ Hsh
+    ihave HJ : ("c" ∷ c_ptr ↦ mm.val ∗ "conf" ∷ conf_ptr ↦ confV cf : IProp GF) $$ [c conf]
+    · isplitl [c]
+      · iexact c
+      · iexact conf
     wp_for HJ
-    wp_apply ClientConfAddrs.wp_proof as %sl ⟨%L, Hsl, %HL⟩
-    subst HL
-    ihave %Hsl0 := ownSlice_len _ _ _ $$ Hsl
-    have hjz : sint.Z j = (uint.nat j : Nat) := by word
-    have hsl : sint.Z sl.len = (nC : Int) := by
-      obtain ⟨h1, h2⟩ := Hsl0
-      rw [List.length_map, List.length_range] at h1
-      rw [h1]; exact (Int.toNat_of_nonneg h2).symm
-    rw [ite_eq_left (by rw [hjz, hsl]; omega)]
-    wp_apply wp_load_slice_index sl _ _ _ (cliCfgAddr (uint.nat j)) (by omega) $$ [$Hsl] as -
-    · ipureintro; rw [hjz]; simp only [Int.toNat_natCast]; exact range_map_get _ _ _ hj
     wp_apply encode.wp_proof conf_ptr cf hc $$ [$conf] as %b ⟨conf, Hb⟩
-    wp_apply sendConf.wp_proof D γ _ cf b $$ [$Hb] as %ok -
+    wp_apply sendConf.wp_proof D γ mm.conf cf b $$ [$Hb] as %ok -
     · iframe #
     rcases ok with _ | _
     · simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
@@ -662,84 +675,84 @@ theorem send.wp_proof (D : KitNetDeps (GF := GF)) (γ : Names) (cf : RCfg) (hc :
       wp_apply time.wp_Sleep
       wp_for_post
       iframe
+      isplitl [c]
+      · iexact c
+      · iexact conf
     · simp only [Bool.not_true, intoVal_eq_iff, Bool.false_eq_true, decide_false, ↓reduceIte]
       try simp only [_root_.decide_true, ↓reduceIte]
       wp_for_post
       iframe
-      iexists j + W64 1
+      have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+        rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+      iexists (k + 1), _
+      rw [hwk]
       iframe
-      ipureintro; exact send_step1 j hj
-  ihave HI : (∃ j : w64, "id" ∷ id_ptr ↦ j ∗ "conf" ∷ conf_ptr ↦ confV cf ∗
-      "%Hj" ∷ ⌜1 ≤ uint.nat j ∧ uint.nat j ≤ cf.n + 1⌝ : IProp GF) $$ [id conf]
-  · iexists W64 1; iframe; ipureintro; exact send_init2 cf.n hn1
-  wp_for HI
-  try cleanup_bool_decide
-  wp_if_destruct
-  · have hjn : uint.nat j ≤ cf.n := by
-      have h2 : uint.Z (W64 (cf.n : Int)) = cf.n := by word
-      simp [confV] at Hif; word
-    have hk : uint.nat j - 1 < maxS := by unfold maxS; omega
-    ihave #Hproto := shared_cfgProto γ (uint.nat j - 1) hk $$ Hsh
-    ihave HJ : ("conf" ∷ conf_ptr ↦ confV cf : IProp GF) $$ [conf]
-    · iframe
-    wp_for HJ
-    wp_apply ServerConfAddrs.wp_proof as %sl ⟨%L, Hsl, %HL⟩
-    subst HL
-    ihave %Hsl0 := ownSlice_len _ _ _ $$ Hsl
-    have hjz : sint.Z (j - W64 1) = ((uint.nat j - 1 : Nat) : Int) := by word
-    have hsl : sint.Z sl.len = (maxS : Int) := by
-      obtain ⟨h1, h2⟩ := Hsl0
-      rw [List.length_map, List.length_range] at h1
-      rw [h1]; exact (Int.toNat_of_nonneg h2).symm
-    rw [ite_eq_left (by rw [hjz, hsl]; omega)]
-    wp_apply wp_load_slice_index sl _ _ _ (cfgAddr (uint.nat j - 1)) (by omega) $$ [$Hsl] as -
-    · ipureintro; rw [hjz]; simp only [Int.toNat_natCast]; exact range_map_get _ _ _ hk
-    wp_apply encode.wp_proof conf_ptr cf hc $$ [$conf] as %b ⟨conf, Hb⟩
-    wp_apply sendConf.wp_proof D γ _ cf b $$ [$Hb] as %ok -
-    · iframe #
-    rcases ok with _ | _
-    · simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
-      wp_auto
-      wp_apply time.wp_Sleep
-      wp_for_post
+      ipureintro
+      exact hk
+  · have hkl : k = RbCfg.cfgD.clients.length := by word
+    subst hkl
+    -- the servers
+    ihave HI : (∃ (k : Nat) (mv : rabia.examples.rabianet.ServerAddrs),
+        "i" ∷ i_ptr ↦ W64 k ∗ "s" ∷ s_ptr ↦ mv ∗ "conf" ∷ conf_ptr ↦ confV cf ∗
+        "%Hk" ∷ ⌜k ≤ RbCfg.cfgD.servers.length⌝ : IProp GF)
+      $$ [i s conf]
+    · iexists 0, _
       iframe
-    · simp only [Bool.not_true, intoVal_eq_iff, Bool.false_eq_true, decide_false, ↓reduceIte]
-      try simp only [_root_.decide_true, ↓reduceIte]
-      wp_for_post
-      iframe
-      iexists j + W64 1
-      iframe
-      ipureintro; exact send_step2 j cf.n hn5 Hj.1 hjn
-  try wp_auto
-  iapply HΦ; itrivial
+      ipureintro
+      omega
+    wp_for HI
+    wp_if_destruct
+    · have hk : k < RbCfg.cfgD.servers.length := by word
+      have hc' : sint.Z (W64 (k : Int)) < sint.Z v.Servers'.len := by word
+      have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+      simp only [h0, hc', _root_.and_self, ↓reduceIte]
+      have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+      obtain ⟨mm, hmm⟩ : ∃ mm, RbCfg.cfgD.servers[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+      wp_apply (wp_load_slice_index v.Servers' (sint.Z (W64 (k : Int)))
+        (RbCfg.cfgD.servers.map rabia_dist.ServerAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+      · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+      ihave #Hproto : addrProto (Gg := hG.goose_globalGS) mm.conf (cfgP γ) cfgQ $$ []
+      · rw [cfgAddr_of hmm]; iapply shared_cfgProto γ k hk $$ Hsh
+      ihave HJ : ("s" ∷ s_ptr ↦ mm.val ∗ "conf" ∷ conf_ptr ↦ confV cf : IProp GF) $$ [s conf]
+      · isplitl [s]
+        · iexact s
+        · iexact conf
+      wp_for HJ
+      wp_apply encode.wp_proof conf_ptr cf hc $$ [$conf] as %b ⟨conf, Hb⟩
+      wp_apply sendConf.wp_proof D γ mm.conf cf b $$ [$Hb] as %ok -
+      · iframe #
+      rcases ok with _ | _
+      · simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
+        wp_auto
+        wp_apply time.wp_Sleep
+        wp_for_post
+        iframe
+        isplitl [s]
+        · iexact s
+        · iexact conf
+      · simp only [Bool.not_true, intoVal_eq_iff, Bool.false_eq_true, decide_false, ↓reduceIte]
+        try simp only [_root_.decide_true, ↓reduceIte]
+        wp_for_post
+        iframe
+        have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+          rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+        iexists (k + 1), _
+        rw [hwk]
+        iframe
+        ipureintro
+        exact hk
+    · try wp_auto
+      iapply HΦ
+      itrivial
 
 set_option goose.wp.extras true in
-/-- `New()` (`New.spec`). -/
-theorem New.wp_proof (D : KitNetDeps (GF := GF)) : New.spec (GF := GF) := by
-  intro γ
-  wp_start as ⟨#Hsh, HK⟩
-  try wp_auto
-  wp_apply choose.wp_proof as %cf %hc
-  ihave #Hrab : isRabia γ.rab $$ [Hsh]
-  · unfold shared; icases Hsh with ⟨#H, -⟩; iexact H
-  iapply fupd_wp
-  imod (setCfg γ.rab ⊤ (by simp) cf []) $$ [Hrab HK] with ⟨-, #Hcfg⟩
-  · iframe #; iframe; ipureintro; exact ⟨by simp, hc⟩
-  imodintro
-  wp_apply send.wp_proof D γ cf hc $$ []
-  · iframe #
-  iapply HΦ
-  iexists cf
-  iframe #
-
-set_option goose.wp.extras true in
-/-- `awaitConf(a, ch)` (`awaitConf.spec`). -/
-theorem awaitConf.wp_proof (D : KitNetDeps (GF := GF)) : awaitConf.spec (GF := GF) := by
+/-- `awaitConf(a, ns, ch)` (`awaitConf.spec`). -/
+theorem awaitConf.wp_proof (D : ConfNetDeps (GF := GF)) : awaitConf.spec (GF := GF) := by
   intro γ a ch γch
   wp_start as ⟨#Hproto, #Hbag⟩
   ihave %Haok := addrTok_ok a $$ [Hproto]
   · iapply addrProto_tok $$ Hproto
-  ihave ⟨%ed, #Hed⟩ := kit_ed_init $$ Hpkg
+  ihave ⟨%ed, #Hed⟩ := conf_ed_init $$ Hpkg
   ihave #Hio : (isPkgInit (PROP := IProp GF) pkg_id.io) $$ []
   · iPkgInit
   wp_auto
@@ -915,8 +928,8 @@ theorem awaitConf.wp_proof (D : KitNetDeps (GF := GF)) : awaitConf.spec (GF := G
       iright; iexists _; ipureintro; rfl
 
 set_option goose.wp.extras true in
-/-- `waitConf(a)` (`waitConf.spec`). -/
-theorem waitConf.wp_proof (D : KitNetDeps (GF := GF)) : waitConf.spec (GF := GF) := by
+/-- `waitConf(a, ns)` (`waitConf.spec`). -/
+theorem waitConf.wp_proof (D : ConfNetDeps (GF := GF)) : waitConf.spec (GF := GF) := by
   intro γ a
   wp_start as #Hproto
   wp_auto

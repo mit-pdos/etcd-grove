@@ -1,5 +1,5 @@
 /-
-`Codec()` and `gens()` (kit.go) meet their specs `Codec.spec` and `gens.spec` (`KitModel.lean`;
+`Codec()` and `gens(nc)` (`rabianet.go`) meet their specs `Codec.spec` and `gens.spec` (`ModelSpecs.lean`;
 notes/dsv-rabia.md; as paxos's `KitProof.lean` and remote's counter's `Codec.lean`):
 
 * **The codec**: `EncIn` writes the put flag, then `putU64`'s 8 little-endian bytes of the key's
@@ -8,17 +8,21 @@ notes/dsv-rabia.md; as paxos's `KitProof.lean` and remote's counter's `Codec.lea
   so its value is `""`); `EncOut`/`DecOut` a kind byte and the value; `IsRead`, `Unknown`,
   `IsUnknown`.
 * **The generator**: `Gen(c, j)` is an input of the store (`inB`: an 8-byte key
-  `"key0000"+digit`, a put's value `"v"+digit+digit`, never empty); `gens()`'s counters are a
-  slice of `NC` `uint64`s in an invariant, each `atomic.AddUint64` opening it for one step.
+  `"key0000"+digit`, a put's value `"v<c>-<j>"`, `c` and `j` in decimal (`digits`, `Digits.lean`):
+  never empty, at most 42 bytes); `gens(nc)`'s counters are a slice of `nc` `uint64`s in an
+  invariant, each `atomic.AddUint64` opening it for one step.
 -/
 module
 
 public import Rabia.Proof.rabia.examples.rabianet.ModelLemmas
+public import Rabia.Proof.rabia.examples.rabianet.Digits
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Perennial.Proof.sync.atomic.Results
 
 @[expose] public section
+
+variable [Perennial.rabia.RbCfg]
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
@@ -101,7 +105,7 @@ theorem leToU64_take_succ (bs : List w8) (i : w64) (v : w8) (hi : uint.nat i < 8
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
 
 open encoding.binary in
-/-- kit.go's bytes of a `uint64` are Perennial's `u64Le`. -/
+/-- rabianet.go's bytes of a `uint64` are Perennial's `u64Le`. -/
 theorem u64le_eq (x : w64) : u64le x = u64Le x := by
   rw [u64Le_8]
   simp only [u64le, List.range, List.range.loop, List.map_cons, List.map_nil]
@@ -564,20 +568,6 @@ theorem wp_mix (c r : w64) :
   iapply HΦ
   itrivial
 
-theorem wp_digit (n : w64) :
-    {{ isPkgInit (PROP := IProp GF) kpkg }}
-      (App (Val (@! rabia.examples.rabianet.digit)) (Val #n))
-    {{ (s : GoString), RET #s; ⌜s.length = 1⌝ }} := by
-  wp_start
-  wp_auto
-  wp_apply wp_slice_literal (V := w8) (t := go.byte) _
-  isplitr
-  · ipureintro; rfl
-  iintro %sl ⟨Hsl, _⟩
-  wp_apply wp_bytes_to_string $$ Hsl as Hsl
-  iapply HΦ
-  ipureintro; rfl
-
 theorem wp_Gen (c j : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (Val (@! rabia.examples.rabianet.Gen)) (Val #c)) (Val #j))
@@ -585,41 +575,42 @@ theorem wp_Gen (c j : w64) :
   wp_start
   wp_auto
   wp_apply wp_mix as %m -
-  wp_apply wp_digit as %d %hd
+  wp_apply wp_digit $$ [] as %d %hd
   have hk : ([107#8, 101#8, 121#8, 48#8, 48#8, 48#8, 48#8] ++ d : GoString).length = 8 := by
     simp [hd]
   wp_if_destruct
-  · wp_apply wp_digit as %d1 %hd1
-    wp_apply wp_digit as %d2 %hd2
+  · wp_apply wp_digits $$ [] as %d1 %hd1
+    wp_apply wp_digits $$ [] as %d2 %hd2
     iapply HΦ
     ipureintro
-    refine ⟨⟨.put _ _, ⟨⟨hk, by simp⟩, by simp [valLen, hd1, hd2]⟩⟩, rfl⟩
+    refine ⟨⟨.put _ _, ⟨⟨hk, by simp⟩, ?_⟩⟩, rfl⟩
+    simp only [valLen, List.length_append, List.length_cons, List.length_nil]
+    omega
   · iapply HΦ
     ipureintro
     exact ⟨⟨.get _, ⟨hk, by simp [valLen]⟩⟩, rfl⟩
 
-attribute [local instance] GooseGlobalGS.gooseInvGS
-
-/-- The namespace of `gens()`'s counters' invariant. -/
+/-- The namespace of `gens(nc)`'s counters' invariant. -/
 def gensN : Namespace := nroot.@"rabianet_gens"
 
 theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
+  intro nc hnc
   wp_start
-  simp only [NC]
   wp_auto
-  wp_apply +noauto wp_slice_make2 (V := w64) (W64 6) $$ [] as %sl ⟨Hsl, -⟩
-  · ipureintro; decide
+  wp_apply +noauto wp_slice_make2 (V := w64) nc $$ [] as %sl ⟨Hsl, -⟩
+  · ipureintro; exact hnc
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
-  have hsl6 : sint.Z sl.len = 6 := by
+  have hsln : sint.Z sl.len = sint.Z nc := by
     have := Hsll.1; simp only [List.length_replicate] at this; word
   iapply fupd_wp
-  imod (inv_alloc gensN ⊤ (iprop(∃ vs : List w64, sl ↦* vs ∗ ⌜vs.length = 6⌝) : IProp GF))
+  imod (inv_alloc gensN ⊤ (iprop(∃ vs : List w64, sl ↦* vs ∗ ⌜vs.length = sint.nat nc⌝) : IProp GF))
     $$ [Hsl] with #Hinv
   · inext; iexists _; iframe Hsl; ipureintro; simp
   imodintro
   iapply wp_fupd
   wp_auto
   ipersist next
+  ipersist nc
   imodintro
   iapply HΦ
   unfold lintest.genSpec
@@ -640,7 +631,7 @@ theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
     obtain ⟨i, rfl⟩ := hx
     exact ⟨i, rfl⟩
   · have hb : 0 ≤ sint.Z id ∧ sint.Z id < sint.Z sl.len := by
-      refine ⟨Hid, ?_⟩; rw [hsl6]; word
+      refine ⟨Hid, ?_⟩; rw [hsln]; word
     rw [ite_eq_left hb]
     wp_auto
     wp_apply_core (sync.atomic.wp_AddUint64 (sliceIndexRef w64 (sint.Z id) sl) (W64 1))

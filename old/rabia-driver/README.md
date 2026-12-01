@@ -26,7 +26,9 @@ imports it until phase 2's deployment class (§5, item 1).
 
 Moved back (phase 2, D1, 2026-12-01): `Kit.lean` and `KitSpecs.lean`, renamed by content
 (`Rabia/Proof/rabia/examples/rabianet/ClientSpec.lean`, `Specs.lean`; the entry points' specs to
-`Rabia/Spec/rabia/examples/rabianet/{Orch,Client,Server}.lean`), over the deployment (`RbCfg`).
+`Rabia/Spec/rabia/examples/rabianet/{Orch,Client,Server}.lean`), over the deployment (`RbCfg`);
+`CodecProof.lean`, `ConfProof.lean`, `OrchProof.lean` redone over it (`gens(nc)`, `choose(ns)`,
+`decode(b, ns)`, `Configure(d, conf)`, `Orch(d)`). Left here: `Linked`.
 
 Moved back (phase 2, D2, 2026-12-01): `ServerProof.lean` (redone over the deployment, the old one
 deleted) and `ClientProof.lean`'s `newClient`/`Client` part (redone as `mkClient`, `runClient`,
