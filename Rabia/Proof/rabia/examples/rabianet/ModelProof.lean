@@ -1,5 +1,5 @@
 /-
-`Model()` (kit.go) meets the store's porcupine model spec `kvS` (notes/dsv-rabia.md; as paxos's
+`Model()` (rabianet.go) meets the store's porcupine model spec `kvS` (notes/dsv-rabia.md; as paxos's
 `ModelProof.lean`): the state's helpers `push`, `has`, `cat`, `erase`, `equalStrs`, `find`, `set`,
 `equal` and `step` over read-only slices, and the pure `stepG_pSeq` (`ModelSet.lean`); the
 decoder's laws and `PendDec` (porcupine's model is the pending-writes model of `kvR γ`).
@@ -299,7 +299,7 @@ theorem ents_snoc (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV) :
   iapply BigSepL.bigSepL_singleton.2
   iframe Ho Hp
 
-/-- Every entry of `e`'s key replaced by `e` (kit.go's `set`'s loop). -/
+/-- Every entry of `e`'s key replaced by `e` (rabianet.go's `set`'s loop). -/
 theorem ents_map (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV) :
     entsRep (GF := GF) evs es ∗ entRep eve e ⊢
       entsRep (evs.map fun x => if x.K' = eve.K' then eve else x)
@@ -358,7 +358,7 @@ theorem ents_map (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV) :
           simp only [h, h', ↓reduceIte]; iframe Ho Hp
       · iexact Hl'
 
-/-- kit.go's `set`'s result: `setE`'s entries. -/
+/-- rabianet.go's `set`'s result: `setE`'s entries. -/
 theorem ents_set (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV) :
     entsRep (GF := GF) evs es ∗ entRep eve e ⊢
       entsRep (if evs.any (fun x => decide (x.K' = eve.K')) then

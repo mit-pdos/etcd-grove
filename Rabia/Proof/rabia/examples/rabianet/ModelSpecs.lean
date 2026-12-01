@@ -1,16 +1,15 @@
 /-
-# The rabia kit's store, porcupine model, codec and generator (notes/dsv-rabia.md; as paxos's
-`Kit.lean`)
+# rabia's store, porcupine model, codec and generator (notes/dsv-rabia.md; was `KitModel.lean`)
 
 * **The store** `kvB` (`ModelSet.lean`): linkv's pending-writes store of the key-value map `kv`
   (`Core/Model.lean`), on the workload's inputs `KIn` and bounded outputs `KOut`.
 * **The far side's store** `kvR γ` (`remote.RBase`): the map's state is the Rabia invariant's
   client half (`kvState γ.rab`), the mask of the update is `rabiaE`, the Go values and bytes are
-  kit.go's `In`, `Out` and `Codec()`'s. Its linearization point is the client's update `opAU`
+  `rabianet.go`'s `In`, `Out` and `Codec()`'s. Its linearization point is the client's update `opAU`
   (`lin_opAU`, `slotUpd_opAU`).
 * **porcupine's model** `kvS0`/`kvS`: `pSeq kvB` through the decoder `kvDec`; a model value
-  (kit.go's `State`) stands for `kvSet es` (`ModelSet.lean`).
-* **The specs** of `Model()`, `Codec()` and `gens()`.
+  (`rabianet.go`'s `State`) stands for `kvSet es` (`ModelSet.lean`).
+* **The specs** of `Model()`, `Codec()` and `gens(nc)`.
 -/
 module
 
@@ -72,12 +71,12 @@ instance KOut.countable : Pos.Countable KOut :=
 section vals
 variable [GooseExts] [GoGlobalContext]
 
-/-- kit.go's `In` of an input. -/
+/-- rabianet.go's `In` of an input. -/
 def inVal (i : KvInput GoString GoString) : In := match i with
   | .put k v => In.mk true k v
   | .get k => In.mk false k []
 
-/-- kit.go's `Out` of an output. -/
+/-- rabianet.go's `Out` of an output. -/
 def outVal (o : KvOutput GoString) : Out := match o with
   | .done => Out.mk false true false []
   | .got none => Out.mk false false false []
@@ -97,7 +96,7 @@ def ansV : linkv.Ans KOut → GoInterface
   | .ok o => outV o.1
   | .err => unkV
 
-/-- `x`'s little-endian bytes (kit.go's `putU64`). -/
+/-- `x`'s little-endian bytes (rabianet.go's `putU64`). -/
 def u64le (x : w64) : List w8 :=
   (List.range 8).map fun j : Nat => W8 (uint.Z (x >>> W64 (8 * (j : Int))))
 
@@ -306,10 +305,11 @@ abbrev Codec.spec : Prop :=
   {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
       codecOk (kvR (Gg := hG.goose_globalGS) γ) cd }}
 
-/-- `gens()`: a generator of inputs of the store. -/
+/-- `gens(nc)`: a generator of inputs of the store (any `nc` that `make` takes). -/
 abbrev gens.spec : Prop :=
+  ∀ nc : w64, 0 ≤ sint.Z nc →
   {{ isPkgInit (PROP := IProp GF) kpkg }}
-    (App (Val (@! rabia.examples.rabianet.gens)) (Val #()))
+    (App (Val (@! rabia.examples.rabianet.gens)) (Val #nc))
   {{ (g : GoFunc), RET #g;
       EtcdGrove.lintest.genSpec (GF := GF) g (fun x => iprop(∃ i : KIn, ⌜x = inV i.1⌝)) }}
 
