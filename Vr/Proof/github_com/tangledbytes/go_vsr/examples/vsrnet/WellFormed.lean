@@ -279,8 +279,7 @@ private theorem uint_len (w : w64) (n : Nat) (h : n = sint.nat w) (h0 : 0 ≤ si
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
     (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG))
     (wp_FromHostPort : ipv4port.IPv4Port.FromHostPort.spec_gen (GF := GF) (hG := hG))
-    (wp_Less : ipv4port.IPv4Port.Less.spec (GF := GF) (hG := hG))
-    (wp_String : ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG)) :
+    (wp_Less : ipv4port.IPv4Port.Less.spec (GF := GF) (hG := hG)) :
     WellFormed.spec (GF := GF) (hG := hG) := by
   intro v D
   wp_start as #Hd

@@ -82,7 +82,6 @@ variable [package_sem' : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumpti
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
   WellFormed.wp_proof Deployment.Addrs.wp_proof (AddrOk.wp_proof decimal.wp_proof)
     pkg.ipv4port.IPv4Port.FromHostPort.wp_gen pkg.ipv4port.IPv4Port.Less.wp
-    pkg.ipv4port.IPv4Port.String_ptr.wp
 
 end wellformed
 

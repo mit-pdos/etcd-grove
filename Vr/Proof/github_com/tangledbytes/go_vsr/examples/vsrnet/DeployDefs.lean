@@ -11,8 +11,8 @@ The statement's deployment `vr_dist.Deployment` (`Vr/Spec/.../vsrnet/TopLevelRob
   addresses `cfgAddrs` (the clients', then the servers'), the serve addresses `serveAddrs`, and the
   sizes `ns`, `nc`;
 * **`WF`**, the deployment Go's `vsrnet.WellFormed` accepts: 1 to 255 servers, 1 to `2 ^ 13`
-  clients, every address valid and distinct, every go-vsr address parsed back by go-vsr
-  (`ipv4port.parsesBack`), the members increasing in go-vsr's order (`ipv4port.lessAddr`).
+  clients, every address valid and distinct, the members increasing in go-vsr's order
+  (`ipv4port.lessAddr`). (go-vsr's parser takes every valid address: `ipv4port.parsesBack_of_addrOk`.)
 -/
 module
 
