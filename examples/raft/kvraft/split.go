@@ -10,23 +10,24 @@ import (
 // at restart (openStorage), and written whole with durable.Write; each write is an image of the
 // storage, so the states a crash can leave are the prefixes of a Ready's sequence of writes.
 //
-// A Ready that keeps the term and the vote (splitAllowed) is written as, in order (saveReady,
-// splitImages), every image but the last with the hard state before the Ready:
+// Every Ready is written as, in order (saveReady, splitImages), every image but the last with the hard
+// state before the Ready:
 //  1. the snapshot alone: the image with the Ready's snapshot installed and no entries above it, if
 //     the Ready has a snapshot and snapSplit holds;
 //  2. entry chunks: for a random number (possibly zero) of random cut points 1 <= c1 < c2 < ... <
 //     len(Entries), the image with the log cut after the entry at Entries[0].Index - 1 + c (on the
 //     image of write 1 if the Ready has a snapshot), if entsSplit holds, and snapSplit too if the
 //     Ready has a snapshot;
-//  3. all the entries: the image with the Ready's snapshot and entries, if it has either and its
-//     hard state changed;
+//  3. all the entries: the image with the Ready's snapshot and entries, if it has either, its hard
+//     state changed, and snapSplit (with a snapshot) or entsSplit (without) holds;
 //  4. the full image, with the Ready's hard state (encode).
 //
 // A condition that does not hold skips its writes (the Ready's snapshot and entries then go in
-// write 3 or 4 whole). A Ready that changes the term or the vote is written as the atomic image
-// (write 4 alone). The restart accepts every one of these images: a stored commit below the log's
-// start (writes 1 and 2 after a snapshot) is raised by raft to the log's start (fix 2 of the fork's
-// newRaft), and a stored term below the log's last term is raised to it.
+// write 3 or 4 whole). A Ready that changes the term or the vote is split too (#66 tier 2): after
+// writes 1 to 3 the file holds a snapshot or entries of the new term with the hard state of the old
+// one. The restart accepts every one of these images: a stored commit below the log's start (writes
+// 1 and 2 after a snapshot) is raised by raft to the log's start (fix 2 of the fork's newRaft), and a
+// stored term below the log's last term is raised to it, with no vote (step 1).
 
 // encodeWith is the encoding of the image m (encode's) with the hard state hs in place of m's. The
 // caller holds the replica's dmu if m is the storage's image.
@@ -44,15 +45,6 @@ func encodeWith(m *image, hs *pb.HardState) []byte {
 	return buf
 }
 
-// splitAllowed is the condition for persisting a Ready as several writes: the hard state after it
-// (hs) has the term and the vote of the one before it (prev). A Ready that changes the term or the
-// vote and is torn from its entries (the entries durable, the term lost) can make raft panic after a
-// restart, so such a Ready is always written whole. The term and the vote before a Ready are the
-// durable ones: a Ready that changes them is MustSync, so it is written before the next Ready.
-func splitAllowed(hs *pb.HardState, prev *pb.HardState) bool {
-	return hs.GetTerm() == prev.GetTerm() && hs.GetVote() == prev.GetVote()
-}
-
 // holds says whether the image m's log holds an entry at index i (above its start) at term term.
 func holds(m *image, i uint64, term uint64) bool {
 	return i > m.prev && i-m.prev <= uint64(len(m.ents)) && m.ents[i-m.prev-1].GetTerm() == term
@@ -64,9 +56,10 @@ func holds(m *image, i uint64, term uint64) bool {
 // it, or has another term there). Raft hands a snapshot in a Ready only in that case (a follower
 // restores a snapshot whose index is above its commit and whose entry its log does not match), so
 // that installing it, which drops m's log, drops no entry the snapshot covers.
-// At this milestone (#66 landing point A) the driver writes a Ready's snapshot alone only when this
-// holds and with its entries otherwise; tier 2's T1 removes this check (the proof gets the divergence
-// witness from raft's restore path), and the end state has no such check in the driver.
+// At this milestone (#66 T3a) the driver writes a Ready's snapshot apart from its hard state only when
+// this holds, and with it otherwise; T3b removes this check (raft's proof then covers a snapshot the
+// image already holds, from the volatile divergence witness of raft's restore path), and the end
+// state has no such check in the driver.
 func snapSplit(m *image, snap *pb.Snapshot) bool {
 	md := snap.GetMetadata()
 	return m.prev < md.GetIndex() && !holds(m, md.GetIndex(), md.GetTerm())
@@ -77,9 +70,10 @@ func snapSplit(m *image, snap *pb.Snapshot) bool {
 // is above m's log start, and m does not hold an entry at that index with that entry's term. Raft
 // appends a Ready's entries at the log's end or at a conflict; a cut image truncates m's log at the
 // first entry's index, as MemoryStorage.Append does, which drops only conflicting stored entries in
-// that case. At this milestone (#66 landing point A) the driver splits a Ready's entries only when
-// this holds and writes them whole otherwise; tier 2's T1 removes this check (the proof gets the
-// divergence witness from raft's append path), and the end state has no such check in the driver.
+// that case. At this milestone (#66 T3a) the driver writes a Ready's entries apart from its hard
+// state only when this holds, and with it otherwise; T3b removes this check (raft's proof then covers
+// entries the image already holds, from the volatile divergence witness of raft's append path), and
+// the end state has no such check in the driver.
 func entsSplit(m *image, ents []*pb.Entry) bool {
 	if len(ents) == 0 {
 		return false
@@ -116,7 +110,7 @@ func splitImages(before *image, after *image, snap *pb.Snapshot, ents []*pb.Entr
 			st.add(StEntryChunksWritten)
 		}
 	}
-	if changed && (hasSnap || len(ents) != 0) {
+	if changed && (ss || (!hasSnap && entsSplit(before, ents))) {
 		imgs = append(imgs, encodeWith(after, before.hs))
 		st.add(StEntriesWrittenApart)
 	}
@@ -125,12 +119,12 @@ func splitImages(before *image, after *image, snap *pb.Snapshot, ents []*pb.Entr
 
 // saveReady applies a Ready to the storage and its image -- its snapshot sn if snap, its hard state
 // hs if changed, its entries ents -- and returns the images of the replica's file to write for it,
-// in order: none if write is false; otherwise, if split, splitImages's (on the image before the
-// Ready and the one after), then the image after the Ready (encode). The caller holds the replica's
+// in order: none if write is false; otherwise splitImages's (on the image before the Ready and the
+// one after), then the image after the Ready (encode). The caller holds the replica's
 // dmu, and writes the images in the same hold, so that no other write (the snapshotter's) comes
 // between them.
 func (s *Storage) saveReady(snap bool, sn *pb.Snapshot, changed bool, hs *pb.HardState, ents []*pb.Entry,
-	write bool, split bool, st *Stats) [][]byte {
+	write bool, st *Stats) [][]byte {
 	before := *s.img
 	if snap {
 		s.ApplySnapshot(sn)
@@ -143,12 +137,10 @@ func (s *Storage) saveReady(snap bool, sn *pb.Snapshot, changed bool, hs *pb.Har
 	if !write {
 		return imgs
 	}
-	if split {
-		var rs *pb.Snapshot
-		if snap {
-			rs = sn
-		}
-		imgs = splitImages(&before, s.img, rs, ents, changed, st)
+	var rs *pb.Snapshot
+	if snap {
+		rs = sn
 	}
+	imgs = splitImages(&before, s.img, rs, ents, changed, st)
 	return append(imgs, s.encode())
 }

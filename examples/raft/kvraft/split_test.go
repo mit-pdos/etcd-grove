@@ -94,7 +94,7 @@ func TestSaveReadyImages(t *testing.T) {
 		s := mk()
 		before := *s.img
 		st := &Stats{}
-		imgs := s.saveReady(true, snapAt(10, 3), true, hsOf(2, 1, 10), ents(11, 15, 3), true, true, st)
+		imgs := s.saveReady(true, snapAt(10, 3), true, hsOf(2, 1, 10), ents(11, 15, 3), true, st)
 		checkImages(t, boot, &before, s, imgs)
 		v := st.Snapshot()
 		if v[StSnapshotsWrittenApart] != 1 || v[StEntriesWrittenApart] != 1 ||
@@ -110,7 +110,7 @@ func TestSaveReadyImages(t *testing.T) {
 		s = mk()
 		before = *s.img
 		st = &Stats{}
-		imgs = s.saveReady(false, nil, false, nil, ents(5, 9, 3), true, true, st)
+		imgs = s.saveReady(false, nil, false, nil, ents(5, 9, 3), true, st)
 		checkImages(t, boot, &before, s, imgs)
 		v = st.Snapshot()
 		if v[StEntriesWrittenApart] != 0 || uint64(len(imgs)) != 1+v[StEntryChunksWritten] {
@@ -122,13 +122,14 @@ func TestSaveReadyImages(t *testing.T) {
 				t.Fatalf("chunk %d: log ends at %d", j+1, last)
 			}
 		}
-		// a snapshot the stored log holds (4@1): written whole, no chunk
+		// a snapshot the stored log holds (4@1): written whole, with the hard state (#66 T3a: write 3
+		// too is taken only where raft's proof covers the partial image)
 		s = mk()
 		before = *s.img
 		st = &Stats{}
-		imgs = s.saveReady(true, snapAt(4, 1), true, hsOf(2, 1, 4), ents(5, 7, 3), true, true, st)
+		imgs = s.saveReady(true, snapAt(4, 1), true, hsOf(2, 1, 4), ents(5, 7, 3), true, st)
 		checkImages(t, boot, &before, s, imgs)
-		if v = st.Snapshot(); len(imgs) != 2 || v[StSnapshotsWrittenApart] != 0 || v[StEntryChunksWritten] != 0 {
+		if v = st.Snapshot(); len(imgs) != 1 || v[StSnapshotsWrittenApart] != 0 || v[StEntryChunksWritten] != 0 {
 			t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
 		}
 	}
@@ -234,7 +235,7 @@ func lagging(t *testing.T, which int, k int) uint64 {
 				if id == 3 {
 					crash = hook
 				}
-				msgs, _ := m.ready(false, crash)
+				msgs, _ := m.ready(crash)
 				net = append(net, msgs...)
 			}
 		}
