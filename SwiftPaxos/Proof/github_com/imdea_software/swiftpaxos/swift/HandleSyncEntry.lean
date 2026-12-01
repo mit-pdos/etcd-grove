@@ -212,7 +212,7 @@ theorem swift.Replica.handleMsg.wp_proofSync (RC : Loc → w32 → IProp netDist
     · unfold sp.Cmd.isPut sp.opPUT at h; simp at h; rw [h]; decide
     · unfold sp.Cmd.isGet sp.opGET at h; simp at h; rw [h]; decide
   obtain ⟨hxs, hperm⟩ := Hseq.2 (toCmdId x) cc D hmem
-  have hlenS : (sp.syncSeq M).length ≤ 32 * 2 ^ 32 := by
+  have hlenS : (sp.syncSeq M).length ≤ 130 * 2 ^ 32 := by
     have := swift.small_ids_len ((sp.syncSeq M).map Prod.fst)
       (by rw [Hseq.1]; exact sp.syncOrder_nodup M)
       (by intro y hy; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy; exact Hsm p hp)

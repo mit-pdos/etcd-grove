@@ -14,7 +14,7 @@ The statement's deployment `swiftpaxos_dist.Deployment`
   (`addrs`, then `rpcAddrs`: Go's `all`), the wildcard listeners' owners `wildAddrs` (the master's
   and each replica's SwiftPaxos address: they listen at its port on every local address), and the
   sizes `nr`, `nc`;
-* **`WF`**, the deployment Go's `swiftnet.WellFormed` accepts: 1 to 30 replicas, 1 to 32 clients,
+* **`WF`**, the deployment Go's `swiftnet.WellFormed` accepts: 1 to 30 replicas, 1 to 130 clients,
   every address of `allAddrs` valid and distinct, and no address of `allAddrs` but a wildcard
   owner itself at that owner's port (Go's `portAlone`).
 -/
@@ -86,7 +86,7 @@ abbrev Deployment.nc (d : Deployment) : Nat := d.clients.length
 abbrev maxReplicas : Nat := 30
 
 /-- The most clients (Go's `MaxClients`). -/
-abbrev maxClients : Nat := 32
+abbrev maxClients : Nat := 130
 
 /-- **A well-formed deployment** (Go's `swiftnet.WellFormed`). -/
 structure Deployment.WF (d : Deployment) : Prop where

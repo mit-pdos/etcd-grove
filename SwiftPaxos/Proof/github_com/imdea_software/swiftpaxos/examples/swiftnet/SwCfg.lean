@@ -192,7 +192,7 @@ theorem length_clientStartAddrs : clientStartAddrs.length = nClients := by
 
 theorem nReplicas_bounds : 1 ≤ nReplicas ∧ nReplicas ≤ 30 := ⟨SwCfg.cfgWF.nr_pos, SwCfg.cfgWF.nr_le⟩
 
-theorem nClients_bounds : 1 ≤ nClients ∧ nClients ≤ 32 := ⟨SwCfg.cfgWF.nc_pos, SwCfg.cfgWF.nc_le⟩
+theorem nClients_bounds : 1 ≤ nClients ∧ nClients ≤ 130 := ⟨SwCfg.cfgWF.nc_pos, SwCfg.cfgWF.nc_le⟩
 
 /-- Every address of the deployment once (`WF.nodup`), by kind: the start's exact addresses
 `swAddrs`, the replicas' and the master's (the wildcard owners). -/
@@ -267,7 +267,7 @@ theorem replica_port_ne {w1 w2 : GoString} (h1 : w1 ∈ replicaAddrs) (h2 : w2 �
   SwCfg.cfgWF.alone _ (List.mem_cons_of_mem _ h1) w2 (replicaAddrs_mem w2 h2) (Ne.symm hne)
 
 /-- **The deployment's client count** is the protocol invariant's (`SwCounts`, `Spec/.../swift/Counts.lean`):
-`nc := len(d.Clients)`, `1 ≤ nc ≤ 32` from `WellFormed`. Every proof over `[SwCfg]` gets its `SwCounts`
+`nc := len(d.Clients)`, `1 ≤ nc ≤ 130` from `WellFormed`. Every proof over `[SwCfg]` gets its `SwCounts`
 from here. -/
 instance toSwCounts : SwCounts := ⟨nClients, SwCfg.cfgWF.nc_pos, SwCfg.cfgWF.nc_le⟩
 

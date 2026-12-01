@@ -98,7 +98,7 @@ theorem examples.swiftnet.Orch.wp_proof
   have hlc0 : 0 ≤ sint.Z v.Clients'.len := Hlens.2.2.2
   have hnr' : SwCfg.cfgD.replicas.length ≤ 30 := hnr.2
   have hnr1 : 1 ≤ SwCfg.cfgD.replicas.length := hnr.1
-  have hnc' : SwCfg.cfgD.clients.length ≤ 32 := hnc.2
+  have hnc' : SwCfg.cfgD.clients.length ≤ 130 := hnc.2
   have hrn : uint.nat v.Replicas'.len = nReplicas := by
     show uint.nat v.Replicas'.len = SwCfg.cfgD.replicas.length
     rw [hlr]; word
@@ -145,7 +145,7 @@ theorem examples.swiftnet.Orch.wp_proof
   have hx0 : 0 ≤ sint.Z (W64 1 + x) := by have := Hx; word
   have hprod : sint.Z addrs.len * sint.Z (W64 1 + x) < 2 ^ 60 := by
     rw [hlen']
-    have h8 : (nClients : Int) ≤ 32 := by have := hnc.2; omega
+    have h8 : (nClients : Int) ≤ 130 := by have := hnc.2; omega
     have := Int.mul_le_mul h8 hx1 hx0 (by omega)
     omega
   wp_apply wp_Check (swRK γk) swS γp m addrs clientAddrs cd g (W64 1 + x) d pendN_sw lintestN_sw
