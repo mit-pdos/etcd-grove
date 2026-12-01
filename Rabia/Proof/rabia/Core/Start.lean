@@ -95,13 +95,13 @@ theorem range_idx {PROP : Type _} [BI PROP] (n : Nat) (Φ : Nat → PROP) :
 def estabKeys : List (Nat × Nat) :=
   (List.range nC).flatMap fun c => (List.range maxS).map fun k => (c, k)
 
-theorem nodup_pairs (m : Nat) : ∀ l : List Nat, l.Nodup →
+theorem start_nodup_pairs (m : Nat) : ∀ l : List Nat, l.Nodup →
     (l.flatMap fun c => (List.range m).map fun k => (c, k)).Nodup
   | [], _ => List.nodup_nil
   | c :: l, h => by
     rw [List.flatMap_cons, List.nodup_append]
     obtain ⟨hc, hl⟩ := List.nodup_cons.1 h
-    refine ⟨List.Pairwise.map _ (fun _ _ h e => h (Prod.mk.inj e).2) List.nodup_range, nodup_pairs m l hl, ?_⟩
+    refine ⟨List.Pairwise.map _ (fun _ _ h e => h (Prod.mk.inj e).2) List.nodup_range, start_nodup_pairs m l hl, ?_⟩
     intro a ha b hb hab
     simp only [List.mem_map, List.mem_range, List.mem_flatMap] at ha hb
     obtain ⟨k, -, rfl⟩ := ha
@@ -109,7 +109,7 @@ theorem nodup_pairs (m : Nat) : ∀ l : List Nat, l.Nodup →
     cases hab
     exact hc hc'
 
-theorem estabKeys_nodup : estabKeys.Nodup := nodup_pairs maxS _ List.nodup_range
+theorem estabKeys_nodup : estabKeys.Nodup := start_nodup_pairs maxS _ List.nodup_range
 
 /-- The client machines' shares, element by element. -/
 theorem cli_shares_list (γ : Names) : ∀ l : List Nat, (∀ c ∈ l, c < nC) →
