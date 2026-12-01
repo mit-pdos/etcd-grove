@@ -46,7 +46,7 @@ export leaves out (the other kits' linking modules, `InitLinked.lean`: their pro
 `CHALLENGE.txt` lists as `left-gen-init: PATH`, are neither written nor checked while absent; every
 other generated file is, as here.
 """
-import glob, json, os, re, sys, types
+import dataclasses, glob, json, os, re, sys, types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -6845,38 +6845,89 @@ def kvraft_inits():
     return outs
 
 
-# The part `Dsverify/` (the dsverify kits ported onto the net extension, notes/dsv-paxos.md): each
-# kit's packages over the part `Net/`'s `net` and remote, and the main tree's lintest and porcupine
-# (`NET_MAIN`). Generated as `Net/`'s, from `Net/`'s translation and instances with the part's added,
-# the imports of the part's modules prefixed `Dsverify.` and of `Net/`'s `Net.`; the programs'
-# `PkgTable`s. Each kit configures its own generation in its own file, `etc/dsv/<kit>.py` (format:
-# etc/dsv/README.md; `goose.dsv_kits()` loads them), so that a kit adds a file instead of editing
-# this one; each kit's packages are generated in a context of its own (`dsv_kit_raw`).
+# Parts generated over `Net/` (`Net/`'s translation and instances, with the part's own added; the
+# main tree's lintest and porcupine, `NET_MAIN`): a part's packages, the `Init.lean` of each, and its
+# programs' `PkgTable`s, the imports of the part's modules prefixed with its root and of `Net/`'s
+# `Net.`. A part is described by a `Part` entry (`part_raw` generates one entry's files, in a context
+# of its own; `part_inits` a root's, of one or more entries). Two kinds of roots:
+#
+# - the plain parts, `PLAIN_PARTS` (vr's form, notes/vr-plain-plan.md): one example per root, its
+#   entry written here; a new one adds an entry;
+# - `Dsverify/` (the dsverify kits ported onto the net extension, notes/dsv-paxos.md): one root for
+#   every kit, each kit configuring its own generation in its own file, `etc/dsv/<kit>.py` (format:
+#   etc/dsv/README.md; `goose.dsv_kits()` loads them), which `kit_part` turns into an entry.
 DSV_ROOT = 'Dsverify'
 DSV_KITS = _goose.DSV_KITS
 
 
-# the `HYP_INITS` packages whose `wp_initialize'` stays a premise of the statement (the class
+@dataclasses.dataclass
+class Part:
+    """One part's generation.
+
+    - `name`: names the entry (in messages, and as the key of its configurations);
+    - `root`: the part's module root (its directory);
+    - `pkgs`: the packages whose `Init.lean` is generated (those translated at the root);
+    - `programs`: a program package -> the path, under the root, of its `PkgTable.lean`;
+    - `main`: the main tree's packages it uses (their `Init` the part's), `main_gen` those of them
+      generated with the part's (default `main`);
+    - `hyp_inits`: the packages whose `wp_initialize'` is a hypothesis (`part_hyp_fix`), and
+      `hyp_imports` their imports as their `GetIsPkgInitWf` sees them: 'all', 'known' (those in the
+      inventory), 'none', or a dict, per package (default 'all');
+    - `own`: main-tree packages the part translates itself (a configuration of the main tree's is
+      not used for them, but the part's own, `special`);
+    - `init_class_hyps`: a package -> a class (`part_class_hyps`);
+    - `special`: `g -> {package: configuration}` (`g`: this file's globals), added to `SPECIAL`;
+    - `where`: where the entry is written (for messages)."""
+    name: str
+    root: str
+    pkgs: list
+    programs: dict = dataclasses.field(default_factory=dict)
+    main: list = dataclasses.field(default_factory=list)
+    main_gen: list = None
+    hyp_inits: list = dataclasses.field(default_factory=list)
+    hyp_imports: object = 'all'
+    own: tuple = ()
+    init_class_hyps: dict = dataclasses.field(default_factory=dict)
+    special: object = None
+    where: str = 'etc/gen-init.py'
+
+    def __post_init__(self):
+        if self.main_gen is None:
+            self.main_gen = list(self.main)
+
+
+def kit_part(k):
+    """A dsverify kit (a module of `etc/dsv/<kit>.py`) as a `Part` of `Dsverify/`."""
+    return Part(name=k.KIT, root=DSV_ROOT, pkgs=list(getattr(k, 'PKGS', [])),
+                programs=dict(getattr(k, 'PROGRAMS', {})), main=list(getattr(k, 'MAIN', [])),
+                main_gen=list(getattr(k, 'MAIN_GEN', getattr(k, 'MAIN', []))),
+                hyp_inits=list(getattr(k, 'HYP_INITS', [])),
+                hyp_imports=getattr(k, 'HYP_IMPORTS', 'all'), own=tuple(getattr(k, 'OWN', ())),
+                init_class_hyps=dict(getattr(k, 'INIT_CLASS_HYPS', {})),
+                special=getattr(k, 'special', None), where=f'etc/dsv/{k.KIT}.py')
+
+
+# the `hyp_inits` packages whose `wp_initialize'` stays a premise of the statement (the class
 # `InitHyp`, which the generated sections take as an instance) instead of a trust-boundary axiom:
 # their `axiom`-skill reviews refuted the axiom (dsv-fix3, 2026-11-25:
 # notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md, google-golang-org-grpc.md)
 DSV_PREMISE_INITS = ['github_com.go_redis.redis.v8', 'google_golang_org.grpc']
 
 
-def dsv_hyp_fix(path, txt, need):
-    """A generated file of the part whose package's closure holds a hypothesis package (`need`:
-    the package directory -> its hypothesis packages): its import of that package's
+def part_hyp_fix(root, path, txt, need):
+    """A generated file of the part at `root` whose package's closure holds a hypothesis package
+    (`need`: the package directory -> its hypothesis packages): its import of that package's
     initialization is the part's `Init.lean`, whose `wp_initialize'` is a trust-boundary axiom
     (dsv-fix3, mit-pdos/etcd-grove#8 2026-11-25T02:20:53Z: until then the class `InitHyp`, which
     the file's sections took as an instance), or, for the `DSV_PREMISE_INITS`, still the class
     `InitHyp`, which the file's sections take as an instance."""
-    d = os.path.dirname(path)[len(f'{DSV_ROOT}/Proof/'):]
+    d = os.path.dirname(path)[len(f'{root}/Proof/'):]
     for q in need.get(d, []):
         txt = txt.replace(f'public import Perennial.Proof.{q}.Link\n',
-                          f'public import {DSV_ROOT}.Proof.{q}.Init\n')
-        if f'public import {DSV_ROOT}.Proof.{q}.Init\n' not in txt:
+                          f'public import {root}.Proof.{q}.Init\n')
+        if f'public import {root}.Proof.{q}.Init\n' not in txt:
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
-                         lambda m: m.group(1) + f'public import {DSV_ROOT}.Proof.{q}.Init\n', txt,
+                         lambda m: m.group(1) + f'public import {root}.Proof.{q}.Init\n', txt,
                          count=1)
         if q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
@@ -6884,11 +6935,11 @@ def dsv_hyp_fix(path, txt, need):
     return txt
 
 
-def dsv_class_hyps(path, txt, classes):
-    """(#47, 2026-11-29) A kit's `INIT_CLASS_HYPS` (package -> a class, a `Prop` over the section's
+def part_class_hyps(path, txt, classes):
+    """(#47, 2026-11-29) A part's `init_class_hyps` (package -> a class, a `Prop` over the section's
     variables): the `Init.lean` (and `InitLinked.lean`) of the package and of every package whose
     closure holds it take the class as an instance (a section variable after `package_sem`), so
-    that the initializer's proof names only the statement of a kit function it runs (vr's
+    that the initializer's proof names only the statement of a function it runs (vr's
     `SetFrameDecoder`), whose proof (the class's instance) a challenge does not give."""
     if not classes or not path.endswith(('/Init.lean', '/InitLinked.lean')):
         return txt
@@ -6898,31 +6949,29 @@ def dsv_class_hyps(path, txt, classes):
     return txt
 
 
-def dsv_special():
-    """The kits' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
+def part_special(parts):
+    """The parts' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
     g = types.SimpleNamespace(**globals())
-    for k in DSV_KITS + [VR]:
-        for p, cfg in (k.special(g) if hasattr(k, 'special') else {}).items():
-            if p in SPECIAL and p in getattr(k, 'OWN', ()):
-                # (dsv-retire-2, 2026-11-25) the kit's own translation of a package the main tree
-                # configures too (grpc's `codes` and `internal`): the kit's configuration, for its
+    for k in parts:
+        for p, cfg in (k.special(g) if k.special else {}).items():
+            if p in SPECIAL and p in k.own:
+                # (dsv-retire-2, 2026-11-25) the part's own translation of a package the main tree
+                # configures too (grpc's `codes` and `internal`): the part's configuration, for its
                 # own generation only
-                DSV_OWN_CFG[(k.KIT, p)] = cfg
+                PART_OWN_CFG[(k.name, p)] = cfg
                 continue
             if p in SPECIAL:
-                sys.exit(f'gen-init: etc/dsv/{k.KIT}.py configures {p}, which already has a configuration')
+                sys.exit(f'gen-init: {k.where} ({k.name}) configures {p}, which already has a configuration')
             SPECIAL[p] = cfg
-            DSV_CFG[p] = k.KIT
+            PART_CFG[p] = k.name
 
 
-# vr (notes/vr-plain-plan.md): its own part `Vr/` (etc/goose.py's project vr), generated by the
-# part machinery above (`dsv_kit_raw`, `dsv_inits`) at the root `Vr` (`vr_inits`): go-vsr's packages,
+# vr (notes/vr-plain-plan.md): its own part `Vr/` (etc/goose.py's project vr): go-vsr's packages,
 # and the driver `vsrnet` (every machine's program: `vsrnet`'s initialization, then its entry point;
 # its package table, `PkgTable.lean`). `log/slog` (the model) is the main tree's. `encoding/json` is the main
-# tree's (`MAIN`); its `wp_initialize'` is proved (J1, mit-pdos/etcd-grove#24), its `Init.lean`
-# generated with the part's (`MAIN_GEN`) and shared with the main tree's (`shared_inits`).
-VR_ROOT = 'Vr'
+# tree's (`main`); its `wp_initialize'` is proved (J1, mit-pdos/etcd-grove#24), its `Init.lean`
+# generated with the part's (`main_gen`) and shared with the main tree's (`shared_inits`).
 VR_PKG = 'github_com.tangledbytes.go_vsr'
 
 
@@ -6968,29 +7017,30 @@ Its initializer allocates `ErrNoConn` (an `errors.New` call) and initializes its
     return SPECIAL
 
 
-
-VR = types.SimpleNamespace(
-    KIT='vr',
-    PKGS=[f'{VR_PKG}.pkg.{p}' for p in ['assert', 'log', 'ipv4port', 'events', 'queue', 'time',
-                                         'network', 'client', 'replica']]
-    + [f'{VR_PKG}.examples.{p}' for p in ['vsrwire', 'vsrkv', 'vsrnet']],
-    PROGRAMS={f'{VR_PKG}.examples.vsrnet':
-              f'Proof/{VR_PKG.replace(".", "/")}/examples/vsrnet/PkgTable.lean'},
-    MAIN=['encoding.json', 'log.slog'],
-    MAIN_GEN=['encoding.json', 'log.slog'],
-    HYP_INITS=[],
-    # (#47, 2026-11-29) `vsrwire`'s `init()` calls `events.SetFrameDecoder`: its generated
-    # `Init.lean`, and those of the packages above it, take that call's spec as the class
-    # `SetFrameDecoderHyp` (`examples/vsrwire/Base.lean`; `dsv_class_hyps`), whose instance is the
-    # proof (`pkg/events/SetFrameDecoder.lean`)
-    INIT_CLASS_HYPS={f'{VR_PKG}.examples.vsrwire':
-                     f'_root_.Perennial.{VR_PKG}.examples.vsrwire.SetFrameDecoderHyp (GF := GF)'},
-    special=vr_special,
-)
+# The plain parts, one entry each (notes/vr-plain-plan.md).
+PLAIN_PARTS = [
+    Part(
+        name='vr', root='Vr',
+        pkgs=[f'{VR_PKG}.pkg.{p}' for p in ['assert', 'log', 'ipv4port', 'events', 'queue', 'time',
+                                             'network', 'client', 'replica']]
+        + [f'{VR_PKG}.examples.{p}' for p in ['vsrwire', 'vsrkv', 'vsrnet']],
+        programs={f'{VR_PKG}.examples.vsrnet':
+                  f'Proof/{VR_PKG.replace(".", "/")}/examples/vsrnet/PkgTable.lean'},
+        main=['encoding.json', 'log.slog'],
+        # (#47, 2026-11-29) `vsrwire`'s `init()` calls `events.SetFrameDecoder`: its generated
+        # `Init.lean`, and those of the packages above it, take that call's spec as the class
+        # `SetFrameDecoderHyp` (`examples/vsrwire/Base.lean`; `part_class_hyps`), whose instance is
+        # the proof (`pkg/events/SetFrameDecoder.lean`)
+        init_class_hyps={f'{VR_PKG}.examples.vsrwire':
+                         f'_root_.Perennial.{VR_PKG}.examples.vsrwire.SetFrameDecoderHyp (GF := GF)'},
+        special=vr_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+]
 
 
 # (vr-plain, 2026-12-01) `log/slog`, the main tree's (project slog: the model with its bodies), for
-# vr's go-vsr; a root, so that its `Init.lean` is the main tree's (vr's `MAIN_GEN` shares it)
+# vr's go-vsr; a root, so that its `Init.lean` is the main tree's (vr's `main_gen` shares it)
 ROOTS.append('log.slog')
 # log/slog (the model, translated with its bodies): its two variables, `DiscardHandler`
 # (`discardHandler{}` as a `Handler`) and `defaultLogger` (a new `Logger` over `defaultHandler{}`)
@@ -7007,46 +7057,47 @@ the two variables, initializes its imports and runs their translated initializer
 )
 
 
-DSV_CFG = {}  # a kit-configured package -> its kit
-DSV_OWN_CFG = {}  # (kit, package) -> the kit's configuration of its own translation of a main-tree package
-dsv_special()
+PART_CFG = {}  # a part-configured package -> its part
+PART_OWN_CFG = {}  # (part, package) -> the part's configuration of its own translation of a main-tree package
+part_special([kit_part(k) for k in DSV_KITS] + PLAIN_PARTS)
 
 
-def dsv_kit_raw(k, base):
-    """Kit `k`'s generated files (paths under the part, imports not yet redirected), and the
-    package directory -> hypothesis packages map of `dsv_hyp_fix`. `base`: the main tree's
-    (`inv`, `inst`), and the inventory and instances of `Net/` and of `Dsverify/`."""
+def part_raw(k, base, ext=None):
+    """Part `k`'s generated files (paths under its root, imports not yet redirected), and the
+    package directory -> hypothesis packages map of `part_hyp_fix`. `base`: the main tree's
+    (`inv`, `inst`), and the inventory and instances of `Net/` and of the part's root. `ext`: the
+    dict its registrations go to (default a new one)."""
     global inv, inst, CFG_OVERRIDE, RAFT_INIT, pkginfo_imports, EXT_RECORD, EXT_LOCAL_MOD
-    main_inv, main_inst, net_inv, net_inst, dsv_inv, dsv_inst = base
-    pkgs, programs = getattr(k, 'PKGS', []), getattr(k, 'PROGRAMS', {})
-    hyp = list(getattr(k, 'HYP_INITS', []))
-    hyp_imports = getattr(k, 'HYP_IMPORTS', 'all')
+    main_inv, main_inst, net_inv, net_inst, part_inv, part_inst = base
+    root, pkgs, programs = k.root, k.pkgs, k.programs
+    hyp = list(k.hyp_inits)
+    hyp_imports = k.hyp_imports
     # (a dict: per package, `'all'` for a package it does not list)
     hyp_mode = (lambda q: hyp_imports.get(q, 'all')) if isinstance(hyp_imports, dict) \
         else (lambda q: hyp_imports)
     hyp_none = [q for q in hyp if hyp_mode(q) == 'none']
-    main = list(getattr(k, 'MAIN', []))
-    main_gen = list(getattr(k, 'MAIN_GEN', main))
-    own = set(getattr(k, 'OWN', ()))
+    main = list(k.main)
+    main_gen = list(k.main_gen)
+    own = set(k.own)
     saved = inv, inst, CFG_OVERRIDE, RAFT_INIT, pkginfo_imports, set(PERENNIAL_HERE)
     saved_ext = EXT_RECORD, EXT_LOCAL_MOD
     saved_pi = pkginfo_imports
     try:
-        EXT_RECORD, EXT_LOCAL_MOD = EXT_DSV, 'Proof.runtime.PkgInitDsv'
+        EXT_RECORD, EXT_LOCAL_MOD = ({} if ext is None else ext), 'Proof.runtime.PkgInitDsv'
 
         CFG_OVERRIDE = NET_SPECIAL
-        RAFT_INIT = RAFT_INIT - set(main)  # a `MAIN` package's `Init` is the part's
+        RAFT_INIT = RAFT_INIT - set(main)  # a `main` package's `Init` is the part's
         if hyp_none:
             # a hypothesis package's imports, as its `GetIsPkgInitWf` sees them: none (its
             # `Init.lean`), so the programs' tables stop there
             pkginfo_imports = lambda q: [] if q in hyp_none else saved_pi(q)
         inv, inst = dict(net_inv), dict(net_inst)
-        _DSV_KEEP.append(inv)  # (`split`'s cache is keyed by `id(inv)`)
+        _PART_KEEP.append(inv)  # (`split`'s cache is keyed by `id(inv)`)
         for p in NET_MAIN:
             inv[p] = main_inv[p]
             if p in main_inst:  # (runtime's instance is Perennial's)
                 inst[p] = main_inst[p]
-        # the main tree's packages `MAIN` (always the main tree's inventory), and those of their
+        # the main tree's packages `main` (always the main tree's inventory), and those of their
         # imports that `Net/` lacks
         st, seen = list(main), set()
         while st:
@@ -7058,11 +7109,11 @@ def dsv_kit_raw(k, base):
             if p in main_inst:
                 inst[p] = main_inst[p]
             st += main_inv[p]['imports']
-        for q, d in dsv_inv.items():
+        for q, d in part_inv.items():
             if not d['perennial']:
                 inv[q] = d
-        # the packages whose `wp_initialize'` is a hypothesis (`Dsverify/Proof/<pkg>/Init.lean`'s
-        # class `InitHyp`): external here, their imports as `HYP_IMPORTS` says
+        # the packages whose `wp_initialize'` is a hypothesis (`<root>/Proof/<pkg>/Init.lean`'s
+        # class `InitHyp`): external here, their imports as `hyp_imports` says
         for q in hyp:
             inv[q] = dict(inv[q], perennial=True)
             if hyp_mode(q) == 'none':
@@ -7070,26 +7121,26 @@ def dsv_kit_raw(k, base):
             elif hyp_mode(q) == 'known':
                 inv[q]['imports'] = [i for i in inv[q]['imports'] if i in inv]
         # (dsv-fix2, 2026-11-25) net/rpc's and net/http's models, when not a hypothesis of the
-        # kit: external, their `wp_initialize'` `Net/`'s interim axioms (`NET_AXIOM_INITS`), as in
+        # part: external, their `wp_initialize'` `Net/`'s interim axioms (`NET_AXIOM_INITS`), as in
         # `Net/`'s programs
         netax = [q for q in NET_EXT_INITS if q not in hyp and q in inv]
         for q in netax:
             inv[q] = dict(inv[q], perennial=True)
         INIT_MODULE_OVERRIDE.update({q: m for q, m in NET_LINKED_INITS.items() if q in netax})
         PERENNIAL_HERE.difference_update(hyp + netax)
-        gen_pkgs = [p for p in pkgs if os.path.exists(f'{DSV_ROOT}/Code/{dirof(p)}.lean')] + main_gen
+        gen_pkgs = [p for p in pkgs if os.path.exists(f'{root}/Code/{dirof(p)}.lean')] + main_gen
         gen_pkgs = [p for p in dict.fromkeys(gen_pkgs) if p not in hyp and p not in netax]
         need = {dirof(p): [q for q in hyp if q in closure(p)] for p in pkgs + main_gen if p in inv}
-        inst.update(dsv_inst)
-        chyp = getattr(k, 'INIT_CLASS_HYPS', {})
-        raw = [(f'{DSV_ROOT}/{path}', dsv_class_hyps(path, txt, [c for q, c in chyp.items() if q in closure(p)]))
+        inst.update(part_inst)
+        chyp = k.init_class_hyps
+        raw = [(f'{root}/{path}', part_class_hyps(path, txt, [c for q, c in chyp.items() if q in closure(p)]))
                for p in gen_pkgs
-               for path, txt in gen(p, DSV_OWN_CFG[(k.KIT, p)] if (k.KIT, p) in DSV_OWN_CFG
-                                    else None if p in own and DSV_CFG.get(p) != k.KIT
+               for path, txt in gen(p, PART_OWN_CFG[(k.name, p)] if (k.name, p) in PART_OWN_CFG
+                                    else None if p in own and PART_CFG.get(p) != k.name
                                     else SPECIAL.get(p))]
         for p, path in programs.items():
             path, txt = gen_table(p, path)
-            raw.append((f'{DSV_ROOT}/{path}', txt))
+            raw.append((f'{root}/{path}', txt))
         # the axiom packages' `wp_initialize'`: `Net/`'s hand-written `Init.lean`
         for q in netax:
             raw = [(path, txt.replace(f'public import Perennial.Proof.{q}.Link\n',
@@ -7103,65 +7154,61 @@ def dsv_kit_raw(k, base):
     return raw, need
 
 
-_DSV_KEEP = []
-EXT_DSV = {}  # the part's registrations (`Dsverify/Proof/runtime/PkgInitDsv.lean`)
+_PART_KEEP = []
 
 
-def dsv_inits(main_txt, kits=None):
-    """The part's `Init.lean` files and its programs' `PkgTable.lean`, every kit's (`kits`, default
-    `DSV_KITS`; but those that are the main tree's, `shared_inits`; after `net_inits`), and its
-    registrations (`PkgInitDsv.lean`, when the part has any or is `Dsverify/`); and the paths of the
-    shared ones. The part is `DSV_ROOT` (`vr_inits`: `Vr`)."""
+def part_inits(main_txt, root, parts, always_ext=False):
+    """The `Init.lean` files and the programs' `PkgTable.lean` of the parts `parts`, all at `root`
+    (but those that are the main tree's, `shared_inits`; after `net_inits`), and their registrations
+    (`<root>/Proof/runtime/PkgInitDsv.lean`, when they have any or `always_ext`); and the paths of
+    the shared ones."""
     base = (inv, inst, inventory(f'{NET_ROOT}/Code'), instances(f'{NET_ROOT}/Proof/'),
-            inventory(f'{DSV_ROOT}/Code'), instances(f'{DSV_ROOT}/Proof/'))
+            inventory(f'{root}/Code'), instances(f'{root}/Proof/'))
+    ext = {}
     raw, need, by = [], {}, {}
-    for k in (DSV_KITS if kits is None else kits):
-        r, n = dsv_kit_raw(k, base)
+    for k in parts:
+        assert k.root == root, (k.name, k.root, root)
+        r, n = part_raw(k, base, ext)
         for path, txt in r:
             if path in by:
                 if by[path][1] != txt:
-                    sys.exit(f'gen-init: kits {by[path][0]} and {k.KIT} generate {path} differently')
+                    sys.exit(f'gen-init: parts {by[path][0]} and {k.name} generate {path} differently')
                 continue
-            by[path] = (k.KIT, txt)
+            by[path] = (k.name, txt)
             raw.append((path, txt))
             need[path] = n
-    gen_paths = {path for path, _ in raw} | {f'{DSV_ROOT}/Proof/runtime/PkgInitDsv.lean'}
+    gen_paths = {path for path, _ in raw} | {f'{root}/Proof/runtime/PkgInitDsv.lean'}
 
-    def dsv_has(f, shared):
-        g = f'{DSV_ROOT}/{f}'
+    def part_has(f, shared):
+        g = f'{root}/{f}'
         if g in gen_paths:
             return g not in shared
         return os.path.exists(g)
 
     def hyp(path):
-        return need[path].get(os.path.dirname(path)[len(f'{DSV_ROOT}/Proof/'):], [])
+        return need[path].get(os.path.dirname(path)[len(f'{root}/Proof/'):], [])
     def resolve(txt, shared):
         def imp(m):
             x = m.group(2)
             f = x.replace('.', '/') + '.lean'
-            if dsv_has(f, shared):
-                x = f'{DSV_ROOT}.{x}'
+            if part_has(f, shared):
+                x = f'{root}.{x}'
             elif net_has(f):
                 x = f'{NET_ROOT}.{x}'
             return m.group(1) + x
         return re.sub(IMPORT_RE, imp, txt)
     shared = shared_inits([(p, t) for p, t in raw if not hyp(p)], main_txt, resolve)
-    outs = [(path, dsv_hyp_fix(path, resolve(txt, shared), need[path]))
+    outs = [(path, part_hyp_fix(root, path, resolve(txt, shared), need[path]))
             for path, txt in raw if path not in shared]
-    if DSV_ROOT == 'Dsverify' or EXT_DSV:
-        outs.append(ext_local(f'{DSV_ROOT}/Proof/runtime/PkgInitDsv.lean', EXT_DSV_DOC, EXT_DSV))
+    if always_ext or ext:
+        outs.append(ext_local(f'{root}/Proof/runtime/PkgInitDsv.lean', EXT_DSV_DOC, ext))
     return outs, sorted(shared)
 
 
-def vr_inits(main_txt):
-    """vr's generated files (`dsv_inits` at the root `Vr`, of `VR`), and the stale ones."""
-    global DSV_ROOT, EXT_DSV
-    saved = DSV_ROOT, EXT_DSV
-    DSV_ROOT, EXT_DSV = VR_ROOT, {}
-    try:
-        return dsv_inits(main_txt, [VR])
-    finally:
-        DSV_ROOT, EXT_DSV = saved
+def dsv_inits(main_txt):
+    """`Dsverify/`'s generated files (`part_inits` of every kit, with the part's registrations
+    module `PkgInitDsv.lean` always), and the stale ones."""
+    return part_inits(main_txt, DSV_ROOT, [kit_part(k) for k in DSV_KITS], always_ext=True)
 
 
 def main(argv):
@@ -7185,9 +7232,10 @@ def main(argv):
         o, st = dsv_inits(main_txt)
         outs += o
         stale += st
-        o, st = vr_inits(main_txt)
-        outs += o
-        stale += st
+        for part in PLAIN_PARTS:
+            o, st = part_inits(main_txt, part.root, [part])
+            outs += o
+            stale += st
         # (after every tree's generation: the registrations are those the generated files name)
         outs += gen_ext()
     # the extensions the imported results need (`etc/link_exts.py`: errors' initializer steps

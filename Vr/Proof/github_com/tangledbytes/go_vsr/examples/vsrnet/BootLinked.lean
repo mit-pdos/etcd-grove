@@ -66,7 +66,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 
-variable {G : GoString → IProp GF} (hk : KitG G)
+variable {G : GoString → IProp GF} (hk : BootG G)
 include hk
 
 set_option goose.wp.extras true
