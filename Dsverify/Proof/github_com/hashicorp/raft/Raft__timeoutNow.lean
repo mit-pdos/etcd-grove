@@ -72,7 +72,7 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   ihave Hdn := respFire_tn_pw γ rc i r c γc Hlaw $$ [$Hdur $Hsc $Hfl $Hch $Hpw $Hst $Htn]
-  imod Hdn $$ Hnc with ⟨Hnc, Hdone, Hpw, Hst, Htn, Hw⟩
+  imod Hdn $$ Hnc with ⟨Hnc, Hdone, Hpw, Hst, Hw⟩
   iframe Hnc
   imodintro
   iapply wp_fupd
@@ -90,7 +90,8 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
       · iapply ownSlice_nil
       · iapply ownSlice_nil
     · simp only [raftAnn]; iexact Hdone
-  imod (respSent_pw rc _ _ _ _) $$ [Hpw Hst Hw Hsent] with ⟨Hpw, Hst⟩
+  -- (#68 H2b, helper hz: §12.8.f G1) the TimeoutNow token back with the send
+  imod (respSent_pwX rc _ _ _ _ _) $$ [Hpw Hst Hw Hsent] with ⟨Hpw, Hst, Htn⟩
   · iframe Hpw Hst Hw Hsent
   imodintro
   iapply HΦ

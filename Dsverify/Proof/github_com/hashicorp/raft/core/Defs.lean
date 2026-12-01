@@ -1478,6 +1478,49 @@ theorem tnArg_step (hk : RaftHooks GF) (i : SID) (m : NetMsg) (b : Bool) (E : Co
     | (unfold tnArg; iintro -; imodintro; itrivial)
     | (simp only [tnArg]; iintro ⟨Ht, Hr, Hy⟩; imod h $$ Ht with Ht; imodintro; iframe)
 
+/-- (#68 H2b, helper hz: notes §12.8.f G1) **What the response law gives back at once**: at a TimeoutNow, the mirror at
+`Candidate` and `ready` (the `state` cell's, which closes at the law's end); the token itself comes back with the send
+(`tnRet`), so the client holds raft's half of it from the answer to the send. -/
+def tnArgR (hk : RaftHooks GF) (i : SID) (m : NetMsg) : IProp GF :=
+  match m with
+  | .tn _ => iprop(▷ hk.elect.role i stCandidate ∗ ▷ hk.elect.ready i)
+  | _ => iprop(True)
+
+/-- (helper hz: G1) **What the send gives back** (the response law's wand): at a TimeoutNow, the token at `true`. -/
+def tnRet (hk : RaftHooks GF) (i : SID) (m : NetMsg) : IProp GF :=
+  match m with
+  | .tn _ => hk.elect.tnSt i true
+  | _ => iprop(True)
+
+theorem tnArgR_tn (hk : RaftHooks GF) (i c : SID) :
+    tnArgR (GF := GF) hk i (.tn c) ⊣⊢ ▷ hk.elect.role i stCandidate ∗ ▷ hk.elect.ready i := by
+  simp only [tnArgR]; exact .rfl
+
+theorem tnRet_tn (hk : RaftHooks GF) (i c : SID) : tnRet (GF := GF) hk i (.tn c) ⊣⊢ hk.elect.tnSt i true := by
+  simp only [tnRet]; exact .rfl
+
+theorem tnRet_other (hk : RaftHooks GF) (i : SID) (m : NetMsg) (hm : ∀ c, m ≠ .tn c) :
+    tnRet (GF := GF) hk i m ⊣⊢ iprop(True) := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first | exact absurd rfl (hm c) | (simp only [tnRet]; exact .rfl)
+
+omit sem package_sem in
+/-- (helper hz: G1) The kits' `tnArgR` and `tnRet` (the hooks `True`). -/
+theorem tnArgR_true (hk : RaftHooks GF) (i : SID) (m : NetMsg) (hr : ∀ st : w32, hk.elect.role i st = iprop(True))
+    (hy : hk.elect.ready i = iprop(True)) : ⊢ tnArgR (GF := GF) hk i m := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first
+    | (unfold tnArgR; iintro; itrivial)
+    | (simp only [tnArgR]; rw [hr, hy]; iintro; isplitr <;> (inext; itrivial))
+
+omit sem package_sem in
+theorem tnRet_true (hk : RaftHooks GF) (i : SID) (m : NetMsg) (h : ∀ b' : Bool, hk.elect.tnSt i b' = iprop(True)) :
+    ⊢ tnRet (GF := GF) hk i m := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first
+    | (unfold tnRet; iintro; itrivial)
+    | (simp only [tnRet]; rw [h true]; iintro; itrivial)
+
 /-- (helper hk) Nothing to lend at a request other than a TimeoutNow. -/
 theorem tnArg_other (hk : RaftHooks GF) (i : SID) (m : NetMsg) (b : Bool) (hm : ∀ c, m ≠ .tn c) :
     ⊢ tnArg (GF := GF) hk i m b := by
@@ -1498,16 +1541,18 @@ nothing takes `done := True` and keeps nothing (`respLaw_trivial`). (#68 H2b, he
 quarter of the role (`roleW`, main's), returned with the record's half once the answer is sent: the role does not change
 between the answer and its send. (X1) At a TimeoutNow it takes the token (`tnArg`) and returns it at `true`. (#68 H2b,
 helper hx: X3) There it is also lent the mirror of the role at `Candidate` and `ready` (`tnArg`), with the `state` cell
-open (the law's mask leaves out `stateN`), so the client knows raft is a settled candidate when it answers. -/
+open (the law's mask leaves out `stateN`), so the client knows raft is a settled candidate when it answers. (#68 H2b,
+helper hz: notes §12.8.f G1) The mirror and `ready` come back at once (`tnArgR`), the token at `true` only with the send
+(`tnRet`, the wand's): the client holds raft's half of it until then. -/
 def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
   ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) (im : Img) (γc : SpscNames) (st : w32) (b : Bool),
     respFresh m ok rt A B → respFreshImg m ok rt im →
     (rc.hk.net.tie i rc.dur.pw ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
         ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗
         tnArg rc.hk i m b ⊢
-      |={(⊤ \ ↑durN) \ ↑stateN}=> rc.hk.net.done i m γc ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗ tnArg rc.hk i m true ∗
+      |={(⊤ \ ↑durN) \ ↑stateN}=> rc.hk.net.done i m γc ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗ tnArgR rc.hk i m ∗
         (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-          ghostVar rc.dur.role (1 : Qp).half.half st))
+          ghostVar rc.dur.role (1 : Qp).half.half st ∗ tnRet rc.hk i m))
 
 /-- (#68 H2b, R5) The trivial hooks' response law. -/
 theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) : respLaw γ rc i := by
@@ -1518,10 +1563,11 @@ theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = Raft
   imodintro
   iframe HL HS Hq
   isplitr
-  · iapply tnArg_true _ i m true (fun _ => rfl) (fun _ => rfl) rfl
+  · iapply tnArgR_true _ i m (fun _ => rfl) rfl
   iintro %r -
   imodintro
   iframe
+  iapply tnRet_true _ i m (fun _ => rfl)
 
 /-- (hraft_robust L0) The pure premises of the pending step `p`'s law, over the protocol state `s`. -/
 def pendPre (γ : GNames) (i : SID) (s : SState) : Pend → Prop

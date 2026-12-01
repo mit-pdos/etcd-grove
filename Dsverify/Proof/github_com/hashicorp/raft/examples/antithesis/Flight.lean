@@ -362,10 +362,10 @@ theorem roleRN_resp : (↑roleRN : CoPset) ⊆ (⊤ \ ↑durN) \ ↑stateN := by
 in its window read `Candidate` (`PWin`); the token moves to `true` with XR. -/
 theorem ant_tnGrant (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc rc' : RCtx GF)
     (i : SID) (hel : ElAt rc i γ γg γd) (m : NetMsg) (b : Bool) (E : CoPset) (hE : ↑roleRN ⊆ E) :
-    inv roleRN (roleSI γ γg γr γo γd rc' i) ∗ tnArg rc.hk i m b ⊢ |={E}=> tnArg rc.hk i m true := by
+    inv roleRN (roleSI γ γg γr γo γd rc' i) ∗ tnArg rc.hk i m b ⊢ |={E}=> tnArgR rc.hk i m ∗ tnRet rc.hk i m := by
   rcases m with _ | _ | _ | c | _
-  all_goals try (iintro ⟨-, -⟩; imodintro; unfold tnArg; itrivial)
-  simp only [tnArg]
+  all_goals try (iintro ⟨-, -⟩; imodintro; unfold tnArgR tnRet; isplitl <;> itrivial)
+  simp only [tnArg, tnArgR, tnRet]
   rw [hel.tn b, hel.tn true, hel.role, hel.ready]
   iintro ⟨#Hsi, Hb, Hm, Hrd⟩
   unfold antRoleS antReadyS
@@ -416,7 +416,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   unfold antChan tieX
   iintro ⟨⟨#Htie, %rc', #Hsi⟩, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw, Hro, Htn⟩
   -- (#68 H2b, helper hx: §12.8.d K1) at a TimeoutNow, the token granted (X3's mirror and `ready`, the role invariant)
-  imod ant_tnGrant ac.γ ac.γg γr (γo i) (γd i) rc rc' i hel _ b _ roleRN_resp $$ [Hsi Htn] with Htn
+  imod ant_tnGrant ac.γ ac.γg γr (γo i) (γd i) rc rc' i hel _ b _ roleRN_resp $$ [Hsi Htn] with ⟨Htn, Hret⟩
   · iframe Hsi Htn
   imod ant_slotAcc ac γa hlk ((⊤ \ ↑durN) \ ↑stateN) antN_durN_stateN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   unfold imgQ
@@ -539,7 +539,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     exact slotOk_set hok2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp)
       (fun h => by cases h)
   imodintro
-  iframe Hpw Hro
+  iframe Hpw Hro Hret
 
 theorem cellH_agree (γ : AntNames) (i : SID) (o o' : Option SpscNames) :
     cellH (GF := GF) γ i o ∗ cellH γ i o' ⊢ ⌜o = o'⌝ ∗ cellH γ i o ∗ cellH γ i o' := by
