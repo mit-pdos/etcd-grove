@@ -177,6 +177,12 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (`Proof/runtime/PkgInitFirst.lean`); no copies. Its result `vr_robust` is hraft's form (every
   deployment a Go value, checked by the programs); its initializers by `etc/gen-init.py` (its entry
   of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
+- `Epaxos/` is another: epaxos (`notes/epaxos-plain-plan.md`), a key-value store with scans replicated by
+  EPaxos (dsverify-lab's fork of imdea-software/swiftpaxos, module path `swiftpaxos-epaxos`) with our driver
+  `examples/dsverify/epaxos/examples/epaxosnet` (project `epaxos`), over `Net/`'s `net`, net/rpc, net/http,
+  remote and its bounds and the main tree's gods; its result `epaxos_robust` is vr's form; its initializers
+  by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py`.
+  Nothing outside it imports it; trust base: `etc/tcb-collections/epaxos.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py
@@ -221,7 +227,8 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (trusted as a program: its core `pbgen_core.py`; inputs derived from the real descriptors by
   `models/pbdesc`) and `models/json/jsongen.py` (`notes/dsverify-net-port-plan.md`, phase 5).
 - `old/<name>/`: old proofs kept for reference, not built (no `lean_lib` glob or `etc/` script
-  reaches them), under their original paths: `old/bbolt/` (branch `bbolt`'s, `old/bbolt/README.md`), `old/dsverify/` (dsverify-lab's network
+  reaches them), under their original paths: `old/bbolt/` (branch `bbolt`'s, `old/bbolt/README.md`), `old/epaxos-driver/` (epaxos's
+  kit driver proofs, to redo over the deployment), `old/dsverify/` (dsverify-lab's network
   harness at `348a866`, the reference for `notes/dsverify-net-port-plan.md`).
 
 ## Modules
