@@ -102,6 +102,9 @@ structure NetHooks (GF : BundledGFunctors) where
   resp_tl : ∀ j m ok rt, Timeless (resp j m ok rt) := by intros; infer_instance
   tn_pers : ∀ j, Persistent (tn j)
   fseen_pers : ∀ j m, Persistent (fseen j m)
+  /-- (#68 H2b, helper hc: FC1) the answer's `done` is persistent: `appendEntries` records it in a follower commit's
+  provenance (`core.cidxWhy`), naming the delivery (its channel `γc`) the commit was learnt from. -/
+  done_pers : ∀ j m γc ok rt, Persistent (done j m γc ok rt) := by intros; infer_instance
   /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
   fseen_mint : ∀ j m, flight j m ⊢ flight j m ∗ fseen j m
 
@@ -207,6 +210,10 @@ instance NetHooks.fseen_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) : Pe
 
 instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j) := h.tn_pers j
 
+instance NetHooks.done_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (γc : SpscNames) (ok : Bool) (rt : Nat) :
+    Persistent (h.done j m γc ok rt) :=
+  h.done_pers j m γc ok rt
+
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     Persistent (h.resp j m ok rt) :=
   h.resp_pers j m ok rt
@@ -243,6 +250,7 @@ def NetHooks.trivial : NetHooks GF where
   resp_pers := fun _ _ _ _ => by infer_instance
   tn_pers := fun _ => by infer_instance
   fseen_pers := fun _ _ => by infer_instance
+  done_pers := fun _ _ _ _ _ => by infer_instance
   fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/

@@ -315,12 +315,12 @@ theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γT : SI
 
 /-- The concrete hooks' response law: no per-request hook. -/
 theorem antCh_respLaw (rc : RCtx GF) (i : SID)
-    (hdone : rc.hk.net.done = fun _ _ _ _ _ => iprop(True)) (γ : GNames) : respLaw γ rc i := by
+    (hdone : rc.hk.net.done = fun _ _ _ _ _ => iprop(<pers> True)) (γ : GNames) : respLaw γ rc i := by
   intro m ok rt A B im γc _ _
   rw [hdone]
   iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
   imodintro
-  isplitr; · itrivial
+  isplitr; · iintro !>; itrivial
   iframe HL HS Hq
   iintro %r -
   imodintro
