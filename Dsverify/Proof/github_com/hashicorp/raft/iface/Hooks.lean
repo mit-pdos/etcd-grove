@@ -96,6 +96,12 @@ structure NetHooks (GF : BundledGFunctors) where
   AppendEntries carries (`iface.aeRespQ`, `ChanAnn.tc`) as one of its raft's commit index (`core.cidxLb`). Persistent
   by use (always under `□`). `True` by default. -/
   tieC : SID → GName → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hl: R7) `hb`: a success answer on raft's RPC channel (`iface.raftAnn`) to a heartbeat-shaped
+  AppendEntries may come without its acknowledgement (`iface.aeRespQ`'s `isHb` disjunct, `ChanAnn.hb`). Raft's channel
+  is answered by `appendEntries`, which always acknowledges; the disjunct is the heartbeat handler's
+  (`processHeartbeat`, `iface.hbAnn`), which a transport may answer on the same channel. `True` by default; a client
+  whose transport registers no heartbeat handler may take `False`. -/
+  hb : Prop := True
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)

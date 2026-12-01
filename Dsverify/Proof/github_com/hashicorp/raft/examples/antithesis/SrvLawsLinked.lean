@@ -138,8 +138,8 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 /-- **The open laws at server `k + 1` and raft context `rc`** (one field per law, each in the form its prover
 discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context, `ctx` the context `antLawCtx`):
 * the reply reports (helper hh, narrowed from he's `rxRep`: the append's and the vote's are proved, `RxRep.lean`'s
-  `ant_aeRep`, `ant_rvRep`, the TimeoutNow's `ant_tnRep`; notes §12.6): `rxHb`, a heartbeat-shaped append answered with
-  success acknowledges index `0` (`AeHbAckH`, row R7: raft's `aeResp` allows `isHb` instead of `ackIs`); `rxFailMoved`,
+  `ant_aeRep`, `ant_rvRep`, the TimeoutNow's `ant_tnRep`; notes §12.6; helper hl: row R7's heartbeat ack is raft's,
+  `NetHooks.hb`, §12.6.1): `rxFailMoved`,
   `Sim`'s law of an append's failure reply whose commit moved (a leader commit not yet reported, row R9: the binding's
   `LateCommit`, B 406-407); `rxPv`, the pre-vote's reply report (`pvRepH`, row R11: no fact of the request's sender, and
   a grant's up-to-date check and pre-grant token, reach the replier); `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
@@ -151,8 +151,6 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   the compaction refuted by raft's `noSnap = false`). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
-  rxHb : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    AeHbAckH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
   rxFailMoved : sim_replyAppendFailMoved.law
   rxPv : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     pvRepH (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ N.γg)
@@ -509,14 +507,14 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   have hresp' : ∀ j m ok rt, (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net.resp j m ok rt =
       respTok (antTc K D N h.2.2.2 γr γo γd).ac.γ j m ok := fun j m ok rt => by
     show rc.hk.net.resp j m ok rt = _; rw [hhk]; rfl
-  ihave #Hhb := O.rxHb $$ Hctx
   ihave #Hpvr := O.rxPv $$ Hctx
   ihave #HtC : tieCF (antTc K D N h.2.2.2 γr γo γd).ac.γ (sidOf (W64 ((k + 1 : Nat) : Int)))
       (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.dur.ci $$ []
   · rw [tcOf_rc, show (antTc K D N h.2.2.2 γr γo γd).ac.γ = N.γ from rfl]; unfold tieCF; iexact HtieC
   ihave #Haer := ant_aeRep _ N.γa γr k _ _ HR rfl hresp' hns hboot hn2
-    (by show rc.hk.net.tieC = _; rw [hhk]; rfl) O.rxFailMoved $$ [Hai HI Hrd HtC Hhb]
-  · iframe Hai HI Hrd HtC Hhb
+    (by show rc.hk.net.tieC = _; rw [hhk]; rfl) O.rxFailMoved (by show rc.hk.net.hb = _; rw [hhk]; rfl)
+    $$ [Hai HI Hrd HtC]
+  · iframe Hai HI Hrd HtC
   ihave #Hrvr := ant_rvRep _ N.γa γr k _ _ HR rfl hresp' hns hboot hn2
     (by show ∀ j ∈ N.γg.srvs, j ≠ []; rw [h.1]; exact github_com.hashicorp.raft.examples.hraftnet.sidsUpTo_ne_nil _)
     $$ [Hai HI Hrd]

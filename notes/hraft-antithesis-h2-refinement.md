@@ -1797,7 +1797,38 @@ included). The antithesis tree builds on the VM to `TopLevelRobustness`; `hraft_
   the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give (raft's `respFresh`
   for a pre-vote says nothing of the log).
 
+### Helper hl (2026-12-01): R7 closed by a raft hook (`NetHooks.hb`, `ChanAnn.hb`); R11's design, not built (needs a `Sim` law and an election hook)
+
+Branch `hraft-antithesis-h2b-hl/2026-12-01` (from the lead's `8781ffdcc7`). Packet:
+`/shared/tmp/zeldovich-proving-3/h2b/hl/PACKET.md` (Today/With/Why/Risk). Case table: §12.6.1. No axiom, `sorry`,
+premise, `TopLevel*` text, `Sim`, kit or trusted change. Built on the VM: raft's `Link`, snapstore's `Link`, hraftnet's
+`Link` and `TopLevelRobustness`, antithesis `TopLevelRobustness`; `hraft_robust`, `hraft_nocrash_robust` and
+`hraft_antithesis_robust_nocrash_of'` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+
+**R7 (`rxHb`) built.** The `isHb` disjunct of an AppendEntries success is the heartbeat handler's (`processHeartbeat`), never
+`appendEntries`' (its only success `Respond` gives `ackIs`). Raft hook class (kits `True`):
+- `NetHooks.hb : Prop := True`; `ChanAnn.hb : Prop := True` (7th field): `raftAnn` `hk.net.hb`, `hbAnn` `True` (so
+  `hbAnn_trivial` stays `rfl`), `antWa` `True`;
+- `aeRespQ`'s `aeResp` at `ca.hb ∧ isHb …` (`aeFail` unchanged); `aeRespP_intro`'s premise likewise; `processHeartbeat`
+  gives `True ∧ isHb`; `appendEntries` unchanged; `aeResp_hb_mono` (weakening), used by hraftnet's `RaftRPC.AppendEntries`;
+- the antithesis's hooks `hb := False` (the tracer registers no heartbeat handler); `aeReplyResp` takes raft's answer at
+  `(raftAnn …).hb ∧ isHb` and gives back the wire's `aeResp` (the flight step stays generic in `wa`); `ant_aeRep` takes
+  `hhb : tc.rc.hk.net.hb = False` and refutes the disjunct. **`AeHbAckH` and `AntOpenAt.rxHb` deleted.**
+
+**R11 (`rxPv`) not built** (§12.6.1, P1-P5): a grant's reply must give the wire's pre-grant token, which
+`sim_replyPrevote` mints only given `PvTok` (the request's fact, or the candidate past `T`); the binding adds the
+pre-vote's fact at its send only for a sender reported `candidate` at `T = currentTerm + 1` with its log's last entry, and
+`sim_sendPrevote.law` exports no token. Closing it needs (a) a `Sim` law `sim_sendPrevote` with the token, (b) a raft
+election hook giving `preElectSelf`'s sending goroutine the candidacy facts or the term moved (as `ElectHooks.led` for
+TimeoutNow), (c) the tracer's `ant_pvSend` minting the fact and the wire carrying it, and the raft side P1-P4
+(`NetMsg.pv c T li lt`, `pvReq` with the fields, `respFreshS`/`respFreshImg (.pv …)` with `s.term ≤ T ∧ upToDate li lt
+s.log` on a grant, `isTransport`'s pre-vote premise `isSrv γ c ∗ ⌜c ≠ j⌝`). P1-P4 alone close only the refusals; hl
+left them unbuilt (a ~25-file `NetMsg` change overlapping hk's `respLaw`/`requestPreVote` edits).
+Left in `AntOpenAt`: `rxFailMoved` (hm), `rxPv`, `rxTn`, `stWrite`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hl, 2026-12-01) R7 built (§8 "Helper hl", §12.6.1): `NetHooks.hb`/`ChanAnn.hb` (kits `True`, antithesis `False`); `AntOpenAt.rxHb` and `AeHbAckH` deleted, axioms unchanged. R11 (`rxPv`) designed, not built: needs a `Sim` law exporting the pre-vote request's fact token at the send, an election hook for `preElectSelf`'s sender, and the raft-side `NetMsg.pv c T li lt` freshness (P1-P5 of §12.6.1).
 
 - (helper hh, 2026-12-01) FC2's reply read built (the read's bound through `replyStep`); `AntOpenAt.rxRep` deleted: the append's and the vote's reply reports proved (`RxRep.lean`, §8 "Helper hh", §12.6). Open: `rxHb` (a heartbeat-shaped success's `ackIs`: raft's `aeResp` `isHb` disjunct), `rxFailMoved` (`sim_replyAppendFailMoved.law`, a `Sim` law), `rxPv` (the pre-vote reply: no request fact, the grant's up-to-date check).
 - (helper hf, 2026-12-01) X1 stopped at the design (§12.3.A): S2, a binding gap (a TimeoutNow received before raft's own candidacy is credited to it; the later transfer election is REJECTED, `check/testdata/races/gen-s2.py`), makes the transfer's election and X1's client grant false as things stand: coordinator-E decides the fix (candidate: `role candidate` never consumes `tn`); then X1 by design G (`respLaw(.tn)` returns `tnSt true`, the flag's mirror, relational `processRPC`/`timeoutNow`, ~0.7-0.9k) and X2.
@@ -4361,3 +4392,38 @@ at the frozen image (§11 I1/I2: the open answered entry `γi`'s record `im` agr
 | R9 | A failure | leader commit not yet reported | **open** (`AntOpenAt.rxFailMoved`): B accepts (`LateCommit`, B 406-407), `sim_replyAppendFail.law` covers only the unmoved commit; a stale leader's append to a leader of a later term that has committed `c` and not yet sent or applied it reaches this. Needs `sim_replyAppendFailMoved.law` (as `sim_replyVoteMoved`) |
 | R10 | V any | `0`, R4 (`γc = γi` refuted: the records' requests differ, `.ae` vs `.rv`), leader | A: `accOk_replyVote`/`accOk_replyVoteLed` (a grant: the view's vote token, `viewToks`, from `respFreshImg`'s `vterm = T`, `sc = c` and the frozen image; `c ∈ srvs` by `candIs_srv`) |
 | R11 | P any | any | **open** (`AntOpenAt.rxPv`): `sim_replyPrevote` needs `c ∈ σ.srvs` (no fact of a pre-vote request reaches the replier: the wire's pre-vote annotation is `True`, `pvReq` is the header) and, for a grant, `upToDate li lt` against the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give |
+
+#### 12.6.1 (helper hl, 2026-12-01): rows R7 and R11, written before building
+
+**R7 (`rxHb`).** Who answers a heartbeat-shaped AppendEntries (`isHb prev ents lci`), and what the answer carries:
+
+| # | path | answerer | ack of a success | the client |
+|---|---|---|---|---|
+| R7a | the RPC channel (`rpcCh`, the consumer; raft's `processRPC`) | `appendEntries` (its only success `Respond` gives `ackIs i T (prev+|ents|)`, `Raft__appendEntries.lean` 1875) | always | the tracer's channel (`raftAnn`): every heartbeat of the antithesis comes this way (`tracedTransport.SetHeartbeatHandler` drops the handler) |
+| R7b | the heartbeat handler (`hbHandler`, raft's `processHeartbeat`, fix `ae71703`) | `processHeartbeat` (acks nothing: `isHb`) | never | the kits' transports (`hbAnn`); never the tracer's channel |
+
+The `isHb` disjunct of `aeRespQ` is R7b's alone, so it is made the channel's: `ChanAnn.hb : Prop` (default `True`), and
+`aeRespQ`'s `aeResp` takes `ca.hb ∧ isHb …` (`aeFail` keeps `isHb`). `hbAnn` has `hb := True`; `raftAnn` has `hb :=
+hk.net.hb`, a new `NetHooks.hb : Prop` (default `True`: the kits' trivial hooks, so `hbAnn RaftHooks.trivial = raftAnn
+RaftHooks.trivial` stays `rfl`). The antithesis's hooks set `hb := False`: raft's answers on its channel then carry the
+ack outright (R7a), and `ant_aeRep` refutes the disjunct (no `AeHbAckH`). Raft's obligations: `appendEntries` unchanged
+(it gives the ack); `processHeartbeat` gives `True ∧ isHb` (its `hbAnn`); the kits' readers (`RaftRPC.AppendEntries`, the
+tracer's flight step) weaken `ca.hb ∧ isHb` to their wire's (`aeResp_hb_mono`). The tracer's obligation (`aeReplyResp`)
+gets raft's answer at `(raftAnn …).hb ∧ isHb` and gives back the wire's `aeResp` (at `(wa i).hb ∧ isHb`), so the
+flight step stays generic in `wa`.
+
+**R11 (`rxPv`): the design, and why it is not closed here.** `accOk_replyPrevote` (and `…Led`) needs, at the reply's
+report of a pre-vote of `c` for `T` with request fields `li lt`: (P1) `c ∈ σ.srvs`; for a grant (P2) `c ≠ i`, (P3)
+`v.cur.term ≤ T`, (P4) `upToDate li lt v.cur.log`; and the wire's answer (`antWaResp (.pv …) true`) needs (P5) the
+pre-grant's token `Tok.fact (preGrantFactOf i c T)`, which `sim_replyPrevote` mints only given `PvTok S c T li lt` (the
+request's fact `pvFactOf c T li lt ∈ S.msgs`, or `T ≤ currentTerm[c]`).
+
+| # | need | where it can come from | cost |
+|---|---|---|---|
+| P1, P2 | `c ∈ srvs`, `c ≠ i` | the sender: `preElectSelf` sends with its own header (`c = i_s`, `isSrv i_s`) to a voter `j ≠ i_s` (its `ID == localID` branch is the self-vote). `isTransport`'s pre-vote premise gains `isSrv γ c ∗ ⌜c ≠ j⌝` (raft gives it; the kit transports ignore it), the tracer's `pvLaw` passes it to `antWaReq (.pv c T …) := isSrv c ∗ ⌜c ≠ j⌝`, `pvRxLaw` to `pvRepH` | small |
+| P3, P4 | the grant's term and up-to-dateness against the replier's log | raft: `requestPreVote` grants only past its term check and its `lastTerm`/`lastIdx` comparison (`getLastEntry`'s `Hlxy`). But `NetMsg.pv c T` has no `li lt`: `respFreshS`/`respFreshImg` cannot state P4. Needs `NetMsg.pv c T li lt` (and `pvReq rq c T li lt` with the fields' equations, as `rvReq`), then `respFreshS (.pv c T li lt) ok rt s := (rt = s.term ∨ (rt = T ∧ s.term < T)) ∧ (ok = true → s.term ≤ T ∧ upToDate li lt s.log)` and its image form over `im.ub`, `im.log` (the frozen view's `v.dur.term`, `v.dur.log`) | ~25 files: `NetMsg`'s every `.pv` (raft's `reqAnn`/`respAnn`/`respFresh`, `pgAnn`'s `∃ li lt`, `requestPreVote`, `preElectSelf`, the kits' and the tracer's pre-vote transports, `Proto/Hooks`' `respTok`, `Proto/Link`'s `Countable`) |
+| P5 | `PvTok` at the reply | only the sender: the request's fact is added by the binding's send (`State.send`, `prevote`: `sendPreVote`) **only if** the sender is reported `candidate`, `T = currentTerm + 1` and `(li, lt)` is its log's last entry, else the request is no fact and `PvTok` needs `T ≤ currentTerm[c]` (the candidate moved past `T`) at the reply. `sim_sendPrevote.law` exports no token (`Sim/Defs.lean` 1063: `Sim` only), and the sender's tracer knows none of the three at the send (`preElectSelf`'s goroutines send concurrently with the main loop: the role and term may have moved). Needs (a) a `Sim` law `sim_sendPrevote` with the token: under `role = candidate ∧ T = currentTerm+1 ∧ (li, lt) = last` the fact's `TokOk` (as `sim_sendTimeoutNow`'s), (b) a raft hook giving the sending goroutine those facts or a token that the term has moved (as `ElectHooks.led` for TimeoutNow), (c) the tracer's `ant_pvSend` minting the fact and the wire carrying it | a `Sim` contract and an election hook: outside hl's brief (no `Sim/` contract change; hk holds the election hooks) |
+
+Without P5 a grant's reply report cannot give the wire's pre-grant token, so `pvRepH` stays open; P1-P4 alone would
+close only the refusals. hl does not build R11 (P1-P4's ~25-file `NetMsg` change, conflicting with hk's
+`respLaw`/`requestPreVote` edits, buys nothing until P5 exists): `AntOpenAt.rxPv` stays, its gap now precise (above).

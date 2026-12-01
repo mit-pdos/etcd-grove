@@ -93,7 +93,7 @@ def antWaResp (γ : AntNames) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : IP
 /-- **The deployment's wire** (`SrvT.wa`, `LawCh.wa`): `antWaReq`, `antWaResp`, and the responders' `noSnap`. -/
 def antWa (γ : AntNames) (γg : gprot.GNames) (j : SID) : ChanAnn GF :=
   ⟨antWaReq γ γg j, fun m _ ok rt => antWaResp γ j m ok rt, true, fun _ _ => iprop(True), fun _ _ => iprop(True),
-    fun _ => iprop(True)⟩
+    fun _ => iprop(True), True⟩
 
 /-- (#68 H2b, helper fm) The wire carries nothing about the response channel. -/
 theorem antWa_ch (γ : AntNames) (γg : gprot.GNames) (j : SID) : ∀ m γc, ⊢ (antWa (GF := GF) γ γg j).ch m γc := by

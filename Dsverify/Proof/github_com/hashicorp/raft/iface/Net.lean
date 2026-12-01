@@ -298,6 +298,17 @@ theorem aeFail_false (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T pre
     ⊢ aeFail (GF := GF) γ false rp j T prev hb := by
   unfold aeFail; ileft; ipureintro; exact Or.inl rfl
 
+/-- (#68 H2b, helper hl: R7) An AppendEntries response's heartbeat allowance weakened. -/
+theorem aeResp_hb_mono (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T k : Nat) (hb hb' : Prop) (ss : Snap)
+    (h : hb → hb') : aeResp (GF := GF) γ rp j T k hb ss ⊢ aeResp γ rp j T k hb' ss := by
+  unfold aeResp
+  iintro ⟨Ht, Hs, Hh⟩
+  iframe Ht Hh
+  icases Hs with (%hf | ⟨(%hh | Ha), Hw⟩)
+  · ileft; ipureintro; exact hf
+  · iright; iframe Hw; ileft; ipureintro; exact h hh
+  · iright; iframe Hw; iright; iexact Ha
+
 /-- (#68 H2b, helper rb) **The receiver's own leader commits against a request** (sd's finding 2): with the
 hook set, an own leader commit of `j` from before `T` covered by the request's commit index is within its
 last index. -/
@@ -513,20 +524,24 @@ structure ChanAnn (GF : BundledGFunctors) where
   /-- (#68 H2b, helper hc: FC2) what a success answer to an AppendEntries says of the name of the monotone ghost its
   commit lower bound is of (`aeRespQ`): raft's channel the client's tie (`NetHooks.tieC`), any other nothing. -/
   tc : GName → IProp GF := fun _ => iprop(True)
+  /-- (#68 H2b, helper hl: R7) may a success answer to a heartbeat-shaped AppendEntries come without its
+  acknowledgement (`aeRespQ`'s `isHb` disjunct): the heartbeat handler's channel (`hbAnn`) yes, raft's channel
+  (`raftAnn`) by the hook `NetHooks.hb` (`True` by default). -/
+  hb : Prop := True
 
 /-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
 (`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
 `Respond`); (helper hc: F1) an error answer gives the request's flight and channel tokens back. -/
 abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
   ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j, fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc),
-    hk.net.tieC j⟩
+    hk.net.tieC j, hk.net.hb⟩
 
 /-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
 abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
   ⟨reqAnn hk j, fun _ _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True),
-    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc), hk.net.tieC j⟩
+    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc), hk.net.tieC j, True⟩
 
 /-- (#68 H2b, helper fm) The trivial hooks' channel token holds. -/
 theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).ch m γc := by
@@ -548,10 +563,11 @@ theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn
 /-- (#68 H2b) The response asked of server `j` for an AppendEntries `m` (`ca.resp`, from the struct's
 `Success` and `Term`), after raft's facts (`aeResp`); (helper hc: FC2) a success answer with a lower bound of the
 responder's commit index, the request's `min lci (prev + |ents|)` (raft sets its commit index to at least that before
-it answers), of the monotone ghost the channel's `tc` names. -/
+it answers), of the monotone ghost the channel's `tc` names (helper hl: R7) The `isHb` disjunct of a success only on a channel
+that allows it (`ca.hb`: the heartbeat handler's). -/
 def aeRespQ (γ : GNames) (ca : ChanAnn GF) (j snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
     (ss : Snap) (γc : SpscNames) (q : Loc) : IProp GF :=
-  iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
+  iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (ca.hb ∧ isHb prev ents lci) ss ∗
     ca.resp (.ae snd T prev pt ents lci) γc rp.Success' (uint.nat rp.Term') ∗
     aeFail γ ca.ns rp j T prev (isHb prev ents lci) ∗
     (⌜rp.Success' = false⌝ ∨ ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))))
