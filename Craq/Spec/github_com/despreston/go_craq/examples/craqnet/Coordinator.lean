@@ -37,11 +37,12 @@ variable [net.rpc.Assumptions] [π : NetProtoGS]
 local notation "kpkg" => pkg_id.github_com.despreston.go_craq.examples.craqnet
 
 /-- `Coordinator(d)`: go-craq's coordinator, on a machine of at most `2 ^ 31` threads (net/rpc's
-server), its boot resources (`rpcBootRes`) and the coordinator's share of the run. -/
+server), its boot resources (`rpcBootRes`, with `rpcEnv` its receipt bound) and the coordinator's share of the run. -/
 abbrev Coordinator.spec [craq_dist.DeployCfg] : Prop :=
   ∀ (cfg : Cfg GF) (v : Deployment), threadBound GF ≤ 2 ^ 31 → cfgOf cfg →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ craq_dist.deployRepr v craq_dist.DeployCfg.cfgD ∗
-      rpcBootRes ∗ craqCtx cfg ∗ coordRes cfg ∗ threadTok }}
+      codecFresh ∗ muxOwner [] ∗ rpcEnv ∗ defaultSrvFresh ∗ net.http.httpSrvEnv (GF := GF) ∗
+      craqCtx cfg ∗ coordRes cfg ∗ threadTok }}
     (App (Val (@! github_com.despreston.go_craq.examples.craqnet.Coordinator)) (Val #v))
   {{ RET #(); threadTok }}
 

@@ -42,7 +42,8 @@ abbrev Node.spec [craq_dist.DeployCfg] : Prop :=
   ∀ (cfg : Cfg GF) (i : Nat) (v : Deployment), threadBound GF ≤ 2 ^ 31 → cfgOf cfg →
     i < craq_dist.DeployCfg.cfgD.nn →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ craq_dist.deployRepr v craq_dist.DeployCfg.cfgD ∗
-      rpcBootRes ∗ craqCtx cfg ∗
+      codecFresh ∗ muxOwner [] ∗ rpcEnv ∗ defaultSrvFresh ∗ net.http.httpSrvEnv (GF := GF) ∗
+      craqCtx cfg ∗
       nodeRes cfg (craq_dist.DeployCfg.cfgD.chain.getD i []) ∗
       joinTicket cfg.γ (craq_dist.DeployCfg.cfgD.chain.getD i []) ∗
       addrProto (Gg := hG.goose_globalGS)

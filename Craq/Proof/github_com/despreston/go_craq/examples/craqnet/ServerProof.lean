@@ -1,9 +1,9 @@
 /-
-The craq kit's server machines (kit.go's `Server`, `runNode`) and the codec's registration
+craq's server machines (`craqnet.go`'s `Coordinator`, `Node`, `runNode`) over the deployment
 (`Register`): over Net's `SetCodec`, go-craq's packages' specs (`Specs.lean`, taken as theorem
 arguments as paxos's `KitProof.lean` does), the bindings' receivers (`Netrpc/BindingsProof.lean`)
-and net/rpc over HTTP's server side (Net's `RegisterName.spec_fresh` and `HandleHTTP.spec`, proved,
-and `RpcHttpServe`'s `ListenAndServe`, H3).
+and net/rpc over HTTP's server side (Net's `RegisterName.spec_fresh`, `HandleHTTP.spec` and
+`http.ListenAndServe.spec_rpc`, proved; the last takes the machine's thread token).
 
 Preconditions from the machine's boot (`rpcBootRes`, `BootLinked.lean`): its codec registry at its
 initial state (`codecFresh`: `codecUnset` and `codecMu`'s mutex), its mux at its initial state
@@ -14,6 +14,11 @@ net/rpc and net/http variables (`rpcEnv`); and the machine's thread bound `threa
 module
 
 public import Craq.Proof.github_com.despreston.go_craq.examples.craqnet.KitSpecs
+public import Craq.Spec.github_com.despreston.go_craq.examples.craqnet.Coordinator
+public import Craq.Spec.github_com.despreston.go_craq.examples.craqnet.Node
+public import Craq.Spec.github_com.despreston.go_craq.examples.craqnet.WellFormed
+public import Net.Spec.net.http.ListenAndServe
+public import Net.Proof.net.rpc.HTTPPaths
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Specs
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Netrpc.BindingsProof
 public import Net.Spec.net.rpc.SetCodec
@@ -185,8 +190,9 @@ theorem srvServes_coord (cfg : Cfg GF) (γs : GName)
     iapply coordSpec_errOk
   · simp [hsvc] at Hs
 
-/-- **The coordinator's machine**, `Server(1)`. -/
-theorem wp_Server1 [rs : RpcHttpServe GF]
+/-- **The coordinator's machine**, `Coordinator(d)`. -/
+theorem Coordinator.wp_proof [craq_dist.DeployCfg]
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_RegisterName : net.rpc.RegisterName.spec_fresh (GF := GF) (hG := hG))
     (wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG))
     (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG))
@@ -194,34 +200,37 @@ theorem wp_Server1 [rs : RpcHttpServe GF]
     (wp_cStart : coordinator.wp_Start.spec (GF := GF) (hG := hG))
     (h_csvc : coordinator.coord_svc.spec (GF := GF) (hG := hG))
     (h_fact : netrpc.factory.spec (GF := GF) (hG := hG))
-    (cfg : Cfg GF) (htb : threadBound GF ≤ 2 ^ 31)
-    (hc : cfg.cAddr = go!"127.0.0.1:7501") (hlen : cfg.chain.length < 2 ^ 31 - 1) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ codecFresh ∗ muxOwner [] ∗
-        rpcEnv ∗ defaultSrvFresh ∗ craqCtx cfg ∗ coordRes cfg }}
-      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.Server)) (Val #(W64 1)))
-    {{ RET #(); True }} := by
-  wp_start as ⟨Hcf, Hmux, #Hre, Hfresh, #Hctx, Hres⟩
+    (wp_LAS : net.http.ListenAndServe.spec_rpc (GF := GF) (hG := hG)) :
+    Coordinator.spec (GF := GF) (hG := hG) := by
+  intro cfg v htb hcfg
+  have hWF := craq_dist.DeployCfg.cfgWF
+  have hlen : cfg.chain.length < 2 ^ 31 - 1 := by
+    rw [hcfg.2, craq_dist.Deployment.length_chain]
+    have := hWF.nn_le; simp only [craq_dist.maxNodes] at this; omega
+  have hok : addrOk cfg.cAddr = true := by
+    rw [hcfg.1]; exact hWF.ok _ (by simp [craq_dist.Deployment.addrs])
+  wp_start as ⟨#Hd, Hcf, Hmux, #Hre, Hfresh, #Hsenv, #Hctx, Hres, Htok⟩
+  ihave #Hd' := Hd
+  iunfold craq_dist.deployRepr at Hd'
+  icases Hd' with ⟨%Hco, -, -⟩
   iunfold defaultSrvFresh at Hfresh
   icases Hfresh with ⟨%γs, %γf, #Hdsv, Hso⟩
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.net.rpc $$ []
   · iPkgInit
   ihave #Hhttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
   · iPkgInit
-  ihave #Hco : isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator $$ []
+  ihave #Hco' : isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator $$ []
   · iPkgInit
   ihave #Hnr : isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.transport.netrpc $$ []
   · iPkgInit
   wp_auto
+  wp_apply wp_WellFormed v _ $$ []
+  · iframe #
+  rw [decide_eq_true hWF]
+  (try iintro -)
+  wp_auto
   wp_apply wp_Register wp_SetCodec $$ [Hcf] as #Hcs
   · iframe
-  wp_apply wp_ServerAddrs as %sl Hsl
-  ihave %Hal := ownSlice_len _ _ _ $$ Hsl
-  have hb : 0 ≤ sint.Z (W64 1 - W64 1) ∧ sint.Z (W64 1 - W64 1) < sint.Z sl.len := by
-    have := Hal.1; simp only [serverAddrs, List.length_cons, List.length_nil] at this; word
-  simp only [hb, _root_.and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index sl (sint.Z (W64 1 - W64 1)) serverAddrs _ go!"127.0.0.1:7501" hb.1
-    $$ [Hsl] with Hsl
-  · iframe; ipureintro; rfl
   (try wp_auto)
   ihave #Hready : rpcReady $$ []
   · unfold rpcReady; iframe Hrpc Hcs Hre
@@ -232,8 +241,8 @@ theorem wp_Server1 [rs : RpcHttpServe GF]
     ipureintro; exact hlen
   (try wp_auto)
   ipersist «cb»
-  ihave #Hsvc := h_csvc cfg c $$ [Hco Hc]
-  · iframe Hco Hc
+  ihave #Hsvc := h_csvc cfg c $$ [Hco' Hc]
+  · iframe Hco' Hc
   ihave #HcB : coordB cfg cb_ptr (ptrIface coordinator.Coordinator.ty c) $$ []
   · unfold coordB
     iframe Hnr Hpkg Hcs Hsvc
@@ -251,8 +260,7 @@ theorem wp_Server1 [rs : RpcHttpServe GF]
   ihave #Hserves := srvServes_coord cfg γs Hss.1 $$ Hreg
   unfold rpcEnv
   icases Hre with ⟨%Hrb, #Hse, #Hhe, #Hcon⟩
-  rw [hc]
-  wp_apply wp_HandleHTTP γs craqCodec cfg.W (fun x => x = go!"127.0.0.1:7501") [] (by simp) (by simp) $$ [Hmux]
+  wp_apply wp_HandleHTTP γs craqCodec cfg.W (fun x => x = cfg.cAddr) [] (by simp) (by simp) $$ [Hmux]
     as ⟨Hmux, #Hmh⟩
   · isplitr
     · ipureintro; exact htb
@@ -278,18 +286,20 @@ theorem wp_Server1 [rs : RpcHttpServe GF]
     · iframe Hc
     ipureintro; first | rfl | simp | decide
   (try wp_auto)
-  wp_apply rs.ListenAndServe cfg.W (fun x => x = go!"127.0.0.1:7501") go!"127.0.0.1:7501" $$ []
-    as %e -
+  rw [Hco, ← hcfg.1]
+  wp_apply (wp_LAS cfg.W (fun x => x = cfg.cAddr) cfg.cAddr net.rpc.defaultRPCPath
+      net.rpc.litPattern_rpc net.rpc.defaultRPCPath_short) $$ [Htok] as %e Htok
   · isplitr
-    · ipureintro; exact htb
+    · iexact Hsenv
     isplitr
-    · ipureintro; exact ⟨by decide, rfl⟩
+    · ipureintro; exact ⟨hok, rfl⟩
     isplitr
     · iexact Ha
+    isplitr
     · iexact Hmh
+    · iexact Htok
   (try wp_auto)
-  iapply HΦ
-  itrivial
+  iapply HΦ $$ Htok
 
 /-- The chain node's registration serves its address (given that its methods accept the
 server's error answers: finding F3). -/
@@ -316,8 +326,8 @@ theorem rpcReady_codecSet : rpcReady (hG := hG) ⊢ net.rpc.codecSet craqCodec :
 theorem rpcReady_env : rpcReady (hG := hG) ⊢ rpcEnv := by
   unfold rpcReady; iintro ⟨-, -, #H⟩; iexact H
 
-/-- `runNode(id, a, conf)`: chain machine `id`'s node at `a`. -/
-theorem wp_runNode [rs : RpcHttpServe GF]
+/-- `runNode(d, i, conf)`: chain machine `i`'s node at its address `a`. -/
+theorem wp_runNode [craq_dist.DeployCfg]
     (wp_RegisterName : net.rpc.RegisterName.spec_fresh (GF := GF) (hG := hG))
     (wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG))
     (wp_kvNew : kv.wp_New.spec (GF := GF) (hG := hG))
@@ -326,15 +336,32 @@ theorem wp_runNode [rs : RpcHttpServe GF]
     (h_nsvc : node.node_svc.spec (GF := GF) (hG := hG))
     (h_fact : netrpc.factory.spec (GF := GF) (hG := hG))
     (wp_NewCC : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG))
-    (cfg : Cfg GF) (id : w64) (a : GoString) (conf : Conf) (htb : threadBound GF ≤ 2 ^ 31)
-    (hc : cfg.cAddr = go!"127.0.0.1:7501") (ha : a ∈ cfg.chain) (hok : addrOk a = true) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ rpcReady ∗ muxOwner [] ∗
-        defaultSrvFresh ∗ craqCtx cfg ∗ nodeRes cfg a ∗ joinTicket cfg.γ a ∗
-        net.rpc.errOk (nodeSpec cfg.γ cfg.chain a) }}
-      (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.runNode)) (Val #id))
-        (Val #a)) (Val #conf))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hready, Hmux, Hfresh, #Hctx, Hres, Htk, #HE⟩
+    (wp_LAS : net.http.ListenAndServe.spec_rpc (GF := GF) (hG := hG))
+    (cfg : Cfg GF) (v : Deployment) (i : Nat) (na : craq_dist.NodeAddrs) (conf : Conf)
+    (htb : threadBound GF ≤ 2 ^ 31) (hcfg : cfgOf cfg)
+    (hna : craq_dist.DeployCfg.cfgD.nodes[i]? = some na) :
+    {{ isPkgInit (PROP := IProp GF) kpkg ∗ craq_dist.deployRepr v craq_dist.DeployCfg.cfgD ∗
+        rpcReady ∗ muxOwner [] ∗ defaultSrvFresh ∗ net.http.httpSrvEnv (GF := GF) ∗ craqCtx cfg ∗
+        nodeRes cfg na.rpc ∗ joinTicket cfg.γ na.rpc ∗
+        net.rpc.errOk (nodeSpec cfg.γ cfg.chain na.rpc) ∗ threadTok }}
+      (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.runNode)) (Val #v))
+        (Val #(W64 (i : Int)))) (Val #conf))
+    {{ RET #(); threadTok }} := by
+  have hWF := craq_dist.DeployCfg.cfgWF
+  have hin : i < craq_dist.DeployCfg.cfgD.nodes.length := (List.getElem?_eq_some_iff.1 hna).1
+  have ha : na.rpc ∈ cfg.chain := by
+    rw [hcfg.2]; unfold craq_dist.Deployment.chain
+    exact List.mem_map_of_mem (List.mem_of_getElem? hna)
+  have hok : addrOk na.rpc = true :=
+    hWF.ok _ (craq_dist.Deployment.chain_sub _ _ (hcfg.2 ▸ ha))
+  have hnn := hWF.nn_le
+  simp only [craq_dist.Deployment.nn, craq_dist.maxNodes] at hnn
+  wp_start as ⟨#Hd, #Hready, Hmux, Hfresh, #Hsenv, #Hctx, Hres, Htk, #HE, Htok⟩
+  ihave #Hd' := Hd
+  iunfold craq_dist.deployRepr at Hd'
+  icases Hd' with ⟨%Hco, #Hns, -⟩
+  ihave %Hln := ownSlice_len _ _ _ $$ Hns
+  rw [List.length_map] at Hln
   iunfold defaultSrvFresh at Hfresh
   icases Hfresh with ⟨%γs, %γf, #Hdsv, Hso⟩
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.net.rpc $$ []
@@ -348,38 +375,40 @@ theorem wp_runNode [rs : RpcHttpServe GF]
   ihave #Hnr : isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.transport.netrpc $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_ServerAddrs as %sl Hsl
-  ihave %Hal := ownSlice_len _ _ _ $$ Hsl
-  have hb : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z sl.len := by
-    have := Hal.1; simp only [serverAddrs, List.length_cons, List.length_nil] at this; word
-  simp only [hb, _root_.and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index sl (sint.Z (W64 0)) serverAddrs _ go!"127.0.0.1:7501" hb.1
-    $$ [Hsl] with Hsl
-  · iframe; ipureintro; rfl
-  (try wp_auto)
-  wp_apply wp_kvNew as %st ⟨%γst, #Hst, Hso⟩
+  have hb : 0 ≤ sint.Z (W64 (i : Int)) ∧ sint.Z (W64 (i : Int)) < sint.Z v.Nodes'.len := by
+    constructor <;> word
+  rw [ite_eq_left hb]
+  icases ownSlice_elem_acc (sint.Z (W64 (i : Int))) na.val v.Nodes' DFrac.discard
+    (craq_dist.DeployCfg.cfgD.nodes.map craq_dist.NodeAddrs.val) hb.1
+    (by rw [show (sint.Z (W64 (i : Int))).toNat = i by word, List.getElem?_map, hna]; rfl)
+    $$ Hns with ⟨#Hna, -⟩
+  icases (NodeAddrs.NodeAddrs_access_load_RPC (GF := GF) _ na.val DFrac.discard).access_strict
+    $$ Hna with ⟨Hf, -⟩
+  wp_auto
+  wp_apply wp_kvNew as %st ⟨%γst, #Hst, Hso'⟩
   (try wp_auto)
   wp_apply wp_NewCC cfg as %cc Hcc
   · iframe Hready Hctx
   (try wp_auto)
   ihave #Hfact := h_fact cfg $$ [Hnr Hready Hctx]
   · iframe Hnr Hready Hctx
-  rw [← hc]
-  wp_apply wp_nNew cfg a _ γst _ cc $$ [Hres Hso Hcc] as %n ⟨#Hn, Hnst⟩
-  · iframe Hctx Hres Hso Hcc Hfact Hst
+  (try rw [show (craq_dist.NodeAddrs.val na).RPC' = na.rpc from rfl])
+  rw [Hco, ← hcfg.1]
+  wp_apply wp_nNew cfg na.rpc _ γst _ cc $$ [Hres Hso' Hcc] as %n ⟨#Hn, Hnst⟩
+  · iframe Hctx Hres Hso' Hcc Hfact Hst
     ipureintro; exact ha
   (try wp_auto)
   ipersist «nb»
-  ihave #Hsvc := h_nsvc cfg n a $$ [Hno Hn]
+  ihave #Hsvc := h_nsvc cfg n na.rpc $$ [Hno Hn]
   · iframe Hno Hn
   ihave #Hcs := rpcReady_codecSet $$ Hready
   ihave #Hre := rpcReady_env $$ Hready
-  ihave #HnB : nodeB cfg nb_ptr (ptrIface node.Node.ty n) a $$ []
+  ihave #HnB : nodeB cfg nb_ptr (ptrIface node.Node.ty n) na.rpc $$ []
   · unfold nodeB
     iframe Hnr Hpkg Hcs Hsvc
     iexact «nb»
-  ihave #Hrcv := nodeRcv_ok cfg nb_ptr _ a $$ HnB
-  wp_apply wp_RegisterName γs γf ∅ craqCodec go!"RPC" _ (nodeSpec cfg.γ cfg.chain a) go!"NodeBinding"
+  ihave #Hrcv := nodeRcv_ok cfg nb_ptr _ na.rpc $$ HnB
+  wp_apply wp_RegisterName γs γf ∅ craqCodec go!"RPC" _ (nodeSpec cfg.γ cfg.chain na.rpc) go!"NodeBinding"
     false (by decide) $$ [Hso] as %err ⟨%Herr, #Hreg, -⟩
   · iframe Hcs Hrcv Hdsv Hso
     ipureintro; simp [GMap.mem_iff]
@@ -388,14 +417,15 @@ theorem wp_runNode [rs : RpcHttpServe GF]
   unfold craqCtx
   icases Hctx with ⟨-, %Hss, Haddrs⟩
   icases BigSepL.bigSepL_cons.1 $$ Haddrs with ⟨-, Haddrs⟩
-  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 ha
-  ihave #Ha := BigSepL.bigSepL_lookup hi $$ Haddrs
-  have hac : a ≠ cfg.cAddr := fun h => Hss.2.2.1 (h ▸ ha)
-  ihave #Hserves := srvServes_node cfg a γs Hss.1 ha hac $$ [Hreg HE]
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 ha
+  ihave #Ha := BigSepL.bigSepL_lookup hj $$ Haddrs
+  have hac : na.rpc ≠ cfg.cAddr := fun h => Hss.2.2.1 (h ▸ ha)
+  ihave #Hserves := srvServes_node cfg na.rpc γs Hss.1 ha hac $$ [Hreg HE]
   · iframe Hreg HE
   unfold rpcEnv
   icases Hre with ⟨%Hrb, #Hse, #Hhe, #Hcon⟩
-  wp_apply wp_HandleHTTP γs craqCodec cfg.W (fun x => x = a) [] (by simp) (by simp) $$ [Hmux] as ⟨Hmux, #Hmh⟩
+  wp_apply wp_HandleHTTP γs craqCodec cfg.W (fun x => x = na.rpc) [] (by simp) (by simp) $$ [Hmux]
+    as ⟨Hmux, #Hmh⟩
   · isplitr
     · ipureintro; exact htb
     isplitr
@@ -417,7 +447,7 @@ theorem wp_runNode [rs : RpcHttpServe GF]
   (try wp_auto)
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
-  wp_apply wp_fork $$ [Hnst Htk «id» «conf» «n»]
+  wp_apply wp_fork $$ [Hnst Htk «i» «conf» «n»]
   · wp_auto
     wp_func_call
     wp_call
@@ -427,134 +457,112 @@ theorem wp_runNode [rs : RpcHttpServe GF]
     all_goals (
       wp_apply time.wp_Sleep
       (try wp_auto)
-      wp_apply wp_nStart cfg n a $$ [Hnst Htk]
+      wp_apply wp_nStart cfg n na.rpc $$ [Hnst Htk]
       · iframe Hn Hnst Htk
       iintro %err -
       wp_auto
       ipureintro; first | rfl | simp)
   (try wp_auto)
-  wp_apply rs.ListenAndServe cfg.W (fun x => x = a) a $$ [] as %e -
+  wp_apply (wp_LAS cfg.W (fun x => x = na.rpc) na.rpc net.rpc.defaultRPCPath
+      net.rpc.litPattern_rpc net.rpc.defaultRPCPath_short) $$ [Htok] as %e Htok
   · isplitr
-    · ipureintro; exact htb
+    · iexact Hsenv
     isplitr
     · ipureintro; exact ⟨hok, rfl⟩
     isplitr
     · iexact Ha
+    isplitr
     · iexact Hmh
+    · iexact Htok
   (try wp_auto)
-  iapply HΦ
-  itrivial
+  iapply HΦ $$ Htok
 
-/-- The server addresses are valid listen addresses. -/
-theorem serverAddrs_addrOk : serverAddrs.all addrOk = true := by decide
-
-/-- **A server machine**, `Server(id)`: the coordinator (`wp_Server1`), or chain machine `id`:
-its codec registered, it waits for the configuration (`awaitConf` in a goroutine), runs its node
-(`wp_runNode`) if `id ≤ N + 1`, then idles. The finding's premise: the nodes' `errOk` (F3, `HE`;
-discharged by `nodeSpec_errOk`). F1 is discharged: RemoveNode's method obligation is proved
-(`cnewArg_RemoveNode`, over `callRet`'s `errAny` branch). -/
-theorem Server.wp_proof [rs : RpcHttpServe GF]
+/-- **A chain machine**, `Node(d, i)`: its codec registered, it waits for the configuration
+(`awaitConf` in a goroutine), runs its node (`wp_runNode`), then idles. The nodes' `errOk` (F3,
+`HE`; discharged by `nodeSpec_errOk`). -/
+theorem Node.wp_proof [craq_dist.DeployCfg]
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_RegisterName : net.rpc.RegisterName.spec_fresh (GF := GF) (hG := hG))
     (wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG))
     (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG))
-    (wp_cNew : coordinator.wp_New.spec (GF := GF) (hG := hG))
-    (wp_cStart : coordinator.wp_Start.spec (GF := GF) (hG := hG))
-    (h_csvc : coordinator.coord_svc.spec (GF := GF) (hG := hG))
-    (h_fact : netrpc.factory.spec (GF := GF) (hG := hG))
     (wp_kvNew : kv.wp_New.spec (GF := GF) (hG := hG))
     (wp_nNew : node.wp_New.spec (GF := GF) (hG := hG))
     (wp_nStart : node.wp_Start.spec (GF := GF) (hG := hG))
     (h_nsvc : node.node_svc.spec (GF := GF) (hG := hG))
+    (h_fact : netrpc.factory.spec (GF := GF) (hG := hG))
     (wp_NewCC : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG))
+    (wp_LAS : net.http.ListenAndServe.spec_rpc (GF := GF) (hG := hG))
     (wp_awaitConf : awaitConf.spec (GF := GF) (hG := hG))
     (HE : ∀ (cfg : Cfg GF) (a : GoString),
       ⊢ net.rpc.errOk (nodeSpec (G := hG.goose_globalGS) cfg.γ cfg.chain a)) :
-    Server.spec (GF := GF) (hG := hG) := by
-  intro cfg id htb hcfg h1 h6
-  have hc : cfg.cAddr = go!"127.0.0.1:7501" := hcfg.1
-  by_cases hid : id = W64 1
-  · subst hid
-    have hres : serverRes cfg (uint.nat (W64 1)) = coordRes cfg := by simp [serverRes]
-    rw [hres]
-    exact wp_Server1 wp_RegisterName wp_HandleHTTP wp_SetCodec wp_cNew wp_cStart h_csvc h_fact cfg htb hc
-      (by rw [hcfg.2]; decide)
-  have hn1 : uint.nat id ≠ 1 := fun h => hid (by word)
-  obtain ⟨a, ha, hmem⟩ := serverAddrs_chain (uint.nat id - 1) (by omega) (by omega)
-  have hga : serverAddrs.getD (uint.nat id - 1) [] = a := by
-    simp [List.getD_eq_getElem?_getD, ha]
-  have hres : serverRes cfg (uint.nat id) = iprop(nodeRes cfg a ∗ joinTicket cfg.γ a ∗
-      addrProto (Gg := hG.goose_globalGS) (confAddrs.getD (5 + uint.nat id - 1) []) confProto
-        confProto) := by
-    unfold serverRes; rw [if_neg hn1, hga]
-  rw [hres]
-  wp_start as ⟨Hcf, Hmux, #Henv, Hdsv, #Hctx, Hres, Htk, #Hca⟩
+    Node.spec (GF := GF) (hG := hG) := by
+  intro cfg i v htb hcfg hi
+  have hWF := craq_dist.DeployCfg.cfgWF
+  obtain ⟨na, hna⟩ : ∃ na, craq_dist.DeployCfg.cfgD.nodes[i]? = some na :=
+    ⟨_, List.getElem?_eq_getElem hi⟩
+  have hga : craq_dist.DeployCfg.cfgD.chain.getD i [] = na.rpc := by
+    unfold craq_dist.Deployment.chain
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, hna]; rfl
+  have hgc : (craq_dist.DeployCfg.cfgD.nodes.map craq_dist.NodeAddrs.conf).getD i [] = na.conf := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, hna]; rfl
+  rw [hga, hgc]
+  have hnn := hWF.nn_le
+  simp only [craq_dist.Deployment.nn, craq_dist.maxNodes] at hnn hi
+  wp_start as ⟨#Hd, Hcf, Hmux, #Henv, Hdsv, #Hsenv, #Hctx, Hres, Htk, #Hca, Htok⟩
+  ihave #Hd' := Hd
+  iunfold craq_dist.deployRepr at Hd'
+  icases Hd' with ⟨%Hco, #Hns, -⟩
+  ihave %Hln := ownSlice_len _ _ _ $$ Hns
+  rw [List.length_map] at Hln
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.net.rpc $$ []
   · iPkgInit
   wp_auto
+  wp_apply wp_WellFormed v _ $$ []
+  · iframe #
+  rw [decide_eq_true hWF]
+  (try iintro -)
+  wp_auto
+  wp_if_destruct
+  · exfalso; word
   wp_apply wp_Register wp_SetCodec $$ [Hcf] as #Hcs
   · iframe
-  wp_apply wp_ServerAddrs as %sl Hsl
-  ihave %Hal := ownSlice_len _ _ _ $$ Hsl
-  have hsl : sint.Z sl.len = 6 := by
-    have := Hal.1; simp only [serverAddrs, List.length_cons, List.length_nil] at this; word
-  rw [ite_eq_left ⟨by word, by rw [hsl]; word⟩]
-  wp_apply wp_load_slice_index sl (sint.Z (id - W64 1)) serverAddrs _ a (by word) $$ [Hsl]
-    with Hsl
-  · iframe; ipureintro; rw [show (sint.Z (id - W64 1)).toNat = uint.nat id - 1 by word]; exact ha
-  (try wp_auto)
-  wp_if_destruct
-  · exact absurd (by word) hn1
-  wp_apply wp_make_conf_chan as %ch ⟨%γch, #Hbag⟩
-  wp_apply wp_ConfAddrs as %cfgs Hcfgs
-  ihave %Hcl := ownSlice_len _ _ _ $$ Hcfgs
-  have hcl : sint.Z cfgs.len = 11 := by
-    have := Hcl.1; simp only [confAddrs, List.length_cons, List.length_nil] at this; word
-  have hidx : (sint.Z (W64 5 + id - W64 1)).toNat = 5 + uint.nat id - 1 := by word
-  have hcn : 5 + uint.nat id - 1 < confAddrs.length := by
-    simp only [confAddrs, List.length_cons, List.length_nil]; omega
-  list_elem confAddrs (5 + uint.nat id - 1) as ca
-  have hca : ca = confAddrs.getD (5 + uint.nat id - 1) [] := by
-    rw [List.getD_eq_getElem?_getD, Hca_lookup]; rfl
-  subst hca
-  rw [ite_eq_left ⟨by word, by rw [hcl]; word⟩]
-  wp_apply wp_load_slice_index cfgs (sint.Z (W64 5 + id - W64 1)) confAddrs _ _ (by word)
-    $$ [Hcfgs] with Hcfgs
-  · iframe; ipureintro; rw [hidx]; exact Hca_lookup
-  wp_apply wp_fork $$ []
-  · wp_apply wp_awaitConf _ γch ch $$ [] as %hf
+  wp_apply (wp_make_conf_chan (uint.nat (W64 (craq_dist.DeployCfg.cfgD.nodes.length : Int))))
+    as %ch ⟨%γch, #Hbag⟩
+  have hb : 0 ≤ sint.Z (W64 (i : Int)) ∧ sint.Z (W64 (i : Int)) < sint.Z v.Nodes'.len := by
+    constructor <;> word
+  rw [ite_eq_left hb]
+  icases ownSlice_elem_acc (sint.Z (W64 (i : Int))) na.val v.Nodes' DFrac.discard
+    (craq_dist.DeployCfg.cfgD.nodes.map craq_dist.NodeAddrs.val) hb.1
+    (by rw [show (sint.Z (W64 (i : Int))).toNat = i by word, List.getElem?_map, hna]; rfl)
+    $$ Hns with ⟨#Hna, -⟩
+  icases (NodeAddrs.NodeAddrs_access_load_Conf (GF := GF) _ na.val DFrac.discard).access_strict
+    $$ Hna with ⟨Hf, -⟩
+  wp_auto
+  have hlw : v.Nodes'.len = W64 (craq_dist.DeployCfg.cfgD.nodes.length : Int) := by word
+  wp_apply wp_fork $$ [Hf]
+  · rw [hlw]
+    wp_apply wp_awaitConf na.conf _ γch ch $$ [] as %hf
     · iframe #
     exact hf.elim
-  wp_apply wp_recv_msg γch ch $$ [] as %m Hm
+  wp_apply wp_recv_msg _ γch ch $$ [] as %m Hm
   · iframe #
-  unfold msgOk
-  icases Hm with ⟨%Hcok, -⟩
   (try wp_auto)
-  wp_if_destruct
-  · wp_apply wp_runNode wp_RegisterName wp_HandleHTTP wp_kvNew wp_nNew wp_nStart h_nsvc h_fact wp_NewCC cfg id a _ htb hc
-      (by rw [hcfg.2]; exact hmem)
-      (List.all_eq_true.1 serverAddrs_addrOk a (List.mem_of_mem_tail hmem)) $$ [Hmux Hdsv Hres Htk]
-    · iframe Hmux Hdsv Hres Htk
-      iframe #
-      isplitr
-      · unfold rpcReady; iframe #
-      iapply HE
-    (try wp_auto)
-    ihave HI : (True : IProp GF) $$ []
-    · itrivial
-    wp_for HI
-    (try rw [if_pos (by simp)])
-    (try wp_auto)
-    wp_apply time.wp_Sleep
-    wp_for_post
-    iframe
-  · ihave HI : (True : IProp GF) $$ []
-    · itrivial
-    wp_for HI
-    (try rw [if_pos (by simp)])
-    (try wp_auto)
-    wp_apply time.wp_Sleep
-    wp_for_post
-    iframe
+  wp_apply wp_runNode wp_RegisterName wp_HandleHTTP wp_kvNew wp_nNew wp_nStart h_nsvc h_fact wp_NewCC
+      wp_LAS cfg v i na _ htb hcfg hna $$ [Hmux Hdsv Hres Htk Htok] as Htok
+  · iframe Hmux Hdsv Hres Htk Htok
+    iframe #
+    isplitr
+    · unfold rpcReady; iframe #
+    iapply HE
+  (try wp_auto)
+  ihave HI : (True : IProp GF) $$ []
+  · itrivial
+  wp_for HI
+  (try rw [if_pos (by simp)])
+  (try wp_auto)
+  wp_apply time.wp_Sleep
+  wp_for_post
+  iframe
 
 end proof
 
