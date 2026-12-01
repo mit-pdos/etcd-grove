@@ -259,6 +259,7 @@ theorem srvSlot_init (γ : AntNames) (γa : SID → GName) (i : SID) (m : Img) :
     unfold ftB ftH
     iframe Ht1 Ht2 Hr
     isplitr; · iapply BigSepM.bigSepM_empty.2; iempintro
+    isplitr; · rw [openMsg_none]; unfold vfO; itrivial
     ipureintro
     refine ⟨(fun _ h => by cases h), ?_⟩
     unfold RpOk

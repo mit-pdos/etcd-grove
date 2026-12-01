@@ -182,6 +182,23 @@ theorem slot_entry {F : GMap SpscNames (NetMsg × FSt)} {E : GMap SpscNames Ent}
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     exact ⟨e, rfl, h.1.symm, h.2.symm⟩
 
+/-- (helper hj) The open entry's request across an entry's change that keeps its request. -/
+theorem openMsg_insert_same {E : GMap SpscNames Ent} {k : SpscNames} {e e' : Ent} (o : Option SpscNames)
+    (he : E.lookup k = some e) (hm : e'.m = e.m) : openMsg (E.insert k e') o = openMsg E o := by
+  cases o with
+  | none => rfl
+  | some j =>
+    unfold openMsg
+    by_cases hj : k = j
+    · subst hj; simp only [Option.bind_some]; rw [GMap.lookup_insert, he]; simp [hm]
+    · simp only [Option.bind_some]; rw [GMap.lookup_insert_ne _ _ hj]
+
+/-- (helper hj) The open entry's request, read off the cell. -/
+theorem openMsg_open {E : GMap SpscNames Ent} {k : SpscNames} {e : Ent} (he : E.lookup k = some e) :
+    openMsg E (some k) = some e.m := by
+  unfold openMsg; simp only [Option.bind_some]; rw [he]; rfl
+
+
 end pure
 
 section defs
@@ -294,15 +311,15 @@ theorem ghostVar_three {A : Type} [Pos.Countable A] (g : GName) (a b c : A) :
 
 /-- (helper he) The slot's extras across an entry's stage moved within the answered ones. -/
 theorem slotX_set (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
-    (o : Option SpscNames) (k : SpscNames) (e e' : Ent) (he : E.lookup k = some e) (hcl : e'.cl = e.cl)
-    (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) :
+    (o : Option SpscNames) (k : SpscNames) (e e' : Ent) (he : E.lookup k = some e) (hm : e'.m = e.m)
+    (hcl : e'.cl = e.cl) (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) :
     slotX (GF := GF) γ i FD E o ⊢ slotX γ i FD ((E.delete k).insert k e') o := by
   unfold slotX
-  iintro ⟨%f, %RP, H1, H2, H3, H4, %h⟩
+  iintro ⟨%f, %RP, H1, H2, H3, H4, H5, %h⟩
   iexists f, RP
-  iframe H1 H2 H3 H4
+  rw [GMap.insert_delete, openMsg_insert_same o he hm]
+  iframe H1 H2 H3 H4 H5
   ipureintro
-  rw [GMap.insert_delete]
   exact slotXOk_set h k e e' he hcl hpe hpe'
 
 /-! ## The hooks -/
@@ -340,7 +357,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   iunfold srvSlot at Hsl
   icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, Hvo, %hx⟩
   unfold ftH
   ihave %hf := ghostVar_agree _ _ _ _ _ $$ Hf Hft
   subst hf
@@ -395,17 +412,17 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .ans, e.cl, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm Hvo] with -
   · unfold srvSlot
     iexists a, Md, kc, F.insert γc (e.m, FSt.ans), FD.insert γc (e.m, ok, rt, m0), (EE.delete γc).insert γc ⟨e.m, .ans, e.cl, false⟩, o
     iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-    isplitl [Hf Hft Hrp Hrpm]
+    isplitl [Hf Hft Hrp Hrpm Hvo]
     · unfold slotX
       iexists none, RP
       unfold ftB ftH
-      iframe Hf Hft Hrp Hrpm
+      rw [GMap.insert_delete, openMsg_insert_same (e' := ⟨e.m, .ans, e.cl, false⟩) o he rfl]
+      iframe Hf Hft Hrp Hrpm Hvo
       ipureintro
-      rw [GMap.insert_delete]
       exact slotXOk_ans hx.2 γc e ⟨e.m, .ans, e.cl, false⟩ he hecl' hecl' _
     ipureintro
     rw [GMap.insert_delete]
@@ -441,7 +458,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .sent, e2.cl, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE2 γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 rfl (by rw [hes2]; simp) (by simp) $$ Hx
+  ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp) $$ Hx
   imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
   · unfold srvSlot
     iexists a2, Md2, kc2, F2.insert γc (e.m, FSt.sent), FD2, (EE2.delete γc).insert γc ⟨e.m, .sent, e2.cl, false⟩, o2
@@ -543,7 +560,7 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
       ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .sent, e.cl, true⟩)
         ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE γi))).2 $$ [Hk HE]
       · iframe Hk HE
-      ihave Hx := slotX_set ac.γ i FD EE (some γi) γi e ⟨e.m, .sent, e.cl, true⟩ he rfl (by rw [hst]; simp) (by simp) $$ Hx
+      ihave Hx := slotX_set ac.γ i FD EE (some γi) γi e ⟨e.m, .sent, e.cl, true⟩ he rfl rfl (by rw [hst]; simp) (by simp) $$ Hx
       imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
       · unfold srvSlot
         iexists a, Md, kc, F, FD, (EE.delete γi).insert γi ⟨e.m, .sent, e.cl, true⟩, some γi
@@ -579,7 +596,7 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
           ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e)
             (x := ⟨e.m, .sent, e2.cl, false⟩) ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE2 γi))).2 $$ [Hk HE]
           · iframe Hk HE
-          ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γi e2 ⟨e.m, .sent, e2.cl, false⟩ he2 rfl (by rw [hes2]; simp) (by simp) $$ Hx
+          ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γi e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp) $$ Hx
           imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
           · unfold srvSlot
             iexists a2, Md2, kc2, F2, FD2, (EE2.delete γi).insert γi ⟨e.m, .sent, e2.cl, false⟩, o2

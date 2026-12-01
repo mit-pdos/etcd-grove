@@ -56,12 +56,13 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **What a request to `j` carries on the deployment's wire**: an append its copy ticket (`cpAnn`) and its
-sender's term token; a vote request its sender's term token and vote fact; a TimeoutNow its fact; an install
+sender's term token (helper hj: and leadership token, and the sender not `j`: §12.2 P-2); a vote request its sender's term token and vote fact; a TimeoutNow its fact; an install
 its sender's term token (never sent: no snapshot); a pre-vote nothing. Raft's request annotations (`reqAnn`)
 are made from them at the delivery. -/
 def antWaReq (γ : AntNames) (j : SID) : NetMsg → IProp GF
   | .ae snd T prev pt ents lci =>
-      iprop(cpAnn γ j (.ae snd T prev pt ents lci) ∗ tokF γ (.term (nameOf snd) (T : Int)) ∗ ⌜snd.length ≤ 64⌝)
+      iprop(cpAnn γ j (.ae snd T prev pt ents lci) ∗ tokF γ (.term (nameOf snd) (T : Int)) ∗ ⌜snd.length ≤ 64⌝ ∗
+        tokF γ (.leader (nameOf snd) (T : Int)) ∗ ⌜snd ≠ j⌝)
   | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)))
   | .pv _ _ => iprop(True)
   | .tn c => iprop(tokF γ (.fact (tnFact c j)) ∗ ⌜c.length ≤ 64⌝)

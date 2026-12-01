@@ -480,12 +480,35 @@ def RpOk (RP : GMap SpscNames RepV) (FD : GMap SpscNames (NetMsg × Bool × Nat 
     (aeOk y → x.2 = some y.2.2.1 ∧ aeLow y.1 ≤ x.1)) ∧
   ∀ k e, E.lookup k = some e → e.cl = true → e.st ≠ .pend → RP.lookup k ≠ none
 
+/-- (#68 H2b, helper hj: §12.2 P-1..P-9) **A quarter of node `i`'s flight pin** (`vfH`'s ghost variable): the deliverer
+splits its half at an append's `rpc.recv`, one quarter to the open entry (`vfP`), one kept. -/
+def vfQ (γ : AntNames) (i : SID) (o : Option Fact) : IProp GF := ghostVar (γ.vf i) (1 : Qp).half.half o
+
+/-- (helper hj) **What the open entry of the request `m` holds**: for an append, a quarter of the view's flight pin at
+its fact (the FSM's apply reads the view's `flight` by it), its sender's leadership token and its sender not `i`
+(`AeFolH`'s refutation); nothing for another request. -/
+def vfP (γ : AntNames) (i : SID) : NetMsg → IProp GF
+  | .ae snd T prev pt ents lci => iprop(vfQ γ i (some (aeFact snd i T prev pt ents lci)) ∗
+      tokF γ (.leader (nameOf snd) (T : Int)) ∗ ⌜snd ≠ i⌝)
+  | _ => iprop(True)
+
+/-- (helper hj) The request of the open entry (the cell's), if any. -/
+def openMsg (E : GMap SpscNames Ent) (o : Option SpscNames) : Option NetMsg :=
+  o.bind (fun k => (E.lookup k).map Ent.m)
+
+theorem openMsg_none (E : GMap SpscNames Ent) : openMsg E none = none := rfl
+
+/-- (helper hj) `vfP` of the open entry's request, if any. -/
+def vfO (γ : AntNames) (i : SID) : Option NetMsg → IProp GF
+  | some m => vfP γ i m
+  | none => iprop(True)
+
 /-- (#68 H2b, helper he: D1, D3) **The slot's extras**: the flight token's other half (`ftH`, `ftB`, `FtOk`) and the
-closed entries' reports (`γ.rp`, `repB`, `RpOk`). -/
+closed entries' reports (`γ.rp`, `repB`, `RpOk`); (helper hj) the open entry's `vfP`. -/
 def slotX (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
     (o : Option SpscNames) : IProp GF :=
   iprop(∃ (f : Option NetMsg) (RP : GMap SpscNames RepV), ftH γ i f ∗ ftB γ i f ∗ ghostMapAuth (γ.rp i) 1 RP ∗
-    ([∗map] _k ↦ x ∈ RP, repB γ i x) ∗ ⌜FtOk f E o ∧ RpOk RP FD E⌝)
+    ([∗map] _k ↦ x ∈ RP, repB γ i x) ∗ vfO γ i (openMsg E o) ∗ ⌜FtOk f E o ∧ RpOk RP FD E⌝)
 
 /-- (#68 H2b, helper he: §12.0 D2, as a pin) **Half of node `i`'s request in flight as its tracer's view has it**: the
 report state's half is at the view's `flight` (`antRV`), the other the delivering goroutine's. -/
@@ -566,6 +589,10 @@ instance repB_timeless γ i x : Timeless (repB (GF := GF) γ i x) := by
   rcases x with ⟨c, _ | T⟩ <;> (unfold repB; infer_instance)
 instance ftB_timeless γ i o : Timeless (ftB (GF := GF) γ i o) := by
   cases o <;> (unfold ftB; try unfold ftH) <;> infer_instance
+instance vfP_timeless γ i m : Timeless (vfP (GF := GF) γ i m) := by
+  cases m <;> (unfold vfP; try unfold vfQ) <;> infer_instance
+instance vfO_timeless γ i o : Timeless (vfO (GF := GF) γ i o) := by
+  cases o <;> (unfold vfO) <;> infer_instance
 instance slotX_timeless γ i FD E o : Timeless (slotX (GF := GF) γ i FD E o) := by
   unfold slotX ftH; infer_instance
 instance srvSlot_timeless γ γa i m : Timeless (srvSlot (GF := GF) γ γa i m) := by

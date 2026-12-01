@@ -493,10 +493,12 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         ihave #Htt : tokF ac.γ (.term (nameOf i) (T : Int)) $$ []
         · iunfold tokSet at Hnt; iapply Hnt; ipureintro; simp
         simp only [antWa, antWaReq]
-        iframe Htt
+        iframe Htt Htl
         isplitl
         · iapply cpOut_send $$ Hout
-        ipureintro; exact hsz.2.1 i (List.mem_of_getElem? hik))
+        isplitr
+        · ipureintro; exact hsz.2.1 i (List.mem_of_getElem? hik)
+        ipureintro; exact fun e => hji e.symm)
     r hfit
   iframe Hinv Hg Hrd Htl Htw Hlb
   iintro %r' HR Ha
