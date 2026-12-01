@@ -337,7 +337,7 @@ theorem client_pkg_facts : swift.handler.ClientPkgFacts (hG := hG) := by
 /-- The net callees (`SwNetDeps`), Net's. -/
 theorem swNetDeps : SwNetDeps (hG := hG) :=
   ⟨net.Dial.wp_proof, net.Listen.wp_proof, net.Listener.Accept.wp_proof, net.Conn.Read.wp_proof,
-    net.Conn.Write.wp_proof, net.Conn.Close.wp_proof, rabia.examples.rabianet.io.ReadFull.wp_proofLt⟩
+    net.Conn.Write.wp_proof, net.Conn.Close.wp_proof, net.io.ReadFull.wp_proofLt⟩
 
 /-- **Client machine `c`** (`Client(c)`), linked. -/
 theorem wp_Client [ρ : RemoteGS] : cnode.Client.spec (hG := hG) :=

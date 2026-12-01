@@ -47,7 +47,7 @@ structure SwNetDeps : Prop where
   read : net.Conn.Read.spec (GF := netDistGF) (hG := hG)
   write : net.Conn.Write.spec (GF := netDistGF) (hG := hG)
   close : net.Conn.Close.spec (GF := netDistGF) (hG := hG)
-  readFullLt : rabia.examples.rabianet.io.ReadFull.specLt (GF := netDistGF) (hG := hG)
+  readFullLt : net.io.ReadFull.specLt (GF := netDistGF) (hG := hG)
 
 /-- The listener `li` (`l`) at `a`, open, with its address (what `Listen` gives at a valid
 address). -/
