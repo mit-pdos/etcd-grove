@@ -99,7 +99,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   done := fun _ _ _ _ _ => iprop(True)
   wa := antWa N.γ
   flightR := fun _ _ => iprop(True)
-  cellR := fun _ => iprop(True)
+  cellR := fun _ _ => iprop(True)
   R := antRV (antACc D N h) N.γa γr
   roleR := fun i => antRoleR N.γ N.γg γr (γo i) i
   fired := fun _ _ => iprop(True)

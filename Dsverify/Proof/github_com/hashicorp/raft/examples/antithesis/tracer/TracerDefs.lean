@@ -50,8 +50,11 @@ structure TracerCtx [GooseExts] (GF : BundledGFunctors) where
   /-- (helper rxd) **The null cell's token** (exclusive): the idle cell (`nullCell`) always holds it; the deliverer
   takes it at its set (the store of the request in flight, under `replyMu`) and gives it to the delivery law's set
   step (`rxSet`), which makes raft's annotations of the request; the reply's obligation gives it back. So a
-  flusher at the idle cell, lent it, knows no request is with raft. -/
-  cellR : IProp GF
+  flusher at the idle cell, lent it, knows no request is with raft. (helper fd) Indexed by the request in flight's
+  response channel: the idle cell holds `cellR none`, the set step makes `cellR (some γc)` (`γc` the channel it
+  annotates the request with), the cell in flight holds it and lends it to a flusher (`flushArg`), and the flight's
+  end gives `cellR none` back. -/
+  cellR : Option SpscNames → IProp GF
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
@@ -143,7 +146,7 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
 /-- (helper rxb) **The idle cell** (no request in flight): its half of the taken flag `b` (the other half is the
 delivering goroutine's, `dlTok`), and the idle token `flightR null` unless the deliverer has taken it (`b`). -/
 def nullCell (tc : TracerCtx GF) (γd : GName) : IProp GF :=
-  iprop(∃ b : Bool, ghostVar γd (1 : Qp).half b ∗ (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR)
+  iprop(∃ b : Bool, ghostVar γd (1 : Qp).half b ∗ (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR none)
 
 open github_com.hashicorp.raft (RPC RPCResponse) in
 /-- (helper tx) **The request in flight `f`** (`replyMu`'s, with the deployment's ghost `flightR`): none, or
@@ -158,8 +161,9 @@ def flightCell (tc : TracerCtx GF) (γd : GName) (f : Loc) : IProp GF :=
       ⌜f ≠ null⌝ ∗ ⌜0 < sint.Z γi.chanName.chanCap⌝ ∗ ghostVar γd (1 : Qp).half false ∗
       f ↦□ github_com.hashicorp.raft.examples.antithesis.tracer.inFlight.mk rpc inC outC ∗
       isSpsc (V := RPCResponse) γi inC (fun _ v => Pin v) (fun _ => iprop(False)) ∗ spscConsumer (V := RPCResponse) γi [] ∗
-      github_com.hashicorp.raft.respCh γo outC Pout ∗
-      (∀ resp, Pin resp -∗ |={⊤}=> replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR)))
+      github_com.hashicorp.raft.respCh γo outC Pout ∗ tc.cellR (some γi) ∗
+      (∀ resp, Pin resp -∗ tc.cellR (some γi) -∗ |={⊤}=>
+        replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR none)))
 
 /-- `replyMu`'s invariant: the request in flight. -/
 def replyInv (t : Loc) (tc : TracerCtx GF) (γd : GName) : IProp GF :=
@@ -205,7 +209,7 @@ theorem dlTok_true (t : Loc) (tc : TracerCtx GF) :
 halves become `false`. -/
 theorem flightCell_set (tc : TracerCtx GF) (γd : GName) (f : Loc) :
     flightCell tc γd f ∗ ghostVar γd (1 : Qp).half true ⊢
-      |={⊤}=> ghostVar γd (1 : Qp).half false ∗ ghostVar γd (1 : Qp).half false ∗ tc.cellR := by
+      |={⊤}=> ghostVar γd (1 : Qp).half false ∗ ghostVar γd (1 : Qp).half false ∗ tc.cellR none := by
   iintro ⟨Hc, Hg⟩
   iunfold flightCell at Hc
   icases Hc with (⟨-, Hn⟩ | ⟨%rpc, %inC, %outC, %γi, %γo, %Pin, %Pout, -, -, Hg', -⟩)
@@ -243,7 +247,7 @@ theorem nullCell_flush (tc : TracerCtx GF) (γd : GName) (dl : Bool) :
 
 /-- (helper rxb) A reported reply leaves the idle cell. -/
 theorem nullCell_of (tc : TracerCtx GF) (γd : GName) :
-    ghostVar γd (1 : Qp).half false ∗ tc.flightR null ∗ tc.cellR ⊢ nullCell tc γd := by
+    ghostVar γd (1 : Qp).half false ∗ tc.flightR null ∗ tc.cellR none ⊢ nullCell tc γd := by
   iintro ⟨Hg, Hi, Hcr⟩
   iunfold nullCell
   iexists false
@@ -288,10 +292,11 @@ answer sent (then the select is ready: `spsc_nb_recv_au_sent`), given back after
 A writer's flush takes the sent answer's token out of the deployment's flight invariant this way; a flusher that
 needs nothing passes `flushArg tc True` (`flushArg_true`). -/
 def flushArg (tc : TracerCtx GF) (P' : IProp GF) : IProp GF :=
-  iprop((∀ b : Bool, (⌜b = true⌝ ∨ tc.flightR null) -∗ tc.cellR ={⊤}=∗
-      (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR ∗ P') ∧
-    (∀ γi : SpscNames, |={⊤}=> P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')))
+  iprop((∀ b : Bool, (⌜b = true⌝ ∨ tc.flightR null) -∗ tc.cellR none ={⊤}=∗
+      (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR none ∗ P') ∧
+    (∀ γi : SpscNames, tc.cellR (some γi) ={⊤}=∗ tc.cellR (some γi) ∗
+      (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+        (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P'))))
 
 theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(True) := by
   iunfold flushArg
@@ -299,8 +304,9 @@ theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(Tru
   · iintro %b Hb Hcr
     imodintro
     iframe Hb Hcr
-  · iintro %γi
+  · iintro %γi Hcr
     imodintro
+    iframe Hcr
     ileft; itrivial
 
 /-- (helper rxc) The flusher's step at the idle cell. -/
@@ -321,12 +327,13 @@ theorem nullCell_step (tc : TracerCtx GF) (γd : GName) (P' : IProp GF) :
 open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper rxc) The flusher's step at a request in flight, before the select. -/
 theorem flushArg_flight (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
-    flushArg tc P' ⊢ |={⊤}=> P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P') := by
-  iintro Hf
+    flushArg tc P' ∗ tc.cellR (some γi) ⊢ |={⊤}=> tc.cellR (some γi) ∗
+      (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+        (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')) := by
+  iintro ⟨Hf, Hcr⟩
   iunfold flushArg at Hf
   icases Hf with ⟨-, Hf⟩
-  iapply Hf
+  iapply Hf $$ Hcr
 
 open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper rxc) After the select: `P'` (an answer sent: once its reply is reported). -/

@@ -81,7 +81,7 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   wa : SID → ChanAnn GF
   flightR : SID → Loc → IProp GF
   /-- (helper rxd) each server's tracer's null cell's token -/
-  cellR : SID → IProp GF
+  cellR : SID → Option SpscNames → IProp GF
   /-- each server's report state (the sink's `R`) and its role last reported (`roleMu`'s content) -/
   R : SID → Nat → IProp GF
   roleR : SID → GoString → IProp GF
@@ -138,7 +138,7 @@ fa) its half of the FSM position at `0` (the other half is the traced FSM's, `sr
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
       monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 -∗
-    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
+    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ (ch.flightR i null ∗ ch.cellR i none) ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
       ch.elect.ready i)
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/

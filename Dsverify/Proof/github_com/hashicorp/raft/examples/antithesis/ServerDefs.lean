@@ -72,7 +72,7 @@ structure SrvT (GF : BundledGFunctors) [GooseExts] where
   roleR : SID → GoString → IProp GF
   flightR : SID → Loc → IProp GF
   /-- (helper rxd) per server, the tracer's null cell's token (`TracerCtx.cellR`) -/
-  cellR : SID → IProp GF
+  cellR : SID → Option SpscNames → IProp GF
   /-- (helper tp) what the start's laws' prover keeps of its choices, persistent (`srvLawsP`'s premise). -/
   ext : IProp GF := iprop(True)
   /-- (helper lw) per server, what the laws' prover allocates its per-raft-context state from (one-shot, in the
@@ -203,7 +203,7 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     termCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).term ∗
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
     imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
-    T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ (T.flightR (sidOf j) null ∗ T.cellR (sidOf j)) ∗
+    T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ (T.flightR (sidOf j) null ∗ T.cellR (sidOf j) none) ∗
     T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j) ∗ appH T.ac.γ (sidOf j) 0)
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
