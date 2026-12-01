@@ -63,10 +63,49 @@ abbrev Gen.spec : Prop :=
 
 end ns
 
+/-- `attempt()`: some duration. -/
+abbrev attempt.spec : Prop :=
+  {{ isPkgInit (PROP := IProp GF) kpkg }}
+    (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.attempt)) (Val #()))
+  {{ (d : w64), RET #d; True }}
+
+/-- `digit(n)`: one byte. -/
+abbrev digit.spec : Prop :=
+  ∀ n : w64,
+  {{ (True : IProp GF) }}
+    (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.digit)) (Val #n))
+  {{ (s : GoString), RET #s; ⌜s.length = 1⌝ }}
+
+/-- `digits(n)`: `n` in decimal, at most 20 bytes. -/
+abbrev digits.spec : Prop :=
+  ∀ n : w64,
+  {{ (True : IProp GF) }}
+    (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.digits)) (Val #n))
+  {{ (s : GoString), RET #s; ⌜s.length ≤ 20⌝ }}
+
+/-- `serveAddrs(d)`: a new slice of the clients' serve addresses. -/
+abbrev serveAddrs.spec : Prop :=
+  ∀ (v : github_com.xiang90.paxos.examples.paxosnet.Deployment) (D : paxos_dist.Deployment),
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ paxos_dist.deployRepr v D }}
+    (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.serveAddrs)) (Val #v))
+  {{ (sl : GoSlice), RET #sl; sl ↦* D.serveAddrs }}
+
 section good
 variable [PxCfg]
 
 open PxCfg
+
+/-- `runClient(d, c)` on client machine `c` of the well-formed deployment `d`: it never returns (its
+node, then `remote.ServeClient`). -/
+abbrev runClient.spec : Prop :=
+  ∀ (Γ : Names) (c : Nat) (v : github_com.xiang90.paxos.examples.paxosnet.Deployment),
+  c < github_com.xiang90.paxos.nC →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ paxos_dist.deployRepr v cfgD ∗ isPaxos Γ ∗
+      allProtos Γ pxAddrs ∗ clientTok Γ (W64 c) ∗
+      remoteAddr (Gg := hG.goose_globalGS) (woR Γ) (serveAddr c) ∗
+      mapCtx (Gg := hG.goose_globalGS) (I := BStr) }}
+    (App (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.runClient)) (Val #v)) (Val #(W64 c)))
+  {{ RET #(); False }}
 
 /-- `Orch(d)` on the well-formed deployment `d` (`PxCfg.cfgD`): it returns (porcupine accepts the
 history). -/

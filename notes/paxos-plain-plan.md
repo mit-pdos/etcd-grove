@@ -585,3 +585,26 @@ Same branch. `lake build Paxos` green (3169 jobs), no `sorry`, no axiom; `etc/ti
   `D` or an index past the machines: returns at once).
 - `ModelSet`/`ModelProof` no longer take `go.BasicIntoValInj` (as vr's: `go.intoVal_inj` at `GoString`
   needs no binder), so the statement has none.
+
+### Driver proofs and the top level: `paxos_robust` proved (done 2026-12-01, helper h28)
+
+Same branch. `lake build Paxos` green (3322 jobs); `#print axioms paxos_robust`: `propext`,
+`Classical.choice`, `Quot.sound` only; no `sorry`; `etc/tier-check.py --check` ok.
+
+- `Specs.lean`: also `attempt`, `digit`, `digits` (length ≤ 20), `serveAddrs`, `runClient` specs.
+- `DriverProof.lean` (was the kit's `KitProof`): `Codec` (unchanged), `Gen` (`"v" ++ digits(c+1)`), `digit`,
+  `digits`, `attempt`, `serveAddrs`, `Orch` (WellFormed, then remote's `Check` over `cfgD.serveAddrs`),
+  `runClient` (`NewNetCluster(PaxosAddrs(d), c, nA, nL, nC)`, `ServeClient` at `d.Clients[c].Serve`),
+  `Client`, `Acceptor` (`RunServer(…, 1+i, …)`), `Learner` (`RunServer(…, nA+1+j, …)`), and the four
+  `wp_proofBad`. Each takes its callees' specs as hypotheses.
+- `Link.lean` (namespace `EtcdGrove.paxosnet`), `BootLinked.lean` (`wp_boot`: `paxosnet`'s generated
+  `wp_initialize'` at `PkgTable`'s `getIsPkgInit`, from the empty package state; no owned resources),
+  `Start.lean` (`paxos_start`, the shares `orchShare`/`clientShare`/`accShare`/`lrnShare`),
+  `ProgsLinked.lean` (four programs, `machines_getElem?`, `pxPs_split`, `wp_*Prog`, `wp_*Prog_bad`),
+  `TopLevelRobustness.lean` (`paxos_robust`, vr's shape: `by_cases d.WF`, `PxCfg := ⟨d, hD⟩`).
+- `old/paxos-driver/` (the old kit's driver proofs) can now be deleted.
+
+**Left** (not done): `etc/tcb-collections/paxos.txt` baseline check (`tcb-report --check` on the VM),
+`etc/tcb-report.py --check` of the whole baseline, `etc/gen-init.py --check`/`gen-driver-boottable --check`
+again, the full default `lake build`, `notes/STATUS.md`, deleting `old/paxos-driver/`, the plan's
+State line, and the CLAUDE.md bullet's "in progress".
