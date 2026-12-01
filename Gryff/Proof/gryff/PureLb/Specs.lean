@@ -71,14 +71,14 @@ theorem stepWrite1_fr {s s' : RState} {m : Write1ProxiedM} {o : List Out}
 theorem stepClientRMW_fr {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {a b : w64}
     {o : List Out} (h : stepClientRMW s rid cid k d a b = .ok (s', o)) :
     s'.rops = s.rops ∧ s'.ongoingReqs = s.ongoingReqs ∧ s'.maxN = s.maxN ∧
-      s'.nReqs = s.nReqs + 1 ∧ s.nReqs < 24 ∧ NoR o := by
+      s'.nReqs = s.nReqs + 1 ∧ s.nReqs < 1048576 ∧ NoR o := by
   unfold stepClientRMW at h
   peel h
   obtain ⟨-, -, h⟩ := handlePropose_ok h; unfold handleProposeBody at h
   have hh := startPhase1_fr h
   obtain ⟨⟨e1, e2, e3, e4⟩, hn⟩ := hh
   refine ⟨e1, e2, e3, e4, ?_, hn⟩
-  have := ‹¬s.nReqs ≥ 24›; omega
+  have := ‹¬s.nReqs ≥ 1048576›; omega
 
 /-- Lookups only lose entries. -/
 def Shrinks {n : Nat} {V : Type} (a b : model.AMap n V) : Prop :=
@@ -308,7 +308,7 @@ theorem stepWrite1Reply_nw2r {s s' : RState} {m : Write1ReplyM} {o : List Out} {
 
 theorem stepClientWrite_spec' {s s' : RState} {rid cid : w32} {k v : w64} {d : Dep}
     {o : List Out} (h : stepClientWrite s rid cid k v d = .ok (s', o)) :
-    (cid, rid) ∉ s.used ∧ 0 ≤ sint.Z cid ∧ s.nReqs < 24 ∧
+    (cid, rid) ∉ s.used ∧ 0 ≤ sint.Z cid ∧ s.nReqs < 1048576 ∧
     s' = { s with
              nReqs := s.nReqs + 1, used := ((cid, rid) :: s.used), maxN := s.maxN + 1,
              wops := s.wops.put (shiftInts rid cid)
@@ -381,7 +381,7 @@ theorem loopOK_put {W : model.AMap 64 WriteOp} {n k0 : w32} {X0 X : model.AMap 3
 
 theorem stepClientRead_spec' {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {o : List Out}
     (h : stepClientRead s rid cid k d = .ok (s', o)) :
-    (cid, rid) ∉ s.used ∧ 0 ≤ sint.Z cid ∧ s.nReqs < 24 ∧
+    (cid, rid) ∉ s.used ∧ 0 ≤ sint.Z cid ∧ s.nReqs < 1048576 ∧
     (∃ X, s' = { s with
                    nReqs := s.nReqs + 1, used := ((cid, rid) :: s.used), maxN := s.maxN + 1,
                    rops := s.rops.put (shiftInts rid cid) (freshRead rid cid (s.maxN + 1)),
@@ -397,7 +397,7 @@ theorem stepClientRead_spec' {s s' : RState} {rid cid : w32} {k : w64} {d : Dep}
   have hm := ‹List.mapM _ _ = some o›
   have hfr := ‹¬(cid, rid) ∈ s.used›
   have hn := ‹¬(!(_ && _ && _)) = true›
-  have hu := ‹¬s.nReqs ≥ 24›
+  have hu := ‹¬s.nReqs ≥ 1048576›
   have hP := forIn_exc_inv_mem _ _ _ (fun x : RState =>
     (∃ X, x = { s with
                   nReqs := s.nReqs + 1, used := ((cid, rid) :: s.used), maxN := s.maxN + 1,

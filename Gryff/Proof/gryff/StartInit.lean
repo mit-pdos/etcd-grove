@@ -123,8 +123,18 @@ theorem opsJoin_init : opsJoin ∅ ∅ ∅ := by
 def preds0 : GMap Nat (Option (List w64)) :=
   GMap.insert 0 none (GMap.insert 1 none (GMap.insert 2 none ∅))
 
-/-- The 24 budget units at the start (keys `0 .. 23`, `γ.s2.budget`). -/
-def budget0 : GMap Nat Unit := (List.range 24).foldr (fun u m => GMap.insert u () m) ∅
+/-- The budget units at the start (keys `0 .. 2^20 - 1`, `γ.s2.budget`): `2 ^ 20 = 4 * 2 ^ 18`, `K` = 4
+to each of at most `2 ^ 18` client machines (Go's `MaxClients`); the units of absent clients are
+never handed out. Defined by its lookup (a fold of `2 ^ 20` inserts is never to be evaluated). -/
+def budget0 : GMap Nat Unit :=
+  ⟨fun u => if u < 1048576 then some () else none,
+   ⟨List.range 1048576, fun k h => by
+     rw [List.mem_range]
+     by_cases hk : k < 1048576
+     · exact hk
+     · rw [if_neg hk] at h; cases h⟩⟩
+
+theorem budget0_lookup (u : Nat) : budget0.lookup u = if u < 1048576 then some () else none := rfl
 
 /-- The nine receiving cursors at `0` (`γ.s2.rxCur`). -/
 def cur0 : GMap (Nat × Nat) Nat :=

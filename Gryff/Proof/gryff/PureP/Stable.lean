@@ -74,7 +74,7 @@ theorem depsOk_cfg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c
   refine ⟨fun n cp hc => ?_, fun q => ?_⟩
   · obtain ⟨-, -, -, hi, -⟩ := pureA.AE.inst_of_cc hc
     exact ((I k).inst _ _ _ hi).2.1
-  · have hb : ((c.st k).crt q).toNat ≤ 24 := by
+  · have hb : ((c.st k).crt q).toNat ≤ 1048576 := by
       by_cases hq : q.toNat < 3
       · have e : q = rid32 ⟨q.toNat, hq⟩ := by
           apply BitVec.eq_of_toNat_eq; simp [rid32]

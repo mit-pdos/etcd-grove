@@ -91,12 +91,12 @@ theorem facts_init (mt : GMap Int (Int × Bool)) (mc : GMap w32 (Option Nat)) :
     turnsBusy := fun cid n _ r _ h => by cases h
     order := fun cid r1 r2 _ h => by cases h
     budgetKeys := fun u h => by
-      have h' : (budget0.lookup u).isSome := h
-      unfold budget0 at h'
-      rw [foldr_insert_lookup (fun _ => ())] at h'
-      split at h'
-      · rename_i hu; exact List.mem_range.1 hu
-      · cases h'
+      -- (2^20 units: never unfold `budget0` by evaluation, `List.range 1048576`)
+      simp only [inv0] at h
+      rw [budget0_lookup] at h
+      split at h
+      · rename_i hu; exact hu
+      · cases h
     budgetSpent := ⟨fun _ => 0, ⟨(fun id h => by cases h), (fun id1 id2 h => by cases h)⟩⟩
     reqBudget := fun id k i h => by cases h
     curOk := fun k q => ⟨0, cur0_lookup k q, Nat.zero_le _⟩

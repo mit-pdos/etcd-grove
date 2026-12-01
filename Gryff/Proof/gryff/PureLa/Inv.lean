@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/PureLa/Inv.lean (run gr
 
 Unit L-a: **the tag-bound invariant** over runs (`tinv`): in every reachable configuration, every
 tag carried (stores, `prevValTag`, copies' bases and recovery candidates, coordinator records,
-messages in flight) has `0 ≤ ts ≤ Tc c ≤ 72` and `0 ≤ rmwc ≤ El l < 9 · 2^21`.
+messages in flight) has `0 ≤ ts ≤ Tc c ≤ 3145728` and `0 ≤ rmwc ≤ El l < 9 · 2^21`.
 -/
 module
 
@@ -32,14 +32,14 @@ noncomputable def El (l : List Label) : Int :=
 /-- **The tag-bound invariant.** -/
 structure Inv (l : List Label) (c : Cfg gNet) : Prop where
   srt : ∀ j, Srt (stA c j).wops
-  nr : ∀ j, (stA c j).nReqs ≤ 24
+  nr : ∀ j, (stA c j).nReqs ≤ 1048576
   t0 : 0 ≤ Tc c
   sb : ∀ j, SB (Tc c) (El l) (stA c j)
   mb : ∀ j, ∀ m ∈ infA c j, MB (Tc c) (El l) m
 
 theorem pot_le (s : RState) : Pot s ≤ s.nReqs := by unfold Pot; omega
 
-theorem Tc_le {c : Cfg gNet} (h : ∀ j, (stA c j).nReqs ≤ 24) : Tc c ≤ 72 := by
+theorem Tc_le {c : Cfg gNet} (h : ∀ j, (stA c j).nReqs ≤ 1048576) : Tc c ≤ 3145728 := by
   have := pot_le (stA c 0); have := pot_le (stA c 1); have := pot_le (stA c 2)
   have := h 0; have := h 1; have := h 2
   unfold Tc; omega

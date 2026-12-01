@@ -147,7 +147,7 @@ the scratch `r.read1.D`, never set): dropped. -/
 def stepClientRead (s : RState) (rid cid : w32) (k : w64) (d : Dep) :
     StepRes := do
   if !(k == 0 && slt d.key 0 && sge cid 0) then never
-  if s.nReqs ≥ 24 then disabled
+  if s.nReqs ≥ 1048576 then disabled
   if (cid, rid) ∈ s.used then disabled -- ghost guard: a fresh (client id, request id) here
   let s := { s with nReqs := s.nReqs + 1, used := (cid, rid) :: s.used }
   -- StartRead
@@ -234,7 +234,7 @@ by `SendWrite1` as `Write1Proxied.D` (whose receivers do nothing with it: `D.Key
 def stepClientWrite (s : RState) (rid cid : w32) (k v : w64) (d : Dep) :
     StepRes := do
   if !(k == 0 && slt d.key 0 && sge cid 0) then never
-  if s.nReqs ≥ 24 then disabled
+  if s.nReqs ≥ 1048576 then disabled
   if (cid, rid) ∈ s.used then disabled -- ghost guard: a fresh (client id, request id) here
   let s := { s with nReqs := s.nReqs + 1, used := (cid, rid) :: s.used }
   let n := s.maxN + 1

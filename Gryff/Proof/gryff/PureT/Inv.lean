@@ -79,13 +79,13 @@ structure SI (P : Fin 3 → Nat) (r : Fin 3) (s : RState) : Prop where
   lcrt : s.crtInstance.length = 3
   lcut : s.committedUpTo.length = 5
   lconf : s.conf.length = 3
-  nreq : s.nReqs ≤ 24
+  nreq : s.nReqs ≤ 1048576
   budget : s.maxN.toNat + (s.crt (rid32 r)).toNat ≤ s.nReqs
   crt : ∀ q : Fin 3, (s.crt (rid32 q)).toNat ≤ P q
   inst : ∀ q i c, s.inst q i = some c → InstB P q i ∧ CopyOK q i c
   own : ∀ i : w32, i.toNat < (s.crt (rid32 r)).toNat → (s.inst (rid32 r) i).isSome
   ownOK : ∀ i c, s.inst (rid32 r) i = some c → OwnOK c
-  cut : ∀ q : Fin 3, s.cut (rid32 q) = -1 ∨ (s.cut (rid32 q)).toNat < 24
+  cut : ∀ q : Fin 3, s.cut (rid32 q) = -1 ∨ (s.cut (rid32 q)).toNat < 1048576
   conf : ∀ q : Fin 3, ∀ hi, s.confAt q.val = some hi → (s.inst (rid32 q) hi).isSome
   propQ : ∀ p ∈ s.proposeQ, p.cmd.ok = true
   usedPos : ∀ p ∈ s.used, 0 ≤ p.1.toInt

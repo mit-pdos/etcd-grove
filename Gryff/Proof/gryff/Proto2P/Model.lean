@@ -128,17 +128,17 @@ theorem used_ops {l : List Label} {k : Fin 3} {key : w32 × w32} {s : RState} {o
   exact this _ l rfl he hi
 
 /-- **The budget at a request token's replica** (D14): the replica's handled requests are
-distinct registered operations other than the token's, and at most 24 are registered. -/
+distinct registered operations other than the token's, and at most 1048576 are registered. -/
 theorem reqBudget_of {l : List Label} {k : Fin 3} {s : RState} {o : List Out}
     {info : GMap proto.OpId OpInfo} {id : proto.OpId}
     (hr : runP gNet k (projR l k) = some (s, o)) (hwb : WB l)
     (hreg : ∀ op ∈ ops l, (info.lookup op.idZ).isSome)
     (hid : (info.lookup id).isSome) (hfresh : ∀ op ∈ ops l, op.idZ ≠ id)
     (hbud : ∃ unit : proto.OpId → Nat,
-      (∀ id, (info.lookup id).isSome → unit id < 24) ∧
+      (∀ id, (info.lookup id).isSome → unit id < 1048576) ∧
       ∀ id1 id2, (info.lookup id1).isSome → (info.lookup id2).isSome → unit id1 = unit id2 →
         id1 = id2) :
-    s.nReqs < 24 := by
+    s.nReqs < 1048576 := by
   obtain ⟨unit, hu1, hu2⟩ := hbud
   obtain ⟨h1, -⟩ := runP_ghost hr
   rw [h1, ← ops_filter_length k _ l rfl]
@@ -161,7 +161,7 @@ theorem reqBudget_of {l : List Label} {k : Fin 3} {s : RState} {o : List Out}
     refine List.Pairwise.imp_of_mem ?_ hL
     intro a b ha hb hab heq
     exact hab (hu2 a b (hreg' a ha) (hreg' b hb) heq)
-  have hsub : (id :: A).map unit ⊆ List.range 24 := by
+  have hsub : (id :: A).map unit ⊆ List.range 1048576 := by
     intro x hx
     obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx
     exact List.mem_range.2 (hu1 y (hreg' y hy))

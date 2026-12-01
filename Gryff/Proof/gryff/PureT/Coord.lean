@@ -131,7 +131,7 @@ theorem CoordOK.updWrite (h : CoordOK mx oq ws rs u) {id : w64} {w w' : WriteOp}
   rops := h.rops
 
 /-- A new write (`N = maxN + 1`, a fresh key). -/
-theorem CoordOK.newWrite (h : CoordOK mx oq ws rs u) (hmx : mx.toNat < 24) (rid cid : w32)
+theorem CoordOK.newWrite (h : CoordOK mx oq ws rs u) (hmx : mx.toNat < 1048576) (rid cid : w32)
     (w : WriteOp) (hn : w.n = mx + 1) (hv : w.maxValTag.v = -1) (ha : w.numWrite1Applies = 0)
     (hr : w.requestId = rid) (hc : w.clientId = cid) :
     CoordOK (mx + 1) (oq.put (mx + 1) ⟨rid, cid, false, []⟩) (ws.put (shiftInts rid cid) w) rs
@@ -198,7 +198,7 @@ theorem OqExt.put {n : w32} {oq1 oq2 : AMap 32 OngoingOp} (h : OqExt n oq1 oq2) 
   · exact h k'
 
 /-- A new read (`N = maxN + 1`, a fresh key), after the loop over the writes. -/
-theorem CoordOK.newRead (h : CoordOK mx oq ws rs u) (hmx : mx.toNat < 24) (rid cid : w32)
+theorem CoordOK.newRead (h : CoordOK mx oq ws rs u) (hmx : mx.toNat < 1048576) (rid cid : w32)
     (rop : ReadOp) (hf : FreshR rop) (hn : rop.n = mx + 1) {oq2 : AMap 32 OngoingOp}
     (hext : OqExt (mx + 1) (oq.put (mx + 1) ⟨rid, cid, true, []⟩) oq2) :
     CoordOK (mx + 1) oq2 ws (rs.put (shiftInts rid cid) rop) ((cid, rid) :: u) := by

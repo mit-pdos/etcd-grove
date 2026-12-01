@@ -98,7 +98,7 @@ theorem stepR_forceWrite (k : Fin 3) (s : RState) : stepR k s .forceWrite = .ok 
 `disabled`. -/
 theorem stepReq_ne_disabled (k : Fin 3) (s : RState) (e : Ev) {cid rid : w32}
     {i : dsverify_lab.harness.RegInput w64} (hr : e.clientReq = some (cid, rid, i)) (hu : (cid, rid) ∉ s.used)
-    (hb : s.nReqs < 24) : stepR k s e ≠ .error .disabled :=
+    (hb : s.nReqs < 1048576) : stepR k s e ≠ .error .disabled :=
   tot.stepReq_ne_disabled' k s e hr hu hb
 
 /-- **The recovery trigger** `(q, i)` with its guard (`q` a row, `0 ≤ i < crtInstance[q]`) is not

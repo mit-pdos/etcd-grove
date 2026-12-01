@@ -22,9 +22,9 @@ the ghost resources it shares with the replicas, the listeners and the client (D
   while not linearized (stage 1's `opRes`), the client ids' turns (`γ.turns`) and connection
   bindings (`γ.conns`), half of the connections' request counters (`γ.placers`, stage 1's; the other
   half is the placers' invariant's), the connections' replica ids (`γ.s2.connRep`);
-* the clients' operation budget (D14): the units not yet spent (`γ.s2.budget`, keys below 24);
-  every registration spent a distinct unit, so there are at most 24, and every real request's
-  replica has handled fewer than 24 requests (the model's `nReqs` budget);
+* the clients' operation budget (D14): the units not yet spent (`γ.s2.budget`, keys below 1048576);
+  every registration spent a distinct unit, so there are at most 1048576, and every real request's
+  replica has handled fewer than 1048576 requests (the model's `nReqs` budget);
 * the message bookkeeping: per directed pair `(k, q)` the number of messages of `k`'s stream to `q`
   handed out as receive tokens (`γ.s2.rxCur`) and the tokens not yet consumed (`γ.s2.rx`); every
   message a replica handled is one handed out and consumed; the client requests' tokens not yet
@@ -203,16 +203,16 @@ structure Inv2Facts (S : Inv2St) : Prop where
   order : ∀ cid r1 r2, r1 < r2 → (S.info.lookup (cid, r1)).isSome →
     (S.info.lookup (cid, r2)).isSome →
     ∃ n, replyAt S.l1 n (cid, r1) ∧ ∀ o ∈ ops S.l1, o.idZ = (cid, r2) → n < o.g
-  /-- the budget (D14): unspent units are below 24; each registration spent its own unit -/
-  budgetKeys : ∀ u, (S.B.lookup u).isSome → u < 24
+  /-- the budget (D14): unspent units are below 1048576; each registration spent its own unit -/
+  budgetKeys : ∀ u, (S.B.lookup u).isSome → u < 1048576
   budgetSpent : ∃ unit : OpId → Nat,
-    (∀ id, (S.info.lookup id).isSome → unit id < 24 ∧ S.B.lookup (unit id) = none) ∧
+    (∀ id, (S.info.lookup id).isSome → unit id < 1048576 ∧ S.B.lookup (unit id) = none) ∧
     ∀ id1 id2, (S.info.lookup id1).isSome → (S.info.lookup id2).isSome → unit id1 = unit id2 →
       id1 = id2
   /-- hence the model's per-replica budget at every real request (a request token's replica
-  has handled fewer than 24 client requests) -/
+  has handled fewer than 1048576 client requests) -/
   reqBudget : ∀ id (k : Fin 3) i, S.reqs.lookup id = some (k.val, i) →
-    (stOf k (S.T k)).nReqs < 24
+    (stOf k (S.T k)).nReqs < 1048576
   /-- messages: per pair, the tokens handed out are within the sender's stream; a token names
   its stream's message; a replica's handled messages are exactly the consumed ones -/
   curOk : ∀ k q : Fin 3, ∃ c, S.cur.lookup (k.val, q.val) = some c ∧
@@ -297,7 +297,7 @@ def slotClaimTok (γ : ProtoNames) (n : Nat) : IProp GF :=
   ghostMapElem γ.s2.claim n (DFrac.own 1) ()
 
 /-- `n` budget units (D14; exclusive): `op_begin` spends one per registration. The start gives
-24, 4 to each client node (stage 3); the client token at operation `j` holds `4 - j`. -/
+1048576, 4 to each client node (stage 3); the client token at operation `j` holds `4 - j`. -/
 def budget (γ : ProtoNames) (n : Nat) : IProp GF :=
   iprop(∃ us : List Nat, ⌜us.length = n⌝ ∗
     [∗list] u ∈ us, ghostMapElem γ.s2.budget u (DFrac.own 1) ())

@@ -17,7 +17,7 @@ namespace Perennial.gryff.pure.tot
 open model kahn
 
 theorem SI.ofCoord {P : Fin 3 → Nat} {r : Fin 3} {s s' : RState} (h : SI P r s) (he : EqE s s')
-    (hn : s'.nReqs ≤ 24) (hb : s'.maxN.toNat + (s.crt (rid32 r)).toNat ≤ s'.nReqs)
+    (hn : s'.nReqs ≤ 1048576) (hb : s'.maxN.toNat + (s.crt (rid32 r)).toNat ≤ s'.nReqs)
     (hu : ∀ p ∈ s'.used, 0 ≤ p.1.toInt)
     (hc : CoordOK s'.maxN s'.ongoingReqs s'.wops s'.rops s'.used) : SI P r s' := by
   have hcrt : ∀ q, s'.crt q = s.crt q := fun q => by simp [RState.crt, he.crtInstance]
@@ -371,11 +371,11 @@ theorem stepWrite2Reply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m
       apply w1postA st r hI hw
       all_goals first | rfl | exact hw1.2.2.1 | exact hw1.2.2.2.1 | exact Or.inl rfl | exact Or.inr (by simp)
 
-theorem budget_lt {P : Fin 3 → Nat} {r : Fin 3} {s : RState} (h : SI P r s) (hn : s.nReqs < 24) :
-    s.maxN.toNat < 24 := by
+theorem budget_lt {P : Fin 3 → Nat} {r : Fin 3} {s : RState} (h : SI P r s) (hn : s.nReqs < 1048576) :
+    s.maxN.toNat < 1048576 := by
   have := h.budget; omega
 
-theorem mx_succ {mx : w32} (h : mx.toNat < 24) : (mx + 1).toNat = mx.toNat + 1 := by
+theorem mx_succ {mx : w32} (h : mx.toNat < 1048576) : (mx + 1).toNat = mx.toNat + 1 := by
   rw [BitVec.toNat_add]; simp; omega
 
 theorem wt_newKey {s : RState} (hpos : ∀ p ∈ s.used, 0 ≤ p.1.toInt) {rid cid : w32}
@@ -394,11 +394,11 @@ theorem wt_newKey {s : RState} (hpos : ∀ p ∈ s.used, 0 ≤ p.1.toInt) {rid c
 
 theorem stepClientWrite_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid cid : w32)
     (k v : w64) (d : Dep) (hk : k = 0) (hd : slt d.key 0 = true) (hc : sge cid 0 = true)
-    (hn : (st r).nReqs < 24) (hu : (cid, rid) ∉ (st r).used) :
+    (hn : (st r).nReqs < 1048576) (hu : (cid, rid) ∉ (st r).used) :
     Ok (stepClientWrite (st r) rid cid k v d) (Post st r) := by
   have hc' : 0 ≤ cid.toInt := by simpa [sge, sle] using hc
   have hmx := budget_lt (hI r) hn
-  have hn' : ¬ (24 ≤ (st r).nReqs) := by omega
+  have hn' : ¬ (1048576 ≤ (st r).nReqs) := by omega
   tsimp [stepClientWrite, hk, hd, hc, hn', hu, mapM_sendTo_all, beq_self_eq_true, Bool.and_self,
     decide_false, decide_true]
   apply Ok.ret
@@ -436,11 +436,11 @@ theorem mapM_sendPeer_others {s : RState} {r : Fin 3} (hs : s.id = rid32 r) (msg
 
 theorem stepClientRead_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid cid : w32)
     (k : w64) (d : Dep) (hk : k = 0) (hd : slt d.key 0 = true) (hc : sge cid 0 = true)
-    (hn : (st r).nReqs < 24) (hu : (cid, rid) ∉ (st r).used) :
+    (hn : (st r).nReqs < 1048576) (hu : (cid, rid) ∉ (st r).used) :
     Ok (stepClientRead (st r) rid cid k d) (Post st r) := by
   have hc' : 0 ≤ cid.toInt := by simpa [sge, sle] using hc
   have hmx := budget_lt (hI r) hn
-  have hn' : ¬ (24 ≤ (st r).nReqs) := by omega
+  have hn' : ¬ (1048576 ≤ (st r).nReqs) := by omega
   tsimp [stepClientRead, hk, hd, hc, hn', hu, beq_self_eq_true, Bool.and_self]
   apply Ok.bind
   have hNs := mx_succ hmx

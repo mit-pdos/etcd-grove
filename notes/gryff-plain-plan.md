@@ -526,3 +526,17 @@ lead to judge):
   `KitOp`, `Client/Conn`, `Client/Op` (the old entry points and `Sys`), `Link`, the old top-level proof.
   `Addrs.lean` (the six client addresses) stays until the deployment class replaces it.
 - `lake build Gryff` green on the VM but for those (set aside before the commit).
+
+### The request budget: `2 ^ 20` (done 2026-12-01)
+
+Q2(b), as a constant rather than a parameter: the model's budget (`nReqs < B`, the invariant's
+`budgetKeys`/`reqBudget`, the units at the start) is `B = 2 ^ 20 = 1048576` (`K` = 4 operations for
+each of at most `MaxClients` = `2 ^ 18` clients) in place of 24, and the tags' bound `3 B = 3145728` in
+place of 72 (`PureLa`), in 28 files of `Model`, `Pure*`, `Proto2*` (literals only: no proof used 24 or
+72 by computation). A budget is an upper bound on the run's requests, so one constant serves every
+client count: each client machine gets its 4 units, the units of absent clients are never handed out.
+`B < 2 ^ 21` keeps every replica's instances in its row of the box (`Model/StepEpaxos.lean`,
+`StepBase.lean`), and `3 B < 2 ^ 31` the tags' timestamps in an `int32`. `budget0` (the units' map at the
+start, `StartInit.lean`) is defined by its lookup, `u < 2 ^ 20`: a fold of `2 ^ 20` inserts (its old
+form) sent the elaborator and the kernel into evaluating `List.range 1048576`. `Start.lean` (the start's
+split of the units, per client) is redone with the deployment.

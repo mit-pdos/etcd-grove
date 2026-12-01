@@ -64,13 +64,13 @@ theorem req_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
     (he : e = .read rid cid k d ∨ (∃ v, e = .write rid cid k v d) ∨
       (∃ oldV newV, e = .rmw rid cid k d oldV newV)) :
     (¬ ReqShape k d cid ∧ stepR r (st r) e = .error .never) ∨
-    (ReqShape k d cid ∧ ¬ ((st r).nReqs < 24 ∧ (cid, rid) ∉ (st r).used) ∧
+    (ReqShape k d cid ∧ ¬ ((st r).nReqs < 1048576 ∧ (cid, rid) ∉ (st r).used) ∧
       stepR r (st r) e = .error .disabled) ∨
-    (ReqShape k d cid ∧ (st r).nReqs < 24 ∧ (cid, rid) ∉ (st r).used ∧
+    (ReqShape k d cid ∧ (st r).nReqs < 1048576 ∧ (cid, rid) ∉ (st r).used ∧
       Ok (stepR r (st r) e) (Post st r)) := by
   by_cases hs : ReqShape k d cid
   · have hg := hs.guard
-    by_cases hb : (st r).nReqs < 24 ∧ (cid, rid) ∉ (st r).used
+    by_cases hb : (st r).nReqs < 1048576 ∧ (cid, rid) ∉ (st r).used
     · right; right
       obtain ⟨h1, h2, h3⟩ := hs
       have hk := h1
@@ -83,14 +83,14 @@ theorem req_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
       · exact stepClientRMW_ok st r hI rid cid k d oldV newV hk hd hc hb.1 hb.2 hpq
     · right; left
       refine ⟨hs, hb, ?_⟩
-      by_cases hn : (st r).nReqs < 24
+      by_cases hn : (st r).nReqs < 1048576
       · have hu : (cid, rid) ∈ (st r).used := Classical.byContradiction fun h => hb ⟨hn, h⟩
-        have hn' : ¬ (24 ≤ (st r).nReqs) := by omega
+        have hn' : ¬ (1048576 ≤ (st r).nReqs) := by omega
         rcases he with rfl | ⟨v, rfl⟩ | ⟨oldV, newV, rfl⟩
         · tsimp [stepR, stepClientRead, hg, hn', hu]; rfl
         · tsimp [stepR, stepClientWrite, hg, hn', hu]; rfl
         · tsimp [stepR, stepClientRMW, hg, hn', hu]; rfl
-      · have hn' : 24 ≤ (st r).nReqs := by omega
+      · have hn' : 1048576 ≤ (st r).nReqs := by omega
         rcases he with rfl | ⟨v, rfl⟩ | ⟨oldV, newV, rfl⟩
         · tsimp [stepR, stepClientRead, hg, hn']; rfl
         · tsimp [stepR, stepClientWrite, hg, hn']; rfl
@@ -279,8 +279,8 @@ theorem startPhase1_ne_dis (S : RState) (q i b : w32) (ps : List Proposal) (cmds
 
 theorem stepReq_ne_disabled' (k : Fin 3) (s : RState) (e : Ev) {cid rid : w32}
     {i : dsverify_lab.harness.RegInput w64} (hr : e.clientReq = some (cid, rid, i))
-    (hu : (cid, rid) ∉ s.used) (hb : s.nReqs < 24) : stepR k s e ≠ .error .disabled := by
-  have hb' : ¬ (24 ≤ s.nReqs) := by omega
+    (hu : (cid, rid) ∉ s.used) (hb : s.nReqs < 1048576) : stepR k s e ≠ .error .disabled := by
+  have hb' : ¬ (1048576 ≤ s.nReqs) := by omega
   cases e with
   | read rid' cid' kk d =>
     simp only [Ev.clientReq, Option.some.injEq, Prod.mk.injEq] at hr

@@ -259,7 +259,7 @@ theorem rinv_read1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RSt
         · subst hR; rw [hsti]
           change 0 ≤ sint.Z (RState.overwrite _ _ _).maxN ∧
             sint.Z (RState.overwrite _ _ _).maxN ≤ (RState.overwrite _ _ _).nReqs ∧
-            (RState.overwrite _ _ _).nReqs ≤ 24
+            (RState.overwrite _ _ _).nReqs ≤ 1048576
           rw [hfrw.2.2.1, hfrw.2.2.2]; exact h5 R
         · rw [hs.stj hR]; exact h5 R
     · rw [hops] at how

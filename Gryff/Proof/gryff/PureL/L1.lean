@@ -39,7 +39,7 @@ creation, so two stores at creation are at most `(ts, _, _)` < the tag
 (`median3_le_of_two`, `cut_tag_mono`). Needs the coordinator-record invariant (a `wops` record's
 counters count distinct repliers' replies to this operation's `Write1`s, each carrying the
 replier's store at a time after the request) and the tag bound (`ts + 1` does not wrap: tags' `ts`
-are below the number of writes, ≤ 72 by the budget). -/
+are below the number of writes, ≤ 3145728 by the budget). -/
 theorem l1_write {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {o : Op}
     (ho : o ∈ ops l) {v : w64} (hi : o.inp = .write v) {t : model.Tag}
     (ht : place l o = some t) : tagLt (front l o.g) t.toP :=

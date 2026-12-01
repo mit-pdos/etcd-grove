@@ -37,7 +37,7 @@ structure DeployNames where
 * `claim`: each replica node's claim of its replica id's start resources from the registry
   (`Nat ↦ Unit`, exclusive elements, `slotClaimTok`; D13);
 * `budget`: the clients' operation budget units (`Nat ↦ Unit`, exclusive elements, `budget`;
-  24 units, keys `0 .. 23`, 4 to each client node (stage 3); D14);
+  1048576 units, keys `0 .. 2^20 - 1`, 4 to each client node (stage 3); D14);
 * `trace k`: replica id `k`'s real trace of model events (a mono-list; half in the invariant, half
   in the replica's lock invariant, `traceHalf`);
 * `hist`: the real history of labels `(replica id, event)` in real order (a mono-list, the

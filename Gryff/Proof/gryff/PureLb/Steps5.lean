@@ -102,7 +102,7 @@ theorem rinv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} 
     · by_cases hR : R = i
       · subst hR; rw [hsti]
         show 0 ≤ sint.Z ((stR c R).maxN + 1) ∧ sint.Z ((stR c R).maxN + 1) ≤ (stR c R).nReqs + 1 ∧
-          (stR c R).nReqs + 1 ≤ 24
+          (stR c R).nReqs + 1 ≤ 1048576
         have := g5 R; omega
       · rw [hs.stj hR]; exact g5 R
   · rw [hops, List.mem_append, List.mem_singleton] at how

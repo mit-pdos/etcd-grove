@@ -51,7 +51,7 @@ theorem linL_registered {S : Inv2St} (hf : Inv2Facts S) :
     show (S.info.lookup o.idZ).isSome
     rw [hn]; rfl
 
-/-- The registered ids number at most 24 (and a fortiori a registration needs a free unit). -/
+/-- The registered ids number at most 1048576 (and a fortiori a registration needs a free unit). -/
 theorem real_run {S : Inv2St} (hf : Inv2Facts S) :
     ∃ c, GRun (Cfg.init gNet) S.l1 c ∧ ∀ k : Fin 3, runP gNet k (S.T k) = some (c.st k, outsP k (S.T k)) := by
   obtain ⟨c, hc⟩ := hf.run
@@ -344,7 +344,7 @@ theorem facts_req_mint {S : Inv2St} (hf : Inv2Facts S) {k : Fin 3} {hs : w32} {c
       obtain ⟨c, hc⟩ := hf.run
       have hr := (grun_init_acc hc).1 k0
       rw [hf.proj k0] at hr
-      show (stOf k0 (S.T k0)).nReqs < 24
+      show (stOf k0 (S.T k0)).nReqs < 1048576
       rw [stOf_of_runP hr]
       rw [← hf.proj k0] at hr
       obtain ⟨unit, hu1, hu2⟩ := hf.budgetSpent
@@ -473,7 +473,7 @@ theorem facts_op_begin {S : Inv2St} (hf : Inv2Facts S) {cid r req : Int} (hr : r
     · intro id h
       have h' : ((S.info.insert (cid, req) n).lookup id).isSome := h
       rw [hI] at h'
-      show (if (cid, req) = id then u else unit id) < 24 ∧
+      show (if (cid, req) = id then u else unit id) < 1048576 ∧
         (S.B.delete u).lookup (if (cid, req) = id then u else unit id) = none
       split
       · exact ⟨hf.budgetKeys u (by rw [hu]; rfl), by rw [GMap.lookup_delete_iff, if_pos rfl]⟩

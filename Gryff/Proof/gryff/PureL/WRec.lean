@@ -945,7 +945,7 @@ theorem winv {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) : WI
 
 /-- **The tag bound for write records**: a record's `maxValTag` has `ts < 2^31 - 1` (so the
 `WriteTag`'s `ts + 1` does not wrap): every tag carried in a reachable configuration has `ts` at
-most the potential `La.Tc c ≤ 72` (client requests minus write records that have not chosen their
+most the potential `La.Tc c ≤ 3145728` (client requests minus write records that have not chosen their
 `WriteTag`), the tag-bound invariant `La.tinv` (unit L-a, `PureLa/Inv.lean`). -/
 theorem wops_ts_bound {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
     {K : w64} {w : WriteOp} (hw : (stR c r).wops.get? K = some w) :

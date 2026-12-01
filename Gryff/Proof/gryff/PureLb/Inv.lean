@@ -13,7 +13,7 @@ L1 for reads follows (`PureLb/L1Read.lean`).
 * `RRec`: the coordinators' records: read records are as created (`Fresh`), each owned by a read
   operation, with its `OngoingReqs` entry; write records owned by a write, with their entry,
   `maxValTag.v = -1`, `numWrite1Applies = 0`; the write map sorted; entries' numbers and short
-  reads at most `maxN` (so a new number is fresh), `maxN ≤ nReqs ≤ 24`.
+  reads at most `maxN` (so a new number is fresh), `maxN ≤ nReqs ≤ 1048576`.
 * `W2Rec l c ow` for each write `ow`: its `Write2`s and `Write2Reply`s (as `WRec1` does for
   `Write1Reply`s): `sent = some (g2, wt)` once the `Write2`s with tag `wt` were sent at cut `g2`;
   consumed / in-flight replies `C`/`I` from distinct replicas, each applier's store at `g2` below
@@ -157,7 +157,7 @@ structure RRec (l : List Label) (c : Cfg gNet) : Prop where
     sint.Z k ≤ sint.Z (stR c R).maxN ∧ (∀ x ∈ e.shortReads, sint.Z x ≤ sint.Z (stR c R).maxN) ∧
     (e.clientId, e.requestId) ∈ (stR c R).used ∧ 0 ≤ sint.Z e.clientId
   maxN : ∀ R, 0 ≤ sint.Z (stR c R).maxN ∧ sint.Z (stR c R).maxN ≤ (stR c R).nReqs ∧
-    (stR c R).nReqs ≤ 24
+    (stR c R).nReqs ≤ 1048576
   uniq : ∀ o ∈ ops l, ∀ o' ∈ ops l, o.r = o'.r → o.cid = o'.cid → o.rid = o'.rid → o = o'
 
 /-- Every read short-circuited by the write whose entry number is `n` was created before `g2`. -/
@@ -235,7 +235,7 @@ theorem rinv_init : RInv [] (Cfg.init gNet) := by
   · change KSorted (RState.init R.val).wops; exact List.Pairwise.nil
   · change (RState.init R.val).ongoingReqs.get? k = some e at h; cases h
   · change 0 ≤ sint.Z (RState.init R.val).maxN ∧
-      sint.Z (RState.init R.val).maxN ≤ (RState.init R.val).nReqs ∧ (RState.init R.val).nReqs ≤ 24
+      sint.Z (RState.init R.val).maxN ≤ (RState.init R.val).nReqs ∧ (RState.init R.val).nReqs ≤ 1048576
     simp [RState.init, sint.Z]
   · intro ow ho; simp [ops_eq] at ho
 

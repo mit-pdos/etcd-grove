@@ -28,7 +28,7 @@ theorem rrec_frame {l l' : List Label} {c c' : Cfg gNet} (h : RRec l c)
     (hS : ∀ R, (stR c' R).rops = (stR c R).rops ∧ (stR c' R).wops = (stR c R).wops ∧
       (stR c' R).ongoingReqs = (stR c R).ongoingReqs ∧ (stR c' R).maxN = (stR c R).maxN)
     (hU : ∀ R, (stR c R).used ⊆ (stR c' R).used)
-    (hN : ∀ R, (stR c R).nReqs ≤ (stR c' R).nReqs ∧ (stR c' R).nReqs ≤ 24)
+    (hN : ∀ R, (stR c R).nReqs ≤ (stR c' R).nReqs ∧ (stR c' R).nReqs ≤ 1048576)
     (hops : ∀ o ∈ ops l, o ∈ ops l')
     (huniq : ∀ o ∈ ops l', ∀ o' ∈ ops l', o.r = o'.r → o.cid = o'.cid → o.rid = o'.rid → o = o') :
     RRec l' c' := by

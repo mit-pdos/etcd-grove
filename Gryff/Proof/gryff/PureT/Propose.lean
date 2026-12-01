@@ -27,7 +27,7 @@ theorem Post.trans {st : Fin 3 → RState} {r : Fin 3} {S : RState} (hM : Mono r
   · rw [← he]; exact h3
 
 theorem startPhase1_upd {st : Fin 3 → RState} {r : Fin 3} {S : RState}
-    (hP : ∀ q, Pf (upd st r S) q ≤ 24) (hid : S.id = rid32 r)
+    (hP : ∀ q, Pf (upd st r S) q ≤ 1048576) (hid : S.id = rid32 r)
     (hconf : ∀ q : Nat, q < 3 → ∀ hi, S.confAt q = some hi →
       inBox (BitVec.ofNat 32 q) hi = true ∧ (S.inst (BitVec.ofNat 32 q) hi).isSome)
     {q i : w32} {q' : Fin 3} (hq : q = rid32 q') (hb : InstB (Pf (upd st r S)) q i) (b : w32)
@@ -47,7 +47,7 @@ theorem propose_si (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (S1 : RSta
     (h6 : S1.proposeQ = (st r).proposeQ) (h7 : S1.nReqs = (st r).nReqs + 1) {cid rid : w32}
     (h8 : S1.used = (cid, rid) :: (st r).used) (h9 : S1.maxN = (st r).maxN)
     (h10 : S1.ongoingReqs = (st r).ongoingReqs) (h11 : S1.wops = (st r).wops)
-    (h12 : S1.rops = (st r).rops) (hn : (st r).nReqs < 24) (hcpos : 0 ≤ cid.toInt)
+    (h12 : S1.rops = (st r).rops) (hn : (st r).nReqs < 1048576) (hcpos : 0 ≤ cid.toInt)
     (n : Nat) (P : Fin 3 → Nat)
     (hPr : P r = ((st r).crt (rid32 r)).toNat + 1) (hPq : ∀ q, q ≠ r → P q = Pf st q)
     (c : Copy) (hcm : cmdsOk c.cmds = true) (hne : c.cmds ≠ []) (hst : c.status = St.PREACCEPTED)
@@ -68,7 +68,7 @@ theorem propose_si (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (S1 : RSta
     intro q; by_cases hq : q = r
     · subst hq; rw [hPr]; simp only [Pf]; omega
     · rw [hPq q hq]; exact Nat.le_refl _
-  have hN : ((st r).crt (rid32 r)).toNat + 1 ≤ 24 := by have := hs.budget; omega
+  have hN : ((st r).crt (rid32 r)).toNat + 1 ≤ 1048576 := by have := hs.budget; omega
   have hinc : ((st r).crt (rid32 r) + 1).toNat = ((st r).crt (rid32 r)).toNat + 1 := by
     rw [BitVec.toNat_add]; simp; omega
   have hcrt : ∀ q : Fin 3, ((({ S1.setCrt (rid32 r) ((st r).crt (rid32 r) + 1) with
@@ -171,10 +171,10 @@ theorem Mono.setInst_none {r : Fin 3} {s : RState} {q i : w32} {c : Copy}
 
 theorem stepClientRMW_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid cid : w32)
     (k : w64) (d : Dep) (oldV newV : w64) (hk : k = 0) (hd : slt d.key 0 = true)
-    (hc : sge cid 0 = true) (hn : (st r).nReqs < 24) (hu : (cid, rid) ∉ (st r).used)
+    (hc : sge cid 0 = true) (hn : (st r).nReqs < 1048576) (hu : (cid, rid) ∉ (st r).used)
     (hpq : (st r).proposeQ.length ≤ (st r).nReqs) :
     Ok (stepClientRMW (st r) rid cid k d oldV newV) (Post st r) := by
-  have hn' : ¬ (24 ≤ (st r).nReqs) := by omega
+  have hn' : ¬ (1048576 ≤ (st r).nReqs) := by omega
   tsimp [stepClientRMW, hk, hd, hc, hn', hu, beq_self_eq_true, Bool.and_self]
   have hid0 := (hI r).id
   -- H2b-R2's guard: the slot `(r, crt[r])` is free (`hnone`, as in `hG` below)
@@ -187,7 +187,7 @@ theorem stepClientRMW_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid
       simp only [Pf] at hlt; omega
   have hsd : slotDecided (st r) (st r).id ((st r).crt (st r).id) = false := by
     unfold slotDecided; rw [hid0, hnone0]
-  -- H2b-R3: `ProposeChan` holds at most `nReqs < 24` proposals (unit P, `pureP.runP_Q`)
+  -- H2b-R3: `ProposeChan` holds at most `nReqs < 1048576` proposals (unit P, `pureP.runP_Q`)
   have hq : ¬ ((st r).proposeQ.length + 1 ≥ 2 ^ 63) := by omega
   unfold handlePropose
   simp only []
@@ -197,7 +197,7 @@ theorem stepClientRMW_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid
   simp only []
   have hl := (hI r).lcrt
   have hb0 := (hI r).budget
-  have hN : ((st r).crt (rid32 r)).toNat + 1 ≤ 24 := by omega
+  have hN : ((st r).crt (rid32 r)).toNat + 1 ≤ 1048576 := by omega
   have hinc : ((st r).crt (rid32 r) + 1).toNat = ((st r).crt (rid32 r)).toNat + 1 := by
     rw [BitVec.toNat_add]; simp; omega
   have hS3 : ∀ q : Fin 3, ((st r).crtInstance.set (rid32 r).toNat

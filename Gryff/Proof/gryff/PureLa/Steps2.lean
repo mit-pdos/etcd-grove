@@ -245,7 +245,7 @@ theorem stepExec_shape {s s' : RState} {q i : w32} {o : List Out}
 
 theorem sub_self_le_of {T a b : Int} (h : a ≤ b) : T - T ≤ b - a := by omega
 
-theorem TB_succ {T E : Int} {t : model.Tag} (h : TB T E t) (h72 : T ≤ 72) (hE : 0 ≤ E) {c : w32} :
+theorem TB_succ {T E : Int} {t : model.Tag} (h : TB T E t) (h72 : T ≤ 3145728) (hE : 0 ≤ E) {c : w32} :
     TB (T + 1) E ⟨t.ts + 1, c, 0⟩ := by
   have h1 := h.ts0; have h2 := h.ts1
   have e : sint.Z (t.ts + 1) = sint.Z t.ts + 1 := Z_succ32' (by omega)
@@ -286,7 +286,7 @@ end
 
 section
 variable {T E : Int} {s s' : RState} {o : List Out} (hs : SB T E s) (hT : 0 ≤ T) (hE : 0 ≤ E)
-  (hT72 : T ≤ 72) (hsrt : Srt s.wops)
+  (hT72 : T ≤ 3145728) (hsrt : Srt s.wops)
 include hs hT hE hT72 hsrt
 
 theorem stepWrite1Reply_tb {m : Write1ReplyM} (hm : MB T E (.write1Reply m))
@@ -332,27 +332,27 @@ theorem stepWrite2Reply_tb {m : Write2ReplyM}
           SB.of_wops hs rfl rfl rfl rfl (wops_put hs.wops ⟨?_, ?_⟩), OB_nil, srt_put hsrt _ _, rfl⟩
        · dsimp only; exact hw.1
        · intro t ht; dsimp only at ht; exact hw.2 t ht)
-theorem stepClientWrite_tb {rid cid : w32} {k v : w64} {d : Dep} (hn : s.nReqs ≤ 24)
+theorem stepClientWrite_tb {rid cid : w32} {k v : w64} {d : Dep} (hn : s.nReqs ≤ 1048576)
     (h : stepClientWrite s rid cid k v d = .ok (s', o)) :
     ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' E s' ∧ OB T' E o ∧ Srt s'.wops ∧
-      s'.nReqs ≤ 24 := by
+      s'.nReqs ≤ 1048576 := by
   unfold stepClientWrite at h; peel h
   cases h
   refine ⟨T, Int.le_refl _, pot_req hsrt (by rfl) (by rfl),
     SB.of_wops hs rfl rfl rfl rfl (wops_put hs.wops ⟨TB_tag0 hT hE, fun t ht => by cases ht⟩),
     OB_mapM_sendTo ‹_› (by simp only [MB]; exact guard_slt ‹_›), srt_put hsrt _ _, ?_⟩
-  have := ‹¬s.nReqs ≥ 24›
-  show s.nReqs + 1 ≤ 24; omega
-theorem stepClientRead_tb {rid cid : w32} {k : w64} {d : Dep} (hn : s.nReqs ≤ 24)
+  have := ‹¬s.nReqs ≥ 1048576›
+  show s.nReqs + 1 ≤ 1048576; omega
+theorem stepClientRead_tb {rid cid : w32} {k : w64} {d : Dep} (hn : s.nReqs ≤ 1048576)
     (h : stepClientRead s rid cid k d = .ok (s', o)) :
     ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' E s' ∧ OB T' E o ∧ Srt s'.wops ∧
-      s'.nReqs ≤ 24 := by
+      s'.nReqs ≤ 1048576 := by
   unfold stepClientRead at h
   peel h
   cases h
   have hx := ‹forIn _ _ _ = Except.ok s'›
   have hm := ‹List.mapM _ _ = some o›
-  have h24 := ‹¬s.nReqs ≥ 24›
+  have h24 := ‹¬s.nReqs ≥ 1048576›
   have hP : SB T E s' ∧ s'.wops = s.wops ∧ s'.nReqs = s.nReqs + 1 ∧ s'.tag = s.tag := by
     refine forIn_exc_inv _ _ _ (fun x : RState => SB T E x ∧ x.wops = s.wops ∧
       x.nReqs = s.nReqs + 1 ∧ x.tag = s.tag) ?_ ?_ _ hx
@@ -370,15 +370,15 @@ theorem stepClientRead_tb {rid cid : w32} {k : w64} {d : Dep} (hn : s.nReqs ≤ 
   simp only [MB]
   exact ⟨TB_tag0 hT hE, by show TB T E s'.tag; rw [hP.2.2.2]; exact hs.tag⟩
 
-theorem stepClientRMW_tb {rid cid : w32} {k : w64} {d : Dep} {a b : w64} (hn : s.nReqs ≤ 24)
+theorem stepClientRMW_tb {rid cid : w32} {k : w64} {d : Dep} {a b : w64} (hn : s.nReqs ≤ 1048576)
     (h : stepClientRMW s rid cid k d a b = .ok (s', o)) :
     ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' E s' ∧ OB T' E o ∧ Srt s'.wops ∧
-      s'.nReqs ≤ 24 := by
+      s'.nReqs ≤ 1048576 := by
   have hcr := stepClientRMW_spec h
   unfold stepClientRMW at h
   peel h
   obtain ⟨-, -, h⟩ := handlePropose_ok h; unfold handleProposeBody at h
-  have h24 := ‹¬s.nReqs ≥ 24›
+  have h24 := ‹¬s.nReqs ≥ 1048576›
   have hn' := startPhase1_nr h
   have hsb := startPhase1_tb ?_ hT hE h
   rotate_left

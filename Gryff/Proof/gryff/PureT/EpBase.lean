@@ -24,11 +24,11 @@ theorem getD_set_of_lt {α : Type} (l : List α) {n : Nat} (m : Nat) (d x : α) 
   · subst h; simp [hn]
   · simp [h, Ne.symm h]
 
-theorem Pf_le {st : Fin 3 → RState} (hI : InvS st) (q : Fin 3) : Pf st q ≤ 24 := by
+theorem Pf_le {st : Fin 3 → RState} (hI : InvS st) (q : Fin 3) : Pf st q ≤ 1048576 := by
   have := (hI q).budget; have := (hI q).nreq; simp only [Pf]; omega
 
 theorem InstB.lt24 {st : Fin 3 → RState} (hI : InvS st) {q i : w32} (h : InstB (Pf st) q i) :
-    i.toNat < 24 := by
+    i.toNat < 1048576 := by
   obtain ⟨q', -, h⟩ := h; have := Pf_le hI q'; omega
 
 theorem InstB.inBox {st : Fin 3 → RState} (hI : InvS st) {q i : w32} (h : InstB (Pf st) q i) :
@@ -168,7 +168,7 @@ theorem Good.raiseCrt {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {s : RS
     · exfalso
       subst hq
       have hc : (s.crt (rid32 q')).toNat = Pf st q' := by rw [h.crt]; rfl
-      have hcl : (s.crt (rid32 q')).toNat ≤ 24 := by omega
+      have hcl : (s.crt (rid32 q')).toNat ≤ 1048576 := by omega
       have e1 := toInt_small (x := i) (by omega)
       have e2 := toInt_small (x := s.crt (rid32 q')) (by omega)
       simp only [sge, sle, decide_eq_true_eq, sint.Z] at hge
@@ -309,10 +309,10 @@ theorem confOk {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s : RState} (
   exact ⟨(h.inst _ _ c hc').1.inBox hI, h1⟩
 
 theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
-    (hc : ∀ j : w32, (s.inst q j).isSome → j.toNat < 24) :
-    ∀ f (k : w32), (k = -1 ∨ k.toNat < 24) →
-      24 - (if k = -1 then 0 else k.toNat + 1) < f →
-      ∃ k', advanceCut s q f k = some k' ∧ (k' = -1 ∨ k'.toNat < 24) := by
+    (hc : ∀ j : w32, (s.inst q j).isSome → j.toNat < 1048576) :
+    ∀ f (k : w32), (k = -1 ∨ k.toNat < 1048576) →
+      1048576 - (if k = -1 then 0 else k.toNat + 1) < f →
+      ∃ k', advanceCut s q f k = some k' ∧ (k' = -1 ∨ k'.toNat < 1048576) := by
   intro f
   induction f with
   | zero => intro k _ h; omega
@@ -327,7 +327,7 @@ theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
     have hb : inBox q (k + 1) = true := by
       obtain ⟨q', rfl⟩ := hq
       have hq2 := rid32_toInt q'
-      have hj24 : (k + 1).toNat ≤ 24 := by
+      have hj24 : (k + 1).toNat ≤ 1048576 := by
         rw [hj]; split
         · omega
         · rcases hk with hk | hk
@@ -355,7 +355,7 @@ theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
 
 theorem Good.updCommitted {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s : RState}
     (h : Good st r s) (q' : Fin 3) : OkO (updateCommitted s (rid32 q')) (Good st r) := by
-  have hc : ∀ j : w32, (s.inst (rid32 q') j).isSome → j.toNat < 24 := by
+  have hc : ∀ j : w32, (s.inst (rid32 q') j).isSome → j.toNat < 1048576 := by
     intro j hj
     obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 hj
     exact (h.si.inst _ _ c hc).1.lt24 hI

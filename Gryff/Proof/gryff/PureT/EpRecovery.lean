@@ -16,7 +16,7 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
-theorem InstB.inBox' {P : Fin 3 → Nat} (hP : ∀ q, P q ≤ 24) {q i : w32} (h : InstB P q i) :
+theorem InstB.inBox' {P : Fin 3 → Nat} (hP : ∀ q, P q ≤ 1048576) {q i : w32} (h : InstB P q i) :
     model.inBox q i = true := by
   obtain ⟨q', rfl, hlt⟩ := h
   have h24 := hP q'
@@ -30,7 +30,7 @@ theorem InstB.inBox' {P : Fin 3 → Nat} (hP : ∀ q, P q ≤ 24) {q i : w32} (h
 
 /-- `startPhase1` of a batch `cmds` (non-empty, of the system's shape) at a state `S` whose copy
 of `(q, i)` may be replaced by the new PREACCEPTED copy. -/
-theorem startPhase1_ok {st' : Fin 3 → RState} {r : Fin 3} (hP : ∀ q, Pf st' q ≤ 24) {S : RState}
+theorem startPhase1_ok {st' : Fin 3 → RState} {r : Fin 3} (hP : ∀ q, Pf st' q ≤ 1048576) {S : RState}
     (hid : S.id = rid32 r)
     (hconf : ∀ q : Nat, q < 3 → ∀ hi, S.confAt q = some hi →
       inBox (BitVec.ofNat 32 q) hi = true ∧ (S.inst (BitVec.ofNat 32 q) hi).isSome)

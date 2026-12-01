@@ -20,10 +20,10 @@ open model kahn Perennial.gryff.pure
 /-- What a step keeps: new bounds `T' ∈ [T, T + ΔPot]`, `E + dEx`. -/
 def Post (T E : Int) (e : Ev) (s s' : RState) (o : List Out) : Prop :=
   ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' (E + (dEx e o : Int)) s' ∧
-    OB T' (E + (dEx e o : Int)) o ∧ Srt s'.wops ∧ s'.nReqs ≤ 24
+    OB T' (E + (dEx e o : Int)) o ∧ Srt s'.wops ∧ s'.nReqs ≤ 1048576
 
 theorem post_neutral {T E : Int} {e : Ev} {s s' : RState} {o : List Out} (hsrt : Srt s.wops)
-    (hn : s.nReqs ≤ 24) (h : SB T E s' ∧ OB T E o) (hw : s'.wops = s.wops)
+    (hn : s.nReqs ≤ 1048576) (h : SB T E s' ∧ OB T E o) (hw : s'.wops = s.wops)
     (hnr : s'.nReqs = s.nReqs) (hd : dEx e o = 0) : Post T E e s s' o := by
   refine ⟨T, Int.le_refl _, ?_, ?_, ?_, hw ▸ hsrt, hnr ▸ hn⟩
   · unfold Pot; rw [hw, hnr]; omega
@@ -32,14 +32,14 @@ theorem post_neutral {T E : Int} {e : Ev} {s s' : RState} {o : List Out} (hsrt :
 
 theorem post_of {T E : Int} {e : Ev} {s s' : RState} {o : List Out} (hd : dEx e o = 0)
     (h : ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' E s' ∧ OB T' E o ∧ Srt s'.wops ∧
-      s'.nReqs ≤ 24) : Post T E e s s' o := by
+      s'.nReqs ≤ 1048576) : Post T E e s s' o := by
   obtain ⟨T', h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨T', h1, h2, ?_, ?_, h5, h6⟩
   · rw [hd]; simpa using h3
   · rw [hd]; simpa using h4
 
 theorem post_of' {T E : Int} {e : Ev} {s s' : RState} {o : List Out} (hd : dEx e o = 0)
-    (hn : s.nReqs ≤ 24) (h : ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' E s' ∧ OB T' E o ∧
+    (hn : s.nReqs ≤ 1048576) (h : ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' E s' ∧ OB T' E o ∧
       Srt s'.wops ∧ s'.nReqs = s.nReqs) : Post T E e s s' o := by
   obtain ⟨T', h1, h2, h3, h4, h5, h6⟩ := h
   exact post_of hd ⟨T', h1, h2, h3, h4, h5, h6 ▸ hn⟩
@@ -50,7 +50,7 @@ theorem fw_wops {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
 
 theorem step_post {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out} {T E : Int}
     (hs : SB T E s) (hm : ∀ m, e.recv = some m → MB T E m) (hsrt : Srt s.wops)
-    (hn : s.nReqs ≤ 24) (hT : 0 ≤ T) (hT72 : T ≤ 72) (hE : 0 ≤ E) (hE2 : E < 2 ^ 31 - 2)
+    (hn : s.nReqs ≤ 1048576) (hT : 0 ≤ T) (hT72 : T ≤ 3145728) (hE : 0 ≤ E) (hE2 : E < 2 ^ 31 - 2)
     (h : stepR r s e = .ok (s', o)) : Post T E e s s' o := by
   have hnr : isReqEv e = false → s'.nReqs = s.nReqs := step_nReqs h
   have hfw : Ev.wspecial e = false → s'.wops = s.wops := fw_wops h

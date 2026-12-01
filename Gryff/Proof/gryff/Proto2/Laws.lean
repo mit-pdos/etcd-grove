@@ -213,7 +213,7 @@ theorem step_ok_msg (γ : ProtoNames) (k k' : Fin 3) (t : List Ev) (n : Nat) (m 
 /-- A free event of the system's shape at replica `k` (a client request with its token, a timer,
 a recovery trigger, an execution): its step is neither `never` nor `dead` (`total_free`), and a
 client request's key is fresh at `k` (from its token: the key guard), and `k` has handled fewer
-than 24 client requests (the budget: D14, the invariant's `reqBudget`). The remaining guards (the
+than 1048576 client requests (the budget: D14, the invariant's `reqBudget`). The remaining guards (the
 recovery trigger's `i < crt q`, the execution's `execGuard`) are the handler's to show from the
 replica's state. -/
 theorem step_ok_free (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) (he : e.recv = none)
@@ -222,7 +222,7 @@ theorem step_ok_free (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) (he : 
       |={E}=> traceHalf γ k t ∗ evTok γ k e ∗
         ⌜stepR k (stOf k t) e ≠ .error .never ∧ stepR k (stOf k t) e ≠ .error .dead ∧
           ∀ cid rid i, e.clientReq = some (cid, rid, i) →
-            (cid, rid) ∉ (stOf k t).used ∧ (stOf k t).nReqs < 24⌝ := by
+            (cid, rid) ∉ (stOf k t).used ∧ (stOf k t).nReqs < 1048576⌝ := by
   iintro ⟨#Hinv, Htr, Htok⟩
   unfold gryffInv2
   iinv Hinv with Hi Hclose
@@ -242,7 +242,7 @@ theorem step_ok_free (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) (he : 
   rw [← hst] at hfree
   have hpure : stepR k (stOf k t) e ≠ .error .never ∧ stepR k (stOf k t) e ≠ .error .dead ∧
       ∀ cid rid i, e.clientReq = some (cid, rid, i) →
-        (cid, rid) ∉ (stOf k t).used ∧ (stOf k t).nReqs < 24 := by
+        (cid, rid) ∉ (stOf k t).used ∧ (stOf k t).nReqs < 1048576 := by
     refine ⟨?_, ?_, ?_⟩
     · rcases hfree with ⟨s', o, h⟩ | h <;> rw [h] <;> intro h' <;> cases h'
     · rcases hfree with ⟨s', o, h⟩ | h <;> rw [h] <;> intro h' <;> cases h'
