@@ -120,25 +120,28 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
   ihave #Hro := isReplicaFw_ro _ _ _ _ _ _ $$ Hfw
   ihave ⟨#HN, -, -, -, -, -, -, -, -, #HSh, -, -, -, %HLn⟩ := fwRO_fields _ _ _ _ _ $$ Hro
   ihave #HM := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
-  have hL : L.length = 5 := HLn.1
+  have hL : L.length = nR := HLn.1
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   rw [hL]
   wp_auto
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %pis ⟨Hpis, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := w64) (W64 5)) as %tos ⟨Htos, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %pis ⟨Hpis, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := w64) (W64 (nR : Int))) as %tos ⟨Htos, -⟩
+  · ipureintro; word
   -- `problemInstance[q] = -1; timeout[q] = 0`
-  ihave HI : (∃ k : Nat, "q" ∷ q_ptr ↦ W64 (k : Int) ∗ "%Hk" ∷ ⌜k ≤ 5⌝ ∗
-      "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = 5⌝) ∗
-      "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = 5⌝) : IProp GF) $$ [q Hpis Htos]
+  ihave HI : (∃ k : Nat, "q" ∷ q_ptr ↦ W64 (k : Int) ∗ "%Hk" ∷ ⌜k ≤ nR⌝ ∗
+      "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = nR⌝) ∗
+      "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = nR⌝) : IProp GF) $$ [q Hpis Htos]
   · iexists 0; iframe q
     isplitr; · ipureintro; omega
     isplitl [Hpis]
-    · iexists _; iframe Hpis; ipureintro; rfl
-    · iexists _; iframe Htos; ipureintro; rfl
+    · iexists _; iframe Hpis; ipureintro; simp [sintNat_nR]
+    · iexists _; iframe Htos; ipureintro; simp [sintNat_nR]
   wp_for HI
   wp_if_destruct
-  · have hk5 : k < 5 := by word
+  all_goals try simp only [sintZ_nR] at Hif
+  · have hk5 : k < nR := by word
     icases Hpis with ⟨%l1, Hpis, %Hl1⟩
     icases Htos with ⟨%l2, Htos, %Hl2⟩
     ihave %Hs1 := ownSlice_len _ _ _ $$ Hpis
@@ -165,8 +168,8 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
   -- the passes
   rw [isReplica_unseal]; unfold isReplicaDef
   icases Hisr with ⟨%rr', %L', %p', -, -, -, #Hro', ⟨%lp, #Hlp, #Hlock⟩, #Hinv, -⟩
-  ihave HO : ("Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = 5⌝) ∗
-      "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = 5⌝) : IProp GF) $$ [Hpis Htos]
+  ihave HO : ("Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = nR⌝) ∗
+      "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = nR⌝) : IProp GF) $$ [Hpis Htos]
   · iframe
   clear Hk Hif k
   wp_for HO
@@ -183,7 +186,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     iPkgInit
     all_goals solve_pkg_init
   -- the scan: rows `q = 0 .. N-1`
-  ihave HQ : (∃ (k : Nat) (σ0 σ : RState), "q" ∷ q_ptr ↦ W32 (k : Int) ∗ "%Hk" ∷ ⌜k ≤ 5⌝ ∗
+  ihave HQ : (∃ (k : Nat) (σ0 σ : RState), "q" ∷ q_ptr ↦ W32 (k : Int) ∗ "%Hk" ∷ ⌜k ≤ nR⌝ ∗
       "Hins" ∷ repInsts γ i r σ.inst ∗ "Heut" ∷ repRowArr r go!"ExecedUpTo" σ.execedUpTo ∗
       "Hcrt" ∷ repRowArr r go!"crtInstance" σ0.crtInstance ∗ "Hrest" ∷ scanHeld γ i r lp σ0 ∗
       "Hstore" ∷ repStore r σ.store ∗
@@ -191,8 +194,8 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
         s ↦* xs ∗ ownSliceCap Loc s (DFrac.own 1) ∗ ⌜0 < sint.Z s.cap⌝) ∗
       "Hfrag" ∷ repFrag γ i σ ∗ "Hpend" ∷ pendFrag γ i none ∗ "Hcur" ∷ curFrag γ i [] 0 ∗
       "%Hσ" ∷ ⌜ScanRel σ0 σ ∧ ScanOk σ ∧ instBounds σ.inst⌝ ∗
-      "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = 5⌝) ∗
-      "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = 5⌝) ∗
+      "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = nR⌝) ∗
+      "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = nR⌝) ∗
       "executed" ∷ (∃ b : Bool, executed_ptr ↦ b) ∗
       "Htr" ∷ (∃ (sl : GoSlice) (ptrs : List Loc), toRecover_ptr ↦ sl ∗ sl ↦* ptrs ∗
         ownSliceCap Loc sl (DFrac.own 1) ∗ [∗list] x ∈ ptrs, exRecoverReq γ i x) : IProp GF)
@@ -209,10 +212,11 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     iapply BigSepL.bigSepL_nil.2; iempintro
   wp_for HQ
   wp_if_destruct
+  all_goals try simp only [sintZ_nR] at Hif
   · -- row `k`
-    have hk5 : k < 5 := by
-      have : sint.Z (W32 (sint.Z (W64 (5 : Nat)))) = 5 := by decide
-      rw [this] at Hif; word
+    have hk5 : k < nR := by
+      have : sint.Z (W32 (sint.Z (W64 (nR : Nat)))) = nR := by word
+      (try rw [this] at Hif); word
     obtain ⟨Hrel, Hok, Hib⟩ := Hσ
     have hkn : k < nR := hk5
     have hzk : sint.Z (W32 (k : Int)) = k := by word
@@ -223,9 +227,9 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     ihave %Heutl := ownSlice_len _ _ _ $$ Heut
     ihave %Hcrtl := ownSlice_len _ _ _ $$ Hcrt
     simp only [List.length_map, List.length_range] at Heutl Hcrtl
-    have heutl : sint.Z eut.len = 5 := by
+    have heutl : sint.Z eut.len = nR := by
       have h1 := Heutl.1; have h2 := Heutl.2; ep_n; simp only [sint.nat, sint.Z, nR] at h1 h2 ⊢; omega
-    have hcrtl : sint.Z crt.len = 5 := by
+    have hcrtl : sint.Z crt.len = nR := by
       have h1 := Hcrtl.1; have h2 := Hcrtl.2; ep_n; simp only [sint.nat, sint.Z, nR] at h1 h2 ⊢; omega
     have hbe : 0 ≤ sint.Z (W64 (sint.Z (W32 (k : Int)))) ∧
         sint.Z (W64 (sint.Z (W32 (k : Int)))) < sint.Z eut.len := by
@@ -250,8 +254,8 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
           s ↦* xs ∗ ownSliceCap Loc s (DFrac.own 1) ∗ ⌜0 < sint.Z s.cap⌝) ∗
         "Hfrag" ∷ repFrag γ i σ' ∗ "Hpend" ∷ pendFrag γ i none ∗ "Hcur" ∷ curFrag γ i [] 0 ∗
         "%Hσ" ∷ ⌜ScanRel σ0 σ' ∧ ScanOk σ' ∧ instBounds σ'.inst⌝ ∗
-        "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = 5⌝) ∗
-        "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = 5⌝) ∗
+        "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = nR⌝) ∗
+        "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = nR⌝) ∗
         "executed" ∷ (∃ b : Bool, executed_ptr ↦ b) ∗
         "Htr" ∷ (∃ (sl : GoSlice) (ptrs : List Loc), toRecover_ptr ↦ sl ∗ sl ↦* ptrs ∗
           ownSliceCap Loc sl (DFrac.own 1) ∗ [∗list] x ∈ ptrs, exRecoverReq γ i x) : IProp GF)
@@ -271,6 +275,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     wp_apply wp_load_slice_index crt _ _ _ (σ0.crtInstance k) hbc.1 $$ [$Hcrt] as Hcrt
     · ipureintro; exact hgk _
     wp_if_destruct
+    all_goals try simp only [sintZ_nR] at Hif
     · -- an instance of the row
       have hcle : zz c ≤ zz (σ0.crtInstance k) := by
         simp only [zz]; exact of_decide_eq_true (go.intoVal_inj Hif)
@@ -340,6 +345,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
         wp_apply wp_load_slice_index pis _ l1 _ pv hb1.1 $$ [$Hpis] as Hpis
         · ipureintro; rw [hkt]; exact hpv
         wp_if_destruct
+        all_goals try simp only [sintZ_nR] at Hif
         · -- the same problem instance: its timeout grows
           have hcpv : c = pv := Hif
           simp only [hb2, _root_.and_self, ↓reduceIte]
@@ -349,12 +355,13 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
           · ipureintro; rw [hkt]; exact htv
           wp_apply wp_store_slice_index $$ [$Htos] as Htos
           · ipureintro; rw [Hl2, hidx]; omega
-          have hl2' : (l2.set k (tv + W64 1000000)).length = 5 := by simp [Hl2]
+          have hl2' : (l2.set k (tv + W64 1000000)).length = nR := by simp [Hl2]
           simp only [hb2, _root_.and_self, ↓reduceIte]
           rw [hkt]
           wp_apply wp_load_slice_index tos _ _ _ (tv + W64 1000000) hb2.1 $$ [$Htos] as Htos
           · ipureintro; rw [hkt]; exact List.getElem?_set_self (by omega)
           wp_if_destruct
+          all_goals try simp only [sintZ_nR] at Hif
           · -- the grace period is over: ask for the recovery of `inst ..= crtInstance[q]`
             ihave ⟨Hfrag, #Hlb⟩ := crtLb_get γ i k σ' $$ Hfrag
             have hcq : σ'.crtInstance k = σ0.crtInstance k := by rw [Hrel.crt]
@@ -371,6 +378,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
             wp_apply wp_load_slice_index crt _ _ _ (σ0.crtInstance k) hbc.1 $$ [$Hcrt] as Hcrt
             · ipureintro; exact hgk _
             wp_if_destruct
+            all_goals try simp only [sintZ_nR] at Hif
             · -- append `&instanceId{q, k}`
               icases Htr with ⟨%sl, %ptrsr, Htrp, Hsl, Hslcap, Hreqs⟩
               wp_auto
@@ -477,6 +485,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
         wp_apply wp_load_slice_index row _ ptrs _ ptr h2.1 $$ [$Hptrs] as Hptrs
         · ipureintro; exact hptrc
         wp_if_destruct
+        all_goals try simp only [sintZ_nR] at Hif
         · -- EXECUTED: skipped (`ExecedUpTo[q]` moves past it if it is the next one)
           have hwex : w.status = stEXECUTED := by rw [← Hyf.2.2.1]; exact Hif
           ihave Hins := Hclose $$ %ptr %(some w) [Hptrs] [Hy Hycmds Hydeps Hylb]
@@ -492,6 +501,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
           wp_apply (lc := 1) wp_load_slice_index eut _ _ _ (σ'.execedUpTo k) hbe.1 $$ [$Heut] as Heut
           · ipureintro; exact hgk _
           wp_if_destruct
+          all_goals try simp only [sintZ_nR] at Hif
           · -- the next one: `ExecedUpTo[q] = inst` (the model's `execBump`)
             have hex : σ'.executed ⟨k, toN (σ'.execedUpTo k + 1)⟩ := ⟨w, hx, hwex⟩
             iapply fupd_wp
@@ -538,6 +548,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
           wp_apply wp_load_slice_index row _ ptrs _ ptr h2.1 $$ [$Hptrs] as Hptrs
           · ipureintro; exact hptrc
           wp_if_destruct
+          all_goals try simp only [sintZ_nR] at Hif
           · -- not committed yet: a problem instance
             ihave Hins := Hclose $$ %ptr %(some w) [Hptrs] [Hy Hycmds Hydeps Hylb]
             · rw [hpset]; iexact Hptrs
@@ -564,6 +575,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
             wp_apply wp_load_slice_index pis _ l1 _ pv hb1.1 $$ [$Hpis] as Hpis
             · ipureintro; rw [hkt]; exact hpv
             wp_if_destruct
+            all_goals try simp only [sintZ_nR] at Hif
             · -- the same problem instance: its timeout grows
               have hcpv : c = pv := Hif
               simp only [hb2, _root_.and_self, ↓reduceIte]
@@ -573,12 +585,13 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
               · ipureintro; rw [hkt]; exact htv
               wp_apply wp_store_slice_index $$ [$Htos] as Htos
               · ipureintro; rw [Hl2, hidx]; omega
-              have hl2' : (l2.set k (tv + W64 1000000)).length = 5 := by simp [Hl2]
+              have hl2' : (l2.set k (tv + W64 1000000)).length = nR := by simp [Hl2]
               simp only [hb2, _root_.and_self, ↓reduceIte]
               rw [hkt]
               wp_apply wp_load_slice_index tos _ _ _ (tv + W64 1000000) hb2.1 $$ [$Htos] as Htos
               · ipureintro; rw [hkt]; exact List.getElem?_set_self (by omega)
               wp_if_destruct
+              all_goals try simp only [sintZ_nR] at Hif
               · -- the grace period is over: ask for the recovery of `inst ..= crtInstance[q]`
                 ihave ⟨Hfrag, #Hlb⟩ := crtLb_get γ i k σ' $$ Hfrag
                 have hcq : σ'.crtInstance k = σ0.crtInstance k := by rw [Hrel.crt]
@@ -595,6 +608,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                 wp_apply wp_load_slice_index crt _ _ _ (σ0.crtInstance k) hbc.1 $$ [$Hcrt] as Hcrt
                 · ipureintro; exact hgk _
                 wp_if_destruct
+                all_goals try simp only [sintZ_nR] at Hif
                 · -- append `&instanceId{q, k}`
                   icases Htr with ⟨%sl, %ptrsr, Htrp, Hsl, Hslcap, Hreqs⟩
                   wp_auto
@@ -727,6 +741,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
               wp_apply wp_load_slice_index pis _ l1 _ pv hb1.1 $$ [$Hpis] as Hpis
               · ipureintro; rw [hkt]; exact hpv
               wp_if_destruct
+              all_goals try simp only [sintZ_nR] at Hif
               · -- the same problem instance: its timeout grows
                 have hcpv : c = pv := Hif
                 simp only [hb2, _root_.and_self, ↓reduceIte]
@@ -736,12 +751,13 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                 · ipureintro; rw [hkt]; exact htv
                 wp_apply wp_store_slice_index $$ [$Htos] as Htos
                 · ipureintro; rw [Hl2, hidx]; omega
-                have hl2' : (l2.set k (tv + W64 1000000)).length = 5 := by simp [Hl2]
+                have hl2' : (l2.set k (tv + W64 1000000)).length = nR := by simp [Hl2]
                 simp only [hb2, _root_.and_self, ↓reduceIte]
                 rw [hkt]
                 wp_apply wp_load_slice_index tos _ _ _ (tv + W64 1000000) hb2.1 $$ [$Htos] as Htos
                 · ipureintro; rw [hkt]; exact List.getElem?_set_self (by omega)
                 wp_if_destruct
+                all_goals try simp only [sintZ_nR] at Hif
                 · -- the grace period is over: ask for the recovery of `inst ..= crtInstance[q]`
                   ihave ⟨Hfrag, #Hlb⟩ := crtLb_get γ i k σ' $$ Hfrag
                   have hcq : σ'.crtInstance k = σ0.crtInstance k := by rw [Hrel.crt]
@@ -758,6 +774,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                   wp_apply wp_load_slice_index crt _ _ _ (σ0.crtInstance k) hbc.1 $$ [$Hcrt] as Hcrt
                   · ipureintro; exact hgk _
                   wp_if_destruct
+                  all_goals try simp only [sintZ_nR] at Hif
                   · -- append `&instanceId{q, k}`
                     icases Htr with ⟨%sl, %ptrsr, Htrp, Hsl, Hslcap, Hreqs⟩
                     wp_auto
@@ -930,6 +947,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                 wp_apply (lc := 1) wp_load_slice_index eut _ _ _ (σ''.execedUpTo k) hbe.1 $$ [$Heut] as Heut
                 · ipureintro; exact hgk _
                 wp_if_destruct
+                all_goals try simp only [sintZ_nR] at Hif
                 · have hex : σ''.executed ⟨k, toN (σ''.execedUpTo k + 1)⟩ := hexk
                   iapply fupd_wp
                   imod (ep_execBump γ ⊤ i σ'' k (by simp) hi hkn hex) $$ Hinv Hfrag Hlc1 with Hfrag
@@ -1044,6 +1062,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
       iexists _; iframe
     wp_for HR
     wp_if_destruct
+    all_goals try simp only [sintZ_nR] at Hif
     · -- send `toRecover[j]`
       have hjl : j < ptrsr.length := by
         have := Hsll.1; have := Hsll.2; simp only [sint.nat, sint.Z] at *; word

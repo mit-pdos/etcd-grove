@@ -720,13 +720,13 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
   wp_if_destruct
   · -- fewer than a majority: return
     have hl : (prReps lb m).length < (nR + 1) / 2 := by
-      have h' : sint.Z prs'.len < sint.Z (W64 3) := Hif
+      have h' : sint.Z prs'.len < sint.Z (W64 (((nR + 1) / 2 : Nat) : Int)) := Hif
       have : (prs.length + 1 : Int) = sint.Z prs'.len := by
         have h1 := Hprs'len.1; simp only [List.length_append, List.length_singleton] at h1
         have h2 : ((prs.length + 1 : Nat) : Int) = sint.Z prs'.len := by
           rw [h1]; exact Int.toNat_of_nonneg Hprs'len.2
         push_cast at h2; exact h2
-      rw [hreps]; ep_n; unfold nR; have : sint.Z (W64 3) = 3 := rfl; omega
+      rw [hreps]; ep_n; unfold nR; have : sint.Z (W64 (((nR + 1) / 2 : Nat) : Int)) = ((nR + 1) / 2 : Nat) := (by have := nR_le; word); omega
     rw [hPR_few σ m w lb hw.hw hw.hlb hp hc hb he hd hl]
     iapply HΦ
     iapply repDone_of γ i r _ [] (by intro o ho; simp at ho)
@@ -762,7 +762,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     have h2 : ((prs.length + 1 : Nat) : Int) = sint.Z prs'.len := by
       rw [h1]; exact Int.toNat_of_nonneg Hprs'len.2
     push_cast at h2
-    rw [hreps] at hl'; ep_n; unfold nR at hl'; rw [← h2]; have : sint.Z (W64 3) = 3 := rfl; omega
+    rw [hreps] at hl'; ep_n; unfold nR at hl'; rw [← h2]; have : sint.Z (W64 (((nR + 1) / 2 : Nat) : Int)) = ((nR + 1) / 2 : Nat) := (by have := nR_le; word); omega
   ihave Hlpr := prs_snoc prs lb.prepareReplies l ⟨m, false⟩ Hlprsl $$ [Hlpr Hnew]
   · iframe
   rw [show lb.prepareReplies ++ [⟨m, false⟩] = prReps lb m from rfl]

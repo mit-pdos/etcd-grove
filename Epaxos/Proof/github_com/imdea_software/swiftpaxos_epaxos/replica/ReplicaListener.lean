@@ -69,7 +69,7 @@ theorem listener_shape (γ : EpNames) (id : Nat) (L : List GoString) (j : Nat) (
 
 /-- `listener_msgSent` on the reader's stream fact (a step later). -/
 theorem listener_msgSent_later (γ : EpNames) (id : Nat) (L : List GoString) (j : Nat) (side : Bool)
-    (cid : Nat) (dl : Nat) (hdl : dl = dialerOf id j side) (hd : dl < 5) (hid : id < L.length)
+    (cid : Nat) (dl : Nat) (hdl : dl = dialerOf id j side) (hd : dl < nR) (hid : id < L.length)
     (hj : j < L.length) (ws : List Msg) (m : Msg) (hwf : ∀ m ∈ ws, m.wf) (hm : m.wf)
     (hp : m.isProto = true) :
     listFinal (GF := GF) γ L -∗ roleElem γ cid (.peer (W64 dl)) -∗
@@ -89,6 +89,8 @@ theorem replica.Replica.replicaListener.spec_holds
     replica.Replica.replicaListener.spec (GF := GF) := by
   intro γ r id L p Rext j c cid side rd
   wp_start as ⟨#Hrun, #Hfz, #Hph1, %Hj, Hlis⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   unfold fwRun0
   icases Hrun with ⟨#Hro, #Hmu⟩
   ihave #Hro' := fwRO_def $$ Hro
@@ -146,9 +148,9 @@ theorem replica.Replica.replicaListener.spec_holds
     iunfold fwPeers at Hpeers
     icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
     ihave %Hal := ownSlice_len _ _ _ $$ Has
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
+    have hj5 : j < nR := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
-    have hal : sint.Z p.alive.len = 5 := by
+    have hal : sint.Z p.alive.len = nR := by
       have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.alive.len by omega)]
     wp_apply wp_store_slice_index p.alive (j : Int) als false $$ [Has] as Has
@@ -186,9 +188,9 @@ theorem replica.Replica.replicaListener.spec_holds
     iunfold fwPeers at Hpeers
     icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
     ihave %Hal := ownSlice_len _ _ _ $$ Has
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
+    have hj5 : j < nR := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
-    have hal : sint.Z p.alive.len = 5 := by
+    have hal : sint.Z p.alive.len = nR := by
       have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.alive.len by omega)]
     wp_apply wp_store_slice_index p.alive (j : Int) als false $$ [Has] as Has
@@ -204,7 +206,7 @@ theorem replica.Replica.replicaListener.spec_holds
     iapply HΦ; itrivial
   subst He1
   -- the next message's code
-  have hdl5 : dialerOf id j side < 5 := by
+  have hdl5 : dialerOf id j side < nR := by
     unfold dialerOf; have := Hj.1; have := HL; ep_n; unfold nRep at *; split <;> omega
   ihave ⟨Hrd, #Hpp⟩ := connRd_fact $$ Hrd
   ihave Hsh := listener_shape γ id L j side cid _ (by simp) $$ Hrole Hpp
@@ -244,7 +246,7 @@ theorem replica.Replica.replicaListener.spec_holds
       ileft; ipureintro; exact He2
     subst He2
     wp_auto
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
+    have hj5 : j < nR := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     rw [show sint.Z (W64 (j : Int)) = (j : Int) by word]
     wp_apply (hRB γ r id L p Rext _ (DFrac.own 1) j ts) $$ [«$a0»] as -
     · unfold fwRun0; iframe; iframe #; ipureintro; exact Hj
@@ -292,7 +294,7 @@ theorem replica.Replica.replicaListener.spec_holds
       ileft; ipureintro; exact He2
     subst He2
     wp_auto
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
+    have hj5 : j < nR := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold fwLockInv at HR
@@ -304,7 +306,7 @@ theorem replica.Replica.replicaListener.spec_holds
     iunfold fwPeers at Hpeers
     icases Hpeers with ⟨%cs, %ws2, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
     ihave %Hll := ownSlice_len _ _ _ $$ Hls
-    have hll : sint.Z p.lat.len = 5 := by
+    have hll : sint.Z p.lat.len = nR := by
       have h1 := Hll.1; rw [Hlen.2.2.2, HL.1] at h1; have h2 := Hll.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.lat.len by omega)]
     wp_auto

@@ -445,8 +445,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
       iframe
       ipureintro; omega
   -- the second loop: the old order's entries not yet there
-  have hk : k = nR := by rw [hqsl] at Hif; have : ¬ ((k : Int) < nR) := by word
-                        omega
+  have hk : k = nR := by rw [hqsl] at Hif; have : ¬ ((k : Int) < nR) := (by word); omega
   subst hk
   rw [pre1_full q id hql]
   have hpl := updPre_length q id hid5 hq
@@ -555,8 +554,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
           W64 (((cur2 q ord id k).length + 1 : Nat) : Int) by word]
       iframe
       ipureintro; omega
-  have hk : k = nR := by rw [hosl] at Hif; have : ¬ ((k : Int) < nR) := by word
-                        omega
+  have hk : k = nR := by rw [hosl] at Hif; have : ¬ ((k : Int) < nR) := (by word); omega
   subst hk
   rw [cur2_full q ord id hol]
   have hul : (updOrder q ord id).length = nR := by

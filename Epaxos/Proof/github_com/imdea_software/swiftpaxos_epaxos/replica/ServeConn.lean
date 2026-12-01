@@ -281,6 +281,7 @@ theorem wp_ReadFull_conn (t : Loc) (cn : Nat) (a : GoString) (la ra eof ed : GoI
       · exact absurd (h2 hc ▸ herr) hne
     · intro h; omega
 
+set_option maxHeartbeats 1000000 in
 theorem replica.Replica.serveConn.spec_holds
     (hCL : replica.Replica.clientListener.spec (GF := GF)) (hRL : replica.Replica.replicaListener.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) (hPrintf : dlog.Logger.Printf.spec (GF := GF)) :

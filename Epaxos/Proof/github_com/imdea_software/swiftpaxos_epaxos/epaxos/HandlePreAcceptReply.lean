@@ -43,18 +43,19 @@ theorem wp_isInitialBallot (b q n : w32) :
 
 theorem parSlow_eq (lb : LbRec) (m : PreAcceptReply) (ok sent : w64)
     (hok : (parLb4 lb m).preAcceptOKs = ok) (hs : (parLb4 lb m).preAcceptsSent = sent) :
-    parSlow lb m = Bool.and (decide (sint.Z (BitVec.sdiv (W64 ((5 : Nat) : Int)) (W64 2)) ≤ sint.Z ok))
+    parSlow lb m = Bool.and (decide (sint.Z (BitVec.sdiv (W64 ((nR : Nat) : Int)) (W64 2)) ≤ sint.Z ok))
       (Bool.or (!parPre lb m) (decide (sint.Z sent ≤ sint.Z ok))) := by
   unfold parSlow
   rw [hok, hs]
-  have e : sint.Z (BitVec.sdiv (W64 ((5 : Nat) : Int)) (W64 2)) = sint.Z (W64 ((nR / 2 : Nat) : Int)) := rfl
+  have e : sint.Z (BitVec.sdiv (W64 ((nR : Nat) : Int)) (W64 2)) = sint.Z (W64 ((nR / 2 : Nat) : Int)) := by
+    rcases nR_cases with h | h <;> rw [h] <;> rfl
   rw [e]
   simp only [BitVec.sle]
   rfl
 
 theorem parFast_eq (lb : LbRec) (m : PreAcceptReply) (ok : w64)
     (hok : (parLb4 lb m).preAcceptOKs = ok) :
-    parFast lb m = Bool.and (decide (sint.Z (W64 3) ≤ sint.Z ok)) (parPre lb m) := by
+    parFast lb m = Bool.and (decide (sint.Z (W64 ((2 * fR - 1 : Nat) : Int)) ≤ sint.Z ok)) (parPre lb m) := by
   unfold parFast
   rw [hok]
   simp only [BitVec.sle]
@@ -470,8 +471,9 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     all_goals
       generalize hmgv : parMg lb m = mg at hdeps4 ⊢
       wp_auto
-      rw [show L.length = 5 from HLn.1,
-        show decide (sint.Z (W64 ((5 : Nat) : Int)) ≤ sint.Z (W64 3)) = false by decide]
+      rw [show L.length = nR from HLn.1,
+        show decide (sint.Z (W64 ((nR : Nat) : Int)) ≤ sint.Z (W64 3)) = false by
+          simp only [decide_eq_false_iff_not]; have := nR_ge; have := nR_le; word]
       wp_auto
       generalize hae : yl1.allEqual' = ae
       wp_join (Q := fun v => iprop(⌜v = #(ae && mg.2.2)⌝ ∗ allEqual_ptr ↦ mg.2.2)) with [allEqual]

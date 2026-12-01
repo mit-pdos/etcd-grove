@@ -255,8 +255,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
     · ipureintro; simp [Hcml]
     iapply BigSepL.bigSepL_nil.2; iempintro
   -- after the rows: k = 5
-  have hk5 : k = nR := by rw [hL5] at Hif; have : ¬ ((k : Int) < nR) := by word
-                         omega
+  have hk5 : k = nR := by rw [hL5] at Hif; have : ¬ ((k : Int) < nR) := (by word); omega
   subst hk5
   icases Hrw with ⟨%rows, Hiss, %Hrl, Hrows⟩
   icases Hcm with ⟨%cms, Hcfs, %Hcml, Hcms⟩

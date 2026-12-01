@@ -25,22 +25,18 @@ variable [GooseExts]
 
 /-- `q = (q + 1) % N` on `q = (r.Id + j) % N`. -/
 theorem cyc_step (i j : Nat) (hi : i < nR) (hj : j < nR) :
-    BitVec.srem (W32 (((i + j) % nR : Nat) : Int) + W32 1) (W32 5) =
+    BitVec.srem (W32 (((i + j) % nR : Nat) : Int) + W32 1) (W32 (nR : Int)) =
       W32 (((i + (j + 1)) % nR : Nat) : Int) := by
-  ep_n; unfold nR at *
-  have hi' : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
-  have hj' : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by omega
-  rcases hi' with rfl | rfl | rfl | rfl | rfl <;> rcases hj' with rfl | rfl | rfl | rfl | rfl <;>
-    decide
+  rcases nR_cases with h | h <;> rw [h] at hi hj ⊢ <;>
+    rcases i with _ | _ | _ | _ | _ | _ | _ | i <;> rcases j with _ | _ | _ | _ | _ | _ | _ | j <;>
+    first | decide | omega
 
 /-- `q == r.Id` exactly after `N` steps. -/
 theorem cyc_eq (i j : Nat) (hi : i < nR) (hj : j < nR) :
     W32 (((i + (j + 1)) % nR : Nat) : Int) = W32 (i : Int) ↔ j + 1 = nR := by
-  ep_n; unfold nR at *
-  have hi' : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
-  have hj' : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by omega
-  rcases hi' with rfl | rfl | rfl | rfl | rfl <;> rcases hj' with rfl | rfl | rfl | rfl | rfl <;>
-    decide
+  rcases nR_cases with h | h <;> rw [h] at hi hj ⊢ <;>
+    rcases i with _ | _ | _ | _ | _ | _ | _ | i <;> rcases j with _ | _ | _ | _ | _ | _ | _ | j <;>
+    first | decide | omega
 
 theorem cyc_peer (i j : Nat) (hi : i < nR) :
     (i + (j + 1)) % nR < nR ∧ sint.Z (W32 (((i + (j + 1)) % nR : Nat) : Int)) =
@@ -126,17 +122,16 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-/-- `fastQuorumReplies()` = `2F - 1` = 3. -/
+/-- `fastQuorumReplies()` = `2F - 1`. -/
 theorem wp_fastQuorumReplies (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"F" ↦□ W64 (fR : Int) }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"fastQuorumReplies"))
         (Val #()))
-    {{ RET #(W64 3); True }} := by
+    {{ RET #(W64 ((2 * fR - 1 : Nat) : Int)); True }} := by
   wp_start as ⟨#Hrr, #HF⟩
   wp_auto
-  rw [show W64 2 * W64 2 - W64 1 = W64 3 from rfl]
-  iapply HΦ
-  iempintro
+  rcases (show fR = 2 ∨ fR = 3 by have := fR_ge; have := fR_le; omega) with h | h <;> rw [h] <;>
+    (iapply HΦ; iempintro)
 
 set_option maxHeartbeats 4000000 in
 /-- `bcastPreAccept(replica, instance)`: the PreAccept built from `lb`, sent to the first
@@ -279,7 +274,6 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
   · -- an iteration: peer `ord[k]`
     have hk : k < nR - 1 := by
       have h := Hif; rw [hL5] at h; ep_n; unfold nR at *; have := Hks.1
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       have : sint.Z (W64 ((k : Nat) : Int)) = (k : Int) := by word
       word
     obtain ⟨t, hot, htn, hti, htt⟩ := prefPeers_ok i ord hperm hlast hi hord k hk
@@ -314,7 +308,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
     imodintro
     rw [bcastRep_pa σ ⟨toN replica, toN n⟩ w lb s _ rfl rfl (by rw [hdrop']; exact List.cons_ne_nil _ _) rfl a]
     have hk1 : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
-      have : k < 4 := hk; word
+      have := nR_le; word
     have hnext : ∀ a : Bool, ({ (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)) with peers := (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop k, sent := s } : Bcast).next a =
         ({ (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)) with peers := (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop (k + 1), sent := if a then s + 1 else s } : Bcast).norm := by
       intro a
@@ -370,7 +364,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
       · rw [hpa]; iexact Hyl
       by_cases hs3 : 2 * fR - 1 ≤ s + 1
       · -- enough sends: the loop ends
-        have hd : decide (sint.Z (W64 3) ≤ sint.Z (W64 ((s + 1 : Nat) : Int))) = true := by
+        have hd : decide (sint.Z (W64 ((2 * fR - 1 : Nat) : Int)) ≤ sint.Z (W64 ((s + 1 : Nat) : Int))) = true := by
           have := Hks.2; ep_n; unfold nR fR at *
           simp only [decide_eq_true_eq]; word
         rw [hd]
@@ -391,7 +385,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
         rw [ownRep_unseal]; unfold ownRepDef
         iframe Hrep Hf Hp Hob
       · -- the next peer
-        have hd : decide (sint.Z (W64 3) ≤ sint.Z (W64 ((s + 1 : Nat) : Int))) = false := by
+        have hd : decide (sint.Z (W64 ((2 * fR - 1 : Nat) : Int)) ≤ sint.Z (W64 ((s + 1 : Nat) : Int))) = false := by
           have := Hks.2; ep_n; unfold nR fR at *
           simp only [decide_eq_false_iff_not]; word
         rw [hd]
@@ -407,7 +401,6 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
   · -- every peer read: the loop ends
     have hk4 : k = nR - 1 := by
       have h := Hif; rw [hL5] at h; have := Hks.1; ep_n; unfold nR at *
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hnone : ({ (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)) with peers := (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop k, sent := s } : Bcast).norm = none := by
       unfold Bcast.norm
@@ -547,7 +540,6 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   · -- an iteration: peer `ord[k]`
     have hk : k < nR - 1 := by
       have h := Hif; rw [hL5] at h; ep_n; unfold nR at *; have := Hks.1
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       have : sint.Z (W64 ((k : Nat) : Int)) = (k : Int) := by word
       word
     obtain ⟨t, hot, htn, hti, htt⟩ := prefPeers_ok i ord hperm hlast hi hord k hk
@@ -582,7 +574,7 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     imodintro
     rw [bcastRep_noTrack _ _ _ rfl]
     have hk1 : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
-      have : k < 4 := hk; word
+      have := nR_le; word
     have hnext : ∀ a : Bool, ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k, sent := s } : Bcast).next a =
         ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop (k + 1), sent := if a then s + 1 else s } : Bcast).norm := by
       intro a
@@ -638,7 +630,6 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   · -- every peer read: the loop ends
     have hk4 : k = nR - 1 := by
       have h := Hif; rw [hL5] at h; have := Hks.1; ep_n; unfold nR at *
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hnone : ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k, sent := s } : Bcast).norm = none := by
       unfold Bcast.norm
@@ -756,12 +747,11 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
     have hs4 : s < nR - 1 := by
       have h := Hif; rw [hL5] at h; ep_n; unfold nR at *
       have := Hjs.1; have := Hjs.2
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hj5 : j < nR := by have := Hjs.1; ep_n; unfold nR at *; omega
-    have hW5 : W32 (sint.Z (W64 (L.length : Int))) = W32 5 := by rw [hL5]; rfl
+    have hW5 : W32 (sint.Z (W64 (L.length : Int))) = W32 (nR : Int) := by rw [hL5, sintZ_nR]
     rw [hW5, cyc_step i j hi hj5]
-    simp only [show sint.Z (W32 5) ≠ 0 by decide, ↓reduceIte]
+    simp only [show sint.Z (W32 (nR : Int)) ≠ 0 by have := nR_ge; have := nR_le; word, ↓reduceIte]
     wp_auto
     rw [← hq0]
     by_cases hj4 : j + 1 = nR
@@ -866,7 +856,6 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
     have hs4 : s = nR - 1 := by
       have h := Hif; rw [hL5] at h; ep_n; unfold nR at *
       have := Hjs.1; have := Hjs.2
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hnone : ({ (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot) with peers := (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot).peers.drop j, sent := s } : Bcast).norm = none := by
       unfold Bcast.norm
