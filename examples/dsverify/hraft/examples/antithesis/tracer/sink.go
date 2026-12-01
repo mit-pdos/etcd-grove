@@ -18,7 +18,9 @@
 //     delivery and every outgoing call) and the state machine always, the stores for every write
 //     but the ones NewRaft makes itself (beforeWrite); and every report point reports the node's
 //     role first (syncRole, under the role lock: a role change raft made before the observer was
-//     registered is reported before anything that depends on it).
+//     registered is reported before anything that depends on it; and a reply raft has given is
+//     reported before the role, race S) and a TimeoutNow's receive is reported with its reply
+//     (W reports it at the transport, before raft takes it: race S2).
 //   - Node and peer names are the checker's: kit server ID "k" is "raftk" (Name).
 //   - The code is in Goose's subset (it is translated and verified, #68 H2): no maps, no
 //     reflection, no text encoding.

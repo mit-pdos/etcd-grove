@@ -66,11 +66,10 @@ func (tt *tracedTransport) deliverOne(rpc raft.RPC) {
 	f := &inFlight{rpc: rpc, in: make(chan raft.RPCResponse, 1), out: rpc.RespChan}
 	handed := raft.RPC{Command: rpc.Command, Reader: rpc.Reader, RespChan: f.in}
 	tt.t.syncRole()
+	// A TimeoutNow's receive is reported with its reply (reportReply), not here (race S2).
 	switch req := rpc.Command.(type) {
 	case *raft.AppendEntriesRequest:
 		tt.t.sink.Emit(evRecv("append", Name(string(req.ID)), appendReq(req)))
-	case *raft.TimeoutNowRequest:
-		tt.t.sink.Emit(evRecv("timeoutnow", Name(string(req.ID)), check.Req{}))
 	}
 	tt.t.replyMu.Lock()
 	tt.t.flight = f
