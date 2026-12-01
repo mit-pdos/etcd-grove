@@ -1178,10 +1178,7 @@ theorem w1G_of_W1 (C : WalCodec) (st st' : Fs.OsState) (m' : Tree) (lay : WalLay
           simp only [hf', imgOf, Option.map_some, Option.getD_some] at hsz; omega
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbl]
         exact (hcand b _ (List.getElem?_eq_getElem hbl)).symm
-      have h1' : AsOfWB f.cand f'.cache (W1BytesG p.2 (frameCore f'.contents p.2)) := by
-        rcases h1 with h | ⟨n, hn, h⟩
-        · exact .inl fun b hb => h b hb.1 hb.2.1
-        · exact .inr ⟨n, hn, fun b hb => h b hb.1 hb.2.1⟩
+      have h1' : AsOfWB f.cand f'.cache (W1BytesG p.2 (frameCore f'.contents p.2)) := h1
       exact AsOfWB.congr (fun b hb => (hbyte b hb.1 hb.2.1).2.symm)
         (fun b hb => (hbyte b hb.1 hb.2.1).1.symm) h1'
 

@@ -18,15 +18,16 @@ a fresh decoder (CRC 0: `Open`/`ReadAll`, `ValidSnapshotEntries`, `Repair` from 
 a later one: `walDecodeFiles_suffix`). For every frame the reader accepts (`acceptsFiles`: the length
 word and the record pass `decodeRecord`'s checks and the reader's CRC-record check,
 `WalEncDecode.decStep`), the frame's *core* (its length word and its record bytes, `frameCore`; not its
-0-7 padding bytes) came back **as of one moment** (`AsOfOne`, `AsOfW`): as of the file's last sync
-(each byte its candidate stamped 0), or as of a change `n > 0` by which each of its bytes had been
-changed (the candidate `valAt (cand b) n` reads, the last stamped at most `n`, `latestAt`, is stamped
-in `(0, n]`). The semantics lets a crash mix the bytes of a frame from any of their candidates; W1
+0-7 padding bytes) but bytes 8-9 (`W1Bytes`) came back **as of one moment** (`AsOfOne`, `AsOfW`):
+as of the file's last sync (each byte its candidate stamped 0), or as of a change `n > 0` by which
+each of its bytes had been changed (the candidate `valAt (cand b) n` reads, the last stamped at
+most `n`, `latestAt`, is stamped in `(0, n]`). The semantics lets a crash mix the bytes of a frame
+from any of their candidates; W1
 says a mix that is no such moment (a frame partly changed since the sync, or mixed from several
-changes) does not pass the reader. (The core is all of the record's bytes, its `Type` field, bytes
-8-9 of every frame etcd writes, included: more than the approved text's bytes. Kept so by the user's
-decision, 2026-11-30, `notes/axiom-review/w1-restate.md` §30: exempting bytes 8-9 lets the reader
-accept a torn frame's `Type`-0 record and go on, which the WAL's specs cannot state.)
+changes) does not pass the reader. The core's bytes 8-9 (in every frame etcd writes, the record's
+`Type` field: its tag `0x08` and the one-byte type) are exempt (`W1Bytes`): a torn type is proved
+harmless (`notes/axiom-review/w1-typebytes-design.md`): the reader reads it as a record of `Type` 0,
+`ReadAll` fails on it, `ValidSnapshotEntries` and `Repair` read past it.
 
 A change is any change the file system announced, a `pwrite` or a resize (`ftruncate`, `fallocate`'s
 growth, `open`'s `O_TRUNC`, which announce zeros: `OsChange.ofResize`); W1 does not tell them apart.
@@ -44,13 +45,11 @@ is the WAL's own assumption (etcd relies on the CRC to reject torn tails: `decod
   read the padding): such crashes are real and harmless, so W1 says nothing of the padding;
 * a tear confined to the record's `Type` field (a frame spanning a sector boundary, the type's
   varint before it and the data after) passes the CRC with no collision, as a record of another
-  type. W1, which says the core is one moment's, **excludes that crash**: the CRC evidence does not
-  justify it. In reachable states the byte under a fresh frame is a zero (`fallocate`'s zeros,
-  `ZeroToEnd` and F-Z's fdatasync before any append, plan §2.4 item 2), so the torn type is 0,
-  `ReadAll`'s "unexpected block type" error; but a stale `N.tmp` (`nonissues/etcd-wal-cut-reuses-stale-tmp.md`)
-  has nonzero bytes under its headers, though it is fsynced before it is named `.wal`. The user
-  decided (2026-11-30) to keep W1 as stated, not to weaken it to the `Data` bytes and prove the type
-  field's case from wire facts (W3).
+  type. W1 says nothing of those two bytes (`W1Bytes`). In reachable states the byte under a fresh
+  frame is a zero (`fallocate`'s zeros, `ZeroToEnd` and F-Z's fdatasync before any append, plan §2.4
+  item 2), so the torn type is 0 (or the tag is 0, which the decoder refuses), and the WAL's proof
+  handles it (`TailTorn`, `walTornI`); where the bytes under a frame are not zeros (the durable image
+  in `Repair`'s window, `RepOld`), the invariant keeps them a writer's type or zero (`Typ89`).
 
 **What W1 excludes beyond collisions (for the review).** In a real run the reader accepts a frame
 only if its core is the intended one (or on a collision, or a torn `Type`, above), but W1 asks more: that
@@ -196,35 +195,37 @@ theorem latestAt_mem {l : Cands} {n : Nat} {p : w8 × Nat} (h : latestAt l n = s
   simp only [List.mem_filter, decide_eq_true_eq] at this
   exact this
 
-/-- The values `v` of the bytes `[o, o + len)` are those of the candidates `cs` **as of one
-moment**: the last sync (each its candidate stamped 0), or a change `n > 0` by which each of them had
-been changed (the candidate `valAt (cs b) n` reads, `latestAt`, is stamped in `(0, n]`). -/
-def AsOfW (cs : Nat → Cands) (v : Nat → w8) (o len : Nat) : Prop :=
-  (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
-  ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
-    ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+/-- The bytes W1 is about in the frame core `[o, o + len)`: all but bytes 8-9 (in every frame etcd
+writes, types 1-6, the record's `Type` field: its tag and one-byte varint). -/
+def W1Bytes (o len b : Nat) : Prop := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9
 
-/-- `AsOfW` reads `cs` and `v` only on the range. -/
-theorem AsOfW.congr {cs cs' : Nat → Cands} {v v' : Nat → w8} {o len : Nat}
-    (hcs : ∀ b, o ≤ b → b < o + len → cs b = cs' b) (hv : ∀ b, o ≤ b → b < o + len → v b = v' b)
-    (h : AsOfW cs v o len) : AsOfW cs' v' o len := by
+/-- The values `v` of the bytes `B` are those of the candidates `cs` **as of one moment**: the last
+sync (each its candidate stamped 0), or a change `n > 0` by which each of them had been changed (the
+candidate `valAt (cs b) n` reads, `latestAt`, is stamped in `(0, n]`). -/
+def AsOfW (cs : Nat → Cands) (v : Nat → w8) (B : Nat → Prop) : Prop :=
+  (∀ b, B b → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, B b → ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+/-- `AsOfW` reads `cs` and `v` only on `B`. -/
+theorem AsOfW.congr {cs cs' : Nat → Cands} {v v' : Nat → w8} {B : Nat → Prop}
+    (hcs : ∀ b, B b → cs b = cs' b) (hv : ∀ b, B b → v b = v' b)
+    (h : AsOfW cs v B) : AsOfW cs' v' B := by
   rcases h with h | ⟨n, hn, h⟩
-  · left; intro b h1 h2; rw [← hcs b h1 h2, ← hv b h1 h2]; exact h b h1 h2
-  · right; refine ⟨n, hn, fun b h1 h2 => ?_⟩
-    obtain ⟨p, hp, hvp, hp0⟩ := h b h1 h2
-    exact ⟨p, hcs b h1 h2 ▸ hp, hv b h1 h2 ▸ hvp, hp0⟩
+  · left; intro b hb; rw [← hcs b hb, ← hv b hb]; exact h b hb
+  · right; refine ⟨n, hn, fun b hb => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b hb
+    exact ⟨p, hcs b hb ▸ hp, hv b hb ▸ hvp, hp0⟩
 
 /-- **`AsOfW`'s weak form**: as of the last sync, or each byte `valAt (cs b) n` with some candidate
 stamped in `(0, n]`. -/
-theorem AsOfW.weak {cs : Nat → Cands} {v : Nat → w8} {o len : Nat}
-    (h : AsOfW cs v o len) :
-    (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
-    ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
-      v b = valAt (cs b) n ∧ ∃ q ∈ cs b, 0 < q.2 ∧ q.2 ≤ n := by
+theorem AsOfW.weak {cs : Nat → Cands} {v : Nat → w8} {B : Nat → Prop}
+    (h : AsOfW cs v B) :
+    (∀ b, B b → v b = valAt (cs b) 0) ∨
+    ∃ n, 0 < n ∧ ∀ b, B b → v b = valAt (cs b) n ∧ ∃ q ∈ cs b, 0 < q.2 ∧ q.2 ≤ n := by
   rcases h with h | ⟨n, hn, h⟩
   · exact Or.inl h
-  · right; refine ⟨n, hn, fun b h1 h2 => ?_⟩
-    obtain ⟨p, hp, hvp, hp0⟩ := h b h1 h2
+  · right; refine ⟨n, hn, fun b hb => ?_⟩
+    obtain ⟨p, hp, hvp, hp0⟩ := h b hb
     obtain ⟨hpm, hpn⟩ := latestAt_mem hp
     exact ⟨by rw [valAt_latestAt, hp, hvp]; rfl, p, hpm, hp0, hpn⟩
 
@@ -236,12 +237,12 @@ theorem latestAt_append_last (c0 : Cands) (x : w8) {s n : Nat} (hs : s ≤ n) :
 
 /-- **A frame each of whose bytes was last changed since the sync** is as of the latest of those
 changes. -/
-theorem AsOfW.of_last {cs : Nat → Cands} {v : Nat → w8} {o len n : Nat}
+theorem AsOfW.of_last {cs : Nat → Cands} {v : Nat → w8} {B : Nat → Prop} {n : Nat}
     (hn : 0 < n)
-    (h : ∀ b, o ≤ b → b < o + len → ∃ c0 s, cs b = c0 ++ [(v b, s)] ∧ 0 < s ∧ s ≤ n) :
-    AsOfW cs v o len := by
-  right; refine ⟨n, hn, fun b h1 h2 => ?_⟩
-  obtain ⟨c0, s, hc, hs0, hsn⟩ := h b h1 h2
+    (h : ∀ b, B b → ∃ c0 s, cs b = c0 ++ [(v b, s)] ∧ 0 < s ∧ s ≤ n) :
+    AsOfW cs v B := by
+  right; refine ⟨n, hn, fun b hb => ?_⟩
+  obtain ⟨c0, s, hc, hs0, hsn⟩ := h b hb
   exact ⟨(v b, s), by rw [hc]; exact latestAt_append_last c0 (v b) hsn, rfl, hs0⟩
 
 /-- **Allowed: a frame split across two changes whose second share of the core is all zeros**
@@ -253,17 +254,17 @@ theorem AsOfW.split_zero {cs : Nat → Cands} {v : Nat → w8} {o k len s1 s2 : 
     (hs1 : 0 < s1) (h12 : s1 ≤ s2)
     (h1 : ∀ b, o ≤ b → b < o + k → ∃ c0, cs b = c0 ++ [(v b, s1)])
     (h2 : ∀ b, o + k ≤ b → b < o + len → v b = 0 ∧ ∃ c0, cs b = c0 ++ [(0, s2)]) :
-    AsOfW cs v o len := by
-  refine AsOfW.of_last (n := s2) (by omega) (fun b hb1 hb2 => ?_)
+    AsOfW cs v (W1Bytes o len) := by
+  refine AsOfW.of_last (n := s2) (by omega) (fun b ⟨hb1, hb2, _, _⟩ => ?_)
   by_cases hk : b < o + k
   · obtain ⟨c0, hc⟩ := h1 b hb1 hk
     exact ⟨c0, s1, hc, hs1, h12⟩
   · obtain ⟨hv, c0, hc⟩ := h2 b (by omega) hb2
     exact ⟨c0, s2, by rw [hc, hv], by omega, Nat.le_refl _⟩
 
-/-- The bytes `[o, o + len)` of the crashed file `f'` are those of `f` **as of one moment**
-(`AsOfW` of `f`'s candidates and `f'`'s page cache). -/
-def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache o len
+/-- The bytes `[o, o + len)` but bytes 8-9 (`W1Bytes`) of the crashed file `f'` are those of `f` **as
+of one moment** (`AsOfW` of `f`'s candidates and `f'`'s page cache). -/
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache (W1Bytes o len)
 
 /-- **W1** at a crash from `st` to `st'` (see the file header): every frame a fresh reader accepts
 over a directory's `.wal` files, from any of them on, has its core as of one moment. -/
@@ -282,7 +283,7 @@ theorem W1Sat (C : WalCodec) (st st' : OsState)
       ∀ b, f'.cache b = valAt (f.cand b) 0) :
     W1 C st st' := by
   intro j d _ k _ _ p _ i f f' _ hf hf'
-  exact Or.inl (fun b _ _ => h i f f' hf hf' b)
+  exact Or.inl (fun b _ => h i f f' hf hf' b)
 
 end WalFs
 end EtcdGrove
