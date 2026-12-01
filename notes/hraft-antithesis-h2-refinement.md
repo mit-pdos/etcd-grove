@@ -1829,8 +1829,21 @@ Open for part 2 (the client): the real `pvSt`/`pvRd` (`AntNames` epoch auth), `p
 `beforeSend`'s sync), the send's mint or `dead e` (`pvRd` at `isTransport`, hn's `ant_pvSendF`), `respTok (.pv … e) true :=
 tokF pregrant ∨ dead c e`, `ant_stElect` refuting `dead e`, `pvRepH`, and `AntOpenAt.rxPv` deleted.
 
+### Helper hs (2026-12-01): P5's client half stopped at the design, two more rows (nothing built)
+
+Branch `hraft-antithesis-h2b-hs/2026-12-01` (from `1e412060ca`). Before building the client's epochs (hq's split, part 2),
+the epoch invariant was traced to what the client owns at the open, the send and every view change (§12.6.1, "The client
+half checked against the built raft half", rows P5-G5, P5-G6). P5-G5: `pvOpen` cannot show the role mirror is `Candidate`
+(it gets `roleW`, and mirror and role agree only in the `state` cell, unknown to the client's laws); fixes: raft lends the
+mirror at the open (raft hook, outside the brief), or a client-only kill path (`roleSI` stores the cell at the first
+sync, a sync reading another role kills the live epoch, `ant_stElect` refutes it through the cell). P5-G6: the epoch's
+term/log half needs a home beside the view (`nodeInv`) and every view-changing report to keep it, the leader's log store
+refuted by the role. With G2's role part (`roleSI` epoch state, `beforeSend` returning its sync's `Q`, `pvLaw`'s sync),
+~1.4-2.1k: past the budget. No Lean change, no build; `AntOpenAt.rxPv` stays.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hs, 2026-12-01) P5's client half stopped at the design (§12.6.1 rows P5-G5, P5-G6): the open cannot see the role mirror (raft lends it at `pvOpen`, or the client's kill path through a stored `state` cell), and the epoch's term/log invariant needs a half beside the view in `nodeInv`, kept by every view-changing report (the leader's log store refuted by the role). ~1.4-2.1k with G2's role part; decide G5(a) (raft hook) vs (b) (client) and split. `AntOpenAt.rxPv` stays.
 - (helper hr, 2026-12-01) Repair (a) + P5, the raft half built with G1 (§8 "Helper hr", §12.6.1 "Repair (a) + P5, the raft half built"): `NetMsg.pv … e`, `pvSt`/`pvRd`/`pvOpen`, G3 (every role store closes the epoch, the follower log windows lend it closed), O5's relational handler posts and the armed `runCandidate` loop; kits trivial, the antithesis `pvSt`, `pvRd := True`. Open: the client half (part 2: P5d-e's client side, G2, `pvRepH`, `rxPv`); P5-G4 (installs with snapshots on).
 - (helper hq, 2026-12-01) Repair (a) + P5 stopped at the plan (§12.6.1 rows P5-G1..G3): the wire needs a ghost epoch in `NetMsg.pv` (G1), the client's epoch invariant must use the role mirror and `beforeSend`'s sync (G2), the epoch closes at every `roleLaw` store with `flag ⇒ pvSt none` in `cftCell` and the follower log windows lend it (G3). 2.1-3.4k in all: split raft (P5a-c, G3, O5, armed loop; client `pvSt := True`) from the wire and client (G1, P5d-e, G2, `pvRepH`).
 - (helper hp, 2026-12-01) P5 (§12.6.1, ho's epochs) stopped before building: a TimeoutNow inside a live pre-vote round (the flagged candidate stores without stepping down) breaks the epoch invariant at the log windows; rows P5-O1..O5 and repairs (a)/(b) in §12.6.1 ("P5 does not fit"). Next: the lead decides (a) (relational handler posts O5, the armed `runCandidate` loop, `respLaw(.tn)` closing the round), ~1.5-2k in all.
@@ -4736,3 +4749,26 @@ One more row, found while building (not a misfit of the built raft half; for the
 | # | step | raft | outcome |
 |---|---|---|---|
 | P5-G4 | a candidate in a live pre-election epoch at `T-1` receives an InstallSnapshot of `T-1` | `installSnapshot` steps down only on a newer term (raft.go 1866), so it installs (its `.discard` and log windows) with the epoch live: the epoch's `(li, lt)` no longer the log's last entry | **the client's epoch invariant breaks with snapshots on**; at the antithesis `noSnap = true` and raft makes the install's writes only with `noSnap = false` (`latLb_noSnap`), so the client half refutes it there (no raft change needed now; with H4's snapshots the install windows must lend `pvSt i none` after a step down, or `installSnapshot` must close the epoch) |
+
+**The client half checked against the built raft half: two more rows, stopped before building (helper hs, 2026-12-01).**
+Before writing the client's epoch authority, the invariant it must keep was traced to what the client can see at each
+step: `pvOpen` (raft's main, at `⊤`, given `srvVq rc s`, `roleW rc Candidate`, `pvSt i o`), the send's report (the
+sending goroutine, after `beforeSend`'s sync, holding only the persistent `pvRd i e T li lt`), and every place that
+changes the view's role, term or log. The view lives in two halves (`antRV`'s, the sink's; `nodeInv`'s, `antInv`'s),
+the role reported in four quarters (`antRV`, `antRoleR`, `roleSI`), raft's role in the `state` cell (with the
+mirror's other half) and its state `X.s` in the crash invariant: none of them is the epoch invariant's.
+
+| # | the epoch invariant needs | what the client has there | outcome | fix | cost |
+|---|---|---|---|---|---|
+| P5-G5 | at the open, the role mirror `m` (`roleSI`'s half) is `Candidate`, so that a live epoch's syncs read `Candidate` and the role reported after the send's own sync is `candidate` (G2) | `pvOpen` gets raft's role quarter `roleW rc Candidate` (`rc.dur.role`), not the mirror; mirror and `rc.dur.role` agree only inside the `state` cell's invariant (`stateCell`, `Defs.lean` 555), whose location the client does not know at `pvOpen` (laws are fixed before `NewRaft`; only a sync gets `isRaft`, `syncStep`). The crash state's quarter of `rc.dur.role` gives the role, not the mirror. Before `Attach` no sync has run (`sy = 0`) and raft may already be a candidate (`beforeSend`'s comment) | **the open cannot establish `m = Candidate`**: a sync during the live epoch may (in the proof) read another role, and then neither the token (`PvSendOk` needs `role = candidate`) nor `dead e` (main still holds `pvSt i (some e)`) can be given at the send | (a) raft lends the mirror at the open: `pvOpen` takes and gives back `hk.elect.role i stCandidate` at mask `⊤ \ stateN`, `preElectSelf` opening `stateCell` around the call (raft hook class, kits ignore it; out of this helper's brief); or (b) client only: `roleSI` stores `□ ∃ r nm, stateCell r … i` at the first sync's peek (it has `isRaft`), a sync whose peek finds epoch `e` live and reads a role other than `Candidate` **kills** `e` (`cl := e+1`, with `cur = some e ∧ cl = e+1 ⇒ m ≠ Candidate` kept until `roleLaw` closes it), and `ant_stElect` refutes a killed live epoch by opening the stored cell (`m` = the cell's role = the window's `roleW Candidate`): needs the election window's mask to allow `stateN` and `roleRN` | (a) raft ~0.1k + client; (b) client ~0.3-0.4k on top of the role part below |
+| P5-G6 | while `e = (e, T, li, lt)` is live, the view's term is `T - 1` and its last entry `(li, lt)` (or its term is `T` or past it), so the send can show `PvSendOk` | the view's other half is `nodeInv`'s (in `antInv`), not the epoch invariant's; raft's `X.s` is the crash invariant's. At the send the client can compare the view with `X` (`ant_winView`), and at the open `X.s = s` (`srvVq` is a quarter of `rc.dur.sv`), but nothing it owns says `X.s` kept its log between the two: raft's own invariant does (no write while a live epoch's candidate), the client's does not | **the term/log half of the epoch invariant has no home**: a persistent lower bound gives the term (`termLb`: `v.term ≥ T - 1`, S3 above it), not the log at term `T - 1` | the epoch's half beside the view in `nodeInv` (`pvSt i o := ghostVar γpv ½ o`, `nodeInv` the other ½ and `cur = some (e,T,li,lt) ⇒ PvSendOk v T li lt`): `pvOpen` opens `antInv` and checks the view against `s` through the crash state (`ant_winView` with `R := srvVq rc s`, `tp = none`); every report that changes `v.dur` keeps it: the follower log windows and the election lend `pvSt` (`none`, or closed by the election), a step-down term write only raises the term (S3), a vote write changes neither; **the leader's log store** lends no `pvSt` and must be refuted by the role (its deposit pins `r = leader`, against P5-G5's `seen ⇒ r = candidate`, or the cell at `Leader` against `m = Candidate`). `antV_writeV` and the write reports thread the new conjunct | client ~0.4-0.6k |
+
+The role part of G2 itself (hq's "sync-order ghost"), as it fits the code: `roleSI` gains the epoch state `(cur, cl, sn)`
+(`cl`: epochs below it dead, `dead i e := cl > e`, persistent lower bound; `sn`: the live epoch's role seen) with
+`cur = some (e,…) ⇒ (e = cl ∨ killed) ∧ (sn = e+1 ⇒ r = candidate ∧ m = Candidate ∧ a sync in its window read
+Candidate)`; the peek records the live epoch, a close that finds it still live and read `Candidate` sets `sn`, `roleLaw`
+and a reopen close it; `beforeSend.spec` takes `syncStep tc Q` and gives `Q` (all four transport proofs), `pvLaw` gains a
+sync `□ ∀ e T li lt, pvRd i e T li lt -∗ syncStep tc (seen i e ∨ dead i e)` and its send takes the result. About
+14 `roleSI` repacks in `TracerInv.lean` (~0.3-0.5k). With G5(b) and G6, P5d-e (`respTok`, `ant_stElect`'s refutation),
+`pvRepH` (~0.2-0.3k) and `RoleD`'s new names (`packD`, `SrvLawsLinked` allocation): **~1.4-2.1k**, against this helper's
+1-1.6k and its 2k stop line, and G5(a) is a raft change outside the brief. Nothing built; `AntOpenAt.rxPv` stays.
