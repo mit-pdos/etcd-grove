@@ -1,32 +1,63 @@
-// Package swiftnet is the swiftpaxos kit (dsverify-lab's swift-n2nofast-1, notes/dsv-swiftpaxos.md)
-// as an instance of examples/lib/remote: SwiftPaxos, one machine per node, each client on a machine
-// of its own, its history checked by porcupine on an orchestrator machine. Thirteen machines, each
-// a command of cmd/:
+// Package swiftnet is a key-value store replicated by SwiftPaxos (dsverify-lab's fork of
+// imdea-software/swiftpaxos, run swift-n2nofast-1: the system's packages unchanged) over TCP (Go's
+// net; net/rpc over HTTP for the master's and the replicas' control calls), whose clients each run
+// on a machine of their own, checked by porcupine on an orchestrator machine
+// (examples/lib/remote). A deployment d (Deployment, deployment.go: the master, 1 to MaxReplicas
+// replicas and 1 to MaxClients clients, at the addresses d gives) has one machine per server and
+// per client and the orchestrator's, each running one of four programs, which receive d and first
+// check it (WellFormed), returning at once if it fails:
 //
-//   - the orchestrator (Orch, node 0): it chooses the configuration and the leader changes at
-//     random and sends them to the nodes (New), then remote.Check of NC clients' K operations
-//     each, made at the clients' own machines, against a key-value map with pending puts (Model);
-//   - client machine c (Client, node 1+c): remote.ServeClient whose operation is a put or a get
-//     through client c's own SwiftPaxos client (connected at its first operation);
-//   - server machine id (Server, node NC+id, 1 <= id <= 1+MaxReplicas): the master (id 1) or a
-//     replica (2 <= id <= N+1 of the configuration's N; the others only wait).
+//   - the orchestrator (Orch): it chooses the configuration at random (choose: the number of
+//     replicas N is len(d.Replicas); fast reads on or off, swift.New's pool level 0, 1 or 2,
+//     swift.MaxDescRoutines 0, 2 or 100) and one or two leader changes (plan); sends the
+//     configuration to the master, every replica and every client machine, each until it
+//     acknowledges it, then a start message to every client machine (configure); waits StartMs;
+//     then remote.Check of the clients' puts and gets, 1 to K each (a number drawn at random),
+//     made at the clients' own machines, against the key-value map with pending puts (Model): it
+//     panics unless porcupine accepts the history;
+//   - client c's machine, 0 <= c < len(d.Clients) (Client): it waits for the configuration and
+//     the start message (newClient), starts the leader changes it makes (changeLeaders), then
+//     remote.ServeClient at d.Clients[c].Serve, whose operation is a put or a get through client
+//     c's own SwiftPaxos client (ID c+1), connected to the master and the replicas at its first
+//     operation (SwiftPaxos's runSingleClient: NewClientLog, NewBufferClient, Connect,
+//     swift.NewClient);
+//   - the master's machine (Master): it waits for the configuration, then runs SwiftPaxos's
+//     master for N replicas (master.New, master.Run: net/rpc over HTTP on every local address at
+//     d.Master.Addr's port);
+//   - replica i's machine, 0 <= i < len(d.Replicas) (Replica): it waits for the configuration,
+//     registers with the master until the master has every replica (register), makes its
+//     SwiftPaxos replica (swift.New, at d.Replicas[i].Addr: it listens on every local address at
+//     its port) and serves its net/rpc methods (BeTheLeader, Ping) over HTTP at
+//     RPCAddr(d.Replicas[i].Addr).
 //
-// The configuration is chosen at random by the orchestrator (New) and sent to every client node
-// and to the server nodes that run (the master and the N replicas), which wait for it before they
-// start (newClient, Server): 3 or 5 replicas, fast reads on or off (the configuration's optread),
-// swift.New's pool level 0, 1 or 2, and swift.MaxDescRoutines 0, 2 or 100. The orchestrator also
-// plans one or two leader changes, each made by a client node: after a random number of its
-// client's returned operations, the client node asks a random replica to become the leader, as
-// SwiftPaxos's master does when it suspects the leader (the replica's BeTheLeader over net/rpc).
+// A leader change, made by a client machine once a number of its client's operations have
+// returned, asks a replica to become the leader, as SwiftPaxos's master does when it suspects the
+// leader (the replica's BeTheLeader over net/rpc).
 //
-// A call that fails, or a client that cannot connect, gives an unknown outcome (Out{Unknown:
-// true}): a put of unknown outcome may have taken effect, may take effect later, or never.
+// The workload. Each client's operations are drawn at random (Gen): a put (one in two) of a value
+// "v0".."v999" or a get, at one of NKeys keys. A put is BufferClient.Write, a get
+// BufferClient.Read; both wait for the SwiftPaxos client's reply. An operation whose client
+// cannot connect, past MaxOps operations, or with a value of MaxVal bytes or more, has an unknown
+// outcome (Out{Unknown: true}): a put of unknown outcome may have taken effect, may take effect
+// later, or never.
 //
-// (dsverify-lab's kit ran its own Remote harness, with kitgen's generated Main and ClientNode, the
-// lab's driver, recorder and check.KV over models.KvIn/KvOut; here they are remote's, lintest's
-// and porcupine's, with the model below. The configuration and leader-change protocol, the
-// server nodes' programs and the client's connection are the lab's, unchanged but for the
-// addresses.)
+// What porcupine is asked to accept. The model (Model) accepts a history only if its operations
+// can be put in one order, consistent with real time (an operation that returned before another
+// was called comes first), in which every answered put sets its key to its value, every answered
+// get returns its key's value at its point ("" if it has none), and every put of unknown outcome
+// takes effect once, at some point after its call, or never. So a get that returns a value no put
+// of its key wrote, or a value overwritten before the get was called (a stale read), is rejected,
+// unless some such order explains it (values need not be distinct: porcupine searches every
+// order). A get of unknown outcome constrains nothing.
+//
+// Faults (lost, late, cut connections, refused dials) come from the network; nothing here makes
+// any. Time is not modeled in the theorem: the timeouts, sleeps and waits only shape the runs of
+// the tests.
+//
+// (dsverify-lab's kit ran its own Remote harness, with kitgen's generated Main and ClientNode;
+// here they are remote's, lintest's and porcupine's, with the model below. The configuration and
+// leader-change protocol, the servers' programs and the client's connection are the lab's,
+// unchanged but for the addresses, which come from the deployment.)
 package swiftnet
 
 import (
@@ -37,7 +68,6 @@ import (
 	"net"
 	"net/http"
 	"net/rpc"
-	"strings"
 	"sync"
 	"time"
 
@@ -52,61 +82,19 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
 )
 
-// The configuration: NC clients, K operations each, a remote call's limit CallMs, the most
-// replicas, the keys, the port offsets of a node's rpc (a replica's net/rpc, a client node's
-// request port), configuration and (a client node's) start addresses, the clients' start-up wait and stagger, the retry
-// and idle waits (the lab's kit.toml).
+// The workload's and the timing's constants: K operations at most per client (Orch draws 1 to
+// K), a remote call's limit CallMs, NKeys keys, the orchestrator's wait StartMs before its first
+// call (the servers' start-up), a client's connection stagger StaggerMs per client, the retry and
+// idle waits (the lab's kit.toml).
 const (
-	NC          uint64 = 6
-	K           uint64 = 8
-	CallMs      uint64 = 30000
-	MaxReplicas uint64 = 5
-	NKeys       uint64 = 2
-	RPCOff      uint64 = 1000
-	ConfOff     uint64 = 2000
-	StartOff    uint64 = 3000
-	StartMs     uint64 = 15000
-	StaggerMs   uint64 = 200
-	RetryMs     uint64 = 100
-	IdleMs      uint64 = 10000
+	K         uint64 = 8
+	CallMs    uint64 = 30000
+	NKeys     uint64 = 2
+	StartMs   uint64 = 15000
+	StaggerMs uint64 = 200
+	RetryMs   uint64 = 100
+	IdleMs    uint64 = 10000
 )
-
-// Addrs is every node's first address, by node id: node 0 is the orchestrator, nodes 1..NC the
-// client nodes (client c on node 1+c), then the server nodes (server node id on node NC+id).
-// All on loopback, so each node has its own ports (the lab gave each node its own host); the
-// server nodes keep the lab's ports (the master's 7001, replica id's 7000+id, its net/rpc port
-// RPCOff above, its configuration port ConfOff above), the client nodes 6101.., their request
-// ports RPCOff above (ClientAddrs) and their configuration ports ConfOff above.
-func Addrs() []string {
-	return []string{
-		"127.0.0.1:6100",
-		"127.0.0.1:6101",
-		"127.0.0.1:6102",
-		"127.0.0.1:6103",
-		"127.0.0.1:6104",
-		"127.0.0.1:6105",
-		"127.0.0.1:6106",
-		"127.0.0.1:7001",
-		"127.0.0.1:7002",
-		"127.0.0.1:7003",
-		"127.0.0.1:7004",
-		"127.0.0.1:7005",
-		"127.0.0.1:7006",
-	}
-}
-
-// ClientAddrs is the client nodes' request addresses (client c's at index c: node 1+c's port
-// RPCOff above its first), for the orchestrator's calls (remote.Serve).
-func ClientAddrs() []string {
-	return []string{
-		"127.0.0.1:7101",
-		"127.0.0.1:7102",
-		"127.0.0.1:7103",
-		"127.0.0.1:7104",
-		"127.0.0.1:7105",
-		"127.0.0.1:7106",
-	}
-}
 
 // confAck is a node's answer to a configuration message it accepted.
 const confAck = 0x6b
@@ -122,39 +110,35 @@ const ConfLen = 5 + 2*MaxChanges
 // that vary (run.go's swift.New call has the others: exec on, optimistic execution on, AQreconf
 // off, no slow addresses; no quorum file).
 type Conf struct {
-	N        uint64 // replicas: 3 or 5 (server nodes 2..N+1)
+	N        uint64 // replicas: len(d.Replicas), replica i on d.Replicas[i]
 	FastRead uint64 // the configuration's optread (swift.New's fastRead): 0 or 1
 	Pool     uint64 // swift.New's pl (descriptor pool from 1, fast-ack pool from 2): 0, 1 or 2
 	Desc     uint64 // swift.MaxDescRoutines (run.go: 100): 0, 2 or 100
 }
 
 // change is a planned leader change: once After of client Client's operations have returned,
-// client node Client asks server node Node (a replica) to become the leader.
+// client Client's machine asks replica Node (d.Replicas[Node]) to become the leader.
 type change struct {
 	Client uint64
 	Node   uint64
 	After  uint64
 }
 
-// choose picks a configuration at random (math/rand: in the theorem, any choice).
-func choose() Conf {
-	n := uint64(3)
-	if rand.Intn(2) == 1 {
-		n = 5
-	}
+// choose picks a configuration for n replicas at random (math/rand: in the theorem, any choice).
+func choose(n uint64) Conf {
 	descs := []uint64{0, 2, 100}
 	return Conf{N: n, FastRead: uint64(rand.Intn(2)), Pool: uint64(rand.Intn(3)),
 		Desc: descs[rand.Intn(3)]}
 }
 
-// plan picks one or two leader changes of the configuration conf at random: each made by a random
-// client node, at a random replica (server nodes 2..N+1), once 1 to K-1 of that client's
-// operations have returned (so that, in a test, the client still has operations to make).
-func plan(conf Conf) []change {
+// plan picks one or two leader changes of the configuration conf at random, for nc clients: each
+// made by a random client machine, at a random replica, once 1 to K-1 of that client's operations
+// have returned (so that, in a test, the client still has operations to make).
+func plan(conf Conf, nc uint64) []change {
 	var cs []change
 	n := 1 + rand.Intn(MaxChanges)
 	for i := 0; i < n; i++ {
-		cs = append(cs, change{Client: uint64(rand.Intn(int(NC))), Node: 2 + uint64(rand.Intn(int(conf.N))),
+		cs = append(cs, change{Client: uint64(rand.Intn(int(nc))), Node: uint64(rand.Intn(int(conf.N))),
 			After: 1 + uint64(rand.Intn(int(K-1)))})
 	}
 	return cs
@@ -172,8 +156,8 @@ func mine(cs []change, c uint64) []change {
 }
 
 // encode is c with the leader changes cs (at most MaxChanges, all of one client) on the wire:
-// ConfLen bytes, N, FastRead, Pool, Desc, the number of changes, then each change's Node and
-// After (zero bytes for the ones missing).
+// ConfLen bytes, N, FastRead, Pool, Desc, the number of changes, then each change's Node (a
+// replica's index) and After (zero bytes for the ones missing).
 func (c Conf) encode(cs []change) []byte {
 	b := make([]byte, ConfLen)
 	b[0] = byte(c.N)
@@ -189,11 +173,11 @@ func (c Conf) encode(cs []change) []byte {
 }
 
 // decode is the configuration and the leader changes b (ConfLen bytes) encodes, if b is a message
-// configure can send (the changes' Client, which is not on the wire, is 0: a client node's are
-// its own).
-func decode(b []byte) (Conf, []change, bool) {
+// configure can send for a deployment of n replicas (the changes' Client, which is not on the
+// wire, is 0: a client machine's are its own).
+func decode(b []byte, n uint64) (Conf, []change, bool) {
 	c := Conf{N: uint64(b[0]), FastRead: uint64(b[1]), Pool: uint64(b[2]), Desc: uint64(b[3])}
-	ok := (c.N == 3 || c.N == 5) && c.FastRead <= 1 && c.Pool <= 2 &&
+	ok := c.N == n && c.FastRead <= 1 && c.Pool <= 2 &&
 		(c.Desc == 0 || c.Desc == 2 || c.Desc == 100) && uint64(b[4]) <= MaxChanges
 	if !ok {
 		return c, nil, false
@@ -201,7 +185,7 @@ func decode(b []byte) (Conf, []change, bool) {
 	var cs []change
 	for i := uint64(0); i < uint64(b[4]); i++ {
 		ch := change{Client: 0, Node: uint64(b[5+2*i]), After: uint64(b[6+2*i])}
-		if ch.Node < 2 || ch.Node > c.N+1 || ch.After < 1 || ch.After >= K {
+		if ch.Node >= c.N || ch.After < 1 || ch.After >= K {
 			return c, nil, false
 		}
 		cs = append(cs, ch)
@@ -215,57 +199,31 @@ func (c Conf) String() string {
 		c.N, c.FastRead, c.Pool, c.Desc)
 }
 
-// host is the host of the address addr ("host:port").
-func host(addr string) string {
-	return strings.Split(addr, ":")[0]
-}
-
-// port is the port of the address addr ("host:port"), its decimal digits read one by one.
-func port(addr string) uint64 {
-	p := strings.Split(addr, ":")[1]
-	n := uint64(0)
-	for i := 0; i < len(p); i++ {
-		n = n*10 + uint64(p[i]-'0')
-	}
-	return n
-}
-
-// at is the address of node id's port off above its first (the deployment at addrs).
-func at(addrs []string, id uint64, off uint64) string {
-	return fmt.Sprintf("%s:%d", host(addrs[id]), port(addrs[id])+off)
-}
-
-// New is the orchestrator's setup of the deployment at addrs (node 0 the orchestrator, nodes
-// 1..NC the client nodes, nodes NC+1..NC+1+MaxReplicas the server nodes): it chooses the
-// configuration and the leader changes at random and sends them to every node that needs them.
-func New(addrs []string) {
-	conf := choose()
-	configure(addrs, conf, plan(conf))
-}
-
-// configure sends the configuration conf to the master and replicas 2..conf.N+1 (server nodes,
-// nodes NC+1..NC+1+conf.N) and to every client node, each with the leader changes of cs it makes,
-// node n at its configuration address (its port ConfOff above its first), each until it
-// acknowledges it; then, once every node has acknowledged its configuration, it sends the
-// configuration again to every client node's start address (its port StartOff above its first),
-// each until it acknowledges it. A client node connects its client only after the second message:
-// SwiftPaxos's client may send commands only once every node of the deployment is set up (in the
-// proof: every node registered its prediction, which the acknowledgments tell the orchestrator
-// and the start message tells the client node).
-func configure(addrs []string, conf Conf, cs []change) {
+// configure sends the configuration conf to the master, every replica and every client machine
+// (each client machine with the leader changes of cs it makes), each at its configuration address,
+// each until it acknowledges it; then, once every machine has acknowledged its configuration, it
+// sends the configuration again to every client machine's start address, each until it
+// acknowledges it. A client machine connects its client only after the second message:
+// SwiftPaxos's client may send commands only once every server of the deployment is set up (in
+// the proof: every replica registered its prediction, which the acknowledgments tell the
+// orchestrator and the start message tells the client machine).
+func configure(d Deployment, conf Conf, cs []change) {
 	log.Println("swiftnet: configuration: " + conf.String())
-	for id := uint64(1); id <= conf.N+1; id++ {
-		for !sendConf(at(addrs, NC+id, ConfOff), conf.encode(nil)) {
+	for !sendConf(d.Master.Conf, conf.encode(nil)) {
+		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
+	}
+	for _, r := range d.Replicas {
+		for !sendConf(r.Conf, conf.encode(nil)) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
-	for c := uint64(0); c < NC; c++ {
-		for !sendConf(at(addrs, 1+c, ConfOff), conf.encode(mine(cs, c))) {
+	for c, cl := range d.Clients {
+		for !sendConf(cl.Conf, conf.encode(mine(cs, uint64(c)))) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
-	for c := uint64(0); c < NC; c++ {
-		for !sendConf(at(addrs, 1+c, StartOff), conf.encode(nil)) {
+	for _, cl := range d.Clients {
+		for !sendConf(cl.Start, conf.encode(nil)) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
@@ -295,11 +253,11 @@ type msg struct {
 	cs   []change
 }
 
-// awaitConf listens at addr (retrying a failed Listen), answers every valid configuration message
-// it reads (the orchestrator sends again until it has an answer) and hands the first to ch. A
+// awaitConf listens at addr (retrying a failed Listen), answers every configuration message (for
+// a deployment of n replicas) it reads (the orchestrator sends again until it has an answer) and hands the first to ch. A
 // connection that fails, or whose bytes are not a configuration message, is closed without an
 // answer.
-func awaitConf(addr string, ch chan msg) {
+func awaitConf(addr string, n uint64, ch chan msg) {
 	l, err := net.Listen("tcp", addr)
 	for err != nil {
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
@@ -313,7 +271,7 @@ func awaitConf(addr string, ch chan msg) {
 		}
 		var b [ConfLen]byte
 		if _, err := io.ReadFull(c, b[:]); err == nil {
-			if conf, cs, ok := decode(b[:]); ok {
+			if conf, cs, ok := decode(b[:], n); ok {
 				if first {
 					ch <- msg{conf: conf, cs: cs}
 					first = false
@@ -325,19 +283,19 @@ func awaitConf(addr string, ch chan msg) {
 	}
 }
 
-// Sys is a client node's view of the deployment: the addresses, the configuration, its one
+// Sys is a client machine's view of the deployment: the deployment, the configuration, its one
 // SwiftPaxos client (nil: not connected), the number of the client's operations that have
 // returned (mu guards it), and the number of operations op has started (opMu guards it and the
 // client: remote.Serve runs one operation at a time, but remote.ServeClient's contract lets its
 // newClient hand the same system to any number of callers, so op locks).
 type Sys struct {
-	addrs []string
-	conf  Conf
-	b     *client.BufferClient
-	mu    sync.Mutex
-	done  uint64
-	opMu  sync.Mutex
-	ops   uint64
+	d    Deployment
+	conf Conf
+	b    *client.BufferClient
+	mu   sync.Mutex
+	done uint64
+	opMu sync.Mutex
+	ops  uint64
 }
 
 // MaxOps bounds a client's operations: an operation past it answers unknown without sending
@@ -352,21 +310,21 @@ const MaxOps uint64 = 1000
 // spec of BufferClient.Write takes values below 2^16; the orchestrator's are a few bytes).
 const MaxVal uint64 = 1 << 16
 
-// newClient is client c's node's side of the deployment at addrs: it waits for the
-// configuration on client node c's configuration address (node 1+c, port ConfOff above its
-// first), then for the start message on its start address (port StartOff above its first: every
-// node is configured), registers the net/rpc codec (the model's; nothing in the real build) and starts the
-// leader changes this node makes; client c's SwiftPaxos client connects at its first operation
+// newClient is client c's machine's side of the deployment d: it waits for the configuration on
+// its configuration address, then for the start message on its start address (every server is
+// configured), registers the net/rpc codec (the model's; nothing in the real build) and starts the
+// leader changes this machine makes; client c's SwiftPaxos client connects at its first operation
 // (op).
-func newClient(addrs []string, c uint64) *Sys {
+func newClient(d Deployment, c uint64) *Sys {
+	n := uint64(len(d.Replicas))
 	ch := make(chan msg, 1)
-	go awaitConf(at(addrs, 1+c, ConfOff), ch)
+	go awaitConf(d.Clients[c].Conf, n, ch)
 	m := <-ch
 	st := make(chan msg, 1)
-	go awaitConf(at(addrs, 1+c, StartOff), st)
+	go awaitConf(d.Clients[c].Start, n, st)
 	<-st
 	Register()
-	s := &Sys{addrs: addrs, conf: m.conf}
+	s := &Sys{d: d, conf: m.conf}
 	go s.changeLeaders(m.cs)
 	return s
 }
@@ -380,8 +338,8 @@ func (s *Sys) returned() {
 
 // changeLeaders makes the leader changes cs: once each one's number of the client's operations
 // have returned, it asks the replica to become the leader as SwiftPaxos's master does when it
-// suspects the leader (the replica's BeTheLeader, over net/rpc at its rpc port, server node
-// Node's port RPCOff above its first); a failed call is not retried.
+// suspects the leader (the replica's BeTheLeader, over net/rpc at replica Node's RPCAddr); a
+// failed call is not retried.
 func (s *Sys) changeLeaders(cs []change) {
 	for _, ch := range cs {
 		for {
@@ -393,8 +351,8 @@ func (s *Sys) changeLeaders(cs []change) {
 			}
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
-		log.Printf("swiftnet: leader change: server node %d after %d operations", ch.Node, ch.After)
-		cli, err := rpc.DialHTTP("tcp", at(s.addrs, NC+ch.Node, RPCOff))
+		log.Printf("swiftnet: leader change: replica %d after %d operations", ch.Node, ch.After)
+		cli, err := rpc.DialHTTP("tcp", RPCAddr(s.d.Replicas[ch.Node].Addr))
 		if err == nil {
 			cli.Call("Replica.BeTheLeader", &defs.BeTheLeaderArgs{}, defs.NewBeTheLeaderReply())
 			cli.Close()
@@ -404,13 +362,13 @@ func (s *Sys) changeLeaders(cs []change) {
 
 // connect connects client c as SwiftPaxos's client program does for SwiftPaxos (main.go's
 // runSingleClient: client.NewClientLog, NewBufferClient, Connect, swift.NewClient): to the
-// master (server node 1, node NC+1), then to every replica the master lists as alive, after a
-// random stagger (0 to NC*StaggerMs). The client's id is c + 1 instead of NewClientLog's random
-// one (a uuid's ID: the protocol needs distinct ids, which a uuid gives only with high
+// master, then to every replica the master lists as alive, after a random stagger (0 to
+// nc*StaggerMs, nc the number of clients). The client's id is c + 1 instead of NewClientLog's
+// random one (a uuid's ID: the protocol needs distinct ids, which a uuid gives only with high
 // probability). true if connected.
 func (s *Sys) connect(c uint64) bool {
-	time.Sleep(time.Duration(rand.Intn(int(NC*StaggerMs)+1)) * time.Millisecond)
-	m := s.addrs[NC+1]
+	time.Sleep(time.Duration(rand.Intn(int(uint64(len(s.d.Clients))*StaggerMs)+1)) * time.Millisecond)
+	m := s.d.Master.Addr
 	cli := client.NewClientLog("", host(m), int(port(m)), true, false, false, &dlog.Logger{})
 	cli.ClientId = int32(c) + 1
 	b := client.NewBufferClient(cli, int(K), 0, 0, 0, 0)
@@ -438,7 +396,7 @@ type Out struct {
 	V       string
 }
 
-// op is client c's operation on client node c (one at a time, at most MaxOps), through its
+// op is client c's operation on its machine (one at a time, at most MaxOps), through its
 // SwiftPaxos client (newClient's Sys, connected at the client's first operation): a put is BufferClient.Write, a get
 // BufferClient.Read. Both wait for the client's reply (the SwiftPaxos client's fast or slow
 // quorum, or an accept); a client that cannot connect gives an unknown outcome and tries again at
@@ -635,55 +593,96 @@ func callTime() time.Duration {
 	return time.Duration(CallMs) * time.Millisecond
 }
 
-// Orch is the orchestrator's program: it configures the deployment (New), waits StartMs for the
-// master, the replicas and the client nodes to start, draws each client's number of operations,
-// 1 to K, then panics unless porcupine accepts the history of the clients' operations.
-func Orch() {
-	orch(Addrs(), ClientAddrs())
+// serveAddrs is the clients' serve addresses, client c's at index c (remote.Check's).
+func serveAddrs(d Deployment) []string {
+	var as []string
+	for _, c := range d.Clients {
+		as = append(as, c.Serve)
+	}
+	return as
 }
 
-// orch is Orch in the deployment at addrs with client request addresses caddrs.
-func orch(addrs []string, caddrs []string) {
-	New(addrs)
+// Orch is the orchestrator machine's program: it returns at once if d is not well formed
+// (WellFormed); otherwise it configures the deployment (configure, the configuration and the
+// leader changes chosen at random), waits StartMs for the master, the replicas and the client
+// machines to start, then checks the clients' operations, 1 to K each (remote.Check panics unless
+// porcupine accepts the history).
+func Orch(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	conf := choose(uint64(len(d.Replicas)))
+	configure(d, conf, plan(conf, uint64(len(d.Clients))))
 	time.Sleep(time.Duration(StartMs) * time.Millisecond)
-	remote.Check(Model(), caddrs, Codec(), Gen, 1+rand.Intn(int(K)), callTime())
+	remote.Check(Model(), serveAddrs(d), Codec(), Gen, 1+rand.Intn(int(K)), callTime())
 }
 
-// Client is client machine c's program (c < NC): its own client node of the deployment, made
-// once, before serving (remote.ServeClient's newClient may be called any number of times as far
-// as its contract says, and client c's node waits for the configuration and starts its leader
-// changes once), served at its address in ClientAddrs. It never returns.
-func Client(c uint64) {
-	clientNode(Addrs(), ClientAddrs()[c], c)
+// Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at
+// once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs
+// clientNode, and never returns.
+func Client(d Deployment, c uint64) {
+	if !WellFormed(d) || uint64(len(d.Clients)) <= c {
+		return
+	}
+	clientNode(d, c)
 }
 
-// clientNode is Client in the deployment at addrs, serving at caddr.
-func clientNode(addrs []string, caddr string, c uint64) {
-	s := newClient(addrs, c)
+// clientNode is client c's machine in the well-formed deployment d: its own client machine's
+// side of the deployment, made once, before serving (remote.ServeClient's newClient may be called
+// any number of times as far as its contract says, and the machine waits for the configuration
+// and starts its leader changes once), served at d.Clients[c].Serve.
+func clientNode(d Deployment, c uint64) {
+	s := newClient(d, c)
 	newC := func(id int) any {
 		return s
 	}
 	opC := func(sys any, in any) any {
 		return op(sys.(*Sys), c, in.(In))
 	}
-	remote.ServeClient(int(c), caddr, newC, opC, Codec(), callTime())
+	remote.ServeClient(int(c), d.Clients[c].Serve, newC, opC, Codec(), callTime())
 }
 
-// Server is server node id's program (id 1..1+MaxReplicas, node NC+id): id 1 is the master, ids
-// 2.. SwiftPaxos's replicas (main.go's runMaster and run.go's runReplica, with the configuration
-// built here instead of read from files), once the orchestrator has sent the configuration. It
-// never returns.
-func Server(id uint64) {
-	serve(id, Addrs())
+// Master is the program of d's master's machine: it returns at once if d is not well formed
+// (WellFormed); otherwise it runs runMaster (whose master.Run serves forever).
+func Master(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	runMaster(d)
 }
 
-// nodeConfig is server node id's configuration as SwiftPaxos's config.Read gives it for a config
-// file with no proxies and no leader, fast reads as conf says and the deployment's addresses being
-// the kit's (no quorum, latency or log file: defs.LatencyConf stays "").
-func nodeConfig(id uint64, port int, conf Conf) *config.Config {
+// runMaster is the master's machine in the well-formed deployment d: it waits for the
+// configuration, then runs SwiftPaxos's master for N replicas at d.Master.Addr's port (main.go's
+// runMaster, with the configuration built here instead of read from files). The logger is
+// SwiftPaxos's non-verbose dlog.Logger (dlog.New(path, false) less the log file it never writes):
+// no output, and its Fatal does not exit.
+func runMaster(d Deployment) {
+	ch := make(chan msg, 1)
+	go awaitConf(d.Master.Conf, uint64(len(d.Replicas)), ch)
+	conf := (<-ch).conf
+	Register()
+	p := int(port(d.Master.Addr))
+	m := master.New(int(conf.N), p, nodeConfig("master", p, conf), &dlog.Logger{})
+	m.Run()
+}
+
+// Replica is the program of the machine of d's replica i (0 <= i < len(d.Replicas)): it returns
+// at once if d is not well formed (WellFormed) or i is not a replica's index; otherwise it runs
+// runReplica, and never returns.
+func Replica(d Deployment, i uint64) {
+	if !WellFormed(d) || uint64(len(d.Replicas)) <= i {
+		return
+	}
+	runReplica(d, i)
+}
+
+// nodeConfig is a server's configuration (alias alias, SwiftPaxos port port) as SwiftPaxos's
+// config.Read gives it for a config file with no proxies and no leader, fast reads as conf says
+// (no quorum, latency or log file: defs.LatencyConf stays "").
+func nodeConfig(alias string, port int, conf Conf) *config.Config {
 	return &config.Config{
 		Protocol: "swiftpaxos",
-		Alias:    "n" + digits(id),
+		Alias:    alias,
 		Port:     port,
 		Optread:  conf.FastRead == 1,
 		Fast:     true,
@@ -720,35 +719,29 @@ func register(ip string, port int, maddr string) (int, []string) {
 	}
 }
 
-// serve is server node id's program in the deployment at addrs (Server's; kit_test.go's on
-// loopback): it waits for the configuration (on node NC+id's port ConfOff above its first), then
-// runs the master (id 1) or, if id - 2 < N, replica id. The logger is SwiftPaxos's non-verbose
+// runReplica is replica i's machine in the well-formed deployment d (run.go's runReplica, with
+// the configuration built here instead of read from files): it waits for the configuration,
+// registers with the master (register), makes its SwiftPaxos replica and serves its net/rpc
+// methods over HTTP at RPCAddr(d.Replicas[i].Addr). The logger is SwiftPaxos's non-verbose
 // dlog.Logger (dlog.New(path, false) less the log file it never writes): no output, and its Fatal
 // does not exit.
-func serve(id uint64, addrs []string) {
+func runReplica(d Deployment, i uint64) {
+	a := d.Replicas[i].Addr
 	ch := make(chan msg, 1)
-	go awaitConf(at(addrs, NC+id, ConfOff), ch)
+	go awaitConf(d.Replicas[i].Conf, uint64(len(d.Replicas)), ch)
 	conf := (<-ch).conf
 	Register()
-	p := int(port(addrs[NC+id]))
-	cfg := nodeConfig(id, p, conf)
-	if id == 1 {
-		m := master.New(int(conf.N), p, cfg, &dlog.Logger{})
-		m.Run()
-		return
-	}
-	if id-2 < conf.N {
-		ip := host(addrs[NC+id])
-		replicaId, nodeList := register(ip, p, addrs[NC+1])
-		swift.MaxDescRoutines = int(conf.Desc)
-		rep := swift.New(cfg.Alias, replicaId, nodeList, true, conf.FastRead == 1, true, false,
-			int(conf.Pool), int((conf.N-1)/2), cfg, &dlog.Logger{}, nil)
-		if err := rpc.Register(rep); err == nil {
-			rpc.HandleHTTP()
-			l, err := net.Listen("tcp", at(addrs, NC+id, RPCOff))
-			if err == nil {
-				http.Serve(l, nil)
-			}
+	p := int(port(a))
+	cfg := nodeConfig("r"+digits(i), p, conf)
+	replicaId, nodeList := register(host(a), p, d.Master.Addr)
+	swift.MaxDescRoutines = int(conf.Desc)
+	rep := swift.New(cfg.Alias, replicaId, nodeList, true, conf.FastRead == 1, true, false,
+		int(conf.Pool), int((conf.N-1)/2), cfg, &dlog.Logger{}, nil)
+	if err := rpc.Register(rep); err == nil {
+		rpc.HandleHTTP()
+		l, err := net.Listen("tcp", RPCAddr(a))
+		if err == nil {
+			http.Serve(l, nil)
 		}
 	}
 	for {

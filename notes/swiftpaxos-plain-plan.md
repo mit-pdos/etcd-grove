@@ -1,0 +1,495 @@
+# swiftpaxos as a plain top-level example (2026-12-01; etcd-grove#76)
+
+Branch `swiftpaxos-plain-h2/2026-12-01` (helper h2 of track i76), off `swiftpaxos-plain/2026-12-01`.
+Phase 1 of converting the swiftpaxos kit to vr's form (`notes/vr-plain-plan.md`, its template):
+this plan and the Go driver change. Nothing Lean is changed; phase 1 lands nothing (the
+translation in the tree is still the kit's until phase 2 regenerates it).
+
+Today: the kit `etc/dsv/swiftpaxos.py`; the kitgen-generated statement
+`Dsverify/Spec/github_com/imdea_software/swiftpaxos/examples/swiftnet/TopLevelRobustness.lean`
+(`swiftpaxos_remote_robust`: 13 `cmd.*.Assumptions` binders, `go.BasicIntoValInj`, one fixed
+deployment `swAddrs`, premise `DistDeploy swAddrs (system σ) g`); the Lean under
+`Dsverify/{Spec,Proof}/github_com/imdea_software/swiftpaxos/` (584 files, 152k lines); the Go in
+`examples/dsverify/swiftpaxos` (the fork's system packages, unchanged, and our driver
+`examples/swiftnet`); history in `notes/dsv-swiftpaxos.md`; trust base
+`etc/tcb-collections/dsv-swiftpaxos.txt`.
+
+Decided by coordinator-E (#76, relayed 2026-12-01): **gob is option (a)**: the eight
+`encoding/gob` axioms stay named axioms in the conversion (it is about form, not trust); a
+hand-written MSync codec (b) is a later, separate trust-reduction item (sized in §7).
+
+## 1. The deployment's bounds (from the Go)
+
+The system: the master (`master.New`, `master.Run`), N replicas (each registers with the master,
+then `swift.New`), clients (`client.NewClientLog`, `NewBufferClient`, `Connect`,
+`swift.NewClient`). What it and the driver need of the addresses, and so what `WellFormed` checks
+(`examples/dsverify/swiftpaxos/examples/swiftnet/deployment.go`):
+
+| check | why | where |
+|---|---|---|
+| 1 to `MaxReplicas` = 7 replicas | **the proof's**: every replica and quorum proof is stated for `1 ≤ N ≤ 7` (`Proof/.../replica/QuorumSpecs.lean:15,74`, `QuorumPure.lean:157-178`, `QuorumOkDefs.lean:26-145`, `ConnSpecs.lean:115,158`, `swift/AcksCommon.lean:117`: the int32 ballot arithmetic `qid * N + leader`, at most 35 quorums). The code's hard bound is 255 (the configuration message carries N, and a leader change its replica's index, in one byte: `swiftnet.go` `Conf.encode`), but each replica enumerates all `C(N, N/2+1)` majority quorums at its start (`replica/quorum.go:244-258`, `subsets`, from `swift/swift.go:247`), and its ballots index them in an int32 (`quorum.go:125,273`), which makes a large N impractical. The code needs no lower bound: `N = 1` and `N = 2` run (TestDeployment, below) | `deployment.go`, `MaxReplicas` |
+| at least 1 replica | with none, nothing serves the clients' commands (`master.New(0, …)` lists no replica); `choose`/`decode` carry `N = len(d.Replicas)` | `WellFormed` |
+| 1 to `MaxClients` = 8 clients | **the proof's**: the client IDs are `int32` (`client/client.go:23`), but the new leader's `MSync` carries every client's commands, at most `MaxOps` (1000 < `2^10`) of each, and is gob-encoded; the gob axioms bound its measure below `2^31` (`Dsverify/Proof/encoding/gob/Vocab.lean:54`, `wireFits_of`), and `swift.syncFits_of` (`Proof/.../swift/SyncFits.lean:136`) gets there for `E ≤ 6·2^10` entries of `≤ 2^16 + 24 + 16(E+1)` bytes. `E = c·2^10` fits for `c ≤ 9`, so 8 (Q1: or trade `MaxOps` for clients) | `deployment.go`, `MaxClients` |
+| every address `AddrOk` (net extension's `addrOk`) | the net extension's `Listen`/`Dial` take only canonical valid addresses (D20); the clients re-form the master's address as `fmt.Sprintf("%s:%d", host, port)` (`client/client.go:320`) and the master each replica's as `fmt.Sprintf("%s:%d", ip, port)` (`master/master.go:220`), which give the string back only on a canonical address | hraftnet's `AddrOk` and `decimal`, copied |
+| each replica's net/rpc address `RPCAddr(a)` = `host(a):(port(a)+1000)` valid (`AddrOk`) | the master dials replica `(ip, port)`'s net/rpc server at `ip:(port+1000)`, hard-coded (`master/master.go:98`); the driver listens there (`runReplica`). The port + 1000 must not be above 65535 nor in Linux's ephemeral range | `deployment.go`, `RPCAddr`, `WellFormed` |
+| every address (the given ones and the derived `RPCAddr`s) distinct from the others | one listener per address; the master dedups registrations by `"ip:port"` (`master.go:220-228`), so two replicas at one address would be one; distinctness also keeps one protocol per address in the proof | `WellFormed` |
+| the master's port and each replica's port the port of no other address of `d` (on any host) | the master listens at `":port"` (`master/master.go:72,78`) and a replica at `"0.0.0.0:port"` (`replica/replica.go:426,432`): wildcards. In the net extension a wildcard listener takes **every** valid address with its port (D21, `GooseLang/Ext/Net/Impl.lean:199-206`, `Ghost.lean:239-241` `lisToks`: more than Linux, where it takes only its own machine's), so its listening right needs the tokens of every address with that port. A model bound, stricter than Linux for deployments on several hosts (Q2) | `deployment.go`, `portAlone` |
+
+**The master's address** comes from the deployment without changing the system's code:
+`master.New(N, port, …)` takes only a port (and `Run` listens at `":port"`); the driver passes
+`port(d.Master.Addr)`. The host part only tells the clients (`NewClientLog("", host(m),
+port(m), …)`) and the replicas (`register(…, d.Master.Addr)`, `rpc.DialHTTP`) where to dial. So
+`WellFormed` checks it as any address (`AddrOk`, distinct), plus the wildcard rule above.
+
+Per client: 1 to `K` = 8 operations (`Orch` draws it), at most `MaxOps` = 1000 per client and values
+below `MaxVal` = `2^16` bytes (both the driver's, unchanged: `op1` answers unknown beyond them).
+Values: `Gen` draws `"v0".."v999"` for every client (not distinct between clients; the model does not
+need them distinct: porcupine searches every order, and `Model`'s `Equal` is `false`).
+
+## 2. The Go change (done)
+
+`examples/dsverify/swiftpaxos/examples/swiftnet/` (our driver; the fork's packages unchanged):
+
+- `deployment.go` (new): `ServerAddrs{Addr, Conf}` (the master's and each replica's),
+  `ClientAddrs{Serve, Conf, Start}`, `Deployment{Master, Replicas, Clients}`, `MaxReplicas` (7),
+  `MaxClients` (8), `RPCOff` (1000, the master's), `host`/`port` (moved from `kit.go`, unchanged),
+  `RPCAddr`, `Deployment.Addrs()`, `WellFormed`, `portAlone`, `AddrOk` and `decimal` (hraftnet's,
+  copied so that their proofs are reused), `ExampleDeployment()` (the old fixed addresses, less the
+  orchestrator's and the client machines' unused first addresses).
+- `swiftnet.go` (was `kit.go`): a package header in vr's style (the machines, the workload, exactly
+  what porcupine accepts); four entry points, each first `WellFormed(d)` (and an index check) and
+  returning at once if it fails: `Orch(d)`, `Client(d, c)`, `Master(d)`, `Replica(d, i)` (0-based).
+  `choose(n)` picks `N = len(d.Replicas)` (was 3 or 5 of five servers, vr's Q6: every server a
+  replica), `decode(b, n)` accepts only that `N`; a leader change's `Node` is a replica's index
+  (was its server node id `2..N+1`), `plan(conf, nc)` draws its client below `len(d.Clients)`;
+  `configure(d, …)`, `awaitConf(addr, n, ch)`, `newClient(d, c)`, `Sys.d`, `changeLeaders`
+  (`RPCAddr(d.Replicas[Node].Addr)`), `connect` (the master at `d.Master.Addr`, stagger
+  `len(d.Clients)·StaggerMs`), `serveAddrs(d)`, `runMaster(d)`, `runReplica(d, i)`,
+  `nodeConfig(alias, …)`. Gone: `NC`, `MaxReplicas` (the old 5), `RPCOff`/`ConfOff`/`StartOff`
+  offsets, `Addrs()`, `ClientAddrs()`, `at`, `New`, `orch`, `serve`, `Server(id)`. The protocol
+  (configuration then start message, the leader changes, the register loop, the client's
+  connection) is unchanged.
+- `cmd/` (the thirteen per-machine mains) deleted: the programs are the entry points applied to the
+  deployment's Go value, as vr's and hraft's.
+- `swiftnet_test.go` (was `kit_test.go`): `TestWellFormed` (random deployments of every size
+  within the bounds, the four corners, `ExampleDeployment`; each kind of malformed one refused:
+  sizes, repeated addresses within and across roles, a client at a replica's net/rpc address, the
+  master's or a replica's port used elsewhere, two replicas at one port, a replica's net/rpc port
+  colliding, ephemeral or above 65535, an ephemeral port, no port, a host name, a leading zero,
+  port 0, a wildcard master address), `TestBadDeployment` (every program returns at once on a
+  malformed deployment or an index that is no machine's), `TestDeployment` (non-vacuity:
+  `SWIFTNET_RUNS` runs, default 6, `SWIFTNET_PAR` at once, each a child process running one random
+  well-formed deployment of 1-7 replicas and 1-6 clients on loopback addresses (127.0.0.0/8,
+  every address at a port of its own) with a random configuration and leader changes: the master
+  and each replica a process of its own running `Master(d)`/`Replica(d, i)` (net/rpc's
+  `Register`/`HandleHTTP` are per process), the clients `Client(d, c)` in the run's process, then
+  `Orch`'s steps with `remote.Run` in place of `remote.Check`; porcupine must accept every history,
+  operations must be answered, gets must find values, leader changes must be made, and deployments
+  of 1 replica and of more than 2 must run), and the old `TestControlPhantom`, `TestModel`,
+  `TestGenCodec` (`rpc_gen_test.go` unchanged).
+- `rpc.toml`, `gen-rpc.sh`: comments only ("the driver's"); `rpcgen.py --check` passes.
+
+Results (go1.27.3, `GOTOOLCHAIN`): `go build ./...` and `go vet ./examples/swiftnet/` clean;
+`go test ./...` passes but for `client`'s `TestIssueU1_ConnectWithoutRoute`, which fails here
+before any change of ours too (it brings `lo` up in a new network namespace: "operation not
+permitted" in this VM; the package is the fork's, unchanged). `SWIFTNET_RUNS=14 SWIFTNET_PAR=7`:
+14 runs, porcupine `Ok` in every one, 376 operations answered, 150 gets found a value, 9 leader
+changes made, `N = 1` in 2 runs, `N = 2` in 2, `N > 2` in 10, 1-6 clients (33 s). An earlier
+5-run batch: all `Ok`, 128 answered.
+
+`etc/goose.py --check --project dsv-swiftpaxos`, with `etc/dsv/swiftpaxos.py`'s package list
+without the 13 `./examples/swiftnet/cmd/*` entries (the one change; not committed, it is phase 2's:
+`packages=[…, "./master", "./examples/swiftnet"]`), translates the new package without error and
+reports the expected 28 differing files (`Code/` and `GeneratedProof/` of `examples/swiftnet` and
+of the 13 removed commands). `etc/dsv/kitgen.py --check` still passes (swiftpaxos's KITGEN
+generates no Go).
+
+## 3. The statement (draft)
+
+Name `swiftpaxos_robust` (the strongest theorem, the plain name; `swiftpaxos_remote_robust`
+retires), namespace of the definitions `swiftpaxos_dist`. Its form is vr's: every deployment, no
+premise, the machines from `swiftpaxos_dist.machines d σ`, the structures, `deploymentLit`, the
+programs and `machines` in the statement file. It differs from vr's in two places:
+
+- **the thread bound is fixed**, `rpcThreadBound` (`2 ^ 30`, `Net/Proof/.../examples/lib/remote/
+  Bounds.lean`), as today: the master and the replicas run net/rpc's server under net/http's
+  `Serve`; Net's `Server.ServeCodec.spec` needs the machine's thread bound `≤ 2 ^ 31` (its
+  `sync.WaitGroup`'s counter is an `int32`), and net/http's first initialization
+  (`net.http.wp_init_first`) `≤ 2 ^ 30` (the reader-slot pools of `DefaultServeMux`'s `RWMutex`).
+  vr quantifies `threads` because it has no net/rpc; hraft fixes its own for the same reason;
+- **the extensions** are `netShaExts` (the net extension, SHA-256 with `sha256NoCollisionFilter`,
+  reflect: `Dsverify/Proof/.../swiftpaxos/Exts.lean:33`), since the replicas hash
+  (`swift/dpath.go`). Its definition is part of what the statement trusts: either it moves into the
+  statement file, or into a common home (Q5).
+
+No `go.BasicIntoValInj` binder (an instance of `go.Semantics`, vr's finding). One assumption class,
+`swiftnet.Assumptions` (the translation's, over the closure; it brings `net.FieldAssumptions`).
+
+`SwiftPaxos/Spec/github_com/imdea_software/swiftpaxos/examples/swiftnet/TopLevelRobustness.lean`,
+draft (the part's name is Q4):
+
+```lean
+/- Lean-first (no Rocq counterpart).
+
+**swiftpaxos: a key-value store replicated by SwiftPaxos over Go's net** (dsverify-lab's fork of
+imdea-software/swiftpaxos, run swift-n2nofast-1, and our driver, `examples/dsverify/swiftpaxos`),
+**over every deployment** `d` (`swiftpaxos_dist.Deployment`, Go's `swiftnet.Deployment`: the
+master's machine's SwiftPaxos and configuration addresses, each replica machine's SwiftPaxos and
+configuration addresses, each client machine's serve, configuration and start addresses), passed
+to every machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d`
+(Go's `swiftnet.WellFormed`: 1 to 7 replicas, 1 to 8 clients; every address valid, and each
+replica's net/rpc address, its port plus 1000, too; all of them distinct; and the master's and each
+replica's port the port of no other address) and returns at once if the check fails, so the
+statement takes no premise on `d`: on a malformed deployment every machine stops after its check.
+The bounds: the proof's quorum arithmetic is for at most 7 replicas (the code enumerates every
+majority quorum at a replica's start); the new leader's gob-encoded `MSync` carries every client's
+commands and must stay under encoding/gob's size bound, which 8 clients of at most 1000 operations
+each meet; the master dials each replica's net/rpc server at its port plus 1000; the master and the
+replicas listen at their port on every local address, which the net extension lets take every
+address with that port. The machines (`swiftpaxos_dist.machines d σ`, from the local states `σ k`),
+none of which crashes:
+
+* the orchestrator (`σ 0`, `swiftnet.Orch(d)`): chooses the configuration at random (the number of
+  replicas, the number of replica machines; fast reads on or off, the replicas' pool level and
+  descriptor routines) and one or two leader changes, each made by a random client machine at a
+  random replica after 1 to 7 of its client's operations returned; sends the configuration to the
+  master, every replica and every client machine (each its own leader changes), each until it
+  acknowledges it, then a start message to every client machine, each until it acknowledges it;
+  then `remote.Check` of the clients' operations, a number drawn at random from 1 to `K` (8) each,
+  against the key-value map with pending puts (porcupine over `swiftnet.go`'s `Model()`, run to
+  completion; below);
+* client `c`'s machine (`σ (1 + c)`, `swiftnet.Client(d, c)`): waits for the configuration and the
+  start message, starts its leader changes (each asks the replica to become the leader, the
+  replica's `BeTheLeader` over net/rpc, as SwiftPaxos's master does when it suspects the leader),
+  then `remote.ServeClient` at its serve address, an operation a put (`BufferClient.Write`) or a
+  get (`BufferClient.Read`) through its SwiftPaxos client (ID `c + 1`), which connects to the
+  master and the replicas at its first operation;
+* the master's machine (`σ (1 + m)`, `m` the number of clients, `swiftnet.Master(d)`): waits for
+  the configuration, then runs SwiftPaxos's master for the replicas (`master.Run`: net/rpc over
+  HTTP at its port);
+* replica `i`'s machine (`σ (2 + m + i)`, `swiftnet.Replica(d, i)`): waits for the configuration,
+  registers with the master until the master has every replica, makes its SwiftPaxos replica
+  (`swift.New`) and serves its net/rpc methods over HTTP at its port plus 1000.
+
+The start message narrows the runs: a client machine connects only once every server has
+acknowledged its configuration.
+
+**What porcupine is asked to accept.** An operation is a put of a value at one of two keys, or a get
+of a key; values are drawn from `"v0".."v999"` (not distinct). The model (`Model()`) accepts a
+history only if its operations can be put in one order, consistent with real time (an operation
+that returned before another was called comes first), in which every answered put sets its key to
+its value, every answered get returns its key's value at its point (`""` if none), and every put of
+unknown outcome takes effect once, at some point after its call, or never. An operation whose client
+cannot connect, past 1000 operations of its client, or with a value of `2 ^ 16` bytes or more, is
+unknown; a get of unknown outcome constrains nothing.
+
+In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps along which every machine keeps
+fewer than `rpcThreadBound` (`2 ^ 30`) live threads, no thread of any machine is stuck and none has a
+top-level panic (`Robust`, `Robustness/Statement.lean`). Since the orchestrator panics unless
+porcupine accepts the history, this says porcupine accepts every history, under every fault the net
+extension allows (connections cut at any read or write, any delay, a dial refused); the servers' and
+clients' own panics are excluded too.
+
+**The bounds** are the proof's. Steps: remote's clock (`remoteStepBound`). Threads: net/rpc's server
+and net/http's first initialization (`rpcThreadBound`, above).
+
+**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen
+by the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine
+to be a fresh Go process and the machines and the network to start in their extensions' initial
+states (no listener, no connection). The class is the translation's package assumption
+(`swiftnet.Assumptions`); the extensions are the net extension, closed world (only the deployment's
+machines use the network), SHA-256 with its no-collision filter, and reflect (`netShaExts`). Trusted
+besides: the Goose translation of the fork and the driver, gods' model (`models/gods`), google/uuid's
+model (`models/uuid`), the net/rpc and net/http models with the codec generated from
+`examples/swiftnet/rpc.toml` (`models/net/rpc/rpcgen.py`); the axioms the proof rests on are listed in
+`etc/tcb-collections/swiftpaxos.txt` (encoding/gob's eight, os/signal's `Notify` with the
+environment claim that nobody sends SIGUSR1 to the deployment's processes, Net's interim net/http and
+context axioms).
+
+This file holds everything the theorem is stated in beyond the translated Go and the framework: the
+deployment (`swiftpaxos_dist.Deployment`, Go's `swiftnet.Deployment` field by field), the deployment
+as a Go value (`deploymentLit`), the machines and their programs (`machines`), and the statement.
+-/
+module
+
+public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.examples.swiftnet
+public import <home of netShaExts>   -- Q5
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
+public import Robustness.Statement
+
+@[expose] public section
+noncomputable section
+set_option linter.iris.style.nameCheck false
+
+namespace Perennial
+open Iris Iris.BI Net Dsv
+
+namespace swiftpaxos_dist
+
+/-- Go's `swiftnet.ServerAddrs`: a server machine's SwiftPaxos address (the master's net/rpc
+server's, or a replica's peer and client listener's: both listen at its port on every local
+address) and its configuration listener's. -/
+structure ServerAddrs where
+  addr : GoString
+  conf : GoString
+
+/-- Go's `swiftnet.ClientAddrs`: a client machine's serve address (the orchestrator's calls), its
+configuration listener's and its start listener's. -/
+structure ClientAddrs where
+  serve : GoString
+  conf : GoString
+  start : GoString
+
+/-- Go's `swiftnet.Deployment`: the master's machine, the replicas' machines (`replicas[i]` runs
+replica `i`), the client machines (`clients[c]` is client `c`'s, SwiftPaxos client ID `c + 1`).
+Which deployments the programs run is Go's `swiftnet.WellFormed`; on any other every machine's
+program returns at once. -/
+structure Deployment where
+  master : ServerAddrs
+  replicas : List ServerAddrs
+  clients : List ClientAddrs
+
+section programs
+variable [GooseExts] [GoGlobalContext]
+
+open github_com.imdea_software.swiftpaxos.examples in
+/-- **The deployment as a Go value**: the composite literal
+`swiftnet.Deployment{Master: swiftnet.ServerAddrs{Addr: …, Conf: …},
+Replicas: []swiftnet.ServerAddrs{{Addr: …, Conf: …}, …},
+Clients: []swiftnet.ClientAddrs{{Serve: …, Conf: …, Start: …}, …}}`, field for field `d`. -/
+def deploymentLit (d : Deployment) : Expr :=
+  let lit (t : go.GoType) (es : List keyed_element) :=
+    App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
+  let fld (n : GoString) (t : go.GoType) (e : Expr) :=
+    KeyedElement (some (KeyField n)) (ElementExpression t e)
+  let srv (s : ServerAddrs) := lit swiftnet.ServerAddrs.ty
+    [fld go!"Addr" go.string (Val #s.addr), fld go!"Conf" go.string (Val #s.conf)]
+  let srvE (s : ServerAddrs) := KeyedElement none (ElementExpression swiftnet.ServerAddrs.ty (srv s))
+  let cliE (c : ClientAddrs) := KeyedElement none (ElementExpression swiftnet.ClientAddrs.ty
+    (lit swiftnet.ClientAddrs.ty [fld go!"Serve" go.string (Val #c.serve),
+      fld go!"Conf" go.string (Val #c.conf), fld go!"Start" go.string (Val #c.start)]))
+  lit swiftnet.Deployment.ty
+    [fld go!"Master" swiftnet.ServerAddrs.ty (srv d.master),
+     fld go!"Replicas" (go.GoType.SliceType swiftnet.ServerAddrs.ty)
+       (lit (go.GoType.SliceType swiftnet.ServerAddrs.ty) (d.replicas.map srvE)),
+     fld go!"Clients" (go.GoType.SliceType swiftnet.ClientAddrs.ty)
+       (lit (go.GoType.SliceType swiftnet.ClientAddrs.ty) (d.clients.map cliE))]
+
+variable [GoSemanticsFunctions]
+
+open github_com.imdea_software.swiftpaxos.examples in
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`, each
+running `swiftnet`'s initialization, then its entry point on the deployment as a Go value: the
+orchestrator (`σ 0`), client `c`'s machine (`σ (1 + c)`), the master's (`σ (1 + m)`, `m` the
+number of clients), replica `i`'s (`σ (2 + m + i)`). -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (swiftnet.initialize' #() ;; (@! swiftnet.Orch) (deploymentLit d), σ 0) ::
+    ((List.range d.clients.length).map (fun (c : Nat) =>
+      (swiftnet.initialize' #() ;; (@! swiftnet.Client) (deploymentLit d) #(W64 c), σ (1 + c))) ++
+     (swiftnet.initialize' #() ;; (@! swiftnet.Master) (deploymentLit d),
+        σ (1 + d.clients.length)) ::
+     (List.range d.replicas.length).map (fun (i : Nat) =>
+      (swiftnet.initialize' #() ;; (@! swiftnet.Replica) (deploymentLit d) #(W64 i),
+        σ (2 + d.clients.length + i))))
+
+end programs
+end swiftpaxos_dist
+
+namespace github_com.imdea_software.swiftpaxos.examples.swiftnet
+
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
+
+/-- See the file header. -/
+def swiftpaxos_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [swiftnet_sem : github_com.imdea_software.swiftpaxos.examples.swiftnet.Assumptions]
+    (d : swiftpaxos_dist.Deployment) (σ : Nat → state) (g : GlobalState),
+    Robustness.Robust [] (swiftpaxos_dist.machines d σ) g rpcThreadBound remoteStepBound
+
+end github_com.imdea_software.swiftpaxos.examples.swiftnet
+end Perennial
+```
+
+(The machine order is today's: orchestrator, clients, then the servers, the master first.
+`swiftnet.initialize'` runs net/rpc's, net/http's and encoding/json's first initialization on the
+machine, as each command's did.)
+
+## 4. What each kit concept becomes, file by file
+
+| today | becomes |
+|---|---|
+| `etc/dsv/swiftpaxos.py` `GOOSE` | an ordinary `Project(name="swiftpaxos", root="SwiftPaxos", …)` in `etc/goose.py`'s `PROJECTS` (vr's), packages without `cmd/` (the one-line change above). Its `lean_roots`: the fork and the driver `=SwiftPaxos`; gods, encoding/gob, os/signal to their common homes (below: `=` for the main tree); google/uuid and concurrent-map `=SwiftPaxos` (swiftpaxos alone uses them); `owned`: `github_com/imdea_software` (not `swiftpaxos_epaxos`: goose's owned dirs are per root, so `SwiftPaxos/` owns its own), `github_com/google/uuid`, `github_com/orcaman` |
+| `etc/dsv/swiftpaxos.py` `PKGS`/`PROGRAMS`/`MAIN`/`MAIN_GEN`/`HYP_INITS`/`special(g)` | an entry of `etc/gen-init.py` as vr's (`VR`; h1's `PLAIN_PARTS` machinery, in progress on `plain-parts-h1/2026-12-01`), run at the root `SwiftPaxos`; `PROGRAMS` becomes swiftnet's own table (`Proof/.../examples/swiftnet/PkgTable.lean`), the 13 `cmd.*` packages leave `PKGS`; `HYP_INITS = ['encoding.gob']` moves with gob's `Init` to its home; `special` (uuid's `xvalues`, dlog, replica.defs, replica, …) moves unchanged |
+| `etc/dsv/swiftpaxos.py` `KITGEN` | gone. The statement is hand-written; the codec (`rpc.toml`) is checked by `rpcgen.py --check` (add it to `etc/gates.sh`'s list beside vr's `json.toml` if it is not there: today kitgen's `codecs` check runs it) |
+| `Spec/.../swiftnet/TopLevelRobustness.lean` (kitgen's) | hand-written, `swiftpaxos_robust.spec` (above), with the structures, `deploymentLit`, `machines` |
+| `Proof/.../swiftnet/TopLevelDefs.lean` (`boot`, `system`, `swAddrs` re-export) | gone (definitions in the statement file, vr's convention); the proof-side abbreviations (`orchProg`, `clientProg`, `masterProg`, `replicaProg`, `machines_eq` by `rfl`) in a `ProgsLinked.lean` |
+| `Proof/.../swiftnet/BootTable.lean` (kitgen's, 878 lines) | `etc/gen-driver-boottable.py`'s entry for swiftpaxos (vr's), from swiftnet's `PkgTable.lean` |
+| `Proof/.../swiftnet/BootCmdsLinked.lean` (586), `Mains.lean` (425), `cmd/<n>/{Base,Init,PkgTable}.lean` (39 generated files) | gone: one boot of swiftnet's program (`BootLinked.lean`, 418 today, adapted to four entry points: `wp_orchProg`, `wp_clientProg`, `wp_masterProg`, `wp_replicaProg`, and the `_bad` ones) |
+| `Code`/`GeneratedProof` `.../swiftnet/cmd/*` (goose's, 26 files) | gone with the regeneration |
+| `Proof/.../swiftnet/Addrs.lean` (kitgen's: `swAddrs`, `replicaAddrs`, `confAddrs`, …, 91 lines of literals) | gone: the address lists become functions of `d` (`Deployment.addrs`, `replicaAddrs d`, `rpcAddrs d`, …) in a defs module `Deployment.lean`, and the proofs take them from a class (vr's `VsrWire.Cfg`: here `SwCfg` with `cfgD : Deployment`, `cfgWF : d.WF`) |
+| `TopLevelWitness.lean` (`premise_sat%` of `DistDeploy swAddrs`) | kept, trivial (no premise), as vr's |
+| `Bridge.lean` (`robust_of_distProtoLisRBTT_sha`) | kept (swiftpaxos's own bridge over `netShaExts`), called at `d.addrs` and the wildcard listeners `rpcLis d`/`replicaLis d`, or at no address for a malformed `d` |
+| `KitDeps.lean`, `KitLike.lean`, `KitModel.lean` | renamed by content (`DriverDeps`, `ClientLike`, `Model…`); "the kit" in docstrings becomes "the driver" |
+| `InitFirst.lean` (swiftnet's copy of the first-run lemma) | gone: `Proof/runtime/PkgInitFirst.lean` (main tree, `EtcdGrove.wp_package_init_first`; vr's) |
+| `Dsverify.Proof.Bounds` | `Net/Proof/.../examples/lib/remote/Bounds.lean` (vr's) |
+| `notes/dsv-swiftpaxos.md` | stays as history; its header points here; `etc/dsv/README.md` and `.claude/skills/dsverify` drop swiftpaxos from the kit lists |
+| `etc/tcb-collections/dsv-swiftpaxos.txt` | renamed `swiftpaxos.txt` (Q4), roots `^SwiftPaxos/Proof/github_com/imdea_software/`; the axiom lines unchanged (gob's eight, `os.signal.Notify.wp_proofUsr1Sigs`, Net's interim ones) |
+| `etc/exit-allow.txt:32` (`…/swiftnet/kit.go`, `NewClientLog`) | the path and line become `swiftnet.go:372` |
+
+### What swiftpaxos shares with the other Dsverify examples, and where it must go
+
+From the import closure of today's statement and proof (every Dsverify module it reaches outside
+its own tree; `etc/importers.py` and the import lines), with the other importers of each:
+
+| piece | other users | home |
+|---|---|---|
+| `Dsverify/Proof/Bounds.lean` (`remoteStepBound`, `rpcThreadBound`) | craq, epaxos, paxos, gryff, rabia, quepaxa (statements) | Net's `remote/Bounds.lean`, already there (vr); swiftpaxos switches; the others later (vr's follow-up) |
+| `Dsverify/Proof/math/rand/*` (`Spec`, `IntnPos`, `New`, `NewSource`, `rngSource__Int63`, `RngDefs`, `RandsLinked`, `HypsLinked`, `Seed`: 9 files, 535 lines) | `IntnPos`: craq, epaxos, paxos, gryff, rabia, quepaxa; `Spec`/`New`/`NewSource`/`RandsLinked`: rabia, gryff (19 files outside) | the main tree's `Proof/math/rand/` (it has `IntnPos.lean` already, vr's); the rest moves there; the others switch their imports (19 files) or later |
+| `swiftnet/InitFirst.lean` | none (hraft, epaxos already use `Proof/runtime/PkgInitFirst`) | the main tree's, already there |
+| `Dsverify/Proof/rabia/examples/rabianet/{ConnRead,ConnReadFull}.lean` (`io.ReadFull.specLt` over Net's conn) | rabia (2 files) | `Net/Proof/net/` (they are about Net's `Conn`); rabia switches |
+| gods: `Dsverify/{Code,GeneratedProof}/github_com/emirpasic/gods` (translated identically by dsv-epaxos and dsv-swiftpaxos from `models/gods`), `Dsverify/{Proof,Spec}/github_com/emirpasic/gods` (28 files, 5.6k lines: the treemap and red-black tree proofs, `treemap.hyps_true`) | epaxos (6 files: its translation's imports, `Interface`, `state`, `epaxosnet`) | the main tree: a project `gods` (from `models/gods`, `Code/github_com/emirpasic/gods`) and `Proof`/`Spec` moved as they are (they import only Perennial and the main tree); epaxos's project maps gods `=` and regenerates (import lines only) |
+| encoding/gob: `Dsverify/{Code,GeneratedProof}/encoding/gob` (names only), `Proof/encoding/gob/{Base,Init}.lean` (the fact, and the axiom `encoding.gob.wp_initialize'`) | quepaxa (32 files, mostly its commands' generated `Init`/`PkgTable`) | the main tree (`Code/encoding/gob.lean` with its toml; `Proof/encoding/gob/{Base,Init}`; gen-init's axiom init there), quepaxa regenerated. gob's **specs and axioms** (`Spec/encoding/gob/*`, `Proof/encoding/gob/{Vocab,NewEncoder,NewDecoder,Encoder__EncodeW,Decoder__Decode}`) are swiftpaxos's alone and import its `Base`, `swift/Wire`, `swiftnet/Codec`, `lib/NetRpc`: they move **into the part** |
+| os/signal: `Dsverify/{Code,GeneratedProof}/os/signal` (names only), `Proof/os/signal/{Base,Init,Spec,Notify,HypsLinked}` (the axiom `Notify.wp_proofUsr1Sigs`, `NoSignals`) | rabia (7 files) | the main tree (`Code/os/signal`, `Proof/os/signal/`), rabia regenerated and switched |
+| google/uuid (`models/uuid` translated, `Proof/github_com/google/uuid`, 4 files), concurrent-map (`Proof/github_com/orcaman`, 28 files, 3.9k lines) | none (their proofs import swiftpaxos's `lib/LibSpecs`, `Base`) | into the part |
+| `Dsverify/Proof/runtime/PkgInitDsv.lean` (gen-init's registry of the part's axiom inits) | every kit | the part gets its own (gen-init, as for `Vr`), or none if gob's init registration moves with gob to the main tree's `PkgInitExt` |
+| `netShaExts` (`swiftpaxos/Exts.lean`) | gob's and uuid's proofs only (moving into the part) | stays in the part, or a common home (Q5) |
+| epaxos's bridge `robust_of_distProtoLisRBTT` (`swiftpaxos_epaxos/.../epaxosnet/Bridge.lean`) | hraft, craq, gryff, quepaxa, antithesis | not used by swiftpaxos (it has its own `_sha` variant). When epaxos converts it must move to `Net/Statement/` (both are instances of `Net.Statement.DistBridge`; one generic in the extension list would serve both) |
+| `Dsverify/Proof/github_com/mit_pdos/` (`lib/durable`) | hraft | not reached by swiftpaxos |
+
+So `SwiftPaxos/` holds: the fork's and the driver's translation, uuid's and concurrent-map's, its
+proofs (584 files), concurrent-map's and uuid's proofs, gob's specs and axioms; and imports the main
+tree (gods, gob's names and init, os/signal, math/rand, `PkgInitFirst`), Net (remote, net, net/rpc,
+net/http, `Bounds`, `ConnRead`) and Perennial. No copy of `Dsverify/`.
+
+## 5. The Lean proof work (phase 2) and its size
+
+The protocol proofs (the swift replica, the client, the master, the quorum system, the model) keep
+their logic. What reaches them:
+
+1. **The addresses become the deployment's.** Every place that decides on the fixed addresses:
+   `git grep` of `swAddrs`, `swStartAddrs`, `plainAddrs`, `rpcLis`, `replicaLis`, `replicaAddrs`,
+   `replicaRpcAddrs`, `confAddrs`, `masterAddr`, `clientAddrs`, `clientStartAddrs`,
+   `clientConfAddrs`, `clientNodeAddrs`, `orchAddr`, `replicaIps`, the literals `127.0.0.1`,
+   `":7001"`, `0.0.0.0` gives **558 matching lines in 97 files** (counted with the client and
+   replica literals below). The heaviest: `swiftnet/Start.lean` (46), `ClientNodeShare.lean` (41),
+   `Addrs.lean` (41, goes), `TopLevelRobustness.lean` (29), `ServeProof.lean` (28),
+   `Spec/.../swift/Inv.lean` (21), `Spec/.../swiftnet/Interface.lean` (20), `ClientNodeDefs.lean`
+   (19), `master/Addr.lean` (14: `replicaAddrs_eq`, the five literal IPs and ports decided by
+   `simp`), `ServersSpecs.lean` (14), `KitDeps.lean` (13), `master/Run.lean` (12),
+   `swift/RepsOkInv.lean` (11), `Register.lean` (11), `client/ConnectSpecs.lean` (10:
+   `masterAddr_port` decides `127.0.0.1:7001`), and 80 files with 1-9 each (mostly a `replicaAddrs`
+   or `masterAddr` in a statement, which becomes the class's field). Proposed, as vr's: a class
+   `SwCfg` (`cfgD : Deployment`, `cfgWF : cfgD.WF`) in the sections that need it; `masterAddr`,
+   `replicaAddrs`, `replicaRpcAddrs` become functions of `cfgD`; the facts decided on literals
+   (`master/Addr.lean`'s `replicaAddrs_eq`, `ConnectSpecs.masterAddr_port`, `replica/ConnAddr.lean`'s
+   `addr_split`) become lemmas from `AddrOk` (`host`/`port` of a canonical address, the
+   `fmt.Sprintf("%s:%d")` round trip: hraft's and etcd/dist's `AddrOk` proofs give most).
+2. **The client count.** The protocol invariant fixes six clients: `Spec/.../swift/Inv.lean`
+   (`allPNodes`, `l2Nodes`, `cfgPNodes`: `List.range 6`; client ids `1 .. 6`, lines 177-184,
+   531-540, 622-646, 932, 1102-1158, 1622-1662, 2059), `client/L2Laws.lean` (8: `k < 6`,
+   `clOf_lt`), `swift/SyncFits.lean` (`6 * 2 ^ 10`), `OrchNew.lean`, `Start.lean`,
+   `TopLevelRobustness.lean` (`List.range 6`). They become `nc` (the deployment's, `≤ 8`) and
+   `syncFits_of` at `8 * 2 ^ 10` (the arithmetic is checked in §1).
+3. **The replica count.** `N ∈ {3, 5}` (`master/New.lean:43`, `OrchNew.lean:95`,
+   `OrchParts.lean:99`: `decode`'s check) becomes `N = len(d.Replicas)`, `1 ≤ N ≤ 7`; the replica and
+   swift proofs already take `1 ≤ N ≤ 7`. `Inv.lean`'s `allPNodes` fixes five replica slots
+   (`List.range 5`): to `List.range 7` or `N`. A leader change's `Node` is now a replica index
+   (`decode`'s `ch.Node < c.N`), in `Decode.lean`, `OrchParts*.lean`, `ClientLeaders.lean`.
+4. **The part move** (`Dsverify.*` → `SwiftPaxos.*` for the 584 files, the gob/uuid/cmap files, and
+   the common homes' import lines): mechanical, one script, as vr's.
+
+| piece | today | phase 2 | estimate |
+|---|---|---|---|
+| part move, common homes (gods, gob names/init, os/signal, math/rand, `ConnRead`), the other kits' import lines and regenerations | `Dsverify/` | `SwiftPaxos/`, main tree, Net | mechanical (scripts); 60-70 other-kit files touched; the heaviest build (the whole swiftpaxos tree, about 150k lines, rebuilt) |
+| deployment class, address lists over `d` | `Addrs.lean` literals, 97 files | `SwCfg`, `Deployment.lean`; one binder or name per file, plus the literal facts | 600-900 changed |
+| literal-address facts (`master/Addr.lean`, `ConnectSpecs.masterAddr_port`, `replica/ConnAddr.lean`, `ClientNodeDefs`'s `host`/`port`) | decided by `simp`/`decide` on `127.0.0.1:700k` | from `AddrOk`: `host`/`port` of a canonical address, the `Sprintf("%s:%d")` round trip, `RPCAddr` | 300-500 new |
+| wildcard listeners (`rpcLis`, `replicaLis`, the `lisToks` of every address at a wildcard's port) | five literal ports | from `portAlone` (`WellFormed`): the tokens at a wildcard's port are the owner's alone | 150-250 |
+| client count (`Inv.lean`, `L2Laws`, `SyncFits`, `OrchNew`) | `6` | `nc ≤ 8` | 200-400 changed (`Inv.lean` is 2k+ lines; most uses are `List.range 6` in big separating conjunctions) |
+| replica count, leader-change index (`master/New`, `Decode`, `OrchParts*`, `ClientLeaders`, `Inv.allPNodes`) | `N ∈ {3,5}`, nodes `2..N+1` | `N = len(d.Replicas) ≤ 7`, index `< N` | 150-300 |
+| driver: `WellFormed`, `portAlone`, `RPCAddr`, `AddrOk`, `decimal`, `Deployment.Addrs`, `serveAddrs`, `deploymentLit` | `KitDeps`/`ClientNodeDefs` (`host`, `port`, `at`) | hraft's/vr's `WellFormed.lean`, `AddrOk.lean` (316), `decimal.lean` (145), `Deployment__Addrs.lean`, `DeploymentLit.lean` adapted; `portAlone`, `RPCAddr` new | 900-1200 |
+| `OrchProof`, `OrchNew`, `OrchParts`, `OrchSend`, `ClientMachine`, `ClientConnect`, `ClientLeaders`, `ServeProof`, `Register` | over the constant lists and `NC` | over `d` (`WellFormed` first, an index check), `Master`/`Replica` split from `serve` | 500-800 changed |
+| `Start.lean` (293), `ClientNodeShare.lean` (174) | thirteen machines' shares, `List.range 6` | over `d`'s lists (vr's `Start.lean`) | 300-500 |
+| `TopLevelRobustness.lean` (502), `BootLinked` (418), `ProgsLinked`, `TopLevelWitness` | thirteen literal cases, `DistDeploy swAddrs` | vr's: `by_cases hD : d.WF`, the bridge at `d`'s addresses or at none (`wp_*Prog_bad`), four machine kinds | 600-900 |
+
+Total: about 3.7-5.7k lines new or changed (1.5-2.5k new proof), plus the mechanical move;
+deleted about 2k lines (`Mains`, `BootCmdsLinked`, `Addrs`, `InitFirst`, the 39 generated `cmd`
+files). Order: the move and the common homes first (no logic change: the build tells whether it is
+clean), then the deployment class and the literal facts, the client and replica counts in `Inv.lean`
+(riskiest: the invariant's size), the driver's `WellFormed`, the start and the top level.
+
+**What `DistDeploy swAddrs` gave, and where it comes from now** (vr's and hraft's answer): its four
+fields are `addrs.Nodup`, `∀ a ∈ addrs, addrOk a`, the network's initial global state and each
+machine's initial local state. `Robust` already gives the last two (its premises `extsInitGlobal g`,
+`∀ m, extsInitLocal m.2 g`); a well-formed `d` gives the first two (`WellFormed`'s distinctness and
+`AddrOk`, the derived `RPCAddr`s included), and `portAlone` gives what the wildcard listeners need
+(today read off the literal ports).
+
+## 6. Kitgen, the gates and the other kits
+
+As vr's §6: with `etc/dsv/swiftpaxos.py` gone, `etc/goose.py`'s `dsv_kits()` and gen-init's
+`DSV_KITS` no longer load swiftpaxos; its explicit entries take its place. `kitgen --check`
+iterates the kit files with `KITGEN`, so it skips swiftpaxos (its four kitgen-generated Lean files,
+statement, `TopLevelDefs`, `Addrs`, `BootTable`, `BootCmdsLinked`, go in the same commit). The rpc
+codec check moves from kitgen's `codecs` to `etc/gates.sh`'s explicit list. The other kits are
+untouched except through the common homes (§4): epaxos (gods), rabia (os/signal, `ConnRead`,
+math/rand), quepaxa (gob's names and init), and later craq/paxos/gryff (`Bounds`, `IntnPos`), whose
+translations are regenerated with the new `lean_roots` and whose hand-written import lines change;
+no proof changes there. A challenge export of swiftpaxos: as vr's (the coordinator's call).
+
+## 7. Risks and open questions
+
+Risks:
+- **`Inv.lean`'s client count**: the six clients are spelled out in the invariant and its laws
+  (`List.range 6` inside separating conjunctions, `decide` on `k < 6`); a variable `nc` may turn
+  `decide`s into arithmetic in many places, and the invariant's elaboration time may change.
+- **The wildcard rule in the proof**: today the five replica ports and the master's are literals,
+  and the listening tokens of every address at those ports are read off the list. From `portAlone`
+  the same holds for every `d`, but the address space's tokens at a wildcard's port must be split
+  off before the per-address ones (the start's `lisToks` over `addrSpace`).
+- **The part move's build**: the whole tree rebuilds (hours on the VM); do it first, alone.
+- **gen-init**: swiftpaxos has the most special initializers (uuid's `xvalues`, `swift`'s mutable
+  globals, `client`'s node ghost, concurrent-map's `SHARD_COUNT`, through `InitFirst`): they must
+  run at the root `SwiftPaxos` (h1's `PLAIN_PARTS`).
+
+Option (b), for later (coordinator-E: a separate trust-reduction item). `MSync`
+(`swift/defs.go:144-150`: `Replica`, `Ballot`, maps `Phases map[CommandId]int`, `Cmds
+map[CommandId]state.Command`, `Deps map[CommandId]Dep`) is the one message on `encoding/gob`
+(`defs.go:417-428`); every other message has a fastrpc-style hand codec (e.g. `MNewLeaderAckN`'s
+`Marshal`, `defs.go:3039`: fixed fields as little-endian bytes, each slice a varint length then its
+elements), proved in `swift/Marshal{Base,Fac,Opt,Acks,AckN}.lean` (366-850 lines each). (b) would
+write `MSync.Marshal`/`Unmarshal` the same way, iterating the three maps (about 150-200 lines of Go
+in the **fork's** `swift/defs.go`: a change to the system under test, which phase 1 does not make;
+Goose translates map iteration with a nondeterministic order, which the wire spec's
+`KitVal.equiv` reordering already allows), and prove them as `MarshalAckN` is (about 1.5-2k lines:
+`MarshalSync.lean` 386 rewritten, an `Unmarshal` proof new, `Wire.lean`'s `GobFmt` (part of 392)
+replaced by a concrete byte function, `SyncFits.lean` (187) gone with gob's size limit, the 97 files
+that name the gob vocabulary mostly unchanged since `Msg.sync`'s `bs`/`wf` stay). It deletes gob's
+specs and 7 of its 8 axioms (the names-only `wp_initialize'` stays while the package is imported) and
+lifts `MaxClients`' gob-derived bound.
+
+Open questions for the user:
+- **Q1. `MaxClients = 8`** is the proof's (gob's size bound through `syncFits_of`, with
+  `MaxOps = 1000`); 9 would fit. Alternatively lower the driver's `MaxOps` (the orchestrator makes at
+  most 8 operations per client) to raise the client bound (64 operations per client allows about
+  2^8 clients), which changes the proof's seq bound `2 ^ 10` in `client/GhostDefs`, `ISpecs`,
+  `L2Laws`, `Inv.lean`.
+- **Q2. The wildcard rule** (`portAlone`) excludes the natural multi-host deployment (every replica
+  at port 7070 on its own host), because the net extension lets a wildcard listener take every
+  valid address with its port (D21), on any machine. Accept (a model bound, stated in the header),
+  or make the net extension know a machine's own addresses (a change to `GooseLang/Ext/Net`, then
+  `WellFormed` could check per host)?
+- **Q3. `MaxReplicas = 7`** is the proof's (`1 ≤ N ≤ 7` throughout the replica and quorum proofs);
+  the code's hard bound is 255, with `C(N, N/2+1)` quorums enumerated per replica. Keep 7, or
+  generalize the quorum proofs (their int32 arithmetic) to a larger N?
+- **Q4. Names**: `swiftpaxos_robust`, `swiftpaxos_dist`, project `swiftpaxos` (was
+  `dsv-swiftpaxos`), collection `swiftpaxos.txt`, part `SwiftPaxos/` (vr's choices)?
+- **Q5. `netShaExts`** (net + SHA-256 + reflect): in the statement file (everything to trust in one
+  file) or a common home (`GooseLang/Ext/Net/` beside `netExts`, or Net's statement), since other
+  examples that hash would need it too?
+- **Q6. Common homes now or later**: moving gods, os/signal, gob's names and init and math/rand to
+  the main tree in this conversion regenerates epaxos's, rabia's and quepaxa's translations (import
+  lines only). The alternative, vr's precedent for `Bounds`/`IntnPos`, leaves the others on their
+  `Dsverify/` copies until they convert; for translated packages (gods, gob, os/signal) that means two
+  translations of one package in the tree meanwhile (no closure imports both).
+- **Q7. A corollary at `ExampleDeployment`** (the old 5 replicas, 6 clients; hraft has one, vr
+  none)?
