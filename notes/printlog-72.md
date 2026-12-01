@@ -109,3 +109,11 @@ needs, in Perennial:
 Without it, stage 3 can prove only loggers whose flags have neither `Ldate` nor `Ltime` (`New` with
 flags 0 or `Lmsgprefix`, the setters, `Output`, `Panic*` on such a logger): not `log.std`, not raft's
 `DefaultLogger` (`log.LstdFlags`).
+
+## Decisions on the stage 2 proposal (Upamanyu, 2026-12-01, in chat)
+
+- **Approved:** P1 (fd 1/fd 2 at boot), P2 (restarts), P4 (`NewFile` model of `os.Stdout`/`os.Stderr`),
+  and stage 3's prerequisite (time's `Date`/`Clock`/`Nanosecond` translated; the local zone a model
+  with an arbitrary offset).
+- **Questions, pending:** P3 (why the stdio files must stay put), P5 (why the os model had no write
+  lock), P6 (what `NoIoErr` is).
