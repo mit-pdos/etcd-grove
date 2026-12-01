@@ -1,7 +1,6 @@
 # swiftpaxos's proving challenge (etc/challenge-export.py swiftpaxos DIR; notes/plain-export.md): a plain
-# example (notes/swiftpaxos-plain-plan.md), its Lean in the part SwiftPaxos/. Written ahead of the
-# conversion (branch swiftpaxos-plain/2026-12-01): `--check` reports it pending until its statement
-# exists; export it once the conversion has landed.
+# example (notes/swiftpaxos-plain-plan.md), its Lean in the part SwiftPaxos/; `swiftpaxos_robust` proved
+# (exported as a canary before landing, #76).
 
 title = "SwiftPaxos"
 project = "swiftpaxos"
@@ -14,11 +13,16 @@ proof = "SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet
 namespace = "github_com.imdea_software.swiftpaxos.examples.swiftnet"
 theorem = "swiftpaxos_robust"
 
-proof_roots = ["SwiftPaxos.Spec", "SwiftPaxos.Proof"]
+# the system's own trees only, as the kit's (`proof_roots=[SWIFT]`) and the comparator's agent layout
+# (`SwiftPaxos/*/github_com/imdea_software/swiftpaxos`): the part's library proofs (google/uuid's,
+# concurrent-map's), its gob axioms and `runtime/PkgInitDsv` ship as the environment. (With the whole
+# part as roots they were left out, outside the agent's layout, and the real proof could not build in
+# the comparator: h41, 2026-12-01.)
+proof_roots = ["SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos", "SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos"]
 owned = "github_com.imdea_software.swiftpaxos"
-# the package facts and gen-init's initializers and package table of every package of the part (the
-# system's, google/uuid's, concurrent-map's); `**` any name parts. `InitLinked` (master's) is a proof:
-# not given, left out as `left-gen-init`
+# the package facts and gen-init's initializers and package table of the system's packages (google/uuid's
+# and concurrent-map's are outside proof_roots: shipped); `**` any name parts. `InitLinked` (master's) is a
+# proof: not given, left out as `left-gen-init`
 give = [
   "SwiftPaxos.Proof.**.Base",
   "SwiftPaxos.Proof.**.Init",
@@ -28,26 +32,31 @@ give = [
   "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.RpcWire",
   "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Counts",
   "SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Wire",
+  # the statements of google/uuid's `New` and `UUID.ID` specs (defs, no theorem), which the shipped
+  # uuid proofs (`SwiftPaxos/Proof/github_com/google/uuid/`) prove (h41, 2026-12-01)
+  "SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.lib.LibSpecs",
 ]
 tcb_collection = "etc/tcb-collections/swiftpaxos.txt"
 
-# the trust-boundary axioms the landed kit's proof rests on (etc/tcb-collections/dsv-swiftpaxos.txt on
-# lean, 2026-12-01), allowlisted by name (the lead's list, #76). The export gives each one's declaring
-# module (the gob ones are the part's, `SwiftPaxos/Proof/encoding/gob/`) with the part's modules it imports
+# the trust-boundary axioms swiftpaxos_robust rests on: exactly the `axiom` lines of
+# etc/tcb-collections/swiftpaxos.txt (this branch, 2026-12-01; no KitLibs: every library axiom is here).
+# Their declaring modules are outside proof_roots, so shipped: the part's (`SwiftPaxos/Proof/encoding/gob/`)
+# and the shared trees' (Proof/encoding/gob/Init, Proof/os/signal/Notify, Net/Proof/context/*,
+# Net/Proof/net/http/{Init,InitFirst}).
 allowed_axioms = [
-  { name = "Perennial.encoding.gob.Decoder.Decode.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.Encoder.EncodeW.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.NewDecoder.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.NewEncoder.wp_proof", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.wireBytes_exists", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.wireBytes_peel", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.wireFits_of", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.encoding.gob.wp_initialize'", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.os.signal.Notify.wp_proofUsr1Sigs", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.context.WithCancel.wp_proofValBg", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.context.WithValue.wp_proofPtr", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.net.http.wp_init_first", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
-  { name = "Perennial.net.http.wp_initialize'", why = "a trust-boundary axiom of the landed proof (dsv-swiftpaxos.txt)" },
+  { name = "Perennial.encoding.gob.Decoder.Decode.wp_proof", why = "gob's Decode on a fresh decoder over a *bufio.Reader into a zero *MSync: on nil it read exactly the gob stream of a value the stream held there, and *v holds it up to map order (Go's decoder.go; encoding/gob is names-only in the part; review notes/axiom-review/dsv-fix4/encoding-gob.md)" },
+  { name = "Perennial.encoding.gob.Encoder.EncodeW.wp_proof", why = "gob's Encode of an *MSync that fits on a fresh encoder: writes the gob stream of some listing of it in consecutive Writes, stopping at the first failed one, and returns that error or nil (Go's encoder.go; same review)" },
+  { name = "Perennial.encoding.gob.NewDecoder.wp_proof", why = "gob.NewDecoder(r) on a *bufio.Reader returns a fresh decoder reading r directly (an io.ByteReader is not rewrapped), no panic (Go's decoder.go; same review)" },
+  { name = "Perennial.encoding.gob.NewEncoder.wp_proof", why = "gob.NewEncoder(w) returns a fresh encoder writing to w, no panic for any w (Go's encoder.go; same review)" },
+  { name = "Perennial.encoding.gob.wireBytes_exists", why = "gob's wire format: an *MSync with distinct map keys that fits has a gob stream of some listing of its maps (GobFmt.exists_bytes; real gob's format, opaque wireBytes/wireFits; same review)" },
+  { name = "Perennial.encoding.gob.wireBytes_peel", why = "gob's wire format: a gob stream of one value is self-delimiting and determines the value (GobFmt.peel; same review)" },
+  { name = "Perennial.encoding.gob.wireFits_of", why = "gob's wire format: a value whose lab-codec measure is under 2^31 bytes fits under the encoder's message limit (GobFmt.fits_of; same review)" },
+  { name = "Perennial.encoding.gob.wp_initialize'", why = "encoding/gob's package initializer (names-only, its variable initializers untranslated) establishes its package fact, run once at program start (notes/axiom-review/dsv-inits/encoding-gob.md)" },
+  { name = "Perennial.os.signal.Notify.wp_proofUsr1Sigs", why = "environment claim: signal.Notify(c, SIGUSR1) on a non-nil channel (swiftpaxos's hook.HookUser1) registers a channel that never receives, since nobody sends the deployment's processes SIGUSR1 (Go's signal.go; notes/axiom-review/dsv-fix4/os-signal-notify.md)" },
+  { name = "Perennial.context.WithCancel.wp_proofValBg", why = "interim: context.WithCancel(parent) for parent Background() or a *valueCtx chain over it behaves as WithCancel(Background()) (Done() is nil, no goroutine; go1.27.3 context.go); Perennial's isParentCtx does not cover such chains yet (notes/axiom-review/context-interim-hypotheses.md)" },
+  { name = "Perennial.context.WithValue.wp_proofPtr", why = "interim: context.WithValue(parent, key, val) with a non-nil parent and a pointer-typed key returns a fresh *valueCtx with read-only fields holding them (go1.27.3 context.go; same review)" },
+  { name = "Perennial.net.http.wp_init_first", why = "interim: net/http's first initialization on a machine gives its package fact plus what its initializers leave (the zero DefaultServeMux, owned; use121, maxSlice, context keys, buffer pools), each from the line of models/net/http that sets it (notes/axiom-review/net-http-interim.md)" },
+  { name = "Perennial.net.http.wp_initialize'", why = "net/http's package initializer (its variable initializers and init untranslated) establishes its package fact, run once at program start (Net/Proof/net/http/Init.lean)" },
 ]
 
 [prompt]
