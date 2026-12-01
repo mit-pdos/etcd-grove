@@ -497,6 +497,9 @@ def stepPost (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64) (s : 
      "%Hframe" ∷ ⌜m.Type' ≠ MsgSnap → NetFrame s s'⌝ ∗
      "%Hterm" ∷ ⌜m.Type' ≠ MsgSnap → TermStep m s s'⌝ ∗
      "%Hresp" ∷ ⌜RespStep m s s'⌝ ∗
+     -- (2026-12-01, #66 T3, helper s) the log grown only by entries of the node's term (no
+     -- `MsgApp` reaches `stepPost`: `stepPostT`)
+     "%Hlogg" ∷ ⌜LogG s s'⌝ ∗
      "Herr" ∷ (⌜err = interface.nil⌝ ∨
                (⌜m.Type' = MsgProp⌝ ∗ globalAddr ErrProposalDropped ↦□ err)) ∗
      -- (Q8 stage 1 slice 11) the caller's resource
@@ -1050,7 +1053,8 @@ theorem finish_branch (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w
   iapply HΦ $$ %err %s' %c %md'
   iframe Hphys Hghost Herr HG
   ipureintro
-  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp⟩
+  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp,
+    LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; exact Hn3.1)⟩
 
 /-- (D22 S-d3b) `finish_branch` for `stepPostT`, with the extra fact of the state afterwards. -/
 theorem finish_branchT (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
@@ -1129,7 +1133,8 @@ theorem finish_branchB (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
   iapply HΦ $$ %err %s' %c %md'
   iframe Hphys Hghost Herr HG
   ipureintro
-  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp⟩
+  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp,
+    LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; exact Hn3.1)⟩
 
 /-- The same, for a branch that consumed nothing. -/
 theorem finish_branch0 (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
@@ -1155,7 +1160,8 @@ theorem finish_branch0 (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
   iapply HΦ $$ %err %s' %c %md'
   iframe Hphys Hghost Herr HG
   ipureintro
-  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp⟩
+  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp,
+    LogG.of_stepC Hstep.1 (fun _ h => absurd h List.not_mem_nil)⟩
 
 end StepProof
 

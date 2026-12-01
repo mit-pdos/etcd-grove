@@ -329,9 +329,15 @@ local macro "step_tail" : tactic => `(tactic| (
           · -- (2026-12-01, #66 T3b) the restore's drop witness (`durTie_snap`)
             ihave #HGc := isMessage_snap_cert γ m sv0 scfg0 $$ [Hm0]
             · iapply isMessageC_isMessage γ _ $$ Hm0
+            have Hto : m.To' = id := NetMsgOk.to_app_snap Hok (.inr Hs)
+            ihave #Hf3s : snapF3 (GF := GF) γ id m sv0 $$ []
+            · unfold snapF3
+              rw [← Hto, ← msgF3_absSnap γ m sv0 sv0.Metadata'.ConfState'.lists]
+              iapply Hf3 $$ %(absSnap m sv0 sv0.Metadata'.ConfState'.lists)
+                %(Or.inr (Or.inr ⟨sv0, by rw [Hs]; exact mtypeOf_MsgSnap, Hsn0, rfl⟩))
             iapply durTie_snap γ (rs := rs) (rs' := { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }) (s := s) (by rfl) (by rfl) Hsd Ht1 Hsl0 Hpr
               (snapCond_sip Hloan Hgh0.1.2.1) Hspv (fun l hl => (Hloan.2.2.1 l hl).2.2.1)
-              Hphs.durTV.1 $$ Hdur HGc
+              Hphs.durTV.1 $$ Hdur HGc Hf3s
         isplitr
         · ipureintro
           rw [Htrm]
@@ -383,7 +389,7 @@ local macro "step_tail" : tactic => `(tactic| (
         · ihave #Hm' := Hmsg $$ %MsgType.app %(by rw [Happ]; exact mtypeOf_MsgApp) %(by decide)
           rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
           ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
-          iapply ackInv_app γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Htrc Happ) Hrel Hpr.1
+          iapply ackInv_app γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Htrc.1 Happ) Hrel Hpr.1
             $$ Hstrecs Hents
         · iapply ackInv_keep γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Hip4 Happ) $$ Hstrecs
       ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
@@ -563,10 +569,16 @@ local macro "step_tail" : tactic => `(tactic| (
           · ihave #Hm' := Hmsg $$ %MsgType.app %(by rw [Happ]; exact mtypeOf_MsgApp) %(by decide)
             rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
             ihave #Hents := isMessage_app_leadFull γ m ents $$ Hm'
+            have Hto : m.To' = id := NetMsgOk.to_app_snap Hok (.inl Happ)
+            ihave #Hf3a : appF3 (GF := GF) γ id m ents $$ []
+            · unfold appF3
+              rw [← Hto, ← msgF3_absApp γ m ents ctx]
+              iapply Hf3 $$ %(absMsg .app m ents ctx)
+                %(Or.inr (Or.inl ⟨.app, by rw [Happ]; exact mtypeOf_MsgApp, by decide, rfl⟩))
             iapply durTie_app γ (rs := rs) (rs' := { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1
-              (Htrc Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents
+              (Htrc.1 Happ) Hpr (snapCond_sip Hloan Hgh0.1.2.1) Hphs.durTV.1 $$ Hdur Hents Hf3a
           · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd)
-              Ht1 (Hip4 Happ) $$ Hdur
+              Ht1 (Hip4 Happ) (Htrc.2 Happ Hs) $$ Hdur
       isplitr
       · ipureintro
         rw [Htrm]
@@ -725,7 +737,7 @@ theorem RawNode.Step.wp_absProof
         isplitr
         · ipureintro; exact Hp0 md1 hmd1
         · ipureintro; exact ((Hscope md1 hmd1).1.2.2.2.2.1 (hsc0 md1 hmd1).1).2.2.2
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, -, -,
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, %Hslg, -,
         %Hend, -, %Hns', -⟩
       have Hx : ∀ md, sc = some md → StepEnd cf id m ents ctx s s' ∧ NoSnapL s'.outbox :=
         fun _ _ => ⟨Hend, Hns'⟩
@@ -803,7 +815,8 @@ theorem RawNode.Step.wp_absProof
           (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hfr.2.2.2.1 (.inl Hfr.2.1)) rfl (by omega)
           (by rw [LocalFrame.ns Hfr]; exact Hgtr) (by rw [LocalFrame.ns Hfr]; exact Hglq)
           $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
-        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) (by rw [Hfr.1]; exact Int.le_refl _) Hfr.2.1 $$ Hdur
+        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) (by rw [Hfr.1]; exact Int.le_refl _) Hfr.2.1
+            (Hslg.2 (by prop_ne) (by prop_ne)) $$ Hdur
       isplitr
       · ipureintro
         rw [Hfr.1, ← Htrm]

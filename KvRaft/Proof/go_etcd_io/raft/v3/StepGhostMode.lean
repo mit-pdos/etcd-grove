@@ -266,6 +266,166 @@ theorem StepR.voteLe {Adm : List EntryM → CCState → Prop} {dec : CCDec} {id 
   | readReleaseSingle r => exact preadRespondAll_voteLe id _ _
   | _ => exact PVoteLe.of_eq rfl rfl
 
+/-! ### A step's log grows only by entries of the node's term (2026-12-01, #66 T3, helper s)
+
+`PLogG ps ps'`: every entry above the boundary after a step was there before (above the boundary
+then), or is of a term at least the node's before the step. Every rule of the model but `appAccept`
+(a received append request) does so: a leader's appends are of its term, a restore leaves nothing
+above the new boundary (`StepC.logG`). The `RawNode`'s drop witness (`rawDrop`, `InvRawnode.lean`)
+needs it of every step but a `MsgApp`'s (`raft.Step`'s `LogG`, in `StepLog`). -/
+
+end mode
+
+section plogAbove
+variable [GooseExts]
+
+/-- (2026-12-01, #66 T3, helper s) Above the base, `plogTermAt` reads the entry stored there. -/
+theorem plogTermAt_above (b : entryID) (es : List EntryM) (j t : w64)
+    (hj : uint.Z b.index' < uint.Z j) :
+    plogTermAt b es j = some t ↔
+      ∃ e, es[(uint.Z j - uint.Z b.index' - 1).toNat]? = some e ∧ e.Term' = t := by
+  unfold plogTermAt
+  rw [if_neg (by omega), if_neg (by omega)]
+  cases es[(uint.Z j - uint.Z b.index' - 1).toNat]? with
+  | none => simp
+  | some e => simp
+
+/-- (2026-12-01, #66 T3, helper s) An entry of `l ++ es` above the base is `l`'s, or one of `es`. -/
+theorem plogTermAt_append_cases (b : entryID) (l es : List EntryM) (j t : w64)
+    (hj : uint.Z b.index' < uint.Z j) (h : plogTermAt b (l ++ es) j = some t) :
+    plogTermAt b l j = some t ∨ ∃ e ∈ es, e.Term' = t := by
+  rw [plogTermAt_above b _ j t hj] at h
+  obtain ⟨e, he, het⟩ := h
+  by_cases hk : (uint.Z j - uint.Z b.index' - 1).toNat < l.length
+  · left
+    rw [plogTermAt_above b _ j t hj]
+    exact ⟨e, by rw [List.getElem?_append_left hk] at he; exact he, het⟩
+  · right
+    rw [List.getElem?_append_right (by omega)] at he
+    exact ⟨e, List.mem_iff_getElem?.mpr ⟨_, he⟩, het⟩
+
+/-- (2026-12-01, #66 T3, helper s) **`PLogG` of the code's states**: every entry above the log's
+boundary after the step was there before, or is of a term at least the node's before the step. -/
+def LogG (s s' : NState) : Prop :=
+  ∀ j t, uint.Z s'.logst.prev.index' < uint.Z j →
+    plogTermAt s'.logst.prev (s'.logst.sents ++ s'.logst.uents) j = some t →
+    (uint.Z s.logst.prev.index' < uint.Z j ∧
+      plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j = some t) ∨
+    uint.Z s.term ≤ uint.Z t
+
+theorem LogG.of_logst {s s' : NState} (h : s'.logst = s.logst) : LogG s s' := by
+  intro j t hj ht
+  rw [h] at hj ht
+  exact .inl ⟨hj, ht⟩
+
+theorem LogG.refl (s : NState) : LogG s s := LogG.of_logst rfl
+
+/-- A step that keeps the log's boundary and entries. -/
+theorem LogG.of_eq {s s' : NState} (hp : s'.logst.prev = s.logst.prev)
+    (hl : s'.logst.sents ++ s'.logst.uents = s.logst.sents ++ s.logst.uents) : LogG s s' := by
+  intro j t hj ht
+  rw [hp] at hj; rw [hp, hl] at ht
+  exact .inl ⟨hj, ht⟩
+
+/-- Two states the model does not tell apart. -/
+theorem LogG.of_toPState {s s' : NState} (h : toPState s' = toPState s) : LogG s s' := by
+  have hb : s'.logst.prev = s.logst.prev := congrArg PState.base h
+  have hl : s'.logst.sents ++ s'.logst.uents = s.logst.sents ++ s.logst.uents :=
+    congrArg PState.log h
+  intro j t hj ht
+  rw [hb] at hj; rw [hb, hl] at ht
+  exact .inl ⟨hj, ht⟩
+
+/-- `LogG` of two steps (the term not moved back). -/
+theorem LogG.trans {s1 s2 s3 : NState} (h1 : LogG s1 s2) (h2 : LogG s2 s3)
+    (ht : uint.Z s1.term ≤ uint.Z s2.term) : LogG s1 s3 := by
+  intro j t hj h
+  rcases h2 j t hj h with ⟨hj2, h2'⟩ | hle
+  · exact h1 j t hj2 h2'
+  · exact .inr (Int.le_trans ht hle)
+
+
+end plogAbove
+
+section mode
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- See the section's header. -/
+def PLogG (ps ps' : PState) : Prop :=
+  ∀ j t, uint.Z ps'.base.index' < uint.Z j → plogTermAt ps'.base ps'.log j = some t →
+    (uint.Z ps.base.index' < uint.Z j ∧ plogTermAt ps.base ps.log j = some t) ∨
+    uint.Z ps.term ≤ uint.Z t
+
+theorem PLogG.of_eq {ps ps' : PState} (hb : ps'.base = ps.base) (hl : ps'.log = ps.log) :
+    PLogG ps ps' := by
+  intro j t hj h
+  rw [hb, hl] at *
+  exact .inl ⟨hj, h⟩
+
+/-- A step appending entries of the node's term. -/
+theorem PLogG.of_append {ps ps' : PState} (es : List EntryM) (hb : ps'.base = ps.base)
+    (hl : ps'.log = ps.log ++ es) (he : ∀ e ∈ es, e.Term' = ps.term) : PLogG ps ps' := by
+  intro j t hj h
+  rw [hb, hl] at *
+  rcases plogTermAt_append_cases _ _ _ j t hj h with h1 | ⟨e, he1, het⟩
+  · exact .inl ⟨hj, h1⟩
+  · right; rw [← het, he e he1]; exact Int.le_refl _
+
+theorem stamp_mapIdx_term (tm li : w64) (es : List EntryM) :
+    ∀ e ∈ es.mapIdx (stamp tm li), e.Term' = tm := by
+  intro e he
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 he
+  simp [stamp]
+
+/-- See the section's header. -/
+theorem StepC.logG {c : CfgM} {id : w64} {B : Int} {ps : PState} {recv : List Msg}
+    {ps' : PState} (H : StepC c id B ps recv ps') :
+    (∀ a ∈ recv, a.ty ≠ .app) → PLogG ps ps' := by
+  induction H with
+  | refl => intro _; exact PLogG.of_eq rfl rfl
+  | trans _ _ _ _ _ h1 _ ih1 ih2 =>
+    intro Hr j t hj h
+    rcases ih2 (fun a ha => Hr a (List.mem_append_right _ ha)) j t hj h with ⟨hj1, h1'⟩ | hle
+    · exact ih1 (fun a ha => Hr a (List.mem_append_left _ ha)) j t hj1 h1'
+    · exact .inr (Int.le_trans h1.voteLe.1 hle)
+  | win s mt ms =>
+    intro _
+    exact PLogG.of_append [pleaderEntry s] rfl rfl (by
+      intro e he; simp only [List.mem_singleton] at he; subst he; rfl)
+  | propose m s ents =>
+    intro _
+    exact PLogG.of_append _ rfl rfl (stamp_mapIdx_term _ _ _)
+  | appAccept m s _ _ hty =>
+    intro Hr; exact absurd hty (Hr m (List.mem_singleton_self _))
+  | snapRestore m s =>
+    intro _ j t hj h
+    exfalso
+    rw [plogTermAt_above _ _ j t hj] at h
+    obtain ⟨e, he, -⟩ := h
+    simp [psendMsgs] at he
+  | readAck m s N =>
+    intro _
+    obtain ⟨o, r, h⟩ := preadRespondAll_eq id
+      ({ s with rd := { s.rd with
+           ro := (readonlyAdvance (readonlyRecvAck s.rd.ro m.src m.ctx) N).1 } })
+      (readonlyAdvance (readonlyRecvAck s.rd.ro m.src m.ctx) N).2
+    rw [h]; exact PLogG.of_eq rfl rfl
+  | readSingle m s =>
+    intro _
+    obtain ⟨o, r, h⟩ := preadRespondAll_eq id s [⟨s.commit, m.src, m.entries⟩]
+    rw [h]; exact PLogG.of_eq rfl rfl
+  | readReleaseSingle s =>
+    intro _
+    obtain ⟨o, r, h⟩ := preadRespondAll_eq id ({ s with rd := { s.rd with pend := [] } })
+      (s.rd.pend.map (fun p => ⟨s.commit, p.1.From', p.2⟩))
+    rw [h]; exact PLogG.of_eq rfl rfl
+  | _ => intro _; exact PLogG.of_eq rfl rfl
+
+theorem LogG.of_stepC {c : CfgM} {id : w64} {B : Int} {s s' : NState} {recv : List Msg}
+    (H : StepC c id B (toPState s) recv (toPState s')) (Hr : ∀ a ∈ recv, a.ty ≠ .app) :
+    LogG s s' :=
+  StepC.logG H Hr
+
 /-- The step in the mode's model does not move the code's term back, nor its vote within a term. -/
 theorem GMode.StepOut.voteLe {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
     {s s' : NState} {md' : GMode} (H : md.StepOut c id m s s' md') :

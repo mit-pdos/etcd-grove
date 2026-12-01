@@ -217,21 +217,93 @@ theorem handle_app_role {id : w64} {t : NState} {m : MessageM} {ents : List Entr
   · obtain ⟨-, -, _, _, -, -, rfl⟩ := H
     rfl
 
+/-- (2026-12-01, #66 T3, helper s) **What `maybeAppend` leaves at and above the new
+`offsetInProgress`** (`maybeAppendIp`): the log's entries, if `offsetInProgress` did not move back,
+or the batch's (written from the first conflict on). -/
+theorem plogMaybeAppend_above {ls : LogState} {ents : List EntryM} {prev : entryID} {li : w64}
+    {es' : List EntryM}
+    (H : plogMaybeAppend ls.prev (ls.sents ++ ls.uents) prev ents = some (li, es'))
+    (Hwf : PlogWf prev ents) (j t : w64) (hj : uint.Z (maybeAppendIp ls ents) ≤ uint.Z j)
+    (hb : uint.Z ls.prev.index' < uint.Z j) (ht : plogTermAt ls.prev es' j = some t) :
+    (uint.Z ls.inprogress ≤ uint.Z (maybeAppendIp ls ents) ∧
+      plogTermAt ls.prev (ls.sents ++ ls.uents) j = some t) ∨ ∃ e ∈ ents, e.Term' = t := by
+  unfold plogMaybeAppend at H
+  split at H
+  case isFalse => cases H
+  simp only [Option.some.injEq, Prod.mk.injEq] at H
+  obtain ⟨-, rfl⟩ := H
+  unfold maybeAppendIp at hj ⊢
+  by_cases hci : plogFindConflict ls.prev (ls.sents ++ ls.uents) ents = W64 0
+  · simp only [hci, ↓reduceIte] at ht hj ⊢
+    exact .inl ⟨Int.le_refl _, ht⟩
+  · simp only [hci, ↓reduceIte] at ht hj ⊢
+    obtain ⟨d, e, Hd, Hei, -, -⟩ := plogFindConflict_some _ _ _ hci
+    rw [← Hei] at ht hj ⊢
+    have Hed := Hwf d e Hd
+    have Hk : (uint.Z e.Index' - uint.Z prev.index' - 1).toNat = d := by push_cast at Hed; omega
+    rw [Hk] at ht
+    have Hdrop : ents.drop d = e :: ents.drop (d + 1) := by
+      obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.1 Hd
+      rw [List.drop_eq_getElem_cons hlt, heq]
+    rw [Hdrop] at ht
+    simp only [plogTruncateAppend] at ht
+    rcases plogTermAt_append_cases _ _ _ j t hb ht with h | ⟨e', he', het⟩
+    · left
+      rw [plogTermAt_above _ _ j t hb] at h
+      obtain ⟨x, hx, hxt⟩ := h
+      -- below the conflict: the log's entry; `offsetInProgress` was not moved to the conflict
+      have Hlt : uint.Z j < uint.Z e.Index' := by
+        have := (List.getElem?_eq_some_iff.1 hx).1
+        rw [List.length_take] at this
+        omega
+      refine ⟨?_, ?_⟩
+      · unfold logTruncInprogress at hj ⊢
+        by_cases h1 : uint.Z e.Index' < uint.Z ls.prev.index' + (ls.sents.length : Int) +
+            (ls.uents.length : Int) + 1 <;>
+          by_cases h2 : uint.Z e.Index' < uint.Z ls.inprogress <;>
+          simp only [h1, h2, ↓reduceIte] at hj ⊢ <;> omega
+      · rw [plogTermAt_above _ _ j t hb]
+        refine ⟨x, ?_, hxt⟩
+        rw [List.getElem?_take] at hx
+        split at hx
+        · exact hx
+        · cases hx
+    · right
+      rcases List.mem_cons.1 he' with rfl | h
+      · exact ⟨e', List.mem_iff_getElem?.mpr ⟨_, Hd⟩, het⟩
+      · exact ⟨e', List.mem_of_mem_drop h, het⟩
+
 /-- (D22 S-d3b) `handleAppendEntries` on a state `t` with `s`'s log at the message's term: its
 `offsetInProgress` moves back only by a truncation (`AppTrunc`). -/
 theorem trunc_handle_app {id : w64} {m : MessageM} {ents : List EntryM} {s t s' : NState}
-    (Hres : HandleAppResult id t m ents s') (Hl : t.logst = s.logst) (Ht : t.term = m.Term') :
+    (Hres : HandleAppResult id t m ents s') (Hl : t.logst = s.logst) (Ht : t.term = m.Term')
+    -- (2026-12-01, #66 T3, helper s) the message not older than the node, its batch well formed
+    (Hst : uint.Z s.term ≤ uint.Z m.Term') (Hwf : PlogWf (entryID.mk m.LogTerm' m.Index') ents) :
     AppTrunc m ents s s' := by
   unfold HandleAppResult at Hres
-  rcases Hres with ⟨-, rfl⟩ | ⟨-, _, _, ls', -, -, -, -, -, -, Htr, rfl⟩ | ⟨-, -, _, _, -, -, rfl⟩
-  · exact AppTrunc.of_ip (by show t.logst.inprogress = _; rw [Hl])
-  · intro h
-    have h' : uint.Z ls'.inprogress < uint.Z t.logst.inprogress := by rw [Hl]; exact h
-    refine ⟨Ht, ?_⟩
-    have := Htr.1 h'
-    rw [Hl] at this
-    exact this
-  · exact AppTrunc.of_ip (by show t.logst.inprogress = _; rw [Hl])
+  rcases Hres with ⟨-, rfl⟩ | ⟨-, _, _, ls', Hma, Hpv, Hes, -, -, -, Htr, rfl⟩ | ⟨-, -, _, _, -, -, rfl⟩
+  · exact AppTrunc.of_ip (by show t.logst = _; rw [Hl])
+  · refine ⟨fun h => ?_, fun j t' hj hb ht => ?_⟩
+    · have h' : uint.Z ls'.inprogress < uint.Z t.logst.inprogress := by rw [Hl]; exact h
+      refine ⟨Ht, ?_⟩
+      have := Htr.1 h'
+      rw [Hl] at this
+      exact this
+    · show (uint.Z s.logst.inprogress ≤ uint.Z ls'.inprogress ∧
+          uint.Z s.logst.prev.index' < uint.Z j ∧
+          plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j = some t') ∨
+        (uint.Z s.term ≤ uint.Z m.Term' ∧ ∃ e ∈ ents, e.Term' = t')
+      change uint.Z ls'.inprogress ≤ uint.Z j at hj
+      change uint.Z ls'.prev.index' < uint.Z j at hb
+      change plogTermAt ls'.prev (ls'.sents ++ ls'.uents) j = some t' at ht
+      rw [Htr.2, Hl] at hj
+      rw [Hpv, Hl] at hb ht
+      rw [Hes] at ht
+      rw [Hl] at Hma
+      rcases plogMaybeAppend_above Hma Hwf j t' hj hb ht with h | h
+      · left; rw [Htr.2, Hl]; exact ⟨h.1, hb, h.2⟩
+      · right; exact ⟨Hst, h⟩
+  · exact AppTrunc.of_ip (by show t.logst = _; rw [Hl])
 
 /-- A `MsgApp` branch's frame and term step: the adoption `s → t` (at most a step-down
 to the message's term), then the handler. -/

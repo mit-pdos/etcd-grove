@@ -911,7 +911,7 @@ private theorem wp_RestartNode_impl
     · show uint.Z S.base.index' ≤ uint.Z s.logst.prev.index'
       rw [Hlp]; exact Hsb
   -- (2026-12-01, #66 T3b) the drop witness, vacuous: no snapshot pending, all of the log stable
-  ihave #Hdurt : durTie γ.raft rs0 s1 $$ []
+  ihave #Hdurt : durTie γ.raft cv.ID' rs0 s1 $$ []
   · iapply durTie_intro γ.raft rs0 s1 fp
       (by have h : s1.logst.prev = σ.base := Hlp; rw [h]; exact Hfp')
       (fun x hx => by change s.logst.snap = some x at hx; rw [Hsn0] at hx; cases hx)

@@ -438,7 +438,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
         "%Hresp" ∷ ⌜RespStep m s s'⌝ ∗
         "%Hsnapfr" ∷ ⌜m.Type' = MsgSnap → SnapStep m s s' ∧
                        ∀ sv, sn = some sv → SnapLogStep sv m s s'⌝ ∗
-        "%Htrunc" ∷ ⌜m.Type' = MsgApp → AppTrunc m ents s s'⌝ ∗
+        "%Htrunc" ∷ ⌜StepLog m ents s s'⌝ ∗
         "Herr" ∷ (⌜err = interface.nil⌝ ∨
                   (⌜m.Type' = MsgProp⌝ ∗
                    globalAddr ErrProposalDropped ↦□ err)) }} := by
@@ -640,7 +640,9 @@ private theorem wp_step_pending_g
          -- (2026-10-28, stage U3) an append acknowledgement does not move `applied`
          (st.msg.Type' = MsgStorageAppendResp → s'.logst.applied = s.logst.applied) ∧
          -- (2026-11-01, durability stage II (m)) `offsetInProgress` not moved back
-         uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress⌝ }} := by
+         uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∧
+         -- (2026-12-01, #66 T3, helper s) the log grown only by entries of the node's term
+         LogG s s'⌝ }} := by
   iintro %Φ ⟨#Hinit, Hphys, Hghost, Hmin, Hp, Hlc, #Hfrg, Hrntr⟩ HΦ
   imod rdCred_zero_upd (GF := GF) γ with Hcr
   cases p with
@@ -738,7 +740,8 @@ private theorem wp_step_pending_g
         not_self
       iexact Htok
     · inext
-      iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, -, %Hframe, -, %Hterm, %Hresp, -⟩
+      iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, -, %Hframe, -, %Hterm, %Hresp, -,
+        %Hslg, -⟩
       have e2 := Hcc (fun h => absurd h (by not_self)); subst c'
       have Hfr' := NetFrameAk.of_self (Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
         (fun _ h => absurd Hfr h)) (fun _ => Hfr)
@@ -749,7 +752,8 @@ private theorem wp_step_pending_g
       refine ⟨Hwf', Hstp, by not_self, fun _ => by not_self, Hfr'.1, Hfr'.2.2.1, Hfr'.2.1, Htm.1, ?_,
         Hfr'.2.2.2.1, Hfr'.2.2.2.2.1, Hfr'.2.2.2.2.2.1, Hfr'.2.2.2.2.2.2.1, Hfr'.2.2.2.2.2.2.2.1, ?role,
         fun _ => PreGuardF.step Htm, Hfr'.2.2.2.2.2.2.2.2.1, Hfr'.2.2.2.2.2.2.2.2.2, (fun _ h => by cases h),
-        Htm.2.2.2.2.2.2.1, fun h => absurd h (by not_self), Htm.2.2.2.1 (by not_self)⟩
+        Htm.2.2.2.2.2.2.1, fun h => absurd h (by not_self), Htm.2.2.2.1 (by not_self),
+        Hslg.2 (by not_self) (by not_self)⟩
       case role =>
         intro h
         obtain ⟨Ht, Hor⟩ := Htm.2.2.2.2.2.1 h
@@ -846,7 +850,8 @@ private theorem wp_step_pending_g
         msg_ne
       iexact Htok
     · inext
-      iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -⟩
+      iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -,
+        %Hslg, -⟩
       have e2 := Hcc (fun _ => rfl); subst c'
       obtain ⟨Hfr, Hap, -, Hapa⟩ := Hloc.1 (fun _ => rfl) (.inr (.inl rfl))
       iapply HΦ $$ %err %s' %md'
@@ -857,7 +862,7 @@ private theorem wp_step_pending_g
         Hfr.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.2.1,
         fun h => ⟨by rw [← Hfr.2.2.2.2.2.2.2.2.2.1]; exact h, Hfr.1⟩,
         fun _ => PreGuardF.step (Hterm (by msg_ne)), Hfr.2.2.2.2.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.2.2.2.2, (fun _ h => by cases h),
-        (Hterm (by msg_ne)).2.2.2.2.2.2.1, Hapa, Hfr.2.1⟩
+        (Hterm (by msg_ne)).2.2.2.2.2.2.1, Hapa, Hfr.2.1, Hslg.2 (by msg_ne) (by msg_ne)⟩
   | applyAck ce =>
     unfold pendingRel
     icases Hp with ⟨%Hm, -⟩
@@ -921,7 +926,8 @@ private theorem wp_step_pending_g
         msg_ne
       iexact Htok
     · inext
-      iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -⟩
+      iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -,
+        %Hslg, -⟩
       have e2 := Hcc (fun h => absurd h (by msg_ne)); subst c'
       obtain ⟨Hfr, Hap, Happ, -⟩ := Hloc.1 (fun h => absurd h (by msg_ne)) (.inr (.inr rfl))
       iapply HΦ $$ %err %s' %md'
@@ -933,7 +939,8 @@ private theorem wp_step_pending_g
         fun h => ⟨by rw [← Hfr.2.2.2.2.2.2.2.2.2.1]; exact h, Hfr.1⟩,
         fun _ => PreGuardF.step (Hterm (by msg_ne)), Hfr.2.2.2.2.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.2.2.2.2,
         fun ce' h => by injection h with h; subst h; exact Happ rfl,
-        (Hterm (by msg_ne)).2.2.2.2.2.2.1, fun h => absurd h (by msg_ne), Hfr.2.1⟩
+        (Hterm (by msg_ne)).2.2.2.2.2.2.1, fun h => absurd h (by msg_ne), Hfr.2.1,
+        Hslg.2 (by msg_ne) (by msg_ne)⟩
 
 /-- `wp_step_pending_g` at an untraced node (the snapshot `Ready`'s arm of `Advance`, untraced:
 `rs.slent = none` at a traced node): no capability. -/
@@ -971,7 +978,7 @@ private theorem wp_step_pending
             uint.Z e.Index' ≤ uint.Z s'.logst.applied) ∧
          SnapRoleBack s s' ∧
          (st.msg.Type' = MsgStorageAppendResp → s'.logst.applied = s.logst.applied) ∧
-         uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress⌝ }} := by
+         uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∧ LogG s s'⌝ }} := by
   iintro %Φ ⟨#Hinit, Hphys, Hghost, Hmin, Hp, Hlc, #Hfrg⟩ HΦ
   ihave Hrntr := rnTrace_none (GF := GF) γ r id c [] s Htr
   iapply wp_step_pending_g wp_raft_Step γ c md r id s ml st p W Hwf Hok Hack Hunp Hnw Hghoff Hpf Hpre
@@ -1074,7 +1081,7 @@ private theorem wp_step_snapack
         ownRaftPhysCV (snapCfg sv sv.Metadata'.ConfState'.lists)
           (snapCfg sv sv.Metadata'.ConfState'.lists).voters r id s' ∗
         ownStepGhost γ md' (snapCfg sv sv.Metadata'.ConfState'.lists) id s' ∗
-        ⌜NStateWf s' ∧ (md = .static → md' = .static) ∧
+        ⌜NStateWf s' ∧ LogG s s' ∧ (md = .static → md' = .static) ∧
          (∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
             md' = .dyn dec c0 h0
               ⟨uint.nat sv.Metadata'.Index', (cfgFold (effDec dec Ml) c0 D).getD g.cfg, g.fp, g.decs⟩) ∧
@@ -1243,7 +1250,7 @@ private theorem wp_step_snapack
     revert Hc
     msg_ne
   · inext
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -, %Hslg, -⟩
     obtain ⟨Hc', Hs', Hmd'⟩ := Hloc.2 rfl sv rfl
     subst Hc'
     -- dynamically the configuration afterwards the fold of `D` (`RInv.cfg` at the new index)
@@ -1278,7 +1285,7 @@ private theorem wp_step_snapack
     iapply HΦ $$ %err %s' %md'
     iframe Hphys Hghost
     ipureintro
-    exact ⟨Hwf', fun h => by subst h; exact Hstp.1, Hmd2, Hs'⟩
+    exact ⟨Hwf', Hslg.2 (by msg_ne) (by msg_ne), fun h => by subst h; exact Hstp.1, Hmd2, Hs'⟩
 
 /-- (D22 S-d3a) What a snapshot's acknowledgement leaves of the log (`ackSnapLog`), the snapshot the
 pending one, `applying` at most its index, `applied` at most `applying`: the snapshot dropped, nothing
@@ -1653,8 +1660,9 @@ theorem RawNode.Advance.tracedSpec_proof
     have Hs0out : s.outbox = s0.outbox := by rw [← Hs0]
     have Hs0ksn : s0.logst.ksn = s.logst.ksn := by rw [← Hs0]; rfl
     have Hs0dtk : s0.logst.dtk = s.logst.dtk := by rw [← Hs0]; rfl
-    have Hs0v : HsLe (hsOf s) (hsOf s0) ∧ uint.Z s.logst.inprogress ≤ uint.Z s0.logst.inprogress := by
-      rw [← Hs0]; exact ⟨HsLe.refl _, Int.le_refl _⟩
+    have Hs0v : HsLe (hsOf s) (hsOf s0) ∧ uint.Z s.logst.inprogress ≤ uint.Z s0.logst.inprogress ∧
+        LogG s s0 := by
+      rw [← Hs0]; exact ⟨HsLe.refl _, Int.le_refl _, LogG.of_eq rfl rfl⟩
     clear Hs0
     wp_auto
     rw [Hasync]
@@ -1699,7 +1707,8 @@ theorem RawNode.Advance.tracedSpec_proof
         "%Hc1" ∷ ⌜uint.Z s0.logst.committed ≤ uint.Z s1.logst.committed⌝ ∗
         "%Hq1" ∷ ⌜SnapQueueStep (toPState s0) (toPState s1)⌝ ∗
         -- (2026-11-01, durability stage II (m)) the hard state and `offsetInProgress` not back
-        "%Hph1" ∷ ⌜HsLe (hsOf s0) (hsOf s1) ∧ uint.Z s0.logst.inprogress ≤ uint.Z s1.logst.inprogress⌝ ∗
+        "%Hph1" ∷ ⌜HsLe (hsOf s0) (hsOf s1) ∧ uint.Z s0.logst.inprogress ≤ uint.Z s1.logst.inprogress ∧
+          LogG s0 s1⌝ ∗
         "%Hok1" ∷ ⌜StepsOk s1 (rs.steps.drop (sint.nat n))⌝ ∗
         "%Hsb1" ∷ ⌜SelfBound s0 (rs.steps.drop (sint.nat n))⌝ ∗
         "%Hti1" ∷ ⌜TermInv s0 s1 (rs.steps.drop (sint.nat n))⌝ ∗
@@ -1720,7 +1729,7 @@ theorem RawNode.Advance.tracedSpec_proof
       refine ⟨⟨fun _ => by first | rfl | trivial, fun h => absurd h (by omega)⟩, by word,
         ⟨trivial, trivial⟩, Hwf0,
         ⟨Hs0f.2.1, by simp, by simp, by simp,
-          fun h => absurd h (by omega)⟩, by simp, Int.le_refl _, (fun _ h _ => .inl h), ⟨HsLe.refl _, Int.le_refl _⟩, Hstok0,
+          fun h => absurd h (by omega)⟩, by simp, Int.le_refl _, (fun _ h _ => .inl h), ⟨HsLe.refl _, Int.le_refl _, LogG.refl _⟩, Hstok0,
         stepsOk_selfBound s0 rs.steps Hstok0, ⟨Int.le_refl _, by omega, fun _ _ => rfl, ?_, ?_⟩,
         ⟨by simp, Int.le_refl _⟩, fun _ => by first | rfl | trivial,
         fun h => by
@@ -1784,7 +1793,7 @@ theorem RawNode.Advance.tracedSpec_proof
           (fun _ _ h => by cases h) HtrG
           (by tr_none) $$ [$Hphys $Hghost $Hmin $Hpm $Hlc1 $Hbw] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
         obtain ⟨Hwf2, Hout2, Hns2, Hna2, Ha2, Hu2, Hsn2, Ht2, Hps2, Hpv2, Hsd2, Hsg2, Hsg2', Hsg2'', Hrl2,
-          -, Hfl2, Hap2, Hack2, Hsrb2, Hapa2, Hip2⟩ := Hst2
+          -, Hfl2, Hap2, Hack2, Hsrb2, Hapa2, Hip2, Hlg2⟩ := Hst2
         have Hc12 := Hout2.commit_mono
         obtain ⟨ca', rfl, -, -, -, Hca4⟩ := RNMode.stepOut_ca Hout2 Hns2 Hapa2
         obtain rfl := Hca4 (Hna2 (fun _ h => by cases h))
@@ -1807,7 +1816,8 @@ theorem RawNode.Advance.tracedSpec_proof
             fun h => absurd h (by omega)⟩,
           ⟨Hsg2.trans Hsg1.1, Hsg2'.trans Hsg1.2.1, Hsg2''.trans Hsg1.2.2⟩,
           Int.le_trans Hc1 Hc12, Hq1.trans Hout2.snapQueue Hti1.1 Hc12,
-      ⟨Hph1.1.trans (HsLe.of_step Hout2.voteLe Hc12), Int.le_trans Hph1.2 Hip2⟩,
+      ⟨Hph1.1.trans (HsLe.of_step Hout2.voteLe Hc12), Int.le_trans Hph1.2.1 Hip2,
+        LogG.trans Hph1.2.2 Hlg2 Hph1.1.1⟩,
           stepsOk_mono_le s1 s2 _ Ht2 ⟨Hpv2, logStoreRec_stored Hsd2⟩ Hc12 Ha2 (tc_le_of_gh Hsg2'') Hrest,
           fun pv t h => Hsb1 pv t (List.mem_cons_of_mem _ h),
           termInv_step s0 s1 s2 _ _ Hok1 Hsb1 Hti1 Ht2 Hps2 Hrl2,
@@ -1885,7 +1895,7 @@ theorem RawNode.Advance.tracedSpec_proof
             (fun hd => ⟨Happ1, fun _ => by rw [Hpv1]; rfl, Hdlen', Hdlast, Hcm1⟩)
             l.decs HlDf (subDecs_of Hsub)
             (by tr_none) $$ [$Hphys $Hghost $Hmin $Hlc1 $Hdl] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
-          obtain ⟨Hwf2, Hmds, Hmdd, prs2, pvs2, il2, Hs2⟩ := Hst2
+          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, prs2, pvs2, il2, Hs2⟩ := Hst2
           have Hmd2 := snapack_mode Hmds Hmdd
           have Hl2 : s2.logst =
               ackSnapLog s1.logst (appendAckM id tA (eA.getD ⟨W64 0, W64 0⟩)) s1.term l.snap := by
@@ -1919,7 +1929,8 @@ theorem RawNode.Advance.tracedSpec_proof
             ⟨b9.trans Hsg1.1, Hpv2.trans Hsg1.2.1, Hg2.trans Hsg1.2.2⟩,
             by rw [b11]; exact Hc1, Hq1.congr rfl rfl (by rw [Hs2]; rfl) b11,
             ⟨Hph1.1.trans (HsLe.of_eq Ht2 (by rw [Hs2]) b11),
-              Int.le_trans Hph1.2 (by rw [Hl2]; exact ackSnapLog_inprogress _ _ _ _)⟩,
+              Int.le_trans Hph1.2.1 (by rw [Hl2]; exact ackSnapLog_inprogress _ _ _ _),
+              LogG.trans Hph1.2.2 Hlg2 Hph1.1.1⟩,
             by rw [Hdr]; trivial,
             fun pv t h => Hsb1 pv t (List.mem_cons_of_mem _ h),
             termInv_step s0 s1 s2 _ _ Hok1 Hsb1 Hti1 (by rw [Ht2]; exact Int.le_refl _) Ht2
@@ -2035,7 +2046,7 @@ theorem RawNode.Advance.tracedSpec_proof
             (fun hd => ⟨Happ1, Hsnb1, Hdlen', Hdlast, Hcm1⟩)
             l.decs HlDf (subDecs_of Hsub)
             (by tr_none) $$ [$Hphys $Hghost $Hmin $Hlc1 $Hdl] as %err %s2' %md2 ⟨Hphys, Hghost, %Hst2⟩
-          obtain ⟨Hwf2, Hmds, Hmdd, prs2, pvs2, il2, Hs2'⟩ := Hst2
+          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, prs2, pvs2, il2, Hs2'⟩ := Hst2
           have Hmd2 := snapack_mode Hmds Hmdd
           have Hl2' : s2'.logst =
               ackSnapLog s1.logst (appendAckM id tA (eA.getD ⟨W64 0, W64 0⟩)) s1.term l.snap := by
@@ -2071,7 +2082,8 @@ theorem RawNode.Advance.tracedSpec_proof
             ⟨b9.trans Hsg1.1, Hpv2.trans Hsg1.2.1, Hg2.trans Hsg1.2.2⟩,
             by rw [b11]; exact Hc1, Hq1.congr rfl rfl (by rw [Hs2']; rfl) b11,
             ⟨Hph1.1.trans (HsLe.of_eq Ht2 (by rw [Hs2']) b11),
-              Int.le_trans Hph1.2 (by rw [Hl2']; exact ackSnapLog_inprogress _ _ _ _)⟩,
+              Int.le_trans Hph1.2.1 (by rw [Hl2']; exact ackSnapLog_inprogress _ _ _ _),
+              LogG.trans Hph1.2.2 Hlg2 Hph1.1.1⟩,
             by rw [Hdr]; trivial,
             fun pv t h => Hsb1 pv t (List.mem_cons_of_mem _ h),
             termInv_step s0 s1 s2' _ _ Hok1 Hsb1 Hti1 (by rw [Ht2]; exact Int.le_refl _) Ht2
@@ -2226,8 +2238,8 @@ theorem RawNode.Advance.tracedSpec_proof
                 · left; rw [← h]; exact hsn1
                 · right; exact ⟨l, hsl, h⟩
               have := Hphs.2.2.1 hcs
-              have := Hs0v.2
-              have := Hph1.2
+              have := Hs0v.2.1
+              have := Hph1.2.1
               show uint.Z rs.phs.Commit' < uint.Z s1.logst.inprogress
               omega
             · change s1.logst.snap = some sid at hs
@@ -2266,7 +2278,8 @@ theorem RawNode.Advance.tracedSpec_proof
                 refine ⟨hy', fun heq => ?_⟩
                 rw [hy', heq] at hh; simp [snapHit, snapId] at hh
               · rw [h'] at hy1; cases hy1)
-            (Hs0v.1.trans Hph1.1).1 (Int.le_trans Hs0v.2 Hph1.2) $$ Hdur
+            (Hs0v.1.trans Hph1.1).1 (Int.le_trans Hs0v.2.1 Hph1.2.1)
+            (LogG.trans Hs0v.2.2 Hph1.2.2 Hs0v.1.1) $$ Hdur
       isplitr
       · ipureintro
         rw [Htrm0]
@@ -2368,7 +2381,8 @@ theorem RawNode.Advance.tracedSpec_proof
       "%Hc1" ∷ ⌜uint.Z s.logst.committed ≤ uint.Z s1.logst.committed⌝ ∗
         "%Hq1" ∷ ⌜SnapQueueStep (toPState s) (toPState s1)⌝ ∗
       -- (2026-11-01, durability stage II (m)) the hard state and `offsetInProgress` not back
-      "%Hph1" ∷ ⌜HsLe (hsOf s) (hsOf s1) ∧ uint.Z s.logst.inprogress ≤ uint.Z s1.logst.inprogress⌝ ∗
+      "%Hph1" ∷ ⌜HsLe (hsOf s) (hsOf s1) ∧ uint.Z s.logst.inprogress ≤ uint.Z s1.logst.inprogress ∧
+        LogG s s1⌝ ∗
       "%Hca" ∷ ⌜rs.capplied ≤ ca ∧ ca ≤ max rs.capplied rs.delivered.length ∧
                 (rs.mode = .static → ca = rs.capplied) ∧
                 (rs.mode.isDyn = true → rs.delivered.length ≤ ca)⌝ ∗
@@ -2396,7 +2410,7 @@ theorem RawNode.Advance.tracedSpec_proof
     iframe
     ipureintro
     refine ⟨by word, ⟨trivial, trivial⟩, Hwf, by simp, ⟨trivial, trivial, trivial⟩, Int.le_refl _, (fun _ h _ => .inl h),
-      ⟨HsLe.refl _, Int.le_refl _⟩,
+      ⟨HsLe.refl _, Int.le_refl _, LogG.refl _⟩,
       ⟨Hcj1, Hcj2, Hcj3, Hcj4⟩,
       Hstok,
       stepsOk_selfBound s rs.steps Hstok, ⟨Int.le_refl _, by omega, fun _ _ => rfl,
@@ -2553,7 +2567,7 @@ theorem RawNode.Advance.tracedSpec_proof
       (by rw [Hsg1.2.2]; exact Hgtr) HtB1
       $$ [$Hphys $Hghost $Hmin $Hpm $Hlc1 $Hbw $Hrntr] as %err %s2 %md2 ⟨Hphys, Hghost, Hrntr, %Hst2⟩
     obtain ⟨Hwf2, Hout2, Hns2, Hna2, Ha2, Hu2, Hsn2, Ht2, Hps2, Hpv2, Hsd2, Hsg2, Hsg2', Hsg2'', Hrl2,
-      Hpg2, Hfl2, Hap2, Hack2, Hsrb2, Hapa2, Hip2⟩ := Hst2
+      Hpg2, Hfl2, Hap2, Hack2, Hsrb2, Hapa2, Hip2, Hlg2⟩ := Hst2
     have Hsg2 := And.intro Hsg2 (And.intro Hsg2' Hsg2'')
     have Hc12 := Hout2.commit_mono
     obtain ⟨ca', rfl, Hca1, Hca2, Hca3, -⟩ := RNMode.stepOut_ca Hout2 Hns2 Hapa2
@@ -2575,7 +2589,8 @@ theorem RawNode.Advance.tracedSpec_proof
         Hsd2.trans Hs1.2.2.2.2⟩,
       ⟨Hsg2.1.trans Hsg1.1, Hsg2.2.1.trans Hsg1.2.1, Hsg2.2.2.trans Hsg1.2.2⟩,
       Int.le_trans Hc1 Hc12, Hq1.trans Hout2.snapQueue Hti1.1 Hc12,
-      ⟨Hph1.1.trans (HsLe.of_step Hout2.voteLe Hc12), Int.le_trans Hph1.2 Hip2⟩,
+      ⟨Hph1.1.trans (HsLe.of_step Hout2.voteLe Hc12), Int.le_trans Hph1.2.1 Hip2,
+        LogG.trans Hph1.2.2 Hlg2 Hph1.1.1⟩,
       ⟨Nat.le_trans Hca.1 Hca1, ?_, fun h => (Hca3 h).trans (Hca.2.2.1 h),
         fun h => Nat.le_trans (Hca.2.2.2 h) Hca1⟩,
       stepsOk_mono_le s1 s2 _ Ht2 ⟨Hpv2, logStoreRec_stored Hsd2⟩ Hc12 Ha2 (tc_le_of_gh Hsg2.2.2) Hrest,
@@ -2694,13 +2709,13 @@ theorem RawNode.Advance.tracedSpec_proof
         (by rw [Hsg1.2.2]; exact Hrs_out)
         (by rw [Hsg1.2.2]; exact Hrs_unst) (Int.le_trans Hrs_clb Hc1) HrnflA HloanA
         (Hsdt.ofRec Hs1.2.2.1 Hs1.2.2.2.2)
-        Hrole (Hphs.keep rfl rfl rfl Hph1.1 Hs1.2.2.1 (.inl Hph1.2))
+        Hrole (Hphs.keep rfl rfl rfl Hph1.1 Hs1.2.2.1 (.inl Hph1.2.1))
         (by rw [Hsg1.2.2]; exact Hgtr) (by rw [Hsg1.2.2]; exact Hglq)
         $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdeliv Hstr1 Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hdd
       · iapply lentPend_none hsl; iapply pendList_nil
       · -- (durability stage II (i)) the queue's steps keep `durTie`'s fields
         iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hs1.2.2.1 Hs1.2.2.2.1 (logStoreRec_stored Hs1.2.2.2.2)
-          Hph1.1.1 Hph1.2 $$ Hdur
+          Hph1.1.1 Hph1.2.1 Hph1.2.2 $$ Hdur
     isplitr
     · ipureintro
       rw [Htrm]

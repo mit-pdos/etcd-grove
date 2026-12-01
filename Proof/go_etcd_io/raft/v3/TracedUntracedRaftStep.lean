@@ -328,7 +328,7 @@ abbrev raft.Step.untracedTriple : Prop :=
                      -- (D22 S-d3b) and what it did to the log (`SnapLogStep`)
                      ∀ sv, sn = some sv → SnapLogStep sv m s s'⌝ ∗
       -- (D22 S-d3b, 2026-10-21) a `MsgApp`'s truncation's mark (`AppTrunc`)
-      "%Htrunc" ∷ ⌜m.Type' = MsgApp → AppTrunc m ents s s'⌝ ∗
+      "%Htrunc" ∷ ⌜StepLog m ents s s'⌝ ∗
       -- only a proposal can be dropped, with `ErrProposalDropped`
       "Herr" ∷ (⌜err = interface.nil⌝ ∨
                 (⌜m.Type' = MsgProp⌝ ∗

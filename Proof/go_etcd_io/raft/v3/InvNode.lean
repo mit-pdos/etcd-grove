@@ -1281,8 +1281,8 @@ theorem readyEnterAt_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w6
 /-- (2026-12-01, #66 tier 2, T2 stage 3) **The lag cut law**: at a durable write of a `Ready` that
 changes the term or the vote, a write that stops short of its hard state (#66's order: the snapshot
 and entries first), the durable state moves from the state at `wp` to the lag cut at a later point
-`wp'` (`CutOkLag`: the snapshot written iff the `Ready` has one, something written, part way through
-its entries where `CutOkLe` allows, all of them included), which is the cut with the term and vote before the batch, raised
+`wp'` (`CutOkLag`: the snapshot written iff the `Ready` has one, something written, any point of its
+entries, all of them included; no log check since 2026-12-01, #66 T3), which is the cut with the term and vote before the batch, raised
 to its log's last term as raft restarts it (`NodeDriverState.cutState`, `RaftState.cutLag`); the
 batch stays queued. In a cluster without a bootstrap log (`Cluster.bootLen`: the bootstrap
 `Ready`'s entries have no leader to witness them). The write that completes the batch enters it

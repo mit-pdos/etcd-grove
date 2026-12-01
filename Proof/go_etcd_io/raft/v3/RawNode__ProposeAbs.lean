@@ -183,7 +183,8 @@ local macro "prop_tail" : tactic => `(tactic| (
         (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hfr.2.2.2.1 (.inl Hfr.2.1)) rfl (by omega)
         (by rw [LocalFrame.ns Hfr]; exact Hgtr) (by rw [LocalFrame.ns Hfr]; exact Hglq)
         $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
-      · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) (by rw [Hfr.1]; exact Int.le_refl _) Hfr.2.1 $$ Hdur
+      · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) (by rw [Hfr.1]; exact Int.le_refl _) Hfr.2.1
+          (Hslg.2 (by intro Hc; simp [MsgApp] at Hc) (by intro Hc; simp [MsgSnap] at Hc)) $$ Hdur
     isplitl [Herr]
     · icases Herr with (%Herr | ⟨-, #Hd⟩)
       · ileft; ipureintro; exact Herr
@@ -308,7 +309,7 @@ theorem RawNode.Propose.wp_absProof
       · ipureintro; exact Hp0 md0 hmd0
       · ipureintro; exact ((Hscope md0 hmd0).1.2.2.2.2.1 (hsc0 md0 hmd0).1).2.2.2
     simp only [MsgProp]
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, -, Herr,
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, %Hslg, Herr,
       %Hend, -, %Hns', -⟩
     have Hx : ∀ md, sc = some md → StepEnd cf id ({ (zero_val MessageM) with Type' := W32 2, From' := id } : MessageM)
         [propEntryM data] [] s s' ∧ NoSnapL s'.outbox := fun _ _ => ⟨Hend, Hns'⟩
@@ -331,7 +332,7 @@ theorem RawNode.Propose.wp_absProof
         iintro %Hc
         simp [MsgSnap] at Hc
     simp only [MsgProp]
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, -, Herr⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, %Hslg, Herr⟩
     have Hx : ∀ md, sc = some md → StepEnd cf id ({ (zero_val MessageM) with Type' := W32 2, From' := id } : MessageM)
         [propEntryM data] [] s s' ∧ NoSnapL s'.outbox := fun md h => absurd ⟨md, h⟩ hsc
     prop_tail

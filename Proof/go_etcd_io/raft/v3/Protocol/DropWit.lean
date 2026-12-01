@@ -149,6 +149,38 @@ theorem dropSnapCert_of_id (γ : RaftNames) (sn : SnapshotM) (T : w64) :
   unfold dropSnapCertId dropSnapCert
   iintro H; iexact H
 
+/-- (2026-12-01, #66 T3, helper s) **A drop witness's bound against an entry's term** (F3, carried):
+the bound `T` at most the entry's term `t`, or node `id` has an acknowledgement minted at a term at
+least `T` (the receiver's acknowledgement an append request or a snapshot of an older term follows).
+At a cut whose durable state holds the entry, either puts `T` at most that state's term
+(`dropTB_le`, `EnterCutDrop.lean`). -/
+def dropTB (γ : RaftNames) (id T t : w64) : IProp GF :=
+  iprop(⌜uint.Z T ≤ uint.Z t⌝ ∨ ∃ T'' i, ⌜uint.Z T ≤ uint.Z T''⌝ ∗ ackFrag γ id T'' i)
+
+instance dropTB_persistent (γ : RaftNames) (id T t : w64) :
+    Persistent (dropTB (GF := GF) γ id T t) := by
+  unfold dropTB; infer_instance
+
+/-- A bound below a bound. -/
+theorem dropTB_mono (γ : RaftNames) (id T T' t : w64) :
+    uint.Z T' ≤ uint.Z T → ⊢ dropTB (GF := GF) γ id T t -∗ dropTB γ id T' t := by
+  intro H
+  unfold dropTB
+  iintro (%Ht | ⟨%T'', %i, %HT, #Ha⟩)
+  · ileft; ipureintro; omega
+  · iright; iexists T'', i; iframe Ha; ipureintro; omega
+
+/-- (2026-12-01, #66 T3, helper s) **F3 of a message of term `L` as a bound**: an entry `t` of the
+message's term, or node `id`'s acknowledgement of `L`, bounds any `T` at most `L`. -/
+theorem dropTB_of_f3 (γ : RaftNames) (id T L t : w64) :
+    uint.Z T ≤ uint.Z L →
+    ⊢ (⌜uint.Z L ≤ uint.Z t⌝ ∨ ∃ i, ackFrag (GF := GF) γ id L i) -∗ dropTB γ id T t := by
+  intro H
+  unfold dropTB
+  iintro (%Ht | ⟨%i, #Ha⟩)
+  · ileft; ipureintro; omega
+  · iright; iexists L, i; iframe Ha; ipureintro; exact H
+
 end dropI
 
 section dropBnds
@@ -219,18 +251,42 @@ section dropRdy
 variable [GooseExts]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
-/-- (2026-12-01, #66 T3b) **What the `Ready` hands out for a cut of its batch without a log
-check**: the batch's bounds (`DropBnds`) and, when the durable state `D` it is cut from holds the
-batch's first entry or snapshot (`DropHeld`), a drop witness at the batch's first position and the
-snapshot's commit certificate, of leaders up to the `Ready`'s term `T` (the `RawNode`'s `rawDrop`,
-`InvRawnode.lean`). -/
-def dropRdy (γ : RaftNames) (D : RaftState) (T : w64) (snap : Option SnapshotM) (es : List EntryM) :
-    IProp GF :=
-  iprop(⌜DropBnds D snap es⌝ ∗
-    □ (⌜DropHeld D snap es⌝ -∗ dropW γ D (firstPos snap es) T ∗ dropSnapCert γ snap T))
+/-- (2026-12-01, #66 T3, helper s) A batch's first term: its snapshot's, else its first entry's
+(the term at `firstPos`). -/
+def firstTerm (snap : Option SnapshotM) (es : List EntryM) : w64 :=
+  match snap with
+  | some sn => sn.Metadata'.Term'
+  | none => match es.head? with
+    | some e0 => e0.Term'
+    | none => W64 0
 
-instance dropRdy_persistent (γ : RaftNames) (D : RaftState) (T : w64) (snap : Option SnapshotM)
-    (es : List EntryM) : Persistent (dropRdy (GF := GF) γ D T snap es) := by
+/-- (2026-12-01, #66 T3, helper s) **The drop witness of a held batch**: a drop witness at the batch's
+first position against `D` and the snapshot's certificate, of leaders up to a bound `T'` at most the
+`Ready`'s term `T`, the bound itself held to the batch's first term by F3 (`dropTB`). At a cut, `D`
+holds that term, so `T'` is at most `D`'s term (`dropHeldW_resolve`, `EnterCutDrop.lean`): what the
+lag cut needs (helper c's `durPers_cutLagDrop`), and the term-keeping one. -/
+def dropHeldW (γ : RaftNames) (id : w64) (D : RaftState) (T : w64) (snap : Option SnapshotM)
+    (es : List EntryM) : IProp GF :=
+  iprop(∃ T', ⌜uint.Z T' ≤ uint.Z T⌝ ∗ dropW γ D (firstPos snap es) T' ∗ dropSnapCert γ snap T' ∗
+    dropTB γ id T' (firstTerm snap es))
+
+instance dropHeldW_persistent (γ : RaftNames) (id : w64) (D : RaftState) (T : w64)
+    (snap : Option SnapshotM) (es : List EntryM) :
+    Persistent (dropHeldW (GF := GF) γ id D T snap es) := by
+  unfold dropHeldW; infer_instance
+
+/-- (2026-12-01, #66 T3b; #66 T3, helper s: the drop witness's bound by F3, `dropHeldW`) **What the
+`Ready` hands out for a cut of its batch without a log check**: the batch's bounds (`DropBnds`) and,
+when the durable state `D` it is cut from holds the batch's first entry or snapshot (`DropHeld`), a
+drop witness at the batch's first position and the snapshot's commit certificate, of leaders up to a
+bound at most the `Ready`'s term `T` and held to the batch's first term (`dropHeldW`; the `RawNode`'s
+`rawDrop`, `InvRawnode.lean`). -/
+def dropRdy (γ : RaftNames) (id : w64) (D : RaftState) (T : w64) (snap : Option SnapshotM)
+    (es : List EntryM) : IProp GF :=
+  iprop(⌜DropBnds D snap es⌝ ∗ □ (⌜DropHeld D snap es⌝ -∗ dropHeldW γ id D T snap es))
+
+instance dropRdy_persistent (γ : RaftNames) (id : w64) (D : RaftState) (T : w64)
+    (snap : Option SnapshotM) (es : List EntryM) : Persistent (dropRdy (GF := GF) γ id D T snap es) := by
   unfold dropRdy; infer_instance
 
 /-- (2026-12-01, #66 T3b) **A `Ready`'s cut witnesses, as the `RawNode` hands them out**
@@ -239,7 +295,7 @@ durable state `D` the batch is cut from, at the `Ready`'s term `T`. Carried to t
 laws by `readyCut` and `readyEnterAt`. -/
 def lagWitD (γ : RaftNames) (id : w64) (D : RaftState) (T : w64) (snap : Option SnapshotM)
     (es : List EntryM) : IProp GF :=
-  iprop(lagWit γ id D snap es ∗ dropRdy γ D T snap es)
+  iprop(lagWit γ id D snap es ∗ dropRdy γ id D T snap es)
 
 instance lagWitD_persistent (γ : RaftNames) (id : w64) (D : RaftState) (T : w64)
     (snap : Option SnapshotM) (es : List EntryM) : Persistent (lagWitD (GF := GF) γ id D T snap es) := by
@@ -250,7 +306,7 @@ theorem lagWitD_lag (γ : RaftNames) (id : w64) (D : RaftState) (T : w64) (snap 
   unfold lagWitD; iintro ⟨H, -⟩; iexact H
 
 theorem lagWitD_drop (γ : RaftNames) (id : w64) (D : RaftState) (T : w64) (snap : Option SnapshotM)
-    (es : List EntryM) : ⊢ lagWitD (GF := GF) γ id D T snap es -∗ dropRdy γ D T snap es := by
+    (es : List EntryM) : ⊢ lagWitD (GF := GF) γ id D T snap es -∗ dropRdy γ id D T snap es := by
   unfold lagWitD; iintro ⟨-, H⟩; iexact H
 
 end dropRdy

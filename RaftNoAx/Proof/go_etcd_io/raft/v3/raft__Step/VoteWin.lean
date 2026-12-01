@@ -177,7 +177,9 @@ theorem finish_branch_mid (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id
     (Hfr : m.Type' ≠ MsgSnap → NetFrame s s') (Htm : m.Type' ≠ MsgSnap → TermStep m s s')
     (Hresp : RespStep m s s') (Hng1 : s'.gh = s1.gh ∧ s'.logst.storage = s1.logst.storage)
     (Hot1 : OutTrStep s1 s')
-    (Hmd : ∀ md', md.StepOut c id m s1 s' md' → md' = md) (Hout : md.StepOut c id m s s' md) :
+    (Hmd : ∀ md', md.StepOut c id m s1 s' md' → md' = md) (Hout : md.StepOut c id m s s' md)
+    -- (2026-12-01, #66 T3, helper s) the whole step's log
+    (Hlg : LogG s s') :
     ⊢ notCrashed -∗ ownRaftGhost γ id (toPState s1) md.isDyn -∗ ghostRest γ md c id s1 -∗
       ownRaftPhysCV c c.voters r id s' -∗
       (⌜err = interface.nil⌝ ∨
@@ -195,7 +197,7 @@ theorem finish_branch_mid (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id
   iapply HΦ $$ %err %s' %c %md'
   iframe Hphys Hghost Herr HG
   ipureintro
-  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp⟩
+  exact ⟨Hwf', Hout, fun _ => rfl, Hfr, Htm, Hresp, Hlg⟩
 
 end StepProof
 

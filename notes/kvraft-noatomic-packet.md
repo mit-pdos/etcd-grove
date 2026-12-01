@@ -1428,3 +1428,54 @@ its term), proved in each log-writing branch. Not attempted; the term-changing l
 the sequential driver, expected) and `SplitPlan`'s two `CutOkAt`/`CutOkLag` constructions (the new shapes: drop
 `CutOkLe.cutOk Hc …` for the range, add `wp.k ≤ len` and `.inr Hc`), for the kvraft redo. `etc/tcb-report.py --check`
 cannot run while KvRaft does not build (it requires every root module built); no axiom or `sorry` was added (diff).
+
+### T3, helper s (2026-12-01): F3 bounds the drop witness by `D.term`; `T3-TEMP` closed
+
+Branch `kvraft-noatomic-t3-s/2026-12-01` (off the lead's `5c6470ee9f`). No axiom, `sorry`, trusted code, `TopLevel*`,
+`StepC`/`PState`, kvraft-own or `Sim/` file changed; client-facing raft specs: `ReadyCrashPt` only (ledger). The lead's
+argument holds with no gap: every step that writes the in-progress region is a `MsgApp` (its F3) or a leader's own
+append (of the node's term), so no route R is needed.
+
+**The raft-internal post (`Spec/go_etcd_io/raft/v3/raft__Step.lean`).** *Today:* `"%Htrunc" ∷ ⌜m.Type' = MsgApp →
+AppTrunc m ents s s'⌝`, `AppTrunc` saying only where a truncation moves `offsetInProgress` back. *With:* `"%Htrunc" ∷
+⌜StepLog m ents s s'⌝`, `StepLog := (MsgApp → AppTrunc) ∧ (¬ MsgApp → ¬ MsgSnap → LogG s s')`, and `AppTrunc` gains a
+second conjunct: every entry `(j, t)` of the log at or above the new `offsetInProgress` (above the boundary) is the old
+log's, `offsetInProgress` not moved back, or one of the message's entries (`∃ e ∈ ents, e.Term' = t`), the message not
+older than the node (`s.term ≤ m.Term'`). `LogG s s'` (`StepGhostMode.lean`): every entry above the boundary afterwards
+is the old log's or of a term at least the node's before the step. *Why:* the `RawNode` must see, at every step, what
+was written at or above `offsetInProgress` (helper r's gap). *Risk:* internal (raft's `raft.Step`; `RawNode.Step`'s
+client spec unchanged); the post is proved once: `AppTrunc` in `trunc_handle_app` (`maybeAppend`, the new
+`plogMaybeAppend_above`), `LogG` in the generic finishers from the model step (`StepC.logG`: only `appAccept` writes
+entries not of the node's term; recv is the branch's own message, not an append request) and threaded through
+`stepPost`, `TickStep` (`raft__tickElection`), `AdvanceAbsStep`'s and `TracedRawNodeAdvance`'s pending-step posts and
+loop invariants.
+
+**`rawDrop` (`InvRawnode.lean`, internal).** Now of node `id` (`durTie γ id rs s`). Clause (3): under the tie's
+condition, if `offsetInProgress ≤ D.last`, `∃ T ≤ s.term, dropW D inprogress T ∗ ipTB γ id s T`, where `ipTB` holds
+every entry of the log at or above `offsetInProgress` to `T` by F3: `dropTB γ id T t := T ≤ t ∨ ∃ T'' ≥ T, ackFrag γ id
+T'' i` (`DropWit.lean`). Clause (1) (a pending snapshot) likewise with `dropTB T x.term'`. Maintenance: `durTie_congr`/
+`rawDrop_keep`/`durTie_ack` take `LogG` (the old witness kept: entries of a term at least the node's are `≥ T`);
+`durTie_app` takes the message's F3 (`appF3`, from `isRaftMsg`'s `msgF3` and `NetMsgOk.to_app_snap`): without a
+truncation the old witness, the message's entries bounded through F3 (`T ≤ s.term ≤ m.Term'`); with one, the new
+witness at `m.Term'`, every entry from there the message's; `durTie_snap` takes the snapshot's F3 (`snapF3`), the bound
+the message's term.
+
+**The hand-out and the cut.** `dropRdy γ id D T snap es := ⌜DropBnds⌝ ∗ □ (⌜DropHeld⌝ -∗ dropHeldW γ id D T snap es)`,
+`dropHeldW := ∃ T' ≤ T, dropW D (firstPos) T' ∗ dropSnapCert snap T' ∗ dropTB γ id T' (firstTerm snap es)`
+(`rawDrop_rdy`: the batch's first entry is the log's at `offsetInProgress`, `nextUnstable_head_log`). At the cut
+(`EnterCutDrop.lean`): `dropTB_le` (`T ≤ t ≤ S0.term`, `durPers_termAt_le`; or an ack minted, so entered,
+`durShares_ackFrag`, so `≤ S0.term`, `durPers`), `dropHeldW_resolve` (the witness and certificate at `S0.term`),
+`durPers_cutDropH_step`, `durPers_cutLagDropH_step`; `raft_cutQB`/`raft_crash_cutQB` take the `dropHeldW` form,
+`raft_cutQLagB`/`raft_crash_cutQLagB` lose their `T1 = S0.term ∨ CutOkLe` premise. `InvApi.lean`'s `cutOkLag_states`
+has no `sorry` (`T3-TEMP` gone) and states the range only.
+
+**`ReadyCrashPt` (`ApiVocab.lean`).** *Today:* its term-keeping disjunct takes `CutOk`. *With:* `(k = 0 ∨ k < es.length)`;
+`rawReady_crash` takes the hand-out's `dropRdy` (captured in `RawNode.Ready`'s proofs, `RawNode__ReadyAbs`,
+`TracedRawNodeReady`) and cuts through `raft_crash_cutQB`. *Why:* the crash law of a G3 batch. *Risk:* weaker premise,
+names kept. **Not done:** the term-first disjunct (`cutAtTV`) and `CrashOkTV` keep `CutOk`: the cut at the `Ready`'s
+new term needs a drop-witness form of `durPers_cutTV` (the bound would be the new term, which F3 does not give by
+itself), not written.
+
+**Builds (VM):** `Proof.go_etcd_io.raft.v3.Link`, `RaftTla.Proof.go_etcd_io.raft.v3.Link`, `RaftNoAx.…Link`,
+`Proof.go_etcd_io.etcd.server.v3.etcdserver.Link`, `…examples.raft.antithesis.Results`; copies by `etc/gen-raft-tla.py`
+and `etc/copy-part.py` (KvRaft's copies regenerated; KvRaft itself not built on this branch).

@@ -323,7 +323,7 @@ theorem RawNode.ReadIndex.wp_absProof
     · ipureintro; exact Hp0
     · ipureintro; exact Hnsq
   simp only [hP]
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, -,
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, -,
     %Hend, -, %Hns', -⟩
   -- the end state: `ReadIdxEnd`, and `s` but for the outbox, the read state, the `Progress` values
   obtain ⟨Hri, o, rd, pvs, rfl, Hpm, Hout⟩ := readIdxEnd_of_stepEnd (s := s) rfl rfl Htd.2 Hend
@@ -391,7 +391,7 @@ theorem RawNode.ReadIndex.wp_absProof
       (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
       $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
     · -- (durability stage II (i)) the step keeps `durTie`'s fields
-      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) $$ Hdur
+      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) (Hslg.2 (by msg_ne) (by msg_ne)) $$ Hdur
 
 end proof
 
