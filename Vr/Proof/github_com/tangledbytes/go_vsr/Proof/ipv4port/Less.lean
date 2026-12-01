@@ -79,8 +79,18 @@ private theorem ip_sub (s : GoSlice) (o : List w8) (ho : o.length = 4) :
 /-- `uint16(x0)<<8 | uint16(x1)`: the big-endian value of the two bytes. -/
 private theorem u16comb (x0 x1 : w8) :
     uint.Z (W16 (uint.Z x0) <<< W64 8 ||| W16 (uint.Z x1)) = uint.Z x0 * 256 + uint.Z x1 := by
+  have h0 := x0.isLt
+  have h1 := x1.isLt
   simp only [W16, W64, uint.Z]
-  bv_omega
+  rw [BitVec.shiftLeft_eq', BitVec.toNat_or, BitVec.toNat_shiftLeft, BitVec.toNat_ofInt,
+    BitVec.toNat_ofInt, BitVec.toNat_ofInt]
+  have e0 : ((x0.toNat : Int) % ((2 ^ 16 : Nat) : Int)).toNat = x0.toNat := by omega
+  have e1 : ((x1.toNat : Int) % ((2 ^ 16 : Nat) : Int)).toNat = x1.toNat := by omega
+  have e8 : ((8 : Int) % ((2 ^ 64 : Nat) : Int)).toNat = 8 := by omega
+  rw [e0, e1, e8, Nat.shiftLeft_eq]
+  have hm : x0.toNat * 2 ^ 8 % 2 ^ 16 = x0.toNat <<< 8 := by rw [Nat.shiftLeft_eq]; omega
+  rw [hm, ← Nat.shiftLeft_add_eq_or_of_lt (by omega : x1.toNat < 2 ^ 8), Nat.shiftLeft_eq]
+  omega
 
 private theorem less_close (Φ : val → IProp GF) (b1 b2 : Bool) (h : b1 = b2) :
     (True -∗ Φ #b1) ⊢ Φ #b2 := by
