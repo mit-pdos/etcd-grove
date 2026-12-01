@@ -38,7 +38,7 @@ variable [package_sem' : github_com.hashicorp.raft.examples.antithesis.Assumptio
 noncomputable instance Deployment_typed_pointsto :
     TypedPointsto (GF := GF) github_com.hashicorp.raft.examples.antithesis.Deployment where
   typedPointstoDef l v dq := iprop(
-    "Kit" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Kit" l) v.Kit' dq ∗
+    "Cluster" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Cluster" l) v.Cluster' dq ∗
     "Collector" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Collector" l) v.Collector' dq ∗
     "PreVote" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"PreVote" l) v.PreVote' dq ∗
     "_" ∷ True)
@@ -50,19 +50,19 @@ noncomputable instance Deployment_into_val_typed :
     IntoValTypedUnderlying (GF := GF) github_com.hashicorp.raft.examples.antithesis.Deployment github_com.hashicorp.raft.examples.antithesis.Deployment.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance Deployment_access_load_Kit (l : Loc) (v : github_com.hashicorp.raft.examples.antithesis.Deployment) (dq : DFrac) :
+noncomputable instance Deployment_access_load_Cluster (l : Loc) (v : github_com.hashicorp.raft.examples.antithesis.Deployment) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Kit" l) v.Kit' dq)
-      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Kit" l) v.Kit' dq)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Cluster" l) v.Cluster' dq)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Cluster" l) v.Cluster' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Deployment_access_store_Kit (l : Loc) (v : github_com.hashicorp.raft.examples.antithesis.Deployment) (Kit' : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment) :
+noncomputable instance Deployment_access_store_Cluster (l : Loc) (v : github_com.hashicorp.raft.examples.antithesis.Deployment) (Cluster' : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Kit" l) v.Kit' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Kit" l) Kit' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Kit' := Kit' } : github_com.hashicorp.raft.examples.antithesis.Deployment) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Cluster" l) v.Cluster' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.antithesis.Deployment go!"Cluster" l) Cluster' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Cluster' := Cluster' } : github_com.hashicorp.raft.examples.antithesis.Deployment) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

@@ -22,7 +22,7 @@ and the deployment's addresses unset, the kit's ghost state and every machine's 
 module
 
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.OrchDefs
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelDefs
+public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Machines
 
 @[expose] public section
 

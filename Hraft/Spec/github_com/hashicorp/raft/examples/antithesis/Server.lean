@@ -37,7 +37,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.Server.spec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
         hraft_ant.deployRepr dv D ∗ srvBoot ∗
         ⌜receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31⌝ ∗ threadTok ∗
-        (⌜hraft_ant.wellFormed D ∧ uint.nat i < D.kit.ns⌝ -∗ ∃ T : SrvT GF, antSrvShare T D (uint.nat i + 1)) }}
+        (⌜hraft_ant.wellFormed D ∧ uint.nat i < D.cluster.ns⌝ -∗ ∃ T : SrvT GF, antSrvShare T D (uint.nat i + 1)) }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.Server)) (Val #dv)) (Val #i))
     {{ RET #(); True }}
 

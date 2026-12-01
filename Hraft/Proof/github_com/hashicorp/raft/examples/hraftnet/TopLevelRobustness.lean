@@ -1,5 +1,5 @@
 /-
-The hraft kit's top-level results (`Spec/github_com/hashicorp/raft/examples/hraftnet/TopLevelRobustness.lean`),
+hraft's top-level results (`Spec/github_com/hashicorp/raft/examples/hraftnet/TopLevelRobustness.lean`),
 proved over every deployment `d` (notes/dsv-hraft.md, "The deployment"), as craq's and vr's but with the
 deployment a Go value: a well-formed `d` (`d.WF`) by the bridge from the deployment's start (the registry,
 `d`'s addresses unset: dsv-epaxos's `robust_of_distProtoLisRBTT`, no wildcard listener; runs of fewer than
@@ -76,7 +76,7 @@ theorem kitPs_split [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (d : hraft_dis
       [∗list] i ↦ _m ∈ hraft_dist.machines d σ, kitPs K γp d.clients.length i := by
   iintro ⟨Ho, Hcs, Hss⟩
   ihave Hss := range'_one_bigSepL d.servers.length (fun j => srvShare K j) $$ Hss
-  unfold hraft_dist.machines
+  rw [hraft_dist.machines_eq]
   iapply BigSepL.bigSepL_cons.2
   isplitl [Ho]
   · simp only [kitPs, ↓reduceIte]; iexact Ho
@@ -101,9 +101,9 @@ section nocrash
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
-/-- **The hraft kit, closed, over every deployment** (see the statement's file). -/
+/-- **hashicorp raft over Go's net, closed, over every deployment** (see the statement's file). -/
 theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
-  intro gctx lctx sem hs bvi d σ g hfresh hg hl
+  intro gctx lctx sem hs d σ g hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ hraft_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
@@ -179,11 +179,6 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
 
 #print axioms hraft_nocrash_robust
 
-/-- **`hraft_nocrash_robust` at the kit's old deployment** (the statement's file). -/
-theorem hraft_nocrash_robust_kit : hraft_nocrash_robust_kit.spec := by
-  intro _ _ _ _ _ σ g
-  exact hraft_nocrash_robust hraft_dist.kitDeployment σ g
-
 end nocrash
 
 /-! ## `hraft_robust`: servers that crash and restart
@@ -205,7 +200,7 @@ attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraf
 /-- **hraft with servers that crash and restart, over every deployment** (the statement's file,
 `hraft_robust`). -/
 theorem hraft_robust : hraft_robust.spec := by
-  intro gctx lctx sem hs rs bvi d σ g hdir
+  intro gctx lctx sem hs rs d σ g hdir
   by_cases hD : d.WF
   · refine robust_of_netFsBootT (GF := kvraftGF) d.addrs (hraft_dist.crashServers d σ)
       (hraft_dist.stableMachines d σ) g hraftThreadBound hraftStepBound hD.nodup hD.ok ?_
@@ -249,7 +244,7 @@ theorem hraft_robust : hraft_robust.spec := by
     isplitl [Hss]
     · -- every server's first generation
       ihave Hss := range'_one_bigSepL d.servers.length (fun j => srvShare (hG := atStartFs lctx G) K j) $$ Hss
-      unfold hraft_dist.crashServers
+      rw [hraft_dist.crashServers_eq]
       iapply (bigSepL_range_map d.servers.length _ _ _ (fun k hk => ?_)) $$ Hss
       have hk' : 1 + k ≤ K.D.ns := by rw [hKD]; show 1 + k ≤ d.servers.length; omega
       iintro Hsh %hfs
@@ -257,7 +252,7 @@ theorem hraft_robust : hraft_robust.spec := by
       rw [show 1 + k = k + 1 by omega]
       iexact H
     · -- the stable machines' shares
-      unfold hraft_dist.stableMachines
+      rw [hraft_dist.stableMachines_eq]
       iapply BigSepL.bigSepL_cons.2
       isplitl [Ho]
       · simp only [↓reduceIte]; iexact Ho
@@ -298,13 +293,6 @@ theorem hraft_robust : hraft_robust.spec := by
       iempintro
 
 #print axioms hraft_robust
-
-/-- **`hraft_robust` at the kit's old deployment** (the statement's file). -/
-theorem hraft_robust_kit : hraft_robust_kit.spec := by
-  intro _ _ _ _ _ _ σ g hdir
-  refine hraft_robust hraft_dist.kitDeployment σ g ?_
-  intro i hi
-  exact hdir (1 + 5 + i) (by omega) (by simp [hraft_dist.kitDeployment] at hi; omega)
 
 end crash
 

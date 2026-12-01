@@ -5,14 +5,16 @@ Lean-first (no Rocq counterpart).
 
 The vocabulary of the specs of `examples/antithesis`'s leaf functions (`deployment.go`, `collect.go`,
 `server.go`): which deployments the programs run (`hraft_ant.wellFormed`, Go's `WellFormed`, stated in
-the kit's vocabulary `hraft_dist.Deployment.WF`), the Go value of a deployment (`hraft_ant.deployRepr`),
+hraftnet's vocabulary `hraft_dist.Deployment.WF`), the Go value of a deployment (`hraft_ant.deployRepr`),
 the checker's server names and configuration (`serverNames`, `checkCfg`), the timers
-(`defaultTiming`, `timingOk`) and what a server's raft configuration is (`raftCfgOk`: the kit's `cfgOk`,
+(`defaultTiming`, `timingOk`), the machines' programs, named (`orchProg`, `clientProg`, `serverProg`,
+`collectorProg`: the statement file writes them inline in `machines`; `machines_eq`, by `rfl`) and what a
+server's raft configuration is (`raftCfgOk`: the kit's `cfgOk`,
 which allows either pre-vote setting (R7), with `PreVoteDisabled = !preVote`).
 -/
 module
 
-public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TopLevelDefs
+public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.TopLevelRobustness
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.Base
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Defs
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.DeployDefs
@@ -33,18 +35,18 @@ namespace hraft_ant
 section pure
 variable [GooseExts]
 
-/-- **A deployment the programs run** (Go's `antithesis.WellFormed`): the kit's (`hraft_dist.Deployment.WF`:
-1 to 255 servers, 1 to 8 clients, every address valid and distinct), at least three servers
-(`MinServers`), and the collector's address valid and none of the kit's. -/
+/-- **A deployment the programs run** (Go's `antithesis.WellFormed`): the cluster's (`hraft_dist.Deployment.WF`:
+1 to 255 servers, 1 to 256 clients, every address valid and distinct), at least three servers
+(`MinServers`), and the collector's address valid and none of the cluster's. -/
 def wellFormed (d : Deployment) : Prop :=
-  d.kit.WF ∧ 3 ≤ d.kit.ns ∧ Net.addrOk d.collector = true ∧ d.collector ∉ d.kit.addrs
+  d.cluster.WF ∧ 3 ≤ d.cluster.ns ∧ Net.addrOk d.collector = true ∧ d.collector ∉ d.cluster.addrs
 
 instance wellFormed_decidable (d : Deployment) : Decidable (wellFormed d) := by
   unfold wellFormed; infer_instance
 
 /-- The checker's names of the servers (`ServerNames`): `tracer.Name` of server `k`'s ID, `k = 1..n`. -/
 def serverNames (d : Deployment) : List GoString :=
-  (List.range d.kit.ns).map fun (k : Nat) =>
+  (List.range d.cluster.ns).map fun (k : Nat) =>
     EtcdGrove.HraftTrace.nameV (github_com.hashicorp.raft.examples.hraftnet.sidOf (W64 ((k + 1 : Nat) : Int)))
 
 /-- The checker's configuration of the deployment (`CheckConfig`): the servers' names, `Nil` `""`, the
@@ -79,7 +81,7 @@ theorem setOf_length_le (xs : List EtcdGrove.HraftCheck.Str) :
 theorem checkCfg_bounded (d : Deployment) (h : wellFormed d) :
     EtcdGrove.HraftCheck.Config.Bounded (checkCfg d) := by
   have h1 := setOf_length_le (serverNames d)
-  have h2 : (serverNames d).length = d.kit.ns := by simp [serverNames]
+  have h2 : (serverNames d).length = d.cluster.ns := by simp [serverNames]
   have h3 := h.1.ns_le
   have h4 : hraft_dist.maxServers = 255 := rfl
   unfold EtcdGrove.HraftCheck.Config.Bounded checkCfg EtcdGrove.HraftCheck.newConfig
@@ -121,13 +123,54 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumption
 /-- **The Go value `v` holds the deployment `D`** (persistent): its kit (`hraft_dist.deployRepr`), its
 collector's address and its pre-vote setting. -/
 def deployRepr (v : github_com.hashicorp.raft.examples.antithesis.Deployment) (D : Deployment) : IProp GF :=
-  iprop(hraft_dist.deployRepr v.Kit' D.kit ∗ ⌜v.Collector' = D.collector ∧ v.PreVote' = D.preVote⌝)
+  iprop(hraft_dist.deployRepr v.Cluster' D.cluster ∗ ⌜v.Collector' = D.collector ∧ v.PreVote' = D.preVote⌝)
 
 instance deployRepr_persistent (v : github_com.hashicorp.raft.examples.antithesis.Deployment)
     (D : Deployment) : Persistent (deployRepr (GF := GF) v D) := by
   unfold deployRepr; infer_instance
 
 end repr
+
+section programs
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+open github_com.hashicorp.raft.examples in
+/-- **The orchestrator's machine's program** (`machines`' first): `antithesis`'s initialization, then
+`antithesis.Orch(d)`. -/
+abbrev orchProg (d : Deployment) : Expr :=
+  antithesis.initialize' #() ;;
+  App (Val (@! antithesis.Orch)) (deploymentLit d)
+
+open github_com.hashicorp.raft.examples in
+/-- **Client `c`'s machine's program**: `antithesis`'s initialization, then `antithesis.Client(d, c)`. -/
+abbrev clientProg (d : Deployment) (c : Nat) : Expr :=
+  antithesis.initialize' #() ;;
+  App (App (Val (@! antithesis.Client)) (deploymentLit d)) (Val #(W64 c))
+
+open github_com.hashicorp.raft.examples in
+/-- **Server `i`'s machine's program** (raft server `i + 1`): `antithesis`'s initialization, then
+`antithesis.Server(d, i)`. -/
+abbrev serverProg (d : Deployment) (i : Nat) : Expr :=
+  antithesis.initialize' #() ;;
+  App (App (Val (@! antithesis.Server)) (deploymentLit d)) (Val #(W64 i))
+
+open github_com.hashicorp.raft.examples in
+/-- **The collector's machine's program**: `antithesis`'s initialization, then
+`antithesis.Collector(d)`. -/
+abbrev collectorProg (d : Deployment) : Expr :=
+  antithesis.initialize' #() ;;
+  App (Val (@! antithesis.Collector)) (deploymentLit d)
+
+/-- `machines` in terms of the four programs (the definitions agree by `rfl`). -/
+theorem machines_eq (d : Deployment) (σ : Nat → state) :
+    machines d σ = (orchProg d, σ 0) ::
+      ((List.range d.cluster.clients.length).map (fun c => (clientProg d c, σ (1 + c))) ++
+       (List.range d.cluster.servers.length).map
+         (fun i => (serverProg d i, σ (1 + d.cluster.clients.length + i))) ++
+       [(collectorProg d, σ (1 + d.cluster.clients.length + d.cluster.servers.length))]) :=
+  rfl
+
+end programs
 
 end hraft_ant
 

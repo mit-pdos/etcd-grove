@@ -259,9 +259,9 @@ theorem server.wp_proof
   iunfold hraft_ant.deployRepr at Hk
   icases Hk with ⟨#Hkit, %Hcol⟩
   obtain ⟨hcol, hpv⟩ := Hcol
-  ihave #Hkit2 : hraft_dist.deployRepr dv.Kit' T.K.D $$ []
+  ihave #Hkit2 : hraft_dist.deployRepr dv.Cluster' T.K.D $$ []
   · rw [← hkit]; iexact Hkit
-  ihave #Hsv : (dv.Kit'.Servers' ↦*□ T.K.D.servers.map hraft_dist.Member.val) $$ []
+  ihave #Hsv : (dv.Cluster'.Servers' ↦*□ T.K.D.servers.map hraft_dist.Member.val) $$ []
   · ihave #Hk2 := Hkit2
     iunfold hraft_dist.deployRepr at Hk2
     icases Hk2 with ⟨#H, -⟩
@@ -269,8 +269,8 @@ theorem server.wp_proof
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsv
   simp only [List.length_map] at Hlen
   have hns : T.K.D.ns ≤ 255 := T.K.hD.ns_le
-  have hlenw : dv.Kit'.Servers'.len = W64 (T.K.D.ns : Int) := by
-    have h1 : (T.K.D.ns : Int) = sint.Z dv.Kit'.Servers'.len := by
+  have hlenw : dv.Cluster'.Servers'.len = W64 (T.K.D.ns : Int) := by
+    have h1 : (T.K.D.ns : Int) = sint.Z dv.Cluster'.Servers'.len := by
       rw [show T.K.D.ns = T.K.D.servers.length from rfl, Hlen.1]; exact Int.toNat_of_nonneg Hlen.2
     word
   ihave #Hrinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
@@ -334,10 +334,10 @@ theorem server.wp_proof
     simp [hraft_dist.Deployment.srvA, List.getD_eq_getElem?_getD, hmm]
   have hsrm : T.K.D.srvA.getD (j - 1) go!"" ∈ T.K.D.srvA := by
     rw [hsra]; simp only [hraft_dist.Deployment.srvA, List.mem_map]; exact ⟨mm, List.mem_of_getElem? hmm, rfl⟩
-  have hcb : 0 ≤ sint.Z (W64 (j : Int) - W64 1) ∧ sint.Z (W64 (j : Int) - W64 1) < sint.Z dv.Kit'.Servers'.len := by
+  have hcb : 0 ≤ sint.Z (W64 (j : Int) - W64 1) ∧ sint.Z (W64 (j : Int) - W64 1) < sint.Z dv.Cluster'.Servers'.len := by
     rw [hlenw]; constructor <;> word
   try (rw [ite_eq_left hcb])
-  wp_apply (wp_load_slice_index dv.Kit'.Servers' _ (T.K.D.servers.map hraft_dist.Member.val) DFrac.discard
+  wp_apply (wp_load_slice_index dv.Cluster'.Servers' _ (T.K.D.servers.map hraft_dist.Member.val) DFrac.discard
       (hraft_dist.Member.val mm) hcb.1) $$ [] as -
   · iframe #; ipureintro
     rw [show (sint.Z (W64 (j : Int) - W64 1)).toNat = j - 1 by word]; simp [hmm]
@@ -361,7 +361,7 @@ theorem server.wp_proof
   wp_apply wp_NoSnapshots as %snp -
   -- the transport, over the traced world
   wp_apply wp_ServerAddr
-  wp_apply (wp_Peers dv.Kit' T.K.D) as %pm Hpm
+  wp_apply (wp_Peers dv.Cluster' T.K.D) as %pm Hpm
   · iframe #
   ihave #Hpeers := antPeers_ok T hss $$ []
   · iframe #

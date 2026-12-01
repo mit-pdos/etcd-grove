@@ -80,9 +80,9 @@ theorem Sys.op.wp_proof
   ipersist Hcs
   have hm : uint.nat (sv.seq' + W64 1) = uint.nat sv.seq' + 1 := by word
   have hid : idOf (cmdB sv.c' (sv.seq' + W64 1) put v) = (uint.nat sv.c', uint.nat sv.seq' + 1) := by
-    rw [idOf_cmdB _ _ _ _ hc, hm, Nat.mod_eq_of_lt hseq]
+    rw [idOf_cmdB _ _ _ _ hc, hm, Nat.mod_eq_of_lt (by omega)]
   iapply fupd_wp
-  imod id_reserve K.g (uint.nat sv.c') (uint.nat sv.seq' + 1) $$ [$Hid $Hseq] with ⟨Hseq, Htok⟩
+  imod id_reserve K.g (uint.nat sv.c') (uint.nat sv.seq' + 1) hseq $$ [$Hid $Hseq] with ⟨Hseq, Htok⟩
   imodintro
   ihave ⟨#Hru, Hupd⟩ := slotUpd_readUpd K _ Ψ $$ Hupd
   ihave Hst : opSt K (cmdB sv.c' (sv.seq' + W64 1) put v) ⟨(put, way, v), hok⟩ Ψ $$ [Htok Hupd]

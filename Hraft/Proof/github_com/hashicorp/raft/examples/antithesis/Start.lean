@@ -605,12 +605,12 @@ open github_com.hashicorp.raft.examples.hraftnet (sidsUpTo bootSrvs sidsUpTo_nod
 /-- The run's raft protocol parameters at a well-formed deployment of `n` servers: the servers
 `sidsUpTo n`, every one a bootstrap voter (`genesisOf (bootSrvs n)`), the configuration fixed. -/
 def RunNames (D : hraft_ant.Deployment) (γg : GNames) : Prop :=
-  γg.srvs = sidsUpTo D.kit.ns ∧ γg.g = genesisOf (bootSrvs D.kit.ns) ∧ γg.cv = cfgDec (sidsUpTo D.kit.ns) ∧
+  γg.srvs = sidsUpTo D.cluster.ns ∧ γg.g = genesisOf (bootSrvs D.cluster.ns) ∧ γg.cv = cfgDec (sidsUpTo D.cluster.ns) ∧
     γg.cfgFixed = true
 
 /-- The checker's servers are raft's, by name. -/
 theorem checkCfg_server (D : hraft_ant.Deployment) :
-    (hraft_ant.checkCfg D).server = setOf ((sidsUpTo D.kit.ns).map nameOf) := by
+    (hraft_ant.checkCfg D).server = setOf ((sidsUpTo D.cluster.ns).map nameOf) := by
   show setOf (hraft_ant.serverNames D) = _
   unfold hraft_ant.serverNames sidsUpTo
   rw [List.map_map]
@@ -623,14 +623,14 @@ operations' authority, and the report protocol's names at their start. -/
 theorem antPre_start (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) :
     ⊢ |={⊤}=> ∃ (γg : GNames) (γ : AntNames) (γa : SID → GName), ⌜RunNames D γg⌝ ∗ ⌜γg.cp = antCp⌝ ∗
       opsAuth (GF := GF) γg ∅ ∗ allocPre γg ∗
-      antPre γ γa γg.srvs (List.replicate D.kit.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
+      antPre γ γa γg.srvs (List.replicate D.cluster.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
         (bootV γg.g) := by
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
-  have hnd : (sidsUpTo D.kit.ns).Nodup := sidsUpTo_nodup _ (by omega)
-  imod alloc_names (GF := GF) ⊤ (sidsUpTo D.kit.ns) (genesisOf (bootSrvs D.kit.ns))
-    (cfgDec (sidsUpTo D.kit.ns)) hnd rfl true antCp with ⟨%γg, %h, Hops, Hpre⟩
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
+  have hnd : (sidsUpTo D.cluster.ns).Nodup := sidsUpTo_nodup _ (by omega)
+  imod alloc_names (GF := GF) ⊤ (sidsUpTo D.cluster.ns) (genesisOf (bootSrvs D.cluster.ns))
+    (cfgDec (sidsUpTo D.cluster.ns)) hnd rfl true antCp with ⟨%γg, %h, Hops, Hpre⟩
   obtain ⟨hs, hg, hcv, hfx, hcp⟩ := h
-  imod antPre_alloc (GF := GF) γg.srvs (by rw [hs]; exact hnd) (List.replicate D.kit.ns (W64 0, W64 0))
+  imod antPre_alloc (GF := GF) γg.srvs (by rw [hs]; exact hnd) (List.replicate D.cluster.ns (W64 0, W64 0))
     (init0 (hraft_ant.checkCfg D)) (bootV γg.g) with ⟨%γ, %γa, Hant⟩
   imodintro
   iexists γg, γ, γa
@@ -644,21 +644,21 @@ theorem ant_draw_deploy (E : CoPset) (D : hraft_ant.Deployment) (hD : hraft_ant.
     (γ : AntNames) (γa : SID → GName) (fired : SID → Write → IProp GF) (linkMask : CoPset)
     (hγ : RunNames D γg) :
     allocPre (GF := GF) γg ∗ receipt 2 ∗
-      antPre γ γa γg.srvs (List.replicate D.kit.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
+      antPre γ γa γg.srvs (List.replicate D.cluster.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
         (bootV γg.g) ⊢
     |={E}=> Inv γg ∗ antInv (antCtxOf γ (hraft_ant.checkCfg D) γg γa fired linkMask hγ.2.2.2) ∗
       (antProto (antCtxOf γ (hraft_ant.checkCfg D) γg γa fired linkMask hγ.2.2.2)).G
-        (List.replicate D.kit.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) } ∗
+        (List.replicate D.cluster.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) } ∗
       [∗list] i ∈ γg.srvs, antSrvPkg (antCtxOf γ (hraft_ant.checkCfg D) γg γa fired linkMask hγ.2.2.2) γa i := by
   obtain ⟨hs, hg, hcv, hfx⟩ := hγ
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
-  have hlen : γg.srvs.length = D.kit.ns := by rw [hs, sidsUpTo_length]
-  have hsv : srvVoters (bootSrvs D.kit.ns) = sidsUpTo D.kit.ns := srvVoters_bootSrvs _
-  have hn0 : 1 ≤ D.kit.ns ∧ D.kit.ns ≤ D.kit.ns := ⟨hD.1.ns_pos, Nat.le_refl _⟩
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
+  have hlen : γg.srvs.length = D.cluster.ns := by rw [hs, sidsUpTo_length]
+  have hsv : srvVoters (bootSrvs D.cluster.ns) = sidsUpTo D.cluster.ns := srvVoters_bootSrvs _
+  have hn0 : 1 ≤ D.cluster.ns ∧ D.cluster.ns ≤ D.cluster.ns := ⟨hD.1.ns_pos, Nat.le_refl _⟩
   have hdec : γg.cv γg.g.data = γg.srvs := by
     rw [hcv, hg, hs]
-    show cfgDec (sidsUpTo D.kit.ns) (encodeServers (bootSrvs D.kit.ns)) = sidsUpTo D.kit.ns
-    rw [cfgDec_encode _ _ (srvsOkIn_bootSrvs D.kit.ns D.kit.ns hn0 (by omega)), hsv]
+    show cfgDec (sidsUpTo D.cluster.ns) (encodeServers (bootSrvs D.cluster.ns)) = sidsUpTo D.cluster.ns
+    rw [cfgDec_encode _ _ (srvsOkIn_bootSrvs D.cluster.ns D.cluster.ns hn0 (by omega)), hsv]
   have hnd : γg.srvs.Nodup := by rw [hs]; exact sidsUpTo_nodup _ (by omega)
   have hall : ∀ j ∈ γg.srvs, j ∈ γg.cv γg.g.data := by
     intro j hj; rw [hdec]; exact hj

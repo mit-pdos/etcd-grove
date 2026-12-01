@@ -1,21 +1,21 @@
 /- Lean-first (no Rocq counterpart).
 
-# The hraft kit's deployment, as the proofs see it
+# hraft's deployment, as the proofs see it
 
-The statements' deployment `hraft_dist.Deployment` (`TopLevelDefs.lean`) and what the proofs say of
+The statements' deployment `hraft_dist.Deployment` (the statement file) and what the proofs say of
 it (notes/dsv-hraft.md, "The deployment"):
 
 * its derived lists: the servers' net/rpc addresses `srvA` (server `j`'s at `j - 1`), their
   configuration addresses `cfgA`, every address `addrs` (Go's `Deployment.Addrs()`: `srvA`, then
   `cfgA`, then the clients'), its sizes `ns` and `nc`;
-* **`WF`**, the deployment Go's `hraftnet.WellFormed` accepts (1 to 255 servers, 1 to 8 clients, every
+* **`WF`**, the deployment Go's `hraftnet.WellFormed` accepts (1 to 255 servers, 1 to 256 clients, every
   address valid and distinct);
 * **`deployRepr v D`**: the Go value `v` (`hraftnet.Deployment`) holds `D` (its slices point read-only
   to `D`'s members and client addresses; persistent).
 -/
 module
 
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelDefs
+public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.TopLevelRobustness
 public import GooseLang.Ext.Net.Impl
 
 @[expose] public section
@@ -53,9 +53,9 @@ abbrev Deployment.nc (d : Deployment) : Nat := d.clients.length
 abbrev maxServers : Nat := 255
 
 /-- The most clients (Go's `MaxClients`). -/
-abbrev maxClients : Nat := 8
+abbrev maxClients : Nat := 256
 
-/-- **A well-formed deployment** (Go's `hraftnet.WellFormed`): 1 to 255 servers, 1 to 8 clients, every
+/-- **A well-formed deployment** (Go's `hraftnet.WellFormed`): 1 to 255 servers, 1 to 256 clients, every
 address valid (`Net.addrOk`) and distinct from the others. -/
 structure Deployment.WF (d : Deployment) : Prop where
   ns_pos : 1 ≤ d.ns
@@ -90,12 +90,6 @@ theorem Deployment.WF.cfgA_ok {d : Deployment} (h : d.WF) : ∀ a ∈ d.cfgA, Ne
 
 theorem Deployment.WF.clients_ok {d : Deployment} (h : d.WF) : ∀ a ∈ d.clients, Net.addrOk a = true :=
   fun a ha => h.ok a (by simp [addrs, ha])
-
-/-- The kit's old deployment is well formed (by evaluation in the kernel). -/
-theorem kitDeployment_wf : kitDeployment.WF := by
-  refine ⟨by decide, by decide, by decide, by decide, ?_, ?_⟩
-  · unfold Deployment.addrs Deployment.srvA Deployment.cfgA kitDeployment; decide +kernel
-  · unfold Deployment.addrs Deployment.srvA Deployment.cfgA kitDeployment; decide +kernel
 
 end pure
 

@@ -48,12 +48,12 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 theorem machines_getElem? (d : Deployment) (σ : Nat → state) (i : Nat) (m : Expr × state)
     (h : (machines d σ)[i]? = some m) :
     (i = 0 ∧ m = (orchProg d, σ 0)) ∨
-    (∃ c, c < d.kit.clients.length ∧ i = 1 + c ∧ m = (clientProg d c, σ (1 + c))) ∨
-    (∃ k, k < d.kit.servers.length ∧ i = 1 + d.kit.clients.length + k ∧
-      m = (serverProg d k, σ (1 + d.kit.clients.length + k))) ∨
-    (i = 1 + d.kit.clients.length + d.kit.servers.length ∧
-      m = (collectorProg d, σ (1 + d.kit.clients.length + d.kit.servers.length))) := by
-  unfold machines at h
+    (∃ c, c < d.cluster.clients.length ∧ i = 1 + c ∧ m = (clientProg d c, σ (1 + c))) ∨
+    (∃ k, k < d.cluster.servers.length ∧ i = 1 + d.cluster.clients.length + k ∧
+      m = (serverProg d k, σ (1 + d.cluster.clients.length + k))) ∨
+    (i = 1 + d.cluster.clients.length + d.cluster.servers.length ∧
+      m = (collectorProg d, σ (1 + d.cluster.clients.length + d.cluster.servers.length))) := by
+  rw [machines_eq] at h
   rcases i with _ | i
   · left
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
@@ -71,13 +71,13 @@ theorem machines_getElem? (d : Deployment) (σ : Nat → state) (i : Nat) (m : E
       · rename_i hi2
         simp only [List.length_map, List.length_range] at hi2 h
         obtain ⟨hk, rfl⟩ := hraft_dist.getElem?_map_range _ _ _ _ h
-        refine .inr (.inl ⟨i - d.kit.clients.length, hk, by omega, ?_⟩)
+        refine .inr (.inl ⟨i - d.cluster.clients.length, hk, by omega, ?_⟩)
         congr 2 <;> omega
     · rename_i hi
       simp only [List.length_append, List.length_map, List.length_range] at hi h
       right; right
-      have h0 : i - (d.kit.clients.length + d.kit.servers.length) = 0 := by
-        rcases Nat.lt_or_ge (i - (d.kit.clients.length + d.kit.servers.length)) 1 with h1 | h1
+      have h0 : i - (d.cluster.clients.length + d.cluster.servers.length) = 0 := by
+        rcases Nat.lt_or_ge (i - (d.cluster.clients.length + d.cluster.servers.length)) 1 with h1 | h1
         · omega
         · rw [List.getElem?_eq_none (by simp; omega)] at h; cases h
       rw [h0] at h
@@ -108,8 +108,8 @@ variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashic
 def antPs [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (T : SrvT GF) (D : hraft_ant.Deployment) :
     Nat → IProp GF := fun i =>
   if i = 0 then orchShare K γp
-  else if i ≤ D.kit.nc then antCliShare K (i - 1)
-  else if i ≤ D.kit.nc + D.kit.ns then antSrvShare T D (i - D.kit.nc)
+  else if i ≤ D.cluster.nc then antCliShare K (i - 1)
+  else if i ≤ D.cluster.nc + D.cluster.ns then antSrvShare T D (i - D.cluster.nc)
   else collShare (EtcdGrove.HraftAnt.antProto T.ac) T.K.W D
 
 theorem bigSepL_range_mapA {A : Type _} (n : Nat) (f : Nat → A) (Φ : Nat → IProp GF)
@@ -131,13 +131,13 @@ theorem range'_one_bigSepLA (n : Nat) (Φ : Nat → IProp GF) :
 /-- **The shares' list, by machine.** -/
 theorem antPs_split [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (T : SrvT GF) (d : hraft_ant.Deployment)
     (σ : Nat → state) :
-    orchShare K γp ∗ ([∗list] c ∈ List.range d.kit.nc, antCliShare K c) ∗
-      ([∗list] j ∈ List.range' 1 d.kit.ns, antSrvShare T d j) ∗
+    orchShare K γp ∗ ([∗list] c ∈ List.range d.cluster.nc, antCliShare K c) ∗
+      ([∗list] j ∈ List.range' 1 d.cluster.ns, antSrvShare T d j) ∗
       collShare (EtcdGrove.HraftAnt.antProto T.ac) T.K.W d ⊢
       [∗list] i ↦ _m ∈ hraft_ant.machines d σ, antPs K γp T d i := by
   iintro ⟨Ho, Hcs, Hss, Hcol⟩
-  ihave Hss := range'_one_bigSepLA d.kit.ns (fun j => antSrvShare T d j) $$ Hss
-  unfold hraft_ant.machines
+  ihave Hss := range'_one_bigSepLA d.cluster.ns (fun j => antSrvShare T d j) $$ Hss
+  rw [hraft_ant.machines_eq]
   iapply BigSepL.bigSepL_cons.2
   isplitl [Ho]
   · simp only [antPs, ↓reduceIte]; iexact Ho
@@ -145,20 +145,20 @@ theorem antPs_split [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (T : SrvT GF) 
   isplitl [Hcs Hss]
   · iapply BigSepL.bigSepL_append.2
     isplitl [Hcs]
-    · iapply (bigSepL_range_mapA d.kit.clients.length _ (fun c => antCliShare K c)
+    · iapply (bigSepL_range_mapA d.cluster.clients.length _ (fun c => antCliShare K c)
         (fun k _ => antPs K γp T d (k + 1)) (fun k hk => by
           show antCliShare K k ⊢ antPs K γp T d (k + 1)
           unfold antPs
           rw [if_neg (by omega), if_pos (by simp only [hraft_dist.Deployment.nc]; omega),
             show k + 1 - 1 = k by omega])) $$ Hcs
     simp only [List.length_map, List.length_range]
-    iapply (bigSepL_range_mapA d.kit.servers.length _ (fun k => antSrvShare T d (1 + k))
-      (fun k _ => antPs K γp T d (k + d.kit.clients.length + 1)) (fun k hk => by
-        show antSrvShare T d (1 + k) ⊢ antPs K γp T d (k + d.kit.clients.length + 1)
+    iapply (bigSepL_range_mapA d.cluster.servers.length _ (fun k => antSrvShare T d (1 + k))
+      (fun k _ => antPs K γp T d (k + d.cluster.clients.length + 1)) (fun k hk => by
+        show antSrvShare T d (1 + k) ⊢ antPs K γp T d (k + d.cluster.clients.length + 1)
         unfold antPs
         simp only [hraft_dist.Deployment.nc, hraft_dist.Deployment.ns]
         rw [if_neg (by omega), if_neg (by omega), if_pos (by omega),
-          show k + d.kit.clients.length + 1 - d.kit.clients.length = 1 + k by omega])) $$ Hss
+          show k + d.cluster.clients.length + 1 - d.cluster.clients.length = 1 + k by omega])) $$ Hss
   simp only [List.length_append, List.length_map, List.length_range]
   iapply BigSepL.bigSepL_cons.2
   isplitl [Hcol]
@@ -233,25 +233,25 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 /-- **`hraft_antithesis_robust_nocrash`, given the tracer's caller laws** (`antSrvLaws.law`). -/
 theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithesis_robust_nocrash.spec := by
-  intro gctx lctx sem hs bvi d σ g hfresh hg hl
+  intro gctx lctx sem hs d σ g hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ hraft_ant.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
   by_cases hD : hraft_ant.wellFormed d
-  · have hnd : (d.kit.addrs ++ [d.collector]).Nodup := by
+  · have hnd : (d.cluster.addrs ++ [d.collector]).Nodup := by
       rw [List.nodup_append]
       refine ⟨hD.1.nodup, List.nodup_cons.2 ⟨by simp, List.nodup_nil⟩, ?_⟩
       intro a ha b hb
       simp only [List.mem_singleton] at hb
       subst hb
       exact fun h => hD.2.2.2 (h ▸ ha)
-    have hok : ∀ a ∈ d.kit.addrs ++ [d.collector], addrOk a = true := by
+    have hok : ∀ a ∈ d.cluster.addrs ++ [d.collector], addrOk a = true := by
       intro a ha
       rcases List.mem_append.1 ha with h | h
       · exact hD.1.ok a h
       · simp only [List.mem_singleton] at h; subst h; exact hD.2.2.1
     refine Net.robust_of_distProtoLisRBTT
-      (GF := remoteGF) (d.kit.addrs ++ [d.collector]) [] (hraft_ant.machines d σ) g hraftThreadBound
+      (GF := remoteGF) (d.cluster.addrs ++ [d.collector]) [] (hraft_ant.machines d σ) g hraftThreadBound
       hraftStepBound List.Pairwise.nil (fun _ _ _ h => by simp at h) ?_ ⟨hnd, hok, hnetG, hnetL⟩ hfresh hg hl
     intro G π hrb
     haveI hRB : ReceiptBoundLe remoteGF (2 ^ 62) := ⟨hrb⟩
@@ -295,7 +295,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         simp only [antPs]
         simp only [hraft_dist.Deployment.nc, hraft_dist.Deployment.ns]
         rw [if_neg (by omega), if_neg (by omega), if_pos (by omega),
-          show 1 + d.kit.clients.length + k - d.kit.clients.length = k + 1 by omega]
+          show 1 + d.cluster.clients.length + k - d.cluster.clients.length = k + 1 by omega]
         iintro HP Hgs Htok
         iapply (wp_serverProgA EtcdGrove.antithesis.wp_Server d k hb) $$ [HP] Hgs Htok
         have hk' : uint.nat (W64 (k : Int)) = k := by

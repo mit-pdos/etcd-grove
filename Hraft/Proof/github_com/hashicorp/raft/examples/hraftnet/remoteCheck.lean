@@ -53,7 +53,7 @@ theorem remoteCheck.wp_proof
   have h3 : ((sint.nat v.Clients'.len : Nat) : Int) = sint.Z v.Clients'.len :=
     Int.toNat_of_nonneg Hal.2
   have h4 : D.nc = sint.nat v.Clients'.len := Hal.1
-  have hnc' : D.nc ≤ 8 := hnc2
+  have hnc' : D.nc ≤ 256 := hnc2
   have hlen' : sint.Z v.Clients'.len = D.nc := by omega
   have hul : uint.Z v.Clients'.len = D.nc := by
     have : 0 ≤ sint.Z v.Clients'.len := Hal.2
@@ -74,7 +74,7 @@ theorem remoteCheck.wp_proof
     (regS_pendDec g) (regR_encOut_inj g) (fun st => by unfold regR; infer_instance) hrb
     (by rw [hlen']; omega) (by rw [hops]; omega)
     (by rw [hlen', hops]
-        have : (D.nc : Int) * uint.Z ops ≤ 8 * 2 ^ 20 :=
+        have : (D.nc : Int) * uint.Z ops ≤ 256 * 2 ^ 20 :=
           Int.mul_le_mul (by omega) hops2 (by omega) (by omega)
         omega) orchBud
     (by unfold orchBud; simp only [readTries]; have : sint.nat ops = uint.nat ops := by word

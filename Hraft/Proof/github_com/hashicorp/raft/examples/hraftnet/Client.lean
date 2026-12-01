@@ -43,7 +43,7 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   iunfold hraft_dist.deployRepr at Hd'
   icases Hd' with ⟨-, #Hcl⟩
   ihave %Hal := ownSlice_len _ _ _ $$ Hcl
-  have hnc2 : K.D.nc ≤ 8 := K.hD.nc_le
+  have hnc2 : K.D.nc ≤ 256 := K.hD.nc_le
   have hul : uint.Z v.Clients'.len = K.D.nc := by
     have h3 : ((sint.nat v.Clients'.len : Nat) : Int) = sint.Z v.Clients'.len :=
       Int.toNat_of_nonneg Hal.2

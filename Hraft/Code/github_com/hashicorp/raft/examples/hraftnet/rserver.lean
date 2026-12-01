@@ -563,7 +563,7 @@ noncomputable def ServerR.impl [GooseExts] [GoGlobalContext] : val :=
     and only then writes the marker and acknowledges n0. A crash before the marker repeats the
     first start, so a first start is all or nothing. A restart (a marker): the stores as dir holds
     them (disk.Open, disk.OpenSnaps), no bootstrap; it acknowledges the marker's size to an
-    orchestrator that sends it again. Then, as Server: raft over the kit's transport, with a fresh
+    orchestrator that sends it again. Then, as Server: raft over the driver's transport, with a fresh
     register as its state machine (raft restores it from the latest snapshot and, with
     RestoreCommittedLogs, the committed entries after it), and its API, on one net/rpc server. It
     returns only if its raft configuration is invalid, a store's file does not decode, or raft does

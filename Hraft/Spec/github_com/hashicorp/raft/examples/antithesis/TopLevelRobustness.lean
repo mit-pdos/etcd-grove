@@ -4,19 +4,21 @@ notes/hraft-antithesis-plan.md): `hraft_antithesis_robust_nocrash`, Antithesis's
 harness (`antithesishq/hashicorp-raft-formalized` at `abcc6e4`, `antithesis-fm/`, vendored in
 `third_party/hashicorp-raft-formalized/`) verified as etcd's (`raft_antithesis_robust_durable`), over
 our verified hashicorp raft's multi-machine deployment (`hraft_nocrash_robust`), **over every
-deployment** `d` (`hraft_ant.Deployment`, Go's `antithesis.Deployment`: the kit's server and client
-machines' addresses, the collector machine's address, and the run's pre-vote setting), passed to every
-machine's program as a Go value (`hraft_ant.deploymentLit d`, `TopLevelDefs.lean`). Every program first
-checks `d` (Go's `antithesis.WellFormed`: the kit's check, 3 to 255 servers, 1 to 8 clients, every address
-valid and distinct from the others, the collector's too) and returns at once if the check fails, so the
-statement takes no premise on `d`. The machines (`hraft_ant.machines d σ`), none of which crashes:
+deployment** `d` (`hraft_ant.Deployment`, Go's `antithesis.Deployment`: the cluster, hraftnet's
+deployment of server and client machines' addresses, the collector machine's address, and the run's
+pre-vote setting), passed to every machine's program as a Go value (`hraft_ant.deploymentLit d`, below).
+Every program first checks `d` (Go's `antithesis.WellFormed`: hraftnet's check of the cluster, 3 to 255
+servers, 1 to 256 clients, every address valid and distinct from the others, the collector's too) and
+returns at once if the check fails, so the statement takes no premise on `d`. The bounds: 255 servers
+and 256 clients are the code's (hraftnet's); at least 3 servers is the model's scope
+(`HashicorpRaft.tla`'s "three or more fixed voters"; the proof uses at least two). The machines (`hraft_ant.machines d σ`), none of which crashes:
 
 * server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `antithesis.Server(d, i)`), raft
   server `i + 1`: our hashicorp raft fork (`examples/dsverify/hraft`, `notes/dsv-hraft.md`) over in-memory
   log and stable stores, **bootstrapped with every server as a voter** (through the stores themselves,
   before raft starts, unreported: the first report is the `boot`, what the stores then hold, the model's
-  `Init`), pre-vote as `d` says, `RestoreCommittedLogs` off, over the kit's net/rpc transport, with the
-  kit's list as its state machine and the kit's API service (the clients' appends and reads). Every
+  `Init`), pre-vote as `d` says, `RestoreCommittedLogs` off, over hraftnet's net/rpc transport, with the
+  hraftnet's list as its state machine and hraftnet's API service (the clients' appends and reads). Every
   step raft makes at the interfaces it is given is **reported to the collector** (package
   `examples/antithesis/tracer`, the port of Antithesis's `server/wrap.go`, `W`) as one of
   `RaftBinding.tla`'s events, typed (`check.Event`), and acknowledged before raft goes on (resent until
@@ -38,9 +40,9 @@ statement takes no premise on `d`. The machines (`hraft_ant.machines d σ`), non
   or the reports' weight, their entries plus two each, reaching `2 ^ 61`), which no run comes near.
 * the orchestrator (`σ 0`, `antithesis.Orch(d)`): an admin goroutine that forever asks a random server,
   or the leader one names, for a leadership transfer (to the server raft picks, or to a random one),
-  then the kit's `remote.Check` of the clients' operations (`hraft_nocrash_robust`'s: porcupine over the
+  then hraftnet's `remote.Check` of the clients' operations (`hraft_nocrash_robust`'s: porcupine over the
   list of appends; it panics if porcupine rejects the history);
-* client `c`'s machine (`σ (1 + c)`, `antithesis.Client(d, c)`): the kit's client (`hraftnet.Client`).
+* client `c`'s machine (`σ (1 + c)`, `antithesis.Client(d, c)`): hraftnet's client (`hraftnet.Client`).
 
 In every execution of fewer than `hraftStepBound` (`2 ^ 62`) steps along which every machine keeps
 fewer than `hraftThreadBound` (`2 ^ 28`) live threads, no thread of any machine is stuck and none has a
@@ -66,7 +68,7 @@ is a sequence of `HashicorpRaft` steps.
   AppendEntries with a call of its own (raft's documented fallback); W wraps the pipeline;
 - outside the model, not our choice (`HashicorpRaft.tla`, spec/README "Not covered"): membership changes
   and non-voters, the heartbeat fast path (heartbeats go through raft's main loop here),
-  `RestoreCommittedLogs`; and, as every theorem of the kit, graceful `Shutdown` (no program calls it;
+  `RestoreCommittedLogs`; and, as every theorem of hraftnet, graceful `Shutdown` (no program calls it;
   notes/hraft-antithesis-plan.md, question 1).
 
 **Assumptions, Antithesis's** (the project lead's principle for #68, 2026-11-30: we make the assumptions
@@ -88,7 +90,7 @@ whether a reader of the raw `getLastLog` (`appendEntries`' conflict range, a lat
 `compactLogs`) makes any report differ is not determined. Patch R4 (d) is ours, the same requests acked
 (theirs adds `<= snapIdx` to our `<= lastApplied`, and `snapIdx <= lastApplied` always). In this stage no
 snapshot is taken or installed, so neither difference arises. The traced state machine is a plain
-`raft.FSM`, neither a `BatchingFSM` nor a `ConfigurationStore` (the kit's store is both; the wrapper hides
+`raft.FSM`, neither a `BatchingFSM` nor a `ConfigurationStore` (hraftnet's store is both; the wrapper hides
 them), as Antithesis's wrapper `W` does: raft then applies one command entry at a time and never hands the
 state machine a configuration entry.
 
@@ -97,7 +99,7 @@ server's raft options) is chosen by the programs and validated in Go (`raft.Vali
 one returns). `Robust` itself requires every machine to be a fresh Go process and the machines and the
 network to start in their extensions' initial states (no listener, no connection). The classes are the
 translations' package assumptions (`antithesis.Assumptions`, which includes `hraftnet.Assumptions`,
-`check.Assumptions` and raft's; `go.BasicIntoValInj`); the extension is the net extension (`netExts`),
+`check.Assumptions` and raft's); the extension is the net extension (`netExts`),
 closed world (only the deployment's machines use the network).
 
 **Bounds**: `hraft_nocrash_robust`'s, the proof's (raft's terms and indexes below `2 ^ 62`; raft's
@@ -109,18 +111,26 @@ program is `antithesis.Server` (every server bootstrapped, so no first-configura
 snapshots; raft's interfaces traced; slower timers, 300 ms heartbeat and election timeouts and lease,
 50 ms commit timeout, to keep a run's stream within TLC's reach for the differential tests); the admin
 only transfers leadership (no membership change: the model's voter set is fixed; no snapshot); the
-clients and porcupine's check are the kit's. What is added to the claim is the check of every step
+clients and porcupine's check are hraftnet's. What is added to the claim is the check of every step
 against Antithesis's model.
 
-**Trusted besides** (as `hraft_nocrash_robust`'s): the Goose translation of the fork, the kit and the
+**Trusted besides** (as `hraft_nocrash_robust`'s): the Goose translation of the fork, the workload and the
 traced deployment with its checker (`Hraft/Code/github_com/hashicorp/`), the net/rpc model and its
 codecs generated from `examples/hraftnet/rpc.toml` and `examples/antithesis/rpc.toml`
 (`models/net/rpc/rpcgen.py`), Net's interim axioms; the axioms the proof rests on are listed in
-`etc/tcb-collections/hraft-antithesis.txt`.
+`etc/tcb-collections/hraft-antithesis-nocrash.txt`.
+
+This file holds everything the theorem is stated in beyond the translated Go, the framework and
+`hraft_nocrash_robust`'s statement file (whose deployment, `hraft_dist.Deployment` with its
+`deploymentLit`, is the cluster, and whose bounds are this theorem's), in reading order: the deployment
+(`hraft_ant.Deployment`, Go's `antithesis.Deployment` field by field), the deployment as a Go value
+(`deploymentLit`), the machines and their programs (`machines`), and the statement
+(`hraft_antithesis_robust_nocrash.spec`).
 -/
 module
 
-public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TopLevelDefs
+public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.TopLevelRobustness
+public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.antithesis
 
 @[expose] public section
 
@@ -132,6 +142,75 @@ namespace Perennial
 
 open Iris Iris.BI Net
 
+namespace hraft_ant
+
+/-! ## The deployment, as the programs receive it -/
+
+/-- Go's `antithesis.Deployment`: the cluster (hraftnet's deployment, `hraft_dist.Deployment`: the
+server machines' addresses, `cluster.servers[i]` raft server `i + 1`'s, and the client machines'), the
+collector machine's net/rpc address, and the run's pre-vote setting (every server's
+`PreVoteDisabled = !preVote`, and the checker's constant `PreVote`). Which deployments the programs run
+is Go's `antithesis.WellFormed`: hraftnet's (`hraftnet.WellFormed`: at most 255 servers, 1 to 256
+clients, every address valid and distinct), at least 3 servers (`MinServers`: the model's scope,
+`HashicorpRaft.tla`'s "three or more fixed voters"), and the collector's address valid and distinct
+from the cluster's; on any other deployment every machine's program returns at once. -/
+structure Deployment where
+  cluster : hraft_dist.Deployment
+  collector : GoString
+  preVote : Bool
+
+/-! ## The machines, none of which crashes -/
+
+section programs
+variable [GooseExts] [GoGlobalContext]
+
+open github_com.hashicorp.raft.examples in
+/-- **The deployment as a Go value**: the composite literal
+`antithesis.Deployment{Cluster: hraftnet.Deployment{…}, Collector: …, PreVote: …}`, field for field
+`d` (`Cluster` as hraftnet's `hraft_dist.deploymentLit`). -/
+def deploymentLit (d : Deployment) : Expr :=
+  let fld (n : GoString) (t : go.GoType) (e : Expr) := KeyedElement (some (KeyField n)) (ElementExpression t e)
+  App (Val (GoInstruction (CompositeLiteral antithesis.Deployment.ty))) (LiteralValue
+    [fld go!"Cluster" hraftnet.Deployment.ty (hraft_dist.deploymentLit d.cluster),
+     fld go!"Collector" go.string (Val #d.collector),
+     fld go!"PreVote" go.bool (Val #d.preVote)])
+
+variable [GoSemanticsFunctions]
+
+open github_com.hashicorp.raft.examples in
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`, each
+running `antithesis`'s initialization, then its entry point on the deployment as a Go value
+(`m` the number of clients, `n` the number of servers):
+
+* the orchestrator (`σ 0`): `antithesis.Orch(d)` (`WellFormed(d)`, then: the restricted admin, which
+  forever asks a random server, or the leader one names, for a leadership transfer, to the server raft
+  picks or to a random one; and `remote.Check` of the clients' operations, a number drawn at random
+  from 1 to `MaxOps` each, against hraftnet's list model: `hraftnet.RemoteCheck`);
+* client `c`'s machine (`σ (1 + c)`, `c < m`): `antithesis.Client(d, c)` (`WellFormed(d)`, then
+  hraftnet's client, `hraftnet.Client(d.Cluster, c)`);
+* server `i`'s machine (`σ (1 + m + i)`, `i < n`, raft server `i + 1`): `antithesis.Server(d, i)`
+  (`WellFormed(d)` and `i < len(d.Cluster.Servers)`, then raft over in-memory stores, bootstrapped with
+  every server a voter, no snapshot store, its stores, state machine, transport and role traced to the
+  collector at `d.Collector`);
+* the collector's machine (`σ (1 + m + n)`): `antithesis.Collector(d)` (`WellFormed(d)`, then the
+  report service at `d.Collector`, which runs `check.Checker.Next` on every report it takes and panics
+  on a verdict). -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (antithesis.initialize' #() ;; (@! antithesis.Orch) (deploymentLit d), σ 0) ::
+    ((List.range d.cluster.clients.length).map (fun (c : Nat) =>
+      (antithesis.initialize' #() ;; (@! antithesis.Client) (deploymentLit d) #(W64 c), σ (1 + c))) ++
+     (List.range d.cluster.servers.length).map (fun (i : Nat) =>
+      (antithesis.initialize' #() ;; (@! antithesis.Server) (deploymentLit d) #(W64 i),
+        σ (1 + d.cluster.clients.length + i))) ++
+     [(antithesis.initialize' #() ;; (@! antithesis.Collector) (deploymentLit d),
+       σ (1 + d.cluster.clients.length + d.cluster.servers.length))])
+
+end programs
+
+end hraft_ant
+
+/-! ## The statement -/
+
 namespace github_com.hashicorp.raft.examples.antithesis
 
 section nocrash
@@ -141,7 +220,6 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 def hraft_antithesis_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [antithesis_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
-    [go.BasicIntoValInj]
     (d : hraft_ant.Deployment) (σ : Nat → state) (g : GlobalState),
     Robustness.Robust [] (hraft_ant.machines d σ) g
       github_com.hashicorp.raft.examples.hraftnet.hraftThreadBound

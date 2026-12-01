@@ -50,7 +50,7 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   ihave #Hk := Hd
   iunfold hraft_ant.deployRepr at Hk
   icases Hk with ⟨#Hkit, -⟩
-  wp_apply (wp_Client K v.Kit' c N hc hN) $$ [$Hmu $Hun $Hseq] as ⟨⟩
+  wp_apply (wp_Client K v.Cluster' c N hc hN) $$ [$Hmu $Hun $Hseq] as ⟨⟩
   iframe #
   ipureintro; exact ⟨Hss, Hbud⟩
 

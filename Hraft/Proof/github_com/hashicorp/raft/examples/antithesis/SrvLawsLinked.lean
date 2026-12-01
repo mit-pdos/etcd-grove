@@ -336,22 +336,22 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
 the readiness token; from it, `rcInit` and the crash token, the role invariant and the crash token's invariant
 allocated, and every other law, proved or open. -/
 theorem ant_rcLawsC (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg)
-    (γr γo : SID → GName) (γd : SID → RoleD) (hD : hraft_ant.wellFormed D) (hkit : D.kit = K.D) (hγK : N.γg = K.γs K.D.ns)
+    (γr γo : SID → GName) (γd : SID → RoleD) (hD : hraft_ant.wellFormed D) (hkit : D.cluster = K.D) (hγK : N.γg = K.γs K.D.ns)
     (hcp : N.γg.cp = antCp) (k : Nat) (hk : k < K.D.ns) :
     antInv (antTc K D N h.2.2.2 γr γo γd).ac ∗ gprot.Inv N.γg ⊢
       antRcLaws (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) := by
   iintro #⟨Hai, HI⟩
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
-  have hkn : k < D.kit.ns := by rw [hkit]; exact hk
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
+  have hkn : k < D.cluster.ns := by rw [hkit]; exact hk
   have hik : (antTc K D N h.2.2.2 γr γo γd).ac.ids[k]? = some (sidOf (W64 ((k + 1 : Nat) : Int))) := by
     show N.γg.srvs[k]? = _
     rw [h.1]
-    have := sidsUpTo_get D.kit.ns (k + 1) ⟨by omega, by omega⟩
+    have := sidsUpTo_get D.cluster.ns (k + 1) ⟨by omega, by omega⟩
     simpa using this
   have hk64 : k + 1 < 2 ^ 64 := by omega
   have hL : LinkSync (antTc K D N h.2.2.2 γr γo γd).ac :=
     lkC_linkSync _ N.γa rfl rfl (fun _ hp => hp)
-  have hsz : AntSizes (antTc K D N h.2.2.2 γr γo γd).ac := antSizes_of _ D.kit.ns h.1 rfl hcp
+  have hsz : AntSizes (antTc K D N h.2.2.2 γr γo γd).ac := antSizes_of _ D.cluster.ns h.1 rfl hcp
   unfold antRcLaws
   iintro !> %rc %hrc
   obtain ⟨hhk, hss, hsp, hpvd⟩ := hrc
@@ -592,7 +592,7 @@ allocates the per-server role names (`antRole_alloc`), chooses `antCh`, gives ea
 (`ant_chInit`), and at every heap the laws (`ant_rcLawsC`). -/
 theorem antSrvLaws_holds : antSrvLaws.law := by
   intro GF _ _ _ _ _ hG _ _ _ _ _ K D N h hD hkit hγK hcp
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
   have hnd : N.γg.srvs.Nodup := by rw [h.1]; exact sidsUpTo_nodup _ (by omega)
   imod (antRole_alloc (GF := GF) N.γg.srvs hnd) with ⟨%M, HM⟩
   iexists antCh D N h.2.2.2 (fun i => (M i).1) (fun i => (M i).2.1) (fun i => (M i).2.2)

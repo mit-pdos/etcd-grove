@@ -28,7 +28,7 @@ program, which checks `d` (`WellFormed`) and `c` and runs `client(d, c)` (it nev
 of the start is `client`'s. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Client.spec : Prop :=
   ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (c N : Nat),
-    c < K.D.nc → N + 1 < 2 ^ 56 →
+    c < K.D.nc → N < 2 ^ 22 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗

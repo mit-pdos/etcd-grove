@@ -39,7 +39,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.Orch.spec : Prop :=
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
         hraft_ant.deployRepr dv D ∗
         (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HK GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames),
-          ⌜D.kit = K.D⌝ ∗ orchShare K γp) }}
+          ⌜D.cluster = K.D⌝ ∗ orchShare K γp) }}
       (App (Val (@! github_com.hashicorp.raft.examples.antithesis.Orch)) (Val #dv))
     {{ RET #(); True }}
 

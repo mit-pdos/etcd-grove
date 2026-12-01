@@ -2,7 +2,7 @@
 
 # The hraft kit: the deployment's composite literal evaluates
 
-`deploymentLit d` (`TopLevelDefs.lean`), the Go composite literal every machine's program evaluates
+`deploymentLit d` (the statement file), the Go composite literal every machine's program evaluates
 (notes/dsv-hraft.md, "The deployment"), evaluates without panicking to a value `v` with
 `deployRepr v d` (`DeployDefs.lean`). As etcd/dist's `DeploymentLit.lean`, over the slice literals of
 expressions of `Proof/SliceLit.lean`.

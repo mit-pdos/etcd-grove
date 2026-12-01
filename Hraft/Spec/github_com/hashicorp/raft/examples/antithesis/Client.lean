@@ -30,7 +30,7 @@ open github_com.hashicorp.raft.examples.hraftnet github_com.mit_pdos.etcd_grove.
 abbrev github_com.hashicorp.raft.examples.antithesis.Client.spec : Prop :=
   ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.antithesis.Deployment) (D : hraft_ant.Deployment)
     (c N : Nat),
-    D.kit = K.D → hraft_ant.wellFormed D → c < K.D.nc → N + 1 < 2 ^ 56 →
+    D.cluster = K.D → hraft_ant.wellFormed D → c < K.D.nc → N < 2 ^ 22 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗

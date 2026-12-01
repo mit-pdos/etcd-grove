@@ -11,7 +11,7 @@ type Member struct {
 	Conf string
 }
 
-// Deployment is the kit's deployment: the server machines (Servers[i] is server i+1's: raft's
+// Deployment is the driver's deployment: the server machines (Servers[i] is server i+1's: raft's
 // server IDs are 1..len(Servers)) and the client machines' addresses (Clients[c] is client c's,
 // for the orchestrator's calls). The orchestrator listens nowhere, so it has no address.
 type Deployment struct {
@@ -19,15 +19,14 @@ type Deployment struct {
 	Clients []string
 }
 
-// The kit's bounds on a deployment's sizes, each for a reason of the code:
+// The driver's bounds on a deployment's sizes, each for a reason of the code:
 const (
 	// MaxServers: configure sends the first configuration's size n0 (1..len(Servers)) in one
 	// byte, and rserver's marker keeps it in one byte.
 	MaxServers uint64 = 255
-	// MaxClients: an element's top byte is its client (opID), and the list every read returns
-	// stays within remote's frames and porcupine's bounds only for at most 8 clients (each at most
-	// MaxOps appends of 8 bytes; notes/dsv-hraft.md, "Appends").
-	MaxClients uint64 = 8
+	// MaxClients: an operation's id names its client in its top byte (opID), so clients
+	// 0..255 have distinct ids and with more two clients' ids collide.
+	MaxClients uint64 = 256
 )
 
 // Addrs is every address of d: the servers' net/rpc addresses, then their configuration
@@ -46,7 +45,7 @@ func (d Deployment) Addrs() []string {
 	return as
 }
 
-// WellFormed says whether d is a deployment the kit runs: 1 to MaxServers servers, 1 to
+// WellFormed says whether d is a deployment the driver runs: 1 to MaxServers servers, 1 to
 // MaxClients clients, and every address (Addrs) valid (AddrOk) and distinct from the others.
 func WellFormed(d Deployment) bool {
 	n := uint64(len(d.Servers))
@@ -111,12 +110,12 @@ func decimal(s string, max uint64) (uint64, bool) {
 	return n, n <= max
 }
 
-// KitDeployment is the deployment the kit ran at before the deployment value (and the
-// multi-process runs', examples/dsverify/hraftrobust's, and the tests'): six servers and five
+// ExampleDeployment is an example deployment (the multi-process runs', examples/dsverify/hraftrobust's,
+// and the tests'; until 2026-12-01 KitDeployment, the driver's): six servers and five
 // clients, machine k at 10.77.k.1 (examples/lib/robust's machine addresses), servers 1..6 on
 // machines 1..6 (net/rpc at port 7700, the configuration at 7701), clients 0..4 on machines 7..11
 // (port 7700).
-func KitDeployment() Deployment {
+func ExampleDeployment() Deployment {
 	return Deployment{
 		Servers: []Member{
 			{RPC: "10.77.1.1:7700", Conf: "10.77.1.1:7701"},

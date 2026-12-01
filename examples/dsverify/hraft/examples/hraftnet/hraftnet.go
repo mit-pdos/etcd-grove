@@ -1,4 +1,4 @@
-// Package hraftnet is the hraft kit (notes/dsv-hraft.md), an instance of examples/lib/remote:
+// Package hraftnet is hraft's driver (notes/dsv-hraft.md), an instance of examples/lib/remote:
 // hashicorp/raft's servers over net/rpc (the transport of package rpctransport), each with a
 // state machine that keeps a list of appended elements and an API service, clients each on a
 // machine of its own, and an orchestrator that changes the cluster's membership and checks the
@@ -18,7 +18,7 @@
 //     Barrier, or with VerifyLeader after a barrier of the server's term (op), each tried at the
 //     servers in turn until one takes it;
 //   - server i's machine, 0 <= i < len(d.Servers), raft server ID i+1 (Server, server.go): raft
-//     over this kit's net/rpc transport (package rpctransport), bootstrapped with servers 1..n0 as
+//     over this driver's net/rpc transport (package rpctransport), bootstrapped with servers 1..n0 as
 //     voters if its ID is at most n0 (the others start empty, non-members until a leader adds
 //     them), with the list as its state machine and its API (package service).
 //

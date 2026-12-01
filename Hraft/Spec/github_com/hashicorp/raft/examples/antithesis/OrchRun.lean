@@ -30,7 +30,7 @@ open github_com.hashicorp.raft.examples.antithesis (orchShare)
 
 /-- `OrchRun(d, ops, warmMs, adminMs)` (`1 ≤ ops ≤ MaxOps`, `adminMs + 1` no overflow), `d` the Go value
 of the deployment `D`, on the orchestrator's machine (net/rpc's codec unregistered): if `D` is well
-formed, from the machine's share of the start (`orchShare K γp`, `K` the start's, its kit `D.kit`): the
+formed, from the machine's share of the start (`orchShare K γp`, `K` the start's, its kit `D.cluster`): the
 deployment's codec registered, the restricted admin on a goroutine of its own, then remote's `Check` of
 `ops` operations per client (`hraftnet.RemoteCheck`); it returns (porcupine accepts the history).
 Otherwise it returns at once. -/
@@ -43,7 +43,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.OrchRun.spec : Prop :=
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
         hraft_ant.deployRepr dv D ∗
         (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HK GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames),
-          ⌜D.kit = K.D⌝ ∗ orchShare K γp) }}
+          ⌜D.cluster = K.D⌝ ∗ orchShare K γp) }}
       (App (App (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.OrchRun)) (Val #dv)) (Val #ops))
         (Val #warmMs)) (Val #adminMs))
     {{ RET #(); True }}

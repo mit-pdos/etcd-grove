@@ -26,12 +26,12 @@ variable [net.rpc.Assumptions] [net.Assumptions]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `s.op(x)` (input `i`), client `c = s.c` below 256, its count `s.seq` with `s.seq + 1 < 2^56`: the
+/-- `s.op(x)` (input `i`), client `c = s.c` below 256, its count `s.seq` with `s.seq + 1 < 2^22`: the
 operation's update `slotUpd` (and its call's counter `seqOwn` at `s.seq + 1`) for an output with `Φ` of
 it or the unknown output; the count moved by one, the server tried first still a server. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Sys.op.spec : Prop :=
   ∀ (K : HK GF) (s : Loc) (sv : Sys) (i : HIn) (Φ : HOut → IProp GF),
-    uint.nat sv.c' < 256 → uint.nat sv.seq' + 1 < 2 ^ 56 → 1 ≤ uint.nat sv.j' → uint.nat sv.j' ≤ K.D.ns →
+    uint.nat sv.c' < 256 → uint.nat sv.seq' + 1 < 2 ^ 22 → 1 ≤ uint.nat sv.j' → uint.nat sv.j' ≤ K.D.ns →
     {{ cliEnv K ∗ s ↦ sv ∗ sysConns K sv.conns' ∗ idInv K.g ∗
         seqOwn K.g (uint.nat sv.c') (uint.nat sv.seq' + 1) ∗
         github_com.mit_pdos.etcd_grove.examples.lib.remote.slotUpd (Gg := hG.goose_globalGS) (regR K.g.st) i Φ }}

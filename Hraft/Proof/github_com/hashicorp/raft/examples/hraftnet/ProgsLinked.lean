@@ -3,7 +3,7 @@
 # The hraft kit's machines' programs, from their shares (notes/dsv-hraft.md, "The deployment")
 
 Every machine of the no-crash deployment (and every stable machine of the crash one) runs
-`hraftnet.initialize' #() ;; f(deploymentLit d, …)` (`TopLevelDefs.lean`: `orchProg`, `clientProg`,
+`hraftnet.initialize' #() ;; f(deploymentLit d, …)` (`Machines.lean`: `orchProg`, `clientProg`,
 `serverProg`): `hraftnet`'s first initialization (`BootLinked.lean`, `boot_hraftnet`, at `hraftnet`'s
 own package table `getIsPkgInit`), the deployment's literal (`wp_deploymentLit`: a Go value holding
 `d`), then the entry point.

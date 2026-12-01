@@ -245,7 +245,7 @@ at `j`'s address; (helper fa) the hooks' `noSnap` (the traced FSM's position nee
 of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, which hold of the drawn report
 protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
-  iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
+  iprop(⌜antSS T ∧ runOk T ∧ D.cluster = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
       srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote ∧
       (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ (∀ k m γc, ⊢ (T.wa k).back m γc) ∧ T.hk.noSnap = true⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗

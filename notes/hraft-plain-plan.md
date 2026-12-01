@@ -4,7 +4,12 @@ Branch `hraft-plain-h34/2026-12-01` (helper h34 of #76's lead), off `origin/lean
 vr (`notes/vr-plain-plan.md`, landed: `Vr/`, its "Conventions to revisit"); read beside
 `notes/paxos-plain-plan.md` and `notes/swiftpaxos-plain-plan.md` (§4, §8 step A: the part move).
 
-## State (2026-12-01): phase 1 (this plan) done; no Go or Lean change
+## State (2026-12-01): phase 2 (helper h52, branch `hraft-plain-a/2026-12-01`): see §8
+
+Phase 1 (this plan, h34) left the Go and Lean unchanged; phase 2 (§8) made the move and the statements,
+with the decisions of #76 7327862329 (Q1-Q8).
+
+## Phase 1's summary (2026-12-01)
 
 hraft is the example vr copied its form from, so most of #76's target is already met: every statement
 quantifies over a deployment passed as a Go value, checked in Go, with no premise on it, and there are no
@@ -389,3 +394,47 @@ bounds), not `Dsverify/Proof/math/rand/*`, not swiftnet's `InitFirst` (it uses t
   file (today's)? Both are `rfl`-equal.
 - **Q8. Timing against #68** (lead/coordinator): step A moves every file #68 edits; land it between #68's
   branches, or give #68's open branches the same `sed` and `git mv`.
+
+## 8. Phase 2 (2026-12-01, helper h52 of #76's lead)
+
+Decisions (#76 7327862329, coordinator-E for Upamanyu): Q1 256 clients with the list bound proved from
+the operation budget; Q2 drop `MinServers` if unused; Q3 the empty file system kept, written plainly in
+`hraft_robust.spec` as the servers' initial state (no intermediate definition, no change to
+`Robust`/`extsInitLocal`, no driver change); Q4 `_kit` corollaries and witnesses deleted; Q5 the plain
+exporter, `etc/challenges/hraft.toml` later; Q6 `Kit` -> `Cluster`; Q7 programs inline in `machines`.
+
+**Step A (the part `Hraft/`).** `git mv` of `Dsverify/{Code,GeneratedProof,Proof,Spec}/github_com/
+{hashicorp,mit_pdos}` (1,706 files) and `Dsverify.` -> `Hraft.` in them; etc/goose.py project `hraft`
+(the kit's `GOOSE`) and the durable project's part `Hraft`; gen-init `PLAIN_PARTS` entry `hraft`
+(`hraft_special`, the kit file's configuration moved as is); gen-driver-boottable entries `hraft`,
+`hraft-rserver` (kitgen's two boot tables; `KitG` -> `BootG`, `kitG_*` -> `bootG_*`; the generator's
+tables take `[package_sem : Assumptions]`); copy-part's part `Hraft`; the tools moved to `etc/`
+(`hraft-codec.py`, `hraft-link.py`, `hraftnet-link.py` = old `hraft-kit-link.py`, `gen-link.py
+--hraftnet` = old `--hraft-kit`, `hraft-ant-link.py`); collections `hraft.txt` (was `dsv-hraft.txt`),
+`hraft-antithesis*.txt` re-rooted; tier-linking; gates (codec tool path, the two `rpc.toml` codecs
+checked as the plain examples'); lakefile `lean_lib Hraft` in `defaultTargets`; `etc/dsv/hraft.py`
+deleted (kitgen: six kits). The translation regenerated identical but for its root.
+
+**Step B.** Go: `kit.go` -> `hraftnet.go`, `kit_test.go` -> `hraftnet_test.go`, `kit_gen.go` ->
+`consts.go` (hand-written now), `KitDeployment()` -> `ExampleDeployment()`, `antithesis.Deployment.Kit`
+-> `Cluster`, "the kit" -> "the driver" in comments, `MaxClients` 8 -> 256 (tests: `runMaxClients = 8`
+for the in-process runs, `wideDeployment`'s clients at `10.2.(c/250).(c%250+1)`). Lean: the statement
+files hold their definitions (hraftnet: `Deployment`, `deploymentLit`, `machines`, the bounds,
+`crashServers`, `stableMachines`; antithesis: `Deployment` with `cluster`, `deploymentLit`, `machines`),
+programs inline; the proof-side names (`orchProg`, ..., `rserverProg`, `fsOf`, `hraftDataDir`) in
+`hraftnet/Machines.lean` and `antithesis/Defs.lean` with `machines_eq`-style `rfl` lemmas;
+`TopLevelDefs.lean` x2, `TopLevelCrashDefs.lean`, `TopLevelWitness.lean` x2, `kitDeployment(_wf)`,
+`hraft_nocrash_robust_kit`, `hraft_robust_kit` deleted; `[go.BasicIntoValInj]` dropped from the three
+statements (the instance comes from `go.Semantics`).
+
+**Q1 (256 clients).** The list's bound counted ids `(c, s)` with `s < 2 ^ 56`, which needed `nc <= 8`.
+Now every reserved id's count is below `2 ^ 22` (`idTok` carries it; `id_reserve` takes `m < 2 ^ 22`),
+from the client's counter, which stays below its address's call budget (`client.lean`'s `sysTok`: `seq
+<= m < N`); `client.spec`/`Client.spec`/antithesis `Client.spec` take `N < 2 ^ 22` (was `N + 1 <
+2 ^ 56`; the budget is `orchBud = 3 * 2 ^ 20`), `Sys.op.spec` `seq + 1 < 2 ^ 22`. So `regOf_bound`:
+`8 * 256 * 2 ^ 22 = 2 ^ 33` bytes at most, within `outBound`.
+
+**Q2 (`MinServers`)**: the proof uses it: `SrvLawsLinked.lean` derives `2 <= srvs.length` from
+`3 <= ns` for the AppendEntries/vote/pre-vote reports' laws (`TracerAe`, `TracerApply`, `RxRep`: `hn`).
+So, by the decision's condition, `MinServers = 3` stays. Lowering it to 2 would need no proof change;
+dropping it needs the one-server case of those laws proved. For the lead.

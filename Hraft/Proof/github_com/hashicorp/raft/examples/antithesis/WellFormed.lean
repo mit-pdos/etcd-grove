@@ -46,10 +46,10 @@ theorem WellFormed.wp_proof (wp_WF : hraftnet.WellFormed.spec (GF := GF))
   ihave #Hh : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_WF v.Kit' D.kit $$ [Hk]
+  wp_apply wp_WF v.Cluster' D.cluster $$ [Hk]
   · iexact Hk
   try wp_auto
-  by_cases hwf : D.kit.WF
+  by_cases hwf : D.cluster.WF
   · rw [decide_eq_true hwf]
     try wp_auto
     wp_if_destruct
@@ -70,13 +70,13 @@ theorem WellFormed.wp_proof (wp_WF : hraftnet.WellFormed.spec (GF := GF))
       · try wp_auto
         rw [github_com.hashicorp.raft.examples.hraftnet.Deployment.TypeAssumptions.ptr_Addrs_unfold.method_unfold]
         try wp_auto
-        wp_apply wp_Addrs v.Kit' D.kit $$ [Hk] as %sl Hsl2
+        wp_apply wp_Addrs v.Cluster' D.cluster $$ [Hk] as %sl Hsl2
         · iexact Hk
         try wp_auto
         ihave %Hlen := ownSlice_len $$ Hsl2
         ihave IH : iprop(∃ (n : w64) (y : GoString),
-            "i" ∷ i_ptr ↦ n ∗ "a" ∷ a_ptr ↦ y ∗ "Hsl2" ∷ sl ↦* D.kit.addrs ∗
-            "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z sl.len ∧ D.collector ∉ D.kit.addrs.take (sint.nat n)⌝)
+            "i" ∷ i_ptr ↦ n ∗ "a" ∷ a_ptr ↦ y ∗ "Hsl2" ∷ sl ↦* D.cluster.addrs ∗
+            "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z sl.len ∧ D.collector ∉ D.cluster.addrs.take (sint.nat n)⌝)
             $$ [i a Hsl2]
         · iexists _, _
           iframe
@@ -85,10 +85,10 @@ theorem WellFormed.wp_proof (wp_WF : hraftnet.WellFormed.spec (GF := GF))
         wp_for IH
         obtain ⟨hn0, hn1, hnot⟩ := Hn
         wp_if_destruct
-        · have Hlt : sint.nat n < D.kit.addrs.length := by rw [Hlen.1]; word
-          obtain ⟨z, Hz⟩ : ∃ z, D.kit.addrs[sint.nat n]? = some z := ⟨_, List.getElem?_eq_getElem Hlt⟩
+        · have Hlt : sint.nat n < D.cluster.addrs.length := by rw [Hlen.1]; word
+          obtain ⟨z, Hz⟩ : ∃ z, D.cluster.addrs[sint.nat n]? = some z := ⟨_, List.getElem?_eq_getElem Hlt⟩
           rw [ite_eq_left_of_eq_true _ _ (eq_true (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len from ⟨hn0, Hif⟩))]
-          wp_apply wp_load_slice_index sl (sint.Z n) D.kit.addrs (DFrac.own 1) z hn0 $$ [$Hsl2] as Hsl2
+          wp_apply wp_load_slice_index sl (sint.Z n) D.cluster.addrs (DFrac.own 1) z hn0 $$ [$Hsl2] as Hsl2
           · ipureintro; exact Hz
           try wp_auto
           rw [hc]
@@ -106,7 +106,7 @@ theorem WellFormed.wp_proof (wp_WF : hraftnet.WellFormed.spec (GF := GF))
             rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_add_one, Hz]
             simp only [Option.toList_some, List.mem_append, List.mem_singleton, not_or]
             exact ⟨hnot, fun h => Hif h.symm⟩
-        · have hnx : sint.nat n = D.kit.addrs.length := by rw [Hlen.1]; word
+        · have hnx : sint.nat n = D.cluster.addrs.length := by rw [Hlen.1]; word
           rw [hnx, List.take_length] at hnot
           try wp_auto
           rw [decide_eq_true (show wellFormed D from ⟨hwf, by

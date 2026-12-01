@@ -40,8 +40,12 @@ const (
 const testOps = 8
 
 // testHosts is how many hosts a run's namespace has (10.77.1.1 to 10.77.testHosts.1): at least
-// runMaxServers + MaxClients.
+// runMaxServers + runMaxClients.
 const testHosts = 16
+
+// runMaxClients is the most clients a run of TestDeployment has (the theorem's MaxClients is
+// TestWellFormed's).
+const runMaxClients = 8
 
 // runMaxServers is the most servers a run of TestDeployment has (raft in one process: the
 // theorem's MaxServers is TestWellFormed's).
@@ -159,7 +163,7 @@ func kind(x In) string {
 }
 
 // TestDeploymentRun is one run of a random deployment (randomDeployment: 1 to runMaxServers
-// servers, 1 to MaxClients clients), in this process (in a child of TestDeployment): its servers
+// servers, 1 to runMaxClients clients), in this process (in a child of TestDeployment): its servers
 // (Server(d, i), as the theorem's machines run it) and client machines (Client's, but with a
 // client's operations counted by kind), then the orchestrator's steps (Orch's, with the admin's
 // successes counted and remote.Run in place of remote.Check, at HRAFTNET_OPS operations per client
@@ -169,7 +173,7 @@ func TestDeploymentRun(t *testing.T) {
 	if os.Getenv(childVar) == "" || !inNamespace() {
 		t.Skip("run by TestDeployment, in a namespace of its own")
 	}
-	d := randomDeployment(1+rnd(runMaxServers), 1+rnd(MaxClients))
+	d := randomDeployment(1+rnd(runMaxServers), 1+rnd(runMaxClients))
 	if !WellFormed(d) {
 		t.Fatalf("a random deployment is not well formed: %v", d)
 	}

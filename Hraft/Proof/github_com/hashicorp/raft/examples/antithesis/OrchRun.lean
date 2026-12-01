@@ -107,13 +107,13 @@ theorem OrchRun.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   imodintro
   (try wp_auto)
   wp_apply wp_fork $$ []
-  · wp_apply (wp_admin K v.Kit' adminMs hms) $$ [] as %hF
+  · wp_apply (wp_admin K v.Cluster' adminMs hms) $$ [] as %hF
     · iframe #; ipureintro; omega
     exact hF.elim
   (try wp_auto)
   wp_apply time.wp_Sleep
   (try wp_auto)
-  wp_apply (wp_RemoteCheck K.g.st γp v.Kit' K.D ops hops1 hops2 hD.nc_pos hD.nc_le (by omega))
+  wp_apply (wp_RemoteCheck K.g.st γp v.Cluster' K.D ops hops1 hops2 hD.nc_pos hD.nc_le (by omega))
     $$ [Hlib Hbud]
   · iframe #; iframe Hlib Hbud
   (try wp_auto)

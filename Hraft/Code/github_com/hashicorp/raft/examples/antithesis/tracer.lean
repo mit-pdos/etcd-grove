@@ -187,7 +187,7 @@ noncomputable def roleName [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def errRefused [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/antithesis/tracer.errRefused"
 
-/-- Name is the checker's name of kit server ID id ("k" is "raftk"), "" for "" (the model's Nil).
+/-- Name is the checker's name of driver server ID id ("k" is "raftk"), "" for "" (the model's Nil).
 
     go: events.go:37:6 -/
 noncomputable def Name.impl [GooseExts] [GoGlobalContext] : val :=

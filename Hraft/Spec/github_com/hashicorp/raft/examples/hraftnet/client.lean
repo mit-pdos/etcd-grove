@@ -28,10 +28,10 @@ open github_com.hashicorp.raft.examples.hraftnet github_com.mit_pdos.etcd_grove.
 program (it never returns). Its share of the start: net/rpc's codec unregistered, the world's services
 and the servers' addresses, the draw's invariant, the ids' invariant and client `c`'s counter at 1, its
 address serving the far side's store `regR`, whose budget `N` keeps the operations' counts below
-`2 ^ 56`. -/
+`2 ^ 22` (so that their ids, and with them the list's length, are bounded: `KitQ.lean`). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.client.spec : Prop :=
   ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (c N : Nat),
-    c < K.D.nc → N + 1 < 2 ^ 56 →
+    c < K.D.nc → N < 2 ^ 22 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗

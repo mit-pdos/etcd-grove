@@ -65,7 +65,7 @@ theorem client.wp_proof
   wp_start as ⟨#Hmu, Hun, #Hd, %Hss, #Hdi, #Hid, Hseq, #Has, #Hra, %Hbud⟩
   have hns1 := K.hD.ns_pos
   have hns2 : K.D.ns ≤ 255 := K.hD.ns_le
-  have hnc2 : K.D.nc ≤ 8 := K.hD.nc_le
+  have hnc2 : K.D.nc ≤ 256 := K.hD.nc_le
   ihave #Hd' := Hd
   iunfold hraft_dist.deployRepr at Hd'
   icases Hd' with ⟨#Hs, #Hcasl⟩

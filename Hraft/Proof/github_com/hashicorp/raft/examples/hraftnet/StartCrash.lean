@@ -9,7 +9,7 @@ deployment's start (`hraft_start`, `Start.lean`, its shares unchanged) over the 
 module
 
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Start
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelCrashDefs
+public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Machines
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 
 @[expose] public section

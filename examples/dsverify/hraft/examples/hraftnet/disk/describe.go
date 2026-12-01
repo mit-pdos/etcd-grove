@@ -9,7 +9,7 @@ import (
 )
 
 // Describe is a line on what dir holds, for the deployment tests' logs (covmachine prints it
-// before a restartable server starts; not in the kit's build: tag covmachine).
+// before a restartable server starts; not in the driver's build: tag covmachine).
 func Describe(dir string) string {
 	out := ""
 	if s, ok := durable.Read(dir + "/n0"); ok {

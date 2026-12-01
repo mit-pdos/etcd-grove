@@ -1,12 +1,12 @@
 /-
-**The hraft kit, closed** (hashicorp/raft v1.8.0's verification fork on examples/lib/remote;
-notes/dsv-hraft.md), **over every deployment** `d` (`hraft_dist.Deployment`, Go's
+**hashicorp raft over Go's net, closed** (dsverify-lab's verification fork of hashicorp/raft v1.8.0
+and our self-checking workload on examples/lib/remote, `examples/dsverify/hraft`;
+notes/hraft-plain-plan.md, notes/dsv-hraft.md), **over every deployment** `d` (`hraft_dist.Deployment`, Go's
 `hraftnet.Deployment`: the server machines' addresses and the client machines'), passed to every
-machine's program as a Go value (`deploymentLit d`, `TopLevelDefs.lean`). Every program first checks
-`d` (Go's `hraftnet.WellFormed`: 1 to 255 servers, 1 to 8 clients, every address valid and distinct
-from the others; the bounds are the code's: the first configuration's size travels in one byte, and
-an element names its client in its top byte with the list's length bound for at most 8 clients) and
-returns at once if the check fails, so the statements take no premise on `d`: on a malformed
+machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
+`hraftnet.WellFormed`: 1 to 255 servers, 1 to 256 clients, every address valid and distinct from the
+others; the bounds are the code's: the first configuration's size travels in one byte, and an
+operation's id names its client in its top byte) and returns at once if the check fails, so the statements take no premise on `d`: on a malformed
 deployment every machine stops after its check. The machines (`hraft_dist.machines d σ`, from the
 local states `σ k`), none of which crashes:
 
@@ -16,14 +16,14 @@ local states `σ k`), none of which crashes:
   AddNonvoter, DemoteVoter, RemoveServer), a leadership transfer (to any server, or to the one raft
   picks) or a snapshot; then `remote.Check` of the clients' operations, a number drawn at random
   from 1 to `MaxOps` (`2 ^ 20`) each, against a list of appends with pending appends (porcupine over
-  `kit.go`'s `Model()`, run to completion; below);
+  `hraftnet.go`'s `Model()`, run to completion; below);
 * client `c`'s machine (`σ (1 + c)`, `hraftnet.Client(d, c)`), each `remote.ServeClient` at its
   address: an operation is an append of a fresh element through the log (`Raft.Apply`), or a read of
   the whole list through the log, after a `Barrier`, or with `VerifyLeader` after a barrier of the
   server's term, each tried at the servers in turn;
 * server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `hraftnet.Server(d, i)`), raft
   server `i + 1`: hashicorp/raft (`NewRaft`, bootstrapped with servers 1..n0 as voters, the others
-  empty) over the kit's net/rpc transport (`examples/hraftnet/rpctransport`: heartbeats on the fast
+  empty) over the workload's net/rpc transport (`examples/hraftnet/rpctransport`: heartbeats on the fast
   path, pipelined replication, snapshots sent in the request), in-memory log and stable stores and
   the snapshot store `examples/snapstore`, with a state machine that keeps the list of the elements
   appended (its snapshots carry the list) and an API service (`examples/hraftnet/service`), all on
@@ -39,10 +39,9 @@ exactly the list built so far; an append whose outcome is unknown (its answer wa
 failed after it may have been appended) may add its element once, at any point after its call, or
 never. So a read that shows an element twice (a command applied twice) is rejected, and so is
 any history in which an append is lost, or reordered, or a read is stale, beyond what such an order
-explains. With up to seven clients every read within the workload's bound can be checked:
-`remote`'s frames hold up to `2 ^ 26` bytes, and the longest list, `7 * 2 ^ 20` elements, is `56`
-MiB; with eight, a read whose answer does not fit a frame gets no answer. A read that gets no answer
-is unknown and constrains nothing.
+explains. A read whose answer does not fit one of `remote`'s frames (up to `2 ^ 26` bytes: a list of
+more than `2 ^ 23` elements, which eight or more clients' appends can reach) gets no answer. A read that
+gets no answer is unknown and constrains nothing.
 
 In every execution of fewer than `hraftStepBound` (`2 ^ 62`) steps along which every machine keeps
 fewer than `hraftThreadBound` (`2 ^ 28`) live threads, no thread of any machine is stuck and none
@@ -61,24 +60,19 @@ initialization's `2 ^ 30`, which net/rpc imports).
 configuration's size, each server's raft options) is chosen by the programs and validated in Go
 (`raft.ValidateConfig`; an invalid one returns). `Robust` itself requires every machine to be a fresh
 Go process and the machines and the network to start in their extensions' initial states (no
-listener, no connection). The classes are the translations' package assumptions
-(`hraftnet.Assumptions`, `rserver.Assumptions`, `go.BasicIntoValInj`); the extension is the net
-extension (`netExts`), closed world (only the deployment's machines use the network). Trusted
-besides: the Goose translation of the fork and the kit (`Hraft/Code/github_com/hashicorp/`), the
-net/rpc model and its codec generated from `examples/hraftnet/rpc.toml` (`models/net/rpc/rpcgen.py`),
-Net's interim axioms; the axioms the proof rests on are listed in `etc/tcb-collections/dsv-hraft.txt`.
-
-**At the kit's old deployment** (`hraft_nocrash_robust_kit`, `hraft_robust_kit`): the corollaries
-instantiate `d` at `kitDeployment` (Go's `KitDeployment()`: six servers at `10.77.k.1`, five clients,
-the addresses the statements were stated at before the deployment value, 2026-11-28) and spell out
-its twelve machines, in the order and at the local states the statements had then.
+listener, no connection). The class is the translation's package assumption (`hraftnet.Assumptions`);
+the extension is the net extension (`netExts`), closed world (only the deployment's machines use the
+network). Trusted besides: the Goose translation of the fork and the workload
+(`Hraft/Code/github_com/hashicorp/`), the net/rpc model and its codec generated from
+`examples/hraftnet/rpc.toml` (`models/net/rpc/rpcgen.py`), Net's interim axioms; the axioms the proof
+rests on are listed in `etc/tcb-collections/hraft.txt`.
 
 ## `hraft_robust`: servers that crash and restart (stated 2026-11-28, R0; proved 2026-11-28, R6/R7;
 over every deployment since 2026-11-28)
 
 **What it says.** The same deployment, but the server machines may crash at any step and restart
 with their program: server `i`'s runs `rserver.ServerR(d, i, "/var/lib/hraft")`
-(`hraft_dist.rserverProg`), which keeps raft's log store, stable store and commit index in one file
+(`hraft_dist.crashServers`), which keeps raft's log store, stable store and commit index in one file
 and its latest snapshot in another (package `examples/hraftnet/disk`, over `examples/lib/durable`
 translated with its bodies: each change of a store is one atomic, durable rewrite of its file), marks
 its first start done with a file written last (the first configuration's size, acknowledged to the
@@ -91,9 +85,10 @@ machine is stuck and none has a top-level panic: porcupine accepts every history
 and restarts of any number of servers, at once or not, and every network fault. A client's operation
 at a server that crashes before answering is unknown, as one whose answer is lost.
 
-**The premise.** On every server's machine (`σ (1 + m + i)`, `i` below the number of servers),
-`/var/lib/hraft` is a root of its file system with nothing in it (kvraft_robust's premise, its
-wording). `Robust` itself requires every machine to be a fresh Go process and the machines and the
+**The servers' initial state.** Every server's machine (`σ (1 + m + i)`, `i` below the number of
+servers) starts with an empty data directory: `/var/lib/hraft` is a root of its file system (the file
+extension's local state, `extLocal Fs.fsExt (σ k).world`) with nothing in it, as kvraft_robust's
+machines do. `Robust` itself requires every machine to be a fresh Go process and the machines and the
 network to start in their extensions' initial states (no listener, no connection; the files as on
 disk).
 
@@ -105,16 +100,24 @@ nothing else. Their trusted semantics assume an environment, stated here in pros
 - the net extension's closed world: no process outside the deployment listens at or dials the
   deployment's addresses.
 
-**Trusted besides** (as `hraft_nocrash_robust`'s): the Goose translations of the fork, the kit and
+**Trusted besides** (as `hraft_nocrash_robust`'s): the Goose translations of the fork, the workload and
 `examples/lib/durable` (`Hraft/Code/github_com/{hashicorp,mit_pdos}/`), the standard library's
 models (`os` over the file extension among them), the net/rpc model and its codec, and the
-package-assumption instances the statement takes (`hraftnet.Assumptions`, `rserver.Assumptions`,
-`go.BasicIntoValInj`).
+package-assumption instances the statement takes (`hraftnet.Assumptions`, `rserver.Assumptions`).
+
+This file holds everything the theorems are stated in beyond the translated Go and the framework, in
+reading order: the deployment (`hraft_dist.Deployment`, Go's `hraftnet.Deployment` field by field), the
+deployment as a Go value (`deploymentLit`), the machines and their programs (`machines`), the bounds
+(`hraftStepBound`, `hraftThreadBound`), the crash deployment's machines (`crashServers`,
+`stableMachines`), and the statements (`hraft_nocrash_robust.spec`, `hraft_robust.spec`).
 -/
 module
 
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelDefs
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelCrashDefs
+public import GooseLang.Ext.Net.Adequacy
+public import GooseLang.Ext.NetFs.Adequacy
+public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet
+public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.rserver
+public import Robustness.Statement
 
 @[expose] public section
 
@@ -126,10 +129,121 @@ namespace Perennial
 
 open Iris Iris.BI Net
 
+namespace hraft_dist
+
+/-! ## The deployment, as the programs receive it -/
+
+/-- Go's `hraftnet.Member`: a server machine's net/rpc address (raft's RPCs and the API) and its
+configuration listener's address. -/
+structure Member where
+  rpc : GoString
+  conf : GoString
+
+/-- Go's `hraftnet.Deployment`: the server machines (`servers[i]` is raft server `i + 1`'s) and the
+client machines' addresses (`clients[c]` is client `c`'s). Which deployments the programs run is
+Go's `hraftnet.WellFormed`: 1 to `MaxServers` (255) servers, 1 to `MaxClients` (256) clients, every
+address valid (`Net.addrOk`) and distinct from the others; on any other deployment every machine's
+program returns at once. -/
+structure Deployment where
+  servers : List Member
+  clients : List GoString
+
+/-! ## The machines, none of which crashes -/
+
+section programs
+variable [GooseExts] [GoGlobalContext]
+
+open github_com.hashicorp.raft.examples in
+/-- **The deployment as a Go value**: the composite literal
+`hraftnet.Deployment{Servers: []hraftnet.Member{{RPC: …, Conf: …}, …}, Clients: []string{…}}`,
+field for field `d`. -/
+def deploymentLit (d : Deployment) : Expr :=
+  let lit (t : go.GoType) (es : List keyed_element) :=
+    App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
+  let fld (n : GoString) (t : go.GoType) (e : Expr) := KeyedElement (some (KeyField n)) (ElementExpression t e)
+  let memberE (m : Member) := KeyedElement none (ElementExpression hraftnet.Member.ty
+    (lit hraftnet.Member.ty [fld go!"RPC" go.string (Val #m.rpc), fld go!"Conf" go.string (Val #m.conf)]))
+  lit hraftnet.Deployment.ty
+    [fld go!"Servers" (go.GoType.SliceType hraftnet.Member.ty)
+       (lit (go.GoType.SliceType hraftnet.Member.ty) (d.servers.map memberE)),
+     fld go!"Clients" (go.GoType.SliceType go.string)
+       (lit (go.GoType.SliceType go.string)
+         (d.clients.map (fun a => KeyedElement none (ElementExpression go.string (Val #a)))))]
+
+variable [GoSemanticsFunctions]
+
+open github_com.hashicorp.raft.examples in
+/-- **Every machine of the deployment, none of which crashes**, from the local states `σ k`, each
+running `hraftnet`'s initialization, then its entry point on the deployment as a Go value:
+
+* the orchestrator (`σ 0`): `hraftnet.Orch(d)` (`WellFormed(d)`, then: the first configuration's size
+  drawn and sent, the admin, `remote.Check` of the clients' operations);
+* client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`): `hraftnet.Client(d, c)` (`WellFormed(d)`
+  and `c < len(d.Clients)`, then `remote.ServeClient` at `d.Clients[c]`);
+* server `i`'s machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`, raft server `i + 1`):
+  `hraftnet.Server(d, i)` (`WellFormed(d)` and `i < len(d.Servers)`, then raft over in-memory stores,
+  at `d.Servers[i]`'s addresses). -/
+def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (hraftnet.initialize' #() ;; (@! hraftnet.Orch) (deploymentLit d), σ 0) ::
+    ((List.range d.clients.length).map (fun (c : Nat) =>
+      (hraftnet.initialize' #() ;; (@! hraftnet.Client) (deploymentLit d) #(W64 c), σ (1 + c))) ++
+     (List.range d.servers.length).map (fun (i : Nat) =>
+      (hraftnet.initialize' #() ;; (@! hraftnet.Server) (deploymentLit d) #(W64 i),
+        σ (1 + d.clients.length + i))))
+
+end programs
+
+end hraft_dist
+
+/-! ## The bounds (the proof's) -/
+
 namespace github_com.hashicorp.raft.examples.hraftnet
 
-open hraft_dist (machines crashServers stableMachines kitDeployment orchProg clientProg serverProg
-  rserverProg)
+/-- The step bound: the proof's (dsverify-lab hraft-4's receipt bound, `ReceiptBoundLe (2 ^ 62)`:
+terms and indexes stay below `2 ^ 62`). -/
+def hraftStepBound : Nat := 2 ^ 62
+
+/-- The thread bound: the proof's (dsverify-lab hraft-4's D15: `goFunc`'s `WaitGroup` and the
+`RWMutex` reader pools split into quarter thread tokens); below net/rpc's server's `2 ^ 31` and
+net/http's first initialization's `2 ^ 30`. -/
+def hraftThreadBound : Nat := 2 ^ 28
+
+end github_com.hashicorp.raft.examples.hraftnet
+
+/-! ## The crash deployment (`hraft_robust`) -/
+
+namespace hraft_dist
+
+section programs
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+open github_com.hashicorp.raft.examples in
+/-- **The machines that crash**: server `i`'s restartable machine, from the local state
+`σ (1 + d.clients.length + i)` (`i < d.servers.length`; `machines`' numbering), raft server `i + 1`:
+`rserver`'s initialization, then `rserver.ServerR(d, i, "/var/lib/hraft")` (`hraftnet.WellFormed(d)`
+and `i < len(d.Servers)`, then raft over stores kept in the data directory, at `d.Servers[i]`'s
+addresses): the same expression at the first start and after every crash. -/
+def crashServers (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (List.range d.servers.length).map (fun (i : Nat) =>
+    (hraftnet.rserver.initialize' #() ;;
+      (@! hraftnet.rserver.ServerR) (deploymentLit d) #(W64 i) #go!"/var/lib/hraft",
+      σ (1 + d.clients.length + i)))
+
+open github_com.hashicorp.raft.examples in
+/-- **The machines that never crash**: the orchestrator (`σ 0`) and client `c`'s machine
+(`σ (1 + c)`, `c < d.clients.length`), `machines`' programs. -/
+def stableMachines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (hraftnet.initialize' #() ;; (@! hraftnet.Orch) (deploymentLit d), σ 0) ::
+    (List.range d.clients.length).map (fun (c : Nat) =>
+      (hraftnet.initialize' #() ;; (@! hraftnet.Client) (deploymentLit d) #(W64 c), σ (1 + c)))
+
+end programs
+
+end hraft_dist
+
+/-! ## The statements -/
+
+namespace github_com.hashicorp.raft.examples.hraftnet
 
 section nocrash
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
@@ -138,28 +252,8 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 def hraft_nocrash_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [hraftnet_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-    [go.BasicIntoValInj]
     (d : hraft_dist.Deployment) (σ : Nat → state) (g : GlobalState),
-    Robustness.Robust [] (machines d σ) g hraftThreadBound hraftStepBound
-
-/-- **`hraft_nocrash_robust` at the kit's old deployment** (see the file header): its twelve
-machines, as the statement had them before the deployment value (the orchestrator at `σ 0`, clients
-0..4 at `σ 1`..`σ 5`, servers 1..6 at `σ 6`..`σ 11`), each now running its program over
-`kitDeployment`; with no premise (the statement then took `DistDeploy hraftKitAddrs`). -/
-def hraft_nocrash_robust_kit.spec : Prop :=
-  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [hraftnet_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-    [go.BasicIntoValInj]
-    (σ : Nat → state) (g : GlobalState),
-    Robustness.Robust []
-      [(orchProg kitDeployment, σ 0),
-       (clientProg kitDeployment 0, σ 1), (clientProg kitDeployment 1, σ 2),
-       (clientProg kitDeployment 2, σ 3), (clientProg kitDeployment 3, σ 4),
-       (clientProg kitDeployment 4, σ 5),
-       (serverProg kitDeployment 0, σ 6), (serverProg kitDeployment 1, σ 7),
-       (serverProg kitDeployment 2, σ 8), (serverProg kitDeployment 3, σ 9),
-       (serverProg kitDeployment 4, σ 10), (serverProg kitDeployment 5, σ 11)]
-      g hraftThreadBound hraftStepBound
+    Robustness.Robust [] (hraft_dist.machines d σ) g hraftThreadBound hraftStepBound
 
 end nocrash
 
@@ -167,40 +261,21 @@ section crash
 open NetFs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExts_hasNet kvraftExts_hasFs
 
-/-- **hraft with servers that crash and restart** (see the file header, `hraft_robust`). -/
+/-- **hraft with servers that crash and restart** (see the file header, `hraft_robust`): from every
+server's machine's initial state with an empty data directory, `/var/lib/hraft` a root of its file
+system with nothing in it. -/
 def hraft_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [hraftnet_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
     [rserver_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions]
-    [go.BasicIntoValInj]
     (d : hraft_dist.Deployment) (σ : Nat → state) (g : GlobalState),
     (∀ i, i < d.servers.length →
-      hraftDataDir ∈ (fsOf (σ (1 + d.clients.length + i))).fs.roots.map (·.1) ∧  -- an empty root
-      ∀ c, (fsOf (σ (1 + d.clients.length + i))).lookup (joinPath hraftDataDir [c]) = none) →
-    Robustness.Robust (crashServers d σ) (stableMachines d σ) g hraftThreadBound hraftStepBound
-
-/-- **`hraft_robust` at the kit's old deployment** (see the file header): its six restartable
-servers at `σ 6`..`σ 11` and its six machines that never crash at `σ 0`..`σ 5`, as the statement
-had them before the deployment value, each now running its program over `kitDeployment`; the
-premise the statement had then. -/
-def hraft_robust_kit.spec : Prop :=
-  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [hraftnet_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-    [rserver_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions]
-    [go.BasicIntoValInj]
-    (σ : Nat → state) (g : GlobalState),
-    (∀ j, 6 ≤ j → j < 12 →
-      hraftDataDir ∈ (fsOf (σ j)).fs.roots.map (·.1) ∧       -- the data directory is an empty root
-      ∀ c, (fsOf (σ j)).lookup (joinPath hraftDataDir [c]) = none) →
-    Robustness.Robust
-      [(rserverProg kitDeployment 0, σ 6), (rserverProg kitDeployment 1, σ 7),
-       (rserverProg kitDeployment 2, σ 8), (rserverProg kitDeployment 3, σ 9),
-       (rserverProg kitDeployment 4, σ 10), (rserverProg kitDeployment 5, σ 11)]
-      [(orchProg kitDeployment, σ 0),
-       (clientProg kitDeployment 0, σ 1), (clientProg kitDeployment 1, σ 2),
-       (clientProg kitDeployment 2, σ 3), (clientProg kitDeployment 3, σ 4),
-       (clientProg kitDeployment 4, σ 5)]
-      g hraftThreadBound hraftStepBound
+      go!"/var/lib/hraft" ∈
+        (extLocal Fs.fsExt (σ (1 + d.clients.length + i)).world).fs.roots.map (·.1) ∧
+      ∀ c, (extLocal Fs.fsExt (σ (1 + d.clients.length + i)).world).lookup
+        (joinPath go!"/var/lib/hraft" [c]) = none) →
+    Robustness.Robust (hraft_dist.crashServers d σ) (hraft_dist.stableMachines d σ) g
+      hraftThreadBound hraftStepBound
 
 end crash
 

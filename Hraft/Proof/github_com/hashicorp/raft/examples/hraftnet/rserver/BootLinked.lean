@@ -1,6 +1,6 @@
 /-
 (hraft_robust R6) **The restartable servers' obligations in the crash bridge** (`Net/Statement/NetFsBridgeT.lean`),
-for the machine of server `i` of the deployment (`hraft_dist.rserverProg d i`, `TopLevelCrashDefs.lean`: `rserver`'s
+for the machine of server `i` of the deployment (`hraft_dist.rserverProg d i`, `Machines.lean`: `rserver`'s
 initialization, then `ServerR(deploymentLit d, i, DataDir)`):
 * on a well-formed deployment (`d = K.D`): `rsrvPc_first` (the first generation's `rsrvPc`, from the start's share
   and the file extension's start resources of a file system in which the data directory is an empty root) and

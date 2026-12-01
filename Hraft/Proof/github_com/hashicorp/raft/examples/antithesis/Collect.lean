@@ -117,19 +117,19 @@ theorem Collect.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   ihave %Hls := ownSlice_len _ _ _ $$ Hs
   rw [List.length_map] at Hls
   have hns := hwf.1.ns_le
-  have hul : uint.Z v.Kit'.Servers'.len = D.kit.ns := by
-    have h3 : ((sint.nat v.Kit'.Servers'.len : Nat) : Int) = sint.Z v.Kit'.Servers'.len :=
+  have hul : uint.Z v.Cluster'.Servers'.len = D.cluster.ns := by
+    have h3 : ((sint.nat v.Cluster'.Servers'.len : Nat) : Int) = sint.Z v.Cluster'.Servers'.len :=
       Int.toNat_of_nonneg Hls.2
-    have h4 : D.kit.ns = sint.nat v.Kit'.Servers'.len := Hls.1
-    have : 0 ≤ sint.Z v.Kit'.Servers'.len := Hls.2
-    have : sint.Z v.Kit'.Servers'.len = D.kit.ns := by omega
+    have h4 : D.cluster.ns = sint.nat v.Cluster'.Servers'.len := Hls.1
+    have : 0 ≤ sint.Z v.Cluster'.Servers'.len := Hls.2
+    have : sint.Z v.Cluster'.Servers'.len = D.cluster.ns := by omega
     word
-  have hnat : uint.nat v.Kit'.Servers'.len = D.kit.ns := by word
+  have hnat : uint.nat v.Cluster'.Servers'.len = D.cluster.ns := by word
   (try wp_auto)
   wp_apply (wp_CheckConfig v D) $$ [] as %cp ⟨#Hcfg, %Hb⟩
   · iframe #; ipureintro; exact hwf
   (try wp_auto)
-  wp_apply (wp_New P v.Kit'.Servers'.len cp (hraft_ant.checkCfg D) dump) $$ [HG] as %s ⟨#Hcoll, %Hsnn⟩
+  wp_apply (wp_New P v.Cluster'.Servers'.len cp (hraft_ant.checkCfg D) dump) $$ [HG] as %s ⟨#Hcoll, %Hsnn⟩
   · iframe #
     rw [hnat]
     iframe HG

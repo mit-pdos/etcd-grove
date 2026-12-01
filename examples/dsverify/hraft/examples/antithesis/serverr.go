@@ -44,18 +44,18 @@ func nextGen(dir string) uint64 {
 // state machine and transport, Attach, and the API. It returns only if raft cannot start or a
 // store's file does not decode.
 func ServerR(d Deployment, i uint64, dir string, tm Timing) {
-	if !hraftnet.WellFormed(d.Kit) || uint64(len(d.Kit.Servers)) <= i {
+	if !hraftnet.WellFormed(d.Cluster) || uint64(len(d.Cluster.Servers)) <= i {
 		return
 	}
 	id := i + 1
-	n := uint64(len(d.Kit.Servers))
-	me := d.Kit.Servers[id-1]
+	n := uint64(len(d.Cluster.Servers))
+	me := d.Cluster.Servers[id-1]
 	conf := raftConfig(id, tm, d.PreVote)
 	if err := raft.ValidateConfig(conf); err != nil {
 		panic("antithesis: " + err.Error())
 	}
 	Register()
-	inner := rpctransport.New(hraftnet.ServerAddr(id), hraftnet.Peers(d.Kit), time.Duration(hraftnet.RPCTimeoutMs)*time.Millisecond)
+	inner := rpctransport.New(hraftnet.ServerAddr(id), hraftnet.Peers(d.Cluster), time.Duration(hraftnet.RPCTimeoutMs)*time.Millisecond)
 	srv := rpc.NewServer()
 	if err := srv.Register(inner.Receiver()); err != nil {
 		return

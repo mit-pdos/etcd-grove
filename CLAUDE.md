@@ -184,7 +184,7 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   `PLAIN_PARTS`; boot table: its entry of `DRIVERS`. Nothing outside it imports it; trust base:
   `etc/tcb-collections/paxos.txt`.
 - `Hraft/` is another (`notes/hraft-plain-plan.md`; until 2026-12-01 the kit dsv-hraft in `Dsverify/`):
-  hashicorp raft (dsverify-lab's fork of hashicorp/raft v1.8.0) with our driver
+  hashicorp raft (dsverify-lab's fork of hashicorp/raft v1.8.0) with our self-checking workload
   `examples/dsverify/hraft/examples/hraftnet` (its restartable servers `rserver` over the file extension)
   and the traced deployment of Antithesis's model `examples/antithesis` (project `hraft`), over `Net/`'s
   `net`, net/rpc, net/http and remote, the main tree's lintest and porcupine, and its own copy of the

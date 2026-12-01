@@ -47,12 +47,12 @@ theorem ServerNames.wp_proof (wp_ServerID : hraftnet.ServerID.spec (GF := GF))
   ihave Hnil := ownSlice_nil (V := GoString) (GF := GF) (DFrac.own 1)
   ihave Hcap := ownSliceCap_nil (V := GoString) (GF := GF)
   wp_auto
-  have hlen : (hraft_ant.serverNames D).length = D.kit.ns := by simp [hraft_ant.serverNames]
+  have hlen : (hraft_ant.serverNames D).length = D.cluster.ns := by simp [hraft_ant.serverNames]
   ihave IH : iprop(∃ (i : w64) (osl : GoSlice),
       "i" ∷ i_ptr ↦ i ∗ "ns" ∷ ns_ptr ↦ osl ∗
       "Hns" ∷ osl ↦* (hraft_ant.serverNames D).take (uint.nat i - 1) ∗
       "Hcap" ∷ ownSliceCap GoString osl (DFrac.own 1) ∗
-      "%Hi" ∷ ⌜1 ≤ uint.nat i ∧ uint.nat i ≤ D.kit.ns + 1⌝) $$ [i ns Hnil Hcap]
+      "%Hi" ∷ ⌜1 ≤ uint.nat i ∧ uint.nat i ≤ D.cluster.ns + 1⌝) $$ [i ns Hnil Hcap]
   · iexists _, _
     iframe
     rw [show uint.nat (W64 1) - 1 = 0 from rfl, List.take_zero]
@@ -65,9 +65,9 @@ theorem ServerNames.wp_proof (wp_ServerID : hraftnet.ServerID.spec (GF := GF))
   wp_for IH
   obtain ⟨hi1, hi2⟩ := Hi
   wp_if_destruct
-  · have hlt : uint.nat i - 1 < D.kit.ns := by
-      have : uint.nat i ≤ D.kit.servers.length := by rw [Hsl.1]; word
-      show uint.nat i - 1 < D.kit.servers.length
+  · have hlt : uint.nat i - 1 < D.cluster.ns := by
+      have : uint.nat i ≤ D.cluster.servers.length := by rw [Hsl.1]; word
+      show uint.nat i - 1 < D.cluster.servers.length
       omega
     wp_apply wp_ServerID
     try wp_auto
@@ -99,9 +99,9 @@ theorem ServerNames.wp_proof (wp_ServerID : hraftnet.ServerID.spec (GF := GF))
     iframe
     ipureintro
     constructor <;> word
-  · have hni : uint.nat i - 1 = D.kit.ns := by
-      have : ¬ uint.nat i ≤ D.kit.servers.length := by rw [Hsl.1]; word
-      show uint.nat i - 1 = D.kit.servers.length
+  · have hni : uint.nat i - 1 = D.cluster.ns := by
+      have : ¬ uint.nat i ≤ D.cluster.servers.length := by rw [Hsl.1]; word
+      show uint.nat i - 1 = D.cluster.servers.length
       have := hi2; unfold hraft_dist.Deployment.ns at this
       omega
     rw [hni, ← hlen, List.take_length]

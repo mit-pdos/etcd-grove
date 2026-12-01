@@ -74,21 +74,6 @@ noncomputable def rpcNotModelled.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] rpcNotModelled.ty
 
-@[reducible] noncomputable def MaxServers [GooseExts] [GoGlobalContext] : val :=
-  #(W64 255)
-
-@[reducible] noncomputable def MaxClients [GooseExts] [GoGlobalContext] : val :=
-  #(W64 8)
-
-@[reducible] noncomputable def confAck [GooseExts] [GoGlobalContext] : val :=
-  #(107 : Int)
-
-@[reducible] noncomputable def WayLog [GooseExts] [GoGlobalContext] : val :=
-  #(W64 0)
-
-@[reducible] noncomputable def ElemLen [GooseExts] [GoGlobalContext] : val :=
-  #(8 : Int)
-
 @[reducible] noncomputable def MaxOps [GooseExts] [GoGlobalContext] : val :=
   #(W64 1048576)
 
@@ -119,6 +104,21 @@ attribute [irreducible] rpcNotModelled.ty
 @[reducible] noncomputable def AttemptMs [GooseExts] [GoGlobalContext] : val :=
   #(W64 30000)
 
+@[reducible] noncomputable def MaxServers [GooseExts] [GoGlobalContext] : val :=
+  #(W64 255)
+
+@[reducible] noncomputable def MaxClients [GooseExts] [GoGlobalContext] : val :=
+  #(W64 256)
+
+@[reducible] noncomputable def confAck [GooseExts] [GoGlobalContext] : val :=
+  #(107 : Int)
+
+@[reducible] noncomputable def WayLog [GooseExts] [GoGlobalContext] : val :=
+  #(W64 0)
+
+@[reducible] noncomputable def ElemLen [GooseExts] [GoGlobalContext] : val :=
+  #(8 : Int)
+
 noncomputable def WellFormed [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet.WellFormed"
 
@@ -128,8 +128,8 @@ noncomputable def AddrOk [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def decimal [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet.decimal"
 
-noncomputable def KitDeployment [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/hashicorp/raft/examples/hraftnet.KitDeployment"
+noncomputable def ExampleDeployment [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.ExampleDeployment"
 
 noncomputable def rnd [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet.rnd"
@@ -647,7 +647,7 @@ noncomputable def RemoteCheck [GooseExts] [GoGlobalContext] : GoString :=
 /-- Addrs is every address of d: the servers' net/rpc addresses, then their configuration
     addresses, then the client machines'.
 
-    go: deployment.go:35:21 -/
+    go: deployment.go:34:21 -/
 noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -717,10 +717,10 @@ noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Member.ty))) (Pair (Var "s") (Var "$value"))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
 
-/-- WellFormed says whether d is a deployment the kit runs: 1 to MaxServers servers, 1 to
+/-- WellFormed says whether d is a deployment the driver runs: 1 to MaxServers servers, 1 to
     MaxClients clients, and every address (Addrs) valid (AddrOk) and distinct from the others.
 
-    go: deployment.go:51:6 -/
+    go: deployment.go:50:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -791,7 +791,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     1-223, the port 1-65535 outside Linux's ephemeral range. etcd/dist's deployment.AddrOk's code
     (itself kvnet.AddrOk's), copied with its decimal helper, so that its proof is reused.
 
-    go: deployment.go:70:6 -/
+    go: deployment.go:69:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -901,7 +901,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:100:6 -/
+    go: deployment.go:99:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -973,14 +973,14 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- KitDeployment is the deployment the kit ran at before the deployment value (and the
-    multi-process runs', examples/dsverify/hraftrobust's, and the tests'): six servers and five
+/-- ExampleDeployment is an example deployment (the multi-process runs', examples/dsverify/hraftrobust's,
+    and the tests'; until 2026-12-01 KitDeployment, the driver's): six servers and five
     clients, machine k at 10.77.k.1 (examples/lib/robust's machine addresses), servers 1..6 on
     machines 1..6 (net/rpc at port 7700, the configuration at 7701), clients 0..4 on machines 7..11
     (port 7700).
 
-    go: deployment.go:119:6 -/
-noncomputable def KitDeployment.impl [GooseExts] [GoGlobalContext] : val :=
+    go: deployment.go:118:6 -/
+noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (App (Val (GoInstruction (GoZeroVal Deployment.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -1013,7 +1013,7 @@ noncomputable def KitDeployment.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- rnd is a number below n, at random (in the theorem, any).
 
-    go: kit.go:45:6 -/
+    go: hraftnet.go:45:6 -/
 noncomputable def rnd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -1029,7 +1029,7 @@ noncomputable def rnd.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- chooseN0 is the first configuration's number of voters, for n servers (n > 0): 1 to n, at random.
 
-    go: kit.go:55:6 -/
+    go: hraftnet.go:55:6 -/
 noncomputable def chooseN0.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -1046,7 +1046,7 @@ noncomputable def chooseN0.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- configure sends n0 to every server machine of d, each until it acknowledges it.
 
-    go: kit.go:60:6 -/
+    go: hraftnet.go:60:6 -/
 noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n0"
@@ -1078,7 +1078,7 @@ noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
 /-- sendConf sends n0 (one byte) to the machine at addr and waits for its acknowledgment; true if
     acknowledged.
 
-    go: kit.go:70:6 -/
+    go: hraftnet.go:70:6 -/
 noncomputable def sendConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "n0"
@@ -1172,7 +1172,7 @@ noncomputable def sendConf.impl [GooseExts] [GoGlobalContext] : val :=
     the first is sent on ch. A connection that fails, or whose byte is not a size, is closed
     without an answer.
 
-    go: kit.go:90:6 -/
+    go: hraftnet.go:90:6 -/
 noncomputable def awaitConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "n"
@@ -1264,7 +1264,7 @@ noncomputable def awaitConf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- pushLog is l with v appended (a fresh slice).
 
-    go: kit.go:152:6 -/
+    go: hraftnet.go:152:6 -/
 noncomputable def pushLog.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam "v"
@@ -1298,7 +1298,7 @@ noncomputable def pushLog.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- pushPend is p with x appended (a fresh slice).
 
-    go: kit.go:160:6 -/
+    go: hraftnet.go:160:6 -/
 noncomputable def pushPend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "x"
@@ -1333,7 +1333,7 @@ noncomputable def pushPend.impl [GooseExts] [GoGlobalContext] : val :=
 /-- findPend is the index of an append of v pending in p that may take effect after the list's
     first k elements (its At is at most k), and whether there is one.
 
-    go: kit.go:169:6 -/
+    go: hraftnet.go:169:6 -/
 noncomputable def findPend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "v"
@@ -1383,7 +1383,7 @@ noncomputable def findPend.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- erasePend is p without its element i (a fresh slice).
 
-    go: kit.go:179:6 -/
+    go: hraftnet.go:179:6 -/
 noncomputable def erasePend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "i"
@@ -1428,7 +1428,7 @@ noncomputable def erasePend.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- split8 is v cut into its 8-byte elements, if its length is a multiple of 8.
 
-    go: kit.go:190:6 -/
+    go: hraftnet.go:190:6 -/
 noncomputable def split8.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -1489,7 +1489,7 @@ noncomputable def split8.impl [GooseExts] [GoGlobalContext] : val :=
     that element that may come there (greedy: taking the next element of s.Log first is never
     worse, and a pending append that may come at one place may come at any later one).
 
-    go: kit.go:207:6 -/
+    go: hraftnet.go:207:6 -/
 noncomputable def «match».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "r"
@@ -1617,7 +1617,7 @@ noncomputable def «match».impl [GooseExts] [GoGlobalContext] : val :=
     list's end; a read answers the list, with any of the pending appends that took effect by then
     in it, each once, in some order consistent with when it was made (match).
 
-    go: kit.go:235:6 -/
+    go: hraftnet.go:235:6 -/
 noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "in"
@@ -1743,7 +1743,7 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
 /-- equal says whether a and b are the same state: the same list and the same pending appends (each
     element and At), in the same order.
 
-    go: kit.go:257:6 -/
+    go: hraftnet.go:257:6 -/
 noncomputable def equal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1822,7 +1822,7 @@ noncomputable def equal.impl [GooseExts] [GoGlobalContext] : val :=
     where they may go; a pending append's input is its element's), so two equal states are the same
     model state, and porcupine merges them.
 
-    go: kit.go:280:6 -/
+    go: hraftnet.go:280:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -1898,7 +1898,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- encStr appends s to b, its length (one byte) first; s is shorter than 256 bytes.
 
-    go: kit.go:292:6 -/
+    go: hraftnet.go:292:6 -/
 noncomputable def encStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "s"
@@ -1926,7 +1926,7 @@ noncomputable def encStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decStr is the string encStr put at b's start and the rest of b, if b starts with one.
 
-    go: kit.go:298:6 -/
+    go: hraftnet.go:298:6 -/
 noncomputable def decStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1979,7 +1979,7 @@ noncomputable def decStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- encLStr appends s to b, its length (8 bytes, little-endian) first.
 
-    go: kit.go:307:6 -/
+    go: hraftnet.go:307:6 -/
 noncomputable def encLStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "s"
@@ -2022,7 +2022,7 @@ noncomputable def encLStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decLStr is the string encLStr put at b's start and the rest of b, if b starts with one.
 
-    go: kit.go:316:6 -/
+    go: hraftnet.go:316:6 -/
 noncomputable def decLStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2107,7 +2107,7 @@ noncomputable def decLStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- flag is 1 for true, 0 for false.
 
-    go: kit.go:331:6 -/
+    go: hraftnet.go:331:6 -/
 noncomputable def flag.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "x"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
@@ -2136,7 +2136,7 @@ noncomputable def flag.impl [GooseExts] [GoGlobalContext] : val :=
     and found flags, then V (its length in 8 bytes: a read's list may be long). An append's input is
     decoded only with an 8-byte element and way 0 (newGen makes no other).
 
-    go: kit.go:342:6 -/
+    go: hraftnet.go:342:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -2387,7 +2387,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
     that occurs twice in a list was applied twice), or a read in a random way. (A client index past
     nc, which remote.Check never passes, shares the counter of c mod nc.)
 
-    go: kit.go:386:6 -/
+    go: hraftnet.go:386:6 -/
 noncomputable def newGen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
@@ -2461,7 +2461,7 @@ noncomputable def newGen.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- attempt is AttemptMs as a duration.
 
-    go: kit.go:402:6 -/
+    go: hraftnet.go:402:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -2478,7 +2478,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
     (WellFormed); otherwise it picks n0 and sends it, starts the admin, then checks the clients'
     operations, a random 1 to MaxOps each (remote.Check panics if porcupine rejects the history).
 
-    go: kit.go:411:6 -/
+    go: hraftnet.go:411:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -2515,7 +2515,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
 /-- chooseOps is the number of operations each client makes: 1 to MaxOps, at random (as n0 and
     raft's options are: the theorem covers every number drawn).
 
-    go: kit.go:423:6 -/
+    go: hraftnet.go:423:6 -/
 noncomputable def chooseOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2532,7 +2532,7 @@ noncomputable def chooseOps.impl [GooseExts] [GoGlobalContext] : val :=
 /-- remoteCheck checks d's clients' operations, ops each: remote.Check panics if porcupine rejects
     the history (it runs to completion, with no timeout).
 
-    go: kit.go:429:6 -/
+    go: hraftnet.go:429:6 -/
 noncomputable def remoteCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "ops"
@@ -2553,7 +2553,7 @@ noncomputable def remoteCheck.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- The admin's requests (API methods), by kind.
 
-    go: kit.go:434:6 -/
+    go: hraftnet.go:434:6 -/
 noncomputable def adminMethods.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -2580,7 +2580,7 @@ noncomputable def adminMethods.impl [GooseExts] [GoGlobalContext] : val :=
     removed server keeps running and may be added again. Every request waits for its answer
     (APITimeoutMs at most); its outcome does not matter.
 
-    go: kit.go:446:6 -/
+    go: hraftnet.go:446:6 -/
 noncomputable def admin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -2660,7 +2660,7 @@ noncomputable def admin.impl [GooseExts] [GoGlobalContext] : val :=
 /-- adminTarget is the server the admin asks: a random server j, or, one time in two, the leader j
     names (its Status), if it names one of the servers (conns: one per server, index id-1).
 
-    go: kit.go:465:6 -/
+    go: hraftnet.go:465:6 -/
 noncomputable def adminTarget.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "conns"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2751,7 +2751,7 @@ noncomputable def adminTarget.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- serverConns is a connection to every server's API in d (index id-1).
 
-    go: kit.go:489:6 -/
+    go: hraftnet.go:489:6 -/
 noncomputable def serverConns.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Val #())))
@@ -2787,7 +2787,7 @@ noncomputable def serverConns.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- apiTimeout is how long a call to a server's API waits for its answer.
 
-    go: kit.go:498:6 -/
+    go: hraftnet.go:498:6 -/
 noncomputable def apiTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -2802,7 +2802,7 @@ noncomputable def apiTimeout.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- opID is the 8-byte id of client c's operation seq: c in the top byte, seq below.
 
-    go: kit.go:512:6 -/
+    go: hraftnet.go:512:6 -/
 noncomputable def opID.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "seq"
@@ -2845,7 +2845,7 @@ noncomputable def opID.impl [GooseExts] [GoGlobalContext] : val :=
 /-- command is the log command of client c's operation seq on input x (package service's format):
     a put with its value, or a get.
 
-    go: kit.go:523:6 -/
+    go: hraftnet.go:523:6 -/
 noncomputable def command.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "seq"
@@ -2890,7 +2890,7 @@ noncomputable def command.impl [GooseExts] [GoGlobalContext] : val :=
     is an Apply: final when done (the FSM's answer) or unknown; a read outside the log is final
     when answered; a call that was sent but got no answer is final and unknown.
 
-    go: kit.go:534:15 -/
+    go: hraftnet.go:534:15 -/
 noncomputable def Sys.«try».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "j"
@@ -3081,7 +3081,7 @@ noncomputable def Sys.«try».impl [GooseExts] [GoGlobalContext] : val :=
 /-- op is the client's operation x: tried at the servers in turn, starting at the one that took the
     last operation, at most Tries times, RetryMs apart; unknown if no server took it.
 
-    go: kit.go:571:15 -/
+    go: hraftnet.go:571:15 -/
 noncomputable def Sys.op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "x"
@@ -3157,7 +3157,7 @@ noncomputable def Sys.op.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at
     once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs client.
 
-    go: kit.go:587:6 -/
+    go: hraftnet.go:587:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -3182,7 +3182,7 @@ noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
     whose client is a fresh Sys (its first server at random) and whose operation is op. It never
     returns.
 
-    go: kit.go:597:6 -/
+    go: hraftnet.go:597:6 -/
 noncomputable def client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -14958,7 +14958,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   WellFormed_unfold : FuncUnfold WellFormed [] WellFormed.impl
   AddrOk_unfold : FuncUnfold AddrOk [] AddrOk.impl
   decimal_unfold : FuncUnfold decimal [] decimal.impl
-  KitDeployment_unfold : FuncUnfold KitDeployment [] KitDeployment.impl
+  ExampleDeployment_unfold : FuncUnfold ExampleDeployment [] ExampleDeployment.impl
   rnd_unfold : FuncUnfold rnd [] rnd.impl
   chooseN0_unfold : FuncUnfold chooseN0 [] chooseN0.impl
   configure_unfold : FuncUnfold configure [] configure.impl
@@ -15156,7 +15156,7 @@ attribute [instance] Assumptions.Member_instance
   Assumptions.WellFormed_unfold
   Assumptions.AddrOk_unfold
   Assumptions.decimal_unfold
-  Assumptions.KitDeployment_unfold
+  Assumptions.ExampleDeployment_unfold
   Assumptions.rnd_unfold
   Assumptions.chooseN0_unfold
   Assumptions.configure_unfold

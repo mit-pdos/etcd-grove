@@ -81,7 +81,7 @@ def collShare (P : ReportProto GF) (W : net.rpc.RpcWorld GF)
     (D : hraft_ant.Deployment) : IProp GF :=
   iprop(⌜P.Laws ∧ collSS P W D.collector⌝ ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) W D.collector [] [] ∗
-    drawClaim (P.G (List.replicate D.kit.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) }))
+    drawClaim (P.G (List.replicate D.cluster.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) }))
 
 /-- The report service takes net/rpc's server errors (`Server.Accept`'s `srvServes`). -/
 theorem collSvc_errOk (P : ReportProto GF) : ⊢ net.rpc.errOk (collSvc P) := by

@@ -46,7 +46,7 @@ theorem CheckConfig.wp_proof (wp_ServerNames : ServerNames.spec (GF := GF))
   imod ownSlice_persist $$ Hsl with #Hsl
   try wp_auto
   have hlen : ((hraft_ant.serverNames D).length : Int) + 1 < 2 ^ 63 := by
-    have h1 : (hraft_ant.serverNames D).length = D.kit.ns := by simp [hraft_ant.serverNames]
+    have h1 : (hraft_ant.serverNames D).length = D.cluster.ns := by simp [hraft_ant.serverNames]
     have h2 := Hwf.1.ns_le
     have h3 : hraft_dist.maxServers = 255 := rfl
     omega

@@ -26,7 +26,7 @@ open github_com.hashicorp.raft.examples.hraftnet
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 /-- `RemoteCheck(d, ops)`, `1 ≤ ops ≤ 2 ^ 20`: remote's `Check` of the operations of the deployment
-`D`'s clients (1 to 8 of them), `ops` each (inputs from `newGen(len(d.Clients))`), against the list of appends' porcupine model (`Model()`, `regS`) of the far side's store
+`D`'s clients (1 to 256 of them), `ops` each (inputs from `newGen(len(d.Clients))`), against the list of appends' porcupine model (`Model()`, `regS`) of the far side's store
 `regR g`; it returns (porcupine accepts the history). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.RemoteCheck.spec : Prop :=
   ∀ (g : GName) (γp : PendNames) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment)

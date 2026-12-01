@@ -588,7 +588,7 @@ noncomputable def ServerNames.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0")))))))) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ns"))
   (Let "$a1" (Let "$sl0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))
@@ -657,7 +657,7 @@ noncomputable def Collect.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0"))))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve CheckConfig []))) (Val #())) (Var "$a0")))
@@ -708,11 +708,11 @@ noncomputable def Collect.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- WellFormed says whether d is a deployment the programs run: the kit's (hraftnet.WellFormed: at
+/-- WellFormed says whether d is a deployment the programs run: the cluster's (hraftnet.WellFormed: at
     most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least
-    MinServers servers, and the collector's address valid and distinct from the kit's.
+    MinServers servers, and the collector's address valid and distinct from the cluster's.
 
-    go: deployment.go:35:6 -/
+    go: deployment.go:36:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -726,7 +726,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty) go!"Addrs"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))) (Val #()))
+  (Let "$range" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty) go!"Addrs"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))) (Val #()))
   (Let "a" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val (slice.forRange go.string)) (Var "$range"))
   (Lam "$key"
@@ -746,8 +746,8 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$key")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "a") (Var "$value")))))))))))))
-  (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0")))) (Val MinServers)))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Collector"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AddrOk []))) (Val #())) (Var "$a0")))))
   (Let "$r0" (Val #false)
@@ -762,7 +762,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MachineAddr is examples/lib/robust's address of machine k (from 1), at port p.
 
-    go: deployment.go:51:6 -/
+    go: deployment.go:52:6 -/
 noncomputable def MachineAddr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "p"
@@ -784,7 +784,7 @@ noncomputable def MachineAddr.impl [GooseExts] [GoGlobalContext] : val :=
     n+1..n+m, the collector on machine n+m+1 (and the orchestrator on n+m+2, which listens
     nowhere).
 
-    go: deployment.go:58:6 -/
+    go: deployment.go:59:6 -/
 noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -818,14 +818,14 @@ noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "c")) (App (Val (GoInstruction (GoLoad go.int))) (Var "m")))))) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Clients"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Clients"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))))
   (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val Port))
   (App (App (App (Val (GoInstruction (FuncResolve MachineAddr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Clients"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Clients"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))) (Var "$r0")))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "c")) (Val #(W64 1)))))))))))
@@ -836,7 +836,7 @@ noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (Let "$a1" (Let "$sl0" (Let "$v0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val Port))
   (App (App (App (Val (GoInstruction (FuncResolve MachineAddr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -847,7 +847,7 @@ noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))) (Var "$r0")))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (Val #(W64 1)))))))))))
@@ -858,7 +858,7 @@ noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ConfigName is the TLC configuration of Antithesis's spec/ that d's stream is checked with
     (their Server sets are raft1..raft3 and raft1..raft5), "" for another size.
 
-    go: deployment.go:73:21 -/
+    go: deployment.go:74:21 -/
 noncomputable def Deployment.ConfigName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -877,7 +877,7 @@ noncomputable def Deployment.ConfigName.impl [GooseExts] [GoGlobalContext] : val
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 5)))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"RaftBinding")) (App (Val (GoInstruction (GoLoad go.string))) (Var "pv")))) (Val #(go!"5.cfg"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -887,7 +887,7 @@ noncomputable def Deployment.ConfigName.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 3)))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"RaftBinding")) (App (Val (GoInstruction (GoLoad go.string))) (Var "pv")))) (Val #(go!".cfg"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -907,7 +907,7 @@ noncomputable def Deployment.ConfigName.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "pv") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- admin is the kit's admin restricted to what the model has and the stage's scope (design note
+/-- admin is the driver's admin restricted to what the model has and the stage's scope (design note
     §4): forever, at most adminMs apart, a leadership transfer (to the server raft picks, or to a
     random one), at a random server or the leader one names; a snapshot too with ScopeSnapshots (H4).
     No membership change: the model's voter set is fixed. Every request waits for its answer
@@ -992,7 +992,7 @@ noncomputable def admin.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Orch is the orchestrator machine's program: it returns at once if d is not well formed
     (WellFormed); otherwise it runs OrchRun with a random 1 to MaxOps operations per client and the
-    kit's admin pause.
+    driver's admin pause.
 
     go: orch.go:37:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1010,7 +1010,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- OrchRun is the orchestrator (1 <= ops <= MaxOps): the restricted admin (a request at most
     adminMs apart), alone for warmMs, then remote.Check of ops operations per client (it panics if
-    porcupine rejects the history: the kit's check). No configure step: every server bootstraps
+    porcupine rejects the history: the driver's check). No configure step: every server bootstraps
     the whole cluster itself.
 
     go: orch.go:45:6 -/
@@ -1026,13 +1026,13 @@ noncomputable def OrchRun.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d")))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "adminMs"))
   (Let "$go" (App (Val (GoInstruction (FuncResolve admin []))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d")))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ops"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
@@ -1052,7 +1052,7 @@ noncomputable def OrchRun.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
 
 /-- Client is the program of the machine of d's client c: it returns at once if d is not well
-    formed (WellFormed); otherwise it is the kit's client (hraftnet.Client, unchanged).
+    formed (WellFormed); otherwise it is the driver's client (hraftnet.Client, unchanged).
 
     go: orch.go:57:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1063,7 +1063,7 @@ noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d")))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Client []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
@@ -16983,7 +16983,7 @@ noncomputable def raftConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Config.ty)))) (Pair (Var "conf") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Config.ty)))) (Var "$res0")))))))
 
-/-- Server is the program of the machine of d's server i (0 <= i < len(d.Kit.Servers); raft server
+/-- Server is the program of the machine of d's server i (0 <= i < len(d.Cluster.Servers); raft server
     ID i+1), a machine that never crashes: it returns at once if d is not well formed (WellFormed) or
     i is not a server's index; otherwise it runs server.
 
@@ -17000,7 +17000,7 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1))))
   (App (App (App (Val (GoInstruction (FuncResolve server []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))))
   (App (Val doReturn)
   (Val #()))
@@ -17008,10 +17008,10 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- server is server id's program (1 <= id <= len(d.Kit.Servers)) in the well-formed deployment d:
+/-- server is server id's program (1 <= id <= len(d.Cluster.Servers)) in the well-formed deployment d:
     raft over in-memory log and stable stores, bootstrapped with every server as a voter (through
-    the stores themselves, unreported), and no snapshot store (tracer.NoSnapshots), with the kit's
-    list as its state machine, over the kit's net/rpc transport, every step at raft's stores, state
+    the stores themselves, unreported), and no snapshot store (tracer.NoSnapshots), with the driver's
+    list as its state machine, over the driver's net/rpc transport, every step at raft's stores, state
     machine, transport and role reported to the collector (package tracer: its boot first, what the
     stores hold, then each step acknowledged before raft goes on), and its raft RPCs and its API
     served on one net/rpc server at its RPC address. It returns only if its raft configuration is
@@ -17025,11 +17025,11 @@ noncomputable def server.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "id" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "id"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0"))))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id")) (Val #(W64 1))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id")) (Val #(W64 1))))))))
   (Let "me" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
@@ -17050,7 +17050,7 @@ noncomputable def server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerAddr []))) (Val #())) (Var "$a0")))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Kit"))) (Var "d")))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Peers []))) (Val #())) (Var "$a0")))
   (Let "$a2" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (Convert go.uint64 _root_.Perennial.time.Duration.ty))) (Val #(W64 500))) (Val #(W64 1000000))))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
@@ -17255,7 +17255,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
 
 structure Deployment [GooseExts] where
   mk ::
-  Kit' : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment
+  Cluster' : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment
   Collector' : GoString
   PreVote' : Bool
 
@@ -17263,7 +17263,7 @@ noncomputable instance Deployment.zero_val [GooseExts] : ZeroVal Deployment :=
   ⟨Deployment.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Deployment.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"Kit" _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty),
+  [(go.field_decl.FieldDecl go!"Cluster" _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty),
 (go.field_decl.FieldDecl go!"Collector" go.string),
 (go.field_decl.FieldDecl go!"PreVote" go.bool)]
 
@@ -17280,8 +17280,8 @@ noncomputable instance equals_unfold_Deployment [GooseExts] [GoGlobalContext] :
 class Deployment.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Deployment.underlying Deployment
   underlying : go.UnderlyingDirectedEq Deployment.ty Deployment.underlying
-  get_Kit : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Kit") #x (Val #(x.Kit'))
-  set_Kit : ∀ (x : Deployment) (y : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Kit") (PairV #x #y) (Val #(({ x with Kit' := y } : Deployment)))
+  get_Cluster : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Cluster") #x (Val #(x.Cluster'))
+  set_Cluster : ∀ (x : Deployment) (y : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Cluster") (PairV #x #y) (Val #(({ x with Cluster' := y } : Deployment)))
   get_Collector : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Collector") #x (Val #(x.Collector'))
   set_Collector : ∀ (x : Deployment) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Collector") (PairV #x #y) (Val #(({ x with Collector' := y } : Deployment)))
   get_PreVote : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"PreVote") #x (Val #(x.PreVote'))
@@ -17294,8 +17294,8 @@ class Deployment.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
 
 attribute [instance] Deployment.TypeAssumptions.type_repr
   Deployment.TypeAssumptions.underlying
-  Deployment.TypeAssumptions.get_Kit
-  Deployment.TypeAssumptions.set_Kit
+  Deployment.TypeAssumptions.get_Cluster
+  Deployment.TypeAssumptions.set_Cluster
   Deployment.TypeAssumptions.get_Collector
   Deployment.TypeAssumptions.set_Collector
   Deployment.TypeAssumptions.get_PreVote

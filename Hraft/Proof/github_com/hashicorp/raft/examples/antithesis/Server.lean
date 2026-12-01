@@ -54,21 +54,21 @@ theorem Server.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   ihave %Hls := ownSlice_len _ _ _ $$ Hs
   rw [List.length_map] at Hls
   have hns := hwf.1.ns_le
-  have hul : uint.Z v.Kit'.Servers'.len = D.kit.ns := by
-    have h3 : ((sint.nat v.Kit'.Servers'.len : Nat) : Int) = sint.Z v.Kit'.Servers'.len :=
+  have hul : uint.Z v.Cluster'.Servers'.len = D.cluster.ns := by
+    have h3 : ((sint.nat v.Cluster'.Servers'.len : Nat) : Int) = sint.Z v.Cluster'.Servers'.len :=
       Int.toNat_of_nonneg Hls.2
-    have h4 : D.kit.ns = sint.nat v.Kit'.Servers'.len := Hls.1
-    have : 0 ≤ sint.Z v.Kit'.Servers'.len := Hls.2
-    have : sint.Z v.Kit'.Servers'.len = D.kit.ns := by omega
+    have h4 : D.cluster.ns = sint.nat v.Cluster'.Servers'.len := Hls.1
+    have : 0 ≤ sint.Z v.Cluster'.Servers'.len := Hls.2
+    have : sint.Z v.Cluster'.Servers'.len = D.cluster.ns := by omega
     word
   wp_auto
   wp_if_destruct
   · iapply HΦ; itrivial
-  have hi : uint.nat i < D.kit.ns := by word
-  have hwi : hraft_ant.wellFormed D ∧ uint.nat i < D.kit.ns := ⟨hwf, hi⟩
+  have hi : uint.nat i < D.cluster.ns := by word
+  have hwi : hraft_ant.wellFormed D ∧ uint.nat i < D.cluster.ns := ⟨hwf, hi⟩
   ispecialize Hsh $$ %hwi
   icases Hsh with ⟨%T, Hsh⟩
-  ihave %HT : ⌜D.kit = T.K.D⌝ $$ [Hsh]
+  ihave %HT : ⌜D.cluster = T.K.D⌝ $$ [Hsh]
   · iunfold antSrvShare at Hsh
     icases Hsh with ⟨%H, -⟩
     ipureintro; exact H.2.2.1

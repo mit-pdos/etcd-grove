@@ -181,7 +181,7 @@ def antSrvLaws.law : Prop :=
     [github_com.hashicorp.raft.Assumptions] [github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
     [ReceiptBoundLe GF (2 ^ 62)]
     (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg),
-    hraft_ant.wellFormed D → D.kit = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp →
+    hraft_ant.wellFormed D → D.cluster = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp →
     ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit (hG := hG) N ch i) ∗ □ ch.ext ∗
       ⌜∀ j o, ch.elect.pvSt j o = pvStA N.γ j o⌝ ∗
       ⌜∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
@@ -208,11 +208,11 @@ theorem sidsUpTo_get (n j : Nat) (hj : 1 ≤ j ∧ j ≤ n) :
 theorem runNames_dec (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (γg : GNames)
     (hγ : RunNames D γg) : γg.cv γg.g.data = γg.srvs := by
   obtain ⟨hs, hg, hcv, -⟩ := hγ
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
-  have hn0 : 1 ≤ D.kit.ns ∧ D.kit.ns ≤ D.kit.ns := ⟨hD.1.ns_pos, Nat.le_refl _⟩
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
+  have hn0 : 1 ≤ D.cluster.ns ∧ D.cluster.ns ≤ D.cluster.ns := ⟨hD.1.ns_pos, Nat.le_refl _⟩
   rw [hcv, hg, hs]
-  show cfgDec (sidsUpTo D.kit.ns) (encodeServers (bootSrvs D.kit.ns)) = sidsUpTo D.kit.ns
-  rw [cfgDec_encode _ _ (srvsOkIn_bootSrvs D.kit.ns D.kit.ns hn0 (by omega)), srvVoters_bootSrvs]
+  show cfgDec (sidsUpTo D.cluster.ns) (encodeServers (bootSrvs D.cluster.ns)) = sidsUpTo D.cluster.ns
+  rw [cfgDec_encode _ _ (srvsOkIn_bootSrvs D.cluster.ns D.cluster.ns hn0 (by omega)), srvVoters_bootSrvs]
 
 theorem sstBoot_term : curTermD sstBoot = 1 := by
   have h1 : sstBoot.ints.lookup (go!"CurrentTerm" : List w8) = some (W64 1) := by
@@ -259,11 +259,11 @@ the start's choices `T` (its link `lkC`, its run's protocol), so that the start 
 heap (`srvArmP`). -/
 theorem ant_srvArm (T : SrvT GF) (γa : SID → GName) (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D)
     (hT : RunNames D T.γ) (hids : T.ac.ids = T.γ.srvs) (hlk : T.ac.lk = lkC T.ac.γ T.ac.γg T.ac.ids γa)
-    (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.kit.ns) :
+    (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.cluster.ns) :
     antInv T.ac ∗ gprot.Inv T.γ ⊢ srvArm T (W64 (j : Int)) := by
   iintro ⟨#Hai, #HI⟩
   have hdec := runNames_dec D hD T.γ hT
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
   have hnd : T.ac.ids.Nodup := by rw [hids, hT.1]; exact sidsUpTo_nodup _ (by omega)
   have hi : sidOf (W64 (j : Int)) ∈ T.ac.ids := by rw [hids, hT.1]; exact sidOf_mem_sidsUpTo j _ hj
   have hin : sidOf (W64 (j : Int)) ∈ T.γ.cv T.γ.g.data := by rw [hdec, ← hids]; exact hi
@@ -369,7 +369,7 @@ variable [csem : github_com.hashicorp.raft.examples.antithesis.collector.Assumpt
 /-- The kit's names of the run: every size's protocol the run's one `γg`. -/
 abbrev antK (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (γg : GNames) (hcp : γg.cp = antCp)
     (γc : GName) (g : hraftnet.KG) (fr : GName) (W : net.rpc.RpcWorld GF) (sh : GName) : HK GF :=
-  ⟨D.kit, hD.1, γc, fun _ => γg, g, fr, W, sh, fun _ d hd => by rw [hcp]; exact hd⟩
+  ⟨D.cluster, hD.1, γc, fun _ => γg, g, fr, W, sh, fun _ d hd => by rw [hcp]; exact hd⟩
 
 /-- **The world's services**, of the start's choices `T0`: at server `j`'s address the traced transport's
 `RaftRPC` (`raftSvcT`) and the kit's `API`; at the collector's the report service; nothing else. -/
@@ -407,7 +407,7 @@ instance drawPs_persistent (T : SrvT GF) : Persistent (drawPs T) := by
 
 /-- The draw's pieces: the collector's (`0`, `collector.New`'s ghost), server `k`'s (`srvPiece`). -/
 def drawQ (T : SrvT GF) (D : hraft_ant.Deployment) : Nat → IProp GF := fun k =>
-  if k = 0 then (antProto T.ac).G (List.replicate D.kit.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) }
+  if k = 0 then (antProto T.ac).G (List.replicate D.cluster.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) }
   else srvPiece T (W64 (k : Int))
 
 /-- The draw's claimants: the collector (`0`) and the servers. -/
@@ -431,15 +431,15 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
     (W : net.rpc.RpcWorld GF) (sh γt : GName) :
     £ 1 ∗ receipt 2 ∗ drawInv (antK D hD N.γg hcp γc g fr W sh) ∗ □ ch.ext ∗
       opsAuth N.γg ∅ ∗ allocPre N.γg ∗
-      antPre N.γ N.γa N.γg.srvs (List.replicate D.kit.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
+      antPre N.γ N.γa N.γg.srvs (List.replicate D.cluster.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
         (HraftSim.bootV N.γg.g) ∗
       ([∗list] i ∈ N.γg.srvs, chInit N ch i) ∗
       kitPre g ∗ monoListAuthOwn (A := proto.Entry) fr 1 [] ∗ drawTok (antK D hD N.γg hcp γc g fr W sh) ∗
-      ([∗list] j ∈ List.range' 1 D.kit.ns, shareTok (antK D hD N.γg hcp γc g fr W sh) j) ⊢
+      ([∗list] j ∈ List.range' 1 D.cluster.ns, shareTok (antK D hD N.γg hcp γc g fr W sh) j) ⊢
     |={⊤ \ ↑antDrawN}=> drawnSt (drawPs (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2))
-      (drawQ (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) D) γt (drawKs D.kit.ns) := by
+      (drawQ (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) D) γt (drawKs D.cluster.ns) := by
   iintro ⟨Hlc, Hr, #Hdi, #Hext, Hops, Hpre, Hant, Hini, Hkp, Hfr, Ht0, Htoks⟩
-  have hns : D.kit.ns ≤ 255 := hD.1.ns_le
+  have hns : D.cluster.ns ≤ 255 := hD.1.ns_le
   imod ant_draw_deploy (⊤ \ ↑antDrawN) D hD N.γg N.γ N.γa ch.fired ch.linkMask h $$ [Hpre Hr Hant]
     with ⟨#HI, #Hai, HG, Hpkgs⟩
   · iframe Hpre Hr Hant
@@ -447,7 +447,7 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
   · iframe HI Hops Hkp Hfr
   ihave #Hls0 := kitQ_linStep (GF := GF) N.γg g fr
   ihave #Hfi1 := (show hraftnet.service.frInv (GF := GF) N.γg (kitFC N.γg g fr) ⊢
-      hraftnet.service.frInv ((antK D hD N.γg hcp γc g fr W sh).γs D.kit.ns) ((antK D hD N.γg hcp γc g fr W sh).fcs D.kit.ns)
+      hraftnet.service.frInv ((antK D hD N.γg hcp γc g fr W sh).γs D.cluster.ns) ((antK D hD N.γg hcp γc g fr W sh).fcs D.cluster.ns)
     from .rfl) $$ Hfi
   ihave #Hfi2 := (show hraftnet.service.frInv (GF := GF) N.γg (kitFC N.γg g fr) ⊢
       hraftnet.service.frInv (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2).γ
@@ -468,13 +468,13 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
     have := DFrac.valid_op_own hv.1
     simp at this
   subst Hm
-  imod ghost_map_insert_persist (GF := GF) (K := Nat) (V := Nat) 0 D.kit.ns (by simp) $$ Ha with ⟨Ha, #Hc⟩
+  imod ghost_map_insert_persist (GF := GF) (K := Nat) (V := Nat) 0 D.cluster.ns (by simp) $$ Ha with ⟨Ha, #Hc⟩
   imod Hclose $$ [Ha Ht0 Htoks] with -
   · inext
     iexists _
     iframe Ha
     iright
-    iexists D.kit.ns
+    iexists D.cluster.ns
     isplitr; · ipureintro; rfl
     iframe Ht0
     isplitr; · iexact Hfi1
@@ -483,9 +483,9 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
     iintro %k %j %_ Ht
     iright; iexact Ht
   -- every server's package, by index
-  ihave Hpkgs := sids_range'_of N.γg.srvs D.kit.ns h.1
+  ihave Hpkgs := sids_range'_of N.γg.srvs D.cluster.ns h.1
     (fun i => antSrvPkg (antAC D N ch h.2.2.2) N.γa i) $$ Hpkgs
-  ihave Hini := sids_range'_of N.γg.srvs D.kit.ns h.1 (fun i => chInit N ch i) $$ Hini
+  ihave Hini := sids_range'_of N.γg.srvs D.cluster.ns h.1 (fun i => chInit N ch i) $$ Hini
   ihave Hpkgs := BigSepL.bigSepL_mono (fun {_ j} _ => pkg_isSrv (antAC D N ch h.2.2.2) N.γa
     (sidOf (W64 ((j : Nat) : Int)))) $$ Hpkgs
   ihave ⟨#Hsv, Hpkgs⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Hpkgs
@@ -509,7 +509,7 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
   iapply (BigSepL.bigSepL_impl) $$ Hall
   imodintro
   iintro %k %j %hk ⟨Hp, Hi⟩
-  have hj : 1 ≤ j ∧ j ≤ D.kit.ns := by
+  have hj : 1 ≤ j ∧ j ≤ D.cluster.ns := by
     have := List.mem_of_getElem? hk
     simp only [List.mem_range'_1] at this
     omega
@@ -538,7 +538,7 @@ theorem antRcLaws_W (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N 
 /-- The arm of server `j`, at every heap, of the start's choices. -/
 theorem ant_srvArmP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : AntNm) (ch : LawCh GF)
     (h : RunNames D N.γg) (hcp : N.γg.cp = antCp) (γc : GName) (g : hraftnet.KG) (fr : GName)
-    (W : net.rpc.RpcWorld GF) (sh : GName) (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.kit.ns) :
+    (W : net.rpc.RpcWorld GF) (sh : GName) (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.cluster.ns) :
     srvArmP (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) (W64 (j : Int)) := by
   intro Lexts Lheap Lgs Lthr Lcr
   exact ant_srvArm (hG := heapAt Lexts Lheap Lgs Lthr Lcr) _ N.γa D hD h rfl (by with_unfolding_all rfl) j hj
@@ -549,12 +549,12 @@ theorem ant_srvLawsP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N
     (h : RunNames D N.γg) (hcp : N.γg.cp = antCp) (γc : GName) (g : hraftnet.KG) (fr : GName)
     (W0 W : net.rpc.RpcWorld GF) (sh : GName) (hpvc : ∀ j o, ch.elect.pvSt j o = pvStA N.γ j o)
     (hrc : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
-        (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ D.kit.ns →
+        (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ D.cluster.ns →
       (antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
         gprot.Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
         antRcLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antT (hG := hG) (antK D hD N.γg hcp γc g fr W0 sh) D N ch h.2.2.2)
           (W64 ((j : Nat) : Int))))
-    (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.kit.ns) :
+    (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.cluster.ns) :
     srvLawsP (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) (W64 (j : Int)) := by
   intro Lexts Lheap Lgs Lthr Lcr
   have h1 : (antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
@@ -575,23 +575,23 @@ set_option maxHeartbeats 400000 in
 listeners, the kit's draw invariant and the traced draw's, and every machine's share. -/
 theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) :
     ⊢ regCtx (Gg := hG.goose_globalGS) -∗
-      ([∗list] a ∈ D.kit.addrs ++ [D.collector], addrUnset (Gg := hG.goose_globalGS) a) ={⊤}=∗
-      ∃ (ρ : RemoteGS) (K : HK GF) (γp : PendNames) (T : SrvT GF), ⌜K.D = D.kit ∧ T.K = K⌝ ∗
+      ([∗list] a ∈ D.cluster.addrs ++ [D.collector], addrUnset (Gg := hG.goose_globalGS) a) ={⊤}=∗
+      ∃ (ρ : RemoteGS) (K : HK GF) (γp : PendNames) (T : SrvT GF), ⌜K.D = D.cluster ∧ T.K = K⌝ ∗
         orchShare (ρ := ρ) K γp ∗
-        ([∗list] c ∈ List.range D.kit.nc, antCliShare (ρ := ρ) K c) ∗
-        ([∗list] j ∈ List.range' 1 D.kit.ns, antSrvShare T D j) ∗
+        ([∗list] c ∈ List.range D.cluster.nc, antCliShare (ρ := ρ) K c) ∗
+        ([∗list] j ∈ List.range' 1 D.cluster.ns, antSrvShare T D j) ∗
         collShare (antProto T.ac) T.K.W D := by
   iintro #Hreg Hs
-  have hKD : D.kit.WF := hD.1
-  have hns : D.kit.ns ≤ 255 := hKD.ns_le
+  have hKD : D.cluster.WF := hD.1
+  have hns : D.cluster.ns ≤ 255 := hKD.ns_le
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hcol⟩
   unfold hraft_dist.Deployment.addrs
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hsc⟩
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hsv, -⟩
   -- remote's and the kit's clients' state
-  imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ D.kit.clients orchBud hKD.clients_nodup
+  imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ D.cluster.clients orchBud hKD.clients_nodup
     with ⟨%ρ, %Hρ, #Hmap, Hunits⟩
-  imod kit_start (GF := GF) D.kit.nc (seqs0 D.kit.nc) hKD.nc_le (seqBound_seqs0 D.kit.nc)
+  imod kit_start (GF := GF) D.cluster.nc (seqs0 D.cluster.nc) hKD.nc_le (seqBound_seqs0 D.cluster.nc)
     with ⟨%g, -, Hkp, Hst, #Hid, Hseqs⟩
   have hv : ghostVar (GF := GF) (A := hraftnet.service.Reg) g.st (1 : Qp).half [] ⊢
       (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState
@@ -607,11 +607,11 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   -- the kit's draw's names, the share tokens, the traced draw's tokens, the rpc world's connections
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%γc, Hc⟩
   imod mono_list_own_alloc (GF := GF) (A := proto.Entry) [] with ⟨%fr, Hfr, -⟩
-  imod ghost_map_alloc (GF := GF) (keysMap (drawKs D.kit.ns) ()) with ⟨%sh, -, Htoks⟩
+  imod ghost_map_alloc (GF := GF) (keysMap (drawKs D.cluster.ns) ()) with ⟨%sh, -, Htoks⟩
   ihave Htoks := bigSepM_keysMap (fun k x => ghostMapElem (GF := GF) (K := Nat) (V := Unit) sh k
     (DFrac.own 1) x) () _ (drawKs_nodup _) $$ Htoks
   icases BigSepL.bigSepL_cons.1 $$ Htoks with ⟨Ht0, Htoks⟩
-  imod ghost_map_alloc (GF := GF) (keysMap (drawKs D.kit.ns) ()) with ⟨%γt, -, Hdts⟩
+  imod ghost_map_alloc (GF := GF) (keysMap (drawKs D.cluster.ns) ()) with ⟨%γt, -, Hdts⟩
   ihave Hdts := bigSepM_keysMap (fun k x => ghostMapElem (GF := GF) (K := Nat) (V := Unit) γt k
     (DFrac.own 1) x) () _ (drawKs_nodup _) $$ Hdts
   icases BigSepL.bigSepL_cons.1 $$ Hdts with ⟨Hdt0, Hdts⟩
@@ -625,7 +625,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
       ⟨γg, γ, γa⟩ ch hfx) D = SS := ⟨_, rfl⟩
   have hss : antSS (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) :=
     antSS_of _ _ D hSS.symm rfl (fun _ => rfl) rfl
-  have hnotc : D.collector ∉ D.kit.srvA := fun hm => hD.2.2.2 (by
+  have hnotc : D.collector ∉ D.cluster.srvA := fun hm => hD.2.2.2 (by
     unfold hraft_dist.Deployment.addrs; exact List.mem_append_left _ (List.mem_append_left _ hm))
   have hcss : collSS (antProto (antAC D ⟨γg, γ, γa⟩ ch hfx)) ⟨SS, γw, fun _ => [], fun _ => []⟩ D.collector :=
     collSS_of (antT (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D
@@ -638,10 +638,10 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
     isplitl [Hw]
     · iexact Hw
     iapply BigSepM.bigSepM_empty.2; iempintro
-  have hsok : ∀ a ∈ D.kit.srvA, addrOk a = true ∧ listenOk a = true := fun a ha =>
+  have hsok : ∀ a ∈ D.cluster.srvA, addrOk a = true ∧ listenOk a = true := fun a ha =>
     ⟨hKD.srvA_ok a ha, by simp [listenOk, hKD.srvA_ok a ha]⟩
   imod rpcLis_set_all (G := hG.goose_globalGS) (⟨SS, γw, fun _ => [], fun _ => []⟩ : net.rpc.RpcWorld GF)
-    (fun _ => ⟨rfl, rfl⟩) D.kit.srvA hsok $$ Hreg HregW Hsv with #Hlis
+    (fun _ => ⟨rfl, rfl⟩) D.cluster.srvA hsok $$ Hreg HregW Hsv with #Hlis
   have hcok : ∀ a ∈ [D.collector], addrOk a = true ∧ listenOk a = true := by
     intro a ha
     simp only [List.mem_singleton] at ha
@@ -650,7 +650,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   imod rpcLis_set_all (G := hG.goose_globalGS) (⟨SS, γw, fun _ => [], fun _ => []⟩ : net.rpc.RpcWorld GF)
     (fun _ => ⟨rfl, rfl⟩) [D.collector] hcok $$ Hreg HregW Hcol with #Hlc
   ihave ⟨#Hlcol, -⟩ := BigSepL.bigSepL_cons.1 $$ Hlc
-  ihave #Hra : [∗list] a ∈ D.kit.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS)
+  ihave #Hra : [∗list] a ∈ D.cluster.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS)
       (⟨SS, γw, fun _ => [], fun _ => []⟩ : net.rpc.RpcWorld GF) a $$ []
   · iapply (BigSepL.bigSepL_mono (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS)
         (⟨SS, γw, fun _ => [], fun _ => []⟩ : net.rpc.RpcWorld GF) a [] [])
@@ -666,21 +666,21 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
     iexact Hlcol
   imod addrs_set_proto (Gg := hG.goose_globalGS) ⊤
     (fun a => reqP (Gg := hG.goose_globalGS) (RBase.svc (regR (Gg := hG.goose_globalGS) g.st)) a)
-    (fun _ => repP (Gg := hG.goose_globalGS) (RBase.svc (regR (Gg := hG.goose_globalGS) g.st))) D.kit.clients
+    (fun _ => repP (Gg := hG.goose_globalGS) (RBase.svc (regR (Gg := hG.goose_globalGS) g.st))) D.cluster.clients
     $$ Hreg Hsc with #Hpc
-  ihave #Hrem : [∗list] a ∈ D.kit.clients, remoteAddr (Gg := hG.goose_globalGS) (regR g.st) a $$ [Hpc]
+  ihave #Hrem : [∗list] a ∈ D.cluster.clients, remoteAddr (Gg := hG.goose_globalGS) (regR g.st) a $$ [Hpc]
   · unfold remoteAddr svcAddr; iexact Hpc
   imod drawInv_alloc (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) $$ [Hc] with #Hdi
   · iexact Hc
-  ihave Hseqs := seqs0_split g D.kit.nc $$ Hseqs
+  ihave Hseqs := seqs0_split g D.cluster.nc $$ Hseqs
   -- the traced draw's invariant
   imod inv_alloc antDrawN ⊤ iprop((£ 1 ∗ ⧗ 2 -∗ |={⊤ \ ↑antDrawN}=>
       drawnSt (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx))
         (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) D)
-        γt (drawKs D.kit.ns)) ∨
+        γt (drawKs D.cluster.ns)) ∨
       drawnSt (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx))
         (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) D)
-        γt (drawKs D.kit.ns))
+        γt (drawKs D.cluster.ns))
     $$ [Hops Hpre Hant Hfl Hkp Hfr Ht0 Htoks] with #Hdraw
   · inext
     ileft
@@ -692,7 +692,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   ihave #Hdraw' : antDraw (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D
       ⟨γg, γ, γa⟩ ch hfx))
       (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) D)
-      γt (drawKs D.kit.ns) $$ [Hdraw]
+      γt (drawKs D.cluster.ns) $$ [Hdraw]
   · unfold antDraw; iexact Hdraw
   imodintro
   iexists ρ, antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh, γp,
@@ -704,7 +704,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
     iframe Hra Hrem Hmap Hpend Hlib Hunits
     isplitr; · ipureintro; exact antSS_api _ hss
     have hm : (iprop(□ drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx)) : IProp GF) ⊢
-        iprop(chosen γc D.kit.ns ∗ srvsOf (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D.kit.ns) := by
+        iprop(chosen γc D.cluster.ns ∗ srvsOf (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D.cluster.ns) := by
       iintro #Hp
       unfold drawPs
       icases Hp with ⟨-, #Hch, #Hsv, -⟩
@@ -716,23 +716,23 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   · iapply (BigSepL.bigSepL_impl (Φ := fun _ c => seqOwn (GF := GF) g c 1)) $$ Hseqs
     imodintro
     iintro %k %c %hk Hn
-    have hc : c < D.kit.nc := by
+    have hc : c < D.cluster.nc := by
       have := List.mem_of_getElem? hk
       simpa using this
     unfold antCliShare
     iframe Hdi Hid Hra Hn
     isplitr; · ipureintro; exact antSS_api _ hss
     isplitr
-    · iapply BigSepL.bigSepL_lookup (clients_getD D.kit c hc) $$ Hrem
+    · iapply BigSepL.bigSepL_lookup (clients_getD D.cluster c hc) $$ Hrem
     ipureintro
-    rw [Hρ, if_pos (List.mem_of_getElem? (clients_getD D.kit c hc))]
+    rw [Hρ, if_pos (List.mem_of_getElem? (clients_getD D.cluster c hc))]
   -- the servers
   isplitl [Hdts]
   · iapply (BigSepL.bigSepL_impl (Φ := fun _ j => ghostMapElem (GF := GF) (K := Nat) (V := Unit) γt j
       (DFrac.own 1) ())) $$ Hdts
     imodintro
     iintro %k %j %hk Ht
-    have hj : 1 ≤ j ∧ j ≤ D.kit.ns := by
+    have hj : 1 ≤ j ∧ j ≤ D.cluster.ns := by
       have := List.mem_of_getElem? hk
       simp only [List.mem_range'_1] at this
       omega
@@ -747,8 +747,8 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
     isplitr
     · iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS)
         (⟨SS, γw, fun _ => [], fun _ => []⟩ : net.rpc.RpcWorld GF) a [] [])
-        (srvA_getD D.kit j hj)) $$ Hlis
-    ihave Hcl := antDraw_claim _ _ γt (drawKs D.kit.ns) j j (drawKs_get _ j hj) $$ [Ht]
+        (srvA_getD D.cluster j hj)) $$ Hlis
+    ihave Hcl := antDraw_claim _ _ γt (drawKs D.cluster.ns) j j (drawKs_get _ j hj) $$ [Ht]
     · iframe Hdraw'; unfold drawTk; iexact Ht
     iapply (drawClaim_mono _ _ ?_) $$ Hcl
     iintro ⟨#Hp, Hq⟩
@@ -763,7 +763,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   iframe Hlcol
   isplitr
   · ipureintro; exact ⟨antProto_laws_of _ simLaws, hcss⟩
-  ihave Hcl := antDraw_claim _ _ γt (drawKs D.kit.ns) 0 0 rfl $$ [Hdt0]
+  ihave Hcl := antDraw_claim _ _ γt (drawKs D.cluster.ns) 0 0 rfl $$ [Hdt0]
   · iframe Hdraw'; unfold drawTk; iexact Hdt0
   iapply (drawClaim_mono _ _ ?_) $$ Hcl
   iintro ⟨-, Hq⟩

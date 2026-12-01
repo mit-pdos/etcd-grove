@@ -3,7 +3,7 @@ Lean-first (no Rocq counterpart).
 
 # #68 H2b: the traced deployment's machines' programs (helper tp, 2026-11-30)
 
-Each machine's program of `hraft_antithesis_robust_nocrash` (`TopLevelDefs.lean`: `antithesis`'s
+Each machine's program of `hraft_antithesis_robust_nocrash` (`Defs.lean`: `antithesis`'s
 initialization, then the entry point over the deployment's literal), from its share of the start
 (`Deploy.lean`), as the kit's `hraftnet/ProgsLinked.lean`:
 
@@ -173,7 +173,7 @@ theorem wp_deploymentLitA {s : Stuckness} {E : CoPset} (d : hraft_ant.Deployment
   iintro HΦ
   simp only [hraft_ant.deploymentLit]
   wp_pures
-  wp_bind (hraft_dist.deploymentLit d.kit)
+  wp_bind (hraft_dist.deploymentLit d.cluster)
   iapply hraft_dist.wp_deploymentLit
   iintro %kv #Hk
   wp_pures
@@ -206,7 +206,7 @@ local macro "bad_finish" : tactic => `(tactic|
 /-- **The orchestrator's machine**, from its share of the start if the deployment is well formed. -/
 theorem wp_orchProgA [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG GF]
     (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (D : hraft_ant.Deployment) :
-    ⊢ (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HK GF) (γp : PendNames), ⌜D.kit = K.D⌝ ∗ orchShare K γp) -∗
+    ⊢ (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HK GF) (γp : PendNames), ⌜D.cluster = K.D⌝ ∗ orchShare K γp) -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_ant.orchProg D) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
@@ -231,7 +231,7 @@ theorem wp_orchProgA [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG 
 
 /-- **Client `c`'s machine**, on a well-formed deployment, from its share of the start. -/
 theorem wp_clientProgA [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HK GF)
-    (D : hraft_ant.Deployment) (hK : D.kit = K.D) (hwf : hraft_ant.wellFormed D) (c : Nat) (hc : c < K.D.nc)
+    (D : hraft_ant.Deployment) (hK : D.cluster = K.D) (hwf : hraft_ant.wellFormed D) (c : Nat) (hc : c < K.D.nc)
     (hrb : receiptBound GF ≤ 2 ^ 64) :
     ⊢ antCliShare K c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_ant.clientProg D c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -287,7 +287,7 @@ formed and `k` a server's index. -/
 theorem wp_serverProgA (wp_Server : Server.spec (GF := GF) (hG := hG))
     [htb : ThreadBoundLe GF (2 ^ 28)] (D : hraft_ant.Deployment) (k : Nat)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
-    ⊢ (⌜hraft_ant.wellFormed D ∧ uint.nat (W64 (k : Int)) < D.kit.ns⌝ -∗
+    ⊢ (⌜hraft_ant.wellFormed D ∧ uint.nat (W64 (k : Int)) < D.cluster.ns⌝ -∗
         ∃ T : SrvT GF, antSrvShare T D (uint.nat (W64 (k : Int)) + 1)) -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (hraft_ant.serverProg D k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
