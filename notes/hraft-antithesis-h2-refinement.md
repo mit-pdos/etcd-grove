@@ -3983,6 +3983,30 @@ FC2 0.25-0.4k (F1 counted in 12.1). The handoff's 0.3-0.5k each assumed the reco
 | F-15 | raft never answers | stays `ans` open | A for `AppFolH` (F-3); `AeFolH` R (F-8: leading needs an election write, frozen) |
 | F-16 | a stale `chan` `respLaw` on a closed entry (§11 C2) | — | R with F1 (no stale `chan`) |
 
+**(helper hj, 2026-12-01) What the lookup needs beyond D1-D3, and the table of the fix (written before building).**
+Two facts of the open case are not in the slot as (d) left it: (1) the view's `flight` is the request's fact (D2 is a pin
+between `antRV` and the delivering goroutine, so the FSM's apply, holding `antRV`'s half, cannot see the other); (2) the
+request's sender leads its term and is not `i` (`AeFolH`'s refutation at `T = Tf`: `i` leads `Tf`, the request's sender
+too; `aeValid` names some leader, not the sender; `sim_fsmApply`'s third arm needs `σ.leader T = some src`). Fix:
+**the open entry of an append holds `vfP`**: a quarter of the pin at the request's fact (`vfQ`), the sender's
+`Tok.leader (nameOf snd) T` and `⌜snd ≠ i⌝` (`slotX`'s new conjunct `vfO (openMsg E o)`); the deliverer splits its half at
+`rpc.recv` (a quarter to the set step, which deposits it with the wire's two facts, a quarter to the obligation);
+the flight's end (`ant_endErr`, `ant_endRep`) gives `vfP` back. The wire's append annotation (`antWaReq .ae`) gains the
+sender's leader token and `⌜snd ≠ j⌝` (the sender's send law has both: raft's `led`, `aeOwnP`'s `j ≠ i`). The lookup
+reads (1) by agreement with `antRV`'s half, (2) by the token in the invariant's map (`TokOk`, `Sim.leaders`).
+
+| # | step | open entry of an append `m` | outcome |
+|---|---|---|---|
+| P-1 | `rpc.recv` report (deliverer, both pin halves) | none (cell idle) | pin at `aeFact m`; deliverer's half split ¼ + ¼ |
+| P-2 | set step (`ant_setFlight`, the captured ¼, leader token, `snd ≠ i`) | new, pending | A: `vfP m` deposited (`openMsg = some m`) |
+| P-3 | `respLaw`, a wand's send, a deposit (`ant_depFlight`) | stage moves, `m` kept | A: `openMsg` unchanged (`slotX_set` takes `e'.m = e.m`) |
+| P-4 | `AppFolH`/`AeFolH`'s lookup (`antRV`'s ½ or none) | `ans`/`sent` | A: `v.flight = some (aeFact m)` by agreement; `σ.leader T = some snd` by the token |
+| P-5 | error answer (`ant_endErr`) | pending, closed | A: `vfP m` back to the obligation (¼ + ¼ = the deliverer's ½) |
+| P-6 | reply report (`ant_endRep`, inside the report's continuation, `antRV` held) | answered, closed | A: `vfP m` back; the reply's pin update needs ½ + ¼ + ¼ (`aeRepH` now gets the ¼) |
+| P-7 | another report while open (`antV_reportKeep*`, flight unchanged) | any | A: the pin's value unchanged, nothing moves |
+| P-8 | a rv/pv/tn entry | — | A: `vfP` is `True` |
+| P-9 | two entries open | — | R: `SlotOk.opn` (one open entry, the cell's) |
+
 ### 12.3 `stWrite` at `stWinRest`: the transfer's election (pre-vote on, TimeoutNow)
 
 **What the store law needs.** `sim_stableSetElect`'s second disjunct: `(V i).xfer = true` at the election write's report, the
