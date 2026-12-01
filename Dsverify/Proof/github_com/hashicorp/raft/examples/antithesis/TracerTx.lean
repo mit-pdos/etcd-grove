@@ -69,13 +69,15 @@ instance antWaAe_persistent γ γg j snd T prev ents lci :
 
 /-- **What a request to `j` carries on the deployment's wire**: an append its copy ticket (`cpAnn`) and its
 sender's term token (helper hj: and leadership token, and the sender not `j`: §12.2 P-2); a vote request its sender's term token and vote fact; a TimeoutNow its fact; an install
-its sender's term token (never sent: no snapshot); a pre-vote nothing. Raft's request annotations (`reqAnn`)
+its sender's term token (never sent: no snapshot); (helper hh) a vote request its last index below `2^63` (the sender's
+`rvOwn`, which the reply's report needs); a pre-vote nothing. Raft's request annotations (`reqAnn`)
 are made from them at the delivery. -/
 def antWaReq (γ : AntNames) (γg : gprot.GNames) (j : SID) : NetMsg → IProp GF
   | .ae snd T prev pt ents lci =>
       iprop(cpAnn γ j (.ae snd T prev pt ents lci) ∗ tokF γ (.term (nameOf snd) (T : Int)) ∗ ⌜snd.length ≤ 64⌝ ∗
         antWaAe γ γg j snd T prev ents lci)
-  | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)))
+  | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)) ∗
+      ⌜li < 2 ^ 63⌝)
   | .pv _ _ => iprop(True)
   | .tn c => iprop(tokF γ (.fact (tnFact c j)) ∗ ⌜c.length ≤ 64⌝)
   | .is snd T _ _ => tokF γ (.term (nameOf snd) (T : Int))
@@ -623,7 +625,8 @@ theorem ant_rvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         imod gprot.psLb_get ⊤ CoPset.subseteq_top ac.γg $$ Hg with ⟨%σ1, -, #Hlb⟩
         imodintro; iexists σ1; iframe Hlb
         iapply tokSet_cons; iframe Hrd; iapply tokSet_one; iexact Hvf)
-    (by iintro ⟨-, #Hvf, #Htm⟩; imodintro; simp only [antWa, antWaReq]; iframe Htm Hvf) r hfit
+    (by iintro ⟨-, #Hvf, #Htm⟩; imodintro; simp only [antWa, antWaReq]; iframe Htm Hvf; ipureintro; exact hli)
+    r hfit
   iframe Hinv Hg Hrd Hvf Htm
   iintro %r' HR Ha
   imodintro

@@ -81,7 +81,7 @@ def aeRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IPro
 /-- (helper he) **A vote request's reply report** (`rvReplyObl`'s response case). -/
 def rvRepH (ac : AntCtx GF) (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : RequestVoteRequest) (c0 : SID) (T li lt : Nat) (γi γo : SpscNames),
-    rvReq tc.γ rq c0 T li lt -∗ frH ac.γ tc.i -∗ (∃ f : Option Fact, vfH ac.γ tc.i f) -∗
+    ⌜li < 2 ^ 63⌝ -∗ rvReq tc.γ rq c0 T li lt -∗ frH ac.γ tc.i -∗ (∃ f : Option Fact, vfH ac.γ tc.i f) -∗
     rvReplyResp tc wa rq c0 T li lt γi γo)
 
 /-- (helper he) **A pre-vote's reply report** (`pvReplyObl`). -/
@@ -319,7 +319,7 @@ theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
   unfold rvRxLaw
   iintro !> %rq %c0 %T %li %lt %γc %γo Hfr #Hrq Hwq
   simp only [antWa, antWaReq]
-  icases Hwq with ⟨#Htm, #Hvt⟩
+  icases Hwq with ⟨#Htm, #Hvt, %hli⟩
   rw [H.hfR]
   icases Hfr with ⟨Hfh, Hvf⟩
   imodintro
@@ -339,7 +339,8 @@ theorem ant_rvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SI
     iintro -; iexact Hvf
   · iunfold rvRepH at Hrep
     rw [H.hi]
-    iapply Hrep $$ %rq %c0 %T %li %lt %γc %γo Hrq Hfh Hvf
+    iapply Hrep $$ %rq %c0 %T %li %lt %γc %γo [] Hrq Hfh Hvf
+    ipureintro; exact hli
 
 /-- (helper he) **A pre-vote's delivery** (`pvRxLaw`, not reported). -/
 theorem ant_pvRxLaw (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) (tc : TracerCtx GF)
