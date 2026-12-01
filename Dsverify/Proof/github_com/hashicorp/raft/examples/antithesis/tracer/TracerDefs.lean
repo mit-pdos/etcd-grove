@@ -300,6 +300,16 @@ theorem flush_open (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (dl : Bool) :
     iright; iexact Hg
 
 open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper fg) **A flusher's step at a request in flight**, after the client's part: the cell's token back with `P'`, or
+(an answer sent on `γi`) the producer's token at it, which alone gives the cell's token back (so no second flusher
+sees the sent state of one flight while the first holds its token: helper ff's gap), and, once the flight is over (the
+null cell's token, lent), `P'`. -/
+def flushSent (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) : IProp GF :=
+  iprop((tc.cellR (some γi) ∗ P') ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+    (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ tc.cellR (some γi)) ∗
+    (tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'))
+
+open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper rxc, step 3b) **A flusher's step** (`flushReply`'s caller, under `replyMu`), ending in `P'`: at the idle
 cell, from its idle part (the taken flag `b`, at `false` the idle token `flightR null`, lent) and (helper rxd) the null
 cell's token `cellR` (lent); at a request in flight
@@ -310,9 +320,7 @@ needs nothing passes `flushArg tc True` (`flushArg_true`). -/
 def flushArg (tc : TracerCtx GF) (P' : IProp GF) : IProp GF :=
   iprop((∀ b : Bool, (⌜b = true⌝ ∨ tc.flightR null) -∗ tc.cellR none ={⊤}=∗
       (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR none ∗ P') ∧
-    (∀ γi : SpscNames, tc.cellR (some γi) ={⊤}=∗ tc.cellR (some γi) ∗
-      (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-        (spscProducer (V := RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'))))
+    (∀ γi : SpscNames, tc.cellR (some γi) ={⊤}=∗ flushSent tc P' γi))
 
 theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(True) := by
   iunfold flushArg
@@ -322,8 +330,9 @@ theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(Tru
     iframe Hb Hcr
   · iintro %γi Hcr
     imodintro
+    iunfold flushSent
+    ileft
     iframe Hcr
-    ileft; itrivial
 
 /-- (helper rxc) The flusher's step at the idle cell. -/
 theorem nullCell_step (tc : TracerCtx GF) (γd : GName) (P' : IProp GF) :
@@ -343,24 +352,32 @@ theorem nullCell_step (tc : TracerCtx GF) (γd : GName) (P' : IProp GF) :
 open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper rxc) The flusher's step at a request in flight, before the select. -/
 theorem flushArg_flight (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
-    flushArg tc P' ∗ tc.cellR (some γi) ⊢ |={⊤}=> tc.cellR (some γi) ∗
-      (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-        (spscProducer (V := RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗ tc.cellR none ∗ P')) := by
+    flushArg tc P' ∗ tc.cellR (some γi) ⊢ |={⊤}=> flushSent tc P' γi := by
   iintro ⟨Hf, Hcr⟩
   iunfold flushArg at Hf
   icases Hf with ⟨-, Hf⟩
   iapply Hf $$ Hcr
 
 open github_com.hashicorp.raft (RPCResponse) in
-/-- (helper rxc) After the select: `P'` (an answer sent: once its reply is reported; helper ff: the sent answer's wand is
-lent the null cell's token, so it knows the flight is over). -/
-theorem flushArg_close (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
-    (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-      (spscProducer (V := RPCResponse) γi [r] -∗ tc.cellR none ={⊤}=∗ tc.cellR none ∗ P')) ∗ tc.cellR none ⊢
+/-- (helper fg) At the receive: the cell's token back (in the sent case, for the producer's token, which the select
+returned), and what gives `P'` once the flight is over. -/
+theorem flushSent_recv (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
+    ((tc.cellR (some γi) ∗ P') ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+      ((spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ tc.cellR (some γi)) ∗
+        (tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'))) ⊢
+      |={⊤}=> tc.cellR (some γi) ∗ ((tc.cellR none ={⊤}=∗ tc.cellR none ∗ P') ∨ P') := by
+  iintro (⟨Hcr, HP⟩ | ⟨%r, Hpr, Hb, HK⟩)
+  · imodintro; iframe Hcr; iright; iexact HP
+  · imod Hb $$ Hpr with Hcr
+    imodintro; iframe Hcr; ileft; iexact HK
+
+/-- (helper rxc) After the select: `P'` (helper fg: the cell's token is back before the reply's report, `P'` after it). -/
+theorem flushArg_close (tc : TracerCtx GF) (P' : IProp GF) :
+    ((tc.cellR none ={⊤}=∗ tc.cellR none ∗ P') ∨ P') ∗ tc.cellR none ⊢
       |={⊤}=> tc.cellR none ∗ P' := by
-  iintro ⟨(HP | ⟨%r, Hpr, HK⟩), Hcn⟩
+  iintro ⟨(HK | HP), Hcn⟩
+  · iapply HK $$ Hcn
   · imodintro; iframe HP Hcn
-  · iapply HK $$ Hpr Hcn
 
 /-- **What `Attach` needs to publish**: the `r` field (nil), the channel's close. -/
 def attachTok (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
