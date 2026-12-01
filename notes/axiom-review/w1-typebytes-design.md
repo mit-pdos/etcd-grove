@@ -2129,3 +2129,45 @@ y.typ = 0 ∨ y ∈ R.drop j` (walk past a torn head: `dec_typ0` keeps `crc` and
 from the writer's records past the headers). Then `tail_decode` (exact tail) over `AsOf`→`TailAsOfB` (`.toB`),
 the `DsEnc` lemma (writer records are `RecEnc`, beside `dsTyp_opDs`, `WalEncRecs.lean:353`), and the callers
 (`crashTo_tailL`/`_tailW`) switch in step 3.
+
+## 45. W1T-39 (2026-12-01): §43.4 step 1 done (committed, additive); step 2 begun (WIP)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this notes commit, on `460000a279` (step 1's rest).
+`W1.lean` and all trusted text untouched (decided by etcd-grove-03: unchanged until the user's review, §43.4 step 4).
+
+**Done (commit `460000a279`, all in `wal/TailCrashPure.lean`, additive; module build `20261201-020839-3702111` green, no `sorry`):**
+- `jE_le_of_frames`; `decStep_tornHead` (a torn head of a non-CRC record is accepted as `{y with typ := 0}`, same
+  length, chain `crcNext c y`: `enc_typ0` + `decStep_frame`).
+- `tail_walkB`: from a record boundary, under `TailVals`/`TailAsOfB`, every record the reader accepts is of `Type` 0
+  or one of the records still to come (the walk past torn heads).
+- **`tail_decodeB`** (and `tail_decodeB_cands`, over `TailCands`/`AsOf` via `.toB`): hypotheses as `tail_decodeV`
+  plus `hty : ∀ y ∈ R, TypOk y` and `hnc : ∀ y ∈ R.drop jE, y.typ ≠ crcType`, `hW` over `TailAsOfB`; conclusion
+  `∃ j, jE ≤ j ≤ |R|, recFrames (R.take j) <+: img`, `StopAt`, the raw `HeadAt` (`TornHead`), and every record
+  accepted from there `typ = 0 ∨ ∈ R.drop j` (with `recEnc_recsOf`: `RestEnc`).
+- `DsEnc`/`DsNoCrc` (+ `append`/`flatMap`), `recEnc_chainRecs`, `noCrc_chainRecs`, `dsEnc_{hdrDs,opDs,pendDs}`,
+  `dsNoCrc_{opDs,pendDs}`, **`recEnc_recsOf`** (every record of a one-file WAL is `RecEnc`), **`noCrc_recsOf_drop`**
+  (no CRC record past the three headers: the caller's `hnc`, `jE ≥ 3`). Placed in `TailCrashPure` (not
+  `WalEncRecs`, as §43.2 said: `RecEnc` is declared in `wal/Abs.lean`).
+
+**WIP (`/shared/tmp/w1type/w1t39-wip.patch`, applies to `TailCrashRep.lean` before `restEnc_transfer`; it
+elaborates, proof `sorry`):** `Typ89At img p` (word zero, or byte 8 ∈ {`0x08`, 0} and byte 9 ∈ {0} ∪ 1..6 \ {4}),
+`Typ89 C img off c` (on `acceptsFrom … off c` and the stop `(walDecodeFrom …).off`), `DecTypSet C` (the
+`walCodec_dec_typ_set` statement over `C`; becomes a `WalCodec.Ok` field per decision (b)), and
+**`decStep_congrB`**: the image accepts at `p`, agrees with `old` on the core but bytes `p+8`/`p+9`, which are
+`old`'s or 0, `Typ89At old p` ⟹ `old` accepts at `p` with the same `len`, `c'`, record `r' = r ∨ r.typ = 0`. Proof
+plan in its docstring. Note: `decStep_core_bound`/`decStep_congr` are reused; when `frameCore img p ≤ 9` byte 9 is
+outside the core (then byte 8, if inside, is nonzero by `dec_zero` hence `old`'s); a forward lemma
+`decStep_accept_rec` (accept ⟹ `decRec ((bs.drop (off+8)).take (frameCore bs off - 8)) = some r` and the CRC
+branch) will make the unequal-byte-9 case short.
+
+**Next (step 2, in order).** (1) Prove `decStep_congrB`. (2) `restEnc_transfer`/`headAt_transfer`/
+`pendStopW_transfer` over `W1Bytes`-shaped `hag` + `hvals` + `Typ89` of `old` at the run's end (img's path stays on
+`old`'s path, same chain values; `HeadAt`: `old`'s torn head has byte 9 = 0, so the image's whole core is `old`'s;
+inside the pending run a torn entry frame is the image's stop, `TornHead` from the entry record); the transfer's
+output also owes `Typ89` of the image (per byte `old`'s or 0: stable). Keep the old lemmas until the producers
+switch. (3) Move `Typ89At`/`Typ89` to `Abs.lean` and make `Typ89` `PendStopW`'s sixth conjunct; `dec_typ_set` the
+`Ok` field (`walCodec_dec_typ_set` discharges it, `Codec.lean`); fix the producers listed in §43.4 step 2
+(`etc/importers.py --uses PendStopW … --files`: 15 files, `TailTorn` 9 uses, `Abs` 8). The `PendStop.toW` callers
+need `Typ89At` at the stop: free for a zero length word, otherwise from the caller's image facts (check each
+caller first: the riskiest part left). (4) Full build (all roots), tier check, TCB `--check` + the three
+collections.
