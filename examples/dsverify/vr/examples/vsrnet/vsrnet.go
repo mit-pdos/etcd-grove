@@ -1,25 +1,44 @@
-// Package vsrnet is the vr kit (dsverify-lab's vsr-bump-1, notes/dsv-vr.md) as an instance of
-// examples/lib/remote: go-vsr's Viewstamped Replication over TCP (Go's net package), a key-value
-// map replicated by 3 or 5 replicas, whose clients each run on a machine of their own, checked by
-// porcupine on an orchestrator machine. Twelve machines, each a command of cmd/:
+// Package vsrnet is a key-value store replicated by go-vsr (Viewstamped Replication) over TCP
+// (Go's net package), whose clients each run on a machine of their own, checked by porcupine on
+// an orchestrator machine (examples/lib/remote). A deployment d (Deployment, deployment.go: 1 to
+// MaxServers servers and 1 to MaxClients clients, at the addresses d gives) has one machine per
+// server and per client and the orchestrator's, each running one of three programs, which receive
+// d and first check it (WellFormed), returning at once if it fails:
 //
-//   - the orchestrator (Orch, machine 0): it chooses the configuration at random and sends it to
-//     every client machine and to the server machines that run a replica (Configure), then
-//     remote.Check of NC clients' puts and gets, made at the clients' own machines, against the
-//     key-value map with pending puts (Model);
-//   - client machine c (Client, machine 1+c): it waits for the configuration, makes its go-vsr
-//     client (id c+1, over a network.TCP of its own), then remote.ServeClient whose operation is
+//   - the orchestrator (Orch): it chooses a configuration at random (choose: the number of
+//     replicas N, 1 to len(d.Servers), and the replicas' heartbeat and the clients' request
+//     timeouts) and sends it to every client machine and to servers 0..N-1 (Configure), each until
+//     it acknowledges it; then remote.Check of the clients' puts and gets, 1 to Ops each (a number
+//     drawn at random), made at the clients' own machines, against the key-value map with pending
+//     puts (Model): it panics unless porcupine accepts the history;
+//   - client c's machine, 0 <= c < len(d.Clients) (Client): it waits for the configuration,
+//     makes its go-vsr client (ID c+1, over a network.TCP of its own, with the configuration's
+//     replicas as its members), then remote.ServeClient at d.Clients[c].Serve, whose operation is
 //     one request through that client (Op);
-//   - server machine id (Server, machine NC+id, 1 <= id <= MaxReplicas): it waits for the
-//     configuration and, if id <= N, runs replica id-1 serving the key-value store vsrkv; a server
-//     machine that is not one of the N replicas only waits.
+//   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration and,
+//     if i < N, runs go-vsr replica i (members: the go-vsr addresses of servers 0..N-1) serving
+//     the key-value store vsrkv; a server that is not one of the N replicas only waits.
 //
-// An operation whose call fails, or that gets no reply in time, has an unknown outcome
-// (Out{Unknown: true}): a put may have taken effect, may take effect later, or never.
+// The workload. Each client's operations are drawn at random (Gen): a put of a fresh-looking value
+// ("v<c>-<r>", c the client, r below 1000) or a get, at one of NKeys keys. A put is the replicated
+// operation "SET k v", a get "GET k" (also through the log: go-vsr has no other read path); vsrkv
+// answers a SET with its value and a GET with the key's value ("" for none). An operation whose
+// call fails, or that gets no reply within OpPolls polls, has an unknown outcome
+// (Out{Unknown: true}): a put may have taken effect, may take effect later, or never; after it the
+// client has a request pending, and go-vsr's client refuses every later request, so every later
+// operation of that client is unknown too.
 //
-// (dsverify-lab's kit ran the orchestrator with the lab's driver, recorder and kv checker
-// (harness/remote's RunRemote and check.KV); here they are remote's, lintest's and porcupine's,
-// with the kit's own model. Addresses are loopback, a port per machine and role.)
+// What porcupine is asked to accept. The model (Model) accepts a history only if its operations
+// can be put in one order, consistent with real time (an operation that returned before another
+// was called comes first), in which every answered put sets its key to its value, every answered
+// get returns its key's value at its point (nothing if none), and every put of unknown outcome
+// takes effect once, at some point after its call, or never. So a get that returns a value no put
+// of its key wrote, or a value overwritten before the get was called (a stale read), or nothing
+// after an answered put of its key, is rejected. A get of unknown outcome constrains nothing.
+//
+// Faults (lost, late, cut connections, refused dials) come from the network; nothing here makes
+// any. Time is not modeled in the theorem: the timeouts, sleeps and poll counts only shape the
+// runs of the tests.
 package vsrnet
 
 import (
@@ -33,9 +52,8 @@ import (
 	"github.com/goose-lang/primitive"
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
 	"github.com/tangledbytes/go-vsr/examples/vsrkv"
-	// vsrwire's init sets events' frame decoder (decoding a frame into vsrwire.Frame); the lab's
-	// kit linked it through its generated JSON codec (json_gen.go, which encodes vsrwire.Frame),
-	// which this port does not have yet (notes/dsv-vr.md, finding 2).
+	// vsrwire's init sets events' frame decoder (decoding a frame into vsrwire.Frame), which
+	// events' FromDecoder needs; nothing else links it.
 	_ "github.com/tangledbytes/go-vsr/examples/vsrwire"
 	"github.com/tangledbytes/go-vsr/pkg/client"
 	"github.com/tangledbytes/go-vsr/pkg/network"
@@ -43,77 +61,24 @@ import (
 	vsrtime "github.com/tangledbytes/go-vsr/pkg/time"
 )
 
-// The configuration: NC clients, Ops operations each, at most MaxReplicas replicas, NKeys keys;
-// a client's poll period PollMs and number of polls OpPolls per operation, a replica's event
-// loop's pause LoopUs, a retry's wait RetryMs, a client's wait StartMs before its first
-// operation (the replicas' start-up), plus StaggerMs per client.
+// The workload's and the timing's constants: Ops operations at most per client (Orch draws 1 to
+// Ops), NKeys keys; a client's poll period PollMs and number of polls OpPolls per operation, a
+// replica's event loop's pause LoopUs, a retry's wait RetryMs, a client's wait StartMs before its
+// first operation (the replicas' start-up), plus StaggerMs per client.
 const (
-	NC          uint64 = 6
-	Ops         uint64 = 8
-	MaxReplicas uint64 = 5
-	NKeys       uint64 = 2
-	PollMs      uint64 = 5
-	OpPolls     uint64 = 1600
-	LoopUs      uint64 = 200
-	RetryMs     uint64 = 100
-	StartMs     uint64 = 3000
-	StaggerMs   uint64 = 300
+	Ops       uint64 = 8
+	NKeys     uint64 = 2
+	PollMs    uint64 = 5
+	OpPolls   uint64 = 1600
+	LoopUs    uint64 = 200
+	RetryMs   uint64 = 100
+	StartMs   uint64 = 3000
+	StaggerMs uint64 = 300
 )
 
 // AttemptMs bounds one call between the orchestrator and a client machine: a first operation's
 // start and its polls, with time to spare.
 const AttemptMs uint64 = 15000
-
-// Addrs is every machine's go-vsr address, by machine: 0 the orchestrator (unused), 1..NC the
-// client machines (client c on machine 1+c), then the server machines.
-func Addrs() []string {
-	return []string{
-		"127.0.0.1:7500",
-		"127.0.0.1:7501",
-		"127.0.0.1:7502",
-		"127.0.0.1:7503",
-		"127.0.0.1:7504",
-		"127.0.0.1:7505",
-		"127.0.0.1:7506",
-		"127.0.0.1:7507",
-		"127.0.0.1:7508",
-		"127.0.0.1:7509",
-		"127.0.0.1:7510",
-		"127.0.0.1:7511",
-	}
-}
-
-// CfgAddrs is every machine's configuration address, by machine (the orchestrator's unused):
-// where it waits for the configuration the orchestrator chose.
-func CfgAddrs() []string {
-	return []string{
-		"127.0.0.1:7520",
-		"127.0.0.1:7521",
-		"127.0.0.1:7522",
-		"127.0.0.1:7523",
-		"127.0.0.1:7524",
-		"127.0.0.1:7525",
-		"127.0.0.1:7526",
-		"127.0.0.1:7527",
-		"127.0.0.1:7528",
-		"127.0.0.1:7529",
-		"127.0.0.1:7530",
-		"127.0.0.1:7531",
-	}
-}
-
-// ClientAddrs is the client machines' addresses for the orchestrator's calls (remote.Serve),
-// client c's at index c.
-func ClientAddrs() []string {
-	return []string{
-		"127.0.0.1:7541",
-		"127.0.0.1:7542",
-		"127.0.0.1:7543",
-		"127.0.0.1:7544",
-		"127.0.0.1:7545",
-		"127.0.0.1:7546",
-	}
-}
 
 // confAck is a machine's answer to a configuration it accepted.
 const confAck = 0x6b
@@ -124,7 +89,7 @@ const confAck = 0x6b
 // primary sends a Commit after a heartbeat timeout; a client broadcasts its pending request to
 // every replica after its request timeout).
 type Conf struct {
-	N         uint64 // replicas: 3 or 5 (f = 1 or 2), on server machines 1..N, replica ids 0..N-1
+	N         uint64 // replicas: 1..len(d.Servers) (f = (N-1)/2), servers 0..N-1 of d, replica ids 0..N-1
 	Heartbeat uint64 // replica.Config's HeartbeatTimeout: heartbeatMs(Heartbeat) ms
 	Request   uint64 // client.Config's RequestTimeout: requestMs(Request) ms
 }
@@ -145,13 +110,10 @@ func requestMs(i uint64) uint64 {
 	return []uint64{10, 20, 50, 100, 200, 500, 1000}[i]
 }
 
-// choose picks a configuration at random (in the theorem, any choice).
-func choose() Conf {
-	n := uint64(3)
-	if primitive.RandomUint64()%2 == 1 {
-		n = 5
-	}
-	return Conf{N: n, Heartbeat: primitive.RandomUint64() % NHeartbeats,
+// choose picks a configuration for ns servers (ns > 0) at random (in the theorem, any choice): 1
+// to ns replicas, and the timeouts.
+func choose(ns uint64) Conf {
+	return Conf{N: 1 + primitive.RandomUint64()%ns, Heartbeat: primitive.RandomUint64() % NHeartbeats,
 		Request: primitive.RandomUint64() % NRequests}
 }
 
@@ -160,10 +122,10 @@ func (c Conf) encode() []byte {
 	return []byte{byte(c.N), byte(c.Heartbeat), byte(c.Request)}
 }
 
-// decode is the configuration b encodes, if b is one choose can pick.
-func decode(b []byte) (Conf, bool) {
+// decode is the configuration b encodes, if b is one choose(ns) can pick.
+func decode(b []byte, ns uint64) (Conf, bool) {
 	c := Conf{N: uint64(b[0]), Heartbeat: uint64(b[1]), Request: uint64(b[2])}
-	return c, (c.N == 3 || c.N == 5) && c.Heartbeat < NHeartbeats && c.Request < NRequests
+	return c, 1 <= c.N && c.N <= ns && c.Heartbeat < NHeartbeats && c.Request < NRequests
 }
 
 // sendConf sends the configuration b to the machine at addr and waits for its acknowledgment;
@@ -184,21 +146,26 @@ func sendConf(addr string, b []byte) bool {
 	return ok
 }
 
-// Configure sends the configuration conf to every client machine and to server machines
-// 1..conf.N, machine n at its configuration address cfgs[n], each until it acknowledges it.
-func Configure(cfgs []string, conf Conf) {
-	for n := uint64(1); n <= NC+conf.N; n++ {
-		for !sendConf(cfgs[n], conf.encode()) {
+// Configure sends the configuration conf to every client machine of d and to servers
+// 0..conf.N-1, each at its configuration address, until it acknowledges it.
+func Configure(d Deployment, conf Conf) {
+	for _, c := range d.Clients {
+		for !sendConf(c.Conf, conf.encode()) {
+			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
+		}
+	}
+	for i := uint64(0); i < conf.N; i++ {
+		for !sendConf(d.Servers[i].Conf, conf.encode()) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
 }
 
-// awaitConf listens on addr (retrying a failed Listen) and answers every configuration it reads
+// awaitConf listens on addr (for a deployment of ns servers) (retrying a failed Listen) and answers every configuration it reads
 // with an acknowledgment (the orchestrator sends again until it has one); the first is sent on
 // ch. A connection that fails, or whose bytes are not a configuration, is closed without an
 // answer.
-func awaitConf(addr string, ch chan Conf) {
+func awaitConf(addr string, ns uint64, ch chan Conf) {
 	l, err := net.Listen("tcp", addr)
 	for err != nil {
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
@@ -212,7 +179,7 @@ func awaitConf(addr string, ch chan Conf) {
 		}
 		var b [3]byte
 		if _, err := io.ReadFull(c, b[:]); err == nil {
-			if conf, ok := decode(b[:]); ok {
+			if conf, ok := decode(b[:], ns); ok {
 				if first {
 					ch <- conf
 					first = false
@@ -224,16 +191,21 @@ func awaitConf(addr string, ch chan Conf) {
 	}
 }
 
-// waitConf is the configuration machine n receives at its configuration address cfgs[n].
-func waitConf(cfgs []string, n uint64) Conf {
+// waitConf is the configuration a machine of a deployment of ns servers receives at its
+// configuration address addr.
+func waitConf(addr string, ns uint64) Conf {
 	ch := make(chan Conf, 1)
-	go awaitConf(cfgs[n], ch)
+	go awaitConf(addr, ns, ch)
 	return <-ch
 }
 
-// replicas is the replicas' addresses in the configuration conf: server machines 1..conf.N.
-func replicas(addrs []string, conf Conf) []string {
-	return addrs[NC+1 : NC+1+conf.N]
+// replicas is the replicas' go-vsr addresses in the configuration conf: servers 0..conf.N-1's.
+func replicas(d Deployment, conf Conf) []string {
+	var ms []string
+	for i := uint64(0); i < conf.N; i++ {
+		ms = append(ms, d.Servers[i].VSR)
+	}
+	return ms
 }
 
 // logger is the logger every go-vsr client and replica gets: it writes nothing (go-vsr's
@@ -243,25 +215,26 @@ func logger() *slog.Logger {
 }
 
 // Sys is a client machine's view of the deployment: its go-vsr client over a network.TCP of its
-// own (it dials the replicas; it never listens), the client's index, whether it has made an
-// operation yet, and whether one of its operations gave up while its request was still pending
-// (go-vsr's client then refuses every later request).
+// own (it dials the replicas; it never listens), the client's index, the number of clients,
+// whether it has made an operation yet, and whether one of its operations gave up while its
+// request was still pending (go-vsr's client then refuses every later request).
 type Sys struct {
 	net     *network.TCP
 	c       *client.Client
 	id      uint64
+	nc      uint64
 	started bool
 	gaveUp  bool
 }
 
-// mkClient is client c's go-vsr client, id c+1, over a network.TCP at its machine's address
-// addrs[1+c], with the configuration conf's replicas.
-func mkClient(addrs []string, conf Conf, c uint64) *Sys {
+// mkClient is client c's go-vsr client, ID c+1, over a network.TCP at its go-vsr address
+// d.Clients[c].VSR, with the configuration conf's replicas as its members.
+func mkClient(d Deployment, conf Conf, c uint64) *Sys {
 	RegisterJSON()
-	tcp := network.NewTCP(addrs[1+c])
+	tcp := network.NewTCP(d.Clients[c].VSR)
 	vc, err := client.New(client.Config{
 		ID:             c + 1,
-		Members:        replicas(addrs, conf),
+		Members:        replicas(d, conf),
 		Network:        tcp,
 		Time:           vsrtime.NewReal(),
 		RequestTimeout: requestMs(conf.Request) * vsrtime.MILLISECOND,
@@ -270,7 +243,7 @@ func mkClient(addrs []string, conf Conf, c uint64) *Sys {
 	if err != nil {
 		panic("vsrnet: client.New")
 	}
-	return &Sys{net: tcp, c: vc, id: c}
+	return &Sys{net: tcp, c: vc, id: c, nc: uint64(len(d.Clients))}
 }
 
 // In is an operation's input: a put of V at K, or a get of K.
@@ -290,19 +263,20 @@ type Out struct {
 	V       string
 }
 
-// Op is client machine c's operation through its go-vsr client: Request("SET k v") for a put,
+// Op is client c's operation through its go-vsr client: Request("SET k v") for a put,
 // Request("GET k") for a get, then the client's loop (the replies its network.TCP received
 // submitted to it, Run, CheckResult) until a reply, or until OpPolls rounds (PollMs apart) have
 // passed: an unknown outcome, after which the client has a request pending and every later
 // operation of c is unknown too. A false Request means the request is pending but its send
 // failed (go-vsr's Request): the loop goes on (go-vsr's client retries by broadcasting after its
 // timeout). A get's reply is the key's value (empty: not found; Gen's values are never empty).
-// The first operation waits a random 0 to StartMs + NC*StaggerMs before it starts.
+// The first operation waits a random 0 to StartMs + nc*StaggerMs before it starts (nc the deployment's
+// number of clients).
 func Op(s any, in any) any {
 	x := s.(*Sys)
 	if !x.started {
 		x.started = true
-		time.Sleep(time.Duration(rand.Intn(int(StartMs+NC*StaggerMs)+1)) * time.Millisecond)
+		time.Sleep(time.Duration(rand.Intn(int(StartMs+x.nc*StaggerMs)+1)) * time.Millisecond)
 	}
 	if x.gaveUp {
 		return Out{Unknown: true}
@@ -550,13 +524,13 @@ func digits(n uint64) string {
 }
 
 // Gen is client c's next input, at random (in the theorem, any choice): a put or a get of key
-// "k<i>" (i < NKeys); a put's value is "v<c><r>" (c's one digit, then r < 1000 in decimal), never
-// empty and without spaces (c below 10).
+// "k<i>" (i < NKeys); a put's value is "v<c>-<r>" (c and r < 1000 in decimal), never empty and
+// without spaces, and different for different clients.
 func Gen(c int) any {
 	r := primitive.RandomUint64()
 	k := "k" + digit((r/2)%NKeys)
 	if r%2 == 0 {
-		return In{Put: true, K: k, V: "v" + digit(uint64(c)) + digits((r/(2*NKeys))%1000)}
+		return In{Put: true, K: k, V: "v" + digits(uint64(c)) + "-" + digits((r/(2*NKeys))%1000)}
 	}
 	return In{Put: false, K: k, V: ""}
 }
@@ -566,52 +540,79 @@ func attempt() time.Duration {
 	return time.Duration(AttemptMs) * time.Millisecond
 }
 
-// Orch is the orchestrator's program: it chooses and sends the configuration, then panics unless
-// porcupine accepts the history of the clients' operations.
-func Orch() {
-	Configure(CfgAddrs(), choose())
-	remote.Check(Model(), ClientAddrs(), Codec(), Gen, 1+rand.Intn(int(Ops)), attempt())
+// serveAddrs is the clients' serve addresses, client c's at index c (remote.Check's).
+func serveAddrs(d Deployment) []string {
+	var as []string
+	for _, c := range d.Clients {
+		as = append(as, c.Serve)
+	}
+	return as
 }
 
-// Client is client machine c's program (c < NC): it waits for the configuration, makes its go-vsr
-// client (a second go-vsr client of id c+1 would reuse its request ids), and serves the
-// orchestrator's calls at its address in ClientAddrs with Op; remote.ServeClient calls newClient
-// once, which hands it that client.
-func Client(c uint64) {
-	sys := mkClient(Addrs(), waitConf(CfgAddrs(), 1+c), c)
+// Orch is the orchestrator machine's program: it returns at once if d is not well formed
+// (WellFormed); otherwise it chooses and sends the configuration, then checks the clients'
+// operations, 1 to Ops each (remote.Check panics unless porcupine accepts the history).
+func Orch(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	Configure(d, choose(uint64(len(d.Servers))))
+	remote.Check(Model(), serveAddrs(d), Codec(), Gen, 1+rand.Intn(int(Ops)), attempt())
+}
+
+// Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at
+// once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs
+// client.
+func Client(d Deployment, c uint64) {
+	if !WellFormed(d) || uint64(len(d.Clients)) <= c {
+		return
+	}
+	runClient(d, c)
+}
+
+// runClient is client c's program in the well-formed deployment d: it waits for the
+// configuration, makes its go-vsr client (a second go-vsr client of ID c+1 would reuse its request
+// numbers), and serves the orchestrator's calls at d.Clients[c].Serve with Op;
+// remote.ServeClient calls newClient once, which hands it that client. It never returns.
+func runClient(d Deployment, c uint64) {
+	sys := mkClient(d, waitConf(d.Clients[c].Conf, uint64(len(d.Servers))), c)
 	newClient := func(id int) any {
 		return sys
 	}
-	remote.ServeClient(int(c), ClientAddrs()[c], newClient, Op, Codec(), attempt())
+	remote.ServeClient(int(c), d.Clients[c].Serve, newClient, Op, Codec(), attempt())
 }
 
-// Server is server machine id's program (1 <= id <= MaxReplicas, machine NC+id): it waits for the
-// configuration, then runs replica id-1 if id <= N, else only waits. It never returns.
-func Server(id uint64) {
-	conf := waitConf(CfgAddrs(), NC+id)
-	if id <= conf.N {
-		runReplica(id, Addrs(), conf)
+// Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
+// once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
+// the configuration, then runs replica i if i < N, else only waits. It never returns then.
+func Server(d Deployment, i uint64) {
+	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
+		return
+	}
+	conf := waitConf(d.Servers[i].Conf, uint64(len(d.Servers)))
+	if i < conf.N {
+		runReplica(d, conf, i)
 	}
 	for {
 		time.Sleep(10 * time.Second)
 	}
 }
 
-// runReplica runs replica id-1 of the configuration conf at server machine id's address
-// addrs[NC+id], with the configuration's replicas, serving the key-value store vsrkv (go-vsr's
-// cmd/example server's event loop: the network's events submitted to the replica, the replica
-// run, and a pause when nothing arrived).
-func runReplica(id uint64, addrs []string, conf Conf) {
+// runReplica runs replica i of the configuration conf at server i's go-vsr address
+// d.Servers[i].VSR, with the configuration's replicas as its members, serving the key-value store
+// vsrkv (go-vsr's cmd/example server's event loop: the network's events submitted to the replica,
+// the replica run, and a pause when nothing arrived).
+func runReplica(d Deployment, conf Conf, i uint64) {
 	RegisterJSON()
-	tcp := network.NewTCP(addrs[NC+id])
+	tcp := network.NewTCP(d.Servers[i].VSR)
 	store := vsrkv.New()
 	r, err := replica.New(replica.Config{
 		HeartbeatTimeout: heartbeatMs(conf.Heartbeat) * vsrtime.MILLISECOND,
 		SrvHandler:       store.Handle,
 		Network:          tcp,
 		Time:             vsrtime.NewReal(),
-		ID:               id - 1,
-		Members:          replicas(addrs, conf),
+		ID:               i,
+		Members:          replicas(d, conf),
 		Logger:           logger(),
 	})
 	if err != nil {

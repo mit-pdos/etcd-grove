@@ -23,10 +23,7 @@ GOOSE = dict(
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
     packages=["./pkg/assert", "./pkg/log", "./pkg/ipv4port", "./pkg/events", "./pkg/queue",
               "./pkg/time", "./pkg/network", "./pkg/client", "./pkg/replica",
-              "./examples/vsrwire", "./examples/vsrkv", "./examples/vsrnet",
-              "./examples/vsrnet/cmd/orch", "log/slog"]
-             + ["./examples/vsrnet/cmd/client%d" % c for c in range(6)]
-             + ["./examples/vsrnet/cmd/server%d" % s for s in range(1, 6)],
+              "./examples/vsrwire", "./examples/vsrkv", "./examples/vsrnet", "log/slog"],
     owned=[os.path.join("github_com", "tangledbytes"), os.path.join("log", "slog")],
     std_models=["encoding/json", "log/slog"],
     # (#24 J3) the kit's named JSON types get jsongen's same-package methods (`JSONModel*`,
