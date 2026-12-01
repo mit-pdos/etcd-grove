@@ -3423,3 +3423,96 @@ helpers spawn nothing; blocking waits; delete only branches you created; never e
 Proof/go_etcd_io/raft; Lean merge conflicts: resolve by a helper or carefully by hand (never blind marker stripping
 outside notes). Commits end with the session's Co-Authored-By/Claude-Session lines. Helper brief:
 /shared/tmp/i68h2/BRIEF.md; lead log: /shared/tmp/i68h2/LEAD-HANDOFF.md.
+
+## 11. The tracer-interface audit table (lead zeldovich-proving-3 (h2b), 2026-12-01; before (d), (b), (e))
+
+Written before any further fix, as the coordinator asked after fc, fd, fe and ff each found one gap. Every law or
+wand the client proves at the reply freeze, against every state of the response channel and of the flight cell,
+with the call repeated, out of order and stale. The states assume the design (d) below. A row is **closed** when
+the client either acts within its invariant or derives `False` from what it holds and is lent.
+
+### The design (d) the table checks (client side; no raft, kit, statement or trusted change)
+
+Per server `i`, `lkC` gains, all named in `AntNames`:
+- **the cell's other half** `ghostVar (γ.cell i) ½ o`; the tracer's `cellR o := ghostVar (γ.cell i) ½ o`;
+- **the flight map** `γ.fl i`, keyed by the response channel's spsc names, each entry `(ph, open)`:
+  `ph ∈ {pend m, ans m ok rt im, sent m ok rt im r}`, `open : Bool`.
+  - `chan i m γc := γc ↪[γ.fl i] pend m` (exclusive fragment), made only by `rxSet`;
+  - `done i m γc ok rt := ∃ im, γc ↪□ (ans/sent m ok rt im)` (persistent: the record is frozen once made; the
+    phase `ans → sent` keeps it, so the fragment is of the record, not the phase);
+- **per entry**:
+  - `ans`: the parked half `ghostVar g ½ none`, where `g` is the tied name (`γ.tie i ↦□ some g`);
+  - `sent` and open, "home": the producer's token `spscProducer γc [r]`;
+  - `sent` and open, "out": the tracer's half of the cell at `some γc`, which `flushSent`'s first wand takes back;
+  - closed: `chanUsed γc`;
+- **the freeze**: if an entry is open and its phase is `ans` or `sent`, then
+  - the image `M i` agrees with `im` on the fields `respFreshImg` reads (`ub`, `log`, `vterm`, `sc`);
+  - the deposit map of `i` is empty, and its arm slot holds no unmade write (an unmade arm has its deposit in the
+    slot, (b); a write made and not yet disarmed may stay: it steps nothing more);
+- **one open entry at most**: it is the cell's channel (`o = some γc`), and `o = none` means none is open;
+- **`flightR null`** becomes exclusive (`ghostVar (γ.fr i) ½ true`, the other half in `lkC`). Today it is `True`, so
+  `rxLaw` could be called twice and leave two outstanding obligations (row A2).
+
+The deposits ((b)) are made only for the tied name: `ant_deposit` checks `g` against `γ.tie i` (row C4). The arm
+records the key of its deposit, so a write step that lends the record whole while armed is refuted (row K2).
+
+### The rows
+
+Legend: **R** refuted (the client derives `False`); **A** the client acts (the invariant is kept); **L** excluded by
+linearity (a wand or a lent token cannot be used twice). "Open" means the cell's channel.
+
+| # | call (caller, what it holds) | state | outcome |
+|---|---|---|---|
+| A1 | `rxLaw` (deliverer: `flightR null`, the request's facts) | cell idle, no open entry | A: the `rpc.recv` report (for ae and tn), returns `rxSet` and the obligation |
+| A2 | `rxLaw` again, before the first flight ends | any | R once `flightR` is exclusive (today `True`: **fix in (d)**) |
+| B1 | `rxSet m γc` (deliverer at the set: `cellR none`, `spscConsumer γc []`) | cell idle; `γc` never used | A: entry `(pend m, open)`, cell `some γc`; gives `chan`, `reqAnn` |
+| B2 | `rxSet`, `γc` used (closed entry) | any | R: `chanUsed γc` vs `[]` (fe) |
+| B3 | `rxSet`, `γc` the open channel | cell `some γc` | R: `cellR none` vs `lkC`'s `some γc` |
+| B4 | `rxSet` twice, or stale (another flight's) | any | R: needs `cellR none`, held by the cell's owner only when idle (B3), and one `rxSet` per `rxLaw` (A2) |
+| C1 | `respLaw m γc` (raft at `Respond`: `chan`, `flight`, `pw½ none`, `imgQ im`) | `(pend m, open)` | A: `ans`, park `pw½`, make `done`; `im = M i` (two quarters agree), so the freeze holds |
+| C2 | `respLaw` on a stale `chan` | `(pend m, closed)` (the flight ended at an error answer raft gave without `respLaw`) | A: `ans`, park; the `done` is never consumed (the obligation is spent); harmless: raft cannot write until its wand returns the half |
+| C3 | `respLaw` twice on one channel | `ans`/`sent` | R/L: `chan` is the exclusive `pend` fragment, consumed at C1 |
+| C4 | `respLaw` while a deposit is in the slot | any | R: the deposit `¼ some p` and raft's `½ none`, both of `g` (needs the deposit's name = the tie: (b)) |
+| C5 | `respLaw` while another entry is parked | the other entry `ans` | A: both halves parked (raft's whole record at `none`); raft cannot write until both wands run; the other entry is closed (one open entry) |
+| D1 | `respLaw`'s wand (raft: `spscProducer γc [r]`) | `ans`, open | A: `sent` home (the token kept), the half back to raft |
+| D2 | the wand | `ans`, closed | A: `sent`, closed (the token kept); the half back |
+| D3 | the wand twice | | L: one wand per `respLaw` |
+| D4 | the wand before the flusher's receive, or after its report | | A: D1 or D2 (the report does not need the token: I1, I2) |
+| E1 | flight conjunct, `cellR (some γi)` lent | the cell idle | R: `lkC`'s `none` |
+| E2 | flight conjunct, any `P'` | `(pend, open)` | A: first disjunct, `cellR (some γi) ∗ P'` (a deposit is allowed: C4 then blocks `respLaw` until the write's step) |
+| E3 | flight conjunct, `P'` a deposit | `ans`, open | R: the writer's window quarter `¼ some p` vs the parked `½ none` (raft cannot have opened the window) |
+| E4 | flight conjunct, `P' = True` (deliverer, observer) | `ans`, open | A: first disjunct |
+| E5 | flight conjunct | `sent` home | A: second disjunct, the producer's token out, the cell's half kept in `lkC` ("out") |
+| E6 | flight conjunct, `cellR (some γi)` lent again while "out" | | R: the tracer's half is in `lkC` (ff's gap; fg's `flushSent`) |
+| F1 | `flushSent`'s first wand (producer's token back) | "out" | A: "home", the cell's half back to the caller |
+| F2 | that wand twice | | L |
+| F3 | that wand with `[r']` | "out" | A: the client's record keeps `r`; only `ok`, `rt` matter, which raft's `done` ties to the response itself (`aeRespQ`) |
+| G1 | `K` (`cellR none` lent) | the cell idle | A: the flight on `γi` is closed (the cell leaves `some γi` only by an obligation's end); deposit |
+| G2 | `K` | the cell `some γ'` | R: `cellR none` vs `some γ'` |
+| G3 | `K` late, after later flights | the cell idle, maybe a stale `ans` parked | A, or R through C4's agreement when a half is parked (then no window exists) |
+| G4 | `K` twice | | L |
+| H1 | idle conjunct (`cellR none` lent) | the cell idle | A: deposit; no open entry; closed `pend` entries can still `respLaw` (C2) only after the step (C4) |
+| H2 | idle conjunct | the cell `some γ` | R |
+| I1 | the cell's wand, a response, `done` | `ans`, open | A: the reply's report at `im = M i` (the freeze: no window can open with the half parked) |
+| I2 | the cell's wand, a response | `sent`, open (home or the receive's token) | A: the caller holds `cellR (some γi)` (lent or kept), so no flusher can deposit (E1, G2, H2); every image step needs a deposit (K2); `M i = im` |
+| I3 | the cell's wand, a response | `pend` | R: `done` is a fragment of `ans`/`sent` |
+| I4 | the cell's wand, an error | any phase, open | A: closed (`chanUsed` kept), `cellR none`, `flightR null` back; a parked half stays until raft's wand (C2, D2) |
+| I5 | the cell's wand twice, or the obligation twice | | L: in `flightCell`, spent at the receive |
+| J1 | the obligation's error branch called on a `done` answer | `ans`/`sent`, open | A: as I4: no report, the view keeps its `flight` (the binding keeps `pending` too, B's `GC`) |
+| K1 | `imgLaw (.w op)` (raft lends `½ some p`, `pwW`, `antAr`) | no open `ans`/`sent` entry | A: as built (fc: the receipt redeemed) |
+| K2 | `imgLaw (.w op)`, the record lent whole (no deposit) | armed | R: the arm records its deposit's key, whose quarter is in the slot (5/4 > 1) |
+| K3 | `imgLaw (.w op)` | an open `ans` | R: raft's `½ some p` vs the parked `½ none` |
+| K4 | `imgLaw (.w op)` | an open `sent` | R: `antAr` needs an unmade arm, whose deposit the freeze says is not in the slot |
+| K5 | `imgLaw (.lead)` | any | A: moves `led` only, which the freeze does not read |
+| K6 | `imgLaw (.wsnap/.snap)` | | R (as built: `noSnap`, the empty snapshot store) |
+| K7 | `NewRaft`'s pre write (whole record at `none`) | before `Attach`: no flight (the deliverer awaits `Attach`) | A: the image is unchanged (fy) |
+
+### What the rows ask of (d), (b), (e)
+- (d): `flightR` exclusive (A2); `cellR`, `chan`, `done` as above; `lkC`'s flight map with the freeze; `respLaw`
+  proved from it (C1-C5, D1-D4); `flushArg`'s client part (E-H) proved in the store laws' and the other flushers'
+  callers.
+- (b): `ant_deposit` checks the tie (C4); `ant_arm` records the deposit's key (K2); a deposit refuted at `ans` (E3); a
+  deposit only through `flushArg`'s idle conjunct, a `pend` flight conjunct, or `K` (the freeze's "slot empty").
+- (e): `rx` from I1/I2's freeze: the reply's `accOk_reply*` at the image `im`, the view's stores agreeing with it (`ImgD`).
+
+No row needs a change to raft, the kits, a statement, trusted text or an axiom.
