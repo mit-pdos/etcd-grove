@@ -1,20 +1,40 @@
 # vr as a plain top-level example (2026-12-01; etcd-grove#70)
 
-Branch `vr-plain/2026-12-01`, off `origin/lean` `dafd6c14e8`. **Phase 1**: this plan, the new
-statement (a draft, below), and the Go driver change (done on the branch). No Lean proof work yet: the
-user reviews the statement first. The branch does not land as it is: its Go change makes
-`etc/goose.py --check` differ for project `dsv-vr` (the translation is not regenerated, since the
-Lean proof is not adapted yet, phase 2).
+Branch `vr-plain/2026-12-01`, off `origin/lean` `dafd6c14e8`.
 
-**Goal** (the user's): vr (go-vsr, Viewstamped Replication; `examples/dsverify/vr/`, Lean under
-`Dsverify/{Spec,Proof}/github_com/tangledbytes/go_vsr/`) is an ordinary top-level example in
-hashicorp raft's statement form, with nothing of the "kit" machinery: the statement, `TopLevelDefs`
-and the boot files hand-written and maintained like hraft's (`Dsverify/Spec/.../hraftnet/`), kvraft's
-(`KvRaft/Spec/.../kvraft/TopLevelRobustness.lean`) and etcd/dist's
-(`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean`); no `KITGEN` block
-for vr and no kitgen-generated file for vr; nothing in kitgen's or the gates' checks reads vr;
-`etc/dsv/vr.py` gone (its goose project in `etc/goose.py`, its initializer configuration in
-`etc/gen-init.py`, as ordinary entries).
+## State (2026-12-01): done, `vr_robust` proved
+
+`vr_robust` (`Vr/Spec/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLevelRobustness.lean`, proved in
+`Vr/Proof/.../examples/vsrnet/TopLevelRobustness.lean`) holds for every deployment `d` with no premise, on
+Lean's three axioms (`etc/tcb-collections/vr.txt`: no axiom, no `sorry`). The old `vr_remote_robust`, its 13
+`cmd` packages, `Mains.lean`, `BootCmdsLinked.lean` and kitgen's vr files are gone; `etc/dsv/vr.py` is gone
+(kitgen sees eight kits). The user's decisions on §7's questions: `MaxClients = 2 ^ 13` (Q1); `VsrOk`'s
+order check kept, the nonissue kept (Q2); no corollary at the old deployment (Q3); names `vr_robust`,
+`vr_dist`, project `vr`, collection `vr.txt`, vr's Lean in a part of its own, `Vr/` (Q4); all three client
+addresses kept (Q5); every server a replica, `N` the number of servers (Q6); no `go.BasicIntoValInj` binder
+(an instance of `go.Semantics`). What differs from the plan below:
+
+* **The deployment check also parses back** (`VsrOk`, was `InOrder`): every go-vsr address must parse under
+  go-vsr's own parser (`FromHostPort`) to itself (`String()`), so that the proof need not show that
+  `AddrOk` implies it (`Proof/ipv4port/Model.lean`: `fhp`, `render`, `parsesBack`).
+* **The deployment is a class in the proof**, `VsrWire.Cfg` (`Wire/Addrs.lean`: `cfgD`, `cfgWF`), in the
+  sections that need it (network, client, replica, the driver's machines; not the boot, the events, the JSON
+  codec, which the malformed deployments' machines run too).
+* **`FromHostPort` over every string** (`Proof/ipv4port/FromHostPort.lean`, against the model `fhp`), `Less`
+  over two parses (`Less.lean`), the sorter by the members' rank (`Sorter.lean`, `lessAddr_rank`).
+* **The statement file holds the deployment and the programs** (the user's: everything to trust in one
+  file), the derived lists and `WF` in `DeployDefs.lean`, `deployRepr` in `DeployRepr.lean`.
+* **Common homes**: `log/slog` (project `slog`), `Proof/math/rand/IntnPos.lean`, Net's remote `Bounds.lean`,
+  `Proof/runtime/PkgInitFirst.lean`; `Vr/` holds no copy (no `etc/copy-part.py` part).
+* **The driver binds slice elements before reading their fields** (`me := d.Clients[c]`), which the proofs
+  read through `wp_load_slice_index`.
+* **The boot table** is `etc/gen-driver-boottable.py`'s (its `vr` entry).
+
+Helpers proved `FromHostPort`/`Less` (h1), `WellFormed`/`AddrOk`/`decimal`/`Deployment.Addrs` (h2) and the
+configuration protocol (h3).
+
+The sections below are the phase-1 plan, kept as written then (§3's draft statement is superseded by the
+statement file).
 
 ## 1. The deployment's bounds (from the Go)
 
@@ -76,7 +96,7 @@ Results (go1.27.3): `go build ./...`, `go vet ./examples/vsrnet/` clean; `go tes
 translates the new package without error (it reports the expected 26 differing files: `vsrnet` and
 the removed commands).
 
-## 3. The statement (draft)
+## 3. The statement (draft; superseded by the statement file)
 
 Name: `vr_robust` (the strongest theorem, the plain name; `vr_remote_robust` retires). Its form is
 hraft's: every deployment, no premise, the machines from `vr_dist.machines d σ`. It differs from
@@ -436,3 +456,5 @@ merges into `lean`; kept current):
   (`Dsverify/Proof/Bounds.lean`, `Dsverify/Proof/math/rand/IntnPos.lean`, swiftnet's `InitFirst`),
   which declare the same names as the new homes (no closure imports both); every example moves to
   the common homes and the copies go.
+- **`etc/exit-check.py` reads statement files too**: with no `TopLevelDefs.lean`, vr's programs are found
+  in its statement file (`<part>/Spec/.../TopLevelRobustness.lean` holding an `initialize'`).

@@ -27,7 +27,7 @@ that is not the view's primary, a `Prepare` not sent to one backup).
 
 ## Proof
 
-no: the vr driver's `WellFormed` (`examples/dsverify/vr/examples/vsrnet/deployment.go`, `InOrder`)
+no: the vr driver's `WellFormed` (`examples/dsverify/vr/examples/vsrnet/deployment.go`, `VsrOk`)
 accepts only deployments whose servers' go-vsr addresses are pairwise increasing under `Less` (on one
 IP at increasing ports, or on IPs whose first two bytes increase), so that the sort keeps them in
 place and `Less` is a strict order on them, which Perennial's `sort.Sort` spec needs (a strict weak
