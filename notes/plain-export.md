@@ -163,6 +163,38 @@ On vr (exported on the VM from this branch, the tree committed as the lab does, 
   `left-gen-init`; 407 modules of other examples kept for gen-init. Not exported (the conversion is
   not complete).
 
+## Tests (plain-export-2, 2026-12-01)
+
+The export test (`other_example_leaks`: another example's `Spec`/`Proof` module with a `theorem`/`lemma`),
+on exports before (`5d61101918`) and after:
+
+| export | other examples' modules shipped (translations) | with theorems | of which not generated |
+|---|---|---|---|
+| vr, before | 813 (373) | 211 (hraft 37, rabia 36, quepaxa 30, gryff 25, epaxos 24, paxos 22, swiftpaxos 20, craq 17) | 29, all hraft's (`proto/*`, `gprot/*`, `iface/Stores`, `InitLemmas`, `Threads/QTok`, two `Base`) |
+| paxos (kitgen), before | 804 (373) | 202 (vr 13 instead of paxos) | the same 29 |
+| vr, after | 1 (1: rabia's `internal/message` translation, imported by the shared gogo `proto/Spec`) | 0 | 0 |
+| paxos, after | 1 (1) | 0 | 0 |
+| swiftpaxos, after | 1 (1) | 0 | 0 |
+
+On the VM (`/mnt/rocq/zp3-i76-h21/`), each export from this branch (swiftpaxos from
+`origin/swiftpaxos-plain/2026-12-01` `330b336a9d` merged with it, in a scratch worktree): leak check ok (vr
+25,047 Lean modules, was 25,859; paxos 25,060; swiftpaxos 25,067); in the export, `gen-init --check`,
+`tier-check --check`, `goose.py --check --project` (and paxos's `kitgen --check --no-codecs paxos`) pass;
+the statement and the goal's stub build (the stub with its one `sorry`); `comparator-check.sh` (tools from
+`/mnt/rocq/dsv/lab/cache/tools/comparator`, `CMP_TOOLS`; the export committed as the challenge commit, the
+goal directory made by hand) refuses the stub only for `sorryAx` (vr, swiftpaxos). A planted
+`Dsverify/Proof/github_com/hashicorp/raft/proto/Lemmas.lean` fails vr's leak check twice (another
+example's; with theorems). The reference solutions' import closures (vr's, swiftpaxos's) need no module
+the export lacks.
+
+**The comparator's challenge needs the allowlisted axioms** (found here): swiftpaxos's first
+`comparator-check` died in lean4export ("Constant Perennial.encoding.gob.Decoder.Decode.wp_proof not found
+in environment"): the comparator exports every permitted axiom from the challenge module, which imported
+only the statement. The goal's stub (and so `Challenge.lean`, its copy with a header) now also imports the
+modules declaring the allowlisted axioms that the statement's closure lacks (`stub_with_axioms`), in both
+exporters: kitgen's kits with an allowlist (epaxos, gryff, craq, swiftpaxos's kit) lacked
+`net.http.wp_init_first`'s module (craq `wp_initialize'`'s too).
+
 How to rerun: `etc/challenge-export.py vr DIR` (any host); then in DIR, with `.lake/packages` linked to
 the built packages, `lake build` of the statement and the goal, the CLAUDE.md checks, and
 `etc/dsv/statement/goal-check.sh DIR GOAL` with GOAL holding `lab/` (DIR.lab), `CHALLENGE.txt` and
