@@ -1583,6 +1583,11 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   step is at the inner store's commit), and that the freeze's witness must sit in `lkC`, not `antRV`. Proposed (A) the inner
   store's window family a deposit receipt, swapped back at the commit by the wrapper's AU, and (P) a dur pin in `lkC`
   carried by `ar`/`cl` (**lead's decision**; §8 "Helper fv", plan `/shared/tmp/i68h2/fv/PROGRESS.md`).
+- (helper fw, 2026-11-30) (A) built (`e243c6decd`: the stores' inner family and `commitLaw`, the identity at the deployment).
+  (P) not built: the commit law must give raft its window back at its update's opening, before the image step, so a
+  `respLaw` between the two is not refutable by any client resource (§8 "Helper fw"). Proposed: raft lends its `pw` half to
+  the image law at a write's step (`imgPre`/`imgPost`, R9 class, ~0.1-0.15k), the flight state in `lkC`; (A), (P) and the
+  deposit then unneeded (**lead's decision**).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2985,3 +2990,41 @@ the law's continuation gives `Wl op`/`Wb op` back), the inner store's call with 
 Estimate: (A) 0.3-0.5k, (P) 0.2-0.4k, step 2 0.3-0.4k, step 7 0.8-1.2k (over the 2k budget together).
 
 **Left**: the decision above, then 2, (A), (P), 4-5, 7, `aeFol`/`appFol`.
+
+### Helper fw (2026-11-30): `rx` continued: (A) built; (P) stopped at a residual gap, the commit window
+
+Branch `hraft-antithesis-h2b-fw/2026-11-30` (from the lead's `0d78ad3875`; plan `/shared/tmp/i68h2/fw/PROGRESS.md`, shared
+changes `/shared/tmp/i68h2/fw/SHARED.md`, (P)'s unfinished edits `/shared/tmp/i68h2/fw/P-wip.patch`). No axiom, premise,
+`sorry` or `TopLevel*` text change; kits untouched; `hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice,
+Quot.sound, net.http.wp_initialize'`. +153/-61 lines (18 files).
+
+**Built: (A), the traced stores' inner window family and commit law** (`e243c6decd`, tracer specs and the deployment,
+proof-internal). `isTLogs`/`isTStable` keep their arity and hide the inner store's family `Wi` and the laws' tokens `Aw`/`Cw`;
+`logWriteLaw`/`logDelLaw` take the family the report gives back (`Wi`; `stWriteLaw`'s `Wb` already was); `commitLaw Wi Wl Aw Ar
+Cl Cw` (StoreDefs) swaps `Wi op ∗ Aw op` for raft's `Wl op ∗ Ar op` at the inner store's commit (the opening of its update,
+`ncfupd_fupd_l`) and raft's `Cl op` for `Cw op` after raft's update (`ncau_commit`, `ncau_commit_del`); the four write wrappers
+use it. The deployment passes the identity (`commitLaw_id`; `Tracer.Logs`/`Tracer.Stable` take it in `server.lean`).
+
+**Found: (P) leaves a gap at the commit, of the same kind as fv's** (checked against `iface/Stores.lean`'s `isLogStore`,
+`iface/Img.lean`'s `imgPre`/`imgLaw`, `core/Defs.lean`'s `respLaw`/`winRes`, `core/CrashLaws.lean`'s `img_open` sites). The
+store contract gives raft its window back before its update (`Wl op -∗ AU`), so the commit law must hand the deposited `pw½
+(some p)` back to raft at the update's opening; the image step is later, in raft's commit (mask `∅` in between: nothing of the
+client's can be opened there). Between the two, the flight invariant holds neither the deposit nor (with (P)) the pin, which
+the commit law lent to `ar`. A `respLaw` there (vacuous in Go: raft's main goroutine is in the store call) parks `pw½ none`,
+which nothing the client holds contradicts (raft's two `pw` halves are both raft's then), and cannot record the pin; its
+answer is then made over the image before the write and the reply's report is stale. The lent state also has no exclusive
+token for a second opener. No client-side arrangement of deposits, receipts, pins or a flight state inside `antInv` closes it:
+every one needs a client resource present from the swap to the image step, and the window must be raft's in between.
+
+**Proposed (raft-side, hook class R9; the lead's call): raft lends its `pw` half to the image law at a write's step.**
+`imgPre (.w op)` adds `∃ g v, hk.net.tie i g ∗ ghostVar g ½ v` (raft has its window's half, at `some p` for every `winRes`
+window, when it calls the image law in its commit), and `imgPost` gives it back; the eight `img_open` sites in
+`core/CrashLaws.lean` and `NewRaftBoot.lean` pass it, the kits' trivial image law ignores it (~0.1-0.15k lines). Then the
+flight state can live in `lkC` (per server, its parked `pw½ none` named through the tie): `respLaw` opens `antInv` (the
+`chan` hook carries it) and parks; `ant_imgLaw` refutes a write's step while an answer is parked (two `pw` halves disagree);
+the writer's flush only looks (its window's half refutes the answered phase), no deposit. (A)'s commit law, (P)'s pin and
+steps 4-5's deposit become unnecessary ((A) is the identity at the deployment and can stay or be reverted). The windows
+without a `pw` at `some` (`LastVoteCand`, `NewRaft`'s `pre`) as fmc's design.
+
+**Left**: the decision above; then the flight state in `lkC` (step 2 in that form), `respLaw` over it, the flush's look,
+step 7 (`rx` over `accOk_recv*`/`accOk_reply*`), `aeFol`/`appFol`.
