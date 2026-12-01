@@ -4,7 +4,7 @@ the boot; as dsv-epaxos's `BootLinked.lean`). A linking module: it composes the 
 proofs.
 
 Every machine runs `craqnet`'s initializer, which runs, innermost first,
-`transport`, `errors`, remote, primitive, then `transport/netrpc`'s (whose initializer runs
+`transport`, `errors`, `scw`, remote, primitive, then `transport/netrpc`'s (whose initializer runs
 net/rpc's, the first run of net/rpc and of net/http on the machine: Net's
 `net.rpc.wp_init_first_http`, given Net's proved `NewServer.spec_owned`, on a machine of at most
 `2 ^ 30` threads, `Threads30`), then go-craq's other packages, ... . The packages whose first run
@@ -129,6 +129,8 @@ theorem boot_craqnet [HasExt reflectExt] :
   wp_apply github_com.despreston.go_craq.transport.wp_initialize' _ (wfO_github_com_despreston_go_craq_transport hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn0⟩
   try wp_auto
   wp_apply errors.wp_initialize' _ (wfO_errors hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn1⟩
+  try wp_auto
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _ (wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn9⟩
   try wp_auto
   wp_apply github_com.mit_pdos.etcd_grove.examples.lib.remote.wp_initialize' _ (wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn2⟩
   try wp_auto

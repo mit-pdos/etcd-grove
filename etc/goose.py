@@ -1250,6 +1250,7 @@ PROJECTS = [
         root="Craq",
         lean_roots=["github.com/despreston/go-craq=Craq",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                     "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
