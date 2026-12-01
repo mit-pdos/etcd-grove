@@ -12,7 +12,7 @@ module
 
 public import Dsverify.Proof.google_golang_org.protobuf.proto.Marshal
 public import Dsverify.Proof.google_golang_org.protobuf.proto.Unmarshal
-public import Dsverify.Proof.math.rand.Seed
+public import Proof.math.rand.Seed
 public import Dsverify.Proof.time.Time__UTC
 public import Dsverify.Proof.sort.Ints
 public import Dsverify.Proof.fmt.Println

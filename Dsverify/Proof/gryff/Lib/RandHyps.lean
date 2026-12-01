@@ -16,7 +16,7 @@ retire there). A premise of `gryff_remote_robust`; no instance.
 module
 
 public import Perennial.Proof.ProofPrelude
-public import Dsverify.Proof.math.rand.Spec
+public import Proof.math.rand.Spec
 
 @[expose] public section
 

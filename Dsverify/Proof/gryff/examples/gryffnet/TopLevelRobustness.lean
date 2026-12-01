@@ -16,7 +16,7 @@ module
 public import Dsverify.Spec.gryff.examples.gryffnet.TopLevelRobustness
 public import Dsverify.Proof.gryff.examples.gryffnet.Link
 public import Dsverify.Proof.gryff.examples.gryffnet.StrIndexHolds
-public import Dsverify.Proof.math.rand.Seed
+public import Proof.math.rand.Seed
 public import Proof.math.Pow
 public import Dsverify.Proof.gryff.examples.gryffnet.Mains
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge

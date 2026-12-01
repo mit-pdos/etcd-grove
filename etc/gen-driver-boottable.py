@@ -13,7 +13,8 @@ packages' imports); rerun this after gen-init. `--check` runs in etc/gates.sh af
 
 Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library drivers
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
-`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md). A new example adds an entry.
+`vsrnet` (the part `Vr/`, notes/vr-plain-plan.md) and swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
+notes/swiftpaxos-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +26,7 @@ ARGS=[a for a in sys.argv[1:] if not a.startswith('-')]
 class Driver:
   """One driver's boot table.
 
-  - `root`: its part's module root (`Net`, `Vr`);
+  - `root`: its part's module root (`Net`, `Vr`, `SwiftPaxos`);
   - `pkg`: its program's package (the namespace of the table);
   - `dir`: its package's directory under `<root>/Proof/` (`BootTable.lean` is written there);
   - `table`: its `PkgTable.lean`, relative to `dir`;
@@ -64,6 +65,7 @@ def net_driver(d, libs):
 
 
 VR='github_com.tangledbytes.go_vsr'
+SW='github_com.imdea_software.swiftpaxos'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -75,6 +77,17 @@ DRIVERS={
                owned_doc="the path of encoding/json's first run, `vsrnet`, go-vsr's `replica` and"
                " `network`, encoding/json, whose first initializations the boot proves: `BootLinked.lean`",
                g_off_le=True),
+  'swiftpaxos': Driver(root='SwiftPaxos', pkg=f'{SW}.examples.swiftnet',
+                       dir=f'{SW.replace(".", "/")}/examples/swiftnet', table='PkgTable.lean',
+                       owned=[f'{SW}.swift', 'github_com.orcaman.concurrent_map', f'{SW}.client',
+                              'net.rpc', 'net.http'],
+                       name='swiftnet', title='swiftpaxos',
+                       source="`swiftnet`'s `PkgTable.lean`: every machine runs `swiftnet`'s initialization,"
+                       " then its entry point",
+                       owned_doc="those whose first initialization the boot proves, `swiftnet`, `swift`,"
+                       " concurrent-map, `client`: `BootLinked.lean`; and net/rpc's and net/http's,"
+                       " `RpcFirstInit`",
+                       g_off_le=True),
 }
 
 

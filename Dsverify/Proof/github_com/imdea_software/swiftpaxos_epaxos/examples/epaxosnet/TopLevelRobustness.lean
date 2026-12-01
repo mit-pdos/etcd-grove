@@ -19,7 +19,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.example
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.BootCmdsLinked
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.RpcHttpAddrNet
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.KeyComparator
-public import Dsverify.Proof.github_com.emirpasic.gods.maps.treemap.Results
+public import Proof.github_com.emirpasic.gods.maps.treemap.Results
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.cmd.orch.PkgTable
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.cmd.orch.Init
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.cmd.client0.PkgTable

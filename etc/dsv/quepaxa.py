@@ -12,8 +12,8 @@ GOOSE = dict(
     # the part `Dsverify/` (modules `Dsverify.*`), with remote and `net` the part `Net/`'s;
     # protobuf, lintest, porcupine, bufio and os the main tree's; grpc (from its model,
     # models/grpc), grpc/codes, grpc/status types and names only into the part (the main tree's
-    # grpc imports the main tree's `net`); yaml.v2, go-redis, io/ioutil and encoding/gob names
-    # only into the part (the lab's cut-down model of go-redis is not brought over). go-redis's
+    # grpc imports the main tree's `net`); yaml.v2, go-redis and io/ioutil names
+    # only into the part, encoding/gob's names the main tree's (project dist-std, 2026-12-01) (the lab's cut-down model of go-redis is not brought over). go-redis's
     # translation is project dsv-rabia's (v8.11.5, names and types only; it owns
     # `github_com/go_redis`): both kits' go.mod pin v8.11.5 (dsv-goredis), so the translation is
     # of the version that runs (notes/dsv-quepaxa.md, "go-redis").
@@ -24,12 +24,12 @@ GOOSE = dict(
     module_models={"google.golang.org/grpc": "models/grpc"},
     lean_roots=["raxos=Dsverify", "gopkg.in/yaml.v2=Dsverify",
                 "github.com/go-redis/redis/v8=Dsverify", "io/ioutil=Dsverify",
-                "encoding/gob=Dsverify", "google.golang.org/grpc=Dsverify",
+                "encoding/gob=", "google.golang.org/grpc=Dsverify",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                 "google.golang.org=", "bufio=",
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
-    packages=["gopkg.in/yaml.v2", "io/ioutil", "encoding/gob",
+    packages=["gopkg.in/yaml.v2", "io/ioutil",
               "google.golang.org/grpc", "google.golang.org/grpc/codes",
               "google.golang.org/grpc/status", "google.golang.org/grpc/internal",
               "./common", "./configuration", "./proto", "./proto/client", "./replica/src",
@@ -37,14 +37,14 @@ GOOSE = dict(
              + ["./examples/quepaxanet/cmd/client%d" % c for c in range(6)]
              + ["./examples/quepaxanet/cmd/server%d" % s for s in range(1, 6)],
     owned=["raxos", os.path.join("gopkg_in", "yaml_v2"), os.path.join("io", "ioutil"),
-           os.path.join("encoding", "gob"), os.path.join("google_golang_org", "grpc")],
+           os.path.join("google_golang_org", "grpc")],
     expand_comment_tabs=True,
 )
 
 # etc/gen-init.py: QuePaxa's packages, its kit's and its names-only libraries
 QP = 'raxos'
 QP_NODES = ['orch'] + [f'client{c}' for c in range(6)] + [f'server{s}' for s in range(1, 6)]
-PKGS = ['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'io.ioutil', 'encoding.gob',
+PKGS = ['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'io.ioutil',
         'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status',
         'google_golang_org.grpc.internal', f'{QP}.common', f'{QP}.configuration', f'{QP}.proto', f'{QP}.proto.client',
         f'{QP}.replica.src', f'{QP}.examples.quepaxanet'] + \
@@ -57,7 +57,10 @@ PROGRAMS = {f'{QP}.examples.quepaxanet.cmd.{n}':
 MAIN = ['bufio', 'google_golang_org.protobuf.proto',
         'google_golang_org.protobuf.reflect.protoreflect',
         'google_golang_org.protobuf.runtime.protoimpl', 'google_golang_org.protobuf.internal.impl',
-        'google_golang_org.protobuf.internal.pragma']
+        'google_golang_org.protobuf.internal.pragma',
+        # (2026-12-01) encoding/gob's names, the main tree's (its `wp_initialize'` the main tree's
+        # trust-boundary axiom, `Proof/encoding/gob/Init.lean`: `HYP_INITS`)
+        'encoding.gob']
 # the packages whose `wp_initialize'` is a trust-boundary axiom (`Dsverify/Proof/<pkg>/Init.lean`;
 # dsv-fix3, #8 2026-11-25T02:20:53Z: until then the class `InitHyp`, a premise of the statement; go-redis's
 # and grpc's still are, gen-init's `DSV_PREMISE_INITS`: their axiom reviews refuted them): the names-only libraries, whose variables' initializers are untranslated. Not

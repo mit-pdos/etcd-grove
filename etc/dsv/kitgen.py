@@ -1194,6 +1194,9 @@ def excluded(f, kit, allow, others, roots, other_roots):
     # jsongen check reads it)
     if top == 'Vr' or f == 'etc/tcb-collections/vr.txt':
         return "vr's proof (the part Vr/, not a kit)"
+    # (swiftpaxos-plain, 2026-12-01) swiftpaxos, likewise (`SwiftPaxos/`, notes/swiftpaxos-plain-plan.md)
+    if top == 'SwiftPaxos' or f == 'etc/tcb-collections/swiftpaxos.txt':
+        return "swiftpaxos's proof (the part SwiftPaxos/, not a kit)"
     if f.startswith('etc/kitlibs-check-test/'):
         return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
     if f.endswith('.lean') and top == 'Dsverify':

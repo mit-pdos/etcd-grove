@@ -6923,12 +6923,14 @@ def part_hyp_fix(root, path, txt, need):
     `InitHyp`, which the file's sections take as an instance."""
     d = os.path.dirname(path)[len(f'{root}/Proof/'):]
     for q in need.get(d, []):
-        txt = txt.replace(f'public import Perennial.Proof.{q}.Link\n',
-                          f'public import {root}.Proof.{q}.Init\n')
-        if f'public import {root}.Proof.{q}.Init\n' not in txt:
+        # (2026-12-01) the main tree's hand-written `Init.lean` when the part has none (encoding/gob's,
+        # shared by swiftpaxos's part and quepaxa's kit)
+        mod = (f'{root}.Proof.{q}.Init' if os.path.exists(f'{root}/Proof/{dirof(q)}/Init.lean')
+               or not os.path.exists(f'Proof/{dirof(q)}/Init.lean') else f'Proof.{q}.Init')
+        txt = txt.replace(f'public import Perennial.Proof.{q}.Link\n', f'public import {mod}\n')
+        if f'public import {mod}\n' not in txt:
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
-                         lambda m: m.group(1) + f'public import {root}.Proof.{q}.Init\n', txt,
-                         count=1)
+                         lambda m: m.group(1) + f'public import {mod}\n', txt, count=1)
         if q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                          lambda m: m.group(1) + f'\nvariable [_root_.Perennial.{q}.InitHyp GF]', txt)
@@ -7017,6 +7019,51 @@ Its initializer allocates `ErrNoConn` (an `errors.New` call) and initializes its
     return SPECIAL
 
 
+# swiftpaxos (notes/swiftpaxos-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/swiftpaxos.py`'s `special`, unchanged).
+SWIFT_PKG = 'github_com.imdea_software.swiftpaxos'
+GODS = [f'github_com.emirpasic.gods.{p}' for p in
+        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+
+
+def swift_special(g):
+    """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
+    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    SPECIAL['github_com.google.uuid'] = dict(
+        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
+(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
+v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
+trust-boundary axiom).''',
+        alloc_types={'xvalues': 'GoArray w8 256'},
+        before={'xvalues': ['try wp_auto']},
+        # the literal's 256 nested `Let`s
+        rec_depth=100000, heavy=True)
+    SPECIAL[f'{SWIFT}.dlog'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates `DLOG` and stores
+`false`.''',
+        alloc_types={'DLOG': 'Bool'})
+    SPECIAL[f'{SWIFT}.replica.defs'] = dict(
+        doc='''Its fact is `LatencyConf ↦□ ""` (no code writes it). Its initializer initializes its
+imports, allocates `LatencyConf`, `Storage` and `StoreFilname` and stores their string constants.''',
+        alloc_types={'LatencyConf': 'GoString', 'Storage': 'GoString', 'StoreFilname': 'GoString'},
+        finish=['ipersist HLatencyConf', 'iframe Hown', 'is_pkg_init_finish'])
+    SPECIAL[f'{SWIFT}.replica'] = newvars_cfg(dict(
+        doc='''Its fact (`Base.lean`): its two error variables hold their `errors.New` errors for
+good (`errors.newVar`; `NewQuorumSystem` compares with them). Its initializer initializes its
+imports, allocates them and runs their translated initializers (`quorum.go`: `errors.New`
+calls).''',
+        finish=['ipersist HNO_QUORUM_FILE', 'ipersist HTHREE_QUARTERS'] + FIN_PRE + [
+            'iunfold _root_.Perennial.errors.newVar',
+            'isplitl []', '· iexists _; iframe #', '· iexists _; iframe #']),
+        ['NO_QUORUM_FILE', 'THREE_QUARTERS'])
+    for x in ['NO_QUORUM_FILE', 'THREE_QUARTERS']:
+        SPECIAL[f'{SWIFT}.replica']['before'][x] = [
+            'try wp_auto',
+            f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#F{x}, #M{x}⟩']
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7036,7 +7083,51 @@ PLAIN_PARTS = [
         special=vr_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # swiftpaxos (notes/swiftpaxos-plain-plan.md): its own part `SwiftPaxos/` (etc/goose.py's project
+    # swiftpaxos): the fork's packages, google/uuid, and the driver `swiftnet` (every machine's
+    # program; its package table, `PkgTable.lean`). Not `client`, `swift`, `concurrent-map` and the
+    # driver, whose first initialization hands the node's boot thread owned resources (the mutable
+    # globals `swift.MaxDescRoutines`, `useFastAckPool`, `concurrent-map`'s `SHARD_COUNT`, and
+    # `client`'s node ghost: `swift.mutGlobalsInit`, `client.freshAt`), which Perennial's
+    # `wp_initialize'` cannot return: their initializations are hand-written first-run proofs
+    # (`BootLinked.lean`, over the main tree's `Proof/runtime/PkgInitFirst.lean`). gods, os/signal
+    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is the main
+    # tree's trust-boundary axiom (`Proof/encoding/gob/Init.lean`: `hyp_inits`). (Until 2026-12-01
+    # the kit `etc/dsv/swiftpaxos.py`, into `Dsverify/`.)
+    Part(
+        name='swiftpaxos', root='SwiftPaxos',
+        pkgs=['github_com.google.uuid'] +
+        [f'{SWIFT_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'hook', 'replica.defs',
+                                      'replica', 'master']],
+        programs={f'{SWIFT_PKG}.examples.swiftnet':
+                  f'Proof/{SWIFT_PKG.replace(".", "/")}/examples/swiftnet/PkgTable.lean'},
+        # the main tree's packages its closure adds to `NET_MAIN` (bufio, encoding/hex, encoding/json,
+        # net/http's; gods, os/signal, encoding/gob's names)
+        main=['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url',
+              'crypto.tls', 'os.signal', 'encoding.gob'] + GODS,
+        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS,
+        hyp_inits=['encoding.gob'],
+        special=swift_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
 ]
+
+
+# (swiftpaxos-plain, 2026-12-01) gods (project gods: the model with its bodies) and os/signal (project
+# dist-std), the main tree's, for swiftpaxos and the kits epaxos (gods) and rabia (os/signal): roots, so
+# that their `Init.lean` are the main tree's (the parts' `main_gen` share them). (encoding/gob, names
+# only, is no root: its `wp_initialize'` is the trust-boundary axiom `Proof/encoding/gob/Init.lean`,
+# hand-written, the parts' `hyp_inits`.)
+ROOTS += GODS + ['os.signal']
+# os/signal (dsv-retire-1-inits, 2026-11-25; until 2026-12-01 kit rabia's): the zero-valued
+# `handlers`, `watchSignalLoopOnce`, `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)
+SPECIAL['os.signal'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates `handlers`, `watchSignalLoopOnce` and
+`watchSignalLoop` (zero values), initializes its imports `os` and `sync`, and runs its `init`, which
+stores the function value `loop` (not called) in `watchSignalLoop`.''',
+    alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
+                 'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
+                 'watchSignalLoop': 'GoFunc'})
 
 
 # (vr-plain, 2026-12-01) `log/slog`, the main tree's (project slog: the model with its bodies), for
