@@ -83,16 +83,16 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     iunfold stWriteLaw at Hlaw
     ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.setU kb v) %b
       %(fun h => by obtain ⟨h1, h2⟩ := Hb h; rw [h1, h2]) HW
-    wp_apply wp_beforeWrite t tc γa b P $$ [$Htr $Hsy] as HP
+    wp_apply wp_beforeWrite t tc γa b P _ $$ [$Htr $Hsy $Hrep] as HP
     try wp_auto
     wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -
     wp_apply wp_evStableSetU kb v as %p Hp
     wp_apply wp_Begin sk tc.sc p (evStableSetUV kb v)
         (fun r => iprop(Wi (.setU kb v) ∗ Aw (.setU kb v) ∗ (Cw (.setU kb v) ={⊤}=∗ tc.sc.R r)))
-        $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
+        $$ [$Hsink $Hp HP] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
     · iintro %r
       rw [show evStableSetUV kb v = stEvV (.setU kb v) from rfl]
-      iapply Hrep $$ HP %r
+      iapply HP $$ %r
     try wp_auto
     wp_bind (App (App (Val #(methods _ _ _)) _) _)
     iapply (wp_wand (Φ := fun w => iprop(⌜w = #interface.nil⌝ ∗ Cw (.setU kb v) ∗ Φ #interface.nil))) $$ [HW HAr HΦ]

@@ -384,12 +384,14 @@ theorem cidxLead_lci [ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (rc : RCtx GF) (
 `T`, past the election-time log (`len0`), covered by a recorded commit of `T`, with its quorum (`ledCommit`);
 a follower commit, set while handling a valid `AppendEntries` of `T` (`i`'s term at least `T`), at most the
 request's commit index and its last index, (#68 H2b, helper rx: sd's finding 1) `i`'s acknowledgement of the
-request already made (`ackIs`, fired before the commit index is set); or a commit index restored at boot (the
+request already made (`ackIs`, fired before the commit index is set), (helper hc: FC1) and its success answer's
+`done` already made, on the delivery's response channel `γc` (`respLaw`, called before the commit index is set); or a commit index restored at boot (the
 client's `boot`). -/
 def cidxWhy (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
   iprop((∃ T : Nat, cidxLead γ rc i c T) ∨
-    (∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
-      rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ackIs γ i T (prev + ents.length) ∗
+    (∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID) (γc : SpscNames), aeValid γ T prev pt ents lci ∗
+      termLb γ i T ∗ rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗
+      rc.hk.net.done i (.ae snd T prev pt ents lci) γc true T ∗ ackIs γ i T (prev + ents.length) ∗
       ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝) ∨
     rc.hk.commit.boot c)
 
@@ -407,8 +409,9 @@ instance cidxProv_persistent γ rc i c : Persistent (cidxProv (GF := GF) γ rc i
 
 /-- (#68 H2b, helper mx) **A follower commit** (`cidxWhy`'s second case, named). -/
 def cidxFol (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
-  iprop(∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
-    rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ackIs γ i T (prev + ents.length) ∗
+  iprop(∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID) (γc : SpscNames), aeValid γ T prev pt ents lci ∗
+    termLb γ i T ∗ rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗
+    rc.hk.net.done i (.ae snd T prev pt ents lci) γc true T ∗ ackIs γ i T (prev + ents.length) ∗
     ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝)
 
 instance cidxFol_persistent γ rc i c : Persistent (cidxFol (GF := GF) γ rc i c) := by
@@ -417,8 +420,9 @@ instance cidxFol_persistent γ rc i c : Persistent (cidxFol (GF := GF) γ rc i c
 /-- (#68 H2b, helper fo) **A follower commit learnt from a request of term `Tf`** (`cidxFol` with the request's term
 named). -/
 def cidxFolAt (γ : GNames) (rc : RCtx GF) (i : SID) (Tf c : Nat) : IProp GF :=
-  iprop(∃ (prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ Tf prev pt ents lci ∗ termLb γ i Tf ∗
-    rc.hk.net.fseen i (.ae snd Tf prev pt ents lci) ∗ ackIs γ i Tf (prev + ents.length) ∗
+  iprop(∃ (prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID) (γc : SpscNames), aeValid γ Tf prev pt ents lci ∗
+    termLb γ i Tf ∗ rc.hk.net.fseen i (.ae snd Tf prev pt ents lci) ∗
+    rc.hk.net.done i (.ae snd Tf prev pt ents lci) γc true Tf ∗ ackIs γ i Tf (prev + ents.length) ∗
     ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝)
 
 instance cidxFolAt_persistent γ rc i Tf c : Persistent (cidxFolAt (GF := GF) γ rc i Tf c) := by
@@ -470,13 +474,13 @@ theorem cidxProv_bound (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (rc : R
     · iexists T'; imodintro; iframe Ht'
       isplitr; · ipureintro; omega
       imodintro; iintro %h; exact absurd h hT
-  · icases Hf with ⟨%Tf, %prev, %pt, %ents, %lci, %snd, #Hv, #HtF, #Hs, #Ha, %hc⟩
+  · icases Hf with ⟨%Tf, %prev, %pt, %ents, %lci, %snd, %γc, #Hv, #HtF, #Hs, #Hdn, #Ha, %hc⟩
     by_cases hT : Tf ≤ T
     · iexists T; imodintro; iframe Ht
       isplitr; · ipureintro; omega
       imodintro; iintro -; unfold cidxProvLe cidxFolAt; iright; iframe Hd; iright; ileft
       iexists Tf; isplitr; · ipureintro; exact hT
-      iexists prev, pt, ents, lci, snd; iframe Hv HtF Hs Ha; ipureintro; exact hc
+      iexists prev, pt, ents, lci, snd, γc; iframe Hv HtF Hs Hdn Ha; ipureintro; exact hc
     · iexists Tf; imodintro; iframe HtF
       isplitr; · ipureintro; omega
       imodintro; iintro %h; exact absurd h hT
@@ -1405,7 +1409,8 @@ instance srvDurInvRaw_persistent γ rc i : Persistent (srvDurInvRaw (GF := GF) �
 /-- (hraft_robust, R5 Q0) **`srvDurInv` after the boot**: the raw invariant (`raft_arm` allocates it, `NewRaft`
 and the crash law use it) with the boot over (`bootOver`). -/
 def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw)
+  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗
+    □ rc.hk.net.tieC i rc.dur.ci)
 
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance
@@ -1925,9 +1930,12 @@ def pendStOk (s : SState) : Pend → StableOp → Prop
 most at `max lo 1` (`loLb rc mn`, or `mn ≤ 1`), so that, every stored key being in `max lo 1..|s.log|`
 (`logOk`'s clauses), a crash keeping the delete finds the store empty (`dead_discard_empty`). The install's discard
 deletes `1..mx` with `|s.log| ≤ mx`; fix 2's (`NewRaft`) `FirstIndex..LastIndex` of a non-empty store. With
-`rc.fx = false` (no crash) nothing. Other writes: nothing. -/
+`rc.fx = false` (no crash) nothing. (#68 H2b, helper hc: N1) A discard is of a snapshot, so the hook `noSnap` is
+off (`rc.hk.noSnap = false`: the install's restore, `InstallBase`; fix 2's latest snapshot, `bootV_noSnap`): a client
+with `noSnap` refutes the window. Other writes: nothing. -/
 def discLo (rc : RCtx GF) (s : SState) : Pend → LogOp → IProp GF
-  | .discard _, .del _ mn mx => iprop(⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn))
+  | .discard _, .del _ mn mx => iprop(⌜rc.hk.noSnap = false⌝ ∗
+      (⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn)))
   | _, _ => iprop(True)
 
 instance discLo_persistent (rc : RCtx GF) s p op : Persistent (discLo (GF := GF) rc s p op) := by

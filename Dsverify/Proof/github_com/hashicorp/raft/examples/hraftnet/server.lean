@@ -282,7 +282,8 @@ theorem server.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo K.D.srvA K.D.ns) _ (K.γs n)
     (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _⟩
+    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _,
+      github_com.hashicorp.raft.raftAnn_trivial_back _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)
@@ -460,6 +461,7 @@ theorem server.wp_proof
   imod Hicl $$ %mc' Hq2 with -
   ihave #HIL := imgLaw_inv (K.γs n) ownSS (sidOf (W64 (j : Int))) $$ Hii
   ihave #Htie := github_com.hashicorp.raft.RaftHooks.tie_trivial (GF := GF) (sidOf (W64 (j : Int))) dn.pw
+  ihave #HtieC := github_com.hashicorp.raft.RaftHooks.tieC_trivial (GF := GF) (sidOf (W64 (j : Int))) dn.ci
   imodintro
   -- the stores' contracts over raft's window families
   ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
@@ -489,7 +491,7 @@ theorem server.wp_proof
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
-    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Hsnn $Heof $HT $Hinv $HIL $Htie $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Hsnn $Heof $HT $Hinv $HIL $Htie $HtieC $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, -⟩
   · isplitr; · iapply role_trivial
     isplitr; · iapply ready_trivial

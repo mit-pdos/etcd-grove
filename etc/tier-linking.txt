@@ -74,6 +74,11 @@ Dsverify.Proof.gryff.examples.gryffnet.cmd.server4.Boot  # wp_initialize'_own: o
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Start  # ant_draw: over Proto.Link (lkC, the σ link; linking by its name), the start of hraft_antithesis_robust_nocrash
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerInv  # the tracer's report state and caller laws over Proto.Link (arm slot, lkC: linking by its name)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerTx  # the outgoing calls' laws for the deployment over TracerInv (linking by its import)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Flight  # the reply freeze (respLaw, the writers' deposit) over TracerInv (lkC's slot, antRV; linking by its import)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Rx  # the flight map's set step and ends (rx) over Flight (linking by its import)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxLaws  # the deployment's receive laws over Rx/TracerAe (linking by its imports)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxRep  # the reply reports (rxRep) over RxLaws/TracerApply (linking by its imports)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.FolRec  # the follower commit's record (AeFolH, AppFolH) over Flight/TracerApply (lkC's slot, antRV; linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores  # the deployment's store laws over TracerInv/TracerTx (antRV, the arm slot; linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot  # the deployment's bootLaw over TracerInv/TracerTx (antRV, antV_ack; linking by its imports)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerAe  # the deployment's aeLaw over TracerInv/TracerTx (linking by its imports)

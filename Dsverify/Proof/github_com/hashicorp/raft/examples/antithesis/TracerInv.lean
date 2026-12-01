@@ -112,7 +112,8 @@ receipt per report, and (helper fa) its half of the FSM position at the view's `
 FSM's state holds the other half, so an apply report knows the view's last command applied). -/
 def antRV (ac : AntCtx GF) (γa γr : SID → GName) (i : SID) (r : Nat) : IProp GF :=
   iprop(∃ v : NodeV, idleTok ac i r v ∗ ⧗ r ∗ armH γa i none ∗ roleG γr i v.role ∗ ⌜v.ann = none⌝ ∗
-    ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ tokSet ac.γ (viewToks i v) ∗ appH ac.γ i v.applied)
+    ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ tokSet ac.γ (viewToks i v) ∗ appH ac.γ i v.applied ∗
+    vfH ac.γ i v.flight)
 
 /-- **The sink's context of raft server `i`** (`antSC` over `antRV`). -/
 def antSCV (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) : SinkCtx GF :=
@@ -195,14 +196,14 @@ theorem antV_reportL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
-        Post v ={⊤}=∗ Q r') ⊢
+        vfH ac.γ i v.flight -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
@@ -234,7 +235,7 @@ theorem antV_reportL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE
     unfold waitTokC
     iframe Hsl Hreg
     ipureintro; exact hr'
-  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] [HPost Hout]
+  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] Hvf [HPost Hout]
   · ipureintro; rfl
   · ipureintro; rw [hvd]; exact ht1
   iapply HPost $$ Hnt Hout
@@ -255,7 +256,7 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
-        Post v ={⊤}=∗ Q r') ⊢
+        vfH ac.γ i v.flight -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   exact antV_reportL ac hs hL hE' γa γr k i hik hk ev f hboot P Post (repAccL_of ac γr i ev f P Post hC) r hfit Q
 
@@ -268,18 +269,19 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hC : RepAcc ac γr i ev f P
       (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
-    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl) :
+    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
+    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
   iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 ⟨%hann, Hrole, #Hvt, HPo⟩
-  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ] HPo
+  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, HPo⟩
+  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ Hvf] HPo
   iunfold antRV
   iexists f v
-  rw [hap v]
-  iframe Hidle Hrs Harm Hrole Hvt Happ
+  rw [hap v, hfl v]
+  iframe Hidle Hrs Harm Hrole Hvt Happ Hvf
   isplitr
   · ipureintro; exact hann
   ipureintro; exact ht1
@@ -293,18 +295,19 @@ theorem antV_reportKeepL (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hC : RepAccL ac γr i ev f P
       (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
-    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl) :
+    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl)
+    (hfl : ∀ v, (f v).flight = v.flight := by intro v; rfl) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iapply antV_reportL ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
   iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 ⟨%hann, Hrole, #Hvt, HPo⟩
-  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ] HPo
+  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 Hvf ⟨%hann, Hrole, #Hvt, HPo⟩
+  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ Hvf] HPo
   iunfold antRV
   iexists f v
-  rw [hap v]
-  iframe Hidle Hrs Harm Hrole Hvt Happ
+  rw [hap v, hfl v]
+  iframe Hidle Hrs Harm Hrole Hvt Happ Hvf
   isplitr
   · ipureintro; exact hann
   ipureintro; exact ht1
@@ -443,7 +446,7 @@ theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
   icases HX with ⟨%X, HX⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
-  icases Hl with ⟨⟨%M, HM, %hM⟩, Harm⟩
+  icases Hl with ⟨%M, HM, %hM, Harm⟩
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
   ihave ⟨Hq, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ HM
   -- the tracer's view is the invariant's
@@ -472,9 +475,8 @@ theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
     iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC
-    iframe Harm
     iexists M
-    iframe HM
+    iframe HM Harm
     ipureintro; exact hM
   imodintro
   iframe Hv HR
@@ -1827,11 +1829,23 @@ theorem roleOkV_of (s : SState) (p : Pend) (st : w32) (h : winRoleOk s p st) :
   · intro hlt; rw [h hlt]; rfl
   · subst h; rfl
 
+/-- (#68 H2b, helper ha) **A write's window, its pending-write half replaced by `X`** (`winRes` is `X := pwWin`): a writer
+that deposited its window's second quarter carries the window as `X :=` the first quarter until its arm, which reads
+the deposit's receipt (design (b), row K2). -/
+def winResX (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (X : IProp GF) : IProp GF :=
+  iprop(X ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
+    winFlight rc.hk i s p)
+
+theorem winRes_X (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) :
+    winRes γ rc i s p = winResX γ rc i s p (pwWin rc i p) := rfl
+
 /-- **A write's window, its role quarter apart** (any write but a discard): the quarter of raft's role at the role
 the write is made in, and the rest of the window. -/
-theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) :
-    winRes γ rc i s p ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winRes γ rc i s p) := by
-  unfold winRes winRole
+theorem winRes_roleX (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (X : IProp GF)
+    (hp : ∀ d, p ≠ .discard d) :
+    winResX γ rc i s p X ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winResX γ rc i s p X) := by
+  unfold winResX winRole
   iintro ⟨H1, H2, H3, H4, H5, H6, (⟨%st, Hw, %hst⟩ | %hd), H8, H9⟩
   · iexists st
     iframe Hw
@@ -1843,12 +1857,16 @@ theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pen
   · obtain ⟨d, hd⟩ := hd
     exact absurd hd (hp d)
 
+theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) :
+    winRes γ rc i s p ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winRes γ rc i s p) := by
+  rw [winRes_X]; exact winRes_roleX γ rc i s p _ hp
+
 /-- **A write's report withdraws its deposit** (`roleSI_withdraw`): the window whole again, and the role reported
 `a` (the report state's half) is the one the write is made in (`roleOkV`: the Sim law's role premise). -/
-theorem ant_winWithdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
-    (p : Pend) (st : w32) (hst : winRoleOk s p st) (a : Str) :
-    inv roleRN (roleSI γ γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winRes γ rc i s p) ∗ roleG γr i a ⊢
-      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ ∗ synW γd := by
+theorem ant_winWithdrawX (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (X : IProp GF) (st : w32) (hst : winRoleOk s p st) (a : Str) :
+    inv roleRN (roleSI γ γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winResX γ rc i s p X) ∗ roleG γr i a ⊢
+      |={⊤}=> winResX γ rc i s p X ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ ∗ synW γd := by
   iintro ⟨#Hsi, Hd, Hcl, Hg⟩
   imod roleSI_withdraw γ γr γo γd rc i a st $$ [Hd Hg] with ⟨Hw, Hg, %ha, #Hsw⟩
   · iframe Hsi Hd Hg
@@ -1857,6 +1875,12 @@ theorem ant_winWithdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : 
   isplitl [Hcl Hw]
   · iapply Hcl $$ Hw
   ipureintro; rw [ha]; exact roleOkV_of s p st hst
+
+theorem ant_winWithdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (st : w32) (hst : winRoleOk s p st) (a : Str) :
+    inv roleRN (roleSI γ γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winRes γ rc i s p) ∗ roleG γr i a ⊢
+      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ ∗ synW γd := by
+  rw [winRes_X]; exact ant_winWithdrawX γr γo γd γ rc i s p _ st hst a
 
 end defs
 

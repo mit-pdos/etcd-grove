@@ -367,7 +367,7 @@ theorem ant_ldrView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
   icases HX with ⟨%X, HX⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
-  icases Hl with ⟨⟨%M, HM, %hM⟩, Harm⟩
+  icases Hl with ⟨%M, HM, %hM, Harm⟩
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
   ihave ⟨Hq, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ HM
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
@@ -395,9 +395,8 @@ theorem ant_ldrView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
     iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC
-    iframe Harm
     iexists M
-    iframe HM
+    iframe HM Harm
     ipureintro; exact hM
   have hd := (hM i hi).2
   unfold ImgD durs at hd
@@ -992,6 +991,27 @@ theorem ant_syncDep [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
 /-- **A write's sync** (`beforeWrite`'s `syncArgPre`, for a window `winRes` of any write but a discard, and the
 caller's rest `W`): the window's role quarter, at the role `st` the write is made in, deposited (`ant_syncDep`);
 after the sync, the depositor's token (or, no sync, which only `pre` allows, the quarter) and the rest of the window. -/
+theorem ant_syncWinX [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions] (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
+    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
+    (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
+    (hrR : tc.roleR = antRoleR ac.γ ac.γg γr γo i) (hel : ElAt tc.rc i ac.γ ac.γg γd) (hi : tc.i = i)
+    (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac)
+    (pre : Bool) (γ : GNames) (s : SState) (p : Pend) (X : IProp GF) (hp : ∀ d, p ≠ .discard d) (W : IProp GF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI ac.γg γr γo γd tc.rc i) ∗
+      inv antCrN (srvCrashTok tc.rc) ∗ srvDurInvRaw ac.γg tc.rc i ∗ winResX γ tc.rc i s p X ∗ W ⊢
+      ∃ st : w32, ⌜winRoleOk s p st⌝ ∗ syncArgPre tc pre
+        iprop((depTok γd st ∗ ((roleW tc.rc st -∗ winResX γ tc.rc i s p X) ∗ W)) ∨
+          (roleW tc.rc st ∗ ((roleW tc.rc st -∗ winResX γ tc.rc i s p X) ∗ W) ∗ ⌜pre = true⌝)) := by
+  iintro ⟨#Hinv, #Hg, #Hrd, #Hsi, #Hcr, #Hdi, HW, HR⟩
+  ihave ⟨%st, Hw, %hst, Hcl⟩ := winRes_roleX γ tc.rc i s p X hp $$ HW
+  iexists st
+  isplitr
+  · ipureintro; exact hst
+  iapply ant_syncDep ac hs hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hel hi hresp hsz pre
+    iprop((roleW tc.rc st -∗ winResX γ tc.rc i s p X) ∗ W) st
+  iframe Hinv Hg Hrd Hsi Hcr Hdi Hw Hcl HR
+
 theorem ant_syncWin [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions] (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
@@ -1004,14 +1024,8 @@ theorem ant_syncWin [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
       ∃ st : w32, ⌜winRoleOk s p st⌝ ∗ syncArgPre tc pre
         iprop((depTok γd st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W)) ∨
           (roleW tc.rc st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W) ∗ ⌜pre = true⌝)) := by
-  iintro ⟨#Hinv, #Hg, #Hrd, #Hsi, #Hcr, #Hdi, HW, HR⟩
-  ihave ⟨%st, Hw, %hst, Hcl⟩ := winRes_role γ tc.rc i s p hp $$ HW
-  iexists st
-  isplitr
-  · ipureintro; exact hst
-  iapply ant_syncDep ac hs hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hel hi hresp hsz pre
-    iprop((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W) st
-  iframe Hinv Hg Hrd Hsi Hcr Hdi Hw Hcl HR
+  rw [winRes_X]
+  exact ant_syncWinX ac hs hL hE' γa γr hlk hfx γo γd k i hik hk tc hsc hrR hel hi hresp hsz pre γ s p _ hp W
 
 /-- **The deployment's `obsLaw`** (helper lcd): the role report of raft's observer (`setState`'s observation, on the
 main goroutine), with its quarter of raft's role at the new role `st` and the change's observation: a follower or

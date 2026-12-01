@@ -93,6 +93,24 @@ theorem obsRegW_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) :
 instance attP_persistent (t : Loc) (tc : TracerCtx GF) : Persistent (attP (GF := GF) t tc) := by
   unfold attP; infer_instance
 
+/-- (helper rp) **`Attach` has run** (persistent): the `attached` channel is closed (its broadcast `.Done`),
+so `raftOrNil()` returns the `*Raft` (`raftOrNil`'s spec at `dn = true`); `await` gives it. -/
+def attDone (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
+  iprop(∃ ch : GoChan,
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"attached"] ↦□ ch ∗
+    ownBroadcastChan ch γa (attP t tc) .Done)
+
+instance attDone_persistent (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
+    Persistent (attDone (GF := GF) t tc γa) := by
+  unfold attDone; infer_instance
+
+/-- (#68 H2b, helper hh: FC2) **`Attach` has run**, of some names of the `attached` channel (`replyStep`'s, which
+cannot name `isTracer`'s: the flight cell is part of `isTracer`); `isTracer_att` gives `isTracer` at those names. -/
+def attS (t : Loc) (tc : TracerCtx GF) : IProp GF := iprop(∃ γa : ChanNames, attDone t tc γa)
+
+instance attS_persistent (t : Loc) (tc : TracerCtx GF) : Persistent (attS (GF := GF) t tc) := by
+  unfold attS; infer_instance
+
 /-- `roleMu`'s invariant: the role last reported. -/
 def roleInv (t : Loc) (tc : TracerCtx GF) : IProp GF :=
   iprop(∃ role : GoString,
@@ -107,17 +125,21 @@ open github_com.hashicorp.raft (RPC RPCResponse hdrOk cidxProv) in
 after it): an error is not reported; an answer to an AppendEntries, a vote, a pre-vote or a TimeoutNow
 (the request read-only forever, the response struct owned, of the request's type) is reported as `rpc.reply`, with
 the commit index the tracer reads (`commitIndex`, with its provenance), by the caller's step, which takes
-back the response struct. -/
-def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF) : IProp GF :=
+back the response struct. (#68 H2b, helper hh: FC2) The commit index is read before the request's kind is known, under
+the caller's lower bound `k` (`0`, or raft's `cidxLb` with `Attach` run: an append's success answer carries raft's
+commit bound, §12.2 F-11), which the read's value is at least. -/
+def replyStep (t : Loc) (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF) : IProp GF :=
   iprop((⌜resp.Error' ≠ interface.nil⌝ ∗ Q) ∨
-    (⌜resp.Error' = interface.nil⌝ ∗
+    (⌜resp.Error' = interface.nil⌝ ∗ ∃ k : Nat,
+     (⌜k = 0⌝ ∨ attS t tc ∗ github_com.hashicorp.raft.cidxLb tc.rc k) ∗
+     ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ⌜k ≤ uint.nat c⌝ -∗
      ((∃ (p q : Loc) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
           (rp : github_com.hashicorp.raft.AppendEntriesResponse) (snd : github_com.hashicorp.raft.proto.SID)
           (k0 : Nat) (ents : List github_com.hashicorp.raft.proto.Entry),
         ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.AppendEntriesRequest.ty) #p ∧
           resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.AppendEntriesResponse.ty) #q⌝ ∗
         p ↦□ rq ∗ hdrOk rq.RPCHeader' snd ∗ logPtrsAt rq.Entries' k0 ents ∗ q ↦ rp ∗
-        (q ↦ rp -∗ ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+        (q ↦ rp -∗ ∀ r : Nat,
           emitStep tc.sc (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) r
             (fun r' => iprop(tc.sc.R r' ∗ Q)))) ∨
       (∃ (p q : Loc) (rq : github_com.hashicorp.raft.RequestVoteRequest)
@@ -125,7 +147,7 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
         ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestVoteRequest.ty) #p ∧
           resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestVoteResponse.ty) #q⌝ ∗
         p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗ q ↦ rp ∗
-        (q ↦ rp -∗ ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+        (q ↦ rp -∗ ∀ r : Nat,
           emitStep tc.sc (evReplyV go!"vote" (nameV c0) (rvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
             (fun r' => iprop(tc.sc.R r' ∗ Q)))) ∨
       (∃ (p q : Loc) (rq : github_com.hashicorp.raft.RequestPreVoteRequest)
@@ -133,7 +155,7 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
         ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestPreVoteRequest.ty) #p ∧
           resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestPreVoteResponse.ty) #q⌝ ∗
         p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗ q ↦ rp ∗
-        (q ↦ rp -∗ ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+        (q ↦ rp -∗ ∀ r : Nat,
           emitStep tc.sc (evReplyV go!"prevote" (nameV c0) (pvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
             (fun r' => iprop(tc.sc.R r' ∗ Q)))) ∨
       (∃ (p q : Loc) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : github_com.hashicorp.raft.proto.SID),
@@ -142,6 +164,22 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
         p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗
         (∀ r : Nat,
           emitStep tc.sc (evReplyTNV (nameV c0)) r (fun r' => iprop(tc.sc.R r' ∗ Q)))))))
+
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper fe) **A used response channel**: its consumer's token at one answer received. The flight's end hands it
+to the client (the cell's step, the obligations' ends), which keeps it, so that a later set step lent the
+consumer's token of its new channel at nothing received (`rxSet`) knows that channel is fresh (`chanUsed_fresh`). -/
+def chanUsed (γi : SpscNames) : IProp GF :=
+  iprop(∃ v : RPCResponse, spscConsumer (V := RPCResponse) γi [v])
+
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper fe) A used channel is not the fresh one. -/
+theorem chanUsed_fresh (γi : SpscNames) :
+    ⊢ chanUsed (GF := GF) γi -∗ spscConsumer (V := RPCResponse) γi [] -∗ iprop(False) := by
+  unfold chanUsed spscConsumer
+  iintro ⟨%v, H1⟩ H2
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ H1 H2
+  simp at h
 
 /-- (helper rxb) **The idle cell** (no request in flight): its half of the taken flag `b` (the other half is the
 delivering goroutine's, `dlTok`), and the idle token `flightR null` unless the deliverer has taken it (`b`). -/
@@ -155,20 +193,20 @@ channel whose consumer's token, at nothing received, the cell keeps; (helper rxa
 (`Pout`, its producer's token at nothing sent), with the step from raft's answer to the wire's (`replyStep`, which leaves
 `flightR null`: the flight is over once its reply is reported). (helper rxb) The taken flag `γd`: at no request
 in flight, `nullCell`; in flight, its half at `false` (the deliverer is waiting for the reply). -/
-def flightCell (tc : TracerCtx GF) (γd : GName) (f : Loc) : IProp GF :=
+def flightCell (t : Loc) (tc : TracerCtx GF) (γd : GName) (f : Loc) : IProp GF :=
   iprop((⌜f = null⌝ ∗ nullCell tc γd) ∨
     ∃ (rpc : RPC) (inC outC : GoChan) (γi γo : SpscNames) (Pin Pout : RPCResponse → IProp GF),
       ⌜f ≠ null⌝ ∗ ⌜0 < sint.Z γi.chanName.chanCap⌝ ∗ ghostVar γd (1 : Qp).half false ∗
       f ↦□ github_com.hashicorp.raft.examples.antithesis.tracer.inFlight.mk rpc inC outC ∗
       isSpsc (V := RPCResponse) γi inC (fun _ v => Pin v) (fun _ => iprop(False)) ∗ spscConsumer (V := RPCResponse) γi [] ∗
       github_com.hashicorp.raft.respCh γo outC Pout ∗ tc.cellR (some γi) ∗
-      (∀ resp, Pin resp -∗ tc.cellR (some γi) -∗ |={⊤}=>
-        replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR none)))
+      (∀ resp, Pin resp -∗ tc.cellR (some γi) -∗ spscConsumer (V := RPCResponse) γi [resp] -∗ |={⊤}=>
+        replyStep t tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR none)))
 
 /-- `replyMu`'s invariant: the request in flight. -/
 def replyInv (t : Loc) (tc : TracerCtx GF) (γd : GName) : IProp GF :=
   iprop(∃ f : Loc,
-    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"flight"] ↦ f ∗ flightCell tc γd f)
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"flight"] ↦ f ∗ flightCell t tc γd f)
 
 /-- **A `*Tracer` of `tc`** (persistent): its sink, its `attached` broadcast channel (names `γa`), its two
 locks. -/
@@ -186,6 +224,33 @@ def isTracer (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
 instance isTracer_persistent (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
     Persistent (isTracer (GF := GF) t tc γa) := by
   unfold isTracer; infer_instance
+
+/-- (#68 H2b, helper hh: FC2) A closed broadcast channel is one at an unknown state. -/
+theorem ownBroadcastChan_done_unknown (ch : GoChan) (γ : ChanNames) (Q : IProp GF) :
+    ownBroadcastChan (GF := GF) ch γ Q .Done ⊢ ownBroadcastChan ch γ Q .Unknown := by
+  rw [ownBroadcastChan_unseal]
+  unfold ownBroadcastChanDef
+  iintro ⟨%γch, #H, -⟩
+  iexists γch
+  iframe H
+
+/-- (#68 H2b, helper hh: FC2) **`isTracer` at the names `Attach`'s fact is of** (the flight cell's `attS`). -/
+theorem isTracer_att (t : Loc) (tc : TracerCtx GF) (γa γa' : ChanNames) :
+    isTracer (GF := GF) t tc γa ∗ attDone t tc γa' ⊢ isTracer t tc γa' := by
+  iintro ⟨#Ht, #Hd⟩
+  iunfold isTracer at Ht
+  icases Ht with ⟨%s, %ch, %rm, %fm, #H1, #H2, #H3, -, #H5, #H6, #H7, %γd, #H8⟩
+  iunfold attDone at Hd
+  icases Hd with ⟨%ch', #Hch', #Hb⟩
+  icombine H3 Hch' gives %he
+  subst he
+  iunfold isTracer
+  iexists s, ch, rm, fm
+  iframe H1 H2 H3 H5 H6 H7
+  isplitr
+  · iapply ownBroadcastChan_done_unknown $$ Hb
+  iexists γd
+  iexact H8
 
 /-- (helper rxb) **The delivering goroutine's token** (`deliver`'s, exclusive): `replyMu` with its taken flag `γd`,
 the flag's other half at `b`; at `b` (no request in flight, the idle cell taken), the idle token `flightR null`. -/
@@ -207,8 +272,8 @@ theorem dlTok_true (t : Loc) (tc : TracerCtx GF) :
 
 /-- (helper rxb) The deliverer's set: its half at `true` (the idle cell taken) refutes a request in flight; both
 halves become `false`. -/
-theorem flightCell_set (tc : TracerCtx GF) (γd : GName) (f : Loc) :
-    flightCell tc γd f ∗ ghostVar γd (1 : Qp).half true ⊢
+theorem flightCell_set (t : Loc) (tc : TracerCtx GF) (γd : GName) (f : Loc) :
+    flightCell t tc γd f ∗ ghostVar γd (1 : Qp).half true ⊢
       |={⊤}=> ghostVar γd (1 : Qp).half false ∗ ghostVar γd (1 : Qp).half false ∗ tc.cellR none := by
   iintro ⟨Hc, Hg⟩
   iunfold flightCell at Hc
@@ -284,6 +349,16 @@ theorem flush_open (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (dl : Bool) :
     iright; iexact Hg
 
 open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper fg) **A flusher's step at a request in flight**, after the client's part: the cell's token back with `P'`, or
+(an answer sent on `γi`) the producer's token at it, which alone gives the cell's token back (so no second flusher
+sees the sent state of one flight while the first holds its token: helper ff's gap), and, once the flight is over (the
+null cell's token, lent), `P'`. -/
+def flushSent (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) : IProp GF :=
+  iprop((tc.cellR (some γi) ∗ P') ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+    (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ tc.cellR (some γi)) ∗
+    (tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'))
+
+open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper rxc, step 3b) **A flusher's step** (`flushReply`'s caller, under `replyMu`), ending in `P'`: at the idle
 cell, from its idle part (the taken flag `b`, at `false` the idle token `flightR null`, lent) and (helper rxd) the null
 cell's token `cellR` (lent); at a request in flight
@@ -294,9 +369,7 @@ needs nothing passes `flushArg tc True` (`flushArg_true`). -/
 def flushArg (tc : TracerCtx GF) (P' : IProp GF) : IProp GF :=
   iprop((∀ b : Bool, (⌜b = true⌝ ∨ tc.flightR null) -∗ tc.cellR none ={⊤}=∗
       (⌜b = true⌝ ∨ tc.flightR null) ∗ tc.cellR none ∗ P') ∧
-    (∀ γi : SpscNames, tc.cellR (some γi) ={⊤}=∗ tc.cellR (some γi) ∗
-      (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-        (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P'))))
+    (∀ γi : SpscNames, tc.cellR (some γi) ={⊤}=∗ flushSent tc P' γi))
 
 theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(True) := by
   iunfold flushArg
@@ -306,8 +379,9 @@ theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(Tru
     iframe Hb Hcr
   · iintro %γi Hcr
     imodintro
+    iunfold flushSent
+    ileft
     iframe Hcr
-    ileft; itrivial
 
 /-- (helper rxc) The flusher's step at the idle cell. -/
 theorem nullCell_step (tc : TracerCtx GF) (γd : GName) (P' : IProp GF) :
@@ -327,22 +401,32 @@ theorem nullCell_step (tc : TracerCtx GF) (γd : GName) (P' : IProp GF) :
 open github_com.hashicorp.raft (RPCResponse) in
 /-- (helper rxc) The flusher's step at a request in flight, before the select. -/
 theorem flushArg_flight (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
-    flushArg tc P' ∗ tc.cellR (some γi) ⊢ |={⊤}=> tc.cellR (some γi) ∗
-      (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-        (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')) := by
+    flushArg tc P' ∗ tc.cellR (some γi) ⊢ |={⊤}=> flushSent tc P' γi := by
   iintro ⟨Hf, Hcr⟩
   iunfold flushArg at Hf
   icases Hf with ⟨-, Hf⟩
   iapply Hf $$ Hcr
 
 open github_com.hashicorp.raft (RPCResponse) in
-/-- (helper rxc) After the select: `P'` (an answer sent: once its reply is reported). -/
-theorem flushArg_close (P' : IProp GF) (γi : SpscNames) :
-    (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
-      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')) ⊢ |={⊤}=> P' := by
-  iintro (HP | ⟨%r, Hpr, HK⟩)
-  · imodintro; iexact HP
-  · iapply HK $$ Hpr
+/-- (helper fg) At the receive: the cell's token back (in the sent case, for the producer's token, which the select
+returned), and what gives `P'` once the flight is over. -/
+theorem flushSent_recv (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
+    ((tc.cellR (some γi) ∗ P') ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+      ((spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ tc.cellR (some γi)) ∗
+        (tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'))) ⊢
+      |={⊤}=> tc.cellR (some γi) ∗ ((tc.cellR none ={⊤}=∗ tc.cellR none ∗ P') ∨ P') := by
+  iintro (⟨Hcr, HP⟩ | ⟨%r, Hpr, Hb, HK⟩)
+  · imodintro; iframe Hcr; iright; iexact HP
+  · imod Hb $$ Hpr with Hcr
+    imodintro; iframe Hcr; ileft; iexact HK
+
+/-- (helper rxc) After the select: `P'` (helper fg: the cell's token is back before the reply's report, `P'` after it). -/
+theorem flushArg_close (tc : TracerCtx GF) (P' : IProp GF) :
+    ((tc.cellR none ={⊤}=∗ tc.cellR none ∗ P') ∨ P') ∗ tc.cellR none ⊢
+      |={⊤}=> tc.cellR none ∗ P' := by
+  iintro ⟨(HK | HP), Hcn⟩
+  · iapply HK $$ Hcn
+  · imodintro; iframe HP Hcn
 
 /-- **What `Attach` needs to publish**: the `r` field (nil), the channel's close. -/
 def attachTok (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
@@ -378,17 +462,6 @@ def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
     tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
     tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ∗
     roleStep1 tc old (roleNameV (uint.nat st)) Q)
-
-/-- (helper rp) **`Attach` has run** (persistent): the `attached` channel is closed (its broadcast `.Done`),
-so `raftOrNil()` returns the `*Raft` (`raftOrNil`'s spec at `dn = true`); `await` gives it. -/
-def attDone (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
-  iprop(∃ ch : GoChan,
-    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"attached"] ↦□ ch ∗
-    ownBroadcastChan ch γa (attP t tc) .Done)
-
-instance attDone_persistent (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
-    Persistent (attDone (GF := GF) t tc γa) := by
-  unfold attDone; infer_instance
 
 /-- (helper rp) **What `syncRole()` asks of its caller**: once `Attach` has run (`dn = true`, the caller holds
 `attDone`), the report step `syncStep tc Q`; otherwise `Q` (no `*Raft` yet: nothing read nor reported) as

@@ -233,7 +233,7 @@ theorem ant_viewNow (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   icases HX with ⟨%X, HX⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
-  icases Hl with ⟨⟨%M, HM, %hM⟩, Harm⟩
+  icases Hl with ⟨%M, HM, %hM, Harm⟩
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
   ihave ⟨Hq, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ HM
   -- the tracer's view is the invariant's
@@ -267,9 +267,8 @@ theorem ant_viewNow (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC
-    iframe Harm
     iexists M
-    iframe HM
+    iframe HM Harm
     ipureintro; exact hM
   imodintro
   iframe Hv
@@ -308,13 +307,14 @@ theorem appH_update (γ : AntNames) (i : SID) (a b c : Nat) (E : CoPset) :
 /-- **An apply report's acceptance from the caller** (`antV_apply`'s premise): at the view `v` it finds, whose
 last command applied is `k0` (the FSM position's), with no write announced, its term's bounds and the tracer's half
 of the view (given back), and the caller's `P`, the report of `ev` accepted to the view `v` with `idx` applied: its
-`AccOk`, its token premises and a lower bound `σ1` of raft's state with the protocol premise. -/
+`AccOk`, its token premises and a lower bound `σ1` of raft's state with the protocol premise; (helper hj) the report
+state's half of the view's flight pin lent too. -/
 def RepAccA (ac : AntCtx GF) (i : SID) (ev : Event) (idx k0 : Nat) (P : IProp GF) : Prop :=
   ∀ v : NodeV, v.applied = k0 →
-    iprop(⌜v.ann = none⌝ ∗ ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ viewH ac.γ i v ∗ P) ⊢
+    iprop(⌜v.ann = none⌝ ∗ ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ viewH ac.γ i v ∗ vfH ac.γ i v.flight ∗ P) ⊢
     |={⊤}=> ∃ (toks nt : List Tok) (A : PState → Prop) (σ1 : PState),
       ⌜AccOk ac.cfg i v (atNode (nameOf i) ev) { v with applied := idx } toks nt A ∧ AStableT i v A ∧ A σ1⌝ ∗
-      tokSet ac.γ toks ∗ gprot.psLb ac.γg σ1 ∗ viewH ac.γ i v
+      tokSet ac.γ toks ∗ gprot.psLb ac.γg σ1 ∗ viewH ac.γ i v ∗ vfH ac.γ i v.flight
 
 /-- **An apply report** over the report state `antRV`: the FSM position's half at `k0` finds the view's `applied`;
 both halves move to `idx`; the caller's acceptance `hC` at the view, registered on a synced state
@@ -332,7 +332,7 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
   imod appH_update ac.γ i v.applied k0 idx ⊤ $$ [Happ Hap0] with ⟨%hva, Happ, Hap0⟩
   · iframe Happ Hap0
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
@@ -341,8 +341,8 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   have hr : r + 1 < 2 ^ 64 := by omega
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩
-  imod hC v hva $$ [HP Hview] with ⟨%toks, %nt, %A, %σ1, %hacc, #Hts, #Hlb, Hview⟩
-  · iframe HP Hview
+  imod hC v hva $$ [HP Hview Hvf] with ⟨%toks, %nt, %A, %σ1, %hacc, #Hts, #Hlb, Hview, Hvf⟩
+  · iframe HP Hview Hvf
     isplitr; · ipureintro; exact hann
     ipureintro; exact ht1
   obtain ⟨hacc, hst, hA1⟩ := hacc
@@ -376,7 +376,7 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   iframe Hap0
   iunfold antRV
   iexists { v with applied := idx }
-  iframe Hidle Hrs Harm Hrole Happ
+  iframe Hidle Hrs Harm Hrole Happ Hvf
   isplitr
   · ipureintro; exact hann
   isplitr
@@ -401,10 +401,11 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 AppendEntries it acknowledged): at the view `v` the apply report finds, either the node's commit index is already
 reported at least `c` (the request's reply was reported: `Tok.cidx`), or the request is the one in flight in the
 view (`v.flight`, set by its `rpc.recv` report) and covers `c`, with its facts at a lower bound of raft's state
-(`sim_fsmApply.law`'s third arm). What helper fm's flight design is to give (notes §8, "Helper fa"). -/
+(`sim_fsmApply.law`'s third arm). (Helper hj) Lent the report state's half of the view's flight pin; proved by
+`ant_appFol` (`FolRec.lean`). -/
 def AppFolH (ac : AntCtx GF) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(□ ∀ (v : NodeV) (c : Nat), viewH ac.γ i v -∗ ⌜v.ann = none⌝ -∗ gprot.durLb ac.γg i c -∗
-    cidxFol ac.γg rc i c -∗ |={⊤}=> viewH ac.γ i v ∗
+  iprop(□ ∀ (v : NodeV) (c : Nat), viewH ac.γ i v -∗ vfH ac.γ i v.flight -∗ ⌜v.ann = none⌝ -∗ gprot.durLb ac.γg i c -∗
+    cidxFol ac.γg rc i c -∗ |={⊤}=> viewH ac.γ i v ∗ vfH ac.γ i v.flight ∗
       ((∃ c' : Nat, ⌜c ≤ c'⌝ ∗ tokF ac.γ (.cidx (nameOf i) (c' : Int))) ∨
        ∃ (src : SID) (prev pt : Nat) (ents : RLog) (lci : Nat) (σ : PState),
          ⌜v.flight = some (aeFact src i v.cur.term prev pt ents lci) ∧ c ≤ lci ∧ c ≤ prev + ents.length ∧
@@ -426,10 +427,10 @@ theorem ant_applyWhy (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
     (hboot : ∀ c, rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length)
     (v : NodeV) (hann : v.ann = none) (c : Nat) (σ0 : PState) :
     antInv ac ∗ gprot.Inv ac.γg ∗ AppFolH ac rc i ∗ gprot.psLb ac.γg σ0 ∗ gprot.durLb ac.γg i c ∗
-      cidxWhy ac.γg rc i c ∗ viewH ac.γ i v ⊢
-    |={⊤}=> viewH ac.γ i v ∗ ∃ (w : ApWhy) (σ : PState), ⌜w.V i v c ∧ w.A i v c σ ∧ gprot.GInv ac.γg σ ∧
+      cidxWhy ac.γg rc i c ∗ viewH ac.γ i v ∗ vfH ac.γ i v.flight ⊢
+    |={⊤}=> viewH ac.γ i v ∗ vfH ac.γ i v.flight ∗ ∃ (w : ApWhy) (σ : PState), ⌜w.V i v c ∧ w.A i v c σ ∧ gprot.GInv ac.γg σ ∧
       GrowsH σ0 σ ∧ v.dur.log = σ.log i⌝ ∗ tokSet ac.γ (w.toks i) ∗ gprot.psLb ac.γg σ := by
-  iintro ⟨#Hinv, #Hg, #Hfol, #H0, #Hd, #Hw, Hv⟩
+  iintro ⟨#Hinv, #Hg, #Hfol, #H0, #Hd, #Hw, Hv, Hvf⟩
   have hcur : v.cur = v.dur := by unfold NodeV.cur; rw [hann]; rfl
   iunfold cidxWhy at Hw
   icases Hw with (⟨%T, #Hld⟩ | #Hf | #Hb)
@@ -464,7 +465,7 @@ theorem ant_applyWhy (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
     have hlσ : σ.leader T = some i := hg2σ.2.2.1 T i hl
     have hT : T ≤ σ.term i := leader_le_term hgσ.1 hlσ
     imodintro
-    iframe Hv
+    iframe Hv Hvf
     iexists ApWhy.led T Q', σ
     iframe Hlb
     isplitr
@@ -479,13 +480,13 @@ theorem ant_applyWhy (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
     ihave #Hf' : cidxFol ac.γg rc i c $$ [Hf]
     · iunfold cidxFol; iexact Hf
     iunfold AppFolH at Hfol
-    imod Hfol $$ %v %c Hv %hann Hd Hf' with ⟨Hv, Hc⟩
+    imod Hfol $$ %v %c Hv Hvf %hann Hd Hf' with ⟨Hv, Hvf, Hc⟩
     icases Hc with (⟨%c', %hc', #Ht⟩ | ⟨%src, %prev, %pt, %ents, %lci, %σf, %hf, #Hlbf⟩)
     · imod ant_viewNow ac γa hlk hids k i hik v σ0 σ0 $$ [Hv] with ⟨Hv, %σ, %hσ', #Hlb⟩
       · iframe Hinv Hg Hv H0
       obtain ⟨hgσ, hg0σ, -, hlog, -⟩ := hσ'
       imodintro
-      iframe Hv
+      iframe Hv Hvf
       iexists ApWhy.seen c', σ
       iframe Hlb
       isplitr
@@ -500,7 +501,7 @@ theorem ant_applyWhy (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
       obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := hf
       have hA : (ApWhy.fol src prev pt ents lci).A i v c σf := ⟨f4, f5, f6, f7⟩
       imodintro
-      iframe Hv
+      iframe Hv Hvf
       iexists ApWhy.fol src prev pt ents lci, σ
       iframe Hlb
       isplitr
@@ -574,10 +575,10 @@ theorem ant_applyLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
       iprop(antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AppFolH ac tc.rc i ∗
         gprot.psLb ac.γg σ0 ∗ gprot.durLb ac.γg i (uint.nat c) ∗ cidxWhy ac.γg tc.rc i (uint.nat c)) := by
     intro v hva
-    iintro ⟨%hann, -, Hv, #Hinv, #Hg, #Hrd, #HF, #H0, #Hd, #Hw⟩
-    imod ant_applyWhy ac γa hlk hids k i hik tc.rc hresp hns hboot hn v hann (uint.nat c) σ0 $$ [Hv]
-      with ⟨Hv, %w, %σ, %hw, #Hts, #Hlb⟩
-    · iframe Hinv Hg HF H0 Hd Hw Hv
+    iintro ⟨%hann, -, Hv, Hvf, #Hinv, #Hg, #Hrd, #HF, #H0, #Hd, #Hw⟩
+    imod ant_applyWhy ac γa hlk hids k i hik tc.rc hresp hns hboot hn v hann (uint.nat c) σ0 $$ [Hv Hvf]
+      with ⟨Hv, Hvf, %w, %σ, %hw, #Hts, #Hlb⟩
+    · iframe Hinv Hg HF H0 Hd Hw Hv Hvf
     obtain ⟨hwV, hwA, hgσ, hgr, hlog⟩ := hw
     have hcur : v.cur = v.dur := by unfold NodeV.cur; rw [hann]; rfl
     have hiσ : i ∈ σ.srvs := by rw [hgσ.2.1]; exact hi'
@@ -592,7 +593,7 @@ theorem ant_applyLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
       rw [hcur, hlog, ← h2]; exact h1
     imodintro
     iexists (.ready (nameOf i) :: w.toks i), [.cidx (nameOf i) (uint.nat c)], ApplyAW i v (uint.nat c) w, σ
-    iframe Hlb Hv
+    iframe Hlb Hv Hvf
     isplitr
     · ipureintro
       refine ⟨accOk_applyW ac.cfg i v idx (uint.nat c) e w (by omega) hkc

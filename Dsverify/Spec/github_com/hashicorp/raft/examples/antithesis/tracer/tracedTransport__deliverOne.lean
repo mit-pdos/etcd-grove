@@ -36,7 +36,7 @@ token in hand, which the delivery's law takes and the reply's obligation gives b
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.deliverOne.spec : Prop :=
   ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (rpc : github_com.hashicorp.raft.RPC),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ syncLaw tc ∗ rxLaws tc wa ∗
-      github_com.hashicorp.raft.rpcP tc.γ (wa tc.i) snapP tc.i rpc ∗ dlTok t tc true }}
+      github_com.hashicorp.raft.rpcP tc.γ (wa tc.i) snapP tc.i rpc ∗ dlTok t tc true ∗ attDone t tc γa }}
     (App (Val (tt @!! go.GoType.PointerType tracedTransport.ty @!! go!"deliverOne")) (Val #rpc))
   {{ RET #(); dlTok t tc true }}
 

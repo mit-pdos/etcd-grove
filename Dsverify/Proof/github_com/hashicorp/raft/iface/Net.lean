@@ -506,17 +506,27 @@ structure ChanAnn (GF : BundledGFunctors) where
   /-- (#68 H2b, helper fm: C3'') what a delivered request carries about its response channel (spsc names
   `γc`): raft's channel the client's `chan` token (`NetHooks.chan`), any other channel nothing. -/
   ch : NetMsg → SpscNames → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hc: F1) what an **error** answer to the request (on the channel of spsc names `γc`) gives
+  back to the channel's owner: raft's channel the request's flight and channel tokens (`flight`, `chan`, which an
+  error answer does not spend: no `respLaw`), any other channel nothing. -/
+  back : NetMsg → SpscNames → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hc: FC2) what a success answer to an AppendEntries says of the name of the monotone ghost its
+  commit lower bound is of (`aeRespQ`): raft's channel the client's tie (`NetHooks.tieC`), any other nothing. -/
+  tc : GName → IProp GF := fun _ => iprop(True)
 
 /-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
 (`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
-`Respond`). -/
-abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j⟩
+`Respond`); (helper hc: F1) an error answer gives the request's flight and channel tokens back. -/
+abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
+  ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j, fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc),
+    hk.net.tieC j⟩
 
 /-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
 abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
-  ⟨reqAnn hk j, fun _ _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True)⟩
+  ⟨reqAnn hk j, fun _ _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True),
+    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc), hk.net.tieC j⟩
 
 /-- (#68 H2b, helper fm) The trivial hooks' channel token holds. -/
 theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).ch m γc := by
@@ -525,16 +535,26 @@ theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHo
   iintro
   itrivial
 
+/-- (#68 H2b, helper hc: F1) The trivial hooks' error give-back holds. -/
+theorem raftAnn_trivial_back (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).back m γc := by
+  intro m γc
+  simp only [raftAnn, RaftHooks.trivial, NetHooks.trivial]
+  iintro
+  isplit <;> itrivial
+
 /-- (#68 H2b, R5) The trivial hooks' heartbeat annotations are their channel's. -/
 theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn RaftHooks.trivial j := rfl
 
 /-- (#68 H2b) The response asked of server `j` for an AppendEntries `m` (`ca.resp`, from the struct's
-`Success` and `Term`), after raft's facts (`aeResp`). -/
+`Success` and `Term`), after raft's facts (`aeResp`); (helper hc: FC2) a success answer with a lower bound of the
+responder's commit index, the request's `min lci (prev + |ents|)` (raft sets its commit index to at least that before
+it answers), of the monotone ghost the channel's `tc` names. -/
 def aeRespQ (γ : GNames) (ca : ChanAnn GF) (j snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
     (ss : Snap) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
     ca.resp (.ae snd T prev pt ents lci) γc rp.Success' (uint.nat rp.Term') ∗
-    aeFail γ ca.ns rp j T prev (isHb prev ents lci))
+    aeFail γ ca.ns rp j T prev (isHb prev ents lci) ∗
+    (⌜rp.Success' = false⌝ ∨ ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))))
 
 /-- (#68 H2b) The response asked of server `j` for a RequestVote. -/
 def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
@@ -607,9 +627,10 @@ theorem respCh_start (ch : Loc) (P : SpscNames → Int → RPCResponse → IProp
 
 
 /-- A response sent on an RPC's response channel: an error, or a response struct of the request's
-type (owned by the receiver) satisfying `P` (the error: `errOk`). -/
-def rpcRespP (ty : go.GoType) (P : Loc → IProp GF) (r : RPCResponse) : IProp GF :=
-  iprop(errOk r.Error' ∨
+type (owned by the receiver) satisfying `P` (the error: `errOk`, with `E`, what an error answer gives back
+to the channel's owner: #68 H2b, helper hc, F1, `ChanAnn.back`). -/
+def rpcRespP (ty : go.GoType) (P : Loc → IProp GF) (E : IProp GF) (r : RPCResponse) : IProp GF :=
+  iprop((errOk r.Error' ∗ E) ∨
     ∃ p : Loc, ⌜r.Error' = interface.nil ∧ r.Response' = interface.mkOk (go.GoType.PointerType ty) #p⌝ ∗
       P p)
 
@@ -623,9 +644,9 @@ def rpcRespOkP (ty : go.GoType) (P : Loc → IProp GF) (r : RPCResponse) : IProp
 
 /-- (stage 3) A response on an InstallSnapshot RPC's response channel: any non-nil error (the
 receiver passes on `io.Copy`'s, `sink.Close`'s or the restore's error unformatted; the sender only
-tests it against nil), or a response struct satisfying `P`. -/
-def rpcRespAnyP (ty : go.GoType) (P : Loc → IProp GF) (r : RPCResponse) : IProp GF :=
-  iprop(⌜r.Error' ≠ interface.nil⌝ ∨
+tests it against nil), with `E` (helper hc: F1, as `rpcRespP`'s), or a response struct satisfying `P`. -/
+def rpcRespAnyP (ty : go.GoType) (P : Loc → IProp GF) (E : IProp GF) (r : RPCResponse) : IProp GF :=
+  iprop((⌜r.Error' ≠ interface.nil⌝ ∗ E) ∨
     ∃ p : Loc, ⌜r.Error' = interface.nil ∧ r.Response' = interface.mkOk (go.GoType.PointerType ty) #p⌝ ∗
       P p)
 
@@ -640,7 +661,8 @@ def aeRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
         p ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
         ca.req (.ae snd T prev pt ents lci) ∗
         respCh γc v.RespChan'
-          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss γc)) ∗
+          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss γc)
+            (ca.back (.ae snd T prev pt ents lci) γc)) ∗
         ca.ch (.ae snd T prev pt ents lci) γc)
 
 /-- (stage 3) An InstallSnapshot `RPC` delivered to server `j`: the request (read-only),
@@ -655,7 +677,7 @@ def isRpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF
         p ↦□ rq ∗ isReq γ rq snd j T s st b ∗ snapStream rd snapP s b ∗
         ca.req (.is snd T s st) ∗
         respCh γc v.RespChan'
-          (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st γc)) ∗
+          (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st γc) (ca.back (.is snd T s st) γc)) ∗
         ca.ch (.is snd T s st) γc)
 
 /-- An `RPC` delivered to server `j`: a request (read-only) of one of the five kinds
@@ -674,7 +696,7 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
         p ↦□ rq ∗ rvReq γ rq c T li lt ∗
         ca.req (.rv c T li lt) ∗
         respCh γc v.RespChan'
-          (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt γc)) ∗
+          (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt γc) (ca.back (.rv c T li lt) γc)) ∗
         ca.ch (.rv c T li lt) γc) ∨
      (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
@@ -701,7 +723,7 @@ instance isRpcChan_persistent γ ca snapP j ch : Persistent (isRpcChan (GF := GF
 /-! ## The heartbeat handler (stage 2) -/
 
 /-- An `RPC` the transport hands to server `j`'s heartbeat handler: a heartbeat (`isHb`) of
-`aeRpcP`. -/
+`aeRpcP`, with (#68 H2b, helper hc: F1) what an error answer gives back (`ca.back`; the kits' `True`). -/
 def hbRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
   iprop(⌜v.Reader' = interface.nil⌝ ∗
     ∃ (p : Loc) (rq : AppendEntriesRequest) (snd : SID) (T pt : Nat) (lci : Nat) (ss : Snap)
@@ -709,7 +731,9 @@ def hbRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType AppendEntriesRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ aeReq γ rq snd T 0 pt [] lci ss ∗ ⌜lci = 0⌝ ∗
         respCh γc v.RespChan'
-          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T 0 pt [] lci ss γc)))
+          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T 0 pt [] lci ss γc)
+            (ca.back (.ae snd T 0 pt [] lci) γc)) ∗
+        ca.back (.ae snd T 0 pt [] lci) γc)
 
 /-- **The heartbeat handler contract** (persistent) of `cb`, server `j`'s handler
 (`Raft.processHeartbeat`, registered by `NewRaft` with `SetHeartbeatHandler`): called on any

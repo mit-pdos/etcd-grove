@@ -59,7 +59,8 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
      isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
      globalAddr io.EOF ↦□ eof ∗
      isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
-     Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ isSrv γ i ∗ srvDurInvRaw γ rc i ∗
+     Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ □ rc.hk.net.tieC i rc.dur.ci ∗ isSrv γ i ∗
+     srvDurInvRaw γ rc i ∗
      srvVP rc X.s X.tp X.dp ∗ stVS rc X.D X.A.staged ∗ termV rc X.s.term ∗ cidxV rc X.s.cidx ∗
      monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∗
      (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗

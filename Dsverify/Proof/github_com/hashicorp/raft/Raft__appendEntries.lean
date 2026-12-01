@@ -1689,6 +1689,14 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   imodintro
   ihave #HackT : ackIs γ i T (prev + ents.length) $$ [Hack]
   · iexact Hack
+  -- (#68 H2b, helper hc: FC1) the success answer is decided before the commit index moves: the client's `done`
+  -- (`respLaw`) on the request's channel `γc`, from its flight token (its `fseen` minted first); a follower
+  -- commit's provenance (`cidxWhy`) names it, and the half of the pending-write record the client keeps freezes
+  -- raft's durable state from here to the send
+  ihave ⟨Hannf, #Hseen⟩ := rc.hk.net.fseen_mint i (.ae snd T prev pt ents lci) $$ Hannf
+  ae_done ({ s with term := T, log := L5, dur := d5 }) true ⟨rfl, fun _ => ⟨rfl, Hm5.1, Hm5.2.1⟩⟩
+  ihave #Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) γc true T $$ [Hdone]
+  · iexact Hdone
   wp_join iprop(∃ (d : Nat × Nat) (c : Nat) (a6 : Nat) (ccfg6 : Configuration) (cidx6 : w64),
       srvV rc { s with term := T, log := L5, dur := d, cidx := c } ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a6 ∗
@@ -1696,10 +1704,10 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       fsmProd γ rc a6 ∗
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg6 cidx6 cfg5 li5 ∗
       cfgFacts γ L5 L5.length a6 T cfg5 ccfg6 cidx6 li5 ∗
-      rtok tid ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half cmp ∗
-      rc.hk.net.flight i (.ae snd T prev pt ents lci))
-    at next with [Hs Happ Hprod Hcfgs Htok Hpw Hcomp Hannf]
-    as ⟨%d6, %c6, %a6, %ccfg6, %cidx6, Hs, Happ, %Ha6, Hprod, Hcfgs, #Hcf6, Htok, Hpw, Hcomp, Hannf⟩
+      rtok tid ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half cmp ∗
+      cidxLb rc (Nat.min lci (prev + ents.length)))
+    at next with [Hs Happ Hprod Hcfgs Htok Hpw Hcomp]
+    as ⟨%d6, %c6, %a6, %ccfg6, %cidx6, Hs, Happ, %Ha6, Hprod, Hcfgs, #Hcf6, Htok, Hpw, Hcomp, #HcLm⟩
   · iapply wp_ncfupd _ _ rfl
     iintro Hnc
     ihave Hncl := srvOwn_facts_R γ rc i gd_top _ $$ [$HI $Hdur $Hs]
@@ -1729,6 +1737,13 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     generalize hI : (if uint.Z rq.LeaderCommitIndex' ≤ uint.Z (rq.PrevLogEntry' + rq.Entries'.len)
         then rq.LeaderCommitIndex' else rq.PrevLogEntry' + rq.Entries'.len) = idx at hidx ⊢
     wp_apply wp_getCommitIndex.1 r γ rc i { s with term := T, log := L5, dur := d5 } $$ [$HI $Hcc $Hdur $Hs] as Hs
+    -- (#68 H2b, helper hc: FC2) the commit index's lower bound now (for the branch that keeps it)
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod (cidxCell_lb_R γ rc i r { s with term := T, log := L5, dur := d5 }) $$ [$Hdur $Hcc $Hs] Hnc
+      with ⟨Hnc, Hs, #HcLs⟩
+    iframe Hnc
+    imodintro
     wp_if_destruct
     · -- learn the commit index, up to the last index the request covers
       iapply wp_ncfupd _ _ rfl
@@ -1761,11 +1776,10 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       ihave #Hdli : durLb γ i (uint.nat idx) $$ [Hdl]
       · iapply durLb_mono γ i d.1 (uint.nat idx) Hd.1 $$ Hdl
       -- (#68 hook R4) the commit index's provenance: a follower commit, within the request's
-      -- (#68 hook R5) the request in flight's `fseen`, minted from its flight token
-      ihave ⟨Hannf, #Hseen⟩ := rc.hk.net.fseen_mint i (.ae snd T prev pt ents lci) $$ Hannf
+      -- (#68 hook R5) the request in flight's `fseen`, (helper hc: FC1) and its answer's `done`
       ihave #Hcwhy : ⌜uint.nat idx = 0⌝ ∨ cidxWhy γ rc i (uint.nat idx) $$ []
       · unfold cidxWhy; iright; iright; ileft
-        iexists T, prev, pt, ents, lci, snd
+        iexists T, prev, pt, ents, lci, snd, γc
         iframe #
         ipureintro; rw [hidx]
         constructor <;> (simp only [Nat.min_def]; split <;> omega)
@@ -1818,15 +1832,26 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         isplitr; · ipureintro; exact Hcmp
         isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
         iapply BigSepM.bigSepM_empty.2; iempintro
+      -- (#68 H2b, helper hc: FC2) the commit index's lower bound the answer carries
+      ihave #HcLm : cidxLb rc (Nat.min lci (prev + ents.length)) $$ [HcL]
+      · rw [← hidx]; iexact HcL
       wp_join_done
       iexists d, uint.nat idx, Max.max a (uint.nat idx), ccfg6, cidx6
+      iframe HcLm
       iframe Hcf6
       iframe
       ipureintro
       refine ⟨Nat.max_le.2 ⟨by have := Ha.1; omega, Hd.1⟩, Nat.le_max_left _ _, Nat.le_max_right _ _,
         Or.inr (by rw [hidx]; exact Nat.min_le_left _ _), Hcl6, Hd.2⟩
-    · wp_join_done
+    · -- (#68 H2b, helper hc: FC2) the commit index already covers the request's: its lower bound
+      have hle : uint.nat idx ≤ s.cidx := by
+        have := Hif; have h1 := Hsf5.2.2.1; have h2 := Hsf5.2.1; have h3 := Hsf5.2.2.2.2.2.2.1
+        simp only at h1 h2 h3; word
+      ihave #HcLm : cidxLb rc (Nat.min lci (prev + ents.length)) $$ [HcLs]
+      · rw [← hidx]; iapply cidxLb_le rc _ _ hle $$ HcLs
+      wp_join_done
       iexists d5, s.cidx, a, ccfg5, cidx5
+      iframe HcLm
       iframe Hcf5
       iframe
       ipureintro; exact ⟨Nat.le_trans Ha.1 Hd5.1, Nat.le_refl _, Ha.2, Or.inl rfl, Or.inl rfl, Nat.le_refl _⟩
@@ -1843,7 +1868,6 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   imod Hncl $$ Hnc with ⟨Hnc, Hs, %sq, #Hsq, %Hsq⟩
   iframe Hnc
   imodintro
-  ae_done ({ s with term := T, log := L5, dur := d6, cidx := c6 }) true ⟨rfl, fun _ => ⟨rfl, Hm5.1, Hm5.2.1⟩⟩
   ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) γc true (uint.nat rv.Term') $$ [Hdone]
   · rw [Hrv.2.2]; iexact Hdone
   iapply wp_fupd
@@ -1856,10 +1880,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     · iright
       isplitr
       · iright; iexact Hack
-      unfold respWit
-      iexists sq
-      iframe Hsq
-      ipureintro; exact ⟨Hsq.1, Hsq.2.1⟩
+      isplitr
+      · unfold respWit
+        iexists sq
+        iframe Hsq
+        ipureintro; exact ⟨Hsq.1, Hsq.2.1⟩
+      -- (#68 H2b, helper hc: FC2) the commit lower bound, of the ghost the client's tie names
+      ihave #HtieC := srvDurInv_tieC γ rc i $$ Hdur
+      iexists rc.dur.ci
+      isplitr; · iexact HtieC
+      iexact HcLm
     rw [Hrv.1]; unfold hdrOk; iexact Hh0
   ae_sentv
   iapply HΦ

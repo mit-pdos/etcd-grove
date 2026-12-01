@@ -30,7 +30,7 @@ open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.reportReply.spec : Prop :=
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (rpc : github_com.hashicorp.raft.RPC)
     (resp : github_com.hashicorp.raft.RPCResponse) (Q : IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ replyStep tc rpc resp Q }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ replyStep t tc rpc resp Q }}
     (App (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"reportReply")) (Val #rpc)) (Val #resp))
   {{ RET #(); Q }}
 

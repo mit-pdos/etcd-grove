@@ -33,7 +33,8 @@ abbrev github_com.hashicorp.raft.Raft.requestVote.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗ rvReq γ rq c T li lt ∗
      respCh γc rpc.RespChan'
-       (rpcRespP RequestVoteResponse.ty (rvRespQ γ (raftAnn rc.hk i) i c T li lt γc)) ∗
+       (rpcRespP RequestVoteResponse.ty (rvRespQ γ (raftAnn rc.hk i) i c T li lt γc)
+         ((raftAnn rc.hk i).back (.rv c T li lt) γc)) ∗
      reqAnn rc.hk i (.rv c T li lt) ∗ rc.hk.net.chan i (.rv c T li lt) γc }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"requestVote")) (Val #rpc)) (Val #p))
   {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
