@@ -1855,7 +1855,8 @@ theorem pv_notDead (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : G
   iunfold roleSI at HS
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, -, -, -, -, -, -, -, -, -, Hpv, -⟩
   iunfold pvPart at Hpv
-  icases Hpv with ⟨%c, %cl, %R, %sn, Hc, Hcl, -, -, %hrel⟩
+  icases Hpv with ⟨%c, %cl, %R, %sn, %x, Hc, Hcl, -, -, -, %hrel⟩
+  obtain ⟨hrel, -⟩ := hrel
   unfold pvStA deadA
   ihave %hc := ghostVar_agree _ _ _ _ _ $$ Hc Hpo
   ihave %hv := monoNatLbOwn_valid _ _ _ _ $$ Hcl Hd
@@ -2013,7 +2014,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     -- (helper hu: §12.6.2 T2) the pre-grants, a closed epoch's refuted by the live epoch's token; (helper hw: §12.8.d K9)
     -- or a transfer's, the view's `xfer` from `XferH`; then the close
     rw [H.hel.pv o]
-    ihave HJ : |={⊤}=> pvStA ac.γ i o ∗ viewH ac.γ i v ∗
+    ihave HJ : |={⊤}=> pvStA ac.γ i o ∗ tc.rc.hk.elect.tnSt i b ∗ viewH ac.γ i v ∗
         winResXE ac.γg tc.rc i s (.term .elect) (pwQ tc.rc (.term .elect)) iprop(True) ∗
         ∃ Q : List SID, ⌜Q.Nodup ∧ (∀ j ∈ Q, j ≠ i) ∧ (ac.cfg.preVote = false ∨ v.xfer = true ∨
           ((∀ j ∈ Q, j ∈ ac.γg.srvs) ∧ ac.γg.srvs.length < 2 * (Q.length + 1)))⌝ ∗
@@ -2024,7 +2025,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
         · iframe Hg Hsi Hpo Hw0
         obtain ⟨hQ, hQi, hA⟩ := hQA
         imodintro
-        iframe Hpo Hview HW
+        iframe Hpo Htn Hview HW
         iexists Q
         iframe HQt
         ipureintro
@@ -2034,17 +2035,19 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
         · exact Or.inr (Or.inr h)
       · subst hb
         iunfold XferH at Hx
-        imod Hx $$ %v %s Htn Hview HW with ⟨%hx, -, Hview, HW⟩
+        imod Hx $$ %v %s Htn Hview HW with ⟨%hx, Htn, Hview, HW⟩
         imodintro
-        iframe Hpo Hview HW
+        iframe Hpo Htn Hview HW
         iexists []
         isplitr
         · ipureintro; exact ⟨List.nodup_nil, by simp, Or.inr (Or.inl hx)⟩
         · simp only [List.map_nil]; iapply tokSet_nil
-    imod HJ with ⟨Hpo, Hview, HW, %Q, %hQA, #HQt⟩
+    imod HJ with ⟨Hpo, Htn, Hview, HW, %Q, %hQA, #HQt⟩
     obtain ⟨hQ, hQi, hA⟩ := hQA
-    imod roleSI_pvClose ac k i H.hik γr γo γd tc.rc o $$ [Hsi Hinv Hpo] with Hpo
-    · iframe Hsi Hinv Hpo
+    -- (#68 H2b, helper hx: §12.8.d K10) the report closes the epoch and takes the TimeoutNow token back (`false`)
+    rw [H.hel.tn b]
+    imod roleSI_pvClose ac k i H.hik γr γo γd tc.rc o b $$ [Hsi Hinv Hpo Htn] with ⟨Hpo, Htn⟩
+    · iframe Hsi Hinv Hpo Htn
     ihave %hro := winBack_pure _ _ γd $$ Hro
     imod gprot.psLb_get ⊤ CoPset.subseteq_top ac.γg $$ Hg with ⟨%σ1, %hg1, #Hlb⟩
     have h0 : uint.nat (W64 (s.term + 1)) = s.term + 1 := by have := hT62; word
@@ -2120,7 +2123,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     · ipureintro; rfl
     unfold winPost
     simp only [H.hterm, H.hvote, H.hel.ran, H.hel.tn, H.hel.pv]
-    iframe Htm Hvf Hsw Hpo
+    iframe Htm Hvf Hsw Hpo Htn
     try itrivial
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
     (.term (uint.nat (W64 (s.term + 1))))

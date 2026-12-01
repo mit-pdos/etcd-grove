@@ -225,17 +225,19 @@ theorem antFlts_alloc (vs : List SID) (hnd : vs.Nodup) :
 
 /-- (#68 H2b, helper hu: §12.6.2) One server's epoch names (the live epoch, the closed counter, the records, the seen
 counter), fully owned at their first values. -/
-abbrev EpN := GName × GName × GName × GName
+abbrev EpN := GName × GName × GName × GName × GName
 
+/-- (helper hx: §12.8.d) with the TimeoutNow token, whole at `false`. -/
 def antEpG (n : EpN) : IProp GF :=
   iprop(ghostVar n.1 1 (none : Option (Nat × Nat × Nat × Nat)) ∗ monoNatAuthOwn n.2.1 1 0 ∗
-    ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) n.2.2.1 1 ∅ ∗ monoNatAuthOwn n.2.2.2 1 0)
+    ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) n.2.2.1 1 ∅ ∗ monoNatAuthOwn n.2.2.2.1 1 0 ∗
+    ghostVar n.2.2.2.2 1 false)
 
 theorem antEps_alloc (vs : List SID) (hnd : vs.Nodup) :
     ⊢ |==> ∃ N : SID → EpN, [∗list] i ∈ vs, antEpG (GF := GF) (N i) := by
   induction vs with
   | nil =>
-    iexists (fun _ => (0, 0, 0, 0))
+    iexists (fun _ => (0, 0, 0, 0, 0))
     imodintro
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   | cons j rest ih =>
@@ -245,11 +247,12 @@ theorem antEps_alloc (vs : List SID) (hnd : vs.Nodup) :
     imod mono_nat_own_alloc (GF := GF) 0 with ⟨%b, Hb, -⟩
     imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat × Nat × Nat) with ⟨%c, Hc⟩
     imod mono_nat_own_alloc (GF := GF) 0 with ⟨%d, Hd, -⟩
+    imod ghostVar_alloc (GF := GF) false with ⟨%x, Hx⟩
     imod (ih hrest) with ⟨%N, HN⟩
-    iexists (fun y => if y = j then (a, b, c, d) else N y)
+    iexists (fun y => if y = j then (a, b, c, d, x) else N y)
     imodintro
     iapply BigSepL.bigSepL_cons.2
-    isplitl [Ha Hb Hc Hd]
+    isplitl [Ha Hb Hc Hd Hx]
     · simp only [if_true]; unfold antEpG; iframe
     · iapply bigSepL_congr_mem rest (fun i => antEpG (GF := GF) (N i)) _ ?_ $$ HN
       intro i hi
@@ -258,10 +261,10 @@ theorem antEps_alloc (vs : List SID) (hnd : vs.Nodup) :
 
 /-- (helper hu) A server's epoch names: the node part's quarter, and the rest (`epX`). -/
 theorem antEpG_split (γ : AntNames) (i : SID) :
-    antEpG (GF := GF) (γ.pv i, γ.pcl i, γ.prd i, γ.psn i) ⊢
+    antEpG (GF := GF) (γ.pv i, γ.pcl i, γ.prd i, γ.psn i, γ.xf i) ⊢
       ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗ epX γ i := by
   unfold antEpG epX
-  iintro ⟨Hv, Hc, Hr, Hs⟩
+  iintro ⟨Hv, Hc, Hr, Hs, Hx⟩
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half (γ.pv i) 1 (none : Option (Nat × Nat × Nat × Nat))).1 $$ Hv
   ihave ⟨Hv2, Hv3⟩ := (ghostVar_split_half (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat))).1 $$ Hv2
   isplitl [Hv3]; · iexact Hv3
@@ -332,7 +335,7 @@ def antPre (γ : AntNames) (γa : SID → GName) (ids : List SID) (nodes0 : List
     ([∗list] i ∈ ids, ghostMapAuth (K := Nat) (V := GName) (γ.dep i) 1 ∅) ∗
     ([∗list] i ∈ ids, dghostVar (γ.tie i) (DFrac.own 1) (none : Option GName)) ∗
     ([∗list] i ∈ ids, antFltG (γ.cell i, γ.fr i, γ.fl i, γ.fd i, γ.ft i, γ.rp i, γ.vf i, γ.tci i)) ∗
-    [∗list] i ∈ ids, antEpG (γ.pv i, γ.pcl i, γ.prd i, γ.psn i))
+    [∗list] i ∈ ids, antEpG (γ.pv i, γ.pcl i, γ.prd i, γ.psn i, γ.xf i))
 
 /-- **The report protocol's names, allocated** (no receipt needed). -/
 theorem antPre_alloc (ids : List SID) (hnd : ids.Nodup) (nodes0 : List (w64 × w64)) (S0 : State)
@@ -350,7 +353,7 @@ theorem antPre_alloc (ids : List SID) (hnd : ids.Nodup) (nodes0 : List (w64 × w
     fun i => (N i).2.2.2.2.2, Nd, Nt, fun i => (Nf i).1, fun i => (Nf i).2.1, fun i => (Nf i).2.2.1,
     fun i => (Nf i).2.2.2.1, fun i => (Nf i).2.2.2.2.1, fun i => (Nf i).2.2.2.2.2.2.1, fun i => (Nf i).2.2.2.2.2.1,
     fun i => (Nf i).2.2.2.2.2.2.2, fun i => (Ne i).1, fun i => (Ne i).2.1, fun i => (Ne i).2.2.1,
-    fun i => (Ne i).2.2.2⟩
+    fun i => (Ne i).2.2.2.1, fun i => (Ne i).2.2.2.2⟩
   iexists fun i => (N i).2.2.2.2.1
   unfold antPre
   iframe Hc Ht Hp HN HNd HNt
@@ -454,7 +457,7 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half γ.coll 1 _).1 $$ Hcoll
   -- (helper hu) each server's epoch names: the node part's quarter, and the rest for its package
   ihave Heps := BigSepL.bigSepL_mono (l := γg.srvs)
-    (Φ := fun _ i => antEpG (GF := GF) (γ.pv i, γ.pcl i, γ.prd i, γ.psn i))
+    (Φ := fun _ i => antEpG (GF := GF) (γ.pv i, γ.pcl i, γ.prd i, γ.psn i, γ.xf i))
     (Ψ := fun _ i => iprop(ghostVar (GF := GF) (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
       epX γ i))
     (fun {_ i} _ => antEpG_split γ i) $$ Heps

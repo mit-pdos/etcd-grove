@@ -703,6 +703,10 @@ structure AntNames where
   prd : SID → GName
   /-- (helper hu) node `i`'s seen counter (`monoNat`): a sync reported `candidate` within the live epoch (`seenA`). -/
   psn : SID → GName
+  /-- (#68 H2b, helper hx: §12.8.d, §12.8.e) node `i`'s TimeoutNow token (`ghostVar`, `Bool`): raft's `tnSt` is a half
+  (`mainOwnAt`'s slot), the role invariant's epoch part (`roleSI`'s `pvPart`) the other, with XR: while `true`, the
+  mirror is `Candidate` and a sync in its window read `Candidate`. -/
+  xf : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:
@@ -866,6 +870,11 @@ def seenA (γ : AntNames) (i : SID) (e : Nat) : IProp GF := monoNatLbOwn (γ.psn
 
 /-- (helper hu) **Node `i`'s epoch `e` was opened for the request `(T, li, lt)`** (persistent; raft's `pvRd`). -/
 def pvRdA (γ : AntNames) (i : SID) (e T li lt : Nat) : IProp GF := e ↪[γ.prd i]□ ((T, li, lt) : Nat × Nat × Nat)
+
+/-- (#68 H2b, helper hx: §12.8.d) **Raft's half of node `i`'s TimeoutNow token** (raft's `tnSt`). -/
+def xfStA (γ : AntNames) (i : SID) (b : Bool) : IProp GF := ghostVar (γ.xf i) (1 : Qp).half b
+
+instance xfStA_timeless γ i b : Timeless (xfStA (GF := GF) γ i b) := by unfold xfStA; infer_instance
 
 /-- (helper hu) **Raft's half of node `i`'s live epoch** (raft's `pvSt`). -/
 def pvStA (γ : AntNames) (i : SID) (o : Option (Nat × Nat × Nat × Nat)) : IProp GF := ghostVar (γ.pv i) (1 : Qp).half o

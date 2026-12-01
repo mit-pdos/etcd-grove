@@ -344,16 +344,80 @@ theorem antN_durN : (↑antN : CoPset) ⊆ ⊤ \ ↑durN := by
 theorem antN_durN_stateN : (↑antN : CoPset) ⊆ (⊤ \ ↑durN) \ ↑stateN := by
   unfold antN durN stateN raftN; solve_ndisj
 
+/-- (#68 H2b, helper hx: §12.8.e row K1) **The deployment's `tie` hook**: the tie of raft's pending-write record, with
+the node's role invariant (of some raft context: XR reads no raft name), which raft's response law opens at a
+TimeoutNow (the law is a pure premise of `NewRaft`, so the hook is how it reaches the invariant). -/
+def tieX (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : SID → GName) (γd : SID → RoleD) (i : SID) (g : GName) :
+    IProp GF :=
+  iprop(tieF γ i g ∗ ∃ rc' : RCtx GF, inv roleRN (roleSI γ γg γr (γo i) (γd i) rc' i))
+
+instance tieX_persistent γ γg γr γo γd i g : Persistent (tieX (GF := GF) γ γg γr γo γd i g) := by
+  unfold tieX tieF; infer_instance
+
+theorem roleRN_resp : (↑roleRN : CoPset) ⊆ (⊤ \ ↑durN) \ ↑stateN := by
+  unfold roleRN durN stateN raftN; solve_ndisj
+
+/-- (#68 H2b, helper hx: §12.8.d K1, row T-1) **The TimeoutNow token granted at the answer**: X3 lends the mirror at
+`Candidate` and `ready` (nothing pending), so the role invariant's mirror is `Candidate`, nothing is pending, and a sync
+in its window read `Candidate` (`PWin`); the token moves to `true` with XR. -/
+theorem ant_tnGrant (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc rc' : RCtx GF)
+    (i : SID) (hel : ElAt rc i γ γg γd) (m : NetMsg) (b : Bool) (E : CoPset) (hE : ↑roleRN ⊆ E) :
+    inv roleRN (roleSI γ γg γr γo γd rc' i) ∗ tnArg rc.hk i m b ⊢ |={E}=> tnArg rc.hk i m true := by
+  rcases m with _ | _ | _ | c | _
+  all_goals try (iintro ⟨-, -⟩; imodintro; unfold tnArg; itrivial)
+  simp only [tnArg]
+  rw [hel.tn b, hel.tn true, hel.role, hel.ready]
+  iintro ⟨#Hsi, Hb, Hm, Hrd⟩
+  unfold antRoleS antReadyS
+  imod Hm with ⟨%hmv, Hm⟩
+  imod Hrd with ⟨%T0, Hrd⟩
+  imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn, %pin, %pk, %lt, %kc, %M, %mm, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
+    Hpv, %hM⟩
+  icombine Hmi Hm gives %hmm
+  obtain ⟨-, hmm⟩ := hmm
+  subst hmm
+  icombine Hp Hrd gives %hp
+  obtain ⟨-, hp⟩ := hp
+  simp only [Prod.mk.injEq] at hp
+  obtain ⟨hp, -⟩ := hp
+  subst hp
+  have hpk : ∀ st f q, pk = some (st, f, q) → st = stCandidate := by
+    intro st f q h
+    have hw := hM.2.1.2.2.2 st f (by rw [h]; rfl)
+    cases f
+    · rcases hw.2 rfl with ⟨h1, -⟩ | ⟨-, h2⟩
+      · exact h1.symm
+      · cases h2
+    · obtain ⟨-, x, hx⟩ := hw.1 rfl
+      cases hx
+  imod pvPart_xfOn γ i r pk b hpk $$ [Hb Hpv] with ⟨Hb, Hpv⟩
+  · iframe
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv] with -
+  · unfold roleSI
+    iexists r, opn, pin, pk, lt, kc, M, stCandidate, none, pt, sy
+    iframe; ipureintro; exact hM
+  imodintro
+  iframe Hb
+  isplitl [Hm]
+  · inext; iframe Hm; ipureintro; exact hmv
+  inext; iexists T0; iexact Hrd
+
 /-- (helper ha) **Raft's response law** (`core.respLaw`, rows C1-C5, D1-D4), at the deployment's hooks. -/
 theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (rc : RCtx GF)
     (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
-    (htie : rc.hk.net.tie = tieF ac.γ) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m))
-    (htn : ∀ b : Bool, rc.hk.elect.tnSt i b = iprop(True)) :
+    (γr γo : SID → GName) (γd : SID → RoleD)
+    (htie : rc.hk.net.tie = tieX ac.γ ac.γg γr γo γd) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m))
+    (hel : ElAt rc i ac.γ ac.γg (γd i)) :
     respLaw ac.γg rc i := by
   intro m ok rt A B im γc st b _ hfi
   rw [hchan, hdone, htie, hfl]
-  unfold antChan
-  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw, Hro, Htn⟩
+  unfold antChan tieX
+  iintro ⟨⟨#Htie, %rc', #Hsi⟩, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw, Hro, Htn⟩
+  -- (#68 H2b, helper hx: §12.8.d K1) at a TimeoutNow, the token granted (X3's mirror and `ready`, the role invariant)
+  imod ant_tnGrant ac.γ ac.γg γr (γo i) (γd i) rc rc' i hel _ b _ roleRN_resp $$ [Hsi Htn] with Htn
+  · iframe Hsi Htn
   imod ant_slotAcc ac γa hlk ((⊤ \ ↑durN) \ ↑stateN) antN_durN_stateN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   unfold imgQ
   icombine Hq0 Hq gives %hq
@@ -432,8 +496,6 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     ipureintro
     rw [GMap.insert_delete]
     exact slotOk_ans hok γc e he hes hmd (e.m, ok, rt, m0) rfl (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
-  -- (#68 H2b, helper hk: X1) the TimeoutNow token, unused yet (`True`); (helper hx: X3) the mirror and `ready` back
-  imod (tnArg_step rc.hk i _ b _ (by rw [htn, htn]; iintro -; imodintro; itrivial)) $$ Htn with Htn
   imodintro
   isplitr
   · -- (helper hc: FC1) raft's `done` is the persistent part of the record

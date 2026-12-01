@@ -542,7 +542,7 @@ def epX (γ : AntNames) (i : SID) : IProp GF :=
   iprop(ghostVar (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat)) ∗
     ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
     monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) (γ.prd i) 1 ∅ ∗
-    monoNatAuthOwn (γ.psn i) 1 0)
+    monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) 1 false)
 
 /-- (helper he) The slot's extra names at the draw: the flight token whole at `none`, no report. -/
 def slX0 (γ : AntNames) (i : SID) : IProp GF :=

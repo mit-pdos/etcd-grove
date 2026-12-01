@@ -115,7 +115,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   wa_ch := antWa_ch N.γ N.γg
   wa_back := antWa_back N.γ N.γg
   chan := fun i m γc => antChan (antACc D N h) i m γc
-  tie := fun i g => tieF N.γ i g
+  tie := fun i g => tieX N.γ N.γg γr γo γd i g
   tieC := fun i g => tieCF N.γ i g
 
 /-- The start's choices at the concrete `LawCh`. -/
@@ -293,21 +293,23 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
 theorem roleSI_init (γ : AntNames) (γg : GNames) (γr γo : SID → GName) (γd : SID → RoleD) (rc : RCtx GF) (i : SID)
     (E : CoPset) :
     antRcInit0 (GF := GF) γr γo γd i ∗ epX γ i ⊢
-      |={E}=> inv roleRN (roleSI γ γg γr (γo i) (γd i) rc i) ∗ pvStA γ i none := by
+      |={E}=> inv roleRN (roleSI γ γg γr (γo i) (γd i) rc i) ∗ pvStA γ i none ∗ xfStA γ i false := by
   iintro ⟨H, Hx⟩
   unfold epX
-  icases Hx with ⟨Hpv, Hq, Hcl, HR, Hsn⟩
-  imod inv_alloc roleRN E (roleSI γ γg γr (γo i) (γd i) rc i) $$ [H Hq Hcl HR Hsn] with #Hi
+  icases Hx with ⟨Hpv, Hq, Hcl, HR, Hsn, Hxf⟩
+  -- (#68 H2b, helper hx: §12.8.d) the TimeoutNow token: raft's half, the role invariant's half
+  ihave ⟨Hxf1, Hxf2⟩ := (ghostVar_split_half (γ.xf i) 1 false).1 $$ Hxf
+  imod inv_alloc roleRN E (roleSI γ γg γr (γo i) (γd i) rc i) $$ [H Hq Hcl HR Hsn Hxf2] with #Hi
   · inext
     unfold antRcInit0
     icases H with ⟨H1, H2, H3, H4, H5, H6⟩
     iapply roleSI_intro
     iframe H1 H2 H3 H4 H5 H6
     iapply pvPart_init
-    iframe Hq Hcl HR Hsn
+    iframe Hq Hcl HR Hsn Hxf2
   imodintro
   iframe Hi
-  unfold pvStA; iexact Hpv
+  unfold pvStA xfStA; iframe Hpv Hxf1
 
 theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γT γC : SID → GName) (γn : AntNames) (i : SID) :
     antRcInit (GF := GF) γr γo γd γT γC γn i ⊢
@@ -399,7 +401,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     iexact Hai
   iintro ⟨#Hrd, HrcI⟩ Hctok #Hdi
   ihave ⟨HrcI, Htie, HtieC, Hepx⟩ := antRcInit_open γr γo γd N.γ.tie N.γ.tci N.γ (sidOf (W64 ((k + 1 : Nat) : Int))) $$ HrcI
-  imod roleSI_init N.γ N.γg γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊤ $$ [HrcI Hepx] with ⟨#Hsi, Hpvs⟩
+  imod roleSI_init N.γ N.γg γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊤ $$ [HrcI Hepx] with ⟨#Hsi, Hpvs, Htns⟩
   · iframe HrcI Hepx
   imod dghostVar_update (some rc.dur.pw) (N.γ.tie (sidOf (W64 ((k + 1 : Nat) : Int)))) none $$ Htie with Htie
   imod dghostVar_persist (N.γ.tie (sidOf (W64 ((k + 1 : Nat) : Int)))) 1 (some rc.dur.pw) $$ Htie with #Htie
@@ -430,14 +432,14 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     apply repFits_role _ _ _ (antSCV_name _ hsz N.γa γr k _ hik)
     rcases hr with rfl | rfl | rfl <;> first | decide | simp [follower, candidate, leader]
   -- (#68 H2b, helper hu: §12.6.2) raft's half of the live epoch at `none`, for `NewRaft`'s caller
-  isplitr [Hpvs]
+  isplitr [Hpvs Htns]
   rotate_left
-  · rw [hel.pv none]; iexact Hpvs
+  · rw [hel.pv none, hel.tn false]; iframe Hpvs Htns
   unfold rcLaws
   isplitr
   · ipureintro
     exact ant_respLaw (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl rc _ (List.mem_of_getElem? hik)
-      (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl) (by rw [hhk]; rfl) hel.tn
+      (by rw [hhk]; rfl) (by rw [hhk]; rfl) γr γo γd (by rw [hhk]; rfl) (by rw [hhk]; rfl) hel
   isplitr
   · iapply ant_roleLaw N.γg N.γ γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
       hel (antTc K D N h.2.2.2 γr γo γd).ac N.γa rfl k hik rfl rfl
@@ -575,11 +577,9 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hsw
   isplitr; · iexact Hlw
   isplitr; · iexact Hld
-  -- (#68 H2b, helper hk: X1) the TimeoutNow token unused yet
-  isplitr; · ipureintro; exact hel.tn
-  -- (#68 H2b, helper he: FC2) the commit tie, set above
-  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieF tieCF
-  isplitr; · iintro !>; iexact Htie
+  -- (#68 H2b, helper he: FC2) the commit tie, set above; (helper hx: §12.8.e K1) the tie with the role invariant
+  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieX tieF tieCF
+  isplitr; · iintro !>; iframe Htie; iexists rc; iexact Hsi
   iintro !>; iexact HtieC
 
 /-! ## `antSrvLaws.law` -/

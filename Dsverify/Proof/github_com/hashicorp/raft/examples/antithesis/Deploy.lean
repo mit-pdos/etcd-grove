@@ -153,7 +153,7 @@ def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(□ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP ∧ rc.pvd = !T.ac.cfg.preVote⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
         (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc ∗
-          rc.hk.elect.pvSt (sidOf j) none))
+          rc.hk.elect.pvSt (sidOf j) none ∗ rc.hk.elect.tnSt (sidOf j) false))
 
 instance antRcLaws_persistent (T : SrvT GF) (j : w64) : Persistent (antRcLaws T j) := by
   unfold antRcLaws; infer_instance

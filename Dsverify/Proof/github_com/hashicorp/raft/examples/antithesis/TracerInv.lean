@@ -596,35 +596,90 @@ def PvRel (c : Option (Nat × Nat × Nat × Nat)) (cl : Nat) (R : GMap Nat (Nat 
   (∀ e T li lt, c = some (e, T, li, lt) → e = cl ∧ R.lookup e = some (T, li, lt) ∧ m = stCandidate ∧ sn ≤ e + 1 ∧
     (sn = e + 1 → r = candidate ∧ ∀ st f q, pk = some (st, f, q) → st = stCandidate))
 
+/-- (#68 H2b, helper hx: §12.8.d XR) **The TimeoutNow token's relation** in the role invariant: while the token `x` is
+`true` (a TimeoutNow answered, raft a settled candidate then, X3), the mirror is `Candidate` and a sync in its window
+read `Candidate`. -/
+def XRel (x : Bool) (m : w32) (pk : Option (w32 × Bool × Nat)) : Prop :=
+  x = true → m = stCandidate ∧ ∀ st f q, pk = some (st, f, q) → st = stCandidate
+
+theorem xRel_false (m : w32) (pk : Option (w32 × Bool × Nat)) : XRel false m pk := fun h => nomatch h
+
+/-- A sync's read of the mirror opens its window. -/
+theorem xRel_peek {x m f q} (h : XRel x m none) : XRel x m (some (m, f, q)) := fun hx => by
+  obtain ⟨hm, -⟩ := h hx
+  refine ⟨hm, fun st f' q' hp => ?_⟩
+  simp only [Option.some.injEq, Prod.mk.injEq] at hp
+  rw [← hp.1]; exact hm
+
+/-- A window closed. -/
+theorem xRel_pkNone {x m pk} (h : XRel x m pk) : XRel x m none := fun hx =>
+  ⟨(h hx).1, fun _ _ _ hp => nomatch hp⟩
+
+/-- The mirror moved to `Candidate`, the windows unchanged. -/
+theorem xRel_cand {x m pk} (h : XRel x m pk) : XRel x stCandidate pk := fun hx => ⟨rfl, (h hx).2⟩
+
 /-- (helper hu) **The role invariant's epoch part** (`roleSI`'s): its quarter of the live epoch, the closed counter's,
-the records' and the seen counter's authorities, `PvRel`. -/
+the records' and the seen counter's authorities, `PvRel`; (#68 H2b, helper hx: §12.8.d) its half of the TimeoutNow token
+`x` (raft's the other, `xfStA`), `XRel`. -/
 def pvPart (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) : IProp GF :=
-  iprop(∃ (c : Option (Nat × Nat × Nat × Nat)) (cl : Nat) (R : GMap Nat (Nat × Nat × Nat)) (sn : Nat),
+  iprop(∃ (c : Option (Nat × Nat × Nat × Nat)) (cl : Nat) (R : GMap Nat (Nat × Nat × Nat)) (sn : Nat) (x : Bool),
     ghostVar (γ.pv i) (1 : Qp).half.half c ∗ monoNatAuthOwn (γ.pcl i) 1 cl ∗ ghostMapAuth (γ.prd i) 1 R ∗
-    monoNatAuthOwn (γ.psn i) 1 sn ∗ ⌜PvRel c cl R sn r m pk⌝)
+    monoNatAuthOwn (γ.psn i) 1 sn ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜PvRel c cl R sn r m pk ∧ XRel x m pk⌝)
 
 instance pvPart_timeless γ i r m pk : Timeless (pvPart (GF := GF) γ i r m pk) := by unfold pvPart; infer_instance
 
 theorem pvPart_mono (γ : AntNames) (i : SID) (r r' : Str) (m m' : w32) (pk pk' : Option (w32 × Bool × Nat))
-    (h : ∀ c cl R sn, PvRel c cl R sn r m pk → PvRel c cl R sn r' m' pk') :
+    (h : ∀ c cl R sn, PvRel c cl R sn r m pk → PvRel c cl R sn r' m' pk')
+    (hx : ∀ x, XRel x m pk → XRel x m' pk') :
     pvPart (GF := GF) γ i r m pk ⊢ pvPart γ i r' m' pk' := by
   unfold pvPart
-  iintro ⟨%c, %cl, %R, %sn, H1, H2, H3, H4, %hr⟩
-  iexists c, cl, R, sn
+  iintro ⟨%c, %cl, %R, %sn, %x, H1, H2, H3, H4, H5, %hr⟩
+  iexists c, cl, R, sn, x
   iframe
-  ipureintro; exact h c cl R sn hr
+  ipureintro; exact ⟨h c cl R sn hr.1, hx x hr.2⟩
 
-/-- (helper hu) **The epoch part at the draw**: no epoch, none closed, no record, none seen. -/
+/-- (helper hu) **The epoch part at the draw**: no epoch, none closed, no record, none seen; (helper hx) the token
+`false`. -/
 theorem pvPart_init (γ : AntNames) (i : SID) :
     ghostVar (GF := GF) (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
       monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (γ.prd i) 1 (∅ : GMap Nat (Nat × Nat × Nat)) ∗
-      monoNatAuthOwn (γ.psn i) 1 0 ⊢ pvPart γ i follower stFollower none := by
+      monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) (1 : Qp).half false ⊢ pvPart γ i follower stFollower none := by
   unfold pvPart
-  iintro ⟨H1, H2, H3, H4⟩
-  iexists none, 0, ∅, 0
+  iintro ⟨H1, H2, H3, H4, H5⟩
+  iexists none, 0, ∅, 0, false
   iframe
   ipureintro
-  exact ⟨fun k x h => by simp at h, fun _ => ⟨fun k x h => by simp at h, Nat.le_refl _⟩, fun _ _ _ _ h => (nomatch h)⟩
+  exact ⟨⟨fun k x h => by simp at h, fun _ => ⟨fun k x h => by simp at h, Nat.le_refl _⟩, fun _ _ _ _ h => (nomatch h)⟩,
+    xRel_false _ _⟩
+
+omit hRB in
+/-- (#68 H2b, helper hx: §12.8.d K3, K10) **The TimeoutNow token taken back to `false`** (raft's half lent at `b`). -/
+theorem pvPart_xfOff (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Option (w32 × Bool × Nat)) (b : Bool) :
+    xfStA (GF := GF) γ i b ∗ pvPart γ i r m pk ⊢ |==> (xfStA γ i false ∗ pvPart γ i r m pk) := by
+  unfold xfStA pvPart
+  iintro ⟨Hb, ⟨%c, %cl, %R, %sn, %x, H1, H2, H3, H4, H5, %hr⟩⟩
+  imod ghostVar_update_halves false (γ.xf i) b x $$ Hb H5 with ⟨Hb, H5⟩
+  imodintro
+  iframe Hb
+  iexists c, cl, R, sn, false
+  iframe
+  ipureintro; exact ⟨hr.1, xRel_false _ _⟩
+
+omit hRB in
+/-- (#68 H2b, helper hx: §12.8.d K1, row T-1) **The TimeoutNow token granted**: at a TimeoutNow's answer raft is a
+settled candidate (X3: the mirror `m = Candidate`, nothing pending), so a sync in its window read `Candidate` (`PWin`
+with nothing pending); the token moves to `true`. -/
+theorem pvPart_xfOn (γ : AntNames) (i : SID) (r : Str) (pk : Option (w32 × Bool × Nat)) (b : Bool)
+    (hpk : ∀ st f q, pk = some (st, f, q) → st = stCandidate) :
+    xfStA (GF := GF) γ i b ∗ pvPart γ i r stCandidate pk ⊢ |==> (xfStA γ i true ∗ pvPart γ i r stCandidate pk) := by
+  unfold xfStA pvPart
+  iintro ⟨Hb, ⟨%c, %cl, %R, %sn, %x, H1, H2, H3, H4, H5, %hr⟩⟩
+  imod ghostVar_update_halves true (γ.xf i) b x $$ Hb H5 with ⟨Hb, H5⟩
+  imodintro
+  iframe Hb
+  iexists c, cl, R, sn, true
+  iframe
+  ipureintro; exact ⟨hr.1, fun _ => ⟨rfl, hpk⟩⟩
 
 /-- (helper hu: §12.6.2 S1) **A sync's epoch, if any**: the record of the epoch the sync is for. -/
 def pvRdO (γ : AntNames) (i : SID) : Option (Nat × Nat × Nat × Nat) → IProp GF
@@ -652,11 +707,12 @@ theorem pvPart_peekOut (γ : AntNames) (i : SID) (r : Str) (m : w32) (pk : Optio
   · iintro ⟨H, -⟩; iframe H; dsimp only [pkOut]; itrivial
   dsimp only [pvRdO, pkOut]
   unfold pvPart pvRdA deadA
-  iintro ⟨⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩, #Hrd⟩
+  iintro ⟨⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩, #Hrd⟩
+  obtain ⟨hr, hxr⟩ := hr
   ihave %hl := ghost_map_lookup $$ HR Hrd
   ihave #Hlb := monoNatLbOwn_get _ _ _ $$ Hcl
-  isplitl [Hc Hcl HR Hsn]
-  · iexists c, cl, R, sn; iframe; ipureintro; exact hr
+  isplitl [Hc Hcl HR Hsn Hx]
+  · iexists c, cl, R, sn, x; iframe; ipureintro; exact ⟨hr, hxr⟩
   rcases c with _ | ⟨e', T', li', lt'⟩
   · have := (hr.2.1 rfl).1 e _ hl
     iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
@@ -819,6 +875,7 @@ def antElect (γ : AntNames) (γg : GNames) (γd : SID → RoleD) : ElectHooks G
   ran_tl := fun _ _ => by infer_instance
   led := fun i T => tokF γ (.leader (nameOf i) (T : Int))
   led_pers := fun _ _ => by unfold tokF; infer_instance
+  tnSt := fun i b => xfStA γ i b
   pvSt := fun i o => pvStA γ i o
   pvRd := fun i e T li lt => pvRdA γ i e T li lt
   pvRd_pers := fun _ _ _ _ _ => by unfold pvRdA; infer_instance
@@ -830,9 +887,8 @@ structure ElAt (rc : RCtx GF) (i : SID) (γ : AntNames) (γg : GNames) (γd : Ro
   due : ∀ st k T, rc.hk.elect.due i st k T = antDueS γ γg i γd st k T
   ran : ∀ T, rc.hk.elect.ran i T = synW γd
   led : ∀ T : Nat, rc.hk.elect.led i T = tokF γ (.leader (nameOf i) (T : Int))
-  /-- (#68 H2b, helper hk: X1) the TimeoutNow token is not used yet (`True`, the default): the client's grant comes
-  with the tracer fixes (notes §12.3, §12.5). -/
-  tn : ∀ b : Bool, rc.hk.elect.tnSt i b = iprop(True)
+  /-- (#68 H2b, helper hk: X1; helper hx: §12.8.d) the TimeoutNow token: raft's half of the node's `xf`. -/
+  tn : ∀ b : Bool, rc.hk.elect.tnSt i b = xfStA γ i b
   /-- (#68 H2b, helper hr: P5; helper hu: §12.6.2) the pre-election epochs: raft's half of the live epoch, the records. -/
   pv : ∀ o : Option (Nat × Nat × Nat × Nat), rc.hk.elect.pvSt i o = pvStA γ i o
   rd : ∀ e T li lt : Nat, rc.hk.elect.pvRd i e T li lt = pvRdA γ i e T li lt
@@ -1196,7 +1252,7 @@ theorem roleSI_peek (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : 
   -- (helper hu: S1) the epoch at the read, and the window opened at the mirror
   ihave ⟨Hpv, #Hpk⟩ := pvPart_peekOut γ i r m none oe $$ [Hpv Hoe]
   · iframe Hpv Hoe
-  ihave Hpv := pvPart_mono γ i r r m m none (some (m, pendK1 m p, pt)) (fun _ _ _ _ h => pvRel_peek h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i r r m m none (some (m, pendK1 m p, pt)) (fun _ _ _ _ h => pvRel_peek h) (fun _ h => xRel_peek h) $$ Hpv
   ihave ⟨Hsa, %hsyL⟩ := syn_or γd sy (m ≠ stLeader) $$ [Hsa Hsy]
   · iframe
   have hL : m = stLeader → 1 ≤ sy := fun h => hsyL (fun hn => hn h)
@@ -1317,7 +1373,7 @@ theorem roleSI_setSync (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo
   obtain ⟨h1, h2, h3, h4⟩ := hx
   subst opn' pin' lt0
   subst h3
-  ihave Hpv := pvPart_mono γ i r _ m m _ none (fun _ _ _ _ h => pvRel_setSync h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i r _ m m _ none (fun _ _ _ _ h => pvRel_setSync h) (fun _ h => xRel_pkNone h) $$ Hpv
   obtain ⟨hR', -⟩ := rinv_setSync r m p sy st f hM.2.1
   have hF := ldfresh_close (lt' := lt') st f q hM.2.1 (fun hf => hM.2.2.1 st q (by rw [hf])) hl
   imod role3_update γr i a b r (roleNameV (uint.nat st)) _ $$ [Hg Hq Hr] with ⟨-, Hg, Hq, Hr⟩
@@ -1356,7 +1412,7 @@ theorem roleSI_close (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo :
   obtain ⟨-, hr⟩ := hr
   subst hr
   subst h
-  ihave Hpv := pvPart_mono γ i _ _ m m _ none (fun _ _ _ _ h => pvRel_pkNone h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i _ _ m m _ none (fun _ _ _ _ h => pvRel_pkNone h) (fun _ h => xRel_pkNone h) $$ Hpv
   obtain ⟨hR', -⟩ := rinv_setSync _ m p sy st f hM.2.1
   have hl : f = true → st = stLeader → q ≤ lt := by
     intro hf hs
@@ -1413,7 +1469,7 @@ theorem roleSI_setObs (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo 
   simp only [Prod.mk.injEq] at hp
   obtain ⟨hp, hpt⟩ := hp
   subst hp; subst pt
-  ihave Hpv := pvPart_mono γ i r _ m m _ _ (fun _ _ _ _ h => pvRel_setR st (hM.2.1.1 st0 st k rfl).1 h) $$ Hpv
+  ihave Hpv := pvPart_mono γ i r _ m m _ _ (fun _ _ _ _ h => pvRel_setR st (hM.2.1.1 st0 st k rfl).1 h) (fun _ h => h) $$ Hpv
   have hR' := rinv_obs r m _ sy st0 st k hM.2.1 rfl
   -- an open deposit is at `st` (its quarter agrees with the observer's)
   ihave ⟨Hw, Hst, %ho⟩ : ([∗map] _j ↦ s ∈ M, ∃ st : w32, roleW (GF := GF) rc st ∗ ⌜uint.nat st = s⌝) ∗ roleW rc st ∗
@@ -1698,21 +1754,49 @@ theorem pv3_update (γ : AntNames) (i : SID) (a b c n : Option (Nat × Nat × Na
 /-- **A close** (the role law's, the election's): raft's half at `o`, the role invariant's and the node's quarters; the
 live epoch, if any, closed (`closeCl`), raft's half at `none`; the mirror may move (`m'`). -/
 theorem pv_close3 (γ : AntNames) (i : SID) (r : Str) (m m' : w32) (pk : Option (w32 × Bool × Nat))
-    (o : Option (Nat × Nat × Nat × Nat)) (d : Dur) :
-    pvStA (GF := GF) γ i o ∗ pvPart γ i r m pk ∗ epN γ i d ⊢
-      |==> (pvStA γ i none ∗ pvPart γ i r m' pk ∗ epN γ i d) := by
+    (o : Option (Nat × Nat × Nat × Nat)) (d : Dur) (Q : IProp GF)
+    (hQ : ∀ x, XRel x m pk → Q ∗ ghostVar (γ.xf i) (1 : Qp).half x ⊢
+      Q ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜XRel x m' pk⌝) :
+    pvStA (GF := GF) γ i o ∗ pvPart γ i r m pk ∗ epN γ i d ∗ Q ⊢
+      |==> (pvStA γ i none ∗ pvPart γ i r m' pk ∗ epN γ i d ∗ Q) := by
   unfold pvStA pvPart epN
-  iintro ⟨Ho, ⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩, ⟨%o', Ho', %hok⟩⟩
+  iintro ⟨Ho, ⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩, ⟨%o', Ho', %hok⟩, HQ⟩
+  obtain ⟨hr, hxr⟩ := hr
+  -- (#68 H2b, helper hx: §12.8.d XR) the mirror may move only as `Q` allows (to `Candidate`, or the token `false`)
+  ihave ⟨HQ, Hx, %hxm⟩ := hQ x hxr $$ [HQ Hx]
+  · iframe
   imod pv3_update γ i o c o' none $$ [Ho Hc Ho'] with ⟨-, Ho, Hc, Ho'⟩
   · isplitl [Ho]; · iexact Ho
     isplitl [Hc]; · iexact Hc
     iexact Ho'
   imod mono_nat_own_update (closeCl c cl) (closeCl_le c cl) $$ Hcl with ⟨Hcl, -⟩
   imodintro
-  iframe Ho
-  isplitl [Hc Hcl HR Hsn]
-  · iexists none, closeCl c cl, R, sn; iframe; ipureintro; exact pvRel_close m' hr
+  iframe Ho HQ
+  isplitl [Hc Hcl HR Hsn Hx]
+  · iexists none, closeCl c cl, R, sn, x; iframe; ipureintro; exact ⟨pvRel_close m' hr, hxm⟩
   iexists none; iframe; ipureintro; exact epOk_none d
+
+/-- (helper hx) `pv_close3`'s side condition when the relation is kept whatever the token (`True`). -/
+theorem xfQ_pure (γ : AntNames) (i : SID) (m m' : w32) (pk : Option (w32 × Bool × Nat))
+    (h : ∀ x, XRel x m pk → XRel x m' pk) :
+    ∀ x, XRel x m pk → iprop(True) ∗ ghostVar (GF := GF) (γ.xf i) (1 : Qp).half x ⊢
+      iprop(True) ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜XRel x m' pk⌝ := by
+  intro x hx
+  iintro ⟨-, Hx⟩
+  iframe Hx
+  ipureintro; exact h x hx
+
+/-- (helper hx) `pv_close3`'s side condition with the token taken back (`false`): any move. -/
+theorem xfQ_false (γ : AntNames) (i : SID) (m m' : w32) (pk : Option (w32 × Bool × Nat)) :
+    ∀ x, XRel x m pk → xfStA (GF := GF) γ i false ∗ ghostVar (γ.xf i) (1 : Qp).half x ⊢
+      xfStA γ i false ∗ ghostVar (γ.xf i) (1 : Qp).half x ∗ ⌜XRel x m' pk⌝ := by
+  intro x _
+  unfold xfStA
+  iintro ⟨Hf, Hx⟩
+  ihave %hx := ghostVar_agree _ _ _ _ _ $$ Hx Hf
+  subst hx
+  iframe Hf Hx
+  ipureintro; exact xRel_false _ _
 
 /-- **An open** (`pvOpen`, the mirror at `Candidate`, the node's stores at the state `s`): the previous epoch closed,
 the next one opened at the closed counter with its record. -/
@@ -1721,10 +1805,13 @@ theorem pv_open3 (γ : AntNames) (i : SID) (r : Str) (pk : Option (w32 × Bool �
     pvStA (GF := GF) γ i o ∗ pvPart γ i r stCandidate pk ∗ epN γ i d ⊢
       |==> (∃ e : Nat, pvStA γ i (some (e, s.term + 1, s.log.length, lastTerm s.log)) ∗
         pvPart γ i r stCandidate pk ∗ epN γ i d ∗ pvRdA γ i e (s.term + 1) s.log.length (lastTerm s.log)) := by
-  iintro H
-  imod pv_close3 γ i r stCandidate stCandidate pk o d $$ H with ⟨Ho, Hp, He⟩
+  iintro ⟨H1, H2, H3⟩
+  imod pv_close3 γ i r stCandidate stCandidate pk o d iprop(True) (xfQ_pure γ i _ _ pk (fun _ h => h))
+    $$ [H1 H2 H3] with ⟨Ho, Hp, He, -⟩
+  · iframe
   unfold pvStA pvPart epN pvRdA
-  icases Hp with ⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩
+  icases Hp with ⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩
+  obtain ⟨hr, hxr⟩ := hr
   icases He with ⟨%o', Ho', -⟩
   ihave %hc := ghostVar_agree _ _ _ _ _ $$ Hc Ho
   subst hc
@@ -1739,8 +1826,8 @@ theorem pv_open3 (γ : AntNames) (i : SID) (r : Str) (pk : Option (w32 × Bool �
   imodintro
   iexists cl
   iframe Ho Hrd
-  isplitl [Hc Hcl HR Hsn]
-  · iexists _, cl, _, sn; iframe; ipureintro; exact hr'
+  isplitl [Hc Hcl HR Hsn Hx]
+  · iexists _, cl, _, sn, x; iframe; ipureintro; exact ⟨hr', hxr⟩
   iexists _; iframe; ipureintro
   intro e T li lt h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -1854,15 +1941,16 @@ theorem pvPart_seen (γ : AntNames) (i : SID) (m : w32) (e T li lt : Nat) :
     pvPart (GF := GF) γ i candidate m none ∗ pvRdA γ i e T li lt ⊢
       |==> (pvPart γ i candidate m none ∗ (seenA γ i e ∨ deadA γ i e)) := by
   unfold pvPart pvRdA seenA deadA
-  iintro ⟨⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hr⟩, #Hrd⟩
+  iintro ⟨⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hr⟩, #Hrd⟩
+  obtain ⟨hr, hxr⟩ := hr
   ihave %hl := ghost_map_lookup $$ HR Hrd
   have hle := hr.1 e _ hl
   ihave #Hlb := monoNatLbOwn_get _ _ _ $$ Hcl
   rcases c with _ | ⟨e', T', li', lt'⟩
   · have := (hr.2.1 rfl).1 e _ hl
     imodintro
-    isplitl [Hc Hcl HR Hsn]
-    · iexists none, cl, R, sn; iframe; ipureintro; exact hr
+    isplitl [Hc Hcl HR Hsn Hx]
+    · iexists none, cl, R, sn, x; iframe; ipureintro; exact ⟨hr, hxr⟩
     iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
   · obtain ⟨he', -, -, -, -⟩ := hr.2.2 e' T' li' lt' rfl
     by_cases hee : e = e'
@@ -1870,12 +1958,12 @@ theorem pvPart_seen (γ : AntNames) (i : SID) (m : w32) (e T li lt : Nat) :
       obtain ⟨hr', hsn⟩ := pvRel_seen hr rfl
       imod mono_nat_own_update (e + 1) hsn $$ Hsn with ⟨Hsn, #Hsl⟩
       imodintro
-      isplitl [Hc Hcl HR Hsn]
-      · iexists _, cl, R, (e + 1); iframe; ipureintro; exact hr'
+      isplitl [Hc Hcl HR Hsn Hx]
+      · iexists _, cl, R, (e + 1), x; iframe; ipureintro; exact ⟨hr', hxr⟩
       ileft; iexact Hsl
     · imodintro
-      isplitl [Hc Hcl HR Hsn]
-      · iexists _, cl, R, sn; iframe; ipureintro; exact hr
+      isplitl [Hc Hcl HR Hsn Hx]
+      · iexists _, cl, R, sn, x; iframe; ipureintro; exact ⟨hr, hxr⟩
       iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
 
 /-- (helper hu: S1) **A pre-vote sync's finish** (`roleSI`): the role reported `candidate`, the sync record out of its
@@ -1956,16 +2044,21 @@ theorem ant_epRead (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = some
 /-- (helper hu: §12.6.2 T2) **The election's close**: raft's half lent by the election's window, the live epoch closed
 (the role invariant's and the node's quarters), raft's half back at `none`. -/
 theorem roleSI_pvClose (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (γr : SID → GName)
-    (γo : GName) (γd : RoleD) (rc : RCtx GF) (o : Option (Nat × Nat × Nat × Nat)) :
-    inv roleRN (roleSI ac.γ ac.γg γr γo γd rc i) ∗ antInv ac ∗ pvStA ac.γ i o ⊢ |={⊤}=> pvStA ac.γ i none := by
-  iintro ⟨#Hsi, #Hinv, Hpo⟩
+    (γo : GName) (γd : RoleD) (rc : RCtx GF) (o : Option (Nat × Nat × Nat × Nat)) (b : Bool) :
+    inv roleRN (roleSI ac.γ ac.γg γr γo γd rc i) ∗ antInv ac ∗ pvStA ac.γ i o ∗ xfStA ac.γ i b ⊢
+      |={⊤}=> (pvStA ac.γ i none ∗ xfStA ac.γ i false) := by
+  iintro ⟨#Hsi, #Hinv, Hpo, Hxb⟩
   imod inv_acc_timeless (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hsi with ⟨HS, Hclose⟩
   iunfold roleSI at HS
   icases HS with ⟨%r, %opn, %pin, %pk, %lt0, %kc, %M, %m, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, #Hc1,
     Hpv, %hM⟩
   imod ant_epAcc ac ac.γ rfl k i hik (⊤ \ ↑roleRN) (by unfold antN roleRN; solve_ndisj) $$ Hinv
     with ⟨%d, Hep, Hecl⟩
-  imod pv_close3 ac.γ i r m m pk o d $$ [Hpo Hpv Hep] with ⟨Hpo, Hpv, Hep⟩
+  -- (#68 H2b, helper hx: §12.8.d K10) the election's report takes the TimeoutNow token back (`false`)
+  imod pvPart_xfOff ac.γ i r m pk b $$ [Hxb Hpv] with ⟨Hxb, Hpv⟩
+  · iframe
+  imod pv_close3 ac.γ i r m m pk o d (xfStA ac.γ i false) (xfQ_false ac.γ i m m pk) $$ [Hpo Hpv Hep Hxb]
+    with ⟨Hpo, Hpv, Hep, Hxb⟩
   · iframe
   imod Hecl $$ Hep with -
   imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hpv] with -
@@ -1976,7 +2069,7 @@ theorem roleSI_pvClose (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = 
     · iexact Hc1
     ipureintro; exact hM
   imodintro
-  iexact Hpo
+  iframe Hpo Hxb
 
 /-! ## The role law -/
 
@@ -2150,9 +2243,28 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
     unfold tnIn tnOut
     icases Htn with ⟨Htb, %o, Hpo⟩
     rw [hel.pv o]
+    -- (#68 H2b, helper hx: §12.8.d K3) a store of a role but `Candidate` takes the TimeoutNow token back (`false`)
+    ihave Htb : (|==> ((⌜st = stCandidate⌝ ∨ xfStA γn i false) ∗ pvPart γn i r m pk)) $$ [Htb Hpv]
+    · icases Htb with (%h | ⟨%b, Hb⟩)
+      · imodintro; iframe Hpv; ileft; ipureintro; exact h
+      · rw [hel.tn b]
+        imod pvPart_xfOff γn i r m pk b $$ [Hb Hpv] with ⟨Hb, Hpv⟩
+        · iframe
+        imodintro; iframe Hpv; iright; iexact Hb
+    imod Htb with ⟨Htb, Hpv⟩
     imod ant_epAcc ac γn h1 k i hik _ antN_law $$ Hinv with ⟨%d, Hep, Hecl⟩
-    imod pv_close3 γn i r m st pk o d $$ [Hpo Hpv Hep] with ⟨Hpo, Hpv, Hep⟩
-    · iframe
+    ihave Hc3 : (|==> (pvStA γn i none ∗ pvPart γn i r st pk ∗ epN γn i d ∗ (⌜st = stCandidate⌝ ∨ xfStA γn i false)))
+      $$ [Hpo Hpv Hep Htb]
+    · icases Htb with (%h | Hb)
+      · imod pv_close3 γn i r m st pk o d iprop(True) (xfQ_pure γn i m st pk (fun _ hx => by subst h; exact xRel_cand hx))
+          $$ [Hpo Hpv Hep] with ⟨Hpo, Hpv, Hep, -⟩
+        · iframe
+        imodintro; iframe; ileft; ipureintro; exact h
+      · imod pv_close3 γn i r m st pk o d (xfStA γn i false) (xfQ_false γn i m st pk) $$ [Hpo Hpv Hep Hb]
+          with ⟨Hpo, Hpv, Hep, Hb⟩
+        · iframe
+        imodintro; iframe
+    imod Hc3 with ⟨Hpo, Hpv, Hep, Htb⟩
     imod Hecl $$ Hep with -
     ihave #Hk : obsDueOk rc false (if m = st then 2 else if 1 ≤ sy then 1 else 0) $$ []
     · unfold obsDueOk
@@ -2187,9 +2299,9 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
     isplitl [Htb Hpo]
     · rw [hel.pv none]
       iframe Hpo
-      icases Htb with (%h | -)
+      icases Htb with (%h | Hb)
       · ileft; ipureintro; exact h
-      · iright; rw [hel.tn false]; itrivial
+      · iright; rw [hel.tn false]; iexact Hb
     iexists (if m = st then 2 else if 1 ≤ sy then 1 else 0)
     isplitl [Hrd]
     · iexists m; iframe Hrd

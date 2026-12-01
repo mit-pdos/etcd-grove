@@ -89,7 +89,8 @@ theorem pvSendH_of (ac : AntCtx GF) (γr : SID → GName) (γo : GName) (γd : R
   ihave ⟨%hgr, Hg, Hr⟩ := roleGQ_agree γr i v.role r $$ [Hg Hr]
   · iframe
   iunfold pvPart at Hpv
-  icases Hpv with ⟨%c, %cl, %R, %sn, Hc, Hcl, HR, Hsn, %hrel⟩
+  icases Hpv with ⟨%c, %cl, %R, %sn, %x, Hc, Hcl, HR, Hsn, Hx, %hrel⟩
+  obtain ⟨hrel, hxr⟩ := hrel
   unfold pvRdA seenA deadA
   ihave %hl := ghost_map_lookup $$ HR Hrd
   ihave %hsv := monoNatLbOwn_valid _ _ _ _ $$ Hsn Hseen
@@ -126,14 +127,14 @@ theorem pvSendH_of (ac : AntCtx GF) (γr : SID → GName) (γo : GName) (γd : R
         iframe Hc Hv
         iright; iapply monoNatLbOwn_le (e + 1) (by omega) $$ Hlb
   imod Hans with ⟨Hc, Hv, Hans⟩
-  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc Hcl HR Hsn] with -
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc Hcl HR Hsn Hx] with -
   · unfold roleSI pvPart
     iexists r, opn, pin, pk, lt0, kc, M, m, p, pt, sy
     iframe Hr Ho HM Hw Hmi Hp Hsa Hsr
     isplitr
     · iexact Hc1
-    isplitl [Hc Hcl HR Hsn]
-    · iexists c, cl, R, sn; iframe; ipureintro; exact hrel
+    isplitl [Hc Hcl HR Hsn Hx]
+    · iexists c, cl, R, sn, x; iframe; ipureintro; exact ⟨hrel, hxr⟩
     ipureintro; exact hM
   imodintro
   iframe Hg Hv Hans
