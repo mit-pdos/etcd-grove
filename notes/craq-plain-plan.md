@@ -596,5 +596,6 @@ written: the lead's).
   interim context axioms, which the retired `RpcHttpServe` premise used to hide. They are existing
   axioms of `etc/tcb-baseline.txt` (rpcdriver's, epaxos's, gryff's, swiftpaxos's collections list them),
   so the global `tcb-report --check` passes unchanged (355 axioms, 0 sorries); `tcb-report --collection
-  etc/tcb-collections/craq.txt --check` FAILS on exactly these two ("NEW in the trust base"). `craq.txt` is
-  left as it was (not `--update`d): adding the two lines is the lead's call (2026-12-01).
+  etc/tcb-collections/craq.txt --check` FAILS on exactly these two ("NEW in the trust base"). on the lead's decision
+  `craq.txt` gained the two lines (`--check --update` on the VM; its header says why): they were hidden
+  behind the retired `RpcHttpServe` premise and are existing axioms, no new axiom.
