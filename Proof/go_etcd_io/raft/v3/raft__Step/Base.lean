@@ -780,6 +780,28 @@ theorem ghost_step_md (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
   iapply ghost_step_mdL γ md c id m s s' recv n B HB Hstep Hdh Hn Hng Hot $$ Hnc Hrc Hall Hcr Htk Hlc Hg
     Hrest
 
+/-- (2026-12-01, T2 phase 4b) F3 reads no context. -/
+theorem msgF3_absMsg_ctx (γ : RaftNames) (ty : MsgType) (m : MessageM) (ents : List EntryM)
+    (ctx : List w8) : msgF3 (GF := GF) γ (absMsg ty m ents ctx) = msgF3 γ (absMsg ty m ents) := by
+  unfold msgF3 absMsg absMsgFrom; rfl
+
+/-- (2026-12-01, T2 phase 4b) `ghost_step_md` for an abstraction neither an append request nor a
+snapshot (its F3 `True`). -/
+theorem ghost_step_mdN (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
+    (s s' : NState) (a : Msg) (recv : List Msg) (n : Nat) (B : Int) (HB : B < 2 ^ 64)
+    (Hrecv : ∀ m' ∈ recv, m' = a) (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md m s s')
+    (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
+    (Hot : OutTrStep s s' := by outtr_tac)
+    (Hn3 : a.ty ≠ .app ∧ a.ty ≠ .snap := by simp [absMsg, absMsgFrom]) :
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ rdCred γ n -∗ msgsTks γ recv -∗
+      £ 1 -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗
+      ghostRest γ md c id s ={⊤}=∗
+      notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗ ownStepGhost γ md' c id s' := by
+  iintro Hnc #Hrc #Hm Hcr Htk Hlc Hg Hrest
+  ihave #Hf := msgF3_of_ne (GF := GF) γ a Hn3
+  iapply ghost_step_md γ md c id m s s' a recv n B HB Hrecv Hstep Hdh Hn Hng Hot $$ Hnc Hrc Hm Hf Hcr Htk
+    Hlc Hg Hrest
+
 /-- The same, for a branch that receives nothing. -/
 theorem ghost_step_md0 (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
     (s s' : NState) (Hstep : StepCD c id (plogLastIndexZ (toPState s).base (toPState s).log) m s [] s')

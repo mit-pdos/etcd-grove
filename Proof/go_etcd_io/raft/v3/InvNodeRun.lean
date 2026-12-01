@@ -1560,7 +1560,7 @@ theorem wp_applyConf_dyn
   imod ownRaftGhostR_stepR γ dec ds c0 h0 HD _ id 0 (by decide) _ _ _ HR $$ Hnc Hrc0 HM Hrecs [] [Hcr0] []
     Hlc Hgr with ⟨Hnc, Hgr⟩
   · rw [List.nil_append]
-    iapply (BigSepL.bigSepL_nil (Φ := fun _ m => isMessage (GF := GF) γ m)).2
+    iapply (BigSepL.bigSepL_nil (Φ := fun _ m => recvMsg (GF := GF) γ m)).2
     iempintro
   · rw [List.nil_append, show rdCount ([] : List Msg) = 0 from rfl]; iexact Hcr0
   · rw [List.nil_append]; iapply msgsTks_nil
