@@ -9,8 +9,10 @@
   acceptor's answer (`Z cn := sentLb cn true (W.hsAns a)`), which an acceptor that has written
   nothing has not written.
 * `rpc_badReq`: Go's `400` answer is allowed (`hsErr connectAns`).
-* `srvAddrH_nil_rpc`: `DefaultServeMux`'s `ServeHTTP` on the `CONNECT path` request
-  (`wp_ServeMux_ServeHTTP_connect`) runs the rpc handler (`rpcHjHandler`).
+* `srvAddrH_nil_rpcAddr`: `DefaultServeMux`'s `ServeHTTP` on the `CONNECT path` request
+  (`wp_ServeMux_ServeHTTP_connect`) runs the rpc handler (`rpcHjHandler`), at an address serving
+  net/rpc (`rpcAddrP`; `http.ListenAndServe`'s); `srvAddrH_nil_rpc` at each address a listener takes
+  (`rpcLisP`; `http.Serve`'s).
 -/
 module
 
@@ -85,24 +87,23 @@ theorem rpc_badReq (W : net.rpc.RpcWorld GF) (a : GoString) (cn : Nat)
   iright; ipureintro
   rw [hans]; simp [net.rpc.hsErr]
 
-/-- Each address an rpc listener takes gives `http.Serve(l, nil)` its handler's contract (see the
-file header). -/
-theorem srvAddrH_nil_rpc (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+/-- An address serving net/rpc behind the `CONNECT path` handshake (`rpcAddrP`), to which
+`DefaultServeMux` routes `path` (`muxRpc` at `A`, `A a`), gives a server with no handler its
+handler's contract (see the file header). -/
+theorem srvAddrH_nil_rpcAddr (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_Count : strings.Count.spec (GF := GF) (hG := hG))
     (wp_EscapedPath : net.url.URL.EscapedPath.spec (GF := GF) (hG := hG))
-    (W : net.rpc.RpcWorld GF) (la path a : GoString) (hp : litPattern path)
-    (ha : addrOk a = true ∧ lisAccepts la a) :
+    (W : net.rpc.RpcWorld GF) (A : GoString → Prop) (path a : GoString) (hp : litPattern path)
+    (ha : A a) :
     isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit (PROP := IProp GF) pkg_id.net.url ∗
       isPkgInit (PROP := IProp GF) pkg_id.strings ∗
-      net.rpc.rpcLisP (Gg := hG.goose_globalGS) W la (net.rpc.connectReq path) net.rpc.connectAns ∗
-      muxRpc (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) W
-        (fun a => addrOk a = true ∧ lisAccepts la a) path ⊢
+      net.rpc.rpcAddrP (Gg := hG.goose_globalGS) W a (net.rpc.connectReq path) net.rpc.connectAns ∗
+      muxRpc (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) W A path ⊢
     srvAddrH (GF := GF) (interface.nil : GoInterface) a
       (net.rpc.reqProto (Gg := hG.goose_globalGS) W a)
       (net.rpc.respProto (Gg := hG.goose_globalGS) W a) path := by
-  iintro ⟨#Hsync, #Hurl0, #Hstr, #Hlis, #Hmux⟩
-  ihave #Hap := net.rpc.rpcLisP_addr (Gg := hG.goose_globalGS) W la _ _ a ha.1 ha.2 $$ Hlis
+  iintro ⟨#Hsync, #Hurl0, #Hstr, #Hap, #Hmux⟩
   iunfold net.rpc.rpcAddrP at Hap
   icases Hap with ⟨#Hproto, -, %hW⟩
   obtain ⟨hhs, hans⟩ := hW
@@ -152,6 +153,28 @@ theorem srvAddrH_nil_rpc (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF)
     isplitr
     · ipureintro; rfl
     · iapply HΦ; iframe Htok HD
+
+/-- Each address an rpc listener takes gives `http.Serve(l, nil)` its handler's contract (see the
+file header). -/
+theorem srvAddrH_nil_rpc (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+    (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
+    (wp_Count : strings.Count.spec (GF := GF) (hG := hG))
+    (wp_EscapedPath : net.url.URL.EscapedPath.spec (GF := GF) (hG := hG))
+    (W : net.rpc.RpcWorld GF) (la path a : GoString) (hp : litPattern path)
+    (ha : addrOk a = true ∧ lisAccepts la a) :
+    isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit (PROP := IProp GF) pkg_id.net.url ∗
+      isPkgInit (PROP := IProp GF) pkg_id.strings ∗
+      net.rpc.rpcLisP (Gg := hG.goose_globalGS) W la (net.rpc.connectReq path) net.rpc.connectAns ∗
+      muxRpc (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) W
+        (fun a => addrOk a = true ∧ lisAccepts la a) path ⊢
+    srvAddrH (GF := GF) (interface.nil : GoInterface) a
+      (net.rpc.reqProto (Gg := hG.goose_globalGS) W a)
+      (net.rpc.respProto (Gg := hG.goose_globalGS) W a) path := by
+  iintro ⟨#Hsync, #Hurl0, #Hstr, #Hlis, #Hmux⟩
+  ihave #Hap := net.rpc.rpcLisP_addr (Gg := hG.goose_globalGS) W la _ _ a ha.1 ha.2 $$ Hlis
+  iapply srvAddrH_nil_rpcAddr wp_PathUnescape wp_IndexByte wp_Count wp_EscapedPath W
+    (fun a => addrOk a = true ∧ lisAccepts la a) path a hp ha
+  iframe Hsync Hurl0 Hstr Hap Hmux
 
 end lemmas
 
