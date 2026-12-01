@@ -5,7 +5,7 @@
 # Go in /usr/local/go or on PATH; rustup is installed under cache/tools/comparator for nanoda.
 # Pinned: comparator and lean4export at CMP_REV (default v4.34.0; rebuilt with the runs' toolchain:
 # lean4export reads the project's .olean files, which must be of the same Lean), landrun and
-# nanoda_lib at the commits below.
+# nanoda_lib at the commits below. The comparator gets comparator-tmpdir.patch (below).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); GROVE=$(cd "$HERE/../../.." && pwd)
 LAB=$(cd "${DSV_LAB:?set DSV_LAB to the experiment directory}" && pwd)
@@ -17,6 +17,13 @@ get leanprover lean4export "$CMP_REV"
 get leanprover comparator "$CMP_REV"
 get Zouuup landrun ec104f6
 get ammkrn nanoda_lib 0da9f98
+# comparator-tmpdir.patch: the comparator's sandboxed `lake build` gets a writable TMPDIR inside .lake,
+# so that a proof using bv_decide (which writes its SAT problem and LRAT proof to temporary files for the
+# toolchain's cadical) replays there; without it the build failed with "permission denied" (gryff's
+# challenge run, 2026-12-01). Applied once, idempotently.
+git -C "$T/src/comparator" apply --check "$HERE/comparator-tmpdir.patch" 2>"$T/src/comparator-patch.err" &&
+    git -C "$T/src/comparator" apply "$HERE/comparator-tmpdir.patch"
+grep -q 'TMPDIR' "$T/src/comparator/Main.lean" || { echo "comparator-tools.sh: comparator-tmpdir.patch not applied" >&2; exit 1; }
 for d in lean4export comparator; do
     echo "$TCN" >"$T/src/$d/lean-toolchain"; (cd "$T/src/$d" && lake build)
 done

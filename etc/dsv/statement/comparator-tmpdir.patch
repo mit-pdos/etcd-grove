@@ -1,0 +1,24 @@
+diff --git a/Main.lean b/Main.lean
+index 8560511..238d5aa 100644
+--- a/Main.lean
++++ b/Main.lean
+@@ -120,12 +120,17 @@ def safeLakeBuild (target : Lean.Name) : M Unit := do
+ 
+   if !(← System.FilePath.pathExists dotLakeDir) then
+     IO.FS.createDir dotLakeDir
++  -- a writable temporary directory inside the sandbox's writable .lake: tactics that write
++  -- temporary files (bv_decide's SAT problem and LRAT proof for the toolchain's cadical) need one,
++  -- and /tmp is not writable in the sandbox (etcd-grove, 2026-12-01)
++  let tmpDir := dotLakeDir / "tmp"
++  IO.FS.createDirAll tmpDir
+ 
+   runSandBoxed {
+     cmd := "lake",
+     args := #["build", target.toString],
+-    envPass := #["PATH", "HOME", "LEAN_ABORT_ON_PANIC"]
+-    envOverride := #[("LEAN_ABORT_ON_PANIC", some "1")]
++    envPass := #["PATH", "HOME", "LEAN_ABORT_ON_PANIC", "TMPDIR"]
++    envOverride := #[("LEAN_ABORT_ON_PANIC", some "1"), ("TMPDIR", some tmpDir.toString)]
+     readablePaths := #[projectDir]
+     writablePaths := #[dotLakeDir]
+     executablePaths := #[leanPrefix, gitLocation]
