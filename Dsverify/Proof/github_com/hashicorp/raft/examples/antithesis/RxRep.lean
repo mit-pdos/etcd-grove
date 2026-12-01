@@ -16,14 +16,16 @@ The response cases of the reply obligations (`RxLaws.lean`'s `aeRepH`, `rvRepH`)
 * **the report** (`antV_reportLF`: `antV_reportL` with the view's flight pin lent, which gives `v.flight` for
   `accOk_replyAppendOk`), then the flight's end (`ant_endRep`, D3's record).
 
-Left open (§12.6 rows R7, R9, R11): an append's success reply to a heartbeat-shaped request (`AeHbAckH`), an append's
-failure reply with a leader commit not yet reported (`sim_replyAppendFailMoved.law`), the pre-vote replies (`pvRepH`).
+Left open (§12.6 rows R7, R11): an append's success reply to a heartbeat-shaped request (`AeHbAckH`), the pre-vote
+replies (`pvRepH`). (Row R9, an append's failure reply with a leader commit not yet reported, is
+`sim_replyAppendFailMoved_holds`: helper hm.)
 -/
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.RxLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerApply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Proto.LateCommit
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.FailMoved
 
 @[expose] public section
 
@@ -101,7 +103,7 @@ theorem ae_agreeT (σ : PState) (hP : PInv σ) (i : SID) (hi : i ∈ σ.srvs) (T
 /-- (helper hh, §12.6 R9) **rpc.reply, an append's failure whose commit moved** (B 406-407, `LateCommit`): as
 `sim_replyAppendFail.law`, the reported commit `cm` above the node's, a leader commit of a term at most the node's
 (R4's leader `cidxProv`, within its durable prefix). The binding accepts it; `Sim`'s laws state only the unmoved case.
-An open law (`AntOpenAt.rxFailMoved`). -/
+Proved (helper hm): `sim_replyAppendFailMoved_holds`, from `Sim/FailMoved.lean`. -/
 abbrev sim_replyAppendFailMoved.law : Prop :=
   ∀ (cfg : HraftCheck.Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (T prev pt : Nat) (ents : RLog) (lci rt cm k : Nat),
@@ -111,6 +113,9 @@ abbrev sim_replyAppendFailMoved.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci)
         (aeRespOf rt false) cm)) S' ∧
       Sim cfg S' σ (upd V i { V i with flight := none })
+
+/-- (helper hm, §12.6 R9) **`sim_replyAppendFailMoved.law` holds** (`HraftSim.sim_replyAppendFailMoved_ok`). -/
+theorem sim_replyAppendFailMoved_holds : sim_replyAppendFailMoved.law := HraftSim.sim_replyAppendFailMoved_ok
 
 /-- (helper hh) **Why a reply's commit `c` is not ahead of the node's, or is a leader commit**: `0`; a reported
 commit `c' ≥ c` (its `Tok.cidx`); a leader commit of `T` with its quorum's acks. -/

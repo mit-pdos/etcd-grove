@@ -139,9 +139,8 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context, `ctx` the context `antLawCtx`):
 * the reply reports (helper hh, narrowed from he's `rxRep`: the append's and the vote's are proved, `RxRep.lean`'s
   `ant_aeRep`, `ant_rvRep`, the TimeoutNow's `ant_tnRep`; notes §12.6): `rxHb`, a heartbeat-shaped append answered with
-  success acknowledges index `0` (`AeHbAckH`, row R7: raft's `aeResp` allows `isHb` instead of `ackIs`); `rxFailMoved`,
-  `Sim`'s law of an append's failure reply whose commit moved (a leader commit not yet reported, row R9: the binding's
-  `LateCommit`, B 406-407); `rxPv`, the pre-vote's reply report (`pvRepH`, row R11: no fact of the request's sender, and
+  success acknowledges index `0` (`AeHbAckH`, row R7: raft's `aeResp` allows `isHb` instead of `ackIs`); (row R9, an
+  append's failure reply whose commit moved, is proved: `sim_replyAppendFailMoved_holds`, helper hm); `rxPv`, the pre-vote's reply report (`pvRepH`, row R11: no fact of the request's sender, and
   a grant's up-to-date check and pre-grant token, reach the replier); `rxTn`: the TimeoutNow reply's role, `TnRoleH` (`tnIn → candidate` at its report: §12.3,
   the tracer's fix S and raft's X2);
 * `stWrite`: the stable store law at the window `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
@@ -153,7 +152,6 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     (γr γo : SID → GName) (γd : SID → RoleD) (k : Nat) (rc : RCtx GF) : Prop where
   rxHb : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AeHbAckH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
-  rxFailMoved : sim_replyAppendFailMoved.law
   rxPv : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     pvRepH (antTc K D N h γr γo γd).ac (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ N.γg)
   rxTn : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -515,7 +513,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
       (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.dur.ci $$ []
   · rw [tcOf_rc, show (antTc K D N h.2.2.2 γr γo γd).ac.γ = N.γ from rfl]; unfold tieCF; iexact HtieC
   ihave #Haer := ant_aeRep _ N.γa γr k _ _ HR rfl hresp' hns hboot hn2
-    (by show rc.hk.net.tieC = _; rw [hhk]; rfl) O.rxFailMoved $$ [Hai HI Hrd HtC Hhb]
+    (by show rc.hk.net.tieC = _; rw [hhk]; rfl) sim_replyAppendFailMoved_holds $$ [Hai HI Hrd HtC Hhb]
   · iframe Hai HI Hrd HtC Hhb
   ihave #Hrvr := ant_rvRep _ N.γa γr k _ _ HR rfl hresp' hns hboot hn2
     (by show ∀ j ∈ N.γg.srvs, j ≠ []; rw [h.1]; exact github_com.hashicorp.raft.examples.hraftnet.sidsUpTo_ne_nil _)

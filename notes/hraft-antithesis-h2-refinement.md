@@ -1797,8 +1797,21 @@ included). The antithesis tree builds on the VM to `TopLevelRobustness`; `hraft_
   the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give (raft's `respFresh`
   for a pre-vote says nothing of the log).
 
+### Helper hm (2026-12-01): row R9 proved, `AntOpenAt.rxFailMoved` deleted
+
+Branch `hraft-antithesis-h2b-hm/2026-12-01` (from the lead's `8781ffdcc7`). Plan: `/shared/tmp/zeldovich-proving-3/h2b/hm/`.
+`sim_replyAppendFailMoved.law` (hh's statement in `RxRep.lean`, unchanged) checked against the binding first (B 388-390:
+the refused vote's arm, `commitMove`, then `Replied`; §12.6 "R9 checked against the binding") and proved as
+`HraftSim.sim_replyAppendFailMoved_ok` (new `Sim/FailMoved.lean`, defs tier, ~150 lines): `C.sim_replyVoteMoved`'s
+refused case (`ledCommit_true`, `track_commit` at `σ.C.take cm`, `commit_post`) at `V' = upd V i {flight := none}`, the
+nodes from `sim_pend` on the replied state (`C.sim_replyAppendFail`'s `Replied`). `RxRep.lean`'s
+`sim_replyAppendFailMoved_holds` restates it; `SrvLawsLinked.lean` passes it to `ant_aeRep`; the field
+`AntOpenAt.rxFailMoved` is deleted. No existing `Sim/` statement, axiom, `sorry`, premise, `TopLevel*` text, raft or kit
+change. Left in `AntOpenAt`: `rxHb` (R7), `rxPv` (R11), `rxTn`, `stWrite`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hm, 2026-12-01) Row R9 proved: `sim_replyAppendFailMoved.law` (`Sim/FailMoved.lean`'s `sim_replyAppendFailMoved_ok`), `AntOpenAt.rxFailMoved` deleted (§8 "Helper hm", §12.6). Open of hh's three: `rxHb` (R7), `rxPv` (R11).
 - (helper hh, 2026-12-01) FC2's reply read built (the read's bound through `replyStep`); `AntOpenAt.rxRep` deleted: the append's and the vote's reply reports proved (`RxRep.lean`, §8 "Helper hh", §12.6). Open: `rxHb` (a heartbeat-shaped success's `ackIs`: raft's `aeResp` `isHb` disjunct), `rxFailMoved` (`sim_replyAppendFailMoved.law`, a `Sim` law), `rxPv` (the pre-vote reply: no request fact, the grant's up-to-date check).
 - (helper hf, 2026-12-01) X1 stopped at the design (§12.3.A): S2, a binding gap (a TimeoutNow received before raft's own candidacy is credited to it; the later transfer election is REJECTED, `check/testdata/races/gen-s2.py`), makes the transfer's election and X1's client grant false as things stand: coordinator-E decides the fix (candidate: `role candidate` never consumes `tn`); then X1 by design G (`respLaw(.tn)` returns `tnSt true`, the flag's mirror, relational `processRPC`/`timeoutNow`, ~0.7-0.9k) and X2.
 - (helper hc, 2026-12-01) Raft's hook items F1, N1, FC1, FC2 of §12.0 built (`5782e4f7c7`, `a0d19cb5e7`, `7869b899fe`, `5ad94b60e6`; §8 "Helper hc"; kits `True`, axioms unchanged). Left for the client: `AntNames.tieC` set by the per-context step, and the reply's commit read under raft's bound (`replyStep`/obligations, `reportReply` passes `k` to `commitIndex`); `done` as `ha`'s persistent fragment.
@@ -4358,6 +4371,25 @@ at the frozen image (§11 I1/I2: the open answered entry `γi`'s record `im` agr
 | R6 | any | boot | R (`boot` hook `False`) |
 | R7 | A success, heartbeat shape (`prev = 0, ents = [], lci = 0`, any `pt`) | any | **open** (`AntOpenAt.rxHb`): `sim_replyAppendOk` needs `σ.acked i T 0`, raft's `aeResp` gives `⌜isHb⌝ ∨ ackIs` (the `hb` disjunct is `processHeartbeat`'s); the tracer passes heartbeats through the consumer (`SetHeartbeatHandler` is not passed on), where raft's `appendEntries` does ack, but its interface does not say so |
 | R8 | A failure | `c = 0`, R4 | A: `sim_replyAppendFail` (the commit not moved: `Tok.cidx`, `0` from `Sim`'s `commitOk`); a follower commit of this flight is refuted (the record's `ok = false` vs `done`'s `true`) |
-| R9 | A failure | leader commit not yet reported | **open** (`AntOpenAt.rxFailMoved`): B accepts (`LateCommit`, B 406-407), `sim_replyAppendFail.law` covers only the unmoved commit; a stale leader's append to a leader of a later term that has committed `c` and not yet sent or applied it reaches this. Needs `sim_replyAppendFailMoved.law` (as `sim_replyVoteMoved`) |
+| R9 | A failure | leader commit not yet reported | A: `sim_replyAppendFailMoved.law` (helper hm: proved, `Sim/FailMoved.lean`, the case table below; was the open `AntOpenAt.rxFailMoved`). B accepts (`LateCommit`, B 388-390); a stale leader's append to a leader of a later term that has committed `c` and not yet sent or applied it reaches this |
 | R10 | V any | `0`, R4 (`γc = γi` refuted: the records' requests differ, `.ae` vs `.rv`), leader | A: `accOk_replyVote`/`accOk_replyVoteLed` (a grant: the view's vote token, `viewToks`, from `respFreshImg`'s `vterm = T`, `sc = c` and the frozen image; `c ∈ srvs` by `candIs_srv`) |
 | R11 | P any | any | **open** (`AntOpenAt.rxPv`): `sim_replyPrevote` needs `c ∈ σ.srvs` (no fact of a pre-vote request reaches the replier: the wire's pre-vote annotation is `True`, `pvReq` is the header) and, for a grant, `upToDate li lt` against the log and the pre-grant token (`PvTok`), which neither `respFreshImg (.pv …)` nor the wire give |
+
+**R9 checked against the binding (helper hm, 2026-12-01, before building).** B 388-390 (`Reply`, `ev.kind = "append"`,
+`~ev.resp.success`): guard `ev.resp.term <= currentTerm[n]`; effect `IF moved THEN LateCommit(n, ev.commit) ELSE
+UNCHANGED commitIndex` (`LateCommit` = `LedCommit(n, c)` and `commitIndex'[n] = c`), the rest unchanged; then
+`Replied` (B 580-596) bumps `done[n]` down for the request and clears `pending[n]`. The transcription
+(`check/Tla/Binding.lean`'s `State.reply`) is the refused vote's arm (`commitMove s k ev`) verbatim, and `commitRecOf`
+gives `ledRec` (`success = false` skips the follower arm), so the step is `sim_replyVoteMoved`'s refused-vote case
+composed with `sim_replyAppendFail`'s `Replied`. `sim_replyAppendFailMoved.law`'s premises are exactly what those use:
+
+| need | premise | as in |
+|---|---|---|
+| guard `rt ≤ currentTerm[k]` | `rt ≤ (V i).cur.term` (`SimNode`'s `currentTerm`) | `sim_replyVoteMoved`'s `g = false` |
+| `moved` | `S.commitIndex[k]! < cm` (kept by GC: `commitIndex` unchanged) | `sim_replyVoteMoved` |
+| `LedCommit(n, cm)` (`ledCommit_true`), `Track`'s commit (`track_commit`: the node's log prefix `σ.C.take cm`) | `cm ≤ dur.1`, `LedOk S σ i T' cm`, `T' ≤ cur.term` | `sim_replyVoteMoved` |
+| `pending[k]' = none`, the view's flight `none` | (none: `sim_pend` on the replied state) | `sim_replyAppendFail` |
+| `Sim` after (`commit_post` at `V' = upd V i {flight := none}`: stores, `ann`, roles equal, `flight` only shrinks) | | both |
+
+No case is missing: a failure reply never carries the follower-commit arm, so `moved` is `LateCommit` or nothing; the
+unmoved case is `sim_replyAppendFail.law`. Proved as `HraftSim.sim_replyAppendFailMoved_ok` (`Sim/FailMoved.lean`).
