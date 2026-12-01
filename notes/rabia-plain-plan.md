@@ -3,7 +3,7 @@
 Branch `rabia-plain-h3/2026-12-01` (helper h3 of #76's lead), off `rabia-plain/2026-12-01` `a6b94d03b1`.
 Template: vr (`notes/vr-plain-plan.md`, landed: `Vr/`, `examples/dsverify/vr/examples/vsrnet/`).
 
-## State (2026-12-01): phase 1 done (this plan and the Go driver change); phase 2 step A (the part move, §8) and B2 (the configuration over any number of servers, §8) done
+## State (2026-12-01): phase 1 done; phase 2 steps A, B2, B1, D1, D2 and B3c (the links and the top level, `rabia_robust_of` over go-redis's `InitHyp`: §7 Q1 still open) done (§8)
 
 Phase 1 changes only our driver, `examples/dsverify/rabia/examples/rabianet/` (§2); Rabia's own packages
 (`internal/`, `roles/`) are unchanged. No Lean file is touched, so the branch is **not landable** until
@@ -693,6 +693,42 @@ theorem start :
 - **For the driver step**: `RbCfg` from `deployRepr v d` and `WellFormed`'s `decide d.WF`; the
   configuration's `n = maxS` is `RCfg.Ok.n_eq` (`RabiaNs.ns` is `maxS`); a client's operations within
   `opBudget` (`opBudget_ge`); `ServerInit.spec` and `ProxyInit.spec` unchanged in form (`k < cf.n`).
+
+### B3c: the links and the top level (done 2026-12-01, helper h26 of i76)
+
+Branch `rabia-plain-top/2026-12-01` (off D1 + D2, `f10363fcd9`). VM: full `lake build` green, no `sorry`,
+no axiom added; `etc/tier-check.py --check`, `etc/gen-init.py --check` ok. Model: vr's and swiftpaxos's
+linking layer.
+
+- **`Link.lean`** (`EtcdGrove.rabia`, hand-written): `wp_WellFormed` (over `Deployment.Addrs`, `AddrOk`,
+  `decimal`), `wp_Orch_bad`/`wp_Client_bad`/`wp_Server_bad` (from `EntryBad`), `confNetDeps` (net's proofs,
+  `CalcConstants`, `log.Println`), `wp_configure`/`wp_waitConf`/`wp_Configure`/`wp_mkClient` (over the
+  server Link's `ClientTcpInit`/`ClientTCP.Connect`), **`wp_Orch`**, **`wp_Client`** (`Op.wp_proof`,
+  remote's `ServeClient`), **`wp_Server`** (the server Link's `ServerInit`/`Prologue`/`ServerMain`; it
+  takes `zerolog.Hyps` and `os.signal.NoSignals quietSigs` as instances). `attempt.lean`:
+  `attempt.wp_proof` (was missing since step A).
+- **`ProgsLinked.lean`**: `rabia_dist.{orchProg,clientProg,serverProg}`, `machines_eq`,
+  `machines_getElem?`; the shares `orchShare`, `clientPers` (persistent: the serve addresses' remote
+  protocols and `mapCtx`), `clientShare`, `rbPs`, `rbPs_split`; `wp_orchProg`/`wp_clientProg`/
+  `wp_serverProg` (boot, `wp_deploymentLit`, the entry point's spec) and their `_bad`s (the `specBad`s).
+  The boot (`BootLinked.wp_boot`) takes go-redis's `InitHyp` and gogo's `proto.Hyps` as instances.
+- **`TopLevelRobustness.lean`**: `by_cases hD : d.WF`; well formed: `RbCfg := ⟨d, hD⟩`,
+  `robust_of_distProtoRB` at `d.addrs` (`hD.nodup`, `hD.ok`, the network's initial state from `Robust`'s
+  premises), the addresses reordered to `startAddrs` (`startAddrs_perm`), `start`, `mapCtx_alloc` over
+  `serveAddrs` with 24 units each (its `ρ.bud` fact gives `Client.spec`'s `ρ.bud (cliAddr c) = some 24`),
+  the serve addresses' protocols, `pend_alloc`, the three machine kinds; malformed: the bridge at no
+  address, the `_bad`s. **Q1 still open, so the theorem is `rabia_robust_of (hri : ∀ [GoGlobalContext]
+  [HeapGS .hasLC remoteGF] [go.Semantics], github_com.go_redis.redis.v8.InitHyp remoteGF) :
+  rabia_robust.spec`**, not `rabia_robust`: no axiom added. Once Q1 is decided ((a'): the two named
+  axioms make `InitHyp` an instance, or the generated `Init` an axiom), `rabia_robust :
+  rabia_robust.spec := rabia_robust_of <instance>` closes it.
+- `#print axioms rabia_robust_of`: gogo's five (`proto.wp_initialize'`, `gogoproto.wp_initialize'`,
+  `proto.RegisterEnum.wp_proofMsgType`, `RegisterFile.wp_proof`, `RegisterType.wp_proof`), zerolog's
+  five (`Event.{Bool,Float64,Int,Msg,Uint32}.wp_proof`), `os.signal.Notify.wp_proofQuietSigs`,
+  `runtime.initFuncsOk` (and Lean's three); `etc/tcb-collections/rabia.txt` and `etc/tcb-baseline.txt`
+  updated to them.
+- Fixed on the way: `Core/Start.lean`'s `nodup_pairs` renamed `start_nodup_pairs` (it clashed with
+  `roles/server/Alloc.lean`'s once both were imported).
 
 ### D2: the boot, the client and server machines (done 2026-12-01, helper h25 of i76)
 
