@@ -588,6 +588,142 @@ theorem tail_frame_matchB (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, T
 
 end frames
 
+/-! ## The writer's records: encodings, and no CRC record past the headers -/
+
+section dsenc
+variable [GooseExts]
+
+/-- **Each (type, data) pair is an encoding of its type** (`RecEnc` of its record, whatever its CRC). -/
+def DsEnc (M : WalMarshal) (ds : List (w64 × List w8)) : Prop := ∀ p ∈ ds, ∀ k, RecEnc M ⟨p.1, k, p.2⟩
+
+/-- **No (type, data) pair is a CRC record's.** -/
+def DsNoCrc (ds : List (w64 × List w8)) : Prop := ∀ p ∈ ds, p.1 ≠ crcType
+
+theorem DsEnc.append {M : WalMarshal} {ds es : List (w64 × List w8)} (h1 : DsEnc M ds)
+    (h2 : DsEnc M es) : DsEnc M (ds ++ es) := by
+  intro p hp
+  rcases List.mem_append.1 hp with hp | hp
+  · exact h1 p hp
+  · exact h2 p hp
+
+theorem DsEnc.flatMap {M : WalMarshal} {α : Type} {l : List α} {f : α → List (w64 × List w8)}
+    (h : ∀ a ∈ l, DsEnc M (f a)) : DsEnc M (l.flatMap f) := by
+  intro p hp
+  obtain ⟨a, ha, hp⟩ := List.mem_flatMap.1 hp
+  exact h a ha p hp
+
+theorem DsNoCrc.append {ds es : List (w64 × List w8)} (h1 : DsNoCrc ds) (h2 : DsNoCrc es) :
+    DsNoCrc (ds ++ es) := by
+  intro p hp
+  rcases List.mem_append.1 hp with hp | hp
+  · exact h1 p hp
+  · exact h2 p hp
+
+theorem DsNoCrc.flatMap {α : Type} {l : List α} {f : α → List (w64 × List w8)}
+    (h : ∀ a ∈ l, DsNoCrc (f a)) : DsNoCrc (l.flatMap f) := by
+  intro p hp
+  obtain ⟨a, ha, hp⟩ := List.mem_flatMap.1 hp
+  exact h a ha p hp
+
+/-- **The encoder's records keep the data's encodings** (`chainRecs` only computes the CRCs). -/
+theorem recEnc_chainRecs (C : WalCodec) (M : WalMarshal) :
+    ∀ (c : w32) (ds : List (w64 × List w8)), DsEnc M ds → ∀ r ∈ chainRecs C c ds, RecEnc M r
+  | _, [], _ => by simp [chainRecs]
+  | c, (t, d) :: ds, h => by
+    intro r hr
+    simp only [chainRecs, List.mem_cons] at hr
+    rcases hr with rfl | hr
+    · exact h (t, d) List.mem_cons_self _
+    · exact recEnc_chainRecs C M _ ds (fun p hp => h p (List.mem_cons_of_mem _ hp)) r hr
+
+/-- **... and their types** (no CRC record among them if none among the data). -/
+theorem noCrc_chainRecs (C : WalCodec) :
+    ∀ (c : w32) (ds : List (w64 × List w8)), DsNoCrc ds → ∀ r ∈ chainRecs C c ds, r.typ ≠ crcType
+  | _, [], _ => by simp [chainRecs]
+  | c, (t, d) :: ds, h => by
+    intro r hr
+    simp only [chainRecs, List.mem_cons] at hr
+    rcases hr with rfl | hr
+    · exact h (t, d) List.mem_cons_self
+    · exact noCrc_chainRecs C _ ds (fun p hp => h p (List.mem_cons_of_mem _ hp)) r hr
+
+theorem dsEnc_hdrDs (M : WalMarshal) (md : List w8) : DsEnc M (hdrDs M md) := by
+  intro p hp k
+  simp only [hdrDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl <;>
+    refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;>
+    first | exact Or.inr rfl | exact absurd h (by typ_dec)
+
+theorem dsEnc_opDs (M : WalMarshal) (o : WalOp) : DsEnc M (opDs M o) := by
+  intro p hp k
+  cases o with
+  | save h es =>
+    simp only [opDs, List.mem_append, List.mem_map] at hp
+    rcases hp with ⟨e, -, rfl⟩ | hp
+    · refine ⟨fun _ => ⟨e, rfl⟩, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;>
+        exact absurd h (by typ_dec)
+    · split at hp
+      · simp at hp
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        subst hp
+        refine ⟨fun h => ?_, fun _ => ⟨h, rfl⟩, fun h => ?_, fun h => ?_⟩ <;>
+          exact absurd h (by typ_dec)
+  | snap m al =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp
+    refine ⟨fun h => ?_, fun h => ?_, fun _ => Or.inl ⟨m, al, rfl⟩, fun h => ?_⟩ <;>
+      exact absurd h (by typ_dec)
+  | drop h =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp
+    refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun _ => ⟨h, rfl⟩⟩ <;>
+      exact absurd h (by typ_dec)
+
+theorem dsEnc_pendDs (M : WalMarshal) (es : List EntryM) : DsEnc M (pendDs M es) := by
+  intro p hp k
+  simp only [pendDs, List.mem_map] at hp
+  obtain ⟨e, -, rfl⟩ := hp
+  refine ⟨fun _ => ⟨e, rfl⟩, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> exact absurd h (by typ_dec)
+
+theorem dsNoCrc_opDs (M : WalMarshal) (o : WalOp) : DsNoCrc (opDs M o) := by
+  intro p hp
+  cases o with
+  | save h es =>
+    simp only [opDs, List.mem_append, List.mem_map] at hp
+    rcases hp with ⟨e, -, rfl⟩ | hp
+    · typ_dec
+    · split at hp
+      · simp at hp
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        subst hp; typ_dec
+  | snap m al =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; typ_dec
+  | drop h =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; typ_dec
+
+theorem dsNoCrc_pendDs (M : WalMarshal) (es : List EntryM) : DsNoCrc (pendDs M es) := by
+  intro p hp
+  simp only [pendDs, List.mem_map] at hp
+  obtain ⟨e, -, rfl⟩ := hp
+  typ_dec
+
+/-- **Every record of a one-file WAL is an encoding of its type** (`RecEnc`). -/
+theorem recEnc_recsOf (C : WalCodec) (M : WalMarshal) (md : List w8) (H : WalHist) :
+    ∀ r ∈ recsOf C M md H, RecEnc M r :=
+  recEnc_chainRecs C M _ _ ((dsEnc_hdrDs M md).append (DsEnc.flatMap fun o _ => dsEnc_opDs M o))
+
+/-- **No record past a one-file WAL's headers is a CRC record.** -/
+theorem noCrc_recsOf_drop (C : WalCodec) (M : WalMarshal) (md : List w8) (H : WalHist) :
+    ∀ r ∈ (recsOf C M md H).drop 3, r.typ ≠ crcType := by
+  intro r hr
+  unfold recsOf at hr
+  simp only [hdrDs, List.cons_append, chainRecs, List.drop_succ_cons, List.drop_zero] at hr
+  exact noCrc_chainRecs C _ _ (DsNoCrc.flatMap fun o _ => dsNoCrc_opDs M o) r hr
+
+end dsenc
+
 /-! ## The reader on the crashed tail -/
 
 section decode
@@ -715,6 +851,290 @@ theorem tail_decode (hC : C.Ok) (hfit : RecsFit C R) {c0 : w32} (hch : ChainOk C
       ∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ≠
         .accept r len c' :=
   tail_decodeV hC hfit hch hjE hEb (hT.vals himg) hlen (fun p hp => hT.tailAsOf (hW p hp))
+
+/-- **A record boundary at or past the sync's is at or past its index** (frames are at least 8 bytes). -/
+theorem jE_le_of_frames (C : WalCodec) (R : List WalRec) {xs ys : List WalRec} (hxs : xs ++ ys = R)
+    {jE : Nat} (hjE : jE ≤ R.length)
+    (hle : (recFrames C (R.take jE)).length ≤ (recFrames C xs).length) : jE ≤ xs.length := by
+  have hx : R.take xs.length = xs := by rw [← hxs]; simp
+  apply Nat.le_of_not_lt; intro hlt
+  have hxl : xs.length < R.length := by omega
+  have := recFrames_take_mono C R (show xs.length + 1 ≤ jE by omega)
+  rw [recFrames_take_succ C R hxl, hx, List.length_append] at this
+  have := frame_length_ge (C.encRec R[xs.length]); omega
+
+/-- **The reader accepts a torn head of a non-CRC record as that record of `Type` 0**, and the chain
+goes on as after the record (`enc_typ0`: the torn bytes are the encoding of the `Type`-0 record). -/
+theorem decStep_tornHead {C : WalCodec} (hC : C.Ok) {bs : List w8} {off : Nat} {c : w32} {y : WalRec}
+    (ht : TypOk y) (hnc : y.typ ≠ crcType) (hfit : (C.encRec y).length < 2 ^ 56) (hcrc : CrcOk C c y)
+    {rest : List w8} (hbs : bs.drop off = frame ((C.encRec y).set 1 0#8) ++ rest) :
+    decStep C true bs off c =
+      .accept { y with typ := 0#64 } (frame (C.encRec y)).length (crcNext C c y) := by
+  have he := hC.enc_typ0 y ht (fun h => hnc h.1)
+  rw [he] at hbs
+  have hl : (C.encRec { y with typ := 0#64 }).length = (C.encRec y).length := by
+    rw [← he, List.length_set]
+  have hfit0 : (C.encRec { y with typ := 0#64 }).length < 2 ^ 56 := by rw [hl]; exact hfit
+  have h0 : ({ y with typ := 0#64 } : WalRec).typ ≠ crcType := by
+    show (0#64 : w64) ≠ crcType; unfold crcType; decide
+  have hcrc0 : CrcOk C c { y with typ := 0#64 } := by
+    unfold CrcOk at hcrc ⊢; rw [ite_eq_left hnc] at hcrc; rw [ite_eq_left h0]; exact hcrc
+  rw [decStep_frame hC true hfit0 hbs hcrc0, frame_length, frame_length, hl]
+  have : crcNext C c { y with typ := 0#64 } = crcNext C c y := by
+    unfold crcNext; rw [ite_eq_left h0, ite_eq_left hnc]
+  rw [this]
+
+/-- **Past the first frame not accepted intact, the reader keeps to the intended boundaries** (design
+§43.2): under W1's narrower clause (`TailAsOfB`), each frame it accepts from a record boundary is the
+intended record or (past the sync, where the records are not CRC records) its torn head, read as the
+record of `Type` 0; so every record it accepts is of `Type` 0 or one of the records still to come. -/
+theorem tail_walkB (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, TypOk y) {c0 : w32}
+    (hch : ChainOk C c0 R) {so z0 jE : Nat} (hjE : jE ≤ R.length)
+    (hEb : (recFrames C (R.take jE)).length = max so z0)
+    (hnc : ∀ y ∈ R.drop jE, y.typ ≠ crcType)
+    {img : List w8} (hV : TailVals (fun b => (recFrames C R).getD b 0) so z0 img)
+    (hW : ∀ p ∈ acceptsFrom C true img 0 c0,
+      TailAsOfB (fun b => (recFrames C R).getD b 0) so z0 img p (frameCore img p)) :
+    ∀ ys xs, xs ++ ys = R →
+      (∀ p ∈ acceptsFrom C true img (recFrames C xs).length (chainEnd C c0 xs),
+        p ∈ acceptsFrom C true img 0 c0) →
+      ∀ z ∈ (walDecodeFrom C true img (recFrames C xs).length (chainEnd C c0 xs)).recs,
+        z.typ = 0#64 ∨ z ∈ ys := by
+  intro ys
+  induction ys with
+  | nil =>
+    intro xs hxs hsub z hz
+    rw [walDecodeFrom_unfold] at hz
+    split at hz
+    · simp at hz
+    · rename_i r len c' hd
+      have hm := hsub _ (by rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..)
+      obtain ⟨y', ys', hyy, -⟩ := tail_frame_matchB hC hfit hty hEb hV hxs hd (hW _ hm)
+      cases hyy
+  | cons y ys ih =>
+    intro xs hxs hsub z hz
+    have hchy : ChainOk C (chainEnd C c0 xs) (y :: ys) :=
+      ((chainOk_append C c0 xs (y :: ys)).mp (hxs ▸ hch)).2
+    have hfy := hfit y (by rw [← hxs]; simp)
+    rw [walDecodeFrom_unfold] at hz
+    split at hz
+    · simp at hz
+    · rename_i r len c' hd
+      have hm := hsub _ (by rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..)
+      obtain ⟨y', ys', hyy, hlenF, hwin⟩ := tail_frame_matchB hC hfit hty hEb hV hxs hd (hW _ hm)
+      cases hyy
+      have hstep : (r.typ = 0#64 ∨ r = y) ∧ c' = crcNext C (chainEnd C c0 xs) y := by
+        rcases hwin with hwin | ⟨hge, hwin⟩
+        · have hbs : img.drop (recFrames C xs).length = frame (C.encRec y) ++
+              (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
+            have := List.take_append_drop (frame (C.encRec y)).length
+              (img.drop (recFrames C xs).length)
+            rw [hwin] at this; exact this.symm
+          have hst := decStep_frame hC true hfy hbs hchy.1
+          rw [hd] at hst
+          injection hst with h1 h2 h3
+          exact ⟨Or.inr h1, h3⟩
+        · have hj := jE_le_of_frames C R hxs hjE (by rw [hEb]; exact hge)
+          have hyd : y ∈ R.drop jE := by
+            rw [← hxs, List.drop_append_of_le_length hj]; simp
+          have hbs : img.drop (recFrames C xs).length = frame ((C.encRec y).set 1 0#8) ++
+              (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
+            have := List.take_append_drop (frame (C.encRec y)).length
+              (img.drop (recFrames C xs).length)
+            rw [hwin] at this; exact this.symm
+          have hst := decStep_tornHead hC (hty y (by rw [← hxs]; simp)) (hnc y hyd) hfy hchy.1 hbs
+          rw [hd] at hst
+          injection hst with h1 h2 h3
+          exact ⟨Or.inl (by rw [h1]), h3⟩
+      obtain ⟨hr, hc'⟩ := hstep
+      subst hc' hlenF
+      simp only at hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      · rcases hr with h | rfl
+        · exact Or.inl h
+        · exact Or.inr (List.mem_cons_self ..)
+      · have hpos : (recFrames C (xs ++ [y])).length =
+            (recFrames C xs).length + (frame (C.encRec y)).length := by
+          rw [recFrames_append, recFrames_cons, recFrames_nil, List.append_nil, List.length_append]
+        have hce : chainEnd C c0 (xs ++ [y]) = crcNext C (chainEnd C c0 xs) y := by
+          rw [chainEnd_append]; rfl
+        have := ih (xs ++ [y]) (by rw [List.append_assoc]; exact hxs)
+          (by
+            intro p hp
+            apply hsub
+            rw [acceptsFrom_accept hd]
+            apply List.mem_cons_of_mem
+            rw [hpos, hce] at hp
+            exact hp)
+          z (by rw [hpos, hce]; exact hz)
+        rcases this with h | h
+        · exact Or.inl h
+        · exact Or.inr (List.mem_cons_of_mem _ h)
+
+/-- **The reader of the crashed tail under W1's narrower clause** (`TailAsOfB`, design §43.2): it accepts
+the intended records up to some `j`, at least `jE`; then it stops, or accepts a torn head of the next
+record (`StopAt`: of `Type` 0; the head's form, `TornHead`); and every record it accepts from there is
+of `Type` 0 or an intended record past `j` (`PendStopW`'s last three conjuncts, raw). -/
+theorem tail_decodeB (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, TypOk y) {c0 : w32}
+    (hch : ChainOk C c0 R) {so z0 jE : Nat} (hjE : jE ≤ R.length)
+    (hEb : (recFrames C (R.take jE)).length = max so z0)
+    (hnc : ∀ y ∈ R.drop jE, y.typ ≠ crcType)
+    {img : List w8} (hV : TailVals (fun b => (recFrames C R).getD b 0) so z0 img)
+    (hlen : max so z0 ≤ img.length)
+    (hW : ∀ p ∈ acceptsFrom C true img 0 c0,
+      TailAsOfB (fun b => (recFrames C R).getD b 0) so z0 img p (frameCore img p)) :
+    ∃ j, jE ≤ j ∧ j ≤ R.length ∧ recFrames C (R.take j) <+: img ∧
+      StopAt C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ∧
+      (∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) =
+        .accept r len c' → TornHead C img (recFrames C (R.take j)).length) ∧
+      ∀ z ∈ (walDecodeFrom C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j))).recs,
+        z.typ = 0#64 ∨ z ∈ R.drop j := by
+  have hval : ∀ b, b < img.length → b < max so z0 → img.getD b 0 = (recFrames C R).getD b 0 := by
+    intro b hb hbE
+    rcases hV b hb with h | ⟨h1, -⟩
+    · exact h
+    · omega
+  have walk := tail_walkB hC hfit hty hch hjE hEb hnc hV hW
+  have key : ∀ ys xs, xs ++ ys = R → recFrames C xs <+: img →
+      (∀ p ∈ acceptsFrom C true img (recFrames C xs).length (chainEnd C c0 xs),
+        p ∈ acceptsFrom C true img 0 c0) →
+      ∃ j, jE ≤ j ∧ j ≤ R.length ∧ recFrames C (R.take j) <+: img ∧
+        StopAt C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ∧
+        (∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) =
+          .accept r len c' → TornHead C img (recFrames C (R.take j)).length) ∧
+        ∀ z ∈ (walDecodeFrom C true img (recFrames C (R.take j)).length
+          (chainEnd C c0 (R.take j))).recs, z.typ = 0#64 ∨ z ∈ R.drop j := by
+    intro ys
+    induction ys with
+    | nil =>
+      intro xs hxs hpre hsub
+      have hR : xs = R := by simpa using hxs
+      subst hR
+      have hno : ∀ r len c', decStep C true img (recFrames C xs).length (chainEnd C c0 xs) ≠
+          .accept r len c' := by
+        intro r len c' hd
+        have hm := hsub _ (by rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..)
+        obtain ⟨y, ys', hy, -⟩ :=
+          tail_frame_matchB hC hfit hty hEb hV (List.append_nil xs) hd (hW _ hm)
+        cases hy
+      refine ⟨xs.length, hjE, Nat.le_refl _, ?_⟩
+      rw [List.take_length, List.drop_length]
+      refine ⟨hpre, StopAt.of_ne hno, fun r len c' hd => absurd hd (hno r len c'), ?_⟩
+      intro z hz
+      exact walk [] xs (List.append_nil xs) hsub z hz
+    | cons y ys ih =>
+      intro xs hxs hpre hsub
+      have hx : R.take xs.length = xs := by rw [← hxs]; simp
+      have hxd : R.drop xs.length = y :: ys := by rw [← hxs]; simp
+      have hxl : xs.length ≤ R.length := by rw [← hxs]; simp
+      have hchy : ChainOk C (chainEnd C c0 xs) (y :: ys) :=
+        ((chainOk_append C c0 xs (y :: ys)).mp (hxs ▸ hch)).2
+      have hfy := hfit y (by rw [← hxs]; simp)
+      have hwalk := walk (y :: ys) xs hxs hsub
+      cases hd : decStep C true img (recFrames C xs).length (chainEnd C c0 xs) with
+      | stop s =>
+        refine ⟨xs.length, ?_, hxl, ?_⟩
+        · -- below `jE` the image holds the next intended frame, which the reader accepts
+          apply Nat.le_of_not_lt; intro hlt
+          have hlt' : (recFrames C xs).length < (recFrames C (R.take jE)).length := by
+            have := recFrames_take_mono C R (show xs.length + 1 ≤ jE by omega)
+            have hxl : xs.length < R.length := by rw [← hxs]; simp
+            rw [recFrames_take_succ C R hxl, hx, List.length_append] at this
+            have := frame_length_ge (C.encRec R[xs.length]); omega
+          obtain ⟨y', ys', hyy, hle⟩ := frame_at_lt C hxs hlt'
+          cases hyy
+          have hbs : img.drop (recFrames C xs).length = frame (C.encRec y) ++
+              (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
+            have e : (img.drop (recFrames C xs).length).take (frame (C.encRec y)).length =
+                frame (C.encRec y) := by
+              apply List.ext_getElem (by have := frame_length (C.encRec y); simp; omega)
+              intro i h1 h2
+              have hb : (recFrames C xs).length + i < img.length := by simp at h1; omega
+              have := hval _ hb (by omega)
+              rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hb,
+                List.getD_eq_getElem?_getD, ← hxs, recFrames_append, recFrames_cons,
+                List.getElem?_append_right (by omega), List.getElem?_append_left (by omega)] at this
+              simp only [Nat.add_sub_cancel_left, List.getElem?_eq_getElem h2, Option.getD_some]
+                at this
+              simpa using this
+            have := List.take_append_drop (frame (C.encRec y)).length
+              (img.drop (recFrames C xs).length)
+            rw [e] at this; exact this.symm
+          have := decStep_frame hC true hfy hbs hchy.1
+          rw [hd] at this; cases this
+        · rw [hx, hxd]
+          refine ⟨hpre, ?_, ?_, hwalk⟩
+          · intro r len c' h
+            rw [hd] at h; cases h
+          · intro r len c' h
+            rw [hd] at h; cases h
+      | accept r len c' =>
+        have hm := hsub _ (by rw [acceptsFrom_accept hd]; exact List.mem_cons_self ..)
+        obtain ⟨y', ys', hyy, hlenF, hwin⟩ := tail_frame_matchB hC hfit hty hEb hV hxs hd (hW _ hm)
+        cases hyy
+        rcases hwin with hwin | ⟨hge, hwin⟩
+        · -- the intended frame: on to the next record
+          have hbs : img.drop (recFrames C xs).length = frame (C.encRec y) ++
+              (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
+            have := List.take_append_drop (frame (C.encRec y)).length
+              (img.drop (recFrames C xs).length)
+            rw [hwin] at this; exact this.symm
+          have hst := decStep_frame hC true hfy hbs hchy.1
+          rw [hd] at hst
+          injection hst with h1 h2 h3
+          subst h1 h2 h3
+          have hpre' : recFrames C (xs ++ [r]) <+: img := by
+            obtain ⟨t, ht⟩ := hpre
+            rw [recFrames_append, recFrames_cons, recFrames_nil, List.append_nil]
+            refine ⟨(img.drop (recFrames C xs).length).drop (frame (C.encRec r)).length, ?_⟩
+            rw [List.append_assoc, ← hbs]
+            rw [← ht, List.drop_left' rfl]
+          exact ih (xs ++ [r]) (by rw [List.append_assoc]; exact hxs) hpre'
+            (by
+              intro p hp
+              apply hsub
+              rw [acceptsFrom_accept hd]
+              apply List.mem_cons_of_mem
+              rw [recFrames_append, chainEnd_append, List.length_append] at hp
+              simpa [recFrames_cons, recFrames_nil, chainEnd] using hp)
+        · -- a torn head: the reader's stop
+          have hj := jE_le_of_frames C R hxs hjE (by rw [hEb]; exact hge)
+          have hyd : y ∈ R.drop jE := by
+            rw [← hxs, List.drop_append_of_le_length hj]; simp
+          have htyy := hty y (by rw [← hxs]; simp)
+          have hbs : img.drop (recFrames C xs).length = frame ((C.encRec y).set 1 0#8) ++
+              (img.drop (recFrames C xs).length).drop (frame (C.encRec y)).length := by
+            have := List.take_append_drop (frame (C.encRec y)).length
+              (img.drop (recFrames C xs).length)
+            rw [hwin] at this; exact this.symm
+          have hst := decStep_tornHead hC htyy (hnc y hyd) hfy hchy.1 hbs
+          refine ⟨xs.length, hj, hxl, ?_⟩
+          rw [hx, hxd]
+          refine ⟨hpre, ?_, ?_, hwalk⟩
+          · intro r' len' c'' h
+            rw [hst] at h
+            injection h with h1
+            rw [← h1]
+          · intro _ _ _ _
+            exact ⟨y, htyy, fun h => hnc y hyd h.1, hfy, _, hbs.symm⟩
+  exact key R [] rfl (by simp [recFrames_nil]) (by simp [recFrames_nil, chainEnd])
+
+/-- `tail_decodeB` over the candidates of an exact tail (`TailCands`), from today's whole-core clause
+(`TailAsOf.toB`). -/
+theorem tail_decodeB_cands (hC : C.Ok) (hfit : RecsFit C R) (hty : ∀ y ∈ R, TypOk y) {c0 : w32}
+    (hch : ChainOk C c0 R) (hT : TailCands (fun b => (recFrames C R).getD b 0) Y cs so z0) {jE : Nat}
+    (hjE : jE ≤ R.length) (hEb : (recFrames C (R.take jE)).length = max so z0)
+    (hnc : ∀ y ∈ R.drop jE, y.typ ≠ crcType)
+    {img : List w8} (himg : ∀ b, b < img.length → ∃ s, (img.getD b 0, s) ∈ cs b)
+    (hlen : max so z0 ≤ img.length)
+    (hW : ∀ p ∈ acceptsFrom C true img 0 c0, AsOf cs img p (frameCore img p)) :
+    ∃ j, jE ≤ j ∧ j ≤ R.length ∧ recFrames C (R.take j) <+: img ∧
+      StopAt C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) ∧
+      (∀ r len c', decStep C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j)) =
+        .accept r len c' → TornHead C img (recFrames C (R.take j)).length) ∧
+      ∀ z ∈ (walDecodeFrom C true img (recFrames C (R.take j)).length (chainEnd C c0 (R.take j))).recs,
+        z.typ = 0#64 ∨ z ∈ R.drop j :=
+  tail_decodeB hC hfit hty hch hjE hEb hnc (hT.vals himg) hlen (fun p hp => (hT.tailAsOf (hW p hp)).toB)
 
 end decode
 
