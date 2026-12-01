@@ -98,6 +98,11 @@ def load(ex):
     return c
 
 
+def pattern(p):
+    """A `give` pattern as a regular expression: `**` any name parts (one or more), `*` one."""
+    return re.escape(p).replace(r'\*\*', '\0').replace(r'\*', r'[^.]+').replace('\0', r'.+')
+
+
 def under(m, roots):
     return any(m == r or m.startswith(r + '.') for r in roots)
 
@@ -148,7 +153,7 @@ def plan(c, gen_paths=None):
     if stmt not in imports:
         die(f'the statement {stmt} is not a module of the tree')
     cs = kg.closure([stmt], imports)
-    pats = [re.compile('^' + re.escape(p).replace(r'\*', r'[^.]+') + '$') for p in c['give']]
+    pats = [re.compile('^' + pattern(p) + '$') for p in c['give']]
     gen_paths = kg.gen_init_list() if gen_paths is None else gen_paths
     gen = {path_mod(p) for p in gen_paths if p.endswith('.lean')}
     allow = {}
@@ -168,7 +173,7 @@ def plan(c, gen_paths=None):
     if bad:
         die('the given modules import modules of the example that are not given:\n  ' + '\n  '.join(bad))
     for p in c['give']:
-        if not any(re.match('^' + re.escape(p).replace(r'\*', r'[^.]+') + '$', m) for m in allow):
+        if not any(re.match('^' + pattern(p) + '$', m) for m in allow):
             die(f'give pattern {p!r} matches no module')
     gen_left = sorted(p for p in gen_paths if p.endswith('.lean') and under(path_mod(p), roots)
                       and path_mod(p) not in allow)
@@ -463,6 +468,10 @@ def main():
         gp = kg.gen_init_list()
         for ex in examples():
             c = load(ex)
+            if not os.path.exists(os.path.join(ROOT, mod_path(c['statement']))):
+                # (a configuration written ahead of its example's conversion)
+                print(f'challenge-export: {ex}: pending (no {mod_path(c["statement"])} yet)')
+                continue
             pl = plan(c, gp)
             for k in ('statement', 'proof'):
                 if k == 'statement' and not os.path.exists(os.path.join(ROOT, mod_path(c[k]))):

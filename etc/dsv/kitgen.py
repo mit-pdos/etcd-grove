@@ -1146,6 +1146,10 @@ def challenge_plan(kit, kg):
     for m in sorted(used | gclos):
         if in_roots(m, other_roots) and not in_roots(m, roots):
             others[m] = 'used by the kit' if m in used else ('generated' if m in gen_all else 'imported by generated')
+    # the plain examples' parts (vr): their proofs left out, but what gen-init needs of them (it finds a
+    # package's fact by its `IsPkgInit` instance: without vr's `Base`s, gen-init --check failed in every
+    # kit's challenge since vr-plain, 2026-12-01)
+    others.update(plain_gen_keep(gen_init_list(), imports, tiers))
     for m in gclos:
         if in_roots(m, roots) and m not in allow:
             sys.exit(f'kitgen: gen-init\'s generated files import the kit\'s {m} ({tiers[m]}): it would leak')
@@ -1199,8 +1203,12 @@ def excluded(f, kit, allow, others, roots, other_roots):
     # no kit: its proof is no challenge's (its gen-init outputs are then the challenge's `left-gen-init`,
     # which gen-init --check skips while absent); its Go, examples/dsverify/vr, stays (the gates'
     # jsongen check reads it). The same for every plain example (`plain_parts`)
+    # (but what gen-init needs of it, `plain_gen_keep`, and its translations)
     for name, pp_ in plain_parts().items():
-        if top == pp_['root'] or f == pp_['tcb']:
+        if f == pp_['tcb']:
+            return f"{name}'s trust-base baseline (the part {pp_['root']}/, not a kit)"
+        if f.endswith('.lean') and any(f.startswith(f"{pp_['root']}/{t}/") for t in ('Spec', 'Proof')) \
+                and f[:-5].replace('/', '.') not in others:
             return f"{name}'s proof (the part {pp_['root']}/, not a kit)"
     if f.startswith('etc/kitlibs-check-test/'):
         return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
@@ -1505,6 +1513,22 @@ def plain_parts():
     return _PLAIN
 
 
+def plain_gen_keep(gen_paths, imports, tiers, skip_root=None):
+    """What an export keeps of the plain parts' proof trees (`<Root>/{Spec,Proof}`; but `skip_root`'s, the
+    exported example's own) for etc/gen-init.py to run and --check: their generated files that are no
+    proof (not `InitLinked`: left out, gen-init skips it as `left-gen-init`) with what those import of the
+    parts; module -> why. Exits if that reaches a proof."""
+    pre = [f'{p_["root"]}.{t}' for p_ in plain_parts().values() if p_['root'] != skip_root for t in ('Spec', 'Proof')]
+    under = lambda m: any(m.startswith(x + '.') for x in pre)
+    gen = {g[:-5].replace('/', '.') for g in gen_paths if g.endswith('.lean')}
+    seeds = [m for m in gen if under(m) and m in imports and tiers.get(m) in ('spec', 'defs')]
+    keep = {m: 'generated' if m in gen else 'imported by generated' for m in closure(seeds, imports) if under(m)}
+    bad = sorted(m for m in keep if tiers.get(m) not in ('spec', 'defs'))
+    if bad:
+        sys.exit(f'{ME}: a plain example\'s generated initializers import its proofs:\n  ' + '\n  '.join(bad))
+    return keep
+
+
 def filter_tier_lists(dest, exported):
     """tier-check's lists in the exported tree `dest` without the lines naming a module not in
     `exported` (it refuses a listed module the tree lacks); returns the dropped lines, for MANIFEST.txt."""
@@ -1651,6 +1675,9 @@ def leak_check(kit, kg, dest):
             bad.append(f'leak: {m} (the kit\'s, not on the allow-list)')
         elif in_roots(m, other_roots) and not in_roots(m, roots) and m not in others:
             bad.append(f'leak: {m} (another kit\'s)')
+        elif any(m.startswith(f'{p_["root"]}.{t}.') for p_ in plain_parts().values() for t in ('Spec', 'Proof')) \
+                and m not in others:
+            bad.append(f'leak: {m} (a plain example\'s)')
     for p in ('notes', 'old/dsverify', 'etc/kitlibs-check-test'):
         if os.path.exists(os.path.join(dest, p)):
             bad.append(f'leak: {p}/')
