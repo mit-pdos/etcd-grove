@@ -1742,8 +1742,24 @@ obligation's quarter and `ant_endRep`'s, so call `ant_endRep` inside the report'
 `ant_tnRep` does) before rebuilding `antRV`. `ant_endRep`'s `hxy` (`aeOk y → x.2 = some T ∧ aeLow y.1 ≤ x.1`) is where
 FC2's reply read enters; nothing else of §12.2 needs it.
 
+### Helper hi (2026-12-01): §12.1 built, the follower's log windows; `logWrite` and `logDel` out of `AntOpenAt`
+
+Branch `hraft-antithesis-h2b-hi/2026-12-01` (from `b546f77e35`, reset onto the lead's `6e694fc563` to reuse hj's `vfP`).
+No axiom, `sorry`, premise, `TopLevel*` text, raft, kit, `Sim/` or trusted change; only `TracerStores.lean` and
+`SrvLawsLinked.lean` (`examples/antithesis`). The antithesis tree builds on the VM to `TopLevelRobustness` (b6);
+`hraft_antithesis_robust_nocrash_of'` prints `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+- `accOk_logStoreFollower` (from `sim_logStoreFollower`), `accOk_logDeleteV` (from `sim_logDelete_core`, any reported
+  `first` and commit: the generalization §12.1 asked for, proved by the core, no `Sim/` statement changed), `FolA`,
+  `aStable_fol`; `srvOwn_aeNow`, `ant_winNow` (the window's state now), `ant_vfWin` (the pin through hj's `vfP`),
+  `ant_folWin` (the acceptance's read of a follower window); `RepAccVF`, `ant_wrStepF`; `repFits_del`, `cpOk_del`.
+- `ant_logFol` (`.fstore`, L1'), `ant_logTrunc` (`.trunc`, L2'); `ant_logWriteLaw` takes no open law; `ant_logDelLaw`
+  (the discards and the compaction refuted by N1's `noSnap = false`, L12/L13). `SlHyp` gains `hfl`, `hns`.
+- Deleted: `logWinRest`, `logWinRest_logWin`, `ant_logRest`, `AntOpenAt.logWrite`, `AntOpenAt.logDel`.
+Rows amended: §12.1.A (L1', L2', L12', L13'). Left in `AntOpenAt`: `rxRep`, `rxTn`, `stWrite`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper hi, 2026-12-01) §12.1 built (§8 "Helper hi"): `AntOpenAt.logWrite` and `.logDel` discharged (`ant_logWriteLaw`, `ant_logDelLaw`), `logWinRest` deleted; the follower windows read the view's flight through hj's `vfP`; nothing left of §12.1.
 - (helper hf, 2026-12-01) X1 stopped at the design (§12.3.A): S2, a binding gap (a TimeoutNow received before raft's own candidacy is credited to it; the later transfer election is REJECTED, `check/testdata/races/gen-s2.py`), makes the transfer's election and X1's client grant false as things stand: coordinator-E decides the fix (candidate: `role candidate` never consumes `tn`); then X1 by design G (`respLaw(.tn)` returns `tnSt true`, the flag's mirror, relational `processRPC`/`timeoutNow`, ~0.7-0.9k) and X2.
 - (helper hc, 2026-12-01) Raft's hook items F1, N1, FC1, FC2 of §12.0 built (`5782e4f7c7`, `a0d19cb5e7`, `7869b899fe`, `5ad94b60e6`; §8 "Helper hc"; kits `True`, axioms unchanged). Left for the client: `AntNames.tieC` set by the per-context step, and the reply's commit read under raft's bound (`replyStep`/obligations, `reportReply` passes `k` to `commitIndex`); `done` as `ha`'s persistent fragment.
 - (helper fg, 2026-11-30) `rx`: ff's fix built (`49554ffc40`, `flushSent`); the interface audit, (d), (b), (e), (f) left (§8 "Helper fg"; handed off).
@@ -3970,6 +3986,23 @@ exact; `commit` is already free.
 | L12 | `.discard` window (install, `NewRaft`'s fix 2, `pre`) | — | R: N1 against `antSrvShare`'s `noSnap = true` |
 | L13 | compaction window (`.del false`) | — | R: its `noSnap = false` (built) |
 | L14 | the write's image step | as built (§11 K1) | A |
+
+#### 12.1.A Rows amended by helper hi (2026-12-01)
+
+he built D2 as a pin (`vfH`), not as `lkC` reading the flights, so L1/L2's "D1+D2 give `(V i).flight = aeFact m`" is read
+through helper hj's open-entry `vfP` (§12.2 P-1..P-9: a quarter of the pin at the append's fact while its entry is open):
+the window's `ftH (some m)` gives, by `FtOk`, the open pending entry of `m`, whose `vfP` quarter agrees with `antRV`'s half
+(`ant_vfWin`), which the write's acceptance is now lent (`RepAccVF`; `antV_writeV` takes it, `ant_wrStep` keeps
+`RepAccV` by `repAccVF_of`). (A first design deposited the deliverer's whole half with a take/receipt protocol for the
+reply's reporter; superseded by hj's quarter before landing, nothing of it kept.) The sim laws also need
+`σ.term i = (V i).dur.term`: the window's quarter of raft's state with raft's crash invariant gives a lower bound `σ` at
+which `i`'s state is `s` (`ant_winNow`, over `srvOwn`), and `Sim` bounds it above.
+
+| # | call | flight token / entry / pin | outcome |
+|---|---|---|---|
+| L1' | `.fstore` window | `ftH (some m)` (lent): `FtOk` gives the open pending entry of `m`, its `vfP` quarter at the fact; `antRV`'s half (lent) agrees | A: `sim_logStoreFollower` (`accOk_logStoreFollower`); the `j = \|ents\|` case stores nothing (`es ≠ []` refutes it); the batch's sizes (fit) read under the report's step |
+| L2' | `.trunc` window, any `pre` | as L1' | A: `sim_logDelete_core` over the reported `first` and commit, both free (`accOk_logDeleteV`; `sim_logDelete.law` unchanged); the role not read |
+| L12', L13' | discard / compaction windows | — | R: `discLo`'s / the compaction disjunct's `noSnap = false` against `SlHyp.hns` |
 
 ### 12.2 `aeFol` and `appFol` (and (e)'s commit reasons): the follower commit record
 
