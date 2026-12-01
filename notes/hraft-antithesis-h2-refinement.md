@@ -1469,6 +1469,8 @@ true⌝` for the vacuous `Restore` row; then `accOk_fsmApply` per case ("Helper 
 
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper fe, 2026-11-30) `rx`: fd's freshness fix built (`chanUsed`, `bcb9f74190`). Open: `flushArg`'s sent-answer wand needs `cellR none` (gap and fix in "Helper fe"), then (d), (b), (e), (f).
+
 Raft side (proof-internal, the approved hook class; no statement text change):
 - hook R9 call sites (helper im2, branch `hraft-antithesis-h2b-im/2026-11-30`: raft does not build there until done);
 - ~~requests read-only in `rpcP`/`aeRpcP`/`isRpcP` (`p ↦□ rq`)~~ done (helper rx);
@@ -3256,3 +3258,40 @@ refuted at the set (`dghostVar` agreement, `[] ≠ [v]`). Est. +60-100 lines (Tr
 none`, `done` a persistent record of `(ok, rt)` with the image frozen since, the wand's producer token kept for the
 flusher, the used channels), (b) (`beforeWrite` takes `flushArg tc P'`, the store laws build `P'` with `ant_deposit`; the
 arm records its deposit's key), (e) `rx`, (f) `aeFol`/`appFol`.
+
+### Helper fe (2026-11-30): fd's freshness fix built; stopped at a gap: `flushArg`'s sent-answer wand cannot tell the reply was reported
+
+Branch `hraft-antithesis-h2b-fe/2026-11-30` (from the lead's `48681d34f5`), commit `bcb9f74190`; plan
+`/shared/tmp/i68h2/fe/PROGRESS.md`. No axiom, premise, `sorry` or `TopLevel*` text change; kits and raft untouched. All hraft
+targets and the antithesis Link/SrvLawsLinked/TopLevelRobustness built on the VM (b2);
+`hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`
+(`hraft_robust`/`hraft_nocrash_robust` not rebuilt: nothing they import changed). +44/-17 lines (4 files).
+
+**Built (fd's fix, approved).** `chanUsed γi := ∃ v, spscConsumer γi [v]` (`TracerDefs.lean`) and `chanUsed_fresh`
+(`chanUsed γi -∗ spscConsumer γi [] -∗ False`); `rxSet tc m γc := cellR none -∗ spscConsumer γc [] ={⊤}=∗ spscConsumer γc [] ∗
+cellR (some γc) ∗ reqAnn … ∗ chan …` (`deliverOne` lends the cell's consumer token); `flightCell`'s wand takes `spscConsumer γi
+[resp]` (`flushReply` passes the receive's token, no longer dropped); both branches of the four obligations take `chanUsed γi`
+(the flight steps build it). So the client can keep every ended channel's `chanUsed` in `lkC` and refute a reused `γc` at the set.
+
+**Found: the sent answer's wand in `flushArg` gives the client no evidence that the answer was reported** (tracer
+interface; checked against `flushArg`, `flushArg_flight`/`flushArg_close`, `Tracer__flushReply.lean`). The flight conjunct's
+sent case hands the flusher `spscProducer γi [r]` with `K := spscProducer γi [r] ={⊤}=∗ P'`, `P'` being (step (b)) the
+writer's deposit. `flushReply`'s proof calls `K` after the report, but the spec allows calling it at any point. Interleaving:
+(1) the flight on `γi` is answered and sent: `respLaw` parked `pw½ none` and its wand unparked it, so the slot holds the
+producer's token at `[r]` and the recorded image `im = M i`. (2) Writer W flushes. The client hands over `[r]` and `K`. The
+flusher calls `K` with `[r]` straight away, before it receives. (3) `K` must return the deposit, so it deposits. W reports,
+arms, and its image step moves `M i`. (4) The flusher, or the next one, receives `r` and reports `rpc.reply` through the
+cell's wand. The obligation needs `M i = im` (the view's facts at `Respond`) but finds the image moved, and it cannot refute
+anything, since every party acted within its spec. `K` cannot refuse either: it holds nothing that says whether the report
+happened.
+**Proposed (tracer interface, proof-internal; the lead's call):** `K` is lent the null cell's token, `spscProducer γi [r] -∗
+tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'`. `flushReply` holds `cellR none` after the report (the cell's wand returns it; it
+passes it before `nullCell_of`). The cell leaves `some γi` only through the obligations' ends, and returns to `some _` only
+through `rxSet`, which needs `cellR none`. So `K`, seeing `lkC`'s half of the cell at `none`, knows `γi`'s flight is over and
+its freeze released. Est. +15-25 lines (`flushArg`, `flushArg_true`, `flushArg_flight`/`_close`, `flushReply`).
+
+**Left**: the decision above; then (d) (the per-channel flight state in `lkC`: the cell's other half `ghostVar (γ.cell i) ½
+o` (new `AntNames` name), `chan` an exclusive pending element of a per-server done map keyed by the channel's
+`spscRecvName`, minted at `rxSet` (fresh by the kept `chanUsed`s), `respLaw` (opening `antInv` through `chan`) turning it into
+a persistent record `(m, ok, rt, im)` and parking `pw½ none` named through `γ.tie`, its wand taking the producer's token,
+`done` the record), (b), (e), (f).
