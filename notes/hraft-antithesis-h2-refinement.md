@@ -1467,9 +1467,44 @@ vacuous). Its shape, for whoever continues: `srvLaws` must fix `rc.fsmOwn` (`fun
 halves); `tracedFSM.Apply`'s spec takes the store's `fsmOwn` and `appH` apart, `tfsm_isFSM` takes `⌜tc.rc.hk.noSnap =
 true⌝` for the vacuous `Restore` row; then `accOk_fsmApply` per case ("Helper fs" 3.-4.).
 
+### Helper ff (2026-11-30): fe's fix built; stopped at a gap: `flushArg`'s sent case can be taken twice per flight
+
+Branch `hraft-antithesis-h2b-ff/2026-11-30` (from the lead's `d9c22969be`), commit `9ae89ed3b4`; plan
+`/shared/tmp/i68h2/ff/PROGRESS.md`. No axiom, premise, `sorry` or `TopLevel*` text change; kits and raft untouched. +16/-9 lines
+(2 files).
+
+**Built (fe's fix, approved).** `flushArg`'s sent-answer wand is lent the null cell's token: `K := spscProducer γi [r] -∗
+tc.cellR none ={⊤}=∗ tc.cellR none ∗ P'` (`flushArg`, `flushArg_flight`, `flushArg_close` now takes `cellR none`;
+`flushArg_true` unchanged); `flushReply` passes the `cellR none` the report's step returns, before `nullCell_of`.
+
+**Found: the sent case can be taken twice in one flight** (tracer interface; checked against `flushArg`, `flushArg_flight`,
+`Tracer__flushReply.lean`, while designing (d)'s per-channel states). The flight conjunct is lent `cellR (some γi)` and
+gives it back in both cases. In the sent case the client hands out the producer's token `spscProducer γi [r]` (which `lkC`
+held since raft's `respLaw` wand gave it back for `pw½ none`) and `K`. Interleaving: (1) the flight on `γi` is answered and
+sent; `lkC`'s entry of `γi` holds `[r]`, the image `M i = im` frozen. (2) Writer W1's flusher calls its conjunct: the client
+hands out `[r]` and `K1`, and the caller has `cellR (some γi)` back. (3) The caller (the interface allows it; `flushReply`
+does not) calls writer W2's conjunct, lent the same `cellR (some γi)`. The client must give `P'₂` (a deposit) or `[r]`,
+which it no longer has; `cellR (some γi)` agrees with `lkC`'s half, raft holds its `pw½` again (its wand was called), W2's
+quarter at `some p` contradicts nothing. So it deposits; raft's write step redeems the receipt and moves `M i`. (4) W1's
+flusher receives `r` and reports `rpc.reply` through the cell's wand: the obligation needs `M i = im` and cannot refute.
+A token hidden in `cellR` does not help: whatever the second call needs, the first call returns in `cellR (some γi)`.
+In Go only one flusher sees a flight's sent state (it receives under `replyMu`: the select's receive is ready).
+**Proposed (tracer interface, proof-internal; the lead's call):** in the sent case the conjunct keeps `cellR (some γi)` and
+returns it for the producer's token:
+`∀ γi, cellR (some γi) ={⊤}=∗ (cellR (some γi) ∗ P') ∨ ∃ r, spscProducer γi [r] ∗ (spscProducer γi [r] ={⊤}=∗
+cellR (some γi)) ∗ (cellR none ={⊤}=∗ cellR none ∗ P')`.
+`flushReply`: `D := cellR (some γi) ∗ P'` in `spsc_nb_recv_au_flush` (its no-receive branch has only `D`); at the receive,
+the sent case gives the token back (`spsc_nb_recv_au_flush` returns it) for `cellR (some γi)`, the cell's wand ends the
+flight, the third wand gives `P'`. Then no second call can happen in the sent state without the token being back in
+`lkC` (the client hands it out again), and `K` (no producer's token now) still runs only once the flight is over. The
+(d) states are then: no entry, or the cell's entry pending (raft holds `chan`), answered (`pw½ none` parked, raft's wand
+pending), sent (`[r]` in `lkC`); ended entries hold `chanUsed`. Est. +25-40 lines (`TracerDefs`, `flushReply`).
+
+**Left**: the decision above; then (d), (b), (e), (f), as in "Helper fe".
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
-- (helper fe, 2026-11-30) `rx`: fd's freshness fix built (`chanUsed`, `bcb9f74190`). Open: `flushArg`'s sent-answer wand needs `cellR none` (gap and fix in "Helper fe"), then (d), (b), (e), (f).
+- (helper ff, 2026-11-30) `rx`: fe's fix built (`K` lent `cellR none`, `9ae89ed3b4`). Open: `flushArg`'s sent case can be taken twice per flight (gap and fix in "Helper ff": the sent case keeps `cellR (some γi)` until the producer's token is back), then (d), (b), (e), (f).
 
 Raft side (proof-internal, the approved hook class; no statement text change):
 - hook R9 call sites (helper im2, branch `hraft-antithesis-h2b-im/2026-11-30`: raft does not build there until done);
