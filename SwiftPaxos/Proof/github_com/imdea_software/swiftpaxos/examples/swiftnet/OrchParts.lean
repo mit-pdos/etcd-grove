@@ -32,7 +32,7 @@ namespace orch
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [math.rand.Hyps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [examples.swiftnet.Assumptions]
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet
@@ -41,18 +41,15 @@ end specs
 
 section proofs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [math.rand.Hyps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [examples.swiftnet.Assumptions]
 
 set_option goose.wp.extras true
 
 theorem choose.wp_proof : choose.spec := by
+  intro n hn1 hn7
   wp_start
   wp_auto
-  wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 2) (by decide) as %x1 %Hx1
-  wp_join iprop(∃ nv : w64, n_ptr ↦ nv ∗ ⌜nv = W64 3 ∨ nv = W64 5⌝) with [n] as ⟨%nv, n, %Hnv⟩
-  · iexists _; iframe; ipureintro; right; rfl
-  · iexists _; iframe; ipureintro; left; rfl
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.uint64))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := w64) (t := go.uint64) [W64 0, W64 2, W64 100]
@@ -73,17 +70,14 @@ theorem choose.wp_proof : choose.spec := by
   list_elem [W64 0, W64 2, W64 100] (sint.nat x4) as d
   wp_apply wp_load_slice_index _ (sint.Z x4) [W64 0, W64 2, W64 100] _ d hb.1 $$ [Hdsl] as Hdsl
   · iframe Hdsl; ipureintro; exact Hd_lookup
-  ihave H := HΦ $$ %(⟨uint.nat nv, uint.nat x2, uint.nat x3, uint.nat d⟩ : Conf)
+  ihave H := HΦ $$ %(⟨uint.nat n, uint.nat x2, uint.nat x3, uint.nat d⟩ : Conf)
   rw [confV_nat]
   iapply H
   ipureintro
   have hd : d = W64 0 ∨ d = W64 2 ∨ d = W64 100 := by
     have h := List.mem_of_getElem? Hd_lookup
     simpa using h
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rcases Hnv with rfl | rfl
-    · left; rfl
-    · right; rfl
+  refine ⟨⟨⟨hn1, hn7⟩, ?_, ?_, ?_⟩, rfl⟩
   · simp only; word
   · simp only; word
   · simp only
@@ -96,7 +90,8 @@ theorem plan.wp_proof : plan.spec := fun c hc => by
   wp_start
   wp_auto
   wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 2) (by decide) as %x1 %Hx1
-  have hcn : c.n = 3 ∨ c.n = 5 := hc.1
+  have hcn : 1 ≤ c.n ∧ c.n ≤ 7 := hc.1
+  have hnc := nClients_bounds
   ihave Hnil := ownSlice_nil (V := examples.swiftnet.change) (GF := netDistGF) (DFrac.own 1)
   ihave Hcap := ownSliceCap_nil (V := examples.swiftnet.change) (GF := netDistGF)
   ihave HI : (∃ (i : w64) (sl : GoSlice) (l : List examples.swiftnet.change),
@@ -113,15 +108,15 @@ theorem plan.wp_proof : plan.spec := fun c hc => by
     word
   wp_for HI
   wp_if_destruct
-  · wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 6) (by decide) as %x2 %Hx2
-    have hcn' : 0 < sint.Z (W64 (c.n : Int)) := by
-      rcases hcn with h | h <;> rw [h] <;> decide
+  · have hncp : 0 < sint.Z (W64 (nClients : Int)) := by word
+    wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 (nClients : Int)) hncp as %x2 %Hx2
+    have hcn' : 0 < sint.Z (W64 (c.n : Int)) := by word
     wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 (c.n : Int)) hcn' as %x3 %Hx3
     wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 8 - W64 1) (by decide) as %x4 %Hx4
     wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType examples.swiftnet.change.ty))))
       (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := examples.swiftnet.change) (t := examples.swiftnet.change.ty)
-      [⟨x2, W64 2 + x3, W64 1 + x4⟩]
+      [⟨x2, x3, W64 1 + x4⟩]
     wp_auto
     isplitl []
     · ipureintro; rfl
@@ -134,7 +129,7 @@ theorem plan.wp_proof : plan.spec := fun c hc => by
     iexists _, _, _
     iframe
     ipureintro
-    have hcn5 : c.n < 2 ^ 32 := by rcases hcn with h | h <;> rw [h] <;> decide
+    have hcn5 : c.n < 2 ^ 32 := by omega
     refine ⟨by word, by word, by simp [Hok.2.2.1]; word, ?_⟩
     intro ch hch
     rcases List.mem_append.1 hch with h | h
@@ -143,8 +138,7 @@ theorem plan.wp_proof : plan.spec := fun c hc => by
       subst h
       unfold planOk toChange Change.valid
       simp only
-      refine ⟨by word, by word, ?_, by word, by word⟩
-      rcases hcn with h | h <;> rw [h] at Hx3 ⊢ <;> word
+      refine ⟨by word, by word, by word, by word⟩
   · iapply HΦ $$ %sl %l [Hsl]
     iframe Hsl
     ipureintro
@@ -266,7 +260,7 @@ theorem Conf.encode.wp_proof : Conf.encode.spec := by
   try wp_auto
   rename_i ui_ptr
   obtain ⟨hn, hf, hpl, hd⟩ := hc
-  have hn' : c.n < 2 ^ 32 := by rcases hn with h | h <;> rw [h] <;> decide
+  have hn' : c.n < 2 ^ 32 := by omega
   have hd' : c.desc < 2 ^ 32 := by rcases hd with h | h | h <;> rw [h] <;> decide
   have hsl : sint.Z sl.len = (cs.length : Int) := by
     have : sint.nat sl.len = (sint.Z sl.len).toNat := rfl
@@ -363,6 +357,64 @@ theorem Conf.String.wp_proof : Conf.String.spec := fun p v dq => by
   · iexact Hlit
   iapply HΦ
   iframe
+
+private theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+  rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+
+/-- `serveAddrs(d)`: a range loop over `d.Clients` appending each one's `Serve` (B1's
+`Deployment.Addrs` proof's loop). -/
+theorem serveAddrs.wp_proof : serveAddrs.spec := by
+  intro v
+  wp_start as #Hd
+  wp_auto
+  iunfold swiftpaxos_dist.deployRepr at Hd
+  icases Hd with ⟨%Hm, #Hs, #Hc⟩
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hlc
+  ihave Hnil := ownSlice_nil (V := GoString) (GF := netDistGF) (DFrac.own 1)
+  ihave Hcap := ownSliceCap_nil (V := GoString) (GF := netDistGF)
+  rw [show (zero_val GoSlice) = slice.nil from rfl]
+  ihave HI : (∃ (k : Nat) (mv : examples.swiftnet.ClientAddrs) (asl : GoSlice),
+      "i" ∷ i_ptr ↦ W64 k ∗ "c" ∷ c_ptr ↦ mv ∗ "Hasp" ∷ as_ptr ↦ asl ∗
+      "Has" ∷ asl ↦* (SwCfg.cfgD.clients.take k).map swiftpaxos_dist.ClientAddrs.serve ∗
+      "Hcap" ∷ ownSliceCap GoString asl (DFrac.own 1) ∗
+      "%Hk" ∷ ⌜k ≤ SwCfg.cfgD.clients.length⌝ : IProp netDistGF)
+    $$ [i c «as» Hnil Hcap]
+  · iexists 0, _, _
+    simp only [List.take_zero, List.map_nil]
+    iframe i c «as» Hnil Hcap
+    ipureintro
+    omega
+  wp_for HI
+  wp_if_destruct
+  · have hk : k < SwCfg.cfgD.clients.length := by word
+    have hc : sint.Z (W64 (k : Int)) < sint.Z v.Clients'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hc, _root_.and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, SwCfg.cfgD.clients[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Clients' (sint.Z (W64 (k : Int)))
+      (SwCfg.cfgD.clients.map swiftpaxos_dist.ClientAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    wp_apply wp_slice_literal (V := GoString) [mm.serve]
+    isplitr
+    · ipureintro; rfl
+    iintro %csl ⟨Hcsl, -⟩
+    wp_apply (wp_slice_append asl _ _ [mm.serve] (DFrac.own 1)) $$ [Has Hcap Hcsl] as %asl2 ⟨Has, Hcap, -⟩
+    · iframe
+    wp_for_post
+    iframe
+    iexists (k + 1), _, asl2
+    rw [w64_succ, List.take_add_one, hmm, Option.toList_some, List.map_append]
+    simp only [List.map_cons, List.map_nil]
+    iframe
+    ipureintro
+    exact hk
+  · have hkl : k = SwCfg.cfgD.clients.length := by word
+    subst hkl
+    rw [List.take_length]
+    iapply HΦ
+    iframe
 
 end proofs
 

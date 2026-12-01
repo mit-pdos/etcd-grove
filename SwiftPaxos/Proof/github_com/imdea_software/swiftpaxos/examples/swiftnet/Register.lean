@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/Register.lean 
 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md), onto `RpcHttpHyp`'s `DialHTTP`, `Net/`'s
 client and the generated codec's per-type laws (`CodecLaws`, as `master.wp_call_btl`).
 
-kit.go's `register(ip, port, maddr)`: runReplica's registration with the master, retried (a
+`swiftnet.go`'s `register(ip, port, maddr)`: runReplica's registration with the master, retried (a
 new client after a failed call), until the master's `Register` answers `Ready`.
 -/
 module
@@ -31,7 +31,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 section proof
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics]
-variable [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [examples.swiftnet.Assumptions]
+variable [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [examples.swiftnet.Assumptions] [SwCfg]
 variable [C : net.rpc.RpcCodec netDistGF] [KitLike C]
 variable [net.rpc.Assumptions] [log.Assumptions] [net.http.Assumptions] [RpcHttpAddr netDistGF]
   [H : RpcHttpHyp netDistGF]
@@ -56,10 +56,8 @@ theorem reg_args_fit (ip : GoString) (port : w64) (k : Nat)
       netrpcw.fld netrpcw.encStr netrpcw.encU64
     split <;> split <;> simp [u64Le_length] <;> omega
   have hmem := List.mem_of_getElem? hk
-  have hl : (sp.addrPort ip port).length ≤ 14 := by
-    simp only [replicaAddrs, List.mem_cons, List.mem_nil_iff, or_false] at hmem
-    rcases hmem with h | h | h | h | h <;> rw [h] <;> simp
-  have hip : ip.length ≤ 14 := by
+  have hl : (sp.addrPort ip port).length ≤ 21 := Net.addrOk_length (replicaAddrs_ok _ hmem)
+  have hip : ip.length ≤ 21 := by
     unfold sp.addrPort at hl; simp only [List.length_append] at hl; omega
   have ht : netrpcw.tRegisterArgs.length ≤ 100 := by simp [netrpcw.tRegisterArgs]
   unfold net.rpc.maxFrameN; omega
@@ -177,7 +175,9 @@ theorem register.wp_proof (L : CodecLaws (GF := netDistGF))
   intro γ ip port k c hk hkc
   wp_start as ⟨#Hc, %HW, #Ha, #Hcs, #Hko⟩
   have hS : γ.W.SS masterAddr go!"Master" = some (withErr (sp.masterSpec γ.conf γ.mem)) := by
-    rw [HW]; unfold services; rw [if_pos ⟨by decide, rfl⟩]
+    have hm : lisAccepts masterLis masterAddr :=
+      Or.inr ⟨_, swiftpaxos_dist.wildPort_any _, swiftpaxos_dist.portOf_addrOk masterAddr_ok⟩
+    rw [HW]; unfold services; rw [if_pos ⟨lisAcceptsB_iff.2 hm, rfl⟩]
   ihave #Hcc := (conf.is_confIs γ c).1 $$ Hc
   wp_auto
   ipersist «$r0»

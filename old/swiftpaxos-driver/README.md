@@ -26,6 +26,8 @@ Moved back (step B3b-0, 2026-12-01, notes/swiftpaxos-plain-plan.md §8 "B3b-0"):
 `Deps.lean`), `ServersSpecs`, `ClientNodeDefs`, `Decode`, `Addr` (as `NodeConfig.lean`), `AwaitConf`,
 `RegisterCodec`, `ServeDefs`. Moved back (step B3b-cl, 2026-12-01, §8 "B3b-cl"): `ClientNodeShare`,
 `ClientConnect`, `ClientLeaders`, `ClientOp`, `ClientMachine`; `ClientNodeAddr` deleted (its Go is gone).
+`RegisterCodec`, `ServeDefs`. Moved back (step B3b-os, 2026-12-01, §8 "B3b-os"): `OrchParts`, `OrchSend`,
+`OrchNew`, `OrchProof`, `Register`, `ServeProof` (the orchestrator's and the servers' proofs).
 
 Their importers, set aside with them: `Addr`, `AwaitConf`, `ClientConnect`, `ClientLeaders`,
 `ClientMachine`, `ClientNodeAddr`, `ClientNodeShare`, `ClientOp`, `Link` (the machines' specs from

@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swiftnet/OrchSend.lean 
 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md), onto `Net/`'s `Dial`, `Write`, `Read`,
 `Close` (`SwNetDeps`; dsv-rabia's `sendConf.wp_proof` shape).
 
-`sendConf(a, b)` (`kit.go`), for the orchestrator: on a fresh connection to `a` it writes the
+`sendConf(a, b)` (`swiftnet.go`), for the orchestrator: on a fresh connection to `a` it writes the
 message `bs` (meeting `a`'s dialer protocol `P`), reads one byte back and closes the connection;
 `true` only if the byte is `confAck`, and then the acceptor's protocol `Q` held of a reply that
 starts with `confAck` (for a predicted node's configuration port, `conf.ackQP`: its prediction is
@@ -11,7 +11,7 @@ registered).
 -/
 module
 
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.KitDeps
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deps
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ theorem sendConf.wp_proof (D : SwNetDeps (hG := hG)) : sendConf.spec (hG := hG) 
   wp_start as ⟨#Hproto, #HP, Hb⟩
   ihave %Haok := addrTok_ok a $$ [Hproto]
   · iapply addrProto_tok $$ Hproto
-  ihave ⟨%ed, #Hed⟩ := kit_ed_init $$ Hpkg
+  ihave ⟨%ed, #Hed⟩ := swiftnet_ed_init $$ Hpkg
   ihave #Hio : (isPkgInit (PROP := IProp netDistGF) pkg_id.io) $$ []
   · iPkgInit
   wp_auto
