@@ -143,6 +143,22 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
         (∀ r : Nat,
           emitStep tc.sc (evReplyTNV (nameV c0)) r (fun r' => iprop(tc.sc.R r' ∗ Q)))))))
 
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper fe) **A used response channel**: its consumer's token at one answer received. The flight's end hands it
+to the client (the cell's step, the obligations' ends), which keeps it, so that a later set step lent the
+consumer's token of its new channel at nothing received (`rxSet`) knows that channel is fresh (`chanUsed_fresh`). -/
+def chanUsed (γi : SpscNames) : IProp GF :=
+  iprop(∃ v : RPCResponse, spscConsumer (V := RPCResponse) γi [v])
+
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper fe) A used channel is not the fresh one. -/
+theorem chanUsed_fresh (γi : SpscNames) :
+    ⊢ chanUsed (GF := GF) γi -∗ spscConsumer (V := RPCResponse) γi [] -∗ iprop(False) := by
+  unfold chanUsed spscConsumer
+  iintro ⟨%v, H1⟩ H2
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ H1 H2
+  simp at h
+
 /-- (helper rxb) **The idle cell** (no request in flight): its half of the taken flag `b` (the other half is the
 delivering goroutine's, `dlTok`), and the idle token `flightR null` unless the deliverer has taken it (`b`). -/
 def nullCell (tc : TracerCtx GF) (γd : GName) : IProp GF :=
@@ -162,7 +178,7 @@ def flightCell (tc : TracerCtx GF) (γd : GName) (f : Loc) : IProp GF :=
       f ↦□ github_com.hashicorp.raft.examples.antithesis.tracer.inFlight.mk rpc inC outC ∗
       isSpsc (V := RPCResponse) γi inC (fun _ v => Pin v) (fun _ => iprop(False)) ∗ spscConsumer (V := RPCResponse) γi [] ∗
       github_com.hashicorp.raft.respCh γo outC Pout ∗ tc.cellR (some γi) ∗
-      (∀ resp, Pin resp -∗ tc.cellR (some γi) -∗ |={⊤}=>
+      (∀ resp, Pin resp -∗ tc.cellR (some γi) -∗ spscConsumer (V := RPCResponse) γi [resp] -∗ |={⊤}=>
         replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR none)))
 
 /-- `replyMu`'s invariant: the request in flight. -/

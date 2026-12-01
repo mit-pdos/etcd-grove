@@ -123,7 +123,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
       imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
       iunfold rxSet at Hset
-      imod Hset $$ Hcr with ⟨Hcr, Hann, Hchan⟩
+      imod Hset $$ Hcr Hrcv with ⟨Hrcv, Hcr, Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd' Hcr]
       · iunfold flightCell
         iright
@@ -215,7 +215,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
       imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
       iunfold rxSet at Hset
-      imod Hset $$ Hcr with ⟨Hcr, Hann, Hchan⟩
+      imod Hset $$ Hcr Hrcv with ⟨Hrcv, Hcr, Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd' Hcr]
       · iunfold flightCell
         iright
@@ -306,7 +306,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
       imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
       iunfold rxSet at Hset
-      imod Hset $$ Hcr with ⟨Hcr, Hann, Hchan⟩
+      imod Hset $$ Hcr Hrcv with ⟨Hrcv, Hcr, Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd' Hcr]
       · iunfold flightCell
         iright
@@ -417,7 +417,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
       imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
       iunfold rxSet at Hset
-      imod Hset $$ Hcr with ⟨Hcr, Hann, Hchan⟩
+      imod Hset $$ Hcr Hrcv with ⟨Hrcv, Hcr, Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd' Hcr]
       · iunfold flightCell
         iright
