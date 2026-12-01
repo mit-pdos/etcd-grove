@@ -6,7 +6,10 @@ the kit applied to its callees' results. The master package's (`master/Link.lean
 calls from Net's `Client.Call` and the codec's laws, the receivers from the server codec's laws),
 the wire's (`wire/Link.lean`), dlog's, Net's (`Listen`, `DialTimeout`, `Conn.*`, net/rpc's
 `SetCodec`, `Client.Call`, `Client.Close`), bufio's, `time.Sleep`, primitive's `RandomUint64`, and
-remote's `ServeClient`/`Check`; then the kit's `Server`, `Client`, `Orch`. net/rpc over HTTP is
+remote's `ServeClient`/`Check`; the driver's deployment functions (`WellFormed` over `AddrOk`,
+`decimal`, `port`, `host`, `itoa`, `RPCAddr`, `portAlone`, `Deployment.Addrs`); then the entry points
+`Master`, `Replica`, `Client`, `Orch` on the well-formed deployment (`EpCfg`) and their `_bad`
+versions on any other. net/rpc over HTTP is
 `Net/`'s specs (`netRpcHttpHyp`, bundled as `RpcHttpHyp`, `Interface/RpcHttpHyps.lean`); the
 addresses' protocols (`RpcHttpAddr`) and gods' treemap (`StateTreemap`, `Interface/Treemap.lean`)
 stay instance arguments, which the top-level proof gives.
@@ -14,7 +17,16 @@ stay instance arguments, which the top-level proof gives.
 module
 
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ServerProof
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ServeReplica
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.EntryBad
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.WellFormed
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.AddrOk
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.decimal
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.portAlone
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.host
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.port
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.itoa
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.RPCAddr
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Deployment__Addrs
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ServeHelpers
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Register
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ClientProof
@@ -65,6 +77,36 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.github_com.imdea_software.swiftpaxos_epaxos
   Perennial.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
 open Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote
+
+section deploy
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem' : examples.epaxosnet.Assumptions]
+variable [net.rpc.Assumptions] [π : NetProtoGS]
+variable [master.Assumptions] [epaxos.Assumptions] [log.Assumptions] [net.http.Assumptions]
+
+theorem wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG) := AddrOk.wp_proof decimal.wp_proof
+
+theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof decimal.wp_proof
+
+theorem wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG) :=
+  RPCAddr.wp_proof host.wp_proof wp_port itoa.wp_proof
+
+theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
+  WellFormed.wp_proof Deployment.Addrs.wp_proof wp_AddrOk wp_RPCAddr (portAlone.wp_proof wp_port)
+
+/-! ## The entry points on a malformed deployment -/
+
+theorem wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG) := Orch.wp_proofBad wp_WellFormed
+
+theorem wp_Client_bad : Client.specBad (GF := GF) (hG := hG) := Client.wp_proofBad wp_WellFormed
+
+theorem wp_Master_bad : Master.specBad (GF := GF) (hG := hG) := Master.wp_proofBad wp_WellFormed
+
+theorem wp_Replica_bad : Replica.specBad (GF := GF) (hG := hG) := Replica.wp_proofBad wp_WellFormed
+
+end deploy
 
 section linked
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -117,14 +159,15 @@ variable [RpcHttpAddr GF] [RpcHttpHyp GF]
 theorem wp_register : register.spec (GF := GF) (hG := hG) :=
   register.wp_proof wp_registerCall net.rpc.Client.Close.wp
 
-theorem wp_serveReplica : serveReplica.spec (GF := GF) (hG := hG) :=
-  serveReplica.wp_proof isReplica net.rpc.SetCodec.wp wp_nodeConfig host.wp_proof itoa.wp_proof
-    wp_register wp_New wp_replicaRcv net.Listen.wp_proof
+/-- The master's machine. -/
+theorem wp_Master : Master.spec (GF := GF) (hG := hG) :=
+  Master.wp_proof wp_WellFormed wp_port net.rpc.SetCodec.wp wp_nodeConfig master.wp_New
+    (fun γ W => master.wp_Run wp_btlCall wp_pingCall γ W (wp_masterRcv γ))
 
-/-- Every server machine. -/
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) :=
-  Server.wp_proof net.rpc.SetCodec.wp wp_nodeConfig master.wp_New
-    (fun γ W => master.wp_Run wp_btlCall wp_pingCall γ W (wp_masterRcv γ)) wp_serveReplica
+/-- Every replica's machine. -/
+theorem wp_Replica : Replica.spec (GF := GF) (hG := hG) :=
+  Replica.wp_proof isReplica wp_WellFormed net.rpc.SetCodec.wp wp_nodeConfig host.wp_proof wp_port
+    wp_RPCAddr wp_register wp_New wp_replicaRcv net.Listen.wp_proof
 
 end rpcHttp
 
@@ -144,12 +187,12 @@ variable [ρ : RemoteGS]
 
 /-- Every client machine. -/
 theorem wp_Client : Client.spec (GF := GF) (hG := hG) :=
-  Client.wp_proof wp_Op ServerAddrs.wp_proof Codec.wp_proof time.wp_Sleep time.wp_Now time.wp_Since
+  Client.wp_proof wp_WellFormed wp_Op Codec.wp_proof time.wp_Sleep time.wp_Now time.wp_Since
     EtcdGrove.remote.wp_ServeClient
 
 /-- The orchestrator. -/
 theorem wp_Orch : Orch.spec (GF := GF) (hG := hG) :=
-  Orch.wp_proof Model.wp_proof Codec.wp_proof
+  Orch.wp_proof wp_WellFormed Model.wp_proof Codec.wp_proof
     (Gen.wp_proof github_com.goose_lang.primitive.wp_RandomUint64) EtcdGrove.remote.wp_Check
 
 end linked
