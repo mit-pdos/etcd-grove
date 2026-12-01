@@ -555,3 +555,89 @@ Branch `swiftpaxos-plain-h4/2026-12-01`. Decided (lead): Q4 as proposed, Q5 a co
   and their 16 importers, `Link` among them) and `BootLinked` (the initializer's new import order runs
   `client` before `swift`). `ServersSpecs`'s `setMaxDesc.spec` stays (`swiftnet/MaxDescSpec.lean`), and
   swiftnet's `Init.lean` is hand-written (the commands' were). Phase 2 redoes them over the deployment.
+
+### B1: the statement, the driver's pure functions, `SwCfg` (done 2026-12-01, helper h10 of i76)
+
+Branch `swiftpaxos-plain-b1/2026-12-01`. No `sorry`, no axiom; every file below builds (`lake build` of
+each module on the VM). All in `SwiftPaxos/{Spec,Proof}/github_com/imdea_software/swiftpaxos/examples/swiftnet/`:
+
+- **The statement** `Spec/.../TopLevelRobustness.lean`: §3's draft, compiled as written (imports
+  `GooseLang.Ext.Net.ShaExts` for `netShaExts`, Net's remote `Bounds`); `swiftpaxos_dist.{ServerAddrs,
+  ClientAddrs,Deployment}`, `deploymentLit`, `machines`, `swiftpaxos_robust.spec`.
+- **Defs** `DeployDefs.lean`: the driver's address functions as pure functions, `hostOf` (Go's `host`,
+  `strings.split a ":"`'s head), `portNat` (`port` on a valid address: `Net.parseAddr`'s port),
+  `rpcAddrOf` (`RPCAddr`: `hostOf a ++ ":" ++ decimalNat (portNat a + 1000)`); the lists `addrs` (Go's
+  `Addrs()`: master's two, each replica's two, each client's three, interleaved as the Go appends them),
+  `replicaAddrs`, `rpcAddrs`, `serveAddrs`, `allAddrs` (`addrs ++ rpcAddrs`, Go's `all`), `wildAddrs`
+  (`master.addr :: replicaAddrs`); **`Deployment.WF`** (`nr_pos`, `nr_le` 7, `nc_pos`, `nc_le` 8,
+  `nodup : allAddrs.Nodup`, `ok : ∀ a ∈ allAddrs, addrOk a`, `alone : ∀ w ∈ wildAddrs, ∀ a ∈ allAddrs,
+  a ≠ w → portNat a ≠ portNat w`), decidable.
+- **The address facts** `AddrFacts.lean` (pure, from `addrOk`): `addrOk_shape` (`a = hostOf a ++ ":" ++
+  decimalNat (portNat a)`, no colon in the host, `strings.split a ":" = [host, port]`, `portOk`),
+  `portNat_le`, `split_addrOk`, `getD_one_split`, `decimalNat_of_decNat` (a canonical numeral is the
+  decimal of its value), `decimalNat_inj`, `eq_hostPort` (injectivity: `a = ip ++ ":" ++ decimalNat n`, no
+  colon in `ip`, only for `ip = hostOf a`, `n = portNat a`), `sprintf_hostPort`/`_sint` (the
+  `Sprintf("%s:%d", host, port)` round trip, port as `uint64`/`int`), `uint_portNat`, `W64_portNat_inj`,
+  `prefix_colon` (a prefix `ip ++ ":"` of `a` is its host's, and `a` splits there), `rpcAddrOf_eq`,
+  `rpcAddrOf_host_port`, `portOf_addrOk`, `portOf_eq_iff`, `wildPort_any` (`":p"`), `wildPort_zero`
+  (`"0.0.0.0:p"`), `lisAccepts_wild_iff`, `WF.port_alone`, `WF.lisAccepts_wild` (a wildcard at a wildcard
+  owner's port takes no other address of the deployment), `toDigits_map` (`sp.addrPort ip p = ip ++ ":" ++
+  decimalNat p.toNat` by `unfold sp.addrPort; rw [toDigits_map]`).
+- **`SwCfg.lean`**: `class SwCfg` (`cfgD`, `cfgWF`) in namespace `Perennial.github_com.imdea_software.swiftpaxos`,
+  and, under **the names `Addrs.lean` gives the literal lists** (so the switch is: `Addrs.lean`'s import
+  replaced by `SwCfg`, `[SwCfg]` added), `masterAddr`, `replicaAddrs`, `replicaRpcAddrs`, `clientAddrs`
+  (serve), `clientConfAddrs`, `clientStartAddrs`, `confAddrs` (master's then replicas'), `masterLis`
+  (`":" ++ decimalNat (portNat masterAddr)`), `wildOfAddr`, `replicaLis`, `rpcLis`, `rpcAddrs`,
+  `plainAddrs`, `swStartAddrs`, `swAddrs`, plus `nReplicas`, `nClients`; gone: `orchAddr`,
+  `clientNodeAddrs`, `addrs` (the old node list). The replacements of the literal facts:
+  `replicaAddrs_shape`, `replicaRpcAddrs_get` (for `replicaAddrs_eq`/`replicaRpcAddrs_eq`),
+  `replicaAddrs_hostPort` (`addrPort_replica`), `masterAddr_hostPort` (`masterAddr_port`),
+  `replica_addr_split` (`addr_split`, same statement), `wildOf_eq` (`replica.wildOf a = wildOfAddr a`),
+  `masterLis_alone`, `replicaLis_alone`, and `*_ok`, `length_*`, `nReplicas_bounds`, `nClients_bounds`.
+- **Specs and proofs** (`Spec/…/<fn>.lean`, `Proof/…/<fn>.lean`; callee specs as hypotheses):
+  `AddrOk`, `decimal` (vsrnet's, copied: the Go is byte for byte the same), `host` (any string:
+  `RET #(hostOf a)`), `port` (`addrOk a →` `RET #(W64 (portNat a))`), `RPCAddr` (`addrOk a →`
+  `RET #(rpcAddrOf a)`), `portAlone` (valid addresses: `RET #(decide (∀ a ∈ l, a ≠ w → portNat a ≠ portNat
+  w))`), `Deployment.Addrs` (`sl ↦* D.addrs` and its capacity), `WellFormed` (`RET #(decide D.WF)`);
+  `DeployRepr.lean` (`deployRepr v D`: `⌜v.Master' = D.master.val⌝` and the two slices read-only),
+  `DeploymentLit.lean` (`wp_deploymentLit`). Not in a `Link.lean` yet (none exists for swiftnet now).
+- `ClientAddr.lean` (the kit's `adapter.host`/`port` over `netDistGF`, imported by nothing) is
+  superseded by `host.lean`/`port.lean`: delete it in the next step.
+
+**What must take `[SwCfg]` next** (`git grep` of the list names and the literal ports, 2026-12-01;
+`Addrs.lean` is imported only by `Spec/.../swiftnet/Base.lean`, whose cone is 371 modules: every
+definition that mentions a list gets the instance argument, and so does everything that uses it;
+`Code/`, `GeneratedProof/` matches are Go field names). Files naming the lists or literals directly,
+with the literal facts each decides:
+
+| file | uses | literal facts to replace |
+|---|---|---|
+| `Proof/.../swiftnet/Addrs.lean` | the literal lists | delete; import `SwCfg` in its place (`Spec/.../swiftnet/Base.lean`) |
+| `Proof/.../swiftnet/Start.lean` | `swStartAddrs_lit`, `swAddrs_nodup`/`_ok` (`decide`), `replicaLis_ok`, `replicaRpcAddrs_ok`, `masterLis` (`":7001"`), `swLas_disj` (`decide` on `lisAcceptsB`), the clients' `clientNodeAddrs` | `WF.nodup`/`ok` (`swAddrs` ⊆ `allAddrs`, a sublist), `masterLis_alone`/`replicaLis_alone`, `wildPort_any`/`_zero` for `listenOk`; `masterLis` is `SwCfg.masterLis` |
+| `Spec/.../swiftnet/Interface.lean` | `confAddrs`, `clientConfAddrs`, `clientStartAddrs`, `replicaAddrs.idxOf?`, `replicaRpcAddrs`, `plainAddrs`, `replicaLis`, `rpcLis`, `orchAddr`, `clientNodeAddrs`, `lisAcceptsB ":7001"` | `":7001"` → `masterLis`; `orchAddr`/`clientNodeAddrs` gone (the orchestrator and client machines own no such address now) |
+| `Spec/.../swiftnet/Base.lean` | `replicaAddrs` (`memIs`, `nodeOf`) | none (instance only) |
+| `Proof/.../swiftnet/Laws.lean` | `replicaAddrs` | none |
+| `Spec/swift/Inv.lean` (h11's file) | `replicaAddrs[k]? = some (addrPort ip port)` (`masterSpec`, lines 414, 875) | instance only; `sp.addrPort` via `toDigits_map` |
+| `Spec/swift/New.lean` | `replicaAddrs[k]?`, `ip ++ ":" <+: a` | none |
+| `Proof/swift/NewProof.lean` | `swift.replicaAddrs_idxOf` (`decide` per literal) | from `WF.nodup` (`replicaAddrs` ⊆ `allAddrs`, nodup): `List.idxOf?` of a nodup list |
+| `Proof/swift/Steps.lean` | `replicaAddrs.length = 5 := rfl`, `replicaAddrs[k]?` | `length_replicaAddrs` (`= nReplicas ≤ 7`) |
+| `Proof/swift/Pkg.lean` | `swift.replicaNode` (`∃ a ∈ replicaAddrs, ip ++ ":" <+: a`) | none |
+| `Proof/master/Addr.lean` | `replicaIps`, `replicaAddrs_eq`, `replicaRpcAddrs_eq`, `addrPort_replica` (literals `7002 + k`, `8002 + k`) | `replicaAddrs_shape`, `replicaRpcAddrs_get`, `replicaAddrs_hostPort`; `replicaIps` becomes `hostOf` of each address |
+| `Proof/master/Defs.lean` | `replicaAddrs.take N` (`regOk`) | none |
+| `Proof/master/RegisterDefs.lean`, `Register.lean` | `replicaAddrs[k]? = some (addrPort ip port)` | none |
+| `Proof/master/RunDefs.lean` | `ports[i]? = some (W64 (7002 + k))`, `rpc_of_reg` (`8002 + k`) | `replicaRpcAddrs_get`, `eq_hostPort`: the port is `portNat a`, the net/rpc port `portNat a + 1000` |
+| `Proof/master/RunLoop.lean` | `W64 (7002 + k) + W64 1000`, `replicaRpcAddrs` | as `RunDefs` (`RPCAddr`'s `rpcAddrOf_eq`) |
+| `Proof/master/RunVocab.lean`, `Spec/master/Master__Run.lean` | `replicaRpcAddrs`, `W64 7001`, `":7001"` | the master's port `W64 (portNat masterAddr)`, listener `masterLis` |
+| `Proof/master/Run.lean` | `":7001"`, `W64 7001`, `decimal 7001 = "7001"` (`simp`) | `master.Run` gets `port(d.Master.Addr)` from the driver: `uint_portNat`, `masterLis`; `hport` from `fmt.decimal_natCast` |
+| `Proof/client/ConnectSpecs.lean` | `masterAddr_port` (`127.0.0.1:7001`), `masterAddr` | `masterAddr_hostPort` (with `toDigits_map`) |
+| `Proof/client/Client__dialMaster.lean` | `masterAddr_port`, `decimal_addrPort` | `masterAddr_hostPort`, `sprintf_hostPort_sint` |
+| `Proof/client/Client__callMaster.lean`, `CodecG.lean`, `BufferClient__Connect.lean`, `Spec/client/BufferClient__Connect.lean` | `masterAddr`, `replicaAddrs` | none |
+| `Proof/replica/ConnAddr.lean` | `addr_split` (five literals) | `replica_addr_split` (same statement) |
+| `Proof/replica/ConnSpecs.lean` | `replica.wildOf`, `replicaAddrs.contains`, `N ≤ 7` | `wildOf_eq` |
+| `Proof/replica/Conn.lean` | `replica.wildOf a = "0.0.0.0:" ++ port` (`rfl` on the split) | `getD_one_split` |
+| `Proof/replica/Reconcile.lean`, `ConnectToPeers.lean` | `replicaAddrs` | none |
+| `Proof/lib/RpcHttpHyps.lean` | docstring only (`":7001"`) | text |
+
+Besides these, the files h11 generalizes (`Inv.lean`'s client and replica counts, `L2Laws`, `SyncFits`,
+`master/New`) and the set-aside driver proofs (`old/swiftpaxos-driver/`), which phase 2 redoes over `d`
+(`deployRepr`, `WellFormed`'s `decide D.WF`, `wp_deploymentLit`, `SwCfg` from a well-formed `d`).
