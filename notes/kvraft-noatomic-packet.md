@@ -1361,3 +1361,17 @@ term-and-vote disjunct is not raised (`holds_raise`).
 - `fileHolds`, `holds_commit_only`, `kd_enter_now`: `StorageHolds`; the idle phase keeps `StorageHoldsTV`.
 - Specs: `Storage.saveReady` (no `split`), `openStorage` (the raised image), `newReplica` (`M = imgRaise f`,
   `bootLen = 0`); `splitAllowed` deleted. Links regenerated.
+
+### T3 (2026-12-01, lead): F3 bounds the drop witness by `D.term`; route R not needed for T3
+
+Helper g's Go test (`g3_test.go`): with raft's own messages G3 never occurs (1000 seeds, 564,797 `Ready`s); it occurs only
+when the restoring message is delivered before the leader could send it. The reason is F3 (`msgF3`, T2): a restoring
+message `M` (term ≥ the node's term ≥ the overwrite witness's leader `L'`) carries an entry or snapshot `D` holds, so
+either all its entries are of `M.term` (then `M.term = e0.term ≤ D.term`), the snapshot's term is at least `M.term`
+(`≤ D.term`, since `D` holds it), or the node has an entered acknowledgement of `M.term` (`≤ D.term`). So `L' ≤ D.term ≤`
+the lag state's term, and helper c's laws (`durPers_cutDrop`, `durPers_cutLagDrop`, `snapCert` from `M`'s sender at
+`M.term`) cover G3, G4 and G5 with `hist`, `okL`, `ackOk` and `lc_core` unchanged. Helper d's counterexample assumes the
+restoring message carries no fact. Route R (prototype `kvraft-noatomic-t3-p/2026-12-01` @ `6d6f497f29`, GO for R1–R6,
+R7 NO-GO) is paused, kept for the server's torn-`Save` tier if ever needed. (Helper f, paused before editing: `winOrd`
+inside `isWin` does not typecheck as the prototype placed it (`cq` is defined above `isWin`): `certR` would move into
+`voteJust`.) Posted on #66 (7306468852).
