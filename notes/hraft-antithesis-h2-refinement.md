@@ -5165,6 +5165,27 @@ client's `ant_syncGenE`), `tnRxLaw`/`tnReplyObl`/`replyStep` (12.8.b: `deliverOn
 
 **Built (helper hy, 2026-12-01).** 12.8.a as above, the client choosing `P' := True` (no `TnFl` yet: it needs `tnA`);
 12.8.b as above, `tnRepH` given the wire's fact for the receive's report. 12.8.c not built (waits on X3 in `ant_respLaw`).
+
+#### 12.8.e (helper hx, 2026-12-01): X3 built; rows K1, K2, XV amended before building the token
+
+**X3 built as tabled** (raft hook class): `tnArg … (.tn c) b := tnSt i b ∗ ▷ role i stCandidate ∗ ▷ ready i` (the `▷`s
+as the `state` cell's invariant holds them; the client's are timeless), `respLaw` at `(⊤ \ durN) \ stateN`;
+`respFire_tn_pw` (replacing `respFire_any`/`respFire_any_pw`, whose only caller was `timeoutNow`) opens `srvDurInv`, then
+the `state` cell, and reads it settled at `Candidate` by `durCore_cellObs` (main's ½ of the role, the cell's ¼ and the
+crash state's `tvOwn` ¼ exclude `cellObs`'s in-progress ¼: main's ½ alone does not, ½ + ¼ + ¼ = 1); `respFire` lifts the
+law by `fupd_mask_mono`. Kits: `respLaw_trivial` by `tnArg_true` (now also over `role`, `ready` = `True`).
+
+| # | row as written | what does not hold | amended |
+|---|---|---|---|
+| K1/T-1 | `respLaw(.tn)` sets `xf := true` "(all three pieces)", T-1 parks the role ¼ "into `roleSI`" | `respLaw` is a pure premise of `NewRaft` (`⌜respLaw γ rc i⌝`): its hypotheses are raft's (`tie`, `flight`, `chan`, …); `inv roleRN (roleSI …)` is allocated per raft context after the hooks are fixed, and no hypothesis carries it, so the law cannot open `roleSI` (nor update its ¼, nor read `pk` for XR) | client-side, no raft change: the deployment's **`tie` hook carries the role invariant**, `tie i g := tieF γ i g ∗ ∃ rc', inv roleRN (roleSI … rc' i)` (the per-context step has both when it persists the tie). The `rc'` is any: XR reads only `mirN`, `pndN`, the sync record (no `rc`). T-1's parked `roleW rc st` would need `rc' = rc`: not needed for XR; for TnR (12.8.c) the parked quarter can stay in the slot (`parked`), `TnR` reading the cell's value through `tnA` instead |
+| K2 | the reply's report sets `xfer` from `tnIn = true` "(the receive just before, b2)" | after b2 (hy's `ant_tnRep`), the reply's acceptance is given an arbitrary view `v` (another report may run between the two `Emit`s, B-1); `tnIn` (or `xfer`) at the reply is the content of 12.8.c's `TnR` (no role report changes the view between the two), not of b2 alone | K2 rests on 12.8.c (or on `TnRoleH` strengthened to `tnIn = true ∨ xfer = true` at the reply, which 12.8.c's proof gives with the same rows T-3, B-1) |
+| XV | `nodeInv`: `xf = true → v.xfer = true ∨ tnA ≠ none` | every report that clears `xfer` (follower and leader role reports, the adopt, the election write) must re-establish `nodeInv` with XV, and so must the generic report steps (`antV_report*`, `antV_apply`, ~34 acceptances), which do not know `xf`: XV in `nodeInv` reaches every report path | XV's placement re-examined before building: the clearing reports all open `roleSI` already (syncs, observers, the store windows); XV belongs where `xf` and the view meet at those reports (to design: a mirror of `xfer` kept by the role/stores paths, or XV checked in the generic register step from the `AccOk` of the event) |
+
+**Built now (hx)**: X3; the token `xf` (`AntNames.xf`, raft's ½ `xfStA`, `roleSI`'s ½ in `pvPart` with **XR**), K1 (via
+the `tie` hook), K3/K4 (the role law), K10/K11 (the election's close), K12-K14 (unchanged rows: the epoch and `xf` move
+independently). **Not built**: XV, K2, K9 (`XferH` stays open as `AntOpenAt.xfer`), 12.8.c. Until XV, `roleSI` holds `xf`'s
+other half (not a quarter).
+
 ### 12.7 (helper hv, 2026-12-01): races S and S2 fixed in the tracer's Go; tests, the 60-run batch, Antithesis's `wrap.go`
 
 Approved by coordinator-E (#68 comment 7304636748): the two tracer-only fixes below, the statement's text unchanged.
