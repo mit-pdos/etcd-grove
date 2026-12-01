@@ -526,3 +526,60 @@ Branch `epaxos-plain-a/2026-12-01`. `lake build Epaxos` on the VM: 3601 jobs, no
   (`serve` gone) and their importers `ServeHelpers`, `ServeReplica`, `ServerSpecs`, `ServerProof`,
   `ClientProof`, `Link`, and `KitSpecs` (the old `Client(c)`/`Orch()` specs). `BootLinked` builds
   unchanged (`epaxosnet`'s initializer order is the old one).
+
+### B1: the statement, the deployment's functions, `EpCfg` (done 2026-12-01, helper h29 of i76)
+
+Same branch. All in `Epaxos/{Spec,Proof}/github_com/imdea_software/swiftpaxos_epaxos/examples/epaxosnet/`:
+
+- **The statement** `Spec/.../TopLevelRobustness.lean`: §3's draft, compiled as written
+  (`epaxos_dist.{Deployment,deploymentLit,machines}`, `epaxos_robust.spec`).
+- **Defs** `DeployDefs.lean`: `hostB` (Go's `host`: the last colon's prefix), `hostOf` (the first's:
+  equal on a valid address, `AddrFacts.hostB_addrOk`), `portNat`, `rpcAddrOf`, `itoaB` (`itoaB_eq`:
+  `fmt.decimalNat`), the lists `addrs` (Go's `Addrs()`: master, replicas, clients), `rpcAddrs`,
+  `allAddrs`; **`Deployment.WF`** (`nr_eq` 5, `nc_pos`, `nc_le` 2^31 - 1, `nodup`, `ok`, `alone`: no
+  address but the master's has its port), decidable. `AddrFacts.lean`: swiftpaxos's, with the master's
+  wildcard (`WF.port_alone`, `WF.lisAccepts_wild`) and `hostB_addrOk`.
+- **Specs and proofs**: `AddrOk`, `decimal`, `portAlone` (swiftpaxos's, the same Go), `host`, `itoa`
+  (the kit's), `port` (new: the loop down to the colon, then `decimal`), `RPCAddr` (`host`, `port`,
+  `itoa`), `Deployment.Addrs`, `WellFormed` (`RET #(decide D.WF)`); `DeployRepr` (`v.Master' =
+  D.master`, the two slices read-only), `DeploymentLit` (`wp_deploymentLit`).
+- **`EpCfg.lean`** (class `EpCfg`: `cfgD`, `cfgWF`), under the names `Addrs.lean` gave (deleted):
+  `serverAddrs`, `replicaAddrs`, `replicaNodes` (still `[2..6]`: five replicas), `masterAddr`,
+  `peerAddrOf`, `replicaIp`, `portOf`, `rpcAddrOf` (as the master forms it, `Sprintf("%s:%d", ip,
+  port+1000)`), `replicaRpcAddrs`, `masterPort`, `masterLis`, `epClientAddrs`, `epStartAddrs`,
+  `epAddrs`; the facts the literals gave: `peerAddrOf_fmt`, `peerAddrOf_inj`, `replicaAddrs_eq`,
+  `rpcAddrOf_eq_dist` (the driver's `RPCAddr`), `*_ok`, `replicaAddrs_nodup`,
+  `masterAddr_not_replicaRpc`, `masterLis_ok`/`_master`/`_alone`, `wild_not_replicaRpc`,
+  `replicaIp_length`. `[EpCfg]` was added to the GF sections of `Interface/Client.lean`'s importers
+  (125 modules; `BootLinked`/`RpcBoot` without it); literal facts replaced in `Registry`,
+  `NetRpc/{Methods,Calls}`, `master/{Defs,Run,RunLoop,Register}`, `epaxos/New`, `replica/{New,Core}`
+  (`hL5` from `cfg_nr`), `Interface/Replica`, `Start` (`epAddrs_nodup`/`_ok`, `epLas_disj` from `WF`).
+
+### B2: the driver proofs and the top level (done 2026-12-01, helper h29 of i76)
+
+Same branch. `lake build Epaxos Dsverify` on the VM: 8251 jobs, no error, no `sorry`; **`epaxos_robust`
+proved**, `#print axioms`: Lean's three, `context.WithCancel.wp_proofValBg`, `context.WithValue.wp_proofPtr`,
+`net.http.wp_init_first`, `net.http.wp_initialize'`; `etc/tcb-report.py --collection
+etc/tcb-collections/epaxos.txt --check` matches (4 axioms, 0 sorries, 1 opaque). `old/epaxos-driver/` is
+empty and deleted.
+
+- **Entry specs** `Spec/.../epaxosnet/{Orch,Client,Master,Replica}.lean` (`spec` on `EpCfg.cfgD` from
+  the machine's share and `deployRepr v EpCfg.cfgD`; `specBad` on `¬ D.WF`, or an index `≥` the count);
+  `EntryBad.lean` (the four `wp_proofBad`, from `WellFormed.spec`).
+- **The client side** (`ClientProof.lean`): `Orch.wp_proof` (`remote.Check` at `d.Clients` itself,
+  read-only, `nc < 2^31`, `ops ≤ 2`), `Client.wp_proof` (`Op` on `d.Replicas`, `start(len(reps))`); no
+  client bound (Q2: none was needed; `Op`'s old `c < 10` was unused). `OpProof.lean`: `Op(reps, c, x)` at
+  `reps[c mod 5]` (`opAddr_get`).
+- **The servers** (`ServerProof.lean`, was `ServerProof`+`ServeReplica`): `Master.wp_proof` (`port(d.Master)`
+  = `masterPort`, `master.New(5, masterPort, …)`), `Replica.wp_proof` (`d.Replicas[i]`: `host`, `port`,
+  `register`, `epaxos.New` with `(5-1)/2`, `RPCAddr(a) = rpcAddrOf (i + 2)`); `ServeDefs`/`ServeHelpers`
+  (`digit`, `nodeConfig`), `ServerSpecs` (`serverRes`).
+- **Linking**: `Link.lean` (the deployment functions `wp_WellFormed` etc., `wp_Master`, `wp_Replica`,
+  `wp_Client`, `wp_Orch`, `wp_*_bad`); `ProgsLinked.lean` (vr's/swiftpaxos's: the four programs,
+  `machines_getElem?`, the shares `orchMach`, `clientPers`, `srvShare`, `epPs`, `epPs_split`, `wp_boot`
+  = `boot_epaxosnet` at the package table, `wp_*Prog`, `wp_*Prog_bad`); `TopLevelRobustness.lean`
+  (`by_cases d.WF`: `EpCfg := ⟨d, hD⟩`, `robust_of_distProtoLisRBTT` at `epAddrs` and `[masterLis]`,
+  `ep_start`, remote's map, protocols and pending library; malformed: the bridge at no address).
+
+Left (not this step's): Q6 (`etc/dsv-epaxos/port.py`, untouched), the bridge docstrings of the other kits
+(Q7), and a challenge export of epaxos (the coordinator's call).

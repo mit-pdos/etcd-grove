@@ -1,5 +1,5 @@
 /-
-`master.New(5, 7501, cfg, logger)`: the fresh master (`masterFresh`).
+`master.New(5, masterPort, cfg, logger)`: the fresh master (`masterFresh`).
 -/
 module
 

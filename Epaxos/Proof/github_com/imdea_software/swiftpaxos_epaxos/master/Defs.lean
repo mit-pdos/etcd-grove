@@ -2,7 +2,7 @@
 The master's predicates and the specs of its functions (the lab's
 `Epaxos/Interface/MasterSpec.lean`, restated over the generic world; tier "defs"):
 
-* `masterFresh m cfg logger`: the master as `master.New(5, 7501, cfg, logger)` builds it;
+* `masterFresh m cfg logger`: the master as `master.New(5, masterPort, cfg, logger)` builds it;
 * `masterLockInv γ m`: the invariant of `master.lock`: the registered replica nodes `ks`
   (distinct configured replica nodes) with their peer addresses, IPs and ports in `nodeList`,
   `addrList`, `portList` (owned, with `listUnset γ`, while fewer than five; read-only, with
@@ -118,8 +118,8 @@ variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions]
 
-/-- The master as `master.New(5, 7501, cfg, logger)` builds it (exclusive): its fields (`N` 5,
-`port` 7501, empty `nodeList`/`addrList`/`portList` of capacity 5, `nodes`/`leader`/`alive`/
+/-- The master as `master.New(5, masterPort, cfg, logger)` builds it (exclusive): its fields (`N` 5,
+`port` `masterPort`, empty `nodeList`/`addrList`/`portList` of capacity 5, `nodes`/`leader`/`alive`/
 `latencies` of length 5, `finishInit` false, `nextLeader` -1, the logger and the configuration,
 read-only, with no configured leader); the lock and its condition variable as `New` makes them. -/
 def masterFresh (m cfg logger : Loc) : IProp GF :=
@@ -273,7 +273,7 @@ variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [examples.epaxosnet.Assumptions]
 
-/-- `master.New(5, 7501, cfg, logger)` (as `serve(1, ...)` calls it), with a configuration with
+/-- `master.New(5, masterPort, cfg, logger)` (as `Master(d)` calls it), with a configuration with
 no leader and the non-verbose logger. -/
 abbrev master.New.specM : Prop :=
   ∀ (cfg logger : Loc) (c : config.Config),
@@ -326,7 +326,7 @@ abbrev Master.run.specM (γ : EpNames) (W : net.rpc.RpcWorld GF) : Prop :=
   {{ RET #(); True }}
 
 /-- `m.Run()` on the master `New` built: registers it on net/rpc's `DefaultServer`, serves
-net/rpc over HTTP on `":7501"` and runs `run()`; it returns only after a registration or listen
+net/rpc over HTTP on `masterLis` and runs `run()`; it returns only after a registration or listen
 error, or when `http.Serve` returns. The master's address is the only rpc address the wildcard
 takes that has a service (`W.SS = rpcSS γ`); the replicas' rpc addresses are dialed by `run()`. -/
 abbrev Master.Run.specM (γ : EpNames) (W : net.rpc.RpcWorld GF) : Prop :=

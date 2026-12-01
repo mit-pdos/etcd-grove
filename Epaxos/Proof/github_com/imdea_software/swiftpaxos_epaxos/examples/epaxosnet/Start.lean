@@ -1,8 +1,9 @@
 /-
 **The deployment's start** (the lab's `Epaxos/Top/Start.lean` and `Proof/top/StartLemmas.lean`,
 ported onto this port's vocabulary; notes/dsv-epaxos.md, "Next"): from the start's registry
-(`regCtx`), the addresses unset (the replicas' peer addresses `127.0.0.1:7502..7506`, their rpc
-addresses `127.0.0.1:8502..8506`) and the master's wildcard listener unset (`lisUnset ":7501"`,
+(`regCtx`), the addresses unset (the replicas' peer addresses `replicaAddrs`, their rpc addresses
+`replicaRpcAddrs`: the deployment's, `EpCfg`) and the master's wildcard listener unset (`lisUnset
+masterLis`,
 `Bridge.lean`'s `robust_of_distProtoLisRB`), allocate the ghost state and the invariants (the
 abstract key-value state's ghost variable, both halves; the fired outputs' map; the role registry
 `roleInv` with the escrows' names; the registry of the registration exchange; the peer streams'
@@ -11,11 +12,11 @@ and the replicas' framework state; the protocol invariant `epInv`), the net/rpc 
 handshake, as models-rpc-http's start builds it: served over HTTP at every address, `W.SS = rpcSS γ`, its
 connection registry `regInv W`), set the replica addresses' protocols
 (`repDialP`/`repAccP`, `addrs_set_proto`) and the rpc listeners' (`RpcHttpAddr.rpcLisP_set` at
-`":7501"` and at each `rpcAddrOf k`, an exact listener: `addrUnset_lisUnset`), and hand out each
+`masterLis` and at each `rpcAddrOf k`, an exact listener: `addrUnset_lisUnset`), and hand out each
 machine's resources (`masterRes`, `replicaRes`, the client machines' `clientInvs`, the store's
 `own_state`).
 
-The client machines' addresses (`127.0.0.1:7511..7520`) are remote's (their protocols are the
+The client machines' serve addresses (`epClientAddrs`, `d.Clients`) are remote's (their protocols are the
 client side's): `ep_start` does not take them; `epAddrs` lists them for the bridge.
 
 The rpc part is over a machine heap (`RpcHttpHyp` is a class over `HeapGS`); `ep_ghost_start` is
@@ -328,7 +329,7 @@ abbrev hsReq : List w8 := connectReq defaultRPCPath
 abbrev hsAns : List w8 := connectAns
 
 /-- The master's machine (server 1): the right to fix the node list, its wildcard listener's rpc
-protocols (`":7501"`), every replica's rpc address (it dials them), the rpc world's registry. -/
+protocols (`masterLis`), every replica's rpc address (it dials them), the rpc world's registry. -/
 def masterRes (γ : EpNames) (W : net.rpc.RpcWorld GF) : IProp GF :=
   iprop(listUnset γ ∗ RA.rpcLisP W masterLis hsReq hsAns ∗
     ([∗list] k ∈ replicaNodes, RA.rpcAddrP W (rpcAddrOf k) hsReq hsAns) ∗

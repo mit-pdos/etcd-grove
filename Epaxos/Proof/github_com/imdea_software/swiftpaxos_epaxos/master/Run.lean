@@ -165,8 +165,8 @@ theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       _ _ _ _ (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int _)
       .nil) $$ [$Hfmt $Hsl3] as %addr ⟨-, %Haddr⟩
   have haddr := sprintf_colon_int _ _ Haddr
-  have h7501 : go!":" ++ fmt.decimal (sint.Z masterPort) = masterLis := rfl
-  rw [h7501] at haddr
+  have hlis : go!":" ++ fmt.decimal (sint.Z masterPort) = masterLis := rfl
+  rw [hlis] at haddr
   subst haddr
   wp_apply (hListen go!"tcp" net.tcpNet_tcp masterLis) $$ [] as %li %err Hres
   · isplitr

@@ -2,11 +2,11 @@
 The master's registration and the replicas' ids (`notes/stage1-plan.md`, "Design details":
 Registration and replica ids), over the global ghost state:
 
-* **The addresses** of the deployment (`ServerAddrs()`, `examples/epaxosnet/kit.go`):
-  server `k` (`Server(k)`; k = 1 the master, 2..6 the replicas) is at `127.0.0.1:(7500+k)`;
-  replica `k` registers `("127.0.0.1", 7500 + k)`, i.e. its peer/client address `peerAddrOf k`
-  (`serverAddrs[k - 1]`), and serves rpc on `rpcAddrOf k` (`127.0.0.1:(8500+k)`); the master is
-  `masterAddr` (`127.0.0.1:7501`, listening on the wildcard `":7501"`).
+* **The addresses** of the deployment (`EpCfg`, `examples/epaxosnet/EpCfg.lean`): server `k` (k = 1
+  the master, `Master(d)`; 2..6 the replicas, `Replica(d, k - 2)`) is at `serverAddrs[k - 1]`;
+  replica `k` registers `(replicaIp k, portOf k)` (its address's host and port), i.e. its
+  peer/client address `peerAddrOf k`, and serves rpc on `rpcAddrOf k` (its port plus 1000); the
+  master is `masterAddr` (`d.Master`, listening on the wildcard `masterLis`, `":" ++ its port`).
 * **The final node list** (write-once): `listUnset γ` (exclusive, the master's: the right to fix
   the list) and `listFinal γ L` (persistent: the list is `L`, a permutation of the five replica
   peer addresses `replicaAddrs`). The master fixes it once its `nodeList` holds five entries
