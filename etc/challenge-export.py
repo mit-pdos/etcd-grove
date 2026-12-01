@@ -18,8 +18,9 @@ Usage:
                                            Lean: the gates' check)
 
 What DIR holds: the tracked tree, but the example's own proofs (every module of its `proof_roots` that is
-neither in the statement's import closure nor `give`n), every other example's Lean (the kits' trees,
-the other plain parts), and what the lab keeps to itself (notes, coordination, the experiment scripts,
+neither in the statement's import closure nor `give`n), every other example's proofs (the kits' trees,
+the other plain parts' Spec/Proof; but what gen-init needs: their generated initializers that are no
+proof and what those import), and what the lab keeps to itself (notes, coordination, the experiment scripts,
 this script and etc/challenges/); the goal's file as a `sorry` stub; CLAUDE.md from
 etc/challenges/challenge-CLAUDE.md; the skill; CHALLENGE.txt (provenance; `left-gen-init:` lines, the
 generated files gen-init --check skips while absent). DIR.lab: prompt.txt (from
@@ -126,14 +127,15 @@ def translation(m):
 
 
 def other_roots(c):
-    """The other examples' Lean, as module prefixes: the kits' trees (`Dsverify.{Proof,Spec}.<root>`,
-    kitgen's `kit_roots`, and `Dsverify.Scratch`) and the other plain parts' whole roots."""
+    """The other examples' Lean proofs, as module prefixes: the kits' trees (`Dsverify.{Proof,Spec}.<root>`,
+    kitgen's `kit_roots`, and `Dsverify.Scratch`) and the other plain parts' `<Root>.{Spec,Proof}` (their
+    translations stay: gen-init reads them)."""
     roots = ['Dsverify.Scratch']
     for _, m in kg.kit_files().items():
         for r in kg.kit_roots(m):
             roots += [f'Dsverify.Proof.{r}', f'Dsverify.Spec.{r}']
     parts = {n: p for n, p in kg.plain_parts().items() if n != c['name'] and p['root'] != c['root']}
-    roots += [p['root'] for p in parts.values()]
+    roots += [f'{p["root"]}.{t}' for p in parts.values() for t in ('Spec', 'Proof')]
     return roots, parts
 
 
@@ -170,9 +172,19 @@ def plan(c, gen_paths=None):
             die(f'give pattern {p!r} matches no module')
     gen_left = sorted(p for p in gen_paths if p.endswith('.lean') and under(path_mod(p), roots)
                       and path_mod(p) not in allow)
+    # the other examples': only what etc/gen-init.py needs to run and --check (it finds each package's
+    # fact by its `IsPkgInit` instance, in the package's `Base.lean`), as kitgen's export keeps the other
+    # kits': their generated initializers and package tables that are no proof (not `InitLinked`, which
+    # is left out and skipped as `left-gen-init`) with what those import; never a proof
     oroots, parts = other_roots(c)
+    ogen = [m for m in gen if under(m, oroots) and m in imports and tiers.get(m) in ('spec', 'defs')]
+    others = {m: 'generated' if m in gen else 'imported by generated'
+              for m in kg.closure(ogen, imports) if under(m, oroots)}
+    bad = sorted(m for m in others if tiers.get(m) not in ('spec', 'defs'))
+    if bad:
+        die('another example\'s generated initializers import its proofs:\n  ' + '\n  '.join(bad))
     return dict(allow=allow, cs=cs, gen_left=gen_left, oroots=oroots, parts=parts, tiers=tiers,
-                imports=imports, gen_paths=gen_paths)
+                imports=imports, gen_paths=gen_paths, others=others)
 
 
 def excluded(f, c, pl):
@@ -197,15 +209,15 @@ def excluded(f, c, pl):
     if re.match(r'etc/tcb-collections/dsv-\w+\.txt$', f):
         return 'a kit\'s trust-base baseline'
     for n, p in pl['parts'].items():
-        if top == p['root'] or f == p['tcb']:
-            return f'another example\'s proof ({n}, the part {p["root"]}/)'
+        if f == p['tcb']:
+            return f'another example\'s trust-base baseline ({n})'
     if f.startswith('etc/kitlibs-check-test/'):
         return 'kitlibs-check\'s validation (rabia\'s reference KitLibs)'
     if f.endswith('.lean'):
         m = path_mod(f)
         if under(m, c['proof_roots']) and m not in pl['allow']:
             return 'the example\'s proof'
-        if under(m, pl['oroots']):
+        if under(m, pl['oroots']) and m not in pl['others']:
             return 'another example\'s proof'
     return None
 
@@ -349,6 +361,8 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
             fh.write(f'axiom {a["name"]} ({a["why"]})\n')
         for m, why in sorted(allow.items()):
             fh.write(f'allow {m} {why} {pl["tiers"][m]}\n')
+        for m, why in sorted(pl['others'].items()):
+            fh.write(f'other {m} {why} {pl["tiers"][m]}\n')
         for f, why in sorted(left.items()):
             fh.write(f'left {f} ({why})\n')
         for x in tier_left:
@@ -378,12 +392,11 @@ def leak_check(c, dest):
             bad.append(f'leak: {m} (the example\'s, neither the statement\'s closure nor given)')
         elif f'.{owned}.' in f'.{m}.' and not translation(m) and m not in allow:
             bad.append(f'leak: {m} (a module of the example\'s package path {owned}, not given)')
-        elif under(m, pl['oroots']):
-            bad.append(f'leak: {m} (another example\'s)')
+        elif under(m, pl['oroots']) and m not in pl['others']:
+            bad.append(f'leak: {m} (another example\'s, not one gen-init needs)')
     for n, p in pl['parts'].items():
-        for x in (p['root'], p['tcb']):
-            if os.path.exists(os.path.join(dest, x)):
-                bad.append(f'leak: {x} (another example\'s, {n})')
+        if os.path.exists(os.path.join(dest, p['tcb'])):
+            bad.append(f'leak: {p["tcb"]} (another example\'s baseline, {n})')
     for p in ('notes', 'old/dsverify', 'etc/kitlibs-check-test', CONF_DIR, ME):
         if os.path.exists(os.path.join(dest, p)):
             bad.append(f'leak: {p}')
@@ -460,7 +473,8 @@ def main():
                 die(f'{ex}: {mod_path(c["statement"])} has no `def {c["theorem"]}.spec` in namespace {c["namespace"]}')
             prompt(c)
             print(f'challenge-export: {ex}: ok ({len(pl["allow"])} modules given, the statement\'s closure '
-                  f'{len(pl["cs"])}, {len(pl["gen_left"])} gen-init outputs left out)')
+                  f'{len(pl["cs"])}, {len(pl["gen_left"])} of its gen-init outputs left out, {len(pl["others"])} '
+                  f'modules of other examples kept for gen-init)')
         return
     if not a.args:
         ap.error('EXAMPLE required')
@@ -471,8 +485,8 @@ def main():
             print(f'allow {m} {why} {pl["tiers"][m]}')
         for f in pl['gen_left']:
             print(f'left-gen-init {f}')
-        for r in pl['oroots']:
-            print(f'other {r}')
+        for m, why in sorted(pl['others'].items()):
+            print(f'other {m} {why}')
         return
     if len(a.args) != 2:
         ap.error('EXAMPLE DIR required')
