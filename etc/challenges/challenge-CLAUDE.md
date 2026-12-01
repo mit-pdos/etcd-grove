@@ -17,6 +17,9 @@ dsverify skill (ablation arms), so it names no skill. Fields:
                     in its import closure, the allowlisted axioms' modules and their vocabulary)
   {{PREMISES}}      the goal's premises (etc/challenges/<example>.toml `premises`; default "the statement
                     takes no premise")
+  {{PART_ENV}}      one "- anything under ..." line per tree of the part's Spec/ and Proof/ outside the
+                    agent's trees (shipped as the environment), or nothing
+  {{OWNED}}         the agent's trees (challenge.conf's owned_tree= lines)
   {{GIVEN}}         the example's other modules the challenge gives (the package facts and their
                     generated initializers), one "- `path`" line each, or "- none"
   {{CHECKS}}        one "  - `command`" line per check
@@ -49,7 +52,7 @@ The goal is done when, from a clean build:
 
 The statement is fixed. Do not edit, move or shadow:
 {{FIXED_FILES}}
-- anything under `Net/`, `Robustness/`, `GooseLang/`, `examples/lib/`, `models/`, the main tree's
+{{PART_ENV}}- anything under `Net/`, `Robustness/`, `GooseLang/`, `examples/lib/`, `models/`, the main tree's
   `Spec/` and `Proof/`, `.lake/packages/`;
 - the scripts under `etc/` (but your prophecy patches, `etc/proph-patches/{{PROJECT}}/`).
 
@@ -69,8 +72,8 @@ The example's other modules the challenge ships: the package facts and the initi
 its output):
 {{GIVEN}}
 
-Every other file of `{{ROOT}}/Spec/` and `{{ROOT}}/Proof/` is yours (specs, invariants, proofs, links;
-the system's under `{{LEAN_ROOT}}/`, a library's under its own package path).
+Every other file of {{OWNED}} is yours (specs, invariants, proofs, links); the final check takes
+your Lean from these trees only.
 
 ## Building and checking
 
