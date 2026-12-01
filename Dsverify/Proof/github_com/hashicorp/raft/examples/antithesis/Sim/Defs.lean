@@ -674,7 +674,10 @@ term token, the node's term at least `t`. (2026-11-30, helper sf: an ack's meani
 leader's commit index past it and its leaderships of the ack's term or later over", which its leader's
 re-election breaks: `BecomeLeader` records a leadership at the node's term, never over. It is now: its
 leadership recorded, and the ack in `msgs`, or its leader past its term with the commit recorded, `RecI`,
-at a term within each of its later leaderships, `cidxRec`. Stable: `tok_stable`.) -/
+at a term within each of its later leaderships, `cidxRec`. Stable: `tok_stable`.) (2026-12-01, helper hn: a pre-vote
+request's fact, `PvTok`: in `msgs`, or its candidate at its term or past it, `Garbage`'s condition (B 41-43); minted by
+its `rpc.send` when the binding adds it, `sim_sendPrevoteF`, so that the replier's grant can mint the pre-grant.
+It was `False`, no token of a pre-vote request.) -/
 def TokOk (S : State) : Tok → Prop
   | .fact m =>
     if m.type = go!"vote" then m ∈ S.msgs ∨ S.over m.term = true
@@ -688,6 +691,7 @@ def TokOk (S : State) : Tok → Prop
       (S.currentTerm[posN S m.dst]! > m.term ∧ S.commitIndex[posN S m.dst]! ≥ m.index ∧
         RecI S (S.currentTerm[posN S m.dst]!) m.index ∧
         ∀ l ∈ S.leaders, l.server = m.dst → l.term ≥ m.term → S.over l.term = true ∨ RecI S l.term m.index))
+    else if m.type = go!"prevote" then m ∈ S.msgs ∨ m.term ≤ S.currentTerm[posN S m.src]!
     else False
   | .term n t => S.currentTerm[posN S n]! ≥ t
   | .leader n T => ({ server := n, term := T } : LeaderRec) ∈ S.leaders
