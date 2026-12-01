@@ -1711,3 +1711,57 @@ files of 37.2 still name the deleted scaffold or the changed lemmas. No spec tex
 | `ReadAllFiles`, `ReadAllLoop`, `ReadAllInv`, `ReadAllPure`, `ReadAllWFPure` | check |
 | `ReadAllSegment`, `ReadAllEnd`, `ReadAllLoopP`, `WAL__ReadAll`, `UnsavedDefs`, `Unsaved`, `VsePure`, `VseAttempt*`, `validSnapshotEntriesPinned`, specs | broken / not started (37.2) |
 | all others | as §36.3 |
+
+## 38. W1T-32 (2026-12-01): §37.2 items 1-3 done (WIP); STOPPED before step 11's VSE: `validSnapshotEntries.lean`'s §15.2 text does not match the file (a decision)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t32-wip.patch` (`git apply` on the head; = W1T-31's patch plus this session's edits; **no
+`sorry`**). The tree does not build yet (step 11's files). No spec text changed (step 12 not started).
+
+### 38.1 Done (each checked with `etc/lean-check.py -a --fast`, 0 errors)
+- `ReadAllSegment`: `readAll_segment_records` carries `Y` (head of type 0) from `walReadFiles_running`; new pure
+  `split_pre_zero` (a non-type-0 record after non-type-0 records, in `X ++ Y` with `Y` headed by type 0, is in `X`);
+  `readAll_crc_count` takes `h0` (no record of the read has type 0: `Y = []`); `readAll_crc_lock` and
+  `readAll_crc_boundary` take `hacc : ∀ x ∈ acc, x.typ ≠ 0#64`.
+- `ReadAllEnd`: `walReadFiles_running_end_strong` deleted; `walReadFiles_running_end_no0` (premise `h0`, `Z = []`).
+- `ReadAllLoopP`: new `rdLoopP_typ_ne` (`accA ++ accP` has no type 0: `foldlM_raStep_typ_ne hL.fold`, `pendT`) and
+  `rdLoopP_memTW` (an accepted record not of type 0 is in `R0.recs.takeWhile (·.typ ≠ 0)`); `rdLoopP_eof_wal` uses `_no0`.
+- `WAL__ReadAll`: the unused `hendP` deleted; `readAll_crc_boundary … (rdLoopP_typ_ne hL)`; `hdec0`'s second half is
+  `r.typ ≠ 0 → RecMd` (via `rdLoopP_memTW`), the metadata arm passes `metadataType ≠ 0`.
+- `VsePure`: `vseOut_running` takes `hnt : ¬ TailTorn` (`walReadFiles_running_nt`).
+
+### 38.2 The stop: §15.2's second item does not fit `validSnapshotEntries.lean`
+§15.2 gives `Spec/.../validSnapshotEntries.lean:64-65` the same Before/After as `ValidSnapshotEntries.lean:60-61`.
+The file's text is different: `specPinned`'s post is `(⌜err ≠ nil⌝ ∗ wal.vseErrIs err) ∨ (⌜err = nil⌝ ∗ ∃ ps, sl ↦*□ ps ∗
+walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))`, with no `o`, no `ic`, and no commit (the update is
+committed and the segments pinned once, before the retry loop, in `walInv_openAll`, `VsePin.lean:93`). So "§15.2
+exactly" cannot be applied there. Recommended (all else internal):
+- `specPinned`'s last disjunct → `walSnapsAt ps (walValidSnaps …) ∨ ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L`
+  (spec text, beyond §15.2 as written: the coordinator decides);
+- the insertion into `Tc` at the commit, in `walInv_openAll` (internal): its post's pinned arm gains
+  `⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI dir ic` (`T = ∅` under the lock token, so `TornReg`'s halves hold; `TornHandle`
+  from the exact tail, §31.2 item 7); `ValidSnapshotEntries`' proof combines it with `specPinned`'s post into §15.2's
+  first item exactly. `Unsaved` (same `walInv_openAll`) drops the new conjunct.
+
+### 38.3 Step 11's loop form (worked out, not written)
+- `vse_step` (`VseAttemptPure:290`): `hFA : FilesAt … ∨ T`, `hz : ¬ T → ∀ y ∈ R0.recs, y.typ ≠ 0` in place of `hR0z`;
+  concludes `FilesAt' ∨ T` (`filesAt_ok`'s type-0 exit: `T` by cases, else `hz`). VSE's loop invariant
+  (`validSnapshotEntriesPinned:225`) `FilesAt ∨ TailTorn …`; `hR0` (`RecDec` of every record) unchanged.
+- `vse_exit_streams` (`VseAttemptLemmas:62`): no `hR0z`; conclusion `⌜∃ rest, R0.recs = acc ++ rest ∧ ∀ y ∈ rest.head?,
+  y.typ = 0⌝ ∨ (IoE ∗ notUeof)`. VSE's not-torn branch: `rest = []` by `readFiles_typ'`(`hnt`), then `vseOut_running`.
+- `Unsaved` returns an error at a type-0 record (its `default` arm), so its arms pass `r.typ ≠ 0` (a `vse_step`
+  variant), and `unsaved_blank` (`UnsavedDefs:133`) generalizes to a prefix `acc` of the read whose rest is headed by
+  type 0 (the history and pending records have known nonzero types, so they are a prefix of `acc`); `running_typ`
+  (`:202`) likewise over `acc`.
+
+### 38.4 Next, in order
+1. The coordinator decides 38.2. 2. 38.3 (`VseAttemptPure`, `VseAttemptLemmas`, `UnsavedDefs`, `Unsaved`,
+`validSnapshotEntriesPinned`), `VsePin`'s insertion, `ValidSnapshotEntries`; step 12 (spec texts, `Link`, WalTester's
+`restartRead`); step 13.
+
+### 38.5 Per-file table (changes over §37.3)
+| file | state |
+|---|---|
+| `ReadAllSegment`, `ReadAllEnd`, `ReadAllLoopP`, `WAL__ReadAll`, `VsePure` | check |
+| `UnsavedDefs`, `Unsaved`, `VseAttemptPure`, `VseAttemptLemmas`, `validSnapshotEntriesPinned`, `VsePin`, `ValidSnapshotEntries`, specs | broken / not started (38.2-38.4) |
+| all others | as §37.3 |
