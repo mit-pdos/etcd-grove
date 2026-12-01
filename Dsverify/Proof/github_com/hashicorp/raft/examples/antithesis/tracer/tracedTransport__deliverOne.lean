@@ -337,7 +337,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         isplitr
         · ipureintro; simpa using Hrd
         iright; iright; ileft
-        iexists p, rq, c0, T, li, lt, γs
+        iexists p, rq, c0, T, li, lt, e, γs
         isplitr
         · ipureintro; simp
         iframe Hp Hrq Hann Hchan

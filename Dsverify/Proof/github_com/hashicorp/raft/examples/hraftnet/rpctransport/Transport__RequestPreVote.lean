@@ -101,7 +101,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
           word
         isplitl
         · iapply (raftSvc_RequestPreVote γ snapP wa j _ _).2
-          iexists ⟨⟨rq.RPCHeader'.ProtocolVersion', c, c⟩, rq.Term', rq.LastLogIndex', rq.LastLogTerm'⟩, c, T, li, lt
+          iexists ⟨⟨rq.RPCHeader'.ProtocolVersion', c, c⟩, rq.Term', rq.LastLogIndex', rq.LastLogTerm'⟩, c, T, li, lt, e
           isplitr
           · ipureintro; exact ⟨rfl, HT, HLI, HLT, Hpv, rfl, rfl⟩
           isplitl [Hwr]; · iexact Hwr
