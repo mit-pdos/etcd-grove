@@ -1765,3 +1765,47 @@ exactly" cannot be applied there. Recommended (all else internal):
 | `ReadAllSegment`, `ReadAllEnd`, `ReadAllLoopP`, `WAL__ReadAll`, `VsePure` | check |
 | `UnsavedDefs`, `Unsaved`, `VseAttemptPure`, `VseAttemptLemmas`, `validSnapshotEntriesPinned`, `VsePin`, `ValidSnapshotEntries`, specs | broken / not started (38.2-38.4) |
 | all others | as §37.3 |
+
+## 39. W1T-33 (2026-12-01): §38.2 decided and in the ledger; step 11's loop and `Unsaved` done (WIP); next `VsePin`'s insertion
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only; `b506165f36` the ledger
+amendment). Lean is uncommitted, `/shared/tmp/w1type/w1t33-wip.patch` (`git apply` on the head; = W1T-32's patch
+plus this session's edits; **no `sorry`**). The tree does not build yet (`VsePin`, `ValidSnapshotEntries`, then the
+other two spec texts). One spec text changed so far: `validSnapshotEntries.specPinned` (the decided form, below).
+
+### 39.1 Done (each checked with `etc/lean-check.py -a --fast`, 0 errors)
+- Ledger: the 2026-11-30 W1 entry amended with `specPinned`'s before/after and the decision (`b506165f36`).
+- `VseAttemptPure`: `vse_step` over `FilesAt ∨ T` with `hz : ¬ T → r ∈ R0.recs → r.typ ≠ 0` (`hR0z` gone);
+  `vse_step_ne0` (`T := False`, premise `r.typ ≠ 0`) for `Unsaved`.
+- `VseAttemptLemmas`: `vse_exit_streams` takes `FilesAt ∨ T`, concludes `⌜(∃ rest, R0.recs = acc ++ rest ∧ ∀ y ∈
+  rest.head?, y.typ = 0) ∨ T⌝ ∨ (IoE ∗ notUeof)`.
+- `UnsavedDefs`: `running_typ` deleted; `walTypKnown_ne0`, `segsPend_typ`, `prefix_of_typ0`; `unsaved_blank` takes
+  `∃ rest, recs = acc ++ rest ∧ rest headed by type 0` (the history's records are a prefix of `acc`).
+- `Unsaved`: the default arm is proved (`fmt.Errorf`, every file closed, `false`): the proof gains the callee
+  `wp_Errorf : fmt.ErrorfErrs.spec` (Link: regenerate); `hdec0` by `vsLoop_ok`; arms by `vse_step_ne0`.
+- `Spec/.../validSnapshotEntries.lean`: `specPinned`'s last disjunct `walSnapsAt ps (walValidSnaps …) ∨
+  ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L` (decided), header sentence.
+- `validSnapshotEntriesPinned`: loop invariant `FilesAt ∨ TailTorn walCodec Mr d lay`; `hR0z` under `¬ TailTorn`;
+  the success end cases on `TailTorn` (torn: the new disjunct with `L := vseColl …`; else `rest = []` by
+  `readFiles_typ'`, `vseOut_running … hnt`).
+
+### 39.2 Next, in order
+1. **`VsePin.walInv_openAll`** (`VsePin.lean:93`): the pinned arm gains `⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI dir ic`.
+   Needs (none exists yet): `Ghost.walTornAuth_insert` (`walTornAuth Tc` with `incOf I dir = ic`, from the
+   `walIncS` agreeing with `walDirIsI`'s incarnation piece ⇒ `walTornAuth ({dir} ∪ Tc) ∗ walTornI dir ic`; a
+   ghost-map insert or the existing persistent element), and an `Inv` lemma `walTornRes_insert` (TornReg's first
+   half for `dir` from `T !! dir = none` under the lock token, the second unchanged; `tornIn s Ls dir` from
+   `TailTorn` and `TornHandle`, the latter from the exact tail, §31.2 item 7), threaded through
+   `walInvBody_pinAll` (or a wrapper after it, before `Hcl`). Insert before the commit's `Hcl`, after `pinAll`.
+2. **`ValidSnapshotEntries`**: combine `specPinned`'s post with item 1's disjunct into §15.2's first item (spec
+   text exactly §15.2), plus its docstring sentence.
+3. **`WAL.ReadAll`** spec text (§15.2) and its proof's use of the atomic precondition; `etc/gen-link.py --walfs`
+   (with `LAKE_OPTS`); WalTester's `restartRead` (its TOP-LEVEL statement unchanged).
+4. Step 13: full build, `etc/tier-check.py --check`, `etc/tcb-report.py --check` + the three WAL collections.
+
+### 39.3 Per-file table (changes over §38.5)
+| file | state |
+|---|---|
+| `VseAttemptPure`, `VseAttemptLemmas`, `UnsavedDefs`, `Unsaved`, `validSnapshotEntriesPinned`, spec `validSnapshotEntries` | check |
+| `Ghost` (`walTornAuth_insert`), `Inv`/`VsePin` (insertion), `ValidSnapshotEntries`, specs `ValidSnapshotEntries`/`WAL__ReadAll`, `WAL__ReadAll` proof, `Link`, WalTester | not started (39.2) |
+| all others | as §38.5 |
