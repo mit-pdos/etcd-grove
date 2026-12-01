@@ -1576,3 +1576,50 @@ Then item 6 (step 8) as §31.2.
 | `TailSyncPendE` | `:233` (step 8); not rechecked against the new `tornIn` |
 | others naming `tornIn` (`Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv`) | not rechecked (generic lemmas only; expected to pass) |
 | all others | as §33.3 |
+
+## 35. W1T-29 (2026-12-01): §34.2 items 1-3 and 4 (the generic half) done; next item 5 (`repTie`), 6, then step 8
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t29-wip.patch` (`git apply` on the head; = W1T-28's patch plus this session's edits; still the
+`-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be committed). The tree does not build. Decision in force: (B') of
+§31.2 with §32.2's repair; §34.2's forms (approved, internal).
+
+### 35.1 Done (each checked with `etc/lean-check.py -a --fast`, 0 errors)
+- **`Inv.lean`**: `walLentRes_lookupB` (raw token `walLentTokBB … p b`; `walLentRes_lookup` now derived from it);
+  `walLentRes_tt_lentB` (kind `true`, raw token, `hd : b = true → tt dir → tt' dir`).
+- **`TailAccW.lean`** (item 1-2): `walTailKeyLB dir γ ok bt` (`some (k, true)` ↦ `walLentTokBB … true bt`, else
+  `walTailKeyL`), `_of_ne`, `_none`, `_false`, `_true`, `walTailKeyL_toLB`/`walTailKeyLB_toL` (for `ok ≠ some (_, true)`),
+  timeless; `walTailKeyLB_lookup`, `walTailKeyLB_same`, `walTailKeyLB_tt` (`tt1 d := (d ≠ dir ∨ ((∃ k, ok = some (k,
+  true)) ∧ bt = true)) ∧ tt d`). `walInvBody_tailW` takes `bt`, `walTailKeyLB` in and out; its continuation's pure premise
+  gains `∀ k, ok = some (k, true) → bt = true → TailTorn C Mr d lay → TornHandle C Mr d lay → TornHandle C Mr d (tailLay
+  lay pre g wr')`; the `tornIn_lay` step is now direct (`tt1` → `tornIn s Ls'`).
+- **`TruncSup.lean`** (items 3-4): `walInvBody_tailW_same` takes `bt` (default `false`); `truncFinP Mr dir γ ok bt …`
+  holds `walTailKeyLB` and the fact `∀ k, ok = some (k, true) → bt = true → wr = (tailStream Mr H md cuts).length ∧
+  TornAt walCodec ((bs0.take tg).map (·.1)) wr (tailCrc Mr H md cuts)` (the `wr = |tailStream|` half replaces §34.2's
+  "`z0 = wr` from `TailTorn` and `hS`": `walTail_truncFin` has no `hS`); `walTail_truncFin` takes `bt`, returns
+  `walTailKeyLB`, discharges the landed case's premise (`rzLand`'s bytes `bs0.take tg`, `z0` by `TailTorn`'s first
+  conjunct and `tailStream_eq`). `walTail_truncSup` gains `hok : ∀ k, ok ≠ some (k, true)` (callers `TruncWalTail`,
+  `ZteWalTail` pass `fun _ h => by cases h`), runs with `bt := false`.
+- Callers with `bt := false`: `GrowSup` (also `walTail_growLand`/`_growUndone`'s `Hclose` statements gain the conjunct),
+  `TailWriterW`, `TailWriterWNE`, `ReadAllSynced` (conversions `walTailKeyLB_none`, `walTailKeyL_toLB`/`_toL`).
+- `ZteWalTail:223`: `tornIn`'s fourth conjunct in a pattern (W1T-28's clause).
+
+### 35.2 Next, in order
+1. **Item 5, `TruncSupRep`** (fails now: `walInvBody_tailW … (some (k, true))` at `:192` needs `bt`, `truncFinP` at
+   `:301` needs `Mr bt` and the fact): `repTie` with the raw token `walLentTokBB dir γ k true b` (so `walTail_truncSupR`
+   passes `bt := b`), the prefix half and `b = true → TornAt ((bs.take tg).map fst) wr c`, as §34.2 item 5; the start's
+   premise (the `rzSeg` layout keeps the bytes' values); the finish's `wr = |tailStream|` is `hS`.
+2. **Item 6, `RepairTruncate`** (`walInv_open` before splitting, the `Inv.lean` read-only lemma: `walInvBody` + raw
+   token + tail half → `b = true → TornHandle`), as §34.2 item 6.
+3. Step 8 (`TailSyncPendE:233`, `FdatasyncLentE`, `RepairFsync`); recheck `Append`, `CutAuLemmas`, `TailAcc`,
+   `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv` (W1T-28's fourth `tornIn` conjunct: patterns `⟨d', la', h1, h2, h3⟩`
+   need a fourth slot, as `ZteWalTail:223`); then §22.1 steps 10-13.
+
+### 35.3 Per-file table (changes over §34.3)
+| file | state |
+|---|---|
+| `Inv`, `TailAccW`, `TruncSup`, `GrowSup`, `TailWriterW`, `TailWriterWNE`, `ReadAllSynced`, `TruncWalTail`, `ZteWalTail` | check |
+| `TruncSupRep`, `RepairTruncate` | item 5/6 (not started) |
+| `TailSyncPendE` | `:233` (step 8); not rechecked against the new `tornIn` |
+| others naming `tornIn` (`Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv`) | not rechecked |
+| all others | as §33.3 |
