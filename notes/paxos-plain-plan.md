@@ -557,3 +557,31 @@ pending: if he chooses (b), `WellFormed` gains `len(d.Acceptors) = 3` and nothin
   `1 ≤ me ≤ nA + nL` (acceptor iff `me ≤ nA`). `examples/paxosnet/Addrs.lean` (the kit's literal
   addresses) deleted. The protocol needs no `addrs.Nodup` and no `addrOk`: those are the network
   start's (B1/top level).
+
+### B1: the statement, the deployment, the deployment class (done 2026-12-01, helper h28)
+
+Same branch. `lake build Paxos` green (3169 jobs), no `sorry`, no axiom; `etc/tier-check.py --check` ok.
+
+- **The statement** `Paxos/Spec/github_com/xiang90/paxos/examples/paxosnet/TopLevelRobustness.lean`: §3's
+  draft as written (`paxos_dist.{ClientAddrs,Deployment}`, `deploymentLit`, `machines`,
+  `paxos_robust.spec`).
+- **Defs** `Proof/.../paxosnet/DeployDefs.lean`: `Deployment.{cliPaxosAddrs,serveAddrs,paxosAddrs,addrs}`
+  (Go's `PaxosAddrs(d)`, `serveAddrs(d)`, `Addrs()`), `na`, `nl`, `nc`, `maxAcceptors`/`maxLearners`/
+  `maxClients` 1000, **`WF`** (decidable), `length_*`; `DeployRepr.lean` (`deployRepr v D`: the three
+  slices, `deployRepr_lens`); `DeploymentLit.lean` (`wp_deploymentLit`: the two string slices by
+  `wp_sliceLit_exprs` at `strLitE a = Val #a`, the clients' as rabia's).
+- **Specs and proofs**: `Spec/.../{AddrOk,decimal,WellFormed,Deployment__Addrs,PaxosAddrs}.lean`, their
+  proofs in `Proof/.../paxosnet/` (`AddrOk`, `decimal`: rabia's, the Go byte for byte the same;
+  `WellFormed`: five size checks, then the loop over `Addrs()`; `PaxosAddrs`: three range loops;
+  `Deployment__Addrs`: `PaxosAddrs` (its spec, which returns the slice's capacity too) then the serve
+  loop). In no `Link` yet.
+- **The class** `Proof/.../paxosnet/PxCfg.lean`: `class PxCfg where cfgD : paxos_dist.Deployment; cfgWF :
+  cfgD.WF`; `PxCfg.toPaxosNs` (B2's class from the sizes), `pxAddrs := cfgD.paxosAddrs` (the protocol's
+  `addrs`), `serveAddr c`, `pxAddrs_length`, `addrs_nodup`, `addrs_ok`.
+- **The entry points' specs** (`Specs.lean`): `Orch.spec`, `Client.spec`, `Acceptor.spec`,
+  `Learner.spec` under `[PxCfg]` (each machine's share: the orchestrator's remote resources over
+  `cfgD.serveAddrs`; client `c`'s `clientTok`, remote address, `allProtos Γ pxAddrs`; acceptor `i`'s
+  `stOwn Γ (i+1) init`; a learner's nothing but `isPaxos` and the protocols), and `*.specBad` (malformed
+  `D` or an index past the machines: returns at once).
+- `ModelSet`/`ModelProof` no longer take `go.BasicIntoValInj` (as vr's: `go.intoVal_inj` at `GoString`
+  needs no binder), so the statement has none.
