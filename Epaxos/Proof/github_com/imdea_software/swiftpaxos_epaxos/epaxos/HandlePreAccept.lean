@@ -16,7 +16,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PA
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -407,7 +410,7 @@ theorem wp_startRecoveryForInstance
     constructor
     · intro h
       have := congrArg toN h
-      rwa [toN_W32 _ (by unfold MAX_INSTANCE nR at *; omega), htq] at this
+      rwa [toN_W32 _ (by ep_n; unfold MAX_INSTANCE nR at *; omega), htq] at this
     · intro h; rw [h]
   ihave Hlbp : lbp ↦ epaxos.LeaderBookkeeping.mk pv y.vbal' true (W64 0) (W64 0) (W64 0) od cd
       prsl true false pq (W64 0) false (recN σ x) y.Cmds' y.Status' y.Seq' y.Deps'
@@ -437,7 +440,7 @@ theorem wp_startRecoveryForInstance
       some (recInst σ x) := by
     rw [hX]; simp [recSt, RState.setInst, upd]
   have hqz : 0 ≤ zz (W32 (x.q : Int)) ∧ zz (W32 (x.q : Int)) < nR := by
-    unfold zz nR at *; constructor <;> word
+    ep_n; unfold zz nR at *; constructor <;> word
   have hnz : 0 ≤ zz (W32 (x.i : Int)) ∧ toN (W32 (x.i : Int)) + 1 < MAX_INSTANCE := by
     rw [hti]; refine ⟨?_, hw.hn⟩
     unfold zz; have := hn'; unfold MAX_INSTANCE at this; word

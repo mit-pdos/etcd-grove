@@ -13,7 +13,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.No
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof tarjan
@@ -66,7 +69,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
   have hsl : (t.S.length : Int) = sint.Z s.len := by
     rw [Hsl.1]; exact Int.toNat_of_nonneg Hsl.2
   have hlen_small : sint.Z s.len < 2 ^ 40 := by
-    unfold nR MAX_INSTANCE at hnb; omega
+    ep_n; unfold nR MAX_INSTANCE at hnb; omega
   wp_join iprop(∃ s1 : GoSlice, structFieldRef epaxos.Exec go!"stack" e ↦ s1 ∗
       s1 ↦* t.S.map (ptrOf F) ∗ ownSliceCap Loc s1 (DFrac.own 1) ∗
       l_ptr ↦ s.len ∗ e_ptr ↦ e ∗ ⌜s1.len = s.len ∧ sint.Z s.len < sint.Z s1.cap⌝)
@@ -210,7 +213,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
     · iexists _; iframe Hst Hs Hcap; ipureintro
       simp only [slice.slice]; rw [show s1.cap - W64 0 = s1.cap by word]; have := Hs1.2; omega
     ipureintro
-    refine ⟨by decide, by unfold nR; decide, ExRel.refl σ, hwf, hib,
+    refine ⟨by decide, by ep_n; unfold nR; decide, ExRel.refl σ, hwf, hib,
       push_visCount hcnt hvis hvq (by omega), push_ext hvis, by show t.n + 1 ≤ t.n + 1; omega,
       hT1, rfl, ⟨t.n, by simp [St.push]⟩, by simp [St.push], ⟨[], rfl⟩, fun y _ hy => ?_⟩
     simp only [zz, show sint.Z (W32 0) = 0 from rfl] at hy; omega
@@ -218,7 +221,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
   obtain ⟨Hq0, HqN, Hlp⟩ := Hq
   simp only [zz] at Hq0 HqN
   have hNz : sint.Z (W32 (sint.Z (W64 (L.length : Int)))) = (nR : Int) := by
-    rw [hNn]; unfold nR; decide
+    rw [hNn]; ep_n; unfold nR; decide
   rw [hNz]
   wp_if_destruct
   · -- an iteration of the outer loop: row `q`
@@ -559,7 +562,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
               have hlv2le : lv2 ≤ t.n := by
                 have := (hT3.lowW v hvS3).1; simp [St.low, St.num, hlv3] at this; exact this
               have hnn : t.n < tc'.n := by have := Hjl.n; omega
-              have hsmall : tc'.n < 2 ^ 40 := by unfold nR MAX_INSTANCE at hb3n; omega
+              have hsmall : tc'.n < 2 ^ 40 := by ep_n; unfold nR MAX_INSTANCE at hb3n; omega
               icases repInstsX_acc2 γ i r F σ3.inst t3.ix ⟨toN qv, toN iv⟩ v hyv hxq (by simp only; omega)
                 hvq (by omega) $$ Hins with ⟨Hxy, Hxv, Hclose2⟩
               rw [hwy3, hwv3, hly3, hlv3]
@@ -642,7 +645,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
             have ha0 : 0 < a := by have := (Hjl.inv.onS _ hxS).2.1; simp [St.num, hab] at this; exact this
             have han : a < tc'.n := by have := (Hjl.inv.onS _ hxS).2.2.1; simp [St.num, hab] at this; exact this
             have hsmall : tc'.n < 2 ^ 40 := by
-              have := visCount_bound Hjl.cnt; unfold nR MAX_INSTANCE at this; omega
+              have := visCount_bound Hjl.cnt; ep_n; unfold nR MAX_INSTANCE at this; omega
             have hIdx : y2.Index' = W64 a := by have := Hyf2.2.2.2.2; rw [hab] at this; exact this.1
             rw [hIdx]
             have hne0 : W64 (a : Int) ≠ W64 0 := by
@@ -775,7 +778,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
       iframe
       rw [Hjeu]
       iframe
-      have hq1 : zz (qv + W32 1) = zz qv + 1 := by simp only [zz]; unfold nR at HifQ; word
+      have hq1 : zz (qv + W32 1) = zz qv + 1 := by simp only [zz]; ep_n; unfold nR at HifQ; word
       isplitl [Heutsl]
       · iexists eut; iframe Heutf Heutsl
       ipureintro
@@ -802,7 +805,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
     obtain ⟨lv, hlv⟩ := Hlp.ixv
     have hlvle : lv ≤ t.n := by
       have := (Hlp.inv.lowW v hvS).1; simp [St.low, St.num, hlv] at this; exact this
-    have htn : t.n < 2 ^ 40 := by have := visCount_bound Hlp.cnt; have := Hlp.n; unfold nR MAX_INSTANCE at *; omega
+    have htn : t.n < 2 ^ 40 := by have := visCount_bound Hlp.cnt; have := Hlp.n; ep_n; unfold nR MAX_INSTANCE at *; omega
     icases repInstsX_acc γ i r F σc.inst tc.ix v hvq (by omega) $$ Hins with
       ⟨%iss1, %rows1, %row1, #Hiss1, #Hrows1, %Hrow1, Hrow, %Hp1, Hx, Hclose⟩
     rw [hwv', hlv]
@@ -867,7 +870,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
       · unfold naOwn; iframe Hs1 Hins; ipureintro; exact List.Perm.refl _
       have hlen62 : (v :: T).length ≤ 2 ^ 62 := by
         have := visCount_bound Hlp.cnt; have := stack_le_n Hlp.inv Hlp.cnt
-        rw [hTS] at this; unfold nR MAX_INSTANCE at *; omega
+        rw [hTS] at this; ep_n; unfold nR MAX_INSTANCE at *; omega
       wp_apply sort.wp_Sort (GoInterfaceOk.mk epaxos.nodeArray.ty #(slice.slice s2 Loc s.len s2.len))
         (naOwn γ i r F σc tc.ix (slice.slice s2 Loc s.len s2.len) (v :: T)) (keyLt σc) (keyLt_swo σc)
         (v :: T) $$ [$Hsrt $Hown] as %ys ⟨Hown, %Hperm, %Hsorted⟩

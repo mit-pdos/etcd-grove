@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Up
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -254,7 +257,7 @@ theorem wp_handleCommit (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStrin
     with [Hc Hcs Hylb Houts inst Hy] as ⟨inst, Hy, Hc, Hcs, Hylb⟩
   · -- the instance's own leader
     have hi5 : (i : Int) < 5 := by
-      have := HLn.2; have := HLn.1; simp only [nRep] at *; omega
+      have := HLn.2; have := HLn.1; ep_n; simp only [nRep] at *; omega
     have hid : toN m.replica = σ.id := by
       rw [hw.id, Hif]; simp only [toN]
       have : sint.Z (W32 (i : Int)) = (i : Int) := by word

@@ -16,6 +16,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 

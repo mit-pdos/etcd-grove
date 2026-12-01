@@ -72,8 +72,11 @@ noncomputable def rpcNotModelled.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] rpcNotModelled.ty
 
-@[reducible] noncomputable def NReplicas [GooseExts] [GoGlobalContext] : val :=
+@[reducible] noncomputable def MinReplicas [GooseExts] [GoGlobalContext] : val :=
   #(W64 5)
+
+@[reducible] noncomputable def MaxReplicas [GooseExts] [GoGlobalContext] : val :=
+  #(W64 7)
 
 @[reducible] noncomputable def MaxClients [GooseExts] [GoGlobalContext] : val :=
   #(W64 2147483647)
@@ -89,6 +92,9 @@ attribute [irreducible] rpcNotModelled.ty
 
 @[reducible] noncomputable def ScanN [GooseExts] [GoGlobalContext] : val :=
   #(W64 1)
+
+@[reducible] noncomputable def GetClients [GooseExts] [GoGlobalContext] : val :=
+  #(W64 5)
 
 @[reducible] noncomputable def StartMs [GooseExts] [GoGlobalContext] : val :=
   #(W64 20000)
@@ -425,7 +431,7 @@ noncomputable def rpcCall_r1_Ping [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- host is addr's host part (addr is "host:port").
 
-    go: deployment.go:40:6 -/
+    go: deployment.go:42:6 -/
 noncomputable def host.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -463,7 +469,7 @@ noncomputable def host.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- port is addr's port (addr is "host:port" with a canonical decimal port; 0 otherwise).
 
-    go: deployment.go:50:6 -/
+    go: deployment.go:52:6 -/
 noncomputable def port.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -516,7 +522,7 @@ noncomputable def port.impl [GooseExts] [GoGlobalContext] : val :=
 /-- RPCAddr is the net/rpc address of the replica at addr: its host, its port RPCOff above (as the
     master forms it: fmt.Sprintf("%s:%d", ip, port+1000)).
 
-    go: deployment.go:62:6 -/
+    go: deployment.go:64:6 -/
 noncomputable def RPCAddr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -535,7 +541,7 @@ noncomputable def RPCAddr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Addrs is every address d gives: the master's, the replicas', the clients'.
 
-    go: deployment.go:67:21 -/
+    go: deployment.go:69:21 -/
 noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -592,13 +598,14 @@ noncomputable def Deployment.Addrs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "as") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
 
-/-- WellFormed says whether d is a deployment the system runs: NReplicas replicas, 1 to MaxClients
+/-- WellFormed says whether d is a deployment the system runs: an odd number of replicas from
+    MinReplicas to MaxReplicas, 1 to MaxClients
     clients; every address (Addrs, and every replica's RPCAddr) valid (AddrOk) and distinct from
     the others; and the master's port the port of no other address (the master listens there on
     every local address: in the net extension, a wildcard listener takes every valid address with
     its port, D21).
 
-    go: deployment.go:83:6 -/
+    go: deployment.go:86:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -687,7 +694,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "a") (Var "$value")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "all") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val NReplicas)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m")) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (Val MaxClients) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoRemainder go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val #(W64 2)))) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val MinReplicas)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (Val MaxReplicas) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n"))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m")) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (Val MaxClients) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m"))))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -704,7 +711,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- portAlone says whether no address of as but w has w's port (as's addresses valid).
 
-    go: deployment.go:107:6 -/
+    go: deployment.go:110:6 -/
 noncomputable def portAlone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "w"
@@ -748,7 +755,7 @@ noncomputable def portAlone.impl [GooseExts] [GoGlobalContext] : val :=
     etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
     (On such a string the master's fmt.Sprintf("%s:%d", host, port) gives the string itself back.)
 
-    go: deployment.go:120:6 -/
+    go: deployment.go:123:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -858,7 +865,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:150:6 -/
+    go: deployment.go:153:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -934,7 +941,7 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
     at 127.0.0.1:7501, five replicas at 127.0.0.1:7502..7506 (net/rpc 8502..8506), ten clients
     serving at 127.0.0.1:7511..7520, as the old ServerAddrs() and ClientAddrs() had them.
 
-    go: deployment.go:167:6 -/
+    go: deployment.go:170:6 -/
 noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (App (Val (GoInstruction (GoZeroVal Deployment.ty))) (Val #())))
@@ -989,7 +996,7 @@ noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Deployment.ty))) (Pair (Var "d") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "$res0")))))
 
-/-- go: epaxosnet.go:69:6 -/
+/-- go: epaxosnet.go:70:6 -/
 noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1006,11 +1013,11 @@ noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Gen is client c's next input, at random: a put of a random key with value "v<c%10><d>" (d a
     random digit: never empty, all of one length, so that a scan's concatenation is short to
-    check), or a read of a random key: a get for clients below NReplicas, a scan of ScanN+1 keys for
-    the others (keys up to NKeys-1+ScanN: one never written). With more than NReplicas clients,
-    a replica gets commands of both kinds (Op sends client c's to replica c mod NReplicas).
+    check), or a read of a random key: a get for clients below GetClients, a scan of ScanN+1 keys for
+    the others (keys up to NKeys-1+ScanN: one never written). With more clients than replicas, a
+    replica gets commands of both kinds (Op sends client c's to replica c mod len(d.Replicas)).
 
-    go: epaxosnet.go:78:6 -/
+    go: epaxosnet.go:79:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -1034,7 +1041,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))) (Val NReplicas))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))) (Val GetClients))))
   (Let "$r0" (App (Val (GoInstruction (Convert In.ty go.any))) (Let "$v0" (Val OpGet)
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
   (Let "$v2" (Val #(W64 0))
@@ -1078,7 +1085,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
     little-endian bytes), whose reply value is the values of the keys K..K+N present, in key order,
     concatenated (state.Command.Execute). An unknown outcome on any error or another reply.
 
-    go: epaxosnet.go:99:6 -/
+    go: epaxosnet.go:100:6 -/
 noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "reps"
   (Lam "c"
@@ -1243,7 +1250,7 @@ noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
     for the n replicas to register, connect and finish their start-up (StartMs), then a random 0 to
     n*StaggerMs (time is not modeled: the theorem allows any delay).
 
-    go: epaxosnet.go:135:6 -/
+    go: epaxosnet.go:136:6 -/
 noncomputable def start.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -1260,7 +1267,7 @@ noncomputable def start.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- attempt is AttemptMs as a duration.
 
-    go: epaxosnet.go:140:6 -/
+    go: epaxosnet.go:141:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -1276,7 +1283,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Orch is the orchestrator's program: it draws each client's number of operations, 1 to Ops, and
     panics unless porcupine accepts the history of the clients' operations.
 
-    go: epaxosnet.go:146:6 -/
+    go: epaxosnet.go:147:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -1303,7 +1310,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
     replicas' addresses and whose operation is Op, none before start. It never returns (but on a
     malformed deployment, an index that is no client's, or a failed Listen).
 
-    go: epaxosnet.go:156:6 -/
+    go: epaxosnet.go:157:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -1392,7 +1399,7 @@ noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
     d.Master's port. It never returns (but on a malformed deployment, or a failed rpc.Register or
     Listen).
 
-    go: epaxosnet.go:179:6 -/
+    go: epaxosnet.go:180:6 -/
 noncomputable def Master.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -1434,7 +1441,7 @@ noncomputable def Master.impl [GooseExts] [GoGlobalContext] : val :=
     The logger is SwiftPaxos's non-verbose dlog.Logger (dlog.New(path, false) less the log file it
     never writes): no output, and its Fatal does not exit.
 
-    go: epaxosnet.go:193:6 -/
+    go: epaxosnet.go:194:6 -/
 noncomputable def Replica.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -1561,7 +1568,7 @@ noncomputable def Replica.impl [GooseExts] [GoGlobalContext] : val :=
     with no proxies and no leader (no quorum, latency or log file: defs.LatencyConf stays ""): the
     master is node 1, replica i node i+2.
 
-    go: epaxosnet.go:220:6 -/
+    go: epaxosnet.go:221:6 -/
 noncomputable def nodeConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Lam "port"
@@ -1589,7 +1596,7 @@ noncomputable def nodeConfig.impl [GooseExts] [GoGlobalContext] : val :=
     which fails forever once its connection broke) and waits RegisterMs between calls (runReplica
     4 ns).
 
-    go: epaxosnet.go:235:6 -/
+    go: epaxosnet.go:236:6 -/
 noncomputable def register.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ip"
   (Lam "port"
@@ -1678,7 +1685,7 @@ noncomputable def register.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- itoa is n in decimal.
 
-    go: epaxosnet.go:258:6 -/
+    go: epaxosnet.go:259:6 -/
 noncomputable def itoa.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))

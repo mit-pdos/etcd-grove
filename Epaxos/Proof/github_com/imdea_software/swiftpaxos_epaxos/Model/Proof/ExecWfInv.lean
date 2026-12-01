@@ -19,7 +19,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ex
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 /-- The ops' commands are the run's client commands (`OpCmdOk`: the ops are `cmdOf` of inputs
 meeting the run's premise: `epInv`'s ops list, `opsPre`; stage 2, review T1-3). -/

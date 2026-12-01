@@ -12,7 +12,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -21,9 +24,11 @@ namespace AuxProof
 theorem peer_init (r : Nat) (hr : r < nR) :
     ((RState.init r).peerOrder.take (nR - 1)).Nodup ∧
       ∀ p ∈ (RState.init r).peerOrder.take (nR - 1), p < nR ∧ p ≠ r := by
-  simp only [nR] at hr
-  have : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl <;> decide
+  have h : (RState.init r).peerOrder.take (nR - 1) =
+      (List.range (nR - 1)).map (fun j => (r + 1 + j) % nR) := by
+    show ((List.range nR).map (fun j => (r + 1 + j) % nR)).take (nR - 1) = _
+    rw [← List.map_take, List.take_range, Nat.min_eq_left (Nat.sub_le _ _)]
+  rw [h]; exact cyc_peers hr (by ep_n; omega)
 
 theorem aux_init : InvAux Sys.init := by
   have hev : ∀ r e, ¬ Sys.init.ev r e := InitProof.ev_init
@@ -342,6 +347,7 @@ theorem inv_step_execBump' (S : Sys) (i q : Nat) (hS : Inv S) (hq : q < nR)
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs AuxProof BcastProof
 
@@ -521,6 +527,7 @@ theorem inv_step_bcast' (S : Sys) (i : Nat) (b : Bcast) (a : Bool) (hS : Inv S)
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 /-- (MODEL-REQUEST epaxos-2) A sent Commit, Accept or PreAccept carries a non-empty command
 list. -/

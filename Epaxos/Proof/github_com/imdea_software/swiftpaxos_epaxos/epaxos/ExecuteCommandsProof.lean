@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ru
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -221,9 +224,9 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     ihave %Hcrtl := ownSlice_len _ _ _ $$ Hcrt
     simp only [List.length_map, List.length_range] at Heutl Hcrtl
     have heutl : sint.Z eut.len = 5 := by
-      have h1 := Heutl.1; have h2 := Heutl.2; simp only [sint.nat, sint.Z, nR] at h1 h2 ⊢; omega
+      have h1 := Heutl.1; have h2 := Heutl.2; ep_n; simp only [sint.nat, sint.Z, nR] at h1 h2 ⊢; omega
     have hcrtl : sint.Z crt.len = 5 := by
-      have h1 := Hcrtl.1; have h2 := Hcrtl.2; simp only [sint.nat, sint.Z, nR] at h1 h2 ⊢; omega
+      have h1 := Hcrtl.1; have h2 := Hcrtl.2; ep_n; simp only [sint.nat, sint.Z, nR] at h1 h2 ⊢; omega
     have hbe : 0 ≤ sint.Z (W64 (sint.Z (W32 (k : Int)))) ∧
         sint.Z (W64 (sint.Z (W32 (k : Int)))) < sint.Z eut.len := by
       rw [hidx, heutl]; omega
@@ -496,7 +499,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
             imodintro
             simp only [hbe, _root_.and_self, ↓reduceIte]
             wp_apply wp_store_slice_index $$ [$Heut] as Heut
-            · ipureintro; simp only [List.length_map, List.length_range]; rw [hidx]; unfold nR; omega
+            · ipureintro; simp only [List.length_map, List.length_range]; rw [hidx]; ep_n; unfold nR; omega
             wp_for_post
             iframe
             iexists σ'.execedUpTo k + W32 1 + W32 1, σ0, execBump σ' k
@@ -933,7 +936,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                   imodintro
                   simp only [hbe, _root_.and_self, ↓reduceIte]
                   wp_apply wp_store_slice_index $$ [$Heut] as Heut
-                  · ipureintro; simp only [List.length_map, List.length_range]; rw [hidx]; unfold nR; omega
+                  · ipureintro; simp only [List.length_map, List.length_range]; rw [hidx]; ep_n; unfold nR; omega
                   have e1 : (List.map σ''.execedUpTo (List.range nR)).set
                       (sint.Z (W64 (sint.Z (W32 (k : Int))))).toNat (σ''.execedUpTo k + W32 1) =
                       List.map (execBump σ'' k).execedUpTo (List.range nR) := by

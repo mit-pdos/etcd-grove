@@ -17,7 +17,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HC
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model model.NoneRec
@@ -54,7 +57,7 @@ theorem cmdsWf_of_good [GooseExts] [GoGlobalContext] {S : Sys} (hS : Inv S) (hX 
     | scan k n => simp only [cmdOf, u64Le_length]; decide
 
 theorem depsWf_of_ok {ds : List w32} (h : depsOk ds) : depsWf ds := by
-  unfold depsWf; rw [h.1]; unfold nR; decide
+  unfold depsWf; rw [h.1]; ep_n; unfold nR; decide
 
 theorem valOk_good {S : Sys} (hS : Inv S) {r : Nat} {x : InstId} {b : w32} {v : model.Val}
     (h : S.ev r (.phase1 x b v) ∨ S.ev r (.accept x b v)) : goodCmds S v.cmds := by
@@ -98,6 +101,7 @@ theorem msg_wf [GooseExts] [GoGlobalContext] {S : Sys} (hS : Inv S) (hX : InvX S
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model model.NoneRec
@@ -150,7 +154,7 @@ theorem GoodO_leaf (evs : List Out) (b : Bcast) (h : ∀ o ∈ evs, ∃ e, o = .
 theorem take_ne_nil {l : List Nat} (h : l ≠ []) : l.take (nR - 1) ≠ [] := by
   cases l with
   | nil => exact absurd rfl h
-  | cons a l => simp [nR]
+  | cons a l => ep_n; simp [nR]
 
 theorem startPhase1_good {σ : RState} (hpo : σ.peerOrder ≠ []) (cmds : List WCmd) (x : InstId)
     (replica n ballot : w32) (ps : Option (List Proposal)) :
@@ -159,7 +163,7 @@ theorem startPhase1_good {σ : RState} (hpo : σ.peerOrder ≠ []) (cmds : List 
   dsimp only
   apply GoodO_leaf [_, _, _]
   · intro o ho; simp at ho; rcases ho with rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  · simp [bcastPreAcceptOf, fR]
+  · ep_n; simp [bcastPreAcceptOf, fR]
   · simp only [bcastPreAcceptOf]
     apply take_ne_nil
     split <;> simpa [RState.setInst] using hpo
@@ -175,8 +179,8 @@ theorem nackBranch_good {σ : RState} (x : InstId) (inst : InstRec) (lb : LbRec)
       split at ho
       · simp at ho; subst ho; exact ⟨_, rfl⟩
       · simp at ho
-    · simp [bcastPrepareOf, nR]
-    · simp [bcastPrepareOf, cyclePeers, nR]
+    · ep_n; simp [bcastPrepareOf, nR]
+    · ep_n; simp [bcastPrepareOf, cyclePeers, nR]
   · intro _; exact GoodO_nil
 
 set_option hygiene false in
@@ -189,19 +193,19 @@ macro "good_close" : tactic => `(tactic| first
        split at ho
        · simp at ho; subst ho; exact ⟨_, rfl⟩
        · simp at ho
-     · simp [bcastPrepareOf, nR]
-     · simp [bcastPrepareOf, cyclePeers, nR])
+     · ep_n; simp [bcastPrepareOf, nR]
+     · ep_n; simp [bcastPrepareOf, cyclePeers, nR])
   | exact startPhase1_good (by simpa [RState.setInst] using hpo) _ _ _ _ _ _
   | (apply GoodO_evs; intro o ho; simp at ho; rcases ho with rfl | rfl <;> exact ⟨_, rfl⟩)
   | (apply GoodO_evs; intro o ho; simp at ho; subst ho; exact ⟨_, rfl⟩)
   | (apply GoodO_leaf [_, _]
      · intro o ho; simp at ho; rcases ho with rfl | rfl <;> exact ⟨_, rfl⟩
-     · simp [bcastAcceptOf, bcastCommitOf, nR]
+     · ep_n; simp [bcastAcceptOf, bcastCommitOf, nR]
      · simp only [bcastAcceptOf, bcastCommitOf]; apply take_ne_nil
        simpa [RState.setInst, updateCommitted] using hpo)
   | (apply GoodO_leaf [_]
      · intro o ho; simp at ho; subst ho; exact ⟨_, rfl⟩
-     · simp [bcastAcceptOf, bcastCommitOf, nR]
+     · ep_n; simp [bcastAcceptOf, bcastCommitOf, nR]
      · simp only [bcastAcceptOf, bcastCommitOf]; apply take_ne_nil
        simpa [RState.setInst, updateCommitted] using hpo))
 
@@ -430,7 +434,7 @@ theorem deliver_outsWf_of [GooseExts] [GoGlobalContext] {fr i n : Nat} {m : Msg}
       obtain ⟨r, rfl, hcd⟩ := hPreAccept_sends _ p t _ ho
       have hmm := hpm.1 t _ ho
       exact ⟨depsWf_of_ok ((hS'.1.2.1 i t _ hmm).2 _ (by simp [Msg.depsFields])),
-        by unfold depsWf; rw [hcd]; unfold nR; decide⟩
+        by unfold depsWf; rw [hcd]; ep_n; unfold nR; decide⟩
     | bcast b => exact absurd ho (hPreAccept_nob _ p b)
     | _ => trivial
   | tryPreAccept p => intro o ho; simp [hMsg, hTryPreAccept] at ho

@@ -13,7 +13,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -502,9 +505,7 @@ theorem inv_default_rec (S : Sys) (i : Nat) (x : InstId) (hS : Inv S) (hi : i < 
 
 theorem cycle_ok (i : Nat) (hi : i < nR) : (List.map (fun j => (i + 1 + j) % nR) (List.range (nR - 1))).Nodup ∧
     ∀ p ∈ List.map (fun j => (i + 1 + j) % nR) (List.range (nR - 1)), p < nR ∧ p ≠ i := by
-  simp only [nR] at hi ⊢
-  have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl <;> decide
+  exact cyc_peers hi (by ep_n; omega)
 
 theorem mbz_spec (σ : RState) (bal : w32) (hid : σ.id < nR) :
     zz bal < makeBallotZ σ bal (W32 0) ∧ (nR : Int) ≤ makeBallotZ σ bal (W32 0) ∧
@@ -513,8 +514,8 @@ theorem mbz_spec (σ : RState) (bal : w32) (hid : σ.id < nR) :
   generalize hR : makeBallotZ σ bal (W32 0) = R
   unfold makeBallotZ at hR
   simp only [h0] at hR
-  simp only [nR] at hid ⊢
-  split at hR <;> (subst hR; simp only [zz, nR] at *; refine ⟨?_, ?_, ?_⟩ <;> omega)
+  rcases nR_cases with hN | hN <;> rw [hN] at hR hid ⊢ <;>
+    split at hR <;> (subst hR; simp only [zz] at *; refine ⟨?_, ?_, ?_⟩ <;> omega)
 
 /-- The own report `startRecoveryForInstance` builds. -/
 def prOf (i : Nat) (x : InstId) (w : InstRec) (n : w32) : PrepareReply :=
@@ -568,7 +569,7 @@ theorem inv_recover_start (S : Sys) (i : Nat) (x : InstId) (w : InstRec) (hS : I
   rw [recover_eq _ x w hw hnc hov, hid]
   generalize hn : W32 (makeBallotZ (S.rep i) w.bal (W32 0)) = n
   have hzn : zz n = makeBallotZ (S.rep i) w.bal (W32 0) := by
-    rw [← hn]; exact zz_W32 _ (by simp only [nR] at mb2; omega) (by omega)
+    rw [← hn]; exact zz_W32 _ (by ep_n; simp only [nR] at mb2; omega) (by omega)
   rw [← hzn] at mb1 mb2 mb3
   have hxi : x.i + 1 < MAX_INSTANCE := (s1.2.1 i hi x w hw).2.2.1
   have hx' : (⟨toN (W32 (x.q : Int)), toN (W32 (x.i : Int))⟩ : InstId) = x := by
@@ -580,11 +581,11 @@ theorem inv_recover_start (S : Sys) (i : Nat) (x : InstId) (w : InstRec) (hS : I
   have hbn : (balOwner n) = i := by
     simp only [balOwner]; rw [mb3]; simp
   have hnI : n ≠ initBal x := by
-    intro h; rw [h, zz_initBal x hq] at mb2; simp [nR] at mb2 hq; omega
+    intro h; rw [h, zz_initBal x hq] at mb2; ep_n; simp [nR] at mb2 hq; omega
   have hnoMk : ∀ r, ¬ S.ev r (.makeBallot x n) := by
     intro r h
     rcases (s6.1 r x n h).1 with ⟨h1, -⟩ | ⟨-, h2⟩
-    · rw [h1] at mb2; simp [nR] at mb2 hq; omega
+    · rw [h1] at mb2; ep_n; simp [nR] at mb2 hq; omega
     · rw [hbn] at h2; subst h2
       obtain ⟨w1, lb1, h1, hl1, hle⟩ := hA.makerLb i x n hi h
       rw [hw] at h1; cases h1
@@ -675,7 +676,7 @@ theorem inv_recover_start (S : Sys) (i : Nat) (x : InstId) (w : InstRec) (hS : I
         have hne : B.norm = some B := by
           unfold Bcast.norm; rw [if_neg]; rintro (h | h)
           · rw [hBp] at h; rw [h] at hto; cases hto
-          · rw [hBn.1, hBn.2] at h; simp [nR] at h
+          · rw [hBn.1, hBn.2] at h; ep_n; simp [nR] at h <;> omega
         rw [hne]; simp only [intendedOf]; rw [hBp, if_pos hto, hBm]; simp
   have hmk1 : ∀ r y c, S'.ev r (.makeBallot y c) → S.ev r (.makeBallot y c) ∨
       (r = i ∧ y = x ∧ c = n) := by
@@ -868,7 +869,7 @@ theorem inv_recover_start (S : Sys) (i : Nat) (x : InstId) (w : InstRec) (hS : I
       obtain ⟨w2, h2, -, -, -, -, -, -, hle'⟩ := C2 r y w1 h1
       exact ⟨w2, h2, Int.le_trans hle hle'⟩
   have hzq : 0 ≤ zz (W32 (x.q : Int)) ∧ zz (W32 (x.q : Int)) < nR := by
-    rw [zz_W32 _ (by omega) (by simp [nR] at hq; omega)]; omega
+    rw [zz_W32 _ (by omega) (by ep_n; simp [nR] at hq; omega)]; omega
   have hzi : 0 ≤ zz (W32 (x.i : Int)) := by
     rw [zz_W32 _ (by omega) (by simp [MAX_INSTANCE] at hxi; omega)]; omega
   have hown : Inv.ballotOwner S' := by

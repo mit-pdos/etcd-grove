@@ -58,8 +58,8 @@ open Iris Iris.BI github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The number of replicas (`NReplicas`). -/
-def nRep : Nat := 5
+/-- The number of replicas (the model's `nR`). -/
+abbrev nRep : Nat := nR
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

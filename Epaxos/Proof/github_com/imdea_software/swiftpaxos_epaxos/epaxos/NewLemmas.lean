@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ru
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model
@@ -92,7 +95,7 @@ theorem ownRep_init (γ : EpNames) (i : Nat) (r rr st : Loc)
     iapply BigSepL.bigSepL_mono ?_ $$ Hrows
     intro q row _
     exact ownRowI_init γ i q row MAX_INSTANCE rfl
-  simp only [RState.init, range_map_const, show nR = 5 from rfl]
+  ep_n; simp only [RState.init, range_map_const, show nR = 5 from rfl]
   isplitl [Hcrt]
   · iexists crt; iframe Hcrtf Hcrt
   isplitl [Hcut]

@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HC
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -334,7 +337,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
   rw [hL5]
   wp_if_destruct
   · have hk : k < nR := by
-      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); unfold nR at *; word
+      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); ep_n; unfold nR at *; word
     ihave HI : (∃ j : Nat, "Hi" ∷ i_ptr ↦ W64 j ∗
         "Hseq" ∷ seq_ptr ↦ (uaIn σ cmds seq deps k j).1 ∗
         "Hdsl" ∷ dsl ↦* (uaIn σ cmds seq deps k j).2.1 ∗
@@ -357,7 +360,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
       have hjj : (sint.Z (W64 (j : Int))).toNat = j := by have := Hcslen.1; word
       have hb : 0 ≤ sint.Z (W64 (j : Int)) ∧ sint.Z (W64 (j : Int)) < sint.Z cs.len :=
         ⟨by word, Hif⟩
-      have hkk : (sint.Z (W64 (k : Int))).toNat = k := by unfold nR at *; word
+      have hkk : (sint.Z (W64 (k : Int))).toNat = k := by ep_n; unfold nR at *; word
       wp_join iprop(∃ acc' : w32 × List w32 × Bool, "Hseq" ∷ seq_ptr ↦ acc'.1 ∗
           "Hdsl" ∷ dsl ↦* acc'.2.1 ∗ "Hch" ∷ changed_ptr ↦ acc'.2.2 ∗ "Hins" ∷ repInstsP r P ∗
           "Hcs" ∷ cs ↦*{dq} vs ∗
@@ -375,7 +378,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
         wp_auto
         ihave %Hcmlen' := ownSlice_len _ _ _ $$ Hcms'
         have h4 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z cfs.len := by
-          have := Hcmlen'.1; rw [Hcmlen] at this; unfold nR at *; constructor <;> word
+          have := Hcmlen'.1; rw [Hcmlen] at this; ep_n; unfold nR at *; constructor <;> word
         obtain ⟨mq, Hmq⟩ : ∃ mq, cms[k]? = some mq :=
           ⟨cms[k]'(by omega), List.getElem?_eq_getElem (by omega)⟩
         simp only [h4, _root_.and_self, ↓reduceIte]
@@ -439,7 +442,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
           have hcl : (uaIn σ cmds seq deps k j).2.1.length = nR := Hj.2.1
           have hkc : k < (uaIn σ cmds seq deps k j).2.1.length := by omega
           have hb3 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z dsl.len := by
-            have := Hdl.1; rw [hcl] at this; unfold nR at *; constructor <;> word
+            have := Hdl.1; rw [hcl] at this; ep_n; unfold nR at *; constructor <;> word
           wp_join iprop(∃ acc' : w32 × List w32 × Bool, seq_ptr ↦ acc'.1 ∗ dsl ↦* acc'.2.1 ∗
               changed_ptr ↦ acc'.2.2 ∗ repInstsP r P ∗ deps_ptr ↦ dsl ∗ q_ptr ↦ W64 (k : Int) ∗
               r_ptr ↦ r ∗
@@ -461,7 +464,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
               rw [if_pos Hif']
               simp only [hb3, _root_.and_self, ↓reduceIte]
               wp_apply wp_store_slice_index $$ [$Hdsl] as Hdsl
-              · ipureintro; exact ⟨hb3.1, by rw [hcl]; unfold nR at *; word⟩
+              · ipureintro; exact ⟨hb3.1, by rw [hcl]; ep_n; unfold nR at *; word⟩
               rw [hkk]
               icases repInstsP_acc r P ⟨k, toN (if c.op ≠ opGET then pr.last else pr.lastWrite)⟩ hk
                 (by simp only; omega) $$ Hins with
@@ -472,7 +475,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
               ihave %Hplen := ownSlice_len _ _ _ $$ Hptrs
               have h1 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z iss.len := by
                 have hl := (List.getElem?_eq_some_iff.mp Hrow).1
-                have := Hrlen.1; unfold nR at *; constructor <;> word
+                have := Hrlen.1; ep_n; unfold nR at *; constructor <;> word
               have hdz : (sint.Z (if ¬c.op = opGET then pr.last else pr.lastWrite)).toNat =
                   toN (if ¬c.op = opGET then pr.last else pr.lastWrite) := rfl
               have h2 : 0 ≤ sint.Z (W64 (sint.Z (if ¬c.op = opGET then pr.last else pr.lastWrite))) ∧
@@ -559,10 +562,10 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
       ihave %HlPlen := ownSlice_len _ _ _ $$ HlPs
       have hbS : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z slS.len := by
         have := HlSlen.1; simp only [List.length_map, List.length_range] at this
-        unfold nR at *; constructor <;> word
+        ep_n; unfold nR at *; constructor <;> word
       have hbP : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z slP.len := by
         have := HlPlen.1; simp only [List.length_map, List.length_range] at this
-        unfold nR at *; constructor <;> word
+        ep_n; unfold nR at *; constructor <;> word
       wp_auto
       rw [Hokp.1]
       wp_join iprop(d_ptr ↦ uaCls σ k c ∗ slS ↦* ((List.range nR).map σ.lastScan) ∗
@@ -604,7 +607,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
       have hcl : acc'.2.1.length = nR := Hacc.2.1
       have hkc : k < acc'.2.1.length := by omega
       have hb3 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z dsl.len := by
-        have := Hdl.1; rw [hcl] at this; unfold nR at *; constructor <;> word
+        have := Hdl.1; rw [hcl] at this; ep_n; unfold nR at *; constructor <;> word
       wp_join iprop(∃ acc2 : w32 × List w32 × Bool, seq_ptr ↦ acc2.1 ∗ dsl ↦* acc2.2.1 ∗
           changed_ptr ↦ acc2.2.2 ∗ repInstsP r P ∗ deps_ptr ↦ dsl ∗ q_ptr ↦ W64 (k : Int) ∗
           r_ptr ↦ r ∗
@@ -626,7 +629,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
           rw [if_pos Hif']
           simp only [hb3, _root_.and_self, ↓reduceIte]
           wp_apply wp_store_slice_index $$ [$Hdsl] as Hdsl
-          · ipureintro; exact ⟨hb3.1, by rw [hcl]; unfold nR at *; word⟩
+          · ipureintro; exact ⟨hb3.1, by rw [hcl]; ep_n; unfold nR at *; word⟩
           rw [hkk]
           icases repInstsP_acc r P ⟨k, toN (uaCls σ k c)⟩ hk
             (by simp only; omega) $$ Hins with
@@ -637,7 +640,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
           ihave %Hplen := ownSlice_len _ _ _ $$ Hptrs
           have h1 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z iss.len := by
             have hl := (List.getElem?_eq_some_iff.mp Hrow).1
-            have := Hrlen.1; unfold nR at *; constructor <;> word
+            have := Hrlen.1; ep_n; unfold nR at *; constructor <;> word
           have hdz : (sint.Z (uaCls σ k c)).toNat =
               toN (uaCls σ k c) := rfl
           have h2 : 0 ≤ sint.Z (W64 (sint.Z (uaCls σ k c))) ∧
@@ -739,7 +742,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
       iframe; ipureintro; exact ⟨by omega, hd⟩
   · -- the second loop
     have hkn : k = nR := by
-      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); unfold nR at *; word
+      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); ep_n; unfold nR at *; word
     rw [hkn] at *
     ihave HJ : (∃ j : Nat, "Hi" ∷ i_ptr ↦ W64 j ∗
         "Hseq" ∷ seq_ptr ↦ ((cmds.take j).foldl (uaMsk σ) (uaAcc σ cmds seq deps nR)).1 ∗
@@ -868,14 +871,14 @@ theorem wp_mergeAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoStr
   rw [hL5]
   wp_if_destruct
   · have hk : k < nR := by
-      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); unfold nR at *; word
+      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); ep_n; unfold nR at *; word
     have hc1 : ((List.range k).foldl (mstep deps2) (deps1, true)).1.length = nR := by
       rw [mstep_len]; exact h1
     have hb1 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z d1.len := by
-      have := Hl1.1; rw [h1] at this; unfold nR at *; constructor <;> word
+      have := Hl1.1; rw [h1] at this; ep_n; unfold nR at *; constructor <;> word
     have hb2 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z d2.len := by
-      have := Hl2.1; rw [h2] at this; unfold nR at *; constructor <;> word
-    have hkk : (sint.Z (W64 (k : Int))).toNat = k := by unfold nR at *; word
+      have := Hl2.1; rw [h2] at this; ep_n; unfold nR at *; constructor <;> word
+    have hkk : (sint.Z (W64 (k : Int))).toNat = k := by ep_n; unfold nR at *; word
     have hk1 : k < ((List.range k).foldl (mstep deps2) (deps1, true)).1.length := by omega
     have hk2 : k < deps2.length := by omega
     simp only [hb1, _root_.and_self, ↓reduceIte]
@@ -923,7 +926,7 @@ theorem wp_mergeAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoStr
         iframe
         ipureintro; omega
   · have hkn : k = nR := by
-      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); unfold nR at *; word
+      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); ep_n; unfold nR at *; word
     rw [hkn]
     iapply HΦ; iframe
 
@@ -961,10 +964,10 @@ theorem wp_mergeAttributes_self (γ : EpNames) (i : Nat) (r rr : Loc) (L : List 
   rw [hL5]
   wp_if_destruct
   · have hk : k < nR := by
-      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); unfold nR at *; word
+      (try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif); ep_n; unfold nR at *; word
     have hb1 : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z d.len := by
-      have := Hl1.1; rw [h1] at this; unfold nR at *; constructor <;> word
-    have hkk : (sint.Z (W64 (k : Int))).toNat = k := by unfold nR at *; word
+      have := Hl1.1; rw [h1] at this; ep_n; unfold nR at *; constructor <;> word
+    have hkk : (sint.Z (W64 (k : Int))).toNat = k := by ep_n; unfold nR at *; word
     have hk1 : k < deps.length := by omega
     simp only [hb1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index d _ _ _ (deps[k]'hk1) hb1.1 $$ [$H1] as H1

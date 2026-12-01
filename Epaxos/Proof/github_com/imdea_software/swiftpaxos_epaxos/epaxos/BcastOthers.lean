@@ -9,7 +9,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Bc
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -24,7 +27,7 @@ variable [GooseExts]
 theorem cyc_step (i j : Nat) (hi : i < nR) (hj : j < nR) :
     BitVec.srem (W32 (((i + j) % nR : Nat) : Int) + W32 1) (W32 5) =
       W32 (((i + (j + 1)) % nR : Nat) : Int) := by
-  unfold nR at *
+  ep_n; unfold nR at *
   have hi' : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
   have hj' : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by omega
   rcases hi' with rfl | rfl | rfl | rfl | rfl <;> rcases hj' with rfl | rfl | rfl | rfl | rfl <;>
@@ -33,7 +36,7 @@ theorem cyc_step (i j : Nat) (hi : i < nR) (hj : j < nR) :
 /-- `q == r.Id` exactly after `N` steps. -/
 theorem cyc_eq (i j : Nat) (hi : i < nR) (hj : j < nR) :
     W32 (((i + (j + 1)) % nR : Nat) : Int) = W32 (i : Int) ↔ j + 1 = nR := by
-  unfold nR at *
+  ep_n; unfold nR at *
   have hi' : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
   have hj' : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by omega
   rcases hi' with rfl | rfl | rfl | rfl | rfl <;> rcases hj' with rfl | rfl | rfl | rfl | rfl <;>
@@ -42,9 +45,9 @@ theorem cyc_eq (i j : Nat) (hi : i < nR) (hj : j < nR) :
 theorem cyc_peer (i j : Nat) (hi : i < nR) :
     (i + (j + 1)) % nR < nR ∧ sint.Z (W32 (((i + (j + 1)) % nR : Nat) : Int)) =
       (((i + (j + 1)) % nR : Nat) : Int) := by
-  have h : (i + (j + 1)) % nR < nR := Nat.mod_lt _ (by unfold nR; omega)
+  have h : (i + (j + 1)) % nR < nR := Nat.mod_lt _ (by ep_n; unfold nR; omega)
   refine ⟨h, ?_⟩
-  unfold nR at *
+  ep_n; unfold nR at *
   word
 
 theorem cyclePeers_drop (σ : RState) (j : Nat) (hj : j < nR - 1) :
@@ -266,7 +269,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
   · iexists 0, 0
     iframe q sent Hf Hob Hyl
     isplitr
-    · ipureintro; unfold nR fR; omega
+    · ipureintro; ep_n; unfold nR fR; omega
     have e0 : ({ (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)) with peers := (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop 0, sent := 0 } : Bcast) = (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)) := rfl
     rw [e0]
     iexact Hp
@@ -275,18 +278,18 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
   wp_if_destruct
   · -- an iteration: peer `ord[k]`
     have hk : k < nR - 1 := by
-      have h := Hif; rw [hL5] at h; unfold nR at *; have := Hks.1
+      have h := Hif; rw [hL5] at h; ep_n; unfold nR at *; have := Hks.1
       simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       have : sint.Z (W64 ((k : Nat) : Int)) = (k : Int) := by word
       word
     obtain ⟨t, hot, htn, hti, htt⟩ := prefPeers_ok i ord hperm hlast hi hord k hk
     have hb : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z po.len := by
-      have := Hpolen.1; have := Hpolen.2; rw [hordlen] at *; unfold nR at *
+      have := Hpolen.1; have := Hpolen.2; rw [hordlen] at *; ep_n; unfold nR at *
       constructor <;> word
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop' : (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop k = t :: (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop (k + 1) := by
@@ -303,7 +306,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
       rw [if_neg]
       rw [hdrop']
       simp only [bcastPreAcceptOf, reduceCtorEq, false_or]
-      have := Hks.2; unfold nR fR at *; omega
+      have := Hks.2; ep_n; unfold nR fR at *; omega
     rw [hnorm]
     iapply fupd_wp
     imod bcast_step γ i _ _ t _ a hdrop' htn hi $$ Hinv Hf Hp Hob Hlc1 with
@@ -360,7 +363,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
       ihave Hob := Hobc $$ Ho
       wp_auto
       have hs1 : W64 (s : Int) + W64 1 = W64 ((s + 1 : Nat) : Int) := by
-        have := Hks.2; unfold nR fR at *; word
+        have := Hks.2; ep_n; unfold nR fR at *; word
       rw [hs1]
       have hpa : (paLb lb (s + 1)).preAcceptsSent = W64 ((s + 1 : Nat) : Int) := by simp [paLb]
       ihave Hyl : y.lb' ↦ { yl with preAcceptsSent' := (paLb lb (s + 1)).preAcceptsSent } $$ [Hyl]
@@ -368,7 +371,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
       by_cases hs3 : 2 * fR - 1 ≤ s + 1
       · -- enough sends: the loop ends
         have hd : decide (sint.Z (W64 3) ≤ sint.Z (W64 ((s + 1 : Nat) : Int))) = true := by
-          have := Hks.2; unfold nR fR at *
+          have := Hks.2; ep_n; unfold nR fR at *
           simp only [decide_eq_true_eq]; word
         rw [hd]
         wp_auto
@@ -389,7 +392,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
         iframe Hrep Hf Hp Hob
       · -- the next peer
         have hd : decide (sint.Z (W64 3) ≤ sint.Z (W64 ((s + 1 : Nat) : Int))) = false := by
-          have := Hks.2; unfold nR fR at *
+          have := Hks.2; ep_n; unfold nR fR at *
           simp only [decide_eq_false_iff_not]; word
         rw [hd]
         wp_auto
@@ -403,7 +406,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
         · omega
   · -- every peer read: the loop ends
     have hk4 : k = nR - 1 := by
-      have h := Hif; rw [hL5] at h; have := Hks.1; unfold nR at *
+      have h := Hif; rw [hL5] at h; have := Hks.1; ep_n; unfold nR at *
       simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hnone : ({ (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)) with peers := (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop k, sent := s } : Bcast).norm = none := by
@@ -534,7 +537,7 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   · iexists 0, 0
     iframe q Hf Hob
     isplitr
-    · ipureintro; unfold nR; omega
+    · ipureintro; ep_n; unfold nR; omega
     have e0 : ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop 0, sent := 0 } : Bcast) = (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) := rfl
     rw [e0]
     iexact Hp
@@ -543,18 +546,18 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   wp_if_destruct
   · -- an iteration: peer `ord[k]`
     have hk : k < nR - 1 := by
-      have h := Hif; rw [hL5] at h; unfold nR at *; have := Hks.1
+      have h := Hif; rw [hL5] at h; ep_n; unfold nR at *; have := Hks.1
       simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       have : sint.Z (W64 ((k : Nat) : Int)) = (k : Int) := by word
       word
     obtain ⟨t, hot, htn, hti, htt⟩ := prefPeers_ok i ord hperm hlast hi hord k hk
     have hb : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z po.len := by
-      have := Hpolen.1; have := Hpolen.2; rw [hordlen] at *; unfold nR at *
+      have := Hpolen.1; have := Hpolen.2; rw [hordlen] at *; ep_n; unfold nR at *
       constructor <;> word
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop' : (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k = t :: (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop (k + 1) := by
@@ -571,7 +574,7 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
       rw [if_neg]
       rw [hdrop']
       simp only [bcastCommitOf, reduceCtorEq, false_or]
-      have := Hks.2; unfold nR at *; omega
+      have := Hks.2; ep_n; unfold nR at *; omega
     rw [hnorm]
     iapply fupd_wp
     imod bcast_step γ i σ _ t _ a hdrop' htn hi $$ Hinv Hf Hp Hob Hlc1 with
@@ -634,7 +637,7 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
       ipureintro; exact ⟨by omega, by omega⟩
   · -- every peer read: the loop ends
     have hk4 : k = nR - 1 := by
-      have h := Hif; rw [hL5] at h; have := Hks.1; unfold nR at *
+      have h := Hif; rw [hL5] at h; have := Hks.1; ep_n; unfold nR at *
       simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
     have hnone : ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k, sent := s } : Bcast).norm = none := by
@@ -743,7 +746,7 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
   · iexists 0, 0
     iframe q sent n Hf Hob
     isplitr
-    · ipureintro; unfold nR; omega
+    · ipureintro; ep_n; unfold nR; omega
     have e0 : ({ (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot) with peers := (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot).peers.drop 0, sent := 0 } : Bcast) = (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot) := rfl
     rw [e0]
     iexact Hp
@@ -751,11 +754,11 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
   wp_if_destruct
   · -- an iteration: `q = r.Id + j + 1`
     have hs4 : s < nR - 1 := by
-      have h := Hif; rw [hL5] at h; unfold nR at *
+      have h := Hif; rw [hL5] at h; ep_n; unfold nR at *
       have := Hjs.1; have := Hjs.2
       simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word
-    have hj5 : j < nR := by have := Hjs.1; unfold nR at *; omega
+    have hj5 : j < nR := by have := Hjs.1; ep_n; unfold nR at *; omega
     have hW5 : W32 (sint.Z (W64 (L.length : Int))) = W32 5 := by rw [hL5]; rfl
     rw [hW5, cyc_step i j hi hj5]
     simp only [show sint.Z (W32 5) ≠ 0 by decide, ↓reduceIte]
@@ -783,7 +786,7 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
         simp only [decide_eq_false_iff_not]; exact fun h => hj4 ((cyc_eq i j hi hj5).mp h)
       rw [hd]
       wp_auto
-      have hj3 : j < nR - 1 := by unfold nR at *; omega
+      have hj3 : j < nR - 1 := by ep_n; unfold nR at *; omega
       obtain ⟨htn, htz⟩ := cyc_peer i j hi
       have hti : (i + (j + 1)) % nR ≠ i := by
         intro h; apply hj4; apply (cyc_eq i j hi hj5).mp; rw [h]
@@ -852,7 +855,7 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
         ihave Hob := Hobc $$ Ho
         wp_auto
         have hs1 : W64 (s : Int) + W64 1 = W64 ((s + 1 : Nat) : Int) := by
-          unfold nR at *; word
+          ep_n; unfold nR at *; word
         rw [hs1]
         wp_for_post
         iframe
@@ -861,7 +864,7 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
         ipureintro; exact ⟨by omega, by omega⟩
   · -- `sent = n`: the loop ends
     have hs4 : s = nR - 1 := by
-      have h := Hif; rw [hL5] at h; unfold nR at *
+      have h := Hif; rw [hL5] at h; ep_n; unfold nR at *
       have := Hjs.1; have := Hjs.2
       simp only [show (5 : Nat) - 1 = 4 from rfl] at *
       word

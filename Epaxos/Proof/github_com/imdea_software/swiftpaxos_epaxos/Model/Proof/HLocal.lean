@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -29,7 +32,7 @@ theorem slt_false (a b : w32) : a.slt b = false ↔ zz b ≤ zz a := by
 
 theorem toN_W32 (r : Nat) (hr : r < nR) : toN (W32 r) = r := by
   simp only [toN]; rw [show sint.Z (W32 (r : Int)) = (r : Int) from zz_W32 r (by omega)
-    (by simp [nR] at hr; omega)]
+    (by ep_n; simp [nR] at hr; omega)]
   simp
 
 theorem toN_of_zz (b : w32) (h : 0 ≤ zz b) : ((toN b : Nat) : Int) = zz b := by
@@ -40,18 +43,18 @@ theorem zz_nonneg_of_make (S : Sys) (hown : Inv.ballotOwner S) {r : Nat} {x : In
     (h : S.ev r (.makeBallot x b)) : (0 : Int) ≤ zz b := by
   rcases (hown.1 r x b h).1 with ⟨h1, -⟩ | ⟨h1, -⟩
   · rw [h1]; omega
-  · simp [nR] at h1; omega
+  · ep_n; simp [nR] at h1; omega
 
 /-- Two makers of one ballot of an instance are the same replica. -/
 theorem maker_eq (S : Sys) (hown : Inv.ballotOwner S) {r r' : Nat} {x : InstId} {b : w32}
     (hxq : x.q < nR) (h : S.ev r (.makeBallot x b)) (h' : S.ev r' (.makeBallot x b)) :
     r = r' := by
-  simp only [nR] at hxq
+  ep_n; simp only [nR] at hxq
   rcases (hown.1 r x b h).1 with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
     rcases (hown.1 r' x b h').1 with ⟨h1', h2'⟩ | ⟨h1', h2'⟩
   · rw [h2, h2']
-  · simp [nR] at h1'; omega
-  · simp [nR] at h1; omega
+  · ep_n; simp [nR] at h1'; omega
+  · ep_n; simp [nR] at h1; omega
   · rw [← h2, ← h2']
 
 /-! ## Positions -/

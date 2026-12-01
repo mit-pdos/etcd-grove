@@ -16,7 +16,10 @@ public import Proof.bufio.Own
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -143,10 +146,10 @@ theorem replica.Replica.replicaListener.spec_holds
     iunfold fwPeers at Hpeers
     icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
     ihave %Hal := ownSlice_len _ _ _ $$ Has
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; unfold nRep at *; omega
+    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
     have hal : sint.Z p.alive.len = 5 := by
-      have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; word
+      have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.alive.len by omega)]
     wp_apply wp_store_slice_index p.alive (j : Int) als false $$ [Has] as Has
     · iframe; ipureintro; omega
@@ -183,10 +186,10 @@ theorem replica.Replica.replicaListener.spec_holds
     iunfold fwPeers at Hpeers
     icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
     ihave %Hal := ownSlice_len _ _ _ $$ Has
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; unfold nRep at *; omega
+    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
     have hal : sint.Z p.alive.len = 5 := by
-      have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; word
+      have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.alive.len by omega)]
     wp_apply wp_store_slice_index p.alive (j : Int) als false $$ [Has] as Has
     · iframe; ipureintro; omega
@@ -202,7 +205,7 @@ theorem replica.Replica.replicaListener.spec_holds
   subst He1
   -- the next message's code
   have hdl5 : dialerOf id j side < 5 := by
-    unfold dialerOf; have := Hj.1; have := HL; unfold nRep at *; split <;> omega
+    unfold dialerOf; have := Hj.1; have := HL; ep_n; unfold nRep at *; split <;> omega
   ihave ⟨Hrd, #Hpp⟩ := connRd_fact $$ Hrd
   ihave Hsh := listener_shape γ id L j side cid _ (by simp) $$ Hrole Hpp
   imod Hsh with %Hsh
@@ -241,7 +244,7 @@ theorem replica.Replica.replicaListener.spec_holds
       ileft; ipureintro; exact He2
     subst He2
     wp_auto
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; unfold nRep at *; omega
+    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     rw [show sint.Z (W64 (j : Int)) = (j : Int) by word]
     wp_apply (hRB γ r id L p Rext _ (DFrac.own 1) j ts) $$ [«$a0»] as -
     · unfold fwRun0; iframe; iframe #; ipureintro; exact Hj
@@ -289,7 +292,7 @@ theorem replica.Replica.replicaListener.spec_holds
       ileft; ipureintro; exact He2
     subst He2
     wp_auto
-    have hj5 : j < 5 := by have := Hj.1; have := HL.1; unfold nRep at *; omega
+    have hj5 : j < 5 := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold fwLockInv at HR
@@ -302,7 +305,7 @@ theorem replica.Replica.replicaListener.spec_holds
     icases Hpeers with ⟨%cs, %ws2, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
     ihave %Hll := ownSlice_len _ _ _ $$ Hls
     have hll : sint.Z p.lat.len = 5 := by
-      have h1 := Hll.1; rw [Hlen.2.2.2, HL.1] at h1; have h2 := Hll.2; unfold nRep at h1; word
+      have h1 := Hll.1; rw [Hlen.2.2.2, HL.1] at h1; have h2 := Hll.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.lat.len by omega)]
     wp_auto
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.lat.len by omega)]
@@ -431,7 +434,7 @@ theorem replica.Replica.replicaListener.spec_holds
         iframe #
         ipureintro
         refine ⟨hk2, ⟨?_, Hj.2⟩, hw2⟩
-        have := Hj.1; have := HL.1; unfold nRep at *; omega
+        have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
       itrivial
     wp_for_post
     iframe

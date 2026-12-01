@@ -20,7 +20,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.R
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -40,7 +43,7 @@ theorem initOrder_perm (id n : Nat) (hn : n = 5) (hid : id < 5) :
       ((List.range n).map fun (j : Nat) => W32 (((id + 1 + j) % n : Nat) : Int))[nRep - 1]? =
         some (W32 (id : Int)) := by
   subst hn
-  unfold nRep
+  ep_n; unfold nRep
   obtain _|_|_|_|_|id := id <;> first | decide | omega
 
 theorem lisRes_not_null (γ : EpNames) (id : Nat) (L : List GoString) (ew : GoSlice) (j : Nat)
@@ -235,7 +238,7 @@ theorem replica.Replica.ConnectToPeers.spec_holds
     unfold clientInvs
     icases HCI' with ⟨-, #Hroles⟩
     iapply fupd_wp
-    imod peerRole_register γ ⊤ cid id k CoPset.subseteq_top $$ %(show k < id ∧ id < nRep from ⟨hk, by unfold nRep; omega⟩) Hroles
+    imod peerRole_register γ ⊤ cid id k CoPset.subseteq_top $$ %(show k < id ∧ id < nRep from ⟨hk, by ep_n; unfold nRep; omega⟩) Hroles
       Hfresh Hdk with ⟨#Hrole, #Hpc⟩
     imodintro
     have hdl : ∀ (i : Nat) (h : i < L.length), L[i]? = some (L.getD i []) := fun i h => by

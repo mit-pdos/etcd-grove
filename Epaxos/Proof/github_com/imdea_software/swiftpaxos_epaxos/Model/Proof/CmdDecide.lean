@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -33,7 +36,7 @@ theorem cmdBlocked_reps (hrr : Inv.repliesReportVotes S) (hA : DecAux S) (hR : R
     S.cmdBlocked x c Z := by
   refine ⟨reps.map (fun e => toN e.m.acceptorId), reps_nodup hrr hR (List.Sublist.refl _), ?_,
     fun a ha => ?_⟩
-  · simp only [List.length_map]; have := hR.len; simp only [nR] at this ⊢; omega
+  · simp only [List.length_map]; have := hR.len; ep_n; simp only [nR] at this ⊢; omega
   · simp only [List.mem_map] at ha
     obtain ⟨e, he, rfl⟩ := ha
     obtain ⟨han, hn, -, hx, E, hE⟩ := hR.mem e he

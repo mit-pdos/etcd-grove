@@ -16,7 +16,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -178,7 +181,7 @@ theorem inv_phase1_start (S S' : Sys) (i : Nat) (σ' σu σb : RState) (x : Inst
   have hxq : x.q < nR := (s1.2.1 i hi x w hw).2.1
   have hb0 : 0 ≤ zz b := by omega
   have hbI : b ≠ initBal x := by
-    intro h; rw [h, zz_initBal x hxq] at hbN; simp [nR] at hbN hxq; omega
+    intro h; rw [h, zz_initBal x hxq] at hbN; ep_n; simp [nR] at hbN hxq; omega
   have hPA : isPA stPREACCEPTED := Or.inl rfl
   have hnotACC : ¬ isPA stACCEPTED := by rintro (h | h) <;> cases h
   -- events
@@ -221,7 +224,7 @@ theorem inv_phase1_start (S S' : Sys) (i : Nat) (σ' σu σb : RState) (x : Inst
         have hne : B.norm = some B := by
           unfold Bcast.norm; rw [if_neg]; rintro (h | h)
           · rw [hBp] at h; rw [h] at hto; cases hto
-          · rw [hBn, hBs] at h; simp [fR] at h
+          · rw [hBn, hBs] at h; ep_n; simp [fR] at h <;> omega
         rw [hne]; simp only [intendedOf]; rw [hBp, if_pos hto, hBm]; simp
   have hvoteO : ∀ r y c st u, S'.ev r (.vote y c st u) → S.ev r (.vote y c st u) ∨
       (r = i ∧ y = x ∧ c = b ∧ st = stPREACCEPTED ∧ u = ⟨cmds, seq, deps⟩) := by
@@ -368,7 +371,7 @@ theorem inv_phase1_start (S S' : Sys) (i : Nat) (σ' σu σb : RState) (x : Inst
       fun a y m' h hy hb' => ?_⟩
     · rcases R2 r y w1 h1 with ⟨rfl, rfl, rfl⟩ | h
       · refine ⟨w', R3, by rw [W2]; exact hb, fun _ => Or.inr ?_⟩
-        rw [W2, zz_initBal _ hxq]; simp [nR] at hbN hxq; omega
+        rw [W2, zz_initBal _ hxq]; ep_n; simp [nR] at hbN hxq; omega
       · exact ⟨w1, h, Int.le_refl _, fun h => Or.inl h⟩
     · rcases hvoteO r y c st u h with h | ⟨rfl, rfl, rfl, rfl, rfl⟩
       · exact Or.inl h

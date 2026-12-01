@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ru
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model
@@ -88,8 +91,8 @@ theorem wp_run (hCP : replica.Replica.ConnectToPeers.spec (GF := GF))
   ihave ⟨#HN, #HF, #HId, #HSt, #HRPC, #HPC, #HThr, #HEx, #HDr, #HSh, #HStats, #HStm, #HAl, %HLn⟩ :=
     fwRO_fields _ _ _ _ _ $$ Hro
   ihave ⟨#HBeacon, #HDur⟩ := fwFrozen_fields _ _ _ _ $$ Hfz
-  have hi : i < nR := by have := HLn.1; have := HLn.2; simp only [nRep, nR] at *; omega
-  have hL : L.length = nR := by have := HLn.1; simp only [nRep, nR] at *; omega
+  have hi : i < nR := by have := HLn.1; have := HLn.2; ep_n; simp only [nRep, nR] at *; omega
+  have hL : L.length = nR := by have := HLn.1; ep_n; simp only [nRep, nR] at *; omega
   wp_auto
   wp_method_call
   wp_call

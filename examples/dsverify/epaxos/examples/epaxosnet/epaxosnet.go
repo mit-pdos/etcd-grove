@@ -52,13 +52,14 @@ import (
 )
 
 // The workload and the timing: Ops operations at most per client, NKeys keys, a scan's range
-// (ScanN: keys k..k+ScanN), how long a client waits before its first operation (StartMs: the
+// (ScanN: keys k..k+ScanN), the clients that read with a get (GetClients: those below it), how long a client waits before its first operation (StartMs: the
 // replicas' start-up), and then up to N*StaggerMs more at random, a dial's limit, the replicas'
 // wait between registrations, and one remote call's limit.
 const (
 	Ops        uint64 = 2
 	NKeys      uint64 = 2
 	ScanN      uint64 = 1
+	GetClients uint64 = 5
 	StartMs    uint64 = 20000
 	StaggerMs  uint64 = 300
 	DialMs     uint64 = 3000
@@ -72,16 +73,16 @@ func digit(n uint64) string {
 
 // Gen is client c's next input, at random: a put of a random key with value "v<c%10><d>" (d a
 // random digit: never empty, all of one length, so that a scan's concatenation is short to
-// check), or a read of a random key: a get for clients below NReplicas, a scan of ScanN+1 keys for
-// the others (keys up to NKeys-1+ScanN: one never written). With more than NReplicas clients,
-// a replica gets commands of both kinds (Op sends client c's to replica c mod NReplicas).
+// check), or a read of a random key: a get for clients below GetClients, a scan of ScanN+1 keys for
+// the others (keys up to NKeys-1+ScanN: one never written). With more clients than replicas, a
+// replica gets commands of both kinds (Op sends client c's to replica c mod len(d.Replicas)).
 func Gen(c int) any {
 	n := primitive.RandomUint64()
 	k := (n / 2) % NKeys
 	if n%2 == 0 {
 		return In{Op: OpPut, K: k, N: 0, V: "v" + digit(uint64(c)) + digit(n/(2*NKeys))}
 	}
-	if uint64(c) < NReplicas {
+	if uint64(c) < GetClients {
 		return In{Op: OpGet, K: k, N: 0, V: ""}
 	}
 	return In{Op: OpScan, K: k, N: ScanN, V: ""}

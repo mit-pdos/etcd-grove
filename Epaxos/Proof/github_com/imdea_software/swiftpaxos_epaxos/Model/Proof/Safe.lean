@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -29,7 +32,7 @@ theorem eq_W32_of_zz (b : w32) (q : Int) (h1 : -2^31 ≤ q) (h2 : q < 2^31) (h :
   rw [h, BitVec.toInt_ofInt, Int.bmod_eq_of_le] <;> omega
 
 theorem zz_initBal (x : InstId) (hq : x.q < nR) : zz (initBal x) = x.q := by
-  unfold initBal; rw [zz_W32] <;> simp [nR] at hq ⊢ <;> omega
+  unfold initBal; ep_n; rw [zz_W32] <;> omega
 
 theorem zz_inj {b b' : w32} (h : zz b = zz b') : b = b' := BitVec.eq_of_toInt_eq h
 
@@ -56,19 +59,18 @@ theorem meet_maj {Q Q' : List Nat} (hQ : Q.Nodup) (hQ' : Q'.Nodup) (hs : ∀ a �
     (hs' : ∀ a ∈ Q', a < nR) (hl : nR / 2 + 1 ≤ Q.length) (hl' : nR / 2 + 1 ≤ Q'.length) :
     ∃ a, a ∈ Q ∧ a ∈ Q' :=
   meet (U := List.range nR) hQ hQ' (fun a h => List.mem_range.mpr (hs a h))
-    (fun a h => List.mem_range.mpr (hs' a h)) (by simp [nR] at hl hl' ⊢; omega)
+    (fun a h => List.mem_range.mpr (hs' a h)) (by ep_n; simp [nR] at hl hl' ⊢; omega)
 
 /-- `2F - 1` and two replicas other than the leader meet. -/
 theorem meet_fast {Q B : List Nat} (c : Nat) (hc : c < nR) (hQ : Q.Nodup) (hB : B.Nodup)
     (hs : ∀ a ∈ Q, a < nR ∧ a ≠ c) (hs' : ∀ a ∈ B, a < nR ∧ a ≠ c) (hl : 2 * fR - 1 ≤ Q.length)
     (hl' : 2 ≤ B.length) : ∃ a, a ∈ Q ∧ a ∈ B := by
   have hU : ((List.range nR).filter (· ≠ c)).length = nR - 1 := by
-    have : c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 ∨ c = 4 := by simp only [nR] at hc; omega
-    rcases this with rfl | rfl | rfl | rfl | rfl <;> decide
+    exact List.length_range_filter_ne hc
   refine meet (U := (List.range nR).filter (· ≠ c)) hQ hB ?_ ?_ ?_
   · intro a h; obtain ⟨h1, h2⟩ := hs a h; simp [List.mem_filter, h1, h2]
   · intro a h; obtain ⟨h1, h2⟩ := hs' a h; simp [List.mem_filter, h1, h2]
-  · rw [hU]; simp [nR, fR] at hl hl' ⊢; omega
+  · rw [hU]; ep_n; simp [nR, fR] at hl hl' ⊢; omega
 
 /-! ## `chosenSafe` from `safe` -/
 
@@ -89,7 +91,7 @@ theorem slowChosen_real (S : Sys) (hbal : Inv.ballots S) (hwf : Inv.wf S)
   rcases (hown.1 ℓ x b hmb).1 with ⟨h1, -⟩ | ⟨h1, -⟩
   · refine ⟨Or.inl ?_, hxq⟩
     unfold initBal
-    exact eq_W32_of_zz b x.q (by omega) (by simp [nR] at hxq; omega) h1
+    exact eq_W32_of_zz b x.q (by omega) (by ep_n; simp [nR] at hxq; omega) h1
   · exact ⟨Or.inr h1, hxq⟩
 
 theorem not_slowChosen_of_blocked (S : Sys) (x : InstId) (b : w32) (v : Val)
@@ -117,7 +119,7 @@ theorem fastReplies_q (S : Sys) (hbal : Inv.ballots S) (hwf : Inv.wf S) (x : Ins
   obtain ⟨Q, -, hl, hQ⟩ := h
   obtain ⟨r, hr⟩ : ∃ r, r ∈ Q := by
     cases Q with
-    | nil => simp [fR] at hl
+    | nil => ep_n; simp [fR] at hl; omega
     | cons r _ => exact ⟨r, List.mem_cons_self⟩
   obtain ⟨hrn, -, st, -, hv⟩ := hQ r hr
   obtain ⟨w, hw, -⟩ := hbal.2 r hrn x _ st v hv

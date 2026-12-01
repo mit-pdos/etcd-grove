@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ha
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -119,7 +122,7 @@ theorem propose_outsWf {σ : RState} (batch : List Proposal)
       | put k v => simp only [cmdOf]; have := hpre.2.2; omega
       | scan k n => simp only [cmdOf, u64Le_length]; decide
     · unfold depsWf
-      rw [(model.ConfProof.ua_spec _ _ _ _).1]; simp [nR]
+      rw [(model.ConfProof.ua_spec _ _ _ _).1]; ep_n; simp [nR]
 
 set_option maxHeartbeats 4000000 in
 /-- **`handlePropose(propose)`** in the run loop's form. -/
@@ -133,7 +136,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
   ihave #Hfro := isReplicaFw_ro _ _ _ _ _ _ $$ Hfw
   ihave ⟨#HN, #HF, #HId, #HSt, #HRPC, #HPC, #HThr, #HEx, #HDr, #HSh, #HStats, #HStm, #HAl, %HLn⟩ :=
     fwRO_fields _ _ _ _ _ $$ Hfro
-  have hi : i < nR := by have := HLn.2; have := HLn.1; unfold nR nRep at *; omega
+  have hi : i < nR := by have := HLn.2; have := HLn.1; ep_n; unfold nR nRep at *; omega
   icases ownRep_open γ i r σ $$ Hrep with ⟨%Hib, %Hcb, Hinsts, Hrest⟩
   unfold ownRepRest
   icases Hrest with ⟨Hcrt, Hcut, Heut, Hconf, Hmsk, HmaxSeq, Hlead, Hmrb, Hstore, Hpeer⟩
@@ -415,7 +418,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
     have hout1 := outsWf_tail _ _ (by have := propose_outsWf (σ := σ) ps hlen Hpv.2; rwa [hP] at this)
     have hq1 : 0 ≤ zz (W32 (i : Int)) ∧ zz (W32 (i : Int)) < nR := by
       unfold zz; have : i < 5 := hi
-      rw [show sint.Z (W32 (i : Int)) = (i : Int) by word]; unfold nR at *; omega
+      rw [show sint.Z (W32 (i : Int)) = (i : Int) by word]; ep_n; unfold nR at *; omega
     wp_apply (wp_startPhase1 hS γ i r rr L p Rext ord σ1 csl (ps.map (·.cmd)) (W32 (i : Int))
       (σ.crtInstance i + 1) (W32 (i : Int)) psl (some ps) hwf1 hq1 hn0 hcsnn hconf1
       Hord hout1)

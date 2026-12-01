@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -161,7 +164,7 @@ theorem inv_vf {S : Sys} (hS : Inv S) : Inv.votesFollowProposals S :=
   let ⟨_, _, _, _, _, _, _, h, _⟩ := hS.1; h
 
 theorem raw_of (q : w32) (h0 : 0 ≤ zz q) (h1 : zz q < nR) : q = W32 (toN q) :=
-  eq_W32_of_zz q _ (by omega) (by simp only [nR] at h1; have := toN_of_zz q h0; omega)
+  eq_W32_of_zz q _ (by omega) (by ep_n; simp only [nR] at h1; have := toN_of_zz q h0; omega)
     (toN_of_zz q h0).symm
 
 /-! ## The replies the decision reads -/
@@ -300,7 +303,7 @@ theorem inv_deliver_dec1 (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hf
     (DecideProof.notCommitted_of_stGe h2) ((slt_false _ _).mp h3) (Int.le_refl _)
     (by have := hpN.1; omega) hcv hdeps hcne ?_ (by
       have hxq : x.q < nR := ((inv_wf hS).2.1 i hi x w hw).2.1
-      have := hpN.1; rw [zz_initBal x hxq]; simp only [nR] at hxq this ⊢; omega)
+      have := hpN.1; rw [zz_initBal x hxq]; ep_n; simp only [nR] at hxq this ⊢; omega)
   refine ⟨by simp [f1], ?_, rfl, by simp [f3], by simp [f5]; exact hlbI.2.2.1, by simp [f2],
     by simp [f6], by simp [f7], by simp [l3]; exact hdeps, by simp [l1]⟩
   simp only [f4]
@@ -472,7 +475,7 @@ theorem dec23_wit (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
       obtain ⟨p1, p2, -, hp1, -⟩ := hown.2.1 _ _ _ _ hphe
       rcases (hown.1 _ _ _ (List.mem_of_getElem? hp1)).1 with ⟨-, h⟩ | ⟨h, -⟩
       · exact h
-      · rw [zz_initBal _ hxq] at h; simp [nR] at h hxq; omega
+      · rw [zz_initBal _ hxq] at h; ep_n; simp [nR] at h hxq; omega
     have hlead := hS.2.pm.phAttrs _ _ _ _ hphe
     have hge := hS.2.pm.paGe _ _ _ _ _ _ _ hpaE hve hphe
     rw [hℓe] at hlead
@@ -515,21 +518,15 @@ theorem dec23_wit (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
       rw [DecideProof.acc_eq hrr hEo, h, hrawo, hxo.1]
     have hnd := DecideProof.reps_nodup hrr hR (l := R) (hRdef ▸ List.filter_sublist)
     have hdle : depsLe e.m.deps e.m.deps := ⟨hdl, hdl, fun _ _ => Int.le_refl _⟩
-    match R, hlen, hnd, hent with
-    | [], hlen, _, _ => simp [nR] at hlen
-    | [_], hlen, _, _ => simp [nR] at hlen
-    | o1 :: o2 :: _, _, hnd, hent =>
-      simp only [List.map_cons, List.nodup_cons, List.mem_cons, not_or] at hnd
-      have e1 := hent o1 (by simp)
-      have e2 := hent o2 (by simp)
-      refine ⟨[toN o1.m.acceptorId, toN o2.m.acceptorId, toN p.replica], ?_, by simp [fR],
-        fun r hr => ?_⟩
-      · simp [List.nodup_cons, hnd.1.1, e1.2.1, e2.2.1]
-      · simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl
-        · exact ⟨e1.1, _, e1.2.2, hdle⟩
-        · exact ⟨e2.1, _, e2.2.2, hdle⟩
-        · exact ⟨hxq, v0e.deps, by simp only; rw [hce]; exact hlead, hge⟩
+    refine ⟨toN p.replica :: R.map (fun o => toN o.m.acceptorId), ?_, ?_, fun r hr => ?_⟩
+    · refine List.nodup_cons.mpr ⟨fun h => ?_, hnd⟩
+      obtain ⟨o, ho, he⟩ := List.mem_map.mp h
+      exact (hent o ho).2.1 he
+    · simp only [List.length_cons, List.length_map]; ep_n; omega
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact ⟨hxq, v0e.deps, by simp only; rw [hce]; exact hlead, hge⟩
+      · obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hr
+        exact ⟨(hent o ho).1, _, (hent o ho).2.2, hdle⟩
 
 /-- (SLOW-WIT) The accepted value is supported (`InvPM.accSup`): sub-case 2, as the reported
 Accept is (`DecideProof.sup_sub2`); sub-case 3, by the two identical non-leader pre-accept votes
@@ -576,7 +573,7 @@ theorem dec23_sup (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
       obtain ⟨p1, p2, -, hp1, -⟩ := hown.2.1 _ _ _ _ hphe
       rcases (hown.1 _ _ _ (List.mem_of_getElem? hp1)).1 with ⟨-, h⟩ | ⟨h, -⟩
       · exact h
-      · rw [zz_initBal _ hxq] at h; simp [nR] at h hxq; omega
+      · rw [zz_initBal _ hxq] at h; ep_n; simp [nR] at h hxq; omega
     obtain ⟨stL, uL, hsL, hvL, hcL⟩ := (hS.2.pm.cmdSafe _ _ _ _ hphe).1
     rw [hℓe] at hvL
     simp only [subCase3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -613,22 +610,16 @@ theorem dec23_sup (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
       rw [DecideProof.acc_eq hrr hEo, h, hrawo, hxo.1]
     have hnd := DecideProof.reps_nodup hrr hR (l := R) (hRdef ▸ List.filter_sublist)
     refine ⟨initBal ⟨toN p.replica, toN p.inst⟩, Or.inl rfl, ?_, ?_⟩
-    · have := hpN.1; rw [zz_initBal _ hxq]; simp only [nR] at hxq this ⊢; omega
-    match R, hlen, hnd, hent with
-    | [], hlen, _, _ => simp [nR] at hlen
-    | [_], hlen, _, _ => simp [nR] at hlen
-    | o1 :: o2 :: _, _, hnd, hent =>
-      simp only [List.map_cons, List.nodup_cons, List.mem_cons, not_or] at hnd
-      have e1 := hent o1 (by simp)
-      have e2 := hent o2 (by simp)
-      refine ⟨[toN o1.m.acceptorId, toN o2.m.acceptorId, toN p.replica], ?_, by simp [nR],
-        fun r hr => ?_⟩
-      · simp [List.nodup_cons, hnd.1.1, e1.2.1, e2.2.1]
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl
-        · exact ⟨e1.1, e1.2.2⟩
-        · exact ⟨e2.1, e2.2.2⟩
-        · exact ⟨hxq, stL, uL, Or.inl hsL, hvL, by rw [hcL, ← hce]⟩
+    · have := hpN.1; rw [zz_initBal _ hxq]; ep_n; simp only [nR] at hxq this ⊢; omega
+    refine ⟨toN p.replica :: R.map (fun o => toN o.m.acceptorId), ?_, ?_, fun r hr => ?_⟩
+    · refine List.nodup_cons.mpr ⟨fun h => ?_, hnd⟩
+      obtain ⟨o, ho, he⟩ := List.mem_map.mp h
+      exact (hent o ho).2.1 he
+    · simp only [List.length_cons, List.length_map]; omega
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact ⟨hxq, stL, uL, Or.inl hsL, hvL, by rw [hcL, ← hce]⟩
+      · obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hr
+        exact ⟨(hent o ho).1, (hent o ho).2.2⟩
 
 /-- **Sub-cases 2 and 3**: the replica accepts the chosen reply's value at its ballot and
 broadcasts the Accept (safe: `DecideProof.decide_safe`). -/
@@ -759,7 +750,7 @@ theorem inv_deliver_dec23 (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (h
     (dec23_wit S fr i n hS hi hfr hidle p hm w lb hw hlb hp h2 h3 h4 h5 h6 h1 h23 e he)
     (dec23_sup S fr i n hS hi hfr p hm w lb hw hlb hp h4 h5 h6 h23 e he)
   · intro h
-    have := hpN.1; rw [h, zz_initBal ⟨toN p.replica, toN p.inst⟩ hxq] at this; simp [nR] at this hxq; omega
+    have := hpN.1; rw [h, zz_initBal ⟨toN p.replica, toN p.inst⟩ hxq] at this; ep_n; simp [nR] at this hxq; omega
   · refine ⟨f1, by simp only [f4]; exact dMx_le S fr i n hS hi hfr p hm w lb hw hlb hp h4 hpN.1,
       rfl, f3, by simp only [f5]; exact hlbI.2.2.1, f2, by simp only [l3]; exact hdeps,
       by simp only [l1], l2, l3⟩

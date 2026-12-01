@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PR
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -723,7 +726,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         have h2 : ((prs.length + 1 : Nat) : Int) = sint.Z prs'.len := by
           rw [h1]; exact Int.toNat_of_nonneg Hprs'len.2
         push_cast at h2; exact h2
-      rw [hreps]; unfold nR; have : sint.Z (W64 3) = 3 := rfl; omega
+      rw [hreps]; ep_n; unfold nR; have : sint.Z (W64 3) = 3 := rfl; omega
     rw [hPR_few σ m w lb hw.hw hw.hlb hp hc hb he hd hl]
     iapply HΦ
     iapply repDone_of γ i r _ [] (by intro o ho; simp at ho)
@@ -759,7 +762,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     have h2 : ((prs.length + 1 : Nat) : Int) = sint.Z prs'.len := by
       rw [h1]; exact Int.toNat_of_nonneg Hprs'len.2
     push_cast at h2
-    rw [hreps] at hl'; unfold nR at hl'; rw [← h2]; have : sint.Z (W64 3) = 3 := rfl; omega
+    rw [hreps] at hl'; ep_n; unfold nR at hl'; rw [← h2]; have : sint.Z (W64 3) = 3 := rfl; omega
   ihave Hlpr := prs_snoc prs lb.prepareReplies l ⟨m, false⟩ Hlprsl $$ [Hlpr Hnew]
   · iframe
   rw [show lb.prepareReplies ++ [⟨m, false⟩] = prReps lb m from rfl]
@@ -1320,7 +1323,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
               have hsc3 : subCase3Ok (prReps lb m) (prMax lb m) e = true := by
                 rw [subCase3Ok_eq]
                 have : nR / 2 ≤ ((prReps lb m).filter (q3 (prMax lb m) e)).length := by
-                  unfold nR; omega
+                  ep_n; unfold nR; omega
                 simp [hpa, hlr, this]
               rw [decide_eq_true h2]
               wp_auto
@@ -1331,7 +1334,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
             · have hsc3 : subCase3Ok (prReps lb m) (prMax lb m) e = false := by
                 rw [subCase3Ok_eq]
                 have : ¬ nR / 2 ≤ ((prReps lb m).filter (q3 (prMax lb m) e)).length := by
-                  unfold nR; omega
+                  ep_n; unfold nR; omega
                 simp [this]
               rw [decide_eq_false h2]
               wp_auto

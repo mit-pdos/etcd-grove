@@ -9,7 +9,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ep
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -239,7 +242,7 @@ theorem wp_updateConflicts (r : Loc) (σ : RState) (cs : GoSlice) (cmds : List W
     have eq : sint.Z (W64 (sint.Z q)) = sint.Z q := by word
     have h4 : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z cfs.len := by
       have := hq.1; have := hq.2; have := Hcmlen'.1; rw [Hcmlen] at this
-      simp only [toN, zz, nR] at *; constructor <;> word
+      ep_n; simp only [toN, zz, nR] at *; constructor <;> word
     simp only [h4, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index cfs _ cms _ mq h4.1 $$ [$Hcms'] as -
     · ipureintro; rw [eq]; exact Hmq
@@ -363,11 +366,11 @@ theorem wp_updateConflicts (r : Loc) (σ : RState) (cs : GoSlice) (cmds : List W
     have hbS : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z slS.len := by
       have := hq.1; have := hq.2; have := HlSlen.1
       simp only [List.length_map, List.length_range] at this
-      simp only [toN, zz, nR] at *; constructor <;> word
+      ep_n; simp only [toN, zz, nR] at *; constructor <;> word
     have hbP : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z slP.len := by
       have := hq.1; have := hq.2; have := HlPlen.1
       simp only [List.length_map, List.length_range] at this
-      simp only [toN, zz, nR] at *; constructor <;> word
+      ep_n; simp only [toN, zz, nR] at *; constructor <;> word
     wp_join iprop(slS ↦* ((List.range nR).map
           (ucScan (updateConflicts σ (List.take (sint.nat k) cmds) (toN q) n seq) (toN q) n c)) ∗
         r_ptr ↦ r ∗ replica_ptr ↦ q ∗ cmds_ptr ↦ cs ∗
@@ -390,7 +393,7 @@ theorem wp_updateConflicts (r : Loc) (σ : RState) (cs : GoSlice) (cmds : List W
           wp_apply wp_store_slice_index $$ [$HlSs] as HlSs
           · ipureintro; refine ⟨hbS.1, ?_⟩
             have := hq.1; have := hq.2
-            simp only [List.length_map, List.length_range, toN, zz, nR] at *; word
+            ep_n; simp only [List.length_map, List.length_range, toN, zz, nR] at *; word
           wp_join_done
           unfold ucScan
           rw [if_pos ⟨hs, (slt_iff _ _).mpr Hif⟩, map_range_upd _ _ _ _ hq', ← hqq]
@@ -427,7 +430,7 @@ theorem wp_updateConflicts (r : Loc) (σ : RState) (cs : GoSlice) (cmds : List W
           wp_apply wp_store_slice_index $$ [$HlPs] as HlPs
           · ipureintro; refine ⟨hbP.1, ?_⟩
             have := hq.1; have := hq.2
-            simp only [List.length_map, List.length_range, toN, zz, nR] at *; word
+            ep_n; simp only [List.length_map, List.length_range, toN, zz, nR] at *; word
           wp_join_done
           unfold ucPut
           rw [if_pos ⟨hs, (slt_iff _ _).mpr Hif⟩, map_range_upd _ _ _ _ hq', ← hqq]

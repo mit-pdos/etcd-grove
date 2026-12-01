@@ -13,7 +13,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -133,7 +136,7 @@ theorem c_msgs : ∀ fr to m', m' ∈ S'.msgs fr to ↔ m' ∈ S.msgs fr to ∨
       have hne : B.norm = some B := by
         unfold Bcast.norm; rw [if_neg]; rintro (h | h)
         · rw [hBp] at h; rw [h] at hto; cases hto
-        · rw [hBn, hBs] at h; simp [nR] at h
+        · rw [hBn, hBs] at h; ep_n; simp [nR] at h <;> omega
       rw [hne]; simp only [intendedOf]; rw [hBp, if_pos hto, hBm]; simp
 
 theorem c_mold : ∀ fr to m', m' ∈ S'.msgs fr to → (∀ c, m' ≠ .commit c) → m' ∈ S.msgs fr to := by
@@ -314,7 +317,7 @@ theorem depsCover_new {S : Sys} (hS : Inv S) {x y : InstId} {v vy : Val} (hxy : 
   obtain ⟨W', hW1', hW2', hW3'⟩ := s16 y vy hy hny
   obtain ⟨c, hc, hc'⟩ := meet (U := List.range nR) hW1 hW1'
     (fun a ha => List.mem_range.mpr (hW3 a ha).1) (fun a ha => List.mem_range.mpr (hW3' a ha).1)
-    (by rw [List.length_range]; unfold fR at hW2 hW2'; unfold nR; omega)
+    (by rw [List.length_range]; ep_n; unfold fR at hW2 hW2'; ep_n; unfold nR; omega)
   obtain ⟨-, dx, ex, lex⟩ := (hW3 c hc)
   obtain ⟨-, dy, ey, ley⟩ := (hW3' c hc')
   have hxq := (hS.2.crtEv c _ x ex rfl).1

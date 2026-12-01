@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ex
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof sort
@@ -31,7 +34,7 @@ theorem keyLt_code (σ : RState) (a b : InstId) (sa sb : w32)
       (sa = sb ∧ sint.Z (W32 (a.q : Int)) < sint.Z (W32 (b.q : Int))) ∨
       (sa = sb ∧ W32 (a.q : Int) = W32 (b.q : Int) ∧
         sint.Z (W32 (a.i : Int)) < sint.Z (W32 (b.i : Int)))) := by
-  unfold nR at haq hbq; unfold MAX_INSTANCE at hai hbi
+  ep_n; unfold nR at haq hbq; unfold MAX_INSTANCE at hai hbi
   have e1 : sint.Z (W32 (a.q : Int)) = a.q := by word
   have e2 : sint.Z (W32 (b.q : Int)) = b.q := by word
   have e3 : sint.Z (W32 (a.i : Int)) = a.i := by word

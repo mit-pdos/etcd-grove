@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -19,12 +22,15 @@ namespace PARProof
 open HStepProof HLocal SafeProof AuxProof PrepReplyProof LbCountProof RecCommitProof RecAcceptProof
 
 /-- The fast quorum on a counter. -/
-theorem par_sle3 (o : w64) (h : o.toNat ≤ 5) (hs : (W64 (2 * fR - 1)).sle o = true) :
-    3 ≤ o.toNat := by
-  rw [BitVec.sle, BitVec.toInt_eq_toNat_of_lt, BitVec.toInt_eq_toNat_of_lt] at hs
-  · simp [fR, W64] at hs; omega
+theorem par_sle3 (o : w64) (h : o.toNat ≤ nR) (hs : (W64 (2 * fR - 1)).sle o = true) :
+    2 * fR - 1 ≤ o.toNat := by
+  ep_n
+  have h2 : (W64 (2 * fR - 1)).toNat = 2 * fR - 1 := by
+    simp only [W64, BitVec.toNat_ofInt]; omega
+  rw [BitVec.sle, BitVec.toInt_eq_toNat_of_lt, BitVec.toInt_eq_toNat_of_lt, h2] at hs
+  · simpa using hs
   · omega
-  · simp [fR, W64]
+  · rw [h2]; omega
 
 /-- A proposal at or below the initial ballot is the initial Phase 1's. -/
 theorem par_propAt_init {S : Sys} (hS : Inv S) {x : InstId} (hxq : x.q < nR) {q : Nat}
@@ -36,7 +42,7 @@ theorem par_propAt_init {S : Sys} (hS : Inv S) {x : InstId} (hxq : x.q < nR) {q 
     intro r h
     rcases (hown.1 r x c h).1 with ⟨h1, -⟩ | ⟨h1, -⟩
     · exact SafeProof.zz_inj (by rw [h1, zz_initBal x hxq])
-    · rw [zz_initBal x hxq] at hc; simp [nR] at hxq h1; omega
+    · rw [zz_initBal x hxq] at hc; ep_n; simp [nR] at hxq h1; omega
   have hphc : ∀ r u, S.ev r (.phase1 x c u) → c = initBal x ∧ u.cmds = v0.cmds := by
     intro r u h
     obtain ⟨p1, p2, -, hp1, -⟩ := hown.2.1 _ _ _ _ h
@@ -79,7 +85,7 @@ theorem par_not_acc {S : Sys} (hS : Inv S) {a r : Nat} (hr : r < nR) {x : InstId
       SafeProof.zz_inj (by rw [h1, hlt, zz_initBal _ hxq])
     rw [this, h2, ← hrq] at hl
     exact hS.2.paNoAcc r hr _ w lb hw hlb hpa _ hl
-  · rw [hb, zz_initBal _ hxq] at hle; simp [nR] at hxq h1; omega
+  · rw [hb, zz_initBal _ hxq] at hle; ep_n; simp [nR] at hxq h1; omega
 
 /-- The fast path: `RecCommitNewProof.inv_commit_new` with `FastProof.fast_agree`. -/
 theorem par_fast (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr < nR)
@@ -109,8 +115,8 @@ theorem par_fast (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
   have hltR : lb.lastTriedBallot = p.replica := by
     have := hf1.2.2; rw [hl2] at this; simpa [isInitialBallot] using this
   have hae := hf1.2.1
-  have h3 : 3 ≤ (parLb lb p).preAcceptOKs.toNat := par_sle3 _ (by omega) hf1.1
-  have hst' : (parLb lb p).status = lb.status := kst1 (by omega)
+  have h3 : 2 * fR - 1 ≤ (parLb lb p).preAcceptOKs.toNat := par_sle3 _ (by omega) hf1.1
+  have hst' : (parLb lb p).status = lb.status := kst1 (by ep_n; omega)
   have hpa' : isPA (parLb lb p).status := by rw [hst']; exact hpa
   have hball : (parLb lb p).ballot = lb.lastTriedBallot := kbl hpa'
   -- the initial ballot
@@ -121,7 +127,7 @@ theorem par_fast (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
   have hiq : i = (parX p).q := by
     rcases ((AcceptReplyProof.inv_own' hS).1 _ _ _ hmkI).1 with ⟨-, h2⟩ | ⟨h1, -⟩
     · exact h2
-    · rw [hlt0, zz_initBal _ hxq] at h1; simp [nR] at hxq h1; omega
+    · rw [hlt0, zz_initBal _ hxq] at h1; ep_n; simp [nR] at hxq h1; omega
   -- the step
   unfold parFastOut at h
   generalize hL : ({ parLb lb p with status := stCOMMITTED } : LbRec) = lb6 at h
@@ -189,7 +195,7 @@ theorem par_fast (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
     obtain ⟨-, hcu⟩ := par_propAt_init hS hxq hph0 (hA.pm.commitProp _ _ _ _ hev hle') hle'
     exact ⟨u, Or.inl ⟨a, c, hev⟩, hs, hd, hcu⟩
   have hfa := FastProof.fast_agree S hS.1 (parX p) hxq v v0 (by rw [← hiq]; exact hph0) hvc
-    ⟨w, by rw [← hiq]; exact hw, by rw [hbal, hlt0]⟩ Q q1 (by rw [q2]; simp only [fR]; omega)
+    ⟨w, by rw [← hiq]; exact hw, by rw [hbal, hlt0]⟩ Q q1 (by rw [q2]; ep_n; simp only [fR]; omega)
     hQf hcomm
   have hdeps : depsOk v.deps := by rw [hvd]; exact kdeps hpaN
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := AcceptReplyProof.bump_fields (S.rep i) p.ballot
@@ -231,7 +237,7 @@ theorem par_fast (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
   · -- witnesses
     rcases hfa.2 with h' | ⟨W, hW, hlW, hWm⟩
     · exact Or.inl h'
-    · refine Or.inr (Or.inr ⟨W, hW, by simp only [fR] at hlW ⊢; omega, fun r hr => ?_⟩)
+    · refine Or.inr (Or.inr ⟨W, hW, by ep_n; simp only [fR] at hlW ⊢; omega, fun r hr => ?_⟩)
       obtain ⟨c1, -, st, hst, hvote⟩ := hWm r hr
       exact ⟨c1, v.deps, hA.paAttrs _ _ _ _ _ hst hvote, hdeps.1, hdeps.1, fun _ _ => Int.le_refl _⟩
   · -- the counted replies

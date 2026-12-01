@@ -32,6 +32,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 

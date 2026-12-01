@@ -15,7 +15,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.S
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -228,7 +231,7 @@ theorem replica.Replica.serveConnDial.spec_holds
       wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
       unfold wfOwnX wfOwn
       icases Hwf with ⟨Hwf, %Hlens⟩
-      have hd5 : d < 5 := by have := Hd.2; unfold nRep at this; exact this
+      have hd5 : d < 5 := by have := Hd.2; ep_n; unfold nRep at this; exact this
       have hlk : (List.range L.length)[d]? = some d := by
         rw [List.getElem?_range (by rw [hN]; omega)]
       icases BigSepL.bigSepL_lookup_acc_impl hlk $$ Hwf with ⟨Hcell, Hwf⟩

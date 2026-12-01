@@ -111,15 +111,19 @@ abbrev Deployment.nr (d : Deployment) : Nat := d.replicas.length
 /-- The number of clients. -/
 abbrev Deployment.nc (d : Deployment) : Nat := d.clients.length
 
-/-- The number of replicas (Go's `NReplicas`: the proof's). -/
-abbrev nReplicas : Nat := 5
+/-- The fewest and the most replicas (Go's `MinReplicas`, `MaxReplicas`: the proof's, for now;
+an odd number between them: N = 2F + 1, F = 2 or 3). -/
+abbrev minReplicas : Nat := 5
+abbrev maxReplicas : Nat := 7
 
 /-- The most clients (Go's `MaxClients`: the code's, `int32` client ids). -/
 abbrev maxClients : Nat := 2 ^ 31 - 1
 
 /-- **A well-formed deployment** (Go's `epaxosnet.WellFormed`). -/
 structure Deployment.WF (d : Deployment) : Prop where
-  nr_eq : d.nr = nReplicas
+  nr_odd : d.nr % 2 = 1
+  nr_ge : minReplicas ≤ d.nr
+  nr_le : d.nr ≤ maxReplicas
   nc_pos : 1 ≤ d.nc
   nc_le : d.nc ≤ maxClients
   nodup : d.allAddrs.Nodup
@@ -127,11 +131,11 @@ structure Deployment.WF (d : Deployment) : Prop where
   alone : ∀ a ∈ d.allAddrs, a ≠ d.master → portNat a ≠ portNat d.master
 
 instance Deployment.WF.decidable (d : Deployment) : Decidable d.WF :=
-  decidable_of_iff (d.nr = nReplicas ∧ 1 ≤ d.nc ∧ d.nc ≤ maxClients ∧
-      d.allAddrs.Nodup ∧ (∀ a ∈ d.allAddrs, Net.addrOk a = true) ∧
+  decidable_of_iff (d.nr % 2 = 1 ∧ minReplicas ≤ d.nr ∧ d.nr ≤ maxReplicas ∧ 1 ≤ d.nc ∧
+      d.nc ≤ maxClients ∧ d.allAddrs.Nodup ∧ (∀ a ∈ d.allAddrs, Net.addrOk a = true) ∧
       (∀ a ∈ d.allAddrs, a ≠ d.master → portNat a ≠ portNat d.master))
-    ⟨fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩,
-     fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩⟩
+    ⟨fun ⟨a0, a1, a, b, c, e, f, g⟩ => ⟨a0, a1, a, b, c, e, f, g⟩,
+     fun ⟨a0, a1, a, b, c, e, f, g⟩ => ⟨a0, a1, a, b, c, e, f, g⟩⟩
 
 /-! ## Membership -/
 

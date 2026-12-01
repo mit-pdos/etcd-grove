@@ -17,7 +17,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -1247,7 +1250,7 @@ theorem ctx_mono : SafeMono S S' := by
         have hfq : fr = x.q := by
           rcases (hS.1.2.2.2.2.2.1.1 fr x _ hmk).1 with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
-          · rw [hb, zz_initBal x hxq] at h; simp [nR] at h hxq; omega
+          · rw [hb, zz_initBal x hxq] at h; ep_n; simp [nR] at h hxq; omega
         subst hfq
         exact ⟨p, hpm, by rw [hx]; rfl, hb⟩
   · rcases ctx_msgs S S' fr i n p x w0 w' σ' E snd hS hi hfr hidle hn hm hx hH hid hpo hcrt hexe hsto hσi hro hcase hdn y.q a _ hm' with h | ⟨-, -, rp, h, -⟩

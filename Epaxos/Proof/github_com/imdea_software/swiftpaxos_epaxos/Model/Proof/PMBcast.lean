@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs BcastProof
 
@@ -245,7 +248,7 @@ theorem pm_bcast (S : Sys) (i : Nat) (b : Bcast) (a : Bool) (hP : InvPM S)
       rw [e, if_pos ⟨ha, hqi, ht, hbx⟩]
     have hnat : (W64 ((b.sent + 1 : Nat) : Int)).toNat = b.sent + 1 := by
       have : b.sent + 1 ≤ 2 * fR - 1 := by omega
-      simp only [fR] at this
+      ep_n; simp only [fR] at this
       show (BitVec.ofInt 64 ((b.sent : Int) + 1)).toNat = b.sent + 1
       rw [BitVec.toNat_ofInt]; omega
     · rw [hlb'eq, hnat]

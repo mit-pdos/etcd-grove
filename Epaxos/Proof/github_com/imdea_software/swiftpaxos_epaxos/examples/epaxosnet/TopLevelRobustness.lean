@@ -35,6 +35,7 @@ set_option maxRecDepth 100000
 noncomputable section
 
 namespace Perennial
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness
 

@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -133,7 +136,7 @@ theorem inv_accept_start (S S' : Sys) (i : Nat) (σ' : RState) (x : InstId) (w :
         have hne : B.norm = some B := by
           unfold Bcast.norm; rw [if_neg]; rintro (h | h)
           · rw [hBp] at h; rw [h] at hto; cases hto
-          · rw [hBn, hBs] at h; simp [nR] at h
+          · rw [hBn, hBs] at h; ep_n; simp [nR] at h <;> omega
         rw [hne]; simp only [intendedOf]; rw [hBp, if_pos hto, hBm]; simp
   have hvoteO : ∀ r y c st u, S'.ev r (.vote y c st u) → S.ev r (.vote y c st u) ∨
       (r = i ∧ y = x ∧ c = b ∧ st = stACCEPTED ∧ u = v) := by

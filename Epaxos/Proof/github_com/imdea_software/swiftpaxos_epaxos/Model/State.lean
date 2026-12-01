@@ -67,10 +67,71 @@ namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 /-! ## Constants -/
 
+/-- **The replica count**: `n = 2f + 1` replicas tolerating `f` failures (`r.N`, `r.F`), for
+`2 ≤ f ≤ 3` (N = 5 or 7: one code path; `notes/epaxos-plain-plan.md` §9). The deployment
+(`EpCfg`) provides it from its number of replicas. -/
+class EpN where
+  n : Nat
+  f : Nat
+  n_eq : n = 2 * f + 1
+  f_ge : 2 ≤ f
+  f_le : f ≤ 3
+
 /-- `r.N`: the number of replicas. -/
-def nR : Nat := 5
-/-- `r.F`: the number of tolerated failures (`epaxos.New(..., failures = 2, ...)`). -/
-def fR : Nat := 2
+def nR [EpN] : Nat := EpN.n
+/-- `r.F`: the number of tolerated failures (`epaxos.New(..., failures = (N-1)/2, ...)`). -/
+def fR [EpN] : Nat := EpN.f
+
+theorem _root_.List.length_range_filter_ne {n c : Nat} (hc : c < n) :
+    ((List.range n).filter (· ≠ c)).length = n - 1 := by
+  rw [show n - 1 = (List.range n).length - 1 by simp,
+    ← List.length_erase_of_mem (List.mem_range.2 hc), List.Nodup.erase_eq_filter List.nodup_range]
+  congr 1; apply List.filter_congr; intro x _; by_cases h : x = c <;> simp [h, bne_iff_ne]
+
+theorem mod_lt_two {a n : Nat} (h : a < 2 * n) : a % n = if a < n then a else a - n := by
+  split
+  · exact Nat.mod_eq_of_lt ‹_›
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- The first `k < n` peers after `r` in the cyclic order (`(r + 1 + j) % n`): distinct, below `n`,
+other than `r`. -/
+theorem cyc_peers {n r k : Nat} (hr : r < n) (hk : k + 1 ≤ n) :
+    ((List.range k).map (fun j => (r + 1 + j) % n)).Nodup ∧
+      ∀ p ∈ (List.range k).map (fun j => (r + 1 + j) % n), p < n ∧ p ≠ r := by
+  constructor
+  · rw [List.Nodup, List.pairwise_map]
+    refine List.Pairwise.imp_of_mem ?_ List.nodup_range
+    intro x y hx hy hne h
+    simp only [List.mem_range] at hx hy
+    rw [mod_lt_two (by omega), mod_lt_two (by omega)] at h
+    split at h <;> split at h <;> omega
+  · intro p hp
+    simp only [List.mem_map, List.mem_range] at hp
+    obtain ⟨j, hj, rfl⟩ := hp
+    rw [mod_lt_two (by omega)]
+    split <;> omega
+
+section EpNFacts
+variable [EpN]
+theorem nR_eq : nR = 2 * fR + 1 := EpN.n_eq
+theorem fR_ge : 2 ≤ fR := EpN.f_ge
+theorem fR_le : fR ≤ 3 := EpN.f_le
+theorem nR_ge : 5 ≤ nR := by have := nR_eq; have := fR_ge; omega
+theorem nR_le : nR ≤ 7 := by have := nR_eq; have := fR_le; omega
+theorem nR_unfold : nR = EpN.n := rfl
+/-- The two replica counts of this step (`2 ≤ F ≤ 3`): for the arithmetic that `omega` cannot do
+with a variable divisor. -/
+theorem nR_cases : nR = 5 ∨ nR = 7 := by have := nR_eq; have := fR_ge; have := fR_le; omega
+theorem fR_unfold : fR = EpN.f := rfl
+end EpNFacts
+
+/-- `ep_n`: the facts on `nR`/`fR` (`nR = 2 fR + 1`, `2 ≤ fR ≤ 3`, also unfolded) in the context,
+for `omega`/`word`. -/
+macro "ep_n" : tactic => `(tactic| (
+  have := nR_eq; have := fR_ge; have := fR_le; have := nR_unfold; have := fR_unfold;
+  have := EpN.n_eq; have := EpN.f_ge; have := EpN.f_le))
+
+variable [EpN]
 /-- `MAX_INSTANCE`: the capacity of a row of `InstanceSpace`. -/
 def MAX_INSTANCE : Nat := 10 * 1024 * 1024
 /-- `COMMIT_GRACE_PERIOD` (ns), `SLEEP_TIME_NS`. -/

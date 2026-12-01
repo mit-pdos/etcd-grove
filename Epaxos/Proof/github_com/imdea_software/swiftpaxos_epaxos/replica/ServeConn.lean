@@ -17,7 +17,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.L
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -443,15 +446,15 @@ theorem replica.Replica.serveConn.spec_holds
         simp only [decide_eq_true_eq]; word]
       wp_auto
       rw [show decide (uint.Z (W32 (d : Int)) < uint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int))))) = true by
-        simp only [decide_eq_true_eq]; have := Hd.2; unfold nRep at this; word]
+        simp only [decide_eq_true_eq]; have := Hd.2; ep_n; unfold nRep at this; word]
       wp_auto
       ihave %Hpl := ownSlice_len _ _ _ $$ Hps
       have hdz : sint.Z (W64 (uint.Z (W32 (d : Int)))) = (d : Int) := by
-        have := Hd.2; unfold nRep at this; word
+        have := Hd.2; ep_n; unfold nRep at this; word
       have hcs : cs.length = 5 := by rw [Hlen.1, HL.1]; rfl
       have hplen : sint.Z p.peers.len = 5 := by
         have h1 := Hpl.1; rw [hcs] at h1; have h2 := Hpl.2; word
-      have hd5 : d < 5 := by have := Hd.2; unfold nRep at this; exact this
+      have hd5 : d < 5 := by have := Hd.2; ep_n; unfold nRep at this; exact this
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.peers.len by omega)]
       have hcd : cs[d]? = some interface.nil := by
         have h1 := Hnull.1
@@ -502,13 +505,13 @@ theorem replica.Replica.serveConn.spec_holds
         imodintro; unfold repAccP; ileft; ipureintro; rfl
       ihave %Hwl := ownSlice_len _ _ _ $$ Hws
       have hwlen : sint.Z p.writers.len = 5 := by
-        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; unfold nRep at h1; word
+        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; ep_n; unfold nRep at h1; word
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.writers.len by omega)]
       wp_apply wp_store_slice_index p.writers (d : Int) ws _ $$ [Hws] as Hws
       · iframe; ipureintro; omega
       ihave %Hal := ownSlice_len _ _ _ $$ Has
       have halen : sint.Z p.alive.len = 5 := by
-        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; word
+        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; ep_n; unfold nRep at h1; word
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.alive.len by omega)]
       wp_apply wp_store_slice_index p.alive (d : Int) als _ $$ [Has] as Has
       · iframe; ipureintro; omega

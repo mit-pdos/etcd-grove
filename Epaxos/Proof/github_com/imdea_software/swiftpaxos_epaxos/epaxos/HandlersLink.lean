@@ -18,7 +18,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ou
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -355,7 +358,7 @@ theorem parWf_of_pre {fr i n : Nat} {x : PreAcceptReply} {σ : RState} {ord : Li
     intro h0
     have := congrArg BitVec.toNat h0
     rw [BitVec.toNat_add] at this
-    unfold nR at hb
+    ep_n; unfold nR at hb
     simp at this; omega
 
 theorem arWf_of_pre {fr i n : Nat} {x : AcceptReply} {σ : RState} {ord : List w32}
