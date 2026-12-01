@@ -1502,8 +1502,26 @@ pending), sent (`[r]` in `lkC`); ended entries hold `chanUsed`. Est. +25-40 line
 
 **Left**: the decision above; then (d), (b), (e), (f), as in "Helper fe".
 
+### Helper fg (2026-11-30): ff's fix built; handed off before the audit
+
+Branch `hraft-antithesis-h2b-fg/2026-11-30` (from the lead's `e70ee3bc4a`), commit `49554ffc40`; plan
+`/shared/tmp/i68h2/fg/PROGRESS.md`. No axiom, premise, `sorry` or `TopLevel*` text change; kits and raft untouched. +43/-25
+lines (2 files). Built on the VM: `Tracer__flushReply` (b1); the full hraft/antithesis build and the axiom check not run
+(wound down by the lead).
+
+**Built (ff's fix, approved).** `flushSent tc P' γi := (cellR (some γi) ∗ P') ∨ ∃ r, spscProducer γi [r] ∗ (spscProducer γi
+[r] ={⊤}=∗ cellR (some γi)) ∗ (cellR none ={⊤}=∗ cellR none ∗ P')` (`TracerDefs.lean`); `flushArg`'s flight conjunct is
+`∀ γi, cellR (some γi) ={⊤}=∗ flushSent tc P' γi` (the sent case no longer returns the cell's token);
+`flushArg_flight` gives `flushSent`; `flushSent_recv` (at the receive: the cell's token back, for the producer's token
+the select returned); `flushArg_close` takes `(cellR none ={⊤}=∗ cellR none ∗ P') ∨ P'`. `flushReply`: the select's
+no-receive branch has `D := cellR (some γi) ∗ P'`.
+
+**Left** (handed off to zeldovich-proving-3): the tracer-side interface audit table (the brief's step 2), then (d), (b),
+(e), (f), as in "Helper fe"/"Helper ff".
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
+- (helper fg, 2026-11-30) `rx`: ff's fix built (`49554ffc40`, `flushSent`); the interface audit, (d), (b), (e), (f) left (§8 "Helper fg"; handed off).
 - (helper ff, 2026-11-30) `rx`: fe's fix built (`K` lent `cellR none`, `9ae89ed3b4`). Open: `flushArg`'s sent case can be taken twice per flight (gap and fix in "Helper ff": the sent case keeps `cellR (some γi)` until the producer's token is back), then (d), (b), (e), (f).
 
 Raft side (proof-internal, the approved hook class; no statement text change):
