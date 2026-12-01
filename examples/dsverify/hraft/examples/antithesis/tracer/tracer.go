@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/hashicorp/raft"
+	"github.com/hashicorp/raft/examples/antithesis/check"
 )
 
 // Tracer holds what the wrappers share.
@@ -122,7 +123,7 @@ func (t *Tracer) commitIndex() uint64 {
 }
 
 // reportReply reports raft's reply to a request the transport delivered (append and timeoutnow
-// requests, and the votes; a reply with an error, or to a snapshot request, which H2's transport
+// requests, and the votes; a timeoutnow's receive too; a reply with an error, or to a snapshot request, which H2's transport
 // never hands raft, is not reported).
 func (t *Tracer) reportReply(rpc raft.RPC, resp raft.RPCResponse) {
 	if resp.Error != nil {
@@ -146,9 +147,14 @@ func (t *Tracer) reportReply(rpc raft.RPC, resp raft.RPCResponse) {
 			t.sink.Emit(evReply("prevote", Name(string(req.ID)), preVoteReq(req), voteResp(v.Term, v.Granted), commit))
 		}
 	case *raft.TimeoutNowRequest:
+		// A TimeoutNow's receive is reported here, with its reply (under replyMu), not when the
+		// transport hands it to raft (deliverOne): reported there, a candidacy of the node's own
+		// before raft takes the request would be read as the TimeoutNow's (race S2).
 		_, ok := resp.Response.(*raft.TimeoutNowResponse)
 		if ok {
-			t.sink.Emit(evReplyTN(Name(string(req.ID))))
+			src := Name(string(req.ID))
+			t.sink.Emit(evRecv("timeoutnow", src, check.Req{}))
+			t.sink.Emit(evReplyTN(src))
 		}
 	}
 }
@@ -165,12 +171,19 @@ func (t *Tracer) reportRole(role string) {
 
 // syncRole reports the node's role as it is now (before a write or a send: W's). The role is
 // read under roleMu, so that a change the observer reports meanwhile is not followed by a stale
-// one.
+// one; then, still under roleMu, the reply of the request in flight is reported if raft has
+// given it (flushReply), and only then the role. syncRole runs on goroutines other than raft's
+// main one (the outgoing calls', the state machine's): a role read there was stored after every
+// answer main gave in the old role, and such an answer (a TimeoutNow's, which makes the node a
+// transfer candidate in the binding) must be reported before the change (notes/hraft-antithesis-
+// h2-refinement.md, race S). Flushing before the read would not do: main can answer and change
+// the role between the two. Lock order: roleMu, then replyMu (flushReply takes no roleMu).
 func (t *Tracer) syncRole() {
 	r := t.raftOrNil()
 	if r != nil {
 		t.roleMu.Lock()
 		role := roleName(r.State())
+		t.flushReply()
 		if role != t.lastRole {
 			t.lastRole = role
 			t.sink.Emit(evRole(role))

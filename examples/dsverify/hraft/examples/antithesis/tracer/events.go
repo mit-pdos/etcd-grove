@@ -12,7 +12,8 @@ package tracer
 //	                                                            dropped: the binding never reads it)
 //	role         role
 //	rpc.send     kind, peer, req
-//	rpc.recv     kind, src, req                                 (append and timeoutnow requests)
+//	rpc.recv     kind, src, req                                 (append and timeoutnow requests; a
+//	                                                            timeoutnow's just before its reply)
 //	rpc.reply    kind, src, req, resp, commit                   (timeoutnow: no resp, no commit)
 //	rpc.return   kind, peer, req, resp                          (before raft acts on the reply)
 //	rpc.fail     kind, peer, req

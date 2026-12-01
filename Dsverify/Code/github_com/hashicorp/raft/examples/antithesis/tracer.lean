@@ -189,7 +189,7 @@ noncomputable def errRefused [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- Name is the checker's name of kit server ID id ("k" is "raftk"), "" for "" (the model's Nil).
 
-    go: events.go:36:6 -/
+    go: events.go:37:6 -/
 noncomputable def Name.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -216,7 +216,7 @@ noncomputable def Name.impl [GooseExts] [GoGlobalContext] : val :=
 /-- typeName is the report's name of an entry type (W's: the type's name without "Log", in lower
     case, "config" for a configuration).
 
-    go: events.go:45:6 -/
+    go: events.go:46:6 -/
 noncomputable def typeName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -294,7 +294,7 @@ noncomputable def typeName.impl [GooseExts] [GoGlobalContext] : val :=
     value is the data in hex; here the data's bytes, which the stream's text form writes in hex:
     collector's dump).
 
-    go: events.go:70:6 -/
+    go: events.go:71:6 -/
 noncomputable def entryOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Entry.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Entry.ty))) (Val #())))
@@ -326,7 +326,7 @@ noncomputable def entryOf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- entriesOf is entryOf of each.
 
-    go: events.go:79:6 -/
+    go: events.go:80:6 -/
 noncomputable def entriesOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "logs"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Entry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Entry.ty)))) (Val #())))
@@ -365,7 +365,7 @@ noncomputable def entriesOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Entry.ty)))) (Pair (Var "out") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Entry.ty)))) (Var "$res0")))))
 
-/-- go: events.go:87:6 -/
+/-- go: events.go:88:6 -/
 noncomputable def appendReq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Val #())))
@@ -386,7 +386,7 @@ noncomputable def appendReq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Var "$res0")))))
 
-/-- go: events.go:95:6 -/
+/-- go: events.go:96:6 -/
 noncomputable def voteReq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Val #())))
@@ -404,7 +404,7 @@ noncomputable def voteReq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Var "$res0")))))
 
-/-- go: events.go:100:6 -/
+/-- go: events.go:101:6 -/
 noncomputable def preVoteReq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Val #())))
@@ -422,7 +422,7 @@ noncomputable def preVoteReq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Var "$res0")))))
 
-/-- go: events.go:105:6 -/
+/-- go: events.go:106:6 -/
 noncomputable def appendResp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Resp.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Resp.ty))) (Val #())))
@@ -439,7 +439,7 @@ noncomputable def appendResp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Resp.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Resp.ty))) (Var "$res0")))))
 
-/-- go: events.go:109:6 -/
+/-- go: events.go:110:6 -/
 noncomputable def voteResp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "term"
   (Lam "granted"
@@ -461,7 +461,7 @@ noncomputable def voteResp.impl [GooseExts] [GoGlobalContext] : val :=
 /-- isHeartbeat is the sender's test for a heartbeat (W's, and the transport's on the receiving
     side; the kind matters only to the report).
 
-    go: events.go:115:6 -/
+    go: events.go:116:6 -/
 noncomputable def isHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -476,7 +476,7 @@ noncomputable def isHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: events.go:121:6 -/
+/-- go: events.go:122:6 -/
 noncomputable def evBoot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "term"
   (Lam "voteTerm"
@@ -510,7 +510,7 @@ noncomputable def evBoot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0"))))))))))
 
-/-- go: events.go:130:6 -/
+/-- go: events.go:131:6 -/
 noncomputable def evStableSetU.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "key"
   (Lam "v"
@@ -533,7 +533,7 @@ noncomputable def evStableSetU.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0"))))))
 
-/-- go: events.go:135:6 -/
+/-- go: events.go:136:6 -/
 noncomputable def evStableSetS.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "key"
   (Lam "v"
@@ -556,7 +556,7 @@ noncomputable def evStableSetS.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0"))))))
 
-/-- go: events.go:140:6 -/
+/-- go: events.go:141:6 -/
 noncomputable def evLogStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "first"
   (Lam "es"
@@ -576,7 +576,7 @@ noncomputable def evLogStore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0"))))))
 
-/-- go: events.go:144:6 -/
+/-- go: events.go:145:6 -/
 noncomputable def evLogDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "from"
   (Lam "to"
@@ -599,7 +599,7 @@ noncomputable def evLogDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: events.go:149:6 -/
+/-- go: events.go:150:6 -/
 noncomputable def evRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "role"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Val #())))
@@ -616,7 +616,7 @@ noncomputable def evRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0")))))
 
-/-- go: events.go:153:6 -/
+/-- go: events.go:154:6 -/
 noncomputable def evSend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kind"
   (Lam "peer"
@@ -639,7 +639,7 @@ noncomputable def evSend.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: events.go:157:6 -/
+/-- go: events.go:158:6 -/
 noncomputable def evFail.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kind"
   (Lam "peer"
@@ -662,7 +662,7 @@ noncomputable def evFail.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: events.go:161:6 -/
+/-- go: events.go:162:6 -/
 noncomputable def evReturn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kind"
   (Lam "peer"
@@ -688,7 +688,7 @@ noncomputable def evReturn.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0"))))))))
 
-/-- go: events.go:166:6 -/
+/-- go: events.go:167:6 -/
 noncomputable def evRecv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kind"
   (Lam "src"
@@ -711,7 +711,7 @@ noncomputable def evRecv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: events.go:170:6 -/
+/-- go: events.go:171:6 -/
 noncomputable def evReply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kind"
   (Lam "src"
@@ -742,7 +742,7 @@ noncomputable def evReply.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- evReplyTN is a timeout-now's reply: no resp, no commit (W's).
 
-    go: events.go:176:6 -/
+    go: events.go:177:6 -/
 noncomputable def evReplyTN.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "src"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Val #())))
@@ -761,7 +761,7 @@ noncomputable def evReplyTN.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Event.ty)))) (Var "$res0")))))
 
-/-- go: events.go:181:6 -/
+/-- go: events.go:182:6 -/
 noncomputable def evApply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "index"
   (Lam "e"
@@ -942,7 +942,7 @@ noncomputable def RPCSender.Send.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewSink is the sink of server id's generation gen, delivering through out.
 
-    go: sink.go:67:6 -/
+    go: sink.go:69:6 -/
 noncomputable def NewSink.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Lam "name"
@@ -970,7 +970,7 @@ noncomputable def NewSink.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Emit reports one step; it returns once the collector has it.
 
-    go: sink.go:72:16 -/
+    go: sink.go:74:16 -/
 noncomputable def Sink.Emit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ev"
@@ -991,7 +991,7 @@ noncomputable def Sink.Emit.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Begin announces a step that the caller then performs before End, as one unit with respect to
     every other report of the node: for durable writes (announced, acknowledged, then made).
 
-    go: sink.go:80:16 -/
+    go: sink.go:82:16 -/
 noncomputable def Sink.Begin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ev"
@@ -1008,7 +1008,7 @@ noncomputable def Sink.Begin.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- End ends what Begin began.
 
-    go: sink.go:86:16 -/
+    go: sink.go:88:16 -/
 noncomputable def Sink.End.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -1018,7 +1018,7 @@ noncomputable def Sink.End.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Sink.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (Var "s"))))) (Val #())))))
   (Val #()))))
 
-/-- go: sink.go:90:16 -/
+/-- go: sink.go:92:16 -/
 noncomputable def Sink.emit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ev"
@@ -1579,7 +1579,7 @@ noncomputable def noSnapshots.Open.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- New is a tracer reporting through sink.
 
-    go: tracer.go:37:6 -/
+    go: tracer.go:38:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sink"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Tracer.ty)))) (Val #())))
@@ -1603,7 +1603,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- raftOrNil is the attached *Raft, or nil before Attach.
 
-    go: tracer.go:43:18 -/
+    go: tracer.go:44:18 -/
 noncomputable def Tracer.raftOrNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1627,7 +1627,7 @@ noncomputable def Tracer.raftOrNil.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- await returns once Attach has run.
 
-    go: tracer.go:53:18 -/
+    go: tracer.go:54:18 -/
 noncomputable def Tracer.await.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1642,7 +1642,7 @@ noncomputable def Tracer.await.impl [GooseExts] [GoGlobalContext] : val :=
     reported is the one announced; a reply raft has given is reported before the change (the node
     answered in the role it had). It keeps no observation.
 
-    go: tracer.go:59:18 -/
+    go: tracer.go:60:18 -/
 noncomputable def Tracer.observe.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "o"
@@ -1685,7 +1685,7 @@ noncomputable def Tracer.observe.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Attach is called with the *Raft as soon as NewRaft returns: it registers the role observer and
     releases the wrappers waiting for it.
 
-    go: tracer.go:70:18 -/
+    go: tracer.go:71:18 -/
 noncomputable def Tracer.Attach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "r"
@@ -1724,7 +1724,7 @@ noncomputable def Tracer.Attach.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- roleName is the report's name of a role (W's: the state's name in lower case).
 
-    go: tracer.go:78:6 -/
+    go: tracer.go:79:6 -/
 noncomputable def roleName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "st"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1781,7 +1781,7 @@ noncomputable def roleName.impl [GooseExts] [GoGlobalContext] : val :=
 /-- flushReply reports the reply of the request in flight if raft has answered it, and passes the
     answer on. It reports whether there is no longer a request in flight.
 
-    go: tracer.go:96:18 -/
+    go: tracer.go:97:18 -/
 noncomputable def Tracer.flushReply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1849,7 +1849,7 @@ noncomputable def Tracer.flushReply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"replyMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: tracer.go:116:18 -/
+/-- go: tracer.go:117:18 -/
 noncomputable def Tracer.commitIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1880,10 +1880,10 @@ noncomputable def Tracer.commitIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
 /-- reportReply reports raft's reply to a request the transport delivered (append and timeoutnow
-    requests, and the votes; a reply with an error, or to a snapshot request, which H2's transport
+    requests, and the votes; a timeoutnow's receive too; a reply with an error, or to a snapshot request, which H2's transport
     never hands raft, is not reported).
 
-    go: tracer.go:127:18 -/
+    go: tracer.go:128:18 -/
 noncomputable def Tracer.reportReply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "rpc"
@@ -2009,11 +2009,23 @@ noncomputable def Tracer.reportReply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
-  (App (Val doExecute)
-  (Let "$a0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.RPCHeader.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty go!"RPCHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty)))) (Var "req"))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.RPCHeader.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty go!"RPCHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty)))) (Var "req"))))))
   (App (App (Val (GoInstruction (FuncResolve Name []))) (Val #())) (Var "$a0")))
+  (Let "src" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "src"))
   (App (App (Val (GoInstruction (FuncResolve evReplyTN []))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (Val #(go!"timeoutnow"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "src"))
+  (Let "$a2" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (LiteralValue []))
+  (App (App (App (App (Val (GoInstruction (FuncResolve evRecv []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "src") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -2033,7 +2045,7 @@ noncomputable def Tracer.reportReply.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- reportRole reports a role if it is not the one last reported.
 
-    go: tracer.go:157:18 -/
+    go: tracer.go:163:18 -/
 noncomputable def Tracer.reportRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "role"
@@ -2061,9 +2073,15 @@ noncomputable def Tracer.reportRole.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- syncRole reports the node's role as it is now (before a write or a send: W's). The role is
     read under roleMu, so that a change the observer reports meanwhile is not followed by a stale
-    one.
+    one; then, still under roleMu, the reply of the request in flight is reported if raft has
+    given it (flushReply), and only then the role. syncRole runs on goroutines other than raft's
+    main one (the outgoing calls', the state machine's): a role read there was stored after every
+    answer main gave in the old role, and such an answer (a TimeoutNow's, which makes the node a
+    transfer candidate in the binding) must be reported before the change (notes/hraft-antithesis-
+    h2-refinement.md, race S). Flushing before the read would not do: main can answer and change
+    the role between the two. Lock order: roleMu, then replyMu (flushReply takes no roleMu).
 
-    go: tracer.go:169:18 -/
+    go: tracer.go:181:18 -/
 noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2077,6 +2095,7 @@ noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty) go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Var "r"))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve roleName []))) (Val #())) (Var "$a0")))
   (Let "role" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
@@ -2093,6 +2112,8 @@ noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"flushReply"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))) (Val #()))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "role") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"roleMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Val #()))))
@@ -2105,7 +2126,7 @@ noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Boot reports what the node recovered from its stores (before NewRaft): its term and vote, and
     its log's first and last index and last term (no snapshot: ScopeSnapshots).
 
-    go: tracer.go:186:18 -/
+    go: tracer.go:199:18 -/
 noncomputable def Tracer.Boot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "stable"
@@ -2444,20 +2465,8 @@ noncomputable def tracedTransport.deliverOne.impl [GooseExts] [GoGlobalContext] 
   (App (App (Val (GoInstruction (FuncResolve appendReq []))) (Val #())) (Var "$a0")))
   (App (App (App (App (Val (GoInstruction (FuncResolve evRecv []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))))) (Var "$a0")))))
-  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty)))) (Var "$y"))
-  (Let "$x" (Fst (Var "__p"))
-  (Let "$ok" (Snd (Var "__p"))
-  (If (Var "$ok")
-  (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty)))) (Var "$x"))
   (App (Val doExecute)
-  (Let "$a0" (Let "$a0" (Val #(go!"timeoutnow"))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.RPCHeader.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty go!"RPCHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty)))) (Var "req"))))))
-  (App (App (Val (GoInstruction (FuncResolve Name []))) (Val #())) (Var "$a0")))
-  (Let "$a2" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (LiteralValue []))
-  (App (App (App (App (Val (GoInstruction (FuncResolve evRecv []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))))) (Var "$a0")))))
-  (App (Val doExecute)
-  (Val #()))))))))))))))
+  (Val #()))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"syncRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))
   (App (Val doExecute)
@@ -2486,7 +2495,7 @@ noncomputable def tracedTransport.deliverOne.impl [GooseExts] [GoGlobalContext] 
     on its own goroutine before the role observer is registered: its sends must not be reported
     before the role is), then report the node's role (W's syncRole).
 
-    go: transport.go:87:18 -/
+    go: transport.go:86:18 -/
 noncomputable def Tracer.beforeSend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2499,7 +2508,7 @@ noncomputable def Tracer.beforeSend.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"await"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))) (Val #()))))))
   (Val #()))))
 
-/-- go: transport.go:92:28 -/
+/-- go: transport.go:91:28 -/
 noncomputable def tracedTransport.AppendEntries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2591,7 +2600,7 @@ noncomputable def tracedTransport.AppendEntries.impl [GooseExts] [GoGlobalContex
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
-/-- go: transport.go:110:28 -/
+/-- go: transport.go:109:28 -/
 noncomputable def tracedTransport.RequestVote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2671,7 +2680,7 @@ noncomputable def tracedTransport.RequestVote.impl [GooseExts] [GoGlobalContext]
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
-/-- go: transport.go:124:28 -/
+/-- go: transport.go:123:28 -/
 noncomputable def tracedTransport.RequestPreVote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2751,7 +2760,7 @@ noncomputable def tracedTransport.RequestPreVote.impl [GooseExts] [GoGlobalConte
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
-/-- go: transport.go:138:28 -/
+/-- go: transport.go:137:28 -/
 noncomputable def tracedTransport.TimeoutNow.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2826,7 +2835,7 @@ noncomputable def tracedTransport.TimeoutNow.impl [GooseExts] [GoGlobalContext] 
 /-- InstallSnapshot sends nothing with ScopeSnapshots off (raft never asks: it has no snapshot to
     send).
 
-    go: transport.go:153:28 -/
+    go: transport.go:152:28 -/
 noncomputable def tracedTransport.InstallSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2853,7 +2862,7 @@ noncomputable def tracedTransport.InstallSnapshot.impl [GooseExts] [GoGlobalCont
 /-- AppendEntriesPipeline offers no pipeline with ScopePipeline off: raft then replicates with
     AppendEntries.
 
-    go: transport.go:160:28 -/
+    go: transport.go:159:28 -/
 noncomputable def tracedTransport.AppendEntriesPipeline.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
