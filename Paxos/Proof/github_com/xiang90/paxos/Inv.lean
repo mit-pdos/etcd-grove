@@ -6,7 +6,7 @@ protocol's ghost state, its invariant (in full), what every message means (`msgO
 client's slots (helping), and the laws every agent's proof uses. Nothing outside this file
 unfolds `paxosInv`, `PaxosOK` or the slots; the agents use the laws.
 
-**The model.** For each acceptor `a ∈ {1,2,3}`: its state `AccState` (promised number `p`, the
+**The model.** For each acceptor `a ∈ accIds` (`1 .. nA`, `Ids.lean`): its state `AccState` (promised number `p`, the
 accepted proposal `(k, w)`, `k = 0` for none: the heap fields `promised`, `accept`), the
 proposals it ever accepted (`acc : (a, n) ↦ v`), and the promises it ever made
 (`pf : (a, n) ↦ (k, w)`: it promised `n` reporting its accepted `(k, w)`). The issued proposals
@@ -16,8 +16,8 @@ register's state `d` (the decided value). Numbers are Go `int`s, compared signed
 **The invariant** (`PaxosOK`): accepted proposals were issued and are at most the acceptor's
 current accepted number, which is at most its promise; a promise of `n` reports the highest
 accepted proposal below `n`; every issued proposal `(n, w)` is safe: no other value `v` is
-choosable at any `m < n` (`choosable`: some majority each of whose members accepted `(m, v)`
-or has not promised past `m`); every issued value is some registered client's input; `d` is
+choosable at any `m < n` (`choosable`: some majority, a quorum of `isQuorum`, each of whose members
+accepted `(m, v)` or has not promised past `m`); every issued value is some registered client's input; `d` is
 `none` iff nothing is chosen, else a chosen value. Agreement (`chosen_agree`) follows.
 
 **Ownership.** `inv paxosN (paxosInv Γ)` is allocated at the start (`paxos_alloc`). Acceptor `a`
@@ -34,6 +34,7 @@ chosen commits the update of a client whose input it is (`inv_accept`); a client
 module
 
 public import Paxos.Proof.github_com.xiang90.paxos.Net
+public import Paxos.Proof.github_com.xiang90.paxos.Ids
 
 @[expose] public section
 
@@ -47,16 +48,9 @@ namespace github_com.xiang90.paxos
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-! ## The deployment's agents -/
+variable [PaxosNs]
 
-/-- Acceptor ids (nodes 1..3). -/
-def accIds : List w64 := [W64 1, W64 2, W64 3]
-/-- Proposer ids (`netProposerId c = 1001 + c`, on node 0). -/
-def propIds : List w64 := [W64 1001, W64 1002, W64 1003, W64 1004]
-/-- Learner ids (`netLearnerId j = 2001 + j`, nodes 4, 5). -/
-def lrnIds : List w64 := [W64 2001, W64 2002]
-/-- Client boxes (`netBoxId c = 3001 + c`, on node 0). -/
-def boxIds : List w64 := [W64 3001, W64 3002, W64 3003, W64 3004]
+/-! ## The deployment's agents (their ids: `Ids.lean`) -/
 
 /-- The proposer id in a proposal number (`n = lastSeq<<16 | id`, `id < 2^16`). -/
 def lowId (n : w64) : w64 := n &&& W64 0xffff
@@ -92,13 +86,13 @@ abbrev StMap := GMap w64 AccState
 def okFor (acc : AccMap) (st : StMap) (a m : w64) (v : GoString) : Prop :=
   acc !! (a, m) = some v ∨ ∃ s, st !! a = some s ∧ sint.Z s.p ≤ sint.Z m
 
-/-- `(m, v)` is choosable: a majority (two distinct acceptors) each accepted it or still may. -/
+/-- `(m, v)` is choosable: a majority (a quorum) each accepted it or still may. -/
 def choosable (acc : AccMap) (st : StMap) (m : w64) (v : GoString) : Prop :=
-  ∃ a b, a ∈ accIds ∧ b ∈ accIds ∧ a ≠ b ∧ okFor acc st a m v ∧ okFor acc st b m v
+  ∃ Q, isQuorum Q ∧ ∀ a ∈ Q, okFor acc st a m v
 
-/-- `(m, v)` is chosen: a majority accepted it. -/
+/-- `(m, v)` is chosen: a majority (a quorum) accepted it. -/
 def chosen (acc : AccMap) (m : w64) (v : GoString) : Prop :=
-  ∃ a b, a ∈ accIds ∧ b ∈ accIds ∧ a ≠ b ∧ acc !! (a, m) = some v ∧ acc !! (b, m) = some v
+  ∃ Q, isQuorum Q ∧ ∀ a ∈ Q, acc !! (a, m) = some v
 
 /-- An issued proposal `(n, w)` is safe: no other value is choosable below `n`. -/
 def Safe (acc : AccMap) (st : StMap) (n : w64) (w : GoString) : Prop :=
@@ -128,21 +122,24 @@ structure PaxosOK (acc : AccMap) (pf : PfMap) (props : PropMap) (reg : RegMap) (
 theorem sintZ_inj {m m' : w64} (h : sint.Z m = sint.Z m') : m = m' := BitVec.toInt_inj.mp h
 
 theorem chosen_choosable {acc : AccMap} {st m v} (h : chosen acc m v) : choosable acc st m v := by
-  obtain ⟨a, b, ha, hb, hab, h1, h2⟩ := h
-  exact ⟨a, b, ha, hb, hab, .inl h1, .inl h2⟩
+  obtain ⟨Q, hQ, h⟩ := h
+  exact ⟨Q, hQ, fun a ha => .inl (h a ha)⟩
 
 /-- Agreement: two chosen proposals have the same value. -/
 theorem chosen_agree {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
     (m m' : w64) (v v' : GoString) (h : chosen acc m v) (h' : chosen acc m' v') : v = v' := by
   have key : ∀ m m' v v', sint.Z m ≤ sint.Z m' → chosen acc m v → chosen acc m' v' → v = v' := by
     intro m m' v v' hle h h'
-    obtain ⟨a, b, ha, hb, hab, h1, h2⟩ := h
-    obtain ⟨a', b', ha', hb', hab', h1', h2'⟩ := h'
-    obtain ⟨-, hp, -, -⟩ := H.acc_wf _ _ _ h1
-    obtain ⟨-, hp', -, -⟩ := H.acc_wf _ _ _ h1'
+    obtain ⟨Q, hQ, hall⟩ := h
+    obtain ⟨Q', hQ', hall'⟩ := h'
+    obtain ⟨a, ha⟩ := quorum_nonempty hQ
+    obtain ⟨a', ha'⟩ := quorum_nonempty hQ'
+    obtain ⟨-, hp, -, -⟩ := H.acc_wf _ _ _ (hall a ha)
+    obtain ⟨-, hp', -, -⟩ := H.acc_wf _ _ _ (hall' a' ha')
     rcases Int.lt_or_eq_of_le hle with hlt | heq
     · obtain ⟨-, -, hS⟩ := H.props_wf _ _ hp'
-      exact Classical.byContradiction fun hne => hS m v hlt hne ⟨a, b, ha, hb, hab, .inl h1, .inl h2⟩
+      exact Classical.byContradiction fun hne =>
+        hS m v hlt hne ⟨Q, hQ, fun b hb => .inl (hall b hb)⟩
     · rw [sintZ_inj heq] at hp; rw [hp] at hp'; exact Option.some.inj hp'
   rcases Int.le_total (sint.Z m) (sint.Z m') with hle | hle
   · exact key m m' v v' hle h h'
@@ -153,8 +150,8 @@ theorem chosen_agree {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
 theorem Safe_of {acc acc' : AccMap} {st st' : StMap}
     (h : ∀ a m v, okFor acc' st' a m v → okFor acc st a m v) {n w} (hS : Safe acc st n w) :
     Safe acc' st' n w := by
-  intro m v hm hv ⟨a, b, ha, hb, hab, h1, h2⟩
-  exact hS m v hm hv ⟨a, b, ha, hb, hab, h a m v h1, h b m v h2⟩
+  intro m v hm hv ⟨Q, hQ, hall⟩
+  exact hS m v hm hv ⟨Q, hQ, fun b hb => h b m v (hall b hb)⟩
 
 theorem PaxosOK_promise {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
     {a n : w64} {s : AccState} (hs : st !! a = some s) (hn : sint.Z s.p < sint.Z n) :
@@ -218,17 +215,21 @@ theorem PaxosOK_promise {acc pf props reg st d} (H : PaxosOK acc pf props reg st
 
 theorem chosen_insert {acc : AccMap} {a n m : w64} {v x : GoString}
     (h : chosen (<[(a, n) := v]> acc) m x) : chosen acc m x ∨ (m = n ∧ x = v) := by
-  obtain ⟨b, c, hb, hc, hbc, h1, h2⟩ := h
-  rcases GMap.lookup_insert_Some _ _ _ _ _ |>.mp h1 with ⟨heq, hx⟩ | ⟨hne1, h1⟩
-  · cases heq; exact .inr ⟨rfl, hx.symm⟩
-  rcases GMap.lookup_insert_Some _ _ _ _ _ |>.mp h2 with ⟨heq, hx⟩ | ⟨hne2, h2⟩
-  · cases heq; exact .inr ⟨rfl, hx.symm⟩
-  exact .inl ⟨b, c, hb, hc, hbc, h1, h2⟩
+  obtain ⟨Q, hQ, hall⟩ := h
+  by_cases hc : m = n ∧ a ∈ Q
+  · obtain ⟨rfl, ha⟩ := hc
+    rcases GMap.lookup_insert_Some _ _ _ _ _ |>.mp (hall a ha) with ⟨-, hx⟩ | ⟨hne, -⟩
+    · exact .inr ⟨rfl, hx.symm⟩
+    · exact absurd rfl hne
+  · refine .inl ⟨Q, hQ, fun b hb => ?_⟩
+    rcases GMap.lookup_insert_Some _ _ _ _ _ |>.mp (hall b hb) with ⟨heq, -⟩ | ⟨-, h1⟩
+    · cases heq; exact absurd ⟨rfl, hb⟩ hc
+    · exact h1
 
 theorem chosen_mono {acc acc' : AccMap} (hm : ∀ k x, acc !! k = some x → acc' !! k = some x)
     {m x} (h : chosen acc m x) : chosen acc' m x := by
-  obtain ⟨b, c, hb, hc, hbc, h1, h2⟩ := h
-  exact ⟨b, c, hb, hc, hbc, hm _ _ h1, hm _ _ h2⟩
+  obtain ⟨Q, hQ, hall⟩ := h
+  exact ⟨Q, hQ, fun b hb => hm _ _ (hall b hb)⟩
 
 theorem PaxosOK_accept {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
     {a n : w64} {v : GoString} {s : AccState} (hs : st !! a = some s) (hn : s.p = n)
@@ -299,33 +300,14 @@ theorem PaxosOK_accept {acc pf props reg st d} (H : PaxosOK acc pf props reg st 
   · exact hd1
   · exact hd2
 
-theorem quorum {a b a1 a2 : w64} (ha : a ∈ accIds) (hb : b ∈ accIds) (hab : a ≠ b)
-    (ha1 : a1 ∈ accIds) (ha2 : a2 ∈ accIds) (h12 : a1 ≠ a2) :
-    ∃ x, (x = a ∨ x = b) ∧ (x = a1 ∨ x = a2) := by
-  simp only [accIds, List.mem_cons, List.not_mem_nil, or_false] at ha hb ha1 ha2
-  rcases ha with rfl | rfl | rfl <;> rcases hb with rfl | rfl | rfl <;>
-    rcases ha1 with rfl | rfl | rfl <;> rcases ha2 with rfl | rfl | rfl <;>
-    first
-    | exact absurd rfl hab
-    | exact absurd rfl h12
-    | exact ⟨_, .inl rfl, .inl rfl⟩
-    | exact ⟨_, .inl rfl, .inr rfl⟩
-    | exact ⟨_, .inr rfl, .inl rfl⟩
-    | exact ⟨_, .inr rfl, .inr rfl⟩
-
 theorem issue_safe {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
-    {n vN a1 a2 k1 k2 : w64} {w w1 w2 : GoString} (ha1 : a1 ∈ accIds) (ha2 : a2 ∈ accIds)
-    (h12 : a1 ≠ a2) (hp1 : pf !! (a1, n) = some (k1, w1)) (hp2 : pf !! (a2, n) = some (k2, w2))
-    (hk1 : sint.Z k1 ≤ sint.Z vN) (hk2 : sint.Z k2 ≤ sint.Z vN)
+    {n vN : w64} {w : GoString} {Q : List w64} (hQ : isQuorum Q)
+    (hpf : ∀ x ∈ Q, ∃ k w', pf !! (x, n) = some (k, w') ∧ sint.Z k ≤ sint.Z vN)
     (hw : vN ≠ W64 0 → props !! vN = some w) : Safe acc st n w := by
-  intro m v hm hvw ⟨a, b, ha, hb, hab, h1, h2⟩
-  obtain ⟨x, hx, hx'⟩ := quorum ha hb hab ha1 ha2 h12
-  have hok : okFor acc st x m v := by rcases hx with rfl | rfl <;> assumption
-  have hpf : ∃ k w', pf !! (x, n) = some (k, w') ∧ sint.Z k ≤ sint.Z vN := by
-    rcases hx' with rfl | rfl
-    · exact ⟨_, _, hp1, hk1⟩
-    · exact ⟨_, _, hp2, hk2⟩
-  obtain ⟨k, w', hp, hk⟩ := hpf
+  intro m v hm hvw ⟨Q', hQ', hall'⟩
+  obtain ⟨x, hx', hx⟩ := quorum_inter hQ' hQ
+  have hok : okFor acc st x m v := hall' x hx'
+  obtain ⟨k, w', hp, hk⟩ := hpf x hx
   obtain ⟨-, -, -, ⟨t, ht, hle⟩, -, h6⟩ := H.pf_wf x n k w' hp
   rcases hok with hacc | ⟨t', ht', hle'⟩
   · have hmk := h6 m v hacc hm
@@ -335,7 +317,7 @@ theorem issue_safe {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
     · have hpv := hw hv0
       rcases Int.lt_or_eq_of_le (Int.le_trans hmk hk) with hlt | heq
       · obtain ⟨-, -, hS⟩ := H.props_wf vN w hpv
-        exact hS m v hlt hvw ⟨a, b, ha, hb, hab, h1, h2⟩
+        exact hS m v hlt hvw ⟨Q', hQ', hall'⟩
       · rw [sintZ_inj heq, hpv] at hpm; cases hpm; exact hvw rfl
   · rw [ht] at ht'; cases ht'; omega
 
@@ -427,9 +409,9 @@ def propW (Γ : Names) (n : w64) (w : GoString) : IProp GF := n ↪[Γ.props]□
 def regW (Γ : Names) (c : w64) (v : GoString) : IProp GF := c ↪[Γ.reg]□ v
 def shotW (Γ : Names) (x : GoString) : IProp GF := () ↪[Γ.shot]□ x
 
-/-- `v` is chosen: two distinct acceptors accepted it at one number. -/
+/-- `v` is chosen: a majority (a quorum) of the acceptors accepted it at one number. -/
 def chosenW (Γ : Names) (v : GoString) : IProp GF :=
-  iprop(∃ m a b, ⌜a ∈ accIds ∧ b ∈ accIds ∧ a ≠ b⌝ ∗ accW Γ a m v ∗ accW Γ b m v)
+  iprop(∃ m Q, ⌜isQuorum Q⌝ ∗ [∗list] a ∈ Q, accW Γ a m v)
 
 /-- Client `c`'s update for input `v` with the caller's postcondition `Φ` of the output: the
 linearization point of `remote` in its one-shot form (`remote.linF` of the register, which
@@ -689,14 +671,47 @@ theorem dtok_excl (Γ : Names) (c : w64) : ⊢ dtok (GF := GF) Γ c -∗ dtok Γ
   ihave %hne := ghostMapElem_ne $$ H1 H2
   exact absurd rfl hne
 
+theorem accWs_lookup (Γ : Names) {acc : AccMap} (m : w64) (v : GoString) :
+    ∀ Q : List w64, ⊢ (ghostMapAuth Γ.acc 1 acc : IProp GF) -∗ ([∗list] a ∈ Q, accW Γ a m v) -∗
+      ⌜∀ a ∈ Q, acc !! (a, m) = some v⌝
+  | [] => by
+    iintro - -
+    ipureintro; intro a ha; cases ha
+  | b :: Q => by
+    iintro Hacc H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hb, H⟩
+    ihave %h1 := accW_lookup $$ Hacc Hb
+    ihave %h2 := accWs_lookup Γ m v Q $$ Hacc H
+    ipureintro
+    intro a ha
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact h1
+    · exact h2 a ha
+
+theorem accWsE_lookup (Γ : Names) {acc : AccMap} (m : w64) :
+    ∀ Q : List w64, ⊢ (ghostMapAuth Γ.acc 1 acc : IProp GF) -∗
+      ([∗list] a ∈ Q, ∃ v, accW Γ a m v) -∗ ⌜∀ a ∈ Q, ∃ v, acc !! (a, m) = some v⌝
+  | [] => by
+    iintro - -
+    ipureintro; intro a ha; cases ha
+  | b :: Q => by
+    iintro Hacc H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%v, Hb⟩, H⟩
+    ihave %h1 := accW_lookup $$ Hacc Hb
+    ihave %h2 := accWsE_lookup Γ m Q $$ Hacc H
+    ipureintro
+    intro a ha
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨v, h1⟩
+    · exact h2 a ha
+
 theorem chosenW_chosen (Γ : Names) {acc : AccMap} {w} :
     ⊢ (ghostMapAuth Γ.acc 1 acc : IProp GF) -∗ chosenW Γ w -∗ ⌜∃ m, chosen acc m w⌝ := by
   unfold chosenW
-  iintro Hacc ⟨%m, %a, %b, %hab, Ha, Hb⟩
-  ihave %ha := accW_lookup $$ Hacc Ha
-  ihave %hb := accW_lookup $$ Hacc Hb
+  iintro Hacc ⟨%m, %Q, %hQ, H⟩
+  ihave %h := accWs_lookup Γ m w Q $$ Hacc H
   ipureintro
-  exact ⟨m, a, b, hab.1, hab.2.1, hab.2.2, ha, hb⟩
+  exact ⟨m, Q, hQ, h⟩
 
 theorem shot_insert (Γ : Names) (v : GoString) :
     ⊢ (ghostMapAuth Γ.shot 1 (shotMap none) : IProp GF) ==∗
@@ -762,8 +777,7 @@ state, and each client's tokens. -/
 theorem paxos_alloc (E : CoPset) :
     ⊢ |={E}=> ∃ Γ : Names, isPaxos (GF := GF) Γ ∗ own_state Γ none ∗
       ([∗list] a ∈ accIds, stOwn Γ a AccState.init) ∗
-      [∗list] c ∈ [W64 0, W64 1, W64 2, W64 3],
-        rtok Γ c ∗ ptok Γ (W64 1001 + c) ∗ dtok Γ c := by
+      [∗list] c ∈ cliIds, rtok Γ c ∗ ptok Γ (W64 1001 + c) ∗ dtok Γ c := by
   imod ghost_map_alloc_empty (GF := GF) (K := w64 × w64) (V := GoString) with ⟨%γacc, Hacc⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64 × w64) (V := w64 × GoString) with ⟨%γpf, Hpf⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GoString) with ⟨%γprops, Hprops⟩
@@ -774,14 +788,15 @@ theorem paxos_alloc (E : CoPset) :
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := AccState) with ⟨%γst, Hst⟩
   imod ghostVar_alloc (GF := GF) (none : Option GoString) with ⟨%γdec, Hdec⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Unit) (V := GoString) with ⟨%γshot, Hshot⟩
-  imod ghost_map_insert_list γst (fun x => x) AccState.init accIds ∅ (by decide) (by simp) $$ Hst
+  imod ghost_map_insert_list γst (fun x => x) AccState.init accIds ∅
+    (by rw [List.map_id']; exact accIds_nodup) (by simp) $$ Hst
     with ⟨%st, Hst, %hst, Hsts⟩
-  imod ghost_map_insert_list γptok (W64 1001 + ·) () [W64 0, W64 1, W64 2, W64 3] ∅
-    (by decide) (by simp) $$ Hptok with ⟨%_, -, -, Hptoks⟩
-  imod ghost_map_insert_list γrtok (fun x => x) () [W64 0, W64 1, W64 2, W64 3] ∅
-    (by decide) (by simp) $$ Hrtok with ⟨%_, -, -, Hrtoks⟩
-  imod ghost_map_insert_list γdtok (fun x => x) () [W64 0, W64 1, W64 2, W64 3] ∅
-    (by decide) (by simp) $$ Hdtok with ⟨%_, -, -, Hdtoks⟩
+  imod ghost_map_insert_list γptok (W64 1001 + ·) () cliIds ∅
+    (cliIds_map_nodup _) (by simp) $$ Hptok with ⟨%_, -, -, Hptoks⟩
+  imod ghost_map_insert_list γrtok (fun x => x) () cliIds ∅
+    (by rw [List.map_id']; exact cliIds_nodup) (by simp) $$ Hrtok with ⟨%_, -, -, Hrtoks⟩
+  imod ghost_map_insert_list γdtok (fun x => x) () cliIds ∅
+    (by rw [List.map_id']; exact cliIds_nodup) (by simp) $$ Hdtok with ⟨%_, -, -, Hdtoks⟩
   icases (ghostVar_split_half γdec 1 (none : Option GoString)).1 $$ Hdec with ⟨Hdec1, Hdec2⟩
   let Γ : Names := ⟨γacc, γpf, γprops, γptok, γreg, γrtok, γdtok, γst, γdec, γshot⟩
   have HOK : PaxosOK ∅ ∅ ∅ ∅ st none := by
@@ -793,7 +808,9 @@ theorem paxos_alloc (E : CoPset) :
     · intro a n v h; simp at h
     · intro a n k w h; simp at h
     · intro n w h; simp at h
-    · intro _ m v ⟨_, _, _, _, _, h, _⟩; simp at h
+    · intro _ m v ⟨Q, hQ, h⟩
+      obtain ⟨a, ha⟩ := quorum_nonempty hQ
+      have := h a ha; simp at this
     · intro x h; cases h
   imod inv_alloc paxosN E (paxosInv Γ) $$ [Hacc Hpf Hprops Hreg Hst Hdec1 Hshot] with #Hinv
   · inext
@@ -967,28 +984,46 @@ theorem inv_accept (Γ : Names) (a n : w64) (v : GoString) (s : AccState) (hn : 
         imodintro
         iframe # ∗
 
+theorem pfWs_lookup (Γ : Names) {pf : PfMap} (n vN : w64) :
+    ∀ Q : List w64, ⊢ (ghostMapAuth Γ.pf 1 pf : IProp GF) -∗
+      ([∗list] a ∈ Q, ∃ k w, pfW Γ a n k w ∗ ⌜sint.Z k ≤ sint.Z vN⌝) -∗
+      ⌜∀ a ∈ Q, ∃ k w, pf !! (a, n) = some (k, w) ∧ sint.Z k ≤ sint.Z vN⌝
+  | [] => by
+    iintro - -
+    ipureintro; intro a ha; cases ha
+  | b :: Q => by
+    iintro Hpf H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%k, %w, Hb, %hk⟩, H⟩
+    ihave %h1 := pfW_lookup $$ Hpf Hb
+    ihave %h2 := pfWs_lookup Γ n vN Q $$ Hpf H
+    ipureintro
+    intro a ha
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨k, w, h1, hk⟩
+    · exact h2 a ha
+
 /-- The proposer `id` issues `(n, w)` (its one proposal; `n`'s low bits are `id`), from the
-promises of `n` by two distinct acceptors, `vN` at least each one's reported number, and `w`
-the value of the issued proposal `vN` (`vN ≠ 0`) or a registered input (`vN = 0`). -/
-theorem inv_issue (Γ : Names) (E : CoPset) (id n vN : w64) (w : GoString) (a1 a2 k1 k2 : w64)
-    (w1 w2 : GoString) (hE : ↑paxosN ⊆ E) (ha1 : a1 ∈ accIds) (ha2 : a2 ∈ accIds) (h12 : a1 ≠ a2)
-    (hid : lowId n = id) (hk1 : sint.Z k1 ≤ sint.Z vN) (hk2 : sint.Z k2 ≤ sint.Z vN) :
-    isPaxos (GF := GF) Γ ⊢ ptok Γ id -∗ pfW Γ a1 n k1 w1 -∗ pfW Γ a2 n k2 w2 -∗
+promises of `n` by a quorum `Q` of the acceptors, `vN` at least each one's reported number, and
+`w` the value of the issued proposal `vN` (`vN ≠ 0`) or a registered input (`vN = 0`). -/
+theorem inv_issue (Γ : Names) (E : CoPset) (id n vN : w64) (w : GoString) (Q : List w64)
+    (hE : ↑paxosN ⊆ E) (hQ : isQuorum Q) (hid : lowId n = id) :
+    isPaxos (GF := GF) Γ ⊢ ptok Γ id -∗
+      ([∗list] a ∈ Q, ∃ k w', pfW Γ a n k w' ∗ ⌜sint.Z k ≤ sint.Z vN⌝) -∗
       (if vN = W64 0 then ∃ c, regW Γ c w else propW Γ vN w) ={E}=∗ propW Γ n w := by
   subst hid
   unfold isPaxos
-  iintro #Hinv Hptok #Hp1 #Hp2 Hw
+  iintro #Hinv Hptok Hps Hw
   iinv Hinv with Hi Hclose
   unfold paxosInv
   icases Hi with ⟨%acc, %pf, %props, %reg, %st, %d, >Hacc, >Hpf, >Hprops, >Hreg, >Hst, >Hdec,
     >Hshot, >#Haccs, >#Hpfs, >#Hpropss, Hshotw, >Hptoks, Hregs, >%HOK⟩
-  ihave %h1 := pfW_lookup $$ Hpf Hp1
-  ihave %h2 := pfW_lookup $$ Hpf Hp2
+  ihave %hps := pfWs_lookup Γ n vN Q $$ Hpf Hps
   ihave %hfresh := ptok_fresh $$ Hptoks Hptok
   ihave %hv := issue_value Γ HOK $$ Hprops Hreg Hw
+  obtain ⟨a1, ha1⟩ := quorum_nonempty hQ
+  obtain ⟨k1, w1, h1, -⟩ := hps a1 ha1
   have hpos := (HOK.pf_wf a1 n k1 w1 h1).1
-  have HOK' := PaxosOK_issue HOK hfresh hpos hv.2
-    (issue_safe HOK ha1 ha2 h12 h1 h2 hk1 hk2 hv.1)
+  have HOK' := PaxosOK_issue HOK hfresh hpos hv.2 (issue_safe HOK hQ hps hv.1)
   imod propW_insert Γ (w := w) hfresh $$ Hprops with ⟨Hprops, #Hnw⟩
   ihave #Hpropss' := bigSepM_gmap_insert_2
     (Φ := fun n w => propW (GF := GF) Γ n w) hfresh $$ Hnw Hpropss
@@ -1067,6 +1102,45 @@ theorem inv_acc_agree (Γ : Names) (E : CoPset) (a b n : w64) (v v' : GoString)
   imodintro
   ipureintro
   rw [hpa] at hpb; cases hpb; rfl
+
+/-- A quorum `Q` accepted proposals numbered `n`, one of them `(n, v)`: `v` is chosen (one value
+per number). -/
+theorem inv_chosen (Γ : Names) (E : CoPset) (a n : w64) (v : GoString) (Q : List w64)
+    (hE : ↑paxosN ⊆ E) (hQ : isQuorum Q) :
+    isPaxos (GF := GF) Γ ⊢ accW Γ a n v -∗ ([∗list] b ∈ Q, ∃ v', accW Γ b n v') ={E}=∗
+      chosenW Γ v := by
+  unfold isPaxos
+  iintro #Hinv #Ha #HQ
+  iinv Hinv with Hi Hclose
+  unfold paxosInv
+  icases Hi with ⟨%acc, %pf, %props, %reg, %st, %d, >Hacc, >Hpf, >Hprops, >Hreg, >Hst, >Hdec,
+    >Hshot, >#Haccs, >#Hpfs, >#Hpropss, Hshotw, >Hptoks, Hregs, >%HOK⟩
+  ihave %ha := accW_lookup $$ Hacc Ha
+  ihave %hQs := accWsE_lookup Γ n Q $$ Hacc HQ
+  obtain ⟨-, hpa, -⟩ := HOK.acc_wf a n v ha
+  have hall : ∀ b ∈ Q, acc !! (b, n) = some v := by
+    intro b hb
+    obtain ⟨v', hb'⟩ := hQs b hb
+    obtain ⟨-, hpb, -⟩ := HOK.acc_wf b n v' hb'
+    rw [hpa] at hpb; cases hpb
+    exact hb'
+  ihave #HQ' : [∗list] b ∈ Q, accW Γ b n v $$ []
+  · iapply BI.BigSepL.bigSepL_forall_elim
+    iintro %k %b %hk
+    ihave #Hb := BigSepM.bigSepM_lookup
+      (Φ := fun (an : w64 × w64) (v : GoString) => accW (GF := GF) Γ an.1 an.2 v)
+      (hall b (List.mem_of_getElem? hk)) $$ Haccs
+    iexact Hb
+  imod Hclose $$ [Hacc Hpf Hprops Hreg Hst Hdec Hshot Hshotw Hptoks Hregs] with -
+  · inext
+    iexists acc, pf, props, reg, st, d
+    iframe # ∗
+    ipureintro; exact HOK
+  imodintro
+  unfold chosenW
+  iexists n, Q
+  iframe # ∗
+  ipureintro; exact hQ
 
 /-- Client `c` registers its input `v` with its slot. -/
 theorem inv_register (Γ : Names) (E : CoPset) (c : w64) (v : GoString)

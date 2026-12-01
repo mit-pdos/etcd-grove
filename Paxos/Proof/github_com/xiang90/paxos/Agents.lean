@@ -15,6 +15,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.Inv
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -35,6 +37,13 @@ variable [π : NetProtoGS]
 
 /-- The `network` interface value of agent network `nt`. -/
 abbrev ntIface (nt : Loc) : GoInterface := interface.mkOk (go.GoType.PointerType tcpNetwork.ty) #nt
+
+/-- The empty promise (`message{}` as a `promise`). -/
+abbrev zeroP : GoInterface := interface.mkOk message.ty #(zero_val message)
+
+/-- The map after inserting the empty promise at each of `ks`. -/
+def initMap (ks : List w64) : GMap w64 GoInterface :=
+  ks.foldl (fun m k => <[k := zeroP]> m) ∅
 
 /-- Where an agent runs: the protocol, its node and its network. -/
 def agentEnv (Γ : Names) (nt nd : Loc) (amap : GMap w64 GoString) (ids : List w64) (id : w64) :
@@ -74,9 +83,7 @@ def own_proposer (Γ : Names) (pp : Loc) (id : w64) (v : GoString) : IProp GF :=
     pp.[proposer, go!"id"] ↦ id ∗ pp.[proposer, go!"lastSeq"] ↦ W64 0 ∗
     pp.[proposer, go!"value"] ↦ v ∗ pp.[proposer, go!"valueN"] ↦ W64 0 ∗
     pp.[proposer, go!"acceptors"] ↦ am ∗ pp.[proposer, go!"nt"] ↦ (ntIface nt) ∗
-    am ↦$ (({[W64 1 := interface.mkOk message.ty #(zero_val message)]} ∪
-      {[W64 2 := interface.mkOk message.ty #(zero_val message)]} ∪
-      {[W64 3 := interface.mkOk message.ty #(zero_val message)]}) : GMap w64 GoInterface))
+    am ↦$ initMap accIds)
 
 end defs
 
@@ -106,7 +113,7 @@ abbrev acceptor.run.spec : Prop :=
     (App (Val (ap @!! go.GoType.PointerType acceptor.ty @!! go!"run")) (Val #()))
   {{ RET #(); False }}
 
-/-- `newLearner(id, nt, acceptors...)`, for a learner of the three acceptors. -/
+/-- `newLearner(id, nt, acceptors...)`, for a learner of the `nA` acceptors. -/
 abbrev newLearner.spec : Prop :=
   ∀ (Γ : Names) (id : w64) (nt nd : Loc) (amap : GMap w64 GoString) (ids : List w64)
     (asl : GoSlice),

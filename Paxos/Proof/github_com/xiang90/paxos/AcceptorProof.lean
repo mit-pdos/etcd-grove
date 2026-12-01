@@ -10,6 +10,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.MsgMethods
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -117,7 +119,7 @@ theorem wp_receivePrepare (Γ : Names) (ap : Loc) (id : w64) (prepare : message)
       ipureintro; exact ⟨Hk, Hw, Hwf, prepare, rfl, rfl⟩
     · simp only [↓reduceIte]
       unfold msgOK
-      simp only [AccLrn.prop_not_acc hfrom, hfrom, ↓reduceIte]
+      simp only [prop_not_acc hfrom, hfrom, ↓reduceIte]
       rw [Hk, Hw]
       isplitl []
       · isplitl []

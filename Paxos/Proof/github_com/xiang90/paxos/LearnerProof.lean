@@ -10,6 +10,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.MsgMethods
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -180,20 +182,19 @@ theorem wp_receiveAccepted (Γ : Names) (lp : Loc) (id : w64) (am : Loc)
 
 
 theorem accIds_size (M : GMap w64 GoInterface) (hdom : ∀ a, (M !! a).isSome ↔ a ∈ accIds) :
-    GMap.size M = 3 :=
-  GMap.size_eq_length M accIds (by decide) (fun k => (hdom k).symm)
+    GMap.size M = nA := by
+  rw [GMap.size_eq_length M accIds accIds_nodup (fun k => (hdom k).symm), accIds_length]
 
-/-- `l.majority()`: two, for the three acceptors. -/
+/-- `l.majority()`: `nA / 2 + 1`, for the `nA` acceptors. -/
 theorem wp_majority (lp am : Loc) (M : GMap w64 GoInterface)
     (hdom : ∀ a, (M !! a).isSome ↔ a ∈ accIds) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ lp.[learner, go!"acceptors"] ↦ am ∗ am ↦$ M }}
     (App (Val (lp @!! go.GoType.PointerType learner.ty @!! go!"majority")) (Val #()))
-  {{ RET #(W64 2); lp.[learner, go!"acceptors"] ↦ am ∗ am ↦$ M }} := by
+  {{ RET #(W64 (maj : Int)); lp.[learner, go!"acceptors"] ↦ am ∗ am ↦$ M }} := by
   wp_start as ⟨Hacc, Hm⟩
   wp_auto
   wp_apply (wp_map_len am M) $$ [$Hm] as Hm
-  rw [accIds_size M hdom]
-  rw [show BitVec.sdiv (W64 ((3 : Nat) : Int)) (W64 2) + W64 1 = W64 2 from by decide]
+  rw [accIds_size M hdom, sdiv_maj]
   wp_end
 
 
@@ -207,13 +208,14 @@ theorem forMap_exec (P : IProp GF) (Φ : val → IProp GF) :
   · iexact HP
 
 /-- `chosen()`'s counting invariant: each counted number `n` has its latest entry `x` in
-`accepteds`, from an acceptor counted already (in `done`) that accepted `(n, x.value)`; a count
-other than one has a second, distinct acceptor that accepted `n`. -/
+`accepteds`, from an acceptor counted already (in `done`) that accepted `(n, x.value)`, and its
+count `c` is the number of distinct acceptors counted already (a list `Q`) that accepted a proposal
+numbered `n`. -/
 def chInv (Γ : Names) (done : List w64) (C : GMap w64 w64) (A : GMap w64 GoInterface) : IProp GF :=
-  iprop(□ ∀ n c, ⌜C !! n = some c⌝ → ∃ x : message,
+  iprop(□ ∀ n c, ⌜C !! n = some c⌝ → ∃ (x : message) (Q : List w64),
     ⌜A !! n = some (interface.mkOk message.ty #x) ∧ x.typ' = W64 4 ∧ msgWf x ∧ x.from' ∈ done ∧
-      x.from' ∈ accIds⌝ ∗ accW Γ x.from' n x.value' ∗
-    (⌜c = W64 1⌝ ∨ ∃ b v', ⌜b ∈ accIds ∧ b ≠ x.from'⌝ ∗ accW Γ b n v'))
+      x.from' ∈ accIds ∧ Q.Nodup ∧ (∀ b ∈ Q, b ∈ done ∧ b ∈ accIds) ∧ uint.nat c = Q.length⌝ ∗
+    accW Γ x.from' n x.value' ∗ [∗list] b ∈ Q, ∃ v', accW Γ b n v')
 
 instance chInv_persistent (Γ : Names) done C A : Persistent (chInv (GF := GF) Γ done C A) := by
   unfold chInv; infer_instance
@@ -242,13 +244,15 @@ theorem chInv_mono (Γ : Names) (done done' : List w64) C A (h : ∀ x, x ∈ do
   iintro #H
   imodintro
   iintro %n %c %Hc
-  icases H $$ %n %c %Hc with ⟨%x, %Hx, #Hw, #Hor⟩
-  iexists x
+  icases H $$ %n %c %Hc with ⟨%x, %Q, %Hx, #Hw, #HQ⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := Hx
+  iexists x, Q
   isplitl []
-  · ipureintro; exact ⟨Hx.1, Hx.2.1, Hx.2.2.1, h _ Hx.2.2.2.1, Hx.2.2.2.2⟩
+  · ipureintro
+    exact ⟨h1, h2, h3, h _ h4, h5, h6, fun b hb => ⟨h _ (h7 b hb).1, (h7 b hb).2⟩, h8⟩
   isplitl []
   · iexact Hw
-  · iexact Hor
+  · iexact HQ
 
 /-- Counting acceptor `key`'s entry `m`, of number `m.n' ≠ 0`. -/
 theorem chInv_step (Γ : Names) (done done' : List w64) C A (key : w64) (m : message)
@@ -264,42 +268,63 @@ theorem chInv_step (Γ : Names) (done done' : List w64) C A (key : w64) (m : mes
   by_cases hn : m.n' = n
   · subst hn
     simp only [GMap.lookup_insert_eq_iff, ↓reduceIte, Option.some.injEq] at Hc
-    iexists m
-    isplitl []
-    · ipureintro
-      simp only [GMap.lookup_insert_eq_iff, ↓reduceIte]
-      exact ⟨trivial, htyp, hwf, hfrom ▸ hin, hfrom ▸ hkey⟩
-    isplitl []
-    · rw [hfrom]; iexact Hw
-    · cases hC : C !! m.n' with
-      | none =>
-        ileft; ipureintro; rw [← Hc, hC]; rfl
-      | some c0 =>
-        iright
-        icases H $$ %m.n' %c0 %hC with ⟨%x, %Hx, #Hw', -⟩
-        iexists x.from', x.value'
-        isplitl []
-        · ipureintro
-          refine ⟨Hx.2.2.2.2, ?_⟩
-          rw [hfrom]; intro he; exact hnot (he ▸ Hx.2.2.2.1)
-        · iexact Hw'
+    cases hC : C !! m.n' with
+    | none =>
+      iexists m, [key]
+      isplitl []
+      · ipureintro
+        simp only [GMap.lookup_insert_eq_iff, ↓reduceIte]
+        refine ⟨trivial, htyp, hwf, hfrom ▸ hin, hfrom ▸ hkey, List.nodup_cons.mpr ⟨by simp,
+          List.nodup_nil⟩, fun b hb => ?_, ?_⟩
+        · rw [List.mem_singleton.mp hb]; exact ⟨hin, hkey⟩
+        · rw [← Hc, hC]; first | rfl | decide
+      isplitl []
+      · rw [hfrom]; iexact Hw
+      iapply BigSepL.bigSepL_cons.2
+      isplitl []
+      · iexists m.value'; iexact Hw
+      iapply BigSepL.bigSepL_nil.2; iempintro
+    | some c0 =>
+      icases H $$ %m.n' %c0 %hC with ⟨%x, %Q, %Hx, #Hw', #HQ⟩
+      obtain ⟨-, -, -, -, -, hQnd, hQin, hQlen⟩ := Hx
+      have hQle := nodup_acc_length_le hQnd (fun b hb => (hQin b hb).2)
+      have hnA := nA_bounds
+      iexists m, key :: Q
+      isplitl []
+      · ipureintro
+        simp only [GMap.lookup_insert_eq_iff, ↓reduceIte]
+        refine ⟨trivial, htyp, hwf, hfrom ▸ hin, hfrom ▸ hkey, ?_, fun b hb => ?_, ?_⟩
+        · exact List.nodup_cons.mpr ⟨fun hk => hnot (hQin key hk).1, hQnd⟩
+        · rcases List.mem_cons.mp hb with rfl | hb
+          · exact ⟨hin, hkey⟩
+          · exact ⟨hmono _ (hQin b hb).1, (hQin b hb).2⟩
+        · rw [← Hc, hC]
+          simp only [Option.getD_some, List.length_cons]
+          word
+      isplitl []
+      · rw [hfrom]; iexact Hw
+      iapply BigSepL.bigSepL_cons.2
+      isplitl []
+      · iexists m.value'; iexact Hw
+      iexact HQ
   · simp only [GMap.lookup_insert_eq_iff, hn, ↓reduceIte] at Hc
-    icases H $$ %n %c %Hc with ⟨%x, %Hx, #Hw', #Hor⟩
-    iexists x
+    icases H $$ %n %c %Hc with ⟨%x, %Q, %Hx, #Hw', #HQ⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := Hx
+    iexists x, Q
     isplitl []
     · ipureintro
       simp only [GMap.lookup_insert_eq_iff, hn, ↓reduceIte]
-      exact ⟨Hx.1, Hx.2.1, Hx.2.2.1, hmono _ Hx.2.2.2.1, Hx.2.2.2.2⟩
+      exact ⟨h1, h2, h3, hmono _ h4, h5, h6, fun b hb => ⟨hmono _ (h7 b hb).1, (h7 b hb).2⟩, h8⟩
     isplitl []
     · iexact Hw'
-    · iexact Hor
+    · iexact HQ
 
 /-- `l.chosen()`'s result: a learner entry chosen by a majority. -/
 def chosenRes (Γ : Names) (r : GoInterface) (ok : Bool) : IProp GF :=
   if ok then iprop(∃ x : message, ⌜r = interface.mkOk message.ty #x ∧ x.typ' = W64 4 ∧ msgWf x⌝ ∗
     chosenW Γ x.value') else iprop(True)
 
-/-- `l.chosen()`: a proposal accepted by two distinct acceptors (as the learner's view says),
+/-- `l.chosen()`: a proposal accepted by a majority of the acceptors (as the learner's view says),
 whose value is therefore chosen. -/
 theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
     (hdom : ∀ a, (M !! a).isSome ↔ a ∈ accIds) :
@@ -389,14 +414,15 @@ theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
     wp_apply (wp_majority lp am M hdom) $$ [$Hacc $Hm] as ⟨Hacc, Hm⟩
     wp_if_destruct
     · unfold chInv
-      icases HC $$ %nk %c %Hc with ⟨%x, %Hx, #Hw1, #Hor⟩
-      icases Hor with (%Hc1 | ⟨%b, %v', %Hb, #Hw2⟩)
-      · exfalso; rw [Hc1] at Hif; exact absurd Hif (by decide)
-      ihave Hag := inv_acc_agree Γ ⊤ x.from' b nk x.value' v' (by solve_ndisj) $$ Hinv
+      icases HC $$ %nk %c %Hc with ⟨%x, %Q, %Hx, #Hw1, #HQ⟩
+      have hQle := nodup_acc_length_le Hx.2.2.2.2.2.1 (fun b hb => (Hx.2.2.2.2.2.2.1 b hb).2)
+      have hQq : isQuorum Q := by
+        refine ⟨Hx.2.2.2.2.2.1, fun b hb => (Hx.2.2.2.2.2.2.1 b hb).2, ?_⟩
+        have := maj_le; have := nA_bounds; have := Hx.2.2.2.2.2.2.2
+        word
       iapply fupd_wp
-      imod Hag $$ Hw1 Hw2 with %Hvv
+      imod inv_chosen Γ ⊤ x.from' nk x.value' Q (by solve_ndisj) hQq $$ Hinv Hw1 HQ with #Hch
       imodintro
-      subst Hvv
       wp_apply (wp_map_lookup1 go.int accept.ty amp A nk) $$ [$Hamp] as Hamp
       rw [Hx.1]
       unfold forMapPostcondition
@@ -413,13 +439,7 @@ theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
       iexists x
       isplitl []
       · ipureintro; exact ⟨rfl, Hx.2.1, Hx.2.2.1⟩
-      unfold chosenW
-      iexists nk, x.from', b
-      isplitl []
-      · ipureintro; exact ⟨Hx.2.2.2.2, Hb.1, fun h => Hb.2 h.symm⟩
-      isplitl []
-      · iexact Hw1
-      · iexact Hw2
+      iexact Hch
     · iapply forMap_exec
       iexists _, _
       iframe

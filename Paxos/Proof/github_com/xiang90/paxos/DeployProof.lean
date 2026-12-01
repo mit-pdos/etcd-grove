@@ -13,6 +13,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.Deploy
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 noncomputable section
 
 namespace Perennial
@@ -27,37 +29,97 @@ set_option linter.unusedSectionVars false
 
 /-! ## Pure facts about the ids -/
 
-theorem w64_le3 (i : w64) (h1 : 1 ≤ uint.nat i) (h : uint.nat i ≤ 3) :
-    i = W64 1 ∨ i = W64 2 ∨ i = W64 3 := by
-  have : uint.nat i = 1 ∨ uint.nat i = 2 ∨ uint.nat i = 3 := by omega
-  rcases this with h | h | h
-  · left; word
-  · right; left; word
-  · right; right; word
+section pure
+variable {addrs : List GoString}
 
-theorem w64_lt2 (j : w64) (h : uint.nat j < 2) : j = W64 0 ∨ j = W64 1 := by
-  have : uint.nat j = 0 ∨ uint.nat j = 1 := by omega
-  rcases this with h | h
-  · left; word
-  · right; word
-
-theorem w64_lt4 (c : w64) (h : uint.nat c < 4) :
-    c = W64 0 ∨ c = W64 1 ∨ c = W64 2 ∨ c = W64 3 := by
-  have : uint.nat c = 0 ∨ uint.nat c = 1 ∨ uint.nat c = 2 ∨ uint.nat c = 3 := by omega
-  rcases this with h | h | h | h
-  · left; word
-  · right; left; word
-  · right; right; left; word
-  · right; right; right; word
-
-theorem box_ids (c : w64) (hc : uint.nat c < 4) :
+theorem box_ids (c : w64) (hc : uint.nat c < nC) :
     W64 3001 + c ∉ accIds ∧ W64 3001 + c ∉ propIds ∧ W64 3001 + c ∉ lrnIds ∧
       W64 3001 + c ∈ boxIds ∧ W64 3001 + c ∈ clientIds c := by
-  rcases w64_lt4 c hc with rfl | rfl | rfl | rfl <;> decide
+  have hb := box_id_mem c hc
+  exact ⟨box_not_acc hb, box_not_prop hb, box_not_lrn hb, hb, by simp [clientIds]⟩
 
-theorem prop_ids (c : w64) (hc : uint.nat c < 4) :
-    W64 1001 + c ∈ propIds ∧ W64 1001 + c ∈ clientIds c := by
-  rcases w64_lt4 c hc with rfl | rfl | rfl | rfl <;> decide
+theorem prop_ids (c : w64) (hc : uint.nat c < nC) :
+    W64 1001 + c ∈ propIds ∧ W64 1001 + c ∈ clientIds c :=
+  ⟨prop_id_mem c hc, by simp [clientIds]⟩
+
+theorem accIds_take_succ (i : w64) (h1 : 1 ≤ uint.nat i) (h2 : uint.nat i ≤ nA) :
+    accIds.take (uint.nat i - 1) ++ [i] = accIds.take (uint.nat (i + W64 1) - 1) := by
+  have hnA := nA_bounds
+  rw [show uint.nat (i + W64 1) - 1 = (uint.nat i - 1) + 1 by word]
+  unfold accIds
+  rw [idRange_take _ _ _ (by omega), idRange_take _ _ _ (by omega), idRange_succ,
+    show 1 + (uint.nat i - 1) = uint.nat i by omega, w64_to_nat_id]
+
+theorem lrnIds_take_succ (j : w64) (h : uint.nat j < nL) :
+    lrnIds.take (uint.nat j) ++ [W64 2001 + j] = lrnIds.take (uint.nat (j + W64 1)) := by
+  have hnL := nL_bound
+  rw [show uint.nat (j + W64 1) = uint.nat j + 1 by word]
+  unfold lrnIds
+  rw [idRange_take _ _ _ (by omega), idRange_take _ _ _ (by omega), idRange_succ,
+    show (W64 ((2001 + uint.nat j : Nat) : Int) : w64) = W64 2001 + j by word]
+
+theorem getD_mem {k : Nat} (h : k < addrs.length) : addrs.getD k [] ∈ addrs := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+
+theorem accM_step (i : w64) (a : GoString) (h1 : 1 ≤ uint.nat i) (hn : uint.nat i ≤ nA)
+    (ha : addrs[uint.nat i - 1]? = some a) :
+    <[i := a]> (accM addrs (uint.nat i - 1)) = accM addrs (uint.nat (i + W64 1) - 1) := by
+  have hnA := nA_bounds
+  rw [show uint.nat (i + W64 1) - 1 = (uint.nat i - 1) + 1 by word]
+  simp only [accM]
+  rw [show uint.nat i - 1 + 1 = uint.nat i by omega, w64_to_nat_id,
+    show addrs.getD (uint.nat i - 1) [] = a by simp [List.getD_eq_getElem?_getD, ha]]
+
+theorem lrnM_step (j : w64) (h : uint.nat j < nL) :
+    <[W64 2001 + j := addrs.getD (nA + uint.nat j) []]> (lrnM addrs (uint.nat j)) =
+      lrnM addrs (uint.nat (j + W64 1)) := by
+  have hnL := nL_bound
+  rw [show uint.nat (j + W64 1) = uint.nat j + 1 by word]
+  simp only [lrnM]
+  rw [show (W64 (2001 + ((uint.nat j : Nat) : Int)) : w64) = W64 2001 + j by word]
+
+theorem cliM_step (c : w64) (h : uint.nat c < nC) :
+    <[W64 3001 + c := addrs.getD (nA + nL + uint.nat c) []]>
+      (<[W64 1001 + c := addrs.getD (nA + nL + uint.nat c) []]> (cliM addrs (uint.nat c))) =
+      cliM addrs (uint.nat (c + W64 1)) := by
+  have hnC := nC_bounds
+  rw [show uint.nat (c + W64 1) = uint.nat c + 1 by word]
+  simp only [cliM]
+  rw [show (W64 (3001 + ((uint.nat c : Nat) : Int)) : w64) = W64 3001 + c by word,
+    show (W64 (1001 + ((uint.nat c : Nat) : Int)) : w64) = W64 1001 + c by word]
+
+/-- Every value of `m` is one of the node addresses. -/
+def MapIn (addrs : List GoString) (m : GMap w64 GoString) : Prop :=
+  ∀ k a, m !! k = some a → a ∈ addrs
+
+theorem mapIn_empty : MapIn addrs ∅ := by
+  intro k a h; simp at h
+
+theorem mapIn_insert {m : GMap w64 GoString} (hm : MapIn addrs m) (i : w64) {x : GoString}
+    (hx : x ∈ addrs) : MapIn addrs (<[i := x]> m) := by
+  intro k a h
+  rw [GMap.lookup_insert_Some] at h
+  rcases h with ⟨-, rfl⟩ | ⟨-, h⟩
+  · exact hx
+  · exact hm k a h
+
+theorem accM_in (hal : addrs.length = nA + nL + nC) : ∀ n, n ≤ nA → MapIn addrs (accM addrs n)
+  | 0, _ => mapIn_empty
+  | n + 1, h => mapIn_insert (accM_in hal n (by omega)) _ (getD_mem (by omega))
+
+theorem lrnM_in (hal : addrs.length = nA + nL + nC) : ∀ n, n ≤ nL → MapIn addrs (lrnM addrs n)
+  | 0, _ => accM_in hal nA (Nat.le_refl _)
+  | n + 1, h => mapIn_insert (lrnM_in hal n (by omega)) _ (getD_mem (by omega))
+
+theorem cliM_in (hal : addrs.length = nA + nL + nC) : ∀ n, n ≤ nC → MapIn addrs (cliM addrs n)
+  | 0, _ => lrnM_in hal nL (Nat.le_refl _)
+  | n + 1, h => mapIn_insert (mapIn_insert (cliM_in hal n (by omega)) _ (getD_mem (by omega))) _
+      (getD_mem (by omega))
+
+theorem agentMap_in (hal : addrs.length = nA + nL + nC) : MapIn addrs (agentMap addrs) :=
+  cliM_in hal nC (Nat.le_refl _)
+
+end pure
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -102,7 +164,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- What a message to client `c`'s box means. -/
-theorem msgOK_box (Γ : Names) (c : w64) (hc : uint.nat c < 4) (m : message)
+theorem msgOK_box (Γ : Names) (c : w64) (hc : uint.nat c < nC) (m : message)
     (hto : m.to' = W64 3001 + c) :
     msgOK (GF := GF) Γ m ⊣⊢ ⌜m.typ' = W64 5⌝ ∗ chosenW Γ m.value' := by
   obtain ⟨h1, h2, h3, h4, -⟩ := box_ids c hc
@@ -110,7 +172,7 @@ theorem msgOK_box (Γ : Names) (c : w64) (hc : uint.nat c < 4) (m : message)
   rw [hto, if_neg h1, if_neg h2, if_neg h3, if_pos h4]
   exact .rfl
 
-instance allProtos_persistent' (Γ : Names) : Persistent (allProtos (GF := GF) Γ) := by
+instance allProtos_persistent' (Γ : Names) addrs : Persistent (allProtos (GF := GF) Γ addrs) := by
   unfold allProtos; infer_instance
 
 
@@ -120,14 +182,15 @@ end ghost
 
 theorem wp_acceptorIds :
     {{ isPkgInit (PROP := IProp GF) pkg }}
-      (App (Val (@! acceptorIds)) (Val #(W64 3)))
+      (App (Val (@! acceptorIds)) (Val #(W64 (nA : Int))))
     {{ (sl : GoSlice), RET #sl; sl ↦* accIds }} := by
+  have hnA := nA_bounds
   wp_start
   wp_auto
-  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 3) (by word)) as %sl ⟨Hsl, Hcap, -⟩
+  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 (nA : Int)) (by word)) as %sl ⟨Hsl, Hcap, -⟩
   ihave HI : (∃ (i : w64) (ids : GoSlice), "i" ∷ i_ptr ↦ i ∗ "ids" ∷ ids_ptr ↦ ids ∗
       "Hsl" ∷ ids ↦* accIds.take (uint.nat i - 1) ∗ "Hcap" ∷ ownSliceCap w64 ids (DFrac.own 1) ∗
-      "%Hi" ∷ ⌜1 ≤ uint.nat i ∧ uint.nat i ≤ 4⌝ : IProp GF) $$ [i ids Hsl Hcap]
+      "%Hi" ∷ ⌜1 ≤ uint.nat i ∧ uint.nat i ≤ nA + 1⌝ : IProp GF) $$ [i ids Hsl Hcap]
   · iexists W64 1, sl
     iframe
     ipureintro; word
@@ -142,24 +205,26 @@ theorem wp_acceptorIds :
     wp_for_post
     iframe
     iexists i + W64 1, ids'
+    rw [← accIds_take_succ i Hi.1 (by word)]
     iframe
-    have h3 : uint.nat i ≤ 3 := by word
-    rcases w64_le3 i Hi.1 h3 with rfl | rfl | rfl
-    all_goals (iframe; ipureintro; decide)
-  have h4 : i = W64 4 := by word
-  subst h4
+    ipureintro; word
+  have h4 : accIds.take (uint.nat i - 1) = accIds := by
+    rw [show uint.nat i - 1 = nA by word]
+    exact List.take_of_length_le (by rw [accIds_length]; exact Nat.le_refl _)
+  rw [h4]
   wp_end
 
 theorem wp_learnerIds :
     {{ isPkgInit (PROP := IProp GF) pkg }}
-      (App (Val (@! learnerIds)) (Val #(W64 2)))
+      (App (Val (@! learnerIds)) (Val #(W64 (nL : Int))))
     {{ (sl : GoSlice), RET #sl; sl ↦* lrnIds }} := by
+  have hnL := nL_bound
   wp_start
   wp_auto
-  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 2) (by word)) as %sl ⟨Hsl, Hcap, -⟩
+  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 (nL : Int)) (by word)) as %sl ⟨Hsl, Hcap, -⟩
   ihave HI : (∃ (j : w64) (ids : GoSlice), "j" ∷ j_ptr ↦ j ∗ "ids" ∷ ids_ptr ↦ ids ∗
       "Hsl" ∷ ids ↦* lrnIds.take (uint.nat j) ∗ "Hcap" ∷ ownSliceCap w64 ids (DFrac.own 1) ∗
-      "%Hj" ∷ ⌜uint.nat j ≤ 2⌝ : IProp GF) $$ [j ids Hsl Hcap]
+      "%Hj" ∷ ⌜uint.nat j ≤ nL⌝ : IProp GF) $$ [j ids Hsl Hcap]
   · iexists W64 0, sl
     iframe
     ipureintro; word
@@ -175,88 +240,35 @@ theorem wp_learnerIds :
     wp_for_post
     iframe
     iexists j + W64 1, ids'
+    rw [← lrnIds_take_succ j (by word)]
     iframe
-    have h2 : uint.nat j < 2 := by word
-    rcases w64_lt2 j h2 with rfl | rfl
-    all_goals (iframe; ipureintro; decide)
-  have h2 : j = W64 2 := by word
-  subst h2
+    ipureintro; word
+  have h2 : lrnIds.take (uint.nat j) = lrnIds := by
+    rw [show uint.nat j = nL by word]
+    exact List.take_of_length_le (by rw [lrnIds_length]; exact Nat.le_refl _)
+  rw [h2]
   wp_end
 
 /-! ## `agentAddrs` -/
 
-/-- The map after the acceptors' loop up to `n`. -/
-def accM : Nat → GMap w64 GoString
-  | 0 => ∅
-  | n + 1 => <[W64 ((n + 1 : Nat) : Int) := addrs.getD n []]> (accM n)
-
-/-- The map after the learners' loop up to `n`. -/
-def lrnM : Nat → GMap w64 GoString
-  | 0 => accM 3
-  | n + 1 => <[W64 (2001 + (n : Nat)) := addrs.getD (3 + n) []]> (lrnM n)
-
-/-- The map after the clients' loop up to `n`. -/
-def cliM : Nat → GMap w64 GoString
-  | 0 => lrnM 2
-  | n + 1 => <[W64 (3001 + (n : Nat)) := addrs.getD (5 + n) []]>
-      (<[W64 (1001 + (n : Nat)) := addrs.getD (5 + n) []]> (cliM n))
-
-theorem accM_step (i : w64) (a : GoString) (h1 : 1 ≤ uint.nat i) (h3 : uint.nat i ≤ 3)
-    (ha : addrs[uint.nat i - 1]? = some a) :
-    <[i := a]> (accM (uint.nat i - 1)) = accM (uint.nat (i + W64 1) - 1) := by
-  rcases w64_le3 i h1 h3 with rfl | rfl | rfl <;> simp [addrs] at ha <;> subst ha <;> rfl
-
-theorem lrnM_step (j : w64) (h : uint.nat j < 2) :
-    <[W64 2001 + j := addrs.getD (3 + uint.nat j) []]> (lrnM (uint.nat j)) =
-      lrnM (uint.nat (j + W64 1)) := by
-  rcases w64_lt2 j h with rfl | rfl <;> rfl
-
-theorem cliM_step (c : w64) (h : uint.nat c < 4) :
-    <[W64 3001 + c := addrs.getD (5 + uint.nat c) []]>
-      (<[W64 1001 + c := addrs.getD (5 + uint.nat c) []]> (cliM (uint.nat c))) =
-      cliM (uint.nat (c + W64 1)) := by
-  rcases w64_lt4 c h with rfl | rfl | rfl | rfl <;> rfl
-
-theorem cliM_agentMap : cliM 4 = agentMap := by
-  refine GMap.ext fun k => ?_
-  simp only [cliM, lrnM, accM, agentMap, GMap.lookup_insert_eq_iff, GMap.lookup_empty,
-    Nat.reduceAdd]
-  simp only [show W64 (3001 + ((0 : Nat) : Int)) = W64 3001 from rfl,
-    show W64 (3001 + ((1 : Nat) : Int)) = W64 3002 from rfl,
-    show W64 (3001 + ((2 : Nat) : Int)) = W64 3003 from rfl,
-    show W64 (3001 + ((3 : Nat) : Int)) = W64 3004 from rfl,
-    show W64 (1001 + ((0 : Nat) : Int)) = W64 1001 from rfl,
-    show W64 (1001 + ((1 : Nat) : Int)) = W64 1002 from rfl,
-    show W64 (1001 + ((2 : Nat) : Int)) = W64 1003 from rfl,
-    show W64 (1001 + ((3 : Nat) : Int)) = W64 1004 from rfl,
-    show W64 (2001 + ((0 : Nat) : Int)) = W64 2001 from rfl,
-    show W64 (2001 + ((1 : Nat) : Int)) = W64 2002 from rfl,
-    show W64 ((1 : Nat) : Int) = W64 1 from rfl,
-    show W64 ((2 : Nat) : Int) = W64 2 from rfl,
-    show W64 ((3 : Nat) : Int) = W64 3 from rfl]
-  by_cases h : W64 1 = k ∨ W64 2 = k ∨ W64 3 = k ∨ W64 2001 = k ∨ W64 2002 = k ∨ W64 1001 = k ∨ W64 1002 = k ∨ W64 1003 = k ∨ W64 1004 = k ∨ W64 3001 = k ∨ W64 3002 = k ∨ W64 3003 = k ∨ W64 3004 = k
-  · rcases h with h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> decide
-  · simp only [not_or] at h
-    simp only [h, if_false]
-
-theorem wp_agentAddrs (sl : GoSlice) :
+theorem wp_agentAddrs (sl : GoSlice) (addrs : List GoString) (hal : addrs.length = nA + nL + nC) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ sl ↦*□ addrs }}
-      (App (App (App (App (Val (@! agentAddrs)) (Val #sl)) (Val #(W64 3))) (Val #(W64 2)))
-        (Val #(W64 4)))
-    {{ (m : Loc), RET #m; m ↦$ agentMap }} := by
+      (App (App (App (App (Val (@! agentAddrs)) (Val #sl)) (Val #(W64 (nA : Int))))
+        (Val #(W64 (nL : Int)))) (Val #(W64 (nC : Int))))
+    {{ (m : Loc), RET #m; m ↦$ agentMap addrs }} := by
+  have hnA := nA_bounds; have hnL := nL_bound; have hnC := nC_bounds
   wp_start as #Hsl
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   wp_auto
   wp_apply (wp_map_make1 (K := w64) (V := GoString)) as %m Hm
-  ihave HI : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗ "Hm" ∷ m ↦$ accM (uint.nat i - 1) ∗
-      "%Hi" ∷ ⌜1 ≤ uint.nat i ∧ uint.nat i ≤ 4⌝ : IProp GF) $$ [i Hm]
+  ihave HI : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗ "Hm" ∷ m ↦$ accM addrs (uint.nat i - 1) ∗
+      "%Hi" ∷ ⌜1 ≤ uint.nat i ∧ uint.nat i ≤ nA + 1⌝ : IProp GF) $$ [i Hm]
   · iexists W64 1
     iframe
     ipureintro; word
   wp_for HI
   wp_if_destruct
-  · have hal : addrs.length = 9 := rfl
-    have hb : 0 ≤ sint.Z (i - W64 1) ∧ sint.Z (i - W64 1) < sint.Z sl.len := by word
+  · have hb : 0 ≤ sint.Z (i - W64 1) ∧ sint.Z (i - W64 1) < sint.Z sl.len := by word
     simp only [hb, _root_.and_self, ↓reduceIte]
     list_elem addrs (uint.nat i - 1) as a
     wp_apply wp_load_slice_index sl (sint.Z (i - W64 1)) addrs DFrac.discard a hb.1 $$ [$Hsl] with -
@@ -268,118 +280,101 @@ theorem wp_agentAddrs (sl : GoSlice) :
     rw [← accM_step i a Hi.1 (by word) Ha_lookup]
     iframe
     ipureintro; word
-  have h4 : i = W64 4 := by word
-  subst h4
-  ihave HJ : (∃ (j : w64), "j" ∷ j_ptr ↦ j ∗ "Hm" ∷ m ↦$ lrnM (uint.nat j) ∗
-      "%Hj" ∷ ⌜uint.nat j ≤ 2⌝ : IProp GF) $$ [j Hm]
+  have h4 : uint.nat i - 1 = nA := by word
+  ihave HJ : (∃ (j : w64), "j" ∷ j_ptr ↦ j ∗ "Hm" ∷ m ↦$ lrnM addrs (uint.nat j) ∗
+      "%Hj" ∷ ⌜uint.nat j ≤ nL⌝ : IProp GF) $$ [j Hm]
   · iexists W64 0
-    rw [show lrnM (uint.nat (W64 0)) = accM (uint.nat (W64 4) - 1) from rfl]
+    rw [show lrnM addrs (uint.nat (W64 0)) = accM addrs (uint.nat i - 1) by rw [h4]; rfl]
     iframe
     ipureintro; word
   wp_for HJ
   wp_if_destruct
-  · have hal : addrs.length = 9 := rfl
-    have hb : 0 ≤ sint.Z (W64 3 + j) ∧ sint.Z (W64 3 + j) < sint.Z sl.len := by
+  · have hb : 0 ≤ sint.Z (W64 (nA : Int) + j) ∧ sint.Z (W64 (nA : Int) + j) < sint.Z sl.len := by
       word
     simp only [hb, _root_.and_self, ↓reduceIte]
-    list_elem addrs (3 + uint.nat j) as a
-    wp_apply wp_load_slice_index sl (sint.Z (W64 3 + j)) addrs DFrac.discard a hb.1
+    list_elem addrs (nA + uint.nat j) as a
+    wp_apply wp_load_slice_index sl (sint.Z (W64 (nA : Int) + j)) addrs DFrac.discard a hb.1
       $$ [$Hsl] with -
-    · ipureintro; rw [show (sint.Z (W64 3 + j)).toNat = 3 + uint.nat j by word]
+    · ipureintro; rw [show (sint.Z (W64 (nA : Int) + j)).toNat = nA + uint.nat j by word]
       exact Ha_lookup
     wp_apply wp_netLearnerId
     wp_apply wp_mapInsert $$ Hm as Hm
     wp_for_post
     iframe
     iexists j + W64 1
-    have ha : a = addrs.getD (3 + uint.nat j) [] := by
+    have ha : a = addrs.getD (nA + uint.nat j) [] := by
       simp [List.getD_eq_getElem?_getD, Ha_lookup]
     subst ha
     rw [← lrnM_step j (by word)]
     iframe
     ipureintro; word
-  have h2 : j = W64 2 := by word
-  subst h2
-  ihave HC : (∃ (c : w64), "c" ∷ c_ptr ↦ c ∗ "Hm" ∷ m ↦$ cliM (uint.nat c) ∗
-      "%Hc" ∷ ⌜uint.nat c ≤ 4⌝ : IProp GF) $$ [c Hm]
+  have h2 : uint.nat j = nL := by word
+  ihave HC : (∃ (c : w64), "c" ∷ c_ptr ↦ c ∗ "Hm" ∷ m ↦$ cliM addrs (uint.nat c) ∗
+      "%Hc" ∷ ⌜uint.nat c ≤ nC⌝ : IProp GF) $$ [c Hm]
   · iexists W64 0
-    rw [show cliM (uint.nat (W64 0)) = lrnM (uint.nat (W64 2)) from rfl]
+    rw [show cliM addrs (uint.nat (W64 0)) = lrnM addrs (uint.nat j) by rw [h2]; rfl]
     iframe
     ipureintro; word
   wp_for HC
   wp_if_destruct
-  · have hal : addrs.length = 9 := rfl
-    have hb : 0 ≤ sint.Z (W64 3 + W64 2 + c) ∧ sint.Z (W64 3 + W64 2 + c) < sint.Z sl.len := by word
+  · have hb : 0 ≤ sint.Z (W64 (nA : Int) + W64 (nL : Int) + c) ∧
+        sint.Z (W64 (nA : Int) + W64 (nL : Int) + c) < sint.Z sl.len := by word
     simp only [hb, _root_.and_self, ↓reduceIte]
-    list_elem addrs (5 + uint.nat c) as a
-    wp_apply wp_load_slice_index sl (sint.Z (W64 3 + W64 2 + c)) addrs DFrac.discard a hb.1 $$ [$Hsl] with -
-    · ipureintro; rw [show (sint.Z (W64 3 + W64 2 + c)).toNat = 5 + uint.nat c by word]
+    list_elem addrs (nA + nL + uint.nat c) as a
+    wp_apply wp_load_slice_index sl (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)) addrs
+      DFrac.discard a hb.1 $$ [$Hsl] with -
+    · ipureintro
+      rw [show (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)).toNat = nA + nL + uint.nat c by word]
       exact Ha_lookup
     wp_apply wp_netProposerId
     wp_apply wp_mapInsert $$ Hm as Hm
     simp only [hb, _root_.and_self, ↓reduceIte]
-    wp_apply wp_load_slice_index sl (sint.Z (W64 3 + W64 2 + c)) addrs DFrac.discard a hb.1 $$ [$Hsl] with -
-    · ipureintro; rw [show (sint.Z (W64 3 + W64 2 + c)).toNat = 5 + uint.nat c by word]
+    wp_apply wp_load_slice_index sl (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)) addrs
+      DFrac.discard a hb.1 $$ [$Hsl] with -
+    · ipureintro
+      rw [show (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)).toNat = nA + nL + uint.nat c by word]
       exact Ha_lookup
     wp_apply wp_netBoxId
     wp_apply wp_mapInsert $$ Hm as Hm
     wp_for_post
     iframe
     iexists c + W64 1
-    have ha : a = addrs.getD (5 + uint.nat c) [] := by
+    have ha : a = addrs.getD (nA + nL + uint.nat c) [] := by
       simp [List.getD_eq_getElem?_getD, Ha_lookup]
     subst ha
     rw [← cliM_step c (by word)]
     iframe
     ipureintro; word
-  have h4 : c = W64 4 := by word
-  subst h4
-  rw [show uint.nat (W64 4) = 4 from rfl, cliM_agentMap]
+  have h4 : uint.nat c = nC := by word
+  rw [h4]
   wp_end
 
 /-! ## The address protocols of the agents' map -/
-
-/-- Every value of `m` is a configured address. -/
-def MapIn (m : GMap w64 GoString) : Prop := ∀ k a, m !! k = some a → a ∈ addrs
-
-theorem mapIn_empty : MapIn ∅ := by
-  intro k a h; simp at h
-
-theorem mapIn_insert {m : GMap w64 GoString} (hm : MapIn m) (i : w64) {x : GoString}
-    (hx : x ∈ addrs) : MapIn (<[i := x]> m) := by
-  intro k a h
-  rw [GMap.lookup_insert_Some] at h
-  rcases h with ⟨-, rfl⟩ | ⟨-, h⟩
-  · exact hx
-  · exact hm k a h
-
-theorem agentMap_in : MapIn agentMap := by
-  unfold agentMap
-  repeat (first | exact mapIn_empty | refine mapIn_insert ?_ _ (by decide))
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] 
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-theorem allProtos_map (Γ : Names) (m : GMap w64 GoString) (hm : MapIn m) :
-    allProtos (GF := GF) Γ ⊢ [∗map] _id ↦ a ∈ m, addrProto a (wireProto (msgOK Γ)) noProto := by
+theorem allProtos_map (Γ : Names) (addrs : List GoString) (m : GMap w64 GoString)
+    (hm : MapIn addrs m) :
+    allProtos (GF := GF) Γ addrs ⊢ [∗map] _id ↦ a ∈ m, addrProto a (wireProto (msgOK Γ)) noProto := by
   iintro #H
   iapply BigSepM.bigSepM_forall_elim
   iintro %k %a %h
   unfold allProtos
   iapply BigSepL.bigSepL_mem (hm k a h) $$ H
 
-theorem allProtos_addr (Γ : Names) (a : GoString) (ha : a ∈ addrs) :
-    allProtos (GF := GF) Γ ⊢ addrProto a (wireProto (msgOK Γ)) noProto := by
+theorem allProtos_addr (Γ : Names) (addrs : List GoString) (a : GoString) (ha : a ∈ addrs) :
+    allProtos (GF := GF) Γ addrs ⊢ addrProto a (wireProto (msgOK Γ)) noProto := by
   iintro #H
   unfold allProtos
   iapply BigSepL.bigSepL_mem ha $$ H
 
-theorem clientTok_lock (Γ : Names) (c : w64) (hc : uint.nat c < 4) :
+theorem clientTok_lock (Γ : Names) (c : w64) (hc : uint.nat c < nC) :
     clientTok (GF := GF) Γ c ⊢
-      if [false, false, false, false][uint.nat c]? = some false then clientTok Γ c else iprop(True) := by
-  rw [show [false, false, false, false][uint.nat c]? = some false by
-    rcases w64_lt4 c hc with rfl | rfl | rfl | rfl <;> rfl]
+      if (List.replicate nC false)[uint.nat c]? = some false then clientTok Γ c else iprop(True) := by
+  rw [show (List.replicate nC false)[uint.nat c]? = some false by
+    rw [List.getElem?_replicate]; simp [hc]]
   simp only [↓reduceIte]
   exact .rfl
 
@@ -390,7 +385,8 @@ end ghost
 theorem NewNetCluster.wp_proof
     (wp_newTCPNode : newTCPNode.spec (GF := GF) (hG := hG))
     (wp_serve : tcpNode.serve.spec (GF := GF) (hG := hG)) :
-    NewNetCluster.spec (GF := GF) (hG := hG) := fun Γ sl c hc => by
+    NewNetCluster.spec (GF := GF) (hG := hG) := fun Γ sl addrs c hal hc => by
+  have hnA := nA_bounds; have hnL := nL_bound; have hnC := nC_bounds
   wp_start as ⟨#Hpx, #Hsl, #Hprotos, Htoks⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   wp_auto
@@ -403,21 +399,24 @@ theorem NewNetCluster.wp_proof
   rw [show ([W64 1001 + c, zero_val w64].set (sint.nat (W64 (0 + 1))) (W64 3001 + c)) = clientIds c
     from rfl]
   wp_auto
-  wp_apply wp_agentAddrs sl $$ [$Hsl] as %am Ham
-  ihave #Hmap := allProtos_map Γ agentMap agentMap_in $$ Hprotos
-  wp_apply wp_newTCPNode (msgOK Γ) am agentMap _ (clientIds c) (DFrac.own 1) $$ [$Ham $Hlsl $Hmap]
-    as %nd ⟨#Hnode, Hlsl⟩
-  have hal : addrs.length = 9 := rfl
-  have hb : 0 ≤ sint.Z (W64 3 + W64 2 + c) ∧ sint.Z (W64 3 + W64 2 + c) < sint.Z sl.len := by word
+  wp_apply wp_agentAddrs sl addrs hal $$ [$Hsl] as %am Ham
+  ihave #Hmap := allProtos_map Γ addrs (agentMap addrs) (agentMap_in hal) $$ Hprotos
+  wp_apply wp_newTCPNode (msgOK Γ) am (agentMap addrs) _ (clientIds c) (DFrac.own 1)
+    $$ [$Ham $Hlsl $Hmap] as %nd ⟨#Hnode, Hlsl⟩
+  have hb : 0 ≤ sint.Z (W64 (nA : Int) + W64 (nL : Int) + c) ∧
+      sint.Z (W64 (nA : Int) + W64 (nL : Int) + c) < sint.Z sl.len := by word
   simp only [hb, _root_.and_self, ↓reduceIte]
-  list_elem addrs (5 + uint.nat c) as a
-  wp_apply wp_load_slice_index sl (sint.Z (W64 3 + W64 2 + c)) addrs DFrac.discard a hb.1 $$ [$Hsl] with -
-  · ipureintro; rw [show (sint.Z (W64 3 + W64 2 + c)).toNat = 5 + uint.nat c by word]
+  list_elem addrs (nA + nL + uint.nat c) as a
+  wp_apply wp_load_slice_index sl (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)) addrs DFrac.discard
+    a hb.1 $$ [$Hsl] with -
+  · ipureintro
+    rw [show (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)).toNat = nA + nL + uint.nat c by word]
     exact Ha_lookup
-  ihave #Hp0 := allProtos_addr Γ a (List.mem_of_getElem? Ha_lookup) $$ Hprotos
-  wp_apply wp_serve (msgOK Γ) nd agentMap (clientIds c) a (W64 50) $$ [$Hnode $Hp0] as %ok -
+  ihave #Hp0 := allProtos_addr Γ addrs a (List.mem_of_getElem? Ha_lookup) $$ Hprotos
+  wp_apply wp_serve (msgOK Γ) nd (agentMap addrs) (clientIds c) a (W64 50) $$ [$Hnode $Hp0]
+    as %ok -
   wp_apply wp_acceptorIds as %asl Hasl
-  wp_apply +noauto (wp_slice_make2 (V := Bool) (W64 4)) as %usl ⟨Husl, -⟩
+  wp_apply +noauto (wp_slice_make2 (V := Bool) (W64 (nC : Int))) as %usl ⟨Husl, -⟩
   · ipureintro; word
   iapply fupd_wp
   imod sync.init_Mutex (clusterLock Γ c usl) ⊤ «$v2_ptr» $$ «$v2» [Husl Htoks] with #Hlock
@@ -426,8 +425,9 @@ theorem NewNetCluster.wp_proof
     iexists _
     iframe Husl
     isplitr
-    · ipureintro; rfl
-    rw [show List.replicate 4 (zero_val Bool) = [false, false, false, false] from rfl]
+    · ipureintro; simp only [List.length_replicate]; word
+    rw [show List.replicate (sint.nat (W64 (nC : Int))) (zero_val Bool) = List.replicate nC false by
+      rw [show sint.nat (W64 (nC : Int)) = nC by word]; rfl]
     iapply clientTok_lock Γ c hc $$ Htoks
   imod ownSlice_persist _ _ _ $$ Hasl with #Hasl
   imodintro
@@ -524,8 +524,9 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
     (nt nd : Loc) (amap : GMap w64 GoString) (ids : List w64) (dp : Loc) (meId : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ is_node nd (msgOK Γ) amap ids ∗
         own_net nt (msgOK Γ) nd meId ∗ is_decision Γ dp }}
-      (App (App (App (Val (@! announce)) (Val #nt)) (Val #dp)) (Val #(W64 4)))
+      (App (App (App (Val (@! announce)) (Val #nt)) (Val #dp)) (Val #(W64 (nC : Int))))
     {{ RET #(); False }} := by
+  have hnC := nC_bounds
   wp_start as ⟨#Hnode, Hnet, #Hd⟩
   icases own_net_me nt _ nd meId $$ Hnet with ⟨Hnet, #Hme⟩
   wp_auto
@@ -545,12 +546,12 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
   wp_auto
   wp_if_destruct
   · wp_if_destruct
-    · ihave HC : (∃ c : w64, "c" ∷ c_ptr ↦ c ∗ "%Hc" ∷ ⌜uint.nat c ≤ 4⌝ : IProp GF) $$ [c]
+    · ihave HC : (∃ c : w64, "c" ∷ c_ptr ↦ c ∗ "%Hc" ∷ ⌜uint.nat c ≤ nC⌝ : IProp GF) $$ [c]
       · iexists _; iframe; ipureintro; word
       wp_for HC
       wp_if_destruct
       · wp_apply wp_netBoxId
-        have hc4 : uint.nat c < 4 := by word
+        have hc4 : uint.nat c < nC := by have := nC_bounds; word
         wp_apply wp_send (msgOK Γ) nt nd amap ids meId _ $$ [$Hnode $Hnet] as Hnet
         · isplitr
           · iapply (msgOK_box Γ c hc4
@@ -568,12 +569,12 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
     · wp_apply time.wp_Sleep
       wp_for_post
       iframe; iexists _, _; iframe
-  · ihave HC : (∃ c : w64, "c" ∷ c_ptr ↦ c ∗ "%Hc" ∷ ⌜uint.nat c ≤ 4⌝ : IProp GF) $$ [c]
+  · ihave HC : (∃ c : w64, "c" ∷ c_ptr ↦ c ∗ "%Hc" ∷ ⌜uint.nat c ≤ nC⌝ : IProp GF) $$ [c]
     · iexists _; iframe; ipureintro; word
     wp_for HC
     wp_if_destruct
     · wp_apply wp_netBoxId
-      have hc4 : uint.nat c < 4 := by word
+      have hc4 : uint.nat c < nC := by have := nC_bounds; word
       wp_apply wp_send (msgOK Γ) nt nd amap ids meId _ $$ [$Hnode $Hnet] as Hnet
       · isplitr
         · iapply (msgOK_box Γ c hc4
@@ -594,7 +595,7 @@ theorem wp_runLearner (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG))
     (lp nt nd : Loc) (amap : GMap w64 GoString) (ids : List w64) (id : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ own_learner Γ lp id ∗ is_node nd (msgOK Γ) amap ids ∗
         own_net nt (msgOK Γ) nd id }}
-      (App (App (App (Val (@! runLearner)) (Val #lp)) (Val #nt)) (Val #(W64 4)))
+      (App (App (App (Val (@! runLearner)) (Val #lp)) (Val #nt)) (Val #(W64 (nC : Int))))
     {{ RET #(); False }} := by
   wp_start as ⟨Hl, #Hnode, Hnet⟩
   wp_auto
@@ -634,36 +635,36 @@ theorem RunServer.wp_proof
     (wp_acc_run : acceptor.run.spec (GF := GF) (hG := hG))
     (wp_newLearner : newLearner.spec (GF := GF) (hG := hG))
     (wp_learn : learner.learn.spec (GF := GF) (hG := hG)) :
-    RunServer.spec (GF := GF) (hG := hG) := fun Γ sl me hme => by
+    RunServer.spec (GF := GF) (hG := hG) := fun Γ sl addrs me hal hme => by
+  have hnA := nA_bounds; have hnL := nL_bound; have hnC := nC_bounds
   wp_start as ⟨#Hpx, #Hsl, #Hprotos, Hst⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_agentAddrs sl $$ [$Hsl] as %am Ham
-  ihave #Hmap := allProtos_map Γ agentMap agentMap_in $$ Hprotos
-  have hal : addrs.length = 9 := rfl
+  wp_apply wp_agentAddrs sl addrs hal $$ [$Hsl] as %am Ham
+  ihave #Hmap := allProtos_map Γ addrs (agentMap addrs) (agentMap_in hal) $$ Hprotos
+  have hb : 0 ≤ sint.Z (me - W64 1) ∧ sint.Z (me - W64 1) < sint.Z sl.len := by word
+  have ham : addrs[(sint.Z (me - W64 1)).toNat]? = some (addrs.getD (uint.nat me - 1) []) := by
+    rw [show (sint.Z (me - W64 1)).toNat = uint.nat me - 1 by word]
+    simp [List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem (show uint.nat me - 1 < addrs.length by word)]
+  have hmem : addrs.getD (uint.nat me - 1) [] ∈ addrs := getD_mem (by word)
+  ihave #Hpme := allProtos_addr Γ addrs _ hmem $$ Hprotos
   wp_if_destruct
   · -- an acceptor
-    have h3 : uint.nat me ≤ 3 := by word
+    have h3 : uint.nat me ≤ nA := by word
     simp only [h3, ↓reduceIte]
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl
     iintro %isl ⟨Hisl, -⟩
     wp_auto
-    wp_apply wp_newTCPNode (msgOK Γ) am agentMap _ [me] (DFrac.own 1) $$ [$Ham $Hisl $Hmap]
+    wp_apply wp_newTCPNode (msgOK Γ) am (agentMap addrs) _ [me] (DFrac.own 1) $$ [$Ham $Hisl $Hmap]
       as %nd ⟨#Hnode, -⟩
-    have hb : 0 ≤ sint.Z (me - W64 1) ∧ sint.Z (me - W64 1) < sint.Z sl.len := by word
-    have ham : addrs[(sint.Z (me - W64 1)).toNat]? = some (addrs.getD (uint.nat me - 1) []) := by
-      rw [show (sint.Z (me - W64 1)).toNat = uint.nat me - 1 by word]
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show uint.nat me - 1 < addrs.length by word)]
-    have hmem : addrs.getD (uint.nat me - 1) [] ∈ addrs := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show uint.nat me - 1 < addrs.length by word)]
-    ihave #Hpme := allProtos_addr Γ _ hmem $$ Hprotos
     wp_for
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z (me - W64 1)) addrs DFrac.discard _ hb.1 $$ [$Hsl] with -
     · ipureintro; exact ham
-    wp_apply wp_serve (msgOK Γ) nd agentMap [me] _ (W64 10) $$ [$Hnode $Hpme] as %ok -
+    wp_apply wp_serve (msgOK Γ) nd (agentMap addrs) [me] _ (W64 10) $$ [$Hnode $Hpme] as %ok -
     cases ok
     case false =>
       simp only [Bool.not_false]
@@ -674,53 +675,39 @@ theorem RunServer.wp_proof
     simp only [Bool.not_true]
     cleanup_bool_decide
     wp_auto
-    wp_apply wp_network (msgOK Γ) nd agentMap [me] me $$ [$Hnode] as %nt Hnt
+    wp_apply wp_network (msgOK Γ) nd (agentMap addrs) [me] me $$ [$Hnode] as %nt Hnt
     wp_apply wp_learnerIds as %lsl Hlsl
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hlsl with #Hlsl
     imodintro
-    have hacc : me ∈ accIds := by
-      rcases w64_le3 me hme.1 h3 with rfl | rfl | rfl <;> decide
-    wp_apply wp_newAcceptor Γ me nt nd agentMap [me] lsl hacc $$ [Hnt Hst] as %ap Hap
+    have hacc : me ∈ accIds := (mem_accIds me).2 ⟨hme.1, h3⟩
+    wp_apply wp_newAcceptor Γ me nt nd (agentMap addrs) [me] lsl hacc $$ [Hnt Hst] as %ap Hap
     · unfold agentEnv
       iframe Hpx Hnode Hnt Hst Hlsl
       ipureintro; simp
     wp_apply wp_acc_run Γ ap me $$ [$Hap] as %hf
     exact hf.elim
   -- a learner
-  have h45 : 3 < uint.nat me := by word
-  simp only [show ¬ uint.nat me ≤ 3 by omega, ↓reduceIte]
+  have h45 : nA < uint.nat me := by word
+  simp only [show ¬ uint.nat me ≤ nA by omega, ↓reduceIte]
   wp_if_destruct
   · wp_if_destruct
-    ·
-      have hj : uint.nat me = 4 ∨ uint.nat me = 5 := by omega
-      have hlid : W64 2001 + (me - W64 3 - W64 1) ∈ lrnIds := by
-        rcases hj with h | h
-        · rw [show me = W64 4 by word]; decide
-        · rw [show me = W64 5 by word]; decide
+    · have hlid : W64 2001 + (me - W64 (nA : Int) - W64 1) ∈ lrnIds :=
+        lrn_id_mem _ (by word)
       wp_apply wp_netLearnerId
-      generalize hl : W64 2001 + (me - W64 3 - W64 1) = lid at hlid
+      generalize hl : W64 2001 + (me - W64 (nA : Int) - W64 1) = lid at hlid
       wp_apply wp_slice_literal
       isplitr
       · ipureintro; rfl
       iintro %isl ⟨Hisl, -⟩
       wp_auto
-      wp_apply wp_newTCPNode (msgOK Γ) am agentMap _ [lid] (DFrac.own 1) $$ [$Ham $Hisl $Hmap]
-        as %nd ⟨#Hnode, -⟩
-      have hb : 0 ≤ sint.Z (me - W64 1) ∧ sint.Z (me - W64 1) < sint.Z sl.len := by word
-      have ham : addrs[(sint.Z (me - W64 1)).toNat]? = some (addrs.getD (uint.nat me - 1) []) := by
-        rw [show (sint.Z (me - W64 1)).toNat = uint.nat me - 1 by word]
-        simp [List.getD_eq_getElem?_getD,
-          List.getElem?_eq_getElem (show uint.nat me - 1 < addrs.length by word)]
-      have hmem : addrs.getD (uint.nat me - 1) [] ∈ addrs := by
-        simp [List.getD_eq_getElem?_getD,
-          List.getElem?_eq_getElem (show uint.nat me - 1 < addrs.length by word)]
-      ihave #Hpme := allProtos_addr Γ _ hmem $$ Hprotos
+      wp_apply wp_newTCPNode (msgOK Γ) am (agentMap addrs) _ [lid] (DFrac.own 1)
+        $$ [$Ham $Hisl $Hmap] as %nd ⟨#Hnode, -⟩
       wp_for
       simp only [hb, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index sl (sint.Z (me - W64 1)) addrs DFrac.discard _ hb.1 $$ [$Hsl] with -
       · ipureintro; exact ham
-      wp_apply wp_serve (msgOK Γ) nd agentMap [lid] _ (W64 10) $$ [$Hnode $Hpme]
+      wp_apply wp_serve (msgOK Γ) nd (agentMap addrs) [lid] _ (W64 10) $$ [$Hnode $Hpme]
         as %ok -
       cases ok
       case false =>
@@ -732,17 +719,17 @@ theorem RunServer.wp_proof
       simp only [Bool.not_true]
       cleanup_bool_decide
       wp_auto
-      wp_apply wp_network (msgOK Γ) nd agentMap [lid] lid $$ [$Hnode] as %nt Hnt
+      wp_apply wp_network (msgOK Γ) nd (agentMap addrs) [lid] lid $$ [$Hnode] as %nt Hnt
       wp_apply wp_acceptorIds as %asl Hasl
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hasl with #Hasl
       imodintro
-      wp_apply wp_newLearner Γ lid nt nd agentMap [lid] asl hlid $$ [Hnt] as %lp Hlp
+      wp_apply wp_newLearner Γ lid nt nd (agentMap addrs) [lid] asl hlid $$ [Hnt] as %lp Hlp
       · unfold agentEnv
         iframe Hpx Hnode Hnt Hasl
         ipureintro; simp
-      wp_apply wp_network (msgOK Γ) nd agentMap [lid] lid $$ [$Hnode] as %nt2 Hnt2
-      wp_apply wp_runLearner wp_send wp_learn Γ lp nt2 nd agentMap [lid] lid
+      wp_apply wp_network (msgOK Γ) nd (agentMap addrs) [lid] lid $$ [$Hnode] as %nt2 Hnt2
+      wp_apply wp_runLearner wp_send wp_learn Γ lp nt2 nd (agentMap addrs) [lid] lid
         $$ [$Hlp $Hnode $Hnt2] as %hf
       exact hf.elim
     · exfalso; word
@@ -756,7 +743,8 @@ theorem NetCluster.Propose.wp_proof
     (wp_recv : tcpNetwork.recv.spec (GF := GF) (hG := hG))
     (wp_newProposer : newProposer.spec (GF := GF) (hG := hG))
     (wp_run : proposer.run.spec (GF := GF) (hG := hG)) :
-    NetCluster.Propose.spec (GF := GF) (hG := hG) := fun Γ clp c waitMs v Q hc hv => by
+    NetCluster.Propose.spec (GF := GF) (hG := hG) := fun Γ addrs clp c waitMs v Q hc hv => by
+  have hnC := nC_bounds
   iintro #Hpkg #Hcl HAU
   unfold is_cluster
   icases Hcl with ⟨%nd, %asl, %mu, %usl, #Hnd, #Hasl, #Hmu, #Hu, #Haccs, #Hpx, #Hnode, #Hlock⟩
@@ -794,10 +782,10 @@ theorem NetCluster.Propose.wp_proof
   icases Htoks with ⟨Hrtok, Hptok, Hdtok⟩
   wp_auto
   wp_apply wp_netBoxId
-  wp_apply wp_network (msgOK Γ) nd agentMap (clientIds c) (W64 3001 + c) $$ [$Hnode] as %box Hbox
+  wp_apply wp_network (msgOK Γ) nd (agentMap addrs) (clientIds c) (W64 3001 + c) $$ [$Hnode] as %box Hbox
   have hbox : W64 3001 + c ∈ clientIds c := (box_ids c hc).2.2.2.2
   wp_for
-  wp_apply wp_poll (msgOK Γ) box nd agentMap (clientIds c) (W64 3001 + c) hbox $$ [$Hnode $Hbox]
+  wp_apply wp_poll (msgOK Γ) box nd (agentMap addrs) (clientIds c) (W64 3001 + c) hbox $$ [$Hnode $Hbox]
     as %m %ok ⟨Hbox, -⟩
   cases ok
   case true =>
@@ -808,9 +796,9 @@ theorem NetCluster.Propose.wp_proof
   wp_for_post
   wp_apply wp_netProposerId
   wp_apply wp_netProposerId
-  wp_apply wp_network (msgOK Γ) nd agentMap (clientIds c) (W64 1001 + c) $$ [$Hnode] as %nt Hnt
+  wp_apply wp_network (msgOK Γ) nd (agentMap addrs) (clientIds c) (W64 1001 + c) $$ [$Hnode] as %nt Hnt
   obtain ⟨hpid, hpc⟩ := prop_ids c hc
-  wp_apply wp_newProposer Γ (W64 1001 + c) v nt nd agentMap (clientIds c) asl hpid hv
+  wp_apply wp_newProposer Γ (W64 1001 + c) v nt nd (agentMap addrs) (clientIds c) asl hpid hv
     $$ [Hnt] as %pp Hpp
   · unfold agentEnv
     iframe Hpx Hnode Hnt Haccs
@@ -827,7 +815,7 @@ theorem NetCluster.Propose.wp_proof
   · iexists _; iframe
   wp_for HI
   wp_if_destruct
-  · wp_apply (lc := 2) wp_recv (msgOK Γ) box nd agentMap (clientIds c) (W64 3001 + c) _ hbox
+  · wp_apply (lc := 2) wp_recv (msgOK Γ) box nd (agentMap addrs) (clientIds c) (W64 3001 + c) _ hbox
       $$ [$Hnode $Hbox] as %m %ok ⟨Hbox, Hm⟩
     cases ok
     case false =>

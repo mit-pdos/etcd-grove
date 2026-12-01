@@ -518,3 +518,42 @@ Models: rabia's and swiftpaxos's step A (their plans' §8).
 - Checks: `etc/goose.py --check --project paxos`, `etc/gen-init.py --check` (307 files),
   `etc/gen-driver-boottable.py --check`, `etc/dsv/kitgen.py --check` (7 kits), `etc/tier-check.py --check`
   ok. VM: `lake build Paxos` green (the protocol's `Link`, `ModelProof`), `lake build Dsverify` green.
+
+### B2: the protocol over any number of acceptors, learners and clients (done 2026-12-01, helper h28)
+
+Same branch, after step A. Q1 (a), as the lead and coordinator-E recommend (Upamanyu's confirmation
+pending: if he chooses (b), `WellFormed` gains `len(d.Acceptors) = 3` and nothing here needs undoing).
+`lake build Paxos` green (3145 jobs), no `sorry`, no axiom; `etc/tier-check.py --check` ok.
+
+- **The shape is a class**, `PaxosNs` (`Paxos/Proof/github_com/xiang90/paxos/Ids.lean`: `nA`, `nL`, `nC`,
+  `1 ≤ nA ≤ 1000`, `nL ≤ 1000`, `1 ≤ nC ≤ 1000`, the code's bounds and the driver's `1 ≤ nC`), for the
+  reason swiftpaxos's `SwCounts` and rabia's `RabiaNs` are classes: `PaxosOK`, `msgOK`, `paxosInv` and
+  every predicate built on them mention the ids. Every module importing `Inv` has `variable
+  [Perennial.github_com.xiang90.paxos.PaxosNs]` after its `@[expose] public section`. The deployment's
+  proof provides the instance (`nA := d.acceptors.length`, ...) from a well-formed `d`.
+- **The ids** (`Ids.lean`): `idRange b n` (`W64 (b + i)`, `i < n`), `accIds = idRange 1 nA`, `propIds =
+  idRange 1001 nC`, `lrnIds = idRange 2001 nL`, `boxIds = idRange 3001 nC`, `cliIds = idRange 0 nC`;
+  membership as ranges of `uint.nat` (`mem_accIds`, ...), so the disjointness lemmas (`prop_not_acc`,
+  `lrn_not_acc`, `box_not_*`, ...) are `omega`; nodup, `take`/`succ` lemmas for the loops that build
+  them. **Quorums**: `isQuorum Q := Q.Nodup ∧ Q ⊆ accIds ∧ maj ≤ Q.length`, `maj = nA / 2 + 1`;
+  `quorum_inter` by counting (`|Q1 ++ Q2| ≤ nA < 2 maj`), the lab's `quorum_inter_pf` without its
+  `nA ≤ 5`; `sdiv_maj`: Go's `len/2 + 1` of the `nA`-entry maps is `maj` (`word`).
+- **`Inv.lean`**: `choosable`/`chosen` over a quorum (were "two distinct acceptors"); `quorum` (the 3^4
+  case split) gone, `issue_safe` from a quorum of promises; `chosenW Γ v := ∃ m Q, ⌜isQuorum Q⌝ ∗
+  [∗list] a ∈ Q, accW Γ a m v`; `inv_issue` takes the quorum's promises as a `[∗list]`; new
+  `inv_chosen` (a quorum of acceptances numbered `n`, one of value `v`: `chosenW Γ v`, by one value per
+  number), `accWs_lookup`, `accWsE_lookup`, `pfWs_lookup`; `paxos_alloc` over `accIds` and `cliIds`.
+- **Proposer**: `initMap accIds` (in `Agents.lean`, `own_proposer`'s map) and its lookup lemma replace
+  the literal three-entry map; `majority()` returns `W64 maj`; `majorityReached`'s loop keeps the list
+  of distinct acceptors counted (`quoProm`), `prepare`/`propose` slices of length `maj`; `run` builds the
+  quorum's promise list for `inv_issue`.
+- **Learner**: `chosen()`'s count of a number is the length of a list of distinct acceptors that
+  accepted a proposal of that number (`chInv`); at `count ≥ maj` the list is a quorum and
+  `inv_chosen` gives `chosenW`.
+- **The addresses are a parameter** (§5 item 3, the protocol's part): `agentMap addrs` (`accM`/`lrnM`/
+  `cliM addrs`, the three loops of `agentAddrs`, in `Deploy.lean`), `allProtos Γ addrs`,
+  `is_cluster Γ addrs c cl`; `RunServer.spec` and `NewNetCluster.spec` take `addrs` with
+  `addrs.length = nA + nL + nC` and pass `W64 nA`, `W64 nL`, `W64 nC`; `RunServer.spec`'s node is any
+  `1 ≤ me ≤ nA + nL` (acceptor iff `me ≤ nA`). `examples/paxosnet/Addrs.lean` (the kit's literal
+  addresses) deleted. The protocol needs no `addrs.Nodup` and no `addrOk`: those are the network
+  start's (B1/top level).

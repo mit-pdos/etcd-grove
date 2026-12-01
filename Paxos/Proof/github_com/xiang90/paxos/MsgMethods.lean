@@ -11,6 +11,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.Agents
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -24,18 +26,6 @@ namespace github_com.xiang90.paxos
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 namespace AccLrn
-
-theorem prop_not_acc {x : w64} (h : x ∈ propIds) : x ∉ accIds := by
-  simp only [propIds, accIds, List.mem_cons, List.not_mem_nil, or_false] at *
-  rcases h with rfl | rfl | rfl | rfl <;> decide
-
-theorem lrn_not_acc {x : w64} (h : x ∈ lrnIds) : x ∉ accIds := by
-  simp only [lrnIds, accIds, List.mem_cons, List.not_mem_nil, or_false] at *
-  rcases h with rfl | rfl <;> decide
-
-theorem lrn_not_prop {x : w64} (h : x ∈ lrnIds) : x ∉ propIds := by
-  simp only [lrnIds, propIds, List.mem_cons, List.not_mem_nil, or_false] at *
-  rcases h with rfl | rfl <;> decide
 
 section msgok
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] 

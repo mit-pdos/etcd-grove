@@ -22,6 +22,8 @@ public import Net.Proof.net.Conn__SetWriteDeadline
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section

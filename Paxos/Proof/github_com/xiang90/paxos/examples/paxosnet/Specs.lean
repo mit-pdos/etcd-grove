@@ -11,6 +11,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.Register
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 

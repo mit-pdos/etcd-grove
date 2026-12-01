@@ -11,6 +11,8 @@ public import Paxos.Proof.github_com.xiang90.paxos.Agents
 
 @[expose] public section
 
+variable [Perennial.github_com.xiang90.paxos.PaxosNs]
+
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -67,26 +69,29 @@ set_option goose.wp.extras true
 
 local notation "pkg" => pkg_id.github_com.xiang90.paxos
 
-/-- The empty promise (`message{}` as a `promise`). -/
-abbrev zeroP : GoInterface := interface.mkOk message.ty #(zero_val message)
-
-/-- The map after inserting the empty promise at each of `ks`. -/
-def initMap (ks : List w64) : GMap w64 GoInterface :=
-  ks.foldl (fun m k => <[k := zeroP]> m) ∅
-
 theorem initMap_take_succ (ks : List w64) (n : Nat) (k : w64) (h : ks[n]? = some k) :
     initMap (ks.take (n + 1)) = <[k := zeroP]> (initMap (ks.take n)) := by
   unfold initMap
   rw [List.take_add_one, List.foldl_append, h]
   rfl
 
-theorem initMap_accIds : initMap accIds =
-    (({[W64 1 := zeroP]} ∪ {[W64 2 := zeroP]} ∪ {[W64 3 := zeroP]}) : GMap w64 GoInterface) := by
-  apply GMap.map_eq
-  intro k
-  simp [initMap, accIds, GMap.lookup_union]
-  by_cases h1 : (3#64 : w64) = k <;> by_cases h2 : (2#64 : w64) = k <;>
-    by_cases h3 : (1#64 : w64) = k <;> simp [h1, h2, h3]
+theorem initMap_lookup_gen (z : GoInterface) (k : w64) :
+    ∀ (ks : List w64) (m0 : GMap w64 GoInterface),
+    (ks.foldl (fun m k => <[k := z]> m) m0) !! k = if k ∈ ks then some z else m0 !! k
+  | [], m0 => by simp
+  | x :: ks, m0 => by
+    rw [List.foldl_cons, initMap_lookup_gen z k ks (<[x := z]> m0), GMap.lookup_insert_eq_iff]
+    by_cases h1 : k ∈ ks
+    · simp [h1]
+    · by_cases h2 : x = k
+      · subst h2; simp [h1]
+      · simp [h1, h2, Ne.symm h2]
+
+theorem initMap_lookup (ks : List w64) (k : w64) :
+    initMap ks !! k = if k ∈ ks then some zeroP else none := by
+  unfold initMap
+  rw [initMap_lookup_gen]
+  split <;> simp
 
 theorem newProposer.wp_proof : newProposer.spec (GF := GF) (hG := hG) :=
   fun Γ id v nt nd amap ids asl hid hv => by
@@ -101,7 +106,7 @@ theorem newProposer.wp_proof : newProposer.spec (GF := GF) (hG := hG) :=
     iframe
     isplitl [a]
     · iexists _; iexact a
-    ipureintro; simp [accIds] at Hlen; word
+    ipureintro; word
   wp_for HI
   wp_if_destruct
   · simp only [Hi.1, Hif, and_self, ↓reduceIte]
@@ -120,8 +125,8 @@ theorem newProposer.wp_proof : newProposer.spec (GF := GF) (hG := hG) :=
     isplitl [a]
     · iexists _; iexact a
     ipureintro; word
-  · have hi3 : sint.nat i = accIds.length := by simp [accIds] at Hlen ⊢; word
-    rw [hi3, List.take_length, initMap_accIds]
+  · have hi3 : sint.nat i = accIds.length := by word
+    rw [hi3, List.take_length]
     iapply HΦ
     unfold own_proposer
     iexists nt, nd, amap, ids, am
@@ -160,16 +165,17 @@ theorem lowId_nOf_lt (ls id : w64) (hid : id.toNat < 2 ^ 16) : lowId (nOf ls id)
 
 theorem lowId_nOf (ls id : w64) (hid : id ∈ propIds) : lowId (nOf ls id) = id := by
   apply lowId_nOf_lt
-  simp only [propIds, List.mem_cons, List.not_mem_nil, or_false] at hid
-  rcases hid with rfl | rfl | rfl | rfl <;> decide
+  have := nC_bounds
+  rw [mem_propIds] at hid
+  word
 
 theorem nOf_ne_zero (ls id : w64) (hid : id ∈ propIds) : nOf ls id ≠ W64 0 := by
   intro h
   have h' := lowId_nOf ls id hid
-  rw [h] at h'
-  simp only [propIds, List.mem_cons, List.not_mem_nil, or_false] at hid
-  unfold lowId at h'
-  rcases hid with rfl | rfl | rfl | rfl <;> revert h' <;> decide
+  rw [h, show lowId (W64 0) = W64 0 by decide] at h'
+  rw [mem_propIds, ← h'] at hid
+  have : uint.nat (W64 0) = 0 := rfl
+  omega
 
 /-- The proposer's fields and its map, at state `σ`. -/
 def pFields (pp : Loc) (id : w64) (nt am : Loc) (σ : PState) : IProp GF :=
@@ -218,10 +224,9 @@ instance pInv_persistent (Γ : Names) (c : w64) (v : GoString) (σ : PState) :
 def goodAt (M : GMap w64 GoInterface) (n a : w64) : Prop :=
   ∃ m : message, M !! a = some (interface.mkOk message.ty #m) ∧ m.n' = n
 
-/-- Two distinct acceptors' entries are promises of `n`. -/
-def twoProm (M : GMap w64 GoInterface) (n : w64) : Prop :=
-  ∃ (a1 a2 : w64) (m1 m2 : message), a1 ≠ a2 ∧ M !! a1 = some (interface.mkOk message.ty #m1) ∧
-    M !! a2 = some (interface.mkOk message.ty #m2) ∧ m1.n' = n ∧ m2.n' = n
+/-- A majority of distinct entries are promises of `n`. -/
+def quoProm (M : GMap w64 GoInterface) (n : w64) : Prop :=
+  ∃ Q : List w64, Q.Nodup ∧ maj ≤ Q.length ∧ ∀ a ∈ Q, goodAt M n a
 
 theorem mem_take_ne {l : List w64} {n : Nat} {a k : w64} (hnd : l.Nodup) (ha : a ∈ l.take n)
     (hk : l[n]? = some k) : a ≠ k := by
@@ -296,21 +301,18 @@ theorem entry_pfW (Γ : Names) (M : GMap w64 GoInterface) (a : w64) (m : message
   · iexact Hx
 
 /-- The initial map (`own_proposer`'s). -/
-abbrev M0 : GMap w64 GoInterface :=
-  {[W64 1 := zeroP]} ∪ {[W64 2 := zeroP]} ∪ {[W64 3 := zeroP]}
+abbrev M0 : GMap w64 GoInterface := initMap accIds
 
 theorem M0_lookup (k : w64) (x : GoInterface) (h : M0 !! k = some x) : x = zeroP := by
-  rw [show M0 = initMap accIds from initMap_accIds.symm] at h
-  simp [initMap, accIds] at h
-  by_cases h1 : (3#64 : w64) = k <;> by_cases h2 : (2#64 : w64) = k <;>
-    by_cases h3 : (1#64 : w64) = k <;> simp_all
+  rw [initMap_lookup] at h
+  split at h
+  · exact (Option.some.inj h).symm
+  · cases h
 
 theorem M0_dom : domOK M0 := by
   intro k
-  rw [show M0 = initMap accIds from initMap_accIds.symm]
-  simp [initMap, accIds]
-  by_cases h1 : (3#64 : w64) = k <;> by_cases h2 : (2#64 : w64) = k <;>
-    by_cases h3 : (1#64 : w64) = k <;> simp_all <;> grind
+  rw [initMap_lookup]
+  split <;> simp_all
 
 theorem M0_ents : entsOK M0 (W64 0) := by
   intro k x h
@@ -337,9 +339,7 @@ theorem pInv_ls_intro (Γ : Names) (c : w64) (v : GoString) (σ : PState) (x : w
 theorem msgOK_to_prop (Γ : Names) (m : message) (hto : m.to' ∈ propIds) :
     msgOK (GF := GF) Γ m ⊢
       ⌜m.typ' = W64 3 ∧ m.from' ∈ accIds⌝ ∗ pfW Γ m.from' m.n' m.prevn' m.value' := by
-  have hacc : m.to' ∉ accIds := by
-    simp only [propIds, accIds, List.mem_cons, List.not_mem_nil, or_false] at hto ⊢
-    rcases hto with h | h | h | h <;> rw [h] <;> decide
+  have hacc : m.to' ∉ accIds := prop_not_acc hto
   unfold msgOK
   rw [if_neg hacc, if_pos hto]
 
@@ -358,9 +358,8 @@ theorem pInv_pure (Γ : Names) (c : w64) (v : GoString) (σ : PState) :
   ipureintro
   exact ⟨Hdom, Hent, HvN⟩
 
-theorem domOK_size (M : GMap w64 GoInterface) (h : domOK M) : GMap.size M = 3 := by
-  rw [GMap.size_eq_length M accIds (by decide) (fun k => (h k).symm)]
-  rfl
+theorem domOK_size (M : GMap w64 GoInterface) (h : domOK M) : GMap.size M = nA := by
+  rw [GMap.size_eq_length M accIds accIds_nodup (fun k => (h k).symm), accIds_length]
 
 theorem message.wp_number (m : message) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
@@ -404,11 +403,11 @@ theorem proposer.wp_majority (pp am : Loc) (M : GMap w64 GoInterface) (dq : DFra
     (hdom : domOK M) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pp.[proposer, go!"acceptors"] ↦ am ∗ am ↦${dq} M }}
       (App (Val (pp @!! go.GoType.PointerType proposer.ty @!! go!"majority")) (Val #()))
-    {{ RET #(W64 2); pp.[proposer, go!"acceptors"] ↦ am ∗ am ↦${dq} M }} := by
+    {{ RET #(W64 (maj : Int)); pp.[proposer, go!"acceptors"] ↦ am ∗ am ↦${dq} M }} := by
   wp_start as ⟨Hacc, Ham⟩
   wp_auto
   wp_apply wp_map_len $$ Ham as Ham
-  rw [domOK_size _ hdom, show BitVec.sdiv (W64 ((3 : Nat) : Int)) (W64 2) + W64 1 = W64 2 by decide]
+  rw [domOK_size _ hdom, sdiv_maj]
   iapply HΦ; iframe
 
 theorem ownMap_halves (am : Loc) (M : GMap w64 GoInterface) :
@@ -422,7 +421,7 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pFields pp id nt am σ }}
       (App (Val (pp @!! go.GoType.PointerType proposer.ty @!! go!"majorityReached")) (Val #()))
     {{ (b : Bool), RET #b; pFields pp id nt am σ ∗
-        ⌜b = true → twoProm σ.M (nOf σ.ls id)⌝ }} := by
+        ⌜b = true → quoProm σ.M (nOf σ.ls id)⌝ }} := by
   wp_start as Hf
   iNamed Hf
   wp_auto
@@ -432,12 +431,14 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
   iapply (wp_map_for_range (fun keys (i : Int) => iprop(∃ (cnt : w64) (pv : GoInterface),
       "m" ∷ m_ptr ↦ cnt ∗ "promise" ∷ promise_ptr ↦ pv ∗ "id" ∷ pp.[proposer, go!"id"] ↦ id ∗
       "lastSeq" ∷ pp.[proposer, go!"lastSeq"] ↦ σ.ls ∗
-      "%Hcnt" ∷ ⌜0 ≤ sint.Z cnt ∧ sint.Z cnt ≤ i ∧ 0 ≤ i ∧ i ≤ 3 ∧
-        (1 ≤ sint.Z cnt → ∃ a1, a1 ∈ keys.take i.toNat ∧ goodAt σ.M (nOf σ.ls id) a1) ∧
-        (2 ≤ sint.Z cnt → twoProm σ.M (nOf σ.ls id))⌝))) $$ Ham
+      "%Hcnt" ∷ ⌜0 ≤ sint.Z cnt ∧ sint.Z cnt ≤ i ∧ 0 ≤ i ∧ i ≤ nA ∧
+        ∃ Q : List w64, Q.Nodup ∧ sint.Z cnt = Q.length ∧
+          ∀ a ∈ Q, a ∈ keys.take i.toNat ∧ goodAt σ.M (nOf σ.ls id) a⌝))) $$ Ham
   iintro %keys %Hkeys
   isplitl [m promise id lastSeq]
-  · iexists _, _; iframe; ipureintro; simp
+  · iexists _, _; iframe; ipureintro
+    have := nA_bounds
+    refine ⟨by word, by word, by omega, by omega, [], List.nodup_nil, by simp, fun a ha => by cases ha⟩
   isplitr
   · imodintro
     iintro %i %key %x %Hkx Hinv
@@ -447,11 +448,12 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
     wp_apply message.wp_number
     wp_apply proposer.wp_n $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     have hnd := Hkeys.2.2
-    have hlen : keys.length = 3 := by rw [Hkeys.2.1, domOK_size _ hdom]
-    have hi3 : i.toNat < 3 := by
+    have hlen : keys.length = nA := by rw [Hkeys.2.1, domOK_size _ hdom]
+    have hi3 : i.toNat < nA := by
       have := (List.getElem?_eq_some_iff.mp Hkx.1).1; omega
     have hsucc : (i + 1).toNat = i.toNat + 1 := by omega
-    obtain ⟨hc0, hci, hi0, -, hc1, hc2⟩ := Hcnt
+    have hnA := nA_bounds
+    obtain ⟨hc0, hci, hi0, -, Q, hQnd, hQlen, hQ⟩ := Hcnt
     wp_if_destruct
     · unfold forMapPostcondition
       iright; ileft
@@ -463,11 +465,13 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
       have hgood : goodAt σ.M (nOf σ.ls id) key := ⟨m, Hkx.2, Hif⟩
       have hc : sint.Z (cnt + W64 1) = sint.Z cnt + 1 := by word
       rw [hc, hsucc]
-      refine ⟨by omega, by omega, by omega, by omega, fun _ => ⟨key, take_succ_mem Hkx.1, hgood⟩,
-        fun h2 => ?_⟩
-      obtain ⟨a1, ha1, hg1⟩ := hc1 (by omega)
-      obtain ⟨m1, h1, hn1⟩ := hg1
-      exact ⟨a1, key, m1, m, mem_take_ne hnd ha1 Hkx.1, h1, Hkx.2, hn1, Hif⟩
+      refine ⟨by omega, by omega, by omega, by omega, key :: Q, ?_, by simp; omega, ?_⟩
+      · refine List.nodup_cons.mpr ⟨fun hk => ?_, hQnd⟩
+        exact mem_take_ne hnd (hQ key hk).1 Hkx.1 rfl
+      · intro a ha
+        rcases List.mem_cons.mp ha with rfl | ha
+        · exact ⟨take_succ_mem Hkx.1, hgood⟩
+        · exact ⟨take_mono_mem (hQ a ha).1, (hQ a ha).2⟩
     · unfold forMapPostcondition
       iright; ileft
       isplitr
@@ -476,16 +480,18 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
       iframe
       ipureintro
       rw [hsucc]
-      refine ⟨by omega, by omega, by omega, by omega, fun h1 => ?_, hc2⟩
-      obtain ⟨a1, ha1, hg1⟩ := hc1 h1
-      exact ⟨a1, take_mono_mem ha1, hg1⟩
+      refine ⟨by omega, by omega, by omega, by omega, Q, hQnd, hQlen,
+        fun a ha => ⟨take_mono_mem (hQ a ha).1, (hQ a ha).2⟩⟩
   iintro Hinv Ham
   iNamed Hinv
   wp_auto
   wp_apply proposer.wp_majority pp am σ.M _ hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
   wp_if_destruct
   · iapply HΦ; unfold pFields; iframe
-    ipureintro; intro; exact Hcnt.2.2.2.2.2 (by word)
+    ipureintro; intro
+    obtain ⟨-, -, -, -, Q, hQnd, hQlen, hQ⟩ := Hcnt
+    have := maj_le; have := nA_bounds
+    exact ⟨Q, hQnd, by word, fun a ha => (hQ a ha).2⟩
   · iapply HΦ; unfold pFields; iframe
     ipureintro; intro h; cases h
 
@@ -630,9 +636,14 @@ theorem outOK_set (Γ : Names) (ms : List message) (j : Nat) (m : message) :
   · iapply H' $$ %k %x %hk
 
 theorem outOK_zero (Γ : Names) : ⊢ outOK (GF := GF) Γ (zero_val message) := by
+  have h0 : uint.nat (0#64 : w64) = 0 := rfl
+  have h1 : (0#64 : w64) ∉ accIds := by rw [mem_accIds]; omega
+  have h2 : (0#64 : w64) ∉ propIds := by rw [mem_propIds]; omega
+  have h3 : (0#64 : w64) ∉ lrnIds := by rw [mem_lrnIds]; omega
+  have h4 : (0#64 : w64) ∉ boxIds := by rw [mem_boxIds]; omega
   unfold outOK msgOK
   rw [show (zero_val message) = ⟨W64 0, W64 0, W64 0, W64 0, W64 0, []⟩ from rfl]
-  simp [accIds, propIds, lrnIds, boxIds, msgWf]
+  simp [h1, h2, h3, h4, msgWf]
   istart
   isplitl [] <;> ipureintro <;> trivial
 
@@ -651,8 +662,9 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
   iNamed Hf
   wp_auto
   wp_apply proposer.wp_majority pp am σ.M _ hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
-  wp_apply (wp_slice_make2 (V := message) (W64 2)) as %sl ⟨Hsl, -⟩
-  · ipureintro; decide
+  have hmaj := maj_le; have hmaj1 := maj_pos; have hnA := nA_bounds
+  wp_apply (wp_slice_make2 (V := message) (W64 (maj : Int))) as %sl ⟨Hsl, -⟩
+  · ipureintro; word
   icases (ownMap_halves am σ.M).1 $$ Ham with ⟨Ham1, Ham2⟩
   ipersist p
   ipersist ms
@@ -664,7 +676,7 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
       "id" ∷ pp.[proposer, go!"id"] ↦ id ∗ "lastSeq" ∷ pp.[proposer, go!"lastSeq"] ↦ (σ.ls + W64 1) ∗
       "acceptors" ∷ pp.[proposer, go!"acceptors"] ↦ am ∗
       "Ham2" ∷ am ↦${DFrac.own (1 : Qp).half} σ.M ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i < 2 ∧ ms.length = 2⌝ ∗
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i < maj ∧ ms.length = maj⌝ ∗
       "#Hms" ∷ ([∗list] m ∈ ms, outOK Γ m) ∗
       "HΦ" ∷ (∀ (s : GoSlice) (ms : List message),
         (pFields pp id nt am { σ with ls := σ.ls + W64 1 } ∗ s ↦* ms ∗
@@ -676,7 +688,7 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
   isplitl [i Hsl to id lastSeq acceptors Ham2 HΦ value valueN nt «$res0»]
   · iexists _, _, _; iframe
     isplitl []
-    · ipureintro; simp
+    · ipureintro; simp only [List.length_replicate]; word
     simp only [named]
     iapply BI.BigSepL.bigSepL_forall_elim
     iintro %k %x %hk
@@ -691,7 +703,7 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
     wp_auto
     wp_apply proposer.wp_n pp id (σ.ls + W64 1) $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
-    have hsl : sint.Z sl.len = 2 := by have h1 := Hlen.1; have h2 := Hi.2.2; word
+    have hsl : sint.Z sl.len = maj := by have h1 := Hlen.1; have h2 := Hi.2.2; word
     rw [if_pos (by omega)]
     wp_apply wp_store_slice_index $$ [Hsl] as Hsl
     · iframe; ipureintro; omega
@@ -729,11 +741,10 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
       iframe
       isplitl []
       · ipureintro; simp only [List.length_set]; refine ⟨by word, ?_, Hi.2.2⟩
-        have h2 : i + W64 1 ≠ W64 2 := Hif
-        have : sint.Z i < 1 ∨ sint.Z i = 1 := by omega
-        rcases this with h | h
-        · word
-        · exfalso; apply h2; word
+        have h2 : i + W64 1 ≠ W64 (maj : Int) := Hif
+        have h3 : sint.Z i + 1 ≠ (maj : Int) := fun h => h2 (by word)
+        have := Hi.2.1
+        word
       iexact Hms'
   iintro Hinv Ham1
   iNamed Hinv
@@ -761,8 +772,9 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
   iNamed Hinv
   wp_auto
   wp_apply proposer.wp_majority pp am σ.M _ Hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
-  wp_apply (wp_slice_make2 (V := message) (W64 2)) as %sl ⟨Hsl, -⟩
-  · ipureintro; decide
+  have hmaj := maj_le; have hmaj1 := maj_pos; have hnA := nA_bounds
+  wp_apply (wp_slice_make2 (V := message) (W64 (maj : Int))) as %sl ⟨Hsl, -⟩
+  · ipureintro; word
   icases (ownMap_halves am σ.M).1 $$ Ham with ⟨Ham1, Ham2⟩
   ipersist p
   ipersist ms
@@ -777,7 +789,7 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
       "value" ∷ pp.[proposer, go!"value"] ↦ σ.w ∗
       "acceptors" ∷ pp.[proposer, go!"acceptors"] ↦ am ∗
       "Ham2" ∷ am ↦${DFrac.own (1 : Qp).half} σ.M ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i < 2 ∧ ms.length = 2⌝ ∗
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i < maj ∧ ms.length = maj⌝ ∗
       "#Hms" ∷ ([∗list] m ∈ ms, outOK Γ m) ∗
       "HΦ" ∷ (∀ (s : GoSlice) (ms : List message),
         (pFields pp id nt am σ ∗ s ↦* ms ∗ [∗list] m ∈ ms, outOK Γ m) -∗ Φ #s) ∗
@@ -788,7 +800,7 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
   isplitl [i Hsl to promise id lastSeq value acceptors Ham2 HΦ valueN nt «$res0»]
   · iexists _, _, _, _; iframe
     isplitl []
-    · ipureintro; simp
+    · ipureintro; simp only [List.length_replicate]; word
     simp only [named]
     iapply BI.BigSepL.bigSepL_forall_elim
     iintro %k %x %hk
@@ -805,7 +817,7 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
     wp_apply message.wp_number
     wp_apply proposer.wp_n pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
-    have hsl : sint.Z sl.len = 2 := by have h1 := Hlen.1; have h2 := Hi.2.2; word
+    have hsl : sint.Z sl.len = maj := by have h1 := Hlen.1; have h2 := Hi.2.2; word
     wp_if_destruct
     · ihave #Hpf := entry_pfW Γ σ.M key m Hkx.2 (by rw [Hif]; exact hn0) $$ Hents
       rw [Hif]
@@ -853,15 +865,14 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
         iframe
         isplitl []
         · ipureintro; simp only [List.length_set]; refine ⟨by word, ?_, Hi.2.2⟩
-          have h2 : i + W64 1 ≠ W64 2 := Hif
-          have : sint.Z i < 1 ∨ sint.Z i = 1 := by omega
-          rcases this with h | h
-          · word
-          · exfalso; apply h2; word
+          have h2 : i + W64 1 ≠ W64 (maj : Int) := Hif
+          have h3 : sint.Z i + 1 ≠ (maj : Int) := fun h => h2 (by word)
+          have := Hi.2.1
+          word
         iexact Hms'
     · wp_apply proposer.wp_majority pp am σ.M _ Hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
       wp_if_destruct
-      · exfalso; exact absurd Hi.2.1 (by decide)
+      · exfalso; have := Hi.2.1; word
       · unfold forMapPostcondition
         iright; ileft
         isplitl []
@@ -1035,31 +1046,31 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
     have hne : (#false : val) ≠ #true := fun h => Bool.false_ne_true (go.intoVal_inj h)
     rw [decide_eq_false hne]
     simp only [Bool.false_eq_true, ↓reduceIte]
-    obtain ⟨a1, a2, m1, m2, h12, h1, h2, hn1, hn2⟩ := Hb rfl
+    obtain ⟨Q, hQnd, hQlen, hQ⟩ := Hb rfl
     have hn0 := nOf_ne_zero σ.ls id Hpre.1
     ihave #Hinv0 := Hinv
     iNamed Hinv0
-    ihave #Hpf1 : pfW Γ a1 (nOf σ.ls id) m1.prevn' m1.value' $$ []
-    · rw [← hn1]; iapply entry_pfW Γ σ.M a1 m1 h1 (by rw [hn1]; exact hn0); iexact Hents
-    ihave #Hpf2 : pfW Γ a2 (nOf σ.ls id) m2.prevn' m2.value' $$ []
-    · rw [← hn2]; iapply entry_pfW Γ σ.M a2 m2 h2 (by rw [hn2]; exact hn0); iexact Hents
-    have ha1 : a1 ∈ accIds := (Hdom a1).1 (by rw [h1]; rfl)
-    have ha2 : a2 ∈ accIds := (Hdom a2).1 (by rw [h2]; rfl)
-    have hk1 : sint.Z m1.prevn' ≤ sint.Z σ.vN := by
-      obtain ⟨m', hm', hle⟩ := Hent a1 _ h1
-      have := message_intoVal_inj (GF := GF) (hG := hG) ((interface_mkOk_inj _ _ _ _).1 hm').2
-      subst this; exact hle
-    have hk2 : sint.Z m2.prevn' ≤ sint.Z σ.vN := by
-      obtain ⟨m', hm', hle⟩ := Hent a2 _ h2
-      have := message_intoVal_inj (GF := GF) (hG := hG) ((interface_mkOk_inj _ _ _ _).1 hm').2
-      subst this; exact hle
+    have hQq : isQuorum Q := ⟨hQnd, fun a ha => by
+      obtain ⟨m1, h1, -⟩ := hQ a ha
+      exact (Hdom a).1 (by rw [h1]; rfl), hQlen⟩
+    ihave #Hps : [∗list] a ∈ Q, ∃ k w', pfW Γ a (nOf σ.ls id) k w' ∗ ⌜sint.Z k ≤ sint.Z σ.vN⌝ $$ []
+    · iapply BI.BigSepL.bigSepL_forall_elim
+      iintro %j %a %hj
+      obtain ⟨m1, h1, hn1⟩ := hQ a (List.mem_of_getElem? hj)
+      have hk1 : sint.Z m1.prevn' ≤ sint.Z σ.vN := by
+        obtain ⟨m', hm', hle⟩ := Hent a _ h1
+        have := message_intoVal_inj (GF := GF) (hG := hG) ((interface_mkOk_inj _ _ _ _).1 hm').2
+        subst this; exact hle
+      iexists m1.prevn', m1.value'
+      isplitl []
+      · rw [← hn1]; iapply entry_pfW Γ σ.M a m1 h1 (by rw [hn1]; exact hn0); iexact Hents
+      · ipureintro; exact hk1
     ihave Hv' : (if σ.vN = W64 0 then ∃ c', regW Γ c' σ.w else propW Γ σ.vN σ.w) $$ []
     · iapply valOK_issue; iexact Hval
     try simp only [_root_.decide_true, ↓reduceIte]
     iapply fupd_wp
-    imod (inv_issue Γ ⊤ id (nOf σ.ls id) σ.vN σ.w a1 a2 m1.prevn' m2.prevn' m1.value' m2.value'
-      CoPset.subseteq_top ha1 ha2 h12 (lowId_nOf σ.ls id Hpre.1) hk1 hk2) $$ Hpx Htok Hpf1 Hpf2 Hv'
-      with #Hprop
+    imod (inv_issue Γ ⊤ id (nOf σ.ls id) σ.vN σ.w Q CoPset.subseteq_top hQq
+      (lowId_nOf σ.ls id Hpre.1)) $$ Hpx Htok Hps Hv' with #Hprop
     imodintro
     iNamed Hf
     wp_auto
@@ -1068,13 +1079,14 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
     wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
       (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := GoInterface) (t := go.InterfaceType [])
-      [interface.mkOk go.int #id, interface.mkOk go.int #(nOf σ.ls id), interface.mkOk go.int #(W64 2)]
+      [interface.mkOk go.int #id, interface.mkOk go.int #(nOf σ.ls id),
+        interface.mkOk go.int #(W64 (maj : Int))]
     wp_auto
     isplitl []
     · ipureintro; rfl
     iintro %args1 ⟨Hargs, -⟩
     have hpf1 : fmt.ArgsWf [interface.mkOk go.int #id, interface.mkOk go.int #(nOf σ.ls id),
-        interface.mkOk go.int #(W64 2)] :=
+        interface.mkOk go.int #(W64 (maj : Int))] :=
       fmt.ArgsWf.cons_int _ _ _ (.int id) (fmt.ArgsWf.cons_int _ _ _ (.int _)
         (fmt.ArgsWf.cons_int _ _ _ (.int _) fmt.ArgsWf.nil))
     wp_apply log.wp_Printf _ _ _ _ hpf1 $$ [Hargs]
