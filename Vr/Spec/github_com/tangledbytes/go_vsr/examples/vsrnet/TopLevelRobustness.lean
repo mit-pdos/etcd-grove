@@ -5,13 +5,13 @@ fork of tangledbytes/go-vsr and our driver, `examples/dsverify/vr`), **over ever
 (`vr_dist.Deployment`, Go's `vsrnet.Deployment`: each server machine's go-vsr and configuration
 addresses, each client machine's serve, configuration and go-vsr addresses), passed to every machine's
 program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
-`vsrnet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 13` clients, every address valid and distinct from
-the others, and the servers' go-vsr addresses increasing in go-vsr's member order) and returns at once
-if the check fails, so the statement takes no premise on `d`: on a malformed deployment every machine
-stops after its check. The bounds: the configuration carries its number of replicas in one byte; the
-proof bounds every message by the number of clients; go-vsr's replicas and clients sort their members
-with `ipv4port.Less`, which orders different IPs by their first two bytes only, and a replica's ID is
-its address's place in that order. The machines (`vr_dist.machines d σ`, from the local states `σ k`),
+`vsrnet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 13` clients, and every address valid and distinct
+from the others, the servers listed in any order) and returns at once if the check fails, so the
+statement takes no premise on `d`: on a malformed deployment every machine stops after its check. The
+bounds: the configuration carries its number of replicas in one byte; the proof bounds every message by
+the number of clients. go-vsr's replicas and clients sort their members with `ipv4port.Less` (by IP,
+then port: fixed here to compare all four bytes of the IPs, `issues/go-vsr-ipv4port-less-16bit.md`),
+and a replica's ID is its address's place in that order (the driver's `replicaID`). The machines (`vr_dist.machines d σ`, from the local states `σ k`),
 none of which crashes:
 
 * the orchestrator (`σ 0`, `vsrnet.Orch(d)`): chooses a configuration (the replicas' heartbeat and the
@@ -99,11 +99,11 @@ structure ClientAddrs where
   conf : GoString
   vsr : GoString
 
-/-- Go's `vsrnet.Deployment`: the server machines (`servers[i]` runs replica `i`) and the client
-machines (`clients[c]` is client `c`'s, go-vsr client ID `c + 1`). Which deployments the programs
-run is Go's `vsrnet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 13` clients, every address valid
-(`Net.addrOk`) and distinct from the others, the servers' go-vsr addresses increasing in go-vsr's
-member order; on any other deployment every machine's program returns at once. -/
+/-- Go's `vsrnet.Deployment`: the server machines (`servers[i]` runs a replica, its ID its go-vsr
+address's place among the servers' sorted) and the client machines (`clients[c]` is client `c`'s,
+go-vsr client ID `c + 1`). Which deployments the programs run is Go's `vsrnet.WellFormed`: 1 to 255
+servers, 1 to `2 ^ 13` clients, and every address valid (`Net.addrOk`) and distinct from the others,
+the servers listed in any order; on any other deployment every machine's program returns at once. -/
 structure Deployment where
   servers : List ServerAddrs
   clients : List ClientAddrs
@@ -144,7 +144,7 @@ running `vsrnet`'s initialization, then its entry point on the deployment as a G
 * client `c`'s machine (`σ (1 + c)`, `c < d.clients.length`): `vsrnet.Client(d, c)` (`WellFormed(d)`
   and `c < len(d.Clients)`, then its go-vsr client and `remote.ServeClient` at its serve address);
 * server `i`'s machine (`σ (1 + d.clients.length + i)`, `i < d.servers.length`): `vsrnet.Server(d, i)`
-  (`WellFormed(d)` and `i < len(d.Servers)`, then go-vsr replica `i`). -/
+  (`WellFormed(d)` and `i < len(d.Servers)`, then its go-vsr replica). -/
 def machines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
   (vsrnet.initialize' #() ;; (@! vsrnet.Orch) (deploymentLit d), σ 0) ::
     ((List.range d.clients.length).map (fun (c : Nat) =>

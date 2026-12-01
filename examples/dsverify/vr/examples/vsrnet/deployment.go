@@ -1,7 +1,5 @@
 package vsrnet
 
-import "github.com/tangledbytes/go-vsr/pkg/ipv4port"
-
 // The deployment, as every machine's program receives it (hraftnet's and etcd/dist's pattern):
 // one value, checked first by every program (WellFormed), which returns at once if the check
 // fails. So the theorem quantifies over every deployment, with no premise on it.
@@ -68,8 +66,9 @@ func (d Deployment) Addrs() []string {
 }
 
 // WellFormed says whether d is a deployment the system runs: 1 to MaxServers servers, 1 to
-// MaxClients clients, every address (Addrs) valid (AddrOk) and distinct from the others, and the
-// servers' go-vsr addresses in go-vsr's order (InOrder).
+// MaxClients clients, and every address (Addrs) valid (AddrOk) and distinct from the others. The
+// servers may be listed in any order: each replica's ID is its address's position among the
+// members as go-vsr sorts them (replicaID).
 func WellFormed(d Deployment) bool {
 	n := uint64(len(d.Servers))
 	m := uint64(len(d.Clients))
@@ -82,30 +81,6 @@ func WellFormed(d Deployment) bool {
 			return false
 		}
 		seen[a] = true
-	}
-	return InOrder(d)
-}
-
-// InOrder says whether the servers' go-vsr addresses are strictly increasing in go-vsr's order
-// (ipv4port's Less: by port on the same IP, else by the IPs' first two bytes), every pair of
-// them: then go-vsr's replicas and clients, which sort the members they are given
-// (sort.Sort(ipv4port.ByLess)), keep them in d's order, so that replica i's own address is the
-// i-th member, and the order sorted is a strict order on them (what sort.Sort's spec needs:
-// ipv4port's Less is not a strict weak order on all addresses, as on 10.77.1.1 and 10.77.2.1,
-// which it does not order, with 10.77.1.1:2 after 10.77.1.1:1). Its addresses must be AddrOk.
-func InOrder(d Deployment) bool {
-	ps := make([]ipv4port.IPv4Port, len(d.Servers))
-	for i := 0; i < len(d.Servers); i++ {
-		if err := ps[i].FromHostPort(d.Servers[i].VSR); err != nil {
-			return false
-		}
-	}
-	for i := 0; i < len(ps); i++ {
-		for j := i + 1; j < len(ps); j++ {
-			if !ps[i].Less(ps[j]) {
-				return false
-			}
-		}
 	}
 	return true
 }
