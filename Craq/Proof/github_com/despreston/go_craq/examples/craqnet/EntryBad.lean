@@ -33,20 +33,6 @@ variable [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions]
 variable [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-/-- The deployment's slices' lengths. -/
-theorem deployRepr_lens (v : Deployment) (D : craq_dist.Deployment) :
-    craq_dist.deployRepr (GF := GF) v D ⊢
-      ⌜D.nn = sint.nat v.Nodes'.len ∧ 0 ≤ sint.Z v.Nodes'.len ∧
-        D.nc = sint.nat v.Clients'.len ∧ 0 ≤ sint.Z v.Clients'.len⌝ := by
-  iintro #H
-  iunfold craq_dist.deployRepr at H
-  icases H with ⟨-, #Hn, #Hc⟩
-  ihave %Hln := ownSlice_len _ _ _ $$ Hn
-  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
-  rw [List.length_map] at Hln Hlc
-  ipureintro
-  exact ⟨Hln.1, Hln.2, Hlc.1, Hlc.2⟩
-
 theorem Orch.wp_proofBad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :
     Orch.specBad (GF := GF) (hG := hG) := by
   intro v D hD
@@ -75,7 +61,7 @@ theorem Client.wp_proofBad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG
     Client.specBad (GF := GF) (hG := hG) := by
   intro v D c hbad
   wp_start as #Hrepr
-  ihave %Hlen := deployRepr_lens v D $$ Hrepr
+  ihave %Hlen := craq_dist.deployRepr_lens v D $$ Hrepr
   wp_auto
   wp_apply wp_WellFormed v D $$ [Hrepr]
   · iframe #
@@ -96,7 +82,7 @@ theorem Node.wp_proofBad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     Node.specBad (GF := GF) (hG := hG) := by
   intro v D i hbad
   wp_start as #Hrepr
-  ihave %Hlen := deployRepr_lens v D $$ Hrepr
+  ihave %Hlen := craq_dist.deployRepr_lens v D $$ Hrepr
   wp_auto
   wp_apply wp_WellFormed v D $$ [Hrepr]
   · iframe #

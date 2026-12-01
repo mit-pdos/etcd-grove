@@ -716,6 +716,138 @@ theorem pendLib_kvS (γp : PendNames) :
     pendLib (Gg := hG.goose_globalGS) (kvS0 (GF := GF)) γp (kvS0 (GF := GF)).M.init =
       pendLib (Gg := hG.goose_globalGS) (kvS (GF := GF)) γp (kvS (GF := GF)).M.init := rfl
 
+/-- `serveAddrs(d)`: a new slice of the clients' serve addresses. -/
+theorem wp_serveAddrs (v : Deployment) (D : craq_dist.Deployment) :
+    {{ isPkgInit (PROP := IProp GF) kpkg ∗ craq_dist.deployRepr v D }}
+      (App (Val (@! github_com.despreston.go_craq.examples.craqnet.serveAddrs)) (Val #v))
+    {{ (sl : GoSlice), RET #sl; sl ↦* D.serveAddrs }} := by
+  wp_start as #Hd
+  iunfold craq_dist.deployRepr at Hd
+  icases Hd with ⟨-, -, #Hc⟩
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hlc
+  wp_auto
+  ihave HI : (∃ (k : Nat) (mv : ClientAddrs) (asl : GoSlice),
+      "i" ∷ i_ptr ↦ W64 k ∗ "c" ∷ c_ptr ↦ mv ∗ "Hasp" ∷ as_ptr ↦ asl ∗
+      "Has" ∷ asl ↦* (D.clients.take k).map craq_dist.ClientAddrs.serve ∗
+      "Hcap" ∷ ownSliceCap GoString asl (DFrac.own 1) ∗
+      "%Hk" ∷ ⌜k ≤ D.clients.length⌝ : IProp GF)
+    $$ [i c «as»]
+  · iexists 0, _, slice.nil
+    iframe
+    isplitl []
+    · simp only [List.take_zero, List.map_nil]
+      iapply ownSlice_nil
+    isplitl []
+    · iapply ownSliceCap_nil
+    ipureintro
+    omega
+  wp_for HI
+  wp_if_destruct
+  · have hk : k < D.clients.length := by word
+    have hc : sint.Z (W64 (k : Int)) < sint.Z v.Clients'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hc, and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, D.clients[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Clients' (sint.Z (W64 (k : Int)))
+      (D.clients.map craq_dist.ClientAddrs.val) DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    wp_apply wp_slice_literal (V := GoString) [mm.serve]
+    isplitr
+    · ipureintro; rfl
+    iintro %csl ⟨Hcsl, -⟩
+    wp_apply (wp_slice_append asl _ _ [mm.serve] (DFrac.own 1)) $$ [Has Hcap Hcsl] as %asl2 ⟨Has, Hcap, -⟩
+    · iframe
+    have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+      rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
+    wp_for_post
+    iframe
+    iexists (k + 1), _, asl2
+    rw [hwk, List.take_add_one, hmm, Option.toList_some, List.map_append]
+    iframe
+    ipureintro
+    exact hk
+  · have hkl : k = D.clients.length := by word
+    subst hkl
+    rw [List.take_length]
+    iapply HΦ
+    rw [show D.serveAddrs = D.clients.map craq_dist.ClientAddrs.serve from rfl]
+    iexact Has
+
+/-- **Orch**, from `remote.Check`'s spec, with its premises on the store `kvR γ` and its model
+`kvS` (`ModelDefs.lean`'s `kvS_pendDec`, `kvR_encOut_inj`). -/
+theorem Orch.wp_proof
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+    (wp_configure : configure.spec (GF := GF) (hG := hG))
+    (wp_Model : Model.spec (GF := GF) (hG := hG))
+    (wp_Codec : Codec.spec (GF := GF) (hG := hG))
+    (wp_Gen : Gen.spec (GF := GF) (hG := hG))
+    (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := GF) (hG := hG)
+      (St := St) (I := KIn) (O := KOut)) :
+    Orch.spec (GF := GF) (hG := hG) := by
+  intro γ γp v hrb
+  have hWF := craq_dist.DeployCfg.cfgWF
+  have hnc := hWF.nc_le
+  have hnc1 := hWF.nc_pos
+  have hnn1 := hWF.nn_pos
+  simp only [craq_dist.Deployment.nc, craq_dist.Deployment.nn, craq_dist.maxClients] at hnc hnc1 hnn1
+  rw [pendCtx_kvS, pendLib_kvS]
+  wp_start as ⟨#Hd, #Hra, #Hmap, #Hpend, Hlib, #Hcp, Hbud⟩
+  ihave %Hlen := craq_dist.deployRepr_lens v _ $$ Hd
+  ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
+  · iapply context.isClosedchanInit_of_init
+    iPkgInit
+  wp_auto
+  wp_apply wp_WellFormed v _ $$ []
+  · iframe #
+  rw [decide_eq_true hWF]
+  (try iintro -)
+  wp_auto
+  obtain ⟨hl1, hl2, hl3, hl4⟩ := Hlen
+  simp only [craq_dist.Deployment.nc, craq_dist.Deployment.nn] at hl1 hl3
+  have hN1 : 1 ≤ uint.Z v.Nodes'.len := by word
+  have hC1 : 1 ≤ uint.Z v.Clients'.len := by word
+  wp_apply wp_choose v.Nodes'.len hN1 as %conf %Hconf
+  wp_apply wp_plan _ conf Hconf v.Clients'.len hC1 as %rs ⟨%rl, Hrs, %Hpl⟩
+  wp_apply wp_configure v _ _ conf rs rl _ $$ [Hrs] as Hrs
+  · iframe #
+    iframe
+    ipureintro; exact ⟨Hconf, planOk_len Hpl⟩
+  wp_apply time.wp_Sleep
+  wp_apply wp_Model as %m #Hm
+  wp_apply wp_serveAddrs v _ $$ [] as %addrs Haddrs
+  · iframe #
+  iapply fupd_wp
+  imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
+  imodintro
+  wp_apply (wp_Codec γ) as %cd #Hcd
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply math.rand.wp_Intn_pos (W64 6) (by decide) as %x %Hx
+  wp_apply wp_attempt as %d -
+  ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
+  rw [craq_dist.Deployment.length_serveAddrs] at Hal
+  obtain ⟨hal1, hal2⟩ := Hal
+  simp only [craq_dist.Deployment.nc] at hal1
+  have hlen' : sint.Z addrs.len < 2 ^ 31 := by word
+  have hops : sint.Z (W64 1 + x) ≤ 6 := by word
+  have hmul : sint.Z addrs.len * sint.Z (W64 1 + x) < 2 ^ 60 := by
+    have h0 : 0 ≤ sint.Z addrs.len := by word
+    have := Int.mul_le_mul_of_nonneg_left hops h0
+    omega
+  wp_apply wp_Check (kvR γ) kvS γp m addrs craq_dist.DeployCfg.cfgD.serveAddrs cd _ (W64 1 + x) d
+    pendN_craq lintestN_craq (kvS_pendDec γ) (kvR_encOut_inj γ) (fun st => kvR_timeless γ st) hrb
+    hlen' (by word) hmul
+    18 (by simp only [readTries]; word) $$ [Hlib Hbud]
+  · iframe #
+    iframe Hlib Hbud
+    iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
+        (functions github_com.despreston.go_craq.examples.craqnet.Gen [])
+        (fun x => iprop(∃ i, ⌜x = (kvR (Gg := hG.goose_globalGS) γ).iv i⌝)) from wp_Gen)
+  iapply HΦ
+  itrivial
+
 end proof
 
 end github_com.despreston.go_craq.examples.craqnet

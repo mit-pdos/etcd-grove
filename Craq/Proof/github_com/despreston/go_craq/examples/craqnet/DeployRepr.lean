@@ -19,7 +19,7 @@ noncomputable section
 
 namespace Perennial
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 namespace craq_dist
 
@@ -44,6 +44,20 @@ def deployRepr (v : github_com.despreston.go_craq.examples.craqnet.Deployment) (
 instance deployRepr_persistent (v : github_com.despreston.go_craq.examples.craqnet.Deployment)
     (D : Deployment) : Persistent (deployRepr (GF := GF) v D) := by
   unfold deployRepr; infer_instance
+
+/-- The deployment's slices' lengths. -/
+theorem deployRepr_lens (v : github_com.despreston.go_craq.examples.craqnet.Deployment) (D : Deployment) :
+    deployRepr (GF := GF) v D ⊢
+      ⌜D.nn = sint.nat v.Nodes'.len ∧ 0 ≤ sint.Z v.Nodes'.len ∧
+        D.nc = sint.nat v.Clients'.len ∧ 0 ≤ sint.Z v.Clients'.len⌝ := by
+  iintro #H
+  iunfold deployRepr at H
+  icases H with ⟨-, #Hn, #Hc⟩
+  ihave %Hln := ownSlice_len _ _ _ $$ Hn
+  ihave %Hlc := ownSlice_len _ _ _ $$ Hc
+  rw [List.length_map] at Hln Hlc
+  ipureintro
+  exact ⟨Hln.1, Hln.2, Hlc.1, Hlc.2⟩
 
 end repr
 
