@@ -125,7 +125,7 @@ variable [dc : craq_dist.DeployCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- The orchestrator's share (`Orch.spec`'s resources). -/
-def orchShare [RemoteGS] (γ : CraqNames) (γp : PendNames) : IProp GF :=
+def orchShare [ρ : RemoteGS] (γ : CraqNames) (γp : PendNames) : IProp GF :=
   iprop(([∗list] a ∈ craq_dist.DeployCfg.cfgD.serveAddrs, remoteAddr (Gg := G) (kvR γ) a) ∗
       mapCtx (Gg := G) (I := KIn) ∗ pendCtx (Gg := G) (kvR γ) (kvS0 (GF := GF)) γp ∗
       pendLib (Gg := G) (kvS0 (GF := GF)) γp (kvS0 (GF := GF)).M.init ∗
@@ -133,13 +133,13 @@ def orchShare [RemoteGS] (γ : CraqNames) (γp : PendNames) : IProp GF :=
       [∗list] a ∈ craq_dist.DeployCfg.cfgD.serveAddrs, budUnits (Gg := G) a 18)
 
 /-- Every client's share (persistent, the same for every client). -/
-def clientShare [RemoteGS] (cfg : Cfg GF) : IProp GF :=
+def clientShare [ρ : RemoteGS] (cfg : Cfg GF) : IProp GF :=
   iprop(craqCtx (G := G) cfg ∗
       ([∗list] a ∈ craq_dist.DeployCfg.cfgD.cfgAddrs, addrProto (Gg := G) a confProto confProto) ∗
       ([∗list] a ∈ craq_dist.DeployCfg.cfgD.serveAddrs, remoteAddr (Gg := G) (kvR cfg.γ) a) ∗
       mapCtx (Gg := G) (I := KIn))
 
-instance clientShare_persistent [RemoteGS] (cfg : Cfg GF) : Persistent (clientShare (G := G) cfg) := by
+instance clientShare_persistent [ρ : RemoteGS] (cfg : Cfg GF) : Persistent (clientShare (G := G) cfg) := by
   unfold clientShare; infer_instance
 
 /-- The coordinator's share. -/
@@ -152,7 +152,7 @@ def nodeShare (cfg : Cfg GF) (a : GoString) : IProp GF :=
       nodeRes (G := G) cfg a ∗ joinTicket (G := G) cfg.γ a)
 
 /-- Machine `i`'s share (`craq_dist.machines`' order). -/
-def craqPs [RemoteGS] (cfg : Cfg GF) (γp : PendNames) : Nat → IProp GF := fun i =>
+def craqPs [ρ : RemoteGS] (cfg : Cfg GF) (γp : PendNames) : Nat → IProp GF := fun i =>
   if i = 0 then orchShare cfg.γ γp
   else if i ≤ craq_dist.DeployCfg.cfgD.nc then clientShare cfg
   else if i = 1 + craq_dist.DeployCfg.cfgD.nc then coordShare cfg
@@ -177,7 +177,7 @@ theorem bigSepL_zip_mono {A B : Type _} : ∀ (l1 : List A) (l2 : List B) (Φ : 
           (by simpa using h2))) $$ Hr
 
 /-- **The shares' list, by machine.** -/
-theorem craqPs_split [RemoteGS] [GoSemanticsFunctions] (cfg : Cfg GF) (γp : PendNames)
+theorem craqPs_split [ρ : RemoteGS] [GoSemanticsFunctions] (cfg : Cfg GF) (γp : PendNames)
     (σ : Nat → state) :
     orchShare (G := G) cfg.γ γp ∗ clientShare (G := G) cfg ∗ coordShare (G := G) cfg ∗
       ([∗list] a ∈ craq_dist.DeployCfg.cfgD.chain, nodeShare (G := G) cfg a) ⊢
