@@ -15,6 +15,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/Wire/Proof/Lemmas.lean 
 module
 
 public import Dsverify.Proof.gryff.Wire.Enc
+public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 public import Spec.bufio.Writer__Write
 public import Spec.bufio.Writer__Flush
 public import Spec.bufio.Writer__WriteByte
@@ -1035,7 +1036,12 @@ macro "u1_wload_deps" : tactic => `(tactic| first
 set_option hygiene false in
 /-- The body of a fixed-size `Marshal`: stores into `b`, its writes, nested `Marshal`s. -/
 macro "u1_marshal_auto" : tactic => `(tactic|
-  repeat (first | u1_wstore_b | u1_write_b | u1_mnest | u1_wload_deps | wp_auto))
+  repeat (first_callee
+    | u1_wstore_b
+    | u1_write_b
+    | "Marshal" => u1_mnest
+    | u1_wload_deps
+    | wp_auto))
 
 set_option hygiene false in
 /-- `Unmarshal`'s return of the error `err` (`Hne`, `Ha`), the struct's fields (split, `Hnn`)
@@ -1163,7 +1169,12 @@ macro "u1_unest" mk:term : tactic => `(tactic| first
 set_option hygiene false in
 /-- The body of a fixed-size `Unmarshal`. -/
 macro "u1_unmarshal_auto" mk:term : tactic => `(tactic|
-  repeat (first | u1_read_b $mk | u1_wload_b | u1_wstore_deps | u1_unest $mk | wp_auto))
+  repeat (first_callee
+    | "io.ReadAtLeast" => u1_read_b $mk
+    | u1_wload_b
+    | u1_wstore_deps
+    | "Unmarshal" => u1_unest $mk
+    | wp_auto))
 
 /-- The bytes read are the encoding of the decoded message (the decoding inverted). -/
 macro "u1_dec_norm" : tactic => `(tactic| ((try word_lit_simp) <;> simp only [
