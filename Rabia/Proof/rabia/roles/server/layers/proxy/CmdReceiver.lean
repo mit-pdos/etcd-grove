@@ -29,7 +29,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
 /-- The pairs `(c, n)` of the clients' requests within the budget. -/
@@ -37,9 +37,8 @@ def reqBox : List (Nat × Nat) :=
   (List.range nC).flatMap fun c => (List.range opBudget).map fun n => (c, n)
 
 theorem reqBox_length : reqBox.length = nC * opBudget := by
-  unfold reqBox nC
-  simp [List.range_succ]
-  omega
+  unfold reqBox
+  simp [List.length_flatMap, List.sum_replicate]
 
 theorem mem_reqBox {r : Nat × Nat} (h : r.1 < nC ∧ r.2 < opBudget) : r ∈ reqBox := by
   simp only [reqBox, List.mem_flatMap, List.mem_range, List.mem_map]
@@ -295,7 +294,7 @@ theorem Proxy.CmdReceiver.wp_proof : Proxy.CmdReceiver.spec (GF := GF) := by
   intro γ cf k γl ch p
   wp_start as ⟨#Hconf, #Hsh, #Hcfg, Hres⟩
   ihave %hcf : ⌜cf.Ok⌝ $$ [Hcfg]
-  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h
+  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h.1
   obtain ⟨hB1, hB10⟩ := batchSize_bounds hcf
   obtain ⟨hM1, hM50⟩ := batchMs_bounds hcf
   wp_apply wp_with_defer as %dfr Hdfr
@@ -490,7 +489,7 @@ theorem Proxy.CmdReceiver.wp_proof : Proxy.CmdReceiver.spec (GF := GF) := by
           $$ [$Hrab $Hcfg $Hkeys $Hreg' $HP' $Hobjs] with ⟨%K', Hobjs, Htok, #Hpo⟩
       ihave %hqb' := objsRes_bound γl (q + 1) _ K' _ $$ [Hobjs]
       · iframe
-      have hq32 : q < 2 ^ 32 := by simp only [nC, opBudget] at hqb'; omega
+      have hq32 : q < 2 ^ 32 := by have := nC_mul_opBudget; omega
       have hq : (W32 (sint.Z (W64 (q : Int)))).toNat = q := by word
       ipersist obj
       ipersist Hs1
@@ -622,7 +621,7 @@ theorem Proxy.CmdReceiver.wp_proof : Proxy.CmdReceiver.spec (GF := GF) := by
         $$ [$Hrab $Hcfg $Hkeys $Hreg $HP $Hobjs] with ⟨%K', Hobjs, Htok, #Hpo⟩
     ihave %hqb' := objsRes_bound γl (q + 1) _ K' _ $$ [Hobjs]
     · iframe
-    have hq32 : q < 2 ^ 32 := by simp only [nC, opBudget] at hqb'; omega
+    have hq32 : q < 2 ^ 32 := by have := nC_mul_opBudget; omega
     have hq : (W32 (sint.Z (W64 (q : Int)))).toNat = q := by word
     have hnN : sint.nat (W64 (P.length : Int)) = P.length := by word
     have hz0' : sint.nat (W64 0) = 0 := rfl

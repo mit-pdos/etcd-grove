@@ -25,8 +25,8 @@ The network's protocols and the nodes' shares (interface, stages 1 and 2).
   `protoAddrs` write (the configuration `cf` the orchestrator recorded, `cfgIs`, is taken
   existentially by the protocols, set at the start before it is chosen; `cfgP`/`cfgQ` the
   configuration exchange on port 9000).
-* **Machines** (remote's deployment, `kit.go`): twelve machines on one host, addresses
-  `127.0.0.1:76nn` (`kitAddr`); the orchestrator records and sends the configuration (`cfgP` on
+* **Machines** (remote's deployment, the driver `rabianet`): the deployment's (`RbCfg`), its
+  addresses those of the deployment value; the orchestrator records and sends the configuration (`cfgP` on
   the server machines' and the client machines' configuration addresses, `protoAddrs`) and runs
   `remote.Check`; client machine `c` serves remote's calls at `cliAddr c` (protocols remote's); the
   shares `orchCore`, `cliCore c`, `serverShare k`.
@@ -34,7 +34,7 @@ The network's protocols and the nodes' shares (interface, stages 1 and 2).
 module
 
 public import Rabia.Proof.rabia.Core.Ghost
-public import Rabia.Proof.rabia.examples.rabianet.Addrs
+public import Rabia.Proof.rabia.examples.rabianet.RbCfg
 public import GooseLang.Ext.Net.Proto
 public import Perennial.Ghost.MonoList
 
@@ -48,9 +48,9 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net
 
 /-! ## Addresses -/
 
-/- The deployment's addresses (`maxS`, `kitAddr`, `proxyAddr`, `netAddr`, `cfgAddr`, `cliAddr`,
-`cliCfgAddr`, `nC`, `serverAddrs`, `protoAddrs`) are in `examples/rabianet/Addrs.lean` (kitgen's
-`addrs_module`), so that the statement's definitions import no protocol vocabulary. -/
+/- The deployment's addresses (`maxS`, `nC`, `proxyAddr`, `netAddr`, `cfgAddr`, `cliAddr`,
+`cliCfgAddr`, `protoAddrs`) are lookups into the deployment of the class `RbCfg`
+(`examples/rabianet/RbCfg.lean`). -/
 
 /-- The handshake of a dialer with id `i` (`Command{CliId: i}`). -/
 def hsCmd (i : Nat) : CmdV := { cliId := BitVec.ofNat 32 i, cliSeq := 0, svrSeq := 0, commands := [] }
@@ -100,7 +100,7 @@ structure Names where
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [RbCfg]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -231,9 +231,12 @@ def netP (γ : Names) (k : Nat) : Proto GF := fun cid W =>
     bcastLb γ X (bcastPart fs) ∗
     [∗list] m ∈ fs.filter (·.ty = tyProposalReply), replyOk γ cf k m)
 
-/-- The client operations' budget (SF1: each client runs fewer than `2^29` operations, so the
-requests a proxy receives, at most `nC * 2^29 < 2^32`, get distinct 32-bit `ProSeq`s). -/
-def opBudget : Nat := 2 ^ 29
+/-- The client operations' budget (SF1: each client runs fewer than `2 ^ 32 / nC` operations, so
+the requests a proxy receives, at most `nC * (2 ^ 32 / nC) ≤ 2 ^ 32`, get distinct 32-bit
+`ProSeq`s). -/
+def opBudget : Nat := 2 ^ 32 / nC
+
+theorem nC_mul_opBudget : nC * opBudget ≤ 2 ^ 32 := Nat.mul_div_le _ _
 
 /-- What a client writes to server `k`'s proxy (`k = c mod n` at the recorded configuration): its
 handshake, then, on its established connection only, its registered requests in increasing
@@ -271,16 +274,16 @@ def noneP : Proto GF := fun _ W => iprop(⌜W = []⌝)
 server node's proxy, network and configuration addresses; each client node's configuration
 address). -/
 def addrP (γ : Names) (a : GoString) : Proto GF :=
-  (List.range maxS).foldr (fun k P =>
-    if a = proxyAddr k then proxyP γ k else if a = netAddr k then netP γ k
-    else if a = cfgAddr k then cfgP γ else P)
-    ((List.range nC).foldr (fun c P => if a = cliCfgAddr c then cfgP γ else P) noneP)
+  if a ∈ RbCfg.cfgD.proxyAddrs then proxyP γ (RbCfg.cfgD.proxyAddrs.idxOf a)
+  else if a ∈ RbCfg.cfgD.netAddrs then netP γ (RbCfg.cfgD.netAddrs.idxOf a)
+  else if a ∈ RbCfg.cfgD.cfgAddrs ∨ a ∈ RbCfg.cfgD.cliCfgAddrs then cfgP γ
+  else noneP
 
 /-- The acceptors' protocol of each address of `protoAddrs`. -/
 def addrQ (γ : Names) (a : GoString) : Proto GF :=
-  (List.range maxS).foldr (fun k P =>
-    if a = proxyAddr k then proxyQ γ k else if a = cfgAddr k then cfgQ else P)
-    ((List.range nC).foldr (fun c P => if a = cliCfgAddr c then cfgQ else P) noneP)
+  if a ∈ RbCfg.cfgD.proxyAddrs then proxyQ γ (RbCfg.cfgD.proxyAddrs.idxOf a)
+  else if a ∈ RbCfg.cfgD.cfgAddrs ∨ a ∈ RbCfg.cfgD.cliCfgAddrs then cfgQ
+  else noneP
 
 /-! ## The shared invariants and the shares -/
 
@@ -325,137 +328,103 @@ end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [RbCfg]
 
-/-! ### Address facts (internal: hosts split from ports, no kernel `decide` on whole addresses) -/
-
-theorem digits2_inj {i j : Nat} (hi : i < 100) (hj : j < 100) (h : digits2 i = digits2 j) :
-    i = j := by
-  unfold digits2 at h
-  simp only [List.cons.injEq, and_true] at h
-  obtain ⟨h1, h2⟩ := h
-  have e1 := congrArg BitVec.toNat h1
-  have e2 := congrArg BitVec.toNat h2
-  simp only [BitVec.toNat_ofNat] at e1 e2
-  omega
-
-theorem kitAddr_inj {i j : Nat} (hi : i < 100) (hj : j < 100) (h : kitAddr i = kitAddr j) :
-    i = j :=
-  digits2_inj hi hj (List.append_cancel_left h)
-
-theorem kitAddr_ne {i j : Nat} (hi : i < 100) (hj : j < 100) (h : i ≠ j) : kitAddr i ≠ kitAddr j :=
-  fun e => h (kitAddr_inj hi hj e)
-
-theorem maxS_cases' (k : Nat) (hk : k < maxS) : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by
-  unfold maxS at hk; omega
-
-theorem nC_cases (c : Nat) (hc : c < nC) :
-    c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 := by
-  unfold nC at hc; omega
-
-theorem range_maxS' : List.range maxS = [0, 1, 2, 3, 4] := by simp [maxS, List.range_succ]
-theorem range_nC : List.range nC = [0, 1, 2, 3, 4, 5] := by simp [nC, List.range_succ]
-
-/- The address tables' entries: each condition decided by `kitAddr_ne` (the port's digits), no
-`simp`/`split` on the `ite`s. -/
-macro "addr_pick" : tactic => `(tactic| (
-  repeat (first
-    | (refine (ite_eq_right_of_eq_false _ _ (eq_false ?_)).trans ?_
-       · exact kitAddr_ne (by decide) (by decide) (by decide))
-    | exact ite_eq_left_of_eq_true _ _ (eq_true rfl))))
+/-! ### The address tables (each address has one role: `RbCfg.count_le`) -/
 
 section tables
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
 
+private theorem notin {l1 l2 : List GoString} {a : GoString} (h1 : a ∈ l1)
+    (h : l1.count a + l2.count a ≤ 1) : a ∉ l2 := not_mem_of_count h h1
+
 theorem addrP_proxy (γ : Names) (k : Nat) (hk : k < maxS) :
     addrP (GF := GF) γ (proxyAddr k) = proxyP γ k := by
-  unfold addrP; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  unfold addrP; rw [if_pos (proxyAddr_mem hk), proxyAddr_idx hk]
 
 theorem addrQ_proxy (γ : Names) (k : Nat) (hk : k < maxS) :
     addrQ (GF := GF) γ (proxyAddr k) = proxyQ γ k := by
-  unfold addrQ; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  unfold addrQ; rw [if_pos (proxyAddr_mem hk), proxyAddr_idx hk]
 
 theorem addrP_net (γ : Names) (k : Nat) (hk : k < maxS) :
     addrP (GF := GF) γ (netAddr k) = netP γ k := by
-  unfold addrP; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  have h := count_le (netAddr k)
+  have hm := netAddr_mem hk
+  have h1 : netAddr k ∉ RbCfg.cfgD.proxyAddrs := notin hm (by omega)
+  unfold addrP; rw [if_neg h1, if_pos hm, netAddr_idx hk]
 
 theorem addrQ_net (γ : Names) (k : Nat) (hk : k < maxS) :
     addrQ (GF := GF) γ (netAddr k) = noneP := by
-  unfold addrQ; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> addr_pick <;> rfl
+  have h := count_le (netAddr k)
+  have hm := netAddr_mem hk
+  have h1 : netAddr k ∉ RbCfg.cfgD.proxyAddrs := notin hm (by omega)
+  have h2 : netAddr k ∉ RbCfg.cfgD.cfgAddrs := notin hm (by omega)
+  have h3 : netAddr k ∉ RbCfg.cfgD.cliCfgAddrs := notin hm (by omega)
+  unfold addrQ; rw [if_neg h1, if_neg (not_or.2 ⟨h2, h3⟩)]
 
 theorem addrP_cfg (γ : Names) (k : Nat) (hk : k < maxS) :
     addrP (GF := GF) γ (cfgAddr k) = cfgP γ := by
-  unfold addrP; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  have h := count_le (cfgAddr k)
+  have hm := cfgAddr_mem hk
+  have h1 : cfgAddr k ∉ RbCfg.cfgD.proxyAddrs := notin hm (by omega)
+  have h2 : cfgAddr k ∉ RbCfg.cfgD.netAddrs := notin hm (by omega)
+  unfold addrP; rw [if_neg h1, if_neg h2, if_pos (Or.inl hm)]
 
 theorem addrQ_cfg (γ : Names) (k : Nat) (hk : k < maxS) :
     addrQ (GF := GF) γ (cfgAddr k) = cfgQ := by
-  unfold addrQ; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  have h := count_le (cfgAddr k)
+  have hm := cfgAddr_mem hk
+  have h1 : cfgAddr k ∉ RbCfg.cfgD.proxyAddrs := notin hm (by omega)
+  unfold addrQ; rw [if_neg h1, if_pos (Or.inl hm)]
 
 theorem addrP_cliCfg (γ : Names) (c : Nat) (hc : c < nC) :
     addrP (GF := GF) γ (cliCfgAddr c) = cfgP γ := by
-  unfold addrP; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases nC_cases c hc with rfl | rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  have h := count_le (cliCfgAddr c)
+  have hm := cliCfgAddr_mem hc
+  have h1 : cliCfgAddr c ∉ RbCfg.cfgD.proxyAddrs := notin hm (by omega)
+  have h2 : cliCfgAddr c ∉ RbCfg.cfgD.netAddrs := notin hm (by omega)
+  unfold addrP; rw [if_neg h1, if_neg h2, if_pos (Or.inr hm)]
 
 theorem addrQ_cliCfg (γ : Names) (c : Nat) (hc : c < nC) :
     addrQ (GF := GF) γ (cliCfgAddr c) = cfgQ := by
-  unfold addrQ; rw [range_maxS', range_nC]; simp only [List.foldr_cons, List.foldr_nil]
-  rcases nC_cases c hc with rfl | rfl | rfl | rfl | rfl | rfl <;> addr_pick
+  have h := count_le (cliCfgAddr c)
+  have hm := cliCfgAddr_mem hc
+  have h1 : cliCfgAddr c ∉ RbCfg.cfgD.proxyAddrs := notin hm (by omega)
+  unfold addrQ; rw [if_neg h1, if_pos (Or.inr hm)]
 
 end tables
 
-theorem protoAddrs_proxy (k : Nat) (hk : k < maxS) :
-    protoAddrs[3 * k]? = some (proxyAddr k) := by
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> rfl
-
-theorem protoAddrs_net (k : Nat) (hk : k < maxS) :
-    protoAddrs[3 * k + 1]? = some (netAddr k) := by
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> rfl
-
-theorem protoAddrs_cfg (k : Nat) (hk : k < maxS) :
-    protoAddrs[3 * k + 2]? = some (cfgAddr k) := by
-  rcases maxS_cases' k hk with rfl | rfl | rfl | rfl | rfl <;> rfl
-
-theorem protoAddrs_cliCfg (c : Nat) (hc : c < nC) :
-    protoAddrs[15 + c]? = some (cliCfgAddr c) := by
-  rcases nC_cases c hc with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+/-- An address of `protoAddrs`'s protocols. -/
+theorem shared_proto (γ : Names) (a : GoString) (ha : a ∈ protoAddrs) :
+    shared (GF := GF) γ ⊢ addrProto (Gg := G) a (addrP γ a) (addrQ γ a) := by
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 ha
+  unfold shared
+  iintro ⟨-, -, -, #Ha⟩
+  iapply (BigSepL.bigSepL_lookup hi) $$ Ha
 
 /-- Server `k`'s proxy address's protocols. -/
 theorem shared_proxyProto (γ : Names) (k : Nat) (hk : k < maxS) :
     shared (GF := GF) γ ⊢ addrProto (Gg := G) (proxyAddr k) (proxyP γ k) (proxyQ γ k) := by
-  unfold shared
-  iintro ⟨-, -, -, #Ha⟩
   rw [← addrP_proxy γ k hk, ← addrQ_proxy γ k hk]
-  iapply (BigSepL.bigSepL_lookup (protoAddrs_proxy k hk)) $$ Ha
+  exact shared_proto γ _ (by simp only [protoAddrs, List.mem_append]; simp [proxyAddr_mem hk])
 
 /-- Server `k`'s network address's protocols. -/
 theorem shared_netProto (γ : Names) (k : Nat) (hk : k < maxS) :
     shared (GF := GF) γ ⊢ addrProto (Gg := G) (netAddr k) (netP γ k) noneP := by
-  unfold shared
-  iintro ⟨-, -, -, #Ha⟩
   rw [← addrP_net γ k hk, ← addrQ_net γ k hk]
-  iapply (BigSepL.bigSepL_lookup (protoAddrs_net k hk)) $$ Ha
+  exact shared_proto γ _ (by simp only [protoAddrs, List.mem_append]; simp [netAddr_mem hk])
 
 /-- Server `k`'s configuration address's protocols. -/
 theorem shared_cfgProto (γ : Names) (k : Nat) (hk : k < maxS) :
     shared (GF := GF) γ ⊢ addrProto (Gg := G) (cfgAddr k) (cfgP γ) cfgQ := by
-  unfold shared
-  iintro ⟨-, -, -, #Ha⟩
   rw [← addrP_cfg γ k hk, ← addrQ_cfg γ k hk]
-  iapply (BigSepL.bigSepL_lookup (protoAddrs_cfg k hk)) $$ Ha
+  exact shared_proto γ _ (by simp only [protoAddrs, List.mem_append]; simp [cfgAddr_mem hk])
 
 /-- Client node `c`'s configuration address's protocols. -/
 theorem shared_cliCfgProto (γ : Names) (c : Nat) (hc : c < nC) :
     shared (GF := GF) γ ⊢ addrProto (Gg := G) (cliCfgAddr c) (cfgP γ) cfgQ := by
-  unfold shared
-  iintro ⟨-, -, -, #Ha⟩
   rw [← addrP_cliCfg γ c hc, ← addrQ_cliCfg γ c hc]
-  iapply (BigSepL.bigSepL_lookup (protoAddrs_cliCfg c hc)) $$ Ha
+  exact shared_proto γ _ (by simp only [protoAddrs, List.mem_append]; simp [cliCfgAddr_mem hc])
 
 end laws
 

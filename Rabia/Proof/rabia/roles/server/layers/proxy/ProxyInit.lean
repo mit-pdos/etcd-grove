@@ -26,7 +26,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
 /-- `RedisInit(id)` with the in-memory store (`StorageMode` 0): `nil`. -/
@@ -43,7 +43,7 @@ theorem wp_RedisInit (cf : RCfg) (id : w32) :
 
 theorem ProxyInit.wp_proof (hLog : rabia.internal.logger.InitLogger.spec (GF := GF))
     (hTcp : ProxyTcpInit.spec (GF := GF)) : ProxyInit.spec (GF := GF) := by
-  intro γ cf k γl γc ch id wg ledger hid hk
+  intro γ cf k γl γc ch id wg ledger hid hk hnc
   wp_start as ⟨#Hconf, #Hchans, #Hled, #Hslots, Haddr, Hboot⟩
   icases confRO_val $$ Hconf with ⟨%ps, #Hc⟩
   iStructNamed Hc
@@ -55,7 +55,7 @@ theorem ProxyInit.wp_proof (hLog : rabia.internal.logger.InitLogger.spec (GF := 
     iexact Hbc2p
   wp_auto
   wp_apply hLog cf $$ [$Hconf] as %lg #Hlok
-  wp_apply hTcp γ cf k γl id ch.c2p hid hk $$ [$Hconf $Haddr $Hbc2p $Hrc] as %t ⟨#Htcp, Htown⟩
+  wp_apply hTcp γ cf k γl id ch.c2p hid hk hnc $$ [$Hconf $Haddr $Hbc2p $Hrc] as %t ⟨#Htcp, Htown⟩
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %kv Hkv
   wp_apply wp_RedisInit cf $$ [$Hconf]
   wp_apply +noauto context.wp_Background

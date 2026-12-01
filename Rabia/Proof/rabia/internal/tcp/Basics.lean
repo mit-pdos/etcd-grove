@@ -46,7 +46,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- The `*bufio.Reader` `br` over the end `s` of the connection `cn` (protocol `P` towards `s`)
 has returned `R` (the lab's `ownReader br cv (recvTok cid side P) R`). -/
@@ -68,7 +68,7 @@ end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [_root_.Perennial.bufio.Assumptions] [net.Assumptions]
 
 /-- What a connection's reader has returned meets the protocol up to extension, one step later
@@ -99,7 +99,7 @@ end laws
 
 section pkg
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable [_root_.Perennial.io.Assumptions]
 
 /-- `io.EOF`'s value, from tcp's initialization. -/
@@ -128,7 +128,7 @@ end pkg
 
 section deps
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions]
 variable [msg_sem : rabia.internal.message.Assumptions]
@@ -158,7 +158,7 @@ end deps
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.internal.tcp.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]

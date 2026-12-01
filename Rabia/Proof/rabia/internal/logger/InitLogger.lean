@@ -20,7 +20,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode rabia.internal.config
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics] [package_sem : rabia.internal.logger.Assumptions]
 variable [github_com.rs.zerolog.Assumptions] [github_com.rs.zerolog.Hyps GF]
 

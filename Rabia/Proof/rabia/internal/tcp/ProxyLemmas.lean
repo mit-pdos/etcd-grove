@@ -25,9 +25,9 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
-theorem hs_prefix {c c' : Nat} (hc : c < 128) (hc' : c' < 128) {Y F : List w8}
+theorem hs_prefix {c c' : Nat} (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32) {Y F : List w8}
     (h : hsBytes c ++ Y <+: hsBytes c' ++ F) : c = c' := by
   have h1 := hsCmd_enc_len c hc
   have h2 := hsCmd_enc_len c' hc'
@@ -56,7 +56,7 @@ theorem proxyP_frameIs_hs (γ : Names) (k : Nat) (cid : Nat) :
   have hpre : model.frame bs <+: model.frame (encCmd (hsCmd c)) ++ frames (qs.map encCmd) := by
     have := (by simpa using Hext : model.frame bs <+: ext)
     exact this.trans hext
-  have := frame_prefix_inj hbs (hsCmd_enc_len c (by unfold nC at hc; omega)) hpre
+  have := frame_prefix_inj hbs (hsCmd_enc_len c (by have := nC_le; omega)) hpre
   exact ⟨_, this⟩
 
 /-- After the handshake: it is the client `c`'s (`c < nC`, `c mod nS = k`). -/
@@ -73,7 +73,7 @@ theorem proxyP_read_hs (γ : Names) (cf : RCfg) (k : Nat) (cid : Nat) (q : CmdV)
   obtain ⟨hc, hck, hext, -⟩ := Hp
   have hpre : model.frame (encCmd q) <+: model.frame (encCmd (hsCmd c)) ++ frames (qs.map encCmd) :=
     (by simpa using Hext : model.frame (encCmd q) <+: ext).trans hext
-  have he := frame_prefix_inj hq (hsCmd_enc_len c (by unfold nC at hc; omega)) hpre
+  have he := frame_prefix_inj hq (hsCmd_enc_len c (by have := nC_le; omega)) hpre
   have hqc := encCmd_inj he
   iexists c
   ipureintro; exact ⟨hc, hck, hqc⟩
@@ -96,7 +96,7 @@ theorem proxyP_frameIs (γ : Names) (k : Nat) (cid : Nat) (c : Nat) (hc : c < nC
   ipureintro
   obtain ⟨hc', -, hext, -, -, hb⟩ := Hp
   have h2 := Hext.trans hext
-  have hcc : c = c' := hs_prefix (by unfold nC at hc; omega) (by unfold nC at hc'; omega)
+  have hcc : c = c' := hs_prefix (by have := nC_le; omega) (by have := nC_le; omega)
     (Y := frames (qs.map encCmd) ++ model.frame bs) (by simpa [List.append_assoc] using h2)
   subst hcc
   have hpre := frames_decomp_pre (pre := hsBytes c) (A := qs.map encCmd) (L := qs'.map encCmd)
@@ -125,7 +125,7 @@ theorem proxyP_read (γ : Names) (k : Nat) (cid : Nat) (c : Nat) (hc : c < nC) (
   ihave ⟨%cf, %c', %qs', %Hp, #Hest, #Hreqs⟩ := proxyP_hub0 γ k cid ext hne $$ HQ
   obtain ⟨hc', -, hext, hlen, hidx, hb⟩ := Hp
   have h2 := Hext.trans hext
-  have hcc : c = c' := hs_prefix (by unfold nC at hc; omega) (by unfold nC at hc'; omega)
+  have hcc : c = c' := hs_prefix (by have := nC_le; omega) (by have := nC_le; omega)
     (Y := frames (qs.map encCmd) ++ model.frame (encCmd q)) (by simpa [List.append_assoc] using h2)
   subst hcc
   have hpre := frames_decomp_pre (pre := hsBytes c) (A := qs.map encCmd) (L := qs'.map encCmd)

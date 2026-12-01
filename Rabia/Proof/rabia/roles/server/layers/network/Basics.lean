@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 instance serLb_persistent (γs : GName) (l : List Bool) : Persistent (serLb (GF := GF) γs l) := by
   unfold serLb; infer_instance
@@ -114,8 +114,7 @@ theorem cfgIs_n_le (γ : Names) (cf : RCfg) :
   unfold cfgIs
   iintro ⟨-, %h⟩
   ipureintro
-  obtain ⟨h, -⟩ := h
-  unfold maxS; omega
+  exact Nat.le_of_eq h.2
 
 /-- The serializer appends `m` to `B_k` (the invariant's half joins its own). -/
 theorem bcast_append (γ : Names) (cf : RCfg) (k : Nat) (B : List MsgV) (m : MsgV) (hk : k < cf.n)
@@ -383,7 +382,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 section ghost2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- The serializer's step on the `R`-th forward `m` (log `bl ++ [b]`): `B_k ++ [m]` keeps its
 rounds in order, its client requests' permits, its other messages a prefix of `E_k`. -/
@@ -574,7 +573,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 section ghost3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- An object with registered requests is small (unfolds `Proto.lean`'s `objOk` and `Ghost.lean`'s
 `regFacts`: a missing law). The batch's bound (`≤ 10`, `ProxyBatchSize`) is not in `objOk` since

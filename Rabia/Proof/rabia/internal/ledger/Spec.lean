@@ -108,7 +108,7 @@ def sortProps (ts : List (ObjV × Nat)) : List (ObjV × Nat) := ts.mergeSort tal
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics]
 
 /-! Internal (the prover's): the encodings of the abstract state, its well-formedness, the lock
@@ -284,7 +284,7 @@ end defs
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics] [package_sem : rabia.internal.ledger.Assumptions]
 
 /-- `s.Reset()` on a zero slot (`&ledger.Slot{}`), then the lock's invariant allocated: the slot,

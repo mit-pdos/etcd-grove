@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 section alloc
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 
 /-- Insert a list of fresh keys into a ghost map, with their elements. -/
 theorem ghostMap_insert_list {K V : Type} [DecidableEq K] [Pos.Countable K] [Pos.Countable V]

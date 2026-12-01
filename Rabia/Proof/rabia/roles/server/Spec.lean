@@ -37,7 +37,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- The server `s`'s read-only fields (persistent): its id, `Done`, its layers. -/
 def serverRO (k : Nat) (ch : SrvChans) (s p n c : Loc) : IProp GF :=
@@ -84,12 +84,12 @@ end defs
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.roles.server.Assumptions]
 
 /-- `ServerInit(k, proxyAddr k, netAddr k)`: server `k` built from its share. -/
 abbrev ServerInit.spec : Prop :=
-  ∀ (γ : Names) (cf : RCfg) (k : Nat) (id : w32), id.toNat = k → k < cf.n →
+  ∀ (γ : Names) (cf : RCfg) (k : Nat) (id : w32), id.toNat = k → k < cf.n → nC < 2 ^ 30 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server ∗ confRO cf ∗ cfgIs γ.rab cf ∗
       serverCore γ k }}
     (App (App (App (Val (@! ServerInit)) (Val #id)) (Val #(proxyAddr k))) (Val #(netAddr k)))

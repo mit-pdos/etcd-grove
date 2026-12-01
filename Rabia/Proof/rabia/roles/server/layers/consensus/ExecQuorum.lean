@@ -23,7 +23,7 @@ set_option linter.unusedSectionVars false
 section reads
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 

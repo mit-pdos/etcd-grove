@@ -18,7 +18,7 @@ namespace Perennial.rabia
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model
 
 section ghostmaps
-variable {GF : BundledGFunctors} [AllG GF]
+variable {GF : BundledGFunctors} [AllG GF] [rabia.RbCfg]
 variable {K V : Type} [DecidableEq K] [Pos.Countable K] [Pos.Countable V]
 
 /-- A ghost map with the keys `ks`, each at `v`: its authority, one half of each element in a
@@ -104,7 +104,7 @@ end ghostmaps
 
 section rabia
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [rabia.RbCfg]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -118,6 +118,13 @@ theorem valid_empty : Valid (fun _ => none) := by
 def allWriters : List Writer :=
   (List.range nC).map Writer.cli ++ ((List.range maxS).map Writer.srv ++ [Writer.orch])
 
+theorem allWriters_nodup : allWriters.Nodup := by
+  unfold allWriters
+  rw [List.nodup_append, List.nodup_append]
+  refine ⟨List.nodup_range.map (fun _ _ h => Writer.cli.inj h),
+    ⟨List.nodup_range.map (fun _ _ h => Writer.srv.inj h), by simp, by simp⟩, ?_⟩
+  simp
+
 /-- The facts' invariant at the empty record, with the key-value state's other half and each
 writer's (empty) key set. -/
 theorem rabia_alloc (E : CoPset) :
@@ -125,7 +132,7 @@ theorem rabia_alloc (E : CoPset) :
       ([∗list] c ∈ List.range nC, keysOf γr (.cli c) []) ∗
       ([∗list] k ∈ List.range maxS, keysOf γr (.srv k) []) ∗ keysOf γr .orch [] := by
   imod ghost_map_alloc_empty (GF := GF) (K := FKey) (V := FVal) with ⟨%γf, Hf⟩
-  imod ghost_map_alloc_halves (GF := GF) ([] : List FKey) allWriters (by decide)
+  imod ghost_map_alloc_halves (GF := GF) ([] : List FKey) allWriters allWriters_nodup
     with ⟨%γk, %KS, Hk, Hkm, Hkl, %hKS⟩
   imod ghostVar_alloc (GF := GF) ([] : List GoString) with ⟨%γv, Hv⟩
   icases (ghostVar_split_half γv 1 ([] : List GoString)).1 $$ Hv with ⟨Hv1, Hv2⟩

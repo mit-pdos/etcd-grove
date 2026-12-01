@@ -162,7 +162,7 @@ end dec
 
 section masks
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [rabia.RbCfg]
 
 theorem pendN_rabia : (↑pendN : CoPset) ⊆ ⊤ \ rabiaE := by
   intro p hp
@@ -190,7 +190,7 @@ end masks
 
 section pend
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable [bvi : go.BasicIntoValInj] [package_sem : rabia.examples.rabianet.Assumptions]
 
 /-- Distinct outputs have distinct bytes. -/

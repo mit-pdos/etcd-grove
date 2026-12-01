@@ -23,7 +23,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 instance estab_persistent (γ : Names) (c k : Nat) (cid : Nat) :
     Persistent (estab (GF := GF) γ c k cid) := by unfold estab; infer_instance
@@ -118,28 +118,22 @@ theorem noneP_closed : ProtoPrefixClosed (GF := GF) noneP :=
   ProtoPrefixClosed.of_pure (fun _ W => W = []) (fun _ => rfl)
     (fun _ a b h hb => by subst hb; exact List.prefix_nil.mp h)
 
-theorem maxS_cases (k : Nat) (hk : k < maxS) : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by
-  unfold maxS at hk; omega
+theorem RCfg.n_le_maxS (cf : RCfg) (h : cf.Ok ∧ cf.n = maxS) : cf.n ≤ maxS := Nat.le_of_eq h.2
 
-theorem RCfg.n_le_maxS (cf : RCfg) (h : cf.Ok) : cf.n ≤ maxS := by
-  unfold RCfg.Ok at h; unfold maxS; omega
+theorem RCfg.n_pos (cf : RCfg) (h : cf.Ok ∧ cf.n = maxS) : 0 < cf.n := by
+  have := maxS_pos; omega
 
-theorem RCfg.n_pos (cf : RCfg) (h : cf.Ok) : 0 < cf.n := by
-  unfold RCfg.Ok at h; omega
-
-theorem cfgIs_ok (γ : RabiaNames) (cf : RCfg) : cfgIs (GF := GF) γ cf ⊢ ⌜cf.Ok⌝ := by
+theorem cfgIs_ok (γ : RabiaNames) (cf : RCfg) : cfgIs (GF := GF) γ cf ⊢ ⌜cf.Ok ∧ cf.n = maxS⌝ := by
   unfold cfgIs; iintro ⟨-, %h⟩; ipureintro; exact h
 
-theorem range_maxS : List.range maxS = [0, 1, 2, 3, 4] := by simp [maxS, List.range_succ]
-
-theorem hsCmd_enc_len (c : Nat) (hc : c < 128) : (encCmd (hsCmd c)).length < 2 ^ 32 := by
+theorem hsCmd_enc_len (c : Nat) (hc : c < 2 ^ 32) : (encCmd (hsCmd c)).length < 2 ^ 32 := by
+  have hv := Perennial.rabia.model.varint_length_le c 5 (by omega) (by omega)
   unfold encCmd hsCmd encScalar
-  rw [varint]
   have : (BitVec.ofNat 32 c).toNat = c := by simp; omega
   simp only [this]
-  split <;> simp [*]
+  split <;> simp <;> omega
 
-theorem hsBytes_inj (c c' : Nat) (hc : c < 128) (hc' : c' < 128)
+theorem hsBytes_inj (c c' : Nat) (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32)
     (h : hsBytes c <+: hsBytes c' ∨ hsBytes c' <+: hsBytes c) : c = c' := by
   have h1 := hsCmd_enc_len c hc
   have h2 := hsCmd_enc_len c' hc'

@@ -28,7 +28,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- Client `c` establishes its connection `cid` to proxy `k` (once: its token). -/
 theorem estab_set (γ : Names) (c k : Nat) (cid : Nat) :
@@ -91,7 +91,7 @@ theorem proxyQ_read (γ : Names) (k : Nat) (cid : Nat) (c : Nat) (hc : c < nC) (
   ihave ⟨%c', %rs', #Hs', %Hp, #Hreps⟩ := proxyQ_hub γ k cid ext hne $$ HQ
   obtain ⟨hc', hext, hb⟩ := Hp
   ihave %Hcmp := sentLb_agree cid false (hsBytes c) (hsBytes c') $$ [$Hs $Hs']
-  have hcc : c = c' := hsBytes_inj c c' (by unfold nC at hc; omega) (by unfold nC at hc'; omega) Hcmp
+  have hcc : c = c' := hsBytes_inj c c' (by have := nC_le; omega) (by have := nC_le; omega) Hcmp
   subst hcc
   have hpre := frames_decomp (A := rs.map encCmd) (L := rs'.map encCmd) (b := encCmd q) (X := [])
     (by simpa using hrs) (by simpa using hb) hq (by simpa using Hext.trans hext)
@@ -108,7 +108,7 @@ end lemmas
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.internal.tcp.Assumptions] [sync.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
@@ -400,7 +400,7 @@ theorem wp_ClientTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (
       isplitr
       · ileft; ipureintro; rfl
       iapply BigSepL.bigSepL_nil.2; iempintro
-    have hlen : (encCmd (hsCmd c)).length < 2 ^ 32 := hsCmd_enc_len c (by unfold nC at hc; omega)
+    have hlen : (encCmd (hsCmd c)).length < 2 ^ 32 := hsCmd_enc_len c (by have := nC_le; omega)
     wp_apply wp_cmdMarshalWriteFlush D «$r0_ptr» _ (hsCmd c) bw cid false _ [] [] _
       $$ [$Hmpkg $«$r0» $Hrep $Hbw] as %e ⟨%sent', %pend', %Hs, Hw⟩
     · isplitr

@@ -22,7 +22,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.roles.server.layers.network.Assumptions]
 
 set_option goose.wp.extras true
@@ -128,12 +128,12 @@ theorem Network.MsgRouter.wp_proof (hM : Msg.Marshal.spec (GF := GF)) :
     ihave %Hchslen := ownSlice_len _ _ _ $$ Hchs
     icases replyOk_phase γ cf j m $$ Hok with ⟨Hok, %Hph⟩
     have hjZ : sint.Z (W64 (uint.Z v.Phase')) = (j : Int) := by
-      rw [Hf.2.1, ← Hph]; have : j < 5 := by unfold maxS at hnS; omega
+      rw [Hf.2.1, ← Hph]; have : j < 5 := by have := maxS_le; omega
       word
     have Hid : 0 ≤ sint.Z (W64 (uint.Z v.Phase')) ∧ sint.Z (W64 (uint.Z v.Phase')) < sint.Z ssl.len := by
       have hlen : sint.Z ssl.len = (cf.n : Int) := by
         have h1 := Hchslen.1; rw [Hlens.1] at h1; have h2 := Hchslen.2
-        unfold maxS at hnS; word
+        have := maxS_le; word
       rw [hjZ, hlen]; omega
     simp only [Hid, _root_.and_self, ↓reduceIte]
     obtain ⟨cj, Hcj⟩ : ∃ cj, chs[j]? = some cj := ⟨_, List.getElem?_eq_getElem (by omega)⟩

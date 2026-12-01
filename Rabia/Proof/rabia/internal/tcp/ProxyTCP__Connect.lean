@@ -32,7 +32,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- The table with client `c'`'s entry replaced. -/
 theorem table_update (γ : Names) (cs : List Loc) (chs : List GoChan) (c' : Nat) (cl : Loc)
@@ -107,7 +107,7 @@ end lemmas
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
 variable [sem : go.Semantics] [package_sem : rabia.internal.tcp.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
@@ -149,7 +149,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
   · iexists _; iframe
     rw [show sint.nat (W64 0) = 0 from rfl, Nat.sub_zero]
     iframe
-    ipureintro; unfold nC; constructor <;> word
+    ipureintro; have := nC_le; constructor <;> word
   wp_for HI
   wp_if_destruct
   · wp_apply (net.Listener.Accept.spec_addrOk D.accept) t l x (proxyAddr k)
@@ -207,10 +207,11 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
         ihave %Hsl' := ownSlice_len _ _ _ $$ Hscs
         ihave %Hrl := ownSlice_len _ _ _ $$ Hrds
         ihave %Hwl := ownSlice_len _ _ _ $$ Hwrs
-        have hcn : c' < 6 := hc'
+        have hcn : c' < nC := hc'
+        have hcn32 := nC_le
         have hi : sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32))) = (c' : Int) := by
           word
-        have hb : ∀ (sl : GoSlice), 6 = sint.nat sl.len → 0 ≤ sint.Z sl.len →
+        have hb : ∀ (sl : GoSlice), nC = sint.nat sl.len → 0 ≤ sint.Z sl.len →
             (0 ≤ sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32))) ∧
               sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32))) < sint.Z sl.len) := by
           intro sl h2 h3; rw [hi]; constructor <;> word
@@ -241,19 +242,19 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
           simp only [hbc, _root_.and_self, ↓reduceIte]
           have hix : (sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32)))).toNat = c' := by rw [hi]; simp
           wp_apply wp_store_slice_index cns _ cs conn_ptr $$ [Hcns] as Hcns
-          · iframe; ipureintro; rw [hi, hl2]; unfold nC; omega
+          · iframe; ipureintro; rw [hi, hl2]; have := nC_le; omega
           wp_apply (chan.wp_make2 (V := Command) (W64 500000)) as %nch %γn ⟨#Hn, -, Hno⟩
           · ipureintro; decide
           imod start_bag (repP (GF := GF) γ c') (.Buffered []) nch γn (by simp) $$ Hn Hno with #Hnb
           simp only [hbs, _root_.and_self, ↓reduceIte]
           wp_apply wp_store_slice_index scs _ chs nch $$ [Hscs] as Hscs
-          · iframe; ipureintro; rw [hi, hl1]; unfold nC; omega
+          · iframe; ipureintro; rw [hi, hl1]; have := nC_le; omega
           simp only [hbw, _root_.and_self, ↓reduceIte]
           wp_apply wp_store_slice_index wrs _ ws bw $$ [Hwrs] as Hwrs
-          · iframe; ipureintro; rw [hi, hl4]; unfold nC; omega
+          · iframe; ipureintro; rw [hi, hl4]; have := nC_le; omega
           simp only [hbr, _root_.and_self, ↓reduceIte]
           wp_apply wp_store_slice_index rds _ rs br $$ [Hrds] as Hrds
-          · iframe; ipureintro; rw [hi, hl3]; unfold nC; omega
+          · iframe; ipureintro; rw [hi, hl3]; have := nC_le; omega
           rw [hix]
           simp only [hbs, _root_.and_self, ↓reduceIte]
           wp_apply wp_load_slice_index scs _ (chs.set c' nch) _ nch hbs.1 $$ [Hscs] with Hscs
@@ -272,7 +273,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
             isplitr
             · ipureintro; simp [hl1, hl2, hl3, hl4]
             iexact Hents'
-          have hi6 : sint.nat i < nC := by unfold nC at Hi ⊢; word
+          have hi6 : sint.nat i < nC := by have := nC_le; word
           wp_apply wp_wgAdd wg (2 * (nC - sint.nat i)) 2 (by omega) (by omega) $$ [$Hwg] as ⟨Hwg, Htoks⟩
           icases wgToks_split wg 1 $$ Htoks with ⟨Htok1, Htoks⟩
           icases wgToks_split wg 0 $$ Htoks with ⟨Htok2, -⟩
@@ -291,26 +292,26 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
           wp_for_post
           iframe
           iexists i + W64 1
-          rw [show nC - sint.nat (i + W64 1) = nC - sint.nat i - 1 by unfold nC at hi6 ⊢; word,
+          rw [show nC - sint.nat (i + W64 1) = nC - sint.nat i - 1 by have := nC_le; word,
             show 2 * (nC - sint.nat i - 1) = 2 * (nC - sint.nat i) - 2 by omega]
           iframe
           ipureintro; unfold nC at hi6 ⊢; constructor <;> word
         simp only [hbc, _root_.and_self, ↓reduceIte]
         have hix : (sint.Z (W64 (uint.Z (BitVec.ofNat 32 c' : w32)))).toNat = c' := by rw [hi]; simp
         wp_apply wp_store_slice_index cns _ cs conn_ptr $$ [Hcns] as Hcns
-        · iframe; ipureintro; rw [hi, hl2]; unfold nC; omega
+        · iframe; ipureintro; rw [hi, hl2]; have := nC_le; omega
         wp_apply (chan.wp_make2 (V := Command) (W64 500000)) as %nch %γn ⟨#Hn, -, Hno⟩
         · ipureintro; decide
         imod start_bag (repP (GF := GF) γ c') (.Buffered []) nch γn (by simp) $$ Hn Hno with #Hnb
         simp only [hbs, _root_.and_self, ↓reduceIte]
         wp_apply wp_store_slice_index scs _ chs nch $$ [Hscs] as Hscs
-        · iframe; ipureintro; rw [hi, hl1]; unfold nC; omega
+        · iframe; ipureintro; rw [hi, hl1]; have := nC_le; omega
         simp only [hbw, _root_.and_self, ↓reduceIte]
         wp_apply wp_store_slice_index wrs _ ws bw $$ [Hwrs] as Hwrs
-        · iframe; ipureintro; rw [hi, hl4]; unfold nC; omega
+        · iframe; ipureintro; rw [hi, hl4]; have := nC_le; omega
         simp only [hbr, _root_.and_self, ↓reduceIte]
         wp_apply wp_store_slice_index rds _ rs br $$ [Hrds] as Hrds
-        · iframe; ipureintro; rw [hi, hl3]; unfold nC; omega
+        · iframe; ipureintro; rw [hi, hl3]; have := nC_le; omega
         rw [hix]
         simp only [hbs, _root_.and_self, ↓reduceIte]
         wp_apply wp_load_slice_index scs _ (chs.set c' nch) _ nch hbs.1 $$ [Hscs] with Hscs
@@ -329,7 +330,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
           isplitr
           · ipureintro; simp [hl1, hl2, hl3, hl4]
           iexact Hents'
-        have hi6 : sint.nat i < nC := by unfold nC at Hi ⊢; word
+        have hi6 : sint.nat i < nC := by have := nC_le; word
         wp_apply wp_wgAdd wg (2 * (nC - sint.nat i)) 2 (by omega) (by omega) $$ [$Hwg] as ⟨Hwg, Htoks⟩
         icases wgToks_split wg 1 $$ Htoks with ⟨Htok1, Htoks⟩
         icases wgToks_split wg 0 $$ Htoks with ⟨Htok2, -⟩
@@ -348,7 +349,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
         wp_for_post
         iframe
         iexists i + W64 1
-        rw [show nC - sint.nat (i + W64 1) = nC - sint.nat i - 1 by unfold nC at hi6 ⊢; word,
+        rw [show nC - sint.nat (i + W64 1) = nC - sint.nat i - 1 by have := nC_le; word,
           show 2 * (nC - sint.nat i - 1) = 2 * (nC - sint.nat i) - 2 by omega]
         iframe
         ipureintro; unfold nC at hi6 ⊢; constructor <;> word

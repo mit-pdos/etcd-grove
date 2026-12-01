@@ -22,7 +22,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.roles.server.layers.network.Assumptions]
 
 set_option goose.wp.extras true
@@ -78,7 +78,7 @@ theorem Network.MsgSerializer.wp_proof (hM : Msg.Marshal.spec (GF := GF)) :
   imodintro
   have hlen3 : sint.Z ssl.len = (cf.n : Int) := by
     have h1 := Hchslen.1; rw [Hlens.1] at h1; have h2 := Hchslen.2
-    unfold maxS at hnS; word
+    have := maxS_le; word
   have hγs3 : γs.length = cf.n := Hlens.2
   have hchs3 : chs.length = cf.n := Hlens.1
   ihave HI : (∃ (i : w64) (tv : GoChan), "i" ∷ i_ptr ↦ i ∗ "t" ∷ t_ptr ↦ tv ∗ "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ (cf.n : Int)⌝ ∗
@@ -96,7 +96,7 @@ theorem Network.MsgSerializer.wp_proof (hM : Msg.Marshal.spec (GF := GF)) :
   · rw [hlen3] at Hif
     have Hid : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z ssl.len := ⟨Hi.1, by rw [hlen3]; exact Hif⟩
     simp only [Hid, _root_.and_self, ↓reduceIte]
-    have hin : sint.nat i < cf.n := by unfold maxS at hnS; word
+    have hin : sint.nat i < cf.n := by have := maxS_le; word
     have hγlt : sint.nat i < γs.length := by omega
     obtain ⟨cj, Hcj⟩ : ∃ cj, chs[sint.nat i]? = some cj := ⟨_, List.getElem?_eq_getElem (by omega)⟩
     obtain ⟨γo, Hγo⟩ : ∃ γo, γs[sint.nat i]? = some γo := ⟨_, List.getElem?_eq_getElem (by omega)⟩
@@ -134,7 +134,7 @@ theorem Network.MsgSerializer.wp_proof (hM : Msg.Marshal.spec (GF := GF)) :
       iframe
     iexact Hrest
   · -- the broadcast done: the next forward
-    have hi3 : sint.nat i = cf.n := by rw [hlen3] at Hif; unfold maxS at hnS; word
+    have hi3 : sint.nat i = cf.n := by rw [hlen3] at Hif; have := maxS_le; word
     rw [hi3, show γs.drop cf.n = [] by rw [← hγs3]; simp, show γs.take cf.n = γs by rw [← hγs3]; simp]
     wp_for_post
     iframe

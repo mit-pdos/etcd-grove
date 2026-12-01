@@ -58,7 +58,7 @@ def slotN (k s : Nat) : Namespace :=
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 
 /-- `l` is a prefix of slot `s`'s queue notifications (persistent). -/
 def qLb (γc : ConsNames) (s : Nat) (l : List (Option Nat)) : IProp GF :=
@@ -343,7 +343,7 @@ end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 
 /-! ### slotsInv_alloc's helpers (fork F1) -/
 
@@ -606,7 +606,7 @@ end laws
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
 /-- `ConsensusInit(k, 0, done, wg, NetToMsgHandler, MsgHandlerToNet, NetToConExecutor,

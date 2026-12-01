@@ -26,7 +26,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
 variable [sem : go.Semantics] [package_sem : rabia.internal.tcp.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj] [sync.Assumptions]
 
@@ -50,10 +50,10 @@ theorem table_init (γ : Names) (n : Nat) :
   ileft; ipureintro; exact hx'
 
 theorem ProxyTcpInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)) : ProxyTcpInit.spec (GF := GF) := by
-  intro γ cf k γl id toProxy hid hk
+  intro γ cf k γl id toProxy hid hk hnc
   wp_start as ⟨#Hconf, #Hsh, #Hc2p, Hrcpts⟩
-  ihave %Hok := confRO_ok cf $$ Hconf
-  ihave #Hproto := shared_proxyProto γ k (Nat.lt_of_lt_of_le hk (RCfg.n_le_maxS cf Hok)) $$ Hsh
+  ihave %Hn := confRO_n cf $$ Hconf
+  ihave #Hproto := shared_proxyProto γ k (Nat.lt_of_lt_of_le hk (Nat.le_of_eq Hn)) $$ Hsh
   ihave %Haddr := addrTok_ok (proxyAddr k) $$ [Hproto]
   · iapply addrProto_tok $$ Hproto
   unfold confRO
@@ -85,7 +85,7 @@ theorem ProxyTcpInit.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG)
     wp_auto
     wp_apply (chan.wp_make1 (V := Unit)) as %done %γd ⟨#Hdone, -, Hdo⟩
     imod start_bag (doneP (GF := GF)) .Idle done γd (by simp) $$ Hdone Hdo with #Hdb
-    imod wg_alloc «$v1_ptr» (2 * nC) (by decide) $$ «$v1» with Hwg
+    imod wg_alloc «$v1_ptr» (2 * nC) (by unfold wgMax; omega) $$ «$v1» with Hwg
     wp_apply (wp_slice_make2 (V := GoChan) _) as %scs ⟨Hscs, -⟩
     · ipureintro; decide
     wp_apply (wp_slice_make2 (V := Loc) _) as %cns ⟨Hcns, -⟩

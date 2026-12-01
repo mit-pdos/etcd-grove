@@ -19,7 +19,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia sync
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable [sync.Assumptions]
 
 /-- `d` routines' rights to call `Done`. -/
@@ -156,7 +156,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode sync sync.join
 
 section join2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable [sync.Assumptions]
 
 /-- The join idiom's `Add(2)` from a fresh adder: two `Done` permissions with `P1`, `P2`. -/

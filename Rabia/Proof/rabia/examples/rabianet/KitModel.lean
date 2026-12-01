@@ -159,7 +159,7 @@ theorem kv_step_kvB (i : KIn) (σ σ' : KSt) (o : KvOutput GoString)
 
 section base
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [rabia.RbCfg]
 
 /-- **The far side's store**: Rabia's key-value map (see the file header). -/
 def kvR (γ : Names) : RBase GF KSt KIn KIn KOut where
@@ -239,7 +239,7 @@ end model
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics]
 
 /-- One entry: its key and value, its old and new pending values (read-only). -/
@@ -283,7 +283,7 @@ end spec
 
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics]
 variable [package_sem' : rabia.examples.rabianet.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]

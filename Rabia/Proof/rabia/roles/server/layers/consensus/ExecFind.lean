@@ -154,14 +154,14 @@ theorem af_exLog_snoc_none {L : List MsgV} {t ρ : Nat} {m : MsgV} (hok : ExLogO
 section reads
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS] [math.rand.Hyps GF]
 
 /-- The configuration's fact and its validity. -/
 theorem cfgIs_fact (γ : Names) :
     cfgIs (GF := GF) γ.rab cf ⊢ fact γ.rab (cfgFact cf).1 (cfgFact cf).2 ∗ ⌜cf.Ok⌝ := by
-  unfold cfgIs cfgFact; iintro ⟨#H, %h⟩; iframe H; ipureintro; exact h
+  unfold cfgIs cfgFact; iintro ⟨#H, %h⟩; iframe H; ipureintro; exact h.1
 
 theorem cf_bounds (hc : cf.Ok) : 1 ≤ cf.f ∧ cf.n ≤ 5 ∧ 2 ≤ cf.q ∧ cf.q ≤ cf.n ∧ cf.maj ≤ 3 ∧
     cf.mpf ≤ 5 ∧ cf.fp1 ≤ 3 ∧ cf.maj ≤ cf.q := by
@@ -593,7 +593,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 section find
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS] [math.rand.Hyps GF]
 

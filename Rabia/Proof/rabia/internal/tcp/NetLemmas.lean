@@ -31,10 +31,10 @@ theorem bcastPart_prefix {a b : List MsgV} (h : a <+: b) : bcastPart a <+: bcast
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-- Two handshakes' streams, one a prefix of the other, are the same server's. -/
-theorem hs_prefix' {c c' : Nat} (hc : c < 128) (hc' : c' < 128) {Y F : List w8}
+theorem hs_prefix' {c c' : Nat} (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32) {Y F : List w8}
     (h : hsBytes c ++ Y <+: hsBytes c' ++ F) : c = c' := by
   have h1 := hsCmd_enc_len c hc
   have h2 := hsCmd_enc_len c' hc'
@@ -125,7 +125,7 @@ theorem netP_frameIs (γ : Names) (k : Nat) (cid : Nat) (X : Nat) (hX : X < maxS
   ipureintro
   obtain ⟨hX', hn', hext, hb⟩ := Hp
   have h2 := Hext.trans hext
-  have hxx : X = X' := hs_prefix' (by unfold maxS at hX; omega) (by unfold maxS at hn'; omega)
+  have hxx : X = X' := hs_prefix' (by have := maxS_le; omega) (by have := maxS_le; omega)
     (Y := frames (l.map encMsg) ++ model.frame bs) (by simpa [List.append_assoc] using h2)
   subst hxx
   have hpre := frames_decomp_pre (pre := hsBytes X) (A := l.map encMsg) (L := fs.map encMsg)
@@ -158,7 +158,7 @@ theorem netP_read (γ : Names) (cf : RCfg) (k : Nat) (cid : Nat) (X : Nat) (hX :
   obtain ⟨hX', hext, hb⟩ := Hp
   have h2 := Hext.trans hext
   have hn := RCfg.n_le_maxS cf Hok
-  have hxx : X = X' := hs_prefix' (by unfold maxS at hX; omega) (by unfold maxS at hn; omega)
+  have hxx : X = X' := hs_prefix' (by have := maxS_le; omega) (by have := maxS_le; omega)
     (Y := frames (l.map encMsg) ++ model.frame (encMsg m))
     (by simpa [List.append_assoc] using h2)
   subst hxx
@@ -194,7 +194,7 @@ theorem netP_frameIs_hs (γ : Names) (k : Nat) (cid : Nat) :
   have hpre : model.frame bs <+: model.frame (encCmd (hsCmd X')) ++ frames (fs.map encMsg) := by
     have := (show model.frame bs <+: ext by simpa using Hext)
     exact this.trans hext
-  have := frame_prefix_inj hbs (hsCmd_enc_len X' (by unfold maxS at hn'; omega)) hpre
+  have := frame_prefix_inj hbs (hsCmd_enc_len X' (by have := maxS_le; omega)) hpre
   exact ⟨_, this⟩
 
 /-- After the handshake on a `netP` stream: it is server `X`'s (`X < nS`). -/
@@ -218,7 +218,7 @@ theorem netP_read_hs (γ : Names) (cf : RCfg) (k : Nat) (cid : Nat) (q : CmdV)
   have hpre : model.frame (encCmd q) <+: model.frame (encCmd (hsCmd X)) ++ frames (fs.map encMsg) := by
     have := (show model.frame (encCmd q) <+: ext by simpa using Hext)
     exact this.trans hext
-  have he := frame_prefix_inj hq (hsCmd_enc_len X (by unfold maxS at hn; omega)) hpre
+  have he := frame_prefix_inj hq (hsCmd_enc_len X (by have := maxS_le; omega)) hpre
   exact ⟨X, hX, encCmd_inj he⟩
 
 end lemmas

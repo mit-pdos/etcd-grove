@@ -33,19 +33,19 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics]
 
-/-- The servers' network addresses (`Conf.Peers`): the first `n` server nodes' (`peers`). -/
+/-- The servers' network addresses (`Conf.Peers`, the driver's `netAddrs(d)`): server `k`'s at `k`. -/
 def peerStrs (cf : model.RCfg) : List GoString := (List.range cf.n).map netAddr
 
-/-- `Conf` after the kit's `configure(ps, conf)` in configuration `cf` (`kit.go`'s fields, then
-`CalcConstants`, then `LenBlockArray`). -/
+/-- `Conf` after the driver's `configure(ps, conf, nc)` in configuration `cf` (`rabianet.go`'s
+fields, then `CalcConstants`, then `LenBlockArray`); `NClients` the deployment's `nC`. -/
 def confVal (cf : model.RCfg) (ps : GoSlice) : Config :=
   { Role' := go!"svr", Id' := [], ControllerAddr' := [], ProjectFolder' := go!"/tmp/rabia-net",
     LogLevel' := go!"warn", SvrIp' := [], ProxyPort' := [], NetworkPort' := [], Peers' := ps,
     ProxyAddr' := [], ClosedLoop' := true, NServers' := W64 cf.n, NFaulty' := W64 cf.f,
-    NClients' := W64 6, NConcurrency' := W64 1, NClientRequests' := W64 8,
+    NClients' := W64 nC, NConcurrency' := W64 1, NClientRequests' := W64 8,
     ClientThinkTime' := W64 0, ClientBatchSize' := W64 1, ProxyBatchSize' := W64 cf.batchSize,
     ProxyBatchTimeout' := W64 (cf.batchMs * 1000000), NetworkBatchSize' := W64 0,
     NetworkBatchTimeout' := W64 0, NMinusF' := W64 cf.q, Majority' := W64 cf.maj,
@@ -58,7 +58,7 @@ def confVal (cf : model.RCfg) (ps : GoSlice) : Config :=
 
 /-- `Conf` holds the deployment's configuration `cf`, read-only (persistent). -/
 def confRO (cf : model.RCfg) : IProp GF :=
-  iprop(⌜cf.Ok⌝ ∗ ∃ ps, (globalAddr Conf ↦□ confVal cf ps : IProp GF) ∗ ps ↦*□ peerStrs cf)
+  iprop(⌜cf.Ok ∧ cf.n = maxS⌝ ∗ ∃ ps, (globalAddr Conf ↦□ confVal cf ps : IProp GF) ∗ ps ↦*□ peerStrs cf)
 
 /-- The configuration's value (a law: clients do not unfold `confRO`). -/
 theorem confRO_val (cf : model.RCfg) :
@@ -67,7 +67,11 @@ theorem confRO_val (cf : model.RCfg) :
 
 /-- The configuration is one `choose` can pick (H2-ledger-1). -/
 theorem confRO_ok (cf : model.RCfg) : confRO (GF := GF) cf ⊢ ⌜cf.Ok⌝ := by
-  unfold confRO; iintro ⟨%h, -⟩; ipureintro; exact h
+  unfold confRO; iintro ⟨%h, -⟩; ipureintro; exact h.1
+
+/-- The configuration's servers are the deployment's. -/
+theorem confRO_n (cf : model.RCfg) : confRO (GF := GF) cf ⊢ ⌜cf.n = maxS⌝ := by
+  unfold confRO; iintro ⟨%h, -⟩; ipureintro; exact h.2
 
 instance confRO_persistent (cf : model.RCfg) : Persistent (confRO (GF := GF) cf) := by
   unfold confRO; infer_instance
@@ -77,7 +81,7 @@ end defs
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics] [package_sem : rabia.internal.config.Assumptions]
 
 /-- `(*Config).CalcConstants()`: the derived constants (`n - f`, quorums, lengths, sizes,

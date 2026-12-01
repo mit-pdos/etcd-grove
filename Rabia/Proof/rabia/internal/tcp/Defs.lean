@@ -39,12 +39,12 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net rabia.internal.
 abbrev wgN : Namespace := rabiaR.@"tcp_wg"
 
 /-- The bound on a wait group's routines (`2 * nC` for a proxy, `2 * n` for a network endpoint,
-`2` for a client). -/
-def wgMax : Nat := 64
+`2` for a client): Go's `WaitGroup` counter is an `int32`. -/
+def wgMax : Nat := 2 ^ 31 - 1
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 
 /-! ## Wait groups -/
 

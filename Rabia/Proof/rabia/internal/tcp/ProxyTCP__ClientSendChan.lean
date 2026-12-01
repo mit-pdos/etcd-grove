@@ -23,7 +23,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
 variable [sem : go.Semantics] [package_sem : rabia.internal.tcp.Assumptions]
 
 set_option goose.wp.extras true
@@ -41,12 +41,12 @@ theorem ProxyTCP.ClientSendChan.wp_proof : ProxyTCP.ClientSendChan.spec (GF := G
   ihave %Hcl := ownSlice_len _ _ _ $$ Hcns
   ihave %Hsl := ownSlice_len _ _ _ $$ Hscs
   have hi : sint.Z (W64 (uint.Z cid)) = (cid.toNat : Int) := by
-    unfold nC at hcid; word
+    have := nC_le; word
   obtain ⟨hl1, hl2, hl3, hl4⟩ := Hlen
   have hb : 0 ≤ sint.Z (W64 (uint.Z cid)) ∧ sint.Z (W64 (uint.Z cid)) < sint.Z cns.len := by
-    unfold nC at hcid hl2; rw [hi]; constructor <;> word
+    have := nC_le; rw [hi]; constructor <;> word
   have hb' : 0 ≤ sint.Z (W64 (uint.Z cid)) ∧ sint.Z (W64 (uint.Z cid)) < sint.Z scs.len := by
-    unfold nC at hcid hl1; rw [hi]; constructor <;> word
+    have := nC_le; rw [hi]; constructor <;> word
   list_elem cs cid.toNat as cl
   list_elem chs cid.toNat as ch
   simp only [hb, and_self, ↓reduceIte]

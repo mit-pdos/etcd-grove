@@ -25,7 +25,7 @@ set_option linter.unusedSectionVars false
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
@@ -138,7 +138,7 @@ theorem hLoop_next (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames) (c 
 
 /-- Server `X`'s broadcast log's invariant, from the shared state. -/
 theorem mh_cf_n_le {cf : RCfg} (hc : cf.Ok) : cf.n ≤ maxS := by
-  unfold RCfg.Ok at hc; unfold maxS; omega
+  unfold RCfg.Ok at hc; have := maxS_le; omega
 
 theorem shared_bcast (γ : Names) (X : Nat) (hX : X < maxS) :
     shared (GF := GF) γ ⊢ inv (bcastN X) (bcastInv γ X) := by
@@ -590,7 +590,7 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
     Consensus.MsgHandler.spec (GF := GF) := fun γ cf k γl γc ch c => by
   wp_start as ⟨#Hconf, #Hsh, #Hcfg, Hres⟩
   ihave %hcok : ⌜cf.Ok⌝ $$ [Hcfg]
-  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h
+  · unfold cfgIs; icases Hcfg with ⟨-, %h⟩; ipureintro; exact h.1
   iapply fupd_wp
   imod hLoop_init γ k γl γc ch c $$ Hres with ⟨#Hro, HI⟩
   imodintro

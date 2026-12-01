@@ -33,7 +33,7 @@ local macro "ledger_load" : tactic =>
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [rabia.RbCfg]
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
@@ -135,7 +135,7 @@ theorem hstep_agree (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames) (s
   ipureintro; exact h
 
 theorem cf_n_le {cf : RCfg} (hc : cf.Ok) : cf.n ≤ maxS := by
-  unfold RCfg.Ok at hc; unfold maxS; omega
+  unfold RCfg.Ok at hc; have := maxS_le; omega
 
 theorem cf_q_pos {cf : RCfg} (hc : cf.Ok) : 0 < cf.q ∧ cf.q ≤ cf.n := by
   unfold RCfg.Ok at hc; unfold RCfg.q; omega

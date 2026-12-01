@@ -33,7 +33,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [rabia.RbCfg]
 variable [package_sem : rabia.internal.tcp.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
@@ -107,7 +107,7 @@ theorem wp_NetTCP_dialing (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k :
   iStructNamed Hc2
   ihave %Hpl := ownSlice_len _ _ _ $$ Hps
   ihave %Hok := cfgIs_ok γ.rab cf $$ Hcf
-  have hn5 : cf.n ≤ 5 := RCfg.n_le_maxS cf Hok
+  have hn5 : cf.n ≤ 255 := Nat.le_trans (RCfg.n_le_maxS cf Hok) maxS_le
   have hps : ps.len = W64 cf.n := by
     have h1 := Hpl.1; simp only [config.peerStrs, List.length_map, List.length_range] at h1; word
   wp_auto
@@ -129,7 +129,7 @@ theorem wp_NetTCP_dialing (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k :
   wp_if_destruct
   · obtain ⟨hi0, hi3, hγs, hcl, hsl, hwl⟩ := Hi
     have hjn : sint.nat i < cf.n := by word
-    have hjm : sint.nat i < maxS := by unfold maxS; omega
+    have hjm : sint.nat i < maxS := by have := maxS_le; omega
     have hix : (sint.Z i).toNat = sint.nat i := rfl
     have hbp : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z ps.len := by rw [hps]; constructor <;> word
     simp only [hbp, _root_.and_self, ↓reduceIte]
@@ -364,9 +364,9 @@ theorem wp_NetTCP_accepting (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
   icases Hli with ⟨%tl, %x, %Htl, #Hlt⟩
   subst Htl
   ihave %Hok := cfgIs_ok γ.rab cf $$ Hcf
-  have hn5 : cf.n ≤ 5 := RCfg.n_le_maxS cf Hok
+  have hn5 : cf.n ≤ 255 := Nat.le_trans (RCfg.n_le_maxS cf Hok) maxS_le
   have hNZ : sint.Z (W64 (cf.n : Int)) = cf.n := by word
-  ihave #Hproto := shared_netProto γ k (by unfold maxS; omega) $$ Hsh
+  ihave #Hproto := shared_netProto γ k (by have := maxS_le; omega) $$ Hsh
   ihave #Hconf' := Hconf
   iunfold confRO at Hconf'
   icases Hconf' with ⟨-, %ps, #Hc, -⟩
@@ -651,7 +651,7 @@ theorem NetTCP.Connect.wp_proof (D : TcpDeps (GF := GF)) : NetTCP.Connect.spec (
   intro γ cf k γl γr t hk
   wp_start as ⟨#Hconf, #Hsh, #Hcf, #Hrecv, Hown, Hlogs⟩
   ihave %Hok := cfgIs_ok γ.rab cf $$ Hcf
-  have hn5 : cf.n ≤ 5 := RCfg.n_le_maxS cf Hok
+  have hn5 : cf.n ≤ 255 := Nat.le_trans (RCfg.n_le_maxS cf Hok) maxS_le
   unfold netTcpOwn
   icases Hown with ⟨%li, %lid, %done, %wg, %scs, %rcs, %sns, %rds, %wrs, %chs0, %ss0, %rs0, %ws0,
     %hk', #HId, #HL, Hl, #HD, #Hdone, #HWg, Hwg, #HSC, Hscs, #HRC, Hrcs, #HSN, Hsns, #HRD, Hrds,

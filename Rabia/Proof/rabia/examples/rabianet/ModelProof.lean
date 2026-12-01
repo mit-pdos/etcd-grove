@@ -29,7 +29,7 @@ open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote Perennial.rabi
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [rabia.RbCfg]
 variable [sem : go.Semantics]
 variable [package_sem' : rabia.examples.rabianet.Assumptions]
 variable [bvi : go.BasicIntoValInj]

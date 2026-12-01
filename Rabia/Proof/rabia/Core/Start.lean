@@ -3,12 +3,13 @@
 Net's address protocols and remote's deployment.)
 
 The deployment's ghost start (`start`), for the top level's `robust_of_distProtoRB`: from the
-protocol registry `regCtx` and the unset addresses of the kit (`protoAddrs`, then the client
-machines' addresses `cliAddr c`), the shared state (`shared γ`: the facts' invariant, the five
-broadcast logs, the established connections' map over `nC × maxS`, the 21 `protoAddrs`' protocols
-`addrP γ`/`addrQ γ`), the orchestrator's share `orchCore γ`, the client machines' `cliCore γ c`,
-the server machines' `serverShare γ k`, the key-value state `kvState γ.rab init` (for remote's
-pending library) and the client machines' addresses still unset (for remote's request protocols).
+protocol registry `regCtx` and the deployment's addresses unset (`startAddrs`: `protoAddrs`, then
+the client machines' serve addresses; a permutation of `d.addrs`, `startAddrs_perm`), the shared
+state (`shared γ`: the facts' invariant, the `maxS` broadcast logs, the established connections'
+map over `nC × maxS`, the `protoAddrs`' protocols `addrP γ`/`addrQ γ`), the orchestrator's share
+`orchCore γ`, the client machines' `cliCore γ c`, the server machines' `serverShare γ k`, the
+key-value state `kvState γ.rab init` (for remote's pending library) and the client machines' serve
+addresses still unset (for remote's request protocols).
 
 Against the lab: no per-client counters or tokens (`RNames`, `client_tok`: the kit's `Sys` has a
 mutex), the client machines' claim addresses are gone (each machine claims `config.Conf` with its
@@ -30,7 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 section start
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [rabia.RbCfg]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS GooseGlobalGS.gooseAllG
 
@@ -92,7 +93,21 @@ theorem range_idx {PROP : Type _} [BI PROP] (n : Nat) (Φ : Nat → PROP) :
 def estabKeys : List (Nat × Nat) :=
   (List.range nC).flatMap fun c => (List.range maxS).map fun k => (c, k)
 
-theorem estabKeys_nodup : estabKeys.Nodup := by decide
+theorem nodup_pairs (m : Nat) : ∀ l : List Nat, l.Nodup →
+    (l.flatMap fun c => (List.range m).map fun k => (c, k)).Nodup
+  | [], _ => List.nodup_nil
+  | c :: l, h => by
+    rw [List.flatMap_cons, List.nodup_append]
+    obtain ⟨hc, hl⟩ := List.nodup_cons.1 h
+    refine ⟨List.nodup_range.map (fun _ _ e => (Prod.mk.inj e).2), nodup_pairs m l hl, ?_⟩
+    intro a ha b hb hab
+    simp only [List.mem_map, List.mem_range, List.mem_flatMap] at ha hb
+    obtain ⟨k, -, rfl⟩ := ha
+    obtain ⟨c', hc', k', -, rfl⟩ := hb
+    cases hab
+    exact hc hc'
+
+theorem estabKeys_nodup : estabKeys.Nodup := nodup_pairs maxS _ List.nodup_range
 
 /-- The client machines' shares, element by element. -/
 theorem cli_shares_list (γ : Names) : ∀ l : List Nat, (∀ c ∈ l, c < nC) →
@@ -144,12 +159,11 @@ theorem srv_shares_list (γ : Names) : ∀ l : List Nat, (∀ k ∈ l, k < maxS)
 
 /-- **The start** (see the file header). -/
 theorem start :
-    ⊢ regCtx (Gg := G) -∗
-      ([∗list] a ∈ protoAddrs ++ (List.range nC).map cliAddr, addrUnset (Gg := G) a) ={⊤}=∗
+    ⊢ regCtx (Gg := G) -∗ ([∗list] a ∈ startAddrs, addrUnset (Gg := G) a) ={⊤}=∗
       ∃ γ : Names, orchCore (G := G) γ ∗ ([∗list] c ∈ List.range nC, cliCore (G := G) γ c) ∗
         ([∗list] k ∈ List.range maxS, serverShare (G := G) γ k) ∗
         kvState (G := G) γ.rab (model.kv GoString GoString).init ∗
-        [∗list] a ∈ (List.range nC).map cliAddr, addrUnset (Gg := G) a := by
+        [∗list] a ∈ RbCfg.cfgD.serveAddrs, addrUnset (Gg := G) a := by
   iintro #Hreg Hs
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hp, Hc⟩
   -- the shared names
@@ -175,7 +189,7 @@ theorem start :
   · rw [hb]; iexact Hb1
   imod inv_alloc estabN ⊤ (estabInv (G := G) γ) $$ [He] with #Hest
   · inext; unfold estabInv; iexists me; rw [he]; iexact He
-  -- the 21 `protoAddrs`' protocols
+  -- the `protoAddrs`' protocols
   imod addrs_set_proto ⊤ (addrP (G := G) γ) (addrQ (G := G) γ) protoAddrs $$ Hreg Hp with #Hps
   ihave #Hsh : □ shared (G := G) γ $$ []
   · iintro !>
