@@ -1379,19 +1379,19 @@ def TermsKept (T : w64) (ls ls' : LogState) : Prop :=
 
 theorem TermsKept.of_eq {T : w64} {ls ls' : LogState} (hp : ls'.prev = ls.prev)
     (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents)
-    (hsn : ls'.snap.isSome → ls.snap.isSome := by first | exact id | (intro h; simp_all))
+    (hsn : ls'.snap = ls.snap ∨ ls'.snap = none := by first | exact .inl rfl | exact .inr rfl)
     (hst : ls'.storage = ls.storage := by rfl) :
     TermsKept T ls ls' := by
-  refine ⟨?_, by rw [hp]; exact Int.le_refl _, hsn, hst⟩
+  refine ⟨?_, by rw [hp]; exact Int.le_refl _, fun h => by rcases hsn with e | e <;> rw [e] at h; exacts [h, absurd h (by simp)], hst⟩
   intro j t h; left; rw [hp, he] at h; exact h
 
 /-- An append of entries of `T` (`appendEntry`'s stamped batch) keeps the old terms. -/
 theorem TermsKept.app {T : w64} {ls ls' : LogState} (es : List EntryM) (hp : ls'.prev = ls.prev)
     (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents ++ es) (hT : ∀ e ∈ es, e.Term' = T)
-    (hsn : ls'.snap.isSome → ls.snap.isSome := by first | exact id | (intro h; simp_all))
+    (hsn : ls'.snap = ls.snap ∨ ls'.snap = none := by first | exact .inl rfl | exact .inr rfl)
     (hst : ls'.storage = ls.storage := by rfl) :
     TermsKept T ls ls' := by
-  refine ⟨?_, by rw [hp]; exact Int.le_refl _, hsn, hst⟩
+  refine ⟨?_, by rw [hp]; exact Int.le_refl _, fun h => by rcases hsn with e | e <;> rw [e] at h; exacts [h, absurd h (by simp)], hst⟩
   intro j t h
   rw [hp, he] at h
   unfold plogTermAt at h ⊢

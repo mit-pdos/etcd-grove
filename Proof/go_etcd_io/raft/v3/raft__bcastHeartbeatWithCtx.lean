@@ -191,13 +191,12 @@ theorem raft.bcastHeartbeatWithCtx.wp_proof
       · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2'
         all_goals rfl
       iintro %tvx %pvsx Hf Ht %Hok'' #Hf2x
-      ihave #Hf2x : prAkW (GF := GF) { sendMsgs { sendMsgs s ms with prvals := <[i := p]> pvs0 }
-          [Msg.mkV .heartbeat id i s.term false (W64 0) (W64 0) cm (W64 0) [] [] cl] with prvals := pvsx } $$ []
-      · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2x
-        all_goals rfl
-      ihave Hphys := Hrest $$ %tvx %pvsx Hf [Ht] %(Hok''.of_fields rfl rfl rfl) Hf2x
+      ihave Hrest' := Hrest $$ %tvx %pvsx Hf [Ht] %(Hok''.of_fields rfl rfl rfl)
       · iapply ownTrackerC_cast c tvx ⟨s.votes, s.progress, pvsx⟩ _ ?_ $$ Ht
         rfl
+      ihave Hphys := Hrest' $$ [Hf2x]
+      · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2x
+        all_goals rfl
       iapply ownRaftPhysC_eq c r id _ _ (by cases s; simp [sendMsgs, List.append_assoc]) $$ Hphys
   iintro ⟨%tvfin, %pvsfin, Htrkf, Htrk, HI⟩
   iNamed HI

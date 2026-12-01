@@ -395,13 +395,12 @@ theorem raft.switchToConfig.wp_proof
               · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2'
                 all_goals rfl
               iintro %tvx %pvsx Hf Ht %Hok'' #Hf2x
-              ihave #Hf2x : prAkW (GF := GF) { sendMsgs { sendMsgs s1 ms with prvals := <[i := p0]> pvs0 } ms'
-                  with prvals := pvsx } $$ []
-              · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2x
-                all_goals rfl
-              ihave Hphys := Hrest $$ %tvx %pvsx Hf [Ht] %(Hok''.of_fields rfl rfl rfl) Hf2x
+              ihave Hrest' := Hrest $$ %tvx %pvsx Hf [Ht] %(Hok''.of_fields rfl rfl rfl)
               · iapply ownTrackerC_cast c tvx ⟨s1.votes, s1.progress, pvsx⟩ _ ?_ $$ Ht
                 rfl
+              ihave Hphys := Hrest' $$ [Hf2x]
+              · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2x
+                all_goals rfl
               iapply ownRaftPhysC_eq c r id _ _
                 (by cases s1; simp [sendMsgs, List.append_assoc]) $$ Hphys
           iintro ⟨%tvfin, %pvsfin, Htrkf, Htrk, HI⟩

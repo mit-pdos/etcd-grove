@@ -184,15 +184,15 @@ theorem raft.bcastAppend.wp_proof
       isplitr
       · ipureintro; exact Hok'.of_fields rfl rfl rfl
       isplitr
-      · iapply prAkW_congr { sendMsgs { sendMsgs s ms with prvals := <[i := p]> pvs0 } ms' with prvals := pvs' }
-          { sendMsgs s (ms ++ ms') with prvals := pvs' } rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2'
+      · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2'
+        all_goals rfl
       iintro %tvx %pvsx Hf Ht %Hok'' #Hf2x
-      ihave #Hf2x := prAkW_congr (GF := GF) { sendMsgs s (ms ++ ms') with prvals := pvsx }
-        { sendMsgs { sendMsgs s ms with prvals := <[i := p]> pvs0 } ms' with prvals := pvsx }
-        rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2x
-      ihave Hphys := Hrest $$ %tvx %pvsx Hf [Ht] %(Hok''.of_fields rfl rfl rfl) Hf2x
+      ihave Hrest' := Hrest $$ %tvx %pvsx Hf [Ht] %(Hok''.of_fields rfl rfl rfl)
       · iapply ownTrackerC_cast c tvx ⟨s.votes, s.progress, pvsx⟩ _ ?_ $$ Ht
         rfl
+      ihave Hphys := Hrest' $$ [Hf2x]
+      · iapply prAkW_congr _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ $$ Hf2x
+        all_goals rfl
       iapply ownRaftPhysC_eq c r id _ _ (by cases s; simp [sendMsgs, List.append_assoc]) $$ Hphys
   iintro ⟨%tvfin, %pvsfin, Htrkf, Htrk, HI⟩
   iNamed HI
