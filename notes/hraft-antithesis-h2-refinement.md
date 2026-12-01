@@ -1944,7 +1944,33 @@ caller's spec moved (S-1..S-8, B-1..B-5 hold as tabled):
   is `ant_respLaw`'s `.tn` case over raft's X3 (helper hx, not on this base), and `TnR`/`tnA` sit in `roleSI` and the slot
   beside hx's XR/`xf`: building them in parallel would fork `roleSI` and `ant_respLaw`. No row found false; T-1' stays open.
 
+### Helper hx (2026-12-01): X3 built (raft hook class); the client's TimeoutNow token with XR; XV, `XferH` open
+
+Branch `hraft-antithesis-h2b-hx/2026-12-01` (lead's `0a31e1e76e`, hy's §12.8.a-b, merged). §12.8.e has the rows amended.
+- **X3** (raft, kits trivial): `tnArg … (.tn c) b := tnSt i b ∗ ▷ role i stCandidate ∗ ▷ ready i`; `respLaw` at
+  `(⊤ \ durN) \ stateN`; `core/Crash.lean` `durCore_cellObs` (the cell settled between role changes: main's ½, the cell's ¼
+  and the crash state's ¼ exclude an observation's ¼); `core/CrashLaws.lean` `respFire_tn_pw` (opens `srvDurInv` then the
+  `state` cell; replaces `respFire_any`/`respFire_any_pw`); `respFire` lifts the law (`fupd_mask_mono`);
+  `Raft__timeoutNow` calls it. `tnArg_true` also over `role`/`ready`; `tnArg_step` (unused by the deployment now) kept.
+- **The token** (client): `AntNames.xf`, allocated with the epoch names (`EpN` a 5-tuple, `epX` whole at `false`); raft's
+  half `xfStA` (`antElect.tnSt`, `ElAt.tn`); the role invariant's half in `pvPart`, with **XR** (`XRel`: `true` → the
+  mirror `Candidate`, a sync's window read `Candidate`). K1: `ant_tnGrant` in `ant_respLaw` (X3's mirror and `ready`: `m =
+  Candidate`, `p = none`, `PWin` gives the windows' reads), the role invariant reached through the deployment's `tie` hook
+  (`tieX`: `tieF ∗ ∃ rc', inv roleRN (roleSI … rc' i)`); K3: the role law (`pvPart_xfOff` before `pv_close3`, which now
+  takes a side resource `Q` with `xfQ_pure`/`xfQ_false`); K10: `roleSI_pvClose` takes the window's token back; the
+  per-context step gives `NewRaft`'s caller `tnSt i false` (`rcLaws`' `⌜tnSt = True⌝` gone).
+- **Open**: XV and K2/K9, so `XferH` (`AntOpenAt.xfer`) stays; 12.8.c (`TnRoleH`, `AntOpenAt.rxTn`) not started. Why
+  (§12.8.e): XV in `nodeInv` must be re-proved by every report that changes the view, through the generic report steps.
+- Builds: the five targets; axioms of `hraft_robust`, `hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of'`
+  unchanged (`propext, Classical.choice, Quot.sound, net.http.wp_initialize'`).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper hx, 2026-12-01) X3 built; the TimeoutNow token `xf` with XR, K1 (via the `tie` hook, `tieX`), K3, K10 built
+  (§12.8.e). Open: XV's placement (every view-changing report re-proves `nodeInv`: thread an `xfer`-preservation premise
+  through the generic report steps, or keep a mirror of `xfer` beside `xf` updated by the clearing reports and the reply),
+  then K2 (rests on 12.8.c's `TnR`, or `TnRoleH` strengthened to `tnIn ∨ xfer` at the reply), K9 = `XferH`, deleting
+  `AntOpenAt.xfer`; 12.8.c on top (the `tnA` deposit at T-1 goes in `ant_tnGrant`'s place in `ant_respLaw`).
 
 - (helper hy, 2026-12-01) §12.8.a (`syncStep`'s flush, the client at `P' := True`) and §12.8.b (S2 (b2)) built; the three
   tracer proofs build. Open: 12.8.c (`TnRoleH`, `AntOpenAt.rxTn`), to build on hx's X3 and `ant_respLaw(.tn)`: T-1 deposits
