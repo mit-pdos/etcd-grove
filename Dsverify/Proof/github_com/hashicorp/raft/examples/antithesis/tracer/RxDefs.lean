@@ -87,11 +87,13 @@ def aeReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.ha
       aeResp tc.γ rp tc.i T (prev + ents.length) (isHb prev ents lci) ss -∗
       github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp tc.i T prev (isHb prev ents lci) -∗
       tc.rc.hk.net.done tc.i (.ae snd T prev pt ents lci) γi rp.Success' (uint.nat rp.Term') -∗
+      (⌜rp.Success' = false⌝ ∨ ∃ g : GName, (raftAnn tc.rc.hk tc.i).tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) -∗
       tc.cellR (some γi) -∗ chanUsed γi -∗
       ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
       emitStep tc.sc (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term') ∗
           github_com.hashicorp.raft.aeFail tc.γ (wa tc.i).ns rp tc.i T prev (isHb prev ents lci) ∗
+          (⌜rp.Success' = false⌝ ∨ ∃ g : GName, (wa tc.i).tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) ∗
           (tc.flightR null ∗ tc.cellR none)))))
 
 /-- A RequestVote's reply obligation (its error branch as `aeReplyObl`'s). -/
@@ -212,7 +214,7 @@ theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (
     ileft; iframe Herr; iapply hwb
   · obtain ⟨he, hr⟩ := Hq
     iunfold aeRespQ at Hq
-    icases Hq with ⟨%rp, Hq, #Hresp, Hdone, #Hfl⟩
+    icases Hq with ⟨%rp, Hq, #Hresp, Hdone, #Hfl, Hcb⟩
     icases HK with ⟨-, HK⟩
     ihave #Hl := aeReq_logPtrs tc.γ rq snd T prev pt ents lci ss $$ Hrq
     ihave #Hrq' := Hrq
@@ -229,9 +231,9 @@ theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (
     · ipureintro; exact ⟨hc, hr⟩
     iframe Hp Hh Hl Hq
     iintro Hq %c #Hc %r
-    ihave Hs := HK $$ %rp Hresp Hfl Hdone Hcr Hcu %c Hc %r
+    ihave Hs := HK $$ %rp Hresp Hfl Hdone Hcb Hcr Hcu %c Hc %r
     iapply emitStep_wand $$ Hs
-    iintro %r' ⟨HR, Hw, #Hwf, HF⟩
+    iintro %r' ⟨HR, Hw, #Hwf, Hwc, HF⟩
     iframe HR HF
     iunfold rpcRespP
     iright
@@ -240,7 +242,7 @@ theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (
     · ipureintro; exact ⟨he, hr⟩
     iunfold aeRespQ
     iexists rp
-    iframe Hq Hresp Hw Hwf
+    iframe Hq Hresp Hw Hwf Hwc
 
 theorem rx_rvReq_persistent γ rq c T li lt : Persistent (rvReq (GF := GF) γ rq c T li lt) := by
   unfold rvReq hdrOk; infer_instance

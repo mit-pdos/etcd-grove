@@ -129,7 +129,14 @@ omit hRB in
 /-- (#68 H2b, helper fmc: Q1) The client's tie of the pending-write record's name, from `srvDurInv`. -/
 theorem srvDurInv_tie : srvDurInv γ rc i ⊢ □ rc.hk.net.tie i rc.dur.pw := by
   unfold srvDurInv
-  iintro ⟨-, -, -, #H⟩
+  iintro ⟨-, -, -, #H, -⟩
+  iexact H
+
+omit hRB in
+/-- (#68 H2b, helper hc: FC2) The client's tie of the commit index's monotone ghost, from `srvDurInv`. -/
+theorem srvDurInv_tieC : srvDurInv γ rc i ⊢ □ rc.hk.net.tieC i rc.dur.ci := by
+  unfold srvDurInv
+  iintro ⟨-, -, -, -, #H⟩
   iexact H
 
 theorem img_open' {E : CoPset} (e : ImgEv) (g : GName) (v : Option Pend)

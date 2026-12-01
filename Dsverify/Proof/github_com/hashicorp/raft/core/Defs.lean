@@ -1409,7 +1409,8 @@ instance srvDurInvRaw_persistent γ rc i : Persistent (srvDurInvRaw (GF := GF) �
 /-- (hraft_robust, R5 Q0) **`srvDurInv` after the boot**: the raw invariant (`raft_arm` allocates it, `NewRaft`
 and the crash law use it) with the boot over (`bootOver`). -/
 def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw)
+  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗
+    □ rc.hk.net.tieC i rc.dur.ci)
 
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance

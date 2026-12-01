@@ -132,7 +132,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       ipureintro; rfl
   subst Herr Hres
   unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.aeRespQ
-  icases HQ with (⟨#Heok, -⟩ | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA, #Hfl⟩)
+  icases HQ with (⟨#Heok, -⟩ | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA, #Hfl, -⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]

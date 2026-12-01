@@ -510,19 +510,23 @@ structure ChanAnn (GF : BundledGFunctors) where
   back to the channel's owner: raft's channel the request's flight and channel tokens (`flight`, `chan`, which an
   error answer does not spend: no `respLaw`), any other channel nothing. -/
   back : NetMsg → SpscNames → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hc: FC2) what a success answer to an AppendEntries says of the name of the monotone ghost its
+  commit lower bound is of (`aeRespQ`): raft's channel the client's tie (`NetHooks.tieC`), any other nothing. -/
+  tc : GName → IProp GF := fun _ => iprop(True)
 
 /-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
 (`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
 `Respond`); (helper hc: F1) an error answer gives the request's flight and channel tokens back. -/
 abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
-  ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j, fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc)⟩
+  ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j, fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc),
+    hk.net.tieC j⟩
 
 /-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
 abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
   ⟨reqAnn hk j, fun _ _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True),
-    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc)⟩
+    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc), hk.net.tieC j⟩
 
 /-- (#68 H2b, helper fm) The trivial hooks' channel token holds. -/
 theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).ch m γc := by
@@ -542,12 +546,15 @@ theorem raftAnn_trivial_back (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) Raft
 theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn RaftHooks.trivial j := rfl
 
 /-- (#68 H2b) The response asked of server `j` for an AppendEntries `m` (`ca.resp`, from the struct's
-`Success` and `Term`), after raft's facts (`aeResp`). -/
+`Success` and `Term`), after raft's facts (`aeResp`); (helper hc: FC2) a success answer with a lower bound of the
+responder's commit index, the request's `min lci (prev + |ents|)` (raft sets its commit index to at least that before
+it answers), of the monotone ghost the channel's `tc` names. -/
 def aeRespQ (γ : GNames) (ca : ChanAnn GF) (j snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
     (ss : Snap) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
     ca.resp (.ae snd T prev pt ents lci) γc rp.Success' (uint.nat rp.Term') ∗
-    aeFail γ ca.ns rp j T prev (isHb prev ents lci))
+    aeFail γ ca.ns rp j T prev (isHb prev ents lci) ∗
+    (⌜rp.Success' = false⌝ ∨ ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))))
 
 /-- (#68 H2b) The response asked of server `j` for a RequestVote. -/
 def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=

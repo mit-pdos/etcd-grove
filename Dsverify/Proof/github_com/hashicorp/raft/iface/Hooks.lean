@@ -91,6 +91,11 @@ structure NetHooks (GF : BundledGFunctors) where
   at an answer is the one the windows of its writes split. Persistent by use (always under `□`). `True` by
   default. -/
   tie : SID → GName → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hc: FC2) `tieC j ci`: the commit index's monotone ghost of `j`'s running context is named `ci`
+  (`NewRaft` takes it, `srvDurInv` keeps it), so that the client can read the commit lower bound a success answer to an
+  AppendEntries carries (`iface.aeRespQ`, `ChanAnn.tc`) as one of its raft's commit index (`core.cidxLb`). Persistent
+  by use (always under `□`). `True` by default. -/
+  tieC : SID → GName → IProp GF := fun _ _ => iprop(True)
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
@@ -258,6 +263,11 @@ def RaftHooks.trivial : RaftHooks GF := { net := NetHooks.trivial, elect := {}, 
 
 /-- (#68 H2b, helper fmc: Q1) The trivial hooks' tie holds. -/
 theorem RaftHooks.tie_trivial (i : SID) (g : GName) : ⊢ □ (RaftHooks.trivial (GF := GF)).net.tie i g := by
+  simp only [RaftHooks.trivial, NetHooks.trivial]
+  iintro !>; itrivial
+
+/-- (#68 H2b, helper hc: FC2) The trivial hooks' commit tie holds. -/
+theorem RaftHooks.tieC_trivial (i : SID) (g : GName) : ⊢ □ (RaftHooks.trivial (GF := GF)).net.tieC i g := by
   simp only [RaftHooks.trivial, NetHooks.trivial]
   iintro !>; itrivial
 

@@ -203,7 +203,8 @@ theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt :
     (lci : Nat) (ss : Snap) (γc : SpscNames) (l : Loc) (rpv : AppendEntriesResponse) {E : IProp GF} :
     l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
       ca.resp (.ae snd T prev pt ents lci) γc rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
-      (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
+      (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss ∗
+        ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) ∗
       hdrOk rpv.RPCHeader' i ⊢
     rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss γc) E
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
@@ -216,11 +217,19 @@ theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt :
   unfold aeRespQ
   iexists rpv
   iframe Hl
-  isplitr [Hca]
-  · unfold aeResp
-    iframe Hok Hs
-    iexists i; iexact Hh
-  · iframe Hca; iexact Hf
+  icases Hs with (%Hs | ⟨Ha, Hw, Hc⟩)
+  · isplitr [Hca]
+    · unfold aeResp
+      iframe Hok
+      isplitr; · ileft; ipureintro; exact Hs
+      iexists i; iexact Hh
+    iframe Hca Hf; ileft; ipureintro; exact Hs
+  · isplitr [Hca Hc]
+    · unfold aeResp
+      iframe Hok
+      isplitl [Ha Hw]; · iright; iframe Ha Hw
+      iexists i; iexact Hh
+    iframe Hca Hf; iright; iexact Hc
 
 open proto gprot in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote, for a term that does

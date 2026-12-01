@@ -220,6 +220,11 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
         wp_join_done
       wp_apply wp_setLastContact r γ rc i $$ [$Hr]
+      -- (#68 H2b, helper hc: FC2) the commit lower bound a success answer carries: `0` here (a heartbeat)
+      ihave #HtieC := srvDurInv_tieC γ rc i $$ Hdur
+      imod (monoNatLbOwn_0 (GF := GF) rc.dur.ci) with #H0
+      ihave #Hlb0 : monoNatLbOwn rc.dur.ci (Nat.min lci (0 + ([] : RLog).length)) $$ [H0]
+      · rw [show Nat.min lci (0 + ([] : RLog).length) = 0 by simp]; iexact H0
       wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as ⟨rpc, -⟩
       · iapply aeRespP_intro $$ [$«$r0»]
         isplitr; · iapply aeFail_pure; exact Or.inr (Or.inl ⟨rfl, rfl, Hlci⟩)
@@ -229,10 +234,14 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         iright
         isplitr
         · ileft; ipureintro; exact ⟨rfl, rfl, Hlci⟩
-        unfold respWit
-        iexists s'
-        iframe Hs'
-        ipureintro; rw [← HTe]; exact Hs'
+        isplitr
+        · unfold respWit
+          iexists s'
+          iframe Hs'
+          ipureintro; rw [← HTe]; exact Hs'
+        iexists rc.dur.ci
+        isplitr; · iexact HtieC
+        iexact Hlb0
       wp_end
     · wp_apply wp_New as %err ⟨-, #Herr⟩
       wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hback] as ⟨rpc, -⟩

@@ -529,7 +529,10 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hsw
   isplitr; · iexact Hlw
   isplitr; · iexact Hld
-  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; iintro !>; iexact Htie
+  -- (#68 H2b, helper hc: FC2) the commit tie: `True` (the tracer's hooks leave `tieC` at its default)
+  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]
+  isplitr; · iintro !>; iexact Htie
+  iintro !>; itrivial
 
 /-! ## `antSrvLaws.law` -/
 
