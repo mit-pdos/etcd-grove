@@ -153,8 +153,8 @@ theorem sw_start [RA : RpcHttpAddr netDistGF] :
         ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
         ([∗list] i ∈ List.range (nReplicas + 1), serverShare γ i) := by
   have hnr := nReplicas_bounds
-  have h7 : List.range 30 =
-      List.range nReplicas ++ (List.range (30 - nReplicas)).map (nReplicas + ·) := by
+  have h7 : List.range 34 =
+      List.range nReplicas ++ (List.range (34 - nReplicas)).map (nReplicas + ·) := by
     rw [← List.range_add]; congr 1; omega
   rw [show nClients = SwCounts.nc from rfl]
   iintro #Hreg Hs Hl

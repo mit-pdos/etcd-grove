@@ -11,7 +11,7 @@ invariant's "put or get", D10) give the commands' kinds.
 
 The reports' total size `< 2^31` (GAP M-c, closed by D13): each report's entries are distinct
 registered commands (`sp.rep_ids_nodup`), so at most `8 · 2^10` (`sp.cmds_len`, the clients'
-bounds), and a majority of `N ≤ 30` replicas reports.
+bounds), and a majority of `N ≤ 34` replicas reports.
 -/
 module
 
@@ -215,11 +215,11 @@ def RepsReg (reps : List (Nat × Report)) : Prop :=
   (∀ a ∈ reps, ∀ e ∈ a.2.entries, e.cmd.val.length < 2 ^ 16)
 
 /-- **`RepsOk` from the reports' facts**: a majority's `reported` facts for ballot `b'`
-(an `int32`), the configuration (`N ≤ 30`), and the reports' total size (GAP (M-c)); and
+(an `int32`), the configuration (`N ≤ 34`), and the reports' total size (GAP (M-c)); and
 (round 18) `RepsReg`. -/
 theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : List GoString)
     (b' : Nat) (reps : List (Nat × Report)) (hmaj : isMajority N (reps.map Prod.fst))
-    (hN : 1 ≤ N ∧ N ≤ 30) (hb : b' < 2 ^ 31) :
+    (hN : 1 ≤ N ∧ N ≤ 34) (hb : b' < 2 ^ 31) :
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗ ([∗list] p ∈ reps, sp.reported γ p.1 b' p.2) ⊢
       |={E}=> ⌜swift.RepsOk N reps ∧ RepsReg reps⌝ := by
   unfold sp.inv
@@ -259,7 +259,7 @@ theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : 
           obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
           rw [((sp.PState.repOk_parts hro).2.2.2.2.2.2.2.2 e he).1]; simp)
         simpa using this)
-      have : reps.length * (32 * 1000) ≤ 30 * (32 * 1000) := Nat.mul_le_mul_right _ (by omega)
+      have : reps.length * (32 * 1000) ≤ 34 * (32 * 1000) := Nat.mul_le_mul_right _ (by omega)
       omega
     have hreg : RepsReg reps := by
       refine ⟨fun l' hnd hl => sp.cmds_len Hrepr.cmds Hcl Hdom.2 l' hnd (fun x hx => ?_),
@@ -298,7 +298,7 @@ theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : 
 /-- **`RepsOk` from the reports' facts** (`repsOk_inv2`'s first part). -/
 theorem repsOk_inv (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : List GoString)
     (b' : Nat) (reps : List (Nat × Report)) (hmaj : isMajority N (reps.map Prod.fst))
-    (hN : 1 ≤ N ∧ N ≤ 30) (hb : b' < 2 ^ 31) :
+    (hN : 1 ≤ N ∧ N ≤ 34) (hb : b' < 2 ^ 31) :
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗ ([∗list] p ∈ reps, sp.reported γ p.1 b' p.2) ⊢
       |={E}=> ⌜swift.RepsOk N reps⌝ :=
   (repsOk_inv2 E hE N fr l b' reps hmaj hN hb).trans

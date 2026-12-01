@@ -59,7 +59,7 @@ def swift.RCh (γ : sp.Names) (γc γm : GName) (rp : Loc) (rc : Loc) (bw : w32)
     swift.replyChanH γ γc γm rp γl bw rc ∗ swift.cellFilled γl ∗
     swift.fld rp go!"Replica" ↦□ rr ∗ replica.fld rr go!"N" ↦□ (W64 N) ∗
     swift.fld rp go!"sender" ↦□ s ∗ isChanBag γs s (replica.sendArgP rr γ γc γm N) ∗
-    swift.fld rp go!"cs" ↦□ csv ∗ ⌜swift.csCodes csv ∧ N ≤ 30⌝)
+    swift.fld rp go!"cs" ↦□ csv ∗ ⌜swift.csCodes csv ∧ N ≤ 34⌝)
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in

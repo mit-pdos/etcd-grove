@@ -23,7 +23,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 /-- `MaxBallot(N)` (R-Q1): `MaxInt32 - 2N`. -/
 def replica.maxBallot (N : Nat) : w32 := W32 2147483647 - W32 2 * W32 (sint.Z (W64 (N : Int)))
 
-theorem replica.maxBallot_val (N : Nat) (hN : N ≤ 30) :
+theorem replica.maxBallot_val (N : Nat) (hN : N ≤ 34) :
     sint.Z (replica.maxBallot N) = 2147483647 - 2 * (N : Int) := by
   unfold replica.maxBallot
   have h1 : sint.Z (W64 (N : Int)) = N := replica.quorum.sint_W64 _ (by omega) (by omega)
@@ -57,7 +57,7 @@ theorem replica.srem_lt (x : w32) (n : Nat) (hn : 0 < n ∧ n < 2 ^ 31)
   rw [Int.toNat_of_nonneg h0, replica.quorum.sint_W32 _ (by omega) (by omega)]
 
 /-- The range check of `SameHigherOk` (helper; kept apart so that no `lqs` term is unfolded). -/
-theorem replica.sameHigher_range (X : w64) (M : w32) (N : Nat) (hN : N ≤ 30)
+theorem replica.sameHigher_range (X : w64) (M : w32) (N : Nat) (hN : N ≤ 34)
     (hlo : ¬ sint.Z X < sint.Z (W64 0)) (hhi : ¬ sint.Z (W64 (sint.Z M)) < sint.Z X)
     (hM : M = replica.maxBallot N) :
     0 ≤ sint.Z (W32 (sint.Z X)) ∧ sint.Z (W32 (sint.Z X)) ≤ sint.Z M := by
@@ -74,7 +74,7 @@ theorem replica.sameHigher_range (X : w64) (M : w32) (N : Nat) (hN : N ≤ 30)
 
 /-- `SameHigherOk`'s ballot `sameAs + (higherThan / m) * m * N` (int64, no overflow) is
 `sameAs` mod `N` (D56 N1-c: the same leader). -/
-theorem replica.sameHigher_emod (a h : w32) (m N : Nat) (hm : 1 ≤ m ∧ m ≤ 2 ^ 30) (hN : 1 ≤ N ∧ N ≤ 30) :
+theorem replica.sameHigher_emod (a h : w32) (m N : Nat) (hm : 1 ≤ m ∧ m < 2 ^ 31) (hN : 1 ≤ N ∧ N ≤ 34) :
     sint.Z (W64 (sint.Z a) + BitVec.sdiv (W64 (sint.Z h)) (W64 (m : Int)) * W64 (m : Int) *
       W64 (N : Int)) % (N : Int) = sint.Z a % (N : Int) := by
   have ha1 : -2 ^ 31 ≤ sint.Z a ∧ sint.Z a < 2 ^ 31 := ⟨by word, by word⟩
@@ -94,7 +94,7 @@ theorem replica.sameHigher_emod (a h : w32) (m N : Nat) (hm : 1 ≤ m ∧ m ≤ 
   generalize hqm' : q * (m : Int) = t at hqm
   have hT : (BitVec.sdiv (W64 (sint.Z h)) (W64 (m : Int)) * W64 (m : Int)).toInt = t := by
     rw [BitVec.toInt_mul, hD, hM, hqm', Int.bmod_eq_of_le] <;> omega
-  have htn : (t * N).natAbs ≤ 2 ^ 31 * 30 := by
+  have htn : (t * N).natAbs ≤ 2 ^ 31 * 34 := by
     rw [Int.natAbs_mul]
     exact Nat.mul_le_mul hqm (by simp; omega)
   generalize htn' : t * (N : Int) = u at htn
@@ -108,7 +108,7 @@ theorem replica.sameHigher_emod (a h : w32) (m N : Nat) (hm : 1 ≤ m ∧ m ≤ 
 /-- `SameHigherOk`'s returned ballot (`X` checked in `[0, MaxBallot(N)]`) is `sameAs` mod `N`. -/
 theorem replica.sameHigher_leader (a h : w32) (M N : Nat) (X : w64)
     (hX : X = W64 (sint.Z a) + BitVec.sdiv (W64 (sint.Z h)) (W64 (M : Int)) * W64 (M : Int) *
-      W64 (N : Int)) (hm : 1 ≤ M ∧ M ≤ 2 ^ 30) (hN : 1 ≤ N ∧ N ≤ 30)
+      W64 (N : Int)) (hm : 1 ≤ M ∧ M < 2 ^ 31) (hN : 1 ≤ N ∧ N ≤ 34)
     (hlo : ¬ sint.Z X < sint.Z (W64 0))
     (hhi : ¬ sint.Z (W64 (sint.Z (replica.maxBallot N))) < sint.Z X) :
     sint.Z (W32 (sint.Z X)) % (N : Int) = sint.Z a % (N : Int) := by
@@ -132,7 +132,7 @@ open replica.quorum
 /-- `MaxBallot(N)`. -/
 abbrev replica.MaxBallot.spec : Prop :=
   ∀ (N : Nat),
-  {{ (⌜1 ≤ N ∧ N ≤ 30⌝ : IProp netDistGF) }}
+  {{ (⌜1 ≤ N ∧ N ≤ 34⌝ : IProp netDistGF) }}
     (App (Val (@! replica.MaxBallot)) (Val #(W64 (N : Int))))
   {{ RET #(replica.maxBallot N); True }}
 
@@ -140,7 +140,7 @@ abbrev replica.MaxBallot.spec : Prop :=
 `[0, MaxBallot(N)]`. -/
 abbrev replica.NextBallotOfOk.spec : Prop :=
   ∀ (rid old : w32) (N : Nat),
-  {{ (⌜1 ≤ N ∧ N ≤ 30 ∧ 0 ≤ sint.Z rid ∧ sint.Z rid < N⌝ : IProp netDistGF) }}
+  {{ (⌜1 ≤ N ∧ N ≤ 34 ∧ 0 ≤ sint.Z rid ∧ sint.Z rid < N⌝ : IProp netDistGF) }}
     (App (App (App (Val (@! replica.NextBallotOfOk)) (Val #rid)) (Val #old)) (Val #(W64 (N : Int))))
   {{ (nb : w32) (ok : Bool), RET (PairV #nb #ok);
       ⌜ok = true → 0 ≤ sint.Z nb ∧ sint.Z nb ≤ sint.Z (replica.maxBallot N) ∧

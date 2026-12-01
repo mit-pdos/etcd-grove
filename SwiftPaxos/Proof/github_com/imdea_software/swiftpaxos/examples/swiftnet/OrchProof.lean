@@ -96,7 +96,7 @@ theorem examples.swiftnet.Orch.wp_proof
   have hlr0 : 0 ≤ sint.Z v.Replicas'.len := Hlens.2.1
   have hlc : SwCfg.cfgD.clients.length = (sint.Z v.Clients'.len).toNat := Hlens.2.2.1
   have hlc0 : 0 ≤ sint.Z v.Clients'.len := Hlens.2.2.2
-  have hnr' : SwCfg.cfgD.replicas.length ≤ 30 := hnr.2
+  have hnr' : SwCfg.cfgD.replicas.length ≤ 34 := hnr.2
   have hnr1 : 1 ≤ SwCfg.cfgD.replicas.length := hnr.1
   have hnc' : SwCfg.cfgD.clients.length ≤ 32 := hnc.2
   have hrn : uint.nat v.Replicas'.len = nReplicas := by

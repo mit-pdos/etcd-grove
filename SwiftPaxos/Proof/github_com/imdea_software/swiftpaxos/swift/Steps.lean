@@ -62,7 +62,7 @@ theorem PState.PInv_emptyInit (S : PState) (h : S.empty) (N : Nat) (fr : Bool) :
       fun x => by simp [hc, RState.init], by simp [hr, RState.repAt, RState.init]⟩
   · simp [hG]
 
-theorem nodeOf_lt [SwCfg] {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k < 30 := by
+theorem nodeOf_lt [SwCfg] {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k < 34 := by
   unfold nodeOf at h
   cases hl : l[r]? with
   | none => rw [hl] at h; cases h
