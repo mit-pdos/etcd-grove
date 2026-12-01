@@ -27,9 +27,9 @@ then `swift.New`), clients (`client.NewClientLog`, `NewBufferClient`, `Connect`,
 
 | check | why | where |
 |---|---|---|
-| 1 to `MaxReplicas` = 7 replicas | **the proof's**: every replica and quorum proof is stated for `1 ≤ N ≤ 7` (`Proof/.../replica/QuorumSpecs.lean:15,74`, `QuorumPure.lean:157-178`, `QuorumOkDefs.lean:26-145`, `ConnSpecs.lean:115,158`, `swift/AcksCommon.lean:117`: the int32 ballot arithmetic `qid * N + leader`, at most 35 quorums). The code's hard bound is 255 (the configuration message carries N, and a leader change its replica's index, in one byte: `swiftnet.go` `Conf.encode`), but each replica enumerates all `C(N, N/2+1)` majority quorums at its start (`replica/quorum.go:244-258`, `subsets`, from `swift/swift.go:247`), and its ballots index them in an int32 (`quorum.go:125,273`), which makes a large N impractical. The code needs no lower bound: `N = 1` and `N = 2` run (TestDeployment, below) | `deployment.go`, `MaxReplicas` |
+| 1 to `MaxReplicas` = 30 replicas | **the proof's** (raised from 7, 2026-12-01, etcd-grove#76): every replica and quorum proof is stated for `1 ≤ N ≤ 30` (`QuorumPure.lean`'s `numAQ_pos`: each leader leads between 1 and `2 ^ N ≤ 2 ^ 30` fast quorums, `qcomb`'s length is at most `2 ^ |l|`, so `NumAQ` and the ballot arithmetic `qid * N + leader` fit an int32; `QuorumOkDefs.lean`'s `SameHigherOk` bound from `|h tdiv m * m| ≤ |h|`). The code's hard bound is 34: `int32(len(qs[repId]))`/`int32(len(lqs))` (`replica/quorum.go:266,284`) wrap once `C(N-1, N/2) > 2^31`, at N = 35 (the configuration message carries N in one byte: 255). Each replica enumerates all `C(N, N/2+1)` majority quorums at its start (`replica/quorum.go:244-258`, `subsets`, from `swift/swift.go:247`), about `2^N` time and memory (measured: N = 19 0.9 s and 237 MB, N = 22 8.7 s and 2 GB), which makes a large N impractical. The code needs no lower bound: `N = 1` and `N = 2` run (TestDeployment, below) | `deployment.go`, `MaxReplicas` |
 | at least 1 replica | with none, nothing serves the clients' commands (`master.New(0, …)` lists no replica); `choose`/`decode` carry `N = len(d.Replicas)` | `WellFormed` |
-| 1 to `MaxClients` = 8 clients | **the proof's**: the client IDs are `int32` (`client/client.go:23`), but the new leader's `MSync` carries every client's commands, at most `MaxOps` (1000 < `2^10`) of each, and is gob-encoded; the gob axioms bound its measure below `2^31` (`Dsverify/Proof/encoding/gob/Vocab.lean:54`, `wireFits_of`), and `swift.syncFits_of` (`Proof/.../swift/SyncFits.lean:136`) gets there for `E ≤ 6·2^10` entries of `≤ 2^16 + 24 + 16(E+1)` bytes. `E = c·2^10` fits for `c ≤ 9`, so 8 (Q1: or trade `MaxOps` for clients) | `deployment.go`, `MaxClients` |
+| 1 to `MaxClients` = 32 clients | **the proof's** (raised from 8, 2026-12-01, etcd-grove#76): the client IDs are `int32` (`client/client.go:23`), but the new leader's `MSync` carries every client's commands, fewer than `MaxOps` = 1000 of each (the proof's sequence-number bound is now the real `MaxOps`, not `2^10`), and is gob-encoded; the gob axioms bound its measure below `2^31` (`wireFits_of`), and `swift.syncFits_of` (`Proof/.../swift/SyncFits.lean`) gets there for `E ≤ 32000` entries: a command depends on at most two others per entry in all (`sp.recoverSync_deps_sum`: a get on its key's last put, a put on the last put and the gets since, `recovery.go:328-343`, `key.go:117-144`), so the measure is at most `43 + 65656 E < 2^31`. The code's own limit is about 130 clients (Go 1.27's gob refuses a message over `2^33` bytes; a worst-case entry is about 65.6 KB): 130 would need `wireFits_of` raised, an axiom change | `deployment.go`, `MaxClients` |
 | every address `AddrOk` (net extension's `addrOk`) | the net extension's `Listen`/`Dial` take only canonical valid addresses (D20); the clients re-form the master's address as `fmt.Sprintf("%s:%d", host, port)` (`client/client.go:320`) and the master each replica's as `fmt.Sprintf("%s:%d", ip, port)` (`master/master.go:220`), which give the string back only on a canonical address | hraftnet's `AddrOk` and `decimal`, copied |
 | each replica's net/rpc address `RPCAddr(a)` = `host(a):(port(a)+1000)` valid (`AddrOk`) | the master dials replica `(ip, port)`'s net/rpc server at `ip:(port+1000)`, hard-coded (`master/master.go:98`); the driver listens there (`runReplica`). The port + 1000 must not be above 65535 nor in Linux's ephemeral range | `deployment.go`, `RPCAddr`, `WellFormed` |
 | every address (the given ones and the derived `RPCAddr`s) distinct from the others | one listener per address; the master dedups registrations by `"ip:port"` (`master.go:220-228`), so two replicas at one address would be one; distinctness also keeps one protocol per address in the proof | `WellFormed` |
@@ -51,8 +51,8 @@ need them distinct: porcupine searches every order, and `Model`'s `Equal` is `fa
 `examples/dsverify/swiftpaxos/examples/swiftnet/` (our driver; the fork's packages unchanged):
 
 - `deployment.go` (new): `ServerAddrs{Addr, Conf}` (the master's and each replica's),
-  `ClientAddrs{Serve, Conf, Start}`, `Deployment{Master, Replicas, Clients}`, `MaxReplicas` (7),
-  `MaxClients` (8), `RPCOff` (1000, the master's), `host`/`port` (moved from `kit.go`, unchanged),
+  `ClientAddrs{Serve, Conf, Start}`, `Deployment{Master, Replicas, Clients}`, `MaxReplicas` (7; 30 since
+  etcd-grove#76), `MaxClients` (8; 32 since etcd-grove#76), `RPCOff` (1000, the master's), `host`/`port` (moved from `kit.go`, unchanged),
   `RPCAddr`, `Deployment.Addrs()`, `WellFormed`, `portAlone`, `AddrOk` and `decimal` (hraftnet's,
   copied so that their proofs are reused), `ExampleDeployment()` (the old fixed addresses, less the
   orchestrator's and the client machines' unused first addresses).
@@ -137,14 +137,17 @@ imdea-software/swiftpaxos, run swift-n2nofast-1, and our driver, `examples/dsver
 master's machine's SwiftPaxos and configuration addresses, each replica machine's SwiftPaxos and
 configuration addresses, each client machine's serve, configuration and start addresses), passed
 to every machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d`
-(Go's `swiftnet.WellFormed`: 1 to 7 replicas, 1 to 8 clients; every address valid, and each
+(Go's `swiftnet.WellFormed`: 1 to 30 replicas, 1 to 32 clients; every address valid, and each
 replica's net/rpc address, its port plus 1000, too; all of them distinct; and the master's and each
 replica's port the port of no other address) and returns at once if the check fails, so the
 statement takes no premise on `d`: on a malformed deployment every machine stops after its check.
-The bounds: the proof's quorum arithmetic is for at most 7 replicas (the code enumerates every
-majority quorum at a replica's start); the new leader's gob-encoded `MSync` carries every client's
-commands and must stay under encoding/gob's size bound, which 8 clients of at most 1000 operations
-each meet; the master dials each replica's net/rpc server at its port plus 1000; the master and the
+The bounds: the proof's quorum arithmetic is for at most 30 replicas (each leader's at most `2 ^ 30`
+fast quorums fit an int32; the code's own limit is 34 replicas, past which its int32 counts of a
+leader's quorums wrap, and a replica enumerates every majority quorum at its start, in time and
+memory about `2 ^ N`); the new leader's gob-encoded `MSync` carries every client's
+commands and must stay under the size bound of encoding/gob's axioms (`2 ^ 31` bytes), which 32
+clients of at most 1000 operations each meet (the code's own limit, gob's `2 ^ 33` bytes, is about
+130 clients); the master dials each replica's net/rpc server at its port plus 1000; the master and the
 replicas listen at their port on every local address, which the net extension lets take every
 address with that port. The machines (`swiftpaxos_dist.machines d σ`, from the local states `σ k`),
 none of which crashes:
@@ -512,7 +515,7 @@ Open questions for the user:
   Net-semantics change (Upamanyu's; a Perennial PR if the extension's trusted part is Perennial's,
   else this repository's `GooseLang/Ext/Net`), shared with quepaxa's PLAN Q2 (its recorder's
   `0.0.0.0:port`).
-- **Q3. `MaxReplicas = 7`** is the proof's (`1 ≤ N ≤ 7` throughout the replica and quorum proofs);
+- **Q3. `MaxReplicas = 7`** (resolved 2026-12-01: 30, etcd-grove#76, §8 "Bounds raised") is the proof's (`1 ≤ N ≤ 7` throughout the replica and quorum proofs);
   the code's hard bound is 255, with `C(N, N/2+1)` quorums enumerated per replica. Keep 7, or
   generalize the quorum proofs (their int32 arithmetic) to a larger N?
 - **Q4. Names**: `swiftpaxos_robust`, `swiftpaxos_dist`, project `swiftpaxos` (was
@@ -1107,3 +1110,28 @@ is empty and deleted.
   header: "What porcupine is asked to accept" says the values are distinct. 14 runs of
   `TestDeployment`: all `Ok`, 320 operations answered.
 - **Point 3, the start message**: kept, §7 Q8.
+
+### Bounds raised: 30 replicas, 32 clients (done 2026-12-01, helper h32 of i76, etcd-grove#76)
+
+Branch `swiftpaxos-plain-b/2026-12-01`; no axiom, `sorry` or premise added; the statement's text
+changes only in its header's bounds sentences.
+
+- **Replicas, 7 → 30.** `replica/QuorumPure.lean`: `qcomb_length_le` (`|qcomb k l| ≤ 2 ^ |l|`),
+  `qcomb_of_sublist`, `exists_quorum_mem` (the `N/2+1` consecutive replicas around `l`), so
+  `numAQ_pos` (`0 < numAQ N l ≤ 2 ^ 30`) and `quorums_length` hold for every `N ≤ 30` instead of by
+  `decide` up to 7. `QuorumOkDefs.lean`: `maxBallot_val` by `BitVec.toInt` arithmetic (was a
+  `match` over N), `sameHigher_emod` bounds `q * m` by `|h|` (`Int.natAbs_tdiv`), not by `2^31 · 35`.
+  The four `match N` of `replica/Sender.lean`, `swift.srem_m1` (`BeTheLeaderDefs.lean`) and
+  `New`'s quorum size (`swift.half_succ`, `NewProof.lean`) by `word`/`toInt` lemmas.
+  `AliveQuorum`'s `tries ≤ 36` became `≤ 2^30 + 1`. `sp.inv` has 30 replica slots
+  (`allPNodes`, `alloc`, `k < 30`; nodup from `List.nodup_range`, no `decide`); every `N ≤ 7`
+  premise is `N ≤ 30` (a literal, as before: `omega` does not unfold a named constant).
+- **Clients, 8 → 32.** `swift/SyncFits.lean`: `sp.recoverSync_deps_sum` (the dependency lists hold
+  at most `2 · |M|` ids in all; amortized over `unpaid`, the non-puts no later put of their key has
+  paid for: `unpaid_snoc`, `cntK_snoc`, `since_length`) replaces `recoverSync_deps_len` (each list
+  at most `|M| + 1`, quadratic), so `syncFits_of` holds for `|M| ≤ 32 · 1000`. The sequence-number
+  bound is `MaxOps` = 1000 (was `2 ^ 10`: `invBody`, `client/GhostDefs`, `ISpecs`,
+  `BufferClient__{Read,Write}` specs, `L2Laws`, `ClientOp`, `RepsOkInv`), `SwCounts.nc_le` is
+  `nc ≤ 32`, `small_ids_len` `32 · 2 ^ 32`, `w32_succ_toInt` without enumeration.
+- Go: `MaxReplicas = 30`, `MaxClients = 32` (`deployment.go`, comments with the code's limits 34 and
+  about 130); TestDeployment's run sizes stay small (`runMaxReplicas` 7, `runMaxClients` 6).
