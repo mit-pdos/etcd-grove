@@ -1378,13 +1378,13 @@ vote (helper c's `durPers_cutLagDrop` at the lag term, `≥ D.term`). *Risk:* a 
 `CutOkLe` (its Go check stays until D or R).
 
 **Internal (for review).**
-- `Protocol/DropWit.lean` (new; helper c's `firstPos`, `DropOk`, `dropW`, `snapCert` moved there from `EnterCutDrop`, so the
-  `RawNode`'s invariant names them without the cut laws): `snapCertId`, `DropBnds` (the batch's bounds), `DropHeld` (the
+- `Protocol/DropWit.lean` (new; helper c's `firstPos`, `DropOk`, `dropW`, `snapCert` (renamed `dropSnapCert`: the etcd cache's `InvStore` declares `snapCert`, which raft's public chain now meets) moved there from `EnterCutDrop`, so the
+  `RawNode`'s invariant names them without the cut laws): `dropSnapCertId`, `DropBnds` (the batch's bounds), `DropHeld` (the
   durable state holds the first entry or snapshot), `dropRdy γ D T snap es := ⌜DropBnds⌝ ∗ □ (⌜DropHeld⌝ -∗ dropW γ D
-  (firstPos snap es) T ∗ snapCert γ snap T)`, `lagWitD := lagWit ∗ dropRdy` (what the hand-out gives, `readyCut` and
-  `readyEnterAtI` carry; `lagWit` itself unchanged).
+  (firstPos snap es) T ∗ dropSnapCert γ snap T)`, `lagWitD := lagWit ∗ dropRdy` (what the hand-out gives, `readyCut` and
+  `readyEnterAtI` carry; `lagWit` itself unchanged). Added to `etc/api/raft.txt` (`InvRawnode`, importable, now imports it).
 - `rawDrop γ rs s` (`InvRawnode.lean`), carried in `durTie` (`durTie := durTieS ∗ rawDrop`, `durTieS` the old tie): (1) a
-  pending snapshot not lent out is above `rs.dur`'s base, has its restore's commit certificate (`snapCertId`) and
+  pending snapshot not lent out is above `rs.dur`'s base, has its restore's commit certificate (`dropSnapCertId`) and
   `dropW rs.dur idx s.term`; (2) under the tie's condition `rs.dur` agrees with `stored` above the boundary; (3) under it,
   if `inprogress ≤ rs.dur.last`, `dropW rs.dur inprogress s.term`. The witness's leader is the truncating/restoring
   message's (`isMessage`), whose term is the node's new term (`AppTrunc`, `SnapLogStep`): no `witE` bound needed.
@@ -1400,3 +1400,17 @@ vote (helper c's `durPers_cutLagDrop` at the lag term, `≥ D.term`). *Risk:* a 
   `raft_cutQLagB`/`raft_crash_cutQLagB` (lag: `raft_cutQLag` when not held, else, at `T1 = S0.term`, the drop witness).
 
 **Not done.** `RawNode.Ready`'s crash law (`ReadyCrashPt`, `CrashOkTV`) still takes `CutOk`; term-changing `Ready`s (D/R).
+
+**Gap (term-changing `Ready`s, the lead's `D.term` refinement).** `rawDrop` bounds the witness's leader by the node's term
+(the truncating/restoring message's, `AppTrunc`/`SnapLogStep`); bounding it by `D.term` when `D` holds the batch's first
+entry needs the step that wrote `D`'s entry back at the boundary `u`, with its message's F3. That step is not visible at
+the `RawNode`: `raft.Step`'s post reports the in-progress boundary only when it moves back (`AppTrunc`), so a `MsgApp`
+conflicting exactly at `u` (`min(ip, u) = ip`), an append at `u` after a restore, and a leader's own append at `u` leave no
+trace, and the message's `#Hf3` is consumed inside `raft.Step`. Closing it: a raft-internal post on `raft.Step` (the entry
+at `offsetInProgress` after the step is the old one, or one of the message's entries with its `msgF3`, or the node's own at
+its term), proved in each log-writing branch. Not attempted; the term-changing lag laws keep `CutOkLe`.
+
+**Full build** (VM): green but for KvRaft: its own specs of the removed Go functions (`entsSplit`, `snapSplit`, `holds`;
+the sequential driver, expected) and `SplitPlan`'s two `CutOkAt`/`CutOkLag` constructions (the new shapes: drop
+`CutOkLe.cutOk Hc …` for the range, add `wp.k ≤ len` and `.inr Hc`), for the kvraft redo. `etc/tcb-report.py --check`
+cannot run while KvRaft does not build (it requires every root module built); no axiom or `sorry` was added (diff).

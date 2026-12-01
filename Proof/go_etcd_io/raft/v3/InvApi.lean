@@ -4547,7 +4547,7 @@ theorem readyEnterAtI_cutLag (n : NodeH) (γ : Cluster) (N : Namespace) (id : w6
   icases Hdr with ⟨%Hbnd, #Hdh⟩
   ihave #Hdh' : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
       dropW γ.raft st.durable (firstPos (L.map (·.snap)) es) st'.hardState.Term' ∗
-      snapCert γ.raft (L.map (·.snap)) st'.hardState.Term') $$ []
+      dropSnapCert γ.raft (L.map (·.snap)) st'.hardState.Term') $$ []
   · rw [← Hnok.1]; iexact Hdh
   imod raft_cutQLagB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
       st'.durable W E0 st'.hardState.Term' st'.hardState.Vote' st'.hardState.Commit'
@@ -4642,7 +4642,7 @@ theorem readyEnterAtI_crashCutLag (n : NodeH) (γ : Cluster) (N : Namespace) (id
   icases Hdr with ⟨%Hbnd, #Hdh⟩
   ihave #Hdh' : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
       dropW γ.raft st.durable (firstPos (L.map (·.snap)) es) st'.hardState.Term' ∗
-      snapCert γ.raft (L.map (·.snap)) st'.hardState.Term') $$ []
+      dropSnapCert γ.raft (L.map (·.snap)) st'.hardState.Term') $$ []
   · rw [← Hnok.1]; iexact Hdh
   iunfold nodeCrashTokU at Htok
   imod raft_crash_cutQLagB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb

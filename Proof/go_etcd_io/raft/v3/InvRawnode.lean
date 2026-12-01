@@ -2789,7 +2789,7 @@ holds the snapshot); a step that does not move the boundary back keeps both, and
 them vacuous (its batch ends `D`'s log, a snapshot lent). -/
 def rawDrop (γ : RaftNames) (rs : RNState) (s : NState) : IProp GF :=
   iprop(□ ((∀ x, ⌜s.logst.snap = some x ∧ ∀ l, rs.slent = some l → x ≠ snapId l.snap⌝ -∗
-        ⌜uint.Z rs.dur.base.index' < uint.Z x.index'⌝ ∗ snapCertId γ x s.term ∗
+        ⌜uint.Z rs.dur.base.index' < uint.Z x.index'⌝ ∗ dropSnapCertId γ x s.term ∗
         dropW γ rs.dur x.index' s.term) ∗
       ⌜SnapCondD rs s → uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index' ∧
         ∀ j : w64, uint.Z s.logst.prev.index' < uint.Z j →
@@ -2907,7 +2907,7 @@ theorem rawDrop_keep (γ : RaftNames) {rs rs' : RNState} {s s' : NState}
     rw [hsn, hl] at Hx
     icases H1 $$ %x %Hx with ⟨%Hb, #Hc, #Hw⟩
     isplitr; · ipureintro; exact Hb
-    isplitr; · iapply snapCertId_mono γ x _ _ hterm $$ Hc
+    isplitr; · iapply dropSnapCertId_mono γ x _ _ hterm $$ Hc
     iapply dropW_mono γ rs.dur _ _ _ _ (Int.le_refl _) hterm $$ Hw
   isplitr
   · ipureintro; intro h; rw [hp, hst]; exact H2 (hc.1 h)
@@ -2975,7 +2975,7 @@ theorem durTie_app (γ : RaftNames) {rs rs' : RNState} {s s' : NState} {m : Mess
     rw [hsn, hl] at Hx
     icases R1 $$ %x %Hx with ⟨%Hb, #Hc, #Hw⟩
     isplitr; · ipureintro; exact Hb
-    isplitr; · iapply snapCertId_mono γ x _ _ hterm $$ Hc
+    isplitr; · iapply dropSnapCertId_mono γ x _ _ hterm $$ Hc
     iapply dropW_mono γ rs.dur _ _ _ _ (Int.le_refl _) hterm $$ Hw
   isplitr
   · ipureintro; intro h; rw [hp, hst]; exact R2 (hc.1 h)
@@ -3101,7 +3101,7 @@ theorem durTie_snap (γ : RaftNames) {rs rs' : RNState} {s s' : NState} {m : Mes
     cases hx
     isplitr; · ipureintro; exact Hbase
     isplitr
-    · unfold snapCertId
+    · unfold dropSnapCertId
       iexists m.Term', G
       iframe HGl HGc
       ipureintro; exact ⟨by rw [Htm]; exact Int.le_refl _, HGt⟩
@@ -3163,7 +3163,7 @@ theorem durTie_ack (γ : RaftNames) {rs rs' : RNState} {s s' : NState} {l : Snap
     icases R1 $$ %x %(And.intro Hy1 (fun l' hl'' => by rw [hl] at hl''; cases hl''; exact Hy2))
       with ⟨%Hb, #Hc, #Hw⟩
     isplitr; · ipureintro; exact Hb
-    isplitr; · iapply snapCertId_mono γ x _ _ hterm $$ Hc
+    isplitr; · iapply dropSnapCertId_mono γ x _ _ hterm $$ Hc
     iapply dropW_mono γ rs.dur _ _ _ _ (Int.le_refl _) hterm $$ Hw
   isplitr
   · ipureintro; intro h; rw [hp, hst]; exact R2 (hc h)
@@ -3175,9 +3175,9 @@ theorem durTie_ack (γ : RaftNames) {rs rs' : RNState} {s s' : NState} {l : Snap
   ihave #Hw := R3 $$ %(And.intro Hc1' Hle)
   iapply dropW_mono γ rs.dur _ _ _ _ hip hterm $$ Hw
 
-theorem snapCert_of_snapId (γ : RaftNames) (sn : SnapshotM) (T : w64) :
-    ⊢ snapCertId (GF := GF) γ (snapId sn) T -∗ snapCert γ (some sn) T := by
-  unfold snapId; exact snapCert_of_id γ sn T
+theorem dropSnapCert_of_snapId (γ : RaftNames) (sn : SnapshotM) (T : w64) :
+    ⊢ dropSnapCertId (GF := GF) γ (snapId sn) T -∗ dropSnapCert γ (some sn) T := by
+  unfold snapId; exact dropSnapCert_of_id γ sn T
 
 /-- (2026-12-01, #66 T3b) **The drop witness a `Ready` hands out** (`dropRdy`, at the node's term),
 from `rawDrop`: the batch's snapshot is the pending one, not lent (clause 1); without one, the
@@ -3214,14 +3214,14 @@ theorem rawDrop_rdy (γ : RaftNames) (rs : RNState) (s : NState) (snap : Option 
     have Hfp : firstPos none es = s.logst.inprogress := by simp only [firstPos, he0]; exact h1
     isplitl
     · rw [Hfp]; iexact Hw
-    · unfold snapCert; itrivial
+    · unfold dropSnapCert; itrivial
   · icases R1 $$ %(snapId sn) %(And.intro Hsn Hnl) with ⟨%Hb, #Hc, #Hw⟩
     isplitr
     · ipureintro; exact Hb
     iintro !> %-
     isplitl
     · rw [show firstPos (some sn) es = (snapId sn).index' from rfl]; iexact Hw
-    · iapply snapCert_of_snapId γ sn s.term $$ Hc
+    · iapply dropSnapCert_of_snapId γ sn s.term $$ Hc
 
 /-- (durability stage II, G2) **A fresh node's tie**: at the initial durable state, with the log's
 boundary at zero and the storage holding nothing after it; (2026-12-01, #66 T3b) no snapshot

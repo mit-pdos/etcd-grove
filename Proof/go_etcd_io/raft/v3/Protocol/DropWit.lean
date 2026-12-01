@@ -2,7 +2,7 @@
 # The drop witness's vocabulary (2026-12-01, #66 T3b; moved out of `EnterCutDrop.lean`)
 
 `dropW` (a position the volatile log overwrote since the last cut, with a leader's log holding the
-overwriting entry), `snapCert`, `DropOk`, `firstPos`: helper c's definitions, here so that the
+overwriting entry), `dropSnapCert`, `DropOk`, `firstPos`: helper c's definitions, here so that the
 `RawNode`'s invariant (`rawDrop`, `InvRawnode.lean`) and the `Ready`'s hand-out (`lagWitD`) can name
 them without importing the cut laws. And what the hand-out gives the node API's cut laws
 (`lagWitD`): the batch's bounds (`DropBnds`) and, when the durable state holds the batch's first
@@ -98,23 +98,23 @@ theorem dropW_intro (γ : RaftNames) (D0 : RaftState) (p T L' : w64) (X : List E
 /-- (2026-12-01, #66 T3b) **A lag cut's snapshot certificate**: with a snapshot, a leader's full log
 of a term at most `T` holding it, with that leader's commit certificate at its index (`cutWit`'s
 snapshot part, bounded by the cut state's term). -/
-def snapCert (γ : RaftNames) (snap : Option SnapshotM) (T : w64) : IProp GF :=
+def dropSnapCert (γ : RaftNames) (snap : Option SnapshotM) (T : w64) : IProp GF :=
   match snap with
   | some sn => iprop(∃ (L'' : w64) (Y : List EntryM), leadFull γ L'' Y ∗
       ⌜uint.Z L'' ≤ uint.Z T ∧ plogTermAt base0 Y sn.Metadata'.Index' = some sn.Metadata'.Term'⌝ ∗
       commitIn γ Y sn.Metadata'.Index' L'')
   | none => iprop(True)
 
-instance snapCert_persistent (γ : RaftNames) (snap : Option SnapshotM) (T : w64) :
-    Persistent (snapCert (GF := GF) γ snap T) := by
-  unfold snapCert; cases snap <;> infer_instance
+instance dropSnapCert_persistent (γ : RaftNames) (snap : Option SnapshotM) (T : w64) :
+    Persistent (dropSnapCert (GF := GF) γ snap T) := by
+  unfold dropSnapCert; cases snap <;> infer_instance
 
 
 /-- A snapshot certificate holds of any larger term bound. -/
-theorem snapCert_mono (γ : RaftNames) (snap : Option SnapshotM) (T T' : w64) :
-    uint.Z T ≤ uint.Z T' → ⊢ snapCert (GF := GF) γ snap T -∗ snapCert γ snap T' := by
+theorem dropSnapCert_mono (γ : RaftNames) (snap : Option SnapshotM) (T T' : w64) :
+    uint.Z T ≤ uint.Z T' → ⊢ dropSnapCert (GF := GF) γ snap T -∗ dropSnapCert γ snap T' := by
   intro HT
-  unfold snapCert
+  unfold dropSnapCert
   cases snap with
   | none => iintro _; itrivial
   | some sn =>
@@ -123,30 +123,30 @@ theorem snapCert_mono (γ : RaftNames) (snap : Option SnapshotM) (T T' : w64) :
     iframe HY Hc
     ipureintro; exact ⟨by omega, Hp.2⟩
 
-/-- (2026-12-01, #66 T3b) **A snapshot's commit certificate, by its id** (`snapCert`'s body): a
+/-- (2026-12-01, #66 T3b) **A snapshot's commit certificate, by its id** (`dropSnapCert`'s body): a
 leader's full log of a term at most `T` holding `x`, with that leader's commit certificate at `x`'s
 index. What a restore records of the `MsgSnap` it restored (`rawDrop`). -/
-def snapCertId (γ : RaftNames) (x : entryID) (T : w64) : IProp GF :=
+def dropSnapCertId (γ : RaftNames) (x : entryID) (T : w64) : IProp GF :=
   iprop(∃ (L'' : w64) (Y : List EntryM), leadFull γ L'' Y ∗
     ⌜uint.Z L'' ≤ uint.Z T ∧ plogTermAt base0 Y x.index' = some x.term'⌝ ∗ commitIn γ Y x.index' L'')
 
-instance snapCertId_persistent (γ : RaftNames) (x : entryID) (T : w64) :
-    Persistent (snapCertId (GF := GF) γ x T) := by
-  unfold snapCertId; infer_instance
+instance dropSnapCertId_persistent (γ : RaftNames) (x : entryID) (T : w64) :
+    Persistent (dropSnapCertId (GF := GF) γ x T) := by
+  unfold dropSnapCertId; infer_instance
 
-theorem snapCertId_mono (γ : RaftNames) (x : entryID) (T T' : w64) :
-    uint.Z T ≤ uint.Z T' → ⊢ snapCertId (GF := GF) γ x T -∗ snapCertId γ x T' := by
+theorem dropSnapCertId_mono (γ : RaftNames) (x : entryID) (T T' : w64) :
+    uint.Z T ≤ uint.Z T' → ⊢ dropSnapCertId (GF := GF) γ x T -∗ dropSnapCertId γ x T' := by
   intro HT
-  unfold snapCertId
+  unfold dropSnapCertId
   iintro ⟨%L'', %Y, #HY, %Hp, #Hc⟩
   iexists L'', Y
   iframe HY Hc
   ipureintro; exact ⟨by omega, Hp.2⟩
 
-theorem snapCert_of_id (γ : RaftNames) (sn : SnapshotM) (T : w64) :
-    ⊢ snapCertId (GF := GF) γ (entryID.mk sn.Metadata'.Term' sn.Metadata'.Index') T -∗
-      snapCert γ (some sn) T := by
-  unfold snapCertId snapCert
+theorem dropSnapCert_of_id (γ : RaftNames) (sn : SnapshotM) (T : w64) :
+    ⊢ dropSnapCertId (GF := GF) γ (entryID.mk sn.Metadata'.Term' sn.Metadata'.Index') T -∗
+      dropSnapCert γ (some sn) T := by
+  unfold dropSnapCertId dropSnapCert
   iintro H; iexact H
 
 end dropI
@@ -227,7 +227,7 @@ snapshot's commit certificate, of leaders up to the `Ready`'s term `T` (the `Raw
 def dropRdy (γ : RaftNames) (D : RaftState) (T : w64) (snap : Option SnapshotM) (es : List EntryM) :
     IProp GF :=
   iprop(⌜DropBnds D snap es⌝ ∗
-    □ (⌜DropHeld D snap es⌝ -∗ dropW γ D (firstPos snap es) T ∗ snapCert γ snap T))
+    □ (⌜DropHeld D snap es⌝ -∗ dropW γ D (firstPos snap es) T ∗ dropSnapCert γ snap T))
 
 instance dropRdy_persistent (γ : RaftNames) (D : RaftState) (T : w64) (snap : Option SnapshotM)
     (es : List EntryM) : Persistent (dropRdy (GF := GF) γ D T snap es) := by
