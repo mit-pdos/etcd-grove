@@ -1,9 +1,10 @@
 ---
-upstream: none
+upstream: reported
 checked: 2026-11-30
 links:
+  - hashicorp/raft#762 issue open: this bug (filed by us, 2026-11-30)
   - hashicorp/raft#727 issue open: related, not this bug: a leadership transfer to a non-voter
-  - hashicorp/raft#759 issue open: related, one of this bug's two causes (a candidate from a leadership transfer does not step down on an AppendEntries of its own term), reported for its disruption, not for the stale quorum or the split brain; its fix would block this reproduction's schedule but not fix `votesNeeded`
+  - hashicorp/raft#759 issue open: related: a candidate from a leadership transfer does not step down on an AppendEntries of its own term, reported for its disruption; its proposed fix keeps that exemption until electSelf advances the term, so it does not block this reproduction (the configuration entry arrives during the pre-vote)
   - hashicorp/raft#758 issue open: related, not this bug: a delayed TimeoutNow (no term) forces any server to campaign
 blocks-proof: yes
 ---
@@ -18,12 +19,12 @@ three other servers of the five-voter configuration elect one of them in the sam
 **Expected:** a candidate should win only with a majority of the voters it asked, the latest
 configuration's ([`configuration.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/configuration.go#L152-L153); Raft §5.2: election safety).
 
-**Impact:** a leadership transfer that times out, and a voter added while the transfer's target is
+**Impact:** a leadership transfer that the leader gives up on (it times out at the leader), and a voter added while the transfer's target is
 still in its pre-vote, with a network that loses the leader's AppendEntries to the target for a while
 and then delivers them again: two leaders in one term. The window is the target's pre-vote (a
 randomized one to two `ElectionTimeout`s with default timeouts). If the partition heals while the
 stale leader still holds its lease, a write the other leader acknowledged can be lost
-(`TestCandidateStaleQuorumLostWrite` below). The missing step-down is reported upstream as #759, for
+(`TestCandidateStaleQuorumLostWrite` below). The missing step-down is reported upstream as #759 (whose proposed fix keeps it during the pre-vote, so does not block this), for
 the disruption it causes. Present in v1.8.0 and `main`.
 
 **Reproduction:** for upstream, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's
@@ -66,4 +67,4 @@ yes: the verification fork recomputes `votesNeeded` from the latest configuratio
 The issue text to file: [`hraft-candidate-stale-quorum/upstream-issue.md`](hraft-candidate-stale-quorum/upstream-issue.md), first drafted by Nickolai
 Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's own `raft_test.go`,
 is on branch `repro/hraft-candidate-stale-quorum` of upamanyus/hashicorp-raft (`5e61618cced3`: Nickolai's commit, plus one making the hand-played vote and pre-vote replies match a real server's); `go test -run '^TestRaft_CandidateQuorumAfterConfigurationChange$' .` there
-fails on `main`. Not filed yet.
+fails on `main`. Filed as hashicorp/raft#762 on 2026-11-30.

@@ -39,13 +39,15 @@ set_option goose.wp.extras true
 theorem Tracer.beforeWrite.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     (wp_flushReply : Tracer.flushReply.spec (GF := GF)) (wp_syncRole : Tracer.syncRole.spec (GF := GF)) :
     Tracer.beforeWrite.spec (GF := GF) := by
-  intro t tc γa pre Q
-  wp_start as ⟨#Htr, HQs⟩
+  intro t tc γa pre P' Q
+  wp_start as ⟨#Htr, Hfa, HQs⟩
   cases pre
   · wp_auto
     wp_apply wp_await t tc γa $$ [$Htr] as ⟨-, #Hd⟩
     try wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+    wp_apply wp_flushReply t tc γa false P' $$ [$Htr $Hfa] as %b ⟨-, HP'⟩
+    · ileft; ipureintro; rfl
+    ihave HQs := HQs $$ HP'
     try wp_auto
     wp_apply wp_syncRole t tc γa true Q $$ [$Htr HQs] as HQ
     · isplitr
@@ -56,7 +58,9 @@ theorem Tracer.beforeWrite.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     iapply HΦ
     iexact HQ
   · wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+    wp_apply wp_flushReply t tc γa false P' $$ [$Htr $Hfa] as %b ⟨-, HP'⟩
+    · ileft; ipureintro; rfl
+    ihave HQs := HQs $$ HP'
     try wp_auto
     wp_apply wp_syncRole t tc γa false Q $$ [$Htr HQs] as HQ
     · isplitr

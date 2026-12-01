@@ -67,14 +67,16 @@ theorem Transport_isTransport
     (wp_TimeoutNow : Transport.TimeoutNow.spec (GF := GF) (hG := hG))
     (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF)
     (hwa : wa = raftAnn RaftHooks.trivial) (i : SID)
-    (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) :
+    (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (pvd : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
       isTrans t γ snapP wa i W C ⊢
-      ∃ ch, isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ RaftHooks.trivial snapP i ch := by
+      ∃ ch, □ ∀ lciP : Nat → Nat → IProp GF,
+        isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ RaftHooks.trivial snapP i ch pvd lciP := by
   subst hwa
   iintro ⟨#Hpkg, #Ht⟩
   icases isTrans_consumer t γ snapP (raftAnn RaftHooks.trivial) i W C $$ Ht with ⟨%ch, #Hcons, #Hrpc⟩
   iexists ch
+  iintro !> %lciP
   unfold isTransport
   iframe Hrpc
   isplitr
@@ -111,7 +113,7 @@ theorem Transport_isTransport
     inext; iintro %p %err Hr; iapply HΦ; ileft; iexact Hr
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - - - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
     iapply wp_AppendEntries t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq snd T prev pt ents lci ss
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
@@ -129,7 +131,7 @@ theorem Transport_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq - Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq - - - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.rv c T li lt)
     iapply wp_RequestVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T li lt
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
@@ -144,7 +146,7 @@ theorem Transport_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ - Hargs Hrq - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.pv c T)
     iapply wp_RequestPreVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
@@ -173,7 +175,7 @@ theorem Transport_isTransport
       ihave #Hok := errStr_errOk err $$ He
       iapply errOk_ne_nil $$ Hok
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq - - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.tn c)
     iapply wp_TimeoutNow t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]

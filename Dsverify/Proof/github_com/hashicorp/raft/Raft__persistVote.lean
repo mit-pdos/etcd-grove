@@ -45,10 +45,11 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   -- the first write: `Set(LastVoteCand, c)`, no step
   ihave Hwin := set_voteCand_win γ rc i s sst g c li lt Hv Hup
     iprop(srvV rc s ∗ stVS rc { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g ∗
-      ghostVar rc.dur.role (1 : Qp).half st)
-    $$ HInv Hdur Hs Hst Hci Ha Hro
-  ihave ⟨HW, HAU⟩ := Hwin $$ []
-  · iintro Hro Hs Hst; imodintro; iframe
+      ghostVar rc.dur.role (1 : Qp).half st ∗ ghostVar rc.dur.pw 1 (none : Option Pend))
+    $$ HInv Hdur Hs Hst Hci Ha Hro Hpw
+  ihave Hwin1 := Hwin $$ []
+  · iintro Hro Hpw Hs Hst; imodintro; iframe
+  imod Hwin1 with ⟨HW, HAU⟩
   wp_auto
   wp_apply_core Hset $$ Hk2s Hcs HW
   iintro HW Hnc
@@ -60,7 +61,7 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   iexists D0
   iframe Hown
   iintro ⟨Hown, Har⟩
-  imod Hcl $$ [Hown Har] with ⟨Hcli, Hs, Hst, Hro⟩
+  imod Hcl $$ [Hown Har] with ⟨Hcli, Hs, Hst, Hro, Hpw⟩
   · iframe
   imodintro
   iframe Hcli

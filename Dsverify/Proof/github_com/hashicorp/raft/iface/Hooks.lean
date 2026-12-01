@@ -24,6 +24,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
 public import Perennial.Golang.Theory.IrisTactics
+public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 
 @[expose] public section
 
@@ -62,8 +63,8 @@ inductive NetMsg where
   `rt`), returned to the requester;
 - `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5): raft lends it to the
   windows of the log writes it makes for `m` (`core.winFlight`) and spends it at its `Respond`;
-- `done j m ok rt`: what `j`'s response to `m` (success or grant `ok`, term `rt`) carries back to the
-  channel's owner (R5; `raftAnn`'s response annotation): raft makes it at its `Respond` from the flight
+- `done j m γc ok rt`: what `j`'s response to `m` (success or grant `ok`, term `rt`) on the response
+  channel of spsc names `γc` carries back to the channel's owner (R5; `raftAnn`'s response annotation): raft makes it at its `Respond` from the flight
   token, by the client's law `core.respLaw` (with the stores' contents then, `iface.respFresh`);
 - `tn j` (persistent): `j` received a TimeoutNow (carried by every TimeoutNow delivered to `j`). -/
 structure NetHooks (GF : BundledGFunctors) where
@@ -72,19 +73,43 @@ structure NetHooks (GF : BundledGFunctors) where
   req : SID → NetMsg → IProp GF
   resp : SID → NetMsg → Bool → Nat → IProp GF
   flight : SID → NetMsg → IProp GF
-  /-- (R5) `done j m ok rt`: `j`'s answer to `m`, made at its `Respond` from `flight j m` (`core.respLaw`). -/
-  done : SID → NetMsg → Bool → Nat → IProp GF
+  /-- (R5) `done j m γc ok rt`: `j`'s answer to `m` on the channel `γc`, made at its `Respond` from `flight j m`
+  and `chan j m γc` (`core.respLaw`); it names the channel (#68 H2b, helper da: hook class (a)), so a `done` is
+  only ever carried by the answer on its own channel. -/
+  done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF
   /-- (R5) `fseen j m` (persistent): `m` is a request handed to `j`'s raft as its request in flight, minted
   from its flight token (`fseen_mint`); `appendEntries` records it in a follower commit's provenance
   (`core.cidxProv`), so the client knows which request a commit index was learnt from. -/
   fseen : SID → NetMsg → IProp GF
+  /-- (#68 H2b, helper fm: C3'') `chan j m γc`: the request `m` delivered to `j` is answered on the response
+  channel of spsc names `γc` (exclusive, made by whoever made the channel; `rpcP` carries it with the channel's
+  producer token, under the same names). Raft passes it to the client's response law (`core.respLaw`), so
+  that the client knows on which channel the answer it lets raft make is sent. `True` by default. -/
+  chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True)
+  /-- (#68 H2b, helper fmc: Q1) `tie j pw`: raft's pending-write record of `j`'s running context is named `pw`
+  (`NewRaft` takes it, `srvDurInv` keeps it, `core.respLaw` gets it), so that the client knows the half it is lent
+  at an answer is the one the windows of its writes split. Persistent by use (always under `□`). `True` by
+  default. -/
+  tie : SID → GName → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper hc: FC2) `tieC j ci`: the commit index's monotone ghost of `j`'s running context is named `ci`
+  (`NewRaft` takes it, `srvDurInv` keeps it), so that the client can read the commit lower bound a success answer to an
+  AppendEntries carries (`iface.aeRespQ`, `ChanAnn.tc`) as one of its raft's commit index (`core.cidxLb`). Persistent
+  by use (always under `□`). `True` by default. -/
+  tieC : SID → GName → IProp GF := fun _ _ => iprop(True)
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
   vote_pers : ∀ c T li lt, Persistent (vote c T li lt)
   resp_pers : ∀ j m ok rt, Persistent (resp j m ok rt)
+  /-- (#68 H2b, helper lcc) the term and response annotations are timeless (a leader's crash state keeps its
+  election's, `core.ldrFacts`) -/
+  term_tl : ∀ j t, Timeless (term j t) := by intros; infer_instance
+  resp_tl : ∀ j m ok rt, Timeless (resp j m ok rt) := by intros; infer_instance
   tn_pers : ∀ j, Persistent (tn j)
   fseen_pers : ∀ j m, Persistent (fseen j m)
+  /-- (#68 H2b, helper hc: FC1) the answer's `done` is persistent: `appendEntries` records it in a follower commit's
+  provenance (`core.cidxWhy`), naming the delivery (its channel `γc`) the commit was learnt from. -/
+  done_pers : ∀ j m γc ok rt, Persistent (done j m γc ok rt) := by intros; infer_instance
   /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
   fseen_mint : ∀ j m, flight j m ⊢ flight j m ∗ fseen j m
 
@@ -95,6 +120,34 @@ client's law (`core.roleLaw`, `NewRaft`'s premise), in the same atomic step; `Ra
 client at its read, with the value read (`Raft.State.spec`'s third form). -/
 structure ElectHooks (GF : BundledGFunctors) where
   role : SID → w32 → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper lc) `ready j` (exclusive; `True` by default): **no role change of `j` is awaiting its
+  observers**. `NewRaft`'s caller gives it; raft keeps it in the `state` cell's invariant, hands it to the role law
+  at each store of the cell (`core.roleLaw`), and gets it back from the client at the end of that `setState`
+  (`roleLaw`'s second part, the observation's return), so a role change's observation is always settled before the
+  next role change. -/
+  ready : SID → IProp GF := fun _ => iprop(True)
+  /-- (#68 H2b, helper lc) `due j st k` (exclusive; `True` by default): **the observation of `j`'s role change to
+  `st`**, minted by the role law at the change, passed by `Raft.observe` to every registered observer's filter and
+  handed back by `setState` (`roleLaw`'s second part). `k = 1`: the client had registered an observer at the change
+  (the role law then gives raft its registration, `core.obsRegW`), so a filter must run (`k ≠ 1` after it); `k ≠ 1`:
+  settled (no observer was registered, or a filter ran). (#68 H2b, helper af) `T` is the term of the protocol state the
+  change was made at (`roleLaw`'s `s.term`: for `Leader`, the term led), so the client can tie what it records for the
+  observation to the term `setState` gives back. -/
+  due : SID → w32 → Nat → Nat → IProp GF := fun _ _ _ _ => iprop(True)
+  /-- (#68 H2b, helper lcc) `ran j T` (persistent; `True` by default): **`j`'s election write of `T` was made**, as
+  the client saw it: the stable store gives it back with the election's term write (`core.winPost`), `electSelf`
+  returns it, the candidacy carries it to `setState(Leader)`, and the leader's observers and crash state hold it
+  (`core.obsArg`, `core.ldrFacts`). -/
+  ran : SID → Nat → IProp GF := fun _ _ => iprop(True)
+  ran_pers : ∀ j T, Persistent (ran j T) := by intros; infer_instance
+  ran_tl : ∀ j T, Timeless (ran j T) := by intros; infer_instance
+  /-- (#68 H2b, helper tn) `led j T` (persistent; `True` by default): **`j` was observed as the leader** of the
+  term `T`: the client gives it back with the observation of `j`'s change to `Leader` (`core.roleLaw`'s second part),
+  (helper af) at the term `j` leads (`setState`'s `s.term`, raft's protocol state, lent to the client then), `setState`
+  returns it, the main goroutine keeps it while leader (`core.mainOwn`), and the leader loop hands it to its
+  transfers' `TimeoutNow` and its replication goroutines' `AppendEntries` (`isTransport`'s premises). -/
+  led : SID → Nat → IProp GF := fun _ _ => iprop(True)
+  led_pers : ∀ j T, Persistent (led j T) := by intros; infer_instance
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
@@ -121,6 +174,10 @@ structure ImgHooks (GF : BundledGFunctors) where
   N : Namespace := nroot .@ "hraftimg"
   ar : SID → WOp → IProp GF := fun _ _ => iprop(True)
   cl : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper fy) **A write window's deposit receipt**: what a store that took the second quarter of the
+  window's pending-write record `g` (`pwW`, the client's deposit) leaves in its place, for raft to lend at the
+  write's step. None by default (`False`: the window comes back as lent). -/
+  wb : SID → GName → IProp GF := fun _ _ => iprop(False)
   /-- `N` is apart from raft's (`raftN`), the protocol's (`gprotN`) and the stores' (`storeN`)
   namespaces, which raft holds open where it calls the law. -/
   N_disj : (↑N : CoPset) ## ↑(nroot .@ "raft" : Namespace) ∧ (↑N : CoPset) ## ↑(nroot .@ "gprot" : Namespace) ∧
@@ -158,9 +215,27 @@ instance NetHooks.fseen_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) : Pe
 
 instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j) := h.tn_pers j
 
+instance NetHooks.done_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (γc : SpscNames) (ok : Bool) (rt : Nat) :
+    Persistent (h.done j m γc ok rt) :=
+  h.done_pers j m γc ok rt
+
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     Persistent (h.resp j m ok rt) :=
   h.resp_pers j m ok rt
+
+instance ElectHooks.ran_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Persistent (h.ran j T) :=
+  h.ran_pers j T
+
+instance ElectHooks.led_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Persistent (h.led j T) :=
+  h.led_pers j T
+
+instance ElectHooks.ran_timeless (h : ElectHooks GF) (j : SID) (T : Nat) : Timeless (h.ran j T) :=
+  h.ran_tl j T
+
+instance NetHooks.term_timeless (h : NetHooks GF) (j : SID) (t : Nat) : Timeless (h.term j t) := h.term_tl j t
+
+instance NetHooks.resp_timeless (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
+    Timeless (h.resp j m ok rt) := h.resp_tl j m ok rt
 
 instance CommitHooks.boot_persistent (h : CommitHooks GF) (c : Nat) : Persistent (h.boot c) :=
   h.boot_pers c
@@ -172,7 +247,7 @@ def NetHooks.trivial : NetHooks GF where
   req := fun _ _ => iprop(True)
   resp := fun _ _ _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
-  done := fun _ _ _ _ => iprop(True)
+  done := fun _ _ _ _ _ => iprop(True)
   fseen := fun _ _ => iprop(True)
   tn := fun _ => iprop(True)
   term_pers := fun _ _ => by infer_instance
@@ -180,10 +255,21 @@ def NetHooks.trivial : NetHooks GF where
   resp_pers := fun _ _ _ _ => by infer_instance
   tn_pers := fun _ => by infer_instance
   fseen_pers := fun _ _ => by infer_instance
+  done_pers := fun _ _ _ _ _ => by infer_instance
   fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
 def RaftHooks.trivial : RaftHooks GF := { net := NetHooks.trivial, elect := {}, commit := {} }
+
+/-- (#68 H2b, helper fmc: Q1) The trivial hooks' tie holds. -/
+theorem RaftHooks.tie_trivial (i : SID) (g : GName) : ⊢ □ (RaftHooks.trivial (GF := GF)).net.tie i g := by
+  simp only [RaftHooks.trivial, NetHooks.trivial]
+  iintro !>; itrivial
+
+/-- (#68 H2b, helper hc: FC2) The trivial hooks' commit tie holds. -/
+theorem RaftHooks.tieC_trivial (i : SID) (g : GName) : ⊢ □ (RaftHooks.trivial (GF := GF)).net.tieC i g := by
+  simp only [RaftHooks.trivial, NetHooks.trivial]
+  iintro !>; itrivial
 
 end inst
 

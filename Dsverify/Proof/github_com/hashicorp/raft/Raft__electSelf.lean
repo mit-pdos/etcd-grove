@@ -105,7 +105,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   have ht : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
     have := Hsf.2.2.2.2.2.1; word
   wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst]
-    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2⟩
+    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2, #Hetm, #Hevt, #Hran⟩
   · iframe #; iframe Hsrv Hpw HownS Hst
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
@@ -219,7 +219,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       wp_auto
       ihave #HaV : pendAnn rc.hk sv.ID' { s with term := s.term + 1 } (.vote sv.ID' s.log.length (lastTerm s.log))
         $$ []
-      · unfold pendAnn; ileft; ipureintro; rfl
+      · unfold pendAnn; iexact Hevt
       wp_apply (wp_persistVote r γ rc sv.ID' { s with term := s.term + 1 } _ g (W64 (s.term : Int) + W64 1)
           h.Addr' sv.ID' s.log.length (lastTerm s.log))
         $$ [Hsrv Hpw HownS Hst] with ⟨Hsrv, Hpw, #Hvote, Hst, HownS⟩
@@ -285,11 +285,13 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         wp_auto
         iStructNamed «$r0»
         rw [hsv.2]
-        wp_apply HRV $$ [] [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
+        wp_apply HRV $$ [] [] [] [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
         · iexact Hvj
         · iexact Hreq
         · iexact Hrv
         · ipureintro; exact Hown
+        · iexact Hetm
+        · iexact Hevt
         · iexact RequestVoteResponse
         · iexact Htok
         icases Hres with (⟨%Herr, %rp, Hrp, Hrvr, #Hann⟩ | ⟨Herr, %rp, Hrp⟩)
@@ -372,9 +374,19 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       unfold mainOwnAt
       iexact Hmo
     iframe; iframe #
-    ipureintro
-    exact ⟨rfl, rfl, Or.inr (by rw [Hvs]; exact hni)⟩
+    isplitr
+    · ipureintro
+      exact ⟨rfl, rfl, Or.inr (by rw [Hvs]; exact hni)⟩
+    iright; ipureintro; rw [Hvs]; exact hni
   subst h2
+  -- (#68 H2b, helper lc) its own vote, granted (for the observers of its election)
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave Hva := voteAgain_R γ rc i gd_top { s with term := s.term + 1, vterm := s.term + 1, vcand := i }
+    (by simp) $$ [$HInv $Hdur $Hsrv]
+  imod Hva $$ Hnc with ⟨Hnc, Hsrv, #Hvote⟩
+  iframe Hnc
+  imodintro
   wp_auto
   ihave Hcfgs := Hcfgcl $$ Hsv
   ihave #Hcmt2 := cmtIdx_mono γ s.term (s.term + 1) s.log s.log (uint.nat cidx) (by omega) rfl $$ Hcmt

@@ -542,7 +542,7 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
     unfold winOf
     ihave Hw := logWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
     unfold logWin
-    icases Hw with (⟨%s, %p, %hp, #Hdl, Hwr⟩ | ⟨%mn, %mx, %ho, #Hcl, #Hll, -, #Hmn⟩)
+    icases Hw with (⟨%s, %p, %hp, #Hdl, Hwr⟩ | ⟨%mn, %mx, %ho, -, #Hcl, #Hll, -, #Hmn⟩)
     · ihave ⟨Hd, Hwr, %hde⟩ := dead_discard_empty (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X s p o rfl hp
         $$ [Hd Hwr Hdl]
       · iframe Hd Hwr Hdl
@@ -591,7 +591,7 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
       ipureintro
       obtain ⟨hl, hA, hD⟩ := hX'
       exact ⟨hl, rstOk_raft v _ _ X' h (by rw [hA]) (by rw [hA]) hD.symm⟩
-    · obtain ⟨ho, hkv⟩ := hkw
+    · obtain ⟨ho, hkv, -⟩ := hkw
       subst ho
       unfold srvDead
       icases Hd with ⟨Hc, -, Hst, -⟩
@@ -629,11 +629,10 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     unfold winOf
     ihave Hw := logWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
     unfold logWin
-    icases Hw with (⟨%s, %p, %hp, -, Hwr⟩ | ⟨%mn, %mx, %ho, #Hcl, #Hll, -, #Hmn⟩)
+    icases Hw with (⟨%s, %p, %hp, -, Hwr⟩ | ⟨%mn, %mx, %ho, -, #Hcl, #Hll, -, #Hmn⟩)
     · unfold winRes
       icases Hwr with ⟨Hpw', -⟩
-      icombine Hpw Hpw' gives %hag
-      exact absurd hag.2 (by simp)
+      iexfalso; iapply pwWin_none _ _ p _ $$ [Hpw' Hpw]; iframe
     · subst ho
       ihave ⟨Hc, -, %hmn⟩ := dead_compact_lo (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X mn rfl $$ [Hc Hloa Hmn]
       · iframe Hc Hloa Hmn
@@ -651,8 +650,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq, Hx, Hro⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
     · unfold winRes
       icases Hwr with ⟨Hpw', -⟩
-      icombine Hpw Hpw' gives %hag
-      exact absurd hag.2 (by simp)
+      iexfalso; iapply pwWin_none _ _ p _ $$ [Hpw' Hpw]; iframe
     · obtain ⟨ho, hvt⟩ := ho
       subst ho
       ihave HW : iprop(stWin (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (.set (go!"LastVoteCand" : List w8) vb))
@@ -664,7 +662,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
       ipureintro
       obtain ⟨hl, hA, hD⟩ := hX'
       exact ⟨hl, rstOk_raft v _ _ X' h (by rw [hA]) (by rw [hA]) hD.symm⟩
-    · obtain ⟨ho, hkv⟩ := hkw
+    · obtain ⟨ho, hkv, -⟩ := hkw
       subst ho
       unfold stVq
       icombine Hst Hsq gives %hag

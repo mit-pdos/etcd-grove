@@ -34,8 +34,8 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 set_option goose.wp.extras true
 
 theorem Tracer.Stable.wp_proof : Tracer.Stable.spec (GF := GF) := by
-  intro t tc γa b0 x own Ws Ar Cl
-  wp_start as ⟨#Htr, #Hbt, #Hst, #Hsync, #Hlaw⟩
+  intro t tc γa b0 x own Ws Wb Wi Aw Cw Ar Cl
+  wp_start as ⟨#Htr, #Hbt, #Hst, #Hsync, #Hlaw, #Hcm⟩
   wp_auto
   wp_alloc s as Hs
   iStructNamed Hs

@@ -6,7 +6,7 @@ Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.core.Laws
+public import Dsverify.Proof.github_com.hashicorp.raft.core.Crash
 
 @[expose] public section
 
@@ -26,12 +26,14 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*raftState).setState`: The raw atomic store, called as `r.raftState.setState(s)` by `(*Raft).setState` (the receiver is the embedded `raftState`); the main goroutine owns the other half of the ghost variable; (#68 H2b, helper rx) the client's mirror of the role is moved at the store (the caller's step, from `roleLaw`). -/
 abbrev github_com.hashicorp.raft.raftState.setState.spec : Prop :=
-  ∀ (r : Loc) (rc : RCtx GF) (i : SID) (st0 st : w32),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗
+  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (st : w32) (P : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc i ∗ srvDurInv γ rc i ∗
      ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ ∗
-     (rc.hk.elect.role i st0 ={⊤ \ ↑stateN}=∗ rc.hk.elect.role i st) }}
+     (∀ (y : w32) (X : SrvDur), ghostVar rc.dur.role (1 : Qp).half.half y ∗ rc.hk.elect.role i y ∗ cellObs rc i y ∗
+        durCore γ rc i X ={(⊤ \ ↑stateN) \ ↑durN}=∗
+       ghostVar rc.dur.role (1 : Qp).half.half st ∗ rc.hk.elect.role i st ∗ cellObs rc i st ∗ durCore γ rc i X ∗ P) }}
     (App (Val ((r.[Raft, go!"raftState"]) @!! go.GoType.PointerType raftState.ty @!! go!"setState")) (Val #st))
-  {{ RET #(); ghostVar rc.dur.role (1 : Qp).half st }}
+  {{ RET #(); P }}
 
 end spec
 

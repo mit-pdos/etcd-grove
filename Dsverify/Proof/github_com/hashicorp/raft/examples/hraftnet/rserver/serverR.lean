@@ -394,7 +394,8 @@ theorem serverR.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo K.D.srvA K.D.ns) _ (K.γs n)
     (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, hraftCodecLaws⟩
+    ipureintro; exact ⟨Hb.1, hraftCodecLaws, github_com.hashicorp.raft.raftAnn_trivial_ch _,
+      github_com.hashicorp.raft.raftAnn_trivial_back _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)
@@ -663,12 +664,14 @@ theorem serverR.wp_proof
   ihave #HLF := disk_isLogStoreFirst wp_FirstIndex g dp _ _ _ $$ Hd
   -- (#68 H2b, hook R9) the stores with the trivial hooks' tokens, and the kit's image law
   ihave #HLS := isLogStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HLS
-  ihave #HST := isStableStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HST
+  ihave #HST := isStableStore_trivW _ _ (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))) rfl $$ HST
   ihave #HIL := imgLaw_inv (K.γs n) (snapsOwn gs) (sidOf (W64 (j : Int))) $$ Hii
+  ihave #Htie := github_com.hashicorp.raft.RaftHooks.tie_trivial (GF := GF) (sidOf (W64 (j : Int))) rg.dn.pw
+  ihave #HtieC := github_com.hashicorp.raft.RaftHooks.tieC_trivial (GF := GF) (sidOf (W64 (j : Int))) rg.dn.ci
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
     wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
-    (sidOf (W64 (j : Int))) K.W hraftCodec $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
+    (sidOf (W64 (j : Int))) K.W hraftCodec false $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
   · iframe #
   unfold armPost
   icases Hap with ⟨Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
@@ -676,15 +679,18 @@ theorem serverR.wp_proof
       ⟨Disk.ty.PointerType, #dp⟩ ⟨Snaps.ty.PointerType, #sp⟩ ⟨rpctransport.Transport.ty.PointerType, #tr⟩ rpcCh
       (K.γs n) (sidOf (W64 (j : Int))) (rcOf K n g gs alb rg.dn) (interface.mkOk errors.errorString.ty.PointerType #eofl)
       X t
+  ihave #HT := HT $$ %(github_com.hashicorp.raft.cidxProvLe (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))))
   simp only [rcOf] at hNR ⊢
   ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) (snapsOwn gs) github_com.hashicorp.raft.RaftHooks.trivial.noSnap $$ []
   · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
     iapply github_com.hashicorp.raft.snapNone_false
   wp_apply hNR
-    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Htie $HtieC $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · iapply role_trivial
-    isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
+    isplitr; · iapply ready_trivial
+    isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ _ rfl⟩
+    isplitr; · iapply roleLaw_trivial _ _ _ rfl
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)

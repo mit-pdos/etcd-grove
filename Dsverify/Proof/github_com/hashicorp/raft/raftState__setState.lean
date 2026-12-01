@@ -10,6 +10,7 @@ module
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__setState
 public import Perennial.Proof.sync.atomic.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Helpers
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 
 @[expose] public section
 
@@ -30,31 +31,33 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.raftState.setState.wp_proof :
     github_com.hashicorp.raft.raftState.setState.spec (GF := GF) (hG := hG) := by
-  intro r rc i st0 st
-  wp_start as ⟨#Hcell, Hg, %hst, Hup⟩
+  intro r γ rc i st P
+  wp_start as ⟨#Hcell, #Hd, %hst, Hup⟩
   wp_auto
-  wp_apply_core sync.atomic.wp_StoreUint32 _ _ $$ [] [-]
+  wp_apply_core sync.atomic.wp_StoreUint32_nc _ _ $$ [] [-]
   · iPkgInit
+  iintro Hnc
   unfold stateCell
   imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+  -- (#68 H2b, helper lc) the crash state too: its role quarter moves with the cell's
+  imod (durOpen γ rc i (E := ⊤ \ ↑stateN) (raftN_sub_diff (x := "dur") (y := "state") (by decide) (fun _ _ => CoPset.mem_full))) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hdcl⟩
+  iframe Hnc
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
   inext
-  icases Hi with ⟨%y, Hpt, Hg', Hro, %hy⟩
+  icases Hi with ⟨%y, Hpt, Hg', Hro, %hy, Hob⟩
   iexists y
   iframe Hpt
   iintro Hpt
   imod Hmask with -
-  ihave %he := ghostVar_agree _ _ _ _ _ $$ Hg Hg'
-  subst he
-  -- (#68 H2b, helper rx) the client's mirror moves with the cell
-  imod Hup $$ Hro with Hro
-  imod ghostVar_update_halves st _ _ _ $$ Hg Hg' with ⟨Hg, Hg'⟩
-  imod Hclose $$ [Hpt Hg' Hro] with -
+  imod Hup $$ %y %X [Hg' Hro Hob Hc] with ⟨Hg', Hro, Hob, Hc, HP⟩
+  · iframe
+  imod Hdcl $$ %X Hc Hs with -
+  imod Hclose $$ [Hpt Hg' Hro Hob] with -
   · inext; iexists st; iframe; ipureintro; exact hst
   imodintro
   wp_auto
-  iapply HΦ $$ Hg
+  iapply HΦ $$ HP
 
 end proof
 

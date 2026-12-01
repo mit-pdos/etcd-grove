@@ -41,8 +41,8 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     (wp_CommitIndex : github_com.hashicorp.raft.Raft.CommitIndex.spec (GF := GF) (hG := hG))
     (wp_evApply : evApply.spec (GF := GF)) (wp_Emit : Sink.Emit.spec (GF := GF)) :
     tracedFSM.Apply.spec (GF := GF) := by
-  intro f t tc γa s fsmOwn respP snapP l k0 k e
-  wp_start as ⟨#Hf, #Hinner, #Hsync, #Happ, Hown, #Hl, %Hk, #Hc, #Hd, #HcL, #Hnc⟩
+  intro f t tc γa s fsmOwn appH respP snapP l k0 k e
+  wp_start as ⟨#Hf, #Hinner, #Hsync, #Happ, Hown, HapH, #Hl, %Hk, #Hc, #Hd, #HcL, #Hnc⟩
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   iunfold isTFSM at Hf
@@ -70,7 +70,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   wp_auto
   wp_apply wp_entryOf l k e $$ [$Hl] as %g %Hg
   iunfold attP at Hatt
-  icases Hatt with ⟨%r, %nm, #Hr, -, #Hraft⟩
+  icases Hatt with ⟨%r, %nm, #Hr, -, #Hraft, -⟩
   wp_auto
   wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i k $$ [$Hraft] as %c ⟨#Hcp, %Hkc⟩
   · iexact HcL
@@ -79,11 +79,11 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   · ipureintro; exact Hg
   have hidx : lv.Index' = W64 (k : Int) := by subst hk; word
   rw [hidx]
-  wp_apply wp_Emit sk tc.sc p (evApplyV (W64 (k : Int)) (entOf e) c) (fsmOwn k0) $$ [Hp Hown] as ⟨-, Hown⟩
+  wp_apply wp_Emit sk tc.sc p (evApplyV (W64 (k : Int)) (entOf e) c) (appH k) $$ [Hp HapH] as ⟨-, HapH⟩
   · iframe Hsink Hp
     iintro %r'
     iunfold applyLaw at Happ
-    iapply Happ $$ %k0 %k %e %c %r' Hown %Hk Hc Hd Hnc Hcp %Hkc
+    iapply Happ $$ %k0 %k %e %c %r' HapH %Hk Hc Hd Hnc Hcp %Hkc
   try wp_auto
   iunfold isFSM at Hinner
   icases Hinner with ⟨-, -, #HA, -⟩
@@ -92,7 +92,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   iintro %rv Hown Hrv
   wp_auto
   iapply HΦ
-  iframe
+  iframe Hown HapH Hrv
 
 end proof
 

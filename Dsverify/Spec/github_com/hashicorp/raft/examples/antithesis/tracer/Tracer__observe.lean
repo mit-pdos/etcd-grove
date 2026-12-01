@@ -32,10 +32,10 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.observe.spec 
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (ob r : Loc) (d : GoInterface)
     (s : github_com.hashicorp.raft.proto.SState) (st0 : w32),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ obsLaw tc ∗ ob ↦ github_com.hashicorp.raft.Observation.mk r d ∗
-      github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s d ∗ github_com.hashicorp.raft.obsRole tc.rc st0 d }}
+      github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s d ∗ github_com.hashicorp.raft.obsRole tc.rc tc.i st0 false d s.term }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"observe")) (Val #ob))
   {{ RET #false; ob ↦ github_com.hashicorp.raft.Observation.mk r d ∗
-      github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s d ∗ github_com.hashicorp.raft.obsRole tc.rc st0 d }}
+      github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s d ∗ github_com.hashicorp.raft.obsRole tc.rc tc.i st0 true d s.term }}
 
 end spec
 

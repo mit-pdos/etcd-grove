@@ -67,8 +67,26 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
   · wp_auto
     simp only [He]
     wp_auto
-    wp_apply wp_commitIndex t tc γa $$ [$Ht] as %c #Hcp
+    -- (#68 H2b, helper hh: FC2) the read under the caller's bound, at the names its `Attach` fact is of
+    icases Hc with ⟨%kb, Hkb, Hc⟩
+    ihave Hx : (∃ γb : ChanNames, isTracer t tc γb ∗
+        (⌜kb = 0⌝ ∨ attDone t tc γb ∗ github_com.hashicorp.raft.cidxLb tc.rc kb)) $$ [Hkb]
+    · icases Hkb with (%hk0 | ⟨#Has, #Hlb⟩)
+      · iexists γa
+        iframe Ht
+        ileft; ipureintro; exact hk0
+      · iunfold attS at Has
+        icases Has with ⟨%γa', #Hd⟩
+        iexists γa'
+        isplitr
+        · iapply isTracer_att t tc γa γa'
+          iframe Ht Hd
+        iright
+        iframe Hd Hlb
+    icases Hx with ⟨%γb, #Htb, Hkb⟩
+    wp_apply wp_commitIndex t tc γb kb $$ [$Htb $Hkb] as %c ⟨#Hcp, %hkc⟩
     try wp_auto
+    ihave Hc := Hc $$ %c Hcp %hkc
     icases Hc with (⟨%p, %q, %rq, %rp, %snd, %k0, %ents, %Hcr, #Hp, #Hh, #Hl, Hq, Hk⟩ |
       ⟨%p, %q, %rq, %rp, %snd, %Hcr, #Hp, #Hh, Hq, Hk⟩ |
       ⟨%p, %q, %rq, %rp, %snd, %Hcr, #Hp, #Hh, Hq, Hk⟩ |
@@ -96,7 +114,7 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
       · ipureintro; exact Hgr
       wp_apply wp_Emit sk tc.sc pe (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) Q $$ [Hpe Hq Hk] as ⟨-, HQ⟩
       · iframe Hsink Hpe
-        iapply Hk $$ Hq %c Hcp
+        iapply Hk $$ Hq
       try wp_auto
       iapply HΦ
       iexact HQ
@@ -128,7 +146,7 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
         iframe
       wp_apply wp_Emit sk tc.sc pe (evReplyV go!"vote" (nameV snd) (rvReqV rq) (voteRespV rp.Term' rp.Granted') c) Q $$ [Hpe Hq Hk] as ⟨-, HQ⟩
       · iframe Hsink Hpe
-        iapply Hk $$ Hq %c Hcp
+        iapply Hk $$ Hq
       try wp_auto
       iapply HΦ
       iexact HQ
@@ -160,7 +178,7 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
         iframe
       wp_apply wp_Emit sk tc.sc pe (evReplyV go!"prevote" (nameV snd) (pvReqV rq) (voteRespV rp.Term' rp.Granted') c) Q $$ [Hpe Hq Hk] as ⟨-, HQ⟩
       · iframe Hsink Hpe
-        iapply Hk $$ Hq %c Hcp
+        iapply Hk $$ Hq
       try wp_auto
       iapply HΦ
       iexact HQ

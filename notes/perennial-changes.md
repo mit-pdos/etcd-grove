@@ -5067,3 +5067,14 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   No axiom.
 - **Proposed change.** Both in `Bag.lean`, next to `bag_recv_au`. Facts about the channel model only.
 - **Status.** Not yet proposed.
+
+## Starting an SPSC channel whose predicate names the channel (2026-11-30, #68 H2b helper da)
+
+- **Limitation.** `Chan/Idioms/Spsc.lean`'s `start_spsc` takes the value predicate `P` before it allocates the
+  `SpscNames`, so `P` cannot mention them. Hook class (a) (a response's `done` names its channel's spsc names) needs a
+  response channel whose predicate is a function of its own names.
+- **Workaround.** `respCh_start` in `Dsverify/Proof/github_com/hashicorp/raft/iface/Net.lean` (for `RPCResponse`): the
+  same proof as `start_spsc`, with `P` and `R` functions of the names, and the names' `chanName` the channel's. No axiom.
+- **Proposed change.** `start_spsc_dep` (generic in `V`) in `Spsc.lean`, next to `start_spsc` (which it generalizes).
+  Facts about the channel model only.
+- **Status.** Not yet proposed.

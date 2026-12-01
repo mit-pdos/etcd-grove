@@ -38,6 +38,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   wp_start as ⟨#Hs, Hargs, Hown, %Hv, Hwr, Hrep⟩
   unfold isRcv
   icases Hs with ⟨%t, #Hs, #Ht⟩
+  ihave %Hwch : ⌜∀ m γc, ⊢ (wa i).ch m γc⌝ $$ [Ht]
+  · unfold isTrans; iNamed Ht; ipureintro; exact Hwch
   unfold preVoteReqOwn hdrOwn
   icases Hown with ⟨%Hw, ⟨%Hpv, Hid, Had⟩⟩
   wp_auto
@@ -57,10 +59,10 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   wp_auto
   wp_apply (wp_deliver t γ snapP wa i W C _ _ false
-      (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
-        (github_com.hashicorp.raft.pvRespQ γ (wa i) c T))) $$ [$Ht Hp Hwr]
-    as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
-  · iintro %ch %γc #Hb
+      (fun γi => github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
+        (github_com.hashicorp.raft.pvRespQ γ (wa i) c T γi))) $$ [$Ht Hp Hwr]
+    as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, HQ⟩
+  · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
       ileft
@@ -68,7 +70,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       · ipureintro; rfl
       iright; iright; ileft
       iexists p, _, c, T, γc
-      iframe Hp Hb Hwr
+      ihave Hwc := Hwch (.pv c T) γc
+      iframe Hp Hb Hwr Hwc
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.pvReq github_com.hashicorp.raft.hdrOk
@@ -108,7 +111,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
         iframe Hterm
         ipureintro
         exact ⟨snd, Hpv3, rfl, rfl⟩
-      · unfold wAnn; iright; iexact HA
+      · unfold wAnn; iright; iexists γi; iexact HA
 
 end proof
 

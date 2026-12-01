@@ -28,11 +28,12 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*Raft).preElectSelf()`: asks each voter of its latest configuration (`cfgOfC γ.cv s.log`) for its
 pre-vote; the answers come on the returned channel (`pvP`), (#68 H2 R3) each with its voter's token of
-this pre-election (`γp`), which `runCandidate` counts (`pvTally`). -/
+this pre-election (`γp`), which `runCandidate` counts (`pvTally`). (#68 H2b, helper la) Called only with pre-vote
+enabled (`rc.pvd = false`, `runCandidate`'s check), which the transport's `RequestPreVote` takes (`pvOwn`). -/
 abbrev github_com.hashicorp.raft.Raft.preElectSelf.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s st ∗ rtok tid }}
+      mainOwnAt r γ rc i s st ∗ ⌜rc.pvd = false⌝ ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"preElectSelf")) (Val #()))
   {{ (ch : Loc), RET #ch; ∃ (γp : GName) (γc : ChanNames),
       mainOwnAt r γ rc i s st ∗

@@ -1015,6 +1015,7 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
   | ready n => exact ht
   | cidx n c => exact ht
   | recd T c => exact ht
+  | reci T c => exact ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"

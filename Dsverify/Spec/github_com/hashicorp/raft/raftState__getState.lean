@@ -36,8 +36,8 @@ abbrev github_com.hashicorp.raft.raftState.getState.spec : Prop :=
   {{ (st : w32), RET #st; ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ }}) ∧
   (∀ (r : Loc) (rc : RCtx GF) (i : SID) (Q : w32 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc i ∗
-     (∀ st : w32, rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half st ={⊤ \ ↑stateN}=∗
-       rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ Q st) }}
+     (∀ st : w32, rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
+       rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗ Q st) }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getState")) (Val #()))
   {{ (st : w32), RET #st; Q st }})
 

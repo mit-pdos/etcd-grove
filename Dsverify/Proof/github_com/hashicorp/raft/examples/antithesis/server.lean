@@ -138,9 +138,12 @@ theorem antPeers_ok (T : SrvT GF) (hss : antSS T) :
     iexact H
 
 /-- Server `j`'s raft context: the in-memory stores' (names `γs1`, `γs2`), no snapshot, the kit's FSM's
-(name `alb`), the generation's crash-state names `dn`, raft's names `nm`, the hooks `T.hk`. -/
-abbrev rcOf (T : SrvT GF) (γs1 γs2 : InmemNames) (alb : GName) (dn : DurNames) (nm : RNames) (pvd : Bool) : RCtx GF :=
-  ⟨inmemLogs γs1, tracer.noSnapsOwn, T.snapP, kvView γs2, hraftnet.service.fsmOwn alb,
+(name `alb`) with (helper fa) the server `i`'s FSM position (`appH`, the traced FSM's half), the generation's
+crash-state names `dn`, raft's names `nm`, the hooks `T.hk`. -/
+abbrev rcOf (T : SrvT GF) (γs1 γs2 : InmemNames) (alb : GName) (dn : DurNames) (nm : RNames) (pvd : Bool)
+    (i : SID) : RCtx GF :=
+  ⟨inmemLogs γs1, tracer.noSnapsOwn, T.snapP, kvView γs2,
+    fun k => iprop(hraftnet.service.fsmOwn alb k ∗ appH T.ac.γ i k),
     hraftnet.service.respP T.γ T.fc alb, nm, dn, false, pvd, T.hk⟩
 
 set_option goose.wp.extras true
@@ -247,7 +250,7 @@ theorem server.wp_proof
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
   icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP⟩ := Hfacts
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD, hwch, hwbk, hnsT⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -322,7 +325,7 @@ theorem server.wp_proof
   ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
   · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
-  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, HrcI⟩
+  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, Hready, HrcI, HapH0⟩
   wp_auto
   -- the server's member of the deployment
   obtain ⟨mm, hmm⟩ : ∃ x, T.K.D.servers[j - 1]? = some x :=
@@ -368,7 +371,7 @@ theorem server.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo T.K.D.srvA T.K.D.ns) _ T.γ
     T.snapP T.wa T.K.W antCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, antCodecLaws⟩
+    ipureintro; exact ⟨Hb.1, antCodecLaws, hwch _, hwbk _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr T.γ T.snapP T.wa (sidOf (W64 (j : Int))) T.K.W antCodec) as %rcv #Hrcv
@@ -433,10 +436,12 @@ theorem server.wp_proof
   obtain ⟨nm0⟩ : Nonempty RNames := ⟨by constructor <;> repeat' (first | exact 0 | constructor)⟩
   iunfold srvLaws at Hlaws
   icases Hlaws with ⟨#Himg, #Hall⟩
-  have hrcf : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk ∧
-      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).ownSS = tracer.noSnapsOwn ∧
-      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).snapP = T.snapP := ⟨rfl, rfl, rfl⟩
-  ihave ⟨%Qb, #Hbl, Hrest⟩ := Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %hrcf
+  have hrcf : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).hk = T.hk ∧
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).ownSS = tracer.noSnapsOwn ∧
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).snapP = T.snapP ∧
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).pvd = !T.ac.cfg.preVote :=
+    ⟨rfl, rfl, rfl, by show (!dv.PreVote') = _; rw [hpvD, hpv]⟩
+  ihave ⟨%Qb, #Hbl, Hrest⟩ := Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) %hrcf
   -- the sink, its sender to the collector, the tracer
   wp_apply wp_ServerID
   wp_apply wp_Name
@@ -450,8 +455,8 @@ theorem server.wp_proof
   wp_apply (wp_NewSink (antProto T.ac) (W64 (j : Int)) (nameV (sidOf (W64 (j : Int)))) (W64 1) _
     (T.R (sidOf (W64 (j : Int))))) $$ [HR0] as %sk #Hsk
   · iframe HR0; iframe #
-  wp_apply (wp_TrNew sk (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))))
-    $$ [Hrole0 Hfl0] as %tr' ⟨%γa, #Htr', Hatok, Hbt⟩
+  wp_apply (wp_TrNew sk (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))))
+    $$ [Hrole0 Hfl0] as %tr' ⟨%γa, #Htr', Hatok, Hdl, Hbt⟩
   · dsimp only [tcOf, sinkOf]
     iframe Hrole0 Hfl0; iframe #
   try wp_auto
@@ -494,7 +499,7 @@ theorem server.wp_proof
     iexists W64 1
     iframe HL
     ipureintro; rfl
-  wp_apply (wp_Boot tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa ⟨_, #stb⟩
+  wp_apply (wp_Boot tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa ⟨_, #stb⟩
       ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogsR γs1 (fun _ lo => lo = W64 1)) storesOnly _ _ _ t
       (bootP T.γ.g) (T.rcInit (sidOf (W64 (j : Int)))) Qb (W64 1))
     $$ [Hkv2 Hl1 Ht1 Hbt HrcI HFI] as ⟨Hkv2, Hl1, Ht1, HQb, Hbt⟩
@@ -524,7 +529,7 @@ theorem server.wp_proof
     unfold sstBoot; simp
   have h2 : sstBoot.ints.lookup (go!"LastVoteTerm" : List w8) = none := by
     unfold sstBoot; simp
-  ihave Hvac : srvVacantI T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))
+  ihave Hvac : srvVacantI T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))
       (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) (img0 T.γ.cv T.γ.g (sidOf (W64 (j : Int))))
       $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hq1]
   · unfold srvVacantI latestDurV freshDur
@@ -553,72 +558,81 @@ theorem server.wp_proof
          iexact Hq1)
   iapply fupd_wp
   iunfold srvArm at Harm
-  have hhk : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk := rfl
-  imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with ⟨Harmed, Hctok⟩
+  have hhk : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).hk = T.hk := rfl
+  imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) %dn %hhk Hvac Hdn with ⟨Harmed, Hctok⟩
   -- (helper lw) the laws at raft's context: the per-context step (the readiness the boot gave, the piece's
   -- `rcInit`, the generation's crash token)
-  imod Hrest $$ HQb Hctok with Hrc
-  iunfold rcLaws at Hrc
-  icases Hrc with ⟨%Hrr, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩
-  obtain ⟨hresp, hrole⟩ := Hrr
-  imodintro
   iunfold armedRes at Harmed
-  icases Harmed with ⟨Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  icases Harmed with ⟨#Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  imod Hrest $$ HQb Hctok Hdi with Hrc
+  iunfold rcLaws at Hrc
+  icases Hrc with ⟨%hresp, #Hrole, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld, #Htie, #HtieC⟩
+  imodintro
   -- the wrappers
-  wp_apply (wp_TFSM tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa fsm)
+  wp_apply (wp_TFSM tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa fsm)
     as %f #Hf
   · iframe #
   ihave #HFSMs := hraftnet.service.store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
     wp_SStoreConfiguration T.γ T.hk T.fc alb (sidOf (W64 (j : Int))) fsm
-    (github_com.hashicorp.raft.cidxLb (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) $$ []
+    (github_com.hashicorp.raft.cidxLb (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) $$ []
   · iframe #
-  ihave #HFSM := tracer.tfsm_isFSM wp_tfApply wp_tfSnapshot wp_tfRestore f tr'
-    (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa fsm
-    (hraftnet.service.fsmOwn alb) (hraftnet.service.respP T.γ T.fc alb) T.snapP $$ []
+  ihave #HFSM := tracer.tfsm_isFSM wp_tfApply wp_tfSnapshot f tr'
+    (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa fsm
+    (hraftnet.service.fsmOwn alb) (appH T.ac.γ (sidOf (W64 (j : Int)))) (hraftnet.service.respP T.γ T.fc alb) T.snapP
+    hnsT $$ []
   · dsimp only [tcOf]; iframe #
   ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
-    wp_DeleteRange γs1 logs (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
+    wp_DeleteRange γs1 logs (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
     $$ Hlogs
-  wp_apply (wp_TLogs tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa ⟨_, #logs⟩
-      (inmemLogs γs1) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
-      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
+  ihave #Hcml := HraftTrace.commitLaw_id (GF := GF) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
+  wp_apply (wp_TLogs tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa ⟨_, #logs⟩
+      (inmemLogs γs1) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
+      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
     as %lg #Hlg
   · iframe #
   ihave #HLH := tracer.tl_isLogStoreH wp_tlLastIndex wp_tlFirstIndex wp_tlGetLog wp_tlStoreLogs wp_tlStoreLog
-    wp_tlDeleteRange lg (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) ⟨_, #logs⟩
-    (inmemLogs γs1) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
+    wp_tlDeleteRange lg (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) ⟨_, #logs⟩
+    (inmemLogs γs1) (logWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
     (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
     $$ []
   · iframe #
   ipersist Hbt
+  -- (helper sl) the boot's term, `1`: the stable store law's `bootTerm`
+  have hb1 : (sstBoot.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0) = W64 1 := by rw [h1]; rfl
+  irevert Hbt
+  unfold sstBoot at hb1
+  rw [hb1]
+  iintro #Hbt
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
-    (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) $$ Hstb
-  wp_apply (wp_TStable tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa _ ⟨_, #stb⟩
-      (kvView γs2) (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
-      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
+    (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) $$ Hstb
+  ihave #Hcms := HraftTrace.commitLaw_id (GF := GF) (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
+  wp_apply (wp_TStable tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa _ ⟨_, #stb⟩
+      (kvView γs2) (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
+      (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
+      (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
     as %sb #Hsb
   · iframe #
   ihave #HSH := tracer.tst_isStableStoreH wp_tsGetUint64 wp_tsSetUint64 wp_tsGet wp_tsSet sb
-    (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) ⟨_, #stb⟩ (kvView γs2)
-    (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
+    (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) ⟨_, #stb⟩ (kvView γs2)
+    (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int))))
     (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
     $$ []
   · iframe #
-  wp_apply (wp_TTransport tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa tr
-      T.snapP T.wa T.K.W antCodec) as %tt %ch #Htt
-  · dsimp only [tcOf]; iframe #
+  wp_apply (wp_TTransport tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa tr
+      T.snapP T.wa T.K.W antCodec) $$ [Hdl] as %tt %ch #Htt
+  · dsimp only [tcOf]; iframe # Hdl
   ihave #HT := tracer.tt_isTransport wp_ttConsumer wp_ttLocalAddr wp_ttEncodePeer wp_ttDecodePeer
     wp_ttSetHeartbeatHandler wp_ttAppendEntriesPipeline wp_ttAppendEntries wp_ttRequestVote
     wp_ttRequestPreVote wp_ttInstallSnapshot wp_ttTimeoutNow tt tr'
-    (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa tr T.snapP T.wa T.K.W antCodec ch
+    (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa tr T.snapP T.wa T.K.W antCodec ch
     $$ []
   · iframe #
   ihave #⟨HSS, HSN⟩ := tracer.noSnapshots_isSnapStore wp_nsCreate wp_nsList wp_nsOpen snp
     (interface.mkOk errors.errorString.ty.PointerType #eofl)
-    (snapWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) $$ Htrinit
+    (snapWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) (sidOf (W64 (j : Int)))) $$ Htrinit
   ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) tracer.noSnapsOwn
-      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk.noSnap $$ [HSN]
-  · rw [show (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk.noSnap = T.hk.noSnap from rfl]
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).hk.noSnap $$ [HSN]
+  · rw [show (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))).hk.noSnap = T.hk.noSnap from rfl]
     cases hb : T.hk.noSnap
     · iapply github_com.hashicorp.raft.snapNone_false
     · iexact HSN
@@ -626,10 +640,11 @@ theorem server.wp_proof
   -- raft
   dsimp only [tcOf]
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
-      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
-    $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
-      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $Hmir] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
-  · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp, hrole⟩
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
+    $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Htie $HtieC $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+      $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir $Hready Hfo HapH0] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
+  · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp⟩
+    isplitr; · iexact Hrole
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inl HrclF
@@ -637,25 +652,29 @@ theorem server.wp_proof
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact RecOk_fresh _ _ _ _
     isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
-    ipureintro
-    refine ⟨?_, ⟨bootSrvs T.K.D.ns, ?_, hg⟩⟩
-    · rw [hcv, hsrvs]
-    · show srvsOkIn T.γ.srvs (bootSrvs T.K.D.ns); rw [hsrvs]; exact hok
+    isplitr
+    · ipureintro
+      refine ⟨?_, ⟨bootSrvs T.K.D.ns, ?_, hg⟩⟩
+      · rw [hcv, hsrvs]
+      · show srvsOkIn T.γ.srvs (bootSrvs T.K.D.ns); rw [hsrvs]; exact hok
+    ihave Hb : iprop(hraftnet.service.fsmOwn alb 0 ∗ appH T.ac.γ (sidOf (W64 (j : Int))) 0) $$ [Hfo HapH0]
+    · iframe
+    iexact Hb
   try wp_auto
   -- the tracer attached
-  wp_apply (wp_Attach tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa r names)
+  wp_apply (wp_Attach tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa r names)
     $$ [Hatok]
   · dsimp only [tcOf]; iframe Hatok; iframe #
     try (ipureintro; exact Hrnn)
   try wp_auto
   -- the API
-  wp_apply (wp_SvcNew r fsm _ _ T.γ { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') with names := names }
+  wp_apply (wp_SvcNew r fsm _ _ T.γ { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))) with names := names }
       (sidOf (W64 (j : Int))) T.fc alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   have L := hraftnet.apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT wpSn api T.γ
-    { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') with names := names } (sidOf (W64 (j : Int))) T.fc alb wpRd wpSt
+    { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))) with names := names } (sidOf (W64 (j : Int))) T.fc alb wpRd wpSt
   have L2 : hraftnet.ApiRcvLaws (hraftnet.apiP api T.γ
-      { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') with names := names } (sidOf (W64 (j : Int))) T.fc alb) api
+      { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))) with names := names } (sidOf (W64 (j : Int))) T.fc alb) api
       (hraftnet.apiSvc (T.K.γs T.K.D.ns) (T.K.fcs T.K.D.ns)) := by
     rw [← hγK]; exact L
   ihave HRa := apiRcv _ api _ (apiRcvLaws_of_kit _ _ _ (hraftnet.apiRcvLaws_svcK _ api T.K T.K.D.ns L2)) $$ []

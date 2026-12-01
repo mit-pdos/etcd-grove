@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeou
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗ args ↦{dq} rq ∗ github_com.hashicorp.raft.tnReq rq c ∗ resp ↦ rp0 ∗ (github_com.hashicorp.raft.ChanAnn.req (wa j) (.tn c)) }}
       (App (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"TimeoutNow")) (Val #id)) (Val #(j : GoString))) (Val #args)) (Val #resp))
     {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
-        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.TimeoutNowResponse, resp ↦ rp ∗ True ∗ github_com.hashicorp.raft.ChanAnn.resp (wa j) (.tn c) true 0) ∨
+        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.TimeoutNowResponse, resp ↦ rp ∗ True ∗ (∃ γc : SpscNames, github_com.hashicorp.raft.ChanAnn.resp (wa j) (.tn c) γc true 0)) ∨
          (errStr err ∗ resp ↦ rp0)) }}
 
 end spec

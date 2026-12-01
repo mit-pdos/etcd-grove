@@ -45,7 +45,7 @@ theorem tracedLogs.StoreLogs.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec 
   intro s tc x own Wl Ar Cl sl dq ptrs first es
   wp_start as ⟨#Hts, %Hfe, Hsl, #Hps, HW⟩
   iunfold isTLogs at Hts
-  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hlog, #Hsync, #Hlaw, -⟩
+  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hsync, %Wi, %Aw, %Cw, #Hlog, #Hlaw, -, #Hcm⟩
   ihave #Htr' := Htr
   iunfold isTracer at Htr'
   icases Htr' with ⟨%sk, %ch, %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
@@ -65,7 +65,7 @@ theorem tracedLogs.StoreLogs.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec 
       | cons p _ => exact ⟨p, rfl⟩
     iunfold logWriteLaw at Hlaw
     ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %first %es %hne HW
-    wp_apply wp_beforeWrite t tc γa false P $$ [$Htr $Hsy] as HP
+    wp_apply wp_beforeWrite t tc γa false P _ $$ [$Htr $Hsy $Hrep] as HP
     try wp_auto
     ihave #He0 := BigSepL.bigSepL_lookup (Φ := fun k p => iprop(∃ e, ⌜es[k]? = some e⌝ ∗
         logPtr (GF := GF) p (first + k) e)) Hp0 $$ Hps
@@ -96,26 +96,28 @@ theorem tracedLogs.StoreLogs.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec 
     wp_apply wp_evLogStore lv.Index' out (entsOf es) $$ [$Hout] as %p Hp
     rw [hidx']
     wp_apply wp_Begin sk tc.sc p (evLogStoreV (W64 (first : Int)) (entsOf es))
-        (fun r => iprop(Wl (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r)))
-        $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
+        (fun r => iprop(Wi (.store first es) ∗ Aw (.store first es) ∗ (Cw (.store first es) ={⊤}=∗ tc.sc.R r)))
+        $$ [$Hsink $Hp HP] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
     · iintro %r
-      iapply Hrep $$ HP %r
+      iapply HP $$ %r
     try wp_auto
     wp_bind (App (Val #(methods _ _ _)) _)
-    iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cl (.store first es) ∗ Φ #interface.nil)))
+    iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cw (.store first es) ∗ Φ #interface.nil)))
       $$ [Hsl HW HAr HΦ]
     · iapply HSL $$ %sl %dq %ptrs %first %es %_ %(And.intro h1 (And.intro hlen hfl)) Hsl Hps HW
       iintro HW
       iapply ncau_mono own (fun A => own (A.store first es))
-        (fun _ => iprop(Cl (.store first es) ∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) _ $$ []
+        (fun _ => iprop(Cw (.store first es) ∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) _ $$ []
       · iintro %_ ⟨HCl, HK⟩ Hsl
         iframe HCl
         isplitr
         · ipureintro; rfl
         iapply HK $$ Hsl
-      iapply ncau_arm own (fun A => A.store first es) (Ar (.store first es)) (Cl (.store first es))
-        iprop(sl ↦*{dq} ptrs -∗ Φ #interface.nil) $$ HAr
-      iapply HΦ $$ HW
+      iunfold commitLaw at Hcm
+      ihave Hc := Hcm $$ %(LogOp.store first es)
+      iapply ncau_commit own (fun A => A.store first es) (Wi (.store first es)) (Wl (.store first es))
+        (Aw (.store first es)) (Ar (.store first es)) (Cl (.store first es)) (Cw (.store first es))
+        iprop(sl ↦*{dq} ptrs -∗ Φ #interface.nil) $$ Hc HW HAr HΦ
     iintro %v ⟨%Hv, HCl', HΦ⟩
     subst Hv
     imod HCl $$ HCl' with HR

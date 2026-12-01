@@ -131,6 +131,19 @@ variable [Threads30 (GF := GF)]''',
                      'Dsverify.Proof.{pkg}.Base', 'Dsverify.Proof.{pkg}.Init',
                      'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
                      'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
+    # (2026-11-30, the user's decision on #47: an axiom allowlist) the goal's proof may rest, besides
+    # Lean's three axioms, on Net's two interim axioms of net/http's package initializer, which every
+    # machine runs and no premise can state (notes/dsv-kitgen.md, "The axiom allowlist")
+    allowed_axioms=[
+        ("Perennial.net.http.wp_initialize'",
+         "Net's interim spec of net/http's package initializer (`Net/Proof/net/http/Init.lean`): it\n"
+         "  establishes net/http's package fact. Every machine of the deployment runs that initializer,\n"
+         "  which calls initializers not translated yet; to be retired when it is proved (#61)."),
+        ("Perennial.net.http.wp_init_first",
+         "Net's interim spec of net/http's first initialization on a machine\n"
+         "  (`Net/Proof/net/http/InitFirst.lean`): it also returns the zero `DefaultServeMux`, which\n"
+         "  `rpc.HandleHTTP` registers on, and the variables it sets once (#61)."),
+    ],
     # the statement (etc/dsv/kitgen.py's `spec_file`): its text as landed (dsv-fix6); its imports in
     # their landed order (`import_list`), `Robust`'s thread bound the constant `rpcThreadBound`
     statement=dict(

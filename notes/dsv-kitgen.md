@@ -420,6 +420,72 @@ instances), and their generated initializers apply only Perennial's and the fram
 (`errors.wp_New_errorString`, `wp_GlobalAlloc`, `wp_map_make1`, gryff's `wp_NewProph` and
 `wp_slice_make3`): no kit proof shipped, nothing to change.
 
+### The axiom allowlist (2026-11-30; the user's decision on #47; branch `dsv-axiom-allowlist/2026-11-30`)
+
+Every machine of the craq, epaxos, gryff and swiftpaxos deployments runs net/http's package initializer,
+whose only specs are Net's interim axioms `net.http.wp_initialize'` and `net.http.wp_init_first` (#61);
+no proof can replace them (opaque initializers) and kitlibs-check admits no premise stating them (an
+initializer triple; `model=net`). The user chose an **axiom allowlist** over a premise class (the
+superseded branch `dsv-nethttp-inithyp/2026-11-30`: `net.http.InitHyp` as a fixed premise; not landed):
+the challenge statements' text stays as exported, and the goal's `#print axioms` may show, besides
+Lean's three, exactly the kit's allowlisted axioms.
+
+- **Configuration**: KITGEN `allowed_axioms`, a list of (the axiom's full Lean name, why) pairs
+  (`kitgen.py`'s `allowed_axioms` checks the shape). craq, epaxos, gryff, swiftpaxos list the two
+  net/http axioms; paxos and vr none. Adding an axiom later (craq's log axioms, gob's, pending the
+  project lead) is an entry in the kit file.
+- **The export**: `challenge.conf` (the comparator's, in `DIR.lab`) gets one `allowed_axioms=NAME`
+  line per entry; the statement's header gets an "Allowed axioms" paragraph naming each with its why
+  (`etc/kitlibs-check.py`'s `allowed_paragraph`; the theorem's text is unchanged); CLAUDE.md's "Done"
+  item 2 (template field `{{AXIOMS_DONE}}`) and the opening prompt (`{{AXIOMS}}`) name them. Without an
+  allowlist every text is byte-identical to before (paxos, vr).
+- **The checks**: `etc/dsv/statement/goal-check.sh` (step 3) accepts Lean's three and the conf's
+  `allowed_axioms=`, refuses any other axiom (and `sorryAx`); `comparator-check.sh` passes them to the
+  comparator's `permitted_axioms` and records them in `result.json`'s `axioms`.
+- Not changed: the dsverify skill's text (`CHALLENGE.md`, "Done" 2, says Lean's three; the challenge's
+  CLAUDE.md and statement header give the allowlist; changing the skill would change every export's
+  skill hash), kitlibs-check (the non-vacuity instance's axioms are judged as before).
+- **Checked** (VM, 2026-11-30, at 483798cba5): `etc/gates.sh` all passed (tcb 355 axioms / 0 sorries,
+  73 collections match). Exports of craq, epaxos, gryff, swiftpaxos, paxos, vr: each exits 0, leak check
+  ok, the statement builds, the stub builds with only its `sorry`, kitlibs-check refuses only the stub's
+  `sorryAx`; the four kits' `challenge.conf` lists the two axioms. paxos's and vr's statement variant,
+  CLAUDE.md and prompt are byte-identical to `lean`'s. `goal-check.sh` on the craq export: a goal over
+  the two net/http axioms PASSes the axiom step; one with a third axiom FAILs naming it; the stub FAILs
+  on `sorryAx`; on the paxos export the two-axiom goal FAILs (no allowlist). `comparator-check.sh` not
+  run end to end (the lab's comparator tools).
+
+### rabia and quepaxa challenges (2026-11-30; branch `dsv-rabia-quepaxa/2026-11-30`)
+
+Taken over from dsverify-lab (#47). Both kits' proofs are finished; the math/rand vacuity fix (rabia's
+and quepaxa's `Intn` premise unsatisfiable while `isPkgInit math.rand` was `True`) landed with
+math-rand-isinit (`e6bfdf9ea8`, `notes/math-rand-isinit.md`): nothing left to do for it.
+- **rabia**: the address move, as paxos's: `maxS`, `digits2`, `kitAddr`, `proxyAddr`, `netAddr`,
+  `cfgAddr`, `cliAddr`, `cliCfgAddr`, `nC`, `serverAddrs`, `protoAddrs` from `Core/Proto.lean` to the
+  generated `examples/rabianet/Addrs.lean` (KITGEN `addrs_module`; names, namespace `rabia`, docs and
+  bodies unchanged; `Core/Proto.lean` imports it), so `TopLevelDefs` imports `Addrs`, not the protocol
+  (its `rabiaKitAddrs` docstring now says `Addrs.lean`). `challenge_allow` (63 modules: the statement,
+  `TopLevelDefs`, `Addrs`, every rabia package's and command's `Base`/`Init`, the `PkgTable`s; the
+  statement's closure has 27 of them), `title`, `prompt`.
+- **quepaxa**: KITGEN (the statement byte-identical to the landed text but kitgen's header line,
+  through `import_list`, `binders` (its `∀ (qv : QpVocab)` bound between premises), raw `premises`,
+  `heap_at='spec'`; `roles`, `challenge_allow` (51 modules), `prompt`, the Go paths, `proof_roots`).
+  The address move: `decStr` (`Ghost.lean`), `portAddr` .. `unusedAddrs` (`Proto.lean`), `clientAddrs`
+  (`Kit.lean`), `kitAddrs` (`StartAddr.lean`) into the generated `examples/quepaxanet/Addrs.lean`
+  (`Ghost.lean` imports it); the hand-written `TopLevelDefs` imports it instead of `StartAddr`. Its
+  Go mains, `TopLevelDefs`, proof and `Mains` stay hand-written.
+- **What a challenge can carry** (kitlibs-check probe, every axiom verbatim through each kit's conf):
+  rabia's gogo `Register*`, zerolog's `Event.*`, `Notify.wp_proofQuietSigs` are rule-1 specs; its two
+  gogo `wp_initialize'` (initializer triples) and `runtime.initFuncsOk` (a triple over `@! f`, `f` in a
+  list; accepted restated as nine explicit conjuncts, but runtime's shared `wp_initialize'` rests on
+  the axiom) are allowlist candidates; its landed premise (go-redis `InitHyp`) is admitted (rule 2).
+  quepaxa's `math.rand.Seed` (verbatim) and `fmt.Println` (restated over a copy of `printOk`) are
+  carriable; `gob`'s and `yaml_v2`'s `wp_initialize'` are allowlist candidates; protobuf's
+  `Marshal`/`Unmarshal` are stated over QuePaxa's message types (`msg.marshalPre`, `Msg.lean`: system
+  vocabulary). Its landed premises cannot be carried: `GrpcHyp` (over the codec of QuePaxa's
+  messages), `GrpcWorldHyp` (a ghost allocation law) and `MapHyp` (a `sync.Map` model instance and
+  ghost laws) are refused under any conf. So quepaxa's challenge exports but is not provable through
+  KitLibs; the allowlist (axioms) does not reach statement premises (the coordinator's decision pending).
+
 ### Builds and axioms
 
 - fk-lean1, head 489560bccf (paxos retrofit, before the address move): the five kits' statements

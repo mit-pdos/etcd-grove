@@ -40,7 +40,7 @@ index are applied before the scan (#68 R4: that commit index's provenance is the
 which the caller gives for every index when the option is on). A store holding a snapshot gives
 `FirstIndex` as its smallest key (`isLogStoreFirst`, for fix 2); so does one of a server whose `rc.fx` is set
 (hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`).
-(#68 H2b, R5) The client's response law `respLaw rc i` (`isRaft` keeps it: raft's handlers make each
+(#68 H2b, helper fmc) The client's tie of `rc.dur.pw` (`NetHooks.tie`, kept in `srvDurInv`). (#68 H2b, R5) The client's response law `respLaw γ rc i` (`isRaft` keeps it: raft's handlers make each
 answer's `done` with it at `Respond`; the trivial hooks' holds, `respLaw_trivial`). (#68 H2b, helper rx) The
 client's mirror of the role at `Follower` (`rc.hk.elect.role i`, the `state` cell's initial value) and its
 role law `roleLaw γ rc i` (`isRaft` keeps it: `setState` moves the mirror with it; `roleLaw_trivial`). -/
@@ -48,24 +48,25 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗
-     ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw rc i ∧ roleLaw γ rc i⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗ rc.hk.elect.ready i ∗
+     ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw γ rc i⌝ ∗ roleLaw γ rc i ∗
      isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStoreH logsI rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
      ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
      ⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝ ∗
      (⌜c.RestoreCommittedLogs' = false⌝ ∨ □ ∀ k : Nat, rc.hk.commit.boot k) ∗
-     isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
+     isStableStoreH stableI rc.ownS (stWin γ rc i) (stWinB γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
      isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
      globalAddr io.EOF ↦□ eof ∗
-     isTransport transI γ rc.hk rc.snapP i rpcCh ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
-     Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ isSrv γ i ∗ srvDurInvRaw γ rc i ∗
+     isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
+     Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ □ rc.hk.net.tieC i rc.dur.ci ∗ isSrv γ i ∗
+     srvDurInvRaw γ rc i ∗
      srvVP rc X.s X.tp X.dp ∗ stVS rc X.D X.A.staged ∗ termV rc X.s.term ∗ cidxV rc X.s.cidx ∗
      monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∗
      (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
      monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-     (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
+     (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half stFollower ∗ ghostVar rc.dur.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn rc.dur.ci 1 0 ∗ monoNatAuthOwn rc.dur.reg 1 0) ∗
      dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗
      ⌜RecOk X⌝ ∗ (⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst logsI rc.ownL) ∗
      ⌜γ.cv = cfgDec γ.srvs ∧ ∃ ss, srvsOk γ ss ∧ γ.g = genesisOf ss⌝ ∗ rc.fsmOwn 0 ∗ rtok tid }}

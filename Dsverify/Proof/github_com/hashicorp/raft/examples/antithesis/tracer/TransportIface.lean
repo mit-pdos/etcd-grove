@@ -66,7 +66,8 @@ theorem tt_isTransport
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗
       isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ⊢
-      isTransport (interface.mk (go.GoType.PointerType tracedTransport.ty) #tt) tc.γ tc.rc.hk snapP tc.i ch := by
+      isTransport (interface.mk (go.GoType.PointerType tracedTransport.ty) #tt) tc.γ tc.rc.hk snapP tc.i ch tc.rc.pvd
+        (github_com.hashicorp.raft.cidxProvLe tc.γ tc.rc tc.i) := by
   iintro ⟨#Hpkg, #Htt, #Hl⟩
   ihave #Htt' := Htt
   iunfold isTT at Htt'
@@ -105,9 +106,13 @@ theorem tt_isTransport
     inext; iintro %p %err ⟨#Hok, #He⟩; iapply HΦ; iright; iframe Hok; iexists _; iexact He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ #Hvj Hargs #Hrq #Hpv Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ #Hvj Hargs #Hrq #Hpv #Hown #Hled Hresp Htok HΦ
+    ihave #Hown' : aeOwnP tc snd j T lci $$ []
+    · unfold aeOwnP
+      icases Hown with ⟨%h1, #H2, #H3⟩
+      iframe H2 H3 Hled; ipureintro; exact h1
     iapply wp_AppendEntries tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq snd T prev pt ents lci ss
-      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hpv $Hresp]
+      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hpv $Hown' $Hresp]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
@@ -115,9 +120,9 @@ theorem tt_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ #Hvj Hargs #Hrq %Hown Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ #Hvj Hargs #Hrq %Hown #Hpt #Hpv Hresp Htok HΦ
     iapply wp_RequestVote tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt
-      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp]
+      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hpt $Hpv $Hresp]
     · ipureintro; exact Hown
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
@@ -126,9 +131,10 @@ theorem tt_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ #Hvj Hargs #Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ #Hvj Hargs #Hrq %Hown Hresp Htok HΦ
     iapply wp_RequestPreVote tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T
       $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp]
+    · ipureintro; exact Hown
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, #Hni, Hrp⟩)
@@ -145,9 +151,10 @@ theorem tt_isTransport
     ihave #Hok := errStr_errOk err $$ He
     iapply github_com.hashicorp.raft.errOk_ne_nil $$ Hok
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ #Hvj Hargs #Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ #Hvj Hargs #Hrq %Hown #Hled Hresp Htok HΦ
     iapply wp_TimeoutNow tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c
-      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp]
+      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp $Hled]
+    · ipureintro; exact Hown
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)

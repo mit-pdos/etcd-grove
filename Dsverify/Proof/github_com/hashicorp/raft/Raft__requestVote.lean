@@ -63,15 +63,16 @@ the stable store `sst'` (`hvm`: its vote matches; `hpost`: the state/term condit
 macro "rv_fail" s':term:max st':term:max sst':term:max hvm:term:max hpost:term:max rvv:term:max : tactic => `(tactic| (
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    ihave Hdn := respFire γ rc i (.rv c T li lt) false (SState.term $s') $s' Hlaw
-      ⟨rfl, fun h => by cases h⟩ $$ [Hs Hfl]
-    · iframe; iframe Hdur
-    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    ihave Hdn := respFire_pw γ rc i (.rv c T li lt) false (SState.term $s') $s' γc Hlaw
+      ⟨rfl, fun h => by cases h⟩ $$ [Hs Hfl Hch Hpw]
+    · iframe; iframe Hdur HI
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.rv c T li lt) ($rvv).Granted' (uint.nat ($rvv).Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.rv c T li lt) γc ($rvv).Granted' (uint.nat ($rvv).Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrt]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    iapply wp_fupd
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
     · iframe rpc Hbag
       iapply rvRespP_intro
       iframe Hrsp Hrvt
@@ -79,6 +80,10 @@ macro "rv_fail" s':term:max st':term:max sst':term:max hvm:term:max hpost:term:m
       isplitr; · ileft; ipureintro; exact Hrv.2.1
       isplitr; · iexists []; rw [Hrv.2.2]; iapply ownSlice_nil
       rw [Hrv.1]; unfold hdrOk; iexact Hh0
+    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+    · iframe Hpw Hw Hsent
+    imodintro
+    wp_auto
     iapply HΦ
     iexists $s', $st'
     iframe Htok
@@ -107,7 +112,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq c T li lt γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann, Hch⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %mli, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
@@ -254,7 +259,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     wp_if_destruct
     · rw [show (Follower : val) = #stFollower from rfl]
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
-      · isplitr; · ipureintro; left; rfl
+      · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
         iapply obsArg_state γ i s stFollower (Or.inl rfl)
       ihave #HokT := termOk_of_candIs γ c T li lt $$ Hci
       wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
@@ -264,7 +269,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
         · unfold pendAnn; iright; iexists c; iexact HannT
         isplitl []
         · unfold winElect; itrivial
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl, by decide⟩
       wp_join_done
       iexists _, stFollower, _, { rv with Term' := rq.Term' }
       iframe
@@ -468,14 +473,15 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     wp_auto
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    ihave Hdn := respFire γ rc i (.rv c T li lt) rvx.Granted' T { s with term := T } Hlaw
-      ⟨rfl, fun h => ⟨rfl, (Hgv h).1, (Hgv h).2⟩⟩ $$ [$Hdur $Hs $Hfl]
-    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    ihave Hdn := respFire_pw γ rc i (.rv c T li lt) rvx.Granted' T { s with term := T } γc Hlaw
+      ⟨rfl, fun h => ⟨rfl, (Hgv h).1, (Hgv h).2⟩⟩ $$ [$Hdur $HI $Hs $Hfl $Hch $Hpw]
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.rv c T li lt) rvx.Granted' (uint.nat rvx.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.rv c T li lt) γc rvx.Granted' (uint.nat rvx.Term') $$ [Hdone]
     · rw [Hrvx.2.2, Hrt]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hgr Hdone] as rpc
+    iapply wp_fupd
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hgr Hdone] as ⟨rpc, Hsent⟩
     · iframe rpc Hbag
       iapply rvRespP_intro
       iframe Hrsp Hgr
@@ -484,6 +490,10 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
       iframe Hrvt
       isplitr; · iexists []; rw [Hrvx.2.1]; iapply ownSlice_nil
       rw [Hrvx.1]; unfold hdrOk; iexact Hh0
+    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+    · iframe Hpw Hw Hsent
+    imodintro
+    wp_auto
     iapply HΦ
     iexists { s with term := T }, st1
     iframe Htok
@@ -534,7 +544,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   wp_auto
   -- (8) grant: the protocol step `grantVote` at `persistVote`
   ihave #HaV : pendAnn rc.hk i { s with term := T } (.vote c li lt) $$ []
-  · unfold pendAnn; iright; iexact HannV
+  · unfold pendAnn; iexact HannV
   wp_apply wp_persistVote r γ rc i { s with term := T } sst1 g rq.Term' cb c li lt
     $$ [$Hr $Hs $Hpw $HS $Hcb $Hci $Hst $HaV] as ⟨Hs, Hpw, #Hvote, Hst, HS⟩
   · ipureintro; exact ⟨HTe, Hvlt, Hup⟩
@@ -548,15 +558,16 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   wp_apply wp_setLastContact r γ rc i $$ [$Hr]
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave Hdn := respFire γ rc i (.rv c T li lt) true T
-    { { s with term := T } with vterm := ({ s with term := T } : SState).term, vcand := c } Hlaw
-    ⟨rfl, fun _ => ⟨rfl, rfl, rfl⟩⟩ $$ [$Hdur $Hs $Hfl]
-  imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+  ihave Hdn := respFire_pw γ rc i (.rv c T li lt) true T
+    { { s with term := T } with vterm := ({ s with term := T } : SState).term, vcand := c } γc Hlaw
+    ⟨rfl, fun _ => ⟨rfl, rfl, rfl⟩⟩ $$ [$Hdur $HI $Hs $Hfl $Hch $Hpw]
+  imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
   iframe Hnc
   imodintro
-  ihave Hdone : rc.hk.net.done i (.rv c T li lt) true (uint.nat rv1.Term') $$ [Hdone]
+  ihave Hdone : rc.hk.net.done i (.rv c T li lt) γc true (uint.nat rv1.Term') $$ [Hdone]
   · rw [Hrt]; iexact Hdone
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+  iapply wp_fupd
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
   · iframe rpc Hbag
     iapply rvRespP_intro
     iframe Hrsp Hrvt
@@ -564,6 +575,10 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     isplitr; · iright; iexact Hvote
     isplitr; · iexists []; rw [Hrv.2.2]; iapply ownSlice_nil
     rw [Hrv.1]; unfold hdrOk; iexact Hh0
+  imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+  · iframe Hpw Hw Hsent
+  imodintro
+  wp_auto
   iapply HΦ
   iexists { { s with term := T } with vterm := ({ s with term := T } : SState).term, vcand := c }, st1
   iframe Htok

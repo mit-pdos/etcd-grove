@@ -99,18 +99,22 @@ instance observersP_fractional (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) 
     apply fractional_exists_agree'
     · intro mv
       have := ownMap_fractional (GF := GF) m mv
+      have hreg := monoNatAuthOwn_fractional (GF := GF) rc.dur.reg (regN mv)
       refine ⟨fun p q => ?_⟩
       constructor
-      · iintro ⟨H1, H2, #H3⟩
+      · iintro ⟨H1, H2, #H3, H4⟩
         icases (typedPointsto_frac_add (GF := GF) _ m p q).1 $$ H1 with ⟨H1a, H1b⟩
         icases (this.fractional p q).1 $$ H2 with ⟨H2a, H2b⟩
+        icases (hreg.fractional p q).1 $$ H4 with ⟨H4a, H4b⟩
         iframe; iframe #
-      · iintro ⟨⟨H1a, H2a, #H3⟩, ⟨H1b, H2b, _⟩⟩
+      · iintro ⟨⟨H1a, H2a, #H3, H4a⟩, ⟨H1b, H2b, _, H4b⟩⟩
         isplitl [H1a H1b]
         · iapply (typedPointsto_frac_add (GF := GF) _ m p q).2; iframe
         isplitl [H2a H2b]
         · iapply (this.fractional p q).2; iframe
-        iexact H3
+        isplitr
+        · iexact H3
+        iapply (hreg.fractional p q).2; iframe
     · intro x y q1 q2
       iintro ⟨⟨_, H1, _⟩, ⟨_, H2, _⟩⟩
       iapply ownMap_agree $$ [H1 H2]
@@ -216,10 +220,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, Hrole0, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
-    #Hinv, #HIL, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, ⟨%vrole, Hgst⟩, HciA⟩, Hboot, %Hrec, #Hfirst, %Hg,
+  wp_start as ⟨Hcp, Hrole0, Hready, %Hcfg, #Hrlaw, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
+    #Hinv, #HIL, #Htie, #HtieC, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
-  obtain ⟨Hcfg, Hpvdc, Hlaw, Hrlaw⟩ := Hcfg
+  obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
   ihave #Hglob := pkgGlobals_access $$ Hpkg
@@ -425,14 +429,14 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     iexists _, ct, X.D, X.A.staged
     unfold stVq
     iframe
-    ipureintro; exact ⟨rfl, hctv⟩
+    ipureintro; exact ⟨rfl, hctv, rfl⟩
   iintro HW
+  ihave HW := stWinB_stWin _ _ _ _ $$ HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
   · unfold winRes
     icases Hwr with ⟨HpwQ, -⟩
-    icombine Hpw HpwQ gives %Hag
-    cases Hag.2
+    iexfalso; iapply pwWin_none _ _ p' _ $$ [HpwQ Hpw]; iframe
   · cases Hvb.1
   iunfold stVq at HstQ
   icombine HstV HstQ gives %Hag
@@ -446,7 +450,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   iframe Hboot Hsv
   isplitl [HstV]
   · unfold stVS; iexact HstV
-  iintro Hboot Hsv HstV
+  isplitl [Hpw]
+  · iexact Hpw
+  iintro Hboot Hsv HstV Hpw
   wp_auto
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setCurrentTerm")]
   wp_call
@@ -462,8 +468,6 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   imodintro
   wp_auto
   -- the raft-local ghost state and the FSM channel
-  imod (ghostVar_update (W32 0) rc.dur.role vrole) $$ Hgst with Hgst
-  icases (ghostVar_split_half rc.dur.role 1 (W32 0)).mp $$ Hgst with ⟨Hgst, Hgst'⟩
   imod ghostVar_alloc ((0, 0) : Nat × Nat) with ⟨%γll, Hgll⟩
   icases (ghostVar_split_half γll 1 ((0, 0) : Nat × Nat)).mp $$ Hgll with ⟨Hgll, Hgll'⟩
   imod dghostVar_alloc (some ((W64 0, W64 0, W64 0, W64 0) : w64 × w64 × w64 × w64)) with ⟨%γllb, Hllb⟩
@@ -474,11 +478,12 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   imod ghost_map_alloc_empty (K := Loc) (V := Unit) with ⟨%γvlive, Hvlive⟩
   imod ghost_map_alloc_empty (K := Loc) (V := Unit) with ⟨%γvnm, Hvnm⟩
   icases (ghostMapAuth_halves γvnm (∅ : GMap Loc Unit)).mp $$ Hvnm with ⟨Hvnm, Hvnm'⟩
-  let rc0 : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, ⟨γfsm, γll, γll⟩, γb, γvtok, γvreg, γvlive, γvnm⟩ }
+  imod ghostVar_alloc false with ⟨%γob, Hob⟩
+  let rc0 : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, ⟨γfsm, γll, γll⟩, γb, γvtok, γvreg, γvlive, γvnm, γob⟩ }
   imod start_spsc fsmCh (fsmP γ rc0 i) (fun _ => iprop(False)) γfsm $$ HfsmCh [HfsmOwn]
     with ⟨%γspsc, #HfsmSpsc, HfsmProd, HfsmCons⟩
   · iright; iexact HfsmOwn
-  let rc' : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, γspsc, γb, γvtok, γvreg, γvlive, γvnm⟩ }
+  let rc' : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, γspsc, γb, γvtok, γvreg, γvlive, γvnm, γob⟩ }
   have hfsmP : fsmP γ rc0 i = fsmP γ rc' i := rfl
   rw [hfsmP] at *
   -- lastLock, its fields pinned by NewRaft (`llb`)
@@ -914,8 +919,15 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
               have h1 := (hall _ _ hkL).2
               have h2 := (hall _ _ hkj).1
               exact ⟨h1, by omega⟩
+          -- (#68 H2b, helper hc: N1) a latest snapshot, so the hook `noSnap` is off
+          iapply wp_ncfupd _ _ rfl
+          iintro Hnc
+          imod (bootV_noSnap γ rc' i X.A (some (m, b)) (by simp)) $$ [$Hdi' $Hsnn $Hboot] Hnc with ⟨Hnc, Hboot, %hns⟩
+          iframe Hnc
+          imodintro
           ihave #Hdlo : (discLo rc' X.s (.discard d) (.del true (uint.nat r0) (uint.nat lv.Index')) : IProp GF) $$ []
           · simp only [discLo]
+            isplitl []; · ipureintro; exact hns
             rcases hcov with hf | ⟨hmx, hmn | hmn⟩
             · ileft; ipureintro; exact hf
             · iright; isplitl []; · ipureintro; exact hmx
@@ -1078,7 +1090,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   -- the boot is over: `srvDurInv`
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Hdi' $Hboot Hlb]
+  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Htie $HtieC $Hdi' $Hboot Hlb]
   · rcases X.lat with _ | ⟨m, b⟩
     · itrivial
     · iexact Hlb
@@ -1094,10 +1106,13 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     with ⟨%γpLC, #HlcGuard, #HlcPool⟩
   · inext; unfold lastContactP; iexists _; iframe
   imod sync.init_RWMutex_qpool (observersP γ rc' i r) (E := ⊤) observersLockN
-    (r.[Raft, go!"observersLock"]) hb $$ [observers HobsM] observersLock
+    (r.[Raft, go!"observersLock"]) hb $$ [observers HobsM HregA] observersLock
     with ⟨%γpOL, #HolGuard, #HolPool⟩
   · inext; unfold observersP; iexists _, _; iframe
-    iapply BigSepM.bigSepM_empty.2; iempintro
+    isplitr
+    · iapply BigSepM.bigSepM_empty.2; iempintro
+    have h0 : regN (∅ : GMap w64 Loc) = 0 := by unfold regN; rw [if_pos GMap.map_size_empty]
+    rw [h0, hdur]; iexact HregA
   -- the routines group
   imod sync.init_WaitGroup (rgN.@"wg") _ $$ routinesGroup with ⟨%γwg, #HwgIs, Hwg, HwgW⟩
   imod qbank_alloc (GF := GF) with ⟨%γqb, Hqb⟩
@@ -1124,12 +1139,15 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     rw [hdur]; iexact HciA
   imod inv_alloc stateN ⊤ iprop(∃ st : w32,
       r.[Raft, go!"raftState"].[raftState, go!"state"] ↦ st ∗
-      ghostVar rc'.dur.role (1 : Qp).half st ∗ rc'.hk.elect.role i st ∗
-      ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝)
-    $$ [Fstate Hgst' Hrole0] with #HstateCell
-  · inext; iexists _; iframe Fstate Hgst'
+      ghostVar rc'.dur.role (1 : Qp).half.half st ∗ rc'.hk.elect.role i st ∗
+      ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ ∗ cellObs rc' i st)
+    $$ [Fstate Hgst' Hrole0 Hready Hob] with #HstateCell
+  · ihave Hgst' : (ghostVar rc'.dur.role (1 : Qp).half.half (W32 0) : IProp GF) $$ [Hgst']
+    · rw [hdur, show (W32 0 : w32) = stFollower from rfl]; iexact Hgst'
+    inext; iexists _; iframe Fstate Hgst'
     isplitl [Hrole0]; · rw [show (W32 0 : w32) = stFollower from rfl]; iexact Hrole0
-    ipureintro; left; rfl
+    isplitr; · ipureintro; left; rfl
+    unfold cellObs; ileft; iframe
   imod inv_alloc cftN ⊤ iprop(∃ b : Bool, sync.atomic.ownBool
       (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ rc'.hk.net.tn i))
     $$ [candidateFromLeadershipTransfer] with #HcftCell
@@ -1215,9 +1233,11 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
           · iright; iframe #; ipureintro; rfl
       unfold raftIfaces
       rw [show logWin γ rc' i = logWin γ rc i from rfl, show stWin γ rc' i = stWin γ rc i from rfl,
+        show stWinB γ rc' i = stWinB γ rc i from rfl,
         show snapWin γ rc' i = snapWin γ rc i from rfl, show rc'.ownL = rc.ownL from rfl,
         show rc'.ownS = rc.ownS from rfl, show rc'.ownSS = rc.ownSS from rfl, show rc'.snapP = rc.snapP from rfl,
-        show rc'.fsmOwn = rc.fsmOwn from rfl, show rc'.respP = rc.respP from rfl]
+        show rc'.fsmOwn = rc.fsmOwn from rfl, show rc'.respP = rc.respP from rfl,
+        show cidxProvLe γ rc' i = cidxProvLe γ rc i from rfl]
       iexists logsI, stableI, snapsI, transI, fsmI, rpcCh, eof
       iframe #
       repeat' (first
@@ -1253,7 +1273,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr
     · unfold raftChans deadField deadChan
       iframe #
-    · ipureintro; exact ⟨Hcv, Hlaw, Hrlaw⟩
+    · isplitr; · ipureintro; exact ⟨Hcv, Hlaw⟩
+      iapply roleLaw_names γ rc i _
+      iexact Hrlaw
   -- the FSM producer at the restored position
   ihave HfsmProd : (fsmProd γ rc' (latIdx X.lat) : IProp GF) $$ [HfsmProd Hgb]
   · unfold fsmProd; iexists [], ∅, (latIdx X.lat); iframe
@@ -1476,7 +1498,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   ihave Hgll : (ghostVar rc'.names.lastLog (1 : Qp).half (s1.log.length, lastTerm s1.log) : IProp GF) $$ [Hgll]
   · rw [← hl1'.1, ← hl1'.2]; iexact Hgll
   ihave Hgst : (ghostVar rc'.dur.role (1 : Qp).half (W32 0) : IProp GF) $$ [Hgst]
-  · iexact Hgst
+  · rw [hdur, show (W32 0 : w32) = stFollower from rfl]; iexact Hgst
   iunfold nrCfgFacts at Hcf3
   icases Hcf3 with ⟨#Hli, #Hcidx, %Hcfgf, #Hcmt⟩
   rw [List.take_length] at Hcfgf

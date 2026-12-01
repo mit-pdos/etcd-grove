@@ -1,7 +1,8 @@
 ---
-upstream: none
+upstream: reported
 checked: 2026-11-30
 links:
+  - hashicorp/raft#764 issue open: this bug (filed by us, 2026-11-30)
   - hashicorp/raft#603 issue closed: related question (ReadIndex), not this bug
 blocks-proof: yes
 ---
@@ -66,4 +67,4 @@ found after that fix.
 The issue text to file: [`hraft-verifyleader-single-voter-fsm-lag/upstream-issue.md`](hraft-verifyleader-single-voter-fsm-lag/upstream-issue.md), first drafted by Nickolai
 Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_VerifyLeader_FSMLag` in hashicorp/raft's own `raft_test.go`,
 is on branch `repro/hraft-verifyleader-single-voter-fsm-lag` of upamanyus/hashicorp-raft (`8118e39b5d6c`: Nickolai's commit, unchanged); `go test -run '^TestRaft_VerifyLeader_FSMLag$' .` there
-fails on `main`. Not filed yet.
+fails on `main`. Filed as hashicorp/raft#764 on 2026-11-30.

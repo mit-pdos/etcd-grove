@@ -31,7 +31,7 @@ abbrev github_com.hashicorp.raft.Raft.heartbeat.spec : Prop :=
     (γh : SpscNames) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      replShared r γ rc i T j s ∗ leaderIs γ T i ∗ termLb γ i T ∗ hbStop γh stopCh ∗
-     spscConsumer γh ([] : List Unit) ∗ rtok tid }}
+     spscConsumer γh ([] : List Unit) ∗ rtok tid ∗ rc.hk.elect.led i T }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"heartbeat")) (Val #s)) (Val #stopCh))
   {{ RET #(); rtok tid }}
 

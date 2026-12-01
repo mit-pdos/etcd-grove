@@ -35,7 +35,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
     (wp_NewConn : github_com.hashicorp.raft.examples.hraftnet.rpctransport.NewConn.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.spec (GF := GF) (hG := hG) := by
   intro lc peers dq M d γ snapP wa W C
-  wp_start as ⟨Hpm, #HM, %Hrb, #Hcodec, %Hlaws⟩
+  wp_start as ⟨Hpm, #HM, %Hrb, #Hcodec, %Hlaws, %Hwch, %Hwbk⟩
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := Loc) github_com.hashicorp.raft.ServerAddress.ty
     (go.GoType.PointerType Conn.ty)) as %cm Hcm
@@ -104,7 +104,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
   iexists d, ch, cm, Mc
   simp only [named]
   iframe HMc «local'» timeout consumer Hrpc peers Hcm Hmu Hcodec
-  ipureintro; exact Hlaws
+  isplitr; · ipureintro; exact Hlaws
+  isplitr; · ipureintro; exact Hwch
+  ipureintro; exact Hwbk
 
 end proof
 

@@ -32,7 +32,7 @@ set_option goose.wp.extras true
 
 theorem New.wp_proof : New.spec (GF := GF) := by
   intro s tc
-  wp_start as ⟨#Hs, Hrole, Hfl⟩
+  wp_start as ⟨#Hs, Hrole, Hfl, Hcr⟩
   iapply wp_fupd
   wp_auto
   wp_apply (chan.wp_make1 (V := Unit)) as %ch %γa ⟨#Hch, %Hcap, Hown⟩
@@ -55,15 +55,21 @@ theorem New.wp_proof : New.spec (GF := GF) := by
     iunfold roleInv
     iexists _
     iframe
-  imod sync.init_Mutex (replyInv «$r0_ptr» tc) ⊤ «$v6_ptr» $$ «$v6» [flight Hfl] with #Hfl
+  imod ghostVar_alloc (GF := GF) true with ⟨%γd, Hg⟩
+  ihave ⟨Hg1, Hg2⟩ := (ghostVar_split_half γd 1 true).1 $$ Hg
+  imod sync.init_Mutex (replyInv «$r0_ptr» tc γd) ⊤ «$v6_ptr» $$ «$v6» [flight Hg1 Hcr] with #Hmu
   · inext
     iunfold replyInv
     iexists _
     iframe flight
     iunfold flightCell
     ileft
-    iframe Hfl
-    ipureintro; rfl
+    isplitr
+    · ipureintro; rfl
+    iunfold nullCell
+    iexists true
+    iframe Hg1 Hcr
+    ileft; ipureintro; rfl
   imodintro
   iapply HΦ
   iexists γa
@@ -72,9 +78,14 @@ theorem New.wp_proof : New.spec (GF := GF) := by
   · iunfold isTracer
     iexists s, ch, «$v4_ptr», «$v6_ptr»
     iframe #
-  iunfold attachTok
-  iexists ch
-  iframe attached Hb r
+  isplitr [Hg2 Hfl]
+  · iunfold attachTok
+    iexists ch
+    iframe attached Hb r
+  iunfold dlTok
+  iexists «$v6_ptr», γd
+  iframe # Hg2
+  iright; iexact Hfl
 
 end proof
 

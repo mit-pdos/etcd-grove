@@ -29,7 +29,7 @@ abbrev github_com.hashicorp.raft.Raft.leaderLoop.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s stLeader ∗ leaderOwnC r γ rc i s.term s.log ∗ rtok tid ∗
-     (∃ n0 : Nat, len0Is γ s.term n0 ∗ ⌜n0 < s.log.length⌝) }}
+     (∃ n0 : Nat, len0Is γ s.term n0 ∗ ⌜n0 < s.log.length⌝) ∗ rc.hk.elect.led i s.term }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"leaderLoop")) (Val #()))
   {{ RET #(); mainOwn r γ rc i ∗ (∃ L : RLog, leaderOwnC r γ rc i s.term L) ∗ rtok tid }}
 

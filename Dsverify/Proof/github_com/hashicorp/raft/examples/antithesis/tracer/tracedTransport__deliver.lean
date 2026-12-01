@@ -42,7 +42,7 @@ theorem tracedTransport.deliver.wp_proof (wp_await : Tracer.await.spec (GF := GF
     (wp_deliverOne : tracedTransport.deliverOne.spec (GF := GF)) :
     tracedTransport.deliver.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch
-  wp_start as ⟨#Htt, #Hsync, #Hrx⟩
+  wp_start as ⟨#Htt, #Hsync, #Hrx, Hdl⟩
   ihave #Htt' := Htt
   iunfold isTT at Htt'
   icases Htt' with ⟨#Hin, #Ht, #Hcons, #Htr, #Htrans, #Hch⟩
@@ -54,7 +54,7 @@ theorem tracedTransport.deliver.wp_proof (wp_await : Tracer.await.spec (GF := GF
   ihave #Hpkr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_await t tc γa $$ [$Htr] as -
+  wp_apply wp_await t tc γa $$ [$Htr] as ⟨-, #Hatt⟩
   try wp_auto
   wp_apply wp_Consumer inner tc.γ snapP wa tc.i W C chi $$ [$Htrans $Hconsi]
   try wp_auto
@@ -62,7 +62,7 @@ theorem tracedTransport.deliver.wp_proof (wp_await : Tracer.await.spec (GF := GF
   wp_for
   wp_apply (wp_bag_receive γi chi (github_com.hashicorp.raft.rpcP tc.γ (wa tc.i) snapP tc.i)) $$ [$Hbi] as %rpc Hrpc
   try wp_auto
-  wp_apply wp_deliverOne tt t tc γa inner snapP wa W C ch rpc $$ [$Htt $Hsync $Hrx $Hrpc]
+  wp_apply wp_deliverOne tt t tc γa inner snapP wa W C ch rpc $$ [$Htt $Hsync $Hrx $Hrpc $Hdl $Hatt] as Hdl
   try wp_auto
   wp_for_post
   iframe

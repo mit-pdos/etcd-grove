@@ -42,13 +42,13 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx⟩
+    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx, Hob⟩
     iexists x
     iframe Hpt
     iintro Hpt
     imod Hmask with -
     ihave %he := ghostVar_agree _ _ _ _ _ $$ Hg Hg'
-    imod Hclose $$ [Hpt Hg' Hro] with -
+    imod Hclose $$ [Hpt Hg' Hro Hob] with -
     · inext; iexists x; iframe; ipureintro; exact hx
     imodintro
     wp_auto
@@ -65,12 +65,12 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx⟩
+    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx, Hob⟩
     iexists x
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod Hclose $$ [Hpt Hg' Hro] with -
+    imod Hclose $$ [Hpt Hg' Hro Hob] with -
     · inext; iexists x; iframe; ipureintro; exact hx
     imodintro
     wp_auto
@@ -88,14 +88,14 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx⟩
+    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx, Hob⟩
     iexists x
     iframe Hpt
     iintro Hpt
     imod Hmask with -
     imod Hpeek $$ %x [Hro Hg'] with ⟨Hro, Hg', HQ⟩
     · iframe Hro Hg'
-    imod Hclose $$ [Hpt Hg' Hro] with -
+    imod Hclose $$ [Hpt Hg' Hro Hob] with -
     · inext; iexists x; iframe; ipureintro; exact hx
     imodintro
     wp_auto

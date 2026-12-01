@@ -34,7 +34,7 @@ note() { echo "  [$((SECONDS - t0))s] $*"; }
 #      its old name etc/premcheck.py), which is copied in before step 1 (it is part of the statement);
 #   3. the comparator: the solution's goal module built in its sandbox, both exported, the theorem's
 #      statement compared constant by constant, the axioms limited to Lean's three (CHALLENGE.md,
-#      "Done"), the proof replayed by Lean's kernel and nanoda's;
+#      "Done") and the challenge's allowlist (challenge.conf's `allowed_axioms=`), the proof replayed by Lean's kernel and nanoda's;
 #   4. if the challenge has a kitlibs-check: run after the comparator (it builds the solution's
 #      non-vacuity module), with the exported copies of its script and configuration, in landrun; its
 #      verdict and the instance's axioms it lists are recorded (the goal itself may use none of them).
@@ -171,11 +171,14 @@ EOF
     # 3. the comparator
     local kernels='{}'
     [ -x "$CMP/bin/nanoda_bin" ] && kernels="{\"nanoda\": [\"$CMP/bin/nanoda_bin\"]}"
-    python3 -I - "$WS/config.json" "$thm" "$sol" "$kernels" <<'EOF'
+    # the permitted axioms: Lean's three and the challenge's allowlist (`allowed_axioms=`, from KITGEN
+    # `allowed_axioms`; notes/dsv-kitgen.md, "The axiom allowlist")
+    local allowed; allowed=$(sed -n 's/^allowed_axioms=//p' "$TCONF" | tr '\n' ' ')
+    python3 -I - "$WS/config.json" "$thm" "$sol" "$kernels" $allowed <<'EOF'
 import json, sys
-out, thm, sol, kernels = sys.argv[1:]
+out, thm, sol, kernels, *allowed = sys.argv[1:]
 json.dump({"challenge_module": "DsvChallenge", "solution_module": sol, "theorem_names": [thm],
-           "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"],
+           "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"] + allowed,
            "external_kernels": json.loads(kernels)}, open(out, "w"), indent=1)
 EOF
     (cd "$WS" && lake env comparator config.json) >"$L/comparator.log" 2>&1; local rc=$?
@@ -184,7 +187,7 @@ EOF
     note "comparator done (exit $rc)"
     local ok=false
     if [ $rc = 0 ] && grep -q "Your solution is okay!" "$L/comparator.log"; then ok=true
-        echo "PASS the comparator: $thm has the exported statement, uses only Lean's three axioms, and the kernel accepts it on replay$([ "$kernels" != '{}' ] && echo ' (Lean and nanoda)')"
+        echo "PASS the comparator: $thm has the exported statement, uses only Lean's three axioms${allowed:+ and the allowlisted $allowed}, and the kernel accepts it on replay$([ "$kernels" != '{}' ] && echo ' (Lean and nanoda)')"
     else echo "FAIL the comparator rejects $thm (log: $L/comparator.log)"; fi
 
     # 4. the kitlibs-check (after the comparator: it compiles the solution's non-vacuity module)
@@ -199,11 +202,11 @@ EOF
     else echo "SKIP no kitlibs-check in this challenge"; fi
 
     python3 -I - "$W/result.json" "$kit" "$tree" "$cc" "$psha" "$thm" "$ok" "$kv" "$(wc -l <"$W/plan.txt")" \
-        "$([ "$kernels" != '{}' ] && echo nanoda)" <<'EOF'
+        "$([ "$kernels" != '{}' ] && echo nanoda)" $allowed <<'EOF'
 import json, sys
-o, kit, tree, cc, ps, thm, ok, kv, n, k = sys.argv[1:]
+o, kit, tree, cc, ps, thm, ok, kv, n, k, *allowed = sys.argv[1:]
 r = {"kit": kit, "statement": tree, "challenge_commit": cc, "solution": ps, "theorem": thm,
-     "comparator": ok == "true", "axioms": ["propext", "Quot.sound", "Classical.choice"],
+     "comparator": ok == "true", "axioms": ["propext", "Quot.sound", "Classical.choice"] + allowed,
      "kernels": ["lean"] + ([k] if k else []), "kitlibs_check": kv, "solution_files": int(n)}
 json.dump(r, open(o, "w")); print("RESULT " + json.dumps(r))
 EOF

@@ -70,6 +70,26 @@ theorem sync.atomic.wp_StoreUint64_nc (addr : Loc) (v : w64) :
   wp_pures
   iexact HΦ
 
+/-- (#68 H2b, helper lc) `sync.atomic.StoreUint32` with a crash-token atomic update. -/
+theorem sync.atomic.wp_StoreUint32_nc (addr : Loc) (v : w32) :
+    ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync.atomic -∗
+      (|NC={⊤,∅}=> ▷ ∃ oldv : w32, addr ↦ oldv ∗ (addr ↦ v ={∅,⊤}=∗ Φ #())) -∗
+      WP (App (App (Val (@! sync.atomic.StoreUint32)) (Val #addr)) (Val #v)) {{ Φ }} := by
+  wp_start as _
+  wp_bind (SwapBytes _ _ _)
+  iapply wp_atomic_nc _ _ rfl
+  iintro Hnc
+  imod HΦ $$ Hnc with ⟨Hnc, HΦ⟩
+  iframe Hnc
+  imodintro
+  icases HΦ with ⟨%oldv, Haddr, HΦ⟩
+  wp_apply_core wp_swap_bytes_typed _ _ addr oldv v $$ Haddr
+  iintro Haddr
+  imod HΦ $$ Haddr with HΦ
+  imodintro
+  wp_pures
+  iexact HΦ
+
 end proof
 
 namespace github_com.hashicorp.raft
@@ -392,6 +412,28 @@ theorem compRaise (s : SState) (c x : Nat) :
   rcases h with ⟨h1, h2, h3⟩
   rw [h1, h2, h3]
   iframe; iframe #
+
+/-- (#68 H2b, helper hc: FC2) **The commit index's lower bound at the main goroutine's view**: `cidxLb` of the view's
+`s.cidx` (the cell's value is the view's, `cidxV_agree_R`; the cell's monotone authority gives the bound). -/
+theorem cidxCell_lb_R (r : Loc) (s : SState) :
+    srvDurInv γ rc i ∗ cidxCell r γ rc i ∗ srvV rc s ⊢ |NC={⊤}=> srvV rc s ∗ cidxLb rc s.cidx := by
+  iintro ⟨#Hd, #Hcell, Hs⟩ Hnc
+  unfold cidxCell
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+  icases Hi with ⟨%c, >Hpt, Hc, #Hp, >Ha⟩
+  iunfold cidxV at Hc
+  icases Hc with >Hc
+  ihave Hc : cidxV rc (uint.nat c) $$ [Hc]
+  · iunfold cidxV; iexact Hc
+  rw [srvV_eq]
+  imod (cidxV_agree_R γ rc i gd_diff_cidxN s none none (uint.nat c)) $$ [$Hd $Hs $Hc] Hnc with ⟨Hnc, Hs, Hc, %hc⟩
+  imod (mono_nat_own_update (uint.nat c) (Nat.le_refl _)) $$ Ha with ⟨Ha, #Hlb⟩
+  imod Hclose $$ [Hpt Hc Ha] with -
+  · inext; iexists c; iframe; iframe #
+  iframe Hnc
+  imodintro
+  iframe Hs
+  unfold cidxLb; rw [← hc]; iexact Hlb
 
 end dur
 

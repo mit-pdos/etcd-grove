@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.Appe
   ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
     (rp0 : github_com.hashicorp.raft.AppendEntriesResponse) (dq : DFrac) (snd : github_com.hashicorp.raft.proto.SID) (T prev pt : Nat)
     (ents : github_com.hashicorp.raft.proto.RLog) (lci : Nat) (ss : github_com.hashicorp.raft.proto.Snap),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ aeReq tc.γ rq snd T prev pt ents lci ss ∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci ∗ resp ↦ rp0 }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ aeReq tc.γ rq snd T prev pt ents lci ss ∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci ∗ aeOwnP tc snd j T lci ∗ resp ↦ rp0 }}
     (App (App (App (App (Val (tt @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.ty @!! go!"AppendEntries")) (Val #(j : GoString))) (Val #(j : GoString))) (Val #args)) (Val #resp))
   {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
       ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, resp ↦ rp ∗

@@ -78,7 +78,8 @@ theorem github_com.hashicorp.raft.wp_getCurrentTerm_wit (r : Loc) (γ : GNames) 
   unfold durCore
   icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hrest⟩
   unfold termV
-  icombine Htv Hc gives %ht
+  ihave ⟨Htv, Hc, %ht⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv Hc]
+  · iframe
   imod termCouple_now γ _ gprotN_diff_termN_durN i _ s0 $$ [$HInv $Hv $Htc $Hs0]
     with ⟨Htc, %s', #Hs', %Hs'⟩
   ihave ⟨Htc, #Hlb⟩ := termCouple_get_lb γ i _ $$ Htc
@@ -156,7 +157,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   fun r γ rc i rpc tid => by
   wp_start as ⟨#Hr, Hrpc, Htok⟩
   unfold hbRpcP
-  icases Hrpc with ⟨%Hrd, %p, %rq, %snd, %T, %pt, %lci, %ss, %γc, %Hc, #Hp, Hreq, %Hlci, #Hbag⟩
+  icases Hrpc with ⟨%Hrd, %p, %rq, %snd, %T, %pt, %lci, %ss, %γc, %Hc, #Hp, Hreq, %Hlci, Hbag, Hback⟩
   iStructNamed Hp
   unfold aeReq
   icases Hreq with ⟨%Hnums, #Hhdr, #Hlead, -, -, #Hss⟩
@@ -188,8 +189,9 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   wp_if_destruct
   · -- a newer term: refused
     wp_apply wp_New as %err ⟨-, #Herr⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hback] as ⟨rpc, -⟩
     · unfold rpcRespP; ileft
+      iframe Hback
       iapply errOk_of_New $$ Herr
     wp_end
   wp_if_destruct
@@ -218,7 +220,12 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
         wp_join_done
       wp_apply wp_setLastContact r γ rc i $$ [$Hr]
-      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as rpc
+      -- (#68 H2b, helper hc: FC2) the commit lower bound a success answer carries: `0` here (a heartbeat)
+      ihave #HtieC := srvDurInv_tieC γ rc i $$ Hdur
+      imod (monoNatLbOwn_0 (GF := GF) rc.dur.ci) with #H0
+      ihave #Hlb0 : monoNatLbOwn rc.dur.ci (Nat.min lci (0 + ([] : RLog).length)) $$ [H0]
+      · rw [show Nat.min lci (0 + ([] : RLog).length) = 0 by simp]; iexact H0
+      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as ⟨rpc, -⟩
       · iapply aeRespP_intro $$ [$«$r0»]
         isplitr; · iapply aeFail_pure; exact Or.inr (Or.inl ⟨rfl, rfl, Hlci⟩)
         isplitr; · simp only [hbAnn]; itrivial
@@ -227,20 +234,25 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         iright
         isplitr
         · ileft; ipureintro; exact ⟨rfl, rfl, Hlci⟩
-        unfold respWit
-        iexists s'
-        iframe Hs'
-        ipureintro; rw [← HTe]; exact Hs'
+        isplitr
+        · unfold respWit
+          iexists s'
+          iframe Hs'
+          ipureintro; rw [← HTe]; exact Hs'
+        iexists rc.dur.ci
+        isplitr; · iexact HtieC
+        iexact Hlb0
       wp_end
     · wp_apply wp_New as %err ⟨-, #Herr⟩
-      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag] as rpc
+      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hback] as ⟨rpc, -⟩
       · unfold rpcRespP; ileft
+        iframe Hback
         iapply errOk_of_New $$ Herr
       wp_end
   · -- a stale term: answered with the current term
     wp_if_destruct
     · exfalso; contradiction
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as ⟨rpc, -⟩
     · iapply aeRespP_intro $$ [$«$r0»]
       isplitr; · iapply aeFail_pure; exact Or.inr (Or.inl ⟨rfl, rfl, Hlci⟩)
       isplitr; · simp only [hbAnn]; itrivial

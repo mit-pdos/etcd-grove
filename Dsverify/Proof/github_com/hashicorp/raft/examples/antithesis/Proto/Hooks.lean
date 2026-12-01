@@ -9,7 +9,7 @@ fact's, a granted vote's, pre-vote's or append's response the grant, pre-grant o
 TimeoutNow delivered to `j` a TimeoutNow fact to `j`; the per-request resources (`req`; `flight`: hook R5's
 flight token) are the tracer's own, parameters here (an append's copy ticket is not `req`: it stays with the
 tracer, `cpAnn`); the commit hook's
-`boot` is `True` (`RestoreCommittedLogs` off). Hook R5's `done` (the answer's token) is a parameter, `fseen`
+`boot` is `False` (`RestoreCommittedLogs` off; helper mx: was `True`). Hook R5's `done` (the answer's token) is a parameter, `fseen`
 `True` (the tracer records the request in flight in its view, `NodeV.flight`).
 -/
 module
@@ -89,39 +89,52 @@ theorem cpOut_recv (γ : AntNames) (x : CpT) :
   iexact H
 
 /-- **The tracer's hooks** (`γ` the report protocol's names; `req`, `flight` the tracer's per-request
-resources). -/
+resources; (#68 H2b, helper rxa) `chan`, `tie` the deployment's response-channel and pending-write ties, `True`
+by default). -/
 def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF) : RaftHooks GF where
+    (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
+    (chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True))
+    (tie : SID → GName → IProp GF := fun _ _ => iprop(True))
+    (tieC : SID → GName → IProp GF := fun _ _ => iprop(True)) : RaftHooks GF where
   net := {
     term := fun j t => tokF γ (.term (nameOf j) (t : Int))
     vote := fun c T li lt => tokF γ (.fact (voteFactOf c T li lt))
     req := req
     resp := fun j m ok _ => respTok γ j m ok
     flight := flight
-    done := done
+    -- (#68 H2b, helper hc: FC1) raft's `done` is persistent (`NetHooks.done_pers`): the persistent part of the
+    -- client's (its own is persistent: then the same)
+    done := fun j m γc ok rt => iprop(<pers> done j m γc ok rt)
     fseen := fun _ _ => iprop(True)
+    chan := chan
+    tie := tie
+    tieC := tieC
     tn := fun j => iprop(∃ c, tokF γ (.fact (tnFact c j)))
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance
     resp_pers := fun _ _ _ _ => by infer_instance
+    resp_tl := fun j m ok _ => by
+      unfold respTok; rcases m with _ | _ | _ | _ | _ <;> rcases ok <;> infer_instance
     tn_pers := fun _ => by infer_instance
     fseen_pers := fun _ _ => by infer_instance
+    done_pers := fun _ _ _ _ _ => by infer_instance
     fseen_mint := fun _ _ => by iintro H; isplitl [H]; · iexact H
                                 itrivial }
   elect := {}
-  commit := {}
+  commit := { boot := fun _ => iprop(False) }
   noSnap := true
 
 /-- (#68 H2b, helper rb) H2's hooks set `noSnap` (`tracer.NoSnapshots`, `noSnapshots_isSnapStore`). -/
 theorem tracerHooks_noSnap (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF) : (tracerHooks γ req flight done).noSnap = true := rfl
+    (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF) : (tracerHooks γ req flight done).noSnap = true := rfl
 
-/-- The commit hook's `boot` is `True`. -/
+/-- (#68 H2b, helper mx) The commit hook's `boot` is `False`: `RestoreCommittedLogs` is off (`NewRaft`'s premise
+takes the option's disjunct), so no commit index is restored at boot. -/
 theorem tracerHooks_boot (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF) (c : Nat) :
-    ⊢ (tracerHooks γ req flight done).commit.boot c := by
-  show ⊢ iprop(True)
-  iintro; itrivial
+    (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF) (c : Nat) :
+    (tracerHooks γ req flight done).commit.boot c ⊢ iprop(False) := by
+  show iprop(False) ⊢ iprop(False)
+  exact .rfl
 
 end hooks
 

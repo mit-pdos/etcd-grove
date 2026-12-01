@@ -52,7 +52,7 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
     (wp_vote : github_com.hashicorp.raft.verifyFuture.vote.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.heartbeat.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s stopCh γh tid => by
-  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hcons, Htok⟩
+  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hcons, Htok, #Hled⟩
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   iapply wp_ncmod _ _ rfl (termLb_bound r γ rc i T)
@@ -175,7 +175,14 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   ihave #Haer := aeReq_intro γ _ i T 0 0 [] 0 ss hT $$ [$Hbody $Hvalid $Hss]
   wp_bind (App (App (App (App (Val #(methods x.ty _ x.v)) _) _) _) _)
   ihave #Hpv := aePrev_hb γ rc.hk.noSnap j T 0 [] 0 ⟨rfl, rfl, rfl⟩
-  iapply HAE $$ Hvj req Haer Hpv resp Htok
+  ihave #Hs' := Hs
+  iunfold replShared at Hs'
+  icases Hs' with ⟨%cm0, %stopCh0, %trig0, %notif0, %sd0, %tde0, %γs0, -, -, -, %hji, -⟩
+  ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProvLe γ rc i T 0) $$ []
+  · iframe Hl
+    isplitr; · ipureintro; exact ⟨rfl, hji⟩
+    unfold cidxProvLe; ileft; ipureintro; rfl
+  iapply HAE $$ Hvj req Haer Hpv Hown Hled resp Htok
   iintro %err req Htok Hres
   icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -, -⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left

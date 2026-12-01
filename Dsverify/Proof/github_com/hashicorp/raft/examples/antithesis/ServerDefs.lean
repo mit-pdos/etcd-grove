@@ -71,6 +71,8 @@ structure SrvT (GF : BundledGFunctors) [GooseExts] where
   R : SID → Nat → IProp GF
   roleR : SID → GoString → IProp GF
   flightR : SID → Loc → IProp GF
+  /-- (helper rxd) per server, the tracer's null cell's token (`TracerCtx.cellR`) -/
+  cellR : SID → Option SpscNames → IProp GF
   /-- (helper tp) what the start's laws' prover keeps of its choices, persistent (`srvLawsP`'s premise). -/
   ext : IProp GF := iprop(True)
   /-- (helper lw) per server, what the laws' prover allocates its per-raft-context state from (one-shot, in the
@@ -120,7 +122,7 @@ def sinkOf (T : SrvT GF) (j : w64) : SinkCtx GF :=
 
 /-- Server `j`'s tracer's context, at raft's context `rc`. -/
 def tcOf (T : SrvT GF) (j : w64) (rc : RCtx GF) : TracerCtx GF :=
-  ⟨sinkOf T j, T.γ, rc, sidOf j, T.roleR (sidOf j), T.flightR (sidOf j)⟩
+  ⟨sinkOf T j, T.γ, rc, sidOf j, T.roleR (sidOf j), T.flightR (sidOf j), T.cellR (sidOf j)⟩
 
 /-- The stable store after the bootstrap (from an empty one): the current term 1. -/
 def sstBoot : StableAbs :=
@@ -132,17 +134,19 @@ def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
   A = LogAbs.empty.store 1 [g] ∧ B = sstBoot ∧ fi = W64 1
 
 /-- **The laws at raft's context `rc`** (persistent): raft's response and role laws and the tracer's caller laws
-but the boot's (`bootLaw`). -/
+but the boot's (`bootLaw`); (helper fa) the apply's over the FSM position `appH` (the traced FSM's state carries
+its half beside the store's, `server.lean`'s `rcOf`). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
-  iprop(⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
+  iprop(⌜respLaw T.γ rc (sidOf j)⌝ ∗ roleLaw T.γ rc (sidOf j) ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
-      applyLaw (tcOf T j rc) rc.fsmOwn ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
-      stWriteLaw (tcOf T j rc) (stWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      applyLaw (tcOf T j rc) (appH T.ac.γ (sidOf j)) ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
+      stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
-        (fun op => rc.hk.img.cl (sidOf j) op.w))
+      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+        (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
+      □ rc.hk.net.tie (sidOf j) rc.dur.pw ∗ □ rc.hk.net.tieC (sidOf j) rc.dur.ci)
 
 instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by
   unfold rcLaws; infer_instance
@@ -151,13 +155,13 @@ instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (
 context with the hooks `hk`, no snapshot and the kit's snapshots' `snapP`, (helper lw) **the per-raft-context
 step**: the boot's law (`bootLaw`, which takes the server's one-shot `rcInit` (helper bt: with the deployment's boot
 ticket) and gives some `Qb` back: the deployment's node's readiness), and from `Qb` and raft's crash token of the
-generation (`srvArm`'s), the other laws (`rcLaws`),
+generation (`srvArm`'s), (helper sl) and raft's crash invariant (`srvArm`'s, read by the store laws), the other laws (`rcLaws`),
 after an update (the laws' prover allocates its per-`rc` state there: the role invariant, the crash token's). -/
 def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
-    □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
+    □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP ∧ rc.pvd = !T.ac.cfg.preVote⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
-        (Qb -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
+        (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc))
 
 instance srvLaws_persistent (T : SrvT GF) (j : w64) : Persistent (srvLaws T j) := by
   unfold srvLaws; infer_instance
@@ -171,7 +175,7 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
+    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half stFollower ∗ ghostVar rc.dur.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn rc.dur.ci 1 0 ∗ monoNatAuthOwn rc.dur.reg 1 0) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the
@@ -191,15 +195,16 @@ def srvArm (T : SrvT GF) (j : w64) : IProp GF :=
 
 /-- **Server `j`'s piece of the draw**: raft's (`gprot.alloc_init`'s bundle, with raft's quarter of its
 image), the arm, its tracer's ghost state at its start (no report, the role `"follower"` last reported, no
-request in flight), raft's role mirror at `Follower`. -/
+request in flight), raft's role mirror at `Follower`, (helper fa) the traced FSM's half of its FSM position at `0`
+(`appH`). -/
 def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(isSrv T.γ (sidOf j) ∗ srvOwn T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)) ∗
     durView T.γ (sidOf j) (1 : Qp).half 0 ∗
     termCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).term ∗
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
     imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
-    T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ T.flightR (sidOf j) null ∗
-    T.hk.elect.role (sidOf j) stFollower ∗ T.rcInit (sidOf j))
+    T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ (T.flightR (sidOf j) null ∗ T.cellR (sidOf j) none) ∗
+    T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j) ∗ appH T.ac.γ (sidOf j) 0)
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
 FSMs' frontier invariant and law. -/
@@ -234,12 +239,13 @@ def srvLawsP (T : SrvT GF) (j : w64) : Prop :=
 /-- **Server machine `j`'s share of the start** (`1 ≤ j ≤ n`), in the deployment `D` (its kit `T.K.D`):
 the world's services (`antSS`), the run's protocol (`runOk`), the collector's address serving the report
 protocol; the server addresses' and the collector's address's net/rpc protocols, net/rpc's listening protocol
-at `j`'s address; and its claim on the draw (`drawClaim`: two credits and two receipts give what it learns
+at `j`'s address; (helper fa) the hooks' `noSnap` (the traced FSM's position needs no restore); and its claim on the draw (`drawClaim`: two credits and two receipts give what it learns
 of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, which hold of the drawn report
 protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
-      srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int))⌝ ∗
+      srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote ∧
+      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ (∀ k m γc, ⊢ (T.wa k).back m γc) ∧ T.hk.noSnap = true⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗

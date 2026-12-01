@@ -31,13 +31,13 @@ starts for a leadership transfer to the voter `j`, `address = j`, whose replicat
 replicate (a `*deferError` on `triggerDeferErrorCh`) and waits for its answer or the stop channel
 (a broadcast channel closed by the transfer's other goroutine); then sends `TimeoutNow` to `j`
 through the transport (with its thread token); it ends by sending one error on `doneCh` (any
-value). -/
+value). (#68 H2b, helper tn) The leader's `led` (the client's), for the `TimeoutNow`. -/
 abbrev github_com.hashicorp.raft.Raft.leadershipTransfer.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID)
     (repl stopCh doneCh : Loc) (γst γd : ChanNames) (Pst : IProp GF) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      replShared r γ rc i T j repl ∗ ownBroadcastChan stopCh γst Pst .Unknown ∗
-     isChanBag (V := GoInterface) γd doneCh (fun _ => iprop(True)) ∗ rtok tid }}
+     isChanBag (V := GoInterface) γd doneCh (fun _ => iprop(True)) ∗ rtok tid ∗ rc.hk.elect.led i T }}
     (App (App (App (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"leadershipTransfer"))
       (Val #(j : ServerID))) (Val #(j : ServerAddress))) (Val #repl)) (Val #stopCh)) (Val #doneCh))
   {{ RET #(); rtok tid }}

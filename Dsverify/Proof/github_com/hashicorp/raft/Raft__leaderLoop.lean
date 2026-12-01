@@ -294,7 +294,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       github_com.hashicorp.raft.Raft.appendConfigurationEntry.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.leaderLoop.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, Hl, Htok, ⟨%n0v, #Hn0v, %Hn0vl⟩⟩
+  wp_start as ⟨#Hr, Hm, Hl, Htok, ⟨%n0v, #Hn0v, %Hn0vl⟩, #Hled⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave ⟨%eNL, #HeNL⟩ := isRaftErr_of_init (GF := GF) RaftErr.notLeader $$ Hpkg
   ihave #HgNL0 := isRaftErr_global RaftErr.notLeader eNL $$ HeNL
@@ -426,7 +426,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
       rw [show (Follower : val) = #stFollower from rfl]
       wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok] as ⟨Hstv, -, Htok⟩
-      · isplitr; · ipureintro; left; rfl
+      · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
         iapply ml_obsArg_follower γ i s'
       ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
       wp_for_post
@@ -642,7 +642,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               · inext
                 iintro %t Htk
                 wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
-                  $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
+                  $$ [$Hr $Hsh $HstU $Hdb $Htk $Hled] as Htk
                 iframe; ipureintro; simp
               inext
               wp_auto
@@ -709,7 +709,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             · inext
               iintro %t Htk
               wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
-                $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
+                $$ [$Hr $Hsh $HstU $Hdb $Htk $Hled] as Htk
               iframe; ipureintro; simp
             inext
             wp_auto
@@ -1182,7 +1182,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s1 stLeader $$ Hm
         rw [show (Follower : val) = #stFollower from rfl]
         wp_apply (wp_setState r γ rc i stLeader stFollower s1 tid) $$ [$Hr $Hstv $Htok] as ⟨Hstv, -, Htok⟩
-        · isplitr; · ipureintro; left; rfl
+        · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
           iapply ml_obsArg_follower γ i s1
         ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
         wp_for_post
@@ -1239,7 +1239,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           rw [show (Follower : val) = #stFollower from rfl]
           wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok]
             as ⟨Hstv, -, Htok⟩
-          · isplitr; · ipureintro; left; rfl
+          · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
             iapply ml_obsArg_follower γ i s'
           ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
           imod leader_retire r γ rc i s' stFollower s.term s'.log v T' sv
@@ -1441,7 +1441,9 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         wp_apply (wp_getLeadershipTransferInProgress r γ rc i) $$ [$Hr] as %b -
         wp_if_destruct
         · -- a configuration change: appendConfigurationEntry
-          wp_apply (wp_appendConfigurationEntry r γ rc i s' f tid) $$ [$Hr $HmSt Hl $Hf $Hstab $Htok]
+          ihave #Hled' : rc.hk.elect.led i s'.term $$ []
+          · rw [Hterm]; iexact Hled
+          wp_apply (wp_appendConfigurationEntry r γ rc i s' f tid) $$ [$Hr $HmSt Hl $Hf $Hstab $Htok $Hled']
             as ⟨%s2, Hm, %Hs2, Hl, Htok⟩
           · rw [Hterm]; iexact Hl
           wp_for_post

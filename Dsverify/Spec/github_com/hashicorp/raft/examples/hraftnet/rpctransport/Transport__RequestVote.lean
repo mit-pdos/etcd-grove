@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reques
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗ args ↦{dq} rq ∗ github_com.hashicorp.raft.rvReq γ rq c T li lt ∗ resp ↦ rp0 ∗ (github_com.hashicorp.raft.ChanAnn.req (wa j) (.rv c T li lt)) }}
       (App (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"RequestVote")) (Val #id)) (Val #(j : GoString))) (Val #args)) (Val #resp))
     {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
-        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestVoteResponse, resp ↦ rp ∗ github_com.hashicorp.raft.rvResp γ rp j c T ∗ github_com.hashicorp.raft.ChanAnn.resp (wa j) (.rv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨
+        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestVoteResponse, resp ↦ rp ∗ github_com.hashicorp.raft.rvResp γ rp j c T ∗ (∃ γc : SpscNames, github_com.hashicorp.raft.ChanAnn.resp (wa j) (.rv c T li lt) γc rp.Granted' (uint.nat rp.Term'))) ∨
          (errStr err ∗ resp ↦ rp0)) }}
 
 end spec
