@@ -547,6 +547,82 @@ another priority, to resume from this branch).**
   `lake build` passed but for SpecPlan's grpc `PkgInit` (then regenerated and rebuilt with `SpecPlan`).
   The `axiom`-skill review of `Dial` and of the registrations is not done.
 
+### `grpc.Dial` per option (b): the cost estimate (helper h56, 2026-12-01; investigation only)
+
+Upamanyu chose (b) (#76, 7328575219): no `Dial` axiom; `Dial` and `DialContext` translated with their
+bodies and proved over a widened `grpc.NewClient` axiom and one new axiom for `ClientConn.exitIdleMode`.
+This estimates it; nothing Lean is changed yet (axiom 9 and `Spec/`/`Proof/google_golang_org/grpc/Dial.lean`
+stay until the work is done; then `Dial.wp_proof` becomes a theorem with the same statement).
+
+**What the code is.** grpc is the model's (`models/grpc`, grpc-go v1.84.0's API). `Dial`
+(`clientconn.go:195`) is `DialContext(context.Background(), …)`. `DialContext` (`clientconn.go:210-283`)
+prepends `withDefaultScheme("passthrough")` and `WithLocalDNSResolution()` (`dialoptions.go:756`,
+`:438`: closures setting `defaultScheme`, `enableLocalDNSResolution`), calls `NewClient`, defers
+`cc.Close()` on error, calls `cc.exitIdleMode()` (`model_clientconn.go:158`: builds the resolver;
+error wrapped by `fmt.Errorf`), and returns at once if `!cc.dopts.block`. Only then does it read
+`timeout`, `returnLastError`, `copts.FailOnNonTempDialError` and run the blocking loop (`GetState`,
+`Connect`, `WaitForStateChange`, `connectionError`, `context.WithTimeout`, a deferred `select`). No
+`GrpcDialOpt` sets `block` (`WithBlock`/`WithReturnConnectionError` have no descriptor), and every write
+to `cc.dopts` is inside `NewClient` (`clientconn.go:143,148,157,344,376`), so `block` is `false` and
+read-only after `NewClient` returns: **the blocking loop is excluded, not proved** (QuePaxa's
+`setupgRPC` passes `WithInsecure()` alone). Proving the loop would take four more axioms (the
+connectivity state manager's `GetState`/`Connect`/`WaitForStateChange`/`connectionError`) for code no
+verified program reaches; not proposed. So of what `DialContext` reads of the connection, only
+`dopts.block` is needed; `exitIdleMode` is the axiom, and `Close` is only on the error path (its
+existing axiom, `ClientConn__Close.lean`, applies).
+
+**Translation (tried, then reverted).** `grpc.toml`'s `translate` += `"Dial", "DialContext",
+"withDefaultScheme", "WithLocalDNSResolution"`; `etc/goose.py --project etcd` succeeds: 356 generated
+lines in `Code/google_golang_org/grpc/chunk0.lean`, four `FuncUnfold`s in `grpc.lean`, no unsupported
+construct (the anonymous `interface{ Temporary() bool }` assertion, the named results, both `defer`s
+translate); no new package import, so no gen-init change. (The diff:
+`/shared/tmp/zeldovich-proving-3/i76/h56/dial-translation.diff`.) `exitIdleMode` stays names only.
+
+**The Lean work (≈ 650 lines):**
+
+| piece | where | lines |
+|---|---|---|
+| `GrpcDialOpt.defaultScheme s`, `.localDNS` (+ their `dialOptSets`/`dialOptsKeep` cases); `dialDefaultPassthrough ds target addrs` (no resolvers, the last `.defaultScheme` is `"passthrough"`, a target `url.Parse` finds no scheme in: `passthroughByteOk` bytes, a leading digit); `dialTargetOk`'s third disjunct; `unaryIcsOf`/`credsOfDial`/`connOptsOf`/`dialOk` lemmas over the two prepended options | `InvDial.lean` | 90 |
+| `grpcConnIdle conn rb scheme addrs` (exclusive, axiomatized: the fresh connection's resolver not built yet, and which one `exitIdleMode` builds) | `InvDial.lean` | 15 |
+| **widened `grpc.NewClient.spec`**: success post += `grpcConnIdle conn …` and `conn.dopts.block ↦□ false` (field points-to, read-only); premise `dialTargetOk` with the new disjunct; the axiom's docstring | `{Spec,Proof}/…/grpc/NewClient.lean` | 40 |
+| **new axiom `grpc.ClientConn.exitIdleMode.wp_proof`**: `{grpcConnIdle conn rb scheme addrs}` → `err = nil` when the dial is a (default or explicit) passthrough to a non-empty endpoint (`passthrough.go`'s `Build` fails only on an empty endpoint), any `err` otherwise; the token consumed | `{Spec,Proof}/…/grpc/ClientConn__exitIdleMode.lean` | 70 |
+| `withDefaultScheme`, `WithLocalDNSResolution`: specs and proofs over the bodies (as `WithNoProxy`: 35 + 54 lines) | 4 new files | 120 |
+| `DialContext`: spec (non-blocking, the passthrough premise of `Dial.spec`; ctx any) and proof (slice literal + `append`, persisted for `dialOptsAt`; `NewClient`; `exitIdleMode`; the dead `fmt.Errorf` branch refuted by the post; the `block` load; both deferred closures, `Close` not run) | 2 new files | 250 |
+| `Dial`: proof over `context.Background`'s spec and `DialContext.spec` (statement unchanged; the axiom goes) | `Proof/…/grpc/Dial.lean` | 50 |
+| users of `NewClient.spec` (one more conjunct to drop, `dialTargetOk`'s disjuncts renumbered) | `client/v3/Client__dial.lean` (2 calls), `lib/grpcdriver/Client.lean` (1 call) | ~10 |
+| Link lists (`Dial`, `DialContext`, the two options), `tcb-baseline`, collections (`grpc.txt` etc. gain `exitIdleMode`, lose nothing), interfaces regenerated | `etc/`, `interface/` | generated |
+
+Plus Go evidence for the two axioms (~80 lines): `dial_test.go` extended (a target with a leading digit
+dialed through `DialContext` with a cancelled context still returns at once; `exitIdleMode` through the
+model's package-internal test, `models/grpc/`, on a fresh `NewClient` connection to `passthrough:///a`
+and to a scheme-less target with the default scheme: nil, and `"passthrough: received empty target"`
+for an empty endpoint), and fresh `axiom`-skill reviews of the widened `NewClient` and of
+`exitIdleMode`.
+
+**How widely it breaks etcd's proofs: narrowly.** `grpc.NewClient.spec` is applied by **2 proof files,
+3 call sites** (`Proof/go_etcd_io/etcd/client/v3/Client__dial.lean:195,238`,
+`Proof/…/examples/lib/grpcdriver/Client.lean:154`) and linked in 2 `Link.lean`s (client/v3, grpcdriver),
+which pass `grpc.NewClient.wp_proof` unchanged. Each call site's `icases … ⟨%Herr, #Hconn, #Hcc, #Hco⟩`
+gains `, -` (the idle token and the `block` fact go unused), and grpcdriver's `iright` for the
+passthrough disjunct becomes `iright; ileft`. No other proof mentions `NewClient`'s post (`grpcConn`'s
+users take it from `isEtcdConnG`, unchanged). (Alternative with no user edit: keep today's spec as a
+theorem `grpc.NewClient.spec_narrow` derived from the widened axiom; not needed for 3 sites.)
+
+**Rebuild cost: a full build, twice or three times.** The regenerated `Code/google_golang_org/grpc/chunk0.lean`
+is imported, directly or not, by 10756 modules (`etc/importers.py --count`: the whole tree and every
+part); `InvDial.lean` by 2933; `Spec/…/grpc/NewClient.lean` by 160. So the translation and the
+`InvDial` change each cost a full build (1-2 h on the VM, queue included), and the final check of
+record another; the iteration on `DialContext`'s proof is `lean-check` on its own file.
+
+**Days: about 2 (agent-days), not more than 3.** Half a day for the translation, `InvDial` and the two
+option proofs (first full build); one day for `DialContext`'s proof (the `defer`/`exceptionSeq`
+plumbing is the risk; `Proof/…/grpcdriver/Client.lean`, 322 lines, is the size of the nearest proof
+that steps through a `NewClient` call), `Dial`'s and the users' fixes; half a day for the Go evidence,
+the two `axiom` reviews, the collections and the final full build. Net trust change: axiom 9 (`Dial`)
+gone, `exitIdleMode` new, `NewClient` widened (two facts more in its post, one more target form). By
+the coordinator's threshold (more than a few days, or wide breakage), (b) is small: proceed unless
+Upamanyu says otherwise.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
