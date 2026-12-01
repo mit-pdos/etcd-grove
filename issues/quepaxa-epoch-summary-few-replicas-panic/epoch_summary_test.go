@@ -1,99 +1,115 @@
-package quepaxanet
+package main
 
 import (
 	"bytes"
 	"fmt"
-	"io"
+	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
-// epochServerVar: a process with it set is one QuePaxa replica of TestEpochSummaryFewReplicas, "<i>"
-// for server i of the deployment epochDepVar (encodeDep's form).
-const (
-	epochServerVar = "QP_EPOCH_SERVER"
-	epochDepVar    = "QP_EPOCH_DEP"
-)
-
-// TestEpochSummaryFewReplicas runs a key-value store replicated by QuePaxa with 1, 2 and 3 replicas,
-// each replica a process of its own started as replica/main.go starts it (leader mode 2, the
-// resident key-value store, keys of 8 bytes), and one client that sends puts and gets of 8-byte
-// keys to every replica's proxy. No replica may end: a replica that panics fails the test.
+// TestEpochSummaryFewReplicas runs QuePaxa as integration-test/safety-test.sh does, with 1, 2 and 3
+// replicas on this host: the replica and client binaries of this module, a configuration in
+// configuration/config-generate.py's format, every replica started with leader mode 2 (MAB) and
+// the resident key-value store (benchmark 0, keys of 8 bytes, the defaults), bootstrapped by a
+// status client (operation 1), then one request client. No replica may exit.
 //
-// With 1 or 2 replicas the proxy, at the first slot of each epoch from epoch 2N on, proposes the
-// leader sequence ("Epoch1", "Epoch1,2") as a batch and executes it once decided like a client
-// command, slicing its 8-byte key out of a 6- or 8-byte string: slice bounds out of range. With 3
-// replicas the summary ("Epoch1,2,3") is long enough to read as a get, and the run passes.
+// Epochs of 2 slots (--epochSize 2) make the leader-sequence summary appear from slot 4N on (with
+// the default of 100, from slot 200N on). (Epochs of 1 slot fail sooner, on another bug: epoch 0 is
+// slot 0 alone, which never ends, so calculateSequence divides by a count of zero.)
 func TestEpochSummaryFewReplicas(t *testing.T) {
-	if node := os.Getenv(epochServerVar); node != "" {
-		d := decodeDep(os.Getenv(epochDepVar))
-		var i uint64
-		fmt.Sscan(node, &i)
-		ch := make(chan Conf, 1)
-		go awaitConf(d.Servers[i].Conf, uint64(len(d.Servers)), ch)
-		runReplica(d, <-ch, i)
-		select {}
+	if testing.Short() {
+		t.Skip("starts replica and client processes")
 	}
-	for _, n := range []uint64{1, 2, 3} {
-		t.Run(fmt.Sprintf("replicas=%d", n), func(t *testing.T) {
-			d := randomDeployment(n, 1, true)
-			type exit struct {
-				i   uint64
-				err error
-				out string
-			}
-			exited := make(chan exit, n)
-			for i := uint64(0); i < n; i++ {
-				cmd := exec.Command(os.Args[0], "-test.run=^TestEpochSummaryFewReplicas$")
-				cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%d", epochServerVar, i), epochDepVar+"="+encodeDep(d))
-				var out bytes.Buffer
-				cmd.Stdout = io.Discard
-				cmd.Stderr = &out
-				if err := cmd.Start(); err != nil {
-					t.Fatal(err)
-				}
-				defer cmd.Process.Kill()
-				go func(i uint64) {
-					err := cmd.Wait()
-					exited <- exit{i, err, out.String()}
-				}(i)
-			}
-			// epochs of 1 slot, a pipeline of 1: the epoch summary is proposed from slot 2N on
-			go Configure(d, Conf{N: n, ServerMode: 0, Pipeline: 1, Epoch: 1, TimeoutUs: 5000})
-			s := newClient(d, 0, false)
-			answered := 0
-			for j := uint64(0); j < K; j++ {
-				if o := Op(s, Gen(0, j)); !o.Unknown {
-					answered++
-				}
-				select {
-				case e := <-exited:
-					t.Fatalf("%d replicas: replica %d ended after %d operations (%v):\n%s",
-						n, e.i+1, j+1, e.err, panicLines(e.out))
-				default:
-				}
-			}
-			time.Sleep(time.Second)
-			select {
-			case e := <-exited:
-				t.Fatalf("%d replicas: replica %d ended (%v):\n%s", n, e.i+1, e.err, panicLines(e.out))
-			default:
-			}
-			t.Logf("%d replicas: %d of %d operations answered, no replica ended", n, answered, K)
-		})
+	bin := t.TempDir()
+	for _, p := range []string{"replica", "client"} {
+		out, err := exec.Command("go", "build", "-o", filepath.Join(bin, p), "raxos/"+p).CombinedOutput()
+		if err != nil {
+			t.Fatalf("go build raxos/%s: %v\n%s", p, err, out)
+		}
+	}
+	for _, n := range []int{1, 2, 3} {
+		t.Run(fmt.Sprintf("replicas=%d", n), func(t *testing.T) { runEpochSummary(t, bin, n) })
 	}
 }
 
-// panicLines is the panic message and the first frames of a replica's standard error.
-func panicLines(out string) string {
-	if k := bytes.Index([]byte(out), []byte("panic:")); k >= 0 {
-		out = out[k:]
+// freePort is a TCP port of 127.0.0.1 nobody listens on now.
+func freePort(t *testing.T) int {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
-	lines := bytes.SplitN([]byte(out), []byte("\n"), 12)
-	if len(lines) > 11 {
-		lines = lines[:11]
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func runEpochSummary(t *testing.T, bin string, n int) {
+	dir := t.TempDir()
+	var cfg strings.Builder
+	cfg.WriteString("peers:\n")
+	for j := 1; j <= n; j++ {
+		fmt.Fprintf(&cfg, "   - name: %d\n     ip: 127.0.0.1\n     proxyport: %d\n     recorderport: %d\n",
+			j, freePort(t), freePort(t))
 	}
-	return string(bytes.Join(lines, []byte("\n")))
+	fmt.Fprintf(&cfg, "\nclients:\n   - name: 21\n     ip: 127.0.0.1\n     clientport: %d\n", freePort(t))
+	cfgFile := filepath.Join(dir, "configuration.yml")
+	if err := os.WriteFile(cfgFile, []byte(cfg.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logs := dir + "/"
+
+	type exit struct {
+		name int
+		err  error
+		out  *bytes.Buffer
+	}
+	exited := make(chan exit, n)
+	for j := 1; j <= n; j++ {
+		cmd := exec.Command(filepath.Join(bin, "replica"), "--config", cfgFile, "--name", strconv.Itoa(j),
+			"--logFilePath", logs, "--leaderMode", "2", "--epochSize", "2", "--pipelineLength", "1",
+			"--leaderTimeout", "5000", "--batchSize", "1", "--batchTime", "100")
+		out := &bytes.Buffer{}
+		cmd.Stdout, cmd.Stderr = out, out
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer cmd.Process.Kill()
+		go func(j int) { exited <- exit{j, cmd.Wait(), out} }(j)
+	}
+	client := func(args ...string) *exec.Cmd {
+		cmd := exec.Command(filepath.Join(bin, "client"), append([]string{"--config", cfgFile, "--name", "21",
+			"--logFilePath", logs}, args...)...)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		return cmd
+	}
+	time.Sleep(3 * time.Second)
+	status := client("--requestType", "status", "--operationType", "1")
+	defer status.Process.Kill()
+	time.Sleep(8 * time.Second) // the status client waits 5 s for its connections, then bootstraps
+	status.Process.Kill()
+	status.Wait()
+	req := client("--requestType", "request", "--testDuration", "5", "--arrivalRate", "200",
+		"--batchSize", "1", "--batchTime", "100", "--window", "10")
+	defer req.Process.Kill()
+
+	select {
+	case e := <-exited:
+		out := e.out.String()
+		if k := strings.Index(out, "panic:"); k >= 0 {
+			out = out[k:]
+		}
+		if lines := strings.SplitN(out, "\n", 12); len(lines) > 11 {
+			out = strings.Join(lines[:11], "\n")
+		}
+		t.Fatalf("%d replicas: replica %d exited (%v):\n%s", n, e.name, e.err, out)
+	case <-time.After(15 * time.Second):
+		t.Logf("%d replicas: no replica exited", n)
+	}
 }

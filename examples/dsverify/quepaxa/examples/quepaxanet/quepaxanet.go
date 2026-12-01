@@ -2,7 +2,7 @@
 // notes/dsv-quepaxa.md) over TCP (Go's net package, and gRPC between the replicas' proposers and
 // recorders), whose clients each run on a machine of their own, checked by porcupine on an
 // orchestrator machine (examples/lib/remote). A deployment d (Deployment, deployment.go: MinServers
-// (3) to MaxServers servers, at least one client, len(d.Servers) * len(d.Clients) * K below MaxSlots, at
+// (1) to MaxServers servers, at least one client, len(d.Servers) * len(d.Clients) * K below MaxSlots, at
 // the addresses d gives) has one machine per server and per client and the orchestrator's, each
 // running one of three programs, which receive d and first check it (WellFormed), returning at once
 // if it fails:

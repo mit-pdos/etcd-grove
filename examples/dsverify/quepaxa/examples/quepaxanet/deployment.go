@@ -38,14 +38,13 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// MinServers: with 1 or 2 replicas, QuePaxa's replica panics. In leader mode 2 a proxy
-	// proposes, at each epoch's first slot, the epoch's leader summary "Epoch<r1>,...,<rN>"
-	// (proxymabhandler.go:233-238) as a batch, and executes every decided batch as key-value
-	// commands (proxysmrhandler.go:97, executeClientBatches); the resident store slices a command's
-	// key, cmd[1:1+KeyLen] (kvStore.go:107), out of range on a summary shorter than 1+KeyLen = 9
-	// bytes: "Epoch1" or "Epoch1,2" (found by TestDeployment; with 3 or more replicas the summary
-	// has at least 10 bytes and executes as a read of a key nobody writes, answered to nobody).
-	MinServers uint64 = 3
+	// MinServers: one replica. (Until the fork's fix of 2026-12-01, 3: in leader mode 2 a proxy
+	// proposes, at each epoch's first slot, the leader summary "Epoch<r1>,...,<rN>" as a batch of
+	// sender -1 and executed it as key-value commands; the resident store sliced the key,
+	// cmd[1:1+KeyLen] (kvStore.go:107), out of range on "Epoch1" or "Epoch1,2" with 1 or 2 replicas.
+	// executeClientBatches, proxysmrhandler.go, now skips the batches of sender -1:
+	// issues/quepaxa-epoch-summary-few-replicas-panic.md.)
+	MinServers uint64 = 1
 	// MaxServers: the configuration carries its number of replicas N (len(Servers)) in one byte
 	// (Conf.encode).
 	MaxServers uint64 = 255

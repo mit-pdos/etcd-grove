@@ -167,13 +167,13 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("%d servers, %d clients refused", nm[0], nm[1])
 		}
 	}
-	for _, nm := range [][2]uint64{{0, 1}, {1, 1}, {MinServers - 1, 1}, {MinServers, 0}, {MaxServers + 1, 1}, {MinServers, maxClients(MinServers) + 1},
+	for _, nm := range [][2]uint64{{0, 1}, {MinServers - 1, 1}, {MinServers, 0}, {MaxServers + 1, 1}, {MinServers, maxClients(MinServers) + 1},
 		{MaxServers, maxClients(MaxServers) + 1}, {7, maxClients(7) + 1}} {
 		if d := randomDeployment(nm[0], nm[1], false); WellFormed(d) {
 			t.Errorf("%d servers, %d clients passed", nm[0], nm[1])
 		}
 	}
-	if maxClients(MinServers) != 16666 || maxClients(MaxServers) != 196 {
+	if maxClients(MinServers) != 49999 || maxClients(MaxServers) != 196 {
 		t.Errorf("maxClients: %d, %d", maxClients(MinServers), maxClients(MaxServers))
 	}
 	d := randomDeployment(3, 2, false)
@@ -430,10 +430,10 @@ func runDeployment(t *testing.T, i int, n uint64, m uint64, add func(string, int
 	add("answered", int(known.Load()))
 	add("found", int(found.Load()))
 	add("runs", 1)
-	if n == MinServers {
-		add("N=3", 1)
+	if n <= 2 {
+		add("N<=2", 1)
 	} else {
-		add("N>3", 1)
+		add("N>2", 1)
 	}
 }
 
@@ -441,8 +441,8 @@ func runDeployment(t *testing.T, i int, n uint64, m uint64, add func(string, int
 // random well-formed deployment of MinServers + i % (runMaxServers - MinServers + 1) servers and 1 to runMaxClients clients,
 // in a random configuration (or QPNET_CONF's), with the stress test's checks at the client machines
 // unless QPNET_CHECKS=0: porcupine must accept every history, no machine may end, and over the runs
-// operations must be answered, some get must find a value, and deployments of MinServers servers and
-// of more must run.
+// operations must be answered, some get must find a value, and deployments of 1 or 2 servers (the
+// fork's epoch-summary fix) and of more must run.
 func TestDeployment(t *testing.T) {
 	if testing.Short() {
 		t.Skip("deployments of up to 11 processes")
@@ -471,8 +471,8 @@ func TestDeployment(t *testing.T) {
 	if totals["answered"] == 0 || totals["found"] == 0 {
 		t.Errorf("over %d runs, no operation answered or no get found a value: %v", runs, totals)
 	}
-	if runs >= 2 && (totals["N=3"] == 0 || totals["N>3"] == 0) {
-		t.Errorf("over %d runs, no deployment of 3 servers or none of more: %v", runs, totals)
+	if runs >= 3 && (totals["N<=2"] == 0 || totals["N>2"] == 0) {
+		t.Errorf("over %d runs, no deployment of 1 or 2 servers or none of more: %v", runs, totals)
 	}
 }
 

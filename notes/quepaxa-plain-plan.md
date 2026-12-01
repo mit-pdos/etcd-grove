@@ -24,7 +24,7 @@ touched, so the branch is **not landable** as is: `etc/goose.py --check` fails (
 `quepaxanet` and of the deleted `cmd/`) until the conversion regenerates it, as on vr's branch after its
 phase 1.
 
-**Found** (§1, §7 Q9): **QuePaxa's replica panics with 1 or 2 replicas** (leader mode 2 executes its
+**Found** (§1, §7 Q9; since fixed in the fork, `MinServers` 1): **QuePaxa's replica panics with 1 or 2 replicas** (leader mode 2 executes its
 epoch summary as a key-value command; `kvStore.go:107` slices out of range). `TestDeployment` hit it
 in every run of 1 or 2 servers. `WellFormed` therefore requires at least 3 servers. A bug of the
 system under test (CLAUDE.md, "Issues in the verified code"): to be filed by the lead (not filed here).
@@ -47,7 +47,7 @@ What QuePaxa and the driver support, and so what `WellFormed` checks
 
 | check | why | where |
 |---|---|---|
-| at least `MinServers` = 3 servers | **the code's, a bug**: in leader mode 2 (the driver's `LeaderMode`) a proxy proposes, at each epoch's first slot once `epoch >= 2N`, the leader summary `"Epoch" + "r1,...,rN"` as a batch (`replica/src/proxymabhandler.go:211-238`), and executes every decided batch as key-value commands (`proxysmrhandler.go:97`, `executeClientBatches` → `kvStore.go:89-121`, `residentExecute`), which slices the key `cmd[1:1+keyLen]` (`kvStore.go:107`): out of range on `"Epoch1"` (6 bytes, N = 1) and `"Epoch1,2"` (8 bytes, N = 2), with `keyLen` = 8. Found by `TestDeployment` (every run of 1 or 2 servers: `panic: runtime error: slice bounds out of range [:9] with length 6`, resp. `8`, from `Proxy.handleProposeResponse`). With 3 or more replicas the summary has at least 10 bytes and executes as a read of the key `"poch1,2,"` (nobody writes it), answered to sender `-1`, that is nobody (`sendClientResponse` skips it): harmless. §7 Q9 | `deployment.go`, `MinServers` |
+| at least `MinServers` = 3 servers (1 since the fork's fix, Q9) | **the code's, a bug** (fixed in the fork, 2026-12-01, Q9): in leader mode 2 (the driver's `LeaderMode`) a proxy proposes, at each epoch's first slot once `epoch >= 2N`, the leader summary `"Epoch" + "r1,...,rN"` as a batch (`replica/src/proxymabhandler.go:211-238`), and executes every decided batch as key-value commands (`proxysmrhandler.go:97`, `executeClientBatches` → `kvStore.go:89-121`, `residentExecute`), which slices the key `cmd[1:1+keyLen]` (`kvStore.go:107`): out of range on `"Epoch1"` (6 bytes, N = 1) and `"Epoch1,2"` (8 bytes, N = 2), with `keyLen` = 8. Found by `TestDeployment` (every run of 1 or 2 servers: `panic: runtime error: slice bounds out of range [:9] with length 6`, resp. `8`, from `Proxy.handleProposeResponse`). With 3 or more replicas the summary has at least 10 bytes and executes as a read of the key `"poch1,2,"` (nobody writes it), answered to sender `-1`, that is nobody (`sendClientResponse` skips it): harmless. §7 Q9 | `deployment.go`, `MinServers` |
 | at most `MaxServers` = 255 servers | **the driver's**: the configuration carries its number of replicas `N` in one byte (`Conf.encode`), as vr's. QuePaxa's own bounds are wider: replica names `1..N` go through `uint16` in the proxy's handshake (`proxynetwork.go:115`) | `deployment.go`, `MaxServers` |
 | at least 1 client | the orchestrator's `remote.Check` and `Gens(nc)` need a client (`i := c % nc`) | `WellFormed` |
 | `len(Servers) * len(Clients) * K < MaxSlots` = 10^6 (`K` = 20 requests per client) | **the code's, through the proof's slot bound**: a proxy keeps one timer per slot in a slice of 10^6 entries (`replica/src/proxy.go:164`, "assumes that number of instances do not exceed 1000000"), indexed by the slot it proposes for (`proxyclienthandler.go:39-48`, `:147`): a slot at or past 10^6 panics. The code bounds its slots by nothing; the proof bounds them by the workload's tickets, one per replica, client and request (`Dsverify/Proof/raxos/Ghost.lean:142-147`, `tickets`; `Cons/Lemmas.lean:40` `spent_le600`, `Cons/Laws.lean:445-457`: every slot in `[1, #tickets]`), today `5 * 6 * 20 = 600`. So the deployment bound is the product, checked in a form that cannot wrap (`m <= (MaxSlots-1)/(n*K)`): 3 servers take up to 16666 clients, 255 servers up to 196. It also keeps every client's name `ClientName + c` (≤ 21 + 49998) within the two bytes of QuePaxa's handshake (`proxynetwork.go:64`, `quepaxanet.go:255`) | `deployment.go`, `MaxSlots` |
@@ -459,12 +459,22 @@ Open questions (defaults taken where PLAN proposes one; each flagged for Upamany
   environment claim, or `GodebugFips140Off` as its own axiom), (b)/(c) (the fork drops the redis mode,
   or puts it behind a build tag: a change to QuePaxa's Go, which rule 5 does not list), (d) translate
   it. Whatever rabia's answer, quepaxa takes the same.
-- **Q9 (new). QuePaxa panics with 1 or 2 replicas** (§1). Default here: `MinServers = 3`, QuePaxa
-  unchanged. Alternative (vr's precedent: system code changed because it is buggy): fix the fork
-  (skip epoch summaries in `executeClientBatches`, or in `residentExecute` commands shorter than
-  `1+keyLen`), then `MinServers = 1`. To record in `issues/` with a Go test (the lead; not filed here).
-  With `N = 1` a second latent problem would appear: `getRandomClient` (`proposer.go:136-141`) loops
-  forever when the only replica is itself (reached only by a fetch, which one replica never needs).
+- **Q9 (new). QuePaxa panics with 1 or 2 replicas** (§1). **Decided (Upamanyu, 7328584833): fix the
+  fork; done (helper h56, 2026-12-01).** `executeClientBatches` (`replica/src/proxysmrhandler.go`)
+  skips the batches of sender `-1` (the `"nil"` batch and the epoch summaries: the proxy's own, never
+  answered, `sendClientResponse` skips them; the leader-sequence logic reads the decided ids), and
+  `MinServers = 1` (`deployment.go`; `TestWellFormed` and `TestDeployment` adjusted: the latter needs
+  runs of 1-2 servers and of more). `TestDeployment` passes with 1-7 servers: 14 runs of random
+  configurations (porcupine `Ok` in all, 542 of 760 operations answered, 254 gets found a value; 4 runs
+  of 1-2 servers) and 7 with epochs of one slot (`QPNET_CONF=0,1,1,5000`, 1-7 servers, 49 of 400
+  answered). `issues/quepaxa-epoch-summary-few-replicas-panic.md`, its test now upstream's own
+  (dedis/quepaxa@bd16e25, `replica/`: the binaries as `safety-test.sh` runs them; fails for 1 and 2
+  replicas, passes for 3). With `N = 1` the summary is then fetched from a peer that does not exist:
+  `getRandomClient` spins forever and the replica answers nothing more (liveness only,
+  `nonissues/quepaxa-single-replica-fetch-loop.md`; a 1-replica run with epochs of one slot answers 1
+  of 40). The translation (`Dsverify/Code/raxos/replica/src.lean`) and the kit's
+  `Dsverify/Proof/raxos/Proxy/Exec.lean` (`wp_executeClientBatches`) follow the Go change in the
+  conversion (step 6), which regenerates and re-proves them.
 - **Q10. The size bound's form**: `len(Servers) * len(Clients) * K < 10^6` (the code's array through
   the proof's tickets), rather than separate maxima: the most permissive form; or round to separate
   bounds (e.g. 255 servers, 196 clients) for a simpler statement?
