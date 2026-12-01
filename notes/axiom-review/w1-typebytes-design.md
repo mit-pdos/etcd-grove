@@ -1669,3 +1669,45 @@ force: (B') of §31.2 with §32.2's repair; §34.2's forms.
 | `Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv` | check (unchanged) |
 | ReadAll's users, VSE, specs (§22.1 steps 10-12) | not started |
 | all others | as §35.3 |
+
+## 37. W1T-31 (2026-12-01): §22.1 step 10 begun (the scaffold and the TEMP `sorry` gone; WIP); next the rest of step 10, then 11-13
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t31-wip.patch` (`git apply` on the head; = W1T-30's patch plus this session's edits). **No `sorry`
+left in the patch** (the `-- W1T-19 TEMP` one went with `walReadFiles_running_strong`). The tree does not build yet: the
+files of 37.2 still name the deleted scaffold or the changed lemmas. No spec text changed yet (step 12 not started).
+
+### 37.1 Done (each checked with `etc/lean-check.py -a --fast`, 0 errors)
+- `ReadAllFiles`: `walReadFiles_running` gains `∀ y ∈ Y, y.typ = 0#64 ∨ RecEnc Mr y` (from `PendStopW`'s `RestEnc`,
+  destructured directly instead of through `.toT`). The scaffold `walReadFiles_running_strong` (and the TEMP `sorry`)
+  deleted; two honest replacements: `walReadFiles_running_no0` (premise: no record of the read has type 0; for
+  `ReadAll`, from the fold's success by `readAllFoldP_typ0`) and `walReadFiles_running_nt` (premise `¬ TailTorn`; for
+  VSE's not-torn branch and `Unsaved`).
+- `ReadAllLoop`: `readFiles_dec` over the weak form (type 0: `RecDec` vacuous; `RecEnc` + `U.Ok` decode);
+  `readFiles_md` now over `recs.takeWhile (·.typ ≠ 0#64)` (new pure `mem_takeWhile_append_head0`: past `Y`'s type-0 head
+  `RecEnc` says nothing of metadata records); `readFiles_typ` takes `hnt : ¬ TailTorn`.
+- `ReadAllInv`: `readFiles_ok'`'s second conjunct is `r ∈ recs.takeWhile (·.typ ≠ 0#64) → RecMd …` (VSE's users read
+  only `.1`); `readFiles_typ'` takes `hnt`.
+- `ReadAllPure` (`walReadFiles_running_no0`, premise from `hok` by `readAllFoldP_typ0`), `ReadAllWFPure`
+  (`readFiles_hasMd` over the weak form: the metadata record is in the history part).
+
+### 37.2 Next, in order (step 10's rest, then 11-13)
+1. `ReadAllSegment:199` `readAll_segment_records` (users `readAll_crc_count:231`, `readAll_crc_lock:270`, and through
+   them `readAll_crc_boundary`, `WAL__ReadAll:2368`): carry `Y` (`… ++ pendDs M es ++ Y.map …`); `readAll_crc_lock`
+   gains `∀ x ∈ acc, x.typ ≠ 0#64` (from `RdLoopP.fold`: `raStep` errs on type 0, as `raStepP_typ0`) and splits as
+   `split_crc_pend` does, past `Y` by its type-0 head; `readAll_crc_count` either the same premise on the whole read
+   (`walReadFiles_running_no0`) or counted over the history part only: read its users first.
+2. `ReadAllEnd:445` `walReadFiles_running_end_strong` (users `ReadAllLoopP:291`, `WAL__ReadAll:686`): the weak `_end`
+   with `Z`; `Z = []` where the fold succeeded (`readAllFoldP_typ0`), as §15.4 (also its `TailMetaRT` discharge).
+3. `WAL__ReadAll`: `hdec0`'s `.2` (`RecMd`) uses need `r ∈ R0.recs.takeWhile …`: new `rdLoopP_memTW` (from
+   `RdLoopP.recs`, `rdRest_ok`, `accA ++ accP` all nonzero by `fold`/`pendT`, and `r.typ ≠ 0` from the arm); `:1171`
+   (`(hR0 r hr).1.1`) unchanged.
+4. `UnsavedDefs:133,202`, `VsePure:486`, `validSnapshotEntriesPinned:196`, `Unsaved:359` (`readFiles_typ'` now takes
+   `hnt`) and the rest of step 11 (§15.5 rows 3, 7; §31 item 7); step 12 (§15.2 exactly); step 13.
+
+### 37.3 Per-file table (changes over §36.3)
+| file | state |
+|---|---|
+| `ReadAllFiles`, `ReadAllLoop`, `ReadAllInv`, `ReadAllPure`, `ReadAllWFPure` | check |
+| `ReadAllSegment`, `ReadAllEnd`, `ReadAllLoopP`, `WAL__ReadAll`, `UnsavedDefs`, `Unsaved`, `VsePure`, `VseAttempt*`, `validSnapshotEntriesPinned`, specs | broken / not started (37.2) |
+| all others | as §36.3 |
