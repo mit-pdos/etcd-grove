@@ -4943,3 +4943,148 @@ parameter), the deployment's `PQ e := seen i e ∨ dead i e`; `tracedTransport.R
 `winRes` instead of dropped, `winRes_splitElect`) lends `pvSt i (some (e,…))` with `electWhy`'s `e`, `roleSI`'s ¼ gives
 `cl = e`, so each `dead i e` is refuted (`monoNatLb (e+1)` against the authority at `e`) before the close `c := none`,
 `cl := e + 1`, which makes `winPost`'s `pvSt i none`. The `pvd` disjunct closes whatever `c` is (nothing refuted).
+
+### 12.8 (helper hw, 2026-12-01): the tracer fixes S and S2 (b2) in Lean, `rxTn`, the client's TimeoutNow token, the transfer's election
+
+Written before building. The Go of S and S2 (b2) is helper hv's (§12.5 (b2), §12.0.S; `syncRole`: `roleMu.Lock`,
+`role := roleName(r.State())`, `t.flushReply()`, report if changed, unlock; `deliverOne` emits no TimeoutNow receive;
+`reportReply`'s TimeoutNow case emits `rpc.recv timeoutnow` then `rpc.reply timeoutnow`, both under `replyMu`). Legend:
+**A** the client acts within its invariant, **R** refuted, **L** the lender lacks what it must lend (cannot happen),
+**open** a misfit with its fix. "raft" = `mainOwnAt`/the windows; "cell" = raft's `stateCell` (value, mirror ½, role ¼,
+`cellObs`); `r` the role reported, `m` the mirror, `p` the pending observation, `pk` a sync in its window (`roleSI`).
+
+**Finding first: a raft fact is missing at the TimeoutNow's answer (X3, raft hook class; nothing built of it).**
+Both `rxTn` and the client's `tnSt` need, at `respLaw(.tn)`, that raft is a candidate, settled: `m = Candidate` and
+`p = none`. `respLaw` gives the parked role quarter at some `st` (X2), and nothing else of the role: `st` is universally
+quantified (`core.respLaw`), and the client can neither see the cell (no `isRaft` in the law) nor refute an observation
+in progress from its quarter (parked ¼ + cell ¼ + `cellObs`'s ¼ = 1: main's own ¼ is the invisible one). Without it the
+obligations are false of a raft the interface allows: answered at `Follower`, raft can later make the client's view hold
+`r = follower` at the reply (`TnRoleH` false) or a `candidate` report with `xfer = false` while `tnSt` is `true` (the
+transfer election rejected). Go never does either (`timeoutNow`: `setState(Candidate)` returns with its observer run,
+then `Respond`). **X3**: at a TimeoutNow raft's answer lends the client its mirror at `Candidate` and the settled cell's
+`ready`, returned with the token:
+
+| | Today | With | Why | Risk |
+|---|---|---|---|---|
+| **X3** the TimeoutNow's answer is lent the mirror and `ready` | `tnArg hk i (.tn c) b := tnSt i b` (`core/Defs.lean`); `respLaw` at `⊤ \ durN` | `tnArg hk i (.tn c) b := tnSt i b ∗ hk.elect.role i stCandidate ∗ hk.elect.ready i`, returned as `tnSt i true ∗ role i stCandidate ∗ ready i`; `respLaw` at `(⊤ \ durN) \ stateN`; `Raft__timeoutNow`'s `respFire` opens the `state` cell around the law (main holds its role ½ at `stCandidate`: the cell's ¼ agrees, `cellObs` is settled since main's ½ is whole), as `preElectSelf` does for `pvOpen` (§12.6.2 O1, fix (a)) | `rxTn` (row T3 below) and `tnSt`'s grant (row K1) need `m = Candidate ∧ p = none` at the answer | low: one call site (`timeoutNow`); `respFire`/`respFire_any` gain the mask; the other handlers pass `tnArg_other`; kits: `role`, `ready` are `True` (`tnArg_true`); ~0.1-0.2k raft |
+
+#### 12.8.a S on the Lean side: the sync's flush
+
+`syncStep tc Q` gains the flush between the read and the report (the peek's continuation):
+```
+syncStep tc Q := ∀ old, roleR old -∗ (∃ r nm, isRaft …) -∗ obsRegW -∗ ∀ st,
+  role i st ∗ roleW-cell st ={⊤ \ stateN}=∗ role i st ∗ roleW-cell st ∗
+    ∃ P', flushArg tc P' ∗ (P' -∗ roleStep1 tc old (roleNameV st) Q)
+```
+`syncRole`'s proof: after `State()`, `flushReply` at `dl = false` (`isTracer`'s `replyMu`; `roleMu` → `replyMu`, never the
+reverse: `flushReply`/`reportReply`/`commitIndex` take no `roleMu`), then the compare and emit as now. `syncArg`,
+`syncArgPre`, `syncLaw` keep their shapes, so **no caller's spec moves**: `beforeSend`, `tracedFSM.Apply`, `Attach`,
+`deliverOne`, `beforeWrite` pass the step they are given. The client's prover (`ant_syncGenE`) chooses `P'` per caller:
+
+| # | caller (goroutine; what it holds) | the sync's flush (`P'`) | outcome |
+|---|---|---|---|
+| S-1 | `beforeSend` → `syncRole` (a sender; `attDone` from `await`) | `P' := TnFl i st` (12.8.c), from `flushArg`'s cases | A |
+| S-2 | `tracedFSM.Apply` → `syncRole` (FSM goroutine; `syncLaw`) | as S-1 (`syncLaw := □ syncStep tc True` keeps its shape; the client's `ant_syncLaw` gives the flush) | A |
+| S-3 | `Attach` → `syncRole` (run goroutine, after `close(attached)`; the deliverer may already deliver) | as S-1: a reply answered meanwhile is reported by this flush | A |
+| S-4 | `deliverOne` → `syncRole` (the deliverer, `dlTok` at `true`: the idle cell taken; before the set) | the flush runs at `dl = false` on `isTracer`'s lock and finds the idle cell (`nullCell_step`: lent `(b = true ∨ flightR null)` and `cellR none`, given back) | A |
+| S-5 | `beforeWrite` → `flushReply(P')` (the writer's, `ant_flushSlot`) then `syncRole` | the sync's own flush: `P' := TnFl i st`; the writer's deposit is in the slot, so no answer is given before the write's report (C4: `respLaw` is refuted by a deposit) and the sent one was taken by the writer's flush | A |
+| S-6 | `observe` (main, in `setState`) | unchanged: `flushReply` then `reportRole` (no read) | A |
+| S-7 | a sync's flush finds a sent answer | `flushSent`'s right disjunct: the producer's token taken, the reply obligation run inside the flush (the TimeoutNow's: receive and reply, 12.8.b), `P'` once `cellR none` is back | A |
+| S-8 | two syncs | serialised by `roleMu`; a flush by `replyMu` | A |
+
+#### 12.8.b S2 (b2) on the Lean side: the receive with its reply
+
+- `tnRxLaw` loses its report, as `rvRxLaw`: `□ ∀ rq c0 γc γo, flightR null -∗ tnReq rq c0 -∗ (wa i).req (.tn c0) ={⊤}=∗
+  rxSet tc (.tn c0) γc ∗ tnReplyObl tc wa c0 γc γo`; the wire's annotation (`tokF (.fact (tnFact c0 i)) ∗ ⌜c0 ≠ i⌝`) goes
+  to the obligation (the client keeps the persistent token in the obligation's closure: `ant_tnRxLaw` builds it).
+- `tnReplyObl` reports two events, nested: `done -∗ cellR (some γi) -∗ chanUsed γi -∗ ∀ r, emitStep (evRecvV
+  "timeoutnow" (nameV c0) {}) r (fun r' => sc.R r' ∗ emitStep (evReplyTNV (nameV c0)) r' (fun r'' => sc.R r'' ∗ resp ∗
+  flightR null ∗ cellR none))`; `replyStep`'s TimeoutNow disjunct the same; `reportReply`'s proof emits twice under
+  `replyMu`. `deliverOne`'s TimeoutNow branch emits nothing (as the vote's).
+- The client: the first report `accOk_recvTimeoutNow` (`tnIn := true`, the wire's token), the second
+  `accOk_replyTimeoutNow` (`xfer := xfer || tnIn`, `tnIn := false`, premise `tnIn → role = candidate`: `TnRoleH`, 12.8.c).
+
+| # | interleaving | reports (in order) | outcome |
+|---|---|---|---|
+| B-1 | between the two `Emit`s another goroutine reports | only a role report can (a sync past its flush: under `roleMu`, not `replyMu`); its read is `Candidate` (12.8.c, T-4), so it is `candidate`, no change (no event) or, if `r` were not `candidate`, refuted by `TnR` | A (§12.5 B8) |
+| B-2 | the receive reported, the reply not yet (same flusher) | the open entry stays answered: `TnR` keeps `r = candidate` | A |
+| B-3 | an error answer to a TimeoutNow | raft never answers one so (`rpcRespOkP`) | R |
+| B-4 | `rxSet` of a TimeoutNow, no receive reported | the view's `tnIn` stays `false` until the obligation's first report | A |
+| B-5 | the append's receive | unchanged (§12.5 B12) | A |
+
+#### 12.8.c `rxTn` (`TnRoleH`): no role change between the answer and its report
+
+**The ghost** (new, the client's; per server `i`): `tnA i : Option Bool` (none: no answered TimeoutNow open; `some
+false`: answered, not sent; `some true`: sent, not reported), ½ in the slot (`srvSlot`: `tnA = some b` iff the open entry
+is a `.tn` at `ans` (`b = false`) or `sent` (`b = true`)), ¼ in `roleSI`, ¼ in `nodeInv` (12.8.d). **`TnR`** (in
+`roleSI`'s pure part): `tnA ≠ none → r = candidate`, and `tnA = some false → roleW rc stCandidate` held by `roleSI` (the
+parked quarter, deposited by `respLaw(.tn)` and taken back by its send wand) and `∀ st f q, pk = some (st, f, q) → st =
+stCandidate`. **`TnFl i st`** (the sync's `P'`): `⌜st = stCandidate⌝ ∨ tnFlushed i` where `tnFlushed i` is a fragment
+saying no TimeoutNow answer was open after this sync's flush (an `snA i` counter of answers, `monoNat`: the sync records
+the count it flushed at; `respLaw(.tn)` bumps it, refuted while a window read a non-candidate).
+
+| # | step (who) | tokens held / lent | outcome |
+|---|---|---|---|
+| T-1 | `respLaw(.tn)` (main, `Respond` in `timeoutNow`) | X3: mirror at `Candidate`, `ready`; X2: role ¼ at `st` parked; `tnSt i b` | **A** (with X3): `m = Candidate` (mirror ½ vs `roleSI`'s), `p = none` (`ready` vs `roleSI`'s `pndN` ½), so `REq`: `r = candidate`; every `pk = some (st', …)`: `PWin` with `p = none` gives `st' = m = Candidate`; `tnA := some false`, the parked ¼ into `roleSI` (agrees with the cell: `st = Candidate`) |
+| T-1' | T-1 without X3 | — | **open**: nothing says raft is a candidate (finding above) |
+| T-2 | the answer's send (`respLaw`'s wand, `spscProducer γc [r]`) | the parked ¼ out of `roleSI`, back to raft | **A**: `tnA := some true` (½ slot, ¼ `roleSI`, ¼ `nodeInv`) |
+| T-3 | the reply's report (any flusher: the deliverer's poll, the observer, `beforeWrite`, a sync's flush) | `antDone (.tn c0)`, `cellH`, view, `roleG` | **A**: `tnA ≠ none` so `TnR`: `r = candidate = v.role`: `TnRoleH` (`tnIn → role = candidate`); the entry's end (`ant_endRep`) sets `tnA := none` |
+| T-4 | a sync's peek while `tnA = some false` | the cell's ¼ at `st` | **A**: agrees with the parked ¼ in `roleSI`: `st = Candidate`, so `pk`'s read is `Candidate` (keeps `TnR`) |
+| T-5 | a sync's peek while `tnA = some true` (raft may have changed its role since the send) | — | **A**: any `st`; the window is opened after the answer: its flush (T-6) finds the answer sent or reported |
+| T-6 | the sync's flush (`TnFl`): idle cell or a pending entry | `tnA = none` | **A**: `tnFlushed` at the current count |
+| T-6' | the flush at an `ans` TimeoutNow entry | `tnA = some false` | **A**: `TnR` gives the window's `st = Candidate`: `P'`'s left disjunct |
+| T-6'' | the flush at a `sent` entry | `tnA = some true` | **A** (S-7): the flush reports it (T-3), `tnA := none`, then `tnFlushed` |
+| T-7 | the sync's report of `st ≠ Candidate` (`roleStep1`'s change branch, `roleSI_setSync`) | `TnFl`'s `tnFlushed`: no answer since the flush (an answer since needs T-1, which reads this window's `st = Candidate`: refuted) | **A**: `tnA = none`, `r := roleName st` keeps `TnR` |
+| T-7' | the same without S (no flush: §12.0 S) | — | **not closable**: `tnA = some true` and `r := follower` breaks `TnR` (B7) |
+| T-8 | the observer's report of `st` (`roleSI_setR`) | in `setState(st)` after its `flushReply` (with `P' := tnFlushed`) | **A**: as T-7 (the observer's flush is the first after the store; the observer's own `P'` from `flushArg`) |
+| T-9 | `roleLaw` at a store (`m := st`) while `tnA = some false` | raft lacks its role ½ (¼ parked) | **L** |
+| T-10 | `roleLaw` while `tnA = some true` (B5: a step-down after the send) | `m := Follower`, `p := some (Candidate, Follower, 1)` | **A**: `r` unchanged (`candidate`); the observer flushes first (T-8) |
+| T-11 | a leader report (`ant_leadSync`, `ant_leadObs`) while `tnA ≠ none` | reads/observes `Leader` | **A**: as T-7/T-8 (a sync's read of `Leader` with `tnA = some false` is refuted by T-4) |
+| T-12 | a second TimeoutNow while the first is open | one open entry (`SlotOk.opn`) | **R** |
+| T-13 | the first sync ever (`sy = 0 → 1`) with a TimeoutNow open | the deliverer's own sync precedes every `rxSet` (S-4) | **R** (no `rxSet` before a sync) |
+
+T-1 reads `REq` inside a sync's window, which `RInv` asserts only at `pk = none` (the first sync's window may read a
+role never reported). Strengthen `RInv`: `REq r m p` whenever a sync has **reported** (a second flag, set at the first
+sync's report; every later window keeps `REq`: its read is `m`, or `m`'s predecessor with the observer pending, `PWin`,
+and its report sets `r` to it). T-13 puts every `respLaw(.tn)` after that report.
+
+#### 12.8.d The client's TimeoutNow token and the transfer's election
+
+`AntNames.xf : SID → GName`; `tnSt i b := ghostVar (γ.xf i) ½ b` (raft's half: `mslot`); ¼ in `roleSI`, ¼ in `nodeInv`.
+Relations: `roleSI`: `xf = true → m = Candidate ∧ ∀ st f q, pk = some (st, f, q) → st = stCandidate` (**XR**);
+`nodeInv` (`xfN`, beside `epN`): `xf = true → v.xfer = true ∨ tnA ≠ none` (**XV**). The allocation as `pv` (hu): at
+the draw, `false`; raft's ½ reaches `NewRaft`'s caller from the per-raft-context step (`srvLaws`' continuation gives
+`rcLaws ∗ pvSt i none ∗ tnSt i false`); `ElAt.tn` becomes `tnSt i b = ghostVar (γ.xf i) ½ b`; `rcLaws`' `⌜tnSt = True⌝`
+goes.
+
+| # | step | token / relation | outcome |
+|---|---|---|---|
+| K1 | `respLaw(.tn)` (X3) | raft's `tnSt i b` lent; `m = Candidate`, `p = none`, every `pk`'s read `Candidate` (T-1) | **A**: `xf := true` (all three pieces); XR by T-1, XV by `tnA := some false` |
+| K1' | K1 without X3 | — | **open** (XR unprovable) |
+| K2 | the reply's report (T-3) | `tnIn = true` (the receive just before, b2) | **A**: `xfer := true`, `tnA := none`: XV by `xfer` |
+| K3 | `roleLaw` at `st ≠ Candidate` (`tnIn`/`tnOut`) | raft's `tnSt i b` lent, back at `false` | **A**: `xf := false` (XR, XV vacuous) |
+| K4 | `roleLaw` at `Candidate` (`timeoutNow`'s, a new round's) | no token | **A**: XR: `m` stays `Candidate` |
+| K5 | a sync's peek with `xf = true` | the read is `m` (`PWin`: a change pending away from `m` needs a store, K3) | **A**: XR's `pk` read `Candidate` |
+| K6 | a `follower`/`leader` report (sync or observer) with `xf = true` | a sync reads `Candidate` (XR); an observer reports a store's target (K3 set `xf := false`) | **R** for the sync; **A** for the observer (`xf = false`) |
+| K7 | a `candidate` report (`roleV`: `xfer := xfer \|\| tnIn`) | — | **A**: `xfer` only grows |
+| K8 | an adopt (`.term (.set t)`, the window's role `Follower`, `xfer := false`) | the writer's sync read `Follower` (its deposit) | **R** with `xf = true` (XR); **A** with `false` |
+| K9 | the transfer's election write (`.term .elect`, the window lends `tnSt i true`, `electWhy`'s `b = true`) | the window's quarters; the deposit; `antInv` | **A** (`ant_stXfer`): XV: `v.xfer = true ∨ tnA ≠ none`; `tnA = some false` refuted (the parked `pw½` at `none` against the window's `pwQ` at `some`), `tnA = some true` refuted (the writer's flush reported a sent answer, S-5, and none is given while the deposit is in, C4); so `xfer = true`: `accOk_stableSetElectT`'s second disjunct (`Q = []`) |
+| K10 | the election's report closes it (`winPost`: `tnSt i false`) | the window's token | **A**: `xf := false` (`xfer := false` by the step) |
+| K11 | an election citing `b = true` after K3/K10 | `xf = false` | **R** (raft lends `tnSt i true`, the client's ¼ at `false`) |
+| K12 | a TimeoutNow inside a pre-vote round (repair (a), §12.6.2 T3) | `timeoutNow`'s `roleLaw(Candidate → Candidate)` closes the epoch `e` (I2) and keeps `xf`; K1 at the answer | **A**: the round's grants then cite a closed `e` (`dead i e`); the loop's election cites `b = true` (T2's `pvSt` is `none`): K9 |
+| K13 | the round with the TimeoutNow times out (the `defer` clears the flag, X-10) | `tnSt` stays `true` in `mslot` (design G) | **A**: the next round's election cites the quorum or `b = true`; both accepted (`xfer` true in the view, B4) |
+| K14 | a pre-vote round opened while `xf = true` (`pvOpen`, the mirror at `Candidate`) | XR holds (`m = Candidate`) | **A** |
+| K15 | S's race (B7) with the fix | the sync's read `Follower` after K3 (`xf = false`); its flush reports receive and reply (T-6''), then `follower` | **A** |
+| K16 | S2's run (B3): the TimeoutNow taken as leader | `roleLaw(Leader → Candidate)` (K4); K1; the reply at the election's flush (K2) | **A** |
+
+**`ant_stXfer`'s acceptance does not wait for the token** (built now): the third justification of `ant_stElect`
+(`electWhy`'s `b = true`) is proved from one hypothesis, `XferH` (at the election's report, the window lending `tnSt i
+true`, the view's `xfer`), which K9 discharges once the token exists; `stWinRest` and `AntOpenAt.stWrite` go, and
+`AntOpenAt.xfer : antLawCtx … ⊢ XferH …` replaces the latter.
+
+**What is buildable now, what waits.** Now (no Go, no raft): `XferH`, `ant_stElect`'s `b = true` case, `ant_stWriteLaw` at
+the whole `stWin` (`stWinRest`, `ant_stRest` deleted), `AntOpenAt.stWrite` → `.xfer`. After X3 (the lead's go; raft hook
+class): the `tnA`/`xf` ghosts and `TnR`/XR/XV, `ant_respLaw`'s `.tn` case, the allocation, `ElAt.tn`, K1-K16, then
+`XferH` (deleting `AntOpenAt.xfer`). After hv (the retranslation): `syncStep`'s flush (12.8.a: `syncRole`'s proof, the
+client's `ant_syncGenE`), `tnRxLaw`/`tnReplyObl`/`replyStep` (12.8.b: `deliverOne`'s, `reportReply`'s proofs), `TnFl`,
+`TnRoleH` (T-1..T-13, deleting `AntOpenAt.rxTn`). Sizes: X3 raft 0.1-0.2k; client after X3 0.5-0.8k; after hv 0.4-0.7k.
