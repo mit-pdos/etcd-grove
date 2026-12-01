@@ -199,3 +199,21 @@ How to rerun: `etc/challenge-export.py vr DIR` (any host); then in DIR, with `.l
 the built packages, `lake build` of the statement and the goal, the CLAUDE.md checks, and
 `etc/dsv/statement/goal-check.sh DIR GOAL` with GOAL holding `lab/` (DIR.lab), `CHALLENGE.txt` and
 `challenge` (`commit=` of the tree's commit).
+
+## The agent's trees: the whole part (rabia, 2026-12-01)
+
+Found exporting rabia (helper h42 of i76; swiftpaxos's export, h41, hit the same): `comparator-check.sh`
+took from the solution only `<part>/{Spec,Proof,Code,GeneratedProof}/<Go module path>/`. rabia's proof
+also proves its libraries' functions under their own package paths (`Rabia/Proof/github_com/rs/zerolog/`,
+`.../gogo/protobuf/`; swiftpaxos's uuid and concurrent-map likewise), as CLAUDE.md's layout has it, so
+the reference solution could not pass. Now the export writes `owned_tree=` lines in `challenge.conf`
+(`owned_trees`: the part's whole `Spec/` and `Proof/`, and `Code/`, `GeneratedProof/` under the Go module
+path) and `comparator-check.sh` takes the solution's `.lean` files under them (a challenge without
+the lines, a kit's, as before); CLAUDE.md and the prompt say so. Since the agent's trees then hold the
+allowlisted axioms' modules (`Rabia/Proof/github_com/gogo/protobuf/proto/RegisterFile.lean`, ...), those
+and their vocabulary are now fixed files ("Do not edit", refused by `comparator-check.sh`), no longer
+"Given".
+
+A goal with a premise: the configuration's `premises` (CLAUDE.md's sentence; default "the statement takes
+no premise"). rabia's goal is `rabia_robust_of.spec`, `rabia_robust.spec` from go-redis's `InitHyp`
+(notes/rabia-plain-plan.md §7 Q1), defined in the statement's file.

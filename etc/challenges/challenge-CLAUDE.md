@@ -14,7 +14,9 @@ dsverify skill (ablation arms), so it names no skill. Fields:
   {{PROOF_FILE}}    the goal's file (shipped as a `sorry` stub)
   {{PROOF_MODULE}}  the goal's module
   {{FIXED_FILES}}   one "- `path`" line per file the goal fixes (the statement, the example's modules
-                    in its import closure)
+                    in its import closure, the allowlisted axioms' modules and their vocabulary)
+  {{PREMISES}}      the goal's premises (etc/challenges/<example>.toml `premises`; default "the statement
+                    takes no premise")
   {{GIVEN}}         the example's other modules the challenge gives (the package facts and their
                     generated initializers), one "- `path`" line each, or "- none"
   {{CHECKS}}        one "  - `command`" line per check
@@ -29,7 +31,7 @@ part `{{ROOT}}/`, under `{{ROOT}}/{Code,GeneratedProof,Spec,Proof}/{{LEAN_ROOT}}
 
 It is a plain example, not a kit: there is no kit file `etc/dsv/<kit>.py`, no `TopLevelDefs.lean`,
 no `KitLibs` premise and no kitlibs-check. Everything the theorem is stated in (the deployment, the
-machines' programs) is in the statement's file, and the statement takes no premise. Where the
+machines' programs) is in the statement's file, and {{PREMISES}}. Where the
 dsverify skill's `CHALLENGE.md` describes a kit's files, this file is what holds for this challenge.
 
 ## The goal
@@ -67,8 +69,8 @@ The example's other modules the challenge ships: the package facts and the initi
 its output):
 {{GIVEN}}
 
-Every other file of `{{ROOT}}/Spec/{{LEAN_ROOT}}/` and `{{ROOT}}/Proof/{{LEAN_ROOT}}/` is yours (specs,
-invariants, proofs, links).
+Every other file of `{{ROOT}}/Spec/` and `{{ROOT}}/Proof/` is yours (specs, invariants, proofs, links;
+the system's under `{{LEAN_ROOT}}/`, a library's under its own package path).
 
 ## Building and checking
 
