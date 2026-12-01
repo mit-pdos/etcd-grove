@@ -528,6 +528,23 @@ Open questions for the user:
 - **Q7. A corollary at `ExampleDeployment`** (the old 5 replicas, 6 clients; hraft has one, vr
   none)?
 
+- **Q8. The start message** (Upamanyu's review, point 3, 2026-12-01; helper h30 of i76): **kept.** In Go
+  it is not needed: with the clients' start listener and the orchestrator's start loop removed (clients
+  configured, then serving, connecting at their first operation), 48 runs of `TestDeployment` answered
+  1288 of 1288 operations, every run answering and porcupine `Ok` in all 48 (with the start message, 48
+  runs: 1453 of 1464 answered, all `Ok`). The proof needs it: a client's first invocation
+  (`client/L2Laws.lean`'s `l2_invoke`) needs `sp.allPredsReg`, every predicted node registered, **all
+  `nc` clients** and the `N` replicas, because `l2Inv`'s strategy (`StratOk ... (predsOf c.n mW l)`,
+  `swift/Inv.lean`) is over every node's predicted future once the history is not empty; a client
+  registers its prediction on receipt of its configuration, so only the orchestrator, after every
+  client's acknowledgment, knows them all, and the start message hands that to each client. Dropping it
+  means either a prophecy invariant that admits nodes registering after the first invocation (the L2
+  design's core, `StratOk` and its lemmas), or carrying `allPredsReg` on remote's first request to each
+  client (a persistent resource from `Check`'s caller to `ServeClient`'s op: a change to remote's specs,
+  shared with every example): neither is the local change (`Orch`, `Client`, `Deps`/`Start`/
+  `ClientNodeShare`) Upamanyu's rule asks for, so the driver keeps it. (`TestDeployment` now logs each
+  run's answered operations.)
+
 ## 8. Phase 2, step A: the part move (done 2026-12-01, helper h4 of i76)
 
 Branch `swiftpaxos-plain-h4/2026-12-01`. Decided (lead): Q4 as proposed, Q5 a common home, Q6 now.
@@ -1077,3 +1094,16 @@ is empty and deleted.
   `TopLevelDefs`/`TopLevelWitness` not recreated (no witness).
 - `etc/tcb-collections/swiftpaxos.txt`: the roots pattern already covers `Link`/`TopLevelRobustness`; its
   header now names `swiftpaxos_robust` as proved.
+
+### Review fixes (Upamanyu, 2026-12-01; helper h30 of i76, branch `swiftpaxos-plain-v/2026-12-01`)
+
+- **Point 1, distinct values**: `Gen(c, j)` puts `"v<c>-<j>"` (was `"v0".."v999"`); `gens(nc)` is remote's
+  generator, client `c`'s `j` from its own `atomic.AddUint64` counter (rabia's). `Model()` unchanged (it
+  never assumed distinct values). Translation regenerated; `PkgTable`/`BootTable` regenerated (`swiftnet`
+  imports `sync/atomic`), `BootLinked` runs its initializer before `sync`'s. Proof: `KitModel`'s
+  `Gen.spec` became `gens.spec`; `ModelProof`'s `wp_Gen` (the existing `wp_digits` at 20 digits: values
+  of at most 42 bytes, below `KIn`'s `2^48` and the `2^16` of `MaxVal`) and `gens.wp_proof` (rabia's:
+  the counters' slice in an invariant); `Orch.wp_proof` takes `wp_gens`; `Link` passes it. Statement
+  header: "What porcupine is asked to accept" says the values are distinct. 14 runs of
+  `TestDeployment`: all `Ok`, 320 operations answered.
+- **Point 3, the start message**: kept, §7 Q8.

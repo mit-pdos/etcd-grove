@@ -270,17 +270,23 @@ func TestDeployment(t *testing.T) {
 				t.Errorf("run %d: %v\n%s", i, err, out)
 				return
 			}
+			run := map[string]int{}
 			for _, l := range strings.Split(string(out), "\n") {
 				if k := strings.Index(l, "swiftnet-count "); k >= 0 {
 					f := strings.Fields(l[k:])
 					if len(f) == 3 {
 						n, _ := strconv.Atoi(f[2])
 						totals[f[1]] += n
+						run[f[1]] += n
 					}
 				}
 				if strings.Contains(l, "swiftnet: leader change:") {
 					totals["leader-changes"]++
 				}
+			}
+			t.Logf("run %d: %d of %d operations answered", i, run["answered"], run["returned"])
+			if run["answered"] > 0 {
+				totals["runs-answering"]++
 			}
 		}(i)
 	}
@@ -344,11 +350,14 @@ func TestDeploymentRun(t *testing.T) {
 	time.Sleep(time.Duration(StartMs) * time.Millisecond)
 	// the answered operations, and the gets among them that found a value (a put's answer and a
 	// get's of a key with no value are both "": the outputs do not tell them apart)
-	counts := map[string]*atomic.Int64{"answered": {}, "get-found": {}}
+	counts := map[string]*atomic.Int64{"answered": {}, "get-found": {}, "returned": {}}
 	cdc := Codec()
 	dec := cdc.DecOut
 	cdc.DecOut = func(b []byte) (any, bool) {
 		o, ok := dec(b)
+		if ok {
+			counts["returned"].Add(1)
+		}
 		if ok && !o.(Out).Unknown {
 			counts["answered"].Add(1)
 			if o.(Out).V != "" {
