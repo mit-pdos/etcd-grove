@@ -65,7 +65,8 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
   icases Hae with ⟨#Hsend, #Hret, #Hfail⟩
   ihave #Hlp := aeReq_logPtrs tc.γ rq snd T prev pt ents lci ss $$ Hrq
   wp_auto
-  wp_apply wp_beforeSend t tc γa $$ [$Htr $Hsync] as -
+  ihave Hstep := syncLaw_open tc $$ Hsync
+  wp_apply wp_beforeSend t tc γa iprop(True) $$ [$Htr $Hstep] as ⟨-, -⟩
   wp_apply wp_isHeartbeat args dq rq $$ [$Hargs] as %b ⟨Hargs, %Hb⟩
   try wp_auto
   wp_if_join (fun x => iprop(⌜x = executeVal⌝ ∗ kind_ptr ↦ aeKindV rq)) with [kind]

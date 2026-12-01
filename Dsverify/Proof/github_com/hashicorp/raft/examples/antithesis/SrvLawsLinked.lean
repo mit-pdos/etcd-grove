@@ -127,7 +127,7 @@ in: the report protocol's invariant, raft's, the node's readiness (`Tok.ready`, 
 invariant (`roleSI`, helper rp) and raft's crash token's invariant (`antCrN`, helper rw's `ant_winView`), (helper sl)
 with raft's crash invariant (`srvDurInvRaw`, which `ant_winView` opens). -/
 def antLawCtx (T : SrvT GF) (γr γo : SID → GName) (γd : SID → RoleD) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(antInv T.ac ∗ gprot.Inv T.γ ∗ tokF T.ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI T.γ γr (γo i) (γd i) rc i) ∗
+  iprop(antInv T.ac ∗ gprot.Inv T.γ ∗ tokF T.ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI T.ac.γ T.γ γr (γo i) (γd i) rc i) ∗
     inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw T.γ rc i ∗ tieF T.ac.γ i rc.dur.pw)
 
 instance antLawCtx_persistent T γr γo γd rc i : Persistent (antLawCtx (GF := GF) T γr γo γd rc i) := by

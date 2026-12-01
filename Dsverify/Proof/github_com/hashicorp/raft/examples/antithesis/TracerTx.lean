@@ -79,7 +79,7 @@ def antWaReq (γ : AntNames) (γg : gprot.GNames) (j : SID) : NetMsg → IProp G
         antWaAe γ γg j snd T prev ents lci)
   | .rv c T li lt => iprop(tokF γ (.term (nameOf c) (T : Int)) ∗ tokF γ (.fact (voteFactOf c T li lt)) ∗
       ⌜li < 2 ^ 63⌝)
-  | .pv c _ _ _ _ => iprop(gprot.isSrv γg c ∗ ⌜c ≠ j⌝)
+  | .pv c T li lt e => iprop(gprot.isSrv γg c ∗ ⌜c ≠ j⌝ ∗ (tokF γ (.fact (pvFactOf c T li lt)) ∨ deadA γ c e))
   | .tn c => iprop(tokF γ (.fact (tnFact c j)) ∗ ⌜c.length ≤ 64⌝)
   | .is snd T _ _ => tokF γ (.term (nameOf snd) (T : Int))
 
@@ -711,53 +711,6 @@ theorem ant_rvReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     imodintro
     iframe HR Ha
 
-/-- **A pre-vote request's `rpc.send`** (`pvLaw`'s first part; `sim_sendPrevote`): (helper la) pre-vote on and the fields below `2^63` from the transport's premise `pvOwn` (raft's `rc.pvd`, the
-deployment's `!preVote`). -/
-theorem ant_pvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
-    (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
-    (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
-    (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
-      □ ∀ (j : SID) (rq : RequestPreVoteRequest) (c : SID) (T li lt e : Nat) (r : Nat),
-        gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ ⌜pvOwn tc.rc.pvd rq⌝ -∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗
-        gprot.isSrv tc.γ c -∗
-        emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
-          (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ ac.γg j).req (.pv c T li lt e))) := by
-  rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd⟩ !> %j %rq %c %T %li %lt %e %r #Hj #Hrq %Hown %Hcj #Hc
-  iapply emitStep_pre _ _ _ _ (j.length ≤ 64)
-  isplitl
-  · iapply isSrv_len ac hsz j; iframe Hg Hj
-  iintro %h1
-  obtain ⟨hp0, h2, h3, h4⟩ := Hown
-  have hpv : ac.cfg.preVote = true := by
-    rw [hpvd] at hp0; cases h : ac.cfg.preVote <;> simp_all
-  have hfit := repFits_send (antSCV ac γa γr k i) (r + 1) go!"prevote" (nameV j) (pvReqV rq)
-    (antSCV_name ac hsz γa γr k i hik) (by decide) (by have := nameV_len j; omega) (by simp [pvReqV, logN])
-  have hev : evSendV go!"prevote" (nameV j) (pvReqV rq) = evSend go!"prevote" (nameOf j)
-      (rvReqOf (uint.nat rq.Term') (uint.nat rq.LastLogIndex') (uint.nat rq.LastLogTerm')) := by
-    rw [pvReqV_eq rq h2 h3 h4]; rfl
-  rw [hev] at hfit ⊢
-  iapply antV_keepT ac hL hE' γa γr k i hik hk _ (by show go!"rpc.send" ≠ go!"boot"; decide)
-    [.ready (nameOf i)] [] (fun _ => True)
-    (fun v => accOk_sendPrevote simLaws.sendPrevote ac.cfg i j v _ _ _ hpv) (fun v => aStableT_true i v)
-    (cpOk_noAE (by show (go!"prevote" : Str) ≠ go!"snapshot"; decide)
-      (by show (go!"prevote" : Str) ≠ go!"append"; decide) (by show (go!"prevote" : Str) ≠ go!"heartbeat"; decide)
-      (by show (go!"rpc.send" : Str) ≠ go!"rpc.reply"; decide))
-    iprop(gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i))) iprop(gprot.isSrv ac.γg c ∗ ⌜c ≠ j⌝)
-    ((antWa ac.γ ac.γg j).req (.pv c T li lt e))
-    (by iintro ⟨#Hg, #Hrd⟩
-        imod gprot.psLb_get ⊤ CoPset.subseteq_top ac.γg $$ Hg with ⟨%σ1, -, #Hlb⟩
-        imodintro; iexists σ1; iframe Hlb
-        iapply tokSet_one; iexact Hrd)
-    (by iintro ⟨-, H⟩; imodintro; simp only [antWa, antWaReq]; iexact H) r hfit
-  iframe Hinv Hg Hrd
-  isplitr
-  · iframe Hc; ipureintro; intro h; exact Hcj.2 (h ▸ Hcj.1)
-  iintro %r' HR Ha
-  imodintro
-  iframe HR Ha
-
 /-- **A TimeoutNow's `rpc.send`** (`tnLaw`'s first part; `sim_sendTimeoutNow`: its fact minted, which the wire
 carries to the receiver): (helper tn) raft's transport premises, its own request to another server, and the
 node observed as leader (`hk.elect.led`, the deployment's `Tok.leader`, minted by its `role leader` report). -/
@@ -840,25 +793,6 @@ theorem ant_rvLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
   ihave #H2 := ant_rvReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ req flight done hnet hi $$ [Hinv Hg Hrd Hr]
   · iframe Hinv Hg Hrd Hr
   unfold rvLaw
-  iframe H1 H2 Hf
-
-/-- **The deployment's `pvLaw`** (over the wire `antWa`): its send (raft's `pvOwn`), return and fail. -/
-theorem ant_pvLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
-    (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
-    (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
-    (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
-    {chan : SID → NetMsg → SpscNames → IProp GF} {tie tieC : SID → GName → IProp GF}
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie tieC).net) (hpvd : tc.rc.pvd = !ac.cfg.preVote) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢ pvLaw tc (antWa ac.γ ac.γg) := by
-  iintro #⟨Hinv, Hg, Hrd⟩
-  ihave ⟨-, -, #Hf, -⟩ := ant_failLawsV ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd]
-  · iframe Hinv Hg Hrd
-  ihave #H1 := ant_pvSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ hpvd $$ [Hinv Hg Hrd]
-  · iframe Hinv Hg Hrd
-  ihave #H2 := ant_pvReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ (antWa ac.γ ac.γg)
-    (antWa_resp ac.γ ac.γg tc.rc.hk req flight done hnet) $$ [Hinv Hg Hrd]
-  · iframe Hinv Hg Hrd
-  unfold pvLaw
   iframe H1 H2 Hf
 
 /-- **The deployment's `tnLaw`** (over the wire `antWa`): its send (raft's premises, the leader's `led`), return

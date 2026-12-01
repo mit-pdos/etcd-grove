@@ -48,7 +48,7 @@ theorem tracedTransport.RequestPreVote.wp_proof (wp_beforeSend : Tracer.beforeSe
     (wp_inner : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.spec (GF := GF) (hG := hG)) :
     tracedTransport.RequestPreVote.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt e
-  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, %Hown, %Hcj, #Hvc, Hresp⟩
+  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, %Hown, %Hcj, #Hvc, #Hprd, Hresp⟩
   iunfold isTT at Htt
   icases Htt with ⟨#Hin, #Ht, #Hc, #Htr, #Htrans, #Hrpc⟩
   ihave #Hrpk : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
@@ -57,11 +57,14 @@ theorem tracedTransport.RequestPreVote.wp_proof (wp_beforeSend : Tracer.beforeSe
   iunfold isTracer at Htr'
   icases Htr' with ⟨%sk, %ch', %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
   iunfold txLaws at Hl
-  icases Hl with ⟨#Hsync, -, -, #Hlaw, -⟩
+  icases Hl with ⟨-, -, -, #Hlaw, -⟩
   iunfold pvLaw at Hlaw
-  icases Hlaw with ⟨#Hsend, #Hret, #Hfail⟩
+  icases Hlaw with ⟨%PQ, #Hpsy, #Hsend, #Hret, #Hfail⟩
   wp_auto
-  wp_apply wp_beforeSend t tc γa $$ [$Htr $Hsync] as -
+  -- (#68 H2b, helper hu: §12.6.2 S1) the sync for the request's epoch: `PQ e`
+  ihave Hstep := Hpsy $$ %e %T %li %lt []
+  · rw [← Hcj.1]; iexact Hprd
+  wp_apply wp_beforeSend t tc γa (PQ e) $$ [$Htr $Hstep] as ⟨-, HQ⟩
   try wp_auto
   wp_apply wp_Name (j : GoString)
   try wp_auto
@@ -69,10 +72,10 @@ theorem tracedTransport.RequestPreVote.wp_proof (wp_beforeSend : Tracer.beforeSe
   try wp_auto
   wp_apply wp_evSend go!"prevote" (nameV j) g (pvReqV rq) $$ [$Hg] as %p Hp
   wp_apply wp_Emit sk tc.sc p (evSendV go!"prevote" (nameV j) (pvReqV rq))
-      ((wa j).req (.pv c T li lt e)) $$ [Hp] as ⟨-, Hwreq⟩
+      ((wa j).req (.pv c T li lt e)) $$ [Hp HQ] as ⟨-, Hwreq⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hsend $$ %j %rq %c %T %li %lt %e %r Hvj Hrq %Hown %Hcj Hvc
+    iapply Hsend $$ %j %rq %c %T %li %lt %e %r Hvj Hrq %Hown %Hcj Hvc Hprd HQ
   try wp_auto
   wp_apply wp_inner inner tc.γ snapP wa tc.i W C (j : GoString) j args resp rq rp0 dq c T li lt e
     $$ [$Hrpk $Htrans $Hargs $Hrq $Hresp $Hwreq] as %err ⟨Hargs, Hr⟩

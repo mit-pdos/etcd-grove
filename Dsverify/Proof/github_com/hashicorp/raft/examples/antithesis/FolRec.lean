@@ -105,15 +105,15 @@ theorem nodes_viewO (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (hik : ac.i
     ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
     ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
     iunfold nodeInv at Hk
-    icases Hk with ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hvi, %hn, Hcs⟩
+    icases Hk with ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hvi, Hep, %hn, Hcs⟩
     unfold viewH
     ihave %hvv := ghostVar_agree _ _ _ _ _ $$ Hvi Hv
-    ihave Hk : nodeAt ac X k i $$ [Hs Ht Hr Hvi Hcs]
+    ihave Hk : nodeAt ac X k i $$ [Hs Ht Hr Hvi Hep Hcs]
     · unfold nodeAt nodeInv viewH
       iexists x
       isplitr; · ipureintro; exact hx
       iexists n, r, w, Rm
-      iframe Hs Ht Hr Hvi Hcs
+      iframe Hs Ht Hr Hvi Hep Hcs
       ipureintro; exact hn
     ihave #Hf := nodes_frame (GF := GF) ac X X k i hik hnd (fun _ _ => rfl) (fun _ _ => rfl) rfl
     ihave Hnodes := Hrest $$ %(nodeAt (GF := GF) ac X) Hf Hk

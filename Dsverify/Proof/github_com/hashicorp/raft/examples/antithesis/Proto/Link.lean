@@ -133,6 +133,24 @@ theorem imgD_step {m m' : Img} {d : Dur} {w : Write} (hd : ImgD m d) (hs : ImgSt
     simp only [wop, ImgStep] at hs
     rw [hs]; exact ⟨by simp [Write.apply, d1], d2, d3, d4⟩
 
+/-- (#68 H2b, helper hu: §12.6.2 I3) **The live epoch survives a made write that is no log write** whose term does not
+go down (`SimC.curTerm`). -/
+theorem epOk_made {o : Option (Nat × Nat × Nat × Nat)} {d : Dur} {w : Write} (h : EpOk o d)
+    (ht : d.term ≤ (w.apply d).term) (hs : ∀ f es, w ≠ .store f es) (hd : ∀ mn mx, w ≠ .del mn mx) :
+    EpOk o (w.apply d) := by
+  intro e T li lt ho
+  rcases w with t | t | c | ⟨f, es⟩ | ⟨mn, mx⟩
+  · simp only [Write.apply] at ht ⊢
+    rcases h e T li lt ho with h1 | ⟨h1, h2, h3⟩
+    · left; omega
+    · by_cases htd : t = d.term
+      · subst htd; right; exact ⟨h1, h2, h3⟩
+      · left; omega
+  · exact h e T li lt ho
+  · exact h e T li lt ho
+  · exact absurd rfl (hs f es)
+  · exact absurd rfl (hd mn mx)
+
 /-- **Raft's step for `i`'s write `w` made `MadeOk`**, the other servers' images unchanged (the copy `σ`
 read at the same images, `M`; `M'` after the step). -/
 theorem madeOk_of_img {σ σ' : PState} {ids : List SID} {M M' : SID → Img} {i : SID} {w : Write} {d : Dur}
@@ -787,7 +805,7 @@ keeps the image's read fields (`Frz`); an election keeps them too. -/
 theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hids : ac.γg.srvs = ac.ids) (hm : sim_madeH.law) (hs : sim_sync.law) (hk : RaftHooks GF)
     (hN : hk.img.N = antN) (har : hk.img.ar = antAr γa) (hcl : hk.img.cl = antCl γa)
-    (hwb : hk.img.wb = antWb ac.γ) (ownSS : SnapLatest → IProp GF)
+    (hwb : hk.img.wb = antWb ac.γ) (hpv : ∀ j o, hk.elect.pvSt j o = pvStA ac.γ j o) (ownSS : SnapLatest → IProp GF)
     (hss : ∀ lat, ownSS lat ⊢ ⌜lat = none⌝) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) :
     antInv (GF := GF) ac ∗ gprot.Inv ac.γg ⊢ imgLaw ac.γg hk ownSS i := by
@@ -925,7 +943,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
     ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
     unfold nodeInv viewH slotH
-    icases Hk with ⟨%n, %r0, %w0, %Rm, Hslot, Htk, Hrm, Hview, %hq, Hc⟩
+    icases Hk with ⟨%n, %r0, %w0, %Rm, Hslot, Htk, Hrm, Hview, Hep, %hq, Hc⟩
     unfold slotQ
     ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hslot Hslot'
     ihave %hvw := ghostVar_agree _ _ _ _ _ $$ Hview Hview'
@@ -983,10 +1001,34 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     have hmadeV : madeV X.V i = upd X.V i (madeOf v) := by unfold madeV madeOf; rw [hvw]
     have hsrvs' : σ'.srvs = ac.ids := by rw [hg.1, hsrvs]
     let X' : AntSt := ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
-    ihave Hk : nodeInv ac i x (madeOf v) σ' $$ [Hslot Htk Hrm Hview]
+    -- (helper hu: §12.6.2 I3-I5) the live epoch against the stores made: a log write's step has it closed (`pvLend`,
+    -- raft's half at `none`, P5-G9), any other keeps it (its term does not go down, `SimC.curTerm`)
+    have hmd : (madeOf v).dur = w.apply v.dur := by
+      show v.cur = _; unfold NodeV.cur Dur.after; rw [hann]
+    ihave ⟨Hep, Hpvl⟩ : epN ac.γ i (madeOf v).dur ∗ pvLend hk i (wop w) $$ [Hep Hpvl]
+    · rw [hmd]
+      unfold epN
+      icases Hep with ⟨%o, Ho, %hok⟩
+      by_cases hlog : (∃ f es, w = .store f es) ∨ ∃ mn mx, w = .del mn mx
+      · have hpl : pvLend hk i (wop w) = pvStA ac.γ i none := by
+          rcases hlog with ⟨f, es, rfl⟩ | ⟨mn, mx, rfl⟩ <;> simp only [wop, pvLend, hpv]
+        rw [hpl]
+        unfold pvStA
+        ihave %he := ghostVar_agree _ _ _ _ _ $$ Ho Hpvl
+        subst he
+        iframe Hpvl
+        iexists none; iframe Ho; ipureintro; exact epOk_none _
+      · iframe Hpvl
+        iexists o; iframe Ho; ipureintro
+        have hct : (X.V i).dur.term ≤ (X.V i).cur.term := hsim.com.curTerm i hi'
+        rw [hvw] at hct
+        have hct' : v.dur.term ≤ (w.apply v.dur).term := by
+          unfold NodeV.cur Dur.after at hct; rw [hann] at hct; exact hct
+        exact epOk_made (by rw [← hvw]; exact hok) hct' (fun f es h => hlog (Or.inl ⟨f, es, h⟩)) (fun mn mx h => hlog (Or.inr ⟨mn, mx, h⟩))
+    ihave Hk : nodeInv ac i x (madeOf v) σ' $$ [Hslot Htk Hrm Hview Hep]
     · unfold nodeInv viewH slotH
       iexists n, r, false, Rm
-      iframe Hslot Htk Hrm Hview
+      iframe Hslot Htk Hrm Hview Hep
       isplitr
       · ipureintro
         refine ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2.1, fun h0 => ?_⟩

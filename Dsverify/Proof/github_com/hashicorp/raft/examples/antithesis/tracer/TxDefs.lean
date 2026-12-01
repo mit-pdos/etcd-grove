@@ -292,10 +292,13 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
 
 /-- An outgoing pre-vote's reports (as `aeLaw`). -/
 def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+  iprop(∃ PQ : Nat → IProp GF,
+    (□ ∀ (e T li lt : Nat), tc.rc.hk.elect.pvRd tc.i e T li lt -∗ syncStep tc (PQ e)) ∗
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T li lt e : Nat) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ ⌜github_com.hashicorp.raft.pvOwn tc.rc.pvd rq⌝ -∗
       ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗ github_com.hashicorp.raft.gprot.isSrv tc.γ c -∗
+      tc.rc.hk.elect.pvRd c e T li lt -∗ PQ e -∗
       emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T li lt e)))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
