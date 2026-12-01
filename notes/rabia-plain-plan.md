@@ -693,3 +693,43 @@ theorem start :
 - **For the driver step**: `RbCfg` from `deployRepr v d` and `WellFormed`'s `decide d.WF`; the
   configuration's `n = maxS` is `RCfg.Ok.n_eq` (`RabiaNs.ns` is `maxS`); a client's operations within
   `opBudget` (`opBudget_ge`); `ServerInit.spec` and `ProxyInit.spec` unchanged in form (`k < cf.n`).
+
+### D1: the driver's specs, the configuration hand-off and the orchestrator (done 2026-12-01, helper h24 of i76)
+
+Branch `rabia-plain-d1/2026-12-01` (off B1 `fe9046b858`). `lake build Rabia` green (VM), no `sorry`, no
+axiom; `etc/tier-check.py --check` ok. First commit (`62ca5fe952`, for h25's `ClientProof`/`ServerProof`/boot):
+
+- **Renamed by content** (no kit names): `Kit.lean` -> `ClientSpec.lean` (`confV`, `kvInV`/`kvOutV`,
+  `clientAt`, `is_sys`; the specs of `configure(ps, conf, nc)` (`nc` = `W64 nC`), `awaitConf(a, ns, ch)`,
+  `waitConf(a, ns)` (`ns` = `W64 maxS`), `Configure(d, conf)` (from `shared` and the recorded `cfgIs`; the
+  orchestrator records it itself, `setCfg`), `mkClient(d, conf, c)` (from `cliCore`, its package state and
+  the recorded configuration: `is_sys`), `Op`), `KitSpecs.lean` -> `Specs.lean` (`netAddrs(d)`/`serveAddrs(d)`
+  over any `deployRepr v D`: `D.netAddrs`/`D.serveAddrs`; `choose(ns)`, `attempt()`, `ConfNetDeps` (was
+  `KitNetDeps`), `peerStrs_eq` (`peerStrs cf = cfgD.netAddrs` for an `Ok` `cf`), `conf_claim`),
+  `KitModel.lean` -> `ModelSpecs.lean` (`gens.spec` takes `nc`, `0 ≤ sint.Z nc`). `deployRepr_lens`
+  (`DeployRepr.lean`).
+- **The entry points' specs**, `Rabia/Spec/rabia/examples/rabianet/{Orch,Client,Server}.lean`: `.spec` under
+  `[RbCfg]` from `deployRepr v RbCfg.cfgD` and the machine's share (`orchCore` and remote's resources over
+  `cfgD.serveAddrs`; `cliCore γ c`, its package state, `remoteAddr (kvR γ) (cliAddr c)`, `mapCtx`;
+  `serverShare γ i`, its package state), `c < nC`/`i < maxS`, `Client`/`Server` with `False` post; `.specBad`
+  (`¬ D.WF`, or an index `≥ D.nc`/`D.ns`): returns at once from `isPkgInit ∗ deployRepr v D`. Proved
+  in `EntryBad.lean` from `WellFormed.spec` (swiftpaxos's).
+
+Second commit:
+
+- `Digits.lean` (defs): `wp_digit`, `wp_digits` (non-empty, at most 20 bytes; vr's without the characters),
+  shared by `CodecProof` and `ConfProof`.
+- `CodecProof.lean`: `Gen`'s put values `"v<c>-<j>"` (at most 42 bytes, in `inB`), `gens(nc)` over `nc`
+  counters.
+- `ConfProof.lean`: `confVal_eq` for any `n ≤ 255`, `2f < n` (`sdiv2_eq`), `choose(ns)` (`F` from
+  `Intn((ns-1)/2+1)`), `decode(b, ns)` (on the recorded encoding), `encode`, `String` (`wp_digits`),
+  `netAddrs`/`serveAddrs` (range loops, `Deployment.Addrs`'s), `Configure` (two range loops, each element
+  `sendConf` until acknowledged; `cliCfgAddr_of`/`cfgAddr_of`), `awaitConf`/`waitConf` with `ns`; the five
+  address functions, `send`, `New` gone.
+- `OrchProof.lean`: `Orch.wp_proof` against `Orch.spec`, its callees' specs hypotheses (`WellFormed`,
+  `choose`, `Configure`, `Model`, `serveAddrs`, `Codec`, `gens`, remote's `Check`, `attempt`); the
+  configuration recorded between `choose` and `Configure`.
+
+Left (h25 and the linking step): `ClientProof` (`mkClient`, `runClient`, `Client`, `attempt.wp_proof`),
+`ServerProof` (`runServer`, `Server`), the links (none of these proofs is in a `Link` yet).
+
