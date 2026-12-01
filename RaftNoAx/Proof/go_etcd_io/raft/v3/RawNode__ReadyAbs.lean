@@ -290,7 +290,7 @@ theorem RawNode.Ready.wp_absProof
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
     with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, Htks, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
-      #Hmss, #Hsrcs, -, -, %Hdtv⟩
+      #Hmss, #Hsrcs, -, -, %Hdtv, -⟩
   imodintro
   iframe Hnc
   ihave Hsc := rnScopeAt_keepOpt sc rs { rs with bw := W } s s (fun _ _ h => h) rfl

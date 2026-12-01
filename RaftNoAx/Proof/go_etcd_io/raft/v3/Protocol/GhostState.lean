@@ -3965,6 +3965,22 @@ def durWit (γ : RaftNames) (id : w64) (s : PState) : IProp GF :=
   iprop(∃ D0 : RaftState, cview γ id CrashNames.d (1 : Qp).half D0 ∗
     cutWitV γ id D0 s.base s.log ∗ ⌜uint.Z D0.term ≤ uint.Z s.term⌝)
 
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **A `Ready`'s lag cut witness, as the `RawNode` hands it
+out** (`ownRawNodeReady_handout`): the volatile divergence clause of the node's log `(b, l)` against
+the durable state `D` the batch is cut from (`ownRaftGhost_cut`'s), with (H1) the batch's snapshot,
+if any, the volatile base, and (H2) without one, its first entry in the volatile log. What
+`cutWitV_cut` turns into the lag cut's witness, `cutWitM` (`lagWit_cutWitM`, `Protocol/CutWitV.lean`),
+carried to the node API's lag cut laws by `readyCut` and `readyEnterAt`. -/
+def lagWit (γ : RaftNames) (id : w64) (D : RaftState) (snap : Option SnapshotM) (es : List EntryM) :
+    IProp GF :=
+  iprop(∃ (b : entryID) (l : List EntryM), cutWitV γ id D b l ∗
+    ⌜(∀ sn, snap = some sn → entryID.mk sn.Metadata'.Term' sn.Metadata'.Index' = b) ∧
+      (snap = none → ∀ e0, es.head? = some e0 → e0 ∈ l)⌝)
+
+instance lagWit_persistent (γ : RaftNames) (id : w64) (D : RaftState) (snap : Option SnapshotM)
+    (es : List EntryM) : Persistent (lagWit (GF := GF) γ id D snap es) := by
+  unfold lagWit; infer_instance
+
 def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     IProp GF :=
   iprop(∃ γm, ∃ (terms : GMap w64 TermRec),

@@ -1027,7 +1027,7 @@ theorem node.run.gated_of
     ihave #HhhO := hsOptC_hsOpt _ _ $$ Hhh
     imod ownRawNodeReady_handout ⊤ γ.raft nv.rn' id rs rdv' ce es ms L γ.cx (1 : Qp).half γ.gen h
       CoPset.subseteq_top CoPset.subseteq_top $$ HhhO Hnc Hsl Hfree Hrn
-      with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv⟩
+      with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv, #Hlw⟩
     -- (step 4) the escrow's key for the handed-out messages (the driver's claim), at the commit
     imod rtk_keyG γ.raft γ.esc ms ⊤ (by solve_ndisj) $$ Hrtki Hrtk with ⟨Hrtk, Hel⟩
     imodintro
@@ -1125,7 +1125,9 @@ theorem node.run.gated_of
       · iapply termLB_le γ.bud rs.tc _ (by rw [readyDurable_term]; exact Htc) $$ Hlb'
       isplitr
       · ipureintro; exact Hrf
-      ipureintro; exact Hdtv
+      isplitr
+      · ipureintro; exact Hdtv
+      iexact Hlw
     inext
     iintro -
     wp_auto

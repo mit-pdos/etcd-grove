@@ -2363,7 +2363,9 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
       ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ ∗
       -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
       -- cut from (`PhsOk`'s `DurTVLe`)
-      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ := by
+      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ ∗
+      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`)
+      lagWit γ id rs.dur (L.map (·.snap)) es := by
   iintro #Hh Hnc Hlive Hfree H
   -- (U8 v2) a lent snapshot's committed log ends at it
   ihave %Hllast : ⌜∀ l, L = some l → plogLast base0 l.dlv = snapId l.snap⌝ $$ [H]
@@ -2744,7 +2746,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   imod ownRaftGhost_cut E γ id (toPState s) x qf g (readyDurable rs.dur (phsNext rs.phs hrd0) L es)
     [] (toPState s).outbox rs.dur HE HC (by simp) Hp' Hv' Hc' Hbc (by simp)
     $$ Hdf Hnc Hlive Hfree Hghost [Hdd]
-    with ⟨Hnc, Hlive, Hdd, -, -, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
+    with ⟨Hnc, Hlive, Hdd, #Hcw, -, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
   · iExactEq Hdd; first | rfl | simp
   ihave Hdd : cview γ id CrashNames.d (1 : Qp).half
       (if true then readyDurable ({ rs with bw := W } : RNState).dur
@@ -2854,7 +2856,21 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   · ipureintro; exact Hssl.1
   isplitr
   · ipureintro; exact Hfacts
-  ipureintro; rw [← HbatchTerm]; exact Hdtv
+  isplitr
+  · ipureintro; rw [← HbatchTerm]; exact Hdtv
+  -- (2026-12-01, T2 stage 3) the lag cut's witness: the volatile clause the cut handed out, (H1) a
+  -- snapshot is the volatile base, (H2) without one the batch's first entry is an unstable entry
+  unfold lagWit
+  iexists (toPState s).base, (toPState s).log
+  iframe Hcw
+  ipureintro
+  refine ⟨fun sn hsn => ?_, fun _ e0 he0 => ?_⟩
+  · obtain ⟨l, hl, rfl⟩ := Option.map_eq_some_iff.mp hsn
+    exact (Hpvl l hl).1.symm
+  · have hm : e0 ∈ es := List.mem_of_mem_head? he0
+    rw [Hes] at hm
+    unfold nextUnstable at hm
+    exact List.mem_append_right _ (List.mem_of_mem_drop hm)
 
 /-- `ownRawNodeReady_handout_at` at the node's state, whatever it is. -/
 theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
@@ -2891,7 +2907,9 @@ theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w
       ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ ∗
       -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
       -- cut from (`PhsOk`'s `DurTVLe`)
-      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ := by
+      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ ∗
+      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`)
+      lagWit γ id rs.dur (L.map (·.snap)) es := by
   iintro #Hh Hnc Hlive Hfree H
   iunfold ownRawNodeReady at H
   icases H with ⟨%s, H⟩

@@ -149,6 +149,21 @@ prefix below it), and its entries are `F`'s from there. -/
 def DurFull (S : RaftState) (F : List EntryM) : Prop :=
   S.ents = F.drop (uint.nat S.base.index') ∧ FullOk S.base (F.take (uint.nat S.base.index'))
 
+/-- The restart's raise of a cut state `C` of `S0` (`C`'s term and vote `S0`'s): when its log's
+last term is above `S0`'s term, that term, and no vote (raft's `newRaft`, step 1). -/
+def RaftState.lagOf (S0 C : RaftState) : RaftState :=
+  if uint.Z S0.term < uint.Z (plogLast C.base C.ents).term' then
+    { C with term := (plogLast C.base C.ents).term', vote := W64 0 }
+  else C
+
+/-- (2026-11-30, #66 tier 2; moved here from `EnterCutLag` on 2026-12-01, for the node API's
+vocabulary) **A batch cut part way, its hard state not written, as raft restarts
+it**: the cut (`RaftState.cutAt`), its term raised to its log's last term (no vote) if that is
+above `S0`'s term. -/
+def RaftState.cutLag (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    RaftState :=
+  S.lagOf (S.cutAt snap es k)
+
 end raftState
 
 end EtcdGrove
