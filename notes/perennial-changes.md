@@ -4710,6 +4710,21 @@ execution. Also local, for Perennial: `Exts.globalStart`'s projection at an exte
   model: a translated or hand-written `HashTrieMap`, or `sync.Map` as an opaque handle with a
   heap-cell points-to and specs of `Load`/`Store`/`Delete`/`Range` (the shapes of `MapHyp`).
   **Status.** Not proposed yet.
+- **Update 2026-12-01 (quepaxa-plain plan §9 axioms 11-17, branch `quepaxa-qp-srv/2026-12-01`; each
+  axiom needs Upamanyu's approval).** Still `sorry` at the pin `d76fe0fd5` and on Perennial
+  `origin/lean` (`603071c59`, `c8f01164b`), and Perennial still translates no `sync.Map` method. In
+  place of quepaxa's `MapHyp` premise, the main tree now states the gap as seven named interim axioms
+  over a fixed opaque `syncMapOwn` (namespace `Perennial.EtcdGrove`), shared by etcd and dsverify:
+  `syncMapHtm_tp` and `syncMapHtm_ivt` (Perennial's two `sorry` instances, word for word, at
+  `HashTrieMap[any, any]`, high-priority instances), `syncMapOwn_timeless`, `syncMap_own_zero`
+  (`Proof/sync/MapDefs.lean`, with `sync.Map`'s generated instances restated over the first two:
+  `syncMap.syncMap_typed_pointsto`, `syncMap_into_val_typed`, the field accesses), and
+  `sync.Map.{Load,Store,Delete}.wp_proof` (`Spec/sync/Map__*.lean`, `Proof/sync/Map__*.lean`: logically
+  atomic, string keys). Joint consistency: `Proof/sync/MapWitness.lean` (11-12 are Perennial's
+  statements; 13-14 hold of `own := True`; 15-17 have no in-logic model). Go evidence:
+  `examples/stdlib/syncmap` (`-race`). **Proposed**, to retire all seven: Perennial gives
+  `HashTrieMap` instances (or `sync.Map` a model) and specs of `Load`/`Store`/`Delete` (and `Range`,
+  `LoadOrStore`) over it.
 ## 2026-11-23: `strings.LastIndex` and `log.Print` have no model (net/rpc server, branch `models-rpc-server`)
 
 - **Limitation.** Perennial's `strings.toml` translates or trusts neither `LastIndex` (names only: its Go body

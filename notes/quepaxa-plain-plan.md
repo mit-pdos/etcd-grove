@@ -503,6 +503,25 @@ Landable alone first, then the port, then the conversion (the coordinator's orde
    with `d`'s wildcards, `ProgsLinked`, `quepaxa_robust` (§3); go-redis per Q8; `etc/dsv/quepaxa.py`
    gone; collection `quepaxa.txt`; notes; gates.
 
+**Progress (2026-12-01, helper h40, branch `quepaxa-qp-srv/2026-12-01`; nothing landed, both need
+Upamanyu's approval):**
+- Step 3 done (commit "plan step 3"): `grpcServeTok := grpcServeTokAt ∨ grpcServeTokOn`
+  (`InvGrpcRun.lean`; the old body is `grpcServeTokAt`, `grpcServeTok_at`; the wildcard form takes
+  `grpcSrvNew`, `netListenerOpenOn`, `grpcRepliesBounded` only, `grpcLisAt`), sealed `grpcLisAt` with
+  `grpc_lis_set`, `grpcLisAt_addr`, `grpcLisAt_ok`, `grpcLisAt_slots`, `grpc_listen_lis_au`
+  (`InvGrpcWire.lean`), `netListenerOpenOn` with `netListenerOpen_on`, `netListenerOpenOn_open`,
+  `netListenerOpenOn_of_listen` (`Proof/net/InvNet.lean`); Go test `examples/stdlib/grpcwild` (grpc-go
+  v1.84 and `models/grpc`). Full VM build green; `tier-check` ok; `tcb-report --check` matches the
+  baseline (names only: `Serve`'s statement changes through `grpcServeTok`, its name does not). No
+  `interface/` directory exists on this branch, so nothing to regenerate.
+- Step 4 done (commit "plan step 4"): `Proof/sync/MapDefs.lean` (axioms 11-14, restated `sync.Map`
+  instances), `Spec/sync/Map__{Load,Store,Delete}.lean`, `Proof/sync/Map__{Load,Store,Delete}.lean`
+  (axioms 15-17), `Proof/sync/MapWitness.lean`, Go test `examples/stdlib/syncmap` (`-race`),
+  `notes/perennial-changes.md` updated. The restated instances print only 11/12 (no `sorryAx`). Full
+  build green. The new axioms are reached by no root yet, so `tcb-report` does not list them.
+- Left: `axiom`-skill reviews of axiom 10's wildcard form and of 11-17; the axiom-tok gate and the
+  collections check on the final build were started but not read back (h40 stopped for the lead).
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
