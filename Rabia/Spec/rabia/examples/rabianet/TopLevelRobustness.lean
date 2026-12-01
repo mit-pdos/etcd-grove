@@ -74,6 +74,8 @@ public import GooseLang.Ext.Net.Adequacy
 public import Rabia.GeneratedProof.rabia.examples.rabianet
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Robustness.Statement
+public import Proof.github_com.go_redis.redis.v8.Init
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 
 @[expose] public section
 
@@ -172,6 +174,17 @@ def rabia_robust.spec : Prop :=
     [rabianet_sem : rabia.examples.rabianet.Assumptions]
     (d : rabia_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
     Robustness.Robust [] (rabia_dist.machines d σ) g threads remoteStepBound
+
+/-- **Temporary**: `rabia_robust.spec` from go-redis's initializer's hypothesis (the class
+`github_com.go_redis.redis.v8.InitHyp`, at every machine's heap, `remoteGF` the deployment's ghost
+state), the form the proof has while go-redis's initializer is undecided (notes/rabia-plain-plan.md §7
+Q1: go-redis imports `crypto/tls`, whose `init` panics under `GODEBUG=fips140=bogus`). It exists until
+that is decided, and goes then (with its theorem `rabia_robust_of`) for `rabia_robust.spec` alone. -/
+def rabia_robust_of.spec : Prop :=
+  (∀ [GoGlobalContext] [HeapGS .hasLC github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.remoteGF]
+      [go.Semantics],
+    github_com.go_redis.redis.v8.InitHyp github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.remoteGF) →
+  rabia_robust.spec
 
 end rabia.examples.rabianet
 end Perennial

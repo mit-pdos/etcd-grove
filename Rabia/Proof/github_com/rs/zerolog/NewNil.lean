@@ -2,11 +2,12 @@
 zerolog's `New(nil)` and `Nop()` (`log.go`; dsv-retire-3, 2026-11-26, mit-pdos/etcd-grove#49 step 3), from
 the translation: `New` puts `ioutil.Discard` in place of the `nil` writer, keeps it if it is a
 `LevelWriter` and wraps it in a `levelWriterAdapter` otherwise. `Nop()` is `New(nil).Level(Disabled)`;
-zerolog's initializer runs it (`disabledLogger`), `New.wp_proof` is `wp_New_nil`.
+zerolog's initializer runs it (`disabledLogger`), `New.wp_proof` is `wp_New_nil`. The definitions:
+`NewNilDefs.lean`.
 -/
 module
 
-public import Rabia.Proof.github_com.rs.zerolog.Base
+public import Rabia.Proof.github_com.rs.zerolog.NewNilDefs
 
 @[expose] public section
 
@@ -19,25 +20,6 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 namespace github_com.rs.zerolog
-
-section def_
-variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
-
-/-- The writer `New(w)` gives its logger for a non-`nil` writer `w` (`log.go`): `w` itself if it is a
-`LevelWriter`, else `w` wrapped in a `levelWriterAdapter`. -/
-def newLevelWriter (w : GoInterface) : GoInterface :=
-  match w with
-  | GoInterface.ok ii =>
-    if go.typeSetContains ii.ty LevelWriter.ty = true then w
-    else interface.mkOk levelWriterAdapter.ty #({ Writer' := w } : levelWriterAdapter)
-  | GoInterface.nil => interface.mkOk levelWriterAdapter.ty #({ Writer' := w } : levelWriterAdapter)
-
-/-- The logger `New` returns for the writer `w` (`New(nil)`: `w` is `ioutil.Discard`'s value). -/
-def newLogger (w : GoInterface) : Logger :=
-  { w' := newLevelWriter w, level' := W8 (-1), sampler' := GoInterface.nil, context' := slice.nil,
-    hooks' := slice.nil, stack' := false }
-
-end def_
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]

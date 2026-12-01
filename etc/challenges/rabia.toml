@@ -1,0 +1,69 @@
+# rabia's proving challenge (etc/challenge-export.py rabia DIR; notes/plain-export.md): a plain example
+# (notes/rabia-plain-plan.md), its Lean in the part Rabia/. Nothing here is generated or trusted: the
+# statement is the hand-written file below, exported byte for byte.
+
+title = "rabia"
+# etc/goose.py's project (the challenge's `goose.py --check --project`)
+project = "rabia"
+# the part (Rabia/{Code,GeneratedProof,Spec,Proof}/) and the system's Go module (with the driver package
+# in it: the comparator configuration's test=)
+root = "Rabia"
+go_dir = "examples/dsverify/rabia"
+go_pkg_dir = "examples/rabianet"
+
+# the goal: `theorem <theorem> : <theorem>.spec` in namespace Perennial.<namespace>, stated in the module
+# `statement`, proved in the module `proof` (shipped as a `sorry` stub). The goal is `rabia_robust_of`,
+# `rabia_robust.spec` from go-redis's initializer's hypothesis (the class `InitHyp`, the main tree's
+# generated `Proof/github_com/go_redis/redis/v8/Init.lean`), while notes/rabia-plain-plan.md §7 Q1 is
+# open (zeldovich-coordinator, #76 comment 7324860296): `rabia_robust.spec` alone is not provable without
+# it. When Q1 is decided, the goal becomes `rabia_robust`.
+statement = "Rabia.Spec.rabia.examples.rabianet.TopLevelRobustness"
+proof = "Rabia.Proof.rabia.examples.rabianet.TopLevelRobustness"
+namespace = "rabia.examples.rabianet"
+theorem = "rabia_robust_of"
+
+# the example's own Lean trees (module prefixes): the export leaves out every module under them but the
+# statement's closure and `give`; and its Lean package path, whose modules anywhere in the tree (outside
+# the translations) must be the given ones (the leak check)
+proof_roots = ["Rabia.Spec", "Rabia.Proof"]
+owned = "rabia"
+# the package facts and gen-init's initializers and package table of every package of the part (Rabia's,
+# zerolog's, gogo's); `**` any name parts; never a proof (tier spec or defs only). Besides, what gen-init's
+# outputs import: the part's registrations of external initializers (`runtime.PkgInitDsv`, generated), and
+# the two zerolog lemmas its generated initializers apply (`NewNil`: `New(nil)` and `Nop()`, which
+# zerolog's initializer runs; `internal.json.InitLoop`: `internal/json`'s `init` loop), library facts of
+# zerolog's code, not of Rabia's
+give = [
+  "Rabia.Proof.**.Base",
+  "Rabia.Proof.**.Init",
+  "Rabia.Proof.**.PkgTable",
+  "Rabia.Proof.runtime.PkgInitDsv",
+  "Rabia.Proof.github_com.rs.zerolog.NewNil",
+  "Rabia.Proof.github_com.rs.zerolog.internal.json.InitLoop",
+]
+# the trust-base baseline of the example's own proof
+tcb_collection = "etc/tcb-collections/rabia.txt"
+
+# the trust-boundary axioms the proof rests on (etc/tcb-collections/rabia.txt, its 12 `axiom` lines,
+# 2026-12-01), allowlisted by name (no KitLibs: zeldovich-coordinator, #76 comment 7324860296). The
+# export gives each one's declaring module (gogo's and zerolog's are the part's,
+# `Rabia/Proof/github_com/{gogo,rs}/`) with the part's modules it imports.
+allowed_axioms = [
+  { name = "Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'", why = "gogo/protobuf's gogoproto initializer establishes its package fact: translated names only, its untranslated init code runs at program start and returns (review notes/axiom-review/dsv-inits/github-com-gogo-protobuf-gogoproto.md)" },
+  { name = "Perennial.github_com.gogo.protobuf.proto.wp_initialize'", why = "gogo/protobuf's proto initializer establishes its package fact: translated names only, its untranslated init code runs at program start and returns (review notes/axiom-review/dsv-inits/github-com-gogo-protobuf-proto.md)" },
+  { name = "Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType", why = "proto.RegisterEnum(\"message.MsgType\", ...), called once in rabia's message init with the package state, writes enumValueMaps and returns (gogo/protobuf v1.3.2 proto/properties.go; review notes/axiom-review/dsv-fix4/gogo-proto-register.md)" },
+  { name = "Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof", why = "proto.RegisterFile(filename, descriptor) with the package state writes protoFiles[filename] and returns (gogo/protobuf v1.3.2; review notes/axiom-review/dsv-fix4/gogo-proto-register.md)" },
+  { name = "Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof", why = "proto.RegisterType(x, name) on a non-nil interface with the package state writes protoTypedNils/revProtoTypes and returns, a duplicate only logged (gogo/protobuf v1.3.2; review notes/axiom-review/dsv-fix4/gogo-proto-register.md)" },
+  { name = "Perennial.github_com.rs.zerolog.Event.Bool.wp_proof", why = "zerolog v1.23.0 (*Event).Bool(k, x) with the event's token returns its receiver with the token (nil event: returns nil) (review notes/axiom-review/dsv-fix4/zerolog.md)" },
+  { name = "Perennial.github_com.rs.zerolog.Event.Float64.wp_proof", why = "zerolog v1.23.0 (*Event).Float64(k, x) with the event's token returns its receiver with the token (nil event: returns nil) (review notes/axiom-review/dsv-fix4/zerolog.md)" },
+  { name = "Perennial.github_com.rs.zerolog.Event.Int.wp_proof", why = "zerolog v1.23.0 (*Event).Int(k, x) with the event's token returns its receiver with the token (nil event: returns nil) (review notes/axiom-review/dsv-fix4/zerolog.md)" },
+  { name = "Perennial.github_com.rs.zerolog.Event.Msg.wp_proof", why = "zerolog v1.23.0 (*Event).Msg(msg) with the event's token writes the event and returns, consuming the token (nil event: returns at once) (review notes/axiom-review/dsv-fix4/zerolog.md)" },
+  { name = "Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof", why = "zerolog v1.23.0 (*Event).Uint32(k, x) with the event's token returns its receiver with the token (nil event: returns nil) (review notes/axiom-review/dsv-fix4/zerolog.md)" },
+  { name = "Perennial.os.signal.Notify.wp_proofQuietSigs", why = "environment claim: rabia's SigListen, signal.Notify(c, SIGINT, SIGTERM), never delivers a signal to c, since nobody sends SIGINT or SIGTERM to the deployment's processes (review notes/axiom-review/dsv-fix4/os-signal-notify.md)" },
+  { name = "Perennial.runtime.initFuncsOk", why = "runtime's untranslated init functions (names only) return without panicking: Go runs them at every program start" },
+]
+
+# the opening prompt's sentences about the system (etc/challenges/challenge-prompt.txt)
+[prompt]
+system = "a key-value store replicated by Rabia's randomized consensus over Go's net, for every deployment the driver accepts, from go-redis's initializer's hypothesis (`InitHyp`, a premise of the goal)"
+check = "whose driver runs a linearizability check of the clients' history"

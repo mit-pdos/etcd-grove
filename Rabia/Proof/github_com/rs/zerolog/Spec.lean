@@ -33,7 +33,7 @@ defined: `lg = newLogger w` for `ioutil.Discard`'s value `w`; opaque until then)
 -/
 module
 
-public import Rabia.Proof.github_com.rs.zerolog.NewNil
+public import Rabia.Proof.github_com.rs.zerolog.NewNilDefs
 
 @[expose] public section
 
@@ -47,7 +47,7 @@ section logger
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 
-/-- `lg` was made by `New(nil)` (the file header): it is `newLogger w` (`NewNil.lean`: the writer
+/-- `lg` was made by `New(nil)` (the file header): it is `newLogger w` (`NewNilDefs.lean`: the writer
 `ioutil.Discard`'s value `w`, as a `LevelWriter`, level `TraceLevel`, the other fields zero), for `w`
 the value `ioutil.Discard` holds for good. (dsv-retire-3, 2026-11-26: opaque until then.) -/
 def loggerMade (lg : Logger) : IProp GF :=

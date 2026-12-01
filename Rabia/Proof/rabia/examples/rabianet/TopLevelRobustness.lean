@@ -16,8 +16,8 @@ every deployment `d`, as vr's and swiftpaxos's (notes/rabia-plain-plan.md §8, "
 
 **Not closed yet: go-redis's initializer** (notes/rabia-plain-plan.md §7 Q1). The machines' boot
 takes it as the class `github_com.go_redis.redis.v8.InitHyp` (the generated `Init`'s, `BootLinked`),
-so the theorem here is `rabia_robust_of`, which takes exactly that hypothesis (at every machine's
-heap) and proves `rabia_robust.spec`; `rabia_robust` itself waits on the decision of Q1.
+so the theorem here is `rabia_robust_of` (`rabia_robust_of.spec`, the statement's file), which takes
+exactly that hypothesis (at every machine's heap) and proves `rabia_robust.spec`; `rabia_robust` itself waits on the decision of Q1.
 -/
 module
 
@@ -53,11 +53,8 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 /-- **rabia, over every deployment** (see the statement's file), from go-redis's initializer's
 hypothesis (`InitHyp`, at every machine's heap; notes/rabia-plain-plan.md §7 Q1). -/
-theorem rabia_robust_of
-    (hri : ∀ [GoGlobalContext] [HeapGS .hasLC remoteGF] [go.Semantics],
-      github_com.go_redis.redis.v8.InitHyp remoteGF) :
-    rabia_robust.spec := by
-  intro gctx lctx sem s0 d σ g threads hfresh hg hl
+theorem rabia_robust_of : rabia_robust_of.spec := by
+  intro hri gctx lctx sem s0 d σ g threads hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ rabia_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
