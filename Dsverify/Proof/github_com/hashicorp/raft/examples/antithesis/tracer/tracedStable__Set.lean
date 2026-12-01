@@ -41,41 +41,44 @@ set_option goose.wp.extras true
 theorem tracedStable.Set.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec (GF := GF)) (wp_Name : Name.spec (GF := GF))
     (wp_evStableSetS : evStableSetS.spec (GF := GF)) (wp_Begin : Sink.Begin.spec (GF := GF))
     (wp_End : Sink.End.spec (GF := GF)) : tracedStable.Set.spec (GF := GF) := by
-  intro s tc x own Ws Ar Cl key vs kb vb
+  intro s tc x own Ws Wb Ar Cl key vs kb vb
   wp_start as ⟨#Hts, #Hk, #Hv, HW⟩
   iunfold isTStable at Hts
-  icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hst, #Hsync, #Hlaw⟩
+  icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hsync, %Wi, %Aw, %Cw, #Hst, #Hlaw, #Hcm⟩
   ihave #Htr' := Htr
   iunfold isTracer at Htr'
   icases Htr' with ⟨%sk, %ch, %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
   iunfold isStableStore at Hst
   icases Hst with ⟨-, #HSetU, -, #HSet⟩
   wp_auto
-  wp_apply wp_beforeWrite t tc γa false $$ [$Htr $Hsync]
+  iunfold stWriteLaw at Hlaw
+  ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.set kb vb) %false %(fun h => absurd h (by decide)) HW
+  wp_apply wp_beforeWrite t tc γa false P $$ [$Htr $Hsy] as HP
   try wp_auto
   wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -
   wp_apply (wp_bytes_to_string vs vb DFrac.discard) $$ [$Hv] as -
   wp_apply wp_Name vb
   wp_apply wp_evStableSetS kb (nameV vb) as %p Hp
   wp_apply wp_Begin sk tc.sc p (evStableSetSV kb (nameV vb))
-      (fun r => iprop(Ws (.set kb vb) ∗ Ar (.set kb vb) ∗ (Cl (.set kb vb) ={⊤}=∗ tc.sc.R r)))
-      $$ [$Hsink $Hp HW] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
+      (fun r => iprop(Wi (.set kb vb) ∗ Aw (.set kb vb) ∗ (Cw (.set kb vb) ={⊤}=∗ tc.sc.R r)))
+      $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
   · iintro %r
-    iunfold stWriteLaw at Hlaw
     rw [show evStableSetSV kb (nameV vb) = stEvV (.set kb vb) from rfl]
-    iapply Hlaw $$ %(.set kb vb) %r HW
+    iapply Hrep $$ HP %r
   try wp_auto
   wp_bind (App (App (Val #(methods _ _ _)) _) _)
-  iapply (wp_wand (Φ := fun w => iprop(⌜w = #interface.nil⌝ ∗ Cl (.set kb vb) ∗ Φ #interface.nil))) $$ [HW HAr HΦ]
+  iapply (wp_wand (Φ := fun w => iprop(⌜w = #interface.nil⌝ ∗ Cw (.set kb vb) ∗ Φ #interface.nil))) $$ [HW HAr HΦ]
   · iapply HSet $$ %key %vs %kb %vb %_ Hk Hv HW
     iintro HW
     iapply ncau_mono own (fun st => own ({ st with bytes := st.bytes.insert kb vb }))
-      (fun _ => iprop(Cl (.set kb vb) ∗ Φ #interface.nil)) _ $$ []
+      (fun _ => iprop(Cw (.set kb vb) ∗ Φ #interface.nil)) _ $$ []
     · iintro %_ ⟨HCl, HΦ⟩
       iframe HCl HΦ
       ipureintro; rfl
-    iapply ncau_arm own (fun st => { st with bytes := st.bytes.insert kb vb }) (Ar (.set kb vb)) (Cl (.set kb vb)) (Φ #interface.nil) $$ HAr
-    iapply HΦ $$ HW
+    iunfold commitLaw at Hcm
+    ihave Hc := Hcm $$ %(StableOp.set kb vb)
+    iapply ncau_commit own (fun st => { st with bytes := st.bytes.insert kb vb }) (Wi (.set kb vb)) (Wb (.set kb vb)) (Aw (.set kb vb)) (Ar (.set kb vb))
+      (Cl (.set kb vb)) (Cw (.set kb vb)) (Φ #interface.nil) $$ Hc HW HAr HΦ
   iintro %w ⟨%Hw, HCl', HΦ⟩
   subst Hw
   imod HCl $$ HCl' with HR

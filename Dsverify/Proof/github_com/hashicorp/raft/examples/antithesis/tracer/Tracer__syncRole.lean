@@ -44,8 +44,8 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     Tracer.syncRole.spec (GF := GF) := by
-  intro t tc γa Q
-  wp_start as ⟨#Ht, HQs⟩
+  intro t tc γa dn Q
+  wp_start as ⟨#Ht, Hdn, HQs⟩
   ihave #Ht' := Ht
   iunfold isTracer at Ht'
   icases Ht' with ⟨%s, %ch, %rm, %fm, #Hs, #Hsink, -, -, #Hrm, #Hrl, -, -⟩
@@ -54,20 +54,22 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_raftOrNil t tc γa $$ [$Ht] as %r Hr
+  wp_apply wp_raftOrNil t tc γa dn $$ [$Ht $Hdn] as %r Hr
   (try wp_auto)
-  icases Hr with (%hn | #Hraft)
-  · subst hn
+  icases Hr with (⟨%hn, %hdn⟩ | ⟨%Hrnn, %nm, #Hraft, #Hreg⟩)
+  · subst hn hdn
     (try wp_auto)
+    unfold syncArg
     icases HQs with ⟨HQ, -⟩
     iapply HΦ
     iframe
+  ihave Hstep : syncStep tc Q $$ [HQs]
+  · cases dn
+    · unfold syncArg; icases HQs with ⟨-, H⟩; iexact H
+    · unfold syncArg; iexact HQs
   wp_if_destruct
-  · icases HQs with ⟨HQ, -⟩
-    (try wp_auto)
-    iapply HΦ
-    iframe
-  icases HQs with ⟨-, Hstep⟩
+  · exfalso
+    first | exact Hrnn Hif | exact Hif Hrnn | exact Hrnn (of_decide_eq_true Hif) | exact Hrnn (by simpa using Hif)
   (try wp_auto)
   wp_apply wp_Lock rm (roleInv t tc) as ⟨Hown, Hinv⟩
   · iexact Hrl
@@ -75,8 +77,11 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   iunfold roleInv at Hinv
   icases Hinv with ⟨%old, Hlr, HR⟩
   iunfold syncStep at Hstep
-  ihave Hpk := Hstep $$ %old HR
-  wp_apply wp_State.2.2 r tc.γ tc.rc tc.i (fun st => roleStep1 tc old (roleNameV (uint.nat st)) Q)
+  ihave #Hex : (∃ (r' : Loc) (nm' : github_com.hashicorp.raft.RNames),
+      github_com.hashicorp.raft.isRaft r' tc.γ { tc.rc with names := nm' } tc.i) $$ []
+  · iexists r, nm; iexact Hraft
+  ihave Hpk := Hstep $$ %old HR Hex Hreg
+  wp_apply wp_State.2.2 r tc.γ { tc.rc with names := nm } tc.i (fun st => roleStep1 tc old (roleNameV (uint.nat st)) Q)
     $$ [$Hraft Hpk] as %st Hst
   · iexact Hpk
   wp_apply wp_roleName st

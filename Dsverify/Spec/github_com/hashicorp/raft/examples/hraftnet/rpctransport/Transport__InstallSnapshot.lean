@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Instal
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗ args ↦{dq} rq ∗ github_com.hashicorp.raft.isReq γ rq snd j T s st b ∗ resp ↦ rp0 ∗ github_com.hashicorp.raft.snapStream data snapP s b ∗ (github_com.hashicorp.raft.ChanAnn.req (wa j) (.is snd T s st)) }}
       (App (App (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"InstallSnapshot")) (Val #id)) (Val #(j : GoString))) (Val #args)) (Val #resp)) (Val #(GoInterface.ok data)))
     {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
-        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.InstallSnapshotResponse, resp ↦ rp ∗ github_com.hashicorp.raft.isResp γ rp ∗ github_com.hashicorp.raft.ChanAnn.resp (wa j) (.is snd T s st) true (uint.nat rp.Term')) ∨
+        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.InstallSnapshotResponse, resp ↦ rp ∗ github_com.hashicorp.raft.isResp γ rp ∗ (∃ γc : SpscNames, github_com.hashicorp.raft.ChanAnn.resp (wa j) (.is snd T s st) γc true (uint.nat rp.Term'))) ∨
          (errStr err ∗ resp ↦ rp0)) }}
 
 end spec

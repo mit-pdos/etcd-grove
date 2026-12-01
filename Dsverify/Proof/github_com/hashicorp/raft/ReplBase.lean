@@ -117,7 +117,7 @@ theorem ledQ_raft (γ : GNames) (rc : RCtx GF) (i : SID) (T k : Nat) (Q : List S
   iexists m
   isplitr; · ipureintro; exact hm
   unfold matchJ
-  icases H with (⟨-, #H⟩ | ⟨#H, -⟩ | ⟨#H, -⟩)
+  icases H with (⟨-, #H⟩ | ⟨#H, -⟩ | ⟨-, #H, -⟩)
   · ileft; iexact H
   · ileft; iexact H
   · iright; iexact H
@@ -257,9 +257,9 @@ theorem replFields_elim (s : Loc) :
 /-- A replication goroutine's resources as its loop uses them. -/
 theorem replOwn_fields (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (s : Loc) :
     replOwn (GF := GF) r γ rc i T s ⊢ ∃ j : SID, replShared r γ rc i T j s ∗ leaderIs γ T i ∗
-      termLb γ i T ∗ (∃ γs : StopNames, replStopCh s γs) ∗ replFields s := by
+      termLb γ i T ∗ rc.hk.elect.led i T ∗ (∃ γs : StopNames, replStopCh s γs) ∗ replFields s := by
   unfold replOwn replFields nextHalf
-  iintro ⟨%j, Hs, Hl, Hlb, Hst, Hf, Ha, Hn⟩
+  iintro ⟨%j, Hs, Hl, Hlb, Hled, Hst, Hf, Ha, Hn⟩
   iexists j
   iframe
 
@@ -391,7 +391,9 @@ theorem termLb_bound (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) 
   imod later_exists_except0 $$ HX with ⟨%X, HX⟩
   unfold durBody
   icases HX with ⟨Hs, Hdv, Hlc, >Htc, Hcc, Hsv, Hst, >Htv2, Hrest⟩
-  ihave %Heq := ghostVar_agree _ _ _ _ _ $$ Htv Htv2
+  ihave ⟨Htv2, Htv, %Heq'⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv2 Htv]
+  · iframe
+  have Heq := Heq'.2.symm
   ihave %Hle := termCouple_lb γ i X.s.term T $$ [Htc]
   · iframe Htc; iexact Hlb
   imod Hcl2 $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv2 Hrest] with -
@@ -660,14 +662,15 @@ theorem wp_storeUint64_cell (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF :
   imodintro
   iapply HΦ $$ Hh
 
-theorem aeValid_of_reads (γ : GNames) (i : SID) (T prev pt : Nat) (ents : List Entry) (lci : Nat) :
+theorem aeValid_of_reads (γ : GNames) (i : SID) (T prev pt : Nat) (ents : List Entry) (lci : Nat)
+    (hlen : ents.length ≤ 64) :
     leaderIs (GF := GF) γ T i ∗ orStale γ i T (prevOk γ T prev pt) ∗
       orStale γ i T (entsOk γ T prev ents) ∗ orStale γ i T (lciOk γ T lci) ⊢
     orStale γ i T (aeValid γ T prev pt ents lci) := by
   iintro ⟨#Hl, #Hp | #Hp, #He | #He, #Hc | #Hc⟩
   all_goals first | (iright; iexact Hp) | (iright; iexact He) | (iright; iexact Hc) | skip
   ileft
-  iapply aeValid_intro γ T prev pt ents lci i
+  iapply aeValid_intro γ T prev pt ents lci i hlen
   unfold prevOk entsOk
   iframe #
 

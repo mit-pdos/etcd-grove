@@ -19,7 +19,7 @@ public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server2.Base
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server3.Base
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server4.Base
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server5.Base
-public import Dsverify.Proof.raxos.examples.quepaxanet.StartAddr
+public import Dsverify.Proof.raxos.examples.quepaxanet.Addrs
 public import Net.Statement.DistDeploy
 public import Robustness.Statement
 
@@ -47,7 +47,7 @@ def boot [GoGlobalContext] (init : val) (main : GoString) : Expr :=
 def system [GoGlobalContext] (σ : Nat → state) : List (Expr × state) :=
   [(boot cmd.orch.initialize' cmd.orch.main, σ 0), (boot cmd.client0.initialize' cmd.client0.main, σ 1), (boot cmd.client1.initialize' cmd.client1.main, σ 2), (boot cmd.client2.initialize' cmd.client2.main, σ 3), (boot cmd.client3.initialize' cmd.client3.main, σ 4), (boot cmd.client4.initialize' cmd.client4.main, σ 5), (boot cmd.client5.initialize' cmd.client5.main, σ 6), (boot cmd.server1.initialize' cmd.server1.main, σ 7), (boot cmd.server2.initialize' cmd.server2.main, σ 8), (boot cmd.server3.initialize' cmd.server3.main, σ 9), (boot cmd.server4.initialize' cmd.server4.main, σ 10), (boot cmd.server5.initialize' cmd.server5.main, σ 11)]
 
-/-- The deployment's listed addresses (`StartAddr.lean`'s `kitAddrs`): every address a machine
+/-- The deployment's listed addresses (`Addrs.lean`'s `kitAddrs`): every address a machine
 listens at or dials, but the proxies' and the recorders' ports, which the servers listen at as
 wildcards (`0.0.0.0:port`, `kitLis`) and the others dial at `127.0.0.1:port`. -/
 def quepaxaKitAddrs : List GoString := kitAddrs

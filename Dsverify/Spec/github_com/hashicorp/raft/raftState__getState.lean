@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).getState`: Called through `*Raft` (promoted). Strong form: with a fraction of the role ghost variable (the main goroutine's half, or a quarter it lent, #68 H2 R6), the exact value; weak form: one of the three states; (#68 H2b, helper rx) peek form: the client's step `Q` at the read, with its mirror of the role (`rc.hk.elect.role i`) at the value read. -/
+/-- `(*raftState).getState`: Called through `*Raft` (promoted). Strong form: with a fraction of the role ghost variable (the main goroutine's half, or a quarter it lent, #68 H2 R6), the exact value; weak form: one of the three states; (#68 H2b, helper rx) peek form: the client's step `Q` at the read, with its mirror of the role (`rc.hk.elect.role i`) and (#68 H2b, helper rp) the cell's half of the role ghost at the value read. -/
 abbrev github_com.hashicorp.raft.raftState.getState.spec : Prop :=
   (∀ (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc i ∗ ghostVar rc.dur.role q st }}
@@ -36,7 +36,8 @@ abbrev github_com.hashicorp.raft.raftState.getState.spec : Prop :=
   {{ (st : w32), RET #st; ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ }}) ∧
   (∀ (r : Loc) (rc : RCtx GF) (i : SID) (Q : w32 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc i ∗
-     (∀ st : w32, rc.hk.elect.role i st ={⊤ \ ↑stateN}=∗ rc.hk.elect.role i st ∗ Q st) }}
+     (∀ st : w32, rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
+       rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗ Q st) }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getState")) (Val #()))
   {{ (st : w32), RET #st; Q st }})
 

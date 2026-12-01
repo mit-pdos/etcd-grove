@@ -48,6 +48,14 @@ abbrev PEntry := github_com.hashicorp.raft.proto.Entry
 none). -/
 def nameOf (i : SID) : Str := if i = [] then [] else go!"raft" ++ i
 
+theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
+  unfold nameOf at h
+  split at h <;> split at h
+  · rename_i hi hj; rw [hi, hj]
+  · exact absurd h.symm (by simp)
+  · exact absurd h (by simp)
+  · exact List.append_cancel_left h
+
 /-- The report's name of an entry type (`tracer.typeName`), by raft's `LogType` number. -/
 def kindName (k : Nat) : Str :=
   if k = kCommand then go!"command" else if k = kNoop then go!"noop"
@@ -192,6 +200,12 @@ structure NodeV where
 
 /-- The view's durable state as the checker holds it. -/
 def NodeV.cur (v : NodeV) : Dur := v.dur.after v.ann
+
+/-- (moved from `Sim/Logs.lean`, helper bt) A node's view before its boot: its stores bootstrapped (term 1, no vote, the configuration entry
+`g`), nothing announced, a follower, nothing applied, no request in flight. -/
+def bootV (g : PEntry) : NodeV :=
+  { dur := { term := 1, vterm := 0, vcand := [], log := [g] }, ann := none, role := follower, applied := 0,
+    flight := none }
 
 /-! ## The relation -/
 
@@ -645,6 +659,10 @@ inductive Tok where
   | cidx (n : Str) (c : Int)
   /-- (helper sf) the commit `c` is recorded at a term `≤ T`, or `T` is over (`RecI`; `sendAppend`'s `RecOk`). -/
   | recd (T : Int) (c : Int)
+  /-- (helper fo) the commit `c` is recorded at a term `≤ T` (`RecI`, without `recd`'s "or `T` is over"): minted by a
+  follower's success reply at its term (`cidxRec` with the reply's `Tok.cidx`), so that the leader the follower later
+  becomes can send its commit index (`sendAppend`'s `RecOk`) even once the follower's term is over. -/
+  | reci (T : Int) (c : Int)
 
 /-- The position of the name `n` (`State.pos`, as a `Nat`; `0` off `Server`, never used there). -/
 def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
@@ -677,6 +695,7 @@ def TokOk (S : State) : Tok → Prop
   | .ready n => n ∈ S.ready
   | .cidx n c => S.commitIndex[posN S n]! ≥ c
   | .recd T c => S.over T = true ∨ RecI S T c
+  | .reci T c => RecI S T c
 
 /-! ## Taking a report -/
 

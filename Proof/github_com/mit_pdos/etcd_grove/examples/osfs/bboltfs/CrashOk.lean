@@ -95,7 +95,7 @@ theorem kc_cand {Q : OsState → OsState → Prop} {i : Ino} {s : CSt} {fo : Opt
     (hwf : s.Wf) (hcut0 : s.m.cut = none) (hbz : BusyOk s)
     (h : CrashSeenR Q i s.vmeta s.vruns (s.toks i) fo) :
     ∃ (st st' : OsState) (f : OsFile), OsCrash st st' ∧ Q st st' ∧ st'.fs.files !! i = fo ∧
-      st.fs.files !! i = some f ∧ s.vmeta.lo ≤ f.sizeLo ∧
+      st.fs.files !! i = some f ∧ (∀ x, f.crashSizes x → s.vmeta.lo ≤ x) ∧
       ∀ b c, s.kc b = some c → f.cand b = c := by
   obtain ⟨st, st', Γb, Γm, Γf, Γt, hwfs, hcoh, hcr, hQ, hfo, hm, hrs, -, hts⟩ := h
   obtain ⟨f, hf, hmo⟩ := hcoh.meta_some i _ hm
@@ -245,7 +245,7 @@ theorem crashImg_of {i : Ino} {s : CSt} {f : OsFile} (hwf : s.Wf) (hcut : s.m.cu
     rw [if_pos hpg]
     rcases hcand b with ⟨q, hq⟩ | ⟨hl, h0⟩
     · exact .inl ⟨q, by rw [← hkc b c hc]; exact hq⟩
-    · exact .inr ⟨Nat.le_trans hlo0 hl, h0⟩
+    · obtain ⟨x, hx, hl⟩ := hl; exact .inr ⟨Nat.le_trans (hlo0 x hx) hl, h0⟩
   · obtain ⟨n, hn⟩ := hQ i f0 _ hf0 hfo j hj hsz hv
     exact ⟨n, fun k hk c hc => by rw [hn k hk, hkc _ c hc]⟩
 

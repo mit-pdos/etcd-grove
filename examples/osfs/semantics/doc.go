@@ -38,19 +38,28 @@
 //	data_torn_source_page.go      a write torn at a source page (A)  CrashFile (measured)
 //	data_mixed_writeback.go       a rewrite during writeback (B)     CrashFile (measured)
 //	data_failed_fsync.go          a failed fsync changes nothing     Fsync
-//	data_sizes_since_sync.go      any size in [sizeLo, sizeHi]       OsFile.sizeLo/sizeHi, CrashFile
+//	data_sizes_since_sync.go      crash sizes since the last sync:   OsFile.crashSizes (ofDisk, synced,
+//	                              the synced size, each ftruncate's  land), CrashFile
+//	                              target, any size a pwrite or
+//	                              fallocate passed through
+//	data_inflight_pwrite_size.go  a pwrite in flight: a size between CrashFile (in-flight, not isTrunc),
+//	                              a crash size and its target        OsChange.ofWrite, PWriteStart/Finish
+//	                              (measured, 2026-11-29)
+//	data_inflight_truncate_size.go  an ftruncate in flight, crash    CrashFile (in-flight, isTrunc),
+//	                              before it lands: a crash size or   OsChange.ofResize, FtruncateStart/Finish
+//	                              its target exactly (measured)
 //	data_resize_chunks.go         partial fallocate (F5)             CrashFile (targets), FallocFinish
-//	data_truncate_size_exact.go   an ftruncate's size is exact       OsFile.szCrash, OsChangeKind.isTrunc, CrashFile
+//	data_truncate_size_exact.go   an ftruncate's size is exact       OsFile.crashSizes, OsChangeKind.isTrunc, CrashFile
 //	                              (pending review)
+//	data_truncate_grow_whole_pages.go  a grow's crash size: whole pages  OsFile.crashSizes's client (bbolt bDur_okS), truncgrow/
 //	data_durable_zeros.go         pages past a durable size: zeros   diskByte, OsFile.ofDisk, OsFile.synced
 //	data_append_old_block.go      the end's block is not ordered     diskByte (the end's page), CrashFile
-//	data_writeback_tail_zeros.go  writeback zeroes the end's tail    CrashFile (zero at or past sizeLo)
+//	data_writeback_tail_zeros.go  writeback zeroes the end's tail    CrashFile (zero at or past a crash size)
 //	data_truncate_tail_zeros.go   ftruncate zeroes the end's page    OsChange.ofResize (pageEnd), pageEnd
 //	data_extension_zeros.go       extensions read zeros (F3 refuted) OsFile.resized, OsFile.written
 //	data_keep_size.go             FALLOC_FL_KEEP_SIZE: no change     FallocKeep
 //	data_short_io.go              short and failed pread/pwrite      PRead, PWriteFinish
 //	data_inflight_changes.go      changes in flight (one per file)   OsChange, announce, land, BusyAt, osHole
-//	data_resize_stamps.go         resize stamps (bookkeeping only)   OsFile.rzs, OsChangeKind.isResize, announce
 //	data_maxbytes.go              no byte at or past s_maxbytes      maxBytes, PWriteFinish, FtruncateFinish,
 //	                              (pending review)                   FallocFinish, CrashFile, FsInit, OsWf.sizes
 //
@@ -129,8 +138,10 @@
 //
 //	premise_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
 //	premise_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
-//	                              (etcd's crash theorems; pending    AsOfOne, AsOfW, W1Sat
-//	                              review, D6 Q2, 2026-11-24)
+//	premise_w1_one_moment.go      an accepted WAL frame's core is    W1, AsOfOne, AsOfW, frameCore,
+//	                              as of one moment (etcd's WAL;      acceptsFiles, W1Sat (wal/W1.lean)
+//	                              approved 2026-11-29; Type field
+//	                              in the core, 2026-11-30)
 //	premise_no_io_err.go          no I/O error on chosen files       NoIoErr, IoSet, IoCovers, ErrnoZero
 //	                              (assumed; user, 2026-11-15)        (NoIoErr.lean: noIoErr_keeps)
 //	                              + OFD lock requests, dir reads     IoCovers "OfdLock"/"DirReadNext",

@@ -1097,11 +1097,11 @@ theorem HistG_grow_with (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
   · iframe
   ihave Hs := SnapG_grow γ σ σ' hP hGr0 $$ Hs
   unfold OpsG
-  icases HO with ⟨%O, %hO, HO⟩
+  icases HO with ⟨%O, %hO, %hOc, HO⟩
   imodintro
   isplitr [HR]
   · iframe
-    ipureintro; exact OpsOK_mono hLc gCC hO
+    ipureintro; exact ⟨OpsOK_mono hLc gCC hO, hOc⟩
   · iexact HR
 
 theorem HistG_grow (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
@@ -1583,7 +1583,7 @@ theorem H_AEok (σ : PState) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
     HistG (GF := GF) γ σ ∗ aeValid γ T prev pt ents lci ⊢
       HistG γ σ ∗ ⌜AEok σ T prev pt ents lci⌝ := by
   unfold aeValid lciOk
-  iintro ⟨H, ⟨%ℓ, #Hl⟩, #Hp, #He, #Hc⟩
+  iintro ⟨H, ⟨%ℓ, #Hl⟩, #Hp, #He, #Hc, -⟩
   ihave ⟨H, %hl⟩ := H_leader_lookup γ σ T ℓ $$ [H]
   · isplitl [H]; iexact H; iexact Hl
   ihave ⟨H, %he⟩ := H_llog_lookup_list γ σ T ents (fun j => prev + 1 + j) $$ [H]
@@ -1963,6 +1963,22 @@ theorem H_pubOwn_bound (σ : PState) (j : SID) (T k : Nat) :
     HistG (GF := GF) γ σ ∗ pubOwn γ j T k ⊢
       HistG γ σ ∗ pubOwn γ j T k ∗ ⌜∀ k', σ.pubs T k' → σ.leader T = some j → k' ≤ k⌝ := by
   unfold HistG PubMaxG pubOwn
+  iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, HO, HC, Hp, ⟨%PM, Ha, %h⟩, Hs⟩, Hk⟩
+  icombine Ha Hk gives %hlk
+  isplitl [H0 H1 H2 H3 H4 H5 H6 H7 HO HC Hp Ha Hs]
+  · iframe; ipureintro; exact h
+  isplitl [Hk]; · iexact Hk
+  ipureintro
+  intro k' hk' hl
+  obtain ⟨ℓ, m, hl', hpm, hkm⟩ := h.2 T k' hk'
+  rw [hl] at hl'; cases hl'
+  rw [hlk] at hpm; cases hpm; exact hkm
+
+/-- (#68 H2b, helper ci) The leader's bound on its publications, from half of it. -/
+theorem H_pubHalf_bound (σ : PState) (j : SID) (T k : Nat) :
+    HistG (GF := GF) γ σ ∗ pubHalf γ j T k ⊢
+      HistG γ σ ∗ pubHalf γ j T k ∗ ⌜∀ k', σ.pubs T k' → σ.leader T = some j → k' ≤ k⌝ := by
+  unfold HistG PubMaxG pubHalf
   iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, HO, HC, Hp, ⟨%PM, Ha, %h⟩, Hs⟩, Hk⟩
   icombine Ha Hk gives %hlk
   isplitl [H0 H1 H2 H3 H4 H5 H6 H7 HO HC Hp Ha Hs]

@@ -96,12 +96,12 @@ theorem syncLaw_open (tc : TracerCtx GF) : syncLaw tc ⊢ syncStep tc iprop(True
 raft's main goroutine changes its role to `st` and lends the observer its role quarter at `st` and what it
 knows of the change (`obsArg`: for `Leader`, the election won); the role is reported, keeping both. -/
 def obsLaw (tc : TracerCtx GF) : IProp GF :=
-  iprop(□ ∀ (s : github_com.hashicorp.raft.proto.SState) (st : w32),
+  iprop(□ ∀ (s : github_com.hashicorp.raft.proto.SState) (st : w32) (k : Nat),
     github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) -∗
-    roleW tc.rc st -∗
+    roleW tc.rc st -∗ tc.rc.hk.elect.due tc.i st k s.term -∗ github_com.hashicorp.raft.obsDueOk tc.rc false k -∗
     roleStep tc (roleNameV (uint.nat st))
       iprop(github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) ∗
-        roleW tc.rc st))
+        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' s.term ∗ ⌜k' ≠ 1⌝))
 
 instance obsLaw_persistent (tc : TracerCtx GF) : Persistent (obsLaw (GF := GF) tc) := by
   unfold obsLaw; infer_instance
@@ -113,33 +113,48 @@ def bootLastTerm (A : github_com.hashicorp.raft.LogAbs) : w64 :=
     | some e => W64 (e.term : Int)
     | none => W64 0
 
-/-- **The report of the node's boot** (the caller's step, before `NewRaft`, the stores owned): the stored
-term, vote term and vote (`Name`), the log's first index as the store answers it (any), its last index and
-last term (`bootLastTerm`); the stores are kept. -/
-def bootLaw (tc : TracerCtx GF) (ownL : github_com.hashicorp.raft.LogAbs → IProp GF)
-    (ownS : github_com.hashicorp.raft.StableAbs → IProp GF) : IProp GF :=
+/-- **The report of the node's boot** (the caller's step, before `NewRaft`): the stored term, vote term and
+vote (`Name`), the log's first index as the store answers it, its last index and last term (`bootLastTerm`),
+of stores whose contents `A`, `B` and first index satisfy the caller's `P` (helper bt: the deployment's, the
+bootstrapped stores, first index `1`); the caller's one-shot `Pb` (helper bt: the deployment's boot ticket and
+the role pieces) is consumed, and (helper lw) the caller gets `Q` (the deployment's: the node's `Tok.ready`, which
+the boot's acceptance mints and every other law needs). -/
+def bootLaw (tc : TracerCtx GF)
+    (P : github_com.hashicorp.raft.LogAbs → github_com.hashicorp.raft.StableAbs → w64 → Prop)
+    (Pb Q : IProp GF) : IProp GF :=
   iprop(□ ∀ (A : github_com.hashicorp.raft.LogAbs) (B : github_com.hashicorp.raft.StableAbs) (first : w64) (r : Nat),
-    ownL A -∗ ownS B -∗
+    ⌜P A B first⌝ -∗ Pb -∗
     emitStep tc.sc (evBootV ((B.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
         ((B.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0))
         (nameV ((B.bytes.lookup (go!"LastVoteCand" : List w8)).getD [])) first A.hi (bootLastTerm A)) r
-      (fun r' => iprop(tc.sc.R r' ∗ ownL A ∗ ownS B)))
+      (fun r' => iprop(tc.sc.R r' ∗ Q)))
 
-instance bootLaw_persistent (tc : TracerCtx GF) ownL ownS : Persistent (bootLaw (GF := GF) tc ownL ownS) := by
+instance bootLaw_persistent (tc : TracerCtx GF) P Pb Q : Persistent (bootLaw (GF := GF) tc P Pb Q) := by
   unfold bootLaw; infer_instance
+
+/-- (helper bt) **The log store's first index at the contents `A`**: `FirstIndex()` returns `fi` (the boot's
+store: an `InmemStore` whose `lowIndex` its client view keeps, `inmemLogsLo`). -/
+def bootFirstIs (x : GoInterfaceOk) (own : github_com.hashicorp.raft.LogAbs → IProp GF)
+    (A : github_com.hashicorp.raft.LogAbs) (fi : w64) : IProp GF :=
+  iprop(∀ (tid : Nat) (Φ : val → IProp GF), rtok tid -∗ own A -∗
+    (own A -∗ rtok tid -∗ Φ (PairV #fi #interface.nil)) -∗
+    WP (App (Val #(methods x.ty go!"FirstIndex" x.v)) (Val #())) {{ Φ }})
 
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
 next after `k0` (`isFSM`'s `Apply` premises), the server's commit index read as `c` (with its
-provenance); the report `evApply(k, entOf e, c)` keeps the FSM's state. -/
-def applyLaw (tc : TracerCtx GF) (fsmOwn : Nat → IProp GF) : IProp GF :=
+provenance; #68 H2b, helper ci: at least `k`, from raft's `cidxLb`, `Raft.CommitIndex`); the report
+`evApply(k, entOf e, c)`. (Helper fa) `appH` is the caller's FSM position, which the report moves from `k0` to
+`k` (the traced FSM's state carries it beside the store's, so raft's `isFSM` rows pin the last command applied). -/
+def applyLaw (tc : TracerCtx GF) (appH : Nat → IProp GF) : IProp GF :=
   iprop(□ ∀ (k0 k : Nat) (e : github_com.hashicorp.raft.proto.Entry) (c : w64) (r : Nat),
-    fsmOwn k0 -∗ ⌜k0 < k ∧ e.kind = github_com.hashicorp.raft.proto.kCommand⌝ -∗
+    appH k0 -∗ ⌜k0 < k ∧ e.kind = github_com.hashicorp.raft.proto.kCommand⌝ -∗
     github_com.hashicorp.raft.gprot.CIdx tc.γ k e -∗ github_com.hashicorp.raft.gprot.durLb tc.γ tc.i k -∗
     github_com.hashicorp.raft.noCmdBetween tc.γ k0 k -∗ cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗
-    emitStep tc.sc (evApplyV (W64 k) (entOf e) c) r (fun r' => iprop(tc.sc.R r' ∗ fsmOwn k0)))
+    ⌜k ≤ uint.nat c⌝ -∗
+    emitStep tc.sc (evApplyV (W64 k) (entOf e) c) r (fun r' => iprop(tc.sc.R r' ∗ appH k)))
 
-instance applyLaw_persistent (tc : TracerCtx GF) (fsmOwn : Nat → IProp GF) :
-    Persistent (applyLaw (GF := GF) tc fsmOwn) := by
+instance applyLaw_persistent (tc : TracerCtx GF) (appH : Nat → IProp GF) :
+    Persistent (applyLaw (GF := GF) tc appH) := by
   unfold applyLaw; infer_instance
 
 end defs
@@ -216,70 +231,96 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
     Persistent (isTT (GF := GF) tt t tc γa inner snapP wa W C ch) := by
   unfold isTT; infer_instance
 
-/-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`): its `rpc.send`
+/-- (#68 H2b, helper ae) **The sender's premise of an AppendEntries** (raft's transport contract `isTransport`):
+the request the node's own, to another server, the node the leader of its term, its commit index's provenance (a
+leader commit's term at most `T`, helper mx), (helper af) the node observed as the leader of `T` (the hook `led`). -/
+def aeOwnP (tc : TracerCtx GF) (snd j : SID) (T lci : Nat) : IProp GF :=
+  iprop(⌜snd = tc.i ∧ j ≠ tc.i⌝ ∗ github_com.hashicorp.raft.gprot.leaderIs tc.γ T tc.i ∗
+    github_com.hashicorp.raft.cidxProvLe tc.γ tc.rc tc.i T lci ∗ tc.rc.hk.elect.led tc.i T)
+
+instance aeOwnP_persistent tc snd j T lci : Persistent (aeOwnP (GF := GF) tc snd j T lci) := by
+  unfold aeOwnP; infer_instance
+
+/-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`; #68 H2b, helper rf: to
+the server `j`, which is the peer reported, raft's transport contract `isTransport`): its `rpc.send`
 gives the wire's request annotation (which carries the request's copy ticket, `cpAnn`, minted by the
-send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts and the wire's response
-annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
+send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts, the wire's response
+annotation and (#68 H2b, helper ae) the responder's failure witness at the wire's `ns`, which the kit
+transport passes on, in hand) gives raft's (`respAnn`, and `aeFail` at raft's `noSnap`); its `rpc.fail`
+nothing. -/
 def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
-      emitStep tc.sc (evSendV (aeKindV rq) (nameV id) (aeReqV rq ents)) r
+      aeOwnP tc snd j T lci -∗
+      emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.ae snd T prev pt ents lci)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : github_com.hashicorp.raft.AppendEntriesResponse),
-      aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
-      (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV (aeKindV rq) (nameV id) (aeReqV rq ents) (aeRespV rp)) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeOwnP tc snd j T lci -∗
+      aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
+      (∃ γo : SpscNames, (wa j).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term')) -∗
+      github_com.hashicorp.raft.aeFail tc.γ (wa j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
           github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci)))) ∗
-    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
-        (ents : RLog) (r : Nat),
-      emitStep tc.sc (evFailV (aeKindV rq) (nameV id) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+        (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ aeReq tc.γ rq snd T prev pt ents lci ss -∗
+      emitStep tc.sc (evFailV (aeKindV rq) (nameV j) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))
 
 /-- An outgoing RequestVote's reports (as `aeLaw`). -/
 def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (r : Nat),
-      rvReq tc.γ rq c T li lt -∗
-      emitStep tc.sc (evSendV go!"vote" (nameV id) (rvReqV rq)) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗ tc.rc.hk.net.term c T -∗ tc.rc.hk.net.vote c T li lt -∗
+      emitStep tc.sc (evSendV go!"vote" (nameV j) (rvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.rv c T li lt)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (rp : github_com.hashicorp.raft.RequestVoteResponse),
-      rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
-      (wa j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV go!"vote" (nameV id) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗ rvResp tc.γ rp j c T -∗
+      (∃ γo : SpscNames, (wa j).resp (.rv c T li lt) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"vote" (nameV j) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')))) ∗
-    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.RequestVoteRequest) (r : Nat),
-      emitStep tc.sc (evFailV go!"vote" (nameV id) (rvReqV rq)) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      emitStep tc.sc (evFailV go!"vote" (nameV j) (rvReqV rq)) r (fun r' => tc.sc.R r')))
 
 /-- An outgoing pre-vote's reports (as `aeLaw`). -/
 def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T : Nat) (r : Nat),
-      pvReq rq c T -∗
-      emitStep tc.sc (evSendV go!"prevote" (nameV id) (pvReqV rq)) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ ⌜github_com.hashicorp.raft.pvOwn tc.rc.pvd rq⌝ -∗
+      emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T : Nat) (rp : github_com.hashicorp.raft.RequestPreVoteResponse),
-      pvReq rq c T -∗ pvResp tc.γ rp T -∗
-      (wa j).resp (.pv c T) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV go!"prevote" (nameV id) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ pvResp tc.γ rp T -∗
+      (∃ γo : SpscNames, (wa j).resp (.pv c T) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"prevote" (nameV j) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T) rp.Granted' (uint.nat rp.Term')))) ∗
-    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
-      emitStep tc.sc (evFailV go!"prevote" (nameV id) (pvReqV rq)) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      emitStep tc.sc (evFailV go!"prevote" (nameV j) (pvReqV rq)) r (fun r' => tc.sc.R r')))
 
-/-- An outgoing TimeoutNow's reports (as `aeLaw`; raft asks nothing of the response). -/
+/-- An outgoing TimeoutNow's reports (as `aeLaw`; raft asks nothing of the response); (helper tn) its send with
+raft's premises (its own, to another server, observed as leader). -/
 def tnLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c : SID) (r : Nat),
-      tnReq rq c -∗
-      emitStep tc.sc (evSendV go!"timeoutnow" (nameV id) {}) r
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c : SID) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ tnReq rq c -∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗
+      (∃ T : Nat, tc.rc.hk.elect.led tc.i T) -∗
+      emitStep tc.sc (evSendV go!"timeoutnow" (nameV j) {}) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.tn c)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (c : SID),
-      (wa j).resp (.tn c) true 0 -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV go!"timeoutnow" (nameV id) {} {}) r (fun r' => tc.sc.R r')) ∗
-    (□ ∀ (id : GoString) (r : Nat),
-      emitStep tc.sc (evFailV go!"timeoutnow" (nameV id) {}) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (c : SID),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ (∃ γo : SpscNames, (wa j).resp (.tn c) γo true 0) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"timeoutnow" (nameV j) {} {}) r (fun r' => tc.sc.R r')) ∗
+    (□ ∀ (j : SID) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      emitStep tc.sc (evFailV go!"timeoutnow" (nameV j) {}) r (fun r' => tc.sc.R r')))
 
 /-- **The outgoing calls' laws** (the caller's steps): the role report before each call (`syncLaw`), and
 each kind's reports. -/
@@ -352,6 +393,209 @@ theorem bag_nb_recv_au_alt (γ : ChanNames) (ch : Loc) (P : V → IProp GF) (Φ 
     imodintro
     icases HΦ with ⟨-, HΦ⟩
     iexact HΦ
+
+
+/-- (helper fl, C1) **A non-blocking receive on a single-producer channel** that is never closed (`R` false):
+a value sent is received with its resource, the consumer's token moving past it; otherwise the not-ready
+resource `Pnr` (made from the consumer's token, which it keeps). -/
+theorem spsc_nb_recv_au_alt (γ : SpscNames) (ch : Loc) (P : Int → V → IProp GF) (received : List V)
+    (Φ : V → Bool → IProp GF) (Pnr : IProp GF) :
+    ⊢ £ 1 -∗ isSpsc γ ch P (fun _ => iprop(False)) -∗ spscConsumer γ received -∗
+      ((▷ ∀ v, P received.length v -∗ spscConsumer γ (received ++ [v]) -∗ Φ v true) ∧
+        (spscConsumer γ received -∗ Pnr)) -∗
+      nonblockingRecvAuAlt γ.chanName V Φ Pnr := by
+  unfold isSpsc nonblockingRecvAuAlt
+  iintro Hlc ⟨#Hchan, #Hinv⟩ Hcons HΦ
+  iapply ncfupd_of_fupd
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc Hi with Hi
+  icases spscInv_elim _ _ _ $$ Hi with ⟨%s, %sent, %recv, Hch, HsentI, HrecvI, %Hrel, Hm⟩
+  ihave %Heq := (show spscConsumer (GF := GF) γ received ∗ dghostVar γ.spscRecvName (DFrac.own (1 : Qp).half) recv ⊢
+      ⌜received = recv⌝ by unfold spscConsumer; iintro ⟨H1, H2⟩; iapply dghostVar_agree $$ H1 H2) $$ [Hcons HrecvI]
+  · iframe Hcons HrecvI
+  subst Heq
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists s
+  iframe Hch
+  cases s with
+  | Buffered b =>
+    cases b with
+    | nil =>
+      dsimp only
+      iintro Hoc
+      imod Hmask with -
+      imod Hclose $$ [Hoc HsentI HrecvI Hm] with -
+      · inext
+        iapply spscInv_intro γ P _ (.Buffered []) sent received Hrel $$ Hoc HsentI HrecvI Hm
+      imodintro
+      icases HΦ with ⟨-, HΦ⟩
+      iapply HΦ $$ Hcons
+    | cons v rest =>
+      dsimp only
+      iintro Hoc
+      unfold spscConsumer
+      imod dghostVar_update_halves (received ++ [v]) _ _ _ $$ Hcons HrecvI with ⟨Hcons, HrecvI⟩
+      simp only [spscInvMatch]
+      icases (spsc_pop P received v rest).1 $$ Hm with ⟨HPv, Hrest⟩
+      imod Hmask with -
+      imod Hclose $$ [Hoc HsentI HrecvI Hrest] with -
+      · inext
+        iapply spscInv_intro γ P _ (.Buffered rest) sent (received ++ [v]) (by simp [Hrel, inflight])
+          $$ Hoc HsentI HrecvI
+        simp only [spscInvMatch]
+        iexact Hrest
+      imodintro
+      icases HΦ with ⟨HΦ, -⟩
+      iapply HΦ $$ HPv Hcons
+  | SndPending v =>
+    dsimp only
+    iintro Hoc
+    unfold spscConsumer
+    imod dghostVar_update_halves (received ++ [v]) _ _ _ $$ Hcons HrecvI with ⟨Hcons, HrecvI⟩
+    simp only [spscInvMatch]
+    imod Hmask with -
+    imod Hclose $$ [Hoc HsentI HrecvI] with -
+    · inext
+      iapply spscInv_intro γ P _ .RcvCommit sent (received ++ [v]) (by simpa [inflight] using Hrel)
+        $$ Hoc HsentI HrecvI
+      simp only [spscInvMatch]
+      itrivial
+    imodintro
+    icases HΦ with ⟨HΦ, -⟩
+    iapply HΦ $$ Hm Hcons
+  | Closed d =>
+    simp only [spscInvMatch]
+    cases d with
+    | nil =>
+      icases Hm with ⟨-, (HF | Hc2)⟩
+      · iexfalso; iexact HF
+      · iexfalso
+        unfold spscConsumer
+        iapply dghostVar_three_halves $$ Hcons HrecvI Hc2
+    | cons v rest =>
+      icases Hm with ⟨-, -, (HF | Hc2)⟩
+      · iexfalso; iexact HF
+      · iexfalso
+        unfold spscConsumer
+        iapply dghostVar_three_halves $$ Hcons HrecvI Hc2
+  | _ =>
+    dsimp only
+    iintro Hoc
+    imod Hmask with -
+    imod Hclose $$ [Hoc HsentI HrecvI Hm] with -
+    · inext
+      iapply spscInv_intro γ P _ _ sent received Hrel $$ Hoc HsentI HrecvI Hm
+    imodintro
+    icases HΦ with ⟨-, HΦ⟩
+    iapply HΦ $$ Hcons
+
+/-- (#68 H2b, helper rxa) A single-producer channel made over a channel of capacity 1 is buffered (its names'
+capacity is the channel's: both read the channel's `cap` field). -/
+theorem spsc_cap_of (ch : Loc) (γ : ChanNames) (γs : SpscNames) (P : Int → V → IProp GF) (R : List V → IProp GF)
+    (h : γ.chanCap = W64 1) :
+    isChan ch γ V ∗ isSpsc γs ch P R ⊢ ⌜0 < sint.Z γs.chanName.chanCap⌝ := by
+  unfold isSpsc
+  rw [isChan_unseal]; unfold isChanDef
+  iintro ⟨⟨%m1, #Hc1, -⟩, ⟨%m2, #Hc2, -⟩, -⟩
+  ihave %he := typedPointsto_agree_wand _ _ _ _ _ $$ Hc1 Hc2
+  ipureintro
+  rw [← he, h]; decide
+
+/-- (#68 H2b, helper rxa) **A non-blocking receive on a buffered single-producer channel, its one value sent**
+(the producer's token at `[r]` in hand, nothing received yet): it is ready. Not ready would mean nothing in the
+buffer (sent = received = `[]`, against the token) or an unbuffered state (against the capacity), and the
+channel is never closed (`R` false; a closed one would park a third half of the sent record). -/
+theorem spsc_nb_recv_au_sent (γ : SpscNames) (ch : Loc) (P : Int → V → IProp GF) (r : V)
+    (Φ : V → Bool → IProp GF) (Pnr : IProp GF) (hcap : 0 < sint.Z γ.chanName.chanCap) :
+    ⊢ £ 1 -∗ isSpsc γ ch P (fun _ => iprop(False)) -∗ spscConsumer γ ([] : List V) -∗ spscProducer γ [r] -∗
+      (▷ ∀ v, P 0 v -∗ spscConsumer γ [v] -∗ spscProducer γ [r] -∗ Φ v true) -∗
+      nonblockingRecvAuAlt γ.chanName V Φ Pnr := by
+  unfold isSpsc nonblockingRecvAuAlt
+  iintro Hlc ⟨#Hchan, #Hinv⟩ Hcons Hprod HΦ
+  iapply ncfupd_of_fupd
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc Hi with Hi
+  icases spscInv_elim _ _ _ $$ Hi with ⟨%s, %sent, %recv, Hch, HsentI, HrecvI, %Hrel, Hm⟩
+  ihave %Heq := (show spscConsumer (GF := GF) γ ([] : List V) ∗ dghostVar γ.spscRecvName (DFrac.own (1 : Qp).half) recv ⊢
+      ⌜([] : List V) = recv⌝ by unfold spscConsumer; iintro ⟨H1, H2⟩; iapply dghostVar_agree $$ H1 H2) $$ [Hcons HrecvI]
+  · iframe Hcons HrecvI
+  subst Heq
+  ihave %Hs := (show spscProducer (GF := GF) γ [r] ∗ dghostVar γ.spscSentName (DFrac.own (1 : Qp).half) sent ⊢
+      ⌜[r] = sent⌝ by unfold spscProducer; iintro ⟨H1, H2⟩; iapply dghostVar_agree $$ H1 H2) $$ [Hprod HsentI]
+  · iframe Hprod HsentI
+  subst Hs
+  ihave %Hcv := ownChan_cap_valid _ _ _ $$ Hch
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists s
+  iframe Hch
+  cases s with
+  | Buffered b =>
+    cases b with
+    | nil => simp [inflight] at Hrel
+    | cons v rest =>
+      dsimp only
+      iintro Hoc
+      unfold spscConsumer
+      imod dghostVar_update_halves [v] _ _ _ $$ Hcons HrecvI with ⟨Hcons, HrecvI⟩
+      simp only [spscInvMatch]
+      icases (spsc_pop P [] v rest).1 $$ Hm with ⟨HPv, Hrest⟩
+      imod Hmask with -
+      imod Hclose $$ [Hoc HsentI HrecvI Hrest] with -
+      · inext
+        iapply spscInv_intro γ P _ (.Buffered rest) [r] [v] (by simp [Hrel, inflight])
+          $$ Hoc HsentI HrecvI
+        simp only [spscInvMatch, List.nil_append]
+        iexact Hrest
+      imodintro
+      iapply HΦ $$ HPv Hcons Hprod
+  | Closed d =>
+    simp only [spscInvMatch]
+    cases d with
+    | nil =>
+      icases Hm with ⟨Hp2, -⟩
+      iexfalso
+      unfold spscProducer
+      iapply dghostVar_three_halves $$ Hprod HsentI Hp2
+    | cons v rest =>
+      icases Hm with ⟨-, Hp2, -⟩
+      iexfalso
+      unfold spscProducer
+      iapply dghostVar_three_halves $$ Hprod HsentI Hp2
+  | _ => all_goals (simp only [ChanCapValid] at Hcv; omega)
+
+/-- (helper rxc, step 3b) **The flusher's receive**: with `D` the select may find nothing (`Pnr`, `D` kept); with
+the producer's token at an answer sent (`K r` kept beside it), it is ready (`spsc_nb_recv_au_sent`). -/
+theorem spsc_nb_recv_au_flush (γ : SpscNames) (ch : Loc) (P : Int → V → IProp GF) (D : IProp GF)
+    (K : V → IProp GF) (Φ : V → Bool → IProp GF) (Pnr : IProp GF) (hcap : 0 < sint.Z γ.chanName.chanCap) :
+    ⊢ £ 1 -∗ isSpsc γ ch P (fun _ => iprop(False)) -∗ spscConsumer γ ([] : List V) -∗
+      (D ∨ ∃ r, spscProducer γ [r] ∗ K r) -∗
+      ((▷ ∀ v, P 0 v -∗ spscConsumer γ [v] -∗ (D ∨ ∃ r, spscProducer γ [r] ∗ K r) -∗ Φ v true) ∧
+        (spscConsumer γ ([] : List V) -∗ D -∗ Pnr)) -∗
+      nonblockingRecvAuAlt γ.chanName V Φ Pnr := by
+  iintro Hlc #Hin Hcons (HD | ⟨%r, Hpr, HK⟩) HΦ
+  · iapply spsc_nb_recv_au_alt γ ch P [] Φ Pnr $$ Hlc Hin Hcons
+    isplit
+    · icases HΦ with ⟨HΦ, -⟩
+      inext
+      iintro %v Hv Hc
+      simp only [List.nil_append, List.length_nil]
+      iapply HΦ $$ %v Hv Hc
+      ileft; iexact HD
+    · icases HΦ with ⟨-, HΦ⟩
+      iintro Hc
+      iapply HΦ $$ Hc HD
+  · icases HΦ with ⟨HΦ, -⟩
+    iapply spsc_nb_recv_au_sent γ ch P r Φ Pnr hcap $$ Hlc Hin Hcons Hpr
+    inext
+    iintro %v Hv Hc Hpr
+    iapply HΦ $$ %v Hv Hc
+    iright
+    iexists r
+    iframe Hpr HK
 
 end bag
 

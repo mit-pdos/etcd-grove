@@ -92,13 +92,13 @@ def boltMetaValidates (r : List w8) : Prop :=
     leNat (r.drop 56) = (hash.fnv.fnv64a (r.take 56)).toNat
 
 /-- **The crash premise: a meta page that validates after a crash is not torn** (see the file
-header). For each file `i` of `I` whose size has not changed since its last successful sync and which
-has no change in flight past its end, at a crash from `st` to `st'`: if meta page `j < 2` of the
+header). For each file `i` of `I` whose size has not changed since its last successful sync (its one
+crash size is its size) and which has no change in flight past its end, at a crash from `st` to `st'`: if meta page `j < 2` of the
 crash image validates, its first 56 meta bytes are the slot as of one change `n` (`valAt`), and each
 of its checksum bytes (meta bytes 56 to 64) as of a change `m ≤ n`. -/
 def BoltCrashWhole (I : Fs.Ino → Prop) (st st' : Fs.OsState) : Prop :=
   ∀ (i : Fs.Ino) (f f' : Fs.OsFile), I i → st.fs.files !! i = some f → st'.fs.files !! i = some f' →
-    f.sizeLo = f.size → f.sizeHi = f.size →
+    (∀ s, f.crashSizes s → s = f.size) →
     (∀ t c, st.proc.inflight !! t = some c → c.ino = i → c.target ≤ f.size) →
     ∀ j < 2, 4096 * j < f'.size →
       boltMetaValidates ((List.range 64).map fun k => f'.cache (4096 * j + 16 + k)) →
@@ -131,7 +131,7 @@ theorem boltCrashWhole_anti {I J : Fs.Ino → Prop} (h : ∀ i, J i → I i) {st
 (every byte its candidate of stamp 0; C★'s F3: the files may depend on that crash's own tree). -/
 theorem boltCrashWhole_durCrash (I : Fs.Ino → Prop) {st st' : Fs.OsState} :
     BoltCrashWhole I st (Fs.Tests.durCrash st st') := by
-  intro i f f' _ hf hf' _ _ _ j _ hsz _
+  intro i f f' _ hf hf' _ _ j _ hsz _
   have key : ∀ k < 64, f'.cache (4096 * j + 16 + k) = Fs.valAt (f.cand (4096 * j + 16 + k)) 0 := by
     intro k _
     rw [Fs.Tests.durCrash_files, hf] at hf'

@@ -62,6 +62,20 @@ length) is in `fs`. So when the commitment's index `c` passes `pb`, `c` is infli
 def inflCover (fs : List InflightItem) (pb n0 L : Nat) : Prop :=
   n0 ≤ L ∧ ∀ k, Max.max pb n0 < k → k ≤ L → k ∈ fs.map InflightItem.k
 
+/-- (#68 H2b, helper ci) **The leader's commit-index tie**: the commitment `cm` at the name `γcm` of its index's
+monotone ghost, its commit channel `cc` (`cmChan`: a notification is a lower bound past the election part
+`n0`), half of the leader's publications' bound `pm` (`pubHalf`; the other half is in `mainOwnAt`'s leader arm),
+and `pm` within the election part or a lower bound of the commitment's index. So at the commit step the
+commitment's index is at least every publication of `T`, hence at least the commit index (`mainOwnAt`'s leader
+arm: within the election part, or a publication). -/
+def leaderCmAt (γ : GNames) (rc : RCtx GF) (i : SID) (T n0 : Nat) (cm cc : Loc) (γcm : GName) : IProp GF :=
+  iprop(∃ pm : Nat, isCommitmentG γ rc i T cm γcm ∗ cmChan γcm n0 cc ∗
+    pubHalf γ i T pm ∗ (⌜pm ≤ n0⌝ ∨ monoNatLbOwn γcm pm))
+
+/-- `leaderCmAt` at some name of the commitment's index ghost. -/
+def leaderCm (γ : GNames) (rc : RCtx GF) (i : SID) (T n0 : Nat) (cm cc : Loc) : IProp GF :=
+  iprop(∃ γcm : GName, leaderCmAt γ rc i T n0 cm cc γcm)
+
 /-- `leaderOwn` (core/Defs.lean) with a condition `P` on its replication map and (stage 2) the
 inflight futures covering the entries of `(max pb n0, L]`, `pb` the leader's last publication
 (`0` or `pubIs`) and `L` its log length (`inflCover`). -/
@@ -70,7 +84,7 @@ def leaderOwnM (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
   iprop(∃ (cc : GoChan) (cm : Loc) (infl : GoSlice) (fs : List InflightItem) (rs : GoMap)
       (rmap : GMap SID Loc) (nt : GoMap) (sd : GoChan) (n0 : Nat),
     leaderIs γ T i ∗ len0Is γ T n0 ∗
-    r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ cmChanAny cc ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"inflight"] ↦ infl ∗
     infl ↦* fs.map InflightItem.f ∗ ownSliceCap Loc infl (DFrac.own 1) ∗
@@ -83,7 +97,41 @@ def leaderOwnM (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
       r.[Raft, go!"verifyCh"] ↦□ vch ∗
       [∗map] v ↦ _u ∈ NM, leaderNotifyEntry γ rc i T vch v) ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd ∗ notifyChan sd ∗ ⌜P rmap⌝ ∗
-    ∃ pb : Nat, (⌜pb = 0⌝ ∨ pubIs γ T pb) ∗ ⌜inflCover fs pb n0 L⌝)
+    ∃ pb : Nat, (⌜pb = 0⌝ ∨ pubIs γ T pb) ∗ ⌜inflCover fs pb n0 L⌝ ∗ leaderCm γ rc i T n0 cm cc)
+
+/-- (#68 H2b, helper ci) `leaderOwnM` with the commitment's index ghost `γcm` and the election part `n0p` fixed:
+what the leader loop holds between reading the commit channel's bag (`leaderOwnM_fieldsCm`, whose
+notifications name them) and receiving from it. -/
+def leaderOwnMat (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
+    (P : GMap SID Loc → Prop) (L : Nat) (n0p : Nat) (γcm : GName) : IProp GF :=
+  iprop(∃ (cc : GoChan) (cm : Loc) (infl : GoSlice) (fs : List InflightItem) (rs : GoMap)
+      (rmap : GMap SID Loc) (nt : GoMap) (sd : GoChan) (n0 : Nat),
+    leaderIs γ T i ∗ len0Is γ T n0 ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ cmChanAny cc ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"inflight"] ↦ infl ∗
+    infl ↦* fs.map InflightItem.f ∗ ownSliceCap Loc infl (DFrac.own 1) ∗
+    ⌜(fs.map InflightItem.k).Pairwise (· < ·)⌝ ∗
+    ([∗list] x ∈ fs, futResp γ rc i x.f x.k x.e ∗ llogIdx γ T x.k x.e) ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"replState"] ↦ rs ∗ rs ↦$ rmap ∗
+    ([∗map] j ↦ s ∈ rmap, replMain r γ rc i T j s) ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"notify"] ↦ nt ∗
+    (∃ (NM : GMap Loc Unit) (vch : Loc), nt ↦$ NM ∗ ghostMapAuth rc.names.vnm (1 : Qp).half NM ∗
+      r.[Raft, go!"verifyCh"] ↦□ vch ∗
+      [∗map] v ↦ _u ∈ NM, leaderNotifyEntry γ rc i T vch v) ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd ∗ notifyChan sd ∗ ⌜P rmap⌝ ∗
+    ∃ pb : Nat, (⌜pb = 0⌝ ∨ pubIs γ T pb) ∗ ⌜inflCover fs pb n0 L⌝ ∗ leaderCmAt γ rc i T n0 cm cc γcm ∗ ⌜n0 = n0p⌝)
+
+
+theorem leaderOwnMat_M (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
+    (P : GMap SID Loc → Prop) (L : Nat) (n0p : Nat) (γcm : GName) :
+    leaderOwnMat r γ rc i T P L n0p γcm ⊢ leaderOwnM r γ rc i T P L := by
+  unfold leaderOwnMat leaderOwnM
+  iintro ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10,
+    H11, H12, H13, H14, H15, H16, H17, H18, H19, %pb, H20, H21, H22, -⟩
+  iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
+  iframe
+  unfold leaderCm; iexists γcm; iexact H22
 
 /-- The leader state with a replication goroutine for every other server of the latest configuration
 of the leader's log `L` (stage 4: the log, not only its length `|L|`). -/
@@ -102,7 +150,7 @@ theorem leaderOwnM_weaken (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : 
 theorem leaderOwnM_fields (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
     (P : GMap SID Loc → Prop) (L : Nat) :
     leaderOwnM r γ rc i T P L ⊢ ∃ (cc sd : GoChan) (cm : Loc),
-      r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
+      r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ cmChanAny cc ∗
       r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd ∗ notifyChan sd ∗
       r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
       (r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc -∗
@@ -117,6 +165,36 @@ theorem leaderOwnM_fields (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : 
   iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
   iframe; iframe #
   ipureintro; exact ⟨H10, H19⟩
+
+/-- (#68 H2b, helper ci) `leaderOwnM_fields` with the commit channel's notifications named (`cmChan`): the
+leader state given back fixes them (`leaderOwnMat`), so a notification received is a lower bound of the
+commitment's index ghost found there. -/
+theorem leaderOwnM_fieldsCm (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
+    (P : GMap SID Loc → Prop) (L : Nat) :
+    leaderOwnM r γ rc i T P L ⊢ ∃ (cc sd : GoChan) (cm : Loc) (n0 : Nat) (γcm : GName),
+      r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ cmChan γcm n0 cc ∗
+      r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd ∗ notifyChan sd ∗
+      r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
+      (r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc -∗
+       r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd -∗
+       r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm -∗
+       leaderOwnMat r γ rc i T P L n0 γcm) := by
+  unfold leaderOwnM
+  iintro ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #H1, #H2, Hcc, #Hccn, Hcm, #Hcmi, H7, H8,
+    H9, %H10, H11, H12, H13, H14, H15, H16, Hsd, #Hsdn, %H19, %pb, #Hpb, %Hpbc, Hlc⟩
+  unfold leaderCm leaderCmAt
+  icases Hlc with ⟨%γcm, %pm, #Hcg, #Hch, Hph, Hpl⟩
+  iexists cc, sd, cm, n0, γcm
+  iframe Hcc Hsd Hcm; iframe #
+  iintro Hcc Hsd Hcm
+  unfold leaderOwnMat leaderCmAt
+  iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
+  iframe Hcc Hsd Hcm H7 H8 H9 H11 H12 H13 H14 H15 H16; iframe #
+  isplitr; · ipureintro; exact H10
+  isplitr; · ipureintro; exact H19
+  isplitr; · ipureintro; exact Hpbc
+  isplitl; · iexists pm; iframe; try iframe #
+  ipureintro; rfl
 
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)] in
 /-- The leader's last publication `pb` (`0` or a publication of `T`) is within its bound. -/
@@ -152,7 +230,7 @@ include sem package_sem in
 theorem ml_obsArg_follower {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stFollower) := by
   have h := ml_obs_ne_leader (GF := GF) stFollower (by decide)
-  exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
+  exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm, Or.inl rfl⟩)
 
 /-- `setState(Follower)` on `mainOwnAt`: the state half of `mainOwnAt` for any `st`. -/
 theorem ml_mainOwnAt_state' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
@@ -210,7 +288,7 @@ theorem leaderOwnM_facts (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : N
       ∃ n0, len0Is γ T n0 ∗ ⌜n0 ≤ L⌝ := by
   unfold leaderOwnM
   iintro ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #H1, #H2, Hcc, #Hccn, Hcm, #Hcmi, H7, H8,
-    H9, %H10, H11, Hrs, Hrsm, Hrmap, H15, H16, Hsd, #Hsdn, %H19, %pb, #Hpb, %Hpbc⟩
+    H9, %H10, H11, Hrs, Hrsm, Hrmap, H15, H16, Hsd, #Hsdn, %H19, %pb, #Hpb, %Hpbc, Hlc⟩
   isplitl
   · iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
     iframe; iframe #

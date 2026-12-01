@@ -137,7 +137,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
     (wp_Now : time.Now.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.startStopReplication.spec (GF := GF) (hG := hG) := by
   intro r γ rc i s tid
-  wp_start as ⟨#Hr, Hm, Hl, Htok⟩
+  wp_start as ⟨#Hr, Hm, Hl, Htok, #Hled⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Hcells := isRaft_cells r γ rc i $$ Hr
   unfold raftCells
@@ -152,7 +152,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
   unfold leaderOwnM
   icases Hl with ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #Hldr, #Hlen0, Hcc, #Hccn, Hcm',
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn, %Hrm0, %pb,
-    #Hpb, %Hpbc⟩
+    #Hpb, %Hpbc, Hlc⟩
   ihave #Hchans := isRaft_chans r γ rc i $$ Hr
   unfold raftChans
   icases Hchans with ⟨-, ⟨%vch, #Hvch, -⟩, -⟩
@@ -485,6 +485,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
     unfold leaderOwnC leaderOwnM
     iexists cc, cm, infl, fs, rs, m', nt, sd, n0
     iframe; iframe #
+    try iframe Hlc
     ipureintro
     exact ⟨Hfs, hcov, Hpbc⟩
 

@@ -540,11 +540,12 @@ theorem voteMatches_term (sst : StableAbs) (s : SState) (v : w64) (t : Nat) (ht 
     · exact Or.inr (Or.inl (by simp only; omega))
     · exact Or.inr (Or.inr h2)
 
-theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h' : st = stFollower ∨ st = stCandidate) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
+  have h : st ≠ stLeader := by rcases h' with rfl | rfl <;> decide
   apply obsArg_other
   rotate_left
-  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩
+  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm, h'⟩
   unfold leaderObs
   rw [Ne, interface_mkOk_inj]
   intro ⟨_, h2⟩
@@ -557,10 +558,10 @@ theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
       ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
-  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv⟩ Hclose
+  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv, Hob⟩ Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hst Hg
   subst he
-  imod Hclose $$ [Hpt Hg Hro] with -
+  imod Hclose $$ [Hpt Hg Hro Hob] with -
   · inext; iexists st; iframe; ipureintro; exact Hv
   imodintro
   iframe; ipureintro; exact Hv
@@ -1290,18 +1291,19 @@ theorem install_cfgs (γ : GNames) (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID)
 /-- **The restore's `Open(id)`** (the FSM goroutine, holding the pending record's main-goroutine half,
 lent through the restore future; hraft_robust: over `srvDurInv`): the store's latest is the install's
 snapshot `(s, st)` with id `id` (`latestDur`'s pending case): `Open` returns its metadata and a reader
-over its bytes, a snapshot of `s`. -/
+over its bytes, a snapshot of `s`; (#68 H2b, helper ap) the store holding it, the hook `noSnap` is off
+(`snapNone`). -/
 theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk) (s st : Nat)
     (id : GoString) (eof : GoInterface) (Ψ : val → IProp GF) :
-    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
+    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
       ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) ∗
       (∀ (m : SnapshotMeta) (b : List w8) (mp : Loc) (rd : GoInterfaceOk) (R : List w8 → IProp GF),
-        ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
+        ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s ∧ rc.hk.noSnap = false⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
         rc.snapP s b -∗ ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) -∗
         Ψ (PairV (PairV #mp #(GoInterface.ok rd)) #interface.nil)) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗
       (rc.ownSS old ={∅, ⊤ \ ↑storeN}=∗ ∀ v, openPost old id eof v -∗ Ψ v) := by
-  iintro ⟨#Hsc0, #HisFSM, Hpend, HΨ⟩ Hnc
+  iintro ⟨#Hsc0, #HisFSM, #HsnN, Hpend, HΨ⟩ Hnc
   iunfold srvDurInv at Hsc0
   icases Hsc0 with ⟨#Hsc, -⟩
   ihave Hacc := durAcc γ rc i (E := ⊤ \ ↑storeN) (by unfold durN raftN storeN; solve_ndisj) $$ Hsc
@@ -1324,11 +1326,18 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   rw [← Hpdq]
   icases Hcase with ⟨%m, %b, %a', %Hm, #Hfol, Happ⟩
   obtain ⟨Hl, Hid, Hi, Ht, Ha⟩ := Hm
+  ihave HsnN' := HsnN
+  iunfold snapNone at HsnN'
+  ihave ⟨Hown, %Hns⟩ := HsnN' $$ %X.lat Hown
+  have Hns' : rc.hk.noSnap = false := by
+    cases h : rc.hk.noSnap
+    · rfl
+    · exact absurd (Hns h) (by rw [Hl]; simp)
   rw [Hl]
   unfold latestOk
   icases Hlat with ⟨#HCm, HsP, #Hcfgm, %Hmfacts⟩
   ihave ⟨%e1, -, %He1⟩ := HCm
-  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ _ b $$ [$HisFSM $HsP]
+  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ _ _ b $$ [$HisFSM $HsP]
   imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS Hown HpA HpB Hbp Hcomp HpC HpD Hla Hpd
     Hrest Happ] with -
   · inext
@@ -1352,7 +1361,7 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   subst Hv
   subst Hi
   iapply HΨ $$ %m %b %mp %rd %R [] Hmp Hrc HR HsP Hpend
-  ipureintro; exact ⟨rfl, Ht, He1.2⟩
+  ipureintro; exact ⟨rfl, Ht, He1.2, Hns'⟩
 
 
 /-- `install_cfgs` through the main goroutine's view. -/

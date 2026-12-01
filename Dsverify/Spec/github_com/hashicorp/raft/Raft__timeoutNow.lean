@@ -30,12 +30,12 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 answers the request. -/
 abbrev github_com.hashicorp.raft.Raft.timeoutNow.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : TimeoutNowRequest)
-    (γc : ChanNames) (s : SState) (st : w32) (tid : Nat) (c : SID),
+    (γc : SpscNames) (s : SState) (st : w32) (tid : Nat) (c : SID),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗
-     isChanBag (V := RPCResponse) γc rpc.RespChan'
-       (rpcRespOkP TimeoutNowResponse.ty (tnRespQ (raftAnn rc.hk i) c)) ∗
-     reqAnn rc.hk i (.tn c) }}
+     respCh γc rpc.RespChan'
+       (rpcRespOkP TimeoutNowResponse.ty (tnRespQ (raftAnn rc.hk i) c γc)) ∗
+     reqAnn rc.hk i (.tn c) ∗ rc.hk.net.chan i (.tn c) γc }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"timeoutNow")) (Val #rpc)) (Val #p))
   {{ RET #(); mainOwnAt r γ rc i s stCandidate ∗ rtok tid }}
 

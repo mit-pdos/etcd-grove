@@ -58,7 +58,30 @@ const (
 
 type nopFSM struct{}
 
-func (nopFSM) Apply(*raft.Log) interface{}         { return nil }
+func (nopFSM) Apply(*raft.Log) interface{} { return nil }
+
+// --- the FSM of TestCandidateStaleQuorumLostWrite: a set of the commands applied, read through the API's recipe for
+// a consistent read (VerifyLeader, then the FSM)
+
+type setFSM struct {
+	nopFSM
+	mu  sync.Mutex
+	cmd map[string]uint64 // command -> the index it was applied at
+}
+
+func (f *setFSM) Apply(l *raft.Log) interface{} {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cmd[string(l.Data)] = l.Index
+	return nil
+}
+
+func (f *setFSM) has(c string) (uint64, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	i, ok := f.cmd[c]
+	return i, ok
+}
 func (nopFSM) Snapshot() (raft.FSMSnapshot, error) { return nopSnap{}, nil }
 func (nopFSM) Restore(rc io.ReadCloser) error      { return rc.Close() }
 
@@ -75,6 +98,7 @@ const (
 	phaseHoldBack         // L's AppendEntries carrying entries to S3, S4, S5 lost
 	phasePartition        // {S1, S2, S6} | {S3, S4, S5}, every link inside the second group cut
 	phaseElectD           // as phasePartition, but S3<->S4 and S3<->S5 open
+	phaseHealC            // as phaseElectD, but requests from S1, S2, S6 to S3, S4, S5 get through (not back)
 )
 
 type network struct {
@@ -86,6 +110,16 @@ type network struct {
 	deliver map[int]bool
 	// a TimeoutNow from L reached C
 	timeoutNowDelivered bool
+	// TestCandidateStaleQuorumLostWrite: C's AppendEntries to S3, S4, S5 are held back (delayed in the network, not
+	// lost: a lost one would put C's replication into backoff) while the partition lasts, and delivered after it
+	holdC bool
+}
+
+// heldC: C's AppendEntries to b is held back now
+func (nw *network) heldC(a, b int) bool {
+	nw.mu.Lock()
+	defer nw.mu.Unlock()
+	return nw.holdC && a == sC && group(b) == 1 && (nw.phase == phasePartition || nw.phase == phaseElectD)
 }
 
 func group(i int) int {
@@ -107,12 +141,15 @@ func (nw *network) lost(a, b int, req interface{}) bool {
 	case phaseHoldBack:
 		r, ae := req.(*raft.AppendEntriesRequest)
 		return a == sL && group(b) == 1 && ae && len(r.Entries) > 0
-	case phasePartition, phaseElectD:
+	case phasePartition, phaseElectD, phaseHealC:
+		if phase == phaseHealC && group(a) == 0 && group(b) == 1 {
+			return false
+		}
 		if group(a) != group(b) {
 			return true
 		}
 		if group(a) == 1 {
-			if phase == phaseElectD && (a == sD || b == sD) {
+			if phase != phasePartition && (a == sD || b == sD) {
 				return false
 			}
 			return true
@@ -184,6 +221,9 @@ func (t *transport) AppendEntriesPipeline(id raft.ServerID, target raft.ServerAd
 
 func (t *transport) AppendEntries(id raft.ServerID, target raft.ServerAddress, args *raft.AppendEntriesRequest,
 	resp *raft.AppendEntriesResponse) error {
+	for t.nw.heldC(t.i, idx(target)) {
+		time.Sleep(time.Millisecond)
+	}
 	if t.nw.lost(t.i, idx(target), args) {
 		return inproc.ErrCut
 	}
@@ -323,10 +363,23 @@ func hasVoter(r *raft.Raft, s int) bool {
 	return false
 }
 
-func TestCandidateStaleQuorum(t *testing.T) {
+func TestCandidateStaleQuorum(t *testing.T) { staleQuorum(t, false) }
+
+// TestCandidateStaleQuorumLostWrite: the same schedule, continued to what a client sees. C's lease is longer (5 s, a
+// valid configuration: LeaderLeaseTimeout <= HeartbeatTimeout), so that it still leads term t+1 when the partition
+// heals, and its AppendEntries to S3, S4, S5 are delayed in the network during the partition instead of lost.
+//  8. S3, leader of term t+1 with O, commits x: S3's Apply("x") returns nil (S3, S4, S5: O's quorum); S4 applies x.
+//  9. C's delayed AppendEntries reach S3, S4, S5; S3's requests to S1, S2, S6 are still lost. S3 steps down for an
+//     AppendEntries of its own term; S3, S4, S5's logs are overwritten with C's (which lack x). C's Apply("y") returns
+//     nil (a quorum of N: four of six). A read at C, after VerifyLeader returns nil, does not see x: x was
+//     acknowledged before y was submitted, and is lost.
+func TestCandidateStaleQuorumLostWrite(t *testing.T) { staleQuorum(t, true) }
+
+func staleQuorum(t *testing.T, lostWrite bool) {
 	inet := inproc.NewNet(n)
-	nw := &network{gates: map[int]chan struct{}{}, deliver: map[int]bool{}}
+	nw := &network{gates: map[int]chan struct{}{}, deliver: map[int]bool{}, holdC: lostWrite}
 	rs := make([]*raft.Raft, n+1)
+	fsms := make([]*setFSM, n+1)
 	for i := 1; i <= n; i++ {
 		conf := raft.DefaultConfig()
 		conf.LocalID = id(i)
@@ -343,6 +396,10 @@ func TestCandidateStaleQuorum(t *testing.T) {
 		if i == sC {
 			// C's election timer (runCandidate) does not run out during the test: one candidacy, one pre-vote
 			conf.ElectionTimeout = 30 * time.Second
+			if lostWrite {
+				conf.HeartbeatTimeout = 5 * time.Second
+				conf.LeaderLeaseTimeout = 5 * time.Second
+			}
 		}
 		conf.CommitTimeout = 5 * time.Millisecond
 		conf.SnapshotThreshold = 1 << 62
@@ -358,7 +415,12 @@ func TestCandidateStaleQuorum(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		r, err := raft.NewRaft(conf, nopFSM{}, logs, stable, snaps, trans)
+		fsms[i] = &setFSM{cmd: map[string]uint64{}}
+		var fsm raft.FSM = nopFSM{}
+		if lostWrite {
+			fsm = fsms[i]
+		}
+		r, err := raft.NewRaft(conf, fsm, logs, stable, snaps, trans)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -421,7 +483,7 @@ func TestCandidateStaleQuorum(t *testing.T) {
 	nw.hold = true
 	nw.mu.Unlock()
 	nw.setPhase(phaseCutC)
-	waitFor(t, "C to become a Candidate (pre-vote)", 5*time.Second, func() bool { return rs[sC].State() == raft.Candidate })
+	waitFor(t, "C to become a Candidate (pre-vote)", 15*time.Second, func() bool { return rs[sC].State() == raft.Candidate })
 	if rs[sC].CurrentTerm() != termT {
 		t.Fatalf("step did not happen: C's term moved to %d during its pre-vote", rs[sC].CurrentTerm())
 	}
@@ -520,5 +582,60 @@ func TestCandidateStaleQuorum(t *testing.T) {
 			"asked the voters of N = {S1..S6} (quorum four), stored during the pre-vote after a TimeoutNow; S%d won with "+
 			"S3, S4, S5, a majority of O, the configuration in their logs",
 			got, termT+1, sC, sL, sD)
+	}
+	if !lostWrite {
+		return
+	}
+
+	// 8. S3 commits x with S3, S4, S5 (O's quorum); S4 applies it
+	if err := rs[sD].Apply([]byte("x"), 2*time.Second).Error(); err != nil {
+		t.Fatalf("step did not happen: S3's Apply(x): %v; %s", err, dump())
+	}
+	xi, _ := fsms[sD].has("x")
+	waitFor(t, "S4 to apply x", 5*time.Second, func() bool { _, ok := fsms[4].has("x"); return ok })
+	if !cLed {
+		t.Logf("C never led term %d (one leader): no second leader to lose x", termT+1)
+		return
+	}
+	if rs[sC].State() != raft.Leader || rs[sC].CurrentTerm() != termT+1 {
+		t.Fatalf("step did not happen: C should still lead term %d; %s", termT+1, dump())
+	}
+	t.Logf("S%d's Apply(x) returned nil: x applied at index %d by S%d and S4", sD, xi, sD)
+
+	// 9. C's delayed AppendEntries reach S3, S4, S5 (S3's requests to S1, S2, S6 still lost); C commits y; a read at C
+	nw.setPhase(phaseHealC)
+	if err := rs[sC].Apply([]byte("y"), 3*time.Second).Error(); err != nil {
+		t.Fatalf("step did not happen: C's Apply(y): %v; %s", err, dump())
+	}
+	yi, _ := fsms[sC].has("y")
+	if err, ok := waitFuture(rs[sC].VerifyLeader()); !ok || err != nil {
+		t.Fatalf("step did not happen: VerifyLeader at C: %v (answered %v); %s", err, ok, dump())
+	}
+	if rs[sC].CurrentTerm() != termT+1 {
+		t.Fatalf("step did not happen: C left term %d; %s", termT+1, dump())
+	}
+	if _, ok := fsms[sC].has("x"); !ok {
+		var holders []string
+		for i := 1; i <= n; i++ {
+			if at, ok := fsms[i].has("x"); ok {
+				holders = append(holders, fmt.Sprintf("S%d@%d", i, at))
+			}
+		}
+		t.Errorf("not linearizable (lost write): S%d's Apply(x) returned nil in term %d before y was submitted; C (S%d), "+
+			"leader of the same term, then committed y at index %d (Apply returned nil) and a read at C after VerifyLeader "+
+			"returned nil does not see x. x is applied only at %v; S3, S4, S5's logs now hold C's entries, without x; %s",
+			sD, termT+1, sC, yi, holders, dump())
+	}
+}
+
+// waitFuture: f's error, and whether it answered within a second
+func waitFuture(f raft.Future) (error, bool) {
+	errCh := make(chan error, 1)
+	go func() { errCh <- f.Error() }()
+	select {
+	case err := <-errCh:
+		return err, true
+	case <-time.After(time.Second):
+		return nil, false
 	}
 }

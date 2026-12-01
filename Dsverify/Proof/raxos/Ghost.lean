@@ -44,6 +44,7 @@ lab's `NetConn.connFresh`. (The registry's `cnt` map is kept as the lab's.)
 module
 
 public import Dsverify.Proof.raxos.Msg
+public import Dsverify.Proof.raxos.examples.quepaxanet.Addrs
 public import Dsverify.Proof.raxos.Pure.Consensus
 public import Dsverify.Proof.raxos.Pure.Conf
 public import Dsverify.Proof.raxos.Pure.Smr
@@ -145,8 +146,7 @@ def tickets : List Ticket :=
   serverIds.flatMap (fun k => (List.range 6).flatMap (fun c =>
     (List.range 20).map (fun j => (k, c, j))))
 
-/-- The decimal digits of `n` (`kit.go`'s `digits`, `strconv.Itoa`). -/
-def decStr (n : Nat) : GoString := (toString n).toUTF8.toList.map (fun b => BitVec.ofNat 8 b.toNat)
+/- `decStr` (the decimal digits of `n`) is in `examples/quepaxanet/Addrs.lean`. -/
 
 /-- Client `c`'s QuePaxa name (kit.toml `ClientName` + c: `21..26`). -/
 def clientName (c : Nat) : Int := 21 + c

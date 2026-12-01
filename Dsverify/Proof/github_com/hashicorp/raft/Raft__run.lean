@@ -116,9 +116,9 @@ theorem github_com.hashicorp.raft.Raft.run.wp_proof
     wp_for_post
     iframe
   wp_if_destruct
-  · icases Hl0 with (%Hne | ⟨#Hlen0, Hcc2⟩)
+  · icases Hl0 with (%Hne | ⟨#Hlen0, Hcc2, Hph, #Hled⟩)
     · exact absurd rfl Hne
-    wp_apply (wp_runLeader r γ rc i s) $$ [Hm Hls Htok Hcc2] with ⟨Hm, Hls, Htok⟩
+    wp_apply (wp_runLeader r γ rc i s) $$ [Hm Hls Htok Hcc2 Hph] with ⟨Hm, Hls, Htok⟩
     · iframe; iframe #
     wp_for_post
     iframe

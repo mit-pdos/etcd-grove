@@ -738,13 +738,6 @@ theorem exists_max {α : Type} (P : α → Prop) (f : α → Int) :
 
 /-! ## What `Sim` gives -/
 
-theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
-  unfold nameOf at h
-  split at h <;> split at h
-  · rename_i hi hj; rw [hi, hj]
-  · exact absurd h.symm (by simp)
-  · exact absurd h (by simp)
-  · exact List.append_cancel_left h
 
 /-- **`OwnOk` after a step of node `i`** (at position `k`) that sets its own TimeoutNow state to its new
 view's (`xfer`, `tnIn`), leaving every other node's. (Helper sg.) -/
@@ -1022,6 +1015,7 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
   | ready n => exact ht
   | cidx n c => exact ht
   | recd T c => exact ht
+  | reci T c => exact ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"

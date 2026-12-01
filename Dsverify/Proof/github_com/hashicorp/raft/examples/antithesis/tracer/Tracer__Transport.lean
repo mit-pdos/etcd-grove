@@ -38,7 +38,7 @@ set_option goose.wp.extras true
 theorem Tracer.Transport.wp_proof (wp_deliver : tracedTransport.deliver.spec (GF := GF)) :
     Tracer.Transport.spec (GF := GF) := by
   intro t tc γa inner snapP wa W C
-  wp_start as ⟨#Htr, #Htrans, #Hsync, #Hrx⟩
+  wp_start as ⟨#Htr, #Htrans, #Hsync, #Hrx, Hdl⟩
   wp_auto
   wp_apply (chan.wp_make1 (V := github_com.hashicorp.raft.RPC)) as %ch %γc ⟨#Hchan, %Hcap, Hown⟩
   imod start_bag (github_com.hashicorp.raft.rpcP tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) snapP tc.i)
@@ -56,11 +56,11 @@ theorem Tracer.Transport.wp_proof (wp_deliver : tracedTransport.deliver.spec (GF
     iexact Hbag
   try wp_auto
   wp_bind (Fork _)
-  iapply (wp_fork_rtok _ _) $$ []
+  iapply (wp_fork_rtok _ _) $$ [Hdl]
   · inext
     iintro %tid Htok
-    iapply (wp_deliver «$r0_ptr» t tc γa inner snapP wa W C ch) $$ [] 
-    · iframe #
+    iapply (wp_deliver «$r0_ptr» t tc γa inner snapP wa W C ch) $$ [Hdl]
+    · iframe # Hdl
     inext
     iintro HF
     iexfalso

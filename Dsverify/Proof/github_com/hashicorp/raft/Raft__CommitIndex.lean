@@ -27,13 +27,14 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.Raft.CommitIndex.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.CommitIndex.spec (GF := GF) (hG := hG) := by
-  intro r γ rc i
-  wp_start as #Hr
+  intro r γ rc i k
+  wp_start as ⟨#Hr, #Hlb⟩
   ihave #Hcc := isRaft_cidxCell r γ rc i $$ Hr
   wp_auto
-  wp_apply wp_getCommitIndex.2.2 $$ [$Hcc] as %c #Hp
+  wp_apply wp_getCommitIndex.2.2 r γ rc i k $$ [$Hcc $Hlb] as %c ⟨#Hp, %hk⟩
   iapply HΦ
-  iexact Hp
+  iframe #
+  ipureintro; exact hk
 
 end proof
 

@@ -54,6 +54,10 @@ structure HK (GF : BundledGFunctors) where
   fr : GName
   W : net.rpc.RpcWorld GF
   sh : GName
+  /-- (#68 H2b, helper rf) Every protocol's clients' predicate on commands (`GNames.cp`) holds of the
+  commands the kit's clients submit, at most 1000 bytes (`Sys.try`'s premise: Go's `command(c, seq, x)`,
+  a byte, an 8-byte id and an 8-byte value): `True` for the kit's own protocols (`alloc_names`' default). -/
+  cpLe : ∀ n d, d.length ≤ 1000 → (γs n).cp d
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -85,6 +89,16 @@ def kitSS (K : HK GF) : Prop :=
     K.W.SS (K.D.srvA.getD (j - 1) go!"") svc =
       (if svc = rpctransport.svcName then some (raftSvcK K j)
        else if svc = go!"API" then some (apiSvcK K) else none)
+
+/-- (#68 H2b, helper sv) **The `API` half of `kitSS`**: the servers' addresses serve the drawn protocol's
+API (`apiSvcK`). It is all the clients and the admin use of the world's services, so a deployment whose
+servers serve another `RaftRPC` (the traced deployment's, with the tracer's annotations) gives it too. -/
+def kitAPI (K : HK GF) : Prop :=
+  ∀ (j : Nat), 1 ≤ j → j ≤ K.D.ns → K.W.SS (K.D.srvA.getD (j - 1) go!"") go!"API" = some (apiSvcK K)
+
+theorem kitSS_api (K : HK GF) (h : kitSS K) : kitAPI K := by
+  intro j h1 h2
+  rw [h j go!"API" h1 h2, if_neg (by decide), if_pos rfl]
 
 /-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`, configuration
 changes allowed (`cfgFixed = false`: the kit's admin changes membership). -/

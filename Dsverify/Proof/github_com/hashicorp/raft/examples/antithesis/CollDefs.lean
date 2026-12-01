@@ -12,9 +12,9 @@ What the collector's program (`Collect`, `Collector`) is specified with, over an
   acknowledgment `ackOk P va` (accepted: `taken`; not accepted: `taken` or `stale`), or an error;
 * `collSS P W a`: address `a` serves the report service (and nothing else) in the rpc world `W`;
 * **`collShare P W D`**: the collector machine's share of the start: the protocol's laws, the world's
-  service at the collector's address, net/rpc's listening protocol there, and the protocol's ghost at
-  the start (`n` nodes with no report, the checker of `checkCfg D` at its start: `collector.New`'s
-  premise);
+  service at the collector's address, net/rpc's listening protocol there, and its claim on the draw
+  (`drawClaim`, `DrawDefs.lean`: two credits and two receipts give the protocol's ghost at the start, `n`
+  nodes with no report, the checker of `checkCfg D` at its start: `collector.New`'s premise);
 * `collRcvLaws_of`: a collector's `*Collector` meets the receiver's obligations for `collSvc P`
   (`CollRcvLaws`, `CodecColl.lean`), from `Collector.Report`'s spec (its refusal is the deposit's
   error answer: `newErr_errMsg`); `collSvc_errOk`: the service takes net/rpc's server errors
@@ -25,6 +25,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.CodecColl
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.CodecInj
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Defs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.DrawDefs
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Facts
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.collector.Collector__Report
 public import Net.Proof.net.rpc.Errs
@@ -73,13 +74,14 @@ def collSS (P : ReportProto GF) (W : net.rpc.RpcWorld GF) (a : GoString) : Prop 
 
 /-- **The collector machine's share of the start** (deployment `D`, rpc world `W`, report protocol
 `P`): `P`'s laws, the report service at the collector's address, net/rpc's listening protocol there,
-and `P`'s ghost at the start (`collector.New`'s: every server with no report, the checker of the
-deployment's configuration at its start). -/
+and its claim on the draw (helper sv: the start has no receipt, so the ghost comes from the draw, which
+needs two, `DrawDefs.lean`): two credits and two receipts give `P`'s ghost at the start (`collector.New`'s:
+every server with no report, the checker of the deployment's configuration at its start). -/
 def collShare (P : ReportProto GF) (W : net.rpc.RpcWorld GF)
     (D : hraft_ant.Deployment) : IProp GF :=
   iprop(⌜P.Laws ∧ collSS P W D.collector⌝ ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) W D.collector [] [] ∗
-    P.G (List.replicate D.kit.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) })
+    drawClaim (P.G (List.replicate D.kit.ns (W64 0, W64 0)) { state := init0 (hraft_ant.checkCfg D) }))
 
 /-- The report service takes net/rpc's server errors (`Server.Accept`'s `srvServes`). -/
 theorem collSvc_errOk (P : ReportProto GF) : ⊢ net.rpc.errOk (collSvc P) := by

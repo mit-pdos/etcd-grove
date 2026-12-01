@@ -9,8 +9,8 @@ fallback's truncate past the size). Here the growth's pieces, as the truncate's 
 
 * its first step, `rzSeg g0 tr tg n` with `size ≤ tg ≤ hi` (the bytes unchanged, `rzSeg_bs_of_le`;
   the bytes past the size as the `OsMeta` knew them, with the growth's zero stamped `n` appended):
-  `segBytesX_rzGrow` (the growth form of `segBytesX_rzSeg`), `fileCrashedR_rzMeta_grow`,
-  `crashOkA_rzGrow`, `tailCrashStep_rzGrow`. `tg ≤ hi`: a growth back to a size the file had since its
+  `segBytesX_rzGrow` (the growth form of `segBytesX_rzSeg`),
+  `tailCrashStep_rzGrow` (decoded over the new layout's candidates, W1-L). `tg ≤ hi`: a growth back to a size the file had since its
   last exact state (`ZeroToEnd`'s: the truncate to `wr` kept `hi`) allows no longer crash.
 * its landing with the size `w` (`size ≤ w ≤ tg`), the bytes grown over those of `zs` with the zero
   stamped `n` appended (`rsDoneK`'s), the `OsMeta` `rsPostK true tr … w n []`: `rzLandG`; its crash
@@ -22,6 +22,7 @@ fallback's truncate past the size). Here the growth's pieces, as the truncate's 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RzWals
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailCrashRep
 
 @[expose] public section
 
@@ -144,84 +145,39 @@ theorem segBytesX_rzGrow {g0 : SegG} {tr : Bool} {tg n : Nat} (hn : 0 < n) (hgro
       · exact .inr ⟨n, hn, hrz, rfl⟩
       · exact .inl rfl
 
-/-- **A crash after a growth's first step is one the old tail allows** (the target at most `hi`: no
-longer crash): a byte past the size keeps one of its known candidates or is zero (allowed there: past
-`lo`); past the zeros known, zero (`OsMeta.TcZ`). -/
-theorem fileCrashedR_rzMeta_grow {tr : Bool} {m : OsMeta} {tg n : Nat} {bs : List ByteG} {q : DFrac}
-    {fo : Option OsFile} (hgrow : m.size ≤ tg) (htg : tg ≤ m.hi) (hlo : m.lo ≤ m.size)
-    (htcz : m.TcZ) (h : FileCrashedR (rzMeta tr m tg n) [(0, q, bs)] fo) :
-    FileCrashedR m [(0, q, bs)] fo := by
-  have hzf := htcz.1
-  intro f' hf'
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h f' hf'
-  simp only [rzMeta_lo, rzMeta_hi] at h2 h3
-  have hrs := le_rsHi tr m.size tg
-  refine ⟨h1, by omega, by omega, ?_, ?_, ?_⟩
-  · intro r hr k hk hks
-    rcases h4 r hr k hk hks with h | ⟨hl, h0⟩
-    · exact .inl h
-    · right; simp only [rzMeta_lo] at hl; exact ⟨by omega, h0⟩
-  · intro z hz b hzb hb
-    have hz' : (rzMeta tr m tg n).zf =
-        some (if min m.size tg < rsHi tr m.size tg then max z (rsHi tr m.size tg) else z) := by
-      show (m.zf.map _) = _; rw [hz]; rfl
-    by_cases hb' : (if min m.size tg < rsHi tr m.size tg then max z (rsHi tr m.size tg) else z) ≤ b
-    · exact h5 _ hz' b hb' hb
-    · have hzs : m.size ≤ z := hzf z hz
-      have hin : min m.size tg ≤ b ∧ b < rsHi tr m.size tg ∧ m.size ≤ b := by
-        split at hb' <;> omega
-      have htc : (rzMeta tr m tg n).tc !! b = some [((0 : w8), 0), ((0 : w8), n)] := by
-        show rsTail tr m tg m.size n [] !! b = _
-        rw [rsTail_lookup, if_pos hin, if_neg (by omega), tcz_pc htcz hz hzb hin.2.2]; rfl
-      rcases h6 b _ (by simp only [rzMeta_size]; omega) htc hb with ⟨s, hs⟩ | ⟨-, h0⟩
-      · simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hs
-        rcases hs with ⟨h0, -⟩ | ⟨h0, -⟩ <;> exact h0
-      · exact h0
-  · intro b c hb hc hbs
-    by_cases hin : min m.size tg ≤ b ∧ b < rsHi tr m.size tg
-    · have htc : (rzMeta tr m tg n).tc !! b = some (c ++ [((0 : w8), n)]) := by
-        show rsTail tr m tg m.size n [] !! b = _
-        have hpc : m.pc b = some c := by unfold OsMeta.pc; rw [hc]
-        rw [rsTail_lookup, if_pos ⟨hin.1, hin.2, hb⟩, if_neg (by omega), hpc]; rfl
-      rcases h6 b _ (by simp only [rzMeta_size]; omega) htc hbs with ⟨s, hs⟩ | ⟨-, h0⟩
-      · rcases List.mem_append.1 hs with hs | hs
-        · exact .inl ⟨s, hs⟩
-        · simp only [List.mem_singleton, Prod.mk.injEq] at hs
-          exact .inr ⟨by omega, hs.1⟩
-      · exact .inr ⟨by omega, h0⟩
-    · have htc : (rzMeta tr m tg n).tc !! b = some c := by
-        show rsTail tr m tg m.size n [] !! b = _
-        rw [rsTail_lookup, if_neg (fun h => hin ⟨h.1, h.2.1⟩), announce_tc,
-          if_neg (by simp only [inRange, Bool.and_eq_true, decide_eq_true_eq]; omega), hc]
-      rcases h6 b _ (by simp only [rzMeta_size]; omega) htc hbs with h | ⟨-, h0⟩
-      · exact .inl h
-      · exact .inr ⟨by omega, h0⟩
+/-- **`RepOld` across a growth's first step** (`segBytesX_rzGrow`: each candidate kept or with the growth's
+zero appended, stamped `n > 0`; P6 item 2). -/
+theorem repOld_rzGrow {lay : WalLay} {pre : List SegG} {g0 : SegG} {tr : Bool} {tg n : Nat}
+    (hs : lay.segs = pre ++ [g0]) (hR : RepOld lay) (hn : 0 < n) (hgrow : g0.om.size ≤ tg)
+    (htg : tg ≤ g0.om.hi) (hlen : g0.bs.length = g0.om.size) (htcz : g0.om.TcZ) :
+    RepOld (tailLay lay pre (rzSeg g0 tr tg n) lay.wr) :=
+  repOld_rzCands hs rfl hR (segBytesX_rzGrow hn hgrow htg hlen htcz.1).1
+    (segBytesX_rzGrow hn hgrow htg hlen htcz.1).2
 
-/-- **The crash condition across a growth's first step** (`crashOkA_rz`): from any tail `g0` (exact
-or in a window) whose `OsMeta` is a state's (`OsMeta.TcZ`), to a target `size ≤ tg ≤ hi`. -/
-theorem crashOkA_rzGrow {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
-    {lay0 : WalLay} {alt : Option WalLay} {cl : List Claim} {k : Nat}
-    {pre : List SegG} {g0 : SegG} {tr : Bool} {tg n : Nat}
-    (hnd : (lay0.segs.map (·.ino)).Nodup) (hs0 : lay0.segs = pre ++ [g0])
-    (hlen : g0.bs.length = g0.om.size) (hlo : g0.om.lo ≤ g0.om.size)
-    (hgrow : g0.om.size ≤ tg) (htg : tg ≤ g0.om.hi) (hn : 0 < n) (htcz : g0.om.TcZ)
-    (hok : CrashOkA C Mr d lay0 alt cl k) :
-    CrashOkA C Mr d (tailLay lay0 pre (rzSeg g0 tr tg n) lay0.wr) alt cl k := by
-  obtain ⟨hXl, hXc⟩ := segBytesX_rzGrow (tr := tr) hn hgrow htg hlen htcz.1
-  have hbs := rzSeg_bs_of_le (tr := tr) (n := n) hlen hgrow
-  refine crashOkA_rz hnd hs0 rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) (Nat.le_of_eq hXl.symm)
-    hXc (fun s hs => by simp [rzSeg, rzMeta, hs]) hok
-  rw [hbs] at h
-  exact fileCrashedR_rzMeta_grow hgrow htg hlo htcz h
-
-/-- **A growth's first step is a crash step** (`crashOkA_rzGrow`). -/
-theorem tailCrashStep_rzGrow {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
-    {lay : WalLay} {cl : List Claim} {k : Nat} {pre : List SegG} {g0 : SegG} {tr : Bool} {tg n : Nat}
+/-- **A growth's first step is a crash step**, decoded over the grown tail's own candidates (W1-L):
+F-Z by `tailCrashStep_any`, `RepOld` by `crashOkA_tailRep` (`repOld_rzGrow`); the new layout's static
+relation `habs'`. -/
+theorem tailCrashStep_rzGrow {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
+    {lay : WalLay} {ents ents' : Ents} {cl : List Claim} {k : Nat} {pre : List SegG} {g0 : SegG}
+    {tr : Bool} {tg n : Nat}
+    (habs : WalAbsD C Mr d lay ents)
+    (habs' : WalAbsD C Mr d (tailLay lay pre (rzSeg g0 tr tg n) lay.wr) ents')
+    (hZR : TailZeros lay ∨ (RepOld lay ∧ (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr))
+    (hB : TailBound C Mr d lay)
     (hnd : (lay.segs.map (·.ino)).Nodup) (hs : lay.segs = pre ++ [g0])
-    (hlen : g0.bs.length = g0.om.size) (hlo : g0.om.lo ≤ g0.om.size)
-    (hgrow : g0.om.size ≤ tg) (htg : tg ≤ g0.om.hi) (hn : 0 < n) (htcz : g0.om.TcZ) :
-    TailCrashStep C Mr d lay pre g0 (rzSeg g0 tr tg n) lay.wr cl k :=
-  fun _ _ hok => crashOkA_rzGrow hnd hs hlen hlo hgrow htg hn htcz hok
+    (hlen : g0.bs.length = g0.om.size) (hgrow : g0.om.size ≤ tg) (htg : tg ≤ g0.om.hi) (hn : 0 < n)
+    (htcz : g0.om.TcZ) :
+    TailCrashStep C Mr d lay pre g0 (rzSeg g0 tr tg n) lay.wr cl k := by
+  rcases hZR with hZ | ⟨hR, hS⟩
+  · exact tailCrashStep_any hC habs habs' hZ hB hnd hs rfl
+      (fun z hz => by rw [hlen]; exact htcz.1 z hz) (rzSeg_zf hlen htcz)
+  intro alt halt hok
+  have hnd' : ((tailLay lay pre (rzSeg g0 tr tg n) lay.wr).segs.map (·.ino)).Nodup := by
+    have e : (tailLay lay pre (rzSeg g0 tr tg n) lay.wr).segs.map (·.ino) = lay.segs.map (·.ino) := by
+      rw [hs]; simp [tailLay, rzSeg]
+    rw [e]; exact hnd
+  exact crashOkA_tailRep hC habs habs' (repOld_rzGrow hs hR hn hgrow htg hlen htcz) hS hnd' hs rfl rfl
+    rfl rfl rfl rfl rfl (fun z hz => by rw [hlen]; exact htcz.1 z hz) (rzSeg_zf hlen htcz) halt hok
 
 /-! ## The growth's landing -/
 
@@ -419,11 +375,10 @@ theorem crashOkA_rzLandG {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
   have hbs := rzSeg_bs_of_le (tr := tr) (n := n) hlen (show g0.om.size ≤ tg by omega)
   obtain ⟨t, ht⟩ := segBytesX_rzLandG (tr := tr) (n := n) hlen hgrow hw hzl hzf hzs
   refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) ?_ (fun b hb => ?_)
-    (fun s hs => ?_) hok
+    hok
   · rw [hbs]; exact fileCrashedR_rzLandG hlen hgrow hw hzl hzs h
   · rw [← ht, List.length_append]; omega
   · rw [← ht, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left hb]
-  · simpa [rzLandG, rzSeg, rzMeta] using hs
 
 /-- **A growth's landing is a crash step** (`crashOkA_rzLandG`), from the in-flight layout. -/
 theorem tailCrashStep_rzLandG {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
@@ -518,25 +473,33 @@ theorem walAbsD_rzLandG {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wal
 /-- **A growth's first step**: `WalsOk` and the directory keys of the layout with the tail announced
 (`rzSeg` to `size ≤ tg ≤ hi`, at or past the write position, the least crash size at most `wr`), from
 the old. -/
-theorem rzGrow_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
+theorem rzGrow_pure {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {jr : Ino}
     {s : AbsDiskState} {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat} {dir : GoString}
     {d : WalDur} {lay : WalLay} {pre : List SegG} {g0 : SegG} {tr : Bool} {tg k : Nat}
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0]) (habs : ∃ ents, WalAbsD C Mr d lay ents)
     (hgrow : g0.om.size ≤ tg) (htg : tg ≤ g0.om.hi) (hwr : lay.wr ≤ tg)
-    (hlo : min g0.om.lo tg ≤ lay.wr) (hk : 0 < k) (htcz : g0.om.TcZ) :
+    (hlo : min g0.om.lo tg ≤ lay.wr) (hk : 0 < k) (htcz : g0.om.TcZ)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr)
+    (hZR : TailZeros lay ∨ RepOld lay) (hB : TailBound C Mr d lay) :
     WalsOk C Mr R jr s (<[dir := tailLay lay pre (rzSeg g0 tr tg k) lay.wr]> Ls) cl n ∧
       (∀ K c, DirKeysOk C Mr jr s Ls cl n K c →
         DirKeysOk C Mr jr s (<[dir := tailLay lay pre (rzSeg g0 tr tg k) lay.wr]> Ls) cl n K c) := by
   obtain ⟨ents, habs⟩ := habs
   have hg0 : g0 ∈ lay.segs := by rw [hs]; simp
   obtain ⟨hsz, hcut, hlo0, -, -⟩ := habs.metas g0 hg0
-  have hstep : TailCrashStepF C Mr d lay pre g0 (rzSeg g0 tr tg k) lay.wr cl n :=
-    fun e0 hF hndF => tailCrashStep_rzGrow (C := C) (Mr := Mr) (cl := cl) (k := n) (tr := tr)
-      hndF (by simp [hs]) hsz.symm (by omega) hgrow htg hk htcz
-  refine ⟨walsOk_tailA hW hd hl hs rfl rfl (by simp [rzSeg, hcut]) (fun ents' h => ?_) hstep,
+  have habs' : ∀ ents', WalAbsD C Mr d lay ents' →
+      WalAbsD C Mr d (tailLay lay pre (rzSeg g0 tr tg k) lay.wr) ents' := fun ents' h =>
+    walAbsD_rzStart h hs hwr hlo htg (segBytesX_rzGrow hk hgrow htg hsz.symm htcz.1) (Nat.le_of_eq hS)
+  have hstep : TailCrashStepF C Mr d lay pre g0 (rzSeg g0 tr tg k) lay.wr cl n := by
+    intro e0 hF hndF
+    have hF' := walAbsD_full_tail habs hF (habs' ents habs) hs rfl rfl hndF rfl rfl (Nat.le_refl _)
+    rw [← tailLay_unpurge] at hF'
+    exact tailCrashStep_rzGrow (cl := cl) (k := n) hC hF hF'
+      (hZR.elim Or.inl fun h => Or.inr ⟨(repOld_unpurge _ habs.nonempty).2 h, hS⟩) hB hndF
+      (by simp [hs]) hsz.symm hgrow htg hk htcz
+  exact ⟨walsOk_tailA hW hd hl hs rfl rfl (by simp [rzSeg, hcut]) habs' hstep,
     fun K c h => dirKeysOk_tailA hW hd hl hstep h⟩
-  exact walAbsD_rzStart h hs hwr hlo htg (segBytesX_rzGrow hk hgrow htg hsz.symm htcz.1)
 
 /-- **A growth's landing**: `WalsOk` and the directory keys of the layout with the tail landed
 (`rzLandG`), from the in-flight one. -/

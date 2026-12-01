@@ -2,8 +2,8 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp/raft/InmemStore__FirstIndex.lean (241f27e).
 -/
 /-
-`raft.(*InmemStore).FirstIndex`'s spec: returns some index and `nil` (the read lock paid for by
-the thread's `rtok`). As `isLogStore`'s `FirstIndex`.
+`raft.(*InmemStore).FirstIndex`'s spec: returns `lowIndex` (the client's view `inmemLogsLo`) and `nil`
+(the read lock paid for by the thread's `rtok`), atomically.
 -/
 module
 
@@ -25,13 +25,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft proto in
-/-- `i.FirstIndex()` returns some index and `nil`. -/
+/-- `i.FirstIndex()` returns `lowIndex` and `nil`, atomically, or (without the view) some index (#68 H2b,
+helper bt: was only the latter). -/
 abbrev github_com.hashicorp.raft.InmemStore.FirstIndex.spec : Prop :=
   ∀ (γs : InmemNames) (i : Loc) (tid : Nat),
   ⊢ ∀ Φ : val → IProp GF,
     iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isInmemStore γs i ∗
       rtok tid) -∗
-    (∀ r : w64, rtok tid -∗ Φ (PairV #r #interface.nil)) -∗
+    ((|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A lo, inmemLogsLo γs A lo ∗
+        (inmemLogsLo γs A lo ={∅,⊤ \ ↑storeN}=∗ (rtok tid -∗ Φ (PairV #lo #interface.nil)))) ∨
+      (∀ r : w64, rtok tid -∗ Φ (PairV #r #interface.nil))) -∗
     WP (App (Val (i @!! go.GoType.PointerType InmemStore.ty @!! go!"FirstIndex")) (Val #()))
       {{ Φ }}
 

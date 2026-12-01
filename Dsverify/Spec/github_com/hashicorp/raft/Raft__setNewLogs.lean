@@ -37,7 +37,7 @@ abbrev github_com.hashicorp.raft.Raft.setNewLogs.spec : Prop :=
   {{ (err : GoInterface), RET #err; rtok tid ∗ ∃ sl : GoSlice,
       req ↦ { rq with Entries' := sl } ∗
       (⌜err ≠ interface.nil⌝ ∗ (∃ c, isRaftErr c err) ∨
-       ⌜err = interface.nil⌝ ∗ ∃ ents : List Entry, entPtrs sl prev ents ∗
+       ⌜err = interface.nil⌝ ∗ ∃ ents : List Entry, entPtrs sl prev ents ∗ ⌜ents.length ≤ 64⌝ ∗
          orStale γ i T (entsOk γ T prev ents)) }}
 
 end spec

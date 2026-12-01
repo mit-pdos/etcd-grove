@@ -29,7 +29,7 @@ abbrev github_com.hashicorp.raft.Raft.RegisterObserver.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (o : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ obsOk γ rc i r o }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"RegisterObserver")) (Val #o))
-  {{ RET #(); True }}
+  {{ RET #(); obsRegW rc }}
 
 end spec
 

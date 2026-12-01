@@ -37,7 +37,7 @@ theorem tracedLogs.GetLog.wp_proof : tracedLogs.GetLog.spec (GF := GF) := by
   intro s tc x own Wl Ar Cl idx ptr lv0 tid
   wp_start as ⟨#Hts, Hp, Htok⟩
   iunfold isTLogs at Hts
-  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hlog, #Hsync, #Hlaw⟩
+  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hsync, %Wi, %Aw, %Cw, #Hlog, #Hlaw⟩
   iunfold isLogStore at Hlog
   icases Hlog with ⟨-, -, #HGetLog, -⟩
   wp_auto

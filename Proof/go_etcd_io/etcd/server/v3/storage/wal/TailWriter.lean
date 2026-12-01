@@ -330,7 +330,7 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   imodintro
   have htm : TailMeta (pwPost fl.m fl.off fl.data.length k) (finBytes fl.m fl.bs fl.off fl.data k fl.n zs) := by
     refine ⟨by rw [hflen]; simp [pwPost, hps], by simp [pwPost, hm.2.1], ?_, ?_, ?_,
-      hm.pastZ.pwPost _ _ _⟩
+      hm.pastZ.pwPost _ _ _, hm.noRz.pwPost _ _ _⟩
     rotate_left
     · have := hm.2.2.2.1; simp only [pwPost, announce_lo, hps]; omega
     · have := hm.2.2.2.2.1; simp only [pwPost, announce_hi, hps]; omega

@@ -101,15 +101,15 @@ theorem crashCands_cand {Q : OsState → OsState → Prop} {i : Ino} {s : CSt} {
     (hl : s.bs.length = s.m.size) (hcut0 : s.m.cut = none) (hbz : BusyIn s)
     (h : CrashSeenR Q i s.vmeta s.vruns (s.toks i) fo) :
     ∃ (st st' : OsState) (f : OsFile), OsCrash st st' ∧ Q st st' ∧ st'.fs.files !! i = fo ∧
-      st.fs.files !! i = some f ∧ s.vmeta.lo ≤ f.sizeLo ∧ f.sizeLo ≤ f.size ∧
-      f.size ≤ f.sizeHi ∧ f.sizeHi ≤ s.vmeta.hi ∧ f.size = s.m.size ∧
+      st.fs.files !! i = some f ∧ (∀ x, f.crashSizes x → s.vmeta.lo ≤ x ∧ x ≤ s.vmeta.hi) ∧
+      f.crashSizes f.size ∧ f.size = s.m.size ∧
       (∀ t c, st.proc.inflight !! t = some c → c.ino = i → c.target ≤ s.vmeta.hi) ∧
       ∀ b c, crashCands s b = some c → f.cand b = c := by
   obtain ⟨st, st', Γb, Γm, Γf, Γt, hwfs, hcoh, hcr, hQ, hfo, hm, hrs, -, hts⟩ := h
   obtain ⟨f, hf, hmo⟩ := hcoh.meta_some i _ hm
   have hsz : f.size = s.m.size := by rw [← hmo.size, vmeta_size]
-  obtain ⟨hs1, hs2, -⟩ := hwfs.sizes i f hf
-  refine ⟨st, st', f, hcr, hQ, hfo, hf, hmo.lo, hs1, hs2, hmo.hi, hsz,
+  obtain ⟨hs1, -⟩ := hwfs.sizes i f hf
+  refine ⟨st, st', f, hcr, hQ, hfo, hf, fun x hx => ⟨hmo.lo x hx, hmo.hi x hx⟩, hs1, hsz,
     fun t c ht hc => (hmo.targets t c ht hc).2, ?_⟩
   -- a byte a run holds
   have hrun : ∀ r ∈ s.vruns, ∀ k (hk : k < r.2.2.length), f.cand (r.1 + k) = (r.2.2[k]).2 := by
@@ -253,7 +253,7 @@ theorem bview_of {i : Ino} {s : CSt} {f : OsFile} (hl : s.bs.length = s.m.size)
     (h : CrashSeenR (BoltCrashWhole (· = i)) i s.vmeta s.vruns (s.toks i) (some f)) :
     BView s f := by
   obtain ⟨hdisk, hlo, hhi, -, -⟩ := hfc f rfl
-  obtain ⟨st, st', f0, hcr, hQ, hfo, hf0, hlo0, hs1, hs2, hhi0, hsz0, htg, hkc⟩ :=
+  obtain ⟨st, st', f0, hcr, hQ, hfo, hf0, hlo0, hs1, hsz0, htg, hkc⟩ :=
     crashCands_cand hl hcut hbz h
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
@@ -266,8 +266,8 @@ theorem bview_of {i : Ino} {s : CSt} {f : OsFile} (hl : s.bs.length = s.m.size)
     rw [if_pos hpg]
     rcases hcand b with ⟨q, hq⟩ | ⟨hl', h0⟩
     · exact .inl ⟨q, by rw [← hkc b c hc]; exact hq⟩
-    · exact .inr ⟨Nat.le_trans hlo0 hl', h0⟩
-  · obtain ⟨n, hn1, hn2⟩ := hQ i f0 _ rfl hf0 hfo (by omega) (by omega)
+    · obtain ⟨x, hx, hl'⟩ := hl'; exact .inr ⟨Nat.le_trans (hlo0 x hx).1 hl', h0⟩
+  · obtain ⟨n, hn1, hn2⟩ := hQ i f0 _ rfl hf0 hfo (fun x hx => by have := hlo0 x hx; omega)
       (fun t c ht hc => by have := htg t c ht hc; omega) j hj hsz hv
     refine ⟨n, fun k hk c hc => by rw [hn1 k hk, hkc _ c hc], fun k h1 h2 c hc => ?_⟩
     obtain ⟨m, hm, e⟩ := hn2 k h1 h2

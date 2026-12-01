@@ -28,9 +28,9 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 abbrev github_com.hashicorp.raft.Raft.observe.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (d : GoInterface) (tid : Nat) (st0 : w32),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ obsArg γ rc.hk i s d ∗
-      obsRole rc st0 d ∗ rtok tid }}
+      obsRole rc i st0 false d s.term ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"observe")) (Val #d))
-  {{ RET #(); obsArg γ rc.hk i s d ∗ obsRole rc st0 d ∗ rtok tid }}
+  {{ RET #(); obsArg γ rc.hk i s d ∗ obsRole rc i st0 true d s.term ∗ rtok tid }}
 
 end spec
 

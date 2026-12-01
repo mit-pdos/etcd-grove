@@ -245,7 +245,7 @@ theorem wp_lookup_futs (fm : GoMap) (M : GMap w64 Loc) (k : w64) :
 /-- The resources of one tuple of a batch (`fsmBatchP`'s middle conjunct). -/
 abbrev itemRes (γ : GNames) (rc : RCtx GF) (i : SID) (it : BatchItem) : IProp GF :=
   iprop(it.tp ↦□ commitTuple.mk it.lp it.fp ∗ logPtr it.lp it.k it.e ∗ CIdx γ it.k it.e ∗
-      durLb γ i it.k ∗ ⌜it.e.kind = kCommand ∨ it.e.kind = kConfig ∨ it.e.kind = kBarrier⌝ ∗
+      durLb γ i it.k ∗ cidxLb rc it.k ∗ ⌜it.e.kind = kCommand ∨ it.e.kind = kConfig ∨ it.e.kind = kBarrier⌝ ∗
       (⌜it.fp = null⌝ ∨ (⌜it.lp = (it.fp.[logFuture, go!"log"])⌝ ∗ futResp γ rc i it.fp it.k it.e)))
 
 /-- The pure facts of a pending batch `its` after the end `e` of the last batch sent, whose last

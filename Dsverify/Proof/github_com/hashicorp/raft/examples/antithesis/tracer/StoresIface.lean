@@ -55,26 +55,26 @@ theorem tst_isStableStoreH
     (wp_Get : tracedStable.Get.spec (GF := GF))
     (wp_Set : tracedStable.Set.spec (GF := GF))
     (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF)
-    (Ws Ar Cl : StableOp → IProp GF) :
+    (Ws Wb Ar Cl : StableOp → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗
-      isTStable s tc x own Ws Ar Cl ⊢
-      isStableStoreH (interface.mk (go.GoType.PointerType tracedStable.ty) #s) own Ws Ar Cl := by
+      isTStable s tc x own Ws Wb Ar Cl ⊢
+      isStableStoreH (interface.mk (go.GoType.PointerType tracedStable.ty) #s) own Ws Wb Ar Cl := by
   iintro ⟨#Hpkg, #Hts⟩
   unfold isStableStoreH
   isplitr
   · iintro !> %key %kb %tid %Φ Hk Htok HAU
-    iapply (wp_GetUint64 s tc x own Ws Ar Cl key kb tid) $$ %Φ [Hk Htok] HAU
+    iapply (wp_GetUint64 s tc x own Ws Wb Ar Cl key kb tid) $$ %Φ [Hk Htok] HAU
     iframe Hpkg Hts Hk Htok
   isplitr
   · iintro !> %key %kb %v %Φ Hk HW HAU
-    iapply (wp_SetUint64 s tc x own Ws Ar Cl key kb v) $$ %Φ [Hk HW] HAU
+    iapply (wp_SetUint64 s tc x own Ws Wb Ar Cl key kb v) $$ %Φ [Hk HW] HAU
     iframe Hpkg Hts Hk HW
   isplitr
   · iintro !> %key %kb %tid %Φ Hk Htok HAU
-    iapply (wp_Get s tc x own Ws Ar Cl key kb tid) $$ %Φ [Hk Htok] HAU
+    iapply (wp_Get s tc x own Ws Wb Ar Cl key kb tid) $$ %Φ [Hk Htok] HAU
     iframe Hpkg Hts Hk Htok
   · iintro !> %key %vs %kb %vb %Φ Hk Hv HW HAU
-    iapply (wp_Set s tc x own Ws Ar Cl key vs kb vb) $$ %Φ [Hk Hv HW] HAU
+    iapply (wp_Set s tc x own Ws Wb Ar Cl key vs kb vb) $$ %Φ [Hk Hv HW] HAU
     iframe Hpkg Hts Hk Hv HW
 
 /-- **The traced log store `s` is a log store with the image hooks' tokens** `Ar`/`Cl` (no commit tracking). -/

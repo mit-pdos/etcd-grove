@@ -222,3 +222,11 @@ snapshots, `noSnap` must be removed or set false everywhere, and the general rou
 - **the compaction frontier**: the log store's first index tied to the `lastSnapshotIndex` cell across install,
   compaction and restore (a ghost counter for the snapshot cell; ~0.6-0.8k lines).
 These are gaps of the internal proof of `lci < c` only; no existing theorem rests on them.
+
+~~Also deferred to H4, by the same decision: the **boot-view fact** that closes `LeadAcc`'s window between the
+tracer's `RegisterObserver` and its first sync (helper lc).~~ **No longer needed** (helper lcd, 2026-11-30): the window
+is closed by raft's `ran` hook, not by the first boot. The deployment's `ran i T` means "the role protocol had synced
+(the observer registered, `obsRegW`) before the election write of `T`" (minted at that write's withdrawal); a leader's
+crash state keeps it (`ldrFacts`), so a leader report, by the observer or by a sync, finds the role protocol synced and
+the role reported `candidate` (`notes/hraft-antithesis-h2-refinement.md` §8 "Helper lcd"). Nothing rests on the
+bootstrap state, so a crash line's restart needs nothing new here.

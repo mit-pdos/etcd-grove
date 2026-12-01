@@ -86,8 +86,7 @@ theorem Sys.try.wp_proof
       · isplitr
         · ipureintro
           refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-          rw [Hss (uint.nat j) go!"API" hj1 hj6]
-          simp [rpctransport.svcName]
+          rw [Hss (uint.nat j) hj1 hj6]
         isplitr
         · ipureintro; decide
         isplitl [Hst Hlc1 Hlc2]
@@ -102,7 +101,7 @@ theorem Sys.try.wp_proof
           isplitr
           · ipureintro; exact encApplyArgs_length ⟨d⟩ hdl
           isplitl
-          · iapply apply_dep K ⟨d⟩ _ Ψ hd $$ [$Hdi $Hl1 $Hl2 $Hst]
+          · iapply apply_dep K ⟨d⟩ _ Ψ hd hdl $$ [$Hdi $Hl1 $Hl2 $Hst]
           itrivial
         iframe «$r0»
         imodintro
@@ -258,8 +257,7 @@ theorem Sys.try.wp_proof
     · isplitr
       · ipureintro
         refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-        rw [Hss (uint.nat j) go!"API" hj1 hj6]
-        simp [rpctransport.svcName]
+        rw [Hss (uint.nat j) hj1 hj6]
       isplitr
       · ipureintro; decide
       isplitl [Hst Hlc1 Hlc2]
@@ -274,7 +272,7 @@ theorem Sys.try.wp_proof
         isplitr
         · ipureintro; exact encApplyArgs_length ⟨d⟩ hdl
         isplitl
-        · iapply apply_dep K ⟨d⟩ _ Ψ hd $$ [$Hdi $Hl1 $Hl2 $Hst]
+        · iapply apply_dep K ⟨d⟩ _ Ψ hd hdl $$ [$Hdi $Hl1 $Hl2 $Hst]
         itrivial
       iframe «$r0»
       imodintro

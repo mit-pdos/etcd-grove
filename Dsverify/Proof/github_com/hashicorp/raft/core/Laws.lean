@@ -77,9 +77,9 @@ theorem isRaft_iff_core : isRaft r γ rc i ⊣⊢
     isRaftCore r γ rc i ∗ dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)) := by
   rw [isRaft_unseal, isRaftCore_unseal]; unfold isRaftDef isRaftCoreDef raftCells raftCellsCore
   constructor
-  · iintro ⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7, #C8⟩, #H7, #H8, %H9⟩
+  · iintro ⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7, #C8⟩, #H7, #H8, %H9, #H10⟩
     iframe #; ipureintro; exact H9
-  · iintro ⟨⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7⟩, #H7, #H8, %H9⟩, #C8⟩
+  · iintro ⟨⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7⟩, #H7, #H8, %H9, #H10⟩, #C8⟩
     iframe #; ipureintro; exact H9
 
 theorem isRaft_core : isRaft r γ rc i ⊢ isRaftCore r γ rc i :=
@@ -155,17 +155,17 @@ theorem isRaftCore_shutdownCh : isRaftCore r γ rc i ⊢ deadField Unit r go!"sh
 /-- (stage 4) The protocol's decoding of a configuration's voters is `DecodeConfiguration`'s. -/
 theorem isRaft_cv : isRaft r γ rc i ⊢ ⌜γ.cv = cfgDec γ.srvs⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.1
+  iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩; ipureintro; exact H.1
 
 /-- (#68 H2b, R5) The client's response law (`NewRaft`'s premise). -/
-theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw rc i⌝ := by
+theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw γ rc i⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.1
+  iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩; ipureintro; exact H.2
 
 /-- (#68 H2b, helper rx) The client's role law (`NewRaft`'s premise). -/
-theorem isRaft_roleLaw : isRaft r γ rc i ⊢ ⌜roleLaw γ rc i⌝ := by
+theorem isRaft_roleLaw : isRaft r γ rc i ⊢ roleLaw γ rc i := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.2
+  iintro ⟨-, -, -, -, -, -, -, -, -, #H⟩; iexact H
 
 theorem isRaft_logStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
@@ -195,7 +195,7 @@ theorem isRaft_snapNone : isRaft r γ rc i ⊢ snapNone rc.ownSS rc.hk.noSnap :=
   iexact Hns
 
 theorem isRaft_stableStore : isRaft r γ rc i ⊢
-    ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStoreH x rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) := by
+    ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStoreH x rc.ownS (stWin γ rc i) (stWinB γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -213,7 +213,7 @@ theorem isRaft_snapshotStore : isRaft r γ rc i ⊢
 
 theorem isRaft_transport : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh := by
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -223,7 +223,7 @@ theorem isRaft_transport : isRaft r γ rc i ⊢
 /-- The transport implements `WithPreVote` (review R1). -/
 theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh ∗
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗
       ⌜go.typeSetContains x.ty WithPreVote.ty = true⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
@@ -233,7 +233,7 @@ theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
 
 theorem isRaft_fsm : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"fsm"] ↦□ (GoInterface.ok x) ∗
-      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching x⌝ := by
+      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching x⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -499,17 +499,66 @@ theorem isRaftErr_global (c : RaftErr) (e : GoInterface) :
 /-! ## Observers -/
 
 theorem obsArg_other {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (d : GoInterface) (h : d ≠ leaderObs)
-    (h2 : ∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st) :
+    (h2 : ∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)) :
     ⊢ obsArg (GF := GF) γ hk i s d := by
   unfold obsArg
   rw [if_neg h]
   ipureintro; exact h2
 
 theorem obsArg_leader {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term := by
+    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ∃ (L : RLog) (G : List SID), ⌜i ∉ cfgOfC γ.cv L ∧ isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L) ∗
+      hk.elect.ran i s.term := by
   unfold obsArg
   rw [if_pos rfl]
   exact ⟨.rfl, .rfl⟩
+
+/-! ## (#68 H2b, helper lc) The observation token through the observers -/
+
+/-- A settled observation is one before the observers too. -/
+theorem obsRole_weaken (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoInterface) (T : Nat) :
+    obsRole rc i st0 b d T ⊢ obsRole rc i st0 false d T := by
+  unfold obsRole
+  iintro (%h | ⟨%st, %h, Hq, %k, Hd, Hk⟩)
+  · ileft; ipureintro; exact h
+  · iright; iexists st; iframe Hq
+    isplitr
+    · ipureintro; exact h
+    iexists k; iframe Hd
+    rcases b with _ | _
+    · iexact Hk
+    · unfold obsDueOk
+      iintro %hk1
+      icases Hk with %hk
+      exact absurd hk1 hk
+
+/-- **No observer registered** (the registration counter at `0`, `observersP`): the observation is settled. -/
+theorem obsRole_settle (rc : RCtx GF) (i : SID) (st0 : w32) (d : GoInterface) (b : Bool) (q : Qp) (n : Nat)
+    (h : b = false → n = 0) (T : Nat) :
+    obsRole rc i st0 b d T ∗ monoNatAuthOwn rc.dur.reg q n ⊢
+      obsRole rc i st0 true d T ∗ monoNatAuthOwn rc.dur.reg q n := by
+  unfold obsRole
+  iintro ⟨Hro, Ha⟩
+  icases Hro with (%h' | ⟨%st, %hd, Hq, %k, Hd, Hk⟩)
+  · iframe Ha; ileft; ipureintro; exact h'
+  · rcases b with _ | _
+    · have hn := h rfl
+      subst hn
+      unfold obsDueOk
+      by_cases hk : k = 1
+      · ihave Hlb := Hk $$ %hk
+        unfold obsRegW
+        ihave %hv := monoNatLbOwn_valid rc.dur.reg q 0 1 $$ Ha Hlb
+        exact absurd hv.2 (by omega)
+      · iframe Ha
+        iright; iexists st; iframe Hq
+        isplitr
+        · ipureintro; exact hd
+        iexists k; iframe Hd; ipureintro; exact hk
+    · iframe Ha
+      iright; iexists st; iframe Hq
+      isplitr
+      · ipureintro; exact hd
+      iexists k; iframe Hd; iexact Hk
 
 /-! ## The FSM batch channel -/
 

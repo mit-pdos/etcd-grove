@@ -47,7 +47,7 @@ theorem adminTarget.wp_proof (wp_rnd : rnd.spec (GF := GF))
   intro C K sl ps hEnc hDec
   wp_start as ⟨#Hcod, #Hac, #Hps, %Hpl, #Hcs⟩
   ihave #Hac' := Hac
-  iunfold adminCtx at Hac'
+  iunfold adminCtxT at Hac'
   icases Hac' with ⟨%Hss, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hps
   have hns1 := K.hD.ns_pos
@@ -84,8 +84,7 @@ theorem adminTarget.wp_proof (wp_rnd : rnd.spec (GF := GF))
   · isplitr
     · ipureintro
       refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-      rw [Hss.1 (uint.nat (W64 1 + x)) go!"API" (by word) (by word)]
-      simp [rpctransport.svcName]
+      rw [Hss (uint.nat (W64 1 + x)) (by word) (by word)]
     isplitr
     · ipureintro; decide
     isplitr

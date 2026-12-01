@@ -77,7 +77,7 @@ theorem github_com.hashicorp.raft.Raft.setupAppendEntries.wp_proof
   wp_auto
   wp_apply wp_setNewLogs $$ [$Hr $Hl $Hlb $Hreq $Htok] as %err ⟨Htok, %sl, Hreq, Hres⟩
   · ipureintro; exact Hprev
-  icases Hres with (⟨%Herr, #Hce⟩ | ⟨%Herr, %ents, #Hptrs, #Heo⟩)
+  icases Hres with (⟨%Herr, #Hce⟩ | ⟨%Herr, %ents, #Hptrs, %Hents64, #Heo⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok erri =>
@@ -104,7 +104,7 @@ theorem github_com.hashicorp.raft.Raft.setupAppendEntries.wp_proof
     ipureintro
     exact ⟨rfl, rfl, rfl, rfl⟩
   isplitr
-  · iapply aeValid_of_reads γ i T (uint.nat prev) (uint.nat pt) ents (uint.nat ci)
+  · iapply aeValid_of_reads γ i T (uint.nat prev) (uint.nat pt) ents (uint.nat ci) Hents64
     iframe #
   iframe Hcprov
   ipureintro; exact Hprev

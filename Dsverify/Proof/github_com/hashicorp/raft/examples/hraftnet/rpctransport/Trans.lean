@@ -96,7 +96,8 @@ def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa :
     "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP wa W a p) ∗
     "#Hmu" ∷ sync.isMutex (t.[Transport, go!"mu"]) (hbInv γ (wa i) i t) ∗
     "#Hcodec" ∷ net.rpc.codecSet C ∗
-    "%Hlaws" ∷ ⌜CodecLaws C⌝)
+    "%Hlaws" ∷ ⌜CodecLaws C⌝ ∗
+    "%Hwch" ∷ ⌜∀ m γc, ⊢ (wa i).ch m γc⌝)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 1000 in

@@ -23,10 +23,10 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
 variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
-open github_com.hashicorp.raft.examples.hraftnet (HK adminCtx)
+open github_com.hashicorp.raft.examples.hraftnet (HK adminCtxT)
 
 /-- `admin(d, adminMs)` (`adminMs + 1` no overflow), `d` the Go value of the kit's deployment `K.D`, with
-the deployment's codec registered (`antCodec`) and what the kit's admin knows (`adminCtx`): forever, a
+the deployment's codec registered (`antCodec`) and what a transfer-and-status admin knows (`adminCtxT`): forever, a
 random sleep, then a leadership transfer (to the server raft picks, or to a random server) asked of a
 random server or of the leader one names (`hraftnet.AdminTarget`); its answer is dropped. It never
 returns. (`tracer.ScopeSnapshots` is false: the snapshot request is never made.) -/
@@ -35,7 +35,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.admin.spec : Prop :=
     uint.Z adminMs + 1 < 2 ^ 64 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
         net.rpc.codecSet (github_com.hashicorp.raft.examples.antithesis.antCodec (GF := GF)) ∗
-        hraft_dist.deployRepr dv K.D ∗ adminCtx K ∗ ⌜receiptBound GF ≤ 2 ^ 64⌝ }}
+        hraft_dist.deployRepr dv K.D ∗ adminCtxT K ∗ ⌜receiptBound GF ≤ 2 ^ 64⌝ }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.admin)) (Val #dv)) (Val #adminMs))
     {{ RET #(); False }}
 

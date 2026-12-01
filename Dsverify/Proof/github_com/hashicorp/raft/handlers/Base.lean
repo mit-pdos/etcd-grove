@@ -200,12 +200,12 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
 
 open proto gprot in
 theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
-    (lci : Nat) (ss : Snap) (l : Loc) (rpv : AppendEntriesResponse) :
+    (lci : Nat) (ss : Snap) (γc : SpscNames) (l : Loc) (rpv : AppendEntriesResponse) :
     l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
-      ca.resp (.ae snd T prev pt ents lci) rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
+      ca.resp (.ae snd T prev pt ents lci) γc rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
       (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
       hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss)
+    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, #Hf, Hca, #Hok, Hs, #Hh⟩
   unfold rpcRespP
@@ -276,10 +276,10 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+      (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
         ∃ n0 : Nat, len0Is γ s.term n0 ∗
-          (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+          (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
           (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
       fsmProd γ rc a ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
@@ -307,11 +307,12 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
   exact ⟨ha, hc, hcc, hcap⟩
 
 open proto gprot in
-theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h' : st = stFollower ∨ st = stCandidate) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
+  have h : st ≠ stLeader := by rcases h' with rfl | rfl <;> decide
   apply obsArg_other
   rotate_left
-  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩
+  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm, h'⟩
   unfold leaderObs
   rw [Ne, interface_mkOk_inj]
   intro ⟨_, h2⟩
@@ -319,11 +320,11 @@ theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (s
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 open proto gprot in
-theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (l : Loc)
+theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (γc : SpscNames) (l : Loc)
     (rpv : RequestVoteResponse) :
-    l ↦ rpv ∗ ca.resp (.rv c T li lt) rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
+    l ↦ rpv ∗ ca.resp (.rv c T li lt) γc rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
       (∃ b : List w8, rpv.Peers' ↦*□ b) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt)
+    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, #Hok, Hs, #Hpe, #Hh⟩
   unfold rpcRespP
@@ -341,10 +342,10 @@ theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat
   · iexact Hca
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (l : Loc)
+theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (γc : SpscNames) (l : Loc)
     (rpv : RequestPreVoteResponse) :
-    l ↦ rpv ∗ ca.resp (.pv c T) rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T)
+    l ↦ rpv ∗ ca.resp (.pv c T) γc rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, Hok, #Hh⟩
   unfold rpcRespOkP
@@ -436,10 +437,10 @@ theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
       ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
-  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv⟩ Hclose
+  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv, Hob⟩ Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hst Hg
   subst he
-  imod Hclose $$ [Hpt Hg Hro] with -
+  imod Hclose $$ [Hpt Hg Hro Hob] with -
   · inext; iexists st; iframe; ipureintro; exact Hv
   imodintro
   iframe; ipureintro; exact Hv
@@ -447,8 +448,8 @@ theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
 open proto gprot in
 /-- The leader part of `mainOwnAt` survives handing more to the FSM. -/
 theorem stl_mono (γ : GNames) (i : SID) (st : w32) (T a a' : Nat) (h : a ≤ a') :
-    (⌜st ≠ stLeader⌝ ∨ leaderIs (GF := GF) γ T i ∗ ∃ m : Nat, pubOwn γ i T m ∗ ⌜m ≤ a⌝) ⊢
-      (⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ ∃ m : Nat, pubOwn γ i T m ∗ ⌜m ≤ a'⌝) := by
+    (⌜st ≠ stLeader⌝ ∨ leaderIs (GF := GF) γ T i ∗ ∃ m : Nat, pubHalf γ i T m ∗ ⌜m ≤ a⌝) ⊢
+      (⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ ∃ m : Nat, pubHalf γ i T m ∗ ⌜m ≤ a'⌝) := by
   iintro (%H | ⟨#Hl, %m, Hp, %Hm⟩)
   · ileft; ipureintro; exact H
   · iright; iframe Hl; iexists m; iframe; ipureintro; omega

@@ -39,8 +39,8 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     (wp_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG))
     (wp_ErrorfE : fmt.Errorf.spec_tnErr (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.leadershipTransfer.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i T j id repl stopCh doneCh γst γd Pst tid => by
-  wp_start as ⟨#Hr, #Hsh, #Hstop, #Hdone, Htok⟩
+  fun r γ rc i T j repl stopCh doneCh γst γd Pst tid => by
+  wp_start as ⟨#Hr, #Hsh, #Hstop, #Hdone, Htok, #Hled⟩
   wp_auto
   ipersist r; ipersist doneCh; ipersist stopCh; ipersist repl; ipersist address; ipersist id
   ihave #Hstch := ownBroadcastChan_is_chan _ _ _ _ $$ Hstop
@@ -140,9 +140,11 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     icases Htr with ⟨#Hrpc, #HConsumer, #HLocalAddr, #HEncodePeer, #HDecodePeer, #HSetHB, #HAEP, #HAE,
       #HRV, #HRPV, #HIS, #HTN⟩
     wp_auto
-    wp_apply HTN $$ [] [$«$a2»] [] [$«$a3»] [$Htok] as %err Hargs Htok Hres
+    wp_apply HTN $$ [] [$«$a2»] [] [] [] [$«$a3»] [$Htok] as %err Hargs Htok Hres
     · iexact Hjv
     · unfold tnReq; iexact Hh
+    · ipureintro; exact ⟨rfl, Hji⟩
+    · iexists T; iexact Hled
     icases Hres with (⟨%Herr, -⟩ | ⟨#Herr, %Hnf, -⟩)
     · subst Herr
       wp_auto
@@ -158,12 +160,12 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
         wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
           (Val (LiteralValueV _)))
         iapply wp_slice_literal (V := GoInterface) (t := go.any)
-          [interface.mkOk ServerID.ty #id, GoInterface.ok e]
+          [interface.mkOk ServerID.ty #(j : ServerID), GoInterface.ok e]
         wp_auto
         isplitl []; · ipureintro; rfl
         iintro %asl ⟨Hasl, -⟩
         wp_auto
-        wp_apply (wp_ErrorfE _ id e Hfmt HErrSig) $$ [$Hasl $Herr] as %e2 #He2
+        wp_apply (wp_ErrorfE _ (j : ServerID) e Hfmt HErrSig) $$ [$Hasl $Herr] as %e2 #He2
         wp_apply (wp_bag_send γd doneCh (interface.ok e2) (fun _ => iprop(True))) $$ [$Hdone]
         iapply HΦ; iframe
 

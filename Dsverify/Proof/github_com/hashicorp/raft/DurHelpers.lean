@@ -70,6 +70,26 @@ theorem sync.atomic.wp_StoreUint64_nc (addr : Loc) (v : w64) :
   wp_pures
   iexact HΦ
 
+/-- (#68 H2b, helper lc) `sync.atomic.StoreUint32` with a crash-token atomic update. -/
+theorem sync.atomic.wp_StoreUint32_nc (addr : Loc) (v : w32) :
+    ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync.atomic -∗
+      (|NC={⊤,∅}=> ▷ ∃ oldv : w32, addr ↦ oldv ∗ (addr ↦ v ={∅,⊤}=∗ Φ #())) -∗
+      WP (App (App (Val (@! sync.atomic.StoreUint32)) (Val #addr)) (Val #v)) {{ Φ }} := by
+  wp_start as _
+  wp_bind (SwapBytes _ _ _)
+  iapply wp_atomic_nc _ _ rfl
+  iintro Hnc
+  imod HΦ $$ Hnc with ⟨Hnc, HΦ⟩
+  iframe Hnc
+  imodintro
+  icases HΦ with ⟨%oldv, Haddr, HΦ⟩
+  wp_apply_core wp_swap_bytes_typed _ _ addr oldv v $$ Haddr
+  iintro Haddr
+  imod HΦ $$ Haddr with HΦ
+  imodintro
+  wp_pures
+  iexact HΦ
+
 end proof
 
 namespace github_com.hashicorp.raft

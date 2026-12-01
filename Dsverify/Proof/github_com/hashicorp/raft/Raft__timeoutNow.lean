@@ -40,15 +40,15 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     (wp_Bool_Store : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq γc s st tid c => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hbag, Hann, Hch⟩
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   wp_auto
   wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
-  icases mainOwnAt_split r γ rc i s st $$ Hm with ⟨%cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli, Hst, Hm⟩
+  icases mainOwnAt_split_pw r γ rc i s st $$ Hm with ⟨Hpw, %cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli, Hst, Hm⟩
   rw [show (Candidate : val) = #stCandidate from rfl]
   wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
-  · isplitr; · ipureintro; right; left; rfl
-    iapply obsArg_state γ i s stCandidate (by decide)
+  · isplitr; · unfold ldrArg; ileft; ipureintro; right; rfl
+    iapply obsArg_state γ i s stCandidate (Or.inr rfl)
   -- (#68 H2 R3) the transfer flag set with the TimeoutNow's token (`reqAnn`'s `hk.net.tn`)
   iunfold reqAnn at Hann
   icases Hann with ⟨#Htn, -, Hfl⟩
@@ -61,11 +61,13 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave Hdn := respFire_any γ rc i (.tn c) true 0 Hlaw (fun _ _ => True.intro) $$ [$Hdur $Hfl]
-  imod Hdn $$ Hnc with ⟨Hnc, Hdone⟩
+  ihave Hdn := respFire_any_pw γ rc i (.tn c) true 0 γc Hlaw (fun _ _ => True.intro) (fun _ => True.intro)
+    $$ [$Hdur $Hfl $Hch $Hpw]
+  imod Hdn $$ Hnc with ⟨Hnc, Hdone, Hpw, Hw⟩
   iframe Hnc
   imodintro
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq Hdone] as rpc
+  iapply wp_fupd
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq Hdone] as ⟨rpc, Hsent⟩
   · unfold rpcRespOkP
     iexists q
     isplitr
@@ -79,9 +81,12 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
       · iapply ownSlice_nil
       · iapply ownSlice_nil
     · simp only [raftAnn]; iexact Hdone
+  imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+  · iframe Hpw Hw Hsent
+  imodintro
   iapply HΦ
   iframe Htok
-  iapply Hm $$ %stCandidate [] [$Hc] [$Hst]
+  iapply Hm $$ %stCandidate [] [$Hc] [$Hst] [$Hpw]
   ipureintro; left; decide
 
 end proof

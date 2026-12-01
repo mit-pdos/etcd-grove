@@ -31,6 +31,80 @@ namespace github_com.hashicorp.raft
 
 open proto gprot
 
+/-! ### The main goroutine's pending-write record (moved from `core/Defs`: the image law borrows it) -/
+
+/-- (hraft_robust L0, R1 §2.3) A term step made durable (`SetUint64(CurrentTerm)` synced) but not yet
+taken (the `currentTerm` atomic's store, where `setTerm_upd`/`electTerm_upd` fire): adopt `t`, or
+start an election (`electSelf`, the term `s.term + 1`). -/
+inductive TermPend where
+  | set (t : Nat)
+  | elect
+  deriving DecidableEq
+
+instance termPend_countable : Pos.Countable TermPend :=
+  Pos.Countable.ofInjective
+    (fun p => match p with | .set t => Pos.Countable.encode (some t) | .elect => Pos.Countable.encode (none : Option Nat))
+    (by
+      intro a b h
+      cases a <;> cases b <;> simp only at h <;> first | rfl | (have h := Pos.encode_inj h; simp_all))
+
+/-- (hraft_robust L0, R1 §6.2, fix 2) An install's discard pending: the snapshot `(x, st)` from the
+leader `ℓ` is durable (its sink closed), the log not yet discarded (`installDiscard_upd`). -/
+structure DiscPend where
+  x : Nat
+  st : Nat
+  ℓ : SID
+  deriving DecidableEq
+
+instance discPend_countable : Pos.Countable DiscPend :=
+  Pos.Countable.ofInjective (fun d => Pos.Countable.encode (d.x, d.st, d.ℓ))
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3⟩ := h
+      subst h1; subst h2; subst h3; rfl)
+
+/-- (hraft_robust L0, R1 §2.2) **A durable step pending at a store write's commit point**: the model
+step that the write's atomic update fires, recorded in the window resource the write lends to the
+store (`winRes`), so that a crash that keeps the write's new contents can fire it (`pend_fire`).
+* `app es`: the leader's appends (`leaderAppendCmd_upd`: no-ops, barriers, commands), `StoreLogs`;
+* `cfg e k p`: a configuration entry (`leaderAppendCfg_upd`), `StoreLogs`;
+* `trunc prev pt ents lci j snd`: the follower's truncation (`truncate_upd`), `DeleteRange`;
+* `fstore prev pt ents lci j lc snd`: the follower's append (`followerStore_upd`), then, if `lc = some v`,
+  the commit learnt with it (`learnCommitFollower` of `min lci v`, the written commit index),
+  `StoreLogs`;
+* `discard d`: an install's discard (`installDiscard_upd`), `DeleteRange`;
+* `vote c li lt`: the vote (`grantVote_upd`), the second vote write (`SetUint64(LastVoteTerm)`);
+* `term tp`: a term step made durable (`SetUint64(CurrentTerm)`): recorded as `durBody`'s `tp`. -/
+inductive Pend where
+  | app (es : RLog)
+  | cfg (e : Entry) (k p : Nat)
+  | trunc (prev pt : Nat) (ents : RLog) (lci j : Nat) (snd : SID)
+  | fstore (prev pt : Nat) (ents : RLog) (lci j : Nat) (lc : Option Nat) (snd : SID)
+  | discard (d : DiscPend)
+  | vote (c : SID) (li lt : Nat)
+  | term (tp : TermPend)
+
+/-- (hraft_robust, R2 req. 2) `Pend` is countable (the main goroutine's pending-write record `pw`). -/
+def Pend.code : Pend → Nat × Pos
+  | .app es => (0, Pos.Countable.encode es)
+  | .cfg e k p => (1, Pos.Countable.encode (e, k, p))
+  | .trunc prev pt ents lci j snd => (2, Pos.Countable.encode (prev, pt, ents, lci, j, snd))
+  | .fstore prev pt ents lci j lc snd => (3, Pos.Countable.encode (prev, pt, ents, lci, j, lc, snd))
+  | .discard d => (4, Pos.Countable.encode d)
+  | .vote c li lt => (5, Pos.Countable.encode (c, li, lt))
+  | .term tp => (6, Pos.Countable.encode tp)
+
+instance pend_countable : Pos.Countable Pend :=
+  Pos.Countable.ofInjective (fun p => Pos.Countable.encode p.code)
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> (try simp only [Pend.code, Prod.mk.injEq] at h) <;> (try omega) <;>
+        (obtain ⟨-, h⟩ := h; have h := Pos.encode_inj h; simp_all))
+
 /-- A log store's write, as the image hooks see it. -/
 @[reducible] def LogOp.w : LogOp → WOp
   | .store first es => .store first es
@@ -77,17 +151,74 @@ def ImgStep : ImgEv → Img → Img → Prop
   | .setU kb v => .setU kb (uint.nat v)
   | .set kb vb => .set kb vb
 
+/-- (#68 H2b, helper fy) **A write window's half of the pending-write record `g` at `v`**, as two quarters: the first
+stays in the window (raft identifies the window by it when it comes back), the second the window's holder may deposit
+with the client, leaving the client's receipt `hk.img.wb i g` (the antithesis' traced stores, at their flush); raft
+lends it at the write's step (`imgPre`) and the client returns the record whole (`imgPost`). -/
+def pwW (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) : IProp GF :=
+  iprop(ghostVar g (1 : Qp).half.half v ∗ (ghostVar g (1 : Qp).half.half v ∨ hk.img.wb i g))
+
+/-- A half of the record makes the window's, nothing deposited. -/
+theorem pwW_of (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
+    ghostVar (GF := GF) g (1 : Qp).half v ⊢ pwW hk i g v := by
+  iintro H
+  ihave ⟨H1, H2⟩ := (ghostVar_split_half g (1 : Qp).half v).1 $$ H
+  unfold pwW; iframe H1; ileft; iexact H2
+
+/-- The whole record, split into raft's half and the window's. -/
+theorem pw_lend (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
+    ghostVar (GF := GF) g 1 v ⊢ ghostVar g (1 : Qp).half v ∗ pwW hk i g v := by
+  iintro H
+  ihave ⟨H1, H2⟩ := (ghostVar_split_half g 1 v).1 $$ H
+  iframe H1; iapply pwW_of $$ H2
+
+/-- The window's half agrees with any other piece of the record. -/
+theorem pwW_agree (hk : RaftHooks GF) (i : SID) (g : GName) (v v' : Option Pend) (q : Qp) :
+    pwW (GF := GF) hk i g v ∗ ghostVar g q v' ⊢ ⌜v = v'⌝ ∗ pwW hk i g v ∗ ghostVar g q v' := by
+  unfold pwW
+  iintro ⟨⟨H1, H2⟩, H⟩
+  icombine H1 H gives %h
+  have e := h.2
+  try simp only [Option.some.injEq] at e
+  iframe; ipureintro; exact e
+
+/-- What raft lends at a write's step, closed: the record whole, or its three quarters and the client's receipt of
+the fourth (deposited with the client). -/
+theorem pwW_close (hk : RaftHooks GF) (i : SID) (g : GName) (v : Option Pend) :
+    ghostVar (GF := GF) g (1 : Qp).half v ∗ pwW hk i g v ⊢
+      ghostVar g 1 v ∨ (ghostVar g (1 : Qp).half v ∗ ghostVar g (1 : Qp).half.half v ∗ hk.img.wb i g) := by
+  unfold pwW
+  iintro ⟨H, H1, (H2 | Hw)⟩
+  · ileft
+    ihave Hq := (ghostVar_split_half g (1 : Qp).half v).2 $$ [H1 H2]
+    · iframe
+    iapply (ghostVar_split_half g 1 v).2
+    isplitl [H]
+    · iexact H
+    · iexact Hq
+  · iright
+    isplitl [H]
+    · iexact H
+    isplitl [H1]
+    · iexact H1
+    · iexact Hw
+
 /-- What raft brings to the image law at the step `e`: the store's evidence of the write; under a
-snapshot, also the snapshot store's client view, at a latest that is not empty. -/
-def imgPre (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) : ImgEv → IProp GF
-  | .w op => hk.img.ar i op
+snapshot, also the snapshot store's client view, at a latest that is not empty. (#68 H2b, helper fz) At a
+store write's step (`w`), raft also lends its pending-write record `g` whole (named through the client's `tie`):
+(helper fy) its own half and the window's (`pwW`, its second quarter possibly the client's receipt of a deposit): raft holds it at every write's commit, so a client that keeps a half of it
+(an answer parked by `core.respLaw`) knows no write's step comes while it does. -/
+def imgPre (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) (g : GName) (v : Option Pend) :
+    ImgEv → IProp GF
+  | .w op => iprop(hk.img.ar i op ∗ hk.net.tie i g ∗ ghostVar g (1 : Qp).half v ∗ pwW hk i g v)
   | .wsnap op lat => iprop(hk.img.ar i op ∗ ▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .snap lat => iprop(▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .lead => iprop(True)
 
 /-- What raft gets back: the evidence that the write's step was made (and the snapshot store's view). -/
-def imgPost (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) : ImgEv → IProp GF
-  | .w op => hk.img.cl i op
+def imgPost (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) (g : GName) (v : Option Pend) :
+    ImgEv → IProp GF
+  | .w op => iprop(hk.img.cl i op ∗ ghostVar g 1 v)
   | .wsnap op lat => iprop(hk.img.cl i op ∗ ▷ ownSS lat)
   | .snap lat => iprop(▷ ownSS lat)
   | .lead => iprop(True)
@@ -96,9 +227,10 @@ def imgPost (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) : Im
 quarter of `i`'s image, under its namespace, closed with the step's new image (`ImgStep`), `gprot`'s
 invariant available inside. -/
 def imgLaw (γ : GNames) (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) : IProp GF :=
-  iprop(□ ∀ (E : CoPset) (e : ImgEv), ⌜↑hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑hk.img.N⌝ -∗ imgPre hk ownSS i e -∗
+  iprop(□ ∀ (E : CoPset) (e : ImgEv) (g : GName) (v : Option Pend), ⌜↑hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑hk.img.N⌝ -∗
+    imgPre hk ownSS i g v e -∗
     |={E, E \ ↑hk.img.N}=> ∃ m : Img, imgQ γ i m ∗
-      (∀ m' : Img, ⌜ImgStep e m m'⌝ -∗ imgQ γ i m' ={E \ ↑hk.img.N, E}=∗ imgPost hk ownSS i e))
+      (∀ m' : Img, ⌜ImgStep e m m'⌝ -∗ imgQ γ i m' ={E \ ↑hk.img.N, E}=∗ imgPost hk ownSS i g v e))
 
 instance imgLaw_persistent γ hk ownSS i : Persistent (imgLaw (GF := GF) γ hk ownSS i) := by
   unfold imgLaw; infer_instance
@@ -114,7 +246,7 @@ theorem imgLaw_inv (γ : GNames) (ownSS : SnapLatest → IProp GF) (i : SID) :
   iintro #Hinv
   unfold imgLaw
   rw [show (RaftHooks.trivial (GF := GF)).img.N = nroot .@ "hraftimg" from rfl]
-  iintro !> %E %e %hE Hpre
+  iintro !> %E %e %g %v %hE Hpre
   obtain ⟨hN', -⟩ := hE
   imod inv_acc_timeless hN' $$ Hinv with ⟨⟨%m, Hq⟩, Hcl⟩
   imodintro
@@ -125,7 +257,11 @@ theorem imgLaw_inv (γ : GNames) (ownSS : SnapLatest → IProp GF) (i : SID) :
   · iexists m'; iexact Hq'
   imodintro
   rcases e with op | ⟨op, lat⟩ | lat | _ <;> simp only [imgPost, imgPre] at *
-  · simp only [RaftHooks.trivial]; itrivial
+  · icases Hpre with ⟨-, -, Hg⟩
+    ihave Hg := pwW_close _ i g v $$ Hg
+    icases Hg with (Hg | ⟨-, -, Hf⟩)
+    · iframe Hg; simp only [RaftHooks.trivial]; itrivial
+    · simp only [RaftHooks.trivial]; icases Hf with ⟨⟩
   · icases Hpre with ⟨-, Hss, -⟩
     isplitr
     · simp only [RaftHooks.trivial]; itrivial
@@ -197,10 +333,11 @@ theorem isLogStore_triv [sem : go.Semantics] [package_sem : github_com.hashicorp
 
 /-- (#68 H2b, hook R9) **A stable store, for raft with the trivial hooks** (the kits). -/
 theorem isStableStore_triv [sem : go.Semantics] [package_sem : github_com.hashicorp.raft.Assumptions]
-    (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : StableOp → IProp GF) (i : SID) :
-    isStableStore x own Ws ⊢ isStableStoreH x own Ws (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w)
+    (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb : StableOp → IProp GF) (hW : ∀ op, Ws op ⊢ Wb op)
+    (i : SID) :
+    isStableStore x own Ws ⊢ isStableStoreH x own Ws Wb (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w)
       (fun op => (RaftHooks.trivial (GF := GF)).img.cl i op.w) :=
-  isStableStore_H x own Ws _
+  isStableStore_H x own Ws Wb _ hW
 
 end law
 

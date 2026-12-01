@@ -32,13 +32,15 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 theorem mainOwn_unfold (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
     mainOwn r γ rc i ⊣⊢ ∃ (s : SState) (st : w32), mainOwnAt r γ rc i s st ∗
-      (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log)) := by
+      (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+        pubHalf γ i s.term 0 ∗ rc.hk.elect.led i s.term) := by
   unfold mainOwn
   exact .rfl
 
 theorem mainOwn_intro (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
     (st : w32) : mainOwnAt r γ rc i s st ∗
-      (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log)) ⊢
+      (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+        pubHalf γ i s.term 0 ∗ rc.hk.elect.led i s.term) ⊢
       mainOwn r γ rc i := by
   iintro H
   iapply (mainOwn_unfold r γ rc i).2

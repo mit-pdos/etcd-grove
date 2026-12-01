@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp/raft/Raft__setState.lean (241f27e).
 -/
 /-
-`raft.(*Raft).setState`'s spec (raft-internal interface, notes/raft-iface.md). Clears the leader, stores the state, and observes it if it changed: for `Leader`, the caller (the main goroutine, as it becomes leader) lends its protocol state with its `leaderIs` witness to the observers (`obsArg`) and gets the same state `s` back.
+`raft.(*Raft).setState`'s spec (raft-internal interface, notes/raft-iface.md). Clears the leader, stores the state, and observes it if it changed: for `Leader`, the caller (the main goroutine, as it becomes leader) lends its protocol state with its `leaderIs` witness to the observers (`obsArg`) and gets the same state `s` back; (#68 H2b, helper tn) at `Leader`, with the client's `led` (`ledIf`: the observation's return).
 -/
 module
 
@@ -24,15 +24,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*Raft).setState`: Clears the leader, stores the state, and observes it if it changed: for `Leader`, the caller (the main goroutine, as it becomes leader) lends its protocol state with its `leaderIs` witness to the observers (`obsArg`) and gets the same state `s` back. -/
+/-- `(*Raft).setState`: Clears the leader, stores the state, and observes it if it changed: for `Leader`, the caller (the main goroutine, as it becomes leader) lends its protocol state with its `leaderIs` witness to the observers (`obsArg`) and gets the same state `s` back; (#68 H2b, helper tn) at `Leader`, with the client's `led` (`ledIf`: the observation's return). -/
 abbrev github_com.hashicorp.raft.Raft.setState.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (st0 st : w32) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗
-     ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ ∗
+     ldrArg rc s st0 st ∗
      obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setState")) (Val #st))
   {{ RET #(); ghostVar rc.dur.role (1 : Qp).half st ∗
-      obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
+      (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ ldrArg rc s st0 st ∗ ledIf rc.hk i st s.term) ∗ rtok tid }}
 
 end spec
 

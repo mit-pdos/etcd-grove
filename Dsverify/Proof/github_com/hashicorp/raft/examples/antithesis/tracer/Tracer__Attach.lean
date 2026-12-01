@@ -40,34 +40,46 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
     (wp_RegisterObserver : github_com.hashicorp.raft.Raft.RegisterObserver.spec (GF := GF) (hG := hG))
     (wp_syncRole : Tracer.syncRole.spec (GF := GF)) :
     Tracer.Attach.spec (GF := GF) := by
-  intro t tc γa r
-  wp_start as ⟨#Ht, Htok, #Hraft, #Hobs, #Hsync⟩
+  intro t tc γa r nm
+  wp_start as ⟨#Ht, Htok, %Hrnn, #Hraft, #Hobs, #Hsync⟩
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   iunfold attachTok at Htok
   icases Htok with ⟨%ch, #Hch, Hb, Hr⟩
   wp_auto
   ipersist t
-  wp_apply wp_NewObserver tc.γ tc.rc tc.i r _ $$ [] as %o #Ho
-  · iunfold github_com.hashicorp.raft.filterOk
+  wp_apply wp_NewObserver tc.γ { tc.rc with names := nm } tc.i r _ $$ [] as %o #Ho
+  · isplitl []
+    rotate_left
+    · ipureintro; simp [func.nil]
+    iunfold github_com.hashicorp.raft.filterOk
     imodintro
     iintro %ob %s %st0 %d %Φ' - Harg Hrole Hob HΦ'
+    ihave Hrole := (obsRole_names tc.rc nm tc.i st0 false d s.term).1 $$ Hrole
     wp_auto
     wp_apply wp_observe t tc γa ob r d s st0 $$ [$Ht $Hobs $Hob $Harg $Hrole] as ⟨Hob, Harg, Hrole⟩
     try wp_auto
+    ihave Hrole := (obsRole_names tc.rc nm tc.i st0 true d s.term).2 $$ Hrole
     iapply HΦ' $$ %false Harg Hrole Hob
-  wp_apply wp_RegisterObserver r tc.γ tc.rc tc.i o $$ [$Hraft $Ho]
+  wp_apply wp_RegisterObserver r tc.γ { tc.rc with names := nm } tc.i o $$ [$Hraft $Ho] as #Hreg
   try wp_auto
   ipersist Hr
   ihave #Hatt : attP t tc $$ []
   · iunfold attP
-    iexists r
+    iexists r, nm
     iframe Hr Hraft
+    isplitr
+    · ipureintro; exact Hrnn
+    iapply obsRegW_names tc.rc nm
+    iexact Hreg
   wp_apply (wp_broadcast_chan_close ch γa (attP t tc)) $$ [$Hb $Hatt] as -
   try wp_auto
   ihave Hstep := syncLaw_open tc $$ Hsync
-  wp_apply wp_syncRole t tc γa iprop(True) $$ [$Ht Hstep]
-  · isplit
+  wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Ht Hstep]
+  · isplitr
+    · iapply attDone_false
+    iapply syncArg_false
+    isplit
     · itrivial
     · iexact Hstep
   try wp_auto

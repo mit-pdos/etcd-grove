@@ -24,10 +24,8 @@ open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.ra
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
 theorem github_com.hashicorp.raft.examples.hraftnet.service.NewStore.wp_proof : github_com.hashicorp.raft.examples.hraftnet.service.NewStore.spec (GF := GF) (hG := hG) := by
-  intro γ fc i
-  wp_start as ⟨#Hfr, #Hls, #Hdb, #Hsv⟩
-  ihave Ha := mono_nat_own_alloc (GF := GF) 0
-  imod Ha with ⟨%alb, Halb, -⟩
+  intro γ fc i alb
+  wp_start as ⟨#Hfr, #Hls, #Hdb, #Hsv, Halb⟩
   ihave ⟨Halb1, Halb2⟩ := monoNat_split alb 0 $$ Halb
   ihave Hl := monoListLbOwn_nil (GF := GF) (A := Entry) fc.fr
   imod Hl with #Hlb
@@ -47,7 +45,6 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.NewStore.wp_proof : 
     ipureintro; exact ⟨by decide, lastCmd_nil⟩
   imodintro
   iapply HΦ
-  iexists alb
   unfold isStore fsmOwn
   iframe Halb1
   iframe #

@@ -467,7 +467,7 @@ PROJECTS = [
         # issues/etcd-lease-timetolive-keys-toctou.md).
         # The two combined (etcd-safe-integ, 2026-11-26): 30df685e4, branch
         # `goose-lean-discardfix-ttlkeys`, d26dd5da6 cherry-picked onto 251a430ce.
-        # Then (the keep guard's replacement, 2026-11-27, mit-pdos/etcd-grove#50; Upamanyu's decision:
+        # Then (the keep guard's replacement, 2026-11-27, mit-pdos/etcd-grove#50; the project lead's decision:
         # a boot-only fix) branch `keepfix-d-term/2026-11-27` (b1512efdd, on 251a430ce): 47d6cdeeb
         # reverted; cindex saves the consistent index with its own term (one mutex for the pair:
         # nonissues/etcd-cindex-torn-index-term.md); at restart, when the backend's consistent index
@@ -475,7 +475,7 @@ PROJECTS = [
         # raised to ci, or a snapshot record at ci and then that hard state), so raft starts with its
         # commit at ci and refuses every snapshot at or below it
         # (~/coordinator-notes/plans/keepfix-d-design.md).
-        # Then (fix (c), 2026-11-27, approved by Upamanyu) b1512efdd, branch
+        # Then (fix (c), 2026-11-27, approved by the project lead) b1512efdd, branch
         # `keepfix-d-term/2026-11-27` (on 01b0497d0): the backend saves the member's raft term with
         # the consistent index (meta key `consistentIndexRaftTerm`, 16 bytes: index, raft term;
         # `applyAll` sets it from the batch's `raftTerm`, `bootstrap` seeds it with the hard state's
@@ -489,8 +489,10 @@ PROJECTS = [
         # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
         # Then (row 3 R3-11, 2026-11-28) fff4e9f06: `ReadAll` drops an entry past the end of the log
         # after a received snapshot's record cleared it (`discarded`), instead of failing.
-        # Then (2026-11-29) 7de60dd3c (branch `goose-lean-cut-flush/2026-11-29`): `cut` flushes the
-        # encoder before truncating the old tail, so the truncate never cuts a buffered frame.
+        # Then (W1 restated, option P2, 2026-11-29, approved on mit-pdos/etcd-grove#50) 7de60dd3c,
+        # branch `goose-lean-cut-flush/2026-11-29` (on fff4e9f06): `cut` flushes the encoder before
+        # `Seek(0, Current)`/`Truncate(off)`, so the truncate zeroes only bytes past the last frame and
+        # no torn frame is ever in the file (notes/axiom-review/w1-restate.md); the final file is the same.
         # Then the snapshot-drop marker (R3-38, 2026-11-29; notes/fork-readall-clearing-panic.md,
         # notes/axiom-review/r3-38-marker-contract.md): fc5c79be4 (branch
         # `goose-lean-snapdrop/2026-11-29`: 43a39056b and the review's fixes fc5c79be4, on 7de60dd3c):

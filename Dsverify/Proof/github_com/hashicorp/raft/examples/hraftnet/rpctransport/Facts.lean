@@ -58,6 +58,45 @@ def aeRespW (γ : GNames) (r : AERespV) (j : SID) (T k : Nat) (hb : Prop) (ss : 
     (⌜r.success = false⌝ ∨ (⌜hb⌝ ∨ ackIs γ j T k) ∗ respWit γ j T ss) ∗
     ⌜∃ snd : SID, hdrIs r.hdr snd⌝)
 
+/-- (#68 H2b, helper ae) **`aeFail` over the wire answer `r`** (with the responder's hook `ns`): a failed call,
+or the responder's failure witness of a refusal in the request's term (`gprot.failW`, at the answer's `LastLog`).
+Raft's answer carries it (`aeRespQ`); the kit transport passes it to the requester. -/
+def aeFailW (γ : GNames) (ns : Bool) (r : AERespV) (j : SID) (T prev : Nat) (hb : Prop) : IProp GF :=
+  iprop(⌜r.failed = true ∨ ns = false ∨ hb ∨ r.success = true ∨ T < uint.nat r.term⌝ ∨
+    failW γ j T prev (uint.nat r.lastLog))
+
+instance aeFailW_persistent γ ns r j T prev hb : Persistent (aeFailW (GF := GF) γ ns r j T prev hb) := by
+  unfold aeFailW; infer_instance
+
+/-- A failed call's `aeFailW`. -/
+theorem aeFailW_failed (γ : GNames) (ns : Bool) (r : AERespV) (j : SID) (T prev : Nat) (hb : Prop)
+    (h : r.failed = true) : ⊢ aeFailW (GF := GF) γ ns r j T prev hb := by
+  unfold aeFailW; ileft; ipureintro; exact Or.inl h
+
+/-- Raft's `aeFail` of its answer `rp`, over the wire answer encoding it. -/
+theorem aeFail_W (γ : GNames) (ns : Bool) (rp : AppendEntriesResponse) (r : AERespV) (j : SID) (T prev : Nat)
+    (hb : Prop) (ht : r.term = rp.Term') (hl : r.lastLog = rp.LastLog') (hs : r.success = rp.Success') :
+    aeFail (GF := GF) γ ns rp j T prev hb ⊢ aeFailW γ ns r j T prev hb := by
+  unfold aeFail aeFailW
+  rw [ht, hl, hs]
+  iintro (%h | #H)
+  · ileft; ipureintro; exact Or.inr h
+  · iright; iexact H
+
+/-- The wire answer's `aeFailW`, as raft's `aeFail` of the struct decoded from it. -/
+theorem aeFailW_aeFail (γ : GNames) (ns : Bool) (rp : AppendEntriesResponse) (r : AERespV) (j : SID)
+    (T prev : Nat) (hb : Prop) (hf : r.failed = false) (ht : rp.Term' = r.term) (hl : rp.LastLog' = r.lastLog)
+    (hs : rp.Success' = r.success) :
+    aeFailW (GF := GF) γ ns r j T prev hb ⊢ aeFail γ ns rp j T prev hb := by
+  unfold aeFail aeFailW
+  rw [ht, hl, hs]
+  iintro (%h | #H)
+  · ileft; ipureintro
+    rcases h with h | h
+    · rw [hf] at h; cases h
+    · exact h
+  · iright; iexact H
+
 /-- `rvReq` over the wire request `v`. -/
 def rvReqW (γ : GNames) (v : VoteReqV) (c : SID) (T li lt : Nat) : IProp GF :=
   iprop(⌜uint.nat v.term = T ∧ uint.nat v.lastIdx = li ∧ uint.nat v.lastTerm = lt ∧ hdrIs v.hdr c ∧
@@ -100,9 +139,10 @@ def answers (ok : List w8 → IProp GF) (Φ : List w8 → GoString → IProp GF)
   iprop((∀ rep, ok rep -∗ Φ rep []) ∗ (∀ msg : GoString, ⌜msg ≠ []⌝ -∗ Φ [] msg))
 
 /-- (#68 H2b) A wire answer's annotation: none for a failed call, else the channel's response
-annotation `(wa j).resp`. -/
+annotation `(wa j).resp`, at some response channel (helper da: the server's, `γi`; a wire's annotation
+ignores the channel's names, the net/rpc wire having no spsc channel of its own). -/
 def wAnn (ca : ChanAnn GF) (m : NetMsg) (failed ok : Bool) (rt : Nat) : IProp GF :=
-  iprop(⌜failed = true⌝ ∨ ca.resp m ok rt)
+  iprop(⌜failed = true⌝ ∨ ∃ γc : SpscNames, ca.resp m γc ok rt)
 
 /-- **The service spec of server `j`'s `RaftRPC` receiver** (`snapP`, the FSMs' snapshot meaning):
 per method, the deposit of a valid request's encoding, whose success answers are the encodings of
@@ -115,7 +155,8 @@ def raftSvc (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_co
         ⌜bs = encAEReq v⌝ ∗ aeReqW γ v snd T prev pt ents lci ss ∗ (wa j).req (.ae snd T prev pt ents lci) ∗
         answers (fun rep => iprop(∃ r : AERespV, ⌜rep = encAEResp r⌝ ∗
           aeRespW γ r j T (prev + ents.length) (isHb prev ents lci) ss ∗
-          wAnn (wa j) (.ae snd T prev pt ents lci) r.failed r.success (uint.nat r.term))) Φ)
+          wAnn (wa j) (.ae snd T prev pt ents lci) r.failed r.success (uint.nat r.term) ∗
+          aeFailW γ (wa j).ns r j T prev (isHb prev ents lci))) Φ)
     else if m = go!"RequestVote" then
       iprop(∃ (v : VoteReqV) (c : SID) (T li lt : Nat),
         ⌜bs = encVoteReq v⌝ ∗ rvReqW γ v c T li lt ∗ (wa j).req (.rv c T li lt) ∗

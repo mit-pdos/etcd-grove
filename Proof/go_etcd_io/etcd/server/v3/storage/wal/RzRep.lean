@@ -89,9 +89,10 @@ theorem walAbsD_rzStartT {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wa
     (hwr : lay.wr ≤ tg) (htg : tg ≤ g0.om.hi)
     (hX : (segBytesX (rzSeg g0 true tg n)).length = (segBytesX g0).length ∧
       ∀ b, b < (segBytesX g0).length → RzCands (rzSeg g0 true tg n).om.rz
-        ((segBytesX g0).getD b (0, [])).2 ((segBytesX (rzSeg g0 true tg n)).getD b (0, [])).2) :
+        ((segBytesX g0).getD b (0, [])).2 ((segBytesX (rzSeg g0 true tg n)).getD b (0, [])).2)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length ≤ lay.wr) :
     WalAbsD C Mr d (tailLay lay pre (rzSeg g0 true tg n) lay.wr) ents :=
-  walAbsD_rzStartH habs hs hwr (winHead_rzSeg habs hs hX) htg hX
+  walAbsD_rzStartH habs hs hwr (winHead_rzSeg habs hs hX) htg hX hS
 
 /-- **The landing at a target `tg ∈ [wr, size]` keeps the static relation** (`walAbsD_rzLand`, there at
 `tg = wr`): the bytes below `tg` kept (from `wr` on zero given F-Z, the in-flight tail's), `WinHead`
@@ -216,7 +217,7 @@ theorem rzStart_pureRT {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} 
   have hX := segBytesX_rzSeg (tg := tg) hk htg hsz.symm (by omega) htcz.1
   have habs' : ∀ ents', WalAbsD C Mr d lay ents' →
       WalAbsD C Mr d (tailLay lay pre (rzSeg g0 true tg k) lay.wr) ents' := fun ents' h =>
-    walAbsD_rzStartT h hs hwt (by omega) hX
+    walAbsD_rzStartT h hs hwt (by omega) hX (Nat.le_of_eq hS)
   have hstep : TailCrashStepF C Mr d lay pre g0 (rzSeg g0 true tg k) lay.wr cl n := by
     intro e0 hF hndF
     have hF' := walAbsD_full_tail habs hF (habs' ents habs) hs rfl rfl hndF rfl rfl (Nat.le_refl _)

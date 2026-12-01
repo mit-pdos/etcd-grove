@@ -21,5 +21,10 @@
       }
     ]
   },
-  "disableWorkflows": true
+  "disableWorkflows": true,
+  "permissions": {
+    "additionalDirectories": [
+      "/home/agent"
+    ]
+  }
 }

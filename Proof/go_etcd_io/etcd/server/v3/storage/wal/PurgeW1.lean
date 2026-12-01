@@ -100,9 +100,9 @@ theorem acceptsFiles_sub_crc0 (C : WalCodec) {f : List w8} {fs : List (List w8)}
 /-! ## W1 with a durable file in front -/
 
 /-- A frame within a durable file's image is as of the last sync. -/
-theorem asOfOneG_durable {bs : List ByteG} {rz : List Nat} {img : List w8} {o len : Nat}
+theorem asOfOneG_durable {bs : List ByteG} {img : List w8} {o len : Nat}
     (hdur : ∀ y ∈ bs, y = durB y.1) (himg : img = bs.map (·.1)) (hb : o + len ≤ img.length) :
-    AsOfOneG bs rz img o len := by
+    AsOfOneG bs img o len := by
   left
   intro b hb1 hb2
   show img.getD b 0 = valAt (bs.getD b (0, [])).2 0
@@ -118,18 +118,18 @@ theorem asOfOneG_durable {bs : List ByteG} {rz : List Nat} {img : List w8} {o le
 /-- **W1 with a durable file in front** (see the file header): from W1 over the files `js`, W1 over
 `i0 :: js`, `i0`'s image its durable bytes, the first of `js` starting with a CRC record. -/
 theorem w1G_cons_durable {C : WalCodec} {js : List Ino} {img img' : Ino → List w8}
-    {bsOf : Ino → Option (List ByteG)} {rzOf : Ino → List Nat} {i0 : Ino} {bs0 : List ByteG}
-    (hw : W1G C js img bsOf rzOf) (himg : ∀ i ∈ js, img' i = img i)
+    {bsOf : Ino → Option (List ByteG)} {i0 : Ino} {bs0 : List ByteG}
+    (hw : W1G C js img bsOf) (himg : ∀ i ∈ js, img' i = img i)
     (hb0 : bsOf i0 = some bs0) (hdur : ∀ y ∈ bs0, y = durB y.1) (himg0 : img' i0 = bs0.map (·.1))
     (hhead : ∀ i1 js', js = i1 :: js' → ∃ r len c0, r.typ = crcType ∧
         decStep C js'.isEmpty (img i1) 0 0#32 = .accept r len c0) :
-    W1G C (i0 :: js) img' bsOf rzOf := by
+    W1G C (i0 :: js) img' bsOf := by
   have hmap : ∀ k, (js.drop k).map img' = (js.drop k).map img := fun k =>
     List.map_congr_left (fun i hi => himg i (List.mem_of_mem_drop hi))
   -- a frame of `i0`
   have hown : ∀ p : Nat × Nat, p.1 = 0 → ∀ i bs, (i0 :: js)[p.1]? = some i → bsOf i = some bs →
       p.2 + frameCore (img' i) p.2 ≤ (img' i).length →
-      AsOfOneG bs (rzOf i) (img' i) p.2 (frameCore (img' i) p.2) := by
+      AsOfOneG bs (img' i) p.2 (frameCore (img' i) p.2) := by
     intro p hp1 i bs hi hbs hb
     rw [hp1] at hi
     simp only [List.getElem?_cons_zero, Option.some.injEq] at hi

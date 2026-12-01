@@ -28,12 +28,7 @@ open raxos raxos.pure
 
 /-! ## The lists -/
 
-/-- The listed addresses, in `netProtos`' order: node 0's, the unused ones, the clients' (the
-replicas' connections back), the client machines' and the server machines' configuration
-addresses, and remote's request addresses of the client machines (`clientAddrs`). -/
-def kitAddrs : List GoString :=
-  [orchAddr] ++ unusedAddrs ++ (List.range 6).map clientAddr ++ (List.range 6).map cconfAddr ++
-    ([1, 2, 3, 4, 5] : List Nat).map confAddr ++ clientAddrs
+/- `kitAddrs` is in `Addrs.lean`. -/
 
 /-- The wildcard listeners: the proxies', then the recorders'. -/
 def kitLis : List GoString :=

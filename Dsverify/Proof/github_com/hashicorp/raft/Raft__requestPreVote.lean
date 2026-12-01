@@ -63,17 +63,22 @@ set_option hygiene false in
 macro "pv_fin" rvv:term:max : tactic => `(tactic| (
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    ihave Hdn := respFire γ rc i (.pv c T) ($rvv).Granted' (uint.nat ($rvv).Term') s Hlaw Hrf $$ [Hs Hfl]
-    · iframe; iframe Hdur
-    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    ihave Hdn := respFire_pw γ rc i (.pv c T) ($rvv).Granted' (uint.nat ($rvv).Term') s γc Hlaw Hrf $$ [Hs Hfl Hch Hpw]
+    · iframe; iframe Hdur HI
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    iapply wp_fupd
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
     · iframe rpc Hbag
       iapply pvRespP_intro
       iframe Hrsp Hrvt
       isplitl [Hdone]; · iexact Hdone
       rw [Hrv]; unfold hdrOk; iexact Hh0
+    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+    · iframe Hpw Hw Hsent
+    imodintro
+    wp_auto
     iapply HΦ
     iexists s, st
     iframe Htok
@@ -98,7 +103,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestPreVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq c T γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann, Hch⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩

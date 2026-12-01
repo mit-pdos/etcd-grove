@@ -131,8 +131,7 @@ theorem readCall_law_holds (wp_Call : rpctransport.Conn.Call.spec (GF := GF) (hG
   · isplitr
     · ipureintro
       refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-      rw [show k = k + 1 - 1 by omega, Hss (k + 1) go!"API" (by omega) (by omega)]
-      simp [rpctransport.svcName]
+      rw [show k = k + 1 - 1 by omega, Hss (k + 1) (by omega) (by omega)]
     isplitr
     · ipureintro; decide
     isplitl [Hargs Hlc1 Hlc2]

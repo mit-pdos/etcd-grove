@@ -274,6 +274,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   have hmdsz : h.md.length + (Mr.encState h.st).length < 2 ^ 42 := by rw [← hh]; exact hmdsz0
   have hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes := by
     rw [← hh]; intro hc; have := hroom0 hc; simp only [List.length_append, List.length_nil]; omega
+  -- (W1-I/W1-K, merged onto R3-38's flush reduction) nothing pending: `specCut`'s premise and the
+  -- truncate's `o0 + |out| = |tailStream|`
+  have hpend : h.pend = [] := by rw [← hh]
   have eH : h0.H = h.H := by rw [← hh]
   have emd : h0.md = h.md := by rw [← hh]
   have ecuts : h0.cuts = h.cuts := by rw [← hh]
@@ -313,7 +316,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   wp_call
   (try wp_auto)
   wp_apply (os.File.Truncate.wp_specWalTail (W := W) Mr wp_Truncate R jr r f fd name dir h.γ h.ino h.H h.md
-    h.cuts h.o0 h.sz h.out hoff)
+    h.cuts h.o0 h.sz h.out hoff
+    (by have := (WalHS.split_rest0 hsplit hrest).2; rw [hpend, List.append_nil] at this; exact this))
     $$ [Hf Hfdo Hoff Htk Hm Hbs Hv] as %terr Htr
   · iframe Harea
     iunfold walTailW
@@ -336,7 +340,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   subst he
   wp_auto
   -- step 2: sync
-  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hroom)
+  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hpend hroom)
     $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He Henc Htw Hdh Hlocks Hls Hcap Hlks Hfp
       Hpipe Hopen] as %serr Hsy
   · iframe Harea

@@ -27,7 +27,9 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- `(*Raft).State`: (#68 H2 R6) with a quarter of the role (`roleW`: lent by the main goroutine to a write
 window or to an observer of a role change), the role itself; without, some state; (#68 H2b, helper rx) on
 any goroutine, the client's step `Q` at the read, given its mirror of the role (`rc.hk.elect.role i`, which
-`roleLaw` keeps at the `state` cell's value) at the value read: the value returned was the role then. -/
+`roleLaw` keeps at the `state` cell's value) at the value read: the value returned was the role then; (#68 H2b,
+helper rp) the step is also lent the cell's half of the role ghost (`rc.dur.role`) at that value, so a client
+holding a quarter (a write window's `roleW`) learns that the role read is the window's. -/
 abbrev github_com.hashicorp.raft.Raft.State.spec : Prop :=
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (st : w32),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ roleW rc st }}
@@ -39,7 +41,8 @@ abbrev github_com.hashicorp.raft.Raft.State.spec : Prop :=
   {{ (st : w32), RET #st; True }}) ∧
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (Q : w32 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     (∀ st : w32, rc.hk.elect.role i st ={⊤ \ ↑stateN}=∗ rc.hk.elect.role i st ∗ Q st) }}
+     (∀ st : w32, rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
+       rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗ Q st) }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"State")) (Val #()))
   {{ (st : w32), RET #st; Q st }})
 

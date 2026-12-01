@@ -47,6 +47,7 @@ module
 public import GooseLang.Ext.Fs.Lookup
 public import GooseLang.Ext.Fs.Premises
 public import GooseLang.Ext.Fs.CommitMono
+public import GooseLang.Ext.Fs.CrashSizes
 public import Perennial.Golang.Defn.PostLang
 
 @[expose] public section
@@ -64,15 +65,12 @@ def aB : GoString := go!"a"
 def bx : w8 := 1
 def byt : w8 := 2
 
-/-- A crash leaving `ofDisk img sz`: a size in range and each byte a candidate. -/
+/-- A crash leaving `ofDisk img sz`: a crash size and each byte a candidate. -/
 theorem crashFile_of (st : OsState) (i : Ino) (f : OsFile) (img : Nat → w8) (sz : Nat)
-    (hlo : f.sizeLo ≤ sz) (hhi : sz ≤ f.sizeHi) (hc : ∀ b, ∃ s, (img b, s) ∈ f.cand b)
-    (hmax : sz ≤ maxBytes := by simp [maxBytes, OsFile.ofBytes])
-    (hsc : sz = f.size ∨ sz = f.sizeLo ∨ f.szCrash sz := by
-      first | exact .inl rfl | exact .inr (.inl rfl) | simp [OsFile.ofBytes, OsFile.ofDisk]) :
+    (hsc : f.crashSizes sz) (hc : ∀ b, ∃ s, (img b, s) ∈ f.cand b)
+    (hmax : sz ≤ maxBytes := by simp [maxBytes, OsFile.ofBytes]) :
     CrashFile st i f (OsFile.ofDisk img sz) :=
-  ⟨sz, img, ⟨.inl hlo, .inl hhi, hsc.elim .inl (fun h => .inr (h.elim .inl (fun h => .inr (.inl h))))⟩, hmax,
-    fun b => .inl (hc b), rfl⟩
+  ⟨sz, img, .inl hsc, hmax, fun b => .inl (hc b), rfl⟩
 
 /-- Write `c` at offset 0 as the change numbered `n`, announced and landed whole. -/
 def wr (f : OsFile) (c : List w8) (n : Nat) : OsFile :=
@@ -137,8 +135,8 @@ theorem ofDisk_cand (img : Nat → w8) (sz b : Nat) :
 theorem wr_facts (f : OsFile) (c : List w8) (n : Nat) (hle : f.size ≤ c.length) :
     (∀ b, (b < c.length → (c.getD b 0, n) ∈ (wr f c n).cand b) ∧
       (∀ e, e ∈ f.cand b → e ∈ (wr f c n).cand b)) ∧
-    (wr f c n).size = c.length ∧ (wr f c n).sizeLo = min f.sizeLo c.length ∧
-    (wr f c n).sizeHi = max f.sizeHi c.length := by
+    (wr f c n).size = c.length ∧ (∀ s, f.crashSizes s → (wr f c n).crashSizes s) ∧
+    (wr f c n).crashSizes c.length := by
   refine ⟨fun b => ⟨fun hb => ?_, fun e he => ?_⟩, ?_, ?_, ?_⟩
   · have hv : (OsChange.ofWrite 0 f 0 c).val b = c.getD b 0 := by
       show (f.written 0 c).getD b 0 = _
@@ -148,17 +146,19 @@ theorem wr_facts (f : OsFile) (c : List w8) (n : Nat) (hle : f.size ≤ c.length
       (by simp only [OsChange.ofWrite, inRange]; simp; omega) n
   · exact mem_announce_old he _ _
   · simp only [wr, OsFile.land]; omega
-  · simp only [wr, OsFile.land, OsFile.announce]; omega
-  · simp only [wr, OsFile.land, OsFile.announce]; omega
+  · intro s hs; simp only [wr, OsFile.land, OsFile.announce]; exact .inl hs
+  · simp only [wr, OsFile.land, OsFile.announce]; right; split <;> omega
 
 /-- A one-byte file written `X` then `Y` since its creation, never synced. -/
 def fXY : OsFile := wr (wr newFile [bx] 1) [byt] 2
 
-theorem fXY_facts : fXY.size = 1 ∧ fXY.sizeLo = 0 ∧ fXY.sizeHi = 1 ∧ (byt, 2) ∈ fXY.cand 0 ∧
+theorem fXY_facts : fXY.size = 1 ∧ fXY.crashSizes 0 ∧ fXY.crashSizes 1 ∧ (byt, 2) ∈ fXY.cand 0 ∧
     ∀ b, ((0 : w8), 0) ∈ fXY.cand b := by
   obtain ⟨hc1, hs1, hl1, hh1⟩ := wr_facts newFile [bx] 1 (by simp [newFile, OsFile.ofBytes, OsFile.ofDisk])
   obtain ⟨hc2, hs2, hl2, hh2⟩ := wr_facts (wr newFile [bx] 1) [byt] 2 (by rw [hs1]; simp)
-  refine ⟨by rw [fXY, hs2]; rfl, by rw [fXY, hl2, hl1]; rfl, by rw [fXY, hh2, hh1]; rfl,
+  refine ⟨by rw [fXY, hs2]; rfl,
+    by unfold fXY; exact hl2 0 (hl1 0 (by simp [newFile, OsFile.ofBytes, OsFile.ofDisk])),
+    by unfold fXY; exact hh2,
     by unfold fXY; exact (hc2 0).1 (by simp), fun b => ?_⟩
   unfold fXY
   refine (hc2 b).2 _ ((hc1 b).2 _ ?_)
@@ -211,8 +211,7 @@ theorem crash_old_name_new_bytes : OsCrash stOld stNew := by
   · obtain rfl := (named_new i).1 hi
     obtain ⟨hs, hlo, hhi, hc0, hcb⟩ := fXY_facts
     refine ⟨fXY, OsFile.ofBytes [byt], by simp [stOld], ?_, by simp [stNew]⟩
-    refine crashFile_of _ _ _ _ _ (by simp [OsFile.ofBytes]; omega)
-      (by simp [OsFile.ofBytes]; omega) (fun b => ?_)
+    refine crashFile_of _ _ _ _ _ hhi (fun b => ?_)
     rcases Nat.eq_zero_or_pos b with rfl | hb
     · exact ⟨2, hc0⟩
     · refine ⟨0, ?_⟩
@@ -238,9 +237,10 @@ theorem crash_mix (st : OsState) (i : Ino) (o x : List w8) (ho : o.length = 4096
       (4096 ≤ b → img b = 0)) :
     CrashFile st i (fMix o x n k) (OsFile.ofDisk img 4096) := by
   have hs0 : (OsFile.ofBytes o).size = 4096 := ho
-  refine crashFile_of _ _ _ _ _ (by simp only [fMix, OsFile.land, OsFile.announce]; rw [hs0]; simp [OsFile.ofBytes, OsFile.ofDisk, ho]; omega)
-    (by simp only [fMix, OsFile.land, OsFile.announce]; rw [hs0]; simp [OsFile.ofBytes, OsFile.ofDisk, ho]; omega) (fun b => ?_)
-    (hsc := .inr (.inl (by simp only [fMix, OsFile.land, OsFile.announce]; rw [hs0]; simp [OsFile.ofBytes, OsFile.ofDisk, ho]; omega)))
+  refine crashFile_of _ _ _ _ _
+    (Or.inl (show (OsFile.ofBytes o).crashSizes 4096 by
+      simp [OsFile.ofBytes, OsFile.ofDisk, ho]))
+    (fun b => ?_)
   show ∃ s, (img b, s) ∈ ((OsFile.ofBytes o).announce (OsChange.ofWrite 0 (OsFile.ofBytes o) 0 x) n).cand b
   obtain ⟨hlt, hge⟩ := himg b
   have hbase : (diskByte (fun b => o.getD b 0) o.length b, 0) ∈ (OsFile.ofBytes o).cand b := by
@@ -266,8 +266,8 @@ a crash may leave `X`. -/
 theorem crash_loses_unsynced (st : OsState) (i : Ino) :
     CrashFile st i (wr (OsFile.ofBytes [bx]) [byt] 1) (OsFile.ofBytes [bx]) := by
   obtain ⟨hc, -, hl, hh⟩ := wr_facts (OsFile.ofBytes [bx]) [byt] 1 (by simp [OsFile.ofBytes, OsFile.ofDisk])
-  refine crashFile_of _ _ _ _ _ (by rw [hl]; simp [OsFile.ofBytes, OsFile.ofDisk])
-    (by rw [hh]; simp [OsFile.ofBytes, OsFile.ofDisk]) (fun b => ⟨0, (hc b).2 _ ?_⟩)
+  refine crashFile_of _ _ _ _ _ (hl _ (by simp [OsFile.ofBytes, OsFile.ofDisk]))
+    (fun b => ⟨0, (hc b).2 _ ?_⟩)
   show _ ∈ [(diskByte (fun b => [bx].getD b 0) [bx].length b, 0)]
   rw [diskByte_list]; exact List.mem_singleton_self _
 
@@ -277,19 +277,18 @@ theorem crash_after_sync (st : OsState) (i : Ino) (f f' : OsFile)
     (hnone : ∀ t c, st.proc.inflight !! t = some c → c.ino ≠ i)
     (hc : CrashFile st i (f.synced (fun _ => False)) f') :
     f'.contents = f.contents := by
-  obtain ⟨sz, img, ⟨hlo, hhi, -⟩, -, himg, rfl⟩ := hc
+  obtain ⟨sz, img, hsc, -, himg, rfl⟩ := hc
   have hsz : sz = f.size := by
-    rcases hlo with h | ⟨t, c, ht, hi, -⟩
-    · rcases hhi with h' | ⟨t, c, ht, hi, -⟩
-      · simp only [OsFile.synced] at h h'; omega
-      · exact absurd hi (hnone t c ht)
+    rcases hsc with h | ⟨t, c, ht, hi, -⟩
+    · exact h
     · exact absurd hi (hnone t c ht)
   subst hsz
   have hi : ∀ b, b < f.size → img b = f.cache b := by
     intro b hb
-    rcases himg b with ⟨s, h⟩ | ⟨h, -⟩
+    rcases himg b with ⟨s, h⟩ | ⟨⟨s, hs, hsb⟩, -⟩
     · simp [OsFile.synced] at h; rw [h.1, diskByte_lt _ hb]
-    · simp only [OsFile.synced] at h; omega
+    · have hs' : s = f.size := hs
+      omega
   simp only [OsFile.contents, OsFile.ofDisk]
   refine List.map_congr_left (fun b hb => ?_)
   have hb := List.mem_range.1 hb
@@ -301,13 +300,20 @@ def fApp (img : Nat → w8) (n : Nat) : OsFile :=
   let ch := OsChange.ofWrite 0 (OsFile.ofDisk img 1) 1 [byt]
   ((OsFile.ofDisk img 1).announce ch n).land ch 2 2
 
+/-- `fApp`'s size is a crash size. -/
+theorem fApp_crashSizes (img : Nat → w8) (n : Nat) : (fApp img n).crashSizes 2 :=
+  Or.inr (by
+    split
+    · rfl
+    · exact ⟨Nat.min_le_right _ _, Nat.le_max_right _ _⟩)
+
 /-- **An append into the block holding the old end is not ordered**: a crash may keep the new size
 with the block's old bytes, the stale one included. -/
 theorem crash_append_old_block (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat)
     (hz : ∀ b, 4096 ≤ b → img b = 0) :
     CrashFile st i (fApp img n) (OsFile.ofDisk img 2) := by
-  refine crashFile_of _ _ _ _ _ (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk])
-    (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk]) (fun b => ⟨0, ?_⟩)
+  refine crashFile_of _ _ _ _ _
+    (fApp_crashSizes img n) (fun b => ⟨0, ?_⟩)
   show _ ∈ ((OsFile.ofDisk img 1).announce (OsChange.ofWrite 0 (OsFile.ofDisk img 1) 1 [byt]) n).cand b
   have hv : diskByte img 1 b = img b := by
     by_cases hb : b < 4096
@@ -322,12 +328,10 @@ candidates are the stale byte and `Y` (`ext4_bio_write_folio`; `eof-page.md`, `p
 theorem crash_wb_tail_zero (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat)
     (hz : ∀ b, 4096 ≤ b → img b = 0) :
     CrashFile st i (fApp img n) (OsFile.ofDisk (fun b => if b = 1 then 0 else img b) 2) := by
-  refine ⟨2, _, ⟨.inl (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk]),
-    .inl (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk]),
-    .inl (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk])⟩, by simp [maxBytes], fun b => ?_, rfl⟩
+  refine ⟨2, _, .inl (fApp_crashSizes img n), by simp [maxBytes], fun b => ?_, rfl⟩
   by_cases hb1 : b = 1
   · subst hb1
-    exact .inr ⟨by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk], by simp⟩
+    exact .inr ⟨⟨1, Or.inl (rfl : (1 : Nat) = 1), Nat.le_refl 1⟩, by simp⟩
   refine .inl ⟨0, ?_⟩
   show ((if b = 1 then (0 : w8) else img b), 0) ∈
     ((OsFile.ofDisk img 1).announce (OsChange.ofWrite 0 (OsFile.ofDisk img 1) 1 [byt]) n).cand b
@@ -344,8 +348,7 @@ theorem crash_wb_tail_zero (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat)
 theorem crash_new_block_zeros (st : OsState) (i : Ino) (n : Nat) :
     CrashFile st i (wr (OsFile.ofBytes []) [byt] n) (OsFile.ofDisk (fun _ => 0) 1) := by
   obtain ⟨hc, -, hl, hh⟩ := wr_facts (OsFile.ofBytes []) [byt] n (by simp [OsFile.ofBytes, OsFile.ofDisk])
-  refine crashFile_of _ _ _ _ _ (by rw [hl]; simp [OsFile.ofBytes, OsFile.ofDisk])
-    (by rw [hh]; simp [OsFile.ofBytes, OsFile.ofDisk]) (fun b => ⟨0, (hc b).2 _ ?_⟩)
+  refine crashFile_of _ _ _ _ _ hh (fun b => ⟨0, (hc b).2 _ ?_⟩)
   simp [OsFile.ofBytes, ofDisk_cand, diskByte_zero]
 
 /-- A file of size 1 as a crash may find it on disk, its bytes `img` (stale past its end), grown
@@ -379,13 +382,14 @@ synced leaves it at 1 or 8192, never in between. -/
 theorem crash_trunc_size_exact (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat) (f' : OsFile)
     (hnone : ∀ t c, st.proc.inflight !! t = some c → c.ino ≠ i)
     (hc : CrashFile st i (fGrow img n) f') : f'.size = 1 ∨ f'.size = 8192 := by
-  obtain ⟨sz, img', ⟨-, -, h⟩, -, -, rfl⟩ := hc
-  simp only [OsFile.ofDisk]
-  rcases h with h | h | h | ⟨t, c, ht, hi, -⟩
-  · right; simpa [fGrow, OsFile.land, OsFile.announce, OsChange.ofResize] using h
-  · left; simpa [fGrow, OsFile.land, OsFile.announce, OsChange.ofResize, OsFile.ofDisk] using h
-  · simpa [fGrow, OsFile.land, OsFile.announce, OsChange.ofResize, OsFile.ofDisk,
-      OsChangeKind.isTrunc] using h
+  obtain ⟨sz, img', h, -, -, rfl⟩ := hc
+  show sz = 1 ∨ sz = 8192
+  rcases h with (h | h) | ⟨t, c, ht, hi, -⟩
+  · exact .inl h
+  · right
+    first
+      | exact h
+      | simpa [OsChange.ofResize, OsChangeKind.isTrunc] using h
   · exact absurd hi (hnone t c ht)
 
 /-- A file of size 5000 as a crash may find it on disk (its bytes `img`, stale past its end),
@@ -413,19 +417,19 @@ def Stamp0 (f : OsFile) : Prop := ∀ b, ∃ v, (v, 0) ∈ f.cand b
 /-- The page cache is among the candidates, byte by byte, every byte has a candidate stamped 0,
 and the size is in its range. -/
 def CacheCand (f : OsFile) : Prop :=
-  ((∀ b, ∃ s, (f.cache b, s) ∈ f.cand b) ∧ Stamp0 f) ∧ f.sizeLo ≤ f.size ∧ f.size ≤ f.sizeHi ∧
-    f.sizeHi ≤ maxBytes
+  ((∀ b, ∃ s, (f.cache b, s) ∈ f.cand b) ∧ Stamp0 f) ∧ f.crashSizes f.size ∧
+    ∀ s, f.crashSizes s → s ≤ maxBytes
 
 /-- **A crash may keep a file as it is** (its page cache and size; the pages past the size zeros):
 the crash rule never leaves a file without a crash. -/
 theorem crash_current (st : OsState) (i : Ino) (f : OsFile) (hok : CacheCand f) :
     CrashFile st i f (OsFile.ofDisk f.cache f.size) :=
-  crashFile_of _ _ _ _ _ hok.2.1 hok.2.2.1 hok.1.1 (Nat.le_trans hok.2.2.1 hok.2.2.2)
+  crashFile_of _ _ _ _ _ hok.2.1 hok.1.1 (hok.2.2 _ hok.2.1)
 
 theorem cacheCand_ofDisk (img : Nat → w8) (sz : Nat) (hmax : sz ≤ maxBytes) :
     CacheCand (OsFile.ofDisk img sz) :=
   ⟨⟨fun b => ⟨0, by simp [OsFile.ofDisk]⟩, fun _ => ⟨_, List.mem_singleton_self _⟩⟩,
-    Nat.le_refl _, Nat.le_refl _, hmax⟩
+    OsFile.sizes_ofDisk hmax⟩
 
 theorem cacheCand_announce {f : OsFile} (hok : CacheCand f) (c : OsChange) (n : Nat) :
     CacheCand (f.announce c n) := by
@@ -437,8 +441,7 @@ theorem cacheCand_announce {f : OsFile} (hok : CacheCand f) (c : OsChange) (n : 
 
 theorem cacheCand_synced {f : OsFile} (hok : CacheCand f) (busy : Nat → Prop)
     [DecidablePred busy] : CacheCand (f.synced busy) := by
-  refine ⟨⟨fun b => ?_, fun b => ?_⟩, by simp [OsFile.synced], by simp [OsFile.synced],
-    by simp only [OsFile.synced]; have := hok.2.2; omega⟩
+  refine ⟨⟨fun b => ?_, fun b => ?_⟩, OsFile.sizes_synced hok.2⟩
   · simp only [OsFile.synced]; split
     · exact hok.1.1 b
     · exact ⟨0, by simp⟩
@@ -451,9 +454,7 @@ lands. -/
 theorem cacheCand_land {f : OsFile} (hok : CacheCand f) (c : OsChange) (e sz : Nat)
     (hv : ∀ b, inRange c.lo e b = true → ∃ s, (c.val b, s) ∈ f.cand b) (hmax : sz ≤ maxBytes) :
     CacheCand (f.land c e sz) := by
-  have := hok.2.2
-  refine ⟨⟨fun b => ?_, hok.1.2⟩, by simp only [OsFile.land]; omega,
-    by simp only [OsFile.land]; omega, by simp only [OsFile.land]; omega⟩
+  refine ⟨⟨fun b => ?_, hok.1.2⟩, OsFile.sizes_land hok.2 hmax⟩
   simp only [OsFile.land]; split
   · exact hv b (by assumption)
   · exact hok.1.1 b
@@ -676,14 +677,13 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     exact cacheOk_start h t _ hf rfl ⟨fun o dd hk => by
       simp only [OsChange.ofWrite, OsChangeKind.write.injEq] at hk ⊢
       obtain ⟨rfl, rfl⟩ := hk; rfl, fun sz hk => by simp [OsChange.ofWrite] at hk,
-      by have := (h.1 _ _ hf).2.2; simp only [OsChange.ofWrite]; omega⟩
+      by have := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1; simp only [OsChange.ofWrite]; omega⟩
   next => -- PWriteFinish
     obtain ⟨t, c, off, data, f, k, e, -, ht, hk, hf, hkl, -, -, hkm, hst, -⟩ := hs
     subst hst
     obtain ⟨-, -, -, hw⟩ := h.2.1 t c ht
     have hhi := hw.1 off data hk
-    have hmx := (h.1 _ _ hf).2.2.2
-    have hsz := (h.1 _ _ hf).2.2.1
+    have hmx := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1
     have hclo := hw.2.2
     refine cacheOk_finish h ht hf _ _ (by split <;> omega) fun b hb => ?_
     split at hb
@@ -696,7 +696,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     subst hst
     exact cacheOk_start h t _ hf rfl ⟨fun o dd hk => by simp [OsChange.ofResize] at hk,
       fun sz hk => by simp [OsChange.ofResize] at hk,
-      by have := (h.1 _ _ hf).2.2; simp only [OsChange.ofResize]; omega⟩
+      by have := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1; simp only [OsChange.ofResize]; omega⟩
   next => -- FtruncateFinish
     obtain ⟨t, c, sz, f, -, ht, -, hf, hr⟩ := hs
     dsimp only at hr
@@ -787,7 +787,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     subst hst
     exact cacheOk_start h t _ hf rfl ⟨fun o dd hk => by simp [OsChange.ofResize] at hk,
       fun sz hk => by simp only [OsChange.ofResize, Bool.false_eq_true, if_false]; omega,
-      by have := (h.1 _ _ hf).2.2; simp only [OsChange.ofResize]; omega⟩
+      by have := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1; simp only [OsChange.ofResize]; omega⟩
   next => -- FallocFinish
     obtain ⟨t, c, sz, f, -, ht, hck, hf, hr⟩ := hs
     dsimp only at hr
@@ -833,15 +833,15 @@ theorem valAt_mem (l : Cands) (h : ∃ v, (v, 0) ∈ l) : ∃ s, (valAt l 0, s) 
   exact ⟨e.2, by rw [hv]; exact hm⟩
 
 /-- **`SectorWhole` is satisfiable**: the crash that keeps every byte as of the last sync (its
-candidate stamped 0), at the smallest size since, is a crash, and leaves each sector below its size
+candidate stamped 0), at its size (a crash size), is a crash, and leaves each sector below its size
 the state as of change 0. -/
-theorem sectorWhole_durable (st : OsState) (i : Ino) (f : OsFile) (hsz : f.sizeLo ≤ f.sizeHi)
-    (hmax : f.sizeLo ≤ maxBytes) (h0 : ∀ b, ∃ v, (v, 0) ∈ f.cand b) :
-    CrashFile st i f (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo) ∧
-    ∀ n, 512 * n < (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo).size → ∀ j < 512,
-      (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo).cache (512 * n + j) =
+theorem sectorWhole_durable (st : OsState) (i : Ino) (f : OsFile) (hsz : f.crashSizes f.size)
+    (hmax : f.size ≤ maxBytes) (h0 : ∀ b, ∃ v, (v, 0) ∈ f.cand b) :
+    CrashFile st i f (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size) ∧
+    ∀ n, 512 * n < (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size).size → ∀ j < 512,
+      (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size).cache (512 * n + j) =
         valAt (f.cand (512 * n + j)) 0 := by
-  refine ⟨crashFile_of _ _ _ _ _ (Nat.le_refl _) hsz (fun b => valAt_mem _ (h0 b)) hmax,
+  refine ⟨crashFile_of _ _ _ _ _ hsz (fun b => valAt_mem _ (h0 b)) hmax,
     fun n hn j hj => ?_⟩
   simp only [OsFile.ofDisk] at hn ⊢
   rw [diskByte, if_pos]
@@ -855,13 +855,12 @@ invariant (`CacheOk`, true from boot, after every step and after a crash), each 
 `sectorWhole_durable` gives. -/
 theorem sectorWhole_reachable {st : OsState} (h : CacheOk st) {i : Ino} {f : OsFile}
     (hf : st.fs.files !! i = some f) :
-    CrashFile st i f (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo) ∧
-    ∀ n, 512 * n < (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo).size → ∀ j < 512,
-      (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo).cache (512 * n + j) =
+    CrashFile st i f (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size) ∧
+    ∀ n, 512 * n < (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size).size → ∀ j < 512,
+      (OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size).cache (512 * n + j) =
         valAt (f.cand (512 * n + j)) 0 :=
   have hc := h.1 i f hf
-  sectorWhole_durable st i f (Nat.le_trans hc.2.1 hc.2.2.1)
-    (Nat.le_trans hc.2.1 (Nat.le_trans hc.2.2.1 hc.2.2.2)) hc.1.2
+  sectorWhole_durable st i f hc.2.1 (hc.2.2 _ hc.2.1) hc.1.2
 
 /-! ## The directory tree -/
 
@@ -931,7 +930,7 @@ theorem crash_overlap : OsCrash stOv stOv' := by
       rcases (named_ov i).1 hi with rfl | rfl <;> exact ⟨newFile, by simp [stOv, stOv']⟩
     obtain ⟨f, hfi, rfl, hfi'⟩ := hf
     exact ⟨newFile, OsFile.ofBytes [], hfi,
-      crashFile_of _ _ _ _ _ (Nat.le_refl _) (Nat.le_refl _) (fun b => ⟨0, by
+      crashFile_of _ _ _ _ _ (by simp [newFile, OsFile.ofBytes, OsFile.ofDisk]) (fun b => ⟨0, by
         simp [newFile, OsFile.ofBytes, OsFile.ofDisk, diskByte_zero]⟩), hfi'⟩
   · have h6 : i ≠ 6 := fun h => hi ((named_ov i).2 (.inl h))
     have h7 : i ≠ 7 := fun h => hi ((named_ov i).2 (.inr h))
@@ -1025,9 +1024,9 @@ From `P1Sat.lean` (minibolt), shared with the bbolt crash premise's satisfiabili
 (`backend.boltCrashWhole_exists`): from a reachable state with a machine crash, the crash with the
 same tree that leaves every named file as of its last sync is a machine crash. -/
 
-/-- Each file as of its last sync. -/
+/-- Each file as of its last sync (its bytes; its size the current one, a crash size). -/
 noncomputable def durFile (f : OsFile) : OsFile :=
-  OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.sizeLo
+  OsFile.ofDisk (fun b => valAt (f.cand b) 0) f.size
 
 open Classical in
 /-- The files of `durCrash`. -/
@@ -1054,8 +1053,7 @@ theorem durCrash_machine {st st' : OsState} (hok : CacheOk st) (hc : MachineCras
   refine ⟨hp, hr, hl, hcm, hn, hs, hS, fun i => ⟨fun hN => ?_, fun hN => ?_⟩⟩
   · obtain ⟨f, f', hf, -, -⟩ := (hfiles i).1 hN
     have hcc := hok.1 i f hf
-    refine ⟨f, durFile f, hf, (sectorWhole_durable st i f
-      (Nat.le_trans hcc.2.1 hcc.2.2.1) (Nat.le_trans hcc.2.1 (Nat.le_trans hcc.2.2.1 hcc.2.2.2))
+    refine ⟨f, durFile f, hf, (sectorWhole_durable st i f hcc.2.1 (hcc.2.2 _ hcc.2.1)
       hcc.1.2).1, ?_⟩
     simp only [durCrash] at hN
     rw [durCrash_files, if_pos hN, hf]; rfl

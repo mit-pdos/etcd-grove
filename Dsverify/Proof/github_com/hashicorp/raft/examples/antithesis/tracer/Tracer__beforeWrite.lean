@@ -39,32 +39,39 @@ set_option goose.wp.extras true
 theorem Tracer.beforeWrite.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     (wp_flushReply : Tracer.flushReply.spec (GF := GF)) (wp_syncRole : Tracer.syncRole.spec (GF := GF)) :
     Tracer.beforeWrite.spec (GF := GF) := by
-  intro t tc γa pre
-  wp_start as ⟨#Htr, #Hsync⟩
-  ihave Hstep := syncLaw_open tc $$ Hsync
+  intro t tc γa pre Q
+  wp_start as ⟨#Htr, HQs⟩
   cases pre
   · wp_auto
-    wp_apply wp_await t tc γa $$ [$Htr] as -
+    wp_apply wp_await t tc γa $$ [$Htr] as ⟨-, #Hd⟩
     try wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+    wp_apply wp_flushReply t tc γa false iprop(True) $$ [$Htr] as %b -
+    · isplitr
+      · ileft; ipureintro; rfl
+      iapply flushArg_true
     try wp_auto
-    wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-    · isplit
-      · itrivial
-      · iexact Hstep
+    wp_apply wp_syncRole t tc γa true Q $$ [$Htr HQs] as HQ
+    · isplitr
+      · iintro -; iexact Hd
+      unfold syncArgPre syncArg
+      iexact HQs
     try wp_auto
     iapply HΦ
-    itrivial
+    iexact HQ
   · wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+    wp_apply wp_flushReply t tc γa false iprop(True) $$ [$Htr] as %b -
+    · isplitr
+      · ileft; ipureintro; rfl
+      iapply flushArg_true
     try wp_auto
-    wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-    · isplit
-      · itrivial
-      · iexact Hstep
+    wp_apply wp_syncRole t tc γa false Q $$ [$Htr HQs] as HQ
+    · isplitr
+      · iapply attDone_false
+      unfold syncArgPre syncArg
+      iexact HQs
     try wp_auto
     iapply HΦ
-    itrivial
+    iexact HQ
 
 end proof
 

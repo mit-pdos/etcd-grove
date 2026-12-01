@@ -140,7 +140,7 @@ theorem termOk_of_candIs (c : SID) (T li lt : Nat) :
   iexists c, li, lt; iexact H
 
 /-- Building a valid AppendEntries from what a replication goroutine read. -/
-theorem aeValid_intro (T prev pt : Nat) (ents : List Entry) (lci : Nat) (ℓ : SID) :
+theorem aeValid_intro (T prev pt : Nat) (ents : List Entry) (lci : Nat) (ℓ : SID) (hlen : ents.length ≤ 64) :
     leaderIs (GF := GF) γ T ℓ ∗
     (⌜prev = 0 ∧ pt = 0⌝ ∨ ∃ e, ⌜1 ≤ prev ∧ e.term = pt⌝ ∗ llogIdx γ T prev e) ∗
     ([∗list] j ↦ e ∈ ents, llogIdx γ T (prev + 1 + j) e) ∗
@@ -151,7 +151,8 @@ theorem aeValid_intro (T prev pt : Nat) (ents : List Entry) (lci : Nat) (ℓ : S
   isplitr; · iexists ℓ; iexact Hl
   isplitr; · iexact Hp
   isplitr; · iexact He
-  iexact Hc
+  iframe Hc
+  ipureintro; exact hlen
 
 /-- A heartbeat (no entries, no previous entry, commit index 0) is valid. -/
 theorem aeValid_heartbeat (T : Nat) (ℓ : SID) :
@@ -161,7 +162,22 @@ theorem aeValid_heartbeat (T : Nat) (ℓ : SID) :
   isplitr; · iexists ℓ; iexact Hl
   isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
   isplitr; · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  ileft; ipureintro; rfl
+  isplitr; · ileft; ipureintro; rfl
+  ipureintro; simp
+
+/-- (#68 H2b, helper rf) A valid request carries at most 64 entries. -/
+theorem aeValid_len (T prev pt : Nat) (ents : List Entry) (lci : Nat) :
+    aeValid (GF := GF) γ T prev pt ents lci ⊢ ⌜ents.length ≤ 64⌝ := by
+  unfold aeValid
+  iintro ⟨-, -, -, -, %h⟩
+  ipureintro; exact h
+
+/-- (#68 H2b, helper rf) A valid request's entries are `llogIdx` facts. -/
+theorem aeValid_ents (T prev pt : Nat) (ents : List Entry) (lci : Nat) :
+    aeValid (GF := GF) γ T prev pt ents lci ⊢ [∗list] j ↦ e ∈ ents, llogIdx γ T (prev + 1 + j) e := by
+  unfold aeValid
+  iintro ⟨-, -, #He, -⟩
+  iexact He
 
 theorem lciOk_zero (T : Nat) : ⊢ lciOk (GF := GF) γ T 0 := by
   unfold lciOk
@@ -206,6 +222,40 @@ theorem srvOwn_facts (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) 
     fun k e h1 => log_kinds σ i k e hP hg.2.2.2.2.1 hi' h1⟩
   rw [← hg.2.2.1]; exact log_genesis σ i hP hi'
 
+/-- (#68 H2b, helper la) **A server's last entry's term is at most its term** (`lastTerm_le_term`). -/
+theorem srvOwn_lastTerm (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) :
+    Inv (GF := GF) γ ∗ srvOwn γ i s ⊢ |={E}=> srvOwn γ i s ∗ ⌜lastTerm s.log ≤ s.term⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr⟩, Ho⟩
+  ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_peek γ σ hg i s $$ [Hh Hs Ho]
+  · iframe
+  obtain ⟨hi, hs⟩ := hh
+  subst hs
+  ihave Hs := Hcl $$ Hi
+  have hi' : i ∈ σ.srvs := by rw [hg.2.1]; exact hi
+  isplitl [Hh Hs Hr]
+  · iframe; ipureintro; exact hg
+  iframe Ho
+  ipureintro
+  exact lastTerm_le_term σ i hg.1 hi'
+
+/-- (#68 H2b, helper rl) **A term from `termOk` is below `2^62`** (an adopted term, from a message): it is at most
+`maxT` (`H_termOk`), which the invariant's receipts bound. -/
+theorem termOk_lt (E : CoPset) (hE : ↑gprotN ⊆ E) (t : Nat) :
+    Inv (GF := GF) γ ∗ termOk γ t ⊢ |={E}=> ⌜t < 2 ^ 62⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ht⟩
+  ihave ⟨Hh, Hs, %ht⟩ := H_termOk γ σ hg t $$ [Hh Hs Ht]
+  · iframe
+  ihave ⟨Hr, %hb⟩ := receipt_bound _ $$ Hr
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  ipureintro; omega
+
 /-- The genesis entry and the servers (stage 4: the genesis is a valid configuration over the
 servers). -/
 theorem genesis_facts (E : CoPset) (hE : ↑gprotN ⊆ E) :
@@ -248,6 +298,23 @@ theorem candIs_pos (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat)
   · iframe; ipureintro; exact hg
   ipureintro
   exact ((PInv.votes hg.1).2.2 c T _ hc).2.1
+
+/-- (#68 H2b, helper rl) **A candidacy's term is below `2^62`, its last entry's term below it** (`IVotes`; `T ≤
+maxT`, the receipts). -/
+theorem candIs_lt (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat) :
+    Inv (GF := GF) γ ∗ candIs γ c T li lt ⊢ |={E}=> ⌜T < 2 ^ 62 ∧ lt < T⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, #Hc⟩
+  ihave ⟨Hh, %hc⟩ := H_cand_lookup γ σ c T li lt $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hc
+  ihave ⟨Hr, %hb⟩ := receipt_bound _ $$ Hr
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  ipureintro
+  have h1 := cand_le_maxT σ c T _ hg.1 hc
+  exact ⟨by omega, ((PInv.votes hg.1).2.2 c T _ hc).2.2.2.2⟩
 
 theorem isSrv_mem (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) :
     Inv (GF := GF) γ ∗ isSrv γ i ⊢ |={E}=> ⌜i ∈ γ.srvs⌝ := by
@@ -420,6 +487,23 @@ theorem llogIdx_one (E : CoPset) (hE : ↑gprotN ⊆ E) (T : Nat) (e : Entry) :
   · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp hl
     have h1 := ((PInv.leaders hP).1 T ℓ hℓ).2.2.2.2.1
     rw [h1] at h; exact (Option.some.inj h).symm
+
+/-- (#68 H2b, helper rf) **A candidate is one of the servers** (`PInv`'s votes clause): so is the vote's
+candidate raft stores (`LastVoteCand`, written with the candidate's election `candIs` in its window, `stWin`;
+the state's own `vcand`: `srvOwn_vcand`). -/
+theorem candIs_srv (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat) :
+    Inv (GF := GF) γ ∗ candIs γ c T li lt ⊢ |={E}=> ⌜c ∈ γ.srvs⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr⟩, #Hc⟩
+  ihave ⟨Hh, %hc⟩ := H_cand_lookup γ σ c T li lt $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hc
+  isplitl [Hh Hs Hr]
+  · iframe; ipureintro; exact hg
+  ipureintro
+  rw [← hg.2.1]
+  exact ((PInv.votes hg.1).2.2 c T _ hc).1
 
 /-- The candidate of the stable store's last vote is one of the servers. (`IVotes`.) -/
 theorem srvOwn_vcand (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) :
@@ -1778,6 +1862,50 @@ theorem pubIs_le (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (T k m : Nat) :
   isplitl [Hpo]; · iexact Hpo
   ipureintro; exact hb k hp hl
 
+/-- (#68 H2b, helper ci) **A publication of an earlier term is within a later leader's election part** (a
+publication is covered by a recorded commit, `IPub`, which the later leader's election log holds, `ILC`). -/
+theorem pubIs_old_len0 (E : CoPset) (hE : ↑gprotN ⊆ E) (T T' k n0 : Nat) (ℓ : SID) (hT : T' < T) :
+    Inv (GF := GF) γ ∗ leaderIs γ T ℓ ∗ len0Is γ T n0 ∗ pubIs γ T' k ⊢ |={E}=> ⌜k ≤ n0⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr⟩, #Hl, #Hn, #Hp⟩
+  ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ T ℓ $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hl
+  ihave ⟨Hh, %hn⟩ := H_len0_lookup γ σ T n0 $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hn
+  ihave ⟨Hh, %hp⟩ := H_pub_lookup γ σ T' k $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hp
+  have hln : σ.leader T ≠ none := by rw [hl]; simp
+  have hn' : σ.len0 T = n0 := by
+    unfold len0F at hn; rw [if_pos (Or.inl hln)] at hn; cases hn; rfl
+  obtain ⟨-, -, -, -, -, -, -, hLC, hCo, -, -, -, hP, -⟩ := hg.1
+  obtain ⟨-, k', p', hkk, hcm⟩ := hP.1 T' k hp
+  have hcm' := hCo.1 _ _ _ hcm
+  have hlk := hLC T' k' p' hcm'.1 hcm'.2.1 T hT hln
+  unfold lacks at hlk
+  have hle := (Classical.not_not.mp hlk).1
+  isplitl [Hh Hs Hr]
+  · iframe; ipureintro; exact hg
+  ipureintro; omega
+
+/-- (#68 H2b, helper ci) `pubOwn` is two halves (`pubHalf`). -/
+theorem pubOwn_halves (i : SID) (T k : Nat) :
+    pubOwn (GF := GF) γ i T k ⊣⊢ pubHalf γ i T k ∗ pubHalf γ i T k := by
+  unfold pubOwn pubHalf
+  exact ghostMapElem_halves _ _ _
+
+/-- (#68 H2b, helper ci) Two halves of `pubOwn` agree, and make it whole. -/
+theorem pubHalf_combine (i : SID) (T k k' : Nat) :
+    pubHalf (GF := GF) γ i T k ∗ pubHalf γ i T k' ⊢ pubOwn γ i T k ∗ ⌜k' = k⌝ := by
+  iintro ⟨H1, H2⟩
+  ihave %h : ⌜k = k'⌝ $$ [H1 H2]
+  · unfold pubHalf
+    iapply ghostMapElem_agree $$ H1 H2
+  subst h
+  isplitl; · iapply (pubOwn_halves γ i T k).2; iframe
+  ipureintro; rfl
+
 /-! ## Election safety -/
 
 /-- **Election safety** (stage 2, MF1): a quorum `Q` of votes for `c` in `T` and a leader `ℓ` of
@@ -1981,8 +2109,9 @@ def allocPre (γ : GNames) : IProp GF :=
 (so a deployment's start can allocate it before the genesis is used: the hraft kit allocates one per
 first-configuration size and runs `alloc_core` for the one its orchestrator draws). -/
 theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 → List SID)
-    (hnd : srvs.Nodup) (hgk : g.kind = kConfig) (fx : Bool := false) :
-    ⊢ |={E}=> ∃ γ : GNames, ⌜γ.srvs = srvs ∧ γ.g = g ∧ γ.cv = cv ∧ γ.cfgFixed = fx⌝ ∗ opsAuth (GF := GF) γ ∅ ∗
+    (hnd : srvs.Nodup) (hgk : g.kind = kConfig) (fx : Bool := false) (cp : List w8 → Prop := fun _ => True) :
+    ⊢ |={E}=> ∃ γ : GNames, ⌜γ.srvs = srvs ∧ γ.g = g ∧ γ.cv = cv ∧ γ.cfgFixed = fx ∧ γ.cp = cp⌝ ∗
+      opsAuth (GF := GF) γ ∅ ∗
       allocPre γ := by
   have oLl : ∀ p, p ∉ [((1 : Nat), (1 : Nat))] → llogF (init srvs g cv) p = none := by
     intro ⟨T, k⟩ hp
@@ -2042,8 +2171,8 @@ theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 →
   imodintro
   iexists (GNames.mk srvs cv g γL γLl γL0 γC γV γA γCm γCC γVs (fun i => (N i).1)
     (fun i => (N i).2.1) (fun i => (N i).2.2.1) (fun i => (N i).2.2.2.1) (fun i => (N i).2.2.2.2)
-    γops γP γPM γH γCF NI fx)
-  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    γops γP γPM γH γCF NI fx cp)
+  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   have hinit : ∀ T k e, ent ((init srvs g cv).llog T) k = some e → e = g := by
     intro T k e he
     have he' : ent (if T = 1 then [g] else []) k = some e := he
@@ -2060,7 +2189,7 @@ theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 →
     intro T k e he hk; rw [hinit T k e he, hgk] at hk; cases hk
   ihave HCF := CcfgM_init (GNames.mk srvs cv g γL γLl γL0 γC γV γA γCm γCC γVs (fun i => (N i).1)
     (fun i => (N i).2.1) (fun i => (N i).2.2.1) (fun i => (N i).2.2.2.1) (fun i => (N i).2.2.2.2)
-    γops γP γPM γH γCF NI fx) srvs g cv $$ HCF
+    γops γP γPM γH γCF NI fx cp) srvs g cv $$ HCF
   isplitl [Hops]; · unfold opsAuth; iexact Hops
   unfold allocPre
   isplitr [HN HCF HNI]
@@ -2075,6 +2204,8 @@ theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 →
       refine ⟨fun T k e he hk => absurd hk (hnc T k e he), fun T1 k1 e1 T2 k2 e2 h1 _ hk1 =>
         absurd hk1 (hnc _ _ _ h1), fun d n y hn => ?_⟩
       cases hn
+    isplitr
+    · ipureintro; intro d n hn; cases hn
     · iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; iempintro
   isplitl [HPM]
   · unfold PubMaxG
@@ -2124,7 +2255,7 @@ theorem alloc (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 → List 
       ([∗list] i ∈ srvs, imgQ γ i (img0 cv g i) ∗ imgQ γ i (img0 cv g i)) := by
   iintro Hr
   imod alloc_names E srvs g cv hnd hgk fx with ⟨%γ, %hγ, Hops, Hpre⟩
-  obtain ⟨hs, hg, hc, hf⟩ := hγ
+  obtain ⟨hs, hg, hc, hf, -⟩ := hγ
   subst hs hg hc hf
   imod alloc_init γ E hnd hne hg1 hgk hcv hfx $$ [Hpre Hr] with ⟨Hinv, Hl, HQ⟩
   · iframe

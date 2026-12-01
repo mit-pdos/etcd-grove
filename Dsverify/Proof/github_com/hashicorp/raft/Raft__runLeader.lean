@@ -131,7 +131,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.runLeader.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hany, Htok⟩
+  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hph, Hany, Htok, #Hled⟩
   ihave ⟨%eLL, #HeLL⟩ := isRaftErr_of_init (GF := GF) RaftErr.leadershipLost $$ Hpkg
   ihave %HeLLne := isRaftErr_nonnil RaftErr.leadershipLost eLL $$ HeLL
   wp_apply wp_with_defer as %defer Hdefer
@@ -146,14 +146,14 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
   rw [decide_eq_true Hc.2.2.2.1]
   wp_auto
   wp_apply (wp_setupLeaderState r γ rc i s)
-    $$ [$Hr $Hlen0 $Hany $Hcc2 Hsrv Hdur HownS HlastLog Hstv Hldr0 HlogPend Hreg Happ Hprod Hpdn Hcomp Hconf Hlown]
+    $$ [$Hr $Hlen0 $Hany $Hcc2 $Hph Hsrv Hdur HownS HlastLog Hstv Hldr0 HlogPend Hreg Happ Hprod Hpdn Hcomp Hconf Hlown]
     as ⟨Hm, Hl⟩
   · unfold mainOwnAt
     iexists a, sst, cfg, ccfg, cidx, li, lch, γl, [true], cp
     iframe; iframe #
     ipureintro; exact ⟨Hvm, Ha, Hcp, Hli, Hlcap.1, by simp⟩
   ihave Hl := leaderOwnM_mono r γ rc i s.term _ (fun _ => True) _ (fun _ _ => trivial) $$ Hl
-  wp_apply (wp_startStopReplication r γ rc i s tid) $$ [$Hr $Hm $Hl $Htok] as ⟨Hm, Hl, Htok⟩
+  wp_apply (wp_startStopReplication r γ rc i s tid) $$ [$Hr $Hm $Hl $Htok $Hled] as ⟨Hm, Hl, Htok⟩
   iStructNamedPrefix «$r0» "N"
   iStructNamedPrefix NdeferError "D"
   ipersist DerrCh
@@ -176,7 +176,9 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     as ⟨%s2, Hm, %Hs2, Hl, -⟩
   · isplitr; · ipureintro; simp
     iapply BigSepL.bigSepL_singleton.2; iexact Hnoop
-  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
+  ihave #Hled2 : rc.hk.elect.led i s2.term $$ []
+  · rw [Hs2.1]; iexact Hled
+  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok $Hled2] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
   · rw [Hs2.1]; iframe
     iexists s.log.length; iframe #; ipureintro; exact Hs2.2
   wp_apply (wp_setLastContact r γ rc i) $$ [$Hr]

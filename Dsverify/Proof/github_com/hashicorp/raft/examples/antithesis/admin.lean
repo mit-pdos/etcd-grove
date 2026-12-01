@@ -3,7 +3,7 @@
 #68 H2b: `antithesis.admin`'s proof (the restricted admin), as the kit's (`hraftnet/admin.lean`) over the
 deployment's codec: the servers' connections, then forever a random sleep, the server to ask
 (`hraftnet.AdminTarget`, over `antCodec`), a leadership transfer (to "" or to a random server: the
-kit's `admin_dep`, kind 4), its call; the answer is dropped. The snapshot branch is dead
+kit's `admin_depT`, kind 4), its call; the answer is dropped. The snapshot branch is dead
 (`tracer.ScopeSnapshots` is false).
 -/
 module
@@ -32,7 +32,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 namespace github_com.hashicorp.raft.examples.antithesis
 
-open github_com.hashicorp.raft.examples.hraftnet (HK adminCtx adminReq admin_dep adminMeths adminMeths_len
+open github_com.hashicorp.raft.examples.hraftnet (HK adminCtxT adminReq admin_depT adminMeths adminMeths_len
   adminAns AdminArgsV adminArgsOwn encAdminArgs adminReq_length apiSvcK sidOf)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (ptrI)
 
@@ -62,7 +62,7 @@ theorem admin.wp_proof (wp_ServerConns : hraftnet.ServerConns.spec (GF := GF) (h
   have hns1 := K.hD.ns_pos
   have hns2 : K.D.ns ≤ 255 := K.hD.ns_le
   ihave #Hac' := Hac
-  iunfold adminCtx at Hac'
+  iunfold adminCtxT at Hac'
   icases Hac' with ⟨%Hss, #Hra, -⟩
   ihave #Hpkh : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet $$ []
   · iPkgInit
@@ -135,7 +135,7 @@ theorem admin.wp_proof (wp_ServerConns : hraftnet.ServerConns.spec (GF := GF) (h
   wp_apply wp_load_slice_index csl (sint.Z (j - W64 1)) _ DfracDiscarded p hs.1 $$ [Hcsl] as -
   · iframe Hcsl; ipureintro; rw [hidx]; exact hp
   ihave #Hc := BigSepL.bigSepL_lookup hp $$ Hcs
-  ihave ⟨%M, %HM, #Hdep⟩ := admin_dep K 4 s (by decide) v' Hreq $$ Hac
+  ihave ⟨%M, %HM, #Hdep⟩ := admin_depT K s v' Hreq $$ Hac
   have hgd : adminMeths.getD 4 go!"" = go!"API.LeadershipTransfer" := rfl
   rw [hgd] at HM
   wp_apply (wp_Call p K.W (K.D.srvA.getD (uint.nat j - 1) go!"") go!"API.LeadershipTransfer" go!"API" M
@@ -146,8 +146,7 @@ theorem admin.wp_proof (wp_ServerConns : hraftnet.ServerConns.spec (GF := GF) (h
   · isplitr
     · ipureintro
       refine ⟨HM, ?_, by simp [ptrI, interface.mkOk]⟩
-      rw [Hss.1 (uint.nat j) go!"API" (by word) (by word)]
-      simp [hraftnet.rpctransport.svcName]
+      rw [Hss (uint.nat j) (by word) (by word)]
     isplitr
     · ipureintro; exact adminMeths_len _ (by simp [adminMeths])
     isplitr

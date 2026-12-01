@@ -56,7 +56,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
   unfold leaderOwnC leaderOwnM
   icases Hl with ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #Hldr', #Hlen0, Hcc, #Hccn, Hcm,
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn, %Hcov, %pb,
-    #Hpb, %Hpbc⟩
+    #Hpb, %Hpbc, Hlc⟩
   ihave ⟨#Hshared, Hstops⟩ := (replMain_split r γ i s.term rmap).1 $$ Hrmap
   wp_auto
   wp_apply (wp_config r γ rc i) $$ [$Hr] as %c %Hc
@@ -135,7 +135,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
       ihave ⟨Hstv, Hmst⟩ := ml_mainOwnAt_state' r γ rc i s stLeader $$ Hm
       wp_apply (wp_setState r γ rc i stLeader stFollower s tid) $$ [$Hr $Hstv $Htok]
         as ⟨Hstv, -, Htok⟩
-      · isplitr; · ipureintro; left; rfl
+      · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
         iapply ml_obsArg_follower γ i s
       iapply HΦ
       iexists stFollower
@@ -148,6 +148,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
         · iframe; iframe #
         try unfold leaderOwnC leaderOwnM
         iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0; iframe; iframe #
+        try iframe Hlc
         ipureintro; exact ⟨Hfs, Hcov, Hpbc⟩
       iexact Htok
     · iapply HΦ
@@ -159,6 +160,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
         · iframe; iframe #
         try unfold leaderOwnC leaderOwnM
         iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0; iframe; iframe #
+        try iframe Hlc
         ipureintro; exact ⟨Hfs, Hcov, Hpbc⟩
       iexact Htok
 

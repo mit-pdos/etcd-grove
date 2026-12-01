@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Append
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗ args ↦{dq} rq ∗ github_com.hashicorp.raft.aeReq γ rq snd T prev pt ents lci ss ∗ resp ↦ rp0 ∗ (github_com.hashicorp.raft.ChanAnn.req (wa j) (.ae snd T prev pt ents lci)) }}
       (App (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"AppendEntries")) (Val #id)) (Val #(j : GoString))) (Val #args)) (Val #resp))
     {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
-        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, resp ↦ rp ∗ github_com.hashicorp.raft.aeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss ∗ github_com.hashicorp.raft.ChanAnn.resp (wa j) (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')) ∨
+        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, resp ↦ rp ∗ github_com.hashicorp.raft.aeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss ∗ (∃ γc : SpscNames, github_com.hashicorp.raft.ChanAnn.resp (wa j) (.ae snd T prev pt ents lci) γc rp.Success' (uint.nat rp.Term')) ∗ github_com.hashicorp.raft.aeFail γ (wa j).ns rp j T prev (github_com.hashicorp.raft.isHb prev ents lci)) ∨
          (errStr err ∗ resp ↦ rp0)) }}
 
 end spec

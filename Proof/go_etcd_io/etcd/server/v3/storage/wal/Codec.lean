@@ -37,6 +37,29 @@ theorem walCodec_ok : walCodec.Ok where
     rw [recEncC_ok (recOf r) (by rw [recOf_uf]; exact ufWire.nil) hs, recOf_model]
   enc_ne r := walRecEnc_ne r
   crc_nil c := hash.crc32.crc32c_nil c
+  dec_zero bs := by
+    show recDecode (0#8 :: bs) = none
+    simp [recDecode, recDecodeRaw, Wire.decode, Wire.decodeLoop, Wire.readTag, Wire.readVarint, Wire.readVarintK]
+  dec_typ0 r ht hl := by
+    show recDecode ((recEnc (recOf r)).set 1 0#8) = some _
+    let c0 : RecC := ⟨some 0#64, some r.crc, (recOf r).data, []⟩
+    have ht' : uint.nat r.typ < 128 := by simp only [TypOk] at ht; simp [uint.nat]; omega
+    have heq : (recEnc (recOf r)).set 1 0#8 = recEnc c0 := by
+      simp only [recEnc, recOf, c0, optVarintField, Option.map, Wire.varintEnc_lt128 ht',
+        Wire.varintEnc_lt128 (show 1 * 8 < 128 by omega), Wire.varintEnc_lt128 (show uint.nat (0#64) < 128 by simp [uint.nat])]
+      simp [uint.nat]
+    rw [heq]
+    have hd : ∀ d, c0.data = some d → d.length < 2 ^ 64 := by
+      intro d hd
+      have : d.length ≤ (recEnc (recOf r)).length := by
+        simp only [c0] at hd
+        simp [recEnc, optBytesField, hd]; omega
+      have : (recEnc (recOf r)).length < 2 ^ 56 := hl
+      omega
+    rw [show recDecode (recEnc c0) = recDecodeRaw (recEnc c0) from rfl,
+      recDecodeRaw_enc c0 ufWire.nil hd]
+    have hdata : (recOf r).data.getD [] = r.data := congrArg WalRec.data (recOf_model r)
+    simp only [RecC.model, c0, Option.getD_some, hdata]
 
 end EtcdGrove
 end Perennial

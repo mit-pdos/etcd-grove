@@ -180,6 +180,12 @@ structure GNames where
   parameter of the run, chosen at allocation (`alloc_names`): the kits, whose admin changes membership,
   `false`; the traced deployment `true`. -/
   cfgFixed : Bool
+  /-- (#68 H2b, helper rf) **The clients' predicate on commands' data**: every command a client submits
+  (`Raft.Apply`'s operation token, `opTok`) has data satisfying it, so every command of every leader log
+  does (`OpsG`, `llogIdx_cp`). A pure parameter of the run, chosen at allocation (`alloc_names`): the
+  kits, which ask nothing of their commands, `True`; the traced deployment a bound on the data's size
+  (what its clients send: `hraftnet.HK.cpLe`), which its reports' fit needs. -/
+  cp : List w8 → Prop
 
 def gprotN : Namespace := nroot.@"gprot"
 
@@ -251,9 +257,12 @@ def OpsOK (σ : PState) (O : GMap (List w8) Nat) : Prop :=
     (∃ T e, ent (σ.llog T) y = some e ∧ e.kind = kCommand ∧ e.data = d) →
     n < y ∨ ∃ e', ent σ.C y = some e' ∧ ¬ (e'.kind = kCommand ∧ e'.data = d))
 
-/-- The operation tokens in the invariant. -/
+/-- (#68 H2b, helper rf) Every datum of the tokens `O` satisfies the clients' predicate `γ.cp`. -/
+def OpsCp (γ : GNames) (O : GMap (List w8) Nat) : Prop := ∀ d n, O.lookup d = some n → γ.cp d
+
+/-- The operation tokens in the invariant (helper rf: their data satisfy the clients' predicate). -/
 def OpsG (γ : GNames) (σ : PState) : IProp GF :=
-  iprop(∃ O : GMap (List w8) Nat, ⌜OpsOK σ O⌝ ∗ [∗map] d ↦ n ∈ O, d ↪[γ.ops] n)
+  iprop(∃ O : GMap (List w8) Nat, ⌜OpsOK σ O⌝ ∗ ⌜OpsCp γ O⌝ ∗ [∗map] d ↦ n ∈ O, d ↪[γ.ops] n)
 
 /-- The history's ghost state at `σ`. -/
 def HistG (γ : GNames) (σ : PState) : IProp GF := iprop(
@@ -392,9 +401,10 @@ term `T` truncates only above `k`), and `L`'s entry at `k` is in the committed l
 snapshot of the committed log its operation took (extension E1, see `Ops.lean`). -/
 @[irreducible] def opsAuth (γ : GNames) (M : GMap (List w8) Nat) : IProp GF := ghostMapAuth γ.ops 1 M
 
-/-- The token of command data `d` whose operation's call snapshot had length `n` (exclusive). -/
+/-- The token of command data `d` whose operation's call snapshot had length `n` (exclusive); (#68 H2b,
+helper rf) the datum satisfies the clients' predicate `γ.cp`. -/
 @[irreducible] def opTok (γ : GNames) (d : List w8) (n : Nat) : IProp GF :=
-  iprop(d ↪[γ.ops] n ∗ ∃ L : RLog, CLb γ L ∗ ⌜L.length = n⌝)
+  iprop(d ↪[γ.ops] n ∗ (∃ L : RLog, CLb γ L ∗ ⌜L.length = n⌝) ∗ ⌜γ.cp d⌝)
 
 /-- Server `i`'s term is at least `t`. -/
 @[irreducible] def termLb (γ : GNames) (i : SID) (t : Nat) : IProp GF :=
@@ -419,6 +429,13 @@ its election of `T`, `electTerm_upd`): if `i` leads `T`, every publication of `T
 @[irreducible] def pubOwn (γ : GNames) (i : SID) (T k : Nat) : IProp GF :=
   (i, T) ↪[γ.pubMax] k
 
+/-- (#68 H2b, helper ci) **Half of a candidate's publications** (`pubOwn` is two halves, `pubOwn_halves`):
+the leader's main goroutine keeps one half in `mainOwnAt`'s leader arm and one in its leader state
+(`leaderOwnM`, beside the commitment's lower bound of the same value), so that the two agree on the
+publications' bound across the leader loop's callees. A half reads the bound (`H_pubHalf_bound`). -/
+@[irreducible] def pubHalf (γ : GNames) (i : SID) (T k : Nat) : IProp GF :=
+  (i, T) ↪[γ.pubMax]{#(1 : Qp).half} k
+
 /-- (stage 2) **A snapshot** `s` of the protocol state was taken (persistent): the servers' terms,
 durable prefixes and leader-log lengths at some instant, numbered in the order snapshots are taken
 (`proto.Snap`, keyed by the servers). Snapshots are ordered (`histLb_order`); the laws `histLb_now`, `srvOwn_now`,
@@ -438,13 +455,14 @@ and (stage 2) by a publication of a term `≤ T`. -/
     (∃ T'' k'', ⌜T'' ≤ T ∧ lci ≤ k''⌝ ∗ pubIs γ T'' k''))
 
 /-- A valid AppendEntries request of term `T` (`proto.AEok`): from the leader of `T`, its previous
-entry and entries a slice of `llog T`, its commit index covered. -/
+entry and entries a slice of `llog T`, its commit index covered; (#68 H2b, helper rf) at most 64 entries
+(raft cuts a batch at `MaxAppendEntries`, at most 64 in scope: `cfgOk`). -/
 @[irreducible] def aeValid (γ : GNames) (T prev pt : Nat) (ents : List Entry) (lci : Nat) :
     IProp GF :=
   iprop((∃ ℓ, leaderIs γ T ℓ) ∗
     (⌜prev = 0 ∧ pt = 0⌝ ∨ ∃ e, ⌜1 ≤ prev ∧ e.term = pt⌝ ∗ llogIdx γ T prev e) ∗
     ([∗list] j ↦ e ∈ ents, llogIdx γ T (prev + 1 + j) e) ∗
-    lciOk γ T lci)
+    lciOk γ T lci ∗ ⌜ents.length ≤ 64⌝)
 
 /-! ### Persistence -/
 

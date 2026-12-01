@@ -69,7 +69,7 @@ def durCoreB (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
-    ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
+    tvOwn γ rc i X.s.term X.tp ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
     ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨
@@ -198,10 +198,10 @@ theorem bootOpen {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
 /-- (hraft_robust R5) **Ending the boot**: the pin discarded at `none` (`bootOver`), `srvDurInv` from the raw
 invariant. -/
 theorem bootEnd {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) :
-    imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
+    imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
       (match lat with | none => iprop(True) | some (m, _) => applLb rc (uint.nat m.Index')) ⊢
     |NC={E}=> srvDurInv γ rc i := by
-  iintro ⟨#HIL, #Hi, Hv, Hla⟩ Hnc
+  iintro ⟨#HIL, #Htie, #Hi, Hv, Hla⟩ Hnc
   ihave Hi' := Hi
   unfold srvDurInvRaw
   imod (inv_nc_acc hE) $$ Hi' Hnc with ⟨Hnc, HX, Hcl⟩
@@ -377,13 +377,15 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
     (dp : Option DiscPend) (D : StableAbs) (g : w64) (kb : List w8) (v : w64)
     (hkb : kb = (go!"CurrentTerm" : List w8))
     (h : (D.ints.lookup kb).getD (W64 0) = v) (K : IProp GF) :
-    Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
-      (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc { D with ints := D.ints.insert kb v } g -∗ K) ⊢
+    Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
+      srvVP rc s tp dp ∗ stVS rc D g ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc { D with ints := D.ints.insert kb v } g -∗
+        ghostVar rc.dur.pw 1 (none : Option Pend) -∗ K) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ st, rc.ownS st ∗
       (rc.ownS { st with ints := st.ints.insert kb v } ∗ rc.hk.img.ar i (.setU kb (uint.nat v))
         ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.setU kb (uint.nat v)) ∗ K) := by
   subst hkb
-  iintro ⟨#HI, #HIL, #Hi, Hv, Hsv, Hst, HK⟩
+  iintro ⟨#HI, #HIL, #Ht, #Hi, Hv, Hsv, Hst, Hpw, HK⟩
   iapply ncfupd_bind
   isplitl [Hv]
   · iapply (bootOpen γ rc i (E := ⊤ \ ↑storeN) boot_dur_storeN A lat) $$ [Hv]
@@ -414,7 +416,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   icases Him with ⟨%m, Hq, %hm⟩
   have hu : X.s.term ≤ uint.nat v := by
     have := termDurOk_le _ _ _ Hp.2.2.2.1; unfold curTermD at this; rw [h] at this; exact this
-  imod (img_open γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) (img_masks rc.hk.img)) $$ [HIL Har]
+  imod (img_open1 γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) none (img_masks rc.hk.img)) $$ [HIL Har Ht Hpw]
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   imod (gprot.imgSet_upd γ _ (img_masks rc.hk.img).2 i X.s m mc (uint.nat v) m.sc hu) $$ [HI H1 Hq Hqc]
@@ -422,7 +424,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   · iframe #; iframe
   have hst : ImgStep (.w (.setU (go!"CurrentTerm" : List w8) (uint.nat v))) mc { m with ub := uint.nat v, sc := m.sc } := by
     rw [hmc]; exact imgStep_term m _
-  imod Hicl $$ %_ %hst Hqc with Hcli
+  imod Hicl $$ %_ %hst Hqc with ⟨Hcli, Hpw⟩
   ihave Him : imgDur γ i D' $$ [Hq]
   · iunfold imgDur; iexists { m with ub := uint.nat v, sc := m.sc }; iframe; ipureintro
     refine ⟨?_, hm.2⟩
@@ -451,7 +453,7 @@ theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLates
   rw [hA, hlat]
   imodintro
   iframe Hcli
-  iapply HK $$ Hv Hsv Hst
+  iapply HK $$ Hv Hsv Hst Hpw
 
 theorem dghostVar_halves' {A : Type} [Pos.Countable A] (γ' : GName) (a : A) :
     dghostVar (GF := GF) γ' (DFrac.own 1) a ⊢
@@ -465,7 +467,7 @@ theorem dghostVar_halves' {A : Type} [Pos.Countable A] (γ' : GName) (a : A) :
 persistent facts (`latFacts`). -/
 theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (Nat × Nat × GoString))
     (dp : Option DiscPend) (hp : pend = none) :
-    isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ latestDur γ rc i lat pend dp ⊢
+    isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ latestDur γ rc i lat pend dp ⊢
       latestDur γ rc i lat pend dp ∗ latFacts γ rc i lat := by
   subst hp
   iintro ⟨#Hfsm, Hld⟩
@@ -475,7 +477,7 @@ theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (
   icases Hld with ⟨Hok, Hd⟩
   unfold latestOk
   icases Hok with ⟨#He, Hsp, #Hcf, %Hv⟩
-  ihave #Hsp' := isFSM_snapP_persistent fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP _ b $$ [Hfsm Hsp]
+  ihave #Hsp' := isFSM_snapP_persistent fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) _ b $$ [Hfsm Hsp]
   · iframe #; iexact Hsp
   icases Hd with (%Hn | ⟨%m', %b', %Hmb, Hd⟩)
   · cases Hn
@@ -506,7 +508,7 @@ theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (
 of the pinned latest, which also gives what the crash state keeps about it (`latFacts`; no install pending:
 the main goroutine's half of `pend`). -/
 theorem bootSnapAcc (fx : GoInterfaceOk) (A : LogAbs) (lat : SnapLatest) :
-    srvDurInvRaw γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ⊢
+    srvDurInvRaw γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ⊢
     □ (bootV rc A lat ∗ ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
       |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗ ⌜old = lat⌝ ∗
         (rc.ownSS old ={∅, ⊤ \ ↑storeN}=∗
@@ -749,7 +751,7 @@ theorem bootDiscard_win [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLat
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn', %mx', %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g ⟨d, rfl⟩ $$ [HW Hpw Hq Hsq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.discard d)) $$ Hpw

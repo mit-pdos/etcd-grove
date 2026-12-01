@@ -31,12 +31,12 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 Candidate and store entries; the request's leader `ℓ ≠ i` then leads its term. -/
 abbrev github_com.hashicorp.raft.Raft.appendEntries.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : AppendEntriesRequest)
-    (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (γc : ChanNames) (s : SState) (st : w32) (tid : Nat),
+    (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (γc : SpscNames) (s : SState) (st : w32) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
-     isChanBag (V := RPCResponse) γc rpc.RespChan'
-       (rpcRespP AppendEntriesResponse.ty (aeRespQ γ (raftAnn rc.hk i) i snd T prev pt ents lci ss)) ∗
-     reqAnn rc.hk i (.ae snd T prev pt ents lci) }}
+     respCh γc rpc.RespChan'
+       (rpcRespP AppendEntriesResponse.ty (aeRespQ γ (raftAnn rc.hk i) i snd T prev pt ents lci ss γc)) ∗
+     reqAnn rc.hk i (.ae snd T prev pt ents lci) ∗ rc.hk.net.chan i (.ae snd T prev pt ents lci) γc }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"appendEntries")) (Val #rpc)) (Val #p))
   {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
       (⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log)⌝ ∨

@@ -112,7 +112,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   wp_apply wp_Client K v c orchBud hc (by unfold orchBud; omega) $$ [Hseq Hcu] as %hF
   · iframe #
     iframe Hcu Hseq
-    ipureintro; exact ⟨hss, hbud, hrb⟩
+    ipureintro; exact ⟨kitSS_api K hss, hbud, hrb⟩
   exact hF.elim
 
 /-- **Server `k`'s machine** (raft server `k + 1`; see the file header). -/

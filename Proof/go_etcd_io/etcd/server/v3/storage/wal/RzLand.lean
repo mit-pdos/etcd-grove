@@ -131,7 +131,7 @@ theorem crashOkA_rzLand {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     have := congrArg List.length hX; simpa using this
   have hmin : min g0.om.size tg = tg := Nat.min_eq_right htg
   refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) (Nat.le_of_eq hXl.symm)
-    (fun b hb => ?_) (fun s hs => ?_) hok
+    (fun b hb => ?_) hok
   · have h' := fileCrashedR_rsPostK_rz (m := g0.om) (tg := tg) (n := n) (xs := g0.bs.drop tg)
       (ys := g0.bs.take tg) htg (by simp; omega) (by simp; omega) h
     simp only [rzSeg, hmin]; exact h'
@@ -142,8 +142,6 @@ theorem crashOkA_rzLand {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     rw [List.getElem?_eq_getElem hb, List.getElem?_eq_getElem (by omega)] at e1 ⊢
     simp only [Option.map_some, Option.some.injEq] at e1
     exact e1
-  · simp only [rzLand, rsPostK_rz, cond_true]
-    simpa [rzSeg, rzMeta] using hs
 
 end pure
 

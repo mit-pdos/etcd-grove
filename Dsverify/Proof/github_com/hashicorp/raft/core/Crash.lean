@@ -71,7 +71,7 @@ def durCore (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
-    ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
+    tvOwn γ rc i X.s.term X.tp ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
     ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
@@ -262,11 +262,169 @@ theorem durCore_stVS_agree (X : SrvDur) (D : StableAbs) (g : w64) :
 theorem durCore_termV_agree (X : SrvDur) (t : Nat) :
     durCore γ rc i X ∗ termV rc t ⊢ durCore γ rc i X ∗ termV rc t ∗ ⌜X.s.term = t⌝ := by
   iintro ⟨Hc, Hv⟩
-  unfold durCore termV
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, Htv, H9⟩
+  unfold durCore termV tvOwn
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, ⟨Htv, Hro⟩, H9⟩
   icombine Htv Hv gives %H
   iframe
   ipureintro; exact H.2
+
+/-! ### (#68 H2b, helper lc) The term view's role quarter (`tvOwn`) -/
+
+/-- A term step fired (the term moved, from a pending step `tp`): a pending step's role is not `Leader`, so the
+quarter stays where it is, with nothing to say. -/
+theorem tvOwn_step (t : Nat) (tp : Option TermPend) (htp : tp ≠ none) :
+    tvOwn γ rc i t tp ⊢ ∃ st : w32, ghostVar rc.dur.tv (1 : Qp).half t ∗
+      (∀ t'', ghostVar rc.dur.tv (1 : Qp).half t'' -∗ tvOwn γ rc i t'' none) := by
+  unfold tvOwn
+  iintro ⟨Htv, %st, Hr, Hf⟩
+  iexists st
+  iframe Htv
+  iintro %t'' Htv
+  iframe Htv
+  iexists st
+  iframe Hr
+  unfold ldrFacts
+  by_cases h : st = stLeader
+  · simp only [if_pos h]
+    icases Hf with ⟨%hn, -⟩
+    exact absurd hn htp
+  · simp only [if_neg h]; itrivial
+
+/-- No pending term step (`tp := none`), the term unchanged: what a leader's role says still holds. -/
+theorem tvOwn_none (t : Nat) (tp : Option TermPend) :
+    tvOwn γ rc i t tp ⊢ tvOwn γ rc i t none := by
+  unfold tvOwn
+  iintro ⟨Htv, %st, Hr, Hf⟩
+  iframe Htv
+  iexists st
+  iframe Hr
+  unfold ldrFacts
+  by_cases h : st = stLeader
+  · simp only [if_pos h]
+    icases Hf with ⟨%hn, Hl⟩
+    isplitl []
+    · ipureintro; trivial
+    iexact Hl
+  · simp only [if_neg h]; itrivial
+
+/-- A term step recorded (`tp := some`), by a holder of a part of the role at `st ≠ Leader` (its window). -/
+theorem tvOwn_some (t : Nat) (tp : Option TermPend) (tp' : TermPend) (q : Qp) (st : w32) (hst : st ≠ stLeader) :
+    tvOwn γ rc i t tp ∗ ghostVar rc.dur.role q st ⊢ tvOwn γ rc i t (some tp') ∗ ghostVar rc.dur.role q st := by
+  unfold tvOwn
+  iintro ⟨⟨Htv, %st', Hr, Hf⟩, Hq⟩
+  icombine Hr Hq gives %h
+  have h := h.2
+  subst h
+  iframe Htv Hq
+  iexists st'
+  iframe Hr
+  unfold ldrFacts
+  simp only [if_neg hst]; itrivial
+
+/-- (#68 H2b, helper lc) **The whole role, at a role change** (`setState`): the main goroutine's half, the `state`
+cell's quarter and the crash state's (`tvOwn`) agree and make the whole; the crash state is closed again with a
+quarter at the new role and what a leader's role says there (`ldrFacts`). -/
+theorem durCore_role (X : SrvDur) (st0 y : w32) :
+    durCore γ rc i X ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗ ghostVar rc.dur.role (1 : Qp).half.half y ⊢
+      ⌜y = st0⌝ ∗ ghostVar rc.dur.role 1 st0 ∗
+      (∀ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st -∗ ldrFacts γ rc.hk i X.s.term X.tp st -∗ durCore γ rc i X) := by
+  iintro ⟨Hc, Hm, Hy⟩
+  unfold durCore tvOwn
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, ⟨Htv, %sd, Hr, -⟩, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla, Hbp, Him⟩
+  icombine Hm Hy gives %h1
+  icombine Hm Hr gives %h2
+  obtain ⟨-, h1⟩ := h1
+  obtain ⟨-, h2⟩ := h2
+  subst h1 h2
+  ihave Hq := (ghostVar_split_half rc.dur.role (1 : Qp).half st0).2 $$ [Hy Hr]
+  · iframe
+  ihave Hw := (ghostVar_split_half rc.dur.role 1 st0).2 $$ [Hm Hq]
+  · iframe
+  iframe Hw
+  isplitr
+  · ipureintro; rfl
+  iintro %st Hq Hf
+  iframe Ho Hdv Hlc Htc Hcc Hsv Hst0 Hcv Hcomp Hpend Htp Hdp Hla Hbp Him
+  isplitl [Htv Hq Hf]
+  · iframe Htv; iexists st; iframe
+  ipureintro; exact Hp
+
+/-- (#68 H2b, helper lc) `setState`'s argument is a role. -/
+theorem ldrArg_valid (s : SState) (st0 st : w32) :
+    ldrArg rc s st0 st ⊢ ldrArg rc s st0 st ∗
+      ⌜(st = stFollower ∨ st = stCandidate ∨ st = stLeader) ∧ (st = stLeader → st0 = stCandidate)⌝ := by
+  unfold ldrArg
+  iintro (%h | ⟨%h, Hs⟩)
+  · isplitl []
+    · ileft
+      ipureintro
+      exact h
+    ipureintro
+    rcases h with h | h
+    · refine ⟨Or.inl h, fun hl => ?_⟩; rw [h] at hl; cases hl
+    · refine ⟨Or.inr (Or.inl h), fun hl => ?_⟩; rw [h] at hl; cases hl
+  · isplitl [Hs]
+    · iright
+      iframe Hs
+      ipureintro
+      exact h
+    ipureintro
+    exact ⟨Or.inr (Or.inr h.1), fun _ => h.2⟩
+
+/-- (#68 H2b, helper lc) The whole role excludes any other part of it. -/
+theorem role_one_excl (st a : w32) (q : Qp) :
+    ghostVar rc.dur.role 1 st ∗ ghostVar rc.dur.role q a ⊢ False := by
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %h
+  exact absurd h.1 (Qp_one_add_not_le q)
+
+/-- (#68 H2b, helper lc) **At a role change the `state` cell is settled** (`cellObs`): an observation in progress
+holds a quarter of the role, which the whole role excludes. -/
+theorem cellObs_ready (st0 st : w32) :
+    cellObs rc i st0 ∗ ghostVar rc.dur.role 1 st ⊢
+      rc.hk.elect.ready i ∗ ghostVar rc.names.ob 1 false ∗ ghostVar rc.dur.role 1 st := by
+  unfold cellObs
+  iintro ⟨Hc, Hw⟩
+  icases Hc with (⟨Hr, Ho⟩ | ⟨Hq, -⟩)
+  · iframe
+  · iexfalso
+    iapply role_one_excl rc st st0 _
+    iframe
+
+/-- (#68 H2b, helper lc) **At a `setState`'s end its observation is in progress** (its half of `ob` at `true`): the
+quarter it put in the `state` cell back, and the flag whole. -/
+theorem cellObs_back (st : w32) :
+    ▷ cellObs rc i st ∗ ghostVar rc.names.ob (1 : Qp).half true ⊢
+      ◇ (ghostVar rc.dur.role (1 : Qp).half.half st ∗ ghostVar rc.names.ob 1 true) := by
+  unfold cellObs
+  iintro ⟨Hc, Hm⟩
+  icases Hc with (⟨-, >Ho⟩ | ⟨>Hq, >Ho⟩)
+  · icombine Ho Hm gives %h
+    exact absurd h.1 (Qp_one_add_not_le _)
+  · ihave Ho := (ghostVar_split_half rc.names.ob 1 true).2 $$ [Ho Hm]
+    · iframe
+    imodintro; iframe
+
+/-- (#68 H2b, helper lc) **A `setState`'s end**: the `state` cell (at the new role `st`, whose quarter the caller
+holds) gets the client's `ready` back, and the caller the quarter of the role it left there. -/
+theorem cellObs_close (r : Loc) (st : w32) :
+    stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗ ghostVar rc.names.ob (1 : Qp).half true ∗
+      rc.hk.elect.ready i ⊢ |={⊤}=> ghostVar rc.dur.role (1 : Qp).half st := by
+  iintro ⟨#Hc, Hq, Hm, Hr⟩
+  unfold stateCell
+  iinv Hc with ⟨%y, Hpt, >Hg, Hro, >%Hv, Hob⟩ Hclose
+  icombine Hq Hg gives %h
+  obtain ⟨-, h⟩ := h
+  subst h
+  imod cellObs_back rc i st $$ [Hob Hm] with ⟨Hq2, Hob⟩
+  · iframe
+  imod (ghostVar_update false rc.names.ob true) $$ Hob with Hob
+  imod Hclose $$ [Hpt Hg Hro Hr Hob] with -
+  · inext; iexists st; iframe; isplitr; · ipureintro; exact Hv
+    unfold cellObs; ileft; iframe
+  imodintro
+  iapply (ghostVar_split_half rc.dur.role (1 : Qp).half st).2
+  iframe
 
 /-- (R2) The commit index atomic's view agrees with the crash state's `cidx`. -/
 theorem durCore_cidxV_agree (X : SrvDur) (c : Nat) :
@@ -329,6 +487,28 @@ def srvVacant (X : SrvDur) : IProp GF :=
     latestDurV γ rc i X.lat X.dp ∗
     tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ ∃ m : Img, imgQ γ i m)
 
+/-- (#68 H2b, helper tp) **`srvVacant` with raft's quarter of the image at a known value `m`** (`srvVacant` hides
+it): what a server that knows its image (a fresh bootstrap voter's is `img0`) arms with `raft_arm_at_img`. -/
+def srvVacantI (X : SrvDur) (m : Img) : IProp GF :=
+  iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
+    termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
+    rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+      uint.nat X.A.ci ≤ X.s.dur.1 ∧ uint.nat X.A.staged ≤ X.s.dur.1 ∧ X.pend = none ∧
+      (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
+        (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
+        ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
+        (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
+    latestDurV γ rc i X.lat X.dp ∗
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ imgQ γ i m)
+
+theorem srvVacant_I (X : SrvDur) : srvVacant γ rc i X ⊢ ∃ m : Img, srvVacantI γ rc i X m := by
+  unfold srvVacant srvVacantI
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, %Hp, H9, H10, H11, %m, Hq⟩
+  iexists m
+  iframe
+  try (ipureintro; exact Hp)
+
 /-- (hraft_robust R6) **A generation's crash-state names, allocated and unused** (`durNames_alloc`): every ghost
 resource of `DurNames` whole, at some value (the monotone counters at `0`). The stores' window families name
 `rc.dur` (`logWin`, `stWin`), so the names are allocated before the stores are booted, and armed later
@@ -338,7 +518,7 @@ def durNamesOwn (dn : DurNames) : IProp GF :=
     (∃ v : StableAbs × w64, ghostVar dn.st 1 v) ∗ (∃ t : Nat, ghostVar dn.tv 1 t) ∗
     (∃ c : Nat, ghostVar dn.cv 1 c) ∗ monoNatAuthOwn dn.applied 1 0 ∗ monoNatAuthOwn dn.comp 1 0 ∗
     ghostVar dn.pend 1 (none : Option (Nat × Nat × GoString)) ∗ ghostVar dn.tok 1 () ∗
-    (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
+    (ghostVar dn.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar dn.role 1 v) ∗ monoNatAuthOwn dn.ci 1 0 ∗ monoNatAuthOwn dn.reg 1 0) ∗
     (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0 ∗
     monoNatAuthOwn dn.lo 1 0)
 
@@ -368,8 +548,10 @@ theorem durNames_alloc : ⊢ |==> ∃ dn : DurNames, durNamesOwn (GF := GF) dn :
   imod (dghostVar_alloc (none : Option (LogAbs × SnapLatest))) with ⟨%gboot, Hboot⟩
   imod (mono_nat_own_alloc 0) with ⟨%glat, Hla, -⟩
   imod (mono_nat_own_alloc 0) with ⟨%glo, Hlo, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%gci, Hci, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%greg, Hreg, -⟩
   imodintro
-  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo, grole⟩
+  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo, grole, gci, greg⟩
   unfold durNamesOwn
   dsimp only
   iframe
@@ -379,8 +561,8 @@ its WP): the crash invariant (for the context `rc0` with the names `dn` and the 
 crash token for the crash wand, and the generation's initial resources: the main goroutine's views, the atomics'
 views, the `lastApplied` authority (at `0`, both halves), the compaction frontier's authority (at `X.c`), the main
 goroutine's half of the pending-install record (none) and its pending-write record (`pw`, none). -/
-theorem raft_arm_at [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) (mc : Img) :
-    Inv γ ∗ srvVacant γ rc0 i X ∗ durNamesOwn dn ∗ imgQ γ i mc ⊢ |={E}=>
+theorem raft_arm_at_img [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) (m mc : Img) :
+    Inv γ ∗ srvVacantI γ rc0 i X m ∗ durNamesOwn dn ∗ imgQ γ i mc ⊢ |={E}=>
       srvDurInvRaw γ { rc0 with dur := dn } i ∗ srvCrashTok { rc0 with dur := dn } ∗
       srvVP { rc0 with dur := dn } X.s X.tp X.dp ∗ stVS { rc0 with dur := dn } X.D X.A.staged ∗
       termV { rc0 with dur := dn } X.s.term ∗ cidxV { rc0 with dur := dn } X.s.cidx ∗
@@ -388,22 +570,25 @@ theorem raft_arm_at [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN �
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
-      dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗ (∃ m' : Img, imgQ γ i m') := by
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ ghostVar dn.role (1 : Qp).half stFollower ∗ ghostVar dn.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn dn.ci 1 0 ∗ monoNatAuthOwn dn.reg 1 0) ∗
+      dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗
+      imgQ γ i { m with ub := curTermD X.D, sc := candD X.D } ∗ ⌜mc = m⌝ := by
   iintro ⟨#HI, Hv, Hdn, Hqc⟩
-  unfold srvVacant
-  icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, HL, HS, HSS, %Hp, Hlat, Htp, Hdp, %m, Hq⟩
+  unfold srvVacantI
+  icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, HL, HS, HSS, %Hp, Hlat, Htp, Hdp, Hq⟩
   obtain ⟨hlo, hlc, hvm, htd, hci, hstg, hpend, hdpl⟩ := Hp
   -- (#68 H2b, hook R9) the image's stored values set to the stores'
   imod (gprot.imgSet_upd γ E hE i X.s m mc (curTermD X.D) (candD X.D) (termDurOk_le _ _ _ htd)) $$ [HI Ho Hq Hqc]
-    with ⟨Ho, Hq, Hqc, -⟩
+    with ⟨Ho, Hq, Hqc, %Hmc⟩
   · iframe #; iframe
   ihave Him : imgDur γ i X.D $$ [Hq]
   · iunfold imgDur; iexists { m with ub := curTermD X.D, sc := candD X.D }; iframe; ipureintro; exact ⟨rfl, rfl⟩
-  ihave Hqc : iprop(∃ m' : Img, imgQ γ i m') $$ [Hqc]
-  · iexists _; iexact Hqc
   unfold durNamesOwn
-  icases Hdn with ⟨⟨%v1, Hsv⟩, ⟨%v2, Hst⟩, ⟨%v3, Htv⟩, ⟨%v4, Hcv⟩, Hap, Hcomp, Hpend, Htok, Hpw, ⟨%v5, Hboot⟩, Hla, Hlo0⟩
+  icases Hdn with ⟨⟨%v1, Hsv⟩, ⟨%v2, Hst⟩, ⟨%v3, Htv⟩, ⟨%v4, Hcv⟩, Hap, Hcomp, Hpend, Htok, ⟨Hpw, ⟨%vr, Hrole⟩, Hci, Hreg⟩, ⟨%v5, Hboot⟩, Hla, Hlo0⟩
+  -- (#68 H2b, helper lc) the role, at `Follower`: a quarter for the crash state's term view (`tvOwn`)
+  imod (ghostVar_update stFollower dn.role vr) $$ Hrole with Hrole
+  ihave ⟨Hrole, Hrq⟩ := (ghostVar_split_half dn.role 1 stFollower).1 $$ Hrole
+  ihave ⟨Hrq, Hrq'⟩ := (ghostVar_split_half dn.role (1 : Qp).half stFollower).1 $$ Hrq
   imod (ghostVar_update (X.s, X.tp, X.dp) dn.sv v1) $$ Hsv with Hsv
   imod (ghostVar_update (X.D, X.A.staged) dn.st v2) $$ Hst with Hst
   imod (ghostVar_update X.s.term dn.tv v3) $$ Htv with Htv
@@ -446,10 +631,13 @@ theorem raft_arm_at [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN �
       iright; ipureintro; obtain ⟨ℓ, h⟩ := hdpd; exact ⟨_, h⟩
   imod (inv_alloc durN E iprop((∃ X' : SrvDur, durBody γ { rc0 with dur := dn } i X') ∨
       crashed ∗ srvCrashTok { rc0 with dur := dn }))
-    $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Him Hsv1 Hst1 Htv1 Hcv1 Hpend1 Hb1 Hcomp1 Hla Hlo0] with #Hinv
+    $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Him Hsv1 Hst1 Htv1 Hrq' Hcv1 Hpend1 Hb1 Hcomp1 Hla Hlo0] with #Hinv
   · inext
     ileft
     iexists X
+    ihave Htv1 : tvOwn γ { rc0 with dur := dn } i X.s.term X.tp $$ [Htv1 Hrq']
+    · unfold tvOwn ldrFacts; iframe Htv1; iexists stFollower; iframe Hrq'
+      rw [if_neg (by decide)]; itrivial
     iunfold durBody
     rw [hpend]
     unfold bootPin latLoAuth
@@ -465,8 +653,31 @@ theorem raft_arm_at [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN �
   imodintro
   unfold srvDurInvRaw srvCrashTok srvVP stVS termV cidxV
   dsimp only
+  iframe Hrole Hrq
   iframe
-  iexact Hinv
+  iframe #
+  try (ipureintro; exact Hmc)
+
+/-- (R2; hraft_robust R6: at names allocated before, `durNames_alloc`) **Arming a generation** (at boot, before
+its WP): `raft_arm_at_img` with the image's value hidden. -/
+theorem raft_arm_at [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) (mc : Img) :
+    Inv γ ∗ srvVacant γ rc0 i X ∗ durNamesOwn dn ∗ imgQ γ i mc ⊢ |={E}=>
+      srvDurInvRaw γ { rc0 with dur := dn } i ∗ srvCrashTok { rc0 with dur := dn } ∗
+      srvVP { rc0 with dur := dn } X.s X.tp X.dp ∗ stVS { rc0 with dur := dn } X.D X.A.staged ∗
+      termV { rc0 with dur := dn } X.s.term ∗ cidxV { rc0 with dur := dn } X.s.cidx ∗
+      monoNatAuthOwn dn.applied (1 : Qp).half 0 ∗
+      (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
+      monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
+      ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ ghostVar dn.role (1 : Qp).half stFollower ∗ ghostVar dn.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn dn.ci 1 0 ∗ monoNatAuthOwn dn.reg 1 0) ∗
+      dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗ (∃ m' : Img, imgQ γ i m') := by
+  iintro ⟨#HI, Hv, Hdn, Hqc⟩
+  ihave ⟨%m, Hv⟩ := srvVacant_I γ rc0 i X $$ Hv
+  imod (raft_arm_at_img γ i hE rc0 dn X m mc) $$ [Hv Hdn Hqc] with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hq, -⟩
+  · iframe; iframe #
+  imodintro
+  iframe
+  try (iexists _; iexact Hq)
 
 /-- (R2) **Arming a generation** (at boot, before its WP): fresh crash-state names (`durNames_alloc`), then
 `raft_arm_at`. (R2: a fancy update, for the invariant's allocation; was `|==>`.) -/
@@ -479,7 +690,7 @@ theorem raft_arm [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ ghostVar dn.role (1 : Qp).half stFollower ∗ ghostVar dn.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn dn.ci 1 0 ∗ monoNatAuthOwn dn.reg 1 0) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗ (∃ m' : Img, imgQ γ i m') := by
   iintro ⟨#HI, Hv, Hqc⟩
   imod durNames_alloc with ⟨%dn, Hdn⟩

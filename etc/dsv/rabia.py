@@ -256,6 +256,10 @@ variable [π : NetProtoGS] [ρ : RemoteGS]'''
 
 KITGEN = dict(
     name='rabia',
+    title='Rabia',
+    # the opening prompt's sentences about the system (etc/dsv/challenge-prompt.txt)
+    prompt=dict(system="a Rabia deployment (five servers running Rabia's randomized consensus over TCP, six client machines) over Go's net",
+                check="whose driver runs a linearizability check of the clients' history"),
     go_module_dir=os.path.join('examples', 'dsverify', 'rabia'),
     go_pkg_dir=os.path.join('examples', 'rabianet'),
     go_import='rabia/examples/rabianet',
@@ -338,6 +342,17 @@ KITGEN = dict(
 
 '''),
     ],
+    # what a challenge (kitgen --export-challenge) gives of the kit's Lean: the statement, its
+    # definitions, the addresses, the package facts and gen-init's generated files; never the kit's
+    # specs (`Kit*.lean`), the protocol's (`Core/`, `roles/`), invariants or proofs
+    challenge_allow=['Dsverify.Spec.{pkg}.TopLevelRobustness', 'Dsverify.Proof.{pkg}.TopLevelDefs',
+                     'Dsverify.Proof.{pkg}.Addrs',
+                     'Dsverify.Proof.rabia.*.*.Base', 'Dsverify.Proof.rabia.*.*.Init',
+                     'Dsverify.Proof.rabia.*.*.*.Base', 'Dsverify.Proof.rabia.*.*.*.Init',
+                     'Dsverify.Proof.rabia.*.*.*.*.Base', 'Dsverify.Proof.rabia.*.*.*.*.Init',
+                     'Dsverify.Proof.rabia.*.Base', 'Dsverify.Proof.rabia.*.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
     statement=dict(
         theorem='rabia_remote_robust',
         doc='''**The rabia kit, closed** (dsverify-lab's rabia-r1wake-1 on examples/lib/remote; notes/dsv-rabia.md):
@@ -380,16 +395,58 @@ proof makes, one per machine): the global ghost state `G` and the local `L`, its
                     ('math.rand.Hyps', 'math.rand.rng.hyps_holds'),
                     ('os.signal.NoSignals os.signal.quietSigs', '⟨os.signal.Notify.wp_proofQuietSigs⟩')],
     ),
+    # (2026-11-30, dsv-rabia-quepaxa) the deployment's addresses, in a module importing no kit spec
+    # (as paxos's and craq's; the definitions' names, namespace, docs and bodies as they were in
+    # `Core/Proto.lean`, which imports it), so that `TopLevelDefs` imports no protocol vocabulary
+    addrs_module=dict(
+        doc='''The rabia kit's addresses: the server machines' proxy, network and configuration addresses and
+the client machines' addresses and configuration addresses (kit.go's lists), which the statement's
+`rabiaKitAddrs` joins (`TopLevelDefs.lean`); the protocol's vocabulary (`Core/Proto.lean`) imports them.''',
+        defs=[('rabia', '''/-- The number of server machines (the configuration's `n` of them run a server). -/
+def maxS : Nat := 5
+
+/-- The two decimal digits of `n < 100`. -/
+def digits2 (n : Nat) : GoString :=
+  [BitVec.ofNat 8 (48 + n / 10), BitVec.ofNat 8 (48 + n % 10)]
+
+/-- The kit's address with port `76nn` (`n < 100`): `127.0.0.1:76nn` (`kit.go`'s address lists;
+all the machines on one host, remote's deployment, as dsv-paxos's `74xx`). -/
+def kitAddr (n : Nat) : GoString := go!"127.0.0.1:76" ++ digits2 n
+
+/-- Server `k`'s proxy address (`ProxyAddrs()[k]`), network address (`NetAddrs()[k]`) and
+configuration address (`ServerConfAddrs()[k]`) (`k < maxS`). -/
+def proxyAddr (k : Nat) : GoString := kitAddr (1 + k)
+def netAddr (k : Nat) : GoString := kitAddr (11 + k)
+def cfgAddr (k : Nat) : GoString := kitAddr (21 + k)
+
+/-- Client machine `c`'s address for the orchestrator's calls (`ClientAddrs()[c]`, remote's
+`ServeClient`; its protocols are remote's) and its configuration address (`ClientConfAddrs()[c]`)
+(`c < nC`). -/
+def cliAddr (c : Nat) : GoString := kitAddr (31 + c)
+def cliCfgAddr (c : Nat) : GoString := kitAddr (41 + c)
+
+/-- The number of clients. -/
+def nC : Nat := 6
+
+/-- The 15 server addresses, node by node. -/
+def serverAddrs : List GoString :=
+  (List.range maxS).flatMap fun k => [proxyAddr k, netAddr k, cfgAddr k]
+
+/-- The addresses whose protocols the start sets: the server addresses and the client nodes'
+configuration addresses (the client nodes' `:7000` keep theirs unset: their claims of
+`config.Conf`; their request addresses are the harness's). -/
+def protoAddrs : List GoString := serverAddrs ++ (List.range nC).map cliCfgAddr''')],
+    ),
     defs=dict(
         doc='''The rabia kit's deployment (notes/dsv-rabia.md): its twelve machines' boot programs and addresses,
 the definitions its top-level statement (`Spec/rabia/examples/rabianet/TopLevelRobustness.lean`)
 names (as paxos's `TopLevelDefs.lean`).''',
-        imports=['public import Dsverify.Proof.rabia.Core.Proto'],
+        imports=['public import Dsverify.Proof.rabia.examples.rabianet.Addrs'],
         options=[],
         system_doc='''The system: the twelve machines, from the local states `σ i`: the orchestrator, client
 machines 0..5, server machines 1..5 (each a command of `examples/rabianet/cmd`).''',
         addrs_def='''/-- The deployment's addresses: the server machines' proxy, network and configuration addresses
-and the client machines' configuration addresses (`protoAddrs`, `Core/Proto.lean`), then the client
+and the client machines' configuration addresses (`protoAddrs`, `Addrs.lean`), then the client
 machines' addresses for the orchestrator's calls (`ClientAddrs()`). -/
 def rabiaKitAddrs : List GoString := protoAddrs ++ (List.range nC).map cliAddr''',
     ),

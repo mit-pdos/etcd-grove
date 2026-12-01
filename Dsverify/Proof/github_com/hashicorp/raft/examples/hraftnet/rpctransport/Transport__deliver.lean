@@ -44,8 +44,11 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliv
   wp_auto
   wp_apply (chan.wp_make2 (V := github_com.hashicorp.raft.RPCResponse) (W64 1)) as %rch %γr ⟨#Hrch, %Hcap, Hown⟩
   · ipureintro; decide
-  imod start_bag Q _ rch γr (by simp) $$ Hrch Hown with #Hbag
-  ispecialize Hpre $$ %rch %γr Hbag
+  imod (github_com.hashicorp.raft.respCh_start rch (fun γs _ v => Q γs v) (fun _ _ => iprop(False)) γr)
+    $$ Hrch [Hown] with ⟨%γs, -, #Hsp, Hprod, Hcons⟩
+  · iright; iexact Hown
+  ispecialize Hpre $$ %rch %γs [Hprod]
+  · unfold github_com.hashicorp.raft.respCh; iframe Hsp Hprod
   ipersist t
   wp_join iprop(∃ f : GoFunc, fn_ptr ↦ f ∗ (⌜f = func.nil⌝ ∨ (⌜hb = true⌝ ∗ github_com.hashicorp.raft.hbHandler γ (wa i) i f))) with [fn] as ⟨%f, fn, Hfo⟩
   · iexists _; iframe fn; ileft; ipureintro; rfl
@@ -91,10 +94,16 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliv
     wp_apply (wp_bag_send γc ch _ (github_com.hashicorp.raft.rpcP γ (wa i) snapP i)) $$ [$Hcb $Hrp]
     wp_join_done
     (try itrivial)
-  wp_apply (wp_bag_receive γr rch Q) $$ [$Hbag] as %rv HQ
+  wp_apply (wp_spsc_receive γs rch (fun _ v => Q γs v) (fun _ => iprop(False)) []) $$ [$Hsp $Hcons] as %rv %ok HQ
+  cases ok
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    icases HQ with ⟨HF, -⟩
+    iexfalso; iexact HF
+  simp only [↓reduceIte]
+  icases HQ with ⟨HQ, -⟩
   (try wp_auto)
   iapply HΦ
-  iexists rv
+  iexists γs, rv
   iframe HQ
   ipureintro; exact ⟨rfl, rfl⟩
 
