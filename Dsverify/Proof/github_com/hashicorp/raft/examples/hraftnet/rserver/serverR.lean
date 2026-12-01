@@ -690,6 +690,7 @@ theorem serverR.wp_proof
   · isplitr; · iapply role_trivial
     isplitr; · iapply ready_trivial
     isplitr; · iapply tnSt_trivial
+    isplitr; · iapply pvSt_trivial
     isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ _ rfl⟩
     isplitr; · iapply roleLaw_trivial _ _ _ rfl
     isplitr; · ipureintro; exact store_fsmNotBatching fsm

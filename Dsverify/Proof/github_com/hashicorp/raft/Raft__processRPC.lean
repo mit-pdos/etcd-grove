@@ -52,8 +52,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     (wp_timeoutNow : github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG))
     (wp_installSnapshot : github_com.hashicorp.raft.Raft.installSnapshot.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.processRPC.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc s st tid F => by
-  wp_start as ⟨#Hr, Hm, HF, Hrpc, Htok⟩
+  fun r γ rc i rpc s st tid F bt ov => by
+  wp_start as ⟨#Hr, Hm, HF, %HFo, Hrpc, Htok⟩
   unfold rpcP aeRpcP
   icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
     ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, Hann, Hbag, Hch⟩ |
@@ -65,10 +65,12 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_appendEntries $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as ⟨%s', %st', Hm, Htok, Hst'⟩
+    wp_apply wp_appendEntries $$ [$Hr $Hm $HF $Htok $Hp $Hreq $Hbag $Hann $Hch] as
+      ⟨%s', %st', %b', %o', Hm, %Hrel, HF, Htok, Hst'⟩
+    · ipureintro; exact HFo
     wp_end
     iexists s', st', F
-    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
+    isplitl [Hm HF]; · iapply mainOwnR_handler r γ rc i F st bt ov s' st' b' o' HFo Hrel $$ [$HF $Hm]
     iframe
     icases Hst' with (%Hst' | Hst')
     · ileft; ipureintro; rcases Hst' with h | h
@@ -81,10 +83,11 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_requestVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as ⟨%s', %st', Hm, Htok, %Hst'⟩
+    wp_apply wp_requestVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as
+      ⟨%s', %st', %b', %o', Hm, %Hrel, Htok, %Hst'⟩
     wp_end
     iexists s', st', F
-    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
+    isplitl [Hm HF]; · iapply mainOwnR_handler r γ rc i F st bt ov s' st' b' o' HFo Hrel $$ [$HF $Hm]
     iframe
     ileft; ipureintro; rcases Hst' with h | h
     · left; exact h
@@ -95,10 +98,11 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_requestPreVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as ⟨%s', %st', Hm, Htok, %Hst'⟩
+    wp_apply wp_requestPreVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann $Hch] as
+      ⟨%s', %st', %b', %o', Hm, %Hrel, Htok, %Hst'⟩
     wp_end
     iexists s', st', F
-    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
+    isplitl [Hm HF]; · iapply mainOwnR_handler r γ rc i F st bt ov s' st' b' o' HFo Hrel $$ [$HF $Hm]
     iframe
     ileft; ipureintro; rcases Hst' with h | h
     · left; exact h
@@ -114,7 +118,7 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     wp_apply wp_timeoutNow $$ [$Hr $Hm $HF $Htok $Hp $Hbag $Hann $Hch] as ⟨Hm, HF, Htok⟩
     wp_end
     iexists s, stCandidate, true
-    isplitl [Hm HF]; · iapply mainOwnP_armed $$ [$HF $Hm]
+    isplitl [Hm HF]; · iapply mainOwnR_armed $$ [$HF $Hm]
     iframe
     ileft; ipureintro; right; right; exact ⟨rfl, rfl, rfl⟩
   · -- (stage 3) InstallSnapshot
@@ -126,8 +130,8 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc.1, Hv⟩
     rw [Hc.1]
     wp_auto
-    wp_apply wp_installSnapshot r γ rc i rpc p s st tid $$ [$Hr $Hm $Htok Hp Hreq Hstr Hann Hbag Hch] as
-      ⟨%s', %st', Hm, Htok, Hst'⟩
+    wp_apply wp_installSnapshot r γ rc i rpc p s st tid bt ov $$ [$Hr $Hm $Htok Hp Hreq Hstr Hann Hbag Hch] as
+      ⟨%s', %st', %b', %o', Hm, %Hrel, Htok, Hst'⟩
     · isplitl
       · unfold isRpcP
         iexists p, rq, snd, T, s0, st0, b, rd, γc
@@ -136,7 +140,7 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
       ipureintro; exact Hc.1
     wp_end
     iexists s', st', F
-    isplitl [Hm HF]; · iapply mainOwnP_same $$ [$HF $Hm]
+    isplitl [Hm HF]; · iapply mainOwnR_handler r γ rc i F st bt ov s' st' b' o' HFo Hrel $$ [$HF $Hm]
     iframe
     icases Hst' with (%Hst' | Hst')
     · ileft; ipureintro; rcases Hst' with h | h

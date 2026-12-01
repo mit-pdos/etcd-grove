@@ -38,14 +38,16 @@ entries) and compacted if it holds the snapshot's last entry, or replaced by the
 log too, or it is a candidate of a term whose leader is another server (as `processRPC`). -/
 abbrev github_com.hashicorp.raft.Raft.installSnapshot.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (req : Loc) (s : SState) (st : w32)
-    (tid : Nat),
+    (tid : Nat)
+    (b : Bool) (o : Option (Nat × Nat × Nat × Nat)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s st ∗ isRpcP γ (raftAnn rc.hk i) rc.snapP i rpc ∗
+      mainOwnAtV r γ rc i s st b o ∗ isRpcP γ (raftAnn rc.hk i) rc.snapP i rpc ∗
       ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType InstallSnapshotRequest.ty) #req⌝ ∗
       rtok tid }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"installSnapshot")) (Val #rpc))
       (Val #req))
-  {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
+  {{ RET #(); ∃ (s' : SState) (st' : w32) (b' : Bool) (o' : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s' st' b' o' ∗
+      ⌜(st' = st ∧ b' = b ∧ o' = o) ∨ (st' = stFollower ∧ o' = none)⌝ ∗ rtok tid ∗
       (⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log)⌝ ∨
        ⌜st' = st ∧ st = stCandidate ∧ s'.term = s.term⌝ ∗ ∃ ℓ : SID, ⌜ℓ ≠ i⌝ ∗ leaderIs γ s.term ℓ) }}
 

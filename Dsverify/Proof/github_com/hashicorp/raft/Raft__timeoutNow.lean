@@ -39,20 +39,24 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG))
     (wp_Bool_Store : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc p rq γc s st tid c F => by
+  fun r γ rc i rpc p rq γc s st tid c F b o => by
   wp_start as ⟨#Hr, Hm, HF, Htok, Hp, Hbag, Hann, Hch⟩
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   wp_auto
   wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
   -- (#68 H2b, helper hk: X1) the TimeoutNow token out of the slot, for the client's response law
-  ihave Hm := (mainOwnAt_G r γ rc i s st).1 $$ Hm
-  icases mainOwnAtG_split_pwT r γ rc i s st _ $$ Hm with ⟨⟨%b, Htn⟩, Hpw, %cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli,
+  icases mainOwnAtG_split_pwT r γ rc i s st _ $$ Hm with ⟨Hsl, Hpw, %cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli,
     Hst, Hm⟩
+  -- (#68 H2b, helper hr: P5-G3) the store of `Candidate` closes the pre-election epoch, before the flag's store
+  icases tnIn_candV rc.hk i st b o $$ Hsl with ⟨Htin, Hsl⟩
   rw [show (Candidate : val) = #stCandidate from rfl]
-  wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok, -⟩
+  wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok Htin] as ⟨Hst, -, Htok, Htout⟩
   · isplitr; · unfold ldrArg; ileft; ipureintro; right; rfl
     isplitr; · iapply obsArg_state γ i s stCandidate (Or.inr rfl)
-    unfold tnIn; ileft; ipureintro; rfl
+    iexact Htin
+  ihave Hsl := Hsl $$ Htout
+  iunfold mslotV at Hsl
+  icases Hsl with ⟨Htn, Hpv, -⟩
   -- (#68 H2 R3) the transfer flag set, (helper hk: X1) its mirror with it
   iunfold reqAnn at Hann
   icases Hann with ⟨-, -, Hfl⟩
@@ -92,8 +96,9 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   imodintro
   iapply HΦ
   iframe Htok HF
-  iapply Hm $$ %stCandidate %(rc.hk.elect.tnSt i true) [] [$Hc] [$Hst] [$Hpw] [$Htn]
-  ipureintro; left; decide
+  iapply Hm $$ %stCandidate %(mslotV rc.hk i stCandidate true none) [] [$Hc] [$Hst] [$Hpw] [Htn Hpv]
+  · ipureintro; left; decide
+  · unfold mslotV; iframe; ipureintro; intro _; rfl
 
 end proof
 

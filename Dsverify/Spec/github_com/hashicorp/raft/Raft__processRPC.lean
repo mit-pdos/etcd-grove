@@ -34,11 +34,13 @@ AppendEntries of its term (`appendEntries`), so it may stay Candidate with its l
 then having another leader (so `runCandidate` cannot win it after its log changed). (#68 H2b, helper hk: X1, design G) The
 transfer flag's mirror is unchanged, or a TimeoutNow set it with the token at `true` (`mainOwnP`). -/
 abbrev github_com.hashicorp.raft.Raft.processRPC.spec : Prop :=
-  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (s : SState) (st : w32) (tid : Nat) (F : Bool),
+  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (s : SState) (st : w32) (tid : Nat) (F : Bool)
+    (b : Bool) (o : Option (Nat × Nat × Nat × Nat)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s st ∗ cftH rc F ∗ rpcP γ (raftAnn rc.hk i) rc.snapP i rpc ∗ rtok tid }}
+      mainOwnAtV r γ rc i s st b o ∗ cftH rc F ∗ ⌜F = true → o = none⌝ ∗
+      rpcP γ (raftAnn rc.hk i) rc.snapP i rpc ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"processRPC")) (Val #rpc))
-  {{ RET #(); ∃ (s' : SState) (st' : w32) (F' : Bool), mainOwnP r γ rc i F s' st' F' ∗ rtok tid ∗
+  {{ RET #(); ∃ (s' : SState) (st' : w32) (F' : Bool), mainOwnR r γ rc i F st b o s' st' F' ∗ rtok tid ∗
       (⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log) ∨
         (st' = stCandidate ∧ s'.term = s.term ∧ s'.log = s.log)⌝ ∨
        ⌜st' = st ∧ st = stCandidate ∧ s'.term = s.term⌝ ∗ ∃ ℓ : SID, ⌜ℓ ≠ i⌝ ∗ leaderIs γ s.term ℓ) }}

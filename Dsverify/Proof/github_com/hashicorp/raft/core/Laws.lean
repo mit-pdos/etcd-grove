@@ -167,6 +167,13 @@ theorem isRaft_roleLaw : isRaft r γ rc i ⊢ roleLaw γ rc i := by
   rw [isRaft_unseal]; unfold isRaftDef
   iintro ⟨-, -, -, -, -, -, -, -, -, #H⟩; iexact H
 
+/-- (#68 H2b, helper hr: P5b) The client's pre-election open law (`roleLaw`'s third part). -/
+theorem isRaft_pvOpen : isRaft r γ rc i ⊢ pvOpen γ rc i := by
+  iintro #H
+  ihave #Hr := isRaft_roleLaw $$ H
+  unfold roleLaw
+  icases Hr with ⟨-, -, #Hp⟩; iexact Hp
+
 theorem isRaft_logStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
       ⌜go.typeSetContains x.ty MonotonicLogStore.ty = false⌝ := by

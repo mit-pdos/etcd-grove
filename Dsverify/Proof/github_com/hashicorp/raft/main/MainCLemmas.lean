@@ -392,7 +392,7 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+      (∀ st' : w32, ⌜st' = stCandidate ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
         ghostVar rc.dur.role (1 : Qp).half st' -∗ mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
@@ -404,11 +404,15 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
   isplitr; · ipureintro; exact Hcf.1
   iintro %st' %hst' Hc Hst
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  ihave Hp : mslot rc.hk i st' $$ [Hp]
+  · rcases hst' with h | h
+    · subst h; iapply mslot_cand $$ Hp
+    · subst h; iexact Hp
   iframe
   iframe #
   isplitl [Hl]
   · rcases hst' with h | h
-    · ileft; ipureintro; exact h
+    · ileft; ipureintro; subst h; decide
     · subst h; iexact Hl
   ipureintro; exact Hcf
 
@@ -419,7 +423,7 @@ theorem mainOwnAt_split_pw (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+      (∀ st' : w32, ⌜st' = stCandidate ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
         ghostVar rc.dur.role (1 : Qp).half st' -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
         mainOwnAt r γ rc i s st') := by
@@ -433,24 +437,28 @@ theorem mainOwnAt_split_pw (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
   isplitr; · ipureintro; exact Hcf.1
   iintro %st' %hst' Hc Hst H2
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  ihave Hp : mslot rc.hk i st' $$ [Hp]
+  · rcases hst' with h | h
+    · subst h; iapply mslot_cand $$ Hp
+    · subst h; iexact Hp
   iframe
   iframe #
   isplitl [Hl]
   · rcases hst' with h | h
-    · ileft; ipureintro; exact h
+    · ileft; ipureintro; subst h; decide
     · subst h; iexact Hl
   ipureintro; exact Hcf
 
 /-- (#68 H2b, helper hk: X1) `mainOwnAt_split` with the TimeoutNow token out too, given back (`setState` to a role
 other than `Candidate` lends it to the client's role law). -/
 theorem mainOwnAt_splitT (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ (∃ b : Bool, rc.hk.elect.tnSt i b) ∗ ∃ (cfg ccfg : Configuration) (cidx li : w64),
+    mainOwnAt r γ rc i s st ⊢ mslot rc.hk i st ∗ ∃ (cfg ccfg : Configuration) (cidx li : w64),
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
       (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
-        ghostVar rc.dur.role (1 : Qp).half st' -∗ (∃ b : Bool, rc.hk.elect.tnSt i b) -∗
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ mslot rc.hk i st' -∗
         mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,

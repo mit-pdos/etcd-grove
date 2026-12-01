@@ -102,17 +102,17 @@ valid one (`x ≥ 1` is past the bootstrap), the committed log's at `x` unless i
 (`snapCfg`: `gprot.srvOwn_CLb`, the committed configuration is the latest or its parent while
 `lastApplied` is below the latest's index; stage 3: the bootstrap configuration at index 1); the
 compaction authority is raised to `max c x ≤ lastApplied`. -/
-theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNames) (rc : RCtx GF)
-    (i : SID) (s : SState) (st : w32) (m x : Nat) (hx : 1 ≤ x) :
-    Inv γ ∗ srvDurInv γ rc i ∗ batchLe rc m x ∗ mainOwnAt r γ rc i s st ⊢ |NC={⊤}=>
+theorem mainOwnAtG_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNames) (rc : RCtx GF)
+    (i : SID) (s : SState) (st : w32) (m x : Nat) (hx : 1 ≤ x) (P : IProp GF) :
+    Inv γ ∗ srvDurInv γ rc i ∗ batchLe rc m x ∗ mainOwnAtG r γ rc i s st P ⊢ |NC={⊤}=>
       ∃ (ccfg cfg : Configuration) (cidx li : w64) (ss : List Server),
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
         cfgVal γ ccfg ss ∗ cfgOpt γ cfg ∗ (⌜x < uint.nat cidx⌝ ∨ snapCfg γ x (uint.nat cidx) ss) ∗
         durLb γ i x ∗ applLb rc x ∗ compLb rc x ∗
         (r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
-          mainOwnAt r γ rc i s st) := by
+          mainOwnAtG r γ rc i s st P) := by
   iintro ⟨#HI, #Hdur, #Hb, Hm⟩ Hnc
-  unfold mainOwnAt
+  unfold mainOwnAtG
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hpw, HS, %Hvm, Hll, Hst,
     Hstl, Htn, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hli, #Hci, %Hcf, #Hcmt, #Hlch,
     #Hlchan, Hlown, %Hcap⟩
@@ -199,6 +199,21 @@ theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNam
   iframe #
   ipureintro
   exact ⟨Hvm, Ha, Nat.max_le.2 ⟨Hcmp, Hxa⟩, Hcf, Hcap⟩
+
+/-- (#68 H2b, helper hr) `mainOwnAtG_cfgReq` at `mainOwnAt`. -/
+theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNames) (rc : RCtx GF)
+    (i : SID) (s : SState) (st : w32) (m x : Nat) (hx : 1 ≤ x) :
+    Inv γ ∗ srvDurInv γ rc i ∗ batchLe rc m x ∗ mainOwnAt r γ rc i s st ⊢ |NC={⊤}=>
+      ∃ (ccfg cfg : Configuration) (cidx li : w64) (ss : List Server),
+        r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+        cfgVal γ ccfg ss ∗ cfgOpt γ cfg ∗ (⌜x < uint.nat cidx⌝ ∨ snapCfg γ x (uint.nat cidx) ss) ∗
+        durLb γ i x ∗ applLb rc x ∗ compLb rc x ∗
+        (r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
+          mainOwnAt r γ rc i s st) := by
+  have h := mainOwnAtG_cfgReq r γ rc i s st m x hx (mslot rc.hk i st)
+  unfold mainOwnAtG at h
+  unfold mainOwnAt
+  exact h
 
 end lemmas
 

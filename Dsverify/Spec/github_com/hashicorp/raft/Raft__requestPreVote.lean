@@ -29,14 +29,16 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 `rpc.RespChan`. -/
 abbrev github_com.hashicorp.raft.Raft.requestPreVote.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : RequestPreVoteRequest)
-    (c : SID) (T li lt e : Nat) (γc : SpscNames) (s : SState) (st : w32) (tid : Nat),
+    (c : SID) (T li lt e : Nat) (γc : SpscNames) (s : SState) (st : w32) (tid : Nat)
+    (b : Bool) (o : Option (Nat × Nat × Nat × Nat)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗ pvReq rq c T li lt ∗
+     mainOwnAtV r γ rc i s st b o ∗ rtok tid ∗ p ↦□ rq ∗ pvReq rq c T li lt ∗
      respCh γc rpc.RespChan'
        (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ (raftAnn rc.hk i) c T li lt e γc)) ∗
      reqAnn rc.hk i (.pv c T li lt e) ∗ rc.hk.net.chan i (.pv c T li lt e) γc }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"requestPreVote")) (Val #rpc)) (Val #p))
-  {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
+  {{ RET #(); ∃ (s' : SState) (st' : w32) (b' : Bool) (o' : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s' st' b' o' ∗
+      ⌜(st' = st ∧ b' = b ∧ o' = o) ∨ (st' = stFollower ∧ o' = none)⌝ ∗ rtok tid ∗
       ⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log)⌝ }}
 
 end spec

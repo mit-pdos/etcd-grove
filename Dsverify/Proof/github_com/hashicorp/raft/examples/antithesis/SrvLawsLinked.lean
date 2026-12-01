@@ -565,6 +565,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hld
   -- (#68 H2b, helper hk: X1) the TimeoutNow token unused yet
   isplitr; · ipureintro; exact hel.tn
+  isplitr; · ipureintro; exact hel.pv
   -- (#68 H2b, helper he: FC2) the commit tie, set above
   rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks, antCh]; unfold tieF tieCF
   isplitr; · iintro !>; iexact Htie

@@ -665,11 +665,15 @@ structure ElAt (rc : RCtx GF) (i : SID) (γ : AntNames) (γg : GNames) (γd : Ro
   /-- (#68 H2b, helper hk: X1) the TimeoutNow token is not used yet (`True`, the default): the client's grant comes
   with the tracer fixes (notes §12.3, §12.5). -/
   tn : ∀ b : Bool, rc.hk.elect.tnSt i b = iprop(True)
+  /-- (#68 H2b, helper hr: P5) the pre-election epochs are not used yet (`True`, the defaults): the client's real epochs
+  are the next part (notes §12.6.1, P5d-e, G2). -/
+  pv : ∀ o : Option (Nat × Nat × Nat × Nat), rc.hk.elect.pvSt i o = iprop(True)
+  rd : ∀ e T li lt : Nat, rc.hk.elect.pvRd i e T li lt = iprop(True)
 
 theorem elAt_of (rc : RCtx GF) (i : SID) (γ : AntNames) (γg : GNames) (γd : SID → RoleD)
     (h : rc.hk.elect = antElect γ γg γd) : ElAt rc i γ γg (γd i) :=
   ⟨fun st => by rw [h]; rfl, by rw [h]; rfl, fun st k T => by rw [h]; rfl, fun T => by rw [h]; rfl,
-    fun T => by rw [h]; rfl, fun b => by rw [h]; rfl⟩
+    fun T => by rw [h]; rfl, fun b => by rw [h]; rfl, fun o => by rw [h]; rfl, fun e T li lt => by rw [h]; rfl⟩
 
 /-! ### The invariant's pure steps -/
 
@@ -1664,9 +1668,11 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
     -- (#68 H2b, helper hk: X1) the TimeoutNow token, unused yet (`True`)
     isplitl [Htn]
     · unfold tnIn tnOut
-      icases Htn with (%h | -)
-      · ileft; ipureintro; exact h
-      · iright; rw [hel.tn false]; itrivial
+      icases Htn with ⟨(%h | -), -⟩
+      · isplitr; · ileft; ipureintro; exact h
+        rw [hel.pv none]; itrivial
+      · isplitr; · iright; rw [hel.tn false]; itrivial
+        rw [hel.pv none]; itrivial
     iexists (if m = st then 2 else if 1 ≤ sy then 1 else 0)
     isplitl [Hrd]
     · iexists m; iframe Hrd
@@ -1680,6 +1686,7 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
     iframe Hk
     ipureintro
     intro he; rw [if_pos he]; decide
+  isplitl
   · iintro !> %st %k %s %hk Hdue Hv
     unfold antDueS antReadyS
     icases Hdue with ⟨%st0, Hd, #Hld⟩
@@ -1729,6 +1736,8 @@ theorem ant_roleLaw [sem : go.Semantics] (γ : gprot.GNames) (γn : AntNames) (�
         isplitl [Hv]
         · iright; iexact Hv
         iright; rw [hel.led s.term]; iexact Htk
+  -- (#68 H2b, helper hr: P5b) the pre-election open law, the epochs unused yet (`True`)
+  · iapply pvOpen_true γ rc i hel.pv hel.rd
 
 
 theorem roleNameV_0 : roleNameV 0 = follower := rfl

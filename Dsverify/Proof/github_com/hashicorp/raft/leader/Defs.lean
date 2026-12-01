@@ -234,8 +234,8 @@ theorem ml_obsArg_follower {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SSta
 
 /-- `setState(Follower)` on `mainOwnAt`: the state half of `mainOwnAt` for any `st`. -/
 theorem ml_mainOwnAt_state' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗ (∃ b : Bool, rc.hk.elect.tnSt i b) ∗
-      (∀ st', ghostVar rc.dur.role (1 : Qp).half st' -∗ ⌜st' ≠ stLeader⌝ -∗ (∃ b : Bool, rc.hk.elect.tnSt i b) -∗
+    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗ mslot rc.hk i st ∗
+      (∀ st', ghostVar rc.dur.role (1 : Qp).half st' -∗ ⌜st' ≠ stLeader⌝ -∗ mslot rc.hk i st' -∗
         mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, %H4, H5, Hst, -, Htn, H7⟩

@@ -31,9 +31,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- (#68 H2b, helper hk: X1) `mainOwnAt` is `mainOwnAtG` at the token of some value. -/
+/-- (#68 H2b, helper hk: X1) `mainOwnAt` is `mainOwnAtG` at the tokens of some values. -/
 theorem mainOwnAt_G (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊣⊢ mainOwnAtG r γ rc i s st (∃ b : Bool, rc.hk.elect.tnSt i b) := by
+    mainOwnAt r γ rc i s st ⊣⊢ mainOwnAtG r γ rc i s st (mslot rc.hk i st) := by
   unfold mainOwnAt mainOwnAtG
   exact .rfl
 
@@ -48,22 +48,27 @@ theorem mainOwnAtG_slot (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
   iframe
   ipureintro; exact H4
 
-/-- (helper hk) `mainOwnAt` at the token's value. -/
-theorem mainOwnAt_tn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ∃ b : Bool, mainOwnAtG r γ rc i s st (rc.hk.elect.tnSt i b) := by
+/-- (#68 H2b, helper hr: O5) `mainOwnAt` at the tokens' values. -/
+theorem mainOwnAt_V (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
+    mainOwnAt r γ rc i s st ⊢ ∃ (b : Bool) (o : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s st b o := by
   iintro H
   ihave H := (mainOwnAt_G r γ rc i s st).1 $$ H
-  icases mainOwnAtG_slot r γ rc i s st _ $$ H with ⟨⟨%b, Hb⟩, H⟩
-  iexists b
+  icases mainOwnAtG_slot r γ rc i s st _ $$ H with ⟨Hsl, H⟩
+  iunfold mslot at Hsl
+  icases Hsl with ⟨%b, %o, Hb⟩
+  iexists b, o
   iapply H $$ Hb
 
-theorem mainOwnAtG_tn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (b : Bool) :
-    mainOwnAtG r γ rc i s st (rc.hk.elect.tnSt i b) ⊢ mainOwnAt r γ rc i s st := by
+/-- (helper hr) `mainOwnAtV` forgets the values. -/
+theorem mainOwnAtV_at (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) :
+    mainOwnAtV r γ rc i s st b o ⊢ mainOwnAt r γ rc i s st := by
   iintro H
   icases mainOwnAtG_slot r γ rc i s st _ $$ H with ⟨Hb, H⟩
   iapply (mainOwnAt_G r γ rc i s st).2
   iapply H
-  iexists b; iexact Hb
+  iunfold mslot
+  iexists b, o; iexact Hb
 
 /-- (helper hk) The role's half out of `mainOwnAtG`. -/
 theorem mainOwnAtG_state (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (P : IProp GF) :
@@ -77,78 +82,117 @@ theorem mainOwnAtG_state (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
   iframe
   ipureintro; exact H4
 
-/-- (helper hk) `processRPC`'s post, forgetting the armed state's token value. -/
+/-- (helper hk) `processRPC`'s post (as `mainOwnP`), forgetting the tokens' values. -/
 theorem mainOwnP_any (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F0 : Bool) (s : SState) (st : w32) (F : Bool) :
     mainOwnP r γ rc i F0 s st F ⊢ cftH rc F ∗ mainOwnAt r γ rc i s st := by
   unfold mainOwnP
-  iintro ⟨HF, (⟨-, H⟩ | ⟨-, H⟩)⟩
-  · iframe
-  · iframe HF; iapply mainOwnAtG_tn $$ H
+  iintro ⟨HF, %b, %o, H, -, -⟩
+  iframe HF; iapply mainOwnAtV_at $$ H
 
 /-- (helper hk) Outside `Candidate`, the flag is as it was. -/
 theorem mainOwnP_ne (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F0 : Bool) (s : SState) (st : w32) (F : Bool)
     (h : st ≠ stCandidate) :
     mainOwnP r γ rc i F0 s st F ⊢ ⌜F = F0⌝ ∗ cftH rc F ∗ mainOwnAt r γ rc i s st := by
   unfold mainOwnP
-  iintro ⟨HF, (⟨%hF, H⟩ | ⟨%hF, H⟩)⟩
-  · iframe; ipureintro; exact hF
-  · exact absurd hF.2 h
+  iintro ⟨HF, %b, %o, H, -, %hF⟩
+  iframe HF
+  isplitr
+  · ipureintro; rcases hF with hF | hF
+    · exact hF
+    · exact absurd hF.2.1 h
+  iapply mainOwnAtV_at $$ H
 
-/-- (helper hk) The flag unchanged. -/
-theorem mainOwnP_same (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F : Bool) (s : SState) (st : w32) :
-    cftH rc F ∗ mainOwnAt r γ rc i s st ⊢ mainOwnP r γ rc i F s st F := by
+/-- (helper hr) The flag clear, at the values. -/
+theorem mainOwnP_falseV (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F0 : Bool) (s : SState) (st : w32)
+    (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) (h : F0 = false) :
+    cftH rc false ∗ mainOwnAtV r γ rc i s st b o ⊢ mainOwnP r γ rc i F0 s st false := by
   unfold mainOwnP
   iintro ⟨HF, H⟩
   iframe HF
-  ileft; iframe; ipureintro; rfl
+  iexists b, o; iframe H; ipureintro; exact ⟨fun h' => (by cases h'), Or.inl h.symm⟩
 
-/-- (helper hk) The flag set by a TimeoutNow, with the token at `true`. -/
+/-- (helper hk) The flag set by a TimeoutNow, with the token at `true` and (helper hr) the epoch closed. -/
 theorem mainOwnP_armed (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F0 : Bool) (s : SState) :
-    cftH rc true ∗ mainOwnAtG r γ rc i s stCandidate (rc.hk.elect.tnSt i true) ⊢
+    cftH rc true ∗ mainOwnAtV r γ rc i s stCandidate true none ⊢
       mainOwnP r γ rc i F0 s stCandidate true := by
   unfold mainOwnP
   iintro ⟨HF, H⟩
   iframe HF
-  iright; iframe; ipureintro; exact ⟨rfl, rfl⟩
+  iexists true, none; iframe H; ipureintro; exact ⟨fun _ => rfl, Or.inr ⟨rfl, rfl, rfl⟩⟩
+
+/-- (helper hr: O5) `processRPC`'s relational post gives its old one (`mainOwnP`). -/
+theorem mainOwnR_P (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F : Bool) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) (s' : SState) (st' : w32) (F' : Bool) :
+    mainOwnR r γ rc i F st b o s' st' F' ⊢ mainOwnP r γ rc i F s' st' F' := by
+  unfold mainOwnR mainOwnP
+  iintro ⟨HF, %b', %o', H, %hF, %hc⟩
+  iframe HF
+  iexists b', o'; iframe H
+  ipureintro
+  refine ⟨hF, ?_⟩
+  rcases hc with ⟨h, -⟩ | ⟨h1, h2, h3⟩ | ⟨h, -⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨h1, h2, h3⟩
+  · exact Or.inl h
+
+/-- (helper hr: O5) A handler's relational post (the role and the tokens kept, or stepped down) as `processRPC`'s. -/
+theorem mainOwnR_handler (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F : Bool) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) (s' : SState) (st' : w32) (b' : Bool) (o' : Option (Nat × Nat × Nat × Nat))
+    (hF : F = true → o = none) (h : (st' = st ∧ b' = b ∧ o' = o) ∨ (st' = stFollower ∧ o' = none)) :
+    cftH rc F ∗ mainOwnAtV r γ rc i s' st' b' o' ⊢ mainOwnR r γ rc i F st b o s' st' F := by
+  unfold mainOwnR
+  iintro ⟨HF, H⟩
+  iframe HF
+  iexists b', o'; iframe H
+  ipureintro
+  rcases h with ⟨h1, h2, h3⟩ | ⟨h1, h2⟩
+  · exact ⟨fun hf => h3 ▸ hF hf, Or.inl ⟨rfl, h1, h2, h3⟩⟩
+  · exact ⟨fun _ => h2, Or.inr (Or.inr ⟨rfl, h1, h2⟩)⟩
+
+/-- (helper hr: O5) A TimeoutNow's post as `processRPC`'s. -/
+theorem mainOwnR_armed (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F : Bool) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) (s : SState) :
+    cftH rc true ∗ mainOwnAtV r γ rc i s stCandidate true none ⊢ mainOwnR r γ rc i F st b o s stCandidate true := by
+  unfold mainOwnR
+  iintro ⟨HF, H⟩
+  iframe HF
+  iexists true, none; iframe H
+  ipureintro; exact ⟨fun _ => rfl, Or.inr (Or.inl ⟨rfl, rfl, rfl⟩)⟩
 
 /-- (helper hk) The flag clear. -/
 theorem mainOwnC_false (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
     cftH rc false ∗ mainOwnAt r γ rc i s st ⊢ mainOwnC r γ rc i s st false := by
-  unfold mainOwnC mainOwnP
   iintro ⟨HF, H⟩
-  iframe HF
-  ileft; iframe; ipureintro; rfl
+  icases mainOwnAt_V r γ rc i s st $$ H with ⟨%b, %o, H⟩
+  iapply mainOwnP_falseV r γ rc i false s st b o rfl $$ [$HF $H]
 
-/-- (helper hk) As a candidate: the token at some `b`, `true` if the flag is set. -/
+/-- (helper hk) As a candidate: the tokens at some `b`, `o`, the TimeoutNow token `true` and (helper hr) the epoch
+closed if the flag is set. -/
 theorem mainOwnC_cand (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (F : Bool) :
     mainOwnC r γ rc i s st F ⊢ cftH rc F ∗
-      ∃ b : Bool, mainOwnAtG r γ rc i s st (rc.hk.elect.tnSt i b) ∗ ⌜F = true → b = true⌝ := by
+      ∃ (b : Bool) (o : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s st b o ∗
+        ⌜F = true → b = true ∧ o = none⌝ := by
   unfold mainOwnC mainOwnP
-  iintro ⟨HF, (⟨%hF, H⟩ | ⟨%hF, H⟩)⟩
-  · iframe HF
-    icases mainOwnAt_tn r γ rc i s st $$ H with ⟨%b, H⟩
-    iexists b; iframe; ipureintro; intro h; rw [hF] at h; cases h
-  · iframe HF
-    iexists true; iframe; ipureintro; intro _; rfl
+  iintro ⟨HF, %b, %o, H, %ho, %hF⟩
+  iframe HF
+  iexists b, o; iframe H
+  ipureintro; intro h
+  rcases hF with hF | hF
+  · rw [hF] at h; cases h
+  · exact ⟨hF.2.2, ho h⟩
 
 /-- (helper hk) The role's half out of `mainOwnC`. -/
 theorem mainOwnC_state (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (F : Bool) :
     mainOwnC r γ rc i s st F ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗
       (ghostVar rc.dur.role (1 : Qp).half st -∗ mainOwnC r γ rc i s st F) := by
   unfold mainOwnC mainOwnP
-  iintro ⟨HF, (⟨%hF, H⟩ | ⟨%hF, H⟩)⟩
-  · ihave H := (mainOwnAt_G r γ rc i s st).1 $$ H
-    icases mainOwnAtG_state r γ rc i s st _ $$ H with ⟨Hst, H⟩
-    iframe Hst
-    iintro Hst
-    iframe HF; ileft; isplitr; · ipureintro; exact hF
-    iapply (mainOwnAt_G r γ rc i s st).2
-    iapply H $$ Hst
-  · icases mainOwnAtG_state r γ rc i s st _ $$ H with ⟨Hst, H⟩
-    iframe Hst
-    iintro Hst
-    iframe HF; iright; isplitr; · ipureintro; exact hF
-    iapply H $$ Hst
+  iintro ⟨HF, %b, %o, H, %h1, %h2⟩
+  icases mainOwnAtG_state r γ rc i s st _ $$ H with ⟨Hst, H⟩
+  iframe Hst
+  iintro Hst
+  iframe HF; iexists b, o
+  isplitl [H Hst]; · iapply H $$ Hst
+  ipureintro; exact ⟨h1, h2⟩
 
 theorem mainOwn_unfold (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
     mainOwn r γ rc i ⊣⊢ ∃ (s : SState) (st : w32) (F : Bool), mainOwnC r γ rc i s st F ∗
@@ -176,6 +220,16 @@ theorem mainOwnAt_mainOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : 
   · iapply mainOwnC_false $$ H
   ileft; ipureintro; exact h
 
+/-- (helper hr) `mainOwnAt_mainOwn` at the tokens' values. -/
+theorem mainOwnAtV_mainOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) (h : st ≠ stLeader) :
+    cftH rc false ∗ mainOwnAtV r γ rc i s st b o ⊢ mainOwn r γ rc i := by
+  iintro H
+  iapply mainOwn_intro r γ rc i s st false
+  isplitl [H]
+  · iapply mainOwnP_falseV r γ rc i false s st b o rfl $$ H
+  ileft; ipureintro; exact h
+
 /-- (helper hk) `mainOwnC` outside the state `Leader`. -/
 theorem mainOwnC_mainOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
     (st : w32) (F : Bool) (h : st ≠ stLeader) : mainOwnC r γ rc i s st F ⊢ mainOwn r γ rc i := by
@@ -191,23 +245,14 @@ theorem mainOwn_splitG (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
   iintro H
   icases (mainOwn_unfold r γ rc i).1 $$ H with ⟨%s, %st, %F, H, Hx⟩
   unfold mainOwnC mainOwnP
-  icases H with ⟨HF, (⟨%hF, H⟩ | ⟨%hF, H⟩)⟩
-  · ihave H := (mainOwnAt_G r γ rc i s st).1 $$ H
-    iexists s, st, _
-    iframe H
-    iintro H
-    iapply mainOwn_intro r γ rc i s st F
-    iframe Hx
-    unfold mainOwnC mainOwnP
-    iframe HF; ileft; isplitr; · ipureintro; exact hF
-    iapply (mainOwnAt_G r γ rc i s st).2 $$ H
-  · iexists s, st, _
-    iframe H
-    iintro H
-    iapply mainOwn_intro r γ rc i s st F
-    iframe Hx
-    unfold mainOwnC mainOwnP
-    iframe HF; iright; iframe H; ipureintro; exact hF
+  icases H with ⟨HF, %b, %o, H, %h1, %h2⟩
+  iexists s, st, _
+  iframe H
+  iintro H
+  iapply mainOwn_intro r γ rc i s st F
+  iframe Hx
+  unfold mainOwnC mainOwnP
+  iframe HF; iexists b, o; iframe H; ipureintro; exact ⟨h1, h2⟩
 
 end defs
 

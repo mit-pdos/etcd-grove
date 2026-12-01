@@ -330,7 +330,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       "lease" ∷ lease_ptr ↦ lc ∗ "#Hlease" ∷ isChanBag γlc lc (fun _ => iprop(True)) ∗
       "Hdefer" ∷ deferOk defer) ∨
     (∃ (s' : SState) (st : w32), "%HstA" ∷ ⌜st = stCandidate⌝ ∗
-      "Hm" ∷ mainOwnAtG r γ rc i s' st (rc.hk.elect.tnSt i true) ∗ "Hcf" ∷ cftH rc true ∗
+      "Hm" ∷ mainOwnAtV r γ rc i s' st true none ∗ "Hcf" ∷ cftH rc true ∗
       "Hl" ∷ (∃ L : RLog, leaderOwnC r γ rc i s.term L) ∗ "Htok" ∷ rtok tid ∗
       "Hdefer" ∷ deferOk defer) : IProp GF)
     $$ [Hm Hcf Hl Htok stepDown lease Hdefer]
@@ -430,13 +430,21 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
       ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
-      wp_apply (wp_processRPC (rpc := v) (s := s') (st := stLeader) (tid := tid) (F := false))
+      icases mainOwnAt_V r γ rc i s' stLeader $$ Hm with ⟨%b0, %o0, Hm⟩
+      wp_apply (wp_processRPC (rpc := v) (s := s') (st := stLeader) (tid := tid) (F := false) (b := b0) (o := o0))
         $$ [$Hr $Hm $Hcf $Hv $Htok] as ⟨%s2, %st2, %F2, Hm, Htok, Hst2⟩
-      iunfold mainOwnP at Hm
-      icases Hm with ⟨Hcf, (⟨%hF2, Hm⟩ | ⟨%hF2, Hm⟩)⟩
+      · ipureintro; intro h; cases h
+      iunfold mainOwnR at Hm
+      icases Hm with ⟨Hcf, %b2, %o2, Hm, %hF2o, %hrel2⟩
+      cases F2
       rotate_left
       · -- (helper hk: X1) a TimeoutNow made it a candidate, the flag set: the loop exits at its next check
-        obtain ⟨rfl, rfl⟩ := hF2
+        have hF2 : st2 = stCandidate ∧ b2 = true ∧ o2 = none := by
+          rcases hrel2 with ⟨h, -⟩ | ⟨-, h2, h3⟩ | ⟨h, -⟩
+          · cases h
+          · exact ⟨h2, h3, hF2o rfl⟩
+          · cases h
+        obtain ⟨rfl, rfl, rfl⟩ := hF2
         wp_for_post
         iframe
         iright
@@ -444,7 +452,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         iframe
         isplitr; · ipureintro; rfl
         iexists s'.log; iexact Hl
-      subst hF2
+      ihave Hm := mainOwnAtV_at r γ rc i s2 st2 b2 o2 $$ Hm
       icases Hst2 with (%Hst2 | ⟨%Hc, -⟩)
       · wp_for_post
         iframe

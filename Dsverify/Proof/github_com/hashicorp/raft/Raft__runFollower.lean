@@ -107,8 +107,10 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       inext
       iintro %v Hv
       wp_auto
-      wp_apply (wp_processRPC r γ rc i v s st tid false) $$ [Hm Hcf Hv Htok] with ⟨%s', %st', %F', Hm, Htok, Hkeep⟩
-      · iframe; iframe #
+      icases mainOwnAt_V r γ rc i s st $$ Hm with ⟨%b0, %o0, Hm⟩
+      wp_apply (wp_processRPC r γ rc i v s st tid false b0 o0) $$ [Hm Hcf Hv Htok] with ⟨%s', %st', %F', Hm, Htok, Hkeep⟩
+      · iframe; iframe #; ipureintro; intro h; cases h
+      ihave Hm := mainOwnR_P r γ rc i false st b0 o0 s' st' F' $$ Hm
       ihave %Hnl : ⌜st' ≠ stLeader⌝ $$ [Hkeep]
       · icases Hkeep with (%Hk | ⟨%Hk, -⟩)
         · ipureintro
@@ -276,7 +278,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
         iframe; iexists hb', b; iframe
         iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
       wp_apply (wp_setLeader r γ rc i) $$ [$Hr $Htok] with Htok
-      icases mainOwnAt_split r γ rc i s st $$ Hm with ⟨%cfg, %ccfg, %cidx, %li, Hcfgs, #Hcfg, %Hli, Hst, Hm⟩
+      icases mainOwnAt_splitT r γ rc i s st $$ Hm with ⟨Htn, %cfg, %ccfg, %cidx, %li, Hcfgs, #Hcfg, %Hli, Hst, Hm⟩
       icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hsok⟩
       wp_auto
       repeat' (first
@@ -286,21 +288,25 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
         | (cases b <;> wp_auto))
       all_goals (first
         | (ipureintro; exact Hsok.2.2)
-        | (wp_apply (wp_setState r γ rc i st (W32 1) s) $$ [Hst Htok] with ⟨Hst, -, Htok, -⟩
+        | (icases tnIn_candS rc.hk i st (W32 1) rfl $$ Htn with ⟨Htin, Htback⟩
+           wp_apply (wp_setState r γ rc i st (W32 1) s) $$ [Hst Htok Htin] with ⟨Hst, -, Htok, Htout⟩
            · iframe; iframe #
              isplitr
              · unfold ldrArg; ileft; ipureintro; right; rfl
-             isplitr; · iapply obsArg_candidate' γ i s
-             unfold tnIn; ileft; ipureintro; rfl
+             first
+               | iapply obsArg_candidate' γ i s
+               | (isplitr; · iapply obsArg_candidate' γ i s
+                  iexact Htin)
+           ihave Htn := Htback $$ Htout
            wp_for_post
            iapply HΦ
            iframe Htok
            iapply mainOwnAt_mainOwn (st := W32 1) (h := by decide)
            iframe Hcf
-           iapply Hm $$ [] Hcfgs Hst
+           iapply Hm $$ [] Hcfgs Hst Htn
            ipureintro; left; decide)
         | (wp_for_post; iframe; iexists hb', _; iframe;
-           iapply mainOwnAt_mainOwn (st := st) (h := by rw [hst]; decide); iframe Hcf; iapply Hm $$ [] Hcfgs Hst;
+           iapply mainOwnAt_mainOwn (st := st) (h := by rw [hst]; decide); iframe Hcf; iapply Hm $$ [] Hcfgs Hst Htn;
            ipureintro; exact Or.inr rfl))
     -- shutdownCh
     iapply BigAndL.bigAndL_cons.2; isplit

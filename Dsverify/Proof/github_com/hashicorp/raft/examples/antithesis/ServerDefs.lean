@@ -148,6 +148,7 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
       logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       ⌜∀ b : Bool, rc.hk.elect.tnSt (sidOf j) b = iprop(True)⌝ ∗
+      ⌜∀ o : Option (Nat × Nat × Nat × Nat), rc.hk.elect.pvSt (sidOf j) o = iprop(True)⌝ ∗
       □ rc.hk.net.tie (sidOf j) rc.dur.pw ∗ □ rc.hk.net.tieC (sidOf j) rc.dur.ci)
 
 instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by

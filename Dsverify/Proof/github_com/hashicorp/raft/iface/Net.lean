@@ -501,6 +501,13 @@ theorem tnSt_trivial (j : SID) (b : Bool) : ⊢ (RaftHooks.trivial (GF := GF)).e
   iintro
   itrivial
 
+/-- (#68 H2b, helper hr: P5a) The trivial hooks' pre-election epoch token. -/
+theorem pvSt_trivial (j : SID) (o : Option (Nat × Nat × Nat × Nat)) :
+    ⊢ (RaftHooks.trivial (GF := GF)).elect.pvSt j o := by
+  simp only [RaftHooks.trivial]
+  iintro
+  itrivial
+
 /-- The trivial hooks' request annotations hold. -/
 theorem reqAnn_trivial (j : SID) (m : NetMsg) : ⊢ reqAnn (GF := GF) RaftHooks.trivial j m := by
   rcases m <;> (simp only [reqAnn, RaftHooks.trivial, NetHooks.trivial]; iintro; itrivial)
@@ -867,7 +874,9 @@ pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf
 (raft calls them with a configuration server's `ID` and `Address`, equal in scope: `srvsOkIn`), so a
 wrapper that reports the peer by its ID reports a server; (#68 H2b, helper la) a pre-vote request is sent only with
 pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`), (#68 H2b, helper ho: P1/P2) the
-sender's own (`c = i`, a server) to another server (`j ≠ i`). (#68 H2b, helper ae) An `AppendEntries` request is
+sender's own (`c = i`, a server) to another server (`j ≠ i`), (#68 H2b, helper hr: P5-G1, P5d) sent in its pre-election epoch
+`e` (the request's ghost field: `NetMsg.pv c T li lt e`), with the epoch's read (`hk.elect.pvRd c e T li lt`, the client's
+open law gave it at `preElectSelf`). (#68 H2b, helper ae) An `AppendEntries` request is
 the sender's own, to another server, the sender the leader of its term (`⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i`), and
 its commit index has the sender's provenance `lciP T` (raft's: `cidxProvLe γ rc i T`, the `commitIndex` cell's, read by
 `setupAppendEntries`, a leader commit's term at most `T`, helper mx; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with.
@@ -927,7 +936,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T li lt e : Nat) (tid : Nat)
           (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T li lt -∗ ⌜pvOwn pvd rq⌝ -∗ ⌜c = i ∧ j ≠ i⌝ -∗ isSrv γ c -∗
-        resp ↦ rp0 -∗ rtok tid -∗
+        hk.elect.pvRd c e T li lt -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
               respAnn hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term')) ∨

@@ -85,7 +85,7 @@ theorem leaderOwnM_mono (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Na
 def mainRest (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (a : Nat) : IProp GF :=
   iprop(∃ (sst : StableAbs) (lch : Loc) (γl : ChanNames) (bs : List Bool) (c : Nat),
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
-    ghostVar rc.dur.role (1 : Qp).half stLeader ∗ (∃ b : Bool, rc.hk.elect.tnSt i b) ∗
+    ghostVar rc.dur.role (1 : Qp).half stLeader ∗ mslot rc.hk i stLeader ∗
     (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
     verifyRegistry γ rc i ∗ fsmProd γ rc a ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗

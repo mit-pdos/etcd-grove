@@ -131,7 +131,7 @@ theorem tt_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %e %tid %Φ #Hvj Hargs #Hrq %Hown %Hcj #Hvc Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %e %tid %Φ #Hvj Hargs #Hrq %Hown %Hcj #Hvc - Hresp Htok HΦ
     iapply wp_RequestPreVote tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt e
       $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hvc $Hresp]
     · ipureintro; exact ⟨Hown, Hcj⟩

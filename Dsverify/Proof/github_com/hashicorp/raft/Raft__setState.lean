@@ -51,7 +51,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   -- (helper lc) with the crash state's role quarter and the observation token
   ihave #Hrl := isRaft_roleLaw r γ rc i $$ His
   iunfold roleLaw at Hrl
-  icases Hrl with ⟨#Hrl1, #Hrl2⟩
+  icases Hrl with ⟨#Hrl1, #Hrl2, -⟩
   ihave #Harg := Harg
   ihave ⟨Hldr, %hst2⟩ := ldrArg_valid rc s st0 st $$ Hldr
   obtain ⟨hst, hlc⟩ := hst2

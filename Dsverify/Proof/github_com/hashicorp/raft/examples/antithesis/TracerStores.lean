@@ -1747,19 +1747,20 @@ theorem ant_logLeader (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (
 /-- (helper ev) The election's justification (`winElect`) read off its window; (#68 H2b, helper hk: X1) at the value
 of the TimeoutNow token the window lends. -/
 theorem winRes_elect (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) :
-    winRes γ rc i s (.term .elect) ⊢ winRes γ rc i s (.term .elect) ∗ ∃ b : Bool, electWhy γ rc i (s.term + 1) b := by
+    winRes γ rc i s (.term .elect) ⊢ winRes γ rc i s (.term .elect) ∗
+      ∃ (b : Bool) (o : Option (Nat × Nat × Nat × Nat)), electWhy γ rc i (s.term + 1) b o := by
   iintro HW
   iunfold winRes at HW
   icases HW with ⟨Hpw, Hq, Hst, Hh, Ha, %hpp, Hro, Hel, Hfl⟩
   iunfold winElect at Hel
-  icases Hel with ⟨%b, Htn, #Hwhy⟩
-  isplitl [Hpw Hq Hst Hh Ha Hro Htn Hfl]
+  icases Hel with ⟨%b, %o, Htn, Hpv, #Hwhy⟩
+  isplitl [Hpw Hq Hst Hh Ha Hro Htn Hpv Hfl]
   · iunfold winRes
     iframe Hpw Hq Hst Hh Ha Hro Hfl
     isplitr; · ipureintro; exact hpp
     iunfold winElect
-    iexists b; iframe Htn; iexact Hwhy
-  · iexists b; iexact Hwhy
+    iexists b, o; iframe Htn Hpv; iexact Hwhy
+  · iexists b, o; iexact Hwhy
 
 /-- (helper ev) **Why an election may start, as the checker's guard needs it** (`sim_stableSetElect`'s third
 premise but the transfer): pre-vote disabled (raft's `rc.pvd`, the checker's `!preVote`), or a pre-election won
@@ -1934,9 +1935,10 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γ
     isplitr
     · ipureintro; rfl
     unfold winPost
-    simp only [H.hterm, H.hvote, H.hel.ran, H.hel.tn]
+    simp only [H.hterm, H.hvote, H.hel.ran, H.hel.tn, H.hel.pv]
     iframe Htm Hvf Hsw
     try itrivial
+    try (isplitl <;> itrivial)
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
     (.term (uint.nat (W64 (s.term + 1))))
     (fun v => { v with ann := some (.term (uint.nat (W64 (s.term + 1)))), xfer := false })
@@ -1954,7 +1956,8 @@ token). -/
 theorem ant_folWin (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (H : SlHyp ac γa γr γo γd k i LF tc) (s : SState) (p : Pend)
     (snd : SID) (prev pt : Nat) (ents : RLog) (lci : Nat) (st : w32) (hst : winRoleOk s p st) (pre : Bool)
-    (hfw : winFlight (GF := GF) tc.rc.hk i s p = tc.rc.hk.net.flight i (.ae snd s.term prev pt ents lci))
+    (hfw : winFlight (GF := GF) tc.rc.hk i s p =
+      iprop(tc.rc.hk.net.flight i (.ae snd s.term prev pt ents lci) ∗ tc.rc.hk.elect.pvSt i none))
     (v : NodeV) :
     slCtx ac γr γo γd tc i ∗ gprot.aeValid ac.γg s.term prev pt ents lci ∗
       synced γd tc.rc st pre (winResX ac.γg tc.rc i s p (pwQ tc.rc p)) ∗ roleG γr i v.role ∗
@@ -1979,7 +1982,7 @@ theorem ant_folWin (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
   icases HW with ⟨H1, H2, H3, H4, H5, %h6, H7, H8, Hfl⟩
   irevert Hfl
   rw [hfw, H.hfl]
-  iintro Hfl
+  iintro ⟨Hfl, Hpv⟩
   imod ant_vfWin ac γa H.hlk i hi snd s.term prev pt ents lci v.flight $$ [Hinv Hfl Hvf] with ⟨Hfl, Hvf, %hfv⟩
   · iframe Hinv Hfl Hvf
   imod ant_winNow ac.γg tc.rc i s none (pendDp p) s.term prev pt ents lci $$ [Hc Hd Hg H2 Hae]
@@ -1989,10 +1992,10 @@ theorem ant_folWin (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
   · iframe Hg Hae
   imodintro
   iframe Hrole Hview Hvf
-  isplitl [H1 H2 H3 H4 H5 H7 H8 Hfl]
+  isplitl [H1 H2 H3 H4 H5 H7 H8 Hfl Hpv]
   · iunfold winResX
     rw [hfw, H.hfl]
-    iframe H1 H2 H3 H4 H5 H7 H8 Hfl
+    iframe H1 H2 H3 H4 H5 H7 H8 Hfl Hpv
     ipureintro; exact h6
   isplitr
   · ipureintro
@@ -2376,7 +2379,7 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
       iintro HW
       iapply ant_stTermSet ac γa γr γo γd k i LF tc H s t pre hpre
       iframe Hctx HW
-    · ihave ⟨HW, %bw, #Hwhy⟩ := winRes_elect ac.γg tc.rc i s $$ HW
+    · ihave ⟨HW, %bw, %ow, #Hwhy⟩ := winRes_elect ac.γg tc.rc i s $$ HW
       iunfold electWhy at Hwhy
       icases Hwhy with (%hp | %hbw | #Hq)
       · iapply flushWin ac γa H.hlk tc i hi H.hcell H.hwb s (.term .elect) (fun d => by simp) pre
@@ -2396,7 +2399,8 @@ theorem ant_stBody (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd
         iintro HW
         iapply ant_stElect ac γa γr γo γd k i LF tc H s op hok pre hpre
         iframe Hctx HW
-        iright; iexact Hq
+        icases Hq with ⟨%ep, %eli, %elt, -, #Hq⟩
+        iright; iexists ep; iexact Hq
   · obtain ⟨rfl, hvt⟩ := hop
     unfold pwW
     icases HpwW with ⟨Hq1, Hs2⟩

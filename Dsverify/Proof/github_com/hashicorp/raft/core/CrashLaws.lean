@@ -2249,7 +2249,9 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.fstore prev pt ents lci j lc snd) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗ ∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
+      rc.hk.elect.pvSt i none -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
+        rc.hk.elect.pvSt i none -∗ ∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
         ⌜s.dur.1 ≤ d.1 ∧ uint.nat g ≤ d.1 ∧
           (∀ v, lc = some v → d.1 = Max.max s.dur.1 (Min.min lci v)) ∧ (lc = none → d = s.dur)⌝ -∗
         (∀ v, ⌜lc = some v⌝ -∗ durLb γ i (Min.min lci v)) ={⊤ \ ↑storeN}=∗ Ψ) -∗
@@ -2257,11 +2259,11 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
       (logWin γ rc i (.store (prev + k + 1) (ents.drop k)) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (rc.ownL (A.store (prev + k + 1) (ents.drop k)) ∗ rc.hk.img.ar i (.store (prev + k + 1) (ents.drop k))
           ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (prev + k + 1) (ents.drop k)) ∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hh Hro Hfl Hk
+  iintro #HI #Hd Hpw Hv Hst Hh Hro Hfl Hpv Hk
   ihave #Ha := pendAnn_true rc.hk i s (.fstore prev pt ents lci j lc snd) ⟨by simp, by simp⟩
   ihave We := winElect_other γ rc i s (.fstore prev pt ents lci j lc snd) (by simp)
-  ihave Hfl : winFlight rc.hk i s (.fstore prev pt ents lci j lc snd) $$ [Hfl]
-  · dsimp only [winFlight]; iexact Hfl
+  ihave Hfl : winFlight rc.hk i s (.fstore prev pt ents lci j lc snd) $$ [Hfl Hpv]
+  · dsimp only [winFlight]; iframe
   imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro We Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
@@ -2277,9 +2279,9 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -, Hro, Hfl⟩ := winRes_back γ rc i s s' (.fstore prev pt ents lci j lc snd) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
-  ihave Hfl : rc.hk.net.flight i (.ae snd s'.term prev pt ents lci) $$ [Hfl]
+  ihave ⟨Hfl, Hpv⟩ : rc.hk.net.flight i (.ae snd s'.term prev pt ents lci) ∗ rc.hk.elect.pvSt i none $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  ihave Hk := Hk $$ Hro Hfl
+  ihave Hk := Hk $$ Hro Hfl Hpv
   iapply (logWrite_auH γ rc i (fun A => A.store (prev + k + 1) (ents.drop k)) (.store (prev + k + 1) (ents.drop k))
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.fstore prev pt ents lci j lc snd) ∗ (ghostVar rc.dur.pw (1 : Qp).half (some (Pend.fstore prev pt ents lci j lc snd)) ∗ pwW rc.hk i rc.dur.pw (some (Pend.fstore prev pt ents lci j lc snd))) ∗
       (∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗
@@ -2405,7 +2407,9 @@ theorem storeLogs_fstore_win {st : w32} (s : SState) (prev pt : Nat) (ents : RLo
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.fstore prev pt ents lci j lc snd) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗ ∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
+      rc.hk.elect.pvSt i none -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
+        rc.hk.elect.pvSt i none -∗ ∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
         ⌜s.dur.1 ≤ d.1 ∧ uint.nat g ≤ d.1 ∧
           (∀ v, lc = some v → d.1 = Max.max s.dur.1 (Min.min lci v)) ∧ (lc = none → d = s.dur)⌝ -∗
         (∀ v, ⌜lc = some v⌝ -∗ durLb γ i (Min.min lci v)) ={⊤ \ ↑storeN}=∗ Ψ) -∗
@@ -2423,20 +2427,22 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.trunc prev pt ents lci j snd) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log.take (prev + j) } -∗
+      rc.hk.elect.pvSt i none -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
+        rc.hk.elect.pvSt i none -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log.take (prev + j) } -∗
         stVS rc D g -∗ ⌜s.dur.1 < prev + 1 + j⌝ ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (logWin γ rc i (.del true (prev + 1 + j) s.log.length) ∗
       (logWin γ rc i (.del true (prev + 1 + j) s.log.length) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (∀ hi' : w64, rc.ownL (A.delete (prev + 1 + j) s.log.length hi') ∗
           rc.hk.img.ar i (.del (prev + 1 + j) s.log.length)
           ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.del (prev + 1 + j) s.log.length) ∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hh Hro Hfl Hk
+  iintro #HI #Hd Hpw Hv Hst Hh Hro Hfl Hpv Hk
   iunfold pendHyps at Hh
   icases Hh with #Hh
   ihave #Ha := pendAnn_true rc.hk i s (.trunc prev pt ents lci j snd) ⟨by simp, by simp⟩
   ihave We := winElect_other γ rc i s (.trunc prev pt ents lci j snd) (by simp)
-  ihave Hfl : winFlight rc.hk i s (.trunc prev pt ents lci j snd) $$ [Hfl]
-  · dsimp only [winFlight]; iexact Hfl
+  ihave Hfl : winFlight rc.hk i s (.trunc prev pt ents lci j snd) $$ [Hfl Hpv]
+  · dsimp only [winFlight]; iframe
   imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl hst) $$ [Hpw Hv Hst Ha Hro We Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
@@ -2452,9 +2458,9 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -, Hro, Hfl⟩ := winRes_back γ rc i s s' (.trunc prev pt ents lci j snd) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
-  ihave Hfl : rc.hk.net.flight i (.ae snd s'.term prev pt ents lci) $$ [Hfl]
+  ihave ⟨Hfl, Hpv⟩ : rc.hk.net.flight i (.ae snd s'.term prev pt ents lci) ∗ rc.hk.elect.pvSt i none $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  ihave Hk := Hk $$ Hro Hfl
+  ihave Hk := Hk $$ Hro Hfl Hpv
   iapply (logDelete_auH γ rc i (prev + 1 + j) s'.log.length (.del (prev + 1 + j) s'.log.length)
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.trunc prev pt ents lci j snd) ∗ (ghostVar rc.dur.pw (1 : Qp).half (some (Pend.trunc prev pt ents lci j snd)) ∗ pwW rc.hk i rc.dur.pw (some (Pend.trunc prev pt ents lci j snd))) ∗
       (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s' with log := s'.log.take (prev + j) } -∗

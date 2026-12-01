@@ -80,14 +80,14 @@ macro "pv_fin" rvv:term:max : tactic => `(tactic| (
     imodintro
     wp_auto
     iapply HΦ
-    iexists s, st
+    iexists s, st, b, o
     iframe Htok
     isplitl
-    · ihave Hmo := mainOwnAt_intro' r γ rc i s st a sst g cfg ccfg cidx li lch γl bs cmp Hvm Hg Ha Hcmp Hccfg Hcap
+    · iapply (mainOwnAtV_eq r γ rc i s st b o).2
+      iapply mainOwnAtG_intro' r γ rc i s st a sst g cfg ccfg cidx li lch γl bs cmp Hvm Hg Ha Hcmp Hccfg Hcap
         $$ [Hs Hpw HS Hll Hst Hstl Happ Hprod Hcfgs Hlown Hvreg Hpnd Hcomp Htn]
-      · iframe; iframe Hcfg Hccf Hcmt Hlch Hlchan
-      unfold mainOwnAt
-      iexact Hmo
+      iframe; iframe Hcfg Hccf Hcmt Hlch Hlchan
+    isplitr; · ipureintro; exact Or.inl ⟨rfl, rfl, rfl⟩
     ipureintro; exact Or.inr ⟨rfl, rfl, rfl⟩))
 
 set_option maxHeartbeats 4000000 in
@@ -102,9 +102,10 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
     (wp_getLastEntry : github_com.hashicorp.raft.raftState.getLastEntry.spec (GF := GF) (hG := hG))
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestPreVote.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc p rq c T rli rlt e γc s st tid => by
+  fun r γ rc i rpc p rq c T rli rlt e γc s st tid b o => by
   wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann, Hch⟩
-  unfold mainOwnAt
+  iunfold mainOwnAtV at Hm
+  iunfold mainOwnAtG at Hm
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     Htn, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hok⟩
