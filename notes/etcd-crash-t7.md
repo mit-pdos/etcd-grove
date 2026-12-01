@@ -8,6 +8,8 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
+**Current: § "MG-3" at the end.** (The bullets below are MG-1's, superseded.)
+
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
   statement `clusterStartDCC`). Sorries on the branch: **1**, `clusterStartDCC`'s proof. No axiom.
@@ -111,3 +113,25 @@ decision both assumed C-I1 was not on `lean`. `lean`'s `dbCrash` differs from th
 Next (under A): add `public import …backend.CrashLaws` and port old lines 709-1158 (keep, image rows, B1/B4 laws,
 `crashImage_of` over `∃ Hs, srvFilesCH … Hs D ∗ walDanglingValid …`, the assembly), then BackendImage, MemberBoot and
 MemberCrashBoot (they import the `memberPcD` part from `ClusterStartC`). Sorries on the branch: `clusterStartDCC` only.
+
+## MG-3 (2026-12-01, agent MG-3 of etcd-grove-03)
+
+**START HERE.** All five T7 modules are ported, under option (A) (decided by etcd-grove-03): A1 is `lean`'s proved
+`backend/CrashLaws.lean` (`dbCrashKeep`, `dbCrash`), with no new law, axiom or opaque.
+- `MemberCrash` (whole, 1175 lines, no `sorry`): the keep `memberKeepR` holds `backend.dbCrashKeep`. B1/B4 laws
+  and image rows unchanged. `crashImage_of` now also takes `walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc` and
+  fills `srvCrashImageAt`'s row 3 file row `∃ Hs, srvFilesCH … Hs D ∗ walDanglingValid …` (`snapRowB2` still
+  exists on `lean`, so B2's row is unchanged). In `memberGen_crash_law_holds`, `hA1 : ∀ st st', Q st st' →
+  bbolt.BoltCrashDb st st'`, `dbCrash … hA1 [] _ V' ⟨J, hdb⟩` (`hdb` from `memberDbNamed.law`), and `Hfm` goes
+  through `bbolt.fileHoldsMDurC_dur`, then `bbolt.fileHoldsMDur_holds`. `memberDur_crash`'s `walDanglingValid`
+  (old generation) carries over to the new one by `.rfl`, the same way `memberDurOut` does.
+- `BackendImage`, `MemberBoot`: as on the row-3 branch, except that the crash premise is `bbolt.BoltCrashDb`
+  (`memberBackend.law`'s premise, `memberGenS_crash_law_holds`'s `hA1`). At `etcdCQ` it is the identity.
+- `MemberCrashBoot`: the row-3 file without its `facts` section (`memberDistFacts`, `memberPcD`, …), which it
+  imports from `ClusterStartC`.
+- Sorries on the branch (4): `memberGenS_crash_law_holds` (P6), `member_crash_boot` (P4), `etcdBootCOff_holds`
+  (A), `clusterStartDCC`. These are the row-3 branch's three plus the statement. No axiom or opaque added.
+- Stale, not a lake target: `notes/axiom-review/c-i1-swap/SwapRev.lean` (on `lean`) imports
+  `backend.CrashInterim`, which is not on `lean`.
+- Next: P6 (`memberGenS_crash_law_holds`, the stopped case: T7's restart case with `hBc`), then P3/P4, then
+  `clusterStartDCC` from `clusterStartDC` + P3 + P4.
