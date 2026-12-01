@@ -16,6 +16,7 @@ opaque `zerolog.eventTok`, `EventTok.lean`). Reviews: `notes/axiom-review/dsv-fi
 module
 
 public import Rabia.Proof.github_com.rs.zerolog.EventTok
+public import Rabia.Proof.github_com.rs.zerolog.NewNil
 
 @[expose] public section
 
