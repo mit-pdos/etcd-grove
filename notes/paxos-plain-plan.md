@@ -602,7 +602,7 @@ Same branch. `lake build Paxos` green (3322 jobs); `#print axioms paxos_robust`:
   `Start.lean` (`paxos_start`, the shares `orchShare`/`clientShare`/`accShare`/`lrnShare`),
   `ProgsLinked.lean` (four programs, `machines_getElem?`, `pxPs_split`, `wp_*Prog`, `wp_*Prog_bad`),
   `TopLevelRobustness.lean` (`paxos_robust`, vr's shape: `by_cases d.WF`, `PxCfg := ⟨d, hD⟩`).
-- `old/paxos-driver/` (the old kit's driver proofs) can now be deleted.
+- `old/paxos-driver/` deleted (2026-12-01, lead).
 
 **Left** (not done): `etc/tcb-collections/paxos.txt` baseline check (`tcb-report --check` on the VM),
 `etc/tcb-report.py --check` of the whole baseline, `etc/gen-init.py --check`/`gen-driver-boottable --check`
