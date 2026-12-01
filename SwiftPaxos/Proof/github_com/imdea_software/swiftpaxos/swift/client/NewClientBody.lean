@@ -30,7 +30,7 @@ open swift.rd
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions] [replica.Assumptions] [client.Assumptions] [time.Assumptions]
   [dlog.Assumptions] [bytes.Assumptions] [net.Assumptions]
   [rpc.Assumptions] [replica.defs.Assumptions]
@@ -52,7 +52,7 @@ theorem NewClient.wp_proofI (facts : ClientPkgFacts)
   haveI := cmdId_intoValInj (sem := sem)
   ihave ⟨%cf, #Hcf, %Hcfn⟩ := sp.cfg_confIs _ _ _ $$ Hcfg
   ihave %Hvalid := confIs_valid _ _ $$ Hcf
-  have hN : N = 3 ∨ N = 5 := by rw [← Hcfn.1]; exact Hvalid.1
+  have hN : 1 ≤ N ∧ N ≤ 7 := by rw [← Hcfn.1]; exact Hvalid.1
   have hN62 : N < 2 ^ 62 := by omega
   wp_auto
   wp_apply (wp_map_make1 (K := swift.CommandId) (V := GoMap)) as %mreps Hmreps

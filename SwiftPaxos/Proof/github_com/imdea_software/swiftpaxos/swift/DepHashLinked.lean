@@ -21,7 +21,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 section link
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics]
-variable [swift.Assumptions] [crypto.sha256.Assumptions] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [swift.Assumptions] [crypto.sha256.Assumptions] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 
 /-- `getDepAndHashes` linked (its callees proved: keys.go's `lightKeyInfo`, the hash logs). -/
 theorem swift.Replica.wp_getDepAndHashes : swift.Replica.getDepAndHashes.specI :=

@@ -101,7 +101,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section bridge
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 variable [slices.Assumptions]
 
 /-- **`slices.SortFunc.specOn`** (Proof/swift/RecSync.lean): `specPhi` with `φ x := x ∈ xs`;

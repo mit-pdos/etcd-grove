@@ -24,7 +24,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 variable [master.Assumptions]
 
 /-- `New`, with `master.createdFull`. -/
@@ -40,10 +40,9 @@ set_option maxHeartbeats 4000000 in
 theorem master.New.wp_proof_full : master.New.specFull := fun N port cfgp lg γc γm c fr => by
   wp_start as ⟨#Hc, %HN, Ha, #Hplain, #Hq⟩
   ihave %Hv := confIs_valid γc c $$ Hc
-  have hN : uint.Z N = 3 ∨ uint.Z N = 5 := by
-    rcases Hv.1 with h | h
-    · left; word
-    · right; word
+  have hN : 1 ≤ uint.Z N ∧ uint.Z N ≤ 7 := by
+    obtain ⟨h1, h2⟩ := Hv.1
+    constructor <;> word
   have hN0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z N := by word
   wp_auto
   wp_apply (wp_slice_make3 (V := GoString) (W64 0) N hN0) as %s1 ⟨Hs1, Hc1, %Hcap1⟩

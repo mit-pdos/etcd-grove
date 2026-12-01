@@ -49,7 +49,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section lemmas
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
 variable [swift.Assumptions]
 
 /-- **The reply facts of a sync entry** (round 48; `descSt`'s `repPre` at `handleSyncEntry`): the
@@ -116,7 +116,7 @@ end lemmas
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions] [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions]
 variable [sync.Assumptions] [hook.Assumptions] [github_com.orcaman.concurrent_map.Assumptions]
 
@@ -212,7 +212,7 @@ theorem swift.Replica.handleMsg.wp_proofSync (RC : Loc → w32 → IProp netDist
     · unfold sp.Cmd.isPut sp.opPUT at h; simp at h; rw [h]; decide
     · unfold sp.Cmd.isGet sp.opGET at h; simp at h; rw [h]; decide
   obtain ⟨hxs, hperm⟩ := Hseq.2 (toCmdId x) cc D hmem
-  have hlenS : (sp.syncSeq M).length ≤ 6 * 2 ^ 32 := by
+  have hlenS : (sp.syncSeq M).length ≤ 8 * 2 ^ 32 := by
     have := swift.small_ids_len ((sp.syncSeq M).map Prod.fst)
       (by rw [Hseq.1]; exact sp.syncOrder_nodup M)
       (by intro y hy; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy; exact Hsm p hp)

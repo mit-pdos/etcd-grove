@@ -33,7 +33,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section spec
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwCounts]
 variable [swift.Assumptions] [examples.swiftnet.Assumptions] [net.rpc.Assumptions]
 
 /-- `rpc.Register`'s obligation on the codec's `Receiver` for the replica `r` (not nil), once the

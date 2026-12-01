@@ -27,7 +27,7 @@ section link
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
-variable [sync.Assumptions] [SwiftNetPkgState GF] [SwiftHyps GF] [SwiftBufioDeps GF]
+variable [sync.Assumptions] [SwiftNetPkgState GF] [SwiftHyps GF] [SwiftBufioDeps GF] [SwCounts]
 
 /-- The lab's names of gods' treemap's specs over the kit's `isTreeMap` (gods' own
 representation): proved (`treemap.hyps_true`, notes/gods-verified.md). -/

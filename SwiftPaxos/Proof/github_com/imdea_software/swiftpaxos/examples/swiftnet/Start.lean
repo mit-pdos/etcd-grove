@@ -124,7 +124,7 @@ theorem addrToks_of {GF : BundledGFunctors} (l : List GoString) (h : ∀ a ∈ l
     · iapply ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
 
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [SwiftNetPkgState netDistGF]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [SwiftNetPkgState netDistGF] [SwCounts]
 
 /-- At a valid address, the address unset is the listener at it unset (an exact listener;
 dsv-epaxos's). -/
@@ -151,14 +151,16 @@ theorem addrUnset_lisUnset (a : GoString) (h : addrOk a = true) :
   · iapply (BigSepM.bigSepM_intro key)
     imodintro; itrivial
 
-/-- **The ghost start** (see the file header). -/
-theorem sw_start [RA : RpcHttpAddr netDistGF] :
+/-- **The ghost start** (see the file header). Over the six literal client nodes and five
+replica nodes, so for `nc ≤ 6` clients; the replica slots 5 and 6 of `sp.alloc` are dropped
+(phase 2 redoes it over the deployment, notes/swiftpaxos-plain-plan.md §8 "B2"). -/
+theorem sw_start [RA : RpcHttpAddr netDistGF] (hnc : SwCounts.nc ≤ 6) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] a ∈ swStartAddrs, addrUnset a) -∗
       ([∗list] la ∈ swLas, lisUnset la) ={⊤}=∗
       ∃ (γ : SwiftNames netDistGF) (γk : GName),
         common γ ∗ conf.writer γ ∗ cnode.linkInv γ γk ∗
         cnode.sysK γk (examples.swiftnet.swB.init) ∗
-        ([∗list] c ∈ List.range 6, clientNodeShare γ c) ∗
+        ([∗list] c ∈ List.range SwCounts.nc, clientNodeShare γ c) ∗
         ([∗list] i ∈ List.range 6, serverShare γ i) := by
   iintro #Hreg Hs Hl
   -- the ghost names
@@ -230,7 +232,10 @@ theorem sw_start [RA : RpcHttpAddr netDistGF] :
   ihave Hcs := sp.clientsStart_split $$ Hcl
   unfold sp.allPNodes
   icases BigSepL.bigSepL_append.1 $$ Hpt with ⟨Hptc, Hptr⟩
-  rw [BigSepL.bigSepL_map, BigSepL.bigSepL_map]
+  rw [BigSepL.bigSepL_map, BigSepL.bigSepL_map,
+    show List.range 7 = List.range 5 ++ [5, 6] from rfl]
+  icases BigSepL.bigSepL_append.1 $$ Hreps with ⟨Hreps, -⟩
+  icases BigSepL.bigSepL_append.1 $$ Hptr with ⟨Hptr, -⟩
   imodintro
   iexists γ, γk
   unfold cnode.linkInv cnode.sysK
@@ -242,7 +247,7 @@ theorem sw_start [RA : RpcHttpAddr netDistGF] :
     · iframe Hcs Hptc
     iapply BigSepL.bigSepL_impl $$ H
     iintro !> %j %c %hc ⟨H1, H2⟩
-    have hc6 : c < 6 := List.mem_range.1 (List.mem_of_getElem? hc)
+    have hc6 : c < 6 := by have := List.mem_range.1 (List.mem_of_getElem? hc); omega
     unfold clientNodeShare
     iframe H1 H2 Hcommon
     have hok : ∀ x ∈ [clientNodeAddrs.getD c go!"", clientConfAddrs.getD c go!"",

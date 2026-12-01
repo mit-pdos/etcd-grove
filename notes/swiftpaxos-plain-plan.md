@@ -555,3 +555,46 @@ Branch `swiftpaxos-plain-h4/2026-12-01`. Decided (lead): Q4 as proposed, Q5 a co
   and their 16 importers, `Link` among them) and `BootLinked` (the initializer's new import order runs
   `client` before `swift`). `ServersSpecs`'s `setMaxDesc.spec` stays (`swiftnet/MaxDescSpec.lean`), and
   swiftnet's `Init.lean` is hand-written (the commands' were). Phase 2 redoes them over the deployment.
+
+### B2: the client and replica counts (done 2026-12-01, helper h11 of i76)
+
+Branch `swiftpaxos-plain-b2/2026-12-01`. `SwiftPaxos` builds (no `sorry`, no axiom added).
+
+- **The client count is a class**, `SwCounts` (`nc`, `1 ≤ nc`, `nc ≤ 8`;
+  `Spec/.../swift/Counts.lean`, imported by `Wire.lean`, so wherever `sp.GobFmt` is): `sp.inv` and
+  every predicate built on it take it by instance, so the hundreds of `sp.inv γ γc γm γl` and the
+  invariant's own statements are unchanged; an explicit section variable would have been an extra
+  argument at every use. The cost is one binder: `[SwCounts]` is appended to every `variable` line
+  that has `sp.GobFmt`, `SwiftNetPkgState` or `SwiftLibs` (and to their `omit … in` lines and a few
+  inline binder lists), about 380 files, mechanical. A deployment's proof provides the instance
+  (`nc := d.Clients.length`, from `SwCfg`'s `WellFormed`).
+- `Inv.lean`: `allPNodes` = `nc` clients and **7 replica slots** (`MaxReplicas`; a configuration of
+  `N ≤ 7` replicas uses the first `N`; simpler than `N`: the allocation happens before the
+  configuration is known); `allPredsReg`, `l2Nodes`, `cfgPNodes`, `predsOf`, `clientsStart` over
+  `nc`; the client ids `1 ≤ cl ≤ nc` (`invBody`'s `hdom`); the replica nodes' initial states for
+  `k < 7`; `alloc` gives `clientsStart` (range `nc`), `replicaStart` over `List.range 7`;
+  new `w32_succ_toInt`, `clientIds_nodup`, `allPNodes_nodup` (the allocation's distinctness, no
+  longer `decide`). `cmds_bound`/`loc_bound` take `hdom` at `nc`.
+- The bounds at 8: `swift.syncFits_of` at `8 * 2 ^ 10` (§1's arithmetic: about `1.61·10^9 < 2^31`),
+  `sp.cmds_len`, `RepsReg`, `RunArmSync`/`SyncAux`'s `M.length ≤ 8 * 2 ^ 10`; `swift.idSmall` is
+  `1 ≤ cl ≤ 8` and `small_ids_len` `8 * 2 ^ 32` (with `FillAckN`, `HandleProposeProof`,
+  `HandleSyncEntry`, `NewLeaderDesc`, `ProposePure`); `client/L2Laws`: `clOf_lt` (`< nc`),
+  `cfgPNodes_cl`, `predsOf_head`, `predsOf_upd` at `nc`.
+- **The replica count**: `Conf.valid`'s `N` is `1 ≤ c.n ≤ 7` (was `3 ∨ 5`); `master/New.lean`,
+  `Run.lean`, `Defs.lean` (`master.isMaster`'s `N ≤ 7`), `Methods.lean`, `swift/NewProof.lean` (the
+  majority's `N/2+1` decided for each `N ≤ 7`), `swift/client/NewClientBody.lean`; `Steps.nodeOf_lt`
+  is `k < 7`.
+- **Shapes changed for the set-aside driver** (`old/swiftpaxos-driver/`, to redo over `d`):
+  `sp.alloc`, `sp.clientsStart_split`, `sp.inv`, `allPredsReg`, `conf.startP`, `ownState` (and every
+  theorem of a section with `sp.GobFmt`/`SwiftNetPkgState`) now take `[SwCounts]`; `alloc`'s replica
+  shares and prediction tokens are seven slots (drop those `≥ N`); `Conf.valid` is `1 ≤ n ≤ 7`, so
+  `Decode`'s check is `decode`'s `N = len(d.Replicas)`; `sw_start` (`swiftnet/Start.lean`, still over
+  the literal addresses) takes `hnc : nc ≤ 6`, gives `clientNodeShare` over `List.range nc` and drops
+  the replica slots 5 and 6: it is redone over `d` with the rest of the start.
+- **Left for the next steps** (addresses, h10's `SwCfg`): `Change.valid`'s node (still server node
+  `2 .. N+1`; plan §5 item 3: a replica index `< N`), `OrchPartsDefs`'s `Client' < 6` (the driver's
+  `plan`, to `len(d.Clients)`), and `memIs`'s `l ⊆ replicaAddrs` (five literal addresses: until
+  `replicaAddrs` is the deployment's, a membership of `N > 5` replicas cannot be fixed).
+- Elaboration of `Inv.lean`: 3.5 s before and after (`lake env lean` 3.48 s wall before; the build's
+  3.5 s after); `L2Laws` 2.3 s, `Steps` 3.0 s, `Start` 2.1 s after. No `iframe` over a big list was
+  added (the lists are at most 15 long).

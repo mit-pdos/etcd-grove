@@ -88,7 +88,7 @@ theorem swift.cmdIdLt_swo : slices.StrictWeakOrder (fun a b => swift.cmdIdLt a b
 
 section specs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 
 abbrev swift.cmdIdLess.specI : Prop :=
   ∀ (a b : swift.CommandId),

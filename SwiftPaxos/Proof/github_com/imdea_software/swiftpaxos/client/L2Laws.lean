@@ -28,7 +28,10 @@ namespace sp
 
 /-! ## Pure helpers -/
 
-theorem cfgPNodes_cl {N k : Nat} (hk : k < 6) : PNode.cl k ∈ cfgPNodes N := by
+section pure
+variable [SwCounts]
+
+theorem cfgPNodes_cl {N k : Nat} (hk : k < SwCounts.nc) : PNode.cl k ∈ cfgPNodes N := by
   unfold cfgPNodes; simp [hk]
 
 theorem cfgPNodes_rep {N k : Nat} (hk : k < N) : PNode.rep k ∈ cfgPNodes N := by
@@ -45,7 +48,7 @@ theorem predsOf_insert {N : Nat} {mW : GMap PNode (List w64)} {l : List GoString
   cases d with
   | cl k =>
     simp only [predsOf]
-    by_cases hk : k < 6
+    by_cases hk : k < SwCounts.nc
     · rw [if_pos hk, if_pos hk, GMap.lookup_insert_ne _ _ (hne _ (cfgPNodes_cl hk))]
     · rw [if_neg hk, if_neg hk]
   | rep r =>
@@ -118,13 +121,13 @@ theorem slotOk_accept {sh : SHist} {mSl : GMap CmdId (Cmd × GName)} {x : CmdId}
       exact hS.2 y c' h (fun w hw => hr w (List.mem_append_left _ hw))
 
 theorem predsOf_head {N : Nat} {mW : GMap PNode (List w64)} {l : List GoString} {k : Nat}
-    {e : PEv} {W' : List w64} (hk : k < 6) (hW : mW.lookup (PNode.cl k) = some (encP e ++ W'))
+    {e : PEv} {W' : List w64} (hk : k < SwCounts.nc) (hW : mW.lookup (PNode.cl k) = some (encP e ++ W'))
     (he : PEvWf e) : predsOf N mW l (.cl k) = e :: decodeP W' := by
   simp only [predsOf, if_pos hk, hW, Option.getD_some]
   exact decodeP_enc he W'
 
 theorem predsOf_upd {N : Nat} {mW : GMap PNode (List w64)} {l : List GoString} {k : Nat}
-    {W' : List w64} (hk : k < 6) :
+    {W' : List w64} (hk : k < SwCounts.nc) :
     Cut.upd (predsOf N mW l) (.cl k) (decodeP W') = predsOf N (mW.insert (PNode.cl k) W') l := by
   funext d
   unfold Cut.upd
@@ -145,8 +148,10 @@ theorem predsOf_upd {N : Nat} {mW : GMap PNode (List w64)} {l : List GoString} {
         rw [GMap.lookup_insert_ne _ _ (by simp)]
     · rfl
 
+end pure
+
 section laws
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
 variable {γ : Names} {γc γm γl : GName}
 
 attribute [local instance] cfg_timeless_acc
@@ -237,10 +242,12 @@ theorem pred_register (E : CoPset) (hE : ↑spN ⊆ E) (n : PNode) (W : List w64
     iframe HWn2
     unfold predReg; iexact Hreg
 
-/-- A tracked client's index (`clOf`) is below 6. -/
-theorem clOf_lt {x : CmdId} (h1 : 1 ≤ x.cl.toInt) (h2 : x.cl.toInt ≤ 6) : clOf x < 6 := by
+/-- A tracked client's index (`clOf`) is below `nc`. -/
+theorem clOf_lt {x : CmdId} (h1 : 1 ≤ x.cl.toInt) (h2 : x.cl.toInt ≤ (SwCounts.nc : Int)) :
+    clOf x < SwCounts.nc := by
   unfold clOf
   have h := BitVec.toInt_eq_toNat_cond x.cl
+  have h8 := SwCounts.nc_le
   split at h <;> omega
 
 /-- The registered nodes of a list of `predReg`s. -/
@@ -272,7 +279,7 @@ theorem allPredsReg_lookup (mRg : GMap PNode Unit) :
   iintro ⟨H, %c, #Hc, Hr, Hcl⟩
   icases regs_lookup PNode.rep mRg (List.range c.n) $$ [H Hr] with ⟨H, %H1⟩
   · iframe
-  icases regs_lookup PNode.cl mRg (List.range 6) $$ [H Hcl] with ⟨H, %H2⟩
+  icases regs_lookup PNode.cl mRg (List.range SwCounts.nc) $$ [H Hcl] with ⟨H, %H2⟩
   · iframe
   iframe H
   iexists c
@@ -307,7 +314,7 @@ theorem l2_invoke (E : CoPset) (hE : ↑spN ⊆ E) (x : CmdId) (c : Cmd)
   unfold l2Inv
   icases Hown with ⟨%mG, %mW, %mRg, %G, %mSl, HG, HmG, HGs, >HRg, >HW, >%HRgW, >HWs, >HH2, >Hlin, >HSl, HSls, #Hph⟩
   ihave %HlkQ := ghost_map_lookup $$ HQ Hs
-  have hk6 : clOf x < 6 := clOf_lt (Hdom.2 x.cl _ HlkQ).1 (Hdom.2 x.cl _ HlkQ).2
+  have hk6 : clOf x < SwCounts.nc := clOf_lt (Hdom.2 x.cl _ HlkQ).1 (Hdom.2 x.cl _ HlkQ).2
   -- the client's command is new
   have hxC : mC.lookup x = none := by
     cases h : mC.lookup x with
@@ -594,7 +601,7 @@ theorem l2_accept (x : CmdId) (v : List w8) (Ψ : List w8 → IProp netDistGF) (
   icases Hph2 with >%Hph2
   obtain ⟨cc, fr0, l0, hreg, hslot, hN', hfr', hl', hS⟩ := Hph2
   subst hN' hfr' hl'
-  have hk6 : clOf x < 6 := by
+  have hk6 : clOf x < SwCounts.nc := by
     obtain ⟨⟨n, hn, -⟩, -⟩ := Hcl x c (Hdom.1 x c (hslot.1 x _ HlkSl).1)
     exact clOf_lt (Hdom.2 x.cl n hn).1 (Hdom.2 x.cl n hn).2
   have hwf : PEvWf (.resp x v) := hv

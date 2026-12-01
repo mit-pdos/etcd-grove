@@ -82,7 +82,7 @@ section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [concurrent_map.Assumptions] [sync.Assumptions]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 
 /-- `m.Upsert(key, value, cb)` as `UpsertV.spec`, and the callback also gets the lock token
 `cmapLocked γ key (if ex then some old else none) t` (`key`'s binding in the view, stable while

@@ -44,9 +44,10 @@ instance Conf.countable : Pos.Countable Conf :=
   .ofInjective (fun c => Pos.Countable.encode (c.n, c.fastRead, c.pool, c.desc))
     (by rintro ⟨a, b, c, d⟩ ⟨a', b', c', d'⟩ h; have h := Pos.encode_inj h; simp_all)
 
-/-- `decode`'s validity: the configurations `choose` picks. -/
+/-- `decode`'s validity: the configurations `choose` picks (`N` = `len(d.Replicas)`, 1 to
+`MaxReplicas` = 7). -/
 def Conf.valid (c : Conf) : Prop :=
-  (c.n = 3 ∨ c.n = 5) ∧ c.fastRead ≤ 1 ∧ c.pool ≤ 2 ∧ (c.desc = 0 ∨ c.desc = 2 ∨ c.desc = 100)
+  (1 ≤ c.n ∧ c.n ≤ 7) ∧ c.fastRead ≤ 1 ∧ c.pool ≤ 2 ∧ (c.desc = 0 ∨ c.desc = 2 ∨ c.desc = 100)
 
 /-- A planned leader change as a client node gets it (`kit.go`'s `change` less its `Client`):
 once `after` of the node's client's operations returned, the node asks server node `node` (a

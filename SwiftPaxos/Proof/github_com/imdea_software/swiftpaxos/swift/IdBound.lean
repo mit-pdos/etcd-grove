@@ -3,8 +3,8 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/IdBound.lean (lab
 -/
 /-
 GAP SWB-13 (round 14): a registered command's id is small (`sp.inv`'s body: its client is a
-tracked one, `1 ≤ cl ≤ 6`, and its number is below `2^10`), so a duplicate-free list of
-registered ids is shorter than `6·2^32` — below `2^62`, what a fast ack's `depWf` needs.
+tracked one, `1 ≤ cl ≤ nc ≤ 8`, and its number is below `2^10`), so a duplicate-free list of
+registered ids is shorter than `8·2^32` — below `2^62`, what a fast ack's `depWf` needs.
 -/
 module
 
@@ -26,13 +26,13 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- A small id (see the file header). -/
-def swift.idSmall (x : sp.CmdId) : Prop := 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 6
+def swift.idSmall (x : sp.CmdId) : Prop := 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 8
 
-/-- A duplicate-free list of small ids has at most `6·2^32` entries. -/
+/-- A duplicate-free list of small ids has at most `8·2^32` entries. -/
 theorem swift.small_ids_len (l : List sp.CmdId) (hnd : l.Nodup) (hs : ∀ x ∈ l, swift.idSmall x) :
-    l.length ≤ 6 * 2 ^ 32 := by
+    l.length ≤ 8 * 2 ^ 32 := by
   let f : sp.CmdId → Nat := fun x => (x.cl.toNat - 1) * 2 ^ 32 + x.seq.toNat
-  have hcl : ∀ x ∈ l, 1 ≤ x.cl.toNat ∧ x.cl.toNat ≤ 6 := by
+  have hcl : ∀ x ∈ l, 1 ≤ x.cl.toNat ∧ x.cl.toNat ≤ 8 := by
     intro x hx
     obtain ⟨h1, h2⟩ := hs x hx
     have h3 := swift.cl_toNat_lt _ h1
@@ -55,18 +55,18 @@ theorem swift.small_ids_len (l : List sp.CmdId) (hnd : l.Nodup) (hs : ∀ x ∈ 
     rw [BitVec.toNat_inj] at h1 h2
     subst h1; subst h2; rfl
   have hm : (l.map f).Nodup := swift.nodup_map_on f l hinj hnd
-  have := swift.nodup_nat_len hm (n := 6 * 2 ^ 32) (by
+  have := swift.nodup_nat_len hm (n := 8 * 2 ^ 32) (by
     intro a ha
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
     obtain ⟨a1, a2⟩ := hcl x hx
     have := x.seq.isLt
     simp only [f]
-    have : (x.cl.toNat - 1) * 2 ^ 32 ≤ 5 * 2 ^ 32 := Nat.mul_le_mul_right _ (by omega)
+    have : (x.cl.toNat - 1) * 2 ^ 32 ≤ 7 * 2 ^ 32 := Nat.mul_le_mul_right _ (by omega)
     omega)
   simpa using this
 
 section laws
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
 variable {γ : sp.Names} {γc γm γl : GName}
 
 /-- **A registered command's id is small** (`sp.inv`'s body). -/
@@ -87,7 +87,9 @@ theorem swift.cmdIs_small (x : sp.CmdId) (c : sp.Cmd) :
   imodintro
   ipureintro
   obtain ⟨⟨n, hn, -⟩, -⟩ := Hcl x c Hlk
-  exact HDom.2 x.cl n hn
+  have h8 := SwCounts.nc_le
+  have hd := HDom.2 x.cl n hn
+  exact ⟨hd.1, by omega⟩
 
 theorem swift.bigSepL_small : ∀ (s : sp.Seq) (Φ : Nat → sp.CmdId × sp.Cmd → IProp netDistGF),
     (∀ i p, Φ i p ⊢ sp.cmdIs γ p.1 p.2) →

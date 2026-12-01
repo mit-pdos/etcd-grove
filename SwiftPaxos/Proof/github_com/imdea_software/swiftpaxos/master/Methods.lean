@@ -23,14 +23,14 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section spec
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 variable [master.Assumptions]
 
 end spec
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 variable [master.Assumptions] [dlog.Assumptions]
 
 set_option maxHeartbeats 4000000 in
@@ -73,7 +73,7 @@ theorem master.Master.GetReplicaList.wp_proof
   icases Hl with ⟨#HnlF, #HalF, #HplF, #Hnl, #Hal, #Hpl, #Hmem⟩
   ihave %Hnllen := ownSlice_len _ _ _ $$ Hnl
   ihave %Halen := ownSlice_len _ _ _ $$ Halives
-  have hN : N ≤ 5 := HN.2
+  have hN : N ≤ 7 := HN.2
   have hlen : nl.len = W64 N := by word
   wp_auto
   rw [decide_eq_true hlen]

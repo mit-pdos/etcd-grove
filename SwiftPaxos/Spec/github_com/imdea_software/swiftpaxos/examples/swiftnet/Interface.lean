@@ -83,7 +83,7 @@ def conf.dialPC (γ : SwiftNames netDistGF) : Proto netDistGF := fun _ bs =>
 acknowledged its configuration): a prefix of the configuration's encoding, with no change, and
 the registration of every predicted node of the configuration (`sp.allPredsReg`, what the
 client's connect needs). -/
-def conf.startP (γ : SwiftNames netDistGF) : Proto netDistGF := fun _ bs =>
+def conf.startP [SwCounts] (γ : SwiftNames netDistGF) : Proto netDistGF := fun _ bs =>
   iprop(⌜bs = []⌝ ∨ ∃ c, conf.is γ c ∗ sp.allPredsReg γ.sp γ.conf ∗ ⌜bs <+: c.encode⌝)
 
 /-- What a configuration port's server writes: at most the acknowledgment byte. -/
@@ -158,7 +158,7 @@ end slots
 
 section protos
 variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS]
-variable [SwiftNetPkgState netDistGF]
+variable [SwiftNetPkgState netDistGF] [SwCounts]
 
 /-- The protocol of what a dialer of `a` writes (for the plain addresses). -/
 def protoP (γ : SwiftNames netDistGF) (a : GoString) : Proto netDistGF :=
@@ -188,7 +188,7 @@ end protos
 
 section services
 variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS]
-variable [SwiftNetPkgState netDistGF]
+variable [SwiftNetPkgState netDistGF] [SwCounts]
 
 /-- The services of each rpc address: the master's (`"Master"` at every address its wildcard
 listener `":7001"` takes, `masterAddr` among them) and each
@@ -207,7 +207,7 @@ end services
 
 section shares
 variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF]
-variable [SwiftNetPkgState netDistGF] [RpcHttpAddr netDistGF]
+variable [SwiftNetPkgState netDistGF] [RpcHttpAddr netDistGF] [SwCounts]
 
 /-- What every node gets: every address's protocols (persistent; the rpc listeners' over HTTP,
 `RpcHttpAddr.rpcLisP`) and the shared invariants. -/
@@ -263,7 +263,7 @@ variable [GoGlobalContext]
 are not empty (a put's value is not empty, `kit.pre`; `Op` reads an empty value as "not
 found"), and the fact that every predicted node registered its prediction (L2: the orchestrator
 gathers it before any operation; a client peeks it from its update at an invocation). -/
-def ownState [G : GooseGlobalGS .hasLC netDistGF] (γ : SwiftNames netDistGF)
+def ownState [G : GooseGlobalGS .hasLC netDistGF] [SwCounts] (γ : SwiftNames netDistGF)
     (σ : (kv GoString GoString).State) : IProp netDistGF :=
   iprop(lin.own γ σ ∗ ⌜∀ k v, σ k = some v → v ≠ []⌝ ∗ sp.allPredsReg γ.sp γ.conf)
 
@@ -278,7 +278,7 @@ open Iris Iris.BI Dsv
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
-instance ownState_timeless [GoGlobalContext] [GooseGlobalGS .hasLC netDistGF]
+instance ownState_timeless [GoGlobalContext] [GooseGlobalGS .hasLC netDistGF] [SwCounts]
     (γ : SwiftNames netDistGF) (σ : (kv GoString GoString).State) : Timeless (ownState γ σ) := by
   unfold ownState lin.own linOwn; infer_instance
 

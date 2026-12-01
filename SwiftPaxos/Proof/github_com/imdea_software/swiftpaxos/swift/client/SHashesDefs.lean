@@ -23,10 +23,10 @@ namespace swift.handler
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions] [bytes.Assumptions]
 
-omit [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] [bytes.Assumptions] in
+omit [SwiftNetPkgState netDistGF] [SwCounts] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] [bytes.Assumptions] in
 /-- `slice_array` at any fraction. -/
 theorem slice_array_dq {V : Type} [ZeroVal V] [TypedPointsto (GF := netDistGF) V] (l : Loc)
     (n : Int) (a : GoArray V n) (dq : DFrac) (hlen : a.arr.length < 2 ^ 63) :

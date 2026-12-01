@@ -39,6 +39,7 @@ module
 public import Perennial.Std.Word.LittleEndian
 public import Perennial.Std.Countable
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.RpcWire
+public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Counts
 public import Perennial.Std.ByteString
 
 @[expose] public section

@@ -32,7 +32,7 @@ section link
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [concurrent_map.Assumptions] [sync.Assumptions]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 
 theorem wp_fnv32 : fnv32.spec (GF := GF) := fnv32.wp_proof
 theorem ConcurrentMap.wp_GetShardV : ConcurrentMap.GetShardV.spec (GF := GF) :=

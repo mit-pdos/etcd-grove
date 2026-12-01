@@ -109,7 +109,7 @@ theorem master.set_last {A : Type} (l : List A) (y x : A) (n : Nat) (h : n = l.l
 
 section defs
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 variable [master.Assumptions]
 
 /-- Field `f` of the master at `m`. -/
@@ -195,7 +195,7 @@ def master.isMaster (m : Loc) (γc γm : GName) (N : Nat) : IProp netDistGF :=
     "#Hlat" ∷ master.fld m go!"latencies" ↦□ latS ∗
     "#Hcfg" ∷ master.fld m go!"config" ↦□ cfgp ∗ "#Hplain" ∷ config.plain cfgp fr ∗
     "#Hconf" ∷ confIs γc c ∗
-    "%HN" ∷ ⌜c.n = N ∧ N ≤ 5⌝ ∗
+    "%HN" ∷ ⌜c.n = N ∧ N ≤ 7⌝ ∗
     "#Hmu" ∷ sync.isMutex lk (master.lockInv m γm N leaderS aliveS latS) ∗
     "#HisCond" ∷ sync.isCond cd (interface.mk (go.GoType.PointerType sync.Mutex.ty) #lk) ∗
     "#HpkgM" ∷ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.master)
@@ -298,7 +298,7 @@ end defs
 
 section logger
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCounts]
 variable [master.Assumptions] [dlog.Assumptions]
 
 /-- The promoted `m.Printf(...)` (the embedded quiet logger's). -/

@@ -76,7 +76,7 @@ section werr
 open Dsv in
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [SwiftNetPkgState GF] [net.rpc.Assumptions]
+variable [sem : go.Semantics] [SwiftNetPkgState GF] [net.rpc.Assumptions] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 
 /-- A pure fact of a deposit's spec, read off a `withErr` deposit (which stays). -/
 theorem withErr_pure (S : net.rpc.MethodSpec GF) (m : GoString) (args : List w8)

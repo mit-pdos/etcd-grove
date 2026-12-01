@@ -316,7 +316,7 @@ theorem repEntries_eq {es1 es2 : List RepEntry} (hl : es1.length = es2.length)
   simp_all
 
 section gob
-variable [GobFmt]
+variable [GobFmt] [SwCounts]
 
 set_option maxHeartbeats 800000 in
 theorem pf_body (a b : Msg) (x y : List w8) (ha : a.wf) (hb : b.wf) (hc : a.code = b.code)
@@ -455,7 +455,7 @@ namespace sp
 
 /-! ## Decoders: what a reader's `Unmarshal` establishes -/
 
-variable [GobFmt]
+variable [GobFmt] [SwCounts]
 
 /-- The bytes `data` read after the type byte `c` decode to `m`: `m` is well formed with type
 `c`, and whenever the bytes are a prefix of a well-formed message's body of type `c` (then

@@ -210,7 +210,7 @@ section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [concurrent_map.Assumptions] [sync.Assumptions]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 
 /-- `m.Remove(key)` with the shard lock exposed (see the file header): while `key`'s shard is
 write-locked, the client's step runs at `⊤` with a later credit and the lock token

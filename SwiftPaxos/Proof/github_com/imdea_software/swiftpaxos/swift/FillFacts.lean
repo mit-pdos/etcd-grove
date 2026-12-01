@@ -271,7 +271,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 namespace sp
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [GobFmt] [SwCounts]
 variable {γ : Names} {γc γm γl : GName}
 
 /-- **`depsIn` of a `locLb`'s sequence is short** (round N6, D75 (2)): the sequence is a prefix of
@@ -331,7 +331,9 @@ theorem locLb_depsIn_len (r b : Nat) (s : Seq) (y : CmdId) :
       obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg z hz')
       have hlk : mC.lookup z = some c := by rw [Hrepr.cmds]; exact hc
       obtain ⟨⟨n, hn, -⟩, -⟩ := Hcl z c hlk
-      exact HDom.2 z.cl n hn
+      have h8 := SwCounts.nc_le
+      have hd := HDom.2 z.cl n hn
+      exact ⟨hd.1, by omega⟩
     have h1 := swift.small_ids_len _ hnd' hsm
     have h2 := depsIn_length s y
     simp only [List.length_map] at h1
@@ -342,7 +344,7 @@ end sp
 
 section wf
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions]
 
 /-- **The witnessed entries' bounds** (`Msg.wf`'s, D75 (2)): each entry's command is well formed

@@ -29,7 +29,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 namespace sp
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
 variable {γ : Names} {γc γm γl : GName}
 
 /-- A replica's own pre-acceptance fact is in its state (an identity step of `node_step`). -/
@@ -126,7 +126,9 @@ theorem preacc_depWf (r b : Nat) (y : CmdId) (D : List CmdId) :
     obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg z hz)
     have hlk : mC.lookup z = some c := by rw [Hrepr.cmds]; exact hc
     obtain ⟨⟨n, hn, -⟩, -⟩ := Hcl z c hlk
-    exact HDom.2 z.cl n hn
+    have h8 := SwCounts.nc_le
+    have hd := HDom.2 z.cl n hn
+    exact ⟨hd.1, by omega⟩
   have h1 := swift.small_ids_len _ hnd hsm
   have h2 := depsIn_length (S.seqOf (S.loc r b)) y
   have h3 : (S.seqOf (S.loc r b)).length ≤ (S.loc r b).length := List.length_filterMap_le _ _
@@ -170,7 +172,7 @@ end sp
 
 section dstep
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
 variable [swift.Assumptions]
 
 /-- **The replica's own pre-acceptance of `y` in its epoch `b` is `y`'s row token's**. -/

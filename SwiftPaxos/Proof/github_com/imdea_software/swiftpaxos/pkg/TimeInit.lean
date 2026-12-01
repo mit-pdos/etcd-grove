@@ -25,7 +25,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 section
 variable [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [SwiftNetPkgState GF]
+variable [SwiftNetPkgState GF] [SwCounts]
 
 theorem client.time_init :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.client ⊢

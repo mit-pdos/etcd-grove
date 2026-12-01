@@ -43,7 +43,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 namespace sp
 
-variable [GobFmt]
+variable [GobFmt] [SwCounts]
 
 /-- What a replica's reader knows of its stream (see the file header). -/
 inductive RdKind where

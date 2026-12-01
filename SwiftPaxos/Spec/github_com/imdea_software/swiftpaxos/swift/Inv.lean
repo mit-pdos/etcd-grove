@@ -62,6 +62,7 @@ public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swif
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Hash
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.WireWf
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.L2Words
+public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Counts
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Model.LinCut
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.lib.NetRpc
 
@@ -160,7 +161,7 @@ def linPuts (G : Seq) : List (GoString × GoString) :=
   (G.filter (fun p => p.2.isPut)).map (fun p => (lin.keyName p.2.key, p.2.val))
 
 section defs
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCounts]
 
 /-! ## Persistent facts -/
 
@@ -173,15 +174,16 @@ def predReg (γ : Names) (n : PNode) : IProp netDistGF :=
 def predTok (γ : Names) (n : PNode) : IProp netDistGF :=
   ghostMapElem γ.preg n (DFrac.own (1 : Qp).half) ()
 
-/-- Every predicted node of the deployment: the six clients, the five replica nodes. -/
-def allPNodes : List PNode := (List.range 6).map PNode.cl ++ (List.range 5).map PNode.rep
+/-- Every predicted node of the deployment: the `nc` clients, the seven replica slots
+(`MaxReplicas`; a configuration of `N` replicas uses the first `N`). -/
+def allPNodes : List PNode := (List.range SwCounts.nc).map PNode.cl ++ (List.range 7).map PNode.rep
 
-/-- **L2: every predicted node of the configuration registered its prediction**: the six
+/-- **L2: every predicted node of the configuration registered its prediction**: the `nc`
 clients and the configuration's `N` replicas (what the orchestrator gathers from the
 configuration acknowledgments before any client operation; `own_state` carries it). -/
 def allPredsReg (γ : Names) (γc : GName) : IProp netDistGF :=
   iprop(∃ c : Conf, confIs γc c ∗ ([∗list] k ∈ List.range c.n, predReg γ (PNode.rep k)) ∗
-    [∗list] cl ∈ List.range 6, predReg γ (PNode.cl cl))
+    [∗list] cl ∈ List.range SwCounts.nc, predReg γ (PNode.cl cl))
 
 /-- Command `x` is `c` (registered by its client). -/
 def cmdIs (γ : Names) (x : CmdId) (c : Cmd) : IProp netDistGF :=
@@ -528,16 +530,16 @@ def numInv (γ : Names) (γc γm : GName) (loc : Nat → Nat → List CmdId) : I
 /-! ## L2: the predictions, the committed prefix, the pending slots (notes/prove-s2-e.md) -/
 
 /-- The cut's nodes in a configuration with `N` replicas (D's `Nd`). -/
-def l2Nodes (N : Nat) : List Nd := (List.range 6).map Nd.cl ++ (List.range N).map Nd.rep
+def l2Nodes (N : Nat) : List Nd := (List.range SwCounts.nc).map Nd.cl ++ (List.range N).map Nd.rep
 
 /-- The predicted nodes a configuration with `N` replicas needs registered (`allPredsReg`'s). -/
-def cfgPNodes (N : Nat) : List PNode := (List.range 6).map PNode.cl ++ (List.range N).map PNode.rep
+def cfgPNodes (N : Nat) : List PNode := (List.range SwCounts.nc).map PNode.cl ++ (List.range N).map PNode.rep
 
 /-- The predictions of the registered nodes' future words `mW` in a configuration with `N`
 replicas and the membership `l` (replica `r` is replica node `nodeOf l r`); nothing for a node
 outside the configuration. -/
 def predsOf (N : Nat) (mW : GMap PNode (List w64)) (l : List GoString) : Preds
-  | .cl k => if k < 6 then decodeP ((mW.lookup (PNode.cl k)).getD []) else []
+  | .cl k => if k < SwCounts.nc then decodeP ((mW.lookup (PNode.cl k)).getD []) else []
   | .rep r => if r < N then
       (match nodeOf l r with
       | some k => decodeP ((mW.lookup (PNode.rep k)).getD [])
@@ -607,7 +609,7 @@ def invBody (γ : Names) (γc γm γl : GName) : IProp netDistGF :=
     -- the protocol: nothing before the configuration and the membership (only invocations);
     -- then `PInv`, with each replica's state its node's, the history's snapshots (`HistOk`) and
     -- the decided results (`decOk`)
-    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 5 then some RState.init else none) ∧
+    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 7 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr sh S) ∧ ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
         ⌜S.PInv N fr ∧ (∀ r k, r < N → nodeOf l r = some k → mN.lookup k = some (S.rs r)) ∧
@@ -619,9 +621,9 @@ def invBody (γ : Names) (γc γm γl : GName) : IProp netDistGF :=
     ⌜∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
       x.seq.toNat < 2 ^ 10⌝ ∗
-    -- an invoked command is registered (C12); a tracked client's id is in `1 .. 6` (C13, D13)
+    -- an invoked command is registered (C12); a tracked client's id is in `1 .. nc` (C13, D13)
     ⌜(∀ x c, Ev.inv x c ∈ SHist.hist sh → mC.lookup x = some c) ∧
-      (∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ 6)⌝ ∗
+      (∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))⌝ ∗
     -- a persistent copy of every registration fragment (D11)
     ([∗map] x ↦ c ∈ mC, cmdIs γ x c) ∗
     -- the connections: each registered one's dialer gave up its fresh token
@@ -643,7 +645,7 @@ def pend (γ : Names) (x : CmdId) (Ψ : List w8 → IProp netDistGF) : IProp net
 
 /-- The clients' shares: each client `c`'s next sequence number 0 (client id `c + 1`). -/
 @[no_expose] def clientsStart (γ : Names) : IProp netDistGF :=
-  iprop([∗list] c ∈ (List.range 6 : List Nat), clientSeq γ (W32 (((c : Nat) + 1 : Nat) : Int)) 0)
+  iprop([∗list] c ∈ (List.range SwCounts.nc : List Nat), clientSeq γ (W32 (((c : Nat) + 1 : Nat) : Int)) 0)
 
 /-- Client `c`'s share (client node `c`, stage 2): its next sequence number 0 (client id
 `c + 1`). -/
@@ -660,7 +662,7 @@ end defs
 /-! ## Laws (the Prove phase's) -/
 
 section laws
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [sp.GobFmt] [SwCounts]
 variable {γ : Names} {γc γm γl : GName}
 
 instance inv_persistent : Persistent (inv γ γc γm γl) := by unfold inv; infer_instance
@@ -926,10 +928,10 @@ theorem clientStart_elim (c : Nat) :
     clientStart γ c ⊢ clientSeq γ (W32 (((c : Nat) + 1 : Nat) : Int)) 0 := by
   unfold clientStart; exact .rfl
 
-/-- The six clients' shares from the client node's earlier share (stage 2: one per client node;
+/-- The `nc` clients' shares from the client node's earlier share (stage 2: one per client node;
 the history's half and the claim token are dropped). -/
 theorem clientsStart_split :
-    clientsStart γ ⊢ [∗list] c ∈ (List.range 6 : List Nat), clientStart γ c := by
+    clientsStart γ ⊢ [∗list] c ∈ (List.range SwCounts.nc : List Nat), clientStart γ c := by
   unfold clientsStart clientStart
   exact .rfl
 
@@ -1075,13 +1077,49 @@ theorem monoList_halves {A : Type} [Pos.Countable A] (γh : GName) (l : List A) 
   conv => lhs; rw [← Qp.half_add_half 1]
   exact (monoListAuthOwn_fractional γh l).fractional _ _
 
+/-- Client node `c`'s id `c + 1` as an `int32`, for the at most eight clients. -/
+theorem w32_succ_toInt {c : Nat} (h : c < 8) :
+    (W32 (((c : Nat) + 1 : Nat) : Int)).toInt = (c : Int) + 1 := by
+  rcases c with _ | _ | _ | _ | _ | _ | _ | _ | c
+  all_goals first | decide | omega
+
+/-- The clients' ids `1 .. nc` are distinct. -/
+theorem clientIds_nodup :
+    ((List.range SwCounts.nc).map (fun c : Nat => W32 (((c : Nat) + 1 : Nat) : Int))).Nodup := by
+  unfold List.Nodup
+  rw [List.pairwise_map]
+  refine List.Pairwise.imp_of_mem ?_ List.nodup_range
+  intro a b ha hb hab he
+  have h8 := SwCounts.nc_le
+  rw [List.mem_range] at ha hb
+  have h1 := w32_succ_toInt (c := a) (by omega)
+  have h2 := w32_succ_toInt (c := b) (by omega)
+  rw [he] at h1
+  omega
+
+/-- The predicted nodes are distinct. -/
+theorem allPNodes_nodup : (allPNodes.map (fun n : PNode => n)).Nodup := by
+  rw [List.map_id']
+  unfold allPNodes
+  rw [List.nodup_append]
+  refine ⟨?_, ?_, ?_⟩
+  · unfold List.Nodup; rw [List.pairwise_map]
+    exact List.nodup_range.imp (fun h e => h (PNode.cl.inj e))
+  · unfold List.Nodup; rw [List.pairwise_map]
+    exact List.nodup_range.imp (fun h e => h (PNode.rep.inj e))
+  intro a ha b hb hab
+  rw [List.mem_map] at ha hb
+  obtain ⟨_, -, rfl⟩ := ha
+  obtain ⟨_, -, rfl⟩ := hb
+  cases hab
+
 /-- **Allocation** (the start): from `lin`'s other half at the empty state, the names, the
 invariant, the clients' and the replica nodes' shares (change log C12: `lin`'s half stays in the
 invariant until the client node claims it, `lin_claim`). -/
 theorem alloc (γc γm γl : GName) :
     ghostVar (A := List (GoString × GoString)) γl (1 : Qp).half [] ⊢
       |={⊤}=> ∃ γ : Names, inv γ γc γm γl ∗ clientsStart γ ∗
-        ([∗list] k ∈ List.range 5, replicaStart γ k) ∗ [∗list] n ∈ allPNodes, predTok γ n := by
+        ([∗list] k ∈ List.range 7, replicaStart γ k) ∗ [∗list] n ∈ allPNodes, predTok γ n := by
   iintro Hl
   imod ghost_map_alloc_empty (GF := netDistGF) (K := CmdId) (V := Cmd) with ⟨%gC, HC⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := Nat × Nat × Nat) (V := CmdId) with ⟨%gL, HL⟩
@@ -1099,12 +1137,12 @@ theorem alloc (γc γm γl : GName) :
   imod mono_list_own_alloc (GF := netDistGF) (A := Ev) [] with ⟨%gH, HH, -⟩
   icases (monoList_halves gH ([] : List Ev)).1 $$ HH with ⟨HH1, HH2⟩
   imod ghostMap_alloc_list (fun c : Nat => W32 (((c : Nat) + 1 : Nat) : Int)) (0 : Nat)
-    (List.range 6) (by decide) with ⟨%gQ, %mQ, HQ, %HmQ, HQs, Hcl⟩
-  imod ghostMap_alloc_list (fun k : Nat => k) RState.init (List.range 5) (by decide)
+    (List.range SwCounts.nc) clientIds_nodup with ⟨%gQ, %mQ, HQ, %HmQ, HQs, Hcl⟩
+  imod ghostMap_alloc_list (fun k : Nat => k) RState.init (List.range 7) (by decide)
     with ⟨%gN, %mN, HN, %HmN, HNs, Hrs⟩
   imod ghostMap_alloc_full (fun k : Nat => ((k, none) : Nat × Option (Nat × CmdId))) (W64 0)
-    (List.range 5) (by decide) with ⟨%gNu, %mNu, HNu, %HmNu, HNus⟩
-  imod ghostMap_alloc_list (fun n : PNode => n) () allPNodes (by decide)
+    (List.range 7) (by decide) with ⟨%gNu, %mNu, HNu, %HmNu, HNus⟩
+  imod ghostMap_alloc_list (fun n : PNode => n) () allPNodes allPNodes_nodup
     with ⟨%gPr, %mPr, HPrA, %HmPr, HPrs, HPr⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := PNode) (V := Unit) with ⟨%gRg, HRg⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := PNode) (V := List w64) with ⟨%gW, HW⟩
@@ -1155,9 +1193,10 @@ theorem alloc (γc γm γl : GName) :
       split at h
       · rename_i hm
         obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hm
-        have hc6 : c < 6 := List.mem_range.mp hc
-        rcases c with _ | _ | _ | _ | _ | _ | c
-        all_goals first | decide | omega
+        have hc6 : c < SwCounts.nc := List.mem_range.mp hc
+        have h8 := SwCounts.nc_le
+        rw [w32_succ_toInt (by omega)]
+        omega
       · cases h
     isplitl []
     · iapply BigSepM.bigSepM_empty.2; itrivial
@@ -1239,12 +1278,12 @@ which is linearizable (`lin_now`). -/
 theorem proto_invoke (S : PState) (mN : GMap Nat RState) (mD : GMap CmdId (List w8)) (sh : SHist)
     (x : CmdId) (c : Cmd) (hx : S.cmds x = none) (hnew : ∀ c' S', (Ev.inv x c', S') ∉ sh)
     (hpg : c.isPut = true ∨ c.isGet = true) :
-    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 5 then some RState.init else none) ∧
+    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 7 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr sh S) ∧ ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
         ⌜S.PInv N fr ∧ (∀ r k, r < N → nodeOf l r = some k → mN.lookup k = some (S.rs r)) ∧
           S.syncRows N ∧ HistOk N fr sh S ∧ decOk N S mD⌝ : IProp netDistGF) ⊢
-    (⌜(S.register x c).empty ∧ (∀ k, mN.lookup k = if k < 5 then some RState.init else none) ∧
+    (⌜(S.register x c).empty ∧ (∀ k, mN.lookup k = if k < 7 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr (sh ++ [(Ev.inv x c, S)]) (S.register x c)) ∧
         ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
@@ -1287,7 +1326,7 @@ theorem proto_invoke (S : PState) (mN : GMap Nat RState) (mD : GMap CmdId (List 
       rw [← hh]; exact lin_now hI' hH'
 
 /-- A tracked client's id is at least 1 (change log C13, HUB-REQUEST 10 of the client group:
-`clientsStart`'s ids are `1 .. 6`; `client.ready` holds it). -/
+`clientsStart`'s ids are `1 .. nc`; `client.ready` holds it). -/
 theorem clientSeq_pos (E : CoPset) (hE : ↑spN ⊆ E) (cl : w32) (s : Nat) :
     inv γ γc γm γl ∗ clientSeq γ cl s ⊢ |={E}=> ⌜1 ≤ cl.toInt⌝ ∗ clientSeq γ cl s := by
   unfold inv clientSeq
@@ -1619,21 +1658,22 @@ theorem doneRes_agree (x : CmdId) (o1 o2 : List w8) :
   iapply ghostMapElem_agree $$ H1 H2
 
 /-- **The registered commands are fewer than `2 ^ 31`** (decision D13, GAP M-c of the swift
-group): from `invBody`'s client facts (ids `1 .. 6`, sequence numbers below `2 ^ 10`), any list of
-distinct registered commands is shorter than `6 · 2 ^ 10 < 2 ^ 31`. -/
+group): from `invBody`'s client facts (ids `1 .. nc`, `nc ≤ 8`, sequence numbers below `2 ^ 10`), any
+list of distinct registered commands is shorter than `8 · 2 ^ 10 < 2 ^ 31`. -/
 theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
     (hrepr : ∀ x, mC.lookup x = S.cmds x)
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
       x.seq.toNat < 2 ^ 10)
-    (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ 6)
+    (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))
     (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length < 2 ^ 31 := by
-  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 6 ∧ x.seq.toNat < 2 ^ 10 := by
+  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 8 ∧ x.seq.toNat < 2 ^ 10 := by
     intro x hx
     obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg x hx)
     rw [← hrepr] at hc
     obtain ⟨⟨n, hn, -⟩, -, -, -, -, hs⟩ := hcl x c hc
-    exact ⟨(hdom _ _ hn).1, (hdom _ _ hn).2, hs⟩
+    have h8 := SwCounts.nc_le
+    exact ⟨(hdom _ _ hn).1, by have := (hdom _ _ hn).2; omega, hs⟩
   let f : CmdId → Nat := fun x => (x.cl.toInt.toNat - 1) * 2 ^ 10 + x.seq.toNat
   have hf : ∀ x ∈ l, ∀ y ∈ l, f x = f y → x = y := by
     intro x hx y hy he
@@ -1659,13 +1699,13 @@ theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       have := hf y (hsub (List.mem_cons_of_mem _ hy)) a (hsub (List.mem_cons_self ..)) he
       subst this; exact hn'.1 hy
   have hnd' : (l.map f).Nodup := key l (fun _ h => h) hnd
-  have hsub : l.map f ⊆ List.range (6 * 2 ^ 10) := by
+  have hsub : l.map f ⊆ List.range (8 * 2 ^ 10) := by
     intro n hn
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     rw [List.mem_range]
     simp only [f]
-    have : x.cl.toInt.toNat - 1 ≤ 5 := by omega
+    have : x.cl.toInt.toNat - 1 ≤ 7 := by omega
     have := Nat.mul_le_mul_right (2 ^ 10) this
     omega
   have := (List.subperm_of_subset hnd' hsub).length_le
@@ -2056,7 +2096,7 @@ theorem loc_bound {S : PState} {N : Nat} {fr : Bool} (hI : S.PInv N fr) {mC : GM
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
       x.seq.toNat < 2 ^ 10)
-    (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ 6) (r b : Nat) :
+    (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int)) (r b : Nat) :
     (S.loc r b).length < 2 ^ 31 :=
   cmds_bound hrepr hcl hdom _ (hI.loc_ok r b).1 (hI.loc_ok r b).2.1
 

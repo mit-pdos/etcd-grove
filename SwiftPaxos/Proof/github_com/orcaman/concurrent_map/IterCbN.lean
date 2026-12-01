@@ -39,7 +39,7 @@ section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [concurrent_map.Assumptions] [sync.Assumptions]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 
 end spec
 
@@ -47,7 +47,7 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [concurrent_map.Assumptions] [sync.Assumptions]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 
 set_option goose.wp.extras true
 

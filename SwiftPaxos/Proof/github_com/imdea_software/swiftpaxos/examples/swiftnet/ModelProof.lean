@@ -42,7 +42,7 @@ attribute [local instance] Dsv.netShaExts Dsv.netShaExtsSemantics Dsv.netShaExts
 
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [SwiftNetPkgState GF]
+variable [SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 variable [package_sem' : github_com.imdea_software.swiftpaxos.examples.swiftnet.Assumptions]
 variable [bvi : go.BasicIntoValInj]
 

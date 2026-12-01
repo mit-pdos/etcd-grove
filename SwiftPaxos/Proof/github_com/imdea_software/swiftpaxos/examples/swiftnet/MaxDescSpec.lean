@@ -25,7 +25,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 section maxDesc
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [SwiftNetPkgState GF]
+variable [SwiftNetPkgState GF] [SwCounts]
 
 /-- `serve`'s store of a valid configuration's `Desc` into `swift.MaxDescRoutines` (run.go's
 `swift.MaxDescRoutines = 100`) before `swift.New`, with the global's exclusive points-to, which

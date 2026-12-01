@@ -19,7 +19,7 @@ section proof
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
-variable [sync.Assumptions] [SwiftNetPkgState GF]
+variable [sync.Assumptions] [SwiftNetPkgState GF] [SwCounts]
 
 set_option goose.wp.extras true
 

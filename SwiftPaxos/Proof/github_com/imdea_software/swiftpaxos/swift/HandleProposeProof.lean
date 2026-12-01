@@ -38,21 +38,21 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section lemmas
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [sp.GobFmt]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [sp.GobFmt] [SwCounts]
 variable [swift.Assumptions]
 
 end lemmas
 
 section ctx
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
 variable [swift.Assumptions]
 
 end ctx
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions] [hook.Assumptions] [replica.Assumptions] [sync.Assumptions]
   [github_com.orcaman.concurrent_map.Assumptions]
 
@@ -495,7 +495,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   · iframe Hinv Hlb0
   imod (fupd_mask_mono (E1 := ↑sp.spN) (E2 := ⊤) (by simp)) $$ Hsm0 with %Hsm0
   imodintro
-  have hlen00 : s0.length ≤ 6 * 2 ^ 32 := by
+  have hlen00 : s0.length ≤ 8 * 2 ^ 32 := by
     have := swift.small_ids_len (s0.map Prod.fst) g9 (by
       intro y hy; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy; exact Hsm0 p hp)
     simpa using this
@@ -696,7 +696,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   · iframe Hinv Hlb0
   imod (fupd_mask_mono (E1 := ↑sp.spN) (E2 := ⊤) (by simp)) $$ Hsm with %Hsm
   imodintro
-  have hlen0 : s0.length ≤ 6 * 2 ^ 32 := by
+  have hlen0 : s0.length ≤ 8 * 2 ^ 32 := by
     have := swift.small_ids_len (s0.map Prod.fst) g9 (by
       intro y hy; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy; exact Hsm p hp)
     simpa using this

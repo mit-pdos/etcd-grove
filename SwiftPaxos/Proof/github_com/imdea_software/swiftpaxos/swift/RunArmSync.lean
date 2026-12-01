@@ -74,7 +74,7 @@ theorem sp.recoverSync_nodup (N : Nat) (reps : List (Nat × sp.Report)) :
 
 section ghost
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
 variable {γ : sp.Names} {γc γm γl : GName}
 
 /-- **A ballot's `MSync`**: its ballot is positive and its ids are distinct (`sync_ok`). -/
@@ -108,7 +108,7 @@ theorem sp.syncIs_facts (E : CoPset) (hE : ↑sp.spN ⊆ E) (b : Nat) (M : sp.Sy
 /-- An `MSync`'s length bound (`cmdIs_list_len` over `syncIs_cmdIs`). -/
 theorem sp.syncIs_len (E : CoPset) (hE : ↑sp.spN ⊆ E) (b : Nat) (M : sp.SyncMsg)
     (hnd : (M.map Prod.fst).Nodup) :
-    sp.inv γ γc γm γl ∗ sp.syncIs γ b M ⊢ |={E}=> ⌜M.length ≤ 6 * 2 ^ 10⌝ := by
+    sp.inv γ γc γm γl ∗ sp.syncIs γ b M ⊢ |={E}=> ⌜M.length ≤ 8 * 2 ^ 10⌝ := by
   iintro ⟨#Hinv, #HM⟩
   imod sp.syncIs_cmdIs E hE b M $$ [Hinv HM] with #Hl
   · iframe Hinv HM
@@ -139,7 +139,7 @@ end ghost
 
 section conv
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwCounts]
 variable [swift.Assumptions] [examples.swiftnet.Assumptions]
 
 /-- The Go map of a listing (first entry of a key wins, as `map.lookupL`). -/
@@ -360,7 +360,7 @@ end conv
 
 section arm
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions] [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions]
 variable [sync.Assumptions] [examples.swiftnet.Assumptions]
 

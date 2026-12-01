@@ -62,7 +62,7 @@ theorem PState.PInv_emptyInit (S : PState) (h : S.empty) (N : Nat) (fr : Bool) :
       fun x => by simp [hc, RState.init], by simp [hr, RState.repAt, RState.init]⟩
   · simp [hG]
 
-theorem nodeOf_lt {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k < 5 := by
+theorem nodeOf_lt {l : List GoString} {r k : Nat} (h : nodeOf l r = some k) : k < 7 := by
   unfold nodeOf at h
   cases hl : l[r]? with
   | none => rw [hl] at h; cases h
@@ -96,7 +96,7 @@ theorem nodeOf_inj {l : List GoString} (hnd : l.Nodup) {r1 r2 k : Nat}
       exact (List.Nodup.getElem?_inj l2 hnd).mp (e2.trans e1.symm) |>.symm
 
 section ghost
-variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt]
+variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCounts]
 variable {γ : Names} {γc γm γl : GName}
 
 instance nodeSt_timeless (k : Nat) (q : Qp) (st : RState) : Timeless (nodeSt γ k q st) := by

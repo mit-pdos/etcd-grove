@@ -75,7 +75,7 @@ end github_com.imdea_software.swiftpaxos
 section names
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF]
+variable [github_com.imdea_software.swiftpaxos.SwiftNetPkgState GF] [Perennial.github_com.imdea_software.swiftpaxos.SwCounts]
 variable [h : github_com.imdea_software.swiftpaxos.SwiftHyps GF]
 
 namespace bufio

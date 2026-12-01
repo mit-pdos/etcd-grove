@@ -28,7 +28,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 section proof
 variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCounts]
 variable [swift.Assumptions] [replica.Assumptions] [github_com.orcaman.concurrent_map.Assumptions]
   [sync.Assumptions] [examples.swiftnet.Assumptions] [dlog.Assumptions] [hook.Assumptions]
   [time.Assumptions] [config.Assumptions] [net.rpc.Assumptions]
@@ -86,14 +86,14 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   ihave ⟨%cf, #Hcf, %Hcfn⟩ := sp.cfg_confIs _ _ _ $$ Hcfg
   ihave %Hvalid := confIs_valid _ _ $$ Hcf
   obtain ⟨hka, hla, hip⟩ := Hpure
-  have hN : N = 3 ∨ N = 5 := by rw [← Hcfn.1]; exact Hvalid.1
+  have hN : 1 ≤ N ∧ N ≤ 7 := by rw [← Hcfn.1]; exact Hvalid.1
   subst HlN
   have hrid1 : uint.nat rid < l.length := by
     rcases Nat.lt_or_ge (uint.nat rid) l.length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hla; cases hla
   have hrid : 0 ≤ sint.Z rid ∧ sint.Z rid < l.length ∧ l.length ≤ 7 := by
-    have hl5 : l.length ≤ 5 := by omega
+    have hl5 : l.length ≤ 7 := by omega
     refine ⟨?_, ?_, by omega⟩ <;> word
   wp_apply wp_RNew al rid f addrs l false true false cfgp lg γ $$ [$Haddrs $Hlat] as %rr Hrr
   · ipureintro; exact hrid
@@ -171,7 +171,9 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   rw [hq0]
   wp_auto
   have hdiv : BitVec.sdiv (W64 (l.length : Int)) (W64 2) + W64 1 = W64 ((l.length : Int) / 2 + 1) := by
-    rcases hN with h | h <;> rw [h] <;> decide
+    have hl : l.length = 1 ∨ l.length = 2 ∨ l.length = 3 ∨ l.length = 4 ∨ l.length = 5 ∨
+        l.length = 6 ∨ l.length = 7 := by omega
+    rcases hl with h | h | h | h | h | h | h <;> rw [h] <;> decide
   rw [hdiv]
   wp_apply wp_qs rr DFrac.discard l.length go!"Quorum file is not provided" $$ [$Hnqf $RN] as %qs ⟨-, #Hqs⟩
   · ipureintro; omega

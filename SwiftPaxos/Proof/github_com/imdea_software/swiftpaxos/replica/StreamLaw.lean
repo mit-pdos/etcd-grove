@@ -24,7 +24,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 namespace sp
 
-variable [GobFmt]
+variable [GobFmt] [SwCounts]
 
 /-- After the frames of `done`, a type byte `c` and bytes `d`, in a prefix of the frames of the
 well-formed `ms`: `d` is a prefix of a well-formed message's body of type `c`. -/
