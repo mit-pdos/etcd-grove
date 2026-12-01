@@ -523,13 +523,29 @@ another priority, to resume from this branch).**
   countable, the range predicates `*In`, the senders `*Send` (with `_in`, `_null`), all six trees,
   `repList_of_sepL2`, the tree lemmas `treeWp_pmSingle/pmBatch/pmSlot/prop/propOpt`, and
   `pm_store` (ProposerMessage's store in `ReqSat`'s shape), proved.
-- Left in step 1: the stores of `DecideRequest`, `Decisions`, `RecorderResponse`, `DecideResponse`,
-  `Empty` (and the tree lemmas `decSlot`, `rrProp`/`rrPropOpt`, `drSingle`, `drBatch`), as `pm_store`;
-  then, with step 4, `PerTypeConsensus.lean`: six `ProtoMsgT` (`send := *Send`, `recv := rep* l
-  .discard`, `wireLen := (enc* m).length`, `tree := *Tree`, `blank`/`own` the zero/any struct),
-  `ReqSat`/`RepSat` from the stores and `*Send_null` (`BlankZero`/`OwnAny` by `.rfl` as
-  `PerTypeStringValue.lean`), `wireLen_ok` at the empty value, and the six registration axioms.
-- Step 2 (`grpc.WithInsecure` proved, `grpc.Dial` axiom and Go test) not started.
+- (resumed) Every store proved in `PerTypeConsensusDefs.lean`: `pm_store`, `dReq_store`, `decs_store`
+  (requests, `ReqSat`'s shape with the size premise as any `φ`), `rr_store`, `dResp_store`,
+  `empty_store` (replies, `repSat_of_recvOwn_true`'s shape), over the tree lemmas of every
+  sub-message. Left of step 1, with the switch (step 4/5): `PerTypeConsensus.lean`, six `ProtoMsgT`
+  (`send := *Send`, `recv := rep* l .discard`, `wireLen := (enc* m).length`, `tree := *Tree`,
+  `blank`/`own` the zero/any struct), `ReqSat`/`RepSat` from the stores and `*Send_null`
+  (`BlankZero`/`OwnAny` by `.rfl` as `PerTypeStringValue.lean`), `wireLen_ok` at the empty value, and
+  the six registration axioms.
+- Step 2 done: `grpc.WithInsecure` translated (`Code/google_golang_org/grpc.toml`: `WithInsecure`,
+  and grpc now imports `credentials/insecure`, so gen-init's grpc `Init`/`InitLinked` and ten
+  `PkgTable`s and SpecPlan's grpc `PkgInit` are regenerated; the cache's `insecure` instance moved
+  before grpc's in `Proof/go_etcd_io/etcd/cache/v3/Base.lean`), `Spec/`/`Proof/google_golang_org/grpc/
+  WithInsecure.lean` proved over the model (callee `insecure.NewCredentials.spec`). `grpc.Dial`:
+  `Spec/google_golang_org/grpc/Dial.lean` (the plan's draft, the passthrough condition inline: no
+  resolvers, `.transportCreds ∈ ds`, no per-RPC credentials, `passthroughByteOk` bytes, a leading
+  digit; post `err = nil`, `grpcConn conn [target] (unaryIcsOf ds) [] Ok`, `connCredsOk conn []`,
+  `grpcConnOpts conn (connOptsOf ds)`) and the axiom `EtcdGrove.grpc.Dial.wp_proof`
+  (`Proof/google_golang_org/grpc/Dial.lean`, justification in its docstring); Go test
+  `examples/dsverify/quepaxa/examples/raxospb/dial_test.go`, passing against grpc-go v1.84.0 and the
+  model (`GOTOOLCHAIN=go1.27.3 GOWORK=off models/grpc/gomodel.py examples/dsverify/quepaxa test
+  ./examples/raxospb`). Nothing links `Dial` or `WithInsecure` yet (step 5's `setupgRPC`). A full
+  `lake build` passed but for SpecPlan's grpc `PkgInit` (then regenerated and rebuilt with `SpecPlan`).
+  The `axiom`-skill review of `Dial` and of the registrations is not done.
 
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
