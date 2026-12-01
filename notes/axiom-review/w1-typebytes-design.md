@@ -1863,3 +1863,38 @@ other two spec texts). One spec text changed so far: `validSnapshotEntries.specP
 - `validSnapshotEntries.specPinned` (decided, §38.2/§39.1).
 Internal (not spec text): `walInv_readCommitReg`, `walInvBody_readReg`, `walInvBody_pinIdle`, `walInvBody_pinAll`,
 `walInv_openAll` gain the parameters/conjuncts above (forms decided under "internal lemmas").
+
+## 41. W1T-35 (2026-12-01): §40.2 item 1 done, Link regenerated; full build RED in `Unsaved` (WIP); stopped at the context limit
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t35-wip.patch` (`git apply` on the head; = W1T-34's patch plus this session's edits, the
+regenerated WAL `Link.lean` included; **no `sorry`**). Full build `20261201-010843-3596898` fails in ONE module,
+`Proof/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean:195`; its importers were not built.
+
+### 41.1 Done
+- `RestartAu.tInv_readAu` (internal): takes `P P2 : WalDur → Prop`, `hP : P d` and `□ (⌜P2 d⌝ ∨ walTornI (tWalDir
+  e.area) 0)`; its AU pre is `walDiskAtI … 0 d' ∗ ⌜P d'⌝ ∗ (⌜P2 d'⌝ ∨ walTornI … 0)` (ReadAll's shape). Checks.
+- `restartRead.wp_proof`: VSE's post folded into `#HL : ∃ L, walSnapsAt ps L ∗ (⌜L = walValidSnaps …⌝ ∨
+  walTornI (tWalDir e.area) 0)`; the newest-pair loop runs over `L`; `hnp1` = `openPos ∧ commitMono`, the persistent
+  `Hnp2` (`some pr = walNewestPair (walValidSnaps (walOpenRaise pr dc)…) ∨ walTornI … 0`) from `HLt`, `hdH`, `hdcut`.
+  VSE's `ic` and ReadAll's `i` are both `0`. Checks (`lean-check -a --fast`, 0 errors). WalTester's Spec files and
+  top-level statement untouched by this session (the WIP's WalTester diff is these two proof files only).
+- `etc/gen-link.py --walfs`: `wal.wp_Unsaved` gains `fmt.wp_ErrorfErrs` (the only change). All 68 gen-link modes
+  (gates' loop) and `gen-btree-link` match. `etc/tier-check.py --check`: ok (204 known).
+
+### 41.2 Next, in order
+1. **`Unsaved.lean:195`**: `ihave %hstl := preceipt_lt _ $$ Hstp` fails: `Hstp` is now `⧖ d.H.length ∗ (⌜¬ TailTorn
+   walCodec Mr d lay⌝ ∨ walTornI dir ic)` (`walInvBody_pinIdle`'s post, §40.1, RepairPin). Split it where it is
+   introduced (`⟨Hstp, Htorn⟩`) and use `Htorn` wherever W1T-33's Unsaved needed the disjunct (or drop it if unused).
+   W1T-34's "everything in the WAL checks" missed this file after the post changed.
+2. Rerun the full build (all roots). Then `etc/tcb-report.py --check` + `--collection` the three WAL collections
+   (`--check`): axioms/sorries/opaques must be unchanged. Tier-check once more.
+3. If green with no sorry: commit Lean + Spec + `Link.lean`; record the spec before/afters below.
+
+### 41.3 Spec before/afters (for the commit; texts as in the WIP, `git diff -- Spec`)
+- `wal.ValidSnapshotEntries.spec` post: `walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut)` →
+  `(walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨ WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L)`.
+- `WAL.ReadAll.spec` AU pre: `⌜some s = walNewestPair (walValidSnaps …) ∧ walOpenPos … s.1 ≤ d.unl ∧ walCommitMono …⌝`
+  → `⌜walOpenPos … s.1 ≤ d.unl ∧ walCommitMono …⌝ ∗ (⌜some s = walNewestPair (walValidSnaps …)⌝ ∨ WalFs.walTornI dir i)`.
+- `validSnapshotEntries.specPinned` success: `walSnapsAt ps (walValidSnaps …)` → `(walSnapsAt ps (walValidSnaps …) ∨
+  ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L)`.
