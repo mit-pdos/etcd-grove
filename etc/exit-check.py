@@ -82,6 +82,8 @@ def programs(defs):
     stmts = [r for r in walk("TopLevelRobustness.lean") if "Spec" in r.parts
              and "initialize'" in (ROOT / r).read_text(errors="replace")]
     for rel in sorted(walk("TopLevelDefs.lean")) + sorted(stmts):
+        if "Proof" not in rel.parts and "Spec" not in rel.parts:
+            continue  # (i76, 2026-12-01) a frozen test fixture (etc/kitlibs-check-test/): no program of ours
         part = part_of(rel)
         i = rel.parts.index("Proof" if "Proof" in rel.parts else "Spec")
         ns = list(rel.parts[i + 1:-1])

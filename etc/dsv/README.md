@@ -1,7 +1,8 @@
 # etc/dsv: one file per dsverify kit
 
 Each kit ported into the part `Dsverify/` (notes/dsv-paxos.md) has one file here, `<kit>.py`
-(`paxos.py`), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
+(`craq.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01,
+notes/paxos-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
 here (`goose.dsv_kits()`, in name order; files starting with `_`, the generator `kitgen.py` and the experiment scripts' `proxy.py` are skipped). The `Dsverify` lib's
 glob in `lakefile.toml` (`Dsverify.+`) already covers every kit's modules, and a kit's trust base is
 its own `etc/tcb-collections/dsv-<kit>.txt` (the gates glob that directory).
@@ -94,7 +95,7 @@ pdqsort's heapsort fallback overflows `2*root+1` past `2^62` elements (#18), so 
 sorts with `slices.Sort` and short-circuits the reads only while `len(keys) <= maxShortReads`
 (`1 << 20`; a read skipped completes by its own replies), proved over Perennial's `slices.wp_Sort`
 and `cmp.Less` at `int32` (`Spec/cmp/Less.lean`).
-Left premises: craq's `RpcHttpServe` (waits on S5), the go-redis and grpc `InitHyp`s, quepaxa's
+Left premises (craq's `RpcHttpServe` retired 2026-12-01 by Net's proved `http.ListenAndServe`, craq now a plain example, `notes/craq-plain-plan.md`): the go-redis and grpc `InitHyp`s, quepaxa's
 `QpVocab`, `GrpcHyp`, `GrpcWorldHyp` (an allocation law of the ghost state) and `MapHyp` (its `ivt`
 stands in for Perennial's `sorry` instances of `sync.Map`'s memory: a model fact).
 
@@ -115,8 +116,9 @@ this repository (notes/dsv-skill.md):
 1. Port the kit's Go into `examples/dsverify/<kit>/` (the fork as its own Go module, the kit package
    `examples/<kitpkg>` on `examples/lib/remote`: `kit.go` with `Orch()`, `Client(c)`, `Server(id)`).
 2. Write `etc/dsv/<kit>.py`: `GOOSE`, `PKGS`, `PROGRAMS` (and the rest of the table above), then its
-   `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` is the full example, `swiftpaxos.py`
-   a kit adopting only the boot tables): the roles and their machines, the codecs, the statement
+   `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` was the full example, at
+commits before 2026-12-01 (paxos is the plain part `Paxos/` since: notes/paxos-plain-plan.md); until 2026-12-01 `swiftpaxos.py`
+   was a kit adopting only the boot tables, now the part `SwiftPaxos/`): the roles and their machines, the codecs, the statement
    (theorem name, addresses, step bound, premises), and the Lean templates of each role (its share,
    its `wp_main`, ...).
 3. Run `etc/goose.py`, `etc/gen-init.py`, then `etc/dsv/kitgen.py <kit>`: the commands' mains,
