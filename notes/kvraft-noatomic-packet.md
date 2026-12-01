@@ -1293,3 +1293,27 @@ Estimate: 3–5 h, 3–4 full builds (the `GhostState` cone; `durWit` is in `own
 
 **Order.** T3a (rows 4–7: G1, G2, `splitAllowed` removed, the fold; the Go `CutOk` check kept, as at A) then T3b
 (rows 8–9: G3, the Go check removed).
+
+**T3b, where the drop witness lives (refined, 2026-12-01).** Let `u` be `ls.inprogress` (the first index of
+`nextUnstable`, where the next `Ready`'s batch starts) and `D` the `RawNode`'s `rs.dur` (the durable state the next
+batch is cut from, every handed-out batch applied: so the volatile log agrees with `D` below `u`, `LogPersistRel`,
+`HDt`). The invariant is the `RawNode`'s, not `PState`'s (which stays untouched): `rawDrop γ id rs ls :=
+⌜uint.nat u ≤ D.last⌝ -∗ dropW γ id D u`, persistent. Its maintenance, step by step:
+
+| step | `u` | why `rawDrop` holds after |
+|---|---|---|
+| `acceptReady` (hand-out) | the log's end + 1 | `D' = readyDurable …` ends at the batch's last index: `u' = D'.last + 1`, vacuous |
+| append at the end | unchanged | `D`, `u` unchanged |
+| `truncateAndAppend` at `t ≥ u` | unchanged | as before |
+| `truncateAndAppend` at `t < u` | `t` | `findConflict`: the new entry at `t` differs from the log's, which is `D`'s below `u`: new to `D`, in the new volatile log, so `cutWitV`'s clause B gives its `witE`: `dropW D t` |
+| `restore` (snapshot `(i, T)`) | `i + 1` | restored only if the volatile log does not hold `(i, T)`; if `D` holds it, the log differs from `D` at `i`, so `i ≥ u` and the old `dropW D u` serves (`u ≤ i`); the batch's snapshot case reads `dropW D u'` with `u' ≤ i` |
+| `stableTo`/`Advance`, the cut | — | `D` moves to the batch's durable state and `u` is past it: vacuous; `dropW` against the old `D` is dropped |
+| crash, restart | — | fresh `RawNode`: `u = D.last + 1` |
+
+The truncation row needs `raft.Step`'s post (through `RawNode.Step`) to hand the new log's `cutWitV` out (it is
+persistent, in `durWit`), and the conflict index's facts (`findConflict`'s post, `raftLog.maybeAppend`). The hand-out then
+gives, with `lagWit`: the batch's bounds (`ReadyFacts`: `e0.Index ≤ D.last + 1`, above the durable commit, so above
+`D.base`; a snapshot's index above it) and `rawDrop`. The cut laws (`durPers_cutLag_core` and `durPers_cut`) get a
+second witness form: the cut log is `D`'s up to the batch's first new position or below, and `dropW D u` gives an `okL`
+pair diverging at or below every dropped position (`hist_drop`: `D`'s own `hist` at the drop position against the
+witness's log).
