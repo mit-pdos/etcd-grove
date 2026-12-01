@@ -11,8 +11,9 @@ The statement's deployment `vr_dist.Deployment` (`Vr/Spec/.../vsrnet/TopLevelRob
   addresses `cfgAddrs` (the clients', then the servers'), the serve addresses `serveAddrs`, and the
   sizes `ns`, `nc`;
 * **`WF`**, the deployment Go's `vsrnet.WellFormed` accepts: 1 to 255 servers, 1 to `2 ^ 13`
-  clients, every address valid and distinct, the members increasing in go-vsr's order
-  (`ipv4port.lessAddr`). (go-vsr's parser takes every valid address: `ipv4port.parsesBack_of_addrOk`.)
+  clients, every address valid and distinct; the servers in any order (go-vsr's parser takes every
+  valid address, `ipv4port.parsesBack_of_addrOk`, and its `Less` is a strict total order on them,
+  `Proof/ipv4port/Rank.lean`).
 -/
 module
 
@@ -70,14 +71,12 @@ structure Deployment.WF (d : Deployment) : Prop where
   nc_le : d.nc ≤ maxClients
   nodup : d.addrs.Nodup
   ok : ∀ a ∈ d.addrs, Net.addrOk a = true
-  order : d.members.Pairwise (fun a b => ipv4port.lessAddr a b = true)
 
 instance Deployment.WF.decidable (d : Deployment) : Decidable d.WF :=
   decidable_of_iff (1 ≤ d.ns ∧ d.ns ≤ maxServers ∧ 1 ≤ d.nc ∧ d.nc ≤ maxClients ∧ d.addrs.Nodup ∧
-      (∀ a ∈ d.addrs, Net.addrOk a = true) ∧
-      d.members.Pairwise (fun a b => ipv4port.lessAddr a b = true))
-    ⟨fun ⟨a, b, c, e, f, g, i⟩ => ⟨a, b, c, e, f, g, i⟩,
-     fun ⟨a, b, c, e, f, g, i⟩ => ⟨a, b, c, e, f, g, i⟩⟩
+      (∀ a ∈ d.addrs, Net.addrOk a = true))
+    ⟨fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩,
+     fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩⟩
 
 theorem Deployment.members_sub (d : Deployment) : ∀ a ∈ d.members, a ∈ d.vsrAddrs :=
   fun a h => List.mem_append_right _ h

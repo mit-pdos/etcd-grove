@@ -14,7 +14,7 @@ public import Dsverify.Proof.raxos.examples.quepaxanet.KitAwait
 public import Dsverify.Proof.raxos.examples.quepaxanet.KitCodecFn
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Perennial.Spec.time.Sleep
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

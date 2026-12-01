@@ -24,7 +24,7 @@ public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeC
 public import Perennial.Spec.time.Sleep
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

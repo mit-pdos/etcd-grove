@@ -14,7 +14,7 @@ module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeDefs
 public import Perennial.Proof.time
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 
 @[expose] public section
 

@@ -14,9 +14,9 @@ public import Dsverify.Proof.github_com.gogo.protobuf.proto.Init
 public import Dsverify.Proof.github_com.gogo.protobuf.proto.Spec
 public import Dsverify.Proof.github_com.gogo.protobuf.gogoproto.Init
 public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
-public import Dsverify.Proof.os.signal.Init
-public import Dsverify.Proof.os.signal.Spec
-public import Dsverify.Proof.math.rand.Spec
+public import Proof.os.signal.Init
+public import Proof.os.signal.Spec
+public import Proof.math.rand.Spec
 
 @[expose] public section
 

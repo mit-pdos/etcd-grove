@@ -12,7 +12,7 @@ module
 
 public import Dsverify.Proof.google_golang_org.protobuf.proto.Marshal
 public import Dsverify.Proof.google_golang_org.protobuf.proto.Unmarshal
-public import Dsverify.Proof.math.rand.Seed
+public import Proof.math.rand.Seed
 public import Dsverify.Proof.time.Time__UTC
 public import Dsverify.Proof.sort.Ints
 public import Dsverify.Proof.fmt.Println
@@ -20,7 +20,7 @@ public import Dsverify.Spec.raxos.examples.quepaxanet.TopLevelRobustness
 public import Dsverify.Proof.raxos.examples.quepaxanet.Linked
 public import Dsverify.Proof.raxos.examples.quepaxanet.Mains
 public import Dsverify.Proof.raxos.examples.quepaxanet.Start
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
+public import Net.Statement.DistBridgeLis
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.orch.PkgTable
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client0.PkgTable
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client1.PkgTable
@@ -102,7 +102,7 @@ end boot
 theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 bvi
     hri hgri qv hgrpc hworld hmap σ g threads
-  refine github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.robust_of_distProtoLisRB
+  refine Net.robust_of_distProtoLisRB
     (GF := remoteGF) quepaxaKitAddrs kitLis (system σ) g threads
     (2 ^ 63) kitLis_pairwise kitLis_disj ?_
   intro G π hrb

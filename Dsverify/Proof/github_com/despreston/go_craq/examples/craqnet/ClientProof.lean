@@ -29,7 +29,7 @@ public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.KitS
 public import Dsverify.Proof.github_com.despreston.go_craq.Craq.LogHyp
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Perennial.Proof.time.Link
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Check
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient
 

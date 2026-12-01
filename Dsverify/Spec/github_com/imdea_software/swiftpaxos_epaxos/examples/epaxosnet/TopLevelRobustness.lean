@@ -33,7 +33,7 @@ Proved in `Dsverify/Proof/github_com/imdea_software/swiftpaxos_epaxos/examples/e
 -/
 module
 
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.TopLevelDefs
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.Treemap
 public import Net.Statement.DistDeploy

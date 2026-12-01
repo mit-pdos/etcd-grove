@@ -27,7 +27,8 @@ note() { echo "  [$((SECONDS - t0))s] $*"; }
 #      only, before any file of the solution is in W;
 #   2. the solution's agent-owned files are copied in: the files the project's HEAD adds, changes or
 #      deletes since the challenge commit under the kit's Lean trees, Dsverify/{Spec,Proof,Code,
-#      GeneratedProof}/<the kit's Go module path>; nothing else (a change elsewhere is listed and left out).
+#      GeneratedProof}/<the kit's Go module path> (a plain example's: its part, challenge.conf's
+#      `layout=`, in place of Dsverify); nothing else (a change elsewhere is listed and left out).
 #      Refused: a change to a fixed file (the challenge's CLAUDE.md, "Do not edit") or to any module of
 #      the statement's import closure (the statement would then be about something else), with one
 #      exception: the KitLibs file, when the challenge has a kitlibs-check (etc/kitlibs-check.py, or
@@ -43,11 +44,14 @@ note() { echo "  [$((SECONDS - t0))s] $*"; }
 tree_mode() {
     local CL=$G/lab/comparator TCONF=$G/lab/comparator/challenge.conf
     tconf() { sed -n "s/^$1=//p" "$TCONF" | head -1; }
-    local thm sol stmt gomod tree cc kit
+    local thm sol stmt gomod tree cc kit layout
     thm=$(tconf theorem); sol=$(tconf solution); stmt=$(tconf statement); gomod=$(tconf gomodule); tree=$(tconf tree)
+    # the Lean part the agent's files are in: Dsverify for a kit, the example's part for a plain one
+    layout=$(tconf layout); layout=${layout:-Dsverify}
     for v in thm sol stmt gomod tree; do [ -n "${!v}" ] || fail "$TCONF: no ${v}"; done
     cc=$(sed -n 's/^commit=//p' "$G/challenge" 2>/dev/null); [ -n "$cc" ] || fail "$G/challenge: no commit="
-    kit=$(sed -n 's/^kit: //p' "$G/CHALLENGE.txt"); [ -n "$kit" ] || fail "$G/CHALLENGE.txt: no kit"
+    # (a kit's challenge names its kit; a plain example's, etc/challenge-export.py, its example)
+    kit=$(sed -n 's/^\(kit\|example\): //p' "$G/CHALLENGE.txt" | head -1); [ -n "$kit" ] || fail "$G/CHALLENGE.txt: no kit or example"
     for x in "$CMP/bin/comparator" "$CMP/bin/lean4export" "$CMP/bin/landrun" "$TC/bin/lake"; do
         [ -x "$x" ] || fail "no $x"
     done
@@ -103,9 +107,9 @@ EOF
     # the solution's changes, classified (python: the statement's closure from the exported Lean)
     local root; root=$(echo "$gomod" | awk -F/ '{for (i=1; i<=NF; i++) {gsub(/[.-]/, "_", $i); printf "%s%s", (i>1 ? "/" : ""), $i}}')
     g "$P" diff --name-status --no-renames "$cc" HEAD >"$L/diff.txt"
-    python3 -I - "$WS" "$stmt" "$root" "$L/diff.txt" "$kfile" "$W/plan.txt" <<'EOF' >"$L/plan.log" 2>&1 || { cat "$L/plan.log"; fail "the solution changes files the check cannot accept"; }
+    python3 -I - "$WS" "$stmt" "$root" "$L/diff.txt" "$kfile" "$W/plan.txt" "$layout" <<'EOF' >"$L/plan.log" 2>&1 || { cat "$L/plan.log"; fail "the solution changes files the check cannot accept"; }
 import os, re, sys
-WS, stmt, root, diff, kfile, out = sys.argv[1:]
+WS, stmt, root, diff, kfile, out, layout = sys.argv[1:]
 IMP = re.compile(r'^\s*(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.]+)', re.M)
 def path(m): return m.replace(".", "/") + ".lean"
 seen, todo = set(), [stmt]
@@ -121,7 +125,7 @@ for l in open(os.path.join(WS, "CLAUDE.md")):
     if l.startswith("## "): on = l.strip() == "## Do not edit"
     mt = re.match(r"- `([^`\s]+\.lean)`$", l.strip())
     if on and mt: fixed.add(mt.group(1))
-own = re.compile(r"^Dsverify/(Spec|Proof|Code|GeneratedProof)/" + re.escape(root) + r"(/.*)?\.lean$")
+own = re.compile(r"^" + re.escape(layout) + r"/(Spec|Proof|Code|GeneratedProof)/" + re.escape(root) + r"(/.*)?\.lean$")
 take, left, bad = [], [], []
 for l in open(diff):
     st, f = l.rstrip("\n").split("\t", 1)
@@ -130,7 +134,7 @@ for l in open(diff):
         if f in closure and f != kfile: bad.append(f"{f}: in the statement's import closure ({st})")
         else: take.append(f"{st} {f}")
     else: left.append(f"{st} {f}")
-print(f"statement closure: {len(closure)} modules; fixed files: {len(fixed)}; kit Lean root: {root}")
+print(f"statement closure: {len(closure)} modules; fixed files: {len(fixed)}; the agent's Lean: {layout}/*/{root}")
 for x in left: print(f"left out (not agent-owned Lean): {x}")
 for x in bad: print(f"REFUSED {x}")
 if kfile and not any(t.endswith(" " + kfile) for t in take): print(f"note: the solution does not change {kfile}")

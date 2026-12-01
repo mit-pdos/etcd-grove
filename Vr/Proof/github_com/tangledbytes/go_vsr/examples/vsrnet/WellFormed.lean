@@ -1,17 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
 `vsrnet.WellFormed`'s proof: hraftnet's (the size checks, then the loop over `d.Addrs()` with the
-map `seen` of the addresses checked so far), then `InOrder`'s: the servers' go-vsr addresses parsed
-(`FromHostPort`, which succeeds on each, an `AddrOk` address: `ipv4port.fhp_of_addrOk`), and their
-parses pairwise increasing in `Less` (`WF.order`). A failing check returns `false` and `D` is not
-well formed.
+map `seen` of the addresses checked so far). A failing check returns `false` and `D` is not well
+formed.
 -/
 module
 
 public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.WellFormed
 public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment__Addrs
 public import Vr.Spec.github_com.tangledbytes.go_vsr.examples.vsrnet.AddrOk
-public import Vr.Proof.github_com.tangledbytes.go_vsr.Spec.ipv4port
 
 @[expose] public section
 
@@ -35,193 +32,6 @@ variable [package_sem : Assumptions]
 open vr_dist github_com.tangledbytes.go_vsr.pkg
 
 set_option goose.wp.extras true
-
-private theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
-  rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
-
-private theorem set_fill {A : Type} (ls : List A) (n : Nat) (z x : A) (hk : ls.length < n) :
-    (ls ++ List.replicate (n - ls.length) z).set ls.length x =
-      (ls ++ [x]) ++ List.replicate (n - (ls.length + 1)) z := by
-  obtain ⟨m, hm⟩ : ∃ m, n - ls.length = m + 1 := ⟨n - ls.length - 1, by omega⟩
-  rw [hm, show n - (ls.length + 1) = m by omega, List.replicate_succ, List.set_append_right _ _
-    (Nat.le_refl _), Nat.sub_self, List.set_cons_zero, List.append_assoc, List.singleton_append]
-
-/-- `InOrder(d)` on a deployment whose servers' go-vsr addresses are valid (`AddrOk`, so that each
-parses: `ipv4port.fhp_of_addrOk`): whether they increase in `Less`. -/
-abbrev InOrder.spec : Prop :=
-  ∀ (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (D : vr_dist.Deployment),
-  (∀ a ∈ D.members, Net.addrOk a = true) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet ∗
-      deployRepr v D }}
-    (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.InOrder)) (Val #v))
-  {{ (b : Bool), RET #b; ⌜b = true ↔ D.members.Pairwise (fun a b => ipv4port.lessAddr a b = true)⌝ }}
-
-set_option maxRecDepth 20000 in
-theorem InOrder.wp_proof
-    (wp_FromHostPort : ipv4port.IPv4Port.FromHostPort.spec_gen (GF := GF) (hG := hG))
-    (wp_Less : ipv4port.IPv4Port.Less.spec (GF := GF) (hG := hG)) :
-    InOrder.spec (GF := GF) (hG := hG) := by
-  intro v D hok
-  wp_start as #Hd
-  ihave #Hd' := Hd
-  iunfold deployRepr at Hd'
-  icases Hd' with ⟨#Hs, #Hc⟩
-  ihave %Hls := ownSlice_len _ _ _ $$ Hs
-  rw [List.length_map] at Hls
-  wp_auto
-  wp_apply (wp_slice_make2 (V := ipv4port.IPv4Port) v.Servers'.len) as %psl ⟨Hps, -⟩
-  · ipureintro; omega
-  rw [← Hls.1]
-  -- the servers' go-vsr addresses, parsed into `ps`
-  ihave HI : (∃ (k : Nat) (ls : List ipv4port.IPv4Port),
-      "i" ∷ i_ptr ↦ W64 k ∗
-      "Hps" ∷ psl ↦* (ls ++ List.replicate (D.servers.length - k) (zero_val ipv4port.IPv4Port)) ∗
-      "Hls" ∷ ([∗list] j ↦ w ∈ ls, ∃ a : GoString, ⌜D.members[j]? = some a⌝ ∗
-        ipv4port.ipParsed w a) ∗
-      "%Hk" ∷ ⌜k ≤ D.servers.length ∧ ls.length = k⌝ : IProp GF)
-    $$ [i Hps]
-  · iexists 0, ([] : List ipv4port.IPv4Port)
-    simp only [List.nil_append, Nat.sub_zero]
-    iframe
-    isplitl []
-    · iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True)))
-      itrivial
-    ipureintro
-    exact ⟨by omega, rfl⟩
-  wp_for HI
-  obtain ⟨Hk1, Hk2⟩ := Hk
-  wp_if_destruct
-  · have hk : k < D.servers.length := by word
-    rw [if_pos ⟨by word, by word⟩]
-    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
-    obtain ⟨sv, hsv⟩ : ∃ sv, D.servers[k]? = some sv := ⟨_, List.getElem?_eq_getElem hk⟩
-    icases ownSlice_elem_acc (sint.Z (W64 (k : Int))) sv.val v.Servers' DFrac.discard
-      (D.servers.map ServerAddrs.val) (by word) (by rw [hsk, List.getElem?_map, hsv]; rfl) $$ Hs
-      with ⟨Hel, -⟩
-    iStructNamed Hel
-    wp_auto
-    have hmem : sv.vsr ∈ D.members := List.mem_map_of_mem (List.mem_of_getElem? hsv)
-    obtain ⟨o, pt, hf, -⟩ := ipv4port.fhp_of_addrOk (hok _ hmem)
-    ihave %Hlps := ownSlice_len _ _ _ $$ Hps
-    rw [List.length_append, List.length_replicate] at Hlps
-    rw [if_pos ⟨by word, by word⟩]
-    icases ownSlice_elem_acc (sint.Z (W64 (k : Int))) (zero_val ipv4port.IPv4Port) psl (DFrac.own 1)
-      (ls ++ List.replicate (D.servers.length - k) (zero_val ipv4port.IPv4Port)) (by word)
-      (by rw [hsk, List.getElem?_append_right (by omega), Hk2, Nat.sub_self,
-        List.getElem?_replicate, if_pos (by omega)]) $$ Hps with ⟨He, Hps⟩
-    wp_apply wp_FromHostPort $$ [$He] as %e ⟨%pv, He, Hv⟩
-    rw [hf]
-    icases Hv with ⟨%he, Hp⟩
-    subst he
-    ihave Hps := Hps $$ He
-    wp_auto
-    wp_for_post
-    iframe
-    iexists (k + 1), ls ++ [pv]
-    rw [w64_succ, hsk, ← Hk2, set_fill _ _ _ _ (by omega)]
-    iframe
-    have hmk : D.members[ls.length]? = some sv.vsr := by
-      rw [Hk2]; simp [Deployment.members, List.getElem?_map, hsv]
-    isplitl []
-    · isplitl []
-      · ipureintro; rw [Nat.zero_add]; exact hmk
-      · iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True)))
-        itrivial
-    ipureintro
-    exact ⟨by omega, by simp⟩
-  have hkl : k = D.servers.length := by word
-  subst hkl
-  rw [Nat.sub_self, List.replicate_zero, List.append_nil]
-  have hlm : D.members.length = ls.length := by simp [Deployment.members, Hk2]
-  ihave %Hlps := ownSlice_len _ _ _ $$ Hps
-  ihave #Hls := Hls
-  -- the pairs of servers
-  ihave HI : (∃ (i : Nat), "i" ∷ i_ptr ↦ W64 i ∗
-      "%Hi" ∷ ⌜i ≤ ls.length ∧ ∀ x y, x < i → x < y → y < ls.length →
-        ipv4port.lessAddr (D.members.getD x []) (D.members.getD y []) = true⌝ : IProp GF)
-    $$ [i]
-  · iexists 0
-    iframe
-    ipureintro
-    exact ⟨by omega, fun x y hx => absurd hx (by omega)⟩
-  wp_for HI
-  obtain ⟨Hi1, Hi2⟩ := Hi
-  wp_if_destruct
-  · have hi : i < ls.length := by word
-    rw [w64_succ]
-    ihave HJ : (∃ (j : Nat), "j" ∷ j_ptr ↦ W64 j ∗
-        "%Hj" ∷ ⌜i + 1 ≤ j ∧ j ≤ ls.length ∧ ∀ y, i < y → y < j →
-          ipv4port.lessAddr (D.members.getD i []) (D.members.getD y []) = true⌝ : IProp GF)
-      $$ [j]
-    · iexists (i + 1)
-      iframe
-      ipureintro
-      exact ⟨Nat.le_refl _, hi, fun y h1 h2 => absurd h2 (by omega)⟩
-    wp_for HJ
-    obtain ⟨Hj1, Hj2, Hj3⟩ := Hj
-    wp_if_destruct
-    · have hj : j < ls.length := by word
-      obtain ⟨wi, hwi⟩ : ∃ w, ls[i]? = some w := ⟨_, List.getElem?_eq_getElem hi⟩
-      obtain ⟨wj, hwj⟩ : ∃ w, ls[j]? = some w := ⟨_, List.getElem?_eq_getElem hj⟩
-      ihave Hwi := BigSepL.bigSepL_lookup hwi $$ Hls
-      ihave Hwj := BigSepL.bigSepL_lookup hwj $$ Hls
-      icases Hwi with ⟨%sa, %hsa, #Hwi⟩
-      icases Hwj with ⟨%sb, %hsb, #Hwj⟩
-      rw [if_pos ⟨by word, by word⟩]
-      wp_apply (wp_load_slice_index _ _ _ _ wj (by word)) $$ [$Hps] as Hps
-      · ipureintro; rw [show (sint.Z (W64 (j : Int))).toNat = j by word]; exact hwj
-      rw [if_pos ⟨by word, by word⟩]
-      wp_auto
-      wp_method_call
-      wp_call
-      wp_apply (wp_load_slice_index _ _ _ _ wi (by word)) $$ [$Hps] as Hps
-      · ipureintro; rw [show (sint.Z (W64 (i : Int))).toNat = i by word]; exact hwi
-      wp_apply wp_Less wi wj sa sb $$ [$Hwi $Hwj]
-      have hga : D.members.getD i [] = sa := by simp [List.getD_eq_getElem?_getD, hsa]
-      have hgb : D.members.getD j [] = sb := by simp [List.getD_eq_getElem?_getD, hsb]
-      cases hl : ipv4port.lessAddr sa sb
-      · wp_auto
-        wp_for_post
-        wp_for_post
-        ispecialize HΦ $$ %false
-        iapply HΦ
-        ipureintro
-        refine ⟨fun h => (nomatch h), fun h => ?_⟩
-        have := List.pairwise_iff_getElem.1 h i j (by omega) (by omega) (by omega)
-        rw [(List.getElem_eq_iff (by omega)).2 hsa, (List.getElem_eq_iff (by omega)).2 hsb, hl] at this
-        exact this
-      · wp_auto
-        wp_for_post
-        iframe
-        iexists (j + 1)
-        rw [w64_succ]
-        iframe
-        ipureintro
-        refine ⟨by omega, by omega, fun y h1 h2 => ?_⟩
-        rcases Nat.lt_succ_iff_lt_or_eq.1 h2 with h2 | rfl
-        · exact Hj3 y h1 h2
-        · rw [hga, hgb]; exact hl
-    · have hjl : j = ls.length := by word
-      subst hjl
-      wp_for_post
-      iframe
-      iexists (i + 1)
-      rw [w64_succ]
-      iframe
-      ipureintro
-      refine ⟨by omega, fun x y hx hxy hy => ?_⟩
-      rcases Nat.lt_succ_iff_lt_or_eq.1 hx with hx | rfl
-      · exact Hi2 x y hx hxy hy
-      · exact Hj3 y hxy hy
-  have hil : i = ls.length := by word
-  subst hil
-  iapply HΦ
-  ipureintro
-  refine ⟨fun _ => ?_, fun _ => rfl⟩
-  refine List.pairwise_iff_getElem.2 (fun x y hx hy hxy => ?_)
-  have := Hi2 x y (by omega) hxy (by omega)
-  simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hx, List.getElem?_eq_getElem hy]
-    using this
 
 private theorem wf_false (Φ : val → IProp GF) (D : vr_dist.Deployment) (h : ¬ D.WF) :
     (True -∗ Φ #(decide D.WF)) ⊢ Φ #false := by
@@ -277,9 +87,7 @@ private theorem uint_len (w : w64) (n : Nat) (h : n = sint.nat w) (h0 : 0 ≤ si
   word
 
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
-    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG))
-    (wp_FromHostPort : ipv4port.IPv4Port.FromHostPort.spec_gen (GF := GF) (hG := hG))
-    (wp_Less : ipv4port.IPv4Port.Less.spec (GF := GF) (hG := hG)) :
+    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG)) :
     WellFormed.spec (GF := GF) (hG := hG) := by
   intro v D
   wp_start as #Hd
@@ -381,14 +189,7 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     subst hkl
     rw [List.take_length] at Hok
     try wp_auto
-    wp_apply (InOrder.wp_proof wp_FromHostPort wp_Less v D
-      (fun a ha => Hok.2.2 a (D.vsrAddrs_sub a (D.members_sub a ha)))) as %b %hb
-    · iframe #
-    cases b
-    · iapply (wf_false Φ D (fun h => by
-        have := hb.2 h.order; exact Bool.false_ne_true this)) $$ HΦ
-    · have hv := hb.1 rfl
-      iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2.1, hns.2.2.2, Hok.2.1, Hok.2.2, hv⟩) $$ HΦ
+    iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2.1, hns.2.2.2, Hok.2.1, Hok.2.2⟩) $$ HΦ
 
 end proof
 

@@ -9,10 +9,10 @@ module
 
 public import Dsverify.Proof.rabia.examples.rabianet.Kit
 public import Dsverify.Proof.rabia.examples.rabianet.KitModel
-public import Dsverify.Proof.rabia.examples.rabianet.ConnRead
+public import Net.Proof.net.ConnRead
 public import Dsverify.Proof.rabia.roles.server.Spec
 public import Dsverify.Proof.rabia.internal.config.Spec
-public import Dsverify.Proof.math.rand.Spec
+public import Proof.math.rand.Spec
 public import Net.Spec.log.Println
 public import Net.Spec.net.Dial
 public import Net.Spec.net.Listen
@@ -95,7 +95,7 @@ structure KitNetDeps : Prop where
   read : net.Conn.Read.spec (GF := GF) (hG := hG)
   write : net.Conn.Write.spec (GF := GF) (hG := hG)
   close : net.Conn.Close.spec (GF := GF) (hG := hG)
-  readFullLt : io.ReadFull.specLt (GF := GF) (hG := hG)
+  readFullLt : net.io.ReadFull.specLt (GF := GF) (hG := hG)
   calcConstants : Config.CalcConstants.spec (GF := GF)
   println : log.Println.spec (GF := GF) (hG := hG)
 

@@ -36,7 +36,7 @@ Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.
 -/
 module
 
-public import Dsverify.Proof.Bounds
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs
 public import Net.Statement.DistDeploy
 public import Robustness.Statement

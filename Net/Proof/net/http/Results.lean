@@ -35,7 +35,9 @@ net extension's `Listener.Accept`/`Close`, `OpError.Temporary`) and `http.Serve`
 contract (`Serve.specHandler`), both taking the two interim context specs as hypotheses; and
 `http.Serve(l, nil)` on an rpc listener (`Serve.wp_rpc`, `section serve_rpc`, 2026-11-25; an interim
 axiom before), over `Serve.wpHandler` given the two context axioms (`context.WithValue.wp_proofPtr`,
-`context.WithCancel.wp_proofValBg`, `Net/Proof/context/`) and `DefaultServeMux`'s dispatch.
+`context.WithCancel.wp_proofValBg`, `Net/Proof/context/`) and `DefaultServeMux`'s dispatch; and
+(2026-12-01) `Server.ListenAndServe` (over `net.Listen` and `Server.Serve`) and
+`http.ListenAndServe(a, nil)` serving net/rpc (`ListenAndServe.wp_rpc`, over it).
 
 net/url's escaping (2026-11-24, phase 7 S5; what the ServeMux runs on a request's path): `shouldEscape`,
 `ishex` (over net/url's fact `urlInit`: its table, proved by its initializer), `unhex`, `validEncoded`, `escape`,
@@ -138,6 +140,9 @@ public import Proof.bufio.Reader__Reset
 public import Net.Proof.net.http.Request__ProtoAtLeast
 public import Net.Proof.net.http.http1ServerSupportsRequest
 public import Net.Proof.net.http.Server__Serve
+public import Net.Proof.net.http.Server__ListenAndServe
+public import Net.Proof.net.http.ListenAndServe
+public import Net.Proof.net.Listen
 public import Net.Proof.net.http.ServeHandler
 public import Net.Proof.net.Listener__Accept
 public import Net.Proof.net.Listener__Close
@@ -456,6 +461,21 @@ theorem Serve.wp_rpc [log.Assumptions] : Serve.spec_rpc (GF := GF) (hG := hG) :=
   Serve.wp_proof_rpc (Serve.wpHandler context.WithValue.wp_proofPtr context.WithCancel.wp_proofValBg)
     net.url.PathUnescape.wp strings.wp_IndexByte strings.wp_Count net.url.URL.EscapedPath.wp
 
+/-- `Server.ListenAndServe`, over the net extension's `net.Listen` and `Server.Serve` (and so the two
+interim context hypotheses). -/
+theorem Server.ListenAndServe.wp [log.Assumptions]
+    (h_WithValue : context.WithValue.specPtr (GF := GF) (hG := hG))
+    (h_WithCancelBg : context.WithCancel.specValBg (GF := GF) (hG := hG)) :
+    Server.ListenAndServe.spec (GF := GF) (hG := hG) :=
+  Server.ListenAndServe.wp_proof net.Listen.wp_proof (Server.Serve.wp h_WithValue h_WithCancelBg)
+
+/-- `http.ListenAndServe(a, nil)` serving net/rpc (2026-12-01), over `Server.ListenAndServe.wp` with
+the two context axioms, as `Serve.wp_rpc`, and `DefaultServeMux`'s dispatch. -/
+theorem ListenAndServe.wp_rpc [log.Assumptions] : ListenAndServe.spec_rpc (GF := GF) (hG := hG) :=
+  ListenAndServe.wp_proof_rpc
+    (Server.ListenAndServe.wp context.WithValue.wp_proofPtr context.WithCancel.wp_proofValBg)
+    net.url.PathUnescape.wp strings.wp_IndexByte strings.wp_Count net.url.URL.EscapedPath.wp
+
 end serve_rpc
 
 end net.http
@@ -508,3 +528,5 @@ end Perennial
 #print axioms Perennial.net.http.Header.Get.wp_ro
 #print axioms Perennial.net.http.Header.Set.wp
 #print axioms Perennial.net.http.Serve.wp_rpc
+#print axioms Perennial.net.http.Server.ListenAndServe.wp
+#print axioms Perennial.net.http.ListenAndServe.wp_rpc

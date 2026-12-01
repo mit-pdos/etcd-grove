@@ -181,7 +181,7 @@ net/rpc's and net/http's package variables) and the allocation of the net/rpc wo
 addresses are proved, over `Net/`'s specs. The trust-boundary axioms the proof rests on are listed
 in `etc/tcb-collections/dsv-craq.txt`.
 Proved in `Dsverify/Proof/github_com/despreston/go_craq/examples/craqnet/TopLevelRobustness.lean`.''',
-        import_list=['public import Dsverify.Proof.Bounds',
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds',
                      f'public import Dsverify.Proof.{CRAQ}.examples.craqnet.TopLevelDefs',
                      f'public import Dsverify.Proof.{CRAQ}.Craq.HttpRpc',
                      'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',

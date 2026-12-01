@@ -10,7 +10,7 @@ module
 public import Dsverify.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.Interface
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import Perennial.Proof.fmt
-public import Dsverify.Proof.math.rand.IntnPos
+public import Proof.math.rand.IntnPos
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.OrchPartsDefs
 public import Proof.fmt.SprintfPure
 public import Perennial.Proof.fmt.Link
