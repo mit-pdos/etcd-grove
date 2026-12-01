@@ -626,12 +626,12 @@ and deps checks pass; the same test passes on upstream's code. **In the range.**
 
 **Upstream** (imdea-software/swiftpaxos `35c6936`) neither states nor enforces N = 2F+1: its README and
 `aws.conf` (5 replicas) say nothing about parity, and its launcher computes `f := (len(c.ReplicaAddrs) -
-1) / 2` for any replica count (`run.go:30`) with thrifty on (`epaxos/epaxos.go:136`). The even-N test
-(`nonissues/epaxos-even-replicas-disjoint-fast-quorums/evenn_test.go`), with the harness ported to
-upstream's package, fails there at N = 4 exactly as on the fork: the finding meets `issues/`'s bar
-(a Go test failing at an upstream commit, reached as upstream's launcher uses the code). The nonissue
-file says so; moving it to `issues/` (with an upstream report: the fork's `2F-1` fast quorum differs
-from upstream's `F + (F+1)/2`, but at N = 4 both are 2) is the lead's call.
+1) / 2` for any replica count (`run.go:30`) with thrifty on (`epaxos/epaxos.go:136`). The even-N test,
+with the harness ported to upstream's package, fails there at N = 4 as on the fork (upstream's fast
+quorum is `F + (F+1)/2`, the fork's `2F`: at N = 4 both are 2), and with replicas 1 and 3 executing
+before the other commit reaches them the two puts execute in different orders (key 1 ends `b` at
+replicas 0 and 1, `a` at 2 and 3): moved to `issues/epaxos-even-replicas-disjoint-fast-quorums.md`
+(2026-12-01, helper h51), its test run on upstream's code.
 
 **`WellFormed`**: `n%2 == 1 && n <= MaxReplicas` with `MaxReplicas = 1<<31 - 1` (N = 1 included);
 the header says why even N is excluded (outside N = 2F+1, the disjoint-fast-quorum example).
