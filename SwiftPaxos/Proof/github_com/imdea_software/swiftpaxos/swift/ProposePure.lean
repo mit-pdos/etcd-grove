@@ -129,7 +129,7 @@ theorem swift.lkDeps_mem (s : sp.Seq) (c : sp.Cmd) (z : sp.CmdId) (h : z ∈ sp.
 /-- GAP SWB-13: a proposal's dependencies are fewer than `2^62` and do not contain it, from its
 sequence's ids (duplicate-free, small: `IdBound.lean`). -/
 theorem swift.propDeps_wf (s : sp.Seq) (y : sp.CmdId) (c : sp.Cmd) (D : List sp.CmdId)
-    (hlen : s.length ≤ 8 * 2 ^ 32)
+    (hlen : s.length ≤ 32 * 2 ^ 32)
     (h2 : y ∉ (s.dropLast).map Prod.fst) (h3 : D = sp.lkDeps s.dropLast c) :
     D.length < 2 ^ 62 ∧ D ≠ [y] := by
   subst h3

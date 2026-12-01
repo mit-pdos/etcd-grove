@@ -1028,7 +1028,7 @@ theorem swift.pdOk_pdW (γ : sp.Names) (γc γm γl : GName) (E : CoPset) (hE : 
     imod (fupd_mask_mono (E1 := ↑sp.spN) (E2 := E) hE) $$ Hsm with %Hsm
     obtain ⟨hmem, hD, -⟩ := swift.propFacts_pre s B D P (toCmdId y) cc ld c0.N c0.r b Hs.1 Hs.2.1
       Hs.2.2.1 Hs.2.2.2.1 Hs.2.2.2.2.1 Hs.2.2.2.2.2.1 Hs.2.2.2.2.2.2.1 Hs.2.2.2.2.2.2.2.1
-    have hlen : s.length ≤ 8 * 2 ^ 32 := by
+    have hlen : s.length ≤ 32 * 2 ^ 32 := by
       have := swift.small_ids_len (s.map Prod.fst) Hs.2.2.2.2.2.2.2.2
         (by intro z hz; obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hz; exact Hsm q hq)
       simpa using this

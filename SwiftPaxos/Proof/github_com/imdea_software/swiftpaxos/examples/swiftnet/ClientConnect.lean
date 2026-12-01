@@ -99,7 +99,7 @@ theorem Sys.connect.wp_proof [SwCfg] (γ : SwiftNames netDistGF) (c : Nat) (hc :
   ihave %Hlens := swiftpaxos_dist.deployRepr_lens $$ Hrepr
   ihave %Hm := swiftpaxos_dist.deployRepr_master $$ Hrepr
   have hnc := nClients_bounds
-  have hc8 : c < 8 := by omega
+  have hc8 : c < 32 := by omega
   have hlen := len_le Hlens.2.2.1 Hlens.2.2.2 hnc.2
   ihave Hdd := typedPointsto_split _ _ _ $$ Hd
   simp only [TypedPointsto.typedPointstoDef]

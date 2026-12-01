@@ -61,7 +61,7 @@ namespace cnode
 def cidOf (c : Nat) : w32 := W32 ((c + 1 : Nat) : Int)
 
 /-- The predicted node of client id `cidOf c` is client machine `c`. -/
-theorem cidOf_pnode (c : Nat) (hc : c < 8) : (cidOf c).toNat - 1 = c := by
+theorem cidOf_pnode (c : Nat) (hc : c < 32) : (cidOf c).toNat - 1 = c := by
   unfold cidOf
   have : ((c + 1 : Nat) : Int) < 2 ^ 32 := by omega
   simp only [BitVec.toNat_ofInt]

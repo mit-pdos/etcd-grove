@@ -11,7 +11,7 @@ its node state (`computeSync_stepD`: `syncIs`, its order's `locAt`s and row toke
 * `MSync.Marshal`: the hypothesis `swift.MSync.marshalHG` (SyncFits.lean; proved:
   `swift.MSync.marshal_proofG`, MarshalSync.lean), at gob's package and `codecSet` (a premise
   here); its size premise `swift.syncFits` from the reports' registrations (`swift.repsOk_inv2`:
-  D13's bound and the values' `Cmd.wf`) and `sp.recoverSync_deps_len` (round 18).
+  D13's bound and the values' `Cmd.wf`) and `sp.recoverSync_deps_sum` (round 18; etcd-grove#76: two ids per entry in all).
 * `swift.Replica.handleNewLeaderAckNs.specI` and its proof over the callees' specs.
 -/
 module
@@ -155,7 +155,7 @@ theorem swift.Replica.handleNewLeaderAckNs.wp_proof (EpR : GMap swift.CommandId 
     · intro p hp
       obtain ⟨a, ha, re, hre, -, h2⟩ := sp.recoverSync_cmd N reps p hp
       rw [← h2]; exact Hreg.2 a ha re hre
-    · exact sp.recoverSync_deps_len N reps
+    · exact sp.recoverSync_deps_sum N reps
   -- the `MSync` to all (C18: the wire `MSync` chosen at the write)
   ihave #Hgob : isPkgInit (PROP := IProp netDistGF) pkg_id.encoding.gob $$ []
   · iPkgInit

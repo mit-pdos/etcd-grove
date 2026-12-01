@@ -51,11 +51,13 @@ const (
 	// (N = 22: 2 GB; notes/swiftpaxos-plain-plan.md, §1).
 	MaxReplicas uint64 = 30
 	// MaxClients: a bound of the proof, not of the code (whose client IDs are int32): the new
-	// leader's MSync carries every client's commands, at most MaxOps of each, and its gob
+	// leader's MSync carries every client's commands, fewer than MaxOps of each, and its gob
 	// encoding must stay under the size encoding/gob's axioms bound (2^31 bytes of the measure
-	// swift.syncFits_of counts: 2^16 + 24 + 16*(E+1) bytes per entry for E entries), which
-	// clients*2^10 entries meet for up to 9 clients (notes/swiftpaxos-plain-plan.md, §1).
-	MaxClients uint64 = 8
+	// swift.syncFits_of counts: about 2^16 + 120 bytes per entry, a command depending on at most
+	// two others per entry in all), which clients*1000 entries meet for up to 32 clients. The
+	// code's own limit is about 130 clients (gob refuses a message over 2^33 bytes;
+	// notes/swiftpaxos-plain-plan.md, §1).
+	MaxClients uint64 = 32
 )
 
 // RPCOff is a replica's net/rpc port's offset above its SwiftPaxos port: the master dials replica

@@ -6,7 +6,7 @@ imdea-software/swiftpaxos, run swift-n2nofast-1, and our driver, `examples/dsver
 master's machine's SwiftPaxos and configuration addresses, each replica machine's SwiftPaxos and
 configuration addresses, each client machine's serve, configuration and start addresses), passed
 to every machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d`
-(Go's `swiftnet.WellFormed`: 1 to 30 replicas, 1 to 8 clients; every address valid, and each
+(Go's `swiftnet.WellFormed`: 1 to 30 replicas, 1 to 32 clients; every address valid, and each
 replica's net/rpc address, its port plus 1000, too; all of them distinct; and the master's and each
 replica's port the port of no other address) and returns at once if the check fails, so the
 statement takes no premise on `d`: on a malformed deployment every machine stops after its check.
@@ -14,8 +14,9 @@ The bounds: the proof's quorum arithmetic is for at most 30 replicas (each leade
 fast quorums fit an int32; the code's own limit is 34 replicas, past which its int32 counts of a
 leader's quorums wrap, and a replica enumerates every majority quorum at its start, in time and
 memory about `2 ^ N`); the new leader's gob-encoded `MSync` carries every client's
-commands and must stay under encoding/gob's size bound, which 8 clients of at most 1000 operations
-each meet; the master dials each replica's net/rpc server at its port plus 1000; the master and the
+commands and must stay under the size bound of encoding/gob's axioms (`2 ^ 31` bytes), which 32
+clients of at most 1000 operations each meet (the code's own limit, gob's `2 ^ 33` bytes, is about
+130 clients); the master dials each replica's net/rpc server at its port plus 1000; the master and the
 replicas listen at their port on every local address, which the net extension lets take every
 address with that port. The machines (`swiftpaxos_dist.machines d σ`, from the local states `σ k`),
 none of which crashes:

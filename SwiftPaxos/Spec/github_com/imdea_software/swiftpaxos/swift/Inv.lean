@@ -620,7 +620,7 @@ def invBody (γ : Names) (γc γm γl : GName) : IProp netDistGF :=
     ([∗map] cl ↦ n ∈ mQ, ghostMapElem γ.seqs cl (DFrac.own (1 : Qp).half) n) ∗
     ⌜∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
-      x.seq.toNat < 2 ^ 10⌝ ∗
+      x.seq.toNat < 1000⌝ ∗
     -- an invoked command is registered (C12); a tracked client's id is in `1 .. nc` (C13, D13)
     ⌜(∀ x c, Ev.inv x c ∈ SHist.hist sh → mC.lookup x = some c) ∧
       (∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))⌝ ∗
@@ -1077,11 +1077,12 @@ theorem monoList_halves {A : Type} [Pos.Countable A] (γh : GName) (l : List A) 
   conv => lhs; rw [← Qp.half_add_half 1]
   exact (monoListAuthOwn_fractional γh l).fractional _ _
 
-/-- Client node `c`'s id `c + 1` as an `int32`, for the at most eight clients. -/
-theorem w32_succ_toInt {c : Nat} (h : c < 8) :
+/-- Client node `c`'s id `c + 1` as an `int32`, for the at most 32 clients. -/
+theorem w32_succ_toInt {c : Nat} (h : c < 32) :
     (W32 (((c : Nat) + 1 : Nat) : Int)).toInt = (c : Int) + 1 := by
-  rcases c with _ | _ | _ | _ | _ | _ | _ | _ | c
-  all_goals first | decide | omega
+  rw [show (((c : Nat) + 1 : Nat) : Int) = (c : Int) + 1 by omega]
+  simp only [W32]; rw [BitVec.toInt_ofInt]
+  exact Int.bmod_eq_of_le (by omega) (by omega)
 
 /-- The clients' ids `1 .. nc` are distinct. -/
 theorem clientIds_nodup :
@@ -1659,30 +1660,30 @@ theorem doneRes_agree (x : CmdId) (o1 o2 : List w8) :
   iapply ghostMapElem_agree $$ H1 H2
 
 /-- **The registered commands are fewer than `2 ^ 31`** (decision D13, GAP M-c of the swift
-group): from `invBody`'s client facts (ids `1 .. nc`, `nc ≤ 8`, sequence numbers below `2 ^ 10`), any
-list of distinct registered commands is shorter than `8 · 2 ^ 10 < 2 ^ 31`. -/
+group): from `invBody`'s client facts (ids `1 .. nc`, `nc ≤ 32`, sequence numbers below `MaxOps` = 1000), any
+list of distinct registered commands is shorter than `32 · 1000 < 2 ^ 31`. -/
 theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
     (hrepr : ∀ x, mC.lookup x = S.cmds x)
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
-      x.seq.toNat < 2 ^ 10)
+      x.seq.toNat < 1000)
     (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))
     (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length < 2 ^ 31 := by
-  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 8 ∧ x.seq.toNat < 2 ^ 10 := by
+  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 32 ∧ x.seq.toNat < 1000 := by
     intro x hx
     obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg x hx)
     rw [← hrepr] at hc
     obtain ⟨⟨n, hn, -⟩, -, -, -, -, hs⟩ := hcl x c hc
     have h8 := SwCounts.nc_le
     exact ⟨(hdom _ _ hn).1, by have := (hdom _ _ hn).2; omega, hs⟩
-  let f : CmdId → Nat := fun x => (x.cl.toInt.toNat - 1) * 2 ^ 10 + x.seq.toNat
+  let f : CmdId → Nat := fun x => (x.cl.toInt.toNat - 1) * 1000 + x.seq.toNat
   have hf : ∀ x ∈ l, ∀ y ∈ l, f x = f y → x = y := by
     intro x hx y hy he
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     obtain ⟨hy1, hy2, hy3⟩ := hb y hy
     simp only [f] at he
     have h1 : x.cl.toInt.toNat = y.cl.toInt.toNat := by
-      have := Nat.div_add_mod' ((x.cl.toInt.toNat - 1) * 2 ^ 10 + x.seq.toNat) (2 ^ 10)
+      have := Nat.div_add_mod' ((x.cl.toInt.toNat - 1) * 1000 + x.seq.toNat) (1000)
       omega
     have h2 : x.seq.toNat = y.seq.toNat := by omega
     have hcl : x.cl = y.cl := BitVec.toInt_inj.mp (by omega)
@@ -1700,14 +1701,14 @@ theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       have := hf y (hsub (List.mem_cons_of_mem _ hy)) a (hsub (List.mem_cons_self ..)) he
       subst this; exact hn'.1 hy
   have hnd' : (l.map f).Nodup := key l (fun _ h => h) hnd
-  have hsub : l.map f ⊆ List.range (8 * 2 ^ 10) := by
+  have hsub : l.map f ⊆ List.range (32 * 1000) := by
     intro n hn
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     rw [List.mem_range]
     simp only [f]
-    have : x.cl.toInt.toNat - 1 ≤ 7 := by omega
-    have := Nat.mul_le_mul_right (2 ^ 10) this
+    have : x.cl.toInt.toNat - 1 ≤ 31 := by omega
+    have := Nat.mul_le_mul_right (1000) this
     omega
   have := (List.subperm_of_subset hnd' hsub).length_le
   rw [List.length_map, List.length_range] at this
@@ -2096,7 +2097,7 @@ theorem loc_bound {S : PState} {N : Nat} {fr : Bool} (hI : S.PInv N fr) {mC : GM
     {mQ : GMap w32 Nat} (hrepr : ∀ x, mC.lookup x = S.cmds x)
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
-      x.seq.toNat < 2 ^ 10)
+      x.seq.toNat < 1000)
     (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int)) (r b : Nat) :
     (S.loc r b).length < 2 ^ 31 :=
   cmds_bound hrepr hcl hdom _ (hI.loc_ok r b).1 (hI.loc_ok r b).2.1

@@ -114,7 +114,7 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   have hC := uint_len _ _ Hlc.1 Hlc.2
   have h1 : uint.Z (W64 1) = 1 := rfl
   have h7 : uint.Z (W64 30) = 30 := rfl
-  have h8 : uint.Z (W64 8) = 8 := rfl
+  have h8 : uint.Z (W64 32) = 32 := rfl
   wp_auto
   wp_if_destruct
   · iapply (wf_false Φ D (fun h => by

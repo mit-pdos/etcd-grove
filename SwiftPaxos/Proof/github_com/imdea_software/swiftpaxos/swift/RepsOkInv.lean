@@ -103,24 +103,24 @@ theorem cmds_len [SwCfg] {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
     (hrepr : ∀ x, mC.lookup x = S.cmds x)
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
-      x.seq.toNat < 2 ^ 10)
+      x.seq.toNat < 1000)
     (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))
-    (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length ≤ 8 * 2 ^ 10 := by
-  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 8 ∧ x.seq.toNat < 2 ^ 10 := by
+    (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length ≤ 32 * 1000 := by
+  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 32 ∧ x.seq.toNat < 1000 := by
     intro x hx
     obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg x hx)
     rw [← hrepr] at hc
     obtain ⟨⟨n, hn, -⟩, -, -, -, -, hs⟩ := hcl x c hc
     have h8 := SwCounts.nc_le
     exact ⟨(hdom _ _ hn).1, by have := (hdom _ _ hn).2; omega, hs⟩
-  let f : CmdId → Nat := fun x => (x.cl.toInt.toNat - 1) * 2 ^ 10 + x.seq.toNat
+  let f : CmdId → Nat := fun x => (x.cl.toInt.toNat - 1) * 1000 + x.seq.toNat
   have hf : ∀ x ∈ l, ∀ y ∈ l, f x = f y → x = y := by
     intro x hx y hy he
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     obtain ⟨hy1, hy2, hy3⟩ := hb y hy
     simp only [f] at he
     have h1 : x.cl.toInt.toNat = y.cl.toInt.toNat := by
-      have := Nat.div_add_mod' ((x.cl.toInt.toNat - 1) * 2 ^ 10 + x.seq.toNat) (2 ^ 10)
+      have := Nat.div_add_mod' ((x.cl.toInt.toNat - 1) * 1000 + x.seq.toNat) (1000)
       omega
     have h2 : x.seq.toNat = y.seq.toNat := by omega
     have hcl : x.cl = y.cl := BitVec.toInt_inj.mp (by omega)
@@ -138,14 +138,14 @@ theorem cmds_len [SwCfg] {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       have := hf y (hsub (List.mem_cons_of_mem _ hy)) a (hsub (List.mem_cons_self ..)) he
       subst this; exact hn'.1 hy
   have hnd' : (l.map f).Nodup := key l (fun _ h => h) hnd
-  have hsub : l.map f ⊆ List.range (8 * 2 ^ 10) := by
+  have hsub : l.map f ⊆ List.range (32 * 1000) := by
     intro n hn
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     rw [List.mem_range]
     simp only [f]
-    have : x.cl.toInt.toNat - 1 ≤ 7 := by omega
-    have := Nat.mul_le_mul_right (2 ^ 10) this
+    have : x.cl.toInt.toNat - 1 ≤ 31 := by omega
+    have := Nat.mul_le_mul_right (1000) this
     omega
   have := (List.subperm_of_subset hnd' hsub).length_le
   simpa using this
@@ -211,7 +211,7 @@ command's value is shorter than `2^16` (`Cmd.wf`, the registrations' fact behind
 C20). -/
 def RepsReg (reps : List (Nat × Report)) : Prop :=
   (∀ l : List CmdId, l.Nodup → (∀ x ∈ l, ∃ a ∈ reps, ∃ e ∈ a.2.entries, e.id = x) →
-    l.length ≤ 8 * 2 ^ 10) ∧
+    l.length ≤ 32 * 1000) ∧
   (∀ a ∈ reps, ∀ e ∈ a.2.entries, e.cmd.val.length < 2 ^ 16)
 
 /-- **`RepsOk` from the reports' facts**: a majority's `reported` facts for ballot `b'`
@@ -253,13 +253,13 @@ theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : 
       exact (Hcl e.id e.cmd hc).2.1
     have hsize : (reps.flatMap (·.2.entries)).length < 2 ^ 31 := by
       have hlen := (swift.majority_facts hmaj hN.1).2.2.1
-      have h1 := sp.flatMap_len_le reps (·.2.entries) (8 * 2 ^ 10) (fun a ha => by
+      have h1 := sp.flatMap_len_le reps (·.2.entries) (32 * 1000) (fun a ha => by
         have hro := HI.rep_ok a.1 b' a.2 (hrep a ha)
         have := sp.cmds_len Hrepr.cmds Hcl Hdom.2 _ (sp.rep_ids_nodup HI hro) (fun x hx => by
           obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
           rw [((sp.PState.repOk_parts hro).2.2.2.2.2.2.2.2 e he).1]; simp)
         simpa using this)
-      have : reps.length * (8 * 2 ^ 10) ≤ 30 * (8 * 2 ^ 10) := Nat.mul_le_mul_right _ (by omega)
+      have : reps.length * (32 * 1000) ≤ 30 * (32 * 1000) := Nat.mul_le_mul_right _ (by omega)
       omega
     have hreg : RepsReg reps := by
       refine ⟨fun l' hnd hl => sp.cmds_len Hrepr.cmds Hcl Hdom.2 l' hnd (fun x hx => ?_),

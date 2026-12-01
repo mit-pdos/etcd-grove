@@ -300,7 +300,7 @@ node's future words lose the invocation's. -/
 theorem l2_invoke (E : CoPset) (hE : ↑spN ⊆ E) (x : CmdId) (c : Cmd)
     (Ψ : List w8 → IProp netDistGF) (γΨ : GName) (W' : List w64) :
     ⌜x.cl.toInt ≥ 1 ∧ (c.isPut ∨ c.isGet) ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
-      x.seq.toNat < 2 ^ 10⌝ ∗
+      x.seq.toNat < 1000⌝ ∗
     inv γ γc γm γl ∗ allPredsReg γ γc ∗ clientSeq γ x.cl x.seq.toNat ∗ cmdAU γl c Ψ ∗
     savedPredOwn γΨ .discard Ψ ∗
     ghostMapElem γ.pred (PNode.cl (clOf x)) (DFrac.own (1 : Qp).half) (encP (.inv x c) ++ W') ⊢

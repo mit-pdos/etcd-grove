@@ -3,8 +3,8 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/IdBound.lean (lab
 -/
 /-
 GAP SWB-13 (round 14): a registered command's id is small (`sp.inv`'s body: its client is a
-tracked one, `1 ≤ cl ≤ nc ≤ 8`, and its number is below `2^10`), so a duplicate-free list of
-registered ids is shorter than `8·2^32` — below `2^62`, what a fast ack's `depWf` needs.
+tracked one, `1 ≤ cl ≤ nc ≤ 32`, and its number is below `1000`), so a duplicate-free list of
+registered ids is shorter than `32·2^32` — below `2^62`, what a fast ack's `depWf` needs.
 -/
 module
 
@@ -26,13 +26,13 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- A small id (see the file header). -/
-def swift.idSmall (x : sp.CmdId) : Prop := 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 8
+def swift.idSmall (x : sp.CmdId) : Prop := 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 32
 
 /-- A duplicate-free list of small ids has at most `8·2^32` entries. -/
 theorem swift.small_ids_len (l : List sp.CmdId) (hnd : l.Nodup) (hs : ∀ x ∈ l, swift.idSmall x) :
-    l.length ≤ 8 * 2 ^ 32 := by
+    l.length ≤ 32 * 2 ^ 32 := by
   let f : sp.CmdId → Nat := fun x => (x.cl.toNat - 1) * 2 ^ 32 + x.seq.toNat
-  have hcl : ∀ x ∈ l, 1 ≤ x.cl.toNat ∧ x.cl.toNat ≤ 8 := by
+  have hcl : ∀ x ∈ l, 1 ≤ x.cl.toNat ∧ x.cl.toNat ≤ 32 := by
     intro x hx
     obtain ⟨h1, h2⟩ := hs x hx
     have h3 := swift.cl_toNat_lt _ h1
@@ -55,13 +55,13 @@ theorem swift.small_ids_len (l : List sp.CmdId) (hnd : l.Nodup) (hs : ∀ x ∈ 
     rw [BitVec.toNat_inj] at h1 h2
     subst h1; subst h2; rfl
   have hm : (l.map f).Nodup := swift.nodup_map_on f l hinj hnd
-  have := swift.nodup_nat_len hm (n := 8 * 2 ^ 32) (by
+  have := swift.nodup_nat_len hm (n := 32 * 2 ^ 32) (by
     intro a ha
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
     obtain ⟨a1, a2⟩ := hcl x hx
     have := x.seq.isLt
     simp only [f]
-    have : (x.cl.toNat - 1) * 2 ^ 32 ≤ 7 * 2 ^ 32 := Nat.mul_le_mul_right _ (by omega)
+    have : (x.cl.toNat - 1) * 2 ^ 32 ≤ 31 * 2 ^ 32 := Nat.mul_le_mul_right _ (by omega)
     omega)
   simpa using this
 

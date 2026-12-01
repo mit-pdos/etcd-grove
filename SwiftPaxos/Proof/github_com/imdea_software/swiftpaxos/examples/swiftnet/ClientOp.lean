@@ -46,7 +46,7 @@ theorem slotUpd_lin {St J I O : Type} (R : RBase netDistGF St J I O) (i : I) (Φ
 commit, the client ready at `sq + 1`. -/
 theorem wp_put (wp_Write : client.BufferClient.Write.spec) (γ : SwiftNames netDistGF) (γk : GName)
     (b : Loc) (cid : w32) (sq : Nat) (i : KIn) (hput : i.put = true) (vsl : GoSlice)
-    (hlen : i.val.length < 2 ^ 16) (hs : sq < 2 ^ 10) (Q : BStr → IProp netDistGF) :
+    (hlen : i.val.length < 2 ^ 16) (hs : sq < 1000) (Q : BStr → IProp netDistGF) :
     ⊢ ∀ Ψ : val → IProp netDistGF,
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
         client.ready b γ.sp γ.conf γ.mem γ.lin cid sq ∗ vsl ↦*□ i.val ∗
@@ -67,7 +67,7 @@ theorem wp_put (wp_Write : client.BufferClient.Write.spec) (γ : SwiftNames netD
 returned slice holding the output's bytes. -/
 theorem wp_get (wp_Read : client.BufferClient.Read.spec) (γ : SwiftNames netDistGF) (γk : GName)
     (b : Loc) (cid : w32) (sq : Nat) (i : KIn) (hget : i.put = false)
-    (hs : sq < 2 ^ 10) (Q : BStr → IProp netDistGF) :
+    (hs : sq < 1000) (Q : BStr → IProp netDistGF) :
     ⊢ ∀ Ψ : val → IProp netDistGF,
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
         client.ready b γ.sp γ.conf γ.mem γ.lin cid sq ∗
@@ -209,7 +209,7 @@ theorem op1.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat)
       ipureintro; unfold maxOps at hj ⊢; omega
     ileft; ipureintro; rfl
   subst Hv
-  have hsq : sq < 2 ^ 10 := by unfold maxOps at hj; omega
+  have hsq : sq < 1000 := by unfold maxOps at hj; omega
   have hj1 : uint.nat (j + W64 1) = uint.nat j + 1 := by unfold maxOps at hj; word
   wp_auto
   cases hp : i.put
