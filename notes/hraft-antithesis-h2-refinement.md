@@ -2022,7 +2022,31 @@ Open: item 6 (XV's mirror, `XferH`, `AntOpenAt.xfer`), §12.8.f M-1..M-9, the mi
 `tnPart`. Builds: TopLevelRobustness (`b3`), then the five targets (`final`); axioms of `hraft_antithesis_robust_nocrash_of'`
 unchanged (`propext, Classical.choice, Quot.sound, net.http.wp_initialize'`).
 
+### Helper ib (2026-12-01): XV's mirror built, `XferH` proved, `AntOpenAt` empty; `hraft_antithesis_robust_nocrash` with no hypothesis
+
+Branch `hraft-antithesis-h2b-ib/2026-12-01` (from ia's `22ee5f90ba`). §12.8.h has the amended rows (written before the
+build's last fixes) and the row table over `XvRel`. Built (client-side only, `examples/antithesis/`: no raft, tracer,
+Go, `Code/`, `Sim/`, trusted or statement change; the spec file untouched):
+- the mirror `xvH γ i (xfer, tnIn)` (`AntNames.xm`, allocated with the epoch names: `epX = epXR ∗` the report state's
+  half, `ant_chInit` puts it in `antRV`); the generic report steps keep it (`hxt` by `rfl`), the moving sites use the
+  `X` variants (`antV_reportKeepLX`/`KeepX`, `RepAccVX`, `ant_wrStepX`) and update both halves (`roleSI_xm*`);
+- the token's half moved from `pvPart` to `tnPart` (`xvP`, `XvRel`); `pv_close3` loses its side condition;
+- the received TimeoutNow `rd` (`AntNames.rd`) with the obligation's idle token deposited (`ant_tnRcvG`,
+  `roleSI_tnRcv`, `roleSI_taEnd`; `ant_endRepG` takes a frame `Z`);
+- `XferH` restated (the token, the mirror, the deposit receipt lent) and proved, `ant_xferH`; `RepAccVF` lends the
+  receipt (`dep`);
+- `AntOpenAt`, `antOpenLaws`, `hraft_antithesis_robust_nocrash_of'` removed; `antSrvLaws_holds : antSrvLaws.law`;
+  `TopLevelRobustness.lean`: `theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec`, axioms
+  `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+
+Open: the TCB collection (the lead's). Builds: TopLevelRobustness (`b3`), the five targets (`final`).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
+
+- (helper ib, 2026-12-01) §12.8.h: XV's mirror built (M-1..M-9), `XferH` proved (`ant_xferH`), `AntOpenAt` empty and
+  removed with `antOpenLaws` and `hraft_antithesis_robust_nocrash_of'`; `hraft_antithesis_robust_nocrash` proved with no
+  hypothesis. Rows amended: the token's half in `tnPart` (XV across parts), `rd` with the idle token deposited (TI/M-6:
+  the receive of this flight), `XferH` over the mirror and the deposit receipt (M-8). Open: the TCB collection (lead).
 
 - (helper ia, 2026-12-01) §12.8.g: hz's items 1-5 built; `TnRoleH` proved (`ant_tnRoleH`), `AntOpenAt.rxTn` deleted.
   Rows T-1/T-2 (the parked token keyed on `AntNames.xo`, not `tnA`: a reply can be reported before raft's send wand),
@@ -2067,6 +2091,25 @@ Branch `hraft-antithesis-h2b-hv/2026-12-01` (from `db15aaa123`). Coordinator-E a
   (which report no role there).
 - Lean to adapt (the lead, later): the proofs of `syncRole`, `reportReply`, `deliverOne` (bodies changed), and with
   `syncRole.spec`'s flush and the TimeoutNow reply's two reports their callers (§12.7).
+
+### Helper ib (2026-12-01): XV's mirror built, `XferH` proved, `AntOpenAt` empty; `hraft_antithesis_robust_nocrash` with no hypothesis
+
+Branch `hraft-antithesis-h2b-ib/2026-12-01` (from ia's `22ee5f90ba`). §12.8.h has the amended rows (written before the
+build's last fixes) and the row table over `XvRel`. Built (client-side only, `examples/antithesis/`: no raft, tracer,
+Go, `Code/`, `Sim/`, trusted or statement change; the spec file untouched):
+- the mirror `xvH γ i (xfer, tnIn)` (`AntNames.xm`, allocated with the epoch names: `epX = epXR ∗` the report state's
+  half, `ant_chInit` puts it in `antRV`); the generic report steps keep it (`hxt` by `rfl`), the moving sites use the
+  `X` variants (`antV_reportKeepLX`/`KeepX`, `RepAccVX`, `ant_wrStepX`) and update both halves (`roleSI_xm*`);
+- the token's half moved from `pvPart` to `tnPart` (`xvP`, `XvRel`); `pv_close3` loses its side condition;
+- the received TimeoutNow `rd` (`AntNames.rd`) with the obligation's idle token deposited (`ant_tnRcvG`,
+  `roleSI_tnRcv`, `roleSI_taEnd`; `ant_endRepG` takes a frame `Z`);
+- `XferH` restated (the token, the mirror, the deposit receipt lent) and proved, `ant_xferH`; `RepAccVF` lends the
+  receipt (`dep`);
+- `AntOpenAt`, `antOpenLaws`, `hraft_antithesis_robust_nocrash_of'` removed; `antSrvLaws_holds : antSrvLaws.law`;
+  `TopLevelRobustness.lean`: `theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec`, axioms
+  `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+
+Open: the TCB collection (the lead's). Builds: TopLevelRobustness (`b3`), the five targets (`final`).
 
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
@@ -2126,6 +2169,25 @@ nodes from `sim_pend` on the replied state (`C.sim_replyAppendFail`'s `Replied`)
 `sim_replyAppendFailMoved_holds` restates it; `SrvLawsLinked.lean` passes it to `ant_aeRep`; the field
 `AntOpenAt.rxFailMoved` is deleted. No existing `Sim/` statement, axiom, `sorry`, premise, `TopLevel*` text, raft or kit
 change. Left in `AntOpenAt`: `rxHb` (R7), `rxPv` (R11), `rxTn`, `stWrite`.
+
+### Helper ib (2026-12-01): XV's mirror built, `XferH` proved, `AntOpenAt` empty; `hraft_antithesis_robust_nocrash` with no hypothesis
+
+Branch `hraft-antithesis-h2b-ib/2026-12-01` (from ia's `22ee5f90ba`). §12.8.h has the amended rows (written before the
+build's last fixes) and the row table over `XvRel`. Built (client-side only, `examples/antithesis/`: no raft, tracer,
+Go, `Code/`, `Sim/`, trusted or statement change; the spec file untouched):
+- the mirror `xvH γ i (xfer, tnIn)` (`AntNames.xm`, allocated with the epoch names: `epX = epXR ∗` the report state's
+  half, `ant_chInit` puts it in `antRV`); the generic report steps keep it (`hxt` by `rfl`), the moving sites use the
+  `X` variants (`antV_reportKeepLX`/`KeepX`, `RepAccVX`, `ant_wrStepX`) and update both halves (`roleSI_xm*`);
+- the token's half moved from `pvPart` to `tnPart` (`xvP`, `XvRel`); `pv_close3` loses its side condition;
+- the received TimeoutNow `rd` (`AntNames.rd`) with the obligation's idle token deposited (`ant_tnRcvG`,
+  `roleSI_tnRcv`, `roleSI_taEnd`; `ant_endRepG` takes a frame `Z`);
+- `XferH` restated (the token, the mirror, the deposit receipt lent) and proved, `ant_xferH`; `RepAccVF` lends the
+  receipt (`dep`);
+- `AntOpenAt`, `antOpenLaws`, `hraft_antithesis_robust_nocrash_of'` removed; `antSrvLaws_holds : antSrvLaws.law`;
+  `TopLevelRobustness.lean`: `theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec`, axioms
+  `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+
+Open: the TCB collection (the lead's). Builds: TopLevelRobustness (`b3`), the five targets (`final`).
 
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
@@ -2191,6 +2253,25 @@ the VM: raft's `Link`, snapstore's `Link`, hraftnet's `Link` and `TopLevelRobust
 Not built: P5's raft hook (§12.6.1's P5a-e: a pre-election epoch token `pvSt` in `mainOwnAt`, opened at `preElectSelf`,
 closed at `roleLaw`/term windows, the epoch at the send and the tally; est. raft 0.5-0.8k, client 0.3-0.5k), so `pvRepH`'s
 grant case and `AntOpenAt.rxPv` stay open.
+
+### Helper ib (2026-12-01): XV's mirror built, `XferH` proved, `AntOpenAt` empty; `hraft_antithesis_robust_nocrash` with no hypothesis
+
+Branch `hraft-antithesis-h2b-ib/2026-12-01` (from ia's `22ee5f90ba`). §12.8.h has the amended rows (written before the
+build's last fixes) and the row table over `XvRel`. Built (client-side only, `examples/antithesis/`: no raft, tracer,
+Go, `Code/`, `Sim/`, trusted or statement change; the spec file untouched):
+- the mirror `xvH γ i (xfer, tnIn)` (`AntNames.xm`, allocated with the epoch names: `epX = epXR ∗` the report state's
+  half, `ant_chInit` puts it in `antRV`); the generic report steps keep it (`hxt` by `rfl`), the moving sites use the
+  `X` variants (`antV_reportKeepLX`/`KeepX`, `RepAccVX`, `ant_wrStepX`) and update both halves (`roleSI_xm*`);
+- the token's half moved from `pvPart` to `tnPart` (`xvP`, `XvRel`); `pv_close3` loses its side condition;
+- the received TimeoutNow `rd` (`AntNames.rd`) with the obligation's idle token deposited (`ant_tnRcvG`,
+  `roleSI_tnRcv`, `roleSI_taEnd`; `ant_endRepG` takes a frame `Z`);
+- `XferH` restated (the token, the mirror, the deposit receipt lent) and proved, `ant_xferH`; `RepAccVF` lends the
+  receipt (`dep`);
+- `AntOpenAt`, `antOpenLaws`, `hraft_antithesis_robust_nocrash_of'` removed; `antSrvLaws_holds : antSrvLaws.law`;
+  `TopLevelRobustness.lean`: `theorem hraft_antithesis_robust_nocrash : hraft_antithesis_robust_nocrash.spec`, axioms
+  `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+
+Open: the TCB collection (the lead's). Builds: TopLevelRobustness (`b3`), the five targets (`final`).
 
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
