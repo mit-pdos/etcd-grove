@@ -515,3 +515,56 @@ Branch `craq-plain-a/2026-12-01`. `lake build Craq` on the VM: 3237 jobs, no err
   `Codec`), `Kit`, `Model*`, `Conf` build unchanged.
 - `etc/tcb-baseline.txt` keeps craq's three log axioms (no root reaches them until the top level is
   back: `tcb-report --check` differs on this branch meanwhile).
+
+### B1 and the driver proofs (2026-12-01, helper h27 of i76; same branch)
+
+- **The statement** `Craq/Spec/.../craqnet/TopLevelRobustness.lean`: §3's draft as written, its header's
+  `[, and http.ListenAndServe's per Q1]` replaced by "`http.ListenAndServe` is Net's, proved"
+  (Q1 (a), decided). Compiles.
+- **The deployment** (`Craq/Proof/.../craqnet/`): `DeployDefs.lean` (`Deployment.chain`, `cfgAddrs`
+  (clients' then nodes', `configure`'s order), `serveAddrs`, `addrs` (Go's `Addrs()`), `nn`, `nc`,
+  `maxNodes`, **`Deployment.WF`** (decidable), the `*_sub`/`*_nodup`/`coord_not_chain` facts, and the
+  class **`craq_dist.DeployCfg`** (`cfgD`, `cfgWF`), vr's `VsrWire.Cfg`); `DeployRepr.lean`
+  (`deployRepr v D`: `⌜v.Coordinator' = D.coordinator⌝` and the two slices read-only);
+  `DeploymentLit.lean` (`wp_deploymentLit`). Specs and proofs of `AddrOk`, `decimal` (vr's, copied),
+  `Deployment.Addrs` (the coordinator's slice literal, then four range loops), `WellFormed`
+  (`RET #(decide D.WF)`).
+- **The driver proofs, over the deployment** (each `wp_proof` takes its callees' specs):
+  `Conf.lean` (`confOk n`: `N = n`, `Late ≤ 2`, `Late < N`, `ReadTail ≤ 1`; `remOk`: node `< N`;
+  `planOk nc`: client `< nc`); `ConfProof.lean` (`wp_choose n`, `wp_plan n conf nc`, `wp_decode b n`,
+  `wp_configure` over `deployRepr` and `D.cfgAddrs`, `wp_awaitConf a n`, `msgOk n`, `wp_digits`
+  in `KitDefs`); `KitSpecs.lean` (`cfgOf cfg`: the coordinator and chain are the deployment's;
+  `awaitConf.spec`, `configure.spec`; `rpcBootRes` now with net/http's `httpSrvEnv`, which
+  `ListenAndServe` needs; `BootLinked` keeps it from `wp_init_first_http`); the entry points' specs
+  `Craq/Spec/.../craqnet/{Orch,Client,Coordinator,Node}.lean` (`.spec` over `DeployCfg` and
+  `deployRepr v cfgD`, `.specBad` on a malformed `d` or an index that is no machine's; the servers'
+  take the machine's `threadTok` and the boot resources unpacked, `rpcEnv` with its receipt bound);
+  `EntryBad.lean` (the four `wp_proofBad`, from `WellFormed.spec`); `ServerProof.lean`
+  (`Coordinator.wp_proof`, `wp_runNode`, `Node.wp_proof`, over Net's
+  `net.http.ListenAndServe.spec_rpc` at `defaultRPCPath`: `RpcHttpServe` is no longer used);
+  `ClientProof.lean` (`sysOk s dv conf` holds `s.d`'s value and its `deployRepr`; `readAt` an index
+  `< N`; `op`, `remove` load `s.d.Coordinator` and `s.d.Nodes[k].RPC`; `newSys(d, c)`;
+  `Client.wp_proof`). All build; no `sorry`, no axiom.
+- `etc/gates.sh`: `rpcgen --check` of craq's `rpc.toml` (passes).
+
+**Stopped on: `Orch.wp_proof` needs a client bound (a decision for the lead).** remote's `Check.spec`
+(`Net/Spec/.../remote/Check.lean`) takes `sint.Z addrs.len < 2 ^ 31` and `len * ops < 2 ^ 60` of the
+serve-address slice; the orchestrator passes `serveAddrs(d)`, one per client, and `WellFormed` checks no
+maximum (§1, Q2: "no upper bound in the code nor in the proof" -- the proof does have one, remote's).
+So the statement over every deployment cannot be proved as drafted: a deployment of `2 ^ 31` clients
+passes `WellFormed` and `Orch`'s call of `Check` has no spec. Options: (a) `MaxClients` in the driver's
+`WellFormed` (rabia did, `2 ^ 27`; vr `2 ^ 13`), `2 ^ 31 - 1` or a round number below, and `WF`/the
+statement's header say so (a Go change to the driver, so the lead's call); (b) a `Check` spec without
+the bound (remote's proof; not looked at). Q2 is reopened by this.
+
+**Left**: `Orch.wp_proof` (the old proof, `git show a6365591ab:Craq/Proof/.../craqnet/ClientProof.lean`,
+plus `serveAddrs(d)`'s loop, `choose(n)`/`plan(conf, nc)`/`configure(d, …)` as now specified, once the
+bound is settled); `Link.lean` (set aside in `old/craq-driver/`, to redo over the new proofs and Net's
+`ListenAndServe.wp_rpc`); `ProgsLinked.lean` (the four programs' WPs, `_bad` variants; `rpcEnv` from
+`rpcBootRes` and the receipt bound); `TopLevelRobustness.lean` (`craq_robust`, over
+`robust_of_distProtoLisRBTT` with `las = []`, swiftpaxos's form: `DistDeploy` from `Robust`'s initial
+states and `WF`; `craq_alloc` at `cfgD.chain`, the net/rpc world at the coordinator and chain,
+`mapCtx_alloc` at `serveAddrs`, `confProto` at `cfgAddrs`); `#print axioms` and
+`etc/tcb-report.py --collection etc/tcb-collections/craq.txt --check` (expected: craq's three log
+axioms, Net's two net/http init ones); the craq challenge export (§6; `etc/challenges/craq.toml`, not
+written: the lead's).
