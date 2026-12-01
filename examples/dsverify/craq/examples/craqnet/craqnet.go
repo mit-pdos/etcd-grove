@@ -1,30 +1,52 @@
-// Package craqnet is the craq kit (dsverify-lab's craq-bump-1, notes/dsv-craq.md) as an instance
-// of examples/lib/remote: despreston/go-craq's chain replication over net/rpc (over HTTP's
-// CONNECT, as go-craq's cmd/node and cmd/coordinator serve it), a key-value map whose clients each
-// run on a machine of their own, checked by porcupine on an orchestrator machine. 1+NC+1+MaxChain
-// machines, each a command of cmd/:
+// Package craqnet is a key-value store replicated by go-craq's chain replication (CRAQ:
+// despreston/go-craq, dsverify-lab's craq-bump-1 fork) over net/rpc over HTTP (go-craq's
+// transport/netrpc, as its cmd/node and cmd/coordinator serve it), whose clients each run on a
+// machine of their own, checked by porcupine on an orchestrator machine (examples/lib/remote). A
+// deployment d (Deployment, deployment.go: the coordinator, 1 to MaxNodes chain nodes and at least
+// one client, at the addresses d gives) has the coordinator's machine, one machine per chain node
+// and per client, and the orchestrator's, each running one of four programs, which receive d and
+// first check it (WellFormed), returning at once if it fails:
 //
-//   - the orchestrator (Orch): chooses the configuration and the removals at random and sends them
-//     to the machines that need them (configure), then remote.Check of NC clients' K operations
-//     each, made at the clients' own machines, against the key-value map with pending puts (Model);
-//   - client machine c (Client): remote.ServeClient whose operation is a put through the
+//   - the orchestrator (Orch): it chooses a configuration (choose: the chain's N nodes are every
+//     chain machine, N = len(d.Nodes); at random, how many of them join only after the clients
+//     have started, Late, 0 to 2 and fewer than N, and where the clients read) and one or two
+//     removals (plan), and sends them to every client machine and every chain machine
+//     (configure), each until it acknowledges it; then remote.Check of the clients' puts and
+//     gets, 1 to K each (a number drawn at random), made at the clients' own machines, against
+//     the key-value map with pending puts (Model): it panics unless porcupine accepts the history;
+//   - client c's machine, 0 <= c < len(d.Clients) (Client): it waits for the configuration, then
+//     remote.ServeClient at d.Clients[c].Serve, whose operation is a put through the
 //     coordinator's Write or a get at a chain node's Read, each on a connection of its own (op);
 //     the machine also asks the coordinator for the removals the orchestrator planned for it;
-//   - server machine 1 (Server(1)): the coordinator (cmd/coordinator's main without flags);
-//   - server machine id, 2 <= id <= MaxChain+1 (Server(id)): a chain node over the in-memory store
-//     (cmd/node's main without flags), once the configuration has arrived, if the chain has it.
+//   - the coordinator's machine (Coordinator): go-craq's coordinator (cmd/coordinator's main
+//     without flags), serving net/rpc over HTTP at d.Coordinator;
+//   - chain machine i's, 0 <= i < len(d.Nodes) (Node): it waits for the configuration, then runs
+//     chain node i over the in-memory store (cmd/node's main without flags) at d.Nodes[i].RPC,
+//     which announces itself to the coordinator (AddNode) after a delay (joinMs: the Late last
+//     nodes only after the clients have started). Every chain machine runs a node.
 //
-// The configuration (the lab's): a chain of 3, 4 or 5 nodes (on server machines 2..N+1; with fewer
-// than MaxChain, the other chain machines only wait), how many of them join only after the clients
-// have started (0, 1 or 2), and where the clients read (each at a chain node of its own, CRAQ's
-// apportioned reads, or all at the chain's tail when the clients start, chain replication's
-// reads). One or two removals, each asked for by a client machine once a random number of its
-// client's operations have ended: the coordinator's RemoveNode of a random chain node, over net/rpc,
-// as its ping loop calls it when a ping fails.
+// The removals: each asked for by a client machine once a random number of its client's
+// operations have ended: the coordinator's RemoveNode of a random chain node, over net/rpc, as the
+// coordinator's ping loop calls it when a ping fails. Where the clients read: each at a chain node
+// of its own (client c at node c mod N, CRAQ's apportioned reads), or all at the chain's tail when
+// the clients start (node N-1-Late, chain replication's reads).
 //
-// A put whose call fails has an unknown outcome (Out{Unknown: true}): it may have taken effect,
-// may take effect later, or never. A get that fails is retried by remote (a read); if no attempt
-// answers, its outcome is unknown too, and constrains nothing.
+// The workload. Each client's operations are drawn at random (Gen): a put (one in two) of a value
+// "v<c mod 10><d>" (d a random digit) or a get, of one of the keys "k0".."k<NKeys-1>". A put
+// whose call fails has an unknown outcome (Out{Unknown: true}): it may have taken effect, may take
+// effect later, or never. A get that fails is retried by remote (a read); if no attempt answers,
+// its outcome is unknown too, and constrains nothing.
+//
+// What porcupine is asked to accept. The model (Model) accepts a history only if its operations
+// can be put in one order, consistent with real time (an operation that returned before another
+// was called comes first), in which every answered put sets its key to its value, every answered
+// get returns its key's value at its point (not found if none), and every put of unknown outcome
+// takes effect once, at some point after its call, or never. So a get that returns a value no put
+// of its key wrote, or a value overwritten before the get was called (a stale read), or nothing
+// after an answered put of its key, is rejected.
+//
+// Faults (lost, late, cut connections, refused dials) come from the network; nothing here makes
+// any. Time is not modeled in the theorem: the delays only shape the runs of the tests.
 //
 // (dsverify-lab's kit ran its own remote driver, recorder and key-value checker, with Gen's
 // inputs a function of the client and the round; here they are remote's, lintest's and
@@ -50,65 +72,21 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
 )
 
-// The configuration: NC clients, K operations each, the most chain nodes MaxChain, the chain
-// machines' join delays (JoinMs apart, the late ones LateMs apart after StartMs), the keys
-// NKeys, the wait before a retry RetryMs, an idle machine's sleep IdleMs.
+// The configuration: K operations at most per client (Orch draws 1 to K), the chain machines'
+// join delays (JoinMs apart, the late ones LateMs apart after StartMs), the keys NKeys, the wait
+// before a retry RetryMs, an idle machine's sleep IdleMs.
 const (
-	NC       uint64 = 5
-	K        uint64 = 6
-	MaxChain uint64 = 5
-	JoinMs   uint64 = 300
-	LateMs   uint64 = 300
-	StartMs  uint64 = 2000
-	NKeys    uint64 = 2
-	RetryMs  uint64 = 100
-	IdleMs   uint64 = 10000
+	K       uint64 = 6
+	JoinMs  uint64 = 300
+	LateMs  uint64 = 300
+	StartMs uint64 = 2000
+	NKeys   uint64 = 2
+	RetryMs uint64 = 100
+	IdleMs  uint64 = 10000
 )
 
 // AttemptMs bounds one call between the orchestrator and a client machine.
 const AttemptMs uint64 = 5000
-
-// ServerAddrs is the server machines' net/rpc addresses: index 0 the coordinator (server
-// machine 1), index k-1 chain machine k (2 <= k <= MaxChain+1).
-func ServerAddrs() []string {
-	return []string{
-		"127.0.0.1:7501",
-		"127.0.0.1:7502",
-		"127.0.0.1:7503",
-		"127.0.0.1:7504",
-		"127.0.0.1:7505",
-		"127.0.0.1:7506",
-	}
-}
-
-// ClientAddrs is the client machines' addresses for the orchestrator's calls (remote.Serve).
-func ClientAddrs() []string {
-	return []string{
-		"127.0.0.1:7511",
-		"127.0.0.1:7512",
-		"127.0.0.1:7513",
-		"127.0.0.1:7514",
-		"127.0.0.1:7515",
-	}
-}
-
-// ConfAddrs is the configuration addresses: index c client machine c's (c < NC), index NC+k-1
-// chain machine k's (2 <= k <= MaxChain+1; index NC, the coordinator's, is not used).
-func ConfAddrs() []string {
-	return []string{
-		"127.0.0.1:7521",
-		"127.0.0.1:7522",
-		"127.0.0.1:7523",
-		"127.0.0.1:7524",
-		"127.0.0.1:7525",
-		"127.0.0.1:7530",
-		"127.0.0.1:7531",
-		"127.0.0.1:7532",
-		"127.0.0.1:7533",
-		"127.0.0.1:7534",
-		"127.0.0.1:7535",
-	}
-}
 
 // confAck is a machine's answer to a configuration it accepted.
 const confAck = 0x6b
@@ -119,15 +97,18 @@ const ConfLen = 8
 // MaxRemovals is the most removals plan picks, and the most a message carries.
 const MaxRemovals = 2
 
+// MaxLate is the most chain nodes that join late.
+const MaxLate = 2
+
 // Conf is a configuration of the deployment.
 type Conf struct {
-	N        uint64 // chain nodes: 3, 4 or 5 (server machines 2..N+1)
-	Late     uint64 // of them, the last Late (0, 1 or 2) join after the clients have started
-	ReadTail uint64 // 1: every get reads at machine N+1-Late (the tail when the clients start); 0: client c's at machine 2 + c mod N
+	N        uint64 // chain nodes: every chain machine, len(d.Nodes)
+	Late     uint64 // of them, the last Late (0 to MaxLate, fewer than N) join after the clients have started
+	ReadTail uint64 // 1: every get reads at node N-1-Late (the tail when the clients start); 0: client c's at node c mod N
 }
 
 // removal is a planned removal: once After of client Client's operations have ended, client
-// machine Client asks the coordinator to remove chain machine Node.
+// machine Client asks the coordinator to remove chain node Node (an index into d.Nodes).
 type removal struct {
 	Client uint64
 	Node   uint64
@@ -139,19 +120,24 @@ func rnd(n uint64) uint64 {
 	return primitive.RandomUint64() % n
 }
 
-// choose picks a configuration at random.
-func choose() Conf {
-	return Conf{N: 3 + rnd(3), Late: rnd(3), ReadTail: rnd(2)}
+// choose picks a configuration of n chain nodes (1 <= n <= MaxNodes) at random.
+func choose(n uint64) Conf {
+	lates := uint64(MaxLate + 1)
+	if n < lates {
+		lates = n
+	}
+	return Conf{N: n, Late: rnd(lates), ReadTail: rnd(2)}
 }
 
-// plan picks one or two removals at random: each asked for by a random client machine, of a
-// random chain node of conf (one that has not joined yet, or was removed already, is unknown to
-// the coordinator, which refuses it), once 1 to K-1 of that client's operations have ended.
-func plan(conf Conf) []removal {
+// plan picks one or two removals at random, for nc clients (nc >= 1): each asked for by a random
+// client machine, of a random chain node of conf (one that has not joined yet, or was removed
+// already, is unknown to the coordinator, which refuses it), once 1 to K-1 of that client's
+// operations have ended.
+func plan(conf Conf, nc uint64) []removal {
 	var rs []removal
 	n := 1 + rnd(MaxRemovals)
 	for i := uint64(0); i < n; i++ {
-		rs = append(rs, removal{Client: rnd(NC), Node: 2 + rnd(conf.N), After: 1 + rnd(K-1)})
+		rs = append(rs, removal{Client: rnd(nc), Node: rnd(conf.N), After: 1 + rnd(K-1)})
 	}
 	return rs
 }
@@ -184,16 +170,17 @@ func (c Conf) encode(rs []removal) []byte {
 }
 
 // decode is the configuration and the removals b encodes, if b is a message configure can send
-// (the removals' Client, which is not on the wire, is 0: a client machine's are its own).
-func decode(b []byte) (Conf, []removal, bool) {
+// in a deployment of n chain nodes (the removals' Client, which is not on the wire, is 0: a client
+// machine's are its own).
+func decode(b []byte, n uint64) (Conf, []removal, bool) {
 	conf := Conf{N: uint64(b[0]), Late: uint64(b[1]), ReadTail: uint64(b[2])}
-	if conf.N < 3 || conf.N > MaxChain || conf.Late > 2 || conf.ReadTail > 1 || uint64(b[3]) > MaxRemovals {
+	if conf.N != n || conf.Late > MaxLate || conf.Late >= conf.N || conf.ReadTail > 1 || uint64(b[3]) > MaxRemovals {
 		return conf, nil, false
 	}
 	var rs []removal
 	for i := uint64(0); i < uint64(b[3]); i++ {
 		r := removal{Client: 0, Node: uint64(b[4+2*i]), After: uint64(b[5+2*i])}
-		if r.Node < 2 || r.Node > conf.N+1 || r.After < 1 || r.After >= K {
+		if r.Node >= conf.N || r.After < 1 || r.After >= K {
 			return conf, nil, false
 		}
 		rs = append(rs, r)
@@ -205,23 +192,22 @@ func decode(b []byte) (Conf, []removal, bool) {
 func (c Conf) String() string {
 	reads := "apportioned reads"
 	if c.ReadTail == 1 {
-		reads = "reads at node " + digit(c.N+1-c.Late)
+		reads = "reads at node " + digits(c.N-1-c.Late)
 	}
-	return "chain of " + digit(c.N) + ", " + digit(c.Late) + " joining late, " + reads
+	return "chain of " + digits(c.N) + ", " + digits(c.Late) + " joining late, " + reads
 }
 
-// configure sends the configuration conf to every client machine, each with the removals of rs it
-// asks for, and to chain machines 2..conf.N+1, each until it acknowledges it.
-func configure(conf Conf, rs []removal) {
-	log.Println("craqnet: configuration: " + conf.String() + ", " + digit(uint64(len(rs))) + " removals")
-	cfgs := ConfAddrs()
-	for c := uint64(0); c < NC; c++ {
-		for !sendConf(cfgs[c], conf.encode(mine(rs, c))) {
+// configure sends the configuration conf to every client machine of d, each with the removals of
+// rs it asks for, and to every chain machine, each until it acknowledges it.
+func configure(d Deployment, conf Conf, rs []removal) {
+	log.Println("craqnet: configuration: " + conf.String() + ", " + digits(uint64(len(rs))) + " removals")
+	for c := 0; c < len(d.Clients); c++ {
+		for !sendConf(d.Clients[c].Conf, conf.encode(mine(rs, uint64(c)))) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
-	for k := uint64(2); k <= conf.N+1; k++ {
-		for !sendConf(cfgs[NC+k-1], conf.encode(nil)) {
+	for i := 0; i < len(d.Nodes); i++ {
+		for !sendConf(d.Nodes[i].Conf, conf.encode(nil)) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
@@ -251,11 +237,11 @@ type msg struct {
 	rs   []removal
 }
 
-// awaitConf listens on addr (retrying a failed Listen) and answers every configuration message it
-// reads with an acknowledgment (the orchestrator sends again until it has one); the first is sent
-// on ch. A connection that fails, or whose bytes are not a configuration message, is closed
-// without an answer.
-func awaitConf(addr string, ch chan msg) {
+// awaitConf listens on addr (retrying a failed Listen) and answers every configuration message
+// for n chain nodes it reads with an acknowledgment (the orchestrator sends again until it has
+// one); the first is sent on ch. A connection that fails, or whose bytes are not such a
+// configuration message, is closed without an answer.
+func awaitConf(addr string, n uint64, ch chan msg) {
 	l, err := net.Listen("tcp", addr)
 	for err != nil {
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
@@ -269,7 +255,7 @@ func awaitConf(addr string, ch chan msg) {
 		}
 		var b [ConfLen]byte
 		if _, err := io.ReadFull(c, b[:]); err == nil {
-			if conf, rs, ok := decode(b[:]); ok {
+			if conf, rs, ok := decode(b[:], n); ok {
 				if first {
 					ch <- msg{conf: conf, rs: rs}
 					first = false
@@ -471,6 +457,14 @@ func digit(n uint64) string {
 	return string([]byte{byte('0' + n%10)})
 }
 
+// digits is n in decimal.
+func digits(n uint64) string {
+	if n < 10 {
+		return digit(n)
+	}
+	return digits(n/10) + digit(n)
+}
+
 // Gen is a client's next input, at random: a put (one in two) of a value "v<c><d>" or a get, of
 // one of the keys "k0".."k<NKeys-1>".
 func Gen(c int) any {
@@ -487,34 +481,47 @@ func attempt() time.Duration {
 	return time.Duration(AttemptMs) * time.Millisecond
 }
 
-// Orch is the orchestrator machine's program: it chooses the configuration and the removals,
-// sends them, waits StartMs for the chain to form, then checks NC clients' operations, a random 1
-// to K each (remote.Check panics if porcupine rejects the history). The wait matters only to tests
-// (time is not modeled: the theorem allows any delay).
-func Orch() {
-	conf := choose()
-	configure(conf, plan(conf))
-	time.Sleep(time.Duration(StartMs) * time.Millisecond)
-	remote.Check(Model(), ClientAddrs(), Codec(), Gen, 1+rand.Intn(int(K)), attempt())
+// serveAddrs is the client machines' serve addresses of d, in d's order (remote.Check's).
+func serveAddrs(d Deployment) []string {
+	var as []string
+	for _, c := range d.Clients {
+		as = append(as, c.Serve)
+	}
+	return as
 }
 
-// Sys is a client machine's view of the deployment: the configuration, and the number of its
-// client's operations that have ended.
+// Orch is the orchestrator machine's program in the deployment d: if d is well formed, it chooses
+// the configuration and the removals, sends them, waits StartMs for the chain to form, then checks
+// the clients' operations, a random 1 to K each (remote.Check panics if porcupine rejects the
+// history). The wait matters only to tests (time is not modeled: the theorem allows any delay).
+func Orch(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	conf := choose(uint64(len(d.Nodes)))
+	configure(d, conf, plan(conf, uint64(len(d.Clients))))
+	time.Sleep(time.Duration(StartMs) * time.Millisecond)
+	remote.Check(Model(), serveAddrs(d), Codec(), Gen, 1+rand.Intn(int(K)), attempt())
+}
+
+// Sys is a client machine's view of the deployment: the deployment, the configuration, and the
+// number of its client's operations that have ended.
 type Sys struct {
+	d     Deployment
 	conf  Conf
 	mu    sync.Mutex
 	ended uint64
 }
 
-// newSys is client machine c's side of the deployment: it waits for the configuration, registers
-// the net/rpc codec (the model's; nothing in the real build) and starts the removals this machine
-// asks for.
-func newSys(c uint64) *Sys {
+// newSys is client machine c's side of the deployment d: it waits for the configuration,
+// registers the net/rpc codec (the model's; nothing in the real build) and starts the removals
+// this machine asks for.
+func newSys(d Deployment, c uint64) *Sys {
 	ch := make(chan msg, 1)
-	go awaitConf(ConfAddrs()[c], ch)
+	go awaitConf(d.Clients[c].Conf, uint64(len(d.Nodes)), ch)
 	m := <-ch
 	Register()
-	s := &Sys{conf: m.conf}
+	s := &Sys{d: d, conf: m.conf}
 	go s.remove(m.rs)
 	return s
 }
@@ -541,10 +548,10 @@ func (s *Sys) remove(rs []removal) {
 			}
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
-		log.Println("craqnet: removing node " + digit(r.Node))
+		log.Println("craqnet: removing node " + digits(r.Node))
 		cc := netrpc.NewCoordinatorClient()
-		if err := cc.Connect(ServerAddrs()[0]); err == nil {
-			cc.RemoveNode(ServerAddrs()[r.Node-1])
+		if err := cc.Connect(s.d.Coordinator); err == nil {
+			cc.RemoveNode(s.d.Nodes[r.Node].RPC)
 			cc.Close()
 		}
 	}
@@ -553,12 +560,12 @@ func (s *Sys) remove(rs []removal) {
 // errNotFound is go-craq's Node.Read error for a key its store does not have.
 const errNotFound = "key doesn't exist"
 
-// readAt is the chain machine client c's gets read at.
+// readAt is the chain node client c's gets read at.
 func (s *Sys) readAt(c uint64) uint64 {
 	if s.conf.ReadTail == 1 {
-		return s.conf.N + 1 - s.conf.Late
+		return s.conf.N - 1 - s.conf.Late
 	}
-	return 2 + c%s.conf.N
+	return c % s.conf.N
 }
 
 // op is client c's operation, on a connection of its own: a put is the coordinator's Write, a
@@ -566,7 +573,7 @@ func (s *Sys) readAt(c uint64) uint64 {
 func op(s *Sys, c uint64, x In) Out {
 	if x.Put {
 		cc := netrpc.NewCoordinatorClient()
-		if err := cc.Connect(ServerAddrs()[0]); err != nil {
+		if err := cc.Connect(s.d.Coordinator); err != nil {
 			return Out{Unknown: true}
 		}
 		err := cc.Write(x.K, []byte(x.V))
@@ -577,7 +584,7 @@ func op(s *Sys, c uint64, x In) Out {
 		return Out{}
 	}
 	nc := netrpc.NewNodeClient()
-	if err := nc.Connect(ServerAddrs()[s.readAt(c)-1]); err != nil {
+	if err := nc.Connect(s.d.Nodes[s.readAt(c)].RPC); err != nil {
 		return Out{Unknown: true}
 	}
 	_, v, err := nc.Read(x.K)
@@ -591,11 +598,15 @@ func op(s *Sys, c uint64, x In) Out {
 	return Out{Found: true, V: string(v)}
 }
 
-// Client is client machine c's program: remote.ServeClient with its view of the deployment
-// (newSys, made before: it waits for the configuration once, which remote's newClient may not
-// need) and op. It never returns.
-func Client(c uint64) {
-	s := newSys(c)
+// Client is client machine c's program in the deployment d: if d is well formed and has a client
+// c, remote.ServeClient at d.Clients[c].Serve with its view of the deployment (newSys, made
+// before: it waits for the configuration once, which remote's newClient may not need) and op. It
+// then never returns.
+func Client(d Deployment, c uint64) {
+	if !WellFormed(d) || uint64(len(d.Clients)) <= c {
+		return
+	}
+	s := newSys(d, c)
 	newClient := func(id int) any {
 		return s
 	}
@@ -605,16 +616,15 @@ func Client(c uint64) {
 		s.end()
 		return o
 	}
-	remote.ServeClient(int(c), ClientAddrs()[c], newClient, opc, Codec(), attempt())
+	remote.ServeClient(int(c), d.Clients[c].Serve, newClient, opc, Codec(), attempt())
 }
 
-// joinMs is chain machine id's delay, after the configuration arrived, before it announces itself
-// to the coordinator (Node.Start's AddNode): JoinMs apart in id order, and the last conf.Late
+// joinMs is chain node i's delay, after the configuration arrived, before it announces itself to
+// the coordinator (Node.Start's AddNode): JoinMs apart in index order, and the last conf.Late
 // nodes only after the clients have started (StartMs, then LateMs apart), each plus a random 0 to
 // JoinMs (so two neighbours may join in either order; time is not modeled).
-func joinMs(id uint64, conf Conf) uint64 {
+func joinMs(i uint64, conf Conf) uint64 {
 	j := uint64(rand.Intn(int(JoinMs) + 1))
-	i := id - 2
 	early := conf.N - conf.Late
 	if i < early {
 		return (i+1)*JoinMs + j
@@ -622,41 +632,48 @@ func joinMs(id uint64, conf Conf) uint64 {
 	return StartMs + (i-early+1)*LateMs + j
 }
 
-// Server is server machine id's program (1 <= id <= MaxChain+1): id 1 is cmd/coordinator's main;
-// a chain machine waits for the configuration, then runs cmd/node's main over the in-memory store
-// if id <= N+1, else only waits.
-func Server(id uint64) {
-	Register()
-	addr := ServerAddrs()[id-1]
-	if id == 1 {
-		c := coordinator.New(netrpc.NewNodeClient)
-		cb := netrpc.CoordinatorBinding{Svc: c}
-		if err := rpc.RegisterName("RPC", &cb); err != nil {
-			return
-		}
-		rpc.HandleHTTP()
-		go c.Start()
-		http.ListenAndServe(addr, nil)
+// Coordinator is the coordinator machine's program in the deployment d (cmd/coordinator's main
+// without flags): if d is well formed, go-craq's coordinator, its net/rpc server over HTTP at
+// d.Coordinator and its ping loop. It returns only if the server cannot listen.
+func Coordinator(d Deployment) {
+	if !WellFormed(d) {
 		return
 	}
-	ch := make(chan msg, 1)
-	go awaitConf(ConfAddrs()[NC+id-1], ch)
-	m := <-ch
-	if id <= m.conf.N+1 {
-		runNode(id, addr, m.conf)
+	Register()
+	c := coordinator.New(netrpc.NewNodeClient)
+	cb := netrpc.CoordinatorBinding{Svc: c}
+	if err := rpc.RegisterName("RPC", &cb); err != nil {
+		return
 	}
+	rpc.HandleHTTP()
+	go c.Start()
+	http.ListenAndServe(d.Coordinator, nil)
+}
+
+// Node is chain machine i's program in the deployment d: if d is well formed and has a chain node
+// i, it waits for the configuration, then runs chain node i (runNode); it then never returns.
+func Node(d Deployment, i uint64) {
+	if !WellFormed(d) || uint64(len(d.Nodes)) <= i {
+		return
+	}
+	Register()
+	ch := make(chan msg, 1)
+	go awaitConf(d.Nodes[i].Conf, uint64(len(d.Nodes)), ch)
+	m := <-ch
+	runNode(d, i, m.conf)
 	for {
 		time.Sleep(time.Duration(IdleMs) * time.Millisecond)
 	}
 }
 
-// runNode runs chain machine id at addr (cmd/node's main without flags and logging, over the
-// in-memory store): its net/rpc server, and its announcement to the coordinator joinMs after the
-// configuration arrived. It returns only if the server cannot listen.
-func runNode(id uint64, addr string, conf Conf) {
+// runNode runs chain node i of d (cmd/node's main without flags and logging, over the in-memory
+// store): its net/rpc server at d.Nodes[i].RPC, and its announcement to the coordinator joinMs
+// after the configuration arrived. It returns only if the server cannot listen.
+func runNode(d Deployment, i uint64, conf Conf) {
+	addr := d.Nodes[i].RPC
 	n := node.New(node.Opts{
 		Address:           addr,
-		CdrAddress:        ServerAddrs()[0],
+		CdrAddress:        d.Coordinator,
 		PubAddress:        addr,
 		Store:             kv.New(),
 		Transport:         netrpc.NewNodeClient,
@@ -668,7 +685,7 @@ func runNode(id uint64, addr string, conf Conf) {
 	}
 	rpc.HandleHTTP()
 	go func() {
-		time.Sleep(time.Duration(joinMs(id, conf)) * time.Millisecond)
+		time.Sleep(time.Duration(joinMs(i, conf)) * time.Millisecond)
 		n.Start()
 	}()
 	http.ListenAndServe(addr, nil)
