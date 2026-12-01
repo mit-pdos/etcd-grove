@@ -69,7 +69,7 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
     (wp_Clone : raftpb.CloneConfState.spec (GF := GF) (hG := hG)) :
     newReplica.spec (GF := GF) (hG := hG) := by
   intro γ vs dir id n st sts ms γs K mK mA csp Kv A ap l m cfg ip hs hd S o M rafted tick f fl qc
-    Htick HMhs Hok Hholds HMc Hap61 Hrafted Ho Hlap Hpl Hlc Hid1 Hid9 Hsz Hapsi HKfit HAfit Hdfok Hdfn
+    Htick HMhs Hok Hholds HMc Hap61 Hrafted Ho Hlap Hpl Hlc Hid1 Hid9 Hsz Hapsi HKfit HAfit Hdfok Hdfn HbootL
   wp_start as ⟨#Hcci, #Hcl, #Hstats, #Hos, #HosS, #Hdi, #HfInv, Hdh, Hcpm, #Harm, #HisNode, Hdrv, Hcfg, Hrun,
     #Hrec, #HmsInv, Hmeta, #Himg, Himage, #Hcert, Hwr, #Hcomp, #Hfz, #Hfro, #HsnLbM, HK, HA, #Hcs0,
     %Hcsm, #Hap, #Hca, %Hval, %HAok, #Hsend, %Hmd⟩
@@ -189,8 +189,15 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; exact Hok
     isplitr
-    · ipureintro; intro f' hf; rw [Ho f' hf]
-      exact ⟨Hok.1, Nat.le_refl _, Nat.le_refl _, Nat.le_refl _⟩
+    · ipureintro; intro f' hf
+      have HfM := Ho f' hf
+      have Hwf : StorWf f' := by
+        have := Hok.1; rw [HfM] at this; unfold StorWf at this ⊢
+        rwa [imgRaise_snap, imgRaise_ents] at this
+      have h1 : M.hs.Commit' = f'.hs.Commit' := by rw [HfM]; exact imgRaise_commit f'
+      have h2 : M.prev = f'.prev := by rw [HfM]; exact imgRaise_prev f'
+      have h3 : M.snap = f'.snap := by rw [HfM]; exact imgRaise_snap f'
+      exact ⟨Hwf, by simp [h1], by simp [h2], by simp [h3]⟩
     simp only [kdPhaseInv]
     iframe Hph1
     ipureintro; exact Hholds
@@ -199,7 +206,7 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
   · unfold isReplica
     simp only [named]
     iframe #
-    ipureintro; exact ⟨⟨Hid1, Hid9⟩, ⟨Hdfok, Hdfn⟩, Hmd⟩
+    ipureintro; exact ⟨⟨Hid1, Hid9⟩, ⟨Hdfok, Hdfn⟩, Hmd.1, HbootL, Hmd.2⟩
   ihave #HR : isReplicaR γ vs dir id «$r0_ptr» n st sts sts ⟨ms, γs, sc, γsc, rdc, γrd, tdc, γtd, snc, γsn, sdc, γsd, K, ⟨γph, γic, γis, γcm, fl⟩⟩ $$ []
   · unfold isReplicaR
     simp only [named]

@@ -298,6 +298,17 @@ theorem aeFail_false (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T pre
     ⊢ aeFail (GF := GF) γ false rp j T prev hb := by
   unfold aeFail; ileft; ipureintro; exact Or.inl rfl
 
+/-- (#68 H2b, helper hl: R7) An AppendEntries response's heartbeat allowance weakened. -/
+theorem aeResp_hb_mono (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T k : Nat) (hb hb' : Prop) (ss : Snap)
+    (h : hb → hb') : aeResp (GF := GF) γ rp j T k hb ss ⊢ aeResp γ rp j T k hb' ss := by
+  unfold aeResp
+  iintro ⟨Ht, Hs, Hh⟩
+  iframe Ht Hh
+  icases Hs with (%hf | ⟨(%hh | Ha), Hw⟩)
+  · ileft; ipureintro; exact hf
+  · iright; iframe Hw; ileft; ipureintro; exact h hh
+  · iright; iframe Hw; iright; iexact Ha
+
 /-- (#68 H2b, helper rb) **The receiver's own leader commits against a request** (sd's finding 2): with the
 hook set, an own leader commit of `j` from before `T` covered by the request's commit index is within its
 last index. -/
@@ -339,9 +350,11 @@ def rvResp (γ : GNames) (rp : RequestVoteResponse) (j c : SID) (T : Nat) : IPro
   iprop(termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T c) ∗
     (∃ b : List w8, rp.Peers' ↦*□ b) ∗ (∃ snd : SID, hdrOk rp.RPCHeader' snd))
 
-/-- A pre-vote request of term `T` (no protocol effect). -/
-def pvReq (rq : RequestPreVoteRequest) (c : SID) (T : Nat) : IProp GF :=
-  iprop(⌜uint.nat rq.Term' = T⌝ ∗ hdrOk rq.RPCHeader' c)
+/-- A pre-vote request of term `T` from `c` with last entry `(li, lt)` (no protocol effect; (#68 H2b, helper ho:
+P4) the fields pinned, as `rvReq`'s). -/
+def pvReq (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) : IProp GF :=
+  iprop(⌜uint.nat rq.Term' = T ∧ uint.nat rq.LastLogIndex' = li ∧ uint.nat rq.LastLogTerm' = lt⌝ ∗
+    hdrOk rq.RPCHeader' c)
 
 /-- (stage 2) A TimeoutNow request from `c` (`initiateLeadershipTransfer`: header only; no protocol
 facts, the receiver only starts an election, `timeoutNow`). -/
@@ -435,7 +448,7 @@ def respFresh (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) :
   | .rv c T _ _ => stCurTerm B = rt ∧
       (ok = true → rt = T ∧ stVoteTerm B = T ∧
         (T = 0 ∨ B.bytes.lookup (go!"LastVoteCand" : List w8) = some c))
-  | .pv _ T => stCurTerm B = rt ∨ (rt = T ∧ stCurTerm B < T)
+  | .pv _ T _ _ _ => stCurTerm B = rt ∨ (rt = T ∧ stCurTerm B < T)
   | .tn _ => True
   | .is _ _ _ _ => stCurTerm B = rt
 
@@ -447,7 +460,7 @@ def reqAnn (hk : RaftHooks GF) (j : SID) : NetMsg → IProp GF
       hk.net.flight j (.ae snd T prev pt ents lci))
   | .rv c T li lt => iprop(hk.net.term c T ∗ hk.net.vote c T li lt ∗ hk.net.req j (.rv c T li lt) ∗
       hk.net.flight j (.rv c T li lt))
-  | .pv c T => iprop(hk.net.req j (.pv c T) ∗ hk.net.flight j (.pv c T))
+  | .pv c T li lt e => iprop(hk.net.req j (.pv c T li lt e) ∗ hk.net.flight j (.pv c T li lt e))
   | .tn c => iprop(hk.net.tn j ∗ hk.net.req j (.tn c) ∗ hk.net.flight j (.tn c))
   | .is snd T x st => iprop(hk.net.term snd T ∗ hk.net.req j (.is snd T x st) ∗ hk.net.flight j (.is snd T x st))
 
@@ -457,7 +470,7 @@ its term is the request's, for a pre-vote response. -/
 def respAnn (hk : RaftHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : IProp GF :=
   match m with
   | .rv _ _ _ _ => iprop(hk.net.term j rt ∗ hk.net.resp j m ok rt)
-  | .pv _ T => iprop((⌜rt = T⌝ ∨ hk.net.term j rt) ∗ hk.net.resp j m ok rt)
+  | .pv _ T _ _ _ => iprop((⌜rt = T⌝ ∨ hk.net.term j rt) ∗ hk.net.resp j m ok rt)
   | .ae _ _ _ _ _ _ | .tn _ | .is _ _ _ _ => hk.net.resp j m ok rt
 
 instance respAnn_persistent hk j m ok rt : Persistent (respAnn (GF := GF) hk j m ok rt) := by
@@ -478,6 +491,19 @@ theorem role_trivial (j : SID) (st : w32) : ⊢ (RaftHooks.trivial (GF := GF)).e
 
 /-- (#68 H2b, helper lc) The trivial hooks' observation readiness. -/
 theorem ready_trivial (j : SID) : ⊢ (RaftHooks.trivial (GF := GF)).elect.ready j := by
+  simp only [RaftHooks.trivial]
+  iintro
+  itrivial
+
+/-- (#68 H2b, helper hk: X1) The trivial hooks' TimeoutNow token. -/
+theorem tnSt_trivial (j : SID) (b : Bool) : ⊢ (RaftHooks.trivial (GF := GF)).elect.tnSt j b := by
+  simp only [RaftHooks.trivial]
+  iintro
+  itrivial
+
+/-- (#68 H2b, helper hr: P5a) The trivial hooks' pre-election epoch token. -/
+theorem pvSt_trivial (j : SID) (o : Option (Nat × Nat × Nat × Nat)) :
+    ⊢ (RaftHooks.trivial (GF := GF)).elect.pvSt j o := by
   simp only [RaftHooks.trivial]
   iintro
   itrivial
@@ -513,20 +539,24 @@ structure ChanAnn (GF : BundledGFunctors) where
   /-- (#68 H2b, helper hc: FC2) what a success answer to an AppendEntries says of the name of the monotone ghost its
   commit lower bound is of (`aeRespQ`): raft's channel the client's tie (`NetHooks.tieC`), any other nothing. -/
   tc : GName → IProp GF := fun _ => iprop(True)
+  /-- (#68 H2b, helper hl: R7) may a success answer to a heartbeat-shaped AppendEntries come without its
+  acknowledgement (`aeRespQ`'s `isHb` disjunct): the heartbeat handler's channel (`hbAnn`) yes, raft's channel
+  (`raftAnn`) by the hook `NetHooks.hb` (`True` by default). -/
+  hb : Prop := True
 
 /-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
 (`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
 `Respond`); (helper hc: F1) an error answer gives the request's flight and channel tokens back. -/
 abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
   ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j, fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc),
-    hk.net.tieC j⟩
+    hk.net.tieC j, hk.net.hb⟩
 
 /-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
 abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
   ⟨reqAnn hk j, fun _ _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True),
-    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc), hk.net.tieC j⟩
+    fun m γc => iprop(hk.net.flight j m ∗ hk.net.chan j m γc), hk.net.tieC j, True⟩
 
 /-- (#68 H2b, helper fm) The trivial hooks' channel token holds. -/
 theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).ch m γc := by
@@ -548,10 +578,11 @@ theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn
 /-- (#68 H2b) The response asked of server `j` for an AppendEntries `m` (`ca.resp`, from the struct's
 `Success` and `Term`), after raft's facts (`aeResp`); (helper hc: FC2) a success answer with a lower bound of the
 responder's commit index, the request's `min lci (prev + |ents|)` (raft sets its commit index to at least that before
-it answers), of the monotone ghost the channel's `tc` names. -/
+it answers), of the monotone ghost the channel's `tc` names (helper hl: R7) The `isHb` disjunct of a success only on a channel
+that allows it (`ca.hb`: the heartbeat handler's). -/
 def aeRespQ (γ : GNames) (ca : ChanAnn GF) (j snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
     (ss : Snap) (γc : SpscNames) (q : Loc) : IProp GF :=
-  iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
+  iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (ca.hb ∧ isHb prev ents lci) ss ∗
     ca.resp (.ae snd T prev pt ents lci) γc rp.Success' (uint.nat rp.Term') ∗
     aeFail γ ca.ns rp j T prev (isHb prev ents lci) ∗
     (⌜rp.Success' = false⌝ ∨ ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))))
@@ -562,9 +593,9 @@ def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (γc : S
     ca.resp (.rv c T li lt) γc rp.Granted' (uint.nat rp.Term'))
 
 /-- (#68 H2b) The response asked of server `j` for a pre-vote. -/
-def pvRespQ (γ : GNames) (ca : ChanAnn GF) (c : SID) (T : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
+def pvRespQ (γ : GNames) (ca : ChanAnn GF) (c : SID) (T li lt e : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : RequestPreVoteResponse, q ↦ rp ∗ pvResp γ rp T ∗
-    ca.resp (.pv c T) γc rp.Granted' (uint.nat rp.Term'))
+    ca.resp (.pv c T li lt e) γc rp.Granted' (uint.nat rp.Term'))
 
 /-- (#68 H2b) The response asked for a TimeoutNow (no fields: `true`, `0`). -/
 def tnRespQ (ca : ChanAnn GF) (c : SID) (γc : SpscNames) (q : Loc) : IProp GF :=
@@ -698,12 +729,12 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
         respCh γc v.RespChan'
           (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt γc) (ca.back (.rv c T li lt) γc)) ∗
         ca.ch (.rv c T li lt) γc) ∨
-     (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : SpscNames),
+     (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T li lt e : Nat) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
-        p ↦□ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
+        p ↦□ rq ∗ pvReq rq c T li lt ∗ ca.req (.pv c T li lt e) ∗
         respCh γc v.RespChan'
-          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T γc)) ∗
-        ca.ch (.pv c T) γc) ∨
+          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T li lt e γc)) ∗
+        ca.ch (.pv c T li lt e) γc) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
@@ -842,7 +873,10 @@ pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf
 `AppendEntries`, `RequestVote`, `RequestPreVote` or `TimeoutNow` is the target's server ID, its address `j`
 (raft calls them with a configuration server's `ID` and `Address`, equal in scope: `srvsOkIn`), so a
 wrapper that reports the peer by its ID reports a server; (#68 H2b, helper la) a pre-vote request is sent only with
-pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`). (#68 H2b, helper ae) An `AppendEntries` request is
+pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`), (#68 H2b, helper ho: P1/P2) the
+sender's own (`c = i`, a server) to another server (`j ≠ i`), (#68 H2b, helper hr: P5-G1, P5d) sent in its pre-election epoch
+`e` (the request's ghost field: `NetMsg.pv c T li lt e`), with the epoch's read (`hk.elect.pvRd c e T li lt`, the client's
+open law gave it at `preElectSelf`). (#68 H2b, helper ae) An `AppendEntries` request is
 the sender's own, to another server, the sender the leader of its term (`⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i`), and
 its commit index has the sender's provenance `lciP T` (raft's: `cidxProvLe γ rc i T`, the `commitIndex` cell's, read by
 `setupAppendEntries`, a leader commit's term at most `T`, helper mx; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with.
@@ -899,12 +933,13 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
         WP (App (App (App (App (Val #(methods x.ty go!"RequestVote" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
     □ (∀ (j : SID) (args resp : Loc) (rq : RequestPreVoteRequest)
-          (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T : Nat) (tid : Nat)
+          (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T li lt e : Nat) (tid : Nat)
           (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T -∗ ⌜pvOwn pvd rq⌝ -∗ resp ↦ rp0 -∗ rtok tid -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T li lt -∗ ⌜pvOwn pvd rq⌝ -∗ ⌜c = i ∧ j ≠ i⌝ -∗ isSrv γ c -∗
+        hk.elect.pvRd c e T li lt -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
-              respAnn hk j (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
+              respAnn hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term')) ∨
            (errOk err ∗ errNotIn err unexpCmd ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"RequestPreVote" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗

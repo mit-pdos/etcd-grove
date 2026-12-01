@@ -108,7 +108,8 @@ def rvRespW (γ : GNames) (r : VoteRespV) (j c : SID) (T : Nat) : IProp GF :=
     (⌜r.granted = false⌝ ∨ voteIs γ j T c) ∗ ⌜∃ snd : SID, hdrIs r.hdr snd⌝)
 
 /-- `pvReq` over the wire request `v`. -/
-def pvReqW (v : PreVoteReqV) (c : SID) (T : Nat) : Prop := uint.nat v.term = T ∧ hdrIs v.hdr c
+def pvReqW (v : PreVoteReqV) (c : SID) (T li lt : Nat) : Prop :=
+  uint.nat v.term = T ∧ uint.nat v.lastIdx = li ∧ uint.nat v.lastTerm = lt ∧ hdrIs v.hdr c
 
 /-- `pvResp` over the wire answer `r`. -/
 def pvRespW (γ : GNames) (r : PreVoteRespV) (T : Nat) : IProp GF :=
@@ -163,10 +164,10 @@ def raftSvc (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_co
         answers (fun rep => iprop(∃ r : VoteRespV, ⌜rep = encVoteResp r⌝ ∗ rvRespW γ r j c T ∗
           wAnn (wa j) (.rv c T li lt) r.failed r.granted (uint.nat r.term))) Φ)
     else if m = go!"RequestPreVote" then
-      iprop(∃ (v : PreVoteReqV) (c : SID) (T : Nat),
-        ⌜bs = encPreVoteReq v ∧ pvReqW v c T⌝ ∗ (wa j).req (.pv c T) ∗
+      iprop(∃ (v : PreVoteReqV) (c : SID) (T li lt e : Nat),
+        ⌜bs = encPreVoteReq v ∧ pvReqW v c T li lt⌝ ∗ (wa j).req (.pv c T li lt e) ∗
         answers (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T ∗
-          wAnn (wa j) (.pv c T) r.failed r.granted (uint.nat r.term))) Φ)
+          wAnn (wa j) (.pv c T li lt e) r.failed r.granted (uint.nat r.term))) Φ)
     else if m = go!"InstallSnapshot" then
       iprop(∃ (v : SnapReqV) (snd : SID) (T s st : Nat),
         ⌜bs = encSnapReq v⌝ ∗ isReqW γ snapP v snd j T s st ∗ (wa j).req (.is snd T s st) ∗

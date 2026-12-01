@@ -153,6 +153,9 @@ importable Proof.go_etcd_io.raft.v3.Protocol.GhostState
 # `raftState` is indexed by
 importable Proof.go_etcd_io.raft.v3.Protocol.RaftState
 importable Proof.go_etcd_io.raft.v3.Protocol.CommitWit
+# (2026-12-01, #66 T3b) the drop witness's vocabulary (`dropW`, `DropBnds`, `DropHeld`, `lagWitD`), which
+# the `RawNode`'s `durTie` (`rawDrop`) is written in
+importable Proof.go_etcd_io.raft.v3.Protocol.DropWit
 importable Proof.go_etcd_io.raft.v3.Protocol.Facts
 importable Proof.go_etcd_io.raft.v3.Protocol.ReadIndex
 importable Proof.go_etcd_io.raft.v3.Protocol.Refinement

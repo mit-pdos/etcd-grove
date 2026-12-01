@@ -223,6 +223,69 @@ theorem antFlts_alloc (vs : List SID) (hnd : vs.Nodup) :
       have : i ≠ j := fun h => hj (h ▸ hi)
       simp only [if_neg this]
 
+/-- (#68 H2b, helper hu: §12.6.2) One server's epoch names (the live epoch, the closed counter, the records, the seen
+counter), fully owned at their first values. -/
+abbrev EpN := GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName
+
+/-- (helper hx: §12.8.d) with the TimeoutNow token, whole at `false`; (helper hz: §12.8.f) the answered TimeoutNow
+(`none`) and the two flushes (idle, `0`); (helper ia) the answered unsent TimeoutNow (`none`). -/
+def antEpG (n : EpN) : IProp GF :=
+  iprop(ghostVar n.1 1 (none : Option (Nat × Nat × Nat × Nat)) ∗ monoNatAuthOwn n.2.1 1 0 ∗
+    ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) n.2.2.1 1 ∅ ∗ monoNatAuthOwn n.2.2.2.1 1 0 ∗
+    ghostVar n.2.2.2.2.1 1 false ∗ ghostVar n.2.2.2.2.2.1 1 (none : Option (Bool × SpscNames)) ∗
+    ghostVar n.2.2.2.2.2.2.1 1 (0 : Nat) ∗ ghostVar n.2.2.2.2.2.2.2.1 1 (0 : Nat) ∗
+    ghostVar n.2.2.2.2.2.2.2.2.1 1 (none : Option SpscNames) ∗ ghostVar n.2.2.2.2.2.2.2.2.2.1 1 (false, false) ∗
+    ghostVar n.2.2.2.2.2.2.2.2.2.2 1 (none : Option SpscNames))
+
+theorem antEps_alloc (vs : List SID) (hnd : vs.Nodup) :
+    ⊢ |==> ∃ N : SID → EpN, [∗list] i ∈ vs, antEpG (GF := GF) (N i) := by
+  induction vs with
+  | nil =>
+    iexists (fun _ => (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    imodintro
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+  | cons j rest ih =>
+    rw [List.nodup_cons] at hnd
+    obtain ⟨hj, hrest⟩ := hnd
+    imod ghostVar_alloc (GF := GF) (none : Option (Nat × Nat × Nat × Nat)) with ⟨%a, Ha⟩
+    imod mono_nat_own_alloc (GF := GF) 0 with ⟨%b, Hb, -⟩
+    imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat × Nat × Nat) with ⟨%c, Hc⟩
+    imod mono_nat_own_alloc (GF := GF) 0 with ⟨%d, Hd, -⟩
+    imod ghostVar_alloc (GF := GF) false with ⟨%x, Hx⟩
+    imod ghostVar_alloc (GF := GF) (none : Option (Bool × SpscNames)) with ⟨%t1, Ht1⟩
+    imod ghostVar_alloc (GF := GF) (0 : Nat) with ⟨%t2, Ht2⟩
+    imod ghostVar_alloc (GF := GF) (0 : Nat) with ⟨%t3, Ht3⟩
+    imod ghostVar_alloc (GF := GF) (none : Option SpscNames) with ⟨%t4, Ht4⟩
+    imod ghostVar_alloc (GF := GF) (false, false) with ⟨%t5, Ht5⟩
+    imod ghostVar_alloc (GF := GF) (none : Option SpscNames) with ⟨%t6, Ht6⟩
+    imod (ih hrest) with ⟨%N, HN⟩
+    iexists (fun y => if y = j then (a, b, c, d, x, t1, t2, t3, t4, t5, t6) else N y)
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Ha Hb Hc Hd Hx Ht1 Ht2 Ht3 Ht4 Ht5 Ht6]
+    · simp only [if_true]; unfold antEpG; iframe
+    · iapply bigSepL_congr_mem rest (fun i => antEpG (GF := GF) (N i)) _ ?_ $$ HN
+      intro i hi
+      have : i ≠ j := fun h => hj (h ▸ hi)
+      simp only [if_neg this]
+
+/-- (helper hu) A server's epoch names: the node part's quarter, and the rest (`epX`). -/
+theorem antEpG_split (γ : AntNames) (i : SID) :
+    antEpG (GF := GF) (γ.pv i, γ.pcl i, γ.prd i, γ.psn i, γ.xf i, γ.ta i, γ.fls i, γ.flo i, γ.xo i, γ.xm i, γ.rd i) ⊢
+      ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗ (epX γ i ∗ taH γ i none) := by
+  unfold antEpG epX epXR taH
+  iintro ⟨Hv, Hc, Hr, Hs, Hx, Ht, Hf1, Hf2, Hf3, Hxm, Hrd⟩
+  ihave ⟨Ht1, Ht2⟩ := (ghostVar_split_half (γ.ta i) 1 (none : Option (Bool × SpscNames))).1 $$ Ht
+  ihave ⟨Hxm1, Hxm2⟩ := (ghostVar_split_half (γ.xm i) 1 (false, false)).1 $$ Hxm
+  ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half (γ.pv i) 1 (none : Option (Nat × Nat × Nat × Nat))).1 $$ Hv
+  ihave ⟨Hv2, Hv3⟩ := (ghostVar_split_half (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat))).1 $$ Hv2
+  isplitl [Hv3]; · iexact Hv3
+  isplitr [Ht2]; rotate_left; · iexact Ht2
+  isplitr [Hxm2]; rotate_left; · iexact Hxm2
+  isplitl [Hv1]; · iexact Hv1
+  isplitl [Hv2]; · iexact Hv2
+  iframe
+
 /-- (helper ha) A server's flight names: the σ link's part (the maps, its halves of the cell and of the idle token;
 helper he: the flight token, the reports) and the tracer's halves (helper he: with the pin and the commit tie). -/
 theorem antFltG_split (γ : AntNames) (i : SID) :
@@ -242,16 +305,16 @@ theorem srvSlot_init (γ : AntNames) (γa : SID → GName) (i : SID) (m : Img) :
     armH (GF := GF) γa i none ∗ ghostMapAuth (K := Nat) (V := GName) (γ.dep i) 1 ∅ ∗
       (ghostMapAuth (K := SpscNames) (V := NetMsg × FSt) (γ.fl i) 1 ∅ ∗
         ghostMapAuth (K := SpscNames) (V := NetMsg × Bool × Nat × Img) (γ.fd i) 1 ∅ ∗ cellH γ i none ∗ frH γ i ∗
-        slX0 γ i) ⊢
+        slX0 γ i) ∗ taH γ i none ⊢
       srvSlot γ γa i m := by
-  iintro ⟨Ha, Hd, Hl, Hfd, Hc, Hf, Hx⟩
+  iintro ⟨Ha, Hd, ⟨Hl, Hfd, Hc, Hf, Hx⟩, Hta⟩
   unfold srvSlot
   iexists none, ∅, 0, ∅, ∅, ∅, none
   iframe Ha Hd Hl Hfd Hc Hf
   isplitr; · simp only [armDep]; itrivial
   isplitr; · iapply BigSepM.bigSepM_empty.2; iempintro
   isplitr; · iapply BigSepM.bigSepM_empty.2; iempintro
-  isplitl [Hx]
+  isplitl [Hx Hta]
   · unfold slX0 slotX
     icases Hx with ⟨Ht, Hr⟩
     iexists none, ∅
@@ -260,6 +323,7 @@ theorem srvSlot_init (γ : AntNames) (γa : SID → GName) (i : SID) (m : Img) :
     iframe Ht1 Ht2 Hr
     isplitr; · iapply BigSepM.bigSepM_empty.2; iempintro
     isplitr; · rw [openMsg_none]; unfold vfO; itrivial
+    isplitl [Hta]; · rw [taOf_none]; iexact Hta
     ipureintro
     refine ⟨(fun _ h => by cases h), ?_⟩
     unfold RpOk
@@ -285,7 +349,8 @@ def antPre (γ : AntNames) (γa : SID → GName) (ids : List SID) (nodes0 : List
     ([∗list] i ∈ ids, antSrvG (γ.view i, γ.slot i, γ.tk i, γ.reg i, γa i, γ.app i) v0) ∗
     ([∗list] i ∈ ids, ghostMapAuth (K := Nat) (V := GName) (γ.dep i) 1 ∅) ∗
     ([∗list] i ∈ ids, dghostVar (γ.tie i) (DFrac.own 1) (none : Option GName)) ∗
-    [∗list] i ∈ ids, antFltG (γ.cell i, γ.fr i, γ.fl i, γ.fd i, γ.ft i, γ.rp i, γ.vf i, γ.tci i))
+    ([∗list] i ∈ ids, antFltG (γ.cell i, γ.fr i, γ.fl i, γ.fd i, γ.ft i, γ.rp i, γ.vf i, γ.tci i)) ∗
+    [∗list] i ∈ ids, antEpG (γ.pv i, γ.pcl i, γ.prd i, γ.psn i, γ.xf i, γ.ta i, γ.fls i, γ.flo i, γ.xo i, γ.xm i, γ.rd i))
 
 /-- **The report protocol's names, allocated** (no receipt needed). -/
 theorem antPre_alloc (ids : List SID) (hnd : ids.Nodup) (nodes0 : List (w64 × w64)) (S0 : State)
@@ -297,15 +362,20 @@ theorem antPre_alloc (ids : List SID) (hnd : ids.Nodup) (nodes0 : List (w64 × w
   imod antDeps_alloc (GF := GF) ids hnd with ⟨%Nd, HNd⟩
   imod antTies_alloc (GF := GF) ids hnd with ⟨%Nt, HNt⟩
   imod antFlts_alloc (GF := GF) ids hnd with ⟨%Nf, HNf⟩
+  imod antEps_alloc (GF := GF) ids hnd with ⟨%Ne, HNe⟩
   imodintro
   iexists ⟨gc, fun i => (N i).1, fun i => (N i).2.1, fun i => (N i).2.2.1, fun i => (N i).2.2.2.1, gt, gp,
     fun i => (N i).2.2.2.2.2, Nd, Nt, fun i => (Nf i).1, fun i => (Nf i).2.1, fun i => (Nf i).2.2.1,
     fun i => (Nf i).2.2.2.1, fun i => (Nf i).2.2.2.2.1, fun i => (Nf i).2.2.2.2.2.2.1, fun i => (Nf i).2.2.2.2.2.1,
-    fun i => (Nf i).2.2.2.2.2.2.2⟩
+    fun i => (Nf i).2.2.2.2.2.2.2, fun i => (Ne i).1, fun i => (Ne i).2.1, fun i => (Ne i).2.2.1,
+    fun i => (Ne i).2.2.2.1, fun i => (Ne i).2.2.2.2.1, fun i => (Ne i).2.2.2.2.2.1, fun i => (Ne i).2.2.2.2.2.2.1,
+    fun i => (Ne i).2.2.2.2.2.2.2.1, fun i => (Ne i).2.2.2.2.2.2.2.2.1, fun i => (Ne i).2.2.2.2.2.2.2.2.2.1,
+    fun i => (Ne i).2.2.2.2.2.2.2.2.2.2⟩
   iexists fun i => (N i).2.2.2.2.1
   unfold antPre
   iframe Hc Ht Hp HN HNd HNt
-  iexact HNf
+  isplitl [HNf]; · iexact HNf
+  iexact HNe
 
 end names
 
@@ -339,23 +409,25 @@ def antSrvPkg (ac : AntCtx GF) (γa : SID → GName) (i : SID) : IProp GF :=
     cidxCouple ac.γg i 0 ∗ imgQ ac.γg i (img0 ac.γg.cv ac.γg.g i) ∗
     viewH ac.γ i (bootV ac.γg.g) ∗ slotH ac.γ i 0 false ∗ armH γa i none ∗
     monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0 ∗ ghostVar (ac.γ.app i) 1 (0 : Nat) ∗
-    dghostVar (ac.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH ac.γ i none ∗ frH ac.γ i ∗ trX ac.γ i)
+    dghostVar (ac.γ.tie i) (DFrac.own 1) (none : Option GName) ∗ cellH ac.γ i none ∗ frH ac.γ i ∗ trX ac.γ i ∗
+    epX ac.γ i)
 
 /-- One server's names at the draw: its node part of the invariant, its arm slot (the link's half), and its
 tracer's halves. -/
 theorem antSrvG_split (ac : AntCtx GF) (γa : SID → GName) (X : AntSt) (k : Nat) (i : SID)
     (hk : X.nodes[k]? = some (W64 0, W64 0)) (hv : X.V i = bootV ac.γg.g) :
-    antSrvG (GF := GF) (ac.γ.view i, ac.γ.slot i, ac.γ.tk i, ac.γ.reg i, γa i, ac.γ.app i) (X.V i) ⊢
+    antSrvG (GF := GF) (ac.γ.view i, ac.γ.slot i, ac.γ.tk i, ac.γ.reg i, γa i, ac.γ.app i) (X.V i) ∗
+      ghostVar (ac.γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ⊢
       nodeAt ac X k i ∗ armH γa i none ∗
         (viewH ac.γ i (X.V i) ∗ slotH ac.γ i 0 false ∗ armH γa i none ∗
           monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0 ∗ ghostVar (ac.γ.app i) 1 (0 : Nat)) := by
   unfold antSrvG
-  iintro ⟨Hv, Hs, Htk, Hreg, Ha, Hap⟩
+  iintro ⟨⟨Hv, Hs, Htk, Hreg, Ha, Hap⟩, Hpv⟩
   ihave ⟨Htk, Htk2⟩ := (monoNat_split_half (GF := GF) (ac.γ.tk i) 0).1 $$ Htk
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half (ac.γ.view i) 1 (X.V i)).1 $$ Hv
   ihave ⟨Hs1, Hs2⟩ := (ghostVar_split_half (ac.γ.slot i) 1 ((0 : Nat), false)).1 $$ Hs
   ihave ⟨Ha1, Ha2⟩ := (ghostVar_split_half (γa i) 1 (none : ArmV)).1 $$ Ha
-  isplitl [Hv1 Hs1 Htk Hreg]
+  isplitl [Hv1 Hs1 Htk Hreg Hpv]
   · unfold nodeAt nodeInv
     iexists (W64 0, W64 0)
     isplitr; · ipureintro; exact hk
@@ -364,6 +436,8 @@ theorem antSrvG_split (ac : AntCtx GF) (γa : SID → GName) (X : AntSt) (k : Na
     iframe Hs1 Hreg Hv1
     isplitl [Htk]
     · unfold tkA; ileft; iframe Htk; ipureintro; rfl
+    isplitl [Hpv]
+    · unfold epN; iexists none; iframe Hpv; ipureintro; exact epOk_none _
     isplitr
     · ipureintro
       refine ⟨fun s y h => by simp at h, by simp, fun _ => rfl, fun h => absurd rfl h, fun _ => hv⟩
@@ -396,11 +470,23 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   imod alloc_init γg E hnd hne hg1 hgk hcv (fun _ => hall) $$ [Hpre Hr] with ⟨#HI, Hsrvs, Himgs⟩
   · iframe Hpre Hr
   unfold antPre
-  icases Hant with ⟨Hcoll, Htok, Hcp, Hns, Hdeps, Hties, Hflts⟩
+  icases Hant with ⟨Hcoll, Htok, Hcp, Hns, Hdeps, Hties, Hflts, Heps⟩
   ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half γ.coll 1 _).1 $$ Hcoll
+  -- (helper hu) each server's epoch names: the node part's quarter, and the rest for its package
+  ihave Heps := BigSepL.bigSepL_mono (l := γg.srvs)
+    (Φ := fun _ i => antEpG (GF := GF) (γ.pv i, γ.pcl i, γ.prd i, γ.psn i, γ.xf i, γ.ta i, γ.fls i, γ.flo i, γ.xo i, γ.xm i, γ.rd i))
+    (Ψ := fun _ i => iprop(ghostVar (GF := GF) (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
+      (epX γ i ∗ taH γ i none)))
+    (fun {_ i} _ => antEpG_split γ i) $$ Heps
+  ihave ⟨Hep4, HepX⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Heps
+  ihave ⟨HepX, Htas⟩ := BigSepL.bigSepL_sep_eqv.1 $$ HepX
+  ihave Hns := BigSepL.bigSepL_sep_eqv.2 $$ [Hns Hep4]
+  · isplitl [Hns]; · iexact Hns
+    iexact Hep4
   -- each server's names: its node part, its arm slot, its tracer's halves
   ihave Hns := BigSepL.bigSepL_mono (l := γg.srvs)
-    (Φ := fun _ i => antSrvG (GF := GF) (γ.view i, γ.slot i, γ.tk i, γ.reg i, γa i, γ.app i) (bootV γg.g))
+    (Φ := fun _ i => iprop(antSrvG (GF := GF) (γ.view i, γ.slot i, γ.tk i, γ.reg i, γa i, γ.app i) (bootV γg.g) ∗
+      ghostVar (GF := GF) (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat))))
     (Ψ := fun k i => iprop(nodeAt (antCtxOf (GF := GF) γ cfg γg γa fired linkMask hfx) (antSt0 cfg γg.srvs γg.g γg.cv) k i ∗ armH γa i none ∗
       (viewH γ i (bootV γg.g) ∗ slotH γ i 0 false ∗ armH γa i none ∗
         monoNatAuthOwn (γ.tk i) (1 : Qp).half 0 ∗ ghostVar (γ.app i) 1 (0 : Nat))))
@@ -433,12 +519,15 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   ihave Hsl := BigSepL.bigSepL_sep_eqv.2 $$ [Hsl Hfl1]
   · isplitl [Hsl]; · iexact Hsl
     iexact Hfl1
+  ihave Hsl := BigSepL.bigSepL_sep_eqv.2 $$ [Hsl Htas]
+  · isplitl [Hsl]; · iexact Hsl
+    iexact Htas
   ihave Hsl : [∗list] i ∈ γg.srvs, srvSlot (GF := GF) γ γa i (img0 γg.cv γg.g i) $$ [Hsl]
   · iapply BigSepL.bigSepL_mono ?_ $$ Hsl
     intro k' y _
-    iintro ⟨⟨Ha, Hd⟩, Hf⟩
+    iintro ⟨⟨⟨Ha, Hd⟩, Hf⟩, Ht⟩
     iapply srvSlot_init
-    iframe Ha Hd Hf
+    iframe Ha Hd Hf Ht
   ihave Hlk : lkC (GF := GF) γ γg γg.srvs γa (init γg.srvs γg.g γg.cv) (durs (fun _ => bootV γg.g)) $$ [Hq2 Hsl]
   · unfold lkC
     iexists img0 γg.cv γg.g
@@ -494,9 +583,12 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   ihave Hp := BigSepL.bigSepL_sep_eqv.2 $$ [Hp Hfl2]
   · isplitl [Hp]; · iexact Hp
     iexact Hfl2
+  ihave Hp := BigSepL.bigSepL_sep_eqv.2 $$ [Hp HepX]
+  · isplitl [Hp]; · iexact Hp
+    iexact HepX
   iapply BigSepL.bigSepL_mono (fun {_ i} _ => ?_) $$ Hp
   unfold antSrvPkg
-  iintro ⟨⟨⟨⟨⟨H1, H2, H3, H4, H5, H6⟩, H7⟩, H8, H9, H10, H11, H12⟩, H13⟩, H14, H15, H16⟩
+  iintro ⟨⟨⟨⟨⟨⟨H1, H2, H3, H4, H5, H6⟩, H7⟩, H8, H9, H10, H11, H12⟩, H13⟩, H14, H15, H16⟩, H17⟩
   iframe
 
 end draw

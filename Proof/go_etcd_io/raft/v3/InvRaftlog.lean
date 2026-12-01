@@ -1662,6 +1662,49 @@ theorem ownRaftLog_stable_bound (l : Loc) (ls : LogState) :
       Hpaused Hasz Hamx Hstor Hpend Hfl Hsip Hsipn Hlent Hq Hprel Hsat Hfr rfl rfl rfl rfl rfl $$ Hl
       HisStorage HStorage Husnap Hpksn Hkcert Huents Huents_cap Hl_logger Hu_logger
 
+/-- (2026-12-01, #66 T2 phase 4a) A compaction point raft knows of (`storPast`) is, with no
+snapshot pending, at most the log's last index: the storage's contract bounds it by the floor or
+the boundary (`isStorageWith`'s `HcutLe`), and the floor is at most `applying`, so at most the
+last index. For `raftLog.entries`' empty return, which reads nothing of the storage. -/
+theorem ownRaftLog_storPast_le (l : Loc) (ls : LogState) (k : Int) :
+    ⊢ ownRaftLog (GF := GF) l ls -∗ storPast ls.storage k ={⊤}=∗
+      ⌜ls.snap = none → k ≤ uint.Z ls.prev.index' + (ls.sents.length : Int)
+          + (ls.uents.length : Int)⌝ ∗ ownRaftLog l ls := by
+  iintro H0 #Hk
+  iNamed H0
+  rcases Option.eq_none_or_eq_some ls.snap with Hs | ⟨sid, Hs⟩
+  · have Hlnt := lent_false_of Hlent Hs
+    ihave HStorage := lentStor_open Hlnt _ _ _ $$ HStorage
+    ihave #Hsto : isStorageD (GF := GF) ls.sn lv.storage' $$ []
+    · iexact HisStorage
+    iunfold isStorageD at Hsto
+    iunfold isStorageWith at Hsto
+    icases Hsto with ⟨%isv, #Hst⟩
+    iNamed Hst
+    unfold storPast
+    icases Hk with ⟨%n, %Hkn, #Hn⟩
+    ihave #Hn' : storCut lv.storage' n $$ [Hn]
+    · rw [Hstor]; iexact Hn
+    imod HcutLe $$ %σ %n HStorage Hn' with ⟨%Hle, HStorage⟩
+    obtain ⟨Hsp, -, -⟩ : LogStoreOk none σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
+    rw [Hsp, Hfl.1] at Hle
+    have h1 := Hfl.2.1; have h2 := Happlying.2
+    imodintro
+    isplitr [Hl HStorage Huents Huents_cap]
+    · ipureintro; intro _; omega
+    ihave HStorage := lentStor_close Hlnt _ _ _ $$ HStorage
+    iapply ownRaftLog_intro (sn := ls.sn) l lv lv.storage' σ _ _ ls rfl Hcm Hap Hidx Hnowrap Hstore Hoffset
+      Happlied Hpapplied Hcommitted Hapg Hip Hipb Hpersist Happlying
+      Hpaused Hasz Hamx Hstor Hpend Hfl Hsip Hsipn Hlent Hq Hprel Hsat Hfr rfl rfl rfl rfl rfl $$ Hl
+      HisStorage HStorage Husnap Hpksn Hkcert Huents Huents_cap Hl_logger Hu_logger
+  · imodintro
+    isplitr [Hl HStorage Huents Huents_cap]
+    · ipureintro; intro h; rw [Hs] at h; cases h
+    iapply ownRaftLog_intro (sn := ls.sn) l lv lv.storage' σ _ _ ls rfl Hcm Hap Hidx Hnowrap Hstore Hoffset
+      Happlied Hpapplied Hcommitted Hapg Hip Hipb Hpersist Happlying
+      Hpaused Hasz Hamx Hstor Hpend Hfl Hsip Hsipn Hlent Hq Hprel Hsat Hfr rfl rfl rfl rfl rfl $$ Hl
+      HisStorage HStorage Husnap Hpksn Hkcert Huents Huents_cap Hl_logger Hu_logger
+
 /-- (D22 S-d1b) A quiet log is outside both windows. -/
 theorem ownRaftLog_quiet (l : Loc) (ls : LogState) :
     ⊢ ownRaftLog (GF := GF) l ls -∗ ⌜ls.sapp = false ∧ ls.aps = false⌝ ∗ ownRaftLog l ls := by

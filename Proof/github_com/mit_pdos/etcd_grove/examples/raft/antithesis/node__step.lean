@@ -83,7 +83,7 @@ theorem node.step.wp_proofB2
   icases Hm with (⟨%m, Hnm, %Hd⟩ | ⟨%x, Hnx, %Hd⟩)
   · -- a protocol message
     iunfold netMsg at Hnm
-    icases Hnm with ⟨⟨%cm, Hm, %Hcm⟩, %Hnf, #Hism, Htlb, #Hsent⟩
+    icases Hnm with ⟨⟨%cm, Hm, %Hcm⟩, %Hnf, #Hism, #Hf3m, Htlb, #Hsent⟩
     obtain ⟨hmod, hcs⟩ := Hcm
     have hrd := msgPtsCC_readE (GF := GF) ml (needsCap st.msg) cm hcs DFrac.discard DFrac.discard
     rw [discard_op_discard, hmod] at hrd
@@ -136,6 +136,13 @@ theorem node.step.wp_proofB2
         isMessage γ.raft.raftNames (absMsg ty st.msg st.ents st.ctx)) $$ []
     · imodintro; iintro %ty %hty' %-
       rw [huniq ty hty', hm0]; iexact Hism
+    -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction, the protocol message's (`netMsg`'s)
+    ihave #Hf3 : □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ.raft.raftNames a) $$ []
+    · imodintro; iintro %a %Ha
+      rcases Ha with ⟨Hn, -⟩ | ⟨ty, Hty, -, Ha⟩ | ⟨sv, Hty, -, -⟩
+      · rw [hty0] at Hn; cases Hn
+      · cases Ha; rw [huniq ty Hty, hm0]; iexact Hf3m
+      · exact absurd (mtypeOf_eq_snap_of _ Hty) hns
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hnf.1
     wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
         { rs with tc := tb } v.r [] v.r.p.log.length ml st (.inl hnok)
@@ -147,7 +154,7 @@ theorem node.step.wp_proofB2
           rw [Hst.2.1, ← hsrc, hi]
           exact nodeId_mem_voters0 Hmode.1 Hmode.2 hnv i)
         hle2 (fun h => absurd h hnt) hrv.2.2.2.2.2.1 Hst.1
-        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
+        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hf3 $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
     · isplitr
       · imodintro; iintro %h; iexfalso; ipureintro; exact hns h
       · iexact Hcr
@@ -272,6 +279,9 @@ theorem node.step.wp_proofB2
         isMessage γ.raft.raftNames (absMsg ty st.msg st.ents st.ctx)) $$ []
     · imodintro; iintro %ty %hty' %-
       rw [hmt] at hty'; cases hty'
+    -- (2026-12-01, #66 T2 phase 4b) a transfer message has no protocol reading: F3 is `True`
+    ihave #Hf3 := msgF3s_of_ne γ.raft.raftNames st (fun h => by rw [h] at hmt; cases hmt)
+      (fun h => by rw [h] at hmt; cases hmt)
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hxf.2.1
     obtain ⟨hstt, hnhb⟩ := xnetFacts_stepTypes Hxf
     wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
@@ -285,7 +295,7 @@ theorem node.step.wp_proofB2
             rw [← hsrc, his]
             exact Hnames.2.2.1 is)
         hle2 htn' hrv.2.2.2.2.2.1 Hst.1
-        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
+        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hf3 $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
     · isplitr
       · imodintro; iintro %h; iexfalso; ipureintro; exact hns h
       · iexact Hcr

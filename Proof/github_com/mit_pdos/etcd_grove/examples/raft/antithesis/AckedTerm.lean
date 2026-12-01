@@ -88,7 +88,7 @@ theorem isRaftMsg_xdst (γ : RaftNames) (id : w64) (st : MsgSt) :
           (γ.reWins !! st.msg.To').isSome)⌝ := by
   iintro #H
   unfold isRaftMsg
-  icases H with ⟨-, -, -, -, #Hl, -, -, #Ht⟩
+  icases H with ⟨-, -, -, -, #Hl, -, -, #Ht, -⟩
   isplit
   · iintro %hty
     ispecialize Ht $$ %hty

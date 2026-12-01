@@ -275,7 +275,7 @@ theorem ownRawNodeAt_steps_nil (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hps Hip
     Hgtr Hglq
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr Hsc
+      Hledger Hdur Hrntr Hsc Hdd
 
 /-- (antithesis parity B1, item 2b) The commit index within the log (`ownRaftLog_committed`). -/
 theorem ownRaftPhysC_commitLe (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
@@ -567,7 +567,9 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
       "%Hsg1" ∷ ⌜s1.logst.storage = s.logst.storage ∧ s1.prevote = s.prevote ∧ s1.gh = s.gh⌝ ∗
       "%Hc1" ∷ ⌜uint.Z s.logst.committed ≤ uint.Z s1.logst.committed⌝ ∗
       "%Hq1" ∷ ⌜SnapQueueStep (toPState s) (toPState s1)⌝ ∗
-      "%Hph1" ∷ ⌜HsLe (hsOf s) (hsOf s1) ∧ uint.Z s.logst.inprogress ≤ uint.Z s1.logst.inprogress⌝ ∗
+      "%Hph1" ∷ ⌜HsLe (hsOf s) (hsOf s1) ∧ uint.Z s.logst.inprogress ≤ uint.Z s1.logst.inprogress ∧
+                -- (2026-12-01, #66 T3, helper s) the log grown only by entries of the node's term
+                LogG s s1⌝ ∗
       "%Hca" ∷ ⌜rs.capplied ≤ ca ∧ ca ≤ max rs.capplied rs.delivered.length ∧
                 (rs.mode = .static → ca = rs.capplied) ∧
                 (rs.mode.isDyn = true → rs.delivered.length ≤ ca)⌝ ∗
@@ -601,7 +603,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
     iframe
     ipureintro
     refine ⟨by word, ⟨trivial, trivial⟩, Hwf, by simp, ⟨trivial, trivial, trivial⟩, Int.le_refl _, (fun _ h _ => .inl h),
-      ⟨HsLe.refl _, Int.le_refl _⟩,
+      ⟨HsLe.refl _, Int.le_refl _, LogG.refl _⟩,
       ⟨Hcj1, Hcj2, Hcj3, Hcj4⟩,
       Hstok,
       AdvAbs.stepsOk_selfBound s rs.steps Hstok, ⟨Int.le_refl _, by omega, fun _ _ => rfl,
@@ -749,7 +751,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
       (Hsc1.1.2.2.2.2.1 hmd.1).2.2.2
       $$ [$Hphys $Hghost $Hmin $Hpm $Hlc1 $Hbw $Hcap1] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
     obtain ⟨⟨Hwf2, Hout2, Hns2, Hna2, Ha2, Hu2, Hsn2, Ht2, Hps2, Hpv2, Hsd2, Hsg2, Hsg2', Hsg2'', Hrl2,
-      Hpg2, Hfl2, Hap2, Hack2, Hsrb2, Hapa2, Hip2⟩, Hend2, HAk2, HNs2⟩ := Hst2
+      Hpg2, Hfl2, Hap2, Hack2, Hsrb2, Hapa2, Hip2, Hlg2⟩, Hend2, HAk2, HNs2⟩ := Hst2
     have Hsg2 := And.intro Hsg2 (And.intro Hsg2' Hsg2'')
     have Hc12 := Hout2.commit_mono
     obtain ⟨ca', rfl, Hca1, Hca2, Hca3, -⟩ := RNMode.stepOut_ca Hout2 Hns2 Hapa2
@@ -797,7 +799,8 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
         Hsd2.trans Hs1.2.2.2.2⟩,
       ⟨Hsg2.1.trans Hsg1.1, Hsg2.2.1.trans Hsg1.2.1, Hsg2.2.2.trans Hsg1.2.2⟩,
       Int.le_trans Hc1 Hc12, Hq1.trans Hout2.snapQueue Hti1.1 Hc12,
-      ⟨Hph1.1.trans (HsLe.of_step Hout2.voteLe Hc12), Int.le_trans Hph1.2 Hip2⟩,
+      ⟨Hph1.1.trans (HsLe.of_step Hout2.voteLe Hc12), Int.le_trans Hph1.2.1 Hip2,
+        LogG.trans Hph1.2.2 Hlg2 Hph1.1.1⟩,
       ⟨Nat.le_trans Hca.1 Hca1, ?_, fun h => (Hca3 h).trans (Hca.2.2.1 h),
         fun h => Nat.le_trans (Hca.2.2.2 h) Hca1⟩,
       stepsOk_mono_le s1 s2 _ Ht2 ⟨Hpv2, logStoreRec_stored Hsd2⟩ Hc12 Ha2 (tc_le_of_gh Hsg2.2.2) Hrest,
@@ -951,11 +954,11 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
         (by rw [Hsg1.2.2]; exact Hrs_out)
         (by rw [Hsg1.2.2]; exact Hrs_unst) (Int.le_trans Hrs_clb Hc1) HrnflA HloanA
         (Hsdt.ofRec Hs1.2.2.1 Hs1.2.2.2.2)
-        Hrole (Hphs.keep rfl rfl rfl Hph1.1 Hs1.2.2.1 (.inl Hph1.2)) rfl (by omega)
+        Hrole (Hphs.keep rfl rfl rfl Hph1.1 Hs1.2.2.1 (.inl Hph1.2.1)) rfl (by omega)
         (by rw [Hsg1.2.2]; exact Hgtr) (by rw [Hsg1.2.2]; exact Hglq)
-        $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdeliv Hstr1 Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc'
+        $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdeliv Hstr1 Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc' Hdd
       · iapply pendAt_none_nil γ id rs.bw hsl
-      · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hs1.2.2.1 Hs1.2.2.2.1 (logStoreRec_stored Hs1.2.2.2.2) $$ Hdur
+      · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hs1.2.2.1 Hs1.2.2.2.1 (logStoreRec_stored Hs1.2.2.2.2) Hph1.1.1 Hph1.2.1 Hph1.2.2 $$ Hdur
     isplitr
     · ipureintro
       rw [Htrm]
@@ -1002,7 +1005,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
     · have Hpz1 : uint.Z s1.logst.prev.index' = 0 := by rw [Hs1.2.2.2.1]; exact Hprev0
       have hlen : ip = (s.logst.sents ++ s.logst.uents).length := by rw [hl, ← Hps]; rfl
       obtain ⟨h1, h2⟩ := adv_ip_end Hpz1 Hip hlen (Hst0 hl) (logStoreRec_stored Hs1.2.2.2.2)
-        Hph1.2 Hipf1.1.2 (Hips1 (by rw [Hs1.2.2.1]; exact Hsnn))
+        Hph1.2.1 Hipf1.1.2 (Hips1 (by rw [Hs1.2.2.1]; exact Hsnn))
       rw [h1, ← Hps]
       exact h2
 

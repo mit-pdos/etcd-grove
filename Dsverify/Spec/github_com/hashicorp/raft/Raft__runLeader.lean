@@ -37,7 +37,7 @@ of the publications, `pubHalf`; helper tn: and the client's `led`, for the trans
 abbrev github_com.hashicorp.raft.Raft.runLeader.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s stLeader ∗ len0Is γ s.term s.log.length ∗
+      mainOwnAt r γ rc i s stLeader ∗ cftH rc false ∗ len0Is γ s.term s.log.length ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ pubHalf γ i s.term 0 ∗ leaderStateAny r rc ∗
       rtok tid ∗ rc.hk.elect.led i s.term }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"runLeader")) (Val #()))

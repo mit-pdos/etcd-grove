@@ -415,6 +415,7 @@ theorem RawNode.Bootstrap.wp_proof
       (by intro h; rw [Hs1gh, Hgh] at h; cases h), (by rw [Hs1ls]; rfl),
       (by rw [Hs1ls]; exact List.Subset.refl _)⟩)
     %(by intro h; rw [Hs1r] at h; cases h)
+    %(by intro h; rw [Hs1r] at h; cases h)
   generalize Hs2 : ({ s1 with logst := logAppend s.logst bootLog } : NState) = s2
   have Hs2ls : s2.logst = logAppend s.logst bootLog := by rw [← Hs2]
   have Hs2lg : s2.log = s1.log := by rw [← Hs2]
@@ -434,6 +435,7 @@ theorem RawNode.Bootstrap.wp_proof
   ihave Hphys := Hlogback $$ %_ Hlog
     %(LogGhOk.of_fields Hgh1 rfl rfl rfl rfl rfl
       (hcm := by simp only; rw [Hs2ls]; simp only [logAppend, Hcm0]; word))
+    %(by intro h; rw [← Hs2] at h; exact absurd h (by rw [Hs1r]; decide))
     %(by intro h; rw [← Hs2] at h; exact absurd h (by rw [Hs1r]; decide))
   generalize Hs3 : ({ s2 with logst := { s2.logst with committed := ents.len } } : NState) = s3
   have Hs3pr : s3.progress = s.progress := by rw [← Hs3, ← Hs2, ← Hs1]; rfl
@@ -586,8 +588,10 @@ theorem RawNode.Bootstrap.wp_proof
     wp_apply wp_raft_applyConfChange (CfgM.simple (GMap.listToSet (ps.take (sint.nat k))) ∅) rnv.raft' id
         sk v _ (DFrac.own 1) (cfgState (<[p.ID' := ()]> (GMap.listToSet (ps.take (sint.nat k)))) ∅) _
         (bootCC_apply _ _ Hp0) Hsz (by intro h; rw [Hskr] at h; cases h)
+        (by intro h; rw [Hskr] at h; cases h)
         (by intro h; rcases h with h | h <;> rw [Hskr] at h <;> cases h)
         (by intro _ h; rw [Hskr] at h; cases h)
+        (by intro h; rw [Hskr] at h; cases h)
       (fun _ => Hskr) $$ [$Hphys $Hcc2 $Hgate] as %cs %xs %os %ls %lns %sk' ⟨Hphys, -, -, -, %Hok, Hcap⟩
     obtain ⟨prs', pvs', Hsk'⟩ := applyCCOkC_nonleader _ _ _ _ Hok (by rw [Hskr]; decide)
     wp_for_post
@@ -738,6 +742,7 @@ theorem RawNode.Bootstrap.wp_proof
   icases ownRaftLog_fl _ _ $$ HL with ⟨%Hflk, HL⟩
   ihave Hphys := Hlogback $$ %_ HL %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   have Haa : ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).logst.applied =
       ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).logst.applying := by
     simp only; rw [HNls]; simp only [logAppend, Hap0, Hapg0]
@@ -762,11 +767,15 @@ theorem RawNode.Bootstrap.wp_proof
   · iapply leadW_none; exact Hlead0
   ihave #Hxw : xfW (GF := GF) γ ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState) $$ []
   · iunfold xfW
-    unfold xtW
+    unfold xtW akW
     rw [show ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).gh.xw = ∅ by
       show sk.gh.xw = ∅; rw [HNgh],
       show ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).gh.xt = ∅ by
-      show sk.gh.xt = ∅; rw [HNgh]]
+      show sk.gh.xt = ∅; rw [HNgh],
+      show ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).gh.ak = ∅ by
+      show sk.gh.ak = ∅; rw [HNgh]]
+    isplitl []
+    · iapply BigSepM.bigSepM_empty.2; iempintro
     isplitl []
     · iapply BigSepM.bigSepM_empty.2; iempintro
     · iapply BigSepM.bigSepM_empty.2; iempintro
@@ -784,6 +793,7 @@ theorem RawNode.Bootstrap.wp_proof
   · cases md with
     | static =>
       iunfold bootInit at Hghost
+      icases Hghost with ⟨Hghost, Hdd⟩
       ihave %Hst0 := ownRaftGhost_static γ id _ $$ Hghost
       ihave Hphys := ownRaftPhys_toC' $$ Hphys
       icases ownRaftPhysC_persistCut _ _ id _ $$ Hphys with ⟨%Hpcut, Hphys⟩
@@ -800,6 +810,7 @@ theorem RawNode.Bootstrap.wp_proof
         ipureintro
         exact ⟨Hnl0, CfgStatic.simple γ _ Hst0,
           TrackedOk.of_sub Hsub (by rw [R7]; exact (GMap.elem_of_list_to_set _ _).2 R6)⟩
+      icases ownRaftPhysC_inprogress_pos _ _ _ _ $$ Hphys with ⟨%HipB, Hphys⟩
       iapply ownRawNode_intro_tr γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := RNMode.static,
@@ -828,7 +839,7 @@ theorem RawNode.Bootstrap.wp_proof
         (PhsOk.zero rfl rfl (by rw [HNls]; simp only [logAppend, Hsn]) Hpcut)
         (by show sk.gh.tr = γ.reTrace; rw [HNgh]; exact Hgtr0)
         (by show sk.gh.lq = []; rw [HNgh])
-        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr
+        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr Hdd
       · iapply pendList_nil
       · iapply ackInv_none; intro _ _ _ _ h; cases h
       · ipureintro; trivial
@@ -840,12 +851,18 @@ theorem RawNode.Bootstrap.wp_proof
         iapply durTie_fresh γ _ _ rfl
         · show sk.logst.prev = _; rw [HNls]; exact Hp
         · show sk.logst.stored = _; rw [HNls]; exact Hsd
+        · show sk.logst.snap = none; rw [HNls]; simp only [logAppend, Hsn]
+        · have h := HipB
+          have := uint_nat_eq sk.logst.inprogress
+          show 0 < uint.Z sk.logst.inprogress
+          simp only at h
+          omega
     | dyn dec c0 h0 h1 =>
       -- (2026-10-25, T-M M2a) the dynamic mode: the ghost state at `rboot c0 bootLog`, the
       -- configuration index `0`, the configuration the peers' (`ownRaftPhysC` at it, as
       -- `RestartNode`'s dynamic case)
       iunfold bootInit at Hghost
-      icases Hghost with ⟨%HD, Hgr⟩
+      icases Hghost with ⟨%HD, Hgr, Hdd⟩
       obtain ⟨HD, rfl⟩ := HD
       ihave Hphys := ownRaftPhys_toC' $$ Hphys
       icases ownRaftPhysC_persistCut _ _ id _ $$ Hphys with ⟨%Hpcut, Hphys⟩
@@ -876,6 +893,7 @@ theorem RawNode.Bootstrap.wp_proof
           rw [Hdiff, R7]; rfl
         isplitr; · iapply decLb_empty
         iframe Hcl' Hlw Hxw
+      icases ownRaftPhysC_inprogress_pos _ _ _ _ $$ Hphys with ⟨%HipB, Hphys⟩
       iapply ownRawNode_intro_tr γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := .dyn dec (cfgState (GMap.listToSet ps) ∅) h0 h1,
@@ -903,7 +921,7 @@ theorem RawNode.Bootstrap.wp_proof
         (PhsOk.zero rfl rfl (by rw [HNls]; simp only [logAppend, Hsn]) Hpcut)
         (by show sk.gh.tr = γ.reTrace; rw [HNgh]; exact Hgtr0)
         (by show sk.gh.lq = []; rw [HNgh])
-        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr
+        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr Hdd
       · iapply pendList_nil
       · iapply ackInv_none; intro _ _ _ _ h; cases h
       · ipureintro; trivial
@@ -915,6 +933,12 @@ theorem RawNode.Bootstrap.wp_proof
         iapply durTie_fresh γ _ _ rfl
         · show sk.logst.prev = _; rw [HNls]; exact Hp
         · show sk.logst.stored = _; rw [HNls]; exact Hsd
+        · show sk.logst.snap = none; rw [HNls]; simp only [logAppend, Hsn]
+        · have h := HipB
+          have := uint_nat_eq sk.logst.inprogress
+          show 0 < uint.Z sk.logst.inprogress
+          simp only at h
+          omega
   · iframe Hpeers Hbd
 
 end proof

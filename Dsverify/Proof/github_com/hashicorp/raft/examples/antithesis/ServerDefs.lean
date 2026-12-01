@@ -135,7 +135,8 @@ def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
 
 /-- **The laws at raft's context `rc`** (persistent): raft's response and role laws and the tracer's caller laws
 but the boot's (`bootLaw`); (helper fa) the apply's over the FSM position `appH` (the traced FSM's state carries
-its half beside the store's, `server.lean`'s `rcOf`). -/
+its half beside the store's, `server.lean`'s `rcOf`); (#68 H2b, helper hk: X1) the TimeoutNow token unused yet
+(`True`: `NewRaft`'s caller gives it from nothing; the client's grant comes with the tracer fixes, notes §12.3). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
   iprop(⌜respLaw T.γ rc (sidOf j)⌝ ∗ roleLaw T.γ rc (sidOf j) ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
@@ -161,7 +162,8 @@ def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
     □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP ∧ rc.pvd = !T.ac.cfg.preVote⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
-        (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc))
+        (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc ∗
+          rc.hk.elect.pvSt (sidOf j) none ∗ rc.hk.elect.tnSt (sidOf j) false))
 
 instance srvLaws_persistent (T : SrvT GF) (j : w64) : Persistent (srvLaws T j) := by
   unfold srvLaws; infer_instance

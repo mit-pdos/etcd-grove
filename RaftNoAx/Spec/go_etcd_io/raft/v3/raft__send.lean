@@ -81,6 +81,9 @@ clause per shape a caller builds:
     here until 2026-10-02; it has its own clause now, (c'). `MsgReadIndexResp`, which
     nothing in scope sends, takes exactly this path through the body and holds its
     place, so that a caller's `by right; right; right` still picks `MsgHeartbeatResp`.)
+    (2026-12-01, #66 T2 phase 4b: F3) A `MsgApp`'s entries are of the node's term, or its
+    destination's append response at the term is recorded (`NGhost.ak`), which `ownRaftPhys` keeps
+    of the queued message (`XQOk`'s `MsgF3Q`); vacuous for the other three types.
 (c) a message the model does not describe (`mtypeOf = none`). It is queued and drops
     out of the abstract outbox. `Term` unset, not self-addressed. Raft sends two such types,
     `MsgTimeoutNow` and a forwarded `MsgTransferLeader`, both of a transfer (2026-10-29, U7 (ii):
@@ -134,6 +137,9 @@ def SendOk (id : w64) (s : NState) (m : MessageM) (ents : List EntryM)
      m.To' ≠ id ∧
      -- (2026-10-29, stage U7) a term past `0` to stamp (`SentMsgShape`)
      s.term ≠ W64 0 ∧
+     -- (2026-12-01, #66 T2 phase 4b: F3) a `MsgApp`'s entries of the node's term, or its
+     -- destination's append response at the term recorded (`NGhost.ak`; `XQOk`'s `MsgF3Q`)
+     (m.Type' = MsgApp → (∀ e ∈ ents, e.Term' = s.term) ∨ (s.gh.ak !! (m.To', s.term)).isSome) ∧
      out = [absMsgFrom ty m id s.term ents ctx])
   ∨
   ((m.Type' = MsgSnap ∧
@@ -228,7 +234,10 @@ its abstraction, at the lists of its `ConfState` (what `msgAbs` uses for a queue
 def SnapOut (id : w64) (s : NState) (m : MessageM) (sn : Option SnapshotM)
     (out : List Msg) : Prop :=
   m.Type' = MsgSnap →
-    ∃ sv, sn = some sv ∧ out = [absSnapFrom m id s.term sv sv.Metadata'.ConfState'.lists]
+    ∃ sv, sn = some sv ∧ out = [absSnapFrom m id s.term sv sv.Metadata'.ConfState'.lists] ∧
+      -- (2026-12-01, #66 T2 phase 4b: F3) of the node's term, or its destination's append response
+      -- at the term recorded (`NGhost.ak`; `XQOk`'s `MsgF3Q`)
+      (sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (m.To', s.term)).isSome)
 
 end send_ok
 

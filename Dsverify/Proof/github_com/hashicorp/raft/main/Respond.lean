@@ -171,6 +171,17 @@ theorem github_com.hashicorp.raft.wp_lt_reject (γ : GNames) (i : SID) (f : Loc)
   · ileft; iframe
   iapply HΦ; itrivial
 
+/-- The main goroutine's registry of verify futures, out of `mainOwnAtG` ((#68 H2b, helper hr) any slot). -/
+theorem github_com.hashicorp.raft.mainOwnAtG_registry (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID)
+    (s : SState) (st : w32) (P : IProp GF) :
+    mainOwnAtG r γ rc i s st P ⊢ verifyRegistry γ rc i ∗ (verifyRegistry γ rc i -∗ mainOwnAtG r γ rc i s st P) := by
+  unfold mainOwnAtG
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8⟩
+  iframe Hv
+  iintro Hv
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  iframe
+
 /-- The main goroutine's registry of verify futures, out of `mainOwnAt`. -/
 theorem github_com.hashicorp.raft.mainOwnAt_registry (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID)
     (s : SState) (st : w32) :

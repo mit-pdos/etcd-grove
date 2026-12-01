@@ -286,6 +286,9 @@ theorem RawNode.TransferLeader.wp_absProof
     · imodintro
       iintro %h
       exact (h.2 rfl).elim
+    -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+    isplitr
+    · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
     isplitl [Hm]
     · isplitl [Hm]
       · iapply msgInC_flag true _ (fun _ => rfl) _ _ _ $$ Hm
@@ -307,7 +310,7 @@ theorem RawNode.TransferLeader.wp_absProof
     · ipureintro; exact Hnsq
   have hP : (W32 13 : w32) ≠ MsgProp := by simp [MsgProp]
   simp only [hP]
-  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, -, %Hxwf, %Htm, -, -, -, Herr,
+  iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, -, %Hxwf, %Htm, -, -, %Hslg, Herr,
     %Hend, -, %Hns', -⟩
   have Hc := Href.commit_mono
   have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
@@ -315,7 +318,7 @@ theorem RawNode.TransferLeader.wp_absProof
   wp_auto
   -- the forward may record `(lead, term)` in `xw` (`"%Hxwframe"`): `NetFrame` at the ghost state
   -- before the step, which the step changes only in `xw`, `xt`, `xs`
-  obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgx, -, Hgrow, Hsrcg⟩ := Hxwf (.inl rfl)
+  obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgx, -, Hgrow, Hsrcg, -⟩ := Hxwf (.inl rfl)
   simp only at Ha Hsn Hu Hpv Hsd Hsg Hpre Hfl' Hap'
   -- the end state: `s` but for the ghost state, the transferee, the outbox, the `Progress` values
   obtain ⟨g, l, o, pvs, Hse, Hpm, Hpe⟩ := transferEnd_of_stepEnd (s := s) (s' := s') rfl rfl Htd.2 Hns' Hend
@@ -386,9 +389,9 @@ theorem RawNode.TransferLeader.wp_absProof
       (Hsdt.ofRec Hsn Hsd) Hrole
       (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hsn (.inl (Hip4 (by msg_ne)))) rfl Hip'
       (by rw [Hgx]; exact Hgtr) (by rw [Hgx]; exact Hglq)
-      $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc
+      $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
     · -- (durability stage II (i)) the step keeps `durTie`'s fields
-      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) $$ Hdur
+      iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) Ht1 (Hip4 (by msg_ne)) (Hslg.2 (by msg_ne) (by msg_ne)) $$ Hdur
   · exfalso; revert Hc'; msg_ne
 
 end proof

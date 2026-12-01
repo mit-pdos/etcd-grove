@@ -14,6 +14,7 @@ which bounds the in-progress boundary after the queue (`RawNode__AdvanceAbs.lean
 -/
 module
 
+public import Proof.go_etcd_io.raft.v3.AkFrame
 public import Proof.go_etcd_io.raft.v3.TracedRawNodeAdvance
 public import Proof.go_etcd_io.raft.v3.RaftStepNoSnap
 import all Proof.go_etcd_io.raft.v3.InvRaftlog
@@ -302,7 +303,9 @@ theorem wp_step_pending_ns
             uint.Z e.Index' ≤ uint.Z s'.logst.applied) ∧
          SnapRoleBack s s' ∧
          (st.msg.Type' = MsgStorageAppendResp → s'.logst.applied = s.logst.applied) ∧
-         uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress) ∧
+         uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∧
+         -- (2026-12-01, #66 T3, helper s) the log grown only by entries of the node's term
+         LogG s s') ∧
          StepEnd c id st.msg st.ents st.ctx s s' ∧ AckEnd st.msg s s' ∧ NoSnapL s'.outbox⌝ }} := by
   iintro %Φ ⟨#Hinit, Hphys, Hghost, Hmin, Hp, Hlc, #Hfrg, #Hcap⟩ HΦ
   imod rdCred_zero_upd (GF := GF) γ with Hcr
@@ -342,6 +345,9 @@ theorem wp_step_pending_ns
       · imodintro
         iintro %h
         exact absurd h.1 (by first | not_self | msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | not_self | msg_ne) (by first | not_self | msg_ne)
       isplitl [Hmin]
       · isplitl [Hmin]
         · iexact Hmin
@@ -371,10 +377,10 @@ theorem wp_step_pending_ns
       ipureintro; exact Hns0
     · inext
       iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, -, %Hframe, -, %Hterm, %Hresp, -,
-        -, -, %Hend, %Hack', %Hns', -⟩
+        %Hslg, -, %Hend, %Hack', %Hns', -⟩
       have e2 := Hcc (fun h => absurd h (by not_self)); subst c'
-      have Hfr' := Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
-        (fun _ h => absurd Hfr h)
+      have Hfr' := NetFrameAk.of_self (Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
+        (fun _ h => absurd Hfr h)) (fun _ => Hfr)
       have Htm := Hterm (by not_self)
       iapply HΦ $$ %err %s' %md'
       iframe Hphys Hghost
@@ -382,7 +388,8 @@ theorem wp_step_pending_ns
       refine ⟨⟨Hwf', Hstp, by not_self, fun _ => by not_self, Hfr'.1, Hfr'.2.2.1, Hfr'.2.1, Htm.1, ?_,
         Hfr'.2.2.2.1, Hfr'.2.2.2.2.1, Hfr'.2.2.2.2.2.1, Hfr'.2.2.2.2.2.2.1, Hfr'.2.2.2.2.2.2.2.1, ?role,
         fun _ => PreGuardF.step Htm, Hfr'.2.2.2.2.2.2.2.2.1, Hfr'.2.2.2.2.2.2.2.2.2, (fun _ h => by cases h),
-        Htm.2.2.2.2.2.2.1, fun h => absurd h (by not_self), Htm.2.2.2.1 (by not_self)⟩, Hend, Hack', Hns'⟩
+        Htm.2.2.2.2.2.2.1, fun h => absurd h (by not_self), Htm.2.2.2.1 (by not_self),
+        Hslg.2 (by not_self) (by not_self)⟩, Hend, Hack', Hns'⟩
       case role =>
         intro h
         obtain ⟨Ht, Hor⟩ := Htm.2.2.2.2.2.1 h
@@ -434,6 +441,9 @@ theorem wp_step_pending_ns
       · imodintro
         iintro %h
         exact absurd h.1 (by msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | not_self | msg_ne) (by first | not_self | msg_ne)
       isplitl [Hmin]
       · isplitl [Hmin]
         · iexact Hmin
@@ -463,7 +473,7 @@ theorem wp_step_pending_ns
       · ipureintro; exact Hprev0
       ipureintro; exact Hns0
     · inext
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -, -, -,
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -, %Hslg, -,
         %Hend, %Hack', %Hns', -⟩
       have e2 := Hcc (fun _ => rfl); subst c'
       obtain ⟨Hfr, Hap, -, Hapa⟩ := Hloc.1 (fun _ => rfl) (.inr (.inl rfl))
@@ -475,7 +485,7 @@ theorem wp_step_pending_ns
         Hfr.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.2.1,
         fun h => ⟨by rw [← Hfr.2.2.2.2.2.2.2.2.2.1]; exact h, Hfr.1⟩,
         fun _ => PreGuardF.step (Hterm (by msg_ne)), Hfr.2.2.2.2.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.2.2.2.2, (fun _ h => by cases h),
-        (Hterm (by msg_ne)).2.2.2.2.2.2.1, Hapa, Hfr.2.1⟩, Hend, Hack', Hns'⟩
+        (Hterm (by msg_ne)).2.2.2.2.2.2.1, Hapa, Hfr.2.1, Hslg.2 (by msg_ne) (by msg_ne)⟩, Hend, Hack', Hns'⟩
   | applyAck ce =>
     unfold pendingRel
     icases Hp with ⟨%Hm, -⟩
@@ -499,6 +509,9 @@ theorem wp_step_pending_ns
       · imodintro
         iintro %h
         exact absurd h.1 (by msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | not_self | msg_ne) (by first | not_self | msg_ne)
       isplitl [Hmin]
       · isplitl [Hmin]
         · iexact Hmin
@@ -528,7 +541,7 @@ theorem wp_step_pending_ns
       · ipureintro; exact Hprev0
       ipureintro; exact Hns0
     · inext
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -, -, -,
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, %Hloc, -, -, %Hterm, -, -, %Hslg, -,
         %Hend, %Hack', %Hns', -⟩
       have e2 := Hcc (fun h => absurd h (by msg_ne)); subst c'
       obtain ⟨Hfr, Hap, Happ, -⟩ := Hloc.1 (fun h => absurd h (by msg_ne)) (.inr (.inr rfl))
@@ -541,7 +554,8 @@ theorem wp_step_pending_ns
         fun h => ⟨by rw [← Hfr.2.2.2.2.2.2.2.2.2.1]; exact h, Hfr.1⟩,
         fun _ => PreGuardF.step (Hterm (by msg_ne)), Hfr.2.2.2.2.2.2.2.2.2.2.1, Hfr.2.2.2.2.2.2.2.2.2.2.2,
         fun ce' h => by injection h with h; subst h; exact Happ rfl,
-        (Hterm (by msg_ne)).2.2.2.2.2.2.1, fun h => absurd h (by msg_ne), Hfr.2.1⟩, Hend, Hack', Hns'⟩
+        (Hterm (by msg_ne)).2.2.2.2.2.2.1, fun h => absurd h (by msg_ne), Hfr.2.1,
+        Hslg.2 (by msg_ne) (by msg_ne)⟩, Hend, Hack', Hns'⟩
 
 end proof
 

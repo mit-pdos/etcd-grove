@@ -368,7 +368,7 @@ private theorem wp_StartNode_impl
   unfold ncfupd
   iintro Hnc
   imod raft_start_boot ⊤ γ.raft cv.ID' (md := true) x Q CoPset.subseteq_top Hmdb $$ Hnc Hvac [HAU]
-    with ⟨Hnc, HQ, Hg, %gen, Hgen, Hfree⟩
+    with ⟨Hnc, HQ, Hg, Hdd, %gen, Hgen, Hfree⟩
   · have HEo : (⊤ \ ↑N : CoPset) ⊆ ⊤ \ ↑(slotN γ.raft cv.ID') := by
       intro p hp
       rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
@@ -459,7 +459,7 @@ private theorem wp_StartNode_impl
     iprop(Rb ∗ storAuths sn σv) iprop(∃ K, storKeyNames K sn ∗ F K) peers dq pv vs ctxs
     γ.raft.reBoot H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx rfl Happ rfl rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl⟩ Hv Hvo
     Hl Hln Hal rfl rfl Hvs Hne Hnd Hnz (by omega) Hid Hcfg rfl Hbl
-    (fun h => ⟨(Htrp h).1.1, (Htrp h).1.2, (Htrp h).2.1⟩) (Int.le_refl _) $$ [Hc HRb HA Hpeers Hg Hcs Hhistory]
+    (fun h => ⟨(Htrp h).1.1, (Htrp h).1.2, (Htrp h).2.1⟩) (Int.le_refl _) $$ [Hc HRb HA Hpeers Hg Hdd Hcs Hhistory]
     as %np ⟨⟨%K, #HKn, HF⟩, %nv, %rn, Hnp, %Hnvrn, Hchans, Hrn, Hpeers, #HbD⟩
   · iframe Hc Hlg Hpeers Hctx Hmarsh Hcb Hlink Hcs Hhistory
     isplitl [HRb HA]
@@ -553,7 +553,7 @@ private theorem wp_StartNode_impl
     unfold ownRaftGhostR
     rw [show (rboot (stOf (Membership.simple (GMap.listToSet vs))) γ.raft.reBoot).p =
       bootPState γ.raft.reBoot from rfl]
-    iframe Hg
+    iframe Hg Hdd
     isplitr
     · ipureintro
       exact RInv_rboot _ _ _ (by have := Hbl.2.1; omega)

@@ -8,6 +8,7 @@ spec with every resource raft's ghost state at the start (`stepGates_none`), the
 -/
 module
 
+public import RaftNoAx.Proof.go_etcd_io.raft.v3.AkFrame
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raft__Step
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedStepGates
 
@@ -197,6 +198,8 @@ abbrev raft.Step.untracedTriple : Prop :=
       -- `ownStepGhost_xferRefute` refutes a follower of that term with a leader, which would forward
       -- it again (`send` panics on a stamped `MsgTransferLeader`); until then `RestMsgOk`'s premise
       "#Hxfer" ∷ □ (⌜m.Type' = MsgTransferLeader ∧ m.Term' ≠ W64 0⌝ -∗ isLeader γ id m.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) `raft.Step.spec`'s F3
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a) ∗
       -- The message's `Entries` slice, holding `ents` (`[]` for a message without
       -- entries, `Entries = nil`):
       -- - a proposal is a local message whose batch the caller owns outright --
@@ -310,12 +313,12 @@ abbrev raft.Step.untracedTriple : Prop :=
       -- leader and term in `NGhost.xw` (the forward's witness, `ownStepGhost_xw_record`)
       "%Hframe" ∷ ⌜m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
                    (m.Type' = MsgStorageAppendResp → sn = none) →
-                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s'⌝ ∗
+                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrameAk id m s s'⌝ ∗
       -- a transfer request's frame: `NetFrame` but for the ghost state's `xw`, which only grows
       "%Hxwframe" ∷ ⌜(m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)) → NetFrame s { s' with gh := s.gh } ∧
-                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
+                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
                    (∀ p, p ∈ s'.gh.xw → p ∈ s.gh.xw ∨ (p = (s.lead, s.term) ∧ s.role = .follower ∧ s.lead ≠ W64 0)) ∧
-                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From'))⌝ ∗
+                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')) ∧ AkStep id m s s'⌝ ∗
       -- and how the term moves (2026-10-09)
       "%Hterm" ∷ ⌜m.Type' ≠ MsgSnap → TermStep m s s'⌝ ∗
       -- and what a response does to the role and the term (2026-10-10)
@@ -326,7 +329,7 @@ abbrev raft.Step.untracedTriple : Prop :=
                      -- (D22 S-d3b) and what it did to the log (`SnapLogStep`)
                      ∀ sv, sn = some sv → SnapLogStep sv m s s'⌝ ∗
       -- (D22 S-d3b, 2026-10-21) a `MsgApp`'s truncation's mark (`AppTrunc`)
-      "%Htrunc" ∷ ⌜m.Type' = MsgApp → AppTrunc m ents s s'⌝ ∗
+      "%Htrunc" ∷ ⌜StepLog m ents s s'⌝ ∗
       -- only a proposal can be dropped, with `ErrProposalDropped`
       "Herr" ∷ (⌜err = interface.nil⌝ ∨
                 (⌜m.Type' = MsgProp⌝ ∗
@@ -376,7 +379,7 @@ theorem raft.Step.untraced (h : raft.Step.spec (GF := GF) (hG := hG)) :
     raft.Step.untracedTriple (GF := GF) (hG := hG) := by
   intro c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave Hgates := stepGates_none (GF := GF) c r id s m ents sn ctx rs tl
     iprop(ownStepGhost γ md c id s ∗ emp) (ownStepGhost γ md c id s)
@@ -395,7 +398,7 @@ theorem raft.Step.untraced (h : raft.Step.spec (GF := GF) (hG := hG)) :
   · rw [hgi]
     unfold untracedR
     dsimp only
-    iframe Hinit Hphys Hghost Hxfer Hm Hcred Hlc Hsnap Hgates
+    iframe Hinit Hphys Hghost Hxfer Hf3 Hm Hcred Hlc Hsnap Hgates
     unfold stepClose
     iintro %s' %B %recv %_ %_ %_ Hout
     ihave Hout := stepOutG_stepOut c m s _ $$ Hout

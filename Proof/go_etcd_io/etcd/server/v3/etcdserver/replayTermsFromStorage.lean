@@ -69,15 +69,17 @@ theorem replayTermsFromStorage.wp_proof
     have hhi : uint.nat (li + W64 1) = uint.nat li + 1 := by word
     ihave #Hinit := isInitialized_access $$ Hraft
     iNamed Hinit
+    ihave #Hm0 := memCompacted_zero γs
     (try wp_auto)
     wp_apply getEntries ms γs σ.b DFrac.discard (DFrac.own 1) [memDummy (walSnapCS σ cs)]
-        σ.ents fi (li + W64 1) (W64 18446744073709551615) errCompacted $$ [$Hraft $Hl $Hdummy $Hents $ErrCompacted]
+        σ.ents fi (li + W64 1) (W64 18446744073709551615) errCompacted 0
+        $$ [$Hraft $Hl $Hdummy $Hents $ErrCompacted $Hm0]
       as %sl %es %err ⟨#Hdummy', Hents, Hresult⟩
     · ipureintro; simp only [List.length_singleton]; omega
     icases Hresult with (⟨-, #Hbad⟩ | ⟨-, ⟨%contents, #Hcontents, %hcontents⟩, %hread⟩)
     · icases memStorFresh_compacted ms γs _ _ _ $$ [$Hfresh $Hbad] with ⟨%hbad, -⟩
       omega
-    have heq := hread.2.2.2 rfl
+    have heq := hread.2.2.2.2 rfl
     rw [hfirst, hhi, hlast] at heq
     have hd : σ.b + σ.ents.length + 1 - (σ.b + 1) = σ.ents.length := by omega
     simp [hd] at heq

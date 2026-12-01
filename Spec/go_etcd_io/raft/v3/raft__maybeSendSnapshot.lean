@@ -66,6 +66,10 @@ abbrev raft.maybeSendSnapshot.spec : Prop :=
   ∀ (c : CfgM) (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc),
   to ≠ id →
   s.progress !! to = some pr →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`maybeSendAppend`'s), so that the
+  -- peer's F2 (`prAkW`) gives the snapshot's term (`SnapOut`)
+  s.role = .leader →
+  s.stepfn = stepFuncOf .leader →
   -- outside the no-snapshot mode (auth-lease S4, 2026-11-16, D21 M3 revived; from U8 v2,
   -- 2026-10-29, in every mode, the mode being off at raft's level): `maybeSendAppend` never falls
   -- back to a snapshot in it (`NsCap`, `PrLo`)
@@ -81,6 +85,12 @@ abbrev raft.maybeSendSnapshot.spec : Prop :=
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
+      -- (2026-12-01, #66 tier 2, T2 (A): F2) the peer's `Next` at most a floor the storage is
+      -- compacted past (`cutFloor`): `maybeSendAppend` falls back to a snapshot only when `Next - 1`
+      -- is below the log's base (`n = 0`), or the storage answered `ErrCompacted` for it (`n = Next`, no
+      -- snapshot pending), so `BecomeSnapshot` keeps F2 at the raised floor (`prAkW`)
+      "#Hnext" ∷ (∃ n : Int, ⌜∀ p, s.prvals !! to = some p → uint.Z p.next ≤ cutFloor n s.logst⌝ ∗
+        storPast s.logst.storage n) ∗
       -- (2026-10-16, stage R8a, D11) the log is compacted, so the storage's snapshot is
       -- non-empty (`raftLog.snapshot`'s premise); `maybeSendAppend` has it from
       -- `term(pr.Next - 1)`'s failure. (D19i part 1, 2026-10-18) Or the storage is, by the

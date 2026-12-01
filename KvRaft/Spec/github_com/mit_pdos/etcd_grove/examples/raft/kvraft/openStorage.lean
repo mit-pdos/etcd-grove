@@ -10,7 +10,8 @@ the writers' lower bound of the stored snapshot at its index, which its detached
 `CreateSnapshot` give; 2026-11-01, start functions round 4: the bytes taken whole and kept, since the
 decoded snapshot's data and entries alias them; round 5: the log split at the snapshot's index, frozen
 up to it -- `CreateSnapshot` freezes the entry there -- and owned above, as raft's `restartStorage`
-with a freeze point takes it.)
+with a freeze point takes it.) (2026-12-01, #66 T3a) The storage and its image hold `f` with its term raised
+to its log's last entry's, no vote, if below it (`imgRaise`: as raft's restart raises it).
 -/
 module
 
@@ -52,7 +53,7 @@ abbrev openStorage.spec : Prop :=
       ∃ (ms ip : Loc) (γs : MemStorNames) (e0 : EntryM),
         kdStorRec s ms γs ∗ kdStorBoot s bp boot ∗ memStorLock ms γs ∗
         memStorFresh ms γs (uint.nat f.prev) (if f.snap.Metadata'.Index' = W64 0 then memSnapEmpty else f.snap) ∗
-        memStorMeta ms γs f.hs ∗ s.[KStorage, go!"img"] ↦□ ip ∗ ownImage ip f ∗
+        memStorMeta ms γs (imgRaise f).hs ∗ s.[KStorage, go!"img"] ↦□ ip ∗ ownImage ip (imgRaise f) ∗
         ⌜e0.Term' = f.prevTerm⌝ ∗ memLog γs (uint.nat f.prev) DFrac.discard [e0] ∗
         memLog γs (uint.nat f.prev + 1) DFrac.discard
           (f.ents.take (uint.nat f.snap.Metadata'.Index' - uint.nat f.prev)) ∗

@@ -61,7 +61,8 @@ theorem tracedTransport.RequestVote.wp_proof (wp_beforeSend : Tracer.beforeSend.
   iunfold rvLaw at Hlaw
   icases Hlaw with ⟨#Hsend, #Hret, #Hfail⟩
   wp_auto
-  wp_apply wp_beforeSend t tc γa $$ [$Htr $Hsync] as -
+  ihave Hstep := syncLaw_open tc $$ Hsync
+  wp_apply wp_beforeSend t tc γa iprop(True) $$ [$Htr $Hstep] as ⟨-, -⟩
   try wp_auto
   wp_apply wp_Name (j : GoString)
   try wp_auto

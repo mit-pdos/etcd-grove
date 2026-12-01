@@ -26,12 +26,13 @@ open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect github_com
 open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq respAnn ChanAnn isHb errNotIn unexpCmd)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (errStr)
 
-/-- `t.beforeSend()`: once `Attach` has run, the role reported (the caller's `syncLaw`). -/
+/-- `t.beforeSend()`: once `Attach` has run, the role reported (the caller's sync step `syncStep tc Q`, giving `Q`;
+#68 H2b, helper hu: a pre-vote's sync gives its epoch's `seen` or `dead`, notes §12.6.2 S1). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeSend.spec : Prop :=
-  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ syncLaw tc }}
+  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (Q : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ syncStep tc Q }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"beforeSend")) (Val #()))
-  {{ RET #(); attP t tc }}
+  {{ RET #(); attP t tc ∗ Q }}
 
 end spec
 

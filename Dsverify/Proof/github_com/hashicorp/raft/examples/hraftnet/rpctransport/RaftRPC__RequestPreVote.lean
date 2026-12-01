@@ -34,7 +34,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
     (wp_toPreVoteResp : github_com.hashicorp.raft.examples.hraftnet.rpctransport.toPreVoteResp.spec (GF := GF) (hG := hG))
     (wp_deliver : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliver.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.RequestPreVote.spec (GF := GF) (hG := hG) := by
-  intro s γ snapP wa i W C args reply w v c T
+  intro s γ snapP wa i W C args reply w v c T li lt e
   wp_start as ⟨#Hs, Hargs, Hown, %Hv, Hwr, Hrep⟩
   unfold isRcv
   icases Hs with ⟨%t, #Hs, #Ht⟩
@@ -45,8 +45,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   wp_auto
   wp_apply wp_fromPreVoteReq $$ [$Hargs $Hid $Had] as %p ⟨Hargs, Hid, Had, %i0, %d0, Hp, Hi, Hd⟩
   ipersist Hp
-  obtain ⟨hT, ⟨hpv3, hid, had⟩⟩ := Hv
-  obtain ⟨hwT, -⟩ := Hw
+  obtain ⟨hT, hLI, hLT, ⟨hpv3, hid, had⟩⟩ := Hv
+  obtain ⟨hwT, hwLI, hwLT⟩ := Hw
   ipersist Hi
   ipersist Hd
   ihave #Hi' : (i0 ↦*□ c : IProp GF) $$ [Hi]
@@ -60,7 +60,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   wp_auto
   wp_apply (wp_deliver t γ snapP wa i W C _ _ false
       (fun γi => github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
-        (github_com.hashicorp.raft.pvRespQ γ (wa i) c T γi))) $$ [$Ht Hp Hwr]
+        (github_com.hashicorp.raft.pvRespQ γ (wa i) c T li lt e γi))) $$ [$Ht Hp Hwr]
     as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc Hb
     isplit
@@ -69,16 +69,18 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       isplitr
       · ipureintro; rfl
       iright; iright; ileft
-      iexists p, _, c, T, γc
-      ihave Hwc := Hwch (.pv c T) γc
+      iexists p, _, c, T, li, lt, e, γc
+      ihave Hwc := Hwch (.pv c T li lt e) γc
       iframe Hp Hb Hwr Hwc
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.pvReq github_com.hashicorp.raft.hdrOk
       iframe Hi' Hd'
       ipureintro
-      refine ⟨?_, ?_⟩
+      refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
       · rw [hwT]; exact hT
+      · rw [hwLI]; exact hLI
+      · rw [hwLT]; exact hLT
       · rw [Hpv]; exact hpv3
     · iintro %Hf
       exact absurd Hf (by decide)

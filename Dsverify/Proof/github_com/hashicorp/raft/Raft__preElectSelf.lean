@@ -50,7 +50,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     (wp_goFunc : github_com.hashicorp.raft.raftState.goFunc.spec (GF := GF) (hG := hG))
     (wp_Contains : strings.Contains.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.preElectSelf.spec (GF := GF) (hG := hG) :=
-  fun r γ rc sid s st tid => by
+  fun r γ rc sid s tid b o => by
   wp_start as ⟨#Hr, Hmain, %Hpvd0, Htok⟩
   ihave #Himm := isRaft_imm r γ rc sid $$ Hr
   unfold raftImm
@@ -62,9 +62,44 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc sid $$ Hr
   ihave #Htc := isRaft_termCell r γ rc sid $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc sid $$ Hr
-  unfold mainOwnAt
+  iunfold mainOwnAtV at Hmain
+  iunfold mainOwnAtG at Hmain
   icases Hmain with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, HS, %Hvm, Hll, Hst, Hldr,
-    -, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
+    Htn, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
+  -- (#68 H2b, helper hr: P5b) the client opens the pre-election's epoch, from the view of the state and the role
+  ihave #Hpo := isRaft_pvOpen r γ rc sid $$ Hr
+  iunfold mslotV at Htn
+  icases Htn with ⟨Htn, Hpv, -⟩
+  iunfold srvV at Hsrv
+  icases (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hsrv with ⟨Hsv1, Hsv2⟩
+  icases (ghostVar_split_half rc.dur.role (1 : Qp).half stCandidate).1 $$ Hst with ⟨Hst1, Hst2⟩
+  iunfold pvOpen at Hpo
+  -- (#68 H2b, helper ht: P5-G5, fix (a)) the open lends the client its mirror of the role, from the `state` cell
+  -- (its value `Candidate`: the main goroutine's role quarter agrees)
+  ihave #Hsc := isRaft_stateCell r γ rc sid $$ Hr
+  ihave Hopen : (|={⊤}=> ∃ pe : Nat, srvVq rc s ∗ roleW rc stCandidate ∗
+      ghostVar rc.dur.role (1 : Qp).half.half stCandidate ∗
+      rc.hk.elect.pvSt sid (some (pe, s.term + 1, s.log.length, lastTerm s.log)) ∗
+      rc.hk.elect.pvRd sid pe (s.term + 1) s.log.length (lastTerm s.log)) $$ [Hsv2 Hst1 Hst2 Hpv]
+  · iunfold stateCell at Hsc
+    imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hsc with ⟨Hi, Hclose⟩
+    imod later_exists_except0 $$ Hi with ⟨%stc, Hi⟩
+    icases Hi with ⟨Hpt, >Hg', Hro, >%hx, Hob⟩
+    ihave %hstc := ghostVar_agree _ _ _ _ _ $$ Hst1 Hg'
+    subst hstc
+    imod Hpo $$ %s %o [Hsv2] [Hst2] Hro Hpv with ⟨%pe, Hsv2, Hst2, Hro, Hpv, #Hpvrd⟩
+    · unfold srvVq; iexact Hsv2
+    · unfold roleW; iexact Hst2
+    imod Hclose $$ [Hpt Hg' Hro Hob] with -
+    · inext; iexists stCandidate; iframe; ipureintro; exact hx
+    imodintro
+    iexists pe; iframe; iframe #
+  imod Hopen with ⟨%pe, Hsv2, Hst2, Hst1, Hpv, #Hpvrd⟩
+  iunfold srvVq at Hsv2
+  iunfold roleW at Hst2
+  ihave Hsrv : srvV rc s $$ [Hsv1 Hsv2]
+  · unfold srvV; iapply (ghostVar_split_half rc.dur.sv (1 : Qp).half _).2; iframe
+  ihave Hst := (ghostVar_split_half rc.dur.role (1 : Qp).half stCandidate).2 $$ [$Hst1 $Hst2]
   ihave %hcv := isRaft_cv r γ rc sid $$ Hr
   icases cfgAtIs_srvsV γ s.log _ cfg hcv Hcc.1 $$ Hcfg with ⟨%ss, #Hss, %Hok0⟩
   obtain ⟨Hok, Hvs⟩ := Hok0
@@ -79,12 +114,12 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   wp_apply (chan.wp_make2 (V := Loc) cfg.Servers'.len) with %ch %γch ⟨#Hch, %Hγcap, Hoch⟩
   · ipureintro; constructor <;> word
   imod (ghost_map_alloc_empty (GF := GF) (K := SID) (V := Unit)) with ⟨%γp, Hauth⟩
-  imod start_bag (pvP γ rc.hk sid (s.term + 1) (cfgOfC γ.cv s.log) γp) _ ch γch (chan_start_ok _) $$ Hch Hoch
+  imod start_bag (pvP γ rc.hk sid (s.term + 1) (cfgOfC γ.cv s.log) γp pe) _ ch γch (chan_start_ok _) $$ Hch Hoch
     with #Hbag
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   ihave H2 := srvOwn_facts_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
-  imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf⟩
+  imod H2 $$ Hnc with ⟨Hnc, Hsrv, #Hself, %Hsf⟩
   -- (#68 H2b, helper la) the last entry's term is at most the term (the request's fields below `2^63`, `pvOwn`)
   ihave H3 := srvOwn_lastTerm_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
   imod H3 $$ Hnc with ⟨Hnc, Hsrv, %Hlt3⟩
@@ -166,7 +201,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     · -- our own pre-vote
       wp_apply (wp_getRPCHeader r γ rc _) $$ [$Hr] with %hdr2 #Hhdr2
       iStructNamed «$v»
-      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp pe))
         $$ [$Hbag RequestPreVoteResponse Htokj]
       · unfold pvP
         iexists _, _
@@ -197,22 +232,31 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
         unfold isTransport
         icases Ht with ⟨-, -, -, -, -, -, -, -, -, #HRPV, -⟩
         rw [hsv.2]
-        wp_apply HRPV $$ [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
+        ihave #HRPV0 := HRPV $$ %_ %_ %_ %_ %_ %_ %_ %_ %_ %_ %pe
+        wp_apply HRPV0 $$ [] [] [] [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
         · iexact Hvj
         · iexact Hrqfull
         · unfold pvReq
           isplitl
-          · ipureintro; exact (rfl : uint.nat (W64 (s.term : Int) + W64 1) = uint.nat (W64 (s.term : Int) + W64 1))
+          · ipureintro; exact ⟨rfl, rfl, rfl⟩
           iexact Hhdr
         · ipureintro
           have := Hsf.2.2.2.2.2.1; have := Hsf.2.2.2.2.2.2.1; have := Hlilt.1; have := Hlilt.2
           refine ⟨Hpvd0, ?_, ?_, ?_⟩ <;> simp only <;> word
+        · -- (#68 H2b, helper ho: P1/P2) the sender's own request, to another server
+          ipureintro; refine ⟨rfl, ?_⟩
+          exact Hif
+        · iexact Hself
+        · -- (#68 H2b, helper hr: P5d) the epoch's read, with the request
+          have := Hsf.2.2.2.2.2.1
+          rw [show uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 by word, Hlilt.1, Hlilt.2]
+          iexact Hpvrd
         · iexact RequestPreVoteResponse
         · iexact Htok
         icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, #Hni, %rp, Hrp⟩)
         · subst Hnil
           wp_auto
-          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp pe))
             $$ [$Hbag Hrp Hpv Htokj]
           · unfold pvP pvResp
             icases Hpv with ⟨Hpv, -⟩
@@ -224,7 +268,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
             rw [← hT]
             isplitl [Hpv]
             · iexact Hpv
-            iright; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
+            iright; iexists _, _; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
           iframe
           ipureintro; rfl
         · unfold errNotIn
@@ -239,7 +283,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
           rw [decide_eq_false Hm]
           (try wp_auto)
           all_goals
-            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp pe))
               $$ [$Hbag Hrp Htokj]
             · unfold pvP; iexists _, sv.ID'; iframe
               isplitr
@@ -262,8 +306,11 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   have hkn : k = ss.length := by simp only [decide_eq_true_eq] at Hc; word
   wp_auto
   ihave Hcfgs := Hcl $$ Hsv
+  ihave Htn : mslotV rc.hk sid stCandidate b (some (pe, s.term + 1, s.log.length, lastTerm s.log)) $$ [Htn Hpv]
+  · unfold mslotV; iframe; ipureintro; intro h; exact absurd rfl h
   iapply HΦ
-  iexists γp, γch
+  iexists γp, γch, pe
+  unfold mainOwnAtV mainOwnAtG
   iframe
   iframe #
   iframe #

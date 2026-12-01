@@ -41,14 +41,15 @@ theorem raft.becomeFollower.wp_proof
   wp_start as ⟨Hphys, Hgate⟩
   wp_auto
   -- `r.step := stepFollower`
-  wp_apply raft.wp_store_stepC $$ Hphys as Hphys
+  wp_apply raft.wp_store_stepC (Hhf := by intro _ hf; exact absurd hf (stepFuncOf_ne_leader (ro := .follower) (by decide))) $$ Hphys as Hphys
   -- `reset`'s state is left to the frame
   wp_apply wp_raft_reset c r id { s with stepfn := functions stepFollower [] } term Hle
+    (fun _ => (stepFuncOf_ne_leader (ro := .follower) (by decide)))
     $$ [$Hphys] as %pvs ⟨Hphys, -⟩
   -- `Match` is irrelevant for a non-leader (`toPState`)
   -- `r.tick`, `r.lead := lead`, `r.state := StateFollower`
   wp_apply raft.wp_store_tickC (Hf := .inl rfl) $$ Hphys as Hphys
-  wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+  wp_apply raft.wp_store_leadC (Hhl := by intro _ hf; exact absurd hf (stepFuncOf_ne_leader (ro := .follower) (by decide))) $$ Hphys as Hphys
   wp_apply wp_store_state_follower $$ Hphys as Hphys
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
   wp_apply raft.wp_load_TermC $$ Hphys as Hphys

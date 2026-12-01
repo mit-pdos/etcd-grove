@@ -157,7 +157,7 @@ theorem raftLog.slice.wp_proof
     (wp_entsSize : entsSize.spec (GF := GF) (hG := hG))
     (wp_extend : extend.spec (GF := GF) (hG := hG)) :
     raftLog.slice.spec (GF := GF) (hG := hG) := by
-  intro l ls lo hi maxSize Hrange
+  intro l ls lo hi maxSize k Hrange
   obtain ⟨Hr1, Hr2, Hr3⟩ := Hrange
   have Hmc : uint.Z ls.prev.index' + 1 ≤ uint.Z lo ∧ uint.Z lo ≤ uint.Z hi ∧
       uint.Z hi ≤ uint.Z ls.prev.index' + (ls.sents.length : Int) + (ls.uents.length : Int) + 1 :=
@@ -176,9 +176,9 @@ theorem raftLog.slice.wp_proof
   | nil => exact absurd rfl HErrUnavailable
   | ok eu =>
   wp_auto
-  wp_apply wp_raftLog_mustCheckOutOfBounds l ls lo hi Hmc
-    $$ [$Hlog] as %err0 ⟨Hlog, Herr0⟩
-  icases Herr0 with (%Herr0 | ⟨%Hlo0, #Herr0, #Hcut0⟩)
+  wp_apply wp_raftLog_mustCheckOutOfBounds l ls lo hi k Hmc
+    $$ [$Hlog $Hk] as %err0 ⟨Hlog, Herr0⟩
+  icases Herr0 with (⟨%Herr0, %Hklo⟩ | ⟨%Hlo0, #Herr0, #Hcut0⟩)
   rotate_left
   · -- (D19i part 1) `ErrCompacted` from the bounds check: returned
     icombine Herr0 ErrCompacted gives %Heq0
@@ -247,7 +247,7 @@ theorem raftLog.slice.wp_proof
     isplitr
     · ipureintro; rfl
     ipureintro
-    refine ⟨Hnetake, ?_, ?_, ?_⟩
+    refine ⟨Hnetake, ?_, ?_, ?_, Hklo⟩
     · rw [List.length_take]; omega
     · intro e He
       exact List.mem_append_right _ (Hin0 e (List.mem_of_mem_take He))
@@ -286,10 +286,11 @@ theorem raftLog.slice.wp_proof
                   (uint.Z lo - uint.Z ls.prev.index' - 1).toNat →
         ese ≠ [] ∧ (ese.length : Int) ≤ uint.Z hi - uint.Z lo ∧
           (∀ e, e ∈ ese → e ∈ ls.sents ++ ls.uents) ∧
-          ese <+: plogFrom ls.prev (ls.sents ++ ls.uents) lo := by
+          ese <+: plogFrom ls.prev (ls.sents ++ ls.uents) lo ∧
+          (ls.snap = none → k < uint.Z lo) := by
       intro c ese Hc1 Hc2 Hne Hlen Hin Hpre
       refine ⟨Hne, by omega, fun e He => List.mem_append_left _
-        (stored_take_visible ls.prev ls.sents σ.ents c e Hstored (by omega) (Hin e He)), ?_⟩
+        (stored_take_visible ls.prev ls.sents σ.ents c e Hstored (by omega) (Hin e He)), ?_, Hklo⟩
       simp only [plogFrom]
       exact slice_stable_prefix ls.sents σ.ents ls.uents ese _ _ Hstored (by omega) (by omega) Hpre
     by_cases Hcut : uint.Z hi < uint.Z lv.unstable'.offset'
@@ -297,13 +298,15 @@ theorem raftLog.slice.wp_proof
       rw [decide_eq_true Hcut]
       wp_auto
       rw [Hstok]
-      wp_apply HEntries $$ %σ %lo %hi %maxSize %(GoInterface.ok ec) [$HStorage]
+      wp_apply HEntries $$ %σ %lo %hi %maxSize %(GoInterface.ok ec) %(0 : Int) [$HStorage]
         as %se %ese %errE HE
       · isplitr
         · ipureintro; rw [Hsp]; omega
         isplitr
         · ipureintro; exact pendFrom_of_logOk σ ls Hpend Hsn _ (by omega)
-        iexact ErrCompacted
+        isplitr
+        · iexact ErrCompacted
+        ileft; ipureintro; omega
       icases HE with (⟨%HerrE, #HcutE, HStorage⟩ | ⟨%HerrE, ⟨%cse, #HseC, %Hcse⟩, %Hpost, HStorage⟩)
       · -- (D19i part 1) the application compacted past `lo`: `ErrCompacted`, returned
         obtain ⟨rfl, HloE⟩ := HerrE
@@ -316,7 +319,7 @@ theorem raftLog.slice.wp_proof
         · reseal_raftLog
         iright
         isplitr
-        · ipureintro; exact ⟨rfl, by rw [← Hfl.1]; exact HloE⟩
+        · ipureintro; exact ⟨rfl, by rw [← Hfl.1]; exact HloE, Hsn⟩
         iframe ErrCompacted
         rw [← Hstor]
         iapply storPast_of_cut
@@ -327,7 +330,7 @@ theorem raftLog.slice.wp_proof
       · unfold entsCutRO; iexists cse; iframe HseC; ipureintro; exact Hcse
       rw [Hsp] at Hpost
       rw [← Hstok]
-      obtain ⟨Hnee, Hlene, Hine, Hcape, Hpre⟩ := Hpost
+      obtain ⟨Hnee, -, Hlene, Hine, Hcape, Hpre⟩ := Hpost
       wp_auto
       rw [decide_eq_true (by omega)]
       wp_auto
@@ -347,13 +350,15 @@ theorem raftLog.slice.wp_proof
       rw [decide_eq_false Hcut]
       wp_auto
       rw [Hstok]
-      wp_apply HEntries $$ %σ %lo %lv.unstable'.offset' %maxSize %(GoInterface.ok ec) [$HStorage]
+      wp_apply HEntries $$ %σ %lo %lv.unstable'.offset' %maxSize %(GoInterface.ok ec) %(0 : Int) [$HStorage]
         as %se %ese %errE HE
       · isplitr
         · ipureintro; rw [Hsp]; omega
         isplitr
         · ipureintro; exact pendFrom_of_logOk σ ls Hpend Hsn _ (by omega)
-        iexact ErrCompacted
+        isplitr
+        · iexact ErrCompacted
+        ileft; ipureintro; omega
       icases HE with (⟨%HerrE, #HcutE, HStorage⟩ | ⟨%HerrE, ⟨%cse, #HseC, %Hcse⟩, %Hpost, HStorage⟩)
       · -- (D19i part 1) the application compacted past `lo`: `ErrCompacted`, returned
         obtain ⟨rfl, HloE⟩ := HerrE
@@ -366,7 +371,7 @@ theorem raftLog.slice.wp_proof
         · reseal_raftLog
         iright
         isplitr
-        · ipureintro; exact ⟨rfl, by rw [← Hfl.1]; exact HloE⟩
+        · ipureintro; exact ⟨rfl, by rw [← Hfl.1]; exact HloE, Hsn⟩
         iframe ErrCompacted
         rw [← Hstor]
         iapply storPast_of_cut
@@ -377,7 +382,7 @@ theorem raftLog.slice.wp_proof
       · unfold entsCutRO; iexists cse; iframe HseC; ipureintro; exact Hcse
       rw [Hsp] at Hpost
       rw [← Hstok]
-      obtain ⟨Hnee, Hlene, Hine, Hcape, Hpre⟩ := Hpost
+      obtain ⟨Hnee, -, Hlene, Hine, Hcape, Hpre⟩ := Hpost
       ihave %Hselen := entsPts_len $$ Hse
       wp_auto
       wp_if_destruct
@@ -462,8 +467,9 @@ theorem raftLog.slice.wp_proof
       have Hext : ese ++ es0.take nlim ≠ [] ∧
           ((ese ++ es0.take nlim).length : Int) ≤ uint.Z hi - uint.Z lo ∧
           (∀ e, e ∈ ese ++ es0.take nlim → e ∈ ls.sents ++ ls.uents) ∧
-          ese ++ es0.take nlim <+: plogFrom ls.prev (ls.sents ++ ls.uents) lo := by
-        refine ⟨by simp [Hnee], by rw [List.length_append]; omega, ?_, ?_⟩
+          ese ++ es0.take nlim <+: plogFrom ls.prev (ls.sents ++ ls.uents) lo ∧
+          (ls.snap = none → k < uint.Z lo) := by
+        refine ⟨by simp [Hnee], by rw [List.length_append]; omega, ?_, ?_, Hklo⟩
         · intro e He
           rcases List.mem_append.1 He with He | He
           · exact List.mem_append_left _

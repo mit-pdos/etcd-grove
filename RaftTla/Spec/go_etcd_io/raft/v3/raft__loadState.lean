@@ -42,6 +42,9 @@ abbrev raft.loadState.spec : Prop :=
   -- the term does not move back (2026-10-10, `raft.wp_store_Term`); `newRaft` loads the
   -- persisted state into a struct at term `0`
   uint.Z s.term ≤ uint.Z hs.Term' →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) not a leader: the term store under a leader would move
+  -- `PrvalsOk`'s F2 (`newRaft`'s struct is a follower)
+  s.role ≠ .leader →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ ownRaftPhys cfg r id s ∗
       "#Hhs" ∷ hsRO hp hs }}
     (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"loadState")) (Val #hp))

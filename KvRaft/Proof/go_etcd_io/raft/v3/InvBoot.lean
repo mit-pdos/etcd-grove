@@ -244,11 +244,11 @@ theorem bootInit_inv (γ : RaftNames) (md : RNMode) (id : w64) (V : GSet w64)
   cases md with
   | static =>
     unfold bootInit
-    iintro Hg
+    iintro ⟨Hg, -⟩
     iapply ownRaftGhost_inv γ id (bootPState bootLog) $$ Hg
   | dyn dec c0 h0 _ =>
     unfold bootInit ownRaftGhostR
-    iintro ⟨-, Hg, -⟩
+    iintro ⟨-, ⟨Hg, -⟩, -⟩
     iapply ownRaftGhost_inv_md γ id _ $$ Hg
 
 end defs

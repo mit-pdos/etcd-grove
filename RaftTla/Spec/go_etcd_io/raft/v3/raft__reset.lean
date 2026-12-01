@@ -31,10 +31,15 @@ tally, and re-initializes the non-election state; `resetTo` (`Defs.lean`) is exa
 that. `r.step` is untouched, so `becomeFollower` -- which assigns it *before* calling
 `reset` -- gets it back as it left it. The term does not move back (2026-10-10:
 `raft.wp_store_Term`'s premise; every caller resets to the current term or a later
-one). -/
+one). (2026-11-30, T2 stage 2) At a leader, `r.step` is not `stepLeader` (`becomeFollower` stores
+`stepFollower` first): the leader's progress facts (`PrvalsOk`'s F2, `HldOk`) do not hold while the
+term and `lead` move under the role. -/
 abbrev raft.reset.spec : Prop :=
   ∀ (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) (term : w64),
   uint.Z s.term ≤ uint.Z term →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) at a leader, `r.step` is no longer `stepLeader`: only
+  -- `becomeFollower` resets a leader, after storing `stepFollower` (`PrvalsOk`'s and `HldOk`'s window)
+  (s.role = .leader → s.stepfn ≠ stepFuncOf .leader) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ ownRaftPhysCV c V r id s }}
     (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"reset")) (Val #term))
   {{ (pvs : GMap w64 Progress), RET #();

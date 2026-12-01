@@ -270,6 +270,10 @@ abbrev RawNode.Step.form (R : RaftNames → Loc → w64 → RNState → RState �
       "Htks" ∷ stTks γ st ∗
       "#Hxfer" ∷ □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
         isLeader γ id st.msg.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`isRaftMsg`'s last conjunct; `raft.Step`'s
+      -- `"#Hf3"`): an append's entries, a snapshot, of its term, or the node's acknowledgement of the term
+      -- entered; `True` for any other message
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) ∗
       "#Hmsg" ∷ □ (∀ ty, ⌜mtypeOf st.msg.Type' = some ty⌝ -∗ ⌜ty ≠ .snap⌝ -∗
         isMessage γ (absMsg ty st.msg st.ents st.ctx)) ∗
       "#Hsnap" ∷ □ (⌜st.msg.Type' = MsgSnap⌝ -∗

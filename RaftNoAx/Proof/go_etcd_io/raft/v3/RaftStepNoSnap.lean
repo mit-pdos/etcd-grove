@@ -20,6 +20,7 @@ it keeps `RnScope`'s no-snapshot conjuncts across a step and gives the lifting l
 -/
 module
 
+public import RaftNoAx.Proof.go_etcd_io.raft.v3.AkFrame
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedUntracedRaftStep
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raft__handleAppendEntries
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.InputEnd
@@ -558,6 +559,8 @@ abbrev raft.Step.untracedNsTriple : Prop :=
       -- `ownStepGhost_xferRefute` refutes a follower of that term with a leader, which would forward
       -- it again (`send` panics on a stamped `MsgTransferLeader`); until then `RestMsgOk`'s premise
       "#Hxfer" ∷ □ (⌜m.Type' = MsgTransferLeader ∧ m.Term' ≠ W64 0⌝ -∗ isLeader γ id m.Term') ∗
+      -- (2026-12-01, #66 T2 phase 4b) `raft.Step.spec`'s F3
+      "#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a) ∗
       -- The message's `Entries` slice, holding `ents` (`[]` for a message without
       -- entries, `Entries = nil`):
       -- - a proposal is a local message whose batch the caller owns outright --
@@ -676,12 +679,12 @@ abbrev raft.Step.untracedNsTriple : Prop :=
       -- leader and term in `NGhost.xw` (the forward's witness, `ownStepGhost_xw_record`)
       "%Hframe" ∷ ⌜m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
                    (m.Type' = MsgStorageAppendResp → sn = none) →
-                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s'⌝ ∗
+                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrameAk id m s s'⌝ ∗
       -- a transfer request's frame: `NetFrame` but for the ghost state's `xw`, which only grows
       "%Hxwframe" ∷ ⌜(m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)) → NetFrame s { s' with gh := s.gh } ∧
-                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
+                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
                    (∀ p, p ∈ s'.gh.xw → p ∈ s.gh.xw ∨ (p = (s.lead, s.term) ∧ s.role = .follower ∧ s.lead ≠ W64 0)) ∧
-                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From'))⌝ ∗
+                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')) ∧ AkStep id m s s'⌝ ∗
       -- and how the term moves (2026-10-09)
       "%Hterm" ∷ ⌜m.Type' ≠ MsgSnap → TermStep m s s'⌝ ∗
       -- and what a response does to the role and the term (2026-10-10)
@@ -692,7 +695,7 @@ abbrev raft.Step.untracedNsTriple : Prop :=
                      -- (D22 S-d3b) and what it did to the log (`SnapLogStep`)
                      ∀ sv, sn = some sv → SnapLogStep sv m s s'⌝ ∗
       -- (D22 S-d3b, 2026-10-21) a `MsgApp`'s truncation's mark (`AppTrunc`)
-      "%Htrunc" ∷ ⌜m.Type' = MsgApp → AppTrunc m ents s s'⌝ ∗
+      "%Htrunc" ∷ ⌜StepLog m ents s s'⌝ ∗
       -- only a proposal can be dropped, with `ErrProposalDropped`
       "Herr" ∷ (⌜err = interface.nil⌝ ∨
                 (⌜m.Type' = MsgProp⌝ ∗
@@ -722,11 +725,11 @@ theorem logKeep_of_frames {id : w64} {m : MessageM} {ents : List EntryM} {sn : O
     (Hlocal : (m.Type' = MsgStorageAppendResp → sn = none) → LocalStepOk m ents s s')
     (Hframe : m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
       (m.Type' = MsgStorageAppendResp → sn = none) →
-                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s')
+                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrameAk id m s s')
     (Hxw : (m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)) → NetFrame s { s' with gh := s.gh } ∧
-      s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
+      s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
       (∀ p, p ∈ s'.gh.xw → p ∈ s.gh.xw ∨ (p = (s.lead, s.term) ∧ s.role = .follower ∧ s.lead ≠ W64 0)) ∧
-                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')))
+                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')) ∧ AkStep id m s s')
     (hs : m.Type' ≠ MsgSnap) (ha : m.Type' = MsgStorageAppendResp → sn = none) :
     s'.logst.prev = s.logst.prev ∧ s'.logst.snap = s.logst.snap ∧ s'.logst.storage = s.logst.storage := by
   by_cases h1 : m.Type' = MsgStorageApplyResp
@@ -735,8 +738,8 @@ theorem logKeep_of_frames {id : w64} {m : MessageM} {ents : List EntryM} {sn : O
   by_cases h2 : m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)
   · obtain ⟨H, -⟩ := Hxw h2
     exact ⟨H.2.2.2.1, H.2.1, H.2.2.2.2.2.1⟩
-  have H := Hframe hs h1 (fun h => h2 (.inl h)) ha
-    (fun h3 h4 => Classical.byContradiction fun h5 => h2 (.inr ⟨h3, h4, h5⟩))
+  have H := (Hframe hs h1 (fun h => h2 (.inl h)) ha
+    (fun h3 h4 => Classical.byContradiction fun h5 => h2 (.inr ⟨h3, h4, h5⟩))).1
   exact ⟨H.2.2.2.1, H.2.1, H.2.2.2.2.2.1⟩
 
 /-- **`raft.Step.spec`'s untraced instance at the no-snapshot flag** (P-raft-1b): the gates at
@@ -747,7 +750,7 @@ theorem raft.Step.untracedNs (h : raft.Step.spec (GF := GF) (hG := hG)) :
     raft.Step.untracedNsTriple (GF := GF) (hG := hG) := by
   intro c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr hal
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap, #Hcap, %Hprev0, %Hns0⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, #Hcap, %Hprev0, %Hns0⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave #Hnc := noSnapG_true_of_cap (GF := GF) s.gh.tr s.logst Hprev0 $$ Hcap
   ihave Hgates := stepGates_ns (GF := GF) c r id s m ents sn ctx rs tl
@@ -771,7 +774,7 @@ theorem raft.Step.untracedNs (h : raft.Step.spec (GF := GF) (hG := hG)) :
   · rw [hgi]
     unfold noSnapR
     dsimp only
-    iframe Hinit Hphys Hghost Hxfer Hm Hcred Hlc Hsnap Hgates
+    iframe Hinit Hphys Hghost Hxfer Hf3 Hm Hcred Hlc Hsnap Hgates
     isplitr
     · ipureintro; exact Hns0
     unfold stepClose

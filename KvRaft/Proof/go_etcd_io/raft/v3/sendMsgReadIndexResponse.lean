@@ -154,7 +154,7 @@ theorem sendMsgReadIndexResponse.wp_proof
               (e :: es) []]).outbox)
             (Or.inl rfl)
             (Or.inr (Or.inl ⟨.readIndexResp, Or.inr (Or.inr (Or.inl rfl)), rfl, rfl,
-              fun h => Hloc (Or.inr h), Htz, rfl⟩))
+              fun h => Hloc (Or.inr h), Htz, fun h => by simp [readIndexRespMsg, MsgApp] at h, rfl⟩))
             (fun h => by simp [readIndexRespMsg, MsgSnap] at h)
             (fun h => by simp [readIndexRespMsg, MsgApp] at h)
           rfl (fun _ => mtypeOf_send_eq (u := W32 16) rfl) $$ [$Hphys $Hresp Hgresp HG]

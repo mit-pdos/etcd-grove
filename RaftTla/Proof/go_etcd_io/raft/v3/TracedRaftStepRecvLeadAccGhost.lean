@@ -166,8 +166,8 @@ theorem ghost_stepAppCommit (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
       ⟨StepProof.commitAt_gh' s pvs b N, StepProof.commitAt_storage s pvs b N⟩
       (fun _ x hx => .inl (by rw [StepProof.commitAt_outbox] at hx; exact hx))
     $$ Hnc Hrc [] [Hcr] [] Hlc Hg Hrest with ⟨Hnc, %md', %Hout, Hg, Hrest⟩
-  · iapply (BigSepL.bigSepL_singleton (Φ := fun _ x => isMessage (GF := GF) γ x)).2
-    iexact Hm
+  · iapply (BigSepL.bigSepL_singleton (Φ := fun _ x => recvMsg (GF := GF) γ x)).2
+    iapply recvMsg_of_ne γ _ (by simp [absMsg, absMsgFrom]) $$ Hm
   · rw [show rdCount [absMsg MsgType.appResp m ents] = 0 by rfl]; iexact Hcr
   · unfold msgsTks
     iapply (BigSepL.bigSepL_singleton (Φ := fun _ x => msgTks (GF := GF) γ x)).2

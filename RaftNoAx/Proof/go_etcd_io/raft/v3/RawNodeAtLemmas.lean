@@ -224,17 +224,19 @@ theorem ownRawNodeAt_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
       snapLocOk γ id s.logst.snap -∗
       restoredSnapHistory γ id s.logst.ksn -∗
       restoreLedger γ id rs.sn s -∗
-      durTie γ rs s -∗
+      durTie γ id rs s -∗
       rnTrace γ rnv.raft' id c rs.delivered s -∗
       rnScopeAt γ id sc rs s -∗
+      -- (2026-11-30, T2 step 2b) the view of the last cut state
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNodeAt γ rn id rs r qs ip sc := by
   iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist
-    Hledger #Hdur Hrntr Hsc
+    Hledger #Hdur Hrntr Hsc Hdd
   unfold ownRawNodeAt
   iexists s, c, fp, ds, rnv, sv, hprev, steps
   simp only [named]
   iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger
-    Hdur Hrntr Hsc
+    Hdur Hrntr Hsc Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
     Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
@@ -252,22 +254,7 @@ theorem ownRawNodeAt_ownRawNode : ownRawNodeAt_ownRawNode.law (GF := GF) := by
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin (Hasync.trans Hsa) Hdlen Hunp Hsnap Hstok
     Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hgtr Hglq
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr
-
-/-- The in-progress boundary is at least `1` (`Hipb`: at least `offset`, past the log's boundary). -/
-theorem ownRaftPhysC_inprogress_pos (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
-    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
-      ⌜1 ≤ uint.nat s.logst.inprogress⌝ ∗ ownRaftPhysCV c V r id s := by
-  iintro H
-  icases ownRaftPhysC_log_same c r id s $$ H with ⟨Hlog, Hback⟩
-  icases ownRaftLog_ready_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
-  ihave H := Hback $$ Hlog
-  iframe H
-  ipureintro
-  have h0 : (0 : Int) ≤ uint.Z s.logst.prev.index' := by word
-  have := Hw.1.1
-  have h1 : (1 : Int) ≤ uint.Z s.logst.inprogress := by omega
-  unfold uint.nat; unfold uint.Z at h1; omega
+      Hledger Hdur Hrntr Hdd
 
 /-- **`ownRawNode_at.law`**: naming the protocol state, outside the scope. -/
 theorem ownRawNode_at : ownRawNode_at.law (GF := GF) := by
@@ -282,7 +269,7 @@ theorem ownRawNode_at : ownRawNode_at.law (GF := GF) := by
     rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap Hstok
     Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs rfl (by omega) Hgtr Hglq
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr Hsc
+      Hledger Hdur Hrntr Hsc Hdd
 
 end rawnode_at_laws
 
@@ -337,16 +324,16 @@ theorem ownRaftPhysC_ipFacts (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s :
 
 /-- In the scope (the log's boundary at `base0`, no snapshot pending), the recorded durable state is
 the storage's view (`durTie` at the empty full prefix). -/
-theorem durTie_scope (γ : RaftNames) (sc : Bool) (rs : RNState) (s : NState)
+theorem durTie_scope (γ : RaftNames) {id : w64} (sc : Bool) (rs : RNState) (s : NState)
     (H : sc = true → RnScopeBasic rs s) :
-    durTie (GF := GF) γ rs s ⊢ ⌜sc = true → DurFull rs.dur s.logst.stored ∧
+    durTie (GF := GF) γ id rs s ⊢ ⌜sc = true → DurFull rs.dur s.logst.stored ∧
       uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝ := by
   cases sc with
   | false => iintro -; ipureintro; intro h; cases h
   | true =>
     obtain ⟨-, -, -, -, -, Hprev, Hsn, -⟩ := H rfl
-    unfold durTie
-    iintro #Hd
+    unfold durTie durTieS
+    iintro ⟨#Hd, -⟩
     ihave Hrecs : logRecs (GF := GF) γ base0 ([] : List EntryM) $$ []
     · unfold logRecs; iempintro
     ihave %Hf := Hd $$ %(Or.inl Hsn) %([] : List EntryM) %(Hprev ▸ FullOk_base0) Hrecs
@@ -354,16 +341,16 @@ theorem durTie_scope (γ : RaftNames) (sc : Bool) (rs : RNState) (s : NState)
 
 /-- (antithesis parity B1, step C3) `durTie_scope` at an `Option RnMode` scope: at each mode it names, the
 log's boundary at `base0` and no snapshot pending. -/
-theorem durTie_scopeOpt (γ : RaftNames) (sc : Option RnMode) (rs : RNState) (s : NState)
+theorem durTie_scopeOpt (γ : RaftNames) {id : w64} (sc : Option RnMode) (rs : RNState) (s : NState)
     (H : ∀ md, sc = some md → s.logst.prev = base0 ∧ s.logst.snap = none) :
-    durTie (GF := GF) γ rs s ⊢ ⌜∀ md, sc = some md → DurFull rs.dur s.logst.stored ∧
+    durTie (GF := GF) γ id rs s ⊢ ⌜∀ md, sc = some md → DurFull rs.dur s.logst.stored ∧
       uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝ := by
   cases sc with
   | none => iintro -; ipureintro; intro md h; cases h
   | some md0 =>
     obtain ⟨Hprev, Hsn⟩ := H md0 rfl
-    unfold durTie
-    iintro #Hd
+    unfold durTie durTieS
+    iintro ⟨#Hd, -⟩
     ihave Hrecs : logRecs (GF := GF) γ base0 ([] : List EntryM) $$ []
     · unfold logRecs; iempintro
     ihave %Hf := Hd $$ %(Or.inl Hsn) %([] : List EntryM) %(Hprev ▸ FullOk_base0) Hrecs

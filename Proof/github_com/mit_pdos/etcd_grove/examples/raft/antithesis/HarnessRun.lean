@@ -232,7 +232,9 @@ receiver's premises (`NetFacts` at `R`), raft's certificate, its term within the
 def netMsg (γ : AntNames) (ml : Loc) (st : MsgSt) (m : Msg) : IProp GF :=
   iprop((∃ c : MsgC, msgPtsCC ml (DFrac.own 1) DFrac.discard (needsCap st.msg) c ∗
       ⌜c.model = st ∧ c.csUfNil⌝) ∗
-    ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m)
+    ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗
+    -- (2026-12-01, #66 T2 phase 4b) its F3 (`isRaftMsg`'s, `RawNode.Step`'s `"#Hf3"`)
+    □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m)
 
 /-- **An in-flight transfer message** `ml` at `st`, the `XMsg` `x`: owned, with its receiver's
 premises (`XNetFacts`), its term within the budget, and sent; a forwarded `MsgTransferLeader`
@@ -253,8 +255,8 @@ premise): a forwarded proposal in a mode that does not forward it (`send` drops 
 protocol message's facts (`netMsg`'s), or an in-flight transfer message's (`netXMsg`'s). -/
 def sendFacts (γ : AntNames) (st : MsgSt) : IProp GF :=
   iprop(⌜st.msg.Type' = MsgProp ∧ γ.mode.Forward' = false⌝ ∨
-    (∃ m : Msg, ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗
-      sentW γ m) ∨
+    (∃ m : Msg, ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗
+      □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m) ∨
     (∃ x : XMsg, ⌜XNetFacts γ.R st x⌝ ∗ rnTermLB γ.raft st.msg.Term' ∗ xsentW γ x ∗
       □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
         isLeader γ.raft.raftNames st.msg.To' st.msg.Term') ∗

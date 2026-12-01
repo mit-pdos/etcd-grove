@@ -102,7 +102,7 @@ theorem xReadyOk_of {γ : RaftNames} {md : RnMode} {id : w64} {s : NState} {st :
       cases hx
       have ht : st.msg.Term' ≠ W64 0 := (hxw _ (hw e)).2
       exact ⟨(fun h => by cases h), hq.2.1 (.inr ⟨e, ht⟩), (fun _ => ht), fun hnv _ => (hxw _ (hw e)).1 hnv,
-        fun _ => (hq.2.2.2 e).imp (fun h => h) (hxs _)⟩
+        fun _ => (hq.2.2.2.1 e).imp (fun h => h) (hxs _)⟩
     · cases hx
 
 end pure
@@ -170,11 +170,15 @@ theorem isRaftMsg_of_noModel (γ : RaftNames) (id : w64) (s : NState) (st : MsgS
     · ipureintro; exact fun h => absurd h Hns
     isplitr
     · ipureintro; exact fun _ => Hns
+    -- (2026-12-01, T2 phase 4b) no protocol reading: F3 is `True`
+    isplitr
+    rotate_left
+    · iapply msgF3s_of_ne γ st (fun h => by rw [h] at Hm; cases Hm) Hns
     imodintro
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
     unfold xfW xtW
-    icases Hxf with ⟨-, #Hxt'⟩
+    icases Hxf with ⟨-, #Hxt', -⟩
     ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
       (i := (st.msg.To', st.msg.Term')) hu) $$ Hxt'
@@ -209,7 +213,7 @@ theorem ownRawNodeReadyS_xcerts (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
   ihave #Hxw : xfW (GF := GF) γ s $$ []
   · cases h
     · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hxw0
-    · simp only [↓reduceIte]; unfold xfW xtW; iexact Hxw0
+    · simp only [↓reduceIte]; unfold xfW xtW akW; iexact Hxw0
   imodintro
   iapply (BigSepL.bigSepL_intro (P := iprop(□ xfW (GF := GF) γ s))
     (Φ := fun _ (q : QMsg) => iprop(⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg (GF := GF) γ id q.st))
@@ -241,7 +245,7 @@ theorem ownRawNodeAt_fp_nilOpt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     unfold ownRawNodeAt
     iexists s, cf, fp, ds, rnv, sv, hprev, steps
     iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr Hsc
+      Hledger Hdur Hrntr Hsc Hdd
     ipureintro
     exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
       Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
@@ -286,7 +290,7 @@ theorem RawNode.Ready.wp_absProof
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
     with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, Htks, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
-      #Hmss, #Hsrcs, -, -, %Hdtv⟩
+      #Hmss, #Hsrcs, -, -, %Hdtv, #Hlwd⟩
   imodintro
   iframe Hnc
   ihave Hsc := rnScopeAt_keepOpt sc rs { rs with bw := W } s s (fun _ _ h => h) rfl
@@ -324,8 +328,9 @@ theorem RawNode.Ready.wp_absProof
         $$ Hmw Hfr
     -- (2026-11-30, S0's RawNode staging) at a crash, to a write point (`rawReady_crash`)
     · iintro %E %q' %D %HE %Hpt #Hc Htok ⟨Hd, Hl⟩
-      iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D HE Hdtv Hpt
-        $$ Hc Htok Hd Hl Hpb
+      ihave #Hdrd := lagWitD_drop γ id rs.dur _ (L.map (·.snap)) es $$ Hlwd
+      iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D _ HE Hdtv Hpt
+        $$ Hdrd Hc Htok Hd Hl Hpb
   isplitr
   · iexact Hml
   isplitr

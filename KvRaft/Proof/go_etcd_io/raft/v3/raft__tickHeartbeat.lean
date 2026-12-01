@@ -2,6 +2,7 @@
 /- Lean-first (no Rocq counterpart). -/
 module
 
+public import KvRaft.Proof.go_etcd_io.raft.v3.AkFrame
 public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.MessageType__Enum
 public import KvRaft.Proof.go_etcd_io.raft.v3.InvPbMsg
 public import KvRaft.Spec.go_etcd_io.raft.v3.raft__tickHeartbeat
@@ -159,6 +160,9 @@ theorem raft.tickHeartbeat.wp_proof
         ihave Hmsg := msgIn_of_msgPtsC_cap _ _ _ $$ Hmsg
         isplitr
         · imodintro; iintro %Hc; exact absurd Hc.1 (by msg_ne)
+        -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+        isplitr
+        · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
         isplitl [Hmsg]
         · isplitl [Hmsg]
           · rw [show tickMsg MsgCheckQuorum id = { (zero_val MessageM) with Type' := W32 12, From' := id } from rfl]
@@ -174,7 +178,7 @@ theorem raft.tickHeartbeat.wp_proof
         iintro %Hc
         simp [MsgSnap, MsgCheckQuorum] at Hc
       simp only [hP]
-      iintro %err %s0 %c' %md' ⟨Hphys, Hghost, %Hwf0, %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr, HG⟩
+      iintro %err %s0 %c' %md' ⟨Hphys, Hghost, %Hwf0, %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg0, Herr, HG⟩
       have Hcm0 := TickProgress.mk Href.commit_mono Href.voteLe Href.snapQueue
       have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
       have e2 := Hcc (by msg_ne); subst c'
@@ -187,12 +191,13 @@ theorem raft.tickHeartbeat.wp_proof
         have h0 : 0 ≤ uint.Z s.term := by word
         rw [Int.max_eq_left h0] at Ht3
         have Hi := Hi (by msg_ne)
-        have Hf := Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
+        have Hf := NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))) (by msg_ne)
         have Heq : s0.term = s.term := by word
-        intro s' ⟨Hf', Hl', Hu', Hi', Hp', Hg', Hs', Hr'⟩
+        intro s' ⟨Hf', Hl', Hu', Hi', Hp', Hg', Hs', Hr', Hlg'⟩
         refine ⟨Hf.trans Hf', by omega, by omega, by omega, fun h => (Hp' h).trans Heq,
           fun fp hg => Hg' fp (PreGuardF.step (Htm (by msg_ne)) hg),
-          fun h1 h2 => (Htm (by msg_ne)).2.2.2.2.2.2.1 (Hs' h1 h2).1 (Hs' h1 h2).2, fun h1 h2 => ?_⟩
+          fun h1 h2 => (Htm (by msg_ne)).2.2.2.2.2.2.1 (Hs' h1 h2).1 (Hs' h1 h2).2, fun h1 h2 => ?_,
+          LogG.trans (Hslg0.2 (by msg_ne) (by msg_ne)) Hlg' (by omega)⟩
         -- (2026-11-12, implementation step 3) a `MsgCheckQuorum` makes no follower a candidate
         by_cases hf0 : s0.role = .follower
         · exact Hr' h1 hf0
@@ -220,7 +225,7 @@ theorem raft.tickHeartbeat.wp_proof
           isplitr
           · ipureintro
             exact ⟨⟨Hwf0, Hcm0, Htr0⟩,
-              NetFrame.ns (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))), .inl rfl⟩
+              NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inl rfl⟩
           iright; iexact HG
         · rw [decide_eq_false Hlt]
           try wp_auto
@@ -233,7 +238,7 @@ theorem raft.tickHeartbeat.wp_proof
           isplitr
           · ipureintro
             exact ⟨⟨Hwf0, ⟨Hcm0.commit, Hcm0.vote, Hcm0.queue⟩, Htr0⟩,
-              NetFrame.ns (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))), .inr rfl⟩
+              NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inr rfl⟩
           iright; iexact HG
       all_goals
         wp_join_done
@@ -242,7 +247,7 @@ theorem raft.tickHeartbeat.wp_proof
         isplitr
         · ipureintro
           exact ⟨⟨Hwf0, Hcm0, Htr0⟩,
-            NetFrame.ns (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))), .inl rfl⟩
+            NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inl rfl⟩
         iright; iexact HG
   · -- the election timeout not passed: the caller's `R.G` kept
     iexists s, s
@@ -344,6 +349,9 @@ theorem raft.tickHeartbeat.wp_proof
       ihave Hmsg := msgIn_of_msgPtsC_cap _ _ _ $$ Hmsg
       isplitr
       · imodintro; iintro %Hc; exact absurd Hc.1 (by msg_ne)
+      -- (2026-12-01, T2 phase 4b) F3: neither an append nor a snapshot
+      isplitr
+      · iapply msgF3s_of_ne _ _ (by first | msg_ne | simp [MsgApp] | decide) (by first | msg_ne | simp [MsgSnap] | decide)
       isplitl [Hmsg]
       · isplitl [Hmsg]
         · rw [show tickMsg MsgBeat id = { (zero_val MessageM) with Type' := W32 1, From' := id } from rfl]
@@ -359,7 +367,7 @@ theorem raft.tickHeartbeat.wp_proof
       iintro %Hc
       simp [MsgSnap, MsgBeat] at Hc
     simp only [hP]
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, -, Herr, HG⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hcc, -, %Hfr, -, %Htm, -, -, %Hslg, Herr, HG⟩
     have Hcm := TickProgress.mk Href.commit_mono Href.voteLe Href.snapQueue
     have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
     have e2 := Hcc (by msg_ne); subst c'
@@ -378,12 +386,12 @@ theorem raft.tickHeartbeat.wp_proof
       have Ht3 := Ht3 (by msg_ne) (by msg_ne) (by msg_ne)
       have H0 : uint.Z (tickMsg MsgBeat id).Term' = 0 := rfl
       simp only [H0] at Ht3
-      exact Htr _ ⟨Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)), Ht1,
+      exact Htr _ ⟨NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))) (by msg_ne), Ht1,
         by have h0 : 0 ≤ uint.Z s2.term := by word
            rw [Int.max_eq_left h0] at Ht3; omega,
         Hi (by msg_ne), fun h => (Hpc'.1 h).1, fun _ hg => PreGuardF.step (Htm (by msg_ne)) hg,
         Hpc'.2.1, fun h1 h2 => ((Hpc'.2.2 h1 h2).1.elim (fun h => absurd h (by msg_ne))
-          (fun h => absurd h (by msg_ne)))⟩
+          (fun h => absurd h (by msg_ne))), Hslg.2 (by msg_ne) (by msg_ne)⟩
     · exfalso; revert Hc'; msg_ne
   · rw [decide_eq_false Hhb]
     wp_auto

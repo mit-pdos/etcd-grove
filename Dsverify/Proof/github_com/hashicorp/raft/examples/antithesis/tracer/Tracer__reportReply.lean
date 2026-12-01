@@ -13,6 +13,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.voteResp
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.evReply
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.evReplyTN
+public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.evRecv
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Sink__Emit
 
 @[expose] public section
@@ -46,6 +47,7 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
     (wp_appendResp : appendResp.spec (GF := GF)) (wp_voteReq : voteReq.spec (GF := GF))
     (wp_preVoteReq : preVoteReq.spec (GF := GF)) (wp_voteResp : voteResp.spec (GF := GF))
     (wp_evReply : evReply.spec (GF := GF)) (wp_evReplyTN : evReplyTN.spec (GF := GF))
+    (wp_evRecv : evRecv.spec (GF := GF))
     (wp_Emit : Sink.Emit.spec (GF := GF)) :
     Tracer.reportReply.spec (GF := GF) := by
   intro t tc γa rpc resp Q
@@ -195,6 +197,15 @@ theorem Tracer.reportReply.wp_proof (wp_commitIndex : Tracer.commitIndex.spec (G
       wp_auto
       wp_apply wp_bytes_to_string $$ Hid as -
       wp_apply wp_Name (snd : GoString)
+      try wp_auto
+      -- (#68 H2b, helper hy: §12.8.b, race S2 (b2)) the receive, then the reply
+      ihave #Hz := reqRO_zero (GF := GF)
+      wp_apply wp_evRecv go!"timeoutnow" (nameV snd) (Perennial.zero_val G.Req) ({} : Req) $$ [$Hz] as %pe0 Hpe0
+      wp_apply wp_Emit sk tc.sc pe0 (evRecvV go!"timeoutnow" (nameV snd) {})
+          iprop(∀ r2 : Nat, emitStep tc.sc (evReplyTNV (nameV snd)) r2 (fun r'' => iprop(tc.sc.R r'' ∗ Q)))
+          $$ [Hpe0 Hk] as ⟨-, Hk⟩
+      · iframe Hsink Hpe0
+        iexact Hk
       try wp_auto
       wp_apply wp_evReplyTN (nameV snd) as %pe Hpe
       wp_apply wp_Emit sk tc.sc pe (evReplyTNV (nameV snd)) Q $$ [Hpe Hk] as ⟨-, HQ⟩

@@ -36,21 +36,18 @@ set_option goose.wp.extras true
 
 theorem Tracer.beforeSend.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     (wp_syncRole : Tracer.syncRole.spec (GF := GF)) : Tracer.beforeSend.spec (GF := GF) := by
-  intro t tc γa
-  wp_start as ⟨#Htr, #Hsync⟩
+  intro t tc γa Q
+  wp_start as ⟨#Htr, Hstep⟩
   wp_auto
-  wp_apply wp_await t tc γa $$ [$Htr] as ⟨#Hatt, -⟩
-  ihave Hstep := syncLaw_open tc $$ Hsync
-  wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
-  · isplitr
-    · iapply attDone_false
-    iapply syncArg_false
-    isplit
-    · itrivial
-    · iexact Hstep
+  wp_apply wp_await t tc γa $$ [$Htr] as ⟨#Hatt, Hdone⟩
+  wp_apply wp_syncRole t tc γa true Q $$ [$Htr Hdone Hstep] as HQ
+  · isplitl [Hdone]
+    · iintro -; iexact Hdone
+    iapply syncArg_true
+    iexact Hstep
   try wp_auto
   iapply HΦ
-  iexact Hatt
+  iframe Hatt HQ
 
 end proof
 

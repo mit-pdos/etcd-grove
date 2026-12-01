@@ -82,6 +82,8 @@ import RaftNoAx.Proof.go_etcd_io.raft.v3.InvStorageLaws
 import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.Enter
 -- (2026-11-30, S0's RawNode staging) the crash cuts (`raft_crash_cutQTV`)
 import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
+-- (2026-12-01, #66 T3, helper s) the crash law's cut through the drop witness (`raft_crash_cutQB`)
+import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.EnterCutDrop
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.InvRawnode
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.LemmasCeFrozen
 -- `ownRaftGhost_drain` (2026-10-13)
@@ -840,6 +842,38 @@ theorem outboxRelP_snapshot {o : List Msg} {ms1 ms2 : List QMsg} {q : QMsg} {sv 
   · cases hv.symm.trans hsv
     exact hin _ (by simp)
 
+/-- (2026-12-01, #66 T2 phase 4b) **A queued message's F3** (`msgF3` of its abstraction), from the
+outbox clause `MsgF3Q` (its entries, its snapshot, of its term, or its destination's response at the
+term recorded in `NGhost.ak`) and the records' witnesses (`xfW`'s `akW`: an entered acknowledgement,
+`ackFrag`). What a `Ready` gives each message it hands out (`isRaftMsg`'s last conjunct). -/
+theorem msgF3_of_q (γ : RaftNames) (s : NState) (st : MsgSt) (a : Msg) (Hq : MsgF3Q s st)
+    (Ha : msgAbs st (some a)) : xfW (GF := GF) γ s ⊢ msgF3 γ a := by
+  iintro #Hxf
+  have Hak : (s.gh.ak !! (st.msg.To', st.msg.Term')).isSome →
+      ⊢ xfW (GF := GF) γ s -∗ ∃ i, ackFrag γ st.msg.To' st.msg.Term' i := by
+    intro h
+    obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
+    unfold xfW akW
+    iintro ⟨-, -, #Ha⟩
+    iapply (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
+        iprop(∃ i : w64, ackFrag (GF := GF) γ p.1 p.2 i))
+      (i := (st.msg.To', st.msg.Term')) hu) $$ Ha
+  rcases Ha with ⟨-, h⟩ | ⟨ty, Hty, Hne, h⟩ | ⟨sv, Hty, Hsv, h⟩
+  · cases h
+  · cases h
+    by_cases hty : ty = .app
+    · subst hty
+      rw [msgF3_absApp]
+      rcases Hq.1 (mtypeOf_eq_app_of _ Hty) with Hall | Hr
+      · ileft; ipureintro; exact Hall
+      · iright; iapply Hak Hr $$ Hxf
+    · iapply msgF3_of_ne γ _ ⟨hty, Hne⟩
+  · cases h
+    rw [msgF3_absSnap]
+    rcases Hq.2 (mtypeOf_eq_snap_of _ Hty) with Hs | Hr
+    · ileft; ipureintro; exact Int.le_of_eq (by rw [Hs sv Hsv])
+    · iright; iapply Hak Hr $$ Hxf
+
 /-- A queued message's contribution is in the outbox, so it was legitimately sent
 (`isRaftMsg`, 2026-10-16): what `readyWithoutAccept` says of the messages it hands out, and
 `acceptReady` of the self-addressed responses it queues. (D22 S-b′3) With its certificate
@@ -859,7 +893,9 @@ theorem outboxRelP_isRaftMsg (γ : RaftNames) (id : w64) (s : NState) (o : List 
     -- (Q8 stage 1 slice 10) in a traced cluster, the outbox's numbers (`NsLink`'s `OutTr`)
     (Htr : ∀ x ∈ o, MsgTrOk γ x)
     -- (restart S7.3, 2026-11-14) a `MsgSnap` not to the node (`send`'s panic)
-    (Hsn : SnapNotSelf id q.st) :
+    (Hsn : SnapNotSelf id q.st)
+    -- (2026-12-01, T2 phase 4b) the outbox's F3 clause (`XQOk`'s `MsgF3Q`)
+    (Hf3 : MsgF3Q s q.st) :
     ([∗list] x ∈ o, isMessage (GF := GF) γ x) ⊢ qCert γ q -∗ xfW γ s -∗ isRaftMsg γ id q.st := by
   obtain ⟨a, Ha, Hin⟩ := outboxRelP_member Hp Hq
   have Hnsnap : γ.reNoSnap = true → q.st.msg.Type' ≠ MsgSnap := by
@@ -924,12 +960,17 @@ theorem outboxRelP_isRaftMsg (γ : RaftNames) (id : w64) (s : NState) (o : List 
     · ipureintro; exact Hsn
     isplitr
     · ipureintro; exact Hnsnap
+    -- (2026-12-01, T2 phase 4b) F3, from the outbox clause and `xfW`'s `akW`
+    isplitr
+    rotate_left
+    · iintro !> %a0 %Ha0
+      iapply msgF3_of_q γ s q.st a0 Hf3 Ha0 $$ Hxf
     -- (antithesis parity B1, option (b)) the timeout request's witness, out of `xfW`'s `xtW`
     imodintro
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
     unfold xfW xtW
-    icases Hxf with ⟨-, #Hxt'⟩
+    icases Hxf with ⟨-, #Hxt', -⟩
     ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
       (i := (q.st.msg.To', q.st.msg.Term')) hu) $$ Hxt'
@@ -962,7 +1003,9 @@ theorem outboxRelP_isRaftMsg_gen (γ : RaftNames) (id : w64) (s : NState) (o : L
     -- (Q8 stage 1 slice 10) in a traced cluster, the outbox's numbers (`NsLink`'s `OutTr`)
     (Htr : ∀ x ∈ o, MsgTrOk γ x)
     -- (restart S7.3, 2026-11-14) a `MsgSnap` not to the node (`send`'s panic)
-    (Hsn : SnapNotSelf id q.st) :
+    (Hsn : SnapNotSelf id q.st)
+    -- (2026-12-01, T2 phase 4b) the outbox's F3 clause (`XQOk`'s `MsgF3Q`)
+    (Hf3 : MsgF3Q s q.st) :
     ([∗list] x ∈ o, R x) ⊢ qCert γ q -∗ xfW γ s -∗ isRaftMsg γ id q.st := by
   obtain ⟨a, Ha, Hin⟩ := outboxRelP_member Hp Hq
   have Hnsnap : γ.reNoSnap = true → q.st.msg.Type' ≠ MsgSnap := by
@@ -1029,12 +1072,17 @@ theorem outboxRelP_isRaftMsg_gen (γ : RaftNames) (id : w64) (s : NState) (o : L
     · ipureintro; exact Hsn
     isplitr
     · ipureintro; exact Hnsnap
+    -- (2026-12-01, T2 phase 4b) F3, from the outbox clause and `xfW`'s `akW`
+    isplitr
+    rotate_left
+    · iintro !> %a0 %Ha0
+      iapply msgF3_of_q γ s q.st a0 Hf3 Ha0 $$ Hxf
     -- (antithesis parity B1, option (b)) the timeout request's witness, out of `xfW`'s `xtW`
     imodintro
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
     unfold xfW xtW
-    icases Hxf with ⟨-, #Hxt'⟩
+    icases Hxf with ⟨-, #Hxt', -⟩
     ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
       (i := (q.st.msg.To', q.st.msg.Term')) hu) $$ Hxt'
@@ -1137,6 +1185,9 @@ def ownRaftPhysReady (c : CfgM) (r : Loc) (id : w64) (s : NState) (msl : GoSlice
         ⌜GhLogOk g ls'⌝ -∗
         ⌜g.ns = s.gh.ns ∧ LogNsKeep s ls' ∧ ∀ m ∈ o, m ∈ s.outbox⌝ -∗
         ⌜s.role = .leader → uint.Z (logLast s.logst) ≤ uint.Z (logLast ls')⌝ -∗
+        -- (2026-11-30, T2 stage 2: F2) at a leader stepping as one, its terms kept and `NGhost.ak`
+        ⌜s.role = .leader → s.stepfn = stepFuncOf .leader →
+          TermsKept s.term s.logst ls' ∧ g.ak = s.gh.ak⌝ -∗
         ⌜XfOk id { s with outbox := o, logst := ls', gh := g, rd := rd' } (ms1' ++ ms2')⌝ -∗
         qSrcs g.sn (ms1' ++ ms2') (· ∈ ls'.ksn) -∗
         ⌜g.tr = s.gh.tr⌝ -∗
@@ -1548,7 +1599,13 @@ abbrev ownRawNodeReadyS (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r
   "%Hsdt" ∷ ⌜SdtTie rs s⌝ ∗
   -- (2026-11-01, durability stage I fix G2) as `ownRawNode`'s: the recorded role and durable state
   "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
-  "#Hdur" ∷ durTie γ rs s ∗
+  "#Hdur" ∷ durTie γ id rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) `ownRawNode`'s view of the last cut state: before the
+  -- hand-out (`h = false`) at `rs.dur`; after it at the `Ready`'s batch's state (the cut set it;
+  -- `acceptReady` records it as `rs.dur`)
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half
+    (if h then readyDurable rs.dur (HardStateM.mk s.term s.vote s.logst.committed) L es
+     else rs.dur) ∗
   -- (2026-11-01, durability stage II (i)) what the `Ready` cuts from (`PersistCut`, of the log
   -- before the hand-out, which the hand-out replaces by the whole log)
   "%Hpst" ∷ ⌜PersistCut s.logst⌝ ∗
@@ -1711,7 +1768,7 @@ theorem ownRawNodeReady_abandon (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
     %(⟨fun h => .inl (of_decide_eq_true h), Hgh_unst.1.2⟩ : GhLogOk g s.logst)
     %(⟨rfl, fun _ => ⟨rfl, rfl, rfl, Int.le_refl _⟩, fun _ h => h⟩ :
       g.ns = s.gh.ns ∧ LogNsKeep s s.logst ∧ ∀ m ∈ s.outbox, m ∈ s.outbox)
-    %(fun _ => Int.le_refl _) %(Hxf.of_fields rfl rfl rfl) Hscert %(rfl : g.tr = s.gh.tr) %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
+    %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl⟩) %(Hxf.of_fields rfl rfl rfl) Hscert %(rfl : g.tr = s.gh.tr) %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
   ihave #Hdeliv : isCommitted γ rs.delivered $$ []
   · iapply isCommitted_mono γ rs.delivered (rs.delivered ++ ce) (List.prefix_append _ _)
       $$ Hcommitted
@@ -1736,10 +1793,11 @@ theorem ownRawNodeReady_abandon (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
     (Hunp0.trans Hunp.symm) Hsnap (by show StepsOk _ rs.steps; rw [Hsteps0]; trivial) Htrm
     Hstor Hpvoff rfl rfl
     (Int.le_refl _) ⟨Hrnfl.1, fun h => absurd Hrnfl.2 (Int.not_le.2 h)⟩ Hloan.1
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hlc Hsloc Hhist [Hledger] [Hdur] [Hrntr]
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hlc Hsloc Hhist [Hledger] [Hdur] [Hrntr] [Hdd]
   · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
   · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   · iapply rnTrace_congr γ _ id c (s := s) (s' := s') rfl rfl rfl rfl rfl $$ Hrntr
+  · iExactEq Hdd; first | rfl | simp
 
 -- (2026-10-26, raft's signature, stage 1) `readyIdx` moved to `Proof.go_etcd_io.raft.v3.ApiVocab`.
 
@@ -2088,18 +2146,6 @@ theorem ownRawNodeReady_loanLast (γ : RaftNames) (rn : Loc) (id : w64) (rs : RN
   iframe H
   ipureintro; exact Hx
 
-/-- A durable state's last index is its full log's length. -/
-theorem DurFull.last {S : RaftState} {F : List EntryM} (H : DurFull S F) : S.last = F.length := by
-  obtain ⟨He, Hf⟩ := H
-  have hl := Hf.1
-  have hb := uint_nat_eq S.base.index'
-  have hle : uint.nat S.base.index' ≤ F.length := by
-    have := List.length_take_le (uint.nat S.base.index') F
-    rw [List.length_take] at hl
-    omega
-  unfold RaftState.last
-  rw [He, List.length_drop]; omega
-
 /-- (2026-11-01, durability stage II (m); kvdurable's G4, G7–G10, G14, G17) **What a `Ready` cut
 from a node is past, and within**, of the durable state `D` recorded, the hard state `p` last
 handed out (`prevHardSt`'s record), the one `p'` after the `Ready`, the committed log `d` handed out
@@ -2125,6 +2171,45 @@ def ReadyFacts (D : RaftState) (p p' : HardStateM) (d ce es : List EntryM) (L : 
         (readyDurable D p' none es).ents[d.length + j -
           uint.nat (readyDurable D p' none es).base.index']? = some e) ∧
       (∀ e0, es.head? = some e0 → uint.Z p.Commit' < uint.Z e0.Index')
+
+/-- The batch of unstable entries not yet handed out starts at `offsetInProgress` (no snapshot
+pending). -/
+theorem nextUnstable_head_ip (ls : LogState) (Hpst : PersistCut ls) (Hsn : ls.snap = none)
+    (e0 : EntryM) (he0 : (nextUnstable ls).head? = some e0) :
+    uint.Z e0.Index' = uint.Z ls.inprogress := by
+  obtain ⟨⟨Hpre, -⟩, Hip1, Hip2, Hidx⟩ := Hpst Hsn
+  simp only [logOffset] at Hpre Hip1 Hip2
+  have hP := uint_nat_eq ls.prev.index'
+  have hI := uint_nat_eq ls.inprogress
+  unfold nextUnstable at he0
+  simp only [logOffset] at he0
+  have hk : ls.uents[(uint.Z ls.inprogress - (uint.Z ls.prev.index' + ls.sents.length + 1)).toNat]?
+      = some e0 := by
+    rw [List.head?_drop] at he0; exact he0
+  have hk' : (ls.sents ++ ls.uents)[ls.sents.length +
+      (uint.Z ls.inprogress - (uint.Z ls.prev.index' + ls.sents.length + 1)).toNat]? = some e0 := by
+    rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]; exact hk
+  have := Hidx _ _ hk'
+  push_cast at this
+  omega
+
+/-- (2026-12-01, #66 T3, helper s) ... and it is the log's entry there. -/
+theorem nextUnstable_head_log (ls : LogState) (Hpst : PersistCut ls) (Hsn : ls.snap = none)
+    (e0 : EntryM) (he0 : (nextUnstable ls).head? = some e0) :
+    plogTermAt ls.prev (ls.sents ++ ls.uents) e0.Index' = some e0.Term' := by
+  obtain ⟨⟨Hpre, -⟩, Hip1, Hip2, Hidx⟩ := Hpst Hsn
+  simp only [logOffset] at Hpre Hip1 Hip2
+  have hP := uint_nat_eq ls.prev.index'
+  have hI := uint_nat_eq ls.inprogress
+  unfold nextUnstable at he0
+  simp only [logOffset] at he0
+  have hk : ls.uents[(uint.Z ls.inprogress - (uint.Z ls.prev.index' + ls.sents.length + 1)).toNat]?
+      = some e0 := by
+    rw [List.head?_drop] at he0; exact he0
+  have hk' : (ls.sents ++ ls.uents)[ls.sents.length +
+      (uint.Z ls.inprogress - (uint.Z ls.prev.index' + ls.sents.length + 1)).toNat]? = some e0 := by
+    rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]; exact hk
+  exact plogTermAt_lookup _ _ _ _ e0 hk' (Hidx _ _ hk')
 
 /-- `ReadyFacts` from the log's facts at the hand-out (`ownRawNodeReady_handout`). -/
 theorem readyFacts_of (D : RaftState) (p : HardStateM) (ls : LogState) (t v : w64)
@@ -2307,7 +2392,10 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
       ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ ∗
       -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
       -- cut from (`PhsOk`'s `DurTVLe`)
-      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ := by
+      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ ∗
+      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`); (2026-12-01,
+      -- #66 T3b) with the batch's bounds and the drop witness at the `Ready`'s term (`lagWitD`)
+      lagWitD γ id rs.dur (phsNext rs.phs hrd).Term' (L.map (·.snap)) es := by
   iintro #Hh Hnc Hlive Hfree H
   -- (U8 v2) a lent snapshot's committed log ends at it
   ihave %Hllast : ⌜∀ l, L = some l → plogLast base0 l.dlv = snapId l.snap⌝ $$ [H]
@@ -2598,8 +2686,8 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
     with ⟨Hghost, %fp0, %Hfp0, #Hfr0, -⟩
   have Hpvl : ∀ l, L = some l → s.logst.prev = snapId l.snap ∧ s.logst.sents = [] := fun l hl =>
     ⟨(Hsf.2.2.2 _ (Hrdp.2 l hl).2.1).1, (Hsf.2.2.2 _ (Hrdp.2 l hl).2.1).2.1⟩
-  ihave #Hdur' := Hdur
-  iunfold durTie at Hdur'
+  ihave #Hdur' := durTie_tie γ rs s $$ Hdur
+  iunfold durTieS at Hdur'
   ihave %Hdbase : ⌜L = none → uint.Z rs.dur.base.index' ≤ uint.Z s.logst.prev.index'⌝ $$ []
   · cases hl : L with
     | some _ => ipureintro; intro h; cases h
@@ -2683,9 +2771,18 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   have Hp' := congrArg HardStateM.Term' Hhseq
   have Hv' := congrArg HardStateM.Vote' Hhseq
   have Hc' := congrArg HardStateM.Commit' Hhseq
+  -- (2026-11-30, T2 step 2b) with the node's view of the last cut state, `rs.dur`, set to the batch's
+  -- (stage 3: the clause against `rs.dur` handed out here gives the lag cut's witness, `cutWitV_cut`)
   imod ownRaftGhost_cut E γ id (toPState s) x qf g (readyDurable rs.dur (phsNext rs.phs hrd0) L es)
-    [] (toPState s).outbox HE HC (by simp) Hp' Hv' Hc' Hbc (by simp) $$ Hdf Hnc Hlive Hfree Hghost
-    with ⟨Hnc, Hlive, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
+    [] (toPState s).outbox rs.dur HE HC (by simp) Hp' Hv' Hc' Hbc (by simp)
+    $$ Hdf Hnc Hlive Hfree Hghost [Hdd]
+    with ⟨Hnc, Hlive, Hdd, #Hcw, -, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
+  · iExactEq Hdd; first | rfl | simp
+  ihave Hdd : cview γ id CrashNames.d (1 : Qp).half
+      (if true then readyDurable ({ rs with bw := W } : RNState).dur
+        (HardStateM.mk s.term s.vote s.logst.committed) L es
+       else ({ rs with bw := W } : RNState).dur) $$ [Hdd]
+  · iExactEq Hdd; simp [Hhseq]
   -- the messages handed out: behind the batch's fragments, and at role leader at once
   ihave #Hmw : iprop([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) $$ []
   · iapply bigSepL_wand_distrib
@@ -2732,7 +2829,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   ihave Hrdz2 : rdSnapRel γ { rs with bw := W } rd ce L s $$ [Hrdz]
   · rw [show rdSnapRel γ { rs with bw := W } rd ce L s = rdSnapRel (GF := GF) γ rs rd ce L s from rfl]
     iexact Hrdz
-  ihave #Hdur2 : durTie γ { rs with bw := W } s $$ []
+  ihave #Hdur2 : durTie γ id { rs with bw := W } s $$ []
   · iapply durTie_congr γ (rs := rs) (rs' := { rs with bw := W }) (s := s) rfl rfl rfl rfl rfl $$ Hdur
   ihave #Hrdhard2 : iprop(∃ hrd : HardStateM, hsOptC rd.HardState' hrd ∗ phsWit γ hrd ∗
       ⌜phsNext rs.phs hrd = HardStateM.mk s.term s.vote s.logst.committed⌝) $$ []
@@ -2748,7 +2845,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   · iexists c, fp, ds, rnv, sv, hprev
     simp only [named, ↓reduceIte]
     iframe Hrn Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hrdsoft
-      Hrdrs Hce Hce_cap Hents Hsloc Hhist Hledger Hmsgl Hsrcs Hmsnap Hout2 Hstrecs2 Hrdz2 Hdur2 Hrdhard2 Hrdlead2 Hrntr
+      Hrdrs Hce Hce_cap Hents Hsloc Hhist Hledger Hmsgl Hsrcs Hmsnap Hout2 Hstrecs2 Hrdz2 Hdur2 Hrdhard2 Hrdlead2 Hrntr Hdd
     isplitl
     · iunfold ownRaftPhysReady
       iexists rsl, sl1, sl2, ms1, ms2
@@ -2789,7 +2886,48 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   · ipureintro; exact Hssl.1
   isplitr
   · ipureintro; exact Hfacts
-  ipureintro; rw [← HbatchTerm]; exact Hdtv
+  isplitr
+  · ipureintro; rw [← HbatchTerm]; exact Hdtv
+  -- (2026-12-01, T2 stage 3) the lag cut's witness: the volatile clause the cut handed out, (H1) a
+  -- snapshot is the volatile base, (H2) without one the batch's first entry is an unstable entry
+  -- (2026-12-01, #66 T3b) the drop witness (`rawDrop_rdy`): the batch's snapshot is the pending one,
+  -- not lent; without one, its first entry is at the in-progress boundary
+  have Hle1 : L = none → ∀ e0, es.head? = some e0 → uint.nat e0.Index' ≤ rs.dur.last + 1 := by
+    intro h
+    have H4 := Hfacts.2.2.2
+    rw [h] at H4
+    exact H4.1
+  have Hcase : ((L.map (·.snap)) = none ∧ s.logst.snap = none ∧
+        uint.Z s.logst.prev.index' < uint.Z s.logst.inprogress ∧
+        ∀ e0, es.head? = some e0 → e0.Index' = s.logst.inprogress ∧
+          uint.nat e0.Index' ≤ rs.dur.last + 1 ∧
+          plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) e0.Index' = some e0.Term') ∨
+      (∃ sn, (L.map (·.snap)) = some sn ∧ s.logst.snap = some (snapId sn) ∧
+        ∀ l, rs.slent = some l → snapId sn ≠ snapId l.snap) := by
+    cases hl : L with
+    | none =>
+      have Hsn : s.logst.snap = none := (Hrdp.1 hl).2
+      refine .inl ⟨rfl, Hsn, by omega, fun e0 he0 => ⟨?_, Hle1 hl e0 he0,
+        nextUnstable_head_log s.logst Hpst Hsn e0 (by rw [← Hes]; exact he0)⟩⟩
+      apply word.unsigned_inj
+      exact nextUnstable_head_ip s.logst Hpst Hsn e0 (by rw [← Hes]; exact he0)
+    | some l =>
+      refine .inr ⟨l.snap, rfl, (Hrdp.2 l hl).2.1, fun l' h => by rw [Hloan.2] at h; cases h⟩
+  unfold lagWitD
+  isplitr
+  · unfold lagWit
+    iexists (toPState s).base, (toPState s).log
+    iframe Hcw
+    ipureintro
+    refine ⟨fun sn hsn => ?_, fun _ e0 he0 => ?_⟩
+    · obtain ⟨l, hl, rfl⟩ := Option.map_eq_some_iff.mp hsn
+      exact (Hpvl l hl).1.symm
+    · have hm : e0 ∈ es := List.mem_of_mem_head? he0
+      rw [Hes] at hm
+      unfold nextUnstable at hm
+      exact List.mem_append_right _ (List.mem_of_mem_drop hm)
+  rw [Htrm]
+  iapply rawDrop_rdy γ rs s (L.map (·.snap)) es Hcase $$ Hdur
 
 /-- `ownRawNodeReady_handout_at` at the node's state, whatever it is. -/
 theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
@@ -2826,7 +2964,10 @@ theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w
       ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ ∗
       -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
       -- cut from (`PhsOk`'s `DurTVLe`)
-      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ := by
+      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ ∗
+      -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against it (`lagWit`); (2026-12-01,
+      -- #66 T3b) with the batch's bounds and the drop witness at the `Ready`'s term (`lagWitD`)
+      lagWitD γ id rs.dur (phsNext rs.phs hrd).Term' (L.map (·.snap)) es := by
   iintro #Hh Hnc Hlive Hfree H
   iunfold ownRawNodeReady at H
   icases H with ⟨%s, H⟩
@@ -2898,7 +3039,9 @@ def ownRawNodeIdle (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp
   "%Hsdt" ∷ ⌜SdtTie rs s⌝ ∗
   -- (2026-11-01, durability stage I fix G2) as `ownRawNode`'s
   "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
-  "#Hdur" ∷ durTie γ rs s ∗
+  "#Hdur" ∷ durTie γ id rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) as `ownRawNode`'s
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half rs.dur ∗
   -- (2026-11-01, durability stage II (m)) as `ownRawNode`'s, and nothing new in the hard state:
   -- empty, or `prevHardSt`'s (`HasReady`'s test)
   "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
@@ -2941,14 +3084,15 @@ theorem ownRawNodeIdle_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
       snapLocOk γ id s.logst.snap -∗
       restoredSnapHistory γ id s.logst.ksn -∗
       restoreLedger γ id rs.sn s -∗
-      durTie γ rs s -∗
+      durTie γ id rs s -∗
       rnTrace γ rnv.raft' id c rs.delivered s -∗
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNodeIdle γ rn id rs := by
-  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hrntr
+  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hrntr Hdd
   unfold ownRawNodeIdle
   iexists s, c, fp, ds, rnv, sv, hprev, steps
   simp only [named]
-  iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+  iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
     Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hidle, Hsdt, Hrole, Hphs, Hhsi, Hgtr, Hglq⟩
@@ -2959,7 +3103,7 @@ theorem ownRawNodeIdle_ownRawNode (γ : RaftNames) (rn : Loc) (id : w64) (rs : R
   iNamed H
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp
     Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- What the client sees of an idle node: the lower bounds at their least, and the commit
 index at most the committed log handed out (`applying`). (D22 S-d3a) With no loan: no snapshot
@@ -2986,7 +3130,7 @@ theorem ownRawNodeIdle_facts (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
       · exact absurd Hsn H
   iapply ownRawNodeIdle_intro γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp
     Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hidle
-    Hrole Hphs Hhsi $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hrole Hphs Hhsi $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- Accepting, after all, a `Ready` computed earlier and abandoned (see the section
 header): an idle node (no `Ready` outstanding: `rs.steps = []`, `rs.unpersisted = []`) is
@@ -3091,7 +3235,7 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
   iexists s, cf, fp, ds, rnv, sv, hprev
   simp only [named, Bool.false_eq_true, ↓reduceIte]
   iframe Hrn Hghost Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hstrecs Hrdsoft Hrdrs
-    Hce Hce_cap Hents Hrdhard Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr
+    Hce Hce_cap Hents Hrdhard Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr Hdd
   isplitl
   · iunfold ownRaftPhysReady
     iexists rss, sl1, sl2, ms1, ms2
@@ -3120,9 +3264,9 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
     isplitl [Hlog]
     · iExactEq Hlog; rfl
     iintro %sl1' %sl2' %ms1' %ms2' %o %ls' %g %rs' %rd' HfTerm HfVote Hfrs Hrs' Hrsc %Hrd'
-      Hflog Hfst Hfld Hfm Hm Hmc Hfma Hma Hmac Hob' %H1 %H2 %H3 %H4 %H5 %H6 %H7 #Hsc' %H8 %H9 Hl
+      Hflog Hfst Hfld Hfm Hm Hmc Hfma Hma Hmac Hob' %H1 %H2 %H3 %H4 %H5 %H6 %H6b %H7 #Hsc' %H8 %H9 Hl
     iapply Hclose $$ %sl1' %sl2' %ms1' %ms2' %o %ls' %g %rs' %rd' HfTerm HfVote Hfrs Hrs' Hrsc
-      %Hrd' Hflog Hfst Hfld Hfm Hm Hmc Hfma Hma Hmac Hob' %H1 %H2 %H3 %H4 %H5 %H6 %H7 Hsc' %H8 %H9 Hl
+      %Hrd' Hflog Hfst Hfld Hfm Hm Hmc Hfma Hma Hmac Hob' %H1 %H2 %H3 %H4 %H5 %H6 %H6b %H7 Hsc' %H8 %H9 Hl
   ipureintro
   refine ⟨Hwf, Hin, Hasync, Hdlen, Hunp0 ▸ Hunp.symm, Hsnap, ⟨Hloan, Hsl⟩, Htrm, Hstor, Hpvoff,
     Hrs_out, Hrs_unst, Hrs_clb,
@@ -3160,20 +3304,23 @@ batch is cut from) to the point (`raft_crash_cutQTV`, its vote pending), the vac
 (`raft_crash`) and enters the pending vote (`raft_vacant_mint`). -/
 theorem rawReady_crashTV (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
     (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
-    (snap : Option SnapshotM) (k : Nat) :
+    (snap : Option SnapshotM) (k : Nat) (T : w64) :
     ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' →
-    (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) → CutOk S snap es k →
-    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+    (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) → (k = 0 ∨ k < es.length) →
+    ⊢ dropRdy (GF := GF) γ id S T (L.map (·.snap)) es -∗
+      crashed -∗ raftCrashTok γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g (readyDurable S h' L es) W ={E}=∗
       ownDurGhost γ id (S.cutAtTV h'.Term' h'.Vote' snap es k) ∗ raftIdSlot γ id := by
-  intro HE Htv Hsn Hcut
-  iintro #Hc Htok Hdur Hgv Hpb
+  intro HE Htv Hsn Hk
+  iintro #Hdr #Hc Htok Hdur Hgv Hpb
+  unfold dropRdy
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
   unfold pendBatch
   icases Hpb with ⟨%n, Hpa, #Hhd, -⟩
   icases (pendBatchAt_E γ id g n (readyDurable S h' L es) W).1 $$ Hpa with ⟨%E0, Hpa⟩
-  imod raft_crash_cutQTV E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit'
-      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv Hcut Hsn
-    $$ Hc Htok Hdur Hgv Hpa Hhd [] with ⟨Htok, Hdur, -⟩
+  imod raft_crash_cutQTVB E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit' T
+      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv Hk Hbnd Hsn
+    $$ Hc Htok Hdur Hgv Hpa Hhd [] Hdh with ⟨Htok, Hdur, -⟩
   · ileft; ipureintro; rfl
   imod raft_crash E γ id x HE $$ Hc Htok with Hslot
   imod raft_vacant_mint E γ id _ HE $$ Hslot Hdur with ⟨Hslot, Hdur⟩
@@ -3182,30 +3329,36 @@ theorem rawReady_crashTV (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashName
 
 /-- (2026-11-30, S0's RawNode staging) **A `Ready`'s batch at a crash, to any of its write points**
 (`RawNode.Ready.form`'s crash law; `ReadyCrashPt`): the whole batch (`raft_crash_enter`), a cut of
-landing point A (`raft_crash_cutQ`, `raft_crash`), or a point that writes the `Ready`'s term and vote
-(`rawReady_crashTV`). -/
+landing point A (`raft_crash_cutQB`, `raft_crash`: 2026-12-01, #66 T3, helper s, with no log check,
+through the drop witness the `Ready` handed out, `dropRdy`), or a point that writes the `Ready`'s term
+and vote (`rawReady_crashTV`). -/
 theorem rawReady_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
     (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
-    (D : RaftState) :
+    (D : RaftState) (T : w64) :
     ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' → ReadyCrashPt S h' L es D →
-    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+    ⊢ dropRdy (GF := GF) γ id S T (L.map (·.snap)) es -∗
+      crashed -∗ raftCrashTok γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g (readyDurable S h' L es) W ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id := by
   intro HE Htv Hpt
-  rcases Hpt with rfl | ⟨Ht, Hv, k, Hcut, rfl⟩ | ⟨snap, k, Hsn, Hcut, rfl⟩
-  · iintro #Hc Htok Hdur Hgv Hpb
+  rcases Hpt with rfl | ⟨Ht, Hv, k, Hk, rfl⟩ | ⟨snap, k, Hsn, Hcut, rfl⟩
+  · iintro - #Hc Htok Hdur Hgv Hpb
     iapply raft_crash_enter E γ id S x q g _ W HE $$ Hc Htok Hdur Hgv Hpb
-  · iintro #Hc Htok Hdur Hgv Hpb
+  · iintro #Hdr #Hc Htok Hdur Hgv Hpb
+    unfold dropRdy
+    icases Hdr with ⟨%Hbnd, #Hdh⟩
     unfold pendBatch
     icases Hpb with ⟨%n, Hpa, #Hhd, -⟩
     icases (pendBatchAt_E γ id g n (readyDurable S h' L es) W).1 $$ Hpa with ⟨%E0, Hpa⟩
-    imod raft_crash_cutQ E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit'
-        (L.map (·.snap)) es k HE (by unfold readyDurable; rw [Ht, Hv]) Hcut
-      $$ Hc Htok Hdur Hgv Hpa Hhd [] with ⟨Htok, Hdur, -⟩
+    imod raft_crash_cutQB E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit' T
+        (L.map (·.snap)) es k HE (by unfold readyDurable; rw [Ht, Hv]) Hk Hbnd
+      $$ Hc Htok Hdur Hgv Hpa Hhd [] Hdh with ⟨Htok, Hdur, -⟩
     · ileft; ipureintro; rfl
     imod raft_crash E γ id x HE $$ Hc Htok with Hslot
     imodintro
     iframe Hdur Hslot
-  · exact rawReady_crashTV E γ id x q g S h' L es W snap k HE Htv Hsn Hcut
+  · iintro #Hdr #Hc Htok Hdur Hgv Hpb
+    iapply rawReady_crashTV E γ id x q g S h' L es W snap k T HE Htv Hsn Hcut
+      $$ Hdr Hc Htok Hdur Hgv Hpb
 
 end rawnodeReady
 

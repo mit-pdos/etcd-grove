@@ -649,6 +649,16 @@ theorem isGarbage_pregrant {S : State} {m : Fact} (ht : m.type = go!"pregrant")
   injection h2 with h2
   exact of_decide_eq_true h2
 
+/-- (helper hn: moved here from `Sim/Commit.lean`, for `tokOk_gc`.) -/
+theorem isGarbage_prevote_true {S : State} {m : Fact} (ht : m.type = go!"prevote")
+    (h : S.isGarbage m = .ok true) : S.currentTerm[posN S m.src]! ≥ m.term := by
+  unfold State.isGarbage at h
+  simp +decide only [ht, ↓reduceIte] at h
+  obtain ⟨k, hk, h2⟩ := ebind_ok h
+  rw [posN_of_idx hk]
+  injection h2 with h2
+  exact of_decide_eq_true h2
+
 /-- An ack fact (src, dst, term) with an index. -/
 def SameAck (m a : Fact) : Prop :=
   a.type = go!"ack" ∧ a.src = m.src ∧ a.dst = m.dst ∧ a.term = m.term
@@ -1069,7 +1079,14 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
             have : c.index ≤ b.index := hmax c hc hPc'
             omega
       · exact Or.inr ho
-    simp only [h1, h2, h3, h4, h5, ↓reduceIte] at ht
+    by_cases h6 : m.type = go!"prevote"
+    · simp +decide only [h6, ↓reduceIte] at ht ⊢
+      rcases ht with hm | ho
+      · rcases keep m hm with hk | hk
+        · exact Or.inl hk
+        · exact Or.inr (isGarbage_prevote_true (S := S) h6 hk)
+      · exact Or.inr ho
+    simp only [h1, h2, h3, h4, h5, h6, ↓reduceIte] at ht
 
 /-! ## `GC` keeps `Sim` (helper se: moved here from `Sim/Defs.lean`, for `gc_keeps_pending`) -/
 

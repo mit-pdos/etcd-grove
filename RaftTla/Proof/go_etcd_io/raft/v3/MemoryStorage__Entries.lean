@@ -85,8 +85,8 @@ theorem MemoryStorage.Entries.wp_proof
     (wp_MemoryStorage_lastIndex : MemoryStorage.lastIndex.spec (GF := GF) (hG := hG))
     (wp_limitSize : limitSize.spec (GF := GF) (hG := hG)) :
     MemoryStorage.Entries.spec (GF := GF) (hG := hG) := by
-  intro ms γs k dq1 dq2 a b lo hi maxSize ec
-  wp_start as ⟨#Hlock, Hla, Hlb, %Hrangev, #Hec⟩
+  intro ms γs k dq1 dq2 a b lo hi maxSize ec c
+  wp_start as ⟨#Hlock, Hla, Hlb, %Hrangev, #Hec, #Hcc⟩
   iunfold memStorLock at Hlock
   icases Hlock with ⟨#Hinit, #Hmu⟩
   wp_auto
@@ -99,6 +99,13 @@ theorem MemoryStorage.Entries.wp_proof
   iunfold memstorageInv at Hinv
   icases Hinv with ⟨%p, %ents, %M, %sv, Hinv⟩
   iNamedSuffix Hinv "_inv"
+  -- (2026-12-01, T2 (A)) the caller's compaction point is at most the storage's
+  ihave %Hcle : ⌜c ≤ uint.nat p.index'⌝ $$ [Hcp_inv]
+  · iunfold memCompacted at Hcc
+    icases Hcc with (%H | ⟨#Hlb, -⟩)
+    · ipureintro; omega
+    icases monoNatLbOwn_valid _ _ _ _ $$ Hcp_inv Hlb with ⟨-, %H⟩
+    ipureintro; exact H
   -- the caller's two ranges are in the map
   iunfold memLog at Hla Hlb
   icases Hla with ⟨Hla, %Hlab⟩
@@ -302,7 +309,7 @@ theorem MemoryStorage.Entries.wp_proof
     · ipureintro; exact ⟨HE0eq.symm, Hn.2.2.1⟩
   ipureintro
   rw [← HE]
-  refine ⟨Hnetake, ?_, List.take_prefix _ _, ?_⟩
+  refine ⟨Hnetake, ?_, by word, List.take_prefix _ _, ?_⟩
   · simp only [slice.fullSlice]
   · intro hm
     rw [Hn.2.2.2 hm, ← Hcs0, ← List.map_take, List.take_length]

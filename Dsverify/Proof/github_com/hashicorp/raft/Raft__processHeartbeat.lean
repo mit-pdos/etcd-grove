@@ -233,7 +233,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         iframe Htok_t Hh0
         iright
         isplitr
-        · ileft; ipureintro; exact ⟨rfl, rfl, Hlci⟩
+        · ileft; ipureintro; exact ⟨trivial, rfl, rfl, Hlci⟩
         isplitr
         · unfold respWit
           iexists s'

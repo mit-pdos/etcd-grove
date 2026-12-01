@@ -162,6 +162,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       · iapply aeFailW_failed; rfl
   · rw [Hen, Hrq]
     wp_auto
+    -- (#68 H2b, helper hl: R7) the channel's heartbeat allowance dropped: the wire's is `isHb`'s
+    ihave Hrv := github_com.hashicorp.raft.aeResp_hb_mono γ rp i T _ _ (github_com.hashicorp.raft.isHb prev ents lci) ss
+      (fun h => h.2) $$ Hrv
     iunfold github_com.hashicorp.raft.aeResp at Hrv
     icases Hrv with ⟨Hterm, Hg, ⟨%snd', Hh⟩⟩
     iunfold github_com.hashicorp.raft.hdrOk at Hh

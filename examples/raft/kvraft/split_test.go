@@ -27,39 +27,9 @@ func snapAt(index, term uint64) *pb.Snapshot {
 		ConfState: &pb.ConfState{Voters: []uint64{1}}}, Data: encodeApp(0, index)}
 }
 
-// TestSplitConditions checks snapSplit and entsSplit on an image whose log starts at 2 (term 1) and
-// holds 3..6 at term 1, 7..8 at term 2.
-func TestSplitConditions(t *testing.T) {
-	m := &image{hs: hsOf(2, 1, 4), snap: snapAt(2, 1), prev: 2, prevTerm: 1,
-		ents: append(ents(3, 6, 1), ents(7, 8, 2)...)}
-	for _, c := range []struct {
-		index, term uint64
-		want        bool
-	}{
-		{2, 1, false}, // at the log's start
-		{1, 1, false}, // below it
-		{5, 1, false}, // an entry the log holds
-		{8, 2, false},
-		{5, 3, true}, // a conflict
-		{8, 3, true},
-		{9, 2, true}, // past the log's end
-		{20, 3, true},
-	} {
-		if got := snapSplit(m, snapAt(c.index, c.term)); got != c.want {
-			t.Fatalf("snapSplit at %d@%d = %v", c.index, c.term, got)
-		}
-		if got := entsSplit(m, []*pb.Entry{ent(c.index, c.term), ent(c.index+1, c.term)}); got != c.want {
-			t.Fatalf("entsSplit at %d@%d = %v", c.index, c.term, got)
-		}
-	}
-	if entsSplit(m, nil) {
-		t.Fatal("entsSplit of no entries")
-	}
-}
-
 // checkImages checks the images of one split Ready (saveReady's), from the image before the Ready
 // (before) to the one after (s's): each opens (openStorage); every one but the last has before's
-// hard state and the last is s's encoding; and the logs grow: each image's log is its predecessor's
+// hard state (as openStorage raises it) and the last is s's encoding; and the logs grow: each image's log is its predecessor's
 // cut at the Ready's first entry and extended.
 func checkImages(t *testing.T, boot *pb.ConfState, before *image, s *Storage, imgs [][]byte) {
 	t.Helper()
@@ -71,15 +41,25 @@ func checkImages(t *testing.T, boot *pb.ConfState, before *image, s *Storage, im
 		if !good {
 			t.Fatalf("image %d of %d does not open", i+1, len(imgs))
 		}
-		if i < len(imgs)-1 && (o.img.hs.GetTerm() != before.hs.GetTerm() || o.img.hs.GetVote() != before.hs.GetVote() ||
+		// before's hard state, its term raised to the log's last entry's with no vote if below it
+		// (openStorage, as raft's restart)
+		term, vote := before.hs.GetTerm(), before.hs.GetVote()
+		lt := o.img.prevTerm
+		if len(o.img.ents) > 0 {
+			lt = o.img.ents[len(o.img.ents)-1].GetTerm()
+		}
+		if term < lt {
+			term, vote = lt, 0
+		}
+		if i < len(imgs)-1 && (o.img.hs.GetTerm() != term || o.img.hs.GetVote() != vote ||
 			o.img.hs.GetCommit() != before.hs.GetCommit()) {
-			t.Fatalf("image %d of %d has hard state %v, want %v", i+1, len(imgs), o.img.hs, before.hs)
+			t.Fatalf("image %d of %d has hard state %v, want %v (raised to %d, %d)", i+1, len(imgs), o.img.hs, before.hs, term, vote)
 		}
 	}
 }
 
-// TestSaveReadyImages checks the sequence of images of a split Ready with a snapshot and entries,
-// and of one with entries at a conflict, over many random draws of the cut points.
+// TestSaveReadyImages checks the sequence of images of a Ready with a snapshot and entries, of one
+// with entries at a conflict, and of one with a snapshot the stored log already holds.
 func TestSaveReadyImages(t *testing.T) {
 	boot := &pb.ConfState{Voters: []uint64{1}}
 	mk := func() *Storage {
@@ -88,52 +68,45 @@ func TestSaveReadyImages(t *testing.T) {
 		s.Append(append(ents(1, 4, 1), ents(5, 6, 2)...))
 		return s
 	}
-	chunks := 0
-	for i := 0; i < 200; i++ {
-		// a snapshot at 10@3 with entries 11..15@3, the commit raised to 10
-		s := mk()
-		before := *s.img
-		st := &Stats{}
-		imgs := s.saveReady(true, snapAt(10, 3), true, hsOf(2, 1, 10), ents(11, 15, 3), true, true, st)
-		checkImages(t, boot, &before, s, imgs)
-		v := st.Snapshot()
-		if v[StSnapshotsWrittenApart] != 1 || v[StEntriesWrittenApart] != 1 ||
-			uint64(len(imgs)) != 3+v[StEntryChunksWritten] {
-			t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
-		}
-		o, _ := openStorage(boot, imgs[0])
-		if o.img.prev != 10 || len(o.img.ents) != 0 {
-			t.Fatalf("write 1: log start %d, %d entries", o.img.prev, len(o.img.ents))
-		}
-		chunks += int(v[StEntryChunksWritten])
-		// entries 5..9@3 at a conflict (the stored 5..6@2 dropped), the hard state unchanged
-		s = mk()
-		before = *s.img
-		st = &Stats{}
-		imgs = s.saveReady(false, nil, false, nil, ents(5, 9, 3), true, true, st)
-		checkImages(t, boot, &before, s, imgs)
-		v = st.Snapshot()
-		if v[StEntriesWrittenApart] != 0 || uint64(len(imgs)) != 1+v[StEntryChunksWritten] {
-			t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
-		}
-		for j := 0; j+1 < len(imgs); j++ {
-			o, _ := openStorage(boot, imgs[j])
-			if last := o.img.prev + uint64(len(o.img.ents)); last < 5 || last >= 9 || o.img.ents[5-1].GetTerm() != 3 {
-				t.Fatalf("chunk %d: log ends at %d", j+1, last)
-			}
-		}
-		// a snapshot the stored log holds (4@1): written whole, no chunk
-		s = mk()
-		before = *s.img
-		st = &Stats{}
-		imgs = s.saveReady(true, snapAt(4, 1), true, hsOf(2, 1, 4), ents(5, 7, 3), true, true, st)
-		checkImages(t, boot, &before, s, imgs)
-		if v = st.Snapshot(); len(imgs) != 2 || v[StSnapshotsWrittenApart] != 0 || v[StEntryChunksWritten] != 0 {
-			t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
+	// a snapshot at 10@3 with entries 11..15@3, the commit raised to 10: the snapshot, five entries,
+	// the hard state
+	s := mk()
+	before := *s.img
+	st := &Stats{}
+	imgs := s.saveReady(true, snapAt(10, 3), true, hsOf(2, 1, 10), ents(11, 15, 3), true, st)
+	checkImages(t, boot, &before, s, imgs)
+	v := st.Snapshot()
+	if len(imgs) != 7 || v[StSnapshotsWrittenApart] != 1 || v[StEntryChunksWritten] != 5 || v[StEntriesWrittenApart] != 1 {
+		t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
+	}
+	o, _ := openStorage(boot, imgs[0])
+	if o.img.prev != 10 || len(o.img.ents) != 0 {
+		t.Fatalf("write 1: log start %d, %d entries", o.img.prev, len(o.img.ents))
+	}
+	// entries 5..9@3 at a conflict (the stored 5..6@2 dropped), the hard state unchanged: five
+	// entry prefixes, then the image with all of them
+	s = mk()
+	before = *s.img
+	st = &Stats{}
+	imgs = s.saveReady(false, nil, false, nil, ents(5, 9, 3), true, st)
+	checkImages(t, boot, &before, s, imgs)
+	if v = st.Snapshot(); len(imgs) != 6 || v[StEntriesWrittenApart] != 0 {
+		t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
+	}
+	for j := 0; j+1 < len(imgs); j++ {
+		o, _ := openStorage(boot, imgs[j])
+		if last := o.img.prev + uint64(len(o.img.ents)); last != uint64(5+j) || o.img.ents[5-1].GetTerm() != 3 {
+			t.Fatalf("entry image %d: log ends at %d", j+1, last)
 		}
 	}
-	if chunks == 0 {
-		t.Fatal("no entry chunk written")
+	// a snapshot the stored log holds (4@1), with entries 5..7@3: written the same way, no exception
+	s = mk()
+	before = *s.img
+	st = &Stats{}
+	imgs = s.saveReady(true, snapAt(4, 1), true, hsOf(2, 1, 4), ents(5, 7, 3), true, st)
+	checkImages(t, boot, &before, s, imgs)
+	if v = st.Snapshot(); len(imgs) != 5 || v[StSnapshotsWrittenApart] != 1 || v[StEntryChunksWritten] != 3 {
+		t.Fatalf("%d images: %s", len(imgs), FormatStats(v))
 	}
 }
 
@@ -162,8 +135,8 @@ func restartAll(t *testing.T, id uint64, boot *pb.ConfState, b []byte) {
 
 // TestContractLaggingSnapshot is etcd's write order at a lagging follower: replica 3 knows the
 // leader's term but misses entries the leader then compacts, receives them as a MsgSnap (a Ready
-// with the snapshot and a commit raised to it, split: the snapshot written alone first, with the old
-// commit), and later receives several entries in one MsgApp (a Ready with entries cut in chunks). It
+// with the snapshot and a commit raised to it: the snapshot written alone first, with the old
+// commit), and later receives several entries in one MsgApp (a Ready with entries written one by one). It
 // crashes after each write of each of these two Readys in turn (every crash state is also restarted
 // with raft.RestartNode at every Config.Applied start may choose), restarts from the file, and must
 // catch up and agree with the others on every index.
@@ -207,7 +180,7 @@ func lagging(t *testing.T, which int, k int) uint64 {
 		}
 		hit = true
 		st := ms[3].r.stats.Snapshot()
-		if stage == 0 && (st[StSnapshotsWrittenApart] == 0 || len(imgs) < 3) {
+		if stage == 0 && (st[StSnapshotsWrittenApart] == 0 || len(imgs) < 2) {
 			t.Fatalf("the snapshot's Ready: %d writes, %s", len(imgs), FormatStats(st))
 		}
 		if stage == 1 && (st[StEntriesWrittenApart] == 0 || len(imgs) < 2) {
@@ -234,7 +207,7 @@ func lagging(t *testing.T, which int, k int) uint64 {
 				if id == 3 {
 					crash = hook
 				}
-				msgs, _ := m.ready(false, crash)
+				msgs, _ := m.ready(crash)
 				net = append(net, msgs...)
 			}
 		}

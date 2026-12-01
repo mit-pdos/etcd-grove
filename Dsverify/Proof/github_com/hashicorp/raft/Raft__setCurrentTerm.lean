@@ -33,7 +33,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     (wp_rs_setCurrentTerm : github_com.hashicorp.raft.raftState.setCurrentTerm.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.setCurrentTerm.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s sst g t tp st => by
-  wp_start as ⟨#Hr, Hs, Hpw, Hst, Htp, Hro, #Ha, #We, %Htp⟩
+  wp_start as ⟨#Hr, Hs, Hpw, Hst, Htp, Hro, #Ha, We, %Htp⟩
   ihave #Hg := pkgGlobals_access $$ Hpkg
   unfold pkgGlobals
   icases Hg with ⟨-, ⟨%k0, #Hk0, #Hk0s⟩, -, -, -⟩
@@ -51,7 +51,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
       ghostVar rc.dur.role (1 : Qp).half st ∗ winPost rc.hk i s (.term tp))
     $$ HInv Hdur Hpw Hs Hst Htp Ha We Hro
   ihave Hwin2 := Hwin $$ []
-  · iintro Hro #Hpo Hpw Hs Hst; imodintro; iframe; iframe #
+  · iintro Hro Hpo Hpw Hs Hst; imodintro; iframe
   imod Hwin2 with ⟨HW, HAU⟩
   rw [Hwt]
   wp_auto
@@ -65,7 +65,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
   iexists D0
   iframe Hown
   iintro ⟨Hown, Har⟩
-  imod Hcl $$ [Hown Har] with ⟨Hcli, Hpw, Hs, Hst, Hro, #Hpo⟩
+  imod Hcl $$ [Hown Har] with ⟨Hcli, Hpw, Hs, Hst, Hro, Hpo⟩
   · iframe
   imodintro
   iframe Hcli
@@ -82,7 +82,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     iapply HΦ
     iframe; iframe #
   · iunfold winPost at Hpo
-    icases Hpo with ⟨#Hpt, #Hpv, #Hpr⟩
+    icases Hpo with ⟨#Hpt, #Hpv, #Hpr, Htnf, Hpvf⟩
     wp_apply wp_rs_setCurrentTerm r γ rc i t
       iprop(srvV rc { s with term := s.term + 1 } ∗ termLb γ i (s.term + 1) ∗
         candIs γ i (s.term + 1) s.log.length (lastTerm s.log) ∗

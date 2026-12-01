@@ -203,7 +203,7 @@ theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt :
     (lci : Nat) (ss : Snap) (γc : SpscNames) (l : Loc) (rpv : AppendEntriesResponse) {E : IProp GF} :
     l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
       ca.resp (.ae snd T prev pt ents lci) γc rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
-      (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss ∗
+      (⌜rpv.Success' = false⌝ ∨ (⌜ca.hb ∧ isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss ∗
         ∃ g : GName, ca.tc g ∗ monoNatLbOwn g (Nat.min lci (prev + ents.length))) ∗
       hdrOk rpv.RPCHeader' i ⊢
     rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss γc) E
@@ -273,6 +273,50 @@ theorem ptrs_drop (ptrs : List Loc) (ents : RLog) (prev j : Nat) :
   iexact Hp
 
 open proto gprot in
+/-- Reassembling the main goroutine's resources (any state, with its leader witness), (#68 H2b, helper hr: O5) with the
+slot `P`. (hraft_robust
+R4a: over the views `srvV`, `stVS` with the staged commit index durable; no `logPend`.) -/
+theorem mainOwnAtG_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32)
+    (a : Nat) (sst : StableAbs) (g : w64) (cfg ccfg : Configuration) (cidx li : w64) (lch : Loc)
+    (γl : ChanNames) (bs : List Bool) (c : Nat) (hvm : voteMatches sst s) (hg : uint.nat g ≤ s.dur.1)
+    (ha : a ≤ s.dur.1 ∧ s.cidx ≤ a) (hc : c ≤ a)
+    (hcc : uint.nat li = lastCfgIdx s.log ∧
+      (cidx = li ∨ (uint.nat cidx = lastCfgIdx (s.log.take (uint.nat li - 1)) ∧ a < uint.nat li)))
+    (hcap : sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1) (P : IProp GF) :
+    srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
+      ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+        ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+        ∃ n0 : Nat, len0Is γ s.term n0 ∗
+          (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
+          (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
+      monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+      fsmProd γ rc a ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+      cfgAtIs γ s.log (uint.nat li) cfg ∗ cfgAtIs γ s.log (uint.nat cidx) ccfg ∗
+      cmtIdx γ s.term s.log (uint.nat cidx) ∗
+      r.[Raft, go!"leaderCh"] ↦□ lch ∗ isChan lch γl Bool ∗
+      ownChan γl Bool (.Buffered bs) ∗
+      verifyRegistry γ rc i ∗
+      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ P ⊢ mainOwnAtG r γ rc i s st P := by
+  iintro ⟨Hs, Hpw, HS, Hll, Hst, Hstl, Happ, Hprod, Hcfgs, #Hcfg, #Hccf, #Hcmt, #Hlch, #Hlchan, Hlown,
+    Hvreg, Hpnd, Hcomp, Htn⟩
+  unfold mainOwnAtG
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  isplitl [Hs]
+  · iexact Hs
+  isplitl [Hpw]
+  · iexact Hpw
+  isplitl [HS]
+  · iexists g; iframe HS; ipureintro; exact hg
+  isplitr
+  · ipureintro; exact hvm
+  iframe; iframe #
+  ipureintro
+  exact ⟨ha, hc, hcc, hcap⟩
+
+open proto gprot in
 /-- Reassembling the main goroutine's resources (any state, with its leader witness). (hraft_robust
 R4a: over the views `srvV`, `stVS` with the staged commit index durable; no `logPend`.) -/
 theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32)
@@ -298,22 +342,29 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
       ownChan γl Bool (.Buffered bs) ∗
       verifyRegistry γ rc i ∗
       ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ⊢ mainOwnAt r γ rc i s st := by
-  iintro ⟨Hs, Hpw, HS, Hll, Hst, Hstl, Happ, Hprod, Hcfgs, #Hcfg, #Hccf, #Hcmt, #Hlch, #Hlchan, Hlown,
-    Hvreg, Hpnd, Hcomp⟩
+      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ mslot rc.hk i st ⊢ mainOwnAt r γ rc i s st := by
+  have h := mainOwnAtG_intro' r γ rc i s st a sst g cfg ccfg cidx li lch γl bs c hvm hg ha hc hcc hcap
+    (mslot rc.hk i st)
+  unfold mainOwnAtG at h
   unfold mainOwnAt
-  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
-  isplitl [Hs]
-  · iexact Hs
-  isplitl [Hpw]
-  · iexact Hpw
-  isplitl [HS]
-  · iexists g; iframe HS; ipureintro; exact hg
-  isplitr
-  · ipureintro; exact hvm
-  iframe; iframe #
-  ipureintro
-  exact ⟨ha, hc, hcc, hcap⟩
+  exact h
+
+open proto gprot in
+/-- (#68 H2b, helper hr: O5) A handler's exit: `mainOwnAtG` at the relative tokens (`mslotJ`) as the handlers' post. -/
+theorem mainOwnAtG_J (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s' : SState) (st1 st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) :
+    mainOwnAtG r γ rc i s' st1 (mslotJ rc.hk i st b o st1) ⊢
+      ∃ (b' : Bool) (o' : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s' st1 b' o' ∗
+        ⌜(st1 = st ∧ b' = b ∧ o' = o) ∨ (st1 = stFollower ∧ o' = none)⌝ := by
+  unfold mainOwnAtV mainOwnAtG mslotJ
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, %H4, H5, Hst, H7, ⟨%b1, %o1, HP, %hrel⟩,
+    H8⟩
+  iexists b1, o1
+  isplitl
+  · iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+    iframe
+    ipureintro; exact H4
+  ipureintro; exact hrel
 
 open proto gprot in
 theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h' : st = stFollower ∨ st = stCandidate) :
@@ -351,10 +402,10 @@ theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat
   · iexact Hca
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (γc : SpscNames) (l : Loc)
+theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt e : Nat) (γc : SpscNames) (l : Loc)
     (rpv : RequestPreVoteResponse) :
-    l ↦ rpv ∗ ca.resp (.pv c T) γc rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T γc)
+    l ↦ rpv ∗ ca.resp (.pv c T li lt e) γc rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T li lt e γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, Hok, #Hh⟩
   unfold rpcRespOkP
@@ -381,8 +432,8 @@ theorem rvReq_ver (γ : GNames) (rq : RequestVoteRequest) c T li lt :
   unfold rvReq hdrOk; iintro ⟨-, ⟨%h, -⟩, -⟩; ipureintro; exact h
 
 open proto gprot in
-theorem pvReq_ver (rq : RequestPreVoteRequest) c T :
-    pvReq (GF := GF) rq c T ⊢ ⌜rq.RPCHeader'.ProtocolVersion' = W64 3⌝ := by
+theorem pvReq_ver (rq : RequestPreVoteRequest) c T li lt :
+    pvReq (GF := GF) rq c T li lt ⊢ ⌜rq.RPCHeader'.ProtocolVersion' = W64 3⌝ := by
   unfold pvReq hdrOk; iintro ⟨-, %h, -⟩; ipureintro; exact h
 
 section rb

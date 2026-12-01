@@ -266,6 +266,166 @@ theorem StepR.voteLe {Adm : List EntryM → CCState → Prop} {dec : CCDec} {id 
   | readReleaseSingle r => exact preadRespondAll_voteLe id _ _
   | _ => exact PVoteLe.of_eq rfl rfl
 
+/-! ### A step's log grows only by entries of the node's term (2026-12-01, #66 T3, helper s)
+
+`PLogG ps ps'`: every entry above the boundary after a step was there before (above the boundary
+then), or is of a term at least the node's before the step. Every rule of the model but `appAccept`
+(a received append request) does so: a leader's appends are of its term, a restore leaves nothing
+above the new boundary (`StepC.logG`). The `RawNode`'s drop witness (`rawDrop`, `InvRawnode.lean`)
+needs it of every step but a `MsgApp`'s (`raft.Step`'s `LogG`, in `StepLog`). -/
+
+end mode
+
+section plogAbove
+variable [GooseExts]
+
+/-- (2026-12-01, #66 T3, helper s) Above the base, `plogTermAt` reads the entry stored there. -/
+theorem plogTermAt_above (b : entryID) (es : List EntryM) (j t : w64)
+    (hj : uint.Z b.index' < uint.Z j) :
+    plogTermAt b es j = some t ↔
+      ∃ e, es[(uint.Z j - uint.Z b.index' - 1).toNat]? = some e ∧ e.Term' = t := by
+  unfold plogTermAt
+  rw [if_neg (by omega), if_neg (by omega)]
+  cases es[(uint.Z j - uint.Z b.index' - 1).toNat]? with
+  | none => simp
+  | some e => simp
+
+/-- (2026-12-01, #66 T3, helper s) An entry of `l ++ es` above the base is `l`'s, or one of `es`. -/
+theorem plogTermAt_append_cases (b : entryID) (l es : List EntryM) (j t : w64)
+    (hj : uint.Z b.index' < uint.Z j) (h : plogTermAt b (l ++ es) j = some t) :
+    plogTermAt b l j = some t ∨ ∃ e ∈ es, e.Term' = t := by
+  rw [plogTermAt_above b _ j t hj] at h
+  obtain ⟨e, he, het⟩ := h
+  by_cases hk : (uint.Z j - uint.Z b.index' - 1).toNat < l.length
+  · left
+    rw [plogTermAt_above b _ j t hj]
+    exact ⟨e, by rw [List.getElem?_append_left hk] at he; exact he, het⟩
+  · right
+    rw [List.getElem?_append_right (by omega)] at he
+    exact ⟨e, List.mem_iff_getElem?.mpr ⟨_, he⟩, het⟩
+
+/-- (2026-12-01, #66 T3, helper s) **`PLogG` of the code's states**: every entry above the log's
+boundary after the step was there before, or is of a term at least the node's before the step. -/
+def LogG (s s' : NState) : Prop :=
+  ∀ j t, uint.Z s'.logst.prev.index' < uint.Z j →
+    plogTermAt s'.logst.prev (s'.logst.sents ++ s'.logst.uents) j = some t →
+    (uint.Z s.logst.prev.index' < uint.Z j ∧
+      plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) j = some t) ∨
+    uint.Z s.term ≤ uint.Z t
+
+theorem LogG.of_logst {s s' : NState} (h : s'.logst = s.logst) : LogG s s' := by
+  intro j t hj ht
+  rw [h] at hj ht
+  exact .inl ⟨hj, ht⟩
+
+theorem LogG.refl (s : NState) : LogG s s := LogG.of_logst rfl
+
+/-- A step that keeps the log's boundary and entries. -/
+theorem LogG.of_eq {s s' : NState} (hp : s'.logst.prev = s.logst.prev)
+    (hl : s'.logst.sents ++ s'.logst.uents = s.logst.sents ++ s.logst.uents) : LogG s s' := by
+  intro j t hj ht
+  rw [hp] at hj; rw [hp, hl] at ht
+  exact .inl ⟨hj, ht⟩
+
+/-- Two states the model does not tell apart. -/
+theorem LogG.of_toPState {s s' : NState} (h : toPState s' = toPState s) : LogG s s' := by
+  have hb : s'.logst.prev = s.logst.prev := congrArg PState.base h
+  have hl : s'.logst.sents ++ s'.logst.uents = s.logst.sents ++ s.logst.uents :=
+    congrArg PState.log h
+  intro j t hj ht
+  rw [hb] at hj; rw [hb, hl] at ht
+  exact .inl ⟨hj, ht⟩
+
+/-- `LogG` of two steps (the term not moved back). -/
+theorem LogG.trans {s1 s2 s3 : NState} (h1 : LogG s1 s2) (h2 : LogG s2 s3)
+    (ht : uint.Z s1.term ≤ uint.Z s2.term) : LogG s1 s3 := by
+  intro j t hj h
+  rcases h2 j t hj h with ⟨hj2, h2'⟩ | hle
+  · exact h1 j t hj2 h2'
+  · exact .inr (Int.le_trans ht hle)
+
+
+end plogAbove
+
+section mode
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- See the section's header. -/
+def PLogG (ps ps' : PState) : Prop :=
+  ∀ j t, uint.Z ps'.base.index' < uint.Z j → plogTermAt ps'.base ps'.log j = some t →
+    (uint.Z ps.base.index' < uint.Z j ∧ plogTermAt ps.base ps.log j = some t) ∨
+    uint.Z ps.term ≤ uint.Z t
+
+theorem PLogG.of_eq {ps ps' : PState} (hb : ps'.base = ps.base) (hl : ps'.log = ps.log) :
+    PLogG ps ps' := by
+  intro j t hj h
+  rw [hb, hl] at *
+  exact .inl ⟨hj, h⟩
+
+/-- A step appending entries of the node's term. -/
+theorem PLogG.of_append {ps ps' : PState} (es : List EntryM) (hb : ps'.base = ps.base)
+    (hl : ps'.log = ps.log ++ es) (he : ∀ e ∈ es, e.Term' = ps.term) : PLogG ps ps' := by
+  intro j t hj h
+  rw [hb, hl] at *
+  rcases plogTermAt_append_cases _ _ _ j t hj h with h1 | ⟨e, he1, het⟩
+  · exact .inl ⟨hj, h1⟩
+  · right; rw [← het, he e he1]; exact Int.le_refl _
+
+theorem stamp_mapIdx_term (tm li : w64) (es : List EntryM) :
+    ∀ e ∈ es.mapIdx (stamp tm li), e.Term' = tm := by
+  intro e he
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 he
+  simp [stamp]
+
+/-- See the section's header. -/
+theorem StepC.logG {c : CfgM} {id : w64} {B : Int} {ps : PState} {recv : List Msg}
+    {ps' : PState} (H : StepC c id B ps recv ps') :
+    (∀ a ∈ recv, a.ty ≠ .app) → PLogG ps ps' := by
+  induction H with
+  | refl => intro _; exact PLogG.of_eq rfl rfl
+  | trans _ _ _ _ _ h1 _ ih1 ih2 =>
+    intro Hr j t hj h
+    rcases ih2 (fun a ha => Hr a (List.mem_append_right _ ha)) j t hj h with ⟨hj1, h1'⟩ | hle
+    · exact ih1 (fun a ha => Hr a (List.mem_append_left _ ha)) j t hj1 h1'
+    · exact .inr (Int.le_trans h1.voteLe.1 hle)
+  | win s mt ms =>
+    intro _
+    exact PLogG.of_append [pleaderEntry s] rfl rfl (by
+      intro e he; simp only [List.mem_singleton] at he; subst he; rfl)
+  | propose m s ents =>
+    intro _
+    exact PLogG.of_append _ rfl rfl (stamp_mapIdx_term _ _ _)
+  | appAccept m s _ _ hty =>
+    intro Hr; exact absurd hty (Hr m (List.mem_singleton_self _))
+  | snapRestore m s =>
+    intro _ j t hj h
+    exfalso
+    rw [plogTermAt_above _ _ j t hj] at h
+    obtain ⟨e, he, -⟩ := h
+    simp [psendMsgs] at he
+  | readAck m s N =>
+    intro _
+    obtain ⟨o, r, h⟩ := preadRespondAll_eq id
+      ({ s with rd := { s.rd with
+           ro := (readonlyAdvance (readonlyRecvAck s.rd.ro m.src m.ctx) N).1 } })
+      (readonlyAdvance (readonlyRecvAck s.rd.ro m.src m.ctx) N).2
+    rw [h]; exact PLogG.of_eq rfl rfl
+  | readSingle m s =>
+    intro _
+    obtain ⟨o, r, h⟩ := preadRespondAll_eq id s [⟨s.commit, m.src, m.entries⟩]
+    rw [h]; exact PLogG.of_eq rfl rfl
+  | readReleaseSingle s =>
+    intro _
+    obtain ⟨o, r, h⟩ := preadRespondAll_eq id ({ s with rd := { s.rd with pend := [] } })
+      (s.rd.pend.map (fun p => ⟨s.commit, p.1.From', p.2⟩))
+    rw [h]; exact PLogG.of_eq rfl rfl
+  | _ => intro _; exact PLogG.of_eq rfl rfl
+
+theorem LogG.of_stepC {c : CfgM} {id : w64} {B : Int} {s s' : NState} {recv : List Msg}
+    (H : StepC c id B (toPState s) recv (toPState s')) (Hr : ∀ a ∈ recv, a.ty ≠ .app) :
+    LogG s s' :=
+  StepC.logG H Hr
+
 /-- The step in the mode's model does not move the code's term back, nor its vote within a term. -/
 theorem GMode.StepOut.voteLe {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
     {s s' : NState} {md' : GMode} (H : md.StepOut c id m s s' md') :
@@ -754,16 +914,26 @@ witnesses (`xtW`). -/
 def xtW (γ : RaftNames) (s : NState) : IProp GF :=
   iprop([∗map] p ↦ _u ∈ s.gh.xt, ∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked γ p.1 p.2 i)
 
+/-- (2026-11-30, #66 tier 2, T2 stage 2) **The recorded append responses' witnesses** (persistent):
+every `(From, Term)` the node recorded in `NGhost.ak` has its sender's entered acknowledgement at that
+term (`ackFrag`, at some index). -/
+def akW (γ : RaftNames) (s : NState) : IProp GF :=
+  iprop([∗map] p ↦ _u ∈ s.gh.ak, ∃ i : w64, ackFrag γ p.1 p.2 i)
+
 /-- (antithesis parity B1, option (b)) **The timeout requests' witnesses** (persistent): every
 `(To, Term)` the node recorded in `NGhost.xt` (the `MsgTimeoutNow`s it queued, `XQOk`) has its
 destination's acknowledgement of an index past `0` at that term (durable, `isAcked`). What a `Ready`
 gives each such message (`isRaftMsg`'s timeout clause). -/
 def xfW (γ : RaftNames) (s : NState) : IProp GF :=
-  iprop(([∗map] p ↦ _u ∈ s.gh.xw, isLeader γ p.1 p.2) ∗ xtW γ s)
+  iprop(([∗map] p ↦ _u ∈ s.gh.xw, isLeader γ p.1 p.2) ∗ xtW γ s ∗ akW γ s)
 
 variable [CrashGS GF] in
 instance xtW_persistent (γ : RaftNames) (s : NState) : Persistent (xtW (GF := GF) γ s) := by
   unfold xtW; infer_instance
+
+variable [CrashGS GF] in
+instance akW_persistent (γ : RaftNames) (s : NState) : Persistent (akW (GF := GF) γ s) := by
+  unfold akW; infer_instance
 
 variable [CrashGS GF] in
 instance xfW_persistent (γ : RaftNames) (s : NState) : Persistent (xfW (GF := GF) γ s) := by
@@ -880,6 +1050,8 @@ private theorem ownRaftGhost_leadInfo (γ : RaftNames) (id : w64) (ps : PState) 
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id ps _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 private theorem leaderWit_isLeader' (γ : RaftNames) (id : w64) (ps : PState)
@@ -977,14 +1149,16 @@ private theorem xfW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
       (insert p s.gh.xw : GSet (w64 × w64)) := rfl
   have ex : xtW (GF := GF) γ ({ s with gh := { s.gh with xw := insert p s.gh.xw } } : NState) =
       xtW γ s := rfl
-  rw [e, ex]
-  iintro ⟨#Hl, #Hw, #Ht⟩
+  have ea : akW (GF := GF) γ ({ s with gh := { s.gh with xw := insert p s.gh.xw } } : NState) =
+      akW γ s := rfl
+  rw [e, ex, ea]
+  iintro ⟨#Hl, #Hw, #Ht, #Ha⟩
   isplitl []
   · iapply bigSepM_set_insert (fun (q : w64 × w64) (_ : Unit) => isLeader (GF := GF) γ q.1 q.2)
     isplitl []
     · iexact Hl
     · iexact Hw
-  · iexact Ht
+  · iframe Ht Ha
 
 variable [CrashGS GF] in
 /-- (antithesis parity B1, option (b)) Recording a witnessed pair in `NGhost.xt`. -/
@@ -995,15 +1169,39 @@ private theorem xtW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
   have e : ({ s with gh := { s.gh with xt := insert p s.gh.xt } } : NState).gh.xt =
       (insert p s.gh.xt : GSet (w64 × w64)) := rfl
   have ew : ({ s with gh := { s.gh with xt := insert p s.gh.xt } } : NState).gh.xw = s.gh.xw := rfl
-  rw [e, ew]
-  iintro ⟨#Ha, #Hw, #Ht⟩
+  have ea : akW (GF := GF) γ ({ s with gh := { s.gh with xt := insert p s.gh.xt } } : NState) =
+      akW γ s := rfl
+  rw [e, ew, ea]
+  iintro ⟨#Ha, #Hw, #Ht, #Hk⟩
   isplitl []
   · iexact Hw
+  isplitl []
   · iapply bigSepM_set_insert
       (fun (q : w64 × w64) (_ : Unit) => iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ q.1 q.2 i))
     isplitl []
     · iexact Ha
     · iexact Ht
+  · iexact Hk
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2) Recording a witnessed pair in `NGhost.ak`. -/
+private theorem akW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
+    (∃ i : w64, ackFrag (GF := GF) γ p.1 p.2 i) ∗ xfW γ s ⊢
+      xfW γ { s with gh := { s.gh with ak := insert p s.gh.ak } } := by
+  unfold xfW akW
+  have e : ({ s with gh := { s.gh with ak := insert p s.gh.ak } } : NState).gh.ak =
+      (insert p s.gh.ak : GSet (w64 × w64)) := rfl
+  have ew : ({ s with gh := { s.gh with ak := insert p s.gh.ak } } : NState).gh.xw = s.gh.xw := rfl
+  have et : xtW (GF := GF) γ ({ s with gh := { s.gh with ak := insert p s.gh.ak } } : NState) =
+      xtW γ s := rfl
+  rw [e, ew, et]
+  iintro ⟨#Ha, #Hw, #Ht, #Hk⟩
+  iframe Hw Ht
+  iapply bigSepM_set_insert
+    (fun (q : w64 × w64) (_ : Unit) => iprop(∃ i : w64, ackFrag (GF := GF) γ q.1 q.2 i))
+  isplitl []
+  · iexact Ha
+  · iexact Hk
 
 variable [CrashGS GF] in
 /-- (antithesis parity B1, option (b)) **Recording a timeout request**: a destination and term with
@@ -1031,6 +1229,33 @@ theorem ownStepGhost_xt_record (γ : RaftNames) (md : GMode) (c : CfgM) (id : w6
   · ipureintro; exact Hn
   iframe Hm Hcl Hw
   iapply xtW_insert γ s p
+  iframe Ha Hx
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2) **Recording an append response**: a sender and term with its
+entered acknowledgement (`ackFrag`, from the response's `isMessage`), into `NGhost.ak`. What
+`raft.Step` does before a leader steps a rejecting response, or one accepting a non-zero index. -/
+theorem ownStepGhost_ak_record (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState)
+    (p : w64 × w64) :
+    (∃ i : w64, ackFrag (GF := GF) γ p.1 p.2 i) -∗ ownStepGhost (GF := GF) γ md c id s -∗
+      ownStepGhost γ md c id { s with gh := { s.gh with ak := insert p s.gh.ak } } := by
+  iintro #Ha H
+  iunfold ownStepGhost at H
+  icases H with ⟨Hg, Hrest⟩
+  iunfold ghostRest at Hrest
+  icases Hrest with ⟨%Hn, Hm, #Hcl, #Hw, #Hx⟩
+  have hp : toPState { s with gh := { s.gh with ak := insert p s.gh.ak } } = toPState s := rfl
+  have hm : ghostRestM (GF := GF) γ md c id { s with gh := { s.gh with ak := insert p s.gh.ak } } =
+      ghostRestM γ md c id s := by cases md <;> rfl
+  iunfold ownStepGhost
+  rw [hp]
+  iframe Hg
+  iunfold ghostRest
+  rw [hm, hp]
+  isplitr
+  · ipureintro; exact Hn
+  iframe Hm Hcl Hw
+  iapply akW_insert γ s p
   iframe Ha Hx
 
 variable [CrashGS GF] in
@@ -1177,6 +1402,32 @@ theorem ownStepGhost_ns_last (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64)
   ipureintro; exact H
 
 variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's last entry is of its term (`campOwn`), on a
+node's state. -/
+theorem ownRaftGhost_lastTermN (γ : RaftNames) (id : w64) (s : NState) {md : Bool} :
+    ⊢ ownRaftGhost (GF := GF) γ id (toPState s) md -∗
+      ⌜s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term⌝ ∗
+      ownRaftGhost γ id (toPState s) md := by
+  iintro Hg
+  icases ownRaftGhost_leader_lastTerm γ id (toPState s) $$ Hg with ⟨%H, Hg⟩
+  iframe Hg
+  ipureintro
+  intro hl
+  exact H (by rw [toPState_role]; exact (proleRole_leader _).2 hl)
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's last entry is of its term (`campOwn`). -/
+theorem ownStepGhost_lastTerm (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
+    ⊢ ownStepGhost (GF := GF) γ md c id s -∗
+      ⌜s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term⌝ ∗
+      ownStepGhost γ md c id s := by
+  unfold ownStepGhost
+  iintro ⟨Hg, Hr⟩
+  icases ownRaftGhost_lastTermN γ id s $$ Hg with ⟨%H, Hg⟩
+  iframe Hg Hr
+  ipureintro; exact H
+
+variable [CrashGS GF] in
 /-- In the dynamic mode, `ownStepGhost` is `ownRaftGhostR`, over the decisions the node witnessed
 (2026-10-28, the decision switch). -/
 theorem ownStepGhost_dyn (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh)
@@ -1229,7 +1480,7 @@ theorem ghost_stepCDM (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
     (s : NState) (recv : List Msg) (s' : NState) (Hstep : StepCD c id B m s recv s')
     (Hdh : ∀ (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh), md = .dyn dec c0 h0 g →
       ∀ d' : CCDec, RInv d' c0 (rOf s g) → DynHyp (effDec dec g.decs) m s s' g) :
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] x ∈ recv, isMessage (GF := GF) γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] x ∈ recv, recvMsg (GF := GF) γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRestM γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗
         ownRaftGhost γ id (toPState s') md'.isDyn ∗ ghostRestM γ md' c id s' := by
@@ -1290,14 +1541,15 @@ theorem ghost_stepCD (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : Me
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
 
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] x ∈ recv, isMessage (GF := GF) γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] x ∈ recv, recvMsg (GF := GF) γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗
         ownRaftGhost γ id (toPState s') md'.isDyn ∗ ghostRest γ md' c id s' := by
   iintro Hnc #Hrc #Hrecv Hcr Htk Hlc Hg Hrest
   iunfold ghostRest at Hrest
   icases Hrest with ⟨%Hnl, Hrest, #Hcl, #Hw, #Hx⟩
-  ihave #Hw' := leadW_stepC γ c id B (toPState s) recv (toPState s') Hstep.1 $$ Hrecv Hw
+  ihave #Hrm := recvMsgs_isMessage γ recv $$ Hrecv
+  ihave #Hw' := leadW_stepC γ c id B (toPState s) recv (toPState s') Hstep.1 $$ Hrm Hw
   imod ghost_stepCDM γ md c id m B HB s recv s' Hstep Hdh $$ Hnc Hrc Hrecv Hcr Htk Hlc Hg Hrest
     with ⟨Hnc, %md', %Hout, Hg, Hrest⟩
   imodintro
@@ -1312,7 +1564,7 @@ theorem ghost_stepCD (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : Me
   · ipureintro
     exact Hnl.step Hng.1 Hot
   rw [show certLink (GF := GF) γ s'.gh.sn = certLink γ s.gh.sn by rw [Hng.1],
-    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW; rw [Hng.1]]
+    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1]]
   iframe Hcl Hx
 
 variable [CrashGS GF] in
@@ -1331,13 +1583,14 @@ theorem ownStepGhost_congr (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) {
     (hld : s'.lead = s.lead := by rfl)
     (hst : s'.gh.sn = s.gh.sn := by rfl)
     (htr : s'.gh.tr = s.gh.tr := by rfl)
-    (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption) :
+    (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
+    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption) :
     ownStepGhost (GF := GF) γ md c id s ⊢ ownStepGhost γ md c id s' := by
   have hn : NsLink γ s' = NsLink γ s := by
     have ho : s'.outbox = s.outbox := by
       have := congrArg PState.outbox hp; simpa only [toPState] using this
     unfold NsLink OutTr; rw [hg, htr, ho]
-  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW; rw [hxw, hxt]
+  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW akW; rw [hxw, hxt, hak]
   cases md with
   | static =>
     simp only [ownStepGhost, ghostRest, ghostRestM]; rw [hp, hn, hst, hx]
@@ -1362,11 +1615,12 @@ theorem ghostRest_keep (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) {s s'
     -- (Q8 stage 1 slice 10) the trace mode kept, the outbox only drained (`NsLink`'s `OutTr`)
     (htr : s'.gh.tr = s.gh.tr := by rfl)
     (hout : ∀ m ∈ s'.outbox, m ∈ s.outbox := by intro _ hm; first | exact hm | simp at hm)
-    (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption) :
+    (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
+    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption) :
     ghostRest (GF := GF) γ md c id s ⊢ ghostRest γ md c id s' := by
   have hn : NsLink γ s → NsLink γ s' := fun H =>
     ⟨by rw [hg]; exact H.1, by rw [htr]; exact H.2.1, fun m hm => H.2.2 m (hout m hm)⟩
-  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW; rw [hxw, hxt]
+  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW akW; rw [hxw, hxt, hak]
   have hlw : leadW (GF := GF) γ id (toPState s') = leadW γ id (toPState s) := by
     have hl' : (toPState s').lead = (toPState s).lead := by
       show (if s'.role = .preCandidate then W64 0 else s'.lead) =
@@ -1516,7 +1770,7 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
     (B : Int) (HB : B < 2 ^ 64)
     (Hstep : StepCDS c c' (snapCfg sv scfg) (scfg.Has id) id B (snapId sv) s recv s')
     (Hc' : c' = c ∨ (c' = snapCfg sv scfg ∧ scfg.Has id)) :
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ ([∗list] x ∈ recv, isMessage γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ ([∗list] x ∈ recv, recvMsg γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       md.SnapOkIf γ id sv scfg -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRestM γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗
         ownRaftGhost γ id (toPState s') md'.isDyn ∗ ghostRestM γ md' c' id s' := by
@@ -1625,14 +1879,15 @@ theorem ghost_stepCDS (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m 
     (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
-    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ ([∗list] x ∈ recv, isMessage γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
+    ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ ([∗list] x ∈ recv, recvMsg γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       md.SnapOkIf γ id sv scfg -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗
         ownRaftGhost γ id (toPState s') md'.isDyn ∗ ghostRest γ md' c' id s' := by
   iintro Hnc #Hrc #Hm #Hrecv Hcr Htk Hlc #Hso Hg Hrest
   iunfold ghostRest at Hrest
   icases Hrest with ⟨%Hnl, Hrest, #Hcl, #Hw, #Hx⟩
-  ihave #Hw' := leadW_stepC γ c id B (toPState s) recv (toPState s') Hstep.1 $$ Hrecv Hw
+  ihave #Hrm := recvMsgs_isMessage γ recv $$ Hrecv
+  ihave #Hw' := leadW_stepC γ c id B (toPState s) recv (toPState s') Hstep.1 $$ Hrm Hw
   imod ghost_stepCDSM γ md c c' id m Hms sv scfg s recv s' a Ha B HB Hstep Hc' $$ Hnc Hrc Hm Hrecv
     Hcr Htk Hlc Hso Hg Hrest with ⟨Hnc, %md', %Hout, Hg, Hrest⟩
   imodintro
@@ -1647,7 +1902,7 @@ theorem ghost_stepCDS (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m 
   · ipureintro
     exact Hnl.step Hng.1 Hot
   rw [show certLink (GF := GF) γ s'.gh.sn = certLink γ s.gh.sn by rw [Hng.1],
-    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW; rw [Hng.1]]
+    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1]]
   iframe Hcl Hx
 
 end ghost

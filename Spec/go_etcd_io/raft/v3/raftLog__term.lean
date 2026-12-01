@@ -77,7 +77,11 @@ compacted past the log's boundary, up to the floor raft published (`LogState.fl`
 in the range may answer `ErrCompacted` -- only below the floor, and then the storage is
 compacted past it (`storPast`). So the iff is now: no error only in the range, and in the range
 at or above the floor always no error. Every caller that relies on success reads at or above
-`applied`, above the floor (`ownRaftLog`'s `Hfl`). -/
+`applied`, above the floor (`ownRaftLog`'s `Hfl`).
+
+**With a snapshot pending, no error in range** (2026-12-01, #66 T2 (A)): the log answers the snapshot's
+index and the unstable entries itself, so an error is below the base or past the end: `maybeSendAppend`'s
+snapshot fallback at a pending snapshot is below its base. -/
 abbrev raftLog.term.spec : Prop :=
   ∀ (l : Loc) (ls : LogState) (i : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls }}
@@ -94,6 +98,8 @@ abbrev raftLog.term.spec : Prop :=
           uint.Z ls.fl ≤ uint.Z i → err = interface.nil)⌝ ∗
       ⌜err = interface.nil →
         plogTermAt ls.prev (ls.sents ++ ls.uents) i = some t⌝ ∗
+      ⌜err ≠ interface.nil → ls.snap.isSome → uint.Z i < uint.Z ls.prev.index' ∨
+          uint.Z ls.prev.index' + (ls.sents.length : Int) + (ls.uents.length : Int) < uint.Z i⌝ ∗
       (⌜err = interface.nil⌝ ∨ globalAddr ErrCompacted ↦□ err ∨
        globalAddr ErrUnavailable ↦□ err) ∗
       -- (D19i part 1) an error in the range: the storage is compacted past `i`

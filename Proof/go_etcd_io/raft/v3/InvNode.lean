@@ -1229,9 +1229,10 @@ theorem readyEnterAt_crash (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
 
 /-- (#66 landing point A) **The cut law**: at a durable write that stops short of the batch, the
 durable state moves from the cut at `wp` to the cut at a later point `wp'` (`CutOkAt`: a batch that
-keeps the term and the vote, cut part way through its entries, which start at a conflict with the
-stored log or at its end, after its snapshot, which the stored log does not hold); nothing of the
-batch is minted, and it stays to be entered. -/
+keeps the term and the vote, cut part way through its entries, after its snapshot; 2026-12-01, #66
+T3b: with no condition on the stored log, the `Ready`'s hand-out giving the bounds and, when the stored
+log holds the batch's first entry or snapshot, the drop witness); nothing of the batch is minted, and
+it stays to be entered. -/
 theorem readyEnterAt_cut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
     (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (q : Qp) :
     ↑N ⊆ E → st.CutOkAt st' wp' → wp.le wp' →
@@ -1276,6 +1277,45 @@ theorem readyEnterAt_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w6
   intro HE Hc Hle
   unfold readyEnterAt raftState nodeCrashTok nodeArm nodeVacant
   exact ApiImpl.readyEnterAtI_crashTV n γ N id st st' ms wp wp' E x q HE Hc Hle
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **The lag cut law**: at a durable write of a `Ready` that
+changes the term or the vote, a write that stops short of its hard state (#66's order: the snapshot
+and entries first), the durable state moves from the state at `wp` to the lag cut at a later point
+`wp'` (`CutOkLag`: the snapshot written iff the `Ready` has one, something written, any point of its
+entries, all of them included; no log check since 2026-12-01, #66 T3), which is the cut with the term and vote before the batch, raised
+to its log's last term as raft restarts it (`NodeDriverState.cutState`, `RaftState.cutLag`); the
+batch stays queued. In a cluster without a bootstrap log (`Cluster.bootLen`: the bootstrap
+`Ready`'s entries have no leader to witness them). The write that completes the batch enters it
+from there (`readyEnterAt_from`; 2026-12-01, T3: `cutState` is the lag cut there, T2 stage 3's
+`cutStateL` folded in). -/
+theorem readyEnterAt_cutLag (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (q : Qp) :
+    ↑N ⊆ E → γ.bootLen = 0 → st.CutOkLag st' wp' → wp.le wp' →
+    ⊢ readyEnterAt (GF := GF) n γ N id st st' ms wp -∗ notCrashed -∗
+      raftState γ id (st.cutState st' wp) ∗ nodeRunning n γ N q ={E}=∗
+      notCrashed ∗ readyEnterAt n γ N id st st' ms wp' ∗
+        raftState γ id (st.cutState st' wp') ∗ nodeRunning n γ N q := by
+  intro HE Hb Hc Hle
+  unfold Cluster.bootLen at Hb
+  unfold readyEnterAt raftState
+  exact ApiImpl.readyEnterAtI_cutLag n γ N id st st' ms wp wp' E q HE
+    (List.eq_nil_of_length_eq_zero Hb) Hc Hle
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **The lag cut law at a crash**: after the crash of the
+generation, the durable state moves to the lag cut the storage kept (`wp'`, `CutOkLag`), and the id's
+vacancy comes back (the batch dead, as at `nodeCrash`). In a cluster without a bootstrap log. -/
+theorem readyEnterAt_crashCutLag (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (x : CrashNames)
+    (q : Qp) :
+    ↑N ⊆ E → γ.bootLen = 0 → st.CutOkLag st' wp' → wp.le wp' →
+    ⊢ crashed -∗ nodeCrashTok (GF := GF) γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+      readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+      raftState γ id (st.cutState st' wp') ∗ nodeVacant γ id := by
+  intro HE Hb Hc Hle
+  unfold Cluster.bootLen at Hb
+  unfold readyEnterAt raftState nodeCrashTok nodeArm nodeVacant
+  exact ApiImpl.readyEnterAtI_crashCutLag n γ N id st st' ms wp wp' E x q HE
+    (List.eq_nil_of_length_eq_zero Hb) Hc Hle
 
 end apiHeap
 

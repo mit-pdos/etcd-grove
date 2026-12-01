@@ -40,7 +40,7 @@ def tnFact (c j : SID) : Fact := { type := go!"timeoutnow", src := nameOf c, dst
 nothing for a refusal, a TimeoutNow's or an install's. -/
 def respTok (γ : AntNames) (j : SID) : NetMsg → Bool → IProp GF
   | .rv c T _ _, true => tokF γ (.fact (grantFactOf j c T))
-  | .pv c T, true => tokF γ (.fact (preGrantFactOf j c T))
+  | .pv c T _ _ e, true => iprop(tokF γ (.fact (preGrantFactOf j c T)) ∨ deadA γ c e)
   | .ae snd T prev _ ents _, true => tokF γ (.fact (ackFactOf j snd T (prev + ents.length)))
   | _, _ => iprop(True)
 
@@ -109,6 +109,9 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     chan := chan
     tie := tie
     tieC := tieC
+    -- (#68 H2b, helper hl: R7) the tracer registers no heartbeat handler (`SetHeartbeatHandler` dropped): every
+    -- answer on raft's channel is `appendEntries`', which acknowledges
+    hb := False
     tn := fun j => iprop(∃ c, tokF γ (.fact (tnFact c j)))
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance

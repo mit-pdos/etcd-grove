@@ -94,14 +94,16 @@ theorem syncLaw_open (tc : TracerCtx GF) : syncLaw tc ⊢ syncStep tc iprop(True
 
 /-- **The report of a role change raft announces** (the caller's step, from the role observer, `observe`):
 raft's main goroutine changes its role to `st` and lends the observer its role quarter at `st` and what it
-knows of the change (`obsArg`: for `Leader`, the election won); the role is reported, keeping both. -/
+knows of the change (`obsArg`: for `Leader`, the election won); the role is reported, keeping both. (#68 H2b, helper
+hz: notes §12.8.f T-8) The observer flushes the reply in flight first (`flushReply`): the caller names the flush's step
+`flushArg tc P'`, whose `P'` the report is given. -/
 def obsLaw (tc : TracerCtx GF) : IProp GF :=
   iprop(□ ∀ (s : github_com.hashicorp.raft.proto.SState) (st : w32) (k : Nat),
     github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) -∗
     roleW tc.rc st -∗ tc.rc.hk.elect.due tc.i st k s.term -∗ github_com.hashicorp.raft.obsDueOk tc.rc false k -∗
-    roleStep tc (roleNameV (uint.nat st))
+    ∃ P' : IProp GF, flushArg tc P' ∗ (P' -∗ roleStep tc (roleNameV (uint.nat st))
       iprop(github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) ∗
-        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' s.term ∗ ⌜k' ≠ 1⌝))
+        roleW tc.rc st ∗ ∃ k' : Nat, tc.rc.hk.elect.due tc.i st k' s.term ∗ ⌜k' ≠ 1⌝)))
 
 instance obsLaw_persistent (tc : TracerCtx GF) : Persistent (obsLaw (GF := GF) tc) := by
   unfold obsLaw; infer_instance
@@ -186,7 +188,7 @@ instance tx_rvReq_persistent γ rq c T li lt : Persistent (rvReq (GF := GF) γ r
 instance tx_rvResp_persistent γ rp j c T : Persistent (rvResp (GF := GF) γ rp j c T) := by
   unfold rvResp hdrOk; infer_instance
 
-instance tx_pvReq_persistent rq c T : Persistent (pvReq (GF := GF) rq c T) := by
+instance tx_pvReq_persistent rq c T li lt : Persistent (pvReq (GF := GF) rq c T li lt) := by
   unfold pvReq hdrOk; infer_instance
 
 instance tx_pvResp_persistent γ rp T : Persistent (pvResp (GF := GF) γ rp T) := by
@@ -292,17 +294,21 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
 
 /-- An outgoing pre-vote's reports (as `aeLaw`). -/
 def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
-        (T : Nat) (r : Nat),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ ⌜github_com.hashicorp.raft.pvOwn tc.rc.pvd rq⌝ -∗
-      emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
-        (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T)))) ∗
+  iprop(∃ PQ : Nat → IProp GF,
+    (□ ∀ (e T li lt : Nat), tc.rc.hk.elect.pvRd tc.i e T li lt -∗ syncStep tc (PQ e)) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
-        (T : Nat) (rp : github_com.hashicorp.raft.RequestPreVoteResponse),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ pvResp tc.γ rp T -∗
-      (∃ γo : SpscNames, (wa j).resp (.pv c T) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
+        (T li lt e : Nat) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ ⌜github_com.hashicorp.raft.pvOwn tc.rc.pvd rq⌝ -∗
+      ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗ github_com.hashicorp.raft.gprot.isSrv tc.γ c -∗
+      tc.rc.hk.elect.pvRd c e T li lt -∗ PQ e -∗
+      emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T li lt e)))) ∗
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+        (T li lt e : Nat) (rp : github_com.hashicorp.raft.RequestPreVoteResponse),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T li lt -∗ pvResp tc.γ rp T -∗
+      (∃ γo : SpscNames, (wa j).resp (.pv c T li lt e) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV go!"prevote" (nameV j) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
-        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T) rp.Granted' (uint.nat rp.Term')))) ∗
+        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T li lt e) rp.Granted' (uint.nat rp.Term')))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       emitStep tc.sc (evFailV go!"prevote" (nameV j) (pvReqV rq)) r (fun r' => tc.sc.R r')))

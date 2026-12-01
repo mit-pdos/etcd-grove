@@ -8,6 +8,509 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `CrashOkTV` without the log check (#66 T3, helper tv)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CrashOkTV`, the premise of the node API's
+  `readyEnterAt_crashTV`).
+- **Defect.** It took `CutOk st.durable snap es wp.k` (the range, and the batch's first entry or snapshot not in the stored
+  log) at a point that writes the `Ready`'s term and vote (#67's term-first order): a log check a client cannot make, which
+  raft's `Ready` can fail (G3), as `CutOkAt`'s (helper r's entry).
+- **Evidence.** `readyEnterAtI_crashTV` (`InvApi.lean`) now cuts through `raft_crash_cutQTVB` (`EnterCutDrop.lean`) with the
+  drop witness `readyEnterAtI` carries (`lagWitD`): see the next entry.
+- **Change.** `… ∧ (wp.k = 0 ∨ wp.k < es.length)`. Implied by the old one: the law's premise only weakens, names kept;
+  kvraft constructs no `CrashOkTV`.
+- **Decision.** zp3-t3-tv, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: `ReadyCrashPt`'s term-first cut without the log check (#66 T3, helper tv)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/ApiVocab.lean` (`ReadyCrashPt`'s third disjunct; `RawNode.Ready.form`'s crash law:
+  `RawNode__Ready`'s spec, `RawNodeAbsSpecs`, `TracedRawNodeReady`; also `RaftNoAx`'s own `ApiVocab`), statements unchanged.
+- **Defect.** Its third disjunct (a point that writes the `Ready`'s term and vote, `cutAtTV`) took `CutOk S snap es k`, the
+  log check helper s removed from the second.
+- **Evidence.** `rawReady_crashTV` cuts through `raft_crash_cutQTVB` (`EnterCutDrop.lean`): where `S` does not hold the
+  batch's first entry or snapshot, `raft_crash_cutQTV` (`CutOk.of_bnds`); where it does, the `Ready`'s drop witness
+  (`dropRdy`/`dropHeldW`, resolved at `S`'s term by F3) gives the lag cut (`durPers_cutLagDropH_step`, its term at most the
+  `Ready`'s), raised to the `Ready`'s term and vote (`durPers_raise` in `durPers_cutYDrop_step`; the lag cut's log is the
+  term-first cut's, `RaftState.cutLag_withTV`), the pending vote and campaign handled as before (`durPersR_cutG`).
+- **Change.** `∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ (k = 0 ∨ k < es.length) ∧ D = S.cutAtTV h'.Term'
+  h'.Vote' snap es k`. Implied by the old one: the crash law's premise only weakens.
+- **Decision.** zp3-t3-tv, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: kvraft's `splitImages`/`Storage.saveReady` over the sequential driver (#66 T3, helper v)
+
+- **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/{splitImages,Storage__saveReady}.lean`;
+  the specs of `entsSplit`, `snapSplit` and `holds` deleted with their Go.
+- **Defect.** They described T3a's four-write plan, with the Go log checks (`entsSplit`/`snapSplit`) that coordinator-E's
+  decision (#66, 7304953314) removed from the driver.
+- **Evidence.** The Go (`split.go`): the snapshot image, then one image per entry, then the hard state, for every `Ready`.
+- **Change.** `splitImages(before, snap, ents, changed, st)` returns `splitPre M so k es` (the snapshot image if any, then
+  `entImgs`, one image per entry, with the hard state before the `Ready`); `saveReady` appends the image with the new hard
+  state. kvraft-internal (its callers are kvraft's own); `kvraft_robust`/`kvraft_udp_robust` unchanged.
+- **Decision.** zp3-t3 lead, 2026-12-01 (the driver change approved by coordinator-E, 7304953314).
+
+## 2026-12-01: `ReadyCrashPt`'s term-keeping cut without the log check (#66 T3, helper s)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/ApiVocab.lean` (`ReadyCrashPt`, `RawNode.Ready.form`'s crash law: `RawNode__Ready`'s
+  spec, `RawNodeAbsSpecs`, `TracedRawNodeReady`), statements unchanged.
+- **Defect.** Its second disjunct (a cut of landing point A, the `Ready` keeping the term and the vote) took `CutOk S
+  (L.map (·.snap)) es k`: the range and "the batch's first entry (or snapshot) not in the stored log", which a client
+  checks only by reading the stored log, and which raft's `Ready` can fail (G3).
+- **Evidence.** As `CutOkAt`'s entry (helper r); the crash law now cuts through `raft_crash_cutQB` with the drop
+  witness the `Ready` handed out (`lagWitD`, captured at the hand-out in `RawNode.Ready`'s proof).
+- **Change.** `∃ k, (k = 0 ∨ k < es.length) ∧ D = S.cutAt (L.map (·.snap)) es k`. Implied by the old one: the crash
+  law's premise only weakens. The third disjunct (a point that writes the `Ready`'s term and vote, `cutAtTV`) keeps
+  `CutOk`, as does `CrashOkTV` (`NodeApiVocab.lean`): the cut at the new term needs a drop-witness form of
+  `durPers_cutTV`, not written (see the packet's "T3, helper s").
+- **Decision.** zp3-t3-s, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: `CutOkLag` without the log check for every `Ready` (#66 T3, the lead's shape; helper s's proof)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`); laws `readyEnterAt_cutLag`/
+  `_crashCutLag` (`InvNode.lean`), statements unchanged.
+- **Defect.** After helper r, a `Ready` that changes the term still needed `CutOkLe` (a log check): the drop witness the
+  `RawNode` kept was bounded by the node's term, above the lag state's when the term changed (G3's interleaving).
+- **Evidence.** The packet's "T3 (lead): F3 bounds the drop witness by `D.term`" and "T3, helper s": the witness is
+  now held to the batch's first term by F3 (`dropHeldW`, `rawDrop`'s `ipTB`), which the durable state holds, so it is
+  at most the durable state's term at the cut (`dropHeldW_resolve`).
+- **Change.** (The lead's `5c6470ee9f`.) `CutOkLag … := … ∧ (L.isSome ∨ 0 < wp.k) ∧ wp.k ≤ es.length`: the range only.
+  Implied by the old one; names kept. Proved for every `Ready` (`cutOkLag_states` without `sorry`; `raft_cutQLagB`/
+  `raft_crash_cutQLagB` without their `T1 = S0.term ∨ CutOkLe` premise).
+- **Decision.** The t3 lead (`5c6470ee9f`); proof zp3-t3-s, 2026-12-01.
+
+## 2026-12-01: `CutOkAt` without the log check (#66 T3b, helper r)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkAt`); laws `readyEnterAt_cut`/
+  `_crashCut` (`InvNode.lean`), statements unchanged.
+- **Defect.** `CutOkAt`'s last conjunct was `CutOk st.durable (L.map (·.snap)) es wp.k`: besides the range
+  (`k = 0 ∨ k < len`), the batch's bounds and "the first entry (or the snapshot) is not in the stored log". A client
+  can check that only by reading the stored log (kvraft's `snapSplit`/`entsSplit`), and raft's `Ready` can fail it
+  (gap G3: a batch starting with an entry the durable state holds).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T3", G3, and "T3b core, helper c" (`durPers_cutDrop`); this entry's
+  packet paragraph ("T3b, helper r").
+- **Change.** `CutOkAt st st' wp := wp.tv = false ∧ term kept ∧ vote kept ∧ ∃ es L, st'.handling = some (es, L) ∧
+  wp.snap = L.isSome ∧ (wp.k = 0 ∨ wp.k < es.length)`. Implied by the old one: the laws' premise only weakens, names
+  kept. The bounds come from the `Ready`'s hand-out (`lagWitD`'s `DropBnds`, in `readyEnterAt`); a held first
+  entry/snapshot is cut through the drop witness the `Ready` handed out (`raft_cutQB`/`raft_crash_cutQB` over helper c's
+  `durPers_cutDrop`). A client discharges `CutOkAt` from its write point and the `Ready`'s term/vote only.
+- **Decision.** zp3-t3-r, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: `CutOkLag` without the log check for a `Ready` that keeps the term (#66 T3b, helper r)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`); laws `readyEnterAt_cutLag`/
+  `_crashCutLag` (`InvNode.lean`), statements unchanged (`bootLen = 0` kept).
+- **Defect.** As `CutOkAt`'s: `CutOkLe` (bounds and "not held") needs a log check, and fails at G3's points.
+- **Evidence.** As above; helper c's `durPers_cutLagDrop` at the lag state's term, which a `Ready` that changes only the
+  vote meets (`T = D.term`).
+- **Change.** `CutOkLag … := … ∧ (L.isSome ∨ 0 < wp.k) ∧ wp.k ≤ es.length ∧ (st'.hardState.Term' = st.durable.term ∨
+  CutOkLe st.durable (L.map (·.snap)) es wp.k)`. Implied by the old one (`CutOkLe` has `k ≤ len`): names kept. A `Ready`
+  that changes only the vote needs no log check; one that changes the term still needs `CutOkLe` (the D/R decision,
+  out of scope here).
+- **Decision.** zp3-t3-r, 2026-12-01, for the t3 lead's review.
+
+## 2026-12-01: new node-API law `raftState_lastTerm` (#66 tier 2, T3a)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/DurableLastFits.lean` (importable module of `etc/api/raft.txt`): `raftState γ id S ⊢
+  raftState γ id S ∗ ⌜uint.Z (plogLast S.base S.ents).term' ≤ uint.Z S.term⌝`.
+- **Defect.** Nothing exported said a durable state's log's last term is at most its term, so kvraft's restart could not
+  show that `openStorage`'s raise (a stored term below the log's last entry's) leaves a file holding `S` in the
+  term-and-vote form unchanged.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T3a kvraft proof"; proved from `durPers_lastTerm` (raft-internal).
+- **Change.** Additive: a new law, no premise.
+- **Decision.** Helper k, 2026-12-01; reviewed by zeldovich-proving-3 (t3).
+
+## 2026-12-01: `CutOkLag` cuts at `k ≤ len` (`CutOkLe`) (#66 tier 2, T3a)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CutOkLag`), `Protocol/RaftState.lean` (new
+  `CutOkLe`, `CutOk.le`); the internal lag lemmas `durPers_cutLag`, `durPers_cutLag_term`, `raft_cut(Q)/crash_cutQLag`,
+  `cutWitV_cut`, `lagWit_cutWitM` take `CutOkLe`.
+- **Defect.** `CutOkLag`'s last conjunct was `CutOk …`, whose `k = 0 ∨ k < len` excludes the point with all of the
+  entries and the old hard state: kvraft's write 3 of a `Ready` that changes the term or the vote (row 5 of the packet's
+  T3 table). For a term-keeping `Ready` that point is the enter; for a lag `Ready` it is a cut.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T3 … the interleaving table", G1; `durPers_cutLag_core` already takes
+  any prefix of the batch's log holding the conflict (only `durPers_cutLag`'s case split used `k < len`).
+- **Change.** `CutOkLe S snap es k := k ≤ es.length ∧ (CutOk's second conjunct)`; `CutOkLag … := … ∧ CutOkLe st.durable
+  (L.map (·.snap)) es wp.k`. Weaker premise of `readyEnterAt_cutLag`/`_crashCutLag` (more points); `CutOk`, `CutOkAt`,
+  `CrashOkTV` unchanged.
+- **Decision.** zeldovich-proving-3 (t3), 2026-12-01 (proof-internal, raft's own vocabulary; its only client is kvraft).
+
+## 2026-12-01: `cutStateL` folded into `NodeDriverState.cutState`; `readyEnterAt_fromL` removed (#66 tier 2, T3a)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`cutState`, `cutState_term`, `cutState_lag`; `cutStateL`,
+  `cutStateL_init`, `cutStateL_cutOkAt`, `cutStateL_lag` deleted), `InvNode.lean` (`readyEnterAt_cutLag`/`_crashCutLag`
+  read `cutState`; `readyEnterAt_fromL` deleted: it is now `readyEnterAt_from`).
+- **Defect.** Two durable-state functions for one write point (stage 3's interim, forced by its no-client-edit rule: the
+  entry below): a client had to pick `cutState` or `cutStateL` by the kind of `Ready`.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3" (`cutStateL`'s *Why*); kvraft's `cutState_none`/`_some`
+  now take the "keeps the term and the vote" premise (helper k).
+- **Change.** `cutState` at a point with `tv = false` is `cutLag` where the `Ready` changes the term or the vote and the
+  point writes something of the batch, else `cutAt` (as before). `cutState_term` takes the premise that the `Ready` keeps
+  the term and the vote (its two callers, `readyEnterAtI_cut`/`_crashCut`, have it from `CutOkAt`). `cutState` is unchanged
+  at every point a `Ready` that keeps the term and the vote reaches, so `readyEnterAt_cut`/`_crashCut`/`_live`/`_crashTV`
+  mean what they did.
+- **Decision.** zeldovich-proving-3 (t3), 2026-12-01 (the fold stage 3 planned for T3).
+
+## 2026-12-01: new node-API vocabulary `NodeDriverState.CutOkLag` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (new definition, exported vocabulary).
+- **Defect.** The node API had no write point for a `Ready` that changes the term or the vote other than the whole batch
+  (`CutOkAt` requires the term and vote kept; `CrashOkTV` writes them first): #66's order (entries before the hard state,
+  for every `Ready`) had no cut point.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3";
+- **Change.** `CutOkLag st st' wp := wp.tv = false ∧ ¬ (term and vote kept) ∧ ∃ es L, st'.handling = some (es, L) ∧
+  wp.snap = L.isSome ∧ (L.isSome ∨ 0 < wp.k) ∧ CutOk st.durable (L.map (·.snap)) es wp.k` (the plan's text, unchanged).
+  Additive: no existing statement reads it.
+- **Decision.** The T2 plan ("Planned laws", stage 1a), helper s3, 2026-12-01; for the lead's review.
+
+## 2026-12-01: new node-API vocabulary `NodeDriverState.cutStateL` (`cutState` with the lag cuts), not a change of `cutState` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (new definition and its laws `cutStateL_init`,
+  `cutStateL_cutOkAt`, `cutStateL_lag`).
+- **Defect.** The plan had `cutState` give the lag state at a `CutOkLag` point. Changing `cutState`'s definition breaks
+  kvraft's `cutState_none`/`cutState_some` (`KvRaft/.../kvraft/SplitPlan.lean`, `unfold; rw; rfl` at a point with the
+  term kept, which the new definition only reaches through a case split on the term), a client this stage may not edit.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3";
+- **Change.** A new `cutStateL st st' wp`: the lag cut (`st.durable.cutLag (if wp.snap then L.map (·.snap) else none)
+  es wp.k`) where the point writes neither term nor vote of a `Ready` that changes one and writes something; else
+  `cutState`. Equal to `cutState` at `WritePt.init` and every `CutOkAt` point (laws). `RaftState.lagOf`/`cutLag` moved
+  from `Protocol/EnterCutLag.lean` to `Protocol/RaftState.lean` (names unchanged) for the vocabulary. T3 may fold it into
+  `cutState` when kvraft's two lemmas take the `CutOkAt` premise.
+- **Decision.** Helper s3, 2026-12-01 (forced by the no-client-edit rule); for the lead's review.
+
+## 2026-12-01: new node-API law `readyEnterAt_cutLag` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/InvNode.lean` (new theorem; internal `ApiImpl.readyEnterAtI_cutLag`, `InvApi.lean`).
+- **Defect.** No live law moved the durable state to a cut of a term-changing `Ready` (see `CutOkLag`).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3"; Proved from T1's `raft_cutQLag` with the witness `cutWitM` (`lagWit_cutWitM`, over
+  `cutWitV_cut`), H1/H2 discharged at the `RawNode`'s `Ready` (`ownRawNodeReady_handout_at`).
+- **Change.** `↑N ⊆ E → γ.bootLen = 0 → st.CutOkLag st' wp' → wp.le wp' → readyEnterAt … wp -∗ notCrashed -∗
+  raftState γ id (st.cutStateL st' wp) ∗ nodeRunning n γ N q ={E}=∗ notCrashed ∗ readyEnterAt … wp' ∗ raftState γ id
+  (st.cutStateL st' wp') ∗ nodeRunning n γ N q`. **Deviation from the plan:** the premise `γ.bootLen = 0`. A booted
+  node's first `Ready` carries the bootstrap entries, whose only witness is `witE`'s boot case, which `cutWitM` (and T1's
+  `cutWit`, `durPers_cutLag_core`) do not have (`cutWitV_cut`'s H0). kvraft's cluster has `bootLen = 0`
+  (`cluster_alloc_nb`). Removing it needs a boot case in `cutWit`/`cutWitM` and in `durPers_cutLag_core` (okL's third
+  case at `x ≤ |reBoot|`), not attempted.
+- **Decision.** The T2 plan, with the `bootLen` premise added by helper s3, 2026-12-01; for the lead's review.
+
+## 2026-12-01: new node-API law `readyEnterAt_crashCutLag` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/InvNode.lean` (new theorem; internal `ApiImpl.readyEnterAtI_crashCutLag`).
+- **Defect.** As `readyEnterAt_cutLag`, at a crash.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3"; From `raft_crash_cutQLag` and `raft_crash`.
+- **Change.** As `readyEnterAt_crashCut` with `γ.bootLen = 0 → st.CutOkLag st' wp'` for `st.CutOkAt st' wp'` and
+  `cutStateL` for `cutState` (input and output).
+- **Decision.** As `readyEnterAt_cutLag`.
+
+## 2026-12-01: new node-API law `readyEnterAt_fromL` (#66 tier 2, T2 stage 3)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/InvNode.lean` (new theorem; internal `ApiImpl.readyEnterAtI_fromL`).
+- **Defect.** After a lag cut the client's durable state is `cutStateL`, not `cutState`, so `readyEnterAt_live`/`_crash`
+  (stated at `cutState`) cannot enter the batch from there.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 stage 3"; `api_enter` enters from any durable state (as `readyEnterAtI_from`).
+- **Change.** `readyEnterAt … wp ⊢ readyEnter n γ N id { st with durable := st.cutStateL st' wp } st' ms`; the client
+  enters with `readyEnter`'s laws.
+- **Decision.** Helper s3, 2026-12-01 (needed by `cutStateL`); for the lead's review.
+
+## 2026-12-01: `raft.Step.spec`, `RawNode.Step.spec` and `RawNode.Step.form` (`apiSpec`) take the message's F3 (`"#Hf3"`) (#66 tier 2, T2 (A), phase 4b items 4-5)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__Step.lean` (`raft.Step.spec`), `Spec/go_etcd_io/raft/v3/RawNode__Step.lean`
+  (`RawNode.Step.spec`), `RawNode.Step.form` (`Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean`, hence
+  `RawNode.Step.apiSpec`, `RawNodeApi.lean`); their raft-internal restatements (`TracedUntracedRaftStep.lean`,
+  `RaftStepNoSnap.lean`, `TracedRaftStepBundle.lean`, `TracedRawNodeAdvance.lean`), the node's receive predicate `netP`
+  (`InvNodeChan.lean`) and the step lemmas over it (`wp_rn_raft_Step_net`, `_net_g`, `_net_tr`).
+- **Defect.** The volatile witness of an accepted `MsgApp`'s entries and of a restored `MsgSnap` (`durWit_accept`,
+  `durWit_restore`) had only the message itself (`witE`'s interim case `MsgCarries`), which the lag cut cannot use without
+  F3 of every message (`cutWitV_cut`'s hypothesis `□ ∀ m, isMessage γ m -∗ msgF3 γ m`, unprovable: F3 is the sender's
+  code state, not the protocol's).
+- **Evidence.** The sender's `Ready` now gives F3 (the entry below); the receive passes it to the refinement
+  (`recvMsg γ m := isMessage γ m ∗ msgF3 γ m` for each consumed message: `ownRaftGhost_stepC`, `ownRaftGhostR_stepR`,
+  `ghost_stepCD(S)`), and `durWit_accept`/`_restore` produce `witE`'s term or acknowledgement case directly.
+- **Change.** A premise `"#Hf3" ∷ □ (∀ a, ⌜msgAbs ⟨m, ents, sn, ctx, rs⟩ (some a)⌝ -∗ msgF3 γ a)` after `"#Hxfer"`
+  (`RawNode`'s at `st`); `netP` gains the same conjunct (from `stepIn_intro`'s `isRaftMsg`). `True` but for a `MsgApp` or
+  `MsgSnap`: local messages (proposals, acknowledgements, ticks, reports) discharge it by `msgF3s_of_ne`. Then step 4: no
+  `MsgCarries`, no `witE` message case, no `witDis_elim`, and `cutWitV_cut` without the hypothesis. **Client-visible**
+  (approved by coordinator-E, #66, option (1)): `RawNode.Step.apiSpec`'s client, the Antithesis harness, fills it from
+  `isRaftMsg`'s new conjunct: `netMsg` and `sendFacts` (`HarnessRun.lean`) gain `□ msgF3 γ m` after `□ isMessage γ m`,
+  built in `sendFacts_of` (`DrainB1Send.lean`, `isRaftMsg_f3_s`), carried by `inputOk_of_clone`/`netMsg_of_clone`
+  (`Cluster__send.lean`, `CloneMsgLaw.lean`), passed in `node__step.lean` (a transfer message's by `msgF3s_of_ne`); the
+  patterns destructuring `isRaftMsg` in `AckedTerm.lean`, `DrainB1Send.lean` gain a `-`. Nothing in `Sim/`, no `TopLevel*`.
+- **Decision.** Phase 4b plan, items 4-5, with coordinator-E's option (1) (#66, 2026-12-01); applied by helper 4c.
+
+## 2026-12-01: `isRaftMsg` gains F3 (`msgF3` of the message's abstraction); `msgF3`'s snapshot clause at least the term (#66 tier 2, T2 (A), phase 4b items 3-4)
+
+- **Spec.** `isRaftMsg` (`Proof/go_etcd_io/raft/v3/ApiVocab.lean` and `RaftNoAx/`'s own copy; exported vocabulary);
+  `msgF3` (`Protocol/GhostState.lean`); `isMessage_snap_recontent` (`Protocol/SnapMint.lean`, its post).
+- **Defect.** What a `Ready` says of a handed-out message did not include F3 (an append's entries, a snapshot, of its
+  term, or its destination's acknowledgement of the term entered), which the receiver's `raft.Step` now takes (above).
+- **Evidence.** The outbox clause `MsgF3Q` (phase 4b item 2) with `xfW`'s `akW` (each recorded response has an entered
+  acknowledgement) gives it at the `Ready` (`msgF3_of_q`, `outboxRelP_isRaftMsg`); a message with no protocol reading has it
+  trivially (`isRaftMsg_of_noModel`). The server's `sentMsg_replaceSnapshot` replaces raft's snapshot by its own at an index
+  at least raft's, committed at the message's term: its term is at least the old one's (terms in a log with records never
+  go down, `recs_mono`), so `msgF3`'s snapshot clause is stated as `m.term ≤ m.logterm` (what `witE` reads), and
+  `isMessage_snap_recontent` returns `m.logterm ≤ at_`.
+- **Change.** `isRaftMsg` gains a last conjunct `□ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a)` (out: `isRaftMsg_f3`).
+  `msgF3`'s `.snap` clause `⌜m.logterm = m.term⌝` becomes `⌜uint.Z m.term ≤ uint.Z m.logterm⌝`. Readers: positional
+  patterns gain a `-` (Antithesis' `AckedTerm.lean`, `DrainB1Send.lean`); builders: `outboxRelP_isRaftMsg(_gen)` take the
+  queued message's `MsgF3Q`, `sentMsg_replaceSnapshot_impl` re-proves it. No client builds `isRaftMsg`.
+- **Decision.** Phase 4b plan, items 3-4 (approved by the coordinator: `□ msgF3` as `isRaftMsg`'s last conjunct); the
+  snapshot clause's `≤`, helper 4c (needed by the server's snapshot replacement; for the lead's review), 2026-12-01.
+
+## 2026-12-01: the append senders, `stepLeader`, `switchToConfig` and `applyConfChange` take a leader stepping as one (#66 tier 2, T2 (A), phase 4b)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__maybeSendAppend.lean`, `raft__sendAppend.lean`, `raft__bcastAppend.lean`,
+  `raft__maybeSendSnapshot.lean`, `stepLeader.lean`, `raft__switchToConfig.lean`, `raft__applyConfChange.lean` (`spec`,
+  `specU`, `specS`); their restatements `raft.{maybeSendAppend,sendAppend,bcastAppend}.untracedTriple`
+  (`TracedUntracedSend.lean`), `stepLeader.untracedTriple` (`TracedUntracedStep.lean`), `raft.applyConfChange.tracedSpec`
+  (`TracedRunSpecs.lean`).
+- **Defect.** F3 at a send (the entry below) reads the peer's F2, `ownRaftPhys`'s `prAkW`, which is guarded by
+  `s.role = .leader ∧ s.stepfn = stepFuncOf .leader` (a `become*` stores `r.step` before `r.state`, and `reset` raises the
+  term between); `maybeSendAppend` knew only `s.role = .leader`.
+- **Evidence.** The code: `maybeSendAppend` runs only in `stepLeader` (dispatched through `r.step`), after `becomeLeader`
+  (`stepCandidate`, which stores `r.step = stepLeader` first), and in `switchToConfig`'s leader branch, reached from
+  `applyConfChange` at rest (`RawNode.ApplyConfChange`, `NStateWf`), from `Bootstrap` and `appliedSnap` (a follower). None
+  is inside a `become*`'s window.
+- **Change.** `maybeSendAppend`, `sendAppend`, `bcastAppend` and `stepLeader` take `s.stepfn = stepFuncOf .leader` after
+  `s.role = .leader`; `maybeSendSnapshot` takes `s.role = .leader` and `s.stepfn = stepFuncOf .leader` (its only caller is
+  `maybeSendAppend`); `switchToConfig` and the three `applyConfChange` statements take
+  `s.role = .leader → s.stepfn = stepFuncOf .leader`. Callers discharge it from `NStateWf` (`raft.Step`'s dispatchers,
+  `RawNode.ApplyConfChange`, `wp_applyConf_dyn`, `node.run`), from `becomeLeader`'s state (`stepCandidate`), or by the role
+  (`Bootstrap`, `appliedSnap`: followers). Raft-internal only: no `Api`/`Linked`/client premise.
+- **Decision.** Helper 4b of #66 T2 (zeldovich-proving-3, t2): needed by phase 4b step 1, not in the plan's text; for the
+  lead's review, 2026-12-01.
+
+## 2026-12-01: `raft.send.spec`'s `MsgApp` and `MsgSnap` carry F3; the outbox keeps it (`XQOk`'s `MsgF3Q`) (#66 tier 2, T2 (A), phase 4b)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__send.lean` (`SendOk`'s stamped clause (b), `SnapOut`); the outbox invariant
+  `XQOk` (`Proof/go_etcd_io/raft/v3/InvRaftPhys.lean`, a defs module).
+- **Defect.** A receiver needs (phase 4b step 3 on) that an append from a leader at term `T` carries only entries of `T`, or
+  that the destination's append response at `T` is recorded (`NGhost.ak`) (F3); nothing said so of a sent or queued message.
+- **Evidence.** `maybeSendAppend`: `entries(Next)` succeeds, with no snapshot pending, only past the peer's storage-backed
+  floor (phase 4a's success law at `k := c`), and the peer's F2 (`prAkW`, `PrAkC.termFrom`) gives the log's terms from `Next`
+  on; the entries are a prefix of the log from `Next` (`TermFromL.prefix_terms`). `maybeSendSnapshot`: `raftLog.snapshot` at
+  the floor raised to `n` gives the index at or past `cutFloor`, where the term is the node's. A recorded peer is the other
+  disjunct.
+- **Change.** `SendOk`'s clause (b) gains `m.Type' = MsgApp → (∀ e ∈ ents, e.Term' = s.term) ∨ (s.gh.ak !! (m.To',
+  s.term)).isSome` (before `out = …`; vacuous for the heartbeat and read-index response it also covers); `SnapOut` gains
+  `sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (m.To', s.term)).isSome`. `XQOk` gains a last conjunct `MsgF3Q s st` (the same
+  of a queued message, at its own term: stable as the term rises; `XQOk.mono` takes the records growing, `XQOk.ak_insert`,
+  `XfOk.ak_insert` at `ownRaftPhysC_ak_record`). Premises stronger for `send`'s callers, all raft-internal: the `MsgApp`
+  and `MsgSnap` senders prove it, the others discharge it by type.
+- **Decision.** Phase 4b plan, items 1-2 (lead of #66 T2, zeldovich-proving-3, t2); applied by helper 4b, 2026-12-01.
+
+## 2026-12-01: `raftLog.firstIndex`/`mustCheckOutOfBounds`/`slice`/`entries` succeed past a known compaction point (#66 tier 2, T2 (A), phase 4a)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__firstIndex.lean`, `raftLog__mustCheckOutOfBounds.lean`, `raftLog__slice.lean`,
+  `raftLog__entries.lean`; raft's storage view `isStorageWith` (`Proof/go_etcd_io/raft/v3/InvStorage.lean`, a defs module).
+- **Defect.** `maybeSendAppend` (phase 4b) needs that `entries(pr.Next)` succeeding, with no snapshot pending, means `Next` is
+  past the peer's storage-backed floor `c` (`storPast c`); the log reads said nothing of a known compaction point.
+- **Evidence.** The code: `firstIndex` is the storage's `FirstIndex` with no snapshot pending, and the storage contract's
+  `FirstIndex` is past any compaction point raft holds (`c + 1 ≤ fi`); `mustCheckOutOfBounds` succeeds only at
+  `lo ≥ firstIndex`, `slice` and `entries` only past it; `entries`' empty return (`i > lastIndex`) is past the last index,
+  which is at least the floor (`applying`), which bounds any compaction point (the contract's `Bnd`, `view_bound`).
+- **Change.** Each takes a further `k : Int` and `storPast ls.storage k` in the precondition; the success adds
+  `ls.snap = none → k < i` (`firstIndex`: its result; `mustCheckOutOfBounds`, `slice`: `lo`; `entries`: `i`). Posts stronger,
+  one new precondition each, which every caller discharges with `k = 0` (`storPast_zero`); raft-internal callers only.
+  The view: `"#HFirstIndex"` takes `n` and `⌜n ≤ 0⌝ ∨ CT n` and its post adds `n < fi`; a new law `"#HcutLe"`
+  (a compaction point raft knows is at most `max base fl`), both proved from the contract in `isStorage_of_V`; with it
+  `ownRaftLog_storPast_le` (`InvRaftlog.lean`).
+- **Decision.** Lead of #66 T2 (zeldovich-proving-3, t2), phase 4a brief; 2026-12-01.
+## 2026-12-01: `raft.maybeSendSnapshot.spec` takes the peer's `Next` under a storage-backed floor (replaces option (B)'s commit premise); `switchToConfig`'s `"Hback"` and premise carry F2 as `prAkW` (#66 tier 2, T2 (A), phase 3)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__maybeSendSnapshot.lean`; `Spec/go_etcd_io/raft/v3/raft__switchToConfig.lean`.
+- **Defect.** Option (B)'s premise `Next ≤ committed + 1` is withdrawn with (B) (the entry below). Under (A), refined to
+  per-peer floors (`notes/kvraft-noatomic-packet.md`, "T2 resumed"), F2 lives in `ownRaftPhys`'s persistent `prAkW`
+  (each peer recorded or `PrAk` at a floor `c` with `storPast c`), no longer in the pure `PrvalsOk`.
+- **Evidence.** The packet's table: `BecomeSnapshot` keeps F2 only when `Next` is at most the raised floor;
+  `switchToConfig`'s `"Hback"` takes `PrvalsOk` of new values it cannot know.
+- **Change.** `maybeSendSnapshot`: the premise `(∀ p, prvals !! to = some p → Next ≤ committed + 1)` becomes the precondition
+  `∃ n, ⌜∀ p, prvals !! to = some p → Next ≤ cutFloor n s.logst⌝ ∗ storPast s.logst.storage n` (only caller
+  `maybeSendAppend`: `n = 0` below the base, `n = Next` on the storage's `ErrCompacted`). `switchToConfig`: 2b's pure premise
+  (F2 of `pvs`) becomes the precondition `prAkW { s with progress := prs, prvals := pvs }`; `"Hback"` takes `prAkW` of the new
+  state beside `PrvalsOk` (its caller, `applyConfChange`'s proof, gives it back from its own `prAkW` and `PrKept`). Raft-internal
+  callers only.
+- **Decision.** Under route (A) (zeldovich-coordinator, #66 7285622973), refined by zeldovich-proving-3 (t2) to fewer spec
+  changes than (A)'s `NGhost.cmp` (no post or frame changes); 2026-12-01.
+## 2026-12-01: `raftLog.snapshot` at or past a known compaction point; `raftLog.term`/`firstIndex`/`mustCheckOutOfBounds`/`slice`/`entries` say what a pending snapshot excludes (#66 tier 2, T2 (A), phase 2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftLog__snapshot.lean`, `raftLog__term.lean`, `raftLog__firstIndex.lean`,
+  `raftLog__mustCheckOutOfBounds.lean`, `raftLog__slice.lean`, `raftLog__entries.lean`.
+- **Defect.** F2 at a peer's storage-backed floor (`cutFloor`: the base with a snapshot pending, else `max c base`) needs, at
+  `maybeSendAppend`'s fallbacks, that a failure in range (`term`'s storage `ErrCompacted`, `entries`' `ErrCompacted`) happens
+  only with no snapshot pending, and at `maybeSendSnapshot` that the snapshot is at or past the floor.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, "T2 resumed (2026-12-01)", the table; the code: with a snapshot pending
+  `firstIndex` is its index + 1, `term` answers the snapshot's index and the unstable entries itself, `snapshot` returns the
+  pending one.
+- **Change.** `raftLog.snapshot`: a further `k : Int` and `storPast ls.storage k` in the precondition; the success adds
+  `k ≤ index ∨ ls.snap.isSome` (one caller, `maybeSendSnapshot`). `raftLog.term`: the post adds `err ≠ nil → ls.snap.isSome →
+  i < base ∨ last < i`. `raftLog.firstIndex`: the post adds `ls.snap.isSome → i = base + 1`. `mustCheckOutOfBounds`, `slice`,
+  `entries`: the `ErrCompacted` disjunct adds `ls.snap = none`. Posts only stronger (proved); raft-internal callers adjust
+  their patterns. (A first version gave `term` a precondition `storPast k` and a post over a `logOff`; withdrawn the same day: the
+  per-peer floor does not need it.)
+- **Decision.** Under route (A) (zeldovich-coordinator, #66 7285622973); applied by zeldovich-proving-3 (t2), 2026-12-01.
+
+## 2026-12-01: the storage contract's `Term`/`Entries` and `MemoryStorage.Term`/`.Entries`: a successful read is above what is known compacted (#66 tier 2, T2 (A), phase 1)
+
+- **Spec.** `isStorageP` (`Proof/go_etcd_io/raft/v3/InvStorage.lean`; the API's `isStorage γ id st` is it at raft's
+  names) `"#HTerm"`/`"#HEntries"`; `Spec/go_etcd_io/raft/v3/MemoryStorage__Term.lean`, `MemoryStorage__Entries.lean`;
+  raft's derived view `isStorageWith` (`"#HTerm"`/`"#HEntries"`, internal).
+- **Defect.** The contract's success disjuncts say only what was read. Option (A) of T2 (the compaction mark `NGhost.cmp`)
+  needs, at `maybeSendAppend`, that a `Term(i)`/`Entries(lo, …)` that succeeds is above every point the leader knows the
+  storage compacted to (F3: then the entries it sends from `Next` are of its term or the peer is recorded).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Option (A) with route (b)", item 1-2 and Condition 1; the code:
+  `MemoryStorage.Term` returns `ErrCompacted` at `i < offset`, `Entries` at `lo <= offset` (`storage.go`), and
+  `memCompacted γs c` is a lower bound of the lock's compaction point `offset`.
+- **Change.** `HTerm`/`HEntries` take a further `c : Nat` and `storCompacted st c` in the precondition; the success disjunct
+  adds `c ≤ uint.nat i0` (`Term`) / `c < uint.nat lo` (`Entries`). The same at `MemoryStorage.Term/Entries.spec` over
+  `memCompacted γs c`, and at the view over `CT` (`n : Int`, `⌜n ≤ 0⌝ ∨ CT n`, as its `HSnapshot`: success `n ≤ i0` /
+  `n < lo`). Every implementation proves it from code (Condition 1: `memStorage_isStorageP`, Antithesis'
+  `antStorage_isStorage`, kvraft's `kdStorage_isStorage`, the trace check's harness, all over `MemoryStorage`); callers
+  that do not need it pass `c = 0` (`storCompacted_zero`). A stronger exported contract (more for raft, more for each
+  storage to prove); no client premise, no top-level text.
+- **Decision.** Route (A) approved by zeldovich-coordinator under the escalation scope (#66, 7285622973; Condition 1
+  checked); applied by zeldovich-proving-3 (t2), 2026-12-01.
+## 2026-11-30: option (B) of T2 step 2b withdrawn (F3's committed case is unsound for the lag cut); option (A), a compaction mark, with F3 on `isRaftMsg`, proposed (#66 tier 2, T2 stage 2)
+
+- **Spec.** Withdrawn: `raft.maybeSendSnapshot.spec`'s premise `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z
+  s.logst.committed + 1)` (the 2026-11-30 option-(B) entry below) and the internal `TermFromC`/`PrAk` over it (`Defs.lean`).
+  Proposed instead (not yet applied; each gets its own entry when edited): the storage contract's `HTerm`/`HEntries`
+  (`isStorageP`, so the API's `isStorage`) and `MemoryStorage.Term.spec`/`.Entries.spec`: given `storCompacted st c`, a
+  successful read is at or above `c`; `raftLog.term/entries/snapshot.spec`: the same over `storPast`, and the snapshot at
+  or past it; `raft.maybeSendAppend/maybeSendSnapshot/sendAppend/bcastAppend.spec` and their callers' frames (`stepLeader`,
+  `stepCandidate`, `switchToConfig`/`applyConfChange`, `raft.Step`'s `"%Hframe"`/`"%Hxwframe"`): `NGhost.cmp` may grow;
+  `isRaftMsg` (approved), `RawNode.Step.spec`, `raft.Step.spec`: F3 (`msgF3`) of an `.app`/`.snap` message.
+- **Defect.** Option (B) let F3 accept entries at or below the sender's commit index (and `witE`/`cutWit` the matching
+  case). Counterexample (reachable in raft): node `n` holds `g` (term 3) at `x` from leader 3, durable term 3, has
+  acknowledged `(3, i ≥ x)`; leader 6, elected without `n`, holds `f` (term 2) at `x` and commits it at 6; it sends `n` an
+  `MsgApp` whose first new entry is `f` (below `m.commit`, no acknowledgement at 6); `n` writes `f` and crashes before the
+  hard state (`k = 1`, `Tk = 3`). `durPers` of the cut state needs `hist γ FH 3 i B` (`B` 3 or 4); at `j = x` no `okL` log
+  of a term below `B` holds `f` (leader 6's is not below `B`; `cq` only at 6; the boot log does not reach `x`) and no two
+  admissible logs diverge at or below `x`. So `durPers_cutLag_core` fails with the committed case.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 3: stopped before any code" (Finding 1) and "Option (A) with
+  route (b)"; `/shared/tmp/i66/tier2-plan.md` 2.4, risks 5-6.
+- **Proposed change.** The packet's (A)+(b) design: F2 counts from `max x cmp` (`NGhost.cmp`, backed by `storPast` in
+  `ownRaftPhys`, raised on `maybeSendAppend`'s compaction fallbacks), so after a failed snapshot the leader sends a
+  snapshot again, never older-term entries, and F3 holds without a committed case. The storage law holds of every
+  implementation by proof (all are `MemoryStorage`-based; packet, Condition 1).
+- **Decision.** (B) withdrawn by the coordinator (2026-11-30); (A) with route (b) chosen by the coordinator. Not yet applied:
+  estimated at 5-6 helper sessions, reported to the lead for the budget decision.
+
+## 2026-11-30: `raft.switchToConfig.spec` and `raft.applyConfChange.spec` take F2 of the new `Progress` values (#66 tier 2, T2 stage 2, step 2b)
+
+- **Spec.** `raft.switchToConfig.spec` (`Spec/go_etcd_io/raft/v3/raft__switchToConfig.lean`) gains, after the `PrOkN` premise,
+  `(s.role = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, pvs !! v = some p → v ≠ s.lead → PrAk s v p)`;
+  `raft.applyConfChange.spec`, `.specU`, `.specS` (`Spec/go_etcd_io/raft/v3/raft__applyConfChange.lean`) and
+  `raft.applyConfChange.tracedSpec` (`Proof/go_etcd_io/raft/v3/TracedRunSpecs.lean`) gain, after the no-snapshot mode's
+  last-index premise, `(s.role = .leader → LastTermOk s.logst s.term)` (`LastTermOk ls T`: the log's term at its last index
+  is `T`). RaftTla's and RaftNoAx's copies follow.
+- **Defect.** F2 (`PrAk`, a conjunct of `PrvalsOk`) must hold of the `Progress` values `switchToConfig` installs, since its
+  `"Hback"` takes `PrvalsOk` of them; the spec gave only their bounds. The values come from `applyConfChange`'s `Changer`:
+  a kept peer's fields are its old ones (its old F2), a new one is `initProgress`'s (`Next = max(lastIndex, 1)`,
+  `StateProbe`), which keeps F2 only if the leader's last entry is of its term; `applyConfChange.spec` did not say so.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 2b" (items 3); `PrKept.prAk` (`Defs.lean`).
+- **Proposed change.** As above. Callers are raft's own: `applyConfChange` (`PrKept.prAk` from the old `PrvalsOk`);
+  `applyConfChange`'s are `RawNode.ApplyConfChange`, the node loop (`wp_applyConf_dyn`, `wp_rn_raft_applyConfChange`, the
+  traced `_g`), which read `LastTermOk` off the campaign's ghost state (`campOwn`: a leader's full log ends at its term,
+  `ownStepGhost_lastTerm`/`ownRaftGhost_lastTermN`, with `ownRaftPhysC_lastTerm`), and `Bootstrap` and `appliedSnap` (a
+  follower, vacuous). Not seen outside raft (nor its generated copies).
+- **Decision.** Taken under the brief's exception (premises of internal raft function specs, raft's own callers only);
+  reported to the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `raft.maybeSendSnapshot.spec` takes the peer's `Next` at most past the commit index (#66 tier 2, T2 stage 2, step 2b, option (B))
+
+- **Spec.** `raft.maybeSendSnapshot.spec` (`Spec/go_etcd_io/raft/v3/raft__maybeSendSnapshot.lean`) gains
+  `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1)`.
+- **Defect.** Under option (B) F2 counts above the commit index (`TermFromC`); `BecomeSnapshot(i)` keeps it only when
+  `Next ≤ committed + 1`, which the spec did not give.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 2b under option (B)"; `PrAk.becomeSnapshot`.
+- **Proposed change.** As above. The only caller is `maybeSendAppend`, which falls back to a snapshot when `Next - 1` is
+  below the log's base (at most `committed`) or below the floor (`term`'s in-range error, `entries`' `ErrCompacted`; `fl ≤
+  committed`), and proves it on both paths.
+- **Decision.** Taken under the brief's exception; reported to the lead. Untrusted; no axiom or `sorry`. **Withdrawn**
+  (2026-11-30, the coordinator: option (B) is unsound for the lag cut; the entry above); still in the code until (A)'s
+  first phase replaces it.
+
+## 2026-11-30: `raft.loadState.spec` takes "not a leader" (#66 tier 2, T2 stage 2, step 2b)
+
+- **Spec.** `raft.loadState.spec` (`Spec/go_etcd_io/raft/v3/raft__loadState.lean`) gains `s.role ≠ .leader`.
+- **Defect.** `loadState` stores the term; at a leader the term store moves F2 (`PrAk` is over `s.term`), which the store
+  lemma (`wp_store_TermC`, premise `Hpt`) refuses.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 2b" (`loadState`).
+- **Proposed change.** As above. The spec has no caller but `Link` (`newRaft` proves `loadState`'s body inline, at its
+  fresh follower struct).
+- **Decision.** Taken under the brief's exception; reported to the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `raft.reset.spec` and `stepFollower.spec` take "not a leader stepping as one" (#66 tier 2, T2 stage 2, step 2a)
+
+- **Spec.** `raft.reset.spec` (`Spec/go_etcd_io/raft/v3/raft__reset.lean`) gains `(s.role = .leader → s.stepfn ≠
+  stepFuncOf .leader)`; `stepFollower.spec` (`Spec/go_etcd_io/raft/v3/stepFollower.lean`) gains `s.role ≠ .leader` (its last
+  premise). RaftTla's and RaftNoAx's copies follow; `stepFollower.untracedTriple` restates it.
+- **Defect.** F2 (step 2) exempts the leader's own `Progress` as `v = s.lead` inside `PrvalsOk` (which has no `id`, and whose
+  text is in `switchToConfig.spec`'s `Hback`), so `ownRaftPhys` gains `HldOk id s` (a leader whose `r.step` is `stepLeader`
+  leads itself). `reset` stores `lead := None` and `stepFollower` stores `lead := m.From`; both specs allowed a leader with
+  `r.step = stepLeader`, where the store breaks `HldOk` (and, for `reset`, the term store breaks F2).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Stage 2, step 2: the design corrected" (obstacles 2 and 3).
+- **Proposed change.** As above. Every caller is raft's own: `reset`'s are the `becomeX` (a non-leader, or `becomeFollower`
+  after its `r.step = stepFollower`, `stepFuncOf_ne_leader`); `stepFollower`'s are `raft.Step`'s arms at a follower (the
+  dispatch's `Hrole`, or the state after `becomeFollower`). Not seen outside raft.
+- **Decision.** Taken under the brief's exception (a premise of an internal raft function spec, raft's own callers only);
+  reported to the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `stepLeader.spec` takes the append-response record `NGhost.ak` (#66 tier 2, T2 stage 2, approved option (b))
+
+- **Spec.** `stepLeader.spec` (`Spec/go_etcd_io/raft/v3/stepLeader.lean`) gains the premise
+  `m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) → (s.gh.ak !! (m.From', s.term)).isSome`
+  (RaftTla's copy follows; RaftNoAx's own `stepLeader` proof takes it; `stepLeader.untraced` restates it).
+- **Defect.** F2 (a leader's per-peer `Next` above its own entries but for a peer whose acknowledgement it holds) must be
+  kept by `stepLeader`'s code-level proof at `MaybeDecrTo` (a rejection) and `MaybeUpdate` (an accept), which needs the
+  sender recorded with its entered acknowledgement; `stepLeader.spec` had no such premise, and its post fixes the reject
+  arm's state, so `stepLeader` cannot record it itself.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Stage 2, step 1: stopped"; the `xt` precedent (`140481caa2`).
+- **Proposed change.** As above. The approved text had no `m.From' ≠ id`: the leader's own response (which `Advance`
+  steps) is left out, so `Advance`'s frame keeps `s'.gh = s.gh` (`advFrame`); the leader's own `Progress` sends nothing, so
+  F2 needs no record for it. The premise is weaker than the approved one (fewer cases).
+- **Decision.** Approved by the #66 tier-2 coordinator (option (b)), 2026-11-30; the `From ≠ id` narrowing is reported to
+  the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `raft.Step.spec`'s frames let `NGhost.ak` grow by the sender at a leader's `MsgAppResp` (#66 tier 2, T2 stage 2, approved option (b))
+
+- **Spec.** `raft.Step.spec` (`Spec/go_etcd_io/raft/v3/raft__Step.lean`): `"%Hframe"`'s conclusion is
+  `NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with ak := s'.gh.ak } ∧ (s'.gh.ak = s.gh.ak ∨ (m.Type' = MsgAppResp ∧
+  m.From' ≠ id ∧ s.role = .leader ∧ s'.gh.ak = insert (m.From', s.term) s.gh.ak))` (was `NetFrame s s'`); `"%Hxwframe"`'s
+  ghost equation also leaves `ak` free (`ak := s'.gh.ak`) and it gains the same `ak` disjunction as a last conjunct.
+  Names for clients: `AkStep`, `NetFrameAk` and the ways back to `NetFrame` (`Proof/go_etcd_io/raft/v3/AkFrame.lean`).
+- **Defect.** `raft.Step` must record `(m.From', s.term)` in `NGhost.ak` before a leader steps a rejection or a non-zero
+  acceptance (`stepLeader.spec`'s new premise, above); `"%Hframe"` gave `s'.gh = s.gh` at exactly that step
+  (`s.lt = 0`), and `"%Hxwframe"` (`s.lt ≠ 0`) listed the fields that may move without `ak`.
+- **Evidence.** As above.
+- **Proposed change.** As above; `PState` and `StepC` unchanged (option (b): no `ak` in `PState`).
+- **Decision.** Approved by the #66 tier-2 coordinator (option (b)), 2026-11-30. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: #66 tier 2, T2 stage 1a -- no spec changed; two defects of the tier-2 plan's F1 and F4 (T2)
+
+- **Spec.** None changed. Internal: `Protocol/EnterCutLag.lean` (`ackFrag`, `cutWitM`, `cutWitM_cutWit`, `raft_cut_coreLag`,
+  `raft_cutQLag`, `raft_crash_cutQLag`). The node API's lag points (`CutOkLag`, `cutState` at a term- or vote-changing
+  `Ready`, `readyEnterAt_cutLag`/`readyEnterAt_crashCutLag`) are designed, not added: they need the witness F4 carries.
+  Plan: `/shared/tmp/i66/tier2-plan.md` sections 2.4 and 5 (risk 2).
+- **Defect.** (1) F4: the volatile half cannot name the base state `S0` of the batch it will cut. `ownRaftGhost` holds the
+  virtual maps `V`, not a state; the slot keeps the state of a queued batch but not of an entered one (`SlotEnt.entered` has
+  no payload, `slotBody` no durable state), so the plan's fallback (risk 2, "the slot's last queued batch") has nothing to read
+  when the queue is empty, which is the common case. A witness kept relative to "the last cut" therefore cannot be matched
+  with the client's `S0` (`st.durable`, the `RawNode`'s `rs.dur`) at the cut law. (2) F1: the trivial acknowledgement
+  `(T, 0)` a rejection would mint is invisible to the leader as planned: `isAcked γ v t 0` is `True` by its first disjunct,
+  and `durFrags`/`promFrag` give acknowledgements as `isAcked`, so the fragment is dropped; F3's disjunct must be the
+  fragment itself (`ackFrag`), which the rejection's `isMessage` carries from the batch's entered maps.
+- **Evidence.** `ownRaftGhost` (`GhostState.lean`), `slotBody`, `SlotEnt`; `isAcked` (`Ghost.lean`), `durFrags`, `promFrag`;
+  `cutWitM_cutWit` (proved): with `ackFrag γ id L' i` and the entered maps' authority, `(L', i) ∈ E0.acks`, so
+  `L' ≤ S0.term` by `durPers`, and `L' = S0.term`.
+- **Proposed change.** (1) A per-generation ghost variable `CrashNames.d : GName` holding the last cut's state, half in
+  `ownRaftGhost` (with the volatile clause `cutWitV γ id D0 s.base s.log` and `D0.term ≤ s.term`), half in `ownRawNode`/
+  `ownRawNodeAt` at `rs.dur`, agreed at the cut through `nodeCrashInv_agree` (`notCrashed`), both halves new at each boot
+  (no crash-invariant piece). The cut (`ownRaftGhost_cutQ`) gives `cutWitM γ id rs.dur snap es`, the `RawNode`'s `Ready` passes
+  it to the node API's `readyEnterAtI` (internal), whose lag laws use `raft_cutQLag`/`raft_crash_cutQLag`. (2) F3 as
+  `msgF3 γ m` (`True` but for `.app`/`.snap`: all entries (the snapshot) of `m.term`, or `∃ i, ackFrag γ m.dst m.term i`),
+  F1 as `ackFrag γ m.src m.term 0` in `isMessage .appResp`'s reject branch, the trivial acknowledgement a pending promise of
+  the rejection's batch (its event `Aev.ack T 0`: `EvSorted` to check, plan risk 4).
+- **Decision.** Pending (the #66 tier-2 lead). Untrusted; no axiom or `sorry`.
+
 ## 2026-11-30: `k8s_compactor.Sample.spec` -- its post bounds nothing of the log's size (K12 S7 P4)
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/Sample.lean`, `Sample.spec` (internal; no

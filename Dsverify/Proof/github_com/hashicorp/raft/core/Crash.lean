@@ -391,6 +391,40 @@ theorem cellObs_ready (st0 st : w32) :
     iapply role_one_excl rc st st0 _
     iframe
 
+/-- (#68 H2b, helper hx: X3) **Between role changes the `state` cell is settled**: the main goroutine's half of the
+role, the cell's quarter and the crash state's (`tvOwn`) make the whole, which excludes an observation's quarter in
+progress (`cellObs`'s second case); the cell's value is main's, and the cell holds the client's `ready`. -/
+theorem durCore_cellObs (X : SrvDur) (st y : w32) :
+    durCore γ rc i X ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ ghostVar rc.dur.role (1 : Qp).half.half y ∗
+      ▷ cellObs rc i y ⊢
+    ◇ (durCore γ rc i X ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ ghostVar rc.dur.role (1 : Qp).half.half y ∗
+      ⌜y = st⌝ ∗ ▷ rc.hk.elect.ready i ∗ ghostVar rc.names.ob 1 false) := by
+  iintro ⟨Hc, Hm, Hy, Hob⟩
+  unfold durCore tvOwn
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, ⟨Htv, %sd, Hr, Hf⟩, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla, Hbp, Him⟩
+  icombine Hm Hy gives %h1
+  icombine Hm Hr gives %h2
+  obtain ⟨-, h1⟩ := h1
+  obtain ⟨-, h2⟩ := h2
+  subst h1 h2
+  unfold cellObs
+  icases Hob with (⟨Hrd, >Hob⟩ | ⟨>Hq, -⟩)
+  · imodintro
+    isplitl [Ho Hdv Hlc Htc Hcc Hsv Hst0 Hcv Hcomp Hpend Htp Hdp Hla Hbp Him Htv Hr Hf]
+    · iframe Ho Hdv Hlc Htc Hcc Hsv Hst0 Hcv Hcomp Hpend Htp Hdp Hla Hbp Him
+      isplitl [Htv Hr Hf]
+      · iframe Htv; iexists _; iframe Hr Hf
+      ipureintro; exact Hp
+    iframe Hm Hy Hrd Hob
+    ipureintro; rfl
+  · iexfalso
+    ihave Hq2 := (ghostVar_split_half rc.dur.role (1 : Qp).half _).2 $$ [Hy Hr]
+    · iframe
+    ihave Hw := (ghostVar_split_half rc.dur.role 1 _).2 $$ [Hm Hq2]
+    · iframe
+    iapply role_one_excl rc _ _ _
+    iframe
+
 /-- (#68 H2b, helper lc) **At a `setState`'s end its observation is in progress** (its half of `ob` at `true`): the
 quarter it put in the `state` cell back, and the flag whole. -/
 theorem cellObs_back (st : w32) :

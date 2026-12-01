@@ -252,6 +252,10 @@ abbrev stepFollower.spec : Prop :=
   -- (`send`'s transfer clause): a leaderless follower forwards nothing (and the preamble's
   -- step-down leaves no leader)
   (m.Type' = MsgTransferLeader → s.lead ≠ W64 0 → s.gh.xs = true) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) not a leader (`r.step` is `stepFollower`, `NStateWf`):
+  -- the `MsgApp`/`MsgHeartbeat`/`MsgSnap` arms store `r.lead = m.From`, which a leader stepping as
+  -- one may not (`HldOk`)
+  s.role ≠ .leader →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (stage R4) the message, as `Step` received it (its `Context` holding `cl`: what a

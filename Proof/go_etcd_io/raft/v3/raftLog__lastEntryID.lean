@@ -55,7 +55,7 @@ theorem raftLog.lastEntryID.wp_proof
   -- `lastIndex`, so the in-range clause of its postcondition applies and the error is
   -- `nil` -- which is what makes the `Panicf` on the next line unreachable.
   wp_apply wp_raftLog_term _ ls li $$ [$Hlog]
-    as %t %err ⟨Hlog, %Herr, %Ht, -, -⟩
+    as %t %err ⟨Hlog, %Herr, %Ht, -, -, -⟩
   have Herr' := Herr.2 Hb (by omega)
   subst Herr'
   have Ht' := Ht rfl

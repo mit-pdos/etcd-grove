@@ -101,29 +101,29 @@ instance rvReq_persistent' (γ : GNames) (rq : RequestVoteRequest) (c : SID) (T 
     Persistent (rvReq (GF := GF) γ rq c T li lt) := by
   unfold rvReq; infer_instance
 
-instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T : Nat) :
-    Persistent (pvReq (GF := GF) rq c T) := by
+instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T li lt : Nat) :
+    Persistent (pvReq (GF := GF) rq c T li lt) := by
   unfold pvReq; infer_instance
 
 /-! ## `candidateFromLeadershipTransfer` (holds any bool, stage 2) -/
 
 theorem isRaft_cftCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
-    isRaft r γ rc i ⊢ cftCell r (rc.hk.net.tn i) := by
+    isRaft r γ rc i ⊢ cftCell r rc.names.cft := by
   iintro #Hr
   ihave #Hc := isRaft_cells r γ rc i $$ Hr
   unfold raftCells
   icases Hc with ⟨-, -, -, -, -, #Hcft, -⟩
   iexact Hcft
 
-theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (P : IProp GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
+theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (γf : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r γf }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
-    {{ (b : Bool), RET #b; ⌜b = false⌝ ∨ □ P }} := by
+    {{ (b : Bool), RET #b; True }} := by
   wp_start_folded as #Hcft
   wp_apply (wp_BoolLoad (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1))
   unfold cftCell
-  iinv Hcft with ⟨%b, Hi, #HP⟩ Hclose
+  iinv Hcft with ⟨%b, Hi, HP⟩ Hclose
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -131,22 +131,53 @@ theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := 
   iframe Hi
   iintro Hi
   imod Hmask with -
-  imod Hclose $$ [Hi] with -
+  imod Hclose $$ [Hi HP] with -
   · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
-  iexact HP
+  itrivial
 
-theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
-    (P : IProp GF) (b : Bool) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P ∗ (⌜b = false⌝ ∨ □ P) }}
+/-- (#68 H2b, helper hk: X1) The main goroutine's load, with its half of the mirror: the value is the mirror's. -/
+theorem wp_cft_LoadM (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (rc : RCtx GF)
+    (F : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r rc.names.cft ∗ cftH rc F }}
+      (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
+        go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
+    {{ RET #F; cftH rc F }} := by
+  wp_start_folded as ⟨#Hcft, HF⟩
+  wp_apply (wp_BoolLoad (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1))
+  unfold cftCell
+  iinv Hcft with ⟨%b, Hi, >HP⟩ Hclose
+  unfold cftH
+  icombine HP HF gives %Hag
+  have hb : b = F := Hag.2
+  subst hb
+  iapply fupd_mask_intro (by solve_ndisj)
+  iintro Hmask
+  inext
+  iexists b
+  iframe Hi
+  iintro Hi
+  imod Hmask with -
+  imod Hclose $$ [Hi HP] with -
+  · inext; iexists b; iframe Hi; iexact HP
+  imodintro
+  iapply HΦ
+  iexact HF
+
+/-- (#68 H2b, helper hk: X1) The main goroutine's store, with its half of the mirror (updated). -/
+theorem wp_cft_StoreM (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
+    (rc : RCtx GF) (F b : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r rc.names.cft ∗ cftH rc F }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #b))
-    {{ RET #(); True }} := by
-  wp_start_folded as ⟨#Hcft, #HP⟩
+    {{ RET #(); cftH rc b }} := by
+  wp_start_folded as ⟨#Hcft, HF⟩
   wp_apply (wp_BoolStore (r.[Raft, go!"candidateFromLeadershipTransfer"]) b)
   unfold cftCell
-  iinv Hcft with ⟨%b0, Hi, -⟩ Hclose
+  iinv Hcft with ⟨%b0, Hi, >HP⟩ Hclose
+  unfold cftH
+  imod (ghostVar_update_halves b rc.names.cft _ _) $$ HP HF with ⟨HP, HF⟩
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -154,23 +185,11 @@ theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG 
   iframe Hi
   iintro Hi
   imod Hmask with -
-  imod Hclose $$ [Hi] with -
+  imod Hclose $$ [Hi HP] with -
   · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
-  itrivial
-
-/-- (#68 H2 R3) `wp_cft_Store` of `false` (no token needed). -/
-theorem wp_cft_StoreFalse (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
-    (P : IProp GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
-      (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
-        go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #false))
-    {{ RET #(); True }} := by
-  wp_start_folded as #Hcft
-  wp_apply (wp_cft_Store wp_BoolStore r P false) $$ [$Hcft]
-  · ileft; ipureintro; rfl
-  iapply HΦ; itrivial
+  iexact HF
 
 /-! ## Select clauses -/
 
@@ -373,7 +392,7 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+      (∀ st' : w32, ⌜st' = stCandidate ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
         ghostVar rc.dur.role (1 : Qp).half st' -∗ mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
@@ -385,11 +404,15 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
   isplitr; · ipureintro; exact Hcf.1
   iintro %st' %hst' Hc Hst
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  ihave Hp : mslot rc.hk i st' $$ [Hp]
+  · rcases hst' with h | h
+    · subst h; iapply mslot_cand $$ Hp
+    · subst h; iexact Hp
   iframe
   iframe #
   isplitl [Hl]
   · rcases hst' with h | h
-    · ileft; ipureintro; exact h
+    · ileft; ipureintro; subst h; decide
     · subst h; iexact Hl
   ipureintro; exact Hcf
 
@@ -400,7 +423,7 @@ theorem mainOwnAt_split_pw (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+      (∀ st' : w32, ⌜st' = stCandidate ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
         ghostVar rc.dur.role (1 : Qp).half st' -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
         mainOwnAt r γ rc i s st') := by
@@ -413,6 +436,69 @@ theorem mainOwnAt_split_pw (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
   iframe #
   isplitr; · ipureintro; exact Hcf.1
   iintro %st' %hst' Hc Hst H2
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  ihave Hp : mslot rc.hk i st' $$ [Hp]
+  · rcases hst' with h | h
+    · subst h; iapply mslot_cand $$ Hp
+    · subst h; iexact Hp
+  iframe
+  iframe #
+  isplitl [Hl]
+  · rcases hst' with h | h
+    · ileft; ipureintro; subst h; decide
+    · subst h; iexact Hl
+  ipureintro; exact Hcf
+
+/-- (#68 H2b, helper hk: X1) `mainOwnAt_split` with the TimeoutNow token out too, given back (`setState` to a role
+other than `Candidate` lends it to the client's role law). -/
+theorem mainOwnAt_splitT (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
+    mainOwnAt r γ rc i s st ⊢ mslot rc.hk i st ∗ ∃ (cfg ccfg : Configuration) (cidx li : w64),
+      r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+      cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+        r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ mslot rc.hk i st' -∗
+        mainOwnAt r γ rc i s st') := by
+  unfold mainOwnAt
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
+    H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩
+  iframe Hp
+  iexists cfg, ccfg, cidx, li
+  iframe Hc Hst
+  iframe #
+  isplitr; · ipureintro; exact Hcf.1
+  iintro %st' %hst' Hc Hst Hp
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  iframe
+  iframe #
+  isplitl [Hl]
+  · rcases hst' with h | h
+    · ileft; ipureintro; exact h
+    · subst h; iexact Hl
+  ipureintro; exact Hcf
+
+/-- (#68 H2b, helper hk: X1) `mainOwnAt_split_pw` of `mainOwnAtG`, with its slot out too, taking a new one back (the
+TimeoutNow handler lends the token to the client's response law and gets it back at `true`). -/
+theorem mainOwnAtG_split_pwT (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (P : IProp GF) :
+    mainOwnAtG r γ rc i s st P ⊢ P ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      ∃ (cfg ccfg : Configuration) (cidx li : w64),
+      r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+      cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ (st' : w32) (Q : IProp GF), ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+        r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ Q -∗
+        mainOwnAtG r γ rc i s st' Q) := by
+  unfold mainOwnAtG
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
+    H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩
+  iframe H2 Hp
+  iexists cfg, ccfg, cidx, li
+  iframe Hc Hst
+  iframe #
+  isplitr; · ipureintro; exact Hcf.1
+  iintro %st' %Q %hst' Hc Hst H2 HQ
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
   iframe
   iframe #
@@ -458,13 +544,13 @@ the candidate's configuration's voters `V` (`preElectSelf` asks only those), who
 existing one (#68 H2b, hook R2: then with its responder's annotation, `respAnn`, of candidate `i`'s
 pre-vote request, unless it is the candidate's own pre-vote or a failed call's: term `T`, not
 granted). -/
-def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γp : GName) (p : Loc) :
+def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γp : GName) (e : Nat) (p : Loc) :
     IProp GF :=
   iprop(∃ (rp : RequestPreVoteResponse) (j : SID),
     p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗ (j ↪[γp] () : IProp GF) ∗ ⌜j ∈ V⌝ ∗
     (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')) ∗
     (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
-      respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
+      ∃ li lt : Nat, respAnn hk j (.pv i T li lt e) rp.Granted' (uint.nat rp.Term')))
 
 /-- The granted votes counted so far by candidate `i` in term `T`: distinct voters (their
 tokens), each with its vote and (#68 H2 R3) its report (`voteAnn`: the candidate's own vote, or the voter's
@@ -515,19 +601,19 @@ theorem voteTally_votes (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (�
 /-- (#68 H2 R3) The granted pre-votes counted so far by candidate `i` in its pre-election of `T`: distinct
 voters (their tokens), each with its report (`pgAnn`: the candidate's own pre-vote, or the voter's
 response annotation). -/
-def pvTally (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID) : IProp GF :=
-  iprop(([∗list] j ∈ G, (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T j) ∗ ⌜G.Nodup⌝)
+def pvTally (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) (G : List SID) : IProp GF :=
+  iprop(([∗list] j ∈ G, (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T e j) ∗ ⌜G.Nodup⌝)
 
-theorem pvTally_nil (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) :
-    ⊢ pvTally (GF := GF) γ hk i T γp [] := by
+theorem pvTally_nil (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) :
+    ⊢ pvTally (GF := GF) γ hk i T γp e [] := by
   unfold pvTally
   isplitl
   · iapply BigSepL.bigSepL_nil.2; iempintro
   ipureintro; exact List.nodup_nil
 
-theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID) (j : SID) :
-    pvTally (GF := GF) γ hk i T γp G ∗ (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T j ⊢
-      pvTally γ hk i T γp (j :: G) ∗ ⌜(j :: G).Nodup⌝ := by
+theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) (G : List SID) (j : SID) :
+    pvTally (GF := GF) γ hk i T γp e G ∗ (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T e j ⊢
+      pvTally γ hk i T γp e (j :: G) ∗ ⌜(j :: G).Nodup⌝ := by
   unfold pvTally
   iintro ⟨⟨HG, %hG⟩, Hj, #Ha⟩
   ihave %hnot : ⌜j ∉ G⌝ $$ [HG Hj]
@@ -546,9 +632,9 @@ theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp :
 
 /-- (#68 H2 R3) A pre-election tally that is a quorum of the voters of `L`'s configuration: the
 pre-election won, as reported. -/
-theorem pvTally_quorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID)
+theorem pvTally_quorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (e : Nat) (G : List SID)
     (L : RLog) (hQ : (∀ j ∈ G, j ∈ cfgOfC γ.cv L) ∧ (cfgOfC γ.cv L).length < 2 * G.length) :
-    llogPre γ (lastTerm L) L ∗ pvTally (GF := GF) γ hk i T γp G ⊢ pvQuorum γ hk i T := by
+    llogPre γ (lastTerm L) L ∗ pvTally (GF := GF) γ hk i T γp e G ⊢ pvQuorum γ hk i T e := by
   unfold pvTally pvQuorum
   iintro ⟨#Hlp, HG, %hnd⟩
   iexists L, G

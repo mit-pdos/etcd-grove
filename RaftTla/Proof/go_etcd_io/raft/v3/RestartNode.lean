@@ -442,7 +442,7 @@ private theorem wp_RestartNode_impl
       have := uint_nat_eq S.commit
       exact ⟨Hb1, by omega, by omega, Hb2, Or.inl HbootZ⟩) (fun _ => HbootZ)
     $$ Hnc Hvac [HAU Hlc1]
-    with ⟨Hnc, %S, %HS, ⟨HQ, #HtS, #Hbinv⟩, Hg, %gen, Hgen, Hfree, #HI1r⟩
+    with ⟨Hnc, %S, %HS, ⟨HQ, #HtS, #Hbinv⟩, Hg, Hdd, %gen, Hgen, Hfree, #HI1r⟩
   · have HEo : (⊤ \ ↑N : CoPset) ⊆ ⊤ \ ↑(slotN γ.raft cv.ID') := by
       intro p hp
       rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
@@ -871,8 +871,11 @@ private theorem wp_RestartNode_impl
     · rw [show s1.gh.sn = sn from Hgsn]; iexact Hlink
     isplitr
     · iapply leadW_none γ.raft cv.ID' _ (by rw [HtoP1]; rfl)
-    unfold xfW xtW
-    rw [show s1.gh.xw = ∅ by show s.gh.xw = ∅; rw [Hgh], show s1.gh.xt = ∅ by show s.gh.xt = ∅; rw [Hgh]]
+    unfold xfW xtW akW
+    rw [show s1.gh.xw = ∅ by show s.gh.xw = ∅; rw [Hgh], show s1.gh.xt = ∅ by show s.gh.xt = ∅; rw [Hgh],
+      show s1.gh.ak = ∅ by show s.gh.ak = ∅; rw [Hgh]]
+    isplitl []
+    · iapply BigSepM.bigSepM_empty.2; iempintro
     isplitl []
     · iapply BigSepM.bigSepM_empty.2; iempintro
     · iapply BigSepM.bigSepM_empty.2; iempintro
@@ -895,8 +898,8 @@ private theorem wp_RestartNode_impl
     simp only [restartP]; rw [HsT]
   ihave #Hph : prevHS γ.raft rnv.prevHardSt' hprev rs0.phs $$ []
   · iapply prevHS_intro γ.raft _ hprev $$ Hhard Hphw
-  ihave #Hdurt : durTie γ.raft rs0 s1 $$ []
-  · unfold durTie
+  ihave #HdurtS : durTieS γ.raft rs0 s1 $$ []
+  · unfold durTieS
     iintro !> %_ %fp' %Hfp2 #Hr2
     have Hfp2' : FullOk σ.base fp' := by
       have : s1.logst.prev = σ.base := Hlp
@@ -908,6 +911,16 @@ private theorem wp_RestartNode_impl
       rw [Hsd]; show DurFull S (fp' ++ σ.ents); rw [Hse]; exact H
     · show uint.Z S.base.index' ≤ uint.Z s.logst.prev.index'
       rw [Hlp]; exact Hsb
+  -- (2026-12-01, #66 T3b) the drop witness, vacuous: no snapshot pending, all of the log stable
+  ihave #Hdurt : durTie γ.raft cv.ID' rs0 s1 $$ []
+  · iapply durTie_intro γ.raft rs0 s1 fp
+      (by have h : s1.logst.prev = σ.base := Hlp; rw [h]; exact Hfp')
+      (fun x hx => by change s.logst.snap = some x at hx; rw [Hsn0] at hx; cases hx)
+      (fun _ => by
+        show uint.Z s.logst.prev.index' + (s.logst.stored.length : Int) < uint.Z s.logst.inprogress
+        have h2 := Hsvr.2
+        rw [Hlp, Hsd]
+        omega) $$ HdurtS Hfr
   -- (2026-11-02, stage II (t): stage II (m)'s `PhsOk`) `prevHardSt`'s record the node's hard state
   -- (the stored one), the lower bound zero, the commit below the unstable entries' start, no snapshot
   have HphsR : PhsOk rs0 s1 := by
@@ -931,7 +944,7 @@ private theorem wp_RestartNode_impl
     · show (a : Int) ≤ uint.Z s.logst.committed
       rw [Hcm, Hca']; omega
     · change s.logst.snap = some p at hp; rw [Hsn0] at hp; cases hp
-  ihave Hrn : ownRawNode γ.raft rn cv.ID' rs0 $$ [Hrn Hphys Hghost Hsteps Hsteps_cap Hhistory]
+  ihave Hrn : ownRawNode γ.raft rn cv.ID' rs0 $$ [Hrn Hphys Hghost Hsteps Hsteps_cap Hhistory Hdd]
   · iapply ownRawNode_intro γ.raft rn cv.ID' rs0 s1 (stOf m).cfg fp (ds := MA) rnv sv hprev []
       (Hglq := by show s.gh.lq = []; rw [Hgh])
       Hrel.2 (fun h => by simp only [rs0] at h; rw [Hmd] at h; cases h) (Hasync.trans H9)
@@ -954,7 +967,7 @@ private theorem wp_RestartNode_impl
           exact ⟨hi2, t, ht⟩⟩
       Hsvr.1.symm HphsR
       (show s.gh.tr = γ.raft.reTrace by rw [Hgh, HtrG])
-      $$ Hrn Hphys Hghost [] Hsoft Hph Hsteps Hsteps_cap [] HcD [] [] [] [] [Hhistory] Hdurt
+      $$ Hrn Hphys Hghost [] Hsoft Hph Hsteps Hsteps_cap [] HcD [] [] [] [] [Hhistory] Hdurt Hdd
     · iunfold sdrOk; iexists _; iexact Hsd0
     · iapply pendList_nil
     · iapply ackInv_none; intro _ _ _ _ h; cases h

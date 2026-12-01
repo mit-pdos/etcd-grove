@@ -670,8 +670,10 @@ theorem ownLogGhost_ack (γ : RaftNames) (id : w64) (s : PState) (kl : Option w6
   · unfold durFrags
     imodintro
     iintro ⟨-, #Ha, -⟩
-    ihave #Hx := BigSepM.bigSepM_lookup (Φ := fun (k : w64 × w64) (_ : Unit) => isAcked (GF := GF) γ id k.1 k.2)
+    ihave #Hx := BigSepM.bigSepM_lookup (Φ := fun (k : w64 × w64) (_ : Unit) =>
+        iprop(isAcked (GF := GF) γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2))
       (GMap.lookup_insert_eq W.acks (s.term, i) ()) $$ Ha
+    icases Hx with ⟨#Hx, -⟩
     iexact Hx
 
 theorem pleaderEntry_term (s : PState) : (pleaderEntry s).Term' = s.term := rfl

@@ -325,7 +325,9 @@ func (s *Storage) encode() []byte {
 // index 0 at a term other than 0, a commit index past the log's end. A commit index below the
 // log's start is accepted: a split Ready's snapshot written apart from its hard state leaves one
 // (split.go, write 1), and raft raises it to the log's start at the restart (the storage's first
-// index - 1, which is committed).
+// index - 1, which is committed). A term below the log's last entry's is raised to it, with no vote
+// (a term-changing Ready's entries written apart from its hard state: split.go), as raft's restart
+// does; the image then holds the raised hard state, the file the stored one until the next write.
 func openStorage(boot *pb.ConfState, b []byte) (s *Storage, good bool) {
 	s = &Storage{MemoryStorage: raft.NewMemoryStorage(), boot: boot}
 	term, r1, ok1 := getUint64(b)
@@ -374,6 +376,16 @@ func openStorage(boot *pb.ConfState, b []byte) (s *Storage, good bool) {
 	if si > prev {
 		// a copy of the data: the MemoryStorage keeps the slice it is given, and the image keeps snap
 		s.MemoryStorage.CreateSnapshot(si, snap.GetMetadata().GetConfState(), append([]byte(nil), snap.GetData()...))
+	}
+	// a file left between a Ready's snapshot or entries of a new term and its hard state (#66 tier 2,
+	// split.go): the term raised to the log's last entry's, with no vote, as raft's restart raises
+	// it (newRaft's step 1), so that the storage and its image hold the hard state raft restarts at
+	lt := prevTerm
+	if n > 0 {
+		lt = ents[n-1].GetTerm()
+	}
+	if term < lt {
+		term, vote = lt, 0
 	}
 	hs := &pb.HardState{Term: new(term), Vote: new(vote), Commit: new(commit)}
 	s.MemoryStorage.SetHardState(hs)

@@ -376,7 +376,7 @@ theorem sentMsg_replaceSnapshot_impl (γ : Cluster) (N : Namespace) (src : w64) 
   iunfold committedAtTerm at Hca
   icases Hca with ⟨#Hw, -⟩
   iunfold isRaftMsg at Hrm
-  icases Hrm with ⟨%Hsh, ⟨%a, %Habs, #Hmsgs⟩, -, %Haf, #Hxw, %Hsns, %Hnsm, #Hxtn⟩
+  icases Hrm with ⟨%Hsh, ⟨%a, %Habs, #Hmsgs⟩, -, %Haf, #Hxw, %Hsns, %Hnsm, #Hxtn, #Hf3o⟩
   have Ha : a = some (absSnap st.msg sv sv.Metadata'.ConfState'.lists) := by
     rcases Habs with ⟨Hn, -⟩ | ⟨ty', Hty', Hne, -⟩ | ⟨sv0, -, Hsv, rfl⟩
     · rw [Hty, mtypeOf_MsgSnap] at Hn; cases Hn
@@ -401,7 +401,7 @@ theorem sentMsg_replaceSnapshot_impl (γ : Cluster) (N : Namespace) (src : w64) 
   · rw [Hterm]; iexact Hw
   imod isMessage_snap_recontent γ.raft E (absSnap st.msg sv sv.Metadata'.ConfState'.lists) c
     sv'.Metadata'.Index' sv'.Metadata'.Term' A HlogN rfl Hix Hc HAlen HAlast $$ Hcinv Hm Hw' HAc
-    with #Hm'
+    with ⟨#Hm', %Hle'⟩
   have Hvo := isMessage_snap_lists' (GF := GF) γ.raft
     { absSnap st.msg sv sv.Metadata'.ConfState'.lists with
       index := sv'.Metadata'.Index', logterm := sv'.Metadata'.Term' }
@@ -453,7 +453,20 @@ theorem sentMsg_replaceSnapshot_impl (γ : Cluster) (N : Namespace) (src : w64) 
     isplitr; · iexact Hxw
     isplitr; · ipureintro; exact Hsns
     isplitr; · ipureintro; exact Hnsm
-    iexact Hxtn
+    isplitr; · iexact Hxtn
+    -- (2026-12-01, T2 phase 4b) F3: the new snapshot's term at least the old one's
+    iintro !> %a0 %Ha0
+    rcases Ha0 with ⟨Hn, -⟩ | ⟨ty', Hty', Hne', -⟩ | ⟨sv0, -, Hsv0, h0⟩
+    · simp only at Hn; rw [Hty, mtypeOf_MsgSnap] at Hn; cases Hn
+    · simp only at Hty'; rw [Hty, mtypeOf_MsgSnap] at Hty'; cases Hty'; exact absurd rfl Hne'
+    · simp only [Option.some.injEq] at Hsv0 h0
+      subst Hsv0; subst h0
+      ihave #Ho := Hf3o $$ %(absSnap st.msg sv sv.Metadata'.ConfState'.lists)
+        %(Or.inr (Or.inr ⟨sv, by rw [Hty]; exact mtypeOf_MsgSnap, Hsn, rfl⟩))
+      simp only [msgF3_absSnap]
+      icases Ho with (%h | #h)
+      · ileft; ipureintro; exact Int.le_trans h Hle'
+      · iright; iexact h
   isplitr; · iexact Htlb
   isplitr
   · unfold sentSnapCert

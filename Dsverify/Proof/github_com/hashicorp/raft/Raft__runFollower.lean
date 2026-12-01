@@ -89,12 +89,16 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
     $$ [heartbeatTimer Hhb didWarn Hm Htok]
   · iexists hb, false; iframe
   wp_for HI
-  icases (mainOwn_unfold r γ rc i).1 $$ Hm with ⟨%s, %st, Hm, Hl0⟩
-  icases mainOwnAt_state' r γ rc i s st $$ Hm with ⟨Hst, Hm⟩
+  icases (mainOwn_unfold r γ rc i).1 $$ Hm with ⟨%s, %st, %F, Hm, Hl0⟩
+  icases mainOwnC_state r γ rc i s st F $$ Hm with ⟨Hst, Hm⟩
   wp_apply (wp_getState.1 r rc i st) $$ [$Hsc $Hst] with Hst
   ihave Hm := Hm $$ Hst
   wp_if_destruct
   · have hst : st = stFollower := of_decide_eq_true (go.IntoValInj.intoVal_inj Hif)
+    -- (#68 H2b, helper hk: X1) a follower: the transfer flag is clear
+    iunfold mainOwnC at Hm
+    icases mainOwnP_ne r γ rc i false s st F (by rw [hst]; decide) $$ Hm with ⟨%hF, Hcf, Hm⟩
+    subst hF
     wp_apply_core chan.wp_select_blocking_nil
     -- rpcCh
     iapply BigAndL.bigAndL_cons.2; isplit
@@ -103,8 +107,10 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       inext
       iintro %v Hv
       wp_auto
-      wp_apply (wp_processRPC r γ rc i v s st) $$ [Hm Hv Htok] with ⟨%s', %st', Hm, Htok, Hkeep⟩
-      · iframe; iframe #
+      icases mainOwnAt_V r γ rc i s st $$ Hm with ⟨%b0, %o0, Hm⟩
+      wp_apply (wp_processRPC r γ rc i v s st tid false b0 o0) $$ [Hm Hcf Hv Htok] with ⟨%s', %st', %F', Hm, Htok, Hkeep⟩
+      · iframe; iframe #; ipureintro; intro h; cases h
+      ihave Hm := mainOwnR_P r γ rc i false st b0 o0 s' st' F' $$ Hm
       ihave %Hnl : ⌜st' ≠ stLeader⌝ $$ [Hkeep]
       · icases Hkeep with (%Hk | ⟨%Hk, -⟩)
         · ipureintro
@@ -114,7 +120,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       iframe
       iexists ch, b
       iframe
-      iapply mainOwnAt_mainOwn r γ rc i s' st' Hnl $$ Hm
+      iapply mainOwnC_mainOwn r γ rc i s' st' F' Hnl $$ Hm
     -- configurationChangeCh
     iapply BigAndL.bigAndL_cons.2; isplit
     · ileft
@@ -132,7 +138,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       iframe
       iexists ch, b
       iframe
-      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ Hm
+      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
     -- applyCh
     iapply BigAndL.bigAndL_cons.2; isplit
     · ileft
@@ -151,7 +157,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
         iframe
         iexists ch, b
         iframe
-        iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ Hm
+        iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
       ihave %HnNL := isRaftErr_nonnil RaftErr.notLeader eNL $$ HeNL
       wp_auto
       wp_apply (deferError.respond_logFuture wp_respond v (barrierQ γ rc i sc) eNL) $$ [Hde] with -
@@ -162,7 +168,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       iframe
       iexists ch, b
       iframe
-      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ Hm
+      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
     -- verifyCh
     iapply BigAndL.bigAndL_cons.2; isplit
     · ileft
@@ -179,6 +185,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       iexists ch, b
       iframe
       iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide)
+      iframe Hcf
       iapply Hm $$ Hreg
     -- userRestoreCh
     iapply BigAndL.bigAndL_cons.2; isplit
@@ -196,7 +203,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       iframe
       iexists ch, b
       iframe
-      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ Hm
+      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
     -- configurationsCh (stage 3: takeSnapshot's request)
     iapply BigAndL.bigAndL_cons.2; isplit
     · ileft
@@ -243,7 +250,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       iframe
       iexists ch, b
       iframe
-      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ Hm
+      iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
     -- bootstrapCh (so `liveBootstrap` is unreachable)
     iapply BigAndL.bigAndL_cons.2; isplit
     · ileft; iapply dead_clause' γ8 c8 _ _ $$ Hb8
@@ -269,9 +276,9 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       wp_if_destruct
       · wp_for_post
         iframe; iexists hb', b; iframe
-        iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ Hm
+        iapply mainOwnAt_mainOwn r γ rc i s st (by rw [hst]; decide) $$ [$Hcf $Hm]
       wp_apply (wp_setLeader r γ rc i) $$ [$Hr $Htok] with Htok
-      icases mainOwnAt_split r γ rc i s st $$ Hm with ⟨%cfg, %ccfg, %cidx, %li, Hcfgs, #Hcfg, %Hli, Hst, Hm⟩
+      icases mainOwnAt_splitT r γ rc i s st $$ Hm with ⟨Htn, %cfg, %ccfg, %cidx, %li, Hcfgs, #Hcfg, %Hli, Hst, Hm⟩
       icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hsok⟩
       wp_auto
       repeat' (first
@@ -281,19 +288,25 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
         | (cases b <;> wp_auto))
       all_goals (first
         | (ipureintro; exact Hsok.2.2)
-        | (wp_apply (wp_setState r γ rc i st (W32 1) s) $$ [Hst Htok] with ⟨Hst, -, Htok⟩
+        | (icases tnIn_candS rc.hk i st (W32 1) rfl $$ Htn with ⟨Htin, Htback⟩
+           wp_apply (wp_setState r γ rc i st (W32 1) s) $$ [Hst Htok Htin] with ⟨Hst, -, Htok, Htout⟩
            · iframe; iframe #
              isplitr
              · unfold ldrArg; ileft; ipureintro; right; rfl
-             iapply obsArg_candidate' γ i s
+             first
+               | iapply obsArg_candidate' γ i s
+               | (isplitr; · iapply obsArg_candidate' γ i s
+                  iexact Htin)
+           ihave Htn := Htback $$ Htout
            wp_for_post
            iapply HΦ
-           iframe
+           iframe Htok
            iapply mainOwnAt_mainOwn (st := W32 1) (h := by decide)
-           iapply Hm $$ [] Hcfgs Hst
+           iframe Hcf
+           iapply Hm $$ [] Hcfgs Hst Htn
            ipureintro; left; decide)
         | (wp_for_post; iframe; iexists hb', _; iframe;
-           iapply mainOwnAt_mainOwn (st := st) (h := by rw [hst]; decide); iapply Hm $$ [] Hcfgs Hst;
+           iapply mainOwnAt_mainOwn (st := st) (h := by rw [hst]; decide); iframe Hcf; iapply Hm $$ [] Hcfgs Hst Htn;
            ipureintro; exact Or.inr rfl))
     -- shutdownCh
     iapply BigAndL.bigAndL_cons.2; isplit

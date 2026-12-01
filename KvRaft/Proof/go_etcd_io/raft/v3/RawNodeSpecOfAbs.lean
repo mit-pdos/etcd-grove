@@ -81,7 +81,7 @@ theorem RawNode.Step.spec_of_abs : RawNode.Step.spec_of_abs.law (GF := GF) (hG :
   rw [if_neg HnP] at HA
   ihave Htks : stTks (GF := GF) γ st $$ []
   · unfold stTks; rw [if_neg HnP]; iempintro
-  wp_apply HA $$ [$Hrn $Hm $Htks $Hxfer $Hmsg $Hsnap $Hcred] as %err %t %ps' %ip' H
+  wp_apply HA $$ [$Hrn $Hm $Htks $Hxfer $Hf3 $Hmsg $Hsnap $Hcred] as %err %t %ps' %ip' H
   iNamed H
   ihave Hrn := ownRawNodeAt_ownRawNode _ _ _ _ _ _ _ none rfl $$ Hrn
   iapply HΦ $$ %err %t

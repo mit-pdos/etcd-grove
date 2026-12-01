@@ -38,12 +38,13 @@ both halves of its commitment's configuration for the new term at `0` (`electTer
 `becomeLeader_upd`). (#68 H2 R3) The caller says why it starts the election (`electWhy`: the pre-election it
 won, as reported), which the term write's window carries. -/
 abbrev github_com.hashicorp.raft.Raft.electSelf.spec : Prop :=
-  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
+  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s stCandidate ∗ electWhy γ rc i (s.term + 1) ∗ rtok tid }}
+      mainOwnAtV r γ rc i s stCandidate b o ∗ electWhy γ rc i (s.term + 1) b o ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"electSelf")) (Val #()))
   {{ (ch : Loc), RET #ch; ∃ (γv : GName) (γc : ChanNames) (s1 : SState),
-      mainOwnAt r γ rc i s1 stCandidate ∗
+      mainOwnAtV r γ rc i s1 stCandidate false none ∗
       ⌜s1.term = s.term + 1 ∧ s1.log = s.log ∧
         (s1.vterm = s.term + 1 ∧ s1.vcand = i ∨ i ∉ cfgOfC γ.cv s.log)⌝ ∗
       candIs γ i (s.term + 1) s.log.length (lastTerm s.log) ∗

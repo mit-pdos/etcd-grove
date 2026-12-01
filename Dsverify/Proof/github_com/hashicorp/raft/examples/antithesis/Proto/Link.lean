@@ -133,6 +133,24 @@ theorem imgD_step {m m' : Img} {d : Dur} {w : Write} (hd : ImgD m d) (hs : ImgSt
     simp only [wop, ImgStep] at hs
     rw [hs]; exact ⟨by simp [Write.apply, d1], d2, d3, d4⟩
 
+/-- (#68 H2b, helper hu: §12.6.2 I3) **The live epoch survives a made write that is no log write** whose term does not
+go down (`SimC.curTerm`). -/
+theorem epOk_made {o : Option (Nat × Nat × Nat × Nat)} {d : Dur} {w : Write} (h : EpOk o d)
+    (ht : d.term ≤ (w.apply d).term) (hs : ∀ f es, w ≠ .store f es) (hd : ∀ mn mx, w ≠ .del mn mx) :
+    EpOk o (w.apply d) := by
+  intro e T li lt ho
+  rcases w with t | t | c | ⟨f, es⟩ | ⟨mn, mx⟩
+  · simp only [Write.apply] at ht ⊢
+    rcases h e T li lt ho with h1 | ⟨h1, h2, h3⟩
+    · left; omega
+    · by_cases htd : t = d.term
+      · subst htd; right; exact ⟨h1, h2, h3⟩
+      · left; omega
+  · exact h e T li lt ho
+  · exact h e T li lt ho
+  · exact absurd rfl (hs f es)
+  · exact absurd rfl (hd mn mx)
+
 /-- **Raft's step for `i`'s write `w` made `MadeOk`**, the other servers' images unchanged (the copy `σ`
 read at the same images, `M`; `M'` after the step). -/
 theorem madeOk_of_img {σ σ' : PState} {ids : List SID} {M M' : SID → Img} {i : SID} {w : Write} {d : Dur}
@@ -334,7 +352,7 @@ section flightTypes
 def netMsgCode : NetMsg → Nat × Pos
   | .ae snd T prev pt ents lci => (0, Pos.Countable.encode (snd, T, prev, pt, ents, lci))
   | .rv c T li lt => (1, Pos.Countable.encode (c, T, li, lt))
-  | .pv c T => (2, Pos.Countable.encode (c, T))
+  | .pv c T li lt e => (2, Pos.Countable.encode (c, T, li, lt, e))
   | .tn c => (3, Pos.Countable.encode c)
   | .is snd T s st => (4, Pos.Countable.encode (snd, T, s, st))
 
@@ -503,12 +521,56 @@ def vfO (γ : AntNames) (i : SID) : Option NetMsg → IProp GF
   | some m => vfP γ i m
   | none => iprop(True)
 
+/-- (#68 H2b, helper hz: §12.8.f; helper ia) **An entry's TimeoutNow stage** (`tnA`): a TimeoutNow answered (`some
+(false, k)`) or sent (`some (true, k)`) on the channel `k`; `none` for any other entry or stage. -/
+def taOfM (k : SpscNames) (m : NetMsg) (st : FSt) : Option (Bool × SpscNames) :=
+  match m, st with
+  | .tn _, .ans => some (false, k)
+  | .tn _, .sent => some (true, k)
+  | _, _ => none
+
+/-- (helper hz) **The open entry's TimeoutNow stage** (`none` at the idle cell). -/
+def taOf (E : GMap SpscNames Ent) (o : Option SpscNames) : Option (Bool × SpscNames) :=
+  match o with
+  | none => none
+  | some k => match E.lookup k with
+    | some e => taOfM k e.m e.st
+    | none => none
+
+/-- (helper hz) **Half of node `i`'s answered TimeoutNow** (`AntNames.ta`). -/
+def taH (γ : AntNames) (i : SID) (a : Option (Bool × SpscNames)) : IProp GF := ghostVar (γ.ta i) (1 : Qp).half a
+
+instance taH_timeless γ i a : Timeless (taH (GF := GF) γ i a) := by unfold taH; infer_instance
+
+theorem taOf_none (E : GMap SpscNames Ent) : taOf E none = none := rfl
+
+theorem taOf_open {E : GMap SpscNames Ent} {k : SpscNames} {e : Ent} (he : E.lookup k = some e) :
+    taOf E (some k) = taOfM k e.m e.st := by
+  simp only [taOf, he]
+
+/-- An entry moved within its stage class (the same message, the same stage), the others kept. -/
+theorem taOf_insert_same {E : GMap SpscNames Ent} {k : SpscNames} {e e' : Ent} (o : Option SpscNames)
+    (he : E.lookup k = some e) (hm : taOfM k e'.m e'.st = taOfM k e.m e.st) :
+    taOf (E.insert k e') o = taOf E o := by
+  rcases o with _ | k'
+  · rfl
+  · by_cases hk : k = k'
+    · subst hk; simp only [taOf, GMap.lookup_insert, he]; exact hm
+    · simp only [taOf, GMap.lookup_insert_ne _ _ hk]
+
+theorem taOfM_pend (k : SpscNames) (m : NetMsg) : taOfM k m .pend = none := by
+  rcases m with _ | _ | _ | _ | _ <;> rfl
+
+theorem taOfM_other (k : SpscNames) (m : NetMsg) (st : FSt) (hm : ∀ c, m ≠ .tn c) : taOfM k m st = none := by
+  rcases m with _ | _ | _ | c | _ <;> first | exact absurd rfl (hm c) | (cases st <;> rfl)
+
 /-- (#68 H2b, helper he: D1, D3) **The slot's extras**: the flight token's other half (`ftH`, `ftB`, `FtOk`) and the
-closed entries' reports (`γ.rp`, `repB`, `RpOk`); (helper hj) the open entry's `vfP`. -/
+closed entries' reports (`γ.rp`, `repB`, `RpOk`); (helper hj) the open entry's `vfP`; (#68 H2b, helper ia: §12.8.f) the slot's half of the answered
+TimeoutNow, at the open entry's stage (`taOf`). -/
 def slotX (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
     (o : Option SpscNames) : IProp GF :=
   iprop(∃ (f : Option NetMsg) (RP : GMap SpscNames RepV), ftH γ i f ∗ ftB γ i f ∗ ghostMapAuth (γ.rp i) 1 RP ∗
-    ([∗map] _k ↦ x ∈ RP, repB γ i x) ∗ vfO γ i (openMsg E o) ∗ ⌜FtOk f E o ∧ RpOk RP FD E⌝)
+    ([∗map] _k ↦ x ∈ RP, repB γ i x) ∗ vfO γ i (openMsg E o) ∗ taH γ i (taOf E o) ∗ ⌜FtOk f E o ∧ RpOk RP FD E⌝)
 
 /-- (#68 H2b, helper he: §12.0 D2, as a pin) **Half of node `i`'s request in flight as its tracer's view has it**: the
 report state's half is at the view's `flight` (`antRV`), the other the delivering goroutine's. -/
@@ -517,6 +579,21 @@ def vfH (γ : AntNames) (i : SID) (o : Option Fact) : IProp GF := ghostVar (γ.v
 /-- (helper he) The tracer's extra names at the draw: the pin whole (no request in flight), the commit tie unset. -/
 def trX (γ : AntNames) (i : SID) : IProp GF :=
   iprop(ghostVar (γ.vf i) 1 (none : Option Fact) ∗ dghostVar (γ.tci i) (DFrac.own 1) (none : Option GName))
+
+/-- (#68 H2b, helper hu: §12.6.2) **The epoch names at the draw, but the node part's quarter**: raft's half of the live
+epoch and the role invariant's quarter (at `none`), the closed and seen counters at `0`, no record. -/
+def epXR (γ : AntNames) (i : SID) : IProp GF :=
+  iprop(ghostVar (γ.pv i) (1 : Qp).half (none : Option (Nat × Nat × Nat × Nat)) ∗
+    ghostVar (γ.pv i) (1 : Qp).half.half (none : Option (Nat × Nat × Nat × Nat)) ∗
+    monoNatAuthOwn (γ.pcl i) 1 0 ∗ ghostMapAuth (K := Nat) (V := Nat × Nat × Nat) (γ.prd i) 1 ∅ ∗
+    monoNatAuthOwn (γ.psn i) 1 0 ∗ ghostVar (γ.xf i) 1 false ∗
+    ghostVar (γ.ta i) (1 : Qp).half (none : Option (Bool × SpscNames)) ∗ ghostVar (γ.fls i) 1 (0 : Nat) ∗
+    ghostVar (γ.flo i) 1 (0 : Nat) ∗ ghostVar (γ.xo i) 1 (none : Option SpscNames) ∗
+    ghostVar (γ.xm i) (1 : Qp).half (false, false) ∗ ghostVar (γ.rd i) 1 (none : Option SpscNames))
+
+/-- (helper ib: §12.8.f XV) The epoch names with the report state's half of the mirror (`xvH`, at the boot view's). -/
+def epX (γ : AntNames) (i : SID) : IProp GF :=
+  iprop(epXR γ i ∗ ghostVar (γ.xm i) (1 : Qp).half (false, false))
 
 /-- (helper he) The slot's extra names at the draw: the flight token whole at `none`, no report. -/
 def slX0 (γ : AntNames) (i : SID) : IProp GF :=
@@ -594,7 +671,7 @@ instance vfP_timeless γ i m : Timeless (vfP (GF := GF) γ i m) := by
 instance vfO_timeless γ i o : Timeless (vfO (GF := GF) γ i o) := by
   cases o <;> (unfold vfO) <;> infer_instance
 instance slotX_timeless γ i FD E o : Timeless (slotX (GF := GF) γ i FD E o) := by
-  unfold slotX ftH; infer_instance
+  unfold slotX ftH taH; infer_instance
 instance srvSlot_timeless γ γa i m : Timeless (srvSlot (GF := GF) γ γa i m) := by
   unfold srvSlot cellH frH; infer_instance
 
@@ -787,7 +864,7 @@ keeps the image's read fields (`Frz`); an election keeps them too. -/
 theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hids : ac.γg.srvs = ac.ids) (hm : sim_madeH.law) (hs : sim_sync.law) (hk : RaftHooks GF)
     (hN : hk.img.N = antN) (har : hk.img.ar = antAr γa) (hcl : hk.img.cl = antCl γa)
-    (hwb : hk.img.wb = antWb ac.γ) (ownSS : SnapLatest → IProp GF)
+    (hwb : hk.img.wb = antWb ac.γ) (hpv : ∀ j o, hk.elect.pvSt j o = pvStA ac.γ j o) (ownSS : SnapLatest → IProp GF)
     (hss : ∀ lat, ownSS lat ⊢ ⌜lat = none⌝) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) :
     antInv (GF := GF) ac ∗ gprot.Inv ac.γg ⊢ imgLaw ac.γg hk ownSS i := by
@@ -886,8 +963,9 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     simp only [imgPre, imgPost]
     rw [har, hcl]
     unfold antAr
-    icases Hpre with ⟨⟨%w, %r, %v, %hop, Ha⟩, -, Hpw⟩
-    ihave Hpw := pwW_close hk i gp pv $$ Hpw
+    icases Hpre with ⟨⟨%w, %r, %v, %hop, Ha⟩, -, Hpw1, Hpw2, Hpvl⟩
+    ihave Hpw := pwW_close hk i gp pv $$ [Hpw1 Hpw2]
+    · iframe
     subst hop
     unfold antInv
     imod inv_acc_timeless hNE $$ Hinv with ⟨HX, Hclose⟩
@@ -924,7 +1002,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
     ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
     unfold nodeInv viewH slotH
-    icases Hk with ⟨%n, %r0, %w0, %Rm, Hslot, Htk, Hrm, Hview, %hq, Hc⟩
+    icases Hk with ⟨%n, %r0, %w0, %Rm, Hslot, Htk, Hrm, Hview, Hep, %hq, Hc⟩
     unfold slotQ
     ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hslot Hslot'
     ihave %hvw := ghostVar_agree _ _ _ _ _ $$ Hview Hview'
@@ -982,10 +1060,34 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     have hmadeV : madeV X.V i = upd X.V i (madeOf v) := by unfold madeV madeOf; rw [hvw]
     have hsrvs' : σ'.srvs = ac.ids := by rw [hg.1, hsrvs]
     let X' : AntSt := ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
-    ihave Hk : nodeInv ac i x (madeOf v) σ' $$ [Hslot Htk Hrm Hview]
+    -- (helper hu: §12.6.2 I3-I5) the live epoch against the stores made: a log write's step has it closed (`pvLend`,
+    -- raft's half at `none`, P5-G9), any other keeps it (its term does not go down, `SimC.curTerm`)
+    have hmd : (madeOf v).dur = w.apply v.dur := by
+      show v.cur = _; unfold NodeV.cur Dur.after; rw [hann]
+    ihave ⟨Hep, Hpvl⟩ : epN ac.γ i (madeOf v).dur ∗ pvLend hk i (wop w) $$ [Hep Hpvl]
+    · rw [hmd]
+      unfold epN
+      icases Hep with ⟨%o, Ho, %hok⟩
+      by_cases hlog : (∃ f es, w = .store f es) ∨ ∃ mn mx, w = .del mn mx
+      · have hpl : pvLend hk i (wop w) = pvStA ac.γ i none := by
+          rcases hlog with ⟨f, es, rfl⟩ | ⟨mn, mx, rfl⟩ <;> simp only [wop, pvLend, hpv]
+        rw [hpl]
+        unfold pvStA
+        ihave %he := ghostVar_agree _ _ _ _ _ $$ Ho Hpvl
+        subst he
+        iframe Hpvl
+        iexists none; iframe Ho; ipureintro; exact epOk_none _
+      · iframe Hpvl
+        iexists o; iframe Ho; ipureintro
+        have hct : (X.V i).dur.term ≤ (X.V i).cur.term := hsim.com.curTerm i hi'
+        rw [hvw] at hct
+        have hct' : v.dur.term ≤ (w.apply v.dur).term := by
+          unfold NodeV.cur Dur.after at hct; rw [hann] at hct; exact hct
+        exact epOk_made (by rw [← hvw]; exact hok) hct' (fun f es h => hlog (Or.inl ⟨f, es, h⟩)) (fun mn mx h => hlog (Or.inr ⟨mn, mx, h⟩))
+    ihave Hk : nodeInv ac i x (madeOf v) σ' $$ [Hslot Htk Hrm Hview Hep]
     · unfold nodeInv viewH slotH
       iexists n, r, false, Rm
-      iframe Hslot Htk Hrm Hview
+      iframe Hslot Htk Hrm Hview Hep
       isplitr
       · ipureintro
         refine ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2.1, fun h0 => ?_⟩
@@ -1039,7 +1141,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
         exact imgD_step (hM j hj).2 hst
       · simp only [M', upd_ne M i j m' hji, upd_ne (durs X.V) i j _ hji]; exact (hM j hj).2
     imodintro
-    iframe Hpw
+    iframe Hpw Hpvl
     unfold antCl armH
     iexists w, r, v
     iframe Ha

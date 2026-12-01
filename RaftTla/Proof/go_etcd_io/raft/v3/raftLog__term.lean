@@ -121,6 +121,8 @@ theorem raftLog.term.wp_proof
           omega
         · omega
       isplitr
+      · ipureintro; exact fun h => absurd rfl h
+      isplitr
       · ileft; ipureintro; rfl
       ileft; ipureintro; left; rfl
     · obtain ⟨Hsid, -, -⟩ : LogStoreOk (some sid) σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
@@ -129,6 +131,8 @@ theorem raftLog.term.wp_proof
       · ipureintro; exact ⟨fun _ => ⟨by omega, by omega⟩, fun _ _ => rfl⟩
       isplitr
       · ipureintro; exact fun _ => plogTermAt_base _ _
+      isplitr
+      · ipureintro; exact fun h => absurd rfl h
       isplitr
       · ileft; ipureintro; rfl
       ileft; ipureintro; left; rfl
@@ -141,7 +145,8 @@ theorem raftLog.term.wp_proof
     wp_auto
     ihave Hlog : ownRaftLog l ls $$ [Hl HStorage Huents Huents_cap]
     · reseal_raftLog
-    wp_apply wp_raftLog_firstIndex _ ls $$ [$Hlog] as %fi ⟨Hlog, %Hfi, #Hcut⟩
+    wp_apply wp_raftLog_firstIndex _ ls 0 $$ [$Hlog] as %fi ⟨Hlog, %Hfi, #Hcut⟩
+    · iapply storPast_zero
     by_cases Hb1 : uint.Z (i + W64 1) < uint.Z fi
     · -- below the compaction boundary: `ErrCompacted` (D19i part 1: possibly the
       -- application's, up to the floor)
@@ -157,6 +162,18 @@ theorem raftLog.term.wp_proof
         omega
       isplitr
       · ipureintro; intro Hc; exact absurd Hc HErrCompacted
+      isplitr
+      · ipureintro
+        intro _ Hsome
+        obtain ⟨sid, Hs⟩ := Option.isSome_iff_exists.1 Hsome
+        obtain ⟨Hsid, Hse, -⟩ : LogStoreOk (some sid) σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
+        have := Hsoff sid Hs
+        by_cases hi : i = sid.index'
+        · exact absurd hi (Hnotsnap sid Hs)
+        · rw [Hse, List.length_nil] at *
+          rw [Hsid] at *
+          have : uint.Z i ≠ uint.Z sid.index' := fun h => hi (by word)
+          omega
       isplitr
       · iright; ileft; iexact ErrCompacted
       by_cases Hr : uint.Z ls.prev.index' ≤ uint.Z i ∧
@@ -184,6 +201,8 @@ theorem raftLog.term.wp_proof
       isplitr
       · ipureintro; intro Hc; exact absurd Hc HErrUnavailable
       isplitr
+      · ipureintro; exact fun _ _ => .inr (by omega)
+      isplitr
       · iright; iright; iexact ErrUnavailable
       ileft; ipureintro; right; omega
     -- in range, and not in the unstable window: ask the `Storage`
@@ -209,7 +228,7 @@ theorem raftLog.term.wp_proof
       Hidx Hnowrap Hb1 Hb2 Hfi Hli Hcm Hap Hstore
       Hapg Hip Hsip Hsipn Hasz Hamx Hipb Hpersist Happlying Hpaused Huoff Hstor Hpend Hfl
       Hlent Hq Hprel Hsat Hfr
-    iclear HisStorage HLastIndex HFirstIndex HTerm HEntries Hbounded HSnapshot
+    iclear HisStorage HLastIndex HFirstIndex HTerm HEntries HcutLe Hbounded HSnapshot
       Hl_logger
       Hu_logger Husnap Hpksn Hcut
     clear lv uv' isv fi li σ
@@ -224,14 +243,16 @@ theorem raftLog.term.wp_proof
     obtain ⟨Hsp, Hstored, -⟩ : LogStoreOk none σ ls.prev ls.sents ls.uents := Hs ▸ Hstore
     have Hstlen := Hstored.length_le
     take_storage Hs
-    wp_apply HTerm $$ %σ %i %errCompacted [$HStorage] as %t2 %err2 ⟨Ht2, HStorage⟩
+    wp_apply HTerm $$ %σ %i %errCompacted %(0 : Int) [$HStorage] as %t2 %err2 ⟨Ht2, HStorage⟩
     · isplitr
       · ipureintro; rw [Hsp]; omega
       isplitr
       · ipureintro; exact pendFrom_of_logOk σ ls Hpend Hs _ (by omega)
-      iexact ErrCompacted
+      isplitr
+      · iexact ErrCompacted
+      ileft; ipureintro; omega
     icases Ht2 with (%Ht2 | ⟨%Ht2, #Hcut⟩)
-    · obtain ⟨rfl, Ht2⟩ := Ht2
+    · obtain ⟨rfl, Ht2, -⟩ := Ht2
       rw [Hsp] at Ht2
       wp_auto
       rw [← Hstok]
@@ -242,6 +263,8 @@ theorem raftLog.term.wp_proof
       · ipureintro; exact ⟨fun _ => ⟨Hrange.1, by omega⟩, fun _ _ => rfl⟩
       isplitr
       · ipureintro; exact fun _ => termAt_visible _ _ _ _ _ _ Hstored Hrange Ht2
+      isplitr
+      · ipureintro; exact fun h => absurd rfl h
       isplitr
       · ileft; ipureintro; rfl
       ileft; ipureintro; left; rfl
@@ -261,6 +284,8 @@ theorem raftLog.term.wp_proof
       exact ⟨fun Hc => absurd Hc Hecn, fun _ Hge => by exfalso; omega⟩
     isplitr
     · ipureintro; intro Hc; exact absurd Hc Hecn
+    isplitr
+    · ipureintro; intro _ h; cases h
     isplitr
     · iright; ileft; iexact ErrCompacted
     iright

@@ -240,7 +240,7 @@ theorem ant_viewNow (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
   iunfold nodeInv at Hk
-  icases Hk with ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hvi, %hn, Hcs⟩
+  icases Hk with ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hvi, Hep, %hn, Hcs⟩
   unfold viewH
   ihave %hvv := ghostVar_agree _ _ _ _ _ $$ Hvi Hv
   have hgi : (↑gprotN : CoPset) ⊆ (⊤ : CoPset) \ ↑antN := by unfold gprotN antN; solve_ndisj
@@ -252,12 +252,12 @@ theorem ant_viewNow (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   ihave ⟨Hq, -⟩ := BigSepL.bigSepL_cons.1 $$ Hq
   ihave HM := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M j)) %(fun _ _ => rfl) Hq
-  ihave Hk : nodeAt ac X k i $$ [Hs Ht Hr Hvi Hcs]
+  ihave Hk : nodeAt ac X k i $$ [Hs Ht Hr Hvi Hep Hcs]
   · unfold nodeAt nodeInv viewH
     iexists x
     isplitr; · ipureintro; exact hx
     iexists n, r, w, Rm
-    iframe Hs Ht Hr Hvi Hcs
+    iframe Hs Ht Hr Hvi Hep Hcs
     ipureintro; exact hn
   ihave #Hf := nodes_frame (GF := GF) ac X X k i hik hp.2.2.2.1 (fun _ _ => rfl) (fun _ _ => rfl) rfl
   ihave Hnodes := Hrest $$ %(nodeAt (GF := GF) ac X) Hf Hk
@@ -332,7 +332,7 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ, Hvf, Hxv⟩
   imod appH_update ac.γ i v.applied k0 idx ⊤ $$ [Happ Hap0] with ⟨%hva, Happ, Hap0⟩
   · iframe Happ Hap0
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
@@ -376,7 +376,7 @@ theorem antV_apply (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
   iframe Hap0
   iunfold antRV
   iexists { v with applied := idx }
-  iframe Hidle Hrs Harm Hrole Happ Hvf
+  iframe Hidle Hrs Harm Hrole Happ Hvf Hxv
   isplitr
   · ipureintro; exact hann
   isplitr

@@ -79,6 +79,8 @@ theorem ownRaftGhost_leader_last1 (γ : RaftNames) (id : w64) (s : PState) :
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 /-- An accepting `MsgAppResp`'s acknowledgement (`isMessage`). -/
 theorem isMessage_appResp_acked (γ : RaftNames) (m : Msg) :
@@ -135,6 +137,8 @@ theorem ownRaftGhost_matched_ack (γ : RaftNames) (id : w64) (s : PState) (v i :
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 end xt
 

@@ -65,6 +65,30 @@ local macro "tyd" : tactic => `(tactic| simp [sentTypes, MsgReadIndex, MsgProp, 
   MsgSnap, MsgTransferLeader, MsgTimeoutNow])
 
 set_option hygiene false in
+/-- (2026-12-01, #66 T2 phase 4b: F3) A queued `MsgApp`'s or `MsgSnap`'s `MsgF3Q`, from `SendOk`'s
+`MsgApp` clause (`Hf3a`) or `SnapOut`'s (`Hf3s`), at the stamped message (its term `s.term`). -/
+local macro "f3_tac" : tactic => `(tactic| (
+  constructor
+  · intro h
+    first
+    | (rcases Hf3a Hvt with (hA' | hA')
+       · left; intro e he
+         first | exact hA' e he | (simp only; exact hA' e he) | (simp only [Hte1]; exact hA' e he)
+       · right
+         first | exact hA' | (simp only [Hto1]; exact hA') | (simp only; rw [Hto1]; exact hA'))
+    | (exfalso; revert h
+       first | (simp only [Hty1, HSnap]; tyd; done) | (simp only; tyd; done) | (tyd; done))
+  · intro h
+    first
+    | (exfalso; revert h
+       first | (simp only [Hty1, Hvt]; tyd; done) | (simp only; tyd; done) | (tyd; done))
+    | (rcases Hf3s with (hS | hS)
+       · left; intro sv' hsv
+         first | (cases hsv; exact hS) | (obtain rfl := Option.some.inj hsv; simp only; exact hS)
+       · right
+         first | exact hS | (simp only [Hto1]; exact hS) | (simp only; rw [Hto1]; exact hS))))
+
+set_option hygiene false in
 /-- (raft-final, 2026-10-29) The queued message's facts (`XfOk`'s): `SentMsgShape`, `AppFrom` and
 no transfer request -- its fields from the case's facts `args`, the node's id nonzero (`Hidnz`), its
 term past `0` (`SendOk`'s `Hstz`, or the caller's `Hmterm`). (Case (c), the transfer messages, by
@@ -125,8 +149,12 @@ local macro "sent_tac " "[" args:Lean.Parser.Tactic.simpLemma,* "]" ft:term : ta
     | (simp only; simp [mtypeOf]; done)
     | (simp only [Hty1]; rw [Hty]; exact Option.some_ne_none _)
   -- (antithesis parity B1, Q3) not a transfer message: `XQOk` vacuous (case (c) by hand)
-  · exact XQOk.of_ne (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd))
-      (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd))
+  · refine XQOk.of_ne (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd))
+      (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd)) ?_
+    -- (2026-12-01, #66 T2 phase 4b: F3) an append's or snapshot's term (`SendOk`'s, `SnapOut`'s)
+    first
+    | (apply MsgF3Q.of_ne <;> intro h <;> (try simp only [Hty1, $args,*] at h) <;> revert h <;> tyd <;> done)
+    | f3_tac
   -- (2026-11-24, the lifetime law) a `MsgSnap` past the attachment's term floor (`SendOk`'s `Hlt0`)
   · intro h; simp only [Hty1, Hte1, $args,*] at h ⊢
     all_goals first | exact Hlt0 | exact absurd h (by tyd) | trivial))
@@ -439,7 +467,7 @@ theorem raft.send.wp_proof
     · exact absurd Hf Hne3
   unfold SendOk at Hok
   rcases Hok with ⟨ty, Hvoty, Hty, Hmterm, Hself, Hself2, Htc, rfl⟩ |
-    ⟨ty, Hlty, Hty, Hmterm, Hself, Hstz, rfl⟩ |
+    ⟨ty, Hlty, Hty, Hmterm, Hself, Hstz, Hf3a, rfl⟩ |
     (⟨HSnap, Hsents, Hsctx, Hmterm, Hself, HnsF, Hstz, Hlt0⟩ | ⟨Htt, Htn, Hents0, Hctx0, Hmterm, Hzf, Hself, rfl, Hxw, Hxt, Hxs, Hxsrc⟩) |
     ⟨HAR, Hmterm, Hstz, Hself2, rfl⟩ |
     (⟨HProp, Hmterm, Hself, rfl⟩ | ⟨HRI, Hmterm, Hself, rfl⟩)
@@ -547,7 +575,7 @@ theorem raft.send.wp_proof
     -- snapshot's, `absSnapFrom`, at the message's snapshot `sv`.
     have Hs := Hsrc (by rw [HSnap]; tyne) (by rw [HSnap]; tyne) (by rw [HSnap]; tyne)
     subst Hs
-    obtain ⟨sv, rfl, rfl⟩ := Hsn HSnap
+    obtain ⟨sv, rfl, rfl, Hf3s⟩ := Hsn HSnap
     getters [HSnap, Hmterm, Hself]
     send_tail ownRaftPhysC_msgs
     ihave Hphys := Hback $$ %q' %ml %_ %_ Hf Hq Hq_cap Hm [] [] [] [] [] []
@@ -595,7 +623,11 @@ theorem raft.send.wp_proof
       refine ⟨⟨?_, by rw [Hfr1]; exact Hsrc0, ⟨fun h => ?_, fun _ => by subst Hm1; exact Hzf⟩,
         fun h hz => ?_, ?_, fun h => ?_,
         fun _ => ⟨Hents0, Hctx0⟩, Hrs⟩, fun h => ?_, fun h => ?_, fun htr => ?_,
-        fun hx => absurd (Hxs.symm.trans hx) Bool.noConfusion, ⟨fun h => ⟨?_, ?_⟩, fun h => ⟨?_, ?_⟩, fun h => ?_, fun h => ?_⟩,
+        fun hx => absurd (Hxs.symm.trans hx) Bool.noConfusion, ⟨fun h => ⟨?_, ?_⟩, fun h => ⟨?_, ?_⟩, fun h => ?_, fun h => ?_,
+          -- (F3) neither an append nor a snapshot
+          MsgF3Q.of_ne
+            (fun h => by rcases Htt with h' | h' <;> (try simp only [Hty1] at h) <;> rw [h'] at h <;> exact absurd h (by tyd))
+            (fun h => by rcases Htt with h' | h' <;> (try simp only [Hty1] at h) <;> rw [h'] at h <;> exact absurd h (by tyd))⟩,
         fun h => ?_⟩
       · rcases Htt with h | h <;> rw [h] <;> simp [sentShapeTypes]
       · rcases Htt with h' | h' <;> rw [h'] at h <;> exact absurd h (by tyd)

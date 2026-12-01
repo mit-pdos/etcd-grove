@@ -293,41 +293,94 @@ theorem entB_sentFrag (γ : AntNames) (i : SID) (k : SpscNames) (e : Ent) (h : e
   · simp only [entB, stB]; iintro ⟨-, H⟩; iframe H
   · simp only [entB, stB]; iintro ⟨-, H⟩; iframe H
 
-/-- Three halves of a ghost variable cannot be held. -/
-theorem ghostVar_three {A : Type} [Pos.Countable A] (g : GName) (a b c : A) :
-    ghostVar (GF := GF) g (1 : Qp).half a ∗ ghostVar g (1 : Qp).half b ∗ ghostVar g (1 : Qp).half c ⊢ iprop(False) := by
-  iintro ⟨H1, H2, H3⟩
-  icombine H1 H2 gives %h
-  obtain ⟨-, rfl⟩ := h
-  ihave H := (ghostVar_split_half g 1 a).2 $$ [H1 H2]
-  · isplitl [H1]
-    · iexact H1
-    · iexact H2
-  icombine H H3 gives %h'
-  exfalso
-  have h1 := h'.1
-  simp only [Qp.le_iff, Qp.val_add, Qp.val_one, Qp.val_half] at h1
-  grind
-
 /-- (helper he) The slot's extras across an entry's stage moved within the answered ones. -/
 theorem slotX_set (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
     (o : Option SpscNames) (k : SpscNames) (e e' : Ent) (he : E.lookup k = some e) (hm : e'.m = e.m)
-    (hcl : e'.cl = e.cl) (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) :
+    (hcl : e'.cl = e.cl) (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) (hst : e'.st = e.st) :
     slotX (GF := GF) γ i FD E o ⊢ slotX γ i FD ((E.delete k).insert k e') o := by
   unfold slotX
-  iintro ⟨%f, %RP, H1, H2, H3, H4, H5, %h⟩
+  iintro ⟨%f, %RP, H1, H2, H3, H4, H5, H6, %h⟩
   iexists f, RP
-  rw [GMap.insert_delete, openMsg_insert_same o he hm]
-  iframe H1 H2 H3 H4 H5
+  rw [GMap.insert_delete, openMsg_insert_same o he hm, taOf_insert_same o he (by rw [hm, hst])]
+  iframe H1 H2 H3 H4 H5 H6
   ipureintro
   exact slotXOk_set h k e e' he hcl hpe hpe'
 
+/-- (#68 H2b, helper ia: §12.8.f T-2) The slot's extras across an entry's stage moved within the answered ones, with the
+slot's half of the answered TimeoutNow out (the caller moves it with the role invariant's). -/
+theorem slotX_setTa (γ : AntNames) (i : SID) (FD : GMap SpscNames (NetMsg × Bool × Nat × Img)) (E : GMap SpscNames Ent)
+    (o : Option SpscNames) (k : SpscNames) (e e' : Ent) (he : E.lookup k = some e) (hm : e'.m = e.m)
+    (hcl : e'.cl = e.cl) (hpe : e.st ≠ .pend) (hpe' : e'.st ≠ .pend) :
+    slotX (GF := GF) γ i FD E o ⊢ taH γ i (taOf E o) ∗
+      (taH γ i (taOf ((E.delete k).insert k e') o) -∗ slotX γ i FD ((E.delete k).insert k e') o) := by
+  unfold slotX
+  iintro ⟨%f, %RP, H1, H2, H3, H4, H5, H6, %h⟩
+  iframe H6
+  iintro H6
+  iexists f, RP
+  rw [GMap.insert_delete, openMsg_insert_same o he hm]
+  iframe H1 H2 H3 H4 H5 H6
+  ipureintro
+  exact slotXOk_set h k e e' he hcl hpe hpe'
+
+/-- (helper ia: T-2) **The answered TimeoutNow on `k`, sent**: `some (false, k)` becomes `some (true, k)`; any other
+value is kept. -/
+def sentOf (k : SpscNames) (t : Option (Bool × SpscNames)) : Option (Bool × SpscNames) :=
+  if t = some (false, k) then some (true, k) else t
+
+/-- (helper ia) `sentOf` at a TimeoutNow, nothing at another request. -/
+def sentOfM (k : SpscNames) (m : NetMsg) (t : Option (Bool × SpscNames)) : Option (Bool × SpscNames) :=
+  match m with
+  | .tn _ => sentOf k t
+  | _ => t
+
+/-- (helper ia) The entry `k` sent from answered: the open entry's TimeoutNow stage moves by `sentOfM`. -/
+theorem taOf_sent (E : GMap SpscNames Ent) (o : Option SpscNames) (k : SpscNames) (e : Ent) (cl : Bool)
+    (he : E.lookup k = some e) (hst : e.st = .ans) :
+    taOf ((E.delete k).insert k ⟨e.m, .sent, cl, false⟩) o = sentOfM k e.m (taOf E o) := by
+  rw [GMap.insert_delete]
+  rcases o with _ | k'
+  · rcases hm : e.m with _ | _ | _ | c | _ <;> simp [taOf, sentOfM, sentOf]
+  · by_cases hk : k = k'
+    · subst hk
+      simp only [taOf, GMap.lookup_insert, he, hst]
+      rcases hm : e.m with _ | _ | _ | c | _ <;> simp [taOfM, sentOfM, sentOf]
+    · simp only [taOf, GMap.lookup_insert_ne _ _ hk]
+      have hne : ∀ b, taOf E (some k') ≠ some (b, k) := by
+        intro b h
+        simp only [taOf] at h
+        cases hl : E.lookup k' with
+        | none => rw [hl] at h; cases h
+        | some e' =>
+          rw [hl] at h
+          rcases hm' : e'.m with _ | _ | _ | c | _ <;> rcases hs' : e'.st with _ | _ | _ <;>
+            simp [taOfM, hm', hs'] at h <;> exact hk h.2.symm
+      show taOf E (some k') = sentOfM k e.m (taOf E (some k'))
+      rcases hm : e.m with _ | _ | _ | c | _ <;> simp only [sentOfM, sentOf]
+      rw [if_neg (hne false)]
+
 /-! ## The hooks -/
 
+/-- (#68 H2b, helper ia: notes §12.8.f G2) **What a TimeoutNow's channel carries**: a sync window of the node closed before
+its set (the deliverer's sync, `ant_syncLaw2`); nothing for another request. -/
+def chX (γd : SID → RoleD) (i : SID) : NetMsg → IProp GF
+  | .tn _ => synW2 (γd i)
+  | _ => iprop(True)
+
+instance chX_persistent γd i m : Persistent (chX (GF := GF) γd i m) := by
+  cases m <;> (unfold chX; infer_instance)
+
+/-- (helper ia: §12.8.f T-1, T-2) **The response law's continuation's token** at a TimeoutNow answered on `k`: its half of
+the answered unsent TimeoutNow (`AntNames.xo`), given back at the send for raft's half of the TimeoutNow token. -/
+def xoTk (γ : AntNames) (i : SID) (k : SpscNames) : NetMsg → IProp GF
+  | .tn _ => ghostVar (γ.xo i) (1 : Qp).half (some k)
+  | _ => iprop(True)
+
 /-- **Raft's `chan`** (the deployment's): the flight map's exclusive pending fragment of the response channel `γc`, the
-report protocol's invariant with it (raft's response law opens it). -/
-def antChan (ac : AntCtx GF) (i : SID) (m : NetMsg) (γc : SpscNames) : IProp GF :=
-  iprop(γc ↪[ac.γ.fl i] (m, FSt.pend) ∗ antInv ac)
+report protocol's invariant with it (raft's response law opens it); (#68 H2b, helper ia: §12.8.f G2) at a TimeoutNow,
+`chX`: a sync window closed before the set. -/
+def antChan (ac : AntCtx GF) (γd : SID → RoleD) (i : SID) (m : NetMsg) (γc : SpscNames) : IProp GF :=
+  iprop(γc ↪[ac.γ.fl i] (m, FSt.pend) ∗ antInv ac ∗ chX γd i m)
 
 /-- **Raft's `done`** (the deployment's, persistent): the record of the answer to `m` on `γc`, made at the image `im` it
 is fresh over. -/
@@ -340,16 +393,191 @@ instance antDone_persistent γ i m γc ok rt : Persistent (antDone (GF := GF) γ
 theorem antN_durN : (↑antN : CoPset) ⊆ ⊤ \ ↑durN := by
   unfold antN durN raftN; solve_ndisj
 
+/-- (helper hx: X3) The response law's mask, which leaves out raft's `state` cell too. -/
+theorem antN_durN_stateN : (↑antN : CoPset) ⊆ (⊤ \ ↑durN) \ ↑stateN := by
+  unfold antN durN stateN raftN; solve_ndisj
+
+/-- (#68 H2b, helper hx: §12.8.e row K1) **The deployment's `tie` hook**: the tie of raft's pending-write record, with
+the node's role invariant (of some raft context: XR reads no raft name), which raft's response law opens at a
+TimeoutNow (the law is a pure premise of `NewRaft`, so the hook is how it reaches the invariant). -/
+def tieX (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : SID → GName) (γd : SID → RoleD) (i : SID) (g : GName) :
+    IProp GF :=
+  iprop(tieF γ i g ∗ ∃ rc' : RCtx GF, inv roleRN (roleSI γ γg γr (γo i) (γd i) rc' i))
+
+instance tieX_persistent γ γg γr γo γd i g : Persistent (tieX (GF := GF) γ γg γr γo γd i g) := by
+  unfold tieX tieF; infer_instance
+
+theorem roleRN_resp : (↑roleRN : CoPset) ⊆ (⊤ \ ↑durN) \ ↑stateN := by
+  unfold roleRN durN stateN raftN; solve_ndisj
+
+theorem roleRN_respA : (↑roleRN : CoPset) ⊆ ((⊤ \ ↑durN) \ ↑stateN) \ ↑antN := by
+  unfold roleRN durN stateN raftN antN; solve_ndisj
+
+theorem roleRN_top : (↑roleRN : CoPset) ⊆ ⊤ \ ↑antN := by
+  unfold roleRN antN; solve_ndisj
+
+/-- (#68 H2b, helper hx: §12.8.d K1, row T-1) **The TimeoutNow token granted at the answer**: X3 lends the mirror at
+`Candidate` and `ready` (nothing pending), so the role invariant's mirror is `Candidate`, nothing is pending, and a sync
+in its window read `Candidate` (`PWin`); the token moves to `true` with XR. (#68 H2b, helper ia: §12.8.f T-1, G1, G2) Raft's
+half of the token is parked in the role invariant until the send (`xoR`, the continuation's `xoTk`), and the answered
+TimeoutNow on `k` recorded (`taH`, the slot's half given at `none`): a sync window closed before the set (the channel's
+`chX`), so the role reported is the mirror's, `candidate` (`REq`). -/
+theorem ant_tnGrant (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : SID → RoleD) (rc rc' : RCtx GF)
+    (i : SID) (hel : ElAt rc i γ γg (γd i)) (m : NetMsg) (b : Bool) (k : SpscNames) (E : CoPset) (hE : ↑roleRN ⊆ E) :
+    inv roleRN (roleSI γ γg γr γo (γd i) rc' i) ∗ tnArg rc.hk i m b ∗ chX γd i m ∗ taH γ i none ⊢
+      |={E}=> tnArgR rc.hk i m ∗ taH γ i (taOfM k m .ans) ∗ xoTk γ i k m := by
+  rcases m with _ | _ | _ | c | _
+  all_goals simp only [tnArg, tnArgR, chX, taOfM, xoTk]
+  all_goals try (iintro ⟨-, -, -, Hta⟩; imodintro; iframe Hta; done)
+  all_goals try (iintro ⟨-, -, -, Hta⟩; imodintro; iframe Hta; isplitl <;> itrivial; done)
+  rw [hel.tn b, hel.role, hel.ready]
+  iintro ⟨#Hsi, ⟨Hb, Hm, Hrd⟩, #Hs2, Hta⟩
+  unfold antRoleS antReadyS
+  imod Hm with ⟨%hmv, Hm⟩
+  imod Hrd with ⟨%T0, Hrd⟩
+  imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn, %pin, %pk, %lt, %kc, %M, %mm, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
+    Hpv, Htn, %hM⟩
+  icombine Hmi Hm gives %hmm
+  obtain ⟨-, hmm⟩ := hmm
+  subst hmm
+  icombine Hp Hrd gives %hp
+  obtain ⟨-, hp⟩ := hp
+  simp only [Prod.mk.injEq] at hp
+  obtain ⟨hp, -⟩ := hp
+  subst hp
+  have hpk : ∀ st f q, pk = some (st, f, q) → st = stCandidate := by
+    intro st f q h
+    have hw := hM.2.1.2.2.2 st f (by rw [h]; rfl)
+    cases f
+    · rcases hw.2 rfl with ⟨h1, -⟩ | ⟨-, h2⟩
+      · exact h1.symm
+      · cases h2
+    · obtain ⟨-, x, hx⟩ := hw.1 rfl
+      cases hx
+  -- (G2) a sync window closed: the role reported is the mirror's
+  unfold synW2
+  ihave %hsv := monoNatLbOwn_valid _ _ _ _ $$ Hsa Hs2
+  have hsy : 2 ≤ sy := hsv.2
+  have hr : r = candidate := by
+    have := (hM.2.1.2.2.1 (by omega) (Or.inr hsy)).1 rfl
+    rw [this]; exact roleNameV_stCandidate'
+  -- (G1) nothing answered unsent (raft's half lent), then raft's half parked
+  ihave ⟨Hb, %a, %fs, %fo, Ha, Hfs, Hfo, Hxo, Hxv, %hrel⟩ := tnPart_noXo γ i r stCandidate none pk sy b $$ [Hb Htn]
+  · iframe
+  unfold taH
+  icombine Ha Hta gives %ha
+  obtain ⟨-, ha⟩ := ha
+  subst ha
+  -- (#68 H2b, helper ib: §12.8.f K1, M-2) the token granted, with XQ and XV's answered disjunct
+  imod xvP_on γ i _ b k r pk rfl hr hpk $$ [Hb Hxv] with ⟨Hb, Hxv⟩
+  · iframe
+  imod ghostVar_update_halves (some (false, k)) (γ.ta i) _ _ $$ Ha Hta with ⟨Ha, Hta⟩
+  unfold xoB
+  icases Hxo with ⟨Hx1, (%hx | Hx2)⟩
+  · exact absurd rfl hx
+  imod ghostVar_update_halves (some k) (γ.xo i) _ _ $$ Hx1 Hx2 with ⟨Hx1, Hx2⟩
+  imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hb Hxv] with -
+  · unfold roleSI
+    iexists r, opn, pin, pk, lt, kc, M, stCandidate, none, pt, sy
+    iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
+    isplitl [Ha Hfs Hfo Hx1 Hb Hxv]
+    · unfold tnPart xoB xoR taH
+      iexists some (false, k), fs, fo, some k
+      iframe Ha Hfs Hfo Hx1 Hb Hxv
+      isplitr; · ileft; ipureintro; simp
+      ipureintro; exact tnRel_grant k hrel rfl hr hsy hpk
+    ipureintro; exact hM
+  imodintro
+  iframe Hta Hx2
+  isplitl [Hm]
+  · inext; iframe Hm; ipureintro; exact hmv
+  inext; iexists T0; iexact Hrd
+
+/-- (helper ia: §12.8.f T-2) **The answer sent** (on `k`): the continuation's token gives raft's half of the TimeoutNow
+token back out of the role invariant, and the answered TimeoutNow (the slot's half at `t`) moves to sent if it is still
+open (`sentOfM`; else its reply was reported first). -/
+theorem ant_tnSendX (γ : AntNames) (γg : GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc rc' : RCtx GF)
+    (i : SID) (hel : ElAt rc i γ γg γd) (m : NetMsg) (k : SpscNames) (t : Option (Bool × SpscNames)) (E : CoPset)
+    (hE : ↑roleRN ⊆ E) :
+    inv roleRN (roleSI γ γg γr γo γd rc' i) ∗ xoTk γ i k m ∗ taH γ i t ⊢
+      |={E}=> tnRet rc.hk i m ∗ taH γ i (sentOfM k m t) := by
+  rcases m with _ | _ | _ | c | _
+  all_goals simp only [xoTk, tnRet, sentOfM]
+  all_goals try (iintro ⟨-, -, Hta⟩; imodintro; iframe Hta; done)
+  all_goals try (iintro ⟨-, -, Hta⟩; imodintro; iframe Hta; itrivial; done)
+  rw [hel.tn true]
+  iintro ⟨#Hsi, Hk, Hta⟩
+  imod inv_acc_timeless hE $$ Hsi with ⟨HS, Hclose⟩
+  iunfold roleSI at HS
+  icases HS with ⟨%r, %opn, %pin, %pk, %lt, %kc, %M, %mm, %p, %pt, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, Hc1,
+    Hpv, Htn, %hM⟩
+  unfold tnPart xoB taH
+  icases Htn with ⟨%a, %fs, %fo, %xo, Ha, Hfs, Hfo, ⟨Hx1, Hxo⟩, Hb, Hxv, %hrel⟩
+  icombine Hx1 Hk gives %hx
+  obtain ⟨-, hx⟩ := hx
+  subst hx
+  unfold xoR
+  imod ghostVar_update_halves (none : Option SpscNames) (γ.xo i) _ _ $$ Hx1 Hk with ⟨Hx1, Hk⟩
+  icombine Ha Hta gives %ha
+  obtain ⟨-, ha⟩ := ha
+  subst ha
+  by_cases hs : a = some (false, k)
+  · subst hs
+    imod ghostVar_update_halves (some (true, k)) (γ.ta i) _ _ $$ Ha Hta with ⟨Ha, Hta⟩
+    -- (#68 H2b, helper ib) the token's part: the answer moved within its channel
+    ihave Hxv := xvP_mono γ i (some (false, k)) (some (true, k)) r r mm mm pk pk
+      (fun _ _ _ _ h => xvRel_a h (by simp) (fun b k' e => by
+        simp only [Option.some.injEq, Prod.mk.injEq] at e; exact ⟨true, by rw [e.2]⟩)) $$ Hxv
+    imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hk Hxv] with -
+    · unfold roleSI
+      iexists r, opn, pin, pk, lt, kc, M, mm, p, pt, sy
+      iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
+      isplitl [Ha Hfs Hfo Hx1 Hk Hxv]
+      · unfold tnPart xoB xoR taH
+        iexists some (true, k), fs, fo, none
+        iframe Ha Hfs Hfo Hx1 Hxv
+        isplitl [Hk]; · iright; iexact Hk
+        ipureintro; exact tnRel_sent k hrel
+      ipureintro; exact hM
+    imodintro
+    iframe Hb
+    simp only [sentOf, ite_true]
+    iexact Hta
+  · imod Hclose $$ [Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv Ha Hfs Hfo Hx1 Hk Hxv] with -
+    · unfold roleSI
+      iexists r, opn, pin, pk, lt, kc, M, mm, p, pt, sy
+      iframe Hr Ho HM Hw Hmi Hp Hsa Hsr Hc1 Hpv
+      isplitl [Ha Hfs Hfo Hx1 Hk Hxv]
+      · unfold tnPart xoB xoR taH
+        iexists a, fs, fo, none
+        iframe Ha Hfs Hfo Hx1 Hxv
+        isplitl [Hk]; · iright; iexact Hk
+        ipureintro
+        refine tnRel_sentEnded hrel (fun k' hk' => ?_)
+        have := hrel.ax k' hk'
+        simp only [Option.some.injEq] at this
+        subst this
+        exact hs hk'
+      ipureintro; exact hM
+    imodintro
+    iframe Hb
+    simp only [sentOf, hs, ite_false]
+    iexact Hta
+
 /-- (helper ha) **Raft's response law** (`core.respLaw`, rows C1-C5, D1-D4), at the deployment's hooks. -/
 theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (rc : RCtx GF)
-    (i : SID) (hi : i ∈ ac.ids) (hchan : rc.hk.net.chan = antChan ac) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
-    (htie : rc.hk.net.tie = tieF ac.γ) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m)) :
+    (i : SID) (hi : i ∈ ac.ids) (γd : SID → RoleD) (hchan : rc.hk.net.chan = antChan ac γd) (hdone : rc.hk.net.done = fun j m γc ok rt => iprop(<pers> antDone ac.γ j m γc ok rt))
+    (γr γo : SID → GName)
+    (htie : rc.hk.net.tie = tieX ac.γ ac.γg γr γo γd) (hfl : rc.hk.net.flight = fun j m => ftH ac.γ j (some m))
+    (hel : ElAt rc i ac.γ ac.γg (γd i)) :
     respLaw ac.γg rc i := by
-  intro m ok rt A B im γc _ hfi
+  intro m ok rt A B im γc st b _ hfi
   rw [hchan, hdone, htie, hfl]
-  unfold antChan
-  iintro ⟨#Htie, Hft, ⟨Hfr, #Hinv⟩, HL, HS, Hq, Hpw⟩
-  imod ant_slotAcc ac γa hlk (⊤ \ ↑durN) antN_durN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
+  unfold antChan tieX
+  iintro ⟨⟨#Htie, %rc', #Hsi⟩, Hft, ⟨Hfr, #Hinv, #Hcx⟩, HL, HS, Hq, Hpw, Hro, Htn⟩
+  imod ant_slotAcc ac γa hlk ((⊤ \ ↑durN) \ ↑stateN) antN_durN_stateN i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
   unfold imgQ
   icombine Hq0 Hq gives %hq
   have hm0 : m0 = im := hq.2
@@ -357,7 +585,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   iunfold srvSlot at Hsl
   icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
   iunfold slotX at Hx
-  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, Hvo, %hx⟩
+  icases Hx with ⟨%f, %RP, Hf, -, Hrp, Hrpm, Hvo, Hta, %hx⟩
   unfold ftH
   ihave %hf := ghostVar_agree _ _ _ _ _ $$ Hf Hft
   subst hf
@@ -374,6 +602,13 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     have := DFrac.valid_op_own hv.1
     simp at this
   have hecl' : e.cl = false := by cases h : e.cl <;> simp_all
+  have ho : o = some γc := (hok.opn γc e he).1 hecl'
+  -- (#68 H2b, helper hx: §12.8.d K1; helper ia: §12.8.f T-1) at a TimeoutNow, the token granted (X3's mirror and
+  -- `ready`, the role invariant), raft's half parked and the answer recorded (the slot's half of `taH`)
+  ihave Hta : taH ac.γ i none $$ [Hta]
+  · rw [ho, taOf_open he, hes, taOfM_pend]; iexact Hta
+  imod ant_tnGrant ac.γ ac.γg γr (γo i) γd rc rc' i hel _ b γc _ roleRN_respA $$ [Hsi Htn Hcx Hta] with ⟨Htn, Hta, Hxo⟩
+  · iframe Hsi Htn Hcx Hta
   -- (D1) the flight token absorbed: both halves at `none`
   imod ghostVar_update_halves (none : Option NetMsg) (ac.γ.ft i) _ _ $$ Hf Hft with ⟨Hf, Hft⟩
   -- (C4) no deposit: a deposit's quarter is of the tied record, raft's half at `none`
@@ -412,16 +647,17 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .ans, e.cl, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm Hvo] with -
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hft Hrp Hrpm Hvo Hta] with -
   · unfold srvSlot
     iexists a, Md, kc, F.insert γc (e.m, FSt.ans), FD.insert γc (e.m, ok, rt, m0), (EE.delete γc).insert γc ⟨e.m, .ans, e.cl, false⟩, o
     iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
-    isplitl [Hf Hft Hrp Hrpm Hvo]
+    isplitl [Hf Hft Hrp Hrpm Hvo Hta]
     · unfold slotX
       iexists none, RP
       unfold ftB ftH
-      rw [GMap.insert_delete, openMsg_insert_same (e' := ⟨e.m, .ans, e.cl, false⟩) o he rfl]
-      iframe Hf Hft Hrp Hrpm Hvo
+      rw [GMap.insert_delete, openMsg_insert_same (e' := ⟨e.m, .ans, e.cl, false⟩) o he rfl, ho,
+        taOf_open (GMap.lookup_insert EE γc (⟨e.m, .ans, e.cl, false⟩ : Ent))]
+      iframe Hf Hft Hrp Hrpm Hvo Hta
       ipureintro
       exact slotXOk_ans hx.2 γc e ⟨e.m, .ans, e.cl, false⟩ he hecl' hecl' _
     ipureintro
@@ -436,7 +672,9 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     isplitr; · ipureintro; exact hfi
     iexact Hdone
   iframe HL HS Hq
-  -- (D1-D4) at the send: the stage's fragment back, the half returned, the producer's token kept
+  iframe Htn
+  -- (D1-D4) at the send: the stage's fragment back, the half returned, the producer's token kept;
+  -- (helper hk: X2) the role's quarter, parked until the send, back
   iintro %r Hpr
   imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m1, Hq1, Hsl, Hcl⟩
   iunfold srvSlot at Hsl
@@ -458,7 +696,15 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
   ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .sent, e2.cl, false⟩)
     ((gmap_get?_eq _ γc).trans (GMap.lookup_delete EE2 γc))).2 $$ [Hk HE]
   · iframe Hk HE
-  ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp) $$ Hx
+  -- (helper ia: §12.8.f T-2) raft's half of the TimeoutNow token back, the answered TimeoutNow sent
+  ihave ⟨Hta, Hxk⟩ := slotX_setTa ac.γ i FD2 EE2 o2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl
+    (by rw [hes2]; simp) (by simp) $$ Hx
+  imod ant_tnSendX ac.γ ac.γg γr (γo i) (γd i) rc rc' i hel e.m γc _ _ roleRN_top $$ [Hsi Hxo Hta] with ⟨Hret, Hta⟩
+  · iframe Hsi Hxo Hta
+  have hts := taOf_sent EE2 o2 γc e2 e2.cl he2 hes2
+  rw [hem2] at hts
+  ihave Hx := Hxk $$ [Hta]
+  · rw [hts]; iexact Hta
   imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
   · unfold srvSlot
     iexists a2, Md2, kc2, F2.insert γc (e.m, FSt.sent), FD2, (EE2.delete γc).insert γc ⟨e.m, .sent, e2.cl, false⟩, o2
@@ -468,7 +714,7 @@ theorem ant_respLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac
     exact slotOk_set hok2 γc e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp)
       (fun h => by cases h)
   imodintro
-  iexact Hpw
+  iframe Hpw Hro Hret
 
 theorem cellH_agree (γ : AntNames) (i : SID) (o o' : Option SpscNames) :
     cellH (GF := GF) γ i o ∗ cellH γ i o' ⊢ ⌜o = o'⌝ ∗ cellH γ i o ∗ cellH γ i o' := by
@@ -560,7 +806,8 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
       ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e) (x := ⟨e.m, .sent, e.cl, true⟩)
         ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE γi))).2 $$ [Hk HE]
       · iframe Hk HE
-      ihave Hx := slotX_set ac.γ i FD EE (some γi) γi e ⟨e.m, .sent, e.cl, true⟩ he rfl rfl (by rw [hst]; simp) (by simp) $$ Hx
+      ihave Hx := slotX_set ac.γ i FD EE (some γi) γi e ⟨e.m, .sent, e.cl, true⟩ he rfl rfl (by rw [hst]; simp) (by simp)
+        (by rw [hst]) $$ Hx
       imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
       · unfold srvSlot
         iexists a, Md, kc, F, FD, (EE.delete γi).insert γi ⟨e.m, .sent, e.cl, true⟩, some γi
@@ -596,7 +843,8 @@ theorem ant_depFlight (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC 
           ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e)
             (x := ⟨e.m, .sent, e2.cl, false⟩) ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE2 γi))).2 $$ [Hk HE]
           · iframe Hk HE
-          ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γi e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp) (by simp) $$ Hx
+          ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γi e2 ⟨e.m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp)
+            (by simp) (by rw [hes2]) $$ Hx
           imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
           · unfold srvSlot
             iexists a2, Md2, kc2, F2, FD2, (EE2.delete γi).insert γi ⟨e.m, .sent, e2.cl, false⟩, o2
@@ -648,6 +896,181 @@ theorem ant_flushDep (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC a
   · iintro %γi Hcs
     iapply ant_depFlight ac γa hlk i hi g p γi
     iframe Hinv Ht Hq Hcs
+
+/-- (#68 H2b, helper ia: §12.8.f T-6) **A flush at the idle cell**, for a flusher whose `P'` the role invariant gives at
+an answered TimeoutNow not sent (`Φ`, at the slot's half of `taH`): the idle cell has none. -/
+theorem ant_flushIdleTa (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
+    (hi : i ∈ ac.ids) (P' : IProp GF) :
+    antInv ac ∗ (∀ a, ⌜∀ k, a ≠ some (true, k)⌝ -∗ taH ac.γ i a ={⊤ \ ↑antN}=∗ taH ac.γ i a ∗ P') ∗
+      cellH ac.γ i none ⊢ |={⊤}=> cellH ac.γ i none ∗ P' := by
+  iintro ⟨#Hinv, HΦ, Hcn⟩
+  imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
+  iunfold srvSlot at Hsl
+  icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
+  ihave ⟨%ho, Hc, Hcn⟩ := cellH_agree ac.γ i o none $$ [Hc Hcn]
+  · iframe Hc Hcn
+  subst ho
+  iunfold slotX at Hx
+  icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, Hta, %hx⟩
+  rw [taOf_none]
+  imod HΦ $$ %none %(fun k h => by cases h) Hta with ⟨Hta, HP⟩
+  imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvo Hta] with -
+  · unfold srvSlot
+    iexists a, Md, kc, F, FD, EE, none
+    iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+    isplitl [Hf Hfb Hrp Hrpm Hvo Hta]
+    · unfold slotX
+      iexists f, RP
+      rw [taOf_none]
+      iframe Hf Hfb Hrp Hrpm Hvo Hta
+      ipureintro; exact hx
+    ipureintro; exact hok
+  imodintro
+  iframe Hcn HP
+
+/-- (helper ia) **A sent answer's producer token back** to its entry (it was out with a flusher), the cell's half
+back (helper ha's rows F1-F3, as in `ant_depFlight`). -/
+theorem ant_sentBack (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (i : SID)
+    (hi : i ∈ ac.ids) (γi : SpscNames) (m : NetMsg) (r : RPCResponse) :
+    antInv ac ∗ γi ↪[ac.γ.fl i] (m, FSt.sent) ∗ spscProducer (V := RPCResponse) γi [r] ⊢
+      |={⊤}=> cellH ac.γ i (some γi) := by
+  iintro ⟨#Hinv, Hfr, Hpr'⟩
+  imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m1, Hq1, Hsl, Hcl⟩
+  iunfold srvSlot at Hsl
+  icases Hsl with ⟨%a2, %Md2, %kc2, %F2, %FD2, %EE2, %o2, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok2⟩
+  icombine HF Hfr gives %hF2
+  obtain ⟨e2, he2, hem2, hes2⟩ := slot_entry hok2.fl γi m .sent hF2
+  by_cases hout2 : e2.cl = false ∧ e2.out = true
+  · ihave ⟨Hk, HE⟩ := (BigSepM.bigSepM_delete (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+      ((gmap_get?_eq EE2 γi).trans he2)).1 $$ HE
+    ihave ⟨Hk, Hch⟩ := entB_out ac.γ i γi e2 hes2 hout2.1 hout2.2 $$ Hk
+    ihave Hk := entB_mkHome ac.γ i γi m e2.cl $$ [Hk Hfr Hpr']
+    · iframe Hk Hfr
+      iexists r; iexact Hpr'
+    ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+      (x := ⟨m, .sent, e2.cl, false⟩) ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE2 γi))).2 $$ [Hk HE]
+    · iframe Hk HE
+    ihave Hx := slotX_set ac.γ i FD2 EE2 o2 γi e2 ⟨m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp)
+      (by simp) (by rw [hes2]) $$ Hx
+    imod Hcl $$ Hq1 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
+    · unfold srvSlot
+      iexists a2, Md2, kc2, F2, FD2, (EE2.delete γi).insert γi ⟨m, .sent, e2.cl, false⟩, o2
+      iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
+      ipureintro
+      have h1 := slotOk_set hok2 γi e2 ⟨m, .sent, e2.cl, false⟩ he2 hem2.symm rfl (by rw [hes2]; simp)
+        (by simp) (fun h => by cases h)
+      have h2 : F2.insert γi (m, FSt.sent) = F2 := GMap.insert_id _ _ _ hF2
+      rw [h2] at h1
+      rw [GMap.insert_delete]
+      exact h1
+    imodintro
+    iexact Hch
+  · have hfo : e2.cl = true ∨ e2.out = false := by
+      cases hc2 : e2.cl <;> cases ho2 : e2.out <;> simp_all
+    ihave ⟨Hk, -⟩ := (BigSepM.bigSepM_lookup_acc (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+      ((gmap_get?_eq EE2 γi).trans he2)).1 $$ HE
+    ihave ⟨Hf2, -⟩ := entB_sentFrag ac.γ i γi e2 hes2 hfo $$ Hk
+    ihave %hv := ghostMapElem_valid_2 _ _ _ _ _ _ $$ Hfr Hf2
+    exfalso
+    have := DFrac.valid_op_own hv.1
+    simp at this
+
+/-- (#68 H2b, helper ia: §12.8.f T-6, T-6', T-6'', S-7) **A flush whose `P'` the role invariant gives** (`Φ`, at the
+slot's half of the answered TimeoutNow, not sent): at the idle cell, or a flight pending or answered, `P'` at once; at a
+sent answer (the stage `sent`, home), the producer's token out (the flusher reports the reply and ends the flight), then
+`P'` at the idle cell; a sent answer out with another flusher is refuted (three halves of the cell). -/
+theorem ant_flushTa (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (tc : TracerCtx GF)
+    (i : SID) (hi : i ∈ ac.ids) (hcell : tc.cellR = cellH ac.γ i) (P' : IProp GF) :
+    antInv ac ∗ (∀ a, ⌜∀ k, a ≠ some (true, k)⌝ -∗ taH ac.γ i a ={⊤ \ ↑antN}=∗ taH ac.γ i a ∗ P') ⊢
+      flushArg tc P' := by
+  iintro ⟨#Hinv, HΦ⟩
+  unfold flushArg flushSent
+  rw [hcell]
+  isplit
+  · iintro %b Hb Hcn
+    imod ant_flushIdleTa ac γa hlk i hi P' $$ [HΦ Hcn] with ⟨Hcn, HP⟩
+    · iframe Hinv HΦ Hcn
+    imodintro
+    iframe Hb Hcn HP
+  · iintro %γi Hcs
+    imod ant_slotAcc ac γa hlk ⊤ (by simp) i hi $$ Hinv with ⟨%m0, Hq0, Hsl, Hcl⟩
+    iunfold srvSlot at Hsl
+    icases Hsl with ⟨%a, %Md, %kc, %F, %FD, %EE, %o, Ha, Hdep, HMd, Hmd, HF, HFD, Hc, Hfrt, HE, Hx, %hok⟩
+    ihave ⟨%ho, Hc, Hcs⟩ := cellH_agree ac.γ i o (some γi) $$ [Hc Hcs]
+    · iframe Hc Hcs
+    subst ho
+    obtain ⟨e, he⟩ : ∃ e, EE.lookup γi = some e := by
+      cases h : EE.lookup γi with
+      | none => exact absurd h (hok.cell γi rfl)
+      | some e => exact ⟨e, rfl⟩
+    have hcl : e.cl = false := (hok.opn γi e he).2 rfl
+    by_cases hst : e.st = .sent
+    · cases hou : e.out
+      · -- sent home: the producer's token out
+        ihave ⟨Hk, HE⟩ := (BigSepM.bigSepM_delete (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+          ((gmap_get?_eq EE γi).trans he)).1 $$ HE
+        ihave ⟨Hk, Hfr, %r, Hpr⟩ := entB_home ac.γ i γi e hst hcl hou $$ Hk
+        ihave Hk := entB_mkOut ac.γ i γi e.m e.cl hcl $$ [Hk Hcs]
+        · iframe Hk Hcs
+        ihave HE := (BigSepM.bigSepM_insert (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+          (x := ⟨e.m, .sent, e.cl, true⟩) ((gmap_get?_eq _ γi).trans (GMap.lookup_delete EE γi))).2 $$ [Hk HE]
+        · iframe Hk HE
+        ihave Hx := slotX_set ac.γ i FD EE (some γi) γi e ⟨e.m, .sent, e.cl, true⟩ he rfl rfl (by rw [hst]; simp)
+          (by simp) (by rw [hst]) $$ Hx
+        imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx] with -
+        · unfold srvSlot
+          iexists a, Md, kc, F, FD, (EE.delete γi).insert γi ⟨e.m, .sent, e.cl, true⟩, some γi
+          iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hx
+          ipureintro
+          have h1 := slotOk_set hok γi e ⟨e.m, .sent, e.cl, true⟩ he rfl rfl (by rw [hst]; simp) (by simp)
+            (fun _ => ⟨rfl, hcl⟩)
+          have h2 : F.insert γi (e.m, FSt.sent) = F := by
+            apply GMap.insert_id
+            rw [hok.fl γi, he]; simp [hst]
+          rw [h2] at h1
+          rw [GMap.insert_delete]
+          exact h1
+        imodintro
+        iright
+        iexists r
+        iframe Hpr
+        isplitl [Hfr]
+        · iintro Hpr'
+          iapply ant_sentBack ac γa hlk i hi γi e.m r
+          iframe Hinv Hfr Hpr'
+        · iintro Hcn
+          iapply ant_flushIdleTa ac γa hlk i hi P'
+          iframe Hinv HΦ Hcn
+      · -- sent out: the lent half, the slot's and the entry's
+        ihave ⟨Hk, -⟩ := (BigSepM.bigSepM_lookup_acc (Φ := fun k e => entB (GF := GF) ac.γ i k e)
+          ((gmap_get?_eq EE γi).trans he)).1 $$ HE
+        ihave ⟨-, Hch⟩ := entB_out ac.γ i γi e hst hcl hou $$ Hk
+        unfold cellH
+        ihave Hf := ghostVar_three (ac.γ.cell i) _ _ _ $$ [Hc Hch Hcs]
+        · iframe Hc Hch Hcs
+        icases Hf with ⟨⟩
+    · -- pending or answered: `P'` now
+      iunfold slotX at Hx
+      icases Hx with ⟨%f, %RP, Hf, Hfb, Hrp, Hrpm, Hvo, Hta, %hx⟩
+      have hns : ∀ k, taOf EE (some γi) ≠ some (true, k) := by
+        intro k h
+        rw [taOf_open he] at h
+        rcases hm : e.m with _ | _ | _ | c | _ <;> rcases hs : e.st with _ | _ | _ <;>
+          simp [taOfM, hm, hs] at h hst
+      imod HΦ $$ %(taOf EE (some γi)) %hns Hta with ⟨Hta, HP⟩
+      imod Hcl $$ Hq0 [Ha Hdep HMd Hmd HF HFD Hc Hfrt HE Hf Hfb Hrp Hrpm Hvo Hta] with -
+      · unfold srvSlot
+        iexists a, Md, kc, F, FD, EE, some γi
+        iframe Ha Hdep HMd Hmd HF HFD Hc Hfrt HE
+        isplitl [Hf Hfb Hrp Hrpm Hvo Hta]
+        · unfold slotX
+          iexists f, RP
+          iframe Hf Hfb Hrp Hrpm Hvo Hta
+          ipureintro; exact hx
+        ipureintro; exact hok
+      imodintro
+      ileft
+      iframe Hcs HP
 
 end defs
 

@@ -44,19 +44,25 @@ package-level variable -- or a `nil` error and a fresh, owned snapshot, non-empt
   from the storage's state raft owned (`StoredSnapOk`), the certificate from the registry
   (`storCert`); the storage's snapshot is now the client's.
 
+(2026-12-01, #66 T2 (A)) Given a known compaction point `k` (`storPast`), the snapshot is at or past
+it, or is the pending one (the log's base): `maybeSendSnapshot` sends a snapshot at or past the peer's
+storage-backed floor (`cutFloor`).
+
 The premise: the log is compacted (its boundary non-zero), or the storage is (`storPast`), so a
 storage snapshot is non-empty. The log comes back at the same state. -/
 abbrev raftLog.snapshot.spec : Prop :=
-  ∀ (l : Loc) (ls : LogState) (esu : GoInterface),
+  ∀ (l : Loc) (ls : LogState) (esu : GoInterface) (k : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ "Hlog" ∷ ownRaftLog l ls ∗
       "#Hesu" ∷ globalAddr ErrSnapshotTemporarilyUnavailable ↦□ esu ∗
-      "#Hcompact" ∷ (⌜uint.Z ls.prev.index' ≠ 0⌝ ∨ storPast ls.storage 1) }}
+      "#Hcompact" ∷ (⌜uint.Z ls.prev.index' ≠ 0⌝ ∨ storPast ls.storage 1) ∗
+      "#Hk" ∷ storPast ls.storage k }}
     (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"snapshot")) (Val #()))
   {{ (snap : Loc) (err : GoInterface), RET (PairV #snap #err);
       ownRaftLog l ls ∗
       (⌜err = esu⌝ ∨
        (⌜err = interface.nil⌝ ∗ ∃ (sv : SnapshotM), ownSnapM snap (DFrac.own 1) sv ∗
-        ⌜sv.Metadata'.Index' ≠ W64 0⌝ ∗
+        ⌜sv.Metadata'.Index' ≠ W64 0 ∧
+          (k ≤ uint.Z sv.Metadata'.Index' ∨ ls.snap.isSome)⌝ ∗
         (⌜ls.snap ≠ none ∧ snapTrip sv sv.Metadata'.ConfState'.lists ∈ ls.ksn ∧
             uint.Z sv.Metadata'.Index' ≤ uint.Z ls.committed ∧
             plogTermAt ls.prev (ls.sents ++ ls.uents) sv.Metadata'.Index'

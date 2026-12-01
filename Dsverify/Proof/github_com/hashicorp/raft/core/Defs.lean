@@ -89,6 +89,10 @@ structure RNames where
   `state` cell's `cellObs`, ½ held by that `setState` until its end; `false`: whole in the cell, with the client's
   `ready`). -/
   ob : GName
+  /-- (#68 H2b, helper hk: X1, design G) `ghostVar Bool`: **the mirror of `candidateFromLeadershipTransfer`** (½ in
+  `cftCell`, ½ the main goroutine's, `cftH`), so that the main goroutine knows the flag's value at `runCandidate`'s
+  read from its own bookkeeping (`mainOwnP`: a set flag comes with the TimeoutNow token at `true`). -/
+  cft : GName
 
 /-- (hraft_robust L0, R1 §1.3) **The ghost names of one generation's crash state**, allocated
 before the generation runs (`raft_arm`, at boot: the crash wand is built before `NewRaft`), so that
@@ -581,11 +585,14 @@ instance snapFollow_persistent γ i s st : Persistent (snapFollow (GF := GF) γ 
 and makes a candidate *not* step down on a valid AppendEntries of its own term (`appendEntries`):
 the candidate then stores entries while staying Candidate, which `appendEntries`' and
 `processRPC`'s posts admit (with the term's other leader, so `runCandidate` cannot win after its
-log changed). (#68 H2 R3) Set only with the server's TimeoutNow token `P` (`rc.hk.net.tn i`, from the request's `reqAnn`), so a
-loaded `true` comes with it (`electWhy`). -/
-def cftCell (r : Loc) (P : IProp GF) : IProp GF :=
+log changed). (#68 H2b, helper hk: X1, design G) With half of its mirror `γf` (`RNames.cft`; the main goroutine holds
+the other half, `cftH`): the main goroutine knows the value it reads, and stores it updating the mirror. -/
+def cftCell (r : Loc) (γf : GName) : IProp GF :=
   inv cftN iprop(∃ b : Bool,
-    sync.atomic.ownBool (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ P))
+    sync.atomic.ownBool (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ ghostVar γf (1 : Qp).half b)
+
+/-- (#68 H2b, helper hk: X1) **The main goroutine's half of the transfer flag's mirror** (`cftCell`). -/
+def cftH (rc : RCtx GF) (F : Bool) : IProp GF := ghostVar rc.names.cft (1 : Qp).half F
 
 /-- `leaderState.leadershipTransferInProgress` holds some value (stage 2: the leader loop's
 leadership transfer stores `1`, its goroutine `0`; readers compare it with `1`, no fact needed). -/
@@ -1428,9 +1435,97 @@ def respFreshImg (m : NetMsg) (ok : Bool) (rt : Nat) (im : Img) : Prop :=
   | .ae _ T prev pt ents _ => rt = im.ub ∧
       (ok = true → rt = T ∧ prevMatch im.log prev pt ∧ matchedUpTo im.log prev ents ents.length)
   | .rv c T _ _ => rt = im.ub ∧ (ok = true → rt = T ∧ im.vterm = T ∧ (T = 0 ∨ im.sc = c))
-  | .pv _ T => rt = im.ub ∨ (rt = T ∧ im.ub < T)
+  | .pv _ T li lt _ => (rt = im.ub ∨ (rt = T ∧ im.ub < T)) ∧ (ok = true → im.ub ≤ T ∧ upToDate li lt im.log)
   | .tn _ => True
   | .is _ _ _ _ => rt = im.ub
+
+/-- (#68 H2b, helper hk: X1) **The TimeoutNow token, at a TimeoutNow's answer** (`respLaw`): the token at `b` for a
+TimeoutNow (`.tn`), nothing for the other requests. (#68 H2b, helper hx: X3, notes §12.8) With it, at a TimeoutNow, the
+client's mirror of the role at `Candidate` and the settled cell's `ready` (both from the `state` cell, `▷` as its
+invariant holds them: `timeoutNow` answers after its `setState(Candidate)` returned, its observation settled), given
+back with the token. -/
+def tnArg (hk : RaftHooks GF) (i : SID) (m : NetMsg) (b : Bool) : IProp GF :=
+  match m with
+  | .tn _ => iprop(hk.elect.tnSt i b ∗ ▷ hk.elect.role i stCandidate ∗ ▷ hk.elect.ready i)
+  | _ => iprop(True)
+
+/-- (helper hk) At a TimeoutNow, the token (helper hx: X3, with the mirror at `Candidate` and `ready`). -/
+theorem tnArg_tn (hk : RaftHooks GF) (i c : SID) (b : Bool) :
+    tnArg (GF := GF) hk i (.tn c) b ⊣⊢
+      hk.elect.tnSt i b ∗ ▷ hk.elect.role i stCandidate ∗ ▷ hk.elect.ready i := by
+  simp only [tnArg]; exact .rfl
+
+omit sem package_sem in
+/-- (helper hk) A client whose TimeoutNow token is `True` (not used yet) lends and gets back nothing; (helper hx: X3) nor
+the mirror and `ready`, when `True` (the kits). -/
+theorem tnArg_true (hk : RaftHooks GF) (i : SID) (m : NetMsg) (b : Bool)
+    (h : ∀ b' : Bool, hk.elect.tnSt i b' = iprop(True)) (hr : ∀ st : w32, hk.elect.role i st = iprop(True))
+    (hy : hk.elect.ready i = iprop(True)) : ⊢ tnArg (GF := GF) hk i m b := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first
+    | (unfold tnArg; iintro; itrivial)
+    | (simp only [tnArg]; rw [h b, hr, hy]; iintro; isplitr; · itrivial
+       isplitr <;> (inext; itrivial))
+
+omit sem package_sem in
+/-- (helper hx: X3) The client's side of `tnArg`: at a TimeoutNow, the token, the mirror and `ready` (given back);
+nothing otherwise. A law that keeps the mirror and `ready` as lent turns the token from `b` to `true`. -/
+theorem tnArg_step (hk : RaftHooks GF) (i : SID) (m : NetMsg) (b : Bool) (E : CoPset)
+    (h : hk.elect.tnSt i b ⊢ |={E}=> hk.elect.tnSt i true) :
+    tnArg (GF := GF) hk i m b ⊢ |={E}=> tnArg hk i m true := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first
+    | (unfold tnArg; iintro -; imodintro; itrivial)
+    | (simp only [tnArg]; iintro ⟨Ht, Hr, Hy⟩; imod h $$ Ht with Ht; imodintro; iframe)
+
+/-- (#68 H2b, helper hz: notes §12.8.f G1) **What the response law gives back at once**: at a TimeoutNow, the mirror at
+`Candidate` and `ready` (the `state` cell's, which closes at the law's end); the token itself comes back with the send
+(`tnRet`), so the client holds raft's half of it from the answer to the send. -/
+def tnArgR (hk : RaftHooks GF) (i : SID) (m : NetMsg) : IProp GF :=
+  match m with
+  | .tn _ => iprop(▷ hk.elect.role i stCandidate ∗ ▷ hk.elect.ready i)
+  | _ => iprop(True)
+
+/-- (helper hz: G1) **What the send gives back** (the response law's wand): at a TimeoutNow, the token at `true`. -/
+def tnRet (hk : RaftHooks GF) (i : SID) (m : NetMsg) : IProp GF :=
+  match m with
+  | .tn _ => hk.elect.tnSt i true
+  | _ => iprop(True)
+
+theorem tnArgR_tn (hk : RaftHooks GF) (i c : SID) :
+    tnArgR (GF := GF) hk i (.tn c) ⊣⊢ ▷ hk.elect.role i stCandidate ∗ ▷ hk.elect.ready i := by
+  simp only [tnArgR]; exact .rfl
+
+theorem tnRet_tn (hk : RaftHooks GF) (i c : SID) : tnRet (GF := GF) hk i (.tn c) ⊣⊢ hk.elect.tnSt i true := by
+  simp only [tnRet]; exact .rfl
+
+theorem tnRet_other (hk : RaftHooks GF) (i : SID) (m : NetMsg) (hm : ∀ c, m ≠ .tn c) :
+    tnRet (GF := GF) hk i m ⊣⊢ iprop(True) := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first | exact absurd rfl (hm c) | (simp only [tnRet]; exact .rfl)
+
+omit sem package_sem in
+/-- (helper hz: G1) The kits' `tnArgR` and `tnRet` (the hooks `True`). -/
+theorem tnArgR_true (hk : RaftHooks GF) (i : SID) (m : NetMsg) (hr : ∀ st : w32, hk.elect.role i st = iprop(True))
+    (hy : hk.elect.ready i = iprop(True)) : ⊢ tnArgR (GF := GF) hk i m := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first
+    | (unfold tnArgR; iintro; itrivial)
+    | (simp only [tnArgR]; rw [hr, hy]; iintro; isplitr <;> (inext; itrivial))
+
+omit sem package_sem in
+theorem tnRet_true (hk : RaftHooks GF) (i : SID) (m : NetMsg) (h : ∀ b' : Bool, hk.elect.tnSt i b' = iprop(True)) :
+    ⊢ tnRet (GF := GF) hk i m := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first
+    | (unfold tnRet; iintro; itrivial)
+    | (simp only [tnRet]; rw [h true]; iintro; itrivial)
+
+/-- (helper hk) Nothing to lend at a request other than a TimeoutNow. -/
+theorem tnArg_other (hk : RaftHooks GF) (i : SID) (m : NetMsg) (b : Bool) (hm : ∀ c, m ≠ .tn c) :
+    ⊢ tnArg (GF := GF) hk i m b := by
+  rcases m with _ | _ | _ | c | _
+  all_goals first | exact absurd rfl (hm c) | (unfold tnArg; iintro; itrivial)
 
 /-- (#68 H2b, R5; helper fm: C2', C3'') **The client's response law** at server `i`, `NewRaft`'s premise (`isRaft`
 keeps it): from the flight token of the request `m` raft answers (`Respond`) and the token naming its response
@@ -1442,26 +1537,37 @@ It gives back the stores' halves and the image quarter, keeps the `pw` half, and
 back: once the answer is sent (the channel's producer token at the one value sent, `respSent`), raft calls
 the returned wand. While the client holds the half, no write window of raft can open (each lends a half at
 `some p`), so the client sees raft's durable state frozen from the answer to the send. A client that watches
-nothing takes `done := True` and keeps nothing (`respLaw_trivial`). -/
+nothing takes `done := True` and keeps nothing (`respLaw_trivial`). (#68 H2b, helper hk: X2) The client is also lent a
+quarter of the role (`roleW`, main's), returned with the record's half once the answer is sent: the role does not change
+between the answer and its send. (X1) At a TimeoutNow it takes the token (`tnArg`) and returns it at `true`. (#68 H2b,
+helper hx: X3) There it is also lent the mirror of the role at `Candidate` and `ready` (`tnArg`), with the `state` cell
+open (the law's mask leaves out `stateN`), so the client knows raft is a settled candidate when it answers. (#68 H2b,
+helper hz: notes §12.8.f G1) The mirror and `ready` come back at once (`tnArgR`), the token at `true` only with the send
+(`tnRet`, the wand's): the client holds raft's half of it until then. -/
 def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
-  ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) (im : Img) (γc : SpscNames),
+  ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) (im : Img) (γc : SpscNames) (st : w32) (b : Bool),
     respFresh m ok rt A B → respFreshImg m ok rt im →
     (rc.hk.net.tie i rc.dur.pw ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
-        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
-      |={⊤ \ ↑durN}=> rc.hk.net.done i m γc ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
-        (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗
+        tnArg rc.hk i m b ⊢
+      |={(⊤ \ ↑durN) \ ↑stateN}=> rc.hk.net.done i m γc ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗ tnArgR rc.hk i m ∗
+        (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+          ghostVar rc.dur.role (1 : Qp).half.half st ∗ tnRet rc.hk i m))
 
 /-- (#68 H2b, R5) The trivial hooks' response law. -/
 theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) : respLaw γ rc i := by
-  intro m ok rt A B im γc _ _
+  intro m ok rt A B im γc st b _ _
   rw [h]
   simp only [RaftHooks.trivial, NetHooks.trivial]
-  iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
+  iintro ⟨-, -, -, HL, HS, Hq, Hpw, Hro, -⟩
   imodintro
   iframe HL HS Hq
+  isplitr
+  · iapply tnArgR_true _ i m (fun _ => rfl) rfl
   iintro %r -
   imodintro
-  iexact Hpw
+  iframe
+  iapply tnRet_true _ i m (fun _ => rfl)
 
 /-- (hraft_robust L0) The pure premises of the pending step `p`'s law, over the protocol state `s`. -/
 def pendPre (γ : GNames) (i : SID) (s : SState) : Pend → Prop
@@ -1507,10 +1613,12 @@ instance pendAnn_persistent (hk : RaftHooks GF) i s p : Persistent (pendAnn (GF 
 /-- (#68 H2b, R5) **The flight token lent to the window of the step `p`** at the state `s`: a follower's
 append or truncation (`appendEntries`) is made for the request in flight, an append of term `s.term` from
 `snd` (the step records it, so that the window given back holds the same token), whose flight token the window holds until the write's commit point (the client's store
-wrapper sees which request the write is for); no token for the other steps. -/
+wrapper sees which request the write is for); no token for the other steps. (#68 H2b, helper hr: P5-G3) A follower's
+write lends the pre-election epoch token too, at `none`: raft writes a follower's log only with its epoch closed (a
+follower's is, and a transfer candidate's: `timeoutNow`'s `setState(Candidate)` closed it before the flag's store). -/
 def winFlight (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
-  | .fstore prev pt ents lci _ _ snd => hk.net.flight i (.ae snd s.term prev pt ents lci)
-  | .trunc prev pt ents lci _ snd => hk.net.flight i (.ae snd s.term prev pt ents lci)
+  | .fstore prev pt ents lci _ _ snd => iprop(hk.net.flight i (.ae snd s.term prev pt ents lci) ∗ hk.elect.pvSt i none)
+  | .trunc prev pt ents lci _ snd => iprop(hk.net.flight i (.ae snd s.term prev pt ents lci) ∗ hk.elect.pvSt i none)
   | _ => iprop(True)
 
 /-- (#68 H2b, R5) A step that is no follower's write lends no flight token. -/
@@ -1549,41 +1657,40 @@ def pendDp : Pend → Option DiscPend
 
 /-- (#68 H2 R3) **`j`'s pre-vote grant to candidate `i` for `T`, as reported** (persistent): the candidate's own, or
 a granted pre-vote response carrying its voter's annotation (`respAnn`, hook R2). -/
-def pgAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
-  iprop(⌜j = i⌝ ∨ ∃ rt : Nat, respAnn hk j (.pv i T) true rt)
+def pgAnn (hk : RaftHooks GF) (i : SID) (T e : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ (li lt rt : Nat), respAnn hk j (.pv i T li lt e) true rt)
 
-instance pgAnn_persistent hk i T j : Persistent (pgAnn (GF := GF) hk i T j) := by
+instance pgAnn_persistent hk i T e j : Persistent (pgAnn (GF := GF) hk i T e j) := by
   unfold pgAnn; infer_instance
 
 /-- (#68 H2 R3) **A pre-election of `i` for `T` won, as reported** (persistent): the voters `G` of the configuration
 of some log `L` (the log whose configuration `runCandidate` counted against) are a quorum of it, each granted its
 pre-vote and reported it (`pgAnn`). (#68 H2b, helper ev) `L` is known to the leader logs (`llogPre`: it was the
 candidate's log), so that a client knows its configuration (under a fixed one, `gprot.llogPre_fixed_quorum`). -/
-def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T e : Nat) : IProp GF :=
   iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L ∗
-    [∗list] j ∈ G, pgAnn hk i T j)
+    [∗list] j ∈ G, pgAnn hk i T e j)
 
-instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
+instance pvQuorum_persistent γ hk i T e : Persistent (pvQuorum (GF := GF) γ hk i T e) := by
   unfold pvQuorum; infer_instance
 
 /-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`;
 B's `MayStartElection`): pre-vote is disabled in its configuration (`rc.pvd`), or it is the candidate of a
-leadership transfer (the TimeoutNow token the client gave with the request, `rc.hk.net.tn i`), or it won a
-pre-election, as reported (`pvQuorum`: `runCandidate`'s pre-vote tally, `pvTally`). -/
-def electWhy (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) : IProp GF :=
-  iprop(⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T)
+leadership transfer ((#68 H2b, helper hk: X1) the TimeoutNow token it lends, `rc.hk.elect.tnSt i b`, at `b = true`), or
+it won a pre-election, as reported (`pvQuorum`: `runCandidate`'s pre-vote tally, `pvTally`). -/
+def electWhy (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) :
+    IProp GF :=
+  iprop(⌜rc.pvd = true⌝ ∨ ⌜b = true⌝ ∨ ∃ e li lt : Nat, ⌜o = some (e, T, li, lt)⌝ ∗ pvQuorum γ rc.hk i T e)
 
-instance electWhy_persistent γ rc i T : Persistent (electWhy (GF := GF) γ rc i T) := by
+instance electWhy_persistent γ rc i T b o : Persistent (electWhy (GF := GF) γ rc i T b o) := by
   unfold electWhy; infer_instance
 
 /-- (#68 H2 R3) The election's justification in the window of the step `p` (only an election's term write has
-one). -/
+one): (#68 H2b, helper hk: X1) the TimeoutNow token at some `b`, lent, with why (`electWhy … b`). -/
 def winElect (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : Pend → IProp GF
-  | .term .elect => electWhy γ rc i (s.term + 1)
+  | .term .elect => iprop(∃ (b : Bool) (o : Option (Nat × Nat × Nat × Nat)), rc.hk.elect.tnSt i b ∗
+      rc.hk.elect.pvSt i o ∗ electWhy γ rc i (s.term + 1) b o)
   | _ => iprop(True)
-
-instance winElect_persistent γ rc i s p : Persistent (winElect (GF := GF) γ rc i s p) := by
-  unfold winElect; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
 
 theorem winElect_other (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (h : p ≠ .term .elect) :
     ⊢ winElect (GF := GF) γ rc i s p := by
@@ -1666,6 +1773,20 @@ def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IPro
   iprop(pwWin rc i p ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
     pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
     winFlight rc.hk i s p)
+
+/-- (#68 H2b, helper ht: P5-G7) **A write's window as its store gives it back** (`stWinB`): `winRes` without the
+election's justification (`winElect`), whose tokens the client keeps (`winRes_back` drops it; the election's
+`winPost` gives raft its tokens back), so a client with exclusive tokens is not asked for them twice. -/
+def winResB (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
+  iprop(pwWin rc i p ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winFlight rc.hk i s p)
+
+/-- (helper ht: P5-G7) The window given back, its election's justification dropped. -/
+theorem winRes_winResB (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) :
+    winRes (GF := GF) γ rc i s p ⊢ winResB γ rc i s p := by
+  unfold winRes winResB
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, -, H9⟩
+  iframe
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (at most the end of an item it processed, `batchLe`), its
@@ -1770,6 +1891,166 @@ it leads), given back. -/
 def srvVIf (rc : RCtx GF) (s : SState) (st : w32) : IProp GF :=
   iprop(⌜st ≠ stLeader⌝ ∨ srvV rc s)
 
+/-- (#68 H2b, helper hr: P5a) **The main goroutine's election tokens at the values `b`, `o`** in the role `st`: the
+TimeoutNow token (`tnSt`) and the pre-election epoch token (`pvSt`), the epoch closed (`none`) unless a candidate (every
+store of the role closes it, `roleLaw`; only `preElectSelf`, a candidate's, opens one). -/
+def mslotV (hk : RaftHooks GF) (i : SID) (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) : IProp GF :=
+  iprop(hk.elect.tnSt i b ∗ hk.elect.pvSt i o ∗ ⌜st ≠ stCandidate → o = none⌝)
+
+/-- (helper hr) **The main goroutine's election tokens** at some values (`mainOwnAt`'s slot). -/
+def mslot (hk : RaftHooks GF) (i : SID) (st : w32) : IProp GF :=
+  iprop(∃ (b : Bool) (o : Option (Nat × Nat × Nat × Nat)), mslotV hk i st b o)
+
+/-- (#68 H2b, helper hk: X1) **The TimeoutNow token at a store of the role `st`** (`setState`, `roleLaw`): a change to
+`Candidate` lends nothing; any other takes the token at some value and gives it back at `false`. (#68 H2b, helper hr:
+P5c, P5-G3) Every store, `Candidate` too, takes the pre-election epoch token at some value and gives it back at
+`none`: the epoch closes before `timeoutNow`'s flag store. -/
+def tnIn (hk : RaftHooks GF) (i : SID) (st : w32) : IProp GF :=
+  iprop((⌜st = stCandidate⌝ ∨ ∃ b : Bool, hk.elect.tnSt i b) ∗ ∃ o : Option (Nat × Nat × Nat × Nat), hk.elect.pvSt i o)
+
+/-- (helper hk) What `tnIn` gives back. -/
+def tnOut (hk : RaftHooks GF) (i : SID) (st : w32) : IProp GF :=
+  iprop((⌜st = stCandidate⌝ ∨ hk.elect.tnSt i false) ∗ hk.elect.pvSt i none)
+
+/-- (helper hk) The tokens, for `setState` to a role other than `Candidate` (`tnIn`). -/
+theorem tnIn_of (hk : RaftHooks GF) (i : SID) (st0 st : w32) :
+    mslot hk i st0 ⊢ tnIn hk i st := by
+  unfold mslot mslotV
+  iintro ⟨%b, %o, Hb, Ho, -⟩; unfold tnIn; isplitl [Hb]
+  · iright; iexists b; iexact Hb
+  · iexists o; iexact Ho
+
+/-- (helper hr) `tnIn_of` at the values. -/
+theorem tnIn_ofV (hk : RaftHooks GF) (i : SID) (st0 st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) :
+    mslotV hk i st0 b o ⊢ tnIn hk i st := by
+  iintro H; iapply tnIn_of hk i st0 st; unfold mslot; iexists b, o; iexact H
+
+/-- (helper hk) The tokens, back from `setState` to a role other than `Candidate` (`tnOut`). -/
+theorem tnOut_neV (hk : RaftHooks GF) (i : SID) (st : w32) (h : st ≠ stCandidate) :
+    tnOut hk i st ⊢ mslotV hk i st false none := by
+  unfold tnOut mslotV
+  iintro ⟨(%h' | H), Ho⟩
+  · exact absurd h' h
+  · iframe; ipureintro; intro _; rfl
+
+/-- (helper hk) The tokens, back from `setState` to a role other than `Candidate` (`tnOut`). -/
+theorem tnOut_ne (hk : RaftHooks GF) (i : SID) (st : w32) (h : st ≠ stCandidate) :
+    tnOut hk i st ⊢ mslot hk i st := by
+  iintro H; unfold mslot; iexists false, none; iapply tnOut_neV hk i st h $$ H
+
+/-- (helper hr) `setState(Candidate)`: the TimeoutNow token kept, the epoch lent and given back closed. -/
+theorem tnIn_candV (hk : RaftHooks GF) (i : SID) (st0 : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) :
+    mslotV hk i st0 b o ⊢ tnIn hk i stCandidate ∗ (tnOut hk i stCandidate -∗ mslotV hk i stCandidate b none) := by
+  unfold mslotV tnIn tnOut
+  iintro ⟨Hb, Ho, -⟩
+  isplitl [Ho]
+  · isplitr; · ileft; ipureintro; rfl
+    iexists o; iexact Ho
+  iintro ⟨-, Ho⟩
+  iframe; ipureintro; intro _; rfl
+
+/-- (helper hr) The tokens stay a candidate's (no epoch constraint on a candidate). -/
+theorem mslot_cand (hk : RaftHooks GF) (i : SID) (st : w32) : mslot hk i st ⊢ mslot hk i stCandidate := by
+  unfold mslot mslotV
+  iintro ⟨%b, %o, Hb, Ho, -⟩
+  iexists b, o; iframe; ipureintro; intro h; exact absurd rfl h
+
+/-- (#68 H2b, helper hr: O5) **A handler's election tokens, relative to its entry's** (`b`, `o` in the role `st`): kept
+in the same role, or (a step down to `Follower`) the epoch closed. -/
+def mslotJ (hk : RaftHooks GF) (i : SID) (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) (st1 : w32) :
+    IProp GF :=
+  iprop(∃ (b1 : Bool) (o1 : Option (Nat × Nat × Nat × Nat)), mslotV hk i st1 b1 o1 ∗
+    ⌜(st1 = st ∧ b1 = b ∧ o1 = o) ∨ (st1 = stFollower ∧ o1 = none)⌝)
+
+/-- (helper hr) At the entry. -/
+theorem mslotJ_keep (hk : RaftHooks GF) (i : SID) (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) :
+    mslotV hk i st b o ⊢ mslotJ hk i st b o st := by
+  iintro H; unfold mslotJ; iexists b, o; iframe H; ipureintro; exact Or.inl ⟨rfl, rfl, rfl⟩
+
+/-- (helper hr) The tokens lent to a step down (`tnIn`). -/
+theorem mslotJ_tnIn (hk : RaftHooks GF) (i : SID) (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat))
+    (st1 st' : w32) : mslotJ hk i st b o st1 ⊢ tnIn hk i st' := by
+  unfold mslotJ
+  iintro ⟨%b1, %o1, H, -⟩; iapply tnIn_ofV hk i st1 st' b1 o1 $$ H
+
+/-- (helper hr) The tokens back from a step down to `Follower`. -/
+theorem mslotJ_down (hk : RaftHooks GF) (i : SID) (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat)) :
+    tnOut hk i stFollower ⊢ mslotJ hk i st b o stFollower := by
+  iintro H
+  unfold mslotJ
+  iexists false, none
+  isplitl [H]; · iapply tnOut_neV hk i stFollower (by decide) $$ H
+  ipureintro; exact Or.inr ⟨rfl, rfl⟩
+
+/-- (helper hr: P5-G3) The epoch closed, lent (to a follower's log write's window, `winFlight`) and back. -/
+theorem mslotJ_pvNone (hk : RaftHooks GF) (i : SID) (st : w32) (b : Bool) (o : Option (Nat × Nat × Nat × Nat))
+    (st1 : w32) (h : st1 ≠ stCandidate ∨ o = none) :
+    mslotJ hk i st b o st1 ⊢ hk.elect.pvSt i none ∗ (hk.elect.pvSt i none -∗ mslotJ hk i st b o st1) := by
+  unfold mslotJ mslotV
+  iintro ⟨%b1, %o1, ⟨Hb, Ho, %hinv⟩, %hrel⟩
+  have ho1 : o1 = none := by
+    rcases hrel with ⟨-, -, h3⟩ | ⟨-, h2⟩
+    · rcases h with h | h
+      · exact hinv h
+      · rw [h3, h]
+    · exact h2
+  subst ho1
+  iframe Ho
+  iintro Ho
+  iexists b1, none
+  isplitl [Hb Ho]
+  · iframe; ipureintro; exact hinv
+  ipureintro; exact hrel
+
+/-- (helper hr) `tnIn_cand` at a role equal to `Candidate`. -/
+theorem tnIn_candS (hk : RaftHooks GF) (i : SID) (st0 st' : w32) (h : st' = stCandidate) :
+    mslot hk i st0 ⊢ tnIn hk i st' ∗ (tnOut hk i st' -∗ mslot hk i st') := by
+  subst h
+  unfold mslot
+  iintro ⟨%b, %o, H⟩
+  icases tnIn_candV hk i st0 b o $$ H with ⟨Hi, Hk⟩
+  iframe Hi; iintro Ho; iexists b, none; iapply Hk $$ Ho
+
+/-- (helper hr) `tnIn_candV` at some values. -/
+theorem tnIn_cand (hk : RaftHooks GF) (i : SID) (st0 : w32) :
+    mslot hk i st0 ⊢ tnIn hk i stCandidate ∗ (tnOut hk i stCandidate -∗ mslot hk i stCandidate) := by
+  unfold mslot
+  iintro ⟨%b, %o, H⟩
+  icases tnIn_candV hk i st0 b o $$ H with ⟨Hi, Hk⟩
+  iframe Hi; iintro Ho; iexists b, none; iapply Hk $$ Ho
+
+/-- (#68 H2b, helper hr: P5b) **The client's pre-election open law** at server `i` (a part of `roleLaw`, so `NewRaft`'s
+premise and kept by `isRaft`): at `preElectSelf`, from the main goroutine's quarter of its view of its state `s`
+(`srvVq`), its role quarter at `Candidate` (`roleW`) and the pre-election epoch token at any `o`, the client opens a
+fresh epoch `e` for the request of term `s.term + 1` with last entry `(|s.log|, lastTerm s.log)`: the token at
+`some (e, …)` and the epoch's persistent read (`pvRd`), which `preElectSelf`'s goroutines pass to the transport with
+each request. A client that watches nothing takes `pvSt`, `pvRd := True` (`pvOpen_true`). (#68 H2b, helper ht: P5-G5,
+fix (a)) Raft lends the client's mirror of its role (`rc.hk.elect.role i stCandidate`, the `state` cell's, under the cell's later,
+which `preElectSelf` opens around the call), so the law runs at `⊤ \ stateN`. -/
+def pvOpen (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop(□ ∀ (s : SState) (o : Option (Nat × Nat × Nat × Nat)), srvVq rc s -∗ roleW rc stCandidate -∗
+    ▷ rc.hk.elect.role i stCandidate -∗
+    rc.hk.elect.pvSt i o ={⊤ \ ↑stateN}=∗ ∃ e : Nat, srvVq rc s ∗ roleW rc stCandidate ∗
+      ▷ rc.hk.elect.role i stCandidate ∗
+      rc.hk.elect.pvSt i (some (e, s.term + 1, s.log.length, lastTerm s.log)) ∗
+      rc.hk.elect.pvRd i e (s.term + 1) s.log.length (lastTerm s.log))
+
+instance pvOpen_persistent γ rc i : Persistent (pvOpen (GF := GF) γ rc i) := by
+  unfold pvOpen; infer_instance
+
+omit sem package_sem in
+/-- (helper hr) A client whose epoch tokens are `True` opens nothing. -/
+theorem pvOpen_true (γ : GNames) (rc : RCtx GF) (i : SID)
+    (hp : ∀ o, rc.hk.elect.pvSt i o = iprop(True)) (hr : ∀ e T li lt, rc.hk.elect.pvRd i e T li lt = iprop(True)) :
+    ⊢ pvOpen (GF := GF) γ rc i := by
+  unfold pvOpen
+  iintro !> %s %o Hs Hr Hm -
+  imodintro
+  iexists 0
+  iframe Hs Hr Hm
+  rw [hp, hr]
+  isplitl <;> itrivial
+
 /-- (#68 H2b, helper rx) **The client's role law** at server `i`, `NewRaft`'s premise (`isRaft` keeps it):
 at every store of the `state` cell (`setState(st)`, by the main goroutine, the cell at `st0`), with what the
 observers of the change get (`obsArg`, persistent: for `Leader`, the election won), the client moves its mirror
@@ -1777,15 +2058,20 @@ of the role (`rc.hk.elect.role i`, in the cell's invariant) from `st0` to `st`, 
 mask of the cell's invariant opening). So the mirror is always the cell's value, and `Raft.State()` hands it to
 the client at its read (`Raft.State.spec`'s third form). A client that watches nothing takes `role := True`
 (`roleLaw_trivial`). (#68 H2b, helper lcd) Persistent, not pure: the client proves it in its invariants' context
-(the deployment's role invariant names raft's context, which the hooks cannot). -/
+(the deployment's role invariant names raft's context, which the hooks cannot). (#68 H2b, helper hk: X1) At a change to a
+role other than `Candidate` it takes the TimeoutNow token and gives it back at `false` (`tnIn`, `tnOut`); (helper hr:
+P5c, P5-G3) at every change it takes the pre-election epoch token and gives it back at `none`. (helper hr: P5b) Its third
+part is the pre-election open law (`pvOpen`). -/
 def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop((□ ∀ (st0 st : w32) (s : SState), ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ -∗
     ⌜st = stLeader → st0 = stCandidate⌝ -∗
-    obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i -∗
-      |={(⊤ \ ↑stateN) \ ↑durN}=> rc.hk.elect.role i st ∗
+    obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i ∗
+      tnIn rc.hk i st -∗
+      |={(⊤ \ ↑stateN) \ ↑durN}=> rc.hk.elect.role i st ∗ tnOut rc.hk i st ∗
         ∃ k : Nat, rc.hk.elect.due i st k s.term ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝) ∗
   (□ ∀ (st : w32) (k : Nat) (s : SState), ⌜k ≠ 1⌝ -∗ rc.hk.elect.due i st k s.term -∗ srvVIf rc s st -∗
-    |={⊤}=> rc.hk.elect.ready i ∗ srvVIf rc s st ∗ ledIf rc.hk i st s.term))
+    |={⊤}=> rc.hk.elect.ready i ∗ srvVIf rc s st ∗ ledIf rc.hk i st s.term) ∗
+  pvOpen γ rc i)
 
 instance roleLaw_persistent γ rc i : Persistent (roleLaw (GF := GF) γ rc i) := by
   unfold roleLaw; infer_instance
@@ -1802,21 +2088,30 @@ theorem roleLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = Raft
   rw [h]
   simp only [RaftHooks.trivial]
   isplitl
-  · iintro !> %st0 %st %s %_ %_ -
+  · iintro !> %st0 %st %s %_ %_ ⟨-, -, -, Htn⟩
     imodintro
     isplitr; · itrivial
+    isplitl [Htn]
+    · unfold tnIn tnOut
+      icases Htn with ⟨(%h | -), -⟩
+      · isplitr; · ileft; ipureintro; exact h
+        itrivial
+      · isplitr; · iright; itrivial
+        itrivial
     iexists 0
     isplitr; · itrivial
     unfold obsDueOk
     isplitr
     · iintro %h0; exact absurd h0 (by decide)
     ipureintro; intro _ h0; exact absurd h0 (by decide)
+  isplitl
   · iintro !> %st %k %s %_ - Hv
     imodintro
     isplitr; · itrivial
     iframe Hv
     unfold ledIf
     iright; itrivial
+  · iapply pvOpen_true γ rc i (fun _ => by rw [h]; rfl) (fun _ _ _ _ => by rw [h]; rfl)
 
 /-- (#68 H2 R6) **What the observers of a role change get besides `obsArg`**: for the observation of a new
 role `st` (`setState(st)` from the role `st0 ≠ st`, after the `state` cell's store), a quarter of the role at
@@ -1974,22 +2269,20 @@ state's last entry (the store wrapper's report minted them: `hk.net.term`, `hk.n
 to its own vote (`pendAnn`) and to its vote requests (`isTransport`'s `RequestVote`). Nothing for the other steps. -/
 def winPost (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
   | .term .elect => iprop(hk.net.term i (s.term + 1) ∗ hk.net.vote i (s.term + 1) s.log.length (lastTerm s.log) ∗
-      hk.elect.ran i (s.term + 1))
+      hk.elect.ran i (s.term + 1) ∗ hk.elect.tnSt i false ∗ hk.elect.pvSt i none)
   | _ => iprop(True)
-
-instance winPost_persistent (hk : RaftHooks GF) i s p : Persistent (winPost (GF := GF) hk i s p) := by
-  unfold winPost; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
 
 /-- (helper ev) Under the trivial hooks (the kits) a window carries nothing back. -/
 theorem winPost_triv (i : SID) (s : SState) (p : Pend) : ⊢ winPost (GF := GF) RaftHooks.trivial i s p := by
   rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp only [winPost, RaftHooks.trivial, NetHooks.trivial] <;>
     first | (iintro; itrivial) | (iintro; isplitr <;> itrivial) |
-      (iintro; isplitr <;> first | itrivial | (isplitr <;> itrivial))
+      (iintro; isplitr <;> first | itrivial | (isplitr <;> first | itrivial |
+        (isplitr <;> first | itrivial | (isplitr <;> itrivial))))
 
 /-- (#68 H2b, helper ev) **Raft's window family for its stable store, as given back** (`isStableStoreH`'s `Wb`):
 `stWin`, its first disjunct with the step's `winPost`. -/
 def stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
-  iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p ∗ winPost rc.hk i s p) ∨
+  iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winResB γ rc i s p ∗ winPost rc.hk i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
       srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
         pendAnn rc.hk i s (.vote vb li lt) ∗ pwW rc.hk i rc.dur.pw (some (.vote vb li lt))) ∗ ∃ st : w32, roleW rc st) ∨
@@ -1997,12 +2290,22 @@ def stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
 
-/-- (helper ev) The window given back, without what it carries back. -/
-theorem stWinB_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) :
+/-- (helper ev) The window given back, without what it carries back; (helper ht: P5-G7) of a write that is no
+election's (whose given-back window has no `winElect`). -/
+theorem stWinB_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp)
+    (hop : ∀ s, ¬ pendStOk s (.term .elect) op) :
     stWinB (GF := GF) γ rc i op ⊢ stWin γ rc i op := by
   unfold stWinB stWin
   iintro (⟨%s, %p, %h, HW, -⟩ | H | H)
-  · ileft; iexists s, p; iframe HW; ipureintro; exact h
+  · ileft; iexists s, p
+    have hp : p ≠ .term .elect := by rintro rfl; exact hop s h
+    ihave We := winElect_other γ rc i s p hp
+    unfold winResB winRes
+    icases HW with ⟨H1, H2, H3, H4, H5, H6, H7, H9⟩
+    iframe
+    isplitr
+    · ipureintro; exact h
+    iexact We
   · iright; ileft; iexact H
   · iright; iright; iexact H
 
@@ -2012,7 +2315,9 @@ theorem stWin_stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp)
     stWin (GF := GF) γ rc i op ⊢ stWinB γ rc i op := by
   unfold stWinB stWin
   iintro (⟨%s, %p, %h, HW⟩ | H | H)
-  · ileft; iexists s, p; iframe HW
+  · ileft; iexists s, p
+    ihave HW := winRes_winResB γ rc i s p $$ HW
+    iframe HW
     isplitr
     · ipureintro; exact h
     iapply hP
@@ -2144,7 +2449,7 @@ instance raftConf_persistent r γ i : Persistent (raftConf (GF := GF) r γ i) :=
 /-- `isRaft`'s cells. -/
 def raftCells (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc i ∗
-    appliedCell r rc ∗ cftCell r (rc.hk.net.tn i) ∗ ltipCell r ∗
+    appliedCell r rc ∗ cftCell r rc.names.cft ∗ ltipCell r ∗
     dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)))
 
 instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ rc i) := by
@@ -2154,7 +2459,7 @@ instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ 
 (`llb` discarded): what `isRaftCore` holds of the cells. -/
 def raftCellsCore (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc i ∗
-    appliedCell r rc ∗ cftCell r (rc.hk.net.tn i) ∗ ltipCell r)
+    appliedCell r rc ∗ cftCell r rc.names.cft ∗ ltipCell r)
 
 instance raftCellsCore_persistent r γ rc i : Persistent (raftCellsCore (GF := GF) r γ rc i) := by
   unfold raftCellsCore; infer_instance
@@ -2484,7 +2789,7 @@ def mainOwnAt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st 
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
         (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
         (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
-    ⌜True⌝ ∗
+    mslot rc.hk i st ∗
     verifyRegistry γ rc i ∗
     monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
@@ -2496,6 +2801,46 @@ def mainOwnAt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st 
     cmtIdx γ s.term s.log (uint.nat cidx) ∗
     r.[Raft, go!"leaderCh"] ↦□ lch ∗ isChan lch γl Bool ∗ ownChan γl Bool (.Buffered bs) ∗
     ⌜sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1⌝)
+
+/-- (#68 H2b, helper hk: X1, design G) **`mainOwnAt` with the slot `P`** in place of the election tokens at some
+values: `mainOwnAt = mainOwnAtG … (mslot rc.hk i st)` (`mainOwnAt_G`); (helper hr: O5) at the values `b`, `o`, `mainOwnAtV`; the
+armed state (`timeoutNow`'s post, the flag set) is `mainOwnAtV … stCandidate true none`. -/
+def mainOwnAtG (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (P : IProp GF) : IProp GF :=
+  iprop(∃ (a : Nat) (sst : StableAbs) (cfg ccfg : Configuration) (cidx li : w64)
+      (lch : Loc) (γl : ChanNames) (bs : List Bool) (c : Nat),
+    srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+    (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
+    ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
+    ghostVar rc.dur.role (1 : Qp).half st ∗
+    (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+      ∃ n0 : Nat, len0Is γ s.term n0 ∗
+        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
+        (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
+    P ∗
+    verifyRegistry γ rc i ∗
+    monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
+    ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ⌜c ≤ a⌝ ∗
+    r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+    cfgAtIs γ s.log (uint.nat li) cfg ∗ cfgAtIs γ s.log (uint.nat cidx) ccfg ∗
+    ⌜uint.nat li = lastCfgIdx s.log ∧
+      (cidx = li ∨ (uint.nat cidx = lastCfgIdx (s.log.take (uint.nat li - 1)) ∧ a < uint.nat li))⌝ ∗
+    cmtIdx γ s.term s.log (uint.nat cidx) ∗
+    r.[Raft, go!"leaderCh"] ↦□ lch ∗ isChan lch γl Bool ∗ ownChan γl Bool (.Buffered bs) ∗
+    ⌜sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1⌝)
+
+/-- (#68 H2b, helper hr: O5) **`mainOwnAt` at the election tokens' values** `b` (the TimeoutNow token) and `o` (the
+pre-election epoch): what the handlers return unchanged when they change neither the role nor the term, so that
+`runCandidate` keeps its epoch (or the armed TimeoutNow token) across `processRPC`. -/
+abbrev mainOwnAtV (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) : IProp GF :=
+  mainOwnAtG r γ rc i s st (mslotV rc.hk i st b o)
+
+/-- (helper hr) `mainOwnAtV` is `mainOwnAtG` at the values' slot. -/
+theorem mainOwnAtV_eq (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) :
+    mainOwnAtV r γ rc i s st b o ⊣⊢ mainOwnAtG r γ rc i s st (mslotV rc.hk i st b o) := .rfl
 
 /-- (stage 4, hub L1) **`mainOwnAt` of a leader whose latest configuration is the committed one**
 (`configurations.committedIndex = latestIndex`, what `configurationChangeChIfStable` checks): `mainOwnAt r γ rc
@@ -2513,7 +2858,7 @@ def mainOwnAtSt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : 
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
         (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
         (⌜uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
-    ⌜True⌝ ∗
+    mslot rc.hk i stLeader ∗
     verifyRegistry γ rc i ∗
     monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
@@ -2525,12 +2870,36 @@ def mainOwnAtSt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : 
     r.[Raft, go!"leaderCh"] ↦□ lch ∗ isChan lch γl Bool ∗ ownChan γl Bool (.Buffered bs) ∗
     ⌜sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1⌝)
 
+/-- (#68 H2b, helper hk: X1, design G) **The main goroutine's resources with the transfer flag's mirror** at `F`
+(`cftH`), relative to the flag `F0` it had before: unchanged, or set (by `timeoutNow`) as a candidate with the
+TimeoutNow token at `true`. (#68 H2b, helper hr: P5-G3) A set flag comes with the pre-election epoch closed. -/
+def mainOwnP (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F0 : Bool) (s : SState) (st : w32) (F : Bool) :
+    IProp GF :=
+  iprop(cftH rc F ∗ ∃ (b : Bool) (o : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s st b o ∗
+    ⌜F = true → o = none⌝ ∗ ⌜F = F0 ∨ (F = true ∧ st = stCandidate ∧ b = true)⌝)
+
+/-- (#68 H2b, helper hr: O5) **`processRPC`'s post, relative to its pre** `mainOwnAtV s st b o` with the flag `F`: the
+handler kept the role, the flag and the election tokens (`processRPC` on a request but a TimeoutNow that changed neither
+the role nor the term), or a TimeoutNow set the flag, the role `Candidate` and the token `true`, or the handler stepped
+down (the epoch closed). The flag set always comes with the epoch closed. -/
+def mainOwnR (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (F : Bool) (st : w32) (b : Bool)
+    (o : Option (Nat × Nat × Nat × Nat)) (s' : SState) (st' : w32) (F' : Bool) : IProp GF :=
+  iprop(cftH rc F' ∗ ∃ (b' : Bool) (o' : Option (Nat × Nat × Nat × Nat)), mainOwnAtV r γ rc i s' st' b' o' ∗
+    ⌜F' = true → o' = none⌝ ∗
+    ⌜(F' = F ∧ st' = st ∧ b' = b ∧ o' = o) ∨ (F' = true ∧ st' = stCandidate ∧ b' = true) ∨
+      (F' = F ∧ st' = stFollower ∧ o' = none)⌝)
+
+/-- (#68 H2b, helper hk: X1, design G) **Between the loops**: the flag clear (`mainOwnAt`), or set with the token
+at `true` as a candidate (`runCandidate` reads it and elects without a pre-election). -/
+abbrev mainOwnC (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (F : Bool) : IProp GF :=
+  mainOwnP r γ rc i false s st F
+
 /-- The main goroutine's resources at some protocol state `s` and raft state `st`, between the
 handlers of `run`: in the state `Leader` (just elected, `runLeader` not yet entered) nothing was
 appended since the election (`len0Is`, which `runLeader`'s commitment needs), and (stage 4) the
 commitment's half of the configuration it will count (`newCommitment` takes it). -/
 def mainOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(∃ (s : SState) (st : w32), mainOwnAt r γ rc i s st ∗
+  iprop(∃ (s : SState) (st : w32) (F : Bool), mainOwnC r γ rc i s st F ∗
     (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       pubHalf γ i s.term 0 ∗ rc.hk.elect.led i s.term))
 

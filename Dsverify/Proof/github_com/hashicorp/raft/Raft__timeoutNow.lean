@@ -39,31 +39,40 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG))
     (wp_Bool_Store : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc p rq γc s st tid c => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hbag, Hann, Hch⟩
+  fun r γ rc i rpc p rq γc s st tid c F b o => by
+  wp_start as ⟨#Hr, Hm, HF, Htok, Hp, Hbag, Hann, Hch⟩
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   wp_auto
   wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
-  icases mainOwnAt_split_pw r γ rc i s st $$ Hm with ⟨Hpw, %cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli, Hst, Hm⟩
+  -- (#68 H2b, helper hk: X1) the TimeoutNow token out of the slot, for the client's response law
+  icases mainOwnAtG_split_pwT r γ rc i s st _ $$ Hm with ⟨Hsl, Hpw, %cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli,
+    Hst, Hm⟩
+  -- (#68 H2b, helper hr: P5-G3) the store of `Candidate` closes the pre-election epoch, before the flag's store
+  icases tnIn_candV rc.hk i st b o $$ Hsl with ⟨Htin, Hsl⟩
   rw [show (Candidate : val) = #stCandidate from rfl]
-  wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
+  wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok Htin] as ⟨Hst, -, Htok, Htout⟩
   · isplitr; · unfold ldrArg; ileft; ipureintro; right; rfl
-    iapply obsArg_state γ i s stCandidate (Or.inr rfl)
-  -- (#68 H2 R3) the transfer flag set with the TimeoutNow's token (`reqAnn`'s `hk.net.tn`)
+    isplitr; · iapply obsArg_state γ i s stCandidate (Or.inr rfl)
+    iexact Htin
+  ihave Hsl := Hsl $$ Htout
+  iunfold mslotV at Hsl
+  icases Hsl with ⟨Htn, Hpv, -⟩
+  -- (#68 H2 R3) the transfer flag set, (helper hk: X1) its mirror with it
   iunfold reqAnn at Hann
-  icases Hann with ⟨#Htn, -, Hfl⟩
-  wp_apply wp_cft_Store wp_Bool_Store r _ true $$ [$Hcft]
-  · iright; iexact Htn
+  icases Hann with ⟨-, -, Hfl⟩
+  wp_apply (wp_cft_StoreM wp_Bool_Store r rc F true) $$ [$Hcft $HF] as HF
   wp_alloc q as Hq
   wp_auto
-  -- (#68 H2b, R5) the answer's `done`, from the flight token (`respLaw`)
+  -- (#68 H2b, R5) the answer's `done`, from the flight token (`respLaw`); (helper hk) the token turned `true`, the
+  -- role parked until the send (X2)
   ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  -- (#68 H2b, helper hx: X3) the `state` cell, settled at `Candidate`, lends the client its mirror and `ready`
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave Hdn := respFire_any_pw γ rc i (.tn c) true 0 γc Hlaw (fun _ _ => True.intro) (fun _ => True.intro)
-    $$ [$Hdur $Hfl $Hch $Hpw]
-  imod Hdn $$ Hnc with ⟨Hnc, Hdone, Hpw, Hw⟩
+  ihave Hdn := respFire_tn_pw γ rc i r c γc Hlaw $$ [$Hdur $Hsc $Hfl $Hch $Hpw $Hst $Htn]
+  imod Hdn $$ Hnc with ⟨Hnc, Hdone, Hpw, Hst, Hw⟩
   iframe Hnc
   imodintro
   iapply wp_fupd
@@ -81,13 +90,15 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
       · iapply ownSlice_nil
       · iapply ownSlice_nil
     · simp only [raftAnn]; iexact Hdone
-  imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
-  · iframe Hpw Hw Hsent
+  -- (#68 H2b, helper hz: §12.8.f G1) the TimeoutNow token back with the send
+  imod (respSent_pwX rc _ _ _ _ _) $$ [Hpw Hst Hw Hsent] with ⟨Hpw, Hst, Htn⟩
+  · iframe Hpw Hst Hw Hsent
   imodintro
   iapply HΦ
-  iframe Htok
-  iapply Hm $$ %stCandidate [] [$Hc] [$Hst] [$Hpw]
-  ipureintro; left; decide
+  iframe Htok HF
+  iapply Hm $$ %stCandidate %(mslotV rc.hk i stCandidate true none) [] [$Hc] [$Hst] [$Hpw] [Htn Hpv]
+  · ipureintro; left; decide
+  · unfold mslotV; iframe; ipureintro; intro _; rfl
 
 end proof
 

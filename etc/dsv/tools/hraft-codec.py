@@ -1555,7 +1555,7 @@ def gen_svc():
         negs = ' '.join(['if_neg (by decide),'] * k)
         pat = {'AppendEntries': '⟨%v, %snd, %T, %prev, %pt, %ents, %lci, %ss, %Hbs, -⟩',
                'RequestVote': '⟨%v, %c, %T, %li, %lt, %Hbs, -⟩',
-               'RequestPreVote': '⟨%v, %c, %T, ⟨%Hbs, -⟩, -⟩',
+               'RequestPreVote': '⟨%v, %c, %T, %li, %lt, %e, ⟨%Hbs, -⟩, -⟩',
                'InstallSnapshot': '⟨%v, %snd, %T, %s, %st, %Hbs, -⟩',
                'TimeoutNow': '⟨%h, %c, ⟨%Hbs, -⟩, -⟩'}[M]
         w = 'h' if M == 'TimeoutNow' else 'v'

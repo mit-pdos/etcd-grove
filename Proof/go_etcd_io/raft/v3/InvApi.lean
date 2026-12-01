@@ -33,6 +33,8 @@ public import Proof.go_etcd_io.raft.v3.InvNodeChan
 public import Proof.go_etcd_io.raft.v3.ApiVocab
 import all Proof.go_etcd_io.raft.v3.InvNodeChan
 import Proof.go_etcd_io.raft.v3.Protocol.Enter
+import Proof.go_etcd_io.raft.v3.Protocol.CutWitV
+import Proof.go_etcd_io.raft.v3.Protocol.EnterCutDrop
 public import Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
 import Proof.go_etcd_io.raft.v3.MsgOutIns
 
@@ -3088,7 +3090,10 @@ def readyEnterAtI (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st st' 
     termLB γn.bud st'.durable.term ∗
     ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ isRaftMsg γn.raft γn.id q.st)) ∗
     ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') ∗
-    (⌜wp = WritePt.init⌝ ∨ ⌜st.CutOkAt st' wp⌝ ∗ durPers γn.raft γn.id st.durable E0))
+    -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness (`readyCut`'s), and the lag cuts
+    lagWitD γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es ∗
+    (⌜wp = WritePt.init⌝ ∨
+      ⌜st.CutOkAt st' wp ∨ st.CutOkLag st' wp⌝ ∗ durPers γn.raft γn.id st.durable E0))
 
 /-- What receiving a `Ready` gives (the draft's `readyGot`, `node.readyRecv.spec`'s
 postcondition). -/
@@ -4133,9 +4138,10 @@ theorem readyEnterAtI_intro (n : NodeH) (γ : Cluster) (N : Namespace) (γn : No
       termLB γn.bud S'.term -∗
       ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ isRaftMsg γn.raft γn.id q.st)) -∗
       ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') -∗
+      lagWitD γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es -∗
       readyEnterAtI n γ N γn.id st st' ms WritePt.init := by
   subst HS
-  iintro #Hci #Hpool #Hlb #Hhc #Htab #Hkey #Hnode Hbusy Hgv Hd1 Hd2 Hbw Hpend #HtS #Hmw #Htl
+  iintro #Hci #Hpool #Hlb #Hhc #Htab #Hkey #Hnode Hbusy Hgv Hd1 Hd2 Hbw Hpend #HtS #Hmw #Htl #Hlw
   unfold pendBatch
   icases Hpend with ⟨%nb, Hpa, #Hhd, Htl'⟩
   icases (pendBatchAt_E γn.raft γn.id γn.gen nb st'.durable W).1 $$ Hpa with ⟨%E0, Hpa⟩
@@ -4143,7 +4149,7 @@ theorem readyEnterAtI_intro (n : NodeH) (γ : Cluster) (N : Namespace) (γn : No
   iexists γn, ds', es, L, W, E0, nb
   isplitr
   · ipureintro; exact ⟨rfl, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HR, Htv⟩
-  iframe Hci Hpool Hlb Hhc Htab Hkey Hnode Hbusy Hd1 Hd2 Hbw Hpa Hhd Htl' HtS Hmw Htl
+  iframe Hci Hpool Hlb Hhc Htab Hkey Hnode Hbusy Hd1 Hd2 Hbw Hpa Hhd Htl' HtS Hmw Htl Hlw
   isplitl [Hgv]
   · unfold storGivenOpt; cases L <;> iexact Hgv
   ileft; ipureintro; rfl
@@ -4157,7 +4163,7 @@ theorem readyEnterAtI_from (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
         readyEnterCrashFrom n γ N id (st.cutState st' wp) st') := by
   unfold readyEnterAtI
   iintro ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab, #Hkey, #Hnode,
-    Hbusy, Hgv, Hd1, Hd2, Hbw, Hpend, #Hhd, Htl, #HtS, #Hmw, #Htl', -⟩
+    Hbusy, Hgv, Hd1, Hd2, Hbw, Hpend, #Hhd, Htl, #HtS, #Hmw, #Htl', -, -⟩
   obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, -⟩ := Hp
   subst Hid
   iapply api_enter n γ N γn st st' (st.cutState st' wp) ds' es L ms st'.durable W Hnok HU HNs Hγs
@@ -4185,7 +4191,7 @@ theorem cutOkAt_states (st st' : NodeDriverState) (wp : WritePt) (es : List Entr
     st.cutState st' wp = st.durable.cutAt (L.map (·.snap)) es wp.k ∧
     st'.durable = st.durable.next st.durable.term st.durable.vote st'.hardState.Commit'
       (L.map (·.snap)) es ∧
-    CutOk st.durable (L.map (·.snap)) es wp.k := by
+    (wp.k = 0 ∨ wp.k < es.length) := by
   obtain ⟨Htv, Ht, Hv, es', L', Hh', Hsn, Hcut⟩ := Hc
   rw [Hh] at Hh'
   cases Hh'
@@ -4208,7 +4214,7 @@ theorem readyEnterAtI_cut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   intro HE Hc' _
   unfold readyEnterAtI
   iintro ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab, #Hkey, #Hnode,
-    Hbusy, Hgv, Hd1, Hd2, Hbw, Hpend, #Hhd, Htl, #HtS, #Hmw, #Htl', Hbase⟩ Hnc ⟨Hrs, Hrun⟩
+    Hbusy, Hgv, Hd1, Hd2, Hbw, Hpend, #Hhd, Htl, #HtS, #Hmw, #Htl', #Hlw, Hbase⟩ Hnc ⟨Hrs, Hrun⟩
   obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
   subst Hid
   obtain ⟨Hst', HS', Hcut⟩ := cutOkAt_states st st' wp' es L Hh HS Hc'
@@ -4241,28 +4247,36 @@ theorem readyEnterAtI_cut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   · icases Hbase with (%Hw | ⟨%Hcw, #Hd⟩)
     · isplitr; · ipureintro; rw [Hw]; rfl
       ileft; ipureintro; rw [Hw]; exact NodeDriverState.cutState_init st st'
-    · isplitr; · ipureintro; exact Hcw.1
+    · isplitr; · ipureintro; exact Hcw.elim (·.1) (·.1)
       iright; rw [← Hnok.1]; iexact Hd
-  imod raft_cutQ E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb st'.durable W E0
-      st'.hardState.Commit' (L.map (·.snap)) es wp'.k HrE HS' Hcut
-    $$ Hnc Hdg Hsl Hpend Hhd' Hb with ⟨Hnc, Hdg, Hsl, Hpend, #Hd0⟩
+  -- (2026-12-01, #66 T3b) the batch's bounds and the drop witness the `Ready` handed out
+  ihave #Hdr := lagWitD_drop γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es $$ Hlw
+  iunfold dropRdy at Hdr
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
+  ihave #Hdw : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
+      dropHeldW γ.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es) $$ []
+  · rw [← Hnok.1]; iexact Hdh
+  imod raft_cutQB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb st'.durable W E0
+      st'.hardState.Commit' st'.hardState.Term' (L.map (·.snap)) es wp'.k HrE HS' Hcut Hbnd
+    $$ Hnc Hdg Hsl Hpend Hhd' Hb Hdw with ⟨Hnc, Hdg, Hsl, Hpend, #Hd0⟩
   imodintro
   iframe Hnc
   isplitl [Hbusy Hgv Hd1 Hd2 Hbw Hpend Htl]
   · iexists γn, ds', es, L, W, E0, nb
     isplitr
     · ipureintro; exact ⟨rfl, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩
-    iframe Hci Hpool Hlb Hhc Htab Hkey Hnode Hbusy Hgv Hd1 Hd2 Hbw Hhd Htl HtS Hmw Htl'
+    iframe Hci Hpool Hlb Hhc Htab Hkey Hnode Hbusy Hgv Hd1 Hd2 Hbw Hhd Htl HtS Hmw Htl' Hlw
     isplitl [Hpend]
     · rw [Hnok.1]; iexact Hpend
     iright
     isplitr
-    · ipureintro; exact Hc'
+    · ipureintro; exact Or.inl Hc'
     rw [Hnok.1]; iexact Hd0
   isplitl [Hdg]
   · unfold raftStateU
     have Hterm : (st.durable.cutAt (L.map (·.snap)) es wp'.k).term = (st.cutState st' wp).term := by
-      rw [← Hst', NodeDriverState.cutState_term _ _ _ Hc'.1, NodeDriverState.cutState_term _ _ _ Hwtv]
+      rw [← Hst', NodeDriverState.cutState_term _ _ _ ⟨Hc'.2.1, Hc'.2.2.1⟩ Hc'.1,
+        NodeDriverState.cutState_term _ _ _ ⟨Hc'.2.1, Hc'.2.2.1⟩ Hwtv]
     rw [Hst', Hterm]
     iframe Hdg Hbi HtS0
   unfold nodeRunning
@@ -4289,7 +4303,7 @@ theorem readyEnterAtI_crashCut (n : NodeH) (γ : Cluster) (N : Namespace) (id : 
   intro HE Hc' _
   unfold readyEnterAtI
   iintro #Hc Htok #Harm Hrun ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab,
-    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, Hbase⟩ Hrs
+    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, #Hlw, Hbase⟩ Hrs
   obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
   subst Hid
   obtain ⟨Hst', HS', Hcut⟩ := cutOkAt_states st st' wp' es L Hh HS Hc'
@@ -4325,18 +4339,26 @@ theorem readyEnterAtI_crashCut (n : NodeH) (γ : Cluster) (N : Namespace) (id : 
   · icases Hbase with (%Hw | ⟨%Hcw, #Hd⟩)
     · isplitr; · ipureintro; rw [Hw]; rfl
       ileft; ipureintro; rw [Hw]; exact NodeDriverState.cutState_init st st'
-    · isplitr; · ipureintro; exact Hcw.1
+    · isplitr; · ipureintro; exact Hcw.elim (·.1) (·.1)
       iright; rw [← Hnok.1]; iexact Hd
   iunfold nodeCrashTokU at Htok
-  imod raft_crash_cutQ E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
-      st'.durable W E0 st'.hardState.Commit' (L.map (·.snap)) es wp'.k HrE HS' Hcut
-    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb with ⟨Htok, Hdg, -⟩
+  -- (2026-12-01, #66 T3b) the batch's bounds and the drop witness the `Ready` handed out
+  ihave #Hdr := lagWitD_drop γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es $$ Hlw
+  iunfold dropRdy at Hdr
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
+  ihave #Hdw : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
+      dropHeldW γ.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es) $$ []
+  · rw [← Hnok.1]; iexact Hdh
+  imod raft_crash_cutQB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
+      st'.durable W E0 st'.hardState.Commit' st'.hardState.Term' (L.map (·.snap)) es wp'.k HrE HS' Hcut Hbnd
+    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb Hdw with ⟨Htok, Hdg, -⟩
   imod raft_crash E γ.raft γn.id γ1.cx HrE $$ Hc Htok with Hslot
   imodintro
   isplitl [Hdg]
   · unfold raftStateU
     have Hterm : (st.durable.cutAt (L.map (·.snap)) es wp'.k).term = (st.cutState st' wp).term := by
-      rw [← Hst', NodeDriverState.cutState_term _ _ _ Hc'.1, NodeDriverState.cutState_term _ _ _ Hwtv]
+      rw [← Hst', NodeDriverState.cutState_term _ _ _ ⟨Hc'.2.1, Hc'.2.2.1⟩ Hc'.1,
+        NodeDriverState.cutState_term _ _ _ ⟨Hc'.2.1, Hc'.2.2.1⟩ Hwtv]
     rw [Hst', Hterm]
     iframe Hdg Hbi HtS0
   unfold nodeVacantU; iexact Hslot
@@ -4349,7 +4371,7 @@ theorem crashOkTV_states (st st' : NodeDriverState) (wp : WritePt) (es : List En
       (if wp.snap then L.map (·.snap) else none) es wp.k ∧
     st'.durable = st.durable.next st'.hardState.Term' st'.hardState.Vote' st'.hardState.Commit'
       (L.map (·.snap)) es ∧
-    CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k ∧
+    (wp.k = 0 ∨ wp.k < es.length) ∧
     ((if wp.snap then L.map (·.snap) else none) = L.map (·.snap) ∨
       ((if wp.snap then L.map (·.snap) else none) = none ∧ wp.k = 0)) := by
   obtain ⟨Htv, es', L', Hh', Hsn, Hcut⟩ := Hc
@@ -4380,7 +4402,7 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
   intro HE Hc' _
   unfold readyEnterAtI
   iintro #Hc Htok #Harm Hrun ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab,
-    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, Hbase⟩ Hrs
+    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, #Hlw, Hbase⟩ Hrs
   obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
   subst Hid
   obtain ⟨Hst', HS', Hcut, Hsn'⟩ := crashOkTV_states st st' wp' es L Hh HS Hc'
@@ -4416,13 +4438,20 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
   · icases Hbase with (%Hw | ⟨%Hcw, #Hd⟩)
     · isplitr; · ipureintro; rw [Hw]; rfl
       ileft; ipureintro; rw [Hw]; exact NodeDriverState.cutState_init st st'
-    · isplitr; · ipureintro; exact Hcw.1
+    · isplitr; · ipureintro; exact Hcw.elim (·.1) (·.1)
       iright; rw [← Hnok.1]; iexact Hd
   iunfold nodeCrashTokU at Htok
-  imod raft_crash_cutQTV E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
-      st'.durable W E0 st'.hardState.Commit' (L.map (·.snap)) es wp'.k st'.hardState.Term'
-      st'.hardState.Vote' _ HrE HS' Hdtv Hcut Hsn'
-    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb with ⟨Htok, Hdg, -⟩
+  -- (2026-12-01, #66 T3, helper tv) the batch's bounds and the drop witness the `Ready` handed out
+  ihave #Hdr := lagWitD_drop γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es $$ Hlw
+  iunfold dropRdy at Hdr
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
+  ihave #Hdw : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
+      dropHeldW γ.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es) $$ []
+  · rw [← Hnok.1]; iexact Hdh
+  imod raft_crash_cutQTVB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
+      st'.durable W E0 st'.hardState.Commit' st'.hardState.Term' (L.map (·.snap)) es wp'.k
+      st'.hardState.Term' st'.hardState.Vote' _ HrE HS' Hdtv Hcut Hbnd Hsn'
+    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb Hdw with ⟨Htok, Hdg, -⟩
   imod raft_crash E γ.raft γn.id γ1.cx HrE $$ Hc Htok with Hslot
   imod raft_vacant_mint E γ.raft γn.id _ HrE $$ Hslot Hdg with ⟨Hslot, Hdg⟩
   imodintro
@@ -4433,6 +4462,203 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
       rw [HS]; rfl
     rw [Hst', Hterm, ← Hnok.2.1]
     iframe Hdg Hbi HtS
+  unfold nodeVacantU; iexact Hslot
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) A lag cut point's state and the batch's, by `CutOkLag`. -/
+theorem cutOkLag_states (st st' : NodeDriverState) (wp : WritePt) (es : List EntryM)
+    (L : Option SnapLoan) (Hh : st'.handling = some (es, L))
+    (HS : st'.durable = readyDurable st.durable st'.hardState L es) (Hc : st.CutOkLag st' wp) :
+    st.cutState st' wp = st.durable.cutLag (L.map (·.snap)) es wp.k ∧
+    st'.durable = st.durable.next st'.hardState.Term' st'.hardState.Vote' st'.hardState.Commit'
+      (L.map (·.snap)) es ∧
+    wp.k ≤ es.length ∧ ((L.map (·.snap)).isSome ∨ 0 < wp.k) := by
+  refine ⟨NodeDriverState.cutState_lag st st' wp es L Hh Hc, by rw [HS]; rfl, ?_⟩
+  obtain ⟨-, -, es', L', Hh', -, Hk, Hkl⟩ := Hc
+  rw [Hh] at Hh'
+  cases Hh'
+  refine ⟨Hkl, ?_⟩
+  cases L with
+  | none => right; simpa using Hk
+  | some _ => left; rfl
+
+/-- (2026-12-01, T2 stage 3) The durable state at a point the batch's `readyEnterAtI` records (the
+batch's start, or a cut of it): the state before the batch, or a cut of it with the invariants of
+the state before the batch. -/
+theorem readyEnterAtI_base (γn : NodeNames) (st st' : NodeDriverState) (wp : WritePt) (E0 : DurMaps) :
+    (⌜wp = WritePt.init⌝ ∨ ⌜st.CutOkAt st' wp ∨ st.CutOkLag st' wp⌝ ∗
+        durPers (GF := GF) γn.raft γn.id st.durable E0) ⊢
+      ⌜st.cutState st' wp = st.durable⌝ ∨ durPers γn.raft γn.id st.durable E0 := by
+  iintro Hbase
+  icases Hbase with (%Hw | ⟨-, #Hd⟩)
+  · ileft; ipureintro; rw [Hw]; exact NodeDriverState.cutState_init st st'
+  · iright; iexact Hd
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **The lag cut law** (the API's `readyEnterAt_cutLag`): at a
+durable write of a `Ready` that changes the term or the vote, that writes neither (`CutOkLag`), the
+durable state moves from the state at `wp` to the lag cut at `wp'` (`raft_cutQLag`), the batch
+staying queued, with the witness the `Ready` handed out (`lagWit_cutWitM`, in a cluster without a
+bootstrap log). -/
+theorem readyEnterAtI_cutLag (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (q : Qp) :
+    ↑N ⊆ E → γ.raft.reBoot = [] → st.CutOkLag st' wp' → wp.le wp' →
+    ⊢ readyEnterAtI (GF := GF) n γ N id st st' ms wp -∗ notCrashed -∗
+      raftStateU γ id (st.cutState st' wp) ∗ nodeRunning n γ N q ={E}=∗
+      notCrashed ∗ readyEnterAtI n γ N id st st' ms wp' ∗
+        raftStateU γ id (st.cutState st' wp') ∗ nodeRunning n γ N q := by
+  intro HE Hb Hc' _
+  unfold readyEnterAtI
+  iintro ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab, #Hkey, #Hnode,
+    Hbusy, Hgv, Hd1, Hd2, Hbw, Hpend, #Hhd, Htl, #HtS, #Hmw, #Htl', #Hlw, Hbase⟩ Hnc ⟨Hrs, Hrun⟩
+  obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
+  subst Hid
+  obtain ⟨Hst', HS', Hcut, Hk⟩ := cutOkLag_states st st' wp' es L Hh HS Hc'
+  iunfold raftStateU at Hrs
+  icases Hrs with ⟨Hdg, #HtS0, #Hbi⟩
+  iunfold nodeRunning at Hrun
+  icases Hrun with ⟨%γ1, %id1, %Hok1, #H1, #T1, Hl⟩
+  icases isNode_id_agree γ1 γn id1 γn.id n.loc $$ H1 Hnode with %Hid1
+  subst Hid1
+  ihave %Hg1 := EtcdGrove.isNode_id γ1 γn.id n.loc $$ H1
+  have Hr1 : γ1.raft = γ.raft := Hok1.1.1
+  ihave %Hcn := nodeTabOk_agree γ n γ1 γn $$ T1 Htab
+  have Hgen : γ1.gen = γn.gen := by
+    simp only [cfgNamesOf, Prod.mk.injEq] at Hcn
+    exact Hcn.2.2.2.2.2.2.2.2.2.2.1
+  iunfold EtcdGrove.nodeLiveRaw at Hl
+  icases Hl with ⟨Hlv, Hsl⟩
+  ihave Hsl : genView γ.raft γn.id γ1.cx q.half γn.gen $$ [Hsl]
+  · rw [← Hr1, ← Hg1, ← Hgen]; iexact Hsl
+  have HrE : (↑(raftN γ.raft) : CoPset) ⊆ E := by
+    intro p hp
+    unfold raftN at hp; rw [HNs] at hp
+    exact HE p (nclose_subseteq N "raft" p hp)
+  ihave Hpend : pendBatchAtE γ.raft γn.id γn.gen nb st'.durable W E0 $$ [Hpend]
+  · rw [← Hnok.1]; iexact Hpend
+  ihave #Hhd' : slotHeadW γ.raft γn.id γn.gen nb $$ []
+  · rw [← Hnok.1]; iexact Hhd
+  ihave #Hbase' := readyEnterAtI_base γn st st' wp E0 $$ Hbase
+  ihave Hb0 : iprop(⌜st.cutState st' wp = st.durable⌝ ∨ durPers γ.raft γn.id st.durable E0)
+    $$ [Hbase']
+  · rw [← Hnok.1]; iexact Hbase'
+  -- (2026-12-01, #66 T3b) the lag cut's witness and the drop witness the `Ready` handed out
+  ihave #Hlw0 : lagWit γ.raft γn.id st.durable (L.map (·.snap)) es $$ []
+  · rw [← Hnok.1]; iapply lagWitD_lag $$ Hlw
+  ihave #Hdr := lagWitD_drop γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es $$ Hlw
+  iunfold dropRdy at Hdr
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
+  ihave #Hdh' : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
+      dropHeldW γ.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es) $$ []
+  · rw [← Hnok.1]; iexact Hdh
+  imod raft_cutQLagB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
+      st'.durable W E0 st'.hardState.Term' st'.hardState.Term' st'.hardState.Vote' st'.hardState.Commit'
+      (L.map (·.snap)) es wp'.k HrE Hb HS' Hcut Hk Hbnd
+    $$ Hnc Hdg Hsl Hpend Hhd' Hb0 Hlw0 Hdh' with ⟨Hnc, Hdg, Hsl, Hpend, #Hd0, %Htm⟩
+  imodintro
+  iframe Hnc
+  isplitl [Hbusy Hgv Hd1 Hd2 Hbw Hpend Htl]
+  · iexists γn, ds', es, L, W, E0, nb
+    isplitr
+    · ipureintro; exact ⟨rfl, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩
+    iframe Hci Hpool Hlb Hhc Htab Hkey Hnode Hbusy Hgv Hd1 Hd2 Hbw Hhd Htl HtS Hmw Htl' Hlw
+    isplitl [Hpend]
+    · rw [Hnok.1]; iexact Hpend
+    iright
+    isplitr
+    · ipureintro; exact Or.inr Hc'
+    rw [Hnok.1]; iexact Hd0
+  isplitl [Hdg]
+  · unfold raftStateU
+    rw [Hst']
+    have h1 : uint.Z (st.durable.cutLag (L.map (·.snap)) es wp'.k).term ≤
+        uint.Z st'.durable.term := by
+      rw [HS']; exact Htm Hdtv.1
+    iframe Hdg Hbi
+    rw [← Hnok.2.1]
+    iapply termLB_le γn.bud st'.durable.term _ h1 $$ HtS
+  unfold nodeRunning
+  iexists γ1, γn.id
+  iframe H1 T1
+  isplitr
+  · ipureintro; exact Hok1
+  unfold EtcdGrove.nodeLiveRaw
+  iframe Hlv
+  rw [Hr1, Hg1, Hgen]
+  iexact Hsl
+
+/-- (2026-12-01, #66 tier 2, T2 stage 3) **The lag cut law at a crash** (the API's
+`readyEnterAt_crashCutLag`): after the crash of the generation, the arm's token moves the durable
+state to the lag cut at `wp'` (what the storage kept, as raft restarts it: `raft_crash_cutQLag`) and
+gives the vacancy back (`raft_crash`), the batch dead with its generation. -/
+theorem readyEnterAtI_crashCutLag (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (x : CrashNames)
+    (q : Qp) :
+    ↑N ⊆ E → γ.raft.reBoot = [] → st.CutOkLag st' wp' → wp.le wp' →
+    ⊢ crashed -∗ nodeCrashTokU (GF := GF) γ id x -∗ nodeArmU n γ x -∗ nodeRunning n γ N q -∗
+      readyEnterAtI n γ N id st st' ms wp -∗ raftStateU γ id (st.cutState st' wp) ={E}=∗
+      raftStateU γ id (st.cutState st' wp') ∗ nodeVacantU γ id := by
+  intro HE Hb Hc' _
+  unfold readyEnterAtI
+  iintro #Hc Htok #Harm Hrun ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, #Hci, #Hpool, #Hlb, #Hhc, #Htab,
+    #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, #Hlw, Hbase⟩ Hrs
+  obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
+  subst Hid
+  obtain ⟨Hst', HS', Hcut, Hk⟩ := cutOkLag_states st st' wp' es L Hh HS Hc'
+  iunfold raftStateU at Hrs
+  icases Hrs with ⟨Hdg, #HtS0, #Hbi⟩
+  iunfold nodeRunning at Hrun
+  icases Hrun with ⟨%γ1, %id1, %Hok1, #H1, #T1, Hl⟩
+  icases isNode_id_agree γ1 γn id1 γn.id n.loc $$ H1 Hnode with %Hid1
+  subst Hid1
+  ihave %Hg1 := EtcdGrove.isNode_id γ1 γn.id n.loc $$ H1
+  have Hr1 : γ1.raft = γ.raft := Hok1.1.1
+  ihave %Hcn := nodeTabOk_agree γ n γ1 γn $$ T1 Htab
+  have Hgen : γ1.gen = γn.gen := by
+    simp only [cfgNamesOf, Prod.mk.injEq] at Hcn
+    exact Hcn.2.2.2.2.2.2.2.2.2.2.1
+  ihave %Hx := nodeArmU_agree n γ x γ1.cx $$ Harm []
+  · unfold nodeArmU; iexists γ1; iframe T1; ipureintro; rfl
+  subst Hx
+  iunfold EtcdGrove.nodeLiveRaw at Hl
+  icases Hl with ⟨-, Hsl⟩
+  ihave Hsl : genView γ.raft γn.id γ1.cx q.half γn.gen $$ [Hsl]
+  · rw [← Hr1, ← Hg1, ← Hgen]; iexact Hsl
+  have HrE : (↑(raftN γ.raft) : CoPset) ⊆ E := by
+    intro p hp
+    unfold raftN at hp; rw [HNs] at hp
+    exact HE p (nclose_subseteq N "raft" p hp)
+  ihave Hpend : pendBatchAtE γ.raft γn.id γn.gen nb st'.durable W E0 $$ [Hpend]
+  · rw [← Hnok.1]; iexact Hpend
+  ihave #Hhd' : slotHeadW γ.raft γn.id γn.gen nb $$ []
+  · rw [← Hnok.1]; iexact Hhd
+  ihave #Hbase' := readyEnterAtI_base γn st st' wp E0 $$ Hbase
+  ihave Hb0 : iprop(⌜st.cutState st' wp = st.durable⌝ ∨ durPers γ.raft γn.id st.durable E0)
+    $$ [Hbase']
+  · rw [← Hnok.1]; iexact Hbase'
+  -- (2026-12-01, #66 T3b) the lag cut's witness and the drop witness the `Ready` handed out
+  ihave #Hlw0 : lagWit γ.raft γn.id st.durable (L.map (·.snap)) es $$ []
+  · rw [← Hnok.1]; iapply lagWitD_lag $$ Hlw
+  ihave #Hdr := lagWitD_drop γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es $$ Hlw
+  iunfold dropRdy at Hdr
+  icases Hdr with ⟨%Hbnd, #Hdh⟩
+  ihave #Hdh' : □ (⌜DropHeld st.durable (L.map (·.snap)) es⌝ -∗
+      dropHeldW γ.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es) $$ []
+  · rw [← Hnok.1]; iexact Hdh
+  iunfold nodeCrashTokU at Htok
+  imod raft_crash_cutQLagB E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
+      st'.durable W E0 st'.hardState.Term' st'.hardState.Term' st'.hardState.Vote' st'.hardState.Commit'
+      (L.map (·.snap)) es wp'.k HrE Hb HS' Hcut Hk Hbnd
+    $$ Hc Htok Hdg Hsl Hpend Hhd' Hb0 Hlw0 Hdh' with ⟨Htok, Hdg, -, %Htm⟩
+  imod raft_crash E γ.raft γn.id γ1.cx HrE $$ Hc Htok with Hslot
+  imodintro
+  isplitl [Hdg]
+  · unfold raftStateU
+    rw [Hst']
+    have h1 : uint.Z (st.durable.cutLag (L.map (·.snap)) es wp'.k).term ≤
+        uint.Z st'.durable.term := by
+      rw [HS']; exact Htm Hdtv.1
+    iframe Hdg Hbi
+    rw [← Hnok.2.1]
+    iapply termLB_le γn.bud st'.durable.term _ h1 $$ HtS
   unfold nodeVacantU; iexact Hslot
 
 end nodeHeap2839
@@ -4567,7 +4793,7 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
   -- (2026-11-12, trace-check implementation step 1) the claim, at the node's names
   ihave Hcl := readyToksClaim_of_elem n γ N γn ms Hnok $$ Htab Hel
   iunfold readyCut at Hcut
-  icases Hcut with ⟨%x, %S', %W, %ss, Hdx, Hbw, Hpend, %HS', #HtS', #Hss, #Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv⟩
+  icases Hcut with ⟨%x, %S', %W, %ss, Hdx, Hbw, Hpend, %HS', #HtS', #Hss, #Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv, #Hlw⟩
   ihave #HsrcsN : snapSources γ n γn.id p'.Term' ms (dlvAfter ds ce L).length (L.map (fun l => l.snap.Metadata'.Index')) $$ []
   · unfold snapSources; iexists γn; iframe Htab; rw [← Hγr]; iframe Hsrcs Hobs
   ihave #Hmss' : iprop([∗list] q ∈ ms, snapToOk γ.raft γn.id q.st) $$ []
@@ -4626,10 +4852,13 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
       iframe Hbn Hdlb Hbr
     ihave #Hdlbn' : dlvLb γn (ds ++ ce) $$ []
     · iExactEq Hdlbn; rfl
+    ihave #Hlw2 : lagWitD γn.raft γn.id st.durable (st.afterReady (strip ce) es h none ss).hardState.Term'
+        (Option.map (fun x : SnapLoan => x.snap) none) es $$ []
+    · iExactEq Hlw; rw [Hp'] <;> exact rfl
     ihave Henter := readyEnterAtI_intro n γ N γn st (st.afterReady (strip ce) es h none ss) (ds ++ ce) es none
       ms S' W Hnok HU HNs Hγs (by rw [strip_append, Hds]; rfl) Hdyn rfl
       (by rw [HS', Hp']; rfl) rfl
-      (by rw [show (st.afterReady (strip ce) es h none ss).hardState = p' from Hp'.symm]; exact Hdtv) $$ Hci Hpool [] [] Htab [] Hnode [Hbusy] [] Hdur Hdx [Hbw] Hpend HtS' Hmw Htl
+      (by rw [show (st.afterReady (strip ce) es h none ss).hardState = p' from Hp'.symm]; exact Hdtv) $$ Hci Hpool [] [] Htab [] Hnode [Hbusy] [] Hdur Hdx [Hbw] Hpend HtS' Hmw Htl Hlw2
     · iExactEq Hlb'; rfl
     · have Hn : (st.delivered ++ strip ce).length = (ds ++ ce).length := by
         rw [List.length_append, List.length_append, strip_length, Hlen]
@@ -4766,10 +4995,13 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
       rw [← hl]
       iapply nodeCommitLbU_of_dlvLb γ st.key γn l.dlv
       iframe Hkey Hdlb Hlbd
+    ihave #Hlw2 : lagWitD γn.raft γn.id st.durable (st.afterReady [] es h (some l) ss).hardState.Term'
+        (Option.map (fun x : SnapLoan => x.snap) (some l)) es $$ []
+    · iExactEq Hlw; rw [Hp'] <;> exact rfl
     ihave Henter := readyEnterAtI_intro n γ N γn st (st.afterReady [] es h (some l) ss) l.dlv es (some l)
       ms S' W Hnok HU HNs Hγs rfl Hdyn rfl
       (by rw [HS', Hp']; rfl) rfl
-      (by rw [show (st.afterReady [] es h (some l) ss).hardState = p' from Hp'.symm]; exact Hdtv) $$ Hci Hpool [] [] Htab [] Hnode [Hbusy] [] Hdur Hdx [Hbw] Hpend HtS' Hmw Htl
+      (by rw [show (st.afterReady [] es h (some l) ss).hardState = p' from Hp'.symm]; exact Hdtv) $$ Hci Hpool [] [] Htab [] Hnode [Hbusy] [] Hdur Hdx [Hbw] Hpend HtS' Hmw Htl Hlw2
     · iExactEq Hlbd; rfl
     · rw [show (st.afterReady [] es h (some l) ss).hardState = p' from Hp'.symm]
       iExactEq Hhc; simp only [NodeDriverState.afterReady]; rw [strip_length]
@@ -5830,6 +6062,8 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
         $$ Hl
       iapply isMessageC_isMessage $$ Hx
     · rw [Hs] at Hty; cases Hty; exact absurd rfl Hne
+  -- (2026-12-01, T2 phase 4b) its F3 (`isRaftMsg`'s last conjunct)
+  ihave #Hf3 := isRaftMsg_f3 γ.raft src st $$ Hraft0
   by_cases Hp : st.msg.Type' = MsgProp
   · imodintro
     unfold stepIn
@@ -5911,6 +6145,8 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     · iexact Hxw
     isplitr
     · iexact Hmsg
+    isplitr
+    · iexact Hf3
     isplitr
     · imodintro
       iintro %Hty

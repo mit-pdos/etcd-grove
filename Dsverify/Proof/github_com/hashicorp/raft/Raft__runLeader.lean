@@ -131,7 +131,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.runLeader.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hph, Hany, Htok, #Hled⟩
+  wp_start as ⟨#Hr, Hm, HF, #Hlen0, Hcc2, Hph, Hany, Htok, #Hled⟩
   ihave ⟨%eLL, #HeLL⟩ := isRaftErr_of_init (GF := GF) RaftErr.leadershipLost $$ Hpkg
   ihave %HeLLne := isRaftErr_nonnil RaftErr.leadershipLost eLL $$ HeLL
   wp_apply wp_with_defer as %defer Hdefer
@@ -178,7 +178,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     iapply BigSepL.bigSepL_singleton.2; iexact Hnoop
   ihave #Hled2 : rc.hk.elect.led i s2.term $$ []
   · rw [Hs2.1]; iexact Hled
-  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok $Hled2] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
+  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm $HF Hl $Htok $Hled2] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
   · rw [Hs2.1]; iframe
     iexists s.log.length; iframe #; ipureintro; exact Hs2.2
   wp_apply (wp_setLastContact r γ rc i) $$ [$Hr]
@@ -264,10 +264,12 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     rw [show W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) by word]
     iframe; ipureintro; omega
   · -- answer every verify future of the notify set (`ErrLeadershipLost`)
-    unfold mainOwn mainOwnAt
-    icases Hm with ⟨%s3, %st3, ⟨%a3, %sst3, %cfg3, %ccfg3, %cidx3, %li3, %lch3, %γl3, %bs3, %cp3, Hsrv3, Hdur3,
+    -- (#68 H2b, helper hk: X1) `mainOwn`'s resources whatever its transfer flag
+    icases mainOwn_splitG r γ rc i $$ Hm with ⟨%s3, %st3, %P3, Hm, Hmback⟩
+    iunfold mainOwnAtG at Hm
+    icases Hm with ⟨%a3, %sst3, %cfg3, %ccfg3, %cidx3, %li3, %lch3, %γl3, %bs3, %cp3, Hsrv3, Hdur3,
       HownS3, %Hvm3, HlastLog3, Hstv3, Hldr3, HlogPend3, Hreg3, Happ3, %Ha3, Hprod3, Hpdn3, Hcomp3, %Hcp3, Hconf3,
-      #Hcfg3, #Hccfg3, %Hli3, #Hcmt3, #Hlch3, #Hlchan3, Hlown3, %Hlcap3⟩, Hl03⟩
+      #Hcfg3, #Hccfg3, %Hli3, #Hcmt3, #Hlch3, #Hlchan3, Hlown3, %Hlcap3⟩
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     iapply (wp_map_for_range_gen (fun keys (n : Nat) m' => iprop(⌜m' = NM⌝ ∗
@@ -375,9 +377,12 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     rw [decide_eq_true Hc.2.2.2.1]
     wp_auto
     iapply HΦ
-    iframe
+    iframe Htok
     isplitr [Hcc Hcm Hinfl Hrs Hnt Hsd HNMa]
-    · iexists lch
+    · iapply Hmback
+      iunfold mainOwnAtG
+      iframe
+      iexists lch
       iframe #
       ipureintro; exact ⟨Hvm3, Ha3, Hcp3, Hli3, Hlcap3.1, by simp⟩
     unfold leaderStateAny

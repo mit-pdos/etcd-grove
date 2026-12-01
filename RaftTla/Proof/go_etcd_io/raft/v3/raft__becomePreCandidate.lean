@@ -37,7 +37,7 @@ theorem raft.becomePreCandidate.wp_proof
   rw [decide_eq_false Hnl]
   wp_auto
   -- `r.step = stepCandidate`
-  wp_apply raft.wp_store_stepC $$ Hphys as Hphys
+  wp_apply raft.wp_store_stepC (Hhf := fun h => absurd h Hrole) $$ Hphys as Hphys
   -- `r.trk.ResetVotes()`, on the tracker the accessor hands out; put back at the empty
   -- tally
   icases ownRaftPhysC_tracker c _ _ _ $$ Hphys with ⟨%tv, Htrkf, Htrk, Hback⟩
@@ -46,7 +46,7 @@ theorem raft.becomePreCandidate.wp_proof
   try wp_auto
   -- `r.tick`, `r.lead = None`, `r.state = StatePreCandidate`
   wp_apply raft.wp_store_tickC (Hf := .inl rfl) $$ Hphys as Hphys
-  wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+  wp_apply raft.wp_store_leadC (Hhl := by intro h; exact absurd h Hrole) $$ Hphys as Hphys
   rw [show go_etcd_io.raft.v3.StatePreCandidate = #(stateW64 .preCandidate) from rfl]
   wp_apply raft.wp_store_stateC _ _ _ _ .preCandidate (fun _ _ => Hcfg) (by intro _; exact Hpv) $$ Hphys as Hphys
   wp_apply raft.wp_load_idC $$ Hphys as Hphys

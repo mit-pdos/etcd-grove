@@ -59,6 +59,7 @@ public import RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndexResp
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgRest
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedUntraced
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.LemmasXt
+public import RaftNoAx.Proof.go_etcd_io.raft.v3.AkFrame
 
 @[expose] public section
 
@@ -162,13 +163,15 @@ private theorem dispatch_App {nc : Bool} (P : raft.Step.Postulates (GF := GF) (h
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
       msgInC s.gh.sn.sz ml DFrac.discard ⟨m, ents, sn, ctx, rs⟩ -∗
       isMessage γ (absMsg .app m ents) -∗
+      -- (2026-12-01, T2 phase 4b) its F3 (`raft.Step`'s `"#Hf3"`)
+      msgF3 γ (absMsg .app m ents) -∗
       R.G -∗ stepGates c r id s m ents sn ctx rs (ghostIn γ md c id s R) nc -∗
       stepClose γ md c id m ents ctx s R Gout -∗
       ▷ stepPostT γ md c r id s m (AppTrunc m ents s) Gout Φ -∗
       WP (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"Step")) (Val #ml))
         {{ v, ncfupd ⊤ ⊤ (Φ v) }} := by
   obtain ⟨Hto, Hterm, Hfnz, Hfid⟩ := Hm
-  iintro #Hinit Hphys Hghost Hrest Hmsg #Hm HG Hgates Hclose HΦ
+  iintro #Hinit Hphys Hghost Hrest Hmsg #Hm #Hf3 HG Hgates Hclose HΦ
   -- `maybeAppend`'s batch facts: carried by the message
   ihave %Hbatch := app_recv_wf γ id (toPState s) (absMsg .app m ents) rfl Hto $$ Hghost Hm
   obtain ⟨Hpwf, Hnw⟩ := Hbatch
@@ -203,7 +206,7 @@ private theorem dispatch_App {nc : Bool} (P : raft.Step.Postulates (GF := GF) (h
   iintro Hnc
   imod gate_close γ md c id m ents ctx s R Gout s' (plogLastIndexZ (toPState s).base (toPState s).log) recv (fun _ => Hstep) (by end_mk) (by first | (rw [Hty]; w32_ne) | exact Hty | exact HnP) (by first | (rw [Hty]; w32_ne) | (rw [HtyA]; w32_ne) | (rw [HtyB]; w32_ne) | (rw [HtyX]; w32_ne) | (rcases HtyL with h | h | h <;> rw [h] <;> w32_ne)) (by first | (rw [Hty]; w32_ne) | (rw [HtyA]; w32_ne) | (rw [HtyB]; w32_ne) | (rw [HtyX]; w32_ne) | (rcases HtyL with h | h | h <;> rw [h] <;> w32_ne) | exact Hn.2.1 | exact HnA) (by ack_ty) $$ Hclose HGo with ⟨Hghost, Hrest, HGq, %Hot⟩
   iapply finish_branchT γ md c r id s s' m _ recv err Gout Φ (AppTrunc m ents s) Htr (Hot := Hot) (Hdh s') Hwf'
-    Hrecv Hstep (fun _ => Hfr) (fun _ => Htm) (by resp_other) Hfr.nsst $$ Hnc Hm Hghost Hrest Hphys
+    Hrecv Hstep (fun _ => Hfr) (fun _ => Htm) (by resp_other) Hfr.nsst $$ Hnc Hm Hf3 Hghost Hrest Hphys
     [] HGq HΦ
   ileft; ipureintro; exact Herr
 
@@ -407,9 +410,12 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
         cases h : s.gh.tr with
         | none => rfl
         | some _ => exact absurd (Hltr Hty (by rw [h]; simp)) hlt
-      exact Hnx ⟨Hty, fun h => Hltid (hft.symm.trans h), hlt, htr⟩
+      exact Hnx ⟨Hty, fun h => Hltid (hft.symm.trans h), .inl ⟨hlt, htr⟩⟩
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgAppResp P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr Hxta Hty Hto Hterm Hfnz Hrej Hwf)
+  -- (2026-11-30, #66 tier 2, T2 stage 2) not at a leader (`XtRec`): `stepLeader`'s record premise vacuous
+  have Hak : s.role = .leader → m.Term' = s.term → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+      (s.gh.ak !! (m.From', s.term)).isSome := fun hl ht hfi _ => absurd ⟨Hty, hfi, .inr ⟨hl, ht⟩⟩ Hnx
+  wp_apply (wp_Step_MsgAppResp P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr Hxta Hak Hty Hto Hterm Hfnz Hrej Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hresp, %Hfr, %Htm, HGo⟩
   obtain ⟨recv, Hrecv, Hstep⟩ := Hst
   -- (slice 28c) the ghost state back at `s`, or past `maybeCommit` (`CloseMid`'s third case); (slice
@@ -446,6 +452,7 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
       (StepProof.outTrStep_commitAt s pvs1 b N _ Hot) (fun _ h => StepProof.stepOut_appResp_md Hty h)
       (StepProof.stepOut_of_stepCD_appResp Hstep Hty (fun dec c0 h0 g hmd =>
         ⟨(Hdyn0 dec c0 h0 g hmd).1, Hdh _ dec c0 h0 g hmd _ (Hdyn0 dec c0 h0 g hmd).2⟩))
+      (LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom]))
       $$ Hnc Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
 
@@ -464,20 +471,23 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
     (Hnsb : s.gh.ns = true → γ.reBoot ≠ [])
     -- (2026-11-12, trace-check implementation step 3) `raft.Step.spec`'s premise
     (Hltr : m.Type' = MsgAppResp → s.gh.tr ≠ none → s.lt = W64 0)
-    (Hxr : XtRec id m s) (Y : GSet (w64 × w64))
-    (HdhY : ∀ s', DynHypFor md m { s with gh := { s.gh with xt := Y } } s')
+    (Hxr : XtRec id m s) (Y A : GSet (w64 × w64))
+    (HdhY : ∀ s', DynHypFor md m { s with gh := { s.gh with xt := Y, ak := A } } s')
     (HYa : s.role = .leader → m.Term' = s.term → m.Reject' = false → m.From' = s.lt →
-      m.Index' = logLast s.logst → (Y !! (m.From', s.term)).isSome) :
+      m.Index' = logLast s.logst → (Y !! (m.From', s.term)).isSome)
+    -- (2026-11-30, #66 tier 2, T2 stage 2) the append-response record (`NGhost.ak := A`)
+    (HAa : s.role = .leader → m.Term' = s.term → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+      (A !! (m.From', s.term)).isSome) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
-      ownRaftPhysCV c c.voters r id { s with gh := { s.gh with xt := Y } } -∗
+      ownRaftPhysCV c c.voters r id { s with gh := { s.gh with xt := Y, ak := A } } -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
-      □ (∀ t : NState, ⌜t.gh.xt = s.gh.xt⌝ -∗ ownStepGhost γ md c id t -∗
-        ownStepGhost γ md c id { t with gh := { t.gh with xt := Y } }) -∗
+      □ (∀ t : NState, ⌜t.gh.xt = s.gh.xt ∧ t.gh.ak = s.gh.ak⌝ -∗ ownStepGhost γ md c id t -∗
+        ownStepGhost γ md c id { t with gh := { t.gh with xt := Y, ak := A } }) -∗
       msgIn ml DFrac.discard ⟨m, ents, sn, ctx, rs⟩ -∗
       isMessage γ (absMsg .appResp m ents) -∗
-      R.G -∗ stepGates c r id { s with gh := { s.gh with xt := Y } } m ents sn ctx rs (ghostIn γ md c id s R) nc -∗
+      R.G -∗ stepGates c r id { s with gh := { s.gh with xt := Y, ak := A } } m ents sn ctx rs (ghostIn γ md c id s R) nc -∗
       stepClose γ md c id m ents ctx s R Gout -∗
-      ▷ stepPost γ md c r id { s with gh := { s.gh with xt := Y } } m Gout Φ -∗
+      ▷ stepPost γ md c r id { s with gh := { s.gh with xt := Y, ak := A } } m Gout Φ -∗
       WP (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"Step")) (Val #ml))
         {{ v, ncfupd ⊤ ⊤ (Φ v) }} := by
   obtain ⟨Hto, Hterm, Hfnz, Hrej⟩ := Hm
@@ -494,7 +504,7 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
   -- (2026-10-16, stage R8a, D11) an accepted acknowledgement of the leader's term is within its
   -- log: the message's ghost witness (`ackIn`, `isMessage_appResp_ackIn`) at the leader
   -- (`ownRaftGhost_ackIn_le`), in `logLast` through `lastIndex() + 1` not wrapping
-  icases ownRaftPhysC_prvals_ok c r id { s with gh := { s.gh with xt := Y } } $$ Hphys with ⟨-, %Hnw, Hphys⟩
+  icases ownRaftPhysC_prvals_ok c r id { s with gh := { s.gh with xt := Y, ak := A } } $$ Hphys with ⟨-, %Hnw, Hphys⟩
   replace Hnw : LogNoWrap s.logst := Hnw
   have Hack_lem : ⊢ ownRaftGhost (GF := GF) γ id (toPState s) md.isDyn -∗
       isMessage γ (absMsg .appResp m ents) -∗
@@ -547,31 +557,31 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
   icases Hack_lem $$ Hghost Hm with ⟨%Hack, Hghost⟩
   -- (2026-11-11, slice 28c) the tracker's peers within the configuration and the dynamic mode's facts at
   -- `s`, for a close past `maybeCommit`
-  icases ownRaftPhysC_dom c r id { s with gh := { s.gh with xt := Y } } $$ Hphys with ⟨%Hpc0, Hphys⟩
+  icases ownRaftPhysC_dom c r id { s with gh := { s.gh with xt := Y, ak := A } } $$ Hphys with ⟨%Hpc0, Hphys⟩
   icases ghostRest_dynFacts γ md c id s $$ Hrest with ⟨%Hdyn0, Hrest⟩
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgAppResp P Q c r id { s with gh := { s.gh with xt := Y } } ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr HYa Hty Hto Hterm Hfnz Hrej Hwf)
+  wp_apply (wp_Step_MsgAppResp P Q c r id { s with gh := { s.gh with xt := Y, ak := A } } ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr HYa HAa Hty Hto Hterm Hfnz Hrej Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hresp, %Hfr, %Htm, HGo⟩
   obtain ⟨recv, Hrecv, Hstep⟩ := Hst
   -- (slice 28c) the ghost state back at `s`, or past `maybeCommit` (`CloseMid`'s third case); (slice
   -- 30c) the branch's result guarded (`stepOutG`: `G0`/`G1` only off `LeadRan`)
   unfold ncfupd
   iintro Hnc
-  have hwo : stepOutG c m ({ s with gh := { s.gh with xt := Y } } : NState) (ghostIn γ md c id s R) s'.outbox ⊢
+  have hwo : stepOutG c m ({ s with gh := { s.gh with xt := Y, ak := A } } : NState) (ghostIn γ md c id s R) s'.outbox ⊢
       stepOutG c m s (ghostIn γ md c id s R) s'.outbox := .rfl
   ihave HGo := hwo $$ HGo
   imod gate_close_mid γ md c id m ents ctx s R Gout s' (plogLastIndexZ (toPState s).base (toPState s).log) recv
       (fun _ => Hstep)
       ⟨fun _ h => absurd Hxr h, fun h => absurd h (by rw [Hty]; w32_ne),
         fun _ h => absurd h (by rw [Hty]; w32_ne),
-        fun _ => ⟨Y, Hend (.inl (by unfold StepEndTy; simp [Hty]))⟩,
+        fun _ => ⟨Y, A, Hend (.inl (by unfold StepEndTy; simp [Hty]))⟩,
         fun _ h => absurd h (by rw [Hty]; w32_ne)⟩ (by ack_ty) $$ Hclose HGo
     with ⟨Hgh, HGq, %Hot⟩
   icases Hgh with (⟨-, Hgs⟩ | ⟨%s1, %Hmid, Hgs⟩)
-  · ihave Hgs := Hrec $$ %s %rfl Hgs
+  · ihave Hgs := Hrec $$ %s %(And.intro rfl rfl) Hgs
     iunfold ownStepGhost at Hgs
     icases Hgs with ⟨Hghost, Hrest⟩
-    iapply finish_branch γ md c r id { s with gh := { s.gh with xt := Y } } s' m _ recv err Gout Φ (Hot := Hot)
+    iapply finish_branch γ md c r id { s with gh := { s.gh with xt := Y, ak := A } } s' m _ recv err Gout Φ (Hot := Hot)
       (HdhY s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm) Hresp Hfr.nsst $$ Hnc Hm Hghost Hrest Hphys
       [] HGq HΦ
@@ -582,16 +592,16 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
       (Hmid.resolve_left (fun h => absurd (Hty.symm.trans h.1) (by w32_ne))).resolve_left
         (fun h => absurd (Hty.symm.trans h.1) (by w32_ne))
     ihave Hgs := Hrec $$ %(commitAt { s with prvals := pvs1 } b N)
-      %(by rw [StepProof.commitAt_gh' s pvs1 b N]) Hgs
+      %(by rw [StepProof.commitAt_gh' s pvs1 b N]; exact ⟨rfl, rfl⟩) Hgs
     rw [show ({ commitAt { s with prvals := pvs1 } b N with
-        gh := { (commitAt { s with prvals := pvs1 } b N).gh with xt := Y } } : NState) =
-        commitAt { ({ s with gh := { s.gh with xt := Y } } : NState) with prvals := pvs1 } b N by
+        gh := { (commitAt { s with prvals := pvs1 } b N).gh with xt := Y, ak := A } } : NState) =
+        commitAt { ({ s with gh := { s.gh with xt := Y, ak := A } } : NState) with prvals := pvs1 } b N by
       cases b <;> rfl]
     iunfold ownStepGhost at Hgs
     icases Hgs with ⟨Hghost, Hrest⟩
     have Hng := Hfr.nsst
-    iapply StepProof.finish_branch_mid γ md c r id { s with gh := { s.gh with xt := Y } }
-      (commitAt { ({ s with gh := { s.gh with xt := Y } } : NState) with prvals := pvs1 } b N) _ m err Gout Φ
+    iapply StepProof.finish_branch_mid γ md c r id { s with gh := { s.gh with xt := Y, ak := A } }
+      (commitAt { ({ s with gh := { s.gh with xt := Y, ak := A } } : NState) with prvals := pvs1 } b N) _ m err Gout Φ
       (fun _ _ _ _ hmd _ HI => (StepProof.gmodePre_appResp (md := md) (ents := ents) Hty
           (by rw [StepProof.commitAt_role, hrole]; decide)).dynHyp
         (fun h => absurd (Hty.symm.trans h) (by w32_ne))
@@ -599,12 +609,13 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
       Hwf' (StepProof.appResp_rest _ pvs1 b N Hty hrole hterm' hrej' hdom1 Hpm1 Hend
         (by rw [← hlog]; cases b <;> rfl) Hpc0)
       (fun _ => Hfr) (fun _ => Htm) Hresp
-      ⟨Hng.1.trans (StepProof.commitAt_gh' { s with gh := { s.gh with xt := Y } } pvs1 b N).symm,
-        Hng.2.trans (StepProof.commitAt_storage { s with gh := { s.gh with xt := Y } } pvs1 b N).symm⟩
-      (StepProof.outTrStep_commitAt { s with gh := { s.gh with xt := Y } } pvs1 b N _ Hot)
+      ⟨Hng.1.trans (StepProof.commitAt_gh' { s with gh := { s.gh with xt := Y, ak := A } } pvs1 b N).symm,
+        Hng.2.trans (StepProof.commitAt_storage { s with gh := { s.gh with xt := Y, ak := A } } pvs1 b N).symm⟩
+      (StepProof.outTrStep_commitAt { s with gh := { s.gh with xt := Y, ak := A } } pvs1 b N _ Hot)
       (fun _ h => StepProof.stepOut_appResp_md Hty h)
       (StepProof.stepOut_of_stepCD_appResp Hstep Hty (fun dec c0 h0 g hmd =>
         ⟨(Hdyn0 dec c0 h0 g hmd).1, HdhY _ dec c0 h0 g hmd _ (Hdyn0 dec c0 h0 g hmd).2⟩))
+      (LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom]))
       $$ Hnc Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
 
@@ -755,6 +766,8 @@ private theorem dispatch_Snap {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
       msgIn ml DFrac.discard ⟨m, ents, sn, ctx, rs⟩ -∗
       isMessageC γ (absSnap m sv scfg) -∗
+      -- (2026-12-01, T2 phase 4b) its F3 (`raft.Step`'s `"#Hf3"`)
+      msgF3 γ (absSnap m sv scfg) -∗
       -- (D22 S-r, 2026-10-21) its data certificate, registered with its configuration's
       snapDataOk γ sv.Metadata'.Index' sv.Data' -∗
       R.G -∗ stepGates c r id s m ents sn ctx rs (ghostIn γ md c id s R) nc -∗
@@ -763,7 +776,7 @@ private theorem dispatch_Snap {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
       WP (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"Step")) (Val #ml))
         {{ v, ncfupd ⊤ ⊤ (Φ v) }} := by
   obtain ⟨Hto, Hterm, Hfnz, Hfid⟩ := Hm
-  iintro #Hinit Hphys Hghost Hrest Hmsg #HmC #Hdat HG Hgates Hclose HΦ
+  iintro #Hinit Hphys Hghost Hrest Hmsg #HmC #Hf3 #Hdat HG Hgates Hclose HΦ
   ihave #Hm := isMessageC_isMessage γ _ $$ HmC
   -- (D22 S-b′3; U8 v2) the snapshot's certificate, pinned at the node's storage names (`certLink`,
   -- `ksnCert`); (D22 S-r) with its data certificate
@@ -810,12 +823,14 @@ private theorem dispatch_Snap {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
     unfold rdCount; rw [List.countP_eq_zero]
     intro x hx; rw [Hrecv x hx]; simp [absSnap, absSnapFrom]
   imod rdCred_zero_upd (GF := GF) γ with Hz
-  ihave Hall : ([∗list] x ∈ recv, isMessage (GF := GF) γ x) $$ []
-  · iapply (BigSepL.bigSepL_intro (P := iprop(□ isMessage (GF := GF) γ (absSnap m sv scfg)))
+  ihave #HmR : recvMsg (GF := GF) γ (absSnap m sv scfg) $$ []
+  · unfold recvMsg; iframe Hm Hf3
+  ihave Hall : ([∗list] x ∈ recv, recvMsg (GF := GF) γ x) $$ []
+  · iapply (BigSepL.bigSepL_intro (P := iprop(□ recvMsg (GF := GF) γ (absSnap m sv scfg)))
       (fun k x hx => by
         rw [Hrecv x (List.mem_of_getElem? hx)]
         exact intuitionistically_elim))
-    iexact Hm
+    iexact HmR
   unfold snapPost
   icases HΦ with ⟨Hlc, HΦ⟩
   -- (2026-10-18, D19b stage 5) a step that creates no entry, at the node's last index
@@ -900,7 +915,7 @@ private theorem dispatch_ReadIndex {nc : Bool} (P : raft.Step.Postulates (GF := 
   -- (2026-10-18, D19b stage 5) a step that creates no entry, at the node's last index
   ihave ⟨#Hlr, %HL⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
   imod lastRec_receipt γ _ $$ Hlr with #Hrc0
-  imod ghost_step_md γ md c id m s s' _ recv 1 _ HL Hrecv Hstep (Hdh s') Hcnt Hfr.nsst Hot $$ Hnc Hrc0 Hm Hcred
+  imod ghost_step_mdN γ md c id m s s' _ recv 1 _ HL Hrecv Hstep (Hdh s') Hcnt Hfr.nsst Hot $$ Hnc Hrc0 Hm Hcred
       [] Hlc Hghost Hrest with ⟨Hnc, %md', %Hout, Hghost⟩
   · iapply msgsTks_noprop γ recv (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom])
   imodintro
@@ -911,7 +926,8 @@ private theorem dispatch_ReadIndex {nc : Bool} (P : raft.Step.Postulates (GF := 
   iapply HΦ $$ %err %s' %c %md'
   iframe Hphys Hghost Herr' HGq
   ipureintro
-  exact ⟨Hwf', Hout, fun _ => rfl, fun _ => Hfr, fun _ => Htm, by resp_other⟩
+  exact ⟨Hwf', Hout, fun _ => rfl, fun _ => Hfr, fun _ => Htm, by resp_other,
+    LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom])⟩
 
 /-- `MsgReadIndexResp` (2026-10-13): a leader's answer to a forwarded request. -/
 private theorem dispatch_ReadIndexResp {nc : Bool} (P : raft.Step.Postulates (GF := GF) (hG := hG))
@@ -1022,7 +1038,7 @@ theorem raft.Step.wp_proof
   intro nc c md γ r id s ml m ents ctx sn rs R Gout Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
     Hsnaptr Hsartr Hsaptr Hp3 Hxtr Hltr
-  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, Hm, Hcred, Hlc, #Hsnap, HG, Hgates, Hclose⟩ HΦ
+  iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, HG, Hgates, Hclose⟩ HΦ
   -- (2026-10-14, stage B7) the ghost state in its mode: `ownRaftGhost` (what the protocol facts
   -- below read) and the rest
   iunfold ownStepGhost at Hghost
@@ -1128,7 +1144,7 @@ theorem raft.Step.wp_proof
           unfold rdCount; rw [List.countP_eq_zero]
           intro x hx; rw [Hrecv x hx]; simp [absMsg, absMsgFrom]
         imod rdCred_zero (GF := GF) γ with Hz
-        iapply ghost_step_md γ md c id m s s' _ recv 0 B HBb.2.2 Hrecv Hstep
+        iapply ghost_step_mdN γ md c id m s s' _ recv 0 B HBb.2.2 Hrecv Hstep
           (fun _ _ _ _ hmd _ HI => Hpre.dynHyp (fun h => absurd (Hty.symm.trans h) (by w32_ne))
             (fun h => absurd (Hty.symm.trans h) (by w32_ne)) hmd HI)
           (by omega) Hng Hot $$ Hnc HrcB Hm' Hz [Htks] Hlc Hghost Hrest
@@ -1183,7 +1199,7 @@ theorem raft.Step.wp_proof
           fun h => absurd h (by rw [Hty]; w32_ne)⟩,
         fun h => absurd h (by rw [Hty]; w32_ne)⟩
     isplitr
-    · ipureintro; exact fun _ _ _ _ _ => ⟨Hfr.2, Hfr.1.2.2.2.1, Hfr.1.2.2.1, Hfr.1.2.2.2.2.1, Hfr.1.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.2⟩
+    · ipureintro; exact fun _ _ _ _ _ => NetFrame.toAk ⟨Hfr.2, Hfr.1.2.2.2.1, Hfr.1.2.2.1, Hfr.1.2.2.2.2.1, Hfr.1.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.2⟩
     isplitr
     · ipureintro; exact fun h => absurd h (by rw [Hty]; w32_ne)
     isplitr
@@ -1193,7 +1209,9 @@ theorem raft.Step.wp_proof
     isplitr
     · ipureintro; exact fun h => absurd h (by rw [Hty]; w32_ne)
     isplitr
-    · ipureintro; exact fun h => absurd h (by rw [Hty]; w32_ne)
+    · ipureintro
+      exact ⟨fun h => absurd h (by rw [Hty]; w32_ne),
+        fun _ _ => LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom])⟩
     icases Herr with (%Herr | #Hd)
     · ileft; ipureintro; exact Herr
     · iright; iframe Hd; ipureintro; exact Hty
@@ -1243,7 +1261,7 @@ theorem raft.Step.wp_proof
           fun _ => Happ0⟩,
           fun _ sv h => absurd (Hsn.symm.trans h) (by simp)⟩
       isplitr
-      · ipureintro; exact fun _ _ _ _ _ => ⟨Hfr.2, Hfr.1.2.2.2.1, Hfr.1.2.2.1, Hfr.1.2.2.2.2.1, Hfr.1.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.2⟩
+      · ipureintro; exact fun _ _ _ _ _ => NetFrame.toAk ⟨Hfr.2, Hfr.1.2.2.2.1, Hfr.1.2.2.1, Hfr.1.2.2.2.2.1, Hfr.1.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.1, Hfr.1.2.2.2.2.2.2.2.2.2.2.2⟩
       isplitr
       · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
       isplitr
@@ -1254,7 +1272,9 @@ theorem raft.Step.wp_proof
       isplitr
       · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
       isplitr
-      · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
+      · ipureintro
+        exact ⟨fun h => absurd h (by rw [HtyA]; w32_ne),
+          fun _ _ => LogG.of_stepC Hst.1 (fun _ h => absurd h List.not_mem_nil)⟩
       ileft; ipureintro; exact Herr
     · -- (D22 S-d2) with a snapshot: `appliedSnap` (after `stableTo` in the current-term arm),
       -- invisible to the protocol, in the static mode
@@ -1347,7 +1367,8 @@ theorem raft.Step.wp_proof
       isplitr
       · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
       isplitr
-      · ipureintro; exact fun h => absurd h (by rw [HtyA]; w32_ne)
+      · ipureintro
+        exact ⟨fun h => absurd h (by rw [HtyA]; w32_ne), fun _ _ => LogG.of_toPState Hps⟩
       ileft; ipureintro; exact Herr
   by_cases HtyB : m.Type' = MsgStorageApplyResp
   · -- MsgStorageApplyResp: `appliedTo`, and (2026-10-29, stage U5) a leader's automatic leave,
@@ -1393,13 +1414,14 @@ theorem raft.Step.wp_proof
     -- (2026-11-12, G3 (a)) the leave, received only at an untraced node (`NsLink`), is legitimately
     -- sent there (`isMessage_leave`)
     icases ghostRest_nsLink γ md c id s $$ Hrest with ⟨%Hnl, Hrest⟩
-    ihave #Hml : iprop([∗list] x ∈ recv, isMessage (GF := GF) γ x) $$ []
+    ihave #Hml : iprop([∗list] x ∈ recv, recvMsg (GF := GF) γ x) $$ []
     · by_cases hr : recv = []
       · subst hr
-        iapply (BigSepL.bigSepL_nil (Φ := fun _ x => isMessage (GF := GF) γ x)).2
+        iapply (BigSepL.bigSepL_nil (Φ := fun _ x => recvMsg (GF := GF) γ x)).2
         iempintro
-      · ihave #Hl := isMessage_leave (GF := GF) γ (Hnl.trace_none (Hrecv.2.2 hr))
-        iapply (BigSepL.bigSepL_intro (P := iprop(□ isMessage (GF := GF) γ leaveAbs))
+      · ihave #Hl0 := isMessage_leave (GF := GF) γ (Hnl.trace_none (Hrecv.2.2 hr))
+        ihave #Hl := recvMsg_of_ne γ leaveAbs (by simp [leaveAbs, absMsg, absMsgFrom]) $$ Hl0
+        iapply (BigSepL.bigSepL_intro (P := iprop(□ recvMsg (GF := GF) γ leaveAbs))
           (fun k x hx => by
             rw [Hrecv.1 x (List.mem_of_getElem? hx)]
             exact intuitionistically_elim))
@@ -1437,7 +1459,10 @@ theorem raft.Step.wp_proof
     isplitr
     · ipureintro; exact fun h => absurd h (by rw [HtyB]; w32_ne)
     isplitr
-    · ipureintro; exact fun h => absurd h (by rw [HtyB]; w32_ne)
+    · ipureintro
+      exact ⟨fun h => absurd h (by rw [HtyB]; w32_ne),
+        fun _ _ => LogG.of_stepC Hst.1 (fun x hx => by
+          rw [Hrecv.1 x hx]; simp [leaveAbs, absMsg, absMsgFrom])⟩
     ileft; ipureintro; exact Herr
   by_cases Hns : m.Type' = MsgSnap
   · -- MsgSnap: `dispatch_Snap`, with the snapshot from `"Hsnap"` (either mode since 2026-10-14,
@@ -1459,13 +1484,18 @@ theorem raft.Step.wp_proof
          fun h => absurd h (by rw [Hns]; w32_ne)⟩,
         fun h => absurd Hns h, by xwf_ne, fun h => absurd Hns h, Hresp',
         fun _ => ⟨Hsf.1, Hsf.2.2⟩,
-        fun h => absurd h (by rw [Hns]; w32_ne)⟩
+        ⟨fun h => absurd h (by rw [Hns]; w32_ne), fun _ h => absurd Hns h⟩⟩
     icases Hsnap $$ %Hns with ⟨%sv, %scfg, %Hsc, #Hm', #Hdat⟩
     obtain ⟨Hsn, Hcl, Hidx⟩ := Hsc
     have Hnsf : s.gh.ns = false := Hnsx Hns
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
+    -- (2026-12-01, T2 phase 4b) the snapshot's F3
+    ihave #Hf3s : msgF3 (GF := GF) γ (absSnap m sv scfg) $$ []
+    · rw [Hcl]
+      iapply Hf3 $$ %(absSnap m sv sv.Metadata'.ConfState'.lists)
+        %(Or.inr (Or.inr ⟨sv, by rw [Hns]; exact mtypeOf_MsgSnap, Hsn, rfl⟩))
     iapply dispatch_Snap P Q γ md c r id s ml m ents sn ctx rs sv scfg Φ R Gout Hwf Hns (Hsnapt Hns) Hidx Hsn Hcl Hnsf
-      (Hsnaptr Hns) $$ Hinit Hphys Hghost Hrest Hmi Hm' Hdat HG Hgates Hclose HΦs
+      (Hsnaptr Hns) $$ Hinit Hphys Hghost Hrest Hmi Hm' Hf3s Hdat HG Hgates Hclose HΦs
   -- (D22 S-d3b, 2026-10-21) MsgApp: `dispatch_App`, with the truncation's mark (`AppTrunc`), which
   -- `stepPost` does not carry
   by_cases HtyApp : m.Type' = MsgApp
@@ -1482,13 +1512,18 @@ theorem raft.Step.wp_proof
       ipureintro
       exact ⟨Hwf', Href, fun _ => Hc' Hns, ⟨fun _ Hl => by rcases Hl with h | h | h <;> contradiction,
           fun h => absurd h HtyA⟩,
-        fun h _ _ _ _ => Hfr' h, by xwf_ne, Htm', Hresp',
-        fun h => absurd h Hns, fun _ => Htr⟩
+        fun h _ _ _ _ => (Hfr' h).toAk, by xwf_ne, Htm', Hresp',
+        fun h => absurd h Hns, ⟨fun _ => Htr, fun h => absurd HtyApp h⟩⟩
     ihave #Hm' := Hmsg0 $$ %MsgType.app %(by rw [HtyApp]; exact mtypeOf_MsgApp) %(by decide)
+    -- (2026-12-01, T2 phase 4b) the append's F3 (at no context: `msgF3` reads none)
+    ihave #Hf3a : msgF3 (GF := GF) γ (absMsg .app m ents) $$ []
+    · rw [← msgF3_absMsg_ctx γ .app m ents ctx]
+      iapply Hf3 $$ %(absMsg .app m ents ctx)
+        %(Or.inr (Or.inl ⟨.app, by rw [HtyApp]; exact mtypeOf_MsgApp, by decide, rfl⟩))
     rw [isMessage_absMsg_ctx γ .app m ents ctx (And.intro (by decide) (by decide))]
     ihave Hmi := msgInC_moves (by rw [HtyApp]; decide) _ _ _ $$ Hmi
     iapply dispatch_App P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf HtyApp (Happ HtyApp)
-      $$ Hinit Hphys Hghost Hrest Hmi Hm' HG Hgates Hclose HΦa
+      $$ Hinit Hphys Hghost Hrest Hmi Hm' Hf3a HG Hgates Hclose HΦa
   -- (raft-final phase 2, 2026-10-29) leader transfer: a request. Before the conversion to
   -- `stepPost`: a follower with a leader records it and its term in `NGhost.xw` (the forward's
   -- witness, `ownStepGhost_xw_record`), which `NetFrame` does not allow (`"%Hxwframe"`).
@@ -1718,7 +1753,7 @@ theorem raft.Step.wp_proof
     · inext
       unfold stepPost
       iframe Hlc
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', Herr, HG⟩
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', %Hlg, Herr, HG⟩
       iapply HΦ $$ %err %s' %c' %md'
       iframe Hphys Hghost Herr HG
       ipureintro
@@ -1730,8 +1765,9 @@ theorem raft.Step.wp_proof
             obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9, a10⟩ := Hfr' Hns
             exact ⟨a1, a2, a3, a4, a5, a6, a7, rfl, a9, a10⟩,
           by rw [hg], fun p hp => by rw [hg]; exact HX p hp, fun p hp => by rw [hg] at hp; exact HXg p hp,
-          fun f hf => by rw [hg] at hf; exact (HZg f hf).imp (fun h => h) (fun h => ⟨HtyX, h⟩)⟩,
-        Htm', Hresp', fun h => absurd h Hns, fun h => absurd h HtyApp⟩
+          fun f hf => by rw [hg] at hf; exact (HZg f hf).imp (fun h => h) (fun h => ⟨HtyX, h⟩),
+          .inl (by rw [hg])⟩,
+        Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     ihave Hmi := msgInC_moves (by rw [HtyX]; decide) _ _ _ $$ Hmi
     wp_apply (wp_Step_MsgTransferLeader (B := plogLastIndexZ (toPState s).base (toPState s).log) P PB c r id
       { s with gh := { s.gh with xw := X, xt := Y, xs := b, xsrc := Z } } ml m ents sn ctx rs (ghostIn γ md c id s R) Hxtr Hxsb
@@ -1757,27 +1793,29 @@ theorem raft.Step.wp_proof
       (Hdh1 X Y b Z s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm)
       (RespStep.of_type (by rw [HtyX]; w32_ne) (by rw [HtyX]; w32_ne) (by rw [HtyX]; w32_ne)) Hfr.nsst
-      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
+      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain])
+      (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
   -- (antithesis parity B1, option (b)) an append response from another node while the node has a
   -- transferee (`"%Hxwframe"`'s case): at a leader of the response's term, the transferee's
   -- acknowledgement of the last index is recorded in `NGhost.xt` first (the witness of the
   -- `MsgTimeoutNow` the step then sends it, `isMessage`), then `dispatch_AppRespX`
-  by_cases HxR : m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0
+  -- (2026-11-30, #66 tier 2, T2 stage 2) and every append response at a leader: a rejection, or an
+  -- acceptance of a non-zero index, of its term recorded in `NGhost.ak` (with the sender's entered
+  -- acknowledgement, from the response's `isMessage`)
+  by_cases HxR : XtRec id m s
   · have Hty := HxR.1
-    have Htr0 : s.gh.tr = none := by
-      cases h : s.gh.tr with
-      | none => rfl
-      | some _ => exact absurd (Hltr HxR.1 (by rw [h]; simp)) HxR.2.2
-    have Hxr : XtRec id m s := ⟨HxR.1, HxR.2.1, HxR.2.2, Htr0⟩
+    have Hxr : XtRec id m s := HxR
     ihave #Hm' := Hmsg0 $$ %MsgType.appResp %(by rw [Hty]; exact mtypeOf_MsgAppResp) %(by decide)
     rw [isMessage_absMsg_ctx γ .appResp m ents ctx (And.intro (by decide) (by decide))]
     icases ghostRest_nsLink γ md c id s $$ Hrest with ⟨%Hnl, Hrest⟩
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
     icases ownRaftPhysC_prvals_ok c r id s $$ Hphys with ⟨-, %Hnw, Hphys⟩
-    ihave ⟨%Y, %HYa, #Hrec, Hghost, Hphys, Hgates⟩ : ∃ Y : GSet (w64 × w64),
+    icases ownRaftPhysC_lt_ne c r id s $$ Hphys with ⟨%Hltid, Hphys⟩
+    ihave ⟨%Y, %HYa, %HYe, #Hrec, Hghost, Hphys, Hgates⟩ : ∃ Y : GSet (w64 × w64),
         ⌜s.role = .leader → m.Term' = s.term → m.Reject' = false → m.From' = s.lt →
           m.Index' = logLast s.logst → (Y !! (m.From', s.term)).isSome⌝ ∗
+        ⌜Y = s.gh.xt ∨ (m.From' ≠ id ∧ s.lt ≠ W64 0)⌝ ∗
         (□ ∀ t : NState, ⌜t.gh.xt = s.gh.xt⌝ -∗ ownStepGhost γ md c id t -∗
           ownStepGhost γ md c id { t with gh := { t.gh with xt := Y } }) ∗
         ownRaftGhost γ id (toPState s) md.isDyn ∗
@@ -1808,6 +1846,8 @@ theorem raft.Step.wp_proof
         isplitr
         · ipureintro; intro _ _ _ _ _; exact (GMap.elem_of_insert_set _ _ _).2 (.inl rfl)
         isplitr
+        · ipureintro; exact .inr ⟨fun h => Hltid (hft.symm.trans h), fun h0 => (Happresp Hty).2.2.1 (hft.trans h0)⟩
+        isplitr
         · imodintro
           iintro %t %htx Hg
           rw [← htx]
@@ -1821,6 +1861,8 @@ theorem raft.Step.wp_proof
         isplitr
         · ipureintro; intro hl ht hrj hft hix; exact absurd ⟨hl, ht, hrj, hft, hix⟩ HcA
         isplitr
+        · ipureintro; exact .inl rfl
+        isplitr
         · imodintro
           iintro %t %htx Hg
           rw [show ({ t with gh := { t.gh with xt := s.gh.xt } } : NState) = t by rw [← htx]]
@@ -1831,48 +1873,130 @@ theorem raft.Step.wp_proof
         isplitl [Hphys]
         · iexact Hphys
         · iexact Hgates
+    -- (2026-11-30, #66 tier 2, T2 stage 2) the append-response record (`NGhost.ak`): at a leader of
+    -- the response's term, a rejection or a non-zero acceptance, with its sender's entered
+    -- acknowledgement (`isMessage`: the rejection's `ackFrag` (F1), the acceptance's `isAcked`)
+    ihave ⟨%A, %HAa, %HAe, #Hrek, Hphys, Hgates⟩ : ∃ A : GSet (w64 × w64),
+        ⌜s.role = .leader → m.Term' = s.term → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+          (A !! (m.From', s.term)).isSome⌝ ∗
+        ⌜A = s.gh.ak ∨ (m.From' ≠ id ∧ s.role = .leader ∧ A = insert (m.From', s.term) s.gh.ak)⌝ ∗
+        (□ ∀ t : NState, ⌜t.gh.ak = s.gh.ak⌝ -∗ ownStepGhost γ md c id t -∗
+          ownStepGhost γ md c id { t with gh := { t.gh with ak := A } }) ∗
+        ownRaftPhysCV c c.voters r id { s with gh := { s.gh with xt := Y, ak := A } } ∗
+        stepGates c r id { s with gh := { s.gh with xt := Y, ak := A } } m ents sn ctx rs (ghostIn γ md c id s R) nc
+        $$ [Hphys Hgates]
+    · by_cases HcK : s.role = .leader ∧ m.Term' = s.term ∧ m.From' ≠ id ∧
+          (m.Reject' = true ∨ m.Index' ≠ W64 0)
+      · obtain ⟨hl, ht, hfi, hk⟩ := HcK
+        ihave #Hw : ∃ i : w64, ackFrag (GF := GF) γ m.From' s.term i $$ []
+        · by_cases hrj : m.Reject' = true
+          · ihave #Ha := isMessage_appResp_rej_ack γ (absMsg .appResp m ents) rfl hrj $$ Hm'
+            iexists W64 0
+            rw [← ht]
+            rw [show (absMsg .appResp m ents).src = m.From' from rfl,
+              show (absMsg .appResp m ents).term = m.Term' from rfl]
+            iexact Ha
+          · have hrj' : m.Reject' = false := by simpa using hrj
+            have hix : m.Index' ≠ W64 0 := hk.resolve_left hrj
+            ihave #Ha := isMessage_appResp_acked γ (absMsg .appResp m ents) rfl hrj' $$ Hm'
+            iexists m.Index'
+            rw [← ht]
+            rw [show (absMsg .appResp m ents).src = m.From' from rfl,
+              show (absMsg .appResp m ents).term = m.Term' from rfl,
+              show (absMsg .appResp m ents).index = m.Index' from rfl]
+            iapply isAcked_ackFrag γ _ _ _ (fun h => hix (by word))
+            iexact Ha
+        iexists insert (m.From', s.term) s.gh.ak
+        isplitr
+        · ipureintro; intro _ _ _ _; exact (GMap.elem_of_insert_set _ _ _).2 (.inl rfl)
+        isplitr
+        · ipureintro; exact .inr ⟨hfi, hl, rfl⟩
+        isplitr
+        · imodintro
+          iintro %t %hta Hg
+          rw [← hta]
+          iapply ownStepGhost_ak_record γ md c id t (m.From', s.term) $$ Hw Hg
+        isplitl [Hphys]
+        · iapply ownRaftPhysC_ak_record (c := c) (V := c.voters) r id
+            ({ s with gh := { s.gh with xt := Y } } : NState) (m.From', s.term) $$ Hphys
+        iapply stepGates_ak c r id ({ s with gh := { s.gh with xt := Y } } : NState) m ents sn ctx rs _
+          (insert (m.From', s.term) s.gh.ak) Hty hl ht $$ Hgates
+      · iexists s.gh.ak
+        isplitr
+        · ipureintro; intro hl ht hfi hk; exact absurd ⟨hl, ht, hfi, hk⟩ HcK
+        isplitr
+        · ipureintro; exact .inl rfl
+        isplitr
+        · imodintro
+          iintro %t %hta Hg
+          rw [show ({ t with gh := { t.gh with ak := s.gh.ak } } : NState) = t by rw [← hta]]
+          iexact Hg
+        rw [show ({ s with gh := { s.gh with xt := Y, ak := s.gh.ak } } : NState) =
+          { s with gh := { s.gh with xt := Y } } from rfl]
+        isplitl [Hphys]
+        · iexact Hphys
+        · iexact Hgates
+    ihave #Hrec2 : □ ∀ t : NState, ⌜t.gh.xt = s.gh.xt ∧ t.gh.ak = s.gh.ak⌝ -∗ ownStepGhost γ md c id t -∗
+        ownStepGhost γ md c id { t with gh := { t.gh with xt := Y, ak := A } } $$ []
+    · imodintro
+      iintro %t %htxa Hg
+      ihave Hg := Hrec $$ %t %htxa.1 Hg
+      ihave Hg := Hrek $$ %({ t with gh := { t.gh with xt := Y } } : NState) %htxa.2 Hg
+      iexact Hg
     have Hdh0 : ∀ s', DynHypFor md m s s' := fun _ _ _ _ _ hmd _ HI =>
       Hpre.dynHyp Hns (fun h => absurd h HtyB) hmd HI
-    have HdhY : ∀ s', DynHypFor md m { s with gh := { s.gh with xt := Y } } s' :=
+    have HdhY : ∀ s', DynHypFor md m { s with gh := { s.gh with xt := Y, ak := A } } s' :=
       fun _ _ _ _ _ hmd _ HI =>
-        GMode.Pre.dynHyp (s := { s with gh := { s.gh with xt := Y } }) Hpre Hns
+        GMode.Pre.dynHyp (s := { s with gh := { s.gh with xt := Y, ak := A } }) Hpre Hns
           (fun h => absurd h HtyB) hmd HI
-    ihave HΦ : ▷ stepPost γ md c r id { s with gh := { s.gh with xt := Y } } m Gout Φ $$ [HΦ Hlc]
+    ihave HΦ : ▷ stepPost γ md c r id { s with gh := { s.gh with xt := Y, ak := A } } m Gout Φ $$ [HΦ Hlc]
     · inext
       unfold stepPost
       iframe Hlc
-      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', Herr, HG⟩
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', %Hlg, Herr, HG⟩
       iapply HΦ $$ %err %s' %c' %md'
       iframe Hphys Hghost Herr HG
       ipureintro
-      have hg : s'.gh = ({ s with gh := { s.gh with xt := Y } } : NState).gh :=
+      have hg : s'.gh = ({ s with gh := { s.gh with xt := Y, ak := A } } : NState).gh :=
         (Hfr' Hns).2.2.2.2.2.2.2.1
+      have hNF : NetFrame s { s' with gh := s.gh } := by
+        obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9, a10⟩ := Hfr' Hns
+        exact ⟨a1, a2, a3, a4, a5, a6, a7, rfl, a9, a10⟩
+      have hAk : AkStep id m s s' := by
+        unfold AkStep; rw [hg]
+        rcases HAe with h | ⟨hfi, hl, h⟩
+        · exact .inl h
+        · exact .inr ⟨Hty, hfi, hl, h⟩
       exact ⟨Hwf', Href, fun _ => Hc' Hns, ⟨fun _ Hl => by rcases Hl with h | h | h <;> contradiction,
           fun h => absurd h HtyA⟩,
-        fun _ _ _ _ h => absurd (h HxR.1 HxR.2.1) HxR.2.2,
-        fun _ => ⟨by
-            obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9, a10⟩ := Hfr' Hns
-            exact ⟨a1, a2, a3, a4, a5, a6, a7, rfl, a9, a10⟩,
-          by rw [hg], fun p hp => by rw [hg]; exact hp, fun p hp => by rw [hg] at hp; exact .inl hp,
-          fun f hf => by rw [hg] at hf; exact .inl hf⟩,
-        Htm', Hresp', fun h => absurd h Hns, fun h => absurd h HtyApp⟩
+        fun _ _ _ _ h => ⟨hNF, by
+            rcases HYe with hy | ⟨hf, hlt⟩
+            · subst hy; rw [hg]
+            · exact absurd (h Hty hf) hlt, hAk⟩,
+        fun _ => ⟨hNF, by rw [hg], fun p hp => by rw [hg]; exact hp, fun p hp => by rw [hg] at hp; exact .inl hp,
+          fun f hf => by rw [hg] at hf; exact .inl hf, hAk⟩,
+        Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     iapply dispatch_AppRespX P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh0 Hwf Hty (Happresp Hty)
-      Hnl.boot Hltr Hxr Y HdhY HYa $$ Hinit Hphys Hghost Hrest Hrec Hmi Hm' HG Hgates Hclose HΦ
-  have Hnx : ¬ XtRec id m s := fun h => HxR ⟨h.1, h.2.1, h.2.2.1⟩
+      Hnl.boot Hltr Hxr Y A HdhY HYa HAa $$ Hinit Hphys Hghost Hrest Hrec2 Hmi Hm' HG Hgates Hclose HΦ
+  have Hnx : ¬ XtRec id m s := HxR
   ihave HΦ : ▷ stepPost γ md c r id s m Gout Φ $$ [HΦ Hlc]
   · inext
     unfold stepPost
     iframe Hlc
-    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', Herr, HG⟩
+    iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hfr', %Htm', %Hresp', %Hlg, Herr, HG⟩
     iapply HΦ $$ %err %s' %c' %md'
     iframe Hphys Hghost Herr HG
     ipureintro
     -- `LocalStepOk` is about the three types handled above, `SnapStep` about the snapshot
     exact ⟨Hwf', Href, fun _ => Hc' Hns, ⟨fun _ Hl => by rcases Hl with h | h | h <;> contradiction,
         fun h => absurd h HtyA⟩,
-      fun h _ _ _ _ => Hfr' h, fun h => h.elim (fun h => absurd h HtyX) (fun h => absurd h HxR), Htm', Hresp',
+      fun h _ _ _ _ => (Hfr' h).toAk, fun h => h.elim (fun h => absurd h HtyX) (fun h => absurd
+        ⟨h.1, h.2.1, .inl ⟨h.2.2, by
+          cases ht : s.gh.tr with
+          | none => rfl
+          | some _ => exact absurd (Hltr h.1 (by rw [ht]; simp)) h.2.2⟩⟩ HxR), Htm', Hresp',
       fun h => absurd h Hns,
-      fun h => absurd h HtyApp⟩
+      ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
   -- the remaining types are no storage acknowledgement and no snapshot: the dynamic premises
   -- from `Hpre`
   have Hdh : ∀ s', DynHypFor md m s s' := fun _ _ _ _ _ hmd _ HI =>
@@ -1981,6 +2105,7 @@ theorem raft.Step.wp_proof
         (StepProof.outTrStep_won id s m pvs1 _ Hot) (fun _ h => StepProof.stepOut_vote_md Hty h)
         (StepProof.stepOut_of_stepCD_vote Hstep Hty (fun dec c0 h0 g hmd =>
           ⟨(Hdyn0 dec c0 h0 g hmd).1, Hdh _ dec c0 h0 g hmd _ (Hdyn0 dec c0 h0 g hmd).2⟩))
+        (LogG.of_stepC Hstep.1 (fun x hx => by rw [Hrecv x hx]; simp [absMsg, absMsgFrom]))
         $$ Hnc Hghost Hrest Hphys [] HGq HΦ
       ileft; ipureintro; exact Herr
   by_cases Hty : m.Type' = MsgPreVote
@@ -2082,7 +2207,8 @@ theorem raft.Step.wp_proof
       rcases HtyL with h | h | h <;> rw [h] <;> exact ⟨by w32_ne, by w32_ne, by w32_ne⟩
     iapply finish_branch γ md c r id s s' m _ recv err Gout Φ (Hot := Hot) (Hdh s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm) (RespStep.of_type Hn.1 Hn.2.1 Hn.2.2) Hfr.nsst
-      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
+      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain])
+      (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
   by_cases Hty : m.Type' = MsgTimeoutNow
   · -- leader transfer: the transferee campaigns
@@ -2098,7 +2224,8 @@ theorem raft.Step.wp_proof
       with ⟨Hghost, Hrest, HGq, %Hot⟩
     iapply finish_branch γ md c r id s s' m _ recv err Gout Φ (Hot := Hot) (Hdh s') Hwf' Hrecv Hstep
       (fun _ => Hfr) (fun _ => Htm) (by resp_other) Hfr.nsst
-      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
+      (by simp [stepdownMsg, Msg.plain]) (by simp [stepdownMsg, Msg.plain])
+      (by simp [stepdownMsg, Msg.plain]) $$ Hnc Hsd Hghost Hrest Hphys [] HGq HΦ
     ileft; ipureintro; exact Herr
   -- none of the twenty-two (the two storage acknowledgements were handled above)
   exfalso
