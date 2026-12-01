@@ -305,7 +305,7 @@ initialization on the machine, as each command's did: the boot below.)
 | `Code`/`GeneratedProof` `.../vsrnet/cmd/*` (goose's) | gone with the regeneration |
 | `Mains.lean` (twelve `wp_main`s) | gone (`ProgsLinked.lean`) |
 | `TopLevelDefs.lean` (`boot`, `system`, `vrKitAddrs`, `heapAt`) | rewritten (above). `heapAt` was for kitgen's challenge `KitLibs` variant: gone |
-| `TopLevelWitness.lean` (`premise_sat%`) | kept, trivial (no premise), as hraft's |
+| `TopLevelWitness.lean` (`premise_sat%`) | kept, trivial (no premise), as hraft's; deleted 2026-12-01 (no premise witnesses: CLAUDE.md, "Top-level results and trust") |
 | `Kit.lean`, `KitLib.lean`, `KitProof.lean`, `KitProofDefs.lean` | renamed by content: `Kit.lean` (the client spec) `ClientSpec.lean`; `KitLib.lean` (`wp_Addrs`, ...) replaced by `Deployment.lean`/`WellFormed.lean`/`AddrOk.lean`/`decimal.lean` (hraft's names); `KitProof*` (Gen, digits) `GenProof*.lean` |
 | Lean names: `vrKitAddrs`, `kitPs`, `kitG`/`KitG` (boot), `cfgAddrs`/`clientAddrs` (Wire/Addrs), "the vr kit" in docstrings | `d.addrs`/`Deployment.addrs`, `vrPs`, the boot table's names as `gen-driver-boottable.py` writes them, docstrings "vr" / "the driver". `EtcdGrove.dsvvr` (the links' namespace) can stay (it names the part's project, `dsv-vr`) or become `EtcdGrove.vr` (Q4) |
 | `notes/dsv-vr.md` | stays as history; its header points here; `etc/dsv/README.md`, `.claude/skills/dsverify` (if it names vr as a kit) drop vr from the kit lists |
@@ -437,7 +437,8 @@ Open questions for the user:
 Places where vr departs from a repository convention (the user revisits them after vr, before it
 merges into `lean`; kept current):
 
-- **The statement file holds the definitions.** CLAUDE.md's Layout puts a top-level result's
+- **The statement file holds the definitions** (the convention since the user's review of
+  2026-12-01: CLAUDE.md, "Top-level results and trust"). CLAUDE.md's Layout put a top-level result's
   program and definitions in `Proof/<example>/TopLevelDefs.lean`; vr's are in its statement file,
   `Vr/Spec/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLevelRobustness.lean` (the deployment's
   structures, `deploymentLit`, the three programs, `machines`, then `vr_robust.spec`), so that
