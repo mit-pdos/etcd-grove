@@ -431,10 +431,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     iframe
     ipureintro; exact ⟨rfl, hctv, rfl⟩
   iintro HW
-  ihave HW := stWinB_stWin _ _ _ _ $$ HW
-  iunfold stWin at HW
-  icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
-  · unfold winRes
+  iunfold stWinB at HW
+  icases HW with (⟨%s', %p', -, Hwr, -⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
+  · unfold winResB
     icases Hwr with ⟨HpwQ, -⟩
     iexfalso; iapply pwWin_none _ _ p' _ $$ [HpwQ Hpw]; iframe
   · cases Hvb.1

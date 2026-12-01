@@ -74,9 +74,27 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   icases (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hsrv with ⟨Hsv1, Hsv2⟩
   icases (ghostVar_split_half rc.dur.role (1 : Qp).half stCandidate).1 $$ Hst with ⟨Hst1, Hst2⟩
   iunfold pvOpen at Hpo
-  imod Hpo $$ %s %o [Hsv2] [Hst2] Hpv with ⟨%pe, Hsv2, Hst2, Hpv, #Hpvrd⟩
-  · unfold srvVq; iexact Hsv2
-  · unfold roleW; iexact Hst2
+  -- (#68 H2b, helper ht: P5-G5, fix (a)) the open lends the client its mirror of the role, from the `state` cell
+  -- (its value `Candidate`: the main goroutine's role quarter agrees)
+  ihave #Hsc := isRaft_stateCell r γ rc sid $$ Hr
+  ihave Hopen : (|={⊤}=> ∃ pe : Nat, srvVq rc s ∗ roleW rc stCandidate ∗
+      ghostVar rc.dur.role (1 : Qp).half.half stCandidate ∗
+      rc.hk.elect.pvSt sid (some (pe, s.term + 1, s.log.length, lastTerm s.log)) ∗
+      rc.hk.elect.pvRd sid pe (s.term + 1) s.log.length (lastTerm s.log)) $$ [Hsv2 Hst1 Hst2 Hpv]
+  · iunfold stateCell at Hsc
+    imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hsc with ⟨Hi, Hclose⟩
+    imod later_exists_except0 $$ Hi with ⟨%stc, Hi⟩
+    icases Hi with ⟨Hpt, >Hg', Hro, >%hx, Hob⟩
+    ihave %hstc := ghostVar_agree _ _ _ _ _ $$ Hst1 Hg'
+    subst hstc
+    imod Hpo $$ %s %o [Hsv2] [Hst2] Hro Hpv with ⟨%pe, Hsv2, Hst2, Hro, Hpv, #Hpvrd⟩
+    · unfold srvVq; iexact Hsv2
+    · unfold roleW; iexact Hst2
+    imod Hclose $$ [Hpt Hg' Hro Hob] with -
+    · inext; iexists stCandidate; iframe; ipureintro; exact hx
+    imodintro
+    iexists pe; iframe; iframe #
+  imod Hopen with ⟨%pe, Hsv2, Hst2, Hst1, Hpv, #Hpvrd⟩
   iunfold srvVq at Hsv2
   iunfold roleW at Hst2
   ihave Hsrv : srvV rc s $$ [Hsv1 Hsv2]

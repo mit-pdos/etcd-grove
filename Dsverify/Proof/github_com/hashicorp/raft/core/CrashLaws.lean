@@ -1935,15 +1935,16 @@ theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
      ileft; iexists st; iframe Hro1; ipureintro; exact hrole)
 
 /-- (R2) **A window given back**: its state and step are the lender's (the kept halves agree), and
-the lender's views and record are whole again. -/
-theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st : w32) (hp0 : pendDp p = none) :
-    winRes γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗ stVq rc D g ∗ roleW rc st ⊢
+the lender's views and record are whole again. (#68 H2b, helper ht: P5-G7) Of the window as a store gives it back
+(`winResB`); `winRes_back` of the window as lent. -/
+theorem winResB_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st : w32) (hp0 : pendDp p = none) :
+    winResB γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗ stVq rc D g ∗ roleW rc st ⊢
       ⌜s' = s ∧ p' = p⌝ ∗ (ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ pwW rc.hk i rc.dur.pw (some p)) ∗ srvV rc s ∗ stVS rc D g ∗
         pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p ∧ winPure s D g p⌝ ∗
         ghostVar rc.dur.role (1 : Qp).half st ∗ winFlight rc.hk i s p := by
   iintro ⟨HW, Hpw, Hq, Hsq, Hro⟩
-  unfold winRes srvVq srvVPq stVq winRole roleW
-  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, Ha, %hp, Hro', -, Hfl⟩
+  unfold winResB srvVq srvVPq stVq winRole roleW
+  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, Ha, %hp, Hro', Hfl⟩
   ihave ⟨%e1, Hpw', Hpw⟩ := pwWin_agree rc i p p' $$ [Hpw' Hpw]
   · iframe
   icombine Hq' Hq gives %h2
@@ -1972,6 +1973,16 @@ theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st 
   iframe
   ipureintro
   exact ⟨⟨rfl, rfl⟩, hp, hw⟩
+
+theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st : w32) (hp0 : pendDp p = none) :
+    winRes γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗ stVq rc D g ∗ roleW rc st ⊢
+      ⌜s' = s ∧ p' = p⌝ ∗ (ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ pwW rc.hk i rc.dur.pw (some p)) ∗ srvV rc s ∗ stVS rc D g ∗
+        pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p ∧ winPure s D g p⌝ ∗
+        ghostVar rc.dur.role (1 : Qp).half st ∗ winFlight rc.hk i s p := by
+  iintro ⟨HW, H⟩
+  ihave HW := winRes_winResB γ rc i s' p' $$ HW
+  iapply winResB_back γ rc i s s' p p' D g st hp0
+  iframe
 
 /-- (R2) `winRes_make` from a pending-phase view (the install's discard: `srvVP s none (some d)`). -/
 theorem winRes_makeP (s : SState) (p : Pend) (D : StableAbs) (g : w64)
@@ -2716,7 +2727,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   · cases hop.1
   · icombine Hpw3 Hpw gives %h
     exact absurd h.2 (by simp)
-  ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, -, Hro, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, -, Hro, -⟩ := winResB_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   -- (#68 H2b, helper hk: X1) what the window carries back (the election's TimeoutNow token, not persistent), given now
@@ -2836,7 +2847,7 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
     · iexists li, lt; iframe Hcand Ha HpwW; ipureintro; exact hu
     iexists st; iexact Hro2
   iintro HW
-  ihave HW := stWinB_stWin γ rc i _ $$ HW
+  ihave HW := stWinB_stWin γ rc i _ (fun _ h => by simp [pendStOk] at h) $$ HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb, %s', %hop, Hv2, ⟨%li', %lt', -, -, -, HpwW⟩, %st', Hro2⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
   · exfalso
@@ -2957,7 +2968,8 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
   isplitl [HW]
   · iunfold stWin; ileft; iexists s, (Pend.vote c li lt); iframe HW; ipureintro; rfl
   iintro HW
-  ihave HW := stWinB_stWin γ rc i _ $$ HW
+  ihave HW := stWinB_stWin γ rc i _
+    (fun _ h => by simp only [pendStOk, StableOp.setU.injEq] at h; exact absurd h.1 (by decide)) $$ HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
   rotate_left

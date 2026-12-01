@@ -1706,6 +1706,20 @@ def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IPro
     pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
     winFlight rc.hk i s p)
 
+/-- (#68 H2b, helper ht: P5-G7) **A write's window as its store gives it back** (`stWinB`): `winRes` without the
+election's justification (`winElect`), whose tokens the client keeps (`winRes_back` drops it; the election's
+`winPost` gives raft its tokens back), so a client with exclusive tokens is not asked for them twice. -/
+def winResB (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
+  iprop(pwWin rc i p ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winFlight rc.hk i s p)
+
+/-- (helper ht: P5-G7) The window given back, its election's justification dropped. -/
+theorem winRes_winResB (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) :
+    winRes (GF := GF) γ rc i s p ⊢ winResB γ rc i s p := by
+  unfold winRes winResB
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, -, H9⟩
+  iframe
+
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (at most the end of an item it processed, `batchLe`), its
 term `tx` (the committed entry's, `CIdx`) and an `FSMSnapshot` of the state there (`fsmSnapOk`); or
@@ -1942,10 +1956,14 @@ premise and kept by `isRaft`): at `preElectSelf`, from the main goroutine's quar
 (`srvVq`), its role quarter at `Candidate` (`roleW`) and the pre-election epoch token at any `o`, the client opens a
 fresh epoch `e` for the request of term `s.term + 1` with last entry `(|s.log|, lastTerm s.log)`: the token at
 `some (e, …)` and the epoch's persistent read (`pvRd`), which `preElectSelf`'s goroutines pass to the transport with
-each request. A client that watches nothing takes `pvSt`, `pvRd := True` (`pvOpen_true`). -/
+each request. A client that watches nothing takes `pvSt`, `pvRd := True` (`pvOpen_true`). (#68 H2b, helper ht: P5-G5,
+fix (a)) Raft lends the client's mirror of its role (`rc.hk.elect.role i stCandidate`, the `state` cell's, under the cell's later,
+which `preElectSelf` opens around the call), so the law runs at `⊤ \ stateN`. -/
 def pvOpen (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(□ ∀ (s : SState) (o : Option (Nat × Nat × Nat × Nat)), srvVq rc s -∗ roleW rc stCandidate -∗
-    rc.hk.elect.pvSt i o ={⊤}=∗ ∃ e : Nat, srvVq rc s ∗ roleW rc stCandidate ∗
+    ▷ rc.hk.elect.role i stCandidate -∗
+    rc.hk.elect.pvSt i o ={⊤ \ ↑stateN}=∗ ∃ e : Nat, srvVq rc s ∗ roleW rc stCandidate ∗
+      ▷ rc.hk.elect.role i stCandidate ∗
       rc.hk.elect.pvSt i (some (e, s.term + 1, s.log.length, lastTerm s.log)) ∗
       rc.hk.elect.pvRd i e (s.term + 1) s.log.length (lastTerm s.log))
 
@@ -1958,10 +1976,10 @@ theorem pvOpen_true (γ : GNames) (rc : RCtx GF) (i : SID)
     (hp : ∀ o, rc.hk.elect.pvSt i o = iprop(True)) (hr : ∀ e T li lt, rc.hk.elect.pvRd i e T li lt = iprop(True)) :
     ⊢ pvOpen (GF := GF) γ rc i := by
   unfold pvOpen
-  iintro !> %s %o Hs Hr -
+  iintro !> %s %o Hs Hr Hm -
   imodintro
   iexists 0
-  iframe Hs Hr
+  iframe Hs Hr Hm
   rw [hp, hr]
   isplitl <;> itrivial
 
@@ -2196,7 +2214,7 @@ theorem winPost_triv (i : SID) (s : SState) (p : Pend) : ⊢ winPost (GF := GF) 
 /-- (#68 H2b, helper ev) **Raft's window family for its stable store, as given back** (`isStableStoreH`'s `Wb`):
 `stWin`, its first disjunct with the step's `winPost`. -/
 def stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
-  iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p ∗ winPost rc.hk i s p) ∨
+  iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winResB γ rc i s p ∗ winPost rc.hk i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
       srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
         pendAnn rc.hk i s (.vote vb li lt) ∗ pwW rc.hk i rc.dur.pw (some (.vote vb li lt))) ∗ ∃ st : w32, roleW rc st) ∨
@@ -2204,12 +2222,22 @@ def stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
 
-/-- (helper ev) The window given back, without what it carries back. -/
-theorem stWinB_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) :
+/-- (helper ev) The window given back, without what it carries back; (helper ht: P5-G7) of a write that is no
+election's (whose given-back window has no `winElect`). -/
+theorem stWinB_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp)
+    (hop : ∀ s, ¬ pendStOk s (.term .elect) op) :
     stWinB (GF := GF) γ rc i op ⊢ stWin γ rc i op := by
   unfold stWinB stWin
   iintro (⟨%s, %p, %h, HW, -⟩ | H | H)
-  · ileft; iexists s, p; iframe HW; ipureintro; exact h
+  · ileft; iexists s, p
+    have hp : p ≠ .term .elect := by rintro rfl; exact hop s h
+    ihave We := winElect_other γ rc i s p hp
+    unfold winResB winRes
+    icases HW with ⟨H1, H2, H3, H4, H5, H6, H7, H9⟩
+    iframe
+    isplitr
+    · ipureintro; exact h
+    iexact We
   · iright; ileft; iexact H
   · iright; iright; iexact H
 
@@ -2219,7 +2247,9 @@ theorem stWin_stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp)
     stWin (GF := GF) γ rc i op ⊢ stWinB γ rc i op := by
   unfold stWinB stWin
   iintro (⟨%s, %p, %h, HW⟩ | H | H)
-  · ileft; iexists s, p; iframe HW
+  · ileft; iexists s, p
+    ihave HW := winRes_winResB γ rc i s p $$ HW
+    iframe HW
     isplitr
     · ipureintro; exact h
     iapply hP
