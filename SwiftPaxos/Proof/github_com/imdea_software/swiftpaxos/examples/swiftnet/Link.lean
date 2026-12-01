@@ -1,9 +1,13 @@
 /-
-**The SwiftPaxos kit's link** (notes/dsv-swiftpaxos.md): the three machines' specs
-(`cnode.Orch.spec`, `cnode.Client.spec`, `Server.spec`) from their proofs and their callees'
-linked results, among them `swift.New`'s (the lab's `ServersLink.lean`, ported: the replica's
-run loop over its arms) and the package facts the callees take, from the packages' facts
-(`swift.pkgSt`, `replica.pkgSt`, `defs.pkgSt`). The kit's top-level `Link.lean`.
+**swiftpaxos's link** (notes/swiftpaxos-plain-plan.md §8, "B3c"; the driver's top-level `Link`, in
+`EtcdGrove.dsvswiftpaxos`): the four entry points' specs (`Orch.spec`, `Client.spec`,
+`Master.spec`, `Replica.spec`) from their proofs and their callees' linked results, among them
+`swift.New`'s (the lab's `ServersLink.lean`, ported: the replica's run loop over its arms) and the
+package facts the callees take, from the packages' facts (`swift.pkgSt`, `replica.pkgSt`,
+`defs.pkgSt`); the deployment's check (`WellFormed`, over the driver's `host`, `port`, `RPCAddr`,
+`AddrOk`, `portAlone`, `Deployment.Addrs`) and the entry points' `specBad`s from it; net/rpc over
+HTTP (`netRpcHttpHyp`). Hand-written, as vr's (no `etc/gen-link.py` mode: the callees' arguments
+are proofs applied to proofs).
 -/
 module
 
@@ -42,7 +46,16 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swi
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientLeaders
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientConnect
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientOp
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeAddr
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.EntryBad
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.WellFormed
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deployment__Addrs
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.AddrOk
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.decimal
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.RPCAddr
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.host
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.port
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.portAlone
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.OrchParts
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.AwaitConf
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.OrchSend
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.OrchNew
@@ -66,7 +79,6 @@ public import Net.Proof.net.Conn__Write
 public import Net.Proof.net.Conn__Close
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
 public import Net.Proof.net.ConnReadFull
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.OrchParts
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.slices.SortFuncOnLinked
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.UpdateLogsLinked
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.DepHashLinked
@@ -102,7 +114,7 @@ section srv
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
   [SwiftHyps netDistGF] [math.rand.Hyps netDistGF] [os.signal.NoSignals usr1Sigs netDistGF]
-variable [examples.swiftnet.Assumptions]
+variable [examples.swiftnet.Assumptions] [SwCfg]
 
 /-- The package states' facts `swift.New` uses, from `pkgStates`. -/
 theorem srv_pkg_facts :
@@ -312,12 +324,26 @@ theorem wp_swiftNew : swift.New.spec (hG := hG) := by
 
 end srv
 
+section driver
+variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+  [sem : go.Semantics] [examples.swiftnet.Assumptions]
+
+/-- **The deployment's check** (`WellFormed(d)`), linked. -/
+theorem wp_WellFormed : examples.swiftnet.WellFormed.spec (GF := GF) (hG := hG) :=
+  examples.swiftnet.WellFormed.wp_proof examples.swiftnet.Deployment.Addrs.wp_proof
+    (examples.swiftnet.AddrOk.wp_proof examples.swiftnet.decimal.wp_proof)
+    (examples.swiftnet.RPCAddr.wp_proof examples.swiftnet.host.wp_proof
+      examples.swiftnet.port.wp_proof)
+    (examples.swiftnet.portAlone.wp_proof examples.swiftnet.port.wp_proof)
+
+end driver
+
 section machines
 variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
   [SwiftHyps netDistGF] [math.rand.Hyps netDistGF] [os.signal.NoSignals usr1Sigs netDistGF] [SwiftOsRandom netDistGF]
 variable [examples.swiftnet.Assumptions]
-variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
+variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF] [SwCfg]
 
 /-- The client node's package facts (`ClientPkgFacts`), from `swift.pkgSt` and `defs.pkgSt`. -/
 theorem client_pkg_facts : swift.handler.ClientPkgFacts (hG := hG) := by
@@ -339,50 +365,83 @@ theorem swNetDeps : SwNetDeps (hG := hG) :=
   ⟨net.Dial.wp_proof, net.Listen.wp_proof, net.Listener.Accept.wp_proof, net.Conn.Read.wp_proof,
     net.Conn.Write.wp_proof, net.Conn.Close.wp_proof, net.io.ReadFull.wp_proofLt⟩
 
-/-- **Client machine `c`** (`Client(c)`), linked. -/
-theorem wp_Client [ρ : RemoteGS] : cnode.Client.spec (hG := hG) :=
-  cnode.Client.wp_proof
+/-- **Client machine `c`** (`Client(d, c)`), linked. -/
+theorem wp_Client [ρ : RemoteGS] : examples.swiftnet.Client.spec (hG := hG) :=
+  examples.swiftnet.Client.wp_proof wp_WellFormed
     (fun γ γk c hc => cnode.clientNode.wp_proof γ γk c hc
-      (cnode.newClient.wp_proof γ c hc (awaitConf.wp_proof swNetDeps) cnode.atConf_proof
-        cnode.atStart_proof client.claimGhost.wp_proof (cnode.Register.wp_proof net.rpc.SetCodec.wp)
-        (cnode.Sys.changeLeaders.wp_proof γ c cnode.atRpc_proof replica.defs.wp_NewBeTheLeaderReply
+      (cnode.newClient.wp_proof γ c hc (awaitConf.wp_proof swNetDeps) client.claimGhost.wp_proof
+        (cnode.Register.wp_proof net.rpc.SetCodec.wp)
+        (cnode.Sys.changeLeaders.wp_proof γ c
+          (examples.swiftnet.RPCAddr.wp_proof examples.swiftnet.host.wp_proof
+            examples.swiftnet.port.wp_proof)
+          replica.defs.wp_NewBeTheLeaderReply
           (fun c W a γc γm cc pa btl => master.wp_call_btl net.rpc.Client.Call.wp c W a γc γm cc pa btl)
           net.rpc.Client.Close.wp))
       (cnode.op.wp_proof γ γk c
-        (cnode.Sys.connect.wp_proof γ c hc cnode.hostMaster_proof cnode.portMaster_proof
+        (cnode.Sys.connect.wp_proof γ c hc examples.swiftnet.host.wp_proof
+          examples.swiftnet.port.wp_proof
           client.wp_NewClientLog client.wp_NewBufferClient
-          (client.BufferClient.wp_ConnectG client_pkg_facts) client.BufferClient.wp_DisconnectG
+          (client.BufferClient.wp_Connect client_pkg_facts) client.BufferClient.wp_Disconnect
           (swift.wp_NewClient client_pkg_facts))
         (client.BufferClient.wp_Write dlog.Logger.wp_Println)
         (client.BufferClient.wp_Read dlog.Logger.wp_Println))
       examples.swiftnet.Codec.wp_proof
       EtcdGrove.remote.wp_ServeClient)
-    cnode.Addrs_proof cnode.ClientAddrs_proof
 
-/-- **The orchestrator** (`Orch()`), linked. -/
-theorem wp_Orch [ρ : RemoteGS] : cnode.Orch.spec (hG := hG) :=
-  cnode.Orch.wp_proof (fun γ => orch.New.wp_proof γ (sendConf.wp_proof swNetDeps) net.rpc.log.Println.wp
-    orch.Conf.String.wp_proof orch.Conf.encode.wp_proof orch.mine.wp_proof orch.choose.wp_proof
-    orch.plan.wp_proof)
-    cnode.Addrs_proof cnode.ClientAddrs_proof examples.swiftnet.Model.wp_proof
-    examples.swiftnet.Codec.wp_proof
+/-- **The orchestrator** (`Orch(d)`), linked. -/
+theorem wp_Orch [ρ : RemoteGS] : examples.swiftnet.Orch.spec (hG := hG) :=
+  examples.swiftnet.Orch.wp_proof wp_WellFormed orch.choose.wp_proof orch.plan.wp_proof
+    (fun γ => orch.configure.wp_proof γ (sendConf.wp_proof swNetDeps) net.rpc.log.Println.wp
+      orch.Conf.String.wp_proof orch.Conf.encode.wp_proof orch.mine.wp_proof)
+    orch.serveAddrs.wp_proof examples.swiftnet.Model.wp_proof examples.swiftnet.Codec.wp_proof
     (examples.swiftnet.Gen.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
     EtcdGrove.remote.wp_Check
 
-/-- **Server machine `i + 1`** (`Server(id)`), linked. -/
-theorem wp_Server : Server.spec (hG := hG) :=
-  Server.wp_proof
-    (fun γ i hi => serve.wp_proof swNetDeps γ i hi (awaitConf.wp_proof swNetDeps)
-      client.claimGhost.wp_proof (cnode.Register.wp_proof net.rpc.SetCodec.wp) master.wp_New
+/-- **The master's machine** (`Master(d)`), linked. -/
+theorem wp_Master : examples.swiftnet.Master.spec (hG := hG) :=
+  examples.swiftnet.Master.wp_proof wp_WellFormed
+    (fun γ => runMaster.wp_proof γ (awaitConf.wp_proof swNetDeps) client.claimGhost.wp_proof
+      (cnode.Register.wp_proof net.rpc.SetCodec.wp) examples.swiftnet.port.wp_proof master.wp_New
       (master.Master.wp_Run dlog.Logger.wp_Printf dlog.Logger.wp_Fatal
-        replica.defs.wp_NewBeTheLeaderReply)
+        replica.defs.wp_NewBeTheLeaderReply))
+
+/-- **Replica `i`'s machine** (`Replica(d, i)`), linked. -/
+theorem wp_Replica : examples.swiftnet.Replica.spec (hG := hG) :=
+  examples.swiftnet.Replica.wp_proof wp_WellFormed
+    (fun γ i hi => runReplica.wp_proof swNetDeps γ i hi (awaitConf.wp_proof swNetDeps)
+      client.claimGhost.wp_proof (cnode.Register.wp_proof net.rpc.SetCodec.wp)
+      examples.swiftnet.host.wp_proof examples.swiftnet.port.wp_proof
+      (examples.swiftnet.RPCAddr.wp_proof examples.swiftnet.host.wp_proof
+        examples.swiftnet.port.wp_proof)
       (register.wp_proof swiftCodecLaws net.rpc.Client.Call.wp net.rpc.Client.Close.wp)
       setMaxDesc.wp_proof wp_swiftNew)
-    cnode.Addrs_proof
-
 
 end machines
 
+
+section bad
+variable [go_gctx : GoGlobalContext]
+variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF]
+variable [examples.swiftnet.Assumptions]
+variable [RpcHttpAddr netDistGF] [H : RpcHttpHyp netDistGF]
+
+/-- The orchestrator on a malformed deployment, linked. -/
+theorem wp_Orch_bad : examples.swiftnet.Orch.specBad (hG := hG) :=
+  examples.swiftnet.Orch.wp_proofBad wp_WellFormed
+
+/-- A client machine on a malformed deployment, linked. -/
+theorem wp_Client_bad : examples.swiftnet.Client.specBad (hG := hG) :=
+  examples.swiftnet.Client.wp_proofBad wp_WellFormed
+
+/-- The master's machine on a malformed deployment, linked. -/
+theorem wp_Master_bad : examples.swiftnet.Master.specBad (hG := hG) :=
+  examples.swiftnet.Master.wp_proofBad wp_WellFormed
+
+/-- A replica's machine on a malformed deployment, linked. -/
+theorem wp_Replica_bad : examples.swiftnet.Replica.specBad (hG := hG) :=
+  examples.swiftnet.Replica.wp_proofBad wp_WellFormed
+
+end bad
 
 section rpchttp
 variable [go_gctx : GoGlobalContext]

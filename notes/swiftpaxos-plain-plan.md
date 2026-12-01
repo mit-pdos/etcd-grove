@@ -1027,3 +1027,53 @@ What remains of B3b: the client side (h17), then the linking (`Link.lean`: `wp_O
 `Orch.wp_proof` with `choose`/`plan`/`configure`/`serveAddrs`/`sendConf`/... linked, `wp_Master` from
 `runMaster.wp_proof`, `wp_Replica` from `runReplica.wp_proof` at `swNetDeps`, the `wp_proofBad`s),
 `BootLinked`, `ProgsLinked` and the top level.
+
+### B3c: the linking layer and the top-level proof (done 2026-12-01, helper h19 of i76)
+
+Branch `swiftpaxos-plain-top/2026-12-01` (off B3b-cl, `e7f373e936`, with B3b-os merged, `80cc0eebb2`).
+`lake build SwiftPaxos` on the VM: 4486 jobs, no error; **`swiftpaxos_robust` proved**, no `sorry`, no
+axiom added (its `#print axioms`: exactly the collection's baseline, gob's, os/signal's `Notify`, Net's
+net/http and context axioms); `etc/tier-check.py --check`, `etc/gen-driver-boottable.py --check`,
+`etc/gen-init.py --check` pass. All in `SwiftPaxos/Proof/.../examples/swiftnet/`; `old/swiftpaxos-driver/`
+is empty and deleted.
+
+- **`BootLinked.lean`** (moved back, redone for the new initializer order: remote, `dlog`, `config`,
+  **`client`** (net/rpc's and net/http's first runs inside it), ..., net/http, ..., **`swift`**
+  (concurrent-map's first run inside it, `client`'s second), `master`, net/rpc, ...): tables `bootS1`
+  (all six owned), `bootS2` (in `swiftnet`'s body), `bootSR` (in `client`'s, before net/rpc's),
+  `bootSW` (`swift`, concurrent-map: between `client`'s first run and `swift`'s), `bootSC`
+  (concurrent-map); `boot_client` now ends at `gOff bootSW G` and returns `client.ghostFresh ∗
+  rpcBootRes`; `boot_swift` returns `swift.mutGlobalsInit` only; `boot_swiftnet` gathers `bootRes`
+  (same definition). net/rpc's and net/http's facts at `gOff bootSW G` (for `RpcFirstInit` and for
+  `swiftnet`'s own net/http import) are the boot table's `wfX_net_rpc`/`wfX_net_http`:
+  **`etc/gen-driver-boottable.py`** gained `wfx_chain` (an owned library of `wfx` may import another,
+  net/rpc's net/http, each taking its `pkg_id.r ∉ S`); only swiftpaxos's entry sets it (with `wfx`
+  net/rpc, net/http), so Net's and vr's tables are unchanged.
+- **`Link.lean`** (moved back, hand-written as vr's: there is no `etc/gen-link.py` mode for either):
+  `wp_WellFormed` (over `Deployment.Addrs`, `AddrOk`/`decimal`, `RPCAddr`/`host`/`port`, `portAlone`),
+  `wp_Orch` (`Orch.wp_proof` with `choose`, `plan`, `configure` over `sendConf`, `serveAddrs`, the model,
+  codec, generator and `remote.Check`), `wp_Client` (`Client.wp_proof` over `clientNode`/`newClient`/
+  `changeLeaders`/`op`/`connect`; `connect` takes the plain `BufferClient.Connect.spec`, `wp_Connect`, not
+  the `G` form), `wp_Master` (`runMaster`), `wp_Replica` (`runReplica` at `swNetDeps`, `register`,
+  `setMaxDesc`, `wp_swiftNew`), and the four `wp_*_bad` (`wp_proofBad` at `wp_WellFormed`, in a section
+  without `SwCfg`); the `srv` and `machines` sections now take `[SwCfg]`.
+- **`ProgsLinked.lean`** (vr's): `swiftpaxos_dist.{orchProg,clientProg,masterProg,replicaProg}`,
+  `machines_eq` (`rfl`), `machines_getElem?` (four kinds); the machines' shares `orchMach` (`Orch.spec`'s
+  precondition), `clientMach` (`clientNodeShare` with the persistent `clientPers`: link invariant, the
+  serve addresses' remote protocols, remote's map), servers' `serverShare` (master `0`, replica `i` at
+  `i + 1`); `swPs` and `swPs_split` (`machines`' order); `wp_boot` (`boot_swiftnet` at `getIsPkgInit`),
+  `bootRes_client`, `bootRes_server`; `wp_orchProg`, `wp_clientProg`, `wp_masterProg`, `wp_replicaProg`
+  (from the entry points' specs, as hypotheses) and the four `_bad` programs (from the `specBad`s).
+- **`TopLevelRobustness.lean`**: `theorem swiftpaxos_robust : swiftpaxos_robust.spec`, vr's structure:
+  `by_cases hD : d.WF`; well formed: `SwCfg := ⟨d, hD⟩`, `robust_of_distProtoLisRBTT_sha` at `swAddrs`,
+  `swLas` (`swAddrs_nodup`, `swAddrs_ok`, `swLas_pairwise`, `swLas_disj`; the network's start from
+  `Robust`'s `extsInitGlobal`/`extsInitLocal`, `hg.1`, `(hl m _).1`: no `DistDeploy` premise), `sw_start`,
+  remote's `mapCtx_alloc` over `clientAddrs` (nodup as a sublist of `swAddrs`), their protocols, the
+  pending library, then the four machine kinds (instances per machine as before: `swiftHyps_holds`,
+  `hyps_holds`, `Notify.wp_proofUsr1Sigs`, `swiftOsRandom_holds`, `netRpcHttpHyp`, `rpcFirstInit_of` at
+  the machine's thread bound); malformed: the bridge at no address and no listener, every machine's
+  `_bad` program. (The boot's statement names a client count, `RpcBoot.lean`'s section binding
+  `SwCounts`; on a malformed deployment the proof passes a dummy one, which nothing uses.)
+  `TopLevelDefs`/`TopLevelWitness` not recreated (no witness).
+- `etc/tcb-collections/swiftpaxos.txt`: the roots pattern already covers `Link`/`TopLevelRobustness`; its
+  header now names `swiftpaxos_robust` as proved.

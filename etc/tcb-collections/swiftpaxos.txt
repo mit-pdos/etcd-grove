@@ -1,9 +1,11 @@
 # swiftpaxos (notes/swiftpaxos-plain-plan.md; until 2026-12-01 the kit dsv-swiftpaxos, dsv-swiftpaxos.txt,
 # notes/dsv-swiftpaxos.md): dsverify-lab's SwiftPaxos (swift-n2nofast-1) over the net extension and
 # examples/lib/remote, in the part SwiftPaxos/ (etc/goose.py's project swiftpaxos): the swiftpaxos
-# packages' linked results and the driver's (examples/swiftnet/Link.lean, BootLinked.lean). Its closed
-# theorem `swiftpaxos_robust` (over a deployment value) is phase 2's: the kit's `swiftpaxos_remote_robust`
-# (thirteen machines at fixed addresses) went with the driver's `cmd` packages (2026-12-01).
+# packages' linked results and the driver's (examples/swiftnet/Link.lean, BootLinked.lean, ProgsLinked.lean)
+# and its theorem `swiftpaxos_robust` (SwiftPaxos/Spec/.../examples/swiftnet/TopLevelRobustness.lean, over
+# every deployment value; proved 2026-12-01, plan §8 "B3c"): the roots are its Link, TopLevelRobustness
+# and Results modules. (The kit's `swiftpaxos_remote_robust`, thirteen machines at fixed addresses, went
+# with the driver's `cmd` packages.)
 # The library functions are per-function trust-boundary axioms (SwiftPaxos/Proof/<pkg>/<fn>.lean and
 # the main tree's Proof/<pkg>/, reviews notes/axiom-review/dsv-fix4/), listed below.
 #

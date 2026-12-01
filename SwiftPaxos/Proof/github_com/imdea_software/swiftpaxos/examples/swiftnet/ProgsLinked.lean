@@ -204,7 +204,7 @@ theorem bigSepL_sep_pers {A : Type _} (l : List A) (Φ : Nat → A → IProp net
 variable [SwiftNetPkgState netDistGF] [RpcHttpAddr netDistGF] [SwCfg] [ρ : RemoteGS]
 
 /-- **The shares' list, by machine.** -/
-theorem swPs_split [GooseExts] [GoSemanticsFunctions] (γ : SwiftNames netDistGF) (γk : GName)
+theorem swPs_split [GoSemanticsFunctions] (γ : SwiftNames netDistGF) (γk : GName)
     (γp : PendNames) (σ : Nat → state) :
     orchMach (G := G) γ γk γp ∗ clientPers (G := G) γ γk ∗
       ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
@@ -246,8 +246,7 @@ theorem swPs_split [GooseExts] [GoSemanticsFunctions] (γ : SwiftNames netDistGF
           unfold swPs
           rw [if_neg (by omega), if_neg (by omega),
             show k + 1 + SwCfg.cfgD.clients.length + 1 - 1 - SwCfg.cfgD.clients.length = k + 1
-              by omega]
-          exact .rfl)) $$ Hrs
+              by omega])) $$ Hrs
 
 end split
 
@@ -267,14 +266,17 @@ theorem bootG_own : BootG (getIsPkgInit (GF := netDistGF)) := by
 
 /-- The machine's boot (`boot_swiftnet` at `swiftnet`'s package table), from its empty package
 state. -/
-theorem wp_boot (Φ : val → IProp netDistGF) :
-    ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ ∗
-      (isPkgInit (PROP := IProp netDistGF) swiftnetPkg -∗ bootRes -∗ Φ #()) ⊢
-      WP (App (Val examples.swiftnet.initialize') (Val #())) {{ Φ }} := by
-  iintro ⟨Hgs, HΦ⟩
+theorem wp_boot :
+    {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
+      (App (Val examples.swiftnet.initialize') (Val #()))
+    {{ RET #(); isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ bootRes }} := by
+  iintro %Φ Hgs HΦ
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := netDistGF))) $$ Hgs
-  wp_apply (boot_swiftnet bootG_own) $$ Hown as ⟨-, #Hkp, HR⟩
-  iapply HΦ $$ Hkp HR
+  iapply (boot_swiftnet bootG_own) $$ Hown
+  inext
+  iintro ⟨-, #Hkp, HR⟩
+  iapply HΦ
+  iframe Hkp HR
 
 /-- A client machine's boot resources, from its boot. -/
 theorem bootRes_client (hrb : receiptBound netDistGF ≤ 2 ^ 64) :
@@ -325,14 +327,13 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : examples.swiftnet.Orch.spec (hG :
       WP (swiftpaxos_dist.orchProg SwCfg.cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs -
   unfold swiftpaxos_dist.orchProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp -
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
   iapply swiftpaxos_dist.wp_deploymentLit
   iintro %v #Hrepr
   wp_apply wp_Orch γ γk γp v hrb $$ [Hsh]
-  · iframe Hkp Hrepr
+  · iframe Hrepr
     iunfold orchMach at Hsh
     iexact Hsh
   ipureintro; rfl
@@ -346,23 +347,24 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : examples.swiftnet.Client.spec
       WP (swiftpaxos_dist.clientProg SwCfg.cfgD c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs -
   unfold swiftpaxos_dist.clientProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp HR
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, HR⟩
   ihave ⟨Hfr, Hcf, #Hcb, Hpool⟩ := bootRes_client hrb $$ HR
   ipersist Hpool
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
   iapply swiftpaxos_dist.wp_deploymentLit
   iintro %v #Hrepr
-  iunfold clientMach clientPers at Hsh
+  iunfold clientMach at Hsh
+  iunfold clientPers at Hsh
   icases Hsh with ⟨Hns, #Hli, #Hra, #Hmap⟩
   ihave #Hrc : remoteAddr (Gg := hG.goose_globalGS) (cnode.swRK (G := hG.goose_globalGS) γk)
       (clientAddrs.getD c go!"") $$ []
-  · iapply BigSepL.bigSepL_lookup (i := c)
-      (by rw [List.getElem?_eq_getElem (by simpa using hc)]; simp [List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (show c < clientAddrs.length by simpa using hc)]) $$ Hra
+  · have hlen : c < clientAddrs.length := by
+      simpa [clientAddrs, swiftpaxos_dist.Deployment.serveAddrs] using hc
+    iapply BigSepL.bigSepL_lookup (i := c)
+      (by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlen]; rfl) $$ Hra
   wp_apply wp_Client γ γk c v hc $$ [Hns Hfr Hcf] as %hF
-  · iframe Hkp Hrepr
+  · iframe Hrepr
     unfold cnode.clientRes
     iframe Hns Hfr Hcf
     iframe #
@@ -377,15 +379,14 @@ theorem wp_masterProg (wp_Master : examples.swiftnet.Master.spec (hG := hG))
       WP (swiftpaxos_dist.masterProg SwCfg.cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs Htok
   unfold swiftpaxos_dist.masterProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp HR
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, HR⟩
   ihave HB := bootRes_server 0 hb $$ [$HR $Htok]
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
   iapply swiftpaxos_dist.wp_deploymentLit
   iintro %v #Hrepr
   wp_apply wp_Master γ v $$ [Hsh HB]
-  · iframe Hkp Hrepr
+  · iframe Hrepr
     unfold serverRes
     iframe Hsh HB
   ipureintro; rfl
@@ -399,15 +400,14 @@ theorem wp_replicaProg (wp_Replica : examples.swiftnet.Replica.spec (hG := hG))
       WP (swiftpaxos_dist.replicaProg SwCfg.cfgD i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs Htok
   unfold swiftpaxos_dist.replicaProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp HR
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, HR⟩
   ihave HB := bootRes_server (i + 1) hb $$ [$HR $Htok]
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
   iapply swiftpaxos_dist.wp_deploymentLit
   iintro %v #Hrepr
   wp_apply wp_Replica γ i v hi $$ [Hsh HB] as %hF
-  · iframe Hkp Hrepr
+  · iframe Hrepr
     unfold serverRes
     iframe Hsh HB
   exact hF.elim
@@ -421,8 +421,7 @@ theorem wp_orchProg_bad (wp_Orch : examples.swiftnet.Orch.specBad (hG := hG))
       WP (swiftpaxos_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.orchProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp -
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -438,8 +437,7 @@ theorem wp_clientProg_bad (wp_Client : examples.swiftnet.Client.specBad (hG := h
       WP (swiftpaxos_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.clientProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp -
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -455,8 +453,7 @@ theorem wp_masterProg_bad (wp_Master : examples.swiftnet.Master.specBad (hG := h
       WP (swiftpaxos_dist.masterProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.masterProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp -
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -472,8 +469,7 @@ theorem wp_replicaProg_bad (wp_Replica : examples.swiftnet.Replica.specBad (hG :
       WP (swiftpaxos_dist.replicaProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.replicaProg
-  wp_apply wp_boot $$ [$Hgs]
-  iintro #Hkp -
+  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
