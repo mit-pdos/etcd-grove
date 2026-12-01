@@ -133,7 +133,7 @@ theorem raft.switchToConfig.wp_proof
   -- (Q8 stage 1, slice 6) the untraced instance (`TracedUntracedSend.lean`)
   have wp_raft_maybeSendAppend := raft.maybeSendAppend.untraced wp_raft_maybeSendAppend
   have wp_raft_bcastAppend := raft.bcastAppend.untraced wp_raft_bcastAppend
-  intro c r id s tv0 cfgv prsm prs pvs tl c0 Q Hlead Hltz Hcand Hpok Htrg
+  intro c r id s tv0 cfgv prsm prs pvs tl c0 Q Hlead Hltz Hsfl Hcand Hpok Htrg
   wp_start as H
   iNamed H
   wp_auto
@@ -245,6 +245,7 @@ theorem raft.switchToConfig.wp_proof
       rw [Hs1l]
       have Hrole1 : s1.role = s.role := by rw [← Hs1, ← Hs0]
       have Hl1 : s1.role = .leader := by rw [Hrole1]; exact Hl
+      have Hsf1 : s1.stepfn = stepFuncOf .leader := by rw [← Hs1, ← Hs0]; exact Hsfl Hl
       have Ht1 : s1.term = s.term := by rw [← Hs1, ← Hs0]
       have Hst : stateW64 s1.role = W64 2 := by rw [Hl1]; rfl
       wp_auto
@@ -370,7 +371,7 @@ theorem raft.switchToConfig.wp_proof
             · -- a peer: `maybeSendAppend(id, false)`
               rw [decide_eq_false Hii]
               wp_auto
-              wp_apply wp_raft_maybeSendAppend _ _ _ _ i false Hii (by exact Hicfg) (by exact Hl1)
+              wp_apply wp_raft_maybeSendAppend _ _ _ _ i false Hii (by exact Hicfg) (by exact Hl1) (by exact Hsf1)
                 (by first | (simp only [sendMsgs]; rw [Ht1]; exact Hltz Hl) | (rw [Ht1]; exact Hltz Hl) | simp_all)
                 (by tr_none) $$ [$Hphys]
                 as %b' %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
@@ -417,7 +418,7 @@ theorem raft.switchToConfig.wp_proof
         · -- a commit: broadcast
           simp only [↓reduceIte]
           wp_auto
-          wp_apply wp_raft_bcastAppend c r id _ (by exact Hl1)
+          wp_apply wp_raft_bcastAppend c r id _ (by exact Hl1) (by exact Hsf1)
             (by first | (simp only [sendMsgs]; rw [Ht1]; exact Hltz Hl) | (rw [Ht1]; exact Hltz Hl) | simp_all) (by tr_none) $$ [$Hphys]
             as %ms %pvs2 ⟨Hphys, %Hms, %Hmm⟩
           wp_join_done

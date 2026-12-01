@@ -129,7 +129,7 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.spec_simple (raft.applyConfChange.untraced wp_raft_applyConfChange)) γ.reCfg rnv.raft'
-          id s v2 m.asV2 (DFrac.own 1) lrn' Hd' Hsz' Hn Hltz Hli2 Hlt Hin (by tr_none)
+          id s v2 m.asV2 (DFrac.own 1) lrn' Hd' Hsz' Hn Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt Hin (by tr_none)
         $$ [$Hphys $Hch] as %cs %xs %ls %s' ⟨Hphys, -, Hcs, %Hcs0, %Hok, %Hdom'⟩
       iapply (wp_ncfupd _ _ (by rfl))
       unfold ncfupd
@@ -183,7 +183,7 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhysC_lastTerm _ rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.untraced wp_raft_applyConfChange) (CfgM.simple γ.reCfg (domSet s.progress \ γ.reCfg))
-          rnv.raft' id s v2 m.asV2 (DFrac.own 1) c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz
+          rnv.raft' id s v2 m.asV2 (DFrac.own 1) c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz (fun hl => by rw [Hwf.1, hl])
           (fun _ => Hin') Hli2 Hlt
         (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, -, Hcs, %Hcs0, %Hok⟩
       try wp_auto
@@ -227,7 +227,7 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.spec_simple (raft.applyConfChange.untraced wp_raft_applyConfChange)) γ.reCfg rnv.raft'
-          id s p m dq lrn' Hd' Hsz' Hn Hltz Hli2 Hlt Hin (by tr_none)
+          id s p m dq lrn' Hd' Hsz' Hn Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt Hin (by tr_none)
         $$ [$Hphys $Hch] as %cs %xs %ls %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok, %Hdom'⟩
       iapply (wp_ncfupd _ _ (by rfl))
       unfold ncfupd
@@ -281,7 +281,7 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhysC_lastTerm _ rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.untraced wp_raft_applyConfChange) (CfgM.simple γ.reCfg (domSet s.progress \ γ.reCfg))
-          rnv.raft' id s p m dq c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz
+          rnv.raft' id s p m dq c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz (fun hl => by rw [Hwf.1, hl])
           (fun _ => Hin') Hli2 Hlt
         (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok⟩
       try wp_auto

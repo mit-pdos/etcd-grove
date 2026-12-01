@@ -67,6 +67,10 @@ abbrev raft.maybeSendSnapshot.spec : Prop :=
   ∀ (c : CfgM) (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc),
   to ≠ id →
   s.progress !! to = some pr →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`maybeSendAppend`'s), so that the
+  -- peer's F2 (`prAkW`) gives the snapshot's term (`SnapOut`)
+  s.role = .leader →
+  s.stepfn = stepFuncOf .leader →
   -- outside the no-snapshot mode (auth-lease S4, 2026-11-16, D21 M3 revived; from U8 v2,
   -- 2026-10-29, in every mode, the mode being off at raft's level): `maybeSendAppend` never falls
   -- back to a snapshot in it (`NsCap`, `PrLo`)

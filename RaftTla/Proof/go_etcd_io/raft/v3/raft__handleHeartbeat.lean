@@ -72,7 +72,7 @@ theorem raft.handleHeartbeat.wp_proof
     msg_nulls
   have Hok : ∀ s' : NState, s'.term ≠ W64 0 → SendOk id s' ⟨W32 9, m.From', 0, 0, 0, 0, 0, 0, false, 0⟩ [] cl
       [{ Msg.plain .heartbeatResp id m.From' s'.term false with ctx := cl }] := fun s' hs' =>
-    Or.inr (Or.inl ⟨.heartbeatResp, Or.inr (Or.inr (Or.inr rfl)), rfl, rfl, Hfrom, hs', rfl⟩)
+    Or.inr (Or.inl ⟨.heartbeatResp, Or.inr (Or.inr (Or.inr rfl)), rfl, rfl, Hfrom, hs', fun h => absurd h (by simp [MsgApp]), rfl⟩)
   ihave Hgate := Hgate $$ HG
   have Hns : s.gh.tr ≠ none → ∃ ty, mtypeOf (W32 9) = some ty ∧ ty ≠ MsgType.snap := fun _ => mtypeOf_send_eq rfl
   wp_apply wp_raft_send c r id

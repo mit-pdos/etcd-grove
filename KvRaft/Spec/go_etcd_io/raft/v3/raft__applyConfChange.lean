@@ -201,6 +201,8 @@ abbrev raft.applyConfChange.spec : Prop :=
   ccApplyM ccm.transition ccm.changes (cfgStateC c) = some c' →
   (GMap.size c'.cfg.ids : Int) ≤ 2 ^ 62 →
   (s.role = .leader → s.term ≠ W64 0) →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`NStateWf`; `switchToConfig`'s sends)
+  (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c'.cfg.voters) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
@@ -234,6 +236,8 @@ abbrev raft.applyConfChange.specU : Prop :=
   ccApplyM ccm.transition ccm.changes (cfgStateC c) = some c' →
   (GMap.size c'.cfg.ids : Int) ≤ 2 ^ 62 →
   (s.role = .leader → s.term ≠ W64 0) →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`NStateWf`; `switchToConfig`'s sends)
+  (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c'.cfg.voters) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
@@ -264,6 +268,8 @@ abbrev raft.applyConfChange.specS : Prop :=
     some (cfgState cfg lrn') →
   -- (2026-10-29, stage U7) a leader's term past `0`
   (s.role = .leader → s.term ≠ W64 0) →
+  -- (2026-12-01, #66 T2 phase 4b: F3) a leader stepping as one (`NStateWf`; `switchToConfig`'s sends)
+  (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
   -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
@@ -294,7 +300,7 @@ open Iris.ProofMode in
 theorem raft.applyConfChange.spec_simple
     (H : raft.applyConfChange.specU (GF := GF) (hG := hG)) :
     raft.applyConfChange.specS (GF := GF) (hG := hG) := by
-  intro cfg r id s cc ccm dq lrn' Hd' Hsz' Happ Hltz Hli2 Hlt Hin Htr
+  intro cfg r id s cc ccm dq lrn' Hd' Hsz' Happ Hltz Hsfl Hli2 Hlt Hin Htr
   iintro %Φ ⟨#Hpkg, Hphys, Hccs⟩ HΦ
   ihave Hphys := ownRaftPhys_toC' $$ Hphys
   have Hv' : (cfgState cfg lrn').cfg.voters = cfg := CfgM.voters_simple cfg lrn'
@@ -302,7 +308,7 @@ theorem raft.applyConfChange.spec_simple
     show (CfgM.simple cfg lrn').ids = _
     unfold CfgM.ids; rw [CfgM.voters_simple]; rfl
   iapply H (CfgM.simple cfg (domSet s.progress \ cfg)) r id s cc ccm dq (cfgState cfg lrn')
-      (by rw [cfgStateC_simple]; exact Happ) (by rw [Hids]; exact Hsz') Hltz
+      (by rw [cfgStateC_simple]; exact Happ) (by rw [Hids]; exact Hsz') Hltz Hsfl
       (fun _ => by rw [Hv']; exact Hin) Hli2 Hlt Htr
     $$ [$Hpkg $Hphys $Hccs]
   inext

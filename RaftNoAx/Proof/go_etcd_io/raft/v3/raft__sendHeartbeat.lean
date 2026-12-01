@@ -86,7 +86,7 @@ theorem raft.sendHeartbeat.wp_proof
     msg_nulls
   have Hok : SendOk id s ⟨W32 8, to, 0, 0, 0, 0, cm, 0, false, 0⟩ [] cl
       [Msg.mkV .heartbeat id to s.term false (W64 0) (W64 0) cm (W64 0) [] [] cl] :=
-    Or.inr (Or.inl ⟨.heartbeat, Or.inr (Or.inl rfl), rfl, rfl, Hto, Htz, rfl⟩)
+    Or.inr (Or.inl ⟨.heartbeat, Or.inr (Or.inl rfl), rfl, rfl, Hto, Htz, fun h => absurd h (by simp [MsgApp]), rfl⟩)
   -- (Q8 stage 1, slice 5) the caller's gate at this commit
   obtain ⟨Hlv1, -⟩ := Hlv
   have Hmin : uint.Z cm = min (uint.Z p.matched) (uint.Z lv.committed') := w64Min_spec _ _

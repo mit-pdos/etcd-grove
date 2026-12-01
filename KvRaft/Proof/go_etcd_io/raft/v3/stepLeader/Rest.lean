@@ -584,7 +584,7 @@ theorem wp_stepLeader_transfer
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM) (ents : List EntryM)
     (ctx : List w8) (sn : Option SnapshotM) (rs : List Loc) (dq dqe : DFrac) (cap : Bool)
-    (Hty : m.Type' = MsgTransferLeader) (Hlead : s.role = .leader) (Htz : s.term ≠ W64 0)
+    (Hty : m.Type' = MsgTransferLeader) (Hlead : s.role = .leader) (Hsf : s.stepfn = stepFuncOf .leader) (Htz : s.term ≠ W64 0)
     -- (2026-11-12, trace-check implementation step 3, the design's §3.6 physical half) not at a
     -- traced node (`raft.Step.spec`'s premise): `sendTimeoutNow`'s
     (Htr : s.gh.tr = none)
@@ -813,7 +813,7 @@ theorem wp_stepLeader_transfer
         ({ s with lt := m.From' } : NState).logst $$ []
     · iexact Hnosnap
     wp_apply wp_raft_sendAppend c r id { s with lt := m.From' } m.From' G Hself (by exact Hfcfg)
-      (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+      (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
       Hidx $$ [$Hphys $Hga $HG $Hns] as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG⟩
     iapply HΦ $$ %interface.nil %_
     ihave Hphys := ownRaftPhysC_eq c r id _
@@ -891,7 +891,7 @@ theorem wp_stepLeader_hbresp
     (wp_GetTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM) (ents : List EntryM)
     (ctx : List w8) (sn : Option SnapshotM) (rs : List Loc) (dq dqe : DFrac) (cap : Bool)
-    (Hty : m.Type' = MsgHeartbeatResp) (Hlead : s.role = .leader) (Htz : s.term ≠ W64 0) (Hself : m.From' ≠ id)
+    (Hty : m.Type' = MsgHeartbeatResp) (Hlead : s.role = .leader) (Hsf : s.stepfn = stepFuncOf .leader) (Htz : s.term ≠ W64 0) (Hself : m.From' ≠ id)
     (Hvne : c.voters ≠ ∅) (Hrd : RdOk c.voters s.rd)
     (Hclen : ctx = [] ∨ 8 ≤ ctx.length)
     (Hcb : ctx ≠ [] → uint.Z (leToU64 (ctx.take 8))
@@ -998,7 +998,7 @@ theorem wp_stepLeader_hbresp
     wp_if_destruct
     · -- behind
       wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
         (by exact Hidx) $$ [$Hphys $Hga $HG $Hns] as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG⟩
       wp_join_done
       iexists ms, pvs
@@ -1015,7 +1015,7 @@ theorem wp_stepLeader_hbresp
     wp_if_destruct
     · -- probing
       wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
         (by exact Hidx) $$ [$Hphys $Hga $HG $Hns] as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG⟩
       wp_join_done
       iexists ms, pvs
@@ -1195,7 +1195,7 @@ theorem wp_stepLeader_hbresp
           (G (cur.outbox ++ [absMsgFrom .readIndexResp (readIndexRespMsg mm rv.index') id cur.term (e :: es) []]))
           (Or.inl rfl)
           (Or.inr (Or.inl ⟨.readIndexResp, Or.inr (Or.inr (Or.inl rfl)), rfl, rfl,
-            fun h => Hloc (Or.inr h), HcurT, rfl⟩))
+            fun h => Hloc (Or.inr h), HcurT, fun h => by simp [readIndexRespMsg, MsgApp] at h, rfl⟩))
           (fun h => by simp [readIndexRespMsg, MsgSnap] at h)
           (fun h => by simp [readIndexRespMsg, MsgApp] at h)
         rfl (fun _ => mtypeOf_send_eq (u := W32 16) rfl) $$ [$Hphys $Hresp HG]
@@ -1414,7 +1414,7 @@ theorem wp_stepLeader_appresp
     (wp_GetRejectHint : raftpb.Message.GetRejectHint.spec (GF := GF) (hG := hG))
     (wp_GetLogTerm : raftpb.Message.GetLogTerm.spec (GF := GF) (hG := hG))
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
-    (Hty : m.Type' = MsgAppResp) (Hlead : s.role = .leader)
+    (Hty : m.Type' = MsgAppResp) (Hlead : s.role = .leader) (Hsf : s.stepfn = stepFuncOf .leader)
     (Hfrom0 : m.From' ≠ W64 0) (Hself : m.Reject' = true → m.From' ≠ id) (Hnz : s.term ≠ W64 0)
     -- (2026-11-12, trace-check implementation step 3, the design's §3.6 physical half, S3) no
     -- transfer in progress at a traced node: the `MsgTimeoutNow` branch (`From == leadTransferee`,
@@ -1853,7 +1853,7 @@ theorem wp_stepLeader_appresp
             ihave HGc : Gc false N ({ s with prvals := pvs3 } : NState).outbox $$ [HGc]
             · iidx HGc
             wp_apply wp_raft_sendAppend c r id { s with prvals := pvs3 } m.From' (Gc false N) (Ne.symm Hsame) (by exact Hfcfg)
-              (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+              (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
               (HiC false N) $$ [$Hphys $HGc]
               as %ms %pvs4 ⟨Hphys, %Hms, %Hmm4, HGc⟩
             · isplitr
@@ -1918,7 +1918,13 @@ theorem wp_stepLeader_appresp
               prvals := pvs3 } : NState).outbox $$ [HGc]
           · iapply idx_eq _ ?_ $$ HGc
             exact congrArg NState.outbox Hpv
-          wp_apply wp_raft_bcastAppend c r id _ (Gc true N) (by exact Hf.2.1.trans Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+          wp_apply wp_raft_bcastAppend c r id _ (Gc true N) (by exact Hf.2.1.trans Hlead)
+            (by
+              obtain ⟨o, rd', h⟩ := readRespondAll_eq id
+                ({ s with logst := { s.logst with committed := N }, rd := { s.rd with pend := [] } } : NState)
+                (pendReqs { s with logst := { s.logst with committed := N } })
+              show ({ readRespondAll id _ _ with prvals := pvs3 } : NState).stepfn = _
+              rw [h]; exact Hsf) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
             (by first | exact HiC true N | (rw [readRespondAll_gh]; exact HiC true N) | (show IdxFreeN nc (readRespondAll _ _ _).gh.tr _; rw [readRespondAll_gh]; exact HiC true N)) $$ [$Hphys $HGc]
             as %ms %pvs4 ⟨Hphys, %Hms, %Hmm4, HGc⟩
           · -- (slice 9) the `MsgApp`s' gate, at the committed state (the responses apart)
@@ -1956,7 +1962,7 @@ theorem wp_stepLeader_appresp
               | exact Or.inr ⟨Hsg, rfl, trivial⟩
               | exact Or.inr ⟨Hsg, trivial, trivial⟩
           all_goals first | rfl | (rw [readRespondAll_progress]) | (rw [readRespondAll_gh]) | simp only [toPState, Hf.1, Hf.2.2]
-        wp_apply wp_raft_bcastAppend c r id _ (Gc true N) (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+        wp_apply wp_raft_bcastAppend c r id _ (Gc true N) (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
           (by first | exact HiC true N | (simp only [sendMsgs, releasedState]; exact HiC true N)) $$ [$Hphys $HGc]
           as %ms %pvs4 ⟨Hphys, %Hms, %Hmm4, HGc⟩
         · isplitr
@@ -1999,6 +2005,16 @@ theorem wp_stepLeader_appresp
           rw [h]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     -- (2026-11-12, implementation step 3) the transferee kept
     have Hs2lt : s2.lt = s.lt := by
+      split at Hs2
+      · obtain ⟨-, rfl⟩ := Hs2; rfl
+      · rcases Hs2 with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+        · rfl
+        · obtain ⟨o, rd', h⟩ := readRespondAll_eq id
+            ({ s with logst := { s.logst with committed := n }, rd := { s.rd with pend := [] } } : NState)
+            (pendReqs { s with logst := { s.logst with committed := n } })
+          rw [h]
+    -- (#66 T2 phase 4b) the step function kept
+    have Hs2sf : s2.stepfn = s.stepfn := by
       split at Hs2
       · obtain ⟨-, rfl⟩ := Hs2; rfl
       · rcases Hs2 with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
@@ -2058,7 +2074,7 @@ theorem wp_stepLeader_appresp
       wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
       wp_apply wp_raft_maybeSendAppend c r id _ m.From' false (Gc bc Nc) (Ne.symm Hsame)
           (by show m.From' ∈ domSet s2.progress; rw [Hs2p]; exact Hfcfg)
-          (by show s2.role = .leader; rw [Hs2r]; exact Hlead) (by show s2.term ≠ W64 0; rw [Hs2f.2.1]; exact Hnz)
+          (by show s2.role = .leader; rw [Hs2r]; exact Hlead) (by show s2.stepfn = _; rw [Hs2sf]; exact Hsf) (by show s2.term ≠ W64 0; rw [Hs2f.2.1]; exact Hnz)
           (by show IdxFreeN nc s2.gh.tr (Gc bc Nc); rw [Hs2gh]; exact HiC bc Nc) $$ [$Hphys $HGc]
         as %b %ms'' %pvs'' ⟨Hphys, %Hms'', %Hmm'', HGc⟩
       · -- (slice 9) the `MsgApp`'s gate, at the commit outcome's state (`s2`'s header)
@@ -2311,7 +2327,7 @@ theorem wp_stepLeader_appresp
       have HM3 : (progressBecomeProbe p2).matched = p2.matched := rfl
       generalize Hpvs3 : (<[m.From' := progressBecomeProbe p2]> pvs2 : GMap w64 Progress) = pvs3
       wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
         (by exact HiG) $$ [$Hphys $HG Hgrej] as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG⟩
       · isplitl [Hgrej]
         · iintro %mm %o %Hmm HG
@@ -2340,7 +2356,7 @@ theorem wp_stepLeader_appresp
       have HM3 : p2.matched = p2.matched := rfl
       generalize Hpvs3 : (<[m.From' := p2]> pvs2 : GMap w64 Progress) = pvs3
       wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
+      wp_apply wp_raft_sendAppend c r id _ m.From' G Hself (by exact Hfcfg) (by exact Hlead) (by first | exact Hsf | simp_all) (by first | exact Htz | exact Hnz | simpa using Htz | simpa using Hnz | simp_all)
         (by exact HiG) $$ [$Hphys $HG Hgrej] as %ms %pvs ⟨Hphys, %Hms, %Hmm, HG⟩
       · isplitl [Hgrej]
         · iintro %mm %o %Hmm HG

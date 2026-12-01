@@ -28,10 +28,10 @@ open Iris.ProofMode in
 /-- The untraced instance: the gate from the struct's nil logger (`hookGate_none`), `Q := emp`. -/
 theorem raft.applyConfChange.untraced (H : raft.applyConfChange.spec (GF := GF) (hG := hG)) :
     raft.applyConfChange.specU (GF := GF) (hG := hG) := by
-  intro c r id s cc ccm dq c' Happ Hsz Hltz Hcand Hli2 Hlt Htr
+  intro c r id s cc ccm dq c' Happ Hsz Hltz Hsfl Hcand Hli2 Hlt Htr
   iintro %Φ ⟨#Hpkg, Hphys, Hccs⟩ HΦ
   icases ownRaftPhysC_traceLogger (c := c) (V := c.voters) r id s Htr $$ Hphys with ⟨%tl, #Htl, %Hok, Hphys⟩
-  iapply H c r id s cc ccm dq c' iprop(emp) Happ Hsz Hltz Hcand Hli2 Hlt (fun h => absurd Htr h)
+  iapply H c r id s cc ccm dq c' iprop(emp) Happ Hsz Hltz Hsfl Hcand Hli2 Hlt (fun h => absurd Htr h)
     $$ [$Hpkg $Hphys $Hccs]
   · rw [Htr]
     iapply hookGate_none r _ tl iprop(emp) Hok

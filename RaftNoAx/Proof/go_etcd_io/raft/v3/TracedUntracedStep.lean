@@ -436,6 +436,7 @@ abbrev stepLeader.untracedTriple : Prop :=
     m.Type' = MsgUnreachable ∨ m.Type' = MsgSnapStatus ∨ m.Type' = MsgTransferLeader ∨
     m.Type' = MsgCheckQuorum)) →
   s.role = .leader →
+  s.stepfn = stepFuncOf .leader →
   (m.Type' = MsgBeat ∨ m.Type' = MsgTransferLeader → s.term ≠ W64 0) →
   (m.Type' = MsgAppResp → m.From' ≠ W64 0) →
   (m.Type' = MsgHeartbeatResp ∨ (m.Type' = MsgAppResp ∧ m.Reject' = true) →
@@ -488,12 +489,12 @@ abbrev stepLeader.untracedTriple : Prop :=
 /-- `stepLeader.spec`'s untraced instance: every gate from the struct's nil logger, `G := emp`. -/
 theorem stepLeader.untraced (h : stepLeader.spec (GF := GF) (hG := hG)) :
     stepLeader.untracedTriple (GF := GF) (hG := hG) := by
-  intro c r id s ml m ents sn ctx rs k0 Hty Hlead Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack htr Hxs Hxtx Hxta Hak
+  intro c r id s ml m ents sn ctx rs k0 Hty Hlead Hsf Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack htr Hxs Hxtx Hxta Hak
   iintro %Φ ⟨#Hpkg, Hphys, Hm, Hcc, #Hrc⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   iapply h c r id s ml m ents sn ctx rs k0 (fun _ => iprop(emp)) (fun _ => iprop(emp)) iprop(emp)
     (fun _ => iprop(emp)) (fun _ _ _ => iprop(emp))
-    Hty Hlead Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack (fun _ h => absurd htr h)
+    Hty Hlead Hsf Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack (fun _ h => absurd htr h)
     (IdxFree.const _ _) (IdxFree.const _ _) (fun _ _ => IdxFree.const _ _) (fun _ => htr)
     (fun _ h => absurd htr h) Hxs Hxtx Hxta Hak $$ [Hphys Hm Hcc]
   · try dsimp only
