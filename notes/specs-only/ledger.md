@@ -168,6 +168,15 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved by etcd-grove-03, 2026-11-30 (design §15, with `RestEnc` inside `PendStopW` and
   `TailMetaRT` for `ZeroToEnd.specWalTail`'s premise; stage 5 owes `RestEnc` at the crash). Internal specs; no axiom,
   `sorry`, trusted text or top-level statement changes.
+- **Amendment (2026-12-01, W1T-32/33, design §38.2).** `validSnapshotEntries.lean`'s spec is not alike: its
+  `specPinned` has no `o`, no `ic` and no commit (the update is committed and the segments pinned once, before the
+  retry loop, in `walInv_openAll`), so the change above does not apply to it. Its post's last disjunct instead.
+  Before: `(⌜err ≠ nil⌝ ∗ wal.vseErrIs err) ∨ (⌜err = nil⌝ ∗ ∃ ps, sl ↦*□ ps ∗ walSnapsAt ps (walValidSnaps
+  (d.H.map WalOpG.toM) d.cut))`. After: the same with `walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+  ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L` in place of its `walSnapsAt ps (walValidSnaps …)`. The
+  insertion into `Tc` moves to `walInv_openAll`'s pinned arm (internal: `⌜¬ TailTorn …⌝ ∨ walTornI dir ic`), and
+  `ValidSnapshotEntries`' proof combines the two into the change above exactly; the other two spec texts as above.
+  Decision: approved by etcd-grove-03, 2026-12-01 (design §38.2's recommendation).
 
 ## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
 
