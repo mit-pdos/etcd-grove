@@ -590,10 +590,11 @@ PROJECTS = [
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
-        # (#37 stage S3b, 2026-12-02: `proto` stays names-only; its entry points with the model's
-        # bodies, `"google.golang.org/protobuf": os.path.join("models", "protobuf-go")` here
-        # (ASSEMBLED_MODULE_MODELS), come with pbdesc's narrowing, branch pb37-pbdesc-narrow)
-        module_models={"google.golang.org/grpc": "models/grpc"},
+        # (#37 stage S3b, 2026-12-02) and protobuf-go v1.36.12 from its model, models/protobuf-go
+        # (assembled: ASSEMBLED_MODULE_MODELS), so that `proto`'s entry points are the model's, which
+        # dispatch to the message types' `PbModel*` methods (pbmodel_roots, below)
+        module_models={"google.golang.org/grpc": "models/grpc",
+                       "google.golang.org/protobuf": os.path.join("models", "protobuf-go")},
         # (prove-otel-encoderid, 2026-11-25, mit-pdos/etcd-grove#24 7167334725: a fork rewrite) otel
         # v1.47.0 (etcd's go.mod) from the fork zeldovich-agent/opentelemetry-go, branch
         # `goose-lean-encoderid` (8717f503c, on the tag v1.47.0): `attribute`'s `defaultEncoderID =
@@ -877,6 +878,8 @@ PROJECTS = [
             "google.golang.org/protobuf/runtime/protoimpl",
             "google.golang.org/protobuf/internal/impl",
             "google.golang.org/protobuf/internal/pragma",
+            # (#37 stage S3b) the proto model's Unmarshal reads protowire.DefaultRecursionLimit
+            "google.golang.org/protobuf/encoding/protowire",
             # types only: the message gRPC's robustness driver (examples/lib/grpcdriver) carries,
             # `StringValue`, and its constructor `String`, with its body
             "google.golang.org/protobuf/types/known/wrapperspb",

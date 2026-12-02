@@ -126,6 +126,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_protobuf_internal_pragma : G pkg_id.google_golang_org.protobuf.internal.pragma = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.pragma
   e_google_golang_org_protobuf_internal_impl : G pkg_id.google_golang_org.protobuf.internal.impl = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.impl
   e_google_golang_org_protobuf_runtime_protoimpl : G pkg_id.google_golang_org.protobuf.runtime.protoimpl = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl
+  e_google_golang_org_protobuf_encoding_protowire : G pkg_id.google_golang_org.protobuf.encoding.protowire = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire
   e_google_golang_org_protobuf_proto : G pkg_id.google_golang_org.protobuf.proto = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto
   e_raxos_proto : G pkg_id.raxos.proto = isPkgInit (PROP := IProp GF) pkg_id.raxos.proto
   e_raxos_proto_client : G pkg_id.raxos.proto.client = isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client
@@ -383,9 +384,13 @@ theorem wf_google_golang_org_protobuf_runtime_protoimpl {G : GoString → IProp 
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.runtime.protoimpl G :=
   And.intro h.e_google_golang_org_protobuf_runtime_protoimpl ⟨wf_google_golang_org_protobuf_internal_impl h, True.intro⟩
 
+theorem wf_google_golang_org_protobuf_encoding_protowire {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.protowire G :=
+  And.intro h.e_google_golang_org_protobuf_encoding_protowire True.intro
+
 theorem wf_google_golang_org_protobuf_proto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.proto G :=
-  And.intro h.e_google_golang_org_protobuf_proto ⟨wf_google_golang_org_protobuf_reflect_protoreflect h, wf_google_golang_org_protobuf_internal_pragma h, True.intro⟩
+  And.intro h.e_google_golang_org_protobuf_proto ⟨wf_google_golang_org_protobuf_reflect_protoreflect h, wf_google_golang_org_protobuf_encoding_protowire h, wf_google_golang_org_protobuf_internal_pragma h, True.intro⟩
 
 theorem wf_raxos_proto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.raxos.proto G :=
@@ -802,10 +807,15 @@ theorem wfO_google_golang_org_protobuf_runtime_protoimpl {G : GoString → IProp
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.runtime.protoimpl ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_protobuf_runtime_protoimpl) ⟨wfO_google_golang_org_protobuf_internal_impl h S hS, True.intro⟩
 
+theorem wfO_google_golang_org_protobuf_encoding_protowire {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.protowire (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.encoding.protowire ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_protobuf_encoding_protowire) True.intro
+
 theorem wfO_google_golang_org_protobuf_proto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.proto (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.proto ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_protobuf_proto) ⟨wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, wfO_google_golang_org_protobuf_internal_pragma h S hS, True.intro⟩
+    h.e_google_golang_org_protobuf_proto) ⟨wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, wfO_google_golang_org_protobuf_encoding_protowire h S hS, wfO_google_golang_org_protobuf_internal_pragma h S hS, True.intro⟩
 
 theorem wfO_raxos_proto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.raxos.proto (gOff S G) :=
