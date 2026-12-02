@@ -114,6 +114,45 @@ Either way, the generation's own keep (`memberKeepR`; `memberGen_crash.law`'s `K
 `crash/MemberGen.lean:139` lists "`walInv` with `walCrashTok`") gets the token only through `NewServer`'s
 `srvWalKeep`, never from the adequacy directly: there is one owner.
 
+**T1, as done (agent T1-1, 2026-12-02; approved by coordinator-E for Upamanyu on #50, 01:23Z): the exact
+before/after, for Upamanyu's review.** Two definitions inside the approved `NewServer_dist`'s text change, and one
+unproved hypothesis of `bootstrapNewWAL`'s linked result; nothing else in the axiom's text or `bootstrapContract`.
+
+1. `walAreaFresh dir` (`storage/WalAreaFresh.lean`; in `NewServer_dist`'s `Hwdf ∷ wal.bootRes cfg` through
+   `memberAreasFresh`, and in `bootstrapContract`'s precondition through the same slot). Before:
+   ```
+   … Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walAbsent a.dir
+   ```
+   After (the area's generation `a.W`, by the `letI := a.W` already in scope):
+   ```
+   … Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCrashTok ∗
+     WalFs.walAbsent a.dir
+   ```
+2. `wal.bootOk cfg id cid w` (`etcdserver/WalApi.lean`, sealed; `bootOk`'s WAL slot `Hwal`, so in
+   `bootstrapContract`'s post). Before:
+   ```
+   ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h
+   ```
+   After:
+   ```
+   ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h ∗
+     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W))
+   ```
+   "Tie `h` to the area" is this: the token is the area's own exclusive `token W.γc`, so a post holding it at `h.W`
+   says `h.W` is the generation the area's token was minted for (the post's `h` is existential and the precondition's
+   area is inside `walAreaFresh`'s `∃ a`, so `h.toWalA = a` cannot be stated across them; nothing needs more).
+3. `wal.Create.specSrv` (`Spec/.../storage/wal/CreateSrv.lean`; not proved, a `?` hypothesis of the server's
+   `Link.lean`, #15's): the post's `… ∗ walPurgeRight h` gains the same `∗ (… WalFs.walCrashTok (W := h.W))`. True of
+   Go: `Create` opens the WAL over the area, `h.W = a.W`, and the token is framed.
+
+Consumers: `lib/etcdstart/WalAreas.lean` keeps `walBoot0`'s token (was `-`) and frames it into `walAreaFresh`;
+`BootFsLaws` frames it through `Exist`; `bootstrapNewWAL` passes `Create`'s post into `wal.bootOk` unchanged;
+`wal.bootOk_start`/`_startK` give the token out at the server's `h` (`NewServer`'s proof drops it: the in-process
+specs need no keep). One owner: a proof of `NewServer.specG_distK` hands it to `srvWalKeep h`, and the generation's
+keep (`memberKeepR`) gets it only from there. Not covered: C-I3's interim `wal.bootResLeft`
+(`CrashInterim.lean`, not on `lean`) has a `walAreaUnsaved` branch with no crash token, so its contract's post
+(now with the token) needs the token in `walAreaUnsaved` too, when C-I3 is taken up.
+
 **`Serve_distR`.** Attempts: a forged `Γ` with a program-owned lessor name used against a lease axiom (none applies
 at `.none`; `kvCongr` pins `lm`); a stale lessor fact at `Γ.ls mid` (no axiom mints one at `.none`); two servers on
 one name (post `True`, nothing reads `γl`); two `Serve`s for one member (each consumes an exclusive `memberUpL`);
