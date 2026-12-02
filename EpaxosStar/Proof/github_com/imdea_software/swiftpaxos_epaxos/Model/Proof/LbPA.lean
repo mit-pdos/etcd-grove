@@ -647,6 +647,172 @@ theorem hPrepareReply_pa (τ : RState C) (alive : Nat → Bool) (m : PrepareRepl
       (fun _ h => h)
     exact PAKP.seq (PAKP.of hm2 (recoverFromQuorum_pa _ alive m.x hnp2)) (checkWaiting_pa _ alive)
 
+theorem hRecover_pa (τ : RState C) (alive : Nat → Bool) (x : InstId) :
+    PAKP τ (hRecover τ alive x) := by
+  unfold hRecover
+  have key : ∀ (τ0 : RState C) (r0 : InstRec C) (stop : Bool), PAK τ τ0 →
+      PAKP τ (if stop = true then (τ0, ([] : List (Out C))) else
+        match nextBallot τ0 r0.bal 0 with
+        | none => (τ0, [])
+        | some b =>
+          (τ0.setInst x { r0 with bal := b, lb := some { (lbDefault : LbRec C) with
+              clientProposals := r0.lb.bind (·.clientProposals), lastTriedBallot := b,
+              prepareReplies := [recoverOK τ0 { r0 with bal := b } x], preparing := true } },
+            [Out.ev (.selfReply (recoverOK τ0 { r0 with bal := b } x))] ++
+              bcastPrepare τ0 alive x b)) := by
+    intro τ0 r0 stop h0
+    split
+    · exact PAKP.nil h0
+    · split
+      · exact PAKP.nil h0
+      · refine ⟨h0.setInst_np _ _ (fun lb' h' => by
+          simp only [Option.some.injEq] at h'; subst h'; exact np_none), fun o ho => ?_⟩
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with ho | ho
+        · subst ho; exact noPAR_ev _
+        · unfold bcastPrepare at ho; exact noPAR_sendAll (fun _ h => by cases h) o ho
+  rcases hh : τ.inst x with _ | r0
+  · exact key _ newInstanceDefault false ((PAK.refl τ).setInst_np _ _ (fun lb h' => by
+      simp [newInstanceDefault] at h'))
+  · exact key _ _ _ (PAK.refl τ)
+
+/-- `startPhase1`: one new PREACCEPTED bookkeeping, with its own pre-accept logged. -/
+theorem startPhase1_pa (σ : RState C) (alive : Nat → Bool) (cmds : List C) (x : InstId)
+    (props : List (Proposal C)) :
+    (∀ y r lb, (startPhase1 σ alive cmds x props).1.inst y = some r → r.lb = some lb →
+      isPreAccepted lb.status = true →
+      (∃ r0 lb0, σ.inst y = some r0 ∧ r0.lb = some lb0 ∧ isPreAccepted lb0.status = true ∧
+        lb.lastTriedBallot = lb0.lastTriedBallot ∧ lb.cmds = lb0.cmds ∧ PAF lb lb0) ∨
+      (y = x ∧ lb.lastTriedBallot = σ.id ∧ lb.preAcceptOKs = 0 ∧ lb.allEqual = true ∧
+        ∃ c, lb.cmds = some c ∧
+          Out.ev (.preAccepted x σ.id c lb.seq lb.deps ⟨c, lb.seq, lb.deps⟩) ∈
+            (startPhase1 σ alive cmds x props).2)) ∧
+    ∀ o ∈ (startPhase1 σ alive cmds x props).2, NoPAR o := by
+  unfold startPhase1
+  dsimp only
+  refine ⟨fun y r lb hy hl hs => ?_, fun o ho => ?_⟩
+  · by_cases hyx : y = x
+    · subst hyx
+      simp only [updateConflicts_inst, setInst_inst, upd_same, Option.some.injEq] at hy
+      subst hy
+      simp only [Option.some.injEq] at hl
+      subst hl
+      exact Or.inr ⟨rfl, rfl, rfl, rfl, _, rfl, List.mem_append_left _ (List.mem_singleton.mpr rfl)⟩
+    · simp only [updateConflicts_inst, setInst_inst, upd_other _ _ _ _ hyx] at hy
+      exact Or.inl ⟨r, lb, hy, hl, hs, rfl, rfl, paf_refl _⟩
+  · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with ho | ho
+    · subst ho; exact noPAR_ev _
+    · exact noPAR_sendAll (fun _ h => by cases h) o ho
+
+/-- `hPreAccept`: its PreAcceptOK goes with its pre-accept, at an instance held at NONE or not at all. -/
+theorem hPreAccept_pa (τ : RState C) (m : PreAccept C) :
+    PAK τ (hPreAccept τ m).1 ∧ ∀ q a, Out.send q (.preAcceptReply a) ∈ (hPreAccept τ m).2 →
+      a.x = m.x ∧ (∀ r, τ.inst m.x = some r → r.status = stNONE) ∧
+      ∃ c s d, Out.ev (.preAccepted a.x a.ballot c s d ⟨c, a.seq, a.deps⟩) ∈ (hPreAccept τ m).2 := by
+  have key : ∀ σ' : RState C, σ'.inst = τ.inst → (getOrDefault σ' m.x).2.status = stNONE →
+      ∀ r', τ.inst m.x = some r' → r'.status = stNONE := by
+    intro σ' he hs r' hr'
+    have : (getOrDefault σ' m.x).2 = r' := by unfold getOrDefault; simp [he, hr']
+    rw [← this]; exact hs
+  unfold hPreAccept
+  dsimp only
+  split
+  · exact ⟨((PAK.refl τ).bumpRecv _ |>.bumpCrt _ _).getOrDefault _, fun q a h => by cases h⟩
+  · rename_i hg
+    refine ⟨((((PAK.refl τ).bumpRecv _ |>.bumpCrt _ _).getOrDefault _).setInst_keep
+      (Mono.getOrDefault_snd_eq _ _) _ (by rfl)).updateConflicts _ _ _, fun q a h => ?_⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with h | h
+    · cases h
+    · injection h with _ h; injection h with h; subst h
+      simp only [not_or, Bool.not_eq_false, ne_eq, Decidable.not_not] at hg
+      exact ⟨rfl, key _ (by simp) hg.2.2, _, _, _, List.mem_cons_self⟩
+
+/-- `hPropose`. -/
+theorem hPropose_pa (τ : RState C) (alive : Nat → Bool) (props : List (Proposal C)) :
+    (∀ y r lb, (hPropose τ alive props).1.inst y = some r → r.lb = some lb →
+      isPreAccepted lb.status = true →
+      (∃ r0 lb0, τ.inst y = some r0 ∧ r0.lb = some lb0 ∧ isPreAccepted lb0.status = true ∧
+        lb.lastTriedBallot = lb0.lastTriedBallot ∧ lb.cmds = lb0.cmds ∧ PAF lb lb0) ∨
+      (y.q = τ.id ∧ lb.lastTriedBallot = τ.id ∧ lb.preAcceptOKs = 0 ∧ lb.allEqual = true ∧
+        ∃ c, lb.cmds = some c ∧
+          Out.ev (.preAccepted y τ.id c lb.seq lb.deps ⟨c, lb.seq, lb.deps⟩) ∈
+            (hPropose τ alive props).2)) ∧
+    ∀ o ∈ (hPropose τ alive props).2, NoPAR o := by
+  unfold hPropose
+  split
+  · exact ⟨fun y r lb hy hl hs => Or.inl ⟨r, lb, hy, hl, hs, rfl, rfl, paf_refl _⟩,
+      fun _ h => by cases h⟩
+  · obtain ⟨h1, h2⟩ := startPhase1_pa { τ with crtInstance := upd τ.crtInstance τ.id (τ.crtInstance τ.id + 1) }
+      alive (props.map (·.cmd)) ⟨τ.id, (τ.crtInstance τ.id + 1).toNat⟩ props
+    refine ⟨fun y r lb hy hl hs => ?_, h2⟩
+    rcases h1 y r lb hy hl hs with h | ⟨rfl, h3, h4, h5, c, h6, h7⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨rfl, h3, h4, h5, c, h6, h7⟩
+
+/-- Every other message's handler. -/
+theorem hMsg_pa (τ : RState C) (alive : Nat → Bool) (m : Msg C) (hpa : PASt τ)
+    (hm1 : ∀ a, m ≠ .preAccept a) (hm2 : ∀ a, m ≠ .preAcceptReply a) :
+    PAKP τ (hMsg τ alive m) := by
+  have h := PAK.refl τ
+  cases m with
+  | preAccept a => exact absurd rfl (hm1 a)
+  | preAcceptReply a => exact absurd rfl (hm2 a)
+  | prepareReply p => exact hPrepareReply_pa τ alive p hpa
+  | acceptReply a => exact hAcceptReply_pa τ alive a
+  | validateOK a => exact hValidateOK_pa τ alive a
+  | prepare m =>
+    unfold hMsg hPrepare; dsimp only; split
+    · exact PAKP.nil (h.bumpRecv _ |>.getOrDefault _)
+    · refine ⟨(h.bumpRecv _ |>.getOrDefault _).setInst_keep (Mono.getOrDefault_snd_eq _ _) _ (by rfl),
+        fun o ho => ?_⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      subst ho; exact noPAR_send (fun _ h => by cases h)
+  | accept m =>
+    unfold hMsg hAccept; dsimp only; split
+    · exact PAKP.nil ((h.bumpRecv _ |>.bumpCrt _ _).getOrDefault _)
+    · split
+      · refine ⟨(h.bumpRecv _ |>.bumpCrt _ _).getOrDefault _, fun o ho => ?_⟩
+        simp only [List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+        subst ho; exact noPAR_send (fun _ h => by cases h)
+      · refine ⟨((h.bumpRecv _ |>.bumpCrt _ _).getOrDefault _ |>.setInst_keep
+          (Mono.getOrDefault_snd_eq _ _) _ (by rfl)).updateConflicts _ _ _, fun o ho => ?_⟩
+        simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+          or_false] at ho
+        rcases ho with ho | ho
+        · subst ho; exact noPAR_ev _
+        · subst ho; exact noPAR_send (fun _ h => by cases h)
+  | commit m =>
+    unfold hMsg hCommit; dsimp only; split
+    · exact PAKP.nil ((h.bumpCrt _ _ |>.bumpRecv _).getOrDefault _)
+    · split
+      · exact PAKP.nil ((h.bumpCrt _ _ |>.bumpRecv _).getOrDefault _)
+      · refine commit_chain_pa (((h.bumpCrt _ _ |>.bumpRecv _).getOrDefault _ |>.setInst_keep
+          (Mono.getOrDefault_snd_eq _ _) _ (by rfl)).updateConflicts _ _ _) _ alive (fun o ho => ?_)
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with (ho | ho) | ho
+        · subst ho; exact Or.inl (noPAR_ev _)
+        · exact Or.inr (Or.inl ho)
+        · exact Or.inr (Or.inr ho)
+  | validate m =>
+    unfold hMsg hValidate; dsimp only; split
+    · exact PAKP.nil (h.bumpRecv _ |>.getOrDefault _)
+    · have hv := validateHere_pa (getOrDefault (τ.bumpRecv m.ballot) m.x).1 m.x m.ballot m.command
+        m.seq m.deps
+      refine ⟨(h.bumpRecv _ |>.getOrDefault _).trans hv.1, fun o ho => ?_⟩
+      simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with ho | ho
+      · exact hv.2 o ho
+      · subst ho; exact noPAR_send (fun _ h => by cases h)
+  | waiting m =>
+    unfold hMsg hWaiting; dsimp only; split
+    · exact PAKP.nil h
+    · refine PAKP.of ?_ (checkWaiting_pa _ alive)
+      split
+      · exact (h.getOrDefault _).setInst_keep (Mono.getOrDefault_snd_eq _ _) _ rfl
+      · exact h.getOrDefault _
+
 end LbPA
 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
