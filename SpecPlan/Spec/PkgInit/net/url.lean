@@ -3,6 +3,8 @@ module
 
 public import GeneratedProof.net.url
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.errors.Base
+public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.strings.Base
 
 @[expose] public section
