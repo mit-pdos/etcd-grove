@@ -411,3 +411,13 @@ command takes `--packages=/shared/tmp/manifest-9e7b.json`, `PERENNIAL_DIR=/share
 `Serve_dist.specCanon_inst`. Next: factor the two arms into the plan's dispatch rows; the dist crash arm and
 `specArmF_dist → specG_dist`; check the k8s guards against `k8s-crash-scope/2026-12-01`; then plan step 1 (the fresh
 arm's keeps in process: not started).
+
+## CS-3 (2026-12-02, agent CS-3 of etcd-grove-03)
+
+**START HERE.** `notes/etcd-one-spec-plan.md` § "CS-3". Done: the dist drafts' guard comments verbatim from
+`k8s-crash-scope/2026-12-01`; the dist crash arm `NewServer.specArmC_dist`, the dispatch `NewServer.specCanon_dist`,
+`specArmF_dist` over the named `srvKeepRow`; proved `NewServer.specCanon_dist_G` (→ `specG_dist`) and
+`NewServer.specCanon_dist_C` (→ `specC_dist`); AR-6's S1/S2/S4 in `ServeDistCanonical.lean`. Findings: the in-process
+proof needs `authRecordsFit` at auth off (`auth.NewAuthStore.wp_proof`'s premise), so KC-8 folds as a `dev` line.
+Not done: factoring the arms (not cheap); plan step 1 (the fresh arm's keeps in process). Next: plan step 1, or
+the fold once Upamanyu approves; AR-6 S4 (mixed clusters) for a future review.

@@ -202,3 +202,38 @@ Spec-tier and defs-tier drafts of steps 1 (scratch check) and 2; no existing spe
   its crash arm (`specC_dist` with the keep row), the `DataDir` dispatch, and `specArmF_dist → specG_dist` (the same
   proof as `specCanon_GAtA`). The k8s guards were written from the plan's §4 text, not re-read from
   `k8s-crash-scope/2026-12-01` (not fetched: CS-2's budget); check them against that branch.
+
+## CS-3 (2026-12-02, agent CS-3 of etcd-grove-03)
+
+CS-2's "Not done", with AR-6's caveats (`/shared/tmp/ar6/verdict.md`: both dist drafts SOUND WITH CAVEATS) folded
+in. Drafts only: no `axiom`/`sorry`/`opaque`, no existing spec, axiom or trusted text changed. Checked by `etc/lean-check.py -a` (0 errors, all three files); the module build (`/shared/tmp/t7/cs3-build.log`) was queued for a slot when CS-3 ended.
+- **Guards vs `k8s-crash-scope/2026-12-01`** (fetched, `19c56e5151`): the two guard expressions were already the
+  branch's (`"%Haufit" ∷ ⌜on = true → authRecordsFit⌝`, `(Γ.auth = true → grpcRepliesFit)`); their comments (KC-8 with
+  AR-4's C2; KC-9 with AR-5's C1-C3) are now copied verbatim into `NewServerDistCanonical.lean` and
+  `ServeDistCanonical.lean` (checked by `diff` against the branch). The branch changed no `specC_dist` and no
+  `etc/dist-axiom-diff-allow.txt` line.
+- **The dist crash arm and dispatch** (`NewServerDistCanonical.lean`): `NewServer.specArmC_dist ρo S σ i A D mb M`
+  = `specC_dist` with exactly `specArmC`'s edits of `specC` (keep-mode `srvBuiltRC .off … rnWalTokLK`, `srvKeepRow`
+  on success, the two tokens on the error arm), `authRecordsFit` unconditional (AR-6 N2); `NewServer.specCanon_dist
+  ds on cmp` (`match`, crash arm under `on = false → cmp = false →`). `specArmF_dist` now ends in the named
+  `srvKeepRow` (AR-6 N1) instead of the inline row. **Proved:** `NewServer.specCanon_dist_G : specCanon_dist .fresh
+  on cmp → specG_dist on cmp` (AR-6 N3) and `NewServer.specCanon_dist_C : (∀ …, specCanon_dist (.crash …) false
+  false) → specC_dist`.
+- **`Serve_dist.specCanon`** (AR-6 S1, S2, S4): Condition L moved into the spec's docstring with its dependencies
+  (`kvCongr` keeps `lm`; `lease.bootCfg` forces `lm = m`; `etcdSvcRest` has no law; no ungated reader of `Γ.ls`),
+  Condition C beside it; a comment after AR-5's verbatim block extends the guard's argument to auth-off restarts
+  and later first starts. **Open, AR-6 S4 (concerns the approved `Serve_dist`):** mixed clusters (an auth-off and
+  an auth-on member sharing raft names): an auth-on member's committed `AuthEnable` would falsify the auth-off
+  member's never-refusing KV entries; AR-6 believes `kvInv` and `kvInvOn` cannot both hold over one log's ghost
+  state, unverified. A future review should settle it.
+- **Factoring the arms' shared rows: not done (not cheap).** The arms differ in binder order (`ctxs`, `γd`, `γl`,
+  `γa`, `R` in the fresh arm only), premise lists (32 vs 38 in process) and post shape; dispatch rows would mean
+  rewriting four texts and re-proving the four corollaries. Leave for step 2's final form.
+- **In-process `authRecordsFit` at auth off: needed.** `NewServer`'s proof passes `Haufit` to
+  `auth.NewAuthStore.wp_proof` (an axiom, premise `⌜authRecordsFit⌝` unconditional) at either mode
+  (`Proof/.../etcdserver/NewServer.lean:1021`, `NewServerR.lean:1156`): `NewServer` builds the auth store whatever
+  the mode. So `specArmF` keeps it unconditional, and the fold of KC-8 needs a listed `dev` line in
+  `etc/dist-axiom-diff-allow.txt` for the `NewServer_dist` pair (or a mode-indexed `NewAuthStore` premise: a trust
+  change). Note: the guarded dist text is then not an instance of anything provable in process at auth off; it
+  rests on AR-4's argument (an auth-off store stays at its boot contents).
+- **Plan step 1 (the fresh arm's keeps in process): not started** (budget).
