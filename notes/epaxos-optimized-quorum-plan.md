@@ -1728,3 +1728,82 @@ used as statements: they are M2's theorems, so the handlers can proceed in paral
   module of the part.
 - The estimate (18-26k lines, 50-75 helper-days, against §7.2's 6-10k and 15-25) is reported on #76; 12.4's
   `CSys` is accepted as the way the execution invariants are carried.
+
+### 12.8 Steps 2-3 as done (h130, 2026-12-02)
+
+Branch `epaxos-star-m3a/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3a).
+
+#### Step 2 (done)
+
+* `etc/copy-part.py`: a per-part list `Part.subs` of (regex, replacement), applied in order to every copy's
+  text after its imports are rewritten (so `--check` compares the substituted text). EpaxosStar's
+  (`EPAXOS_STAR_HIDE`, `EPAXOS_STAR_OPEN`):
+  - `open … model …` (the token `model` alone, so `goose.model.strings` is untouched) becomes the line
+    without `model`, then `open model hiding Msg Prepare PrepareReply PreAccept PreAcceptReply Accept
+    AcceptReply ValidateOK Waiting Msg.prepare … Msg.waiting` and `open wmsg` (the hidden names are the
+    model's records that clash with the wire's; `hiding` accepts the dotted constructor names);
+  - `model.<wire record or enc*>` → `wmsg.…` (the wire modules write `model.Accept`, `model.encAccept`);
+  - `[EpN]` / `[….model.EpN]` → `[…EpN] [Perennial.….model.EpBound]`.
+  No A0 copy was changed by them.
+* `Model/Msg.lean` (own): the wire records in namespace `…swiftpaxos_epaxos.wmsg` (+ Validate,
+  ValidateOK (three `List w32`), Waiting, PrepareReply's `initSeq`/`initDeps`, `Msg` with codes 16-18).
+  It imports `Model/Bound.lean` (hence `Model/State.lean`), so every module that sees `wmsg` sees `model`
+  and `open model hiding …` never names a missing constant.
+* `Model/Bound.lean` (own, defs): `class EpBound [EpN] : Prop` (`3 ≤ n`, `n ≤ 7`), `nR_ge : 3 ≤ nR`,
+  `nR_le : nR ≤ 7`, and a `macro_rules` for `ep_n` that under `[EpBound]` also adds `nR_ge`, `nR_le`,
+  `nR_unfold`, `fR_unfold` (as `Epaxos/`'s `ep_n`); without an instance that expansion fails and the
+  model's `ep_n` is used, so M2's files are unaffected (they do not import Bound). Note `nR_ge` is now
+  `3 ≤ nR` (was `5 ≤ nR`): copies that need 5 will fail (replica.{New,ClosestPeers,Dial,ServeConn,
+  ReplicaListener}, master.{Run,RunLoop,New} use `nR_ge`).
+* `Interface/PeerWire.lean`, `Interface/Marshal.lean` (own): encoders in `wmsg`; `encValidate`
+  (= `encAccept`'s layout), `encValidateOK`, `encWaiting`, `encPrepareReply` with `u32Le initSeq ++
+  encDeps initDeps`; `Msg.wf` (PrepareReply: `∧ depsWf initDeps`; ValidateOK: the three); prefix lemmas;
+  `Msg.tup`; `MsgKind` = 10 kinds, codes 9-18; `ownPrepareReply` (3 slices: `InitDeps` at `dq2`),
+  `ownValidate`, `ownValidateOK` (`IReplica` at `dq1`, `IInstance`/`IStatus` at `dq2`), `ownWaiting`.
+
+#### B0 codec half + C1 (done, `lake build EpaxosStar` green, 6074 jobs)
+
+Own: `wire/Marshal/EpaxosFixed` (Waiting = AcceptReply's proofs renamed: identical Go),
+`EpaxosPrepareReply{M,U}` (extended: InitSeq then the InitDeps loop; `set_option maxRecDepth 4096`, the
+11-field struct overflows `simp only [typedPointstoDef]` otherwise), `EpaxosValidate{M,U}` (Accept's
+proofs, renamed by sed; `list20` → `list20v`), `EpaxosValidateOK{M,U}` (generated once by
+`<scratch>/gen_vok.py`, `gen_vok_u.py` from PreAcceptReply's slice loops), `wire/Results`. Copied: the
+rest of the wire layer (root `wire.Results`).
+
+**Finding for §12.3**: `Validate`'s codec is `Accept`'s (Seq in the 20-byte header), not
+`TryPreAccept`'s (Seq after the commands) as the C1 row says; `Waiting` is `AcceptReply`'s byte for byte.
+
+Lessons (each cost a round):
+* IPM goals: `simp only [List.append_assoc] at *` rewrites the spatial context too; after it the
+  wprog/rdOwn lists are right-nested, so every later list argument (`wp_wprog_Write`'s rest, `wvarintN`'s)
+  must be written right-nested (`X ++ (A ++ B)`), or framing fails ("cannot frame wprog").
+* `try simp only [List.append_assoc] at *` (a stage with nothing to reassociate fails otherwise).
+* A `wp_auto` that the previous `wp_auto` already ran past fails "no progress": `(try wp_auto)`.
+* `lean-check` reports "0 errors" when it stopped at the end of the *edited* declaration; trust only
+  `lake build`.
+
+#### Step 3 (E copies): as far as it goes before B3/B4
+
+Probed each E root with `etc/copy-part.py --list` (what its closure adds): only `Interface.Net` and
+`epaxos.Tarjan` reach neither the ghost bridge nor the top-level statement.
+* `Interface.Net`: **copied** unchanged (builds over `wmsg.Msg` with the substitutions; its `nR_cases`
+  use did not need changing).
+* `epaxos.Tarjan`: **the part's own**, one edit: it imports `Model.Bound` instead of `Model.State` (it
+  imported only `Model.State`, so the substituted `[EpBound]` was unknown).
+* **Blocked** (every other E group): the replica framework, the master, `NetRpc.{Bindings,Calls,Methods,
+  Specs}`, the epaxos helpers (`Ballot`, `Slot`, `Log`, `Alive`, `Rpc`, `Record`, `CommitWf`,
+  `Attributes`, `UpdateConflicts`, the executor) and the driver all reach
+  - `Interface.EpaxosGhost` (through `Interface.Registry`, whose `regXInv` carries the protocol layer's
+    start resources `epRepStart`; and `Interface.Replica` → `replica.Ghost`), which imports the old
+    model's `Model.Inv`, `epaxos.GhostExec` (old `Sys`): B3 after 12.4's `CSys`; and/or
+  - `examples.epaxosnet.EpCfg` → `AddrFacts` → `DeployDefs` → the top-level statement
+    (`Spec/.../TopLevelRobustness`): B4.
+  `etc/copy-part.py` would copy `Epaxos/`'s old `Model.{Inv,InvDefs,Sys,Proof.Basic,Proof.Laws,
+  Proof.NoneRec}` with them, which clash with the part's model. Suggestion: make `Interface.Registry`
+  generic in the protocol layer's start resources (a parameter instead of `epRepStart`) and split
+  `EpCfg` so that `nR`'s instance does not need `DeployDefs`; then the replica framework and the master
+  could come in as copies before B3/B4.
+
+**Lead decision on h130's question** (restructure `Interface.Registry` and `EpCfg` so the replica framework
+and master come in as copies before B3/B4): deferred. §12.6's order stands: `CSys` (12.4), then B3, then
+E's copies; the restructuring is revisited only if B3 slips.
