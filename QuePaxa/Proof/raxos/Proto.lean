@@ -1,27 +1,26 @@
 /-
 The network protocols of the deployment (interface of stage 3, `notes/stage3-plan.md`): what may
-be written on each configured address's connections, and the gRPC method specs of the
-recorders. Node 0 is the orchestrator, node `1 + c` client `c`'s (c < 6), node `6 + k` server node
-`k` (k = 1..5); a configuration runs replicas `1..c.n`. The client machines' request addresses
-(`ClientAddrs`) are remote's.
+be written on each address of the deployment's (`QpCfg`) connections, and the gRPC method specs of
+the recorders. Client `c < nC`'s machine, server `k - 1`'s machine running replica `k` (`k = 1..nS`);
+a configuration runs replicas `1..c.n`, `c.n = nS`. The client machines' serve addresses are
+remote's.
 
-* **A configuration port** (`cconfAddr c` of client node `c`, `confAddr k` of server node `k`,
-  `CfgAddrs`): its dialers (the orchestrator's `sendConf`) write the configuration's five bytes
+* **A configuration port** (`cconfAddr c` of client machine `c`, `confAddr k` of replica `k`'s
+  server machine): its dialers (the orchestrator's `sendConf`) write the configuration's five bytes
   (`encConf c`, the configuration chosen: `confIs γ c`); the node (`awaitConf`) answers one
   acknowledgment byte (`0x6b`).
-* **A proxy's port** (`proxyAddr k`, `Addrs()[6+k]`): its dialers (the client nodes'
-  `kit.go`) write a client's handshake (`hs (21 + c)`), then `ClientBatch` frames (`frame b`: code
+* **A proxy's port** (`proxyAddr k`, its wildcard `proxyLis k`): its dialers (the client
+  machines' QuePaxa clients) write a client's handshake (`hs (21 + c)`), then `ClientBatch` frames (`frame b`: code
   1, the encoding's 8-byte length, the encoding), each of a registered batch (`batchReg`), frame
   `n` of connection `cid` carrying a ticket of replica `k` (`tixAt`: the slots' bound); the proxy
   writes nothing on these connections.
-* **A client's port** (`clientAddr c`, `Addrs()[1+c]`): its dialers (the proxies'
+* **A client's port** (`clientAddr c`): its dialers (the proxies'
   connections back, `connectToClient`, `internalSendMessage`) write their handshake (`hs k`),
   then answer frames, each a fit `ClientBatch` with one result `r` that is the answer of its
   request (`opAns γ x r`). `internalSendMessage` encodes an answer before it writes its code byte
   (P4), so nothing of an answer that cannot be encoded is written. The client writes nothing on
   them.
-* **Node 0's port** (`orchAddr`): nobody listens or dials (silent both ways).
-* **A recorder's port** (`recAddr r`, `RecAddrs()[6+r]`): the main tree's gRPC serving recorder `r`'s
+* **A recorder's port** (`recAddr r`, its wildcard `recLis r`): the main tree's gRPC serving recorder `r`'s
   service table `consensusSvc γ r` (`grpcLisAt` of its wildcard, below; quepaxa-plain plan §8 step 5):
   * `/Consensus/ESP`: the request encodes a well-formed `ProposerMessage` whose proposal was sent
     at its step (`evIn γ (.send i me s v)`), whose client batches are registered and whose decided
@@ -30,10 +29,9 @@ recorders. Node 0 is the orchestrator, node `1 + c` client `c`'s (c < 6), node `
   * `/Consensus/FetchBatches`: any well-formed request; the reply's batches are registered;
   * `/Consensus/InformDecision`: every slot of the request is decided; the reply is `Empty`.
 
-Changed against the lab (notes/dsv-quepaxa.md): the addresses are distinct ports of `127.0.0.1`
-(`portAddr`); the protocols are `Net/`'s (`GooseLang/Ext/Net/Proto.lean`, connections numbered
-by the extension); gRPC is the main tree's (`Proof/google_golang_org/grpc/`); the
-unused ports of the address lists are silent.
+Changed against the lab (notes/dsv-quepaxa.md): the addresses are the deployment's (`QpCfg`,
+`examples/quepaxanet/Addrs.lean`); the protocols are `Net/`'s (`GooseLang/Ext/Net/Proto.lean`, connections numbered
+by the extension); gRPC is the main tree's (`Proof/google_golang_org/grpc/`).
 -/
 module
 
@@ -44,6 +42,8 @@ public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
 public import Proof.google_golang_org.grpc.InvGrpc
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -56,9 +56,8 @@ open Perennial.raxos.pure Perennial.raxos.msg
 
 /-! ## Addresses -/
 
-/- The deployment's addresses (`portAddr`, `orchAddr`, `clientAddr`, `cconfAddr`, `proxyAddr`,
-`recAddr`, `recLis`, `proxyLis`, `confAddr`, `unusedAddrs`) are in `examples/quepaxanet/Addrs.lean`
-(kitgen's `addrs_module`), so that the statement's definitions import no protocol vocabulary. -/
+/- The deployment's addresses (`clientAddr`, `cconfAddr`, `proxyAddr`, `recAddr`, `recLis`,
+`proxyLis`, `confAddr`) are in `examples/quepaxanet/Addrs.lean`, over the class `QpCfg`. -/
 
 /-- A server node's acknowledgment of a configuration (`confAck`). -/
 def confAck : w8 := W8 0x6b
@@ -83,11 +82,11 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- What replica `k`'s proxy's dialers (the client nodes) write on connection `cid`: a client's
-handshake (`hs (21 + c)`, `c < 6`), then frames of registered batches, frame `n` carrying a ticket
+handshake (`hs (21 + c)`, `c < nC`), then frames of registered batches, frame `n` carrying a ticket
 of replica `k` (`tixAt`). -/
 def proxyInProto (γ : QNames) (k : Nat) : Proto GF := fun cid bs =>
-  iprop(∃ (c : Nat) (L : List Batch), ⌜c < 6 ∧ bs <+: hs (21 + c) ++ (L.map frame).flatten ∧
-      ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63⌝ ∗
+  iprop(∃ (c : Nat) (L : List Batch), ⌜c < nC ∧ bs <+: hs (21 + c) ++ (L.map frame).flatten ∧
+      ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63 ∧ b.id.length ≤ 32⌝ ∗
     [∗list] n ↦ b ∈ L, batchReg γ b.id b ∗ ∃ c j, tixAt γ ((k : Int), c, j) cid n)
 
 /-- What client `c`'s dialers (the proxies' connections back) write: a handshake, then answer
@@ -258,17 +257,15 @@ def recLisG (γ : QNames) (r : Nat) : IProp GF :=
 instance recLisG_persistent (γ : QNames) (r : Nat) : Persistent (recLisG (G := G) γ r) := by
   unfold recLisG; infer_instance
 
-/-- The protocols of every configured address but the request addresses (persistent): node 0's
-port (silent), the clients', the proxies' and the configuration ports', the recorders' gRPC service
-(`recLisG`), the unused ones silent. -/
+/-- The protocols of every address of the deployment but the serve addresses (persistent): the
+clients', the proxies' (their wildcards) and the configuration ports', the recorders' gRPC service
+(`recLisG`). -/
 def netProtos (γ : QNames) : IProp GF :=
-  iprop(addrProto orchAddr silentProto silentProto ∗
-    ([∗list] a ∈ unusedAddrs, addrProto a silentProto silentProto) ∗
-    ([∗list] c ∈ List.range 6, addrProto (clientAddr c) (clientInProto γ c) silentProto) ∗
-    ([∗list] c ∈ List.range 6, addrProto (cconfAddr c) (confInProto γ) ackProto) ∗
-    ([∗list] k ∈ [1, 2, 3, 4, 5], lisProto (proxyLis k) (proxyInProto γ k) silentProto) ∗
-    ([∗list] k ∈ [1, 2, 3, 4, 5], addrProto (confAddr k) (confInProto γ) ackProto) ∗
-    ([∗list] r ∈ [1, 2, 3, 4, 5], recLisG γ r))
+  iprop(([∗list] c ∈ List.range nC, addrProto (clientAddr c) (clientInProto γ c) silentProto) ∗
+    ([∗list] c ∈ List.range nC, addrProto (cconfAddr c) (confInProto γ) ackProto) ∗
+    ([∗list] k ∈ List.range' 1 nS, lisProto (proxyLis k) (proxyInProto γ k) silentProto) ∗
+    ([∗list] k ∈ List.range' 1 nS, addrProto (confAddr k) (confInProto γ) ackProto) ∗
+    ([∗list] r ∈ List.range' 1 nS, recLisG γ r))
 
 instance netProtos_persistent (γ : QNames) : Persistent (netProtos (G := G) γ) := by
   unfold netProtos; infer_instance

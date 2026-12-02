@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.Smr.OpId
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -21,7 +23,7 @@ open Iris Perennial.raxos.pure
 /-- The facts of `smrInv` (as stated there). -/
 def SmrFacts (D : List (List GoString)) (Reg : GMap GoString RegEntry)
     (Res : GMap GoString (KOut)) (Cnt : GMap Nat Nat) : Prop :=
-  (∀ c n, Cnt !! c = some n → c < 6 ∧ n ≤ 20) ∧
+  (∀ c n, Cnt !! c = some n → c < nC ∧ n ≤ 20) ∧
       Reg !! go!"nil" = some RegEntry.nil ∧
       (∀ x e, Reg !! x = some e → e = RegEntry.nil → x = go!"nil") ∧
       (∀ x, Reg !! x = some RegEntry.sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p) ∧
@@ -74,7 +76,7 @@ theorem execLog_insert (D : List (List GoString)) (Reg : GMap GoString RegEntry)
 /-- The facts after registering client `c`'s `n`-th request. -/
 theorem facts_register (D : List (List GoString)) (Reg : GMap GoString RegEntry)
     (Res : GMap GoString (KOut)) (Cnt : GMap Nat Nat) (c n : Nat)
-    (hcn : c < 6 ∧ n < 20)
+    (hcn : c < nC ∧ n < 20)
     (inp : KIn) (hinp : inputOk inp) (q tok : GName)
     (hf : SmrFacts D Reg Res Cnt) (hc : Cnt !! c = some n) :
     SmrFacts D (<[opId c n := RegEntry.op c n inp q tok]> Reg) Res (<[c := n + 1]> Cnt) := by

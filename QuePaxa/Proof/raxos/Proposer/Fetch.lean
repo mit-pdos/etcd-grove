@@ -12,6 +12,8 @@ public import Proof.math.rand.IntnPos
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -39,7 +41,7 @@ variable [gsp : hyp.GrpcSpecs GF] [rh : hyp.RandHyp GF]
 
 /-- A peer's gRPC client: peer `j` (recorder `j + 1`). -/
 def peerOk (γ : QNames) (pr : peer) (j : Nat) : IProp GF :=
-  iprop(∃ (l cc : Loc), ⌜j < 5 ∧
+  iprop(∃ (l cc : Loc), ⌜j < nS ∧
       pr.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
     l ↦□ (consensusClient.mk
       (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
@@ -56,6 +58,7 @@ theorem wp_findClientByName (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn :
   iunfold proposerP at Hprop'
   icases Hprop' with ⟨%pv, %γ1, %γ2, %γ4, %γ5, %γ6, #Hp, %Hpv, #Hconf, #Hpeers, -, -, -, -, -, -⟩
   have Hcn := conf_n_sint cf Hpv.1
+  have HcS := (Hpv.1).n_eq
   iStructNamed Hp
   iunfold peersP at Hpeers
   icases Hpeers with ⟨%ps, #Hps, %Hpsl, #Hpsr⟩
@@ -137,6 +140,7 @@ theorem wp_getRandomClient (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) :
   icases Hprop' with ⟨%pv, %γ1, %γ2, %γ4, %γ5, %γ6, #Hp, %Hpv, #Hconf, -, -, -, -, -, -, -⟩
   obtain ⟨Hc, Hk1, Hkn, Hnr, Hname, Hhi, Hsm, Hasync⟩ := Hpv
   have Hcn := conf_n_sint cf Hc
+  have HcS := (Hc).n_eq
   iStructNamed Hp
   wp_auto
   rw [Hnr]
@@ -209,7 +213,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     wp_auto
     imod ptDReq_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
     case st => exact stateOk_zero _
-    have Hr : 1 ≤ jr + 1 ∧ jr + 1 ≤ 5 := by omega
+    have Hr : 1 ≤ jr + 1 ∧ jr + 1 ≤ nS := by omega
     wp_apply wp_FetchBatches γ (jr + 1) l cc ctx _ _ ids $$ [] as %out %err Hres
     · iframe #
       isplitr
@@ -224,7 +228,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
       · ipureintro; simpa [EtcdGrove.grpcMsgMax] using encDReq_len ids Hidl
       isplitr
       · ipureintro; exact Hidsok
-      ipureintro; exact Hidl.1
+      ipureintro; exact Hidl.1.1
     wp_bind (If _ _ _)
     iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (f : Bool) (c : GoSlice)
         (cps : List Loc) (cbs : List Batch),
@@ -429,6 +433,7 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
     -, #Hinv⟩
   obtain ⟨Hc, Hk1, Hkn, Hnr, Hname, Hhi, Hsm, Hasync⟩ := Hpv
   have Hcn := conf_n_sint cf Hc
+  have HcS := (Hc).n_eq
   iStructNamed Hp
   iunfold decisionP at Hd
   icases Hd with ⟨#Hd, -⟩
@@ -481,7 +486,7 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
       case st => exact stateOk_zero _
       rw [Hprc]
       wp_auto
-      have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ 5 := by word
+      have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ nS := by word
       wp_apply wp_InformDecision γ (sint.nat n + 1) lc cc ctx _ _ ds $$ [] as %o %e -
       · iframe #
         isplitr

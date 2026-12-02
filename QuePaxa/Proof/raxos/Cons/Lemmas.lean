@@ -7,6 +7,8 @@ public import QuePaxa.Proof.raxos.Ghost
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -26,7 +28,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 instance consW_timeless (γ : QNames) (W : World) :
     Timeless (PROP := IProp GF) iprop([∗list] e ∈ W, match e with
       | .init i me ids _ => iprop(ghostMapElem γ.inits (me, i) (DFrac.own (1 : Qp).half.half) () ∗
-          ⌜ids.length ≤ 50⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b)
+          ⌜idsFit ids⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b)
       | _ => iprop(True)) := by
   refine BigSepL.bigSepL_timeless fun {k e} _ => ?_
   cases e <;> unfold batchReg <;> infer_instance
@@ -39,11 +41,15 @@ theorem list_set_self {W : World} {k : Nat} {e : Ev} (hk : W[k]? = some e) : W.s
 
 /-- **The ticket supply is below `10^6`** (`quepaxanet.MaxSlots`: a proxy keeps its timers in a slice
 of `10^6`, `replica/src/proxy.go:164`). The one fact of the workload's size the proof uses: every slot
-is below it (`spent_lt`, `evIn_bound`); the deployment's `len(Servers) * len(Clients) * K < MaxSlots`
-(`WellFormed`) is what will give it once `tickets` is the deployment's (plan step 6). -/
+is below it (`spent_lt`, `evIn_bound`), from the deployment's `len(Servers) * len(Clients) * K <
+MaxSlots` (`WellFormed`). -/
+theorem tickets_length : tickets.length = nS * nC * 20 := by
+  simp [tickets, serverIds, List.length_flatMap, Function.comp_def, List.sum_replicate_nat,
+    List.map_const']
+  rw [Nat.mul_assoc]
+
 theorem tickets_length_lt : tickets.length < 1000000 := by
-  have e : tickets.length = 600 := by simp [tickets, serverIds, List.length_flatMap]; rfl
-  omega
+  rw [tickets_length]; exact slots_lt
 
 theorem spent_lt {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
     {Rd : GMap Nat Nat}
@@ -112,7 +118,7 @@ theorem confIs_agree (γ : QNames) (c1 c2 : QConf) :
   ipureintro; exact h
 
 theorem conf_n_pos {c : QConf} (hc : c.ok) : 1 ≤ (c.n : Int) := by
-  rcases hc.1 with h | h <;> omega
+  have := hc.n_pos; omega
 
 /-- With the configuration `c`, the history is reachable for `c`. -/
 theorem hist_reach (γ : QNames) (W : World) (c : QConf) :

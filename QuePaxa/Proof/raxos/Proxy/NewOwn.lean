@@ -8,6 +8,8 @@ public import QuePaxa.Proof.raxos.Proxy.NewHelpers
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -84,7 +86,7 @@ theorem np_smrP (γ : QNames) (pr bm ebm kvm : Loc) (t1 : time.Time) :
     · iapply BigSepM.bigSepM_empty.2; iempintro
   ipureintro
   refine ⟨?_, ?_, ?_⟩
-  · intro x b h c hc
+  · intro x b h _ c hc
     rw [GMap.lookup_insert_eq_iff] at h
     split at h
     · cases h; simp [nilBatch] at hc

@@ -15,6 +15,8 @@ public import QuePaxa.Proof.raxos.Proxy.RunRecorder
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

@@ -17,8 +17,11 @@ Package `replica`: the recorder's gRPC server over the main tree's gRPC (quepaxa
 module
 
 public import QuePaxa.Proof.raxos.Replica.HandlersGrpc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -207,7 +210,7 @@ theorem wp_serveG (γ : QNames) (k : Nat) (r gc : Loc) :
       (App (Val (r @!! go.GoType.PointerType Recorder.ty @!! go!"serve")) (Val #()))
     {{ RET #(); True }} := by
   wp_start as ⟨#Haddr, #Hconn, #Hgc, #Hre, #Hlis⟩
-  ihave %Hk : ⌜1 ≤ k ∧ k ≤ 5⌝ $$ []
+  ihave %Hk : ⌜1 ≤ k ∧ k ≤ nS⌝ $$ []
   · iunfold isRecorder at Hre; icases Hre with ⟨%cb, %γs, %ch, %γc, %mu, -, -, -, -, -, -, -, -, %H⟩
     ipureintro; exact H
   ihave #Hserves := consensus_serves γ k gc r $$ [$Hpkg $Hgc $Hre]
@@ -289,17 +292,19 @@ end serve
 
 /-- **Recorder `r`'s dialed address goes through grpc's `passthrough` resolver** (`Dial`'s target
 condition: `passthroughByteOk` bytes, a leading digit). -/
-theorem recAddr_dialOk (r : Nat) (hr : 1 ≤ r ∧ r ≤ 5) :
+theorem recAddr_dialOk (r : Nat) (hr : 1 ≤ r ∧ r ≤ nS) :
     (∀ b ∈ recAddr r, passthroughByteOk b) ∧
       ∃ (b : w8) (rest : GoString), recAddr r = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57 := by
-  obtain ⟨h1, h5⟩ := hr
-  unfold passthroughByteOk
-  rcases (show r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 by omega) with rfl | rfl | rfl | rfl | rfl
-  · rw [prop.recAddr_1]; exact ⟨by decide, _, _, rfl, by decide, by decide⟩
-  · rw [prop.recAddr_2]; exact ⟨by decide, _, _, rfl, by decide, by decide⟩
-  · rw [prop.recAddr_3]; exact ⟨by decide, _, _, rfl, by decide, by decide⟩
-  · rw [prop.recAddr_4]; exact ⟨by decide, _, _, rfl, by decide, by decide⟩
-  · rw [prop.recAddr_5]; exact ⟨by decide, _, _, rfl, by decide, by decide⟩
+  have hok := recAddr_ok' hr
+  refine ⟨fun b hb => ?_, ?_⟩
+  · unfold passthroughByteOk
+    rcases EtcdGrove.etcd_dist.addrOk_bytes hok b hb with h | h | h
+    · omega
+    · omega
+    · simp only [Net.isDigit, Bool.and_eq_true, decide_eq_true_eq] at h; omega
+  · obtain ⟨c, t, he, hc, -⟩ := Net.addrOk_head hok
+    simp only [Net.isDigit, Bool.and_eq_true, decide_eq_true_eq] at hc
+    exact ⟨c, t, he, hc⟩
 
 section opts
 variable [GooseExts]
@@ -324,7 +329,7 @@ variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- **A proposer's connection to recorder `r`**, from `Dial`'s connection and the recorder's listener
 (`recLisG`: the methods' facts at `recAddr r`, an address its wildcard takes). -/
-theorem recConn_of_dial (γ : QNames) (r : Nat) (hr : 1 ≤ r ∧ r ≤ 5) (cc : Loc) :
+theorem recConn_of_dial (γ : QNames) (r : Nat) (hr : 1 ≤ r ∧ r ≤ nS) (cc : Loc) :
     grpcConn (GF := GF) cc [recAddr r] (unaryIcsOf [GrpcDialOpt.insecure]) [] anyRes ∗
       recLisG (G := hG.goose_globalGS) γ r ⊢ recConn γ r cc := by
   rw [unaryIcsOf_insecure]

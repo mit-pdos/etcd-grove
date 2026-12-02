@@ -16,8 +16,8 @@ by the twelve nodes; it is allocated by the run's `start` (package `kit`).
   proxy). Facts: `evIn γ e` (persistent: `e ∈ W`), `decided γ i ids := evIn γ (.decide i ids)`.
   **The slots' bound** (what `instanceTimeouts[proposeIndex]` and the recorders' slot slices
   need): every init token costs a credit, and a proxy mints one credit per frame of the client's
-  it reads, each frame carrying one of the workload's tickets (one per replica and request: 600 for
-  5 server nodes, 6 clients, 20 requests), each ticket carried by one frame (`tixAt`); so fewer than
+  it reads, each frame carrying one of the workload's tickets (one per replica, client and request:
+  `nS · nC · 20`, below `10^6` by `WellFormed`), each ticket carried by one frame (`tixAt`); so fewer than
   `10^6` credits are spent (`spentLb`, `tickets_length_lt`), and every slot is in `[1, 10^6)`.
   Laws: one per kind of step (`cons_*`), each appending its event; `decided_agree`,
   `decided_nonempty` (from `pure.agreement`).
@@ -138,15 +138,22 @@ instance RegEntry.countable : Pos.Countable RegEntry :=
 `j`-th request read by replica `k`'s proxy). -/
 abbrev Ticket := Int × Nat × Nat
 
-/-- The server nodes' replica names, `1..5` (`MaxReplicas`; a configuration runs `1..c.n`). -/
-def serverIds : List Int := [1, 2, 3, 4, 5]
+/-- The servers' replica names, `1..nS` (every server runs a replica; a configuration runs
+`1..c.n`, `c.n = nS`). -/
+def serverIds [QpCfg] : List Int := (List.range' 1 nS).map Int.ofNat
 
-/-- The tickets of the workload: 5 server nodes, 6 clients, 20 requests each. -/
-def tickets : List Ticket :=
-  serverIds.flatMap (fun k => (List.range 6).flatMap (fun c =>
+/-- The tickets of the workload: one per replica, client and request (20 per client). -/
+def tickets [QpCfg] : List Ticket :=
+  serverIds.flatMap (fun k => (List.range nC).flatMap (fun c =>
     (List.range 20).map (fun j => (k, c, j))))
 
 /- `decStr` (the decimal digits of `n`) is in `examples/quepaxanet/Addrs.lean`. -/
+
+/-- A proposal's ids: at most 50 (the proxy's batch size), and either one only or each at most 32
+bytes (an epoch summary, up to `5 + 4 · 255` bytes, is proposed alone; the clients' ids and `"nil"`
+are short). -/
+def idsFit (ids : List GoString) : Prop :=
+  ids.length ≤ 50 ∧ (ids.length ≤ 1 ∨ ∀ x ∈ ids, x.length ≤ 32)
 
 /-- Client `c`'s QuePaxa name (kit.toml `ClientName` + c: `21..26`). -/
 def clientName (c : Nat) : Int := 21 + c
@@ -203,6 +210,8 @@ structure QNames where
 
 /-! ## Definitions -/
 
+variable [QpCfg]
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
@@ -239,7 +248,7 @@ def batchReg (γ : QNames) (x : GoString) (b : Batch) : IProp GF :=
   iprop(∃ e : RegEntry, ghostMapElem γ.reg x .discard e ∗ ⌜b = e.batch x ∧
     (e = .nil → x = go!"nil") ∧
     (e = .sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p) ∧
-    (∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ j < 20 ∧ inputOk inp)⌝)
+    (∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < nC ∧ j < 20 ∧ inputOk inp)⌝)
 
 /-! ### Consensus -/
 
@@ -320,7 +329,7 @@ def consInv [NetProtoGS] (γ : QNames) : IProp GF :=
       S.Nodup ∧ (∀ t ∈ S, (Cr !! t).isSome)⌝ ∗
     ([∗list] e ∈ W, match e with
       | .init i me ids _ => ghostMapElem γ.inits (me, i) (DFrac.own (1 : Qp).half.half) () ∗
-          ⌜ids.length ≤ 50⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b
+          ⌜idsFit ids⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b
       | _ => iprop(True)))
 
 /-- Replica `me`'s evidence that it leads slot `i` in the configuration `c` (persistent): the
@@ -372,7 +381,7 @@ def smrInv (γ : QNames) : IProp GF :=
     ghostMapAuth γ.reg 1 Reg ∗ ([∗map] x ↦ e ∈ Reg, ghostMapElem γ.reg x .discard e) ∗
     ghostMapAuth γ.res 1 Res ∗ ([∗map] x ↦ o ∈ Res, ghostMapElem γ.res x .discard o) ∗
     ghostMapAuth γ.cnt 1 Cnt ∗ ([∗map] c ↦ n ∈ Cnt, ghostMapElem γ.cnt c (DFrac.own (1 : Qp).half) n) ∗
-    ⌜(∀ c n, Cnt !! c = some n → c < 6 ∧ n ≤ 20) ∧
+    ⌜(∀ c n, Cnt !! c = some n → c < nC ∧ n ≤ 20) ∧
       Reg !! go!"nil" = some RegEntry.nil ∧
       (∀ x e, Reg !! x = some e → e = RegEntry.nil → x = go!"nil") ∧
       (∀ x, Reg !! x = some RegEntry.sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p) ∧

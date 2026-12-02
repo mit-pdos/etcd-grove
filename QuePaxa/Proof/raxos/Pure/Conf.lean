@@ -21,26 +21,15 @@ structure QConf where
   tmo : Nat
 deriving DecidableEq, Inhabited
 
-/-- A configuration `choose` can pick and `decode` accepts: 3 or 5 replicas, server mode 0 or 1,
-a pipeline of 1 to 5 slots, epochs of 1 to 5 slots, a leader timeout of 5 to 40 ms in steps of 5. -/
-def QConf.ok (c : QConf) : Prop :=
-  (c.n = 3 ∨ c.n = 5) ∧ c.se ≤ 1 ∧ 1 ≤ c.pipe ∧ c.pipe ≤ 5 ∧ 1 ≤ c.ep ∧ c.ep ≤ 5 ∧
-    5000 ≤ c.tmo ∧ c.tmo ≤ 40000 ∧ c.tmo % 5000 = 0
-
-instance (c : QConf) : Decidable c.ok := by unfold QConf.ok; infer_instance
-
 /-- What the replicas' proofs need of a configuration, for any number of replicas: 1 to 255 replicas
-(the configuration carries `N` in one byte; `quepaxanet.MinServers`, `MaxServers`), and `ok`'s
-other bounds. The deployment's own choice (`ok` today, `okFor` with the deployment's server count
-once the driver takes a deployment, notes/quepaxa-plain-plan.md §5) implies it. -/
+(the configuration carries `N` in one byte; `quepaxanet.MinServers`, `MaxServers`), and the
+other fields' ranges, those `choose` draws from. The deployment's own choice (`okFor` with the deployment's server count, `QConf.ok` in
+`examples/quepaxanet/Addrs.lean`) implies it. -/
 def QConf.valid (c : QConf) : Prop :=
   1 ≤ c.n ∧ c.n ≤ 255 ∧ c.se ≤ 1 ∧ 1 ≤ c.pipe ∧ c.pipe ≤ 5 ∧ 1 ≤ c.ep ∧ c.ep ≤ 5 ∧
     5000 ≤ c.tmo ∧ c.tmo ≤ 40000 ∧ c.tmo % 5000 = 0
 
 instance (c : QConf) : Decidable c.valid := by unfold QConf.valid; infer_instance
-
-theorem QConf.ok.valid {c : QConf} (h : c.ok) : c.valid := by
-  unfold QConf.ok at h; unfold QConf.valid; omega
 
 /-- A configuration the deployment's driver accepts with `ns` servers (`decode(b, ns)`: `N = ns`,
 every server a replica; vr's `ConfOk`), the rest as `valid`. -/
@@ -75,9 +64,5 @@ theorem encConf_inj_valid {c1 c2 : QConf} (h1 : c1.valid) (h2 : c2.valid)
   have f' := encConf_w8_inj (by omega) (by omega) f
   simp only [QConf.mk.injEq]
   omega
-
-theorem encConf_inj {c1 c2 : QConf} (h1 : c1.ok) (h2 : c2.ok) (h : encConf c1 = encConf c2) :
-    c1 = c2 :=
-  encConf_inj_valid h1.valid h2.valid h
 
 end Perennial.raxos.pure

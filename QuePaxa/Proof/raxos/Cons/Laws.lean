@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.Cons.Lemmas
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -481,7 +483,7 @@ theorem evIn_bound (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (e : Ev) :
 slot `i` with nonempty `ids` (one summary of a permutation at a summary slot), as the slot's
 leader only with the evidence, spending its token. -/
 theorem cons_init (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (c : QConf) (me i : Int)
-    (ids : List GoString) (lead : Bool) (hc : c.ok) (hids : ids ≠ []) (hlen : ids.length ≤ 50)
+    (ids : List GoString) (lead : Bool) (hc : c.ok) (hids : ids ≠ []) (hlen : idsFit ids)
     (hsum : sumSlot c.n c.ep i → ∃ p, isPerm c.n p ∧ ids = [summaryId p]) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ confIs γ c -∗ initTok γ me i -∗
       (if lead then leadEv γ c i me else iprop(True)) -∗

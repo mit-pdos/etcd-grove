@@ -11,6 +11,8 @@ public import QuePaxa.Proof.raxos.Smr.Register
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -45,7 +47,7 @@ theorem batchReg_shape (γ : QNames) (x : GoString) (b : Batch) :
     ⊢@{IProp GF} batchReg γ x b -∗
       ⌜msg.asciiOk x ∧ ((x = go!"nil" ∧ b = nilBatch) ∨
         (b = ⟨x, -1, [x]⟩ ∧ ∃ p, x = summaryId p ∧ sumPerm p) ∨
-        (b.id = x ∧ (∃ c : Nat, c < 6 ∧ b.sender = clientName c) ∧ ∃ inp, inputOk inp ∧ b.cmds = [cmdOf inp]))⌝ := by
+        (b.id = x ∧ (∃ c : Nat, c < nC ∧ b.sender = clientName c) ∧ ∃ inp, inputOk inp ∧ b.cmds = [cmdOf inp]))⌝ := by
   unfold batchReg
   iintro ⟨%e, -, %h⟩
   ipureintro
@@ -69,7 +71,7 @@ theorem batchReg_shape_inv (γ : QNames) (E : CoPset) (hE : ↑smrN ⊆ E) (x : 
     ⊢@{IProp GF} inv smrN (smrInv γ) -∗ batchReg γ x b ={E}=∗
       ⌜msg.asciiOk x ∧ ((x = go!"nil" ∧ b = nilBatch) ∨
         (b = ⟨x, -1, [x]⟩ ∧ ∃ p, x = summaryId p ∧ sumPerm p) ∨
-        (b.id = x ∧ (∃ c : Nat, c < 6 ∧ b.sender = clientName c) ∧ ∃ inp, inputOk inp ∧ b.cmds = [cmdOf inp]))⌝ := by
+        (b.id = x ∧ (∃ c : Nat, c < nC ∧ b.sender = clientName c) ∧ ∃ inp, inputOk inp ∧ b.cmds = [cmdOf inp]))⌝ := by
   iintro #Hsmr Hb
   ihave %h := batchReg_shape γ x b $$ Hb
   imodintro
@@ -86,10 +88,7 @@ theorem sum_register (γ : QNames) (E : CoPset) (hE : ↑smrN ⊆ E) (c : QConf)
   iunfold smrInv at Hi
   icases Hi with ⟨%D, %Reg, %Res, %Cnt, >Hauth, #Hdecs, >Hputs, >Hra, >#Hre, >Hsa, #Hse, >Hca, >Hce,
     >%hf, Hbody⟩
-  have hsp : sumPerm p := by
-    rcases hc.1 with h | h
-    · left; rw [← h]; exact hp
-    · right; rw [← h]; exact hp
+  have hsp : sumPerm p := ⟨c.n, hc.n_pos, hc.n_le, hp⟩
   cases hR : Reg !! summaryId p with
   | some e =>
     have he : e = .sum := by
@@ -295,7 +294,7 @@ def opPending (γ : QNames) (x : GoString) (inp : KIn)
 /-- `Op`: client `c` registers its `n`-th request (`opId c n`), an input the kit makes, with its
 atomic update: its batch is registered. -/
 theorem op_register (γ : QNames) (E : CoPset) (hE : ↑smrN ⊆ E) (c n : Nat)
-    (hcn : c < 6 ∧ n < 20) (inp : KIn) (hinp : inputOk inp)
+    (hcn : c < nC ∧ n < 20) (inp : KIn) (hinp : inputOk inp)
     (Φ : KOut → IProp GF) :
     ⊢@{IProp GF} inv smrN (smrInv γ) -∗ cntHalf γ c n -∗ opUpd γ inp Φ ={E}=∗
       cntHalf γ c (n + 1) ∗ batchReg γ (opId c n) ⟨opId c n, clientName c, [cmdOf inp]⟩ ∗

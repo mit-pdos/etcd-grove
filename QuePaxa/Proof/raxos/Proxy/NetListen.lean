@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.Proxy.Defs
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -109,7 +111,7 @@ theorem connectionListener_proof : connectionListener.spec (GF := GF) (hG := hG)
     subst He Hdata
     ihave ⟨Hrd, #Hpp2⟩ := net.connReader_proto br ri Pre cid true (proxyInProto γ k) E _ $$ Hrd
     wp_auto
-    ihave ⟨%b', ⟨%Heb, %Hok, %Hlb, %Heq⟩, #Hreg, Htix⟩ :=
+    ihave ⟨%b', ⟨%Heb, %Hok, %Hlb, %Hid, %Heq⟩, #Hreg, Htix⟩ :=
       reader_frame γ k (21 + cl) cid A bs HA Hbs $$ Hpp2
     obtain rfl : b = b' := Huniq b' Hok Heb
     ihave Hrep := Hrep $$ %(⟨b, Hok, Heb⟩ : ∃ b0, batchOk b0 ∧ encBatch b0 = bs)
@@ -122,7 +124,7 @@ theorem connectionListener_proof : connectionListener.spec (GF := GF) (hG := hG)
       iunfold incomingP
       iexists t, b, ((k : Int), c', j)
       iframe Hreg Hcred Hrep
-      ipureintro; exact ⟨rfl, rfl, Hok, Hlb⟩
+      ipureintro; exact ⟨rfl, rfl, ⟨Hok, Hlb⟩, Hid⟩
     wp_for_post
     iframe
     iexists A ++ [b], _, _

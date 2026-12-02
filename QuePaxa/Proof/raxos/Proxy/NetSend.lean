@@ -8,6 +8,8 @@ public import QuePaxa.Proof.raxos.Proxy.NetWriter
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -98,7 +100,7 @@ theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := h
   ihave ⟨#Hf, #Hc, #Hch, #Hl, #Hn⟩ := proxyShared_net $$ Hsh
   iunfold sharedFacts at Hf
   icases Hf with ⟨%Hk3, -⟩
-  have hk : k < 2 ^ 16 := by have := Hk3.1.1; omega
+  have hk : k < 2 ^ 16 := by have := Hk3.1.1; have := Hk3.2.2; have := nS_le; omega
   unfold sharedNet
   icases Hn with ⟨%rm, %wm, %bm, %cm, %rt, %rp1, %cb0, %BM, %γw, %CM, %RT, #Hsa, #Hrm, #Hninv,
     #Hwm, #HWmu, #Hbm, #HBM, %HBM21, #Hmus, #Hcm, #HCM, %HCM21, #Hrt, #HRT, %HRT1, #Hrp1⟩

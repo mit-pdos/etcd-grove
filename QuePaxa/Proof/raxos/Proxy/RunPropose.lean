@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.Proxy.RunSummary
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -40,7 +42,7 @@ theorem wp_proposeToIndex
   iunfold sharedFacts at Hfacts
   icases Hfacts with ⟨%Hk, #Hcons, #Hsmri, -, #Hnilreg, #Hsp0, #Hconf⟩
   have Hok := Hk.1
-  unfold QConf.ok at Hok
+  unfold QConf.ok QConf.okFor QConf.valid at Hok
   ihave #Hc2 := Hconsts
   iunfold sharedConsts at Hc2
   icases Hc2 with ⟨-, -, #Hbsz, -, #Hlm, -, -, -⟩
@@ -240,7 +242,7 @@ theorem wp_proposeToIndex
       iframe Hnilst
       iexists nilBatch
       iframe Hnilreg
-      ipureintro; exact ⟨rp_nilBatch_ok, rfl⟩
+      ipureintro; exact ⟨rp_nilBatch_ok, rfl, by decide⟩
     iexact Hids
   · -- a batch of `toBeProposed`
     ihave %Htbwf := ownSliceCap_wf $$ Htbcap
@@ -370,7 +372,9 @@ theorem wp_proposeToIndex
   iunfold decState at Hdec
   icases Hdec with ⟨%ls, %ps, %ds, %rs, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap, Hrs, %Hrsl⟩
   subst Hbl
-  imod (rs_cons_init γ cf (k : Int) (sint.Z i) ids (decide (q.head? = some k)) Hk.1 Hbs.2.1 Hbs.2.2
+  ihave %Hshort := rp_ids_short γ γs ids $$ Hidsp
+  imod (rs_cons_init γ cf (k : Int) (sint.Z i) ids (decide (q.head? = some k)) Hk.1 Hbs.2.1
+    ⟨Hbs.2.2, Or.inr Hshort⟩
     (fun h => absurd (decide_eq_true h) (by rw [Hns]; simp))) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, Hresp⟩
   · iapply BigSepL.bigSepL_impl $$ Hidsp
     imodintro

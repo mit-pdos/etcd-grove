@@ -9,6 +9,8 @@ public import QuePaxa.Proof.raxos.Proxy.StateDefs
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -60,14 +62,14 @@ protobuf's runtime fields too), with the credit minted for its frame. Contract b
 def incomingP (γ : QNames) (v : raxos.common.RPCPair) : IProp GF :=
   iprop(∃ (l : Loc) (b : Batch) (t : Ticket),
     ⌜v.Code' = W8 1 ∧ v.Obj' = interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #l ∧
-      batchFit b⌝ ∗
+      (batchFit b ∧ b.id.length ≤ 32)⌝ ∗
     repCB l (DFrac.own 1) b ∗ batchReg γ b.id b ∗ credit γ t)
 
 /-- A client batch ready to be replicated (an element of `clientRequestsChan`, the batch of an
 element of `clientBatchTimer`): a registered well-formed batch, read for good, with the credit
 minted for its frame. -/
 def cbReqP (γ : QNames) (v : raxos.proto.client.ClientBatch) : IProp GF :=
-  iprop(∃ (b : Batch) (t : Ticket), repCBVal v .discard b ∗ batchReg γ b.id b ∗ ⌜batchFit b⌝ ∗
+  iprop(∃ (b : Batch) (t : Ticket), repCBVal v .discard b ∗ batchReg γ b.id b ∗ ⌜batchFit b ∧ b.id.length ≤ 32⌝ ∗
     credit γ t)
 
 /-- The main loop's input channels: `incomingChan` (`incomingP`, the contract with

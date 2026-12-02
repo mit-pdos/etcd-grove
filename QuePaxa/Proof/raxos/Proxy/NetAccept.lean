@@ -17,6 +17,8 @@ public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.wire.Pkg
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -60,18 +62,16 @@ theorem waitForConnections_of [hp : hyp.PrintlnHyp GF]
   unfold sharedNet
   icases Hn with ⟨%rm, %wm, %bm, %cm, %rt, %rp1, %cb0, %BM, %γw, %CM, %RT, #Hsa, #Hrm, #Hninv,
     #Hwm, #Hwmu, #Hbm, #HBM, %HBM21, #Hmus, #Hcm, #HCM, %HCM21, #Hrt, #HRT, %HRT1, #Hrp1⟩
-  ihave %Hk : ⌜1 ≤ k ∧ k ≤ 5⌝ $$ [Hf]
+  ihave %Hk : ⌜1 ≤ k ∧ k ≤ nS⌝ $$ [Hf]
   · unfold sharedFacts; icases Hf with ⟨%Hk, -⟩
     ipureintro
-    obtain ⟨⟨hn, -⟩, h1, h2⟩ := Hk
+    obtain ⟨hok, h1, h2⟩ := Hk
+    have := hok.n_eq
     omega
   ihave #Hpp : lisProto (Gg := hG.goose_globalGS) (proxyLis k) (proxyInProto γ k) silentProto $$ [Hf]
   · unfold sharedFacts netProtos
-    icases Hf with ⟨-, -, -, ⟨-, -, -, -, #Hps, -⟩, -⟩
-    have hk : ([1, 2, 3, 4, 5] : List Nat)[k - 1]? = some k := by
-      have : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl <;> rfl
-    iapply (BigSepL.bigSepL_lookup hk) $$ Hps
+    icases Hf with ⟨-, -, -, ⟨-, -, #Hps, -, -⟩, -⟩
+    iapply (BigSepL.bigSepL_lookup (range'_get Hk)) $$ Hps
   ihave #Hcons : inv consN (consInv γ) $$ [Hf]
   · unfold sharedFacts; icases Hf with ⟨-, #Hc, -⟩; iexact Hc
   ihave #Hnet : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
@@ -99,7 +99,6 @@ theorem waitForConnections_of [hp : hyp.PrintlnHyp GF]
   ihave Hsl := slice_array b_ptr 4 _ (by decide) $$ b
   rw [show (zero_val (GoArray w8 4)).arr = [W8 0, W8 0, W8 0, W8 0] from rfl]
   wp_for
-  rw [show go!"0.0.0.0:" ++ decStr (7606 + k) = proxyLis k from rfl]
   ihave #HnetPk : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
   · solve_pkg_init
   wp_apply wp_Listen go!"tcp" net.tcpNet_tcp (proxyLis k) as %li %err Hres
@@ -204,7 +203,7 @@ theorem waitForConnections_of [hp : hyp.PrintlnHyp GF]
         · subst Hnil; simp at hd4
         iunfold proxyInProto at Hpe
         icases Hpe with ⟨%cl, %L, %HL, -⟩
-        have hcl : cl < 6 := HL.1
+        have hcl : cl < nC := HL.1
         have hdata : data = hs (21 + cl) := hs_of_prefix (21 + cl) data ext _ Hext HL.2.1 hd4
         subst hdata
         ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
@@ -217,17 +216,20 @@ theorem waitForConnections_of [hp : hyp.PrintlnHyp GF]
         wp_method_call
         wp_call
         wp_auto
-        rw [hs_client cl hcl]
-        wp_apply wp_load_slice_index _ (sint.Z (W64 1)) _ _ (W8 0) (by word) $$ [Hsl] as Hsl
+        rw [hs_client cl]
+        wp_apply wp_load_slice_index _ (sint.Z (W64 1)) _ _ (W8 (((21 + cl) / 256 % 256 : Nat) : Int))
+          (by word) $$ [Hsl] as Hsl
         · iframe Hsl; ipureintro; rfl
         (try wp_auto)
-        wp_apply wp_load_slice_index _ (sint.Z (W64 0)) _ _ (W8 (21 + cl)) (by word) $$ [Hsl] as Hsl
+        wp_apply wp_load_slice_index _ (sint.Z (W64 0)) _ _ (W8 (((21 + cl) % 256 : Nat) : Int))
+          (by word) $$ [Hsl] as Hsl
         · iframe Hsl; ipureintro; rfl
         (try wp_auto)
-        wp_apply wp_load_slice_index _ (sint.Z (W64 1)) _ _ (W8 0) (by word) $$ [Hsl] as Hsl
+        wp_apply wp_load_slice_index _ (sint.Z (W64 1)) _ _ (W8 (((21 + cl) / 256 % 256 : Nat) : Int))
+          (by word) $$ [Hsl] as Hsl
         · iframe Hsl; ipureintro; rfl
         (try wp_auto)
-        rw [hs_decode cl hcl, ← hs_client cl hcl]
+        rw [hs_decode cl hcl, ← hs_client cl]
         wp_apply wp_NewReader (net.connIface tc) (fun _ m => 0 < m)
             (recvTokL (Gg := hG.goose_globalGS) cn true (proxyInProto γ k)) _ (hs (21 + cl))
           $$ [$Hbufio $Hrok $Hr] as %br Hbr

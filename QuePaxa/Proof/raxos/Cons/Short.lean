@@ -3,8 +3,8 @@
 F4-F6): the main tree's gRPC specs need every `Consensus` message's encoding below `grpcMsgMax`, and
 these laws give the bounds of their variable parts:
 
-* F4, a value's ids: every `init` event's ids are at most 50 (the proxy's batch size; `consInv`'s
-  `init` clause, which `cons_init` checks) and registered; a decided value's (`decided_short`), a sent
+* F4, a value's ids: every `init` event's ids fit (`idsFit`: at most 50, the proxy's batch size, and
+  one only or each at most 32 bytes; `consInv`'s `init` clause, which `cons_init` checks) and registered; a decided value's (`decided_short`), a sent
   value's (`sent_short`) and a recorder's state's values (`record_short`) are an `init`'s, or `⊥`'s
   (no ids).
 * F6, decided slots: a proxy holds one receipt `respTok` per proposal it made (`cons_init`'s), at most
@@ -18,6 +18,8 @@ public import QuePaxa.Proof.raxos.Cons.Laws
 public import QuePaxa.Proof.raxos.MsgSize
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -104,7 +106,7 @@ theorem respToks_len_keep (γ : QNames) (me : Int) (rs : List Int) :
 theorem init_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i me : Int) (ids : List GoString)
     (lead : Bool) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.init i me ids lead) ={E}=∗
-      ⌜ids.length ≤ 50⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b := by
+      ⌜idsFit ids⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b := by
   iintro #Hinv Ha
   unfold consInv
   iinv Hinv with ⟨%W, %R, %Fr, %T, %Tix, %Cr, %Rd, %S, >Hhist, >Hh, >HR, >HRs, >%HRW, >HFr, >HFrs,
@@ -154,11 +156,11 @@ theorem evIn_inv (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (e : Ev) :
 theorem real_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (W : World) (i : Int) (v : pure.Val)
     (hv : v = pure.Val.bot ∨ AgreeInv.Real W i v) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ monoListLbOwn γ.hist W ={E}=∗
-      ⌜v.ids.length ≤ 50⌝ ∗ [∗list] x ∈ v.ids, ∃ b, batchReg γ x b := by
+      ⌜idsFit v.ids⌝ ∗ [∗list] x ∈ v.ids, ∃ b, batchReg γ x b := by
   iintro #Hinv #Hlb
   rcases hv with rfl | ⟨-, -, l, hl⟩
   · imodintro; isplitr
-    · ipureintro; simp [pure.Val.bot]
+    · ipureintro; simp [pure.Val.bot, idsFit]
     simp only [pure.Val.bot]; iapply BigSepL.bigSepL_nil.2; iempintro
   · iapply init_short γ E hE i v.pid v.ids l $$ Hinv
     unfold evIn
@@ -169,7 +171,7 @@ theorem real_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (W : World) 
 /-- **A decided value's ids** (F4). -/
 theorem decided_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Int) (a : List GoString) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ decided γ i a ={E}=∗
-      ⌜a.length ≤ 50⌝ ∗ [∗list] x ∈ a, ∃ b, batchReg γ x b := by
+      ⌜idsFit a⌝ ∗ [∗list] x ∈ a, ∃ b, batchReg γ x b := by
   iintro #Hinv Ha
   unfold decided
   imod evIn_inv γ E hE _ $$ Hinv Ha with ⟨%W, %n, %ep, #Hlb, %hW⟩
@@ -184,7 +186,7 @@ theorem decided_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Int)
 /-- **A sent value's ids** (F4). -/
 theorem sent_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i me s : Int) (v : pure.Val) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.send i me s v) ={E}=∗
-      ⌜v.ids.length ≤ 50⌝ ∗ [∗list] x ∈ v.ids, ∃ b, batchReg γ x b := by
+      ⌜idsFit v.ids⌝ ∗ [∗list] x ∈ v.ids, ∃ b, batchReg γ x b := by
   iintro #Hinv Ha
   imod evIn_inv γ E hE _ $$ Hinv Ha with ⟨%W, %n, %ep, #Hlb, %hW⟩
   obtain ⟨hma, -, I⟩ := hW
@@ -194,7 +196,7 @@ theorem sent_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i me s : In
 theorem record_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (r i s : Int) (v : pure.Val)
     (st : RecSt) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.record r i s v st) ={E}=∗
-      ⌜st.F.ids.length ≤ 50 ∧ st.M.ids.length ≤ 50⌝ ∗
+      ⌜idsFit st.F.ids ∧ idsFit st.M.ids⌝ ∗
       ([∗list] x ∈ st.F.ids, ∃ b, batchReg γ x b) ∗ [∗list] x ∈ st.M.ids, ∃ b, batchReg γ x b := by
   iintro #Hinv Ha
   imod evIn_inv γ E hE _ $$ Hinv Ha with ⟨%W, %n, %ep, #Hlb, %hW⟩
@@ -213,7 +215,7 @@ theorem record_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (r i s : I
   iframe H1 H2
   ipureintro; exact ⟨h1, h2⟩
 
-/-- **A decided value's ids are short** (F4, F2: at most 50, each registered, so at most 32 bytes). -/
+/-- **A decided value's ids are short** (F4, F2: `idsFit`, each registered, so at most 1025 bytes). -/
 theorem decided_idsShort (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Int) (a : List GoString) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ decided γ i a ={E}=∗ ⌜msg.idsShort a⌝ := by
   iintro #Hinv Ha
@@ -246,7 +248,7 @@ theorem slotDec_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Nat)
     iintro #Hinv %H
     subst H
     imodintro; ipureintro
-    refine ⟨by simp, fun x hx => ?_⟩
+    refine ⟨⟨by simp, Or.inl (by simp)⟩, fun x hx => ?_⟩
     simp only [List.mem_singleton] at hx; subst hx; decide
   · rw [if_neg hi]
     iintro #Hinv H

@@ -11,6 +11,8 @@ public import QuePaxa.Proof.raxos.Proxy.NetUnmarshal
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -30,12 +32,12 @@ variable [sem : go.Semantics] [π : NetProtoGS]
 stream of `L`: `x` is a prefix of the frames after `A`. -/
 theorem after_frames {n : Nat} (A L : List Batch) (x : List w8)
     (hA : ∀ b ∈ A, (encBatch b).length < 2 ^ 63)
-    (hL : ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63)
+    (hL : ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63 ∧ b.id.length ≤ 32)
     (h : hs n ++ frs A ++ x <+: hs n ++ frs L) :
     frs A = frs (L.take A.length) ∧ x <+: frs (L.drop A.length) := by
   rw [List.append_assoc, List.prefix_append_right_inj] at h
   exact frs_align A L x (fun b hb => by have := hA b hb; omega)
-    (fun b hb => by have := (hL b hb).2; omega) h
+    (fun b hb => by have := (hL b hb).2.1; omega) h
 
 /-- The code byte after the handshake and whole frames is `1` (from what the reader has
 returned, `net.connReader_proto`'s fact). -/
@@ -68,7 +70,7 @@ theorem reader_len (γ : QNames) (k n : Nat) (cid : Nat) (A : List Batch)
   obtain ⟨-, h3⟩ := after_frames A L _ hA hL.2 h2
   obtain ⟨b', hb', -, h4⟩ := frs_head L A.length _ _ h3
   have h5 := prefix_le8 (e := []) hd (by rw [List.append_nil, List.append_assoc] at *; exact h4)
-  have hb'L := (hL.2 b' (List.mem_of_getElem? hb')).2
+  have hb'L := (hL.2 b' (List.mem_of_getElem? hb')).2.1
   rw [h5, leNum_le8 _ (by omega)]
   exact hb'L
 
@@ -79,7 +81,7 @@ theorem reader_frame (γ : QNames) (k n : Nat) (cid : Nat)
     (hbs : bs.length < 2 ^ 63) :
     protoPrefix (proxyInProto (GF := GF) γ k) cid
         ((hs n ++ frs A ++ [W8 1]) ++ (le8 bs.length ++ bs)) ⊢
-      ∃ b', ⌜encBatch b' = bs ∧ batchOk b' ∧ (encBatch b').length < 2 ^ 63 ∧
+      ∃ b', ⌜encBatch b' = bs ∧ batchOk b' ∧ (encBatch b').length < 2 ^ 63 ∧ b'.id.length ≤ 32 ∧
           (hs n ++ frs A ++ [W8 1]) ++ (le8 bs.length ++ bs) = hs n ++ frs (A ++ [b'])⌝ ∗
         batchReg γ b'.id b' ∗ ∃ c j, tixAt γ ((k : Int), c, j) cid A.length := by
   iintro HI
@@ -96,7 +98,7 @@ theorem reader_frame (γ : QNames) (k n : Nat) (cid : Nat)
   iexists b'
   iframe Hreg Htix
   ipureintro
-  refine ⟨he.symm, hb'L.1, hb'L.2, ?_⟩
+  refine ⟨he.symm, hb'L.1, hb'L.2.1, hb'L.2.2, ?_⟩
   subst he; simp [frs_append, frs_cons, frs_nil, frame, List.append_assoc]
 
 end proofs

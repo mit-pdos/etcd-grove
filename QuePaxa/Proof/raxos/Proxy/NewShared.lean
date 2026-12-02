@@ -8,6 +8,8 @@ public import QuePaxa.Proof.raxos.Proxy.NewOwn
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -29,10 +31,10 @@ variable [raxos.replica.src.Assumptions]
 /-- The network side: the accept routine's invariant, the writers' mutex, the tables. -/
 theorem np_sharedNet (γ : QNames) (k : Nat) (pr rm wm bmm cm rt rp1 cb0 : Loc) (γw : w64 → GName)
     (BM : GMap w64 Loc) (CM : GMap w64 GoString) (RT : GMap w8 Loc)
-    (hBM : ∀ c : Nat, c < 6 → (BM !! W64 (21 + c)).isSome)
-    (hCM : ∀ c : Nat, c < 6 → CM !! W64 (21 + c) = some (clientAddr c))
+    (hBM : ∀ c : Nat, c < nC → (BM !! W64 (21 + c)).isSome)
+    (hCM : ∀ c : Nat, c < nC → CM !! W64 (21 + c) = some (clientAddr c))
     (hRT : RT !! W8 1 = some rp1) :
-    ⊢ pr.[Proxy, go!"serverAddress"] ↦□ (go!"0.0.0.0:" ++ decStr (7606 + k)) -∗
+    ⊢ pr.[Proxy, go!"serverAddress"] ↦□ proxyLis k -∗
       pr.[Proxy, go!"incomingClientReaders"] ↦□ rm -∗
       pr.[Proxy, go!"Listener"] ↦ GoInterface.nil -∗ rm ↦$ (∅ : GMap w64 Loc) -∗
       pr.[Proxy, go!"outgoingClientWriters"] ↦□ wm -∗

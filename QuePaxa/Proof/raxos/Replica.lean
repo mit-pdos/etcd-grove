@@ -28,6 +28,8 @@ public import QuePaxa.Proof.raxos.Proposer.Slots
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -76,7 +78,7 @@ abbrev NewProxy.spec : Prop :=
     (toProp fromProp fromRec toFetch fromFetch toDec : Loc)
     (γ1 γ2 γ3 γ4 γ5 γ6 : ChanNames) (srv cb : Loc) (γs : GName) (logPath : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ ⌜c.ok ∧ 1 ≤ k ∧ k ≤ c.n⌝ ∗
-      confIs γ c ∗ cfgVal c.n cv ∗
+      confIs γ c ∗ cfgVal cv ∗
       isChanBag γ1 toProp (proposeReqP γ k) ∗ isChanBag γ2 fromProp (proposeRespP γ k) ∗
       isChanBag γ3 fromRec (decisionP γ) ∗ isChanBag γ4 toFetch fetchReqP ∗
       isChanBag γ5 fromFetch (fetchRespP γ) ∗ isChanBag γ6 toDec (decisionP γ) ∗
@@ -133,7 +135,7 @@ abbrev New.spec : Prop :=
   ∀ (γ : QNames) (c : QConf) (k : Nat) (cfg : Loc) (cv : raxos.configuration.InstanceConfig)
     (logPath : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
-      cfg ↦□ cv ∗ cfgVal c.n cv ∗ replicaRes γ c k }}
+      cfg ↦□ cv ∗ cfgVal cv ∗ replicaRes γ c k }}
     (callV (@! raxos.replica.src.New)
       [ #cfg, #(W64 k), #logPath, #(W64 50), #(W64 c.tmo), #(W64 c.pipe), #false, #(W64 0),
        #(W64 2), #(W64 c.se), #(W64 0), #(W64 c.ep), #(W64 0), #(W64 8), #(W64 8), #(W64 0), #false,

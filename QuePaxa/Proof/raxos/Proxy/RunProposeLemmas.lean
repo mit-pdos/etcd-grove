@@ -13,6 +13,8 @@ public import QuePaxa.Proof.raxos.Proxy.MabLeader
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -87,8 +89,24 @@ theorem rs_sum_register (γ : QNames) (c : QConf) (p : List Nat) (hc : c.ok) (hp
   iintro #Hinv
   iapply (sum_register γ ⊤ CoPset.subseteq_top c p hc hp) $$ Hinv
 
+/-- The ids of `toBeProposed` are short (a client's batch's). -/
+theorem rp_ids_short (γ : QNames) (γs : GName) :
+    ∀ ids : List GoString, ([∗list] x ∈ ids, idP (GF := GF) γ γs x) ⊢ ⌜∀ x ∈ ids, x.length ≤ 32⌝
+  | [] => by iintro -; ipureintro; simp
+  | a :: l => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, Hl⟩
+    iunfold idP at Ha
+    icases Ha with ⟨-, %b, -, %h1⟩
+    ihave %h2 := rp_ids_short γ γs l $$ Hl
+    ipureintro
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h1.2.2
+    · exact h2 x hx
+
 theorem rs_cons_init (γ : QNames) (c : QConf) (me i : Int) (ids : List GoString) (lead : Bool)
-    (hc : c.ok) (hids : ids ≠ []) (hlen : ids.length ≤ 50)
+    (hc : c.ok) (hids : ids ≠ []) (hlen : idsFit ids)
     (hsum : sumSlot c.n c.ep i → ∃ p, isPerm c.n p ∧ ids = [summaryId p]) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ confIs γ c -∗ initTok γ me i -∗
       (if lead then leadEv γ c i me else iprop(True)) -∗
@@ -103,10 +121,10 @@ theorem rp_flag (c : QConf) (k : Nat) (q : List Nat) (hc : c.ok) (hk : 1 ≤ k �
   have hkq : k ∈ q := (isPerm_mem c.n q hq k).2 hk
   have hidx : q.idxOf k < q.length := List.idxOf_lt_length_of_mem hkq
   have hl := isPerm_length c.n q hq
-  unfold QConf.ok at hc
+  unfold QConf.ok QConf.okFor QConf.valid at hc
   rw [← idxOf_zero k q hkq]
-  have hb : (c.tmo : Int) * (q.idxOf k : Int) ≤ 200000 := by
-    have := Int.mul_le_mul (a := (c.tmo : Int)) (b := (q.idxOf k : Int)) (c := 40000) (d := 5)
+  have hb : (c.tmo : Int) * (q.idxOf k : Int) ≤ 10200000 := by
+    have := Int.mul_le_mul (a := (c.tmo : Int)) (b := (q.idxOf k : Int)) (c := 40000) (d := 255)
       (by omega) (by omega) (by omega) (by omega)
     omega
   have hb0 : 0 ≤ (c.tmo : Int) * (q.idxOf k : Int) := Int.mul_nonneg (by omega) (by omega)

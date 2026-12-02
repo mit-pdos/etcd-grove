@@ -14,6 +14,8 @@ public import QuePaxa.Proof.raxos.Hyp
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -94,9 +96,10 @@ theorem newProxy_proof
   icases Hcv with ⟨#Hpeers, #Hclients⟩
   ihave %Hplen := ownSlice_len $$ Hpeers
   ihave %Hclen := ownSlice_len $$ Hclients
-  have Hpl : (peersCfg c.n).length = c.n := by simp [peersCfg]
-  have Hcn : c.n ≤ 5 := by rcases Hk.1.1 with h | h <;> omega
-  have Hcl : clientsCfg.length = 6 := rfl
+  have Hpl : peersCfg.length = c.n := by rw [peersCfg_length, Hk.1.n_eq]
+  have Hcn : c.n ≤ 255 := Hk.1.n_le
+  have Hcl : clientsCfg.length = nC := clientsCfg_length
+  have HnC := nC_lt
   wp_pures
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Slot.ty))))
     (Val (LiteralValueV _)))
@@ -107,21 +110,19 @@ theorem newProxy_proof
   iintro %sl1 ⟨Hsl1, -⟩
   wp_apply wp_slice_append (V := Slot) _ _ _ _ _ $$ [$Hrl $Hrlc $Hsl1] as %rl' ⟨Hrl, Hrlc, -⟩
   ihave HI : (∃ (i : w64) (M : GMap w64 GoString), "i" ∷ i_ptr ↦ i ∗ "Hcm" ∷ cm ↦$ M ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ 6 ∧
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ nC ∧
         ∀ c : Nat, c < sint.nat i → M !! W64 (21 + c) = some (clientAddr c)⌝ : IProp GF)
       $$ [i Hcm]
   · iexists _, _; iframe; ipureintro
     refine ⟨by word, by word, ?_⟩
     intro c hc; simp at hc; omega
   wp_for HI
-  have Hc6 : sint.Z cv.Clients'.len = 6 := by rw [Hcl] at Hclen; word
+  have Hc6 : sint.Z cv.Clients'.len = nC := by rw [Hcl] at Hclen; word
   wp_if_destruct
-  · have Hif' : sint.Z i < 6 := by rw [Hc6] at Hif; simpa using Hif
+  · have Hif' : sint.Z i < nC := by rw [Hc6] at Hif; simpa using Hif
     have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z cv.Clients'.len := ⟨Hi.1, by omega⟩
-    have Hi6 : sint.nat i < 6 := by word
-    have Hlk : clientsCfg[sint.nat i]? =
-        some ⟨decStr (21 + sint.nat i), ipOf (1 + sint.nat i), decStr (7601 + sint.nat i)⟩ := by
-      simp [clientsCfg, Hi6]
+    have Hi6 : sint.nat i < nC := by word
+    have Hlk := clientsCfg_get (sint.nat i) Hi6
     simp only [Hb, _root_.and_self, ↓reduceIte]
     icases ownSlice_elem_acc (sint.Z i) _ cv.Clients' _ clientsCfg Hi.1 Hlk $$ Hclients
       with ⟨#He, -⟩
@@ -149,17 +150,17 @@ theorem newProxy_proof
         have := (w64_21_inj (sint.nat i) c Hi6 (by word)).1 (by push_cast at h ⊢; exact h)
         omega
       subst hc'
-      rw [np_clientAddr]
+      rw [clientAddr_peer Hi6]
     · rename_i h
       have hci : c ≠ sint.nat i := by
         intro e; subst e; apply h; push_cast; rfl
       exact Hi.2.2 c (by word)
-  have HCM6 : ∀ c : Nat, c < 6 → M !! W64 (21 + c) = some (clientAddr c) :=
+  have HCM6 : ∀ c : Nat, c < nC → M !! W64 (21 + c) = some (clientAddr c) :=
     fun c hc => Hi.2.2 c (by word)
   ihave HI : (∃ (i : w64) (M : GMap w64 Loc) (γw : w64 → GName), "i" ∷ i_ptr ↦ i ∗
       "Hbmm" ∷ bmm ↦$ M ∗
       "#HM" ∷ ([∗map] p ↦ mu ∈ M, sync.isMutex mu (peerR γ k (cOf p) (γw p))) ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ 6 ∧
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ nC ∧
         (∀ c : Nat, c < sint.nat i → (M !! W64 (21 + c)).isSome) ∧
         (∀ p, (M !! p).isSome → ∃ c : Nat, c < sint.nat i ∧ p = W64 (21 + c))⌝ : IProp GF)
       $$ [i Hbmm]
@@ -172,12 +173,10 @@ theorem newProxy_proof
     · intro p hp; simp at hp
   wp_for HI
   wp_if_destruct
-  · have Hif' : sint.Z i < 6 := by rw [Hc6] at Hif; simpa using Hif
+  · have Hif' : sint.Z i < nC := by rw [Hc6] at Hif; simpa using Hif
     have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z cv.Clients'.len := ⟨Hi.1, by omega⟩
-    have Hi6 : sint.nat i < 6 := by word
-    have Hlk : clientsCfg[sint.nat i]? =
-        some ⟨decStr (21 + sint.nat i), ipOf (1 + sint.nat i), decStr (7601 + sint.nat i)⟩ := by
-      simp [clientsCfg, Hi6]
+    have Hi6 : sint.nat i < nC := by word
+    have Hlk := clientsCfg_get (sint.nat i) Hi6
     simp only [Hb, _root_.and_self, ↓reduceIte]
     icases ownSlice_elem_acc (sint.Z i) _ cv.Clients' _ clientsCfg Hi.1 Hlk $$ Hclients
       with ⟨#He, -⟩
@@ -235,10 +234,10 @@ theorem newProxy_proof
       · exact ⟨sint.nat i, by word, by subst e; push_cast; rfl⟩
       · obtain ⟨c, hc, he⟩ := Hi.2.2.2 p hp
         exact ⟨c, by word, he⟩
-  · have Hge : 6 ≤ sint.Z i := by
-      have : ¬ (sint.Z i < 6) := by rw [Hc6] at Hif; simpa using Hif
+  · have Hge : nC ≤ sint.Z i := by
+      have : ¬ (sint.Z i < nC) := by rw [Hc6] at Hif; simpa using Hif
       omega
-    have HBM6 := fun (c : Nat) (hc : c < 6) => Hi.2.2.1 c (by word)
+    have HBM6 := fun (c : Nat) (hc : c < nC) => Hi.2.2.1 c (by word)
     ihave HI : (∃ i : w64, "i" ∷ i_ptr ↦ i ∗ "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.nat i + 1 ≤ k⌝ : IProp GF)
       $$ [i]
     · iexists _; iframe; ipureintro; constructor <;> word
@@ -246,13 +245,9 @@ theorem newProxy_proof
     wp_if_destruct
     · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z cv.Peers'.len := ⟨Hi.1, by word⟩
       have Hj : sint.nat i < c.n := by word
-      have Hpc_lookup : (peersCfg c.n)[sint.nat i]? =
-          some ⟨decStr (sint.nat i + 1), ipOf (sint.nat i + 1), decStr (7606 + (sint.nat i + 1)),
-            decStr (7626 + (sint.nat i + 1))⟩ := by
-        simp [peersCfg, Hj]
-        rw [Nat.add_comm]; repeat' constructor
+      have Hpc_lookup := peersCfg_get (sint.nat i) (by rw [← Hk.1.n_eq]; exact Hj)
       simp only [Hb, _root_.and_self, ↓reduceIte]
-      icases ownSlice_elem_acc (sint.Z i) _ cv.Peers' _ (peersCfg c.n) Hi.1 Hpc_lookup $$ Hpeers
+      icases ownSlice_elem_acc (sint.Z i) _ cv.Peers' _ peersCfg Hi.1 Hpc_lookup $$ Hpeers
         with ⟨#He, -⟩
       iStructNamedPrefix He "E"
       wp_auto
@@ -297,6 +292,7 @@ theorem newProxy_proof
         ipersist buffioWriterMutexes; ipersist clientAddrList
         ipersist Hbmm; ipersist Hcm; ipersist Hrt; ipersist Hrp1
         ipersist Hls; ipersist Hps; ipersist Hds; ipersist Hdb
+        rw [show go!"0.0.0.0:" ++ fmt.decimalNat (quepaxa_dist.portNat (proxyAddr k)) = proxyLis k from rfl]
         imod np_sharedNet γ k pr_ptr rm wm bmm cm rt rp1 cb0 γw _ _
           (<[W8 2 := rp2]> (<[W8 1 := rp1]> ∅)) HBM6 HCM6 (by simp)
           $$ serverAddress incomingClientReaders Listener Hrm outgoingClientWriters

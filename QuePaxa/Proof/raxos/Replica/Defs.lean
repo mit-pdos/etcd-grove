@@ -11,6 +11,8 @@ public import QuePaxa.Proof.raxos.Proxy.Slots
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -60,7 +62,7 @@ def isRecorder (γ : QNames) (k : Nat) (re : Loc) : IProp GF :=
     re.[Recorder, go!"recorderToProxyChan"] ↦□ ch ∗ isChanBag γc ch (decisionP γ) ∗
     re.[Recorder, go!"name"] ↦□ (W64 k) ∗
     re.[Recorder, go!"instanceMutex"] ↦□ mu ∗ sync.isMutex mu (recInv γ k re) ∗
-    inv consN (consInv γ) ∗ ⌜1 ≤ k ∧ k ≤ 5⌝)
+    inv consN (consInv γ) ∗ ⌜1 ≤ k ∧ k ≤ nS⌝)
 
 instance decided_persistent' (γ : QNames) (i : Int) (ids : List GoString) :
     Persistent (decided (GF := GF) γ i ids) := by
@@ -76,8 +78,8 @@ instance isRecorder_persistent (γ : QNames) (k : Nat) (re : Loc) :
 instance spentLb_persistent' (γ : QNames) (m : Int) : Persistent (spentLb (GF := GF) γ m) := by
   unfold spentLb; infer_instance
 
-instance cfgVal_persistent (n : Nat) (cv : raxos.configuration.InstanceConfig) :
-    Persistent (cfgVal (GF := GF) n cv) := by
+instance cfgVal_persistent (cv : raxos.configuration.InstanceConfig) :
+    Persistent (cfgVal (GF := GF) cv) := by
   unfold cfgVal; infer_instance
 
 /-- The server's constant fields, its channels to and from the proxy, the configuration, the
@@ -85,7 +87,7 @@ shared invariants and protocols, the codec (persistent). -/
 def srvConsts (γ : QNames) (c : QConf) (k : Nat) (s : Loc) : IProp GF :=
   iprop(∃ (cv : raxos.configuration.InstanceConfig) (toProp fromProp toFetch fromFetch toDec : Loc)
       (γ1 γ2 γ4 γ5 γ6 : ChanNames),
-    s.[Server, go!"name"] ↦□ (W64 k) ∗ s.[Server, go!"cfg"] ↦□ cv ∗ cfgVal c.n cv ∗
+    s.[Server, go!"name"] ↦□ (W64 k) ∗ s.[Server, go!"cfg"] ↦□ cv ∗ cfgVal cv ∗
     s.[Server, go!"numProposers"] ↦□ (W64 (c.pipe + 4)) ∗
     s.[Server, go!"proxyToProposerChan"] ↦□ toProp ∗ isChanBag γ1 toProp (proposeReqP γ k) ∗
     s.[Server, go!"proposerToProxyChan"] ↦□ fromProp ∗ isChanBag γ2 fromProp (proposeRespP γ k) ∗

@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.LibDeps
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -38,10 +40,15 @@ theorem clientInProto_hs (γ : QNames) (cl k : Nat) (hk : k < 2 ^ 16) (cid : Nat
     refine ⟨hk, by simp, by simp⟩
   · iapply BigSepL.bigSepL_nil.2; iempintro
 
-theorem hs_bytes (k : Nat) (hk : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5) (x0 x1 : w8) :
+theorem hs_bytes (k : Nat) (hk : k < 2 ^ 16) (x0 x1 : w8) :
     ([x0, x1, W8 0, W8 0].set 0 (W8 (uint.Z (W16 (sint.Z (W64 k)))))).set 1
       (W8 (uint.Z (W16 (sint.Z (W64 k)) >>> W64 8))) = hs k := by
-  rcases hk with rfl | rfl | rfl | rfl | rfl <;> rfl
+  have e0 : sint.Z (W64 (k : Int)) = k := by word
+  rw [e0]
+  simp only [List.set, hs, List.cons.injEq, and_true]
+  constructor
+  · word
+  · word
 
 theorem connectToClient_proof : connectToClient.spec (GF := GF) (hG := hG) := by
   intro γ c k pr cl
@@ -57,9 +64,9 @@ theorem connectToClient_proof : connectToClient.spec (GF := GF) (hG := hG) := by
   ihave Hsl := slice_array b_ptr 4 _ (by decide) $$ b
   ihave #Hproto : addrProto (clientAddr cl) (clientInProto γ cl) silentProto $$ [Hf]
   · unfold sharedFacts netProtos
-    icases Hf with ⟨-, -, -, ⟨-, -, #Hp, -⟩, -⟩
+    icases Hf with ⟨-, -, -, ⟨#Hp, -⟩, -⟩
     ihave Hp := BigSepL.bigSepL_lookup (Φ := fun _ c => addrProto (GF := GF) (clientAddr c)
-      (clientInProto γ c) silentProto) (show (List.range 6)[cl]? = some cl by simp [hcl]) $$ Hp
+      (clientInProto γ c) silentProto) (show (List.range nC)[cl]? = some cl by simp [hcl]) $$ Hp
     iexact Hp
   ihave HI : iprop(∃ x0 x1 : w8, slice.mk b_ptr (W64 4) (W64 4) ↦* [x0, x1, W8 0, W8 0]) $$ [Hsl]
   · iexists W8 0, W8 0
@@ -114,9 +121,9 @@ theorem connectToClient_proof : connectToClient.spec (GF := GF) (hG := hG) := by
     wp_apply wp_store_slice_index _ _ _ _ $$ [Hsl] as Hsl
     · iframe Hsl; ipureintro
       simp
-    ihave %Hk : ⌜k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5⌝ $$ [Hf]
+    ihave %Hk : ⌜k < 2 ^ 16⌝ $$ [Hf]
     · unfold sharedFacts; icases Hf with ⟨%Hk, -⟩; ipureintro
-      obtain ⟨⟨hn, -⟩, h1, h2⟩ := Hk; omega
+      obtain ⟨hok, h1, h2⟩ := Hk; have := hok.n_le; omega
     rw [hs_bytes k Hk]
     ihave #Hhs := clientInProto_hs γ cl k (by omega) cn
     ihave #Hpoll : isPkgInit (PROP := IProp GF) pkg_id.internal.poll $$ []

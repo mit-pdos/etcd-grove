@@ -1,6 +1,6 @@
 /-
 Package `proxy`: pure facts of epoch summaries (`summaryId p` of a permutation `p` of the
-replicas): its digits, its length (a command of at least 9 bytes).
+replicas): its digits, its length (at most `5 + 4 · 255` bytes).
 -/
 module
 
@@ -11,29 +11,11 @@ public import Perennial.Proof.internal.strconv.FormatBasics
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 namespace Perennial.raxos
 
 open Perennial.raxos.pure Perennial.raxos.msg
-
-theorem decimal_digit (x : Nat) (h1 : 1 ≤ x) (h5 : x ≤ 5) : decimal x = [W8 (48 + (x : Int))] := by
-  simp only [decimal, Nat.toString_eq_ofList_toDigits, String.toUTF8_eq_toByteArray,
-    String.toByteArray_ofList]
-  rw [Nat.toDigits_of_lt_base (by omega)]
-  have : x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl
-  · rw [Nat.digitChar_eq_one.2 rfl]; decide +kernel
-  · rw [Nat.digitChar_eq_two.2 rfl]; decide +kernel
-  · rw [Nat.digitChar_eq_three.2 rfl]; decide +kernel
-  · rw [Nat.digitChar_eq_four.2 rfl]; decide +kernel
-  · rw [Nat.digitChar_eq_five.2 rfl]; decide +kernel
-theorem decimal_small (x : Nat) (h1 : 1 ≤ x) (h5 : x ≤ 5) :
-    W8 44 ∉ decimal x ∧ hyp.strconv.smallDigits (decimal x) ∧ hyp.strconv.decVal (decimal x) = x := by
-  rw [decimal_digit x h1 h5]
-  have : x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 := by omega
-  unfold hyp.strconv.smallDigits hyp.strconv.decVal
-  rcases this with rfl | rfl | rfl | rfl | rfl <;> simp <;> decide
-
-/-! ### `decimal` of any number (`FormatInt` and `Atoi` of replica names `1..255`) -/
 
 /-- A one-digit number's string: its digit's character. -/
 theorem decimal_lt10 (d : Nat) (h : d < 10) : decimal d = [internal.strconv.digitChar d] := by
@@ -144,41 +126,45 @@ theorem isPerm_mem (n : Nat) (q : List Nat) (hq : isPerm n q) (x : Nat) :
 theorem isPerm_length (n : Nat) (q : List Nat) (hq : isPerm n q) : q.length = n := by
   unfold isPerm at hq; rw [hq.length_eq]; simp
 
-theorem summaryId_length (p : List Nat) (hp : ∀ x ∈ p, 1 ≤ x ∧ x ≤ 5) :
-    (summaryId p).length = 5 + (2 * p.length - 1) := by
+/-- An epoch summary of replicas below `1000` (three digits each): `"Epoch"`, the digits, the
+commas. -/
+theorem summaryId_length_le (p : List Nat) (hp : ∀ x ∈ p, x < 1000) :
+    (summaryId p).length ≤ 5 + 4 * p.length := by
   unfold summaryId
   simp only [List.length_append]
-  congr 1
-  induction p with
-  | nil => rfl
-  | cons a l ih =>
-    cases l with
-    | nil =>
-      simp only [List.map_cons, List.map_nil, List.intersperse_singleton, List.flatten_cons,
-        List.flatten_nil, List.append_nil, List.length_cons, List.length_nil]
-      rw [decimal_digit a (hp a (by simp)).1 (hp a (by simp)).2]; rfl
-    | cons b l' =>
-      simp only [List.map_cons, List.intersperse_cons_cons, List.flatten_cons, List.length_append]
-      have := ih (fun x hx => hp x (List.mem_cons_of_mem _ hx))
-      simp only [List.map_cons, List.length_cons] at this
-      rw [this, decimal_digit a (hp a (by simp)).1 (hp a (by simp)).2]
-      simp; omega
+  have : (List.intersperse go!"," (p.map decimal)).flatten.length ≤ 4 * p.length := by
+    induction p with
+    | nil => simp
+    | cons a l ih =>
+      have ha := decimal_length_le 2 a (by have := hp a (by simp); omega)
+      have ih' := ih (fun x hx => hp x (List.mem_cons_of_mem _ hx))
+      cases l with
+      | nil => simp only [List.map_cons, List.map_nil, List.intersperse_singleton,
+          List.flatten_cons, List.flatten_nil, List.append_nil, List.length_cons,
+          List.length_nil] at ha ⊢; omega
+      | cons b l' =>
+        simp only [List.map_cons, List.intersperse_cons_cons, List.flatten_cons,
+          List.length_append, List.length_cons, List.length_nil] at ih' ⊢
+        have hc : (go!"," : GoString).length = 1 := rfl
+        simp only [hc] at *
+        omega
+  have h5 : (go!"Epoch" : GoString).length = 5 := rfl
+  omega
 
-theorem sumPerm_small (p : List Nat) (hp : sumPerm p) : ∀ x ∈ p, 1 ≤ x ∧ x ≤ 5 := by
+theorem sumPerm_small (p : List Nat) (hp : sumPerm p) : ∀ x ∈ p, 1 ≤ x ∧ x ≤ 255 := by
   intro x hx
-  rcases hp with h | h
-  · have := (isPerm_mem 3 p h x).1 hx; omega
-  · have := (isPerm_mem 5 p h x).1 hx; omega
+  obtain ⟨n, h1, h2, h⟩ := hp
+  have := (isPerm_mem n p h x).1 hx; omega
 
-theorem sumPerm_length (p : List Nat) (hp : sumPerm p) : 3 ≤ p.length ∧ p.length ≤ 5 := by
-  rcases hp with h | h <;> rw [isPerm_length _ _ h] <;> omega
+theorem sumPerm_length (p : List Nat) (hp : sumPerm p) : 1 ≤ p.length ∧ p.length ≤ 255 := by
+  obtain ⟨n, h1, h2, h⟩ := hp
+  rw [isPerm_length _ _ h]; omega
 
-/-- A summary is a command of at least 9 bytes. -/
-theorem summaryId_cmdOk (p : List Nat) (hp : sumPerm p) : cmdOk (summaryId p) := by
-  unfold cmdOk
-  rw [summaryId_length p (sumPerm_small p hp)]
+/-- **An epoch summary's id is at most `5 + 4 · 255` bytes.** -/
+theorem summaryId_len (p : List Nat) (hp : sumPerm p) : (summaryId p).length ≤ 1025 := by
+  have h := summaryId_length_le p (fun x hx => by have := sumPerm_small p hp x hx; omega)
   have := sumPerm_length p hp
-  simp [keyLen]; omega
+  omega
 
 set_option linter.deprecated false in
 theorem varint_length_le (k : Nat) : ∀ v, v < 128 ^ (k + 1) → (varint v).length ≤ k + 1 := by
@@ -202,19 +188,17 @@ theorem ascii_strOk' (s : GoString) (h : asciiOk s) : strOk s := by
     unfold validUtf8
     simp only [show c.toNat < 0x80 from hc, ↓reduceIte]
     exact ih hr
-theorem fBytes_length (n : Nat) (b : List w8) (hn : n < 16) (hb : b.length < 128) :
-    (fBytes n b).length ≤ 2 + b.length := by
+theorem fBytes_length (n : Nat) (b : List w8) (hn : n < 16) (hb : b.length < 16384) :
+    (fBytes n b).length ≤ 3 + b.length := by
   unfold fBytes tag
   rw [List.length_append, List.length_append]
   have h1 := varint_length_le 0 (n * 8 + 2) (by omega)
-  have h2 := varint_length_le 0 b.length (by omega)
+  have h2 := varint_length_le 1 b.length (by omega)
   omega
 theorem summary_batchFit (p : List Nat) (hp : sumPerm p) :
     batchFit ⟨summaryId p, -1, [summaryId p]⟩ := by
-  have hl := summaryId_length p (sumPerm_small p hp)
-  have hpl := sumPerm_length p hp
-  have hx : (summaryId p).length < 20 := by omega
-  have hne : summaryId p ≠ [] := by intro h; rw [h] at hl; simp at hl; omega
+  have hx := summaryId_len p hp
+  have hne : summaryId p ≠ [] := by unfold summaryId; simp
   have hs := ascii_strOk' _ (sumid.summaryId_ascii p)
   refine ⟨⟨⟨by show (-2 ^ 63 : Int) ≤ -1; decide, by show (-1 : Int) < 2 ^ 63; decide⟩, hs,
     by simpa using hs⟩, ?_⟩

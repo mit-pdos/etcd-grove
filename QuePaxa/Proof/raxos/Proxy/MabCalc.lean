@@ -13,6 +13,8 @@ public import Perennial.Proof.time.Results
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

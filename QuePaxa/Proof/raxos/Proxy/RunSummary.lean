@@ -12,6 +12,8 @@ public import QuePaxa.Proof.raxos.Proxy.SliceLit
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -64,7 +66,7 @@ theorem wp_proposePreviousEpochSummary
   iunfold sharedConsts at Hc2
   icases Hc2 with ⟨#Hname, -, -, -, #Hmode, -, #Hep, #Hnr⟩
   have Hok := Hi.1
-  unfold QConf.ok at Hok
+  unfold QConf.ok QConf.okFor QConf.valid at Hok
   wp_auto
   have Hepv : sint.Z (W64 (cf.ep : Int)) = cf.ep := by word
   have Hep0 : ¬ sint.Z (W64 (cf.ep : Int)) = 0 := by omega
@@ -78,7 +80,7 @@ theorem wp_proposePreviousEpochSummary
     as %p ⟨%Hp, Hlog, Hepo⟩
   · iframe #; iframe; ipureintro
     exact ⟨Hi.1.valid, Hi.2.1, Hi.2.2.1, by rw [Hd]; exact Hss.1, by rw [Hd]; omega⟩
-  have Hsp : sumPerm p := by unfold sumPerm; rcases Hok.1 with h | h <;> rw [h] at Hp <;> simp [Hp]
+  have Hsp : sumPerm p := ⟨cf.n, by omega, by omega, Hp⟩
   wp_apply (wp_slice_make2 (V := GoString)) as %sp0 ⟨-, -⟩
   · ipureintro; word
   wp_apply (wp_slice_make2 (V := raxos.proto.client.ClientBatch)) as %bp0 ⟨Hbp0, Hbp0cap⟩
@@ -139,7 +141,7 @@ theorem wp_proposePreviousEpochSummary
   icases Hdec with ⟨%ls, %ps, %ds, %rs, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap, Hrs, %Hrsl⟩
   subst Hbl
   imod (rs_cons_init γ cf (k : Int) (sint.Z i) [summaryId p] (decide (q.head? = some k)) Hi.1
-    (by simp) (by simp) (fun _ => ⟨p, Hp, rfl⟩)) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, Hresp⟩
+    (by simp) ⟨by simp, Or.inl (by simp)⟩ (fun _ => ⟨p, Hp, rfl⟩)) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, Hresp⟩
   · iapply BigSepL.bigSepL_singleton.2
     iexists _; iexact Hreg
   ipersist Hbp1

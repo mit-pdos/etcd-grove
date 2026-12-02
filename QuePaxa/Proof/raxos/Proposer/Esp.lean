@@ -13,12 +13,13 @@ proposer's copy). Any error is returned as is, the reply `nil`.
 module
 
 public import QuePaxa.Proof.raxos.Wire
-public import QuePaxa.Proof.raxos.Proposer.Strings
 public import QuePaxa.Proof.raxos.Cons.Short
 public import Proof.context.LibKeysChain
 public import QuePaxa.Proof.raxos.Proto
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -46,7 +47,7 @@ theorem prop_init_len (γ : QNames) (i me : Int) (ids : List GoString) (lead : B
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.init i me ids lead) ={⊤}=∗ ⌜ids.length ≤ 50⌝ := by
   iintro #Hinv H
   imod (init_short γ ⊤ CoPset.subseteq_top i me ids lead) $$ Hinv H with ⟨%h, -⟩
-  imodintro; ipureintro; exact h
+  imodintro; ipureintro; exact h.1
 
 /-- `decideds_idsShort` at the heap's invariants. -/
 theorem prop_decideds_idsShort (γ : QNames) (ds : List DSlot) :

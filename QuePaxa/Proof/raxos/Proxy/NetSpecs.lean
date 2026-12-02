@@ -29,6 +29,8 @@ public import Perennial.Proof.time
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -44,17 +46,46 @@ section names
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 
 /-- Client `cl`'s peer name, as `connectToClient`'s map keys see it. -/
-theorem peer_w64 (cl : Nat) (hcl : cl < 6) : W64 (sint.Z (W32 (21 + cl))) = W64 (21 + cl) := by
-  rcases cl with _ | _ | _ | _ | _ | _ | cl <;> first | rfl | omega
+theorem peer_w64 (cl : Nat) (hcl : cl < nC) : W64 (sint.Z (W32 (21 + cl))) = W64 (21 + cl) := by
+  have := nC_lt
+  have h : sint.Z (W32 (21 + (cl : Int))) = 21 + (cl : Int) := by word
+  push_cast; rw [h]
 
-/-- Client `cl`'s handshake. -/
-theorem hs_client (cl : Nat) (hcl : cl < 6) : hs (21 + cl) = [W8 (21 + cl), W8 0, W8 0, W8 0] := by
-  rcases cl with _ | _ | _ | _ | _ | _ | cl <;> first | rfl | omega
+/-- Client `cl`'s handshake: its name's two low bytes, then two zeros. -/
+theorem hs_client (cl : Nat) :
+    hs (21 + cl) = [W8 (((21 + cl) % 256 : Nat) : Int), W8 (((21 + cl) / 256 % 256 : Nat) : Int),
+      W8 0, W8 0] := rfl
+
+/-- The accept routine's decoding of a handshake of a name below `2 ^ 16`. -/
+theorem hs_decode16 (n : Nat) (hn : n < 65536) :
+    W32 (uint.Z (W16 (uint.Z (W8 ((n % 256 : Nat) : Int))) |||
+      W16 (uint.Z (W8 ((n / 256 % 256 : Nat) : Int))) <<< W64 8)) = W32 (n : Int) := by
+  have e1 : W16 (uint.Z (W8 ((n % 256 : Nat) : Int))) = BitVec.ofNat 16 (n % 256) := by
+    apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; word
+  have e2 : W16 (uint.Z (W8 ((n / 256 % 256 : Nat) : Int))) = BitVec.ofNat 16 (n / 256 % 256) := by
+    apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; word
+  have key : ∀ x : BitVec 16, BitVec.setWidth 16 (BitVec.setWidth 8 x) |||
+      BitVec.setWidth 16 (BitVec.setWidth 8 (x >>> 8)) <<< (8#64) = x := by
+    intro x; bv_decide
+  have e3 : BitVec.ofNat 16 (n % 256) ||| BitVec.ofNat 16 (n / 256 % 256) <<< W64 8 =
+      BitVec.ofNat 16 n := by
+    have k := key (BitVec.ofNat 16 n)
+    have a1 : BitVec.setWidth 16 (BitVec.setWidth 8 (BitVec.ofNat 16 n)) = BitVec.ofNat 16 (n % 256) := by
+      apply BitVec.eq_of_toNat_eq; simp
+    have a2 : BitVec.setWidth 16 (BitVec.setWidth 8 (BitVec.ofNat 16 n >>> 8)) =
+        BitVec.ofNat 16 (n / 256 % 256) := by
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
+    rw [a1, a2] at k
+    exact k
+  rw [e1, e2, e3]
+  apply BitVec.eq_of_toNat_eq; word
 
 /-- The accept routine's decoding of client `cl`'s handshake. -/
-theorem hs_decode (cl : Nat) (hcl : cl < 6) :
-    W32 (uint.Z (W16 (uint.Z (W8 (21 + cl))) ||| W16 (uint.Z (W8 0)) <<< W64 8)) = W32 (21 + cl) := by
-  rcases cl with _ | _ | _ | _ | _ | _ | cl <;> first | decide | omega
+theorem hs_decode (cl : Nat) (hcl : cl < nC) :
+    W32 (uint.Z (W16 (uint.Z (W8 (((21 + cl) % 256 : Nat) : Int))) |||
+      W16 (uint.Z (W8 (((21 + cl) / 256 % 256 : Nat) : Int))) <<< W64 8)) = W32 (21 + cl) := by
+  have := nC_lt
+  rw [hs_decode16 (21 + cl) (by omega)]; push_cast; rfl
 
 end names
 
@@ -102,7 +133,7 @@ abbrev connectionListener.spec : Prop :=
 /-- `pr.connectToClient(21 + cl)`: dial client `cl` back, publish the writer. -/
 abbrev connectToClient.spec : Prop :=
   ∀ (γ : QNames) (c : QConf) (k : Nat) (pr : Loc) (cl : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proxyShared γ c k pr ∗ ⌜cl < 6⌝ }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proxyShared γ c k pr ∗ ⌜cl < nC⌝ }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"connectToClient"))
       (Val #(W32 (21 + cl))))
   {{ RET #(); True }}

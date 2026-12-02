@@ -7,6 +7,8 @@ public import QuePaxa.Proof.raxos.Proxy.Defs
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -30,7 +32,7 @@ theorem wp_sendMessage (γ : QNames) (pr och : Loc) (γo : ChanNames) (peer : w6
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         pr.[Proxy, go!"outgoingMessageChan"] ↦□ och ∗ isChanBag γo och (outP γ) ∗
         ⌜rp.Code' = W8 1 ∧ rp.Obj' = interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #l ∧
-          c < 6 ∧ sint.Z peer = clientName c⌝ ∗
+          c < nC ∧ sint.Z peer = clientName c⌝ ∗
         ⌜batchOk ⟨x, clientName c, [r]⟩ ∧ (encBatch ⟨x, clientName c, [r]⟩).length < 2 ^ 48⌝ ∗
         cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩) ∗ opAns γ x r }}
       (App (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"sendMessage")) (Val #peer)) (Val #rp))
@@ -55,7 +57,7 @@ theorem wp_sendMessage (γ : QNames) (pr och : Loc) (γo : ChanNames) (peer : w6
 def ansP (γ : QNames) (l : Loc) (o : raxos.proto.client.ClientBatch) : IProp GF :=
   iprop(⌜sint.Z o.Sender' = -1⌝ ∨
     ∃ c x r, cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩) ∗ opAns γ x r ∗
-      ⌜c < 6 ∧ sint.Z o.Sender' = clientName c ∧ batchOk ⟨x, clientName c, [r]⟩ ∧
+      ⌜c < nC ∧ sint.Z o.Sender' = clientName c ∧ batchOk ⟨x, clientName c, [r]⟩ ∧
         (encBatch ⟨x, clientName c, [r]⟩).length < 2 ^ 48⌝)
 
 instance ansP_persistent (γ : QNames) (l : Loc) (o : raxos.proto.client.ClientBatch) :

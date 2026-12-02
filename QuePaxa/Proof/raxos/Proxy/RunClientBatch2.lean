@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.Proxy.RunClientBatch
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -63,7 +65,7 @@ theorem wp_handleClientBatch
   iunfold sharedFacts at Hfacts
   icases Hfacts with ⟨%Hk, #Hcons, #Hsmri, -, #Hnil, #Hsp0, #Hconf⟩
   have Hok := Hk.1
-  unfold QConf.ok at Hok
+  unfold QConf.ok QConf.okFor QConf.valid at Hok
   ihave #Hconsts0 := Hconsts
   iunfold sharedConsts at Hconsts
   icases Hconsts with ⟨#Hname, #Hcode, #Hbsz, #Hpipe, #Hlm, #Hlt, #Hes, #Hnr⟩
@@ -84,7 +86,7 @@ theorem wp_handleClientBatch
   icases Hrep' with ⟨%_ps, %Hvb, -⟩
   wp_auto
   wp_apply (store_add_proof γ γs cb v b) $$ [] as #Hhas
-  · unfold isStore; iframe #; ipureintro; exact Hbok
+  · unfold isStore; iframe #; ipureintro; exact Hbok.1
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.string))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoString) (t := go.string) [v.Id']
@@ -96,7 +98,7 @@ theorem wp_handleClientBatch
   wp_apply wp_slice_append (V := GoString) _ _ _ _ (DFrac.own 1) $$ [$Htbs $Htbcap $Hlit]
     as %tb1 ⟨Htbs, Htbcap, -⟩
   ihave Hids := (BigSepL.bigSepL_snoc).2 $$ [$Hids]
-  · iunfold idP; unfold storeHas; iframe Hhas; iexists b; iframe Hreg; ipureintro; exact ⟨Hbok, rfl⟩
+  · iunfold idP; unfold storeHas; iframe Hhas; iexists b; iframe Hreg; ipureintro; exact ⟨Hbok.1, rfl, Hbok.2⟩
   rw [Hvb.2.1]
   wp_apply time.wp_Now as %tn -
   wp_apply time.Time.wp_Sub as %d -

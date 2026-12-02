@@ -5,9 +5,11 @@ in a request, a recorder reply, and their persistence.
 module
 
 public import QuePaxa.Proof.raxos.Wire
-public import QuePaxa.Proof.raxos.Proposer.Strings
+public import QuePaxa.Proof.raxos.Proto
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -38,15 +40,32 @@ theorem rep_set_step {A : Type} (a z : A) (n m : Nat) (h : n < m) :
 
 /-- The configuration's replica count as a Go `int`. -/
 theorem conf_n_sint (c : QConf) (hc : c.ok) :
-    sint.Z (W64 c.n) = c.n ∧ 3 ≤ c.n ∧ c.n ≤ 5 := by
-  rcases hc.1 with h | h <;> rw [h] <;> exact ⟨rfl, by omega, by omega⟩
+    sint.Z (W64 c.n) = c.n ∧ 1 ≤ c.n ∧ c.n ≤ 255 := by
+  have h1 := hc.n_pos; have h2 := hc.n_le
+  exact ⟨by word, h1, h2⟩
 
 /-- A majority of the configuration's replicas (`numReplicas/2+1`) as a Go `int`. -/
 theorem conf_maj_sint (c : QConf) (hc : c.ok) :
     BitVec.sdiv (W64 c.n) (W64 2) + W64 1 = W64 ((c.n / 2 + 1 : Nat) : Int) ∧
       sint.Z (W64 ((c.n / 2 + 1 : Nat) : Int)) = ((c.n / 2 + 1 : Nat) : Int) ∧
-      c.n / 2 + 1 < c.n := by
-  rcases hc.1 with h | h <;> rw [h] <;> exact ⟨by decide, rfl, by omega⟩
+      c.n / 2 + 1 ≤ c.n := by
+  have h1 := hc.n_pos; have h2 := hc.n_le
+  refine ⟨?_, by word, by omega⟩
+  have e1 : (W64 (c.n : Int)).toNat = c.n := by simp only [W64, BitVec.toNat_ofInt]; omega
+  have hm : (W64 (c.n : Int)).msb = false := by
+    rw [BitVec.msb_eq_decide, e1]; simp only [decide_eq_false_iff_not, Nat.not_le]; omega
+  have hd : BitVec.sdiv (W64 (c.n : Int)) (W64 2) = BitVec.udiv (W64 (c.n : Int)) (W64 2) := by
+    rw [BitVec.sdiv_eq, hm]; rfl
+  rw [hd]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_add, show BitVec.udiv (W64 (c.n : Int)) (W64 2) = W64 (c.n : Int) / W64 2 from rfl,
+    BitVec.toNat_udiv, e1]
+  have e4 : (W64 ((c.n / 2 + 1 : Nat) : Int)).toNat = c.n / 2 + 1 := by
+    simp only [W64, BitVec.toNat_ofInt]; omega
+  rw [e4]
+  have e2 : (W64 2).toNat = 2 := rfl
+  have e3 : (W64 1).toNat = 1 := rfl
+  rw [e2, e3]; omega
 
 theorem sint_of_nat (a : w64) (n : Nat) (h : n = sint.nat a) (h0 : 0 ≤ sint.Z a) :
     sint.Z a = n := by

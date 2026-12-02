@@ -122,9 +122,9 @@ def summaryId (p : List Nat) : GoString :=
 /-- `p` orders the replicas `1..n` (a permutation). -/
 def isPerm (n : Nat) (p : List Nat) : Prop := p.Perm (List.range' 1 n)
 
-/-- A summary's order of a deployment's replicas: a permutation of `1..3` or `1..5` (its id
-`summaryId p` is at least 10 bytes: the store's command slicing needs 9). -/
-def sumPerm (p : List Nat) : Prop := isPerm 3 p ∨ isPerm 5 p
+/-- A summary's order of a configuration's replicas: a permutation of `1..n`, `n` from 1 to 255
+(the configuration's `N`). -/
+def sumPerm (p : List Nat) : Prop := ∃ n, 1 ≤ n ∧ n ≤ 255 ∧ isPerm n p
 
 /-- The round-robin leader of slot `i` (`getLeaderSequence(i)[0]` for the first `2n` epochs:
 the replicas rotated by `epoch % n`). -/

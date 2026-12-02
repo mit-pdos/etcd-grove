@@ -13,6 +13,8 @@ public import QuePaxa.GeneratedProof.raxos.common
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -61,7 +63,7 @@ instance knownP_persistent (γ : QNames) (Bm : GMap GoString Batch) :
 
 /-- An id the proxy may propose: in the store, a registered well-formed batch's (persistent). -/
 def idP (γ : QNames) (γs : GName) (x : GoString) : IProp GF :=
-  iprop(storeHasDef γs x ∗ ∃ b, batchReg γ x b ∗ ⌜batchFit b ∧ b.id = x⌝)
+  iprop(storeHasDef γs x ∗ ∃ b, batchReg γ x b ∗ ⌜batchFit b ∧ b.id = x ∧ x.length ≤ 32⌝)
 
 /-- Slot `i` of the replicated log, decided `ids` (`some ids`) or not (`none`, then its
 proposed ids, if any, are proposable ids, but at a summary slot: its proposal is an epoch
@@ -86,7 +88,7 @@ output's answer (persistent), frozen (`cbRoC`), well formed and short: it marsha
 def outP (γ : QNames) (v : raxos.common.OutgoingRPC) : IProp GF :=
   iprop(∃ (rp : raxos.common.RPCPair) (l : Loc) (c : Nat) (x r : GoString), v.RpcPair' ↦□ rp ∗
     ⌜rp.Code' = W8 1 ∧ rp.Obj' = interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #l ∧
-      c < 6 ∧ sint.Z v.Peer' = clientName c⌝ ∗
+      c < nC ∧ sint.Z v.Peer' = clientName c⌝ ∗
     ⌜batchOk ⟨x, clientName c, [r]⟩ ∧ (encBatch ⟨x, clientName c, [r]⟩).length < 2 ^ 48⌝ ∗
     cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩) ∗ opAns γ x r)
 
@@ -100,7 +102,7 @@ def smrP (γ : QNames) (pr bm ebm : Loc) (L : List (Option (List GoString))) (c 
       ∀ i (h : i < D.length), L[i + 1]? = some (some D[i])⌝ ∗
     execLb γ D ∗ kvOwn bm (execLog (fun x => Bm !! x) D).store ∗ ebm ↦$ E ∗
     ⌜doneRel E (execLog (fun x => Bm !! x) D).done⌝ ∗ knownP γ Bm ∗
-    ⌜(∀ x b, Bm !! x = some b → ∀ c ∈ b.cmds, cmdOk c) ∧ (∀ x b, Bm !! x = some b → b.id = x) ∧
+    ⌜(∀ x b, Bm !! x = some b → b.sender ≠ -1 → ∀ c ∈ b.cmds, cmdOk c) ∧ (∀ x b, Bm !! x = some b → b.id = x) ∧
       ∀ x ∈ D.flatten, (Bm !! x).isSome⌝)
 
 /-! ## The proxy's state (the bodies of the slots `proxyOwn`, `proxyShared`) -/

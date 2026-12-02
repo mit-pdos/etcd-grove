@@ -11,6 +11,8 @@ public import QuePaxa.Proof.raxos.Cons.Short
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -138,7 +140,7 @@ theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm
           "j" ∷ j_ptr ↦ j ∗ "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z s.decidedBatch'.len⌝ ∗
           "#HknownN" ∷ knownP γ Bn ∗
           "%HBn" ∷ ⌜(∀ y c, Bm' !! y = some c → Bn !! y = some c) ∧
-            (∀ y c, Bn !! y = some c → ∀ m ∈ c.cmds, cmdOk m) ∧ (∀ y c, Bn !! y = some c → c.id = y) ∧
+            (∀ y c, Bn !! y = some c → c.sender ≠ -1 → ∀ m ∈ c.cmds, cmdOk m) ∧ (∀ y c, Bn !! y = some c → c.id = y) ∧
             ∀ x ∈ ids.take (sint.nat j), (Bn !! x).isSome⌝ ∗
           "#Hhas" ∷ [∗list] x ∈ ids.take (sint.nat j), storeHas γs x : IProp GF) $$ [j]
       · iexists W64 0, Bm'
@@ -241,7 +243,7 @@ theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm
         rw [Hcongr]
         repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
         wp_apply wp_executeClientBatches γ γs pr cb bm ebm s.decidedBatch' ids Bn _ E HE HBn.2.2.2
-          (fun x b h _ => HBn.2.1 x b h) HBn.2.2.1 $$ [Hm Hkv] as %rs %outs ⟨%E', Hm, %HE', Hkv, Hrs, Houts, %Hsto⟩
+          HBn.2.1 HBn.2.2.1 $$ [Hm Hkv] as %rs %outs ⟨%E', Hm, %HE', Hkv, Hrs, Houts, %Hsto⟩
         · iframe Hcb Hst Hbm Hebm Hm Hkv Hids Hhas HknownN
         wp_apply (lc := 2) wp_time_Now as %tn _
         -- the ghost commit of the slot

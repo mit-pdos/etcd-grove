@@ -9,6 +9,8 @@ public import QuePaxa.Proof.raxos.Proxy.RunDefs
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -31,12 +33,12 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 attribute [local instance] HeapGS.goose_globalGS
 
-theorem rc_msWait_nonneg (p c : w64) (t r : Nat) (ht : t ≤ 40000) (hr : r ≤ 4)
+theorem rc_msWait_nonneg (p c : w64) (t r : Nat) (ht : t ≤ 40000) (hr : r ≤ 254)
     (h1 : 0 ≤ sint.Z c) (h2 : sint.Z p ≤ 1000000) (h3 : sint.Z c < sint.Z p) :
     0 ≤ sint.Z (W64 ((t : Int) * (r : Int)) * (p - c)) := by
   have hpc : sint.Z (p - c) = sint.Z p - sint.Z c := by word
-  have htr : (t : Int) * r ≤ 160000 := by
-    have := Int.mul_le_mul (a := (t : Int)) (b := (r : Int)) (c := 40000) (d := 4) (by omega)
+  have htr : (t : Int) * r ≤ 10160000 := by
+    have := Int.mul_le_mul (a := (t : Int)) (b := (r : Int)) (c := 40000) (d := 254) (by omega)
       (by omega) (by omega) (by omega)
     omega
   have htr0 : 0 ≤ (t : Int) * r := Int.mul_nonneg (by omega) (by omega)

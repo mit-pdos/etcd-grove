@@ -16,11 +16,11 @@ channels and a shared batch store. Package `proxy` proves the proxy (and the sto
 * **the proxy's constructor and entry points** (`NewProxy`, `Proxy.NetworkInit`, `Proxy.Run`),
   over the sealed slots `proxyOwn` and `proxyShared` of package `proxy`;
 * **the server's boot** (`raxos.New`, `Server.NetworkInit`, `Server.StartProposers`, `Server.Run`,
-  what `kit.go`'s `serve` calls), over the sealed slots `serverNew`, `serverNet`, `serverProp` of
+  what the driver's `runReplica` calls), over the sealed slots `serverNew`, `serverNet`, `serverProp` of
   package `replica`, from the replica's share `replicaRes γ k`.
 
-Changed against the lab (notes/dsv-quepaxa.md): the configuration's addresses are `kit.go`'s
-(`127.0.0.1`, distinct ports); the gRPC vocabulary is the hypotheses' (`Hyp.lean`); no `nodeIp`
+Changed against the lab (notes/dsv-quepaxa.md): the configuration's addresses are the
+deployment's (`QpCfg`); the gRPC vocabulary is the hypotheses' (`Hyp.lean`); no `nodeIp`
 (`Net/` has no node IPs); `ClientBatchStore`'s points-to is Perennial's generated one (`sync.Map`
 is a translated struct there: the lab's `StoreInst.lean` is not needed).
 -/
@@ -29,8 +29,11 @@ module
 public import QuePaxa.Proof.raxos.Proto
 public import QuePaxa.Proof.raxos.MsgSize
 public import QuePaxa.GeneratedProof.raxos.configuration
+public import QuePaxa.Proof.raxos.examples.quepaxanet.config
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -69,34 +72,72 @@ instance FetchResposne.countable : Pos.Countable FetchResposne :=
 
 end countable
 
-/-! ## The configuration (`kit.go`'s `config`) -/
+/-! ## The configuration (`quepaxanet.config(d)`, `examples/quepaxanet/config.lean`) -/
 
-/-- Every node's IP as configured (`kit.go`'s address lists: `127.0.0.1`). -/
-def ipOf (_k : Nat) : GoString := go!"127.0.0.1"
+/-- The configured replicas (`config(d)`'s `Peers`): server `j`'s replica `j + 1` at `j`, at its
+proxy's host with its proxy's and its recorder's ports. -/
+abbrev peersCfg [GooseExts] : List raxos.configuration.ReplicaInstance := QpCfg.cfgD.peersCfg
 
-section cfg
-variable [GooseExts]
+/-- The configured clients (`config(d)`'s `Clients`): client `c` named `21 + c` at `clientAddr c`. -/
+abbrev clientsCfg [GooseExts] : List raxos.configuration.ClientInstance := QpCfg.cfgD.clientsCfg
 
-/-- The configured replicas (`config`'s `Peers`): `1..n`. -/
-def peersCfg (n : Nat) : List raxos.configuration.ReplicaInstance :=
-  (List.range' 1 n).map (fun k => ⟨decStr k, ipOf k, decStr (7606 + k), decStr (7626 + k)⟩)
+open quepaxa_dist in
+/-- Replica `j + 1`'s configured entry. -/
+theorem peersCfg_get [GooseExts] (j : Nat) (h : j < nS) :
+    peersCfg[j]? = some ⟨decStr (j + 1), hostOf (proxyAddr (j + 1)),
+      fmt.decimalNat (portNat (proxyAddr (j + 1))), fmt.decimalNat (portNat (recAddr (j + 1)))⟩ := by
+  obtain ⟨s, hs, hp, hr, -⟩ := server_get (k := j + 1) ⟨by omega, by omega⟩
+  simp only [Nat.add_sub_cancel] at hs
+  rw [peersCfg, Deployment.peersCfg_get, hs, hp, hr]; rfl
 
-/-- The configured clients (`config`'s `Clients`): client `c` named `21 + c` at `clientAddr c`,
-c < 6. -/
-def clientsCfg : List raxos.configuration.ClientInstance :=
-  (List.range 6).map (fun c => ⟨decStr (21 + c), ipOf (1 + c), decStr (7601 + c)⟩)
+theorem peersCfg_length [GooseExts] : peersCfg.length = nS := QpCfg.cfgD.peersCfg_length
 
-end cfg
+open quepaxa_dist in
+/-- Client `c`'s configured entry. -/
+theorem clientsCfg_get [GooseExts] (c : Nat) (h : c < nC) :
+    clientsCfg[c]? = some ⟨decStr (21 + c), hostOf (clientAddr c),
+      fmt.decimalNat (portNat (clientAddr c))⟩ := by
+  obtain ⟨a, ha, hc, -, -⟩ := client_get h
+  rw [clientsCfg, Deployment.clientsCfg_get, ha, hc]; rfl
+
+theorem clientsCfg_length [GooseExts] : clientsCfg.length = nC := QpCfg.cfgD.clientsCfg_length
+
+open quepaxa_dist in
+/-- A valid address from its configured host and port (`ip + ":" + port`). -/
+theorem hostPort_eq {a : GoString} (h : Net.addrOk a = true) :
+    hostOf a ++ go!":" ++ fmt.decimalNat (portNat a) = a := by
+  have := (addrOk_shape h).1
+  rw [List.append_assoc]; exact this.symm
+
+open quepaxa_dist in
+/-- Replica `k`'s recorder address from its configured host (its proxy's: `WellFormed`) and its
+recorder port. -/
+theorem recAddr_peer {k : Nat} (hk : 1 ≤ k ∧ k ≤ nS) :
+    hostOf (proxyAddr k) ++ go!":" ++ fmt.decimalNat (portNat (recAddr k)) = recAddr k := by
+  obtain ⟨s, hs, hp, hr, -⟩ := server_get hk
+  have hh := QpCfg.cfgWF.host s (List.mem_of_getElem? hs)
+  have e : hostOf (proxyAddr k) = hostOf (recAddr k) := by rw [hp, hr, hh]
+  rw [e]; exact hostPort_eq (recAddr_ok' hk)
+
+open quepaxa_dist in
+theorem proxyAddr_peer {k : Nat} (hk : 1 ≤ k ∧ k ≤ nS) :
+    hostOf (proxyAddr k) ++ go!":" ++ fmt.decimalNat (portNat (proxyAddr k)) = proxyAddr k :=
+  hostPort_eq (proxyAddr_ok hk)
+
+open quepaxa_dist in
+theorem clientAddr_peer {c : Nat} (hc : c < nC) :
+    hostOf (clientAddr c) ++ go!":" ++ fmt.decimalNat (portNat (clientAddr c)) = clientAddr c :=
+  hostPort_eq (clientAddr_ok hc)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 
-/-- An `InstanceConfig` value holding the configuration of `n` replicas (its slices
-persistent). -/
-def cfgVal (n : Nat) (cv : raxos.configuration.InstanceConfig) : IProp GF :=
-  iprop(cv.Peers' ↦*□ peersCfg n ∗ cv.Clients' ↦*□ clientsCfg)
+/-- An `InstanceConfig` value holding the deployment's configuration (its slices persistent;
+`config.lean`'s `cfgValD` of the deployment). -/
+def cfgVal (cv : raxos.configuration.InstanceConfig) : IProp GF :=
+  iprop(cv.Peers' ↦*□ peersCfg ∗ cv.Clients' ↦*□ clientsCfg)
 
 /-! ## The replica's share -/
 

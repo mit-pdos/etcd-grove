@@ -10,6 +10,8 @@ public import QuePaxa.Proof.raxos.MsgSize
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -88,7 +90,7 @@ theorem commit_ghost (γ : QNames) (D : List (List GoString)) (ids : List GoStri
   · iunfold ansP
     ileft
     ipureintro; rw [hsnd, hs1]
-  · obtain ⟨c, hc6, hsender⟩ : ∃ c : Nat, c < 6 ∧ b.sender = clientName c := by
+  · obtain ⟨c, hc6, hsender⟩ : ∃ c : Nat, c < nC ∧ b.sender = clientName c := by
       rcases Hshape with ⟨_, ⟨_, rfl⟩ | ⟨rfl, _⟩ | h⟩
       · exact absurd rfl hs1
       · exact absurd rfl hs1
@@ -126,12 +128,12 @@ attribute [local instance] HeapGS.goose_globalGS
 
 /-- The known batches grow by a registered batch from the store. -/
 theorem known_extend (γ : QNames) (Bn : GMap GoString Batch) (x : GoString) (b : Batch)
-    (hcmd : ∀ y c, Bn !! y = some c → ∀ m ∈ c.cmds, cmdOk m) (hid : ∀ y c, Bn !! y = some c → c.id = y)
+    (hcmd : ∀ y c, Bn !! y = some c → c.sender ≠ -1 → ∀ m ∈ c.cmds, cmdOk m) (hid : ∀ y c, Bn !! y = some c → c.id = y)
     (hb : batchFit b ∧ b.id = x) :
     ⊢@{IProp GF} knownP γ Bn -∗ batchReg γ x b -∗
       ∃ Bn' : GMap GoString Batch, knownP γ Bn' ∗
         ⌜(∀ y c, Bn !! y = some c → Bn' !! y = some c) ∧ Bn' !! x = some b ∧
-          (∀ y c, Bn' !! y = some c → ∀ m ∈ c.cmds, cmdOk m) ∧ (∀ y c, Bn' !! y = some c → c.id = y)⌝ := by
+          (∀ y c, Bn' !! y = some c → c.sender ≠ -1 → ∀ m ∈ c.cmds, cmdOk m) ∧ (∀ y c, Bn' !! y = some c → c.id = y)⌝ := by
   iintro #Hk #Hr
   cases hx : Bn !! x with
   | some b' =>
@@ -156,16 +158,16 @@ theorem known_extend (γ : QNames) (Bn : GMap GoString Batch) (x : GoString) (b 
       iframe Hr Hk
       ipureintro; exact hb.1
     ipureintro
-    refine ⟨fun y c h => ?_, by simp, fun y c h => ?_, fun y c h => ?_⟩
+    refine ⟨fun y c h => ?_, by simp, fun y c h hs => ?_, fun y c h => ?_⟩
     · have hyx : y ≠ x := by intro e; subst e; rw [hx] at h; cases h
       rw [GMap.lookup_insert_ne _ _ (Ne.symm hyx)]; exact h
     · by_cases hyx : y = x
       · subst hyx; simp at h; subst h
         rcases Hshape.2 with ⟨_, rfl⟩ | ⟨rfl, p, rfl, hp⟩ | ⟨_, _, inp, hinp, hc⟩
         · intro m hm; simp [nilBatch] at hm
-        · intro m hm; simp at hm; subst hm; exact summaryId_cmdOk p hp
+        · exact absurd rfl hs
         · rw [hc]; intro m hm; simp at hm; subst hm; exact (execCmd_step (fun _ => none) inp hinp).1
-      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hyx)] at h; exact hcmd y c h
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hyx)] at h; exact hcmd y c h hs
     · by_cases hyx : y = x
       · subst hyx; simp at h; subst h; exact hb.2
       · rw [GMap.lookup_insert_ne _ _ (Ne.symm hyx)] at h; exact hid y c h

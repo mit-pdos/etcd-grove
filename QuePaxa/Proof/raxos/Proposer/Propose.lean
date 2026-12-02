@@ -21,6 +21,8 @@ public import Proof.math.rand.IntnPos
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -239,6 +241,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
     -, #Hinv⟩
   obtain ⟨Hc, Hk1, Hkn, Hnr, Hname, Hhi, Hsm, Hasync⟩ := Hpv
   have Hcn := conf_n_sint c Hc
+  have HcS := (Hc).n_eq
   have Hmaj := conf_maj_sint c Hc
   have Hcnat : sint.nat (W64 c.n) = c.n := by
     show (sint.Z (W64 c.n)).toNat = c.n; rw [Hcn.1]; simp
@@ -257,8 +260,8 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
   have hi_eq : sint.Z pv.hi' = hi := by rw [Hhi]; rfl
   have name_eq : sint.Z pv.name' = (k : Int) := by
     rw [Hname]
-    rcases (show k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 by omega) with
-      rfl | rfl | rfl | rfl | rfl <;> rfl
+    have := Hcn.2.2
+    word
   imod ghost_step1 γ ⊤ (by simp) c (.init (sint.Z msg.instance') k ids msg.isLeader')
     (.pstate (sint.Z msg.instance') k msg.isLeader' 4 ⟨hi, k, sint.Z pv.threadId', ids⟩)
     (fun W h => Step.start _ _ _ _ _ h) (by intros; nofun) (by intros; nofun)
@@ -520,7 +523,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
           recConn γ (j + 1) cc)) Hpr_lookup $$ Hpsr
     obtain ⟨Hxeq, Hxv⟩ := Hxs.2 _ _ Hx_lookup
-    have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ 5 := by word
+    have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ nS := by word
     have Hjn : sint.nat n < c.n := by word
     wp_apply wp_fork $$ [Hdone Hprod Htok]
     · wp_pures
@@ -532,7 +535,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
           wp_auto
           rw [Hsm]
           ipureintro
-          rcases (show c.se = 0 ∨ c.se = 1 by have := Hc.2.1; omega) with h | h <;>
+          rcases (show c.se = 0 ∨ c.se = 1 by have := Hc.valid; unfold QConf.valid at this; omega) with h | h <;>
             rw [h] <;> simp [hS4] <;> decide
         · rw [_root_.decide_eq_false hS4]
           wp_auto

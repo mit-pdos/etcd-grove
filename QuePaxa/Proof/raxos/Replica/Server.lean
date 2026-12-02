@@ -19,6 +19,8 @@ public import QuePaxa.Proof.raxos.LibDeps
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -29,19 +31,10 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net EtcdGrove
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
+open quepaxa_dist (hostOf portNat)
 
-/-- A valid configuration has at most 5 replicas. -/
-theorem QConf.n_le5 {c : QConf} (h : c.ok) : c.n ≤ 5 := by
-  rcases h.1 with h | h <;> omega
-
-/-- The configured replicas: replica `j + 1` at position `j`. -/
-theorem peersCfg_get [GooseExts] (n j : Nat) (h : j < n) :
-    (peersCfg n)[j]? = some ⟨decStr (j + 1), ipOf (j + 1), decStr (7606 + (j + 1)),
-      decStr (7626 + (j + 1))⟩ := by
-  simp [peersCfg, h, Nat.add_comm]
-
-theorem peersCfg_length [GooseExts] (n : Nat) : (peersCfg n).length = n := by
-  simp [peersCfg]
+/-- A configuration's replicas are the deployment's servers. -/
+theorem QConf.n_leS {c : QConf} (h : c.ok) : c.n ≤ nS := Nat.le_of_eq h.n_eq
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -78,16 +71,13 @@ theorem wp_Server_Run (hRun : Proxy.Run.spec (GF := GF) (hG := hG)) :
   iapply HΦ; itrivial
 
 /-- Recorder `k`'s listener, from the deployment's protocols. -/
-theorem netProtos_recLis (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) :
+theorem netProtos_recLis (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ nS) :
     netProtos (G := hG.goose_globalGS) γ ⊢ recLisG (G := hG.goose_globalGS) γ k := by
   iintro #Hnet
   iunfold netProtos at Hnet
-  icases Hnet with ⟨-, -, -, -, -, -, Hg⟩
+  icases Hnet with ⟨-, -, -, -, Hg⟩
   iapply (BigSepL.bigSepL_lookup (Φ := fun _ (r : Nat) => recLisG (G := hG.goose_globalGS) γ r)
-    (i := k - 1) (x := k)
-    (by obtain ⟨h1, h5⟩ := hk
-        rcases (show k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 by omega)
-          with rfl | rfl | rfl | rfl | rfl <;> rfl)) $$ Hg
+    (i := k - 1) (x := k) (range'_get hk)) $$ Hg
 
 theorem wp_Server_NetworkInit (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG)) :
     Server.NetworkInit.spec (GF := GF) (hG := hG) := by
@@ -100,7 +90,7 @@ theorem wp_Server_NetworkInit (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG
   iunfold srvConsts at Hc'
   icases Hc' with ⟨%cv, %toProp, %fromProp, %toFetch, %fromFetch, %toDec, %γ1, %γ2, %γ4, %γ5, %γ6,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hnet, -, %Hk⟩
-  have Hk5 : 1 ≤ k ∧ k ≤ 5 := ⟨Hk.2.1, Nat.le_trans Hk.2.2 (QConf.n_le5 Hk.1)⟩
+  have Hk5 : 1 ≤ k ∧ k ≤ nS := ⟨Hk.2.1, Nat.le_trans Hk.2.2 (QConf.n_leS Hk.1)⟩
   wp_auto
   ihave #Hlis := netProtos_recLis γ k Hk5 $$ Hnet
   wp_apply hNI γ c k pr $$ [$Hsh $Hptok]
@@ -121,10 +111,6 @@ def peersAcc (γ : QNames) (ps : List peer) : IProp GF :=
 instance peersAcc_persistent (γ : QNames) (ps : List peer) :
     Persistent (peersAcc (GF := GF) γ ps) := by unfold peersAcc; infer_instance
 
-theorem recAddr_peer (j : Nat) :
-    ipOf (j + 1) ++ go!":" ++ decStr (7626 + (j + 1)) = recAddr (j + 1) := by
-  unfold ipOf recAddr portAddr; simp only [List.append_assoc]; rfl
-
 theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvConsts γ c k s }}
       (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"setupgRPC")) (Val #()))
@@ -134,11 +120,11 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
   icases Hc with ⟨%cv, %toProp, %fromProp, %toFetch, %fromFetch, %toDec, %γ1, %γ2, %γ4, %γ5, %γ6,
     -, #Hcfg, #Hcv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hcons, #Hsmr, #Hnet,
     -, %Hk⟩
-  have Hn5 := QConf.n_le5 Hk.1
+  have Hn5 := QConf.n_leS Hk.1
   iunfold cfgVal at Hcv
   icases Hcv with ⟨#Hpeers, -⟩
   ihave %Hplen := ownSlice_len $$ Hpeers
-  rw [peersCfg_length] at Hplen
+  rw [peersCfg_length, ← Hk.1.n_eq] at Hplen
   wp_auto
   wp_apply (wp_slice_make2 (V := peer) _) as %sl ⟨Hsl, Hcap⟩
   · ipureintro; word
@@ -161,17 +147,20 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
   wp_if_destruct
   · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z cv.Peers'.len := ⟨Hi.1, by simpa [goose_wp_simp_extra] using Hif⟩
     have Hj : sint.nat i < c.n := by word
-    have Hj' : sint.nat i < (peersCfg c.n).length := by rw [peersCfg_length]; exact Hj
-    list_elem (peersCfg c.n) (sint.nat i) as pc
+    have Hj' : sint.nat i < peersCfg.length := by rw [peersCfg_length, ← Hk.1.n_eq]; exact Hj
+    list_elem peersCfg (sint.nat i) as pc
     simp only [Hb, _root_.and_self, ↓reduceIte]
-    wp_apply wp_load_slice_index _ (sint.Z i) (peersCfg c.n) _ pc Hi.1 $$ [] as -
+    wp_apply wp_load_slice_index _ (sint.Z i) peersCfg _ pc Hi.1 $$ [] as -
     · iframe #; ipureintro; exact Hpc_lookup
-    have Hpc : pc = ⟨decStr (sint.nat i + 1), ipOf (sint.nat i + 1),
-        decStr (7606 + (sint.nat i + 1)), decStr (7626 + (sint.nat i + 1))⟩ := by
-      rw [peersCfg_get _ _ Hj] at Hpc_lookup; exact (Option.some.inj Hpc_lookup).symm
+    have Hk' : 1 ≤ sint.nat i + 1 ∧ sint.nat i + 1 ≤ nS :=
+      ⟨Nat.le_add_left 1 _, Nat.succ_le_of_lt (Nat.lt_of_lt_of_le Hj Hn5)⟩
+    have Hpc : pc = ⟨decStr (sint.nat i + 1), hostOf (proxyAddr (sint.nat i + 1)),
+        fmt.decimalNat (portNat (proxyAddr (sint.nat i + 1))),
+        fmt.decimalNat (portNat (recAddr (sint.nat i + 1)))⟩ := by
+      rw [peersCfg_get _ (by omega)] at Hpc_lookup; exact (Option.some.inj Hpc_lookup).symm
     subst Hpc
     dsimp only
-    rw [recAddr_peer]
+    rw [recAddr_peer Hk']
     ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
     · iPkgInit
     wp_apply gsp.WithInsecure as %o #Ho
@@ -193,8 +182,6 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
       try (iapply BigSepL2.bigSepL2_cons.2; iframe #)
       iapply BigSepL2.bigSepL2_nil.2
       iempintro
-    have Hk' : 1 ≤ sint.nat i + 1 ∧ sint.nat i + 1 ≤ 5 :=
-      ⟨Nat.le_add_left 1 _, Nat.succ_le_of_lt (Nat.lt_of_lt_of_le Hj Hn5)⟩
     ihave #Hlis := netProtos_recLis γ (sint.nat i + 1) Hk' $$ Hnet
     wp_apply gsp.Dial (recAddr (sint.nat i + 1)) (slice.mk ol (W64 1) (W64 1)) [GrpcDialOpt.insecure] anyRes
       as %cc %err ⟨%He, #Hcc0, -, -⟩
@@ -205,7 +192,7 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     ihave #Hcc := recConn_of_dial γ (sint.nat i + 1) Hk' cc $$ [$Hcc0 $Hlis]
     rw [He]
     wp_auto
-    have Hds := decStr_small (sint.nat i + 1) Hk'
+    have Hds := decStr_small (sint.nat i + 1) ⟨Hk'.1, Nat.le_trans Hk'.2 nS_le⟩
     wp_apply ha.Atoi (decStr (sint.nat i + 1)) Hds.1
     rw [Hds.2]
     wp_func_call
@@ -265,7 +252,7 @@ theorem wp_createProposers
     #Hname, -, -, #Hnum, #HtoP, #HbtoP, #HfromP, #HbfromP, #HtoF, #HbtoF, #HfromF, #HbfromF,
     #HtoD, #HbtoD, #HdebugOn, #HdebugLevel, #HserverMode, #HisAsync, #HasyncTimeOut,
     #HtimeEpochSize, #Hcons, #Hsmr, -, #Hconf, %Hk⟩
-  have Hp5 : c.pipe ≤ 5 := Hk.1.2.2.2.1
+  have Hp5 : c.pipe ≤ 5 := by have := Hk.1.valid; unfold QConf.valid at this; omega
   icases Hpi with ⟨%psl, Hpis, Hpsl, Hpcap⟩
   ihave HI : (∃ (i : w64) (psl : GoSlice) (ps : List Loc), "i" ∷ i_ptr ↦ i ∗
       "Hpis" ∷ s.[Server, go!"ProposerInstances"] ↦ psl ∗ "Hpsl" ∷ psl ↦* ps ∗
@@ -320,7 +307,7 @@ theorem wp_Server_StartProposers :
 theorem wp_NewRecorder (γ : QNames) (c : QConf) (k : Nat)
     (cv : raxos.configuration.InstanceConfig) (cb : Loc) (γs : GName) (ch : Loc) (γc : ChanNames)
     (hk : c.ok ∧ 1 ≤ k ∧ k ≤ c.n) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ cfgVal c.n cv ∗ isStore γ γs cb ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ cfgVal cv ∗ isStore γ γs cb ∗
         isChanBag γc ch (decisionP γ) ∗ recHalf γ k ∅ ∗ inv consN (consInv γ) }}
       (callV (@! raxos.replica.src.NewRecorder) [ #cv, #cb, #ch, #(W64 k), #false, #(W64 0)])
     {{ (re : Loc), RET #re; re.[Recorder, go!"connection"] ↦ null ∗
@@ -337,8 +324,8 @@ theorem wp_NewRecorder (γ : QNames) (c : QConf) (k : Nat)
   generalize «$v9_ptr» = mu at *
   rename_i re_ptr
   ihave %Hplen := ownSlice_len $$ Hpeers
-  rw [peersCfg_length] at Hplen
-  have Hn5 := QConf.n_le5 hk.1
+  rw [peersCfg_length, ← hk.1.n_eq] at Hplen
+  have Hn5 := QConf.n_leS hk.1
   iapply wp_fupd
   ihave HI : (∃ i : w64, "i" ∷ i_ptr ↦ i ∗ "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.nat i + 1 ≤ k⌝ : IProp GF)
     $$ [i]
@@ -347,19 +334,21 @@ theorem wp_NewRecorder (γ : QNames) (c : QConf) (k : Nat)
   wp_if_destruct
   · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z cv.Peers'.len := ⟨Hi.1, by word⟩
     have Hj : sint.nat i < c.n := by word
-    have Hj' : sint.nat i < (peersCfg c.n).length := by rw [peersCfg_length]; exact Hj
-    list_elem (peersCfg c.n) (sint.nat i) as pc
-    have Hpc : pc = ⟨decStr (sint.nat i + 1), ipOf (sint.nat i + 1),
-        decStr (7606 + (sint.nat i + 1)), decStr (7626 + (sint.nat i + 1))⟩ := by
-      rw [peersCfg_get _ _ Hj] at Hpc_lookup; exact (Option.some.inj Hpc_lookup).symm
+    have Hj' : sint.nat i < peersCfg.length := by rw [peersCfg_length, ← hk.1.n_eq]; exact Hj
+    list_elem peersCfg (sint.nat i) as pc
+    have Hk' : 1 ≤ sint.nat i + 1 ∧ sint.nat i + 1 ≤ nS :=
+      ⟨Nat.le_add_left 1 _, Nat.succ_le_of_lt (Nat.lt_of_lt_of_le Hj Hn5)⟩
+    have Hpc : pc = ⟨decStr (sint.nat i + 1), hostOf (proxyAddr (sint.nat i + 1)),
+        fmt.decimalNat (portNat (proxyAddr (sint.nat i + 1))),
+        fmt.decimalNat (portNat (recAddr (sint.nat i + 1)))⟩ := by
+      rw [peersCfg_get _ (by omega)] at Hpc_lookup; exact (Option.some.inj Hpc_lookup).symm
     subst Hpc
     simp only [Hb, _root_.and_self, ↓reduceIte]
-    icases ownSlice_elem_acc (sint.Z i) _ cv.Peers' _ (peersCfg c.n) Hi.1 Hpc_lookup $$ Hpeers
+    icases ownSlice_elem_acc (sint.Z i) _ cv.Peers' _ peersCfg Hi.1 Hpc_lookup $$ Hpeers
       with ⟨#He, -⟩
     iStructNamedPrefix He "E"
     wp_auto
-    have Hk' : 1 ≤ sint.nat i + 1 ∧ sint.nat i + 1 ≤ 5 := by omega
-    have Hds := decStr_small (sint.nat i + 1) Hk'
+    have Hds := decStr_small (sint.nat i + 1) ⟨Hk'.1, Nat.le_trans Hk'.2 nS_le⟩
     wp_apply ha.Atoi (decStr (sint.nat i + 1)) Hds.1
     rw [Hds.2]
     wp_if_destruct
@@ -386,7 +375,7 @@ theorem wp_NewRecorder (γ : QNames) (c : QConf) (k : Nat)
       iframe
       have Hkk : sint.nat i + 1 = k := by word
       rw [Hkk]
-      rw [show recLis k = go!"0.0.0.0:" ++ decStr (7626 + k) from rfl]
+      rw [show recLis k = go!"0.0.0.0:" ++ fmt.decimalNat (portNat (recAddr k)) from rfl]
       iframe #
       unfold isRecorder
       iexists cb, γs, ch, γc, mu
@@ -420,7 +409,7 @@ theorem wp_New [hMV : hyp.MapSpecs GF] (hNP : NewProxy.spec (GF := GF) (hG := hG
   intro γ c k cfg cv logPath
   simp only [callV, List.foldl_cons, List.foldl_nil]
   wp_start as ⟨#Hcfg, Hcv, Hres⟩
-  ihave #Hcv' : cfgVal c.n cv $$ [Hcv]
+  ihave #Hcv' : cfgVal cv $$ [Hcv]
   · iexact Hcv
   unfold replicaRes
   icases Hres with ⟨%Hk, #Hconf, Hptok, Hhalf, Hfront, #Hcons, #Hsmr, #Hnet, #Hnil, #Hspent⟩
@@ -456,7 +445,7 @@ theorem wp_New [hMV : hyp.MapSpecs GF] (hNP : NewProxy.spec (GF := GF) (hG := hG
     · iunfold fmt.argsOk; ileft; ipureintro; simp [fmt.ArgsWf]
   iStructNamed sr
   rw [show (W64 c.pipe + W64 1 + W64 3 : w64) = W64 ((c.pipe : Int) + 4) by
-    have := Hk.1.2.2.2.1; word]
+    have := Hk.1.valid; unfold QConf.valid at this; word]
   ipersist name; ipersist ProxyInstance; ipersist RecorderInstance; ipersist proxyToProposerChan
   ipersist proposerToProxyChan; ipersist proxyToProposerFetchChan; ipersist proposerToProxyFetchChan
   ipersist cfg; ipersist numProposers; ipersist serverMode; ipersist debugOn; ipersist debugLevel

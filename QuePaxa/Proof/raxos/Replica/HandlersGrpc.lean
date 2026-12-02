@@ -21,6 +21,8 @@ public import Proof.google_golang_org.grpc.InvGrpcRun
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

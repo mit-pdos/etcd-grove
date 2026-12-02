@@ -9,6 +9,8 @@ public import QuePaxa.Proof.raxos.Proposer.Fetch
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -135,6 +137,7 @@ theorem wp_NewProposer : NewProposer.spec (GF := GF) (hG := hG) := by
   icases Hpeers' with ⟨%ps, #Hps, %Hpsl, -⟩
   ihave %Hpl := ownSlice_len _ _ _ $$ Hps
   have Hcn := conf_n_sint c Hk.1
+  have HcS := (Hk.1).n_eq
   have Hlen3 : peers.len = W64 c.n := by
     have h := Hpl.1; rw [Hpsl] at h
     exact w64_of_sint _ _ (by omega) (sint_of_nat _ _ h Hpl.2)

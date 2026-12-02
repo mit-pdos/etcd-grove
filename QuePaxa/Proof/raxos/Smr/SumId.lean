@@ -8,6 +8,8 @@ public import QuePaxa.Proof.raxos.Smr.OpId
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 namespace Perennial.raxos.sumid

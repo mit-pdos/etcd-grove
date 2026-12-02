@@ -6,12 +6,14 @@ and the errors it prints (`errAny`).
 module
 
 public import QuePaxa.Proof.raxos.Proxy.NetSpecs
-public import QuePaxa.Proof.raxos.Proposer.Strings
+public import QuePaxa.Proof.raxos.Proto
 public import Perennial.Proof.errors.NewVar
 public import GooseLang.Ext.Net.Decide
 public import Net.Proof.net.OpErrorMsg
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -22,42 +24,6 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-
-theorem proxyLis_1 : proxyLis 1 = go!"0.0.0.0:7607" := by
-  unfold proxyLis
-  rw [prop.decStr_four _ 7 6 0 7 '7' '6' '0' '7' rfl (by omega) (by omega)
-    (by omega) (by omega) (by simp) (by simp) (by simp) (by simp)]
-  decide
-theorem proxyLis_2 : proxyLis 2 = go!"0.0.0.0:7608" := by
-  unfold proxyLis
-  rw [prop.decStr_four _ 7 6 0 8 '7' '6' '0' '8' rfl (by omega) (by omega)
-    (by omega) (by omega) (by simp) (by simp) (by simp) (by simp)]
-  decide
-theorem proxyLis_3 : proxyLis 3 = go!"0.0.0.0:7609" := by
-  unfold proxyLis
-  rw [prop.decStr_four _ 7 6 0 9 '7' '6' '0' '9' rfl (by omega) (by omega)
-    (by omega) (by omega) (by simp) (by simp) (by simp) (by simp)]
-  decide
-theorem proxyLis_4 : proxyLis 4 = go!"0.0.0.0:7610" := by
-  unfold proxyLis
-  rw [prop.decStr_four _ 7 6 1 0 '7' '6' '1' '0' rfl (by omega) (by omega)
-    (by omega) (by omega) (by simp) (by simp) (by simp) (by simp)]
-  decide
-theorem proxyLis_5 : proxyLis 5 = go!"0.0.0.0:7611" := by
-  unfold proxyLis
-  rw [prop.decStr_four _ 7 6 1 1 '7' '6' '1' '1' rfl (by omega) (by omega)
-    (by omega) (by omega) (by simp) (by simp) (by simp) (by simp)]
-  decide
-
-/-- Proxy `k`'s wildcard is a valid listening address. -/
-theorem proxyLis_listenOk (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) : listenOk (proxyLis k) = true := by
-  obtain ⟨h1, h5⟩ := hk
-  rcases (show k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 by omega) with rfl | rfl | rfl | rfl | rfl
-  · rw [proxyLis_1]; decide
-  · rw [proxyLis_2]; decide
-  · rw [proxyLis_3]; decide
-  · rw [proxyLis_4]; decide
-  · rw [proxyLis_5]; decide
 
 /-- The first four bytes of a stream the proxy's port's protocol allows are the client's
 handshake. -/

@@ -3,7 +3,7 @@ Package `proxy`: the network side of the proxy's shared state (`sharedNet`, part
 `proxySharedDef`; persistent), used by `Proxy.NetworkInit` (`Net*.lean`).
 
 **What `NewProxy` must establish** (all persistent once made; the lemmas at the end help):
-* `pr.serverAddress ↦□ "0.0.0.0:" ++ decStr (7606 + k)` (`proxy.go`: the wildcard host, replica `k`'s proxy port);
+* `pr.serverAddress ↦□ proxyLis k` (`proxy.go`: the wildcard host, replica `k`'s proxy port);
 * `pr.incomingClientReaders ↦□ rm` and the invariant `inv netN (netOwn pr rm ∨ netTok γ k)`
   holding, on the left, the accept routine's exclusive state: the `Listener` field and the readers'
   map `rm ↦$ M` (`netOwn_inv_alloc`). The routine (`waitForConnections`) Listens with the caller's
@@ -12,7 +12,7 @@ Package `proxy`: the network side of the proxy's shared state (`sharedNet`, part
   (initially `wm ↦$ ∅`);
 * `pr.buffioWriterMutexes ↦□ bm`, `bm ↦$□ BM` with keys `21..26` (the clients), each mutex
   `isMutex mu (peerR γ k (cOf p) (γw p))` (`peerR_alloc` makes the ghost name and the body);
-* `pr.clientAddrList ↦□ cm`, `cm ↦$□ CM` with `CM !! (21 + c) = some (clientAddr c)`, c < 6;
+* `pr.clientAddrList ↦□ cm`, `cm ↦$□ CM` with `CM !! (21 + c) = some (clientAddr c)`, c < nC;
 * `pr.rpcTable ↦□ rt`, `rt ↦$□ RT` with `RT !! 1 = some rp1`, `rp1 ↦□ {1, *ClientBatch cb0}`.
 
 **The writers' design.** A writer `w` to client `c` (made by `connectToClient`) is owned by
@@ -31,6 +31,8 @@ public import QuePaxa.Proof.raxos.Proxy.StateDefs
 public import Proof.bufio.Own
 
 @[expose] public section
+
+variable [Perennial.raxos.QpCfg]
 
 noncomputable section
 
@@ -54,8 +56,9 @@ def ansStream (k : Nat) (L : List Batch) : List w8 :=
 /-- The client of a peer name (`21 + c` ↦ `c`). -/
 def cOf (p : w64) : Nat := uint.nat p - 21
 
-theorem cOf_peer (cl : Nat) (hcl : cl < 6) : cOf (W64 (21 + cl)) = cl := by
-  rcases cl with _ | _ | _ | _ | _ | _ | cl <;> first | rfl | omega
+theorem cOf_peer (cl : Nat) (hcl : cl < nC) : cOf (W64 (21 + cl)) = cl := by
+  have := nC_lt
+  unfold cOf; word
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -96,16 +99,16 @@ def netOwn (pr rm : Loc) : IProp GF :=
 def sharedNet (γ : QNames) (k : Nat) (pr : Loc) : IProp GF :=
   iprop(∃ (rm wm bm cm rt rp1 cb0 : Loc) (BM : GMap w64 Loc) (γw : w64 → GName)
       (CM : GMap w64 GoString) (RT : GMap w8 Loc),
-    pr.[Proxy, go!"serverAddress"] ↦□ (go!"0.0.0.0:" ++ decStr (7606 + k)) ∗
+    pr.[Proxy, go!"serverAddress"] ↦□ proxyLis k ∗
     pr.[Proxy, go!"incomingClientReaders"] ↦□ rm ∗
     inv netN iprop(netOwn pr rm ∨ netTok γ k) ∗
     pr.[Proxy, go!"outgoingClientWriters"] ↦□ wm ∗
     sync.isMutex (pr.[Proxy, go!"clientWritersMutex"]) (writersR γ k BM γw wm) ∗
     pr.[Proxy, go!"buffioWriterMutexes"] ↦□ bm ∗ bm ↦$□ BM ∗
-    ⌜∀ c : Nat, c < 6 → (BM !! W64 (21 + c)).isSome⌝ ∗
+    ⌜∀ c : Nat, c < nC → (BM !! W64 (21 + c)).isSome⌝ ∗
     ([∗map] p ↦ mu ∈ BM, sync.isMutex mu (peerR γ k (cOf p) (γw p))) ∗
     pr.[Proxy, go!"clientAddrList"] ↦□ cm ∗ cm ↦$□ CM ∗
-    ⌜∀ c : Nat, c < 6 → CM !! W64 (21 + c) = some (clientAddr c)⌝ ∗
+    ⌜∀ c : Nat, c < nC → CM !! W64 (21 + c) = some (clientAddr c)⌝ ∗
     pr.[Proxy, go!"rpcTable"] ↦□ rt ∗ rt ↦$□ RT ∗ ⌜RT !! W8 1 = some rp1⌝ ∗
     rp1 ↦□ (raxos.common.RPCPair.mk (W8 1)
       (interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #cb0)))

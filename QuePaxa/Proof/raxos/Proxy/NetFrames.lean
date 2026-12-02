@@ -15,6 +15,8 @@ public import QuePaxa.Proof.raxos.Proxy.NetSpecs
 
 @[expose] public section
 
+variable [Perennial.raxos.QpCfg]
+
 noncomputable section
 
 set_option linter.unusedSectionVars false
@@ -136,8 +138,8 @@ theorem hs_eq_of_prefix {a b : Nat} {Z : List w8} (ha : hs a <+: Z) (hb : hs b <
 /-- The facts of a stream the proxy's port allows, with the frames' lengths below `2^63`. -/
 theorem proxyIn_frames (γ : QNames) (k : Nat) (cid : Nat) (ext : List w8) :
     proxyInProto (GF := GF) γ k cid ext ⊢
-      ∃ (cl : Nat) (L : List Batch), ⌜cl < 6 ∧ ext <+: hs (21 + cl) ++ frs L ∧
-        ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63⌝ ∗
+      ∃ (cl : Nat) (L : List Batch), ⌜cl < nC ∧ ext <+: hs (21 + cl) ++ frs L ∧
+        ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63 ∧ b.id.length ≤ 32⌝ ∗
       [∗list] n ↦ b ∈ L, batchReg γ b.id b ∗ ∃ c j, tixAt γ ((k : Int), c, j) cid n := by
   unfold proxyInProto
   iintro ⟨%cl, %L, %hL, H⟩
@@ -152,7 +154,7 @@ allows. -/
 theorem recv_frames (γ : QNames) (k n : Nat) (cid : Nat) (W : List w8) (hW : hs n <+: W) :
     protoPrefix (proxyInProto (GF := GF) γ k) cid W ⊢
       (⌜W = []⌝ ∨ ∃ L : List Batch, ⌜W <+: hs n ++ frs L ∧
-        ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63⌝ ∗
+        ∀ b ∈ L, batchOk b ∧ (encBatch b).length < 2 ^ 63 ∧ b.id.length ≤ 32⌝ ∗
         □ [∗list] n ↦ b ∈ L, batchReg γ b.id b ∗ ∃ c j, tixAt γ ((k : Int), c, j) cid n) := by
   iintro Hp
   unfold protoPrefix
