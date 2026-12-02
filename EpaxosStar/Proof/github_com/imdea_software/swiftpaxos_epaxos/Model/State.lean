@@ -34,6 +34,9 @@ order), its client replies and re-proposals, and ghost events (`Ev`) marking whe
 validation, a commit or a fast-path commit happens, which the invariant (`InvDefs.lean`) speaks
 of. A broadcast reads `r.alive(q)` peer by peer under the instance lock; the model takes the
 values read as the step's function `alive` (each peer is read at most once per broadcast).
+Only `hPropose`'s PreAccept broadcast needs those values exactly (its `preAcceptsSent` is state);
+every other broadcast goes to all the alive peers it may reach, `thrifty` or not, and the code's
+actual sends (a subsequence, under any `r.Alive` reads) are matched by M3's ghost drop.
 
 Paper lines are cited as "l. N" (Fig. 3 l. 8-42, Fig. 5 l. 43-87; §8.3's concordance).
 -/
@@ -286,7 +289,8 @@ structure InstRec (C : Type) where
 deriving DecidableEq
 
 /-- One replica's protocol state. `peerOrder` is `PreferredPeerOrder`; `thrifty` the
-configuration's flag (the deployment's leader sends thriftily: message loss to the protocol). -/
+configuration's flag, read only by `hPropose`'s PreAccept broadcast (the model's Accepts go to
+every peer, the code's thrifty ones being a subsequence: `bcastAcceptOf`). -/
 structure RState (C : Type) where
   id : Nat
   peerOrder : List Nat
@@ -493,10 +497,16 @@ def bcastCommitOf (σ : RState C) (alive : Nat → Bool) (x : InstId) (lb : LbRe
     List (Out C) :=
   sendAll (bcastTo σ alive (nR - 1)) (.commit ⟨σ.id, x, lb.ballot, lb.cmds.getD [], lb.seq, lb.deps⟩)
 
-/-- `bcastAccept(x)` from `lb`. -/
+/-- `bcastAccept(x)` from `lb`: to every alive peer among the first `N-1`, as `bcastCommitOf`,
+whatever `thrifty` says. The code under `thrifty` sends to at most `slowQuorum - 1` of them, and
+may read `r.Alive` several times in one handler (`replicaListener` writes it meanwhile), so its
+sends are those of no single `alive`; but they are a subsequence of these, the rest dropped by
+M3's ghost drop (`CStep.hand`). Fewer Accepts never hurt safety, and nothing in the state
+counts them (unlike `hPropose`'s PreAccepts, `preAcceptsSent`: the one broadcast that keeps a
+real `alive` and `thrifty`). -/
 def bcastAcceptOf (σ : RState C) (alive : Nat → Bool) (x : InstId) (lb : LbRec C) :
     List (Out C) :=
-  sendAll (bcastTo σ alive (if σ.thrifty then slowQuorum - 1 else nR - 1))
+  sendAll (bcastTo σ alive (nR - 1))
     (.accept ⟨σ.id, x, lb.lastTriedBallot, lb.cmds.getD [], lb.seq, lb.deps⟩)
 
 /-- `committedHere(inst, x)`: the initial coordinator re-proposes a batch committed as a Nop
