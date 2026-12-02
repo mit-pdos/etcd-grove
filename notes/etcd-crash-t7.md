@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P4-1" at the end (STOPPED: P4 needs a crash-aware `NewServer` spec, B4), § "CS-4" (STOPPED: step 1's spine keep unsourceable), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "P4-2" at the end (gap 2 closed in Lean; the crash-aware law as text; P4 open), § "P4-1" (STOPPED: P4 needs a crash-aware `NewServer` spec, B4), § "CS-4" (STOPPED: step 1's spine keep unsourceable), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
