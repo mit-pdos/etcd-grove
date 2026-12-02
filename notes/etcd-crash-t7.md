@@ -1120,4 +1120,4 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
     `srvKeepRestart_alloc` (needs a `kr` with `srvKeyAt kr (.restart false false) ρo γm Dn`: where it comes from is
     open). Close at the booted arm with `£ 1 ∗ token γb`; `Rg` then carries the rows instead of the slot.
 - P4's one `sorry` unchanged (`HNS : nsStepC true γl … c.γ d (memberIdD d i) .none (c.view false)`); sorries 3;
-  no axiom/opaque. Build/TCB: see the commit after this section.
+  no axiom/opaque. Full build 20261202-224710-1365271 (exit 0), TCB `--check` unchanged (370/0/89). No WIP beyond the commits (`/shared/tmp/p4/p420-wip.patch` empty).
