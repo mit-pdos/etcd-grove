@@ -727,7 +727,7 @@ peer listeners; `Robust`'s bound is per run, `rpcThreadBound`, but any per-repli
 preallocation must become N-dependent) and the top-level statement's header (the range, the even-N
 exclusion).
 
-### 9.4 Step 1 progress (2026-12-01, helper h53 of i76; branch `epaxos-f/2026-12-01`, not building yet)
+### 9.4 Step 1 progress (2026-12-01, helpers h53 and h59 of i76; branch `epaxos-f/2026-12-01`): done
 
 Done:
 - **The replica count a parameter.** `Model/State.lean`: class `EpN` (`n f`, `n = 2f + 1`, `2 ≤ f ≤ 3`);
@@ -767,3 +767,24 @@ and whatever they block downstream: `HandlersLink`/`Results`, the driver's `Star
 The recurring fixes: after `wp_slice_make2 (W64 nR)`, `rw [sintNat_nR]`; after `wp_if_destruct`,
 `simp only [sintZ_nR] at Hif`; `have := nR_le` before `word` on small words; per-theorem heartbeats.
 Then: `etc/tcb-report.py --collection etc/tcb-collections/epaxos.txt --check`, tier-check, gates.
+
+Finished (h59): `lake build Epaxos` green, `#print axioms epaxos_robust` unchanged (Lean's three, the two
+context axioms, Net's two net/http initializer axioms), `etc/tcb-report.py --collection
+etc/tcb-collections/epaxos.txt --check` and `etc/tier-check.py --check` pass, no `sorry`, no axiom; lean
+merged. What the last proofs needed, besides the recipe above:
+- `replica.New.spec` passes `W64 fR` (it said `W64 2`); `epaxos.New`, `replica/New` (the `% N`'s
+  divide-by-zero `if` on `sint.Z (W64 nR) = 0`, also in `Ballot`'s `makeBallot`: `rw [sintZ_nR, if_neg]`
+  then `wp_auto`), `RecHelpers` (`newNilDeps` over `W64 nR`).
+- `handlePreAcceptReply`'s `if r.N > 7` (`allCommitted`'s loop): `wp_auto` no longer decides it; the
+  condition is rewritten to `false` by `nR_not_gt7` before the join (step 3 replaces this with the loop).
+- Recovery's sub-case 3 (`HandlePrepareReply`): the threshold `N/2` (`sint.Z (sdiv (W64 N) 2) = N/2` by
+  `nR_cases`), was the literal 2.
+- `word` and `omega` over a large Iris context are much costlier with the symbolic `nR` than with 5 (a
+  `word` in `master/RunLoop`'s ping loops ran one compile to 377 GB under `maxHeartbeats 0`): the loop
+  bounds there, in `ClosestPeers`, `ServeConn`, `WaitPeers`, `ServerProof` are by small lemmas
+  (`toNat_lt_of_lt'`, `lt_of_toNat_lt'`, `succ_bounds`, `cp_len_eq_of_toNat`, `w64_small_sint`, ...) instead.
+  Heartbeats: `RunLoop` 6.4M (was 3.2M at N = 5; `0` removed), `ComputeClosestPeers` 4M, `serveConn` 2M.
+  `word` also failed with "unknown free variable" on goals with `model.nR` in `ServerProof`/`OpProof`
+  (closed by `rcases nR_cases` and literal `word`, or the lemmas).
+- After an earlier error in the same declaration, `wp_if_destruct` leaves `Hif` as `#(decide p) = #true`
+  (not `p`): a cascade, not a new failure; fix the first error.
