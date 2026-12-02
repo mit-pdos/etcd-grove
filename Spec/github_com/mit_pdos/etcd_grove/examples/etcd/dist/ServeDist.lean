@@ -82,7 +82,12 @@ abbrev Serve_dist.spec : Prop :=
   (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      -- (KC-9, 2026-12-02) the replies' size premise with auth on only: with auth off every request reaches
+      -- the member through `etcdKvSvc` (flat transactions only, `TxnModel.plain`) or an auth-off `*_dist` axiom,
+      -- so a reply holds at most `MaxTxnOps` (128) copies of the store's contents, under the quota beside:
+      -- far below `grpcReplyMax`; with auth on `Txn_CommitOn_dist` admits nested transactions, whose replies
+      -- can exceed it (`grpcRepliesFit`'s doc). Must return unguarded if an auth-off entry admits nesting.
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)

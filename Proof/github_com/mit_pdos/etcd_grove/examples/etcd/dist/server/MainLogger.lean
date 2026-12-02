@@ -449,7 +449,7 @@ theorem MainLogger.wp_proof
     · isplitr
       · iexact Hzlg
       isplitr
-      · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+      · ipureintro; exact ⟨Hms, Hbuq, fun h => absurd h Bool.false_ne_true, HLv, Hcg, Or.inl rfl⟩
       isplitl [Hup]
       · -- the auth-off branch, at the view's lessor `c.ls idm` and mode `c.γk.lm = lm` (`ClusterOk`'s)
         simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
@@ -772,7 +772,7 @@ theorem MainLogger.wp_proof
     · isplitr
       · iexact Hzlg
       isplitr
-      · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inr Hhist⟩
+      · ipureintro; exact ⟨Hms, Hbuq, fun _ => Hrf hau, HLv, Hcg, Or.inr Hhist⟩
       isplitl [Hup]
       · -- the auth-on branch, at the view's auth names `c.au idm`, lessor `c.ls idm` and mode `c.γk.lm = lm`
         simp only [ClusterNames.view, ↓reduceIte, hklg]

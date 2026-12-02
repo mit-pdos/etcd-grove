@@ -307,7 +307,7 @@ theorem robustStart_crash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctio
 /-- **`EtcdEnv` is the opaque environment propositions**, at a deployment with no workload that needs
 no lease to expire: its `noExpiry` and `peerRequests` fields hold. -/
 theorem etcdEnv_iff (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry = false) :
-    EtcdEnv d ↔ ((d.cfg.auth = true → authRecordsFit) ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧
+    EtcdEnv d ↔ ((d.cfg.auth = true → authRecordsFit) ∧ apply.backendUnderQuota ∧ (d.cfg.auth = true → grpcRepliesFit) ∧
       storage.diskOk) := by
   constructor
   · intro he; exact ⟨he.authRecords, he.underQuota, he.repliesFit, he.disk⟩
@@ -318,7 +318,7 @@ theorem etcdEnv_iff (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry
     exact absurd hn (by decide)
 
 theorem etcdEnv_of (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry = false)
-    (h1 : d.cfg.auth = true → authRecordsFit) (h2 : apply.backendUnderQuota) (h3 : grpcRepliesFit)
+    (h1 : d.cfg.auth = true → authRecordsFit) (h2 : apply.backendUnderQuota) (h3 : d.cfg.auth = true → grpcRepliesFit)
     (h4 : storage.diskOk) : EtcdEnv d :=
   (etcdEnv_iff d h).2 ⟨h1, h2, h3, h4⟩
 

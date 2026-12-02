@@ -143,12 +143,13 @@ each to be discharged or turned into a decidable fact of `WellFormed` (the plan,
 decidable"): with auth on, the auth store's records fit bbolt's value bound; every backend under
 its quota; every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the
 snapshots' opens); no lease expires, when a workload needs it. (KC-8, 2026-12-02: `leasePeersOk`
-dropped, no axiom of the closure takes it; `authRecordsFit` at auth on only.) -/
+dropped, no axiom of the closure takes it; `authRecordsFit` at auth on only; KC-9: `grpcRepliesFit` too.) -/
 structure EtcdEnv (d : Deployment) : Prop where
   /-- (KC-8, 2026-12-02) with auth on only: `NewServer_dist` takes it at auth on. -/
   authRecords : d.cfg.auth = true → authRecordsFit
   underQuota : apply.backendUnderQuota
-  repliesFit : grpcRepliesFit
+  /-- (KC-9, 2026-12-02) with auth on only: `Serve_dist` takes it at auth on. -/
+  repliesFit : d.cfg.auth = true → grpcRepliesFit
   disk : storage.diskOk
   noExpiry : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry
   /-- PLACEHOLDER (review F8): `addrsUnclaimed`'s part (b) without its world assumption: etcd's

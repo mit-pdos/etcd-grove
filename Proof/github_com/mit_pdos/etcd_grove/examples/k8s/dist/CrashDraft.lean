@@ -44,8 +44,8 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
 
 /-- **The statement's conditions** (`k8s_robust.spec`'s three, untrusted shorthand for the skeleton). -/
 def CrashConds [GooseExts] [ElemExt Fs.fsExt] (d : Deployment) (σs : Nat → state) : Prop :=
-  (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") ∧
-  (etcdVerifyEnv = "" ∨ etcdVerifyEnv = "off") ∧
+  (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") ∧
+  (etcdVerifyEnv = go!"" ∨ etcdVerifyEnv = go!"off") ∧
   (∀ (i : Nat) (m : etcd_dist.Member), d.cluster.members[i]? = some m →
     ∀ p ∈ [go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd"],
       p ∈ (extLocal Fs.fsExt (σs i).world).fs.roots.map (·.1) ∧
@@ -62,10 +62,10 @@ def ObBootFacts : Prop := ∀ d : Deployment, d.WellFormed → ∃ boot, etcd_di
 (`etcd_dist.bootFacts_of_wf`, from the cluster's `WellFormed`). -/
 theorem obBootFacts : ObBootFacts := fun d hd => ⟨_, etcd_dist.bootFacts_of_wf hd.1⟩
 
-/-- **`EtcdEnv` of a well-formed k8s deployment**: `apply.backendUnderQuota`, `grpcRepliesFit` from the k8s
-workload's bounds; `storage.diskOk` from the semantics' no I/O error (scope note, KC-4: the diskOk verdict);
-`authRecords` (auth on only, KC-8), `noExpiry` and `peerRequests` proved (`obEnv_of`). The three left are
-unindexed opaque `Prop`s, so their proofs first need them re-expressed (scope note, KC-4). -/
+/-- **`EtcdEnv` of a well-formed k8s deployment**: `apply.backendUnderQuota` from the k8s workload's bounds;
+`storage.diskOk` from the semantics' no I/O error (scope note, KC-4: the diskOk verdict); `authRecords` (auth
+on only, KC-8), `repliesFit` (auth on only, KC-9), `noExpiry` and `peerRequests` proved (`obEnv_of`). The two
+left are unindexed opaque `Prop`s, so their proofs first need them re-expressed (scope note, KC-4, KC-9). -/
 def ObEnv : Prop := ∀ d : Deployment, d.WellFormed → etcd_dist.EtcdEnv d.cluster
 
 /-- **`EtcdEnv`'s auth field at k8s's deployments** (KC-8): `authRecordsFit` is needed with auth on only,
@@ -74,10 +74,17 @@ theorem obEnv_authRecords (d : Deployment) (hd : d.WellFormed) :
     d.cluster.cfg.auth = true → authRecordsFit := by
   intro h; rw [hd.2.1] at h; exact absurd h (by decide)
 
-/-- **`ObEnv` from the three fields left** (KC-8): `authRecords` by `obEnv_authRecords`, `noExpiry` and
-`peerRequests` as in `etcd_dist.etcdEnv_of` (k8s's cluster has no etcd-dist workload). -/
-theorem obEnv_of (hq : apply.backendUnderQuota) (hr : grpcRepliesFit) (hk : storage.diskOk) : ObEnv :=
-  fun d hd => ⟨obEnv_authRecords d hd, hq, hr, hk,
+/-- **`EtcdEnv`'s replies field at k8s's deployments** (KC-9): `grpcRepliesFit` is needed with auth on only
+(`Serve_dist`), and k8s's `WellFormed` refuses auth. -/
+theorem obEnv_repliesFit (d : Deployment) (hd : d.WellFormed) :
+    d.cluster.cfg.auth = true → grpcRepliesFit := by
+  intro h; rw [hd.2.1] at h; exact absurd h (by decide)
+
+/-- **`ObEnv` from the two fields left** (KC-8, KC-9): `authRecords` by `obEnv_authRecords`, `repliesFit` by
+`obEnv_repliesFit`, `noExpiry` and `peerRequests` as in `etcd_dist.etcdEnv_of` (k8s's cluster has no
+etcd-dist workload). -/
+theorem obEnv_of (hq : apply.backendUnderQuota) (hk : storage.diskOk) : ObEnv :=
+  fun d hd => ⟨obEnv_authRecords d hd, hq, obEnv_repliesFit d hd, hk,
     by rintro ⟨w, hw, -⟩; rw [hd.2.2.2.1] at hw; simp at hw, trivial⟩
 
 /-- **`FsInit` of every machine's start**: the file extension's `initLocal`, an antecedent of `Robust`

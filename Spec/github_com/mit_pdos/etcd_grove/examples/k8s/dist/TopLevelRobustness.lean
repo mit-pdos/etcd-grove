@@ -312,8 +312,8 @@ def k8s_robust.spec : Prop :=
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
     [log.NewModel]
     (d : Deployment) (σs σo σn : Nat → state) (g : GlobalState),
-    (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
-    (etcdVerifyEnv = "" ∨ etcdVerifyEnv = "off") →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
+    (etcdVerifyEnv = go!"" ∨ etcdVerifyEnv = go!"off") →
     (∀ (i : Nat) (m : etcd_dist.Member), d.cluster.members[i]? = some m →
       ∀ p ∈ [go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd"],
         p ∈ (fsOf (σs i)).fs.roots.map (·.1) ∧                 -- p is an empty root

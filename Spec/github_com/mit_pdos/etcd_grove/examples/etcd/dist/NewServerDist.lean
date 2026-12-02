@@ -245,7 +245,11 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- the named premises of the constructors' axioms (D14e, unit N4): the auth store's record
       -- bound (until 2026-11-12 also the lessor's checkpointer's effects, through `lease.bootCfg`);
       -- (KC-8, 2026-12-02) with auth on only: the cluster view's admin requests all need auth on
-      -- (`Auth_*_dist`'s `Γ.auth = true`), so an auth-off store stays at its boot contents
+      -- (`Auth_*_dist`'s `Γ.auth = true`), so an auth-off store stays at its boot contents.
+      -- Keep it so (AR-4's caveat C2, 2026-12-02): if an Auth entry of `etcdSvc` is written for
+      -- `Γ.auth = false` (as `etcdSvcRest` retires entry by entry, `notes/etcdsvc-b.md`), or a mode-off
+      -- proposal form (`reqPropOkM false`, `reqPropOk`) admits admin kinds, this premise must return,
+      -- unconditional (`authRecordsFit`) or indexed by the workload
       "%Haufit" ∷ ⌜on = true → authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       -- (D22 S-j2, 2026-10-20; an environment assumption the user approved) bbolt's `Open`

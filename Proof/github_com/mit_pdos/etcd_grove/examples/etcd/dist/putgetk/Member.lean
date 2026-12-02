@@ -521,7 +521,7 @@ theorem Member.wp_proof
       lg γn (memberIdOf pi) c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+    · ipureintro; exact ⟨Hms, Hbuq, fun _ => Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch at the view's lessor `c.ls` and mode `c.γk.lm = .none` (`ClusterOk`'s)
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
     iexact Hup

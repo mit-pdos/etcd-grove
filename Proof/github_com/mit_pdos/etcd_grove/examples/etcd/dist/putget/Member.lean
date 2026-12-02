@@ -134,7 +134,7 @@ theorem Member.wp_proof
   wp_apply (wp_Serve_dist srv client ρ E₀ lg γn id c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+    · ipureintro; exact ⟨Hms, Hbuq, fun _ => Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch, at the view's lessor `c.ls id` and mode (`Hlm`)
     rw [Hlm]
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte]

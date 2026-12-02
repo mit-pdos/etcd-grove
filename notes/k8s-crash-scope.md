@@ -599,3 +599,103 @@ matches (356/0/86: the axiom's name unchanged, the opaques still reached elsewhe
 `k8s` match; `etcd-dist` and `k8s-dist` differ by one line each, `opaque leasePeersOk` gone (baselines NOT updated,
 pending the review). Follow-up after review: the docstrings of etcd-dist's and k8s's statement files still list
 `leasePeersOk` among `EtcdEnv`'s fields (left untouched: statement files).
+
+## KC-9 (2026-12-02): `go!` literals, AR-4's C2, `grpcRepliesFit` re-expressed for k8s, quota options
+
+**1. `go!` literals** (the landed convention, rabia's): `k8s_robust.spec`'s two environment lines are now
+`(crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →` and
+`(etcdVerifyEnv = go!"" ∨ etcdVerifyEnv = go!"off") →` (same values; `CrashDraft.CrashConds` the same).
+
+**2. AR-4's caveat C2** (`/shared/tmp/ar4/verdict.md`): added to the `Haufit` comment in
+`Spec/.../etcd/dist/NewServerDist.lean` (comment only): the premise returns, unconditional or indexed by the
+workload, if an Auth entry of `etcdSvc` is written for `Γ.auth = false` or a mode-off proposal form admits
+admin kinds.
+
+**3. `grpcRepliesFit`.**
+
+*Survey.* Declared `Proof/google_golang_org/grpc/InvGrpcServer.lean:604` (`opaque … : Prop`; every reply a gRPC
+server marshals encodes within `grpcReplyMax` = 2^48, counting a shared submessage or slice once per
+reference; the doc's counterexample is a **nested** transaction whose reply repeats the keys per leaf). In the
+`etcd-dist`/`k8s-dist` closures exactly one axiom takes it: `etcd_dist.Serve_dist.wp_proof`
+(`Spec/.../etcd/dist/ServeDist.lean`, in the pure conjunct of the pre). Its users there: the proved
+`MainLogger`/`MainDeploymentLogger`/`MainDeployment` specs (premise `grpcRepliesFit →`, both Serve_dist calls in
+`MainLogger`), `EtcdEnv.repliesFit` (`TopLevelDefs.lean`) through `server/AdequacyMember.lean`,
+`PremiseWitness.etcdEnv_iff`/`etcdEnv_of`, `CrashDraft.obEnv_of`; and putget's/putgetk's `Member` proofs
+(their statements' own `Hrf`). Outside: `grpc.start'` (`grpcServeTok`'s disjunct `⌜grpcRepliesFit⌝ ∨
+grpcRepliesBounded Svc`) and ~40 single-process example specs: unchanged.
+
+*Why the premise is needed only with auth on.* The members' replies go to requests that reach them through
+`Serve_dist`'s table `etcdSvc Γ mid`. With `Γ.auth = false` a client's KV requests use `etcdKvSvc`, whose Txn
+entry (`etcdTxnSpecV`) requires `TxnModel.plain`: no nested transaction; every other request goes through the
+auth-off `*_dist` axioms (`Watch_dist`, `RequestProgress_dist`, `Lease_*_dist`, `view.Client_Lease*_dist`;
+`etcdSvcRest` has no law). Each such reply holds at most a bounded number of references to the store's
+contents: a range, a deletion's previous values, a watch batch, a lease's keys each copy a key-value at most
+once (keys-only ranges share the index's key slices, once per range), and a flat transaction has at most
+`MaxTxnOps` = 128 operations (`examples/etcd/dist/server/server.go:124`, refused by `checkTxnRequest` above it).
+The store is in bbolt, under its quota (`apply.backendUnderQuota`, the conjunct beside; 2 GiB default, the
+dist server sets none), so a reply encodes within 128 · (2 · 2^31 + 34 per key-value) < 2^41 ≪ 2^48. With
+auth on, `Txn_CommitOn_dist` admits nested transactions (F7 S11): the doc's counterexample, so the premise
+stays there.
+
+*Before/after* (the only axiom changed: `etcd_dist.Serve_dist.wp_proof`, through `Serve_dist.spec`):
+- before: `⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧ …⌝`
+- after: `⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧ …⌝`
+
+Proved specs: `MainLogger`, `MainDeploymentLogger`, `MainDeployment`: `grpcRepliesFit →` becomes
+`(d.cfg.auth = true → grpcRepliesFit) →`. `EtcdEnv.repliesFit : d.cfg.auth = true → grpcRepliesFit`
+(`etcdEnv_iff`/`etcdEnv_of` follow). putget/putgetk keep their statements (`fun _ => Hrf`). k8s: vacuous by
+`WellFormed`'s `d.cluster.cfg.auth = false` (`CrashDraft.obEnv_repliesFit`; `obEnv_of` loses `hr`).
+
+**4. `backendUnderQuota`: options (write-up only).**
+
+*Survey.* `apply.backendUnderQuota` (`Proof/.../etcdserver/apply/Contracts.lean:770`, opaque: every `Available` of
+the run's quotas answers true) is a premise of `storage.NewBackendQuota`'s axiom
+(`Spec/go_etcd_io/etcd/server/v3/storage/NewBackendQuota.lean`); in the `etcd-dist`/`k8s-dist` closures it enters
+through the interim axioms `NewServer_dist` (`%Hbuq`) and `Serve_dist` (the pure conjunct), from `EtcdEnv.underQuota`.
+The workload's writes (`examples/k8s/dist/deploy.go:69-97`, KC-6): the store's at most `Clients·Ops`, and per round
+the writer's 400 plus the compactors' `compact_rev_key` Txns. Those come from k8s's own compactor
+(`k8s.io/apiserver@v0.37.2/pkg/storage/etcd3/compact.go`): `runCompactLoop` waits `c.clock.After(interval)`, then
+`Compact` commits a Txn `If(Version(compact_rev_key) = t).Then(Put(compact_rev_key, rev))` (a write on every
+success, whatever else happened) and, from the second success, `client.Compact(rev)` (logical: etcd's physical
+compaction runs later, in its scheduler, and bbolt reuses the freed pages only after it). The servers' compactors
+take a clock (`NewCompactor(cli, interval, clock.RealClock{}, nil)`, `examples/k8s/compactor/export.go:45`); the
+shared one does not (`StartCompactorPerEndpoint` builds its own `RealClock`). In Perennial's semantics `After`
+fires after any number of steps, so the model bounds the compaction Txns of a round by nothing but `Robust`'s step
+bound (`etcdSteps` = 2^48, so ≥ 2^38 writes: useless against 2^19).
+
+*Options.*
+- **(A) Model the NOSPACE path; drop the premise** (D19h's option A). `Available` may answer false; the quota
+  appliers refuse with `ErrNoSpace`, the alarm turns the member's writes into errors from then on. No `WellFormed`
+  bound and no timing: the theorem then covers a full quota too. Needs: the quota appliers' and the alarm's specs
+  (the capped applier, `raftRequest`'s NOSPACE refusals; the alarm is a raft entry, so the KV model gets a
+  "writes refused" state), and every k8s program to stay safe on an error reply: the compactor already logs and
+  continues; the store's operations report errors, which the checker must accept as definite failures (to be
+  checked: `examples/k8s/dist/store.go`'s error handling; etcd-dist's workloads likewise). Cost: large (a new apply
+  path through `NewServer`'s proof, the view specs' error outcome at NOSPACE, a fresh axiom review of
+  `NewBackendQuota`), weeks; no new axiom name if `NewBackendQuota`'s axiom only loses the premise.
+- **(B) A ghost space account tied to compaction** (proof side). Re-express the premise by the backend's live
+  data (`backendUnderQuota` true while the uncompacted revisions fit) and prove that the compactor's Puts are
+  reclaimed: each success compacts at the previous success's revision. Fails without fairness: the logical
+  `Compact` returns before the physical compaction, which runs in etcd's scheduler; in the model that goroutine
+  may never run while the timers keep firing, so no account the model maintains bounds the size. Not viable
+  without a scheduler-fairness assumption (a new kind of trust).
+- **(C) Bound the compactors' firings in the workload** (last resort: Upamanyu). The harness gives the servers'
+  compactors a clock whose `After` fires at most `K` times per round (a counting `clock.Clock`, `K` = 2000 from
+  the derivation, then never), and replaces the shared `StartCompactorPerEndpoint` by an equivalent per-endpoint
+  sharing over `NewCompactor` with the same clock (its sharing logic is a map of endpoint to compactor). Then the
+  compaction Txns per round are a count the model sees, `backendUnderQuota` can be re-expressed as "the
+  cluster's revision stays below `quotaWrites`" (the KV model's revision: one per committed write) and proved
+  from the deployment's `QuotaOk` plus a ghost count of the workload's writes. Cost: a Go change of the workload
+  (and its tests: `compactor_test.go`'s timing checks keep `RealClock` underneath), a re-expression of
+  `NewBackendQuota`'s premise by the revision (axiom review), days of proof; the cost to meaning: the shared
+  compactor's real code path (`StartCompactorPerEndpoint`) leaves the workload.
+- (Not an option: a `WellFormed` bound alone. The compaction Txns' number is not a function of the deployment in
+  the model, whatever bound `WellFormed` states; nor `Robust`'s step bound, see above.)
+
+*Recommendation:* **(A)**. It is the only route that needs neither timing nor a workload change, and it makes the
+theorem true of a real deployment that does fill the quota (where today it is silent). Before committing to it,
+a one-day probe: whether the k8s store's and etcd-dist's checkers accept a NOSPACE error reply (if a checker
+panics on it, (A) needs that workload change too, and (C) becomes the cheaper one to put to Upamanyu).
+First look (k8s): `examples/k8s/dist/store.go` panics only on a compacted error at no old revision (l. 145) and
+on a non-linearizable history (l. 171); other errors are recorded as operations' outcomes, so a NOSPACE refusal
+looks acceptable there (to be confirmed against the porcupine model's error outcomes).
