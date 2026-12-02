@@ -83,7 +83,7 @@ theorem RawNode.ForgetLeader.wp_proof
     isplitl [Hm]
     · isplitl [Hm]
       · iapply msgIn_toC (by decide) _ _ _ $$ Hm
-      repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; msg_ne))
+      repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; msg_ne))
       imodintro
       iintro %ty %Hty
       rw [show mtypeOf (W32 23) = none from rfl] at Hty

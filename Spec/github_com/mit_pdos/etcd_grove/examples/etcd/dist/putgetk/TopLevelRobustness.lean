@@ -43,9 +43,11 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   `bootstrap.wp_proof_dist`, from which the member boot derives the contract);
 - `ETCD_VERIFY` off (`HEnv : EtcdVerifyOff`, the run's value enables no check), as `putget_safe`'s
   (until 2026-11-25 `verifyEnvOff` of each machine's program and its token `HEnvTok`);
-- **new**: the `fips140` GODEBUG setting unset or `off` (`Hfips`, Perennial's environment premise
-  `crypto.fips140.GodebugFips140Off`): the members' check computes the ids with `crypto/sha1`, whose `Sum`
-  panics under `fips140=only`.
+- **new**: the `fips140` GODEBUG setting unset or `off` (`Hfips`, a condition on the machines' initial
+  state, written plainly: Go reads it once, at `crypto/internal/fips140`'s `init`, which raft's
+  `crypto/rand` import reaches; another value panics there or turns on FIPS 140-3 mode, which the models
+  do not describe): the members' check also computes the ids with `crypto/sha1`, whose `Sum` panics
+  under `fips140=only`.
 
 **The step bound** is `putget_safe`'s, `2 ^ 28 - 1` (until perennial#690). **What the semantics assumes**
 (not premises): `putget_safe`'s.
@@ -64,7 +66,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.To
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Init
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -86,7 +87,6 @@ value. -/
 def putgetK_safe.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
-    [log.NewModel]
     -- the configuration: any members' peer and client addresses
     (peers clients : List GoString)
     -- bootstrap's log at the ids etcd computes (the peers in bootstrap's order, their contexts, the log)
@@ -103,8 +103,9 @@ def putgetK_safe.spec : Prop :=
     (Hd : Net.DistDeploy (addrs peers clients) (system peers clients σs σc) g)
     -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check; putget_safe's)
     (HEnv : EtcdVerifyOff)
-    -- the `fips140` GODEBUG setting unset or `off` (`crypto/sha1`, the members' check)
-    (Hfips : crypto.fips140.GodebugFips140Off),
+    -- the `fips140` GODEBUG setting unset or `off` (raft's `crypto/rand` initializer; `crypto/sha1`, the members' check)
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off"),
     Robust [] (system peers clients σs σc) g (threads := 2 ^ 28) (bound := 2 ^ 28 - 1)
 
 end etcd_putgetk_dist

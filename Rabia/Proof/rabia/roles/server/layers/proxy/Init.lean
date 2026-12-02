@@ -46,7 +46,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = "" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = "off")
+variable (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
 include hfips
 variable [package_sem : _root_.Perennial.rabia.roles.server.layers.proxy.Assumptions]
 variable [_root_.Perennial.github_com.gogo.protobuf.proto.Hyps GF]

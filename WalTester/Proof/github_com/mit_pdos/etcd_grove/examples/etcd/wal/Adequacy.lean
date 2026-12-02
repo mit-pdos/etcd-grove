@@ -89,7 +89,7 @@ section gen
 variable [GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions] [_root_.Perennial.log.NewModel]
+variable [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions]
 
 /-- **The right to initialize, from the empty package state** (the generation's `ownGoState ∅`). -/
 theorem tOwnInitializing_of_empty (getInit : GoString → IProp GF) :
@@ -108,7 +108,8 @@ theorem tOwnInitializing_of_empty (getInit : GoString → IProp GF) :
 generation's precondition (`tGen`), the boot (`tBoot0` or `tBootCrash`), the boot
 program's WP (the package's `wp_initialize'`, from the generation's registration rights, allocated afresh,
 `tRegQsOk`; then `Main.spec`), and the crash frame (`tester_crash`). -/
-theorem tGen_wp (hAbs : AbsDiskGpreS GF) (wp_Main : Main.spec (GF := GF) (hG := hG))
+theorem tGen_wp (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (hAbs : AbsDiskGpreS GF) (wp_Main : Main.spec (GF := GF) (hG := hG))
     (e : TEnv) (hR : RootsOk e.R) (hr : (e.area, e.jr) ∈ e.R) (ho : (e.orDir, e.jo) ∈ e.R)
     (hne : e.jo ≠ e.jr) (hf : e.orFile.Ok) (hpaths : tWalPathsOk e.area) (hfs : tWalFsOk e.area)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) :
@@ -149,7 +150,7 @@ theorem tGen_wp (hAbs : AbsDiskGpreS GF) (wp_Main : Main.spec (GF := GF) (hG := 
   isplitl [Hown Hregs Hrun]
   · -- the boot program
     unfold bootWal
-    wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.wal.wp_initialize' _
+    wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.wal.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.etcd.wal.getIsPkgInit_wf) $$ [Hown Hregs] as ⟨-, #Hpkg⟩
     · iframe Hown Hregs
     wp_pures
@@ -171,7 +172,8 @@ theorem tGen_wp (hAbs : AbsDiskGpreS GF) (wp_Main : Main.spec (GF := GF) (hG := 
 /-- **A generation of the tester on directories the tester's facts do not hold of** (`fsSQ_crash_adequacy`'s
 `Hwp` at the precondition `ownGoState ∅`): the package's `wp_initialize'`, then `Main`, which returns
 (`Main.specInvalid`); after a crash the next generation's empty package state is its precondition. -/
-theorem tBad_wp (wp_Main : Main.specInvalid (GF := GF) (hG := hG)) (e : TEnv) (hbad : ¬ tArgsOk e) :
+theorem tBad_wp (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Main : Main.specInvalid (GF := GF) (hG := hG)) (e : TEnv) (hbad : ¬ tArgsOk e) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) (∅ : GMap GoString Bool) -∗ threadTok ={⊤}=∗
       WP (bootWal e.area e.orDir) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} ∗
       ∀ (L' : GooseLocalGS GF) (V' : Hist), crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -188,7 +190,7 @@ theorem tBad_wp (wp_Main : Main.specInvalid (GF := GF) (hG := hG)) (e : TEnv) (h
   imodintro
   isplitl [Hown Hregs]
   · unfold bootWal
-    wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.wal.wp_initialize' _
+    wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.wal.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.etcd.wal.getIsPkgInit_wf) $$ [Hown Hregs] as ⟨-, #Hpkg⟩
     · iframe Hown Hregs
     wp_pures
@@ -246,8 +248,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 and the packages' assumptions, with no package initialized, the main thread only, the file extension's
 state as on disk (`FsInit`), the area and the oracle directory two distinct roots and the first boot's
 facts (`tFirst`: no WAL in the area, no oracle file), every execution with crashes of `bootWal` returns
-`#()` if it returns, has no stuck thread and no unrecovered panic. `log.NewModel` is the semantics
-assumption raft's initializer (`log.New`) needs, as in the etcd examples' closed theorems. -/
+`#()` if it returns, has no stuck thread and no unrecovered panic. -/
 theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [go.BasicIntoValInj]
     [_root_.Perennial.go_uber_org.zap.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions] [os.Assumptions]
@@ -262,8 +263,9 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     [_root_.Perennial.bufio.Assumptions] [go_etcd_io.etcd.pkg.v3.crc.Assumptions]
     [hash.crc32.Assumptions] [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions] [go_uber_org.zap.Assumptions]
     [_root_.Perennial.time.Assumptions] [_root_.Perennial.io.Assumptions]
-    [_root_.Perennial.internal.stringslite.Assumptions] [_root_.Perennial.log.NewModel]
+    [_root_.Perennial.internal.stringslite.Assumptions]
     [hPre : GooseGpreS GF] (hAbs : AbsDiskGpreS GF)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (N T : Nat) (hN : N ≤ 2 ^ 62) (σ : state) (g : GlobalState) (e : TEnv)
     (Hlctx : σ.goState.goLctx = lctx) (Hpkgs : σ.goState.packageState = ∅)
     (Hinit : FsInit (extLocal fsExt σ.world)) (hRe : (extLocal fsExt σ.world).fs.roots = e.R)
@@ -296,7 +298,7 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
       obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       subst Hlctx'
       letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
-      exact tBad_wp tMainInvalid_linked e hok
+      exact tBad_wp hfips tMainInvalid_linked e hok
   obtain ⟨hf, hpaths, hfit⟩ := hok
   refine fsSQ_crash_adequacy (GF := GF) tSQ tQ (noIoErr_noMapLockErr_keeps tIo tIo) N T
     (bootWal e.area e.orDir) σ g (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) Hinit
@@ -318,7 +320,7 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     subst Hlctx'
     letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     have hrb : ReceiptBoundLe GF (2 ^ 62) := ⟨by rw [HN]; omega⟩
-    exact tGen_wp hAbs tMain_linked e hR hr ho hne hf hpaths (tWalFsOk_of e.area hfit) hrb
+    exact tGen_wp hfips hAbs tMain_linked e hR hr ho hne hf hpaths (tWalFsOk_of e.area hfit) hrb
 
 end bounded
 

@@ -68,7 +68,7 @@ theorem sw_start_at [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [SwCf
 
 /-- **swiftpaxos, over every deployment** (see the statement's file). -/
 theorem swiftpaxos_robust : swiftpaxos_robust.spec := by
-  intro gctx lctx sem s0 d σ g hfresh hg hl
+  intro gctx lctx sem s0 d σ g Hfips hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ swiftpaxos_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
@@ -122,22 +122,22 @@ theorem swiftpaxos_robust : swiftpaxos_robust.spec := by
         ⟨rfl, rfl⟩ | ⟨k, hk, rfl, rfl⟩
       · simp only [swPs, ↓reduceIte]
         iintro HP Hgs Htok
-        iapply (wp_orchProg (ρ := ρ) EtcdGrove.dsvswiftpaxos.wp_Orch γ γk γp hrb') $$ HP Hgs Htok
+        iapply (wp_orchProg (Hfips := Hfips) (ρ := ρ) EtcdGrove.dsvswiftpaxos.wp_Orch γ γk γp hrb') $$ HP Hgs Htok
       · simp only [swPs]
         rw [if_neg (by omega), if_pos (by omega), show 1 + c - 1 = c by omega]
         iintro HP Hgs Htok
-        iapply (wp_clientProg (ρ := ρ) EtcdGrove.dsvswiftpaxos.wp_Client γ γk c hc hb'.2)
+        iapply (wp_clientProg (Hfips := Hfips) (ρ := ρ) EtcdGrove.dsvswiftpaxos.wp_Client γ γk c hc hb'.2)
           $$ HP Hgs Htok
       · simp only [swPs]
         rw [if_neg (by omega), if_neg (by omega),
           show 1 + d.clients.length - 1 - d.clients.length = 0 by omega]
         iintro HP Hgs Htok
-        iapply (wp_masterProg EtcdGrove.dsvswiftpaxos.wp_Master γ hb') $$ HP Hgs Htok
+        iapply (wp_masterProg (Hfips := Hfips) EtcdGrove.dsvswiftpaxos.wp_Master γ hb') $$ HP Hgs Htok
       · simp only [swPs]
         rw [if_neg (by omega), if_neg (by omega),
           show 2 + d.clients.length + k - 1 - d.clients.length = k + 1 by omega]
         iintro HP Hgs Htok
-        iapply (wp_replicaProg EtcdGrove.dsvswiftpaxos.wp_Replica γ k hk hb') $$ HP Hgs Htok
+        iapply (wp_replicaProg (Hfips := Hfips) EtcdGrove.dsvswiftpaxos.wp_Replica γ k hk hb') $$ HP Hgs Htok
     · iapply swPs_split (G := G) (ρ := ρ) γ γk γp σ
       isplitl [Hw Hlib Hbud]
       · iunfold orchMach
@@ -176,13 +176,13 @@ theorem swiftpaxos_robust : swiftpaxos_robust.spec := by
       rcases swiftpaxos_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨rfl, rfl⟩ | ⟨k, hk, rfl, rfl⟩
       · iintro - Hgs Htok
-        iapply (wp_orchProg_bad EtcdGrove.dsvswiftpaxos.wp_Orch_bad d hD) $$ Hgs Htok
+        iapply (wp_orchProg_bad (Hfips := Hfips) EtcdGrove.dsvswiftpaxos.wp_Orch_bad d hD) $$ Hgs Htok
       · iintro - Hgs Htok
-        iapply (wp_clientProg_bad EtcdGrove.dsvswiftpaxos.wp_Client_bad d hD c) $$ Hgs Htok
+        iapply (wp_clientProg_bad (Hfips := Hfips) EtcdGrove.dsvswiftpaxos.wp_Client_bad d hD c) $$ Hgs Htok
       · iintro - Hgs Htok
-        iapply (wp_masterProg_bad EtcdGrove.dsvswiftpaxos.wp_Master_bad d hD) $$ Hgs Htok
+        iapply (wp_masterProg_bad (Hfips := Hfips) EtcdGrove.dsvswiftpaxos.wp_Master_bad d hD) $$ Hgs Htok
       · iintro - Hgs Htok
-        iapply (wp_replicaProg_bad EtcdGrove.dsvswiftpaxos.wp_Replica_bad d hD k) $$ Hgs Htok
+        iapply (wp_replicaProg_bad (Hfips := Hfips) EtcdGrove.dsvswiftpaxos.wp_Replica_bad d hD k) $$ Hgs Htok
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp netDistGF))
         (fun _ _ _ => BI.true_intro))
       iempintro

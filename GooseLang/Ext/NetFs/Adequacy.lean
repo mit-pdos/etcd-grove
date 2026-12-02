@@ -82,16 +82,16 @@ needs for `[netExt, fsExt]` (both extensions need only the universal camera, `Al
 iris-lean's camera of non-atomic invariants at slot 8 (`NaInvG`: lintest's linked results, which kvraft's
 checking client runs, take it). -/
 noncomputable def kvraftGF : BundledGFunctors := fun
-  | 0 => ⟨AllURF, inferInstance⟩
-  | 1 => ⟨InvMapF, inferInstance⟩
-  | 2 => ⟨constOF CoPsetDisjL, inferInstance⟩
-  | 3 => ⟨constOF (DisjointLeibnizSet PosSet), inferInstance⟩
-  | 4 => ⟨Auth.AuthURF (constOF Credit), inferInstance⟩
-  | 5 => ⟨constOF (NaHeapUR Loc val), inferInstance⟩
-  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id)), inferInstance⟩
-  | 7 => ⟨GhostVarF (GMap GoString Bool), inferInstance⟩
-  | 8 => ⟨NaInvF, inferInstance⟩
-  | _ => ⟨constOF Unit, inferInstance⟩
+  | 0 => ⟨AllURF⟩
+  | 1 => ⟨InvMapF⟩
+  | 2 => ⟨constOF CoPsetDisjL⟩
+  | 3 => ⟨constOF (DisjointLeibnizSet PosSet)⟩
+  | 4 => ⟨Auth.AuthURF (constOF Credit)⟩
+  | 5 => ⟨constOF (NaHeapUR Loc val)⟩
+  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id))⟩
+  | 7 => ⟨GhostVarF (GMap GoString Bool)⟩
+  | 8 => ⟨NaInvF⟩
+  | _ => ⟨constOF Unit⟩
 
 /-- iris-lean's camera of non-atomic invariants, at slot 8. -/
 instance kvraftGF_naInvG : NaInvG kvraftGF := ⟨⟨8, rfl⟩⟩

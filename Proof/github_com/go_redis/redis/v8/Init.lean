@@ -56,7 +56,7 @@ never panicking, and establishes its package fact (`True`). Go reads the setting
 `crypto/internal/fips140`'s `init` (which runs before go-redis's own variables), and it cannot
 change afterwards. Review: `notes/axiom-review/go-redis-init-fips.md`. -/
 axiom wp_initialize' :
-    (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     ∀ (get_is_pkg_init : GoString → IProp GF),
     GetIsPkgInitProp pkg_id.github_com.go_redis.redis.v8 get_is_pkg_init →
     {{ ownInitializing get_is_pkg_init }} (App (Val initialize') (Val #()))

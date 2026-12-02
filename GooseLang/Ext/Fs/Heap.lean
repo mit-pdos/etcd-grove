@@ -18,7 +18,7 @@ open Iris Iris.BI Iris.Std ProofMode
 open goose_heap
 
 section na_heap
-open Iris.Algebra CMRA HeapView
+open Iris.Algebra ORA HeapView
 variable {L V : Type} [DecidableEq L] {GF : BundledGFunctors} [hG : NaHeapGS L V GF]
 variable {LK : Type} (tls : LK → LockState)
 

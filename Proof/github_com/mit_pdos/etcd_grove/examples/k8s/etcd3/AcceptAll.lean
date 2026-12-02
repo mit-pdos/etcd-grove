@@ -44,7 +44,7 @@ theorem AcceptAll.wp_proof : AcceptAll.spec (GF := GF) (hG := hG) := by
     iintro !> %Φ' _ HΦ'
     wp_auto
     iapply HΦ'
-    unfold acceptS; simp only; iempintro
+    unfold acceptS; simp only; itrivial
   isplitr
   · ipureintro; exact ⟨trivial, nofun⟩
   isplitr

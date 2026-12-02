@@ -58,7 +58,7 @@ theorem State.Installing.wp_proof
     icases Hpv with %Hnull
     subst Hnull
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   | some m =>
     iintro #Hpv
     rw [hpk] at Hb
@@ -80,7 +80,7 @@ theorem State.Installing.wp_proof
     · simp only [hi, Bool.not_false, if_true] at Hb
       cases Hb
       wpx
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
     · simp only [hi, Bool.not_true, Bool.false_eq_true, if_false] at Hb
       obtain ⟨x, hx, Hb⟩ := bind_ok Hb
       wpx
@@ -112,11 +112,11 @@ theorem State.Installing.wp_proof
           · have : sint.Z ge.Term' ≠ sint.Z wt := fun h' => h (by word)
             simp [h, this]
         rw [this]
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
       · rw [if_pos (by simp only [bne_iff_ne, ne_eq]; rw [← Hml, ← Hwi]; intro h; exact Hif (by word))] at Hb
         cases Hb
         wpx
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
 
 end proof
 

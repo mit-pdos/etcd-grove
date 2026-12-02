@@ -64,6 +64,7 @@ theorem mvccfull_safe [lctx : GoLocalContext] [sem : go.Semantics]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (r : GoString)
     (HEnv : EtcdVerifyOff)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
@@ -74,7 +75,7 @@ theorem mvccfull_safe [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  mvccfull_adequate r HEnv σ g Hlctx Hinit Hfs j0 Hr Hthreads n κs t2 σ2 Hsteps Hn
+  mvccfull_adequate r HEnv hfips σ g Hlctx Hinit Hfs j0 Hr Hthreads n κs t2 σ2 Hsteps Hn
 
 end adequacy
 

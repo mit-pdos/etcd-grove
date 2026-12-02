@@ -323,7 +323,7 @@ theorem netLisTok_excl (hG : NetGS GF) (a : GoString) :
   unfold netLisTok
   iintro ⟨H1, H2⟩
   icases ghostMapElem_valid_2 a hG.γtok (.own 1) (.own 1) () () $$ H1 H2 with %⟨H, -⟩
-  exact absurd H (Iris.CMRA.not_valid_excl_op_left (x := DFrac.own (1 : Qp)))
+  exact absurd H (Iris.ORA.not_valid_excl_op_left (x := DFrac.own (1 : Qp)))
 
 end defs
 

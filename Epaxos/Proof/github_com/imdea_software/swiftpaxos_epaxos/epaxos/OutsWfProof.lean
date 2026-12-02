@@ -209,6 +209,7 @@ macro "good_close" : tactic => `(tactic| first
      · simp only [bcastAcceptOf, bcastCommitOf]; apply take_ne_nil
        simpa [RState.setInst, updateCommitted] using hpo))
 
+set_option maxHeartbeats 800000 in
 theorem hPrepareReply_good {σ : RState} (hpo : σ.peerOrder ≠ []) (m : PrepareReply) :
     GoodO (hPrepareReply σ m).2 := by
   unfold hPrepareReply
@@ -220,6 +221,7 @@ theorem hPrepareReply_good {σ : RState} (hpo : σ.peerOrder ≠ []) (m : Prepar
   repeat' (apply GoodO_ite <;> intro _)
   all_goals good_close
 
+set_option maxHeartbeats 800000 in
 theorem hPreAcceptReply_good {σ : RState} (hpo : σ.peerOrder ≠ []) (m : PreAcceptReply) :
     GoodO (hPreAcceptReply σ m).2 := by
   unfold hPreAcceptReply
@@ -231,6 +233,7 @@ theorem hPreAcceptReply_good {σ : RState} (hpo : σ.peerOrder ≠ []) (m : PreA
   repeat' (apply GoodO_ite <;> intro _)
   all_goals good_close
 
+set_option maxHeartbeats 800000 in
 theorem hAcceptReply_good {σ : RState} (hpo : σ.peerOrder ≠ []) (m : AcceptReply) :
     GoodO (hAcceptReply σ m).2 := by
   unfold hAcceptReply

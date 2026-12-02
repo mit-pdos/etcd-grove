@@ -241,7 +241,7 @@ theorem wf_net : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
 theorem wf_log : GetIsPkgInitProp pkg_id.log (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_sync, True.intro⟩
+  exact ⟨wf_io, wf_sync, wf_sync_atomic, True.intro⟩
 
 theorem wf_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -631,7 +631,7 @@ theorem wfNo_net : GetIsPkgInitProp pkg_id.net (gNo (getIsPkgInit (GF := GF))) :
 theorem wfNo_log : GetIsPkgInitProp pkg_id.log (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_sync, True.intro⟩
+  exact ⟨wfNo_io, wfNo_sync, wfNo_sync_atomic, True.intro⟩
 
 theorem wfNo_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1011,7 +1011,7 @@ theorem wfS2_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS2 (getIsPkgInit (GF :
 theorem wfS2_log : GetIsPkgInitProp pkg_id.log (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_sync, True.intro⟩
+  exact ⟨wfS2_io, wfS2_sync, wfS2_sync_atomic, True.intro⟩
 
 theorem wfS2_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1386,7 +1386,7 @@ theorem wfS1_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS1 (getIsPkgInit (GF :
 theorem wfS1_log : GetIsPkgInitProp pkg_id.log (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_sync, True.intro⟩
+  exact ⟨wfS1_io, wfS1_sync, wfS1_sync_atomic, True.intro⟩
 
 theorem wfS1_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1751,7 +1751,7 @@ theorem wfS0_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS0 (getIsPkgInit (GF :
 theorem wfS0_log : GetIsPkgInitProp pkg_id.log (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_sync, True.intro⟩
+  exact ⟨wfS0_io, wfS0_sync, wfS0_sync_atomic, True.intro⟩
 
 theorem wfS0_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

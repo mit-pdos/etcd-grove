@@ -108,7 +108,7 @@ theorem sendConf.wp_proof (D : SwNetDeps (hG := hG)) : sendConf.spec (hG := hG) 
         rcases data with _ | ⟨x, _ | ⟨y, t⟩⟩ <;> simp at hl1; exact ⟨x, rfl⟩
       ihave ⟨Hrecv, Hp⟩ := recvTokL_proto _ _ _ _ $$ Hrecv
       iapply fupd_wp
-      imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 Hp with #Hp
+      imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 Hp with #Hp
       imodintro
       rw [show [x] ++ List.drop [x].length (List.replicate 1 (zero_val w8)) = [x] from rfl]
       icases (ownSlice_elem_acc (V := w8) 0 x _ _ [x] (by decide) rfl) $$ Hsl with ⟨Hx, -⟩

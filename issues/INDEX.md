@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (90)
+## Not reported (92)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -82,6 +82,8 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [watch: a PrevKv watch's first events can arrive without PrevKv when the key is written while the watch is created](etcd-watch-prevkv-before-created.md) | no | kubernetes/kubernetes#121285 issue closed; kubernetes/kubernetes#100112 issue closed; etcd-io/etcd#6120 issue closed |
 | [grpc-go: marshaling a message whose encoding is over 2^48 bytes panics instead of failing with ResourceExhausted](grpc-codec-alloc-before-size-check.md) | no | grpc/grpc-go#9056 issue closed |
 | [gryff: with six or more replicas, the first read-modify-write crashes its replica](gryff-epaxos-rmw-six-replicas-panic.md) | no |  |
+| [gryff: with four or five replicas, a recovery's TryPreAccept crashes every replica that receives it](gryff-epaxos-trypreaccept-crash.md) | no |  |
+| [gryff: with four or five replicas, recovering an RMW that depends on another can crash the recovering replica](gryff-epaxos-trypreaccept-scan-below-row.md) | no |  |
 | [gryff: with `-rmwHandler sdp`, two concurrent compare-and-swaps from the same value can both succeed](gryff-sdp-rmw-concurrent-cas-both-succeed.md) | no |  |
 | [client-go: `Indexer.GetIndexers` races with `AddIndexers` (concurrent map read and write)](k8s-clientgo-getindexers-unlocked-map.md) | no |  |
 | [DaemonSet controller creates a second pod on a node after a pod create that is committed but returns an error](k8s-daemonset-ambiguous-create-duplicate-pod.md) | no | kubernetes/kubernetes#86140 pr merged; kubernetes/kubernetes#138181 pr merged; kubernetes/kubernetes#139657 pr open; kubernetes/enhancements#5647 issue open |

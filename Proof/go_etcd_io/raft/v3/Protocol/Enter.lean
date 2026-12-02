@@ -1902,7 +1902,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   isplitr
   · rw [show (restartP S b c).votes = ∅ from rfl, granted_empty]
     iapply (BigSepM.bigSepM_empty).2; iempintro
-  isplitr; · unfold leaderWit; rw [Hrole]; iempintro
+  isplitr; · unfold leaderWit; rw [Hrole]; itrivial
   isplitl [Hterms Hwins]
   · unfold ownLogGhost
     iexists γm, terms, fp, γw, wins
@@ -1910,7 +1910,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     isplitr; · ipureintro; exact Htm
     isplitr
     · ipureintro; intro t ht; exact key_ok_follower S V _ t Hcp Hterm Hrole (Ktm t ht)
-    isplitr; · unfold leadLogOwn; rw [Hrole]; iempintro
+    isplitr; · unfold leadLogOwn; rw [Hrole]; itrivial
     isplitr; · ipureintro; intro k hk; rw [Hterm]; exact Hak k hk
     isplitr
     · unfold acksOk; rw [Hrole]
@@ -1920,7 +1920,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     · ipureintro; unfold LogOk; rw [Hbase, Hlog, Hcommit]
       exact ⟨PlogWf_wfR _ _ Hwfb, Hb2, HcL⟩
     isplitr; · rw [Hbase, Hlog]; iexact Hrb
-    isplitr; · unfold matchedOk; rw [Hrole]; iempintro
+    isplitr; · unfold matchedOk; rw [Hrole]; itrivial
     isplitr; · rw [Hlog, Hcommit, Hterm]; iexact Hci
     isplitr; · rw [Hbase]; iexact Hbb
     isplitr
@@ -1930,7 +1930,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
       intro h; rw [Hrole] at h; cases h
     isplitr; · iexact Hfp
     isplitr; · ipureintro; intro T hT; rw [Hterm]; exact Hcp T hT
-    isplitr; · unfold campOwn; rw [Hrole]; iempintro
+    isplitr; · unfold campOwn; rw [Hrole]; itrivial
     isplitr; · rw [Hterm, Hlog]; iexact Hcl
     isplitr; · unfold vlogsOk; rw [Hterm]; iexact Hvl
     isplitr
@@ -1969,7 +1969,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     isplitr; · ipureintro; exact Hln
     isplitr
     · ipureintro; intro t ht; exact key_ok_follower S V _ t Hcp Hterm Hrole (Kln t ht)
-    unfold lcmLead; rw [Hrole]; iempintro
+    unfold lcmLead; rw [Hrole]; itrivial
   isplitl [Hrqm Hcr0]
   · unfold rdOwn
     iexists γq, rqm
@@ -2250,14 +2250,14 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   isplitr
   · rw [show (bootPState γ.reBoot).votes = ∅ from rfl, granted_empty]
     iapply (BigSepM.bigSepM_empty).2; iempintro
-  isplitr; · unfold leaderWit; rw [Hrole]; iempintro
+  isplitr; · unfold leaderWit; rw [Hrole]; itrivial
   isplitl [Hterms Hwins]
   · unfold ownLogGhost
     iexists γm, terms, [], γw, wins
     iframe Hterms Hwins Htf Hwf Hcinv
     isplitr; · ipureintro; exact Htm
     isplitr; · ipureintro; intro t ht; exact Hkey t (Ktm t ht)
-    isplitr; · unfold leadLogOwn; rw [Hrole]; iempintro
+    isplitr; · unfold leadLogOwn; rw [Hrole]; itrivial
     isplitr
     · ipureintro; intro k hk; have := Hak k hk; rw [Hi0] at this; rw [Hterm, H1]; omega
     isplitr
@@ -2273,7 +2273,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     · ipureintro; unfold LogOk plogLastIndexZ; rw [Hbase, Hlog, Hcommit, base0_index, HWL]
       exact ⟨PlogWf_wfR _ _ Hwfb, Int.natCast_nonneg _, by omega⟩
     isplitr; · rw [Hbase, Hlog]; iexact Hrb
-    isplitr; · unfold matchedOk; rw [Hrole]; iempintro
+    isplitr; · unfold matchedOk; rw [Hrole]; itrivial
     isplitr
     · unfold commitIn
       isplitr
@@ -2307,7 +2307,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     isplitr; · unfold logRecs; iapply (BigSepL.bigSepL_nil).2; iempintro
     isplitr
     · ipureintro; intro T hT; have := Hcp T hT; rw [Hi0] at this; rw [Hterm, H1]; omega
-    isplitr; · unfold campOwn; rw [Hrole]; iempintro
+    isplitr; · unfold campOwn; rw [Hrole]; itrivial
     isplitr
     · iapply campLink_none
       exact Option.not_isSome_iff_eq_none.mp (fun h => by
@@ -2362,7 +2362,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     iframe Hlcm Hlf
     isplitr; · ipureintro; exact Hln
     isplitr; · ipureintro; intro t ht; exact Hkey t (Kln t ht)
-    unfold lcmLead; rw [Hrole]; iempintro
+    unfold lcmLead; rw [Hrole]; itrivial
   isplitl [Hrqm Hcr0]
   · unfold rdOwn
     iexists γq, rqm

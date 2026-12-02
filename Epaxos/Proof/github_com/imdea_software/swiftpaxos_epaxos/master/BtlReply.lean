@@ -32,12 +32,20 @@ theorem replica.defs.NewBeTheLeaderReply.wp_proof : NewBeTheLeaderReply.specM (G
   iapply HΦ; iframe
 
 set_option goose.wp.extras true in
+/-- (Lean v4.36.0) The struct is split before `wp_auto`: on the whole points-to, the term
+`wp_auto` builds for the two field loads takes the kernel longer than any heartbeat budget. -/
 theorem replica.defs.UpdateBeTheLeaderReply.wp_proof :
     UpdateBeTheLeaderReply.specM (GF := GF) := by
   intro l
   wp_start as Hl
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
+  wp_alloc_auto
+  iStructNamed Hl
   wp_auto
-  iapply HΦ; iexact Hl
+  iapply HΦ
+  iapply typedPointsto_combine _ _ _ Hnn
+  simp only [TypedPointsto.typedPointstoDef]
+  iframe
 
 end proof
 

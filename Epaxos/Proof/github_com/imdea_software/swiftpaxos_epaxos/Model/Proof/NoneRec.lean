@@ -198,6 +198,7 @@ theorem nackBranch_NR {σ : RState} {inst : InstRec} (hb : NR σ) (hi : recOk in
   · split <;> exact NR_setInst (hb.toNRx _) (fun hs => hi hs)
   · exact NR_setInst (hb.toNRx _) (fun hs => hi hs)
 
+set_option maxHeartbeats 800000 in
 theorem hPrepareReply_NR {σ : RState} (h : NR σ) (m : PrepareReply) :
     NR (hPrepareReply σ m).1 := by
   unfold hPrepareReply
@@ -212,6 +213,7 @@ theorem hPrepareReply_NR {σ : RState} (h : NR σ) (m : PrepareReply) :
   repeat' (apply NR_ite <;> intro _)
   all_goals nr_close
 
+set_option maxHeartbeats 800000 in
 theorem hPreAcceptReply_NR {σ : RState} (h : NR σ) (m : PreAcceptReply) :
     NR (hPreAcceptReply σ m).1 := by
   unfold hPreAcceptReply

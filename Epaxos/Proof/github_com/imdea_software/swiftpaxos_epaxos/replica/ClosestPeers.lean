@@ -203,9 +203,7 @@ theorem R5_filter_ne_length (id : Nat) (hid : id < nR) :
     (R5.filter (fun x => x ≠ W32 (id : Int))).length = nR - 1 := by
   rw [← R5_length, ← List.length_erase_of_mem (W32_mem_R5 id hid),
     List.Nodup.erase_eq_filter R5_nodup]
-  congr 1; apply List.filter_congr; intro x _
-  generalize W32 (id : Int) = a
-  by_cases h : x = a <;> simp [h, bne_iff_ne]
+  congr 1
 
 theorem R5_filter_eq (id : Nat) (hid : id < nR) :
     R5.filter (fun x => decide (x = W32 (id : Int))) = [W32 (id : Int)] := by

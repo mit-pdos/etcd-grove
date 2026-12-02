@@ -462,7 +462,7 @@ theorem call_push_up (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑
   iintro #Hi Hc Hm Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U', %Ur, %D, %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   icases Hend with (Hopen | ⟨Hu2, #Hcl⟩)
@@ -510,7 +510,7 @@ theorem call_take_up (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑
   iintro #Hi Hs #Hat Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur', %D, %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   unfold srvRecvTok
@@ -569,7 +569,7 @@ theorem call_close_up (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : �
   iintro #Hi Hc Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U', %Ur, %D, %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   unfold cliSendTok
@@ -608,7 +608,7 @@ theorem call_dispatch (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : �
   iintro #Hi Hm #HMd Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur, %D, %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   iunfold callDispBody at Hdisp
@@ -673,7 +673,7 @@ theorem call_push_dn (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑
   iintro #Hi Hs #Hdisp0 Hm Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur, %D', %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   unfold srvSendTok
@@ -733,7 +733,7 @@ theorem call_take_dn (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑
   iintro #Hi Hr #Hat Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur, %D, %Dr', %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   unfold cliRecvTok
@@ -794,7 +794,7 @@ theorem call_end (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(cal
   iintro #Hi He Hs #Hdisp0 Hf Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur, %D', %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   unfold srvSendTok
@@ -863,7 +863,7 @@ theorem call_end_closed (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : 
   iintro #Hi #HE Hr Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur, %D, %Dr', %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   unfold cliRecvTok
@@ -926,7 +926,7 @@ theorem call_take_fin (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : �
   iintro #Hi Ht #HE Hlc
   unfold callInv
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(callN κ)) (P := callBody κ P)) $$ Hlc Hb with Hb
   iunfold callBody at Hb
   icases Hb with ⟨%U, %Ur, %D, %Dr, %hpre, Hu, Hur, Hups, Hend, Hd, Hdr, Hdisp⟩
   iunfold callDispBody at Hdisp
@@ -1025,7 +1025,7 @@ theorem att_claim (E : CoPset) (α : AttNames) (D : IProp GF) (hE : ↑(attN α)
   iintro #Hi Ht Hlc
   unfold attInv attTicket
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
   iunfold attBody at Hb
   icases Hb with (⟨HD, Hst⟩ | ⟨Ht', -⟩ | ⟨Ht', -⟩ | ⟨Ht', -⟩)
   · imod monoListAuthOwn_update [true] List.nil_prefix $$ Hst with ⟨Hst, -⟩
@@ -1044,7 +1044,7 @@ theorem att_refuse (E : CoPset) (α : AttNames) (D : IProp GF) (hE : ↑(attN α
   iintro #Hi Ht Hlc
   unfold attInv attTicket
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
   iunfold attBody at Hb
   icases Hb with (⟨HD, Hst⟩ | ⟨Ht', -⟩ | ⟨Ht', -⟩ | ⟨Ht', -⟩)
   · imod monoListAuthOwn_update [false] List.nil_prefix $$ Hst with ⟨Hst, #Hlb⟩
@@ -1065,7 +1065,7 @@ theorem att_takeRefused (E : CoPset) (α : AttNames) (D : IProp GF) (hE : ↑(at
   iintro #Hi Hc #Hr Hlc
   unfold attInv attCliTok attRefused
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
   iunfold attBody at Hb
   icases Hb with (⟨-, Hst⟩ | ⟨-, Hst⟩ | ⟨Ht, Hst, (HD | Hc')⟩ | ⟨-, Hc', -⟩)
   · icases mono_list_auth_lb_valid α.st _ _ _ $$ Hst Hr with %h
@@ -1089,7 +1089,7 @@ theorem att_cancel (E : CoPset) (α : AttNames) (D : IProp GF) (hE : ↑(attN α
   iintro #Hi Hc Ht Hlc
   unfold attInv attCliTok attTicket
   iinv Hi with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(attN α)) (P := attBody α D)) $$ Hlc Hb with Hb
   iunfold attBody at Hb
   icases Hb with (⟨HD, Hst⟩ | ⟨Ht', -⟩ | ⟨Ht', -⟩ | ⟨Ht', -⟩)
   · imod Hclose $$ [Ht Hc Hst] with -

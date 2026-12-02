@@ -50,7 +50,8 @@ abbrev github_com.imdea_software.swiftpaxos.usr1Sigs : List os.Signal := os.sign
 randomness) and panics if that read fails. That it does not fail is **an assumption of the
 environment**, not a fact of the library: so this is the separate class `SwiftOsRandom`
 (Hyps.lean), not a `SwiftHyps` field. (Since dsv-retire-2, #49 step 2, uuid is translated from
-its model `models/uuid` and this is proved, `Dsverify/Proof/github_com/google/uuid/New.lean`: the
+its model `models/uuid`, since 2026-12-02 from v1.3.1's code, and this is proved,
+`SwiftPaxos/Proof/github_com/google/uuid/New.lean`: the
 instance argument `[github_com.google.uuid.Assumptions]` lets the proof unfold `New` to its body;
 ledger `notes/specs-only/ledger.md`, 2026-11-25.) -/
 abbrev github_com.google.uuid.New.spec [github_com.google.uuid.Assumptions] : Prop :=

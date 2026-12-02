@@ -59,10 +59,7 @@ theorem peerOrderOk_of (i : Nat) (ord : List w32) (hi : i < nR)
   rw [List.erase_cons_head, List.Nodup.erase_eq_filter List.nodup_range] at h3
   refine h3.trans ?_
   apply List.Perm.of_eq
-  congr 1; funext x; by_cases h : x = i
-  · subst h; simp
-  · have h' : ¬ i = x := fun e => h e.symm
-    simp [h, h']
+  congr 1
 
 /-- A list of outputs with no send and no broadcast. -/
 def NoSend (outs : List Out) : Prop :=

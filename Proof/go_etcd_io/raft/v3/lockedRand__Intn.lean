@@ -43,7 +43,7 @@ theorem lockedRand.Intn.wp_proof
   · iPkgInit
   ihave #Hreader := crypto.rand.isInitialized_access $$ Hrand
   unfold crypto.rand.isInitialized
-  icases Hreader with ⟨%rdr, #Reader⟩
+  icases Hreader with #Reader
   wp_auto
   wp_apply wp_big_NewInt as %max Hmax
   wp_apply wp_rand_Int _ _ _ ⟨Hn, by have := word.signed_range n; omega⟩ $$ [$Reader $Hmax] as %v %z ⟨Hmax, Hv, %Hz⟩

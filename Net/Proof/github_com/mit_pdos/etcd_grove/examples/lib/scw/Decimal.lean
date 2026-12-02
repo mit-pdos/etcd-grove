@@ -1,13 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
-`scw.decimal`'s proof (notes/scw.md; until 2026-12-01 vsrnet's, paxosnet's and swiftnet's copies, of
-hraftnet's, itself etcd/dist's `deployment.decimal` proof, the code being the same). The guard (empty, more than five
+`scw.Decimal`'s proof (notes/scw.md; until 2026-12-02 unexported, `decimal`, and epaxosnet's and
+gryffnet's copies; until 2026-12-01 vsrnet's, paxosnet's and swiftnet's copies, of hraftnet's,
+itself etcd/dist's `deployment.decimal` proof, the code being the same). The guard (empty, more than five
 digits, a leading zero), then the loop over the digits, `n` the value of the prefix read
 (`digitsVal`), below `10 ^ i` (no overflow: at most five digits).
 -/
 module
 
-public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.Decimal
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
@@ -28,7 +29,7 @@ variable [sem : go.Semantics]
 variable [package_sem : Assumptions]
 
 set_option hygiene false in
-/-- `decimal`'s loop, from either way past the guard (`hg`). -/
+/-- `Decimal`'s loop, from either way past the guard (`hg`). -/
 local macro "decimal_loop" : tactic => `(tactic| (
   ihave HI : (∃ (i n : w64), "i" ∷ i_ptr ↦ i ∗ "n" ∷ n_ptr ↦ n ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.nat i ≤ s.length ∧
@@ -94,7 +95,7 @@ local macro "decimal_loop" : tactic => `(tactic| (
     · rw [decide_eq_false (by word : ¬ uint.Z n ≤ uint.Z mx)]; simp [hm]
   ))
 
-theorem decimal.wp_proof : decimal.spec (GF := GF) (hG := hG) := by
+theorem Decimal.wp_proof : Decimal.spec (GF := GF) (hG := hG) := by
   intro s mx
   wp_start
   try wp_auto

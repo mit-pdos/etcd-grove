@@ -36,7 +36,7 @@ Proof: from the write-record invariant `WInv` (`PureL/WRec.lean`, `l1_write_of_i
 tags from distinct replicas (the coordinator's record only gets its own operation's replies: the
 key guard `RState.used`); each reply carries its replica's store at its handling, after the
 creation, so two stores at creation are at most `(ts, _, _)` < the tag
-(`median3_le_of_two`, `cut_tag_mono`). Needs the coordinator-record invariant (a `wops` record's
+(`front_le_of_pair`, `cut_tag_mono`). Needs the coordinator-record invariant (a `wops` record's
 counters count distinct repliers' replies to this operation's `Write1`s, each carrying the
 replier's store at a time after the request) and the tag bound (`ts + 1` does not wrap: tags' `ts`
 are below the number of writes, ≤ 3145728 by the budget). -/
@@ -95,7 +95,7 @@ theorem l1_rmw {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {o
   have ht' : rmwPlace l o = some t := by unfold place at ht; rw [hi] at ht; exact ht
   obtain ⟨n, r, cp, hcp, hst, hcm, hlt⟩ := rmwPlace_exec h ht'
   obtain ⟨w1, w2, hne, h1, h2⟩ := witness_committed h ho hi hcp hst hcm
-  exact tagLt_of_le_of_lt (median3_le_of_pair hne h1 h2) hlt
+  exact tagLt_of_le_of_lt (front_le_of_pair hne h1 h2) hlt
 
 /-- **L1 for reads**: a read's returned tag is at least the frontier at its creation.
 
