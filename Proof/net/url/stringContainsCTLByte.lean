@@ -60,7 +60,7 @@ theorem stringContainsCTLByte.wp_proof : stringContainsCTLByte.spec (GF := GF) (
       wp_auto
       wp_for_post
       rw [hres]
-      iapply HΦ; itrivial
+      iapply HΦ; ipureintro; exact Hl
     · simp only [h1, _root_.decide_false, Bool.false_eq_true, ↓reduceIte]
       wp_auto
       by_cases h2 : x = W8 127
@@ -72,7 +72,7 @@ theorem stringContainsCTLByte.wp_proof : stringContainsCTLByte.spec (GF := GF) (
         wp_auto
         wp_for_post
         rw [hres]
-        iapply HΦ; itrivial
+        iapply HΦ; ipureintro; exact Hl
       · simp only [h2, _root_.decide_false, Bool.false_eq_true, ↓reduceIte]
         wp_auto
         wp_for_post
@@ -94,7 +94,7 @@ theorem stringContainsCTLByte.wp_proof : stringContainsCTLByte.spec (GF := GF) (
     rw [hi, List.take_length] at this
     unfold containsCTL
     rw [this]
-    iapply HΦ; itrivial
+    iapply HΦ; ipureintro; exact Hl
 
 end proof
 

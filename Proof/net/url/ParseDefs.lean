@@ -98,6 +98,12 @@ def validUserinfoF (s : GoString) : Bool := (go.runes s).all (fun e => userinfoR
 def strictScheme (scheme : GoString) : Bool :=
   decide (scheme = go!"http" ∨ scheme = go!"https")
 
+/-- `parseHost`'s end: `unescape(host, encodeHost)`. -/
+def hostTail (host : GoString) : URes GoString :=
+  match unescapeF host mHost with
+  | .ok t => .ok t
+  | .error _ => .err
+
 /-- `parseHost(scheme, host)`: the host, or an error; `excluded` for an IP literal (a host whose last
 `[` is its first byte) and for an `http`/`https` host with two colons or more. -/
 def parseHostF (scheme host : GoString) : URes GoString :=
@@ -113,31 +119,29 @@ def parseHostF (scheme host : GoString) : URes GoString :=
         if lc ≠ i ∧ strictScheme scheme then .excluded
         else if validOptionalPortF (host.drop (if lc ≠ i then lc.toNat else i.toNat)) then .ok ()
         else .err
-    pre.bind fun _ =>
-      match unescapeF host mHost with
-      | .ok t => .ok t
-      | .error _ => .err
+    pre.bind fun _ => hostTail host
 
 /-- A user's information (`Userinfo`'s fields: `username`, `password`, `passwordSet`). -/
 abbrev UserRec := GoString × GoString × Bool
+
+/-- `parseAuthority`'s end, for the user information `ui` before the last `@` and the parsed host. -/
+def userPart (ui host : GoString) : URes (Option UserRec × GoString) :=
+  if validUserinfoF ui = false then .err
+  else if ¬ go!":" <:+: ui then
+    match unescapeF ui mUserPassword with
+    | .ok u => .ok (some (u, [], false), host)
+    | .error _ => .err
+  else
+    let c := internal.stringslite.cut ui go!":"
+    match unescapeF c.1 mUserPassword, unescapeF c.2.1 mUserPassword with
+    | .ok u, .ok p => .ok (some (u, p, true), host)
+    | _, _ => .err
 
 /-- `parseAuthority(scheme, authority)`: the user (`none` for no `@`) and the host. -/
 def parseAuthorityF (scheme authority : GoString) : URes (Option UserRec × GoString) :=
   let i := strings.lastIndex authority go!"@"
   (parseHostF scheme (if i < 0 then authority else authority.drop (i.toNat + 1))).bind fun host =>
-    if i < 0 then .ok (none, host)
-    else
-      let ui := authority.take i.toNat
-      if validUserinfoF ui = false then .err
-      else if ¬ go!":" <:+: ui then
-        match unescapeF ui mUserPassword with
-        | .ok u => .ok (some (u, [], false), host)
-        | .error _ => .err
-      else
-        let c := internal.stringslite.cut ui go!":"
-        match unescapeF c.1 mUserPassword, unescapeF c.2.1 mUserPassword with
-        | .ok u, .ok p => .ok (some (u, p, true), host)
-        | _, _ => .err
+    if i < 0 then .ok (none, host) else userPart (authority.take i.toNat) host
 
 /-- `URL.setPath(p)`/`setFragment(f)` in mode `mode`: the decoded string and the raw form kept (`""`
 when it is the default encoding), or `none` for an error. -/
@@ -171,6 +175,26 @@ def withPath (r : URLRec) (rest : GoString) : URes URLRec :=
   | some (p, rp) => .ok { r with path := p, rawPath := rp }
   | none => .err
 
+/-- `parse`'s query split of what follows the scheme: the rest, `RawQuery` and `ForceQuery`. -/
+def queryOf (rest0 : GoString) : GoString × GoString × Bool :=
+  if go!"?" <:+ rest0 ∧ strings.count rest0 go!"?" = 1 then (rest0.dropLast, [], true)
+  else let c := internal.stringslite.cut rest0 go!"?"; (c.1, c.2.1, false)
+
+/-- `parse(rawURL, false)` after the query split `q`, the scheme being `sch`. -/
+def parseRest (sch : GoString) (q : GoString × GoString × Bool) : URes URLRec :=
+  let rest := q.1
+  let r : URLRec := { scheme := sch, rawQuery := q.2.1, forceQuery := q.2.2 }
+  if ¬ go!"/" <+: rest ∧ sch ≠ [] then .ok { r with opaque' := rest }
+  else if ¬ go!"/" <+: rest ∧ go!":" <:+: (internal.stringslite.cut rest go!"/").1 then .err
+  else if (sch ≠ [] ∨ ¬ go!"///" <+: rest) ∧ go!"//" <+: rest then
+    let authority := rest.drop 2
+    let j := internal.bytealg.index authority go!"/"
+    let a := if j ≥ 0 then authority.take j.toNat else authority
+    let rest' := if j ≥ 0 then authority.drop j.toNat else []
+    (parseAuthorityF sch a).bind fun uh =>
+      withPath { r with user := uh.1, host := uh.2 } rest'
+  else withPath { r with omitHost := decide (sch ≠ [] ∧ go!"/" <+: rest) } rest
+
 /-- `parse(rawURL, false)`. -/
 def parseF (raw : GoString) : URes URLRec :=
   if containsCTL raw then .err
@@ -178,23 +202,7 @@ def parseF (raw : GoString) : URes URLRec :=
   else
     match getSchemeF raw with
     | none => .err
-    | some (sch0, rest0) =>
-      let sch := lowerAscii sch0
-      let q : GoString × GoString × Bool :=
-        if go!"?" <:+ rest0 ∧ strings.count rest0 go!"?" = 1 then (rest0.dropLast, [], true)
-        else let c := internal.stringslite.cut rest0 go!"?"; (c.1, c.2.1, false)
-      let rest := q.1
-      let r : URLRec := { scheme := sch, rawQuery := q.2.1, forceQuery := q.2.2 }
-      if ¬ go!"/" <+: rest ∧ sch ≠ [] then .ok { r with opaque' := rest }
-      else if ¬ go!"/" <+: rest ∧ go!":" <:+: (internal.stringslite.cut rest go!"/").1 then .err
-      else if (sch ≠ [] ∨ ¬ go!"///" <+: rest) ∧ go!"//" <+: rest then
-        let authority := rest.drop 2
-        let j := internal.bytealg.index authority go!"/"
-        let a := if j ≥ 0 then authority.take j.toNat else authority
-        let rest' := if j ≥ 0 then authority.drop j.toNat else []
-        (parseAuthorityF sch a).bind fun uh =>
-          withPath { r with user := uh.1, host := uh.2 } rest'
-      else withPath { r with omitHost := decide (sch ≠ [] ∧ go!"/" <+: rest) } rest
+    | some (sch0, rest0) => parseRest (lowerAscii sch0) (queryOf rest0)
 
 /-- `url.Parse(rawURL)`: `parse` of what precedes the first `#`, then `setFragment` of what follows
 it, if anything does. -/
@@ -211,6 +219,57 @@ def parseURL (raw : GoString) : URes URLRec :=
 def parseOk (raw : GoString) : Prop := (parseURL raw).isExcluded = false
 
 end defs
+
+section iprops
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- The `*Userinfo` `ul` of a parsed URL whose user is `u`: `nil` for none, else a `Userinfo` with
+`u`'s fields. -/
+def userAt (ul : Loc) : Option UserRec → IProp GF
+  | none => iprop(⌜ul = null⌝)
+  | some (n, p, b) => iprop(ul ↦ Userinfo.mk n p b)
+
+end iprops
+
+section lemmas
+
+theorem lastIndexFrom_bounds (s sep : GoString) :
+    ∀ j, -1 ≤ strings.lastIndexFrom s sep j ∧ strings.lastIndexFrom s sep j ≤ j
+  | 0 => by unfold strings.lastIndexFrom; split <;> omega
+  | j + 1 => by
+    unfold strings.lastIndexFrom
+    split
+    · omega
+    · have := lastIndexFrom_bounds s sep j; omega
+
+/-- `strings.lastIndex` is `-1` or an index of `s` (or `len(s)`). -/
+theorem lastIndex_bounds (s sep : GoString) :
+    -1 ≤ strings.lastIndex s sep ∧ strings.lastIndex s sep ≤ s.length :=
+  lastIndexFrom_bounds s sep s.length
+
+theorem lastIndexFrom_found (s sep : GoString) :
+    ∀ j, 0 ≤ strings.lastIndexFrom s sep j →
+      sep <+: s.drop (strings.lastIndexFrom s sep j).toNat
+  | 0, h => by
+    unfold strings.lastIndexFrom at h ⊢
+    split
+    · simpa using (by assumption : sep <+: s)
+    · rename_i hn; rw [if_neg hn] at h; omega
+  | j + 1, h => by
+    unfold strings.lastIndexFrom at h ⊢
+    split
+    · rename_i hy; simpa using hy
+    · rename_i hn; rw [if_neg hn] at h; exact lastIndexFrom_found s sep j h
+
+/-- Where `strings.lastIndex` finds `sep`, `sep` occurs. -/
+theorem lastIndex_found (s sep : GoString) (h : 0 ≤ strings.lastIndex s sep) :
+    sep <+: s.drop (strings.lastIndex s sep).toNat :=
+  lastIndexFrom_found s sep s.length h
+
+end lemmas
 
 end net.url
 

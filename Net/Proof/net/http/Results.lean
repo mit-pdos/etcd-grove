@@ -80,6 +80,7 @@ public import Net.Proof.net.http.readRequestLimit
 public import Net.Proof.net.http.Server__maxHeaderValueCount
 public import Net.Proof.vendor.golang_org.x.net.http.httpguts.ValidHeaderFieldValue
 public import Perennial.Proof.strings.Link
+public import Proof.net.url.Link
 public import Proof.bufio.Reader__fill
 public import Proof.bufio.Reader__Peek
 public import Proof.bufio.Reader__ReadByteNE
@@ -105,14 +106,6 @@ public import Net.Proof.net.http.modelPathByte
 public import Net.Proof.net.http.parseRequestLine
 public import Net.Proof.net.http.validMethod
 public import Net.Proof.net.http.internal.NewChunkedWriter
-public import Proof.net.url.shouldEscape
-public import Proof.net.url.ishex
-public import Proof.net.url.unhex
-public import Proof.net.url.validEncoded
-public import Proof.net.url.escape
-public import Proof.net.url.unescape
-public import Proof.net.url.PathUnescape
-public import Proof.net.url.URL__EscapedPath
 public import Net.Proof.net.http.internal.chunkedWriter__Write
 public import Net.Proof.net.http.internal.chunkedWriter__Close
 public import Net.Proof.net.http.isToken
@@ -383,38 +376,8 @@ end chunked
 
 end net.http.internal
 
-namespace net.url
-
-/-! ### net/url's escaping, for the ServeMux (phase 7 S5, 2026-11-24) -/
-
-section url
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.url.Assumptions]
-
-theorem shouldEscape.wp : shouldEscape.spec (GF := GF) (hG := hG) := shouldEscape.wp_proof
-theorem ishex.wp : ishex.spec (GF := GF) (hG := hG) := ishex.wp_proof
-theorem unhex.wp : unhex.spec (GF := GF) (hG := hG) := unhex.wp_proof
-theorem validEncoded.wp : validEncoded.spec (GF := GF) (hG := hG) :=
-  validEncoded.wp_proof shouldEscape.wp
-theorem escape.wp : escape.spec (GF := GF) (hG := hG) := escape.wp_proof shouldEscape.wp
-
-variable [package_sem_strings : _root_.Perennial.strings.Assumptions]
-
-theorem unescape.wp : unescape.spec (GF := GF) (hG := hG) :=
-  unescape.wp_proof ishex.wp unhex.wp shouldEscape.wp strings.Builder.wp_Grow strings.Builder.wp_WriteByte
-    strings.Builder.wp_String
-
-theorem PathUnescape.wp : PathUnescape.spec (GF := GF) (hG := hG) :=
-  PathUnescape.wp_proof unescape.wp
-
-theorem URL.EscapedPath.wp : URL.EscapedPath.spec (GF := GF) (hG := hG) :=
-  URL.EscapedPath.wp_proof unescape.wp escape.wp validEncoded.wp
-
-end url
-
-end net.url
+-- net/url's escaping, for the ServeMux (phase 7 S5, 2026-11-24): linked in `Proof/net/url/Link.lean`
+-- (`net.url.PathUnescape.wp`, `net.url.URL.EscapedPath.wp`, ...).
 
 namespace net.http
 

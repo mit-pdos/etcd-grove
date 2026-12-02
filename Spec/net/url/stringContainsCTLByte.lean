@@ -1,6 +1,7 @@
 /-
 `url.stringContainsCTLByte(s)` (Go 1.27.3, `url.go`): whether `s` has a byte below `' '` or `0x7f`
-(`containsCTL`). Proved in `Proof/net/url/stringContainsCTLByte.lean`.
+(`containsCTL`); and `s` is shorter than `2^63` (the loop's `len(s)`: a longer string exits
+angelically). Proved in `Proof/net/url/stringContainsCTLByte.lean`.
 -/
 module
 
@@ -27,7 +28,7 @@ abbrev stringContainsCTLByte.spec : Prop :=
   ∀ (s : GoString),
   {{ (True : IProp GF) }}
     (App (Val (@! net.url.stringContainsCTLByte)) (Val #s))
-  {{ RET #(containsCTL s); True }}
+  {{ RET #(containsCTL s); ⌜s.length < 2 ^ 63⌝ }}
 
 end spec
 
