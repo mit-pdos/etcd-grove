@@ -505,7 +505,7 @@ PROJECTS = [
         # (upstream etcd, this fork before it) refuses a WAL holding one ("unexpected block type 6",
         # no panic, no wrong read), and etcd's downgrade check does not see it: a downgrade across
         # this change is unsupported until those segments are purged or the member is re-added.
-        # Then (2026-12-01, #50 7294142029; Upamanyu's route 2 for the WAL's metadata record, 2026-11-30)
+        # Then (2026-12-01, #50 7294142029; the reviewer's route 2 for the WAL's metadata record, 2026-11-30)
         # d60ae0595 (branch `goose-lean-metacodec/2026-11-30`, on fc5c79be4): `server/etcdserver/walmetadata.go`,
         # a hand-written codec for `etcdserverpb.Metadata` (`marshalWALMetadata`, `unmarshalWALMetadata`) in
         # Goose's subset, replacing `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` at bootstrap's two uses;
