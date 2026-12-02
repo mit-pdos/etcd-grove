@@ -942,3 +942,51 @@ Total about 2 sessions; then `diskOk` is a theorem (two `axiom` and three `opaqu
 **Done here.** The follow-up: `Hraft/Proof/.../hraftnet/Machines.lean` imports the shared
 `GooseLang/Ext/Fs/FsOf.lean` and drops its own `fsOf` (unused there: the hraft statement writes `extLocal Fs.fsExt
 (σ k).world` inline, so its text is unchanged; `Hraft/Spec/` untouched). No Lean proof of either axiom started.
+
+## KC-12 (2026-12-02): `snap.Snapshotter.DBFilePath` proved with its body
+
+KC-11's plan for `DBFilePath`, carried out; its trust-boundary axiom is deleted. Commits on
+`k8s-crash-scope/2026-12-01`: `8a04779d10` (the read), `726498f97b` (the translation), `a4963b7f2f`
+(the proof), and this note.
+
+**1. A directory read with no error** (the riskiest piece; untrusted, all in this repository: no
+Perennial change). `NoIoErr` makes a covered call's errno 0 only when the step *has* a success, and a
+`DirReadNext` from `.reading u s r` has one only if every untouched name the directory has was seen
+(`u b ∧ present b → s b`), which nothing recorded. `PhOkS`'s reading phase now carries it
+(`Ghost.lean`; kept by `phOkS_note`: a touched name leaves `u`, an untouched one keeps its presence, a
+`mkdir` of the directory empties it; `slots_touched` new). Then `dirReadNext_noErr`
+(`GooseLang/Ext/Fs/NoErrSpecsDirRead.lean`): a failing covered read fails only with `ENOENT`; with the
+directory's path held (`osPathS`) it is reachable, so `wp_osDirReadNextPathSNE` has no error arm.
+`wp_dirReadS`/`wp_osDirReadNextGenS'` take a hook (`Pe`, `hpe`) on a failing step's errno, from the
+semantics' step (`wp_fs_stepMX`); their three callers pass `True`. On top: `os.File.Readdirnames.wp_dirSNE`
+(`Proof/os/ReaddirnamesNE.lean`, takes `FsNoErrIno` and the path), `os.Open(File).wp_dirSNEOff`
+(`NsSNE.lean`: the offset 0 too, which `Readdirnames` takes; `wp_dirSNE` now its corollary), and
+`fileutil.ReadDir.wp_specNE` (`ReadDirNE.lean`, `ReadDir.wp_core` with both error predicates `False`).
+
+**2. Translation.** `snap.toml`: `Snapshotter.DBFilePath`, `Snapshotter.dbFilePath`, imports `fmt`,
+`path/filepath`, fileutil, `os`; `etc/goose.py --project etcd`; `etc/gen-init.py` (snap's initializer
+imports the new packages' inits; rafthttp's `InitLinked` gains the fs instance variables; the PkgTables'
+init orders). `etc/goose.py --check` not rerun (the output is the script's own).
+
+**3. Proof** (`Proof/.../snap/Snapshotter__DBFilePath.lean`): at `theFs` (none: `fileAt` is `False`),
+`FsNoErrAll` gives `FsNoErrOn (· = sd)` and `FsNoErrAt` of the file; the file's `nameAtF` names `sd` and
+`snapDBName id` (`baseOf`/`parentOf` of `child`); `ReadDir.wp_specNE`; `Sprintf_render_of` with
+`encode_snapDBName` (`hexPad16_uint`, `hex16_hexPad`); `Join` = `child` (`WalFs.join_child`, `sd` clean
+and absolute by `osPathS_cleanAbs_keep`); `Exist` over `os.Stat.wp_fileAnySW` (error arm refuted). The
+error arm of the spec is never taken. Callees: `sort.Strings`, `filepath.Ext`, `filepath.Join`,
+`fmt.Sprintf`, `fileutil.Exist` (term, any instances); `etc/link-lean-first-server.txt` (and
+`filepath_Ext`, `filepathlite_Ext` added), `etc/gen-link.py`'s server extra import of `fileutil.Exist`.
+
+**Forms decided.** The spec's pre gains `isPkgInit snap` (first; SpecPlan's spec has it): the body
+needs `fileutil`'s, `fmt`'s, `filepath`'s initialization and nothing in the old pre gave it. Its one
+caller, `OpenSnapshotBackend`, discharges it (`iPkgInit` from `storage`'s). Ledger entry 2026-12-02. The
+post is unchanged.
+
+**Hard stop: `snap.dirReadOk` NOT made `True`.** KC-11 said only `DBFilePath`'s and `OpenBackend`'s
+axioms name it; `snap.Snapshotter.ReleaseSnapDBs.wp_proof` (an axiom) does too: its post is
+`⌜err = nil ∨ ¬ dirReadOk ss⌝`. With `dirReadOk := True` that axiom would claim `ReleaseSnapDBs` never
+fails, a change of an axiom other than the deleted one. So `dirReadOk` stays opaque (and so does
+`storage.diskOk`'s conjunct). To retire it: prove `ReleaseSnapDBs` with its body (its `ReadDir` is
+`wp_specNE` now; its removals under `NoIoErr`), or have the axiom's owner approve the stronger statement.
+
+**TCB.** See the report: one `axiom` line fewer (`snap.Snapshotter.DBFilePath.wp_proof`); no opaque gone.
