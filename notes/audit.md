@@ -748,3 +748,9 @@ The remaining baseline and the two generated admissions have not been discharged
 | axiom | verdict | reason |
 |---|---|---|
 | etcd's `pb*T_reg` (`client/v3/PerTypeKV.lean`, `PerTypeKVRest.lean`, `PerTypeTxn.lean`, `PerTypeLease.lean`, `PerTypeAuth.lean`; `etcdserverpb/PerTypeLeaseKeepAlive.lean`; `v3rpc/PerTypeWatch.lean`) | ok | Each fixes one value of the opaque `grpcReqModelOf`/`grpcRepModelOf` at a distinct Go message type: no type is registered twice among the 41 registration axioms, so they are jointly consistent (read the registry as the function they define). The registered model is the message's generated codec model (`pb*T`), the one the client and server specs use at that type; reviewed in `notes/axiom-review/s2-interface.md` (the row on wrong message types: "the `pb*T_reg` axioms fix the same model") and per type in stage A. Stage B′ makes the dist collections reach those of Put, Range, DeleteRange, Txn and Compaction through the client specs; they were already in the baseline. |
+
+### Found by AR-7's review (2026-12-02, `k8s-crash-scope` @ `8f3260f864`)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `snap.Snapshotter.ReleaseSnapDBs.wp_proof`, `snap.Snapshotter.SaveDBFrom.wp_proof` | refuted with `storage.snapHeld_restart` (ReleaseSnapDBs, case 1); fix (a) approved by coordinator-E, on branch `ar7-snapheld` (`94365971`); SaveDBFrom sound, docstring corrected (case 3) | `notes/axiom-review/releasesnapdbs-2.md`: a held file's `Rm j` after a restart lets the axiom remove a name no claim backs; SaveDBFrom's "kept" file can be a new one Go's `os.Link` creates where a release removed the old, harmless as no claim exists on that name. |
