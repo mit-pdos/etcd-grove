@@ -416,7 +416,8 @@ theorem FQInv.apply_nf {S T : Sys C} (hI : FQInv S) (hTe : T.evs = S.evs) (i : N
     (σ : RState C) (os : List (Out C)) (hn : NF os) : FQInv (T.apply i σ os) :=
   hI.apply hTe i σ os (fun x v ho _ => absurd ho (hn.not_mem x v))
 
-/-- The fast-path step: the delivered PreAcceptOK `a` (from `fr` to `to`) completes a fast quorum. -/
+/-- The fast-path step: the delivered PreAcceptOK `a` (from `fr` to `to`) completes a fast
+quorum. -/
 theorem fast_new {S : Sys C} (hR : Reachable S) {fr to : Nat} {a : PreAcceptReply}
     (hhead : Msg.preAcceptReply a ∈ S.net fr to) {x : InstId} {v : Val C}
     (hc : FastCase (S.rs to) a x v) : FastQ S x v := by
