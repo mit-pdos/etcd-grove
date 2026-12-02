@@ -86,7 +86,7 @@ theorem invExec_beLeader {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {i 
   refine invExec_core h0 (PH.of hP (reachable_of_reach h0.reach hRc)) hX hRc
     (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl)
     (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl) hops
-    (fun k e _ => by rw [hso]) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    (fun k e _ => by rw [hso]) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro fr to; subst hS'; exact hX.outboxSuffix fr to
   · intro x v h; rw [hown]; exact hX.slotsVal x v ((hcv x v).mp h)
   · intro x c s d h; rw [hown]; subst hS'; exact hX.ownerInit x c s d h
@@ -101,6 +101,14 @@ theorem invExec_beLeader {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {i 
   · intro j p h; rw [hchan] at h; rw [hops]; exact hX.chanOps j p h
   · intro r x w lb ps hw hlb hps
     rw [hinst] at hw; rw [hown]; exact hX.ownerLb r x w lb ps hw hlb hps
+  · intro x ps h
+    rw [hown] at h
+    have hc : ∀ p, (S'.core.rs p).crtInstance = (S.core.rs p).crtInstance := by
+      intro p; subst hS'
+      by_cases hp : p = i
+      · subst hp; simp
+      · simp [upd_other _ _ _ _ hp]
+    rw [hc]; exact hX.ownerName x ps h
 
 /-! ## A client proposal -/
 

@@ -118,7 +118,7 @@ theorem invExec_handle {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {S0 :
     (hS0rs : S0.rs = S.core.rs) (hS0evs : S0.evs = S.core.evs)
     (hRc : Reach S.core (S0.apply i σ outs))
     (hnet0 : ∀ fr to, ∃ W, S0.net fr to = W ++ S.outbox fr to)
-    (hio : IO (OwnInit S.core) outs) (hcpk : CPK (S.core.rs i) σ)
+    (hio : IO (OwnInit S.core) outs) (hcpk : CPK (S.core.rs i) σ) (hmono : Mono (S.core.rs i) σ)
     (hrp : RPro (S.core.rs i) σ outs) :
     InvExec (S.handle (S0.apply i σ outs) i outs) := by
   generalize hS' : S.handle (S0.apply i σ outs) i outs = S'
@@ -212,7 +212,7 @@ theorem invExec_handle {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {S0 :
       exact hab this.1
   refine invExec_core h0 h0' hX hRc' (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl)
     (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl) eops
-    (fun k e _ => by rw [hso]) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    (fun k e _ => by rw [hso]) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- outboxSuffix
     intro fr to
     rw [ecore, Sys.apply_net, eob]
@@ -294,6 +294,13 @@ theorem invExec_handle {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {S0 :
     rw [eown]
     obtain ⟨r0, lb0, a, b, c⟩ := hcp r x w lb ps h1 h2 h3
     exact hX.ownerLb r x r0 lb0 ps a b c
+  · -- ownerName
+    intro x ps h
+    rw [eown] at h
+    have := hX.ownerName x ps h
+    rw [hrs]; split
+    · rename_i he; subst he; exact Int.le_trans this (hmono.crt _)
+    · exact this
 
 /-! ## A delivery, a recovery's start -/
 
@@ -303,7 +310,8 @@ theorem invExec_deliver {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {fr 
     InvExec (S.deliver fr to alive m rest) := by
   unfold CSys.deliver
   refine invExec_handle hP h0 hX rfl rfl (reach_one (Step.deliver S.core fr to alive m rest hto hnet))
-    (fun f t => ?_) (ownInit_hMsg S.core h0.reach hnet alive) (hMsg_cpk _ alive m) (hMsg_rpro _ alive m)
+    (fun f t => ?_) (ownInit_hMsg S.core h0.reach hnet alive) (hMsg_cpk _ alive m)
+    (Mono.hMsg (Mono.refl _) alive m) (hMsg_rpro _ alive m)
   obtain ⟨W, hW⟩ := hX.outboxSuffix f t
   dsimp only
   by_cases hf : f = fr
@@ -323,6 +331,7 @@ theorem invExec_recover {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {i :
   unfold CSys.recover
   exact invExec_handle hP h0 hX rfl rfl (reach_one (Step.recover S.core i alive x hi hq hx))
     hX.outboxSuffix (ownInit_hRecover S.core h0.reach i alive x) (hRecover_cpk _ alive x)
+    (Mono.hRecover (Mono.refl _) alive x)
     (RPro.noRep (hRecover_rpro _ alive x))
 
 end ExecOrd

@@ -178,10 +178,11 @@ structure HPart (S : CSys) : Prop where
   chanOps : ∀ (i : Nat) (p : Proposal WCmd), p ∈ S.proposeChan i → (i, p) ∈ S.ops
   ownerLb : ∀ r x w lb ps, (S.core.rs r).inst x = some w → w.lb = some lb →
     lb.clientProposals = some ps → r = x.q ∧ S.owner x = some ps
+  ownerName : ∀ x ps, S.owner x = some ps → (x.i : Int) ≤ (S.core.rs x.q).crtInstance x.q
 
 theorem InvExec.hpart {S : CSys} (hX : InvExec S) : HPart S :=
   ⟨hX.outboxSuffix, hX.slotsVal, hX.ownerInit, hX.ownerOps, hX.tokSlot, hX.tokChan, hX.chanOnce, hX.chanOps,
-    hX.ownerLb⟩
+    hX.ownerLb, hX.ownerName⟩
 
 /-! ## The frame -/
 
@@ -243,7 +244,8 @@ theorem invExec_core {S S' : CSys} (h0 : PH S) (h0' : PH S') (hX : InvExec S)
       execLo := fun r hr q hq => by rw [heu]; exact hX.execLo r hr q hq
       exeUpTo := fun r hr q hq n hn => by
         rw [heu] at hn; rw [hlog]; exact hX.exeUpTo r hr q hq n hn
-      ownerLb := hH.ownerLb }
+      ownerLb := hH.ownerLb
+      ownerName := hH.ownerName }
   · -- logCommitted
     rw [hlog] at hx
     obtain ⟨w, hw, hs, hc, hv⟩ := hX.logCommitted r hr x hx

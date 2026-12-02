@@ -475,7 +475,8 @@ theorem invExec_execCmd {S : CSys} (h0 : PH S) (hX : InvExec S) {i : Nat} {x : I
       exeUpTo := fun r hr q hq n hn => by
         rw [eeu] at hn; rw [elog]; exact hX.exeUpTo r hr q hq n hn
       ownerLb := fun r y w lb ps h1 h2 h3 => by
-        rw [ecore] at h1; rw [eown]; exact hX.ownerLb r y w lb ps h1 h2 h3 }
+        rw [ecore] at h1; rw [eown]; exact hX.ownerLb r y w lb ps h1 h2 h3
+      ownerName := fun y ps h => by rw [eown] at h; rw [ecore]; exact hX.ownerName y ps h }
   · -- cursor
     have := hX.cursor r hr
     rw [ecur, eidx, ecore, elog, hready]

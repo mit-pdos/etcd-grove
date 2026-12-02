@@ -142,6 +142,8 @@ structure InvExec (S : CSys) : Prop where
   /-- (part of `Inv.wf`) a held batch is its instance's leader's, and the instance's owner -/
   ownerLb : ∀ r x w lb ps, (S.core.rs r).inst x = some w → w.lb = some lb →
     lb.clientProposals = some ps → r = x.q ∧ S.owner x = some ps
+  /-- (part of `Inv.wf`) an owned instance is named by its leader (`crtInstance` reached it) -/
+  ownerName : ∀ x ps, S.owner x = some ps → (x.i : Int) ≤ (S.core.rs x.q).crtInstance x.q
 
 /-- **The code-level invariant**: the protocol's (M2) and the execution's. -/
 def CInv (S : CSys) : Prop := Inv S.core ∧ InvExec S
@@ -183,5 +185,6 @@ theorem invExec_init (t : Bool) : InvExec (CSys.init t) where
   execLo r _ q _ := by simp [CSys.init]
   exeUpTo r _ q _ n h := by simp [CSys.init] at h; omega
   ownerLb r x w lb ps h := by simp [CSys.init, Sys.init, RState.init] at h
+  ownerName x ps h := by simp [CSys.init] at h
 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
