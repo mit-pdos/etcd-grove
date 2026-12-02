@@ -1,11 +1,34 @@
-# Types and names only: function and method bodies are axiomatized.
-# Message, an alias of protoreflect.ProtoMessage (the type of apply.Result's Resp); MarshalOptions, a
-# struct of options (rafthttp's msgappv2 encoder makes a zero one).
-translate = ["!*", "Message", "MarshalOptions"]
-imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/internal/pragma"]
-# The variables' initializers and `init` have trusted no-op models
-# (TrustedCode/google_golang_org/protobuf/proto.lean): their readers are not translated.
-trusted = ["wireTypes", "errUnknown", "errDecode", "errRecursionDepth", "init.0"]
+# protobuf-go's `proto` from its model (models/protobuf-go, project etcd's module_models; #37 stage
+# S3b, 2026-12-02): the codec's entry points with the model's bodies, which dispatch to the message
+# types' generated `PbModel*` methods (models/protobuf-go/proto/model.go: the one trusted step, D1),
+# and what they call; the rest (protobuf-go's reflection code, `Equal`, `MessageName`, the extension
+# functions, `MarshalState`, `UnmarshalState`, the wrappers) types and names only.
+# Message, an alias of protoreflect.ProtoMessage (the type of apply.Result's Resp); MarshalOptions and
+# UnmarshalOptions, structs of options (rafthttp's msgappv2 encoder makes a zero MarshalOptions).
+translate = ["!*", "Message", "MarshalOptions", "UnmarshalOptions",
+  # model.go: the methods' interface, the dispatch and the composition
+  "pbModelMessage", "modelOf", "MarshalOptions.modelMarshal", "UnmarshalOptions.modelUnmarshal",
+  # encode.go
+  "Marshal", "MarshalOptions.Marshal", "MarshalOptions.MarshalAppend", "modelEmptyBytes", "emptyBuf",
+  "growcap",
+  # size.go
+  "Size", "MarshalOptions.Size",
+  # decode.go
+  "Unmarshal", "UnmarshalOptions.Unmarshal",
+  # merge.go, reset.go, checkinit.go
+  "Clone", "CloneOf", "Merge", "Reset", "CheckInitialized"]
+imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/internal/pragma",
+  "google.golang.org/protobuf/encoding/protowire"]
+# Trusted (TrustedCode/google_golang_org/protobuf/proto.lean):
+# - the variables' initializers and `init`: no-op models (their readers are not translated, but
+#   errRequiredNotSet's: model.go's `errRequiredNotSet = protoerrors.New(...)`, protobuf's
+#   internal/errors, whose `prefix` reads the binary through internal/detrand; the no-op leaves it
+#   unallocated, so its readers, the required-field error paths of modelMarshal and
+#   CheckInitialized, are stuck: less defined than the model, never more);
+# - `stuck`, the model's not-modelled point (models/README.md, "Not modelled: stuck"):
+#   `internal.gomodel.Stuck.impl`, as `Net/TrustedCode/net/http.lean`'s.
+trusted = ["wireTypes", "errUnknown", "errDecode", "errRecursionDepth", "errRequiredNotSet", "init.0",
+  "stuck"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

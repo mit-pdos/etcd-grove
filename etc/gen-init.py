@@ -6321,7 +6321,11 @@ PART_INITS = ['github_com.anishathalye.porcupine', 'github_com.mit_pdos.etcd_gro
               # (2026-11-25, Go model overlays at Perennial e9a45a420) `os`'s new import, whose
               # `Init.lean` imports `PkgInitExt`: filepathlite (`os` no longer imports `runtime`:
               # Code/os.toml, rawConn)
-              'internal.filepathlite']
+              'internal.filepathlite',
+              # (#37 stage S3b, 2026-12-02) `proto`'s new import (the model's `Unmarshal` reads
+              # `protowire.DefaultRecursionLimit`; raftpb's other new import, pbcodec, has an `Init.lean`
+              # that reaches no raft, which the parts import as it is)
+              'google_golang_org.protobuf.encoding.protowire']
 
 
 def part_paths(inits):

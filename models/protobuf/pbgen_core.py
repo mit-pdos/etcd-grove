@@ -47,9 +47,12 @@ registered Go type; a field with no exported Go struct field (for a oneof member
 wrapper type implementing its holder), or a Go type other than protoc-gen-go's open-struct one
 (e.g. the opaque API's hidden fields, or the hybrid API's `XXX_presence`); exported Go struct
 fields that are no descriptor field's nor a oneof's holder; APIv1 oneofs (an `XXX_OneofFuncs` or
-`XXX_OneofWrappers` method); a Go type that is not an APIv2 message or has its own codec methods
-(`Marshal`, `Unmarshal`, `XXX_Marshal`, `XXX_Unmarshal`, `XXX_Size`: APIv1 and gogo types, which
-protobuf-go runs through its legacy path); Go package aliases or generated function names that collide. And
+`XXX_OneofWrappers` method); a Go type that is not an APIv2 message or has protobuf-go's legacy codec
+methods (`Marshal() ([]byte, error)`, `Unmarshal([]byte) error`: its legacyMarshaler and
+legacyUnmarshaler interfaces, which it reaches only by type assertion, internal/impl/legacy_message.go:
+375-383; and `XXX_Marshal`, `XXX_Unmarshal`, `XXX_Size` by name: APIv1 and gogo types, which
+protobuf-go runs through its legacy path; a method of the name with another signature, QuePaxa's
+`Marshal(io.Writer)`, is not one: #37, approved 7356832159); Go package aliases or generated function names that collide. And
 two schemas where protobuf-go's own required-field checks are not what the descriptors say
 (`models/internal/pbgenrand`'s TestProtobufQuirks shows both on protobuf-go; the review
 `notes/axiom-review/pbgen.md`, "The proto2 and oneof extension"): a message type with no required field of
@@ -505,8 +508,9 @@ class Schema:
             for x in d["go_hidden"]:
                 why.append(f"{where}: Go field {x} (presence or lazy state: not the open struct API)")
             if d["legacy_codec"]:
-                why.append(f"{where}: not an APIv2 message, or with its own Marshal/Unmarshal methods "
-                           "(APIv1 or gogo: protobuf-go's legacy path)")
+                why.append(f"{where}: not an APIv2 message, or with protobuf-go's legacy codec methods "
+                           "(Marshal() ([]byte, error) / Unmarshal([]byte) error, XXX_*: APIv1 or gogo, "
+                           "protobuf-go's legacy path)")
             if d["legacy_oneof_funcs"]:
                 why.append(f"{where}: an XXX_OneofFuncs or XXX_OneofWrappers method (APIv1 oneofs)")
             if pbmodel:
