@@ -69,3 +69,16 @@ sets `c` (`dialOptSets`).
 program needs them, would parameterize `grpcWrotePeer` by their handshake's contract (r3's
 alternative; no current need). SpecPlan's `grpc/NewClient.lean` and `WithTransportCredentials.lean` are
 the plan's own, over opaque predicates (no peer claim), unchanged.
+
+## Fresh review of the narrowed text (2026-12-02)
+
+An independent `axiom`-skill review of the narrowed `NewClient`/`Invoke` and the `grpcWrotePeer` definition
+(`grpc-creds-peer-review/r4-review.md`; the original finding: `r3-review.md`) found them **sound with caveats**:
+- r3's counterexample re-run against grpc-go v1.84.0 still panics, and its proof route is blocked: `insecureCredsIs`
+  fails for `myCreds`.
+- Every dial the new premise admits writes insecure `AuthInfo` and `*net.TCPAddr` addresses; Go runs T1-T12, U1.
+- "Last option wins" matches grpc-go and the model.
+
+The caveats are guards for future changes:
+1. A credentials-bundle descriptor or a global-option spec must extend `credsSetOf`/`dialCredsInsecure`.
+2. The `*TCPAddr` claim rests on `Invoke`'s registered-address premise. `NewClient` admits `unix:` targets.
