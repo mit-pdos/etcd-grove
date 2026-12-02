@@ -604,10 +604,9 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ipersist HppoS
   ihave #HPPOk : ∃ pS' : GoSlice, gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS' ∗
       pS' ↦*□ ppoList kr $$ []
-  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]) (by
+  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]; rfl) (by
       intro m hm; have := Hl.2.2.2.2.2 m (by rw [Hnl.1]; exact hm); rw [hN3] at this; exact this)
-    have e : ppoList kr = ps := by
-      rw [ppoList_three, hps3]; rfl -- transitional (GrN.three)
+    have e : ppoList kr = ps := hps3.symm
     iexists ppoS
     rw [e]
     iframe #
@@ -642,9 +641,8 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   have c_propose : ρ.chans "propose" = γprop := by subst hρ; rfl
   icases predsSet_at γ.proto kr $$ Hpreds with ⟨%ws, #Hpw⟩
   iunfold idSlotRes at Hslot
-  icases Hslot with ⟨Htr, Hr0, Hr1, Hr2⟩
-  ihave ⟨Hrxp, Hrxk⟩ := rxCur_split γ.proto kr $$ [Hr0 Hr1 Hr2]
-  · iframe
+  icases Hslot with ⟨Htr, Hr⟩
+  ihave ⟨Hrxp, Hrxk⟩ := rxCur_split γ.proto kr $$ Hr
   ipersist HStore
   ipersist HdS
   iapply fupd_wp
