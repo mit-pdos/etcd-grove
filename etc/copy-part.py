@@ -336,8 +336,30 @@ EPAXOS_STAR_PKGS = ["rpc", "dlog", "config", "state", "replica.defs", "replica",
 EPAXOS_PKG = "github_com.imdea_software.swiftpaxos_epaxos"
 
 
+# (EPaxos* M3, group (a), 2026-12-02; notes/epaxos-optimized-quorum-plan.md §12) the modules of `Epaxos/`
+# that EPaxos* leaves unchanged: none reaches `Epaxos/`'s model (`Model/` but `KvScan`), whose names the
+# part's own model replaces. The rest of the client path, the replica framework, the master, the wire layer
+# and the epaxos package's proofs reach the model through a few modules (`Interface.PeerWire`'s
+# `Model.Msg`, `Interface.Net`'s and `EpCfg`'s `Model.State`, `Interface.EpaxosGhost`'s `Model.Inv`): they
+# come in once the part has its own versions of those (§12).
+EPAXOS_STAR_COPY = [
+    "Interface.IoReadFullPre", "Interface.Misc", "Interface.Names", "Interface.RpcHttpAddrNet",
+    "Interface.RpcHttpHyps", "Interface.State", "Interface.Treemap", "Interface.Wire", "Model.KvScan",
+    "NetRpc.Codec", "NetRpc.CodecProof", "NetRpc.CodecSrv", "NetRpc.CodecSrvProof", "NetRpc.Wire",
+    "epaxos.BigOpExtra", "replica.ClientWire", "replica.IoReadFull", "replica.SliceElems",
+    "wire.Binary16", "wire.Misc.Dlog", "wire.Misc.IsProxy", "wire.State.Concat", "wire.State.Conflict",
+    "wire.State.ConflictBatch", "wire.State.Execute", "wire.State.FormatUint10", "wire.State.InitState",
+    "wire.State.KeyComparator", "wire.State.Nil", "wire.State.Noop", "wire.State.ScanPure",
+    "wire.State.String"]
+# Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
+# port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
+# the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
+# which M3 writes last (§12).
+
+
 def epaxosstar_roots(part):
-    return [f"Proof.{EPAXOS_PKG}.{p}.Base" for p in EPAXOS_STAR_PKGS]
+    return ([f"Proof.{EPAXOS_PKG}.{p}.Base" for p in EPAXOS_STAR_PKGS]
+            + [f"Proof.{EPAXOS_PKG}.{m}" for m in EPAXOS_STAR_COPY])
 
 
 def epaxosstar_gen_init_paths():
