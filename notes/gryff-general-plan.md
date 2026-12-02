@@ -412,6 +412,43 @@ over replicas.
   the `[0, 1, 2]` loops, `3 - len`, `RState.init`'s `crtInstance`/`conf` as `List.replicate nR`,
   `stepR`/`gStep`/`gNet`), and `lake build Gryff` to list the importers that break.
 
+**Step 2 progress, items 1-2 done (2026-12-02, helper h80, branch `gryff-s2b/2026-12-02`).**
+- **`Model/GrN.lean`:** `class GrN` (`n`, `2 ≤ n ≤ 3`), `abbrev nR`, `nR_two_le`/`nR_le_three`/
+  `nR_pos`/`nR_cases`, `NeZero nR`; the replica lists `replicaNats := List.range nR`, `replicaIds`
+  (their `w32`s), `peerOffsets := List.range (nR - 1)`; the **temporary** `instance GrN.three` with
+  its `rfl` lemmas `nR_three`, `nR_three_int` (`((nR : Nat) : Int) = 3`, the form the model's
+  bounds take), `replicaNats_three`, `replicaIds_three`, `peerOffsets_three` (all `@[simp]`), and
+  `initDeps_three` (`Model/StepBase.lean`).
+- **The model over `nR`** (every `Step*` file has `variable [GrN]`): `inBox`, `rowOk`, `dstOf`,
+  `committedCopy`, `depR` bounded by `nR`; `Out := kahn.Out nR`; `peerOrder` = `peerOffsets.map
+  ((id + 1 + i) % nR)`; `updateAttributes`/`mergeAttributes`/the uncommitted-deps check loop over
+  `replicaNats`; `stepClientRead`'s and `stepWrite1Reply`'s/`stepClientWrite`'s sends over
+  `replicaIds`; `numRead2Replies := N - len` (`c.numReplicas - len(replicas)`);
+  `RState.init`'s `crtInstance`/`conf` are `List.replicate nR`; `startPhase1`'s deps are
+  `initDeps` (`nR` times `-1`, then `0`s: found beyond the survey's list); `stepR`/`gStep` over
+  `Fin nR`, `gNet.n := nR`.
+- **What broke, and the transitional fixes** (about 45 places in 50 files, all marked by the names
+  of the `_three` lemmas, to go when each unit is converted):
+  - `omega` after unfolding a bound: `nR_three_int` added to the `simp only` (or `simp only
+    [nR_three_int] at h` after `split`/`rename_i`/`of_decide_eq_true`), or the fact `have _hn3 :
+    ((model.nR : Nat) : Int) = 3 := rfl` in context (also at the top of `X/SC`'s `wp_sc` and
+    `X/ExecCmds`'s `wp_executeCommands`, where `word`/`omega` meet `nR` in many places).
+  - `rw [dif_pos h]` with `h` at `< 3` against `< ↑nR`: `show … < (nR : Int) from h`.
+  - Lemmas stated over the old literal lists (`forIn_three`, `[0, 1, 2].mapM`, `[-1, -1, -1, 0,
+    0]`): `rw [replicaNats_three]`/`initDeps_three` first. `PureT`'s `tsimp`/`tsimpd` carry
+    `nR_three_int`, `replicaIds_three`, `peerOffsets_three`, but **not** `nR_three` or
+    `replicaNats_three`: rewriting `replicaNats` inside an `if` condition, or `nR` inside the
+    types, leaves goals `split` cannot split (`PureT/Ghost`).
+  - **Matchers.** A model function whose `match` scrutinizes a type mentioning `Out` now has a
+    matcher with a `GrN` parameter; a module restating such a function at `GrN.three`
+    (`PureA/PrepareReply`'s `prDecide`/`prMain`, `H3/Pure`'s `prMain`/`prStage2`,
+    `PureA/StepRecover`'s `stepRecover'`) gets its own matcher, and `rfl` between the two fails.
+    Fix: give the restating definitions `variable [GrN]`, so that they reuse the model's matchers.
+    The unit conversions do this anyway.
+- **Next: item 3**, the units bottom-up (`Pure` → `PureT`/`PureP` → `PureA` → …), each removing
+  its transitional fixes; the generic `rid32`/`dstOf`/`rowOf`/pigeon/`others` lemmas (item 1's last
+  part) go with `Pure`/`PureA`, where their copies are.
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about
