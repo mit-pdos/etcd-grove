@@ -155,7 +155,7 @@ axiom cbEncC_ok (c : CbC) : (∀ p ∈ c.levels, ufWire p.1 p.2) → cbSize c < 
     batchOk c.model.batch → cbDecode (cbEnc c) = some c.model
 
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -306,7 +306,7 @@ axiom pbClientBatchC_reg [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.
 /-! ## `Sat` (the model-param gate's rule 7) -/
 
 section sat
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -383,6 +383,16 @@ theorem pbClientBatchM_sat : (pbClientBatchM (GF := GF)).Sat := by
   rcases m with ⟨se, cm, id⟩
   simp [CbC.model, List.map_map, Function.comp_def]
 
+end sat
+
+/-! ## The decoded and frozen objects as the program's representations (`Msg.lean`'s) -/
+
+section rep
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : raxos.proto.client.Assumptions]
 
 /-- A decoded single message with no unknown fields is the program's owned representation. -/
 theorem cbSingleOwnC_repCSingle (p : Loc) (m : GoString) :
@@ -563,6 +573,6 @@ theorem cbRoC_sender (l : Loc) (c : CbC) :
   iintro ⟨%ms, %ps, -, #H, -⟩
   iexact H
 
-end sat
+end rep
 
 end Perennial.raxos.msg
