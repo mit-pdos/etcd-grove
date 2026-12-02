@@ -3,7 +3,7 @@
 
 usage: etc/copy-part.py [--part NAME]... [--check] [--list]
 
-  --part    only this part (RaftNoAx, KvRaft or Hraft; repeatable; default: all).
+  --part    only this part (RaftNoAx, KvRaft, Hraft or EpaxosStar; repeatable; default: all).
   --check   write nothing; exit 1 if a copy differs from what is checked in (or is missing, or a
             copy is stale), listing the files.
   --list    print the modules of the closure that the part has (copied or generated), with why
@@ -326,7 +326,37 @@ def hraft_gen_init_paths():
     return [f"Proof/{HRAFT_DURABLE[len('Proof.'):].replace('.', '/')}/Init.lean"]
 
 
+# (EPaxos* M1, 2026-12-02) `EpaxosStar/` (notes/epaxos-optimized-quorum-plan.md §7.1): the epaxos fork with
+# EPaxos*'s recovery, translated under `Epaxos/`'s Go paths (project epaxos-star). Its source is `Epaxos/`
+# (then the main tree); its roots the package facts (`Base.lean`) of its translated packages, which its
+# generated initializers import, read with the part's own files first. The modules recovery does not touch
+# are copied from `Epaxos/` as M3 needs them (a root added here); a copy that changes becomes the part's own.
+EPAXOS_STAR_PKGS = ["rpc", "dlog", "config", "state", "replica.defs", "replica", "epaxos", "master",
+                    "examples.epaxosnet"]
+EPAXOS_PKG = "github_com.imdea_software.swiftpaxos_epaxos"
+
+
+def epaxosstar_roots(part):
+    return [f"Proof.{EPAXOS_PKG}.{p}.Base" for p in EPAXOS_STAR_PKGS]
+
+
+def epaxosstar_gen_init_paths():
+    """The files etc/gen-init.py writes for the part (PLAIN_PARTS' entry epaxos-star): each package's
+    `Init.lean` (and its `InitLinked.lean` split, where `Epaxos/`'s has one), the program's `PkgTable`,
+    the registrations `PkgInitDsv` (read off the entry, without running the generation)."""
+    gi = gen_init()
+    k = [x for x in gi.PLAIN_PARTS if x.name == "epaxos-star"][0]
+    out = []
+    for p in k.pkgs:
+        d = "Proof/" + p.replace(".", "/")
+        out.append(f"{d}/Init.lean")
+        if os.path.exists(os.path.join(ROOT, "Epaxos", d, "InitLinked.lean")):
+            out.append(f"{d}/InitLinked.lean")
+    return sorted(out + list(k.programs.values()) + ["Proof/runtime/PkgInitDsv.lean"])
+
+
 PARTS = {
+    "EpaxosStar": Part("EpaxosStar", ["Epaxos", ""], epaxosstar_roots, True, {}, epaxosstar_gen_init_paths),
     "RaftNoAx": Part("RaftNoAx", [""], raftnoax_roots, False, {}, raftnoax_gen_init_paths),
     "Hraft": Part("Hraft", ["WalTester", ""], hraft_roots, True, {}, hraft_gen_init_paths),
     "KvRaft": Part("KvRaft", ["Net", "WalTester", "RaftNoAx", ""], own_roots, True, {},

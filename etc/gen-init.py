@@ -7033,8 +7033,15 @@ def part_special(parts):
     """The parts' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
     g = types.SimpleNamespace(**globals())
+    root_of = {}
     for k in parts:
         for p, cfg in (k.special(g) if k.special else {}).items():
+            if p in SPECIAL and p in PART_CFG and root_of[PART_CFG[p]] != k.root:
+                # (EPaxos*, 2026-12-02) a part at another root that translates the same Go package
+                # (`EpaxosStar/`, a copy of `Epaxos/`'s tree changed by the EPaxos* series): its own
+                # configuration, for its own generation only
+                PART_OWN_CFG[(k.name, p)] = cfg
+                continue
             if p in SPECIAL and p in k.own:
                 # (dsv-retire-2, 2026-11-25) the part's own translation of a package the main tree
                 # configures too (grpc's `codes` and `internal`): the part's configuration, for its
@@ -7045,6 +7052,7 @@ def part_special(parts):
                 sys.exit(f'gen-init: {k.where} ({k.name}) configures {p}, which already has a configuration')
             SPECIAL[p] = cfg
             PART_CFG[p] = k.name
+            root_of[k.name] = k.root
 
 
 # vr (notes/vr-plain-plan.md): its own part `Vr/` (etc/goose.py's project vr): go-vsr's packages,
@@ -7396,6 +7404,17 @@ variables and runs their translated initializers (`quorum.go`: `errors.New` call
     SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow'] = [
         'try wp_auto', 'wp_apply (wp_map_make1 (K := w64) (V := w64) go.uint64 go.uint64) as %mdm Hdm',
         'try wp_auto'] + SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow']
+    return SPECIAL
+
+
+def epaxos_star_special(g):
+    """Configurations of EPaxos*'s packages (`EpaxosStar/`, the same Go paths as epaxos's): epaxos's,
+    but for `epaxos`, whose `deferMap` (TryPreAccept's) the EPaxos* series removed."""
+    SPECIAL = epaxos_special(g)
+    SPECIAL[f'{EPAXOS_PKG}.epaxos'] = g.newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates
+`errVarintOverflow` (an `errors.New` call, `varint.go`) and runs its translated initializer.'''),
+        ['errVarintOverflow'])
     return SPECIAL
 
 
@@ -7770,6 +7789,20 @@ PLAIN_PARTS = [
         main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
         main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
         special=epaxos_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8): its own part `EpaxosStar/` (etc/goose.py's
+    # project epaxos-star), the epaxos fork with EPaxos*'s recovery under the same Go paths: epaxos's
+    # entry under the part's root (its configurations `epaxos_special`, given once, `part_special`)
+    Part(
+        name='epaxos-star', root='EpaxosStar',
+        pkgs=[f'{EPAXOS_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+                                            'epaxos', 'master', 'examples.epaxosnet']],
+        programs={f'{EPAXOS_PKG}.examples.epaxosnet':
+                  f'Proof/{EPAXOS_PKG.replace(".", "/")}/examples/epaxosnet/PkgTable.lean'},
+        main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
+        main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
+        special=epaxos_star_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # gryff (notes/gryff-plain-plan.md; until 2026-12-01 the kit etc/dsv/gryff.py): its own part
