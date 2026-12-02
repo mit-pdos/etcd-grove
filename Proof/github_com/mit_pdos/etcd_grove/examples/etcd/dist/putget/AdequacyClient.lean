@@ -49,6 +49,7 @@ set_option maxHeartbeats 1600000 in
 theorem client_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Assumptions]
     [_root_.Perennial.errors.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (client : GoString) (hlc : client.length + 1 < 2 ^ 63) (σc : state)
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (Γ : etcd_dist.DistView) (mid : w64) :
     DistBootWpST putgetThreads putgetSteps (bootClient client) σc (clientShareIf (GF := putgetGF) client Γ mid) := by
@@ -77,7 +78,7 @@ theorem client_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   imodintro
   -- `putget.initialize' #()`
   unfold bootClient
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit_wf) $$ [Hown Hns]
     as ⟨-, #Hpkg⟩
   · iframe

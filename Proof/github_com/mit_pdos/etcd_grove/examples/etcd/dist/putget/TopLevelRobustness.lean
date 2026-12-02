@@ -242,7 +242,7 @@ theorem putget_safe : putget_safe.spec := by
       simp only [system, List.getElem?_cons_zero, Option.some.injEq] at hm; subst hm
       exact member_boot HEnv peer client Hlp Hlc id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm Hm c
     | 1, hm => simp only [system, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq] at hm; subst hm; exact client_boot client Hlc σc c.view id
+        Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc c.view id
     | k + 2, hm => simp [system] at hm
   simp only [system, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
   isplitl [Hms]
