@@ -3030,3 +3030,269 @@ consumer (`Proto2/Laws`' `step_ok_req`) derives the disjunction from `clientReq`
 **VM builds (h152):** 41 `lean-check` runs, `lake build` of each new module, two full `lake build GryffStar`
 (5898, then 5900 jobs, green). Checks at each commit: `etc/copy-part.py --check --part GryffStar` (0 differ),
 `etc/tier-check.py --check` (ok, 204 known).
+
+### 14.10 G1.3a: the agreement invariant, design (h156, 2026-12-02; stopped at the gryff-star pause, #76 7358502839)
+
+`PureA/Abstract.lean` on this branch is committed but was never built. The design note follows as written.
+
+# G1.3a: gryff-star's agreement invariant (design, h156, 2026-12-02)
+
+Branch `gryff-star-g1c/2026-12-02` (off g1b `d594105a64`). Plan §14.4's G1.3 row, first step: the ghost,
+the invariant `CInv`, the case table, then the Lean statement (`GryffStar/Proof/gryff/PureA/`). Written
+before any tactic. Notation: an instance `x = (q, i)`, its leader `L = rowOf q`, its ghost `g = G q i`;
+`n = nR`, `f = quorumF`, `e = fastE`, `n - f = slowQuorum`, `n - e = fastPathQuorum`. The configurations
+satisfy `f < n - f`, `e + 1 ≤ n - f`, `2e ≤ n - f` (n = 2: f = e = 0; n = 3: f = e = 1; and at G3's n = 4, 5
+too: (1, 1), (2, 1)); `Cfg.lean`'s three lemmas state them, nothing else depends on `n ≤ 3`.
+
+## 0. The answer in one paragraph
+
+Agreement does **not** need Visibility (the §14.3 3.2 cycle is broken differently from M2's `FastGuard`):
+every Nop proposal of the recovery (l. 56, 65 both disjuncts, 70, 74, 76's leader case, 80) is safe because
+either `L` itself promised the recovery ballot before any fast commit (l. 56, 76), or **more than `e`
+non-leaders are blocked**, a per-replica, stable, state-based fact (`FBlk`: not an equal pre-acceptor, and
+can never become one: its copy left (ballot 0, NONE), or its conflict table holds an entry of another row
+above `cre.deps` there, so any later pre-accept raises the deps). The blocked replicas come from:
+Q \ R (l. 80, l. 65's Lemma 11 case), the covering set of a committed `y` found by validation (l. 65, 70:
+a value-level origin, `Orig`, no agreement needed), the `R` of a Waiting `y` (l. 74), and `coord(y)`
+(l. 65 Lemma 11). The non-Nop proposals of the recovery are `cre` itself (l. 64, 72: at e ≤ 1 / 2e ≤ n - f,
+reaching l. 57 means Q accepted nothing below β, and only `cre` can be fast-chosen) or copies (l. 54, 55,
+76), all Paxos. The cross-instance facts behind `FBlk` are Inv. 8 (`preCover`) and Inv. 6 (`regCovers`),
+both per replica, proved without agreement. So `CInv` is one induction, with no time-ordered cycle.
+
+## 1. The ghost `Gh` (per instance, `Abstract.lean`, generic in the value type `V`)
+
+| field | meaning | old | rule in `ghNext` (the step's witness, §4) |
+|---|---|---|---|
+| `acc a b v` | `a` accepted `(b, v)` | kept | `a`'s copy after the step ACCEPTED at `vbal = b` with value `v` |
+| `prop b v` | an Accept `(b, v)` was issued | kept | an Accept for `x` at `b` with `v` in flight after the step |
+| `cre v` | `L` created `x` with `v = (cmds, initSeq, initDeps, initBase)` | kept | `L`'s copy after the step has `initCmds = some cs`, `v` its init* |
+| `pre a v` | `a` pre-accepted `x` reporting `v` (`L`: its creation, `pre L = cre`) | replaces `eq` | `a`'s copy after the step is PREACCEPTED(_EQ) with value `v` |
+| `fast v` | `L` committed `v` on the fast path | kept | the step is a PreAcceptReply for `x` at `L` and `L`'s copy turned committed |
+| `val a b` | `a` validated `x` at `b` | new | a ValidateOK of `a` at `b` in flight after the step, or `a` counted in its coordinator's `validateOKs` at `b` |
+| `recAcc b v` | the recovery at `b` proposed `v` from the Validate phase (l. 64, 72) | new | a new Accept at `b` with `v`, issued by `a` whose bookkeeping at `b` was validating/waiting with value `v` before the step |
+| `wsent k` | a Waiting(`x`, `k`) was sent | new | a Waiting for `x` with `k` in flight after the step |
+| ~~`rst b`~~ | phase-1 restart | dropped (no restart in EPaxos*) | |
+
+Derived: `eq a := a ≠ L ∧ ∃ v, cre v ∧ pre a v` (an equal pre-acceptor: its report is the initial value).
+
+Abstract state per instance besides `g`: `bal a` (a's copy's ballot, as before) and the new **`shut a`**
+(`shutOf`, Concrete): `a` can never newly pre-accept `x` equal: its copy exists and is not (ballot 0 ∧ NONE),
+or `cre v` and `a`'s conflict table has, in a row `r ≠ L`, an entry `> v.deps[r]`.
+
+## 2. The abstract layer (`Abstract.lean`), N-generic (`qc P` = `qcard nR P`, classical)
+
+- `Blk a b' w` (old): `bal a > b'`, `¬ acc a b' w`.
+- `SlowNoChoice b' w := (∃ u ≠ w, prop b' u) ∨ f < qc (Blk · b' w)` (old: two blocked).
+- `FBlk a := ¬ eq a ∧ shut a`; `ManyBlk := e < qc (fun a => a ≠ L ∧ FBlk a)`.
+- `FastNoChoice w := (∃ v, cre v ∧ w ≠ v) ∨ (bal L > 0 ∧ ∀ v, ¬ fast v) ∨ (∃ u, prop 0 u) ∨ ManyBlk`
+  (old's 4th disjunct, "every non-leader blocked", is `ManyBlk` at n - 1 > e).
+- `SafeAt b v`, `SafeAll b` (old, over the new `NoChoice`s). `Chosen v := fast v ∨ ∃ b, n - f ≤ qc (acc · b v)`.
+- `AInv`: `prop_uniq`, `acc_prop`, `prop_nonneg`, `prop_safe`, `cre_uniq`, `pre_uniq` (pre-accept once),
+  `pre_L` (`pre L v ↔ cre v`), `fast_cre`, `fast_eq` (`n - e ≤ qc (· = L ∨ eq ·)`), `fast_noprop`.
+- `Evolve` (old, plus): `shut_mono`, `eq_new` (a new `eq a` needs `¬ shut a` before), `fast_new` (`bal L ≤ 0`
+  before); `rst` clauses gone.
+- `chosen_unique` (proved): slow × slow by `qc_inter` (`(n - f) + (f + 1) > n`), fast × slow by `SafeAt`'s
+  fast part: `ManyBlk` against `fast_eq` (`(n - e) + (e + 1) > n`), disjuncts 1-3 as before.
+
+## 3. The invariant `CInv c G` (`Concrete.lean`): three groups
+
+Vocabulary (Concrete): `rowOf`, `cpOf`, `balOf`, `shutOf`, `Val`, `valA` (copy, replies, Accept, Commit,
+Validate), `Own b R` (`b = 16k + R`, `k ≥ 1`), `DepsLe d d'` (rows `< n`, signed), `inD d y` (`inDeps`).
+`Orig g w := e + 1 ≤ qc (fun a => ∃ v, pre a v ∧ DepsLe v.deps w.deps)` (Props. 17-18 in counting form: the
+value's coverers). `R(Q)` = `Q.filter` of l. 57 (`rFilt`). Every group is a structure; `CInv := P ∧ F ∧ W`.
+
+### Group (i) Paxos: `CInvP`
+| name | statement |
+|---|---|
+| P-ids | `(c.st a).id = rid32 a` |
+| P-ainv | `AInv (G q i) (balOf c q i) (shutOf c G q i) (rowOf q)` |
+| P-copy (`CopyP`) | ballot `≥ 0`, `= 0 ∨ Own`; `vbal ≤ ballot`; status in range; NONE/PRE ⇒ no votes; ACCEPTED ⇒ `acc a vbal valA`, votes `≤ vbal`; committed ⇒ `Chosen valA`; PRE ⇒ `vbal = 0`; `0 < vbal` ⇒ ACCEPTED or committed (A-rok 5's source); `L`'s ballot-0 PREACCEPTED copy ⇒ no `prop 0`, no `fast`; an own recovery bookkeeping with a flag at its ballot ⇒ no `prop` there |
+| P-noCopy | no copy ⇒ no `acc`, no `pre` |
+| P-fastL | `fast v` ⇒ `L`'s copy committed |
+| P-ownMono | `prop b v`, `Own b R` ⇒ `bal R ≥ b` |
+| P-accLb (A-lb ACCEPTED) | an owner's bookkeeping ACCEPTED at `β`, copy ACCEPTED at `β`: `acc owner β lbVal`, `prop β lbVal`, and the AcceptOKs (counted + in flight) inject into distinct acceptors `≠ owner` with `acc · β lbVal` |
+| P-recLb (A-lb, A-rok) | a recovery bookkeeping of `R` at `β` (flag set): every reply `RepOk` at `β` (below), no `prop β`; past l. 57 (`validating ∨ waiting`): `qSize = n - f ≤ |replies|`, every reply of Q below ACCEPTED, `L ∉ Q` |
+| P-msg | Accept: `prop`, `acc sender`, sender owns `b` and `≠ d`; AcceptReply OK: accounted (P-accLb); Commit: `Chosen`; Prepare: sender owns `β`, `bal sender ≥ β`; PrepareReply: `RepOk`, committed ⇒ `Chosen` |
+| P-struct | `crtOwn`, `copyBelow`, `msgBelow`, `crtLen`, `leaderHas`, `leaderCopy`, `fresh` (old A1a) |
+
+`RepOk g bal shut L β Y m` (a RecoverOK of `Y` at `β`, stable): `bal Y ≥ β`; ACCEPTED ⇒ `acc Y vbal valA`;
+committed ⇒ `Chosen valA`; every vote of `Y` below `β` is `≤ vbal` and needs status `≥ ACCEPTED`;
+PRE ⇒ `pre Y valA`; `rFilt m` ⇒ `cre valA`; status `< ACCEPTED ∧ ¬ rFilt m ∧ Y ≠ L` ⇒ `FBlk Y`;
+`Y = L ∧` status `< ACCEPTED` ⇒ `∀ v, ¬ fast v`.
+
+### Group (ii) fast path and Validate: `CInvF`
+| name | statement |
+|---|---|
+| F-cre | `cre v` ⇒ `v.cmds ≠ []`, `cmdsOk` |
+| F-pre (A-deps) | `pre a v` ⇒ `∃ c, cre c ∧ v.cmds = c.cmds ∧ DepsLe c.deps v.deps` |
+| F-copy | PRE ⇒ `pre a valA`; `initCmds = some cs` ⇒ `cre (cs, init*)` (Inv. 6 `initUnique`) |
+| F-paLb (A-lb PA) | `L`'s bookkeeping at ballot 0, PREACCEPTED: the PreAcceptReplies (counted `preAcceptOKs` + OK ones in flight to `L`) inject into distinct `pre`-ers `≠ L` with their reports; `allEqual` ⇒ the counted are `eq`; `lb.cmds = cre.cmds`, `DepsLe` of every counted report and of `cre` into `lb.deps` |
+| F-origin (Props. 17-18) | `prop b w ∨ fast w` ⇒ `w.cmds = [] ∨ (∃ c, cre c ∧ w.cmds = c.cmds) ∧ Orig g w` |
+| F-recAcc | `recAcc b v` ⇒ `prop b v ∧ cre v ∧ n - f - e ≤ qc eq` |
+| F-val | `val a b` ⇒ `a`'s copy has `initCmds ≠ none` (so `cre`), its conflict table registers `x` |
+| F-recLbF | past l. 57: `rmax = |R(Q)| ≥ 1`, `qSize - e ≤ rmax`, `lbVal = cre`, `R(Q)`'s acceptors `eq`; `validateOKs` true only for Q's acceptors, each with `val · β` |
+| F-msg | PreAccept: ballot 0, from `L`, to `d ≠ L`, `cre valA`, at most one per `d`; PreAcceptReply: ballot 0, OK (accounted in F-paLb); Validate(`β`, `v`) to `d`: `cre v`, `d` in the sender's Q at `β`, no `prop β`, `d`'s votes all `≥ β`, `d`'s copy at ballot `β` below ACCEPTED or committed; ValidateOK: `val Y β`, its I sound (W-inv) |
+| F-preCover (Inv. 8) | `x ≠ y`, `pre_x a vx`, `pre_y a vy` ⇒ `inD vx.deps y ∨ inD vy.deps x` |
+| F-regCovers (Inv. 6) | `pre_x a v` or `val_x a b` ⇒ `a`'s conflict table, row `x.q`, `≥ x.i` |
+
+### Group (iii) wait and Nop: `CInvW`
+| name | statement |
+|---|---|
+| W-inv (Lemma 9's output) | every entry `(yq, yi, st)` of a past-l. 57 bookkeeping's `inv` and of a ValidateOK's I: `y ≠ x`, `¬ inD lbVal.deps y` (`y ∉ D`), `∃ cy, cre_y cy ∧ ¬ inD cy.deps x`; `st ≥ COMMITTED` ⇒ `∃ w, Chosen (G y) w ∧ w.cmds ≠ [] ∧ ¬ inD w.deps x` |
+| W-wait (A-waitK) | `waiting` ⇒ `(q, i)` in the owner's `waitingRecoveries`, `wsent rmax` |
+| W-wsent | `wsent k` ⇒ `1 ≤ k ∧ k ≤ qc eq` |
+| W-waitK | a copy's `waitingK > 0` ⇒ `wsent waitingK`; a Waiting(`k`) in flight ⇒ `wsent k` |
+
+Derived lemma (W, the heart): **`crossBlk`**: `x ≠ y`, `¬ inD cre_x.deps y`, `pre_y a vy`, `¬ inD vy.deps x`
+⇒ `a ≠ L_x ∧ FBlk_x a`. Proof: if `pre_x a vx`, `preCover` gives `inD vx.deps y`, so `vx ≠ cre_x` (so
+`a ≠ L_x` by `pre_L`, `¬ eq a` by `pre_uniq`), `shut` by the copy's status; otherwise `a ≠ L_x` (`L_x` has
+`pre_x L_x cre_x`), `¬ eq a`, and `regCovers` puts `y` in `a`'s table at row `y.q`; `y.q ≠ x.q`, since
+same-row instances are both created at `L` and `preCover` at `L` (no row skipped at the leader) with
+`F-pre`'s `DepsLe` contradicts; so the table's entry `≥ y.i > cre_x.deps[y.q]` makes `shut`.
+
+## 4. The step and the final statement (`Inv.lean`)
+
+`ghNext c a e c1 G` (§1's rules: `G`'s facts, or'ed with what `c1` shows of the step). Statements, each a
+`def … : Prop` (no `sorry`):
+- `StepP := ∀ c G a e c1 x, CInv c G → GStep c a e c1 x → CInvP c1 (ghNext …) ∧ ∀ q i, Evolve …`
+- `StepF`, `StepW` (the same with `CInvF`, `CInvW`);
+- proved: `inv_init : CInv (Cfg.init gNet) (fun _ _ => Gh.empty)`, `inv_reach_of (hP hF hW) : GRun init l c →
+  ∃ G, CInv c G`, `inv_run_of`, and `agree_run_of (hP hF hW)`: `agree_run`'s statement (G1.6 takes it).
+
+## 5. The atoms (gryff's steps decomposed, as §11.3)
+
+| atom | where |
+|---|---|
+| **quiet** | the register (`StepGryff`), `exec`, `executed`, `executeOverwrite`, `forceWrite`, a reply/message whose guard fails, `recoveryLB`'s flag clear |
+| **create** | `startPhase1` (`handlePropose`): `cre`, `pre L`, `L`'s table, PreAccepts, `L`'s PA bookkeeping |
+| **preAcc** | `stepPreAccept` (default copy + `raiseCrt` if the guard fails, else `pre a`, table, PreAcceptReply) |
+| **paCount** | `stepPreAcceptReply` below its thresholds |
+| **fast** | `stepPreAcceptReply` l. 23 → `commitAsLeader` |
+| **acc** | `stepAccept` (OK or FALSE), `acceptAsLeader` (slow path l. 25, l. 55, 64, 72, 76), `acceptNop` (l. 56, 65, 70, 74, 76, 80) |
+| **accCount** | `stepAcceptReply` below its threshold |
+| **commit** | `stepCommit`, `commitAsLeader0` (`stepAcceptReply`, l. 54, 76), `committedHere` |
+| **recover** | `stepRecover`: new bookkeeping at `β`, own reply, Prepares |
+| **promise** | `stepPrepare`: `bal := β`, RecoverOK |
+| **repCount** | `stepPrepareReply`: reply stored (Q's or beyond) |
+| **decide** | `recoverFromQuorum`: l. 54, 55, 56, 80 (into acc/commit) or l. 58-60 (validate, own ValidateOK) |
+| **validate** | `validateHere` (`stepValidate`, the coordinator's own): I, cmds unless committed, init*, table, ValidateOK |
+| **valCount** | `stepValidateOK`: I folded, then l. 64 (acc), l. 65 (acc Nop), or **wait** |
+| **wait** | `stepValidateOK` l. 67-68: `waiting`, own `waitingK`, Waitings, `waitingRecoveries` |
+| **waitingK** | `stepWaiting` |
+| **endWait** | `checkWaiting`'s passes: l. 76 (commit / acc / acc Nop), 70 (acc Nop), 72 (acc), 74 (acc Nop); none |
+| **net** | every message step consumes one message (bag: `erase`) |
+
+## 6. The case table (conjunct × atom; "frame" = the atom does not touch the conjunct's support)
+
+Ordering inside a step: the ghost is `ghNext` of the whole step, so every intermediate atom is argued
+against the pre-state's facts plus what earlier atoms of the step established (as M2's `JSt`/`KeepProv`:
+`checkWaiting` runs `endWait` for other instances after the step's first block).
+
+| conjunct | atoms that touch it | why preserved |
+|---|---|---|
+| P-ids | none | frame (no step writes `id`) |
+| `prop_uniq` (A-one) | acc | `acceptAsLeader` at `β` runs once per bookkeeping: it clears the flags and sets ACCEPTED; every caller needs a flag (recovery) or PREACCEPTED (slow path); P-recLb's "no `prop β`" before; ballot 0 only `L` (one PA bookkeeping) |
+| `acc_prop` | acc | `stepAccept` copies an Accept (P-msg `prop`); `acceptAsLeader` broadcasts its Accept in the same atom (`n ≥ 2`: one peer) |
+| `prop_nonneg` | acc | ballots `≥ 0` (P-copy) |
+| `prop_safe` (A3) | acc (new prop); every atom for stability | new prop at `β`: l. 25 (`β = 0`: nothing below); l. 55: Paxos at `bmax` (old `decide_acc`, Q-block above `bmax`: RepOk "votes below β ≤ vbal"); l. 64/72 (`cre`): Q-block for every `b < β` (l. 57 reached ⇒ Q below ACCEPTED ⇒ no vote below `β`, `f < n - f`) and `FastNoChoice w` for `w ≠ cre` by disjunct 1; l. 76 ACCEPTED copy `u` at `b'`: Q-block, fast by `prop 0 u` (`b' = 0`) or `SafeAt b' u`; Nops: `SafeAll β`: Q-block + fast `cre` excluded by: l. 56/76-leader: RepOk's `L` clause (disjunct 2); l. 80: Q \ R `FBlk` (RepOk), `|Q \ R| > e`; l. 65 committed / 70: W-inv's `Chosen (G y) w` ⇒ `Orig` (F-origin, via `acc_prop`) ⇒ `e + 1` coverers, `crossBlk` each; l. 65 Lemma 11: Q \ R (`= e`) plus `coord(y) ∉ Q` (`crossBlk` with `pre_y L_y cre_y`); l. 74: `wsent k` (W-waitK) ⇒ `k ≥ 1` eq-coverers of `y` plus `L_y` (`k + 1 > e`), `crossBlk`; stability: `Evolve` |
+| `cre_uniq`, `pre_L` | create | `startPhase1` at `L` writes a fresh slot (`ownRowFresh` from P-struct `leaderHas`/`copyBelow`); `L`'s init* never rewritten (no Validate reaches `L`: `L ∈ Q` ⇒ l. 56) |
+| `pre_uniq` | preAcc | `stepPreAccept` needs status NONE; PRE copies never return to NONE |
+| `fast_cre`, `fast_eq`, `fast_noprop` | fast | the committed value is `(lb.cmds, init*)` = `cre` (F-paLb); `allEqual ∧ preAcceptOKs ≥ n - e - 1` ⇒ `n - e - 1` distinct `eq` (F-paLb injection) plus `L`; PA phase ⇒ no `prop 0` (P-copy's `L` ballot-0 clause) |
+| `Evolve` (stability) | every atom | ballots only rise (`stepPrepare`, `stepAccept` `≥`, `acceptAsLeader`/`commitAsLeader0` at `lb.ballot ≥ c.ballot` by `recoveryLB`/the guards); `shut` only grows (status never back to NONE, ballots rise, tables only grow, `cre` unique); new `acc` at `≥ bal`; new `eq` only from (ballot 0, NONE) with no table entry above `cre.deps` (else `updateAttributes` raises and the reply is not equal); new `fast` only at ballot 0 |
+| P-copy: shape, `vbalLe`, `stOk` | preAcc, acc, commit, promise, validate, recover, create | each write sets `vbal := ballot` or leaves both; `stepCommit` leaves them (departure 3), a new copy `vbal 0`; `validateHere` keeps status |
+| P-copy: votes | acc, commit | `acceptAsLeader`/`stepAccept` log `acc` (ghNext); a commit leaves `vbal`; `stepAccept` refuses a committed copy |
+| P-copy: committed ⇒ Chosen | commit | `stepCommit`: P-msg Commit; fast: `fast` (ghNext); `stepAcceptReply`: P-accLb injection, `acceptOKs + 1 ≥ n - f` acceptors at `β` with `lbVal`; l. 54/76: RepOk committed ⇒ `Chosen` |
+| P-copy: `0 < vbal ⇒ ≥ ACCEPTED`, PRE ⇒ `vbal = 0` | preAcc, acc, commit | `vbal` set to a recovery ballot only with ACCEPTED/COMMITTED; preAcc sets `vbal = 0` |
+| P-copy: `L` ballot-0, own-fresh | create, paCount, fast, acc, recover | create: fresh; PA phase has no Accept; `stepRecover` moves to a new ballot with no prop (ownMono + `prop_uniq` per ballot) |
+| P-noCopy, P-fastL | create, preAcc, commit (fast) | a copy is created before any `pre`/`acc` of it; fast commits `L`'s copy |
+| P-ownMono | promise (other replicas), acc | the owner's own ballot is `β` when proposing; ballots rise |
+| P-accLb | acc, accCount, commit | `acceptOKs := 0` with the Accepts; an OK reply means an `acc` at `β` (`stepAccept` replies TRUE only after accepting; one Accept per acceptor per `β`, consumed once: injection); counted on consumption |
+| P-recLb | recover, promise, repCount, decide, validate, valCount, wait, endWait | `stepRecover`'s own reply is a `RepOk` of the then copy (`selfReply`, head); replies dedup'd by acceptor; flags cleared by every proposal; l. 57 reached ⇒ Q below ACCEPTED (if `bmax > 0` A-rok 5 puts U at ≥ ACCEPTED: l. 54/55; if `bmax = 0`, U = Q) and `L ∉ Q` (l. 56) |
+| RepOk (stable) | promise (new), every atom (stability) | at `stepPrepare`, the reply is the copy; later: ballots rise, votes only at `≥ bal ≥ β`, `pre` once and only at ballot 0, `shut` grows |
+| P-msg | net, every send | Accept: `acceptAsLeader` logs `acc owner` first; Commit: the committer's copy is `Chosen`; Prepare: `stepRecover` at `β`; consumed messages leave only facts that are stable |
+| P-struct | create, preAcc, promise, accept, commit, waitingK (default copies, `raiseCrt`) | old A1a, with `crtInstance` the next free slot |
+| F-cre | create | the batch is non-empty (`cmds.head?`), `cmdsOk` from the proposals |
+| F-pre | preAcc, create | report = `updateAttributes` from the message's deps (= `cre.deps`): only raises (`DepsLe`), cmds = message's |
+| F-copy (PRE ⇒ pre; init ⇒ cre) | preAcc, create, validate | `validateHere` writes `cre`'s payload/attrs (F-msg Validate `cre v`) and on a PRE copy the same cmds (= `cre.cmds`); **departure 3**: on a committed copy it writes init* only, `valA` unchanged |
+| F-paLb | create, paCount, fast, acc (slow path), net | `preAcceptsSent := |outs|`; a reply is consumed when counted (injection moves `Pf → Pc`); `mergeAttributes` only raises, skips `L`'s row (where every report equals `cre`: F-pre and `updateAttributes`' skip of the instance's row at a non-leader) |
+| F-origin | acc, commit (fast) | slow path: `L` + `n - f - 1` counted (F-paLb), `n - f ≥ e + 1`; fast: `L` + `n - e - 1` `eq`; l. 64/72: `cre` with `R ∪ {L}`, `|R| + 1 ≥ n - f - e + 1 ≥ e + 1` (`2e ≤ n - f`); copies (l. 55, 76): induction on `prop`; l. 54 commits: `Chosen` ⇒ `fast` or `acc` ⇒ `prop`; Nops: `w.cmds = []` |
+| F-recAcc | acc (l. 64, 72) | `lbVal = cre`, `R(Q)` eq (F-recLbF), `|R| ≥ n - f - e` |
+| F-val, F-regCovers | validate, preAcc, create | `validateHere`/`stepPreAccept`/`startPhase1` call `updateConflicts` with a non-empty payload in the same atom; tables only grow |
+| F-recLbF | decide (l. 58), valCount, wait | `rmax := |R|`, `lbVal := head R` = `cre` (RepOk `rFilt ⇒ cre`); a ValidateOK is counted only from Q (`inQuorum`), dedup'd |
+| F-msg PreAccept/Reply | create, preAcc, net | one PreAccept per peer; reply only on success, OK, ballot 0 |
+| F-msg Validate | decide, validate, net, acc | sent only to Q at `β` with `cre`; no `prop β` until every ValidateOK of Q is counted (each member answers its one Validate: when the phase ends no Validate at `β` is in flight); `d ∈ Q` voted nothing below `β` (Q below ACCEPTED) and votes at `β` need `prop β` |
+| F-msg ValidateOK | validate, net | `val` (ghNext) and W-inv at `validateHere` |
+| F-preCover (Inv. 8) | preAcc, create | the earlier instance is registered (F-regCovers) and `updateAttributes` raises every row but the instance's own at a non-leader; same row at a non-leader: `L` created both (F-pre's `DepsLe` from `cre`), and `L` skips no row |
+| W-inv | validate (computes I), valCount (fold: `addInv` keeps the higher status), net | `invalidating` skips `x`, scans from `D[q] + 1` (`y ∉ D`); a committed `y` reported: `Chosen (G y)` (P-copy), non-empty, `¬ inD` deps; else `initCmds = some _` ⇒ `cre_y` (F-copy) with `¬ inD initDeps x`; stable (ghost facts only) |
+| W-wait, W-wsent, W-waitK | wait, waitingK, endWait, net | `wait` sends Waiting(`rmax`) with `rmax ≥ 1` R-members `eq`; `waitingK` only takes larger `k` of a Waiting; `checkWaiting` drops entries only (PureT `CW`) |
+| `crossBlk` (lemma) | — | §3 (from F-preCover, F-regCovers, F-pre, `pre_L`, `pre_uniq`, P-copy status) |
+
+## 7. Open questions and findings
+
+1. **No conjunct found false of the model** in this pass (argued against `StepEpaxos`/`StepRecovery` line by
+   line). Two near-misses, both handled by the statement: (a) l. 76 may accept a late replier's ACCEPTED
+   value `u ≠ cre` (a ballot-0 slow-path union), so `recAcc` is restricted to l. 64/72 (the bookkeeping's
+   own value), not "every Accept after validation"; (b) `validateHere` on an ACCEPTED copy would change its
+   `valA`; F-msg's Validate clause shows it never meets one at `β` (departure 3's committed copy is fine).
+2. **The l. 74 threshold does not matter to agreement here**: any `waitingK > 0` gives `k + 1 ≥ 2 > e`
+   blocked replicas at `e ≤ 1` (generally `2e ≤ n - f`), consistent with §13.6 ("l. 74's threshold does not
+   matter to safety"). Lemma 12's `k > n - f - e` is not used.
+3. **Visibility is not needed for agreement** (§14.3 3.2's cycle): `Orig` (value-level) plus per-replica
+   Inv. 8 suffice. G1.4 (interference) may then use agreement freely. Worth confirming by the helper of (iii).
+4. `ghNext`'s rules read the post-state; they rely on "no instance is accepted and then committed (or
+   pre-accepted then accepted) within one step" (argued in §1's rules: `acceptAsLeader` ends its caller's
+   work on that instance, `commitAsLeader0` is reached only from ACCEPTED/fast/committed replies). If a
+   helper finds a counterexample, the rule is the one def to change.
+5. `AcceptReplyM` and `PreAcceptReplyM` carry no sender: the counting invariants are injections into the
+   ghost (`pre`/`acc` senders), with one reply per (sender, `x`, `β`) from "one Accept per peer per `β`" and
+   "pre-accept once"; the bag network's `erase` removes one copy (§14.3 3.4).
+6. The old `prepMult` (a Prepare or OK reply per peer at most once) is not needed: `stepPrepareReply`
+   dedups by `acceptorId` (RecoverOKs carry their sender).
+
+### 14.11 G2.1: the wire codecs, notes (h157; stopped at the pause, nothing committed)
+
+# h157 (G2.1 wire codecs): stopped at setup by the lead (gryff-star paused, #76 7358502839)
+
+No Lean written, nothing committed. Findings for whoever resumes:
+- copy-part roots `Proof.gryff.N.Marshal`, `Proof.gryff.N.WireLaws` bring in only the wire layer: N/{Generic,Marshal,SliceMarshal,WireDefs,WireInj,WireLaws}, Replica/Base, Wire/Enc, Wire/Specs, Wire/Proof/{Client,Epaxos,Genericsmr,Gryff1,Gryff2,Lemmas,Slices,SlicesM,State,Varint,VarintWp} (diff: copy-part-roots.diff here).
+- Own files needed: Wire/Enc (PrepareReply.goVal gets 14 fields; new Validate/ValidateOK/Waiting), Wire/Proof/Lemmas (u1_enc_norm/u1_dec_norm lists), Slices/SlicesM (PrepareReply), N/WireDefs (+WireInj/WireLaws). Wire/Specs can stay a copy; new specs in a new file.
+- Validate's Marshal/Unmarshal are gryff's TryPreAccept's byte for byte (same struct layout): its proofs are TryPreAccept's renamed.
+- Waiting: 12-byte fixed type, Unmarshal on the plain io.Reader (as epaxosproto.AcceptReply): u1_marshal_auto/u1_unmarshal_auto should do it.
+- PrepareReply: InitSeq + InitDeps written/read by a `for k := 0; k < 5; k++` loop (not unrolled), then InitBase: needs a wp_for invariant (suggest ∃ j ≤ 5, k ↦ W64 j ∗ buffer/array = g j, case-split j ∈ 0..4 so each body is concrete for the u1 tactics).
+- ValidateOK: helpers marshalInt32s/unmarshalInt32s (varint length, loop, append; negative length is an error). Unmarshal still needs nextOk (∃ wf m, comparable) for wp_ReadVarint's `vok` on each of the three varints (comparable_append_eq after equal-length element bytes).
+- RPC codes change (gryff-star registers 12 handler RPCs, no PreAcceptOK/TryPreAccept*/OKReply): prepare 8, prepareReply 9, preAccept 10, preAcceptReply 11, accept 12, acceptReply 13, commit 14, commitShort 15, validate 16, validateOK 17, waiting 18, executed 19, read1 20, read2 21, write1 22, write2 23, read1Reply 24, read2Reply 25, write1Reply 26, write2Reply 27. N/WireDefs' msgCode/kindCode must follow.
+
+h157's copy-part roots (reverted: the copied `Wire/Enc` does not compile, because PrepareReply has 14 fields where gryff's has 11):
+
+```diff
+diff --git a/etc/copy-part.py b/etc/copy-part.py
+index c737356e79..e2f45aad01 100755
+--- a/etc/copy-part.py
++++ b/etc/copy-part.py
+@@ -409,7 +409,7 @@ def gryffstar_roots(part):
+         ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec",
+          # (G1.2) totality over the new model: the part's own `PureT/*` and `Pure/Totality`, and the
+          # copies they reach (`Pure.Run`, `PureL.Peel`, `PureT.Coord`)
+-         "Proof.gryff.Pure.Totality"]
++         "Proof.gryff.Pure.Totality", "Proof.gryff.N.Marshal", "Proof.gryff.N.WireLaws"]
+ 
+ 
+ def gryffstar_gen_init_paths():
+```
+
+### 14.12 G2.2: the heap representation, notes (h158; stopped at the pause)
+
+# h158 (G2.2), paused at the start (gryff-star stopped, #76 7358502839)
+Branch gryff-star-g2b/2026-12-02, head 4105070ea7: only the copy-part root Proof.gryff.Replica.ExecDefs
+(copies Replica/{Base,ExecDefs}); `lake build GryffStar` green on the VM (5914 jobs).
+Design, not yet written in Lean:
+- The old Replica2/State cannot be ported whole: its imports (Proto2, Wire, N, PureLc) are not in GryffStar.
+  Plan: the part's own Replica2/State holds only the heap representation (projections, cmdsRep, proposalsRep,
+  lbRep, copyRep, confRep, epaxosRest, epaxosOwn). msgAt, the network side and the lock invariant come
+  with G2.5/G2.6, once the wire and Proto2 are in the part.
+- nil vs empty: copyRep gets `status ≠ NONE → Cmds ≠ nil` (isNop only reads committed copies).
+  initCmds: `none ↔ slice nil`, and `some cs` means a non-nil cmdsRep. lbRep gets
+  `(status ≠ NONE ∨ validating ∨ waiting) → cmds ≠ nil`. A prepareReply gets `status ≠ NONE → Command ≠ nil`.
+  The wire's decode must give a non-nil Command (G2.1/G2.5 obligation).
+- inv: three ↦* slices, each with ownSliceCap (they are appended). The proofs are persistent (↦□);
+  prepareReplies and waitingRecoveries are ↦* with ownSliceCap, and the elements they point to are ↦□.
