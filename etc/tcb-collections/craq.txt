@@ -4,8 +4,8 @@
 # (Craq/Spec/.../examples/craqnet/TopLevelRobustness.lean) rests on craq's three axioms of Go's `log`
 # (Craq/LogAx.lean: `log.Default`, `*Logger`'s `Printf`/`Println` over the opaque `StdLogger`; review
 # notes/axiom-review/dsv-fix6/log-logger-5.md) and Net's interim axioms of net/http's initializer
-# (`net.http.wp_initialize'`, `net.http.wp_init_first`), and Net's two interim context axioms
-# (`context.WithCancel.wp_proofValBg`, `context.WithValue.wp_proofPtr`), on which Net's proved
+# (`net.http.wp_initialize'`, `net.http.wp_init_first`), and Net's interim context axiom
+# (`context.WithCancel.wp_proofValBg`; `context.WithValue.wp_proofPtr` proved 2026-12-02), on which Net's proved
 # `http.ListenAndServe` (`net.http.ListenAndServe.wp_rpc`, over `Serve.wp_rpc`) rests: existing axioms of
 # etc/tcb-baseline.txt (rpcdriver's, epaxos's, gryff's, swiftpaxos's), not new ones, hidden until
 # 2026-12-01 behind the kit's `RpcHttpServe` premise, which that proof retired. Until 2026-12-01 the
@@ -19,7 +19,6 @@
 # `axiom X`/`sorry X`: the baseline.
 roots ^Craq/Proof/github_com/despreston/
 axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.context.WithValue.wp_proofPtr
 axiom Perennial.github_com.despreston.go_craq.LogDefault.wp_proof
 axiom Perennial.github_com.despreston.go_craq.LoggerPrintf.wp_proof
 axiom Perennial.github_com.despreston.go_craq.LoggerPrintln.wp_proof

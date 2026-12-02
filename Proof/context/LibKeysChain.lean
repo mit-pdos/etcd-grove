@@ -180,16 +180,6 @@ theorem metadata.outgoingCtxOkC_from (parent child : GoInterfaceOk) :
   iapply metadata.outMD_from
   iframe #
 
-/-- Comparing a key with one of another dynamic type (or with `nil`) does not compare values. -/
-theorem context.keyEqOk_of_ty_ne (k key : GoInterface)
-    (hk : ∀ ki kk : GoInterfaceOk, k = GoInterface.ok ki → key = GoInterface.ok kk → ki.ty ≠ kk.ty) :
-    ⊢ _root_.Perennial.context.keyEqOk (GF := GF) k key := by
-  unfold _root_.Perennial.context.keyEqOk
-  iintro !> %ki %kk %Φ %h
-  obtain ⟨h1 | h1, h2⟩ := h
-  · exact absurd h2 (hk ki kk h1.1 h1.2)
-  · exact absurd h2.symm (hk kk ki h1.1 h1.2)
-
 /-! #### The incoming metadata's chain laws (perheap step 0; all proved, none trusted) -/
 
 theorem metadata.mdIncomingKey_notIntPtr :
@@ -281,7 +271,7 @@ theorem metadata.ctxInMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInt
   iapply _root_.Perennial.context.ctxValue_valueCtx q p key val
   iframe #
   isplitl []
-  · iapply context.keyEqOk_of_ty_ne
+  · iapply _root_.Perennial.context.keyEqOk_of_ty_ne
     intro ki kk h1 h2
     simp only [GoInterface.ok.injEq] at h1
     subst h1
@@ -324,7 +314,7 @@ theorem metadata.outMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInter
   iapply _root_.Perennial.context.ctxValue_valueCtx q p key val
   iframe #
   isplitl []
-  · iapply context.keyEqOk_of_ty_ne
+  · iapply _root_.Perennial.context.keyEqOk_of_ty_ne
     intro ki kk h1 h2
     simp only [GoInterface.ok.injEq] at h1
     subst h1
