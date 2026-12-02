@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- `p` is a proposal of state `s`: queued, or in a copy's bookkeeping. -/
 def PropIn (s : RState) (p : Proposal) : Prop :=
   p ∈ s.proposeQ ∨ ∃ q i c lb, s.inst q i = some c ∧ c.lb = some lb ∧ p ∈ lb.clientProposals
