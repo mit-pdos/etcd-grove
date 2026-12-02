@@ -8,7 +8,7 @@ module
 
 public import Dsverify.GeneratedProof.raxos.replica.src
 public import Net.Proof.net.Base
-public import Dsverify.Proof.github_com.go_redis.redis.v8.Base
+public import Proof.github_com.go_redis.redis.v8.Base
 public import Dsverify.Proof.google_golang_org.grpc.Base
 public import Dsverify.Proof.google_golang_org.grpc.codes.Base
 public import Dsverify.Proof.google_golang_org.grpc.status.Base

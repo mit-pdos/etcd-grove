@@ -10,7 +10,7 @@ module
 
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server3.Init
 public import Dsverify.Proof.gopkg_in.yaml_v2.Init
-public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
+public import Proof.github_com.go_redis.redis.v8.Init
 public import Proof.encoding.gob.Init
 public import Dsverify.Proof.google_golang_org.grpc.Init
 

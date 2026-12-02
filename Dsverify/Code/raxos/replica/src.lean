@@ -14,7 +14,7 @@ public import Perennial.Code.reflect
 public import Dsverify.Code.google_golang_org.grpc
 public import Dsverify.Code.google_golang_org.grpc.codes
 public import Dsverify.Code.google_golang_org.grpc.status
-public import Dsverify.Code.github_com.go_redis.redis.v8
+public import Code.github_com.go_redis.redis.v8
 public import Perennial.Code.math.rand
 public import Perennial.Code.time
 public import Code.bufio

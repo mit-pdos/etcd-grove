@@ -1,4 +1,4 @@
-# The receivers the craq kit registers with net/rpc (kit.go: Server, runNode). The codec
+# The receivers the craq driver registers with net/rpc (craqnet.go: Coordinator, runNode). The codec
 # (rpc_*gen.go) is generated from this by models/net/rpc/rpcgen.py:
 #   models/net/rpc/rpcgen.py examples/dsverify/craq/examples/craqnet/rpc.toml examples/dsverify/craq/examples/craqnet --pkg craqnet
 [rpc]

@@ -7,7 +7,7 @@ public import GeneratedProof.bufio
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.fmt
-public import Dsverify.GeneratedProof.github_com.go_redis.redis.v8
+public import GeneratedProof.github_com.go_redis.redis.v8
 public import Dsverify.GeneratedProof.google_golang_org.grpc
 public import Dsverify.GeneratedProof.google_golang_org.grpc.codes
 public import Dsverify.GeneratedProof.google_golang_org.grpc.status
