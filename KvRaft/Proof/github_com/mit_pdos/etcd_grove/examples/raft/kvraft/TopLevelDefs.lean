@@ -15,11 +15,13 @@ scalars and strings cross into the programs: the replicas' addresses as one comm
   `RunNode`.
 * `kvcheckProgram cl addrs`: the checking client's process, kvcheck's package initialization, then
   `Check` (which panics unless porcupine, with no timeout, answers `Ok`).
-* `fsOf σ`: a machine's Linux file system (the file extension's local state).
+* `fsOf σ` (`GooseLang/Ext/Fs/FsOf.lean`, shared with the other statements over files): a machine's
+  Linux file system (the file extension's local state).
 -/
 module
 
 public import GooseLang.Ext.NetFs.Adequacy
+public import GooseLang.Ext.Fs.FsOf
 public import KvRaft.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck
 
 @[expose] public section
@@ -72,14 +74,6 @@ def kvcheckProgram [GoSemanticsFunctions] (cl : ClusterConfig) (addrs : GoString
   (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Check) #addrs #cl.voters
 
 end programs
-
-section fs
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExts_hasFs
-
-/-- A machine's Linux file system: the file extension's local state. -/
-abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world
-
-end fs
 
 end kvraft
 end EtcdGrove

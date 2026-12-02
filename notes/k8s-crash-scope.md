@@ -513,3 +513,28 @@ unchanged, `d76fe0fd5`).
   (`bootURLsOk`: the boot members `membership.ccMemberOf` decodes from the contexts, their peer URLs valid
   UTF-8 and disjoint: a JSON round trip of a member, never proved before: putgetK's `BootLogFacts` carries
   `urls` and `data` as premises).
+
+## KC-7 (2026-12-02): one shared `fsOf`; `ObBootFacts` proved
+
+- **`fsOf`, one definition** (approved by coordinator-E, #50 01:09Z): `GooseLang/Ext/Fs/FsOf.lean` (a base
+  module beside the file extension), `Perennial.fsOf [GooseExts] [ElemExt Fs.fsExt] (σ : state) : Fs.OsState :=
+  extLocal Fs.fsExt σ.world`: the same body, generic over the list of extensions (the four copies fixed it by
+  a local instance; at each use the instance in scope is the one the copy had, and `fsOf` is an `abbrev`, so
+  the elaborated statements unfold to the same terms). In namespace `Perennial`, which every user is inside,
+  so each statement's text stays `fsOf (σ …)`. The four local copies deleted (kvraft's and kvraft-udp's
+  `TopLevelDefs`, hraft's `TopLevelCrashDefs`, k8s's statement file), each importing the module instead; no
+  statement file of kvraft, kvraft-udp or hraft changed (`git diff` empty on their `Spec` files), and k8s's
+  only by the import line and the deleted definition. None of the four is a `copy-part.py` copy
+  (`etc/copy-part.py --check`: 0 differ).
+- **`ObBootFacts` proved** (`CrashDraft.obBootFacts`), from `etcd_dist.bootFacts_of_wf` (new defs module
+  `Proof/.../examples/etcd/dist/BootFactsWf.lean`): every well-formed etcd-dist deployment has `BootFacts`
+  at `bootOf (bootGo.members (distURLs d) d.token)` (entry per peer: term 1, type 1, data
+  `ccBootWire m.id (memberJSON m)`). Split as `bootCore_of_members` (`BootCore` of any member list from facts of
+  the list alone) and the deployment's facts. The two parts the survey called hard were short with what
+  exists: `data` from a length bound on `memberJSON (memberD d mm)` (≤ 1000 bytes: `decU64` ≤ 21 digits,
+  name ≤ 200, peer ≤ 21 by `addrOk_length_le`, `jsonQuote_plain`) and `ccBootWire_length` (≤ ctx + 24);
+  `urls` from the encoding/json model's round trip already proved for #34 (`bootGo.ccMemberOf_memberJSON`,
+  at `memberPlain`: names `nameOk`, peer URLs `http://` + an `addrOk` address), so the boot members are the
+  members, their URLs ASCII (`utf8Valid_of_ascii`), and pairwise disjoint because the ids are distinct
+  (`members_ids_nodup`) and an id is a function of the one URL and the token (`memberD_id`). No axiom, no
+  `sorry`; nothing left of `ObBootFacts`.

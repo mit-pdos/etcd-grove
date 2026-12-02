@@ -9,6 +9,7 @@ orchestrator and the clients the same programs (`orchProg`, `clientProg`).
 module
 
 public import GooseLang.Ext.NetFs.Adequacy
+public import GooseLang.Ext.Fs.FsOf
 public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.rserver
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelDefs
 
@@ -26,9 +27,6 @@ namespace github_com.hashicorp.raft.examples.hraftnet
 
 section fs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExts_hasFs
-
-/-- A machine's Linux file system: the file extension's local state. -/
-abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world
 
 /-- The restartable servers' data directory (`rserver.DataDir`). -/
 def hraftDataDir : GoString := go!"/var/lib/hraft"

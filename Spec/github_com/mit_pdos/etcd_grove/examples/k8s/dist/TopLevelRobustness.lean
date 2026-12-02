@@ -108,6 +108,7 @@ public import Net.Statement.DistDeploy
 public import Proof.log.NewModel
 public import GooseLang.Ext.Net.Ghost
 public import GooseLang.Ext.Fs.Ghost
+public import GooseLang.Ext.Fs.FsOf
 public import GooseLang.Ext.IdIssue.Specs
 public import Robustness.Statement
 public import Perennial.TrustedCode.crypto.fips140
@@ -302,10 +303,6 @@ def others (d : Deployment) (σo σn : Nat → state) : List (Expr × state) :=
   (List.range d.nodeCount).map (fun n => (nodeProg d n, σn n))
 
 end crashprog
-
-/-- A machine's Linux file system: the file extension's local state. The same definition as kvraft's and
-hraft's `fsOf` (their parts, `KvRaft/` and `Dsverify/`, are not importable from the main tree). -/
-abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world
 
 /-- **`k8s_safe`** (see the section's text above): every deployment of an etcd cluster whose members crash
 and restart, and of the two Kubernetes workloads over it, is robust. -/

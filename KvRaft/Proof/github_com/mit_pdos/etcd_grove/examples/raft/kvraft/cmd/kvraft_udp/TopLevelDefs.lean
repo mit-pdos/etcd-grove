@@ -5,18 +5,18 @@ kvraft-udp is kvraft with the replicas' raft messages over UDP (`kvraft.RunNodeU
 still over TCP): the programs its top-level theorem is about, here so that the statement
 (`KvRaft/Spec/.../kvraft/cmd/kvraft_udp/TopLevelRobustness.lean`) imports no proof. Everything else it names is
 kvraft's audited vocabulary (`kvraft.ClusterConfig`, `ClusterConfig.Ok`, kvraft's `TopLevelDefs.lean`),
-reused unchanged; the programs and `fsOf` are restated only because their extensions differ
+reused unchanged; the programs are restated only because their extensions differ
 (`[netExt, fsExt, udpExt]`, `NetFsUdp.kvraftUdpExts`).
 
 * `kvraftUdpReplicaProgram cl addrs dir id`: replica `id`'s process, kvraft's package initialization, then
   `RunNodeUDP` (as `kvraftReplicaProgram`, with `RunNodeUDP` for `RunNode`).
 * `kvraftUdpCheckProgram cl addrs`: the checking client's process, as `kvcheckProgram` (the same body).
-* `fsOf σ`: a machine's Linux file system (the file extension's local state).
 * `kvraftUdpThreads`: the statement's thread bound (`Robust`'s `threads`).
 -/
 module
 
 public import GooseLang.Ext.NetFsUdp.Adequacy
+public import GooseLang.Ext.Fs.FsOf
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopLevelDefs
 
 @[expose] public section
@@ -50,14 +50,6 @@ def kvraftUdpCheckProgram [GoSemanticsFunctions] (cl : ClusterConfig) (addrs : G
   (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Check) #addrs #cl.voters
 
 end programs
-
-section fs
-attribute [local instance] kvraftUdpExts kvraftUdpExtsSemantics kvraftUdpExts_hasFs
-
-/-- A machine's Linux file system: the file extension's local state. -/
-abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world
-
-end fs
 
 /-- **The statement's thread bound** (`Robust`'s `threads`): the live threads (`state.threads`) a
 machine keeps fewer of, along the executions the theorem covers. kvraft-udp's proof needs no thread
