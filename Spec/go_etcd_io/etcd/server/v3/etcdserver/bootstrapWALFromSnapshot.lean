@@ -55,7 +55,7 @@ abbrev bootstrapWALFromSnapshot.spec : Prop :=
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   bb.ci' = interface.mkOk (go.GoType.PointerType consistentIndex.ty) #ci →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bp ↦{bdq} bb ∗ snapOpt bb.snapshot' sdq so ∗ walFilesSnap a id cid σ Hs (snapPairOf so) ∗
+      bp ↦{bdq} bb ∗ snapOpt bb.snapshot' sdq so ∗ walFilesSnapT a id cid σ Hs (snapPairOf so) ∗
       walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
       □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
       isCI ci γ P ∗ ciRaftTerm γ rt ∗ □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}

@@ -34,7 +34,12 @@ fast quorum n - 1, and the options.
 before reaching this point (`issues/gryff-epaxos-trypreaccept-*`); with the TryPreAccept fixes, its
 refusal of a newer base (fixes F7/F9 of `issues/gryff-epaxos-trypreaccept-crash/fixes.py`) restarts
 Phase 1 with a fresh base, which takes run 2's side and breaks run 1's Agreement. A scenario test of
-the two runs belongs with an EPaxos* recovery in the gryff fork (plan §9.5).
+the two runs belongs with an EPaxos* recovery in the gryff fork (plan §9.5). On upstream itself
+(no fix) the two runs are replayed deterministically by `TestGFiveThriftyRecoveryStalls`
+(`../issues/gryff-epaxos-thrifty-two-crashes-stall.md`): the survivors' states are identical, and
+the recovery stalls at its Prepare in both (thrifty sends it to a crashed replica forever), so
+upstream never faces the choice; with the Prepare forced through, F1-F3, F7 and F9, it re-proposes
+the RMW in another instance and commits it with base t0 in both runs (the Accept carries no base), not as predicted above.
 
 ## Proof
 

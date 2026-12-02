@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (99)
+## Not reported (100)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -85,6 +85,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [watch: a PrevKv watch's first events can arrive without PrevKv when the key is written while the watch is created](etcd-watch-prevkv-before-created.md) | no | kubernetes/kubernetes#121285 issue closed; kubernetes/kubernetes#100112 issue closed; etcd-io/etcd#6120 issue closed |
 | [grpc-go: marshaling a message whose encoding is over 2^48 bytes panics instead of failing with ResourceExhausted](grpc-codec-alloc-before-size-check.md) | no | grpc/grpc-go#9056 issue closed |
 | [gryff: with six or more replicas, the first read-modify-write crashes its replica](gryff-epaxos-rmw-six-replicas-panic.md) | no |  |
+| [gryff: with thrifty replicas, a crashed replica blocks forever the RMWs (and their recovery) of the replicas that send to it](gryff-epaxos-thrifty-two-crashes-stall.md) | no |  |
 | [gryff: a replica that refuses a recovery's TryPreAccept because it has a newer write crashes](gryff-epaxos-trypreaccept-base-refusal.md) | no |  |
 | [gryff: with four or five replicas, a recovery's TryPreAccept crashes every replica that receives it](gryff-epaxos-trypreaccept-crash.md) | no |  |
 | [gryff: a replica that has never seen an RMW crashes on that RMW's TryPreAccept](gryff-epaxos-trypreaccept-nil-instance.md) | no |  |

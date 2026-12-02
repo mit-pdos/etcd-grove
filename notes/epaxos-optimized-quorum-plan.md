@@ -969,6 +969,54 @@ N <= 4, e = 1 at N = 5 (`fastPathQuorum` = n - e, replacing Gryff's thrifty/non-
 test of §9.3's runs at e = 2 (run (ii) must not accept the stale base, run (i) must commit p1's value)
 to show why N = 5 takes e = 1: written once the copy exists, as the first failing test of Γ4.
 
+### 9.6 Upamanyu's choice, the independent review and upstream at N = 5 (2026-12-02)
+
+**Choice** (#76 7352274417): (a), e = 1 at N = 5 (fast quorum 4 of 5); N = 3, 4 keep n - 1. G0 proceeds per §9.5.
+
+**Independent review of §9.1-9.3** (helper h132, who did not write them; read the Gryff paper with App. B,
+the EPaxos TR's Theorem 7 and the EPaxos* paper first): **SOUND WITH CAVEATS**; none changes (a).
+- §9.3's indistinguishability holds: p2's state is the same in both runs, p4/p5 can hold the same Write2,
+  a carstamp says nothing about whether a write completed before the RMW's invocation; clients, timing,
+  randomized recovery and thrifty sending do not separate the runs; App. B's own rmw wait-freedom
+  assumptions force a decision from {p2, p4, p5}. Run (ii) is a real violation whatever carstamp `r`'s
+  result gets.
+- Gap in run (i): with crash-stop, contradicting a fast commit known only to the crashed p1, p3 is harmless
+  unless it leaked. A leak exists: p1 executes `r` and applies v2; a reader's first round is answered by
+  p1, p2, p3 (p2 unchanged); its write-back is acked by p1, p3 before they crash; the write-back copies to
+  the recovery quorum arrive after recovery decides; the read returned v2. Any decision but base t0 then
+  leaves a read of a value nobody wrote. With it, "any recovery" is airtight.
+- Scope: the argument fixes Gryff's register protocol, apply-on-commit, execution from the committed base,
+  and recoveries that decide from n - f replies. One more escape for §9.4: no replica applies an RMW until
+  its commit is stored at a majority (as costly as the slow path, so (a) still wins). §9.4 (b): the fast
+  RMW is already 2 round trips (Alg. 3 l. 19-21), so (b) makes it 3, not 2.
+- §9.1's (B) is worded too weakly (it misses a write that reached a majority, had not returned, and was
+  seen by a read that returned without a write-back): state it as App. B's Property B.1, for every
+  majority, base ≥ the minimum store at invocation; §9.2's proof already proves that form.
+- The TR's step 2.2.2 premise holds at N = 5 (step 7(a) finds F + 1 = 3 pre-acceptors, the leader
+  counted); Gryff's Lemma B.11 reads it as "the base bounds that majority's stores", true for a PreAccept
+  (which merges the store) and false for a TentativePreAccept, whose base handling B.2 leaves unspecified.
+  Accepting regardless of the store breaks B.11 at 1.3.2.2 → 2.3.2 in run (ii); refusing a newer store
+  (upstream's F7/F9) breaks the TR's Theorem 6 in run (i). So no instantiation of Gryff's Algorithms 1-6
+  gives both linearizability with f = 2 of 5 and rmw wait-freedom at the 3-of-5 fast quorum.
+- (a) is safe (3 + 3 > 5; n ≥ 2e + f + 1, so no waiting branch); §9.2's N = 2-4 design is sound. Code
+  obligations for G0: a pre-acceptor records its raised base as its dep (else l. 57's equality check
+  passes vacuously); the fast rule and the recovery rule are the same variant (non-thrifty l. 22/57 or
+  thrifty 57t).
+Full review: helper h132's `review.md` (i76 scratch).
+
+**Upstream `faea8bf` at N = 5, thrifty** (helper h131, `issues/gryff-epaxos-thrifty-two-crashes-stall`):
+neither run reaches §9.3's dilemma: recovery stalls in the Prepare phase in both, identically. Thrifty
+`bcastPrepare` (`epaxosrmwhandler.go:591-617`) targets the next N/2 replicas by id, a peer's `Alive` is
+never cleared (`genericsmr.go:281/319/361`), so with replicas 0 and 2 crashed each round gets one reply
+and `handlePrepareReply` returns at `:1885`; new RMWs stall too (one crash suffices for RMWs at replica 3).
+With the survivors' `Alive` cleared by hand (not upstream behaviour), recovery takes TryPreAccept (`:1905`)
+and then panics without fixes, or with F1-F3 panics at `:1991`, or with F1-F3, F7, F9 re-proposes the RMW
+as a new instance (1.0) committed with the old base, its CAS write dropped as stale and invisible to the
+client. So §9.3's run (i) prediction for upstream with F7/F9 is not what the code does (the nonissue
+notes it). The upstream answer to Upamanyu's question: the NSDI'20 thrifty N = 5 configuration is not
+live with two crashes, so the linearizability dilemma is not reached; by the review, any live
+instantiation would hit it.
+
 ## 10. M1: model and invariant (2026-12-02)
 
 *Helper h107 of i76, branch `epaxos-star-m1/2026-12-02` (off M0 at `ced566d9de`). Lean: the part
@@ -1558,3 +1606,252 @@ Known difficulty: `checkWaiting` re-enters `recoveryAccept`/`recoveryCommit` for
 every commit, so every conjunct touching acceptances or commits needs its `endWait` cases (l. 70-79)
 argued, with the step's state at that entry (not the step's start): `KeepProv`'s style (obligations
 relative to the pre-state, carried through `LbKeep`-like relations) handles this.
+
+## 12. M3: the work plan (h127, 2026-12-02)
+
+*Helper h127 of i76, branch `epaxos-star-m3a/2026-12-02` (off `lean` at `9980dc0b31`). Plan, and the
+first step done: group A0 below is in `EpaxosStar/`, `lake build EpaxosStar` green.*
+
+M3 proves the Go code of `examples/dsverify/epaxos-star` (project `epaxos-star`, part `EpaxosStar/`)
+against the EPaxos* model (`EpaxosStar/.../Model/`, M1; its invariant M2). Starting point: `Epaxos/`'s
+313 modules (`Proof/`, `Spec/`; 95.4k lines), over project `epaxos`.
+
+### 12.1 What changed in the Go (M0's diff, `examples/dsverify/epaxos` vs `epaxos-star`)
+
+Four files differ (`_test.go` aside): `epaxos/epaxos.go`, `epaxos/defs.go`, `config/config.go`
+(`Config.FastQuorum` and its `Read` case) and `examples/epaxosnet/deployment.go` (`MinReplicas` 5 → 3).
+`replica`, `master`, `state`, `rpc`, `dlog`, `replica/defs` and the driver's other files are unchanged.
+Per function (a script comparing the top-level `func` bodies):
+
+| | functions |
+|---|---|
+| gone | `handleTryPreAccept`, `handleTryPreAcceptReply`, `bcastTryPreAccept`, `findPreAcceptConflicts`, `replyTryPreAccept`, `deferredByInstance`, `updateDeferred`; TryPreAccept's and TryPreAcceptReply's codec (`New`, `BinarySize`, `Marshal`, `Unmarshal`, the caches) |
+| changed | `New` (3 new channels and registrations, `configureQuorums`), `run` (3 new select cases, `waitingRecoveries`), `startPhase1`, `bcastPreAccept`, `bcastAccept`, `handlePreAccept` (records `initCmds/initSeq/initDeps`), `handlePreAcceptReply` (l. 22's fast rule, `allEqual`), `handleAccept`, `handleAcceptReply`, `handleCommit` (`committedHere`), `handlePrepare` (no Phase 1 above 0: `recoverOK`), `handlePrepareReply` (153 → 33 lines: the quorum, then `recoverFromQuorum`), `startRecoveryForInstance`, `newInstance`, `newLeaderBookkeeping(Default)`, `fastQuorumReplies` (`n - e - 1`); `PrepareReply.Marshal/Unmarshal` (`InitSeq`, `InitDeps`); `config.Read` |
+| new | `recoverFromQuorum` (82), `recoverOK` (14), `recoveryLB` (18), `recoveryAccept` (29), `recoveryAcceptNop` (6), `recoveryCommit` (29), `handleValidate` (18), `validateHere` (15), `invalidating` (30), `handleValidateOK` (63), `addInvalidating` (13), `inQuorum` (8), `handleWaiting` (14), `checkWaiting` (24), `endWait` (50), `committedHere` (10), `abal`, `isInitial`, `isNop`, `isPreAccepted`, `sameDeps`, `inDeps`, `copyDeps`, `fastFailuresFor`, `configureQuorums`, `fastFailures`, `slowQuorum`, `slowQuorumReplies`; the codec of `Validate` (TryPreAccept's layout, renamed), `ValidateOK` (three `int32` slices), `Waiting` (three `int32`, size not declared) and their caches |
+| structs | `Replica` (3 channels, 3 RPC codes, `quorumF`, `fastE`, `waitingRecoveries`), `Instance` (`initCmds`, `initSeq`, `initDeps`, `waitingK`), `LeaderBookkeeping` (13 fields: `allEqual`, `preparing/validating/waiting`, `qSize`, `rmax`, `validateOKs`, `nValidateOKs`, `inv{Replica,Instance,Status}`), `PrepareReply` |
+
+The RPC codes: `New` registers Prepare 9, PrepareReply 10, PreAccept 11, PreAcceptReply 12, Accept 13,
+AcceptReply 14, Commit 15, **Validate 16, ValidateOK 17, Waiting 18** (TryPreAccept 16 and
+TryPreAcceptReply 17 before): one more code.
+
+### 12.2 How the old proof reaches the model, and why that decides what can be copied
+
+Of `Epaxos/`'s modules outside `Model/`, fourteen import the old model directly:
+`Interface.PeerWire` (`Model.Msg`: the wire records), `Interface.Net`, `epaxos.Tarjan`, `epaxos.NoReply`,
+`examples.epaxosnet.EpCfg` (`Model.State`: `EpN`, `nR`), `Interface.EpaxosGhost`, `epaxos.{ModelFacts,
+GhostLib,ExecModel}` (`Model.Inv`), `epaxos.{GhostLaws,ExecFacts}` (`Model.Proof.Basic`),
+`epaxos.ExecuteCommands` (`ExecWfInv`), `epaxos.GhostDefs` (`NoneRec`), `Interface.Wire`
+(`Model.KvScan`, the store's pure scan, unchanged). Everything else reaches the model through these
+**hinges**: `Interface.PeerWire` alone is below the whole wire layer, the replica framework and the
+master (through `Interface.Varint` → `Interface.Marshal` → `Interface.RpcTable`).
+
+`EpaxosStar/` has its own `Model/{State,Sys,InvDefs,...}` (M1) under the same module names and the same
+namespace `…swiftpaxos_epaxos.model`. So a module of `Epaxos/` copied into the part compiles against the
+**new** model: a copy is right only if it uses nothing of the old model, or only what the part's own
+hinges provide under the old names. `etc/copy-part.py` already copies part to part (`EpaxosStar`'s sources
+are `Epaxos/`, then the main tree; the part's own files are read first): to take a module, add it to
+`EPAXOS_STAR_COPY`; it and whatever of its closure the part does not have are copied, and its imports of a
+module the part has on its own (a hinge rewritten) resolve to that one. No generator change was needed for
+group A0.
+
+**Two vocabulary problems the hinges must solve:**
+1. **The wire records clash with the model's.** `Epaxos/`'s `Model/Msg.lean` declares `model.Prepare`,
+   `model.PrepareReply`, ..., `model.Msg` (w32 fields, the beacons, `committedDeps`, `TryPreAccept`); the
+   new `Model/State.lean` declares `model.Prepare`, ..., `model.Msg C` (Nat/Int fields, no beacons, no
+   `committedDeps`). The wire layer needs the former (the bytes carry w32 and beacons), the bridge needs
+   both, and two modules declaring one name cannot be imported together. Proposed: the part's own
+   `Model/Msg.lean` declares the wire records in a namespace of their own (`…swiftpaxos_epaxos.wmsg`),
+   with `Validate`, `ValidateOK`, `Waiting` and PrepareReply's `initSeq/initDeps`; the copies' `open …
+   model` lines get `open … model hiding Msg Prepare PrepareReply PreAccept PreAcceptReply Accept
+   AcceptReply` and `open … wmsg` (a per-part text substitution in `etc/copy-part.py`, like `RENAME`, so
+   the wire, replica and master modules stay copies). The bridge `absMsg : wmsg.Msg → Option (model.Msg
+   WCmd)` (beacons `none`; `toInt` of the w32 fields; `committedDeps` dropped) is in the ghost modules
+   (12.3, B3), which are the part's own and name both explicitly.
+2. **`EpN` changed, and the new one has no upper bound.** The old `EpN` is `n = 2f + 1`, `2 ≤ f ≤ 3`;
+   its `nR_le` (`nR ≤ 7`), `nR_ge`, `nR_cases` are used by `Interface.Net` and, for the w32/w64 ranges of
+   replica ids and slice lengths, by 39 modules (`replica.{Stream,ReplicaListener,ServeConn,Quorum,New,
+   WaitPeers,Dial,Connect,SendMsg,Beacon,ClosestPeers}`, `master.{New,Run,RunLoop}`,
+   `Interface.{Net,Replica,ReplicaSpec}`, most of `epaxos/`, `examples.epaxosnet.{ClientProof,
+   ServerProof,OpProof,OpDefs}`). The new `EpN` (frozen, M1) has `e` and only `2f + 1 ≤ n`: `nR ≤ 7`
+   is not a theorem under `[EpN]` alone, and the copies are written over `variable [EpN]`. Options (a
+   decision for the lead, before E's copies): (i) a Prop class `EpBound` (`nR ≤ 7`, later M4's `nR <
+   2^31`) and a second substitution in the copies, `[EpN]` → `[EpN] [EpBound]`, with `nR_le`/`nR_ge`
+   restated under it in a defs module of the part (`EpCfg`'s deployment provides the instance); (ii) every
+   module that uses the bound becomes the part's own, with the extra variable (39 modules, 1-line edits
+   each, but no longer tracked as copies). (i) is recommended: M4 then changes one class, not 39 files.
+   `nR_cases` (N ∈ {5, 7}) has N = 3 now: its two users (`replica.Quorum`, `Interface.Net`) are the
+   part's own either way. The part's `EpCfg` instance fixes n = 2F + 1, f = F, e = the optimum.
+3. **The codec does not see the model.** The wire layer's closure (`wire.Results` and below: 35 modules)
+   imports `Model.Msg` but not `Model.State`, so the codec (C1, B0's codec half) can be done before 1 and 2
+   are settled only if 1's namespace is chosen first: the wire records' names are in every wire module.
+   Do 1 first.
+
+### 12.3 Every module, by group
+
+Line counts are `Epaxos/`'s. "Copy" means `etc/copy-part.py`; a copy that fails to build becomes the
+part's own (first line deleted) with the smallest edit.
+
+| group | modules | lines | what | estimate |
+|---|---|---|---|---|
+| **A0 copied (done)** | 32 | 6,246 | reach neither the old model (but `KvScan`) nor the top-level statement: `wire/State/*` (the state machine's codec and execution), `Interface.{Wire,State,Treemap,Names,Misc,RpcHttpHyps,RpcHttpAddrNet,IoReadFullPre}`, `Model.KvScan`, `NetRpc.{Codec,CodecProof,CodecSrv,CodecSrvProof,Wire}` (the master/clients' net/rpc: not the peer messages), `wire.{Binary16,Misc.Dlog,Misc.IsProxy}`, `replica.{ClientWire,IoReadFull,SliceElems}`, `epaxos.BigOpExtra` | done |
+| **A1 generated** | 24 | 2,798 | `<pkg>.{Base,Init,InitLinked}`, `PkgTable`, `PkgInitDsv` (gen-init, already the part's), `examples.epaxosnet.BootTable` (`etc/gen-driver-boottable.py`: give it the part), `examples.epaxosnet.Link` (`etc/gen-link.py`: an `--epaxos-star` list) | 0.5 day of tooling |
+| **D gone** | 62 | 31,659 | the old model (`Model/` but `KvScan`: 61 files; M1/M2 replace it), `epaxos.HandleTPA`, `wire.Marshal.EpaxosTryPreAccept{M,U}` (become Validate's, below) | — |
+| **B0 hinges** | 11 | 4,477 | `Interface.PeerWire` (encoders of Validate, ValidateOK, Waiting; PrepareReply's two fields), `Model/Msg` (12.2, 1), `Interface.Marshal` (the messages' Marshal/Unmarshal specs), `wire.Marshal.{Defs,Decode,Fixed,EpaxosPrepareReply{M,U}}`, `wire.Results`, `Interface.Replica` (`tableOk`: ten registrations, codes 9-18), `Interface.EpaxosRep` (`ownRep`, `ownInst`, `ownLb` with the new fields, ints as the model's `Int`), `Interface.Net` (the per-direction sent lists, over `wmsg.Msg`), `Interface.EpaxosGhost`, `examples.epaxosnet.EpCfg` (12.2, 2) | changed ≈ 1.5k lines, 4-6 days |
+| **C1 new codec** | — | (new) | `wire.Marshal.Validate{M,U}` (TryPreAccept's proofs renamed: same layout), `ValidateOK{M,U}` (three slices: PreAcceptReply's deps pattern three times), `Waiting{M,U}` (fixed 12 bytes, like `EpaxosFixed`'s), the three caches | ≈ 1.6k lines, 3-5 days |
+| **B1 recovery rewritten** | 7 | 3,108 | `epaxos.{HandlePrepare,HandlePrepareReply,PRModel,PRDecide,RecModel,RecInst,RecHelpers}` | with C2 |
+| **C2 new handlers** | — | (new) | `recoverFromQuorum`, `recoverOK`, `recoveryLB`, `recoveryAccept[Nop]`, `recoveryCommit`, `handleValidate`, `validateHere`, `invalidating` (a scan of every row past D), `handleValidateOK`, `addInvalidating`, `inQuorum`, `handleWaiting`, `checkWaiting`/`endWait` (a loop over `waitingRecoveries` that `endWait` shrinks), `committedHere`, the small helpers; ≈ 520 Go lines | B1 + C2: 5-7k lines, 15-20 days |
+| **B2 changed Go** | 27 | 9,739 | `epaxos.{HandlePreAccept,PAModel,PAProof}` (init fields), `{HandlePreAcceptReply,PARModel}` (fast rule), `HandleAccept`, `HandleAcceptReply`, `HandleCommit` (`committedHere`), `StartPhase1`, `{Bcast,BcastKeep,BcastOthers}` (small diffs), `{New,NewLemmas,NewLit,NewInstance}`, `{Run,RunCalls,RunLemmas,RunSpec,RunClock}` (three channels), `HCtx`, `EpBase`, `HandlersLink`, `OutsWfProof`, `NoReply`, `Results` | ≈ 3-4k lines changed, 8-12 days |
+| **B3 ghost bridge** | 14 | 3,631 | `epaxos.Ghost*` (`GhostDeliver`: a delivery is `Step.deliver`), `GhostPropose`, `ModelFacts`, `ExecModel`, `ExecFacts`: from the old `Sys` to the new (below, 12.4) | 2.5-4k lines, 5-8 days, after 12.4 |
+| **B4 top level** | 5 | 1,080 | `Spec/.../TopLevelRobustness` (the statement, same text but its header), its `Proof`, `DeployDefs`, `ProgsLinked`, `BootLinked`; then the swap (§7.1) | 1-2k, 3-5 days, after M2 |
+| **E copies once the hinges are in** | 130 | 32,579 | the replica framework (`replica/*`, 28), the master (9), the wire layer's other messages (`wire.Marshal.{Accept,Commit,PreAccept,PreAcceptReply}{M,U}`, `Common`, `StateOps`, `StateUnm`, `wire.{Bytes,WProg,RProg,Codec}`, `wire/Varint/*`), `Interface.{Varint,LibDeps,RpcTable,ConnBuf,Registry,Client,ReplicaSpec}`, `NetRpc.{Bindings,Calls,Methods,Specs}`, the executor (`epaxos.{ExecuteCommands*,Exec*,FindSCC,Strongconnect,Tarjan,InStack,NodeArray,UpdateCommitted*}`), `epaxos.{Attributes,UpdateConflicts,HandlePropose,Ballot,Slot,Log,Alive,Rpc,Record,CommitWf}`, the driver (`examples.epaxosnet.*`: `Kit*`, `Model*`, `Op*`, `Server*`, `Start`, `Register`, `RpcBoot`, `ClientProof`, `EntryBad`, the deployment functions `WellFormed`, `Deployment__Addrs`, `RPCAddr`, `host`, `port`, `portAlone`, `itoa`, `AddrFacts`, `DeployRepr`, `DeploymentLit`) and the program specs `Spec/.../{Client,Master,Orch,Replica,...}` | expected copies; budget 15-25% to become the part's own (≈ 5-8k lines touched, 8-12 days). Known: `Attributes`/`UpdateConflicts` (the model's conflicts map is the list `regs`, read through `lastOf`/`maxSeqKey`: a representation relation to write), the executor's modules (they read the old `Sys`'s execution fields: depend on 12.4), anything using `nR_cases`, `WellFormed`/`AddrFacts` (`MinReplicas` 3) |
+
+**Total**: ≈ 18-26k lines new or changed, 50-75 helper-days, against §7.2's 6-10k / 15-25. The
+difference is 12.4 and the representation gap (ints, `regs`), which §7.3 did not count.
+
+### 12.4 The code-level system: what the new model leaves out (the largest unplanned item)
+
+`Epaxos/`'s `Sys` is the code's ghost state: besides `rep` and `sent` it has `outbox`/`pending` (the
+broadcasts the run loop drains), `delivered`, `ops`, `proposeChan`, `owner` (the clients' proposals and
+their re-proposal tokens), `execLog`/`execCur`/`execIdx`/`gexec`/`fired` (the executor and the store, what
+the top level's linearizability rests on), and its `Inv` includes the execution invariants (`InvExec`,
+Lemmas 19-20). The new `Sys C` has only `rs`, `net` (FIFO streams), `sent`, `evs`, `reproposed`; M1 left
+out the executor, `maxSeq`, `committedDeps`, the client replies and the beacons (§10.2).
+
+Proposed: a **code-level system** `CSys` in the part (`Model/Code/`, defs tier): the new `Sys WCmd` plus
+the old fields M1 left out, with a step relation whose every step is a `Step` of the protocol system or
+leaves it unchanged (the executor's steps, a proposal entering `proposeChan`, a broadcast drained), and an
+invariant `CInv S := Inv S.core ∧ InvExec S` where `InvExec` and its preservation are ported from
+`Epaxos/`'s `Model/Proof/Exec*`, `HPropose`, `PM*`, `ProposeChan`, `Bcast`, `Kv`, `Crt` (≈ 9.5k lines
+there), using from the protocol only Agreement and Visibility (M2's theorems) and the framing of
+`Inv` across the non-protocol steps (trivial: they leave `core` unchanged). Estimate 5-8k lines, 12-18
+days; it can start now (it needs M2's statements, not their proofs). The alternative, the executor in
+ghost state outside any model, would move the execution invariants into Iris proofs: worse.
+
+### 12.5 How the Iris handlers refer to the model's steps
+
+As `Epaxos/` does (`HandleAccept.lean` against the old `hAccept`): every Go handler's spec is the
+model's function of the same name, `State.lean` mirroring `epaxos.go` statement by statement:
+
+- `r.handleX(m)`: `{ownRep r σ ∗ deliverTok …} r.handleX(m) {ownRep r (hX alive σ (absMsg m)).1 ∗
+  outsOk γ i (hX alive σ (absMsg m)).2}` (`hPreAccept`, `hPreAcceptReply`, `hAccept`, `hAcceptReply`,
+  `hCommit`, `hPrepare`, `hPrepareReply`, `hValidate`, `hValidateOK`, `hWaiting`), where `outsOk`
+  turns each `Out` (`send`, `repropose`, `ev`) into the ghost update of `CSys` (`GhostSend`), and
+  `GhostDeliver` justifies the `Step.deliver` that consumed `m`;
+- the helpers the model also has as functions get their own specs against them, so each Iris proof is
+  one Go function against one Lean function: `recoverFromQuorum`, `recoveryLB`, `recoveryAccept[Nop]`,
+  `recoveryCommit`, `validateHere`, `invalidating`, `addInvalidating`, `endWait`, `committedHere`,
+  `startPhase1`, `recoverOK`;
+- `checkWaiting`: the Go loop restarts its scan after each `endWait` (which removes an entry); the model's
+  `checkWaiting` is fuel-bounded (one pass per entry, plus one). The proof shows the loop's passes are at
+  most the entries plus one, so the model's fuel never runs out first, and the loop invariant is "the
+  state is the model's after k passes";
+- the state relation: Go `int32`s are the model's `Int`s (`sint.Z`), `[]int32` deps are `List Int`, the
+  conflicts maps (`conflicts`, `lastScan`, `lastPut`, `maxSeqPerKey`) are `regs` read through
+  `lastOf`/`maxSeqKey`/`keyCand` (§10.2), and every model `Int` stays in w32 range (the code's ballots
+  `< 2^31`: `maxBallot`; instance numbers below `MAX_INSTANCE`): proved where each is produced, as §10.4
+  lists ("What M3 inherits").
+
+The invariant laws a handler needs (`Inv` conjuncts, e.g. that `seqAt` never sees a nil instance) are
+used as statements: they are M2's theorems, so the handlers can proceed in parallel with M2.
+
+### 12.6 Order
+
+1. (done) A0, `lake build EpaxosStar` green.
+2. The two decisions of 12.2 (the wire records' namespace with the `open` substitution; `EpBound` with
+   the `[EpN]` substitution): `etc/copy-part.py` gains a per-part list of (regex, replacement) applied to
+   the copies (checked by `--check` like the rest). Then B0's codec half and C1 (none of the model needed).
+3. E's copies, group by group (wire, replica, master, NetRpc, driver), each a build; the ones that fail
+   become the part's own.
+4. 12.4's `CSys` (in parallel with 2-3), then B3.
+5. B2, then B1 + C2 (the bulk), then `HandlersLink`.
+6. After M2: B4, `Results`, `etc/tcb-collections/epaxos-star.txt`, the swap.
+
+### 12.7 Decisions (i76 lead, 2026-12-02)
+
+- 12.2's problem 1: the wire records go to their own namespace (`…swiftpaxos_epaxos.wmsg`) in the part's
+  own `Model/Msg.lean`, and `etc/copy-part.py` gains a per-part list of (regex, replacement) applied to the
+  copies' `open` lines, checked by `--check`.
+- 12.2's problem 2: option (i), a Prop class `EpBound` (`nR ≤ 7` for now; M4 replaces it) and the
+  substitution `[EpN]` → `[EpN] [EpBound]` in the copies, `nR_le`/`nR_ge` restated under it in a defs
+  module of the part.
+- The estimate (18-26k lines, 50-75 helper-days, against §7.2's 6-10k and 15-25) is reported on #76; 12.4's
+  `CSys` is accepted as the way the execution invariants are carried.
+
+### 12.8 Steps 2-3 as done (h130, 2026-12-02)
+
+Branch `epaxos-star-m3a/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3a).
+
+#### Step 2 (done)
+
+* `etc/copy-part.py`: a per-part list `Part.subs` of (regex, replacement), applied in order to every copy's
+  text after its imports are rewritten (so `--check` compares the substituted text). EpaxosStar's
+  (`EPAXOS_STAR_HIDE`, `EPAXOS_STAR_OPEN`):
+  - `open … model …` (the token `model` alone, so `goose.model.strings` is untouched) becomes the line
+    without `model`, then `open model hiding Msg Prepare PrepareReply PreAccept PreAcceptReply Accept
+    AcceptReply ValidateOK Waiting Msg.prepare … Msg.waiting` and `open wmsg` (the hidden names are the
+    model's records that clash with the wire's; `hiding` accepts the dotted constructor names);
+  - `model.<wire record or enc*>` → `wmsg.…` (the wire modules write `model.Accept`, `model.encAccept`);
+  - `[EpN]` / `[….model.EpN]` → `[…EpN] [Perennial.….model.EpBound]`.
+  No A0 copy was changed by them.
+* `Model/Msg.lean` (own): the wire records in namespace `…swiftpaxos_epaxos.wmsg` (+ Validate,
+  ValidateOK (three `List w32`), Waiting, PrepareReply's `initSeq`/`initDeps`, `Msg` with codes 16-18).
+  It imports `Model/Bound.lean` (hence `Model/State.lean`), so every module that sees `wmsg` sees `model`
+  and `open model hiding …` never names a missing constant.
+* `Model/Bound.lean` (own, defs): `class EpBound [EpN] : Prop` (`3 ≤ n`, `n ≤ 7`), `nR_ge : 3 ≤ nR`,
+  `nR_le : nR ≤ 7`, and a `macro_rules` for `ep_n` that under `[EpBound]` also adds `nR_ge`, `nR_le`,
+  `nR_unfold`, `fR_unfold` (as `Epaxos/`'s `ep_n`); without an instance that expansion fails and the
+  model's `ep_n` is used, so M2's files are unaffected (they do not import Bound). Note `nR_ge` is now
+  `3 ≤ nR` (was `5 ≤ nR`): copies that need 5 will fail (replica.{New,ClosestPeers,Dial,ServeConn,
+  ReplicaListener}, master.{Run,RunLoop,New} use `nR_ge`).
+* `Interface/PeerWire.lean`, `Interface/Marshal.lean` (own): encoders in `wmsg`; `encValidate`
+  (= `encAccept`'s layout), `encValidateOK`, `encWaiting`, `encPrepareReply` with `u32Le initSeq ++
+  encDeps initDeps`; `Msg.wf` (PrepareReply: `∧ depsWf initDeps`; ValidateOK: the three); prefix lemmas;
+  `Msg.tup`; `MsgKind` = 10 kinds, codes 9-18; `ownPrepareReply` (3 slices: `InitDeps` at `dq2`),
+  `ownValidate`, `ownValidateOK` (`IReplica` at `dq1`, `IInstance`/`IStatus` at `dq2`), `ownWaiting`.
+
+#### B0 codec half + C1 (done, `lake build EpaxosStar` green, 6074 jobs)
+
+Own: `wire/Marshal/EpaxosFixed` (Waiting = AcceptReply's proofs renamed: identical Go),
+`EpaxosPrepareReply{M,U}` (extended: InitSeq then the InitDeps loop; `set_option maxRecDepth 4096`, the
+11-field struct overflows `simp only [typedPointstoDef]` otherwise), `EpaxosValidate{M,U}` (Accept's
+proofs, renamed by sed; `list20` → `list20v`), `EpaxosValidateOK{M,U}` (generated once by
+`<scratch>/gen_vok.py`, `gen_vok_u.py` from PreAcceptReply's slice loops), `wire/Results`. Copied: the
+rest of the wire layer (root `wire.Results`).
+
+**Finding for §12.3**: `Validate`'s codec is `Accept`'s (Seq in the 20-byte header), not
+`TryPreAccept`'s (Seq after the commands) as the C1 row says; `Waiting` is `AcceptReply`'s byte for byte.
+
+Lessons (each cost a round):
+* IPM goals: `simp only [List.append_assoc] at *` rewrites the spatial context too; after it the
+  wprog/rdOwn lists are right-nested, so every later list argument (`wp_wprog_Write`'s rest, `wvarintN`'s)
+  must be written right-nested (`X ++ (A ++ B)`), or framing fails ("cannot frame wprog").
+* `try simp only [List.append_assoc] at *` (a stage with nothing to reassociate fails otherwise).
+* A `wp_auto` that the previous `wp_auto` already ran past fails "no progress": `(try wp_auto)`.
+* `lean-check` reports "0 errors" when it stopped at the end of the *edited* declaration; trust only
+  `lake build`.
+
+#### Step 3 (E copies): as far as it goes before B3/B4
+
+Probed each E root with `etc/copy-part.py --list` (what its closure adds): only `Interface.Net` and
+`epaxos.Tarjan` reach neither the ghost bridge nor the top-level statement.
+* `Interface.Net`: **copied** unchanged (builds over `wmsg.Msg` with the substitutions; its `nR_cases`
+  use did not need changing).
+* `epaxos.Tarjan`: **the part's own**, one edit: it imports `Model.Bound` instead of `Model.State` (it
+  imported only `Model.State`, so the substituted `[EpBound]` was unknown).
+* **Blocked** (every other E group): the replica framework, the master, `NetRpc.{Bindings,Calls,Methods,
+  Specs}`, the epaxos helpers (`Ballot`, `Slot`, `Log`, `Alive`, `Rpc`, `Record`, `CommitWf`,
+  `Attributes`, `UpdateConflicts`, the executor) and the driver all reach
+  - `Interface.EpaxosGhost` (through `Interface.Registry`, whose `regXInv` carries the protocol layer's
+    start resources `epRepStart`; and `Interface.Replica` → `replica.Ghost`), which imports the old
+    model's `Model.Inv`, `epaxos.GhostExec` (old `Sys`): B3 after 12.4's `CSys`; and/or
+  - `examples.epaxosnet.EpCfg` → `AddrFacts` → `DeployDefs` → the top-level statement
+    (`Spec/.../TopLevelRobustness`): B4.
+  `etc/copy-part.py` would copy `Epaxos/`'s old `Model.{Inv,InvDefs,Sys,Proof.Basic,Proof.Laws,
+  Proof.NoneRec}` with them, which clash with the part's model. Suggestion: make `Interface.Registry`
+  generic in the protocol layer's start resources (a parameter instead of `epRepStart`) and split
+  `EpCfg` so that `nR`'s instance does not need `DeployDefs`; then the replica framework and the master
+  could come in as copies before B3/B4.
+
+**Lead decision on h130's question** (restructure `Interface.Registry` and `EpCfg` so the replica framework
+and master come in as copies before B3/B4): deferred. §12.6's order stands: `CSys` (12.4), then B3, then
+E's copies; the restructuring is revisited only if B3 slips.
