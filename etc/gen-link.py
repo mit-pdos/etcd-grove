@@ -342,9 +342,11 @@ LEAN_FIRST = {
                   "etcd-grove's trust boundary of `context` (axioms)", [""]),
     # the Raft proof (raft v3.7 plus the read-index fix, project raft of etc/goose.py) and the
     # trust boundary of protobuf-go it rests on (Spec/google_golang_org/protobuf/proto/, stage R1)
+    # (#37 stage S3d) and `Net/`'s specs: the protobuf model's `models.lab/pbcodec`, which raftpb's
+    # generated `PbModel*` methods call
     "--raft": ("link-lean-first-raft.txt", "go_etcd_io.raft.v3",
                "go_etcd_io.raft.v3.Assumptions",
-               "The Raft proof (raft v3.7 plus the read-index fix)", [""]),
+               "The Raft proof (raft v3.7 plus the read-index fix)", ["", "Net"]),
     # the witness experiment (the parallel tree RaftWitness/, project raft-witness of
     # etc/goose.py): its Raft proof, and the key-value store on it (project kvwitness). A spec
     # of the part (`RaftWitness/Spec/`) is linked in place of the main tree's of the same
@@ -1135,6 +1137,10 @@ for fn in fns:
     # the namespaces below `EtcdGrove` the spec is declared in (`btree` for the btree's)
     nss = re.findall(r"^namespace (\S+)", src, re.M)
     inner = nss[nss.index("EtcdGrove") + 1:] if "EtcdGrove" in nss else []
+    if "EtcdGrove" not in nss and "Perennial" in nss:
+        # (#37 stage S3d) a spec declared below `Perennial` in a namespace of its own (`Net/`'s
+        # `models_lab.pbcodec`): named with that namespace
+        inner = nss[nss.index("Perennial") + 1:]
     spec[fn] = ".".join(inner + [m.group(1)])
     in_eg[fn] = "EtcdGrove" in nss
 
