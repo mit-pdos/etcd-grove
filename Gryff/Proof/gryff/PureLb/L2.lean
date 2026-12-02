@@ -19,19 +19,8 @@ open model kahn proto dsverify_lab.harness
 
 theorem le_front_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
     (h1 : tagLe t (cutSt l k w1).tag.toP) (h2 : tagLe t (cutSt l k w2).tag.toP) :
-    tagLe t (front l k) := by
-  unfold front
-  apply le_median3_of_two
-  match w1, w2, hne, h1, h2 with
-  | 0, 0, hne, _, _ => exact absurd rfl hne
-  | 1, 1, hne, _, _ => exact absurd rfl hne
-  | 2, 2, hne, _, _ => exact absurd rfl hne
-  | 0, 1, _, h1, h2 => exact Or.inl ⟨h1, h2⟩
-  | 1, 0, _, h1, h2 => exact Or.inl ⟨h2, h1⟩
-  | 0, 2, _, h1, h2 => exact Or.inr (Or.inl ⟨h1, h2⟩)
-  | 2, 0, _, h1, h2 => exact Or.inr (Or.inl ⟨h2, h1⟩)
-  | 1, 2, _, h1, h2 => exact Or.inr (Or.inr ⟨h1, h2⟩)
-  | 2, 1, _, h1, h2 => exact Or.inr (Or.inr ⟨h2, h1⟩)
+    tagLe t (front l k) :=
+  le_frontier3_of_pair (st := fun r => (cutSt l k r).tag.toP) hne h1 h2
 
 /-- At a read reply (from the configuration before it), two distinct replicas' stores after the
 step hold at least the reply's tag. -/

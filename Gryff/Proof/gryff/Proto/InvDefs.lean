@@ -134,7 +134,7 @@ def invFactsCore (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w6
     (turns : GMap Int (Int × Bool)) : Prop :=
   ∃ a b c : w64 × PTag,
     stores.lookup 0 = some a ∧ stores.lookup 1 = some b ∧ stores.lookup 2 = some c ∧
-    let F := median3 a.2 b.2 c.2
+    let F := frontier 3 (tags3 a.2 b.2 c.2)
     -- tags and stores
     tv.lookup tag0 = some (W64 0) ∧
     (∀ k vt, stores.lookup k = some vt → tv.lookup vt.2 = some vt.1) ∧

@@ -1,7 +1,9 @@
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Proto/TagOrder.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
-The tag order (`tagLt`, `tagLe`), `rmwTag`, and the frontier (`median3`): pure lemmas (U4).
+The tag order (`tagLt`, `tagLe`), `rmwTag`, and the frontier (`frontier`): pure lemmas (U4).
+The frontier's law (`le_frontier_iff`) rests on quorum intersection over `Fin n` (`qcard_inter`);
+the `frontier3_*` lemmas are its instances at three replicas.
 -/
 module
 
@@ -69,13 +71,7 @@ theorem rmwTag_mono {a b : PTag} : tagLe a b → tagLe (rmwTag a) (rmwTag b) := 
   obtain ⟨a1, a2, a3⟩ := a; obtain ⟨b1, b2, b3⟩ := b
   rw [tagLe_iff, tagLe_iff]; simp only [rmwTag_eq, true_and, and_true]; omega
 
-/-! ## min, max, median -/
-
-/-- The smaller of two tags (as `median3` computes it). -/
-def tagMin (a b : PTag) : PTag := if tagLt a b then a else b
-
-theorem median3_eq (a b c : PTag) : median3 a b c = tagMax (tagMin a b) (tagMin (tagMax a b) c) :=
-  rfl
+/-! ## max -/
 
 theorem tagMax_le_iff {a b t : PTag} : tagLe (tagMax a b) t ↔ tagLe a t ∧ tagLe b t := by
   unfold tagMax; by_cases h : tagLt a b <;> simp only [h, ite_true, ite_false]
@@ -92,21 +88,6 @@ theorem le_tagMax_r (a b : PTag) : tagLe b (tagMax a b) := by
   · exact tagLe_refl b
   · exact (not_tagLt_iff _ _).1 h
 
-theorem le_tagMin_iff {a b t : PTag} : tagLe t (tagMin a b) ↔ tagLe t a ∧ tagLe t b := by
-  unfold tagMin; by_cases h : tagLt a b <;> simp only [h, ite_true, ite_false]
-  · exact ⟨fun h' => ⟨h', tagLe_trans h' (tagLe_of_lt h)⟩, fun h' => h'.1⟩
-  · exact ⟨fun h' => ⟨tagLe_trans h' ((not_tagLt_iff _ _).1 h), h'⟩, fun h' => h'.2⟩
-
-theorem tagMin_le_l (a b : PTag) : tagLe (tagMin a b) a := by
-  unfold tagMin; by_cases h : tagLt a b <;> simp only [h, ite_true, ite_false]
-  · exact tagLe_refl a
-  · exact (not_tagLt_iff _ _).1 h
-
-theorem tagMin_le_r (a b : PTag) : tagLe (tagMin a b) b := by
-  unfold tagMin; by_cases h : tagLt a b <;> simp only [h, ite_true, ite_false]
-  · exact tagLe_of_lt h
-  · exact tagLe_refl b
-
 theorem le_tagMax_iff_of {a b t : PTag} (h : tagLe t a ∨ tagLe t b) : tagLe t (tagMax a b) := by
   rcases h with h | h
   · exact tagLe_trans h (le_tagMax_l a b)
@@ -116,39 +97,259 @@ theorem tagMax_mono {a a' b b' : PTag} (ha : tagLe a a') (hb : tagLe b b') :
     tagLe (tagMax a b) (tagMax a' b') :=
   tagMax_le_iff.2 ⟨tagLe_trans ha (le_tagMax_l _ _), tagLe_trans hb (le_tagMax_r _ _)⟩
 
-theorem tagMin_mono {a a' b b' : PTag} (ha : tagLe a a') (hb : tagLe b b') :
-    tagLe (tagMin a b) (tagMin a' b') :=
-  le_tagMin_iff.2 ⟨tagLe_trans (tagMin_le_l _ _) ha, tagLe_trans (tagMin_le_r _ _) hb⟩
-
 theorem tagMax_mem (a b : PTag) : tagMax a b = a ∨ tagMax a b = b := by
   unfold tagMax; by_cases h : tagLt a b <;> simp [h]
 
-theorem tagMin_mem (a b : PTag) : tagMin a b = a ∨ tagMin a b = b := by
-  unfold tagMin; by_cases h : tagLt a b <;> simp [h]
+theorem foldl_tagMax_mem (xs : List PTag) (x : PTag) : xs.foldl tagMax x ∈ x :: xs := by
+  induction xs generalizing x with
+  | nil => simp
+  | cons y ys ih =>
+    simp only [List.foldl_cons]
+    have h := ih (tagMax x y)
+    simp only [List.mem_cons] at h ⊢
+    rcases tagMax_mem x y with e | e <;> rw [e] at h ⊢
+    · rcases h with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inr h)
+    · exact Or.inr h
 
-/-- The frontier is one of the three tags. -/
-theorem median3_mem (a b c : PTag) : median3 a b c = a ∨ median3 a b c = b ∨ median3 a b c = c := by
-  rw [median3_eq]
-  rcases tagMax_mem (tagMin a b) (tagMin (tagMax a b) c) with h | h <;> rw [h]
-  · rcases tagMin_mem a b with h' | h' <;> simp [h']
-  · rcases tagMin_mem (tagMax a b) c with h' | h' <;> rw [h']
-    · rcases tagMax_mem a b with h'' | h'' <;> simp [h'']
-    · simp
+theorem le_foldl_tagMax (xs : List PTag) (x : PTag) : ∀ y ∈ x :: xs, tagLe y (xs.foldl tagMax x) := by
+  induction xs generalizing x with
+  | nil => intro y hy; simp at hy; subst hy; exact tagLe_refl _
+  | cons z zs ih =>
+    intro y hy
+    simp only [List.foldl_cons]
+    simp only [List.mem_cons] at hy
+    rcases hy with rfl | rfl | hy
+    · exact tagLe_trans (le_tagMax_l _ _) (ih _ _ (List.mem_cons_self ..))
+    · exact tagLe_trans (le_tagMax_r _ _) (ih _ _ (List.mem_cons_self ..))
+    · exact ih _ _ (List.mem_cons_of_mem _ hy)
 
-/-- The frontier only grows when a tag grows. -/
-theorem median3_mono {a a' b b' c c' : PTag} (ha : tagLe a a') (hb : tagLe b b') (hc : tagLe c c') :
-    tagLe (median3 a b c) (median3 a' b' c') := by
-  rw [median3_eq, median3_eq]
-  exact tagMax_mono (tagMin_mono ha hb) (tagMin_mono (tagMax_mono ha hb) hc)
+/-! ## Quorums over `Fin n` -/
+
+theorem qcard_le_length {α : Type} (p q : α → Bool) (l : List α) (h : ∀ x ∈ l, ¬ (p x ∧ q x)) :
+    l.countP p + l.countP q ≤ l.length := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    have ih := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    have ha := h a (List.mem_cons_self ..)
+    simp only [List.countP_cons, List.length_cons]
+    cases hp : p a <;> cases hq : q a <;> simp_all <;> omega
+
+/-- **Quorum intersection**: two quorums whose sizes sum past `n` share a replica. -/
+theorem qcard_inter {n : Nat} {p q : Fin n → Prop} [DecidablePred p] [DecidablePred q]
+    (h : n < qcard n p + qcard n q) : ∃ i, p i ∧ q i := by
+  refine Classical.byContradiction fun hn => ?_
+  have := qcard_le_length (fun i => decide (p i)) (fun i => decide (q i)) (List.finRange n)
+    (fun x _ hx => hn ⟨x, by simpa using hx⟩)
+  unfold qcard at h
+  rw [List.length_finRange] at this
+  omega
+
+theorem qcard_mono {n : Nat} {p q : Fin n → Prop} [DecidablePred p] [DecidablePred q]
+    (h : ∀ i, p i → q i) : qcard n p ≤ qcard n q :=
+  List.countP_mono_left fun x _ hx => by simp only [decide_eq_true_eq] at hx ⊢; exact h x hx
+
+theorem qcard_all {n : Nat} {p : Fin n → Prop} [DecidablePred p] (h : ∀ i, p i) : qcard n p = n := by
+  unfold qcard; rw [List.countP_eq_length.2 (fun x _ => by simpa using h x), List.length_finRange]
+
+theorem exists_of_qcard_pos {n : Nat} {p : Fin n → Prop} [DecidablePred p] (h : 0 < qcard n p) :
+    ∃ i, p i := by
+  unfold qcard at h; obtain ⟨i, -, hi⟩ := List.countP_pos_iff.1 h; exact ⟨i, by simpa using hi⟩
+
+theorem qcard_three (p : Fin 3 → Prop) [DecidablePred p] :
+    qcard 3 p = (if p 0 then 1 else 0) + (if p 1 then 1 else 0) + (if p 2 then 1 else 0) := by
+  have e : List.finRange 3 = [0, 1, 2] := by decide
+  unfold qcard; rw [e]; simp only [List.countP_cons, List.countP_nil, decide_eq_true_eq]
+  split <;> split <;> split <;> rfl
+
+/-- Two distinct replicas of three are a majority. -/
+theorem two_le_qcard_three {p : Fin 3 → Prop} [DecidablePred p] {w1 w2 : Fin 3} (hne : w1 ≠ w2)
+    (h1 : p w1) (h2 : p w2) : 2 ≤ qcard 3 p := by
+  rw [qcard_three]
+  rcases w1 with ⟨_ | _ | _ | _, hw1⟩ <;> rcases w2 with ⟨_ | _ | _ | _, hw2⟩ <;>
+    first | omega | exact absurd rfl hne | (simp_all; done)
+
+/-! ## The frontier -/
+
+/-- Some replica of a set has the least tag in it. -/
+theorem exists_min_tag {n : Nat} (st : Fin n → PTag) (p : Fin n → Prop) (h : ∃ i, p i) :
+    ∃ i, p i ∧ ∀ j, p j → tagLe (st i) (st j) := by
+  have key : ∀ l : List (Fin n), (∃ i ∈ l, p i) →
+      ∃ i ∈ l, p i ∧ ∀ j ∈ l, p j → tagLe (st i) (st j) := by
+    intro l
+    induction l with
+    | nil => intro ⟨_, h, _⟩; simp at h
+    | cons a l ih =>
+      intro ⟨i, hi, hpi⟩
+      by_cases hl : ∃ i ∈ l, p i
+      · obtain ⟨m, hm, hpm, hmin⟩ := ih hl
+        by_cases hpa : p a ∧ tagLt (st a) (st m)
+        · refine ⟨a, List.mem_cons_self .., hpa.1, fun j hj hpj => ?_⟩
+          simp only [List.mem_cons] at hj
+          rcases hj with rfl | hj
+          · exact tagLe_refl _
+          · exact tagLe_of_lt (tagLt_of_lt_of_le hpa.2 (hmin j hj hpj))
+        · refine ⟨m, List.mem_cons_of_mem _ hm, hpm, fun j hj hpj => ?_⟩
+          simp only [List.mem_cons] at hj
+          rcases hj with rfl | hj
+          · exact (not_tagLt_iff _ _).1 (fun hlt => hpa ⟨hpj, hlt⟩)
+          · exact hmin j hj hpj
+      · have hpa : p a := by
+          simp only [List.mem_cons] at hi
+          rcases hi with rfl | hi
+          · exact hpi
+          · exact absurd ⟨i, hi, hpi⟩ hl
+        refine ⟨a, List.mem_cons_self .., hpa, fun j hj hpj => ?_⟩
+        simp only [List.mem_cons] at hj
+        rcases hj with rfl | hj
+        · exact tagLe_refl _
+        · exact absurd ⟨j, hj, hpj⟩ hl
+  obtain ⟨i, hi⟩ := h
+  obtain ⟨m, -, hm, hmin⟩ := key (List.finRange n) ⟨i, List.mem_finRange _, hi⟩
+  exact ⟨m, hm, fun j hj => hmin j (List.mem_finRange _) hj⟩
+
+theorem exists_frontQual {n : Nat} (hn : 0 < n) (st : Fin n → PTag) : ∃ i, frontQual n st i := by
+  obtain ⟨i, -, hi⟩ := exists_min_tag st (fun _ => True) ⟨⟨0, hn⟩, trivial⟩
+  refine ⟨i, ?_⟩
+  unfold frontQual
+  rw [qcard_all (fun j => hi j trivial)]
+  omega
+
+theorem frontier_qual {n : Nat} (hn : 0 < n) (st : Fin n → PTag) :
+    ∃ i, frontQual n st i ∧ frontier n st = st i := by
+  unfold frontier
+  generalize hL : ((List.finRange n).filter (fun i => decide (frontQual n st i))).map st = L
+  cases L with
+  | nil =>
+    obtain ⟨i, hi⟩ := exists_frontQual hn st
+    have : st i ∈ ((List.finRange n).filter (fun i => decide (frontQual n st i))).map st :=
+      List.mem_map.2 ⟨i, List.mem_filter.2 ⟨List.mem_finRange _, by simpa using hi⟩, rfl⟩
+    rw [hL] at this; simp at this
+  | cons x xs =>
+    have hm := foldl_tagMax_mem xs x
+    rw [← hL] at hm
+    obtain ⟨i, hi, e⟩ := List.mem_map.1 hm
+    exact ⟨i, by simpa using (List.mem_filter.1 hi).2, e.symm⟩
+
+theorem le_frontier_of_qual {n : Nat} {st : Fin n → PTag} {i : Fin n} (hi : frontQual n st i) :
+    tagLe (st i) (frontier n st) := by
+  unfold frontier
+  have hmem : st i ∈ ((List.finRange n).filter (fun i => decide (frontQual n st i))).map st :=
+    List.mem_map.2 ⟨i, List.mem_filter.2 ⟨List.mem_finRange _, by simpa using hi⟩, rfl⟩
+  generalize ((List.finRange n).filter (fun i => decide (frontQual n st i))).map st = L at hmem ⊢
+  cases L with
+  | nil => simp at hmem
+  | cons x xs => exact le_foldl_tagMax xs x _ hmem
+
+/-- **The frontier's law**: a tag is at most the frontier iff a majority of the replicas reach it. -/
+theorem le_frontier_iff {n : Nat} (hn : 0 < n) (st : Fin n → PTag) (t : PTag) :
+    tagLe t (frontier n st) ↔ n / 2 + 1 ≤ qcard n (fun i => tagLe t (st i)) := by
+  constructor
+  · intro ht
+    obtain ⟨i, hi, e⟩ := frontier_qual hn st
+    rw [e] at ht
+    exact Nat.le_trans hi (qcard_mono fun j hj => tagLe_trans ht hj)
+  · intro h
+    obtain ⟨m, hm, hmin⟩ := exists_min_tag st (fun i => tagLe t (st i))
+      (exists_of_qcard_pos (by omega))
+    have hq : frontQual n st m := Nat.le_trans h (qcard_mono fun j hj => hmin j hj)
+    exact tagLe_trans hm (le_frontier_of_qual hq)
+
+/-- The frontier is one of the tags. -/
+theorem frontier_mem {n : Nat} (hn : 0 < n) (st : Fin n → PTag) : ∃ i, frontier n st = st i := by
+  obtain ⟨i, -, e⟩ := frontier_qual hn st; exact ⟨i, e⟩
+
+/-- The frontier only grows when the tags grow. -/
+theorem frontier_mono {n : Nat} {st st' : Fin n → PTag} (h : ∀ i, tagLe (st i) (st' i)) :
+    tagLe (frontier n st) (frontier n st') := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · exact tagLe_refl _
+  · rw [le_frontier_iff hn]
+    exact Nat.le_trans ((le_frontier_iff hn st _).1 (tagLe_refl _))
+      (qcard_mono fun i hi => tagLe_trans hi (h i))
+
+/-- If `n - n/2` replicas are at most `t`, so is the frontier (they meet the majority at or above
+the frontier). -/
+theorem frontier_le_of {n : Nat} (hn : 0 < n) {st : Fin n → PTag} {t : PTag}
+    (h : n - n / 2 ≤ qcard n (fun i => tagLe (st i) t)) : tagLe (frontier n st) t := by
+  have hF := (le_frontier_iff hn st _).1 (tagLe_refl _)
+  obtain ⟨i, h1, h2⟩ := qcard_inter (Nat.lt_of_lt_of_le (by omega) (Nat.add_le_add hF h))
+  exact tagLe_trans h1 h2
+
+theorem frontier_const {n : Nat} (hn : 0 < n) (t : PTag) : frontier n (fun _ => t) = t := by
+  obtain ⟨i, e⟩ := frontier_mem hn (fun _ => t); exact e
+
+/-! ## Three replicas -/
+
+theorem frontier3_mem (st : Fin 3 → PTag) :
+    frontier 3 st = st 0 ∨ frontier 3 st = st 1 ∨ frontier 3 st = st 2 := by
+  obtain ⟨⟨i, hi⟩, e⟩ := frontier_mem (by decide) st
+  rw [e]
+  rcases i with _ | _ | _ | i
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl rfl)
+  · exact Or.inr (Or.inr rfl)
+  · omega
+
+theorem frontier3_mono {st st' : Fin 3 → PTag} (h0 : tagLe (st 0) (st' 0))
+    (h1 : tagLe (st 1) (st' 1)) (h2 : tagLe (st 2) (st' 2)) :
+    tagLe (frontier 3 st) (frontier 3 st') := by
+  apply frontier_mono
+  intro ⟨i, hi⟩
+  rcases i with _ | _ | _ | i
+  · exact h0
+  · exact h1
+  · exact h2
+  · omega
 
 /-- Two tags at least `t` make the frontier at least `t` (quorum). -/
-theorem le_median3_of_two {a b c t : PTag}
+theorem le_frontier3_of_two {st : Fin 3 → PTag} {t : PTag}
+    (h : (tagLe t (st 0) ∧ tagLe t (st 1)) ∨ (tagLe t (st 0) ∧ tagLe t (st 2)) ∨
+      (tagLe t (st 1) ∧ tagLe t (st 2))) :
+    tagLe t (frontier 3 st) := by
+  rw [le_frontier_iff (by decide), qcard_three]
+  show 2 ≤ _
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> simp only [h1, h2, ite_true] <;>
+    split <;> omega
+
+/-- Two tags at most `t` make the frontier at most `t`. -/
+theorem frontier3_le_of_two {st : Fin 3 → PTag} {t : PTag}
+    (h : (tagLe (st 0) t ∧ tagLe (st 1) t) ∨ (tagLe (st 0) t ∧ tagLe (st 2) t) ∨
+      (tagLe (st 1) t ∧ tagLe (st 2) t)) :
+    tagLe (frontier 3 st) t := by
+  apply frontier_le_of (by decide)
+  rw [qcard_three]
+  show 2 ≤ _
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> simp only [h1, h2, ite_true] <;>
+    split <;> omega
+
+theorem le_frontier3_of_pair {st : Fin 3 → PTag} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
+    (h1 : tagLe t (st w1)) (h2 : tagLe t (st w2)) : tagLe t (frontier 3 st) :=
+  (le_frontier_iff (by decide) st t).2
+    (two_le_qcard_three (p := fun i => tagLe t (st i)) hne h1 h2)
+
+theorem frontier3_le_of_pair {st : Fin 3 → PTag} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
+    (h1 : tagLe (st w1) t) (h2 : tagLe (st w2) t) : tagLe (frontier 3 st) t :=
+  frontier_le_of (by decide) (two_le_qcard_three (p := fun i => tagLe (st i) t) hne h1 h2)
+
+/-! ### Three separate tags (`tags3`) -/
+
+theorem tags3_frontier_mem (a b c : PTag) :
+    frontier 3 (tags3 a b c) = a ∨ frontier 3 (tags3 a b c) = b ∨ frontier 3 (tags3 a b c) = c :=
+  frontier3_mem (tags3 a b c)
+
+theorem tags3_frontier_mono {a a' b b' c c' : PTag} (ha : tagLe a a') (hb : tagLe b b')
+    (hc : tagLe c c') : tagLe (frontier 3 (tags3 a b c)) (frontier 3 (tags3 a' b' c')) :=
+  frontier3_mono (st := tags3 a b c) (st' := tags3 a' b' c') ha hb hc
+
+theorem le_tags3_frontier_of_two {a b c t : PTag}
     (h : (tagLe t a ∧ tagLe t b) ∨ (tagLe t a ∧ tagLe t c) ∨ (tagLe t b ∧ tagLe t c)) :
-    tagLe t (median3 a b c) := by
-  rw [median3_eq]
-  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · exact tagLe_trans (le_tagMin_iff.2 ⟨h1, h2⟩) (le_tagMax_l _ _)
-  · exact le_tagMax_iff_of (Or.inr (le_tagMin_iff.2 ⟨tagLe_trans h1 (le_tagMax_l a b), h2⟩))
-  · exact le_tagMax_iff_of (Or.inr (le_tagMin_iff.2 ⟨tagLe_trans h1 (le_tagMax_r a b), h2⟩))
+    tagLe t (frontier 3 (tags3 a b c)) :=
+  le_frontier3_of_two (st := tags3 a b c) h
+
+theorem tags3_frontier_same (t : PTag) : frontier 3 (tags3 t t t) = t := by
+  rcases tags3_frontier_mem t t t with e | e | e <;> exact e
 
 end Perennial.gryff.proto

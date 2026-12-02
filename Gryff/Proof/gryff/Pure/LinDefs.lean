@@ -13,8 +13,8 @@ number of labels of `l1`) moves along reality.
 * **Operations** (`ops`): the client request events of the run, each identified by its position
   (replica `r`, index `j` in `r`'s projection), with its creation order (`g`, its label's index in
   the run), its key `(client id, request id)` and its input (`RegInput w64`).
-* **The frontier** after `k` labels (`front`): the median of the three stores' tags (Gryff's
-  carstamp order, stage 1's `median3` over `Tag.toP`); its value (`frontVal`): the value of a store
+* **The frontier** after `k` labels (`front`): the greatest tag a majority of the stores reach (Gryff's
+  carstamp order, stage 1's `frontier` over `Tag.toP`); its value (`frontVal`): the value of a store
   holding it.
 * **Places** (`place`, `Option model.Tag`): a write's chosen tag (its coordinator's `WriteTag`); an RMW's
   execution result tag (its instance is the one its request created, where it is the first command;
@@ -188,9 +188,10 @@ noncomputable def opOut (l : List Label) (o : Op) : RegOutput w64 :=
 
 /-! ## The frontier and the linearization -/
 
-/-- The frontier after the first `k` labels: the median of the three stores' tags. -/
+/-- The frontier after the first `k` labels: the greatest tag a majority of the three stores
+reach. -/
 noncomputable def front (l : List Label) (k : Nat) : PTag :=
-  median3 (cutSt l k 0).tag.toP (cutSt l k 1).tag.toP (cutSt l k 2).tag.toP
+  frontier 3 (fun r => (cutSt l k r).tag.toP)
 
 /-- The frontier's value: the value of a store whose tag is the frontier. -/
 noncomputable def frontVal (l : List Label) (k : Nat) : w64 :=

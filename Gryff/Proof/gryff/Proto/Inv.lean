@@ -23,7 +23,7 @@ Design: `notes/stage1-interface.md`; decisions D2 (prophecies) and D3.
 **Pure facts** (`invFacts` = `invFactsB` (`invFactsCore` ∧ `extraFacts` ∧ `bookFacts`) ∧
 `chainReg` ∧ `placeShapes`): `tagVal 0 = 0`;
 every store's value is its tag's; the abstract value is the value of the stores' frontier
-(`median3`); an operation is linearized iff its place is at most the frontier; the replay of `lin`
+(`frontier`); an operation is linearized iff its place is at most the frontier; the replay of `lin`
 gives `σ`; the RMW chain is the executor's; stored tags' producers and chain bases (H-U4-2); the
 stores' keys, current lower bounds, and the turns' history (`bookFacts`); chain entries'
 operations are registered (H-U4-9); placed writes' and RMWs' tag shapes (H-U4-10).
