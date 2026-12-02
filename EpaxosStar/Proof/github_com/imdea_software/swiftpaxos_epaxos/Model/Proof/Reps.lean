@@ -381,4 +381,239 @@ theorem hPropose_rk (τ : RState C) (alive : Nat → Bool) (props : List (Propos
     exact RK.updateConflicts (RK.setInst ((RKm.refl τ).crtSet _) _ _
       (fun lb' h' => by simp only [Option.some.injEq] at h'; subst h'; exact Or.inl ⟨rfl, rfl⟩)) _ _ _
 
+theorem RKm.of_rk {mo : Option (PrepareReply C)} {τ σ : RState C} (h : RK τ σ) : RKm mo τ σ := by
+  intro x r lb hr hl
+  rcases h x r lb hr hl with h0 | ⟨r0, lb0, h1, h2, h3, h4 | ⟨m, hm, -⟩⟩
+  · exact Or.inl h0
+  · exact Or.inr ⟨r0, lb0, h1, h2, h3, Or.inl h4⟩
+  · cases hm
+
+theorem hPrepareReply_rk (τ : RState C) (alive : Nat → Bool) (m : PrepareReply C) :
+    RKm (some m) τ (hPrepareReply τ alive m).1 := by
+  unfold hPrepareReply
+  dsimp only
+  have h0 := (RKm.refl τ).bumpRecv m.ballot
+  rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
+  · exact RKm.of_rk (recoveryLB_rk h0 hr)
+  · obtain ⟨he, r, hrr, hlb, hltb, hinit, -, -⟩ := recoveryLB_some hr
+    subst he
+    dsimp only
+    split
+    · exact RKm.of_rk h0
+    split
+    · exact RKm.of_rk h0
+    rename_i hg
+    have hA : RKm (some m) τ (model.modLb (τ.bumpRecv m.ballot) m.x
+        (fun _ => { lb with prepareReplies := lb.prepareReplies ++ [m] })) := by
+      intro y r' lb' hy hl
+      have hrτ : τ.inst m.x = some r := by simpa using hrr
+      by_cases hyx : y = m.x
+      · subst hyx
+        simp [model.modLb, hrr, hlb] at hy
+        subst hy
+        simp only [Option.some.injEq] at hl
+        subst hl
+        refine Or.inr ⟨r, lb, hrτ, hlb, rfl, Or.inr ⟨m, rfl, rfl, hltb.symm, hltb ▸ hinit, ?_, rfl⟩⟩
+        intro e he heq
+        apply hg
+        exact List.any_eq_true.mpr ⟨e, he, by simp [heq]⟩
+      · simp [model.modLb, hrr, hlb, setInst_inst, upd_other _ _ _ _ hyx] at hy
+        exact Or.inr ⟨r', lb', hy, hl, rfl, Or.inl rfl⟩
+    split
+    · exact hA.trans (checkWaiting_rk (RKm.refl _) alive)
+    split
+    · exact hA
+    have hm2 := (RKm.refl (model.modLb (τ.bumpRecv m.ballot) m.x (fun _ => { lb with prepareReplies := lb.prepareReplies ++ [m] }))).modLb_flags m.x (fun lb => { lb with preparing := false, qSize := lb.prepareReplies.length }) (fun _ => ⟨rfl, rfl⟩)
+    exact hA.trans (checkWaiting_rk (recoverFromQuorum_rk hm2 alive m.x) alive)
+
+/-- `hRecover`'s bookkeepings: unchanged, or its fresh one with its own reply. -/
+theorem hRecover_rk (τ : RState C) (alive : Nat → Bool) (x : InstId) :
+    ∀ y r lb, (hRecover τ alive x).1.inst y = some r → r.lb = some lb →
+      (lb.prepareReplies = [] ∧ lb.lastTriedBallot = y.q) ∨
+      (∃ r0 lb0, τ.inst y = some r0 ∧ r0.lb = some lb0 ∧
+        lb.lastTriedBallot = lb0.lastTriedBallot ∧ lb.prepareReplies = lb0.prepareReplies) ∨
+      (∃ e, lb.prepareReplies = [e] ∧ e.x = y ∧ e.ballot = lb.lastTriedBallot ∧
+        e.acceptorId = τ.id ∧ Out.ev (.selfReply e) ∈ (hRecover τ alive x).2) := by
+  unfold hRecover
+  have key : ∀ (τ0 : RState C) (r0 : InstRec C) (stop : Bool), RK τ τ0 → τ0.id = τ.id →
+      let p := (if stop = true then (τ0, ([] : List (Out C))) else
+        match nextBallot τ0 r0.bal 0 with
+        | none => (τ0, [])
+        | some b =>
+          (τ0.setInst x { r0 with bal := b, lb := some { (lbDefault : LbRec C) with
+              clientProposals := r0.lb.bind (·.clientProposals), lastTriedBallot := b,
+              prepareReplies := [recoverOK τ0 { r0 with bal := b } x], preparing := true } },
+            [Out.ev (.selfReply (recoverOK τ0 { r0 with bal := b } x))] ++
+              bcastPrepare τ0 alive x b))
+      ∀ y r lb, p.1.inst y = some r → r.lb = some lb →
+        (lb.prepareReplies = [] ∧ lb.lastTriedBallot = y.q) ∨
+        (∃ r0 lb0, τ.inst y = some r0 ∧ r0.lb = some lb0 ∧
+          lb.lastTriedBallot = lb0.lastTriedBallot ∧ lb.prepareReplies = lb0.prepareReplies) ∨
+        (∃ e, lb.prepareReplies = [e] ∧ e.x = y ∧ e.ballot = lb.lastTriedBallot ∧
+          e.acceptorId = τ.id ∧ Out.ev (.selfReply e) ∈ p.2) := by
+    intro τ0 r0 stop h0 hid
+    dsimp only
+    have hold : ∀ y r lb, τ0.inst y = some r → r.lb = some lb →
+        (lb.prepareReplies = [] ∧ lb.lastTriedBallot = y.q) ∨
+        (∃ r0 lb0, τ.inst y = some r0 ∧ r0.lb = some lb0 ∧
+          lb.lastTriedBallot = lb0.lastTriedBallot ∧ lb.prepareReplies = lb0.prepareReplies) := by
+      intro y r lb hy hl
+      rcases h0 y r lb hy hl with h | ⟨r1, lb1, h1, h2, h3, h4 | ⟨m, hm, -⟩⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨r1, lb1, h1, h2, h3, h4⟩
+      · cases hm
+    split
+    · intro y r lb hy hl; exact (hold y r lb hy hl).elim Or.inl (fun h => Or.inr (Or.inl h))
+    · split
+      · intro y r lb hy hl; exact (hold y r lb hy hl).elim Or.inl (fun h => Or.inr (Or.inl h))
+      · rename_i b hb
+        intro y r lb hy hl
+        by_cases hyx : y = x
+        · subst hyx
+          simp only [setInst_inst, upd_same, Option.some.injEq] at hy
+          subst hy
+          simp only [Option.some.injEq] at hl
+          subst hl
+          refine Or.inr (Or.inr ⟨_, rfl, rfl, rfl, hid, ?_⟩)
+          simp
+        · simp only [setInst_inst, upd_other _ _ _ _ hyx] at hy
+          exact (hold y r lb hy hl).elim Or.inl (fun h => Or.inr (Or.inl h))
+  rcases hh : τ.inst x with _ | r0
+  · exact key _ newInstanceDefault false ((RKm.refl τ).setInst _ _ (fun lb h' => by
+      simp [newInstanceDefault] at h')) rfl
+  · exact key _ _ _ (RKm.refl τ) rfl
+
+/-! ## The system invariant -/
+
+/-- The replies a bookkeeping `lb` of `x` at replica `i` holds: each about `x` at `lb`'s ballot,
+`i`'s own (`selfReply`) or sent to `i` by its acceptor; distinct acceptors; `i`'s own first; at
+least one at a recovery ballot. -/
+def RepOK (S : Sys C) (i : Nat) (x : InstId) (lb : LbRec C) : Prop :=
+  (∀ e ∈ lb.prepareReplies, e.x = x ∧ e.ballot = lb.lastTriedBallot ∧
+    ((e.acceptorId = i ∧ (i, Ev.selfReply e) ∈ S.evs) ∨
+      (e.acceptorId, i, Msg.prepareReply e) ∈ S.sent)) ∧
+  (lb.prepareReplies.map (·.acceptorId)).Nodup ∧
+  (∀ e rest, lb.prepareReplies = e :: rest → e.acceptorId = i ∧ (i, Ev.selfReply e) ∈ S.evs) ∧
+  (isInitialBallot lb.lastTriedBallot x = false → lb.prepareReplies ≠ [])
+
+/-- **`prepareReplies` provenance** (A-lb's recovery item). -/
+structure RepInv (S : Sys C) : Prop where
+  st : ∀ i x r lb, (S.rs i).inst x = some r → r.lb = some lb → RepOK S i x lb
+
+theorem RepOK.mono {S S' : Sys C} {i : Nat} {x : InstId} {lb : LbRec C} (h : RepOK S i x lb)
+    (hs : ∀ a ∈ S.sent, a ∈ S'.sent) (he : ∀ a ∈ S.evs, a ∈ S'.evs) : RepOK S' i x lb := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨fun e he' => ?_, h2, fun e rest hr => ⟨(h3 e rest hr).1, he _ (h3 e rest hr).2⟩, h4⟩
+  obtain ⟨a, b, c⟩ := h1 e he'
+  refine ⟨a, b, ?_⟩
+  rcases c with ⟨c1, c2⟩ | c
+  · exact Or.inl ⟨c1, he _ c2⟩
+  · exact Or.inr (hs _ c)
+
+theorem RepOK.congr {S : Sys C} {i : Nat} {x : InstId} {lb lb0 : LbRec C} (h : RepOK S i x lb0)
+    (hb : lb.lastTriedBallot = lb0.lastTriedBallot) (hp : lb.prepareReplies = lb0.prepareReplies) :
+    RepOK S i x lb := by
+  unfold RepOK; rw [hb, hp]; exact h
+
+theorem repOK_nil {S : Sys C} {i : Nat} {x : InstId} {lb : LbRec C}
+    (h : lb.prepareReplies = [] ∧ lb.lastTriedBallot = x.q) : RepOK S i x lb := by
+  refine ⟨fun e he => (by rw [h.1] at he; cases he), (by rw [h.1]; exact List.nodup_nil),
+    fun e rest hr => (by rw [h.1] at hr; cases hr), fun hi => ?_⟩
+  rw [h.2] at hi; simp [isInitialBallot] at hi
+
+theorem repOK_of_rkm {S S' : Sys C} (hI : RepInv S) (i : Nat) {σ : RState C}
+    {mo : Option (PrepareReply C)} (h : RKm mo (S.rs i) σ)
+    (hm : ∀ m, mo = some m → (m.acceptorId, i, Msg.prepareReply m) ∈ S.sent)
+    (hs : ∀ a ∈ S.sent, a ∈ S'.sent) (he : ∀ a ∈ S.evs, a ∈ S'.evs) :
+    ∀ x r lb, σ.inst x = some r → r.lb = some lb → RepOK S' i x lb := by
+  intro x r lb hr hl
+  rcases h x r lb hr hl with h0 | ⟨r0, lb0, hr0, hl0, hb, hp | ⟨m, hmo, hmx, hmb, hini, hnew, hp⟩⟩
+  · exact repOK_nil h0
+  · exact ((hI.st i x r0 lb0 hr0 hl0).congr hb hp).mono hs he
+  · obtain ⟨h1, h2, h3, h4⟩ := (hI.st i x r0 lb0 hr0 hl0).mono hs he
+    have hms := hs _ (hm m hmo)
+    unfold RepOK
+    rw [hp, hb]
+    refine ⟨fun e he' => ?_, ?_, fun e rest hr' => ?_, fun _ => (by simp)⟩
+    · rcases List.mem_append.mp he' with he' | he'
+      · exact h1 e he'
+      · simp only [List.mem_singleton] at he'; subst he'
+        exact ⟨hmx, hmb, Or.inr hms⟩
+    · rw [List.map_append]
+      refine (List.perm_append_singleton _ _).nodup_iff.mpr (List.nodup_cons.mpr ⟨?_, h2⟩)
+      intro hmem
+      obtain ⟨e, he', heq⟩ := List.mem_map.mp hmem
+      exact hnew e he' heq
+    · obtain ⟨e', rest', he'⟩ := List.exists_cons_of_ne_nil (h4 hini)
+      rw [he', List.cons_append, List.cons.injEq] at hr'
+      obtain ⟨rfl, -⟩ := hr'
+      exact h3 e' rest' he'
+
+theorem repInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : SelfInv S)
+    (hI : RepInv S) (hs : Step S S') : RepInv S' := by
+  have hG : Grows S S' := hs.grows
+  have hsent : ∀ a ∈ S.sent, a ∈ S'.sent := fun a h => hG.sent.subset h
+  have hevs : ∀ a ∈ S.evs, a ∈ S'.evs := fun a h => hG.evs.subset h
+  cases hs with
+  | propose i alive props hi _ =>
+    refine ⟨fun j x r lb hr hl => ?_⟩
+    simp only [Sys.apply_rs, upd_apply] at hr
+    split at hr
+    · rename_i hji; subst hji
+      exact repOK_of_rkm hI j (hPropose_rk (S.rs j) alive props) (fun _ h => by cases h)
+        hsent hevs x r lb hr hl
+    · exact (hI.st j x r lb hr hl).mono hsent hevs
+  | deliver fr to alive m rest hto hnet =>
+    refine ⟨fun j x r lb hr hl => ?_⟩
+    simp only [Sys.apply_rs, upd_apply] at hr
+    split at hr
+    · rename_i hji; subst hji
+      have hmem := hB.net fr j m (by rw [hnet]; exact List.mem_cons_self ..)
+      cases m with
+      | prepareReply p =>
+        have hfr : p.acceptorId = fr := (hSf.msg fr j _ hmem).2 _ rfl
+        exact repOK_of_rkm hI j (hPrepareReply_rk (S.rs j) alive p)
+          (fun m' hm' => by cases hm'; rw [hfr]; exact hmem) hsent hevs x r lb hr hl
+      | _ =>
+        exact repOK_of_rkm hI j (hMsg_rk_other alive _ (fun _ h => by cases h))
+          (fun _ h => by cases h) hsent hevs x r lb hr hl
+    · exact (hI.st j x r lb hr hl).mono hsent hevs
+  | lose fr to m rest hnet =>
+    exact ⟨fun j x r lb hr hl => (hI.st j x r lb hr hl).mono hsent hevs⟩
+  | recover i alive x0 hi _ _ =>
+    refine ⟨fun j x r lb hr hl => ?_⟩
+    simp only [Sys.apply_rs, upd_apply] at hr
+    split at hr
+    · rename_i hji; subst hji
+      rcases hRecover_rk (S.rs j) alive x0 x r lb hr hl with h0 | ⟨r0, lb0, h1, h2, h3, h4⟩ |
+          ⟨e, h1, h2, h3, h4, h5⟩
+      · exact repOK_nil h0
+      · exact ((hI.st j x r0 lb0 h1 h2).congr h3 h4).mono hsent hevs
+      · rw [hN.id j] at h4
+        have hev : (j, Ev.selfReply e) ∈ (S.apply j (hRecover (S.rs j) alive x0).1
+            (hRecover (S.rs j) alive x0).2).evs := by
+          simp only [Sys.apply_evs, List.mem_append, List.mem_filterMap]
+          exact Or.inr ⟨_, h5, by simp [Out.evOf]⟩
+        unfold RepOK
+        rw [h1]
+        refine ⟨fun e' he' => ?_, (by simp), fun e' rest hr' => ?_, fun _ => (by simp)⟩
+        · simp only [List.mem_singleton] at he'; subst he'
+          exact ⟨h2, h3, Or.inl ⟨h4, hev⟩⟩
+        · simp only [List.cons.injEq] at hr'; obtain ⟨rfl, -⟩ := hr'
+          exact ⟨h4, hev⟩
+    · exact (hI.st j x r lb hr hl).mono hsent hevs
+  | beLeader i _ =>
+    refine ⟨fun j x r lb hr hl => ?_⟩
+    by_cases h : j = i
+    · subst h; simp at hr; exact (hI.st j x r lb hr hl).mono hsent hevs
+    · simp [upd_other _ _ _ _ h] at hr; exact (hI.st j x r lb hr hl).mono hsent hevs
+
+theorem repInv_init (t : Bool) : RepInv (Sys.init (C := C) t) :=
+  ⟨fun i x r lb h => by simp [Sys.init, RState.init] at h⟩
+
+/-- Every reachable system satisfies `RepInv`. -/
+theorem repInv_reachable : ∀ S : Sys C, Reachable S → RepInv S :=
+  reachable_induction _ repInv_init (fun S _ hR hI hs =>
+    repInv_step (namesInv_reachable S hR) (ballotInv_reachable S hR) (selfInv_reachable S hR) hI hs)
+
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model

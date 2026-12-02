@@ -1272,6 +1272,7 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Own.lean` (h112) | **`OwnInv`** (A-own): every bookkeeping's `lastTriedBallot` (and its `ballot` once ACCEPTED or above) is its replica's (`ownB i b`: `b % n = i`), and every Prepare, PreAccept, Accept, Commit and Validate (`Msg.obal`) is at a ballot of its sender's; per handler `OKP`; `nextBallot_own`; **`ownInv_reachable`**, **`ballots_owner`** |
 | `Self.lean` (h114) | **`SelfInv`** (no self-sends): every message sent goes to another replica, and the sender a message names (`Msg.leader`: the `leaderId` of a Prepare/PreAccept/Accept/Commit/Validate, the `acceptorId` of a RecoverOK) is its sender; per replica `SelfSt` (`id < n`, the first `n - 1` of `peerOrder` exclude `id`); per handler `SO` (outputs only: the intermediate states through `Mono`, which keeps `id` and `peerOrder`), `hMsg_so` taking `LeadOther` (the request's sender is another replica, from the invariant at the delivered message); **`selfInv_reachable`**, **`no_self_sends`** |
 | `Prep.lean` (h114) | **`PrepInv`** (the stream order): (`st`) a `preparing` bookkeeping has status NONE; (`msg`) no replica holds a bookkeeping of `x` still `preparing` at a ballot `b` at which it has sent an Accept or Commit `(x, b)` ("once `l` sent an Accept/Commit `(x, b)`, `lb` at `b` is past l. 58"); (`net`) no stream `net l p` holds a Validate `(x, b)` behind an Accept or Commit `(x, b)` (`BadStream`, as a sublist `[ma, mv] <+ net l p`). Per handler `PK` (`PrepKeep`: every `preparing` bookkeeping was one before, same ballot and status; every Accept/Commit output leaves its instance not `preparing`, `AccOut`; no Validate, `NoVal`); `hRecover_fresh` (its one new `preparing` bookkeeping is above the instance's promise, so above every Accept/Commit it sent, A-bal); `RQ` for `recoverFromQuorum`/`hPrepareReply` (outputs `A ++ B`: `A` has no Accept/Commit and its Validates are at a bookkeeping `preparing` before the step, `B` has no Validate); **`prepInv_reachable`**, **`validate_before_accept`** |
+| `Reps.lean` (h114) | **`RepInv`** (`prepareReplies` provenance, A-lb's recovery item): for every bookkeeping `lb` of `x` at replica `i` (`RepOK`), each `e ∈ lb.prepareReplies` has `e.x = x`, `e.ballot = lb.lastTriedBallot`, and is `i`'s `selfReply` event with `e.acceptorId = i` or a RecoverOK `(e.acceptorId, i, e)` sent; the acceptors are distinct; the head is `i`'s `selfReply`; a bookkeeping at a recovery ballot holds at least one. Per handler `RKm mo` (new at the initial ballot with none, the same ballot and replies, or `hPrepareReply`'s `m` appended from a new acceptor at a recovery ballot), `hRecover_rk` (its fresh bookkeeping holds its own reply); a delivered RecoverOK's `acceptorId` is its sender by `no_self_sends`; **`repInv_reachable`** |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1338,16 +1339,12 @@ in roughly this order, each with a file like `Ballots.lean`:
      Needed, as one stream invariant: in `net l p`, no Validate `(x, b)` behind an Accept or Commit
      `(x, b)`; and "once `l` sent an Accept/Commit `(x, b)`, `lb` at `b` is past l. 58" (A-lb).
    **Done (h114):** no self-sends (`Self.lean`) and the stream-order fact with its A-lb half
-   (`Prep.lean`). **Next, `prepareReplies` provenance** (h114's design, not started): a per-handler
-   relation `RK τ σ` ("every bookkeeping of `σ` has empty `prepareReplies`, or is one of `τ`'s with the
-   same `lastTriedBallot` and `prepareReplies`", in `PrepKeep`'s style; every handler but `hRecover`
-   and `hPrepareReply`'s append keeps it), and the system invariant: for every bookkeeping `lb` of `x`
-   at replica `i`, each `e ∈ lb.prepareReplies` has `e.x = x`, `e.ballot = lb.lastTriedBallot`, and
-   is `i`'s `selfReply` event with `e.acceptorId = i` or a RecoverOK `(e.acceptorId, i, e)` sent; the
-   head is `i`'s `selfReply`; the `acceptorId`s are distinct (`hPrepareReply` checks it; a delivered
-   RecoverOK's `acceptorId` is its sender by `no_self_sends`, now covering RecoverOKs; `hRecover`'s
-   `own` has `acceptorId = id`, A-id, and `ballot = b`). Then A-rok 5 and "one RecoverOK per
-   `(p, x, b)`" (`hPrepare` needs `b > bal`, and sets `bal := b`; A-bal), then VU itself.
+   (`Prep.lean`), and `prepareReplies` provenance (`Reps.lean`). **Next:** A-rok 5 on replies (a
+   RecoverOK `m` sent, or a `selfReply`, with `abal m.vballot > 0` has `m.status ≥ ACCEPTED`: at
+   `recoverOK`'s read, `abalDecided` of the replica, `Status.lean`), "one RecoverOK per `(p, x, b)`"
+   (`hPrepare` answers only when `b > bal` and sets `bal := b`; `hRecover`'s own at a fresh
+   `b > bal`; A-bal: no later answer at `b`), then VU itself (the two call sites above, over
+   `Self`/`Prep`/`Reps`/`Own`/`Bal`), then `stateRecorded`/A-commitEv.
    So VU follows from A-own and A-bal (done) with: no self-sends, A-lb's `prepareReplies` provenance
    (each a `recReply` at `β` from its `acceptorId`, the first the `selfReply`, distinct acceptors),
    A-rok 5, one RecoverOK per `(p, x, b)`, and the stream-order fact. Then `stateRecorded` and
