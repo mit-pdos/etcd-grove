@@ -56,9 +56,9 @@ panics (`panic("should not happen")`, an index out of range) are excluded too.
 **The bounds** are the proof's. Steps: remote's clock hands out one receipt per step and its
 counters must not wrap (`remoteStepBound`). Threads: none.
 
-**Premises**: one, on the machines' initial state: **every process is launched with `GODEBUG`'s
-`fips140` setting unset or `off`** (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
-setting, `""` or `"off"`). The model has one `godebugFips140` for all machines, which is the same
+**The machines' initial state.** Every process is launched with `GODEBUG`'s `fips140` setting
+unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting, `""` or
+`"off"`). The model has one `godebugFips140` for all machines, which is the same
 condition on each of them. Go reads the setting once, at `crypto/internal/fips140`'s `init` (which
 every machine's program runs: go-redis, which QuePaxa's replica imports, and grpc reach it through
 `crypto/tls`), and it cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or
@@ -74,8 +74,8 @@ driver (`QuePaxa/Code/raxos/`), of protobuf-go and of grpc's model (`models/grpc
 `etc/tcb-collections/quepaxa.txt`: protobuf's and gRPC's trust boundary (`proto.MarshalPb`/
 `UnmarshalPb`, `grpc.ClientConn.Invoke`, `grpc.Server.Serve`, `grpc.Dial` and their opaque
 predicates), the registrations of QuePaxa's messages, `sync.Map`'s, the initializers of yaml.v2,
-encoding/gob and go-redis (`github_com.go_redis.redis.v8.wp_initialize'`, under the premise above),
-`math/rand.Seed`, `fmt.Println`.
+encoding/gob and go-redis (`github_com.go_redis.redis.v8.wp_initialize'`, for a process launched
+with `fips140` unset or `off`), `math/rand.Seed`, `fmt.Println`.
 -/
 module
 
