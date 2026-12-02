@@ -880,6 +880,62 @@ pieces, **unused, building**:
 6. Item 7 (`MarshalPb`/`UnmarshalPb` of `ClientBatch`) is independent of 1-5 and can be done first in
    green steps.
 
+**Step 5 progress, continued (helper h77, same branch, 2026-12-02).** Sizes F4-F6 and F8 done, F7's
+lemmas done; each a building commit (full `lake build Dsverify` green at `15e8ffab10`).
+
+- **F4 (ids per value), as h72's argument**, in the history rather than a lock conjunct: `consInv`'s
+  `init` clause gains `⌜ids.length ≤ 50⌝` (`cons_init`'s new premise `hlen`; the proxy proves it from
+  `batchSize = 50`, the summary and `"nil"` from their one id). `Cons/Short.lean`: `init_short`,
+  `decided_short` (`Inv.decide_init`), `sent_short` (`Inv.sent_real`), `record_short` (a recorder's state
+  after a `record` event: `F`, `M` are sent values or `⊥`, `Inv.recs`/`SF`), `slotDec_short` (the proxy's
+  log). **F5 needs no lock conjunct**: the ESP handler already has the `record` event of the state it
+  replies (`espReply`), so `record_short` bounds the reply.
+- **F6 (decided slots per message): the argument, as built.** `lastDecided*` grows by one per
+  `ProposeResponse`, and nothing in the code bounds the responses; the proof bounds them by a receipt.
+  `cons_init` splits the slot's init token (own 1): a quarter stays in `consInv`'s `init` clause (it was the
+  whole token: uniqueness of `init` events is unchanged, a full token against any fraction is
+  contradictory), three quarters (½ + ¼) are returned as `respTok γ me i` with `⌜1 ≤ i ≤ tickets.length⌝`
+  (from `T`'s clause and `spent_le_tickets`). Two receipts of one slot hold ½ + ½ = 1 and a ¼: invalid, so
+  receipts are exclusive (`respTok_excl`), a list of them has distinct slots in `[1, tickets.length]`
+  (`respToks_nodup`), so at most `tickets.length` entries (`respToks_len`, `slots_len`). The receipt
+  travels with the proposal: `proposeReqP = proposeReqD ∗ respTok` (the bag channel carries
+  non-persistent elements), the proposer frames it around `handleProposeRequest` (whose post now says
+  `r.index' = msg.instance'`) and returns it with the response (`proposeRespP = proposeRespD ∗ respTok`);
+  the proxy keeps every receipt it got in `decState γ k pr` (`∃ rs, [∗list] respTok γ k r ∗
+  ⌜sint.nat ls.len ≤ rs.length⌝`: receipts are never given back, the resets of `lastDecided*` keep them).
+  So `decidedSlotsP` carries `ds.length ≤ tickets.length` (RunDecide from `respToks_len_keep`), and with it
+  `pmFacts` (`m.slots.length ≤ tickets.length`), `informSpec`/`informSpecT`, `HandleDecisions`,
+  `extractDecidedSlots`/`extractDecisionSlots`' posts. Stated over `tickets.length`, not 600 (the lead's
+  request; h75's `tickets_length_lt` gives `< 10^6` after the generalization).
+- **F8 (replies), done.** `rrSend`/`dRespSend` carry `(enc* m).length < 2^32` (`rrSend_wire`,
+  `dRespSend_wire`); `HandlersGrpc` proves it (`Replica/ReplySize.lean`: `espReply_wire` from `record_short`
+  and `regs_short`, `fetchReply_wire`: `HandleFetch` returns at most one batch per requested id, and
+  `fetchSpec`/`fetchSpecT`/`fetchReqP` carry `ids.length ≤ 50`, the proxy's from `slotDec_short`);
+  `consensusSvc_repliesBounded` (`HandlersGrpc.lean`) is `Serve`'s `grpcRepliesBounded`.
+- **F7 (requests): the lemmas are done, the call sites are not.** `MsgSize.lean`: `idsShort` (≤ 50 ids of
+  ≤ 32 bytes), `propShort`, `encPM_len` (proposal `propShort`, fewer than `10^6` slots of short ids),
+  `encDecs_len`, `encDReq_len`, `encRR_len`, `encDResp_len` (all `< 2^32`). Left, at the switch's stubs
+  (`EspGrpc`'s `⌜(enc* m).length < grpcMsgMax⌝` premises): (a) FetchBatches (`Proposer/Fetch.lean`): ids
+  `≤ 50` is in `fetchReqP`; each `≤ 32` needs `fetchReqP` to carry `idsShort` (Usm: `decided_short` gives
+  the registrations, `regs_short` their length; move `regs_short`/`bregs_short` from `ReplySize.lean` to
+  `MsgSize.lean` so `Cons/Short` can return `idsShort`); (b) InformDecision (`Proposer/Fetch.lean`
+  `handleDecisionRequest`): `ds.length ≤ tickets.length < 10^6` (have) and each slot's `idsShort` from its
+  `decided` (a bigSepL form of `decided_short` at the proposer, which has `#Hinv`; wrap it in the heap
+  section as `RunProposeLemmas`' `rs_cons_init` does: a law stated under `GooseGlobalGS` does not
+  `imod` in a `HeapGS` proof otherwise); (c) the three ESP calls (`Proposer/Propose.lean`): `p.ids` from
+  `sent_short` of `pmFacts`' `evIn (.send ...)`, `p.batches` each `≤ 192` from `bregs_short`, their count
+  `≤ 50`: `bsP` is the request's `bs` (`bs.map id = ids`, `ids` an `init`'s: `init_short` on `#Hinit`) or
+  `[]` (track `bsP.length ≤ 50` where `Propose.lean` fixes `bsP`), the slots from (b)'s law.
+- **Fixed constants left** (step 6 must generalize them; h75's finding): `idsShort`'s 32 (F2, the
+  summaries of at most 5 replicas: with 255 replicas a summary id is ~1 KB, so bound a value's ids by
+  bytes, e.g. `(fStrs ids).length ≤ 2^11`, a summary being one id), F3's 192, the batch size 50 (the
+  code's, general). `encPM_len`/`encDecs_len` already take `slots.length < 10^6`, not 600.
+- **Note on `isplitl`/`isplitr`**: `isplitr` gives every hypothesis to the right goal (as Rocq's
+  `iSplitR`); `isplitr [Hs]` gives `Hs` to the right.
+
+**Left now, in order** (h72's list below, item 1 reduced to F7's call sites): F7 (a)-(c); then items 2-6
+below unchanged (`grpcRepliesBounded` is now `consensusSvc_repliesBounded`).
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
