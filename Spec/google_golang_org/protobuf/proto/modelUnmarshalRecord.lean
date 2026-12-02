@@ -3,7 +3,8 @@
 `models/protobuf-go/proto/model.go`) with the default options (`RecursionLimit` 0 or 10000, nothing
 else set: what `proto.Unmarshal` passes) into a `*walpb.Record` at `l` holding anything: `modelOf`
 dispatches to `PbModelUnmarshal`, whose post it is: the record decoded from `b` (`recDecodeC`), owned
-whole, and `nil`; or, when `b` does not decode, a non-nil error. #37 stage S3c2; Lean-first.
+whole, and `nil`; or, when `b` does not decode, its fresh `*pbcodec.Error` (since 2026-12-03). #37 stage
+S3c2; Lean-first.
 -/
 module
 
@@ -40,7 +41,9 @@ abbrev proto.modelUnmarshalRecord.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty) #l)))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       match recDecodeC bs with
-      | none => ⌜err ≠ GoInterface.nil⌝
+      | none => ∃ e : Loc,
+          ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
+          e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)
       | some c => ⌜err = GoInterface.nil⌝ ∗ recOwnC (GF := GF) l c }}
 
 end spec
