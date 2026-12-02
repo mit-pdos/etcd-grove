@@ -12,13 +12,14 @@ straight to its outboxes, plan §12.9); the invariant holds `CReachable S` (the 
 reachable), from which `CInv S` follows by M2's theorem (`epInv_cinv`: `cInv_reachable`); the wire's
 messages are the model's through `absMsg` (`epaxos/GhostDefs.lean`), stream by stream (`netOk`).
 
-**The steps** (the laws the handlers' proofs use, each a `CStep` of the authoritative system) are not
-here yet: B3's second half (`b3-design.md` §4). `ep_deliver` is blocked: the code does not deliver a
+**The steps** (the laws the handlers' proofs use, each a `CStep` of the authoritative system): so far
+`ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`; the handler, recovery, proposal and executor steps are
+B3's second half (`b3-design.md` §4). `ep_deliver` is blocked: the code does not deliver a
 stream in order, the model does (`b3-design.md` §0).
 -/
 module
 
-public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostBasic
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostSend
 
 @[expose] public section
 
@@ -218,6 +219,39 @@ theorem epInv_cinv (hI : ∀ T : Sys WCmd, Reachable T → Inv T) (γ : EpNames)
   iexists S
   iframe Ha Hrest
   ipureintro; exact hR
+
+/-! ## The ghost steps -/
+
+section steps
+variable (γ : EpNames) (E : CoPset) (i : Nat)
+
+/-- `BeTheLeader` (`CStep.beLeader`). -/
+theorem ep_beTheLeader (σ : RS) (hE : ↑protoN ⊆ E) (hi : i < nR) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗ £ 1 ={E}=∗
+      repFrag γ i { σ with isLeader := true } := by
+  rw [epInv_unseal]; unfold epInvDef repFrag
+  exact ep_beTheLeaderB γ protoN E i σ hE hi
+
+/-- The send update a handler hands to `SendMsg(to, w)` for the head `m` of its outbox, `w` the wire
+message (`absMsg w = some m`): inside (at `⊤`, holding `r.M`), the code-level `hand` step; the protocol
+layer's half and the framework's are appended together. `SendMsg` runs it only when the peer's writer
+is not `nil`; otherwise the caller takes `ep_sendLost`. -/
+theorem ep_sendUpd (to : Nat) (m : model.Msg WCmd) (rest : List (model.Msg WCmd)) (w : wmsg.Msg)
+    (hw : absMsg w = some m) (hne : i ≠ to) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ outboxFrag γ i to (m :: rest) -∗
+      sendUpd γ i to w (outboxFrag γ i to rest) := by
+  rw [epInv_unseal]; unfold epInvDef outboxFrag sendUpd
+  exact ep_sendUpdB γ protoN i to m rest w hw hne
+
+/-- `SendMsg` found the peer's writer `nil`, or the code skipped the peer (a `!r.alive(q)` or a
+thrifty `break`): nothing written, the code-level `hand` step drops the outbox head. -/
+theorem ep_sendLost (to : Nat) (m : model.Msg WCmd) (rest : List (model.Msg WCmd))
+    (hE : ↑protoN ⊆ E) (hne : i ≠ to) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ outboxFrag γ i to (m :: rest) ={E}=∗ outboxFrag γ i to rest := by
+  rw [epInv_unseal]; unfold epInvDef outboxFrag
+  exact ep_sendLostB γ protoN E i to m rest hE hne
+
+end steps
 
 end ghost
 

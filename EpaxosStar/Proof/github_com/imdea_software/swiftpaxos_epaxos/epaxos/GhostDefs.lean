@@ -184,6 +184,9 @@ def sysAuthRepB (γ : EpNames) (S : CSys) (i : Nat) : IProp GF :=
 def sysAuthB (γ : EpNames) (S : CSys) : IProp GF :=
   iprop([∗list] i ∈ List.range nR, sysAuthRepB γ S i)
 
+instance sysAuthB_timeless (γ : EpNames) (S : CSys) : Timeless (sysAuthB (GF := GF) γ S) := by
+  unfold sysAuthB sysAuthRepB chanAuthB; infer_instance
+
 def repFragB (γ : EpNames) (i : Nat) (σ : RS) : IProp GF :=
   iprop(⌜i < nR⌝ ∗ ∃ L : List RS, rsAuth (γ.proto.rep i) Qp.threeQuarters L ∗
     ⌜L.getLast? = some σ ∧ crtBelow L σ⌝)
@@ -215,13 +218,30 @@ def outsOkB (γ : EpNames) (i : Nat) (outs : List (Out WCmd)) : IProp GF :=
   iprop(([∗list] to ∈ List.range nR, outboxFragB γ i to (outs.filterMap (Out.sendTo to))) ∗
     curFragB γ i [] 0 ∗ [∗list] o ∈ outs, outOkB γ i o)
 
-/-- The streams' part of the invariant: per ordered pair of distinct replicas, the protocol layer's
-half of the wire list, its relation to the code-level system, and the delivered positions' tokens. -/
+/-- The stream `fr → to`'s part of the invariant: the protocol layer's half of the wire list, its
+relation to the code-level system, and the delivered positions' tokens. -/
+def netEntryB (γ : EpNames) (S : CSys) (fr to : Nat) : IProp GF :=
+  iprop(∃ (ws : List wmsg.Msg) (tags : List (Option Nat)) (dl : List Nat),
+    sentHalf γ fr to ws ∗ ⌜netOk S fr to ws tags dl⌝ ∗ [∗list] k ∈ dl, delivTok γ to fr k)
+
+/-- Nothing for a replica to itself (no self-sends). -/
+def netCellB (γ : EpNames) (S : CSys) (fr to : Nat) : IProp GF :=
+  if fr = to then iprop(True) else netEntryB γ S fr to
+
+/-- The streams' part of the invariant: per ordered pair of distinct replicas, `netEntryB`. -/
 def netInvB (γ : EpNames) (S : CSys) : IProp GF :=
-  iprop([∗list] fr ∈ List.range nR, [∗list] to ∈ List.range nR,
-    if fr = to then iprop(True) else
-      ∃ (ws : List wmsg.Msg) (tags : List (Option Nat)) (dl : List Nat),
-        sentHalf γ fr to ws ∗ ⌜netOk S fr to ws tags dl⌝ ∗ [∗list] k ∈ dl, delivTok γ to fr k)
+  iprop([∗list] fr ∈ List.range nR, [∗list] to ∈ List.range nR, netCellB γ S fr to)
+
+instance netEntryB_timeless (γ : EpNames) (S : CSys) (fr to : Nat) :
+    Timeless (netEntryB (GF := GF) γ S fr to) := by
+  unfold netEntryB; infer_instance
+
+instance netCellB_timeless (γ : EpNames) (S : CSys) (fr to : Nat) :
+    Timeless (netCellB (GF := GF) γ S fr to) := by
+  unfold netCellB; split <;> infer_instance
+
+instance netInvB_timeless (γ : EpNames) (S : CSys) : Timeless (netInvB (GF := GF) γ S) := by
+  unfold netInvB; infer_instance
 
 def epInvB (γ : EpNames) : IProp GF :=
   iprop(∃ S : CSys, sysAuthB γ S ∗ ⌜CReachable S⌝ ∗ kvHalf γ S.kv ∗

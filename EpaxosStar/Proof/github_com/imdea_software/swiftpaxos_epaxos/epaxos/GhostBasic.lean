@@ -32,6 +32,8 @@ abbrev csInit : CSys := CSys.init runThrifty
 /-- Replica `i`'s protocol state at the start. -/
 abbrev rsInit (i : Nat) : RS := RState.init runThrifty i
 
+instance csys_inhabited : Inhabited CSys := ⟨csInit⟩
+
 theorem csInit_rs (i : Nat) : csInit.core.rs i = rsInit i := rfl
 
 theorem csInit_kv : csInit.kv = (kvScan w8).init := by
@@ -356,9 +358,12 @@ theorem epInv_initB (γ : EpNames) :
     intro _ fr _
     apply BigSepL.bigSepL_mono
     intro _ to _
+    show _ ⊢ netCellB γ csInit fr to
+    unfold netCellB
     by_cases h : fr = to
     · simp only [h, ite_true]; exact .rfl
     · simp only [h, ite_false]
+      unfold netEntryB
       iintro H
       iexists [], [], []
       iframe H

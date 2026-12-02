@@ -46,6 +46,8 @@ class EpCfg where
   cfgWF : cfgD.WF
   /-- The model's replica count is the deployment's. -/
   cfg_n : cfgD.replicas.length = model.nR
+  /-- The model's `f` is the deployment's `F = (N - 1) / 2` (what `epaxos.New` is given). -/
+  cfg_f : model.fR = (cfgD.replicas.length - 1) / 2
 
 /-- The replica nodes (server `k`, replica `k - 2` of the deployment: the kit's numbering). -/
 def replicaNodes : List Nat := (List.range model.nR).map (· + 2)
@@ -84,6 +86,10 @@ theorem EpCfg.epBound : model.EpBound where
     have h := EpCfg.cfgWF.nr_le; have e := EpCfg.cfg_n
     simp only [epaxos_dist.Deploy.nr, epaxos_dist.maxReplicas] at h
     rw [model.nR_unfold] at e; omega
+  n_odd := by
+    have h := EpCfg.cfgWF.nr_odd; have e := EpCfg.cfg_n; have ef := EpCfg.cfg_f
+    simp only [epaxos_dist.Deploy.nr] at h
+    rw [model.nR_unfold] at e; rw [model.fR_unfold] at ef; omega
 
 instance (priority := low) EpCfg.instEpBound : model.EpBound := EpCfg.epBound
 
