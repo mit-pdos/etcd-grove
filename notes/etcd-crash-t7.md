@@ -298,3 +298,27 @@ in keep mode. The proof does a case split on `K` at the split before `r.start` (
 stop receive (in keep mode: the token comes out of `HSP`). Then `Start`/`start` over `srvBuiltGK`, `srvStop.keep`'s
 `HardStop`/`Stop` putting the token in the request, and `newRaftNode`'s post (today it gives `token γw.wal.stop`
 separately, so a keep-mode caller already gets `rnWalTokLK` plus the token for the keep: maybe no change).
+
+## G2-2 (2026-12-02, agent G2-2 of etcd-grove-03): checkpoint only, no Lean changed
+
+**START HERE.** Base `9816a95ca2` verified: full build green (build `20261202-015626-660226`), TCB matches the
+baseline (355/0/86), tier check ok. Steps 2-4 not started (context limit). The plan, worked out against the code:
+- **Vocabulary.** `rnWalTokLM K γ r := bif K then rnWalTokLK γ r else rnWalTokL γ r` (`InvRaftNode.lean`, with
+  `rnWalTokLM_split : rnWalTokLM K γ r ⊢ (bif K then emp else token γ.wal.stop) ∗ rnWalTokLK γ r`, the `false` case
+  `rnWalTokL_keep`); `srvStopReqK K s E ρ dd w := bif K then srvStopReq s E ρ dd ∗ token w else srvStopReq s E ρ dd`
+  (`InvRestart.lean`, with `srvStopReqK_split : srvStopReqK K … w ∗ (bif K then emp else token w) ⊢ srvStopReq … ∗
+  token w` and a `_wait` rfl lemma like `srvStopReq_wait`).
+- **`run` (step 2).** `isServerRunC` gets a trailing `(LW : IProp GF := rnWalTokL γn (srvRAddr s))` after `DQ`
+  (`"Hwtl" ∷ LW`; no other caller changes). `run.spec` adds `∀ K : Bool`, SP `srvStopReqK K s E ρ dd γn.wal.stop`,
+  LW `rnWalTokLM K γn (srvRAddr s)`. Proof (`EtcdServer__run.lean`): line ~1214 `rnWalTokL_keep` → `rnWalTokLM_split K`;
+  at the stop receive (~1652), before `iunfold srvStopReq at HSP`, `srvStopReqK_split K` on `HSP` and `Hwstop`. Only caller:
+  `start` (`EtcdServer__start.lean:667`), with K = false until step 3 (`simp only [srvStopReqK, rnWalTokLM, cond_false]`).
+- **`start`/`Start` (step 3).** `srvBuiltRC` and `isServerBuiltC` (`AuthCompRows.lean:215, 302`) take the same `LW`
+  (row 241); `start.spec`/`Start.spec` over `K` with `LW := rnWalTokLM K …`; `start` allocates the stop bag (line ~206),
+  `srvRunFieldsAt` (~456) and `Hright` (~240) at `srvStopReqK K … γn.wal.stop`. `srvStopRight`/`srvStopRightG`
+  (`InvRestart.lean`, sealed) get a trailing `(SR : IProp GF := srvStopReq s E ρ dd)` as the bag predicate;
+  `srvStopRight_eq_G`, `srvStopRight_dd` over `SR`. `HardStop.specG`'s proof is generic in the predicate (it only
+  sends): generalize it over `SR` (precondition `srvStopRightG … Img SR ∗ SR`); `HardStop.spec` over `K w` with
+  `SR := srvStopReqK K s E ρ dd w`. There is no `EtcdServer.Stop` spec; "Stop" in the brief means `HardStop`.
+  `srvStop.keep` itself needs no change.
+- **`newRaftNode` (step 4)** not checked yet.
