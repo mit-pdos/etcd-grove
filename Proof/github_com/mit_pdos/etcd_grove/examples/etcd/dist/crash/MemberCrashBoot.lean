@@ -34,6 +34,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberKeepSlot
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
 
 @[expose] public section
 
@@ -93,7 +95,7 @@ crash (P4-1's gap 2). Over named hypotheses only:
   fresh `γl` from `lease.lessorSlot_alloc`).
 No stop law (route (c): the member never stops; `holdForever`). (P4-16) Proved: the generation slot
 `memberGenSlot` (allocated with `memberGen` before the run, its token `γh` to the crash handler) and the crash
-handler (`memberKeepS_of_genSlot`, then `hcrash` at `atCtx L'`); the `sorry` is the run's WP alone. The plan: the boot allocates the slot `srvKeepInv`
+handler (`memberKeepS_of_genSlot`, then `hcrash` at `atCtx L'`). (P4-17) Proved: the run up to `MainLogger`'s call (registration rights, package initialization, the deployment's literal, `MainDeployment.wp_runR` → `MainDeploymentLogger.wp_runR`); the `sorry` is that call, `hML`: `MainLogger(cv, lg)` from the generation's address facts, the cluster's facts and the generation slot. The plan: the boot allocates the slot `srvKeepInv`
 (at `.first false false false` from the fresh areas and raft's initial state, or `.restart false` from the image),
 runs `NewServer` by `hNS`, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve` by `hServe`, `holdForever`;
 the slot's crash token `token γt` (`srvKeepInv_alloc`) goes to the crash handler, which opens the slot with it and
@@ -156,7 +158,47 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   · -- the run (P4-16: the remaining goal): the generation slot holds `memberGen`; the boot opens it at the step
     -- that runs `hboot` and allocates the keep slot, and closes it at the booted arm (`notes/etcd-crash-t7.md`
     -- § "P4-12"'s plan, § "P4-15" (b))
-    sorry
+    -- (P4-17) the package's registration rights, its initialization, the deployment's literal, then
+    -- `MainDeployment.wp_runR` → `MainDeploymentLogger.wp_runR`; the `sorry` is `MainLogger`'s call `hML`
+    imod (prometheus.regKeys_alloc (GF := etcdDistGF) server.regQs server_regQsOk) with ⟨%γreg, Hregs⟩
+    letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
+    ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) server.regQs $$ Hregs
+    ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
+    unfold serverProg
+    wp_apply (server.wp_initialize' Hfips _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+    · iframe
+    wp_bind (deploymentLit d)
+    iapply wp_deploymentLit
+    iintro %v #Hrepr
+    -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
+    let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d i ∗
+      memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
+      memberCrash.memberGenSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh
+        ⟨fl, lctx, nh, gs, th, cr⟩)
+    -- P4's remaining goal (P4-17): `MainLogger(cv, lg)` at a well-formed deployment from `Rg` (P4-12's plan:
+    -- `MainLogger.wp_runC true γl` at a fresh `γl`, the `NewServer` step `nsStepC` through the generation slot)
+    have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
+        {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+            zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ Rg }}
+          (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
+            (Val #lg))
+        {{ RET #(); True }} := by
+      sorry
+    wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜d.WellFormed⌝ -∗ Rg) v d i
+        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v d i m lg hm Hfips
+          (hML lg))) $$ [Htok]
+    · iframe; iframe #
+      iintro -
+      iunfold Rg
+      iunfold memberCrash.memberClusterFacts
+      isplitr
+      · iexact Hdf
+      isplitr
+      · iexact Hcf
+      iunfold memberCrash.memberGenSlot
+      iexact Hslot
+    ipureintro
+    rfl
   -- the crash handler: the generation slot's step (`memberKeepS_of_genSlot`), then the crash law
   iintro %L' %V' #Hcr Hosi Hrest Hic Hgs' Hlc
   imod memberCrash.memberKeepS_of_genSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh

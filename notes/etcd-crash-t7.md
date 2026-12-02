@@ -1012,3 +1012,27 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
 - Sorries 3 (P4, A, `clusterStartDCC`), unchanged in count; no axiom/opaque. Build/TCB: see below.
 - Checked: full build 20261202-213833-231331 (0 errors); `etc/tcb-report.py --check` matches. Stopped at the context
   limit (coordinator's order); no WIP beyond these notes.
+
+## P4-17 (2026-12-02, agent P4-17 of etcd-grove-03): P4's run proved up to `MainLogger`'s call
+
+**START HERE.**
+- **Done:** P4's run (`member_crash_boot`, `MemberCrashBoot.lean`) as `member_boot_dist`'s prefix: registration
+  rights (`regKeys_alloc`, `server_regQsOk`), `server.wp_initialize'` from `ownGoState ∅`, `wp_deploymentLit`, then
+  `etcd_dist.server.MainDeployment.wp_runR` (`R := ⌜d.WellFormed⌝ -∗ Rg`) → `MainDeploymentLogger.wp_runR`
+  (`wp_WellFormed`, `ConfigOf.wp_proof`). New imports: `server.AdequacyMember` (for the proved callee specs),
+  `server.MainDeploymentRun` (both allowed: `MemberCrashBoot` is linking).
+- **The one `sorry` left (P4's), narrowed to `hML`:** `∀ lg cv, d.WellFormed → {{ isPkgInit server ∗ zapLoggerOk lg
+  ∗ threadTok ∗ configRepr cv d i ∗ Rg }} MainLogger cv lg {{ RET #(); True }}`, where `Rg := memberDistFacts c d i ∗
+  memberClusterFacts (memberClD c d boot) ∗ memberGenSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB
+  KeepBc γh L` (all persistent; `isPkgInit proto` etc. by `iPkgInit`; the bounds are the Lean hypotheses `h1`-`h3`).
+- **Next (inside `hML`):** `wp_start`; `lease.lessorSlot_alloc` (fresh `γl`); `iapply MainLogger.wp_runC … true γl
+  cv lg d i m {c.γ with reg := c.reg idm} idm lm (c.view false) Hd hm Hdir hServe` with the callees as
+  `member_boot_dist` plugs them (`proxyEnvSet.wp_proof os.Getenv.wp_proofEnv`, `inCluster.wp_proof`, `serverConfig.
+  wp_proof …`, `EtcdServer.wp_Start`, `net.Listen.wp_proofProto …`, `NewPeerHandler_dist.wp_proof`,
+  `PeerServe_dist.wp_proof`, `ReadyNotify.wp_proof`, `holdForever.wp_proof time.Sleep.wp_proof`); `Hdir`,
+  `httpAddrAt` (`peerFactAt` from `memberDistFacts`' `peerAddrFactsAt`) as `MainLogger.lean:120-170`; `hServe` from
+  `hServe L` (`specCanon` at `K = true`, tie vacuous at auth off and `lm = .none`); then `nsStepC` (P4-15 (b): open
+  the slot with a step's `£ 2`, `bootMarshal_of_spec`, `hboot`, `srvKeepFirst_alloc`/`srvKeepRestart_alloc` +
+  `srvCrashImage_splitK`, `hNS`, close at the booted arm with `£ 1 ∗ token γt`; `isServerBuiltC_of_gapK`). Then
+  `clusterStartDCC`.
+- Sorries 3 (P4, A, `clusterStartDCC`), unchanged; no axiom/opaque. Checked: full build 20261202-215239-480235 (0 errors); `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok. Stopped at the context limit (coordinator), nothing uncommitted.
