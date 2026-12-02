@@ -239,7 +239,7 @@ def batchReg (γ : QNames) (x : GoString) (b : Batch) : IProp GF :=
   iprop(∃ e : RegEntry, ghostMapElem γ.reg x .discard e ∗ ⌜b = e.batch x ∧
     (e = .nil → x = go!"nil") ∧
     (e = .sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p) ∧
-    (∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ inputOk inp)⌝)
+    (∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ j < 20 ∧ inputOk inp)⌝)
 
 /-! ### Consensus -/
 

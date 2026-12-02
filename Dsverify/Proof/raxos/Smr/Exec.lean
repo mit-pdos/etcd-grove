@@ -259,7 +259,7 @@ validity is no longer assumed). -/
 def goodVal (v : GoString) : Prop := v ≠ [] ∧ v ≠ go!"nil"
 
 theorem goodVal_of_put (k v : GoString) (hinp : inputOk ⟨true, k, v⟩) : goodVal v :=
-  hinp.2 rfl
+  hinp.2.1 rfl
 
 theorem cmdPut_cmdOf (inp : KIn) (hinp : inputOk inp)
     (p : GoString × GoString) (h : cmdPut (cmdOf inp) = some p) :

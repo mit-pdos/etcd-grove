@@ -132,14 +132,15 @@ theorem wp_Gen (c j : w64) :
     generalize opid.bstr (toString (uint.nat j)) = D at hlen ⊢
     iapply HΦ
     ipureintro
-    refine ⟨⟨hkey, fun _ => ⟨by simp [kin], ?_⟩⟩, ?_⟩
+    refine ⟨⟨hkey, fun _ => ⟨by simp [kin], ?_⟩, ?_⟩, ?_⟩
     · intro h
       have := congrArg List.head? h
       simp [kin] at this
     · simp [kin]; omega
+    · simp [kin]; omega
   · iapply HΦ
     ipureintro
-    refine ⟨⟨hkey, fun h => by simp [kin] at h⟩, ?_⟩
+    refine ⟨⟨hkey, fun h => by simp [kin] at h, by simp [kin]⟩, ?_⟩
     simp [kin]; omega
 
 end strs

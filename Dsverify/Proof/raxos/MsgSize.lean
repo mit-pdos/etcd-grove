@@ -1,0 +1,214 @@
+/-
+**The sizes of QuePaxa's messages** (notes/quepaxa-plain-plan.md §8, "the size argument", F2-F3 and
+the encodings' arithmetic): the main tree's gRPC specs need every request's encoding below
+`grpcMsgMax` (`grpcInvokerOk`) and every reply's (`grpcRepliesBounded`), and the encodings
+(`Msg.lean`'s `enc*`) are bounded here from bounds on their parts:
+
+* the encodings' building blocks: a varint of a value below `2^64` is at most 10 bytes, a tag of a
+  field below 16 one byte, so `fVarint` is at most 11 bytes, `fBytes`/`fStr` add at most 11 to their
+  payload, and a flattened list of fields is at most its length times a bound of each;
+* F2: every registered id (`batchReg γ x b`) is at most 32 bytes (`"nil"`, an epoch summary of at
+  most 5 replicas, `opId c j` with `c < 6`, `j < 20`);
+* F3: every registered batch encodes to at most 192 bytes (its id, its sender, one command of at
+  most `1 + 8 + 64` bytes: `inputOk`'s key and value bounds, F1).
+-/
+module
+
+public import Dsverify.Proof.raxos.Proxy.SumPure
+public import Dsverify.Proof.raxos.Smr.OpId
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial.raxos.msg
+
+open Perennial.raxos.pure
+
+/-! ## The building blocks -/
+
+/-- A varint of a value below `128 ^ k` (`k ≥ 1`) is at most `k` bytes. -/
+theorem varint_len_pow : ∀ (k v : Nat), 1 ≤ k → v < 128 ^ k → (varint v).length ≤ k
+  | 0, _, h, _ => absurd h (by omega)
+  | k + 1, v, _, hv => by
+    rw [varint]
+    split
+    · simp
+    · rename_i hlt
+      simp only [List.length_cons]
+      have hk : 1 ≤ k := by
+        rcases Nat.eq_zero_or_pos k with h0 | h0
+        · subst h0; simp at hv; omega
+        · exact h0
+      have := varint_len_pow k (v / 128) hk (by rw [Nat.pow_succ] at hv; omega)
+      omega
+
+/-- A varint of a value below `2^64` is at most 10 bytes. -/
+theorem varint_len (v : Nat) (h : v < 2 ^ 64) : (varint v).length ≤ 10 :=
+  varint_len_pow 10 v (by omega) (by
+    have : (2 : Nat) ^ 64 ≤ 128 ^ 10 := by decide
+    omega)
+
+/-- A varint of a value below `128` is one byte. -/
+theorem varint_len_small (v : Nat) (h : v < 128) : (varint v).length = 1 := by
+  rw [varint, dite_eq_left_iff.mpr (fun h' => absurd h h')]; rfl
+
+theorem u64_lt (x : Int) : u64 x < 2 ^ 64 := by
+  unfold u64
+  have h1 : 0 ≤ x % 2 ^ 64 := Int.emod_nonneg _ (by decide)
+  have h2 : x % 2 ^ 64 < 2 ^ 64 := Int.emod_lt_of_pos _ (by decide)
+  omega
+
+/-- A tag of a field below 16 is one byte. -/
+theorem tag_len (num typ : Nat) (hn : num < 16) (ht : typ < 8) : (tag num typ).length = 1 := by
+  unfold tag; exact varint_len_small _ (by omega)
+
+theorem fVarint_len (num : Nat) (x : Int) (hn : num < 16) : (fVarint num x).length ≤ 11 := by
+  unfold fVarint
+  split
+  · simp
+  · simp only [List.length_append]
+    rw [tag_len num 0 hn (by omega)]
+    have := varint_len (u64 x) (u64_lt x)
+    omega
+
+theorem fBytes_len (num : Nat) (b : List w8) (hn : num < 16) (hb : b.length < 2 ^ 64) :
+    (fBytes num b).length ≤ b.length + 11 := by
+  unfold fBytes
+  simp only [List.length_append]
+  rw [tag_len num 2 hn (by omega)]
+  have := varint_len b.length hb
+  omega
+
+theorem fStr_len (num : Nat) (s : GoString) (hn : num < 16) (hs : s.length < 2 ^ 64) :
+    (fStr num s).length ≤ s.length + 11 := by
+  unfold fStr
+  split
+  · simp
+  · exact fBytes_len num s hn hs
+
+theorem fBool_len (num : Nat) (b : Bool) (hn : num < 16) : (fBool num b).length ≤ 2 := by
+  unfold fBool
+  split
+  · simp only [List.length_append]
+    rw [tag_len num 0 hn (by omega), varint_len_small 1 (by omega)]; omega
+  · simp
+
+/-- A flattened list of parts, each at most `B` bytes, is at most `length * B` bytes. -/
+theorem flatten_map_len {α : Type} (l : List α) (f : α → List w8) (B : Nat)
+    (h : ∀ a ∈ l, (f a).length ≤ B) : ((l.map f).flatten).length ≤ l.length * B := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_cons]
+    have h1 := h a (by simp)
+    have h2 := ih (fun x hx => h x (by simp [hx]))
+    rw [Nat.succ_mul]; omega
+
+theorem fStrs_len (num : Nat) (ss : List GoString) (B : Nat) (hn : num < 16) (hB : B < 2 ^ 63)
+    (h : ∀ s ∈ ss, s.length ≤ B) : (fStrs num ss).length ≤ ss.length * (B + 11) := by
+  unfold fStrs
+  exact flatten_map_len ss (fBytes num) (B + 11) (fun s hs =>
+    Nat.le_trans (fBytes_len num s hn (by have := h s hs; omega)) (by have := h s hs; omega))
+
+/-! ## F2: registered ids -/
+
+/-- A number below `10 ^ (k + 1)` has at most `k + 1` decimal digits (`KitGen.lean`'s). -/
+theorem decStr_len_le : ∀ (k n : Nat), n < 10 ^ (k + 1) → (decStr n).length ≤ k + 1
+  | 0, n, h => by
+    rw [opid.decStr_eq, opid.bstr_toString_rec, if_pos (by simpa using h)]; simp
+  | k + 1, n, h => by
+    rw [opid.decStr_eq, opid.bstr_toString_rec]
+    split
+    · simp
+    · have := decStr_len_le k (n / 10) (by rw [Nat.pow_succ] at h; omega)
+      rw [opid.decStr_eq] at this
+      simp; omega
+
+/-- **F2**: a registered id is at most 32 bytes. -/
+theorem regId_len (x : GoString) (e : RegEntry)
+    (hnil : e = .nil → x = go!"nil")
+    (hsum : e = .sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p)
+    (hop : ∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ j < 20 ∧ inputOk inp) :
+    x.length ≤ 32 := by
+  cases e with
+  | nil => rw [hnil rfl]; decide
+  | sum =>
+    obtain ⟨p, hx, hp⟩ := hsum rfl
+    rw [hx, summaryId_length p (sumPerm_small p hp)]
+    have := sumPerm_length p hp
+    omega
+  | op c j inp q t =>
+    obtain ⟨hx, hc, hj, -⟩ := hop c j inp q t rfl
+    rw [hx, opid.opId_length]
+    have h1 := decStr_len_le 1 (21 + c) (by omega)
+    have h2 := decStr_len_le 1 j (by omega)
+    omega
+
+/-! ## F3: registered batches -/
+
+/-- A batch's encoding from bounds on its id and its commands. -/
+theorem encBatch_len (b : Batch) (B : Nat) (hB : B < 2 ^ 32) (hid : b.id.length ≤ 32)
+    (hcmds : b.cmds.length ≤ 1) (hcmd : ∀ m ∈ b.cmds, m.length ≤ B) :
+    (encBatch b).length ≤ B + 22 + 11 + 43 := by
+  unfold encBatch
+  simp only [List.length_append]
+  have h1 := fVarint_len 1 b.sender (by omega)
+  have h3 := fStr_len 3 b.id (by omega) (by omega)
+  have h2 := flatten_map_len b.cmds (fun m => fBytes 2 (encSingle m)) (B + 22) (fun m hm => by
+    have hm' := hcmd m hm
+    have hs : (encSingle m).length ≤ m.length + 11 := fStr_len 1 m (by omega) (by omega)
+    have := fBytes_len 2 (encSingle m) (by omega) (by omega)
+    omega)
+  have : b.cmds.length * (B + 22) ≤ B + 22 := by
+    rcases (show b.cmds.length = 0 ∨ b.cmds.length = 1 by omega) with h | h <;> rw [h] <;> omega
+  omega
+
+/-- **F3**: a registered batch encodes to at most 192 bytes. -/
+theorem regBatch_len (x : GoString) (e : RegEntry)
+    (hnil : e = .nil → x = go!"nil")
+    (hsum : e = .sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p)
+    (hop : ∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ j < 20 ∧ inputOk inp) :
+    (encBatch (e.batch x)).length ≤ 192 := by
+  have hx := regId_len x e hnil hsum hop
+  cases e with
+  | nil =>
+    refine Nat.le_trans (encBatch_len _ 32 (by omega) (by simp [RegEntry.batch, nilBatch])
+      (by simp [RegEntry.batch, nilBatch]) (fun m hm => by simp [RegEntry.batch, nilBatch] at hm))
+      (by omega)
+  | sum =>
+    refine Nat.le_trans (encBatch_len _ 32 (by omega) hx (by simp [RegEntry.batch])
+      (fun m hm => by simp [RegEntry.batch] at hm; subst hm; exact hx)) (by omega)
+  | op c j inp q t =>
+    obtain ⟨-, -, -, hk, -, hv⟩ := hop c j inp q t rfl
+    refine Nat.le_trans (encBatch_len _ 73 (by omega) hx (by simp [RegEntry.batch])
+      (fun m hm => ?_)) (by omega)
+    simp [RegEntry.batch] at hm; subst hm
+    unfold cmdOf
+    split <;> simp [hk, keyLen] <;> omega
+
+end Perennial.raxos.msg
+
+namespace Perennial.raxos
+
+open Iris Iris.BI Iris.ProofMode Perennial.raxos.pure Perennial.raxos.msg
+
+section reg
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **F2, F3 of a registered batch**: its id is at most 32 bytes, its encoding at most 192. -/
+theorem batchReg_short (γ : QNames) (x : GoString) (b : Batch) :
+    batchReg (GF := GF) γ x b ⊢ ⌜x.length ≤ 32 ∧ (encBatch b).length ≤ 192⌝ := by
+  unfold batchReg
+  iintro ⟨%e, -, %h⟩
+  ipureintro
+  obtain ⟨hb, hnil, hsum, hop⟩ := h
+  subst hb
+  exact ⟨regId_len x e hnil hsum hop, regBatch_len x e hnil hsum hop⟩
+
+end reg
+
+end Perennial.raxos

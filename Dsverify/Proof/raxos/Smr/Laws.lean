@@ -60,7 +60,7 @@ theorem batchReg_shape (γ : QNames) (x : GoString) (b : Batch) :
     obtain ⟨p, hx, hp⟩ := hsum rfl
     refine ⟨by rw [hx]; exact sumid.summaryId_ascii p, Or.inr (Or.inl ⟨rfl, p, hx, hp⟩)⟩
   | op c j inp q t =>
-    obtain ⟨hx, hc, hinp⟩ := hop c j inp q t rfl
+    obtain ⟨hx, hc, -, hinp⟩ := hop c j inp q t rfl
     subst hx
     exact ⟨opid.opId_ascii c j, Or.inr (Or.inr ⟨rfl, ⟨c, hc, rfl⟩, inp, hinp, rfl⟩)⟩
 
@@ -365,7 +365,7 @@ theorem op_register (γ : QNames) (E : CoPset) (hE : ↑smrN ⊆ E) (c n : Nat)
     refine ⟨rfl, (fun h => by cases h), (fun h => by cases h), ?_⟩
     intro c' j' inp' q' t' h
     cases h
-    exact ⟨rfl, hcn.1, hinp⟩
+    exact ⟨rfl, hcn.1, hcn.2, hinp⟩
   iexists c, n, q, tok
   iframe # ∗
 
