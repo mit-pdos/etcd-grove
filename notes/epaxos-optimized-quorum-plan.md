@@ -2239,6 +2239,116 @@ the code-level invariant holds of every reachable `CSys`. Under it: `invExec_rea
 **Left (for B2/B3):** the Iris side (prophecies, `absMsg`, `ExecModel`); the `alive` finding (§12.9 Open)
 is unchanged: every `CStep` takes one `alive`, as M1.
 
+### 12.11 B3 first half: EpCfg restructured, the ghost state over CSys, E's framework copies (h145, 2026-12-02)
+
+Branch `epaxos-star-m3d/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3d, off `epaxos-star-m3c`
+6c2d7110d3). Design: h145's `b3-design.md`. No `sorry`, no axiom; `lake build EpaxosStar` green,
+`etc/copy-part.py --check`, `etc/tier-check.py --check` ok. Nothing of M1 changed.
+
+**Finding (blocks `GhostDeliver`; for the lead).** The code does not deliver a peer stream in order, the
+model does. `replica/replica.go` l. 499-509: `replicaListener` hands each message to the run loop through a
+goroutine of its own (`go func(obj) { time.Sleep(...); p.Chan <- obj }(obj)`) and the message type's
+channel; `epaxos.go`'s `run` `select`s among the ten channels. So the run loop can handle a stream's
+messages in any order (e.g. Commit(x) before the PreAccept(x) sent before it; Accept/Commit(x, b) before
+Validate(x, b)). M1's `Step.deliver` (and `CStep.deliver`) take only the head of `net fr to`; losing the
+earlier ones to deliver a later one leaves the code's later handling of them with no model step. M2's
+A-net stream-order fact (§11.2, `Prep.lean`) uses the order. Options: (a) M1: deliver/lose any message of
+the stream (a bag per ordered pair; still at most once per position), M2's FIFO arguments redone by
+causality (the explorer's non-FIFO runs found no violation); (b) Go: one channel per stream, no
+goroutine per message (a change to the framework EPaxos* left alone). The ghost layer is ready for (a):
+the stream relation `netOk` tags each handed message with its wire position, so delivering position k is
+removing its entry, wherever it is.
+
+**h130's restructuring (done).** `examples/epaxosnet/{DeployDefs,AddrFacts,EpCfg}` are the part's own:
+the deployment record is `epaxos_dist.Deploy` (declared in `DeployDefs`, the statement's three fields), so
+nothing below the driver imports the statement; `MinReplicas` 3; `EpCfg` gains `cfg_f : fR = (N - 1) / 2`
+and `epNOf`'s `e = min F ((N - F + 1) / 2)` (Go's `fastFailuresFor` default); `EpCfg.epBound`. B4's
+statement keeps its `Deployment` and maps it to `Deploy` field by field. `Model/Bound.lean`'s `EpBound`
+gains `n_odd : n = 2f + 1`, with `nR_eq`, `fR_ge` (1), `fR_le`, `nR_cases` (3, 5, 7), `cyc_nodup`.
+
+| file | what |
+|---|---|
+| `epaxos/GhostLib.lean` | `Pos.Countable` of the model's records over a countable command (`Msg` via a sum), `RState WCmd` encoded by field (`RS`, `encRS`), the fractional mono-list `rsAuth`/`rsLb`/`rsIdx`, `allocFun` |
+| `epaxos/GhostDefs.lean` | `absMsg : wmsg.Msg → Option (Msg WCmd)` (beacons `none`, `sint.Z`, statuses 5 ↦ 4, `committedDeps` dropped, ValidateOK zipped); `netOk` (per stream: `net = mid ++ outbox`, `mid` tagged by wire position or `none` = dropped, positions tagged xor delivered); bodies `sysAuthB` (per replica: 1/4 of the state list, outbox and `cur` halves, the channel authority), `repFragB`, `crtLbB` (`Int`), `inChanB`, `outboxFragB` (model messages), `curFragB`, `repIdleB`, `outsOkB`, `netEntryB`/`netCellB`/`netInvB`, `epInvB`; laws (agree, excl, update, chan tokens) |
+| `epaxos/GhostBasic.lean` | `runThrifty` (= `true`: `epaxos.New` passes it), `csInit`, `rsInit`, `sys_updateB`, `crtLb_*B`, `inChan_subB`, `outbox_*B`, `cur_agreeB`, `sys_allocB`, `epInv_initB` |
+| `epaxos/GhostSimple.lean` | `epInvB_close`, `ep_beTheLeaderB` (`CStep.beLeader`) |
+| `epaxos/GhostSend.lean` | `netOk_drop`/`netOk_write`, `netInvB_acc`, `ep_sendUpdB` (written: `CStep.hand`, wire appended, tagged), `ep_sendLostB` (dropped: tagged `none`; also the lead's (c′) skipped peers) |
+| `Interface/EpaxosGhost.lean` | the API over CSys: `protoN`, `sysAuth`, `repFrag`, `crtLb`, `inChan`, `outboxFrag`, `curFrag`, their laws, `repIdle`, `sys_alloc`, `outOk`/`outsOk`, `epInv` (sealed: `∃ S, sysAuth ∗ ⌜CReachable S⌝ ∗ kv ∗ fired ∗ streams ∗ ops`), `epInv_init`, `epInv_cinv` (`CInv S` from M2's theorem `hI`), `ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`, `epRepStart` |
+| copies | `Interface.Client`; `replica.Results`, `master.Results`, `NetRpc.{Bindings,Calls,Methods,Specs}` and their closures (`Interface.{ConnBuf,Registry,Replica,ReplicaSpec}`, 28 `replica.*`, 9 `master.*`) |
+| own (were copies) | `replica.Quorum`, `replica.New` (`nR_cases`/`fR` with N = 3: three cases) |
+
+**Design decisions.** The invariant holds `CReachable S`, not `CInv S`: reachability is kept by each ghost
+step by `CReach.step`, needs no M2, and `epInv_cinv` gives `CInv` from M2's theorem as a premise. The
+outbox fragments hold model messages; `SendMsg`'s update takes the wire message with `absMsg w = some m`.
+No pending-broadcast fragment (`ProtoNames.pend` unused).
+
+**Left (B3's second half).** The handler step (`CSys.handle` from idle: outboxes, re-proposal tokens
+minted, `Mono.crt` for `crtLb`, generic over propose/recover/deliver), `ep_recover`, `ep_propose`,
+`ep_clientPropose` (the ops and escrows), the executor's steps (`ep_execSCC`, `ep_execCmd` with the escrow
+firing from `S.kv`, `ep_instDone`, `ep_execBump`), the `lose` of a dropped/delivered head, `ep_deliver`
+(after the FIFO decision), `ModelFacts`/`ExecModel`/`ExecFacts`'s new counterparts, `Interface.EpaxosRep`
+(B0), then the epaxos package's copies.
+
+**Lessons.** `lake build --keep-going` does not exist. `iinv` at `⊤` without a credit needs the opened
+parts timeless (instances for `sysAuthB`, `netInvB`) and `Inhabited CSys` (`▷ ∃`). `iframe` does not see
+through `let S' := …` record projections (`S'.fired`): `rw [show S'.fired = S.fired from rfl]` first.
+
+**Open (lead, 2026-12-02): h145's FIFO finding.** The code hands each peer message to the run loop through
+its own goroutine and one channel per message type (`replica/replica.go` ~499-509), so a stream is not
+delivered in order; M1 delivers FIFO and M2's stream-order facts use it (the old `Epaxos/` model delivered
+at most once in any order). Investigated (helper h148): the code is safe under any at-most-once reordering (guards on status and ballot; the Validate-before-Accept/Commit fact holds by causality: Accept/Commit at b only after ValidateOKs from all of Q); five deterministic reorder tests and a non-FIFO explorer (378k runs, 0 violations). Lead decision (#76 7356282213): M1's network becomes a bag (deliver/lose any message of a stream), no Go change; M2 re-proved by helper h150 (Prep.lean's stream order replaced by a causality invariant).
+
+**Lead decision (2026-12-02) on h140's `alive` finding:** option (c′) (helper h146's analysis): M1's
+`bcastAcceptOf` sends to all N - 1 peers whatever `thrifty`; deliver/recover steps take `alive := fun _ =>
+true`; the code's sends are a subsequence of the model's, the skipped ones dropped by the ghost
+`CStep.hand` drop (then `CStep.lose`); `hPropose` keeps a real `alive` (one broadcast, each peer read once).
+Applied (h149, 270a87f786): `bcastAcceptOf` sends to `bcastTo σ alive (nR - 1)`; no proof file changed (every lemma about it was generic in the recipient list).
+
+### 12.12 B3 second half: the handler, recovery, proposal and executor ghost steps over CSys (h151, 2026-12-02)
+
+Branch `epaxos-star-m3d/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3d), on h145's §12.11. No
+`sorry`, no axiom, nothing of M1 or `Model/Proof/` changed; `lake build EpaxosStar` green,
+`etc/copy-part.py --check`, `etc/tier-check.py --check` ok.
+
+| file | what |
+|---|---|
+| `epaxos/GhostStep.lean` | `handle_outbox`, `netOk_handle` (a handler's sends enter `core.net` and the outbox together: the stream relation is kept), `netOk_congr`, `netInvB_congr_iff`, `outboxes_update`, `toks_outOk`; **`ghost_handleB`** (authority: replica `i` idle → state `σ'`, outboxes the outputs' sends, channel grown by the re-proposals, tokens minted, `S.handle (S.core.apply i σ' outs)`); **`ep_handleB`** (generic over the code-level step, closes the invariant); **`ep_recoverB`** (`CStep.recover` from `crtLb`, `alive := fun _ => true` per (c′); `crtInstance` monotone by `Mono.hRecover`) |
+| `epaxos/GhostPropose.lean` | `inPre_scanOk` (`clientPropose`'s `scanOk` discharged from the connection's `inPre`), `cmdOf_isNone`, `addOps`/`addOps_reach` (the fresh proposals as `CStep.clientPropose` steps), `chan_consume`, `batch_split`, `fresh_vals`/`ops_vals`/`fresh_ids`, `sysAuthB_chan_set`, `proposeMid`/`propose_eq` (`CSys.propose` = channel/owner update, then `handle`); **`ep_proposeB`** (with the handler's `alive`, M2's `hI` for the re-proposals' commands via `InvExec.chanOps`); **`ep_clientProposeB`** (one proposal into the channel alone, its channel token minted) |
+| `epaxos/GhostExec.lean` | `readyAt`/`sccReadyAt` (`CSys.sccReady` read off the fragments), `lexecAt` (= `S.lexec i`, `lexecAt_eq`), `eutOf_bump`/`eutOf_get`, `outOf_congr_lp`, `inPre_rangeOk`, `kv_step_det`; **`exec_out`** (pure: a command step fires nothing — then a non-NONE slot's op already fired with `outOf (S.lexec i) c` — or fires the slot's op `p`, a client op of `S.ops`, unfired before, by the kv model's step, with that output; from `exec_first`/`exec_again`/`slot_info`/`tokSlot`); `slotFiredB`; `ghost_execB`, `ep_execB` (generic executor step); **`ep_execSCCB`, `ep_execCmdB`** (escrow firing; post `slotFiredB`: the reply's `fired` witness for the slot's proposal), **`ep_instDoneB`, `ep_execBumpB`** |
+| `Interface/EpaxosGhost.lean` | + `exFrag`, `ep_recover`, `slotFired`, `ep_execSCC`, `ep_execCmd` (takes `hI`), `ep_instDone`, `ep_execBump`; `sys_alloc` and `epRepStart` give each replica `exFrag γ i [] eutInit` |
+| `Interface/EpaxosRep.lean` (new; B0's file, only these so far) | `ep_propose` (takes `hI`), `ep_clientPropose` |
+
+**Design change to h145's ghost state (for the lead): the executor's log and `ExecedUpTo` are tracked.**
+`CSys.sccReady` (hence `CStep.execSCC`) and the code's status EXECUTED ("in `execLog`", §12.9) need
+`S.execLog i`, and `CStep.execBump` needs `S.execedUpTo i`; no fragment held them. Added: per replica a
+ghost variable at the otherwise unused name `ProtoNames.pend i` holding `(S.execLog i, eutOf S i)`
+(`eutOf S i = (List.range nR).map (S.execedUpTo i)`), halves in `sysAuthRepB` (5th conjunct) and
+`exFragB γ i log eut` (the replica's; its lock invariant will hold it, with `repFrag`). `sameAt` gains
+`execLog`/`execedUpTo`; `sysAuthB_chan_mono`, `sys_updateB`, `outbox_updateB` (and the interface's
+`sys_update`, `sys_update_norep`, `outbox_update`) take `hex : S'.execLog = S.execLog ∧ S'.execedUpTo =
+S.execedUpTo`. The store is not tracked: it is the replay of the executed sequences (`InvExec.storeOk`),
+read off the fragments as `lastPut (lexecAt σ log cur idx k)`. `ep_execBump` holds `curFrag` too (the scan
+runs under the lock; drop it if the code's scan does not).
+
+**The command step's reply.** CSys has no reply outputs; `ep_execCmd`'s post `slotFired γ w idx c
+(outOf (lexecAt σ log (x :: rest) idx) c)` says: unless `c` is NONE, if `w.lb`'s proposals have one at
+`idx`, it has fired with the command's output against the replica's executed sequences
+(`InvExec.ownerLb` makes it the slot's op). With `storeOk`, that output is what `Execute` on the store
+returns (ExecFacts' `reply_ok` counterpart, left).
+
+**Left (B3 end, B0).** `ep_deliver` and the ghost `lose` (after h150's bag network); the new
+`ModelFacts` (handlers' results as record updates, per the new `State.lean`), `ExecModel` (`gr` over
+`(σ, log)`, `ExRel`, `sort_eq_sccSort` for `sccSort`'s `Int` seqs), `ExecFacts` (`reply_ok`: the store's
+`Execute` result against `outOf (lexecAt …)`, i.e. `storeOk` read off the fragments); `Interface.EpaxosRep`'s
+heap side (`ownRep`, the lock invariant with `repFrag ∗ exFrag ∗ repIdle`, `isReplica`); then the epaxos
+package's copies (none became copyable yet: every old epaxos-package proof above `Ghost*` names the old
+`RState`/`Sys`).
+
+**Lessons.** `iinv` (its side-condition `simp`) unfolds `Option.getD` in the goal: a `generalize`/`rw` of
+`(w.cmds.getD []).getD idx default` after it finds nothing; do it before `iintro`. `rw [e]; rfl` errors
+"no goals" when `rw` closes the goal; `try rfl`. A unification hole for the `S` of `netOk_congr` was
+solved to the wrong system (`Sm` instead of `S`): give it (`(S := S)`).
+
 ## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
 
 *Helper h133 of i76, branch `gryff-star-g0b/2026-12-02` (off `lean` 95d456c06f). Go only: no Lean, no
