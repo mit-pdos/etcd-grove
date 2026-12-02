@@ -22,7 +22,7 @@ No statement or proof imports this module: its local axioms are in no trust base
 module
 
 public import Dsverify.Spec.raxos.examples.quepaxanet.TopLevelRobustness
-public import Dsverify.Proof.github_com.go_redis.redis.v8.InitInstancesLinked
+public import Proof.github_com.go_redis.redis.v8.InitInstancesLinked
 public import Dsverify.Proof.google_golang_org.grpc.InitInstancesLinked
 
 @[expose] public section

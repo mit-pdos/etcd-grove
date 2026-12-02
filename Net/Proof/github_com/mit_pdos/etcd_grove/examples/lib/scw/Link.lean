@@ -1,7 +1,7 @@
 /-
 `examples/lib/scw`'s linked results (notes/scw.md): `wp_AddrOk`, `AddrOk`'s proof applied to
 `decimal`'s, the callee every self-checking workload's `WellFormed` proof takes (vr's, paxos's,
-swiftpaxos's, craq's `Link.lean`).
+swiftpaxos's, craq's, rabia's `Link.lean`).
 -/
 module
 

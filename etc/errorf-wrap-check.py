@@ -84,7 +84,7 @@ REVIEWED_INIT = {
     # (dsv-rabia, 2026-11-23) gogo-generated `ErrInvalidLengthMessage`/`ErrIntOverflowMessage`/
     # `ErrUnexpectedEndOfGroupMessage = fmt.Errorf("proto: ...")` (constants without `%`); its
     # `var _ = fmt.Errorf` is a function value, not a call
-    'Dsverify/Proof/rabia/internal/message/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
+    'Rabia/Proof/rabia/internal/message/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
 }
 
 

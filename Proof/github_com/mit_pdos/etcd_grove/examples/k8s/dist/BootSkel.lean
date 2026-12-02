@@ -127,7 +127,7 @@ is well-formed: D7, the members boot as in etcd-dist); each machine's `FsInit`
 from the statement's `ServerStart`/`ClientStart`, the network's start from `Robust`'s own initial states. -/
 theorem k8s_safe_nocrash_of_boot (HS : K8sBootNC) (HB : K8sBootNCBad) :
     k8s_robust_nocrash.spec := by
-  intro _ _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hfips
+  intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hfips
   have HI := etcdNetExts_initP g (machines d σs σo σn)
     (fun m hm => machines_fsInit Hσs.2 Hσo.2 Hσn.2 Hσs.1 hm)
   have Hp : BootPremises d σs σo σn := ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩

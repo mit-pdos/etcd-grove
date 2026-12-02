@@ -8,7 +8,7 @@ Its fact (`Base.lean`): `rander` holds the default reader (`crypto/rand.Reader`'
 (`encoding/binary`, `sync`, `time`, `io`, `crypto/rand`) and runs its variables' translated
 initializers (`timeNow = time.Now`, `xvalues`' array literal, `rander = rand.Reader`, `poolEnabled =
 false`, `poolPos = randPoolSize`). It takes the condition on `GODEBUG`'s `fips140` setting
-(`Hfips`) that `crypto/rand`'s initializer takes (Perennial's `crypto.rand.initialize'.spec`: it runs
+(`hfips`) that `crypto/rand`'s initializer takes (Perennial's `crypto.rand.initialize'.spec`: it runs
 `crypto/internal/fips140`'s). (google/uuid v1.3.1 since 2026-12-02; until then its model, models/uuid,
 whose one variable was `xvalues`; until dsv-retire-2, 2026-11-25, names only, its `wp_initialize'` a
 trust-boundary axiom.)
@@ -50,7 +50,9 @@ namespace github_com.google.uuid
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 100000 in
-theorem wp_initialize'_lb [HasExt reflectExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.github_com.google.uuid get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -78,7 +80,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (Hfips : crypto.fips140.godebugFip
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Mutex) nodeMu _ as HnodeMu
   wp_apply wp_GlobalAlloc (V := github_com.google.uuid.UUID) Nil _ as HNil
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.crypto.rand _root_.Perennial.crypto.rand.initialize'
-      EtcdGrove.ExternalInit.crypto_rand (_root_.Perennial.crypto.rand.wp_initialize' Hfips) _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+      EtcdGrove.ExternalInit.crypto_rand (_root_.Perennial.crypto.rand.wp_initialize' hfips) _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
       EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
@@ -102,13 +104,15 @@ theorem wp_initialize'_lb [HasExt reflectExt] (Hfips : crypto.fips140.godebugFip
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' [HasExt reflectExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.github_com.google.uuid get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing get_is_pkg_init ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.google.uuid }} :=
-  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize'_lb Hfips get_is_pkg_init Hinit)
+  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize'_lb hfips get_is_pkg_init Hinit)
 
 
 end github_com.google.uuid

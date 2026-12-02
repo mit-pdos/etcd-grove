@@ -11,6 +11,9 @@ are free are no longer premises, the program checks them; the etcd file semantic
 `HEnv` (`EtcdVerifyOff`, over the opaque value `etcdVerifyEnv`: no Lean proof can establish it, but its
 value predicate holds of the unset variable, `etcdVerifyOffValue_unset`; `etc/premise-witness-baseline.txt`);
 `Hsort`, an Iris contract, is left out by `premise_sat%` itself. Checked by `etc/premise-witness.py`.
+
+The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
+is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
 -/
 module
 
@@ -30,12 +33,14 @@ attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdF
 
 open Robustness Fs
 
-theorem mvccfull_robust.premisesSat : premise_sat% mvccfull_robust.spec without [HEnv] := by
+theorem mvccfull_robust.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% mvccfull_robust.spec without [HEnv] := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())),
     ⟨((), (), ((), ())), ∅⟩, fsInit_fsOneRoot _ hr, 0, List.mem_singleton.2 rfl,
-    (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())))
+    hfips, (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())))
       (g := ⟨((), (), ((), ())), ∅⟩) (fresh_freshState _) (by exts_init)
       (by first
         | exts_init

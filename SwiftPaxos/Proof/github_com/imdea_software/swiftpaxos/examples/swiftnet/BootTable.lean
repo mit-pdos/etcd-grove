@@ -468,7 +468,7 @@ theorem wf_crypto_internal_fips140 {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_crypto_internal_sysrand {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.crypto.internal.sysrand G :=
-  And.intro h.e_crypto_internal_sysrand ⟨wf_internal_gomodel h, wf_syscall h, True.intro⟩
+  And.intro h.e_crypto_internal_sysrand ⟨wf_internal_gomodel h, True.intro⟩
 
 theorem wf_crypto_internal_fips140_drbg {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.crypto.internal.fips140.drbg G :=
@@ -909,7 +909,7 @@ theorem wfO_crypto_internal_fips140 {G : GoString → IProp GF} (h : BootG G) (S
 theorem wfO_crypto_internal_sysrand {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.sysrand (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.sysrand ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_crypto_internal_sysrand) ⟨wfO_internal_gomodel h S hS, wfO_syscall h S hS, True.intro⟩
+    h.e_crypto_internal_sysrand) ⟨wfO_internal_gomodel h S hS, True.intro⟩
 
 theorem wfO_crypto_internal_fips140_drbg {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.fips140.drbg (gOff S G) :=

@@ -133,8 +133,12 @@ def etcd_restart_robust_single_process.spec : Prop :=
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
     (HEnv : EtcdVerifyOff)
-    -- `GODEBUG` `fips140` off (`crypto/sha1`, with which `bootstrap` computes the member ids)
-    (Hfips : crypto.fips140.GodebugFips140Off)
+    -- `GODEBUG` `fips140` unset or off, at the process's start (Go reads it once, at
+    -- `crypto/internal/fips140`'s `init`, which raft's `crypto/rand` import reaches; another value
+    -- panics there or turns on FIPS mode, which the models do not describe; and `crypto/sha1`, with
+    -- which `bootstrap` computes the member ids, panics in `fips140=only` mode)
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅)),

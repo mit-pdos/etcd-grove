@@ -450,6 +450,9 @@ python3 etc/featuregate-check.py || fail=1
 # (Perennial's AngelicExit), so a check must panic; every exit in the programs' own code (under
 # examples/) has its reason in etc/exit-allow.txt (notes/robustness.md; needs go; seconds once cached)
 python3 etc/exit-check.py || fail=1
+# no statement assumes a model of log.New beside log.Assumptions's unfolding to the translated body
+# (the retired log.NewModel; both would make a statement vacuous: etc/log-new-check.py)
+python3 etc/log-new-check.py || fail=1
 return $fail
 }
 
