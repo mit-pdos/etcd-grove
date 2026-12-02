@@ -1145,6 +1145,55 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress
+### 11.5 Progress (h108, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
-See §11.6 (updated at each commit).
+Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
+
+| file | what is proved |
+|---|---|
+| `Laws.lean` | `LawfulEpCmd` (§11.1), `conflictBatch_symm` |
+| `Basic.lean` | `upd` lemmas; `Sys.apply` field by field (`apply_rs/sent/evs/net/reproposed`); **`apply_apply`** (two atoms of one replica = one application, §11.3); `Grows` (the history only grows along `Step`/`Reach`); `reachable_induction` |
+| `Mono.lean` | `Mono σ σ'` (identity, peer order, flags kept; `crtInstance`, `maxRecvBallot`, `regs` only rise; no instance deleted) for **every handler**, `checkWaiting` by `foldl_inv` over passes; the tactic `mono_close` |
+| `Prim.lean` | field lemmas of `setInst`/`bumpRecv`/`bumpCrt`/`updateConflicts`/`getOrDefault`/`modLb`; `recoveryLB_some`/`recoveryLB_none` (its two outcomes) |
+| `LbKeep.lean` | bookkeeping provenance: `LbKeep` (no handler but `hRecover`/`startPhase1` creates a bookkeeping or moves its `lastTriedBallot`) and `AccProv` (every acceptance and Accept is at a bookkeeping ballot the replica held before the step), as `KeepProv` for `committedHere`, `recoveryAccept`, `recoveryCommit`, `endWait`, `checkWaitingPass/N`, `checkWaiting`, and the handlers `hPrepare`, `validateHere`, `hValidate`, `hWaiting`, `hCommit`, `hAcceptReply`, `hPreAcceptReply`, `hValidateOK`, `recoverFromQuorum`, `hPrepareReply` |
+| `Ballots.lean` | `nextBallot_range`; `hPreAccept_keep`, `hAccept_obl`, `hRecover_obl`, `hPropose_obl`; **`BallotInv`** (bookkeeping ballots, Accepts, acceptances owned; `netSent`) preserved by every `Step`; **`ballotsOwned_reachable`**: the `Inv` conjunct `ballotsOwned` holds of every reachable system |
+
+**The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
+`XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
+`XInv.apply` saying a replica step keeps it if its new state and its outputs meet obligations stated
+against the pre-state; per handler, an obligation lemma proved through the building blocks
+(`committedHere`, `recoveryAccept/Commit`, `endWait`, `checkWaiting`, ... each in the
+right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); then
+`reachable_induction`. Practical lessons, each cost a build round:
+- `dsimp only` after `unfold` turns the handlers' `let (σ, o) := e` into projections, and after a
+  `split` again (the branches' `(a, []).1`);
+- in a goal-directed `exact`, give the record of a `setInst` as `_` and the side proofs as `(by …)`
+  (postponed), never `rfl` (elaborated first, it fixes the record wrongly) and never in a `have`
+  with `_` in its type;
+- a tactic that tries `exact`/`apply` and fails on these terms must run `with_reducible` and never
+  try a lemma whose conclusion is a structure literal (`{ τ with … }`): the unifier's eta for
+  structures unfolds the handlers (timeouts at `whnf`, reported at the theorem's first column);
+- long structure literals in a term must fit on one line (a continuation line at a smaller column
+  ends the literal).
+
+**What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
+in roughly this order, each with a file like `Ballots.lean`:
+1. A-id, A-crt, A-named, A-evInst, then `ownRowFresh`, `preAcceptOnce` (all "names" facts:
+   `Mono` gives the `crtInstance` half; the messages need a per-handler "names" obligation);
+2. A-status, A-bal, `stableDecided`, `abalDecided`, `stateRecorded`, A-commitEv (per-instance
+   monotonicity: needs `recoveryLB_some`'s `r.bal ≤ lastTried`, `status < COMMITTED` at every
+   `recoveryAccept/Commit`, and A-net's Validate fact for `validateHere`);
+3. A-own (the owner of every ballot's messages), A-one, A-ack, A-lb (the bookkeeping per phase,
+   with the stream-model counting of replies), A-rok;
+4. `keepsPayload`, `initUnique`, `regCovers`, A-payload, A-init, A-deps;
+5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
+6. A-fastQ, `fastSeen`, `fastSafe`, `waitingExcludesFast`, `validateFinds`, `decidedOrigin`;
+7. `preAcceptsCover`, `visibility` (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
+   `deps[x.q]` to `≥ x.i` for a conflicting registration);
+8. `Results.lean`: `epaxosStar_model_safe` (Agreement, Visibility; `#print axioms`), and
+   `etc/tcb-collections/epaxos-star.txt`.
+
+Known difficulty: `checkWaiting` re-enters `recoveryAccept`/`recoveryCommit` for other instances on
+every commit, so every conjunct touching acceptances or commits needs its `endWait` cases (l. 70-79)
+argued, with the step's state at that entry (not the step's start): `KeepProv`'s style (obligations
+relative to the pre-state, carried through `LbKeep`-like relations) handles this.
