@@ -1152,3 +1152,10 @@ deferred log on both paths. Link lists as drafted; `gen-link.py --backend`/`--se
 updated; TCB: `axiom storage.OpenBackend.wp_proof`, `opaque storage.dbOpensOk`, `opaque backend.renameOk` removed
 from `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process` (KC-8's `leasePeersOk` diffs left as they were).
+
+Verified: full build `20261202-191754-2777854` green (63886 jobs, piece 3 and 4 together); `etc/goose.py --check`
+clean; `etc/tcb-report.py --check` matched after the removals (368 axioms, 0 sorries, 87 opaques). **Left (coordinator's
+decision):** the seven collections' `--check` now also report `NEW: axiom backend.newBoltLoggerZap.wp_proof` (an
+existing axiom of the global baseline, already in the `backend` and `mvccfull` collections, now reached through
+`backend.New` where `OpenBackend`'s axiom hid it); not added (the brief allowed exact removals only). `etcd-dist` and
+`k8s-dist` still show KC-8's `opaque leasePeersOk` gone, as before.
