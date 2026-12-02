@@ -538,3 +538,53 @@ unchanged, `d76fe0fd5`).
   members, their URLs ASCII (`utf8Valid_of_ascii`), and pairwise disjoint because the ids are distinct
   (`members_ids_nodup`) and an id is a function of the one URL and the token (`memberD_id`). No axiom, no
   `sorry`; nothing left of `ObBootFacts`.
+
+## KC-8 (2026-12-02): `authRecordsFit` and `leasePeersOk` re-expressed for k8s
+
+Upamanyu's review (#50, coordinator-E's post 2026-12-02 00:07Z): re-express each workload field in its axiom,
+indexed by the workload, prove it, with a fresh `axiom` review per changed axiom.
+
+**Survey.**
+- `authRecordsFit` (`Proof/.../etcdserver/InvBoot.lean:240`, `opaque … : Prop`): a premise of `auth.NewAuthStore`'s
+  axiom and of the proved `NewServer.spec*`, threaded as `(Haf : authRecordsFit)` through ~90 single-process
+  example specs and statements (putget3, auth, restart*, k8s etcd3/compactor/all, …). In the closures of
+  `etcd_robust`/`k8s_robust*` (collections `etcd-dist`, `k8s-dist`) `auth.NewAuthStore`'s axiom is **not**
+  reached: the axiom there is the interim `etcd_dist.NewServer_dist.wp_proof`
+  (`Spec/.../etcd/dist/NewServerDist.lean`, `"%Haufit" ∷ ⌜authRecordsFit⌝`), taken through `MainLogger`,
+  `MainDeploymentLogger`, `MainDeployment` (proved, premise `authRecordsFit →`) from `EtcdEnv.authRecords`
+  (`server/AdequacyMember.lean`), and through `StartMemberDist`/`StartOneSlice` by putget's and putgetk's
+  closed theorems (their own `(Haf : authRecordsFit)`). `NewServer.specG_dist on cmp` is per auth mode `on`;
+  `MainLogger` calls it at `on = d.cfg.auth` (`cases hau : d.cfg.auth`). In the dist view every auth admin
+  request is an interim axiom requiring `Γ.auth = true` (`Auth_UserAdd_dist`, `Auth_RoleAdd_dist`,
+  `Auth_RoleGrantPermission_dist`, `Auth_UserGrantRole_dist`, `Auth_AuthEnable_dist`): no program of the closure
+  sends an admin request to an auth-off cluster.
+- `leasePeersOk` (`Proof/.../etcdserver/LeaseRead.lean:152`): a premise of `EtcdServer.leaseTimeToLive`'s axiom,
+  threaded through the single-process lease examples (lease, leaseN, leaseexpiry, leasecatchup, authlease, all;
+  `cluster3.StartMember` as `lm ≠ .none → leasePeersOk`). In the `etcd-dist`/`k8s-dist` closures **no axiom
+  takes it** (`leaseTimeToLive.wp_proof` is not in either collection; the cross-machine lease reads are the
+  interim `Lease_TimeToLiveOn_dist`/`Client_LeaseTimeToLive_dist`, which do not take it). Its only user there is
+  `EtcdEnv.leasePeers`, which no proof reads (`AdequacyMember` passes `authRecords`, `underQuota`, `repliesFit`,
+  `disk`); `PremiseWitness.etcdEnv_iff`/`etcdEnv_of` restate it.
+
+**Proposal (minimal).**
+1. `authRecordsFit`: index the interim axiom's premise by its auth mode, the opaque `Prop` unchanged (its
+   meaning, "the run's auth records fit bbolt's value bound", is needed only where admin requests can reach
+   the store, i.e. an auth-on cluster in the dist view). `NewServerDist.lean`:
+   before `"%Haufit" ∷ ⌜authRecordsFit⌝ ∗`, after `"%Haufit" ∷ ⌜on = true → authRecordsFit⌝ ∗`.
+   The proved specs `MainLogger`, `MainDeploymentLogger`, `MainDeployment`: premise `authRecordsFit →` becomes
+   `(d.cfg.auth = true → authRecordsFit) →`. `EtcdEnv` (`TopLevelDefs.lean`): `authRecords : authRecordsFit`
+   becomes `authRecords : d.cfg.auth = true → authRecordsFit`. putget/putgetk keep their statements
+   (`StartMemberDist` passes `fun _ => Haf`). `auth.NewAuthStore`'s axiom and every single-process statement:
+   unchanged. k8s: `d.cluster.cfg.auth = false` is a conjunct of k8s's `WellFormed` (`DeploymentDefs.lean:109`),
+   so the field holds vacuously. Why it is sound (for the review): an auth-off member's store gets admin
+   writes only from admin requests; in the dist view those exist only at `Γ.auth = true`, and in a real run of
+   an auth-off deployment's programs none sends one (etcd-dist's workloads send auth requests only with
+   `cfg.auth`; k8s's programs never call the Auth API), so the store stays at `authBoot`/`∅`/`∅`.
+2. `leasePeersOk`: no axiom of the two closures takes it, so no axiom changes: the field `leasePeers` is
+   dropped from `EtcdEnv` (`etcdEnv_iff`/`etcdEnv_of` lose their fifth conjunct). The single-process lease
+   examples and `leaseTimeToLive`'s axiom are unchanged. When the cross-machine lease reads are translated
+   (#24 S2), the premise comes back with the axiom that needs it, indexed by the deployment then.
+
+Changed axiom for review: `etcd_dist.NewServer_dist.wp_proof` (its spec `NewServer.specG_dist`, the one line
+above). Statement files (`etcd_robust`, `k8s_robust_nocrash`, putget, putgetk): text unchanged; `EtcdEnv`'s
+meaning weaker (two fields), so the theorems over it are stronger.

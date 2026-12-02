@@ -305,7 +305,7 @@ theorem MainLogger.wp_proof
       isplitr
       · ipureintro; exact Hsloc
       isplitr
-      · ipureintro; exact Haf
+      · ipureintro; exact fun h => absurd h (by decide)
       isplitr
       · ipureintro; exact Hbuq
       isplitr
@@ -614,7 +614,7 @@ theorem MainLogger.wp_proof
       isplitr
       · ipureintro; exact Hsloc
       isplitr
-      · ipureintro; exact Haf
+      · ipureintro; exact fun _ => Haf hau
       isplitr
       · ipureintro; exact Hbuq
       isplitr

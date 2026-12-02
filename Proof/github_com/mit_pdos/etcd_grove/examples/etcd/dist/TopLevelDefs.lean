@@ -140,16 +140,16 @@ variable [GooseExts]
 
 /-- **The environment and workload premises `etcd_safe` takes that this draft keeps**, opaque,
 each to be discharged or turned into a decidable fact of `WellFormed` (the plan, "What is still not
-decidable"): the auth store's records fit bbolt's value bound; every backend under its quota;
-every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
-opens); the peers answer `/leases/internal` as etcd does or not with `200` (true by construction
-here: every peer address is a member's peer handler); no lease expires, when a workload needs it. -/
+decidable"): with auth on, the auth store's records fit bbolt's value bound; every backend under
+its quota; every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the
+snapshots' opens); no lease expires, when a workload needs it. (KC-8, 2026-12-02: `leasePeersOk`
+dropped, no axiom of the closure takes it; `authRecordsFit` at auth on only.) -/
 structure EtcdEnv (d : Deployment) : Prop where
-  authRecords : authRecordsFit
+  /-- (KC-8, 2026-12-02) with auth on only: `NewServer_dist` takes it at auth on. -/
+  authRecords : d.cfg.auth = true → authRecordsFit
   underQuota : apply.backendUnderQuota
   repliesFit : grpcRepliesFit
   disk : storage.diskOk
-  leasePeers : leasePeersOk
   noExpiry : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry
   /-- PLACEHOLDER (review F8): `addrsUnclaimed`'s part (b) without its world assumption: etcd's
   names-only peer requests (the prober, the version monitor, bootstrap's `GET /members`,
