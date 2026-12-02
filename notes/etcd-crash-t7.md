@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "T1-1" at the end.** (The bullets below are MG-1's, superseded.)
+**Current: § "TM-1" at the end (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -366,3 +366,19 @@ sorry or opaque added. Exact before/after for Upamanyu: packet §3, "T1, as done
 - **Next:** `NewServer.specG_distK` re-review (AR-4) with T1 in; then P4's use of `Start` at `K = true` through
   `isServerBuiltC_of_gapK`; the internal exports AR-3 listed (`token νk.tk` from `rnDurK_alloc_fresh`/`newRaftNode`,
   `nodeVacant_arm` instead of `_armD`, `osSpineDur` from `bootOk`).
+
+## TM-1 (2026-12-02, agent TM-1 of etcd-grove-03)
+
+**START HERE.** The branch is on the new `lean` environment (Lean v4.36.0, Perennial `9e7bd1791`): every lake
+command takes `--packages=/shared/tmp/manifest-9e7b.json`, `PERENNIAL_DIR=/shared/perennial-9e7bd1791`, and
+`.lake/packages` is a real directory of symlinks into `/shared/lake-packages-9e7bd1791` (`/shared/tmp/inf9e7-README.md`).
+- `bc73fda493`: T1-1's last slip: `isServerBuiltM_C` takes the new `LW` (with a default value) before `hC`, so its five callers
+  (`ModeSpecs.lean:633`, `etcdstart/{Start,StartMemberAuth}.lean`, `etcd/auth3/startMember.lean`,
+  `etcd/auth/startServer.lean`) now pass `(hC := …)`; T1-1's notes committed. Full build on the old environment
+  green (build 20261202-130541-1346789).
+- `c628580cc1`: merge of `lean` `bef11e9fb1`, with no conflicts. `3826c619d5`: `[log.NewModel]` dropped from `crash/ClusterStartC.lean`
+  and `crash/MemberCrashBoot.lean` (the class is gone on `lean`). No other renames reached our files. Full build green
+  (build 20261202-135006-1497425, 63892 jobs, seeded from `/shared/etcd-grove-inf9e7` at `7b13b4df2b`).
+- `etc/tcb-report.py --check`: matches `etc/tcb-baseline.txt` (370 axioms, 0 sorries, 89 opaques), no text diff;
+  `etc/tier-check.py --check` ok (204 known violations).
+- Next: as T1-1's "Next" (AR-4 re-review of `specG_distK`, then P4).
