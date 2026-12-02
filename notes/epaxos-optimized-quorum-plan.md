@@ -2089,6 +2089,16 @@ used as statements: they are M2's theorems, so the handlers can proceed in paral
 - The estimate (18-26k lines, 50-75 helper-days, against §7.2's 6-10k and 15-25) is reported on #76; 12.4's
   `CSys` is accepted as the way the execution invariants are carried.
 
+**Decision (Upamanyu via coordinator-E, #76 7358214089): E5 is not needed for M3's statement.** `Robust` is a
+safety statement; a client waiting forever is not a stuck thread. E5 stays out of the fork; the liveness gap
+(review caveat 2, §8.2 item 2) is recorded as `nonissues/epaxos-star-stopped-replica-instance-never-executed.md`.
+
+**Decision (Nickolai, with Frans; #76 7358491874, 2026-12-02): EPaxos* stops where it stands.** What is on `lean`
+stays: M0, M1, M2 complete (`epaxosStar_model_safe`), M3's landed increments (copies, `CSys`, the ghost state, the
+bag network) and the write-ups. Not landed: `epaxos-star-m3e/2026-12-02` (@ `ac184d4632`: §12.13's ModelFacts,
+ExecModel, ExecFacts, the replica's heap representation), kept on GitHub for reference. No M3 step after it and no M4.
+`epaxos_robust` (the old fork) is unchanged. gryff-star (G1/G2) is not covered by the decision.
+
 ### 12.8 Steps 2-3 as done (h130, 2026-12-02)
 
 Branch `epaxos-star-m3a/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3a).
