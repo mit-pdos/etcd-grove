@@ -20,7 +20,9 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
-variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin 3} {o : List Out}
+variable [GrN]
+
+variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin nR} {o : List Out}
 
 /-- `startPhase1`'s result (the new copy, its deps from `updateAttributes`, the table, the
 PreAccepts). -/
@@ -30,10 +32,10 @@ theorem sp1I {t t' : RState} {r i b : w32} {ps : List Proposal} {cs : List Cmd} 
       t'.id = t.id ∧ t'.crtInstance = t.crtInstance ∧
       cp.status = St.PREACCEPTED ∧ cp.ballot = b ∧ cp.cmds = cs ∧ cs ≠ [] ∧
       (∀ lb, cp.lb = some lb → lb.recoveryInst = none) ∧ inBox r i = true ∧
-      D0.length = 5 ∧ (r ≠ t.id → D0.at r.toNat = i - 1) ∧ (r = t.id → D0 = [-1, -1, -1, 0, 0]) ∧
+      D0.length = 5 ∧ (r ≠ t.id → D0.at r.toNat = i - 1) ∧ (r = t.id → D0 = initDeps) ∧
       updateAttributes t cs 0 D0 r = some (cp.seq, cp.deps, ch) ∧
       t' = updateConflicts (t.setInst r i cp) cs r i cp.seq ∧
-      ∀ (d : Fin 3) y, y ∈ A1b.sentR d o → ∃ x : PreAcceptM, y = .preAccept x ∧
+      ∀ (d : Fin nR) y, y ∈ A1b.sentR d o → ∃ x : PreAcceptM, y = .preAccept x ∧
         x.replica = r ∧ x.inst = i ∧ x.ballot = b ∧ x.deps = cp.deps ∧ x.cmds = cs ∧
         rid32 d ≠ t.id := by
   unfold startPhase1 at h
@@ -46,11 +48,12 @@ theorem sp1I {t t' : RState} {r i b : w32} {ps : List Proposal} {cs : List Cmd} 
     refine ⟨_, _, _, fun q' i' => by rw [e1]; rfl, e2, e3, rfl, rfl, rfl, ?_,
       fun lb hl => by cases hl; rfl, hbox, ?_, ?_, ?_, ‹updateAttributes _ _ _ _ _ = some _›, rfl, ?_⟩
     · intro hn; subst hn; simp at *
-    · first | rfl | simp [Deps.setAt]
+    · first | exact initDeps_length | simp [Deps.setAt, initDeps_length]
     · intro hne
       first
         | exact absurd hne ‹¬r ≠ t.id›
-        | exact setAt_at_same (by have := toNat_lt_of_inBox hbox; simp; omega)
+        | exact setAt_at_same (by
+            have := toNat_lt_of_inBox hbox; have := nR_le_three; simp [initDeps_length]; omega)
     · intro he
       first
         | rfl
@@ -91,8 +94,9 @@ theorem sint_sub1 {x : w32} (h0 : 1 ≤ sint.Z x) (h1 : sint.Z x < SLOTS) :
     sint.Z (x - 1) = sint.Z x - 1 := by
   unfold SLOTS at h1; word
 
-theorem at_m1 (k : Nat) (hk : k < 3) : sint.Z (Deps.at [-1, -1, -1, 0, 0] k) = -1 := by
-  rcases k with _ | _ | _ | k <;> first | omega | decide
+theorem nR_le_five : nR ≤ 5 := by have := nR_le_three; omega
+
+theorem at_m1 (k : Nat) (hk : k < nR) : sint.Z (Deps.at initDeps k) = -1 := initDeps_at hk
 
 theorem not_strong_pre : ¬ Strong St.PREACCEPTED := by unfold Strong; decide
 
@@ -104,7 +108,7 @@ theorem dle_at {D D' : Deps} (h : DLe D D') (k : Nat) : sint.Z (D.at k) ≤ sint
 copy, the own row's `crt` grows by one, and the local obligations with the record and the creation
 deps. -/
 theorem li_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} (C : CtxI rc κ dg s a)
-    (hcl : s.crtInstance.length = 3)
+    (hcl : s.crtInstance.length = nR)
     (hown : ∀ j, 0 ≤ sint.Z j → sint.Z j < sint.Z (s.crt (rid32 a)) → ∃ t, rc a (rid32 a) j = some t)
     (h : stepClientRMW s rid cid k d oldV newV = .ok (s', o)) :
     ∃ D, ConfLe s s' ∧
@@ -121,7 +125,7 @@ theorem li_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} (C : CtxI r
   have hid : t.id = rid32 a := hti.trans C.id
   have hD0' := hD0 hid.symm
   subst hD0'
-  obtain ⟨hdle, hlen, hcov⟩ := updAttr_facts hua (by decide)
+  obtain ⟨hdle, hlen, hcov⟩ := updAttr_facts hua (by rw [initDeps_length]; exact nR_le_five)
   have hconf1 : ∀ k, t.confAt k = s.confAt k := fun k => by unfold RState.confAt; rw [htc]
   have E := addRec_ext rc a κ (some (rid32 a, (s.crt (rid32 a))))
   obtain ⟨UC1, UC2, -⟩ := uc_facts (t.setInst (rid32 a) (s.crt (rid32 a)) cp) cs (rid32 a) (s.crt (rid32 a)) cp.seq
@@ -146,7 +150,7 @@ theorem li_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} (C : CtxI r
       omega
     · have := dle_at hdle a.val
       dsimp only at this
-      have e3 : sint.Z (Deps.at [-1, -1, -1, 0, 0] a.val) = -1 := at_m1 a.val a.isLt
+      have e3 : sint.Z (Deps.at initDeps a.val) = -1 := at_m1 a.val a.isLt
       omega
   refine ⟨cp.deps, confLe_of_eq htc |>.trans UC1, ?_, ?_, ?_, ?_⟩
   · refine UC2 hne ?_
@@ -167,7 +171,7 @@ theorem li_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} (C : CtxI r
     by_cases e : sint.Z j < sint.Z (s.crt (rid32 a))
     · exact Or.inl e
     · exact Or.inr (BitVec.toInt_inj.1 (by unfold sint.Z at *; omega))
-  · have hlen5 : 3 ≤ cp.deps.length := by rw [hlen]; decide
+  · have hlen5 : nR ≤ cp.deps.length := by rw [hlen]; have := nR_le_three; omega
     have hdg : dgSet dg (rid32 a) (s.crt (rid32 a)) cp.deps (rid32 a) (s.crt (rid32 a)) =
         some cp.deps := by simp [dgSet]
     refine ⟨fun q j cp' hc => ?_, fun d' y hy => ?_⟩
@@ -236,7 +240,7 @@ theorem li_restart {q i b : w32} {ps : List Proposal} {cs : List Cmd} {c' : Copy
   obtain ⟨cp, D0, ch, hi, eid, ecrt, hps, hcb, hcm, hne, hlb, hbox, hl0, hD0a, hD0b, hua, rfl, hout⟩ :=
     sp1I h
   have hid : (s.setInst q i c').id = rid32 a := C.id
-  obtain ⟨hdle, hlen, hcov⟩ := updAttr_facts hua (by rw [hl0]; decide)
+  obtain ⟨hdle, hlen, hcov⟩ := updAttr_facts hua (by rw [hl0]; exact nR_le_five)
   have hconf1 : ∀ k, (s.setInst q i c').confAt k = s.confAt k := fun k => rfl
   obtain ⟨UC1, UC2, -⟩ := uc_facts ((s.setInst q i c').setInst q i cp) cs q i cp.seq
   have hrec := addRec_self (rc := rc) (a := a) (κ := κ) (q := q) (j := i)
@@ -249,7 +253,7 @@ theorem li_restart {q i b : w32} {ps : List Proposal} {cs : List Cmd} {c' : Copy
   have hbox' := hbox
   simp only [nR_three_int, inBox, decide_eq_true_eq] at hbox'
   obtain ⟨hq0, hq3, hi1, hi2⟩ := hbox'
-  have hql : q.toNat < 3 := toNat_lt_of_inBox hbox
+  have hql : q.toNat < nR := toNat_lt_of_inBox hbox
   have hsr : SameRow q i cp.deps := by
     unfold SameRow
     by_cases hq : q = (s.setInst q i c').id
@@ -273,7 +277,7 @@ theorem li_restart {q i b : w32} {ps : List Proposal} {cs : List Cmd} {c' : Copy
     split at hc
     · rename_i e; obtain ⟨rfl, rfl⟩ := e; cases hc
       refine Or.inr ⟨fun _ _ => ⟨⟨hsr, ⟨a, hcovA⟩, fun hs => absurd (hps ▸ hs) not_strong_pre⟩,
-        fun _ => ⟨hcovA, by rw [hlen, hl0]; decide⟩⟩, fun _ _ hb' _ => absurd (hcb ▸ hb') hb,
+        fun _ => ⟨hcovA, by rw [hlen, hl0]; exact nR_le_five⟩⟩, fun _ _ hb' _ => absurd (hcb ▸ hb') hb,
         fun lb hl _ => by rw [hlb lb hl]; intro r hr; cases hr⟩
     · rename_i hne'
       rw [setInst_inst, if_neg hne'] at hc; exact Or.inl hc
@@ -282,6 +286,6 @@ theorem li_restart {q i b : w32} {ps : List Proposal} {cs : List Cmd} {c' : Copy
     have hda : a ≠ d' := fun e => hd (by rw [← e, hid])
     intro _
     rw [hxr, hxi, hxd]
-    exact ⟨by rw [hlen, hl0]; decide, hsr, ⟨a, hda, hcovA⟩, fun h0 => absurd (hxb ▸ h0) hb⟩
+    exact ⟨by rw [hlen, hl0]; exact nR_le_five, hsr, ⟨a, hda, hcovA⟩, fun h0 => absurd (hxb ▸ h0) hb⟩
 
 end Perennial.gryff.pureA.AI

@@ -110,6 +110,15 @@ def initDeps : Deps := List.replicate nR (-1) ++ List.replicate (5 - nR) 0
 /-- **Temporary** (`Model/GrN.lean`'s transition). -/
 @[simp] theorem initDeps_three : @initDeps GrN.three = [-1, -1, -1, 0, 0] := rfl
 
+theorem initDeps_length : (initDeps).length = 5 := by
+  have := nR_le_three; simp [initDeps]; omega
+
+theorem initDeps_at {k : Nat} (hk : k < nR) : sint.Z (initDeps.at k) = -1 := by
+  unfold initDeps Deps.at
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp; exact hk),
+    List.getElem?_replicate]
+  simp [hk]; rfl
+
 /-- `e.R.N / 2` (Go `int`). -/
 def NHALF : w64 := 1
 /-- `fastPathQuorum()`: `2 * F`, `F = N / 2` (not thrifty). -/

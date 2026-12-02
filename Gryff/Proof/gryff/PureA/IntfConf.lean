@@ -16,6 +16,8 @@ namespace Perennial.gryff.pureA.AI
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 theorem confLe_uc {s t : RState} (h : ConfLe s t) (cmds : List Cmd) (q i sq : w32) :
     ConfLe s (updateConflicts t cmds q i sq) := h.trans (uc_facts t cmds q i sq).1
 

@@ -21,6 +21,8 @@ namespace Perennial.gryff.pureA.AE
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure
 
+variable [GrN]
+
 theorem sorted_closed_prefix {α : Type} {lt : α → α → Prop} (hirr : ∀ x, ¬ lt x x)
     (htr : ∀ x y z, lt x y → lt y z → lt x z) :
     ∀ (D : α → Prop) (l1 l2 : List α), (∀ x y, D x → D y → x ≠ y → lt x y ∨ lt y x) →
@@ -107,16 +109,16 @@ theorem nodup_fst_eq {α β : Type} : ∀ {L : List (α × β)} {x : α} {a b : 
 /-! ## A replica's executed sequence -/
 
 /-- Event `j`'s entry (`Pure/Agree.lean`'s `execSeq`'s body). -/
-noncomputable def entryA (r : Fin 3) (es : List Ev) (j : Nat) : Option ((w32 × w32) × ValTag) :=
+noncomputable def entryA (r : Fin nR) (es : List Ev) (j : Nat) : Option ((w32 × w32) × ValTag) :=
   match es[j]? with
   | some (Ev.exec q i) => (execRes (outsOf r es j)).map fun vt => ((q, i), vt)
   | _ => none
 
 /-- `Pure/Agree.lean`'s `execSeq` (the same body). -/
-noncomputable def execSeqA (r : Fin 3) (es : List Ev) : List ((w32 × w32) × ValTag) :=
+noncomputable def execSeqA (r : Fin nR) (es : List Ev) : List ((w32 × w32) × ValTag) :=
   (List.range es.length).filterMap (entryA r es)
 
-theorem entryA_take (r : Fin 3) (es : List Ev) {j k : Nat} (hjk : j < k) :
+theorem entryA_take (r : Fin nR) (es : List Ev) {j k : Nat} (hjk : j < k) :
     entryA r (es.take k) j = entryA r es j := by
   have e1 : (es.take k)[j]? = es[j]? := by rw [List.getElem?_take]; simp [hjk]
   have e2 : (es.take k).take j = es.take j := by rw [List.take_take]; congr 1; omega
@@ -130,7 +132,7 @@ theorem filterMap_congr' {α β : Type} {f g : α → Option β} :
     simp only [List.filterMap_cons]
     rw [h a (by simp), filterMap_congr' l (fun x hx => h x (List.mem_cons_of_mem _ hx))]
 
-theorem execSeqA_succ (r : Fin 3) (es : List Ev) {j : Nat} (hj : j < es.length) :
+theorem execSeqA_succ (r : Fin nR) (es : List Ev) {j : Nat} (hj : j < es.length) :
     execSeqA r (es.take (j + 1)) = execSeqA r (es.take j) ++ (entryA r es j).toList := by
   unfold execSeqA
   have l1 : (es.take (j + 1)).length = j + 1 := by simp; omega
@@ -145,10 +147,10 @@ theorem execSeqA_succ (r : Fin 3) (es : List Ev) {j : Nat} (hj : j < es.length) 
     rw [entryA_take r es (by omega : j < j + 1)]
     cases entryA r es j <;> rfl
 
-theorem execSeqA_full (r : Fin 3) (es : List Ev) : execSeqA r (es.take es.length) = execSeqA r es := by
+theorem execSeqA_full (r : Fin nR) (es : List Ev) : execSeqA r (es.take es.length) = execSeqA r es := by
   rw [List.take_length]
 
-theorem execSeqA_mono (r : Fin 3) (es : List Ev) {j : Nat} :
+theorem execSeqA_mono (r : Fin nR) (es : List Ev) {j : Nat} :
     ∀ k, j ≤ k → k ≤ es.length → execSeqA r (es.take j) <+: execSeqA r (es.take k)
   | 0, hjk, _ => by rw [show j = 0 by omega]; exact List.prefix_refl _
   | k + 1, hjk, hk => by
@@ -157,7 +159,7 @@ theorem execSeqA_mono (r : Fin 3) (es : List Ev) {j : Nat} :
     · rw [execSeqA_succ r es (by omega)]
       exact (execSeqA_mono r es k (by omega) (by omega)).trans (List.prefix_append _ _)
 
-theorem execSeqA_prefix (r : Fin 3) (es : List Ev) {j : Nat} (hj : j ≤ es.length) :
+theorem execSeqA_prefix (r : Fin nR) (es : List Ev) {j : Nat} (hj : j ≤ es.length) :
     execSeqA r (es.take j) <+: execSeqA r es := by
   rw [← execSeqA_full r es]; exact execSeqA_mono r es _ hj (Nat.le_refl _)
 

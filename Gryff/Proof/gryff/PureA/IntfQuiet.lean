@@ -18,7 +18,9 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
-variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin 3} {o : List Out}
+variable [GrN]
+
+variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin nR} {o : List Out}
 
 /-! ## The table -/
 
@@ -103,7 +105,7 @@ theorem stepExecuteOverwrite_conf {m : ExecuteOverwriteM}
 
 /-! ## The local obligations -/
 
-theorem msgI_quiet {d : Fin 3} {m : Msg} (h : isEp m = false) : MsgI rc κ dg d m := by
+theorem msgI_quiet {d : Fin nR} {m : Msg} (h : isEp m = false) : MsgI rc κ dg d m := by
   cases m <;> first | trivial | cases h
 
 theorem stepI_frame (hf : Frame s s') (hc : s'.conf = s.conf) (ho : QuietO o) :

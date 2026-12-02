@@ -20,6 +20,8 @@ namespace Perennial.gryff.pureA.AE
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- Copies carry their own instance's coordinates. -/
 def Ids (s : RState) : Prop := ∀ q i cp, s.inst q i = some cp → cp.leader = q ∧ cp.slot = i
 
@@ -195,6 +197,8 @@ namespace Perennial.gryff.pureA.AE
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA
 
+variable [GrN]
+
 /-! ## The Gryff handlers: instance space and `prevValTag` untouched -/
 
 def PF (s t : RState) : Prop := t.inst = s.inst ∧ t.prevValTag = s.prevValTag
@@ -301,7 +305,7 @@ theorem stepExecuteOverwrite_istep {s s' : RState} {m : ExecuteOverwriteM} {o : 
   · cases h; exact hs
 
 /-- **Every step but an execution** keeps `Ids`, `prevValTag`, and makes nothing EXECUTED. -/
-theorem step_istep {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_istep {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : ∀ q i, e ≠ .exec q i) : IStep s s' := by
   cases e with
   | read => exact pf_istep (stepClientRead_pf h)
@@ -336,6 +340,8 @@ end Perennial.gryff.pureA.AE
 namespace Perennial.gryff.pureA.AE
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA
+
+variable [GrN]
 
 /-! ## An execution -/
 
