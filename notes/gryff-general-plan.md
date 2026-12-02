@@ -399,7 +399,18 @@ over replicas.
   `TagOrder`: `two_le_countP`, `two_le_qcard`, `le_frontier_of_pair`, `frontier_le_of_pair` (n ≤ 3).
   `tags3` and its four lemmas are deleted. `gryffInvBody` still uses `invFacts 3`, and `StartInit`'s
   `invFacts_init` is at 3: both move to `nR` in item 4 above.
-- **Next:** item 1 (the class, the transition instance, the shared decide lemmas), then item 2.
+- **The transition checked (a scratch module, not committed):** with `class GrN`, `abbrev nR`, the
+  global `instance GrN.three` and `@[simp] nR_three`, an unconverted client's `Fin 3` is accepted
+  where a generic definition takes `Fin nR` (`rw` with a generic lemma, `simp [def]`, `decide`,
+  and `simp only [nR_three]` then `omega` all work), and `have h := nR_cases; revert …; generalize
+  nR = m at h ⊢; rcases h with rfl | rfl <;> decide` proves `fin_pigeon` and `others` over
+  `Fin nR`. What breaks in item 2 is `simp only [inBox, …]`/`rowOk` followed by `omega` (the atom
+  `nR`): add `nR_three` to those `simp only`s (`inBox` is in 240 lines of 70 files, `rowOk` 56/23).
+- **Next:** items 1 and 2 together (the class alone would be dead code): `Model/GrN.lean` (the
+  class, `nR_cases`, `NeZero nR`, `GrN.three`, `nR_three`, the generic decide lemmas), imported by
+  `Model/Types.lean`; then the model's 20 spots (`inBox`, `rowOk`, `dstOf`, `Out`, `peerOrder`,
+  the `[0, 1, 2]` loops, `3 - len`, `RState.init`'s `crtInstance`/`conf` as `List.replicate nR`,
+  `stepR`/`gStep`/`gNet`), and `lake build Gryff` to list the importers that break.
 
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
