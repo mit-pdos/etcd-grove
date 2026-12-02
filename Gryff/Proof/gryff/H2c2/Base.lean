@@ -108,7 +108,7 @@ theorem epaxosOwn_peek' (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q 
     %pm, #HR, #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe,
     Hrows, Hinsts, Hmono, Hconfs, Hms, Hpm, Hrest, %Hf⟩
   obtain ⟨sq, hsq⟩ : ∃ sq, isp[(sint.Z q).toNat]? = some sq :=
-    ⟨_, List.getElem?_eq_getElem (by rw [Hf.1]; omega)⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [Hf.1, model.nR_three]; omega)⟩
   icases rows_acc' M isp _ sq hsq $$ Hrows with ⟨Hrow, Hrows⟩
   icases (replica.rowOwn_open ..).1 $$ Hrow with ⟨%ptrs, Hrow, %Hrowf⟩
   obtain ⟨p, hp⟩ : ∃ p, ptrs[(sint.Z i).toNat]? = some p :=

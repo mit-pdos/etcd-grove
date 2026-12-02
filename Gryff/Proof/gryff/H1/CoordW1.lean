@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -82,7 +84,7 @@ variable [scD : GryffSCDeps (GF := GF)]
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
 theorem GryffCoordinator.HandleWrite1Reply.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
+    (k : Fin model.nR) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (m : model.Write1ReplyM) (rep : w32) (vp : Loc) (gv : src.gryffproto.ValTag)
     (hv : vtOf gv = m.vt) (hid : s.id = rid32 k) -- H1-R9
     (hstep : model.stepR k s (.msg (.write1Reply m)) = .ok (s', outs)) :
@@ -239,7 +241,8 @@ theorem GryffCoordinator.HandleWrite1Reply.wp_proof (ρ : Repl2Names) (co : Loc)
     wp_printf HPr
     obtain ⟨hW1, hW2, hW3, hW4, hW5, hW6, hW7, hW8, hW9⟩ := w1Upd_fields w m.vt
     have hinv := w1Tail_inv _ _ _ _ _ hcase
-    have h2 : BitVec.sdiv (W64 3) (W64 2) + W64 1 = model.NHALF + 1 := by decide
+    have h2 : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1 = model.NHALF + 1 := by
+      rw [sdiv_nR_two]; rfl
     rw [h2, HgR]
     have hwo : ∀ W' : WriteOp, W' = w1Upd w m.vt → (writerIs (GF := GF) ρ W'.clientId wr ∗ p ↦ g' ∗ g.Op' ↦ op ∗
         op.Dep' ↦□ gd ∗
@@ -371,13 +374,13 @@ theorem GryffCoordinator.HandleWrite1Reply.wp_proof (ρ : Repl2Names) (co : Loc)
         have htag : tagOf { Ts' := gm'.T'.Ts' + W32 1, Cid' := m.clientId, Rmwc' := W32 0 } =
             w1Tag (w1Upd w m.vt) m.clientId := by
           simp only [w1Tag, ← Hgmv', tagOf, vtOf]; rfl
-        have hsend : sendsTo [W32 0, W32 1, W32 2] (.write2 (write2Msg k
+        have hsend : sendsTo model.replicaIds (.write2 (write2Msg k
             { w1Upd w m.vt with writeTag := some (w1Tag (w1Upd w m.vt) m.clientId) }
             (w1Tag (w1Upd w m.vt) m.clientId))) = some outs := by
           rw [hid] at hm; exact hm
         have hpre : ({ w1Upd w m.vt with writeTag := some (w1Tag (w1Upd w m.vt) m.clientId) } :
             WriteOp).writeTag = some (w1Tag (w1Upd w m.vt) m.clientId) ∧
-            sendsTo [W32 0, W32 1, W32 2] (.write2 (write2Msg k
+            sendsTo model.replicaIds (.write2 (write2Msg k
             { w1Upd w m.vt with writeTag := some (w1Tag (w1Upd w m.vt) m.clientId) }
             (w1Tag (w1Upd w m.vt) m.clientId))) = some outs := ⟨rfl, hsend⟩
         ihave HS := HS2 $$ %co %p %_ %_ %arS %_ %s.storeVT %outs %o %hpre

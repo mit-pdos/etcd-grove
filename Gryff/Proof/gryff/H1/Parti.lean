@@ -24,6 +24,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -33,7 +35,7 @@ variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wi
 variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
-theorem GryffParticipant.GetStoreMetadata.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.GetStoreMetadata.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (tag : model.Tag) (ong : AMap 32 w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ partiOwn pa ip k tag ong }}
       (App (partiM pa go!"GetStoreMetadata") (Val #(W64 0)))
@@ -96,7 +98,7 @@ theorem GryffParticipant.GetStoreMetadata.wp_proof (pa : Loc) (ip : GoInterface)
     ipureintro; exact Hdom
 
 
-theorem GryffParticipant.HandleOverwrite.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.HandleOverwrite.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (V : w64 → IProp GF) (vt : model.ValTag) (ong : AMap 32 w32) (v : w64) (tp : Loc)
     (gt : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ partiOwn pa ip k vt.t ong ∗
@@ -115,7 +117,7 @@ theorem GryffParticipant.HandleOverwrite.wp_proof (pa : Loc) (ip : GoInterface) 
   iframe Hfix Hsm How Hst Hws
 
 
-theorem GryffParticipant.HandleWrite2.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.HandleWrite2.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (V : w64 → IProp GF) (s s' : RState) (o1 : Out) (m : model.Write2ProxiedM)
     (gv : src.gryffproto.ValTag) (hv : vtOf gv = m.vt) (hid : s.id = rid32 k)
     (hstep : model.stepWrite2 s m = .ok (s', [o1])) :
@@ -151,7 +153,7 @@ theorem GryffParticipant.HandleWrite2.wp_proof (pa : Loc) (ip : GoInterface) (k 
   rfl
 
 
-theorem GryffParticipant.HandleRead2.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.HandleRead2.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (V : w64 → IProp GF) (s s' : RState) (o1 : Out) (m : model.Read2ProxiedM)
     (gv : src.gryffproto.ValTag) (uid : w64) (hv : vtOf gv = m.vt)
     (hstep : model.stepRead2 s m = .ok (s', [o1])) :
@@ -193,7 +195,7 @@ theorem storeVT_overwrite (s : RState) (v : w64) (t : model.Tag) :
   simp only [RState.storeVT] at *
   rw [h1, h2]
 
-theorem GryffParticipant.HandleRead1.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.HandleRead1.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (V : w64 → IProp GF) (s s' : RState) (o1 : Out) (m : model.Read1ProxiedM) (dp vp : Loc)
     (gd : src.gryffproto.Dep) (gv : src.gryffproto.ValTag) (hd : depOf gd = m.d)
     (hv : vtOf gv = m.vt) (hid : s.id = rid32 k) (hstep : model.stepRead1 s m = .ok (s', [o1])) :
@@ -252,7 +254,7 @@ theorem GryffParticipant.HandleRead1.wp_proof (pa : Loc) (ip : GoInterface) (k :
   simp only [read1ReplyOf, vtOf, Hgt]
 
 
-theorem GryffParticipant.HandleWrite1.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.HandleWrite1.wp_proof (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (V : w64 → IProp GF) (s s' : RState) (outs : List Out) (m : model.Write1ProxiedM)
     (val : w64) (n : w32) (dp mp : Loc) (gd : src.gryffproto.Dep) (gmt : src.gryffproto.Tag)
     (hd : depOf gd = m.d) (hid : s.id = rid32 k) (hstep : model.stepWrite1 s m = .ok (s', outs)) :

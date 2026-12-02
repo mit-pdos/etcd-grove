@@ -206,7 +206,7 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r g
   icases (epaxosOwn_open ..).1 $$ Hep with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu,
     %pm, #HR', #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe,
     Hrows, Hinsts, Hmono, Hconfs, Hms, Hpm, Hrest, %Hf⟩
-  have hcrtlen := Hf.2.2.1
+  have hcrtlen : s.crtInstance.length = 3 := Hf.2.2.1 -- transitional (GrN.three)
   have hkw : sint.Z (W64 (sint.Z (rid32 k))) = k.val := by
     have := k.isLt; simp only [rid32]; word
   have hkn : (rid32 k).toNat = k.val := by

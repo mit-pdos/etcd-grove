@@ -603,11 +603,10 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   · iPkgInit
   ipersist HppoS
   ihave #HPPOk : ∃ pS' : GoSlice, gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS' ∗
-      pS' ↦*□ [W32 (((kr.val : Int) + 1) % 3), W32 (((kr.val : Int) + 2) % 3), rid32 kr] $$ []
-  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]) (by
+      pS' ↦*□ ppoList kr $$ []
+  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]; rfl) (by
       intro m hm; have := Hl.2.2.2.2.2 m (by rw [Hnl.1]; exact hm); rw [hN3] at this; exact this)
-    have e : [W32 (((kr.val : Int) + 1) % 3), W32 (((kr.val : Int) + 2) % 3), rid32 kr] = ps := by
-      rw [hps3]; rfl
+    have e : ppoList kr = ps := hps3.symm
     iexists ppoS
     rw [e]
     iframe #
@@ -642,9 +641,8 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   have c_propose : ρ.chans "propose" = γprop := by subst hρ; rfl
   icases predsSet_at γ.proto kr $$ Hpreds with ⟨%ws, #Hpw⟩
   iunfold idSlotRes at Hslot
-  icases Hslot with ⟨Htr, Hr0, Hr1, Hr2⟩
-  ihave ⟨Hrxp, Hrxk⟩ := rxCur_split γ.proto kr $$ [Hr0 Hr1 Hr2]
-  · iframe
+  icases Hslot with ⟨Htr, Hr⟩
+  ihave ⟨Hrxp, Hrxk⟩ := rxCur_split γ.proto kr $$ Hr
   ipersist HStore
   ipersist HdS
   iapply fupd_wp
@@ -689,7 +687,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     · iexists ∅; rw [hesc]; iframe; iapply BigSepM.bigSepM_empty.2; itrivial
     iexists dS, ms; iframe #
     isplitr
-    · ipureintro; rw [← Hnl.1]; exact Hl.2.2.2.1
+    · ipureintro; show ms.length = 3; rw [← Hnl.1]; exact Hl.2.2.2.1
     iapply BigSepL.bigSepL_mono $$ Hms
     intro i mp hmp
     iintro Hm; iexists ∅; iframe; ipureintro; intro c b hc; simp at hc

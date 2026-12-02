@@ -87,10 +87,10 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
     unfold model.SLOTS at hiS; word
   ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
   obtain ⟨sq, hsq⟩ : ∃ sq, isp[(sint.Z (W64 (sint.Z g.Replica))).toNat]? = some sq :=
-    ⟨_, List.getElem?_eq_getElem (by rw [hqw, Hf.1]; omega)⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [hqw, Hf.1, model.nR_three]; omega)⟩
   rw [ite_eq_left (show 0 ≤ sint.Z (W64 (sint.Z g.Replica)) ∧
       sint.Z (W64 (sint.Z g.Replica)) < sint.Z ispS.len by
-    rw [hqw]; have := HispSlen.1; rw [Hf.1] at this; word)]
+    rw [hqw]; have := HispSlen.1; rw [Hf.1, model.nR_three] at this; word)]
   wp_apply wp_load_slice_index (t := go.GoType.SliceType (go.GoType.PointerType src.gryff.Instance.ty))
     ispS _ isp _ sq (by rw [hqw]; omega) $$ [$Hisp] as -
   · ipureintro; exact hsq
@@ -408,7 +408,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
         · have : j = (sint.Z qv).toNat := by omega
           subst this
           simp only [model.sgt, model.slt, decide_eq_false_iff_not]; exact Hif
-    · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+    · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
       rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
       have : paUnc (paS1 s (preAcceptOf g)) (depsOf deps') = false := by
         rw [← Bool.not_eq_true, hpu 0 (by omega)]
@@ -472,7 +472,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
       wp_auto
       rw [ite_eq_left (show 0 ≤ sint.Z (W64 (sint.Z g.Replica)) ∧
           sint.Z (W64 (sint.Z g.Replica)) < sint.Z ispS.len by
-        rw [hqw]; have := HispSlen.1; rw [Hf.1] at this; word)]
+        rw [hqw]; have := HispSlen.1; rw [Hf.1, model.nR_three] at this; word)]
       wp_apply wp_load_slice_index (t := go.GoType.SliceType (go.GoType.PointerType
         src.gryff.Instance.ty)) ispS _ isp _ sq' (by rw [hqw]; omega) $$ [$Hisp] as -
       · ipureintro; rw [hqw]; exact Hsl'.1
@@ -666,7 +666,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
       ⟨_, List.getElem?_eq_getElem (by rw [hiw, Hrowf3.1]; unfold nSlots; unfold model.SLOTS at hiS; omega)⟩
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 (sint.Z g.Replica)) ∧
         sint.Z (W64 (sint.Z g.Replica)) < sint.Z ispS.len by
-      rw [hqw]; have := HispSlen.1; rw [Hf.1] at this; word)]
+      rw [hqw]; have := HispSlen.1; rw [Hf.1, model.nR_three] at this; word)]
     wp_apply wp_load_slice_index (t := go.GoType.SliceType (go.GoType.PointerType
       src.gryff.Instance.ty)) ispS _ isp _ sq (by rw [hqw]; omega) $$ [$Hisp] as -
     · ipureintro; exact hsq

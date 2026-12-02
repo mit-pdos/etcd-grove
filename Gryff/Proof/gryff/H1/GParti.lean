@@ -27,6 +27,8 @@ open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp Writ
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 open Perennial.gryff.replica (XS)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 -- `sendTo_some`, `rid32_inj`: moved to `H1/Send.lean` (unit H1e imports them without `GParti`).
@@ -42,7 +44,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `replyRead1Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyRead1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_replyRead1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Read1Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read1Reply (read1ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -99,7 +101,7 @@ theorem wp_replyRead1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) 
     iapply HΦ; iexact Hpend
 
 /-- `replyRead2Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyRead2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_replyRead2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Read2Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read2Reply (read2ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -156,7 +158,7 @@ theorem wp_replyRead2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) 
     iapply HΦ; iexact Hpend
 
 /-- `replyWrite1Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyWrite1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_replyWrite1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Write1Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write1Reply (write1ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -213,7 +215,7 @@ theorem wp_replyWrite1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
     iapply HΦ; iexact Hpend
 
 /-- `replyWrite2Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyWrite2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_replyWrite2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Write2Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write2Reply (write2ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -270,7 +272,7 @@ theorem wp_replyWrite2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
     iapply HΦ; iexact Hpend
 
 /-- **Close** after a participant step that keeps the rest (`ppf`). -/
-theorem parti_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem parti_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (s s' : RState) (hf : ppf s' = ppf s) (hid : s.id = rid32 k) :
     epEnv γ ρ k r gR h pa co ∗ partiOwn pa (replicaIface r) k s'.tag s'.ongoing ∗
       valOwn gR s'.val ∗ coordOwn ρ co (replicaIface r) k s ∗ epaxosOwn ρ h r xs s ∗
@@ -290,7 +292,7 @@ theorem parti_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h p
 
 variable [pD : GryffPartiDeps (GF := GF)]
 
-theorem handleRead1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleRead1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Read1ProxiedM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleRead1Proxied") (.read1 m) := by
   intro p t s s' outs hstep
@@ -325,7 +327,7 @@ theorem handleRead1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : 
   iframe Hpend
   iapply parti_close γ ρ k r gR h pa co xs s s' hf Hid $$ [$Henv $Hpa $Hval $Hco $Hep $Hxs $Hprop $Hscr]
 
-theorem handleRead2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleRead2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Read2ProxiedM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleRead2Proxied") (.read2 m) := by
   intro p t s s' outs hstep
@@ -356,7 +358,7 @@ theorem handleRead2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : 
   iframe Hpend
   iapply parti_close γ ρ k r gR h pa co xs s s' hf Hid $$ [$Henv $Hpa $Hval $Hco $Hep $Hxs $Hprop $Hscr]
 
-theorem handleWrite2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleWrite2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Write2ProxiedM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleWrite2Proxied") (.write2 m) := by
   intro p t s s' outs hstep
@@ -387,7 +389,7 @@ theorem handleWrite2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k :
   iframe Hpend
   iapply parti_close γ ρ k r gR h pa co xs s s' hf Hid $$ [$Henv $Hpa $Hval $Hco $Hep $Hxs $Hprop $Hscr]
 
-theorem handleWrite1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleWrite1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Write1ProxiedM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleWrite1Proxied") (.write1 m) := by
   intro p t s s' outs hstep

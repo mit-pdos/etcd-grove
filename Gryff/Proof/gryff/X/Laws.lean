@@ -33,6 +33,8 @@ open Perennial.gryff.replica2 (Repl2Names rid32 handlerIface)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 /-- The committed copies' dependencies are inside the instance space (each `Deps[q]` below
 `SLOTS`: `strongconnect` indexes `InstanceSpace[q][i]` for `i ≤ Deps[q]`), and their commands
 have the system's shape (`cmdsOk`: CAS on key 0; the executor indexes `PrevValTag` by the
@@ -48,7 +50,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] 
 
 /-- The executor's view of replica `k`'s lock and handle (`*gryff.Replica` at `r`, its EPaxos
 handler at `h`, its trace prophecy `p`, the executor's search names in `ρ`). -/
-structure ExecLaws (k : Fin 3) (ρ : Repl2Names) (r h : Loc) (p : ProphId) where
+structure ExecLaws (k : Fin model.nR) (ρ : Repl2Names) (r h : Loc) (p : ProphId) where
   /-- the trace's half (`traceHalf`) -/
   TH : List Ev → IProp GF
   /-- the trace's lower bound (`traceLb`, persistent) -/
@@ -115,7 +117,7 @@ structure ExecLaws (k : Fin 3) (ρ : Repl2Names) (r h : Loc) (p : ProphId) where
 
 attribute [instance] ExecLaws.tlb_pers ExecLaws.inv_pers
 
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 /-- The lock's contents at trace `t` and search state `xs` (`lockedAt`, opened). -/
 def ExecLaws.LA (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs : XS) : IProp GF :=
@@ -135,7 +137,7 @@ def ExecLaws.isExecG (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) : IP
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ ex.[src.gryff.Exec, go!"r"] ↦□ h ∗
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
     sync.isMutex mtx L.LI ∗
     bagAtG (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
@@ -155,7 +157,7 @@ theorem ExecLaws.isExecG_open (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : 
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ ex.[src.gryff.Exec, go!"r"] ↦□ h ∗
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
     sync.isMutex mtx L.LI ∗
     bagAtG (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h

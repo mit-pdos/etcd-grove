@@ -579,6 +579,62 @@ done: Upamanyu, #76 7338550652, 7339708466). `lake build Gryff` green at each co
   `Start`. The Go literals above are best done together with `R.N` in `B/NewReplica` (where the
   replica is built) and its readers.
 
+**Step 2 progress, item 3: the Go configuration values, N, B, X, H1 (2026-12-02, helper h105, branch
+`gryff-s2d/2026-12-02`).** Same scope as h99's (`PureT`/`PureA` and the recovery handlers `H3` left as
+they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
+- **`Replica2/State`'s Go values over `nR`:** `numReplicas`/`N ↦□ W64 nR`; `allReplicas ↦*□ replicaIds`;
+  `PreferredPeerOrder ↦*□ ppoList k` (`ppoList k := (range nR).map ((k + 1 + m) % nR)`, with
+  `ppoList_length` and the transitional `ppoList_three`); `PeerAddrList`, `delayRPC`, `InstanceSpace`,
+  `conflicts` of length `nR`; `Replica/ExecDefs`' `euOwn` (`ExecedUpTo`) of length `nR` (it takes
+  `[model.GrN]`). The `simp` lemmas `sint_W64_nR`, `sint_nat_W64_nR`, `sint_ofNat64_nR`,
+  `sint_nat_ofNat64_nR`, `sint_W32_nR`, `sint_W32_sint_W64_nR` read `N` back (by `nR_decide`), and
+  `sdiv_nR_two : N / 2 = NHALF`.
+- **`Proto2/InvDefs`' `idSlotRes`:** its receive cursors are `[∗list] q ∈ finRange nR, rxCurTok γ q i 0`.
+  They were three `Fin nR` literals `0 1 2`, which at `nR = 2` wrap (`2 = 0`): a statement wrong at
+  N = 2 that h99's conversion compiled. Check other converted definitions for `Fin nR` numerals.
+  `B/BootLem`'s `rxCur_split` is generic, by `finRange nR ~ i :: peers i`.
+- **Converted (`[GrN]`, no `Fin 3`):** `B/{Ctor, Resolve, Step, LockBoot, Loop, Run, Handler, BootLem}`
+  (`Ctor`'s `allReplicas` loop by `prefixN`; `Handler`'s `r.N` rows loop; `BootLem`'s `ppo_list` by the
+  closed `ppoVal_small`), `N/{StateLaws, SpecsDefs, Register, SendMsg, Handshake, Recv, Reply, ConnLaws,
+  Listener, Serve, ClientConn}`, `Replica2/Specs` (`h2Fixed`'s `PreferredPeerOrder = ppoList k`),
+  `X/*` (the executor's replica loops to `r.N`; `X/Pure`'s `committedCopy_boxN`, rows `< nR`),
+  `Proto/{WireDefs, WireLaws}`, `WS/Ports` (missed by the order tool: they state facts over
+  `portId`/`peerRole`), all of `H1` (`replAfter`/`r2After` over `replicaIds.take`, `takeN_succ`,
+  `replAfter_end`/`r2After_end` at `iv = N`; `r2Y`'s `numRead2Replies := N - len`), `H2/{Base, EpState,
+  Env}` (`crt_monos_update` by `bigSepL_bupd`), `Replica2/SpecsN`, `H2a/{AttrEnv, Conf, EpAt, Equal}`
+  (`attrEnv`'s `N` is `W64 nR`, `updateConflicts`' row `replica < nR`).
+- **Pitfalls met:**
+  - A loop on `i < N` whose condition reads `sint.Z (W64 ↑nR)`: in the body `Hif` is a `Prop` with that
+    atom (`simp only [sint_W64_nR] at` it, or `sint_W32_sint_W64_nR` for `int32(N)`); where
+    `wp_if_destruct` leaves `#(decide P) = #true` (`B/Handler`, `B/Ctor`), `rw [sint_W64_nR]` right after
+    `wp_for` makes the condition `sint.Z j < ↑nR` and the old proof works; this did NOT work in
+    `X/ExecCmds` (it changed the shape of a later inner loop): there `Hif` was usable as is.
+  - `simp only [lemma]` on an Iris goal also rewrites the hypotheses in the context (they are part of
+    the goal term); `rw [show nR = … ]` there rewrites every `nR`, the hypotheses' too.
+  - Facts like `sint.Z (W64 ↑nR) = ↑nR` kept in the context make `simp … at *; omega` time out
+    (`X/ExecCmds`): rewrite at the use instead.
+  - **Kernel "application type mismatch" on an `_proof_N` auxiliary** (omega's abstracted proofs) after
+    a conversion added a hypothesis (`H2b/Bcast`, `X/SC`): give the term directly
+    (`Int.natCast_nonneg j` for `0 ≤ ↑j`), or keep the new hypothesis local to the `have` that uses it.
+  - `simp only [sint.nat]` alone turns `sint.nat x` into `x.toInt.toNat` while other hypotheses keep
+    `sint.Z x`: two atoms for omega; unfold `sint.Z` together with it.
+- **Transitional fixes added in unconverted files** (marked `transitional`, to go with them):
+  `H2a/H2b/H2c/H2c2` `rw [Hf.1, model.nR_three]` (epFacts' lengths are `nR`), `H2a/{UpdAttr, Merge}`'s
+  loop-exit `hqv`, `H2b/Bcast`'s `ppo_elem`
+  over `ppoList_three`, `H2b/Phase1`'s and `H2b/Propose`'s loop facts, `H2c*`'s `N / 2` by `sdiv_nR_two`,
+  `B/Registry`, `N/WaitPeers`, `Start`'s `idSlotRes` at `[0, 1, 2]`, `B/NewReplica`'s `delayRPC` length.
+- **Next** (`/shared/tmp/zeldovich-proving-3/i76/h105/bin/order.py`): `H2a/{UpdAttr, Commit, Merge,
+  Reply, Results}` (`UpdAttr`'s and `Merge`'s loop exits carry a transitional `hqv` over `nR_three_int`), `H2/{Attr, InstOpen,
+  PreAccept}`, `H2b/{Bcast, Phase1, Propose}`, `H2c/*`, `H2c2/*`. The real work there: the loops
+  over the replicas written for three (`H2a/UpdAttr`'s `forIn_three`/`stq` and `H2a/Merge`'s
+  `List.range 3` fold become a fold over `List.range q`; `H2b/Phase1`'s `depsInit`; `H2b/Bcast`'s
+  broadcast loop `j ≤ 1` over `ppoList`'s first `N - 1` entries, `peersN`). Then the connection layer
+  `N/{ConnDefs, WaitPeers, ConnSlots, Connect}` (`slots`/`tri` are three explicit slots; `connectRes`'s
+  `nodes.length = 3` and the `List.replicate 3` peer slices go to `nR` with them), `B/{Registry,
+  NewReplica}` (the `crt` names `gc0 gc1 gc2` become `nR` allocations), `Server`/`Rpc`/`Client`/`Cfg`,
+  `Proto2P/Init`, `StartInit`/`Start` (remove `tracesAuth_three`, `predsSet_intro`). `H3/*` (Prepare,
+  recovery) stays for G1 and keeps its transitional fixes.
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about

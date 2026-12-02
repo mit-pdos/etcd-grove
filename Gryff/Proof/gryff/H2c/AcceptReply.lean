@@ -218,7 +218,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
       · exfalso
         simp only [model.sgt, model.slt, model.NHALF] at hn
         rw [← Hgbf.2.2.2.2.1] at hn
-        have h3 : sint.Z (BitVec.sdiv (W64 3) (W64 2)) = sint.Z (1 : w64) := by decide
+        have h3 : sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2)) = sint.Z (1 : w64) := by rw [sdiv_nR_two]; decide
         have e1 : (W64 1 : w64) = 1 := rfl
         rw [h3, e1] at Hif
         exact of_decide_eq_false hn Hif
@@ -536,7 +536,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
       · exfalso
         simp only [model.sgt, model.slt, model.NHALF] at hn
         rw [← Hgbf.2.2.2.2.1] at hn
-        have h3 : sint.Z (BitVec.sdiv (W64 3) (W64 2)) = sint.Z (1 : w64) := by decide
+        have h3 : sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2)) = sint.Z (1 : w64) := by rw [sdiv_nR_two]; decide
         have e1 : (W64 1 : w64) = 1 := rfl
         rw [h3, e1] at Hif
         exact Hif (of_decide_eq_true hn)

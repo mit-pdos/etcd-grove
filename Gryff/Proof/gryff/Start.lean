@@ -455,24 +455,30 @@ theorem proto2_alloc :
     · iframe P0
       iapply (idSlotResN_lt γp 0 (by decide)).2
       unfold idSlotRes traceHalf rxCurTok
+      rw [show (List.finRange model.nR : List (Fin model.nR)) = [0, 1, 2] from by decide] -- transitional (GrN.three)
+      isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
       rw [e0', ecur]
-      simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
+      try simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
       iframe H0' R00 R10 R20
     iapply BigSepL.bigSepL_cons.2
     isplitl [P1 H1' R01 R11 R21]
     · iframe P1
       iapply (idSlotResN_lt γp 1 (by decide)).2
       unfold idSlotRes traceHalf rxCurTok
+      rw [show (List.finRange model.nR : List (Fin model.nR)) = [0, 1, 2] from by decide] -- transitional (GrN.three)
+      isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
       rw [e1', ecur]
-      simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
+      try simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
       iframe H1' R01 R11 R21
     iapply BigSepL.bigSepL_cons.2
     isplitl [P2 H2' R02 R12 R22]
     · iframe P2
       iapply (idSlotResN_lt γp 2 (by decide)).2
       unfold idSlotRes traceHalf rxCurTok
+      rw [show (List.finRange model.nR : List (Fin model.nR)) = [0, 1, 2] from by decide] -- transitional (GrN.three)
+      isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
       rw [e2', ecur]
-      simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
+      try simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
       iframe H2' R02 R12 R22
     iapply BigSepL.bigSepL_nil.2; iempintro
   isplitl [N0 N1 N2 C0 C1 C2]

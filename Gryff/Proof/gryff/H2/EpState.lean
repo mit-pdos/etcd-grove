@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -39,14 +41,15 @@ def instsRep (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap replica.Node Loc
 def epFacts (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List Loc)
     (M : GMap replica.Node Loc) (cu : GoArray w32 5) (pm : GMap w64 src.gryffproto.ValTag) :
     Prop :=
-  isp.length = 3 ∧ cfs.length = 3 ∧ s.crtInstance.length = 3 ∧ depsOf cu = s.committedUpTo ∧
+  isp.length = model.nR ∧ cfs.length = model.nR ∧ s.crtInstance.length = model.nR ∧
+    depsOf cu = s.committedUpTo ∧
     (∀ kk, kk ≠ W64 0 → pm.lookup kk = none) ∧ (pm.lookup (W64 0)).map vtOf = s.prevValTag ∧
     (∀ q i : w32, model.inBox q i = true →
       (s.inst q i).isSome = (M.lookup (sint.Z q, sint.Z i)).isSome) ∧
     (∀ q i : w32, model.inBox q i = false → s.inst q i = none) ∧
     (∀ n, (n ∈ xs.1 ∨ xs.numF n ≠ 0 ∨ xs.lowF n ≠ 0) → (M.lookup n).isSome) ∧
     (∀ n, (n ∈ xs.1 ∨ xs.numF n ≠ 0 ∨ xs.lowF n ≠ 0) → committedOrExecuted s n = true) ∧
-    s.conf.length = 3 -- H2a-R2
+    s.conf.length = model.nR -- H2a-R2
 
 theorem epaxosOwn_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) :
     epaxosOwn ρ h r xs s ⊣⊢
@@ -66,7 +69,7 @@ theorem epaxosOwn_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) :
         (if committedOrExecuted s n then DFrac.discard else DFrac.own 1) p) ∗
       ([∗list] q ↦ sq ∈ isp, rowOwn M q sq) ∗
       instsRep ρ xs s M ∗
-      ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
+      ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
       ([∗list] q ↦ cr ∈ cfs, confRep cr (s.confAt q)) ∗ confRep msR s.maxSeqK0 ∗
       pvtR ↦$ pm ∗ epaxosRest h ∗
       ⌜epFacts xs s isp cfs M cu pm⌝ := by
@@ -232,9 +235,9 @@ theorem rowOwn_insert (M : GMap replica.Node Loc) (q i : Nat) (sq : GoSlice) (pt
 /-- `crtInstance[q] = x` (`x` at least the old value): the lower bounds' authorities move. -/
 theorem crt_monos_update (ρ : Repl2Names) (s : RState) (q x : w32)
     (hle : (sint.Z (s.crt q)).toNat ≤ (sint.Z x).toNat) :
-    ([∗list] q' ∈ List.finRange 3,
+    ([∗list] q' ∈ List.finRange model.nR,
         (monoNatAuthOwn (ρ.crt q') 1 (sint.Z (s.crt (rid32 q'))).toNat : IProp GF)) ⊢
-      |==> [∗list] q' ∈ List.finRange 3,
+      |==> [∗list] q' ∈ List.finRange model.nR,
         monoNatAuthOwn (ρ.crt q') 1 (sint.Z ((s.setCrt q x).crt (rid32 q'))).toNat := by
   have hmono : ∀ q' : w32, (sint.Z (s.crt q')).toNat ≤ (sint.Z ((s.setCrt q x).crt q')).toNat := by
     intro q'
@@ -249,21 +252,13 @@ theorem crt_monos_update (ρ : Repl2Names) (s : RState) (q x : w32)
     · have : q'.toNat ≠ q.toNat := fun e => h (BitVec.eq_of_toNat_eq e)
       simp only [RState.crt, RState.setCrt, List.getD_eq_getElem?_getD, List.getElem?_set_ne (Ne.symm this)]
       exact Nat.le_refl _
-  have hfin : List.finRange 3 = [0, 1, 2] := by decide
-  rw [hfin]
   iintro H
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H0, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H1, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H2, -⟩
-  imod (mono_nat_own_update _ (hmono (rid32 0))) $$ H0 with ⟨H0, -⟩
-  imod (mono_nat_own_update _ (hmono (rid32 1))) $$ H1 with ⟨H1, -⟩
-  imod (mono_nat_own_update _ (hmono (rid32 2))) $$ H2 with ⟨H2, -⟩
-  imodintro
-  iapply BigSepL.bigSepL_cons.2; iframe H0
-  iapply BigSepL.bigSepL_cons.2; iframe H1
-  iapply BigSepL.bigSepL_cons.2; iframe H2
-  iapply BigSepL.bigSepL_nil.2
-  itrivial
+  iapply BigSepL.bigSepL_bupd
+  iapply BigSepL.bigSepL_mono _ $$ H
+  intro _ q' _
+  iintro Hq
+  imod (mono_nat_own_update _ (hmono (rid32 q'))) $$ Hq with ⟨Hq, -⟩
+  imodintro; iexact Hq
 
 /-- `maxSeq` out of `epaxosRest` (any new value back). -/
 theorem epaxosRest_maxSeq (h : Loc) :

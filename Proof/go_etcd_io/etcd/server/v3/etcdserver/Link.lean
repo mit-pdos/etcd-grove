@@ -257,6 +257,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Clo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedStorage__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorageFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__catchUpWithBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store
 public import Proof.github_com.jonboulle.clockwork.NewRealClock
 public import Proof.github_com.jonboulle.clockwork.realClock__After
@@ -3567,6 +3568,10 @@ theorem bootstrappedStorage.wp_Close :
 theorem bootstrappedServer.wp_Close :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedServer.Close.wp_proof bootstrappedStorage.wp_Close
+
+theorem bootstrappedWAL.wp_catchUpWithBackend :
+    bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
+  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.HardState.wp_GetCommit
 
 theorem wp_buildConfStateFromV3store :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=

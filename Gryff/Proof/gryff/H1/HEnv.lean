@@ -30,6 +30,8 @@ open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp Writ
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 open Perennial.gryff.replica (XS)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -70,7 +72,7 @@ theorem msgAt_write2Reply (p : Loc) (mm : model.Write2ReplyM) :
 /-! ### Open and close -/
 
 /-- **Open** the replica's heap (a gryff handler's first step). -/
-theorem g_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (s : RState) :
+theorem g_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (s : RState) :
     isReplica γ ρ k r ∗ replicaOwn ρ k r s ⊢
       ∃ (gR pa co h : Loc) (xs : XS), epEnv γ ρ k r gR h pa co ∗ parts ρ k r gR h pa co xs s := by
   iintro ⟨#Hrep, Hown⟩
@@ -83,7 +85,7 @@ theorem g_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (s :
   iframe # ∗
 
 /-- The fixed fields the gryff handlers read. -/
-theorem epEnv_fields (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) :
+theorem epEnv_fields (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) :
     epEnv γ ρ k r gR h pa co ⊢ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
       r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗ r.[src.gryff.Replica, go!"coord"] ↦□ co ∗
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗ genericOk γ ρ k r gR h := by
@@ -97,7 +99,7 @@ def cRest (ρ : Repl2Names) (r gR h : Loc) (xs : XS) (s : RState) : IProp GF :=
   iprop(epaxosOwn ρ h r xs s ∗ ghostVar ρ.xs (1 : Qp).half xs ∗ proposeOwn ρ gR s.proposeQ)
 
 /-- The parts as the coordinator's state and its callbacks' context. -/
-theorem coord_split (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem coord_split (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (s : RState) (t : List Ev) (outs : List Out) :
     epEnv γ ρ k r gR h pa co ∗ parts ρ k r gR h pa co xs s ∗ pendingOuts γ ρ k r t outs ⊢
       coordOwn ρ co (replicaIface r) k s ∗
@@ -115,7 +117,7 @@ theorem coord_split (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h p
   · ipureintro; exact Hid
 
 /-- **Close** after a coordinator step that keeps the rest (`epf`). -/
-theorem coord_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem coord_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (s s' : RState) (t : List Ev) (hf : epf s' = epf s) (hid : s.id = rid32 k) :
     epEnv γ ρ k r gR h pa co ∗ cRest ρ r gR h xs s ∗ coordOwn ρ co (replicaIface r) k s' ∗
       coordCtx γ ρ k r pa t s.ongoing s'.storeVT [] ⊢

@@ -24,6 +24,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg Out Ext)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -34,7 +36,7 @@ variable [wire.BinaryVarintHyps GF]
 
 
 /-- What the replies read of `genericOk`: the escrow invariant, `r.maxSeenTag`. -/
-theorem genericOk_reply (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_reply (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢
       inv netN.escrowN iprop(∃ WM : GMap w32 Loc, ghostMapAuth ρ.writers (1 : Qp).half WM ∗
         [∗map] hs ↦ w ∈ WM, netN.clientWriterB γ hs w ∨
@@ -65,7 +67,7 @@ theorem writerIs_agree (ρ : Repl2Names) (c : w32) (w w' : Loc) :
 
 /-- **Claiming client `cid`'s writer** (the lock's `clientsOwn`): taken from the escrow
 invariant the first time (a later credit strips the invariant's later). -/
-theorem claim_writer (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (gR : Loc) (cid : w32)
+theorem claim_writer (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (gR : Loc) (cid : w32)
     (w : Loc) :
     inv netN.escrowN iprop(∃ WM : GMap w32 Loc, ghostMapAuth ρ.writers (1 : Qp).half WM ∗
         [∗map] hs ↦ w ∈ WM, netN.clientWriterB γ hs w ∨
@@ -118,7 +120,7 @@ theorem claim_writer (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (gR : Lo
 theorem extsIn_ext (x : Ext) (o : List Out) : pure.extsIn (.ext x :: o) = x :: pure.extsIn o := by
   simp [pure.extsIn]
 
-theorem sentToR_ext (q : Fin 3) (x : Ext) (o : List Out) :
+theorem sentToR_ext (q : Fin model.nR) (x : Ext) (o : List Out) :
     sentToR q (.ext x :: o) = sentToR q o := by
   unfold sentToR kahn.sentTo
   apply List.filterMap_cons_none
@@ -183,7 +185,7 @@ theorem wp_Replica_Printf (r : Loc) (f : GoString) (v : GoSlice) :
   wp_auto
   wp_end
 
-theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (cid rid : w32) (w : Loc) (v : w64) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -260,7 +262,7 @@ theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR
   iframe
   iframe #
 
-theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (cid rid : w32) (w : Loc) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -337,7 +339,7 @@ theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r g
   iframe
   iframe #
 
-theorem completeRMWWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem completeRMWWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (cid rid : w32) (w : Loc) (v : w64) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗

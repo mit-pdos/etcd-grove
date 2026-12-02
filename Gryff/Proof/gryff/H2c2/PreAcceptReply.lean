@@ -634,9 +634,9 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
     simp only [Bool.false_and, Bool.and_false, Bool.true_and, Bool.false_eq_true, _root_.false_and, _root_.false_or,
       _root_.true_and] at hcases
     wp_auto
-    have hd2 : decide (sint.Z (BitVec.sdiv (W64 3) (W64 2)) ≤ sint.Z (lb.preAcceptOKs + W64 1)) =
+    have hd2 : decide (sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2)) ≤ sint.Z (lb.preAcceptOKs + W64 1)) =
         model.sge (prLB lb e1).preAcceptOKs model.NHALF := by
-      rw [show BitVec.sdiv (W64 3) (W64 2) = model.NHALF by decide]; rfl
+      rw [sdiv_nR_two]; rfl
     rw [hd2]
     generalize hN : model.sge (prLB lb e1).preAcceptOKs model.NHALF = bN at hcases ⊢
     cases bN

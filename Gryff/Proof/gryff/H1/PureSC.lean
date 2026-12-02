@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2.sc
 
 open Perennial.gryff.model (RState Out OngoingOp sge sle shiftInts)
 
+variable [model.GrN]
+
 /-- A loop over `ks` with steps `f` (`.done`: break). -/
 def loopF {α σ : Type} (f : α → σ → ForInStep σ) : List α → σ → σ
   | [], st => st

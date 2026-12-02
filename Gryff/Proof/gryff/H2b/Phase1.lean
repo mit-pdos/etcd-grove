@@ -114,7 +114,8 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   irename «instance» => Hinst
   wp_for HI
   wp_if_destruct
-  · have hj3 : j < 3 := by word
+  · have hj3 : j < 3 := by
+      have := Hif; simp only [sint_W64_nR, model.nR_three_int] at this; word -- transitional
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 (j : Int)) ∧ sint.Z (W64 (j : Int)) < 5 by word)]
     wp_apply wire.wp_store_arr32 $$ [deps] as deps
     · iframe deps; ipureintro; word
@@ -126,7 +127,8 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     isplitr
     · ipureintro; omega
     rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact q
-  obtain rfl : j = 3 := by word
+  obtain rfl : j = 3 := by
+    have := Hif; simp only [sint_W64_nR, model.nR_three_int] at this; word -- transitional
   have hb' := of_decide_eq_true hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
   have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl

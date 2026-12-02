@@ -14,12 +14,14 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The write op after a Write2 reply (`m.applied`). -/
 def w2Upd (w : WriteOp) (applied : w32) : WriteOp :=
   { w with numWrite2Replies := w.numWrite2Replies + 1,
            numWrite2Applies := if sgt applied 0 then w.numWrite2Applies + 1 else w.numWrite2Applies }
 
-theorem stepWrite2Reply_inv (k : Fin 3) (s s' : RState) (m : Write2ReplyM) (outs : List Out)
+theorem stepWrite2Reply_inv (k : Fin nR) (s s' : RState) (m : Write2ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.write2Reply m)) = .ok (s', outs)) :
     (s.wops.get? (shiftInts m.requestId m.clientId) = none ∧ s' = s ∧ outs = []) ∨
     ∃ w, s.wops.get? (shiftInts m.requestId m.clientId) = some w ∧
