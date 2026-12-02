@@ -1,6 +1,15 @@
 name = "etcdGrove"
 defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff"]
 
+# Threads per `lean` (notes/STATUS.md, "Build performance (2026-12-02)"): Lake runs `LEAN_NUM_THREADS`
+# compiles at once (default: the cores), but `lean` ignores that variable and starts a thread pool of
+# its own `-j`, by default the machine's cores (192 on the build VM). A module's parallel elaboration
+# costs CPU: on the VM, its modules of over 30s took 41% more CPU with the default than with `-j1`,
+# 16% more with `-j4` (12% and 1% on 24 saturated cores, CI's shape), at 91-93% of the default's
+# speed. Untraced (`weakLeanArgs`): changing it rebuilds nothing. Only this package's modules (not Perennial's); `etc/timed-build.py --lean-threads`
+# overrides it.
+weakLeanArgs = ["-j4"]
+
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
 # mit-pdos/perennial (notes/STATUS.md, "Perennial: the pin follows `lean`").
