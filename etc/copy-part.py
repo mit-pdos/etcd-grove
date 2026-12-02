@@ -409,7 +409,10 @@ def gryffstar_roots(part):
         ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec",
          # (G1.2) totality over the new model: the part's own `PureT/*` and `Pure/Totality`, and the
          # copies they reach (`Pure.Run`, `PureL.Peel`, `PureT.Coord`)
-         "Proof.gryff.Pure.Totality"]
+         "Proof.gryff.Pure.Totality",
+         # (G2.2) the executor's ghost state and row ownership (`XS`, `rowOwn`), which the part's own
+         # `Replica2/State` (the heap's representation over the new model) is written over
+         "Proof.gryff.Replica.ExecDefs"]
 
 
 def gryffstar_gen_init_paths():
