@@ -2551,3 +2551,106 @@ and `StepGryff` stay copies.
 **Lead decision (2026-12-02):** the gryff-star Go workaround (12 copies of a `ValTag`/`[5]int32` between
 memory locations routed through locals, `gooseCopy30`-`41`, goose's rule R4) is accepted: it is the fork's
 existing workaround, behaviour-preserving (`go vet` clean, `go test ./src/gryff` passes), not a protocol change.
+
+
+### 14.9 G1.2 (totality) as done so far (h147, 2026-12-02)
+
+Design: `<scratch>/design.md` (per handler: the `dead`/`never` branches and the invariant that
+excludes each; the fuel argument). Every file below is the part's own (`GryffStar/Proof/gryff/PureT/`),
+builds, no `sorry`, no axiom. Copies added (copy-part root `Proof.gryff.PureT.StepCoord` for now):
+`Pure/Run`, `PureL/Peel`, `PureT/Coord` (unchanged from `Gryff/`).
+
+| file | what |
+|---|---|
+| `Basic` | `Gryff/`'s, importing only `Pure.Run` and `PureL.Peel` (not the agreement proof) |
+| `Inv` | the new invariant: `SI` without `own`/`ownOK`, with `wr` (waiting recoveries have copies) and `pq` (unit P's `ProposeChan` conservation moved in, so H2b-R3's guard is refuted in the same pass); `CopyOK`/`LBok` structures (LBok: proposals, `cmds`, RecoverOKs `RepOk`, set I in the box); `MInvE` state-free for every EPaxos kind (no `PropC`/`ExecC`: every reply handler of the new model returns on a missing copy), new kinds validate/validateOK/waiting; `Mono` without the copy clauses but copies persist (`isSome`); `OutE` |
+| `Frame`, `StepPart`, `StepCoord` | `Gryff/`'s with the new fields (`EqE` keeps `waitingRecoveries`; `SI.ofCoord` takes `nReqs` growth, an auto-param) |
+| `EpBase` | `Good`, `setInst` (now `pl new ≤ pl old`), `setC`, `setWR`, `move` (committedHere's resubmission), PropQ's sum lemmas, raiseCrt/updConf/updCommitted |
+| `EpLeader` | `GO` (Good + state-free outputs); `CW` (checkWaiting's frame: copies persist, no waiting flag set, the waiting list only shrinks), `wB`/`cwB`; `committedHere_ok`, `acceptAsLeader_ok`, `acceptNop_ok`, `commitAsLeader0_ok` |
+| `EpWait` | `recoveryLB_ok`, `endWait70/74_ok`, `endWait_ok`, `pass_ok`, **`cwF_ok`** (`checkWaitingF f` is `.ok` when `|waitingRecoveries| + wcnt + 1 ≤ f`), **`checkWaiting_ok`** (`(L+1)^2+1` suffices, `sq_bound`), `commitAsLeader_ok` |
+| `EpSteps` | `stepPrepare_ok`, `stepPreAccept_ok`, `stepAccept_ok`, `stepCommit_ok` (from any `Good` state) |
+| `EpReplies` | `stepPreAcceptReply_ok` (EPaxos*'s fast rule), `stepAcceptReply_ok`; `Good.setLB`, `commit_modLB` |
+| `EpRecovery` | `bcastIds_ok`, `zip_maps`, `invalidating_ok` (I is in the box: pure, from `invRange`), `instB_of_guard` (the trigger's range), `stepWaiting_ok` |
+
+**Finding (fuel):** h144's `(L+1)^2+1` is sufficient; the tight bound is `L + w + 1` (w = waiting
+entries ≤ L). The measure: a nested `checkWaiting()` (endWait l. 76) runs after its entry was
+un-waited (`commitAsLeader0` clears `waiting`; nothing inside checkWaiting sets a flag), so with one
+waiting entry fewer and the list no longer; a further pass runs after an entry was dropped.
+
+**Left for G1.2** (each from any `Good` state, `Ok _ (GO st r)`, same patterns):
+- `EpRecovery`: `stepRecover_ok` (guard → `instB_of_guard`; new bookkeeping's LBok: the copy's
+  proposals, `[recoverOK]` whose acceptor is `rid32 r`; `bcastPrepare` via `bcastIds_ok`, split on its
+  match: some → `OkO.of_eq`, none → `OkO.not_none`), `validateHere`/`stepValidate_ok` (reply's set I:
+  `zip_maps` + `invalidating_ok`), `stepValidateOK_ok` (needs `addInv`/fold lemmas: proposals, cmds,
+  replies unchanged, InvOk kept given `ZipOk`; then accept/nop/wait branches: `Good.setWR` for the
+  appended entry, `bcastIds_ok`, `checkWaiting_ok`), `recoverFromQuorum_ok` (Q ⊆ prepareReplies:
+  `RepOk` gives cmds and acceptor ids; sends to Q \ {id} by `sendPeer_L`), `stepPrepareReply_ok`.
+- `EpExec` (handleExecuted: only inBox now; executeOverwrite; stepExec), `Propose` (startPhase1 with
+  the new `modLB preAcceptsSent`; handlePropose's two guards: R2 from `SI.inst`, R3 from `SI.pq`;
+  the copy's proposals are the +1 of `pq`), `Total` (as `Gryff/`'s, `hpq` from `SI.pq` instead of
+  `pureP.runP_Q`), `Pure/Totality` (as `Gryff/`'s, without `Pure.Lin`); then the copy-part root
+  becomes `Proof.gryff.Pure.Totality`. `Ghost` (nReqs/used frame, G2's consumer) not started.
+
+**Lessons.**
+- A structure instance continued on the next line must keep its fields at or right of the column
+  of the `{` (else "unexpected identifier; expected '}'"); `joinrec.py` in the scratch dir joins them.
+- `exact f rfl rfl ...` where the result type determines implicit records fails (the args elaborate
+  first, `?c.cmds =?= c.cmds` is not first-order); state helper lemmas with the record shape in the
+  conclusion (`commit_modLB`'s `{ c with lb := some lb2 }`) and use `refine f ?_ … <;> rfl`.
+- `split` after a `let (s, c) := s.instOrDefault q i`: first rewrite with `iod_ok`'s equation; on a
+  local variable `split` substitutes (no equation hypothesis).
+- Nested `if`s inside a bookkeeping record (preAcceptReply's `lb`): `repeat' split` and close every
+  leaf with one `first | …` block, rather than splitting by hand.
+- Named holes `?G` must be distinct inside one proof.
+
+
+(Continues h147's `/shared/tmp/zeldovich-proving-3/i76/h147/notes-14.md`, §14.9.)
+
+### 14.9 (cont.) G1.2 done (h152, 2026-12-02)
+
+`total_msg`/`total_free` hold over gryff-star's model (`GryffStar/Proof/gryff/Pure/Totality.lean`), from
+`PureT/Total`'s `inv_reach` (the invariant in every reachable configuration). No `sorry`, no axiom; the
+copy-part root is now `Proof.gryff.Pure.Totality` (`etc/copy-part.py`, `gryffstar_roots`).
+
+| file | what |
+|---|---|
+| `PureT/EpRecovery2` | `Good.modLB'` (a write through `inst.lb`), `stepRecover_ok`, `validateHere_ok`, `stepValidate_ok`, `addInv_ok`/`fold_addInv` (`addInvalidating`'s fold keeps proposals, `cmds`, RecoverOKs, and I in the box), `Good.addWR`, `stepValidateOK_ok` |
+| `PureT/EpRecovery3` | `sendQ_ok` (the Validates to Q's acceptors ≠ id), `recoverFromQuorum_ok`, `stepPrepareReply_ok` |
+| `PureT/EpExec` | `Good.ofEq`, `handleExecuted_ok`, `stepExecuteOverwrite_ok`, `stepExec_ok` (all from any `Good` state, `GO`) |
+| `PureT/Propose` | `Post.trans`, `Good.refl'`, `Good.setInstQ` (`setInst` with `PQ` given: the one place a copy gains proposals), `Good.modLB`, `preAccept_out`, `startPhase1_ok`, `propS` (the leader's state after `handlePropose`'s first lines), `propose_SI` (`propS` valid for the configuration with row `r` one longer), `propose_room` (the new copy's proposals: `pq`'s +1 with `nReqs + 1`), `stepClientRMW_ok` (H2b-R2 from `SI.inst`, H2b-R3 from `SI.pq`) |
+| `PureT/Total` | `Gryff/`'s, without unit P's hypothesis (`hpq` is `SI.pq`); `stepReq_ne_disabled'` states a client request by its event's shape |
+| `PureT/Ghost` | `stepR_ghost` (R-I-1: only client requests change `nReqs`, by one, and `used`, by the request's key; any state) over the new model: `ghost_pass` by induction on the pass's list, `ghost_cwF` on the fuel, `ghost_endWait` given its nested `checkWaiting`; handlers by inversion with a recursive leaf tactic (`gall`: a result, a tail call, or a call whose result the rest reads). A client request is `Ev.reqKey` (new, in `model`), not `Ev.clientReq` |
+| `Pure/Totality` | `Gryff/`'s, without `Pure.Lin` (`Ev.clientReq` is `Pure/LinDefs`'s, which imports the agreement proof): `stepReq_ne_disabled` takes the event's shape (read/write/rmw with key `(cid, rid)`) |
+
+**Departures (for G2):** `stepR_ghost` is stated with `Ev.reqKey : Ev → Option (w32 × w32)` (`some (cid, rid)`
+for read/write/rmw) instead of `Ev.clientReq` (which carries the `RegInput`); `Proto2P/Model`'s port maps one to
+the other. `stepReq_ne_disabled` no longer takes `e.clientReq = some (cid, rid, i)`; G2's
+consumer (`Proto2/Laws`' `step_ok_req`) derives the disjunction from `clientReq` when `LinDefs` is ported.
+
+**Lessons.**
+- After `rintro ⟨s1, _ | lb⟩` on `recoveryLB`'s result, `simp only [] at hr1 hG1 ⊢` reduces
+  `(s1, some lb).fst`; then `obtain ⟨rfl, c, hc, hlb⟩ := hr1 lb rfl`.
+- A `fold` inside a handler: state the fold lemma with the handler's lambda verbatim, `obtain` its facts
+  for the concrete start, then `generalize <fold term> = lb2 at f1 f2 f3 f4 ⊢` (works after `simp only []`).
+- A `let s := if c then s.setInst .. else s` in a do-block becomes `{ id := (if ..).id, ... }` after
+  zeta: leave it, let `?G : Good st r S` unify with it (`Good.addWR ?G5 ?hq`), then `split` inside the
+  named case.
+- `X.mono` on a lemma whose `r` appears only in the postcondition needs `(r := r)` (else "don't know how
+  to synthesize implicit argument r"); same for `bcastIds_ok` when its id hypothesis is a `by` block.
+- `(lemma ...).1` against an expected type does not propagate the expected type to the lemma's
+  implicits (`f`, `c`, `lb` left unassigned): use a lemma whose conclusion is the conjunct
+  (`Good.modLB`), and `(c := ?c) (lb := ?lb)` with named cases solved in order (`hc` assigns `?c`).
+- `repeat' split` also splits a `match c.lb with` inside a record field: case on `c.lb` first
+  (`rcases hcl : c.lb with _ | lb0`, then `simp only [..., hcl]`).
+- A recursive leaf tactic (`syntax "gall"` + `macro_rules`, `set_option hygiene false in`) closes inversion
+  leaves through sub-calls; but on `stepPreAcceptReply` (many nested ifs, tail calls into `commitAsLeader`) its
+  bind alternative timed out (`whnf`, even at 1.6M heartbeats): there, split the `inBox` guard by `by_cases`
+  first and use only non-recursive alternatives.
+- `split` sometimes does not split a guard `if (!inBox ..) = true then dead else ..` left by `simp only [f]`;
+  `by_cases` on the guard and `simp only [f, hbx, ...]` does.
+- `swap` is Mathlib's: not available; order the `by_cases` branches instead.
+- `List.filter_cons_of_pos` needs `(p := fun (x : T) => ...)` or it infers `bne x.f`.
+
+**VM builds (h152):** 41 `lean-check` runs, `lake build` of each new module, two full `lake build GryffStar`
+(5898, then 5900 jobs, green). Checks at each commit: `etc/copy-part.py --check --part GryffStar` (0 differ),
+`etc/tier-check.py --check` (ok, 204 known).
