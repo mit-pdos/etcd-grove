@@ -1080,7 +1080,15 @@ def gen_dec_generic(tn, ty, fields, asm_only=False):
 
 # ---- decoders (of encodings)
 
-SIDE = '(by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)'
+# A field's bound, `(X ++ rest).length < 2 ^ 64`, from the slice's length (`hlT.1`, the same list): by the
+# bound on `sint.Z` (`BitVec.toInt_lt`; `word` took up to 9s on a long context) and, when the lists agree,
+# without `omega`, which compares its atoms by unification: with the whole context's long byte lists split
+# by `simp at *`, one field of `check.Event`'s decoder took 727s (1175s of CodecReport's 17-20 minutes for
+# the three first strings); otherwise as before.
+SIDE = ('(by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); '
+        'first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); '
+        'have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) '
+        '| (simp only [List.length_append, List.length_cons] at *; omega))')
 
 def fk(kind, i, t):
     a = f'a{i}'

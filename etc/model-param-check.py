@@ -73,8 +73,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 43  # + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's
-# StringValue pbStringValueT_reqReg, pbStringValueRT_repReg, pbStringValueST_reqReg, pbStringValueST_repReg (2026-11-25)
+MIN_REGS = 50  # + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's
+# StringValue pbStringValueT_reqReg, pbStringValueRT_repReg, pbStringValueST_reqReg, pbStringValueST_repReg (2026-11-25);
+# + QuePaxa's ClientBatch pbClientBatchC_reg (quepaxa-port, 2026-12-02); + QuePaxa's six Consensus
+# messages pb*T_reqReg/pb*T_repReg (quepaxa-port's switch, plan §9 axioms 3-8, 2026-12-02)
 ALLOW = os.path.join(ROOT, "etc", "model-param-allow.txt")
 # a registry's model types (an R1 hit's `type`): the families a pair entry's registry accepts. A unary
 # registry also accepts `ProtoWire` (phase 7 S2's interface, 2026-11-24): a service table's entry holds
