@@ -51,6 +51,12 @@ public import Perennial.Proof.fmt.Base
 public import Net.Proof.models_lab.Errors
 public import Dsverify.Proof.raxos.AtoiSpec
 public import Spec.sync.Map__Load
+public import Spec.google_golang_org.grpc.ClientConn__Invoke
+public import Spec.google_golang_org.grpc.Dial
+public import Spec.google_golang_org.grpc.WithInsecure
+public import Spec.google_golang_org.grpc.NewServer
+public import Spec.google_golang_org.grpc.Server__RegisterService
+public import Spec.google_golang_org.grpc.Server__Serve
 public import Spec.sync.Map__Store
 public import Spec.sync.Map__Delete
 
@@ -541,6 +547,22 @@ class MapSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   Load : EtcdGrove.sync.Map.Load.spec (GF := GF) (hG := hG)
   Store : EtcdGrove.sync.Map.Store.spec (GF := GF) (hG := hG)
   Delete : EtcdGrove.sync.Map.Delete.spec (GF := GF) (hG := hG)
+
+/-! ## gRPC (the main tree's specs) -/
+
+/-- **The gRPC specs** (the main tree's, over its model `models/grpc`: `Spec/google_golang_org/grpc/`;
+quepaxa-plain plan §8 step 5): not a premise, built in the top-level proof from their linked proofs
+and trust-boundary axioms (`ClientConn.Invoke`, `Server.Serve`, `NewClient`'s and `exitIdleMode`'s
+under `Dial`). -/
+class GrpcSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
+    [google_golang_org.grpc.peer.Assumptions] : Prop where
+  Invoke : EtcdGrove.grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
+  Dial : EtcdGrove.grpc.Dial.spec (GF := GF) (hG := hG)
+  WithInsecure : EtcdGrove.grpc.WithInsecure.spec (GF := GF) (hG := hG)
+  NewServer : EtcdGrove.grpc.NewServer.spec (GF := GF) (hG := hG)
+  RegisterService : EtcdGrove.grpc.Server.RegisterService.spec (GF := GF) (hG := hG)
+  Serve : EtcdGrove.grpc.Server.Serve.spec (GF := GF) (hG := hG)
 
 /-- **The deployment's gRPC vocabulary**, as an instance (data only: the vocabulary the protocol
 proof's definitions mention, `netProtos` and the replicas' gRPC clients; the hypotheses about it,

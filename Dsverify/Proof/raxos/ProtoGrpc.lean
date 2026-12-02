@@ -24,7 +24,7 @@ module
 
 public import Dsverify.Proof.raxos.Proto
 public import Dsverify.Proof.raxos.replica.src.PerTypeConsensus
-public import Proof.google_golang_org.grpc.InvGrpcWire
+public import Proof.google_golang_org.grpc.InvGrpc
 
 @[expose] public section
 
@@ -116,5 +116,126 @@ def consensusSvc (γ : QNames) (r : Int) : GrpcSvc GF := fun name =>
   else none
 
 end specs
+
+/-! ## Every address's protocols -/
+
+section protos
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [go_gctx : GoGlobalContext] [π : NetProtoGS]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **Recorder `r`'s listener** (persistent): every address its wildcard `recLis r` takes serves
+`Consensus` at recorder `r`'s table (`grpcLisAt`, set by `grpc_lis_set` from `lisUnset (recLis r)` at
+the start), at some slot map `σ` of the gRPC library. Dialers get the methods' facts at `recAddr r`
+from it (`recLisG_rpc`); the recorder's `Serve` takes it in its wildcard token (`grpcServeTokOn`). -/
+def recLisG (γ : QNames) (r : Nat) : IProp GF :=
+  iprop(∃ σ : NetSlotGS, grpcLisAt (Gg := G) (π := π) (σ := σ) (recLis r) (consensusSvc γ r))
+
+instance recLisG_persistent (γ : QNames) (r : Nat) : Persistent (recLisG (G := G) γ r) := by
+  unfold recLisG; infer_instance
+
+/-- The protocols of every configured address but the request addresses (persistent): node 0's
+port (silent), the clients', the proxies' and the configuration ports', the recorders' gRPC service
+(`recLisG`), the unused ones silent. `Proto.lean`'s `netProtos` with the recorders' clause over the
+main tree's gRPC; it takes that name with the switch (plan §8 step 5). -/
+def netProtosG (γ : QNames) : IProp GF :=
+  iprop(addrProto orchAddr silentProto silentProto ∗
+    ([∗list] a ∈ unusedAddrs, addrProto a silentProto silentProto) ∗
+    ([∗list] c ∈ List.range 6, addrProto (clientAddr c) (clientInProto γ c) silentProto) ∗
+    ([∗list] c ∈ List.range 6, addrProto (cconfAddr c) (confInProto γ) ackProto) ∗
+    ([∗list] k ∈ [1, 2, 3, 4, 5], lisProto (proxyLis k) (proxyInProto γ k) silentProto) ∗
+    ([∗list] k ∈ [1, 2, 3, 4, 5], addrProto (confAddr k) (confInProto γ) ackProto) ∗
+    ([∗list] r ∈ [1, 2, 3, 4, 5], recLisG γ r))
+
+instance netProtosG_persistent (γ : QNames) : Persistent (netProtosG (G := G) γ) := by
+  unfold netProtosG; infer_instance
+
+end protos
+
+/-! ## A proposer's connection to a recorder -/
+
+section conn
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
+
+/-- The methods' specs at a heap, typed at their registered message models (so that instance search
+sees `isGrpcRpcMd`'s spec argument at its declared type: `espSpecT`'s is over the models' `M`s, equal to
+the registered instances' only by unfolding them). -/
+abbrev espSpecH (γ : QNames) (r : Int) :
+    GrpcSpecMd (pbProposerMessageT (GF := GF)).toProtoMsg (pbRecorderResponseT (GF := GF)).toProtoMsg :=
+  espSpecT (G := hG.goose_globalGS) γ r
+abbrev fetchSpecH (γ : QNames) :
+    GrpcSpecMd (pbDecideRequestT (GF := GF)).toProtoMsg (pbDecideResponseT (GF := GF)).toProtoMsg :=
+  fetchSpecT (G := hG.goose_globalGS) γ
+abbrev informSpecH (γ : QNames) :
+    GrpcSpecMd (pbDecisionsT (GF := GF)).toProtoMsg (pbEmptyT (GF := GF)).toProtoMsg :=
+  informSpecT (G := hG.goose_globalGS) γ
+
+/-- **A proposer's client connection `cc` to recorder `r`** (persistent): a connection with no
+interceptor and no default call option to `recAddr r` (`grpc.Dial`'s, with `WithInsecure()` only),
+at which the three methods of `Consensus` meet recorder `r`'s specs. -/
+def recConn (γ : QNames) (r : Nat) (cc : Loc) : IProp GF :=
+  iprop(grpcConn cc [recAddr r] [] [] anyRes ∗
+    isGrpcRpcMd (Req := (pbProposerMessageT (GF := GF)).toProtoMsg)
+      (Rep := (pbRecorderResponseT (GF := GF)).toProtoMsg) (recAddr r) espName
+      (espSpecH γ r) ∗
+    isGrpcRpcMd (Req := (pbDecideRequestT (GF := GF)).toProtoMsg)
+      (Rep := (pbDecideResponseT (GF := GF)).toProtoMsg) (recAddr r) fetchName
+      (fetchSpecH γ) ∗
+    isGrpcRpcMd (Req := (pbDecisionsT (GF := GF)).toProtoMsg)
+      (Rep := (pbEmptyT (GF := GF)).toProtoMsg) (recAddr r) informName
+      (informSpecH γ))
+
+instance recConn_persistent (γ : QNames) (r : Nat) (cc : Loc) :
+    Persistent (recConn (GF := GF) γ r cc) := by
+  unfold recConn; infer_instance
+
+/-- The table's three entries. -/
+theorem consensusSvc_esp (γ : QNames) (r : Int) :
+    consensusSvc (G := hG.goose_globalGS) γ r espName =
+      some (.unary ⟨(pbProposerMessageT (GF := GF)).toProtoMsg.wire,
+        (pbRecorderResponseT (GF := GF)).toProtoMsg.wire, espSpecH γ r, false⟩) := by
+  unfold consensusSvc; rw [if_pos rfl]; rfl
+
+theorem consensusSvc_fetch (γ : QNames) (r : Int) :
+    consensusSvc (G := hG.goose_globalGS) γ r fetchName =
+      some (.unary ⟨(pbDecideRequestT (GF := GF)).toProtoMsg.wire,
+        (pbDecideResponseT (GF := GF)).toProtoMsg.wire, fetchSpecH γ, false⟩) := by
+  unfold consensusSvc; rw [if_neg (by decide), if_pos rfl]; rfl
+
+theorem consensusSvc_inform (γ : QNames) (r : Int) :
+    consensusSvc (G := hG.goose_globalGS) γ r informName =
+      some (.unary ⟨(pbDecisionsT (GF := GF)).toProtoMsg.wire,
+        (pbEmptyT (GF := GF)).toProtoMsg.wire, informSpecH γ, false⟩) := by
+  unfold consensusSvc; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl
+
+/-- **A dialer's view of recorder `r`**: the methods' facts at `recAddr r`, from the listener's
+(`grpcLisAt_addr` at an address its wildcard takes). -/
+theorem recLisG_rpcs (γ : QNames) (r : Nat) (hok : addrOk (recAddr r) = true)
+    (hacc : lisAccepts (recLis r) (recAddr r)) :
+    recLisG (G := hG.goose_globalGS) γ r ⊢
+      isGrpcRpcMd (Req := (pbProposerMessageT (GF := GF)).toProtoMsg)
+        (Rep := (pbRecorderResponseT (GF := GF)).toProtoMsg) (recAddr r) espName
+        (espSpecH γ r) ∗
+      isGrpcRpcMd (Req := (pbDecideRequestT (GF := GF)).toProtoMsg)
+        (Rep := (pbDecideResponseT (GF := GF)).toProtoMsg) (recAddr r) fetchName
+        (fetchSpecH γ) ∗
+      isGrpcRpcMd (Req := (pbDecisionsT (GF := GF)).toProtoMsg)
+        (Rep := (pbEmptyT (GF := GF)).toProtoMsg) (recAddr r) informName
+        (informSpecH γ) := by
+  iintro #H
+  iunfold recLisG at H
+  icases H with ⟨%σ, #Hl⟩
+  ihave #Ha := grpcLisAt_addr (Gg := hG.goose_globalGS) (π := π) (σ := σ) _ _ _ hok hacc $$ Hl
+  isplitr
+  · iapply isGrpcRpcMd_of_addr (π := π) (σ := σ) _ _ _ _ false (consensusSvc_esp γ r) $$ Ha
+  isplitr
+  · iapply isGrpcRpcMd_of_addr (π := π) (σ := σ) _ _ _ _ false (consensusSvc_fetch γ r) $$ Ha
+  · iapply isGrpcRpcMd_of_addr (π := π) (σ := σ) _ _ _ _ false (consensusSvc_inform γ r) $$ Ha
+
+end conn
 
 end Perennial.raxos
