@@ -1060,8 +1060,9 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `hboot`, `hNS`, `Hcok`, `Hcls`, `Hbf`, `Henv`, bounds).
 - **Next (item (2), P4-15 (b)):** in that goal: `iintro` the step's pre (`MainLogger.lean`'s nsStep proof after
   `iapply (MainLogger.wp_runC …)` is the `K = false` template); open `memberGenSlot` (after a program step, for `£ 2`;
-  the `memberGen` arm: the others are excluded by `token γh`? no: the slot is still `memberGen` at boot); `hboot` with
+  check first how the run excludes the slot's other two arms: the run holds no token of its own, and `token γh`'s arm
+  is the handler's; if nothing excludes them, the slot needs a run-side token, a design step for etcd-grove-03); `hboot` with
   `bootMarshal_of_spec MarshalBootConfChange.wp_proof` and `Hcok`; per arm `srvKeepFirst_alloc` / `srvKeepRestart_alloc`
   + `srvCrashImage_splitK`; `hNS L ds false false` at `memberKbOf`/`memberKbcOf`; close at the booted arm with `£ 1 ∗
   token γt`; the post via `isServerBuiltC_of_gapK`. Then item (3) `clusterStartDCC`.
-- Sorries 3 (P4, A, `clusterStartDCC`); no axiom/opaque. Build and TCB: see the report of P4-18 (below if added).
+- Sorries 3 (P4, A, `clusterStartDCC`); no axiom/opaque. Checked: full build 20261202-221939-965409 (exit 0); `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok.
