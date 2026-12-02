@@ -235,11 +235,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The slot (persistent), at the generation `L`. The specs pass the generation they run in (`hG.goose_localGS`,
 review D5 F-A1), read at the Go context `lctx` of the section's `go.Semantics`/`Assumptions` (as `MemberGen`'s `atCtx`:
-`L` itself when its context is `lctx`). -/
+`L` itself when its context is `lctx`). (CS-8, 2026-12-02, etcd-grove-03's decision (2)) The body also holds two
+later credits `£ 2`, which the generation's crash handler takes with the content (P4-2's "two credits short":
+`memberGen_crash.law`'s `£ 1` and `memberKeepS`'s); a code step that opens the slot to move the phase puts them back. -/
 def srvKeepInv (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  inv srvKeepN iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)
+  inv srvKeepN iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)
 
 end slot
 
