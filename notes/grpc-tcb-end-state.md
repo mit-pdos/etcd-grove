@@ -15,6 +15,33 @@ internals. The plan and estimate are in `notes/grpc-model-proof-plan.md`. The st
 - **"Recommended"** marks the option this note recommends wherever a decision is still open. §4 says
   how the end state differs under each alternative.
 
+## Decision (2026-12-02, Upamanyu via coordinator-E, #81 7353359872)
+
+**Approved: the gRPC end state is #81 plus #37.** It has no marshalling axioms: T4 ends as pbgen's
+core plus the ~200-line Go model of `google.golang.org/protobuf/proto` (#37's S3 and S5).
+
+The decisions:
+- **D1:** K-a.
+- **D2:** all four definitions, each with a fresh `axiom` review.
+- **D3:**
+  - x/net/trace by (a): the `MODEL:` edit dropping the import (tracing is off for good);
+  - binarylog by **(c)**, translated and proved, so **no `GRPC_BINARY_LOG_FILTER` condition** enters the
+    claim. Launch conditions go plainly in statements, and eventually into #80's environment
+    primitive, never into prose claims.
+- **D4, D5:** the Perennial changes, through Perennial's workflow.
+- **D6, D7:** the two spec changes, through ledger entries first.
+- **T3's header-list conditions** are pre-existing. They move to #80's environment primitive when that
+  lands; no change now.
+
+**The combined end state.** T1 (minus §1's binarylog edit), T2, and T3 without `GRPC_BINARY_LOG_FILTER`.
+T4 after #37 is:
+- pbgen's core (`models/protobuf/pbgen_core.py`, `models/pbdesc`, `models/pbcodec`);
+- the Go model of `proto`;
+- **no** `proto.*` axiom, `pbModelOf` registration or `*_reg` axiom.
+
+T5 as stated. Outside gRPC, `promSrvMetrics`, otelgrpc's axiom and etcd's `noRefusalAt` stay with their
+own tracks.
+
 ## 0. Summary
 
 **Today**, grpc's family has:
