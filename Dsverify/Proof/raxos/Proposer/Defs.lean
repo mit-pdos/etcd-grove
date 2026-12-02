@@ -90,9 +90,10 @@ def dsRep (γ : QNames) (sl : GoSlice) (ds : List DSlot) : IProp GF :=
   iprop(∃ sps : List Loc, sl ↦*□ sps ∗ repList repPMSlot sps .discard ds ∗
     [∗list] d ∈ ds, decided γ d.index d.ids)
 
-/-- A recorder's proposal at `l` (persistent). -/
+/-- A recorder's proposal at `l` (persistent): shared (its runtime fields in `pbRtN`; the program reads
+its fields and never copies it). -/
 def rpRep (l : Loc) (v : pure.Val) : IProp GF :=
-  iprop(∃ x : RecorderResponse_Proposal, l ↦□ x ∗
+  iprop(∃ x : RecorderResponse_Proposal, ptRRProp l .discard x ∗
     ⌜sint.Z x.Priority' = v.prio ∧ sint.Z x.ProposerId' = v.pid ∧ sint.Z x.ThreadId' = v.tid⌝ ∗
     x.Ids' ↦*□ v.ids)
 

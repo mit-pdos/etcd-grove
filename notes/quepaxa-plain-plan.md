@@ -1041,6 +1041,43 @@ nothing was built and the switch stays blocked on this.
   `[]*RecorderResponse` and never copying) is excluded by the decision not to change QuePaxa's Go.
   `DecideResponse` (fetch) is read field by field (`convertToClientBatches`) and is not affected.
 
+**The shared-reply load, option (b): `recvOwn` (helper h87, branch `quepaxa-recvown/2026-12-02`, 2026-12-02;
+speculative: Upamanyu's approval asked through coordinator-E, #76 7335123441; it lands only if approved).**
+- *The claim.* After `ClientConn.Invoke` returns, the reply it decoded into (`out`, the generated stub's
+  `new(RecorderResponse)`) is the caller's alone, protobuf's runtime fields `state`/`sizeCache` included:
+  grpc-go keeps no reference to it. So `pbRecorderResponseT.recvOwn l r` is those two fields owned
+  (`rrRtOwn l`: `state ↦ st`, `sizeCache ↦ sc`, `stateOk (replicaMI 1) st`, as `rtRR`'s body and as the
+  owned case of `ptRR`), and `recv l r` (`rrRecv l r`) the program's fields read-only (`fieldsRR l .discard`)
+  with `F`/`M` as before (`repOpt repRRProp _ .discard`, their runtime fields in `pbRtN`). Axiom 6's text is
+  unchanged; what it asserts changes with the model: a decoded reply's top-level runtime fields are owned,
+  not given to an invariant. Nested messages are unchanged (the program never copies `*F`/`*M`).
+- *grpc-go v1.84.0, read.* `invoke` (`call.go:69-97`) passes `reply` to `cs.RecvMsg` twice and returns;
+  `RecvMsg` (`stream.go:1124`) runs `a.recvMsg(m, …)` under `cs.withRetry` (synchronous, `stream.go:930`);
+  `recvMsg` (`stream.go:1262`) calls `recv(…, m, …)` (`stream.go:1289`), which decodes with the codec
+  (`rpc_util.go:1053-1066`: `c.Unmarshal(data, m)`, then frees `data`, not `m`), whose `Unmarshal`
+  (`encoding/proto/proto.go:85-97`) is `proto.Unmarshal(buf.ReadOnlyData(), vv)`, synchronous. The only
+  other references to `m` are `a.trInfo.tr.LazyLog(&payload{msg: m})` (`stream.go:1307`, only when
+  `grpc.EnableTracing`, `trace.go:33`, default false) and the stats handler's `InPayload{Payload: m}`
+  (`stream.go:1315`, only with a stats handler); QuePaxa sets neither (`server.go:116`: `grpc.Dial(addr,
+  grpc.WithInsecure())`). The second `RecvMsg` gets `io.EOF` from `recv` before any `Unmarshal`. So no
+  goroutine of grpc's touches `out` after `Invoke` returns.
+- *Go evidence.* `examples/dsverify/quepaxa/examples/raxospb/replycopy_test.go` (`TestReplyCopy`): 8
+  goroutines × 200 ESP calls on one connection; each reply copied by value the instant the stub returns
+  (`cp := *r`, as `proposer.go:509`), then the original and the copy marshaled and sized concurrently
+  (`proto.Marshal` stores `sizeCache`, and `state` on first use), the bytes compared. Passes under `go test
+  -race` against grpc-go v1.84.0 and against `models/grpc` (`gomodel.py … test -race`). Negative control (not
+  committed): copying while a goroutine marshals the original is reported as a `DATA RACE`.
+- *The proof.* `rr_store` gives `rrSend ∗ rrRecv l r ∗ rrRtOwn l` (the store's whole struct split, the
+  program's fields persisted, the runtime fields kept); `pbRecorderResponseT_repSat` directly (not
+  `repSat_of_recvOwn_true`). The copy: `rrRecv_copy : rrRecv l r ∗ rrRtOwn l ⊢ |==> repRRc l r`, where
+  `repRRc l r` is the whole struct `l ↦□ x` with `F`/`M` shared: the runtime fields are persisted too (nothing
+  stores into the reply after: the proposer never marshals it), and the fields combine
+  (`typedPointsto_combine`). Then `*r` is an ordinary load from `l ↦□ x`. The old stub's owned reply
+  converts the same way (`repRR_own_copy`), so the callers move to `repRRc` in the old route first:
+  `replyP` holds `repRRc` (persistent), `final_check` reads `S`/`ClientBatchesNotFound` from `l ↦□ x`,
+  `repRR_persist` becomes `repRRc_val`, and `rpRep` the shared form (`ptRRProp l .discard x`, field loads
+  through its `Access` instances, no `iStructNamed`).
+
 **Item 7 done (helper h82, 2026-12-02; three building commits, full `lake build Dsverify` green).**
 `proto.Marshal`/`proto.Unmarshal` of `ClientBatch` are the main tree's `proto.MarshalPb.spec`/
 `UnmarshalPb.spec` at `pbClientBatchC` (axioms 1-2), bundled as `hyp.PbSpecs` (built in

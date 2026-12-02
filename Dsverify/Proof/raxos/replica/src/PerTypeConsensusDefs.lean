@@ -385,6 +385,98 @@ theorem repList_of_sepL2 {A : Type} (rep : Loc → DFrac → A → IProp GF) (dq
         iintro ⟨%y, %Hy, H⟩
         iexists y; iframe; ipureintro; simpa using Hy) $$ Hr
 
+/-! ## A decoded `*RecorderResponse`: `recv` and `recvOwn` (plan §8, "option (b): `recvOwn`")
+
+grpc-go decodes `ESP`'s reply into the `*RecorderResponse` the client's stub allocated and keeps no
+reference to it once `Invoke` returns (the plan cites `call.go`, `stream.go`, `rpc_util.go`,
+`encoding/proto/proto.go` of v1.84.0; Go evidence `examples/raxospb/replycopy_test.go` under `-race`).
+So the caller owns the top-level struct's protobuf runtime fields (`rrRtOwn`, the instance's `recvOwn`):
+the proposer copies the reply by value (`proposer.go:509`, `append(responsesArray, *r)`), which reads
+them. The program's fields are read-only (`rrRecv`, the instance's `recv`), and the nested proposals
+`F`/`M` are shared as a sender's (their runtime fields in `pbRtN`): the program reads their fields only. -/
+
+/-- **Protobuf's runtime fields of a decoded `*RecorderResponse` at `l`, owned** (the instance's
+`recvOwn`): `state` unset or the type's own `MessageInfo` (`stateOk`), as in an owned `ptRR`. -/
+def rrRtOwn (l : Loc) : IProp GF :=
+  iprop(∃ (st : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
+    typedPointsto (structFieldRef RecorderResponse go!"state" l) st (DFrac.own 1) ∗
+    typedPointsto (structFieldRef RecorderResponse go!"sizeCache" l) sc (DFrac.own 1) ∗
+    ⌜stateOk (replicaMI 1) st⌝)
+
+/-- **A decoded `*RecorderResponse` at `l` holding `r`** (the instance's `recv`, persistent): the
+program's fields read-only, no unknown fields, `F`/`M` shared (`repRR`'s content without the top-level
+runtime fields, which are `rrRtOwn`'s). -/
+def rrRecv (l : Loc) (r : RR) : IProp GF :=
+  iprop(∃ x : RecorderResponse, fieldsRR l .discard x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗
+    ⌜sint.Z x.S' = r.s ∧ x.ClientBatchesNotFound' = r.notFound⌝ ∗
+    repOpt repRRProp x.F' .discard r.f ∗ repOpt repRRProp x.M' .discard r.m)
+
+instance rrRecv_persistent (l : Loc) (r : RR) : Persistent (rrRecv (GF := GF) l r) := by
+  unfold rrRecv; infer_instance
+
+/-- **A `*RecorderResponse` at `l` holding `r`, the whole struct read-only** (persistent): what the
+proposer keeps of a reply nothing stores into after (neither the program nor protobuf), so that it can
+copy it (`*r`, a load of `l ↦□ x`). -/
+def repRRc (l : Loc) (r : RR) : IProp GF :=
+  iprop(∃ x : RecorderResponse, l ↦□ x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗
+    ⌜sint.Z x.S' = r.s ∧ x.ClientBatchesNotFound' = r.notFound⌝ ∗
+    repOpt repRRProp x.F' .discard r.f ∗ repOpt repRRProp x.M' .discard r.m)
+
+instance repRRc_persistent (l : Loc) (r : RR) : Persistent (repRRc (GF := GF) l r) := by
+  unfold repRRc; infer_instance
+
+/-- **The copy**: a decoded reply whose runtime fields the caller owns becomes a read-only whole
+struct (the runtime fields persisted with the others). -/
+theorem rrRecv_copy (l : Loc) (r : RR) :
+    rrRecv (GF := GF) l r ∗ rrRtOwn l ⊢ |==> repRRc l r := by
+  unfold rrRecv rrRtOwn
+  iintro ⟨⟨%x, Hf, %Hu, %Hs, #HF, #HM⟩, ⟨%st, %sc, Hst, Hsc, -⟩⟩
+  unfold fieldsRR
+  iNamed Hf
+  ipersist Hst; ipersist Hsc
+  imodintro
+  unfold repRRc
+  iexists (RecorderResponse.mk st sc x.unknownFields' x.S' x.F' x.M' x.ClientBatchesNotFound')
+  isplitl [unknownFields S F M ClientBatchesNotFound]
+  · iapply typedPointsto_combine _ _ _ Hl_nn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
+    isplitr
+    · iexact Hst
+    iexact Hsc
+  iframe #
+  ipureintro; exact ⟨Hu, Hs⟩
+
+/-- An owned optional proposal, shared. -/
+theorem repOptRRProp_share (E : CoPset) (l : Loc) (o : Option RRProp) :
+    repOpt (GF := GF) repRRProp l (DFrac.own 1) o ⊢ |={E}=> repOpt repRRProp l .discard o := by
+  cases o with
+  | none => unfold repOpt; iintro H; iexact H
+  | some p =>
+    unfold repOpt repRRProp
+    iintro ⟨%y, Hy, %Hu, %Hf, Hids⟩
+    imod ptRRProp_persist E _ _ _ $$ Hy with #Hy
+    imod ownSlice_persist _ _ _ $$ Hids with #Hids
+    imodintro
+    iexists y
+    iframe #
+    ipureintro; exact ⟨Hu, Hf⟩
+
+/-- **An owned reply, made read-only** (the old route's stub, whose reply is owned). -/
+theorem repRR_own_copy (E : CoPset) (l : Loc) (r : RR) :
+    repRR (GF := GF) l (DFrac.own 1) r ⊢ |={E}=> repRRc l r := by
+  unfold repRR
+  simp only [ptRR_own]
+  iintro ⟨%x, ⟨Hx, -⟩, %Hu, %Hs, HF, HM⟩
+  imod repOptRRProp_share E _ _ $$ HF with #HF
+  imod repOptRRProp_share E _ _ $$ HM with #HM
+  ipersist Hx
+  imodintro
+  unfold repRRc
+  iexists x
+  iframe #
+  ipureintro; exact ⟨Hu, Hs⟩
+
 section sat
 variable [package_sem : raxos.replica.src.Assumptions]
 
@@ -799,10 +891,11 @@ theorem decs_store (ls l : Loc) (ds : List DSlot) (φ : Prop) :
     ipureintro; rfl
   · itrivial
 
-/-- **`RecorderResponse`'s store** (`RepSat`'s last conjunct, in `repSat_of_recvOwn_true`'s form). -/
+/-- **`RecorderResponse`'s store** (`RepSat`'s last conjunct): the program's fields read-only
+(`rrRecv`), the runtime fields owned (`rrRtOwn`). -/
 theorem rr_store (ls l : Loc) (r : RR) :
     rrSend (GF := GF) ls r ∗ (∃ v : RecorderResponse, l ↦ v) ⊢
-      WP (storeInto RecorderResponse.ty l (rrTree r)) {{ _v, rrSend ls r ∗ repRR l .discard r }} := by
+      WP (storeInto RecorderResponse.ty l (rrTree r)) {{ _v, rrSend ls r ∗ rrRecv l r ∗ rrRtOwn l }} := by
   iintro ⟨#Hs, ⟨%x0, Hl⟩⟩
   ihave %Hin := rrSend_in ls r $$ Hs
   iapply wp_fupd
@@ -826,17 +919,28 @@ theorem rr_store (ls l : Loc) (r : RR) :
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  imod ptRR_share ⊤ l _ (Or.inl rfl) $$ Hl with #Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  iStructNamed Hl
+  ipersist unknownFields; ipersist S; ipersist F; ipersist M; ipersist ClientBatchesNotFound
   ihave Hf := Hf $$ %Hin.2.1
   ihave Hm := Hm $$ %Hin.2.2
   imodintro
   iframe Hs
-  unfold repRR
-  iexists _
-  iframe Hl Hf Hm
-  isplitr
-  · ipureintro; rfl
-  ipureintro; exact ⟨sintZ_W64 _ Hin.1, rfl⟩
+  isplitl [Hf Hm]
+  · unfold rrRecv
+    iexists (RecorderResponse.mk (zero_val _) (W32 0) slice.nil (W64 r.s) fl ml r.notFound)
+    iframe Hf Hm
+    unfold fieldsRR
+    iframe #
+    isplitr
+    · ipureintro; exact Hnn
+    isplitr
+    · ipureintro; rfl
+    ipureintro; exact ⟨sintZ_W64 _ Hin.1, rfl⟩
+  · unfold rrRtOwn
+    iexists _, _
+    iframe state sizeCache
+    ipureintro; exact Or.inl rfl
 
 /-- **`DecideResponse`'s store** (`RepSat`'s last conjunct, in `repSat_of_recvOwn_true`'s form). -/
 theorem dResp_store (ls l : Loc) (bs : List Batch) :

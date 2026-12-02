@@ -77,15 +77,19 @@ def pbDecisionsT : ProtoMsgT GF where
   own l := iprop(∃ v : Decisions, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **`*RecorderResponse`, `ESP`'s reply.** -/
+/-- **`*RecorderResponse`, `ESP`'s reply.** The decoded reply's program fields are read-only
+(`rrRecv`), its top-level protobuf runtime fields the caller's (`recvOwn`, `rrRtOwn`): grpc-go keeps no
+reference to the reply once `Invoke` returns (plan §8, "option (b): `recvOwn`"), and the proposer copies
+it by value (`proposer.go:509`). -/
 def pbRecorderResponseT : ProtoMsgT GF where
   ty := RecorderResponse.ty
   M := RR
   tree := rrTree
   send := rrSend
   wireLen r := (encRR r).length
-  recv l r := repRR l .discard r
+  recv l r := rrRecv l r
   recv_persistent _ _ := inferInstance
+  recvOwn l _ := rrRtOwn l
   blank l := iprop(l ↦ (zero_val RecorderResponse))
   own l := iprop(∃ v : RecorderResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -143,12 +147,11 @@ theorem pbDecisionsT_reqSat : (pbDecisionsT (GF := GF)).ReqSat :=
     decsSend_null, fun ls l m => decs_store ls l m _⟩
 
 theorem pbRecorderResponseT_repSat : (pbRecorderResponseT (GF := GF)).RepSat :=
-  ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
-    ⟨⟨RecorderResponse, inferInstance, inferInstance,
-        (inferInstance : IntoValTyped RecorderResponse RecorderResponse.ty), fun _ => .rfl⟩,
-      ⟨RecorderResponse, inferInstance, inferInstance,
-        (inferInstance : IntoValTyped RecorderResponse RecorderResponse.ty), fun _ => .rfl⟩,
-      rrSend_null, fun ls l m => rr_store ls l m⟩
+  ⟨⟨RecorderResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped RecorderResponse RecorderResponse.ty), fun _ => .rfl⟩,
+    ⟨RecorderResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped RecorderResponse RecorderResponse.ty), fun _ => .rfl⟩,
+    rrSend_null, fun ls l m => rr_store ls l m⟩
 
 theorem pbDecideResponseT_repSat : (pbDecideResponseT (GF := GF)).RepSat :=
   ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)

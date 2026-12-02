@@ -105,8 +105,8 @@ def espPost (γ : QNames) (r : Nat) (m : PM) (rr : RR) : IProp GF :=
     ∃ p st, ⌜m.p = some p ∧ rr = rrOf st⌝ ∗ evIn γ (.record (r : Int) m.index m.s p.val st)))
 
 set_option maxHeartbeats 800000 in
-/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (owned) of the recorder's `record`
-event for the request, or the not-found reply; or an error. -/
+/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `repRRc`) of the
+recorder's `record` event for the request, or the not-found reply; or an error. -/
 theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (dq : DFrac) (m : PM) (opts : GoSlice)
     (Hopts : opts.len = W64 0 := by rfl) :
@@ -120,7 +120,7 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"ESP"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ rr, repRR out (DFrac.own 1) rr ∗ espPost γ r m rr) ∨
+        (⌜err = interface.nil⌝ ∗ ∃ rr, repRRc out rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
   wp_start as ⟨%Hr, -, -, #Hl, #Hcc, #Hctx, -, -, Hm, Hfacts⟩
   iStructNamed Hl
@@ -193,12 +193,13 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   icases Hres with (⟨%He, -, %rep, ⟨%rr, %Hrep, Hpost⟩, %v, Hv, %Hv⟩ | ⟨%Hne, -⟩)
   · subst He
-    wp_auto
     unfold espPost
     icases Hpost with ⟨%Hok, Hpost⟩
     ihave Hv := Hv $$ %(⟨rr, Hok, Hrep.symm⟩ : ∃ v0, rrOk v0 ∧ encRR v0 = rep)
     have := Hv rr Hok Hrep.symm
     subst this
+    imod repRR_own_copy ⊤ _ _ $$ Hv with #Hv
+    wp_auto
     iapply HΦ
     ileft
     isplitr

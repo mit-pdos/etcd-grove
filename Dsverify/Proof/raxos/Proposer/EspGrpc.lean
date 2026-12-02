@@ -8,7 +8,8 @@ under `grpcInvokerOk` (quepaxa-plain plan §8 step 5, "client stubs").
 
 The request is the caller's shared message (`*Send`: the proposer builds it as a literal and never
 writes it after), with its encoding below `grpcMsgMax`; the reply is the decoded message, shared
-(`Rep.recv`). Any error is returned as is, the reply `nil`.
+(`Rep.recv`; `ESP`'s with its runtime fields owned, `Rep.recvOwn`, made a read-only whole struct for the
+proposer's copy). Any error is returned as is, the reply `nil`.
 -/
 module
 
@@ -113,8 +114,9 @@ theorem nil_opts : ⊢@{IProp GF} slice.nil ↦*□ ([] : List GoInterface) := b
   iapply ownSlice_nil
 
 set_option maxHeartbeats 800000 in
-/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (shared) of the recorder's `record` event
-for the request, or the not-found reply; or an error. -/
+/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `repRRc`, from
+the decoded reply and its runtime fields the caller owns, `pbRecorderResponseT.recvOwn`) of the
+recorder's `record` event for the request, or the not-found reply; or an error. -/
 theorem wp_ESPg (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (m : PM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
@@ -125,7 +127,7 @@ theorem wp_ESPg (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"ESP"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ rr, repRR out .discard rr ∗ espPost γ r m rr) ∨
+        (⌜err = interface.nil⌝ ∗ ∃ rr, repRRc out rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
   wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, #Hfacts⟩
   iStructNamed Hl
@@ -159,16 +161,21 @@ theorem wp_ESPg (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres
-  icases Hres with (⟨%He, %rr, #Hrr, -, Hpost⟩ | ⟨⟨%Hne, -⟩, -⟩)
+  icases Hres with (⟨%He, %rr, #Hrr, Hro, Hpost⟩ | ⟨⟨%Hne, -⟩, -⟩)
   · subst He
+    imod (rrRecv_copy (GF := GF) «$r0_ptr» rr) $$ [Hrr Hro] with Hc
+    · isplitl []
+      · iapply (show (pbRecorderResponseT (GF := GF)).recv «$r0_ptr» rr ⊢ rrRecv «$r0_ptr» rr from .rfl)
+        iexact Hrr
+      · iapply (show (pbRecorderResponseT (GF := GF)).recvOwn «$r0_ptr» rr ⊢ rrRtOwn «$r0_ptr» from .rfl)
+        iexact Hro
     wp_auto
     iapply HΦ
     ileft
     isplitr
     · ipureintro; rfl
     iexists rr
-    isplitr
-    · simp only [pbRecorderResponseT]; iexact Hrr
+    iframe Hc
     iexact Hpost
   · rcases err with e | _
     · wp_auto

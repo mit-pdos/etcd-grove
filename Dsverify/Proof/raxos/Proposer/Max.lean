@@ -60,8 +60,6 @@ theorem wp_isGreaterThan (p : Loc) (isF : Bool) (x : RecorderResponse) (l : Loc)
   iunfold rpRep at H1 H2
   icases H1 with ⟨%y1, #Hy1, %Hy1f, -⟩
   icases H2 with ⟨%y2, #Hy2, %Hy2f, -⟩
-  iStructNamed Hy1
-  iStructNamed Hy2
   obtain ⟨a1, a2, a3⟩ := Hy1f
   obtain ⟨b1, b2, b3⟩ := Hy2f
   have inj : ∀ a b : w64, a = b ↔ sint.Z a = sint.Z b := fun a b =>
@@ -205,7 +203,6 @@ theorem wp_getMaxFromResponses (γ : QNames) (isF : Bool) (p : Loc) (sl : GoSlic
       rw [Hie, List.take_length]
       iunfold rpRep at Hm
       icases Hm with ⟨%z, #Hz, %Hzf, #Hzids⟩
-      iStructNamed Hz
       wp_auto
       ihave #Hnil := ownSlice_nil (V := Loc) (GF := GF) DFrac.discard
       iapply HΦ
@@ -290,7 +287,6 @@ theorem wp_getMaxFromResponses (γ : QNames) (isF : Bool) (p : Loc) (sl : GoSlic
       rw [Hie, List.take_length]
       iunfold rpRep at Hm
       icases Hm with ⟨%z, #Hz, %Hzf, #Hzids⟩
-      iStructNamed Hz
       wp_auto
       ihave #Hnil := ownSlice_nil (V := Loc) (GF := GF) DFrac.discard
       iapply HΦ

@@ -52,37 +52,32 @@ peer `j < n` (recorder `j + 1`, its token `ts j`), with a positive step, of the 
 def replyP (γ : QNames) (ts : Nat → GName) (n : Nat) (i : Int) (lead : Bool) (s : Int)
     (P : pure.Val) (r : Loc) : IProp GF :=
   iprop(∃ (j : Nat) (v : pure.Val) (st : RecSt), ⌜j < n ∧ 0 < st.S ∧ variants lead s P v⌝ ∗
-    token (ts j) ∗ repRR r (DFrac.own 1) (rrOf st) ∗ evIn γ (gotEv i s (j, v, st)))
+    token (ts j) ∗ repRRc r (rrOf st) ∗ evIn γ (gotEv i s (j, v, st)))
 
 instance mpmcProducer_timeless (γm : MpmcNames) (s : MSet) :
     Timeless (mpmcProducer (GF := GF) γm s) := by
   unfold mpmcProducer client; infer_instance
 
-theorem repRRProp_persist (l : Loc) (v : pure.Val) :
-    ⊢@{IProp GF} repRRProp l (DFrac.own 1) (rrPropOf v) -∗ |==> rpRep l v := by
+theorem repRRProp_rpRep (l : Loc) (v : pure.Val) :
+    ⊢@{IProp GF} repRRProp l .discard (rrPropOf v) -∗ rpRep l v := by
   unfold repRRProp
-  simp only [ptRRProp_own]
-  iintro H
+  iintro #H
   simp only [rrPropOf]
-  icases H with ⟨%y, ⟨Hy, -⟩, %Hyu, %Hyf, Hids⟩
-  ipersist Hy
-  ipersist Hids
-  imodintro
+  icases H with ⟨%y, #Hy, %Hyu, %Hyf, #Hids⟩
   unfold rpRep
   iexists y
   iframe #
   ipureintro; exact Hyf
 
+/-- A reply the proposer keeps (`repRRc`): its value, for the copy `*r` (`proposer.go:509`). -/
 theorem repRR_persist (r : Loc) (st : RecSt) :
-    ⊢@{IProp GF} repRR r (DFrac.own 1) (rrOf st) -∗ |==> ∃ x, r ↦□ x ∗ rrVal x st := by
-  unfold repRR
-  simp only [ptRR_own]
-  iintro H
-  icases H with ⟨%x, ⟨Hx, -⟩, %Hxu, %Hxf, HF, HM⟩
+    ⊢@{IProp GF} repRRc r (rrOf st) -∗ |==> ∃ x, r ↦□ x ∗ rrVal x st := by
+  unfold repRRc
+  iintro #H
+  icases H with ⟨%x, #Hx, %Hxu, %Hxf, #HF, #HM⟩
   simp only [rrOf, repOpt] at *
-  imod repRRProp_persist _ _ $$ HF with #HF
-  imod repRRProp_persist _ _ $$ HM with #HM
-  ipersist Hx
+  ihave #HF' := repRRProp_rpRep _ _ $$ HF
+  ihave #HM' := repRRProp_rpRep _ _ $$ HM
   imodintro
   iexists x
   iframe #
@@ -181,8 +176,8 @@ set_option hygiene false in
 `responses` channel if it is not nil and has a positive step, then `wg.Done()`. -/
 macro "final_check" : tactic => `(tactic| (
   wp_bind (If (Val _) _ _)
-  iapply wp_wand (Φ := fun v => iprop(⌜v = #(decide (out ≠ null ∧ 0 < rr.s))⌝ ∗ ptRR out (DFrac.own 1) xr ∗
-    resp_ptr ↦ out)) $$ [Hxr resp]
+  iapply wp_wand (Φ := fun v => iprop(⌜v = #(decide (out ≠ null ∧ 0 < rr.s))⌝ ∗
+    resp_ptr ↦ out)) $$ [resp]
   · by_cases hnull : out = null
     · subst hnull
       wp_auto
@@ -192,7 +187,7 @@ macro "final_check" : tactic => `(tactic| (
       iframe; ipureintro
       rw [Hxrs.1]
       simp [hnull]
-  iintro %v ⟨%Hv, Hxr, resp⟩
+  iintro %v ⟨%Hv, resp⟩
   subst Hv
   by_cases hc : out ≠ null ∧ 0 < rr.s
   · rw [_root_.decide_eq_true hc]
@@ -204,7 +199,7 @@ macro "final_check" : tactic => `(tactic| (
       wp_auto
       wp_apply wp_mpmc_send γm rch c.n 1
         (replyP γ ts c.n (sint.Z msg.instance') msg.isLeader' (sint.Z Sw) Pval)
-        (fun _ => iprop(True)) UORA.unit out $$ [Hprod Htok Hxr HF HM] as Hprod
+        (fun _ => iprop(True)) UORA.unit out $$ [Hprod Htok] as Hprod
       · iframe #
         iframe Hprod
         unfold replyP
@@ -214,10 +209,10 @@ macro "final_check" : tactic => `(tactic| (
         · ipureintro
           refine ⟨Hjn, ?_, Hxv⟩
           simpa [rrOf] using hc.2
-        isplitl [Hxr HF HM]
-        · unfold repRR
+        isplitr
+        · unfold repRRc
           iexists xr
-          iframe
+          iframe #
           ipureintro; exact ⟨Hxru, Hxrs⟩
         unfold gotEv
         simp only [Prop'.val]
@@ -627,8 +622,11 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         · subst Herr
           iunfold espPost at Hpost
           icases Hpost with ⟨%Hrrok, Hpost⟩
-          iunfold repRR at Hrr
-          icases Hrr with ⟨%xr, Hxr, %Hxru, %Hxrs, HF, HM⟩
+          iunfold repRRc at Hrr
+          icases Hrr with ⟨%xr, #Hxr, %Hxru, %Hxrs, #HF, #HM⟩
+          ihave #Hxf : out ↦□ xr $$ []
+          · iexact Hxr
+          iStructNamedSuffix Hxf "_r"
           wp_auto
           rw [Hxrs.2]
           cases hnf : rr.notFound
@@ -708,8 +706,11 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             · subst Herr
               iunfold espPost at Hpost
               icases Hpost with ⟨%Hrrok2, Hpost⟩
-              iunfold repRR at Hrr
-              icases Hrr with ⟨%xr, Hxr, %Hxru, %Hxrs, HF, HM⟩
+              iunfold repRRc at Hrr
+              icases Hrr with ⟨%xr, #Hxr, %Hxru, %Hxrs, #HF, #HM⟩
+              ihave #Hxf : out ↦□ xr $$ []
+              · iexact Hxr
+              iStructNamedSuffix Hxf "_r"
               try wp_auto
               final_check
             · subst Hnull
@@ -784,8 +785,11 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         iunfold espPost at Hpost
         icases Hpost with ⟨%Hrrok, Hpost⟩
         wp_auto
-        iunfold repRR at Hrr
-        icases Hrr with ⟨%xr, Hxr, %Hxru, %Hxrs, HF, HM⟩
+        iunfold repRRc at Hrr
+        icases Hrr with ⟨%xr, #Hxr, %Hxru, %Hxrs, #HF, #HM⟩
+        ihave #Hxf : out ↦□ xr $$ []
+        · iexact Hxr
+        iStructNamedSuffix Hxf "_r"
         final_check
       · rcases err with e | _
         · wp_auto
@@ -1077,7 +1081,6 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
               icases Hyv with ⟨-, #HyF, -⟩
               iunfold rpRep at HyF
               icases HyF with ⟨%fz, #Hfz, %Hfzf, #Hfzids⟩
-              iStructNamed Hfz
               wp_auto
               have Hpe : (fz.Priority' = W64 100000) ↔ sty.F.prio = hi := by
                 rw [← Hfzf.1]; unfold hi; constructor
@@ -1146,7 +1149,6 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             icases Hx0v with ⟨-, #HyF, -⟩
             iunfold rpRep at HyF
             icases HyF with ⟨%fz, #Hfz, %Hfzf, #Hfzids⟩
-            iStructNamed Hfz
             repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] | wp_auto)
             wp_for_post
             iapply HΦ
@@ -1248,7 +1250,6 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             wp_auto
             iunfold rpRep at HyF
             icases HyF with ⟨%fz, #Hfz, %Hfzf, #Hfzids⟩
-            iStructNamed Hfz
             imod ghost_stepR γ ⊤ (by simp) c _ (sint.Z msg.instance') (sint.Z Sw) G
               (.pstate (sint.Z msg.instance') k msg.isLeader' sty.S sty.F)
               (fun W h0 h1 => Step.adopt _ _ _ _ _ _ _ h0 (HR W h1)
