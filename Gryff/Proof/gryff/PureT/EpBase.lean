@@ -40,7 +40,7 @@ theorem InstB.inBox {st : Fin 3 → RState} (hI : InvS st) {q i : w32} (h : Inst
   unfold model.inBox
   simp only [model.nR_three_int, SLOTS, sint.Z]
   apply decide_eq_true
-  have := q'.isLt
+  have := q'.isLt; have := nR_le_three
   omega
 
 /-! ## `setInst`, `setCrt` -/

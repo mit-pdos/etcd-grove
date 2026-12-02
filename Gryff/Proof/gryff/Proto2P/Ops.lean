@@ -25,7 +25,8 @@ noncomputable def opAt (l : List Label) (g : Nat) : Option Op :=
       { g, r, j := (projR (l.take g) r).length, cid := x.1, rid := x.2.1, inp := x.2.2 }
   | none => none
 
-theorem ops_eq (l : List Label) : ops l = (List.range l.length).filterMap (opAt l) := rfl
+theorem ops_eq (l : List Label) : ops l = (List.range l.length).filterMap (opAt l) := by
+  unfold ops; congr 1; funext g; unfold opAt; rcases l[g]? with _ | ⟨_, _⟩ <;> rfl
 
 theorem opAt_append (l l' : List Label) {g : Nat} (hg : g < l.length) :
     opAt (l ++ l') g = opAt l g := by

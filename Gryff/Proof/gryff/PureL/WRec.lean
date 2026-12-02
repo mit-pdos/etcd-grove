@@ -460,7 +460,7 @@ theorem winv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} 
   have hmono := hs.used_of_cons hu
   have hrecv : Ev.recv (.write rid cid k v d) = none := rfl
   have hinf := hs.inf_none hrecv
-  simp only [sentR_three] at hinf
+  simp only [sendAll_three, sentR_three] at hinf
   obtain ⟨ho, hw⟩ := hi
   have hid' : m0.replicaId = rid32 i := by rw [hm3]; exact ho.id i
   have hsti : stR c' i = s' := by rw [hs.st i, if_pos rfl]

@@ -36,7 +36,7 @@ theorem mem_lin {l : List Label} {k : Nat} {o : Op} : o ∈ lin l k ↔
 theorem front_zero (l : List Label) : front l 0 = proto.tag0 := by
   have hc : ∀ r, cutSt l 0 r = RState.init r.val := by
     intro r; show stOf r (projR (l.take 0) r) = _; rw [List.take_zero]; rfl
-  have e : (fun r : Fin 3 => (cutSt l 0 r).tag.toP) = fun _ => proto.tag0 := by
+  have e : (fun r : Fin nR => (cutSt l 0 r).tag.toP) = fun _ => proto.tag0 := by
     funext r
     simp only [hc, RState.init, model.tag0, model.Tag.toP]
     unfold sint.Z

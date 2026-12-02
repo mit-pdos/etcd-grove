@@ -25,7 +25,7 @@ theorem InstB.inBox' {P : Fin 3 → Nat} (hP : ∀ q, P q ≤ 1048576) {q i : w3
   unfold model.inBox
   simp only [model.nR_three_int, SLOTS, sint.Z]
   apply decide_eq_true
-  have := q'.isLt
+  have := q'.isLt; have := nR_le_three
   omega
 
 /-- `startPhase1` of a batch `cmds` (non-empty, of the system's shape) at a state `S` whose copy

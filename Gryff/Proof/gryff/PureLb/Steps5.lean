@@ -44,7 +44,7 @@ theorem rinv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} 
   obtain ⟨hops', huniq⟩ := new_op_facts hops hW hu0 hr.uniq
   obtain ⟨hZn, hfr⟩ := fresh_n hr i
   have hsti := hs.sti
-  have hsent : ∀ j, sentR j o = [.write1 m0] := by intro j; rw [hm0]; exact sentR_three' _ j
+  have hsent : ∀ j, sentR j o = [.write1 m0] := by intro j; rw [hm0, sendAll_three]; exact sentR_three' _ j
   -- old keys differ from the new one
   have hkne : ∀ cid' rid', (cid', rid') ∈ (stR c i).used → 0 ≤ sint.Z cid' →
       shiftInts rid' cid' ≠ shiftInts rid cid := by

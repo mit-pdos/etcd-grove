@@ -81,7 +81,7 @@ theorem depsOk_cfg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c
         rw [e]
         exact Nat.le_trans ((I k).crt _) (tot.Pf_le I _)
       · have : (c.st k).crt q = 0 := by
-          unfold RState.crt; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by have := (I k).lcrt; omega)]; rfl
+          unfold RState.crt; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by have := (I k).lcrt; have := nR_le_three; omega)]; rfl
         rw [this]; decide
     have := toInt_le_toNat ((c.st k).crt q)
     show ((c.st k).crt q).toInt ≤ _

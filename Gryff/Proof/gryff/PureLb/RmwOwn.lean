@@ -126,7 +126,7 @@ theorem step_noM {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
     intro x hx; obtain ⟨dd, rfl, -⟩ := ho x hx; rfl
   | write =>
     obtain ⟨-, -, -, -, -, m0, -, -, -, rfl⟩ := stepClientWrite_spec h
-    intro x hx; simp at hx; rcases hx with rfl | rfl | rfl <;> rfl
+    intro x hx; simp [sendAll_three] at hx; rcases hx with rfl | rfl | rfl <;> rfl
   | rmw =>
     change stepClientRMW _ _ _ _ _ _ _ = _ at h
     unfold stepClientRMW at h; peel h; replace h := (handlePropose_ok h).2.2; unfold handleProposeBody at h
