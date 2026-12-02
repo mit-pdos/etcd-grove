@@ -10,7 +10,7 @@ module
 public import Dsverify.Proof.raxos.configuration.Base
 public import Dsverify.Proof.gopkg_in.yaml_v2.Init
 public import Perennial.Proof.strconv.Link
-public import Dsverify.Proof.io.ioutil.Init
+public import Proof.io.ioutil.Init
 public import Proof.runtime.PkgInitExt
 public import Dsverify.Proof.runtime.PkgInitDsv
 

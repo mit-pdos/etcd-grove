@@ -2,7 +2,7 @@
 module
 
 public import Dsverify.Code.gopkg_in.yaml_v2
-public import Dsverify.Code.io.ioutil
+public import Code.io.ioutil
 public import Perennial.Code.strconv
 public import Perennial.Golang.Defn
 

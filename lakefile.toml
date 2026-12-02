@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -154,6 +154,13 @@ globs = ["Dsverify.+"]
 name = "Vr"
 globs = ["Vr.+"]
 
+# rabia (notes/rabia-plain-plan.md): dsverify-lab's Rabia fork and our driver (etc/goose.py's project rabia,
+# examples/dsverify/rabia), with zerolog and gogo/protobuf, and its proof, over the part Net's `net` and
+# remote, the main tree's go-redis, os/signal, io/ioutil, lintest and porcupine. Nothing outside Rabia
+# imports it.
+[[lean_lib]]
+name = "Rabia"
+globs = ["Rabia.+"]
 # paxos (notes/paxos-plain-plan.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos
 # and our driver (etc/goose.py's project paxos, examples/dsverify/paxos), and its proof, over the part
 # Net's `net` and remote, the main tree's lintest and porcupine. Nothing outside Paxos imports it.
@@ -176,6 +183,13 @@ globs = ["SwiftPaxos.+"]
 [[lean_lib]]
 name = "Craq"
 globs = ["Craq.+"]
+
+# epaxos (notes/epaxos-plain-plan.md): dsverify-lab's EPaxos fork of swiftpaxos and our driver (etc/goose.py's
+# project epaxos, examples/dsverify/epaxos), and its proof, over the part Net's `net`, net/rpc, net/http and
+# remote, the main tree's gods, lintest and porcupine. Nothing outside Epaxos imports it.
+[[lean_lib]]
+name = "Epaxos"
+globs = ["Epaxos.+"]
 
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's

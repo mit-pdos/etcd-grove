@@ -162,10 +162,10 @@ theorem replica.newQuorumSetAdvance.wp_proof (wp_NewQuorum : replica.NewQuorum.s
       refine ⟨HN.2, by omega, by simp, List.nodup_nil, by rw [hk]; omega, by rw [hk]; omega, ?_⟩
       intro l
       rw [hk, quorums_emitL]
-      have h1 := quorums_length N HN.2
-      have h2 := List.length_filter_le (fun s => decide (l ∈ s)) (quorums N)
+      have h1 := numAQ_lt N l HN
+      unfold numAQ lqs at h1
       simp only [List.length_nil, Nat.zero_add]
-      omega
+      exact h1
     imod qsOwn_persist $$ Hqso with Hqso
     wp_auto
     iapply HΦ

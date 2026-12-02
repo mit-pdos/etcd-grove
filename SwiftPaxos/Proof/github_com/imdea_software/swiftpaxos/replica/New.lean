@@ -28,7 +28,7 @@ variable [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions] [sta
 set_option goose.wp.extras true
 
 /-- `(id + 1 + i) % N` (New's `PreferredPeerOrder` entries) is an id. -/
-theorem replica.rot_bound (id iv len : w64) (L : Nat) (h0 : 0 ≤ sint.Z id) (h1 : sint.Z id < L) (hL : L ≤ 30)
+theorem replica.rot_bound (id iv len : w64) (L : Nat) (h0 : 0 ≤ sint.Z id) (h1 : sint.Z id < L) (hL : L ≤ 34)
     (hi0 : 0 ≤ sint.Z iv) (hi : sint.Z iv < L) (hlen : sint.Z len = L) :
     0 ≤ (W32 (sint.Z (BitVec.srem (W64 (sint.Z (W32 (sint.Z id))) + W64 1 + iv) len))).toInt ∧
     (W32 (sint.Z (BitVec.srem (W64 (sint.Z (W32 (sint.Z id))) + W64 1 + iv) len))).toInt < L := by

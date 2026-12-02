@@ -9,13 +9,13 @@ the same way (it unfolds definitions and structures down to the triples).
 -/
 module
 
-public import Dsverify.Proof.rabia.examples.rabianet.TopLevelDefs
-public import Dsverify.Proof.github_com.rs.zerolog.Init
-public import Dsverify.Proof.github_com.rs.zerolog.Spec
-public import Dsverify.Proof.github_com.gogo.protobuf.proto.Init
-public import Dsverify.Proof.github_com.gogo.protobuf.proto.Spec
-public import Dsverify.Proof.github_com.gogo.protobuf.gogoproto.Init
-public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
+public import KitLibsCheckTest.rabiakit.TopLevelDefs
+public import Rabia.Proof.github_com.rs.zerolog.Init
+public import Rabia.Proof.github_com.rs.zerolog.Spec
+public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
+public import Rabia.Proof.github_com.gogo.protobuf.proto.Spec
+public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
+public import Proof.github_com.go_redis.redis.v8.Init
 public import Proof.os.signal.Init
 public import Proof.os.signal.Spec
 public import Proof.math.rand.Spec

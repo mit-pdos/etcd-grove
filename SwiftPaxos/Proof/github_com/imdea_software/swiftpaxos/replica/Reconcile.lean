@@ -125,7 +125,7 @@ theorem replica.connPre_intro (r : Loc) (γ : sp.Names) (γc γm γl : GName) (l
     (N : Nat) (me : w32) (al : GoString) (asl : GoSlice) (tbl : Loc) (fr : Bool) (nid : w8)
     (ents : GMap w8 rpc.Pair') (l : List GoString) (a ip : GoString)
     (hpure : l[me.toInt.toNat]? = some a ∧ replicaAddrs.contains a ∧ ip ++ [W8 58] <+: a ∧
-      0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 30 ∧ l.length = N ∧ (∀ a' ∈ l, a' ∈ replicaAddrs)) :
+      0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 34 ∧ l.length = N ∧ (∀ a' ∈ l, a' ∈ replicaAddrs)) :
     replica.preConn r γ lg cfgp N me al asl tbl ∗ rpc.isTable tbl DFrac.discard nid ents ∗
       sp.tableOk γ γc γm ents ∗ sp.inv γ γc γm γl ∗ dlog.quiet lg ∗ config.plain cfgp fr ∗
       asl ↦*□ l ∗ lisProto (replica.wildOf a) (sp.inP γ γc γm) (sp.outQ γ γc γm) ∗

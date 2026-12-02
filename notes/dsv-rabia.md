@@ -1,5 +1,8 @@
 # dsv-rabia: dsverify-lab's rabia kit on the net extension (phase 6)
 
+(History. Since 2026-12-01 rabia is no kit: the plain part `Rabia/`, `notes/rabia-plain-plan.md`; the
+paths `Dsverify/.../rabia/` below are now `Rabia/.../rabia/`.)
+
 Branch `dsv-rabia` (2026-11-23, off `origin/dsv-paxos` `e3eaf5cd0d`), worktree
 `/shared/etcd-grove-dsvrabia`. Plan: `notes/dsverify-net-port-plan.md`, phase 6; pattern:
 `notes/dsv-paxos.md`. Source: dsverify-lab `master` `915f964`, `examples/rabia/` (read only):

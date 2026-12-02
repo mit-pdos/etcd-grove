@@ -15,7 +15,8 @@ Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library driv
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
 `vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
 notes/paxos-plain-plan.md), swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
-notes/swiftpaxos-plain-plan.md) and craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md). A new
+notes/swiftpaxos-plain-plan.md), craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md), epaxos's `epaxosnet` (the part
+`Epaxos/`, notes/epaxos-plain-plan.md) and rabia's `rabianet` (the part `Rabia/`, notes/rabia-plain-plan.md). A new
 example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
@@ -28,7 +29,7 @@ ARGS=[a for a in sys.argv[1:] if not a.startswith('-')]
 class Driver:
   """One driver's boot table.
 
-  - `root`: its part's module root (`Net`, `Vr`, `Paxos`, `SwiftPaxos`);
+  - `root`: its part's module root (`Net`, `Vr`, `Paxos`, `SwiftPaxos`, `Craq`, `Epaxos`, `Rabia`);
   - `pkg`: its program's package (the namespace of the table);
   - `dir`: its package's directory under `<root>/Proof/` (`BootTable.lean` is written there);
   - `table`: its `PkgTable.lean`, relative to `dir`;
@@ -74,6 +75,7 @@ def net_driver(d, libs):
 VR='github_com.tangledbytes.go_vsr'
 SW='github_com.imdea_software.swiftpaxos'
 CRAQ='github_com.despreston.go_craq'
+EP='github_com.imdea_software.swiftpaxos_epaxos'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -85,6 +87,14 @@ DRIVERS={
                owned_doc="the path of encoding/json's first run, `vsrnet`, go-vsr's `replica` and"
                " `network`, encoding/json, whose first initializations the boot proves: `BootLinked.lean`",
                g_off_le=True),
+  'rabia': Driver(root='Rabia', pkg='rabia.examples.rabianet', dir='rabia/examples/rabianet',
+                  table='PkgTable.lean', owned=[], name='rabianet', title='rabia',
+                  source="`rabianet`'s `PkgTable.lean`: every machine runs `rabianet`'s initialization,"
+                  " then its entry point",
+                  owned_doc="`rabianet` alone: every other package's first initialization is its"
+                  " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
+                  " point after it)",
+                  g_off_le=True),
   'paxos': Driver(root='Paxos', pkg='github_com.xiang90.paxos.examples.paxosnet',
                   dir='github_com/xiang90/paxos/examples/paxosnet', table='PkgTable.lean', owned=[],
                   name='paxosnet', title='paxos',
@@ -114,6 +124,15 @@ DRIVERS={
                  owned_doc="`craqnet` and `transport/netrpc`, whose first initializations the boot proves"
                  " (`BootLinked.lean`), and net/rpc's and net/http's, Net's first runs",
                  g_off_le=True),
+  'epaxos': Driver(root='Epaxos', pkg=f'{EP}.examples.epaxosnet',
+                   dir=f'{EP.replace(".", "/")}/examples/epaxosnet', table='PkgTable.lean',
+                   owned=[f'{EP}.examples.epaxosnet', f'{EP}.master', 'net.rpc', 'net.http'],
+                   name='epaxosnet', title='epaxos',
+                   source="`epaxosnet`'s `PkgTable.lean`: every machine runs `epaxosnet`'s initialization,"
+                   " then its entry point",
+                   owned_doc="those whose first initialization the boot proves, `epaxosnet`, `master`:"
+                   " `BootLinked.lean`; and net/rpc's and net/http's, `RpcFirstInit`",
+                   g_off_le=True, wfx={'net.rpc': 'net/rpc', 'net.http': 'net/http'}),
 }
 
 

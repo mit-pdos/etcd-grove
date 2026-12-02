@@ -326,7 +326,7 @@ def swift.sendCtxAt (γ : sp.Names) (γc γm : GName) (rp rr : Loc) (N : Nat) (m
     replica.fld rr go!"Id" ↦□ me ∗ replica.fld rr go!"N" ↦□ (W64 N) ∗
     replica.isReplica rr γ γc γm γw N me ∗
     swift.fld rp go!"sender" ↦□ s ∗ isChanBag γs s (replica.sendArgP rr γ γc γm N) ∗
-    swift.fld rp go!"cs" ↦□ csv ∗ ⌜swift.csCodes csv ∧ 0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 30⌝)
+    swift.fld rp go!"cs" ↦□ csv ∗ ⌜swift.csCodes csv ∧ 0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 34⌝)
 
 instance swift.sendCtxAt_persistent (γ : sp.Names) (γc γm : GName) (rp rr : Loc) (N : Nat)
     (me : w32) : Persistent (swift.sendCtxAt γ γc γm rp rr N me) := by

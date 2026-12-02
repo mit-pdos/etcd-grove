@@ -71,6 +71,7 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `paxosnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_sync_atomic : G pkg_id.sync.atomic = isPkgInit (PROP := IProp GF) pkg_id.sync.atomic
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
   e_internal_sync : G pkg_id.internal.sync = isPkgInit (PROP := IProp GF) pkg_id.internal.sync
@@ -121,6 +122,10 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_tchajed_marshal : G pkg_id.github_com.tchajed.marshal = isPkgInit (PROP := IProp GF) pkg_id.github_com.tchajed.marshal
   e_github_com_xiang90_paxos : G pkg_id.github_com.xiang90.paxos = isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.paxos
   e_github_com_xiang90_paxos_examples_paxosnet : G pkg_id.github_com.xiang90.paxos.examples.paxosnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.paxos.examples.paxosnet
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_sync_atomic {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sync.atomic G :=
@@ -320,7 +325,12 @@ theorem wf_github_com_xiang90_paxos {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_github_com_xiang90_paxos_examples_paxosnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.xiang90.paxos.examples.paxosnet G :=
-  And.intro h.e_github_com_xiang90_paxos_examples_paxosnet ⟨wf_math_rand h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_xiang90_paxos h, True.intro⟩
+  And.intro h.e_github_com_xiang90_paxos_examples_paxosnet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_math_rand h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_xiang90_paxos h, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_sync_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync.atomic (gOff S G) :=

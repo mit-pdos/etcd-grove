@@ -3,6 +3,8 @@ package swiftnet
 import (
 	"fmt"
 	"strings"
+
+	"github.com/mit-pdos/etcd-grove/examples/lib/scw"
 )
 
 // The deployment, as every machine's program receives it (hraftnet's, vsrnet's and etcd/dist's
@@ -42,22 +44,28 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// MaxReplicas: a bound of the proof (its quorum arithmetic, replica.QuorumSpecs: 1 <= N <= 30,
-	// so that each leader's at most 2^N fast quorums fit an int32), below the code's: the
-	// configuration message carries N, and each leader change its replica's index, in one byte
-	// (Conf.encode), and the quorum table's int32(len(qs[repId])) (replica/quorum.go) wraps from
-	// N = 35. Every replica enumerates all C(N, N/2+1) majority quorums at its start
+	// MaxReplicas: the code's own limit. Each leader's fast quorums (the N/2+1 replicas containing
+	// it) number C(N-1, N/2), which the quorum table counts in int32 (int32(len(qs[repId])) in
+	// replica/quorum.go's subsets, int32(len(lqs)) in QuorumSet.AQ): C(33, 17) = 1166803110 < 2^31
+	// at N = 34, but C(34, 17) = 2333606220 > 2^31 at N = 35, where the counts wrap (the proof:
+	// replica.quorum.numAQ_eq and pascal_half_lt, replica/QuorumPure.lean). The configuration
+	// message carries N, and each leader change its replica's index, in one byte (Conf.encode).
+	// Every replica enumerates all C(N, N/2+1) majority quorums at its start
 	// (replica.NewQuorumSet), about 2^N time and memory, which makes a large N impractical
 	// (N = 22: 2 GB; notes/swiftpaxos-plain-plan.md, §1).
-	MaxReplicas uint64 = 30
-	// MaxClients: a bound of the proof, not of the code (whose client IDs are int32): the new
-	// leader's MSync carries every client's commands, fewer than MaxOps of each, and its gob
-	// encoding must stay under the size encoding/gob's axioms bound (2^31 bytes of the measure
-	// swift.syncFits_of counts: about 2^16 + 120 bytes per entry, a command depending on at most
-	// two others per entry in all), which clients*1000 entries meet for up to 32 clients. The
-	// code's own limit is about 130 clients (gob refuses a message over 2^33 bytes;
-	// notes/swiftpaxos-plain-plan.md, §1).
-	MaxClients uint64 = 32
+	MaxReplicas uint64 = 34
+	// MaxClients: the code's own bound, gob's message limit. A new leader's MSync carries every
+	// client's commands, fewer than MaxOps (1000) of each: E <= clients*MaxOps entries. Go's
+	// encoding/gob refuses a message of tooBig = 2^33 bytes or more on 64-bit platforms
+	// (go1.27.3, encoding/gob/decoder.go:19, encoder.go:71), and its axioms (encoding.gob.wireFits_of)
+	// bound the MSync's size measure below 2^33 - 2^12 (gob's value message is at most the
+	// measure plus 13 bytes). A worst-case entry measures 65656 bytes (swift.syncFits_of): its
+	// phase 24, its command 40 + 2^16 (a value shorter than MaxVal = 2^16 bytes), its dependency
+	// list 24 plus 16 per id, at most two ids per entry in all (32); the whole MSync adds 43.
+	// So 43 + 65656*E < 2^33 - 2^12 = 8589930496 needs E <= 130832: 130 clients
+	// (43 + 65656*130000 = 8535280043) fit, 131 (43 + 65656*131000 = 8600936043 > 2^33) may not
+	// (notes/swiftpaxos-plain-plan.md, §1; notes/axiom-review/gob-wirefits-2-33.md).
+	MaxClients uint64 = 130
 )
 
 // RPCOff is a replica's net/rpc port's offset above its SwiftPaxos port: the master dials replica
@@ -114,14 +122,14 @@ func WellFormed(d Deployment) bool {
 	}
 	all := d.Addrs()
 	for _, s := range d.Replicas {
-		if !AddrOk(s.Addr) {
+		if !scw.AddrOk(s.Addr) {
 			return false
 		}
 		all = append(all, RPCAddr(s.Addr))
 	}
 	seen := make(map[string]bool)
 	for _, a := range all {
-		if !AddrOk(a) || seen[a] {
+		if !scw.AddrOk(a) || seen[a] {
 			return false
 		}
 		seen[a] = true
@@ -145,53 +153,6 @@ func portAlone(as []string, w string) bool {
 		}
 	}
 	return true
-}
-
-// AddrOk is the net extension's addrOk (Lean: Net.addrOk): a canonical a.b.c.d:p, the first octet
-// 1-223, the port 1-65535 outside Linux's ephemeral range. hraftnet's AddrOk's code (itself
-// etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
-func AddrOk(a string) bool {
-	var parts [5]string
-	n := 0
-	start := 0
-	for i := 0; i <= len(a); i++ {
-		end := i == len(a)
-		if end || a[i] == '.' || a[i] == ':' {
-			// three dots, then one colon, in that order
-			if n >= 5 || (!end && a[i] == '.' && n >= 3) || (!end && a[i] == ':' && n != 3) || (end && n != 4) {
-				return false
-			}
-			parts[n] = a[start:i]
-			n++
-			start = i + 1
-		}
-	}
-	var v [5]uint64
-	for i := 0; i < 5; i++ {
-		x, ok := decimal(parts[i], 65535)
-		if !ok {
-			return false
-		}
-		v[i] = x
-	}
-	return 1 <= v[0] && v[0] < 224 && v[1] <= 255 && v[2] <= 255 && v[3] <= 255 &&
-		1 <= v[4] && (v[4] < 32768 || 60999 < v[4])
-}
-
-// decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
-// zero), at most max; false otherwise.
-func decimal(s string, max uint64) (uint64, bool) {
-	if len(s) == 0 || len(s) > 5 || (len(s) > 1 && s[0] == '0') {
-		return 0, false
-	}
-	n := uint64(0)
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return 0, false
-		}
-		n = n*10 + uint64(s[i]-'0')
-	}
-	return n, n <= max
 }
 
 // ExampleDeployment is the deployment the system ran at before the deployment value: the master

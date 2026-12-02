@@ -177,6 +177,12 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   (`Proof/runtime/PkgInitFirst.lean`); no copies. Its result `vr_robust` is hraft's form (every
   deployment a Go value, checked by the programs); its initializers by `etc/gen-init.py` (its entry
   of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports it; trust base: `etc/tcb-collections/vr.txt`.
+- `Rabia/` is another, converted to vr's form (`notes/rabia-plain-plan.md`, in progress: its top-level
+  statement is phase 2's): dsverify-lab's Rabia fork with our driver `examples/dsverify/rabia/examples/rabianet`
+  (project `rabia`), zerolog (with its bodies) and gogo/protobuf (names only), over `Net/` and the main
+  tree's go-redis (project `goredis`, names only, shared with quepaxa), `os/signal` and `io/ioutil`
+  (project `dist-std`). Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of `DRIVERS`.
+  Nothing outside it imports it; trust base: `etc/tcb-collections/rabia.txt`.
 - `Paxos/` is another, converted to vr's form (`notes/paxos-plain-plan.md`, in progress: its top-level
   statement `paxos_robust` is phase 2's): a write-once register decided by dsverify-lab's fork of
   xiang90/paxos with our driver `examples/dsverify/paxos/examples/paxosnet` (project `paxos`), over
@@ -197,6 +203,12 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   result `craq_robust` is vr's form; its initializers by `etc/gen-init.py` (its entry of `PLAIN_PARTS`),
   its boot table by `etc/gen-driver-boottable.py` (its entry of `DRIVERS`). Nothing outside it imports
   it; trust base: `etc/tcb-collections/craq.txt`.
+- `Epaxos/` is another: epaxos (`notes/epaxos-plain-plan.md`), a key-value store with scans replicated by
+  EPaxos (dsverify-lab's fork of imdea-software/swiftpaxos, module path `swiftpaxos-epaxos`) with our driver
+  `examples/dsverify/epaxos/examples/epaxosnet` (project `epaxos`), over `Net/`'s `net`, net/rpc, net/http,
+  remote and its bounds and the main tree's gods; its result `epaxos_robust` is vr's form; its initializers
+  by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py`.
+  Nothing outside it imports it; trust base: `etc/tcb-collections/epaxos.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py

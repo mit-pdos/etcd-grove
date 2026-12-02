@@ -40,7 +40,7 @@ set_option maxHeartbeats 4000000 in
 theorem master.New.wp_proof_full : master.New.specFull := fun N port cfgp lg γc γm c fr => by
   wp_start as ⟨#Hc, %HN, Ha, #Hplain, #Hq⟩
   ihave %Hv := confIs_valid γc c $$ Hc
-  have hN : 1 ≤ uint.Z N ∧ uint.Z N ≤ 30 := by
+  have hN : 1 ≤ uint.Z N ∧ uint.Z N ≤ 34 := by
     obtain ⟨h1, h2⟩ := Hv.1
     constructor <;> word
   have hN0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z N := by word
