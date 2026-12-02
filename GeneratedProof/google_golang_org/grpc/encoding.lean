@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.google_golang_org.grpc.encoding.internal
 public import GeneratedProof.google_golang_org.grpc.internal.grpcutil
 public import Perennial.GeneratedProof.slices
 public import Perennial.GeneratedProof.strings

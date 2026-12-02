@@ -38,6 +38,8 @@ public import Spec.fmt.ErrorfWrap
 public import Proof.go_uber_org.zap.PkgInit
 public import Proof.math.rand.Base
 public import Net.Proof.net.Base
+-- (grpc-model) grpc imports net/http (`Server.ServeHTTP`): its package fact
+public import Proof.net.http.Base
 public import Proof.google_golang_org.grpc.status.StatusRO
 public import Proof.google_golang_org.genproto.googleapis.rpc.status.Base
 public import Proof.crypto.tls.PkgInit
@@ -358,78 +360,6 @@ instance grpc_attributes_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_g
 instance grpc_attributes_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.attributes :=
   build_get_is_pkg_init_wf
--- (grpc-model, 2026-12-02, #81 G0) the packages `grpc` imports since its call path is translated with its
--- bodies: names only (their .toml), facts `True`
-instance compress_gzip_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.compress.gzip :=
-  define_is_pkg_init iprop(True)
-instance compress_gzip_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.compress.gzip :=
-  build_get_is_pkg_init_wf
-instance golang_org_x_net_trace_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.golang_org.x.net.trace :=
-  define_is_pkg_init iprop(True)
-instance golang_org_x_net_trace_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.golang_org.x.net.trace :=
-  build_get_is_pkg_init_wf
-instance grpc_backoff_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.backoff :=
-  define_is_pkg_init iprop(True)
-instance grpc_backoff_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.backoff :=
-  build_get_is_pkg_init_wf
-instance grpc_channelz_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.channelz :=
-  define_is_pkg_init iprop(True)
-instance grpc_channelz_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.channelz :=
-  build_get_is_pkg_init_wf
-instance grpc_encoding_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding :=
-  define_is_pkg_init iprop(True)
-instance grpc_encoding_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding :=
-  build_get_is_pkg_init_wf
-instance grpc_encoding_proto_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding.proto :=
-  define_is_pkg_init iprop(True)
-instance grpc_encoding_proto_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding.proto :=
-  build_get_is_pkg_init_wf
-instance grpc_internal_backoff_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.backoff :=
-  define_is_pkg_init iprop(True)
-instance grpc_internal_backoff_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.backoff :=
-  build_get_is_pkg_init_wf
-instance grpc_internal_binarylog_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog :=
-  define_is_pkg_init iprop(True)
-instance grpc_internal_binarylog_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog :=
-  build_get_is_pkg_init_wf
-instance grpc_internal_resolver_passthrough_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
-  define_is_pkg_init iprop(True)
-instance grpc_internal_resolver_passthrough_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
-  build_get_is_pkg_init_wf
-instance grpc_internal_resolver_unix_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.unix :=
-  define_is_pkg_init iprop(True)
-instance grpc_internal_resolver_unix_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.unix :=
-  build_get_is_pkg_init_wf
-instance grpc_internal_serviceconfig_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.serviceconfig :=
-  define_is_pkg_init iprop(True)
-instance grpc_internal_serviceconfig_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.serviceconfig :=
-  build_get_is_pkg_init_wf
-instance grpc_internal_transport_networktype_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.transport.networktype :=
-  define_is_pkg_init iprop(True)
-instance grpc_internal_transport_networktype_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.transport.networktype :=
-  build_get_is_pkg_init_wf
-instance grpc_resolver_dns_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.resolver.dns :=
-  define_is_pkg_init iprop(True)
-instance grpc_resolver_dns_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.resolver.dns :=
-  build_get_is_pkg_init_wf
-instance grpc_tap_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.tap :=
-  define_is_pkg_init iprop(True)
-instance grpc_tap_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.tap :=
-  build_get_is_pkg_init_wf
 instance grpc_resolver_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.resolver :=
   define_is_pkg_init iprop(True)
 instance grpc_resolver_get_is_pkg_init_wf_inst :
@@ -569,6 +499,89 @@ def grpcDefaultSrvOpts (so : google_golang_org.grpc.serverOptions) : Prop :=
   so.chainUnaryInts' = zero_val GoSlice ∧ so.chainStreamInts' = zero_val GoSlice ∧
   so.statsHandlers' = zero_val GoSlice ∧ so.unknownStreamDesc' = null ∧
   so.streamWrapper' = zero_val GoFunc
+
+-- (grpc-model, 2026-12-02, #81 G0) the packages `grpc` imports since its call path is translated with its
+-- bodies: names only (their .toml), facts `True`
+instance grpc_insecure_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
+  define_is_pkg_init iprop(True)
+instance grpc_insecure_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
+  build_get_is_pkg_init_wf
+instance grpc_encoding_internal_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding.internal :=
+  define_is_pkg_init iprop(True)
+instance grpc_encoding_internal_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding.internal :=
+  build_get_is_pkg_init_wf
+instance compress_gzip_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.compress.gzip :=
+  define_is_pkg_init iprop(True)
+instance compress_gzip_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.compress.gzip :=
+  build_get_is_pkg_init_wf
+instance golang_org_x_net_trace_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.golang_org.x.net.trace :=
+  define_is_pkg_init iprop(True)
+instance golang_org_x_net_trace_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.golang_org.x.net.trace :=
+  build_get_is_pkg_init_wf
+instance grpc_backoff_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.backoff :=
+  define_is_pkg_init iprop(True)
+instance grpc_backoff_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.backoff :=
+  build_get_is_pkg_init_wf
+instance grpc_channelz_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.channelz :=
+  define_is_pkg_init iprop(True)
+instance grpc_channelz_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.channelz :=
+  build_get_is_pkg_init_wf
+instance grpc_encoding_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding :=
+  define_is_pkg_init iprop(True)
+instance grpc_encoding_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding :=
+  build_get_is_pkg_init_wf
+instance grpc_encoding_proto_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding.proto :=
+  define_is_pkg_init iprop(True)
+instance grpc_encoding_proto_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding.proto :=
+  build_get_is_pkg_init_wf
+instance grpc_internal_backoff_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.backoff :=
+  define_is_pkg_init iprop(True)
+instance grpc_internal_backoff_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.backoff :=
+  build_get_is_pkg_init_wf
+instance grpc_internal_binarylog_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog :=
+  define_is_pkg_init iprop(True)
+instance grpc_internal_binarylog_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog :=
+  build_get_is_pkg_init_wf
+instance grpc_internal_resolver_passthrough_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
+  define_is_pkg_init iprop(True)
+instance grpc_internal_resolver_passthrough_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
+  build_get_is_pkg_init_wf
+instance grpc_internal_resolver_unix_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.unix :=
+  define_is_pkg_init iprop(True)
+instance grpc_internal_resolver_unix_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.unix :=
+  build_get_is_pkg_init_wf
+instance grpc_internal_serviceconfig_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.serviceconfig :=
+  define_is_pkg_init iprop(True)
+instance grpc_internal_serviceconfig_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.serviceconfig :=
+  build_get_is_pkg_init_wf
+instance grpc_internal_transport_networktype_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.transport.networktype :=
+  define_is_pkg_init iprop(True)
+instance grpc_internal_transport_networktype_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.transport.networktype :=
+  build_get_is_pkg_init_wf
+instance grpc_resolver_dns_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.resolver.dns :=
+  define_is_pkg_init iprop(True)
+instance grpc_resolver_dns_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.resolver.dns :=
+  build_get_is_pkg_init_wf
+instance grpc_tap_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.tap :=
+  define_is_pkg_init iprop(True)
+instance grpc_tap_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.tap :=
+  build_get_is_pkg_init_wf
 
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
 at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
@@ -1509,11 +1522,7 @@ instance clientv3_resolver_get_is_pkg_init_wf_inst :
 -- endpoint's credentials requirement, the default logger); `logutil`'s instance moved here from
 -- `etcdserver/BaseApply.lean` (stage R8b), now that `clientv3` imports it. (`crypto/tls`'s:
 -- `Proof/crypto/tls/PkgInit.lean`, L1, 2026-11-24.)
-instance grpc_insecure_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
-  define_is_pkg_init iprop(True)
-instance grpc_insecure_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
-  build_get_is_pkg_init_wf
+-- (grpc-insecure's instance: above, before grpc's, which imports it since grpc-model)
 instance clientv3_endpoint_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint :=
   define_is_pkg_init iprop(True)
 instance clientv3_endpoint_get_is_pkg_init_wf_inst :

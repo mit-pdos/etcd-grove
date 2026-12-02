@@ -5,7 +5,9 @@
 # manual resolver etcd's resolver embeds (`resolver/manual.toml`); its package variables `m` and
 # `defaultScheme` with their initializers (the package is now in the closure).
 translate = ["!*", "m", "defaultScheme", "Register"]
-imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes"]
+imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes",
+  # (grpc-model, 2026-12-02) `Target.URL`'s type, so that `Target` is translated, not axiomatized
+  "net/url"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

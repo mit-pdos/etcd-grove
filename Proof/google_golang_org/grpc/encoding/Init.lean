@@ -10,6 +10,7 @@ module
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.slices.Link
 public import Perennial.Proof.strings.Link
+public import Proof.google_golang_org.grpc.encoding.internal.Init
 public import Proof.google_golang_org.grpc.internal.grpcutil.Init
 public import Proof.runtime.PkgInitExt
 
@@ -51,7 +52,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_auto
   wp_apply wp_GlobalAlloc (V := TODO) registeredCodecs _ as HregisteredCodecs
   wp_apply wp_GlobalAlloc (V := TODO) registeredCompressor _ as HregisteredCompressor
-  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.grpcutil.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.grpcutil.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.encoding.internal.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
       EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.slices _root_.Perennial.slices.initialize'

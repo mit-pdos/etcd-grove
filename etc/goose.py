@@ -792,6 +792,7 @@ PROJECTS = [
             "compress/gzip", "golang.org/x/net/trace",
             "google.golang.org/grpc/backoff", "google.golang.org/grpc/channelz",
             "google.golang.org/grpc/encoding", "google.golang.org/grpc/encoding/proto",
+            "google.golang.org/grpc/encoding/internal",
             "google.golang.org/grpc/internal/backoff", "google.golang.org/grpc/internal/binarylog",
             "google.golang.org/grpc/internal/resolver/passthrough",
             "google.golang.org/grpc/internal/resolver/unix",

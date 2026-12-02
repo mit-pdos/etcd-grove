@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.slices
 public import Perennial.Code.strings
+public import Code.google_golang_org.grpc.encoding.internal
 public import Code.google_golang_org.grpc.internal.grpcutil
 public import Perennial.Golang.Defn
 
@@ -193,7 +194,7 @@ noncomputable def RegisterCodecV2.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.encoding where
-  pkgImportedPkgs := [pkg_id.slices, pkg_id.strings, pkg_id.google_golang_org.grpc.internal.grpcutil]
+  pkgImportedPkgs := [pkg_id.slices, pkg_id.strings, pkg_id.google_golang_org.grpc.encoding.internal, pkg_id.google_golang_org.grpc.internal.grpcutil]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -201,6 +202,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.grpc.encoding)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -220,6 +222,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.slices.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.grpc.encoding.internal.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.internal.grpcutil.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -287,6 +291,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RegisterCodecV2_unfold : FuncUnfold RegisterCodecV2 [] RegisterCodecV2.impl
   import_slices_Assumption : _root_.Perennial.slices.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
+  import_internal_Assumption : _root_.Perennial.google_golang_org.grpc.encoding.internal.Assumptions
   import_grpcutil_Assumption : _root_.Perennial.google_golang_org.grpc.internal.grpcutil.Assumptions
 
 attribute [instance] Assumptions.Compressor_instance
@@ -296,6 +301,7 @@ attribute [instance] Assumptions.Compressor_instance
   Assumptions.RegisterCodecV2_unfold
   Assumptions.import_slices_Assumption
   Assumptions.import_strings_Assumption
+  Assumptions.import_internal_Assumption
   Assumptions.import_grpcutil_Assumption
 
 end google_golang_org.grpc.encoding

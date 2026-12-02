@@ -1,0 +1,5 @@
+# (grpc-model, 2026-12-02, #81 G0) names only but the hook variable `encoding`'s `init` sets
+translate = ["!*", "RegisterCompressorForTesting"]
+imports = ["!*"]
+
+translate_types = true
