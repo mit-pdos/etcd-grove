@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff", "Hraft"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "EpaxosStar", "Rabia", "Gryff", "Hraft"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -200,6 +200,13 @@ globs = ["Craq.+"]
 [[lean_lib]]
 name = "Epaxos"
 globs = ["Epaxos.+"]
+
+# EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8): the epaxos fork with EPaxos*'s recovery and
+# optimized fast quorum (etc/goose.py's project epaxos-star, examples/dsverify/epaxos-star) and its model.
+# Its modules declare Epaxos's names: nothing outside EpaxosStar imports it.
+[[lean_lib]]
+name = "EpaxosStar"
+globs = ["EpaxosStar.+"]
 
 # gryff (notes/gryff-plain-plan.md): a register with compare-and-swap replicated by Gryff over net/rpc
 # and TCP, its Go (etc/goose.py's project gryff: dsverify-lab's fork of Gryff and our driver,
