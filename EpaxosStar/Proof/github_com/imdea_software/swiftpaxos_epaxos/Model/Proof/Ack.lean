@@ -421,7 +421,7 @@ theorem hAccept_ackOuts {S : Sys C} (hR : Reachable S) (i : Nat) (m : Accept C) 
 theorem ackInv_step {S S' : Sys C} (hR : Reachable S) (hI : AckInv S) (hs : Step S S') :
     AckInv S' := by
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl rfl i _ _ (AckOuts.of_na (hPropose_na (S.rs i) alive props))
   | deliver fr to alive m rest _ _ =>
     refine hI.apply (T := ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C))

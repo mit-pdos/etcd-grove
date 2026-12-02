@@ -12,13 +12,6 @@ import (
 // The net/rpc model's codec of this program's types (models/net/rpc/rpcgen.py; the encoding and
 // gob's decoding it reproduces: rpcgen_core.py's doc).
 
-// rpcNotModelled is the value the codec panics with outside the model (the net/http model's
-// server does not recover a panic whose value has a NotModelled method).
-type rpcNotModelled string
-
-// NotModelled marks the value as the models' panic.
-func (rpcNotModelled) NotModelled() {}
-
 func rpcErrDecode() error {
 	return errors.New("net/rpc model: malformed value")
 }
@@ -491,74 +484,75 @@ func rpcEncode(v any) []byte {
 		return rpcEnc_t4(rpcPutTag("gryff/src/masterproto.GetLeaderArgs"), x)
 	case *masterproto.GetLeaderArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *masterproto.GetLeaderArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *masterproto.GetLeaderArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t4(rpcPutTag("gryff/src/masterproto.GetLeaderArgs"), *x)
 	case masterproto.GetLeaderReply:
 		return rpcEnc_t6(rpcPutTag("gryff/src/masterproto.GetLeaderReply"), x)
 	case *masterproto.GetLeaderReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *masterproto.GetLeaderReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *masterproto.GetLeaderReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t6(rpcPutTag("gryff/src/masterproto.GetLeaderReply"), *x)
 	case masterproto.GetReplicaListArgs:
 		return rpcEnc_t8(rpcPutTag("gryff/src/masterproto.GetReplicaListArgs"), x)
 	case *masterproto.GetReplicaListArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *masterproto.GetReplicaListArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *masterproto.GetReplicaListArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t8(rpcPutTag("gryff/src/masterproto.GetReplicaListArgs"), *x)
 	case masterproto.GetReplicaListReply:
 		return rpcEnc_t10(rpcPutTag("gryff/src/masterproto.GetReplicaListReply"), x)
 	case *masterproto.GetReplicaListReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *masterproto.GetReplicaListReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *masterproto.GetReplicaListReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t10(rpcPutTag("gryff/src/masterproto.GetReplicaListReply"), *x)
 	case masterproto.RegisterArgs:
 		return rpcEnc_t15(rpcPutTag("gryff/src/masterproto.RegisterArgs"), x)
 	case *masterproto.RegisterArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *masterproto.RegisterArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *masterproto.RegisterArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t15(rpcPutTag("gryff/src/masterproto.RegisterArgs"), *x)
 	case masterproto.RegisterReply:
 		return rpcEnc_t17(rpcPutTag("gryff/src/masterproto.RegisterReply"), x)
 	case *masterproto.RegisterReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *masterproto.RegisterReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *masterproto.RegisterReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t17(rpcPutTag("gryff/src/masterproto.RegisterReply"), *x)
 	case genericsmrproto.BeTheLeaderArgs:
 		return rpcEnc_t59(rpcPutTag("gryff/src/genericsmrproto.BeTheLeaderArgs"), x)
 	case *genericsmrproto.BeTheLeaderArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *genericsmrproto.BeTheLeaderArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *genericsmrproto.BeTheLeaderArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t59(rpcPutTag("gryff/src/genericsmrproto.BeTheLeaderArgs"), *x)
 	case genericsmrproto.BeTheLeaderReply:
 		return rpcEnc_t61(rpcPutTag("gryff/src/genericsmrproto.BeTheLeaderReply"), x)
 	case *genericsmrproto.BeTheLeaderReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *genericsmrproto.BeTheLeaderReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *genericsmrproto.BeTheLeaderReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t61(rpcPutTag("gryff/src/genericsmrproto.BeTheLeaderReply"), *x)
 	case genericsmrproto.PingArgs:
 		return rpcEnc_t63(rpcPutTag("gryff/src/genericsmrproto.PingArgs"), x)
 	case *genericsmrproto.PingArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *genericsmrproto.PingArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *genericsmrproto.PingArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t63(rpcPutTag("gryff/src/genericsmrproto.PingArgs"), *x)
 	case genericsmrproto.PingReply:
 		return rpcEnc_t66(rpcPutTag("gryff/src/genericsmrproto.PingReply"), x)
 	case *genericsmrproto.PingReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *genericsmrproto.PingReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *genericsmrproto.PingReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t66(rpcPutTag("gryff/src/genericsmrproto.PingReply"), *x)
 	}
-	panic(rpcNotModelled("net/rpc model: Encode of a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }
 
 // rpcDecode is the codec's Decode: into a non-nil pointer to a value of a listed type, of the
@@ -571,10 +565,10 @@ func rpcDecode(data []byte, ptr any) error {
 	switch p := ptr.(type) {
 	case *masterproto.GetLeaderArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *masterproto.GetLeaderArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *masterproto.GetLeaderArgs
 		}
 		if tag != "gryff/src/masterproto.GetLeaderArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a masterproto.GetLeaderArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a masterproto.GetLeaderArgs
 		}
 		r, ok2 := rpcDec_t4(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -583,10 +577,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *masterproto.GetLeaderReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *masterproto.GetLeaderReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *masterproto.GetLeaderReply
 		}
 		if tag != "gryff/src/masterproto.GetLeaderReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a masterproto.GetLeaderReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a masterproto.GetLeaderReply
 		}
 		r, ok2 := rpcDec_t6(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -595,10 +589,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *masterproto.GetReplicaListArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *masterproto.GetReplicaListArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *masterproto.GetReplicaListArgs
 		}
 		if tag != "gryff/src/masterproto.GetReplicaListArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a masterproto.GetReplicaListArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a masterproto.GetReplicaListArgs
 		}
 		r, ok2 := rpcDec_t8(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -607,10 +601,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *masterproto.GetReplicaListReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *masterproto.GetReplicaListReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *masterproto.GetReplicaListReply
 		}
 		if tag != "gryff/src/masterproto.GetReplicaListReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a masterproto.GetReplicaListReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a masterproto.GetReplicaListReply
 		}
 		r, ok2 := rpcDec_t10(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -619,10 +613,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *masterproto.RegisterArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *masterproto.RegisterArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *masterproto.RegisterArgs
 		}
 		if tag != "gryff/src/masterproto.RegisterArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a masterproto.RegisterArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a masterproto.RegisterArgs
 		}
 		r, ok2 := rpcDec_t15(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -631,10 +625,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *masterproto.RegisterReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *masterproto.RegisterReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *masterproto.RegisterReply
 		}
 		if tag != "gryff/src/masterproto.RegisterReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a masterproto.RegisterReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a masterproto.RegisterReply
 		}
 		r, ok2 := rpcDec_t17(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -643,10 +637,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *genericsmrproto.BeTheLeaderArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *genericsmrproto.BeTheLeaderArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *genericsmrproto.BeTheLeaderArgs
 		}
 		if tag != "gryff/src/genericsmrproto.BeTheLeaderArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a genericsmrproto.BeTheLeaderArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a genericsmrproto.BeTheLeaderArgs
 		}
 		r, ok2 := rpcDec_t59(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -655,10 +649,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *genericsmrproto.BeTheLeaderReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *genericsmrproto.BeTheLeaderReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *genericsmrproto.BeTheLeaderReply
 		}
 		if tag != "gryff/src/genericsmrproto.BeTheLeaderReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a genericsmrproto.BeTheLeaderReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a genericsmrproto.BeTheLeaderReply
 		}
 		r, ok2 := rpcDec_t61(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -667,10 +661,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *genericsmrproto.PingArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *genericsmrproto.PingArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *genericsmrproto.PingArgs
 		}
 		if tag != "gryff/src/genericsmrproto.PingArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a genericsmrproto.PingArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a genericsmrproto.PingArgs
 		}
 		r, ok2 := rpcDec_t63(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -679,10 +673,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *genericsmrproto.PingReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *genericsmrproto.PingReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *genericsmrproto.PingReply
 		}
 		if tag != "gryff/src/genericsmrproto.PingReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a genericsmrproto.PingReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a genericsmrproto.PingReply
 		}
 		r, ok2 := rpcDec_t66(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -690,5 +684,6 @@ func rpcDecode(data []byte, ptr any) error {
 		}
 		return nil
 	}
-	panic(rpcNotModelled("net/rpc model: Decode into a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }

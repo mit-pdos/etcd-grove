@@ -1225,8 +1225,10 @@ func (e *EPaxosRMWHandler) handlePreAccept(preAccept *gryffproto.PreAccept) {
   inst.Cmds = preAccept.Command
   inst.initCmds = preAccept.Command
   inst.initSeq = preAccept.Seq
-  inst.initDeps = preAccept.Deps
-  inst.initBase = preAccept.Base
+  gooseCopy35 := preAccept.Deps // verification workaround (T1): copy through a local
+  inst.initDeps = gooseCopy35
+  gooseCopy30 := preAccept.Base // verification workaround (T1): copy through a local
+  inst.initBase = gooseCopy30
   inst.Seq = seq
   inst.Deps = deps
   inst.Base = base
@@ -1302,8 +1304,10 @@ func (e *EPaxosRMWHandler) handlePreAcceptReply(pareply *gryffproto.PreAcceptRep
     happy++
     dlog.Printf("Fast path for instance %d.%d\n", pareply.Replica, pareply.Instance)
     lb.seq = inst.initSeq
-    lb.deps = inst.initDeps
-    lb.base = inst.initBase
+    gooseCopy36 := inst.initDeps // verification workaround (T1): copy through a local
+    lb.deps = gooseCopy36
+    gooseCopy31 := inst.initBase // verification workaround (T1): copy through a local
+    lb.base = gooseCopy31
     e.R.Stats.Increment("fast_path")
     e.commitAsLeader(pareply.Replica, pareply.Instance)
   } else if lb.preAcceptOKs >= e.slowQuorum()-1 && (!fastPossible || lb.preAcceptOKs >= lb.preAcceptsSent) {
@@ -1362,8 +1366,10 @@ func (e *EPaxosRMWHandler) commitAsLeader(replica int32, instance int32) {
 
   inst.Cmds = lb.cmds
   inst.Seq = lb.seq
-  inst.Deps = lb.deps
-  inst.Base = lb.base
+  gooseCopy37 := lb.deps // verification workaround (T1): copy through a local
+  inst.Deps = gooseCopy37
+  gooseCopy32 := lb.base // verification workaround (T1): copy through a local
+  inst.Base = gooseCopy32
   inst.ballot = lb.ballot
   inst.vbal = lb.ballot
   inst.Status = epaxosproto.COMMITTED
@@ -1761,8 +1767,10 @@ func (e *EPaxosRMWHandler) recoverFromQuorum(replica int32, instance int32) {
     // l. 54: Commit(b, id, c_q, dep_q)
     lb.cmds = committedRep.Command
     lb.seq = committedRep.Seq
-    lb.deps = committedRep.Deps
-    lb.base = committedRep.Base
+    gooseCopy41 := committedRep.Deps // verification workaround (T1): copy through a local
+    lb.deps = gooseCopy41
+    gooseCopy40 := committedRep.Base // verification workaround (T1): copy through a local
+    lb.base = gooseCopy40
     e.commitAsLeader(replica, instance)
     return
   }
@@ -1801,8 +1809,10 @@ func (e *EPaxosRMWHandler) recoverFromQuorum(replica int32, instance int32) {
   lb.rmax = rmax
   lb.cmds = chosen.Command
   lb.seq = chosen.Seq
-  lb.deps = chosen.Deps
-  lb.base = chosen.Base
+  gooseCopy38 := chosen.Deps // verification workaround (T1): copy through a local
+  lb.deps = gooseCopy38
+  gooseCopy33 := chosen.Base // verification workaround (T1): copy through a local
+  lb.base = gooseCopy33
   lb.validating = true
   lb.validateOKs = make([]bool, e.R.N)
   lb.nValidateOKs = 0
@@ -2014,8 +2024,10 @@ func (e *EPaxosRMWHandler) endWait(replica int32, instance int32) bool {
     if x.Status == epaxosproto.COMMITTED || x.Status == epaxosproto.EXECUTED {
       lb.cmds = x.Command
       lb.seq = x.Seq
-      lb.deps = x.Deps
-      lb.base = x.Base
+      gooseCopy39 := x.Deps // verification workaround (T1): copy through a local
+      lb.deps = gooseCopy39
+      gooseCopy34 := x.Base // verification workaround (T1): copy through a local
+      lb.base = gooseCopy34
       e.commitAsLeader(replica, instance)
       return true
     }

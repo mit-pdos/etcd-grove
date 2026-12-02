@@ -7466,6 +7466,26 @@ initializers").''',
     return SPECIAL
 
 
+def gryff_star_special(g):
+    """Configurations of gryff-star's packages (`GryffStar/`, the same Go paths as gryff's,
+    notes/epaxos-optimized-quorum-plan.md §13-14): gryff's, but for `gryff`, whose `tpa`, `paokr`, `aokr`
+    and `deferMap` (TryPreAccept's and the short PreAcceptOK's) the G0 series removed, and which has no
+    `init()` yet (no prophecy patch: G2.0 ports gryff's)."""
+    SPECIAL = gryff_special(g)
+    SPECIAL[f'{GRYFF}.src.gryff'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and stores
+`stack` (`make([]*Instance, 0, 100)`) and `cpcounter` (0). The variables are dropped here: a replica node
+keeps them from its own boot (as gryff's, `Gryff/Proof/gryff/Boot/Defs.lean`).''',
+        alloc_types={'ecs': 'src.epaxosproto.CommitShort', 'ec': 'src.gryffproto.ECommit',
+                     'ea': 'src.gryffproto.EAccept', 'pa': 'src.gryffproto.PreAccept',
+                     'happy': 'w64', 'slow': 'w64', 'weird': 'w64', 'conflicted': 'w64',
+                     'cpcounter': 'w64', 'cpMarker': 'GoSlice', 'bf_PT': 'w32', 'stack': 'GoSlice'},
+        before={'stack': ['try wp_auto',
+                          'wp_apply (wp_slice_make3 (V := Loc) (W64 0) (W64 100) (by decide)) as %stk -',
+                          'try wp_auto']})
+    return SPECIAL
+
+
 # hashicorp raft (notes/hraft-plain-plan.md): its own part `Hraft/` (etc/goose.py's project hraft):
 # raft's package, the snapshot store, the driver `hraftnet` (with its transport, service, disk and
 # restartable server `rserver`) and the traced deployment of Antithesis's model (`antithesis`, its
@@ -7823,6 +7843,18 @@ PLAIN_PARTS = [
         main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
         main_gen=['bufio'],
         special=gryff_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14): its own part `GryffStar/` (etc/goose.py's
+    # project gryff-star), gryff's fork with EPaxos*'s recovery under the same Go paths: gryff's entry under
+    # the part's root (its configurations `gryff_star_special`, given once, `part_special`)
+    Part(
+        name='gryff-star', root='GryffStar',
+        pkgs=[f'{GRYFF}.src.{p}' for p in GRYFF_SRC] + [f'{GRYFF}.examples.gryffnet'],
+        programs={f'{GRYFF}.examples.gryffnet': f'Proof/{GRYFF}/examples/gryffnet/PkgTable.lean'},
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=gryff_star_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # hashicorp raft (notes/hraft-plain-plan.md; until 2026-12-01 the kit etc/dsv/hraft.py): its own part
