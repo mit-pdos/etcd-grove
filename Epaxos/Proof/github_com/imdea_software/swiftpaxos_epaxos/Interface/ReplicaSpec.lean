@@ -58,8 +58,8 @@ abbrev pkgInit_replica : IProp GF :=
   isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica
 
 
-/-- `replica.New(alias, id, 2, addrs, true, true, false, cfg, logger)` as `epaxos.New` calls it
-(failures 2, thrifty, exec, no local reads) for replica `id` of the final list `L` (node `k`'s
+/-- `replica.New(alias, id, F, addrs, true, true, false, cfg, logger)` as `epaxos.New` calls it
+(failures `F`, thrifty, exec, no local reads) for replica `id` of the final list `L` (node `k`'s
 address at `id`), from the replica's start resources. -/
 def replica.New.spec [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [StateTreemap GF] : Prop :=
   ∀ (γ : EpNames) (k id : Nat) (L : List GoString) (sl : GoSlice) (als : GoString)
@@ -69,7 +69,7 @@ def replica.New.spec [state.Assumptions] [github_com.emirpasic.gods.maps.treemap
       cfg ↦□ c ∗ ⌜c.Proxy' = proxy⌝ ∗ proxy ↦□ (zeroValDef : config.ProxyInfo) ∗
       logger ↦□ (zeroValDef : dlog.Logger) }}
     (App (App (App (App (App (App (App (App (App (Val (@! replica.New)) (Val #als))
-      (Val #(W64 id))) (Val #(W64 2))) (Val #sl)) (Val #true)) (Val #true)) (Val #false))
+      (Val #(W64 id))) (Val #(W64 (fR : Int)))) (Val #sl)) (Val #true)) (Val #true)) (Val #false))
       (Val #cfg)) (Val #logger))
   {{ (r : Loc), RET #r; ∃ p : FwPtrs,
       ⌜p.logger = logger ∧ p.aliasStr = als ∧ p.addrs = sl ∧ p.cfg = cfg ∧ p.proxy = proxy⌝ ∗

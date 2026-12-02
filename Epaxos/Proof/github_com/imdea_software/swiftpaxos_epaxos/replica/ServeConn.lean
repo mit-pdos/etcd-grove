@@ -281,7 +281,7 @@ theorem wp_ReadFull_conn (t : Loc) (cn : Nat) (a : GoString) (la ra eof ed : GoI
       · exact absurd (h2 hc ▸ herr) hne
     · intro h; omega
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem replica.Replica.serveConn.spec_holds
     (hCL : replica.Replica.clientListener.spec (GF := GF)) (hRL : replica.Replica.replicaListener.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) (hPrintf : dlog.Logger.Printf.spec (GF := GF)) :
@@ -512,13 +512,13 @@ theorem replica.Replica.serveConn.spec_holds
         imodintro; unfold repAccP; ileft; ipureintro; rfl
       ihave %Hwl := ownSlice_len _ _ _ $$ Hws
       have hwlen : sint.Z p.writers.len = nR := by
-        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; ep_n; unfold nRep at h1; word
+        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.writers.len by omega)]
       wp_apply wp_store_slice_index p.writers (d : Int) ws _ $$ [Hws] as Hws
       · iframe; ipureintro; omega
       ihave %Hal := ownSlice_len _ _ _ $$ Has
       have halen : sint.Z p.alive.len = nR := by
-        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; ep_n; unfold nRep at h1; word
+        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.alive.len by omega)]
       wp_apply wp_store_slice_index p.alive (d : Int) als _ $$ [Has] as Has
       · iframe; ipureintro; omega

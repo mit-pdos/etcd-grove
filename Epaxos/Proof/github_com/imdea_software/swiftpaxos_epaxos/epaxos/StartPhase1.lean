@@ -312,7 +312,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   rw [hL]
   wp_auto
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %dsl ⟨Hdsl, -⟩
-  · ipureintro; decide
+  · ipureintro; rw [sintZ_nR]; omega
   try rw [sintNat_nR]
   irename : (instance_ptr ↦ n : IProp GF) => Hinstance
   -- `deps[q] = -1` for every `q`
@@ -348,7 +348,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     subst hk
     ihave Hd : dsl ↦* List.replicate nR (W32 (-1)) $$ [Hd]
     · rw [show List.replicate nR (W32 (-1)) ++ List.replicate (nR - nR) (W32 0) =
-        List.replicate nR (W32 (-1)) from rfl]
+        List.replicate nR (W32 (-1)) by simp]
       iexact Hd
     -- `updateAttributes`
     wp_apply (wp_updateAttributes γ i r rr L p σ _ (updP_seq γ i σ.inst ⟨toN replica, toN n⟩)
@@ -361,7 +361,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
       from rfl]
     -- `comDeps` (not tracked)
     wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %csl ⟨Hcsl, -⟩
-    · ipureintro; decide
+    · ipureintro; rw [sintZ_nR]; omega
     try rw [sintNat_nR]
     ihave %Hcl := ownSlice_len _ _ _ $$ Hcsl
     have hcl : sint.Z csl.len = nR := by
@@ -394,7 +394,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     unfold epaxos.PREACCEPTED
     wp_apply (wp_newInstance r replica n cs ballot ballot (W8 1) _ dsl)
       as %ip ⟨%Hipnn, %t, %idp, Hip, Hid⟩
-    wp_apply (wp_newLeaderBookkeeping r rr (W64 (nR : Int)) (by decide) prs dsl csl dsl ballot cs (W8 1)
+    wp_apply (wp_newLeaderBookkeeping r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) prs dsl csl dsl ballot cs (W8 1)
       (W32 (-1))) $$ [$Hpe $Hrr $HN] as %lbp ⟨%Hlbnn, %pq, Hlbp⟩
     -- `InstanceSpace[replica][instance] = inst`
     have hq' : toN replica < nR := by
@@ -446,7 +446,9 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
           (some (spInst σ cmds ⟨toN replica, toN n⟩ ballot props))) := by
       funext y pt
       simp only [updP, instAtP, upd]
-      split <;> simp_all
+      by_cases hy : y = ⟨toN replica, toN n⟩
+      · subst hy; simp only [if_true]
+      · simp only [hy, if_false]
     ihave Hins := repInstsP_congr _ _ _ hP $$ Hins
     ihave Hins := (repInsts_P γ i r _).2 $$ Hins
     -- `updateConflicts`

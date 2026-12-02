@@ -418,7 +418,7 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
   · rw [isReplica_unseal]; unfold isReplicaDef epROFields
     iexists rr, L, p
     iframe #
-    ipureintro; rw [hL5]; rfl
+    ipureintro; rw [hL5]
   wp_apply wp_fork $$ [Hfst f_slowClockChan f_fastClockChan f_cpcounter]
   · wp_apply (wp_run hCP hCCP hWC hP hS hH hEx γ i rp rr L p)
       $$ [Hfst f_slowClockChan f_fastClockChan f_cpcounter] as Hf

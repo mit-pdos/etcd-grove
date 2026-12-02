@@ -88,6 +88,8 @@ theorem wp_nextBallot
     have := Int.max_le.mpr ⟨Int.max_le.mpr ⟨(show sint.Z y.bal' ≤ 2^31 - 1 by word),
       (show sint.Z lt ≤ 2^31 - 1 by word)⟩, (show (0:Int) ≤ 2^31 - 1 by decide)⟩
     omega
+  rw [sintZ_nR, if_neg (by omega)]
+  try wp_auto
   have hn0 : sint.Z ((BitVec.sdiv (W64 (max (max (sint.Z y.bal') (sint.Z lt)) 0)) (W64 (nR : Int)) +
       W64 1) * W64 (nR : Int) + W64 (sint.Z (W32 (i : Int)))) =
       (max (max (sint.Z y.bal') (sint.Z lt)) 0 / (nR : Int) + 1) * (nR : Int) + i := by

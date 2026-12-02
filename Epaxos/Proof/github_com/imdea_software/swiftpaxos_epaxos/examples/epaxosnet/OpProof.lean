@@ -96,11 +96,11 @@ theorem Op.wp_proof
     word
   rw [hlen5, if_neg (by word)]
   try wp_auto
-  have hi0 : 0 ≤ sint.Z (c % W64 (model.nR : Int)) := by word
+  have hi0 : 0 ≤ sint.Z (c % W64 (model.nR : Int)) := by
+    rcases model.nR_cases with h | h <;> rw [h] <;> word
   have hi5 : sint.Z (c % W64 (model.nR : Int)) < sint.Z sl.len := by
     rw [hlen5]
-    have := opAddr_lt c
-    word
+    rcases model.nR_cases with h | h <;> rw [h] <;> word
   simp only [hi0, hi5, _root_.and_self, ↓reduceIte]
   wp_apply wp_load_slice_index sl _ replicaAddrs _ (opAddr c) hi0 $$ [Hsl] as -
   · iframe #; ipureintro

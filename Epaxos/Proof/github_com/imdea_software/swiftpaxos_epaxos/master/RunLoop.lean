@@ -102,8 +102,17 @@ theorem wp_btl (hBtl : btlCall.spec (GF := GF)) (W : net.rpc.RpcWorld GF) (k : N
   iapply HΦ
   icases Hpost with (⟨-, Hbl⟩ | ⟨-, Hbl⟩) <;> iexact Hbl
 
+theorem succ_bounds {jw : w64} {n : Nat} (h0 : 0 ≤ sint.Z jw) (h : sint.Z jw < n) (hn : n ≤ 7) :
+    0 ≤ sint.Z (jw + W64 1) ∧ sint.Z (jw + W64 1) ≤ n := by
+  constructor <;> word
+
+theorem lt_of_toNat_lt' {a : Int} {n : Nat} (h : a.toNat < n) (h0 : 0 ≤ a) : a < n := by omega
+
+theorem toNat_lt_of_lt' {a b : Int} {n : Nat} (h1 : n = b.toNat) (h2 : a < b) (h0 : 0 ≤ a) :
+    a.toNat < n := by omega
+
 set_option goose.wp.extras true in
-set_option maxHeartbeats 0 in
+set_option maxHeartbeats 6400000 in
 theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     (hF : dlog.Logger.Fatal.spec (GF := GF)) (hNew : NewBeTheLeaderReply.specM (GF := GF))
     (hUpd : UpdateBeTheLeaderReply.specM (GF := GF)) (hBtl : btlCall.spec (GF := GF))
@@ -365,7 +374,8 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     irename i => Hctr
     wp_if_destruct
     all_goals try simp only [sintZ_nR] at Hif
-    · have hj5 : sint.nat jw < model.nR := by rw [Hi.2.2] at Hndsl; word
+    · have hj5 : sint.nat jw < model.nR :=
+        toNat_lt_of_lt' (by rw [← Hi.2.2]; exact Hndsl.1) Hif Hj.1
       unfold clisOk
       ihave ⟨%cj, %Hcj, #Hcj⟩ := Hcl $$ %(sint.nat jw) %(by rw [hiw5]; exact hj5)
       unfold cliOk
@@ -385,8 +395,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_apply (hPing W kj cj pa pr hkj (hssR HW.1 kj hkj)) $$ [$Hready $Hclj $Hpa $Hpr] as %e -
       ihave %Halvl := ownSlice_len _ _ _ $$ Halv
       ihave %Hldl := ownSlice_len _ _ _ $$ Hld'
-      have hjw : sint.Z jw < model.nR := by
-        have := hj5; change (sint.Z jw).toNat < _ at this; omega
+      have hjw : sint.Z jw < model.nR := lt_of_toNat_lt' hj5 Hj.1
       have hja : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len :=
         ⟨Hj.1, sintZ_lt_of_toNat (Hj.2.2.1 ▸ Halvl.1).symm Halvl.2 hjw⟩
       have hjl : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl'.len :=
@@ -462,13 +471,16 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     irename i => Hctr
     wp_if_destruct
     all_goals try simp only [sintZ_nR] at Hif
-    · have hj5 : sint.nat jw < model.nR := by rw [Hi.2.2] at Hndsl; word
+    · have hjn : sint.Z jw < sint.Z nds.len := by first | exact Hif | simpa using Hif
+      have hj5 : sint.nat jw < model.nR :=
+        toNat_lt_of_lt' (by rw [← Hi.2.2]; exact Hndsl.1) hjn Hj.1
+      have hjw : sint.Z jw < model.nR := lt_of_toNat_lt' hj5 Hj.1
       unfold clisOk
       ihave ⟨%cj, %Hcj, #Hcj⟩ := Hcl $$ %(sint.nat jw) %(by rw [hiw5]; exact hj5)
       unfold cliOk
       icases Hcj with ⟨%kj, %hkj, #Hclj⟩
-      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z nds.len by word)]
-      wp_apply wp_load_slice_index nds (sint.Z jw) _ _ cj (by word) $$ [$Hnds] as Hnds
+      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z nds.len from ⟨Hj.1, hjn⟩)]
+      wp_apply wp_load_slice_index nds (sint.Z jw) _ _ cj Hj.1 $$ [$Hnds] as Hnds
       · ipureintro; simpa [sint.nat] using Hcj
       wp_alloc_auto
       wp_auto
@@ -490,10 +502,10 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       obtain ⟨hnd2, hsub2, hnlc2, halc2, hplc2, hld2, -, hlat2⟩ := Hks2
       ihave %Halvl := ownSlice_len _ _ _ $$ Halv
       ihave %Hldl := ownSlice_len _ _ _ $$ Hld2
-      have hja : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len := by
-        rw [Hj.2.2] at Halvl; word
-      have hjl : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl2.len := by
-        rw [hld2] at Hldl; word
+      have hja : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len :=
+        ⟨Hj.1, sintZ_lt_of_toNat (Hj.2.2 ▸ Halvl.1).symm Halvl.2 hjw⟩
+      have hjl : 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl2.len :=
+        ⟨Hj.1, sintZ_lt_of_toNat (hld2 ▸ Hldl.1).symm Hldl.2 hjw⟩
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
           "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
@@ -505,11 +517,11 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_auto
       rw [ite_eq_left hja]
       wp_apply wp_store_slice_index alsl0 (sint.Z jw) alq false $$ [$Halv] as Halv
-      · ipureintro; rw [Hl.1]; word
+      · ipureintro; rw [Hl.1]; first | exact ⟨Hj.1, hjw⟩ | exact hjw | word
       obtain ⟨b, hb⟩ : ∃ b, ldq[sint.nat jw]? = some b :=
         ⟨_, List.getElem?_eq_getElem (by rw [Hl.2]; exact hj5)⟩
       rw [ite_eq_left hjl]
-      wp_apply wp_load_slice_index ldsl2 (sint.Z jw) _ _ b (by word) $$ [$Hld2] as Hld2
+      wp_apply wp_load_slice_index ldsl2 (sint.Z jw) _ _ b Hj.1 $$ [$Hld2] as Hld2
       · ipureintro; simpa [sint.nat] using hb
       cases b
       wp_auto
@@ -523,7 +535,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_auto
       rw [ite_eq_left hjl]
       wp_apply wp_store_slice_index ldsl2 (sint.Z jw) ldq false $$ [$Hld2] as Hld2
-      · ipureintro; rw [Hl.2]; word
+      · ipureintro; rw [Hl.2]; first | exact ⟨Hj.1, hjw⟩ | exact hjw | word
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
           "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
@@ -535,7 +547,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_auto
       rw [ite_eq_left hja]
       wp_apply wp_store_slice_index alsl0 (sint.Z jw) alq true $$ [$Halv] as Halv
-      · ipureintro; rw [Hl.1]; word
+      · ipureintro; rw [Hl.1]; first | exact ⟨Hj.1, hjw⟩ | exact hjw | word
       ihave HQ : (∃ (alv' ld' : List Bool) (nlb' : Bool),
           "Halv" ∷ alsl0 ↦* alv' ∗ "Hld2" ∷ ldsl2 ↦* ld' ∗ "new_leader" ∷ new_leader_ptr ↦ nlb' ∗
           "%Hl" ∷ ⌜alv'.length = model.nR ∧ ld'.length = model.nR⌝ : IProp GF) $$ [Halv Hld2 new_leader]
@@ -555,7 +567,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       all_goals iframe
       all_goals iexists (jw + W64 1), _, _, _, _
       all_goals iframe
-      all_goals ipureintro; exact ⟨by word, by word, Hl.1⟩
+      all_goals ipureintro; exact ⟨(succ_bounds Hj.1 hjw model.nR_le).1, (succ_bounds Hj.1 hjw model.nR_le).2, Hl.1⟩
     cases nlb
     · wp_auto
       wp_for_post
@@ -577,19 +589,23 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
     irename i => Hctr
     wp_if_destruct
     all_goals try simp only [sintZ_nR] at Hif
-    · have hj5 : sint.nat jw < model.nR := by rw [Hi.2.2] at Hndsl; word
+    · have hjn : sint.Z jw < sint.Z nds.len := by first | exact Hif | simpa using Hif
+      have hj5 : sint.nat jw < model.nR :=
+        toNat_lt_of_lt' (by rw [← Hi.2.2]; exact Hndsl.1) hjn Hj.1
+      have hjw : sint.Z jw < model.nR := lt_of_toNat_lt' hj5 Hj.1
       unfold clisOk
       ihave ⟨%cj, %Hcj, #Hcj⟩ := Hcl $$ %(sint.nat jw) %(by rw [hiw5]; exact hj5)
       unfold cliOk
       icases Hcj with ⟨%kj, %hkj, #Hclj⟩
-      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z nds.len by word)]
-      wp_apply wp_load_slice_index nds (sint.Z jw) _ _ cj (by word) $$ [$Hnds] as Hnds
+      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z nds.len from ⟨Hj.1, hjn⟩)]
+      wp_apply wp_load_slice_index nds (sint.Z jw) _ _ cj Hj.1 $$ [$Hnds] as Hnds
       · ipureintro; simpa [sint.nat] using Hcj
       ihave %Halvl := ownSlice_len _ _ _ $$ Halv0
       obtain ⟨b, hb⟩ : ∃ b, alv[sint.nat jw]? = some b :=
         ⟨_, List.getElem?_eq_getElem (by rw [halv5]; exact hj5)⟩
-      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len by rw [halv5] at Halvl; word)]
-      wp_apply wp_load_slice_index alsl0 (sint.Z jw) _ _ b (by word) $$ [$Halv0] as Halv0
+      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z alsl0.len from
+        ⟨Hj.1, sintZ_lt_of_toNat (halv5 ▸ Halvl.1).symm Halvl.2 hjw⟩)]
+      wp_apply wp_load_slice_index alsl0 (sint.Z jw) _ _ b Hj.1 $$ [$Halv0] as Halv0
       · ipureintro; simpa [sint.nat] using hb
       ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
       · iPkgInit
@@ -600,14 +616,14 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         iframe
         iexists (jw + W64 1), _
         iframe
-        ipureintro; exact ⟨by word, by word⟩
+        ipureintro; exact succ_bounds Hj.1 hjw model.nR_le
       wp_apply hNew $$ [$Hdefs] as %bl Hbl
       wp_alloc_auto
       wp_auto
       rename_i la
       irename : (la ↦ (zero_val replica.defs.BeTheLeaderArgs) : IProp GF) => Hla
-      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z nds.len by word)]
-      wp_apply wp_load_slice_index nds (sint.Z jw) _ _ cj (by word) $$ [$Hnds] as Hnds
+      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z nds.len from ⟨Hj.1, hjn⟩)]
+      wp_apply wp_load_slice_index nds (sint.Z jw) _ _ cj Hj.1 $$ [$Hnds] as Hnds
       · ipureintro; simpa [sint.nat] using Hcj
       wp_apply (wp_btl hBtl W kj cj la bl hkj (hssR HW.1 kj hkj)) $$ [$Hready $Hclj $Hla $Hbl] as %e Hbl
       rcases e with ei | _
@@ -616,7 +632,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         iframe
         iexists (jw + W64 1), _
         iframe
-        ipureintro; exact ⟨by word, by word⟩
+        ipureintro; exact succ_bounds Hj.1 hjw model.nR_le
       wp_auto
       wp_apply (hUpd bl) $$ [$Hdefs $Hbl] as Hbl
       wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
@@ -625,9 +641,10 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       subst Hldeq
       obtain ⟨hnd3, hsub3, hnlc3, halc3, hplc3, hld3, halv3, hlat3⟩ := Hks3
       ihave %Hldl := ownSlice_len _ _ _ $$ Hld3
-      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl'.len by rw [hld3] at Hldl; word)]
+      rw [ite_eq_left (show 0 ≤ sint.Z jw ∧ sint.Z jw < sint.Z ldsl'.len from
+        ⟨Hj.1, sintZ_lt_of_toNat (hld3 ▸ Hldl.1).symm Hldl.2 hjw⟩)]
       wp_apply wp_store_slice_index ldsl' (sint.Z jw) ld3 true $$ [$Hld3] as Hld3
-      · ipureintro; rw [hld3]; word
+      · ipureintro; rw [hld3]; first | exact ⟨Hj.1, hjw⟩ | exact hjw | word
       rw [show W64 (sint.Z (W32 (-1))) = W64 (-1) from rfl]
       wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hlists3 Hld3 Halv3 Hlat3 Hfi3]
       · iapply (masterLockInv_iff γ m).2

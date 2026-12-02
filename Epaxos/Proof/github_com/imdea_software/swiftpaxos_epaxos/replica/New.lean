@@ -134,6 +134,8 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
       rcases nR_cases with hN | hN <;> rw [hN] at hid hk5 ⊢ <;>
         rcases id with _ | _ | _ | _ | _ | _ | _ | id <;> rcases k with _ | _ | _ | _ | _ | _ | _ | k <;>
         first | decide | omega
+    rw [sintZ_nR, if_neg (by omega)]
+    try wp_auto
     rw [hval, hkz, hpl, if_pos (by omega)]
     wp_apply wp_store_slice_index ppo (k : Int) _ (W32 (((id + 1 + k) % nR : Nat) : Int))
       $$ [Hppo] as Hppo
@@ -185,7 +187,7 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
     · rw [fwRO_unseal]; unfold fwRODef
       simp only [hL5]
       iframe #
-      ipureintro; exact ⟨Hpx, ⟨rfl, hid⟩, by rw [Hpcap]; decide⟩
+      ipureintro; exact ⟨Hpx, ⟨trivial, hid⟩, by rw [Hpcap]; decide⟩
     rw [fwStart_unseal]; unfold fwStartDef
     simp only [hL5, hgd]
     iframe
