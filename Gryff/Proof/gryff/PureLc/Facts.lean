@@ -26,11 +26,13 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- **L3 for stores**: a store's pair is produced.
 
 From the values invariant over all carriers (`PureLc/Vals.lean`, `PureLc/VInv.lean`: `vinv`). -/
 theorem prod_store {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (n : Nat)
-    (r : Fin 3) : Prod l (cutSt l n r).val (cutSt l n r).tag :=
+    (r : Fin nR) : Prod l (cutSt l n r).val (cutSt l n r).tag :=
   (vinv_cut h n r).store.1
 
 /-- **L3 for `PrevValTag`**: the executor's previous result is produced (and its `rmwc` is not
@@ -38,7 +40,7 @@ negative).
 
 From `vinv`. -/
 theorem prod_prev {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (n : Nat)
-    (r : Fin 3) {vt : ValTag} (hv : (cutSt l n r).prevValTag = some vt) :
+    (r : Fin nR) {vt : ValTag} (hv : (cutSt l n r).prevValTag = some vt) :
     Prod l vt.v vt.t ∧ 0 ≤ sint.Z vt.t.rmwc :=
   (vinv_cut h n r).prev vt hv
 
@@ -47,7 +49,7 @@ negative).
 
 From `vinv`. -/
 theorem prod_base {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (n : Nat)
-    (r : Fin 3) {q i : w32} {cp : Copy} (hcp : (cutSt l n r).inst q i = some cp)
+    (r : Fin nR) {q i : w32} {cp : Copy} (hcp : (cutSt l n r).inst q i = some cp)
     (hst : cp.status = St.COMMITTED) :
     Prod l cp.base.v cp.base.t ∧ 0 ≤ sint.Z cp.base.t.rmwc :=
   ((vinv_cut h n r).inst q i cp hcp).1
@@ -55,7 +57,7 @@ theorem prod_base {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
 /-- **The commands invariant** (`PureLc/Cmds.lean`, `cinv`): a committed copy, with commands, of
 an RMW's instance has the RMW's command first. -/
 theorem exec_cmd {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {o : Op}
-    (ho : o ∈ ops l) {a b : w64} (hi : o.inp = .cas a b) {n : Nat} {r : Fin 3} {cp : Copy}
+    (ho : o ∈ ops l) {a b : w64} (hi : o.inp = .cas a b) {n : Nat} {r : Fin nR} {cp : Copy}
     (hcp : (cutSt l n r).inst (rmwInst l o).1 (rmwInst l o).2 = some cp)
     (hst : cp.status = St.COMMITTED) {c0 : Cmd} {rest : List Cmd} (hc : cp.cmds = c0 :: rest) :
     c0.oldV = a ∧ c0.v = b := by

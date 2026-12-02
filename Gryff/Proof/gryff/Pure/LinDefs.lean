@@ -195,11 +195,11 @@ reach. -/
 noncomputable def front (l : List Label) (k : Nat) : PTag :=
   frontier nR (fun r => (cutSt l k r).tag.toP)
 
-/-- The frontier's value: the value of a store whose tag is the frontier. -/
+/-- The frontier's value: the value of the first store (in id order) whose tag is the frontier
+(there is one: `frontier_mem`). -/
 noncomputable def frontVal (l : List Label) (k : Nat) : w64 :=
-  if (cutSt l k 0).tag.toP = front l k then (cutSt l k 0).val
-  else if (cutSt l k 1).tag.toP = front l k then (cutSt l k 1).val
-  else (cutSt l k 2).val
+  (((List.finRange nR).find? fun r => decide ((cutSt l k r).tag.toP = front l k)).map
+    fun r => (cutSt l k r).val).getD 0
 
 /-- `o`'s place is at most `f`. -/
 noncomputable def placeLe (l : List Label) (o : Op) (f : PTag) : Bool :=

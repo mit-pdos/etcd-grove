@@ -49,12 +49,7 @@ theorem cur0_lookup (k q : Fin 3) : cur0.lookup (k.val, q.val) = some 0 := by
 
 theorem frontVal_nil : frontVal [] 0 = W64 0 := by
   unfold frontVal
-  have h : ∀ r : Fin 3, (cutSt [] 0 r).val = W64 0 := fun r => rfl
-  split
-  · exact h 0
-  · split
-    · exact h 1
-    · exact h 2
+  cases List.find? _ _ <;> rfl
 
 theorem facts_init (mt : GMap Int (Int × Bool)) (mc : GMap w32 (Option Nat)) :
     Inv2Facts (inv0 mt mc) := by

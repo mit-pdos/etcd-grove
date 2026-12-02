@@ -222,9 +222,6 @@ theorem sentTo_sendAll (m : Msg) (d : Fin nR) : kahn.sentTo (N := gNet) d (sendA
   show List.replicate ((List.finRange nR).count d) m = _
   rw [count_of_nodup (List.nodup_finRange nR) (List.mem_finRange d)]; rfl
 
-/-- **Temporary** (`Model/GrN.lean`'s transition). -/
-theorem sendAll_three (m : Msg) : @sendAll GrN.three m = [.send 0 m, .send 1 m, .send 2 m] := rfl
-
 /-- Replica `r`'s state after the first `k` labels of `l`. -/
 noncomputable def cutSt (l : List Label) (k : Nat) (r : Fin nR) : RState := stOf r (projR (l.take k) r)
 
