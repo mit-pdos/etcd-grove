@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1276,6 +1276,7 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Valid.lean` (h115) | **VU** and **A-rok 5**: **`VInv`** = `rok5` (a RecoverOK, sent or `selfReply`, with `abal vballot > 0` reports status ≥ ACCEPTED), `vc` (a `preparing` bookkeeping with `bal ≤ lastTriedBallot` and its instance decided has a decided head reply), `rk` (a replica that sent an undecided RecoverOK `(x, b)` and now holds `x` decided at promise `b` owns `b`, or an Accept/Commit `(x, b)` was sent to it), `vs` (a Validate `(x, b)` from `l` to `p` follows a RecoverOK `(x, b)` from `p` to `l`), `vm` (a pending Validate `(x, b)` to `p` meets `p`'s instance undecided if `p` is promised `b`). Per handler `DK W τ σ` (every decided instance is the replica's own decision, `bal` = its non-`preparing` bookkeeping's `lastTriedBallot`; or decided in `τ` at the same promise with a compatible bookkeeping, `LbC`; or a handler's exception `W`: `Wa` for `hAccept`/`hCommit`, `Wp` for `hPrepare`, `Wr` for `hRecover`), `NoRok` outputs; `hPrepareReply_validates` (every Validate goes to a quorum acceptor ≠ the coordinator whose reply is undecided: `q_undecided`, l. 53-55 not firing with A-rok 5). "One RecoverOK per `(p, x, b)`" was not needed (`rk` with A-bal replaces it). **`vInv_reachable`**, **`rok5_reachable`**, **`vu_member`**, **`vu_coord`** |
 | `Regs.lean` (h115) | **`RegInv`**: every pre-accept and validation event of a replica is registered in its conflicts map for every command of its payload (`updateConflicts` in the same atom, `regs` only grows by `Mono`); per block `NR` (no such event) or `RP` (`Mono` and the events registered in the final state). **`regCovers_reachable`** (the `Inv` conjunct) |
 | `Recorded.lean` (h115) | **`SRInv`**: an instance at ACCEPTED has its replica's `accepted x vbal (valOf r)` event, one at COMMITTED or above its `committed` event; per handler `SRK` (undecided, as before, or recorded by an output event), `SameDec`; `validateHere` takes VU (`hValidate_sd` from `vm`, `recoverFromQuorum_sr`/`hPrepareReply_sr` from `vc` and `rok5`). **`stateRecorded_reachable`** (the `Inv` conjunct), **`commitEv_reachable`** (A-commitEv) |
+| `Unique.lean` (h116) | **`InitInv`**: with `OwnInit S x c s d` ("`x.q` logged `preAccepted x x.q c s d _`"), every `preAccepted`/`validated` event, every PreAccept/Validate sent, every RecoverOK (sent or `selfReply`) at PREACCEPTED(_EQ) (as `(command, initSeq, initDeps)`) and every record at PREACCEPTED(_EQ) (`cmds = initCmds = some c`, `initDeps = some d`) carries an `OwnInit` triple (`IRec`/`IRep`/`IEv`/`IMsg`, parameterized by the predicate `P`, set to the final system's `OwnInit`); per block `IK P` (state predicate `IRecs P` and output facts, composing over `++` alone); `recoverFromQuorum`'s validated head of `rset Q` from `prepareReplies` (`RepInv`); `hPropose_pa` (its event is its replica's own at its initial ballot). **`initUnique_reachable`** (the `Inv` conjunct; uniqueness from `preAcceptOnce` at `x.q`), `ownInit_of` |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1377,7 +1378,34 @@ in roughly this order, each with a file like `Ballots.lean`:
    The per-handler work is one relation (`fl` with the status order per `lastTriedBallot`) plus the
    output facts; `recoveryAccept`'s caller guarantee (a flag set before the step) is what
    `Prep.lean`'s `RQ` and `Valid.lean`'s `rfq_validates` already thread through `hPrepareReply`;
-4. `keepsPayload`, `initUnique`, ~~`regCovers`~~ (done, `Regs.lean`), A-payload, A-init, A-deps;
+4. `keepsPayload`, ~~`initUnique`~~ (done, `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`), A-payload,
+   A-init, A-deps.
+   **`keepsPayload` with A-payload, the design (h116, not started):** `Pay S x c := c = noop ∨ ∃ s d,
+   OwnInit S x c s d`; one invariant over a predicate `Q` (the final system's `Pay`) and a set `K` (the
+   instances a replica pre-accepted or validated before the step), per block `YSt Q K σ ∧ outputs`, as
+   `Unique.lean`:
+   - per record (`YRec`): every `cmds = some c` has `Q x c`; `stPREACCEPTED ≤ status → cmds ≠ none`
+     (so a RecoverOK at status ≥ PREACCEPTED reports a real `command`); `initCmds ≠ none → cmds ≠ none`;
+   - per bookkeeping (`YLb`): `lb.cmds = some c → Q x c`; `validating ∨ waiting → lb.cmds ≠ none` (l. 64
+     and l. 72 read `lb.cmds.getD []`); `stPREACCEPTED ≤ lb.status → lb.cmds ≠ none ∧ r.cmds ≠ none` (the
+     fast/slow path write `cmds := lb.cmds`, `hAcceptReply` commits `r.cmds.getD []`); every reply in
+     `prepareReplies` at status ≥ PREACCEPTED has `Q x e.command` (endWait l. 76, l. 53/55, l. 58);
+   - `K`: every `x ∈ K` is held with `initCmds ≠ none` (no write resets `initCmds`);
+   - outputs: Accept/Commit commands, `accepted`/`committed` values, RecoverOKs at ≥ PREACCEPTED: `Q`.
+   Inputs: Accept/Commit/RecoverOK from the invariant, PreAccept/Validate from `InitInv` (`OwnInit ⇒ Pay`).
+   The three blocks with `preAccepted`/`validated` events (`hPreAccept`, `startPhase1`, `validateHere`)
+   also show their event's instance held with `initCmds ≠ none` at the block's end (Regs's `NR` covers
+   the others); `recoverFromQuorum`'s `validateHere` is followed by `hValidateOK`, run with `K ∪ {x}`.
+   Then `keepsPayload`: the event's instance is held with `cmds = some c'`, `Q x c'`; `c' = noop` with
+   status PREACCEPTED(_EQ) is excluded by `IRec`; an `OwnInit` `c'` is the event's `c` (uniqueness, as
+   `initUnique_reachable`). `hValidateOK`'s `waiting := true` needs the bookkeeping's `cmds ≠ none` from
+   the `validating` one it had at the handler's start (compute the intermediate `inst x` by `simp
+   [model.modLb, …]`, as `hl2` in `Recorded.lean`).
+   Lesson (h116): `irec_np (by rfl)` on a `_` record fails inside an anonymous constructor (`rfl` runs
+   before the record is known); a term `np_acc : isPreAccepted stACCEPTED = false := rfl` is postponed
+   and works; a `have` over a `_` record still fails: name the hole (`refine ⟨(cw_ik ?h1 x alive).1, …⟩`,
+   then `exact` it). Structure-valued invariants (`InitInv`) are not unfolded for `{ S with net := … }`:
+   rebuild them, `⟨hI.st, hI.ev, hI.msg⟩`.
 5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
 6. A-fastQ, `fastSeen`, `fastSafe`, `waitingExcludesFast`, `validateFinds`, `decidedOrigin`;
 7. `preAcceptsCover`, `visibility` (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
