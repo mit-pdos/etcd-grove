@@ -351,10 +351,10 @@ theorem cur2_length_lt (q ord : List w32) (id k : Nat) (hq : q.Perm R5) (ho : or
     · simp at hy; subst hy; exact hx)
   simp [R5_length] at this; omega
 
-theorem len_eq_of_toNat {l : Nat} {z : Int} (h1 : l = z.toNat) (h2 : 0 ≤ z) : z = l := by omega
-theorem len_eq_of_toNat_sub1 {l : Nat} {z : Int} (h1 : l - 1 = z.toNat) (h2 : 0 ≤ z) (hl : 1 ≤ l) :
+theorem cp_len_eq_of_toNat {l : Nat} {z : Int} (h1 : l = z.toNat) (h2 : 0 ≤ z) : z = l := by omega
+theorem cp_len_eq_of_toNat_sub1 {l : Nat} {z : Int} (h1 : l - 1 = z.toNat) (h2 : 0 ≤ z) (hl : 1 ≤ l) :
     z = (l : Int) - 1 := by omega
-theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
+theorem cp_w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -390,7 +390,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
   irename : (ic_ptr ↦ W64 0 : IProp GF) => Hic
   have hql : q.length = nR := by rw [hq.length_eq, R5_length]
   ihave %Hqs := ownSlice_len _ _ _ $$ Hq
-  have hqsl : sint.Z qsl.len = nR := by have h1 := Hqs.1; rw [hql] at h1; exact len_eq_of_toNat h1 Hqs.2
+  have hqsl : sint.Z qsl.len = nR := by have h1 := Hqs.1; rw [hql] at h1; exact cp_len_eq_of_toNat h1 Hqs.2
   -- the first loop: the quorum without the own id
   ihave HI : (∃ (k : Nat) (pv : w32),
       "i" ∷ i_ptr ↦ W64 (k : Int) ∗
@@ -457,7 +457,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
   have hpl := updPre_length q id hid5 hq
   have hol : ord.length = nR := by rw [ho.length_eq, R5_length]
   ihave %Hos := ownSlice_len _ _ _ $$ Hpo
-  have hosl : sint.Z po.len = nR := by have h1 := Hos.1; rw [hol] at h1; exact len_eq_of_toNat h1 Hos.2
+  have hosl : sint.Z po.len = nR := by have h1 := Hos.1; rw [hol] at h1; exact cp_len_eq_of_toNat h1 Hos.2
   ihave HI : (∃ (k : Nat) (pv : w32),
       "i" ∷ i_ptr ↦ W64 (k : Int) ∗
       "Hic" ∷ ic_ptr ↦ W64 ((cur2 q ord id k).length : Int) ∗
@@ -633,9 +633,9 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
         ihave %Hal := ownSlice_len _ _ _ $$ Has
         ihave %Hll := ownSlice_len _ _ _ $$ Hls
         have hal : sint.Z p.alive.len = nR := by
-          have h1 := Hal.1; rw [Hlen.2.2.1, hL5] at h1; exact len_eq_of_toNat h1 Hal.2
+          have h1 := Hal.1; rw [Hlen.2.2.1, hL5] at h1; exact cp_len_eq_of_toNat h1 Hal.2
         have hll : sint.Z p.lat.len = nR := by
-          have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; exact len_eq_of_toNat h1 Hll.2
+          have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; exact cp_len_eq_of_toNat h1 Hll.2
         have hnz : sint.Z (W64 (sint.Z (W32 (n : Int)))) = (n : Int) := by word
         rw [hnz, if_pos (by rw [hal]; omega)]
         have hga : als[n]? = some (als.getD n false) := by
@@ -696,7 +696,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
   ihave %Hll := ownSlice_len _ _ _ $$ Hls
   have hll : sint.Z p.lat.len = nR := by
-    have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; exact len_eq_of_toNat h1 Hll.2
+    have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; exact cp_len_eq_of_toNat h1 Hll.2
   have hls5 : ls.length = nR := by rw [Hlen.2.2.2, hL5]
   have hz : (Perennial.zero_val w32) = W32 0 := rfl
   rw [hz, show List.replicate nR (W32 0) = quorumN ls 0 by
@@ -812,7 +812,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
       have hrl := lrank_lt ls n hn5
       ihave %Hql := ownSlice_len _ _ _ $$ Hqs
       have hqsl : sint.Z qsl.len = nR := by
-        have h1 := Hql.1; rw [quorumN_length] at h1; exact len_eq_of_toNat h1 Hql.2
+        have h1 := Hql.1; rw [quorumN_length] at h1; exact cp_len_eq_of_toNat h1 Hql.2
       have hrz : sint.Z (W64 ((lrank ls n : Nat) : Int)) = (lrank ls n : Int) := by word
       rw [hrz, hqsl, if_pos (by omega)]
       wp_apply wp_store_slice_index qsl _ _ (W32 (n : Int)) $$ [Hqs] as Hqs
@@ -848,7 +848,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   have hUl : (updOrder (quorumOf ls) ord id).length = nR := by rw [hU.length_eq, R5_length]
   ihave %Haul := ownSlice_len _ _ _ $$ Haux
   have haul : sint.Z aux.len = nR := by
-    have h1 := Haul.1; rw [hUl] at h1; exact len_eq_of_toNat h1 Haul.2
+    have h1 := Haul.1; rw [hUl] at h1; exact cp_len_eq_of_toNat h1 Haul.2
   -- the latencies, printed
   wp_apply (wp_slice_make2 (V := w64) (W64 ((nR : Nat) : Int) - W64 1)) as %lsl ⟨Hlsl, -⟩
   · ipureintro; word
@@ -912,14 +912,14 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
     wp_apply wp_rPrintln hPrintln γ r id L p $$ [$Hro]
     ihave %Hvl := ownSlice_len _ _ _ $$ Hlsl
     have hvl : sint.Z lsl.len = (nR - 1) := by
-      have h1 := Hvl.1; rw [Hk.2] at h1; exact len_eq_of_toNat_sub1 h1 Hvl.2 (by have := nR_ge; omega)
+      have h1 := Hvl.1; rw [Hk.2] at h1; exact cp_len_eq_of_toNat_sub1 h1 Hvl.2 (by have := nR_ge; omega)
     rw [hkz, hvl, if_pos (by omega)]
     wp_apply wp_store_slice_index lsl (k : Int) vs _ $$ [Hlsl] as Hlsl
     · iframe; ipureintro; omega
     wp_for_post
     iframe
     iexists k + 1, _
-    rw [w64_succ k]
+    rw [cp_w64_succ k]
     iframe
     ipureintro; simp [Hk.2]; omega
   -- the result: `PreferredPeerOrder` read-only from now on
