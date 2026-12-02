@@ -4,7 +4,7 @@
 # with the Go's verdicts, and check HraftCheck.run's verdict against TLC's on each, in
 # $LEAN_DIFF_JOBS (default 32) interpreters in parallel, each on a share of the fixtures. Needs a
 # built tree (`lake build
-# Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check`) and go.
+# Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check`) and go.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../../../../.." && pwd)

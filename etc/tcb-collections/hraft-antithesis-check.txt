@@ -1,5 +1,5 @@
 # The checker of Antithesis's model of hashicorp raft (#68 H1, notes/hraft-antithesis-plan.md): the
-# linked results of Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean
+# linked results of Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean
 # (`etc/gen-link.py --hraft-check`), `check.Run`'s among them. Pure Go over the standard library's
 # slices and strings: expected to rest on no axiom and no `sorry`.
 #
@@ -9,4 +9,4 @@
 #
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
-roots ^Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link\.lean$
+roots ^Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link\.lean$

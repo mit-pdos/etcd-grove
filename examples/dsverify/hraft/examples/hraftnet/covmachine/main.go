@@ -1,8 +1,8 @@
 //go:build covmachine
 
-// Command covmachine is one machine of the hraft kit's deployment, for the multi-process runs of
-// examples/dsverify/hraftrobust (not in the kit's build: tag covmachine): `covmachine
-// <server1..6|client0..4|orch>` runs that machine's program in hraftnet.KitDeployment()
+// Command covmachine is one machine of hraft's driver's deployment, for the multi-process runs of
+// examples/dsverify/hraftrobust (not in the driver's build: tag covmachine): `covmachine
+// <server1..6|client0..4|orch>` runs that machine's program in hraftnet.ExampleDeployment()
 // (hraftnet.Server, Client, Orch, as the theorem's machines do); `covmachine rserver<1..6> DIR` runs
 // the restartable server machine's (rserver.ServerR) over the data directory DIR, after printing what DIR holds (disk.Describe). Built with -cover -covermode=atomic and run with GOCOVERDIR set, it
 // writes its coverage counters there every 200 ms and on SIGTERM (a machine is killed, never
@@ -34,7 +34,7 @@ func main() {
 		flush(d)
 	}
 	w := os.Args[1]
-	dep := hraftnet.KitDeployment()
+	dep := hraftnet.ExampleDeployment()
 	switch {
 	case w == "orch":
 		if ms, err := strconv.ParseUint(os.Getenv("HRAFTNET_WARM"), 10, 64); err == nil && ms > 0 {

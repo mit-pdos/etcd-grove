@@ -1,5 +1,5 @@
-// Package service is a hraft kit server's state machine, a list of appended elements, and its API
-// service: what the kit's clients and its orchestrator's admin ask of a server, over
+// Package service is a hraft driver server's state machine, a list of appended elements, and its API
+// service: what the driver's clients and its orchestrator's admin ask of a server, over
 // net/rpc (examples/hraftnet).
 package service
 

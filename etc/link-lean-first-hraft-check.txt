@@ -1,4 +1,4 @@
-# The functions linked in `Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean`
+# The functions linked in `Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean`
 # (the checker of Antithesis's model of hashicorp raft, #68 H1, as etcd's in
 # etc/link-lean-first-antcheck.txt; all Lean-first, no Rocq counterpart): `<fn>: <callees in the
 # order of <fn>.wp_proof's hypotheses>`. Every function of the checker with a proof

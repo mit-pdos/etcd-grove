@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/raft/examples/hraftnet/service"
 )
 
-// Timing is raft's timers for a run. The kit's (50 ms heartbeat and election timeouts and lease,
+// Timing is raft's timers for a run. The driver's (50 ms heartbeat and election timeouts and lease,
 // 5 ms commit timeout) make a leader send an AppendEntries to every follower every 5-10 ms, each
 // four reports; TLC's 65,535 states per behaviour bound a stream's length, so the harness slows
 // them down (Antithesis's server: 2 s, commit timeout 500 ms).
@@ -72,28 +72,28 @@ func raftConfig(id uint64, tm Timing, preVote bool) *raft.Config {
 	return conf
 }
 
-// Server is the program of the machine of d's server i (0 <= i < len(d.Kit.Servers); raft server
+// Server is the program of the machine of d's server i (0 <= i < len(d.Cluster.Servers); raft server
 // ID i+1), a machine that never crashes: it returns at once if d is not well formed (WellFormed) or
 // i is not a server's index; otherwise it runs server.
 func Server(d Deployment, i uint64) {
-	if !WellFormed(d) || uint64(len(d.Kit.Servers)) <= i {
+	if !WellFormed(d) || uint64(len(d.Cluster.Servers)) <= i {
 		return
 	}
 	server(d, i+1)
 }
 
-// server is server id's program (1 <= id <= len(d.Kit.Servers)) in the well-formed deployment d:
+// server is server id's program (1 <= id <= len(d.Cluster.Servers)) in the well-formed deployment d:
 // raft over in-memory log and stable stores, bootstrapped with every server as a voter (through
-// the stores themselves, unreported), and no snapshot store (tracer.NoSnapshots), with the kit's
-// list as its state machine, over the kit's net/rpc transport, every step at raft's stores, state
+// the stores themselves, unreported), and no snapshot store (tracer.NoSnapshots), with the driver's
+// list as its state machine, over the driver's net/rpc transport, every step at raft's stores, state
 // machine, transport and role reported to the collector (package tracer: its boot first, what the
 // stores hold, then each step acknowledged before raft goes on), and its raft RPCs and its API
 // served on one net/rpc server at its RPC address. It returns only if its raft configuration is
 // invalid or raft does not start.
 func server(d Deployment, id uint64) {
 	Register()
-	n := uint64(len(d.Kit.Servers))
-	me := d.Kit.Servers[id-1]
+	n := uint64(len(d.Cluster.Servers))
+	me := d.Cluster.Servers[id-1]
 	conf := raftConfig(id, DefaultTiming(), d.PreVote)
 	if err := raft.ValidateConfig(conf); err != nil {
 		return
@@ -101,7 +101,7 @@ func server(d Deployment, id uint64) {
 	logs := raft.NewInmemStore()
 	stable := raft.NewInmemStore()
 	snaps := tracer.NoSnapshots()
-	inner := rpctransport.New(hraftnet.ServerAddr(id), hraftnet.Peers(d.Kit), time.Duration(hraftnet.RPCTimeoutMs)*time.Millisecond)
+	inner := rpctransport.New(hraftnet.ServerAddr(id), hraftnet.Peers(d.Cluster), time.Duration(hraftnet.RPCTimeoutMs)*time.Millisecond)
 	srv := rpc.NewServer()
 	if err := srv.Register(inner.Receiver()); err != nil {
 		return

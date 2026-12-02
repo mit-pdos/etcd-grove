@@ -216,6 +216,17 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   `gryff_robust` is vr's form; its initializers by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its
   machines' boot by `etc/gen-gryff-boot.py`. Nothing outside it imports it; trust base:
   `etc/tcb-collections/gryff.txt`.
+- `Hraft/` is another (`notes/hraft-plain-plan.md`; until 2026-12-01 the kit dsv-hraft in `Dsverify/`):
+  hashicorp raft (dsverify-lab's fork of hashicorp/raft v1.8.0) with our self-checking workload
+  `examples/dsverify/hraft/examples/hraftnet` (its restartable servers `rserver` over the file extension)
+  and the traced deployment of Antithesis's model `examples/antithesis` (project `hraft`), over `Net/`'s
+  `net`, net/rpc, net/http and remote, the main tree's lintest and porcupine, and its own copy of the
+  bodied `examples/lib/durable` (`etc/copy-part.py --part Hraft`, from `WalTester/`). Results
+  `hraft_nocrash_robust`, `hraft_robust`, `hraft_antithesis_robust_nocrash`. Initializers: its entry of
+  `PLAIN_PARTS`; boot tables: its entries `hraft`, `hraft-rserver` of `DRIVERS`; Links: `etc/gen-link.py
+  --hraft`, `--hraft-snapstore`, `--hraftnet`, `--hraft-check`, `--hraft-ant`; codec proofs:
+  `etc/hraft-codec.py`. Nothing outside it imports it; trust base: `etc/tcb-collections/hraft.txt`,
+  `hraft-antithesis*.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py
