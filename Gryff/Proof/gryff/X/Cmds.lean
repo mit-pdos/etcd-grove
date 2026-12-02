@@ -133,11 +133,11 @@ theorem wp_executeCommand (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
   have hqw : sint.Z (W64 (sint.Z q)) = sint.Z q := by word
   have hiw : sint.Z (W64 (sint.Z i)) = sint.Z i := by word
   ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
-  have hqn : (sint.Z (W64 (sint.Z q))).toNat < isp.length := by rw [hqw, Hep.1]; omega
+  have hqn : (sint.Z (W64 (sint.Z q))).toNat < isp.length := by rw [hqw, Hep.1, model.nR_three]; omega
   obtain ⟨sq, hsq⟩ : ∃ sq, isp[(sint.Z (W64 (sint.Z q))).toNat]? = some sq :=
     ⟨_, List.getElem?_eq_getElem hqn⟩
   have hql : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z ispS.len := by
-    rw [hqw]; have := HispSlen.1; rw [Hep.1] at this; have h3 := hq3
+    rw [hqw]; have := HispSlen.1; rw [Hep.1, model.nR_three] at this; have h3 := hq3
     simp only [sint.nat, sint.Z] at this h3 ⊢; omega
   rw [ite_eq_left hql]
   wp_apply wp_load_slice_index (t := go.GoType.SliceType (go.GoType.PointerType src.gryff.Instance.ty))

@@ -433,7 +433,8 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
         model.shiftInts (r1B s read m).requestId (r1B s read m).clientId := by
       rw [hS1, hS2, hA1, hA2]; exact Hrk _ _ Hread
     have hnr : g''.numRead1Replies' = (r1B s read m).numRead1Replies := by rw [Hb3, HA2, hS6]
-    have h2 : BitVec.sdiv (W64 3) (W64 2) + W64 1 = model.NHALF + 1 := by decide
+    have h2 : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1 = model.NHALF + 1 := by
+      rw [sdiv_nR_two]; rfl
     rw [hnr, h2]
     wp_if_destruct
     · have hq : model.sge (r1B s read m).numRead1Replies (model.NHALF + 1) = true := by
@@ -582,7 +583,8 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
             ipureintro; decide
           wp_for HI
           wp_if_destruct
-          · have hc : sint.Z iv < 3 := by word
+          · have hc : sint.Z iv < 3 := by
+              simp only [model.nR_three_int] at Hif; word -- transitional (GrN.three)
             ihave HJ : (∃ jv : w64, "j" ∷ j_ptr ↦ jv ∗ "send" ∷ send_ptr ↦ true ∗
                 "read" ∷ read_ptr ↦ p ∗ "Hp" ∷ p ↦ g3 ∗
                 "Hrws" ∷ g3.replicasWithMaxTag' ↦* (r1B s read m).replicasWithMaxTag ∗
@@ -642,7 +644,8 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
               rw [r2After_succ _ _ Hi.1 hc, hct]
               iframe
               ipureintro; word
-          have hi3 : iv = W32 3 := by word
+          have hi3 : iv = W32 3 := by
+            simp only [model.nR_three_int] at Hif; word -- transitional (GrN.three)
           subst hi3
           rw [r2After_three]
           have hrepl : ([0, 1, 2] : List w32).filter
@@ -658,10 +661,10 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
           · iframe Hstats
           have hl3 : (r2Reps (r1C (r1B s read m))).length ≤ 3 := by
             unfold r2Reps; exact Nat.le_trans (List.length_filter_le _ _) (by decide)
-          have hlen : W64 3 - rsl.len = 3 - BitVec.ofNat 64 (r2Reps (r1C (r1B s read m))).length := by
+          have hlen : W64 (model.nR : Int) - rsl.len = 3 - BitVec.ofNat 64 (r2Reps (r1C (r1B s read m))).length := by
             rw [Hrl.1]
             have h0 := Hrl.2
-            simp only [sint.nat, sint.Z] at *
+            simp only [sint.nat, sint.Z, model.nR_three_int] at *
             word
           have hs2 : sendsTo (r2Reps (r1C (r1B s read m)))
               (.read2 (read2Msg k (r2Y (r1C (r1B s read m))) rv)) = some outs := by
@@ -671,7 +674,7 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
           wp_apply HS $$ [HC Hp Hop Hrv Hrws Hrwc Hrsl] as %_ ⟨%_, HC, Hro, -⟩
           · iframe HC Hrsl
             iapply readOpRep_mk2 ρ p (r2Y (r1C (r1B s read m)))
-              { g3 with numRead2Replies' := W64 3 - rsl.len } op w gd gm' read.clientId g.Op'
+              { g3 with numRead2Replies' := W64 (model.nR : Int) - rsl.len } op w gd gm' read.clientId g.Op'
               g'.maxValTag' g3.ReadValTag' g3.replicasWithMaxTag'
               (r1C (r1B s read m)).readValTag (r1B s read m).replicasWithMaxTag
             · exact ⟨hOp3, by rw [G3, Hb2], rfl, rfl, by simp only [r2Y]; rw [hC2, hS2, hA2],

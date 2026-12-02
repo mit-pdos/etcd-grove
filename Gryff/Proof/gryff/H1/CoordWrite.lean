@@ -128,7 +128,7 @@ theorem GryffCoordinator.StartWrite.wp_proof (ρ : Repl2Names) (co : Loc) (ic : 
   wp_apply wp_newOngoingOp as %op ⟨%gop, Hop, Hsr, Hsrc, Hsw, %Hgop⟩
   icases (amapRep_open orR s.ongoingReqs _).1 $$ Ho with ⟨%om, Hom, %Hodom, Hoents⟩
   wp_apply wp_mapInsert $$ Hom as Hom
-  have hsend : sendsTo [W32 0, W32 1, W32 2]
+  have hsend : sendsTo model.replicaIds
       (.write1 (write1Msg k (⟨rid, cid, s.maxN + W32 1, v, depOf gd, ⟨-1, model.tag0⟩, 0, 0, 0, 0,
         false, none⟩ : WriteOp))) = some outs := by
     rw [hid] at hs6; exact hs6

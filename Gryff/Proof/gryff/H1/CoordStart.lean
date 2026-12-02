@@ -219,7 +219,8 @@ theorem GryffCoordinator.StartRead.wp_proof (ρ : Repl2Names) (co : Loc) (ic : G
     ipureintro; decide
   wp_for HI
   wp_if_destruct
-  · have hc : sint.Z iv < 3 := by word
+  · have hc : sint.Z iv < 3 := by
+      simp only [model.nR_three_int] at Hif; word -- transitional (GrN.three)
     by_cases hik : iv = rid32 k
     · rw [show decide (iv = rid32 k) = true by simpa using hik]
       wp_auto
@@ -248,7 +249,8 @@ theorem GryffCoordinator.StartRead.wp_proof (ρ : Repl2Names) (co : Loc) (ic : G
       rw [replAfter_succ _ _ Hi.1 hc, if_neg hik]
       iframe
       ipureintro; word
-  have hi3 : iv = W32 3 := by word
+  have hi3 : iv = W32 3 := by
+    simp only [model.nR_three_int] at Hif; word -- transitional (GrN.three)
   subst hi3
   rw [replAfter_three]
   have hsend : sendsTo (([0, 1, 2] : List w32).filter (fun x => x ≠ rid32 k))

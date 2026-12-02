@@ -367,11 +367,11 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
     · ipureintro; exact heq
     -- row `q` of the instance space (its slice is fixed)
     ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
-    have hqn : (sint.Z (W64 (sint.Z q))).toNat < isp.length := by rw [hqw, Hep.1]; omega
+    have hqn : (sint.Z (W64 (sint.Z q))).toNat < isp.length := by rw [hqw, Hep.1, model.nR_three]; omega
     obtain ⟨sq, hsq⟩ : ∃ sq, isp[(sint.Z (W64 (sint.Z q))).toNat]? = some sq :=
       ⟨_, List.getElem?_eq_getElem hqn⟩
     have hql : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z ispS.len := by
-      rw [hqw]; have := HispSlen.1; rw [Hep.1] at this; have h3 := hq3
+      rw [hqw]; have := HispSlen.1; rw [Hep.1, model.nR_three] at this; have h3 := hq3
       simp only [sint.nat, sint.Z] at this h3 ⊢; omega
     icases rows_acc M isp _ sq hsq $$ Hrows with ⟨Hrow, Hrows⟩
     icases (rowOwn_open ..).1 $$ Hrow with ⟨%ptrs0, Hrow, %Hrowf0⟩

@@ -128,7 +128,7 @@ theorem EP_slot (xs : XS) (s : RState) (q i : w32) (hb : inBox q i = true) :
     Hrows, Hinsts, Hmono, Hconfs, Hconf, Hpm, Hrst, %Hep⟩
   have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS := by
     simpa [inBox] using hb
-  have hqn : (sint.Z q).toNat < isp.length := by rw [Hep.1]; omega
+  have hqn : (sint.Z q).toNat < isp.length := by rw [Hep.1, model.nR_three]; omega
   obtain ⟨sq, hsq⟩ : ∃ sq, isp[(sint.Z q).toNat]? = some sq := ⟨_, List.getElem?_eq_getElem hqn⟩
   icases rows_acc M isp _ sq hsq $$ Hrows with ⟨Hrow, Hrows⟩
   icases (rowOwn_open ..).1 $$ Hrow with ⟨%ptrs, Hrow, %Hrowf⟩

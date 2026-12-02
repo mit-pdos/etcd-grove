@@ -87,11 +87,11 @@ def coordFix (co : Loc) (ic : GoInterface) (k : Fin 3) (ropsR wopsR orR mtR fkR 
   iprop(co.[src.gryffcommon.GryffCoordinator, go!"id"] ↦□ rid32 k ∗
     co.[src.gryffcommon.GryffCoordinator, go!"icoord"] ↦□ ic ∗
     co.[src.gryffcommon.GryffCoordinator, go!"regular"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 3 ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 model.nR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"proxy"] ↦□ true ∗
     co.[src.gryffcommon.GryffCoordinator, go!"thrifty"] ↦□ false ∗
     co.[src.gryffcommon.GryffCoordinator, go!"epaxosMode"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ [W32 0, W32 1, W32 2] ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ model.replicaIds ∗
     co.[src.gryffcommon.GryffCoordinator, go!"rops"] ↦□ ropsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"wops"] ↦□ wopsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"OngoingReqs"] ↦□ orR ∗
@@ -109,11 +109,11 @@ theorem coordFix_open (co : Loc) (ic : GoInterface) (k : Fin 3) (ropsR wopsR orR
     co.[src.gryffcommon.GryffCoordinator, go!"id"] ↦□ rid32 k ∗
     co.[src.gryffcommon.GryffCoordinator, go!"icoord"] ↦□ ic ∗
     co.[src.gryffcommon.GryffCoordinator, go!"regular"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 3 ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 model.nR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"proxy"] ↦□ true ∗
     co.[src.gryffcommon.GryffCoordinator, go!"thrifty"] ↦□ false ∗
     co.[src.gryffcommon.GryffCoordinator, go!"epaxosMode"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ [W32 0, W32 1, W32 2] ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ model.replicaIds ∗
     co.[src.gryffcommon.GryffCoordinator, go!"rops"] ↦□ ropsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"wops"] ↦□ wopsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"OngoingReqs"] ↦□ orR ∗

@@ -521,6 +521,7 @@ theorem genericOk_h2Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     %H23, #H24, %H25, #H26, %H27, -⟩
   imodintro
   unfold h2Fixed statsOk rpcCodeIs
+  rw [← ppoList_three] -- transitional (GrN.three)
   iexists pS, alS, addrs, st, cPA, cA, cC, cCS, cPAR, cPAO, cAR, cEx
   ihave #HDr : gR.[src.genericsmr.Replica, go!"Dreply"] ↦□ true $$ []
   · ihave #Hf2 := genericOk_fixed γ ρ k r gR h $$ H

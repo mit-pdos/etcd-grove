@@ -113,7 +113,8 @@ theorem GryffCoordinator.HandleWrite2Reply.wp_proof (ρ : Repl2Names) (co : Loc)
         simpa [model.sgt, model.slt] using Hif
       simp [this] <;> exact this
     wp_printf HPr
-    have h2 : BitVec.sdiv (W64 3) (W64 2) + W64 1 = model.NHALF + 1 := by decide
+    have h2 : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1 = model.NHALF + 1 := by
+      rw [sdiv_nR_two]; rfl
     rw [h2]
     have hR : g2.numWrite2Replies' = (w2Upd w m.applied).numWrite2Replies := by
       simp [Hgs, w2Upd, Hg11]
