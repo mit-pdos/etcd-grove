@@ -2,7 +2,8 @@
 `Replica(d, i)` (kvsimple.go): replica `i + 1`'s process: `WellFormed(d)` and `i < len(d.Replicas)`
 (else it returns at once), then kvraft's `RunNode` at the deployment's addresses joined by commas
 (`JoinAddrs`), its directory and `simpleOpts`; `RunNode.spec`'s resources at those, at the address
-list `ls` itself (`splitAddrs (joinAddrs ls) = ls`), needed only if the check passes.
+list `ls` itself (`splitAddrs (joinAddrs ls) = ls`), needed only if the check passes. Like
+`RunNode.spec`, it is stated at the protocols' facts `F` and the start resource `S`.
 -/
 module
 
@@ -32,10 +33,10 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 attribute [local instance] kdStorageModel
 
 /-- See the file header. -/
-abbrev Replica.spec : Prop :=
-  ∀ (F : KvFacts GF)
-    (S : w64 → GoString → github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Options → GMap w64 GoString → IProp GF)
-    (d : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.Deployment) (ls : List GoString)
+abbrev Replica.spec (F : KvFacts GF)
+    (S : w64 → GoString → github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Options → GMap w64 GoString → IProp GF) :
+    Prop :=
+  ∀ (d : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.Deployment) (ls : List GoString)
     (i : w64) (eof ed : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple ∗
       d.Replicas' ↦*□ ls ∗
