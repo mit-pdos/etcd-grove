@@ -1015,7 +1015,7 @@ theorem namesInv_init (t : Bool) : NamesInv (Sys.init (C := C) t) := by
 theorem namesInv_step {S S' : Sys C} (hB : BallotInv S) (hI : NamesInv S) (hs : Step S S') :
     NamesInv S' := by
   cases hs with
-  | propose i alive props _ _ => exact names_propose hI i alive props
+  | propose i alive props _ _ _ => exact names_propose hI i alive props
   | deliver fr to alive m rest _ hnet =>
     have hm : okName (ownerCrt S) m.inst :=
       hI.msg fr to m (hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..))

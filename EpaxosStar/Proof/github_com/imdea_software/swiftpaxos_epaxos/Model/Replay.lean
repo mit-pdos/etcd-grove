@@ -32,7 +32,7 @@ def aliveOf (l : List Nat) : Nat → Bool := fun q => l.contains q
 /-- One step, if its precondition holds. -/
 def exec1 (S : Sys C) : Act C → Option (Sys C)
   | .propose i al ps =>
-    if i < nR ∧ ps ≠ [] then some (let r := hPropose (S.rs i) (aliveOf al) ps; S.apply i r.1 r.2)
+    if i < nR ∧ ps ≠ [] ∧ (∀ p ∈ ps, EpCmd.isNone p.cmd = false) then some (let r := hPropose (S.rs i) (aliveOf al) ps; S.apply i r.1 r.2)
     else none
   | .deliver fr to al =>
     if to < nR then
@@ -55,7 +55,7 @@ theorem exec1_step {S S' : Sys C} {a : Act C} (h : exec1 S a = some S') : Step S
   | propose i al ps =>
     simp only [exec1] at h
     split at h
-    · rename_i hc; cases h; exact Step.propose S i _ ps hc.1 hc.2
+    · rename_i hc; cases h; exact Step.propose S i _ ps hc.1 hc.2.1 hc.2.2
     · cases h
   | deliver fr to al =>
     simp only [exec1] at h
