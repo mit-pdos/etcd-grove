@@ -350,3 +350,43 @@ Build: full 20261202-155441-2323276 green; TCB `--check` matches (370/0/89).
 Next: decision (B) (spine, root geometry, the WAL directory's equation from `bootstrap`'s contract), then
 `specCanon`'s fresh arm from `_keeps` with `srvKeepRowP_row`.
 
+
+## CS-7 (2026-12-02, agent CS-7 of etcd-grove-03): (B) STOPPED before any Lean change: the area's roots do not reach `h`
+
+Briefed: implement (B) (`memberAreasFresh` with the data area at the WAL area's instances and roots, `(d, jd) ∈ a.R ∧
+d ≠ a.r`), then `bootOk`'s spine row and root geometry, then `specCanon .fresh`. Checked first whether (B) actually
+delivers `srvKeepRow`'s facts at the server's `h := γrn.wal.h`. It does not:
+
+- `srvKeepRow` (`DataDir.lean:51`) needs `(dd, jd) ∈ h.R`, `(h.r, h.jr) ∈ h.R`, `h.r ≠ dd`, `IsUnder h.r h.dir`, all
+  about **`h`**, the WAL `wal.Create.specSrv` returns. Its post (`Spec/.../storage/wal/CreateSrv.lean`) ties `h` to the
+  precondition's area only by `h.dir = dir` (in `walOpenedH`) and the crash token at `h.W`: the area is inside
+  `walAreaFresh`'s `∃ a`, so `h.R = a.R`, `h.r = a.r`, `h.jr = a.jr` are not stated, and T1's own record says so
+  (packet §3, "T1, as done", item 2: "`h.toWalA = a` cannot be stated across them"). `wal.bootOk`'s docstring too:
+  "a faithful `bootstrap` hands on `walAreaFresh`'s, though the post ties only `h.dir` to it".
+- The instances are not the problem: `HasExt.sem_eq` pins `ExtSemantics fsExt` (`FsCtx.eq`, `backend/InvBbolt.lean:164`;
+  `FsSemOk`/`HasExt` are proofs), so `h.ext = a.ext` = the data area's, whatever they are.
+- The roots are: `Fs.Roots` is data, and two `osSharedInv R`, `osSharedInv R'` (the same namespace `osShN`) cannot be
+  opened together to compare `R` with `R'`. So with (B) alone `(dd, jd) ∈ a.R` and the spine (in `a.R`'s tree) hold,
+  but nothing says `a.R = h.R`; `(h.r, h.jr) ∈ h.R` and `IsUnder h.r h.dir` have no source at all (`walOpenedH`,
+  `walAreaOk`, `walPurgeRight` carry no root geometry).
+- `wal.Create.specSrv` is an unproved hypothesis of the server's `Link.lean` (`h_wal_Create_Srv`, #15's): changing its
+  post is a trust-base change beyond (B) and T1. Hard stop; nothing implemented, no Lean changed.
+
+**Proposed (B'), for the decision** (the smallest change that makes (B) deliver; true of Go, provable by #15):
+1. `walAreaFreshA (a : WalA GF) (dir)` := today's `walAreaFresh` body at `a` (T1's text, unchanged), and
+   `walAreaFresh dir := ∃ a, walAreaFreshA a dir` (definitionally today's).
+2. `wal.Create.specSrv` quantifies the area outside the triple and returns it: `∀ lg dir mp id cid (a : WalA GF),
+   {{ … ∗ walAreaFreshA a dir }} Create … {{ … ∃ h, ⌜h.w = w ∧ h.toWalA = a⌝ ∗ walOpenedH … ∗ walPurgeRight h ∗
+   walCrashTok (W := h.W) }}`. Stronger than today's (today's follows by eliminating the pre's `∃ a`). True of Go: `Create`
+   opens the WAL over the area; `h` is a ghost choice, and #15's proof picks `h := {a with w, γ, md, γh, inj}`.
+3. (B) as approved, written with `walAreaFreshA`: `memberAreasFresh d := ∃ a, walAreaFreshA a (srvWalDirOf d) ∗ ∃ jd,
+   ⌜(d, jd) ∈ a.R ∧ d ≠ a.r⌝ ∗ <dataAreaFresh's body at a.ext, a.semOk, a.has, a.R, jd>`.
+4. Internal from there: `bootFs.walPart`/`bootstrapNewWAL.spec` carry `a` (stronger post `h.toWalA = a`); `wal.bootOk`
+   gains `⌜(cfg.DataDir', jd) ∈ h.R ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
+   cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝` (from `walAreaFresh`'s `InArea`, `RootsOk` via `osPathS`) and the
+   spine row from `bootstrap`'s two `TouchDirAll`s (plan as CS-4). Adequacy: `walAreasFresh_boot` has every fact.
+   Packet §3 then records three before/afters: `memberAreasFresh`, `wal.Create.specSrv`, `wal.bootOk`.
+
+Alternative without touching `Create.specSrv`: (A) of CS-4 (the keep row's spine and data root at the data area's own
+roots, no `h.R` facts), which pushes the tie onto the generation's crash law (`MemberCrash`'s `snapClaims_new`,
+`notInArea` use `h.R`), where it has no source either. Not recommended. Recommended: (B').

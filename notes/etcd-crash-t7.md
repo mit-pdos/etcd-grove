@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "CS-4" at the end (STOPPED: step 1's spine keep unsourceable), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "CS-7" at the end (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -460,3 +460,10 @@ table per keep piece: source in today's proof, change needed). No Lean changed.
 - Build: leaves 20261202-154623-2303703, full 20261202-155441-2323276 (green); TCB `--check` matches (370 axioms, 0 sorries, 89 opaques).
 - Next: decision (B), then the fresh arm of `specCanon` from `_keeps`.
 
+
+## CS-7 (2026-12-02, agent CS-7 of etcd-grove-03): (B) stopped before any Lean change
+
+**START HERE.** `notes/etcd-one-spec-plan.md` § "CS-7": (B) alone cannot reach `h` (the WAL `wal.Create.specSrv`
+returns has no stated tie to the area's roots); the decision needed is (B') (`Create.specSrv` with the area outside the
+triple and `h.toWalA = a` in its post). Once decided: implement (B') items 1-4, then CS-7's steps (4)-(5) as briefed
+(`srvKeepRowP_row` in `NewServer.wp_proofGAtA_keeps`, then `specCanon .fresh`). Branch unchanged since CS-6 but notes.
