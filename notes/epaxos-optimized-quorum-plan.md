@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, h122, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1283,6 +1283,7 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Rok.lean` (h119) | **A-rok 1-4** (RecoverOK soundness). **`RokInv`**: `st` (per record `RRec`: `vbal ≤ bal`; a bookkeeping at ACCEPTED or above only on a record at ACCEPTED or above; a PREACCEPTED(_EQ) record is backed by its replica's `preAccepted` event reporting its `seq`/`deps`), `dv` (an `accepted`/`committed` event of `p` at `w` ⇒ `p` holds the instance decided with `vbal ≥ w`), `rep` (a RecoverOK `m` of `p` (`RokBy`: sent by `p` or `p`'s `selfReply`): `p` still promised `≥ m.ballot`, its `vbal` reached `m.ballot` or is `m.vballot` with decidedness reported (`RepSt`); `m.acceptorId = p`, `m.ballot ≥ n`, and the four items `Rok1`-`Rok4`). Per handler `QKP E τ p` (`RSt` with the events `E` plus the outputs', `VRel`: `bal`, `vbal`, decidedness only rise, and `vbal` is kept with its decidedness or reaches the old promise; outputs: `LowOut` against the block's input (an acceptance/commit at `w ≥` the promise or at the decided `vbal`; a pre-accept only at an initial promise), `DvOut` at its final state, `NoRok`); `hPrepare`/`hRecover` apart (`QKQ`, `NewSt`), their replies' items from the pre-state: `stateRecorded` (1), `dv` (2), `evPA` + `RRec` + `IRec`/`initUnique` + `preAcceptOnce` (3, 4: `pa_eq`, `pa_triple`). `liveAt` threaded as in `Bal.lean`. **`rokInv_reachable`**, **`rok_reachable`** (items 1-4 for `recReply S m`, sender `m.acceptorId`), `rok1_reachable`..`rok4_reachable`. No A-one, no A-init needed (the record-level pre-accept fact is `RRec`'s third part). |
 | `Deps.lean` (h121) | **A-deps**: `DLe d d'` (pointwise `getD _ (-1)` order), `DOk d` (`length = n`, every `getD j (-1) ≥ -1`). **`DepsInv`**: every `preAccepted x b c s d v` event has `DOk d ∧ DOk v.deps ∧ DLe d v.deps`. `updateAttributes` as two folds of named steps (`uaRow` = `kRaise` then `raise` at `d2Of`; `uaSeq`; `ua_eq` by `rfl`), `raise_urel`/`raise_hit`, `ua_dok` (a well-formed vector stays so and only rises), generic `foldl_rel`/`foldl_hit`. Per step (`step_evs`): no new event, or the events of one replica's outputs, which are `PAOK` (each pre-accept's reported deps are `updateAttributes` over the replica's conflicts map at the step's start, of well-formed deps) and `PAOne` (one pre-accepted instance per step); `hPropose_paok`, `hPreAccept_paok` (the PreAccept's deps are its owner's initial deps, `InitInv.msg`, so `DOk` by `DepsInv`), every other handler by `hMsg_nk`/`hRecover_nk` (`OutOK`: no pre-accept). **`depsInv_reachable`**, **`deps_reachable`** (A-deps as §11.2 states it, for events), **`preAcceptDeps_reachable`** (PreAccepts sent) |
 | `Cover.lean` (h121) | **`preAcceptsCover`** (Inv. 8) under `[LawfulEpCmd C]`. **`ua_cover`**: `Registered σ y c'`, `conflictBatch c' cmds`, `y.q < n`, `|deps| = n` ⇒ `inDeps (updateAttributes σ cmds seq deps).2 y` (by `conflict_cover`: the key entry `keyCand_ge`, or `d2Of`'s `lastOf_ge`); `ev_row_lt` (an event's row is `< n`: A-named + `rs_high_reachable`); `cover_new` (a step's new pre-accept covers the replica's earlier ones: `RegInv` at the step's start); **`preAcceptsCover_reachable`** (the `Inv` conjunct). Axioms of all three exported theorems: propext, Classical.choice, Quot.sound |
+| `LbPA.lean` (h122) | **A-lb, PA phase**. **`LbPA.PAInv`** = `msg` (every PreAcceptOK `(fr, to, a)` sent has `fr`'s `preAccepted a.x a.ballot c s d ⟨c, a.seq, a.deps⟩`), `one` (a stream holds at most one PreAcceptOK per instance, `countP (isPARx x) ≤ 1`), `st` (`PAOK`: a PREACCEPTED(_EQ) bookkeeping of `x` at `l` has `lastTriedBallot = x.q`, `x.q = l`, `l`'s own pre-accept `(c, s0, d0)` with `lb.cmds = some c`, and a list `L` of `preAcceptOKs` distinct `(replier, reply)`, each reply sent to `l` about `x` at `x.q` and delivered (no PreAcceptOK for `x` left in `net replier l`), `(lb.seq, lb.deps) = mergeAll s0 d0 L`, `allEqual ⇒` every reply is `(s0, d0)`). Per handler `PAKm mo τ σ` (every PREACCEPTED(_EQ) bookkeeping was one of `τ`'s with the same ballot, payload and counters, or `hPreAcceptReply`'s `m` counted, `PACount`), outputs `NoPAR`; `hPropose_pa` (the fresh bookkeeping with its event), `hPreAccept_pa` (its PreAcceptOK only at an instance held at NONE or not held, with its event); `recoverFromQuorum` takes `NP` (its bookkeeping not PREACCEPTED, from `PASt`: `hPrepareReply`'s `recoveryLB` ballot is not initial). Step lemma `PAInv.apply` from a system with shrunk streams (`PAInv.shrink`), `ParOK` outputs. **`paInv_reachable`**, **`lbPA_reachable`** (the §11.2 statement, repliers `≠ l`, each with its pre-accept reporting its reply). No record clause: `pa_triple` at the counting step gives `r.initSeq = s0`, `r.initDeps = some d0`. |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1376,6 +1377,34 @@ lengths of pre-accept events only; `unionDeps` is of length `n` by construction)
 (item 6). `ua_cover` and `cover_new` are what its "union ⊒ reported" and "a pre-accept after the
 validation sees the validated payload's registration" cases need.
 
+- No finding: A-lb's PA phase holds as §11.2 states it, with one precision: the merge/allEqual
+  facts are about `l`'s own pre-accept `(s0, d0)`, not `(r.initSeq, r.initDeps)`: once `l` promised a
+  recovery ballot, `hValidate` may rewrite `init*` while `lb` is still PREACCEPTED (counting stops then:
+  `hPreAcceptReply` needs `r.bal = β`); at a counting step `pa_triple` (Rok.lean) equates them.
+- (h122) `abbrev PAK := PAKm none`: field notation `h.trans`/`h.of_inst` on `h : PAK τ σ` does not
+  find lemmas stated for `PAKm mo`; give the abbrev its own wrappers (`PAK.trans := transm`).
+- (h122) `<+` did not parse in a binder of a new file (`List.Sublist` written out works); `isPARx x m`
+  with `m` a literal `Msg.preAcceptReply a` needs `(C := C)`.
+- (h122) Over a stream, distinctness of repliers whose messages carry no sender is cheapest as
+  "a counted replier has no such message left in its stream" plus a per-stream count `≤ 1`
+  (`countP`): the new head is then from a replier not yet counted, and the rest holds none.
+- (h122) "No value slowChosen below β" (past l. 57) is not inductive and needs no chosenSafe
+  argument: with `recQuorum Q x β ∧ reaches57 Q x`, every reply of Q is undecided (decidedAtMax false
+  and A-rok 5 force `bmax = 0`), and a slow quorum at `b < β` meets Q at `q` whose `accepted x b v`
+  makes its reply decided (A-rok 2). Needs quorum intersection and "every event's replica is `< n`".
+
+Left of A-lb (design in /shared/tmp/zeldovich-proving-3/i76/h122/design.md):
+- ACCEPTED phase, value part (`l`'s `accepted x β (lb value)` event; `r.bal ≤ β ∧ r.status <
+  COMMITTED ⇒ r.vbal = β ∧ valOf r = lb value`): writers are the slow path and `recoveryAccept`; a
+  per-handler relation like `PAKm`, not started.
+- ACCEPTED phase, counting (`acceptOKs` ≤ distinct AcceptOK senders delivered): needs a token
+  invariant per `(l, p, x, b)` (Accept `l→p` at most once per `(x, b)`, AcceptOK `p→l` at `(x, b)` only
+  after that Accept was delivered) and a `bcastTo` no-duplicates lemma (`peerOrder` is a rotation of
+  `range n`; `SelfSt` only says `q ≠ id`). Not started.
+- Recovery item: `RepInv` (Reps.lean) has the provenance; "no Accept/Commit at β while flagged" is
+  `Prep.lean`'s `msg` for `preparing`, to extend to `validating`/`waiting`.
+- Past l. 57 (`LbQ.lean`) and `waiting ⇒ all of Q`: not started.
+
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
 1. ~~A-id, A-crt, A-named, A-evInst, `ownRowFresh`, `preAcceptOnce`~~ (done, `Names.lean`);
@@ -1415,7 +1444,7 @@ in roughly this order, each with a file like `Ballots.lean`:
    (`Prep.lean`), and `prepareReplies` provenance (`Reps.lean`). **Done (h115):** A-rok 5 and VU
    (`Valid.lean`), then `stateRecorded` and A-commitEv (`Recorded.lean`). Item 2 is complete;
 3. ~~A-own~~ (done, `Own.lean`), ~~A-one~~ (done, `One.lean`, h117), A-ack, A-lb (the bookkeeping per phase,
-   with the stream-model counting of replies), ~~A-rok 1-4~~ (done, `Rok.lean`, h119; ~~A-rok 5~~ done, `Valid.lean`); ~~no
+   with the stream-model counting of replies; PA phase done, `LbPA.lean`, h122; the rest: "Left of A-lb" above), ~~A-rok 1-4~~ (done, `Rok.lean`, h119; ~~A-rok 5~~ done, `Valid.lean`); ~~no
    self-sends and the stream order~~ (done, `Self.lean`, `Prep.lean`).
    **A-one, the design (h115, not started):** reduce every `acceptIssued x b v` to an *own*
    acceptance of `b`'s owner, then show the owner accepts at most once per `(x, b)`. Four facts, one
