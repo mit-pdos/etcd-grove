@@ -91,7 +91,9 @@ crash (P4-1's gap 2). Over named hypotheses only:
   canonical proof (A)) at the member's slot keeps;
 * `hServe`: the canonical dist `Serve` (`Serve_dist.specCanon`, the lessor name a binder: lessor option (3), at a
   fresh `γl` from `lease.lessorSlot_alloc`).
-No stop law (route (c): the member never stops; `holdForever`). The plan: the boot allocates the slot `srvKeepInv`
+No stop law (route (c): the member never stops; `holdForever`). (P4-16) Proved: the generation slot
+`memberGenSlot` (allocated with `memberGen` before the run, its token `γh` to the crash handler) and the crash
+handler (`memberKeepS_of_genSlot`, then `hcrash` at `atCtx L'`); the `sorry` is the run's WP alone. The plan: the boot allocates the slot `srvKeepInv`
 (at `.first false false false` from the fresh areas and raft's initial state, or `.restart false` from the image),
 runs `NewServer` by `hNS`, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve` by `hServe`, `holdForever`;
 the slot's crash token `token γt` (`srvKeepInv_alloc`) goes to the crash handler, which opens the slot with it and
@@ -126,7 +128,69 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
       (memberPcD (GF := etcdDistGF) c d boot i) := by
-  sorry -- P4 (P4-3): see the docstring
+  intro L hL h1 h2 h3
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  iintro HP Htok
+  iunfold memberPcD at HP
+  icases HP with ⟨Hpc, #Hdf⟩
+  iunfold memberPc at Hpc
+  icases Hpc with ⟨Hg, Hgs⟩
+  -- the cluster's facts copied out of `memberGen` (persistent), for the crash handler
+  iunfold memberGen at Hg
+  icases Hg with ⟨#Hcf, Hg⟩
+  -- the generation slot (P4-16), its token to the crash handler
+  imod token_alloc (GF := etcdDistGF) with ⟨%γh, Htkh⟩
+  imod inv_alloc memberCrash.memberGenN ⊤ (iprop(memberGen (memberClD c d boot) (memberCfgD d i) (memberIdD d i) ∨
+    (£ 1 ∗ ∃ (γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
+      srvKeepInv (lctx := lctx) (memberClD c d boot).γ (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
+        (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
+        (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
+        ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γt) ∨
+    token (GF := etcdDistGF) γh)) $$ [Hg] with #Hslot
+  · inext; ileft; iunfold memberGen; iframe Hcf Hg
+  imodintro
+  isplitl [Htok Hgs]
+  · -- the run (P4-16: the remaining goal): the generation slot holds `memberGen`; the boot opens it at the step
+    -- that runs `hboot` and allocates the keep slot, and closes it at the booted arm (`notes/etcd-crash-t7.md`
+    -- § "P4-12"'s plan, § "P4-15" (b))
+    sorry
+  -- the crash handler: the generation slot's step (`memberKeepS_of_genSlot`), then the crash law
+  iintro %L' %V' #Hcr Hosi Hrest Hic Hgs' Hlc
+  imod memberCrash.memberKeepS_of_genSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh
+    ⟨fl, lctx, nh, gs, th, cr⟩ $$ [Hcf Hlc Hcr Htkh] with ⟨Hlc, Hk⟩
+  · iframe Hlc Hcr Htkh
+    isplitl []
+    · iunfold memberCrash.memberClusterFacts; iexact Hcf
+    iunfold memberCrash.memberGenSlot
+    iexact Hslot
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  have eO : Fs.osInv (L := ⟨fl', lc', nh', gs', th', cr'⟩) = Fs.osInv (L := ⟨fl', lctx, nh', gs', th', cr'⟩) := by
+    unfold Fs.osInv; rfl
+  have eF : Fs.gooseOsGS (L := ⟨fl', lc', nh', gs', th', cr'⟩) = Fs.gooseOsGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩) :=
+    rfl
+  have eI : etcdIdCrashRest idIssue_crash_interp ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ =
+      idIssueCrashStart (gooseIdIssueGS (L := ⟨fl, lctx, nh, gs, th, cr⟩))
+        (gooseIdIssueGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩)) :=
+    rfl
+  rw [eO, eF, eI] at *
+  -- the crash law at the new generation taken at the statement's context (`atCtx L'`: the same resources)
+  ihave Hrest : Fs.crashRest etcdCQ (Fs.gooseOsGS (L := ⟨fl, lctx, nh, gs, th, cr⟩))
+      (Fs.gooseOsGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩)) [] false V' $$ [Hrest]
+  · iexact Hrest
+  ihave Hic : idIssueCrashStart (gooseIdIssueGS (L := ⟨fl, lctx, nh, gs, th, cr⟩))
+      (gooseIdIssueGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩)) $$ [Hic]
+  · iexact Hic
+  ihave Hosi : Fs.osInv (L := ⟨fl', lctx, nh', gs', th', cr'⟩) $$ [Hosi]
+  · iexact Hosi
+  imod hcrash ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' rfl rfl $$ Hk Hlc Hcr Hrest Hic Hosi with Hg'
+  imodintro
+  iunfold memberPcD
+  iframe Hdf
+  iunfold memberPc
+  iframe Hg' Hgs'
 
 /-- **`EtcdBootC` at the well-formed deployments of a class `P`** (as `EtcdBootNCAt`, `TopLevelRobustness.lean`):
 `EtcdBootC`'s body with `P d` one more hypothesis. -/
