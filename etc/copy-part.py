@@ -356,7 +356,10 @@ EPAXOS_STAR_COPY = [
     # (`wire.Marshal.Epaxos{Fixed,PrepareReply{M,U},Validate{M,U},ValidateOK{M,U}}`, `wire.Results`),
     # and the rest of the wire layer, copied
     "Model.Bound", "Model.Msg", "Interface.PeerWire", "Interface.Marshal",
-    "wire.Results"]
+    "wire.Results",
+    # (§12.6 step 3) the E copies whose closure reaches neither the ghost bridge (`Interface.EpaxosGhost`,
+    # through `Interface.Registry`) nor the top-level statement (through `EpCfg`): see §12 (h130)
+    "Interface.Net", "epaxos.Tarjan"]
 # Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
 # port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
 # the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
