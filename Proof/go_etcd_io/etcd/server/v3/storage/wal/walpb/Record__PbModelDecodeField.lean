@@ -35,6 +35,10 @@ variable [models_lab.pbcodec.Assumptions]
 
 set_option goose.wp.extras true
 
+-- The unknown-field block is the same text in the four branches that reach it (a known field number
+-- with another wire type, or another number), each of which refutes the known cases with a different
+-- alternative of its `first`; the others are never run there.
+set_option linter.unreachableTactic false in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.wp_proof
     (wp_ConsumeVarint : models_lab.pbcodec.ConsumeVarint.spec (GF := GF) (hG := hG))
     (wp_ConsumeBytes : models_lab.pbcodec.ConsumeBytes.spec (GF := GF) (hG := hG))

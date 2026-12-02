@@ -82,7 +82,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecode.wp_proo
         wp_for_post
         iapply HΦ
         iframe
-        try (iexists _; iframe)
         ipureintro
         rw [ite_eq_right_of_eq_false _ _ (eq_false Hdepth), Heq, hstep]
       | some t =>
@@ -108,7 +107,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecode.wp_proo
           wp_for_post
           iapply HΦ
           iframe
-          try (iexists _; iframe)
           ipureintro
           rw [ite_eq_right_of_eq_false _ _ (eq_false Hdepth), Heq, hstep]
         · have hw4 : w2 ≠ 4 := fun e => by apply Hif; rw [e] at hw2; word
@@ -135,7 +133,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecode.wp_proo
             wp_for_post
             iapply HΦ
             iframe
-            try (iexists _; iframe)
             ipureintro
             rw [ite_eq_right_of_eq_false _ _ (eq_false Hdepth), Heq, hstep]
           | some q =>
@@ -167,7 +164,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecode.wp_proo
         apply List.drop_eq_nil_of_le; word
       iapply HΦ
       iframe
-      try (iexists _; iframe)
       ipureintro
       rw [ite_eq_right_of_eq_false _ _ (eq_false Hdepth), Heq, hend, recDecodeInto_nil]
       exact ⟨rfl, rfl⟩
