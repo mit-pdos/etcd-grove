@@ -35,6 +35,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg Out Ev)
 open wire wire.gryffproto Perennial.gryff.netN
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -258,7 +260,7 @@ instance msgsOk_clientReply_persistent (γ : GryffNames GF) (hs : w32) (Y : List
     Persistent (msgsOk (clientReplyOk γ hs) Y) := by
   unfold msgsOk; infer_instance
 
-theorem evTok_of_clientReq (γp : ProtoNames) (k : Fin 3) (e : Ev) (cid rid : w32)
+theorem evTok_of_clientReq (γp : ProtoNames) (k : Fin model.nR) (e : Ev) (cid rid : w32)
     (i : dsverify_lab.harness.RegInput w64) (h : e.clientReq = some (cid, rid, i)) :
     (evTok γp k e : IProp GF) = reqTok γp k (sint.Z cid, sint.Z rid) i := by
   cases e <;> simp_all [evTok, Ev.clientReq]
@@ -372,7 +374,7 @@ abbrev clientMapsInv (γ : GryffNames GF) (ρ : Repl2Names) (crm cwm : Loc) : IP
     [∗map] hs ↦ _w ∈ WM, ∃ c : Nat, clientConnAt γ hs c ∗ placedConn γ c)
 
 /-- What `serveClient` reads of the generic replica's fixed parts. -/
-theorem genericOk_serve (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_serve (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ ∃ (ct st mu cwm crm : Loc) (CM : GMap w8 Loc),
       gR.[src.genericsmr.Replica, go!"clientRpcTable"] ↦□ ct ∗ ct ↦${DFrac.discard} CM ∗
       □ ([∗list] kd ∈ reqKinds, ∃ (c : w8) (pp obj ch : Loc),
@@ -512,7 +514,7 @@ macro "serve_exit" : tactic => `(tactic| (
 
 set_option goose.wp.extras true
 
-theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc)
+theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) (rd : Loc) (hs : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ clientConnIn γ ρ k conn rd hs ∗

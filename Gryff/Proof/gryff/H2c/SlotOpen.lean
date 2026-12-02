@@ -24,6 +24,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- `s` with `crtInstance := l`. -/
@@ -56,7 +58,7 @@ theorem setInst_self (s : RState) (q i : w32) (c : Copy) (h : s.inst q i = some 
 variable [GooseExts] [GoGlobalContext] [Perennial.gryff.GryffCfg] in
 theorem epFacts_withCrt (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List Loc)
     (M : GMap replica.Node Loc) (cu : GoArray w32 5) (pm : GMap w64 src.gryffproto.ValTag)
-    (l : List w32) (hl : l.length = 3) (Hf : epFacts xs s isp cfs M cu pm) :
+    (l : List w32) (hl : l.length = model.nR) (Hf : epFacts xs s isp cfs M cu pm) :
     epFacts xs (withCrt s l) isp cfs M cu pm := by
   obtain ⟨h1, h2, _, h4, h5, h6, h7, h8, h9, h10, h11⟩ := Hf
   exact ⟨h1, h2, hl, h4, h5, h6, h7, h8, h9, h10, h11⟩
@@ -68,7 +70,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 
 /-- `crtInstance`'s lower bounds' authorities at `s`. -/
 abbrev crtMonos (ρ : Repl2Names) (s : RState) : IProp GF :=
-  iprop([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat)
+  iprop([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat)
 
 /-- A committed (or executed) slot's pointer is fixed for good: its `ρ.ptrs` element, persistent. -/
 def elemIf (ρ : Repl2Names) (s : RState) (n : replica.Node) (p : Loc) : IProp GF :=
@@ -106,7 +108,7 @@ theorem epaxosOwn_slot_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState)
       h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
       h.[src.gryff.EPaxosRMWHandler, go!"InstanceSpace"] ↦□ ispS ∗ ispS ↦*□ isp ∗
       ⌜isp[(sint.Z q).toNat]? = some sq ∧ ptrs[(sint.Z i).toNat]? = some p ∧
-        s.crtInstance.length = 3⌝ ∗ sq ↦* ptrs ∗
+        s.crtInstance.length = model.nR⌝ ∗ sq ↦* ptrs ∗
       (match s.inst q i with
        | none => iprop(⌜p = Loc.null⌝)
        | some c => iprop(⌜p ≠ Loc.null⌝ ∗ copyRep ρ xs (sint.Z q, sint.Z i) p c)) ∗
@@ -115,7 +117,7 @@ theorem epaxosOwn_slot_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState)
         (sint.Z q, sint.Z i) ∉ xs.1⌝ ∗ elemIf ρ s (sint.Z q, sint.Z i) p ∗
       h.[src.gryff.EPaxosRMWHandler, go!"crtInstance"] ↦□ crtS ∗ crtS ↦* s.crtInstance ∗
       crtMonos ρ s ∗ epaxosRest h ∗
-      (∀ l : List w32, ⌜l.length = 3⌝ -∗ crtS ↦* l -∗ crtMonos ρ (withCrt s l) -∗ epaxosRest h -∗
+      (∀ l : List w32, ⌜l.length = model.nR⌝ -∗ crtS ↦* l -∗ crtMonos ρ (withCrt s l) -∗ epaxosRest h -∗
        -- (a) the same pointer, a new copy
        ((∀ c' : Copy, ⌜(s.inst q i).isSome ∧ (committedOrExecuted s (sint.Z q, sint.Z i) = true →
             committedOrExecuted (s.setInst q i c') (sint.Z q, sint.Z i) = true)⌝ -∗
@@ -139,7 +141,7 @@ theorem epaxosOwn_slot_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState)
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
   unfold model.SLOTS at hiS
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   have hqN : ((sint.Z q).toNat : Int) = sint.Z q := by omega
   have hiN : ((sint.Z i).toNat : Int) = sint.Z i := by omega
   iintro H
@@ -182,7 +184,7 @@ theorem epaxosOwn_slot_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState)
     isplitr; · ipureintro; exact hpn
     isplitr; · ipureintro; exact hxs
     have hco0 : committedOrExecuted s (sint.Z q, sint.Z i) = false := by
-      simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
+      simp only [committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
       split <;> rfl
     isplitr; · unfold elemIf; rw [hco0]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     iframe HcrtS Hcrt Hmono Hrest
@@ -351,6 +353,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -396,7 +400,7 @@ theorem epaxosOwn_peek (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q i
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
   unfold model.SLOTS at hiS
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   iintro H
   icases (epaxosOwn_open ..).1 $$ H with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu,
     %pm, #HR, #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe,

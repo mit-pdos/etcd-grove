@@ -24,6 +24,8 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net dsverify_lab.harness
 open wire.gryffproto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The client opcodes (`clientproto`'s iota). -/
@@ -338,13 +340,14 @@ theorem clientReplyOk_elim (γ : GryffNames GF) (hs req : w32) (o : RegOutput w6
   iexact H
 
 /-- A replica's port's id is its node's registration id. -/
-theorem portId_node (γ : GryffNames GF) (k : Nat) (id : w32) (hk : k < 3) :
+theorem portId_node (γ : GryffNames GF) (k : Nat) (id : w32) (hk : k < model.nR) :
     portId γ (portAddr k) id ⊣⊢ nodeIdIs γ.proto k (W64 (uint.Z id)) := by
   unfold portId
   constructor
   · iintro ⟨%k', %hk', H⟩
     obtain ⟨hlt, ha⟩ := hk'
-    have hkk : k' = k := portAddr_inj hlt hk ha.symm
+    have := model.nR_le_three
+    have hkk : k' = k := portAddr_inj (by omega) (by omega) ha.symm
     subst hkk
     iexact H
   · iintro H
@@ -354,12 +357,13 @@ theorem portId_node (γ : GryffNames GF) (k : Nat) (id : w32) (hk : k < 3) :
 
 /-- A peer dialing a port has a greater id than the port's replica, and is one of the three. -/
 theorem peerRole_ids (γ : GryffNames GF) (a : GoString) (id dst : w32) :
-    peerRole γ a id ∗ portId γ a dst ⊢ ⌜uint.Z dst < uint.Z id ∧ uint.Z id < 3⌝ := by
+    peerRole γ a id ∗ portId γ a dst ⊢ ⌜uint.Z dst < uint.Z id ∧ uint.Z id < model.nR⌝ := by
   unfold peerRole portId
   iintro ⟨⟨%d, ⟨%k1, %hk1, H1⟩, %hlt⟩, ⟨%k2, %hk2, H2⟩⟩
   obtain ⟨hk1, ha1⟩ := hk1
   obtain ⟨hk2, ha2⟩ := hk2
-  have hkk : k1 = k2 := portAddr_inj hk1 hk2 (ha1.symm.trans ha2)
+  have := model.nR_le_three
+  have hkk : k1 = k2 := portAddr_inj (by omega) (by omega) (ha1.symm.trans ha2)
   subst hkk
   ihave %h := nodeIdIs_agree γ.proto k1 (W64 (uint.Z d)) (W64 (uint.Z dst)) $$ [$H1 $H2]
   ipureintro

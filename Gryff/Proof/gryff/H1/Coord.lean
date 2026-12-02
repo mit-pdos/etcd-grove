@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -82,38 +84,38 @@ theorem ropsKeyed_put (l : AMap 64 ReadOp) (k : w64) (r : ReadOp) (h : ropsKeyed
   · exact h id r' hr
 
 /-- The coordinator's fixed fields (persistent). -/
-def coordFix (co : Loc) (ic : GoInterface) (k : Fin 3) (ropsR wopsR orR mtR fkR : Loc)
+def coordFix (co : Loc) (ic : GoInterface) (k : Fin model.nR) (ropsR wopsR orR mtR fkR : Loc)
     (arS : GoSlice) : IProp GF :=
   iprop(co.[src.gryffcommon.GryffCoordinator, go!"id"] ↦□ rid32 k ∗
     co.[src.gryffcommon.GryffCoordinator, go!"icoord"] ↦□ ic ∗
     co.[src.gryffcommon.GryffCoordinator, go!"regular"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 3 ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 model.nR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"proxy"] ↦□ true ∗
     co.[src.gryffcommon.GryffCoordinator, go!"thrifty"] ↦□ false ∗
     co.[src.gryffcommon.GryffCoordinator, go!"epaxosMode"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ [W32 0, W32 1, W32 2] ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ model.replicaIds ∗
     co.[src.gryffcommon.GryffCoordinator, go!"rops"] ↦□ ropsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"wops"] ↦□ wopsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"OngoingReqs"] ↦□ orR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"MaxTags"] ↦□ mtR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"ForcedKeys"] ↦□ fkR)
 
-instance coordFix_persistent (co : Loc) (ic : GoInterface) (k : Fin 3)
+instance coordFix_persistent (co : Loc) (ic : GoInterface) (k : Fin model.nR)
     (ropsR wopsR orR mtR fkR : Loc) (arS : GoSlice) :
     Persistent (coordFix (GF := GF) co ic k ropsR wopsR orR mtR fkR arS) := by
   unfold coordFix; infer_instance
 
-theorem coordFix_open (co : Loc) (ic : GoInterface) (k : Fin 3) (ropsR wopsR orR mtR fkR : Loc)
+theorem coordFix_open (co : Loc) (ic : GoInterface) (k : Fin model.nR) (ropsR wopsR orR mtR fkR : Loc)
     (arS : GoSlice) :
     coordFix (GF := GF) co ic k ropsR wopsR orR mtR fkR arS ⊣⊢
     co.[src.gryffcommon.GryffCoordinator, go!"id"] ↦□ rid32 k ∗
     co.[src.gryffcommon.GryffCoordinator, go!"icoord"] ↦□ ic ∗
     co.[src.gryffcommon.GryffCoordinator, go!"regular"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 3 ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 model.nR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"proxy"] ↦□ true ∗
     co.[src.gryffcommon.GryffCoordinator, go!"thrifty"] ↦□ false ∗
     co.[src.gryffcommon.GryffCoordinator, go!"epaxosMode"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ [W32 0, W32 1, W32 2] ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ model.replicaIds ∗
     co.[src.gryffcommon.GryffCoordinator, go!"rops"] ↦□ ropsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"wops"] ↦□ wopsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"OngoingReqs"] ↦□ orR ∗
@@ -137,7 +139,7 @@ def coordMisc (co : Loc) (maxN : w32) (wopsNil wopsSorted : Prop) (mtR fkR : Loc
         ∃ gt : src.gryffproto.Tag, p ↦□ gt)) ∗
     fkc ↦* ([] : List w64) ∗ ⌜wopsSorted⌝)
 
-theorem coordOwn_open (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin 3) (s : RState) :
+theorem coordOwn_open (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR) (s : RState) :
     coordOwn (GF := GF) ρ co ic k s ⊣⊢ ∃ (ropsR wopsR orR mtR fkR : Loc) (arS : GoSlice),
       coordFix co ic k ropsR wopsR orR mtR fkR arS ∗
       coordMisc co s.maxN (s.wops = []) ((s.wops.map (fun e => e.1.toNat)).Pairwise (· < ·)) mtR fkR ∗

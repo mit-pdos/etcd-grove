@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 theorem amap_put_get {n : Nat} {V : Type} (m : model.AMap n V) (k k' : BitVec n) (v : V) :
@@ -156,18 +158,18 @@ theorem StatsMap.IncrementStrInt.wp' (st : Loc) (key : GoString) (idx : w64)
 /-! ## The participant's parts -/
 
 /-- The participant's fixed fields (persistent). -/
-def partiFix (pa : Loc) (ip : GoInterface) (k : Fin 3) (smR owR : Loc) : IProp GF :=
+def partiFix (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (smR owR : Loc) : IProp GF :=
   iprop(pa.[src.gryffcommon.GryffParticipant, go!"id"] ↦□ rid32 k ∗
     pa.[src.gryffcommon.GryffParticipant, go!"iparti"] ↦□ ip ∗
     pa.[src.gryffcommon.GryffParticipant, go!"noConflicts"] ↦□ false ∗
     pa.[src.gryffcommon.GryffParticipant, go!"storeTag"] ↦□ smR ∗
     pa.[src.gryffcommon.GryffParticipant, go!"OngoingWrites"] ↦□ owR)
 
-instance partiFix_persistent (pa : Loc) (ip : GoInterface) (k : Fin 3) (smR owR : Loc) :
+instance partiFix_persistent (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (smR owR : Loc) :
     Persistent (partiFix (GF := GF) pa ip k smR owR) := by
   unfold partiFix; infer_instance
 
-theorem partiFix_open (pa : Loc) (ip : GoInterface) (k : Fin 3) (smR owR : Loc) :
+theorem partiFix_open (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (smR owR : Loc) :
     partiFix (GF := GF) pa ip k smR owR ⊣⊢
       pa.[src.gryffcommon.GryffParticipant, go!"id"] ↦□ rid32 k ∗
       pa.[src.gryffcommon.GryffParticipant, go!"iparti"] ↦□ ip ∗
@@ -362,7 +364,7 @@ theorem owRep_del (ow : GMap w32 Loc) (ong : AMap 32 w32) (c : w32) :
     · rw [GMap.lookup_delete_ne _ (Ne.symm h), amap_del_get_ne _ _ _ h]; exact Hdom c'
   iapply owEntries_del $$ Hws
 
-theorem partiOwn_open (pa : Loc) (ip : GoInterface) (k : Fin 3) (tag : model.Tag)
+theorem partiOwn_open (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (tag : model.Tag)
     (ong : AMap 32 w32) :
     partiOwn (GF := GF) pa ip k tag ong ⊣⊢ ∃ (smR owR : Loc) (sm : GMap w64 Loc) (ow : GMap w32 Loc),
       partiFix pa ip k smR owR ∗ smR ↦$ sm ∗ owR ↦$ ow ∗ storeRep sm tag ∗ owRep ow ong := by

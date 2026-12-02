@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 theorem acS1_withCrt (s : RState) (m : model.EAcceptM) :
@@ -61,7 +63,7 @@ theorem msgAt_acceptReply (p : Loc) (mm : model.AcceptReplyM) :
   unfold msgAt; exact .rfl
 
 set_option maxHeartbeats 4000000 in
-theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.EAcceptM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.accept m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -80,10 +82,10 @@ theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox, acceptOf] at hbox'
+  simp only [model.inBox, acceptOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   icases epaxosOwn_slot_open ρ h r xs s g.Replica g.Instance hbox $$ Hep with
     ⟨%ispS, %sq, %crtS, %isp, %ptrs, %ip, #HR, #HispS, #Hisp, %Hsl, Hrow, Hslot, %Hxsf, #HelS, #HcrtS,
       Hcrt, Hmono, Hrest, Hclose⟩
@@ -194,7 +196,7 @@ theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
     ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
     icases Hclose with ⟨-, Hb, -⟩
     have hco : committedOrExecuted s (sint.Z g.Replica, sint.Z g.Instance) = false := by
-      simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
+      simp only [committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
       split <;> rfl
     obtain ⟨hx1, hx2, hx3⟩ := Hxsf hco
     rw [hiw]
@@ -450,7 +452,7 @@ theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
       · intro h; cases h
       · intro h; exact absurd (f13.2 h) (fun e => hcm (.inr e))
     have hco : committedOrExecuted s (sint.Z g.Replica, sint.Z g.Instance) = false := by
-      simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
+      simp only [committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
       split
       · simp only [hcm, ↓reduceIte, Option.isSome_none]
       · rfl
@@ -524,7 +526,7 @@ theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
     · ipureintro; rw [ho1]; exact Hid
 
 /-- **`handleAccept.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handleAccept_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handleAccept_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.EAcceptM) : epHandlerSpec γ ρ k r h go!"handleAccept" (.accept m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ

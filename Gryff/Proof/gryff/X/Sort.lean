@@ -25,6 +25,8 @@ open Perennial.gryff.model (RState Copy committedCopy)
 open Perennial.gryff.replica (XS Node keyLt)
 open Perennial.gryff.replica2 (Repl2Names)
 
+variable [model.GrN]
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]

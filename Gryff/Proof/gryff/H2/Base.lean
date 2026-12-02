@@ -26,6 +26,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -92,7 +94,7 @@ theorem wp_isInitialBallot (b : w32) :
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- `r.GetStoreMetadata(0)` (the participant's). -/
-theorem wp_Replica_GetStoreMetadata (r pa : Loc) (k : Fin 3) (tag : model.Tag)
+theorem wp_Replica_GetStoreMetadata (r pa : Loc) (k : Fin model.nR) (tag : model.Tag)
     (ong : model.AMap 32 w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗ partiOwn pa (replicaIface r) k tag ong }}

@@ -16,6 +16,7 @@ public import Gryff.Proof.gryff.B.Handler
 public import Gryff.Proof.gryff.B.Ctor
 public import Gryff.Proof.gryff.Server.SpecsDefs
 public import Gryff.Proof.gryff.N.Boot
+public import Gryff.Proof.gryff.N.ConnDefs
 public import Gryff.Proof.gryff.B.Tables
 public import Gryff.Proof.gryff.B.Names
 public import Gryff.Proof.gryff.B.BootLem
@@ -83,26 +84,39 @@ theorem genericBuilt_N (gR : Loc) (id : w64) (nodes : List GoString)
   iframe #
   ipureintro; exact ⟨Hl.1, Hl.2.1⟩
 
-/-- The three `crt` names as a function. -/
-def gcf (gc0 gc1 gc2 : GName) : Fin 3 → GName := fun q =>
-  if q.val = 0 then gc0 else if q.val = 1 then gc1 else gc2
+/-- `n` fresh `crt` authorities at 0. -/
+theorem crt_alloc_list (n : Nat) :
+    ⊢ (|==> ∃ gs : List GName, ⌜gs.length = n⌝ ∗ [∗list] g ∈ gs, monoNatAuthOwn g 1 0 : IProp GF) := by
+  induction n with
+  | zero =>
+    imodintro
+    iexists ([] : List GName)
+    isplitr
+    · ipureintro; rfl
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | succ n ih =>
+    imod ih with ⟨%gs, %hl, H⟩
+    imod mono_nat_own_alloc 0 with ⟨%g, Hg, -⟩
+    imodintro
+    iexists g :: gs
+    isplitr
+    · ipureintro; simp [hl]
+    iapply BigSepL.bigSepL_cons.2
+    iframe
 
-theorem crt_list (gc0 gc1 gc2 : GName) :
-    monoNatAuthOwn gc0 1 0 ∗ monoNatAuthOwn gc1 1 0 ∗ monoNatAuthOwn gc2 1 0 ⊢
-      (([∗list] q ∈ List.finRange 3, monoNatAuthOwn (gcf gc0 gc1 gc2 q) 1 0) : IProp GF) := by
-  rw [show List.finRange 3 = [0, 1, 2] from rfl]
-  iintro ⟨H0, H1, H2⟩
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [H0]
-  · rw [show gcf gc0 gc1 gc2 0 = gc0 from rfl]; iexact H0
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [H1]
-  · rw [show gcf gc0 gc1 gc2 1 = gc1 from rfl]; iexact H1
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [H2]
-  · rw [show gcf gc0 gc1 gc2 2 = gc2 from rfl]; iexact H2
-  iapply BigSepL.bigSepL_nil.2
-  iempintro
+/-- The replicas' `crt` names (one per replica id), each authority at 0. -/
+theorem crt_alloc [GrN] :
+    ⊢ (|==> ∃ gcf : Fin nR → GName,
+        [∗list] q ∈ List.finRange nR, monoNatAuthOwn (gcf q) 1 0 : IProp GF) := by
+  imod crt_alloc_list nR with ⟨%gs, %hl, H⟩
+  imodintro
+  iexists (fun q : Fin nR => gs.getD q.val 0)
+  iapply (netN.bigSepL_congr_len gs (List.finRange nR) (fun _ g => monoNatAuthOwn (GF := GF) g 1 0)
+    (fun _ q => monoNatAuthOwn (GF := GF) (gs.getD q.val 0) 1 0) (by simp [hl])
+    (fun i g q hg hq => by
+      have e := netN.finRange_getElem?_val hq; subst e
+      rw [List.getD_eq_getElem?_getD, hg]; exact .rfl)).1
+  iexact H
 
 /-- The replica's `run()` (the goroutine `NewReplica` starts), as a spec: the triple of
 `Replica2/Results.lean`'s `run.wp` (its `wp_rfl` applied), which `NewReplica_core` takes as an
@@ -256,15 +270,11 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     word
   subst hN
   imod ghost_map_alloc_empty (K := Prod Int Int) (V := Loc) with ⟨%gp, Hgp⟩
-  imod mono_nat_own_alloc 0 with ⟨%gc0, Hgc0, -⟩
-  imod mono_nat_own_alloc 0 with ⟨%gc1, Hgc1, -⟩
-  imod mono_nat_own_alloc 0 with ⟨%gc2, Hgc2, -⟩
-  ihave Hgc := crt_list gc0 gc1 gc2 $$ [Hgc0 Hgc1 Hgc2]
-  · iframe
+  imod crt_alloc with ⟨%gcf, Hgc⟩
   unfold gryffGlobals
   icases Hglob with ⟨Hstack, Hpa, Hea, Hec, Hecs, Hcon, Hhap, Hslow, Hweird, Hcpc, Hcpm, -, -, -, -, Hbf⟩
   wp_apply (NewEPaxosRMWHandler_wp ⟨uint.nat id, hid⟩ «$r0_ptr» gR id nodes [] gp
-    (gcf gc0 gc1 gc2)) $$ [Hgb Hgp Hgc Hpa Hea Hec Hecs Hcon Hhap Hslow Hweird Hcpc Hcpm Hbf]
+    (gcf)) $$ [Hgb Hgp Hgc Hpa Hea Hec Hecs Hcon Hhap Hslow Hweird Hcpc Hcpm Hbf]
     as %h ⟨%ex, %euS, %es, %γs, %γr, %γeo, #HhR, #Hhex, #Hexr, #Hhbo, %Hesl, Hgb, Hregs, Hrec, Heo,
       #Heu, Heuo, Hbf, Hepw⟩
   · iframe; iframe #
@@ -285,10 +295,10 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   imod ghostVar_alloc true with ⟨%gboot, Hboot⟩
   imod ghost_map_alloc_empty (K := w32) (V := Loc) with ⟨%gw, Hw⟩
   imod ghost_map_alloc_empty (K := w32) (V := Loc) with ⟨%gesc, Hesc⟩
-  obtain ⟨ρ, hρ⟩ : ∃ ρ : Repl2Names, ρ = ⟨gxs, gp, gcf gc0 gc1 gc2, gw, gboot,
+  obtain ⟨ρ, hρ⟩ : ∃ ρ : Repl2Names, ρ = ⟨gxs, gp, gcf, gw, gboot,
       chansOf γc6 γc7 γc5 γfw [γs1, γs2, γs3, γs4, γs5, γs6, γs7, γs8, γs9, γs10, γs11, γs12] γs
         γr γeo γbea γocc γda γprop ⟨gesc, gesc, gesc, gesc, gesc, W64 0⟩⟩ := ⟨_, rfl⟩
-  have hρp : ρ.ptrs = gp ∧ ρ.crt = gcf gc0 gc1 gc2 := by subst hρ; exact ⟨rfl, rfl⟩
+  have hρp : ρ.ptrs = gp ∧ ρ.crt = gcf := by subst hρ; exact ⟨rfl, rfl⟩
   have hρxs : ρ.xs = gxs := by subst hρ; rfl
   have hρboot : ρ.boot = gboot := by subst hρ; rfl
   have hρeo : ρ.chans "executeOverwrite" = γeo := by subst hρ; rfl
@@ -603,11 +613,10 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   · iPkgInit
   ipersist HppoS
   ihave #HPPOk : ∃ pS' : GoSlice, gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS' ∗
-      pS' ↦*□ [W32 (((kr.val : Int) + 1) % 3), W32 (((kr.val : Int) + 2) % 3), rid32 kr] $$ []
-  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]) (by
+      pS' ↦*□ ppoList kr $$ []
+  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]; rfl) (by
       intro m hm; have := Hl.2.2.2.2.2 m (by rw [Hnl.1]; exact hm); rw [hN3] at this; exact this)
-    have e : [W32 (((kr.val : Int) + 1) % 3), W32 (((kr.val : Int) + 2) % 3), rid32 kr] = ps := by
-      rw [hps3]; rfl
+    have e : ppoList kr = ps := hps3.symm
     iexists ppoS
     rw [e]
     iframe #
@@ -642,9 +651,8 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   have c_propose : ρ.chans "propose" = γprop := by subst hρ; rfl
   icases predsSet_at γ.proto kr $$ Hpreds with ⟨%ws, #Hpw⟩
   iunfold idSlotRes at Hslot
-  icases Hslot with ⟨Htr, Hr0, Hr1, Hr2⟩
-  ihave ⟨Hrxp, Hrxk⟩ := rxCur_split γ.proto kr $$ [Hr0 Hr1 Hr2]
-  · iframe
+  icases Hslot with ⟨Htr, Hr⟩
+  ihave ⟨Hrxp, Hrxk⟩ := rxCur_split γ.proto kr $$ Hr
   ipersist HStore
   ipersist HdS
   iapply fupd_wp
@@ -689,7 +697,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     · iexists ∅; rw [hesc]; iframe; iapply BigSepM.bigSepM_empty.2; itrivial
     iexists dS, ms; iframe #
     isplitr
-    · ipureintro; rw [← Hnl.1]; exact Hl.2.2.2.1
+    · ipureintro; show ms.length = 3; rw [← Hnl.1]; exact Hl.2.2.2.1
     iapply BigSepL.bigSepL_mono $$ Hms
     intro i mp hmp
     iintro Hm; iexists ∅; iframe; ipureintro; intro c b hc; simp at hc

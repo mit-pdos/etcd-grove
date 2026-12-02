@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 @[simp] theorem setInst_crtInstance (s : RState) (q i : w32) (c : Copy) :
@@ -40,7 +42,7 @@ theorem committedOrExecuted_setInst (s : RState) (q i : w32) (c : Copy) (n : rep
   unfold committedOrExecuted model.committedCopy
   split
   · rename_i hr
-    have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+    have _hn3 := model.nR_le_three
     have hne : ¬(BitVec.ofInt 32 n.1 = q ∧ BitVec.ofInt 32 n.2 = i) := by
       rintro ⟨h1, h2⟩
       apply hn
@@ -196,7 +198,7 @@ theorem epaxosOwn_inst_open' (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
   unfold model.SLOTS at hiS
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   have hqN : ((sint.Z q).toNat : Int) = sint.Z q := by omega
   have hiN : ((sint.Z i).toNat : Int) = sint.Z i := by omega
   iintro H

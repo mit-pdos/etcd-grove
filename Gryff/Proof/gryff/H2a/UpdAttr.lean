@@ -15,10 +15,12 @@ noncomputable section
 
 set_option linter.unusedSectionVars false
 
-/-! ## The model's `updateAttributes` as three row steps and the `maxSeq` step -/
+/-! ## The model's `updateAttributes` as `nR` row steps and the `maxSeq` step -/
 
 namespace Perennial.gryff.model
 
+
+variable [GrN]
 
 abbrev UA := w32 × Deps × Bool
 
@@ -103,32 +105,72 @@ theorem uaM_idem (s : RState) (st : UA) : uaM s (uaM s st) = uaM s st := by
     · simp only [h, ite_true]; split <;> rfl
     · simp only [h, Bool.false_eq_true, ite_false]
 
-theorem forIn_three {β : Type} (init : β) (B : Nat → β → Option (ForInStep β))
-    (g : Nat → β → Option β) (hB : ∀ q b, B q b = (g q b).map ForInStep.yield) :
-    forIn [0, 1, 2] init B = (g 0 init >>= g 1 >>= g 2) := by
+/-- The row steps `g 0, …, g (n - 1)` from `init` (Go's `for q := 0; q < n; q++`). -/
+def foldRows {β : Type} (g : Nat → β → Option β) (init : β) : Nat → Option β
+  | 0 => some init
+  | n + 1 => foldRows g init n >>= g n
+
+/-- The state after `n` rows (`init` if a row failed). -/
+def rowSt {β : Type} (g : Nat → β → Option β) (init : β) (n : Nat) : β :=
+  (foldRows g init n).getD init
+
+theorem forIn_rows_foldlM {β : Type} (l : List Nat) (init : β) (g : Nat → β → Option β) :
+    forIn l init (fun a b => (g a b).map ForInStep.yield) = l.foldlM (fun b a => g a b) init := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.forIn_cons, List.foldlM_cons]
+    cases h : g a init with
+    | none => rfl
+    | some b => exact ih b
+
+theorem forIn_range_rows {β : Type} (init : β) (B : Nat → β → Option (ForInStep β))
+    (g : Nat → β → Option β) (hB : ∀ q b, B q b = (g q b).map ForInStep.yield) (n : Nat) :
+    forIn (List.range n) init B = foldRows g init n := by
   have hbody : B = fun a b => (g a b).map ForInStep.yield := funext fun a => funext fun b => hB a b
   subst hbody
-  simp only [List.forIn_cons, List.forIn_nil]
-  cases g 0 init <;> simp
-  rename_i b1
-  cases g 1 b1 <;> simp
-  rename_i b2
-  cases g 2 b2 <;> simp
+  rw [forIn_rows_foldlM]
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.foldlM_append, ih]
+    simp only [foldRows, List.foldlM_cons, List.foldlM_nil]
+    cases foldRows g init n with
+    | none => rfl
+    | some b => cases h : g n b <;> simp [h]
+
+theorem foldRows_prefix {β : Type} (g : Nat → β → Option β) (init : β) (x : β) :
+    ∀ m n, foldRows g init m = some x → n ≤ m → ∃ y, foldRows g init n = some y
+  | 0, n, h, hn => ⟨init, by rw [Nat.le_zero.1 hn]; rfl⟩
+  | m + 1, n, h, hn => by
+    rcases Nat.lt_or_eq_of_le hn with hn | rfl
+    · obtain ⟨y, hy, -⟩ := Option.bind_eq_some_iff.1 h
+      exact foldRows_prefix g init y m n hy (by omega)
+    · exact ⟨x, h⟩
+
+theorem rowSt_step {β : Type} (g : Nat → β → Option β) (init x : β) (m : Nat)
+    (h : foldRows g init m = some x) (n : Nat) (hn : n < m) :
+    g n (rowSt g init n) = some (rowSt g init (n + 1)) := by
+  obtain ⟨y, hy⟩ := foldRows_prefix g init x m (n + 1) h hn
+  obtain ⟨z, hz, hzy⟩ := Option.bind_eq_some_iff.1 hy
+  unfold rowSt; rw [hy, hz]; exact hzy
+
+theorem rowSt_of {β : Type} (g : Nat → β → Option β) (init x : β) (m : Nat)
+    (h : foldRows g init m = some x) : rowSt g init m = x := by
+  unfold rowSt; rw [h]; rfl
 
 theorem updateAttributes_eq (s : RState) (cmds : List Cmd) (seq0 : w32) (deps0 : Deps)
     (replica : w32) :
   updateAttributes s cmds seq0 deps0 replica =
-    (do let st1 ← uaG s cmds replica 0 (seq0, deps0, false)
-        let st2 ← uaG s cmds replica 1 st1
-        let st3 ← uaG s cmds replica 2 st2
+    (do let st3 ← foldRows (uaG s cmds replica) (seq0, deps0, false) nR
         some (uaH s cmds st3)) := by
   unfold updateAttributes
   dsimp only
-  rw [model.replicaNats_three]
-  rw [forIn_three (g := uaG s cmds replica)]
+  unfold replicaNats
+  rw [forIn_range_rows (g := uaG s cmds replica)]
   · have : ∀ (X : Option UA) (F : UA → Option UA), (X >>= F) = Option.bind X F := fun _ _ => rfl
     simp only [this, Option.bind_assoc]
-    congr 1; funext st1; congr 1; funext st2; congr 1; funext st3
+    congr 1; funext st3
     rw [forIn_opt_idem (f := fun st : w32 × Bool => some (match s.maxSeqK0 with
       | some ms => if sle st.1 ms = true then (ms + 1, true) else st
       | none => st))]
@@ -177,6 +219,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps UA uaF uaG uaH uaM)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -195,18 +239,11 @@ theorem ofNat_toNat_sint' (qv : w64) (h : 0 ≤ sint.Z qv ∧ sint.Z qv < 5) :
   rw [hn, Int.toNat_natCast]
   simp only [W32, BitVec.ofInt_natCast]
 
-/-- The state after `n` rows (`0..3`). -/
-def stq (st0 st1 st2 st3 : UA) : Nat → UA
-  | 0 => st0
-  | 1 => st1
-  | 2 => st2
-  | _ => st3
-
 /-- `updateAttributes` at fixed witnesses of `epaxosOwn` (it only reads the EPaxos state). -/
-theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s : RState)
+theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
     (W : EpW) (sl : GoSlice) (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (replica inst : w32) (res : w32 × Deps × Bool)
-    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < 3)
+    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR)
     (hid : s.id = rid32 k)
     (hres : model.updateAttributes s (gs.map cmdOf) seq (depsOf deps) replica = some res) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
@@ -217,9 +254,7 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
         epaxosOwnAt ρ h r xs s W ∗ ⌜res = (seq', depsOf deps', ch)⌝ }} := by
   obtain ⟨ispS, crtS, c1S, isp, msR, pvtR, cfs, M, cu, pm⟩ := W
   rw [model.updateAttributes_eq] at hres
-  obtain ⟨st1, h1, hres⟩ := Option.bind_eq_some_iff.1 hres
-  obtain ⟨st2, h2, hres⟩ := Option.bind_eq_some_iff.1 hres
-  obtain ⟨st3, h3, hres⟩ := Option.bind_eq_some_iff.1 hres
+  obtain ⟨st3, hN, hres⟩ := Option.bind_eq_some_iff.1 hres
   simp only [Option.some.injEq] at hres
   subst hres
   wp_start as ⟨#Hae, Hep, #Hsl⟩
@@ -237,18 +272,19 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
   icases (confRep_S ..).1 $$ Hms with Hms
   wp_auto
   ihave IH : iprop(∃ qv : w64, q_ptr ↦ qv ∗
-      seq_ptr ↦ (stq (seq, depsOf deps, false) st1 st2 st3 (sint.Z qv).toNat).1 ∗
-      deps_ptr ↦ (array.mk 5 (stq (seq, depsOf deps, false) st1 st2 st3 (sint.Z qv).toNat).2.1 :
+      seq_ptr ↦ (model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) (sint.Z qv).toNat).1 ∗
+      deps_ptr ↦ (array.mk 5 (model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) (sint.Z qv).toNat).2.1 :
         GoArray w32 5) ∗
-      changed_ptr ↦ (stq (seq, depsOf deps, false) st1 st2 st3 (sint.Z qv).toNat).2.2 ∗
-      ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ 3⌝) $$ [q seq deps changed]
+      changed_ptr ↦ (model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) (sint.Z qv).toNat).2.2 ∗
+      ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ model.nR⌝) $$ [q seq deps changed]
   · iexists W64 0; iframe; ipureintro; word
   wp_for IH
   icases IH with ⟨q, seq, deps, changed, %Hq⟩
   wp_auto
   wp_if_destruct
-  · have hq3 : sint.Z qv < 3 := by have := go.intoVal_inj Hif; simp at this; word
-    have hq5 : 0 ≤ sint.Z qv ∧ sint.Z qv < 5 := by omega
+  · have hq3 : sint.Z qv < model.nR := by
+      have := go.intoVal_inj Hif; simp only [sint_W64_nR] at this; simp at this; omega
+    have hq5 : 0 ≤ sint.Z qv ∧ sint.Z qv < 5 := by have := model.nR_le_three; omega
     have hn := ofNat_toNat_sint' qv hq5
     wp_join (Q := fun v => iprop(⌜(v = continueVal ∧
           (s.id ≠ replica ∧ BitVec.ofNat 32 (sint.Z qv).toNat = replica)) ∨
@@ -260,28 +296,23 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
       all_goals (iframe; ipureintro)
       all_goals (try (subst replica))
       all_goals (simp_all)
-    have hG : ∀ n, n < 3 → uaG s (gs.map cmdOf) replica n (stq (seq, depsOf deps, false) st1 st2 st3 n) =
-        some (stq (seq, depsOf deps, false) st1 st2 st3 (n + 1)) := by
-      intro n hn
-      rcases n with _ | _ | _ | n
-      · exact h1
-      · exact h2
-      · exact h3
-      · omega
+    have hG : ∀ n, n < model.nR → uaG s (gs.map cmdOf) replica n (model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) n) =
+        some (model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) (n + 1)) := by
+      exact model.rowSt_step _ _ _ _ hN
     have hn1 : (sint.Z (qv + W64 1)).toNat = (sint.Z qv).toNat + 1 := by word
-    have hGn := hG _ (by omega : (sint.Z qv).toNat < 3)
+    have hGn := hG _ (by omega : (sint.Z qv).toNat < model.nR)
     rcases Hv with ⟨rfl, hskip⟩ | ⟨rfl, hskip⟩
     · wp_auto
       wp_for_post
-      unfold uaG at hGn
+      rw [uaG] at hGn
       rw [if_pos (Or.inl hskip)] at hGn
       iframe
       iexists (qv + W64 1)
       rw [hn1, ← Option.some.inj hGn]
       iframe; ipureintro; word
     · wp_auto
-      generalize hA : stq (seq, depsOf deps, false) st1 st2 st3 (sint.Z qv).toNat = A at *
-      generalize hB : stq (seq, depsOf deps, false) st1 st2 st3 ((sint.Z qv).toNat + 1) = B at *
+      generalize hA : model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) (sint.Z qv).toNat = A at *
+      generalize hB : model.rowSt (uaG s (gs.map cmdOf) replica) (seq, depsOf deps, false) ((sint.Z qv).toNat + 1) = B at *
       generalize hnq : (sint.Z qv).toNat = n at *
       ihave %Hsllen := ownSlice_len _ _ _ $$ Hsl
       ihave II : iprop(∃ iv : w64, i_ptr ↦ iv ∗
@@ -299,7 +330,7 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
         have hne : gs.map cmdOf ≠ [] := by
           intro h0; have := Hsllen.1; simp at h0; subst h0; simp at this; word
         have hFA : uaF s n A = some B := by
-          unfold uaG at hGn; rw [if_neg (fun h => h.elim hskip hne)] at hGn; exact hGn
+          rw [uaG] at hGn; rw [if_neg (fun h => h.elim hskip hne)] at hGn; exact hGn
         have hF : uaF s n C = some B := by
           rw [← hC]; split
           · exact hFA
@@ -318,7 +349,7 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
         iStructNamed Hc0
         wp_apply (IntoValTyped.wp_load (t := src.state.Key.ty) _ _ _) $$ [$K] as -
         rw [hcok.1]
-        have hcfs : cfs.length = 3 := Hf.2.1
+        have hcfs : cfs.length = model.nR := Hf.2.1
         obtain ⟨cr, hcr⟩ : ∃ cr, cfs[n]? = some cr :=
           ⟨_, List.getElem?_eq_getElem (by rw [hcfs]; omega)⟩
         ihave %Hcfslen := ownSlice_len _ _ _ $$ Hcfs
@@ -399,17 +430,18 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
             wp_apply wire.wp_store_arr32 $$ [$deps] as deps
             · ipureintro; word
             rw [hnq]
-            have hn3 : n < 3 := by omega
+            have hn3 : n < model.nR := by omega
             obtain ⟨sq, hsq⟩ : ∃ sq, isp[n]? = some sq :=
               ⟨_, List.getElem?_eq_getElem (by rw [Hf.1]; exact hn3)⟩
             icases rows_acc' M isp n sq hsq $$ Hrows with ⟨Hrow, Hrowsc⟩
             icases (Perennial.gryff.replica.rowOwn_open ..).1 $$ Hrow with ⟨%ptrs, Hrow, %Hrowf⟩
             have hvb : 0 ≤ sint.Z v ∧ sint.Z v < model.SLOTS := by
-              simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hwin; exact ⟨hwin.2.2.1, hwin.2.2.2⟩
+              simp only [model.inBox, decide_eq_true_eq] at hwin; exact ⟨hwin.2.2.1, hwin.2.2.2⟩
             obtain ⟨p, hp⟩ : ∃ p, ptrs[(sint.Z v).toNat]? = some p :=
               ⟨_, List.getElem?_eq_getElem (by
                 rw [Hrowf.1]; unfold Perennial.gryff.replica.nSlots; unfold model.SLOTS at hvb; omega)⟩
             have hnZ : sint.Z (BitVec.ofNat 32 n) = n := by
+              have := model.nR_le_three
               rcases n with _ | _ | _ | n <;> first | rfl | omega
             have hM : M.lookup (sint.Z (BitVec.ofNat 32 n), sint.Z v) = some p := by
               have h1 := Hrowf.2 _ p hp
@@ -490,18 +522,18 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
               have h1 := Hsllen.1
               have h2 : gs.length = 0 := by word
               simp [List.length_eq_zero_iff.1 h2]
-            unfold uaG at hGn; rw [if_pos (Or.inr hnil)] at hGn; exact Option.some.inj hGn
+            rw [uaG] at hGn; rw [if_pos (Or.inr hnil)] at hGn; exact Option.some.inj hGn
           · rw [if_neg h0]
         wp_for_post
         iframe
         iexists (qv + W64 1)
         rw [hn1, hB, ← hCB]
         iframe; ipureintro; word
-  · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+  · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
     rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
-    have hqv : (sint.Z qv).toNat = 3 := by word
-    rw [hqv]
-    simp only [stq]
+    have hqv : (sint.Z qv).toNat = model.nR := by
+      have h := hq3; simp only [sint_W64_nR] at h; omega
+    rw [hqv, model.rowSt_of _ _ _ _ hN]
     wp_auto
     ihave %Hsllen := ownSlice_len _ _ _ $$ Hsl
     ihave II : iprop(∃ iv : w64, i_ptr ↦ iv ∗
@@ -606,8 +638,8 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
             simp at h0'; subst h0'; simp at h1; word
           rw [if_neg h0, if_neg hnil]
       wp_auto
-      have hcfs : cfs.length = 3 := Hf.2.1
-      have hrn : (sint.Z replica).toNat < 3 := by omega
+      have hcfs : cfs.length = model.nR := Hf.2.1
+      have hrn : (sint.Z replica).toNat < model.nR := by omega
       obtain ⟨cr, hcr⟩ : ∃ cr, cfs[(sint.Z replica).toNat]? = some cr :=
         ⟨_, List.getElem?_eq_getElem (by rw [hcfs]; omega)⟩
       ihave %Hcfslen := ownSlice_len _ _ _ $$ Hcfs
@@ -641,10 +673,10 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
         rfl
 
 /-- `updateAttributes(cmds, seq, deps, replica, instance)` (the statement of `H2/Attr.lean`). -/
-theorem wp_updateAttributes' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s : RState)
+theorem wp_updateAttributes' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
     (sl : GoSlice) (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (replica inst : w32) (res : w32 × Deps × Bool)
-    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < 3)
+    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR)
     (hid : s.id = rid32 k)
     (hres : model.updateAttributes s (gs.map cmdOf) seq (depsOf deps) replica = some res) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗

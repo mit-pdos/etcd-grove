@@ -24,6 +24,8 @@ open Perennial.gryff.model (RState Copy Msg Ev Out committedCopy executedB inBox
 open Perennial.gryff.replica (XS Node stackOwn euOwn)
 open Perennial.gryff.replica2 (Repl2Names)
 
+variable [model.GrN]
+
 /-- What the heap says about the model state and the search state. -/
 def HeapOk (xs : XS) (s : RState) : Prop :=
   (∀ n, executedB s n = true ↔ n ∈ xs.1) ∧ LeaderOk s
@@ -48,13 +50,15 @@ theorem HeapOk_of (xs : XS) (s : RState) (M : GMap Node Loc)
   -- a node of a committed copy is in `M`
   have hcM : ∀ n c, committedCopy s n = some c → ∃ p, M.lookup n = some p := by
     intro n c hc
-    have hb := committedCopy_box (show (committedCopy s n).isSome by rw [hc]; rfl)
+    have hb := committedCopy_boxN (show (committedCopy s n).isSome by rw [hc]; rfl)
     have hi := (committedCopy_inst hc).1
     obtain ⟨h0, h1, h2, h3⟩ := hb
+    have := model.nR_le_three
+    unfold model.SLOTS at h3
     have e1 : sint.Z (BitVec.ofInt 32 n.1) = n.1 := sint_ofInt_of (by omega) (by omega)
     have e2 : sint.Z (BitVec.ofInt 32 n.2) = n.2 := sint_ofInt_of (by omega) (by omega)
     have hib : inBox (BitVec.ofInt 32 n.1) (BitVec.ofInt 32 n.2) = true := by
-      simp only [model.nR_three_int, inBox, e1, e2, model.SLOTS, decide_eq_true_eq]; omega
+      simp only [inBox, e1, e2, model.SLOTS, decide_eq_true_eq]; omega
     have := hbox _ _ hib
     rw [hi, e1, e2] at this
     exact Option.isSome_iff_exists.1 this.symm
@@ -79,12 +83,11 @@ theorem HeapOk_of (xs : XS) (s : RState) (M : GMap Node Loc)
       (by simp [sint.Z] at hl; omega)
     have e2 : sint.Z (BitVec.ofInt 32 n.2) = n.2 := sint_ofInt_of (by simp [sint.Z] at hs; omega)
       (by simp [sint.Z] at hs; omega)
-    simp only [model.nR_three_int, inBox, e1, e2, decide_eq_true_eq] at hib
+    simp only [inBox, e1, e2, decide_eq_true_eq] at hib
     have hcc : committedCopy s n = some c := by
       unfold committedCopy
-      simp only [model.nR_three_int]
       rw [if_pos hib, hc]
-      simp only [hst.2 hn, or_true, ite_true]
+      simp only [hst.2 hn, _root_.or_true, ite_true]
     simp only [executedB, hcc, hst.2 hn, beq_self_eq_true]
   · obtain ⟨p, hp⟩ := hcM n c hc
     obtain ⟨c', hc', -, hl, hs⟩ := hM n p hp
@@ -149,7 +152,7 @@ theorem epaxosOwnG_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) :
     crtS ↦* s.crtInstance ∗
     ghostMapAuth ρ.ptrs 1 M ∗ ptrElems ρ s M ∗
     ([∗list] q ↦ sq ∈ isp, replica.rowOwn M q sq) ∗ instsG ρ xs s M ∗
-    ([∗list] q ∈ List.finRange 3,
+    ([∗list] q ∈ List.finRange model.nR,
       monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (replica2.rid32 q))).toNat) ∗
     ([∗list] q ↦ cr ∈ cfs, confRepG cr (s.confAt q)) ∗ confRepG msR s.maxSeqK0 ∗
     pvtR ↦$ pm ∗ epaxosRestG h ∗ ⌜epFacts xs s isp cfs M cu pm⌝ := by

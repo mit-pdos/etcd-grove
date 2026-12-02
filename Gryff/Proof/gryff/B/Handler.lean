@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model replica2
 open Perennial.gryff.replica (XS rowOwn stackOwn euOwn nSlots)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 set_option goose.wp.extras true
@@ -161,11 +163,10 @@ theorem confRep_init (m : Loc) : m ↦$ (∅ : GMap w64 Loc) ⊢ (confRep m none
 theorem exMap_init (c : Loc) : c ↦$ (∅ : GMap w64 w32) ⊢ (∃ m : GMap w64 w32, c ↦$ m : IProp GF) := by
   iintro H; iexists _; iexact H
 
-theorem crt_init (kk : Nat) (q : Fin 3) : (sint.Z ((RState.init kk).crt (rid32 q))).toNat = 0 := by
-  match q with
-  | ⟨0, _⟩ => rfl
-  | ⟨1, _⟩ => rfl
-  | ⟨2, _⟩ => rfl
+theorem crt_init (kk : Nat) (q : Fin nR) : (sint.Z ((RState.init kk).crt (rid32 q))).toNat = 0 := by
+  unfold RState.crt RState.init
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+  split <;> rfl
 
 /-- `dlog.Printf(f, v)` (a no-op: `DLOG` is false). -/
 theorem wp_dlog_Printf2 (f : GoString) (v : GoSlice) :
@@ -184,13 +185,13 @@ set_option maxHeartbeats 2000000 in
 the handler at the initial model state (`epaxosOwn`, for any names whose pointer map and `crt`
 lower bounds are the given fresh ones), its 14 registrations (fresh buffered channels, codes
 `genericBuilt` gave), the executor's channels (raw), `ExecedUpTo` at `-1`, the fixed fields. -/
-theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List GoString)
-    (cregs : List (w8 × Loc)) (gp : GName) (gc : Fin 3 → GName) :
+theorem NewEPaxosRMWHandler_wp (k : Fin nR) (r gR : Loc) (id : w64) (nodes : List GoString)
+    (cregs : List (w8 × Loc)) (gp : GName) (gc : Fin nR → GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
-        r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+        r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 nR ∗
         genericBuilt gR id nodes [] cregs ∗
         ghostMapAuth gp 1 (∅ : GMap (Int × Int) Loc) ∗
-        ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (gc q) 1 0) ∗
+        ([∗list] q ∈ List.finRange nR, monoNatAuthOwn (gc q) 1 0) ∗
         hGlobals ∗ (∃ v : w32, globalAddr src.gryff.bf_PT ↦ v) }}
       (App (App (App (Val (@! src.gryff.NewEPaxosRMWHandler)) (Val #r)) (Val #false))
         (Val #false))
@@ -257,22 +258,22 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 200000)) $$ [] as %c14 %γ14 ⟨#Hc14, -, Ho14⟩
   · ipureintro; decide
   try wp_auto
-  wp_apply (wp_slice_make2 (V := GoSlice) (W64 3)) as %ispS ⟨HispS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := GoSlice) (W64 nR)) as %ispS ⟨HispS, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
-  wp_apply (wp_slice_make2 (V := w32) (W64 3)) as %crtS ⟨HcrtS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 nR)) as %crtS ⟨HcrtS, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
-  wp_apply (wp_slice_make2 (V := w32) (W64 3)) as %euS ⟨HeuS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 nR)) as %euS ⟨HeuS, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
-  wp_apply (wp_slice_make2 (V := Loc) (W64 3)) as %c1S ⟨Hc1S, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := Loc) (W64 nR)) as %c1S ⟨Hc1S, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
   wp_apply (wp_map_make1 (K := w64) (V := Loc) _ _) as %msR HmsR
   try wp_auto
-  wp_apply (wp_slice_make2 (V := Loc) (W64 3)) as %cS ⟨HcS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := Loc) (W64 nR)) as %cS ⟨HcS, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
   wp_apply (wp_map_make1 (K := w64) (V := w32) _ _) as %mskR HmskR
   try wp_auto
@@ -281,11 +282,11 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
   try wp_auto
   wp_apply (wp_map_make1 (K := w64) (V := src.gryffproto.ValTag) _ _) as %pvtR HpvtR
   try wp_auto
-  wp_apply (wp_slice_make2 (V := GoSlice) (W64 3)) as %paoS ⟨HpaoS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := GoSlice) (W64 nR)) as %paoS ⟨HpaoS, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
-  wp_apply (wp_slice_make2 (V := GoSlice) (W64 3)) as %aoS ⟨HaoS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := GoSlice) (W64 nR)) as %aoS ⟨HaoS, -⟩
+  · ipureintro; simp only [sint_W64_nR]; omega
   try wp_auto
   wp_apply (chan.wp_make2 (V := Loc) (W64 200000)) $$ [] as %ceo %γeo ⟨#Hceo, -, Hoeo⟩
   · ipureintro; decide
@@ -332,8 +333,8 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
   ihave %HLpao := ownSlice_len _ _ _ $$ HpaoS
   ihave %HLao := ownSlice_len _ _ _ $$ HaoS
   simp only [List.length_replicate] at HLisp HLcrt HLeu HLc1 HLc HLpao HLao
-  have e3 : sint.nat (W64 3) = 3 := by decide
-  have hL : ∀ s : GoSlice, 3 = sint.nat s.len → 0 ≤ sint.Z s.len → sint.Z s.len = 3 := by
+  have e3 : sint.nat (W64 nR) = nR := sint_nat_W64_nR
+  have hL : ∀ s : GoSlice, nR = sint.nat s.len → 0 ≤ sint.Z s.len → sint.Z s.len = nR := by
     intro s h1 h2; have : (sint.nat s.len : Int) = sint.Z s.len := Int.toNat_of_nonneg h2
     omega
   have lisp := hL _ (e3 ▸ HLisp.1) HLisp.2
@@ -346,20 +347,21 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
   -- the rows loop
   ihave IH : iprop(∃ (j : w64) (isp : List GoSlice) (c1s cs : List Loc) (l1 l2 : List GoSlice),
       "i" ∷ i_ptr ↦ j ∗
-      "HispS" ∷ ispS ↦* (isp ++ List.replicate (3 - isp.length) (zero_val GoSlice)) ∗
+      "HispS" ∷ ispS ↦* (isp ++ List.replicate (nR - isp.length) (zero_val GoSlice)) ∗
       "Hrows" ∷ ([∗list] sq ∈ isp, sq ↦* List.replicate nSlots (zero_val Loc)) ∗
-      "HcrtS" ∷ crtS ↦* List.replicate 3 (W32 0) ∗
+      "HcrtS" ∷ crtS ↦* List.replicate nR (W32 0) ∗
       "HeuS" ∷ euS ↦* (List.replicate isp.length (W32 (-1)) ++
-        List.replicate (3 - isp.length) (W32 0)) ∗
-      "Hc1S" ∷ c1S ↦* (c1s ++ List.replicate (3 - c1s.length) (zero_val Loc)) ∗
+        List.replicate (nR - isp.length) (W32 0)) ∗
+      "Hc1S" ∷ c1S ↦* (c1s ++ List.replicate (nR - c1s.length) (zero_val Loc)) ∗
       "Hc1s" ∷ ([∗list] m ∈ c1s, m ↦$ (∅ : GMap w64 Loc)) ∗
-      "HcS" ∷ cS ↦* (cs ++ List.replicate (3 - cs.length) (zero_val Loc)) ∗
+      "HcS" ∷ cS ↦* (cs ++ List.replicate (nR - cs.length) (zero_val Loc)) ∗
       "Hcs" ∷ ([∗list] m ∈ cs, m ↦$ (∅ : GMap w64 w32)) ∗
       "HpaoS" ∷ paoS ↦* l1 ∗ "HaoS" ∷ aoS ↦* l2 ∗
       "%Hj" ∷ ⌜sint.Z j = isp.length ∧ c1s.length = isp.length ∧ cs.length = isp.length ∧
-        isp.length ≤ 3 ∧ l1.length = 3 ∧ l2.length = 3⌝) $$ [i HispS HcrtS HeuS Hc1S HcS HpaoS HaoS]
+        isp.length ≤ nR ∧ l1.length = nR ∧ l2.length = nR⌝) $$ [i HispS HcrtS HeuS Hc1S HcS HpaoS HaoS]
   · iexists _, [], [], [], _, _
     simp only [List.length_nil, List.nil_append, Nat.sub_zero, List.replicate_zero]
+    simp only [sint_nat_W64_nR]
     iframe
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
@@ -369,10 +371,10 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
     · iapply BigSepL.bigSepL_nil.2; iempintro
     ipureintro; simp
   wp_for IH
+  rw [sint_W64_nR]
   wp_if_destruct
   · try wp_auto
-    have hj3 : isp.length < 3 := by
-      have : sint.Z (W64 3) = 3 := by decide
+    have hj3 : isp.length < nR := by
       omega
     wp_apply (wp_slice_make2 (V := Loc) (W64 2097152)) as %sq ⟨Hsq, -⟩
     · ipureintro; decide
@@ -414,9 +416,9 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
     rw [if_pos ⟨Hj.1 ▸ by omega, by rw [lao]; omega⟩]
     wp_apply wp_store_slice_index aoS (sint.Z j) _ s2 $$ [HaoS] as HaoS
     · iframe; ipureintro; omega
-    rw [setAppRep' isp _ sq 3 _ hj3 (by omega), setAppRep' c1s _ m1 3 _ (by omega) (by omega),
-      setAppRep' cs _ m2 3 _ (by omega) (by omega), List.set_replicate_self,
-      setRepRep' _ _ _ 3 _ hj3 (by omega)]
+    rw [setAppRep' isp _ sq nR _ hj3 (by omega), setAppRep' c1s _ m1 nR _ (by omega) (by omega),
+      setAppRep' cs _ m2 nR _ (by omega) (by omega), List.set_replicate_self,
+      setRepRep' _ _ _ nR _ hj3 (by omega)]
     wp_for_post
     iframe
     iexists _, isp ++ [sq], c1s ++ [m1], cs ++ [m2], _, _
@@ -431,11 +433,11 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
     ipureintro
     simp only [List.length_set]
     refine ⟨?_, by omega, by omega, by omega, Hj.2.2.2.2.1, Hj.2.2.2.2.2⟩
-    have : sint.Z j < 3 := by omega
+    have : sint.Z j < nR := by omega
+    have := nR_le_three
     have h1 : sint.Z (j + W64 1) = sint.Z j + 1 := by word
     omega
-  have hisp3 : isp.length = 3 := by
-    have : sint.Z (W64 3) = 3 := by decide
+  have hisp3 : isp.length = nR := by
     omega
   icases Hbf with ⟨%bv, Hbf⟩
   iunfold hGlobals at Hglob
@@ -694,10 +696,10 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
   ipersist fexecutedRPC
   ipersist fpreAcceptOKReplyRPC
   ipersist facceptOKReplyRPC
-  have hisp' : isp = isp ++ List.replicate (3 - isp.length) (zero_val GoSlice) := by
+  have hisp' : isp = isp ++ List.replicate (nR - isp.length) (zero_val GoSlice) := by
     rw [hisp3]; simp
-  have hc1' : c1s.length = 3 := by omega
-  have hcs' : cs.length = 3 := by omega
+  have hc1' : c1s.length = nR := by omega
+  have hcs' : cs.length = nR := by omega
   rw [hisp3, hc1', hcs']
   simp only [Nat.sub_self, List.replicate_zero, List.append_nil]
   ipersist HispS
@@ -729,7 +731,7 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
     ipureintro
     refine ⟨by simp, ?_⟩
     intro q e he
-    have hm : e ∈ List.replicate 3 (W32 (-1)) := List.mem_of_getElem? he
+    have hm : e ∈ List.replicate nR (W32 (-1)) := List.mem_of_getElem? he
     rw [List.eq_of_mem_replicate hm]
     have h1 : sint.Z (W32 (-1)) = -1 := by decide
     rw [h1]
@@ -753,8 +755,9 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
   · simp only [crt_init]; iexact Hcrt
   isplitl [Hc1s]
   · have hcf : ∀ (kk q : Nat), (RState.init kk).confAt q = none := by
-      intro kk q; unfold RState.confAt; simp only [RState.init]
-      rcases q with _ | _ | _ | q <;> simp
+      intro kk q; unfold RState.confAt RState.init
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+      split <;> rfl
     simp only [hcf]
     iapply BigSepL.bigSepL_mono (fun _ => confRep_init _) $$ Hc1s
   isplitl [HmsR]
@@ -767,7 +770,8 @@ theorem NewEPaxosRMWHandler_wp (k : Fin 3) (r gR : Loc) (id : w64) (nodes : List
     iframe #
     iapply BigSepL.bigSepL_mono (fun _ => exMap_init _) $$ Hcs
   ipureintro
-  refine ⟨hisp3, hc1', rfl, rfl, fun _ _ => rfl, rfl, fun q i _ => rfl, fun q i _ => rfl, ?_, ?_, rfl⟩
+  refine ⟨hisp3, hc1', by simp [RState.init], rfl, fun _ _ => rfl, rfl, fun q i _ => rfl, fun q i _ => rfl, ?_, ?_,
+    by simp [RState.init]⟩
   · intro n hn; simp [xs0, XS.numF, XS.lowF] at hn
   · intro n hn; simp [xs0, XS.numF, XS.lowF] at hn
 
