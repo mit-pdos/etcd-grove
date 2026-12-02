@@ -19,6 +19,8 @@ namespace Perennial.gryff.netN
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -32,7 +34,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 the lab stated the last fact of the reader's state `I` and peeked through the reader; dsv-bufio's
 reader is not unfolded, so it is stated of the reader resource (`wire.readNext`'s shape, from
 `net.connReader_proto` where the reader is made). -/
-def peerReaderB (γ : GryffNames GF) (q k : Fin 3) (rd : Loc) (ms : List Msg) : IProp GF :=
+def peerReaderB (γ : GryffNames GF) (q k : Fin model.nR) (rd : Loc) (ms : List Msg) : IProp GF :=
   iprop(∃ (rdi : wire.RSt GF) (I : List w8 → IProp GF) (hdr V : List w8),
     wire.readerOk rdi I ∗ wire.ownReader rd rdi I (hdr ++ V) ∗ ⌜msgsWire ms V⌝ ∗
     □ (∀ Y, ⌜Y ≠ []⌝ -∗ wire.ownReader rd rdi I (hdr ++ Y) ={⊤}=∗ wire.ownReader rd rdi I (hdr ++ Y) ∗

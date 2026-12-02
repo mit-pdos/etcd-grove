@@ -27,6 +27,8 @@ open Perennial.gryff.model
 open Perennial.gryff.replica (Node sccStep keyLt XClosed boxList TInv LInv Post TState Reach
   mem_boxList)
 
+variable [GrN]
+
 /-! ## Stability of committed copies -/
 
 /-- The committed or executed copies of `s` are still committed or executed in `s'`, with the
@@ -70,7 +72,9 @@ theorem committedCopy_box {s : RState} {n : Node} (h : (committedCopy s n).isSom
     replica.inBox n := by
   unfold committedCopy at h
   split at h
-  · rename_i hb; exact ⟨hb.1, hb.2.1, hb.2.2.1, by have := hb.2.2.2; unfold SLOTS at this; omega⟩
+  · rename_i hb
+    exact ⟨hb.1, by have := hb.2.1; have := nR_le_three; omega, hb.2.2.1,
+      by have := hb.2.2.2; unfold SLOTS at this; omega⟩
   · simp at h
 
 theorem committedCopy_inst {s : RState} {n : Node} {c : Copy} (h : committedCopy s n = some c) :
@@ -341,10 +345,12 @@ theorem execRes_stable {s s' : RState} {q i : w32} {c : Copy} {outs : List Out}
     have := (committedCopy_inst hc1).1
     rw [h1, h2, hc] at this; cases this
     refine ⟨{ c with status := St.EXECUTED }, ?_, rfl, rfl, rfl, rfl⟩
-    have hb := committedCopy_box (show (committedCopy s n).isSome by rw [hc1]; rfl)
+    have hb : 0 ≤ n.1 ∧ n.1 < nR ∧ 0 ≤ n.2 ∧ n.2 < SLOTS := by
+      unfold committedCopy at hc1; split at hc1
+      · assumption
+      · simp at hc1
     unfold committedCopy RState.setInst
-    obtain ⟨b0, b1, b2, b3⟩ := hb
-    rw [if_pos ⟨b0, b1, b2, by unfold SLOTS; omega⟩]
+    rw [if_pos hb]
     simp only [h1, h2, and_self, if_true, or_true]
   · rw [committedCopy_setInst_ne hn, committedCopy_pv]
     exact ⟨c1, hc1, rfl, rfl, rfl, rfl⟩
@@ -363,12 +369,12 @@ theorem execRes_committed_iff {s s' : RState} {q i : w32} {c : Copy} {outs : Lis
     split <;> rfl
   · rw [committedCopy_setInst_ne hn, committedCopy_pv]
 
-theorem sendTo_rid (k : Fin 3) (m : Msg) : sendTo (replica2.rid32 k) m = some (.send k m) := by
+theorem sendTo_rid (k : Fin nR) (m : Msg) : sendTo (replica2.rid32 k) m = some (.send k m) := by
   unfold sendTo dstOf replica2.rid32
   have hk := k.isLt
+  have := nR_le_three
   have h1 : sint.Z (W32 (k.val : Int)) = k.val := by
     simp only [sint.Z]; rw [BitVec.toInt_ofInt]; exact Int.bmod_eq_of_le (by omega) (by omega)
-  have _hn3 : ((nR : Nat) : Int) = 3 := rfl
   rw [dif_pos (by rw [h1]; omega)]
   simp only [Option.map_some, Option.some.injEq]
   congr 1; apply Fin.ext; simp only [h1]; omega
