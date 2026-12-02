@@ -1145,7 +1145,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1157,6 +1157,8 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Prim.lean` | field lemmas of `setInst`/`bumpRecv`/`bumpCrt`/`updateConflicts`/`getOrDefault`/`modLb`; `recoveryLB_some`/`recoveryLB_none` (its two outcomes) |
 | `LbKeep.lean` | bookkeeping provenance: `LbKeep` (no handler but `hRecover`/`startPhase1` creates a bookkeeping or moves its `lastTriedBallot`) and `AccProv` (every acceptance and Accept is at a bookkeeping ballot the replica held before the step), as `KeepProv` for `committedHere`, `recoveryAccept`, `recoveryCommit`, `endWait`, `checkWaitingPass/N`, `checkWaiting`, and the handlers `hPrepare`, `validateHere`, `hValidate`, `hWaiting`, `hCommit`, `hAcceptReply`, `hPreAcceptReply`, `hValidateOK`, `recoverFromQuorum`, `hPrepareReply` |
 | `Ballots.lean` | `nextBallot_range`; `hPreAccept_keep`, `hAccept_obl`, `hRecover_obl`, `hPropose_obl`; **`BallotInv`** (bookkeeping ballots, Accepts, acceptances owned; `netSent`) preserved by every `Step`; **`ballotsOwned_reachable`**: the `Inv` conjunct `ballotsOwned` holds of every reachable system |
+| `Names.lean` (h109) | **`NamesInv`**: A-id (`(rs i).id = i`), `crtInstance ≥ -1`, A-crt and A-named as `NamesSt (ownerCrt S)` (every held instance, every message sent (`Msg.inst`) and every event (`Ev.inst`) names an `x` with `x.i ≤ crtInstance[x.q]` of the owner; every replica's `crtInstance[q]` ≤ the owner's), A-evInst (a pre-accepted instance is held at status ≠ NONE) and `preAcceptOnce` (as `paCount`); per handler `NKP` (right composition as `LbKeep`, the bound fixed at the step's start), `hPreAccept_facts`/`hPropose_facts` apart; **`ownRowFresh_reachable`**, **`preAcceptOnce_reachable`** |
+| `Status.lean` (h109) | **`StatusInv`**: `AbalSt` (Inv. 5 per replica) and every `accepted`/`committed` event's instance held at status ≥ ACCEPTED (`heldDec`); per handler `SKP` (outputs judged at the final state; `commit_chain1/2` for a commit followed by `committedHere`/`checkWaiting`); `rs_high_reachable` (replicas ≥ n never step, so `okName` gives `x.q < n`); **`stableDecided_reachable`**, **`abalDecided_reachable`** |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1175,14 +1177,24 @@ right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); 
   structures unfolds the handlers (timeouts at `whnf`, reported at the theorem's first column);
 - long structure literals in a term must fit on one line (a continuation line at a smaller column
   ends the literal).
+- (h109) a side proof about a `_` record given as `id` or `rfl` is elaborated first and fixes the
+  record to the old one: write `(by rfl)` / `(fun h => by exact h)`; likewise `h.of_inst rfl` against
+  an unknown state fails (a dedicated lemma, `SK.crtSet`, works); `outs_split`'s `apply And.intro`
+  also splits a conjunction-valued output predicate, so close its goals with `all_goals first | …`.
 
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
-1. A-id, A-crt, A-named, A-evInst, then `ownRowFresh`, `preAcceptOnce` (all "names" facts:
-   `Mono` gives the `crtInstance` half; the messages need a per-handler "names" obligation);
-2. A-status, A-bal, `stableDecided`, `abalDecided`, `stateRecorded`, A-commitEv (per-instance
-   monotonicity: needs `recoveryLB_some`'s `r.bal ≤ lastTried`, `status < COMMITTED` at every
-   `recoveryAccept/Commit`, and A-net's Validate fact for `validateHere`);
+1. ~~A-id, A-crt, A-named, A-evInst, `ownRowFresh`, `preAcceptOnce`~~ (done, `Names.lean`);
+2. ~~`stableDecided`, `abalDecided`~~ (done, `Status.lean`: no `status < COMMITTED` argument was
+   needed, every write sets ACCEPTED/COMMITTED or keeps the status). Left of this item: A-bal,
+   A-commitEv and **`stateRecorded`**. `stateRecorded` is not inductive alone: `validateHere`
+   writes `cmds` (so `valOf r`) without logging, and is harmless only because it meets an undecided
+   instance: at the recovering coordinator (`recoverFromQuorum`'s own, after l. 53-56 excluded a
+   decided reply in Q, and `recoveryLB` excludes a later higher promise or commit), and at a member
+   of Q through `hValidate` (`r.bal = b`; a decided state at `bal = b` needs an Accept/Commit at `b`,
+   which only `owner(b)` sends and only after its Validates on the same FIFO stream, or a promise of
+   `b` given after deciding, which puts a decided RecoverOK in Q and stops l. 58). So it needs A-own
+   and A-net's Validate fact first (item 3), with A-rok 2/5. Not false of the code;
 3. A-own (the owner of every ballot's messages), A-one, A-ack, A-lb (the bookkeeping per phase,
    with the stream-model counting of replies), A-rok;
 4. `keepsPayload`, `initUnique`, `regCovers`, A-payload, A-init, A-deps;
