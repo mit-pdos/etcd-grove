@@ -21,8 +21,8 @@ and `TestContradictions`).
 * (perheap step 0, 2026-11-18; `notes/perheap-scope.md` §2) **The incoming metadata as a per-heap
   relation**: `metadata.ctxInMD ctx md` (persistent), "`ctx`'s incoming metadata is `md`", over
   Perennial's chain (`context.ctxValue`) at `mdIncomingKey{}`: the value there is not an `MD` and
-  `md = none`, or it is an `MD` grpc's transport made holding `f` (the opaque leaf
-  `metadata.transportMDRaw`, no law) and `md = some f`. No law concludes a pure fact from it (no
+  `md = none`, or it is an `MD` grpc's transport made holding `f` (the leaf
+  `metadata.transportMDRaw`, a read-only map since 2026-12-02) and `md = some f`. No law concludes a pure fact from it (no
   agreement of two `md`s for one context: the Scope's §5); the chain laws carry it
   (`LibKeysChain.lean`). `metadata.incomingCtxOk ctx := ∃ md, ctxInMD ctx md`.
 * `context.libCtxOk ctx`: the four facts, what callers carry.
@@ -271,25 +271,31 @@ end defs
 
 /-! ### The incoming metadata, per heap (perheap step 0; `notes/perheap-scope.md` §2) -/
 
-/-- (opaque; TRUSTED; no law) **An `MD` grpc's server transport made, holding `f`**: `v` is the
-value `metadata.NewIncomingContext` stores under `mdIncomingKey{}` when grpc's HTTP/2 server
-transport reads a stream's headers (grpc v1.84.0 `internal/transport/http2_server.go`,
-`operateHeaders`: `mdata[hf.Name] = append(mdata[hf.Name], v)` for each header field, then
-`metadata.NewIncomingContext(s.ctx, mdata)`): a `metadata.MD` (a map) whose contents are `f`, with one
-key per header field name, lower case (HTTP/2 header names are), each key with at least one value.
-(Likewise grpc's `ServeHTTP` transport, which etcd also serves through: `internal/transport/
-handler_server.go:116-135, 413` builds the map with `metadata.Pairs`, lower-casing each key, each with at
-least one value. Independent attack, `/shared/tmp/perheap/attack-step0.md`.)
-Nothing writes the map after: grpc hands it only to an `InTapHandle` (etcd's server installs none;
-`examples/axiomcx/perheap`) and stores it under its unexported key; a program's own context type can be
-handed that key by `Value` and reach the map (the attack's stash test,
-`/shared/tmp/perheap/c1a/attack-fic.md`), but nothing hands verified code ownership of the map, so the leaf
-reads as persistent facts no verified code can invalidate. An `IProp` of the heap whose names it takes
-(`hG`): its producers are the posts of grpc's model (`grpcAccepted`, `srvRawStreamIs`'s `libCtxOk`),
-never code with Lean semantics; no law relates two of them. -/
-opaque metadata.transportMDRaw [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+/-- **An `MD` grpc's server transport made, holding `f`** (persistent; a definition since 2026-12-02,
+#81 S1: until then an opaque, trusted leaf with no law): `v` is a `metadata.MD` (a map, non-nil) frozen
+read-only (`↦$□`, each key's slice `↦*□`) whose contents are `f`, every key lower case
+(`rawKeyLower`) with at least one value. What the model's server transport makes
+(`models/grpc/model_transport.go`, `operateHeaders`: `mdata[hf.Name] = append(mdata[hf.Name], v)` for
+each header field, then `metadata.NewIncomingContext(s.ctx, mdata)`, nothing writing the map after),
+as grpc-go v1.84.0's (`internal/transport/http2_server.go`, `operateHeaders`; HTTP/2 header names are
+lower case) and its `ServeHTTP` transport's (`handler_server.go:116-135, 413`, `metadata.Pairs`) do.
+Being read-only, it is a fact no code can invalidate: a program's own context type can be handed the
+map by `Value` (`/shared/tmp/perheap/c1a/attack-fic.md`), but nothing can write a discarded map. -/
+def metadata.transportMDRaw [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] (v : GoInterface)
-    (f : GoString → Option (List GoString)) : IProp GF
+    (f : GoString → Option (List GoString)) : IProp GF :=
+  iprop(□ ∃ (mp : Loc) (ms : GMap GoString GoSlice),
+    ⌜v = interface.mkOk google_golang_org.grpc.metadata.MD.ty #mp⌝ ∗
+    ownMap mp DFrac.discard ms ∗
+    ⌜∀ k, (ms !! k).isSome = (f k).isSome⌝ ∗
+    ([∗map] k ↦ sl ∈ ms, sl ↦*□ ((f k).getD [])) ∗
+    ⌜∀ k vs, f k = some vs → metadata.rawKeyLower k ∧ vs ≠ []⌝)
+
+instance metadata.transportMDRaw_persistent [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
+    (v : GoInterface) (f : GoString → Option (List GoString)) :
+    Persistent (metadata.transportMDRaw (GF := GF) v f) := by
+  unfold metadata.transportMDRaw; infer_instance
 
 section defsLC
 variable [GooseExts] [GooseSemantics] [GooseInterp]

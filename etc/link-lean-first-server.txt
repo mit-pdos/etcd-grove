@@ -638,7 +638,7 @@ traceutil_Trace__LogWithStepThreshold: traceutil_Trace__logInfo zap_Logger__Info
 # proved since S4b, 2026-10-24, over Perennial's sort.SearchStrings).
 zap_ByteString:
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
-metadata_FromIncomingContext:
+metadata_FromIncomingContext: strings_ToLower
 auth_hasRootRole:
 auth_redactToken:
 auth_authStore__AuthInfoFromTLS:
