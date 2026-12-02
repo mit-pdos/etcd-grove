@@ -572,7 +572,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- are not used yet: R2b-1's stage 4)
   -- (P5, 2026-11-25: until then the WAL's durability allocated here, `wal.bootOk_start`) the opened
   -- WAL's fresh records, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwct⟩
+  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwct, %Hwgeo⟩
   -- (CS-6, 2026-12-02) the WAL area's keep (`srvWalKeep`): the open share's area facts with the crash token
   ihave Hwk := storage_walOpen_keep (GF := GF) hw 1 $$ [Hwalo Hwct]
   · iframe Hwalo Hwct
