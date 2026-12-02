@@ -33,6 +33,7 @@
 roots ^QuePaxa/Proof/raxos/
 axiom Perennial.encoding.gob.wp_initialize'
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
+axiom Perennial.github_com.go_redis.redis.v8.wp_initialize'
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
 axiom Perennial.math.rand.Seed.wp_proof
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
