@@ -1262,7 +1262,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, h122, h123, h124, h125, h126, h128, h129, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, h122, h123, h124, h125, h126, h128, h129, h134, h135, h136, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1308,6 +1308,11 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `WaitFast.lean` (h128) | **`waitingExcludesFast`** (Lemma 12) under `[LawfulEpCmd C]`, no induction but `OwnRep`: **`WaitFast.ownRep_reachable`** (an owner's pre-accept of its own instance reports its initial attributes, `v = ⟨c, s, d⟩`: `hPropose_own`; a PreAccept's receiver is never its instance's owner, `hPreAccept_ev` + `ballots_owner` + `msg_row_lt` + `no_self_sends`). Counting: `R` = acceptors of the wait's `rset Q` (each pre-accepted `x'` reporting `d'`: A-rok 4, `rset`'s filter, `initUnique`), `F = x.q :: P` (A-fastQ), `x'.q`; pairwise disjoint by Inv. 8 (`preAcceptsCover`) and `reaches57`; `x'.q :: (R ++ F)` nodup below `n`, so `k ≤ e - 1 ≤ n - f - e`. **`waitingExcludesFast_reachable`** (the `Inv` conjunct). Axioms: propext, Classical.choice, Quot.sound |
 | `Laws.lean` (h129 addition) | the field `noop_isNone` of `LawfulEpCmd`; **`isNop_noop`** (`isNop noop = true`). `ValidateFinds.lean`: every `hnop : isNop noop = true` binder dropped (the one use is `isNop_noop`), so **`validateFinds_reachable [LawfulEpCmd C] (S) (hR) : validateFinds S`** takes no extra hypothesis |
 | `OriginInv.lean` (h129) | **`decidedOrigin_reachable`** (Props. 17-18, the `Inv` conjunct, under `[LawfulEpCmd C]`). The conjunct is its own invariant (`OI.Org S x v` reads events only). Per block (Payload.lean's shape over a predicate `P : InstId → Val C → Prop`, at the top the post-state's `Org`): `ZOK P os` (every accepted/committed event and Accept/Commit of `os` has a `P` value, or its `recAccept` is in `os`: l. 64/73), state `ZSt P σ` (every reply at ≥ ACCEPTED a bookkeeping holds has a `P` value) carried by Reps.lean's `RK` (`ZSt.of_rk`) and `hPrepareReply`'s append (`ZSt.modLb_app`); at the step's start by `RepInv` + A-rok 1 + the IH (`zst_pre`). Writers: copies (IH); fast path `FastCase` + `fast_new` ⇒ A-fastQ at the pre-state ⇒ `union_of_fastQ`; slow path `SlowCase` + **`slow_new`** (`lbPA_reachable`'s `L`, the coordinator's own pre-accept and the delivered replier, new as in `fast_new`; `initUnique` for payloads; `mergeAll_union` + `foldl_append`); `hAcceptReply` by `lbAcc_reachable` (both values are `lbVal lb`, accepted at β); `recoveryAcceptNop` by `isNop_noop`. Axioms: propext, Classical.choice, Quot.sound |
+| `Safe.lean` (h136) | **Strict VB**: `Safe.VBs` (a RecoverOK reports `vballot < ballot`), **`Safe.vbs_reachable`** (Chosen.lean's VB with `<`: `NewSt`'s `r.bal < e.ballot`). The static half of Paxos safety, from history-only hypotheses: `Safe.AJ` (an Accept's justification: initial ballot, or a `recQuorum` at `b` and one case per recovery line: l. 53-55 decided reply at `bmax`; undecided at `bmax` and l. 56/79 (`x.q` answered undecided), l. 57/59-60 (`|rset| < |Q| - e`), l. 64/72-73 (head of `rset`), l. 65/70/74 (`NoFastW`: a committed non-Nop conflicting `y ∉ D` without `x`; or `y`'s initial triple conflicting, `x ∉ d'`, and `y.q ∉ Q ∧ |rset| ≤ |Q| - e` (Lemma 11) or a `waitingSent y k`, `k > n-f-e` (Lemma 12)), l. 76-78 (a decided reply)); `JustInv S` (every `acceptIssued` has `AJ`); `FX` (a fast commit is `x.q`'s `committed x x.q v`, and `x.q` never `accepted x x.q _`); `FNN` (fast payload not a Nop). **`Safe.accept_safe`** (`[LawfulEpCmd C]`, Reachable, JustInv, FX, AChosen, visibility, FNN ⇒ every Accept at `b'` carries every value slow-chosen at `b ≤ b'` and the fast value; strong induction on `b'` via `accept_safe_lt`), **`chosenSafe_of`**, **`fastSafe_of`**, **`agreement_of`** (chosenSafe + fastSafe + AChosen), **`agreement_ackSound`** (with `ackSound_of_safe`). **`Safe.fnn_reachable`** (FNN of every reachable system: `ownNN_reachable`, an owner's pre-accept of its instance is a proposal batch, `isNop_props` from Step.propose's premise). Helpers: `fast_unique`, `slow_acc`, `init_accept` (an Accept at an initial ballot is `x.q`'s acceptance at `x.q`), `noSlow` (`noSlowBelow_reachable` from `decidedAtMax Q = false` alone: its proof reads nothing else), `fq_rset` (fast-quorum members of an undecided Q are in `rset Q`), `nofast_b1` (Lemma 11's count: `y.q` is in the fast quorum, Inv. 8 at `y.q` with `OwnRep`). Axioms: propext, Classical.choice, Quot.sound. |
+| `VisVP.lean` (h135) | **VP** (ValidateOK provenance): `VPInv` (every ValidateOK `m` sent: its acceptor logged `validated m.x m.ballot c s d m.inv`). `NVK` (no ValidateOK among the outputs; Ack.lean's `NA` blocks copied for the kind `validateOK`, plus `hAccept_nvk`), `VokOut`/`hValidate_vok` (validateHere's reply is `⟨σ.id, x, b, inv⟩` beside its event; A-id). **`vpInv_reachable`** |
+| `VisCover.lean` (h135) | **VC**: an earlier registering event (pre-accept or validation, `Ev.regOf`) of `p` is covered by `p`'s later pre-accept of a conflicting other instance. `step_pv` (one case analysis per step giving `PAOK`, `PAOne` and `VO` of the same outputs), `VCP` on list splits (ValidateFinds' `VFP` shape), `two_new` (two registering outputs of one step: both pre-accepts of one instance, or impossible by `VO`). **`vc_reachable`** (by history index `j < i`) |
+| `VisRA.lean` (h135) | **RA**: **`recAccept_reachable`** — a `recAccept x b v` of `l` stands on a nodup list `V`, `|V| ≥ n - f`, each member validated `x` at `b` reporting an `inv` every key of which `l` logged committed with a Nop or with `x` in its deps; and `l` validated `x` at `b` with `v`. LbQ2.lean's shape over `A` (the final system's events): per record `VRec` = bookkeeping `VLb` ((u) counted acceptors' validations with `inv` keys ⊆ `lb.inv`, `addInvalidating` keeps keys; (f) flagged ⇒ `qSize ≥ n - f`, `validateOKs` nodup, `β ≠ x.q`, `l`'s own validation of the value; (w) waiting ⇒ `qSize ≤ |validateOKs|`) and a committed record's commit logged (Recorded's `SRrec` commit part, carried here because `endWait` reads it at intermediate states); per block `VB`; `hValidate` takes VU (`vm`) for `validateHere`'s overwrite, `recoverFromQuorum` its record `< COMMITTED` (recoveryLB). `raInv_reachable` |
+| `Visibility.lean` (h135) | **`visibility_of_agreement [LawfulEpCmd C] (S) (hR : Reachable S) (hag : agreement S) : visibility S`** — at one state. `side` (by `decidedOrigin`: `n - f` replicas each with `PE`: a pre-accept whose deps the value covers (`inDeps_union`, A-deps) or a validation of the value (RA + `initUnique`) with resolved `inv`); `quorum_meet`; `pair`: pre×pre `preAcceptsCover`; val × earlier event `vf_side` (`validateFinds`, then `agreement` turns a resolved/committed `y` into the committed value, not a Nop); val × later pre-accept VC. `Results.lean`'s `epaxosStar_model_safe` drafted as a comment at the end of the file |
 | `Chosen.lean` (h129) | **A-chosen**, as a step lemma: **`aChosen_step`** (`Reachable S → AChosen S → chosenSafe S → fastSafe S → Step S S' → AChosen S'`, Ack.lean's `AChosen`) and **`aChosen_init`**; in the final induction prove `chosenSafe`/`fastSafe` of the pre-state first (as `ackSound`). Same block shape as OriginInv over `P : InstId → Int → Val C → Prop` (`COK P i os`: every committed event/Commit is `P` at its ballot, or `fastCommit`ted in the same outputs at the owner `i`: `FA`; state `CSt`: replies at ≥ COMMITTED have `P` at the bookkeeping's ballot, carried by `RK`). Writers: `hCommit` (IH), fast path (`FastCase` ⇒ lbPA's `x.q = l`, so the `fastCommit` output is `fastCommitted` in the post-state), `recoveryCommit` from a reply (A-rok 1 + **`VB`**), `hAcceptReply` (**`AC.acc_chosen`**: `lbAcc_reachable` + `lbAccCount_reachable` + the delivered replier, new by its stream; A-ack weak at each: all accepted at β ⇒ `slowChosen x β` (A-one for the value), else one committed `v''` at `b' ≤ β` ⇒ IH and `commitDom_of` ⇒ `v'' = lb`'s value). New auxiliary fact **`recReply_vballot_le`** (`AC.VB`: every RecoverOK has `vballot ≤ ballot`; Rok.lean's `QKP`/`QKQ` per handler, `NewSt` + A-bal's `vbal ≤ bal`), needed for `b₀ ≤ β` at `recoveryCommit`. No `LawfulEpCmd` needed. Axioms: propext, Classical.choice, Quot.sound |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
@@ -1604,6 +1609,58 @@ Lessons (h128):
 - (h129) `Ch.le (hI …) hle`, not `(hI …).le`: the IH's type is the unfolded `AChosen` body (`Or`), so field
   notation looks for `Or.le`.
 
+**Finding (h134): `fastSafe` and `agreement` are false of the M1 model with a NONE-op proposal.** A proposed batch of one
+NONE-op command is `isNop`; `invalidating` skips committed Nop payloads, so a conflicting `y` commits at l. 64
+without `x` in its deps, and a later recovery of `x` sees `y` committed (l. 65) and commits `nopVal` while `x.q`
+fast-committed the NONE batch (n = 5, e = 2; trace in helper h134's design notes). Harmless to the store (NONE
+executes nothing), but Agreement as stated fails. Lead decision (#76 7353021474): a premise on `Step.propose`,
+discharged in M3 from the driver (GET/PUT/SCAN only); `nonissues/epaxos-star-none-op-proposal-breaks-agreement.md`.
+
+**M1 change (lead decision, h134's finding):** `Step.propose` takes `∀ p ∈ props, EpCmd.isNone p.cmd = false`
+(`Sys.lean`, docstring cites the trace); every `propose` case pattern got a sixth binder (34 files),
+`Replay.lean`'s `exec1` checks the premise (the replays still run: all propose `PUT`). M3 discharges it
+from the driver (`examples/epaxosnet` proposes GET/PUT/SCAN only). Non-issue:
+`nonissues/epaxos-star-none-op-proposal-breaks-agreement.md` (blocks-proof: no).
+
+**Left for chosenSafe/fastSafe/agreement/ackSound** (the inductive half; with it the final induction gets
+them at the post-state from `aChosen_step` + the static half):
+1. `JustInv` by induction: per block (OriginInv's `ZOK P os` shape, `P = AJ S'`) at the `recoveryAccept`
+   call sites. State facts: `recoverFromQuorum` from LbQ2's `Pre`/`QSt` (Q a recQuorum, bmax = `bmaxOf`,
+   the guards give cD / l. 56 (uO via `q_undec`) / u2 / G for l. 58); `hValidateOK` l. 64 (u3 from `G`),
+   l. 65 (u4: needs **lb.inv provenance**: every entry of `lb.inv` was reported, with that status, by some
+   `validateOKs` member's `validated x β c s D inv_p` (h135's VP gives the ValidateOK ↔ event link;
+   h135's VSt (u) is the other direction, keys of `inv_p` ⊆ keys of `lb.inv`), plus a **validated-event
+   soundness** invariant: each `(q,i,st) ∈ inv_p` has `y ≠ x`, `y ∉ D`, and `st ≥ COMMITTED` ⇒ `p` logged
+   `committed y _ vy` non-Nop, `vy.cmds ⋈ c`, `x ∉ vy.deps`, else `initOf y c' s' d'`, `c' ⋈ c`, `x ∉ d'`
+   (`invalidating` read at validateHere's pre-state: A-commitEv, A-init)); `endWait` l. 70 (local record
+   committed: A-commitEv at an intermediate state, h135's `SRec`), l. 72-73 (u3), l. 74 (A-waitK +
+   entry facts), l. 76-79 (uO/u5 from the late reply in `prepareReplies`, Reps.lean). A waiting lb's
+   entries are all `< COMMITTED` (frozen at l. 65's check) — or use the entry's committed facts directly.
+2. `FX` by induction: (i) the fast path's outputs hold `committed x lastTriedBallot v` with
+   `lastTriedBallot = x.q` (LbPA's PAOK); (ii) exclusivity: new fastCommit with an older `accepted x x.q`
+   at `x.q`: One's `Held` (own acceptance at `x.q` ⇒ lb at `x.q` is ≥ ACCEPTED) vs FastCase's
+   `isPreAccepted lb.status`; new `accepted x x.q` with an older fastCommit: stableDecided (status ≥
+   ACCEPTED) vs the slow path's `isPreAccepted r.status` guard; `hAccept` at ballot `x.q` impossible
+   (owner `x.q`, no self-sends); `recoveryAccept` never at an initial ballot (`recoveryLB` refuses
+   `isInitialBallot`; AccProv). Same-step pairs (fast path + checkWaiting) need the latter.
+
+(h135) - No finding against the model: visibility holds as §11.4 states it, given `agreement` of the same
+  state. It is NOT provable at one state from the existing conjuncts alone: the recAccept case needs a
+  history fact (which replicas validated, and what the coordinator's `I` resolved: RA), and
+  "validation, then pre-accept" needs an ordered cover (VC; `preAcceptsCover` is pre-accept × pre-accept
+  only). Both are small inductions; RA needed VP (ValidateOK provenance).
+- h134's finding (a client NONE batch breaks agreement) does not touch this proof: visibility's own
+  premises exclude Nop values, and every Nop case inside (validateFinds' "committed as a Nop",
+  l. 72's resolved entries) is closed by `agreement`. Only the hypothesis `agreement S` is used; once
+  agreement is proved under the new `Step.propose` premise, visibility follows unchanged.
+- (h135) `refine VB.seq (lemma (h0.setInst_lb … _ rfl …) …) (fun h => tail h)` fixed the `_` record to
+  the old one (the eager-`rfl` lesson again); `refine VB.seq ?rq (fun h => tail h)` then `apply lemma`
+  and `case hS => …` works (the tail's type fixes the intermediate state first).
+- (h135) After `cases h1 : inDeps D y` the goal's occurrences are replaced by `false`: a helper `have`
+  stated with `inDeps D y` in its conclusion no longer matches; state helpers on the other disjunct.
+- (h135) `simp only at h` "made no progress" when the hypothesis has no literal-record projections
+  (a `split`-produced guard already reduced): drop it.
+
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
 1. ~~A-id, A-crt, A-named, A-evInst, `ownRowFresh`, `preAcceptOnce`~~ (done, `Names.lean`);
@@ -1696,9 +1753,9 @@ in roughly this order, each with a file like `Ballots.lean`:
    and works; a `have` over a `_` record still fails: name the hole (`refine ⟨(cw_ik ?h1 x alive).1, …⟩`,
    then `exact` it). Structure-valued invariants (`InitInv`) are not unfolded for `{ S with net := … }`:
    rebuild them, `⟨hI.st, hI.ev, hI.msg⟩`.
-5. `chosenSafe`, A-chosen (step lemma `aChosen_step` done, `Chosen.lean`, h129: needs `chosenSafe`/`fastSafe` of the pre-state, so it joins the final induction with them), `agreement`, `ackSound` (`ackSound_of_safe`);
+5. `chosenSafe`, `fastSafe`, `agreement`, `ackSound`: one-state proofs from `JustInv`/`FX`/`visibility` done (`Safe.lean`, h136), the inductions and the cycle with `visibility` left (h136's list above); A-chosen (step lemma `aChosen_step` done, `Chosen.lean`, h129: needs `chosenSafe`/`fastSafe` of the pre-state, so it joins the final induction with them), `agreement`, `ackSound` (`ackSound_of_safe`);
 6. ~~A-fastQ, `fastSeen`~~ (done, `FastQ.lean`, `FastSeen.lean`, h125), `fastSafe`, ~~`waitingExcludesFast`~~ (done, `WaitFast.lean`, h128; A-lb past l. 57 in `LbQ2.lean`), ~~`validateFinds`~~ (done, `ValidateFinds.lean`, h126, with the `noop` law: finding above), ~~`decidedOrigin`~~ (done, `Origin.lean` h126, `OriginInv.lean` h129);
-7. ~~`preAcceptsCover`~~ (done, `Cover.lean`, h121), `visibility` (after item 6; `ua_cover`/`cover_new` ready) (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
+7. ~~`preAcceptsCover`~~ (done, `Cover.lean`, h121), `visibility` (`visibility_of_agreement`, `Visibility.lean` and `Vis*.lean`, h135; needs `agreement` of the same state) (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
    `deps[x.q]` to `≥ x.i` for a conflicting registration);
 8. `Results.lean`: `epaxosStar_model_safe` (Agreement, Visibility; `#print axioms`), and
    `etc/tcb-collections/epaxos-star.txt`.
