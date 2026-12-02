@@ -1,10 +1,42 @@
-# Project dsv-swiftpaxos (etc/goose.py): `github.com/google/uuid` v1.3.1 from its model, models/uuid
-# (v1.3.1's code; `NewRandom`'s bytes from goose's `primitive.RandomUint64`, `MODEL:`; models/README.md).
-# (dsv-retire-2, 2026-11-25, mit-pdos/etcd-grove#49 step 2; until then names and types only, `New`,
-# `UUID.ID` and the initializer trust-boundary axioms.) What the kit calls, with bodies: `New`, its
-# callees `NewRandom` and `Must`, and `UUID.ID`; the model's one package variable `xvalues` (an array
-# literal), so that the initializer is translated whole. The rest (parsing, formatting, marshaling,
-# SQL) names only; the imports cut to those the translated bodies call.
-translate = ["!*", "New", "NewRandom", "Must", "UUID.ID", "xvalues"]
-imports = ["!*", "encoding/binary", "github.com/goose-lang/primitive"]
+# Project swiftpaxos (etc/goose.py): `github.com/google/uuid` v1.3.1, the real module (the version the
+# swiftpaxos go.mod requires; Perennial's crypto/rand plan, notes/crypto-rand-reader-plan.md §9,
+# 2026-12-02). Until then from its model, models/uuid (`NewRandom` over goose's
+# `primitive.RandomUint64`; dsv-retire-2, 2026-11-25), and before that names and types only, `New`,
+# `UUID.ID` and the initializer trust-boundary axioms. What the swiftpaxos client calls, with bodies:
+# `New`, its callees `NewRandom` (`!poolEnabled`: `NewRandomFromReader(rander)`, an `io.ReadFull` of
+# `crypto/rand.Reader`; else `newRandomFromPool`, unreachable while `poolEnabled` stays false: only
+# the untranslated `EnableRandPool` sets it), `NewRandomFromReader`, `newRandomFromPool` and `Must`,
+# and `UUID.ID`; the package variables with their initializers (`rander = rand.Reader`, constants,
+# the array literal `xvalues`, zero values (`Nil`, the pool's, version 1's state), the function value `timeNow = time.Now`), so that the
+# initializer is translated whole, but those skipped below. The rest (parsing, formatting,
+# marshaling, SQL, versions 1, 2, 3, 5) names only; the imports cut to those the translated
+# declarations use.
+translate = ["!*", "New", "NewRandom", "NewRandomFromReader", "newRandomFromPool", "Must", "UUID.ID",
+  "randPoolSize", "Nil", "xvalues", "rander", "poolEnabled", "poolMu", "poolPos", "pool",
+  "timeMu", "lasttime", "clockSeq", "timeNow", "nodeMu", "ifname", "nodeID", "zeroID"]
+imports = ["!*", "encoding/binary", "crypto/rand", "io", "sync", "time"]
 translate_types = true
+
+# --- skipped package variables ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a
+# reference to one from translated code, so no verified code reads them; each reason says why not
+# running the initializer is unobservable.
+[[skip]]
+names = ["NameSpaceDNS", "NameSpaceURL", "NameSpaceOID", "NameSpaceX500"]
+reason = """
+`Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil
+error (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in
+`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its
+variable (every Go program importing uuid runs it at start)."""
+[[skip]]
+names = ["jsonNull"]
+reason = """
+A conversion of a constant, `[]byte("null")` (null.go): an allocation with no call; it terminates,
+cannot panic and has no effect beyond its variable."""
+[[skip]]
+names = ["interfaces"]
+reason = """
+A zero value, `var interfaces []net.Interface` (node_net.go): nil, no allocation and no call. Skipped
+rather than translated because its type is `net`'s, which would make uuid import `net` for a variable
+that only the untranslated `node_net.go` reads."""
+# --- end of skipped package variables ---

@@ -5465,19 +5465,24 @@ def ext_shared(q):
     return code_module(q).startswith('Perennial.')
 
 
-def lb_term(q, hin):
+def lb_term(q, hin, args=None):
     """A proof of `∀ σ0, {{ ownInitLb g σ0 }} q.initialize' #() {{ ... }}` (`hin`: its
-    `GetIsPkgInitProp`)."""
+    `GetIsPkgInitProp`; `args`: the premises its `wp_initialize'` takes first, a configuration's
+    `init_args`)."""
     assert q not in ASSUMED, q
     if external(q):
+        thm = f'({init_thm(q)} {args})' if args else init_thm(q)
         if ext_shared(q):
             EXT_SHARED[q] = code_module(q)
         else:
             EXT_RECORD[q] = code_module(q)
             _EXT_CALL.add(q)
         return (f'(EtcdGrove.initLb_of_spec pkg_id.{q} _root_.Perennial.{q}.initialize\'\n'
-                f'      EtcdGrove.ExternalInit.{ext_ctor(q)} {init_thm(q)} _ {hin})')
-    return f'(_root_.Perennial.{q}.wp_initialize\'_lb _ {hin})'
+                f'      EtcdGrove.ExternalInit.{ext_ctor(q)} {thm} _ {hin})')
+    # (uuid-real, 2026-12-02) a generated initializer with premises (`premises`) is called only by
+    # hand-written proofs (google/uuid's, by swiftnet's `BootLinked.lean`)
+    assert not {**SPECIAL, **WT_SPECIAL}.get(q, {}).get('premises'), (q, 'its premises are not passed')
+    return f'(_root_.Perennial.{q}.wp_initialize\'_lb {args + " " if args else ""}_ {hin})'
 
 
 def pkginfo_imports(p):
@@ -5808,8 +5813,16 @@ def _gen(p, cfg=None):
     body_L = f'EtcdGrove.regResL (GF := GF) {qs_lit(body_rl)}' if form == 'self' else \
         'EtcdGrove.regResL (GF := GF) regQs'
     st = f'pkg_id.{p}'
+    # (uuid-real, 2026-12-02) premises of the initializer's proof (`premises`: binders, taken first
+    # by both theorems; `premise_args`: their names), passed to the imports' `wp_initialize'` that
+    # take them (`init_args`: an import -> its arguments): google/uuid's `fips140` condition, which
+    # `crypto/rand`'s initializer needs
+    prem = cfg.get('premises', [])
+    prem_b = ''.join(f'{b} ' for b in prem)
+    init_args = cfg.get('init_args', {})
+    assert not prem or form == 'lb', p
     if form == 'lb':
-        A('theorem wp_initialize\'_lb (get_is_pkg_init : GoString → IProp GF)')
+        A(f'theorem wp_initialize\'_lb {prem_b}(get_is_pkg_init : GoString → IProp GF)')
         A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) (σ0 : GMap GoString Bool) :')
         A('    {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}')
         A(f'      (App (Val initialize\') (Val #()))')
@@ -5865,7 +5878,7 @@ def _gen(p, cfg=None):
             hin = f'Hinit{".2" * idx}.1'
             xrl = [] if (external(x) or x in ASSUMED) else res_list(x)
             if form == 'lb':
-                A(f'  wp_apply {lb_term(x, hin)} _ $$ Hown as ⟨Hown, #Hd{idx}⟩')
+                A(f'  wp_apply {lb_term(x, hin, init_args.get(x))} _ $$ Hown as ⟨Hown, #Hd{idx}⟩')
             elif xrl:
                 # (mustreg) an import with some of the list's packages: the others passed on
                 A(f'  wp_apply (EtcdGrove.initResL_sub _ ({body_L})')
@@ -5935,7 +5948,7 @@ def _gen(p, cfg=None):
     else:
         A('/-- Perennial\'s form with the rights to register the closure\'s metric names (decision D16),')
         A('from `wp_initialize\'_res`. -/')
-    A(f'theorem wp_initialize\' (get_is_pkg_init : GoString → IProp GF)')
+    A(f'theorem wp_initialize\' {prem_b}(get_is_pkg_init : GoString → IProp GF)')
     A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) :')
     if form == 'lb':
         A('    {{ ownInitializing get_is_pkg_init }}')
@@ -5945,7 +5958,8 @@ def _gen(p, cfg=None):
     A('    {{ RET #(); ownInitializing get_is_pkg_init ∗')
     A(f'        isPkgInit (PROP := IProp GF) {st} }}}} :=')
     if form == 'lb':
-        A('  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize\'_lb get_is_pkg_init Hinit)')
+        pa = cfg.get('premise_args', '')
+        A(f'  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize\'_lb {pa + " " if pa else ""}get_is_pkg_init Hinit)')
     else:
         A('  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize\'_res get_is_pkg_init Hinit)')
     A('')
@@ -7041,14 +7055,35 @@ GODS = [f'github_com.emirpasic.gods.{p}' for p in
 def swift_special(g):
     """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
-    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    # (uuid-real, 2026-12-02) google/uuid v1.3.1 (until then its model, models/uuid, whose one variable
+    # was the array literal `xvalues`): its fact, `rander` and `poolEnabled` hold `crypto/rand.Reader`'s
+    # value and `false` for good (`Base.lean`); `crypto/rand`'s initializer takes the `fips140`
+    # condition (Perennial's crypto/rand plan, decision Q1), so this one does too (`premises`)
     SPECIAL['github_com.google.uuid'] = dict(
-        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
-(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
-v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
-trust-boundary axiom).''',
-        alloc_types={'xvalues': 'GoArray w8 256'},
-        before={'xvalues': ['try wp_auto']},
+        doc='''Its fact (`Base.lean`): `rander` holds the default reader (`crypto/rand.Reader`'s value) and
+`poolEnabled` holds `false`, for good (only the untranslated `SetRand`, `EnableRandPool` and
+`DisableRandPool` write them). Its initializer allocates its variables, initializes its imports
+(`encoding/binary`, `sync`, `time`, `io`, `crypto/rand`) and runs its variables' translated
+initializers (`timeNow = time.Now`, `xvalues`' array literal, `rander = rand.Reader`, `poolEnabled =
+false`, `poolPos = randPoolSize`). It takes the condition on `GODEBUG`'s `fips140` setting
+(`Hfips`) that `crypto/rand`'s initializer takes (Perennial's `crypto.rand.initialize'.spec`: it runs
+`crypto/internal/fips140`'s). (google/uuid v1.3.1 since 2026-12-02; until then its model, models/uuid,
+whose one variable was `xvalues`; until dsv-retire-2, 2026-11-25, names only, its `wp_initialize'` a
+trust-boundary axiom.)''',
+        premises=['(Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")'],
+        premise_args='Hfips',
+        init_args={'crypto.rand': 'Hfips'},
+        alloc_types={'xvalues': 'GoArray w8 256', 'Nil': 'github_com.google.uuid.UUID',
+                     'nodeMu': '_root_.Perennial.sync.Mutex', 'ifname': 'GoString',
+                     'nodeID': 'GoArray w8 6', 'zeroID': 'GoArray w8 6',
+                     'timeMu': '_root_.Perennial.sync.Mutex', 'lasttime': 'w64', 'clockSeq': 'w16',
+                     'timeNow': 'GoFunc', 'rander': 'GoInterface', 'poolEnabled': 'Bool',
+                     'poolMu': '_root_.Perennial.sync.Mutex', 'poolPos': 'w64',
+                     'pool': 'GoArray w8 256'},
+        before={'timeNow': ['ihave #HcrR := _root_.Perennial.crypto.rand.isInitialized_access $$ {Hd:crypto.rand}',
+                            'iunfold _root_.Perennial.crypto.rand.isInitialized at HcrR'],
+                'xvalues': ['try wp_auto']},
+        finish=['ipersist Hrander', 'ipersist HpoolEnabled', 'iframe Hown', 'is_pkg_init_finish'],
         # the literal's 256 nested `Let`s
         rec_depth=100000, heavy=True)
     SPECIAL[f'{SWIFT}.dlog'] = dict(

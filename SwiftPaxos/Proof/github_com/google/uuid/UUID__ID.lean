@@ -1,7 +1,8 @@
 /-
 `u.ID()` on a `UUID` value returns some `uint32` (`github_com.google.uuid.UUID.ID.spec`,
 `Dsverify/Proof/github_com/imdea_software/swiftpaxos/lib/LibSpecs.lean`), **proved** from uuid's
-translation (its model `models/uuid`, v1.3.1's `dce.go` verbatim, dsv-retire-2, #49 step 2): `func
+translation (v1.3.1's `dce.go`: from its model `models/uuid`, which kept it verbatim, since
+dsv-retire-2, #49 step 2; from the real module since 2026-12-02): `func
 (uuid UUID) ID() uint32 { return binary.BigEndian.Uint32(uuid[0:4]) }`: a `UUID` is a `[16]byte`
 value, copied to a local, so the slice is in range; `BigEndian` is `encoding/binary`'s initialized
 global (from `isPkgInit uuid`, the precondition it gained then: ledger `notes/specs-only/ledger.md`,
