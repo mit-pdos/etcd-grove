@@ -1,0 +1,73 @@
+/-
+**`Finalize`'s restart arm: the cluster rows it leaves, and the version slot after `Recover`** (bootstrap
+restart S4-B, 2026-12-02; GitHub #34's restart plan). Lean-first. A defs module: the vocabulary of
+`Spec/.../etcdserver/bootstrappedCluster__FinalizeRestart.lean` and a lemma of its proof.
+
+- `bootClusterDoneR c be cid mem`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
+  cluster on a restart: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem` (the members `mem` those `Recover` read from
+  the backend). Not `Hmembers` (`srvMembersDir`) nor `Hisc` (`clusterApplyRest`): at a first start
+  `Finalize` takes them from the law `bootClusterRows.spec`, over the boot members; a restart's needs its
+  own law over the recovered members, which `bootstrap`'s restart (S5) applies to these rows;
+- `membership.rcVerSlot_recovered`: the lock's version slot of a version `Recover` loaded (nil, or a
+  read-only version whose rendering parses), at a fresh counter.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The cluster `c` after a restart's `Finalize`, as `bootOkR` names it** (see the file header): its
+rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, at the cluster id `cid`, on the backend at `be`, its in-memory
+members `mem`. -/
+def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : IProp GF :=
+  iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
+    "#Hcid" ∷ membership.clusterCid c cid ∗
+    "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
+    "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
+    "HclBe" ∷ clusterBeOn c be ∗
+    "Hmem" ∷ membership.clusterMem c mem)
+
+/-- **The version slot of a loaded version**: `c.version` nil (a counter at `0`) or a read-only version
+whose rendering parses (a counter at `1`), at a fresh counter. -/
+theorem membership.rcVerSlot_recovered (c vp : Loc) :
+    membership.rcVersionAddr c ↦ vp ∗
+      (⌜vp = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
+        vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ⊢
+    |==> ∃ γcv : GName, membership.rcVerSlot (GF := GF) c γcv := by
+  iintro ⟨Hv, Hor⟩
+  icases Hor with (%Hn | Hx)
+  · subst Hn
+    iapply membership.rcVerSlot_boot c
+    iexact Hv
+  · imod mono_nat_own_alloc 1 with ⟨%γcv, Ha, -⟩
+    imodintro
+    iexists γcv
+    unfold membership.rcVerSlot
+    iexists vp, 1
+    iframe Hv Ha
+    iright
+    isplitr
+    · ipureintro; rfl
+    iexact Hx
+
+end defs
+
+end EtcdGrove
+end Perennial
