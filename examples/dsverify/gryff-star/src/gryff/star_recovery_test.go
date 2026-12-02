@@ -46,22 +46,6 @@ func TestGFaultFree(t *testing.T) {
 	}
 }
 
-// TestGNoFastPath: at N = 4 and N = 5 the leader takes the slow path at its second PreAccept OK
-// (N/2 = 2), before the fast quorum's third (2F - 1 = 3) can count: a reply is counted only while
-// the instance is pre-accepted (the fork's G18), so no instance commits on the fast path.
-func TestGNoFastPath(t *testing.T) {
-	for _, n := range []int{4, 5} {
-		c := newCluster(t, n)
-		c.propose(0, cas(1, 0, 7))
-		c.settle(kind("PreAccept"))
-		c.settle(to(0))
-		if in := c.inst(0, 0, 0); in.Status != 3 /* ACCEPTED */ {
-			t.Fatalf("N = %d: leader's instance has status %d after every PreAccept reply:\n%s", n, in.Status, c.summary())
-		}
-		c.finish()
-	}
-}
-
 // TestGSlowLeaderAccept (N = 5): replica 0's PreAccept reaches 1 and 2 only; 0 is cut off. Replica 1
 // recovers with replies from 2 and 3: two copies equal to the leader's (count 2 = N/2) take the
 // Accept branch.
@@ -94,11 +78,11 @@ func TestGTryPreAccept(t *testing.T) {
 			c.recover(1, 0, 0)
 			c.settle(kind("Prepare"), toAny(2, 3))
 			c.settle(kind("PrepareReply"), fromAny(2, 3))
-			if k := c.count(kind("TryPreAccept")); k == 0 {
-				t.Fatalf("no TryPreAccept sent:\n%s", c.summary())
-			}
-			c.settle(kind("TryPreAccept"))
+			// gryff-star: no TryPreAccept any more; the recovery decides
 			c.finish()
+			if !committed(c.inst(1, 0, 0)) {
+				t.Fatalf("the recovery did not decide 0.0:\n%s", c.summary())
+			}
 		})
 	}
 }

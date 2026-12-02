@@ -54,6 +54,16 @@ type Instance struct {
   // fix (G16): the ballot at which the copy's current value (command, seq, deps, base) was
   // adopted (pre-accepted or accepted), as Paxos's accepted ballot; ballot is the promise
   vbal           int32
+  // gryff-star: EPaxos*'s initCmd and initDep (Fig. 3 l. 14-15, Fig. 5 l. 84-85): the payload and
+  // the attributes D = (seq, deps, base) of the instance's PreAccept or of the last Validate
+  // received (Gryff's base is part of D: notes/epaxos-optimized-quorum-plan.md §9.2); nil initCmds
+  // is the paper's bottom
+  initCmds       []state.Command
+  initSeq        int32
+  initDeps       [DS]int32
+  initBase       gryffproto.ValTag
+  // gryff-star: the largest k of a Waiting(id, k) received for the instance (Fig. 5 l. 74)
+  waitingK       int32
 }
 
 type instanceId struct {
@@ -61,42 +71,49 @@ type instanceId struct {
   instance int32
 }
 
-type RecoveryInstance struct {
-  cmds            []state.Command
-  status          int8
-  seq             int32
-  deps            [DS]int32
-  base gryffproto.ValTag
-  preAcceptCount  int
-  leaderResponded bool
-  vbal            int32 // fix (G16): the copy's vbal (the ballot at which it adopted the value)
-}
-
 type LeaderBookkeeping struct {
   clientProposals   []*genericsmr.Propose
-  maxRecvBallot     int32
-  prepareOKs        int
+  // gryff-star: the ballot at which this replica leads the instance: 0 for its own proposal
+  // (startPhase1), a recovery ballot (above every initial one) for a recovery
+  // (startRecoveryForInstance)
+  ballot            int32
+  // gryff-star: what it leads at that ballot: PREACCEPTED (Fig. 3 l. 19-25, collecting
+  // PreAccept replies), ACCEPTED (l. 34-36, collecting AcceptReplies), COMMITTED, or NONE (a
+  // recovery before its Accept or Commit: preparing, validating or waiting)
+  status            int8
+  // every PreAccept reply so far equals the initial attributes (Fig. 3 l. 22)
   allEqual          bool
   preAcceptOKs      int
+  preAcceptsSent    int
   acceptOKs         int
-  nacks             int
-  originalDeps      [DS]int32
-  committedDeps     []int32
-  recoveryInst      *RecoveryInstance
+  // gryff-star: the attributes the leader accepts or commits: on the slow path the union of the
+  // PreAccept replies (Fig. 3 l. 24: seq and deps by max, the base by its tag); in a recovery the
+  // candidate D of l. 59 (with its command cmds)
+  cmds              []state.Command
+  seq               int32
+  deps              [DS]int32
+  base              gryffproto.ValTag
+  // gryff-star: EPaxos*'s recovery (Fig. 5) at ballot: collecting RecoverOKs (preparing),
+  // collecting ValidateOKs (validating), or waiting at l. 69 (waiting). The recovery quorum Q is
+  // prepareReplies[0:qSize]; later RecoverOKs follow it (l. 76). rmax is |R_max|; inv* is the
+  // set I of (potentially) invalidating instances with their reported status; validateOKs[q]:
+  // q's ValidateOK is in.
   preparing         bool
-  tryingToPreAccept bool
-  possibleQuorum    []bool
-  tpaOKs            int
+  validating        bool
+  waiting           bool
+  prepareReplies    []*gryffproto.PrepareReply
+  qSize             int
+  rmax              int
+  validateOKs       []bool
+  nValidateOKs      int
+  invReplica        []int32
+  invInstance       []int32
+  invStatus         []int32
   committedTime     time.Time
   executedTime      time.Time
   blockStartTime    time.Time
-  depReadTime       []time.Time
   numReplicasExecuted int32
   repliedClient bool
-  // gryff-star (Γ2): the leader's initial attributes (originalDeps, originalSeq, originalBase),
-  // which the fast rule compares each reply with (EPaxos*'s initDep, Fig. 3 l. 22)
-  originalSeq   int32
-  originalBase  gryffproto.ValTag
 }
 
 type ExecuteOverwrite struct {
@@ -116,27 +133,23 @@ type EPaxosRMWHandler struct {
   commitShortChan       chan fastrpc.Serializable
   prepareReplyChan      chan fastrpc.Serializable
   preAcceptReplyChan    chan fastrpc.Serializable
-  preAcceptOKChan       chan fastrpc.Serializable
   acceptReplyChan       chan fastrpc.Serializable
-  tryPreAcceptChan      chan fastrpc.Serializable
-  tryPreAcceptReplyChan chan fastrpc.Serializable
+  validateChan          chan fastrpc.Serializable
+  validateOKChan        chan fastrpc.Serializable
+  waitingChan           chan fastrpc.Serializable
   executedChan chan fastrpc.Serializable
-  preAcceptOKReplyChan chan fastrpc.Serializable
-  acceptOKReplyChan chan fastrpc.Serializable
   prepareRPC            uint8
   prepareReplyRPC       uint8
   preAcceptRPC          uint8
   preAcceptReplyRPC     uint8
-  preAcceptOKRPC        uint8
   acceptRPC             uint8
   acceptReplyRPC        uint8
   commitRPC             uint8
   commitShortRPC        uint8
-  tryPreAcceptRPC       uint8
-  tryPreAcceptReplyRPC  uint8
+  validateRPC           uint8
+  validateOKRPC         uint8
+  waitingRPC            uint8
   executedRPC  uint8
-  preAcceptOKReplyRPC uint8
-  acceptOKReplyRPC uint8
   InstanceSpace         [][]*Instance // the space of all instances (used and not yet used)
   crtInstance           []int32       // highest active instance numbers that this replica knows about
   CommittedUpTo         [DS]int32     // highest committed instance per replica that this replica knows about
@@ -152,55 +165,48 @@ type EPaxosRMWHandler struct {
   instancesToRecover    chan *instanceId
   noConflicts bool
   PrevValTag            map[state.Key]gryffproto.ValTag
-  preAcceptOKs [][]int
-  acceptOKs [][]int
   executeOverwriteChan chan *ExecuteOverwrite
+  // gryff-star: not implemented (the non-leaders' commit by counting PreAcceptOK and AcceptOK
+  // broadcasts, which the deployment never enabled): the flag is kept and ignored
   broadcastOptimizationEnabled bool
   // EPaxos*'s f (quorums of n - f) and e (fast quorums of n - e) (Ryabinin, Gotsman, Sutra,
   // OPODIS'25, arXiv 2511.02743, Sec. 2 and 4): configureQuorums
   quorumF int
   fastE   int
+  // gryff-star: the recoveries this replica leads that wait for their potentially invalidating
+  // instances (Fig. 5 l. 69)
+  waitingRecoveries []*instanceId
 }
 
 func NewEPaxosRMWHandler(r *Replica, noConflicts bool, broadcastOptimizationEnabled bool) *EPaxosRMWHandler {
   e := &EPaxosRMWHandler{
-    r,
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE*3),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE*3),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE*2),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    make([][]*Instance, r.N),
-    make([]int32, r.N),
-    [DS]int32{-1, -1, -1, -1, -1},
-    make([]int32, r.N),
-    nil,
-    make([]map[state.Key]map[state.Operation]int32, r.N),
-    make(map[state.Key]map[state.Operation]int32),
-    make([]map[state.Key]int32, r.N),
-    make(map[state.Key]int32),
-    0,
-    0,
-    -1,
-    make(chan *instanceId, genericsmr.CHAN_BUFFER_SIZE),
-    noConflicts,
-    make(map[state.Key]gryffproto.ValTag),
-    make([][]int, r.N),
-    make([][]int, r.N),
-    make(chan *ExecuteOverwrite, genericsmr.CHAN_BUFFER_SIZE),
-    broadcastOptimizationEnabled,
-    0,
-    0,
+    R:                    r,
+    prepareChan:          make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    preAcceptChan:        make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    acceptChan:           make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    commitChan:           make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    commitShortChan:      make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    prepareReplyChan:     make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    preAcceptReplyChan:   make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE*3),
+    acceptReplyChan:      make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE*2),
+    validateChan:         make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    validateOKChan:       make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    waitingChan:          make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    executedChan:         make(chan fastrpc.Serializable, genericsmr.CHAN_BUFFER_SIZE),
+    InstanceSpace:        make([][]*Instance, r.N),
+    crtInstance:          make([]int32, r.N),
+    CommittedUpTo:        [DS]int32{-1, -1, -1, -1, -1},
+    ExecedUpTo:           make([]int32, r.N),
+    conflicts1:           make([]map[state.Key]map[state.Operation]int32, r.N),
+    maxSeqPerKey1:        make(map[state.Key]map[state.Operation]int32),
+    conflicts:            make([]map[state.Key]int32, r.N),
+    maxSeqPerKey:         make(map[state.Key]int32),
+    latestCPInstance:     -1,
+    instancesToRecover:   make(chan *instanceId, genericsmr.CHAN_BUFFER_SIZE),
+    noConflicts:          noConflicts,
+    PrevValTag:           make(map[state.Key]gryffproto.ValTag),
+    executeOverwriteChan: make(chan *ExecuteOverwrite, genericsmr.CHAN_BUFFER_SIZE),
+    broadcastOptimizationEnabled: broadcastOptimizationEnabled,
   }
   e.configureQuorums()
 
@@ -211,8 +217,6 @@ func NewEPaxosRMWHandler(r *Replica, noConflicts bool, broadcastOptimizationEnab
     e.conflicts1[i] = make(map[state.Key]map[state.Operation]int32,
       HT_INIT_SIZE)
     e.conflicts[i] = make(map[state.Key]int32, HT_INIT_SIZE)
-    e.preAcceptOKs[i] = make([]int, 2*1024*1024)
-    e.acceptOKs[i] = make([]int, 2*1024*1024)
   }
 
   for bf_PT = 1; math.Pow(2, float64(bf_PT))/MAX_BATCH_F < BF_M_N; {
@@ -228,33 +232,27 @@ func NewEPaxosRMWHandler(r *Replica, noConflicts bool, broadcastOptimizationEnab
   e.prepareReplyRPC = e.R.RegisterRPC(new(gryffproto.PrepareReply), e.prepareReplyChan)
   e.preAcceptRPC = e.R.RegisterRPC(new(gryffproto.PreAccept), e.preAcceptChan)
   e.preAcceptReplyRPC = e.R.RegisterRPC(new(gryffproto.PreAcceptReply), e.preAcceptReplyChan)
-  e.preAcceptOKRPC = e.R.RegisterRPC(new(epaxosproto.PreAcceptOK), e.preAcceptOKChan)
   e.acceptRPC = e.R.RegisterRPC(new(gryffproto.EAccept), e.acceptChan)
   e.acceptReplyRPC = e.R.RegisterRPC(new(epaxosproto.AcceptReply), e.acceptReplyChan)
   e.commitRPC = e.R.RegisterRPC(new(gryffproto.ECommit), e.commitChan)
   e.commitShortRPC = e.R.RegisterRPC(new(epaxosproto.CommitShort), e.commitShortChan)
-  e.tryPreAcceptRPC = e.R.RegisterRPC(new(epaxosproto.TryPreAccept), e.tryPreAcceptChan)
-  e.tryPreAcceptReplyRPC = e.R.RegisterRPC(new(epaxosproto.TryPreAcceptReply), e.tryPreAcceptReplyChan)
+  e.validateRPC = e.R.RegisterRPC(new(gryffproto.Validate), e.validateChan)
+  e.validateOKRPC = e.R.RegisterRPC(new(gryffproto.ValidateOK), e.validateOKChan)
+  e.waitingRPC = e.R.RegisterRPC(new(gryffproto.Waiting), e.waitingChan)
   e.executedRPC = e.R.RegisterRPC(new(gryffproto.Executed), e.executedChan)
-  e.preAcceptOKReplyRPC = e.R.RegisterRPC(new(gryffproto.PreAcceptOKReply),
-      e.preAcceptOKReplyChan)
-  e.acceptOKReplyRPC = e.R.RegisterRPC(new(gryffproto.AcceptOKReply),
-      e.acceptOKReplyChan)
 
   dlog.Printf("PrepareRPC: %d\n", e.prepareRPC)
   dlog.Printf("PrepareReplyRPC: %d\n", e.prepareReplyRPC)
   dlog.Printf("PreAcceptRPC: %d\n", e.preAcceptRPC)
   dlog.Printf("PreAcceptReplyRPC: %d\n", e.preAcceptReplyRPC)
-  dlog.Printf("PreAcceptOKRPC: %d\n", e.preAcceptOKRPC)
   dlog.Printf("AcceptRPC: %d\n", e.acceptRPC)
   dlog.Printf("AcceptReplyRPC: %d\n", e.acceptReplyRPC)
   dlog.Printf("CommitRPC: %d\n", e.commitRPC)
   dlog.Printf("CommitShortRPC: %d\n", e.commitShortRPC)
-  dlog.Printf("TryPreAcceptRPC: %d\n", e.tryPreAcceptRPC)
-  dlog.Printf("TryPreAcceptReplyRPC: %d\n", e.tryPreAcceptReplyRPC)
+  dlog.Printf("ValidateRPC: %d\n", e.validateRPC)
+  dlog.Printf("ValidateOKRPC: %d\n", e.validateOKRPC)
+  dlog.Printf("WaitingRPC: %d\n", e.waitingRPC)
   dlog.Printf("ExecutedRPC: %d\n", e.executedRPC)
-  dlog.Printf("PreAcceptOKReplyChan: %d\n", e.preAcceptOKReplyRPC)
-  dlog.Printf("AcceptOKReplyChan: %d\n", e.acceptOKReplyRPC)
   // verification workaround (B-R7): the executor goroutine is started by NewReplica once the
   // replica holds this handler (it reads only fields set before; a later start is one of the
   // schedules the earlier one allowed)
@@ -483,14 +481,6 @@ func (e *EPaxosRMWHandler) Loop(slowClockChan chan bool) {
       e.handlePreAcceptReply(preAcceptReply)
       e.R.mtx.Unlock()
       break
-    case preAcceptOKS := <-e.preAcceptOKChan:
-      e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
-      preAcceptOK := preAcceptOKS.(*epaxosproto.PreAcceptOK)
-      //got a PreAccept reply
-      dlog.Printf("Received PreAcceptOK for instance %d.%d\n", e.R.Id, preAcceptOK.Instance)
-      e.handlePreAcceptOK(preAcceptOK)
-      e.R.mtx.Unlock()
-      break
     case acceptReplyS := <-e.acceptReplyChan:
       e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
       acceptReply := acceptReplyS.(*epaxosproto.AcceptReply)
@@ -499,18 +489,25 @@ func (e *EPaxosRMWHandler) Loop(slowClockChan chan bool) {
       e.handleAcceptReply(acceptReply)
       e.R.mtx.Unlock()
       break
-    case tryPreAcceptS := <-e.tryPreAcceptChan:
+    case validateS := <-e.validateChan:
       e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
-      tryPreAccept := tryPreAcceptS.(*gryffproto.TryPreAccept)
-      dlog.Printf("Received TryPreAccept for instance %d.%d\n", tryPreAccept.Replica, tryPreAccept.Instance)
-      e.handleTryPreAccept(tryPreAccept)
+      validate := validateS.(*gryffproto.Validate)
+      dlog.Printf("Received Validate for instance %d.%d\n", validate.Replica, validate.Instance)
+      e.handleValidate(validate)
       e.R.mtx.Unlock()
       break
-    case tryPreAcceptReplyS := <-e.tryPreAcceptReplyChan:
+    case validateOKS := <-e.validateOKChan:
       e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
-      tryPreAcceptReply := tryPreAcceptReplyS.(*epaxosproto.TryPreAcceptReply)
-      dlog.Printf("Received TryPreAcceptReply for instance %d.%d\n", tryPreAcceptReply.Replica, tryPreAcceptReply.Instance)
-      e.handleTryPreAcceptReply(tryPreAcceptReply)
+      validateOK := validateOKS.(*gryffproto.ValidateOK)
+      dlog.Printf("Received ValidateOK for instance %d.%d\n", validateOK.Replica, validateOK.Instance)
+      e.handleValidateOK(validateOK)
+      e.R.mtx.Unlock()
+      break
+    case waitingS := <-e.waitingChan:
+      e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
+      waiting := waitingS.(*gryffproto.Waiting)
+      dlog.Printf("Received Waiting for instance %d.%d\n", waiting.Replica, waiting.Instance)
+      e.handleWaiting(waiting)
       e.R.mtx.Unlock()
       break
     case executedS := <-e.executedChan:
@@ -519,22 +516,6 @@ func (e *EPaxosRMWHandler) Loop(slowClockChan chan bool) {
       dlog.Printf("Received Executed for instance %d.%d\n", executed.Replica,
           executed.Instance)
       e.handleExecuted(executed)
-      e.R.mtx.Unlock()
-      break
-    case preAcceptOKReplyS := <-e.preAcceptOKReplyChan:
-      e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
-      preAcceptOKReply := preAcceptOKReplyS.(*gryffproto.PreAcceptOKReply)
-      dlog.Printf("Received PreAcceptOKReply for instance %d.%d.\n",
-          preAcceptOKReply.Replica, preAcceptOKReply.Instance)
-      e.handlePreAcceptOKReply(preAcceptOKReply)
-      e.R.mtx.Unlock()
-      break
-    case acceptOKReplyS := <-e.acceptOKReplyChan:
-      e.R.mtx.Lock() // fix (G2): the run loop handles each message under the replica's lock
-      acceptOKReply := acceptOKReplyS.(*gryffproto.AcceptOKReply)
-      dlog.Printf("Received AcceptOKReply for instance %d.%d.\n",
-          acceptOKReply.Replica, acceptOKReply.Instance)
-      e.handleAcceptOKReply(acceptOKReply)
       e.R.mtx.Unlock()
       break
     case executeOverwrite := <-e.executeOverwriteChan:
@@ -673,10 +654,6 @@ func (e *EPaxosRMWHandler) replyAccept(replicaId int32, reply *epaxosproto.Accep
   e.R.SendMsg(replicaId, e.acceptReplyRPC, reply)
 }
 
-func (e *EPaxosRMWHandler) replyTryPreAccept(replicaId int32, reply *epaxosproto.TryPreAcceptReply) {
-  e.R.SendMsg(replicaId, e.tryPreAcceptReplyRPC, reply)
-}
-
 func (e *EPaxosRMWHandler) replyExecuted(replicaId int32,
     reply *gryffproto.Executed) {
   e.R.SendMsg(replicaId, e.executedRPC, reply)
@@ -690,22 +667,17 @@ func (e *EPaxosRMWHandler) bcastPrepare(replica int32, instance int32, ballot in
   }()
   args := &epaxosproto.Prepare{e.R.Id, replica, instance, ballot}
 
-  n := e.R.N - 1
-  if e.R.Thrifty {
-    n = e.R.N / 2
-  }
-  q := e.R.Id
-  for sent := 0; sent < n; {
-    q = (q + 1) % int32(e.R.N)
+  // gryff-star: Recover(b, id) goes to every peer (Fig. 5 l. 45), thrifty or not: a recovery
+  // must hear from n - f replicas, and a thrifty Prepare to the next N/2 peers waits forever for
+  // a crashed one (genericsmr never clears Alive: issues/gryff-epaxos-thrifty-two-crashes-stall)
+  for q := int32(0); q < int32(e.R.N); q++ {
     if q == e.R.Id {
-      dlog.Println("Not enough replicas alive!")
-      break
+      continue
     }
     if !e.R.Alive[q] {
       continue
     }
     e.R.SendMsg(q, e.prepareRPC, args)
-    sent++
   }
 }
 
@@ -727,52 +699,27 @@ func (e *EPaxosRMWHandler) bcastPreAccept(replica int32, instance int32, ballot 
   pa.Base = base // fix (G20): the PreAccept carries the proposer's base (handlePreAccept compares with it)
   args := &pa
 
+  // gryff-star: thrifty, the fast quorum's other members (n - e - 1), else every peer; a peer not
+  // sent to is, to the protocol, a lost message
   n := e.R.N - 1
   if e.R.Thrifty {
-    n = e.R.N / 2
+    n = e.fastPathQuorum() - 1
   }
 
+  lb := e.InstanceSpace[replica][instance].lb
   sent := 0
   for q := 0; q < e.R.N-1; q++ {
+    if sent >= n {
+      break
+    }
     if !e.R.Alive[e.R.PreferredPeerOrder[q]] {
       continue
     }
     dlog.Printf("[%d.%d] Sending PreAccept to %d (%s).\n", replica, instance, e.R.PreferredPeerOrder[q], e.R.PeerAddrList[e.R.PreferredPeerOrder[q]])
     e.R.SendMsg(e.R.PreferredPeerOrder[q], e.preAcceptRPC, args)
     sent++
-    if sent >= n {
-      break
-    }
   }
-}
-
-var tpa gryffproto.TryPreAccept
-
-func (e *EPaxosRMWHandler) bcastTryPreAccept(replica int32, instance int32, ballot int32, cmds []state.Command, seq int32, deps [DS]int32, base gryffproto.ValTag) {
-  defer func() {
-    if err := recover(); err != nil {
-      dlog.Println("PreAccept bcast failed:", err)
-    }
-  }()
-  tpa.LeaderId = e.R.Id
-  tpa.Replica = replica
-  tpa.Instance = instance
-  tpa.Ballot = ballot
-  tpa.Command = cmds
-  tpa.Seq = seq
-  tpa.Deps = deps
-  tpa.Base = base
-  args := &pa
-
-  for q := int32(0); q < int32(e.R.N); q++ {
-    if q == e.R.Id {
-      continue
-    }
-    if !e.R.Alive[q] {
-      continue
-    }
-    e.R.SendMsg(q, e.tryPreAcceptRPC, args)
-  }
+  lb.preAcceptsSent = sent
 }
 
 var ea gryffproto.EAccept
@@ -795,21 +742,23 @@ func (e *EPaxosRMWHandler) bcastAccept(replica int32, instance int32, ballot int
   ea.Base = base // fix (G3): the Accept carries the instance's base (handleAccept stores it)
   args := &ea
 
+  // gryff-star: thrifty, the initial leader's Accept goes to a quorum's other members (n - f - 1);
+  // a recovery's goes to every peer (as its Prepare)
   n := e.R.N - 1
-  if e.R.Thrifty {
-    n = e.R.N / 2
+  if e.R.Thrifty && isInitialBallot(ballot) {
+    n = e.slowQuorum() - 1
   }
 
   sent := 0
   for q := 0; q < e.R.N-1; q++ {
+    if sent >= n {
+      break
+    }
     if !e.R.Alive[e.R.PreferredPeerOrder[q]] {
       continue
     }
     e.R.SendMsg(e.R.PreferredPeerOrder[q], e.acceptRPC, args)
     sent++
-    if sent >= n {
-      break
-    }
   }
 }
 
@@ -854,44 +803,29 @@ func (e *EPaxosRMWHandler) bcastCommit(replica int32, instance int32, cmds []sta
   }
 }
 
-var paokr gryffproto.PreAcceptOKReply
-
-func (e *EPaxosRMWHandler) bcastPreAcceptOKReply(replica int32, instance int32) {
-  defer func() {
-    if err := recover(); err != nil {
-      dlog.Println("PreAcceptOKReply bcast failed:", err)
-    }
-  }()
-
-  paokr.Replica = replica
-  paokr.Instance = instance
-
-  for q := 0; q < e.R.N - 1; q++ {
-    if !e.R.Alive[e.R.PreferredPeerOrder[q]] {
-      continue
-    }
-    e.R.SendMsg(e.R.PreferredPeerOrder[q], e.preAcceptOKReplyRPC, &paokr)
+// configureQuorums sets f, the failures tolerated (floor((n-1)/2): quorums of n - f, a majority),
+// and e, the fast quorum's failures (the fast quorum is n - e): Gryff's choice, n minus
+// F + (F+1)/2 when thrifty and n - 2F otherwise (F = floor(n/2)).
+func (e *EPaxosRMWHandler) configureQuorums() {
+  n := e.R.N
+  F := n / 2
+  e.quorumF = (n - 1) / 2
+  if e.R.Thrifty {
+    e.fastE = n - (F + (F + 1) / 2)
+  } else {
+    e.fastE = n - 2 * F
   }
 }
 
-var aokr gryffproto.AcceptOKReply
+// fastPathQuorum is the fast quorum's size, n - e, the leader included.
+func (e *EPaxosRMWHandler) fastPathQuorum() int {
+  return e.R.N - e.fastE
+}
 
-func (e *EPaxosRMWHandler) bcastAcceptOKReply(replica int32, instance int32) {
-  defer func() {
-    if err := recover(); err != nil {
-      dlog.Println("AcceptOKReply bcast failed:", err)
-    }
-  }()
-
-  aokr.Replica = replica
-  aokr.Instance = instance
-
-  for q := 0; q < e.R.N - 1; q++ {
-    if !e.R.Alive[e.R.PreferredPeerOrder[q]] {
-      continue
-    }
-    e.R.SendMsg(e.R.PreferredPeerOrder[q], e.acceptOKReplyRPC, &aokr)
-  }
+// slowQuorum is EPaxos*'s quorum size n - f, the leader included: PreAccept replies before the
+// slow path, AcceptReplies, RecoverOKs (Fig. 3 l. 20 and 35, Fig. 5 l. 51).
+func (e *EPaxosRMWHandler) slowQuorum() int {
+  return e.R.N - e.quorumF
 }
 
 
@@ -1121,39 +1055,32 @@ func (e *EPaxosRMWHandler) handlePropose(propose *genericsmr.Propose) {
 }
 
 func (e *EPaxosRMWHandler) startPhase1(replica int32, instance int32, ballot int32, proposals []*genericsmr.Propose, cmds []state.Command, batchSize int) {
+  // gryff-star: EPaxos*'s submit (Fig. 3 l. 8-10): only the replica's own proposals, at the
+  // initial ballot (a recovery never runs Phase 1 again); D = (seq, deps, base), the base being
+  // the leader's store (notes/epaxos-optimized-quorum-plan.md §9.2)
+
   //init command attributes
 
   seq := int32(0)
-  var deps [DS]int32
-  for q := 0; q < e.R.N; q++ {
-    deps[q] = -1
-  }
-  if replica != e.R.Id {
-    // fix (G32): a restarted phase 1 for another replica's instance depends on that replica's
-    // earlier instances (updateAttributes skips row replica here and at every receiver, trusting
-    // the instance's leader's own table)
-    deps[replica] = instance - 1
-  }
+  deps := e.nilDeps()
 
   seq, deps, _ = e.updateAttributes(cmds, seq, deps, replica, instance)
   base := gryffproto.ValTag{e.R.GetCurrentValue(cmds[0].K),
       *e.R.GetStoreMetadata(cmds[0].K).Tag}
 
-  // fix (G9): the instance is (replica, instance): a recovering replica restarting phase 1 for
-  // another replica's instance writes that instance (Leader = replica), records it in replica's
-  // row of the conflict tables, and sends the PreAccepts for it (for a new proposal, replica is
-  // this replica)
-  e.InstanceSpace[replica][instance] = &Instance{
-    cmds,
-    ballot,
-    epaxosproto.PREACCEPTED,
-    seq,
-    deps,
-    base,
-    &LeaderBookkeeping{proposals, 0, 0, true, 0, 0, 0, deps, []int32{-1, -1, -1, -1, -1}, nil, false, false, nil, 0, time.Time{},
-      time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, seq, base},
-    0, 0, nil, instance, replica,
-    ballot} // fix (G16): the proposer's value, at its ballot
+  // the leader's own vote (l. 13-17 at itself): its PreAccept(id, c, D) delivered to itself
+  inst := e.newInstance(replica, instance, cmds, ballot, epaxosproto.PREACCEPTED, seq, deps, base, ballot)
+  inst.initCmds = cmds
+  inst.initSeq = seq
+  inst.initDeps = deps
+  inst.initBase = base
+  inst.lb = e.newLeaderBookkeeping(proposals, ballot)
+  inst.lb.status = epaxosproto.PREACCEPTED
+  inst.lb.cmds = cmds
+  inst.lb.seq = seq
+  inst.lb.deps = deps
+  inst.lb.base = base
+  e.InstanceSpace[replica][instance] = inst
 
   e.updateConflicts(cmds, replica, instance, seq)
 
@@ -1168,478 +1095,307 @@ func (e *EPaxosRMWHandler) startPhase1(replica int32, instance int32, ballot int
   e.bcastPreAccept(replica, instance, ballot, cmds, seq, deps, base)
 
   cpcounter += batchSize
+}
 
-  if e.R.Id == 0 && DO_CHECKPOINTING && cpcounter >= CHECKPOINT_PERIOD {
-    cpcounter = 0
+// nilDeps: no dependency (-1 in every row of the deployment)
+func (e *EPaxosRMWHandler) nilDeps() [DS]int32 {
+  var deps [DS]int32
+  for q := 0; q < e.R.N; q++ {
+    deps[q] = -1
+  }
+  return deps
+}
 
-    //Propose a checkpoint command to act like a barrier.
-    //This allows replicas to discard their dependency hashtables.
-    e.crtInstance[e.R.Id]++
-    instance++
-
-    e.maxSeq++
-    for q := 0; q < e.R.N; q++ {
-      deps[q] = e.crtInstance[q] - 1
-    }
-
-    e.InstanceSpace[e.R.Id][instance] = &Instance{
-      cpMarker,
-      0,
-      epaxosproto.PREACCEPTED,
-      e.maxSeq,
-      deps,
-      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
-      &LeaderBookkeeping{nil, 0, 0, true, 0, 0, 0, deps, nil, nil, false, false, nil, 0, time.Time{}, time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, 0, gryffproto.ValTag{}},
-      0,
-      0,
-      nil,
-      instance, e.R.Id, 0}
-
-    e.latestCPEPaxosRMWHandler = e.R.Id
-    e.latestCPInstance = instance
-
-    //discard dependency hashtables
-    e.clearHashtables()
-
-    e.recordInstanceMetadata(e.InstanceSpace[e.R.Id][instance])
-    e.sync()
-
-    e.bcastPreAccept(e.R.Id, instance, 0, cpMarker, e.maxSeq, deps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}})
+// newInstance is instance replica.instance with the given value, promise (ballot) and vbal, and
+// no initial payload (initCmd = bottom).
+func (e *EPaxosRMWHandler) newInstance(replica int32, instance int32, cmds []state.Command, ballot int32, status int8, seq int32, deps [DS]int32, base gryffproto.ValTag, vbal int32) *Instance {
+  return &Instance{
+    Cmds:     cmds,
+    ballot:   ballot,
+    Status:   status,
+    Seq:      seq,
+    Deps:     deps,
+    Base:     base,
+    Slot:     instance,
+    Leader:   replica,
+    vbal:     vbal,
+    initSeq:  -1,
+    initDeps: e.nilDeps(),
   }
 }
 
-func (e *EPaxosRMWHandler) handlePreAccept(preAccept *gryffproto.PreAccept) {
-  // fix (G10): the instance is (Replica, Instance), whoever sent the PreAccept (a recovering
-  // replica sends it for another replica's instance); the reply goes to the sender (LeaderId)
-  inst := e.InstanceSpace[preAccept.Replica][preAccept.Instance]
+// newInstanceDefault is an instance this replica knows nothing of: ballot 0, no value.
+func (e *EPaxosRMWHandler) newInstanceDefault(replica int32, instance int32) *Instance {
+  return e.newInstance(replica, instance, nil, 0, epaxosproto.NONE, -1, e.nilDeps(), gryffproto.ValTag{}, -1)
+}
 
+func (e *EPaxosRMWHandler) newLeaderBookkeeping(proposals []*genericsmr.Propose, ballot int32) *LeaderBookkeeping {
+  return &LeaderBookkeeping{
+    clientProposals: proposals,
+    ballot:          ballot,
+    status:          epaxosproto.NONE,
+    allEqual:        true,
+    seq:             -1,
+    deps:            e.nilDeps(),
+  }
+}
+
+// isPreAccepted: status is EPaxos*'s preaccepted phase (PREACCEPTED or PREACCEPTED_EQ).
+func isPreAccepted(status int8) bool {
+  return status == epaxosproto.PREACCEPTED || status == epaxosproto.PREACCEPTED_EQ
+}
+
+// abal is EPaxos*'s abal of a reported vbal: every initial ballot (and -1, none) is ballot 0.
+func abal(vbal int32) int32 {
+  if vbal < 0 || isInitialBallot(vbal) {
+    return 0
+  }
+  return vbal
+}
+
+// inDeps: instance replica.instance belongs to the dependencies deps (deps[q] = d stands for
+// instances q.0 .. q.d, as the executor reads them).
+func inDeps(deps [DS]int32, replica int32, instance int32) bool {
+  return instance <= deps[replica]
+}
+
+// isNop: cmds is the no-op (no command, as a recovery accepts it and a Commit delivers it).
+func isNop(cmds []state.Command) bool {
+  return cmds != nil && len(cmds) == 0
+}
+
+// storeBase is base raised to this replica's store of key k if that is newer (Gryff's
+// pre-acceptor: Alg. 4 l. 5's merge of the replica's store).
+func (e *EPaxosRMWHandler) storeBase(cmds []state.Command, base gryffproto.ValTag) gryffproto.ValTag {
+  if len(cmds) == 0 {
+    return base
+  }
+  tag := *e.R.GetStoreMetadata(cmds[0].K).Tag
+  if tag.GreaterThan(base.T) {
+    base.V = e.R.GetCurrentValue(cmds[0].K)
+    base.T = tag
+  }
+  return base
+}
+
+// handlePreAccept is EPaxos*'s "when received PreAccept(id, c, D)" (Fig. 3 l. 11-18): pre the
+// message's ballot is the initial one, bal[id] = 0 and phase[id] = initial; it records c as cmd
+// and initCmd, D as initDep, and as dep its own attributes: D plus the conflicting instances it
+// knows (seq, deps), the base raised to its store if newer. The raised base is recorded in its
+// copy and its reply (the obligation of the plan's §9.2, review h132: else l. 57's equality would
+// hold vacuously).
+func (e *EPaxosRMWHandler) handlePreAccept(preAccept *gryffproto.PreAccept) {
   if preAccept.Seq >= e.maxSeq {
     e.maxSeq = preAccept.Seq + 1
-  }
-
-  // fix (G23): an executed copy too (it stays executed)
-  if inst != nil && (inst.Status == epaxosproto.COMMITTED || inst.Status == epaxosproto.ACCEPTED ||
-      inst.Status == epaxosproto.EXECUTED) {
-    //reordered handling of commit/accept and pre-accept
-    // fix (G19): an accepted or committed copy is left as it is (an Accept and a Commit carry
-    // the command; a late PreAccept fills nothing in)
-    e.recordCommands(preAccept.Command)
-    e.sync()
-    return
   }
 
   if preAccept.Instance >= e.crtInstance[preAccept.Replica] {
     e.crtInstance[preAccept.Replica] = preAccept.Instance + 1
   }
 
-  //update attributes for command
+  inst := e.InstanceSpace[preAccept.Replica][preAccept.Instance]
+  if inst == nil {
+    inst = e.newInstanceDefault(preAccept.Replica, preAccept.Instance)
+    e.InstanceSpace[preAccept.Replica][preAccept.Instance] = inst
+  }
+
+  // pre: only the initial ballot sends PreAccepts, bal[id] = 0, phase[id] = initial; otherwise
+  // no reply
+  if !isInitialBallot(preAccept.Ballot) || !isInitialBallot(inst.ballot) || inst.Status != epaxosproto.NONE {
+    return
+  }
+
   seq, deps, _ := e.updateAttributes(preAccept.Command, preAccept.Seq, preAccept.Deps, preAccept.Replica, preAccept.Instance)
-  // fix (G41): the copy is unchanged (PREACCEPTED_EQ) iff its attributes equal the PreAccept's
-  // (updateAttributes reports a change whenever it raises seq, also when the int32 seq wraps back
-  // to the PreAccept's own value)
-  changed := seq != preAccept.Seq || !equal(&deps, &preAccept.Deps)
-  base := preAccept.Base
-  tag := *e.R.GetStoreMetadata(preAccept.Command[0].K).Tag 
-  if tag.GreaterThan(base.T) {
-    base.V = e.R.GetCurrentValue(preAccept.Command[0].K) 
-    base.T = tag
-    changed = true
+  base := e.storeBase(preAccept.Command, preAccept.Base)
+  status := epaxosproto.PREACCEPTED
+  if seq == preAccept.Seq && deps == preAccept.Deps && base == preAccept.Base {
+    status = epaxosproto.PREACCEPTED_EQ
   }
 
-  uncommittedDeps := false
-  for q := 0; q < e.R.N; q++ {
-    if deps[q] > e.CommittedUpTo[q] {
-      uncommittedDeps = true
-      break
-    }
-  }
-  status := epaxosproto.PREACCEPTED_EQ
-  if changed {
-    status = epaxosproto.PREACCEPTED
-  }
-
-  if inst != nil {
-    if preAccept.Ballot < inst.ballot {
-      e.replyPreAccept(preAccept.LeaderId,
-        &gryffproto.PreAcceptReply{
-          preAccept.Replica,
-          preAccept.Instance,
-          FALSE,
-          inst.ballot,
-          inst.Seq,
-          inst.Deps,
-          e.CommittedUpTo,
-          inst.Base,
-        })
-      return
-    } else {
-      inst.Cmds = preAccept.Command
-      inst.Seq = seq
-      inst.Deps = deps
-      inst.Base = base // fix (G20): the copy holds the base this replica replies with
-      inst.ballot = preAccept.Ballot
-      inst.vbal = preAccept.Ballot // fix (G16): the value pre-accepted at this ballot
-      inst.Status = status
-    }
-  } else {
-    e.InstanceSpace[preAccept.Replica][preAccept.Instance] = &Instance{
-      preAccept.Command,
-      preAccept.Ballot,
-      status,
-      seq,
-      deps,
-      base,
-      nil, 0, 0,
-      nil,
-      preAccept.Instance,
-      preAccept.Replica,
-      preAccept.Ballot} // fix (G16): the value pre-accepted at this ballot
-  }
+  inst.Cmds = preAccept.Command
+  inst.initCmds = preAccept.Command
+  inst.initSeq = preAccept.Seq
+  inst.initDeps = preAccept.Deps
+  inst.initBase = preAccept.Base
+  inst.Seq = seq
+  inst.Deps = deps
+  inst.Base = base
+  inst.ballot = preAccept.Ballot
+  inst.vbal = preAccept.Ballot
+  inst.Status = status
 
   e.updateConflicts(preAccept.Command, preAccept.Replica, preAccept.Instance, preAccept.Seq)
 
-  e.recordInstanceMetadata(e.InstanceSpace[preAccept.Replica][preAccept.Instance])
+  e.recordInstanceMetadata(inst)
   e.recordCommands(preAccept.Command)
   e.sync()
 
-  // fix (G36): an empty command is a checkpoint only when checkpointing is on (else it is a
-  // no-op, and the conflict tables keep the instances they record)
-  if DO_CHECKPOINTING && len(preAccept.Command) == 0 {
-    //checkpoint
-    //update latest checkpoint info
-    e.latestCPEPaxosRMWHandler = preAccept.Replica
-    e.latestCPInstance = preAccept.Instance
-
-    //discard dependency hashtables
-    e.clearHashtables()
-  }
-
-  if changed || uncommittedDeps || preAccept.Replica != preAccept.LeaderId || !isInitialBallot(preAccept.Ballot) {
-    e.replyPreAccept(preAccept.LeaderId,
-      &gryffproto.PreAcceptReply{
-        preAccept.Replica,
-        preAccept.Instance,
-        TRUE,
-        preAccept.Ballot,
-        seq,
-        deps,
-        e.CommittedUpTo,
-        base,
-      })
-  } else {
-    pok := &epaxosproto.PreAcceptOK{preAccept.Instance}
-    if e.broadcastOptimizationEnabled {
-      e.R.SendMsg(preAccept.LeaderId, e.preAcceptOKRPC, pok)
-      e.preAcceptOKs[preAccept.LeaderId][preAccept.Instance] += 2
-      if e.preAcceptOKs[preAccept.LeaderId][preAccept.Instance] >= e.fastPathQuorum() {
-        e.InstanceSpace[preAccept.LeaderId][preAccept.Instance].Status = epaxosproto.COMMITTED
-        e.updateCommitted(preAccept.LeaderId)
-      }
-      e.bcastPreAcceptOKReply(preAccept.LeaderId, preAccept.Instance)
-    } else{
-      e.R.SendMsg(preAccept.LeaderId, e.preAcceptOKRPC, pok)
-    }
-
-  }
+  e.replyPreAccept(preAccept.LeaderId,
+    &gryffproto.PreAcceptReply{
+      preAccept.Replica,
+      preAccept.Instance,
+      TRUE,
+      inst.ballot,
+      seq,
+      deps,
+      e.CommittedUpTo,
+      base,
+    })
 }
 
-// configureQuorums sets f, the failures tolerated (floor((n-1)/2): quorums of n - f, a majority),
-// and e, the fast quorum's failures (the fast quorum is n - e): Gryff's choice, n minus
-// F + (F+1)/2 when thrifty and n - 2F otherwise (F = floor(n/2)).
-func (e *EPaxosRMWHandler) configureQuorums() {
-  n := e.R.N
-  F := n / 2
-  e.quorumF = (n - 1) / 2
-  if e.R.Thrifty {
-    e.fastE = n - (F + (F + 1) / 2)
-  } else {
-    e.fastE = n - 2 * F
-  }
-}
-
-// fastPathQuorum is the fast quorum's size, n - e, the leader included.
-func (e *EPaxosRMWHandler) fastPathQuorum() int {
-  return e.R.N - e.fastE
-}
-
+// handlePreAcceptReply is EPaxos*'s "when received PreAcceptOK(id, D_q) from all q in Q" (Fig. 3
+// l. 19-25): pre bal[id] = 0 (a leader that joined a recovery ballot never takes the fast path:
+// l. 56's premise), phase[id] = preaccepted. Fast path (l. 22-23): n - e votes, the leader's
+// included, every one equal to the initial attributes (seq, deps and base: Γ2), committed with
+// them. Slow path (l. 24-25): the union of the votes, through Accept, once n - f have voted and
+// either a vote differs or every PreAccept sent is answered.
 func (e *EPaxosRMWHandler) handlePreAcceptReply(pareply *gryffproto.PreAcceptReply) {
   dlog.Printf("[%d.%d] Handling PreAcceptReply\n", pareply.Replica, pareply.Instance)
   inst := e.InstanceSpace[pareply.Replica][pareply.Instance]
+  if inst == nil || inst.lb == nil {
+    return
+  }
+  lb := inst.lb
 
-  // we can't ignore the PreAccept reply if we've sent out Accept messages but are
-  // still waiting for a fast path quorum. I guess the other way to implement this
-  // is with a timeout after waiting for a fast path quorum
-  // fix (G18): only while pre-accepted: once the Accept is sent (or the instance committed), the
-  // ballot's value is fixed and a later reply changes nothing (one value per ballot)
-  if inst.Status != epaxosproto.PREACCEPTED {
-    // we've moved on, this is a delayed reply
+  if !isInitialBallot(lb.ballot) || lb.status != epaxosproto.PREACCEPTED {
+    // not the instance's initial leader (a recovery's bookkeeping), or decided (fix G18: one
+    // value per ballot)
+    return
+  }
+  if inst.ballot != lb.ballot || !isPreAccepted(inst.Status) {
+    // bal[id] != 0: joined a recovery ballot (or committed here)
+    return
+  }
+  if pareply.Ballot != lb.ballot || pareply.OK == FALSE {
     return
   }
 
-  if inst.ballot != pareply.Ballot {
-    return
-  }
+  lb.preAcceptOKs++
 
-  if pareply.OK == FALSE {
-    // TODO: there is probably another active leader
-    inst.lb.nacks++
-    if pareply.Ballot > inst.lb.maxRecvBallot {
-      inst.lb.maxRecvBallot = pareply.Ballot
-    }
-    if inst.lb.nacks >= e.R.N/2 {
-      // TODO
-    }
-    return
-  }
-
-  inst.lb.preAcceptOKs++
-
-  // gryff-star (Γ2): the fast rule is EPaxos*'s (Fig. 3 l. 22): every reply equal to the initial
-  // attributes, the base included and compared for equality (a reply with an older or a newer
-  // base is unequal); the union (seq and deps by max, the base by its tag) is what the slow path
-  // accepts. Before, a reply counted as equal unless it raised the merged attributes (an older
-  // base, or deps below the merge, was equal), and when thrifty the first reply's equality was
-  // ignored (nonissues/gryff-epaxos-thrifty-fast-path-older-base)
-  equal := pareply.Seq == inst.lb.originalSeq && pareply.Deps == inst.lb.originalDeps &&
-    pareply.Base == inst.lb.originalBase
-  dlog.Printf("[%d.%d] before inst.Deps=%v, reply.Deps=%v.\n", pareply.Replica, pareply.Instance, inst.Deps, pareply.Deps)
-  inst.Seq, inst.Deps, _ = e.mergeAttributes(inst.Seq, inst.Deps, pareply.Seq, pareply.Deps)
-  if pareply.Base.T.GreaterThan(inst.Base.T) {
-    gooseCopy7 := pareply.Base // verification workaround (T1): copy through a local
-    inst.Base = gooseCopy7
-  }
-  dlog.Printf("[%d.%d] after inst.Deps=%v.\n", pareply.Replica, pareply.Instance, inst.Deps)
-  inst.lb.allEqual = inst.lb.allEqual && equal
+  equal := pareply.Seq == inst.initSeq && pareply.Deps == inst.initDeps && pareply.Base == inst.initBase
   if !equal {
+    lb.allEqual = false
     conflicted++
   }
-
-  allCommitted := true
-  if e.R.N > 3 {
-    // we only need optimized egalitarian paxos for more than 3 replicas
-    // with 3 replicas, the fast path quorum for simple EPaxos is the same as for optimized EPaxos
-    for q := 0; q < e.R.N; q++ {
-      if inst.lb.committedDeps[q] < pareply.CommittedDeps[q] {
-        inst.lb.committedDeps[q] = pareply.CommittedDeps[q]
-      }
-      if inst.lb.committedDeps[q] < e.CommittedUpTo[q] {
-        inst.lb.committedDeps[q] = e.CommittedUpTo[q]
-      }
-      if inst.lb.committedDeps[q] < inst.Deps[q] {
-        dlog.Printf("[%d.%d] comittedDeps=%v, reply.committedDeps=%v. comittedUpTo=%v, inst.Deps=%v.\n", pareply.Replica, pareply.Instance,
-          inst.lb.committedDeps, pareply.CommittedDeps, e.CommittedUpTo, inst.Deps)
-        dlog.Printf("[%d.%d] Have not committed all deps from replica %d (%d, %d).\n", pareply.Replica, pareply.Instance, q,
-          inst.lb.committedDeps[q], inst.Deps[q])
-        allCommitted = false
-      }
-    }
+  lb.seq, lb.deps, _ = e.mergeAttributes(lb.seq, lb.deps, pareply.Seq, pareply.Deps)
+  if pareply.Base.T.GreaterThan(lb.base.T) {
+    gooseCopy7 := pareply.Base // verification workaround (T1): copy through a local
+    lb.base = gooseCopy7
   }
 
-  dlog.Printf("[%d.%d] PreAcceptOKs: %d (%d total replicas).\n", pareply.Replica, pareply.Instance,
-    inst.lb.preAcceptOKs, e.R.N)
-  //can we commit on the fast path?
-  // fastPathQuorum-1 because leader is in quorum
-  if inst.lb.preAcceptOKs >= e.fastPathQuorum()-1 && inst.lb.allEqual && allCommitted && isInitialBallot(inst.ballot) {
+  // the fast path is still possible while every vote equals the initial attributes and the
+  // PreAccepts sent can make n - e votes
+  fastPossible := lb.allEqual && lb.preAcceptsSent >= e.fastPathQuorum()-1
+
+  if lb.allEqual && lb.preAcceptOKs >= e.fastPathQuorum()-1 {
+    // l. 23: Commit(0, id, cmd[id], D), D the initial attributes
     happy++
     dlog.Printf("Fast path for instance %d.%d\n", pareply.Replica, pareply.Instance)
-    inst.lb.committedTime = time.Now()
-    e.InstanceSpace[pareply.Replica][pareply.Instance].Status = epaxosproto.COMMITTED
-    e.updateCommitted(pareply.Replica)
-    writeKey0 := false
-    readKey0 := false
-    if inst.lb.clientProposals != nil && len(inst.Cmds) < len(inst.lb.clientProposals) {
-      // fix (G11): the committed value is not the clients' (a recovery chose another, e.g. a
-      // no-op): propose them again, as handleCommit does, and drop the bookkeeping
-      for _, p := range inst.lb.clientProposals {
-        e.R.ProposeChan <- p
-      }
-      inst.lb = nil
-    } else if inst.lb.clientProposals != nil {
-      // give clients the all clear
-      for i := 0; i < len(inst.lb.clientProposals); i++ {
-        if inst.Cmds[i].K == 0 {
-          if inst.Cmds[i].Op == state.PUT {
-            writeKey0 = true
-          } else if inst.Cmds[i].Op == state.GET {
-            readKey0 = true
-          }
-        }
-        if !e.R.NeedsWaitForExecute(&inst.Cmds[i]) {
-          dlog.Printf("[%d.%d.%d] Replying to request %d before execute %d.\n", pareply.Replica, pareply.Instance, i,
-            inst.lb.clientProposals[i].CommandId, inst.Cmds[i].Op)
-          e.R.ReplyProposeTS(
-            &genericsmrproto.ProposeReplyTS{
-              TRUE,
-              inst.lb.clientProposals[i].CommandId,
-              state.NIL,
-              inst.lb.clientProposals[i].Timestamp},
-            inst.lb.clientProposals[i].Reply)
-        }
-      }
-    }
-
-    e.recordInstanceMetadata(inst)
-    e.sync() //is this necessary here?
-
+    lb.seq = inst.initSeq
+    lb.deps = inst.initDeps
+    lb.base = inst.initBase
     e.R.Stats.Increment("fast_path")
-    if writeKey0 {
-      e.R.Stats.Increment("fast_writes_0")
-    } else if readKey0 {
-      e.R.Stats.Increment("fast_reads_0")
-    }
-
-    dlog.Printf("[%d.%d] Committing on fast path.\n", pareply.Replica, pareply.Instance)
-    dlog.Printf("[%d.%d] Need wait for deps=%v before execute.\n", pareply.Replica, pareply.Instance, inst.Deps)
-    e.bcastCommit(pareply.Replica, pareply.Instance, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
-  } else if inst.lb.preAcceptOKs >= e.R.N/2 {
-    if !allCommitted {
-      weird++
-    }
+    e.commitAsLeader(pareply.Replica, pareply.Instance)
+  } else if lb.preAcceptOKs >= e.slowQuorum()-1 && (!fastPossible || lb.preAcceptOKs >= lb.preAcceptsSent) {
+    // l. 25: Accept(0, id, cmd[id], D), D the union of the votes
     slow++
-    inst.Status = epaxosproto.ACCEPTED
-    inst.vbal = inst.ballot // fix (G16): the proposer accepts its own value at its ballot
-    dlog.Printf("[%d.%d] Slow because allEqual=%v, allCommitted=%v, isInitialBallot=%v,preAcceptOKs=%d,fpq=%d.\n", pareply.Replica,
-      pareply.Instance, inst.lb.allEqual, allCommitted, isInitialBallot(inst.ballot), inst.lb.preAcceptOKs, e.fastPathQuorum())
-    e.bcastAccept(pareply.Replica, pareply.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
-  }
-  //TODO: take the slow path if messages are slow to arrive
-}
-
-func (e *EPaxosRMWHandler) handlePreAcceptOKReply(paok *gryffproto.PreAcceptOKReply) {
-  if paok.Replica == e.R.Id {
-    // paokreply is redundant with paok or pareply
-    return
-  }
-
-  e.preAcceptOKs[paok.Replica][paok.Instance]++
-  inst := e.InstanceSpace[paok.Replica][paok.Instance]
-
-  if inst != nil && e.preAcceptOKs[paok.Replica][paok.Instance] >= e.fastPathQuorum() {
-    inst.Status = epaxosproto.COMMITTED
-    e.updateCommitted(paok.Replica)
+    dlog.Printf("[%d.%d] Slow path: allEqual=%v, preAcceptOKs=%d, fpq=%d.\n", pareply.Replica,
+      pareply.Instance, lb.allEqual, lb.preAcceptOKs, e.fastPathQuorum())
+    e.acceptAsLeader(pareply.Replica, pareply.Instance, lb.cmds, lb.seq, lb.deps, lb.base)
   }
 }
 
-func (e *EPaxosRMWHandler) handleAcceptOKReply(aok *gryffproto.AcceptOKReply) {
-  if aok.Replica == e.R.Id {
-    // paokreply is redundant with paok or pareply
-    return
-  }
+// acceptAsLeader is "send Accept(b, id, c, D) to all" at the leader's ballot b (Fig. 3 l. 25, and
+// Fig. 5's recovery Accepts): the leader accepts at once (its own AcceptOK).
+func (e *EPaxosRMWHandler) acceptAsLeader(replica int32, instance int32, cmds []state.Command, seq int32, deps [DS]int32, base gryffproto.ValTag) {
+  inst := e.InstanceSpace[replica][instance]
+  lb := inst.lb
+  lb.preparing = false
+  lb.validating = false
+  lb.waiting = false
+  lb.status = epaxosproto.ACCEPTED
+  lb.acceptOKs = 0
+  lb.cmds = cmds
+  lb.seq = seq
+  lb.deps = deps
+  lb.base = base
 
-  e.acceptOKs[aok.Replica][aok.Instance]++
-  inst := e.InstanceSpace[aok.Replica][aok.Instance]
-
-  if inst != nil && e.acceptOKs[aok.Replica][aok.Instance] >= e.R.N/2 {
-    inst.Status = epaxosproto.COMMITTED
-    e.updateCommitted(aok.Replica)
+  inst.Cmds = cmds
+  inst.Seq = seq
+  inst.Deps = deps
+  inst.Base = base
+  inst.ballot = lb.ballot
+  inst.vbal = lb.ballot // fix (G16): the leader accepts its own value at its ballot
+  inst.Status = epaxosproto.ACCEPTED
+  if instance >= e.crtInstance[replica] {
+    e.crtInstance[replica] = instance + 1
   }
+  // cmd[id] <- c: later PreAccepts of conflicting commands depend on id
+  e.updateConflicts(cmds, replica, instance, seq)
+  e.recordInstanceMetadata(inst)
+  e.recordCommands(cmds)
+  e.sync()
+
+  e.bcastAccept(replica, instance, lb.ballot, cmds, seq, deps, base)
 }
 
-func (e *EPaxosRMWHandler) handlePreAcceptOK(pareply *epaxosproto.PreAcceptOK) {
-  dlog.Printf("[%d.%d] Handling PreAcceptOK\n", e.R.Id, pareply.Instance)
-  inst := e.InstanceSpace[e.R.Id][pareply.Instance]
+// commitAsLeader is "send Commit(b, id, c, D) to all" with the leader's (c, D) (lb's): the leader
+// commits at once.
+func (e *EPaxosRMWHandler) commitAsLeader(replica int32, instance int32) {
+  inst := e.InstanceSpace[replica][instance]
+  lb := inst.lb
+  lb.preparing = false
+  lb.validating = false
+  lb.waiting = false
+  lb.status = epaxosproto.COMMITTED
+  lb.committedTime = time.Now()
 
-  // we can't ignore the PreAccept reply if we've sent out Accept messages but are
-  // still waiting for a fast path quorum. I guess the other way to implement this
-  // is with a timeout after waiting for a fast path quorum
-  // fix (G18): only while pre-accepted (one value per ballot), as handlePreAcceptReply
-  if inst.Status != epaxosproto.PREACCEPTED {
-    // we've moved on, this is a delayed reply
-    return
+  inst.Cmds = lb.cmds
+  inst.Seq = lb.seq
+  inst.Deps = lb.deps
+  inst.Base = lb.base
+  inst.ballot = lb.ballot
+  inst.vbal = lb.ballot
+  inst.Status = epaxosproto.COMMITTED
+  if instance >= e.crtInstance[replica] {
+    e.crtInstance[replica] = instance + 1
   }
+  e.updateConflicts(inst.Cmds, replica, instance, inst.Seq)
+  e.recordInstanceMetadata(inst)
+  e.recordCommands(inst.Cmds)
+  e.sync()
 
-  if !isInitialBallot(inst.ballot) {
-    return
-  }
-
-  inst.lb.preAcceptOKs++
-
-  allCommitted := true
-  if e.R.N > 3 {
-    // we only need optimized egalitarian paxos for more than 3 replicas
-    // with 3 replicas, the fast path quorum for simple EPaxos is the same as for optimized EPaxos
-    for q := 0; q < e.R.N; q++ {
-      if inst.lb.committedDeps[q] < inst.lb.originalDeps[q] {
-        inst.lb.committedDeps[q] = inst.lb.originalDeps[q]
-      }
-      if inst.lb.committedDeps[q] < e.CommittedUpTo[q] {
-        inst.lb.committedDeps[q] = e.CommittedUpTo[q]
-      }
-      if inst.lb.committedDeps[q] < inst.Deps[q] {
-        dlog.Printf("[%d.%d] comittedDeps=%v, originalDeps=%v. comittedUpTo=%v, inst.Deps=%v.\n", e.R.Id, pareply.Instance,
-          inst.lb.committedDeps, inst.lb.originalDeps, e.CommittedUpTo, inst.Deps)
-        dlog.Printf("[%d.%d] Have not committed all deps from replica %d (%d, %d).\n", e.R.Id, pareply.Instance, q,
-          inst.lb.committedDeps[q], inst.Deps[q])
-
-        allCommitted = false
+  e.committedHere(inst, replica)
+  if lb.clientProposals != nil {
+    // give clients the all clear (an RMW is answered after its execution)
+    for i := 0; i < len(lb.clientProposals) && i < len(inst.Cmds); i++ {
+      if !e.R.NeedsWaitForExecute(&inst.Cmds[i]) {
+        e.R.ReplyProposeTS(
+          &genericsmrproto.ProposeReplyTS{
+            TRUE,
+            lb.clientProposals[i].CommandId,
+            state.NIL,
+            lb.clientProposals[i].Timestamp},
+          lb.clientProposals[i].Reply)
       }
     }
   }
 
-  dlog.Printf("[%d.%d] PreAcceptOKs: %d (%d total replicas).\n", e.R.Id, pareply.Instance,
-    inst.lb.preAcceptOKs, e.R.N)
-  //can we commit on the fast path?
-  if inst.lb.preAcceptOKs >= e.fastPathQuorum()-1 && inst.lb.allEqual && allCommitted && isInitialBallot(inst.ballot) {
-    happy++
-    e.InstanceSpace[e.R.Id][pareply.Instance].Status = epaxosproto.COMMITTED
-    e.updateCommitted(e.R.Id)
-    inst.lb.committedTime = time.Now()
-    writeKey0 := false
-    readKey0 := false
-    if inst.lb.clientProposals != nil && len(inst.Cmds) < len(inst.lb.clientProposals) {
-      // fix (G11): the committed value is not the clients' (a recovery chose another, e.g. a
-      // no-op): propose them again, as handleCommit does, and drop the bookkeeping
-      for _, p := range inst.lb.clientProposals {
-        e.R.ProposeChan <- p
-      }
-      inst.lb = nil
-    } else if inst.lb.clientProposals != nil {
-      // give clients the all clear
-      for i := 0; i < len(inst.lb.clientProposals); i++ {
-        if inst.Cmds[i].K == 0 {
-          if inst.Cmds[i].Op == state.PUT {
-            writeKey0 = true
-          } else if inst.Cmds[i].Op == state.GET {
-            readKey0 = true
-          }
-        }
-        if !e.R.NeedsWaitForExecute(&inst.Cmds[i]) {
-          dlog.Printf("[%d.%d.%d] Replying to client before execute.\n", e.R.Id, pareply.Instance, i, inst.Cmds[i].Op)
-          e.R.ReplyProposeTS(
-            &genericsmrproto.ProposeReplyTS{
-              TRUE,
-              inst.lb.clientProposals[i].CommandId,
-              state.NIL,
-              inst.lb.clientProposals[i].Timestamp},
-            inst.lb.clientProposals[i].Reply)
-        }
-      }
-    }
+  e.bcastCommit(replica, instance, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
+  e.checkWaiting()
+}
 
-    e.recordInstanceMetadata(inst)
-    e.sync() //is this necessary here?
-    e.R.Stats.Increment("fast_path")
-    if writeKey0 {
-      e.R.Stats.Increment("fast_writes_0")
-    } else if readKey0 {
-      e.R.Stats.Increment("fast_reads_0")
+// committedHere is what follows an instance's commit at this replica, whatever the path: the
+// committed prefix of its row, and, at the instance's initial leader, the resubmission of its
+// client proposals if the instance was committed as a no-op (EPaxos*, Fig. 8 l. 91-92; fix (G11)).
+func (e *EPaxosRMWHandler) committedHere(inst *Instance, replica int32) {
+  e.updateCommitted(replica)
+  if replica == e.R.Id && isNop(inst.Cmds) && inst.lb != nil && inst.lb.clientProposals != nil {
+    for _, p := range inst.lb.clientProposals {
+      e.R.ProposeChan <- p
     }
-
-    dlog.Printf("[%d.%d] Committing on fast path.\n", e.R.Id, pareply.Instance)
-    dlog.Printf("[%d.%d] Need wait for deps=%v before execute.\n", e.R.Id, pareply.Instance, inst.Deps)
-    e.bcastCommit(e.R.Id, pareply.Instance, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
-  } else if inst.lb.preAcceptOKs >= e.R.N/2 {
-    if !allCommitted {
-      weird++
-    }
-    slow++
-    inst.Status = epaxosproto.ACCEPTED
-    inst.vbal = inst.ballot // fix (G16): the proposer accepts its own value at its ballot
-    dlog.Printf("[%d.%d] Slow because allEqual=%v, allCommitted=%v, isInitialBallot=%v,preAcceptOKs=%d,fpq=%d.\n", e.R.Id,
-      pareply.Instance, inst.lb.allEqual, allCommitted, isInitialBallot(inst.ballot), inst.lb.preAcceptOKs, e.fastPathQuorum())
-    e.bcastAccept(e.R.Id, pareply.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
+    inst.lb.clientProposals = nil
   }
-  //TODO: take the slow path if messages are slow to arrive
 }
 
 /**********************************************************************
@@ -1648,6 +1404,8 @@ func (e *EPaxosRMWHandler) handlePreAcceptOK(pareply *epaxosproto.PreAcceptOK) {
 
 ***********************************************************************/
 
+// handleAccept is EPaxos*'s "when received Accept(b, id, c, D)" (Fig. 3 l. 26-33): pre bal[id] <=
+// b; a committed instance is final here (no reply).
 func (e *EPaxosRMWHandler) handleAccept(accept *gryffproto.EAccept) {
   // fix (G10): the instance is (Replica, Instance), whoever sent the Accept (a recovering replica
   // sends it for another replica's instance); the reply goes to the sender (LeaderId)
@@ -1665,46 +1423,30 @@ func (e *EPaxosRMWHandler) handleAccept(accept *gryffproto.EAccept) {
     e.crtInstance[accept.Replica] = accept.Instance + 1
   }
 
-  if inst != nil {
-    if accept.Ballot < inst.ballot {
-      e.replyAccept(accept.LeaderId, &epaxosproto.AcceptReply{accept.Replica, accept.Instance, FALSE, inst.ballot})
-      return
-    }
-    inst.Status = epaxosproto.ACCEPTED
-    // fix (G15, G16): accepting at a ballot promises it, and the value is adopted at it
-    inst.ballot = accept.Ballot
-    inst.vbal = accept.Ballot
-    inst.Cmds = accept.Command // fix (G19): the accepted command, as its attributes
-    inst.Seq = accept.Seq
-    gooseCopy16 := accept.Deps // verification workaround (T1): copy through a local
-    inst.Deps = gooseCopy16
-    gooseCopy6 := accept.Base // verification workaround (T1): copy through a local
-    inst.Base = gooseCopy6
-  } else {
-    e.InstanceSpace[accept.Replica][accept.Instance] = &Instance{ // fix (G10): row Replica, Leader Replica
-      accept.Command, // fix (G19): the accepted command
-      accept.Ballot,
-      epaxosproto.ACCEPTED,
-      accept.Seq,
-      accept.Deps,
-      accept.Base,
-      nil, 0, 0, nil, accept.Instance, accept.Replica,
-      accept.Ballot} // fix (G16): the value accepted at this ballot
-
-    // fix (G36): an empty command is a checkpoint only when checkpointing is on (else it is a
-    // no-op, and the conflict tables keep the instances they record)
-    if DO_CHECKPOINTING && accept.Count == 0 {
-      //checkpoint
-      //update latest checkpoint info
-      e.latestCPEPaxosRMWHandler = accept.Replica
-      e.latestCPInstance = accept.Instance
-
-      //discard dependency hashtables
-      e.clearHashtables()
-    }
+  if inst == nil {
+    inst = e.newInstanceDefault(accept.Replica, accept.Instance)
+    e.InstanceSpace[accept.Replica][accept.Instance] = inst
   }
 
-  e.recordInstanceMetadata(e.InstanceSpace[accept.Replica][accept.Instance])
+  if accept.Ballot < inst.ballot {
+    e.replyAccept(accept.LeaderId, &epaxosproto.AcceptReply{accept.Replica, accept.Instance, FALSE, inst.ballot})
+    return
+  }
+  inst.Status = epaxosproto.ACCEPTED
+  // fix (G15, G16): accepting at a ballot promises it, and the value is adopted at it
+  inst.ballot = accept.Ballot
+  inst.vbal = accept.Ballot
+  inst.Cmds = accept.Command // fix (G19): the accepted command, as its attributes
+  inst.Seq = accept.Seq
+  gooseCopy16 := accept.Deps // verification workaround (T1): copy through a local
+  inst.Deps = gooseCopy16
+  gooseCopy6 := accept.Base // verification workaround (T1): copy through a local
+  inst.Base = gooseCopy6
+  // gryff-star: cmd[id] <- c (l. 30): later PreAccepts of conflicting commands depend on id
+  e.updateConflicts(accept.Command, accept.Replica, accept.Instance, accept.Seq)
+
+  e.recordInstanceMetadata(inst)
+  e.recordCommands(accept.Command)
   e.sync()
 
   e.replyAccept(accept.LeaderId,
@@ -1713,91 +1455,32 @@ func (e *EPaxosRMWHandler) handleAccept(accept *gryffproto.EAccept) {
       accept.Instance,
       TRUE,
       accept.Ballot})
-  
-  if e.broadcastOptimizationEnabled {
-    e.acceptOKs[accept.Replica][accept.Instance] += 2
-    if e.acceptOKs[accept.Replica][accept.Instance] >= e.R.N/2 {
-        e.InstanceSpace[accept.Replica][accept.Instance].Status = epaxosproto.COMMITTED
-        e.updateCommitted(accept.Replica)
-      }
-
-    e.bcastAcceptOKReply(accept.Replica, accept.Instance)
-  }
 }
 
+// handleAcceptReply is EPaxos*'s "when received AcceptOK(b, id) from Q" (Fig. 3 l. 34-36): pre
+// bal[id] = b, phase[id] = accepted, |Q| >= n - f (the leader's own vote included).
 func (e *EPaxosRMWHandler) handleAcceptReply(areply *epaxosproto.AcceptReply) {
   inst := e.InstanceSpace[areply.Replica][areply.Instance]
+  if inst == nil || inst.lb == nil {
+    return
+  }
+  lb := inst.lb
 
-  if inst.Status != epaxosproto.ACCEPTED {
-    // we've move on, these are delayed replies, so just ignore
+  if lb.status != epaxosproto.ACCEPTED || inst.Status != epaxosproto.ACCEPTED {
+    // not accepting, or committed (maybe executed) here: final
+    return
+  }
+  if inst.ballot != lb.ballot || areply.Ballot != lb.ballot || areply.OK == FALSE {
+    // promised a higher ballot, or another ballot's reply
     return
   }
 
-  if inst.ballot != areply.Ballot {
-    return
-  }
+  lb.acceptOKs++
 
-  if areply.OK == FALSE {
-    // TODO: there is probably another active leader
-    inst.lb.nacks++
-    if areply.Ballot > inst.lb.maxRecvBallot {
-      inst.lb.maxRecvBallot = areply.Ballot
-    }
-    if inst.lb.nacks >= e.R.N/2 {
-      // TODO
-    }
-    return
-  }
-
-  inst.lb.acceptOKs++
-
-  if inst.lb.acceptOKs+1 > e.R.N/2 {
-    inst.lb.committedTime = time.Now()
-    e.InstanceSpace[areply.Replica][areply.Instance].Status = epaxosproto.COMMITTED
-    e.updateCommitted(areply.Replica)
-    writeKey0 := false
-    readKey0 := false
-    if inst.lb.clientProposals != nil && len(inst.Cmds) < len(inst.lb.clientProposals) {
-      // fix (G11): the committed value is not the clients' (a recovery chose another, e.g. a
-      // no-op): propose them again, as handleCommit does, and drop the bookkeeping
-      for _, p := range inst.lb.clientProposals {
-        e.R.ProposeChan <- p
-      }
-      inst.lb = nil
-    } else if inst.lb.clientProposals != nil {
-      // give clients the all clear
-      for i := 0; i < len(inst.lb.clientProposals); i++ {
-        if inst.Cmds[i].K == 0 {
-          if inst.Cmds[i].Op == state.PUT {
-            writeKey0 = true
-          } else if inst.Cmds[i].Op == state.GET {
-            readKey0 = true
-          }
-        }
-        if !e.R.NeedsWaitForExecute(&inst.Cmds[i]) {
-          dlog.Printf("[%d.%d.%d] Replying to client before execute %d.\n", e.R.Id, areply.Instance, i, inst.Cmds[i].Op)
-          e.R.ReplyProposeTS(
-            &genericsmrproto.ProposeReplyTS{
-              TRUE,
-              inst.lb.clientProposals[i].CommandId,
-              state.NIL,
-              inst.lb.clientProposals[i].Timestamp},
-            inst.lb.clientProposals[i].Reply)
-        }
-      }
-    }
-
-    e.recordInstanceMetadata(inst)
-    e.sync() //is this necessary here?
-    e.R.Stats.Increment("slow_path")
-    if writeKey0 {
-      e.R.Stats.Increment("slow_writes_0")
-    } else if readKey0 {
-      e.R.Stats.Increment("slow_reads_0")
-    }
-
+  if lb.acceptOKs+1 >= e.slowQuorum() {
     dlog.Printf("[%d.%d] Committing on slow path.\n", areply.Replica, areply.Instance)
-    e.bcastCommit(areply.Replica, areply.Instance, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
+    e.R.Stats.Increment("slow_path")
+    e.commitAsLeader(areply.Replica, areply.Instance)
   }
 }
 
@@ -1807,6 +1490,8 @@ func (e *EPaxosRMWHandler) handleAcceptReply(areply *epaxosproto.AcceptReply) {
 
 ***********************************************************************/
 
+// handleCommit is EPaxos*'s "when received Commit(b, id, c, D)" (Fig. 3 l. 37-42): a committed
+// instance is final here (every Commit carries the decided value, Agreement).
 func (e *EPaxosRMWHandler) handleCommit(commit *gryffproto.ECommit) {
   dlog.Printf("[%d.%d] Received Commit.\n", commit.Replica, commit.Instance)
   inst := e.InstanceSpace[commit.Replica][commit.Instance]
@@ -1819,64 +1504,35 @@ func (e *EPaxosRMWHandler) handleCommit(commit *gryffproto.ECommit) {
     e.crtInstance[commit.Replica] = commit.Instance + 1
   }
 
-  if inst != nil && inst.Status == epaxosproto.EXECUTED {
+  if inst != nil && (inst.Status == epaxosproto.COMMITTED || inst.Status == epaxosproto.EXECUTED) {
     // fix (G23): an executed copy stays executed (a late Commit carries the same value)
     return
   }
 
-  if inst != nil {
-    if inst.lb != nil && inst.lb.clientProposals != nil && len(commit.Command) == 0 {
-      //someone committed a NO-OP, but we have proposals for this instance
-      //try in a different instance
-      for _, p := range inst.lb.clientProposals {
-        e.R.ProposeChan <- p
-      }
-      inst.lb = nil
-    }
-    // in case we need to execute commands
-    inst.Cmds = commit.Command
-    inst.Seq = commit.Seq
-    gooseCopy5 := commit.Deps // verification workaround (T1): copy through a local
-    inst.Deps = gooseCopy5
-    // fix (G3): the committed base, as the commit's other attributes (every replica executes
-    // the command from the base its leader committed)
-    commitBase := commit.Base
-    inst.Base = commitBase
-    inst.Status = epaxosproto.COMMITTED
-  } else {
-    dlog.Printf("[%d.%d] Updated with committed instance.\n", commit.Replica, commit.Instance)
-    e.InstanceSpace[commit.Replica][int(commit.Instance)] = &Instance{
-      commit.Command,
-      0,
-      epaxosproto.COMMITTED,
-      commit.Seq,
-      commit.Deps,
-      commit.Base,
-      nil,
-      0,
-      0,
-      nil,
-      commit.Instance,
-      commit.Replica, 0}
-
-    e.updateConflicts(commit.Command, commit.Replica, commit.Instance, commit.Seq)
-
-    // fix (G36): an empty command is a checkpoint only when checkpointing is on (else it is a
-    // no-op, and the conflict tables keep the instances they record)
-    if DO_CHECKPOINTING && len(commit.Command) == 0 {
-      //checkpoint
-      //update latest checkpoint info
-      e.latestCPEPaxosRMWHandler = commit.Replica
-      e.latestCPInstance = commit.Instance
-
-      //discard dependency hashtables
-      e.clearHashtables()
-    }
+  if inst == nil {
+    inst = e.newInstanceDefault(commit.Replica, commit.Instance)
+    inst.vbal = 0
+    e.InstanceSpace[commit.Replica][commit.Instance] = inst
   }
-  e.updateCommitted(commit.Replica)
+  inst.Cmds = commit.Command
+  inst.Seq = commit.Seq
+  gooseCopy5 := commit.Deps // verification workaround (T1): copy through a local
+  inst.Deps = gooseCopy5
+  // fix (G3): the committed base, as the commit's other attributes (every replica executes
+  // the command from the base its leader committed)
+  commitBase := commit.Base
+  inst.Base = commitBase
+  inst.Status = epaxosproto.COMMITTED
+  if inst.lb != nil {
+    inst.lb.status = epaxosproto.COMMITTED
+  }
 
-  e.recordInstanceMetadata(e.InstanceSpace[commit.Replica][commit.Instance])
+  e.updateConflicts(commit.Command, commit.Replica, commit.Instance, commit.Seq)
+  e.committedHere(inst, commit.Replica)
+
+  e.recordInstanceMetadata(inst)
   e.recordCommands(commit.Command)
+  e.checkWaiting()
 }
 
 func (e *EPaxosRMWHandler) handleCommitShort(commit *epaxosproto.CommitShort) {
@@ -1899,14 +1555,8 @@ func (e *EPaxosRMWHandler) handleCommitShort(commit *epaxosproto.CommitShort) {
     inst.Deps = gooseCopy4
     inst.Status = epaxosproto.COMMITTED
   } else {
-    e.InstanceSpace[commit.Replica][commit.Instance] = &Instance{
-      nil,
-      0,
-      epaxosproto.COMMITTED,
-      commit.Seq,
-      commit.Deps,
-      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
-      nil, 0, 0, nil, commit.Instance, commit.Replica, 0}
+    e.InstanceSpace[commit.Replica][commit.Instance] = e.newInstance(commit.Replica, commit.Instance,
+      nil, 0, epaxosproto.COMMITTED, commit.Seq, commit.Deps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}, 0)
 
     if commit.Count == 0 {
       //checkpoint
@@ -1925,451 +1575,484 @@ func (e *EPaxosRMWHandler) handleCommitShort(commit *epaxosproto.CommitShort) {
 
 /**********************************************************************
 
-                      RECOVERY ACTIONS
+                RECOVERY ACTIONS (EPaxos*, Fig. 5)
 
 ***********************************************************************/
 
-func (e *EPaxosRMWHandler) startRecoveryForInstance(replica int32, instance int32) {
-  var nildeps [DS]int32
+// recoverOK is this replica's RecoverOK(b, id, abal, cmd, dep, initDep, phase) for inst (Fig. 5
+// l. 49): VBallot is abal (every initial ballot standing for 0), (Seq, Deps, Base) dep, (InitSeq,
+// InitDeps, InitBase) initDep.
+func (e *EPaxosRMWHandler) recoverOK(inst *Instance, replica int32, instance int32) *gryffproto.PrepareReply {
+  return &gryffproto.PrepareReply{
+    e.R.Id,
+    replica,
+    instance,
+    TRUE,
+    inst.ballot,
+    inst.vbal,
+    inst.Status,
+    inst.Cmds,
+    inst.Seq,
+    inst.Deps,
+    inst.Base,
+    inst.initSeq,
+    inst.initDeps,
+    inst.initBase}
+}
 
-  if c := e.InstanceSpace[replica][instance]; c != nil &&
-      (c.Status == epaxosproto.COMMITTED || c.Status == epaxosproto.EXECUTED) {
+// startRecoveryForInstance is EPaxos*'s recover(id) (Fig. 5 l. 43-45): a ballot b owned by this
+// replica above bal[id], Recover(b, id) to all, its own RecoverOK taken at once.
+func (e *EPaxosRMWHandler) startRecoveryForInstance(replica int32, instance int32) {
+  inst := e.InstanceSpace[replica][instance]
+  if inst != nil && (inst.Status == epaxosproto.COMMITTED || inst.Status == epaxosproto.EXECUTED) {
     // fix (G21): committed here (the executor's request was late): nothing to recover
     return
   }
-  if c := e.InstanceSpace[replica][instance]; c != nil && (c.ballot >> 4) >= (math.MaxInt32 >> 4) {
+  if inst != nil && (inst.ballot >> 4) >= (math.MaxInt32 >> 4) {
     // fix (G39): no larger ballot exists (makeBallotLargerThan would wrap negative, lowering
     // the promise): recovery does not start
     return
   }
-
-  if e.InstanceSpace[replica][instance] == nil {
-    e.InstanceSpace[replica][instance] = &Instance{nil, 0, epaxosproto.NONE, 0, nildeps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}, nil, 0, 0, nil, instance, replica, -1}
+  if inst == nil {
+    inst = e.newInstanceDefault(replica, instance)
+    e.InstanceSpace[replica][instance] = inst
+  }
+  if instance >= e.crtInstance[replica] {
+    e.crtInstance[replica] = instance + 1
   }
 
-  inst := e.InstanceSpace[replica][instance]
-  if inst.lb == nil {
-    inst.lb = &LeaderBookkeeping{nil, -1, 0, false, 0, 0, 0, nildeps, nil, nil, true, false, nil, 0, time.Time{}, time.Time{},
-      time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, 0, gryffproto.ValTag{}}
-
-  } else {
-    inst.lb = &LeaderBookkeeping{inst.lb.clientProposals, -1, 0, false, 0, 0, 0, nildeps, nil, nil, true, false, nil, 0,
-      time.Time{}, time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, 0, gryffproto.ValTag{}}
+  var proposals []*genericsmr.Propose
+  if inst.lb != nil {
+    proposals = inst.lb.clientProposals
   }
+  lb := e.newLeaderBookkeeping(proposals, e.makeBallotLargerThan(inst.ballot))
+  inst.lb = lb
 
-  // fix (G16, G42): the candidate records the ballot at which the copy adopted its value (vbal),
-  // not the copy's promise
-  if inst.Status == epaxosproto.ACCEPTED {
-    inst.lb.recoveryInst = &RecoveryInstance{inst.Cmds, inst.Status, inst.Seq, inst.Deps, inst.Base, 0, false, inst.vbal}
-  } else if inst.Status >= epaxosproto.PREACCEPTED {
-    // fix (G24): the own copy counts toward the candidate only if it is unchanged from the
-    // leader's initial PreAccept (PREACCEPTED_EQ at ballot 0, at a replica other than the leader)
-    count := 0
-    if inst.Status == epaxosproto.PREACCEPTED_EQ && inst.vbal == 0 && e.R.Id != replica {
-      count = 1
-    }
-    inst.lb.recoveryInst = &RecoveryInstance{inst.Cmds, inst.Status, inst.Seq, inst.Deps, inst.Base, count, (e.R.Id == replica), inst.vbal}
-  }
+  // the coordinator joins its ballot (Recover's pre, bal[id] < b, holds) and answers itself
+  inst.ballot = lb.ballot
+  lb.prepareReplies = append(lb.prepareReplies, e.recoverOK(inst, replica, instance))
+  lb.preparing = true
 
-  //compute larger ballot
-  inst.ballot = e.makeBallotLargerThan(inst.ballot)
-
-  e.bcastPrepare(replica, instance, inst.ballot)
+  e.bcastPrepare(replica, instance, lb.ballot)
 }
 
+// handlePrepare is EPaxos*'s "when received Recover(b, id)" (Fig. 5 l. 46-49): pre bal[id] < b,
+// else no reply; it joins b and answers RecoverOK.
 func (e *EPaxosRMWHandler) handlePrepare(prepare *epaxosproto.Prepare) {
   inst := e.InstanceSpace[prepare.Replica][prepare.Instance]
-  var preply *gryffproto.PrepareReply
-  var nildeps [DS]int32
-
   if inst == nil {
-    e.InstanceSpace[prepare.Replica][prepare.Instance] = &Instance{
-      nil,
-      prepare.Ballot,
-      epaxosproto.NONE,
-      0,
-      nildeps,
-      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
-      nil, 0, 0, nil, prepare.Instance, prepare.Replica, -1}
-    preply = &gryffproto.PrepareReply{
-      e.R.Id,
-      prepare.Replica,
-      prepare.Instance,
-      TRUE,
-      prepare.Ballot, // fix (G17): the new copy's promise (the Prepare's ballot)
-      -1, // fix (G16): no value adopted
-      epaxosproto.NONE,
-      nil,
-      -1,
-      nildeps,
-      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
-      -1, nildeps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}} // (initial attributes: none yet)
-  } else {
-    ok := TRUE
-    if prepare.Ballot < inst.ballot {
-      ok = FALSE
-    } else {
-      inst.ballot = prepare.Ballot
-    }
-    preply = &gryffproto.PrepareReply{
-      e.R.Id,
-      prepare.Replica,
-      prepare.Instance,
-      ok,
-      inst.ballot,
-      inst.vbal, // fix (G16): the ballot at which the copy adopted its value
-      inst.Status,
-      inst.Cmds,
-      inst.Seq,
-      inst.Deps,
-      inst.Base,
-      -1, nildeps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}} // (initial attributes: none yet)
+    inst = e.newInstanceDefault(prepare.Replica, prepare.Instance)
+    e.InstanceSpace[prepare.Replica][prepare.Instance] = inst
+  }
+  if prepare.Instance >= e.crtInstance[prepare.Replica] {
+    e.crtInstance[prepare.Replica] = prepare.Instance + 1
   }
 
-  e.replyPrepare(prepare.LeaderId, preply)
+  if prepare.Ballot <= inst.ballot {
+    return
+  }
+  inst.ballot = prepare.Ballot
+
+  e.replyPrepare(prepare.LeaderId, e.recoverOK(inst, prepare.Replica, prepare.Instance))
 }
 
+// recoveryLB returns the instance's recovery bookkeeping if this replica leads a recovery of it
+// at ballot b that it may continue (it has promised no higher ballot, the instance is not
+// committed here), or nil.
+func (e *EPaxosRMWHandler) recoveryLB(replica int32, instance int32, b int32) *LeaderBookkeeping {
+  inst := e.InstanceSpace[replica][instance]
+  if inst == nil || inst.lb == nil {
+    return nil
+  }
+  lb := inst.lb
+  if lb.ballot != b || isInitialBallot(b) {
+    return nil
+  }
+  if inst.ballot > lb.ballot || inst.Status == epaxosproto.COMMITTED || inst.Status == epaxosproto.EXECUTED {
+    // promised a higher ballot, or committed (maybe executed) here: final
+    lb.preparing = false
+    lb.validating = false
+    lb.waiting = false
+    return nil
+  }
+  return lb
+}
+
+// handlePrepareReply is EPaxos*'s "when received RecoverOK(b, id, ...) from all q in Q" (Fig. 5
+// l. 50-80): Q is the first n - f distinct acceptors to answer (the coordinator first). A
+// RecoverOK arriving later (from q not in Q) is kept for the wait's l. 76.
 func (e *EPaxosRMWHandler) handlePrepareReply(preply *gryffproto.PrepareReply) {
-  inst := e.InstanceSpace[preply.Replica][preply.Instance]
-
-  if inst.lb == nil || !inst.lb.preparing {
-    // we've moved on -- these are delayed replies, so just ignore
-    // TODO: should replies for non-current ballots be ignored?
+  lb := e.recoveryLB(preply.Replica, preply.Instance, preply.Ballot)
+  if lb == nil || preply.OK == FALSE {
     return
   }
-
-  if inst.Status == epaxosproto.COMMITTED || inst.Status == epaxosproto.EXECUTED {
-    // fix (G21): the instance committed here during the recovery: its attributes are final
+  if !lb.preparing && !lb.validating && !lb.waiting {
     return
   }
-
-  if preply.OK == FALSE {
-    // TODO: there is probably another active leader, back off and retry later
-    inst.lb.nacks++
-    return
-  }
-
-  if preply.Ballot != inst.ballot {
-    // fix (G17): a promise for another ballot (an earlier recovery of this instance) does not
-    // count for this one
-    return
-  }
-
-  //Got an ACK (preply.OK == TRUE)
-
-  inst.lb.prepareOKs++
-
-  if preply.Status == epaxosproto.COMMITTED || preply.Status == epaxosproto.EXECUTED {
-    e.InstanceSpace[preply.Replica][preply.Instance] = &Instance{
-      preply.Command,
-      inst.ballot,
-      epaxosproto.COMMITTED,
-      preply.Seq,
-      preply.Deps,
-      preply.Base,
-      nil, 0, 0, nil, preply.Instance, preply.Replica, inst.ballot}
-    // fix (G22): the committed command (the reply's), not this replica's old copy's
-    e.bcastCommit(preply.Replica, preply.Instance, preply.Command, preply.Seq, preply.Deps, preply.Base)
-    //TODO: check if we should send notifications to clients
-    return
-  }
-
-  if preply.Status == epaxosproto.ACCEPTED {
-    // fix (G16, G42): the accepted copy of the greatest vbal wins (the reply's Ballot is its
-    // promise, just raised to this recovery's ballot)
-    if inst.lb.recoveryInst == nil || inst.lb.recoveryInst.status != epaxosproto.ACCEPTED ||
-        inst.lb.recoveryInst.vbal < preply.VBallot {
-      inst.lb.recoveryInst = &RecoveryInstance{preply.Command, preply.Status, preply.Seq, preply.Deps, preply.Base, 0, false, preply.VBallot}
-    }
-  }
-
-  if (preply.Status == epaxosproto.PREACCEPTED || preply.Status == epaxosproto.PREACCEPTED_EQ) &&
-    (inst.lb.recoveryInst == nil || inst.lb.recoveryInst.status < epaxosproto.ACCEPTED) {
-    // fix (G24): only a copy unchanged from the leader's initial PreAccept (PREACCEPTED_EQ at
-    // ballot 0, from a replica other than the leader: attributes and base as the leader proposed
-    // them, so all such copies are equal) counts toward the candidate (preAcceptCount); such a
-    // copy replaces a candidate that is not one, keeping whether the leader responded
-    unchanged := preply.Status == epaxosproto.PREACCEPTED_EQ && preply.VBallot == 0 &&
-      preply.AcceptorId != preply.Replica
-    count := 0
-    if unchanged {
-      count = 1
-    }
-    if inst.lb.recoveryInst == nil {
-      inst.lb.recoveryInst = &RecoveryInstance{preply.Command, preply.Status, preply.Seq, preply.Deps, preply.Base, count, false, preply.VBallot}
-    } else if unchanged && inst.lb.recoveryInst.preAcceptCount > 0 {
-      inst.lb.recoveryInst.preAcceptCount++
-    } else if unchanged {
-      // If we get different ordering attributes from pre-acceptors, we must go with the ones
-      // that agreed with the initial command leader (in case we do not use Thrifty).
-      // This is safe if we use thrifty, although we can also safely start phase 1 in that case.
-      inst.lb.recoveryInst = &RecoveryInstance{preply.Command, preply.Status, preply.Seq, preply.Deps, preply.Base, 1, inst.lb.recoveryInst.leaderResponded, preply.VBallot}
-    }
-    if preply.AcceptorId == preply.Replica {
-      //if the reply is from the initial command leader, then it's safe to restart phase 1
-      inst.lb.recoveryInst.leaderResponded = true
+  // a quorum is a set of distinct acceptors
+  for _, x := range lb.prepareReplies {
+    if x.AcceptorId == preply.AcceptorId {
       return
     }
   }
+  lb.prepareReplies = append(lb.prepareReplies, preply)
 
-  if inst.lb.prepareOKs < e.R.N/2 {
+  if lb.waiting {
+    e.checkWaiting()
+    return
+  }
+  if !lb.preparing || len(lb.prepareReplies) < e.slowQuorum() {
+    return
+  }
+  lb.preparing = false
+  lb.qSize = len(lb.prepareReplies)
+  e.recoverFromQuorum(preply.Replica, preply.Instance)
+  e.checkWaiting()
+}
+
+// inQuorum: replica q answered the recovery's RecoverOK quorum Q.
+func (lb *LeaderBookkeeping) inQuorum(q int32) bool {
+  for i := 0; i < lb.qSize; i++ {
+    if lb.prepareReplies[i].AcceptorId == q {
+      return true
+    }
+  }
+  return false
+}
+
+// recoverFromQuorum is Fig. 5 l. 52-60 and 80 over the RecoverOK quorum Q.
+func (e *EPaxosRMWHandler) recoverFromQuorum(replica int32, instance int32) {
+  inst := e.InstanceSpace[replica][instance]
+  lb := inst.lb
+
+  // l. 52: b_max, the highest abal in Q; l. 53: U, the replies with abal = b_max
+  bmax := int32(0)
+  for i := 0; i < lb.qSize; i++ {
+    if a := abal(lb.prepareReplies[i].VBallot); a > bmax {
+      bmax = a
+    }
+  }
+  var committedRep *gryffproto.PrepareReply
+  var acceptedRep *gryffproto.PrepareReply
+  for i := 0; i < lb.qSize; i++ {
+    x := lb.prepareReplies[i]
+    if abal(x.VBallot) != bmax {
+      continue
+    }
+    if (x.Status == epaxosproto.COMMITTED || x.Status == epaxosproto.EXECUTED) && committedRep == nil {
+      committedRep = x
+    }
+    if x.Status == epaxosproto.ACCEPTED && acceptedRep == nil {
+      acceptedRep = x
+    }
+  }
+
+  if committedRep != nil {
+    // l. 54: Commit(b, id, c_q, dep_q)
+    lb.cmds = committedRep.Command
+    lb.seq = committedRep.Seq
+    lb.deps = committedRep.Deps
+    lb.base = committedRep.Base
+    e.commitAsLeader(replica, instance)
+    return
+  }
+  if acceptedRep != nil {
+    // l. 55: Accept(b, id, c_q, dep_q)
+    e.acceptAsLeader(replica, instance, acceptedRep.Command, acceptedRep.Seq, acceptedRep.Deps, acceptedRep.Base)
+    return
+  }
+  if lb.inQuorum(replica) {
+    // l. 56: the initial leader is in Q, so the instance did not take the fast path
+    e.acceptNop(replica, instance)
     return
   }
 
-  //Received Prepare replies from a majority
-
-  ir := inst.lb.recoveryInst
-
-  if ir != nil {
-    //at least one replica has (pre-)accepted this instance
-    if ir.status == epaxosproto.ACCEPTED ||
-      (!ir.leaderResponded && ir.preAcceptCount >= e.R.N/2 && (e.R.Thrifty || ir.status == epaxosproto.PREACCEPTED_EQ)) {
-      //safe to go to Accept phase
-      inst.Cmds = ir.cmds
-      inst.Seq = ir.seq
-      gooseCopy20 := ir.deps // verification workaround (T1): copy through a local
-      inst.Deps = gooseCopy20
-      gooseCopy19 := ir.base // verification workaround (T1): copy through a local
-      inst.Base = gooseCopy19
-      inst.Status = epaxosproto.ACCEPTED
-      inst.vbal = inst.ballot // fix (G16): the recovering replica accepts the value at its ballot
-      inst.lb.preparing = false
-      e.bcastAccept(preply.Replica, preply.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
-    } else if !ir.leaderResponded && ir.preAcceptCount >= (e.R.N/2+1)/2 {
-      //send TryPreAccepts
-      //but first try to pre-accept on the local replica
-      inst.lb.preAcceptOKs = 0
-      inst.lb.nacks = 0
-      inst.lb.possibleQuorum = make([]bool, e.R.N)
-      for q := 0; q < e.R.N; q++ {
-        inst.lb.possibleQuorum[q] = true
+  // l. 57-58: R, the replies of Q pre-accepted with their initial attributes (seq, deps and
+  // base: a pre-acceptor's copy holds the base it raised, so one that saw a newer store is not
+  // in R)
+  var chosen *gryffproto.PrepareReply
+  rmax := 0
+  for i := 0; i < lb.qSize; i++ {
+    x := lb.prepareReplies[i]
+    if isPreAccepted(x.Status) && x.Seq == x.InitSeq && x.Deps == x.InitDeps && x.Base == x.InitBase {
+      rmax++
+      if chosen == nil {
+        chosen = x
       }
-      if conf, q, i := e.findPreAcceptConflicts(ir.cmds, preply.Replica, preply.Instance, ir.seq, ir.deps); conf {
-        if e.InstanceSpace[q][i].Status >= epaxosproto.COMMITTED {
-          //start Phase1 in the initial leader's instance
-          e.startPhase1(preply.Replica, preply.Instance, inst.ballot, inst.lb.clientProposals, ir.cmds, len(ir.cmds))
-          return
-        } else {
-          inst.lb.nacks = 1
-          inst.lb.possibleQuorum[e.R.Id] = false
-        }
+    }
+  }
+  if chosen == nil || rmax < lb.qSize-e.fastE {
+    // l. 80
+    e.acceptNop(replica, instance)
+    return
+  }
+
+  // l. 59-61: |R_max|; Validate(b, id, c, D) to Q, this replica's own ValidateOK at once
+  lb.rmax = rmax
+  lb.cmds = chosen.Command
+  lb.seq = chosen.Seq
+  lb.deps = chosen.Deps
+  lb.base = chosen.Base
+  lb.validating = true
+  lb.validateOKs = make([]bool, e.R.N)
+  lb.nValidateOKs = 0
+  lb.invReplica = nil
+  lb.invInstance = nil
+  lb.invStatus = nil
+
+  own := e.validateHere(inst, replica, instance, lb.ballot, lb.cmds, lb.seq, lb.deps, lb.base)
+  v := &gryffproto.Validate{e.R.Id, replica, instance, lb.ballot, lb.cmds, lb.seq, lb.deps, lb.base}
+  for i := 0; i < lb.qSize; i++ {
+    q := lb.prepareReplies[i].AcceptorId
+    if q != e.R.Id {
+      e.R.SendMsg(q, e.validateRPC, v)
+    }
+  }
+  e.handleValidateOK(own)
+}
+
+// validateHere is "when received Validate(b, id, c, D)" at this replica once its pre (bal[id] =
+// b) holds (Fig. 5 l. 83-86): it stores c as cmd and initCmd and D as initDep, and returns its
+// ValidateOK(b, id, I). I is computed over deps only (Gryff's writes are not commands).
+func (e *EPaxosRMWHandler) validateHere(inst *Instance, replica int32, instance int32, ballot int32, cmds []state.Command, seq int32, deps [DS]int32, base gryffproto.ValTag) *gryffproto.ValidateOK {
+  reply := &gryffproto.ValidateOK{e.R.Id, replica, instance, ballot, make([]int32, 0), make([]int32, 0), make([]int32, 0)}
+  e.invalidating(reply, replica, instance, cmds, deps)
+
+  if inst.Status != epaxosproto.COMMITTED && inst.Status != epaxosproto.EXECUTED {
+    // l. 83, cmd[id] <- c, except on a copy committed here: Gryff's Commit carries no ballot, so a
+    // Commit of a higher ballot leaves bal[id] = b and the Validate's pre holds (EPaxos*'s
+    // Commit sets bal[id]); the committed command stays (it is the one executed)
+    inst.Cmds = cmds
+  }
+  inst.initCmds = cmds
+  inst.initSeq = seq
+  inst.initDeps = deps
+  inst.initBase = base
+  if instance >= e.crtInstance[replica] {
+    e.crtInstance[replica] = instance + 1
+  }
+  // cmd[id] <- c: later PreAccepts of conflicting commands depend on id
+  e.updateConflicts(cmds, replica, instance, seq)
+  return reply
+}
+
+// invalidating adds to reply the set I of Fig. 5 l. 86 for the recovery of replica.instance with
+// payload cmds and dependencies deps: every other instance id' not in deps such that, if id' is
+// committed here, its payload is not a no-op, conflicts with cmds and does not depend on the
+// instance, and otherwise its initial payload is known, conflicts with cmds, and its initial
+// dependencies do not hold the instance.
+func (e *EPaxosRMWHandler) invalidating(reply *gryffproto.ValidateOK, replica int32, instance int32, cmds []state.Command, deps [DS]int32) {
+  for q := int32(0); q < int32(e.R.N); q++ {
+    for i := deps[q] + 1; i < e.crtInstance[q] && int(i) < len(e.InstanceSpace[q]); i++ {
+      if i < 0 || (q == replica && i == instance) {
+        continue
+      }
+      other := e.InstanceSpace[q][i]
+      if other == nil {
+        continue
+      }
+      add := false
+      if other.Status == epaxosproto.COMMITTED || other.Status == epaxosproto.EXECUTED {
+        add = len(other.Cmds) > 0 && state.ConflictBatch(other.Cmds, cmds) && !inDeps(other.Deps, replica, instance)
       } else {
-        inst.Cmds = ir.cmds
-        inst.Seq = ir.seq
-        gooseCopy15 := ir.deps // verification workaround (T1): copy through a local
-        inst.Deps = gooseCopy15
-        gooseCopy3 := ir.base // verification workaround (T1): copy through a local
-        inst.Base = gooseCopy3
-        inst.Status = epaxosproto.PREACCEPTED
-        inst.vbal = inst.ballot // fix (G16): pre-accepted at this ballot
-        inst.lb.preAcceptOKs = 1
+        add = other.initCmds != nil && state.ConflictBatch(other.initCmds, cmds) && !inDeps(other.initDeps, replica, instance)
       }
-      inst.lb.preparing = false
-      inst.lb.tryingToPreAccept = true
-      e.bcastTryPreAccept(preply.Replica, preply.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
-    } else {
-      //start Phase1 in the initial leader's instance
-      inst.lb.preparing = false
-      e.startPhase1(preply.Replica, preply.Instance, inst.ballot, inst.lb.clientProposals, ir.cmds, len(ir.cmds))
+      if add {
+        reply.IReplica = append(reply.IReplica, q)
+        reply.IInstance = append(reply.IInstance, i)
+        reply.IStatus = append(reply.IStatus, int32(other.Status))
+      }
     }
-  } else {
-    //try to finalize instance by proposing NO-OP
-    var noop_deps [DS]int32
-    // commands that depended on this instance must look at all previous instances
-    noop_deps[preply.Replica] = preply.Instance - 1
-    inst.lb.preparing = false
-    e.InstanceSpace[preply.Replica][preply.Instance] = &Instance{
-      []state.Command{}, // fix (G44): a no-op has no command (as a Commit delivers it), not an unknown one (nil)
-      inst.ballot,
-      epaxosproto.ACCEPTED,
-      0,
-      noop_deps,
-      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
-      inst.lb, 0, 0, nil, preply.Instance, preply.Replica,
-      inst.ballot} // fix (G16): the recovering replica accepts the no-op at its ballot
-    e.bcastAccept(preply.Replica, preply.Instance, inst.ballot, nil, 0, noop_deps,gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0,}})
   }
 }
 
-func (e *EPaxosRMWHandler) handleTryPreAccept(tpa *gryffproto.TryPreAccept) {
-  inst := e.InstanceSpace[tpa.Replica][tpa.Instance]
-  if inst != nil && inst.ballot > tpa.Ballot {
-    // ballot number too small
-    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{
-      e.R.Id,
-      tpa.Replica,
-      tpa.Instance,
-      FALSE,
-      inst.ballot,
-      tpa.Replica,
-      tpa.Instance,
-      inst.Status})
+// handleValidate is EPaxos*'s "when received Validate(b, id, c, D)" (Fig. 5 l. 81-87): pre
+// bal[id] = b.
+func (e *EPaxosRMWHandler) handleValidate(v *gryffproto.Validate) {
+  inst := e.InstanceSpace[v.Replica][v.Instance]
+  if inst == nil || inst.ballot != v.Ballot {
+    return
   }
-  
-  changed := false
-  base := tpa.Base
-  tag := *e.R.GetStoreMetadata(tpa.Command[0].K).Tag 
-  if tag.GreaterThan(base.T) {
-    base.V = e.R.GetCurrentValue(tpa.Command[0].K) 
-    base.T = tag
-    changed = true
-  }
-
-  if conflict, confRep, confInst := e.findPreAcceptConflicts(tpa.Command, tpa.Replica, tpa.Instance, tpa.Seq, tpa.Deps); conflict || changed {
-    // there is a conflict, can't pre-accept
-    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{
-      e.R.Id,
-      tpa.Replica,
-      tpa.Instance,
-      FALSE,
-      inst.ballot,
-      confRep,
-      confInst,
-      e.InstanceSpace[confRep][confInst].Status})
-  } else {
-    // can pre-accept
-    if tpa.Instance >= e.crtInstance[tpa.Replica] {
-      e.crtInstance[tpa.Replica] = tpa.Instance + 1
-    }
-    if inst != nil {
-      inst.Cmds = tpa.Command
-      gooseCopy14 := tpa.Deps // verification workaround (T1): copy through a local
-      inst.Deps = gooseCopy14
-      inst.Seq = tpa.Seq
-      gooseCopy2 := tpa.Base // verification workaround (T1): copy through a local
-      inst.Base = gooseCopy2
-      inst.Status = epaxosproto.PREACCEPTED
-      inst.ballot = tpa.Ballot
-      inst.vbal = tpa.Ballot // fix (G16): pre-accepted at this ballot
-    } else {
-      e.InstanceSpace[tpa.Replica][tpa.Instance] = &Instance{
-        tpa.Command,
-        tpa.Ballot,
-        epaxosproto.PREACCEPTED,
-        tpa.Seq,
-        tpa.Deps,
-        tpa.Base,
-        nil, 0, 0,
-        nil,
-        tpa.Instance, tpa.Replica, tpa.Ballot}
-    }
-    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{e.R.Id, tpa.Replica, tpa.Instance, TRUE, inst.ballot, 0, 0, 0})
-  }
+  e.R.SendMsg(v.LeaderId, e.validateOKRPC, e.validateHere(inst, v.Replica, v.Instance, v.Ballot, v.Command, v.Seq, v.Deps, v.Base))
 }
 
-func (e *EPaxosRMWHandler) findPreAcceptConflicts(cmds []state.Command, replica int32, instance int32, seq int32, deps [DS]int32) (bool, int32, int32) {
-  inst := e.InstanceSpace[replica][instance]
-  if inst != nil && len(inst.Cmds) > 0 {
-    if inst.Status >= epaxosproto.ACCEPTED {
-      // already ACCEPTED or COMMITTED
-      // we consider this a conflict because we shouldn't regress to PRE-ACCEPTED
-      return true, replica, instance
+// handleValidateOK is EPaxos*'s "wait until received ValidateOK(b, id, I_q) from all q in Q" and
+// what follows (Fig. 5 l. 61-68).
+func (e *EPaxosRMWHandler) handleValidateOK(vok *gryffproto.ValidateOK) {
+  lb := e.recoveryLB(vok.Replica, vok.Instance, vok.Ballot)
+  if lb == nil || !lb.validating {
+    return
+  }
+  if vok.AcceptorId < 0 || int(vok.AcceptorId) >= e.R.N || !lb.inQuorum(vok.AcceptorId) || lb.validateOKs[vok.AcceptorId] {
+    return
+  }
+  lb.validateOKs[vok.AcceptorId] = true
+  lb.nValidateOKs++
+
+  // l. 62: I, the union of the I_q
+  for k := 0; k < len(vok.IReplica) && k < len(vok.IInstance) && k < len(vok.IStatus); k++ {
+    lb.addInvalidating(vok.IReplica[k], vok.IInstance[k], vok.IStatus[k])
+  }
+
+  if lb.nValidateOKs < lb.qSize {
+    return
+  }
+  lb.validating = false
+
+  if len(lb.invReplica) == 0 {
+    // l. 63-64: no invalidating instance
+    e.acceptAsLeader(vok.Replica, vok.Instance, lb.cmds, lb.seq, lb.deps, lb.base)
+    return
+  }
+  anyCommitted := false
+  coordOutside := false
+  for k := 0; k < len(lb.invReplica); k++ {
+    if lb.invStatus[k] >= int32(epaxosproto.COMMITTED) {
+      anyCommitted = true
     }
-    if inst.Seq == tpa.Seq && equal(&inst.Deps, &tpa.Deps) {
-      // already PRE-ACCEPTED, no point looking for conflicts again
-      return false, replica, instance
+    if !lb.inQuorum(lb.invReplica[k]) {
+      coordOutside = true
     }
+  }
+  if anyCommitted || (lb.rmax == lb.qSize-e.fastE && coordOutside) {
+    // l. 65-66: an invalidating instance, or (Lemma 11) |R_max| = |Q| - e and the initial
+    // leader of a potentially invalidating instance is not in Q
+    e.acceptNop(vok.Replica, vok.Instance)
+    return
+  }
+
+  // l. 68-69: Waiting(id, |R_max|) to all, then wait; this replica takes its own at once (its
+  // other recoveries may wait on this instance, l. 74)
+  lb.waiting = true
+  w := &gryffproto.Waiting{vok.Replica, vok.Instance, int32(lb.rmax)}
+  if inst := e.InstanceSpace[vok.Replica][vok.Instance]; w.K > inst.waitingK {
+    inst.waitingK = w.K
   }
   for q := int32(0); q < int32(e.R.N); q++ {
-    for i := e.ExecedUpTo[q]; i < e.crtInstance[q]; i++ {
-      if replica == q && instance == i {
-        // no point checking past instance in replica's row, since replica would have
-        // set the dependencies correctly for anything started after instance
-        break
-      }
-      if i == deps[q] {
-        //the instance cannot be a dependency for itself
-        continue
-      }
-      inst := e.InstanceSpace[q][i]
-      if inst == nil || inst.Cmds == nil || len(inst.Cmds) == 0 {
-        continue
-      }
-      if inst.Deps[replica] >= instance {
-        // instance q.i depends on instance replica.instance, it is not a conflict
-        continue
-      }
-      if state.ConflictBatch(inst.Cmds, cmds) {
-        dlog.Printf("%d.%d has commands that conflict with %d.%d.\n", q, i, instance, seq)
-        if i > deps[q] ||
-          (i < deps[q] && inst.Seq >= seq && (q != replica || inst.Status > epaxosproto.PREACCEPTED_EQ)) {
-          // this is a conflict
-          return true, q, i
-        }
-      }
+    if q != e.R.Id && e.R.Alive[q] {
+      e.R.SendMsg(q, e.waitingRPC, w)
     }
   }
-  return false, -1, -1
+  e.waitingRecoveries = append(e.waitingRecoveries, &instanceId{vok.Replica, vok.Instance})
+  e.checkWaiting()
 }
 
-func (e *EPaxosRMWHandler) handleTryPreAcceptReply(tpar *epaxosproto.TryPreAcceptReply) {
-  inst := e.InstanceSpace[tpar.Replica][tpar.Instance]
-  if inst == nil || inst.lb == nil || !inst.lb.tryingToPreAccept || inst.lb.recoveryInst == nil {
+// addInvalidating adds instance q.i with the reported status to the recovery's set I (once, with
+// the highest status reported).
+func (lb *LeaderBookkeeping) addInvalidating(q int32, i int32, status int32) {
+  for k := 0; k < len(lb.invReplica); k++ {
+    if lb.invReplica[k] == q && lb.invInstance[k] == i {
+      if status > lb.invStatus[k] {
+        lb.invStatus[k] = status
+      }
+      return
+    }
+  }
+  lb.invReplica = append(lb.invReplica, q)
+  lb.invInstance = append(lb.invInstance, i)
+  lb.invStatus = append(lb.invStatus, status)
+}
+
+// handleWaiting records that Waiting(id', k') was received (Fig. 5 l. 74's premise): the largest
+// k' received for each instance.
+func (e *EPaxosRMWHandler) handleWaiting(w *gryffproto.Waiting) {
+  if w.Replica < 0 || int(w.Replica) >= e.R.N || w.Instance < 0 || int(w.Instance) >= len(e.InstanceSpace[w.Replica]) {
     return
   }
+  inst := e.InstanceSpace[w.Replica][w.Instance]
+  if inst == nil {
+    inst = e.newInstanceDefault(w.Replica, w.Instance)
+    e.InstanceSpace[w.Replica][w.Instance] = inst
+  }
+  if w.K > inst.waitingK {
+    inst.waitingK = w.K
+  }
+  e.checkWaiting()
+}
 
-  ir := inst.lb.recoveryInst
+// checkWaiting re-evaluates the wait of every recovery waiting at l. 69 (Fig. 5 l. 69-79), until
+// none can proceed.
+func (e *EPaxosRMWHandler) checkWaiting() {
+  for progress := true; progress; {
+    progress = false
+    var still []*instanceId
+    for _, iid := range e.waitingRecoveries {
+      lb := e.InstanceSpace[iid.replica][iid.instance].lb
+      if lb == nil || !lb.waiting || e.recoveryLB(iid.replica, iid.instance, lb.ballot) == nil {
+        progress = true
+        continue
+      }
+      if e.endWait(iid.replica, iid.instance) {
+        progress = true
+        continue
+      }
+      still = append(still, iid)
+    }
+    e.waitingRecoveries = still
+  }
+}
 
-  if tpar.OK == TRUE {
-    inst.lb.preAcceptOKs++
-    inst.lb.tpaOKs++
-    if inst.lb.preAcceptOKs >= e.R.N/2 {
-      //it's safe to start Accept phase
-      inst.Cmds = ir.cmds
-      inst.Seq = ir.seq
-      gooseCopy13 := ir.deps // verification workaround (T1): copy through a local
-      inst.Deps = gooseCopy13
-      gooseCopy1 := ir.base // verification workaround (T1): copy through a local
-      inst.Base = gooseCopy1
-      inst.Status = epaxosproto.ACCEPTED
-      inst.vbal = inst.ballot // fix (G16): the recovering replica accepts the value at its ballot
-      inst.lb.tryingToPreAccept = false
-      inst.lb.acceptOKs = 0
-      e.bcastAccept(tpar.Replica, tpar.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
-      return
+// endWait decides the wait of the recovery of replica.instance if one of its cases holds, and
+// returns whether it did.
+func (e *EPaxosRMWHandler) endWait(replica int32, instance int32) bool {
+  lb := e.InstanceSpace[replica][instance].lb
+
+  // l. 76-79: a RecoverOK of ballot b from q not in Q, committed, accepted, or from the initial
+  // leader
+  for j := lb.qSize; j < len(lb.prepareReplies); j++ {
+    x := lb.prepareReplies[j]
+    if x.Status == epaxosproto.COMMITTED || x.Status == epaxosproto.EXECUTED {
+      lb.cmds = x.Command
+      lb.seq = x.Seq
+      lb.deps = x.Deps
+      lb.base = x.Base
+      e.commitAsLeader(replica, instance)
+      return true
     }
-  } else {
-    inst.lb.nacks++
-    if tpar.Ballot > inst.ballot {
-      //TODO: retry with higher ballot
-      return
+    if x.Status == epaxosproto.ACCEPTED {
+      e.acceptAsLeader(replica, instance, x.Command, x.Seq, x.Deps, x.Base)
+      return true
     }
-    inst.lb.tpaOKs++
-    if tpar.ConflictReplica == tpar.Replica && tpar.ConflictInstance == tpar.Instance {
-      //TODO: re-run prepare
-      inst.lb.tryingToPreAccept = false
-      return
-    }
-    inst.lb.possibleQuorum[tpar.AcceptorId] = false
-    inst.lb.possibleQuorum[tpar.ConflictReplica] = false
-    notInQuorum := 0
-    for q := 0; q < e.R.N; q++ {
-      if !inst.lb.possibleQuorum[tpar.AcceptorId] {
-        notInQuorum++
-      }
-    }
-    if tpar.ConflictStatus >= epaxosproto.COMMITTED || notInQuorum > e.R.N/2 {
-      //abandon recovery, restart from phase 1
-      inst.lb.tryingToPreAccept = false
-      e.startPhase1(tpar.Replica, tpar.Instance, inst.ballot, inst.lb.clientProposals, ir.cmds, len(ir.cmds))
-    }
-    if notInQuorum == e.R.N/2 {
-      //this is to prevent defer cycles
-      if present, dq, _ := deferredByInstance(tpar.Replica, tpar.Instance); present {
-        if inst.lb.possibleQuorum[dq] {
-          //an instance whose leader must have been in this instance's quorum has been deferred for this instance => contradiction
-          //abandon recovery, restart from phase 1
-          inst.lb.tryingToPreAccept = false
-          e.startPhase1(tpar.Replica, tpar.Instance, inst.ballot, inst.lb.clientProposals, ir.cmds, len(ir.cmds))
-        }
-      }
-    }
-    if inst.lb.tpaOKs >= e.R.N/2 {
-      //defer recovery and update deferred information
-      updateDeferred(tpar.Replica, tpar.Instance, tpar.ConflictReplica, tpar.ConflictInstance)
-      inst.lb.tryingToPreAccept = false
+    if x.AcceptorId == replica {
+      e.acceptNop(replica, instance)
+      return true
     }
   }
+
+  allResolved := true
+  for k := 0; k < len(lb.invReplica); k++ {
+    other := e.InstanceSpace[lb.invReplica[k]][lb.invInstance[k]]
+    if other == nil || (other.Status != epaxosproto.COMMITTED && other.Status != epaxosproto.EXECUTED) {
+      allResolved = false
+      continue
+    }
+    if !isNop(other.Cmds) && !inDeps(other.Deps, replica, instance) {
+      // l. 70-71: an instance of I committed here, not a no-op, without the instance in its
+      // dependencies
+      e.acceptNop(replica, instance)
+      return true
+    }
+  }
+  if allResolved {
+    // l. 72-73: every instance of I committed here, as a no-op or depending on the instance
+    e.acceptAsLeader(replica, instance, lb.cmds, lb.seq, lb.deps, lb.base)
+    return true
+  }
+  for k := 0; k < len(lb.invReplica); k++ {
+    other := e.InstanceSpace[lb.invReplica[k]][lb.invInstance[k]]
+    if other != nil && int(other.waitingK) > e.slowQuorum()-e.fastE {
+      // l. 74-75: Waiting(id', k') received for an instance of I, k' > n - f - e (Lemma 12)
+      e.acceptNop(replica, instance)
+      return true
+    }
+  }
+  return false
+}
+
+// acceptNop is "send Accept(b, id, Nop, {}) to all": the no-op has no command and no dependency
+// (fix (G44): a no-op is an empty command list, as a Commit delivers it, not an unknown one)
+func (e *EPaxosRMWHandler) acceptNop(replica int32, instance int32) {
+  e.acceptAsLeader(replica, instance, []state.Command{}, 0, e.nilDeps(), gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}})
 }
 
 func (e *EPaxosRMWHandler) executeOverwrite(eo *ExecuteOverwrite) {
@@ -2394,28 +2077,12 @@ func (e *EPaxosRMWHandler) handleExecuted(ex *gryffproto.Executed) {
 }
 
 
-//helper functions and structures to prevent defer cycles while recovering
-
-var deferMap map[uint64]uint64 = make(map[uint64]uint64)
-
-func updateDeferred(dr int32, di int32, r int32, i int32) {
-  daux := (uint64(dr) << 32) | uint64(di)
-  aux := (uint64(r) << 32) | uint64(i)
-  deferMap[aux] = daux
-}
-
-func deferredByInstance(q int32, i int32) (bool, int32, int32) {
-  aux := (uint64(q) << 32) | uint64(i)
-  daux, present := deferMap[aux]
-  if !present {
-    return false, 0, 0
-  }
-  dq := int32(daux >> 32)
-  di := int32(daux)
-  return true, dq, di
-}
-
 func (e *EPaxosRMWHandler) incrementNumReplicasExecuted(w *Instance) {
+  if len(w.lb.clientProposals) == 0 {
+    // gryff-star: no client of this replica's waits on the instance (a recovery's bookkeeping, or
+    // proposals resubmitted after a no-op)
+    return
+  }
   atomic.AddInt32(&w.lb.numReplicasExecuted, 1)
   if !w.lb.repliedClient && w.lb.numReplicasExecuted >= int32(e.R.N / 2 + 1) {
     dlog.Printf("%d executed %d.%d. Repsponding to client.\n", w.lb.numReplicasExecuted,

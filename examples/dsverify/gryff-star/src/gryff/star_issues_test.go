@@ -26,11 +26,12 @@ func TestGWrongBuffer(t *testing.T) {
 	c.recover(1, 0, 0)
 	c.settle(kind("Prepare"), toAny(2, 3))
 	c.settle(kind("PrepareReply"), fromAny(2, 3))
-	if k := c.count(kind("TryPreAccept")); k == 0 {
-		t.Fatalf("no TryPreAccept sent:\n%s", c.summary())
-	}
-	c.settle(kind("TryPreAccept"))
+	// gryff-star: no TryPreAccept any more; the recovery decides (here: Nop, l. 80, as |R| = 1 is
+	// below |Q| - e)
 	c.finish()
+	if !committed(c.inst(1, 0, 0)) {
+		t.Fatalf("the recovery did not decide 0.0:\n%s", c.summary())
+	}
 }
 
 // From issues/gryff-epaxos-trypreaccept-base-refusal:

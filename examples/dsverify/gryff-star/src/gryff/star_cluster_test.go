@@ -11,7 +11,7 @@ package gryff
 // is FIFO (TCP); a held link is a slow or partitioned one. A panic in a replica's run loop kills
 // that replica (as it kills the server process); the test records it.
 //
-// The package's message buffers (pa, tpa, ea, ec, ...) and the executor's stack and defer map
+// The package's message buffers (pa, ea, ec, ecs) and the executor's stack
 // are package variables: one per process in a deployment, shared here, so the cluster swaps each
 // replica's copy in around every step it runs on that replica.
 //
@@ -40,20 +40,9 @@ import (
 	"gryff/src/state"
 )
 
-// tryPreAcceptProto: the message type NewEPaxosRMWHandler registers for TryPreAccept (the one
-// registration a fix changes; a run against a fixed handler sets it to the fix's).
-var tryPreAcceptProto fastrpc.Serializable = new(epaxosproto.TryPreAccept)
-
 // testThrifty: the replicas' thrifty flag (GRYFF_THRIFTY=1: the NSDI'20 experiments' setting,
 // `server_thrifty: true`, with EPaxos's optimized fast quorum F + (F+1)/2; default off, gryffnet.go's).
 var testThrifty = os.Getenv("GRYFF_THRIFTY") != ""
-
-func init() {
-	if os.Getenv("GRYFF_FIXED_REG") != "" {
-		// the fix (fork-fixes.patch, F1) registers the type the run loop asserts
-		tryPreAcceptProto = new(gryffproto.TryPreAccept)
-	}
-}
 
 // testRowSize: the length of each row of InstanceSpace (NewEPaxosRMWHandler allocates 2^21).
 const testRowSize = 64
@@ -101,15 +90,11 @@ type regEntry struct {
 
 // globals: one replica's copy of the package variables a handler or the executor uses.
 type globals struct {
-	pa       gryffproto.PreAccept
-	tpa      gryffproto.TryPreAccept
-	ea       gryffproto.EAccept
-	ec       gryffproto.ECommit
-	ecs      epaxosproto.CommitShort
-	paokr    gryffproto.PreAcceptOKReply
-	aokr     gryffproto.AcceptOKReply
-	deferMap map[uint64]uint64
-	stack    []*Instance
+	pa    gryffproto.PreAccept
+	ea    gryffproto.EAccept
+	ec    gryffproto.ECommit
+	ecs   epaxosproto.CommitShort
+	stack []*Instance
 }
 
 type event struct {
@@ -178,13 +163,11 @@ func newTestReplica(id, n int, out []*bytes.Buffer) (*EPaxosRMWHandler, map[uint
 		commitShortChan:       make(chan fastrpc.Serializable, cb),
 		prepareReplyChan:      make(chan fastrpc.Serializable, cb),
 		preAcceptReplyChan:    make(chan fastrpc.Serializable, cb),
-		preAcceptOKChan:       make(chan fastrpc.Serializable, cb),
 		acceptReplyChan:       make(chan fastrpc.Serializable, cb),
-		tryPreAcceptChan:      make(chan fastrpc.Serializable, cb),
-		tryPreAcceptReplyChan: make(chan fastrpc.Serializable, cb),
+		validateChan:          make(chan fastrpc.Serializable, cb),
+		validateOKChan:        make(chan fastrpc.Serializable, cb),
+		waitingChan:           make(chan fastrpc.Serializable, cb),
 		executedChan:          make(chan fastrpc.Serializable, cb),
-		preAcceptOKReplyChan:  make(chan fastrpc.Serializable, cb),
-		acceptOKReplyChan:     make(chan fastrpc.Serializable, cb),
 		InstanceSpace:         make([][]*Instance, n),
 		crtInstance:           make([]int32, n),
 		CommittedUpTo:         [DS]int32{-1, -1, -1, -1, -1},
@@ -196,8 +179,6 @@ func newTestReplica(id, n int, out []*bytes.Buffer) (*EPaxosRMWHandler, map[uint
 		latestCPInstance:      -1,
 		instancesToRecover:    make(chan *instanceId, cb),
 		PrevValTag:            make(map[state.Key]gryffproto.ValTag),
-		preAcceptOKs:          make([][]int, n),
-		acceptOKs:             make([][]int, n),
 		executeOverwriteChan:  make(chan *ExecuteOverwrite, cb),
 	}
 	for i := 0; i < n; i++ {
@@ -206,8 +187,6 @@ func newTestReplica(id, n int, out []*bytes.Buffer) (*EPaxosRMWHandler, map[uint
 		e.ExecedUpTo[i] = -1
 		e.conflicts1[i] = make(map[state.Key]map[state.Operation]int32)
 		e.conflicts[i] = make(map[state.Key]int32)
-		e.preAcceptOKs[i] = make([]int, testRowSize)
-		e.acceptOKs[i] = make([]int, testRowSize)
 	}
 	// (bf_PT, which NewEPaxosRMWHandler also sets, sizes Bloom filters no handler builds)
 	e.exec = &Exec{e}
@@ -224,16 +203,14 @@ func newTestReplica(id, n int, out []*bytes.Buffer) (*EPaxosRMWHandler, map[uint
 	e.prepareReplyRPC = reg(new(gryffproto.PrepareReply), e.prepareReplyChan)
 	e.preAcceptRPC = reg(new(gryffproto.PreAccept), e.preAcceptChan)
 	e.preAcceptReplyRPC = reg(new(gryffproto.PreAcceptReply), e.preAcceptReplyChan)
-	e.preAcceptOKRPC = reg(new(epaxosproto.PreAcceptOK), e.preAcceptOKChan)
 	e.acceptRPC = reg(new(gryffproto.EAccept), e.acceptChan)
 	e.acceptReplyRPC = reg(new(epaxosproto.AcceptReply), e.acceptReplyChan)
 	e.commitRPC = reg(new(gryffproto.ECommit), e.commitChan)
 	e.commitShortRPC = reg(new(epaxosproto.CommitShort), e.commitShortChan)
-	e.tryPreAcceptRPC = reg(tryPreAcceptProto.New(), e.tryPreAcceptChan)
-	e.tryPreAcceptReplyRPC = reg(new(epaxosproto.TryPreAcceptReply), e.tryPreAcceptReplyChan)
+	e.validateRPC = reg(new(gryffproto.Validate), e.validateChan)
+	e.validateOKRPC = reg(new(gryffproto.ValidateOK), e.validateOKChan)
+	e.waitingRPC = reg(new(gryffproto.Waiting), e.waitingChan)
 	e.executedRPC = reg(new(gryffproto.Executed), e.executedChan)
-	e.preAcceptOKReplyRPC = reg(new(gryffproto.PreAcceptOKReply), e.preAcceptOKReplyChan)
-	e.acceptOKReplyRPC = reg(new(gryffproto.AcceptOKReply), e.acceptOKReplyChan)
 	r.rmwHandler = e
 	return e, table
 }
@@ -255,7 +232,7 @@ func newCluster(t testing.TB, n int) *tcluster {
 		e, tab := newTestReplica(i, n, c.stream[i])
 		c.e = append(c.e, e)
 		c.table = append(c.table, tab)
-		c.g = append(c.g, &globals{deferMap: make(map[uint64]uint64), stack: make([]*Instance, 0, 100)})
+		c.g = append(c.g, &globals{stack: make([]*Instance, 0, 100)})
 	}
 	c.dead = make([]bool, n)
 	c.execs = make([][]event, n)
@@ -272,12 +249,12 @@ func (c *tcluster) logf(format string, args ...interface{}) {
 
 func (c *tcluster) enter(i int32) {
 	g := c.g[i]
-	pa, tpa, ea, ec, ecs, paokr, aokr, deferMap, stack = g.pa, g.tpa, g.ea, g.ec, g.ecs, g.paokr, g.aokr, g.deferMap, g.stack
+	pa, ea, ec, ecs, stack = g.pa, g.ea, g.ec, g.ecs, g.stack
 }
 
 func (c *tcluster) leave(i int32) {
 	g := c.g[i]
-	g.pa, g.tpa, g.ea, g.ec, g.ecs, g.paokr, g.aokr, g.deferMap, g.stack = pa, tpa, ea, ec, ecs, paokr, aokr, deferMap, stack
+	g.pa, g.ea, g.ec, g.ecs, g.stack = pa, ea, ec, ecs, stack
 }
 
 // onReplica runs f as a step of replica i (its package variables in place); a panic kills it.
