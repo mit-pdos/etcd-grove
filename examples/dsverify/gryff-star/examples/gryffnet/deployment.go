@@ -24,13 +24,14 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// NReplicas: the most replicas, a bound of the proof, not of the code: Gryff, the master and
-	// the driver run 2 to 5 replicas (quorums N/2+1, the master waits for len(Replicas)
-	// registrations; six panic, issues/gryff-epaxos-rmw-six-replicas-panic.md), but the proof of
-	// the replicas (its protocol model and the handlers' proofs) is for 2 or 3, the counts whose
-	// read-modify-write handler takes its N <= 3 branch (notes/gryff-general-plan.md, step 2). The
-	// fewest is 2: one replica never answers a read or a compare-and-swap.
-	NReplicas uint64 = 3
+	// NReplicas: the most replicas: Gryff, the master and the driver run 2 to 5 replicas (quorums
+	// N/2+1, the master waits for len(Replicas) registrations; six panic,
+	// issues/gryff-epaxos-rmw-six-replicas-panic.md). gryff-star (G0, Go only): the whole range,
+	// as EPaxos*'s recovery and its fast quorum are set for every N from 2 to 5 (configureQuorums;
+	// notes/epaxos-optimized-quorum-plan.md §7.4, §9.5); the proof of the original fork is for 2 or
+	// 3 (notes/gryff-general-plan.md, step 2), and G1/G2 decide the bound of this one's. The fewest
+	// is 2: one replica never answers a read or a compare-and-swap.
+	NReplicas uint64 = 5
 	// MaxClients: a bound of the proof (notes/gryff-plain-plan.md, §1 and Q2): the proof bounds
 	// the requests of a run (K per client) by a budget below the replicas' instance rows (2^21
 	// slots, epaxosrmwhandler.go) and keeps every tag's timestamp, at most three times the budget,

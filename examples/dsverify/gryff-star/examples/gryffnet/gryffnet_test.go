@@ -33,7 +33,7 @@ const (
 	depVar  = "GRYFFNET_DEP"
 	runsVar = "GRYFFNET_RUNS" // TestDeployment's number of runs (default 4)
 	parVar  = "GRYFFNET_PAR"  // how many runs at once (default 2)
-	nrepVar = "GRYFFNET_NREP" // the replicas of TestDeployment's runs (default: 2 or 3 at random)
+	nrepVar = "GRYFFNET_NREP" // the replicas of TestDeployment's runs (default: 2 to NReplicas at random)
 	// the most clients a run deploys
 	runMaxClients = 8
 )
@@ -425,7 +425,7 @@ func run(t *testing.T, d Deployment, ops int) (porcupine.CheckResult, map[string
 }
 
 // TestDeployment (non-vacuity): GRYFFNET_RUNS runs, GRYFFNET_PAR at once, each a random well-formed
-// deployment of 2 or 3 replicas (GRYFFNET_NREP: that many) and 1 to runMaxClients clients on
+// deployment of 2 to NReplicas replicas (GRYFFNET_NREP: that many) and 1 to runMaxClients clients on
 // loopback addresses, its machines the real programs, each 1 to K operations per client: porcupine
 // accepts every history, and every run answers operations (no machine stuck at its start).
 func TestDeployment(t *testing.T) {
