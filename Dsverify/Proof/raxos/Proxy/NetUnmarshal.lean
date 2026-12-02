@@ -31,7 +31,7 @@ open EtcdGrove (bufio.ownBufReader)
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [ps : hyp.PbSpecs GF]
 variable [QpBufioDeps GF]

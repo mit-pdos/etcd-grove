@@ -22,7 +22,7 @@ open raxos.replica.src
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- The genesis slot's log: one slot, decided `["nil"]`. -/
 theorem np_logP (γ : QNames) (γs : GName) (c : QConf) (s0 : Slot) (db : GoSlice)

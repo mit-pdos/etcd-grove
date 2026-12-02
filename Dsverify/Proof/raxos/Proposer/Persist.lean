@@ -23,7 +23,7 @@ namespace prop
 section persist
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 theorem bigSepL_fupd' {A : Type} (E : CoPset) (Φ : Nat → A → IProp GF) (l : List A) :
     ⊢ ([∗list] k ↦ x ∈ l, |={E}=> Φ k x) -∗ |={E}=> [∗list] k ↦ x ∈ l, Φ k x := by

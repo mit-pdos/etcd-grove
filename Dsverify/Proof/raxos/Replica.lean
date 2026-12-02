@@ -44,7 +44,7 @@ open raxos.replica.src
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- `cb.Add(batch)`: a registered batch (its value read for good); afterwards the store has its
 id. -/

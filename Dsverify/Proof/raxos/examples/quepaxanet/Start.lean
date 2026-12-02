@@ -2,14 +2,14 @@
 **The kit's start** (the lab's `Kit/Start.lean`, re-based; notes/dsv-quepaxa.md, step 5b): from
 the deployment's start resources as `robust_of_distProtoLisRB` gives them (dsv-epaxos's
 `epaxosnet/Bridge.lean`: the protocol library's registry, the listed addresses `kitAddrs` unset,
-the wildcards `kitLis` unset), allocate QuePaxa's ghost names (`StartGhost.lean`), the gRPC world's registry, the two
+the wildcards `kitLis` unset), allocate QuePaxa's ghost names (`StartGhost.lean`), the gRPC library's slot map, the two
 invariants, the slot map and the pending library of remote, and set every address's protocols
 (`netProtos`, remote's on `clientAddrs`); give the orchestrator, each client machine and each
 server machine its share: exactly the preconditions of `Orch.spec`, `Client.spec` and
 `Server.spec` (`Kit.lean`) but the package's initialization (`kit_start`).
 
-The gRPC world's registry comes from the hypothesis `GrpcWorldHyp` (over the global ghost state:
-the start has no machine's heap).
+The recorders' wildcards serve their gRPC tables (`grpc_lis_set`, over the slot map
+`depSlots_alloc` gives; quepaxa-plain plan §8 step 5).
 -/
 module
 
@@ -27,7 +27,7 @@ namespace Perennial
 
 namespace raxos.examples.quepaxanet
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net BigSepM BigSepL
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net BigSepM BigSepL EtcdGrove
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 open raxos raxos.pure
 
@@ -45,7 +45,7 @@ theorem recLis_ok (r : Nat) (hr : r ∈ ([1, 2, 3, 4, 5] : List Nat)) :
 section start
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
-variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -86,30 +86,32 @@ theorem lis_set_proto_map (E : CoPset) (f : Nat → GoString) (P Q : Nat → Pro
     iapply bigSepL_cons.2
     iframe Hp Hps
 
-/-- The recorders' listeners, with the world's registry. -/
-theorem recs_setup (E : CoPset) (W : hyp.grpc.GrpcWorld GF) : ∀ l : List Nat,
+/-- The recorders' listeners: every address recorder `r`'s wildcard takes serves its table
+(`grpc_lis_set`, over the gRPC library's slot map `σ`). -/
+theorem recs_setup (E : CoPset) (γ : QNames) (σ : NetSlotGS) : ∀ l : List Nat,
     (∀ r ∈ l, listenOk (recLis r) = true) →
-    ⊢ regCtx (Gg := Gg) -∗ qv.grpc.worldOk W -∗ ([∗list] r ∈ l, lisUnset (Gg := Gg) (recLis r))
-      ={E}=∗ [∗list] r ∈ l, recLisP qv.grpc W r
+    ⊢ regCtx (Gg := Gg) -∗ depSlotsCtx (Gg := Gg) (σ := σ) -∗
+      ([∗list] r ∈ l, lisUnset (Gg := Gg) (recLis r)) ={E}=∗ [∗list] r ∈ l, recLisG (G := Gg) γ r
   | [], _ => by
     iintro - - -
     imodintro
     iapply bigSepL_nil.2; iempintro
   | r :: l, hok => by
-    iintro #Hreg #Hw Hs
-    icases bigSepL_cons.1 $$ Hs with ⟨Hu, Hs⟩
-    imod lis_set_proto E (recLis r) (qv.grpc.reqProto W (recAddr r))
-      (qv.grpc.respProto W (recAddr r)) (hok r List.mem_cons_self) $$ Hreg Hu with #Hp
-    imod recs_setup E W l (fun k' h => hok k' (List.mem_cons_of_mem _ h)) $$ Hreg Hw Hs with Hps
+    iintro #Hreg #Hs Hus
+    icases bigSepL_cons.1 $$ Hus with ⟨Hu, Hus⟩
+    imod grpc_lis_set (Gg := Gg) (π := π) (σ := σ) E (recLis r) (consensusSvc (G := Gg) γ r)
+      (hok r List.mem_cons_self) $$ Hreg Hs Hu with #Hp
+    imod recs_setup E γ σ l (fun k' h => hok k' (List.mem_cons_of_mem _ h)) $$ Hreg Hs Hus with Hps
     imodintro
     iapply bigSepL_cons.2
     iframe Hps
-    unfold recLisP
-    iframe Hp Hw
+    unfold recLisG
+    iexists σ
+    iexact Hp
 
 /-- Every protocol of `netProtos` from the listed addresses and the wildcards unset. -/
-theorem net_setup (γ : QNames) :
-    ⊢ regCtx (Gg := Gg) -∗ qv.grpc.worldOk (world γ) -∗
+theorem net_setup (γ : QNames) (σ : NetSlotGS) :
+    ⊢ regCtx (Gg := Gg) -∗ depSlotsCtx (Gg := Gg) (σ := σ) -∗
       addrUnset (Gg := Gg) orchAddr -∗ ([∗list] a ∈ unusedAddrs, addrUnset (Gg := Gg) a) -∗
       ([∗list] c ∈ List.range 6, addrUnset (Gg := Gg) (clientAddr c)) -∗
       ([∗list] c ∈ List.range 6, addrUnset (Gg := Gg) (cconfAddr c)) -∗
@@ -129,7 +131,7 @@ theorem net_setup (γ : QNames) :
     $$ Hreg Hcf with #Hpcf
   imod lis_set_proto_map ⊤ proxyLis (proxyInProto γ) (fun _ => silentProto) [1, 2, 3, 4, 5]
     proxyLis_ok $$ Hreg Hpx with #Hpp
-  imod recs_setup ⊤ (world γ) [1, 2, 3, 4, 5] recLis_ok $$ Hreg Hw Hrc with #Hpr
+  imod recs_setup ⊤ γ σ [1, 2, 3, 4, 5] recLis_ok $$ Hreg Hw Hrc with #Hpr
   imodintro
   unfold netProtos
   iframe Hpo Hpu Hpc Hpcc Hpcf Hpp Hpr
@@ -181,7 +183,7 @@ theorem qR_init (γ : QNames) : (qR (Gg := Gg) γ).B.init = kvAbs [] := rfl
 
 /-- **The kit's start** (see the file header): from the registry, the listed addresses unset and
 the wildcards unset, QuePaxa's ghost state and every machine's share. -/
-theorem kit_start [hyp.grpc.GrpcWorldHyp qv.grpc] :
+theorem kit_start :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ kitAddrs, addrUnset (Gg := Gg) a) -∗
       ([∗list] la ∈ kitLis, lisUnset (Gg := Gg) la) ={⊤}=∗
       ∃ (γ : QNames) (ρ : RemoteGS) (γp : PendNames),
@@ -204,14 +206,9 @@ theorem kit_start [hyp.grpc.GrpcWorldHyp qv.grpc] :
   unfold kitLis
   icases bigSepL_append.1 $$ Hl with ⟨Hpx, Hrc⟩
   rw [bigSepL_map, bigSepL_map]
-  imod alloc_init (Gg := Gg) with ⟨%γ0, Hc, Hsm, Ho0⟩
-  imod hyp.grpc.GrpcWorldHyp.world_alloc (V := qv.grpc) (consensusMS γ0) ⊤ with ⟨%g, #Hw⟩
-  rw [show (⟨consensusMS γ0, g⟩ : hyp.grpc.GrpcWorld GF) = world { γ0 with grpc := g } from rfl]
-  rw [show consRes (Gg := Gg) γ0 = consRes { γ0 with grpc := g } from rfl,
-    show smrRes (Gg := Gg) γ0 = smrRes { γ0 with grpc := g } from rfl,
-    show ownRes (Gg := Gg) γ0 = ownRes { γ0 with grpc := g } from rfl]
-  generalize ({ γ0 with grpc := g } : QNames) = γ
-  imod net_setup γ $$ Hreg Hw Ho Hun Hcl Hcc Hcf Hpx Hrc with #Hnet
+  imod alloc_init (Gg := Gg) with ⟨%γ, Hc, Hsm, Ho0⟩
+  imod depSlots_alloc (Gg := Gg) (π := π) ⊤ with ⟨%σ, #Hw⟩
+  imod net_setup γ σ $$ Hreg Hw Ho Hun Hcl Hcc Hcf Hpx Hrc with #Hnet
   iunfold ownRes at Ho0
   icases Ho0 with ⟨Hconf, Hp, Hcnt, Htick, #Hnil, #Hspent, Hrecs, Hfronts, Hnets⟩
   imod inv_alloc consN ⊤ (consInv γ) $$ [Hc] with #Hci

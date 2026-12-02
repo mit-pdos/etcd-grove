@@ -5,9 +5,9 @@
 # machines, Robust [] under DistDeploy; the statement,
 # Dsverify/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean, takes as visible premises the
 # `InitHyp` of go-redis v8 (grpc's initializer the main tree's proof since quepaxa-port, plan
-# §8 step 5, which brings grpclog's `initFuncsOk` and `proto.EqualStatus`) and the library hypotheses `GrpcHyp`, `GrpcWorldHyp`
-# of Dsverify/Proof/raxos/Hyp.lean, over an arbitrary vocabulary `QpVocab`; `sync.Map` is the main
-# tree's since quepaxa-port, plan §9 axioms 11-17). Its axioms:
+# §8 step 5, which brings grpclog's `initFuncsOk` and `proto.EqualStatus`); gRPC (the main tree's
+# client and server, the `Consensus` registrations, plan §9 axioms 3-8) and `sync.Map` (plan §9
+# axioms 11-17) are the main tree's since quepaxa-port. Its axioms:
 # the baseline below.
 # dsv-fix4 (mit-pdos/etcd-grove#49 fix 4): the library functions are per-function trust-boundary
 # axioms (Dsverify/Proof/<pkg>/<fn>.lean, reviews notes/axiom-review/dsv-fix4/), listed below.

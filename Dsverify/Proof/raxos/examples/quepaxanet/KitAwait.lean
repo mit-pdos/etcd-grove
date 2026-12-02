@@ -34,7 +34,7 @@ open raxos raxos.pure
 /-- Node `n`'s configuration address (`1 ≤ n ≤ 11`) carries the configuration protocols. -/
 theorem confProto_of_shared [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
     [GoGlobalContext] {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
-    [NetProtoGS] [qv : hyp.QpVocab GF] (γ : QNames) (n : Nat) (hn : 1 ≤ n ∧ n ≤ 11) :
+    [NetProtoGS] (γ : QNames) (n : Nat) (hn : 1 ≤ n ∧ n ≤ 11) :
     sharedRes (GF := GF) γ ⊢ addrProto (portAddr (7640 + n)) (confInProto γ) ackProto := by
   unfold sharedRes netProtos
   iintro ⟨-, -, ⟨-, -, -, #Hcc, -, #Hcs, -⟩, -⟩
@@ -59,7 +59,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS]
 variable [net.Assumptions] [go.BasicIntoValInj]
 variable [_root_.Perennial.io.Assumptions]
 

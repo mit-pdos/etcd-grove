@@ -29,7 +29,7 @@ open Perennial.raxos.pure Perennial.raxos.msg
 section results
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
@@ -38,23 +38,23 @@ variable [strconv.Assumptions] [fmt.Assumptions]
 attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_holds
   qpPrintfDeps_holds
 
-theorem New.wp_proof [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem New.wp_proof [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] :
     New.spec (GF := GF) (hG := hG) :=
   wp_New NewProxy.wp_proof
 
-theorem Server.NetworkInit.wp_proof [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem Server.NetworkInit.wp_proof [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF]
     [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [errors.Assumptions] :
     Server.NetworkInit.spec (GF := GF) (hG := hG) :=
   wp_Server_NetworkInit Proxy.NetworkInit.wp_proof
 
-theorem Server.StartProposers.wp_proof [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem Server.StartProposers.wp_proof [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] :
     Server.StartProposers.spec (GF := GF) (hG := hG) :=
   wp_Server_StartProposers
 
-theorem Server.Run.wp_proof [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem Server.Run.wp_proof [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.SortHyp GF] [time.Assumptions] :
     Server.Run.spec (GF := GF) (hG := hG) :=
   wp_Server_Run Proxy.Run.wp_proof

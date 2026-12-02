@@ -29,13 +29,13 @@ namespace prop
 section fetch
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 
 attribute [local instance] hyp.qpCodec
 
-variable [gh : hyp.grpc.GrpcHyp qv.grpc] [rh : hyp.RandHyp GF]
+variable [gsp : hyp.GrpcSpecs GF] [rh : hyp.RandHyp GF]
 
 /-- A peer's gRPC client: peer `j` (recorder `j + 1`). -/
 def peerOk (γ : QNames) (pr : peer) (j : Nat) : IProp GF :=
@@ -43,7 +43,7 @@ def peerOk (γ : QNames) (pr : peer) (j : Nat) : IProp GF :=
       pr.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
     l ↦□ (consensusClient.mk
       (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-    qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))
+    recConn γ (j + 1) cc)
 
 /-- `findClientByName(rn)` for a configured name. -/
 theorem wp_findClientByName (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn : w64)
@@ -78,7 +78,7 @@ theorem wp_findClientByName (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn :
         ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
           l ↦□ (consensusClient.mk
             (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-          qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))) Hq_lookup $$ Hpsr
+          recConn γ (j + 1) cc)) Hq_lookup $$ Hpsr
     icases ownSlice_elem_acc (sint.Z i) q _ _ _ Hi.1 Hq_lookup $$ Hps with ⟨Hqe, -⟩
     iStructNamed Hqe
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] |
@@ -119,7 +119,7 @@ theorem wp_findClientByName (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn :
         ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
           l ↦□ (consensusClient.mk
             (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-          qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))) hq $$ Hpsr
+          recConn γ (j + 1) cc)) hq $$ Hpsr
     exfalso
     apply Hi.2.2 _ q (by omega) hq
     apply BitVec.eq_of_toInt_eq
@@ -210,25 +210,29 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     imod ptDReq_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
     case st => exact stateOk_zero _
     have Hr : 1 ≤ jr + 1 ∧ jr + 1 ≤ 5 := by omega
-    wp_apply wp_FetchBatches γ (jr + 1) l cc ctx _ _ .discard ids slice.nil $$ [] as %out %err Hres
+    wp_apply wp_FetchBatches γ (jr + 1) l cc ctx _ _ ids $$ [] as %out %err Hres
     · iframe #
       isplitr
-      · ipureintro; exact Hr
-      isplitr
-      · unfold repDReq
+      · unfold dReqSend
+        isplitr
+        · iPkgInit
+        unfold repDReq
         iexists _
         iframe #
         ipureintro; rfl
-      ipureintro; exact Hidl
+      isplitr
+      · ipureintro; simpa [EtcdGrove.grpcMsgMax] using encDReq_len ids Hidl
+      isplitr
+      · ipureintro; exact Hidsok
+      ipureintro; exact Hidl.1
     wp_bind (If _ _ _)
     iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (f : Bool) (c : GoSlice)
         (cps : List Loc) (cbs : List Batch),
         found_ptr ↦ f ∗ cltBatches_ptr ↦ c ∗ c ↦*□ cps ∗ ownSliceCap Loc c (DFrac.own 1) ∗
         repList repDRBatch cps .discard cbs ∗ ([∗list] b ∈ cbs, batchReg γ b.id b) ∗
         ⌜∀ b ∈ cbs, batchFit b⌝ ∗ numBtches_ptr ↦ msg.ids'.len)) $$ [found cltBatches Hcc resp numBtches Hres]
-    · icases Hres with (⟨%Herr, %bs, Hrr, %Hbfit, #Hbreg⟩ | %Herr)
+    · icases Hres with (⟨%Herr, %bs, #Hrr, %Hbfit, #Hbreg⟩ | %Herr)
       · subst Herr
-        imod repDResp_persist ⊤ _ _ $$ Hrr with #Hrr
         wp_auto
         by_cases hnull : out = null
         · subst hnull
@@ -469,7 +473,7 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
         ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
           l ↦□ (consensusClient.mk
             (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-          qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))) Hpr_lookup $$ Hpsr
+          recConn γ (j + 1) cc)) Hpr_lookup $$ Hpsr
     wp_apply wp_fork $$ [Hdone]
     · wp_pures
       wp_apply wp_with_defer as %defer Hdefer
@@ -478,21 +482,27 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
       rw [Hprc]
       wp_auto
       have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ 5 := by word
-      wp_apply wp_InformDecision γ (sint.nat n + 1) lc cc ctx _ _ .discard ds slice.nil $$ [] as %o %e -
+      wp_apply wp_InformDecision γ (sint.nat n + 1) lc cc ctx _ _ ds $$ [] as %o %e -
       · iframe #
         isplitr
-        · ipureintro; exact Hr
-        isplitr
-        · unfold repDecs
+        · unfold decsSend
+          isplitr
+          · ipureintro; intro d hd; exact ⟨(Hdsok d hd).1, (Hdsok d hd).2.1⟩
+          isplitr
+          · iPkgInit
+          unfold repDecs
           iexists _, sps
           iframe #
           ipureintro; rfl
         isplitr
-        · ipureintro; exact Hdslen
-        isplitr
         · ipureintro
-          exact encDecs_len ds (by have := consLemmas.tickets_length_lt; omega) Hdshort
-        ipureintro; exact Hdsok
+          simpa [EtcdGrove.grpcMsgMax] using
+            encDecs_len ds (by have := consLemmas.tickets_length_lt; omega) Hdshort
+        isplitr
+        · ipureintro; exact Hdsok
+        try (isplitr; · ipureintro; exact Hdslen)
+        try (ipureintro; exact Hdslen)
+        try iframe #
       wp_apply sync.join.WaitGroup.wp_Done iprop(True) wg_ptr $$ [Hdone]
       · iframe
       itrivial

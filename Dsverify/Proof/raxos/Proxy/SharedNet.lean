@@ -60,7 +60,7 @@ theorem cOf_peer (cl : Nat) (hcl : cl < 6) : cOf (W64 (21 + cl)) = cl := by
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- Writer `w` to client `c`, of proxy `k` (exclusive). -/
 def wSlot (γ : QNames) (k c : Nat) (w : Loc) : IProp GF :=

@@ -34,7 +34,7 @@ theorem take_succ_of_getElem? {A : Type} (l : List A) (n : Nat) (x : A) (h : l[n
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- An answer's message `&ClientBatch_SingleMessage{Message: m}`, fresh: owned, no unknown
 fields (what `cbRoC_freeze` freezes). -/
@@ -55,7 +55,7 @@ end defs
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions]
 
 theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)

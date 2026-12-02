@@ -22,7 +22,7 @@ open raxos.replica.src
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions]
 
 theorem networkInit_of (wp_wait : waitForConnections.spec (GF := GF) (hG := hG))

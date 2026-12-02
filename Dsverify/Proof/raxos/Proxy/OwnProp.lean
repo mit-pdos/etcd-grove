@@ -36,7 +36,7 @@ instance ProposeRequestIndex.countable [GooseExts] : Pos.Countable ProposeReques
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- An element of `proposeRequestIndex` (a timer's request to propose slot `index`): the pending
 slot's exclusive ghost element (its init token is in `ownProp`). -/

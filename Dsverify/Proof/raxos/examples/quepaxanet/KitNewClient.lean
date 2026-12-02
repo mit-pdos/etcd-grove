@@ -55,7 +55,7 @@ theorem name_w64 [GooseExts] (c : Nat) : W64 21 + W64 (c : Int) = W64 ((21 + c :
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
-variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -74,7 +74,7 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS]
 variable [net.Assumptions] [go.BasicIntoValInj] [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.io.Assumptions] [time.Assumptions]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [ps : hyp.PbSpecs GF]

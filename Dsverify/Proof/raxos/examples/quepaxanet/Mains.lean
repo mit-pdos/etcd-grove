@@ -37,7 +37,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.orch.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Orch : quepaxanet.Orch.spec (GF := GF) (hG := hG)) (γ : QNames)
     (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
@@ -71,7 +71,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.client0.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Client : quepaxanet.Client.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.client0 ∗
@@ -101,7 +101,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.client1.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Client : quepaxanet.Client.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.client1 ∗
@@ -131,7 +131,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.client2.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Client : quepaxanet.Client.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.client2 ∗
@@ -161,7 +161,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.client3.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Client : quepaxanet.Client.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.client3 ∗
@@ -191,7 +191,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.client4.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Client : quepaxanet.Client.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.client4 ∗
@@ -221,7 +221,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.client5.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Client : quepaxanet.Client.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.client5 ∗
@@ -251,7 +251,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.server1.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Server : quepaxanet.Server.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.server1 ∗
@@ -279,7 +279,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.server2.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Server : quepaxanet.Server.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.server2 ∗
@@ -307,7 +307,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.server3.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Server : quepaxanet.Server.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.server3 ∗
@@ -335,7 +335,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.server4.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Server : quepaxanet.Server.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.server4 ∗
@@ -363,7 +363,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : cmd.server5.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 
 theorem wp_main (wp_Server : quepaxanet.Server.spec (GF := GF) (hG := hG)) (γ : QNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet.cmd.server5 ∗

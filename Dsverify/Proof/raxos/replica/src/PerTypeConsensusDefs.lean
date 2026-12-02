@@ -91,6 +91,11 @@ def rrPropIn (p : RRProp) : Prop := i64Ok p.prio ∧ i64Ok p.pid ∧ i64Ok p.tid
 def rrIn (r : RR) : Prop :=
   i64Ok r.s ∧ (∀ p, r.f = some p → rrPropIn p) ∧ (∀ p, r.m = some p → rrPropIn p)
 
+/-- A well-formed proposer's message (`pmOk`) has its `int64` fields in range. -/
+theorem pmIn_of_pmOk (m : PM) (h : pmOk m) : pmIn m :=
+  ⟨h.1, h.2.1, h.2.2.1, fun p hp => let q := h.2.2.2.1 p hp
+    ⟨q.1, q.2.1, q.2.2.1, fun b hb => (q.2.2.2.2 b hb).1⟩, fun d hd => ⟨(h.2.2.2.2 d hd).1, (h.2.2.2.2 d hd).2.1⟩⟩
+
 /-- An `int64` in range is the signed value of its word. -/
 theorem sintZ_W64 (x : Int) (h : i64Ok x) : sint.Z (W64 x) = x := by
   unfold i64Ok at h

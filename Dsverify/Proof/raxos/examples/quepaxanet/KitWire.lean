@@ -61,7 +61,7 @@ end spec
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [ps : hyp.PbSpecs GF]
 variable [_root_.Perennial.bufio.Assumptions]
 variable [QpBufioDeps GF]

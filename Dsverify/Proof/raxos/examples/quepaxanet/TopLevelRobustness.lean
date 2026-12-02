@@ -4,7 +4,7 @@ proved (as paxos's): from the deployment's start (the protocol library's registr
 addresses and the servers' wildcard listeners unset: `robust_of_distProtoLisRB`,
 dsv-epaxos's `epaxosnet/Bridge.lean`, shared), the kit's start (`kit_start`, `Start.lean`:
 QuePaxa's ghost state, the gRPC
-world's registry from `GrpcWorldHyp`, every address's protocols, remote's map of operations and
+library's slot map, every address's protocols, remote's map of operations and
 pending library, and the machines' shares), and each machine's boot program from its share, with the
 statement's per-heap hypotheses made instances on that machine's heap.
 -/
@@ -19,6 +19,28 @@ public import Dsverify.Proof.fmt.Println
 public import Proof.sync.Map__Load
 public import Proof.sync.Map__Store
 public import Proof.sync.Map__Delete
+public import Proof.google_golang_org.grpc.ClientConn__Invoke
+public import Proof.google_golang_org.grpc.Dial
+public import Proof.google_golang_org.grpc.DialContext
+public import Proof.google_golang_org.grpc.withDefaultScheme
+public import Proof.google_golang_org.grpc.WithLocalDNSResolution
+public import Proof.google_golang_org.grpc.NewClient
+public import Proof.google_golang_org.grpc.ClientConn__exitIdleMode
+public import Proof.google_golang_org.grpc.WithInsecure
+public import Proof.google_golang_org.grpc.credentials.insecure.NewCredentials
+public import Proof.google_golang_org.grpc.NewServer
+public import Proof.google_golang_org.grpc.internal.stats.NewCombinedHandler
+public import Proof.google_golang_org.grpc.internal.grpcsync.NewEvent
+public import Proof.google_golang_org.grpc.chainUnaryServerInterceptors
+public import Proof.google_golang_org.grpc.chainUnaryInterceptors
+public import Proof.google_golang_org.grpc.chainStreamServerInterceptors
+public import Proof.google_golang_org.grpc.chainStreamInterceptors
+public import Proof.google_golang_org.grpc.Server__RegisterService
+public import Proof.google_golang_org.grpc.Server__register
+public import Proof.google_golang_org.grpc.Server__printf
+public import Proof.google_golang_org.grpc.Server__wrapUnaryHandler
+public import Proof.google_golang_org.grpc.Server__Serve
+public import Perennial.Proof.context.Link
 public import Dsverify.Spec.raxos.examples.quepaxanet.TopLevelRobustness
 public import Dsverify.Proof.raxos.examples.quepaxanet.Linked
 public import Dsverify.Proof.raxos.examples.quepaxanet.Mains
@@ -104,12 +126,11 @@ end boot
 /-- **The QuePaxa kit, closed** (see the statement's file). -/
 theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 bvi
-    hri qv hgrpc hworld σ g threads
+    hri σ g threads
   refine Net.robust_of_distProtoLisRB
     (GF := remoteGF) quepaxaKitAddrs kitLis (system σ) g threads
     (2 ^ 63) kitLis_pairwise kitLis_disj ?_
   intro G π hrb
-  haveI : hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc := hworld G
   iintro #Hreg Hs Hl
   unfold quepaxaKitAddrs
   imod kit_start (Gg := G) $$ Hreg Hs Hl with ⟨%γ, %ρ, %γp, Ho, #Has, #Hmap, #Hpend, Hlib, Hbud, Hcs, Hss⟩
@@ -164,7 +185,23 @@ theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
     haveI : hyp.UtcHyp remoteGF := ⟨hyp.time.Time.UTC.wp_proof⟩
     haveI : hyp.SortHyp remoteGF := ⟨hyp.sort.Ints.wp_proof⟩
     haveI : hyp.PrintlnHyp remoteGF := ⟨hyp.fmt.Println.wp_proof⟩
-    haveI : hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc := hgrpc G' hG.goose_localGS π
+    haveI : hyp.GrpcSpecs remoteGF :=
+      ⟨EtcdGrove.grpc.ClientConn.Invoke.wp_proof,
+        EtcdGrove.grpc.Dial.wp_proof context.wp_Background
+          (EtcdGrove.grpc.DialContext.wp_proof EtcdGrove.grpc.withDefaultScheme.wp_proof
+            EtcdGrove.grpc.WithLocalDNSResolution.wp_proof EtcdGrove.grpc.NewClient.wp_proof
+            EtcdGrove.grpc.ClientConn.exitIdleMode.wp_proof),
+        EtcdGrove.grpc.WithInsecure.wp_proof EtcdGrove.insecure.NewCredentials.wp_proof,
+        EtcdGrove.grpc.NewServer.wp_proof EtcdGrove.istats.NewCombinedHandler.wp_proof
+          EtcdGrove.grpcsync.NewEvent.wp_proof
+          (EtcdGrove.grpc.chainUnaryServerInterceptors.wp_proof
+            EtcdGrove.grpc.chainUnaryInterceptors.wp_proof)
+          (EtcdGrove.grpc.chainStreamServerInterceptors.wp_proof
+            EtcdGrove.grpc.chainStreamInterceptors.wp_proof),
+        EtcdGrove.grpc.Server.RegisterService.wp_proof
+          (EtcdGrove.grpc.Server.register.wp_proof EtcdGrove.grpc.Server.printf.wp_proof
+            EtcdGrove.grpc.Server.wrapUnaryHandler.wp_proof),
+        EtcdGrove.grpc.Server.Serve.wp_proof⟩
     haveI : hyp.MapSpecs remoteGF :=
       ⟨EtcdGrove.sync.Map.Load.wp_proof, EtcdGrove.sync.Map.Store.wp_proof, EtcdGrove.sync.Map.Delete.wp_proof⟩
     match i, hm with

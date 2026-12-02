@@ -29,7 +29,7 @@ open raxos.replica.src
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- `pr.Run()` (`Proxy.Run.spec`), from leader mode 2's `calculateSequence` and
 `updateEpochTime` (`MabCalc.lean`). -/

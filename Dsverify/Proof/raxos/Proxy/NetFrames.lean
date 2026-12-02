@@ -125,7 +125,7 @@ theorem prefix_enc {bs pend W : List w8} {b' : Batch} (hbs : bs.length < 2 ^ 64)
 section iris
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- Two handshakes that a stream starts with are the same. -/
 theorem hs_eq_of_prefix {a b : Nat} {Z : List w8} (ha : hs a <+: Z) (hb : hs b <+: Z) :

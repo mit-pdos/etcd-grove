@@ -62,7 +62,7 @@ theorem leToU64_sint_nonneg (d : List w8) (hlt : leNum d < 2 ^ 63) :
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [ps : hyp.PbSpecs GF]
 
 /-- A `msgBuffer` at `mb` holding the bytes `bs` (its slice owned, with its capacity). -/

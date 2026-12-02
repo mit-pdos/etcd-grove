@@ -58,7 +58,7 @@ theorem w64_of_sint (a : w64) (m : Nat) (hm : m < 2 ^ 62) (h : sint.Z a = m) : a
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 include sem in
 theorem dec_true {P : Prop} [Decidable P] (h : (#(decide P) : val) = #true) : P := by

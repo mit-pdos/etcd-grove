@@ -25,7 +25,7 @@ open Perennial.raxos.pure Perennial.raxos.msg
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- The client port's protocol is prefix-closed. -/
 theorem clientInProto_prefixClosed (γ : QNames) (c : Nat) :

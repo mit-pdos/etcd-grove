@@ -38,13 +38,13 @@ namespace prop
 section propose
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 
 attribute [local instance] hyp.qpCodec
 
-variable [gh : hyp.grpc.GrpcHyp qv.grpc] [rh : hyp.RandHyp GF]
+variable [gsp : hyp.GrpcSpecs GF] [rh : hyp.RandHyp GF]
 
 /-- What the `responses` channel of an iteration at `(s, P)` for slot `i` carries: the reply of
 peer `j < n` (recorder `j + 1`, its token `ts j`), with a positive step, of the recorder's
@@ -518,7 +518,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
           l ↦□ (consensusClient.mk
             (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-          qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))) Hpr_lookup $$ Hpsr
+          recConn γ (j + 1) cc)) Hpr_lookup $$ Hpsr
     obtain ⟨Hxeq, Hxv⟩ := Hxs.2 _ _ Hx_lookup
     have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ 5 := by word
     have Hjn : sint.nat n < c.n := by word
@@ -596,19 +596,22 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
           (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 (by simp) Hdsl.2
         rw [Hprc]
         wp_auto
-        wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» .discard ⟨sint.Z pv.name',
+        wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
             sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, []⟩,
-            sint.Z Sw, ds'⟩ slice.nil $$ [Hreq1]
+            sint.Z Sw, ds'⟩ $$ [Hreq1]
           as %out %err Hres
         · iframe #
+          isplitl [Hreq1]
+          · unfold pmSend
+            isplitr
+            · ipureintro; exact pmIn_of_pmOk _ Hpmok
+            isplitr
+            · iPkgInit
+            iexact Hreq1
           isplitr
-          · ipureintro; exact Hr
-          isplitr
-          · ipureintro; exact Hwire.1
+          · ipureintro; simpa [EtcdGrove.grpcMsgMax] using Hwire.1
           isplitr
           · ipureintro; exact Hpmok
-          iframe
-          iintro -
           unfold pmFacts
           iexists _, k
           isplitr
@@ -680,19 +683,22 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
               (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 HPfit (by simp)
             rw [Hprc]
             wp_auto
-            wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» .discard ⟨sint.Z pv.name',
+            wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
                 sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩,
-                sint.Z Sw, []⟩ slice.nil $$ [Hreq2]
+                sint.Z Sw, []⟩ $$ [Hreq2]
               as %out %err Hres
             · iframe #
+              isplitl [Hreq2]
+              · unfold pmSend
+                isplitr
+                · ipureintro; exact pmIn_of_pmOk _ Hpmok
+                isplitr
+                · iPkgInit
+                iexact Hreq2
               isplitr
-              · ipureintro; exact Hr
-              isplitr
-              · ipureintro; exact Hwire.1
+              · ipureintro; simpa [EtcdGrove.grpcMsgMax] using Hwire.1
               isplitr
               · ipureintro; exact Hpmok
-              iframe
-              iintro -
               unfold pmFacts
               iexists _, k
               isplitr
@@ -759,19 +765,22 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 HPfit Hdsl.2
       rw [Hprc]
       wp_auto
-      wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» .discard ⟨sint.Z pv.name',
+      wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
           sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩,
-          sint.Z Sw, ds'⟩ slice.nil $$ [Hreq]
+          sint.Z Sw, ds'⟩ $$ [Hreq]
         as %out %err Hres
       · iframe #
+        isplitl [Hreq]
+        · unfold pmSend
+          isplitr
+          · ipureintro; exact pmIn_of_pmOk _ Hpmok
+          isplitr
+          · iPkgInit
+          iexact Hreq
         isplitr
-        · ipureintro; exact Hr
-        isplitr
-        · ipureintro; exact Hwire.1
+        · ipureintro; simpa [EtcdGrove.grpcMsgMax] using Hwire.1
         isplitr
         · ipureintro; exact Hpmok
-        iframe
-        iintro -
         unfold pmFacts
         iexists _, k
         isplitr

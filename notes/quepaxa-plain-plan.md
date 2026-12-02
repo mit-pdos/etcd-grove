@@ -1078,6 +1078,37 @@ speculative: Upamanyu's approval asked through coordinator-E, #76 7335123441; it
   `repRR_persist` becomes `repRRc_val`, and `rpRep` the shared form (`ptRRProp l .discard x`, field loads
   through its `Access` instances, no `iStructNamed`).
 
+**The switch, done (helper h87, same branch, 2026-12-02; speculative on option (b), see above).** Two
+building commits on `quepaxa-recvown/2026-12-02`: (1) option (b) and the callers over `repRRc`, in the
+old route; (2) the switch, one commit:
+- `Hyp.lean`: the `grpc` namespace (`UnarySpec`, `GrpcWorld`, `GrpcVocab`, `grpcAddr`, `replyOk`, `decOk`,
+  `handlerOk`, `descOk`, `encPre`, the six byte-level specs, `GrpcHyp`, `GrpcWorldHyp`) and `QpVocab`
+  deleted; `GrpcSpecs` stays (built in `TopLevelRobustness` from `ClientConn.Invoke`, `Dial` over
+  `DialContext` (`withDefaultScheme`, `WithLocalDNSResolution`, `NewClient`, `exitIdleMode`),
+  `WithInsecure` over `insecure.NewCredentials`, `NewServer`, `RegisterService`, `Serve`).
+- `Proto.lean`: `espSpec`/`fetchSpec`/`informSpec`, `recOfAddr`, `consensusMS`, `world`, `recLisP` and the
+  old `netProtos` deleted; `ProtoGrpc.lean` merged into it (`netProtosG` is `netProtos`); `ProtoGrpc.lean`
+  deleted.
+- `Proposer/Esp.lean`: the old stubs and `consensusMS_rec` deleted, `EspGrpc.lean`'s stubs moved in under
+  the old names (`wp_ESP`, `wp_FetchBatches`, `wp_InformDecision`); `EspGrpc.lean` deleted. Callers:
+  `Propose.lean` (three ESP calls: `pmSend` from `repPM .discard` and `pmIn_of_pmOk`, the wand gone),
+  `Proposer/Fetch.lean` (`dReqSend`/`decsSend`, the fetch reply shared: `repDResp_persist` gone).
+- `peersP`/`peersAcc` over `recConn γ (j+1) cc`; `setupgRPC` over `gsp.WithInsecure`, the literal
+  persisted as `dialOptsAt _ [.insecure]`, `gsp.Dial` at `anyRes`, `recConn_of_dial` with `recLisG` from
+  `netProtos` (`netProtos_recLis`); `Server.NetworkInit` over `wp_Recorder_NetworkInitG`.
+- `Replica/Serve.lean`: the old serve loop, `descOk`, `recLisP_grpcAddr` deleted (the addresses and
+  `src_state` stay); `Replica/Handlers.lean`/`Fetch.lean`'s `*_handlerOk` deleted.
+- `Start.lean`: `recs_setup` over `grpc_lis_set` (one slot map from `depSlots_alloc`), `kit_start` with no
+  `GrpcWorldHyp`; `QNames.grpc` is now unused (left: `Ghost.lean` untouched).
+- `qv` removed from every file (`[qv : hyp.QpVocab GF]`, `omit … qv`; `[gh : hyp.grpc.GrpcHyp qv.grpc]` →
+  `[gsp : hyp.GrpcSpecs GF]`).
+- **Statement** (kitgen, `etc/dsv/quepaxa.py`): the binders `∀ (qv : raxos.hyp.QpVocab remoteGF)`,
+  `(∀ G L (π : NetProtoGS), letI := heapAt G L; raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →`,
+  `(∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →` and their
+  two docstring bullets removed; "Not premises" gains gRPC. Nothing else (imports unchanged).
+- `NonVacuityLinked.lean` deleted (only go-redis's `InitHyp` is left, never instantiated);
+  `etc/iris-premise-baseline.txt` loses the `GrpcHyp` line; collection `dsv-quepaxa.txt` updated.
+
 **Item 7 done (helper h82, 2026-12-02; three building commits, full `lake build Dsverify` green).**
 `proto.Marshal`/`proto.Unmarshal` of `ClientBatch` are the main tree's `proto.MarshalPb.spec`/
 `UnmarshalPb.spec` at `pbClientBatchC` (axioms 1-2), bundled as `hyp.PbSpecs` (built in

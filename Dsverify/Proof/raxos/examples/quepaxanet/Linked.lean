@@ -37,7 +37,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 variable [net.Assumptions] [go.BasicIntoValInj]
 variable [_root_.Perennial.io.Assumptions] [log.Assumptions] [strings.Assumptions]
 variable [NaInvG GF]
@@ -54,7 +54,7 @@ theorem wp_Orch [hyp.RandHyp GF] : Orch.spec (GF := GF) (hG := hG) :=
     net.Conn.Write.wp_proof net.Conn.Close.wp_proof
     (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof) net.Dial.wp_proof
 
-theorem wp_Server [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem wp_Server [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF] [hyp.SortHyp GF]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [strconv.Assumptions] [time.Assumptions] [fmt.Assumptions]

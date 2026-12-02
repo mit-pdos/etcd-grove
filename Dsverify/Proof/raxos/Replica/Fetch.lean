@@ -19,13 +19,12 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-open hyp.grpc (handlerOk replyOk decOk)
 open models_lab.pbcodec (PbCodec)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 
@@ -237,88 +236,6 @@ theorem wp_GRPCConnection_FetchBatches (γ : QNames) (k : Nat) (gc re lin : Loc)
   · ipureintro; exact Hbok.1
   ipureintro; exact Hbl
 
-theorem fetch_handlerOk (γ : QNames) (k : Nat) (gc re : Loc) :
-    isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
-      gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ⊢
-    handlerOk qv.grpc (connIface gc) (functions _Consensus_FetchBatches_Handler []) (fetchSpec γ) := by
-  iintro ⟨#Hpkg, #Hgc, #Hre⟩
-  unfold handlerOk
-  imodintro
-  iintro %ctx %cd %dec %Got %Θ #Hctx Hdec HΘ
-  wp_func_call
-  wp_call
-  wp_auto
-  irename «$r0» => Hin
-  generalize «$r0_ptr» = lin at *
-  iunfold decOk at Hdec
-  wp_apply Hdec $$ %(interface.mkOk (go.GoType.PointerType DecideRequest.ty) #lin)
-      %(fun bs b => if b then iprop(∃ v,
-        (⌜∃ v0, (∀ s ∈ v0, strOk s) ∧ encDReq v0 = bs⌝ -∗ repDReq lin (DFrac.own 1) v) ∗
-        ⌜∀ v0, (∀ s ∈ v0, strOk s) → encDReq v0 = bs → v = v0⌝) else iprop(True)) [Hin]
-      as %err Herr
-  · iintro %bs
-    rw [show (PbCodec.unmarshal (GF := GF)) = unmarshalPre from rfl]
-    unfold unmarshalPre
-    iright; iright; ileft
-    iexists lin
-    isplitr
-    · ipureintro; rfl
-    iPkgInit
-    iframe Hin
-    unfold decInto
-    isplit
-    · iintro %v Hv %Hv0
-      simp only [↓reduceIte]
-      iexists v; iframe; ipureintro; exact Hv0
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-  icases Herr with (⟨%He, Hv⟩ | ⟨%He, #Herr, -⟩)
-  rotate_left
-  · rcases err with ei | _
-    · wp_auto
-      iapply HΘ; iright; iframe #; ipureintro; exact He
-    · exact absurd rfl He
-  subst He
-  wp_auto
-  icases Hv with ⟨%bs, %Φ, HS, HGot, %v, Hv, %Hv0⟩
-  iunfold fetchSpec at HS
-  icases HS with ⟨%ids, ⟨%Hbs, %Hids⟩, %Hidl, HΦ⟩
-  ihave Hv := Hv $$ %(⟨ids, Hids, Hbs.symm⟩ : ∃ v0, (∀ s ∈ v0, strOk s) ∧ encDReq v0 = bs)
-  have Hvm := Hv0 ids Hids Hbs.symm
-  subst Hvm
-  imod repDReq_persist ⊤ _ _ _ $$ Hv with #Hv
-  have Hts : go.typeSetContains (go.GoType.PointerType GRPCConnection.ty) ConsensusServer.ty =
-    true := by go_type_set
-  simp only [Hts, ↓reduceIte]
-  wp_auto
-  wp_apply wp_GRPCConnection_FetchBatches γ k gc re lin v _ $$ [$Hgc $Hre $Hv]
-    as %resp %err ⟨%Herr, %bs', #Hrr, %Hbok, -, #Hreg⟩
-  subst Herr
-  iapply HΘ
-  ileft
-  isplitr
-  · ipureintro; rfl
-  iexists Φ
-  iframe HGot
-  unfold replyOk
-  iright
-  isplitr
-  · ipureintro; nofun
-  rw [show (PbCodec.marshal (GF := GF)) = marshalPre from rfl]
-  unfold marshalPre
-  iright; iright; iright; ileft
-  iexists resp, DFrac.discard, bs'
-  isplitr
-  · ipureintro; rfl
-  iPkgInit
-  iframe #
-  iintro -
-  isplit
-  · iintro - %bs'' %Hbs''
-    cases Hbs''
-    iapply HΦ
-    iframe #; ipureintro; exact Hbok
-  · iintro %Hn; exact absurd (fun b h => (Hbok b h).1) Hn
-
 theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSlot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
         repDecs req .discard ds ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
@@ -453,85 +370,6 @@ theorem wp_GRPCConnection_InformDecision (γ : QNames) (k : Nat) (gc re lin : Lo
   isplitr
   · ipureintro; rfl
   unfold repEmpty; iexists _; iframe #; ipureintro; rfl
-
-theorem inform_handlerOk (γ : QNames) (k : Nat) (gc re : Loc) :
-    isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
-      gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ⊢
-    handlerOk qv.grpc (connIface gc) (functions _Consensus_InformDecision_Handler []) (informSpec γ) := by
-  iintro ⟨#Hpkg, #Hgc, #Hre⟩
-  unfold handlerOk
-  imodintro
-  iintro %ctx %cd %dec %Got %Θ #Hctx Hdec HΘ
-  wp_func_call
-  wp_call
-  wp_auto
-  irename «$r0» => Hin
-  generalize «$r0_ptr» = lin at *
-  iunfold decOk at Hdec
-  wp_apply Hdec $$ %(interface.mkOk (go.GoType.PointerType Decisions.ty) #lin)
-      %(fun bs b => if b then iprop(∃ v,
-        (⌜∃ v0, (∀ d ∈ v0, dslotOk d) ∧ encDecs v0 = bs⌝ -∗ repDecs lin (DFrac.own 1) v) ∗
-        ⌜∀ v0, (∀ d ∈ v0, dslotOk d) → encDecs v0 = bs → v = v0⌝) else iprop(True)) [Hin]
-      as %err Herr
-  · iintro %bs
-    rw [show (PbCodec.unmarshal (GF := GF)) = unmarshalPre from rfl]
-    unfold unmarshalPre
-    iright; iright; iright; iright; ileft
-    iexists lin
-    isplitr
-    · ipureintro; rfl
-    iPkgInit
-    iframe Hin
-    unfold decInto
-    isplit
-    · iintro %v Hv %Hv0
-      simp only [↓reduceIte]
-      iexists v; iframe; ipureintro; exact Hv0
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-  icases Herr with (⟨%He, Hv⟩ | ⟨%He, #Herr, -⟩)
-  rotate_left
-  · rcases err with ei | _
-    · wp_auto
-      iapply HΘ; iright; iframe #; ipureintro; exact He
-    · exact absurd rfl He
-  subst He
-  wp_auto
-  icases Hv with ⟨%bs, %Φ, HS, HGot, %v, Hv, %Hv0⟩
-  iunfold informSpec at HS
-  icases HS with ⟨%ds, ⟨%Hbs, %Hds⟩, %Hdlen, #Hdecs, HΦ⟩
-  ihave Hv := Hv $$ %(⟨ds, Hds, Hbs.symm⟩ : ∃ v0, (∀ d ∈ v0, dslotOk d) ∧ encDecs v0 = bs)
-  have Hvm := Hv0 ds Hds Hbs.symm
-  subst Hvm
-  imod repDecs_persist ⊤ _ _ _ $$ Hv with #Hv
-  have Hts : go.typeSetContains (go.GoType.PointerType GRPCConnection.ty) ConsensusServer.ty =
-    true := by go_type_set
-  simp only [Hts, ↓reduceIte]
-  wp_auto
-  wp_apply wp_GRPCConnection_InformDecision γ k gc re lin v _ $$ [$Hgc $Hre $Hv $Hdecs]
-    as %resp %err ⟨%Herr, #Hrr⟩
-  · ipureintro; exact ⟨Hds, Hdlen⟩
-  subst Herr
-  iapply HΘ
-  ileft
-  isplitr
-  · ipureintro; rfl
-  iexists Φ
-  iframe HGot
-  unfold replyOk
-  iright
-  isplitr
-  · ipureintro; nofun
-  rw [show (PbCodec.marshal (GF := GF)) = marshalPre from rfl]
-  unfold marshalPre
-  iright; iright; iright; iright; iright; ileft
-  iexists resp, DFrac.discard
-  isplitr
-  · ipureintro; rfl
-  iPkgInit
-  iframe #
-  iintro - %bs'' %Hbs''
-  cases Hbs''
-  iexact HΦ
 
 end proof
 

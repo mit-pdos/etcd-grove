@@ -4,15 +4,15 @@ Package `replica`: `server.go` (`Server.Run`, `Server.NetworkInit`, `Server.Star
 
 Changed against the lab: the proxy's entry points (`NewProxy`, `Proxy.NetworkInit`, `Proxy.Run`)
 are premises (`NewProxy.spec`, ...; package `proxy` proves them, `Proxy/`); the recorder's address
-is the wildcard `recLis k` and its protocols `netProtos`' `recLisP` (`Replica/Serve.lean`); the
-peers' names come from the `strconv.Atoi` hypothesis (`hyp.AtoiSpec`, proved), their dials from the gRPC
-hypotheses (`Dial`'s error case excluded by `WithInsecure`'s credentials, the lab's `dialPost`);
+is the wildcard `recLis k` and its protocols `netProtos`' `recLisG` (the main tree's `grpcLisAt`,
+`Replica/ServeGrpc.lean`); the peers' names come from `strconv.Atoi` (`hyp.AtoiSpec`, proved), their
+dials from the main tree's `grpc.Dial` with `WithInsecure` (no error, `recConn_of_dial`);
 the batch store's allocation gives its `sync.Map` field's points-to over the deployment's
 instances (`StoreInst.lean`) and `isStore_alloc_proof` (`hyp.MapSpecs`).
 -/
 module
 
-public import Dsverify.Proof.raxos.Replica.Serve
+public import Dsverify.Proof.raxos.Replica.ServeGrpc
 public import Dsverify.Proof.raxos.Proposer.Run
 public import Dsverify.Proof.raxos.Proxy.Store
 public import Dsverify.Proof.raxos.LibDeps
@@ -26,7 +26,7 @@ set_option linter.deprecated false
 
 namespace Perennial.raxos
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net EtcdGrove
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
 
@@ -46,14 +46,14 @@ theorem peersCfg_length [GooseExts] (n : Nat) : (peersCfg n).length = n := by
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 variable [net.Assumptions] [go.BasicIntoValInj]
 
 attribute [local instance] hyp.qpCodec
 
-variable [gh : hyp.grpc.GrpcHyp qv.grpc] [hr : hyp.RandHyp GF] [ha : hyp.AtoiSpec GF]
+variable [gsp : hyp.GrpcSpecs GF] [hr : hyp.RandHyp GF] [ha : hyp.AtoiSpec GF]
 variable [QpPrintfDeps GF] [QpNetDeps GF]
 
 -- the generated `sync.Map`/`ClientBatchStore` instances are `sorry` (`StoreInst.lean`)
@@ -77,22 +77,17 @@ theorem wp_Server_Run (hRun : Proxy.Run.spec (GF := GF) (hG := hG)) :
   wp_apply hRun γ c k pr $$ [$Hown $Hsh]
   iapply HΦ; itrivial
 
+/-- Recorder `k`'s listener, from the deployment's protocols. -/
 theorem netProtos_recLis (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) :
-    netProtos (GF := GF) γ ⊢ recLisP qv.grpc (world γ) k := by
+    netProtos (G := hG.goose_globalGS) γ ⊢ recLisG (G := hG.goose_globalGS) γ k := by
   iintro #Hnet
   iunfold netProtos at Hnet
   icases Hnet with ⟨-, -, -, -, -, -, Hg⟩
-  iapply (BigSepL.bigSepL_lookup (Φ := fun _ (r : Nat) => recLisP qv.grpc (world γ) r)
+  iapply (BigSepL.bigSepL_lookup (Φ := fun _ (r : Nat) => recLisG (G := hG.goose_globalGS) γ r)
     (i := k - 1) (x := k)
     (by obtain ⟨h1, h5⟩ := hk
         rcases (show k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 by omega)
           with rfl | rfl | rfl | rfl | rfl <;> rfl)) $$ Hg
-
-theorem netProtos_grpc (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) :
-    netProtos (GF := GF) γ ⊢ hyp.grpc.grpcAddr qv.grpc (world γ) (recAddr k) := by
-  iintro #Hnet
-  ihave #H := netProtos_recLis γ k hk $$ Hnet
-  iapply recLisP_grpcAddr _ _ k hk $$ H
 
 theorem wp_Server_NetworkInit (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG)) :
     Server.NetworkInit.spec (GF := GF) (hG := hG) := by
@@ -109,7 +104,7 @@ theorem wp_Server_NetworkInit (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG
   wp_auto
   ihave #Hlis := netProtos_recLis γ k Hk5 $$ Hnet
   wp_apply hNI γ c k pr $$ [$Hsh $Hptok]
-  wp_apply wp_Recorder_NetworkInit γ k re c0 $$ [$Hconn $Haddr $Hrec $Hlis]
+  wp_apply wp_Recorder_NetworkInitG γ k re c0 $$ [$Hconn $Haddr $Hrec $Hlis]
   iapply HΦ
   unfold serverNet srvProxy srvProposers
   iframe
@@ -121,7 +116,7 @@ def peersAcc (γ : QNames) (ps : List peer) : IProp GF :=
       ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-        qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))
+        recConn γ (j + 1) cc)
 
 instance peersAcc_persistent (γ : QNames) (ps : List peer) :
     Persistent (peersAcc (GF := GF) γ ps) := by unfold peersAcc; infer_instance
@@ -177,7 +172,9 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     subst Hpc
     dsimp only
     rw [recAddr_peer]
-    wp_apply gh.WithInsecure as %o %Ho
+    ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+    · iPkgInit
+    wp_apply gsp.WithInsecure as %o #Ho
     wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType
       google_golang_org.grpc.DialOption.ty)))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := GoInterface)
@@ -186,16 +183,26 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     isplitl []
     · ipureintro; rfl
     iintro %ol ⟨Hol, -⟩
+    rw [show go.arrayLiteralSize [KeyedElement none
+      (ElementExpression google_golang_org.grpc.DialOption.ty #o)] = 1 from rfl]
+    imod ownSlice_persist _ _ _ $$ Hol with #Hol
+    ihave #Hdo : dialOptsAt (GF := GF) (slice.mk ol (W64 1) (W64 1)) [GrpcDialOpt.insecure] $$ []
+    · unfold dialOptsAt
+      iexists [o]
+      iframe #
+      try (iapply BigSepL2.bigSepL2_cons.2; iframe #)
+      iapply BigSepL2.bigSepL2_nil.2
+      iempintro
     have Hk' : 1 ≤ sint.nat i + 1 ∧ sint.nat i + 1 ≤ 5 :=
       ⟨Nat.le_add_left 1 _, Nat.succ_le_of_lt (Nat.lt_of_lt_of_le Hj Hn5)⟩
-    ihave #Hg := netProtos_grpc γ (sint.nat i + 1) Hk' $$ Hnet
-    wp_apply gh.Dial (world γ) (recAddr (sint.nat i + 1)) _ _ _
-      $$ [$Hg $Hol] as %cc %err ⟨-, %He, #Hcc⟩
-    · isplitr
-      · ipureintro; exact ⟨7626 + (sint.nat i + 1), by omega, by omega, rfl⟩
+    ihave #Hlis := netProtos_recLis γ (sint.nat i + 1) Hk' $$ Hnet
+    wp_apply gsp.Dial (recAddr (sint.nat i + 1)) (slice.mk ol (W64 1) (W64 1)) [GrpcDialOpt.insecure] anyRes
+      as %cc %err ⟨%He, #Hcc0, -, -⟩
+    · iframe #
       ipureintro
-      exact ⟨List.cons_ne_nil _ _, fun o' ho' => by
-        rw [List.mem_singleton] at ho'; subst ho'; exact Ho⟩
+      obtain ⟨h1, h2, h3, h4⟩ := insecure_dialOk
+      exact ⟨h1, h2, h3, h4, (recAddr_dialOk _ Hk').1, (recAddr_dialOk _ Hk').2⟩
+    ihave #Hcc := recConn_of_dial γ (sint.nat i + 1) Hk' cc $$ [$Hcc0 $Hlis]
     rw [He]
     wp_auto
     have Hds := decStr_small (sint.nat i + 1) Hk'
@@ -225,7 +232,7 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
         ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
           l ↦□ (consensusClient.mk
             (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-          qv.grpc.isClientConn cc (world γ) (recAddr (j + 1))))).2
+          recConn γ (j + 1) cc))).2
       iframe #
       isplitr
       · ipureintro; dsimp only; rw [Hi.2.2]; word

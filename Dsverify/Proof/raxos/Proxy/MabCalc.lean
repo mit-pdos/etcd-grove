@@ -189,7 +189,7 @@ theorem mabAcc_drop (ps : List Nat) (h : ps ≠ []) : (mabAcc ps).drop 1 = seqSt
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 variable [strconv.Assumptions] [time.Assumptions] [hsort : hyp.SortHyp GF]
 variable [QpFormatIntDeps GF]

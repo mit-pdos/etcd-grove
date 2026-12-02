@@ -148,7 +148,7 @@ section recv
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS]
 variable [net.Assumptions] [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.io.Assumptions]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [ps : hyp.PbSpecs GF]

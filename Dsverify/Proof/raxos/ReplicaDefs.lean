@@ -41,7 +41,6 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-open hyp.grpc (GrpcVocab)
 
 /-- A call of the function value `f` with the arguments `args`. -/
 def callV [GooseExts] (f : val) (args : List val) : Expr := args.foldl (fun e x => App e (Val x)) (Val f)
@@ -92,7 +91,7 @@ end cfg
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- An `InstanceConfig` value holding the configuration of `n` replicas (its slices
 persistent). -/
@@ -102,7 +101,7 @@ def cfgVal (n : Nat) (cv : raxos.configuration.InstanceConfig) : IProp GF :=
 /-! ## The replica's share -/
 
 /-- Replica `k`'s share of the start, in the configuration `c` (it is one of `c`'s replicas): its
-proxy address's token (the recorder needs none: its listener's protocols, `recLisP`, are in
+proxy address's token (the recorder needs none: its listener's protocols, `recLisG`, are in
 `netProtos`), its recorder's and its proxy's consensus ghost state, the configuration, the
 shared invariants and protocols, the `"nil"` batch's registration. -/
 def replicaRes (γ : QNames) (c : QConf) (k : Nat) : IProp GF :=
@@ -183,7 +182,7 @@ def peersP (γ : QNames) (n : Nat) (sl : GoSlice) : IProp GF :=
       ∃ (l cc : Loc), ⌜p.client' = interface.mkOk (go.GoType.PointerType consensusClient.ty) #l⌝ ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-        qv.grpc.isClientConn cc (world γ) (recAddr (j + 1)))
+        recConn γ (j + 1) cc)
 
 end defs
 

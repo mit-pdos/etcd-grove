@@ -4,7 +4,7 @@ tree's gRPC (quepaxa-plain plan §8 step 5, "handlers"; unused until the switch,
 `Handlers.lean`'s and `Fetch.lean`'s `handlerOk`s over `Hyp.lean`'s vocabulary):
 
 * each method of the recorder's `GRPCConnection` meets its table spec (`espSpecH`, `fetchSpecH`,
-  `informSpecH`, `ProtoGrpc.lean`) as a service method (`grpcHandlerOkMd`): it reads the decoded
+  `informSpecH`, `Proto.lean`) as a service method (`grpcHandlerOkMd`): it reads the decoded
   request (`Req.recv`, shared: the methods never write it), and replies with a shared message
   (`Rep.send`);
 * each generated handler `_Consensus_*_Handler` on the connection meets it as a run (`grpcRunOkMd`,
@@ -14,7 +14,7 @@ tree's gRPC (quepaxa-plain plan §8 step 5, "handlers"; unused until the switch,
 module
 
 public import Dsverify.Proof.raxos.Replica.Serve
-public import Dsverify.Proof.raxos.ProtoGrpc
+public import Dsverify.Proof.raxos.Proto
 public import Dsverify.Proof.raxos.Replica.UnaryHandler
 public import Dsverify.Proof.raxos.Replica.ReplySize
 public import Proof.google_golang_org.grpc.InvGrpcRun
@@ -34,7 +34,7 @@ open raxos.replica.src
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 

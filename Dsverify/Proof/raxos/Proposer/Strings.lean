@@ -117,11 +117,4 @@ theorem recAddr_5 : recAddr 5 = go!"127.0.0.1:7631" := by
     (by omega) (by omega) (by simp) (by simp) (by simp) (by simp)]
   decide
 
-/-- Recorder `r`'s address names recorder `r` (`1 ≤ r ≤ 5`). -/
-theorem recOfAddr_recAddr (r : Nat) (hr : 1 ≤ r ∧ r ≤ 5) : recOfAddr (recAddr r) = some r := by
-  have h : r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 := by omega
-  unfold recOfAddr
-  rcases h with rfl | rfl | rfl | rfl | rfl <;>
-    simp only [List.find?, recAddr_1, recAddr_2, recAddr_3, recAddr_4, recAddr_5] <;> try decide
-
 end Perennial.raxos.prop

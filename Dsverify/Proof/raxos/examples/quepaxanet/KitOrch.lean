@@ -38,7 +38,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS]
 variable [net.Assumptions] [go.BasicIntoValInj]
 variable [_root_.Perennial.io.Assumptions]
 
@@ -381,7 +381,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 variable [net.Assumptions] [go.BasicIntoValInj]
 variable [_root_.Perennial.io.Assumptions] [log.Assumptions]
 

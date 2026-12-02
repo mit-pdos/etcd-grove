@@ -26,13 +26,13 @@ namespace prop
 section run
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 
 attribute [local instance] hyp.qpCodec
 
-variable [gh : hyp.grpc.GrpcHyp qv.grpc] [rh : hyp.RandHyp GF]
+variable [gsp : hyp.GrpcSpecs GF] [rh : hyp.RandHyp GF]
 
 theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ c k p }}

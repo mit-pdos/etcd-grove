@@ -24,7 +24,7 @@ open Perennial.raxos.pure Perennial.raxos.msg
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- The stream after the handshake and the frames `A`, then `x`, is a prefix of the port's
 stream of `L`: `x` is a prefix of the frames after `A`. -/

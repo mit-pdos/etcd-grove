@@ -27,7 +27,7 @@ namespace prop
 section collect
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- `m` fresh tokens, one per peer `0..m-1`. -/
 theorem tokens_alloc (m : Nat) :

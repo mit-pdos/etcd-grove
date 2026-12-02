@@ -71,7 +71,7 @@ theorem hs_of_prefix (n : Nat) (data ext rest : List w8) (h1 : data <+: ext)
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 instance netOwn_timeless (pr rm : Loc) : Timeless (netOwn (GF := GF) pr rm) := by
   unfold netOwn; infer_instance
@@ -88,27 +88,27 @@ theorem net_claim (γ : QNames) (k : Nat) (pr rm : Loc) :
   · iexfalso
     iapply netTok_excl γ k $$ [$Htok $Htok']
 
-omit π qv in
+omit π in
 theorem opError_ptr_isError' [net.Assumptions] :
     go.typeSetContains (go.GoType.PointerType net.OpError.ty) go.error = true := by
   go_type_set
 
-omit π qv in
+omit π in
 theorem errorString_ptr_isError' [errors.Assumptions] :
     go.typeSetContains (go.GoType.PointerType errors.errorString.ty) go.error = true := by
   go_type_set
 
-omit π qv in
+omit π in
 theorem opError_ptr_notFormatter [net.Assumptions] [fmt.Assumptions] :
     go.typeSetContains (go.GoType.PointerType net.OpError.ty) fmt.Formatter.ty = false := by
   go_type_set
 
-omit π qv in
+omit π in
 theorem errorString_ptr_notFormatter [errors.Assumptions] [fmt.Assumptions] :
     go.typeSetContains (go.GoType.PointerType errors.errorString.ty) fmt.Formatter.ty = false := by
   go_type_set
 
-omit π qv in
+omit π in
 /-- A failure's error (`resErr (some k)`, an `*OpError`) is not a `fmt.Formatter`, and is
 `errAny` (`net.rpc.errAny_resErr`). -/
 theorem errAny_resErr' [net.Assumptions] [fmt.Assumptions] (k : NetErr) (op : GoString)
@@ -136,7 +136,7 @@ theorem errAny_resErr' [net.Assumptions] [fmt.Assumptions] (k : NetErr) (op : Go
   iintro %msg -
   iapply HΦ
 
-omit π qv in
+omit π in
 /-- An `errors.New` variable's value is not a `fmt.Formatter`, and is `errAny`
 (`net.rpc.errAny_newVar`). -/
 theorem errAny_newVar' [errors.Assumptions] [fmt.Assumptions] (X msg : GoString) (e : GoInterface) :
@@ -161,7 +161,7 @@ theorem errAny_newVar' [errors.Assumptions] [fmt.Assumptions] (X msg : GoString)
   inext
   iapply HΦ
 
-omit π qv in
+omit π in
 /-- A failed `io.ReadFull` of a connection: its error (`io.EOF`, `io.ErrUnexpectedEOF`, or a read
 `*OpError`) is not a `fmt.Formatter`, and is `errAny`. -/
 theorem readFull_errAny [net.Assumptions] [errors.Assumptions] [_root_.Perennial.io.Assumptions]

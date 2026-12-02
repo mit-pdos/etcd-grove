@@ -25,7 +25,7 @@ open raxos.replica.src
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- What the proxy's goroutines share, for good: the invariants and protocols, the store, the
 proxy's constant fields and its channels with their elements' predicates. -/

@@ -1,7 +1,14 @@
 /-
-Package `proposer`: the recorders' gRPC client stubs (`consensus_grpc.pb.go`'s
-`consensusClient.ESP`, `.FetchBatches`, `.InformDecision`), each one `cc.Invoke` with the
-method's spec (`Proto.lean`) and the kit's codec (`Msg.lean`).
+Package `proposer`: the recorders' gRPC client stubs over the main tree's gRPC (`consensus_grpc.pb.go`'s
+`consensusClient.ESP`, `.FetchBatches`, `.InformDecision`), each one `cc.Invoke` on a connection to
+recorder `r` (`recConn`, `Proto.lean`) with no interceptor, over the main tree's `ClientConn.Invoke`
+(`hyp.GrpcSpecs`) and the registered message models (`replica/src/PerTypeConsensus.lean`): one attempt
+under `grpcInvokerOk` (quepaxa-plain plan §8 step 5, "client stubs").
+
+The request is the caller's shared message (`*Send`: the proposer builds it as a literal and never
+writes it after), with its encoding below `grpcMsgMax`; the reply is the decoded message, shared
+(`Rep.recv`; `ESP`'s with its runtime fields owned, `Rep.recvOwn`, made a read-only whole struct for the
+proposer's copy). Any error is returned as is, the reply `nil`.
 -/
 module
 
@@ -9,6 +16,7 @@ public import Dsverify.Proof.raxos.Wire
 public import Dsverify.Proof.raxos.Proposer.Strings
 public import Dsverify.Proof.raxos.Cons.Short
 public import Proof.context.LibKeysChain
+public import Dsverify.Proof.raxos.Proto
 
 @[expose] public section
 
@@ -19,7 +27,7 @@ set_option linter.unusedSectionVars false
 namespace Perennial.raxos
 
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net EtcdGrove
 open Perennial.raxos.pure Perennial.raxos.msg
 open models_lab.pbcodec (PbCodec)
 open raxos.replica.src
@@ -76,138 +84,156 @@ end short
 section esp
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 
 attribute [local instance] hyp.qpCodec
 
-variable [gh : hyp.grpc.GrpcHyp qv.grpc]
-
-/-- The recorder number of a recorder address. -/
-theorem consensusMS_rec (γ : QNames) (r : Nat) (hr : 1 ≤ r ∧ r ≤ 5) :
-    consensusMS (GF := GF) γ (recAddr r) go!"/Consensus/ESP" = some (espSpec γ r) ∧
-    consensusMS (GF := GF) γ (recAddr r) go!"/Consensus/FetchBatches" = some (fetchSpec γ) ∧
-    consensusMS (GF := GF) γ (recAddr r) go!"/Consensus/InformDecision" = some (informSpec γ) := by
-  have e1 : (go!"/Consensus/FetchBatches" : GoString) ≠ go!"/Consensus/ESP" := by decide
-  have e2 : (go!"/Consensus/InformDecision" : GoString) ≠ go!"/Consensus/ESP" := by decide
-  have e3 : (go!"/Consensus/InformDecision" : GoString) ≠ go!"/Consensus/FetchBatches" := by decide
-  refine ⟨?_, ?_, ?_⟩ <;> simp [consensusMS, recOfAddr_recAddr r hr, e1, e2, e3]
-
-omit gh in
-theorem pb_marshal_eq : (PbCodec.marshal (GF := GF)) = marshalPre := rfl
-omit gh in
-theorem pb_unmarshal_eq : (PbCodec.unmarshal (GF := GF)) = unmarshalPre := rfl
+variable [gsp : hyp.GrpcSpecs GF]
 
 /-- What an ESP call to recorder `r` for the request `m` returns on success. -/
 def espPost (γ : QNames) (r : Nat) (m : PM) (rr : RR) : IProp GF :=
   iprop(⌜rrOk rr⌝ ∗ (⌜rr = rrNotFound⌝ ∨
     ∃ p st, ⌜m.p = some p ∧ rr = rrOf st⌝ ∗ evIn γ (.record (r : Int) m.index m.s p.val st)))
 
+/-- **An attempt's outcome** (`grpcInvokerOk`'s post, at the trivial resource and no peer buffer). -/
+def invokeOut (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+      go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
+      (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
+      ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+      ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
+        d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
+      (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
+      (⌜d ∈ handlerDescs⌝ -∗ Ψe d)))
+
+/-- **`Invoke` on a connection with no interceptor** (the gRPC driver's `plain_Invoke`): one attempt,
+under the attempt contract (`grpcInvokerOk`) at the trivial resource. -/
+theorem qp_Invoke
+    (conn : Loc) (addrs : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF)
+    (hreq : grpcReqModelOf GF Req.ty = some Req) (hrep : grpcRepModelOf GF Rep.ty = some Rep)
+    (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF)
+    (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (om : GrpcMd) (inp out : Loc) (opts : GoSlice) (vs : List GoInterface)
+    (tq tp : go.GoType) (htq : Req.ty = tq) (htp : Rep.ty = tp) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗
+      grpcConn conn addrs [] [] anyRes ∗ isGrpcRpcsMd addrs method Spec ∗ metadata.outMD ctx om ∗
+      ▷ (∀ md, grpcAttemptMd conn om md -∗ Spec md m Φ Ψe) ∗
+      ctxOk ctx cd ∗ Req.send inp m ∗ ⌜Req.wireLen m < grpcMsgMax⌝ ∗
+      Rep.own out ∗ opts ↦*□ vs ∗ ⌜∀ v ∈ vs, grpcOptOk [] v⌝ }}
+    (App (App (App (App (App
+      (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType tq) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType tp) #out : GoInterface))) (Val #opts))
+    {{ (err : GoInterface), RET #err; Req.send inp m ∗
+        invokeOut method addrs Rep out Φ Ψe err }} := by
+  subst htq htp
+  iintro %Φk ⟨#Hg, #Hc, #Hrpc, #Hom, Hspec, #Hctx, Hsend, %Hw, Hown, #Hopts, %Hvs⟩ HΦk
+  iapply wp_true_sep
+  iapply (gsp.Invoke conn addrs [] [] anyRes (GoInterface.ok ctx) method
+    (interface.mkOk (go.GoType.PointerType Req.ty) #inp)
+    (interface.mkOk (go.GoType.PointerType Rep.ty) #out) opts vs iprop(True) Φk)
+  iframe #
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · itrivial
+  iintro %inv %opts' #Hinv #Hopts'
+  simp only [List.nil_append, chainWP]
+  iintro -
+  iapply wp_true_sep_intro
+  iunfold grpcInvokerOk at Hinv
+  icases Hinv with ⟨#Htri, -⟩
+  ihave Htri' := Htri $$ %method %Req %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om %inp %out %opts'
+    %vs %([] : List Loc) %(iprop(True) : IProp GF)
+  iapply Htri' $$ [Hspec Hsend Hown]
+  · iframe #
+    iframe
+    try (isplitr; · ipureintro; trivial)
+    try (isplitr; · itrivial)
+    try (isplitr; · ipureintro; exact Hw)
+    try (isplitr; · ipureintro; exact Hvs)
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+    iempintro
+  inext
+  iintro %err ⟨-, Hsend, -, Hout⟩
+  iapply HΦk
+  iframe Hsend
+  unfold invokeOut
+  iexact Hout
+
+/-- The stubs' call options: none. -/
+theorem nil_opts : ⊢@{IProp GF} slice.nil ↦*□ ([] : List GoInterface) := by
+  iapply ownSlice_nil
+
 set_option maxHeartbeats 800000 in
-/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `repRRc`) of the
+/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `repRRc`, from
+the decoded reply and its runtime fields the caller owns, `pbRecorderResponseT.recvOwn`) of the
 recorder's `record` event for the request, or the not-found reply; or an error. -/
 theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (ml : Loc) (dq : DFrac) (m : PM) (opts : GoSlice)
-    (Hopts : opts.len = W64 0 := by rfl) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ ⌜1 ≤ r ∧ r ≤ 5⌝ ∗
-        ⌜(encPM m).length < 2 ^ 32⌝ ∗ ⌜pmOk m⌝ ∗
+    (cd : context.ContextDesc (IProp GF)) (ml : Loc) (m : PM) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-        qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ EtcdGrove.ctxOk ctx cd ∗ EtcdGrove.metadata.outMD ctx none ∗
-        repPM ml dq m ∗ (⌜pmOk m⌝ -∗ pmFacts γ m) }}
+        recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
+        pmSend ml m ∗ ⌜(encPM m).length < grpcMsgMax⌝ ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"ESP"))
-        (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
+        (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ rr, repRRc out rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
-  wp_start as ⟨%Hr, -, -, #Hl, #Hcc, #Hctx, -, -, Hm, Hfacts⟩
+  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, #Hfacts⟩
   iStructNamed Hl
-  wp_auto
-  have hMS := (consensusMS_rec (GF := GF) γ r Hr).1
-  wp_apply gh.Invoke cc (world γ) (recAddr r) ctx cd
-    go!"/Consensus/ESP" (espSpec γ r) (interface.mkOk (go.GoType.PointerType ProposerMessage.ty) #ml)
-    (interface.mkOk (go.GoType.PointerType RecorderResponse.ty) #«$r0_ptr») opts
-    (fun rep => iprop(∃ rr, ⌜rep = encRR rr⌝ ∗ espPost γ r m rr)) iprop(True)
-    («$r0_ptr» ↦ zero_val RecorderResponse)
-    (fun rep ok => if ok then iprop(∃ v,
-      (⌜∃ v0, rrOk v0 ∧ encRR v0 = rep⌝ -∗ repRR «$r0_ptr» (DFrac.own 1) v) ∗
-      ⌜∀ v0, rrOk v0 → encRR v0 = rep → v = v0⌝) else iprop(True))
-    $$ [Hm Hfacts «$r0»] as %err Hres
-  · iframe #
+  iunfold recConn at Hcc
+  icases Hcc with ⟨#Hc, #He, -, -⟩
+  ihave #Hopts := nil_opts (GF := GF)
+  ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  ihave Hsend' : (pbProposerMessageT (GF := GF)).send ml m $$ []
+  · simp only [pbProposerMessageT]; iexact Hsend
+  ihave #Hrpc : isGrpcRpcsMd [recAddr r] espName (espSpecH γ r) $$ []
+  · iexact He
+  ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
+      espSpecH γ r md m (fun rr => espPost γ r m rr) (fun _ => iprop(True))) $$ []
+  · inext
+    iintro %md -
+    unfold espSpecH espSpecT
+    iframe #
     isplitr
-    · ipureintro; exact hMS
-    isplitr
-    · ipureintro; exact Hopts
-    isplitl [Hm Hfacts]
-    · unfold hyp.grpc.encPre
-      iright
-      isplitr
-      · ipureintro; intro h; cases h
-      rw [pb_marshal_eq]
-      unfold marshalPre
-      ileft
-      iexists ml, dq, m
-      isplitr
-      · ipureintro; rfl
-      iPkgInit
-      iframe Hm
-      iintro Hm
-      isplit
-      · iintro %Hok
-        isplitl
-        · unfold espSpec
-          iexists m
-          isplitr
-          · ipureintro; exact ⟨rfl, Hok⟩
-          isplitl
-          · iapply Hfacts; ipureintro; exact Hok
-          iintro %rr ⟨%Hrr, H⟩
-          iexists rr
-          isplitr
-          · ipureintro; rfl
-          unfold espPost
-          iframe H
-          ipureintro; exact Hrr
-        · itrivial
-      · iintro -; itrivial
-    iframe «$r0»
-    imodintro
-    iintro Hz %rep
-    rw [pb_unmarshal_eq]
-    unfold unmarshalPre
-    iright; ileft
-    iexists «$r0_ptr»
-    isplitr
-    · ipureintro; rfl
-    iPkgInit
-    iframe Hz
-    unfold decInto
-    isplit
-    · iintro %v Hv %Hv
-      simp only [↓reduceIte]
-      iexists v
-      iframe Hv
-      ipureintro; exact Hv
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-  icases Hres with (⟨%He, -, %rep, ⟨%rr, %Hrep, Hpost⟩, %v, Hv, %Hv⟩ | ⟨%Hne, -⟩)
-  · subst He
+    · ipureintro; exact Hok
+    iintro %rr Hrr
     unfold espPost
-    icases Hpost with ⟨%Hok, Hpost⟩
-    ihave Hv := Hv $$ %(⟨rr, Hok, Hrep.symm⟩ : ∃ v0, rrOk v0 ∧ encRR v0 = rep)
-    have := Hv rr Hok Hrep.symm
-    subst this
-    imod repRR_own_copy ⊤ _ _ $$ Hv with #Hv
+    iexact Hrr
+  wp_auto
+  ihave Hown : (pbRecorderResponseT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
+  · simp only [pbRecorderResponseT]; iexists _; iexact «$r0»
+  wp_apply qp_Invoke cc [recAddr r] espName pbProposerMessageT pbRecorderResponseT
+    pbProposerMessageT_reqReg pbRecorderResponseT_repReg (espSpecH γ r) m
+    (fun rr => espPost γ r m rr) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
+    ProposerMessage.ty RecorderResponse.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+  · iframe; iframe #
+    ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
+  iunfold invokeOut at Hres
+  icases Hres with (⟨%He, %rr, #Hrr, Hro, Hpost⟩ | ⟨⟨%Hne, -⟩, -⟩)
+  · subst He
+    imod (rrRecv_copy (GF := GF) «$r0_ptr» rr) $$ [Hrr Hro] with Hc
+    · isplitl []
+      · iapply (show (pbRecorderResponseT (GF := GF)).recv «$r0_ptr» rr ⊢ rrRecv «$r0_ptr» rr from .rfl)
+        iexact Hrr
+      · iapply (show (pbRecorderResponseT (GF := GF)).recvOwn «$r0_ptr» rr ⊢ rrRtOwn «$r0_ptr» from .rfl)
+        iexact Hro
     wp_auto
     iapply HΦ
     ileft
     isplitr
     · ipureintro; rfl
-    iexists v
-    iframe Hv
-    iframe Hpost
-    ipureintro; exact Hok
+    iexists rr
+    iframe Hc
+    iexact Hpost
   · rcases err with e | _
     · wp_auto
       iapply HΦ
@@ -216,105 +242,67 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     · exact absurd rfl Hne
 
 set_option maxHeartbeats 800000 in
-/-- `c.FetchBatches(ctx, in)` on recorder `r`'s client: registered batches (owned), or an error. -/
+/-- `c.FetchBatches(ctx, in)` on recorder `r`'s client: registered batches (shared), or an error. -/
 theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (ml : Loc) (dq : DFrac) (ids : List GoString)
-    (opts : GoSlice)
-    (Hopts : opts.len = W64 0 := by rfl) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ ⌜1 ≤ r ∧ r ≤ 5⌝ ∗
+    (cd : context.ContextDesc (IProp GF)) (ml : Loc) (ids : List GoString) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-        qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ EtcdGrove.ctxOk ctx cd ∗ EtcdGrove.metadata.outMD ctx none ∗
-        repDReq ml dq ids ∗ ⌜idsShort ids⌝ }}
+        recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
+        dReqSend ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ ∗
+        ⌜ids.length ≤ 50⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
-        (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
+        (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out (DFrac.own 1) bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
+        (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
           [∗list] b ∈ bs, batchReg γ b.id b) ∨
         ⌜err ≠ interface.nil⌝ }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, -, -, Hm, %Hidl⟩
-  wp_auto
+  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, %Hidl⟩
   iStructNamed Hl
+  iunfold recConn at Hcc
+  icases Hcc with ⟨#Hc, -, #He, -⟩
+  ihave #Hopts := nil_opts (GF := GF)
+  ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  ihave Hsend' : (pbDecideRequestT (GF := GF)).send ml ids $$ []
+  · simp only [pbDecideRequestT]; iexact Hsend
+  ihave #Hrpc : isGrpcRpcsMd [recAddr r] fetchName (fetchSpecH γ) $$ []
+  · iexact He
+  ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
+      fetchSpecH γ md ids
+        (fun (bs : List Batch) => iprop(⌜∀ b ∈ bs, batchFit b⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b))
+        (fun _ => iprop(True))) $$ []
+  · inext
+    iintro %md -
+    unfold fetchSpecH fetchSpecT
+    isplitr
+    · ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hidl
+    iintro %bs Hbs
+    iexact Hbs
   wp_auto
-  have hMS := (consensusMS_rec (GF := GF) γ r Hr).2.1
-  wp_apply gh.Invoke cc (world γ) (recAddr r) ctx cd
-    go!"/Consensus/FetchBatches" (fetchSpec γ) (interface.mkOk (go.GoType.PointerType DecideRequest.ty) #ml)
-    (interface.mkOk (go.GoType.PointerType DecideResponse.ty) #«$r0_ptr») opts
-    (fun rep => iprop(∃ bs, ⌜rep = encDResp bs ∧ ∀ b ∈ bs, batchFit b⌝ ∗
-      [∗list] b ∈ bs, batchReg γ b.id b)) iprop(True)
-    («$r0_ptr» ↦ zero_val DecideResponse)
-    (fun rep ok => if ok then iprop(∃ v,
-      (⌜∃ v0, (∀ b ∈ v0, batchOk b) ∧ encDResp v0 = rep⌝ -∗ repDResp «$r0_ptr» (DFrac.own 1) v) ∗
-      ⌜∀ v0, (∀ b ∈ v0, batchOk b) → encDResp v0 = rep → v = v0⌝) else iprop(True))
-    $$ [Hm «$r0»] as %err Hres
-  · iframe #
-    isplitr
-    · ipureintro; exact hMS
-    isplitr
-    · ipureintro; exact Hopts
-    isplitl [Hm]
-    · unfold hyp.grpc.encPre
-      iright
-      isplitr
-      · ipureintro; intro h; cases h
-      rw [pb_marshal_eq]
-      unfold marshalPre
-      iright; iright; ileft
-      iexists ml, dq, ids
-      isplitr
-      · ipureintro; rfl
-      iPkgInit
-      iframe Hm
-      iintro Hm
-      isplit
-      · iintro %Hok
-        isplitl
-        · unfold fetchSpec
-          iexists ids
-          isplitr
-          · ipureintro; exact ⟨rfl, Hok⟩
-          isplitr
-          · ipureintro; exact Hidl.1
-          iintro %bs ⟨%Hbs, H⟩
-          iexists bs
-          iframe H
-          ipureintro; exact ⟨rfl, Hbs⟩
-        · itrivial
-      · iintro -; itrivial
-    iframe «$r0»
-    imodintro
-    iintro Hz %rep
-    rw [pb_unmarshal_eq]
-    unfold unmarshalPre
-    iright; iright; iright; ileft
-    iexists «$r0_ptr»
-    isplitr
-    · ipureintro; rfl
-    iPkgInit
-    iframe Hz
-    unfold decInto
-    isplit
-    · iintro %v Hv %Hv
-      simp only [↓reduceIte]
-      iexists v
-      iframe Hv
-      ipureintro; exact Hv
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-  icases Hres with (⟨%He, -, %rep, ⟨%bs, ⟨%Hrep, %Hok⟩, Hregs⟩, %v, Hv, %Hv⟩ | ⟨%Hne, -⟩)
+  ihave Hown : (pbDecideResponseT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
+  · simp only [pbDecideResponseT]; iexists _; iexact «$r0»
+  wp_apply qp_Invoke cc [recAddr r] fetchName pbDecideRequestT pbDecideResponseT
+    pbDecideRequestT_reqReg pbDecideResponseT_repReg (fetchSpecH γ) ids
+    (fun (bs : List Batch) => iprop(⌜∀ b ∈ bs, batchFit b⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b))
+    (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
+    DecideRequest.ty DecideResponse.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+  · iframe; iframe #
+    ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
+  iunfold invokeOut at Hres
+  icases Hres with (⟨%He, %bs, #Hbs, -, Hpost⟩ | ⟨⟨%Hne, -⟩, -⟩)
   · subst He
     wp_auto
-    ihave Hv := Hv $$ %(⟨bs, fun b hb => (Hok b hb).1, Hrep.symm⟩ :
-      ∃ v0, (∀ b ∈ v0, batchOk b) ∧ encDResp v0 = rep)
-    have := Hv bs (fun b hb => (Hok b hb).1) Hrep.symm
-    subst this
     iapply HΦ
     ileft
     isplitr
     · ipureintro; rfl
-    iexists v
-    iframe Hv Hregs
-    ipureintro; exact Hok
+    iexists bs
+    isplitr
+    · simp only [pbDecideResponseT]; iexact Hbs
+    iexact Hpost
   · rcases err with e | _
     · wp_auto
       iapply HΦ
@@ -325,79 +313,47 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
 set_option maxHeartbeats 800000 in
 /-- `c.InformDecision(ctx, in)` on recorder `r`'s client, for decided slots. -/
 theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (ml : Loc) (dq : DFrac) (ds : List DSlot)
-    (opts : GoSlice)
-    (Hopts : opts.len = W64 0 := by rfl) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ ⌜1 ≤ r ∧ r ≤ 5⌝ ∗
+    (cd : context.ContextDesc (IProp GF)) (ml : Loc) (ds : List DSlot) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
-        qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ EtcdGrove.ctxOk ctx cd ∗ EtcdGrove.metadata.outMD ctx none ∗
-        repDecs ml dq ds ∗ ⌜ds.length ≤ tickets.length⌝ ∗
-        ⌜(encDecs ds).length < 2 ^ 32⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
-        ([∗list] d ∈ ds, decided γ d.index d.ids) }}
+        recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
+        decsSend ml ds ∗ ⌜(encDecs ds).length < grpcMsgMax⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
+        ⌜ds.length ≤ tickets.length⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
-        (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
+        (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); True }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, -, -, Hm, %Hdlen, -, -, Hds⟩
-  wp_auto
+  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, %Hdlen, Hds⟩
   iStructNamed Hl
+  iunfold recConn at Hcc
+  icases Hcc with ⟨#Hc, -, -, #He⟩
+  ihave #Hopts := nil_opts (GF := GF)
+  ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  ihave Hsend' : (pbDecisionsT (GF := GF)).send ml ds $$ []
+  · simp only [pbDecisionsT]; iexact Hsend
+  ihave #Hrpc : isGrpcRpcsMd [recAddr r] informName (informSpecH γ) $$ []
+  · iexact He
+  ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
+      informSpecH γ md ds (fun _ => iprop(True)) (fun _ => iprop(True))) $$ [Hds]
+  · inext
+    iintro %md -
+    unfold informSpecH informSpecT
+    iframe Hds
+    isplitr
+    · ipureintro; exact Hok
+    ipureintro; exact Hdlen
   wp_auto
-  have hMS := (consensusMS_rec (GF := GF) γ r Hr).2.2
-  wp_apply gh.Invoke cc (world γ) (recAddr r) ctx cd
-    go!"/Consensus/InformDecision" (informSpec γ) (interface.mkOk (go.GoType.PointerType Decisions.ty) #ml)
-    (interface.mkOk (go.GoType.PointerType raxos.replica.src.Empty.ty) #«$r0_ptr») opts
-    (fun _ => iprop(True)) iprop(True)
-    («$r0_ptr» ↦ zero_val raxos.replica.src.Empty)
-    (fun _ _ => iprop(True))
-    $$ [Hm Hds «$r0»] as %err Hres
-  · iframe #
-    isplitr
-    · ipureintro; exact hMS
-    isplitr
-    · ipureintro; exact Hopts
-    isplitl [Hm Hds]
-    · unfold hyp.grpc.encPre
-      iright
-      isplitr
-      · ipureintro; intro h; cases h
-      rw [pb_marshal_eq]
-      unfold marshalPre
-      iright; iright; iright; iright; ileft
-      iexists ml, dq, ds
-      isplitr
-      · ipureintro; rfl
-      iPkgInit
-      iframe Hm
-      iintro Hm
-      isplit
-      · iintro %Hok
-        isplitl
-        · unfold informSpec
-          iexists ds
-          isplitr
-          · ipureintro; exact ⟨rfl, Hok⟩
-          isplitr
-          · ipureintro; exact Hdlen
-          iframe Hds
-        · itrivial
-      · iintro -; itrivial
-    iframe «$r0»
-    imodintro
-    iintro Hz %rep
-    rw [pb_unmarshal_eq]
-    unfold unmarshalPre
-    iright; iright; iright; iright; iright; ileft
-    iexists «$r0_ptr»
-    isplitr
-    · ipureintro; rfl
-    iPkgInit
-    iframe Hz
-    unfold decInto
-    isplit
-    · iintro %v - -; itrivial
-    · itrivial
-  icases Hres with (⟨%He, -⟩ | ⟨%Hne, -⟩)
+  ihave Hown : (pbEmptyT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
+  · simp only [pbEmptyT]; iexists _; iexact «$r0»
+  wp_apply qp_Invoke cc [recAddr r] informName pbDecisionsT pbEmptyT
+    pbDecisionsT_reqReg pbEmptyT_repReg (informSpecH γ) ds
+    (fun _ => iprop(True)) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
+    Decisions.ty raxos.replica.src.Empty.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+  · iframe; iframe #
+    ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
+  iunfold invokeOut at Hres
+  icases Hres with (⟨%He, -⟩ | ⟨⟨%Hne, -⟩, -⟩)
   · subst He
     wp_auto
     iapply HΦ; itrivial

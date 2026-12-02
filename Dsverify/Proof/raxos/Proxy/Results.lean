@@ -50,7 +50,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 section results
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : Net.NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : Net.NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 variable [strconv.Assumptions] [time.Assumptions] [fmt.Assumptions]
 

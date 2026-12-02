@@ -23,7 +23,7 @@ open raxos.replica.src
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- `time.Now()`: some time, given `time`'s initialization (Perennial's `time.wp_Now`, a theorem
 since Perennial 3afd77e35; it needs `isPkgInit pkg_id.time`, which callers get from their

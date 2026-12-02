@@ -38,7 +38,7 @@ instance OutgoingRPC.countable [GooseExts] : Pos.Countable raxos.common.Outgoing
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 /-- A slice's `ClientBatch` values hold the batches `bs` (read for good). -/
 def cbsRep (vs : List raxos.proto.client.ClientBatch) (bs : List Batch) : IProp GF :=

@@ -32,7 +32,7 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumptions]
-variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
+variable [π : NetProtoGS] [ρ : RemoteGS]
 variable [net.Assumptions] [go.BasicIntoValInj] [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.io.Assumptions] [time.Assumptions]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [ps : hyp.PbSpecs GF]

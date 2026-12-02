@@ -69,7 +69,7 @@ theorem w64_mul_toInt (a b : w64) (ha : 0 ≤ sint.Z a ∧ sint.Z a ≤ 10000000
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 attribute [local instance] HeapGS.goose_globalGS
