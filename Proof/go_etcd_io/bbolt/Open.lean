@@ -280,8 +280,15 @@ macro "open_ret" : tactic => `(tactic| (
   iframe Hclo
   isplitr
   · iexact Hbolt
-  iexists _
-  iapply isBoltCoreP_t0At $$ Hcore))
+  isplitr
+  · iexists _
+    iapply isBoltCoreP_t0At $$ Hcore
+  -- (KC-15) the database syncs when the options do (`Sy`: `NoSync`, `NoGrowSync` read off)
+  iintro %hSy
+  obtain rfl := hnos hSy
+  obtain rfl := hngs hSy
+  iapply open_boltSyncs $$ [Hcore NoSync NoGrowSync]
+  iframe #))
 
 set_option hygiene false in
 /-- `Open`'s success exit from the core phase's state `Hstate`. -/
@@ -351,6 +358,17 @@ theorem openOK_synced [ExtSemantics fsExt] [FsSemOk] (C : CommitSt) (D : Data) (
   rw [e]
   exact h
 
+/-- (KC-15) **The database syncs** (`boltSyncs`) from its core (`dblAt`) and the two fields stored off. -/
+private theorem open_boltSyncs [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace)
+    (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
+    isBoltCoreP (GF := GF) B N db p sp t0 ∗ db.[DB, go!"NoSync"] ↦□ false ∗
+      db.[DB, go!"NoGrowSync"] ↦□ false ⊢ boltSyncs ⟨mkGs B, N⟩ := by
+  unfold boltSyncs isBoltCoreP
+  rw [bnsOf_mkGs]
+  iintro ⟨⟨Hd, -⟩, #H1, #H2⟩
+  iexists db
+  iframe Hd H1 H2
+
 set_option maxHeartbeats 4000000 in
 private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)]
@@ -383,6 +401,10 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
       W ∗ opts.[Options, go!"NoFreelistSync"] ↦{dqx} x ⊢ ⌜x = true⌝)
     (hWms : ∀ dqx (x : w64),
       W ∗ opts.[Options, go!"InitialMmapSize"] ↦{dqx} x ⊢ ⌜Ek ∨ sint.Z x ≤ 0xFFFFFFFFFFFF⌝)
+    -- (KC-15) when `Sy`, the options sync (`NoSync`, `NoGrowSync` off)
+    (Sy : Prop)
+    (hWsy : ∀ dqx (x : Bool), W ∗ opts.[Options, go!"NoSync"] ↦{dqx} x ⊢ ⌜Sy → x = false⌝)
+    (hWsyg : ∀ dqx (x : Bool), W ∗ opts.[Options, go!"NoGrowSync"] ↦{dqx} x ⊢ ⌜Sy → x = false⌝)
     (hOF : openFileDb.spec (GF := GF) (hG := hG) Ek B Pre Back Good path mode D) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗ Pre ∗
         optsAt opts dq o ∗ W ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}
@@ -391,7 +413,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
               ⌜γ.ns = N ∧ Good x i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ boltState γ 1 D ∗
-              boltCloser γ) ∨
+              boltCloser γ ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -412,9 +434,16 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   try wp_auto
   icases (optsAt_bool_rd opts dq o go!"NoSync" (by decide)) $$ Hopts with
     ⟨%dqx, %nos, Hx, Hback⟩
+  icases persistent_entails_left (hWsy dqx nos) $$ [HW Hx] with ⟨⟨HW, Hx⟩, %hnos⟩
+  · iframe
   try wp_auto
   ihave Hopts := Hback $$ Hx
-  opt_rd (optsAt_bool_rd opts dq o go!"NoGrowSync" (by decide))
+  icases (optsAt_bool_rd opts dq o go!"NoGrowSync" (by decide)) $$ Hopts with
+    ⟨%dqx, %ngs0, Hx, Hback⟩
+  icases persistent_entails_left (hWsyg dqx ngs0) $$ [HW Hx] with ⟨⟨HW, Hx⟩, %hngs⟩
+  · iframe
+  try wp_auto
+  ihave Hopts := Hback $$ Hx
   opt_rdt (optsAt_mmapFlags_rd opts dq o)
   icases (optsAt_bool_rd opts dq o go!"NoFreelistSync" (by decide)) $$ Hopts with
     ⟨%dqx, %nfs, Hx, Hback⟩
@@ -1993,6 +2022,35 @@ private theorem optsAtNoErr_elim' (l : Loc) (dq : DFrac) (o : OptsM) :
       ∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ optsNoErr v⌝ := by
   unfold optsAtNoErr; exact .rfl
 
+private theorem optsAtNoErrS_intro' (l : Loc) (dq : DFrac) (o : OptsM) (v : go_etcd_io.bbolt.Options)
+    (sy : Bool) (h : optsVal v o ∧ optsNoErr v ∧ (sy = true → v.NoSync' = false ∧ v.NoGrowSync' = false)) :
+    (l ↦{dq} v : IProp GF) ⊢ optsAtNoErrS l dq o sy := by
+  unfold optsAtNoErrS; iintro H; iexists v; iframe H; ipureintro; exact h
+
+private theorem optsAtNoErrS_elim' (l : Loc) (dq : DFrac) (o : OptsM) (sy : Bool) :
+    optsAtNoErrS (GF := GF) l dq o sy ⊢
+      ∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗
+        ⌜optsVal v o ∧ optsNoErr v ∧ (sy = true → v.NoSync' = false ∧ v.NoGrowSync' = false)⌝ := by
+  unfold optsAtNoErrS; exact .rfl
+
+/-- (KC-15) The witness half of the options gives `NoSync` off when `sy`. -/
+private theorem optsW_nsS (opts : Loc) (dq : DFrac) (v : go_etcd_io.bbolt.Options) (sy : Bool)
+    (hv : sy = true → v.NoSync' = false) (dqx : DFrac) (x : Bool) :
+    (opts ↦{dq} v : IProp GF) ∗ opts.[Options, go!"NoSync"] ↦{dqx} x ⊢ ⌜sy = true → x = false⌝ := by
+  iintro ⟨Hv, Hx⟩
+  icases (optsPt_eq opts v dq).1 $$ Hv with ⟨⟨-, -, -, -, -, -, -, -, -, -, H11, -⟩, -⟩
+  ihave %h := typedPointsto_agree_wand _ _ _ _ _ $$ H11 Hx
+  ipureintro; intro hs; rw [← h]; exact hv hs
+
+/-- (KC-15) The witness half of the options gives `NoGrowSync` off when `sy`. -/
+private theorem optsW_ngsS (opts : Loc) (dq : DFrac) (v : go_etcd_io.bbolt.Options) (sy : Bool)
+    (hv : sy = true → v.NoGrowSync' = false) (dqx : DFrac) (x : Bool) :
+    (opts ↦{dq} v : IProp GF) ∗ opts.[Options, go!"NoGrowSync"] ↦{dqx} x ⊢ ⌜sy = true → x = false⌝ := by
+  iintro ⟨Hv, Hx⟩
+  icases (optsPt_eq opts v dq).1 $$ Hv with ⟨⟨-, H2, -⟩, -⟩
+  ihave %h := typedPointsto_agree_wand _ _ _ _ _ $$ H2 Hx
+  ipureintro; intro hs; rw [← h]; exact hv hs
+
 /-- The witness half of the options agrees with a field `Open` reads: `Timeout`. -/
 private theorem optsW_timeout (Ek : Prop) (opts : Loc) (dq : DFrac) (v : go_etcd_io.bbolt.Options)
     (hv : optsNoErr v) (dqx : DFrac) (x : time.Duration) :
@@ -2049,9 +2107,10 @@ theorem Open.wp_proof [sync.Assumptions]
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
     (hModeStr : fs.FileMode.String.spec (GF := GF) (hG := hG)) :
     Open.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ _ _ N R d b dq j qc h mode opts dqo o D hb
+  intro _ _ _ _ _ N R d b dq j qc h mode opts dqo o D sy hb
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, Hn, Hnh, Hopts, %Hok, Hlgr⟩ HΦ
-  icases optsAtNoErr_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩
+  icases optsAtNoErrS_elim' opts dqo o sy $$ Hopts with ⟨%v, Hv, %hvs⟩
+  have hv : optsVal v o ∧ optsNoErr v := ⟨hvs.1, hvs.2.1⟩
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
   iapply Open.wp_proofG hName hFlock hStat hSize hNI hInit hGPS hMmap hLoad hSync hFds hPoison
     hBegin hCommit hClose hclose hLogger hOptStr hModeStr _ _ _ N (child d b) mode opts (dfHalf dqo) o D
@@ -2059,7 +2118,9 @@ theorem Open.wp_proof [sync.Assumptions]
     (fun _ hn => Or.inr hn)
     (optsW_timeout _ opts (dfHalf dqo) v hv.2)
     (optsW_nfs (¬ FsNoErr ∨ ¬ PathFits (child d b)) opts (dfHalf dqo) v hv.2)
-    (optsW_mmap _ opts (dfHalf dqo) v hv.2)
+    (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
+    (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).1) dqx x)
+    (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).2) dqx x)
     (openFileDb_shared hCS R d b dq j qc h mode D hb) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
   · iframe; iframe #
     isplitr
@@ -2077,7 +2138,7 @@ theorem Open.wp_proof [sync.Assumptions]
   iapply HΦ
   iframe Hp Hperm
   isplitl [Hv1 Hv2]
-  · iapply optsAtNoErr_intro' opts dqo o v' hv
+  · iapply optsAtNoErrS_intro' opts dqo o v' sy hvs
     iapply pt_join_half opts v' dqo $$ [Hv1 Hv2]
     iframe
   iexists oc
