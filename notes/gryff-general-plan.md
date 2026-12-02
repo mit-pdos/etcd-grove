@@ -445,9 +445,54 @@ over replicas.
     `PureA/StepRecover`'s `stepRecover'`) gets its own matcher, and `rfl` between the two fails.
     Fix: give the restating definitions `variable [GrN]`, so that they reuse the model's matchers.
     The unit conversions do this anyway.
-- **Next: item 3**, the units bottom-up (`Pure` → `PureT`/`PureP` → `PureA` → …), each removing
-  its transitional fixes; the generic `rid32`/`dstOf`/`rowOf`/pigeon/`others` lemmas (item 1's last
-  part) go with `Pure`/`PureA`, where their copies are.
+- **Next: item 3**, the units bottom-up, each removing its transitional fixes.
+
+**Step 2 progress, item 3 begun (2026-12-02, helper h80, same branch, `7a226a8644`).**
+- **The order is the import graph's, not the plan's unit order.** `PureT/Basic` imports
+  `Pure/Agree`, which imports all of `PureA`; `Pure/Run` is below everything. A converted module
+  (`variable [GrN]`) can use only converted lemmas (a lemma stated at `GrN.three` does not apply
+  at the section's instance), so a file converts only after all its imports. Order (the model's
+  importers, each after its imports): `Pure/Run`, `PureL/Run`, `PureA/{Decide, PrepareReply,
+  Concrete, Exec, StepBase, StepSim, StepExec, StepExecuted, StepExecuteOverwrite, StepHelp,
+  StepRecover, StepRmw, StepPrepare, StepPrepareReply, StepFrame, StepAccept, StepCommit,
+  StepAcceptReply, StepPreAcceptFrame, StepPreAcceptCases, StepPreAccept, StepPreAcceptReplyCases,
+  StepPreAcceptReply, Inv}` (**done**), then `PureA/{WitDefs, IntfDefs, IntfInv, IntfFun,
+  IntfFrame, WitShapes, WitSteps, IntfSteps, IntfConf, IntfSteps2, IntfSteps3, IntfSteps4,
+  IntfQuiet, IntfStep, IntfRun, AEStep, AEList, AEChain}`, `Pure/Agree`, `Pure/LinDefs`, then
+  `PureL`, `PureLa`, `PureLb`, `PureT`, `PureP`, `PureLc`, ... interleaved (compute it from the
+  imports: a depth-first walk of each module's `Gryff.*` imports). Non-model files with `Fin 3`:
+  `PureA/Abstract` (done), `Proto/TagOrder` (the `frontier3_*` instances), `S/Mono`, `Names`.
+- **Done (all `lake build Gryff`-green):** the files above; `Pure/Run` has the generic replica-id
+  and broadcast lemmas every unit should use instead of its own `revert …; decide` copy:
+  `ridN_toNat`, `ridN_sint`, `ridN_inj`, `dstOf_ridN`, `sendTo_ridN`, `sendPeer_ridN`, `peersN`
+  (the peers `(a + 1 + i) % N`) with `peerOrder_peersN`, `mem_peersN` (`d ∈ peersN a ↔ d ≠ a`),
+  `peersN_nodup`, `count_peersN`, `bcast_peersN`, `sentTo_bcastN` (one copy to each peer: this
+  replaces `PureT/Basic`'s `peers`/`peerOrder_eq`/`bcast_eq` and the `fin3_add`-style element
+  lemmas of `H2b/Bcast`); `Model/GrN`'s `nR_decide` decides a closed statement over `Fin nR` (revert
+  its variables first) by `nR = 2 ∨ nR = 3` (`pigeon`, `others`, `fin3_pigeon`, `fin3_other`).
+  Invariant fields that said 3 say `nR`: `CInv.crtLen`, `Loc`'s id and length, `MsgOk`'s rows
+  `nR ≤ k`, `updAttr_deps`' rows `nR ≤ k`, `crt1_eq`.
+- **Recipe per file:** `Fin 3` → `Fin nR` and `variable [GrN]` after each `namespace … open …`
+  (a 30-line script did it: `/shared/tmp/zeldovich-proving-3/i76/h80/bin/conv.py`); then
+  `etc/lean-check.py -a` and fix: a `revert …; decide` over replicas → the generic lemma or
+  `nR_decide`; `omega`/`word` that used `a.isLt` for `a < 3` (`< 16`, `< 5`) → `have :=
+  nR_le_three`; a transitional `nR_three_int` → delete it (and add `nR_le_three` if a bound is
+  needed); `[0, 1, 2]` membership → `replicaNats` (`simpa [replicaNats]`); a fact of
+  `RState.init` by `rfl` → `simp [RState.init, List.getD_eq_getElem?_getD, List.getElem?_replicate]`.
+  A file with no `Fin 3`/`3` needs no conversion (no `variable [GrN]`: it would add an unused
+  instance argument to every theorem).
+- **Matchers again:** a restated `match` on a model value (`outsOf`'s `match stepR …`) in an
+  unconverted file is not `rfl` to the converted original; prove it by `rcases stepR … with _ |
+  ⟨_, _⟩ <;> rfl` (`PureLa/ExecCount`, `Proto2P/Ops`). An unconverted file whose statement says
+  `Fin 3` where a converted lemma says `Fin nR` may fail to `simp`/`rw` with it: write `Fin nR` in
+  the unconverted file (it elaborates at `GrN.three`; `PureLb/WPlace`).
+- **The next batch, tried and reverted** (drafts in `/shared/tmp/zeldovich-proving-3/i76/h80/batch3/`,
+  converted by the script plus `IntfDefs`' `rid32_toNat`/`fin3_pigeon`/`fin3_other`): what broke
+  is `IntfInv` (`confLen = 3` → `nR`, as `CInv.crtLen`; `intf_init.ownRow`'s per-replica `rfl` →
+  an `RState.init` crt lemma), `IntfSteps`' `confLen`, `AEChain` (three spots), and `IntfFun`,
+  which is the real work of the batch: its `updateAttributes`/`mergeAttributes` lemmas are about
+  `forIn [0, 1, 2]` with `3 ≤ deps.length` and `k < 3` (become `forIn replicaNats`, `nR ≤
+  deps.length`, `k < nR`; `PureA/StepPreAcceptFrame`'s `updAttr_deps` shows the form).
 
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
