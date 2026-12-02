@@ -24,6 +24,11 @@ importable Proof.google_golang_org.grpc.InvGrpcWire
 # the unary registration (sealed `isGrpcRpcMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpc
 importable Proof.google_golang_org.grpc.InvDial
+# the client transport's vocabulary (#81 group C, grpc-c1, 2026-12-02): the wire readers' accessor, read
+# errors and header-block parse (`InvGrpcRead`), the receive queue (`InvGrpcRecvQueue`); the specs of
+# `readFull`, `readFrameKind`, `readPreface`, `newRecvQueue`, `recvQueue.put`/`take` are written in them
+importable Proof.google_golang_org.grpc.InvGrpcRead
+importable Proof.google_golang_org.grpc.InvGrpcRecvQueue
 # NewStream's interceptor-generic vocabulary (`grpcStreamerOk`, `streamIcOk`, `cliOpenErr`; S3.4, 2026-11-26)
 importable Proof.google_golang_org.grpc.InvGrpcStreamer
 # NewStream's old form at no stream interceptor (`NewStreamNoIc_of`, for the grpc driver's stubs)

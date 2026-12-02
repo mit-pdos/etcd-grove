@@ -46,6 +46,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `type_repr` assumption) with a priority above the `IntoValTyped` route, or give `type_repr` of
   `underlying_to_into_val_typed` a lower priority, so a field load never goes through the field instances.
 - **Status.** Open.
+### goose passes a non-`int` slice bound unconverted, which makes the slice expression stuck (2026-12-02, grpc-c1, #81)
+
+- **Limitation.** Go accepts slice bounds of any integer type (`p[4:4+n]`, `n` a `uint32`). goose's
+  `sliceExpr` (`goose/goose.go:861`) passes `ctx.expr(e.Low)`/`ctx.expr(e.High)` (and `e.Max`) as they are,
+  where its index expressions are converted (`Convert go.uint32 go.int`, e.g. `http2ErrConvTab[errCode]`).
+  `slice_slice_step_pure` (`Golang/Defn/Slice.lean:88`) is stated for w64 bounds only, so a w32 bound is
+  stuck: a correct Go program has no proof. The same for `make` sizes (the kvraft-udp entry below).
+- **Who.** The grpc model (`models/grpc/model_wire.go`, translated whole on `grpc-model/2026-12-02`):
+  `cutString`'s `p[4:4+n]` and `p[4+n:]` (`n uint32`), and, of the `make` gap, `readHeaderBlock`'s and
+  `readData`'s `make([]byte, n)` (`n uint32`). These are the client's and the server's readers of every
+  header block and data frame: in the Lean semantics every call of the translated model is stuck at its
+  first header field or data message, so the `Invoke`/`NewStream`/`Serve` axioms, read over the
+  translated bodies, state WPs of stuck code. A scan of every `Code/**` translation for a non-64-bit
+  `make` size or slice bound finds these four, k8s `client-go/tools/pager`'s `make2` of an `int32` and
+  Gryff's `bitvec` `make2` of a `uint32`.
+- **Workaround here.** None yet. A `MODEL:` edit of the grpc model (`int(n)` at the three places, the same
+  behaviour: the bounds are checked against `len(p)` first) would do, at the cost of a grpc
+  re-translation (10.7k importers).
+- **Proposed change.** goose converts each slice-expression bound and `make` size of a typed integer
+  type other than `int` to `int` (`Convert t go.int`), as it does index expressions.
+- **Status.** Open (found by grpc-c1, branch `grpc-c1-transport/2026-12-02`; not started).
 
 ### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
 
