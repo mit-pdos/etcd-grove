@@ -31,6 +31,11 @@ may itself translate into such a root (`root`): for a Go path two sources transl
 witness experiment, the parallel tree `RaftWitness/` of projects raft-witness and kvwitness; until
 stage R6 of the raft v3.7 retarget, 2026-10-16, etcd's raft dependency in `EtcdDeps/` and the raft
 proof's parallel tree `Raft37/`, both raft's path).
+A project's module models (`module_models`: a module translated from its model in `models/` instead of
+the module cache) are put in place by a `replace` in a temporary copy of its workspace; a model kept
+as the packages it changes only (`ASSEMBLED_MODULE_MODELS`: `models/protobuf-go`, #37's `proto` model)
+is first assembled into the run's scratch directory by its `gomodel.py assemble`, the rest of the
+module taken from the module cache at the model's version.
 A project's prophecy patches (`etc/proph-patches/<project>/*.patch`: changes that only add
 prophecy variables and their resolutions, checked by etc/proph_patch.py) are applied to a copy of
 its source (`.lake/goose/<project>.proph`) before translation, in --check mode too.
@@ -148,7 +153,8 @@ class Project:
     # module keeps its module path and API, models/README.md): goose runs with the project's
     # workspace (its go.work, or its go.mod) plus `replace <path> => <model>`, written to a
     # temporary file (GOWORK, or -modfile in GOFLAGS), as models/grpc/gomodel.py does for go
-    # builds. None: every module from the module cache.
+    # builds; a model of the packages it changes only, `ASSEMBLED_MODULE_MODELS`, is assembled into the
+    # run's scratch directory by its gomodel.py first). None: every module from the module cache.
     module_models: dict = None
     # Modules the translation takes from a fork (module path -> (the fork's module path, its
     # pseudo-version at the pinned commit, the `h1:` sums of its zip and of its go.mod, as go.sum
@@ -173,6 +179,18 @@ class Project:
     # -overlay`'s JSON), so the fork stays upstream's; `models.lab` (the generated code's `pbcodec`, models/) joins the workspace. The
     # Go side builds the same program with `-tags pbmodel` (examples/models/pbetcd/pbmodel_forks.py).
     pbmodel_roots: list = None
+    # (#37 stage S3b) where pbmodel_roots' descriptors come from when the project translates another
+    # revision of a module than examples/'s (module path -> the directory of a go.mod whose `replace`
+    # of it, with its go.sum, gives the project's revision): the descriptors are then dumped in a
+    # scratch copy of examples/'s module with that `replace` (project raft-witness: raft at the
+    # witness fork, whose raftpb has the witness fields, from examples/raft/kvwitness). None:
+    # examples/'s module.
+    pbmodel_pins_from: dict = None
+    # (#37 stage S3b) pbmodel_roots are message types of the project's own Go module (a `local`
+    # project with a go.mod of its own, not in examples/'s module: QuePaxa's `raxos`): their
+    # descriptors are dumped in a scratch module requiring it (its go.mod and go.sum, `replace`d by
+    # its directory) and models.lab.
+    pbmodel_in_project: bool = False
     # (mit-pdos/etcd-grove#24, J3) named Go types "import/path.Type" whose same-package JSON methods
     # (models/json/jsongen.py's same-package mode, jsongen_core.py "THE SAME-PACKAGE METHODS":
     # `json_model_gen.go`, build tag `goose || netmodel`, methods `JSONModel*`, which the
@@ -189,6 +207,44 @@ class Project:
     @property
     def env(self):
         return self.name.upper().replace("-", "_") + "_SRC"
+
+
+# (#37 stage S3b) project etcd's pbmodel_roots: every message type of etcd's message packages and of
+# the protobuf messages grpc's status carries, as Go types "import/path.Type".
+PBMODEL_ROOTS_ETCD = [p + "." + t for p, ts in (
+    ("go.etcd.io/etcd/server/v3/storage/wal/walpb", "Record Snapshot"),
+    ("go.etcd.io/etcd/api/v3/etcdserverpb",
+     "RequestHeader InternalRaftRequest EmptyResponse InternalAuthenticateRequest Metadata ResponseHeader "
+     "RangeRequest RangeResponse PutRequest PutResponse DeleteRangeRequest DeleteRangeResponse RequestOp "
+     "ResponseOp Compare TxnRequest TxnResponse CompactionRequest CompactionResponse HashRequest "
+     "HashKVRequest HashKVResponse HashResponse SnapshotRequest SnapshotResponse WatchRequest "
+     "WatchCreateRequest WatchCancelRequest WatchProgressRequest WatchResponse LeaseGrantRequest "
+     "LeaseGrantResponse LeaseRevokeRequest LeaseRevokeResponse LeaseCheckpoint LeaseCheckpointRequest "
+     "LeaseCheckpointResponse LeaseKeepAliveRequest LeaseKeepAliveResponse LeaseTimeToLiveRequest "
+     "LeaseTimeToLiveResponse LeaseLeasesRequest LeaseStatus LeaseLeasesResponse Member MemberAddRequest "
+     "MemberAddResponse MemberRemoveRequest MemberRemoveResponse MemberUpdateRequest MemberUpdateResponse "
+     "MemberListRequest MemberListResponse MemberPromoteRequest MemberPromoteResponse DefragmentRequest "
+     "DefragmentResponse MoveLeaderRequest MoveLeaderResponse AlarmRequest AlarmMember AlarmResponse "
+     "DowngradeRequest DowngradeResponse DowngradeVersionTestRequest StatusRequest StatusResponse "
+     "DowngradeInfo AuthEnableRequest AuthDisableRequest AuthStatusRequest AuthenticateRequest "
+     "AuthUserAddRequest AuthUserGetRequest AuthUserDeleteRequest AuthUserChangePasswordRequest "
+     "AuthUserGrantRoleRequest AuthUserRevokeRoleRequest AuthRoleAddRequest AuthRoleGetRequest "
+     "AuthUserListRequest AuthRoleListRequest AuthRoleDeleteRequest AuthRoleGrantPermissionRequest "
+     "AuthRoleRevokePermissionRequest AuthEnableResponse AuthDisableResponse AuthStatusResponse "
+     "AuthenticateResponse AuthUserAddResponse AuthUserGetResponse AuthUserDeleteResponse "
+     "AuthUserChangePasswordResponse AuthUserGrantRoleResponse AuthUserRevokeRoleResponse "
+     "AuthRoleAddResponse AuthRoleGetResponse AuthRoleListResponse AuthUserListResponse "
+     "AuthRoleDeleteResponse AuthRoleGrantPermissionResponse AuthRoleRevokePermissionResponse "
+     "RangeStreamResponse"),
+    ("go.etcd.io/etcd/api/v3/mvccpb", "KeyValue Event"),
+    ("go.etcd.io/etcd/api/v3/authpb", "UserAddOptions User Permission Role"),
+    ("go.etcd.io/etcd/api/v3/membershippb",
+     "RaftAttributes Attributes Member ClusterVersionSetRequest ClusterMemberAttrSetRequest "
+     "DowngradeInfoSetRequest"),
+    ("go.etcd.io/etcd/server/v3/lease/leasepb", "Lease LeaseInternalRequest LeaseInternalResponse"),
+    ("google.golang.org/genproto/googleapis/rpc/status", "Status"),
+    ("google.golang.org/protobuf/types/known/wrapperspb", "StringValue"),
+) for t in ts.split()]
 
 
 PROJECTS = [
@@ -221,7 +277,8 @@ PROJECTS = [
         # of the etcd project (as the protobuf runtime types raftpb's messages hold).
         # (`os`, `io/fs`: this repository's translations, project bboltfs's, not Perennial's; every
         # project is on them since 2026-11-03, so that bbolt's `os.FileMode` fields translate)
-        lean_roots=["go.etcd.io/raft/v3=", "google.golang.org=", "os=", "io/fs="],
+        # (`models.lab=Net`: pbcodec, which raftpb's PbModel* methods call, below)
+        lean_roots=["go.etcd.io/raft/v3=", "google.golang.org=", "os=", "io/fs=", "models.lab=Net"],
         packages=[
             ".",
             "go.etcd.io/raft/v3/confchange",
@@ -231,6 +288,14 @@ PROJECTS = [
         ],
         owned=[os.path.join("go_etcd_io", "raft")],
         counted_modules=["go.etcd.io/raft/v3"],
+        # (#37 stage S3b, 2026-12-02) every raftpb message type with the protobuf model's same-package
+        # methods (`PbModel*`, over models.lab/pbcodec), as project etcd's message packages: the
+        # `proto.*` axioms and the pbModelOf registrations at raftpb's types are claims about
+        # `proto`'s entry points with the model's bodies, which dispatch to them (project etcd's
+        # module_models)
+        pbmodel_roots=["go.etcd.io/raft/v3/raftpb." + t for t in (
+            "Entry", "SnapshotMetadata", "Snapshot", "Message", "HardState", "ConfState", "ConfChange",
+            "ConfChangeSingle", "ConfChangeV2")],
     ),
     Project(
         name="bbolt",
@@ -525,6 +590,9 @@ PROJECTS = [
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
+        # (#37 stage S3b, 2026-12-02: `proto` stays names-only; its entry points with the model's
+        # bodies, `"google.golang.org/protobuf": os.path.join("models", "protobuf-go")` here
+        # (ASSEMBLED_MODULE_MODELS), come with pbdesc's narrowing, branch pb37-pbdesc-narrow)
         module_models={"google.golang.org/grpc": "models/grpc"},
         # (prove-otel-encoderid, 2026-11-25, mit-pdos/etcd-grove#24 7167334725: a fork rewrite) otel
         # v1.47.0 (etcd's go.mod) from the fork zeldovich-agent/opentelemetry-go, branch
@@ -539,8 +607,14 @@ PROJECTS = [
             "h1:8wS9O2qfXrYrzp6hIF/HOYJJf/wIhFPhR2xLuP+iXQU=")},
         # (#37 stage S3, 2026-11-23) walpb's `Record` with the protobuf model's same-package methods
         # (`PbModel*`, over models.lab/pbcodec: the part Net/'s translation, `models.lab=Net`): the
-        # first message type of the plan; the other types follow
-        pbmodel_roots=["go.etcd.io/etcd/server/v3/storage/wal/walpb.Record"],
+        # first message type of the plan. (#37 stage S3b, 2026-12-02) Every message type of the
+        # packages a `proto.*` axiom, a `pbModelOf`/`grpcReqModelOf`/`grpcRepModelOf` registration or a
+        # trusted grpc contract (the status a call fails with) is stated at, now that `proto`'s entry
+        # points are the model's (module_models): at a type without the methods they are stuck, and
+        # the axiom would be false of the code (notes/decisions.md, "The protobuf boundary's stage S3,
+        # Lean side"). Their closure adds membershippb's, mvccpb's and anypb's types, and raftpb's
+        # `ConfState` (walpb.Snapshot's field: project raft translates raftpb, with the same methods).
+        pbmodel_roots=PBMODEL_ROOTS_ETCD,
         # (#24 J3, 2026-11-23) membership's records with the encoding/json model's same-package methods
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold
@@ -1544,8 +1618,17 @@ PROJECTS = [
         local=os.path.join("examples", "dsverify", "quepaxa"),
         root="QuePaxa",
         module_models={"google.golang.org/grpc": "models/grpc"},
+        # (#37 stage S3b, 2026-12-02) the replica's messages with the protobuf model's same-package
+        # methods (`PbModel*`; their gRPC registrations are claims about `proto`'s entry points with
+        # the model's bodies). Not the client's `ClientBatch` and `ClientStatus`: pbgen refuses them
+        # (protoc-gen-go messages with their own `Marshal`/`Unmarshal(io.Reader/Writer)`, which
+        # pbdesc takes for protobuf-go's legacy path; #82, the pbdesc narrowing for Upamanyu)
+        pbmodel_roots=["raxos/replica/src." + t for t in (
+            "DecideRequest", "DecideResponse", "Decisions", "Empty", "ProposerMessage",
+            "RecorderResponse")],
+        pbmodel_in_project=True,
         expand_comment_tabs=True,
-        lean_roots=["raxos=QuePaxa", "gopkg.in/yaml.v2=QuePaxa",
+        lean_roots=["raxos=QuePaxa", "gopkg.in/yaml.v2=QuePaxa", "models.lab=Net",
                     "github.com/go-redis/redis/v8=", "io/ioutil=",
                     "encoding/gob=",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
@@ -2238,7 +2321,9 @@ PROJECTS = [
         rev="13190826c05a3e8357e7a9041db70ab5a0644582",
         root="RaftWitness",
         # raft's `proto` import is the main tree's names-only `Code.google_golang_org.protobuf.proto`
-        lean_roots=["go.etcd.io/raft/v3=RaftWitness", "google.golang.org=", "os=", "io/fs="],
+        # (`models.lab=Net`: pbcodec, which raftpb's PbModel* methods call, below)
+        lean_roots=["go.etcd.io/raft/v3=RaftWitness", "google.golang.org=", "os=", "io/fs=",
+                    "models.lab=Net"],
         packages=[
             ".",
             "go.etcd.io/raft/v3/confchange",
@@ -2248,6 +2333,14 @@ PROJECTS = [
         ],
         owned=[os.path.join("go_etcd_io", "raft")],
         counted_modules=["go.etcd.io/raft/v3"],
+        # (#37 stage S3b, 2026-12-02) as project raft: every raftpb message type with the protobuf
+        # model's same-package methods (the witness raftpb's `proto.*` axioms are claims about `proto`'s
+        # entry points with the model's bodies), from the witness raftpb's own descriptors (kvwitness's
+        # go.mod replaces raft by this project's revision)
+        pbmodel_roots=["go.etcd.io/raft/v3/raftpb." + t for t in (
+            "Entry", "SnapshotMetadata", "Snapshot", "Message", "HardState", "ConfState", "ConfChange",
+            "ConfChangeSingle", "ConfChangeV2")],
+        pbmodel_pins_from={"go.etcd.io/raft/v3": os.path.join("examples", "raft", "kvwitness")},
     ),
     Project(
         name="k8s-apiserver",
@@ -3129,16 +3222,38 @@ def model_files_roots(proj):
     return bool(proj.jsonmodel_roots or proj.pbmodel_roots)
 
 
+# Module models kept as the packages they change only (Project.module_models' values), assembled into a
+# whole module by their `gomodel.py assemble DIR`: `models/protobuf-go` (protobuf-go v1.36.12 from the
+# module cache with the model's `proto` and `protoadapt` in place: models/README.md, "The protobuf
+# model"). Every other module model (models/grpc, models/gods) is a whole module, used as it is.
+ASSEMBLED_MODULE_MODELS = {os.path.join("models", "protobuf-go")}
+
+
+def module_model_dir(d, tmp):
+    """The directory of the module model `d` (relative to the repository): `d` itself, or for an
+    assembled model (ASSEMBLED_MODULE_MODELS) the module its gomodel.py assembles into `tmp` (once per
+    `tmp`)."""
+    if os.path.normpath(d) not in ASSEMBLED_MODULE_MODELS:
+        return os.path.join(ROOT, d)
+    out = os.path.join(tmp, "module-model-" + re.sub(r"\W", "_", os.path.normpath(d)))
+    if not os.path.isdir(out):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, d, "gomodel.py"), "assemble", out],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit(f"goose.py: assembling the module model {d} failed:\n{r.stdout}{r.stderr}")
+    return out
+
+
 def module_models_env(proj, src, env, tmp):
     """`env` with the project's module models put in place (Project.module_models): a copy of
     `src`'s go.work (its paths made absolute) or go.mod, in `tmp`, with a `replace` of each modelled
-    module by its model, named by GOWORK or GOFLAGS' -modfile; and, for a project with model files
+    module by its model (an assembled model, `ASSEMBLED_MODULE_MODELS`, assembled into `tmp`), named by GOWORK or GOFLAGS' -modfile; and, for a project with model files
     (`model_files_roots`), models.lab added (a `use` of models/ in a workspace, else a `require` and
     `replace`). `env` itself if there are none."""
     if not proj.module_models and not proj.module_forks and not model_files_roots(proj):
         return env
     env = dict(os.environ if env is None else env)
-    reps = {m: os.path.join(ROOT, d) for m, d in sorted((proj.module_models or {}).items())}
+    reps = {m: module_model_dir(d, tmp) for m, d in sorted((proj.module_models or {}).items())}
     # a fork: `<fork> <version>` in go.work, `<fork>@<version>` for go mod edit
     forks = {m: (f, v) for m, (f, v, _, _) in sorted((proj.module_forks or {}).items())}
     fork_sums = [f"{f} {v}{suffix} {h}\n" for m, (f, v, hz, hm) in sorted((proj.module_forks or {}).items())
@@ -3166,6 +3281,26 @@ def module_models_env(proj, src, env, tmp):
             f.write("\n".join(lines) + "\n")
         if os.path.exists(os.path.join(src, "go.work.sum")):
             shutil.copyfile(os.path.join(src, "go.work.sum"), work + ".sum")
+        if fork_sums:
+            with open(work + ".sum", "a") as f:
+                f.writelines(fork_sums)
+        env["GOWORK"] = work
+        return env
+    if uses:
+        # a go.mod project with model files (project raft's raftpb, #37 S3b): a workspace of the project's
+        # module and models.lab, not a -modfile: goose builds the Go models of the standard library
+        # it reaches (sync/atomic's) in GOROOT, where the go command takes a -modfile for GOPATH mode
+        # and refuses it ("build flag -modfile only valid when using modules"), but follows GOWORK
+        # the workspace's go version: the highest of its modules'
+        gov = max((json.loads(subprocess.run(["go", "mod", "edit", "-json", "go.mod"], cwd=d, check=True,
+                                             capture_output=True, text=True).stdout)["Go"]
+                   for d in [src] + uses), key=lambda v: [int(x) for x in re.findall(r"\d+", v)])
+        lines = ["go " + gov, "use (", "\t" + os.path.abspath(src)] + ["\t" + u for u in uses] + [")"]
+        lines += [f"replace {m} => {d}" for m, d in reps.items()]
+        lines += [f"replace {m} => {f} {v}" for m, (f, v) in forks.items()]
+        work = os.path.join(tmp, "go.work")
+        with open(work, "w") as f:
+            f.write("\n".join(lines) + "\n")
         if fork_sums:
             with open(work + ".sum", "a") as f:
                 f.writelines(fork_sums)
@@ -3231,6 +3366,107 @@ def jsonmodel_entries(proj, src, env, tmp):
     return rep
 
 
+def writable_module_copies(proj, src, env, tmp, paths):
+    """Put a copy of each module in the module cache that holds one of the packages `paths` in place of
+    it (a `replace` by the copy, in `tmp`, added to `env`'s workspace file or -modfile, which
+    module_models_env wrote): goose's go/packages, as `go build -overlay`, refuses an overlay of a file
+    beneath GOMODCACHE, and the pbmodel methods of a type a project does not translate (raftpb's
+    `ConfState`, walpb.Snapshot's field, in project etcd; translated by project raft) or of a module
+    it takes from the module cache (genproto's `status.Status`) are still needed to type-check the
+    methods that call them. The copy is the module's files, unchanged: what goose reads of it is the
+    same."""
+    cache = subprocess.run(["go", "env", "GOMODCACHE"], cwd=src, env=env, check=True,
+                           capture_output=True, text=True).stdout.strip()
+    r = subprocess.run(["go", "list", "-f", "{{.Module.Path}} {{.Module.Dir}}"] + paths, cwd=src,
+                       env=env, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"goose.py: {proj.name}: go list of the pbmodel packages failed:\n{r.stderr}")
+    mods = {}
+    for line in r.stdout.splitlines():
+        m, d = line.split(" ")
+        if cache and os.path.abspath(d).startswith(os.path.abspath(cache) + os.sep):
+            mods[m] = d
+    for m, d in sorted(mods.items()):
+        cp = os.path.join(tmp, "modcopy", re.sub(r"\W", "_", m))
+        if not os.path.isdir(cp):
+            shutil.copytree(d, cp, symlinks=True)
+            for dp, dns, fs in os.walk(cp):
+                os.chmod(dp, 0o755)
+                for f in fs:
+                    if not os.path.islink(os.path.join(dp, f)):
+                        os.chmod(os.path.join(dp, f), 0o644)
+        if env.get("GOWORK"):
+            with open(env["GOWORK"]) as f:
+                if re.search(r"^\s*replace\s+" + re.escape(m) + r"\s", f.read(), re.M):
+                    sys.exit(f"goose.py: {proj.name}: {m}, in the module cache, is already replaced")
+            with open(env["GOWORK"], "a") as f:
+                f.write(f"replace {m} => {cp}\n")
+        else:
+            modfile = re.search(r"-modfile=(\S+)", env.get("GOFLAGS", ""))
+            if not modfile:
+                sys.exit(f"goose.py: {proj.name}: no workspace file to replace {m} in")
+            subprocess.run(["go", "mod", "edit", f"-replace={m}={cp}", modfile.group(1)], check=True)
+
+
+def pbmodel_derive_module(proj, tmp):
+    """The Go module pbgen's descriptor dump runs in for `proj` (Project.pbmodel_pins_from): examples/,
+    or a scratch copy of its go.mod and go.sum (relative replaces made absolute) with each listed
+    module's `replace` and sums taken from the listed go.mod's directory."""
+    examples = os.path.join(ROOT, "examples")
+    if proj.pbmodel_in_project:
+        own = os.path.join(ROOT, proj.local)
+        d = os.path.join(tmp, "pbdesc-module")
+        os.makedirs(d, exist_ok=True)
+        om = json.loads(subprocess.run(["go", "mod", "edit", "-json", "go.mod"], cwd=own, check=True,
+                                       capture_output=True, text=True).stdout)
+        mp = om["Module"]["Path"]
+        shutil.copyfile(os.path.join(own, "go.mod"), os.path.join(d, "go.mod"))
+        with open(os.path.join(d, "go.sum"), "w") as f:
+            for g in (os.path.join(own, "go.sum"), os.path.join(ROOT, MODEL_MODULE[1], "go.sum")):
+                if os.path.exists(g):
+                    f.write(open(g).read())
+        edits = [f"-module=pbdesc.scratch/{mp}", f"-require={mp}@v0.0.0-00010101000000-000000000000",
+                 f"-replace={mp}={own}",
+                 f"-require={MODEL_MODULE[0]}@v0.0.0-00010101000000-000000000000",
+                 f"-replace={MODEL_MODULE[0]}={os.path.join(ROOT, MODEL_MODULE[1])}"]
+        for r in om.get("Replace") or []:
+            new = r["New"]["Path"]
+            if not r["New"].get("Version") and new.startswith("."):
+                edits.append(f"-replace={r['Old']['Path']}={os.path.normpath(os.path.join(own, new))}")
+        subprocess.run(["go", "mod", "edit"] + edits + [os.path.join(d, "go.mod")], check=True,
+                       env=dict(os.environ, GOWORK="off"))
+        return d
+    if not proj.pbmodel_pins_from:
+        return examples
+    d = os.path.join(tmp, "pbdesc-module")
+    os.makedirs(d, exist_ok=True)
+    gm = json.loads(subprocess.run(["go", "mod", "edit", "-json", "go.mod"], cwd=examples, check=True,
+                                   capture_output=True, text=True).stdout)
+    shutil.copyfile(os.path.join(examples, "go.mod"), os.path.join(d, "go.mod"))
+    shutil.copyfile(os.path.join(examples, "go.sum"), os.path.join(d, "go.sum"))
+    edits = []
+    for r in gm.get("Replace") or []:
+        new = r["New"]["Path"]
+        if not r["New"].get("Version") and new.startswith("."):
+            edits.append(f"-replace={r['Old']['Path']}={os.path.normpath(os.path.join(examples, new))}")
+    for m, other in sorted(proj.pbmodel_pins_from.items()):
+        od = os.path.join(ROOT, other)
+        om = json.loads(subprocess.run(["go", "mod", "edit", "-json", "go.mod"], cwd=od, check=True,
+                                       capture_output=True, text=True).stdout)
+        (rep,) = [r for r in om.get("Replace") or [] if r["Old"]["Path"] == m]
+        new, ver = rep["New"]["Path"], rep["New"].get("Version")
+        if not ver:
+            sys.exit(f"goose.py: {proj.name}: {other}'s replace of {m} is not a module version")
+        edits.append(f"-replace={m}={new}@{ver}")
+        with open(os.path.join(od, "go.sum")) as f:
+            sums = [l for l in f if l.startswith(f"{new} {ver} ") or l.startswith(f"{new} {ver}/go.mod ")]
+        with open(os.path.join(d, "go.sum"), "a") as f:
+            f.writelines(sums)
+    subprocess.run(["go", "mod", "edit"] + edits + [os.path.join(d, "go.mod")], check=True,
+                   env=dict(os.environ, GOWORK="off"))
+    return d
+
+
 def pbmodel_entries(proj, src, env, tmp):
     """Project.pbmodel_roots: {path in `src`: generated file in `tmp`}, pbgen's `pbmodel_gen.go` of
     each package of the roots' closure."""
@@ -3248,11 +3484,12 @@ def pbmodel_entries(proj, src, env, tmp):
             aliases[alias] = path
         roots.append(alias + "." + ty)
     try:
-        dump = pbgen.derive(aliases, roots, os.path.join(ROOT, "examples"))
+        dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp))
         S = pbgen_core.Schema(dump, aliases, pbmodel=True)
     except (pbgen.InputError, pbgen_core.PbRefused) as e:
         sys.exit(f"goose.py: {proj.name}: pbgen --pbmodel failed: {getattr(e, 'reasons', e)}")
     paths = sorted({S.pkg[n] for n in S.names})
+    writable_module_copies(proj, src, env, tmp, paths)
     r = subprocess.run(["go", "list", "-f", "{{.ImportPath}} {{.Dir}} {{.Name}}"] + paths, cwd=src,
                        env=env, capture_output=True, text=True)
     if r.returncode != 0:

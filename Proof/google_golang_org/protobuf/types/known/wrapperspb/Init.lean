@@ -8,7 +8,9 @@ variable).
 module
 
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.Base
+public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import Proof.models_lab.pbcodec.Init
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -47,7 +49,10 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply (_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  wp_apply (_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync.atomic _root_.Perennial.sync.atomic.initialize'
+      EtcdGrove.ExternalInit.sync_atomic _root_.Perennial.sync.atomic.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.models_lab.pbcodec.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- the translated init.«0»
   wp_func_call
   wp_call

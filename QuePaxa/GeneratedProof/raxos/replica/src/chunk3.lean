@@ -16,6 +16,7 @@ public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.log
 public import Perennial.GeneratedProof.math.rand
+public import Net.GeneratedProof.models_lab.pbcodec
 public import Net.GeneratedProof.net
 public import GeneratedProof.os
 public import QuePaxa.GeneratedProof.raxos.common
@@ -27,6 +28,7 @@ public import Perennial.GeneratedProof.sort
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import QuePaxa.Code.raxos.replica.src

@@ -26,6 +26,7 @@ public import Perennial.Proof.sort.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.bufio.Init
 public import Proof.google_golang_org.grpc.Init
@@ -33,6 +34,7 @@ public import Proof.google_golang_org.grpc.codes.Init
 public import Proof.google_golang_org.grpc.status.Init
 public import Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import Proof.models_lab.pbcodec.Init
 public import Proof.net.Init
 public import Proof.os.Init
 public import QuePaxa.Proof.raxos.common.Init

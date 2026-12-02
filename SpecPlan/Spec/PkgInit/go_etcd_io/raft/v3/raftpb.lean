@@ -8,6 +8,8 @@ public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.strings.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
 public import Perennial.Proof.slices.Base
+public import SpecPlan.Spec.PkgInit.models_lab.pbcodec
+public import Perennial.Proof.sync.atomic.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.reflect.protoreflect
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.runtime.protoimpl
 

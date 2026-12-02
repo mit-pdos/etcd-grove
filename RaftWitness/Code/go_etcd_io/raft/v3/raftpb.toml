@@ -21,7 +21,10 @@ trusted = ["file_raft_proto_enumTypes", "file_raft_proto_msgTypes", "init.0"]
 # translated with the etcd project: Code/google_golang_org/protobuf/)
 imports = ["fmt", "slices", "strconv", "strings", "google.golang.org/protobuf/proto",
   "google.golang.org/protobuf/runtime/protoimpl",
-  "google.golang.org/protobuf/reflect/protoreflect"]
+  "google.golang.org/protobuf/reflect/protoreflect",
+  # (#37 stage S3b, 2026-12-02) what the protobuf model's same-package methods (`PbModel*`,
+  # pbmodel_gen.go: etc/goose.py's pbmodel_roots and overlay; translated by "*") call
+  "models.lab/pbcodec", "sync/atomic"]
 
 trust_proofgen = true
 
