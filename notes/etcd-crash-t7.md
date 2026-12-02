@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "MG-4" at the end.** (The bullets below are MG-1's, superseded.)
+**Current: § "MG-5" at the end.** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -164,3 +164,25 @@ MemberCrashBoot (they import the `memberPcD` part from `ClusterStartC`). Sorries
   `NewServer_dist`'s lessor precondition conditional on the lease mode (at `.none`, auth off, nothing needed), or
   keep the names in the generation's keep slot (`notes/etcd-dist-restart-axioms.md`, "Design findings").
 - Sorries unchanged (4): `memberGenS_crash_law_holds`, `member_crash_boot`, `etcdBootCOff_holds`, `clusterStartDCC`.
+
+## MG-5 (2026-12-01/02, agent MG-5 of etcd-grove-03)
+
+**START HERE.** P6 proved; 3 sorries left (`member_crash_boot` P4, `etcdBootCOff_holds` A, `clusterStartDCC`). No axiom,
+opaque or new law.
+- **`bkImage.memberBackend.law` restated in two phases** (decided by etcd-grove-03, MG-4's proposal, curried, one law):
+  `KeepB L k -∗ crashed -∗ crashRest Q L L' [] false V' ={⊤}=∗ ∃ i0, ⌜V'.now.entry k.J "db" = some (.file i0)⌝ ∗
+  crashRest Q L L' [i0] false V' ∗ ∀ S σ l q qc, memberDurOut … -∗ osPathS … -∗ osCallPerm … -∗ osNames … "db" ={⊤}=∗
+  ∃ i A D m, memberDurOut … ∗ memberImageRowsR … k cfg.DataDir' σ i A D m`. Its only user is P6 (`MemberCrashBoot`
+  takes P6's conclusion, not the law).
+- **New internal lemmas** (`BackendImage.lean`, section `image`): `metaTermOf_encMeta`, `bkTermRow_pair` (the
+  committed-pair row `⌜i = 0⌝ ∨ srvCIPair cl i (metaTermOf D)` from `bkTermRow` + `srvRLogLb_ciPair`, at `ai0 = 0`,
+  `pre = []`), `crashImage_ofR` (`srvCrashImageAt` from `memberImageRowsR`; no B2/B3 bound needed: `snapRowB2` and
+  `confRowW` are T10's rows).
+- **P6 `memberGenS_crash_law_holds`** (`MemberBoot.lean`): the running cases by `memberGen_crash_law_holds`; the
+  stopped case its restart script with the law's first phase in place of `hB1n` + `dbCrash` (the old keep's own
+  `k.i0` is unused: the law's `i0` serves) and its second phase in place of `hB1`, then `crashImage_ofR`.
+- Build 20261202-003222-362961 (target `crash.MemberCrashBoot`) green; `etc/lean-check.py -a` clean on both files.
+- Next: P4 (blocked on the questions to coordinator-E, MG-4's bullets); T10 proves the restated law at `KeepBc`'s
+  instance; the restart case (`memberGen_crash_law_holds`) still uses `hB1`/`hB1n`/`dbCrash` (d6 §2's swap to this law
+  would follow the stopped case's script).
+

@@ -2,8 +2,8 @@
 
 # The backend's image across a crash (etcd-dist D6, task T10)
 
-`notes/etcd-dist-d6.md`, "T10 design". Definitions and law statements only (no proof, no axiom, no
-`sorry`).
+`notes/etcd-dist-d6.md`, "T10 design". Definitions and law statements (no axiom, no `sorry`), and the crash
+image from T10's rows (`crashImage_ofR`, 2026-12-01).
 
 * `bkImg`: the image facts of one backend data `D` at the run's names (the backend rows of
   `srvCrashImageAt`, with the membership row **weakened** to "the configuration at `i` or at `i + 1`":
@@ -21,7 +21,10 @@
   `dbCrashKeep`, whose laws bbolt's crash proof proves; the crash premise is `bbolt.BoltCrashDb`.)
 * `memberImageRowsR`, `memberBackend.law`: T10's law for T7, in place of `memberImage.law`,
   `memberDbNamed.law` and T7's own `dbCrash` step (the record cannot sit in `memberKeepR`: the running
-  backend needs it at every commit, so it lives in a crash-aware invariant, `KeepB`).
+  backend needs it at every commit, so it lives in a crash-aware invariant, `KeepB`). In two phases since
+  2026-12-01 (take the file, then the image: `notes/etcd-crash-t7.md` § "MG-4").
+* `crashImage_ofR`: `srvCrashImageAt` from `memberImageRowsR` (the committed-pair row from `bkTermRow`,
+  `bkTermRow_pair`).
 -/
 module
 
@@ -125,6 +128,127 @@ def memberImageRowsR (k : SrvKN GF) (dd : GoString) (σ : StorContents) (i : w64
 
 end rows
 
+section image
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+/-- **The stored term of data whose meta `term` key is `encMeta t`** is `t`. -/
+theorem metaTermOf_encMeta {D : backend.Data} {t : w64}
+    (h : dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) : metaTermOf D = t := by
+  unfold metaTermOf
+  rw [h]
+  unfold encMeta
+  by_cases h0 : t = W64 0
+  · subst h0; simp
+  · simp only [h0, ↓reduceIte]
+    rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
+
+/-- **The crash image's committed-pair row from the backend's term row** (keepfix (c)): at a server raft
+names' start with nothing before it (`ai0 = 0`, `pre = []`), the stored pair `(i, metaTermOf D)` of data
+whose term row is `A`'s (`bkTermRow`) is a committed entry, or `i = 0` (`A = []`). -/
+theorem bkTermRow_pair (γ : ServerRaftNames) (A : List EntryModel) (D : backend.Data) (i : w64)
+    (hai : γ.ai0 = W64 0) (hpre : γ.pre = []) (hi : uint.Z i = uint.Z γ.ai0 + A.length)
+    (ht : bkTermRow A D) :
+    srvRLogLb (GF := GF) γ A ⊢ ⌜i = W64 0⌝ ∨ srvCIPair γ.raft.cl i (metaTermOf D) := by
+  rcases List.eq_nil_or_concat A with rfl | ⟨L, e, rfl⟩
+  · iintro -
+    ileft; ipureintro
+    rw [hai] at hi
+    simp at hi
+    word
+  · rw [List.concat_eq_append] at ht ⊢
+    iintro #HA
+    ihave #Hp := srvRLogLb_ciPair γ L e (by rw [hai, hpre]; simp) $$ HA
+    iunfold srvRLogLb at HA
+    icases HA with ⟨-, %hW⟩
+    have h1 := (hW L.length e (by simp)).1
+    have hidx : e.index = i := by
+      rw [hai] at h1 hi
+      simp at h1 hi
+      word
+    have ht' := metaTermOf_encMeta (ht e (by simp))
+    iright
+    rw [← hidx, ht']
+    iexact Hp
+
+/-- **The crash image** (`srvCrashImageAt`) at the fresh registry `r'`, from raft's durable state (T2), T10's
+image rows (`memberImageRowsR`: the committed-pair row from its term row, `bkTermRow_pair`), the WAL's files
+(T5), the snapshot directory's invariant with its crash token (T6; D-T7-2) and the fresh registry's
+authority (`memberCrash.crashImage_of` over T10's rows). -/
+theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S : RaftState)
+    (σ : StorContents) (l : List LogEntry) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (m : Membership) (W' : WalFs.WalGS GF) (Hc : WalHist)
+    (hρ : k.ρo.rd.raft = ⟨k.γ, [], W64 0⟩) (hc0 : k.ρo.rd.kv.c0 = W64 0)
+    (hdir : k.h.dir = srvWalDirOf dd) (hsl : k.γ.snapLoc id = some k.γd) :
+    memberCrash.memberDurOut k.γ id k.νk S σ l ∗ memberImageRowsR k dd σ i A D m ∗
+      walFilesC { k.h.toWalA with W := W' } id k.cid σ Hc true ∗
+      walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc ∗
+      snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
+      ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
+    srvCrashImageAt { k.γ with reg := r' }
+      { k.ρo with rd := { k.ρo.rd with raft := ⟨{ k.γ with reg := r' }, [], W64 0⟩ } } id dd S σ i A D m ∅ := by
+  have e1 : srvRLogLb (GF := GF) ⟨k.γ, [], W64 0⟩ A ⊢
+      srvRLogLb ({ k.ρo with rd := { k.ρo.rd with raft := ⟨{ k.γ with reg := r' }, [], W64 0⟩ } } : ReqNames).rd.raft
+        A := .rfl
+  have e2 : ghostMapAuth (GF := GF) r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
+      (letI : MemStorReg GF := ⟨({ k.γ with reg := r' } : SrvRaft).reg⟩; memStorRegAuth ∅) := .rfl
+  have e3 : snapDirKeep (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
+      snapDirKeep (config.snapDirOf dd) k.γd
+        (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
+  have e4 : ∀ c, snapRowB2 (GF := GF) k.γ dd σ i k.γd c ⊢
+      snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
+  unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAt wal.crashImageR
+  rw [hρ]
+  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, %c, Hrow, Hauth⟩, Hwf, Hdg,
+    Hinv, Hreg⟩
+  obtain ⟨hS, hb, hag, hrf⟩ := hp
+  obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
+  ihave #Hpair := bkTermRow_pair ⟨k.γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
+  isplitl [Hvac]; · iexact Hvac
+  isplitl [HrS]; · iexact HrS
+  isplitr; · ipureintro; exact ⟨rfl, hc0⟩
+  isplitr; · iapply e1; iexact HA
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
+  isplitl [Hmv]; · iexact Hmv
+  isplitr; · iexact Hpair
+  isplitr; · iexact Hconf
+  isplitl [Hcw]; · iexact Hcw
+  isplitl [Hsc Hl]
+  · isplitr
+    · ipureintro; exact ⟨hS, hrf⟩
+    isplitl [Hsc]; · iexact Hsc
+    iexists l
+    isplitl [Hl]; · iexact Hl
+    ipureintro; exact ⟨hb, hag⟩
+  isplitl [Hreg]; · iapply e2; iexact Hreg
+  isplitl [Hwf Hfh Hdg]
+  · iexists Hc
+    isplitl [Hwf Hfh]
+    · iunfold srvFilesCH
+      isplitl [Hwf]
+      · iexists { k.h.toWalA with W := W' }, k.cid
+        isplitr; · ipureintro; exact hdir
+        iexact Hwf
+      iexact Hfh
+    iexact Hdg
+  iexists k.γd, k.γm, c
+  isplitr; · ipureintro; exact hsl
+  isplitl [Hrow]; · iapply e4; iexact Hrow
+  isplitl [Hinv]; · iapply e3; iexact Hinv
+  iexact Hauth
+
+end image
+
 section keep
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -136,31 +260,34 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 /-- **T10's law for T7** (replaces `memberImage.law`, `memberDbNamed.law` and T7's own `dbCrash`
-step): the run's backend keep `KeepB` (T10's crash-aware invariant holding the record `dbCrashKeep`, its
-payload `bkPayload`, the durable name of `db` and the snapshot counter's authority), the generation's
-`crashed`, raft's durable outputs (`memberDurOut`, for `σ`) and the crash rest before any file was taken,
-with the new generation's claim on `db` and shares of the snapshot directory's path and call permission:
-the inode `i0` the crashed tree names `db`, taken out of the crash rest (bbolt's `dbCrash` inside, under
-the crash premise: `etcdCQ`'s `bbolt.BoltCrashDb`, `backend.dbCrash`'s since the port to `lean`), and the image
-rows at some index `i`. -/
+step), in two phases (restated 2026-12-01, decided by etcd-grove-03, `notes/etcd-crash-t7.md` § "MG-4": the
+one-step statement took the crash rest before any file was taken together with the new generation's claims,
+which come only after the tree is taken; same content). **First phase**, from the run's backend keep `KeepB`
+(T10's crash-aware invariant holding the record `dbCrashKeep`, its payload `bkPayload`, the durable name of
+`db` and the snapshot counter's authority), the generation's `crashed` and the crash rest before any file was
+taken: the inode `i0` the crashed tree names `db`, taken out of the crash rest (bbolt's `dbCrash` inside,
+under the crash premise: `etcdCQ`'s `bbolt.BoltCrashDb`, `backend.dbCrash`'s since the port to `lean`), and
+the second phase. **Second phase**, from raft's durable outputs (`memberDurOut`, for `σ`) and the new
+generation's claim on `db` and shares of the snapshot directory's path and call permission: the image rows
+at some index `i`, raft's state back. -/
 abbrev memberBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
-  ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop)
-    (S : RaftState) (σ : StorContents) (l : List LogEntry) (q qc : Qp),
+  ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop),
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
     ⊢ KeepB L k -∗ crashed (hC := L.goose_crashGS) -∗
-      memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l -∗
-      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' -∗
-      osPathS (L := etcd_dist.atCtx L') k.h.R (config.snapDirOf cfg.DataDir') (DFrac.own q) k.J -∗
-      osCallPerm (L := etcd_dist.atCtx L') (callKey k.h.R (config.snapDirOf cfg.DataDir')) qc -∗
-      osNames (L := etcd_dist.atCtx L') k.J (.only [go!"db"]) (DFrac.own 1)
-        (namesOf V' k.J (.only [go!"db"])) ={⊤}=∗
-      ∃ (i0 : Ino) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership),
-        ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
+      ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L'))
           [i0] false V' ∗
-        memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
-        memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m
+        ∀ (S : RaftState) (σ : StorContents) (l : List LogEntry) (q qc : Qp),
+          memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l -∗
+          osPathS (L := etcd_dist.atCtx L') k.h.R (config.snapDirOf cfg.DataDir') (DFrac.own q) k.J -∗
+          osCallPerm (L := etcd_dist.atCtx L') (callKey k.h.R (config.snapDirOf cfg.DataDir')) qc -∗
+          osNames (L := etcd_dist.atCtx L') k.J (.only [go!"db"]) (DFrac.own 1)
+            (namesOf V' k.J (.only [go!"db"])) ={⊤}=∗
+          ∃ (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership),
+            memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
+            memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m
 
 end keep
 

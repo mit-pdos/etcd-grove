@@ -3,7 +3,7 @@
 # A member machine's generation: the boot, the stopped keep and the stop (etcd_safe §5.2, S0 statements)
 
 `plans/etcd-safe-restart-design.md` §4. **Statements only** (S0, 2026-11-26): definitions, `abbrev <name>.law : Prop`
-statements of the laws the parallel tasks prove, and one theorem whose proof is a labeled `sorry` (P6's). Nothing
+statements of the laws the parallel tasks prove, and P6's theorem (proved 2026-12-01). Nothing
 here is reached by a result. The deployment-specific statements (`memberDistFacts`, `memberPcD`,
 `memberFirst_of_share.law`, `member_crash_boot`, `EtcdBootCAt`) are in `MemberCrashBoot.lean`.
 
@@ -22,7 +22,7 @@ here is reached by a result. The deployment-specific statements (`memberDistFact
 * `memberStop.law` (P5): `HardStop` on a started server, with the stop's request, keeps the slot valid: the
   crash-aware stop (design §4.3, row P3′). Its post is `True`: under R-A the process exits after the stop and the
   image comes back through the crash (`memberGenS_crash_law_holds`).
-* `memberGenS_crash_law_holds` (P6, `sorry`): T7's crash law at the keep with the stopped case, from T7's named
+* `memberGenS_crash_law_holds` (P6, proved): T7's crash law at the keep with the stopped case, from T7's named
   hypotheses and T10's `memberBackend.law` at the closed backend keep `KeepBc`.
 -/
 module
@@ -191,13 +191,14 @@ variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [Hi : HasE
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **P6: T7's crash law with the stopped case** (S0 stub, `sorry`): `memberGen_crash.law` at `memberKeepS`, from
+/-- **P6: T7's crash law with the stopped case**: `memberGen_crash.law` at `memberKeepS`, from
 `memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, B1 `hB1`,
 `hB1n`) for `memberKeep`'s cases, and for the stopped case T10's `memberBackend.law` at the closed backend keep
-`KeepBc` (`hBc`: the closed-backend case of design §4.4, `BackendImage.lean:130`, proved by P6 at `KeepBc`'s
-instance through the proved `fileHoldsMDur_crash`, `FileDur.lean:244`: no axiom). The stopped case is T7's restart case
-with `hBc` in place of `dbCrash` and `hB1`: the same `srvDurKeep`, `srvWalKeep`, snapshot directory and
-spine steps (`memberDur_crash`, `memberWal_crash`, `snapDir_crash`), then `crashImage_of`. -/
+`KeepBc` (`hBc`: the closed-backend case of design §4.4, to be proved at `KeepBc`'s instance through the proved
+`fileHoldsMDur_crash`, `FileDur.lean:244`: no axiom). The running cases are `memberGen_crash_law_holds`; the stopped
+case is its restart script with `hBc`'s first phase (the file taken) in place of `hB1n` and `dbCrash`, and its second
+phase (the image rows) in place of `hB1`: the same `srvDurKeep`, `srvWalKeep`, snapshot directory and spine steps
+(`memberDur_crash`, `memberWal_crash`, `snapDir_crash`), then `bkImage.crashImage_ofR`. -/
 theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
@@ -207,7 +208,184 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB1 : memberImage.law cfg id KeepB)
     (hB1n : memberDbNamed.law KeepB) (hBc : bkImage.memberBackend.law cfg id KeepBc) :
     etcd_dist.memberGen_crash.law C cfg id (memberKeepS C cfg id KeepF KeepB KeepBc) Q := by
-  sorry -- S0 stub (P6): see the docstring
+  intro L L' V' hL hL'
+  have hR := memberGen_crash_law_holds C cfg id KeepF KeepB Q hQ hA1 hB4 hB1 hB1n L L' V' hL hL'
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL hL'
+  subst hL hL'
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
+  iintro Hk Hlc #Hcr Hrest Hic #Hosi
+  iunfold memberKeepS at Hk
+  icases Hk with (Hk | ⟨Hcf, Hlc2, HR⟩)
+  · -- a running generation: T7's restart case and the first generation's (`memberGen_crash_law_holds`)
+    iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
+  -- the stopped case: T7's restart case with T10's two phases in place of `memberDbNamed.law`, `dbCrash` and
+  -- `memberImage.law`
+  iunfold memberKeepRc at HR
+  icases HR with ⟨%k, %hk, #Hrf, Hdur, Hwal, Hsnap, #Hsp, HKB⟩
+  obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
+    νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ := k
+  obtain ⟨⟨rr, hγ⟩, hdir, hmd, hsl, ⟨c, hfs⟩, hdR, hrR, hrne, hunder, hsd, hfit⟩ := hk
+  have hS : ext = Sf := has.sem_eq.symm.trans Hf.sem_eq
+  subst hS
+  obtain ⟨Sc, okc, hasc, nec⟩ := c
+  have hSc : Sc = ext := hasc.sem_eq.symm.trans Hf.sem_eq
+  subst hSc
+  haveI := inj
+  -- the old generation's tree: the roots, the crashed tree well formed, the snapshot directory's spine
+  iunfold srvWalKeep at Hwal
+  icases Hwal with ⟨Hwi, Hwt, #Hsh⟩
+  imod osSharedInv_rootsOk (L := ⟨fl, lc', nh, gs, th, cr⟩) R (E := ⊤) (by simp) $$ Hsh with %hRok
+  imod crashRest_treeWf' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ [] false V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hwf, Hrest⟩
+  imod osSpineDur_crash Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ [] false V' R ⊤ (by simp) [go!"member", go!"snap"] jd J $$ Hsh Hrest Hsp
+    with ⟨%hw, Hrest⟩
+  obtain ⟨jm, h1, h2⟩ := walk_two hw
+  -- the backend file taken (T10's first phase, A1 inside)
+  imod hBc ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ Q hA1 $$ HKB Hcr Hrest
+    with ⟨%i0, %hdb, Hrest, Hcont⟩
+  -- the WAL area (T5's crash)
+  have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
+    intro i hi
+    simp only [List.mem_singleton] at hi
+    subst hi
+    exact notInArea hwf h1 h2 hrR hdb
+  imod memberWal_crash ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ Q hQ V' [i0] hDw ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hrest
+    with ⟨%W', %Dw, HwC, %hwp, Hrest⟩
+  · iunfold srvWalKeep; iframe Hwi Hwt Hsh
+  -- the new generation's tree
+  imod crashRest_treeS' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ (Dw ++ [i0]) V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hV2, Hsh', Hrest⟩
+  iunfold osShared at Hsh'
+  icases Hsh' with ⟨#Hsh1, -, Hperms, -, Hall⟩
+  imod snapClaims_new (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R V' cfg.DataDir' (config.snapDirOf cfg.DataDir') jd jm J ⊤ (by simp)
+    hwf hRok hdR hsd h1 h2 $$ Hsh1 Hall with ⟨Hp, HJ⟩
+  icases osCallPerms_two (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R cfg.DataDir' r (config.snapDirOf cfg.DataDir') dir jd jr hRok hdR
+    hrR hrne.symm (by rw [hsd]; exact isUnder_joinPath _ _) hunder $$ Hperms with ⟨Hcs, Hcw⟩
+  icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcw with ⟨Hcw1, Hcw2⟩
+  -- the snapshot directory's claims at the new generation (D-T7-4)
+  have hfs' := backend.theFs_eq GF (S := Sc) (ok := okc)
+    (has := hasc) (ne := nec)
+  imod snapDir_split (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R (config.snapDirOf cfg.DataDir') J V' 1 1 ⊤ (by simp) hfit
+    $$ Hosi Hsh1 Hp Hcs HJ with ⟨Hslots, Hdbn, %q', %qc', Hp', Hcs', Hex⟩
+  rw [← Qp.half_add_half q', ← Qp.half_add_half qc']
+  icases (osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R _ q'.half q'.half J).1 $$ Hp' with ⟨Hpa, Hpb⟩
+  icases (osCallPerm_split (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R (config.snapDirOf cfg.DataDir')) qc'.half qc'.half).1
+    $$ Hcs' with ⟨Hca, Hcb⟩
+  ihave Hown : snap.snapDirOwn (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (snap.snapDBPath (config.snapDirOf cfg.DataDir')) $$
+    [Hpa Hca Hex]
+  · iunfold snap.snapDirOwn
+    rw [backend.onFs_some hfs']
+    iexists config.snapDirOf cfg.DataDir', R, J, q'.half, qc'.half, _
+    isplitr; · ipureintro; rfl
+    isplitr; · iexact Hosi
+    isplitr; · iexact Hsh1
+    iframe Hpa Hca Hex
+  -- the snapshot directory kept (T7's premise of T6), and the files taken not in it
+  ihave #Hpd : osPathDur (hG := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩) R (config.snapDirOf cfg.DataDir') J $$ [Hsp]
+  · iunfold osPathDur
+    iexists cfg.DataDir', jd, [go!"member", go!"snap"]
+    isplitr
+    · ipureintro
+      refine ⟨hRok, hdR, ?_, hsd⟩
+      intro c hc
+      simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hc
+      rcases hc with rfl | rfl
+      · exact nameOk_member
+      · exact bootSnap.nameOk_snap
+    iexact Hsp
+  imod osPathDur_lookup Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ (Dw ++ [i0]) true V' R ⊤ (by simp) _ J $$ Hsh Hrest Hpd
+    with ⟨%hJ, Hrest⟩
+  ihave #Hkr := snapDirKeptR_of ⟨fl, lc', nh, gs, th, cr⟩ R V' _ J hJ $$ Hpd
+  ihave #Hkf : snapCrash.snapDirKeptF (hG := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩) R V' (config.snapDirOf cfg.DataDir') $$ []
+  · iunfold snapCrash.snapDirKeptF; iunfold snapDirKeptR at Hkr; iexact Hkr
+  have hD : ∀ x ∈ Dw ++ [i0], ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
+    intro x hx i hxi
+    rcases List.mem_append.1 hx with hx | hx
+    · exact notInArea hwf h1 h2 hrR hxi (hwp.2.2 x hx)
+    · simp only [List.mem_singleton] at hx
+      subst hx
+      obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi hdb
+      have hl := congrArg List.length hn
+      rw [bootSnap.snapDBName_length] at hl
+      simp at hl
+  have hlaw := snapCrash.snapDir_crash_law_holds (GF := GF) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ _ _ Q true V' (Dw ++ [i0]) R J
+    (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ)
+    (fun j => monoNatLbOwn γm (uint.nat j + 1)) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hfs hfs' hV2 hJ hD
+  have hslot : ∀ i, snapCrash.snapSlot (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' i =
+      snapCrash.snapSlotF (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' i :=
+    fun i => backend.onFs_some hfs' _
+  have hkept : snapCrash.snapDirKept (hG := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩) R V' (config.snapDirOf cfg.DataDir') =
+      snapCrash.snapDirKeptF (hG := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩) R V' (config.snapDirOf cfg.DataDir') :=
+    backend.onFs_some hfs _
+  simp only [hslot, hkept] at hlaw
+  ihave #Hrm : iprop(□ ∀ j : w64, monoNatLbOwn γm (uint.nat j + 1) -∗ monoNatLbOwn γm (uint.nat j + 1)) $$ []
+  · imodintro; iintro %j Hj; iexact Hj
+  -- the image certificate at the new generation's ghost state (mvcc's `mvccImage_gen`, lifted)
+  ihave #Himgg : iprop(□ ∀ (j : w64) (Dt : backend.Data), srvImageM γ.authOn γ j Dt -∗
+      srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ j Dt) $$ []
+  · imodintro; iintro %j %Dt Hj
+    iapply (show srvImageM γ.authOn γ j Dt ⊢ srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ j Dt from
+      srvImageM_gen G ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ.authOn γ j Dt)
+    iexact Hj
+  imod hlaw $$ Hlc2 Hsnap Hcr Hrm Himgg Hkf [Hrest] Hown Hslots with ⟨%Dk, Hsnap', Hrest⟩
+  · isplitr
+    · iexact Hsh
+    · iexact Hrest
+  -- raft's durable state and the WAL's files (T2 + T5)
+  ihave ⟨%hρ, #Hcl⟩ := memberRestartFacts_cluster γ ρo id $$ Hrf
+  imod memberDur_crash (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ id cid νk ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ W' hmd ⊤ CoPset.subseteq_top
+    (fun x h => mask_ndot_ne' nroot "raft_commit" "rnDurK" (by decide) x (srvClusterN_sub x h))
+    $$ Hdur Hcl Hlc Hcr [HwC Hcw2] with ⟨%S, %σ, %l, %Hc, Hwf, Hdg, Hdo⟩
+  · iunfold memberWalCrash; iframe HwC Hcw2
+  -- the backend's image (T10's second phase)
+  ispecialize Hcont $$ %S %σ %l %(q'.half) %(qc'.half) Hdo Hpb Hcb Hdbn
+  imod Hcont with ⟨%i, %A, %D, %m, Hdo, Himg⟩
+  -- the fresh registry (Q4) and the prefix generators' invariant (B6)
+  imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := MemStorNamesRec) with ⟨%r', Hreg⟩
+  ihave #Hpfo : idPfxInv ρo.ids.gen ρo.ids.pfx $$ []
+  · iunfold etcdstart.memberRestartFacts at Hrf
+    icases Hrf with ⟨-, -, -, -, #Hp, -⟩
+    iexact Hp
+  imod (idPfxInv_crash (Gg := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
+      (semL := sem) (semL' := sem) ρo.ids.gen ρo.ids.pfx)
+    $$ Hpfo Hic with Hpfx
+  ihave Hrf' := memberRestartFacts_gen (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ ρo id $$ [Hpfx]
+  · isplitr
+    · iexact Hrf
+    · iexact Hpfx
+  ihave Hrf'' := memberRestartFacts_reg (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ ρo id r' hρ.1 $$ Hrf'
+  imodintro
+  iunfold etcd_dist.memberGen
+  isplitl [Hcf]
+  · iunfold memberClusterFacts at Hcf; iexact Hcf
+  iright
+  iunfold etcd_dist.memberRestart
+  iexists { ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r' }, [], W64 0⟩ } }, { γ with reg := r' }
+  isplitr
+  · ipureintro; exact ⟨r', by subst hγ; rfl⟩
+  isplitl [Hrf'']
+  · iexact Hrf''
+  iunfold srvCrashImage
+  iexists S, σ, i, A, D, m, ∅
+  iapply bkImage.crashImage_ofR (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i A D m W' Hc hρ.1 hρ.2 hdir hsl
+  isplitl [Hdo]
+  · iapply (show memberDurOut (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ id νk S σ l ⊢
+      memberDurOut (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ id (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).νk S σ l from .rfl)
+    iexact Hdo
+  isplitl [Himg]; · iexact Himg
+  isplitl [Hwf]; · iexact Hwf
+  isplitl [Hdg]
+  · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
+      walDanglingValid (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.cl (γ.snapLoc id) Hc from .rfl)
+    iexact Hdg
+  isplitl [Hsnap']
+  · iapply (show snapDirKeep (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') γd
+        (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ⊢
+      snapDirKeep (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
+        (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
+    iexact Hsnap'
+  iexact Hreg
+
 
 end main
 
