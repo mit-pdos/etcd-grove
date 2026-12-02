@@ -152,7 +152,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     ipersist Hcid
     ipersist Hclg
     icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
-    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz $$ [HmemL Hrm Hrmm Hver] with ⟨%γcv, Hinv⟩
+    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz $$ [HmemL Hrm Hrmm Hver] with ⟨%γcv, Hinv, Hhalf⟩
     · isplitl [HmemL]
       · iexact HmemL
       isplitr
@@ -172,6 +172,16 @@ theorem bootstrappedCluster.Finalize.wp_proof
     ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
     · iunfold membership.isRaftCluster
       iexists γcv
+      iunfold membership.isRaftClusterV
+      iexact Hmtx
+    -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
+    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hhalf]
+    · iunfold clusterBeOn
+      iframe HclBe
+      iunfold membership.rcVerApp
+      iexists γcv, false
+      iunfold membership.rcVerAppAt
+      iframe Hhalf
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
@@ -357,7 +367,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iframe HRBc HRBo
     -- the cluster's lock, from its loaded fields (it is not shared before)
     icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
-    imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, Hslot⟩
+    imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
     · iframe Hver Hvx
     imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
       $$ Hmu [HmemL Hrm Hrmm Hslot] with #Hmtx
@@ -379,11 +389,17 @@ theorem bootstrappedCluster.Finalize.wp_proof
     ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv $$ []
     · iunfold membership.isRaftClusterV
       iexact Hmtx
+    -- (AR-8) the apply thread's half of the version slot
+    ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Hhalf]
+    · iunfold membership.rcVerApp
+      iexists γcv, nv
+      iunfold membership.rcVerAppAt
+      iframe Hhalf HrcV
     ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
     · iunfold membership.isRaftCluster
       iexists γcv
       iexact HrcV
-    ihave #Hcvm := clusterVersionMono_of hV bc.cl' γcv Hclnn $$ [$Hmpkg $HrcV]
+    ihave #Hcvm := clusterVersionMono_of hV bc.cl' Hclnn $$ [$Hmpkg $Hrc]
     -- `if c.databaseFileMissing(s) { ... }`: false, the backend's file existed
     ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
     · iapply typedPointsto_combine _ _ _ Hcnn
@@ -397,8 +413,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iapply typedPointsto_combine _ _ _ Hbknn
       simp only [TypedPointsto.typedPointstoDef]
       iframe
-    wp_apply (hDFM c s bc sto bk γcv dq dqs dqb) $$ [Hc Hs Hbk] as %b ⟨Hc, Hs, Hbk, %Hb⟩
-    · iframe Hc Hs Hbk; iframe #
+    wp_apply (hDFM c s bc sto bk dq dqs dqb) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
+    · iframe Hc Hs Hbk Hva; iframe #
+    -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
+    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hva]
+    · iunfold clusterBeOn
+      iframe HclBe Hva
     rw [Hb Hbx]
     (try wp_auto)
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`

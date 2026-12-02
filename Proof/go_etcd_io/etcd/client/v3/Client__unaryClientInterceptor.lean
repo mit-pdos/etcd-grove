@@ -157,7 +157,10 @@ theorem Client.unaryClientInterceptor.wp_proof
     · simp only [List.mem_singleton] at hw
       subst hw
       exact Or.inr ⟨p_ptr, by simp, Hpv⟩
-  ihave Hpb := grpcPeerBuf_zero p_ptr $$ p
+  ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
+  · iPkgInit
+  ihave Hpb := grpcPeerBuf_zero p_ptr $$ [p]
+  · iframe p Hfmt
   ihave #Hco' := Hco
   iunfold retryOptsAt at Hco'
   icases Hco' with ⟨%cov, #Hcov, #Hcovk⟩

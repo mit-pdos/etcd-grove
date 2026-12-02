@@ -105,6 +105,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (Val #(go!"INFO"))
   (Let "$v1" (Val #(go!"WARNING"))
   (Let "$v2" (Val #(go!"ERROR"))
@@ -132,6 +134,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.os.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc LoggerV2Impl LoggerV2.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc DepthLoggerV2Impl DepthLoggerV2.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc severityName (go.GoType.SliceType go.string))) (Val #()))))))
   (App (Val doExecute)

@@ -42348,29 +42348,38 @@ under its own `StorageModel` instance).
   (`pbmodel_entries`) of `model_overlay`'s `MODEL_FILE_GENERATORS`, beside jsongen's, so a project has one
   `-overlay` file; `model_files_roots` adds models.lab for either.
 
-## The protobuf boundary's stage S3b: the methods in every message package; `proto`'s bodies wait for pbdesc's narrowing (2026-12-02 · #37 · branch `pb37-s3b/2026-12-02`)
+## The protobuf boundary's stage S3b, bodies: `proto` with the model's bodies (2026-12-02 · #37 · branch `pb37-pbdesc-narrow/2026-12-02`, on `pb37-s3b`)
 
-- **The methods first**: every message type of every package a `proto.*` axiom, a `pbModelOf`/gRPC
+- **One step** (the S3 Lean side's sequencing constraint, above): project etcd translates
+  `google.golang.org/protobuf` from its model (`module_models`; `models/protobuf-go` keeps only the
+  packages it changes, so `etc/goose.py` assembles the module into its scratch directory,
+  `ASSEMBLED_MODULE_MODELS`), `proto.toml` translates the codec's entry points with the model's bodies
+  (`Marshal`, `MarshalOptions.{Marshal,MarshalAppend,Size}`, `Size`, `Unmarshal`,
+  `UnmarshalOptions.Unmarshal`, `Clone`, `CloneOf`, `Merge`, `Reset`, `CheckInitialized`, `modelOf`,
+  the composition), and every message type of every package a `proto.*` axiom, a `pbModelOf`/gRPC
   registration or a trusted gRPC contract (the status on the wire) is stated at gets the `PbModel*`
-  methods, translated with their bodies: walpb, etcdserverpb, mvccpb, authpb, membershippb, leasepb,
-  genproto's `rpc/status`, `anypb`, `wrapperspb` (project etcd), raftpb (projects raft and
-  raft-witness, the witness's from its own descriptors: `pbmodel_pins_from`), QuePaxa's replica messages
-  (`pbmodel_in_project`). `proto` itself stays names-only, so every `proto.*` axiom is still about an
-  untranslated name: nothing here is a claim about the model's code.
-- **Why not `proto`'s bodies in the same step** (the S3 Lean side's constraint, above): QuePaxa's
-  `ClientBatch`/`ClientStatus` cannot get the methods (pbdesc refuses them: protoc-gen-go messages with
-  their own `Marshal(io.Writer)`/`Unmarshal(io.Reader)`, which it takes for protobuf-go's legacy codec
-  methods), and QuePaxa shares the main tree's one `proto` translation, so with the bodies
-  `raxos.msg.pbClientBatchC_reg` and `proto.MarshalPb.spec` would claim a return where `modelOf` is
-  stuck. The bodies (project etcd's `module_models` of `models/protobuf-go`, assembled:
-  `ASSEMBLED_MODULE_MODELS`; `proto.toml`'s entry points; the trusted `stuck` and `errRequiredNotSet`
-  initializer; `encoding/protowire`'s `DefaultRecursionLimit`) come with the narrowing, branch
-  `pb37-pbdesc-narrow/2026-12-02`, for Upamanyu's approval.
-- **Machinery** (`etc/goose.py`): module models assembled by their `gomodel.py`; a module-cache module
-  holding an overlaid package replaced by a copy (`writable_module_copies`: goose refuses overlays under
-  GOMODCACHE); a go.mod project with model files gets a go.work (goose builds std models in GOROOT,
-  where `-modfile` is refused).
-- The parts `RaftNoAx/` and `KvRaft/` keep their raftpb and walpb without the methods (no axiom there).
+  methods: walpb, etcdserverpb, mvccpb, authpb, membershippb, leasepb, genproto's `rpc/status`,
+  `anypb`, `wrapperspb` (project etcd), raftpb (projects raft and raft-witness, the witness's from its
+  own descriptors: `pbmodel_pins_from`), QuePaxa's replica messages (`pbmodel_in_project`). The axioms
+  keep their statements; they are now claims about the model's code (D1's one trusted step).
+- **Not modelled stays out of the translation**: `Equal` (the model is stuck on two non-nil messages),
+  `MessageName`, the extension functions, `MarshalState`, `UnmarshalState`, `protoadapt` stay names
+  only, so `proto.EqualStatus` is still about an untranslated name: translating the model's `Equal`
+  would make it false; its route (a Go model of `Equal` at `*spb.Status`) comes first.
+- **`errRequiredNotSet`'s initializer is a trusted no-op** (`protoerrors.New`, protobuf's
+  `internal/errors`, whose `prefix` reads the binary through `internal/detrand`): the variable is not
+  allocated, so the model's required-field error path (`modelMarshal`, `CheckInitialized`) is stuck,
+  less defined than the model; every `PbModelIsInit` of the translated types is `true` (no required
+  field), so no axiom reaches it. A new trusted model: for review.
+- **pbdesc's narrowing** (#82; trusted generator: pending Upamanyu's approval): `LegacyCodec` only for a type
+  implementing protobuf-go's legacy codec interfaces (`Marshal() ([]byte, error)`,
+  `Unmarshal([]byte) error`, `internal/impl/legacy_message.go:375-383`, which protobuf-go reaches only by
+  type assertions) or with the APIv1 `XXX_Marshal`/`XXX_Unmarshal`/`XXX_Size` methods, or not APIv2. A
+  method of the name with another signature is never called by protobuf-go: QuePaxa's `ClientBatch` and
+  `ClientStatus` (`Marshal(io.Writer)`, `Unmarshal(io.Reader)`) now get the methods, so
+  `raxos.msg.pbClientBatchC_reg` with the generic specs is a claim about code that dispatches to them.
+  Evidence: pbgenrand's `TestNotLegacyCodecNames`. The parts `RaftNoAx/` and `KvRaft/` keep their raftpb
+  and walpb without the methods (no axiom there: their `proto` calls are stuck, only conservative).
 
 ## The protobuf boundary's stage S3c, Lean side: `walpb.Record`'s decoder (2026-12-02 · #37 · branch `pb37-s3c/2026-12-02`)
 
@@ -42402,6 +42411,28 @@ under its own `StorageModel` instance).
   typed nil.
 - **Not done here**: the `proto` entry points over these methods (`UnmarshalWalRecord` stays an axiom
   until `proto`'s model bodies are translated, S3b/S3c).
+
+## The protobuf boundary's stage S3c2: `walpb.Record`'s `proto` axioms over the model's bodies (2026-12-02 · #37 · branch `pb37-s3c2/2026-12-02`)
+
+- **Per type, through the entry points' code.** `MarshalAppendCachedRecord` and `UnmarshalWalRecord` are proved
+  over the translated model (`models/protobuf-go/proto`), one spec per function on the path, each at
+  `*walpb.Record` only (no `pbRegistryOk`): `proto.modelOfRecord` (the comma-ok assertion to `pbModelMessage`
+  succeeds, `go_type_set` over `walpb.Assumptions`' method set), `proto.growcap` (at least `wantcap` for
+  `0 ≤ oldcap < wantcap`, whatever the overflows), `proto.modelMarshalCachedRecord` and
+  `proto.modelUnmarshalRecord`, over the `Record.PbModel*` specs (`PbModelIsInit` new: `true`). The
+  registration `pbRecordC_reg` turns the generic `I` of `MarshalAppendCachedRecord` into `pbRecordC` (so its
+  proof is at `HasLC.hasLC`, as the WAL `Link`). Statements unchanged.
+- **A stale cached size.** `PbModelSize(true)`'s spec says nothing of its result, and need not: the model only
+  grows the buffer by it, and in the growing branch `growcap` returns a capacity above `len(b)`, so `make`
+  never panics; `b` is only read by the `copy` and comes back whole.
+- **The in-place clause needs `sliceKeep`.** The append helpers' posts gave no relation between the result and
+  `b`; they now carry `sliceKeep w8 b b'` (`b' = b[0:N]`, or `b`'s array owned again), chained through
+  `sliceKeep_trans`, from `wp_slice_append_keep` (Perennial's `wp_slice_append_undo` with that post; a Perennial
+  change proposed, local until then). Ledger entry 2026-12-02.
+- **`UnmarshalWalRecordE` is not provable as stated.** Its `t` (`globalAddr io.EOF ↦□ t`) is any value: `proto`'s
+  init does not reach `io`, so neither `err ≠ t` nor `errors.Is(err, t)` returning follows. The fix (a premise
+  `isPkgInit io`, and `PbModelUnmarshal`'s failure post naming its fresh `*pbcodec.Error`) changes an axiom's
+  statement: proposed in the ledger, not made; the axiom stays.
 
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
