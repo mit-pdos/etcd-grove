@@ -87,6 +87,16 @@ abbrev Serve_dist.spec : Prop :=
       -- so a reply holds at most `MaxTxnOps` (128) copies of the store's contents, under the quota beside:
       -- far below `grpcReplyMax`; with auth on `Txn_CommitOn_dist` admits nested transactions, whose replies
       -- can exceed it (`grpcRepliesFit`'s doc). Must return unguarded if an auth-off entry admits nesting.
+      -- (AR-5's caveats, `/shared/tmp/ar5/verdict.md`.) C1: the bound rests on three constants that
+      -- `examples/etcd/dist/server/server.go`'s `serverConfig` fixes: `MaxTxnOps` = 128, `MaxRequestBytes` =
+      -- 1.5 MiB, and the default 2 GiB backend quota (none set). The premise returns, unguarded, if any of
+      -- them becomes a deployment parameter. C2: the store the quota bounds can still grow past it (unchecked
+      -- DeleteRange/Compact/LeaseRevoke tombstones, bbolt's file growth by up to 1 GiB, batched writes not yet
+      -- committed: about 32 GiB in all), and a Watch reply batches up to 1000 revisions with `prevKv`; so a
+      -- reply is below about 2^44 to 2^46 bytes (128 · 32 GiB = 2^42 for a transaction, 1000 · 2 · 32 GiB for
+      -- a watch batch), still below `grpcReplyMax` = 2^48. C3: soundness also rests on grpc's `grpcCliPI`
+      -- staying opaque (no client sends raw bytes to the address) and on `etcdSvcRest` having no law; a law
+      -- for an auth-off Maintenance or Auth method must be re-checked against this bound.
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`

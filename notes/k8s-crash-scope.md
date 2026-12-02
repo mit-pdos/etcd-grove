@@ -633,7 +633,10 @@ contents: a range, a deletion's previous values, a watch batch, a lease's keys e
 once (keys-only ranges share the index's key slices, once per range), and a flat transaction has at most
 `MaxTxnOps` = 128 operations (`examples/etcd/dist/server/server.go:124`, refused by `checkTxnRequest` above it).
 The store is in bbolt, under its quota (`apply.backendUnderQuota`, the conjunct beside; 2 GiB default, the
-dist server sets none), so a reply encodes within 128 · (2 · 2^31 + 34 per key-value) < 2^41 ≪ 2^48. With
+dist server sets none), so a reply encodes within about 2^44 to 2^46 bytes < 2^48 (corrected after AR-5's C2: the store
+the quota bounds can grow to about 32 GiB through unchecked tombstones, bbolt's file growth and uncommitted batched
+writes; a transaction then copies at most 128 · 32 GiB = 2^42, and a Watch reply batches up to 1000 revisions with
+`prevKv`, about 1000 · 2 · 32 GiB; the first version's 128 · (2 · 2^31 + 34 per key-value) < 2^41 left both out). With
 auth on, `Txn_CommitOn_dist` admits nested transactions (F7 S11): the doc's counterexample, so the premise
 stays there.
 
@@ -705,3 +708,155 @@ TCB: `etc/tcb-report.py --check` matches (356/0/86: `Serve_dist`'s name unchange
 through the auth-on paths). Collections `k8s` and `etcd-dist-lease` match; `etcd-dist` and `k8s-dist` differ
 only by KC-8's line (`opaque leasePeersOk` gone), nothing new from KC-9. Baselines NOT updated. Axiom review of
 the changed `etcd_dist.Serve_dist.wp_proof` pending.
+
+## KC-10 (2026-12-02): AR-5's caveats; the (A) probe
+
+**1. AR-5's caveats** (`/shared/tmp/ar5/verdict.md`, `Serve_dist`'s KC-9 change SOUND WITH CAVEATS): comment only,
+in `Spec/.../etcd/dist/ServeDist.lean` below the KC-9 comment: C1 (the three constants of `serverConfig`,
+`MaxTxnOps` = 128, `MaxRequestBytes` = 1.5 MiB, the default 2 GiB quota; the premise returns unguarded if any
+becomes a deployment parameter), C2 (the bound is about 2^44 to 2^46: the store can reach about 32 GiB through
+unchecked tombstones, bbolt's file growth and uncommitted batched writes, and a Watch reply batches up to 1000
+revisions with `prevKv`), C3 (`grpcCliPI` opaque, `etcdSvcRest` with no law). § KC-9's arithmetic corrected in
+place. Module built: build `20261202-113021-922771` (`Spec...etcd.dist.ServeDist`, green).
+
+**2. The (A) probe** (the user, 2026-12-02: probe option (A) for about a day, then decide; `backendUnderQuota`
+stays meanwhile). (A) = model etcd's NOSPACE path and drop the premise.
+
+*a. etcd* (fork at `examples/go.mod`'s pin `fc5c79be47b2`, `server/v3`):
+- **Where the quota is checked.** Twice. (1) In the gRPC layer, before proposing: `v3rpc/quota.go:38-52`
+  (`quotaAlarmer.check`, for `Put`, `Txn`, `LeaseGrant`). If `Available` is false, it proposes the NOSPACE
+  alarm (`s.Alarm`, synchronously, through raft) and returns `ErrGRPCNoSpace` (`codes.ResourceExhausted`,
+  `api/v3/v3rpc/rpctypes/error.go:34`). Nothing is proposed: the write is not applied. (2) In apply:
+  `apply/quota.go:36-61` (`quotaApplierV3`). **It applies the write first and then returns `ErrNoSpace` if
+  `Available` was false (l. 38-41)**: a committed, applied write whose reply is an error. The answer depends on
+  the applying member's own `Backend().Size()`, so members can disagree about the reply but not about the state.
+- **`Available`** (`storage/quota.go:126-134`): true for cost 0 (reads, DeleteRange, read-only Txns), else
+  `Size()+cost < quota`. `Cost` panics on other request types (l. 145): unreachable, since its callers pass
+  only the three types.
+- **The alarm.** If apply returns `ErrNoSpace` and no NOSPACE alarm is set, `applyEntryNormal`
+  (`etcdserver/server.go:2019-2041`) logs and, in `GoAttach`, proposes the alarm (`raftRequest`), then triggers the
+  waiter. If the server is stopping, `GoAttach` does not run: the waiter is not triggered and the client sees its
+  context end. Not a panic. Applying the alarm (`apply/backend.go:109-136`, `v3alarm/alarms.go:62-73`) stores it
+  in the backend's alarm bucket (`MustPutAlarm`), so it survives a restart and is carried in snapshots.
+  `uberApplier.Alarm` then runs `restoreAlarms` (`apply/uber_applier.go:70-80`, `214-221`), which wraps the
+  chain in `applierV3Capped`. Every member does this, at the alarm's log index.
+- **After the alarm** (`apply/capped.go:33-46`): every `Put`, every `Txn` with cost > 0 (the larger of its two
+  branches, whichever branch would run), and every `LeaseGrant` fail with `ErrNoSpace`, applying nothing.
+  Reads, DeleteRange, Compact, LeaseRevoke and LeaseKeepAlive still work. This lasts until a Maintenance
+  `Alarm DEACTIVATE`. No program of the deployment sends one (`etcdSvcRest` has no law; the k8s workload and
+  etcd-dist do not call Maintenance), so in the model it lasts for the rest of the run, across restarts.
+- **Panics or exits on the NOSPACE path:** none (grep of `server/v3` for `NOSPACE`/`ErrNoSpace`, and the code
+  above). `MustPutAlarm`'s backend write is fatal only on a backend error, which is not this path. A full disk
+  (ENOSPC) is a different matter, covered by `diskOk`.
+- **What clients see:** `etcdserver: mvcc: database space exceeded` (ResourceExhausted) on Put, Txn with a Put,
+  and LeaseGrant. After the alarm, nothing was applied. On the first over-quota apply, the write may have been
+  applied. The client does not retry it (`client/v3/retry.go:54-90` retries only `Unavailable`). Compact and
+  Lease revoke and keepalive are unaffected.
+
+*b. k8s* (`examples/k8s/dist`, apiserver fork `ef23adaea1b3`):
+- **apiserver.** `storage/etcd3/errors.go:31-75` translates only `ErrCompacted` and `ErrFutureRev`. A NOSPACE
+  error reaches the caller unwrapped, as a plain error. The driver's `errOut` (`examples/k8s/etcd3/k8setcd3.go:1660-1692`)
+  maps it to `EOther`, "the call may or may not have taken effect". The checker's `step` (l. 1277-1290) makes a
+  failed write **pending** (it may linearize later or never) and treats a failed read as doing nothing. That is
+  exactly what the `quotaApplierV3` case (applied, but replied with an error) needs. A model that read the error
+  as a definite failure would be refuted by it.
+- **Store orchestrator** (`dist/store.go`). It panics only on a compacted error at no old revision (l. 145) and on
+  a non-linearizable history (l. 171). NOSPACE sets no `Compacted`. If the seeds fail (`SeedShared`), the run
+  ends unchecked (`ended("the seeds failed")`): a safe end.
+- **Compactor.** k8s's `compact.go:206-207` logs a failed `Compact` and keeps its old version and revision
+  (l. 227-228). After the alarm its `compact_rev_key` Txn (it has a Put) always fails. `CompactRevision` stays
+  where it was, so `CheckLog`'s monotonicity checks (`compactor/export.go:87-117`) hold. The writer skips failed
+  Puts (`WriterAt`). k8s does not use leases (the store's objects have no TTL).
+- **Proof side:** the view specs already admit this. `etcdPutSpecV`, `etcdTxnSpecV`, `etcdDeleteSpecV` and
+  `etcdCompactSpecV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean:2470-2560`) give "the error outcome at
+  every description" (`□ ∀ d, Ψe d`), with the update fired at most once (`kvOpAu1`). `Lease_Grant_dist` gives
+  `err ≠ nil` with nothing promised. So a NOSPACE reply, whether the write was applied or not, is already an
+  outcome every proved client (k8s's store, compactor and writer, and etcd-dist's checkers) handles. **No k8s or
+  etcd-dist client spec or proof changes under (A).**
+
+*c. Experiment* (throwaway copy `/shared/tmp/kc10/tree`: `examples/`, `third_party/`, `models/` copied. In
+`examples/etcd/dist/server/server.go`'s `serverConfig`, `QuotaBackendBytes: kc10Quota()` (a constant set
+per batch), and an observer goroutine that writes each member's `Backend().Size()` and NOSPACE alarm count
+every 500 ms to `/shared/tmp/kc10/obs/<member>.log`. In `examples/k8s/dist/store.go`, counters of write and
+read `EOther` outcomes appended to the result line. The committed workload is untouched). Commands:
+`/shared/tmp/kc10/runs.sh` with `Q=<quota> N=<runs> [TAG=..] [SHORTFLAG= DIST_ROUNDS=1]`, under
+`systemd-run --scope -q -p MemoryMax=32G`. It runs `GOWORK=off DIST_RUN=1 go test -count=1 -short -run 'TestDist$' -v`
+in the copy's `examples/k8s/dist` (netns mode, member kills). Logs: `/shared/tmp/kc10/q<Q>[tag]-run<i>.log`,
+observer logs in `obs-q<Q>...`.
+
+Results. Every run exited 0, with **0 panics** in any log.
+
+| quota (bytes) | mode | runs | outcome |
+|---|---|---|---|
+| 1 MiB | short | 1 | store checked, compactor checked. The backend stays at 20-24 KiB, so no NOSPACE. |
+| 22000 | short | 5 + 3 | NOSPACE alarm raised in all 8, on every member, within about 3 s. In 4 runs the seeds failed: the store ended unchecked (a safe end) and the compactor was checked. In 4 runs the store was checked by the model. With counters, runs `c2`/`c3` had 51 and 48 writes ok, then 8 and 12 writes `EOther` after the alarm. The compactor was checked (10 of 10 logs) in all 8. |
+| 40000, 80000, 160000 | short | 3 each | no NOSPACE (backend ≤ 68 KiB). All checked. |
+| 200000, 1000000 | full sizes, `DIST_ROUNDS=1` | 1 each | no NOSPACE (backend ≤ 32 KiB: the workload is small). All checked. |
+| 28000 | full sizes, `DIST_ROUNDS=1` | 3 | run 1: 1 write `EOther`, no alarm seen by the 500 ms observer. All checked. Run 2: alarm on all members mid-run, **454 writes ok, then 71 writes `EOther`**, 34 reads `EOther`. Store checked (model, 40 compacted errors accepted), compactor checked (100 of 100 logs, 20 rounds). Run 3: 119 member kills and 72 partitions, alarm on all members from about 3 s in; compactor checked (100 of 100 logs, 20 rounds); store **ended unchecked: porcupine timed out** (`CheckTimeout` 5 min; a safe end, Unknown). Probably the pending `EOther` writes widening porcupine's search, though the heavy faults may be enough on their own. |
+
+Every round ran in netns mode with member kills (1 to 119 per round) and, where drawn, partitions. One cost
+showed up: a run with many NOSPACE-pending writes can push porcupine to its timeout. That is an unchecked end,
+never a panic, so it weakens the test but not the theorem. So in the model, a full quota, the alarm, the
+capped applier, and the k8s store, compactor and checkers coexist without a panic, through member crashes.
+The workload's backend never passes about 68 KiB. The default 2 GiB quota is about 30000 times above it, which
+is why `QuotaOk`'s bound is loose in practice.
+
+*d. Lean work for (A).* All of it is on the server side. Client specs and proofs do not change (b).
+- **Trust boundary, weaker.** `storage.NewBackendQuota.spec` drops `apply.backendUnderQuota`, and `apply.isQuota`'s
+  `Available` returns any `Bool` (`Contracts.lean:777-790`). The axiom says less, so its review is short.
+  `backendUnderQuota` (opaque) is deleted. So are its premises in `NewServer_dist` (`%Hbuq`) and `Serve_dist`
+  (the pure conjunct), `EtcdEnv.underQuota` (`TopLevelDefs.lean`), `PremiseWitness`, `CrashDraft.obEnv_of`, and
+  the putget/putgetk adequacy files. Those are mechanical deletions, about 15 files. The interim axioms
+  `NewServer_dist`/`Serve_dist` keep their names and lose a premise. Their axiom review then rests on the
+  in-process proof doing without it.
+- **Already modelled** (specs proved over any quota answer): the quota applier's "applied, then `ErrNoSpace`"
+  (`quotaApplierV3__{Put,Txn,LeaseGrant}`), the capped applier (`applierV3Capped__*`, `newApplierV3Capped`),
+  `restoreAlarms` over any alarm-store answer, `applierV3backend.Alarm`/`uberApplier.Alarm`, and the chain
+  `apply.alarmChain on noSpace corrupt` (`apply/Chain.lean:99`).
+- **New proof work:**
+  1. **The chain is no longer constant.** The KV ghost state fixes the chain at start,
+     `γk.ch0 = apply.alarmChain on false false` (`InvRequest.lean:250`, `:1024`). `ch0` appears in 79 files and
+     `alarmChain` in about 30. Under (A) the chain at log index i is `alarmChain on (a NOSPACE alarm entry
+     before i) false`. The KV model's replay of the log (`KVModelDefs`, `KVLemmas`, `KVApplyOn`,
+     `KVOutcomeOn`, `ApplyCmpArm*`, `RestOn`, the snapshot walks `SnapApply*`, `ImageOn`) must carry it, and an
+     alarm admin entry must be a log step that switches it. This is the bulk of the work.
+  2. **`applyEntryNormal`'s NOSPACE branch.** It is dead today (`NoSpaceDead.lean`, `NoSpaceDeadOn.lean`,
+     `NoSpaceDeadAdminOn.lean`, 716 lines). It must be proved instead: `GoAttach`, then `raftRequest` of an
+     Alarm ACTIVATE, then `w.Trigger`, plus the stopping case where nothing is triggered.
+  3. **`quotaAlarmer.check`'s alarm branch** (`v3rpc`, `InvQuota.lean`): `s.MemberID()`, `s.Alarm(ctx, req)` (an
+     admin request through raft; it needs its own spec at auth off and on), then `ErrGRPCNoSpace`. The post's
+     "returns nil" becomes "nil, or `ErrGRPCNoSpace` with nothing proposed".
+  4. **The alarm store's persistence.** Restart (`restoreAlarms` at `NewServer`, `NewServerR`, the alarm
+     bucket recovered from the backend) and snapshot install (`alarmStore.Recover`) must give the chain that
+     matches the log. The invariants in `InvApplier`, `InvStart`, `InvBuild`, `AppliedOn` and `SnapApplyWalk`
+     mention the alarm store today.
+  5. **The dist view specs:** no change for KV. The view's error outcome is already unconstrained, and an
+     update fires at most once (zero times when capped). Lease: `Lease_Grant_dist`'s error arm is already
+     unconstrained. The lessor's ghost state must allow a lease granted under an error reply. Timeouts already
+     force this, so the lease proofs should need no change (to confirm).
+  6. **AR-5's bound** (`Serve_dist`'s auth-off `grpcRepliesFit` guard) survives. In Go the quota still bounds
+     the store. The quota applier's "applied then refused" writes are bounded by the proposals in flight when
+     the serving members' gRPC checks start refusing (at most etcd's apply-commit gap of 5000 entries ×
+     1.5 MiB ≈ 7.5 GiB, within C2's slack). So the bound stays about 2^46. The guard's comment would cite the
+     Go quota check instead of the premise.
+- **Estimate:** 3 to 5 agent-weeks. Item 1 is about 60% of it, and touches the server's most-imported
+  invariants: a long rebuild cone and a review of the KV model. Items 2-4 are about a week together. The
+  deletions and the axiom review are 1-2 days.
+
+*Verdict: (A) is clean, and costly.* No blocker was found:
+- etcd never panics or exits on the NOSPACE path.
+- The k8s workload and its checkers accept NOSPACE replies, including writes that were applied but answered
+  with an error. This is shown by code reading and by the experiment: 0 panics and every check passing,
+  including runs where writes failed with NOSPACE mid-run after the alarm.
+- The client-side specs already admit the outcome.
+
+What (A) needs is server proof work: the time-varying apply chain, and the three NOSPACE branches that are
+dead today. **Recommendation:** take (A) if the user wants the theorem to cover a full quota. It needs no
+workload change and no timing assumption. Its cost is concentrated in one place (item 1), which can be done
+before the k8s crash theorem closes, or after it, since `backendUnderQuota` stays a named axiom until then.
+If the multi-week server rework is not worth it now, keep the premise as a named axiom (the current plan).
+(B) stays non-viable, and (C) is not needed: the probe found no reason to change the workload.
+No etcd or k8s bug found; one documentation-level observation, not filed: etcd's quota applier answers
+`ErrNoSpace` for a write it has applied (`apply/quota.go:38-41`). That is by design (the client cannot tell),
+and etcd documents NOSPACE only as "the request failed", so a client that reads the error as "not applied" is
+wrong. The k8s driver's checker reads it correctly as indefinite. Candidate `nonissues/` entry if wanted.
