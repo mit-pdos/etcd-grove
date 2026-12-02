@@ -416,3 +416,37 @@ func TestGTryPreAcceptRecordsConflicts(t *testing.T) {
 	}
 	c.check()
 }
+
+// TestGThriftyFastPathOlderBase (N = 4, thrifty: the fast quorum F + (F+1)/2 = 3, the leader and
+// two replies). Replica 1 has seen a newer Gryff write of key 1 than replica 0. Replica 3 proposes a
+// CAS on key 1, pre-accepted by 0 (with its older base) and 1 (with the newer one). Replica 2
+// knows a CAS of its own on key 1 (2.0) that nobody else knows. Replica 0 recovers 3.0 with 1 and 2:
+// the two copies differ (in their base), so no fast commit is presumed and phase 1 runs again, adding
+// 2.0 to the dependencies. The leader then receives 0's reply: its base is older than the merged one,
+// which handlePreAcceptReply counts as equal, so the leader commits on the fast path with replies
+// that were not identical, and 3.0 is committed with two values.
+func TestGThriftyFastPathOlderBase(t *testing.T) {
+	old := testThrifty
+	testThrifty = true
+	defer func() { testThrifty = old }()
+	c := newCluster(t, 4)
+	k := int64(1)
+	t3, t4 := gryffproto.Tag{Ts: 3, Cid: 50}, gryffproto.Tag{Ts: 4, Cid: 50}
+	c.onReplica(0, "HandleOverwrite", func() { c.e[0].R.HandleOverwrite(state.Key(k), state.Value(1003), &t3) })
+	c.onReplica(1, "HandleOverwrite", func() { c.e[1].R.HandleOverwrite(state.Key(k), state.Value(1004), &t4) })
+	c.propose(2, cas(k, 0, 5))
+	c.drop(from(2))
+	c.propose(3, cas(k, 0, 7))
+	c.settle(kind("PreAccept"), from(3), toAny(0, 1))
+	c.drop(kind("PreAccept"), from(3))
+	c.settle(kind("PreAcceptReply"), from(1), to(3))
+	c.recover(0, 3, 0)
+	c.settle(kind("Prepare"), from(0), toAny(1, 2))
+	c.drop(kind("Prepare"), from(0))
+	c.settle(fromAny(0, 1, 2), toAny(0, 1, 2))
+	c.settle(kind("PreAcceptReply"), from(0), to(3))
+	t.Logf("\n%s", c.summary())
+	if e := c.agreementError(); e != "" {
+		t.Fatal(e)
+	}
+}

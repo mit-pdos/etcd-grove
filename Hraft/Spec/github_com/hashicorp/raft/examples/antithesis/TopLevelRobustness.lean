@@ -9,7 +9,7 @@ deployment of server and client machines' addresses, the collector machine's add
 pre-vote setting), passed to every machine's program as a Go value (`hraft_ant.deploymentLit d`, below).
 Every program first checks `d` (Go's `antithesis.WellFormed`: hraftnet's check of the cluster, 2 to 255
 servers, 1 to 256 clients, every address valid and distinct from the others, the collector's too) and
-returns at once if the check fails, so the statement takes no premise on `d`. The bounds: 255 servers
+returns at once if the check fails, so the statement assumes nothing of `d`. The bounds: 255 servers
 and 256 clients are the code's (hraftnet's); at least 2 servers is what the proof uses
 (`HashicorpRaft.tla`'s header says "three or more fixed voters"; one server is a follow-up). The machines (`hraft_ant.machines d σ`), none of which crashes:
 
@@ -94,7 +94,7 @@ snapshot is taken or installed, so neither difference arises. The traced state m
 them), as Antithesis's wrapper `W` does: raft then applies one command entry at a time and never hands the
 state machine a configuration entry.
 
-**Premises**: none. The deployment is checked by the programs (above); the configuration (each
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above); the configuration (each
 server's raft options) is chosen by the programs and validated in Go (`raft.ValidateConfig`; an invalid
 one returns). `Robust` itself requires every machine to be a fresh Go process and the machines and the
 network to start in their extensions' initial states (no listener, no connection). The classes are the
@@ -104,7 +104,7 @@ closed world (only the deployment's machines use the network).
 
 **Bounds**: `hraft_nocrash_robust`'s, the proof's (raft's terms and indexes below `2 ^ 62`; raft's
 goroutine helper and `RWMutex`es split each thread token in four). The checker's own bound is the
-collector's, enforced by the program (above), not a premise.
+collector's, enforced by the program (above), not an assumption.
 
 **How it differs from `hraft_nocrash_robust`**: one more machine (the collector); the servers'
 program is `antithesis.Server` (every server bootstrapped, so no first-configuration handshake; no

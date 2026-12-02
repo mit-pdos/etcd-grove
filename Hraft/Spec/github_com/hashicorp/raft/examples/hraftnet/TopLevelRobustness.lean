@@ -6,7 +6,7 @@ notes/hraft-plain-plan.md, notes/dsv-hraft.md), **over every deployment** `d` (`
 machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
 `hraftnet.WellFormed`: 1 to 255 servers, 1 to 256 clients, every address valid and distinct from the
 others; the bounds are the code's: the first configuration's size travels in one byte, and an
-operation's id names its client in its top byte) and returns at once if the check fails, so the statements take no premise on `d`: on a malformed
+operation's id names its client in its top byte) and returns at once if the check fails, so the statements assume nothing of `d`: on a malformed
 deployment every machine stops after its check. The machines (`hraft_dist.machines d σ`, from the
 local states `σ k`), none of which crashes:
 
@@ -56,7 +56,7 @@ goroutine helper and its `RWMutex`es split each thread token in four (`hraftThre
 net/rpc's server's `2 ^ 31`, its `WaitGroup`'s `int32` counter, and net/http's first
 initialization's `2 ^ 30`, which net/rpc imports).
 
-**Premises**: none. The deployment is checked by the programs (above); the configuration (the first
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above); the configuration (the first
 configuration's size, each server's raft options) is chosen by the programs and validated in Go
 (`raft.ValidateConfig`; an invalid one returns). `Robust` itself requires every machine to be a fresh
 Go process and the machines and the network to start in their extensions' initial states (no

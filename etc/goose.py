@@ -505,7 +505,12 @@ PROJECTS = [
         # (upstream etcd, this fork before it) refuses a WAL holding one ("unexpected block type 6",
         # no panic, no wrong read), and etcd's downgrade check does not see it: a downgrade across
         # this change is unsupported until those segments are purged or the member is re-added.
-        rev="fc5c79be47b274fd63de4db915f0b7e699ecfff3",
+        # Then (2026-12-01, #50 7294142029; Upamanyu's route 2 for the WAL's metadata record, 2026-11-30)
+        # d60ae0595 (branch `goose-lean-metacodec/2026-11-30`, on fc5c79be4): `server/etcdserver/walmetadata.go`,
+        # a hand-written codec for `etcdserverpb.Metadata` (`marshalWALMetadata`, `unmarshalWALMetadata`) in
+        # Goose's subset, replacing `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` at bootstrap's two uses;
+        # `walmetadata_test.go` checks it against protobuf-go v1.36.12 (same bytes; the same inputs accepted).
+        rev="d60ae05955c46ca429d0cb42be01bf4acc494072",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

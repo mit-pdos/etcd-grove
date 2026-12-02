@@ -48,10 +48,15 @@ theorem wf_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (getIsPkgInit (GF
   · rfl
   exact True.intro
 
-theorem wf_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (getIsPkgInit (GF := GF)) := by
+theorem wf_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
+
+theorem wf_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_unsafe, True.intro⟩
 
 theorem wf_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -134,11 +139,6 @@ theorem wf_math : GetIsPkgInitProp pkg_id.math (getIsPkgInit (GF := GF)) := by
   exact ⟨wf_internal_gomodel, True.intro⟩
 
 theorem wf_iter : GetIsPkgInitProp pkg_id.iter (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact True.intro
-
-theorem wf_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
@@ -438,10 +438,15 @@ theorem wfNo_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gNo (getIsPkgI
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfNo_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gNo (getIsPkgInit (GF := GF))) := by
+theorem wfNo_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfNo_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_unsafe, True.intro⟩
 
 theorem wfNo_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -524,11 +529,6 @@ theorem wfNo_math : GetIsPkgInitProp pkg_id.math (gNo (getIsPkgInit (GF := GF)))
   exact ⟨wfNo_internal_gomodel, True.intro⟩
 
 theorem wfNo_iter : GetIsPkgInitProp pkg_id.iter (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfNo_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
@@ -818,10 +818,15 @@ theorem wfS2_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS2 (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS2_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+theorem wfS2_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfS2_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_unsafe, True.intro⟩
 
 theorem wfS2_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -904,11 +909,6 @@ theorem wfS2_math : GetIsPkgInitProp pkg_id.math (gEx noPkgsS2 (getIsPkgInit (GF
   exact ⟨wfS2_internal_gomodel, True.intro⟩
 
 theorem wfS2_iter : GetIsPkgInitProp pkg_id.iter (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS2_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
@@ -1193,10 +1193,15 @@ theorem wfS1_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS1 (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS1_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+theorem wfS1_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfS1_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_unsafe, True.intro⟩
 
 theorem wfS1_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1279,11 +1284,6 @@ theorem wfS1_math : GetIsPkgInitProp pkg_id.math (gEx noPkgsS1 (getIsPkgInit (GF
   exact ⟨wfS1_internal_gomodel, True.intro⟩
 
 theorem wfS1_iter : GetIsPkgInitProp pkg_id.iter (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS1_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
@@ -1558,10 +1558,15 @@ theorem wfS0_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS0 (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS0_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+theorem wfS0_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfS0_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_unsafe, True.intro⟩
 
 theorem wfS0_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1644,11 +1649,6 @@ theorem wfS0_math : GetIsPkgInitProp pkg_id.math (gEx noPkgsS0 (getIsPkgInit (GF
   exact ⟨wfS0_internal_gomodel, True.intro⟩
 
 theorem wfS0_iter : GetIsPkgInitProp pkg_id.iter (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS0_unsafe : GetIsPkgInitProp pkg_id.«unsafe» (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
