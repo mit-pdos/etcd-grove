@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "CS-8" at the end (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "CS-9" at the end ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -477,3 +477,26 @@ is the dist arms' slot instance, P4-2's text (binders `L γph kr Kb Kbc`); `srvK
 credits). P4 (branch `etcd-crash-p4/2026-12-02`) imports that module and takes the law as a hypothesis. The rows and
 the three open items (WAL area tie, the image's split, the stop token in the slot): `notes/etcd-one-spec-plan.md`
 § "CS-8". No axiom, opaque or sorry added.
+
+## CS-9 (2026-12-02, agent CS-9 of etcd-grove-03): CS-8 committed; (B') and (B) in Lean; stopped at the WAL root's membership
+
+- **CS-8 landed on the branch** (three commits: `srvKeepInv`'s credits; the parameterized arms and the law; the notes),
+  built over its 35 leaves (build 20261202-184407-2575860).
+- **(B') and (B), done** (packet `notes/etcd-restart-axioms-packet.md` §3, "(B') and (B), as done", the three
+  before/afters): `walAreaFreshA a dir` (T1's text at a named area; `walAreaFresh := ∃ a, …`, with
+  `walAreaFreshA_facts`); `wal.Create.specSrv` quantifies `a` and returns `h.toWalA = a` (old form:
+  `wal.Create.specSrv_exists`); `memberAreasFresh` with the data area at `a`'s instances and roots, `(d, jd) ∈ a.R ∧
+  d ≠ a.r`; `bootFs.walPart` names `a` and carries that row; `bootstrapNewWAL`'s proof passes `a` to `Create` and
+  builds `wal.bootOk`'s new row (`(DataDir, jd) ∈ h.R`, `DataDir ≠ h.r`, `IsUnder h.r h.dir` from `InArea`,
+  `DedicatedWALDir = srvWalDirOf DataDir`); `wal.bootOk_startK` gives it out (`NewServer.lean` binds it,
+  `Hwgeo`, unused yet); adequacy (`WalAreas.lean`) supplies the new facts.
+- **STOPPED (a design step false in Lean):** `(h.r, h.jr) ∈ h.R`, which `srvKeepRow` needs, does not follow from
+  `walAreaFreshA` (`osPathS a.R a.r` allows `a.r` below a root). Recommended: add `(a.r, a.jr) ∈ a.R` to (B)'s row
+  (adequacy has `hrj`). And the spine row needs `bootFs.dirFresh` (the unproved `bootFsTouchMember`'s post) tied
+  to `jd`/`a.R`. Until decided, step (5) (`srvKeepRowP_row` in `NewServer.wp_proofGAtA_keeps`, `specArmF`) is not done.
+- **Verified:** full build 20261202-185404-2734868; `etc/tcb-report.py --check` matches the baseline (370 axioms,
+  0 sorries, 89 opaques). `wal.Create.specSrv` is a `variable` of the server's `Link.lean` (`h_wal_Create_Srv`),
+  not an axiom: the TCB report counts axioms, sorries and opaques only, so it does not list the hypothesis, and
+  its change leaves the count the same. WIP at stop: none (`/shared/tmp/t7/cs9-wip.patch` = the committed diff).
+- **Next:** on the decision, add the root row (`WalAreaFresh.lean`, `BootParts.lean`'s `walPart`, `WalApi.lean`'s
+  `bootOk`, `WalAreas.lean`), then the spine (the `dirFresh` tie), then step (5).

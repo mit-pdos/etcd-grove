@@ -172,6 +172,33 @@ needs a **`serve_distR`** (restarts serve too), or only first incarnations stop.
 law, never `axiom … : ∀ G, …` (the opaque enters `etc/tcb-baseline.txt`); C7, the axiom's docstring carries the
 11-26 fixes F1, F4, F5.
 
+**(B') and (B), as done (CS-9, 2026-12-02; approved provisionally by coordinator-E for Upamanyu on #50, 18:19Z).**
+Three before/afters (the T1 text itself unchanged, now `walAreaFreshA a dir`, with `walAreaFresh dir := ∃ a,
+walAreaFreshA a dir`, definitionally the old):
+1. `memberAreasFresh d` (`storage/WalAreaFresh.lean`). Before: `walAreaFresh (srvWalDirOf d) ∗ dataAreaFresh d`
+   (two areas, each at instances and roots of its own). After: `∃ a, walAreaFreshA a (srvWalDirOf d) ∗ ∃ jd h,
+   ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗ <dataAreaFresh's
+   body at a.ext, a.semOk, a.has, a.R, jd>`. Adequacy (`walAreasFresh_boot`) has every fact (`hrjd`, `hdw`).
+2. `wal.Create.specSrv` (`Spec/.../storage/wal/CreateSrv.lean`, a hypothesis of the server's Link, `?`). Before:
+   `∀ lg dir mp id cid, {{ … ∗ walAreaFresh dir }} Create … {{ … ∃ h, ⌜h.w = w⌝ ∗ walOpenedH h dir … ∗ walPurgeRight
+   h ∗ walCrashTok (W := h.W) }}`. After: `∀ lg dir mp id cid (a : WalA GF), {{ … ∗ walAreaFreshA a dir }} Create …
+   {{ … ∃ h, ⌜h.w = w ∧ h.toWalA = a⌝ ∗ <the same> }}`; the old form is the corollary `wal.Create.specSrv_exists`.
+   #15's proof of `wal.Create` must discharge the `h.toWalA = a` form.
+3. `wal.bootOk` (`etcdserver/WalApi.lean`, sealed). Before: `∃ h, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' …
+   ∗ walPurgeRight h ∗ walCrashTok (W := h.W)`. After: the same `∗ ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir'
+   ≠ h.r ∧ IsUnder h.r h.dir ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝`; `wal.bootOk_startK` gives it out.
+   Internal on the way: `bootFs.walPart cfg` names the area and carries `∃ jd, (DataDir, jd) ∈ a.R ∧ DataDir ≠ a.r`
+   (so the unproved law `bootFsTouchMember`, whose post holds `walPart`, means a little more: it frames the row
+   from `wal.bootRes`).
+**Not done, a design step false in Lean (hard stop):** (B')'s item 4 claimed `(h.r, h.jr) ∈ h.R` "from
+`walAreaFresh`'s `InArea`, `RootsOk` via `osPathS`". It does not follow: `osPathS a.R a.r 1 a.jr` says only that
+`a.r = joinPath r cs` below some root `(r, j0) ∈ a.R`, and nothing in `walAreaFreshA` says `cs = []`. The adequacy
+knows it (`hrj : (walAreaOf d, j) ∈ R`). Smallest fix: add `(a.r, a.jr) ∈ a.R` to (B)'s row in `memberAreasFresh`
+(beside `(d, jd) ∈ a.R`), carried by `walPart` like the others. Also open: the spine row `osSpineDur jd [member,
+snap] J` at the same `jd`: `bootFs.memberDir`'s `dirFresh (DataDir/member)` (the unproved `bootFsTouchMember`'s
+post) has roots and inode of its own, so `bootstrap`'s proof cannot tie the `TouchDirAll` posts to `jd` without
+`dirFresh` at `a.R`/`jd` too. So `srvKeepRow` (step 5, `srvKeepRowP_row`) and `specArmF` are not derived yet.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
