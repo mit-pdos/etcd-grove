@@ -152,6 +152,10 @@ type EPaxosRMWHandler struct {
   acceptOKs [][]int
   executeOverwriteChan chan *ExecuteOverwrite
   broadcastOptimizationEnabled bool
+  // EPaxos*'s f (quorums of n - f) and e (fast quorums of n - e) (Ryabinin, Gotsman, Sutra,
+  // OPODIS'25, arXiv 2511.02743, Sec. 2 and 4): configureQuorums
+  quorumF int
+  fastE   int
 }
 
 func NewEPaxosRMWHandler(r *Replica, noConflicts bool, broadcastOptimizationEnabled bool) *EPaxosRMWHandler {
@@ -191,7 +195,10 @@ func NewEPaxosRMWHandler(r *Replica, noConflicts bool, broadcastOptimizationEnab
     make([][]int, r.N),
     make(chan *ExecuteOverwrite, genericsmr.CHAN_BUFFER_SIZE),
     broadcastOptimizationEnabled,
+    0,
+    0,
   }
+  e.configureQuorums()
 
   for i := 0; i < e.R.N; i++ {
     e.InstanceSpace[i] = make([]*Instance, 2*1024*1024)
@@ -1332,13 +1339,23 @@ func (e *EPaxosRMWHandler) handlePreAccept(preAccept *gryffproto.PreAccept) {
   }
 }
 
-func (e *EPaxosRMWHandler) fastPathQuorum() int {
-  F := e.R.N / 2
+// configureQuorums sets f, the failures tolerated (floor((n-1)/2): quorums of n - f, a majority),
+// and e, the fast quorum's failures (the fast quorum is n - e): Gryff's choice, n minus
+// F + (F+1)/2 when thrifty and n - 2F otherwise (F = floor(n/2)).
+func (e *EPaxosRMWHandler) configureQuorums() {
+  n := e.R.N
+  F := n / 2
+  e.quorumF = (n - 1) / 2
   if e.R.Thrifty {
-    return F + (F + 1) / 2
+    e.fastE = n - (F + (F + 1) / 2)
   } else {
-    return 2 * F
+    e.fastE = n - 2 * F
   }
+}
+
+// fastPathQuorum is the fast quorum's size, n - e, the leader included.
+func (e *EPaxosRMWHandler) fastPathQuorum() int {
+  return e.R.N - e.fastE
 }
 
 func (e *EPaxosRMWHandler) handlePreAcceptReply(pareply *gryffproto.PreAcceptReply) {
