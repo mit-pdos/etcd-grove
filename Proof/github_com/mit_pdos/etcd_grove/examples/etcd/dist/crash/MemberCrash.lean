@@ -336,6 +336,7 @@ theorem memberWal_crash (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsState �
         D false V' ={E}=∗
       ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
         memberWalCrashW (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' ∗
+        WalFs.walCrashTok (W := W') ∗
         ⌜W'.roots = h.R ∧ Fs.TreeWf h.R V'.now ∧ ∀ i ∈ D', WalFs.InAreaDir V'.now h.jr i⌝ ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
           (D' ++ D) false V' := by
@@ -345,10 +346,10 @@ theorem memberWal_crash (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsState �
   icases Hk with ⟨Hinv, Hct, #Hsh⟩
   imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (etcd_dist.atCtx L)
     (etcd_dist.atCtx L') h.W h.R h.jr h.r V' D hD E hE hE' $$
-    Hinv Hcr Hct Hsh Hrest with ⟨%W', %s', %D', Hcw, %hp, -, -, Hu, -, -, Hrest⟩
+    Hinv Hcr Hct Hsh Hrest with ⟨%W', %s', %D', Hcw, %hp, -, -, Hu, Hct', -, Hrest⟩
   imodintro
   iexists W', D'
-  iframe Hrest
+  iframe Hrest Hct'
   isplitl [Hcw Hu]
   · iunfold memberWalCrashW
     iframe Hcw Hu
@@ -554,16 +555,25 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 theorem nameOk_member : NameOk go!"member" := by unfold NameOk; decide
 
+/-- A fresh claim at a history with an empty log has nothing to commit (CS-20). -/
+theorem namesOf_next_nil (V : Hist) (j : Ino) (N : NameSet) (hV2 : V.2 = []) :
+    (namesOf V j N).next = 0 := by
+  unfold NamesH.next namesOf
+  simp [hV2]
+
 /-- **The new generation's claims on the snapshot directory's spine** (D-T7-4): out of the whole claims of
-`osShared`, the path `dd/member/snap` at the fraction `1` and the snapshot directory's whole claim. -/
-theorem snapClaims_new (R : Roots) (V : Hist) (dd sd : GoString) (jd jm J : Ino) (E : CoPset)
+`osShared`, the path `dd/member/snap` at the fraction `½`, the snapshot directory's whole claim, and
+(CS-20, tie 7) the data directory's durable spine `member/snap` at the new generation, from the other halves
+of the spine's claims (the crashed history's log is empty, `hV2`, so they have nothing to commit). -/
+theorem snapClaims_new [go.BasicIntoValInj] (R : Roots) (V : Hist) (dd sd : GoString) (jd jm J : Ino) (E : CoPset)
     (hE : ↑osShN ⊆ E) (hwf : TreeWf R V.now) (hR : RootsOk R) (hd : (dd, jd) ∈ R)
-    (hsd : sd = joinPath dd [go!"member", go!"snap"])
+    (hsd : sd = joinPath dd [go!"member", go!"snap"]) (hV2 : V.2 = [])
     (h1 : V.now.entry jd go!"member" = some (.dir jm)) (h2 : V.now.entry jm go!"snap" = some (.dir J)) :
     ⊢ osSharedInv (GF := GF) R -∗
       ([∗list] j ∈ dirsOf V, osNames j (.except []) (DFrac.own 1) (namesOf V j (.except []))) ={E}=∗
-      osPathS R sd (DFrac.own 1) J ∗
-      osNames J (.except []) (DFrac.own 1) (namesOf V J (.except [])) := by
+      osPathS R sd (DFrac.own (1 : Qp).half) J ∗
+      osNames J (.except []) (DFrac.own 1) (namesOf V J (.except [])) ∗
+      osSpineDur jd [go!"member", go!"snap"] J := by
   subst hsd
   obtain ⟨hjd, hjm, hJ, hne1, hne2, hne3⟩ := spineDirs hwf hd h1 h2
   iintro #Hsh Hall
@@ -582,15 +592,28 @@ theorem snapClaims_new (R : Roots) (V : Hist) (dd sd : GoString) (jd jm J : Ino)
   imod WalFs.osNames_split_only _ R V jm E hE [go!"snap"] [] (by simp) (by simp) $$ Hsh Hm
     with ⟨-, Hm⟩
   icases BigSepL.bigSepL_singleton.1 $$ Hm with Hm
+  icases osNames_halves hG.goose_localGS _ _ _ $$ Hd with ⟨Hd, Hd2⟩
+  icases osNames_halves hG.goose_localGS _ _ _ $$ Hm with ⟨Hm, Hm2⟩
+  imod osCommitLb_zero (L := hG.goose_localGS) with #Hc0
+  imod osSpineDur_one (G := hG.goose_globalGS) hG.goose_localGS R jd go!"member" _ (namesOf V jd (.only [go!"member"])) jm 0
+    (by rw [namesOf_only_cur]; exact h1) (by simp [namesOf_next_nil V jd _ hV2]) E hE $$ Hsh Hd2 Hc0 with Hs1
+  imod osSpineDur_one (G := hG.goose_globalGS) hG.goose_localGS R jm go!"snap" _ (namesOf V jm (.only [go!"snap"])) J 0
+    (by rw [namesOf_only_cur]; exact h2) (by simp [namesOf_next_nil V jm _ hV2]) E hE $$ Hsh Hm2 Hc0 with Hs2
   imodintro
   iframe HJ
+  isplitr [Hs1 Hs2]
+  rotate_left
+  · have hap : ⊢ osSpineDur jd [go!"member"] jm -∗ osSpineDur jm [go!"snap"] J -∗
+        osSpineDur jd [go!"member", go!"snap"] J :=
+      osSpineDur_append (G := hG.goose_globalGS) hG.goose_localGS [go!"member"] [go!"snap"] jd jm J
+    iapply hap $$ Hs1 Hs2
   unfold osPathS
   iexists dd, jd, [go!"member", go!"snap"]
   isplitl []
   · ipureintro
     refine ⟨hR, hd, ?_, rfl⟩
     intro c hc
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hc
     rcases hc with rfl | rfl
     · exact nameOk_member
     · exact bootSnap.nameOk_snap
@@ -828,6 +851,7 @@ theorem crashImage_of (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S 
     (hB : memberImageB σ i ∧ memberImageBoot k.γ i) :
     memberDurOut k.γ id k.νk S σ l ∗ memberImageRows k dd i A D m ∗
       walFilesC { k.h.toWalA with W := W' } id k.cid σ Hc true ∗
+      srvCrashRows dd { k.h.toWalA with W := W' } ∗
       walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc ∗
       snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
@@ -846,7 +870,7 @@ theorem crashImage_of (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S 
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
   unfold memberDurOut memberImageRows srvCrashImageAt wal.crashImageR confRowW snapRowB2
   rw [hρ]
-  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨HA, %hi, Hmv, #Hpair, Hconf, %hcs, Hfh, %c, %hc, Hauth⟩, Hwf, Hdg,
+  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨HA, %hi, Hmv, #Hpair, Hconf, %hcs, Hfh, %c, %hc, Hauth⟩, Hwf, Hrows, Hdg,
     Hinv, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hB2, -⟩ := hB
@@ -867,16 +891,14 @@ theorem crashImage_of (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S 
     isplitl [Hl]; · iexact Hl
     ipureintro; exact ⟨hb, hag⟩
   isplitl [Hreg]; · iapply e2; iexact Hreg
-  isplitl [Hwf Hfh Hdg]
-  · iexists Hc
-    isplitl [Hwf Hfh]
-    · iunfold srvFilesCH
-      isplitl [Hwf]
-      · iexists { k.h.toWalA with W := W' }, k.cid
-        isplitr; · ipureintro; exact hdir
-        iexact Hwf
-      iexact Hfh
-    iexact Hdg
+  isplitl [Hwf Hfh Hrows Hdg]
+  · iexists Hc, { k.h.toWalA with W := W' }
+    iframe Hrows Hdg
+    iunfold srvFilesCHA
+    iframe Hfh
+    iexists k.cid
+    isplitr; · ipureintro; exact hdir
+    iexact Hwf
   iexists k.γd, k.γm, c
   isplitr; · ipureintro; exact hsl
   isplitr; · ileft; ipureintro; exact ⟨hB2, hc⟩
@@ -959,21 +981,21 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
     subst hi
     exact notInArea hwf h1 h2 hrR hdb
   imod memberWal_crash ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ Q hQ V' [i0] hDw ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hrest
-    with ⟨%W', %Dw, HwC, %hwp, Hrest⟩
+    with ⟨%W', %Dw, HwC, Hct', %hwp, Hrest⟩
   · iunfold srvWalKeep; iframe Hwi Hwt Hsh
   -- the new generation's tree
   imod crashRest_treeS' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ (Dw ++ [i0]) V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hV2, Hsh', Hrest⟩
   iunfold osShared at Hsh'
   icases Hsh' with ⟨#Hsh1, -, Hperms, -, Hall⟩
   imod snapClaims_new (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R V' cfg.DataDir' (config.snapDirOf cfg.DataDir') jd jm J ⊤ (by simp)
-    hwf hRok hdR hsd h1 h2 $$ Hsh1 Hall with ⟨Hp, HJ⟩
+    hwf hRok hdR hsd hV2 h1 h2 $$ Hsh1 Hall with ⟨Hp, HJ, Hspn⟩
   icases osCallPerms_two (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R cfg.DataDir' r (config.snapDirOf cfg.DataDir') dir jd jr hRok hdR
     hrR hrne.symm (by rw [hsd]; exact isUnder_joinPath _ _) hunder $$ Hperms with ⟨Hcs, Hcw⟩
   icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcw with ⟨Hcw1, Hcw2⟩
   -- the snapshot directory's claims at the new generation (D-T7-4)
   have hfs' := backend.theFs_eq GF (S := Sc) (ok := okc)
     (has := hasc) (ne := nec)
-  imod snapDir_split (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R (config.snapDirOf cfg.DataDir') J V' 1 1 ⊤ (by simp) hfit
+  imod snapDir_split (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R (config.snapDirOf cfg.DataDir') J V' (1 : Qp).half 1 ⊤ (by simp) hfit
     $$ Hosi Hsh1 Hp Hcs HJ with ⟨Hslots, Hdbn, %q', %qc', Hp', Hcs', Hex⟩
   rw [← Qp.half_add_half q', ← Qp.half_add_half qc']
   icases (osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R _ q'.half q'.half J).1 $$ Hp' with ⟨Hpa, Hpb⟩
@@ -1082,6 +1104,13 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
     iexact Hdo
   isplitl [Himg]; · iexact Himg
   isplitl [Hwf]; · iexact Hwf
+  -- (CS-20, packet §3 tie 7) what the crash left at the WAL area: its next token, the geometry, the spine
+  isplitl [Hct' Hspn]
+  · iunfold srvCrashRows
+    iframe Hct'
+    iexists jd, J
+    isplitr; · ipureintro; exact ⟨hdR, hrR, hrne, hunder⟩
+    iexact Hspn
   isplitl [Hdg]
   · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
       walDanglingValid (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.cl (γ.snapLoc id) Hc from .rfl)

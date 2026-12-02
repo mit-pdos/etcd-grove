@@ -251,21 +251,21 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     subst hi
     exact notInArea hwf h1 h2 hrR hdb
   imod memberWal_crash ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ Q hQ V' [i0] hDw ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hrest
-    with ⟨%W', %Dw, HwC, %hwp, Hrest⟩
+    with ⟨%W', %Dw, HwC, Hct', %hwp, Hrest⟩
   · iunfold srvWalKeep; iframe Hwi Hwt Hsh
   -- the new generation's tree
   imod crashRest_treeS' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ (Dw ++ [i0]) V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hV2, Hsh', Hrest⟩
   iunfold osShared at Hsh'
   icases Hsh' with ⟨#Hsh1, -, Hperms, -, Hall⟩
   imod snapClaims_new (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R V' cfg.DataDir' (config.snapDirOf cfg.DataDir') jd jm J ⊤ (by simp)
-    hwf hRok hdR hsd h1 h2 $$ Hsh1 Hall with ⟨Hp, HJ⟩
+    hwf hRok hdR hsd hV2 h1 h2 $$ Hsh1 Hall with ⟨Hp, HJ, Hspn⟩
   icases osCallPerms_two (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R cfg.DataDir' r (config.snapDirOf cfg.DataDir') dir jd jr hRok hdR
     hrR hrne.symm (by rw [hsd]; exact isUnder_joinPath _ _) hunder $$ Hperms with ⟨Hcs, Hcw⟩
   icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcw with ⟨Hcw1, Hcw2⟩
   -- the snapshot directory's claims at the new generation (D-T7-4)
   have hfs' := backend.theFs_eq GF (S := Sc) (ok := okc)
     (has := hasc) (ne := nec)
-  imod snapDir_split (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R (config.snapDirOf cfg.DataDir') J V' 1 1 ⊤ (by simp) hfit
+  imod snapDir_split (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R (config.snapDirOf cfg.DataDir') J V' (1 : Qp).half 1 ⊤ (by simp) hfit
     $$ Hosi Hsh1 Hp Hcs HJ with ⟨Hslots, Hdbn, %q', %qc', Hp', Hcs', Hex⟩
   rw [← Qp.half_add_half q', ← Qp.half_add_half qc']
   icases (osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R _ q'.half q'.half J).1 $$ Hp' with ⟨Hpa, Hpb⟩
@@ -374,6 +374,13 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     iexact Hdo
   isplitl [Himg]; · iexact Himg
   isplitl [Hwf]; · iexact Hwf
+  -- (CS-20, packet §3 tie 7) what the crash left at the WAL area: its next token, the geometry, the spine
+  isplitl [Hct' Hspn]
+  · iunfold srvCrashRows
+    iframe Hct'
+    iexists jd, J
+    isplitr; · ipureintro; exact ⟨hdR, hrR, hrne, hunder⟩
+    iexact Hspn
   isplitl [Hdg]
   · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
       walDanglingValid (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.cl (γ.snapLoc id) Hc from .rfl)

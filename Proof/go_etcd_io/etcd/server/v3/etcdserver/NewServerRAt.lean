@@ -198,6 +198,10 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩
+  icases Hfiles with ⟨%Hs, %a, Hfa, -, Hdg⟩
+  ihave Hfiles : iprop(∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs)
+    $$ [Hfa Hdg]
+  · iexists Hs; iframe Hdg; iapply (srvFilesCH_A dd id σ Hs D).2; iexists a; iexact Hfa
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]

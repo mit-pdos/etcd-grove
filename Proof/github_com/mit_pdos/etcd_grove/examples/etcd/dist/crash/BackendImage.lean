@@ -189,6 +189,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
     (hdir : k.h.dir = srvWalDirOf dd) (hsl : k.γ.snapLoc id = some k.γd) :
     memberCrash.memberDurOut k.γ id k.νk S σ l ∗ memberImageRowsR k dd σ i A D m ∗
       walFilesC { k.h.toWalA with W := W' } id k.cid σ Hc true ∗
+      srvCrashRows dd { k.h.toWalA with W := W' } ∗
       walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc ∗
       snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
@@ -209,7 +210,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAt wal.crashImageR
   rw [hρ]
-  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, %c, Hrow, Hauth⟩, Hwf, Hdg,
+  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, %c, Hrow, Hauth⟩, Hwf, Hrows, Hdg,
     Hinv, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
@@ -231,16 +232,14 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
     isplitl [Hl]; · iexact Hl
     ipureintro; exact ⟨hb, hag⟩
   isplitl [Hreg]; · iapply e2; iexact Hreg
-  isplitl [Hwf Hfh Hdg]
-  · iexists Hc
-    isplitl [Hwf Hfh]
-    · iunfold srvFilesCH
-      isplitl [Hwf]
-      · iexists { k.h.toWalA with W := W' }, k.cid
-        isplitr; · ipureintro; exact hdir
-        iexact Hwf
-      iexact Hfh
-    iexact Hdg
+  isplitl [Hwf Hfh Hrows Hdg]
+  · iexists Hc, { k.h.toWalA with W := W' }
+    iframe Hrows Hdg
+    iunfold srvFilesCHA
+    iframe Hfh
+    iexists k.cid
+    isplitr; · ipureintro; exact hdir
+    iexact Hwf
   iexists k.γd, k.γm, c
   isplitr; · ipureintro; exact hsl
   isplitl [Hrow]; · iapply e4; iexact Hrow

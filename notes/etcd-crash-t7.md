@@ -764,3 +764,22 @@ What is left, in order, with what I found (no design step false, two gaps the de
    then `etc/tcb-report.py --check` (expect text-only), `--check --update`; packet §3 tie 7.
 4. `wp_proofRAt_keeps` per CS-15 (keep row's `srvWalKeep h`/geometry/spine from `wal.restartOk_startK`'s `Kw
    h.toWalA` with `h.toWalA = a`; `walOpen` already there).
+
+## CS-20 (2026-12-02, agent CS-20 of etcd-grove-03): tie 7 item (1), the producer; items (2)-(3) not started (context stop)
+
+**START HERE.** Done (item 1): `memberWal_crash` returns `walCrashTok (W := W')`; `snapClaims_new` (now
+`[go.BasicIntoValInj]`, premise `hV2 : V.2 = []`, from `crashRest_treeS'`: holds, so `namesOf_next_nil`) returns
+the path at `½` (its callers pass `snapDir_split … (1 : Qp).half 1`) and the new generation's spine `osSpineDur jd
+[member, snap] J` (other halves of the two claims, `osSpineDur_one` ×2 with `osCommitLb_zero`, `osSpineDur_append`);
+`srvCrashImageAt`'s files row is now `∃ Hs a, srvFilesCHA dd id σ Hs D a ∗ srvCrashRows dd a ∗ walDanglingValid …`;
+`crashImage_of`/`bkImage.crashImage_ofR` take `srvCrashRows dd {k.h.toWalA with W := W'}`; both crash laws
+(`MemberCrash`, `MemberBoot`) build it (token, `⟨hdR, hrR, hrne, hunder⟩`, the spine). `srvCrashImageAt_disk` for now
+drops the rows (re-packs `srvFilesCH` by `srvFilesCH_A`): item (2) replaces that. No trusted text touched.
+
+Next, in order:
+2. The area to `bootstrap` (CS-19 § item 2): `srvDiskImageAt` needs the files row at a named area with a row
+   parameter `P` (as `ct` for tie 6; users: `InvRestart` 8, `NewServerRAt` 3, `InvCrashImage` 3, `NewServerR` 1 (its
+   destructuring at line ~283 uses `srvFilesCH_*` lemmas on `Hfiles`: generalize them to `srvFilesCHA` or convert),
+   `BootStore`, `StopShutdown`, Spec `NewServerR` 2, `NewServerCrash` 2, `NewServerCanonical` 1); then `bootstrapAtR`'s
+   `P`/`Kw` and `srvCrashImageAt_disk` keeping the rows.
+3. The law (CS-19 § item 3), packet §3 tie 7, `tcb-report --check`.

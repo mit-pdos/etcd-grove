@@ -93,8 +93,10 @@ def srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
-    -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) as `srvDiskImageAt`'s
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) as `srvDiskImageAt`'s; (CS-20, packet
+    -- §3 tie 7) at the WAL area `a`, with what the crash left there (`srvCrashRows`)
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ srvCrashRows dd a ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
       snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
