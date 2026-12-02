@@ -226,6 +226,7 @@ thread, of `n` steps with `n + 6 ≤ 2^61` along which fewer than `2^31` threads
 once (`RealNstepsBelow`), has no stuck thread and no thread that ended in a panic. -/
 theorem raft_tracecheck_safe_of (h : HarnessOpen) [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n + 6 ≤ 2 ^ 61) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -233,13 +234,14 @@ theorem raft_tracecheck_safe_of (h : HarnessOpen) [lctx : GoLocalContext] [sem :
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  tracecheck_adequate_of (tcMainSpec_of h) σ g Hlctx Hinit Hthreads n Hn κs t2 σ2
+  tracecheck_adequate_of (tcMainSpec_of h) hfips σ g Hlctx Hinit Hthreads n Hn κs t2 σ2
     Hsteps
 
 /-- **The trace check never fails** (`notes/trace-check-design.md` §1.2; 2026-11-12, trace-check step 5:
 `raft_tracecheck_safe_of` at the discharged obligation, `harnessOpen`). -/
 theorem raft_tracecheck_safe [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n + 6 ≤ 2 ^ 61) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -247,7 +249,7 @@ theorem raft_tracecheck_safe [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  raft_tracecheck_safe_of harnessOpen σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
+  raft_tracecheck_safe_of harnessOpen hfips σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
 
 end closed
 

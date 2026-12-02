@@ -41,6 +41,7 @@ thread, of `n < 2^63` steps: the main thread's result, if any, is `#()`; no thre
 thread has ended in a panic. -/
 theorem kv_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n < 2 ^ 63) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -48,7 +49,7 @@ theorem kv_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  kv_adequate_of kv_wp_Main_kvGF σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
+  kv_adequate_of kv_wp_Main_kvGF hfips σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
 
 /-- `MainWitness`'s linked result at `kvGF`. -/
 theorem kv_wp_MainWitness_kvGF : kvMainWitnessSpec := by
@@ -63,6 +64,7 @@ porcupine answers `Ok`) from a fresh state with one thread, of `n < 2^63` steps:
 thread's result, if any, is `#()`; no thread is stuck; no thread has ended in a panic. -/
 theorem raft_kvwitness_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n < 2 ^ 63) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -70,7 +72,7 @@ theorem raft_kvwitness_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  kv_witness_adequate_of kv_wp_MainWitness_kvGF σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
+  kv_witness_adequate_of kv_wp_MainWitness_kvGF hfips σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
 
 end adequacy
 

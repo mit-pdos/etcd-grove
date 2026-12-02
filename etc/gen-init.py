@@ -5604,7 +5604,7 @@ def rand_fips_fix(p, txt):
         return txt
     if 'variable (hfips :' not in txt:
         # the initialization theorems only (not the section's other lemmas and definitions)
-        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)? \[HasExt reflectExt\]) ",
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*) (?=\(get_is_pkg_init)",
                          lambda m: m.group(1) + f'\n    (hfips : {RAND_FIPS_COND})\n    ', txt)
         if not k:
             return txt
