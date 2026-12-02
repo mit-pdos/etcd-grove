@@ -101,6 +101,7 @@ the program's WP
 (`kvReplica_wp`) and the crash obligation (`kvGen_crash`, with one later credit), which gives the next
 generation's `kvGen` at the same file. -/
 theorem kvRep_gen
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
     (f : DurFs.DFile) (R : Fs.Roots)
     (hrun : runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
@@ -128,7 +129,7 @@ theorem kvRep_gen
     with ⟨%fl, ⟨%hfl1, %hfl2⟩, Hst, Hk⟩
   imodintro
   isplitl [Hgs Hst]
-  · iapply kvReplica_wp γ vs cl addrs dir id $$ Hgs
+  · iapply kvReplica_wp hfips γ vs cl addrs dir id $$ Hgs
     iintro %-
     isplitr
     · iexact Hpr

@@ -110,6 +110,7 @@ variable [NaInvG GF]
 /-- **Every generation of replica `i + 1`** (`CrashBootWp`): the Go context substituted, a fresh
 storage registry, then `kvRep_gen`; after a crash, the next generation's `kvPc`. -/
 theorem kvPc_crashBoot
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (cl : ClusterConfig) (addrs dir : GoString) (i : Nat)
     (hi : i < (splitAddrs addrs).length)
     (hvc : validCluster (splitAddrs addrs) (uint.nat cl.voters) (uint.nat cl.maxSizePerMsg)
@@ -134,7 +135,7 @@ theorem kvPc_crashBoot
   iintro ⟨#Hgl, ⟨%J, %R, ⟨%hJ, %hR⟩, Hg⟩, Hgs⟩ -
   imod kdStor_alloc (GF := GF) ⊤ with ⟨%k, #Hsi⟩
   letI : KdStor GF := k
-  have Hrep := kvRep_gen (GF := GF) γ (bootVoters (uint.nat cl.voters)) cl
+  have Hrep := kvRep_gen (GF := GF) hfips γ (bootVoters (uint.nat cl.voters)) cl
     addrs dir (W64 ((i : Int) + 1)) (kvDFile dir J (W64 ((i : Int) + 1))) R
     ⟨hvc, hid1, hid2, hdir⟩
     hR hJ rfl (kvDFile_ok dir J _ (hR.2.2 _ hJ).1 hdir hid32) (kvDFile_name dir J _)
@@ -173,7 +174,8 @@ theorem kvPc_crashBoot
 /-- **Every generation of a replica whose `RunNode` returns at once** (`CrashBootWp`): its program
 runs kvraft's initialization, then `RunNode`'s check fails (`kvReplica_wp`, nothing else needed);
 after a crash, the next generation's empty package state. (`γ` names the specs' facts, unused.) -/
-theorem kvPc_skip_crashBoot (γ : KdNames) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
+theorem kvPc_skip_crashBoot (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
     (hno : ¬ runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
       (uint.nat cl.maxSizePerMsg) (uint.nat cl.maxCommittedSizePerReady)
       (uint.nat cl.maxInflightMsgs)) :
@@ -187,7 +189,7 @@ theorem kvPc_skip_crashBoot (γ : KdNames) (cl : ClusterConfig) (addrs dir : GoS
   iintro Hgs -
   imodintro
   isplitl [Hgs]
-  · iapply kvReplica_wp (GF := GF) γ [] cl addrs dir id $$ Hgs
+  · iapply kvReplica_wp (GF := GF) hfips γ [] cl addrs dir id $$ Hgs
     iintro %h
     iexfalso
     ipureintro
@@ -233,7 +235,8 @@ theorem kvPc_first (γ : KdNames) (vs : List w64) (rs : List GoString) (dir : Go
 
 /-- **The checking client** (`StableBootWp`), at valid addresses: the Go context substituted, then
 `kvcheck_wp_program`. -/
-theorem kvClient_stable (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
+theorem kvClient_stable (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
     (hva : validAddrs (splitAddrs addrs) (uint.nat cl.voters) = true)
     (hrb : receiptBound GF ≤ 2 ^ 63) :
     StableBootWp (GF := GF) (kvcheckProgram cl addrs) σc (kvClient γ (splitAddrs addrs)) := by
@@ -245,7 +248,7 @@ theorem kvClient_stable (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (
   unfold validAddrs at hva'
   obtain ⟨hok, -⟩ := of_decide_eq_true hva'
   letI : KdStor GF := ⟨0⟩
-  have H := kvcheck_wp_program (GF := GF) γ cl addrs hrb
+  have H := kvcheck_wp_program (GF := GF) hfips γ cl addrs hrb
   unfold kvClient
   iintro ⟨#Hinv, Hval, Hopn, Hrseq, #Haddrs⟩ - Hgs -
   imodintro
@@ -259,7 +262,8 @@ theorem kvClient_stable (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (
   · iapply kvraft_addrsProto γ _ _ hok; iexact Haddrs
 
 /-- **The checking client, at invalid addresses** (`StableBootWp`): `Check` returns at once. -/
-theorem kvClient_skip (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
+theorem kvClient_skip (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
     (hva : ¬ validAddrs (splitAddrs addrs) (uint.nat cl.voters) = true)
     (hrb : receiptBound GF ≤ 2 ^ 63) :
     StableBootWp (GF := GF) (kvcheckProgram cl addrs) σc iprop(True) := by
@@ -268,7 +272,7 @@ theorem kvClient_skip (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σ
   try dsimp only
   letI hG : HeapGS .hasLC GF := ⟨G, L⟩
   letI : KdStor GF := ⟨0⟩
-  have H := kvcheck_wp_program (GF := GF) γ cl addrs hrb
+  have H := kvcheck_wp_program (GF := GF) hfips γ cl addrs hrb
   iintro - - Hgs -
   imodintro
   iapply H $$ [] Hgs
@@ -382,7 +386,7 @@ theorem kvraft_robust :
     · ipureintro
       intro i m hm'
       obtain ⟨p, -, rfl, -⟩ := replica_mem _ replicas i m hm'
-      exact kvPc_skip_crashBoot γ cl addrs dir _
+      exact kvPc_skip_crashBoot hfips γ cl addrs dir _
         (fun h => hva (validAddrs_of_validCluster h.1))
     isplitr
     · ipureintro
@@ -390,7 +394,7 @@ theorem kvraft_robust :
       match j, hm' with
       | 0, hm' =>
         cases hm'
-        exact kvClient_skip γ cl addrs σc hva (by omega)
+        exact kvClient_skip hfips γ cl addrs σc hva (by omega)
     isplitl
     · iapply bigSepL_of_forall
       intro k m
@@ -427,7 +431,7 @@ theorem kvraft_robust :
     match j, hm' with
     | 0, hm' =>
       cases hm'
-      exact kvClient_stable γ cl addrs σc hva (by omega)
+      exact kvClient_stable hfips γ cl addrs σc hva (by omega)
   by_cases hrun : validCluster (splitAddrs addrs) (uint.nat cl.voters) (uint.nat cl.maxSizePerMsg)
       (uint.nat cl.maxCommittedSizePerReady) (uint.nat cl.maxInflightMsgs) = true ∧
       dir.length < 2 ^ 39
@@ -440,7 +444,7 @@ theorem kvraft_robust :
     · ipureintro
       intro i m hm'
       obtain ⟨p, -, rfl, -⟩ := replica_mem _ replicas i m hm'
-      exact kvPc_skip_crashBoot γ cl addrs dir _ (fun h => hrun ⟨h.1, h.2.2.2⟩)
+      exact kvPc_skip_crashBoot hfips γ cl addrs dir _ (fun h => hrun ⟨h.1, h.2.2.2⟩)
     isplitr
     · ipureintro; exact hcs
     isplitl []
@@ -468,7 +472,7 @@ theorem kvraft_robust :
     intro i m hm'
     obtain ⟨p, hp, rfl, -⟩ := replica_mem _ replicas i m hm'
     have hi : i < replicas.length := (List.getElem?_eq_some_iff.1 hp).1
-    exact kvPc_crashBoot γ cl addrs dir i (by omega) hvc hdir hγ
+    exact kvPc_crashBoot hfips γ cl addrs dir i (by omega) hvc hdir hγ
   isplitr
   · ipureintro; exact hcs
   isplitl [Hnodes]
