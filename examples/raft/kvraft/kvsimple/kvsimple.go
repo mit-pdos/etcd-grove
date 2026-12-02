@@ -16,9 +16,9 @@
 package kvsimple
 
 import (
+	"math/rand"
 	"time"
 
-	"github.com/goose-lang/primitive"
 	"github.com/mit-pdos/etcd-grove/examples/raft/kvraft"
 	pb "go.etcd.io/raft/v3/raftpb"
 )
@@ -62,41 +62,29 @@ func Replica(d Deployment, i uint64) {
 		stepDownOnRemoval, maxSizePerMsg, maxCommittedSizePerReady, maxInflightMsgs)
 }
 
-// opTimeout is how long a request (propose, reconfigure) waits at one replica for an answer:
-// kvraft.Request needs one, since a replica that is down or partitioned never answers.
+// opTimeout is how long a request waits at one replica for an answer: kvraft.Request needs one,
+// since a replica that is down or partitioned never answers.
 const opTimeout = 300 * time.Millisecond
 
-// below is a random number in [0, n) (0 if n is 0).
-func below(n uint64) uint64 {
-	if n == 0 {
-		return 0
-	}
-	return primitive.RandomUint64() % n
+// addVoter, addLearner and remove are the steps of a configuration change: replica id made a
+// voter, made a learner, or removed.
+func addVoter(id uint64) *pb.ConfChangeSingle {
+	return &pb.ConfChangeSingle{Type: pb.ConfChangeAddNode.Enum(), NodeId: new(id)}
 }
 
-// randomReplica is the address of a random replica of d.
-func randomReplica(d Deployment) string {
-	return d.Replicas[below(uint64(len(d.Replicas)))]
+func addLearner(id uint64) *pb.ConfChangeSingle {
+	return &pb.ConfChangeSingle{Type: pb.ConfChangeAddLearnerNode.Enum(), NodeId: new(id)}
 }
 
-// randomConfChange is a random configuration change: a ConfChangeV2 of one to three changes, each
-// adding a voter, adding a learner or removing a replica (a random one of d's), with a random
-// transition (automatic, or into a joint configuration left automatically or explicitly); or,
-// one time in eight, the explicit leaving of a joint configuration (an empty ConfChangeV2).
-// Raft refuses the ones it cannot apply.
-func randomConfChange(d Deployment) *pb.ConfChangeV2 {
-	if below(8) == 0 {
-		return &pb.ConfChangeV2{}
-	}
-	types := []pb.ConfChangeType{pb.ConfChangeAddNode, pb.ConfChangeAddLearnerNode, pb.ConfChangeRemoveNode}
-	transitions := []pb.ConfChangeTransition{pb.ConfChangeTransitionAuto,
-		pb.ConfChangeTransitionJointImplicit, pb.ConfChangeTransitionJointExplicit}
-	cc := &pb.ConfChangeV2{Transition: transitions[below(3)].Enum()}
-	for n := 1 + below(3); n > 0; n-- {
-		id := 1 + below(uint64(len(d.Replicas)))
-		cc.Changes = append(cc.Changes, &pb.ConfChangeSingle{Type: types[below(3)].Enum(), NodeId: new(id)})
-	}
-	return cc
+func remove(id uint64) *pb.ConfChangeSingle {
+	return &pb.ConfChangeSingle{Type: pb.ConfChangeRemoveNode.Enum(), NodeId: new(id)}
+}
+
+// reconfigure proposes the change of steps, with transition (0 automatic, 1 joint left
+// automatically, 2 joint left explicitly), at the replica at addr, ignoring the answer.
+func reconfigure(addr string, steps []*pb.ConfChangeSingle, transition int) {
+	cc := &pb.ConfChangeV2{Transition: pb.ConfChangeTransition(transition).Enum(), Changes: steps}
+	kvraft.Request(addr, kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, cc))
 }
 
 // propose runs the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
@@ -104,29 +92,26 @@ func randomConfChange(d Deployment) *pb.ConfChangeV2 {
 // effect once (kvraft applies an operation's encoding once).
 func propose(d Deployment, op []byte) string {
 	for {
-		if v, ok := kvraft.Request(randomReplica(d), kvraft.ReqPropose, opTimeout, op); ok {
+		addr := d.Replicas[rand.Intn(len(d.Replicas))]
+		if v, ok := kvraft.Request(addr, kvraft.ReqPropose, opTimeout, op); ok {
 			return string(v)
 		}
 	}
 }
 
-// reconfigure proposes one random membership change at a random replica, ignoring the answer.
-func reconfigure(d Deployment) {
-	kvraft.Request(randomReplica(d), kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, randomConfChange(d)))
-}
-
-// put writes v at k (operation id 1: the checker's only Put).
+// put writes v at k, at random replicas until one answers (operation id 1: the checker's only Put).
 func put(d Deployment, k, v string) {
 	propose(d, kvraft.EncodeOp(1, kvraft.OpPut, k, v))
 }
 
-// get reads k through raft's log (operation id 2: the checker's only Get).
+// get reads k through raft's log, at random replicas until one answers (operation id 2: the
+// checker's only Get).
 func get(d Deployment, k string) string {
 	return propose(d, kvraft.EncodeOp(2, kvraft.OpGet, k, ""))
 }
 
-// Check is the checker's machine: while a goroutine of its own reconfigures the cluster forever,
-// it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+// Check is the checker's machine: while a goroutine of its own makes random configuration
+// changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
 //
 // That one comparison is a linearizability check: the checker is the only client that writes,
 // and its Get starts after its Put has been answered, so a linearizable store returns "1".
@@ -134,9 +119,24 @@ func Check(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
+	n := len(d.Replicas)
 	go func() {
 		for {
-			reconfigure(d) // one random membership change, at a random replica
+			to := d.Replicas[rand.Intn(n)] // any replica
+			var steps []*pb.ConfChangeSingle
+			for k := rand.Intn(4); k > 0; k-- { // zero to three steps
+				id := uint64(rand.Intn(n)) + 1 // any replica's id
+				switch rand.Intn(3) {          // any kind of step
+				case 0:
+					steps = append(steps, addVoter(id))
+				case 1:
+					steps = append(steps, addLearner(id))
+				default:
+					steps = append(steps, remove(id))
+				}
+			}
+			// any transition; no steps with the automatic one leaves a joint configuration
+			reconfigure(to, steps, rand.Intn(3))
 		}
 	}()
 	put(d, "x", "1")

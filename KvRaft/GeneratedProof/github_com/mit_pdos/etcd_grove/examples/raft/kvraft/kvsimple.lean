@@ -2,9 +2,9 @@
 module
 
 public import Perennial.Proof.ProofPrelude
-public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import KvRaft.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft
 public import KvRaft.GeneratedProof.go_etcd_io.raft.v3.raftpb
+public import Perennial.GeneratedProof.math.rand
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import KvRaft.Code.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple

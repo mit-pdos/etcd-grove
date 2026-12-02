@@ -134,6 +134,11 @@ func check(t *testing.T, d Deployment, started chan<- struct{}) (error, string) 
 	return nil, ""
 }
 
+// anyReplica is a random replica's address.
+func anyReplica(d Deployment) string {
+	return d.Replicas[rand.Intn(len(d.Replicas))]
+}
+
 // status is replica addr's status, if it answers.
 func status(addr string) (kvraft.Status, bool) {
 	b, ok := kvraft.Request(addr, kvraft.ReqStatus, opTimeout, nil)
@@ -171,7 +176,7 @@ func run(t *testing.T, d Deployment) (exercised bool) {
 	// wait for a leader, so that the bootstrap configuration is the one seen first
 	var boot string
 	for start := time.Now(); ; {
-		if s, ok := status(randomReplica(d)); ok && s.Lead != 0 {
+		if s, ok := status(anyReplica(d)); ok && s.Lead != 0 {
 			boot = confKey(s)
 			break
 		}
@@ -195,7 +200,7 @@ func run(t *testing.T, d Deployment) (exercised bool) {
 				return
 			case <-time.After(5 * time.Millisecond):
 			}
-			if s, ok := status(randomReplica(d)); ok && confKey(s) != boot && checking.Load() {
+			if s, ok := status(anyReplica(d)); ok && confKey(s) != boot && checking.Load() {
 				changed.Store(true)
 			}
 		}
@@ -244,7 +249,7 @@ func run(t *testing.T, d Deployment) (exercised bool) {
 		len(d.Replicas), d.Voters, changed.Load(), crashed.Load())
 	// the checker's write reached the replicas
 	for start := time.Now(); ; {
-		s, ok := status(randomReplica(d))
+		s, ok := status(anyReplica(d))
 		if ok && s.Contents["x"] == "1" {
 			break
 		}
