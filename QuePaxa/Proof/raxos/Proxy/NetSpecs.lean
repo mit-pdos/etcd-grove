@@ -66,7 +66,17 @@ theorem hs_decode16 (n : Nat) (hn : n < 65536) :
     apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat]; word
   have key : ∀ x : BitVec 16, BitVec.setWidth 16 (BitVec.setWidth 8 x) |||
       BitVec.setWidth 16 (BitVec.setWidth 8 (x >>> 8)) <<< (8#64) = x := by
-    intro x; bv_decide
+    -- bit by bit (no `bv_decide`: its native-code axiom would enter the trust base)
+    intro x
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [BitVec.shiftLeft_eq']
+    simp only [BitVec.getLsbD_or, BitVec.getLsbD_setWidth, BitVec.getLsbD_shiftLeft,
+      BitVec.getLsbD_ushiftRight]
+    by_cases h8 : i < 8
+    · simp [h8, hi]
+    · simp [h8, hi, show 8 + (i - 8) = i by omega, show i - 8 < 8 by omega]
+      intro _; omega
   have e3 : BitVec.ofNat 16 (n % 256) ||| BitVec.ofNat 16 (n / 256 % 256) <<< W64 8 =
       BitVec.ofNat 16 n := by
     have k := key (BitVec.ofNat 16 n)
