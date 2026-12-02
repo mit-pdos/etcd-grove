@@ -3,6 +3,11 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/openWALFromSnapshot.lean` (b
 Over the WAL's specs at the area's instances (`Open`, `ReadAll.specTerm`, `Close`, `Repair`, `RecordSnapshotDrop`),
 each callee's atomic update committed at once on the WAL directory the restart holds (`au_own`, `au_ownP`), and
 the metadata's decoding (`unmarshalWALMetadata`, the WAL metadata codec of the etcd fork's `d60ae0595`). Lean-first.
+
+**Rests on an unproved callee spec:** `hReadAll : WAL.ReadAll.specTerm` (`WAL__ReadAllTerm.lean`, PROPOSED, not proved:
+`ReadAll`'s proved spec with `errIsTerm err` on its error arm). No axiom states it, and nothing links this proof
+until it is proved: `WAL.ReadAll.spec` is to be strengthened in the WAL's own proof and `specTerm` retired (#50
+7342748408).
 -/
 module
 
