@@ -780,3 +780,26 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   assert the canonical fresh arm (trust base: user). Recommend (ii) if its hypothesis stays readable, else (i)
   with the retirement recorded.
 - Nothing changed in Lean; sorries unchanged (3: P4, A, `clusterStartDCC`); no build needed.
+
+## P4-8 (2026-12-02, agent P4-8 of etcd-grove-03): item (1) in Lean; STOPPED (a design step false in Lean)
+
+**START HERE.**
+- **Done** (`dist/server/MemberBuiltK.lean`, a defs module, imported by nothing yet; built): `memberBuiltLK K s ρ E₀ lg
+  γn id N served m γl` (`memberBuiltL`'s rows, the built row `∃ Er at₀ c₀ x₀, isServerBuiltC .off … (W64 0) at₀ c₀ x₀ N
+  (rnWalTokLM K γrn (srvRAddr s))`, `E.authMode = .off`, no stop keep, no `γk`); `memberBuiltL_K` (`memberBuiltL ={⊤}=∗
+  memberBuiltLK false`, by `isServerBuilt_offC` + `srvStop.slot_intro`: the K = false entry); `memberBuiltLK_split`;
+  `memberUpLK K` (`memberUpL`'s rows, the stop right `∃ dd w, srvStopRight … dd (srvStopReqK K s E ρ dd w)`) with
+  `memberUpLK_false : memberUpLK false ⊢ memberUpL` and `memberUpLK_req`; `wp_Start_builtLK` (`Start.spec` at `K`,
+  `memberBuiltLK K` to `memberUpLK K`).
+- **The finding.** P4-7's "the post differs only in the stop right's `srvStopReqK K`, which `memberUpL` drops" is false:
+  `memberUpL` keeps `∃ dd, srvStopRight … dd` at the default request `srvStopReq` (`MemberLessor.lean:91`), and at
+  `K = true` `Start`'s bag carries `srvStopReq ∗ token γrn.wal.stop` (the token is in the keep, `rnWalTokLM_split`).
+  `srvStopRight` is sealed and a bag's message predicate cannot be weakened, so nothing gives `memberUpL` at `K = true`,
+  and P4's `hServe` (`Serve_dist.specCanon`, auth-off row `memberUpL … γl`) cannot be applied after a keep-mode `Start`.
+- **Needs a decision (etcd-grove-03):** recommended: `Serve_dist.specCanon`'s auth-off row takes `memberUpLK K` (∀ K, or
+  at `K = true`): it is a definition asserted by nothing, used only by P4 (its hypothesis; (A)'s obligation), so no trust
+  change; move `memberUpLK` beside `memberUpL` in `MemberLessor.lean` so the spec need not import `server/`.
+  `Serve_dist.spec` (axiom) stays on `memberUpL` = `memberUpLK false` (`MainLogger.spec`'s run unchanged). Then items
+  (2)-(4) as briefed, the generic run's `Serve` step at `K` (by `Serve_dist.spec` + `memberUpLK_false` at false, by
+  `specCanon` at true).
+- Nothing else changed; sorries unchanged (3: P4, A, `clusterStartDCC`); TCB unchanged (no axiom/opaque/sorry touched).
