@@ -375,7 +375,7 @@ theorem op_collect (γ : QNames) (E : CoPset) (hE : ↑smrN ⊆ E) (x r : GoStri
     (inp : KIn)
     (Φ : KOut → IProp GF) :
     ⊢@{IProp GF} inv smrN (smrInv γ) -∗ £ 2 -∗ opPending γ x inp Φ -∗ opAns γ x r ={E}=∗
-      ∃ o, ⌜r = ansOf inp o ∧ ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil"⌝ ∗ Φ o := by
+      ∃ o, ⌜r = ansOf inp o ∧ ∀ v, o = ⟨true, v⟩ → goodVal v⌝ ∗ Φ o := by
   iintro #Hsmr Hlc HP HA
   ihave ⟨Hlc1, Hlc2⟩ := (lc_split (n := 1) (m := 1)).1 $$ Hlc
   unfold opPending opAns opDone

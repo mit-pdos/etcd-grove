@@ -123,24 +123,38 @@ theorem wp_Gen (c j : w64) :
   wp_apply wp_digit
   have hkey : (go!"key0000" ++ [W8 (uint.Z (W64 48 + x % W64 2 % W64 10))] : GoString).length
       = 8 := rfl
+  have hkasc : asciiStr (go!"key0000" ++ [W8 (uint.Z (W64 48 + x % W64 2 % W64 10))] : GoString) := by
+    intro b hb
+    simp only [List.mem_append, List.mem_singleton] at hb
+    rcases hb with hb | rfl
+    · revert b hb; decide
+    · word
   generalize (go!"key0000" ++ [W8 (uint.Z (W64 48 + x % W64 2 % W64 10))] : GoString) = K
-    at hkey ⊢
+    at hkey hkasc ⊢
   wp_if_destruct
   · wp_apply wp_digit
     wp_apply wp_digits
     have hlen := bstr_len_w64 j
-    generalize opid.bstr (toString (uint.nat j)) = D at hlen ⊢
+    have hDasc : asciiStr (opid.bstr (toString (uint.nat j))) := fun b hb => by
+      have := opid.bstr_digits _ b hb; omega
+    generalize opid.bstr (toString (uint.nat j)) = D at hlen hDasc ⊢
     iapply HΦ
     ipureintro
-    refine ⟨⟨hkey, fun _ => ⟨by simp [kin], ?_⟩, ?_⟩, ?_⟩
+    refine ⟨⟨hkey, fun _ => ⟨by simp [kin], ?_⟩, ?_, hkasc, ?_⟩, ?_⟩
     · intro h
       have := congrArg List.head? h
       simp [kin] at this
     · simp [kin]; omega
+    · intro b hb
+      simp only [kin, List.mem_append, List.mem_singleton] at hb
+      rcases hb with (rfl | rfl) | hb
+      · decide
+      · word
+      · exact hDasc b hb
     · simp [kin]; omega
   · iapply HΦ
     ipureintro
-    refine ⟨⟨hkey, fun h => by simp [kin] at h, by simp [kin]⟩, ?_⟩
+    refine ⟨⟨hkey, fun h => by simp [kin] at h, by simp [kin], hkasc, by simp [kin, asciiStr]⟩, ?_⟩
     simp [kin]; omega
 
 end strs

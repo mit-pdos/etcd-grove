@@ -141,11 +141,20 @@ def ansOf (i : KIn) (o : KOut) : GoString :=
   if i.put then go!"0" ++ i.k ++ go!"ok"
   else if o.found then go!"1" ++ i.k ++ o.v else go!"1" ++ i.k ++ go!"nil"
 
+/-- An ASCII string (so valid UTF-8, which protobuf asks of a proto3 `string`: `msg.asciiOk`). -/
+def asciiStr (s : GoString) : Prop := ∀ b ∈ s, b.toNat < 128
+
 /-- The inputs the kit makes (`Gen`): a key of `keyLen` (8) bytes; a put's value nonempty and not
 `"nil"`; a value of at most 64 bytes (`Gen`'s are `"v" ++ digit c ++ digits j`, at most 22: the
-batches QuePaxa's gRPC messages carry are short, notes/quepaxa-plain-plan.md §8, F1). -/
+batches QuePaxa's gRPC messages carry are short, notes/quepaxa-plain-plan.md §8, F1); the key and
+the value ASCII (`Gen`'s are; the requests and the answers that carry them then marshal: item 7). -/
 def inputOk (i : KIn) : Prop :=
-  i.k.length = keyLen ∧ (i.put → i.v ≠ [] ∧ i.v ≠ go!"nil") ∧ i.v.length ≤ 64
+  i.k.length = keyLen ∧ (i.put → i.v ≠ [] ∧ i.v ≠ go!"nil") ∧ i.v.length ≤ 64 ∧
+    asciiStr i.k ∧ asciiStr i.v
+
+/-- A value the store holds (a put's, `inputOk`'s): nonempty, not `"nil"`, at most 64 bytes,
+ASCII. -/
+def goodVal (v : GoString) : Prop := v ≠ [] ∧ v ≠ go!"nil" ∧ v.length ≤ 64 ∧ asciiStr v
 
 /-- **Executing an input's command is the specification's step**, with the answer `ansOf` of the
 step's answer. -/

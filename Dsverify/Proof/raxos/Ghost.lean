@@ -384,7 +384,7 @@ def smrInv (γ : QNames) : IProp GF :=
         ∃ e, Reg !! x = some e ∧ msg.batchFit (e.batch x)) ∧
       (∀ x o, Res !! x = some o → ∃ c j inp q tok, Reg !! x = some (.op c j inp q tok) ∧
         (execLog (fun y => (Reg !! y).map (RegEntry.batch y)) D).results x = some [ansOf inp o] ∧
-        ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil")⌝ ∗
+        ∀ v, o = ⟨true, v⟩ → goodVal v)⌝ ∗
     ([∗map] x ↦ e ∈ Reg, match e with
       | .nil => iprop(True)
       | .sum => iprop(True)
@@ -404,7 +404,7 @@ request with input `inp`, executed with output `o`, and `r` is `o`'s answer (per
 def opAns (γ : QNames) (x : GoString) (r : GoString) : IProp GF :=
   iprop(∃ (c j : Nat) (inp : KIn) (q tok : GName) (o : KOut),
     ghostMapElem γ.reg x .discard (RegEntry.op c j inp q tok) ∗ opDone γ x o ∗
-    ⌜r = ansOf inp o ∧ ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil"⌝)
+    ⌜r = ansOf inp o ∧ ∀ v, o = ⟨true, v⟩ → goodVal v⌝)
 
 end defs
 

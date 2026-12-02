@@ -34,7 +34,7 @@ def SmrFacts (D : List (List GoString)) (Reg : GMap GoString RegEntry)
         ∃ e, Reg !! x = some e ∧ msg.batchFit (e.batch x)) ∧
       (∀ x o, Res !! x = some o → ∃ c j inp q tok, Reg !! x = some (.op c j inp q tok) ∧
         (execLog (fun y => (Reg !! y).map (RegEntry.batch y)) D).results x = some [ansOf inp o] ∧
-        ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil")
+        ∀ v, o = ⟨true, v⟩ → goodVal v)
 
 /-- Client `c`'s next request id is not registered. -/
 theorem reg_fresh (D : List (List GoString)) (Reg : GMap GoString RegEntry)

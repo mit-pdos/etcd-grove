@@ -254,12 +254,8 @@ theorem validUtf8_ascii_append (a b : List w8) (ha : ∀ c ∈ a, c.toNat < 0x80
     rw [List.cons_append, validUtf8_ascii_cons _ _ hc]
     exact ih (fun d hd => ha d (by simp [hd]))
 
-/-- A put's value as the kit's premise admits it: nonempty, not `"nil"` (stage 3: its UTF-8
-validity is no longer assumed). -/
-def goodVal (v : GoString) : Prop := v ≠ [] ∧ v ≠ go!"nil"
-
 theorem goodVal_of_put (k v : GoString) (hinp : inputOk ⟨true, k, v⟩) : goodVal v :=
-  hinp.2.1 rfl
+  ⟨(hinp.2.1 rfl).1, (hinp.2.1 rfl).2, hinp.2.2.1, hinp.2.2.2.2⟩
 
 theorem cmdPut_cmdOf (inp : KIn) (hinp : inputOk inp)
     (p : GoString × GoString) (h : cmdPut (cmdOf inp) = some p) :

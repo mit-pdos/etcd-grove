@@ -117,7 +117,7 @@ theorem op_register_top (γ : QNames) (c n : Nat) (hcn : c < 6 ∧ n < 20) (inp 
 /-- `op_collect` at the full mask. -/
 theorem op_collect_top (γ : QNames) (x r : GoString) (inp : KIn) (Φ : KOut → IProp GF) :
     ⊢@{IProp GF} inv smrN (smrInv γ) -∗ £ 2 -∗ opPending γ x inp Φ -∗ opAns γ x r ={⊤}=∗
-      ∃ o, ⌜r = ansOf inp o ∧ ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil"⌝ ∗ Φ o :=
+      ∃ o, ⌜r = ansOf inp o ∧ ∀ v, o = ⟨true, v⟩ → goodVal v⌝ ∗ Φ o :=
   op_collect γ ⊤ (by simp) x r inp Φ
 
 /-- `wait_promise` at the program logic's instances. -/

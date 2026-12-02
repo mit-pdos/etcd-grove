@@ -37,7 +37,7 @@ def resultOf (i : KIn) (r : GoString) : KOut :=
   else if r.drop (1 + keyLen) = go!"nil" then ⟨false, []⟩ else ⟨true, r.drop (1 + keyLen)⟩
 
 theorem resultOf_ansOf (i : KIn) (hi : inputOk i) (σ : raxos.pure.Store)
-    (hv : ∀ v, (kvB.step i σ).2 = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil") :
+    (hv : ∀ v, (kvB.step i σ).2 = ⟨true, v⟩ → goodVal v) :
     1 + keyLen ≤ (ansOf i (kvB.step i σ).2).length ∧
       resultOf i (ansOf i (kvB.step i σ).2) = (kvB.step i σ).2 := by
   obtain ⟨put, k, v⟩ := i
@@ -59,7 +59,7 @@ theorem resultOf_ansOf (i : KIn) (hi : inputOk i) (σ : raxos.pure.Store)
       have hd : (go!"1" ++ k ++ w).drop (1 + keyLen) = w := by
         rw [← hk, List.append_assoc, List.drop_append, List.drop_append]; simp
       refine ⟨by simp [ansOf, hk, keyLen], ?_⟩
-      simp only [ansOf, resultOf, Bool.false_eq_true, ↓reduceIte, hd, (hv w rfl).2]
+      simp only [ansOf, resultOf, Bool.false_eq_true, ↓reduceIte, hd, (hv w rfl).2.1]
 
 /-- A result in a batch is no longer than the batch's encoding. -/
 theorem cmd_len_le (b : Batch) (r : GoString) (h : b.cmds = [r]) :

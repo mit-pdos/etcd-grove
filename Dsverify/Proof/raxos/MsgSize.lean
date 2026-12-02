@@ -182,7 +182,7 @@ theorem regBatch_len (x : GoString) (e : RegEntry)
     refine Nat.le_trans (encBatch_len _ 32 (by omega) hx (by simp [RegEntry.batch])
       (fun m hm => by simp [RegEntry.batch] at hm; subst hm; exact hx)) (by omega)
   | op c j inp q t =>
-    obtain ⟨-, -, -, hk, -, hv⟩ := hop c j inp q t rfl
+    obtain ⟨-, -, -, hk, -, hv, -⟩ := hop c j inp q t rfl
     refine Nat.le_trans (encBatch_len _ 73 (by omega) hx (by simp [RegEntry.batch])
       (fun m hm => ?_)) (by omega)
     simp [RegEntry.batch] at hm; subst hm

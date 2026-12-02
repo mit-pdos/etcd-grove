@@ -40,7 +40,7 @@ structure ExecInv (Reg : GMap GoString RegEntry) (Res : GMap GoString (KOut))
     x ∈ es.done
   res_ok : ∀ x o, Res !! x = some o → ∃ c j inp q tok, Reg !! x = some (.op c j inp q tok) ∧
     es.results x = some [ansOf inp o] ∧
-    ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil"
+    ∀ v, o = ⟨true, v⟩ → goodVal v
   store : storeOk es
   puts_good : ∀ p ∈ es.puts, goodVal p.2
   done_ok : ∀ x ∈ es.done, ∃ e, Reg !! x = some e ∧ msg.batchFit (e.batch x)
@@ -190,7 +190,7 @@ theorem execInv_init (Reg : GMap GoString RegEntry) (Res : GMap GoString (KOut))
     (h5 : ∀ x ∈ (execLog (regB Reg) D).done, ∃ e, Reg !! x = some e ∧ msg.batchFit (e.batch x))
     (h6 : ∀ x o, Res !! x = some o → ∃ c j inp q tok, Reg !! x = some (.op c j inp q tok) ∧
         (execLog (regB Reg) D).results x = some [ansOf inp o] ∧
-        ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil") :
+        ∀ v, o = ⟨true, v⟩ → goodVal v) :
     ExecInv Reg Res (execLog (regB Reg) D) := by
   refine ⟨h4, h6, execLog_storeOk _ _, ?_, h5⟩
   intro p hp
@@ -492,7 +492,7 @@ theorem ans_of_res (γ : QNames) (Reg : GMap GoString RegEntry)
     (Res : GMap GoString (KOut)) (x : GoString) (o : KOut) (c j : Nat)
     (inp : KIn) (q tok : GName)
     (hR : Reg !! x = some (.op c j inp q tok)) (hRes : Res !! x = some o)
-    (hv : ∀ v, o = ⟨true, v⟩ → v ≠ [] ∧ v ≠ go!"nil") :
+    (hv : ∀ v, o = ⟨true, v⟩ → goodVal v) :
     ⊢@{IProp GF} ([∗map] x ↦ e ∈ Reg, ghostMapElem γ.reg x .discard e) -∗
       ([∗map] x ↦ o ∈ Res, ghostMapElem γ.res x .discard o) -∗ opAns γ x (ansOf inp o) := by
   iintro Hre Hse
