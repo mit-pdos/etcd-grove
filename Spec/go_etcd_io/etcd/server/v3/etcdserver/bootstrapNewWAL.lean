@@ -31,12 +31,12 @@ WAL record `bw` (the logger, the WAL, no WAL read: `haveWAL` false, no hard stat
 or metadata) and the WAL opened by `wal.Create` with the member's metadata (`wal.bootOk cfg
 bc.nodeID cid bw.w`).
 
-Why it is true of Go: `MustMarshalMessage(&Metadata{NodeID: &nodeID, ClusterID: &cid})` (`:718-723`;
-`cl.cl.ID()` reads `c.cid`) is protobuf-go's encoding of the two set fields (`walMetaEnc`), then
-`wal.Create(cfg.Logger, cfg.WALDir(), metadata)` (`:724`) in the dedicated WAL directory (`WALDir()`
+Why it is true of Go: `marshalWALMetadata(uint64(cl.nodeID), uint64(cl.cl.ID()))` (`:870`; `cl.cl.ID()`
+reads `c.cid`; the etcd fork `d60ae0595`, `walmetadata.go`) writes protobuf's encoding of `Metadata`'s two
+set fields (`walMetaEnc`), then `wal.Create(cfg.Logger, cfg.WALDir(), metadata)` (`:871`) in the dedicated WAL directory (`WALDir()`
 is `DedicatedWALDir`, non-empty, `config.go:302-307`) of the fresh area, which succeeds there (its
 failure is `lg.Panic`, excluded by the area's facts, `walAreaFresh`); `cfg.UnsafeNoFsync` false, so
-no `SetUnsafeNoFsync`; then `&bootstrappedWAL{lg: cfg.Logger, w: w}` (`:731-734`). -/
+no `SetUnsafeNoFsync`; then `&bootstrappedWAL{lg: cfg.Logger, w: w}` (`:878-881`). -/
 abbrev bootstrapNewWAL.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Loc) (bc : bootstrappedCluster)
     (dq dqc : DFrac) (cid : w64),
