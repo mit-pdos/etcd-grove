@@ -37,7 +37,7 @@ variable [gA : examples.gryffnet.Assumptions] [net.rpc.Assumptions] [net.http.As
 local notation "kpkg" => pkg_id.gryff.examples.gryffnet
 
 /-- **`Master(d)`** on the well-formed deployment the proof is about. -/
-abbrev Master.spec [GryffCfg] [RA : RpcHttpAddr GF] : Prop :=
+abbrev Master.spec [Perennial.gryff.model.GrN] [GryffCfg] [RA : RpcHttpAddr GF] : Prop :=
   ∀ (γ : GryffNames GF) (v : gryff.examples.gryffnet.Deployment),
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ gryff_dist.deployRepr v GryffCfg.cfgD ∗
       serverBoot (GF := GF) ∗ ⌜threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64⌝ ∗
@@ -45,9 +45,9 @@ abbrev Master.spec [GryffCfg] [RA : RpcHttpAddr GF] : Prop :=
     (App (Val (@! gryff.examples.gryffnet.Master)) (Val #v))
   {{ RET #(); True }}
 
-/-- **`Replica(d, i)`**, replica `i < 3` of the well-formed deployment the proof is about. -/
-abbrev Replica.spec [GryffCfg] [RA : RpcHttpAddr GF] : Prop :=
-  ∀ (γ : GryffNames GF) (i : Nat) (v : gryff.examples.gryffnet.Deployment), i < 3 →
+/-- **`Replica(d, i)`**, replica `i < model.nR` of the well-formed deployment the proof is about. -/
+abbrev Replica.spec [Perennial.gryff.model.GrN] [GryffCfg] [RA : RpcHttpAddr GF] : Prop :=
+  ∀ (γ : GryffNames GF) (i : Nat) (v : gryff.examples.gryffnet.Deployment), i < model.nR →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ gryff_dist.deployRepr v GryffCfg.cfgD ∗
       serverBoot (GF := GF) ∗ ⌜threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64⌝ ∗
       serverShare γ (i + 1) ∗ gryffGlobals ∗ bootProph ∗ threadTok }}

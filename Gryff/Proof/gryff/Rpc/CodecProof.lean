@@ -24,7 +24,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.mit_pdos.perennial.goose.model.strings (wp_string_len)
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [examples.gryffnet.Assumptions]
@@ -1983,7 +1983,7 @@ end proof
 /-! ## The receivers -/
 
 section rcvproof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [net.rpc.Assumptions] [π : NetProtoGS]
 variable [examples.gryffnet.Assumptions]

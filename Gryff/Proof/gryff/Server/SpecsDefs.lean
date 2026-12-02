@@ -4,7 +4,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/Server/SpecsDefs.lean (
 The sealed predicates of the server side's cross-package specs (stage 1 interface; the specs are
 in `Server/Specs.lean`, which imports this module and `Server/SpecsReq.lean`).
 
-* `registeredAs γ k id nodes` (persistent): replica node `k` (0, 1, 2 for nodes 2, 3, 4)
+* `registeredAs γ k id nodes` (persistent): replica node `k < nR`
   registered with the master, which made it replica `id` of the deployment whose replica list
   (registration order) is `nodes`; every replica agrees on `nodes` (`registeredAs_agree`).
 * `masterOk γ m`, `replicaOk γ rep` (persistent): a master, a replica, as their packages build
@@ -36,7 +36,7 @@ open gryff.boot (gryffGlobals bootProph)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section preds
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 @[irreducible] def registeredAs (_γ : GryffNames GF) (_k : Nat) (_id : w64)
@@ -49,7 +49,7 @@ instance registeredAs_persistent (γ : GryffNames GF) (k : Nat) (id : w64)
   unfold registeredAs; infer_instance
 
 /-- Every replica registered as `id` with the replica list `nodes` agrees on `nodes`; `nodes`
-is the three replicas' addresses in some order, `nodes[id]` is the caller's own, and the
+is the replicas' addresses in some order, `nodes[id]` is the caller's own, and the
 registration fixes the node's id (R11: Gryff's per-replica ghost state is keyed by node). -/
 theorem registeredAs_facts (γ : GryffNames GF) (k : Nat) (id : w64)
     (nodes : List GoString) :
@@ -60,14 +60,9 @@ theorem registeredAs_facts (γ : GryffNames GF) (k : Nat) (id : w64)
   iintro ⟨%hk, ⟨-, %Hf⟩, #Hid, -⟩
   iframe Hid
   ipureintro
-  have h1 : replicaAddrs = [addrOf 0, addrOf 1, addrOf 2] := rfl
   have h2 : replicaAddrs[k]? = some (addrOf k) := by
-    rcases k with _|_|_|k
-    · rfl
-    · rfl
-    · rfl
-    · omega
-  rw [h2, h1]
+    unfold replicaAddrs; simp [hk]; rfl
+  rw [h2]
   exact Hf
 
 /-- D13: a registered replica knows every replica id's prediction (`predsSet`), its own being its
@@ -76,7 +71,7 @@ node's recorded one (`regPred`: `predIs γ k ws ∗ predIdIs γ id ws`), and the
 theorem registeredAs_preds (γ : GryffNames GF) (k : Nat) (id : w64)
     (nodes : List GoString) :
     registeredAs γ k id nodes ⊢
-      ⌜k < 3⌝ ∗ regReady γ.deploy k id nodes ∗ predsSet γ.proto ∗
+      ⌜k < model.nR⌝ ∗ regReady γ.deploy k id nodes ∗ predsSet γ.proto ∗
         regPred γ.proto (uint.nat id) k := by
   unfold registeredAs registeredAsDef
   iintro ⟨%hk, #Hr, -, #Hps, #Hrp⟩
@@ -92,7 +87,7 @@ theorem registeredAs_agree (γ : GryffNames GF) (k1 k2 : Nat) (id1 id2 : w64)
 end preds
 
 section specdefs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [net.rpc.Assumptions] [RA : RpcHttpAddr GF] [net.http.Assumptions]
 
@@ -126,9 +121,9 @@ def nodeProph (γ : GryffNames GF) (k : Nat) : IProp GF :=
 open github_com.goose_lang.primitive (ProphId) in
 /-- What `NewReplica` needs for replica id `id` from D13: `traceProph`'s prophecy as replica id
 `id`'s lock invariant holds it at the empty trace, the replica id's start resources (its trace's
-half at `[]`, its receiving cursors), and all three predictions. -/
+half at `[]`, its receiving cursors), and all `nR` predictions. -/
 def replicaReady (γ : GryffNames GF) (id : w64) : IProp GF :=
-  iprop(∃ (p : ProphId) (hid : uint.nat id < 3),
+  iprop(∃ (p : ProphId) (hid : uint.nat id < model.nR),
     globalAddr gryff.src.gryff.traceProph ↦□ p ∗ replicaProph γ.proto ⟨uint.nat id, hid⟩ p [] [] ∗
       idSlotRes γ.proto ⟨uint.nat id, hid⟩ ∗ predsSet γ.proto)
 
@@ -159,11 +154,11 @@ theorem replica_ready_intro (γ : GryffNames GF) (k : Nat) (id : w64)
         slotClaimTok γ.proto k ∗ nodeProph γ k ⊢ |={⊤}=> replicaReady γ id := by
   iintro ⟨#Hdep, #Hreg, Hc, Hnp⟩
   icases registeredAs_preds γ k id nodes $$ Hreg with ⟨%hk, #Hr, #Hps, #Hrp⟩
-  ihave %Hrf : ⌜nodes.length = 3 ∧ nodes[uint.nat id]? = some (addrOf k)⌝ $$ []
+  ihave %Hrf : ⌜nodes.length = model.nR ∧ nodes[uint.nat id]? = some (addrOf k)⌝ $$ []
   · unfold regReady
     icases Hr with ⟨-, %Hf⟩
-    ipureintro; exact ⟨Hf.1.length_eq, Hf.2⟩
-  have hid : uint.nat id < 3 := by
+    ipureintro; exact ⟨by simpa using Hf.1.length_eq, Hf.2⟩
+  have hid : uint.nat id < model.nR := by
     have h := Hrf.2
     rw [← Hrf.1]
     exact (List.getElem?_eq_some_iff.mp h).1
