@@ -10,8 +10,8 @@ What P4's boot does before it calls `NewServer` by the crash-aware law (`NewServ
 * `srvKeepFirst_alloc`: a first start's slot, allocated at `.first false false false` from the WAL's fresh slot,
   raft's initial state and vacancy (armed: `nodeVacant_arm`, the vacancy for the law, the crash token for the slot)
   and the snapshot directory's empty map (`memberSlice`'s rows), with the slot's crash token for the crash handler;
-* `srvKeepRestart_alloc` (P4-5): a restart's slot at `.restart false false` (raft's state and the vacancy's crash
-  token, the snapshot keep, the spine, the closed backend's keep).
+* `srvKeepRestart_alloc` (P4-5; P4-6: what the image gives directly): a restart's slot at `.restart false false`
+  (raft's state and the vacancy's crash token, the snapshot keep).
 -/
 module
 
@@ -111,20 +111,19 @@ and the closed backend's keep at the restart's witnesses `k` (whose facts and ke
 No WAL area keep: before `newRaftNode` the slot holds none (`srvKeepAt`). -/
 theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (S : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (k : SrvKN GF) (x : CrashNames) (E : CoPset)
-    (hk : srvKNOk γ id dd k) (hkr : kr (.restart false false) k) :
-    £ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗ srvSnapKeepK k dd ∗
-      osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k ⊢ |={E}=>
+    (hk : srvKNSnapOk γ id k) (hkr : kr (.restart false false) k) :
+    £ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗ srvSnapKeepK k dd ⊢ |={E}=>
       ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.restart false false) ∗ token (GF := GF) γt := by
-  iintro ⟨Hlc, Hrs, Hct, Hsn, Hsp, Hkc⟩
+  iintro ⟨Hlc, Hrs, Hct, Hsn⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr
-    hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn Hsp Hkc] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
-  · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
+    hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+  · simp only [srvKeepAt]
     iexists k
     isplitr
     · ipureintro; exact ⟨hk, hkr⟩
-    iframe Hsn Hsp Hkc Hrs
+    iframe Hsn Hrs
     iexists x; iexact Hct
   imodintro
   iexists γph, γt

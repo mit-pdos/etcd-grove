@@ -164,6 +164,16 @@ def srvKNOk (γ : SrvRaft) (id : w64) (dd : GoString) (k : SrvKN GF) : Prop :=
     config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] ∧
     ∀ i, PathFits (snap.snapDBPath (config.snapDirOf dd) i)
 
+/-- **A restart's witness before `newRaftNode`** (P4-6): the run's names agree with member `id`'s raft names `γ` up
+to the request registry, and its snapshot directory's names are the member's (all `srvKeepAt`'s `.restart false _`
+phase needs: the image gives no WAL or backend names). -/
+def srvKNSnapOk (γ : SrvRaft) (id : w64) (k : SrvKN GF) : Prop :=
+  (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γ.snapLoc id = some k.γd
+
+theorem srvKNOk.snapOk {γ : SrvRaft} {id : w64} {dd : GoString} {k : SrvKN GF} (h : srvKNOk γ id dd k) :
+    srvKNSnapOk γ id k :=
+  ⟨h.1, h.2.2.2.1⟩
+
 /-! ## The keep slot (§9, as revised by Revision 1, §R1.3) -/
 
 /-- The keep slot's phase: a first generation's (`node`: raft's state moved into `rnDurInvK`; `snap`: the
@@ -224,13 +234,17 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
           ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h ∧ k.νk = νk ∧ k.γm = γm⌝ ∗
           osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
        else True))
-  | .restart n o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart n o) k⌝ ∗
-      -- (P4-5) before `newRaftNode` no WAL area keep: the image's WAL files are `NewServer`'s (`walFilesC` holds
-      -- no `walInv`; the restarted area's invariant is `bootstrap`'s), the WAL's own keep comes with raft's
-      (if n then srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h
-       else raftState γ.cl id Sr ∗ ∃ x, nodeCrashTok γ.cl id x) ∗
+  | .restart true o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart true o) k⌝ ∗
+      (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
       srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k))
+  -- (P4-5, P4-6: decided by etcd-grove-03) before `newRaftNode`, only what the image gives directly: raft's state
+  -- `Sr` with the vacancy's crash token and the snapshot directory's keep, at a witness whose snapshot names are
+  -- the member's (`srvKNSnapOk`). No WAL area keep (the image's WAL files are `NewServer`'s: `walFilesC` holds no
+  -- `walInv`), no backend keep or spine (the image has neither `Kbc k` nor the geometry `srvKNOk` names): those
+  -- come in with raft's, at `.restart true _`; a crash before then restarts from the image (B4).
+  | .restart false o => iprop(∃ k : SrvKN GF, ⌜srvKNSnapOk γ id k ∧ kr (.restart false o) k⌝ ∗
+      raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeepK k dd)
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k)

@@ -568,9 +568,9 @@ arm at the data directory's state `ds` with its keep-dependent rows in the slot 
   snapshot map's authority);
 - crash: before, the image without the slot's rows (`srvCrashImageRest`), the slot at a restart key
   `srvKeyR ρo γm D` and the image's raft state `S`, and half of its phase at `.restart false false` (whose content
-  is raft's state `S` with the vacancy's crash token, the WAL area's keep, the snapshot directory's keep, the spine
-  and the closed backend's keep; P4-5: raft's crash-aware durability moves in only once `NewServer` opened the
-  WAL, at `.restart true _`);
+  is what the image gives directly: raft's state `S` with the vacancy's crash token and the snapshot directory's
+  keep; P4-5/P4-6: raft's crash-aware durability, the WAL area's keep, the spine and the backend's keep move in
+  only once `NewServer` opened the WAL, at `.restart true _`);
 - both: on success, half of the phase at `.restart true true` and the keep row's facts (`srvKeepRowF`); on error,
   half of the phase at some phase.
 Today's arms (`specArmF_dist`, `specArmC_dist`) are the same text at the rows in the triple.
