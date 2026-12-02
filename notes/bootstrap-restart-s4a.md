@@ -23,6 +23,11 @@ repository's specs, not bugs in etcd.
   a record carrying unknown fields, which a snapshot record written by a newer-version leader can.
 - `raftpb.ConfState.String.spec` (over `csOptCC`) and `proto.SizeSnapshot.spec` (over `ownSnapCC`) are PROPOSED,
   also at the wire content. Each only reads the message and returns some string or number, logged only.
+- (2026-12-02, the canonical `bootstrapBackend`) `bootstrapBackend.existHolds.law` (`BootBackendLaws.lean`, spec
+  `bootstrapBackendExistHolds`), TEMPORARY like `existFree`: on a name holding `D` (`fileHolds`), `fileutil.Exist`
+  answers some `b`, `false` only with no file (`D = ∅`). A hypothesis of `bootstrapBackend.wp_proofR`; a `?` entry
+  once linked.
+- `schema.Validate.spec`, PROPOSED (a callee of the restart arm, `?` once linked): over a reader slot, given back.
 
 ## Blocker for `bootstrapBackend`'s restart arm (the canonical spec): resolved by "The CI-pair change" below
 
@@ -47,8 +52,12 @@ backend, or the boot window has a load rule of its own. Neither is in S4-A's rem
   `ci`, so the state is `⟨0, π0.m0.1, 0, false⟩`, `k = 0`. `recoverSnapshot`'s post gives
   `k = if beExist then π0.m0.1 else 0`. `bootOkR` should accept a `bootWinSt` state here.
 - The deferred `be.Close()` on `bootstrapBackend`'s error paths does not arise in `recoverSnapshot` itself.
-  It is `bootstrapBackend`'s concern.
-- The restart arm also needs an existence law for `Exist` on `fileHolds p D`: with `b = false`, `D = ∅`.
+  It is `bootstrapBackend`'s concern (done, gap 4: "The canonical `bootstrapBackend`" below).
+- The restart arm also needs an existence law for `Exist` on `fileHolds p D`: with `b = false`, `D = ∅`
+  (done: `bootstrapBackend.existHolds.law`, named).
+- `recoverSnapshot.spec`'s old-backend mirror half came out of `W0` (in the server the store's `mvccW`, which holds
+  none: unsatisfiable); since 2026-12-02 it comes out of `Pk0` (the batch lock's `batchLockInv`), and the stopped
+  view is returned without `Pk0`.
 
 ## Linking
 
@@ -189,7 +198,7 @@ So the cache is unloaded (`k = 0`) with a nonzero stored index, which the old `H
   right disjunct (`srvCIP` from the pair and the boot index) instead of `stLoaded_self_k0`. After a load the
   state is loaded and the supply is `ciLoadSup_of_loaded`.
 
-## Not done in this pass: the canonical `bootstrapBackend.spec`
+## The canonical `bootstrapBackend.spec` before it was proved (history; done: the last section)
 
 The canonical spec with both `haveWAL` arms (with `spec_fresh` and gap 4's deferred `Close`) is not stated yet.
 It needs the restart arm proved first; otherwise `bootstrap`'s first start would again rest on an unproved
@@ -236,3 +245,27 @@ gathering is not written yet.
 
 **`bootOkR`'s `Hthr` (`k = j`)**: settled by AR-9 (the section above): `Hthr` now admits `k = 0` with the load's
 supply, and `loopOk` no longer requires `stLoaded`.
+
+## The canonical `bootstrapBackend` (2026-12-02, branch `s4a-canon/2026-12-02`): done, unlinked
+
+- `Spec/.../etcdserver/bootstrapBackendR.lean`: `bootstrapBackend.specR` (the restart arm, `haveWAL = true`) and
+  `bootstrapBackend.specCanon := spec ∧ specR`. Pre: `bootstrapBackend.spec`'s configuration premises plus
+  `recoverSnapshot`'s (WAL area, `storage.snapOpensOk`), the backend's name holding the image `D` (meta keys `m0`)
+  with its pair fact (`⌜m0.1 = 0⌝ ∨ □ srvCIPair`), `walFilesR` and the area's share, and, above the base index,
+  the snapshot's database held over `Ds` (meta keys `ms`, at the base) with its pair fact. Post: an error, or the
+  record with the snapshot at the base pair, `bootBackendRowsR` (`BootBackendR.lean`: `bootBackendRows` with
+  AR-9's `Hthr`), `bootBackendNew` over the held data `Dn`, a write-back token, the WAL files back,
+  `beExist' = false → D = ∅`, and the skip (`Dn = D`, `γA.m0 = m0`, the snapshot database still held) or the
+  recovery (`Dn = Ds`, `γA.m0 = ms`, `R'`, the rename's durability).
+- `Proof/.../etcdserver/bootstrapBackendR.lean`: `bootstrapBackend.wp_proofR : specR`, no `sorry`, and
+  `bootstrapBackend.spec_fresh : specCanon → spec` (`And.left`). The load at `:273` uses the supply `boot_mint`
+  gives after the boot swap; `recoverSnapshot` is called with `Rh` = the open token's pool (the slot lent when
+  `beExist`, else held), the snapshot database's wand, `bPath` and the recovery's fresh ghost names; inside the
+  wand the new backend's `snap_create`/`openPre` are built. Gap 4: on `recoverSnapshot`'s error and on
+  `Validate`'s (both arms), `bOpen γB 1` is gathered (the pool plus the slot) and the deferred `Close` runs with
+  `commitReq_true`. In the recovery the boot index is minted at the new names before `boot_end` (the
+  `!beExist` case's `k = 0` supply).
+- `BootKB.lean` (defs): `bootKB`, `bootP`, `bootKB_P`, `fileHolds_of_fileFree` moved out of the first start's proof
+  module (names and statements unchanged), so that the restart's proof imports no proof module.
+- Linking: `specR` is not linked (`recoverSnapshot` is not linked in the server `Link`, above); the first start
+  keeps its linked `bootstrapBackend.wp_proof`. S5 links `wp_proofR` with `recoverSnapshot`.
