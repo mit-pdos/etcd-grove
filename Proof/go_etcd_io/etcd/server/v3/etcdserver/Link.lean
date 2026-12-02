@@ -269,6 +269,7 @@ public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ShouldDiscover
+public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__SnapDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__VerifyBootstrap
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__hasLocalMember
@@ -670,6 +671,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.BackendHooks__SetConfState
 public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendHooks
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.syncDir
 public import Proof.strconv.FormatBool
 public import Proof.strconv.FormatUint
@@ -1871,6 +1873,10 @@ theorem config.ServerConfig.wp_PeerDialTimeout :
 theorem config.ServerConfig.wp_ShouldDiscover :
     config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.ShouldDiscover.wp_proof
+
+theorem config.ServerConfig.wp_SnapDir :
+    config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG) :=
+  config.ServerConfig.SnapDir.wp_proof filepath.wp_Join config.ServerConfig.wp_MemberDir
 
 theorem config.ServerConfig.wp_hasLocalMember :
     config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG) :=
@@ -3886,6 +3892,10 @@ theorem wp_newestSnapshotEntry :
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
+
+theorem storage.wp_RecoverSnapshotBackend :
+    storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndex zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
 
 theorem wp_walMetaReadVarint :
     walMetaReadVarint.spec (GF := GF) (hG := hG) :=
