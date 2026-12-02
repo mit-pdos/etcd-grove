@@ -61,7 +61,7 @@ theorem membership.RaftCluster.Version.wp_proof
       | false => ipureintro; rfl
       | true =>
         simp only [↓reduceIte]
-        ihave %Hle := monoNatLbOwn_valid γcv 1 n 1 $$ Ha Hk
+        ihave %Hle := monoNatLbOwn_valid γcv (1 : Qp).half n 1 $$ Ha Hk
         obtain ⟨_, rfl⟩ := Hn
         omega
     wp_method_call
@@ -92,7 +92,7 @@ theorem membership.RaftCluster.Version.wp_proof
     · exact absurd Hxv Hbad.1
     obtain ⟨rfl, Hvnn⟩ := Hv
     wp_auto
-    ihave #Hlb := monoNatLbOwn_get γcv 1 n $$ Ha
+    ihave #Hlb := monoNatLbOwn_get γcv (1 : Qp).half n $$ Ha
     wp_method_call
     wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm Hvp Ha]

@@ -625,10 +625,11 @@ abbrev clusterBkIface (mbl : Loc) : GoInterface :=
   interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty)
     #mbl
 
-/-- **The cluster `c` is on the real backend at `be`** (D22 receiver epochs, S7e, 2026-10-23; not
-persistent): its `be` field, owned (no lock guards it: the apply thread is its only reader and
-writer, `SetBackend` included), a schema membership backend over `be` with a logger (read-only). -/
-def clusterBeOn (c be : Loc) : IProp GF :=
+/-- **The cluster `c`'s `be` field is on the real backend at `be`** (D22 receiver epochs, S7e,
+2026-10-23, then named `clusterBeOn`; not persistent): its `be` field, owned (no lock guards it: the
+apply thread is its only reader and writer, `SetBackend` included), a schema membership backend over
+`be` with a logger (read-only). -/
+def clusterBeField (c be : Loc) : IProp GF :=
   iprop(∃ (mbl lg : Loc), ⌜lg ≠ null⌝ ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster go!"be" c ↦
       clusterBkIface mbl ∗
@@ -636,6 +637,14 @@ def clusterBeOn (c be : Loc) : IProp GF :=
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
         #be : GoInterface) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"lg" mbl ↦□ lg)
+
+/-- **The cluster `c` is on the real backend at `be`, with the apply thread's share of its version
+slot** (not persistent): its `be` field (`clusterBeField`) and (AR-8, 2026-12-02,
+`notes/axiom-review/recover-translated.md`) the apply thread's half of the lock's version counter
+(`membership.rcVerApp`), which the writers of `c.version` (`SetVersion`, `Recover`) take with the
+field. -/
+def clusterBeOn (c be : Loc) : IProp GF :=
+  iprop(clusterBeField c be ∗ membership.rcVerApp c)
 
 /-- **The membership buckets of an image good for the cluster `c`** (opaque, a premise about the
 images a member applies; D22 receiver epochs, S8d, W6, 2026-10-25): the `members`,
