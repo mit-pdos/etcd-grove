@@ -15,6 +15,8 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 theorem msb_of_toInt {b : w32} (h : 0 ≤ b.toInt) : b.msb = false := by
   rw [BitVec.toInt_eq_msb_cond] at h
   cases hm : b.msb

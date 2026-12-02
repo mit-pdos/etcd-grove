@@ -132,8 +132,8 @@ theorem rinv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RS
           exact w2st_shrink a (by rw [b]; exact Shrinks.rfl') (by rw [d]; exact Shrinks.rfl') hops h
     · -- the `Write2`s are sent
       have hid : m2.replicaId = rid32 i := by rw [hm2c]; exact hW.1.id i
-      have hsent : ∀ j, sentR j [.send 0 (.write2 m2), .send 1 (.write2 m2), .send 2 (.write2 m2)]
-          = [.write2 m2] := fun j => sentR_three' _ j
+      have hsent : ∀ j, sentR j (sendAll (.write2 m2))
+          = [.write2 m2] := fun j => by rw [sendAll_three]; exact sentR_three' _ j
       have hu := (hW.1.ops ow how)
       refine ⟨msgs_step hs hm (fun R => ?_) (fun o ho => Or.inl (hops ▸ ho)) (fun j x hx => ?_),
         hrr, fun ow' how' v' hv' => ?_⟩

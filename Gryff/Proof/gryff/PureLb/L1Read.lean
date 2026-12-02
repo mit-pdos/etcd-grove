@@ -113,7 +113,7 @@ theorem read_reply_tag {l : List Label} {cn : Cfg gNet} (hrun : GRun (Cfg.init g
         stepWrite1Reply_some hk hwv hwa (hM o.r _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp at hx
+      · simp [sendAll_three] at hx
   · -- a write's `Write2Reply` short-circuits the read
     cases hk : (stR cn o.r).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx
