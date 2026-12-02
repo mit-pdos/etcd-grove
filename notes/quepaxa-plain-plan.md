@@ -1344,6 +1344,42 @@ off `quepaxa-port` `bb5cd96824`, 2026-12-02; not landed; each a building commit,
   (`Start*` over `d`'s wildcards from `portAlone`, the instance `⟨d, hD⟩` from `by_cases hD : d.WF`),
   `ProgsLinked`, the `TopLevelRobustness` proof, the collection, boottable, gates (§8 h98's list).
 
+**Step 6 progress, continued (helper h102, same branch, 2026-12-02; not landed).**
+
+- **(3) done** (commit `7f90f1ae6c`): the driver over the deployment, adapted from the old `Kit*.lean`
+  (renamed by content, `old/quepaxa-driver/` then deleted): `ClientSpec.lean` (old `Kit.lean`: `qR`,
+  the shares `sharedRes`/`orchRes`/`clientRes`/`serverRes`, `ticketsOf c` over `1..nS`, the entry
+  points' specs `Orch.spec`/`Client.spec`/`Server.spec` over `QpCfg.cfgD` with `deployRepr`, and their
+  `specBad`s, `omit [QpCfg]`), `Codec`/`CodecFn` (unchanged), `Await` (`awaitConf(addr, ns, ch)`,
+  `decode(b, ns)` at `ns = nS` from `c.ok`; `cconfProto_of_shared`/`confProto_of_shared`), the client
+  (`ClientWire`, `Conn`: `frOk b := batchFit b ∧ b.id.length ≤ 32`, `wp_send` takes the id bound
+  (h101's `proxyInProto` obligation), the handshake for names below `2^16`; `Sys`: `nc` field,
+  `ticketsFromL` over `1..nS`; `Recv`: `after_framesFit`; `Op`: `opId_len` (≤ 32 bytes), the stagger
+  `nC·1000+1`; `NewClient`: `d.Clients[c]`, the replicas from `for _, sv := range d.Servers`;
+  `ClientProof`: `WellFormed`, the index check, `runClient` inline), `OrchProof` (`wp_Configure_of`
+  over `d.Clients` then `d.Servers`, `Orch.wp_proof`: `WellFormed`, `choose(nS)`, `serveAddrs(d)`,
+  `Gens(nC)`), `ServerProof` (`WellFormed`, index check, `awaitConf`, `runReplica` inline over
+  `wp_config`), `EntryBad.lean` (rabia's). Helper lemmas `slice_idx`, `len_eq_w64`, `lt_of_lt_len`,
+  `not_lt_eq` (`NewClient.lean`). **Hazard found**: an `omega` inside a long Iris proof under the
+  section `variable [QpCfg]` produced a kernel error (`application type mismatch` on an abstracted
+  `_proof_1_*`); the fix is to state the arithmetic facts before `wp_start` (`hnC32`, `hk1`, …).
+- **(4) done** (commit `97e28f11cc`): `StartGhost` over `QpCfg`; `Start.lean`: the listed addresses
+  `listedAddrs` (every address of `d` but the proxies' and recorders', `addrs_perm` a permutation of
+  `d.addrs` with `d.wildAddrs`), the wildcards `wildLis` (`= d.wildAddrs.map wildOf`), the bridge's side
+  conditions from `WF` (`wildLis_pairwise` from `WF.alone`, `wildLis_disj` from `WF.lisAccepts_wild`),
+  `net_setup`, `qp_start`; `BootTable.lean` (`etc/gen-driver-boottable.py` entry `quepaxa`),
+  `BootLinked.lean` (rabia's); `Link.lean` (`EtcdGrove.quepaxa`: `wp_WellFormed`, `wp_Orch`,
+  `wp_Client`, `wp_Server`, `wp_*_bad`); `ProgsLinked.lean` (rabia's form); `TopLevelRobustness.lean`:
+  **`quepaxa_robust` proved** (`by_cases hD : d.WF`; `robust_of_distProtoLisRB` at
+  `listedAddrs`/`wildLis`, or `robust_of_distProtoRB` at no address). `#print axioms`: no `sorryAx`;
+  exactly §9's list plus go-redis's initializer (Q8). h101's `hs_decode16` used `bv_decide`, whose
+  native-evaluation axiom (`hs_decode16._native.bv_decide.ax_1_9`) reached the result: re-proved bit by
+  bit.
+- **(5)**: collection `etc/tcb-collections/quepaxa.txt` (was `dsv-quepaxa.txt`, roots
+  `^QuePaxa/Proof/raxos/`), the old statement's line out of `etc/iris-premise-baseline.txt`,
+  CLAUDE.md's part entry, `old/quepaxa-driver/` deleted; `origin/lean` merged (Perennial
+  `9e7bd1791`), generated files regenerated.
+
 ## 9. The axioms
 
 Checked against `origin/lean` `166b9fdfab` (Perennial pin `d76fe0fd5`). Every name below either exists

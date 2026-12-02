@@ -2775,7 +2775,8 @@ def dsv_kits():
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         # (the generator, the experiment scripts' proxy and the run-analysis scripts: etc/dsv/README.md)
         if not f.endswith(".py") or f.startswith("_") or f in ("kitgen.py", "proxy.py", "tokens.py",
-                                                                "backtrack.py", "parallel.py", "compare.py"):
+                                                                "backtrack.py", "parallel.py", "compare.py",
+                                                                "rundone.py"):
             continue
         spec = importlib.util.spec_from_file_location("dsv_kit_" + f[:-3], os.path.join(d, f))
         m = importlib.util.module_from_spec(spec)
