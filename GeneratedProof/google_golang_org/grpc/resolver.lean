@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.google_golang_org.grpc.attributes
 public import GeneratedProof.google_golang_org.grpc.serviceconfig
+public import GeneratedProof.net.url
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.resolver
 
@@ -496,12 +497,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
 noncomputable instance Target_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.resolver.Target :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.resolver.Target where
+  typedPointstoDef l v dq := iprop(
+    "URL" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Target_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.resolver.Target google_golang_org.grpc.resolver.Target.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.resolver.Target google_golang_org.grpc.resolver.Target.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Target_access_load_URL (l : Loc) (v : google_golang_org.grpc.resolver.Target) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Target_access_store_URL (l : Loc) (v : google_golang_org.grpc.resolver.Target) (URL' : _root_.Perennial.net.url.URL) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) URL' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with URL' := URL' } : google_golang_org.grpc.resolver.Target) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Target

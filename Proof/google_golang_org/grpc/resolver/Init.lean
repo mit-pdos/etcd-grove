@@ -11,6 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.google_golang_org.grpc.attributes.Init
 public import Proof.google_golang_org.grpc.serviceconfig.Init
+public import Proof.net.url.Init
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -38,7 +39,7 @@ variable [package_sem : _root_.Perennial.google_golang_org.grpc.resolver.Assumpt
 
 namespace google_golang_org.grpc.resolver
 
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.resolver get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -51,8 +52,9 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_auto
   wp_apply wp_GlobalAlloc (V := GoString) defaultScheme _ as HdefaultScheme
   wp_apply wp_GlobalAlloc (V := Loc) m _ as Hm
-  wp_apply (_root_.Perennial.google_golang_org.grpc.serviceconfig.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
-  wp_apply (_root_.Perennial.google_golang_org.grpc.attributes.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.serviceconfig.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.attributes.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of m))
   try wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := GoInterface) go.string google_golang_org.grpc.resolver.Builder.ty) as %mb Hmb
@@ -63,7 +65,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.resolver get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))
