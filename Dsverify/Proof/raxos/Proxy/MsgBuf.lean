@@ -61,7 +61,7 @@ section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
-variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [pb : hyp.PbHyp GF]
+variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [pb : hyp.PbHyp GF] [ps : hyp.PbSpecs GF]
 
 /-- A `msgBuffer` at `mb` holding the bytes `bs` (its slice owned, with its capacity). -/
 def ownMB (mb : Loc) (bs : List w8) : IProp GF :=

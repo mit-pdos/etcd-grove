@@ -3,9 +3,9 @@
 `raxos/proto/client`, the one message QuePaxa sends with `proto.Marshal`/`proto.Unmarshal`:
 `clientwrapper.go`, between the clients and the proxies), in the pattern of `walpb.Snapshot`
 (`Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshot.lean`): step 1 of
-`notes/quepaxa-plain-plan.md` (§8), axioms 1 and 2 of its §9. Nothing uses it yet: the port (step 5)
-replaces `Hyp.lean`'s `PbHyp` (`raxos.hyp.proto.{Marshal,Unmarshal}.wp_proof` over `qpCodec`) by the
-generic `proto.MarshalPb.spec`/`UnmarshalPb.spec` at `pbClientBatchC`.
+`notes/quepaxa-plain-plan.md` (§8), axioms 1 and 2 of its §9. The proxy and the client marshal and
+unmarshal it with the generic `proto.MarshalPb.spec`/`UnmarshalPb.spec` at `pbClientBatchC`
+(`Hyp.lean`'s `PbSpecs`; step 5, item 7).
 
 `client.proto` (proto3):
 
@@ -46,6 +46,7 @@ module
 
 public import Proof.google_golang_org.protobuf.proto.InvProto
 public import Dsverify.Proof.raxos.Msg
+public import Dsverify.Proof.raxos.replica.src.PerTypeConsensusDefs
 
 @[expose] public section
 
@@ -121,6 +122,28 @@ theorem cbEnc_noUF (c : CbC) (hu : c.uf = []) (hs : ∀ s ∈ c.msgs, s.uf = [])
     intro s h
     simp [cbSingleEnc, encSingle, hs s h]
   simp only [cbEnc, encBatch, CbC.model, CbM.batch, hu, List.append_nil, hm]
+
+/-- **The wire content of a batch with no unknown fields** (each command one message): what the
+program builds and what a decode of `encBatch b` gives back. -/
+def cbOfBatch (b : Batch) : CbC := ⟨W64 b.sender, b.cmds.map (fun m => ⟨m, []⟩), b.id, []⟩
+
+theorem cbOfBatch_batch (b : Batch) (h : i64Ok b.sender) : (cbOfBatch b).model.batch = b := by
+  obtain ⟨id, s, cmds⟩ := b
+  unfold i64Ok at h
+  have hs : sint.Z (W64 s) = s := by word
+  simp [cbOfBatch, CbC.model, CbM.batch, List.map_map, Function.comp_def, hs]
+
+theorem cbOfBatch_levels (b : Batch) : ∀ p ∈ (cbOfBatch b).levels, ufWire p.1 p.2 := by
+  intro p hp
+  simp only [cbOfBatch, CbC.levels, List.map_map, List.mem_cons, List.mem_map] at hp
+  rcases hp with rfl | ⟨s, -, rfl⟩ <;> exact ufWire_nil _
+
+theorem cbEnc_cbOfBatch (b : Batch) (h : i64Ok b.sender) : cbEnc (cbOfBatch b) = encBatch b := by
+  rw [cbEnc_noUF _ rfl (by
+    intro s hs
+    simp only [cbOfBatch, List.mem_map] at hs
+    obtain ⟨m, -, rfl⟩ := hs
+    rfl), cbOfBatch_batch b h]
 
 /-- **Decoding a `ClientBatch`'s bytes** (opaque: `proto.Unmarshal`): the model, or `none`. -/
 opaque cbDecode (bs : List w8) : Option CbM
@@ -359,6 +382,53 @@ theorem pbClientBatchM_sat : (pbClientBatchM (GF := GF)).Sat := by
   ipureintro
   rcases m with ⟨se, cm, id⟩
   simp [CbC.model, List.map_map, Function.comp_def]
+
+
+/-- A decoded single message with no unknown fields is the program's owned representation. -/
+theorem cbSingleOwnC_repCSingle (p : Loc) (m : GoString) :
+    cbSingleOwnC (GF := GF) p ⟨m, []⟩ ⊢ repCSingle p (DFrac.own 1) m := by
+  unfold cbSingleOwnC repCSingle
+  iintro ⟨%v, Hp, %Hv, Hu⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ Hu
+  iexists v
+  rw [ptCSingle_own]
+  isplitl [Hp]
+  · iframe Hp; ipureintro; exact Hv.2
+  obtain ⟨h1, h2⟩ := Hul
+  simp only [List.length_nil] at h1
+  isplitr
+  · ipureintro; word
+  · ipureintro; exact Hv.1
+
+/-- **A decoded batch with no unknown fields is the program's owned representation** (what
+`unmarshalB` hands the proxy and the client). -/
+theorem cbOwnC_repCB (l : Loc) (b : Batch) (h : i64Ok b.sender) :
+    cbOwnC (GF := GF) l (cbOfBatch b) ⊢ repCB l (DFrac.own 1) b := by
+  unfold cbOwnC repCB
+  simp only [cbOfBatch]
+  iintro ⟨%v, %ps, Hl, %Hv, Hms, Hps, Hu, -⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ Hu
+  iexists v
+  rw [ptCB_own]
+  isplitl [Hl]
+  · iframe Hl; ipureintro; exact Hv.2.2
+  unfold repCBVal
+  iexists ps
+  obtain ⟨h1, h2⟩ := Hul
+  simp only [List.length_nil] at h1
+  isplitr
+  · ipureintro
+    unfold i64Ok at h
+    refine ⟨?_, Hv.2.1, by word⟩
+    rw [Hv.1]; word
+  iframe Hms
+  iapply repList_of_sepL2 repCSingle (DFrac.own 1) (fun _ => True) b.cmds ps (fun _ _ => trivial)
+  ihave Hps := (BigSepL2.bigSepL2_map_left (fun m => (⟨m, []⟩ : CbSingleC))
+    (Φ := fun _ s p => cbSingleOwnC (GF := GF) p s) (l1 := b.cmds) (l2 := ps)).1 $$ Hps
+  iapply (BigSepL2.bigSepL2_impl (Φ := fun _ m p => cbSingleOwnC (GF := GF) p ⟨m, []⟩)) $$ Hps
+  imodintro
+  iintro %k %m %p %_ %_ H %_
+  iapply cbSingleOwnC_repCSingle $$ H
 
 end sat
 

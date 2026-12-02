@@ -59,6 +59,8 @@ public import Spec.google_golang_org.grpc.Server__RegisterService
 public import Spec.google_golang_org.grpc.Server__Serve
 public import Spec.sync.Map__Store
 public import Spec.sync.Map__Delete
+public import Spec.google_golang_org.protobuf.proto.MarshalPb
+public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 
 @[expose] public section
 
@@ -112,24 +114,20 @@ abbrev proto.Marshal.spec : Prop :=
       (⌜err = interface.nil⌝ ∗ ∃ bs, s ↦* bs ∗ Ψ (some bs)) ∨
       (⌜err ≠ interface.nil⌝ ∗ errAny err ∗ Ψ none) }}
 
-/-- **Hypothesis** `proto.Unmarshal(b, m)` into a fresh message of the program's kinds (the lab's
-`Unmarshal.spec` with its codec). The decoded message and its sub-messages are owned (`msg.decInto`:
-reps with `dq = 1`, whole structs): protobuf-go writes every field of the fresh message it fills,
-runtime fields included, and allocates the sub-messages. -/
-abbrev proto.Unmarshal.spec : Prop :=
-  ∀ (b : GoSlice) (dq : DFrac) (bs : List w8) (m : GoInterface) (Ψ : Bool → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ b ↦*{dq} bs ∗
-      msg.unmarshalPre bs m Ψ }}
-    (App (App (Val (@! google_golang_org.protobuf.proto.Unmarshal)) (Val #b)) (Val #m))
-  {{ (err : GoInterface), RET #err;
-      ∃ ok : Bool, b ↦*{dq} bs ∗ ⌜err = interface.nil ↔ ok = true⌝ ∗ Ψ ok ∗
-        (if ok then iprop(True) else errAny err) }}
-
 /-- The protobuf hypotheses, together. -/
 class PbHyp [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
     (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] : Prop where
   marshal : proto.Marshal.spec (GF := GF) (hG := hG)
-  unmarshal : proto.Unmarshal.spec (GF := GF) (hG := hG)
+
+/-- **The protobuf specs** (the main tree's, over registered message types at their wire content,
+`Proof/google_golang_org/protobuf/proto/InvProto.lean`; quepaxa-plain plan §8 step 5 item 7):
+`proto.Marshal`/`proto.Unmarshal` of `client.ClientBatch` at its registration `pbClientBatchC`
+(`Dsverify/Proof/raxos/proto/client/PbClientBatch.lean`, axioms 1-2 of the plan's §9). Not a
+premise: built in the top-level proof from their trust-boundary axioms. -/
+class PbSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] : Prop where
+  MarshalPb : EtcdGrove.proto.MarshalPb.spec (GF := GF) (hG := hG)
+  UnmarshalPb : EtcdGrove.proto.UnmarshalPb.spec (GF := GF) (hG := hG)
 
 end pb
 

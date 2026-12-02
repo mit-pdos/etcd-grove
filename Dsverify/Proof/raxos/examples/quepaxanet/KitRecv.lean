@@ -151,7 +151,7 @@ variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumpti
 variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
 variable [net.Assumptions] [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.io.Assumptions]
-variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [pb : hyp.PbHyp GF]
+variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [pb : hyp.PbHyp GF] [ps : hyp.PbSpecs GF]
 variable [QpBufioDeps GF]
 
 attribute [local instance] HeapGS.goose_globalGS

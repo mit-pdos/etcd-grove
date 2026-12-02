@@ -7,12 +7,13 @@ non-empty read allowed), read with Perennial's `io.ReadFull` (`io.wp_ReadFull`, 
 `bufio.ownBufReader_readerOk`); the 8-byte length's bound comes from a persistent, prefix-closed
 fact `Φ` of the stream that the state `S` gives a step later (`hS`; for a connection
 `Φ := protoPrefix P cn`, `net.connReader_proto`), asked of the length's bytes once they are read
-(the lab asked it of the reader's state before the read); `proto.Unmarshal` is the hypothesis
-`hyp.PbHyp.unmarshal`.
+(the lab asked it of the reader's state before the read); `proto.Unmarshal` is the main tree's
+`proto.UnmarshalPb.spec` at `ClientBatch`'s registration `pbClientBatchC` (`hyp.PbSpecs`).
 -/
 module
 
 public import Dsverify.Proof.raxos.Proxy.NetFrames
+public import Dsverify.Proof.raxos.proto.client.PbClientBatch
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
 variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions]
-variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [pb : hyp.PbHyp GF]
+variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [ps : hyp.PbSpecs GF]
 variable [QpBufioDeps GF]
 
 /-- `t.Unmarshal(br)` into a fresh `ClientBatch`, from a `*bufio.Reader` whose every non-empty read
@@ -164,27 +165,15 @@ theorem unmarshal_bounded : unmarshalB.spec (GF := GF) (hG := hG) := by
   rw [ite_eq_left_of_eq_true _ _ (eq_true Hsb)]
   ihave Hdsl := (ownSlice_trivial_slice dsl (DFrac.own 1) d2).1 $$ Hdsl
   wp_auto
-  wp_apply (pb.unmarshal _ (DFrac.own 1) d2 _
-    (fun ok => if ok then iprop(∃ b0,
-      (⌜∃ b1, batchOk b1 ∧ encBatch b1 = d2⌝ -∗ repCB t (DFrac.own 1) b0) ∗
-      ⌜∀ b1, batchOk b1 → encBatch b1 = d2 → b0 = b1⌝) else iprop(True))) $$ [Hdsl Ht]
-    as %e3 ⟨%ok, -, %He3, Hpost, -⟩
+  have Hum := ps.UnmarshalPb pbClientBatchC pbClientBatchC_reg (slice.slice dsl w8 (W64 0) dsl.len) d2
+    (DFrac.own 1) t
+  rw [pbClientBatchC_ty] at Hum
+  wp_apply Hum $$ [Hdsl Ht]
+    as %e3 ⟨-, -, Hpost⟩
   · iframe Hdsl
-    unfold unmarshalPre
-    iright; iright; iright; iright; iright; iright
-    iexists t
-    iframe Ht
-    isplitr
-    · ipureintro; rfl
-    iPkgInit
-    iunfold decInto
-    isplit
-    · iintro %v Hv %Hv0
-      simp only [↓reduceIte]
-      iexists v
-      iframe Hv
-      ipureintro; exact Hv0
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    rw [show (pbClientBatchC (GF := GF)).data.blank t =
+      iprop(t ↦ zero_val raxos.proto.client.ClientBatch) from rfl]
+    iexact Ht
   cases e3 with
   | ok i3 =>
     wp_auto
@@ -194,23 +183,37 @@ theorem unmarshal_bounded : unmarshalB.spec (GF := GF) (hG := hG) := by
     iframe Hown
     ileft; ipureintro; intro h; cases h
   | nil =>
-    obtain rfl : ok = true := He3.1 rfl
-    simp only [↓reduceIte]
-    icases Hpost with ⟨%b0, Hb0, %Hb0⟩
+    ihave Hc := Hpost $$ %rfl
+    icases Hc with ⟨%c, Hc, %Hc⟩
+    obtain ⟨-, -, -, Hc0⟩ := Hc
+    have Huniq : ∀ b0, batchOk b0 → encBatch b0 = d2 → cbOfBatch b0 = c := by
+      intro b0 hb0 he
+      refine (Hc0 (cbOfBatch b0) ?_ (cbOfBatch_levels b0) ?_).symm
+      · show batchOk (cbOfBatch b0).model.batch
+        rw [cbOfBatch_batch b0 hb0.1]; exact hb0
+      · show d2 = cbEnc (cbOfBatch b0)
+        rw [cbEnc_cbOfBatch b0 hb0.1, he]
     wp_auto
     wp_end
     iexists d1 ++ d2
     rw [List.append_assoc]
     iframe Hown
     iright
-    iexists d2, b0
-    iframe Hb0
-    ipureintro
-    refine ⟨rfl, ?_, Hb0, um_len_lt d1 d2 Hd2l⟩
-    congr 1
-    rw [← leToU64_le d1 Hd8, u64Le_le8, Hd2l]
-    congr 1
-    word
+    iexists d2, c.model.batch
+    isplitr
+    · ipureintro
+      refine ⟨rfl, ?_, ?_, um_len_lt d1 d2 Hd2l⟩
+      · congr 1
+        rw [← leToU64_le d1 Hd8, u64Le_le8, Hd2l]
+        congr 1
+        word
+      · intro b0 hb0 he
+        rw [← Huniq b0 hb0 he, cbOfBatch_batch b0 hb0.1]
+    iintro %Hex
+    obtain ⟨b0, hb0, he⟩ := Hex
+    obtain rfl := Huniq b0 hb0 he
+    rw [cbOfBatch_batch b0 hb0.1]
+    iapply cbOwnC_repCB t b0 hb0.1 $$ Hc
 
 end proofs
 end Perennial.raxos

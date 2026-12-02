@@ -35,7 +35,7 @@ variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumpti
 variable [π : NetProtoGS] [ρ : RemoteGS] [qv : hyp.QpVocab GF]
 variable [net.Assumptions] [go.BasicIntoValInj] [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.io.Assumptions] [time.Assumptions]
-variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [pb : hyp.PbHyp GF]
+variable [raxos.proto.client.Assumptions] [raxos.replica.src.Assumptions] [pb : hyp.PbHyp GF] [ps : hyp.PbSpecs GF]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
 variable [QpBufioDeps GF]
 

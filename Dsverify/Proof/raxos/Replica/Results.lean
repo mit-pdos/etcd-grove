@@ -44,7 +44,7 @@ theorem New.wp_proof [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.
   wp_New NewProxy.wp_proof
 
 theorem Server.NetworkInit.wp_proof [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
-    [hyp.RandHyp GF] [hyp.PrintlnHyp GF] [hyp.PbHyp GF]
+    [hyp.RandHyp GF] [hyp.PrintlnHyp GF] [hyp.PbHyp GF] [hyp.PbSpecs GF]
     [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [errors.Assumptions] :
     Server.NetworkInit.spec (GF := GF) (hG := hG) :=
   wp_Server_NetworkInit Proxy.NetworkInit.wp_proof
