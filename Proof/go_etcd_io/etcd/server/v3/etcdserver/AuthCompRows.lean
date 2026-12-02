@@ -372,7 +372,8 @@ def isServerRunC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (γg : GoNames) (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV)
-    (SP : IProp GF := iprop(False)) (DQ : IProp GF := iprop(True)) : IProp GF :=
+    (SP : IProp GF := iprop(False)) (DQ : IProp GF := iprop(True))
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
   iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr ∗
     "#Hsa" ∷ isServerApplyAll s γr ∗
     -- (J8b, 2026-11-01) the server's member id is the raft node's (`isServerBuilt`'s)
@@ -390,7 +391,9 @@ def isServerRunC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI
     -- (2026-10-31) the WAL's open token: the apply side's half (its disk snapshot's `SaveSnap`, which
     -- `run` gives the raft loop with `raftNode.stop`) and the loop's (`raftNode.start`'s); the disk
     -- cooperating (`storage.diskOk`, `NewServer`'s premise)
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half ∗ "Hwtl" ∷ rnWalTokL γn (srvRAddr s) ∗
+    -- (G2 keep mode, 2026-12-02) the loop's share `LW`: `rnWalTokL` (default), or in keep mode
+    -- `rnWalTokLK` (`run.spec`'s `rnWalTokLM K`), the stop's claim then coming with the stop request
+    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     -- (2026-11-02, the lease-grant plan's D2) in a cluster that grants leases, the open
     -- cases (`srvGrantOpen`, `NewServer`'s precondition); (2026-11-04, the lease-expiry plan's

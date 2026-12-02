@@ -448,6 +448,26 @@ registry `start` makes (R2c-4). -/
 theorem srvStopReq_wait (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (w : GName) (dd : GoString) :
     srvStopReq (GF := GF) s E { ρ with wait := w } dd = srvStopReq s E ρ dd := rfl
 
+/-- (G2 route (b) keep mode, 2026-12-02) **The stop request at mode `K`**: in keep mode (`K = true`) it also carries
+the WAL stop's claim `token w` (`w = γn.wal.stop`), which `run` then does not keep from its loop share
+(`rnWalTokLM`); else `srvStopReq`. -/
+def srvStopReqK (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (w : GName) :
+    IProp GF :=
+  bif K then iprop(srvStopReq s E ρ dd ∗ token w) else srvStopReq s E ρ dd
+
+/-- A stop request at mode `K` and what `run` kept (`rnWalTokLM_split`): the request and the stop's claim. -/
+theorem srvStopReqK_split (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
+    (w : GName) :
+    srvStopReqK (GF := GF) K s E ρ dd w ∗ (bif K then emp else token w) ⊢
+      srvStopReq s E ρ dd ∗ token w := by
+  cases K
+  · simp only [srvStopReqK, cond_false]; exact .rfl
+  · simp only [srvStopReqK, cond_true]; exact sep_emp.1
+
+theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (w' : GName) (dd : GoString)
+    (w : GName) :
+    srvStopReqK (GF := GF) K s E { ρ with wait := w' } dd w = srvStopReqK K s E ρ dd w := rfl
+
 /-- **A stop request made** (R2c review F4): the boot evidence, the scope, the data directory and
 the serving readers. -/
 theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)

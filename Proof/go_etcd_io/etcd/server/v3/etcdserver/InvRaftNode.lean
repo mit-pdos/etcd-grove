@@ -1839,6 +1839,18 @@ theorem rnWalTokL_keep (γ : RNNames GF) (r : Loc) :
   iintro ⟨H1, Hs, H2⟩
   iframe Hs H1 H2
 
+/-- (G2 route (b) keep mode, 2026-12-02) **The loop's share at mode `K`**: in keep mode (`K = true`) without the
+stop's claim (`rnWalTokLK`: the stop request brings it, `srvStopReqK`), else `rnWalTokL`. -/
+def rnWalTokLM (K : Bool) (γ : RNNames GF) (r : Loc) : IProp GF :=
+  bif K then rnWalTokLK γ r else rnWalTokL γ r
+
+/-- What `run` keeps of its share at mode `K` before `raftNode.start`: the stop's claim, except in keep mode. -/
+theorem rnWalTokLM_split (K : Bool) (γ : RNNames GF) (r : Loc) :
+    rnWalTokLM K γ r ⊢ iprop((bif K then emp else token γ.wal.stop) ∗ rnWalTokLK γ r) := by
+  cases K
+  · simp only [rnWalTokLM, cond_false]; exact rnWalTokL_keep γ r
+  · simp only [rnWalTokLM, cond_true]; exact emp_sep.2
+
 /-- **The transport `tr`** (`rafthttp.Transporter`): `Send` takes the slice of messages, each one
 raft may send, borrowing `E.S` (2026-10-24); `Stop` returns, taking `E.ST` (D43 M5c). -/
 def isRNTransport (E : RNEnv GF) (tr : GoInterface) : IProp GF :=

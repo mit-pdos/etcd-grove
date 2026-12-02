@@ -977,7 +977,7 @@ theorem EtcdServer.run.wp_proofG
     (hNJ : schedule.NewJob.spec (GF := GF) (hG := hG))
     (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM C E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
+  intro K s γ ci TM C E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
   wp_start as ⟨%hP, Hpre, Htok⟩
   obtain ⟨hM, hRB⟩ := hP
   iunfold isServerRunC at Hpre
@@ -1210,8 +1210,8 @@ theorem EtcdServer.run.wp_proofG
     iunfold srvMergeAttachment
     iexists msc, pin; iframe Hmsc Hmsci Hlocpin Htag
   -- (G2 route (b), 2026-12-02) the loop gets its WAL share without the stop's claim, which `run` keeps for
-  -- its deferred `r.stop()` (`raftNode.stop` sends it on `stopped`)
-  icases rnWalTokL_keep γn (srvRAddr s) $$ Hwtl with ⟨Hwstop, Hwtl⟩
+  -- its deferred `r.stop()` (`raftNode.stop` sends it on `stopped`); in keep mode the stop request brings it
+  icases rnWalTokLM_split K γn (srvRAddr s) $$ Hwtl with ⟨Hwstop, Hwtl⟩
   wp_apply hRS Er γn (srvRAddr s) «$r0_ptr» P (∃ c : w64, srvCommittedOwn γr c)
     $$ [Hloop Hrdone Hcomm Hsend Hwtl]
   · rw [HEγr]; iframe Hrh Hrn Hmsinv0 Hslb0; iframe
@@ -1649,6 +1649,8 @@ theorem EtcdServer.run.wp_proofG
     -- `srvShutdownPre`'s)
     iunfold srvStop.slot at Hskeep
     icases Hskeep with ⟨%cfg, %γk, Hkeep, %hST⟩
+    -- (G2 keep mode) the stop's claim: kept since `r.start` or, in keep mode, the request's
+    icases srvStopReqK_split K s E ρ dd γn.wal.stop $$ [$HSP $Hwstop] with ⟨HSP, Hwstop⟩
     iunfold srvStopReq at HSP
     icases HSP with ⟨#HSP, %hsc, #Hdd, Hrds⟩
     obtain ⟨hoff, hcmp⟩ := hsc
