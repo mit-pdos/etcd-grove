@@ -1149,3 +1149,29 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `imodintro`, `iframe Hnc`, then `hNS` (`NewServer.crashAware_dist.law`) at the arm, post via `isServerBuiltC_of_gapK`.
   To keep ONE sorry while doing the arms, end each arm in the same `iassert`ed disjunction or prove both arms.
 - Goal dump: `/shared/tmp/p4/p421-goal.txt`. Sorries 3 (unchanged count); no axiom/opaque. Full build 20261202-230628-1628263 (exit 0), TCB `--check` unchanged (370/0/89). No WIP beyond the commits.
+
+## P4-22 (2026-12-02, agent P4-22 of etcd-grove-03): STOPPED: the booted arm's keep slot is at the wrong raft names
+
+**START HERE.**
+- **The finding (a design step false in Lean):** `memberGenSlot`'s booted arm (and the `inv_alloc` in
+  `member_crash_boot`) holds `srvKeepInv (memberClD c d boot).γ …`, at the cluster's raft names `C.γ`. Both arms of
+  `hboot` give the member's names with a fresh registry: `memberBoot { C.γ with reg := r }`, `memberRestartBoot γ'`
+  with `γ' = { C.γ with reg := r }`, and `NewServer.crashAware_dist.law` fills the slot at that `γ` (its `.first true`
+  / `.restart true` content is `srvDurKeep γ …`, under `letI := srvStor γ`, which reads `γ.reg`). So the keep slot
+  allocated for `hNS` is not the one `Hclose` asks for, and `srvKeepAt { γ with reg := r } … = srvKeepAt γ …` is not
+  provable (`rfl` times out; the `srvDurKeep` arms differ). `srvKNOk` already quantifies the registry (`∃ r, k.γ = { γ
+  with reg := r }`); the slot's own `γ` does not.
+- **Proposed (for etcd-grove-03):** the booted arm quantifies the registry: `£ 1 ∗ token γb ∗ ∃ r γd Sr kr γph γt,
+  srvKeepInv { C.γ with reg := r } …` in `memberGenSlot` and in the `inv_alloc`; re-prove `memberKeepS_of_genSlot`
+  (check that `memberKeepS`'s keep takes the slot at any `{ C.γ with reg := r }`; if it is fixed at `C.γ`, the
+  change reaches `memberGen_crash.law`'s keep and is a statement change).
+- **WIP** `/shared/tmp/p4/p422-wip.patch` (not committed): imports `MemberSlotAlloc`; the first-start arm destructures
+  `memberBoot` (pattern as `MainLogger.lean`'s, `Hnboot` split `⟨Hnb, Hrs, Hv⟩`), splits `£ 3` to `£ 2 ∗ £ 1`, runs
+  `srvKeepFirst_alloc (memberCfgD d i) { C.γ with reg := r } … (srvKeyF ρ) (⊤ \ ↑memberGenN)` (checks), then
+  `Hclose`, failing only at the slot's `γ`. Its `srvKeepAt_reg`/`srvKeepInv_reg` lemmas are the unprovable step:
+  drop them. Note for the next step: `section`s here need `[lctx : GoLocalContext]` only where no `HeapGS` binder
+  supplies the context (else `go.Semantics` fails to synthesize).
+- **Still ahead after the fix:** `hNS` at the arm needs the nsStepC cfg's `DataDir'` to be `(memberCfgD d i).DataDir'`
+  and all of `MainLogger.lean`'s K=false premises (lines 233-330) from `memberClOk`; post via `isServerBuiltC_of_gapK`.
+- Sorries unchanged (3; P4's at `-- P4's remaining goal (P4-21)`); no axiom/opaque; no Lean committed, so the build
+  20261202-230628-1628263 and TCB `--check` (370/0/89) of `9c879eaf70` stand.
