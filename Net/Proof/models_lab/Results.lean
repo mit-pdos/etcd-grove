@@ -10,7 +10,10 @@ notes/dsverify-net-port-plan.md), restated, with `#print axioms` of each (none b
   `AppendQuotedUint`, `Nesting` and `AppendCompact` (linked in `jsoncodec/Linked.lean`);
 * `pbcodec`: `(*Error).Error`, its package initialization, and `Error_errAny`; (#37 stage S3) the
   encoder's `SizeVarint`, `AppendVarint`, `AppendTag`, `AppendBytes`, against `Wire.lean`'s varints
-  and records (what the protobuf model's generated methods call).
+  and records (what the protobuf model's generated methods call); (stage S3c) the decoder's
+  `ConsumeVarint`, `ConsumeTag`, `ConsumeFieldTag`, `ConsumeBytes`, `ConsumeFixed32`,
+  `ConsumeFixed64`, `skipScalar`, `SkipField` (groups) and `CopyBytes`, against `Wire.lean`'s reader
+  (`readVarint`, `readTag`, `readLen`, `readFixed`, `skip`).
 
 The codec obligations (`pbcodec.PbCodec`, `marshalOk`, `unmarshalOk`; `jsoncodec.JsonCodec`,
 `jsonValid`, `marshalOk`, `unmarshalOk`, `scanOk`) are definitions, in `pbcodec/Codec.lean` and
@@ -30,6 +33,15 @@ public import Net.Proof.models_lab.pbcodec.SizeVarint
 public import Net.Proof.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.AppendTag
 public import Net.Proof.models_lab.pbcodec.AppendBytes
+public import Net.Proof.models_lab.pbcodec.ConsumeVarint
+public import Net.Proof.models_lab.pbcodec.ConsumeTag
+public import Net.Proof.models_lab.pbcodec.ConsumeFieldTag
+public import Net.Proof.models_lab.pbcodec.ConsumeBytes
+public import Net.Proof.models_lab.pbcodec.ConsumeFixed32
+public import Net.Proof.models_lab.pbcodec.ConsumeFixed64
+public import Net.Proof.models_lab.pbcodec.skipScalar
+public import Net.Proof.models_lab.pbcodec.SkipField
+public import Net.Proof.models_lab.pbcodec.CopyBytes
 
 @[expose] public section
 
@@ -76,6 +88,43 @@ theorem pbcodec.AppendTag.wp [pbcodec.Assumptions] :
 theorem pbcodec.AppendBytes.wp [pbcodec.Assumptions] :
     pbcodec.AppendBytes.spec (GF := GF) (hG := hG) :=
   pbcodec.AppendBytes.wp_proof pbcodec.AppendVarint.wp_proof
+
+theorem pbcodec.ConsumeVarint.wp [pbcodec.Assumptions] :
+    pbcodec.ConsumeVarint.spec (GF := GF) (hG := hG) :=
+  pbcodec.ConsumeVarint.wp_proof
+
+theorem pbcodec.ConsumeTag.wp [pbcodec.Assumptions] :
+    pbcodec.ConsumeTag.spec (GF := GF) (hG := hG) :=
+  pbcodec.ConsumeTag.wp_proof pbcodec.ConsumeVarint.wp
+
+theorem pbcodec.ConsumeFieldTag.wp [pbcodec.Assumptions] :
+    pbcodec.ConsumeFieldTag.spec (GF := GF) (hG := hG) :=
+  pbcodec.ConsumeFieldTag.wp_proof pbcodec.ConsumeVarint.wp
+
+theorem pbcodec.ConsumeBytes.wp [pbcodec.Assumptions] :
+    pbcodec.ConsumeBytes.spec (GF := GF) (hG := hG) :=
+  pbcodec.ConsumeBytes.wp_proof pbcodec.ConsumeVarint.wp
+
+theorem pbcodec.ConsumeFixed32.wp [pbcodec.Assumptions] :
+    pbcodec.ConsumeFixed32.spec (GF := GF) (hG := hG) :=
+  pbcodec.ConsumeFixed32.wp_proof
+
+theorem pbcodec.ConsumeFixed64.wp [pbcodec.Assumptions] :
+    pbcodec.ConsumeFixed64.spec (GF := GF) (hG := hG) :=
+  pbcodec.ConsumeFixed64.wp_proof
+
+theorem pbcodec.skipScalar.wp [pbcodec.Assumptions] :
+    pbcodec.skipScalar.spec (GF := GF) (hG := hG) :=
+  pbcodec.skipScalar.wp_proof pbcodec.ConsumeVarint.wp pbcodec.ConsumeFixed32.wp
+    pbcodec.ConsumeFixed64.wp pbcodec.ConsumeBytes.wp
+
+theorem pbcodec.SkipField.wp [pbcodec.Assumptions] :
+    pbcodec.SkipField.spec (GF := GF) (hG := hG) :=
+  pbcodec.SkipField.wp_proof pbcodec.ConsumeTag.wp pbcodec.skipScalar.wp
+
+theorem pbcodec.CopyBytes.wp [pbcodec.Assumptions] :
+    pbcodec.CopyBytes.spec (GF := GF) (hG := hG) :=
+  pbcodec.CopyBytes.wp_proof
 
 /-- A kept `*jsoncodec.Error` is some error (`jsoncodec.Error_errAny`, linked). -/
 theorem jsoncodec.Error_errAny' [jsoncodec.Assumptions] (e : Loc) (v : jsoncodec.Error) :
@@ -146,3 +195,12 @@ end Perennial
 #print axioms Perennial.models_lab.pbcodec.AppendVarint.wp
 #print axioms Perennial.models_lab.pbcodec.AppendTag.wp
 #print axioms Perennial.models_lab.pbcodec.AppendBytes.wp
+#print axioms Perennial.models_lab.pbcodec.ConsumeVarint.wp
+#print axioms Perennial.models_lab.pbcodec.ConsumeTag.wp
+#print axioms Perennial.models_lab.pbcodec.ConsumeFieldTag.wp
+#print axioms Perennial.models_lab.pbcodec.ConsumeBytes.wp
+#print axioms Perennial.models_lab.pbcodec.ConsumeFixed32.wp
+#print axioms Perennial.models_lab.pbcodec.ConsumeFixed64.wp
+#print axioms Perennial.models_lab.pbcodec.skipScalar.wp
+#print axioms Perennial.models_lab.pbcodec.SkipField.wp
+#print axioms Perennial.models_lab.pbcodec.CopyBytes.wp
