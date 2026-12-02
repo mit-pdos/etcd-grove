@@ -19,6 +19,8 @@ namespace Perennial.gryff.pureP
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- Rows 0..2 of `D` below `SLOTS`. -/
 def DB (D : Deps) : Prop := ∀ j : Nat, j < 3 → sint.Z (D.at j) < SLOTS
 
@@ -88,7 +90,7 @@ theorem merge_DB (s : RState) (seq1 : w32) {d1 : Deps} (seq2 : w32) {d2 : Deps} 
     refine forIn_id_mem _ _ _ (fun x : Bool × Deps => DB x.2) ?_ ?_
     · exact h1
     intro q hq b hb
-    have hq3 : q < 3 := by simp at hq; omega
+    have hq3 : q < 3 := by have := nR_le_three; simp [replicaNats] at hq; omega
     split
     · exact hb
     · split
@@ -131,9 +133,10 @@ theorem DS.dc {s : RState} (h : DS s) {q i : w32} {c : Copy} (hc : s.inst q i = 
 theorem DB_nildeps : DB nildeps := by
   intro j hj; unfold nildeps Deps.at
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl <;> decide
-theorem DB_deps0 : DB [-1, -1, -1, 0, 0] := by
-  intro j hj; unfold Deps.at
-  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl <;> decide
+theorem DB_deps0 : DB initDeps := by
+  intro j hj; unfold initDeps Deps.at
+  rcases nR_cases with h | h <;> rw [h] <;>
+    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl <;> decide
 
 theorem pred_lt {q i : w32} (h : ¬ (!inBox q i) = true) : sint.Z (i - 1) < SLOTS := by
   simp only [inBox, Bool.not_eq_true', decide_eq_false_iff_not, Classical.not_not] at h
@@ -495,8 +498,8 @@ theorem leaderCommit_D {s s' : RState} {q i : w32} {c : Copy} {lb : LB} {o : Lis
 theorem startPhase1_D {s s' : RState} {q i b : w32} {ps : List Proposal} {cs : List Cmd}
     {o : List Out} (hs : DS s) (h : startPhase1 s q i b ps cs = .ok (s', o)) :
     DS s' ∧ ∀ x ∈ o, OD x := by
-  have hm : DB [-1, -1, -1, 0, 0] := DB_deps0
-  unfold startPhase1 at h; rw [initDeps_three] at h; peel h
+  have hm : DB initDeps := DB_deps0
+  unfold startPhase1 at h; peel h
   all_goals (cases h; d_fin)
 
 macro "d_close" h:ident : tactic => `(tactic| (
@@ -621,7 +624,7 @@ theorem stepExecuteOverwrite_D {s s' : RState} {m : ExecuteOverwriteM} {o : List
   · cases h; exact ⟨hs', by od_solve⟩
 
 /-- **Every step** keeps the copies' deps in range and sends messages with deps in range. -/
-theorem step_D {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out} (hs : DS s)
+theorem step_D {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out} (hs : DS s)
     (hm : ∀ m, e.recv = some m → MD m) (h : stepR r s e = .ok (s', o)) :
     DS s' ∧ ∀ x ∈ o, OD x := by
   cases e with
@@ -663,7 +666,7 @@ theorem dinv_init : DInv (kahn.Cfg.init gNet) := by
   refine ⟨fun r => ?_, fun r m h => by simp [kahn.Cfg.init] at h⟩
   unfold DS; intro q i c h; simp [kahn.Cfg.init, gNet, RState.init] at h
 
-theorem sentTo_mem' {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ kahn.sentTo gNet j o) :
+theorem sentTo_mem' {j : Fin nR} {o : List Out} {m : Msg} (h : m ∈ kahn.sentTo gNet j o) :
     kahn.Out.send j m ∈ o := by
   simp only [kahn.sentTo] at h
   obtain ⟨x, hx, hm⟩ := List.mem_filterMap.1 h
@@ -674,7 +677,7 @@ theorem sentTo_mem' {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ kahn.sentTo 
     · simp [hd] at hm
   | .ext _ => simp at hm
 
-theorem dinv_step {c c' : kahn.Cfg gNet} {r : Fin 3} {e : Ev} {x : List Ext} (hI : DInv c)
+theorem dinv_step {c c' : kahn.Cfg gNet} {r : Fin nR} {e : Ev} {x : List Ext} (hI : DInv c)
     (hs : kahn.GStep c r e c' x) : DInv c' := by
   obtain ⟨s', o, hst, hrecv, _, hc1, hc2⟩ := hs
   have hst' : stepR r (c.st r) e = .ok (s', o) := gstep_ok hst
@@ -704,7 +707,7 @@ theorem dinv_run {c c' : kahn.Cfg gNet} {l : List Label} (h : kahn.GRun c l c') 
 
 /-- **The deps bound** in a reachable configuration. -/
 theorem deps_reach {l : List Label} {c : kahn.Cfg gNet} (h : kahn.GRun (kahn.Cfg.init gNet) l c)
-    (r : Fin 3) {q i : w32} {cp : Copy} (hc : (c.st r).inst q i = some cp) :
+    (r : Fin nR) {q i : w32} {cp : Copy} (hc : (c.st r).inst q i = some cp) :
     ∀ j : Nat, j < 3 → sint.Z (cp.deps.at j) < SLOTS :=
   DC.deps' (DS.dc ((dinv_run h dinv_init).1 r) hc)
 
