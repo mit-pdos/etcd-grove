@@ -350,7 +350,10 @@ EPAXOS_STAR_COPY = [
     "wire.Binary16", "wire.Misc.Dlog", "wire.Misc.IsProxy", "wire.State.Concat", "wire.State.Conflict",
     "wire.State.ConflictBatch", "wire.State.Execute", "wire.State.FormatUint10", "wire.State.InitState",
     "wire.State.KeyComparator", "wire.State.Nil", "wire.State.Noop", "wire.State.ScanPure",
-    "wire.State.String"]
+    "wire.State.String",
+    # (§12.6 step 2) the wire layer: the part's own hinges (`Model.Msg`, `Model.Bound`,
+    # `Interface.PeerWire`, `Interface.Marshal`) and what they need
+    "Model.Bound", "Model.Msg", "Interface.PeerWire", "Interface.Marshal"]
 # Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
 # port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
 # the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
@@ -385,6 +388,26 @@ PARTS = {
                   kvraft_gen_init_paths),
 }
 
+
+# (EPaxos* M3, 2026-12-02; notes/epaxos-optimized-quorum-plan.md §12.2, §12.7) the text substitutions of
+# EpaxosStar's copies, applied in order to each copy's text (after its imports are rewritten; `--check`
+# compares the result like the rest). The part's own `Model/Msg.lean` declares the wire records in a
+# namespace of their own, `wmsg` (the part's model, `Model/State.lean`, declares records of the same names
+# in `model`): a copy's `open … model …` opens `model` without those names, and `wmsg`; its qualified
+# `model.<wire record or encoder>` becomes `wmsg.…`. The copies are written over `[EpN]`, whose old form
+# bounded `n` (`nR ≤ 7`): each `[EpN]` binder gets `[EpBound]` (`Model/Bound.lean`) beside it.
+EPAXOS_STAR_HIDE = ("Msg Prepare PrepareReply PreAccept PreAcceptReply Accept AcceptReply ValidateOK Waiting "
+                    "Msg.prepare Msg.prepareReply Msg.preAccept Msg.preAcceptReply Msg.accept Msg.acceptReply "
+                    "Msg.commit Msg.validate Msg.validateOK Msg.waiting")
+EPAXOS_STAR_OPEN = f"open model hiding {EPAXOS_STAR_HIDE}\nopen wmsg"
+PARTS["EpaxosStar"].subs = [
+    (r"(?m)^open model$", EPAXOS_STAR_OPEN),
+    (r"(?m)^open model (?!hiding\b)(.+)$", r"open \1\n" + EPAXOS_STAR_OPEN),
+    (r"(?m)^open (.+?) model((?: .*)?)$", r"open \1\2\n" + EPAXOS_STAR_OPEN),
+    (r"\bmodel\.(Prepare|PrepareReply|PreAccept|PreAcceptReply|Accept|AcceptReply|Commit|Validate|ValidateOK|"
+     r"Waiting|Msg|enc[A-Z]\w*)\b", r"wmsg.\1"),
+    (r"\[((?:[\w.]+\.)?EpN)\]", r"[\1] [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpBound]"),
+]
 
 PARTS["Hraft"].only_owned = {os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "durable")}
 
@@ -480,6 +503,8 @@ def compute(part):
                          f"does not have")
             return mm.group(1) + x
         txt = txt[:s] + IMPORT_RE.sub(imp, head) + txt[s + len(head):]
+        for rx, rep in getattr(part, "subs", ()):
+            txt = re.sub(rx, rep, txt)
         if part.renames:
             txt = rename(txt, part.renames)
         if part.renames and not part.own_first:
