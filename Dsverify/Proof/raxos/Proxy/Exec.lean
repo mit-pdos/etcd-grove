@@ -39,7 +39,7 @@ theorem wp_applySMRLogic (pr bm : Loc) (st : pure.Store) (cs : GoSlice)
     {{ (rs : GoSlice) (outs : List raxos.proto.client.ClientBatch), RET #rs;
         kvOwn bm (runBatches st (bs.map Batch.cmds)).1 ∗ rs ↦* outs ∗
         ([∗list] k ↦ o ∈ outs, ∃ b r, ⌜bs[k]? = some b ∧ (runBatches st (bs.map Batch.cmds)).2[k]? = some r⌝ ∗
-          repCBVal o (DFrac.own 1) ⟨b.id, b.sender, r⟩) ∗
+          ansVal o ⟨b.id, b.sender, r⟩) ∗
         ⌜∀ o ∈ outs, stateOk (clientMI 0) o.state'⌝ }} := by
   wp_start as ⟨#Hbm, Hkv, #Hcs, Hrep⟩
   wp_auto
@@ -63,7 +63,7 @@ theorem wp_executeClientBatches (γ : QNames) (γs : GName) (pr cb bm ebm : Loc)
         kvOwn bm (execIds (fun x => Bm !! x) es ids).store ∗ rs ↦* outs ∗
         ([∗list] k ↦ o ∈ outs, ∃ x b r, ⌜(freshIds es.done ids)[k]? = some x ∧ Bm !! x = some b ∧
           (execIds (fun x => Bm !! x) es ids).results x = some r⌝ ∗
-          repCBVal o (DFrac.own 1) ⟨x, b.sender, r⟩) ∗
+          ansVal o ⟨x, b.sender, r⟩) ∗
         ⌜∀ o ∈ outs, stateOk (clientMI 0) o.state'⌝ }} := by
   wp_start as ⟨#Hcb, #Hst, #Hbm, #Hebm, Hm, Hkv, #Hsl, #Hhas, #Hknown⟩
   wp_auto

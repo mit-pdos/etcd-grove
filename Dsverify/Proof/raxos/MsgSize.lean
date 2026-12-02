@@ -440,6 +440,79 @@ theorem batchReg_ok (γ : QNames) (x : GoString) (b : Batch) :
   subst hb
   exact ⟨regBatch_ok x e hnil hsum hop, regBatch_len x e hnil hsum hop⟩
 
+/-- The store's answer to an input the kit makes is ASCII (its key is, and a value it reads is a
+put's, `goodVal`). -/
+theorem ansOf_ascii (i : KIn) (o : KOut) (hi : inputOk i) (hg : ∀ v, o = ⟨true, v⟩ → goodVal v) :
+    asciiOk (ansOf i o) := by
+  obtain ⟨-, -, -, hk, -⟩ := hi
+  obtain ⟨found, v⟩ := o
+  intro b hb
+  unfold ansOf at hb
+  split at hb
+  · simp only [List.mem_append] at hb
+    rcases hb with (hb | hb) | hb
+    · revert b hb; decide
+    · exact hk b hb
+    · revert b hb; decide
+  · split at hb
+    · rename_i hf
+      simp only at hf
+      subst hf
+      simp only [List.mem_append] at hb
+      rcases hb with (hb | hb) | hb
+      · revert b hb; decide
+      · exact hk b hb
+      · exact (hg v rfl).2.2.2 b hb
+    · simp only [List.mem_append] at hb
+      rcases hb with (hb | hb) | hb
+      · revert b hb; decide
+      · exact hk b hb
+      · revert b hb; decide
+
+/-- The store's answer to an input the kit makes is at most `1 + 8 + 64` bytes. -/
+theorem ansOf_len (i : KIn) (o : KOut) (hi : inputOk i) (hg : ∀ v, o = ⟨true, v⟩ → goodVal v) :
+    (ansOf i o).length ≤ 73 := by
+  obtain ⟨hk, -⟩ := hi
+  obtain ⟨found, v⟩ := o
+  unfold ansOf
+  split
+  · simp [hk, keyLen]
+  · split
+    · rename_i hf
+      simp only at hf
+      subst hf
+      have := (hg v rfl).2.2.1
+      simp [hk, keyLen]; omega
+    · simp [hk, keyLen]
+
+/-- **An answer marshals** (item 7): the request's id `x` is registered as an operation's, so the
+answer `r` to it (`opAns`) is the store's ASCII answer to an input the kit makes; the answer batch
+to client `c` is well formed and short. -/
+theorem ans_ok (γ : QNames) (x r : GoString) (b : Batch) (c : Nat) (hc : c < 6) :
+    ⊢@{IProp GF} batchReg γ x b -∗ opAns γ x r -∗
+      ⌜batchOk ⟨x, clientName c, [r]⟩ ∧ (encBatch ⟨x, clientName c, [r]⟩).length ≤ 192⌝ := by
+  unfold batchReg opAns
+  iintro ⟨%e, H1, %h⟩ ⟨%c', %j, %inp, %q, %tok, %o, H2, -, %Ho⟩
+  ihave %he := ghostMapElem_agree $$ H1 H2
+  ipureintro
+  subst he
+  obtain ⟨-, hnil, hsum, hop⟩ := h
+  obtain ⟨-, -, -, hinp⟩ := hop c' j inp q tok rfl
+  obtain ⟨rfl, hgood⟩ := Ho
+  have hxs := regId_strOk x _ hnil hsum hop
+  have hxl := regId_len x _ hnil hsum hop
+  have hra := ansOf_ascii inp o hinp hgood
+  have hrl := ansOf_len inp o hinp hgood
+  refine ⟨⟨?_, hxs, ?_⟩, ?_⟩
+  · show i64Ok (clientName c)
+    unfold i64Ok clientName; omega
+  · intro m hm
+    simp only [List.mem_singleton] at hm
+    subst hm
+    exact ascii_strOk' _ hra
+  · exact Nat.le_trans (encBatch_len _ 73 (by omega) hxl (by simp)
+      (fun m hm => by simp only [List.mem_singleton] at hm; subst hm; exact hrl)) (by omega)
+
 /-- A proposer's message is well formed (`pmOk`) from its parts. -/
 theorem pmOk_of (sender index s prio pid tid : Int) (ids : List GoString) (bs : List Batch)
     (ds : List DSlot) (h1 : i64Ok sender) (h2 : i64Ok index) (h3 : i64Ok s) (h4 : i64Ok prio)

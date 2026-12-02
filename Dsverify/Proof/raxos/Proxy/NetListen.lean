@@ -27,7 +27,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
-variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [pb : hyp.PbHyp GF] [ps : hyp.PbSpecs GF]
+variable [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [ps : hyp.PbSpecs GF]
 variable [net.Assumptions]
 variable [QpBufioDeps GF]
 

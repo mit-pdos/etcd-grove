@@ -36,6 +36,20 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
 
+/-- An answer's message `&ClientBatch_SingleMessage{Message: m}`, fresh: owned, no unknown
+fields (what `cbRoC_freeze` freezes). -/
+def ansSingle (p : Loc) (m : GoString) : IProp GF :=
+  iprop(∃ x : raxos.proto.client.ClientBatch_SingleMessage, p ↦ x ∗
+    ⌜x.Message' = m ∧ x.unknownFields' = slice.nil ∧ stateOk (clientMI 2) x.state'⌝)
+
+/-- An executed batch's answer `client.ClientBatch{Sender, Messages, Id}` holding `b`, fresh: its
+messages owned, no unknown fields at any level (item 7: the proxy freezes it, `cbRoC_freeze`, and
+marshals it with `proto.MarshalPb.spec`). -/
+def ansVal (o : raxos.proto.client.ClientBatch) (b : Batch) : IProp GF :=
+  iprop(∃ ps : List Loc,
+    ⌜sint.Z o.Sender' = b.sender ∧ o.Id' = b.id ∧ o.unknownFields' = slice.nil⌝ ∗
+    o.Messages' ↦* ps ∗ repList (fun p _ m => ansSingle p m) ps (DFrac.own 1) b.cmds)
+
 end defs
 
 section proofs
@@ -53,7 +67,7 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
     {{ (rs : GoSlice) (outs : List raxos.proto.client.ClientBatch), RET #rs;
         kvOwn bm (runBatches st (bs.map Batch.cmds)).1 ∗ rs ↦* outs ∗
         ([∗list] k ↦ o ∈ outs, ∃ b r, ⌜bs[k]? = some b ∧ (runBatches st (bs.map Batch.cmds)).2[k]? = some r⌝ ∗
-          repCBVal o (DFrac.own 1) ⟨b.id, b.sender, r⟩) ∗
+          ansVal o ⟨b.id, b.sender, r⟩) ∗
         ⌜∀ o ∈ outs, stateOk (clientMI 0) o.state'⌝ }} := by
   wp_start as ⟨Hkv, #Hcs, Hrep⟩
   iunfold kvOwn at Hkv
@@ -73,7 +87,7 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
       "%HM'" ∷ ⌜storeRel M' (runBatches st ((bs.take (sint.nat i)).map Batch.cmds)).1⌝ ∗
       "Houts" ∷ ([∗list] k ↦ o ∈ outs, ∃ b r, ⌜bs[k]? = some b ∧
           (runBatches st ((bs.take (sint.nat i)).map Batch.cmds)).2[k]? = some r⌝ ∗
-          repCBVal o (DFrac.own 1) ⟨b.id, b.sender, r⟩) : IProp GF) $$ [clientBatchIndex Hrs Hm]
+          ansVal o ⟨b.id, b.sender, r⟩) : IProp GF) $$ [clientBatchIndex Hrs Hm]
   · iexists W64 0, [], M
     rw [show sint.nat (W64 0) = 0 from rfl]
     simp only [Nat.sub_zero, List.nil_append, List.take_zero, List.map_nil]
@@ -131,7 +145,7 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z cb.Messages'.len ∧ qs.length = sint.nat j⌝ ∗
         "Hmsl" ∷ msl ↦* (qs ++ List.replicate (sint.nat cb.Messages'.len - sint.nat j) (zero_val Loc)) ∗
         "Hqs" ∷ ([∗list] k ↦ q ∈ qs, ∃ r, ⌜(execBatch sti (bb.cmds.take (sint.nat j))).2[k]? = some r⌝ ∗
-          repCSingle q (DFrac.own 1) r) ∗
+          ansSingle q r) ∗
         "Hm" ∷ kvm ↦$ M'' ∗
         "%HM''" ∷ ⌜storeRel M'' (execBatch sti (bb.cmds.take (sint.nat j))).1⌝ : IProp GF)
         $$ [clientRequestIndex Hmsl Hm]
@@ -239,11 +253,10 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
               rw [execBatch_length, List.length_take,
                 show 0 + qs.length - min (sint.nat j) bb.cmds.length = 0 by omega]
               rfl
-            iunfold repCSingle
+            iunfold ansSingle
             iexists _
-            rw [ptCSingle_own]
             iframe Hq
-            ipureintro; refine ⟨stateOk_zero _, rfl, ?_⟩
+            ipureintro; refine ⟨?_, rfl, stateOk_zero _⟩
             simp [execCmd, Hif, List.append_assoc]
         ipureintro
         intro k
@@ -293,11 +306,10 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
                 rw [execBatch_length, List.length_take,
                   show 0 + qs.length - min (sint.nat j) bb.cmds.length = 0 by omega]
                 rfl
-              iunfold repCSingle
+              iunfold ansSingle
               iexists _
-              rw [ptCSingle_own]
               iframe Hq
-              ipureintro; refine ⟨stateOk_zero _, rfl, ?_⟩
+              ipureintro; refine ⟨?_, rfl, stateOk_zero _⟩
               simp only [execCmd, Htyp, ↓reduceIte, List.append_assoc]
               rw [← HMk]
               revert Hif; cases M'' !! List.take keyLen (List.drop 1 c) <;> simp
@@ -338,11 +350,10 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
                 rw [execBatch_length, List.length_take,
                   show 0 + qs.length - min (sint.nat j) bb.cmds.length = 0 by omega]
                 rfl
-              iunfold repCSingle
+              iunfold ansSingle
               iexists _
-              rw [ptCSingle_own]
               iframe Hq
-              ipureintro; refine ⟨stateOk_zero _, rfl, ?_⟩
+              ipureintro; refine ⟨?_, rfl, stateOk_zero _⟩
               simp only [execCmd, Htyp, ↓reduceIte, List.append_assoc]
               rw [← HMk]
               revert Hif; cases M'' !! List.take keyLen (List.drop 1 c) <;> simp
@@ -396,7 +407,7 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
           rw [runBatches_length, List.length_map, List.length_take,
             show 0 + outs.length - min (sint.nat i) bs.length = 0 by omega]
           rfl
-      iunfold repCBVal
+      iunfold ansVal
       iexists qs
       iframe Hmsl
       isplitr
@@ -428,7 +439,7 @@ theorem wp_Execute (bm : Loc) (st : pure.Store) (cs : GoSlice)
     {{ (rs : GoSlice) (outs : List raxos.proto.client.ClientBatch), RET #rs;
         kvOwn bm (runBatches st (bs.map Batch.cmds)).1 ∗ rs ↦* outs ∗
         ([∗list] k ↦ o ∈ outs, ∃ b r, ⌜bs[k]? = some b ∧ (runBatches st (bs.map Batch.cmds)).2[k]? = some r⌝ ∗
-          repCBVal o (DFrac.own 1) ⟨b.id, b.sender, r⟩) ∗
+          ansVal o ⟨b.id, b.sender, r⟩) ∗
         ⌜∀ o ∈ outs, stateOk (clientMI 0) o.state'⌝ }} := by
   wp_start as ⟨Hkv, #Hcs, Hrep⟩
   ihave #Hmode : bm.[Benchmark, go!"mode"] ↦□ W64 0 $$ [Hkv]

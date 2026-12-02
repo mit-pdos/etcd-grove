@@ -86,14 +86,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
-variable [_root_.Perennial.bufio.Assumptions] [pb : hyp.PbHyp GF] [ps : hyp.PbSpecs GF]
+variable [_root_.Perennial.bufio.Assumptions] [ps : hyp.PbSpecs GF]
 variable [QpBufioDeps GF]
 
 /-- The answer's frame, once encoded into `enc` (fit), sent on a healthy writer: the code
 byte, the length and the encoding, then the flush; the writer's slot is restored. -/
 theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := hG) := by
   intro γ c k pr peer rp l cl x r
-  wp_start as ⟨#Hsh, %Hrp, #Hrep, #Hans⟩
+  wp_start as ⟨#Hsh, %Hrp, %Hok, #Hrep, #Hans⟩
   obtain ⟨hcode, hobj⟩ := Hrp
   ihave ⟨#Hf, #Hc, #Hch, #Hl, #Hn⟩ := proxyShared_net $$ Hsh
   iunfold sharedFacts at Hf
@@ -133,8 +133,8 @@ theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := h
       · iapply ownSliceCap_nil
     rw [hobj]
     wp_auto
-    wp_apply marshal_buf l DFrac.discard (Batch.mk x (clientName cl) [r]) enc_ptr [] $$ [$Hrep $Hmb]
-      as %e0 ⟨-, %bs', Hmb, %Hm⟩
+    wp_apply marshal_buf l (Batch.mk x (clientName cl) [r]) enc_ptr [] Hok.1 Hok.2 $$ [$Hrep $Hmb]
+      as %e0 ⟨%bs', Hmb, %Hm⟩
     rcases e0 with ei | _
     · wp_auto
       wp_end
@@ -251,10 +251,12 @@ theorem startOutgoingLinks_proof : startOutgoingLinks.spec (GF := GF) (hG := hG)
       wp_for
       wp_apply wp_bag_receive $$ [$Hbag] as %v Hv
       iunfold outP at Hv
-      icases Hv with ⟨%rp, %l, %cl, %x, %r, #Hrp, %Hok, #Hrep, #Hans⟩
+      icases Hv with ⟨%rp, %l, %cl, %x, %r, #Hrp, %Hok, %Hok2, #Hrep, #Hans⟩
       wp_auto
       wp_apply internalSendMessage_proof γ c k pr v.Peer' rp l cl x r $$ [$Hsh $Hrep $Hans]
-      · ipureintro; exact ⟨Hok.1, Hok.2.1⟩
+      · isplitr
+        · ipureintro; exact ⟨Hok.1, Hok.2.1⟩
+        · ipureintro; exact Hok2
       wp_for_post
       iframe
     wp_for_post

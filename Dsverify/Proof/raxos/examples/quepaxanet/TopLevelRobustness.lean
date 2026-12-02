@@ -10,7 +10,6 @@ statement's per-heap hypotheses made instances on that machine's heap.
 -/
 module
 
-public import Dsverify.Proof.google_golang_org.protobuf.proto.Marshal
 public import Proof.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.UnmarshalPb
 public import Proof.math.rand.Seed
@@ -160,7 +159,6 @@ theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
     subst hGG hctx
     letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     haveI : github_com.go_redis.redis.v8.InitHyp remoteGF := hri G' hG.goose_localGS
-    haveI : hyp.PbHyp remoteGF := ⟨hyp.proto.Marshal.wp_proof⟩
     haveI : hyp.PbSpecs remoteGF := ⟨EtcdGrove.proto.MarshalPb.wp_proof, EtcdGrove.proto.UnmarshalPb.wp_proof⟩
     haveI : hyp.RandHyp remoteGF := ⟨math.rand.Seed.wp_proof⟩
     haveI : hyp.UtcHyp remoteGF := ⟨hyp.time.Time.UTC.wp_proof⟩

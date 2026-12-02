@@ -6,6 +6,7 @@ module
 
 public import Dsverify.Proof.raxos.Proxy.Send
 public import Dsverify.Proof.raxos.Proxy.SumPure
+public import Dsverify.Proof.raxos.MsgSize
 
 @[expose] public section
 
@@ -56,16 +57,18 @@ theorem known_flatten (γ : QNames) (Bn : GMap GoString Batch) (l : List GoStrin
 /-- Committing slot `|D| + 1`, decided `ids`, executed with the batches `Bn`: the executed
 prefix grows, and every result batch is the `"nil"` batch's or an answer. -/
 theorem commit_ghost (γ : QNames) (D : List (List GoString)) (ids : List GoString)
-    (Bn : GMap GoString Batch) (outs : List raxos.proto.client.ClientBatch)
+    (Bn : GMap GoString Batch) (outs : List raxos.proto.client.ClientBatch) (rs : GoSlice)
     (hdom : ∀ x ∈ (D ++ [ids]).flatten, (Bn !! x).isSome)
     (_hid : ∀ x b, Bn !! x = some b → b.id = x) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ inv smrN (smrInv γ) -∗ £ 2 -∗ execLb γ D -∗
       decided γ (D.length + 1) ids -∗ knownP γ Bn -∗ batchReg γ go!"nil" nilBatch -∗
       ([∗list] k ↦ o ∈ outs, ∃ x b r, ⌜(freshIds (execLog (fun y => Bn !! y) D).done ids)[k]? = some x ∧
           Bn !! x = some b ∧
-          (execIds (fun y => Bn !! y) (execLog (fun y => Bn !! y) D) ids).results x = some r⌝ ∗
-          repCBVal o .discard ⟨x, b.sender, r⟩) ={⊤}=∗
-      execLb γ (D ++ [ids]) ∗ [∗list] o ∈ outs, ansP γ o := by
+          (execIds (fun y => Bn !! y) (execLog (fun y => Bn !! y) D) ids).results x = some r ∧
+          sint.Z o.Sender' = b.sender⌝ ∗
+          cbRoC (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) (cbOfBatch ⟨x, b.sender, r⟩)) ={⊤}=∗
+      execLb γ (D ++ [ids]) ∗
+        [∗list] k ↦ o ∈ outs, ansP γ (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) o := by
   iintro #Hcons #Hsmr Hlc #Hlb #Hdec #Hknown #Hnil Houts
   imod smr_exec_slot γ D ids (fun y => Bn !! y) $$ Hcons Hsmr Hlc Hlb Hdec [] with ⟨#Hlb', #Hans⟩
   · iapply known_flatten γ Bn _ hdom $$ Hknown
@@ -74,7 +77,7 @@ theorem commit_ghost (γ : QNames) (D : List (List GoString)) (ids : List GoStri
   iapply BigSepL.bigSepL_impl $$ Houts
   imodintro
   iintro %k %o %hk ⟨%x, %b, %r, %Hxbr, #Hrep⟩
-  obtain ⟨hxk, hb, hr⟩ := Hxbr
+  obtain ⟨hxk, hb, hr, hsnd⟩ := Hxbr
   have hfx := (freshIds_nodup ids (execLog (fun y => Bn !! y) D).done).2 x (List.mem_of_getElem? hxk)
   iunfold knownP at Hknown
   ihave Hb := BigSepM.bigSepM_lookup (Φ := fun z c => iprop(batchReg (GF := GF) γ z c ∗ ⌜batchFit c⌝))
@@ -84,9 +87,7 @@ theorem commit_ghost (γ : QNames) (D : List (List GoString)) (ids : List GoStri
   by_cases hs1 : b.sender = -1
   · iunfold ansP
     ileft
-    iunfold repCBVal at Hrep
-    icases Hrep with ⟨%ps, %Hp, -⟩
-    ipureintro; simpa [hs1] using Hp.1
+    ipureintro; rw [hsnd, hs1]
   · obtain ⟨c, hc6, hsender⟩ : ∃ c : Nat, c < 6 ∧ b.sender = clientName c := by
       rcases Hshape with ⟨_, ⟨_, rfl⟩ | ⟨rfl, _⟩ | h⟩
       · exact absurd rfl hs1
@@ -97,13 +98,15 @@ theorem commit_ghost (γ : QNames) (D : List (List GoString)) (ids : List GoStri
     · ipureintro; exact ⟨hfx.2, hfx.1, b, hb, hs1⟩
     rw [px_execLog_snoc, hr] at Hr'
     cases Hr'
+    ihave %Hok := ans_ok γ x r' b c hc6 $$ Hregx Hop
     iunfold ansP
     iright
     iexists c, x, r'
     isplitl []
     · rw [← hsender]; iexact Hrep
     iframe Hop
-    ipureintro; exact hc6
+    ipureintro
+    exact ⟨hc6, by rw [hsnd, hsender], Hok.1, by have := Hok.2; omega⟩
 
 end proofs
 end Perennial.raxos

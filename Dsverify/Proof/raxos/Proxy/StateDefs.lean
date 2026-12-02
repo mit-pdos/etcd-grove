@@ -8,6 +8,7 @@ module
 public import Dsverify.Proof.raxos.Proxy.StoreDefs
 public import Dsverify.Proof.raxos.Proxy.Pure
 public import Dsverify.Proof.raxos.Hyp
+public import Dsverify.Proof.raxos.proto.client.PbClientBatch
 public import Dsverify.GeneratedProof.raxos.common
 
 @[expose] public section
@@ -81,13 +82,13 @@ def logP (γ : QNames) (γs : GName) (c : QConf) (slots : List Slot)
     [∗list] i ↦ s ∈ slots, ∃ o, ⌜L[i]? = some o⌝ ∗ slotP γ γs c i s o)
 
 /-- An answer on the proxy's outgoing channel: client `c`'s request `x`'s result `r`, its
-output's answer (persistent). (Stage 3: any of the six clients; whether the answer can be
-encoded is learned at the send, P4.) -/
+output's answer (persistent), frozen (`cbRoC`), well formed and short: it marshals (item 7). -/
 def outP (γ : QNames) (v : raxos.common.OutgoingRPC) : IProp GF :=
   iprop(∃ (rp : raxos.common.RPCPair) (l : Loc) (c : Nat) (x r : GoString), v.RpcPair' ↦□ rp ∗
     ⌜rp.Code' = W8 1 ∧ rp.Obj' = interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #l ∧
       c < 6 ∧ sint.Z v.Peer' = clientName c⌝ ∗
-    repCB l .discard ⟨x, clientName c, [r]⟩ ∗ opAns γ x r)
+    ⌜batchOk ⟨x, clientName c, [r]⟩ ∧ (encBatch ⟨x, clientName c, [r]⟩).length < 2 ^ 48⌝ ∗
+    cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩) ∗ opAns γ x r)
 
 /-- The executed prefix of the log: committed index `c`, the decided ids `D` of slots `1..c`,
 executed on the resident store with the batches `Bm`. -/

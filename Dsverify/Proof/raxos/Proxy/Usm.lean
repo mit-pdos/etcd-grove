@@ -245,27 +245,59 @@ theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm
         · iframe Hcb Hst Hbm Hebm Hm Hkv Hids Hhas HknownN
         wp_apply (lc := 2) wp_time_Now as %tn _
         -- the ghost commit of the slot
-        -- the answers, shared with the writer goroutines that marshal them (`&batches[i]`)
+        -- the answers, frozen (item 7) and shared with the writer goroutines that marshal them
+        -- (`&batches[i]`)
         ihave %Hrslen := ownSlice_len $$ Hrs
         ihave Hrs := ownSlice_elems _ _ _ $$ Hrs
-        imod (bigSepL_fupd_mono_mem ⊤ outs
-          (fun k o => typedPointsto (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) o (DFrac.own 1))
-          (fun k o => ptCB (GF := GF) (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) .discard o)
-          (fun k o ho => ptCB_share ⊤ _ _ (Hsto o ho))) $$ Hrs with #Hrs
-        imod (bigSepL_fupd_mono ⊤ outs _ (fun k o => iprop(∃ x b r,
+        ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client $$ []
+        · iPkgInit
+        ihave Hcls := (BigSepL.bigSepL_intro (l := outs)
+          (P := iprop(□ isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client))
+          (Φ := fun _ _ => isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client)
+          (fun _ _ _ => intuitionistically_elim)) $$ Hcl
+        ihave Hro := (BigSepL.bigSepL_sep_eqv_symm
+          (Φ := fun _ _ => isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client)
+          (Ψ := fun k o => iprop(typedPointsto (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) o
+            (DFrac.own 1) ∗ ∃ x b r,
             ⌜(freshIds (execLog (fun y => Bn !! y) D').done ids)[k]? = some x ∧ Bn !! x = some b ∧
               (execIds (fun y => Bn !! y) (execLog (fun y => Bn !! y) D') ids).results x = some r⌝ ∗
-            repCBVal (GF := GF) o .discard ⟨x, b.sender, r⟩))
-          (fun k o => by
-            iintro ⟨%x, %b, %r, %H, Hr⟩
-            imod repCBVal_persist ⊤ $$ Hr with Hr
+            ansVal (GF := GF) o ⟨x, b.sender, r⟩))).1 $$ [Hcls Hrs Houts]
+        · iframe Hcls
+          iapply (BigSepL.bigSepL_sep_eqv_symm).1
+          iframe Hrs Houts
+        imod (bigSepL_fupd_mono_mem ⊤ outs _ (fun k o => iprop(
+            (∃ x b r,
+              ⌜(freshIds (execLog (fun y => Bn !! y) D').done ids)[k]? = some x ∧ Bn !! x = some b ∧
+                (execIds (fun y => Bn !! y) (execLog (fun y => Bn !! y) D') ids).results x = some r ∧
+                sint.Z o.Sender' = b.sender⌝ ∗
+              cbRoC (GF := GF) (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs)
+                (cbOfBatch ⟨x, b.sender, r⟩)) ∗
+            (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs).[raxos.proto.client.ClientBatch,
+              go!"Sender"] ↦□ o.Sender'))
+          (fun k o ho => by
+            iintro ⟨#Hcl, Ho, %x, %b, %r, %H, Hv⟩
+            iunfold ansVal at Hv
+            icases Hv with ⟨%ps, %Hp, Hms, Hl⟩
+            imod cbRoC_freeze ⊤ _ o ps ⟨x, b.sender, r⟩ Hp.1 Hp.2.1 Hp.2.2 (Hsto o ho)
+              $$ Hcl Ho Hms [Hl] with #Hro
+            · ihave Hl := (sepL2_of_repList (fun p _ m => ansSingle (GF := GF) p m) (DFrac.own 1)) $$ Hl
+              iunfold ansSingle at Hl
+              iexact Hl
+            ihave #Hsnd := cbRoC_sender $$ Hro
+            have hS : (cbOfBatch ⟨x, b.sender, r⟩).sender = o.Sender' := by
+              show W64 b.sender = o.Sender'
+              have h : sint.Z o.Sender' = b.sender := Hp.1
+              rw [← h]; word
+            rw [hS]
             imodintro
+            iframe Hsnd
             iexists x, b, r
-            iframe Hr
-            ipureintro; exact H)) $$ Houts with Houts
+            iframe Hro
+            ipureintro; exact ⟨H.1, H.2.1, H.2.2, Hp.1⟩)) $$ Hro with Hro
+        icases (BigSepL.bigSepL_sep_eqv).1 $$ Hro with ⟨Houts, #Hrs⟩
         have Hdl : ((D'.length + 1 : Nat) : Int) = (D'.length : Int) + 1 := by push_cast; rfl
         rw [Hdl] at *
-        imod (commit_ghost γ D' ids Bn outs (fun x hx => by
+        imod (commit_ghost γ D' ids Bn outs rs (fun x hx => by
             rcases List.mem_flatten.1 hx with ⟨l, hl, hxl⟩
             rcases List.mem_append.1 hl with hl | hl
             · obtain ⟨c0, hc0⟩ := Option.isSome_iff_exists.1 (Hp2.2.2 x (List.mem_flatten.2 ⟨l, hl, hxl⟩))

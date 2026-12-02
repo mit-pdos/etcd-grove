@@ -95,7 +95,7 @@ theorem NewProxy.wp_proof [hyp.UtcHyp GF] [hyp.RandHyp GF] :
   newProxy_proof
 
 /-- `pr.NetworkInit()`: the links to the clients and the accept routine. -/
-theorem Proxy.NetworkInit.wp_proof [hyp.PrintlnHyp GF] [hyp.PbHyp GF] [hyp.PbSpecs GF]
+theorem Proxy.NetworkInit.wp_proof [hyp.PrintlnHyp GF] [hyp.PbSpecs GF]
     [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [errors.Assumptions]
     [net.Assumptions] [go.BasicIntoValInj] :
     Proxy.NetworkInit.spec (GF := GF) (hG := hG) :=

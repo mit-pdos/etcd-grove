@@ -65,14 +65,15 @@ variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 /-- `pr.internalSendMessage(peer, rp)` for an answer `rp` (as `outP` gives it: client `cl`'s
-request `x`'s result `r`; whether it can be encoded is learned at its `Marshal`, P4). -/
+request `x`'s result `r`, frozen, well formed and short: it marshals, item 7). -/
 abbrev internalSendMessage.spec : Prop :=
   ∀ (γ : QNames) (c : QConf) (k : Nat) (pr : Loc) (peer : w64) (rp : raxos.common.RPCPair) (l : Loc)
     (cl : Nat) (x r : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proxyShared γ c k pr ∗
       ⌜rp.Code' = W8 1 ∧
         rp.Obj' = interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #l⌝ ∗
-      repCB l .discard ⟨x, clientName cl, [r]⟩ ∗ opAns γ x r }}
+      ⌜batchOk ⟨x, clientName cl, [r]⟩ ∧ (encBatch ⟨x, clientName cl, [r]⟩).length < 2 ^ 48⌝ ∗
+      cbRoC l (cbOfBatch ⟨x, clientName cl, [r]⟩) ∗ opAns γ x r }}
     (App (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"internalSendMessage"))
       (Val #peer)) (Val #rp))
   {{ RET #(); True }}

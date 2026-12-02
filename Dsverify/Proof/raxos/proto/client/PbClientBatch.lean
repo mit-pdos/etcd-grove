@@ -532,6 +532,37 @@ theorem cbRoC_freeze (E : CoPset) (l : Loc) (v : raxos.proto.client.ClientBatch)
   simp only [CbC.levels, List.map_map, List.mem_cons, List.mem_map] at hp
   rcases hp with rfl | ⟨s, -, rfl⟩ <;> exact ufWire_nil _
 
+/-- A list of representations, one per element (the inverse of `repList_of_sepL2`). -/
+theorem sepL2_of_repList {A : Type} (rep : Loc → DFrac → A → IProp GF) (dq : DFrac) :
+    ∀ (xs : List A) (ps : List Loc), repList rep ps dq xs ⊢ [∗list] a;p ∈ xs;ps, rep p dq a
+  | [], [] => by iintro -; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | [], _ :: _ => by unfold repList; iintro ⟨%Hl, -⟩; simp at Hl
+  | _ :: _, [] => by unfold repList; iintro ⟨%Hl, -⟩; simp at Hl
+  | x :: xs, p :: ps => by
+    unfold repList
+    iintro ⟨%Hl, H⟩
+    icases (BigSepL.bigSepL_cons (Φ := fun i q => iprop(∃ y, ⌜(x :: xs)[i]? = some y⌝ ∗ rep q dq y))).1
+      $$ H with ⟨⟨%y, %Hy, Hy⟩, Hs⟩
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at Hy
+    subst Hy
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe Hy
+    iapply sepL2_of_repList rep dq xs ps
+    unfold repList
+    isplitr
+    · ipureintro; simpa using Hl
+    iapply BigSepL.bigSepL_mono (Φ := fun i q => iprop(∃ y, ⌜(x :: xs)[i + 1]? = some y⌝ ∗ rep q dq y))
+      (fun {i q} _ => by
+        iintro ⟨%y, %Hy, H⟩
+        iexists y; iframe; ipureintro; simpa using Hy) $$ Hs
+
+/-- A frozen batch's `Sender` field. -/
+theorem cbRoC_sender (l : Loc) (c : CbC) :
+    cbRoC (GF := GF) l c ⊢ l.[raxos.proto.client.ClientBatch, go!"Sender"] ↦□ c.sender := by
+  unfold cbRoC
+  iintro ⟨%ms, %ps, -, #H, -⟩
+  iexact H
+
 end sat
 
 end Perennial.raxos.msg

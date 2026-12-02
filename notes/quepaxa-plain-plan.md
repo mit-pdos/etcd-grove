@@ -1041,6 +1041,34 @@ nothing was built and the switch stays blocked on this.
   `[]*RecorderResponse` and never copying) is excluded by the decision not to change QuePaxa's Go.
   `DecideResponse` (fetch) is read field by field (`convertToClientBatches`) and is not affected.
 
+**Item 7 done (helper h82, 2026-12-02; three building commits, full `lake build Dsverify` green).**
+`proto.Marshal`/`proto.Unmarshal` of `ClientBatch` are the main tree's `proto.MarshalPb.spec`/
+`UnmarshalPb.spec` at `pbClientBatchC` (axioms 1-2), bundled as `hyp.PbSpecs` (built in
+`TopLevelRobustness` from `EtcdGrove.proto.{MarshalPb,UnmarshalPb}.wp_proof`); `PbHyp`,
+`hyp.proto.Marshal.spec` and the part's two axioms (`Dsverify/Proof/google_golang_org/protobuf/proto/
+{Marshal,Unmarshal}.lean`) deleted; collection `dsv-quepaxa.txt` updated. No new axiom or premise; no
+statement text changed.
+- *Unmarshal* (`Proxy/NetUnmarshal.lean`, used by the proxy and the client): D2 gives back exactly
+  `cbOfBatch b0` when the bytes are `encBatch b0` of a well-formed `b0`; `cbOwnC_repCB` turns the
+  decoded object into `repCB … (own 1)` (`PbClientBatch.lean`, with `cbOfBatch`, `cbEnc_cbOfBatch`).
+- *Marshal has no failure branch*, so the batch must be shown to marshal (`batchOk`) and short
+  (`< 2^48`) before the call. This was not available: stage 3 had dropped UTF-8 from the kit's
+  premises (`goodVal`: "its UTF-8 validity is no longer assumed") and let `Marshal` fail. Now
+  `inputOk` asks ASCII keys and values (`asciiStr`; `wp_Gen` proves it of `Gen`'s inputs), `goodVal`
+  (moved to `Pure/Smr.lean`) a value's length `≤ 64` and ASCII, and the store invariant's facts on a
+  get's value are `goodVal`. `batchReg_ok` (`MsgSize.lean`): a registered batch is `batchOk` and at most
+  192 bytes; `ans_ok`: an answer `⟨x, clientName c, [r]⟩` with `opAns γ x r` is too (`ansOf_ascii`,
+  `ansOf_len`, through the registry's agreement).
+- *Frozen representation*: `MarshalPb` takes `cbRoC` (its runtime fields and `unknownFields` in
+  `cbHidden`'s invariant), which `repCB`'s shared form (`rtCB`, sealed, without `unknownFields`)
+  cannot become, so both senders freeze their batch while it is still owned (`cbRoC_freeze`, from a
+  literal: no unknown fields). The client (`KitOp.lean`) freezes its request once and `wp_send`/
+  `cbMarshal.spec` take `cbRoC`. The proxy: `residentExecute`'s answers are `ansVal` (`Kv.lean`: owned,
+  `unknownFields = nil` at both levels), frozen in `Usm.lean` in place of `ptCB_share`;
+  `commit_ghost`, `ansP` (now at the element's location), `sendClientResponse` (reads `Sender` through
+  the frozen field), `sendMessage`, `outP`, `internalSendMessage.spec` and `marshal_buf` carry
+  `cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩)` and `batchOk`/size.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 

@@ -55,7 +55,7 @@ theorem wp_Orch [hyp.RandHyp GF] : Orch.spec (GF := GF) (hG := hG) :=
     (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof) net.Dial.wp_proof
 
 theorem wp_Server [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
-    [hyp.RandHyp GF] [hyp.UtcHyp GF] [hyp.PrintlnHyp GF] [hyp.PbHyp GF] [hyp.PbSpecs GF] [hyp.SortHyp GF]
+    [hyp.RandHyp GF] [hyp.UtcHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF] [hyp.SortHyp GF]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [strconv.Assumptions] [time.Assumptions] [fmt.Assumptions]
     [_root_.Perennial.bufio.Assumptions] [errors.Assumptions] :
@@ -65,7 +65,7 @@ theorem wp_Server [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grp
     net.Listener.Accept.wp_proof net.Conn.Read.wp_proof net.Conn.Write.wp_proof
     net.Conn.Close.wp_proof (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof)
 
-theorem wp_Client [hyp.PbHyp GF] [hyp.PbSpecs GF] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
+theorem wp_Client [hyp.PbSpecs GF] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [time.Assumptions] [_root_.Perennial.bufio.Assumptions] [errors.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions]

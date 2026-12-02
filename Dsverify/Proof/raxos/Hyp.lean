@@ -5,12 +5,12 @@ named after the lab's spec, never an axiom or trusted code). The lab proved each
 own models (`Harness/Proof/{grpc,sync}`); here they are `Prop`s the kit's statement will take as
 premises, to be discharged when each piece comes as one shared change:
 
-* **protobuf** (the lab's `Harness/Proof/grpc/Pb.lean`): `proto.Marshal.spec`,
-  `proto.Unmarshal.spec` of QuePaxa's messages (`clientwrapper.go`), over the codec of the
-  program's messages `qpCodec` (`msg.marshalPre`, `msg.unmarshalPre`): the obligations
-  `Net/Proof/models_lab/pbcodec/Codec.lean`'s `PbCodec` describes, met by the real protobuf on
-  these messages. The way to discharge them: the kit's codec regenerated with
-  `models/protobuf/pbgen.py`, and protobuf's model.
+* **protobuf** is no longer a hypothesis (quepaxa-port, notes/quepaxa-plain-plan.md §8 step 5
+  item 7): `proto.Marshal`/`proto.Unmarshal` of `client.ClientBatch` are the main tree's
+  `proto.MarshalPb.spec`/`UnmarshalPb.spec` at its registration `pbClientBatchC`
+  (`Dsverify/Proof/raxos/proto/client/PbClientBatch.lean`, axioms 1-2 of the plan's §9), bundled as
+  `PbSpecs` and built in the top-level proof. `qpCodec` (`msg.marshalPre`, `msg.unmarshalPre`) is
+  the gRPC hypotheses' codec of the `Consensus` messages.
 * **gRPC, unary** (the lab's `Harness/Proof/grpc/{Proto,ClientDefs,ServerDefs,Server}.lean`): the
   vocabulary `GrpcVocab` (abstract: what the Lean half of `models/grpc` over `Net/` will define:
   the protocols of a gRPC address `reqProto`/`respProto`, a world's registry `worldOk`, a server
@@ -36,7 +36,7 @@ premises, to be discharged when each piece comes as one shared change:
   top-level proof.
 
 
-**dsv-fix4** (mit-pdos/etcd-grove#49 fix 4; `PbHyp` since dsv-fix6, after its review in fix 4 refuted it and `Msg.lean`'s representation was narrowed: an owned message's `state` unset or its type's own `MessageInfo`, `stateOk`; a shared message's runtime fields in a sealed invariant) no longer a statement premise: `PbHyp`, `RandHyp`, `UtcHyp`, `SortHyp` and `PrintlnHyp` are built in the top-level proof from per-function trust-boundary axioms (`Dsverify/Proof/google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean`, `math/rand/Seed.lean`, `time/Time__UTC.lean`, `sort/Ints.lean`, `fmt/Println.lean`); `GrpcHyp`, `GrpcWorldHyp` and the vocabulary `QpVocab` stay premises.
+**dsv-fix4** (mit-pdos/etcd-grove#49 fix 4; `PbHyp` since dsv-fix6, after its review in fix 4 refuted it and `Msg.lean`'s representation was narrowed: an owned message's `state` unset or its type's own `MessageInfo`, `stateOk`; a shared message's runtime fields in a sealed invariant) no longer a statement premise: `PbHyp` (until quepaxa-port item 7, which replaced it by the main tree's specs, `PbSpecs`), `RandHyp`, `UtcHyp`, `SortHyp` and `PrintlnHyp` are built in the top-level proof from per-function trust-boundary axioms (`Dsverify/Proof/google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean` until item 7, `math/rand/Seed.lean`, `time/Time__UTC.lean`, `sort/Ints.lean`, `fmt/Println.lean`); `GrpcHyp`, `GrpcWorldHyp` and the vocabulary `QpVocab` stay premises.
 -/
 module
 
@@ -83,41 +83,6 @@ variable [sem : go.Semantics]
 
 /-- The codec of QuePaxa's messages (`Msg.lean`): what the program marshals and unmarshals. -/
 def qpCodec : PbCodec GF := ⟨msg.marshalPre, msg.unmarshalPre⟩
-
-/-- **Hypothesis** `proto.Marshal(m)` of a message of the program's kinds: its encoding, or an
-error with `Ψ none` (the lab's `Marshal.spec` with its codec). The message's representation is
-given back: protobuf-go v1.36.12 writes only the runtime fields `state` (the generated
-`ProtoReflect`, `proto/encode.go:111`; `internal/impl/pointer_unsafe.go:207-208`) and `sizeCache`
-of each message (`internal/impl/encode.go:67,123,128`, via `proto/encode.go:183-190`'s `Size`
-and `codec_field.go:160,164` for sub-messages), atomically, and reads the others. A `msg.pt*`
-read with `dq = 1` owns both (the whole struct, existentially); one read with another `dq` keeps
-them in an invariant (`msg.pbRtN`), so the stores of concurrent marshals of a shared message are
-justified (review #24, finding 2). gRPC's codec (`encoding/proto/proto.go:51-64`: `proto.Size`,
-then `Marshal` with `UseCachedSize`) writes the same fields: `PbCodec.marshal` is this
-precondition. The representation admits only the runtime-field values protobuf itself leaves
-(dsv-fix6, after review `notes/axiom-review/dsv-fix4/quepaxa-pb.md`): an owned message's `state` is
-unset or its type's own `MessageInfo` (`msg.stateOk`; the generated `ProtoReflect` uses the one in
-`state`, so another type's would marshal that type's layout), and a shared message's runtime fields
-sit in an invariant whose content (`msg.rt*`) is sealed, so only protobuf's own stores reach them;
-`sizeCache` is free in both, since `Marshal` sizes (storing every `sizeCache`) before it marshals
-with the cached sizes. Each kind of `msg.marshalPre`/`msg.unmarshalPre` asks `isPkgInit` of the
-message's declaring package (dsv-fix6, review `notes/axiom-review/dsv-fix6/quepaxa-pb.md`,
-counterexample C: before that package's generated `init` its `file_*_msgTypes` is unfilled, and
-`ProtoReflect` panics); that premise excludes such calls from other packages, and inside the two
-declaring packages the condition is that they have no hand-written package-level initializer
-(review `notes/axiom-review/dsv-fix6/quepaxa-pb-2.md`, finding 1; `etc/pb-init-check.py`). -/
-abbrev proto.Marshal.spec : Prop :=
-  ∀ (m : GoInterface) (Ψ : Option (List w8) → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ msg.marshalPre m Ψ }}
-    (App (Val (@! google_golang_org.protobuf.proto.Marshal)) (Val #m))
-  {{ (s : GoSlice) (err : GoInterface), RET (PairV #s #err);
-      (⌜err = interface.nil⌝ ∗ ∃ bs, s ↦* bs ∗ Ψ (some bs)) ∨
-      (⌜err ≠ interface.nil⌝ ∗ errAny err ∗ Ψ none) }}
-
-/-- The protobuf hypotheses, together. -/
-class PbHyp [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-    (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] : Prop where
-  marshal : proto.Marshal.spec (GF := GF) (hG := hG)
 
 /-- **The protobuf specs** (the main tree's, over registered message types at their wire content,
 `Proof/google_golang_org/protobuf/proto/InvProto.lean`; quepaxa-plain plan §8 step 5 item 7):

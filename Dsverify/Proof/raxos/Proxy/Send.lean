@@ -31,10 +31,11 @@ theorem wp_sendMessage (γ : QNames) (pr och : Loc) (γo : ChanNames) (peer : w6
         pr.[Proxy, go!"outgoingMessageChan"] ↦□ och ∗ isChanBag γo och (outP γ) ∗
         ⌜rp.Code' = W8 1 ∧ rp.Obj' = interface.mkOk (go.GoType.PointerType raxos.proto.client.ClientBatch.ty) #l ∧
           c < 6 ∧ sint.Z peer = clientName c⌝ ∗
-        repCB l .discard ⟨x, clientName c, [r]⟩ ∗ opAns γ x r }}
+        ⌜batchOk ⟨x, clientName c, [r]⟩ ∧ (encBatch ⟨x, clientName c, [r]⟩).length < 2 ^ 48⌝ ∗
+        cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩) ∗ opAns γ x r }}
       (App (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"sendMessage")) (Val #peer)) (Val #rp))
     {{ RET #(); True }} := by
-  wp_start as ⟨#Hoch, #Hbag, %Hrp, #Hrep, #Hans⟩
+  wp_start as ⟨#Hoch, #Hbag, %Hrp, %Hok, #Hrep, #Hans⟩
   wp_auto
   ipersist rpcPair
   wp_apply wp_bag_send $$ [Hbag]
@@ -43,17 +44,22 @@ theorem wp_sendMessage (γ : QNames) (pr och : Loc) (γo : ChanNames) (peer : w6
     iexists rp, l, c, x, r
     dsimp only
     iframe rpcPair Hrep Hans
-    ipureintro; exact Hrp
+    isplitr
+    · ipureintro; exact Hrp
+    · ipureintro; exact Hok
   wp_end
 
-/-- An executed batch's result, as `sendClientResponse` needs it: the `"nil"` batch's (sender
-`-1`, not sent) or an answer to client `c`'s request. -/
-def ansP (γ : QNames) (o : raxos.proto.client.ClientBatch) : IProp GF :=
+/-- An executed batch's result `o` at `l`, as `sendClientResponse` needs it: the `"nil"` batch's
+(sender `-1`, not sent) or an answer to client `c`'s request, frozen at `l`, well formed and short
+(it marshals, item 7). -/
+def ansP (γ : QNames) (l : Loc) (o : raxos.proto.client.ClientBatch) : IProp GF :=
   iprop(⌜sint.Z o.Sender' = -1⌝ ∨
-    ∃ c x r, repCBVal o .discard ⟨x, clientName c, [r]⟩ ∗ opAns γ x r ∗ ⌜c < 6⌝)
+    ∃ c x r, cbRoC l (cbOfBatch ⟨x, clientName c, [r]⟩) ∗ opAns γ x r ∗
+      ⌜c < 6 ∧ sint.Z o.Sender' = clientName c ∧ batchOk ⟨x, clientName c, [r]⟩ ∧
+        (encBatch ⟨x, clientName c, [r]⟩).length < 2 ^ 48⌝)
 
-instance ansP_persistent (γ : QNames) (o : raxos.proto.client.ClientBatch) :
-    Persistent (ansP (GF := GF) γ o) := by
+instance ansP_persistent (γ : QNames) (l : Loc) (o : raxos.proto.client.ClientBatch) :
+    Persistent (ansP (GF := GF) γ l o) := by
   unfold ansP; infer_instance
 
 theorem wp_sendClientResponse (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs : GoSlice)
@@ -62,8 +68,10 @@ theorem wp_sendClientResponse (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs
         pr.[Proxy, go!"outgoingMessageChan"] ↦□ och ∗ isChanBag γo och (outP γ) ∗
         pr.[Proxy, go!"clientBatchRpc"] ↦□ W8 1 ∗
         ⌜outs.length = sint.nat rs.len ∧ 0 ≤ sint.Z rs.len⌝ ∗
-        ([∗list] k ↦ o ∈ outs, ptCB (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) .discard o) ∗
-        [∗list] o ∈ outs, ansP γ o }}
+        ([∗list] k ↦ o ∈ outs,
+          (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs).[raxos.proto.client.ClientBatch, go!"Sender"]
+            ↦□ o.Sender') ∗
+        [∗list] k ↦ o ∈ outs, ansP γ (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) o }}
       (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"sendClientResponse")) (Val #rs))
     {{ RET #(); True }} := by
   wp_start as ⟨#Hoch, #Hbag, #Hcode, %Hrslen, #Hrs, #Hans⟩
@@ -76,13 +84,17 @@ theorem wp_sendClientResponse (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs
   · have Hilt : sint.nat i < outs.length := by word
     list_elem outs (sint.nat i) as o
     have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z rs.len := ⟨Hi.1, Hif⟩
-    ihave #Hel : ptCB (GF := GF) (sliceIndexRef raxos.proto.client.ClientBatch (sint.Z i) rs) .discard o
-        $$ [Hrs]
+    ihave #Hel : (sliceIndexRef raxos.proto.client.ClientBatch (sint.Z i) rs).[raxos.proto.client.ClientBatch,
+        go!"Sender"] ↦□ o.Sender' $$ [Hrs]
     · rw [show sint.Z i = ((sint.nat i : Nat) : Int) by word]
       iapply (BigSepL.bigSepL_lookup (Φ := fun k y =>
-        ptCB (GF := GF) (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) .discard y)
+        iprop((sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs).[raxos.proto.client.ClientBatch,
+          go!"Sender"] ↦□ y.Sender'))
         Ho_lookup) $$ Hrs
-    ihave #Ho := BigSepL.bigSepL_lookup (Φ := fun _ y => ansP (GF := GF) γ y) Ho_lookup $$ Hans
+    ihave #Ho : ansP (GF := GF) γ (sliceIndexRef raxos.proto.client.ClientBatch (sint.Z i) rs) o $$ [Hans]
+    · rw [show sint.Z i = ((sint.nat i : Nat) : Int) by word]
+      iapply (BigSepL.bigSepL_lookup (Φ := fun k y =>
+        ansP (GF := GF) γ (sliceIndexRef raxos.proto.client.ClientBatch (k : Int) rs) y) Ho_lookup) $$ Hans
     repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
     wp_if_destruct
     · wp_for_post
@@ -93,15 +105,11 @@ theorem wp_sendClientResponse (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs
       · exfalso; apply Hif; word
       repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
       wp_apply wp_sendMessage γ pr och γo _ _ (sliceIndexRef raxos.proto.client.ClientBatch (sint.Z i) rs) cl x r
-        $$ [Hbag Hoch Hel Hov Hop]
-      · iframe Hbag Hoch Hop
+        $$ [Hbag Hoch Hov Hop]
+      · iframe Hbag Hoch Hop Hov
         isplitr
-        · iunfold repCBVal at Hov
-          icases Hov with ⟨%ps, %Hsx, -⟩
-          ipureintro; exact ⟨rfl, rfl, Hok, Hsx.1⟩
-        iunfold repCB
-        iexists o
-        iframe Hel Hov
+        · ipureintro; exact ⟨rfl, rfl, Hok.1, Hok.2.1⟩
+        · ipureintro; exact Hok.2.2
       wp_for_post
       iframe
       iexists i + W64 1; iframe; ipureintro; exact ⟨by word, by word⟩
