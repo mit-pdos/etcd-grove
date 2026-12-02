@@ -875,3 +875,30 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   (`isServerBuiltC_of_gapK`), `serveStepC true γl …` from `hServe` (`specCanon` at `K = true`, tie vacuous at auth off
   and `lmOf d = .none`), crash handler `memberKeepS_of_srvKeepInv` + `hcrash`. Then `clusterStartDCC`.
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque added.
+
+## P4-12 (2026-12-02, agent P4-12 of etcd-grove-03): MainLogger's run in a defs module, the deployment runs generic; P4 not started
+
+**START HERE.**
+- **Done:** `b4b17093c6`: `MainLogger.nsStepC`/`serveStepC`/`wp_runC` moved verbatim to the defs module
+  `dist/server/MainLoggerRun.lean` (`MainLogger.lean` imports it). `c292f93725`: new defs module
+  `dist/server/MainDeploymentRun.lean`: `MainDeploymentLogger.wp_runR` (`R` abstract, in the pre as
+  `⌜d.WellFormed⌝ -∗ R`; the call `hML : ∀ cv, d.WellFormed → {{ isPkgInit ∗ zapLoggerOk lg ∗ threadTok ∗
+  configRepr cv d i ∗ R }} MainLogger cv lg {{ True }}`) and `MainDeployment.wp_runR` (the call `hMDL : ∀ lg, …`);
+  `MainDeploymentLogger.wp_proof`/`MainDeployment.wp_proof` are now their instances (start with `wp_start_folded`).
+  Why: `serverProg d i` reaches `MainLogger` through `MainDeployment`/`MainDeploymentLogger`, whose specs and
+  proofs were fixed to `MainLogger.spec` (pre `memberShareD`), unusable at a generation's resources.
+- **Decision for etcd-grove-03 (blocks P4):** P4's run needs the callees' proved specs (`server.wp_initialize'`,
+  `zap.NewNop`, `WellFormed`, `ConfigOf`, `proxyEnvSet`, `inCluster`, `serverConfig`, `EtcdServer.wp_Start`,
+  `net.Listen`, `NewPeerHandler_dist`, `PeerServe_dist`, `ReadyNotify`, `holdForever`: what `member_boot_dist` in
+  `AdequacyMember.lean`, a linking module, plugs in), all in proof modules; `MemberCrashBoot` is defs tier (cone 0).
+  Recommended: list `MemberCrashBoot` in `etc/tier-linking.txt` (it composes linked results, as `AdequacyMember`);
+  alternative: those specs as hypotheses of `member_crash_boot`, discharged by A's linking module.
+- **Next (P4 at `K = true`):** after the decision, P4's skeleton as `member_boot_dist`'s (intro the generation,
+  `regKeys_alloc`, `wp_initialize'`, `wp_deploymentLit`), then `MainDeployment.wp_runR` → `MainDeploymentLogger.
+  wp_runR` → `hML` by `MainLogger.wp_runC true γl` (Hrb48 from `etcdSteps`), with `R` the generation's resources
+  after the slot allocation by arm (`srvKeepFirst_alloc` / `srvKeepRestart_alloc` + `srvCrashImage_splitK`, from
+  `hboot`'s two arms), `γl` from `lessorSlot_alloc`; `nsStepC` from `hNS` (`isServerBuiltC_of_gapK`), `serveStepC`
+  from `hServe` (`specCanon`, tie vacuous: auth off, `lmOf d = .none`); crash handler `memberKeepS_of_srvKeepInv`
+  + `hcrash`. Then `clusterStartDCC`.
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque added.
+- Checked: full build 20261202-211353-4132783; `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok. No WIP patch (nothing uncommitted).
