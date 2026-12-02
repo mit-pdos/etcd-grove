@@ -145,6 +145,24 @@ noncomputable def GetDefaultScheme [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ValidateEndpoints [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/resolver.ValidateEndpoints"
 
+/-- Register registers the resolver builder to the resolver map. b.Scheme will
+    be used as the scheme registered with this builder. The registry is case
+    sensitive, and schemes should not contain any uppercase characters.
+
+    NOTE: this function must only be called during initialization time (i.e. in
+    an init() function), and is not thread-safe. If multiple Resolvers are
+    registered with the same name, the one registered last will take effect.
+
+    go: resolver.go:54:6 -/
+noncomputable def Register.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc Builder.ty))) (Var "b"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Builder.ty))) (Var "b"))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string Builder.ty)))) (App (Val (GoInstruction (GlobalVarAddr m))) (Val #())))) (App (App (Val (GoInstruction (MethodResolve Builder.ty go!"Scheme"))) (App (Val (GoInstruction (GoLoad Builder.ty))) (Var "b"))) (Val #()))) (Var "$r0"))))))
+  (Val #())))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.resolver where
   pkgImportedPkgs := [pkg_id.google_golang_org.grpc.attributes, pkg_id.google_golang_org.grpc.serviceconfig]
 
@@ -648,6 +666,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ResolveNowOptions_instance : ResolveNowOptions.TypeAssumptions
   Resolver_instance : Resolver.TypeAssumptions
   AuthorityOverrider_instance : AuthorityOverrider.TypeAssumptions
+  Register_unfold : FuncUnfold Register [] Register.impl
   import_attributes_Assumption : _root_.Perennial.google_golang_org.grpc.attributes.Assumptions
   import_serviceconfig_Assumption : _root_.Perennial.google_golang_org.grpc.serviceconfig.Assumptions
 
@@ -667,6 +686,7 @@ attribute [instance] Assumptions.addressMapEntry_instance
   Assumptions.ResolveNowOptions_instance
   Assumptions.Resolver_instance
   Assumptions.AuthorityOverrider_instance
+  Assumptions.Register_unfold
   Assumptions.import_attributes_Assumption
   Assumptions.import_serviceconfig_Assumption
 

@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.google_golang_org.grpc.resolver
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.internal.resolver.passthrough
 
@@ -48,12 +49,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.internal.resolver.passthrough.Assumptions]
 
 noncomputable instance passthroughResolver_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver where
+  typedPointstoDef l v dq := iprop(
+    "target" ∷ typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"target" l) v.target' dq ∗
+    "cc" ∷ typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"cc" l) v.cc' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance passthroughResolver_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance passthroughResolver_access_load_target (l : Loc) (v : google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"target" l) v.target' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"target" l) v.target' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance passthroughResolver_access_store_target (l : Loc) (v : google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver) (target' : _root_.Perennial.google_golang_org.grpc.resolver.Target) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"target" l) v.target' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"target" l) target' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with target' := target' } : google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance passthroughResolver_access_load_cc (l : Loc) (v : google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"cc" l) v.cc' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"cc" l) v.cc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance passthroughResolver_access_store_cc (l : Loc) (v : google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver) (cc' : _root_.Perennial.google_golang_org.grpc.resolver.ClientConn) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"cc" l) v.cc' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver go!"cc" l) cc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cc' := cc' } : google_golang_org.grpc.internal.resolver.passthrough.passthroughResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end passthroughResolver

@@ -4,7 +4,7 @@
 # (types only), so that `ClientConn` and `State` are translated: the types of the fields of the
 # manual resolver etcd's resolver embeds (`resolver/manual.toml`); its package variables `m` and
 # `defaultScheme` with their initializers (the package is now in the closure).
-translate = ["!*", "m", "defaultScheme"]
+translate = ["!*", "m", "defaultScheme", "Register"]
 imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes"]
 
 # translate the definitions of all type declarations goose supports

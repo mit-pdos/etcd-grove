@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Code.context
+public import Perennial.Code.time
 public import Code.google_golang_org.grpc.connectivity
 public import Perennial.Golang.Defn
 
@@ -79,12 +80,8 @@ noncomputable def BalancerUnregister [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def KeepaliveMinPingTime [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.KeepaliveMinPingTime"
 
-opaque KeepaliveMinPingTime.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def KeepaliveMinServerPingTime [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.KeepaliveMinServerPingTime"
-
-opaque KeepaliveMinServerPingTime.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def ParseServiceConfig [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.ParseServiceConfig"
@@ -164,8 +161,6 @@ noncomputable def ORCAAllowAnyMinReportingInterval [GooseExts] [GoGlobalContext]
 noncomputable def GRPCResolverSchemeExtraMetadata [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.GRPCResolverSchemeExtraMetadata"
 
-opaque GRPCResolverSchemeExtraMetadata.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def EnterIdleModeForTesting [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.EnterIdleModeForTesting"
 
@@ -184,8 +179,6 @@ noncomputable def FromOutgoingContextRaw [GooseExts] [GoGlobalContext] : GoStrin
 noncomputable def UserSetDefaultScheme [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.UserSetDefaultScheme"
 
-opaque UserSetDefaultScheme.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def SnapshotMetricRegistryForTesting [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.SnapshotMetricRegistryForTesting"
 
@@ -195,20 +188,14 @@ noncomputable def SetBufferPoolingThresholdForTesting [GooseExts] [GoGlobalConte
 noncomputable def TimeAfterFunc [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.TimeAfterFunc"
 
-opaque TimeAfterFunc.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def NewStreamWaitingForResolver [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.NewStreamWaitingForResolver"
-
-opaque NewStreamWaitingForResolver.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def AddressToTelemetryLabels [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.AddressToTelemetryLabels"
 
 noncomputable def AsyncReporterCleanupDelegate [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.AsyncReporterCleanupDelegate"
-
-opaque AsyncReporterCleanupDelegate.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def XDSFilterWrapperOption [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.XDSFilterWrapperOption"
@@ -217,7 +204,7 @@ noncomputable def NetDialerWithTCPKeepalive [GooseExts] [GoGlobalContext] : GoSt
   go!"google.golang.org/grpc/internal.NetDialerWithTCPKeepalive"
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.internal where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.google_golang_org.grpc.connectivity]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.google_golang_org.grpc.connectivity]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -254,22 +241,67 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 10)) (Val #(W64 1000000000))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 1000000000))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!"xds"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam "d"
+  (Lam "f"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Timer.ty))) (App (Val (GoInstruction (GoZeroVal Timer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "f"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.time.Timer.ty) Timer.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "f"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.AfterFunc []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val AsyncReporterCleanupDelegate.init) (Val #())))))
+  (App (Val (GoInstruction (GoStore Timer.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad Timer.ty))) (Var "$res0"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam BAnon
+  (Seq (App (Val exceptionDo)
   (App (Val doExecute)
-  (App (Val NewStreamWaitingForResolver.init) (Val #()))))))
+  (Val #())))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam "cleanup"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cleanup" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "cleanup"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "cleanup"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val TimeAfterFunc.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "$res0")))))
   (App (Val doExecute)
-  (App (Val UserSetDefaultScheme.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.FunctionType (go.signature.Signature [] false []))]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr AsyncReporterCleanupDelegate))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val GRPCResolverSchemeExtraMetadata.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (App (Val (GoInstruction (GlobalVarAddr NewStreamWaitingForResolver))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val KeepaliveMinServerPingTime.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.time.Duration.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [Timer.ty]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr TimeAfterFunc))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val KeepaliveMinPingTime.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (GlobalVarAddr UserSetDefaultScheme))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (GlobalVarAddr GRPCResolverSchemeExtraMetadata))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr KeepaliveMinServerPingTime))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr KeepaliveMinPingTime))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.connectivity.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -282,6 +314,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc RegisterClientHealthCheckListener go.any)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc BalancerUnregister (go.GoType.FunctionType (go.signature.Signature [go.string] false [])))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc KeepaliveMinPingTime _root_.Perennial.time.Duration.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc KeepaliveMinServerPingTime _root_.Perennial.time.Duration.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc GetServerCredentials go.any)) (Val #()))))))
   (App (Val doExecute)
@@ -309,9 +345,19 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc JoinServerOptions go.any)) (Val #()))))))
   (App (Val doExecute)
+  (App (Val (go.GlobalAlloc GRPCResolverSchemeExtraMetadata go.string)) (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc FromOutgoingContextRaw go.any)) (Val #()))))))
   (App (Val doExecute)
+  (App (Val (go.GlobalAlloc UserSetDefaultScheme go.bool)) (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc SetBufferPoolingThresholdForTesting go.any)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc TimeAfterFunc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.time.Duration.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [Timer.ty])))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc NewStreamWaitingForResolver (go.GoType.FunctionType (go.signature.Signature [] false [])))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc AsyncReporterCleanupDelegate (go.GoType.FunctionType (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.FunctionType (go.signature.Signature [] false []))])))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc XDSFilterWrapperOption go.any)) (Val #()))))))))
 
@@ -392,6 +438,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Timer_instance : Timer.TypeAssumptions
   EnforceMetricsRecorderEmbedding_instance : EnforceMetricsRecorderEmbedding.TypeAssumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
+  import_time_Assumption : _root_.Perennial.time.Assumptions
   import_connectivity_Assumption : _root_.Perennial.google_golang_org.grpc.connectivity.Assumptions
 
 attribute [instance] Assumptions.HealthChecker_instance
@@ -400,6 +447,7 @@ attribute [instance] Assumptions.HealthChecker_instance
   Assumptions.Timer_instance
   Assumptions.EnforceMetricsRecorderEmbedding_instance
   Assumptions.import_context_Assumption
+  Assumptions.import_time_Assumption
   Assumptions.import_connectivity_Assumption
 
 end google_golang_org.grpc.internal

@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.errors
+public import GeneratedProof.google_golang_org.grpc.backoff
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.internal.backoff
 
@@ -44,12 +46,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.internal.backoff.Assumptions]
 
 noncomputable instance Exponential_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.internal.backoff.Exponential :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.internal.backoff.Exponential where
+  typedPointstoDef l v dq := iprop(
+    "Config" ∷ typedPointsto (structFieldRef google_golang_org.grpc.internal.backoff.Exponential go!"Config" l) v.Config' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Exponential_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.internal.backoff.Exponential google_golang_org.grpc.internal.backoff.Exponential.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.internal.backoff.Exponential google_golang_org.grpc.internal.backoff.Exponential.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Exponential_access_load_Config (l : Loc) (v : google_golang_org.grpc.internal.backoff.Exponential) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.backoff.Exponential go!"Config" l) v.Config' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.backoff.Exponential go!"Config" l) v.Config' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Exponential_access_store_Config (l : Loc) (v : google_golang_org.grpc.internal.backoff.Exponential) (Config' : _root_.Perennial.google_golang_org.grpc.backoff.Config) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.backoff.Exponential go!"Config" l) v.Config' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.internal.backoff.Exponential go!"Config" l) Config' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Config' := Config' } : google_golang_org.grpc.internal.backoff.Exponential) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Exponential

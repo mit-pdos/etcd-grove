@@ -18,9 +18,13 @@ translate = ["!*", "FromOutgoingContextRaw",
   # `balancer`'s
   "BalancerUnregister",
   # (grpc-mem, 2026-11-26) `mem`'s and `internal/mem`'s
-  "SetDefaultBufferPool", "SetBufferPoolingThresholdForTesting"]
+  "SetDefaultBufferPool", "SetBufferPoolingThresholdForTesting",
+  # (grpc-model, 2026-12-02, #81 G0) the variables grpc's translated call path reads, with their
+  # initializers (constants and a function literal; until then [[skip]])
+  "KeepaliveMinPingTime", "KeepaliveMinServerPingTime", "GRPCResolverSchemeExtraMetadata",
+  "UserSetDefaultScheme", "TimeAfterFunc", "NewStreamWaitingForResolver", "AsyncReporterCleanupDelegate"]
 # `HealthChecker` (`HealthCheckFunc`'s type) names `context` and `connectivity`
-imports = ["!*", "context", "google.golang.org/grpc/connectivity"]
+imports = ["!*", "context", "google.golang.org/grpc/connectivity", "time"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
