@@ -317,6 +317,21 @@ section reg
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
+/-- A registered id is valid UTF-8 (ASCII: `"nil"`, an epoch summary's or an operation's id). -/
+theorem regId_strOk (x : GoString) (e : RegEntry)
+    (hnil : e = .nil → x = go!"nil")
+    (hsum : e = .sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p)
+    (hop : ∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ j < 20 ∧ inputOk inp) :
+    strOk x := by
+  cases e with
+  | nil => rw [hnil rfl]; unfold strOk; decide
+  | sum =>
+    obtain ⟨p, hx, -⟩ := hsum rfl
+    rw [hx]; exact ascii_strOk' _ (sumid.summaryId_ascii p)
+  | op c j inp q t =>
+    obtain ⟨hx, -⟩ := hop c j inp q t rfl
+    rw [hx]; exact ascii_strOk' _ (opid.opId_ascii c j)
+
 /-- **F2, F3 of a registered batch**: its id is at most 32 bytes, its encoding at most 192. -/
 theorem batchReg_short (γ : QNames) (x : GoString) (b : Batch) :
     batchReg (GF := GF) γ x b ⊢ ⌜x.length ≤ 32 ∧ (encBatch b).length ≤ 192⌝ := by
@@ -358,6 +373,37 @@ theorem bregs_short (γ : QNames) :
     rcases List.mem_cons.1 hx with rfl | hx
     · exact h1.2
     · exact h2 x hx
+
+/-- Registered ids are valid UTF-8. -/
+theorem regs_strOk (γ : QNames) :
+    ∀ ids : List GoString, ([∗list] x ∈ ids, ∃ b, batchReg (GF := GF) γ x b) ⊢
+      ⌜∀ x ∈ ids, strOk x⌝
+  | [] => by iintro -; ipureintro; simp
+  | a :: l => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%b, Hb⟩, Hl⟩
+    ihave %h1 : ⌜strOk a⌝ $$ [Hb]
+    · unfold batchReg
+      icases Hb with ⟨%e, -, %h⟩
+      ipureintro
+      exact regId_strOk a e h.2.1 h.2.2.1 h.2.2.2
+    ihave %h2 := regs_strOk γ l $$ Hl
+    ipureintro
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h1
+    · exact h2 x hx
+
+/-- A proposer's message is well formed (`pmOk`) from its parts. -/
+theorem pmOk_of (sender index s prio pid tid : Int) (ids : List GoString) (bs : List Batch)
+    (ds : List DSlot) (h1 : i64Ok sender) (h2 : i64Ok index) (h3 : i64Ok s) (h4 : i64Ok prio)
+    (h5 : i64Ok pid) (h6 : i64Ok tid) (hids : ∀ x ∈ ids, strOk x) (hbs : ∀ b ∈ bs, batchFit b)
+    (hds : ∀ d ∈ ds, dslotOk d) :
+    pmOk ⟨sender, index, some ⟨prio, pid, tid, ids, bs⟩, s, ds⟩ := by
+  refine ⟨h1, h2, h3, fun p hp => ?_, hds⟩
+  simp only [Option.some.injEq] at hp
+  subst hp
+  exact ⟨h4, h5, h6, hids, fun b hb => (hbs b hb).1⟩
 
 end reg
 

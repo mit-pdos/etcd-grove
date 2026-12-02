@@ -270,12 +270,16 @@ theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
     rw [show sint.nat i = bs.length by word, List.take_length]
     iexact Hq
 
+theorem i64Ok_sintC (w : w64) : i64Ok (sint.Z w) := by
+  unfold i64Ok; constructor <;> word
+
 /-- `extractDecidedSlots(indexes, decisions, proposers)`: the decided slots. -/
 theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ decidedSlotsP γ isl psl dsl }}
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecidedSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
-    {{ (r : GoSlice), RET #r; ∃ ds, dsRep γ r ds ∗ ⌜ds.length ≤ tickets.length⌝ }} := by
+    {{ (r : GoSlice), RET #r; ∃ ds, dsRep γ r ds ∗ ⌜ds.length ≤ tickets.length⌝ ∗
+        ⌜∀ d ∈ ds, dslotOk d⌝ }} := by
   wp_start as #Hds
   iunfold decidedSlotsP at Hds
   icases Hds with ⟨%is, %ps, %dsls, %ds, #His, #Hps, #Hdsls, %Hlens, #Hdl⟩
@@ -297,7 +301,8 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
       "#Hq" ∷ repList repPMSlot qs .discard dacc ∗
       "#Hdec" ∷ ([∗list] d ∈ dacc, decided γ d.index d.ids) ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i⌝ : IProp GF) $$ [i rA HrAc]
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i ∧
+        ∀ d ∈ dacc, dslotOk d⌝ : IProp GF) $$ [i rA HrAc]
   · iexists W64 0, rA, [], []
     iframe
     iframe #
@@ -305,7 +310,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     · iapply repList_nil
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    ipureintro; exact ⟨by word, by word, by simp; rfl⟩
+    ipureintro; exact ⟨by word, by word, by simp; rfl, by simp⟩
   wp_for HI
   wp_if_destruct
   · have Hlt : sint.Z i < sint.Z isl.len := by
@@ -358,8 +363,14 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
     ipureintro
-    refine ⟨by word, by word, ?_⟩
-    simp only [List.length_append, List.length_singleton, Hi.2.2]; word
+    refine ⟨by word, by word, ?_, ?_⟩
+    · simp only [List.length_append, List.length_singleton, Hi.2.2.1]; word
+    · intro e he
+      rcases List.mem_append.1 he with he | he
+      · exact Hi.2.2.2 e he
+      · simp only [List.mem_singleton] at he
+        subst he
+        exact ⟨i64Ok_sintC _, i64Ok_sintC _, Hdx.2.2⟩
   · have Hge : ¬ sint.Z i < sint.Z isl.len := by
       revert Hif; by_cases h : sint.Z i < sint.Z isl.len <;> simp [h]
     iapply HΦ
@@ -369,7 +380,8 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
       iexists qs
       iframe #
     ipureintro
-    have := Hi.2.2; have := Hi.2.1; have := Hl1.1; have := Hlens.1; have := Hlens.2.2.2; word
+    refine ⟨?_, Hi.2.2.2⟩
+    have := Hi.2.2.1; have := Hi.2.1; have := Hl1.1; have := Hlens.1; have := Hlens.2.2.2; word
 
 /-- `extractDecisionSlots(indexes, decisions, proposers)`: the decided slots. -/
 theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :

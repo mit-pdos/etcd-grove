@@ -53,16 +53,18 @@ theorem prop_pm_wire (γ : QNames) (sender index s me prio pid tid : Int) (ids :
     (bs : List Batch) (ds : List DSlot) (hb : bs.length ≤ 50) (hd : ds.length ≤ tickets.length) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.send index me s ⟨prio, pid, tid, ids⟩) -∗
       ([∗list] b ∈ bs, batchReg γ b.id b) -∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ={⊤}=∗
-      ⌜(encPM ⟨sender, index, some ⟨prio, pid, tid, ids, bs⟩, s, ds⟩).length < 2 ^ 32⌝ := by
+      ⌜(encPM ⟨sender, index, some ⟨prio, pid, tid, ids, bs⟩, s, ds⟩).length < 2 ^ 32 ∧
+        ∀ x ∈ ids, strOk x⌝ := by
   iintro #Hinv Hs Hb Hd
   imod (sent_short γ ⊤ CoPset.subseteq_top index me s ⟨prio, pid, tid, ids⟩) $$ Hinv Hs
     with ⟨%h1, Hr⟩
   ihave %h2 := regs_short γ ids $$ Hr
+  ihave %h5 := regs_strOk γ ids $$ Hr
   ihave %h3 := bregs_short γ bs $$ Hb
   imod (decideds_idsShort γ ⊤ CoPset.subseteq_top ds) $$ Hinv Hd with %h4
   imodintro; ipureintro
   have ht := consLemmas.tickets_length_lt
-  refine encPM_len _ ?_ (by simp only; omega) h4
+  refine ⟨encPM_len _ ?_ (by simp only; omega) h4, h5⟩
   intro p hp
   simp only [Option.some.injEq] at hp
   subst hp
@@ -108,7 +110,7 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (dq : DFrac) (m : PM) (opts : GoSlice)
     (Hopts : opts.len = W64 0 := by rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ ⌜1 ≤ r ∧ r ≤ 5⌝ ∗
-        ⌜(encPM m).length < 2 ^ 32⌝ ∗
+        ⌜(encPM m).length < 2 ^ 32⌝ ∗ ⌜pmOk m⌝ ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
@@ -118,7 +120,7 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ rr, repRR out (DFrac.own 1) rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
-  wp_start as ⟨%Hr, -, #Hl, #Hcc, #Hctx, Hm, Hfacts⟩
+  wp_start as ⟨%Hr, -, -, #Hl, #Hcc, #Hctx, Hm, Hfacts⟩
   iStructNamed Hl
   wp_auto
   have hMS := (consensusMS_rec (GF := GF) γ r Hr).1
