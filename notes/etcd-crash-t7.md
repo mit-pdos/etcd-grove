@@ -1175,3 +1175,26 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   and all of `MainLogger.lean`'s K=false premises (lines 233-330) from `memberClOk`; post via `isServerBuiltC_of_gapK`.
 - Sorries unchanged (3; P4's at `-- P4's remaining goal (P4-21)`); no axiom/opaque; no Lean committed, so the build
   20261202-230628-1628263 and TCB `--check` (370/0/89) of `9c879eaf70` stand.
+
+## P4-23 (2026-12-02, agent P4-23 of etcd-grove-03): the keeps quantify the generation's registry; first start not closed
+
+**START HERE.**
+- **Done (decided by etcd-grove-03: every generation boots with a fresh registry):** in `MemberKeepSlot.lean`,
+  `memberKeepFOf`'s first disjunct is `∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ srvKeepAt { C.γ with reg := r } …`;
+  `memberGenSlot`'s booted arm is `£ 1 ∗ token γb ∗ ∃ r γd Sr kr γph γt, srvKeepInv { C.γ with reg := r } … ∗ token γt`
+  (and the `inv_alloc` in `member_crash_boot` alike); `memberKeepS_of_srvKeepAt`/`_of_srvKeepInv` take `r`;
+  `memberKeepS_of_genSlot` re-proved. `memberKeepR`/`memberKeepRc` needed no change (their `srvKNOk C.γ` already
+  quantifies the registry); new internal lemma `srvKNOk_reg` (`srvKNOk { γ with reg := r } → srvKNOk γ`, by
+  projection reduction).
+- **Law texts: none changed.** B4 (`memberFirstCrash.law`), `memberGen_crash.law`, P6 are generic in the keep; only
+  the definition `memberKeepFOf` (an argument of P4's hypothesis `hcrash`) changed. No trust-base text touched.
+- **Next:** apply `/shared/tmp/p4/p423-wip.patch` by hand (P4-22's first-start allocation, closing `Hclose` with
+  `iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt`; its hunk line numbers are stale). Then `hNS` at the first-start
+  arm: the nsStepC cfg's `DataDir'` = `(memberCfgD d i).DataDir'`, and `MainLogger.lean`'s K=false premises (lines
+  233-330) from `memberClOk`, with `hNS … .fresh` (`specArmF_distK`) in place of `wp_NewServer_dist`; post via
+  `isServerBuiltC_of_gapK`. Then the restart arm.
+- **P4's remaining goal** (the one `sorry`, at `-- P4's remaining goal (P4-21)` in `member_crash_boot`): inside the
+  opened generation slot (unbooted arm, later stripped, `hboot` run, mask `⊤ \ memberGenN`), from `Hb` (P3's boot,
+  either arm), `Hlc3 : £ 3`, `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `WP NewServer(cfg) {{ Φ' }}` under
+  `nsStepC true γl cv lg …`'s pre `Hpre` and continuation `HΦ'`.
+- Build 20261202-232712-1914655 (target MemberCrashBoot) green; TCB `--check` matches (370/0/89); sorries 3 as before; no axiom/opaque.

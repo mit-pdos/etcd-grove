@@ -166,8 +166,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   -- (P4-19) the run's token, which the booted arm holds, so that the run's opening excludes that arm
   imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
   imod inv_alloc memberCrash.memberGenN ⊤ (iprop(memberGen (memberClD c d boot) (memberCfgD d i) (memberIdD d i) ∨
-    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
-      srvKeepInv (lctx := lctx) (memberClD c d boot).γ (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
+    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
+      srvKeepInv (lctx := lctx) { (memberClD c d boot).γ with reg := r } (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
         (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
         (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
         ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γt) ∨
