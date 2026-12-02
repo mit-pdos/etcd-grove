@@ -925,7 +925,7 @@ theorem raInv_step {S S' : Sys C} (hR : Reachable S) (hI : RAInv S) (hs : Step S
   have hVP := vpInv_reachable S hR
   have hV := vInv_reachable S hR
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl rfl i _ _ (fun h => hPropose_v h alive props)
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=

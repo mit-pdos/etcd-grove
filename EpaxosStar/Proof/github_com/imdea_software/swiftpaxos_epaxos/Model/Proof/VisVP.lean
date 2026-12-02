@@ -381,7 +381,7 @@ theorem vpInv_step {S S' : Sys C} (hR : Reachable S) (hI : VPInv S) (hs : Step S
     VPInv S' := by
   have hid := (namesInv_reachable S hR).id
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl rfl i _ _ (VokOut.of_nvk (hPropose_nvk (S.rs i) alive props))
   | deliver fr to alive m rest _ _ =>
     refine hI.apply (T := ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C))
