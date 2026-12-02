@@ -2296,15 +2296,13 @@ through `let S' := …` record projections (`S'.fired`): `rw [show S'.fired = S.
 **Open (lead, 2026-12-02): h145's FIFO finding.** The code hands each peer message to the run loop through
 its own goroutine and one channel per message type (`replica/replica.go` ~499-509), so a stream is not
 delivered in order; M1 delivers FIFO and M2's stream-order facts use it (the old `Epaxos/` model delivered
-at most once in any order). Being investigated (helper h148: is the code safe under reordering, the
-Lean cost of a bag network); decision with Upamanyu (a Go change to the replica framework is beyond the
-listed patches).
+at most once in any order). Investigated (helper h148): the code is safe under any at-most-once reordering (guards on status and ballot; the Validate-before-Accept/Commit fact holds by causality: Accept/Commit at b only after ValidateOKs from all of Q); five deterministic reorder tests and a non-FIFO explorer (378k runs, 0 violations). Lead decision (#76 7356282213): M1's network becomes a bag (deliver/lose any message of a stream), no Go change; M2 re-proved by helper h150 (Prep.lean's stream order replaced by a causality invariant).
 
 **Lead decision (2026-12-02) on h140's `alive` finding:** option (c′) (helper h146's analysis): M1's
 `bcastAcceptOf` sends to all N - 1 peers whatever `thrifty`; deliver/recover steps take `alive := fun _ =>
 true`; the code's sends are a subsequence of the model's, the skipped ones dropped by the ghost
 `CStep.hand` drop (then `CStep.lose`); `hPropose` keeps a real `alive` (one broadcast, each peer read once).
-The one-line M1 change and M2's re-check (estimated 0-30 lines) are still to do.
+Applied (h149, 270a87f786): `bcastAcceptOf` sends to `bcastTo σ alive (nR - 1)`; no proof file changed (every lemma about it was generic in the recipient list).
 
 ## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
 
