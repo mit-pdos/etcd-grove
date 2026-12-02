@@ -57,7 +57,8 @@ theorem execSeq_snoc (r : Fin 3) (es : List Ev) (e : Ev) :
         | .error _ => []) := by
       unfold outsOf resOf
       rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.take_left' rfl]
-      rfl
+      simp only [List.getElem?_cons_zero]
+      rcases stepR r (stOf r es) e with _ | ⟨_, _⟩ <;> rfl
     rw [ho]
     generalize (match stepR r (stOf r es) e with
         | .ok (_, o) => o

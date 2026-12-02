@@ -19,6 +19,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-- The bookkeeping `CInv` reads. -/
 def lbProj (l : LB) : Bool × Option RecoveryInstance × w64 × w64 :=
   (l.preparing, l.recoveryInst, l.prepareOKs, l.preAcceptOKs)
@@ -118,7 +120,7 @@ theorem CopySim.pre_eq (h : CopySim cp cp') (hp : cp'.status = St.NONE ∨ isPre
 
 end sim
 
-theorem copyOk_sim {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp cp' : Copy}
+theorem copyOk_sim {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp cp' : Copy}
     (hb : balOf c1 q i = balOf c q i) (hs : CopySim cp cp') (h : CopyOk c G q i a cp) :
     CopyOk c1 G q i a cp' := by
   have eb := hs.ballot
@@ -193,7 +195,7 @@ theorem instOk_sim {c c1 : Cfg gNet} {G : GG} {q i : w32} (h : ∀ a, OSim (cpOf
       ownMono := fun b R hR hp => by rw [hb]; exact I.ownMono b R hR hp
       fresh := fun hn => I.fresh fun a => OSim.none_r ((hn a) ▸ h a) }
 
-theorem msgOk_sim {c c1 : Cfg gNet} {G : GG} {d : Fin 3} {m : Msg}
+theorem msgOk_sim {c c1 : Cfg gNet} {G : GG} {d : Fin nR} {m : Msg}
     (hcp : ∀ q j, msgInst m = some (q, j) → ∀ a, OSim (cpOf c a q j) (cpOf c1 a q j))
     (hcnt : ∀ x, m = .preAccept x → (c.inflight d).count (Msg.preAccept x : gNet.M) = 1 →
       (c1.inflight d).count (Msg.preAccept x : gNet.M) = 1)
@@ -240,16 +242,16 @@ theorem simFrame_setInst {s : RState} {q i : w32} {cp cp' : Copy} (hc : s.inst q
   · exact OSim.refl _
 
 /-- **A near-frame step** keeps the invariant with the same history. -/
-theorem inv_sim {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RState} {o : List Out}
+theorem inv_sim {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {s' : RState} {o : List Out}
     (I : CInv c G) (hp : Post c a e s' o c1) (hf : SimFrame (c.st a) s') (ho : QuietO o) :
     StepInv c c1 G := by
-  have hst : ∀ j : Fin 3, SimFrame (c.st j) (c1.st j) := fun j => by
+  have hst : ∀ j : Fin nR, SimFrame (c.st j) (c1.st j) := fun j => by
     rw [hp.1]
     by_cases h : j = a
     · subst h; simp only [ite_true]; exact hf
     · simp only [h, ite_false]; exact ⟨rfl, rfl, fun _ _ => OSim.refl _⟩
   have hcp : ∀ a q i, OSim (cpOf c a q i) (cpOf c1 a q i) := fun a q i => (hst a).2.2 q i
-  have hcrt : ∀ (j : Fin 3) q, (c1.st j).crt q = (c.st j).crt q := fun j q => by
+  have hcrt : ∀ (j : Fin nR) q, (c1.st j).crt q = (c.st j).crt q := fun j q => by
     simp only [RState.crt, (hst j).2.1]
   have hinf := quiet_inflight hp ho
   have hmem : ∀ d m, m ∈ c1.inflight d → isEp m = true → m ∈ c.inflight d := fun d m hm he => by

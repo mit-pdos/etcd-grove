@@ -31,6 +31,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure
 
+variable [GrN]
+
 /-- An instance's value `(cmds, seq, deps, base)` (`Pure/Agree.lean`'s `IVal`, as a tuple: this
 unit's modules come before `Pure/Agree.lean`, whose proofs use them). -/
 abbrev Val := List Cmd × w32 × Deps × ValTag
@@ -93,7 +95,7 @@ def upd2 (ri : Option RecoveryInstance) (m : PrepareReplyM) : Option RecoveryIns
 
 /-! ## The facts -/
 
-variable (g : Gh Val) (bal : Fin 3 → Option Int) (L : Fin 3) (b : Int)
+variable (g : Gh Val) (bal : Fin nR → Option Int) (L : Fin nR) (b : Int)
 
 /-- The candidate is ACCEPTED with vbal `≥ b'`. -/
 def AccGe (ri : Option RecoveryInstance) (b' : Int) : Prop :=
@@ -111,7 +113,7 @@ def AccOrLr (ri : Option RecoveryInstance) : Prop :=
 def RstBelow : Prop := ∃ b', 0 < b' ∧ b' ≤ b ∧ g.rst b'
 
 /-- A member `a` of the recovery's quorum, w.r.t. the candidate `ri`. -/
-structure MemOk (ri : Option RecoveryInstance) (a : Fin 3) : Prop where
+structure MemOk (ri : Option RecoveryInstance) (a : Fin nR) : Prop where
   bal : ∃ B, bal a = some B ∧ b ≤ B
   votes : ∀ b' u, b' < b → g.acc a b' u → AccGe ri b'
   eqd : a ≠ L → g.eq a → AccOrCnt ri ∨ RstBelow g b
@@ -131,7 +133,7 @@ structure RICore (ri : Option RecoveryInstance) : Prop where
 
 /-- A reply `m` (OK, at ballot `b`, not COMMITTED/EXECUTED) from acceptor `Y`: its copy when it
 promised `b`. -/
-structure RepOk (Y : Fin 3) (m : PrepareReplyM) : Prop where
+structure RepOk (Y : Fin nR) (m : PrepareReplyM) : Prop where
   bal : ∃ B, bal Y = some B ∧ b ≤ B
   votes : ∀ b' u, b' < b → g.acc Y b' u → m.status = St.ACCEPTED ∧ b' ≤ sint.Z m.vbal
   accd : m.status = St.ACCEPTED → g.acc Y (sint.Z m.vbal) m.valA ∧ sint.Z m.vbal < b
@@ -251,7 +253,7 @@ unchanged copy). -/
 def Cnt1 (ri : Option RecoveryInstance) : Prop := ∀ r, ri = some r → sint.Z r.preAcceptCount ≤ 1
 
 /-- The recoverer's candidate between replies. -/
-structure RIOk (R : Fin 3) (ri : Option RecoveryInstance) : Prop where
+structure RIOk (R : Fin nR) (ri : Option RecoveryInstance) : Prop where
   mem : MemOk g bal L b ri R
   core : RICore g bal L b ri
   cnt1 : Cnt1 ri
@@ -330,7 +332,7 @@ theorem accOrLr_upd {ri : Option RecoveryInstance} {m : PrepareReplyM} (hc : RIC
       · rw [upd2_not_pre hp]; exact ⟨r, rfl, Or.inr hlr⟩
 
 /-- A member stays a member through the updates. -/
-theorem memOk_upd {ri : Option RecoveryInstance} {m : PrepareReplyM} {a : Fin 3}
+theorem memOk_upd {ri : Option RecoveryInstance} {m : PrepareReplyM} {a : Fin nR}
     (hc : RICore g bal L b ri) (h : MemOk g bal L b ri a) : MemOk g bal L b (upd ri m) a where
   bal := h.bal
   votes b' u hb hu := accGe_upd (h.votes b' u hb hu)
@@ -345,7 +347,7 @@ theorem sgt0_iff {c : w64} : sgt c 0 = true ↔ 0 < sint.Z c := by
 
 /-- The replier becomes a member (unless it is the leader reporting a pre-accepted copy below an
 ACCEPTED-free candidate: then the code returns early, setting `leaderResponded`). -/
-theorem memOk_upd_Y {ri : Option RecoveryInstance} {m : PrepareReplyM} {Y : Fin 3}
+theorem memOk_upd_Y {ri : Option RecoveryInstance} {m : PrepareReplyM} {Y : Fin nR}
     (hr : RepOk g bal L b Y m) (hc : RICore g bal L b ri)
     (hnot : ¬ (Y = L ∧ (m.status = St.PREACCEPTED ∨ m.status = St.PREACCEPTED_EQ) ∧
       belowB (upd1 ri m) = true)) : MemOk g bal L b (upd ri m) Y where
@@ -401,7 +403,7 @@ theorem memOk_upd_Y {ri : Option RecoveryInstance} {m : PrepareReplyM} {Y : Fin 
         exact ⟨r, rfl, Or.inl hs⟩
 
 /-- The candidate stays sound through the updates (its count may reach 2). -/
-theorem riCore_upd {ri : Option RecoveryInstance} {m : PrepareReplyM} {Y : Fin 3}
+theorem riCore_upd {ri : Option RecoveryInstance} {m : PrepareReplyM} {Y : Fin nR}
     (hA : AInv g bal L) (hr : RepOk g bal L b Y m) (hc : RICore g bal L b ri) (hc1 : Cnt1 ri) :
     RICore g bal L b (upd ri m) := by
   by_cases hm : m.status = St.ACCEPTED
@@ -483,7 +485,7 @@ variable {g bal L b}
 
 /-- The leader's pre-accepted reply below an ACCEPTED-free candidate: the candidate (the reply's
 copy if there was none) with `leaderResponded` set keeps `RIOk`. -/
-theorem riOk_lret {R Y : Fin 3} {ri : Option RecoveryInstance} {m : PrepareReplyM}
+theorem riOk_lret {R Y : Fin nR} {ri : Option RecoveryInstance} {m : PrepareReplyM}
     (hA : AInv g bal L) (hb : 0 < b) (hI : RIOk g bal L b R ri) (hr : RepOk g bal L b Y m)
     (hYL : Y = L) (hp : m.status = St.PREACCEPTED ∨ m.status = St.PREACCEPTED_EQ) :
     ∃ r, upd ri m = some r ∧ RIOk g bal L b R (some (setLr r)) := by
@@ -535,7 +537,7 @@ end lret
 section decide
 variable {g bal L b}
 
-theorem blk_of_mem {ri : Option RecoveryInstance} {a : Fin 3} (h : MemOk g bal L b ri a) {b' : Int}
+theorem blk_of_mem {ri : Option RecoveryInstance} {a : Fin nR} (h : MemOk g bal L b ri a) {b' : Int}
     (hb : b' < b) (hn : ¬ AccGe ri b') (w : Val) : Blk g bal a b' w := by
   obtain ⟨B, hB, hle⟩ := h.bal
   exact ⟨B, hB, by omega, fun hv => hn (h.votes b' w hb hv)⟩
@@ -544,12 +546,12 @@ theorem not_accGe {ri : Option RecoveryInstance} (h : ∀ r, ri = some r → r.s
     (b' : Int) : ¬ AccGe ri b' := fun ⟨r, hr, hs, _⟩ => h r hr hs
 
 /-- Two distinct members other than the leader are all the acceptors other than the leader. -/
-theorem others (L R Y a : Fin 3) (hR : R ≠ L) (hY : Y ≠ L) (hRY : R ≠ Y) (ha : a ≠ L) :
+theorem others (L R Y a : Fin nR) (hR : R ≠ L) (hY : Y ≠ L) (hRY : R ≠ Y) (ha : a ≠ L) :
     a = R ∨ a = Y := by
-  revert L R Y a; decide
+  revert L R Y a; nR_decide
 
 /-- An ACCEPTED candidate (G16): safe to propose. -/
-theorem decide_acc {R Y : Fin 3} {ri : Option RecoveryInstance} {ir : RecoveryInstance}
+theorem decide_acc {R Y : Fin nR} {ri : Option RecoveryInstance} {ir : RecoveryInstance}
     (hA : AInv g bal L) (hc : RICore g bal L b ri) (hR : MemOk g bal L b ri R)
     (hY : MemOk g bal L b ri Y) (hRY : R ≠ Y) (he : ri = some ir) (hs : ir.status = St.ACCEPTED) :
     SafeAt g bal L b ir.valA := by
@@ -564,7 +566,7 @@ theorem decide_acc {R Y : Fin 3} {ri : Option RecoveryInstance} {ir : RecoveryIn
     exact ⟨Or.inr ⟨R, Y, hRY, blk_of_mem hR hb' hn w, blk_of_mem hY hb' hn w⟩, fun h' => by omega⟩
 
 /-- An unchanged pre-accepted candidate with no leader reply (G24): safe to propose. -/
-theorem decide_eq {R Y : Fin 3} {ri : Option RecoveryInstance} {ir : RecoveryInstance}
+theorem decide_eq {R Y : Fin nR} {ri : Option RecoveryInstance} {ir : RecoveryInstance}
     (hc : RICore g bal L b ri) (hR : MemOk g bal L b ri R)
     (hY : MemOk g bal L b ri Y) (hRY : R ≠ Y) (he : ri = some ir)
     (hcnt : 1 ≤ sint.Z ir.preAcceptCount) : SafeAt g bal L b ir.valA := by
@@ -577,7 +579,7 @@ theorem decide_eq {R Y : Fin 3} {ri : Option RecoveryInstance} {ir : RecoveryIns
 
 /-- No ACCEPTED candidate and no counted unchanged copy without a leader reply: nothing can have
 been chosen below `b` (a restart or a no-op is safe). -/
-theorem decide_none {R Y : Fin 3} {ri : Option RecoveryInstance}
+theorem decide_none {R Y : Fin nR} {ri : Option RecoveryInstance}
     (hA : AInv g bal L) (hb : 0 < b) (hc : RICore g bal L b ri) (hR : MemOk g bal L b ri R)
     (hY : MemOk g bal L b ri Y) (hRY : R ≠ Y)
     (hna : ∀ r, ri = some r → r.status ≠ St.ACCEPTED)
@@ -621,7 +623,7 @@ end decide
 
 section evolve
 variable {g bal L b}
-variable {g' : Gh Val} {bal' : Fin 3 → Option Int}
+variable {g' : Gh Val} {bal' : Fin nR → Option Int}
 
 theorem rstBelow_mono (hle : g.Le g') (h : RstBelow g b) : RstBelow g' b := by
   obtain ⟨b', h1, h2, h3⟩ := h; exact ⟨b', h1, h2, hle.rst _ h3⟩
@@ -635,7 +637,7 @@ theorem nofast_evolve (E : Evolve L g bal g' bal') (hL : ∃ B, bal L = some B �
   omega
 
 theorem memOk_evolve (E : Evolve L g bal g' bal') (hb : 0 < b) {ri : Option RecoveryInstance}
-    {a : Fin 3} (h : MemOk g bal L b ri a) : MemOk g' bal' L b ri a := by
+    {a : Fin nR} (h : MemOk g bal L b ri a) : MemOk g' bal' L b ri a := by
   obtain ⟨B, hB, hle⟩ := h.bal
   refine ⟨?_, ?_, ?_, h.lead⟩
   · obtain ⟨B', hB', hle'⟩ := E.bal_mono a B hB; exact ⟨B', hB', Int.le_trans hle hle'⟩
@@ -661,11 +663,11 @@ theorem riCore_evolve (E : Evolve L g bal g' bal') {ri : Option RecoveryInstance
     exact ⟨⟨B', hB', by omega⟩, nofast_evolve E ⟨B, hB, hpos⟩ hf⟩
   stOk := h.stOk
 
-theorem riOk_evolve (E : Evolve L g bal g' bal') (hb : 0 < b) {R : Fin 3}
+theorem riOk_evolve (E : Evolve L g bal g' bal') (hb : 0 < b) {R : Fin nR}
     {ri : Option RecoveryInstance} (h : RIOk g bal L b R ri) : RIOk g' bal' L b R ri :=
   ⟨memOk_evolve E hb h.mem, riCore_evolve E h.core, h.cnt1⟩
 
-theorem repOk_evolve (E : Evolve L g bal g' bal') (hb : 0 < b) {Y : Fin 3} {m : PrepareReplyM}
+theorem repOk_evolve (E : Evolve L g bal g' bal') (hb : 0 < b) {Y : Fin nR} {m : PrepareReplyM}
     (h : RepOk g bal L b Y m) : RepOk g' bal' L b Y m := by
   obtain ⟨B, hB, hle⟩ := h.bal
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, h.stOk, h.isL⟩
@@ -702,7 +704,7 @@ theorem sge_one_iff {c : w64} : sge c NHALF = true ↔ 1 ≤ sint.Z c := by
 pre-accepted reply below ACCEPTED, which decides nothing): with the updated candidate `ir`, an
 Accept of `ir` (an ACCEPTED candidate, or a counted unchanged one without a leader reply) keeps
 `AInv` with the proposal added. -/
-theorem decide_accept_ainv {R Y : Fin 3} {ri : Option RecoveryInstance} {m : PrepareReplyM}
+theorem decide_accept_ainv {R Y : Fin nR} {ri : Option RecoveryInstance} {m : PrepareReplyM}
     {ir : RecoveryInstance}
     (hA : AInv g bal L) (hb : 0 < b) (hI : RIOk g bal L b R ri) (hr : RepOk g bal L b Y m)
     (hRY : R ≠ Y) (hbal : bal R = some b) (hfresh : ∀ u, ¬ g.prop b u)
@@ -723,7 +725,7 @@ theorem decide_accept_ainv {R Y : Fin 3} {ri : Option RecoveryInstance} {m : Pre
   exact ainv_addProp hA hfresh (by omega) hbal hsafe (fun h => by omega)
 
 /-- The no-op decision (no candidate) keeps `AInv` with the no-op proposal added. -/
-theorem decide_noop_ainv {R Y : Fin 3} {ri : Option RecoveryInstance} {m : PrepareReplyM}
+theorem decide_noop_ainv {R Y : Fin nR} {ri : Option RecoveryInstance} {m : PrepareReplyM}
     (hA : AInv g bal L) (hb : 0 < b) (hI : RIOk g bal L b R ri) (hr : RepOk g bal L b Y m)
     (hRY : R ≠ Y) (hbal : bal R = some b) (hfresh : ∀ u, ¬ g.prop b u)
     (hnot : ¬ (Y = L ∧ (m.status = St.PREACCEPTED ∨ m.status = St.PREACCEPTED_EQ) ∧
@@ -740,7 +742,7 @@ theorem decide_noop_ainv {R Y : Fin 3} {ri : Option RecoveryInstance} {m : Prepa
 
 /-- The restart decision (a candidate that is neither ACCEPTED nor counted without a leader reply)
 keeps `AInv` with the restart added. -/
-theorem decide_restart_ainv {R Y : Fin 3} {ri : Option RecoveryInstance} {m : PrepareReplyM}
+theorem decide_restart_ainv {R Y : Fin nR} {ri : Option RecoveryInstance} {m : PrepareReplyM}
     {ir : RecoveryInstance}
     (hA : AInv g bal L) (hb : 0 < b) (hI : RIOk g bal L b R ri) (hr : RepOk g bal L b Y m)
     (hRY : R ≠ Y)

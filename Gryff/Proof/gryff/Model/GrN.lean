@@ -39,6 +39,11 @@ theorem nR_cases : nR = 2 ∨ nR = 3 := by have := nR_two_le; have := nR_le_thre
 
 instance : NeZero nR := ⟨by have := nR_two_le; omega⟩
 
+/-- Decides a closed statement over `Fin nR` (revert its variables first) by the cases `nR = 2`,
+`nR = 3`. -/
+macro "nR_decide" : tactic =>
+  `(tactic| (rcases nR_cases with h | h <;> rw [h] <;> decide))
+
 /-- The replica ids as numbers, in increasing order (Go's `for q := 0; q < N; q++`). -/
 def replicaNats : List Nat := List.range nR
 

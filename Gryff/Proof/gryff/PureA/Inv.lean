@@ -30,49 +30,51 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
-theorem inv_prepare {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareM} {s' : RState}
+variable [GrN]
+
+theorem inv_prepare {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PrepareM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.prepare m)) s' o c1)
     (hm : Msg.prepare m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.prepare m)) = .ok (s', o)) :
     StepInv c c1 G :=
   A1b.prepare_inv I hp.1 hp.2 hm h -- `PureA/StepPrepare.lean`
 
-theorem inv_preAccept {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptM} {s' : RState}
+theorem inv_preAccept {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.preAccept m)) s' o c1)
     (hm : Msg.preAccept m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.preAccept m)) = .ok (s', o)) :
     StepInv c c1 G :=
   SPA.inv_preAccept_core I hp.1 hp.2 hm h
 
-theorem inv_accept {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : EAcceptM} {s' : RState}
+theorem inv_accept {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : EAcceptM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.accept m)) s' o c1)
     (hm : Msg.accept m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.accept m)) = .ok (s', o)) :
     StepInv c c1 G :=
   A1d.inv_accept_core I hp.1 hp.2 hm h
 
-theorem inv_commit {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : ECommitM} {s' : RState}
+theorem inv_commit {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : ECommitM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.commit m)) s' o c1)
     (hm : Msg.commit m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.commit m)) = .ok (s', o)) :
     StepInv c c1 G :=
   A1d.inv_commit_core I hp.1 hp.2 hm h
 
-theorem inv_prepareReply {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareReplyM} {s' : RState}
+theorem inv_prepareReply {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PrepareReplyM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.prepareReply m)) s' o c1)
     (hm : Msg.prepareReply m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.prepareReply m)) = .ok (s', o)) :
     StepInv c c1 G :=
   A1b.prepareReply_inv I hp.1 hp.2 hm h -- `PureA/StepPrepareReply.lean`
 
-theorem inv_preAcceptReply {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptReplyM} {s' : RState}
+theorem inv_preAcceptReply {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptReplyM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.preAcceptReply m)) s' o c1)
     (hm : Msg.preAcceptReply m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.preAcceptReply m)) = .ok (s', o)) :
     StepInv c c1 G :=
   SPA.inv_preAcceptReply_core I hp.1 hp.2 hm h
 
-theorem inv_preAcceptOK {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptOKM} {s' : RState}
+theorem inv_preAcceptOK {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptOKM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.preAcceptOK m)) s' o c1)
     (hm : Msg.preAcceptOK m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.preAcceptOK m)) = .ok (s', o)) :
     StepInv c c1 G :=
   SPA.inv_preAcceptOK_core I hp.1 hp.2 hm h
 
-theorem inv_acceptReply {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : AcceptReplyM} {s' : RState}
+theorem inv_acceptReply {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : AcceptReplyM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.acceptReply m)) s' o c1)
     (hm : Msg.acceptReply m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.acceptReply m)) = .ok (s', o)) :
     StepInv c c1 G :=
@@ -80,7 +82,7 @@ theorem inv_acceptReply {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : AcceptReplyM
 
 /-- **Preservation by one step** (with the history extended): the Gryff handlers and `forceWrite`
 by `inv_quiet`; the EPaxos steps by `inv_<event>` (`Step<Event>.lean`; some open). -/
-theorem inv_step {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {x : List Ext}
+theorem inv_step {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {x : List Ext}
     (I : CInv c G) (h : GStep c a e c1 x) :
     ∃ G', CInv c1 G' ∧ ∀ q i, Evolve (rowOf q) (G q i) (balOf c q i) (G' q i) (balOf c1 q i) := by
   obtain ⟨s', o, hs, hrecv, -, hst, hinf⟩ := h

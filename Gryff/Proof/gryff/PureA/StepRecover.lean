@@ -20,6 +20,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-! ## The step, restated -/
 
 def dfltCopy (q i : w32) : Copy :=
@@ -53,9 +55,6 @@ def cpick (s : RState) (q i : w32) : Copy :=
   | some c => c
   | none => dfltCopy q i
 
-section
-variable [GrN]
-
 def stepRecover' (s : RState) (q i : w32) : StepRes := do
   if !(rowOk q && sle 0 i && slt i (s.crt q)) then disabled
   if !inBox q i then dead
@@ -71,7 +70,6 @@ def stepRecover' (s : RState) (q i : w32) : StepRes := do
   return (s, outs)
 
 theorem stepRecover_eq (s : RState) (q i : w32) : stepRecover s q i = stepRecover' s q i := rfl
-end
 
 theorem stepRecover_cases {s s' : RState} {q i : w32} {o : List Out}
     (h : stepRecover s q i = .ok (s', o)) :
@@ -141,8 +139,8 @@ theorem cnt_cases (p : Prop) [Decidable p] :
 
 /-- The recoverer's candidate from its own copy `c0` (before the step: `CopyOk`), at its fresh
 ballot `nb` above the copy's. -/
-theorem riOk_rec {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {c0 : Copy}
-    {bal bal' : Fin 3 → Option Int} {nb : Int}
+theorem riOk_rec {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {c0 : Copy}
+    {bal bal' : Fin nR → Option Int} {nb : Int}
     (hok : CopyOk c G q i a c0) (hA : AInv (G q i) bal (rowOf q)) (hnc : ¬ isCommitted c0.status)
     (hlt : sint.Z c0.ballot < nb) (hbal' : bal' a = some nb) (hq : q = rid32 (rowOf q))
     (hlead : a = rowOf q → c0.status ≠ St.NONE ∧ ∀ v, ¬ (G q i).fast v) (hnb : 0 < nb) :
@@ -218,7 +216,7 @@ theorem recCopy_ballot (c : Copy) (sid q : w32) :
     (recCopy c sid q).ballot = makeBallotLargerThan sid c.ballot := rfl
 
 /-- The default copy's facts (no copy: `noCopy`). -/
-theorem copyOk_dflt {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3}
+theorem copyOk_dflt {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR}
     (hn : (∀ b u, ¬ (G q i).acc a b u) ∧ ¬ (G q i).eq a) : CopyOk c G q i a (dfltCopy q i) where
   nonneg := by simp only [dfltCopy]; decide
   ballotForm := Or.inl rfl
@@ -241,7 +239,7 @@ theorem countP_app1 {l : List Msg} {p : Msg → Bool} {x : Msg} :
   rw [List.countP_append]; simp [List.countP_cons]
 
 set_option maxHeartbeats 1000000 in
-theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : List Out} {c0 : Copy}
+theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q i : w32} {o : List Out} {c0 : Copy}
     (I : CInv c G)
     (hp : Post c a (.recover q i) ((c.st a).setInst q i (recCopy c0 (c.st a).id q)) o c1)
     (hc0 : (c.st a).inst q i = some c0 ∨ ((c.st a).inst q i = none ∧ c0 = dfltCopy q i))
@@ -272,34 +270,34 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
   have hncva : nc.valA = c0.valA := by rw [← hnc']; rfl
   have hnclb : nc.lb = some (recLB c0 (rid32 a) q) := by rw [← hnc']; rfl
   -- the configuration after
-  have hst1 : ∀ x : Fin 3, c1.st x = if x = a then (c.st a).setInst q i nc else c.st x := fun x => by
+  have hst1 : ∀ x : Fin nR, c1.st x = if x = a then (c.st a).setInst q i nc else c.st x := fun x => by
     rw [hp.1]
-  have hcp1 : ∀ (x : Fin 3) q' j, cpOf c1 x q' j =
+  have hcp1 : ∀ (x : Fin nR) q' j, cpOf c1 x q' j =
       if x = a ∧ q' = q ∧ j = i then some nc else cpOf c x q' j := fun x q' j => by
     show (c1.st x).inst q' j = _
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [cpOf, RState.setInst]
     · simp [hx, cpOf]
-  have hcrt : ∀ (x : Fin 3) p, (c1.st x).crt p = (c.st x).crt p := fun x p => by
+  have hcrt : ∀ (x : Fin nR) p, (c1.st x).crt p = (c.st x).crt p := fun x p => by
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [RState.crt, RState.setInst]
     · simp [hx]
-  have hcrtI : ∀ x : Fin 3, (c1.st x).crtInstance = (c.st x).crtInstance := fun x => by
+  have hcrtI : ∀ x : Fin nR, (c1.st x).crtInstance = (c.st x).crtInstance := fun x => by
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [RState.setInst]
     · simp [hx]
-  have hid1 : ∀ x : Fin 3, (c1.st x).id = (c.st x).id := fun x => by
+  have hid1 : ∀ x : Fin nR, (c1.st x).id = (c.st x).id := fun x => by
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [RState.setInst]
     · simp [hx]
   let pm : PrepareM := { leaderId := (c.st a).id, replica := q, inst := i, ballot := nc.ballot }
-  have hsent : ∀ d : Fin 3, sentTo gNet d o = if d = a then [] else [Msg.prepare pm] :=
+  have hsent : ∀ d : Fin nR, sentTo gNet d o = if d = a then [] else [Msg.prepare pm] :=
     bcast_sentTo (s := (c.st a).setInst q i nc) (by simp only [RState.setInst]; exact hid) (by exact hb)
-  have hinf0 : ∀ d : Fin 3, c1.inflight d =
+  have hinf0 : ∀ d : Fin nR, c1.inflight d =
       c.inflight d ++ (if d = a then ([] : List gNet.M) else [Msg.prepare pm]) :=
     fun d => by
       rw [hp.2]
@@ -308,7 +306,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
       rw [hsent d]
       have : consume (gNet.recv (Ev.recover q i)) (c.inflight d) = c.inflight d := rfl
       rw [this, ite_self]; rfl
-  have hinf : ∀ d : Fin 3, c1.inflight d =
+  have hinf : ∀ d : Fin nR, c1.inflight d =
       @HAppend.hAppend (List Msg) (List Msg) (List Msg) _ (c.inflight d)
         (if d = a then [] else [Msg.prepare pm]) :=
     fun d => hinf0 d
@@ -328,7 +326,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
     obtain ⟨cp, hcp, hcm⟩ := I0.fastL v hv
     rw [h1] at hcp; cases hcp; exact hnc hcm
   -- ballots
-  have hbal1 : ∀ (x : Fin 3) q' j, balOf c1 q' j x =
+  have hbal1 : ∀ (x : Fin nR) q' j, balOf c1 q' j x =
       if x = a ∧ q' = q ∧ j = i then some (sint.Z nc.ballot) else balOf c q' j x := by
     intro x q' j; simp only [balOf, hcp1]; split <;> rfl
   have hBL : ∀ q' j, BalLe (balOf c q' j) (balOf c1 q' j) := by
@@ -340,7 +338,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
   have hbalA : balOf c1 q i a = some (sint.Z nc.ballot) := by
     rw [hbal1, if_pos ⟨rfl, rfl, rfl⟩]
   -- the old copies stay, with their status
-  have stat1 : ∀ (x : Fin 3) q' j cp, cpOf c x q' j = some cp →
+  have stat1 : ∀ (x : Fin nR) q' j cp, cpOf c x q' j = some cp →
       ∃ cp', cpOf c1 x q' j = some cp' ∧ cp'.status = cp.status := by
     intro x q' j cp hc
     rw [hcp1]; split
@@ -352,7 +350,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
       · rw [h] at hc; cases hc
     · exact ⟨cp, hc, rfl⟩
   -- no Prepare nor OK reply at the fresh ballot was in flight
-  have noPrep : ∀ (Y : Fin 3) m, m ∈ c.inflight Y → isPrepareAt q i nc.ballot m = false := by
+  have noPrep : ∀ (Y : Fin nR) m, m ∈ c.inflight Y → isPrepareAt q i nc.ballot m = false := by
     intro Y m hm
     cases m with
     | prepare x =>
@@ -365,7 +363,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
       have := own_uniq hown' hown; subst this
       have := hbold B hB; omega
     | _ => rfl
-  have noOK : ∀ (Y : Fin 3) m, m ∈ c.inflight a → isOKReplyAt q i nc.ballot Y m = false := by
+  have noOK : ∀ (Y : Fin nR) m, m ∈ c.inflight a → isOKReplyAt q i nc.ballot Y m = false := by
     intro Y m hm
     cases m with
     | prepareReply x =>
@@ -377,7 +375,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
       rw [e1, e2] at hB; rw [e3] at hle
       have := hbold B hB; omega
     | _ => rfl
-  have cntEq : ∀ (Y : Fin 3) (p : Msg → Bool), p (Msg.prepare pm) = false →
+  have cntEq : ∀ (Y : Fin nR) (p : Msg → Bool), p (Msg.prepare pm) = false →
       (c1.inflight Y).countP p = (c.inflight Y).countP p := by
     intro Y p hp0
     rw [hinf Y]; exact countP_app_ite hp0
@@ -533,7 +531,7 @@ theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {o : Lis
       · obtain ⟨k3, k4, k5⟩ := k2 ho
         exact ⟨k3, by rw [cntEq _ _ (hnot _ (Or.inl rfl))]; exact k4, by rw [hR]; exact k5⟩
 
-theorem inv_recover {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q0 i0 : w32} {s' : RState}
+theorem inv_recover {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q0 i0 : w32} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.recover q0 i0) s' o c1)
     (h : stepR a (c.st a) (.recover q0 i0) = .ok (s', o)) : StepInv c c1 G := by
   have h' : stepRecover (c.st a) q0 i0 = .ok (s', o) := h

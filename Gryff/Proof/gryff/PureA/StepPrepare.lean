@@ -15,6 +15,8 @@ namespace Perennial.gryff.pureA.A1b
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- The paths of `stepPrepare`. -/
 theorem stepPrepare_cases {s s' : RState} {m : PrepareM} {o : List Out}
     (h : stepPrepare s m = .ok (s', o)) :
@@ -50,16 +52,14 @@ theorem stepPrepare_cases {s s' : RState} {m : PrepareM} {o : List Out}
 
 /-! ## Small facts -/
 
-theorem rid32_inj {a b : Fin 3} (h : rid32 a = rid32 b) : a = b := by
-  revert a b; decide
+theorem rid32_inj {a b : Fin nR} (h : rid32 a = rid32 b) : a = b := ridN_inj h
 
-theorem dstOf_rid32 (R : Fin 3) : dstOf (rid32 R) = some R := by
-  revert R; decide
+theorem dstOf_rid32 (R : Fin nR) : dstOf (rid32 R) = some R := dstOf_ridN R
 
 theorem rid32_rowOf {q : w32} (h : rowOk q = true) : rid32 (rowOf q) = q := by
   unfold rowOk at h
   have h' := of_decide_eq_true h
-  simp only [nR_three_int] at h'
+  have := nR_le_three
   unfold rowOf rid32
   rw [dite_eq_left_of_eq_true (eq_true h')]
   simp only [sint.Z] at h'
@@ -69,21 +69,21 @@ theorem rid32_rowOf {q : w32} (h : rowOk q = true) : rid32 (rowOf q) = q := by
   · simp only [sint.Z, BitVec.toNat_ofNat, e]; omega
   · omega
 
-theorem rid32_eq_iff {q : w32} (h : rowOk q = true) (a : Fin 3) : rid32 a = q ↔ a = rowOf q := by
+theorem rid32_eq_iff {q : w32} (h : rowOk q = true) (a : Fin nR) : rid32 a = q ↔ a = rowOf q := by
   constructor
   · intro e; rw [← rid32_rowOf h] at e; exact rid32_inj e
   · intro e; subst e; exact rid32_rowOf h
 
-theorem own_uniq {b : Int} {R R' : Fin 3} (h : Own b R) (h' : Own b R') : R = R' := by
+theorem own_uniq {b : Int} {R R' : Fin nR} (h : Own b R) (h' : Own b R') : R = R' := by
   obtain ⟨k, hk, rfl⟩ := h
   obtain ⟨k', hk', e⟩ := h'
-  have := R.isLt; have := R'.isLt
+  have := R.isLt; have := R'.isLt; have := nR_le_three
   exact Fin.ext (by omega)
 
-theorem own_pos {b : Int} {R : Fin 3} (h : Own b R) : 0 < b := by
+theorem own_pos {b : Int} {R : Fin nR} (h : Own b R) : 0 < b := by
   obtain ⟨k, hk, rfl⟩ := h; omega
 
-theorem sendPeer_rid {s : RState} {a R : Fin 3} {msg : Msg} {x : Out} (hid : s.id = rid32 a)
+theorem sendPeer_rid {s : RState} {a R : Fin nR} {msg : Msg} {x : Out} (hid : s.id = rid32 a)
     (h : sendPeer s (rid32 R) msg = some x) : x = .send R msg ∧ R ≠ a := by
   unfold sendPeer at h
   split at h
@@ -92,8 +92,8 @@ theorem sendPeer_rid {s : RState} {a R : Fin 3} {msg : Msg} {x : Out} (hid : s.i
     unfold sendTo at h; rw [dstOf_rid32] at h; cases h
     exact ⟨rfl, fun e => hne (by rw [hid, e])⟩
 
-/-- `sentTo gNet` over `Fin 3`. -/
-def sentR (j : Fin 3) (o : List Out) : List Msg :=
+/-- `sentTo gNet` over `Fin nR`. -/
+def sentR (j : Fin nR) (o : List Out) : List Msg :=
   o.filterMap (fun x => match x with | .send d m => if d = j then some m else none | .ext _ => none)
 
 theorem sentTo_nil' {N : kahn.Net} (j : Fin N.n) : kahn.sentTo N j [] = [] := rfl
@@ -104,13 +104,13 @@ theorem sentTo_cons' {N : kahn.Net} (j : Fin N.n) (x : kahn.Out N.n N.M N.X)
   cases x with
   | send d m => simp only [kahn.sentTo, List.filterMap_cons]; split <;> simp_all
   | ext x => simp [kahn.sentTo]
-theorem sentR_cons (j : Fin 3) (x : Out) (o : List Out) :
+theorem sentR_cons (j : Fin nR) (x : Out) (o : List Out) :
     sentR j (x :: o) = (match x with | .send d m => if d = j then [m] else [] | .ext _ => [])
       ++ sentR j o := by
   cases x with
   | send d m => simp only [sentR, List.filterMap_cons]; split <;> simp_all
   | ext x => simp [sentR]
-theorem sentTo_eq (j : Fin 3) (o : List Out) : kahn.sentTo (N := gNet) j o = sentR j o := by
+theorem sentTo_eq (j : Fin nR) (o : List Out) : kahn.sentTo (N := gNet) j o = sentR j o := by
   induction o with
   | nil => exact sentTo_nil' (N := gNet) j
   | cons x o ih =>
@@ -120,7 +120,7 @@ theorem sentTo_eq (j : Fin 3) (o : List Out) : kahn.sentTo (N := gNet) j o = sen
     | send d m => exact congrArg (_ ++ ·) ih
     | ext => exact congrArg (_ ++ ·) ih
 
-theorem sentR_single (R j : Fin 3) (msg : Msg) :
+theorem sentR_single (R j : Fin nR) (msg : Msg) :
     sentR j [.send R msg] = if R = j then [msg] else [] := by
   by_cases h : R = j <;> simp [sentR, h]
 
@@ -134,7 +134,7 @@ def GG.set (G : GG) (q i : w32) (g : Gh Val) : GG :=
   fun q' i' => if q' = q ∧ i' = i then g else G q' i'
 
 /-- `g'` extends `g` by votes of `R` and proposals/restarts at ballots `R` owns, up to `B`. -/
-structure ExtA (g g' : Gh Val) (R : Fin 3) (B : Int) : Prop where
+structure ExtA (g g' : Gh Val) (R : Fin nR) (B : Int) : Prop where
   le : g.Le g'
   acc : ∀ a b' u, g'.acc a b' u → g.acc a b' u ∨ a = R
   prop : ∀ b' u, g'.prop b' u → g.prop b' u ∨ (Own b' R ∧ b' ≤ B)
@@ -143,25 +143,25 @@ structure ExtA (g g' : Gh Val) (R : Fin 3) (B : Int) : Prop where
   eq : ∀ a, g'.eq a → g.eq a
   fast : ∀ v, g'.fast v → g.fast v
 
-theorem ExtA.refl (g : Gh Val) (R : Fin 3) (B : Int) : ExtA g g R B :=
+theorem ExtA.refl (g : Gh Val) (R : Fin nR) (B : Int) : ExtA g g R B :=
   ⟨Gh.Le.refl g, fun _ _ _ h => Or.inl h, fun _ _ h => Or.inl h, fun _ h => Or.inl h,
    fun _ h => h, fun _ h => h, fun _ h => h⟩
 
-theorem ExtA.addProp (g : Gh Val) {R : Fin 3} {b : Int} (v : Val) (hb : Own b R) :
+theorem ExtA.addProp (g : Gh Val) {R : Fin nR} {b : Int} (v : Val) (hb : Own b R) :
     ExtA g (g.addProp b v R) R b :=
   ⟨g.le_addProp b v R, fun _ _ _ h => h.imp_right fun ⟨h1, _, _⟩ => h1,
    fun _ _ h => h.imp_right fun ⟨h1, _⟩ => by subst h1; exact ⟨hb, Int.le_refl _⟩,
    fun _ h => Or.inl h,
    fun _ h => h, fun _ h => h, fun _ h => h⟩
 
-theorem ExtA.addRst (g : Gh Val) {R : Fin 3} {b : Int} (hb : Own b R) :
+theorem ExtA.addRst (g : Gh Val) {R : Fin nR} {b : Int} (hb : Own b R) :
     ExtA g (g.addRst b) R b :=
   ⟨g.le_addRst b, fun _ _ _ h => Or.inl h, fun _ _ h => Or.inl h,
    fun _ h => h.imp_right fun h1 => by subst h1; exact ⟨hb, Int.le_refl _⟩,
    fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 /-- Only ballots grow (same history). -/
-theorem evolve_bal {L : Fin 3} {g : Gh Val} {bal bal' : Fin 3 → Option Int} (I : AInv g bal L)
+theorem evolve_bal {L : Fin nR} {g : Gh Val} {bal bal' : Fin nR → Option Int} (I : AInv g bal L)
     (hm : ∀ a B, bal a = some B → ∃ B', bal' a = some B' ∧ B ≤ B') : Evolve L g bal g bal' where
   le := Gh.Le.refl g
   bal_mono := hm
@@ -172,13 +172,13 @@ theorem evolve_bal {L : Fin 3} {g : Gh Val} {bal bal' : Fin 3 → Option Int} (I
   fast_eq := I.fast_eq
   fast_noprop := I.fast_noprop
 
-theorem ainv_evolve_same {L : Fin 3} {g : Gh Val} {bal bal' : Fin 3 → Option Int} (I : AInv g bal L)
+theorem ainv_evolve_same {L : Fin nR} {g : Gh Val} {bal bal' : Fin nR → Option Int} (I : AInv g bal L)
     (E : Evolve L g bal g bal') : AInv g bal' L :=
   { I with prop_safe := fun b v h => safeAt_evolve E (I.prop_safe b v h)
            rst_safe := fun b h => safeAll_evolve E (I.rst_safe b h) }
 
 /-- A copy of a replica other than `R` under an extension by `R`. -/
-theorem copyOk_ext {c c1 : Cfg gNet} {G G' : GG} {q i : w32} {a R : Fin 3} {B : Int} {cp : Copy}
+theorem copyOk_ext {c c1 : Cfg gNet} {G G' : GG} {q i : w32} {a R : Fin nR} {B : Int} {cp : Copy}
     (X : ExtA (G q i) (G' q i) R B) (haR : a ≠ R)
     (E : Evolve (rowOf q) (G q i) (balOf c q i) (G' q i) (balOf c1 q i))
     (h : CopyOk c G q i a cp) : CopyOk c1 G' q i a cp := by
@@ -214,7 +214,7 @@ theorem copyOk_ext {c c1 : Cfg gNet} {G G' : GG} {q i : w32} {a R : Fin 3} {B : 
     · exact Or.inr (Or.inr (Or.inr (rstBelow_mono X.le k)))
 
 /-- A copy under a change of ballots only. -/
-theorem copyOk_bal {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyOk_bal {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (E : Evolve (rowOf q) (G q i) (balOf c q i) (G q i) (balOf c1 q i))
     (h : CopyOk c G q i a cp) : CopyOk c1 G q i a cp := by
   refine { h with preparing := fun lb hl hp hc ho => ?_ }
@@ -222,7 +222,7 @@ theorem copyOk_bal {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy
   exact ⟨riOk_evolve E (own_pos ho) k1, k2⟩
 
 /-- Messages under an evolution of every instance. -/
-theorem msgOk_evolve {c c1 : Cfg gNet} {G G' : GG} {d : Fin 3} {msg : Msg}
+theorem msgOk_evolve {c c1 : Cfg gNet} {G G' : GG} {d : Fin nR} {msg : Msg}
     (E : ∀ q j, Evolve (rowOf q) (G q j) (balOf c q j) (G' q j) (balOf c1 q j))
     (hcre : ∀ q j v, (G' q j).cre v → (G q j).cre v)
     (hpa : ∀ x, msg = .preAccept x → x.ballot = 0 →
@@ -299,9 +299,9 @@ theorem instOk_congr {c c1 : Cfg gNet} {G : GG} {q i : w32} (h : ∀ a, cpOf c1 
 /-! ## A step's configuration -/
 
 /-- In-flight messages at `Msg`. -/
-def infR (c : Cfg gNet) (j : Fin 3) : List Msg := c.inflight j
+def infR (c : Cfg gNet) (j : Fin nR) : List Msg := c.inflight j
 
-theorem inflight_self {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {z : Msg} {o : List Out}
+theorem inflight_self {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {z : Msg} {o : List Out}
     (hinf : c1.inflight = fun j =>
       (if j = a then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++
         sentTo gNet j o) (hz : gNet.recv e = some z) :
@@ -309,18 +309,18 @@ theorem inflight_self {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {z : Msg} {o : List
   unfold infR; rw [hinf, ← sentTo_eq]
   simp only [ite_true]; rw [hz]; rfl
 
-theorem inflight_other {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {o : List Out}
+theorem inflight_other {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {o : List Out}
     (hinf : c1.inflight = fun j =>
       (if j = a then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++
-        sentTo gNet j o) {j : Fin 3} (h : j ≠ a) :
+        sentTo gNet j o) {j : Fin nR} (h : j ≠ a) :
     infR c1 j = infR c j ++ sentR j o := by
   unfold infR; rw [hinf, ← sentTo_eq]
   simp only [h, ite_false]; rfl
 
-theorem mem_step {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {z : Msg} {o : List Out}
+theorem mem_step {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {z : Msg} {o : List Out}
     (hinf : c1.inflight = fun j =>
       (if j = a then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++
-        sentTo gNet j o) (hze : gNet.recv e = some z) {j : Fin 3} {y : Msg} (h : y ∈ infR c1 j) :
+        sentTo gNet j o) (hze : gNet.recv e = some z) {j : Fin nR} {y : Msg} (h : y ∈ infR c1 j) :
     y ∈ infR c j ∨ y ∈ sentR j o := by
   by_cases hj : j = a
   · subst hj
@@ -335,10 +335,10 @@ theorem countP_erase_mem {l : List Msg} {z : Msg} (hz : z ∈ l) (p : Msg → Bo
     (l.erase z).countP p + (if p z then 1 else 0) = l.countP p := by
   rw [(List.perm_cons_erase hz).countP_eq p, List.countP_cons]
 
-theorem countP_step {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {z : Msg} {o : List Out}
+theorem countP_step {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {z : Msg} {o : List Out}
     (hinf : c1.inflight = fun j =>
       (if j = a then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++
-        sentTo gNet j o) (hze : gNet.recv e = some z) (hz : z ∈ infR c a) (j : Fin 3)
+        sentTo gNet j o) (hze : gNet.recv e = some z) (hz : z ∈ infR c a) (j : Fin nR)
     (p : Msg → Bool) :
     (infR c1 j).countP p + (if j = a ∧ p z = true then 1 else 0) =
       (infR c j).countP p + (sentR j o).countP p := by
@@ -348,8 +348,8 @@ theorem countP_step {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {z : Msg} {o : List O
     split <;> simp_all <;> omega
   · rw [inflight_other hinf h, List.countP_append]; simp only [h, false_and, ite_false]; omega
 
-theorem st_step {c c1 : Cfg gNet} {a : Fin 3} {s' : RState}
-    (hst : c1.st = fun j => if j = a then s' else c.st j) (j : Fin 3) :
+theorem st_step {c c1 : Cfg gNet} {a : Fin nR} {s' : RState}
+    (hst : c1.st = fun j => if j = a then s' else c.st j) (j : Fin nR) :
     c1.st j = if j = a then s' else c.st j := by rw [hst]
 
 /-! ## Statuses -/
@@ -379,7 +379,7 @@ theorem z_zero {x : w32} (h : x = 0) : sint.Z x = 0 := by subst h; decide
 /-! ## `handlePrepare` -/
 
 /-- **`stepPrepare` keeps the invariant** (same history). -/
-theorem prepare_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareM} {s' : RState}
+theorem prepare_inv {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PrepareM} {s' : RState}
     {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -397,18 +397,18 @@ theorem prepare_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareM} {s' : 
   -- the states
   have hsta : c1.st a = (c.st a).setInst m.replica m.inst cp' := by
     rw [hst, hs']; exact if_pos rfl
-  have hsto : ∀ j : Fin 3, j ≠ a → c1.st j = c.st j := by
+  have hsto : ∀ j : Fin nR, j ≠ a → c1.st j = c.st j := by
     intro j hj; rw [hst]; exact if_neg hj
   have hcpa : ∀ q' i', cpOf c1 a q' i' =
       if q' = m.replica ∧ i' = m.inst then some cp' else cpOf c a q' i' := by
     intro q' i'; simp only [cpOf, hsta]; rfl
-  have hcpo : ∀ j : Fin 3, j ≠ a → ∀ q' i', cpOf c1 j q' i' = cpOf c j q' i' := by
+  have hcpo : ∀ j : Fin nR, j ≠ a → ∀ q' i', cpOf c1 j q' i' = cpOf c j q' i' := by
     intro j hj q' i'; simp only [cpOf, hsto j hj]
-  have hid : ∀ j : Fin 3, (c1.st j).id = rid32 j := by
+  have hid : ∀ j : Fin nR, (c1.st j).id = rid32 j := by
     intro j; by_cases hj : j = a
     · subst hj; rw [hsta]; exact I.ids _
     · rw [hsto j hj]; exact I.ids j
-  have hcrt : ∀ (j : Fin 3) q', (c1.st j).crt q' = (c.st j).crt q' := by
+  have hcrt : ∀ (j : Fin nR) q', (c1.st j).crt q' = (c.st j).crt q' := by
     intro j q'; by_cases hj : j = a
     · subst hj; rw [hsta]; rfl
     · rw [hsto j hj]
@@ -559,9 +559,9 @@ theorem prepare_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareM} {s' : 
   have hsent : ∀ j, sentR j o = if R = j then [Msg.prepareReply r] else [] := by
     intro j; rw [ho]; exact sentR_single R j _
   have hcnt := countP_step hinf hze hm'
-  refine ⟨G, ⟨hid, fun q' i' => ?_, fun (d : Fin 3) (y : Msg) hy => ?_, fun j q' => ?_,
-    fun j q' i' cp hc => ?_, fun (d : Fin 3) (y : Msg) q' j hy hj => ?_, fun (j : Fin 3) => ?_,
-    fun (q0 : Fin 3) j0 h0 h1 => ?_, fun (R' : Fin 3) q' i' cp lb hc hl hp hnc ho => ?_⟩, E⟩
+  refine ⟨G, ⟨hid, fun q' i' => ?_, fun (d : Fin nR) (y : Msg) hy => ?_, fun j q' => ?_,
+    fun j q' i' cp hc => ?_, fun (d : Fin nR) (y : Msg) q' j hy hj => ?_, fun (j : Fin nR) => ?_,
+    fun (q0 : Fin nR) j0 h0 h1 => ?_, fun (R' : Fin nR) q' i' cp lb hc hl hp hnc ho => ?_⟩, E⟩
   · -- instances
     by_cases hq : q' = m.replica ∧ i' = m.inst
     · obtain ⟨rfl, rfl⟩ := hq
@@ -694,12 +694,12 @@ theorem prepare_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareM} {s' : 
     obtain ⟨cp0, hc0, eb, el, es⟩ := hold
     obtain ⟨k1, k2⟩ := I.prepMult R' q' i' cp0 lb hc0 (el ▸ hl) hp (es ▸ hnc) (eb ▸ ho)
     rw [eb] at k1 k2
-    have hP : ∀ Y : Fin 3, (infR c1 Y).countP (isPrepareAt q' i' cp.ballot) +
+    have hP : ∀ Y : Fin nR, (infR c1 Y).countP (isPrepareAt q' i' cp.ballot) +
         (if Y = a ∧ isPrepareAt q' i' cp.ballot (.prepare m) = true then 1 else 0) =
         (infR c Y).countP (isPrepareAt q' i' cp.ballot) := by
       intro Y; have e := hcnt Y (isPrepareAt q' i' cp.ballot)
       rw [hnr _ _ rfl] at e; omega
-    have hO : ∀ Y : Fin 3, (infR c1 R').countP (isOKReplyAt q' i' cp.ballot Y) ≤
+    have hO : ∀ Y : Fin nR, (infR c1 R').countP (isOKReplyAt q' i' cp.ballot Y) ≤
         (infR c R').countP (isOKReplyAt q' i' cp.ballot Y) +
         (if R = R' ∧ isOKReplyAt q' i' cp.ballot Y (.prepareReply r) = true then 1 else 0) := by
       intro Y; have e := hcnt R' (isOKReplyAt q' i' cp.ballot Y)
