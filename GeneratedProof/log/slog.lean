@@ -107,46 +107,6 @@ noncomputable instance discardHandler_into_val_typed :
 end def_
 end discardHandler
 
-namespace notModelled
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : log.slog.Assumptions]
-
-noncomputable instance notModelled_typed_pointsto :
-    TypedPointsto (GF := GF) log.slog.notModelled where
-  typedPointstoDef l v dq := iprop(
-    "what" ∷ typedPointsto (structFieldRef log.slog.notModelled go!"what" l) v.what' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance notModelled_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) log.slog.notModelled log.slog.notModelled.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance notModelled_access_load_what (l : Loc) (v : log.slog.notModelled) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef log.slog.notModelled go!"what" l) v.what' dq)
-      (typedPointsto (structFieldRef log.slog.notModelled go!"what" l) v.what' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance notModelled_access_store_what (l : Loc) (v : log.slog.notModelled) (what' : GoString) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef log.slog.notModelled go!"what" l) v.what' (DFrac.own 1))
-      (typedPointsto (structFieldRef log.slog.notModelled go!"what" l) what' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with what' := what' } : log.slog.notModelled) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end notModelled
-
 namespace Logger
 section def_
 

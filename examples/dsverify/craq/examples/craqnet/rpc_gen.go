@@ -12,13 +12,6 @@ import (
 // The net/rpc model's codec of this program's types (models/net/rpc/rpcgen.py; the encoding and
 // gob's decoding it reproduces: rpcgen_core.py's doc).
 
-// rpcNotModelled is the value the codec panics with outside the model (the net/http model's
-// server does not recover a panic whose value has a NotModelled method).
-type rpcNotModelled string
-
-// NotModelled marks the value as the models' panic.
-func (rpcNotModelled) NotModelled() {}
-
 func rpcErrDecode() error {
 	return errors.New("net/rpc model: malformed value")
 }
@@ -761,88 +754,89 @@ func rpcEncode(v any) []byte {
 		return rpcEnc_t4(rpcPutTag("github.com/despreston/go-craq/transport.PropagateRequest"), x)
 	case *transport.PropagateRequest:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *transport.PropagateRequest (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *transport.PropagateRequest (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t4(rpcPutTag("github.com/despreston/go-craq/transport.PropagateRequest"), *x)
 	case transport.PropagateResponse:
 		return rpcEnc_t8(rpcPutTag("github.com/despreston/go-craq/transport.PropagateResponse"), x)
 	case *transport.PropagateResponse:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *transport.PropagateResponse (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *transport.PropagateResponse (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t8(rpcPutTag("github.com/despreston/go-craq/transport.PropagateResponse"), *x)
 	case netrpc.ClientWriteArgs:
 		return rpcEnc_t14(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.ClientWriteArgs"), x)
 	case *netrpc.ClientWriteArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *netrpc.ClientWriteArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *netrpc.ClientWriteArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t14(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.ClientWriteArgs"), *x)
 	case netrpc.EmptyReply:
 		return rpcEnc_t16(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.EmptyReply"), x)
 	case *netrpc.EmptyReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *netrpc.EmptyReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *netrpc.EmptyReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t16(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.EmptyReply"), *x)
 	case netrpc.CommitArgs:
 		return rpcEnc_t18(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.CommitArgs"), x)
 	case *netrpc.CommitArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *netrpc.CommitArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *netrpc.CommitArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t18(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.CommitArgs"), *x)
 	case string:
 		return rpcEnc_t5(rpcPutTag("string"), x)
 	case *string:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *string (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *string (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t5(rpcPutTag("string"), *x)
 	case netrpc.VersionResponse:
 		return rpcEnc_t20(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.VersionResponse"), x)
 	case *netrpc.VersionResponse:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *netrpc.VersionResponse (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *netrpc.VersionResponse (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t20(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.VersionResponse"), *x)
 	case netrpc.EmptyArgs:
 		return rpcEnc_t22(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.EmptyArgs"), x)
 	case *netrpc.EmptyArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *netrpc.EmptyArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *netrpc.EmptyArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t22(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.EmptyArgs"), *x)
 	case transport.Item:
 		return rpcEnc_t24(rpcPutTag("github.com/despreston/go-craq/transport.Item"), x)
 	case *transport.Item:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *transport.Item (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *transport.Item (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t24(rpcPutTag("github.com/despreston/go-craq/transport.Item"), *x)
 	case []transport.Item:
 		return rpcEnc_t26(rpcPutTag("[]github.com/despreston/go-craq/transport.Item"), x)
 	case *[]transport.Item:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *[]transport.Item (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *[]transport.Item (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t26(rpcPutTag("[]github.com/despreston/go-craq/transport.Item"), *x)
 	case transport.NodeMeta:
 		return rpcEnc_t28(rpcPutTag("github.com/despreston/go-craq/transport.NodeMeta"), x)
 	case *transport.NodeMeta:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *transport.NodeMeta (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *transport.NodeMeta (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t28(rpcPutTag("github.com/despreston/go-craq/transport.NodeMeta"), *x)
 	case netrpc.WriteArgs:
 		return rpcEnc_t31(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.WriteArgs"), x)
 	case *netrpc.WriteArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *netrpc.WriteArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *netrpc.WriteArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t31(rpcPutTag("github.com/despreston/go-craq/transport/netrpc.WriteArgs"), *x)
 	}
-	panic(rpcNotModelled("net/rpc model: Encode of a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }
 
 // rpcDecode is the codec's Decode: into a non-nil pointer to a value of a listed type, of the
@@ -855,10 +849,10 @@ func rpcDecode(data []byte, ptr any) error {
 	switch p := ptr.(type) {
 	case *transport.PropagateRequest:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *transport.PropagateRequest"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *transport.PropagateRequest
 		}
 		if tag != "github.com/despreston/go-craq/transport.PropagateRequest" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a transport.PropagateRequest is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a transport.PropagateRequest
 		}
 		r, ok2 := rpcDec_t4(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -867,10 +861,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *transport.PropagateResponse:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *transport.PropagateResponse"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *transport.PropagateResponse
 		}
 		if tag != "github.com/despreston/go-craq/transport.PropagateResponse" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a transport.PropagateResponse is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a transport.PropagateResponse
 		}
 		r, ok2 := rpcDec_t8(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -879,10 +873,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *netrpc.ClientWriteArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *netrpc.ClientWriteArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *netrpc.ClientWriteArgs
 		}
 		if tag != "github.com/despreston/go-craq/transport/netrpc.ClientWriteArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a netrpc.ClientWriteArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a netrpc.ClientWriteArgs
 		}
 		r, ok2 := rpcDec_t14(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -891,10 +885,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *netrpc.EmptyReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *netrpc.EmptyReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *netrpc.EmptyReply
 		}
 		if tag != "github.com/despreston/go-craq/transport/netrpc.EmptyReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a netrpc.EmptyReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a netrpc.EmptyReply
 		}
 		r, ok2 := rpcDec_t16(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -903,10 +897,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *netrpc.CommitArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *netrpc.CommitArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *netrpc.CommitArgs
 		}
 		if tag != "github.com/despreston/go-craq/transport/netrpc.CommitArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a netrpc.CommitArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a netrpc.CommitArgs
 		}
 		r, ok2 := rpcDec_t18(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -915,10 +909,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *string:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *string"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *string
 		}
 		if tag != "string" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a string is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a string
 		}
 		r, ok2 := rpcDec_t5(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -927,10 +921,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *netrpc.VersionResponse:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *netrpc.VersionResponse"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *netrpc.VersionResponse
 		}
 		if tag != "github.com/despreston/go-craq/transport/netrpc.VersionResponse" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a netrpc.VersionResponse is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a netrpc.VersionResponse
 		}
 		r, ok2 := rpcDec_t20(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -939,10 +933,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *netrpc.EmptyArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *netrpc.EmptyArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *netrpc.EmptyArgs
 		}
 		if tag != "github.com/despreston/go-craq/transport/netrpc.EmptyArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a netrpc.EmptyArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a netrpc.EmptyArgs
 		}
 		r, ok2 := rpcDec_t22(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -951,10 +945,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *transport.Item:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *transport.Item"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *transport.Item
 		}
 		if tag != "github.com/despreston/go-craq/transport.Item" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a transport.Item is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a transport.Item
 		}
 		r, ok2 := rpcDec_t24(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -963,10 +957,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *[]transport.Item:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *[]transport.Item"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *[]transport.Item
 		}
 		if tag != "[]github.com/despreston/go-craq/transport.Item" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a []transport.Item is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a []transport.Item
 		}
 		r, ok2 := rpcDec_t26(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -975,10 +969,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *transport.NodeMeta:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *transport.NodeMeta"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *transport.NodeMeta
 		}
 		if tag != "github.com/despreston/go-craq/transport.NodeMeta" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a transport.NodeMeta is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a transport.NodeMeta
 		}
 		r, ok2 := rpcDec_t28(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -987,10 +981,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *netrpc.WriteArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *netrpc.WriteArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *netrpc.WriteArgs
 		}
 		if tag != "github.com/despreston/go-craq/transport/netrpc.WriteArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a netrpc.WriteArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a netrpc.WriteArgs
 		}
 		r, ok2 := rpcDec_t31(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -998,5 +992,6 @@ func rpcDecode(data []byte, ptr any) error {
 		}
 		return nil
 	}
-	panic(rpcNotModelled("net/rpc model: Decode into a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }

@@ -382,6 +382,47 @@ noncomputable def Version.LessThan.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- Equal tests if two versions are equal to each other.
+    Note, versions can be equal with different metadata since metadata
+    is not considered part of the comparable version.
+
+    go: version.go:508:19 -/
+noncomputable def Version.Equal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam "o"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Version.ty)))) (Var "v"))
+  (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Version.ty)))) (Var "o"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Compare"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v"))) (Var "$a0"))) (Val #(W64 0))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Version.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Version.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Version.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Version.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Version.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v")) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o")))))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- Compare compares this version to another one. It returns -1, 0, or 1 if
     the version smaller, equal, or larger than the other version.
 
@@ -1059,6 +1100,7 @@ class Version.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   Prerelease_unfold : MethodUnfold Version.ty go!"Prerelease" Version.Prerelease.impl
   String_unfold : MethodUnfold Version.ty go!"String" Version.String.impl
   ptr_Compare_unfold : MethodUnfold (go.GoType.PointerType Version.ty) go!"Compare" Version.Compare.impl
+  ptr_Equal_unfold : MethodUnfold (go.GoType.PointerType Version.ty) go!"Equal" Version.Equal.impl
   ptr_LessThan_unfold : MethodUnfold (go.GoType.PointerType Version.ty) go!"LessThan" Version.LessThan.impl
   ptr_Major_unfold : MethodUnfold (go.GoType.PointerType Version.ty) go!"Major" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Version.ty go!"Major"))) (App (Val (GoInstruction (GoLoad Version.ty))) (Var "$r"))))
@@ -1093,6 +1135,7 @@ attribute [instance] Version.TypeAssumptions.type_repr
   Version.TypeAssumptions.Prerelease_unfold
   Version.TypeAssumptions.String_unfold
   Version.TypeAssumptions.ptr_Compare_unfold
+  Version.TypeAssumptions.ptr_Equal_unfold
   Version.TypeAssumptions.ptr_LessThan_unfold
   Version.TypeAssumptions.ptr_Major_unfold
   Version.TypeAssumptions.ptr_Minor_unfold

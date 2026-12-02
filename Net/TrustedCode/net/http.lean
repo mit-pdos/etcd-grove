@@ -23,10 +23,31 @@ func init() {
 (`ServeMux.Handle`, `ServeMux.ServeHTTP`, `ServeMux.Handler`, ...: Go 1.21's matcher `mux121` when
 it is true); the proofs cover only the current (Go 1.22) matcher, so they take
 `GodebugHttpmuxgo121Not1`, under which this `init` leaves `use121` false.
+
+And the model's `stuck` (#37, the S3 review's item 1): the model's not-modelled point
+(`models/net/http/textproto_model.go`; models/README.md, "Not modelled: stuck"), whose Go body is
+`select {}`:
+
+```go
+func stuck() {
+	select {}
+}
+```
+
+Its model is Perennial's `internal.gomodel.Stuck.impl` (`Panic "not modelled"`: no behaviour, a
+stuck panic no `recover` catches and no WP rule steps), the shared stuck point of the Go models,
+which a model outside Perennial's overlay declares through a stub of its own. Why it is faithful:
+the model calls it only where it does not model Go's behaviour (header continuation lines, a header
+block starting with a space, a header name with a space, chunked bodies, TLS, unencrypted HTTP/2,
+the Transport's round trip), so the model is less defined than Go there, never more, and a verified
+program never reaches it. Not the Go body's blocking `select {}`, whose WP rule
+(`chan.wp_select_blocking []`, precondition `True`) would prove anything after it, nor a value
+panic, which a program could recover.
 -/
 module
 
 public import Perennial.Golang.Defn.Pre
+public import Perennial.TrustedCode.internal.gomodel
 
 @[expose] public section
 
@@ -98,6 +119,9 @@ def init.«1».impl : val :=
        then GlobalVarAddr go!"net/http.use121" #() <-[go.bool] #true
        else #())
     else #()
+
+/-- `stuck()`: see the file header. -/
+def stuck.impl : val := internal.gomodel.Stuck.impl
 
 end code
 

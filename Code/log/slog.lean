@@ -45,11 +45,6 @@ noncomputable def discardHandler.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] discardHandler.ty
 
-noncomputable def notModelled.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"log/slog.notModelled" [])
-
-attribute [irreducible] notModelled.ty
-
 noncomputable def Level.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"log/slog.Level" [])
 
@@ -83,6 +78,9 @@ noncomputable def DiscardHandler [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def defaultLogger [GooseExts] [GoGlobalContext] : GoString :=
   go!"log/slog.defaultLogger"
 
+noncomputable def stuck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"log/slog.stuck"
+
 noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"log/slog.New"
 
@@ -91,7 +89,7 @@ noncomputable def Debug [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- String returns a string representation of a.
 
-    MODEL: a panic with a NotModelled value (Go: Key=Value; fmt reaches it through fmt.Stringer):
+    MODEL: is stuck, not modelled (Go: Key=Value; fmt reaches it through fmt.Stringer):
     the model's Attr is opaque, and a program that makes Attr values of its own is outside the model.
 
     go: attr.go:19:15 -/
@@ -101,10 +99,15 @@ noncomputable def Attr.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc Attr.ty))) (Var "a"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!""))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Let "$v0" (Val #(go!"Attr.String (an Attr the program made)"))
-  (App (Val (GoInstruction (CompositeLiteral notModelled.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0")))]))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- go: handler.go:53:23 -/
@@ -232,31 +235,21 @@ noncomputable def discardHandler.WithGroup.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore Handler.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Handler.ty))) (Var "$res0"))))))
 
-/-- go: handler.go:72:22 -/
-noncomputable def notModelled.Error.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "e"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "e" (App (Val (GoInstruction (GoAlloc notModelled.ty))) (Var "e"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"log/slog model: not modelled: ")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef notModelled.ty go!"what"))) (Var "e")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+/-- stuck is the model's not-modelled point (MODEL: not in Go's log/slog; models/README.md, "Not modelled:
+    stuck"): where the model does not model Go's log/slog's behavior it calls stuck (after a comment
+    `MODEL: not modelled (stuck): ...`), which has no behavior. Its Lean model is Perennial's
+    internal/gomodel.Stuck, `Panic "not modelled"`: a stuck panic, which no recover catches and no
+    WP rule steps, so a proof of the program shows that it never gets here. Not a value panic, which
+    a program could recover and so observe a behavior Go's log/slog does not have; not a bare `select {}`,
+    whose WP has the precondition True and so would prove anything after it. Its Go body blocks
+    forever, which the tests detect (models/internal/stuck).
 
-/-- NotModelled marks the value as the models' panic.
-
-    go: handler.go:75:20 -/
-noncomputable def notModelled.NotModelled.impl [GooseExts] [GoGlobalContext] : val :=
+    go: handler.go:77:6 -/
+noncomputable def stuck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
-  (Lam BAnon
   (Seq (App (Val exceptionDo)
-  (App (Val doExecute)
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses none [])))
   (Val #())))
-  (Val #()))))
 
 /-- String returns a name for the level.
     If the level has a name, then that name
@@ -652,7 +645,7 @@ noncomputable def Logger.Handler.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- New creates a new Logger with the given non-nil Handler.
 
-    MODEL: a handler other than DiscardHandler panics with a NotModelled value (after Go's nil
+    MODEL: a handler other than DiscardHandler is stuck, not modelled (after Go's nil
     check), so a Logger's handler is DiscardHandler or, in a zero Logger, nil: Go's own values.
 
     go: logger.go:39:6 -/
@@ -680,9 +673,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Let "$v0" (Val #(go!"a Handler other than DiscardHandler"))
-  (App (Val (GoInstruction (CompositeLiteral notModelled.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0")))]))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1016,51 +1007,6 @@ attribute [instance] discardHandler.TypeAssumptions.type_repr
   discardHandler.TypeAssumptions.ptr_WithAttrs_unfold
   discardHandler.TypeAssumptions.ptr_WithGroup_unfold
 
-structure notModelled [GooseExts] where
-  mk ::
-  what' : GoString
-
-noncomputable instance notModelled.zero_val [GooseExts] : ZeroVal notModelled :=
-  ⟨notModelled.mk zeroValDef⟩
-
-@[reducible] noncomputable def notModelled.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"what" go.string)]
-
-@[irreducible] noncomputable def notModelled.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  notModelled.fieldsUnsealed
-
-noncomputable instance equals_unfold_notModelled [GooseExts] [GoGlobalContext] :
-    EqualsUnfold notModelled.fields notModelled.fieldsUnsealed :=
-  ⟨by unfold notModelled.fields; rfl⟩
-
-@[reducible] noncomputable def notModelled.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType notModelled.fields)
-
-class notModelled.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying notModelled.underlying notModelled
-  underlying : go.UnderlyingDirectedEq notModelled.ty notModelled.underlying
-  get_what : ∀ (x : notModelled), go.IsGoStepPureDetTagged under (StructFieldGet notModelled.underlying go!"what") #x (Val #(x.what'))
-  set_what : ∀ (x : notModelled) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet notModelled.underlying go!"what") (PairV #x #y) (Val #(({ x with what' := y } : notModelled)))
-  method_set : go.MethodSetIs notModelled.ty [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"NotModelled", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType notModelled.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"NotModelled", (some (go.signature.Signature [] false [])))]
-  Error_unfold : MethodUnfold notModelled.ty go!"Error" notModelled.Error.impl
-  NotModelled_unfold : MethodUnfold notModelled.ty go!"NotModelled" notModelled.NotModelled.impl
-  ptr_Error_unfold : MethodUnfold (go.GoType.PointerType notModelled.ty) go!"Error" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve notModelled.ty go!"Error"))) (App (Val (GoInstruction (GoLoad notModelled.ty))) (Var "$r"))))
-  ptr_NotModelled_unfold : MethodUnfold (go.GoType.PointerType notModelled.ty) go!"NotModelled" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve notModelled.ty go!"NotModelled"))) (App (Val (GoInstruction (GoLoad notModelled.ty))) (Var "$r"))))
-
-attribute [instance] notModelled.TypeAssumptions.type_repr
-  notModelled.TypeAssumptions.underlying
-  notModelled.TypeAssumptions.get_what
-  notModelled.TypeAssumptions.set_what
-  notModelled.TypeAssumptions.method_set
-  notModelled.TypeAssumptions.ptr_method_set
-  notModelled.TypeAssumptions.Error_unfold
-  notModelled.TypeAssumptions.NotModelled_unfold
-  notModelled.TypeAssumptions.ptr_Error_unfold
-  notModelled.TypeAssumptions.ptr_NotModelled_unfold
-
 abbrev Level [GooseExts] : Type := w64
 
 @[reducible] noncomputable def Level.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
@@ -1193,10 +1139,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Handler_instance : Handler.TypeAssumptions
   defaultHandler_instance : defaultHandler.TypeAssumptions
   discardHandler_instance : discardHandler.TypeAssumptions
-  notModelled_instance : notModelled.TypeAssumptions
   Level_instance : Level.TypeAssumptions
   Logger_instance : Logger.TypeAssumptions
   Record_instance : Record.TypeAssumptions
+  stuck_unfold : FuncUnfold stuck [] stuck.impl
   New_unfold : FuncUnfold New [] New.impl
   Debug_unfold : FuncUnfold Debug [] Debug.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
@@ -1209,10 +1155,10 @@ attribute [instance] Assumptions.Attr_instance
   Assumptions.Handler_instance
   Assumptions.defaultHandler_instance
   Assumptions.discardHandler_instance
-  Assumptions.notModelled_instance
   Assumptions.Level_instance
   Assumptions.Logger_instance
   Assumptions.Record_instance
+  Assumptions.stuck_unfold
   Assumptions.New_unfold
   Assumptions.Debug_unfold
   Assumptions.import_context_Assumption
