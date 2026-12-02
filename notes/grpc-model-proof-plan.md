@@ -369,3 +369,32 @@ The gRPC driver's `grpcdriver_robust` then rests on nothing of grpc's but the mo
   evidence. It is not trusted text in Lean, but it is the model's claim, so it gets reviewed.
 - **Mid-proof spec defects**: each goes in the ledger before an edit, and to Upamanyu if trusted or
   top-level.
+
+## 8. Amendments from the independent check (#81 7339873698, the #76 lead, 2026-12-02)
+
+That check agrees with the groups and the total. It adds three amendments, adopted here:
+
+- **G0's done-criterion: no axiomatized type reachable from the call path.** `GeneratedProof` has 43
+  types in grpc's packages whose instances are `sorry -- axiomatized type`. Those on the path are:
+  - `resolver.Target` (no `net/url` import);
+  - `resolver.BuildOptions`;
+  - `connectivityStateManager`;
+  - `ServiceConfig`, `perTargetDialOption`;
+  - `clientStream`, `csAttempt`, `serverStream`;
+  - 11 `balancer.*` types;
+  - `grpcsync.{CallbackSerializer,PubSub}`.
+
+  A field load from a struct that has such a field goes through its `IntoValTyped`, which depends
+  on `sorryAx` (`notes/perennial-changes.md` on `quepaxa-recvown`; `DialContext.lean`'s
+  `attribute [-instance]` workaround). G0's gate greps for zero such types on the path. G0 becomes
+  1.5-2 sessions.
+- **D is 4-5 sessions** (with `url.Parse`, about 1k Lean).
+- **S1 (the server transport: `transportMDRaw`, `transportPeer`, `FromIncomingContext`) moves ahead
+  of K and C.** It reaches the most collections (22), the server-only theorems among them. It costs
+  2.5-3 sessions. The rest of S is 6-8.
+- **Sizes in Lean lines:** about 22-33k in all, for 30-40 helper-sessions. For scale, the existing
+  grpc spec layer is 20.8k lines and `Net/Proof/net/http` 18.1k.
+- **`v3rpc.codec_proto`** (an instance of `grpcProtoCodec`) retires with K too.
+- **The wildcard form of `Serve`** (quepaxa) goes through `grpcLisAt_addr`, per accepted
+  connection's local address. Check first that the net extension's `Accept` reports an address in
+  `lisAccepts`.
