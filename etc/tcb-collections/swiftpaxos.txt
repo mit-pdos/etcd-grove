@@ -17,7 +17,6 @@
 # `axiom X`/`sorry X`: the baseline.
 roots ^SwiftPaxos/Proof/github_com/imdea_software/swiftpaxos/
 axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.context.WithValue.wp_proofPtr
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof
 axiom Perennial.encoding.gob.NewDecoder.wp_proof

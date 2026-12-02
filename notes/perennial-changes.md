@@ -316,6 +316,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   translated with its body (its `reflectlite.TypeOf(key).Comparable()` check modelled) and a spec giving
   `isContext` of a value context over `isContext` or `Background()`; `isParentCtx` widened to a `*valueCtx`
   chain over `Background()`/`TODO()` (`propagateCancel` returns at `Done() == nil`).
+- **Status (2026-12-02).** (2)'s `WithValue` part landed: Perennial `eb2ce8e04`, pin bump on branch
+  `pin-withvalue/2026-12-02`; `context.WithValue.wp_proofPtr` is a theorem (entry "`context.WithValue`
+  translated with its body" under "Landed"). `WithCancel.wp_proofValBg` (the `isParentCtx` part) stays.
 ### `encoding/binary`'s `AppendUint32` has no spec (2026-11-23, phase7-s2-core)
 
 Perennial translates `bigEndian` with its bodies but specifies only `Uint32`/`Uint64`/`PutUint32`/
@@ -2519,6 +2522,51 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
+
+- **Limitation.** Perennial translated `context.WithValue` names-only (`context.toml`: `"!WithValue"`,
+  `"!internal/reflectlite"` in `imports`), because its `reflectlite.TypeOf(key).Comparable()` was a
+  names-only stub (`gomodel.Stuck`) of the `internal/reflectlite` model. Every `WithValue` call was stuck,
+  and etcd-grove assumed `context.WithValue.wp_proofPtr` (`Net/Spec/context/WithValuePtr.lean`, pointer
+  keys only). grpc's keys are named empty structs, which that axiom does not cover (#81 groups C and S).
+- **Workaround here.** The interim axiom `context.WithValue.wp_proofPtr` (statement unchanged since #24).
+- **Change** (Perennial branch `context-withvalue/2026-12-02`, head eb2ce8e04; reviewed with review-trusted and
+  an independent reviewer of the model):
+  - `rtype.Comparable` is Go model code in the reflectlite overlay (`goose/model/overlay/internal/reflectlite/
+    type.go`, `isComparable`, over the existing reflectcore queries): func, map, slice → false; array → its
+    element's; struct → all its fields' (blank fields included); every other kind → true; stuck on a
+    `go.layoutModelled` type. Difftest against the real `reflect`, `context.WithValue`'s panic and run-time
+    `==` (`goose/model/reflect/harness/diff/comparable_test.go`, incomparable cases included).
+  - `internal.reflectlite.{isComparable,rtype.Comparable}.spec`: the result is `reflect.comparableN n T`
+    (`Proof/internal/reflectcore/Base.lean`; `comparableN_pointer`: every pointer type is comparable).
+  - `context.WithValue` translated; `context.WithValue.spec` (`Perennial/Spec/context/WithValue.lean`): for
+    `parent key : GoInterfaceOk` and `comparableN n key.ty = some true`, it returns
+    `interface.mkOk (ptr valueCtx.ty) #q` with `vctxField q ↦□ ok parent`, `key ↦□ ok key`, `val ↦□ v`,
+    the premises of `ctxValue_valueCtx`.
+  - `context.keyEqOk_of_ty_ne` (moved from `LibKeysChain.lean`'s `EtcdGrove.context.keyEqOk_of_ty_ne`) and
+    `context.keyEqOk_of_go_eq` (two keys of one type whose `==` is equality of values) in
+    `Perennial/Proof/context/CtxValue.lean`.
+  - `context`'s initializer now initializes `internal/reflectlite` (its `initialize` proof and Link follow).
+- **When the pin reaches it.**
+  - `Net/Proof/context/WithValuePtr.lean`: the axiom becomes a theorem,
+    `fun parent kt k v => context.wp_WithValue parent ⟨go.GoType.PointerType kt, #k⟩ v 1
+    (reflect.comparableN_pointer 0 kt)` (checked against the branch:
+    /shared/tmp/zeldovich-proving-3/grpc/wv/WithValuePtrCorollary.lean; it needs `[HasExt reflectExt]`).
+    Update `etc/tcb-baseline.txt` and the collections listing it (gryff, craq, rpcdriver, swiftpaxos, epaxos).
+  - `LibKeysChain.lean`'s `keyEqOk_of_ty_ne`: use Perennial's (`_root_.Perennial.context.keyEqOk_of_ty_ne`).
+  - grpc's struct keys (#81 C, S): `context.wp_WithValue` with `comparableN` of the key's named empty struct
+    type (by `simp [reflect.comparableN, ...]`), and `keyEqOk_of_go_eq` for lookups of the same key type.
+  - The main tree's `context.WithValue.wp_proof` stays (its `Value` clause needs a statement change, for
+    Upamanyu: 7345954635).
+- **Not done (C of the plan).** `*valueCtx` over an `isContext` parent as an `isContext`, and `isParentCtx`
+  widened to valueCtx chains over `Background()` (would retire `WithCancel.wp_proofValBg`): not started.
+- **Status.** Landed: Perennial `eb2ce8e04` (its `lean`), pin bump on branch `pin-withvalue/2026-12-02`:
+  `Net/Proof/context/WithValuePtr.lean`'s axiom is the theorem above (`[HasExt reflectExt]`, as are
+  `net.http.Serve.wp_rpc`/`ListenAndServe.wp_rpc` that apply it); `LibKeysChain.lean`'s copy of
+  `keyEqOk_of_ty_ne` deleted for Perennial's. `etc/link_exts.py`: a Link's own theorem named like an
+  imported one (the etcdserver Link's `context.wp_WithValue`, its own `WithValue.wp_proof`) no longer takes
+  the imported one's `[HasExt reflectExt]`. grpc's struct keys (above) are still to do.
 
 ### `strings.Builder.Grow` has no spec (2026-11-24, phase 7 S5)
 

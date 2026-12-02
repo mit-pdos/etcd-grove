@@ -8,7 +8,6 @@ axiom EtcdServer.rangeStream.wp_proof
 axiom NewLoggableTxnRequest.wp_proof
 axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.context.WithValue.wp_proofPtr
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof
 axiom Perennial.encoding.gob.NewDecoder.wp_proof
