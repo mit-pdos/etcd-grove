@@ -228,9 +228,9 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     iapply BigSepL.bigSepL_cons.2
     iframe Hrest
     unfold memberAreasFresh
+    iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
     isplitl [Hres Hu Hc Hsp Hpd Hown HIq]
-    · unfold walAreaFresh
-      iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
+    · unfold walAreaFreshA
       isplitr
       · ipureintro
         exact ⟨rfl, srvWalDirOf_inArea d, cleanAbsPath_of_rootForm ((hR.2.2 _ hrj).1), trivial⟩
@@ -243,11 +243,11 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       ipureintro
       show walOptLe none ((∅ : GMap GoString WalDur) !! srvWalDirOf d)
       rw [GMap.lookup_empty]; trivial
-    · unfold dataAreaFresh
-      iexists inferInstance, inferInstance, inferInstance, R, jd, Fs.namesOf V jd (.except [])
+    · iexists jd, Fs.namesOf V jd (.except [])
+      dsimp only [etcdWalArea]
       isplitr
       · ipureintro
-        exact ⟨cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
+        exact ⟨hrjd, fun h => hdw h.symm, cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
             (hF d List.mem_cons_self), fun b => by rw [namesOf_except_cur]; exact hemp b⟩
       rw [Fs.callKey_eq hR hrjd (.inl rfl)]
       iframe Hos Hsh Hab Hspd Hpdd Hjd

@@ -52,14 +52,34 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
-/-- **A fresh WAL area whose WAL directory is `dir`** (see the file header). -/
-def walAreaFresh (dir : GoString) : IProp GF :=
-  iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+/-- **The fresh WAL area `a`, whose WAL directory is `dir`** (see the file header; (B'), 2026-12-02, approved
+provisionally by coordinator-E for Upamanyu on #50: T1's text at a named area, so that `wal.Create.specSrv` can return
+the area it opened, `h.toWalA = a`). -/
+def walAreaFreshA (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCrashTok ∗
       WalFs.walAbsent a.dir)))
+
+/-- `walAreaFreshA`'s pure facts, the area kept ((B'), 2026-12-02). -/
+theorem walAreaFreshA_facts (a : WalA GF) (dir : GoString) :
+    walAreaFreshA a dir ⊢ ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
+      a.Sio.path a.dir⌝ ∗ walAreaFreshA a dir := by
+  iintro Ha
+  iunfold walAreaFreshA at Ha
+  icases Ha with ⟨%hp, Hr⟩
+  isplitr
+  · ipureintro; exact hp
+  iunfold walAreaFreshA
+  iframe Hr
+  ipureintro; exact hp
+
+/-- **A fresh WAL area whose WAL directory is `dir`** (see the file header): `walAreaFreshA` at some area
+(definitionally T1's text). -/
+def walAreaFresh (dir : GoString) : IProp GF :=
+  iprop(∃ a : WalA GF, walAreaFreshA a dir)
 
 /-- **A fresh data directory `d`, a root of its own, wholly the caller's** (see the file header), at some
 file-extension instances (the program's, `extsLocalStart`'s). -/
@@ -71,10 +91,19 @@ def dataAreaFresh (d : GoString) : IProp GF :=
      iprop(Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d (DFrac.own 1) j ∗
       Fs.osCallPerm (Fs.callKey R d) 1 ∗ Fs.osNames j (.except []) (DFrac.own 1) h)))
 
-/-- **A member's fresh areas** (2026-11-19): its WAL area, whose WAL directory is `srvWalDirOf d`, and its
-data directory `d` (`dataAreaFresh`). -/
+/-- **A member's fresh areas** (2026-11-19): its WAL area `a`, whose WAL directory is `srvWalDirOf d`
+(`walAreaFreshA`), and its data directory `d` fresh (`dataAreaFresh`'s body) at the WAL area's file-extension
+instances and roots, a root `(d, jd)` of `a.R` other than the WAL area's root `a.r`. ((B), 2026-12-02, approved by
+coordinator-E for Upamanyu on #50, with (B'): until then the two areas at instances and roots of their own,
+`walAreaFresh (srvWalDirOf d) ∗ dataAreaFresh d`, so that nothing tied the data directory to the WAL's roots, which
+the crash-aware keep row `srvKeepRow` states of the server's WAL, `(dd, jd) ∈ h.R ∧ h.r ≠ dd`. The adequacy
+allocates both areas over one `osSharedInv R`, `lib/etcdstart/WalAreas.lean`.) -/
 def memberAreasFresh (d : GoString) : IProp GF :=
-  iprop(walAreaFresh (srvWalDirOf d) ∗ dataAreaFresh d)
+  iprop(∃ a : WalA GF, walAreaFreshA a (srvWalDirOf d) ∗ ∃ (jd : Fs.Ino) (h : Fs.NamesH),
+    ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(Fs.osInv ∗ Fs.osSharedInv a.R ∗ Fs.osAboveInv ∗ Fs.osPathS a.R d (DFrac.own 1) jd ∗
+      Fs.osCallPerm (Fs.callKey a.R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h)))
 
 /-- The member's WAL directory is its area's `wal`. -/
 theorem srvWalDirOf_inArea (dd : GoString) : WalFs.InArea (walAreaOf dd) (srvWalDirOf dd) go!"wal" :=
