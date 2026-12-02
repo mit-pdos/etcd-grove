@@ -6925,6 +6925,19 @@ def kit_part(k):
 # notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md, google-golang-org-grpc.md)
 DSV_PREMISE_INITS = ['github_com.go_redis.redis.v8', 'google_golang_org.grpc']
 
+# (2026-12-01, mit-pdos/etcd-grove#76, the project lead's decision on notes/rabia-plain-plan.md §7 Q1)
+# the `DSV_PREMISE_INITS` packages whose `wp_initialize'` is, outside `Dsverify/`, a trust-boundary
+# axiom taking the plain condition below as its first hypothesis (go-redis's: its `crypto/tls`
+# closure's `crypto/internal/fips140` initializer panics unless the `fips140` GODEBUG setting is
+# unset, `off`, or one of `on`/`only`/`debug`, which the models do not describe;
+# notes/axiom-review/go-redis-init-fips.md). A plain part's generated `Init.lean` whose package's
+# closure holds one takes the condition as the section hypothesis `hfips` (`include`d, so every
+# theorem of the section takes it, first) and passes it on. `Dsverify/` (quepaxa, still a kit) keeps
+# the class `InitHyp`, its statement's premise, and calls the class's field.
+FIPS_INITS = ['github_com.go_redis.redis.v8']
+FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = "" ∨ '
+             '_root_.Perennial.crypto.fips140.godebugFips140 = "off"')
+
 
 def part_hyp_fix(root, path, txt, need):
     """A generated file of the part at `root` whose package's closure holds a hypothesis package
@@ -6943,9 +6956,24 @@ def part_hyp_fix(root, path, txt, need):
         if f'public import {mod}\n' not in txt:
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
                          lambda m: m.group(1) + f'public import {mod}\n', txt, count=1)
-        if q in DSV_PREMISE_INITS:
+        if q in FIPS_INITS and root != DSV_ROOT:
+            if path.endswith('/Init.lean'):
+                txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
+                             lambda m: m.group(1) + f'\nvariable (hfips : {FIPS_COND})\ninclude hfips', txt)
+                txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
+                                  f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
+                txt = txt.replace("(wp_initialize'_lb get_is_pkg_init Hinit)",
+                                  "(wp_initialize'_lb hfips get_is_pkg_init Hinit)")
+                # the part's packages whose closure holds `q`: their `wp_initialize'_lb` takes `hfips`
+                txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb _ ",
+                             lambda m: m.group(0) if q not in need.get(dirof(m.group(1)), [])
+                             else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips _ ", txt)
+        elif q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                          lambda m: m.group(1) + f'\nvariable [_root_.Perennial.{q}.InitHyp GF]', txt)
+            if q in FIPS_INITS:
+                txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
+                                  f"_root_.Perennial.{q}.InitHyp.wp_init _ ")
     return txt
 
 
@@ -7074,6 +7102,178 @@ calls).''',
             'try wp_auto',
             f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#F{x}, #M{x}⟩']
     return SPECIAL
+
+
+# rabia (notes/rabia-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/rabia.py`'s `special`, unchanged).
+RABIA_PKG = 'rabia'
+
+
+def rabia_special(g):
+    """Configurations of rabia's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, FIN_PRE = {}, g.newvars_cfg, g.FIN_PRE
+    SPECIAL['rabia.internal.config'] = dict(
+        doc='''Its fact (`Base.lean`): `Conf`'s invariant `confInv`, as initialized. Its initializer
+allocates `Conf` and initializes its imports.''',
+        alloc_types={'Conf': 'rabia.internal.config.Config'},
+        finish=['imod (inv_alloc _root_.Perennial.rabia.internal.config.confN ⊤ '
+                '(_root_.Perennial.rabia.internal.config.confInv (GF := GF))) $$ [HConf] with #Hcinv',
+                '· inext; iunfold _root_.Perennial.rabia.internal.config.confInv; ileft; iexact HConf'] +
+               FIN_PRE[:6])
+    # rabia's `message` (message.pb.go's variables and two `init`s): the errors (`errors.New`, verb-less
+    # `fmt.Errorf`), the `MsgType` maps, the file descriptor's slice, and gogo proto's `Register*` calls,
+    # whose specs are the fields of the hypothesis `proto.Hyps` (names only here: notes/dsv-rabia.md),
+    # carried by every package above (`vars`)
+    _DSV_MSG = 'rabia.internal.message'
+    _DSV_IMI = '_root_.Perennial.github_com.gogo.protobuf.proto.InternalMessageInfo'
+    _DSV_PH = '_root_.Perennial.github_com.gogo.protobuf.proto.Hyps'
+    SPECIAL[_DSV_MSG] = newvars_cfg({
+        'alloc_types': {'MsgType_name': 'Loc', 'MsgType_value': 'Loc',
+                        'fileDescriptor_33c57e4bae7b9afd': 'GoSlice', 'xxx_messageInfo_Msg': _DSV_IMI,
+                        'xxx_messageInfo_ConsensusObj': _DSV_IMI, 'xxx_messageInfo_Command': _DSV_IMI},
+        'before': {
+            'MsgType_name': ['try wp_auto',
+                             'wp_apply (wp_map_make1 (K := w32) (V := GoString)) as %mName Hm',
+                             'repeat (wp_apply wp_mapInsert $$ Hm as Hm)'],
+            'MsgType_value': ['try wp_auto',
+                              'wp_apply (wp_map_make1 (K := GoString) (V := w32)) as %mVal Hm2',
+                              'repeat (wp_apply wp_mapInsert $$ Hm2 as Hm2)'],
+            'fileDescriptor_33c57e4bae7b9afd': [
+                'try wp_auto', 'wp_apply wp_slice_literal (V := w8) _', 'isplitr',
+                '· ipureintro; first | rfl | (with_unfolding_all rfl) | simp | decide',
+                'iintro %fdp ⟨Hfds, _⟩'],
+        },
+        'after': {
+            # (#24) the package state out of `Hown` for the `Register*` calls (`proto.Hyps`; each
+            # `RegisterType` on a typed `nil` pointer, not the `nil` interface, dsv-fix3), and
+            # `MsgType_value`'s points-to for `RegisterEnum` (consumed: called once, here)
+            'init.«0»': ['iunfold EtcdGrove.ownInitLb at Hown',
+                         'icases Hown with ⟨%σg, Hg, #Hok, %Hle⟩',
+                         f'wp_apply ({_DSV_PH}.RegisterEnum (GF := GF)) $$ [$Hg $HMsgType_value] as Hg',
+                         'try wp_auto',
+                         f'wp_apply ({_DSV_PH}.RegisterType (GF := GF)) $$ [$Hg] as Hg',
+                         '· ipureintro; first | exact nofun | simp',
+                         'try wp_auto',
+                         f'wp_apply ({_DSV_PH}.RegisterType (GF := GF)) $$ [$Hg] as Hg',
+                         '· ipureintro; first | exact nofun | simp',
+                         'try wp_auto',
+                         f'wp_apply ({_DSV_PH}.RegisterType (GF := GF)) $$ [$Hg] as Hg',
+                         '· ipureintro; first | exact nofun | simp',
+                         'try wp_auto'],
+            'init.«1»': [f'wp_apply ({_DSV_PH}.RegisterFile (GF := GF)) $$ [$Hg] as Hg',
+                         'try wp_auto',
+                         'ihave Hown : EtcdGrove.ownInitLb get_is_pkg_init σ0 $$ [Hg]',
+                         '· iunfold EtcdGrove.ownInitLb; iexists σg; iframe Hg Hok; ipureintro; exact Hle'],
+        },
+        # (#24) gogo proto's `Register*` specs (`proto/Spec.lean`), a premise of their own
+        'imports': ['Rabia.Proof.github_com.gogo.protobuf.proto.Spec'],
+        'vars': [f'[{_DSV_PH} GF]'],
+        'rec_depth': 100000,
+        'heavy': True,
+        # its fact (`message/Base.lean`'s `msgFact`): the framing's two errors, non-`nil`
+        'finish': ['ipersist HerrFrameTooLarge', 'ipersist HerrFrameTooLong'] + FIN_PRE[:6] +
+                  ['iunfold _root_.Perennial.rabia.internal.message.msgFact',
+                   'iexists _, _', 'iframe HerrFrameTooLarge HerrFrameTooLong',
+                   'ipureintro', 'simp [interface.mkOk]'],
+    }, ['errFrameTooLong', 'errFrameTooLarge', 'ErrInvalidLengthMessage', 'ErrIntOverflowMessage',
+        'ErrUnexpectedEndOfGroupMessage'],
+       errorf={'ErrInvalidLengthMessage': 'proto: negative length found during unmarshaling',
+               'ErrIntOverflowMessage': 'proto: integer overflow',
+               'ErrUnexpectedEndOfGroupMessage': 'proto: unexpected end of group'})
+
+    # (dsv-retire-3, 2026-11-26) zerolog's `internal/json`: `JSONMarshalFunc` (no initializer, so
+    # `nil`; zerolog's `init` sets it) and `noEscapeTable` (a zero `[256]bool`, then `init.0`'s loop)
+    ZJ, ZL = 'github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog'
+    SPECIAL[ZJ] = dict(
+        doc='''Its fact (`jsonInit`, `Base.lean`): the invariant of its hook cell `JSONMarshalFunc`
+(`hookCell`, `Proof/runtime/InitInv.lean`), which zerolog's initializer, holding its package state, opens
+for a plain store, and `noEscapeTable`, read-only for good. Its initializer allocates both (no
+initializer for `JSONMarshalFunc`, so `nil`; a zero array for the table), initializes its imports and
+runs its translated `init`, whose loop fills the table (`wp_init0`, `InitLoop.lean`). (dsv-retire-3,
+2026-11-26: until then names only, zerolog's `wp_initialize'` a trust-boundary axiom.)''',
+        alloc_types={'JSONMarshalFunc': 'GoFunc', 'noEscapeTable': 'GoArray Bool 256'},
+        initfn_apply={'init.«0»': ['wp_apply (wp_init0 _) $$ HnoEscapeTable as ⟨%tb, HnoEscapeTable⟩',
+                                  'try wp_auto']},
+        imports=['Rabia.Proof.github_com.rs.zerolog.internal.json.InitLoop'],
+        finish=['imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) '
+                '$$ HJSONMarshalFunc with #CJSONMarshalFunc', 'ipersist HnoEscapeTable']
+        + g.FIN_PRE[:6] + ['try imodintro', f'unfold _root_.Perennial.{ZJ}.jsonInit',
+                           'iframe CJSONMarshalFunc', 'iexists _', 'iexact HnoEscapeTable'],
+    )
+    # (dsv-retire-3) zerolog's fact (`zerologInit`, `Base.lean`): `gLevel`'s cell into its invariant,
+    # `eventPool` into a `sync.Pool` of events, the variables the fact keeps read-only (made at the end of
+    # `init.0`, while the goal is still a WP), and the fact itself after `is_pkg_init_finish`
+    ZL_FACT = ['-- the fact (`zerologInit`, `Base.lean`)', 'imod inv_alloc _root_.Perennial.github_com.rs.zerolog.gLevelN ⊤ (iprop(∃ v : w32, pgl ↦ v)) $$ [HgCell] with #IgCell', '· inext; iexists _; iexact HgCell', 'imod sync.init_Pool pep _ iprop(True) _root_.Perennial.github_com.rs.zerolog.eventElem ⊤ ?_ $$ [HepCell] with #Hpool', 'rotate_left', '· iframe HepCell', '  iapply sync.newSpec_of_true', '  iright', '  wp_start', '  dsimp only', '  wp_auto', '  wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 500) (by decide)) as %sb ⟨Hsb, Hcap, -⟩', '  wp_alloc le as Hle', '  wp_auto', '  iapply HΦ', '  unfold _root_.Perennial.github_com.rs.zerolog.eventElem', '  iexists le, _, _', '  iframe Hle', '  isplitr', '  · ipureintro; rfl', '  iframe', 'ipersist HgLevel', 'ipersist HLevelFieldName', 'ipersist HLevelTraceValue', 'ipersist HLevelDebugValue', 'ipersist HLevelInfoValue', 'ipersist HLevelWarnValue', 'ipersist HLevelErrorValue', 'ipersist HLevelFieldMarshalFunc', 'ipersist Henc', 'ipersist HeventPool']
+    ZL_FIN = ['try imodintro', 'unfold _root_.Perennial.github_com.rs.zerolog.zerologInit', 'isplitl []', '· iexists pgl; iframe #', 'isplitl []', '· iexact HLevelFieldName', 'isplitl []', '· iexists _; iframe HLevelFieldMarshalFunc', '  unfold _root_.Perennial.github_com.rs.zerolog.marshalSpec', '  iintro %lv', '  wp_start as %hlv', '  haveI : go.NotInterface go.int8 := ⟨by simp [go.int8]⟩', '  simp only [_root_.Perennial.github_com.rs.zerolog.fiveLevels, List.mem_cons, List.not_mem_nil,', '    _root_.or_false] at hlv', '  rcases hlv with rfl | rfl | rfl | rfl | rfl', '  all_goals (repeat (first | wp_method_call | wp_call | wp_auto))', '  all_goals (simp (config := { decide := true }) only', '    [_root_.Perennial.github_com.rs.zerolog.levelString, ↓reduceIte]; iapply HΦ; itrivial)', 'isplitl []', '· iexact Henc', 'isplitl []', '· iexists pep, _; iframe #; ipureintro; simp [func.nil]', 'iexists wdis; iexact HDis', 'rfl']
+    SPECIAL[ZL] = dict(
+        doc='''Its fact (`zerologInit`, `Base.lean`): `gLevel`'s cell in an invariant, `LevelFieldName`,
+`LevelFieldMarshalFunc` with its spec on the five levels, `enc`, `eventPool`'s `sync.Pool` of events and
+`ioutil.Discard`'s value, read-only for good. Its initializer allocates its translated variables, initializes its imports,
+runs their translated initializers (constants, function literals, `sync.Pool` literals, `new(int32)`)
+and its two translated `init`s: `init.0` (`ctx.go`: `SetGlobalLevel(TraceLevel)`, `disabledLogger =
+&Nop()`) and `init.1` (`encoder_json.go`), which stores a closure in `internal/json`'s
+`JSONMarshalFunc`, another package's variable: through `internal/json`'s invariant, lending the
+initializer's package state (`EtcdGrove.grpcInternal.wp_store_hook`). (dsv-retire-3, 2026-11-26: until
+then names only, its `wp_initialize'` a trust-boundary axiom.)''',
+        alloc_types={'arrayPool': 'Loc', 'consoleBufPool': '_root_.Perennial.sync.Pool',
+                     'th': f'_root_.Perennial.{ZL}.timestampHook', 'disabledLogger': 'Loc',
+                     'enc': f'_root_.Perennial.{ZJ}.Encoder', 'eventPool': 'Loc',
+                     **{x: 'GoString' for x in ['TimestampFieldName', 'LevelFieldName', 'LevelTraceValue',
+                                                'LevelDebugValue', 'LevelInfoValue', 'LevelWarnValue',
+                                                'LevelErrorValue', 'LevelFatalValue', 'LevelPanicValue',
+                                                'MessageFieldName', 'ErrorFieldName', 'CallerFieldName',
+                                                'ErrorStackFieldName', 'TimeFieldFormat']},
+                     **{x: 'GoFunc' for x in ['LevelFieldMarshalFunc', 'CallerMarshalFunc', 'ErrorStackMarshaler',
+                                              'ErrorMarshalFunc', 'InterfaceMarshalFunc', 'TimestampFunc',
+                                              'ErrorHandler']},
+                     'CallerSkipFrameCount': 'w64', 'DurationFieldUnit': 'w64', 'DurationFieldInteger': 'Bool',
+                     'gLevel': 'Loc', 'disableSampling': 'Loc', 'Often': 'w32', 'Sometimes': 'w32',
+                     'Rarely': 'w32'},
+        imports=['Rabia.Proof.github_com.rs.zerolog.NewNil'],
+        # the translated variable initializers: constants, function literals (`recv_eq_func_mk`), the
+        # `sync.Pool` literals, `new(int32)`s
+        before={'arrayPool': ['repeat (first | (rw [recv_eq_func_mk BAnon BAnon]; wp_auto) | (wp_func_lits; wp_auto) | wp_auto)'],
+                # `gLevel`'s cell (`new(int32)`, shadowed by `disableSampling`'s), named for `SetGlobalLevel`
+                # and `eventPool`'s `sync.Pool` (`new(Pool)`'s cell), for the fact
+                '$inits': ['rename_i _ pep pgl', 'irename: (pgl ↦ (_ : w32) : IProp GF) => HgCell',
+                           'irename: (pep ↦ (_ : _root_.Perennial.sync.Pool) : IProp GF) => HepCell']},
+        after={'init.«0»': [
+            "-- `SetGlobalLevel(TraceLevel)`: the atomic store into `gLevel`'s cell, owned here",
+            'unfold TraceLevel',
+            'wp_func_call',
+            'wp_call',
+            'try wp_auto',
+            'wp_apply_core sync.atomic.wp_StoreInt32 $$ [] [-]',
+            '· iexact {Hd:sync.atomic}',
+            'iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+            'iintro Hmask',
+            'inext',
+            'iexists _',
+            'iframe HgCell',
+            'iintro HgCell',
+            'imod Hmask with -',
+            'imodintro',
+            'try wp_auto',
+            "-- `Nop()`: `New(nil).Level(Disabled)`; `New(nil)` reads `ioutil.Discard` (io/ioutil's fact)",
+            'ihave #ID : (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w : IProp GF) $$ []',
+            '· iapply isPkgInit_access $$ {Hd:io.ioutil}',
+            'icases ID with ⟨%wdis, #HDis⟩',
+            'wp_apply (wp_Nop wdis) $$ HDis as %lnop -',
+            'try wp_auto'] + ZL_FACT,
+            'init.«1»': [
+            f'ihave #Hfj : (_root_.Perennial.{ZJ}.jsonInit (hG := hG) : IProp GF) $$ []',
+            f'· iapply isPkgInit_access $$ {{Hd:{ZJ}}}',
+            'try wp_auto',
+            f'unfold _root_.Perennial.{ZJ}.jsonInit',
+            'icases Hfj with ⟨#Hfc, -⟩',
+            'wp_apply (EtcdGrove.grpcInternal.wp_store_hook (hG := hG) (V := GoFunc) _ _ _ _) $$ [Hfc Hown] as Hown',
+            '· iframe Hown Hfc',
+            'try wp_auto']},
+        finish=g.FIN_PRE[:6] + ZL_FIN,
+    )
+    return SPECIAL
+
+
 PAXOS_PKG = 'github_com.xiang90.paxos'
 
 
@@ -7189,6 +7389,33 @@ PLAIN_PARTS = [
         special=swift_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # rabia (notes/rabia-plain-plan.md): its own part `Rabia/` (etc/goose.py's project rabia): Rabia's
+    # packages, zerolog (with its bodies, its `Init.lean` generated with a proved `wp_initialize'`) and
+    # the driver `rabianet` (every machine's program: `rabianet`'s initialization, then its entry
+    # point; its package table, `PkgTable.lean`). gogo's `proto` and `gogoproto` (names only) are
+    # hypotheses (their `wp_initialize'` trust-boundary axioms, `Rabia/Proof/<pkg>/Init.lean`), and so
+    # are go-redis's two packages (the main tree's, project goredis; its `wp_initialize'` still the
+    # class `InitHyp`, `DSV_PREMISE_INITS`: notes/rabia-plain-plan.md §7 Q1). os/signal and io/ioutil
+    # (project dist-std) are the main tree's, their `Init.lean` generated with the part's and shared.
+    # Not math/rand: Perennial proves its `wp_initialize'`. (Until 2026-12-01 the kit
+    # `etc/dsv/rabia.py`, into `Dsverify/`, with the driver's twelve `cmd` packages.)
+    Part(
+        name='rabia', root='Rabia',
+        pkgs=[f'{RABIA_PKG}.{p}' for p in ['internal.config', 'internal.message', 'internal.queue',
+                                           'internal.ledger', 'internal.tcp', 'internal.logger',
+                                           'internal.system', 'roles.server.layers.network',
+                                           'roles.server.layers.consensus', 'roles.server.layers.proxy',
+                                           'roles.server', 'examples.rabianet']]
+        + ['github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog'],
+        programs={f'{RABIA_PKG}.examples.rabianet': 'Proof/rabia/examples/rabianet/PkgTable.lean'},
+        main=['bufio', 'container.heap', 'path', 'path.filepath', 'internal.filepathlite',
+              'encoding.json', 'os.signal', 'io.ioutil', 'github_com.go_redis.redis.v8',
+              'github_com.go_redis.redis.v8.internal.proto'],
+        hyp_inits=['github_com.gogo.protobuf.proto', 'github_com.gogo.protobuf.gogoproto',
+                   'github_com.go_redis.redis.v8', 'github_com.go_redis.redis.v8.internal.proto'],
+        special=rabia_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
     # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
     # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
     # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
@@ -7248,6 +7475,22 @@ stores the function value `loop` (not called) in `watchSignalLoop`.''',
     alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
                  'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
                  'watchSignalLoop': 'GoFunc'})
+
+
+# (rabia-plain, 2026-12-01) io/ioutil (project dist-std: names only but `Discard`), the main tree's, for
+# rabia's zerolog and quepaxa: a root, so that its `Init.lean` is the main tree's (the parts' `main`
+# share it). Until then translated into `Dsverify/` (its configuration kit quepaxa's).
+ROOTS.append('io.ioutil')
+# (dsv-retire-1-inits) io/ioutil: `var Discard io.Writer = io.Discard`, its only initializer
+SPECIAL['io.ioutil'] = dict(
+    doc='''Its fact (`Base.lean`): `Discard` holds some writer, read-only for good (dsv-retire-3,
+2026-11-26: zerolog's `New(nil)` reads it; until then `True`). Its initializer allocates `Discard`,
+initializes its import `io` and copies `io.Discard` (which io's fact holds, read-only) into `Discard`.''',
+    alloc_types={'Discard': 'GoInterface'},
+    before={'Discard': ['ihave #IO := _root_.Perennial.io.isInit_access $$ {Hd:io}',
+                        'icases IO with ⟨⟨%wd, #Hiod⟩, -⟩',
+                        'wp_auto']},
+    finish=['ipersist HDiscard'] + FIN_PRE[:6] + ['try imodintro', 'try iexists _', 'try iexact HDiscard'])
 
 
 # (vr-plain, 2026-12-01) `log/slog`, the main tree's (project slog: the model with its bodies), for

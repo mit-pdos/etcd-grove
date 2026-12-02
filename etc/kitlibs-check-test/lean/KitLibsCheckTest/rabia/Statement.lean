@@ -21,7 +21,7 @@ instance of `kitLibs.premise`. The landed kit's own premises are one solution.
 -/
 module
 
-public import Dsverify.Proof.rabia.examples.rabianet.TopLevelDefs
+public import KitLibsCheckTest.rabiakit.TopLevelDefs
 public import Net.Statement.DistDeploy
 public import Robustness.Statement
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
