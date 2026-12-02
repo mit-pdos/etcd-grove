@@ -753,6 +753,45 @@ first: `quepaxa-qp-srv/2026-12-01` (steps 3-4) and `origin/lean` `c41bf61651` me
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
+**Step 6 progress, the parts independent of the port (helper h75, branch `quepaxa-conv/2026-12-02`
+off `quepaxa-port` `bb5cd96824`, 2026-12-02; not landed; each a building commit, `lake build Dsverify`).**
+
+- **The configuration and leader mode 2 over any `n`** (§5's `ConfOk`/`MabCalc` row): `Pure/Conf.lean`
+  `QConf.valid` (1 to 255 replicas and `ok`'s other bounds), `QConf.okFor ns` (`N = ns`, vr's `ConfOk`;
+  unused until the driver's `decode(b, ns)` is proved), `ok.valid`, `encConf_inj_valid`. `MabSpecs`'s six
+  specs take `c.valid` (slots up to `10^7`, `calculateSequence`'s epochs up to `2·10^6`); `MabCalc`,
+  `MabLeader` proved for any `n` over the general `decimal` facts in `SumPure` (`decimal_lt10`,
+  `decimal_split`, `fmtInt_decimal`: `FormatInt(i, 10) = decimal i`; `decimal_decVal`,
+  `decimal_length_le`, `decimal_atoi`: `Atoi`'s side). Callers pass `ok.valid`.
+- **Found: `n = 1` needed a change of the leader evidence.** A lone replica that has not learned the
+  previous epoch's summary puts itself last in `sequenceWithSelfLast`, which with one replica is first:
+  it proposes as leader without the summary. `pure.leaderOk` and `leadEv` gain the disjunct
+  `n = 1 ∧ me = 1` (`leaderOk_one`, `leaderOk_unique` re-proved, `leadEv_one`; `getLeaderSequenceFromLastEpoch`'s
+  post gives the summary or `c.n = 1`). Safe: with one replica every leader is replica 1.
+- **The slot bound is the code's `10^6`** (§5's ticket row, first half): `Cons/Lemmas.tickets_length_lt`
+  (the one fact of the workload's size the proof uses), `spent_lt` (was `spent_le600`); every downstream
+  `≤ 600`/`≤ 601` (Laws, Issue, OwnProp, RunClientBatch(2), RunDecideGhost, RunSummary, StateDefs'
+  `smrP`, RunSmrHelpers, RunProposeLemmas, putBack, `EspImpl`'s spec) is now `< 10^6`/`≤ 10^6`.
+  **Left**: `tickets`/`serverIds` (`Ghost.lean:142-147`, still `5 × 6 × 20`) over the deployment's
+  `n·nc·K`, and `tickets_length_lt` from `WellFormed`'s product bound; and `c < 6` (smrInv's
+  `c < 6 ∧ n ≤ 20`, `batchReg`, `Proto.lean`'s client frames, the proxy's client maps `SharedNet`,
+  `NewProxy`, `NewShared`, `Send`, `StateDefs`, `Smr/Laws`): both need the deployment as a class or
+  as fields of `QNames` (a class means a section variable in ~100 files, every one the port edits;
+  `QNames` fields need the kit's γ to carry `ns = 5`, `nc = 6`): with `QpWire.Cfg`, after the port.
+- **Driver Go**: `WellFormed` calls `scw.AddrOk` (its copy deleted, go.mod replaces `examples/lib/scw`);
+  `decimal` kept for `port` until the branch has `scw.Decimal` (on `lean` since `22dae4c70e`).
+  The translation is not regenerated (it would delete the kit's functions and `cmd/`, which the kit's
+  proofs use), so no driver proof (`WellFormed`, `host`/`port`/`portAlone`, `Addrs`, `config`, `Gens`,
+  `deploymentLit`) is written yet; `etc/dsv/quepaxa.py` (or the project replacing it) will need scw.
+- **For the port's size work (§8 F2, F3, F6)**: with any `n` up to 255 a summary id is up to
+  `5 + 4·255` bytes (not 14), with `nc` up to 16666 clients an op id up to 8 bytes, and the decided
+  slots per message up to `10^6` (not 600): `MsgSize.lean`'s `regId_len` (32 bytes) and `regBatch_len`
+  (192 bytes) are fixed-deployment bounds that the conversion must widen (`sumPerm_small`,
+  `summaryId_length`, `c < 6` are what they use).
+- Conflicts expected with `quepaxa-port`: `Ghost.lean` (the `batchReg` line is the port's; `leadEv` is
+  mine), `Replica/EspImpl.lean` (one spec line), `Proxy/RunSummary.lean`, the `[qv : …]` section lines
+  of the touched files, and this section.
+
 ## 9. The axioms
 
 Checked against `origin/lean` `166b9fdfab` (Perennial pin `d76fe0fd5`). Every name below either exists
