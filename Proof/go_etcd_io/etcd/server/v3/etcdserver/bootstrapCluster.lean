@@ -1,12 +1,15 @@
 /-
 Proof of `bootstrapCluster.spec` (claim #34, stage 2, 2026-11-25; `bootstrap.go:330-345` at the etcd
-pin): the switch's second case (`bwal == nil && cfg.NewCluster`, the first is excluded by
-`bootCfgFresh`'s `NewCluster`), `bootstrapNewClusterNoWAL`'s spec, then the error check.
+pin), by Go's case on the WAL record. A first start (`bwal == nil`): the switch's second case
+(`bwal == nil && cfg.NewCluster`, the first is excluded by `bootCfgFresh`'s `NewCluster`),
+`bootstrapNewClusterNoWAL`'s spec, then the error check. (Bootstrap restart S4-B, 2026-12-02) A restart
+(`bwal.haveWAL`): the switch's third case, `bootstrapClusterWithWAL.spec`, then the error check.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterWithWAL
 
 @[expose] public section
 
@@ -27,34 +30,79 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem bootstrapCluster.wp_proof
-    (hNew : bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG)) :
+    (hNew : bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG))
+    (hWW : bootstrapClusterWithWAL.spec (GF := GF) (hG := hG)) :
     bootstrapCluster.spec (GF := GF) (hG := hG) := by
-  intro cfg U H prt Hfresh HU Hfips HiOk
-  have hnc : cfg.NewCluster' = true := Hfresh.1
-  wp_start as ⟨#Hzlg, #Hro, Hrt⟩
-  wp_auto
-  rw [show decide (true = !cfg.NewCluster') = false by simp [hnc]]
-  try wp_auto
-  rw [show decide (true = cfg.NewCluster') = true by simp [hnc]]
-  try wp_auto
-  wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk) $$ [Hrt] as %c %err Hres
-  · iframe #; iframe Hrt
-  try wp_auto
-  icases Hres with (%Hne | ⟨%Heq, Hok⟩)
-  · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
-      cases err with
-      | nil => exact absurd rfl Hne
-      | ok ei => exact ⟨ei, rfl⟩
+  intro cfg w U H prt dq bw dqm mt Hf Hr
+  by_cases hw : w = null
+  · -- a first start
+    subst hw
+    obtain ⟨Hfresh, HU, Hfips, HiOk⟩ := Hf rfl
+    simp only [↓reduceIte]
+    have hnc : cfg.NewCluster' = true := Hfresh.1
+    wp_start as ⟨#Hzlg, #Hro, Hrt⟩
+    wp_auto
+    rw [show decide (true = !cfg.NewCluster') = false by simp [hnc]]
+    try wp_auto
+    rw [show decide (true = cfg.NewCluster') = true by simp [hnc]]
+    try wp_auto
+    wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk) $$ [Hrt] as %c %err Hres
+    · iframe #; iframe Hrt
+    try wp_auto
+    icases Hres with (%Hne | ⟨%Heq, Hok⟩)
+    · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+        cases err with
+        | nil => exact absurd rfl Hne
+        | ok ei => exact ⟨ei, rfl⟩
+      try wp_auto
+      iapply HΦ
+      ileft; ipureintro; exact Hne
+    subst Heq
     try wp_auto
     iapply HΦ
-    ileft; ipureintro; exact Hne
-  subst Heq
-  try wp_auto
-  iapply HΦ
-  iright
-  isplitr
-  · ipureintro; rfl
-  iexact Hok
+    iright
+    isplitr
+    · ipureintro; rfl
+    iexact Hok
+  · -- a restart
+    have Hhw := Hr hw
+    simp only [hw, ↓reduceIte]
+    wp_start as ⟨#Hzlg, %Hcfg, Hpr, Hw, Hm⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hw with ⟨Hw, %Hwnn⟩
+    iStructNamedPrefix Hw "W"
+    wp_auto
+    try rw [decide_eq_false Hwnn]
+    try wp_auto
+    try rw [decide_eq_false Hwnn]
+    try wp_auto
+    try rw [Hhw]
+    try wp_auto
+    try rw [decide_eq_false Hwnn]
+    try wp_auto
+    wp_apply (hWW cfg bw.meta' dqm mt) $$ [Hpr Hm] as %c %err ⟨Hm, Hres⟩
+    · iframe Hpr Hm; iframe #; ipureintro; exact Hcfg
+    ihave Hw : (w ↦{dq} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+    · iapply typedPointsto_combine _ _ _ Hwnn
+      simp only [TypedPointsto.typedPointstoDef, Hhw]
+      iframe
+    try wp_auto
+    icases Hres with (%Hne | ⟨%Heq, Hok⟩)
+    · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+        cases err with
+        | nil => exact absurd rfl Hne
+        | ok ei => exact ⟨ei, rfl⟩
+      try wp_auto
+      iapply HΦ
+      iframe Hw Hm
+      ileft; ipureintro; exact Hne
+    subst Heq
+    try wp_auto
+    iapply HΦ
+    iframe Hw Hm
+    iright
+    isplitr
+    · ipureintro; rfl
+    iexact Hok
 
 end proof
 

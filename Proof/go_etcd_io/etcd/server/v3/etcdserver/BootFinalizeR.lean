@@ -1,7 +1,7 @@
 /-
 **`Finalize`'s restart arm: the cluster rows it leaves, and the version slot after `Recover`** (bootstrap
 restart S4-B, 2026-12-02; GitHub #34's restart plan). Lean-first. A defs module: the vocabulary of
-`Spec/.../etcdserver/bootstrappedCluster__FinalizeRestart.lean` and a lemma of its proof.
+`bootstrappedCluster.Finalize.spec`'s restart case and lemmas of its proof.
 
 - `bootClusterDoneR c be cid mem`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
   cluster on a restart: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem` (the members `mem` those `Recover` read from
