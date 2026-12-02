@@ -77,7 +77,7 @@ theorem actInv_reachable : ∀ S : Sys C, Reachable S → ActInv S := by
   · intro t; exact ⟨fun _ _ h => by simp [Sys.init] at h, fun _ _ _ h => by simp [Sys.init] at h⟩
   · intro S S' _ hI hs
     cases hs with
-    | propose i _ _ hi _ => exact hI.apply rfl rfl hi _ _
+    | propose i _ _ hi _ _ => exact hI.apply rfl rfl hi _ _
     | deliver fr to _ _ _ hto _ =>
       exact hI.apply (T := ({ S with net := upd S.net fr (upd (S.net fr) to _) } : Sys C))
         rfl rfl hto _ _

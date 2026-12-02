@@ -1014,7 +1014,7 @@ theorem paInv_step {S S' : Sys C} (hR : Reachable S) (hI : PAInv S) (hs : Step S
   have hSf := selfInv_reachable S hR
   have hself : ∀ fr to m, (fr, to, m) ∈ S.sent → fr ≠ to := fun fr to m h => (hSf.msg fr to m h).1
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     dsimp only
     obtain ⟨hp1, hp2⟩ := hPropose_pa (S.rs i) alive props
     refine hI.apply hB.net i _ _ (parOK_of hp2) (fun x r lb hr hl hs => ?_)
