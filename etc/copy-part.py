@@ -404,7 +404,7 @@ def gryffstar_roots(part):
         ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec",
          # (G1.2) totality over the new model: the part's own `PureT/*` and `Pure/Totality`, and the
          # copies they reach (`Pure.Run`, `PureL.Peel`, `PureT.Coord`)
-         "Proof.gryff.PureT.StepCoord"]
+         "Proof.gryff.Pure.Totality"]
 
 
 def gryffstar_gen_init_paths():
