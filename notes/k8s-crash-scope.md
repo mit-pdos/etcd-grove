@@ -699,3 +699,9 @@ panics on it, (A) needs that workload change too, and (C) becomes the cheaper on
 First look (k8s): `examples/k8s/dist/store.go` panics only on a compacted error at no old revision (l. 145) and
 on a non-linearizable history (l. 171); other errors are recorded as operations' outcomes, so a NOSPACE refusal
 looks acceptable there (to be confirmed against the porcupine model's error outcomes).
+
+**Done** (commit `ce5d5358fa`; build `20261202-023346-775551` of the 8 leaves, green; `etc/tier-check.py --check` ok).
+TCB: `etc/tcb-report.py --check` matches (356/0/86: `Serve_dist`'s name unchanged, `grpcRepliesFit` still reached
+through the auth-on paths). Collections `k8s` and `etcd-dist-lease` match; `etcd-dist` and `k8s-dist` differ
+only by KC-8's line (`opaque leasePeersOk` gone), nothing new from KC-9. Baselines NOT updated. Axiom review of
+the changed `etcd_dist.Serve_dist.wp_proof` pending.
