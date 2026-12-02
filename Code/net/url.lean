@@ -2,8 +2,10 @@
 module
 
 public import Perennial.Code.errors
+public import Perennial.Code.fmt
 public import Perennial.Code.strings
 public import Perennial.Golang.Defn
+public import TrustedCode.net.url
 
 @[expose] public section
 
@@ -88,6 +90,9 @@ opaque defaultMaxParams [GooseExts] [GoGlobalContext] : val
 
 noncomputable def table [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/url.table"
+
+noncomputable def urlstrictcolons [GooseExts] [GoGlobalContext] : GoString :=
+  go!"net/url.urlstrictcolons"
 
 noncomputable def ishex [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/url.ishex"
@@ -1584,6 +1589,371 @@ noncomputable def parseAuthority.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Userinfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2"))))))))))))
 
+/-- parseHost parses host as an authority without user
+    information. That is, as host[:port].
+
+    go: url.go:549:6 -/
+noncomputable def parseHost.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "scheme"
+  (Lam "host"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "host" (App (Val (GoInstruction (GoAlloc go.string))) (Var "host"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val encodeHost)
+  (App (App (App (Val (GoInstruction (FuncResolve unescape []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "host") (Var "$r0"))))))))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val #(go!"["))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.LastIndex []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "openBracketIdx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "openBracketIdx")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid IP-literal"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "openBracketIdx")) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val #(go!"]"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.LastIndex []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "closeBracketIdx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "closeBracketIdx")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (Let "colonPort" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "colonPort"))
+  (Let "$a1" (Val encodeHost)
+  (App (App (App (Val (GoInstruction (FuncResolve unescape []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "unescapedColonPort" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "openBracketIdx")) (Val #(W64 1))))) (App (Val (GoInstruction (GoLoad go.int))) (Var "closeBracketIdx")))))
+  (Let "hostname" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "unescapedHostname" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostname"))
+  (Let "$a1" (Val #(go!"%25"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Index' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "zoneIdx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "unescapedHostname"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.netip.ParseAddr []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "addr" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.netip.Addr.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.netip.Addr.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"[")) (App (Val (GoInstruction (GoLoad go.string))) (Var "unescapedHostname")))) (Val #(go!"]")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "unescapedColonPort"))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.netip.Addr.ty) go!"Is4"))) (Var "addr")) (Val #()))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid IP-literal"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid host: %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.netip.Addr.ty))) (Pair (Var "addr") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "zoneIdx")) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostname"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "zoneIdx")))))
+  (Let "$a1" (Val encodeHost)
+  (App (App (App (Val (GoInstruction (FuncResolve unescape []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "hostPart" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostname"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "zoneIdx"))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (Val encodeZone)
+  (App (App (App (Val (GoInstruction (FuncResolve unescape []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "zonePart" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "hostPart")) (App (Val (GoInstruction (GoLoad go.string))) (Var "zonePart"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "unescapedHostname") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "zonePart") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "hostPart") (Var "$r0"))))))))))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostname"))
+  (Let "$a1" (Val encodeHost)
+  (App (App (App (Val (GoInstruction (FuncResolve unescape []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "unescapedHostname") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "zoneIdx") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "hostname") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "unescapedColonPort") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "colonPort"))
+  (App (App (Val (GoInstruction (FuncResolve validOptionalPort []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid port %q after host"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "colonPort")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "colonPort") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "closeBracketIdx")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing ']' in host"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "closeBracketIdx") (Var "$r0")))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val #(go!":"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Index' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val #(go!":"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.LastIndex []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "lastColon" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (Let "colonPort" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "colonPort"))
+  (App (App (Val (GoInstruction (FuncResolve validOptionalPort []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid port %q after host"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "colonPort")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "colonPort") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "lastColon")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"http")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"https"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.internal.godebug.Setting.ty) go!"Value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.internal.godebug.Setting.ty)))) (App (Val (GoInstruction (GlobalVarAddr urlstrictcolons))) (Val #())))) (Val #())) (Val #(go!"0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "lastColon"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.internal.godebug.Setting.ty) go!"IncNonDefault"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.internal.godebug.Setting.ty)))) (App (Val (GoInstruction (GlobalVarAddr urlstrictcolons))) (Val #())))) (Val #()))))
+  (App (Val doExecute)
+  (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "lastColon"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "lastColon") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "openBracketIdx") (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
 /-- setPath sets the Path and RawPath fields of the URL based on the provided
     escaped path p. It maintains the invariant that RawPath is only specified
     when it differs from the default encoding of the path.
@@ -2419,21 +2789,16 @@ goose config): no Lean name, allocation or initialization step, so no translated
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
 panic, and has no effect beyond the variable), for the reason given.
 
-- `urlstrictcolons` (`var urlstrictcolons = godebug.New("urlstrictcolons")`): Their initializers call, besides literals of constants and other variables' values:
-`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment
-is read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond
-its variable.
 - `urlmaxqueryparams` (`var urlmaxqueryparams = godebug.New("urlmaxqueryparams")`): Their initializers call, besides literals of constants and other variables' values:
 `internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment
 is read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond
 its variable.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"net/url.urlstrictcolons", "Their initializers call, besides literals of constants and other variables' values:\n`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment\nis read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond\nits variable.", "var urlstrictcolons = godebug.New(\"urlstrictcolons\")"⟩,
   ⟨"net/url.urlmaxqueryparams", "Their initializers call, besides literals of constants and other variables' values:\n`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment\nis read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond\nits variable.", "var urlmaxqueryparams = godebug.New(\"urlmaxqueryparams\")"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net.url where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.strings]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.strings]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -2441,6 +2806,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net.url)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2531,10 +2897,15 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$v84" (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (Val encodeFragment) (Val encodeQueryComponent))) (Val encodeUserPassword))) (Val encodeZone))) (Val encodeHost))) (Val encodePathSegment))) (Val encodePath)))
   (Let "$v85" (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (App (Val (GoInstruction (GoOp GoOr encoding.ty))) (Pair (Val encodeFragment) (Val encodeQueryComponent))) (Val encodeUserPassword))) (Val encodeZone))) (Val encodeHost))) (Val encodePathSegment))) (Val encodePath)))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 256 encoding.ty)))) (LiteralValue [(KeyedElement (some (KeyInteger 33)) (ElementExpression encoding.ty (Var "$v0"))), (KeyedElement (some (KeyInteger 34)) (ElementExpression encoding.ty (Var "$v1"))), (KeyedElement (some (KeyInteger 36)) (ElementExpression encoding.ty (Var "$v2"))), (KeyedElement (some (KeyInteger 38)) (ElementExpression encoding.ty (Var "$v3"))), (KeyedElement (some (KeyInteger 39)) (ElementExpression encoding.ty (Var "$v4"))), (KeyedElement (some (KeyInteger 40)) (ElementExpression encoding.ty (Var "$v5"))), (KeyedElement (some (KeyInteger 41)) (ElementExpression encoding.ty (Var "$v6"))), (KeyedElement (some (KeyInteger 42)) (ElementExpression encoding.ty (Var "$v7"))), (KeyedElement (some (KeyInteger 43)) (ElementExpression encoding.ty (Var "$v8"))), (KeyedElement (some (KeyInteger 44)) (ElementExpression encoding.ty (Var "$v9"))), (KeyedElement (some (KeyInteger 45)) (ElementExpression encoding.ty (Var "$v10"))), (KeyedElement (some (KeyInteger 46)) (ElementExpression encoding.ty (Var "$v11"))), (KeyedElement (some (KeyInteger 47)) (ElementExpression encoding.ty (Var "$v12"))), (KeyedElement (some (KeyInteger 48)) (ElementExpression encoding.ty (Var "$v13"))), (KeyedElement (some (KeyInteger 49)) (ElementExpression encoding.ty (Var "$v14"))), (KeyedElement (some (KeyInteger 50)) (ElementExpression encoding.ty (Var "$v15"))), (KeyedElement (some (KeyInteger 51)) (ElementExpression encoding.ty (Var "$v16"))), (KeyedElement (some (KeyInteger 52)) (ElementExpression encoding.ty (Var "$v17"))), (KeyedElement (some (KeyInteger 53)) (ElementExpression encoding.ty (Var "$v18"))), (KeyedElement (some (KeyInteger 54)) (ElementExpression encoding.ty (Var "$v19"))), (KeyedElement (some (KeyInteger 55)) (ElementExpression encoding.ty (Var "$v20"))), (KeyedElement (some (KeyInteger 56)) (ElementExpression encoding.ty (Var "$v21"))), (KeyedElement (some (KeyInteger 57)) (ElementExpression encoding.ty (Var "$v22"))), (KeyedElement (some (KeyInteger 58)) (ElementExpression encoding.ty (Var "$v23"))), (KeyedElement (some (KeyInteger 59)) (ElementExpression encoding.ty (Var "$v24"))), (KeyedElement (some (KeyInteger 60)) (ElementExpression encoding.ty (Var "$v25"))), (KeyedElement (some (KeyInteger 61)) (ElementExpression encoding.ty (Var "$v26"))), (KeyedElement (some (KeyInteger 62)) (ElementExpression encoding.ty (Var "$v27"))), (KeyedElement (some (KeyInteger 63)) (ElementExpression encoding.ty (Var "$v28"))), (KeyedElement (some (KeyInteger 64)) (ElementExpression encoding.ty (Var "$v29"))), (KeyedElement (some (KeyInteger 65)) (ElementExpression encoding.ty (Var "$v30"))), (KeyedElement (some (KeyInteger 66)) (ElementExpression encoding.ty (Var "$v31"))), (KeyedElement (some (KeyInteger 67)) (ElementExpression encoding.ty (Var "$v32"))), (KeyedElement (some (KeyInteger 68)) (ElementExpression encoding.ty (Var "$v33"))), (KeyedElement (some (KeyInteger 69)) (ElementExpression encoding.ty (Var "$v34"))), (KeyedElement (some (KeyInteger 70)) (ElementExpression encoding.ty (Var "$v35"))), (KeyedElement (some (KeyInteger 71)) (ElementExpression encoding.ty (Var "$v36"))), (KeyedElement (some (KeyInteger 72)) (ElementExpression encoding.ty (Var "$v37"))), (KeyedElement (some (KeyInteger 73)) (ElementExpression encoding.ty (Var "$v38"))), (KeyedElement (some (KeyInteger 74)) (ElementExpression encoding.ty (Var "$v39"))), (KeyedElement (some (KeyInteger 75)) (ElementExpression encoding.ty (Var "$v40"))), (KeyedElement (some (KeyInteger 76)) (ElementExpression encoding.ty (Var "$v41"))), (KeyedElement (some (KeyInteger 77)) (ElementExpression encoding.ty (Var "$v42"))), (KeyedElement (some (KeyInteger 78)) (ElementExpression encoding.ty (Var "$v43"))), (KeyedElement (some (KeyInteger 79)) (ElementExpression encoding.ty (Var "$v44"))), (KeyedElement (some (KeyInteger 80)) (ElementExpression encoding.ty (Var "$v45"))), (KeyedElement (some (KeyInteger 81)) (ElementExpression encoding.ty (Var "$v46"))), (KeyedElement (some (KeyInteger 82)) (ElementExpression encoding.ty (Var "$v47"))), (KeyedElement (some (KeyInteger 83)) (ElementExpression encoding.ty (Var "$v48"))), (KeyedElement (some (KeyInteger 84)) (ElementExpression encoding.ty (Var "$v49"))), (KeyedElement (some (KeyInteger 85)) (ElementExpression encoding.ty (Var "$v50"))), (KeyedElement (some (KeyInteger 86)) (ElementExpression encoding.ty (Var "$v51"))), (KeyedElement (some (KeyInteger 87)) (ElementExpression encoding.ty (Var "$v52"))), (KeyedElement (some (KeyInteger 88)) (ElementExpression encoding.ty (Var "$v53"))), (KeyedElement (some (KeyInteger 89)) (ElementExpression encoding.ty (Var "$v54"))), (KeyedElement (some (KeyInteger 90)) (ElementExpression encoding.ty (Var "$v55"))), (KeyedElement (some (KeyInteger 91)) (ElementExpression encoding.ty (Var "$v56"))), (KeyedElement (some (KeyInteger 93)) (ElementExpression encoding.ty (Var "$v57"))), (KeyedElement (some (KeyInteger 95)) (ElementExpression encoding.ty (Var "$v58"))), (KeyedElement (some (KeyInteger 97)) (ElementExpression encoding.ty (Var "$v59"))), (KeyedElement (some (KeyInteger 98)) (ElementExpression encoding.ty (Var "$v60"))), (KeyedElement (some (KeyInteger 99)) (ElementExpression encoding.ty (Var "$v61"))), (KeyedElement (some (KeyInteger 100)) (ElementExpression encoding.ty (Var "$v62"))), (KeyedElement (some (KeyInteger 101)) (ElementExpression encoding.ty (Var "$v63"))), (KeyedElement (some (KeyInteger 102)) (ElementExpression encoding.ty (Var "$v64"))), (KeyedElement (some (KeyInteger 103)) (ElementExpression encoding.ty (Var "$v65"))), (KeyedElement (some (KeyInteger 104)) (ElementExpression encoding.ty (Var "$v66"))), (KeyedElement (some (KeyInteger 105)) (ElementExpression encoding.ty (Var "$v67"))), (KeyedElement (some (KeyInteger 106)) (ElementExpression encoding.ty (Var "$v68"))), (KeyedElement (some (KeyInteger 107)) (ElementExpression encoding.ty (Var "$v69"))), (KeyedElement (some (KeyInteger 108)) (ElementExpression encoding.ty (Var "$v70"))), (KeyedElement (some (KeyInteger 109)) (ElementExpression encoding.ty (Var "$v71"))), (KeyedElement (some (KeyInteger 110)) (ElementExpression encoding.ty (Var "$v72"))), (KeyedElement (some (KeyInteger 111)) (ElementExpression encoding.ty (Var "$v73"))), (KeyedElement (some (KeyInteger 112)) (ElementExpression encoding.ty (Var "$v74"))), (KeyedElement (some (KeyInteger 113)) (ElementExpression encoding.ty (Var "$v75"))), (KeyedElement (some (KeyInteger 114)) (ElementExpression encoding.ty (Var "$v76"))), (KeyedElement (some (KeyInteger 115)) (ElementExpression encoding.ty (Var "$v77"))), (KeyedElement (some (KeyInteger 116)) (ElementExpression encoding.ty (Var "$v78"))), (KeyedElement (some (KeyInteger 117)) (ElementExpression encoding.ty (Var "$v79"))), (KeyedElement (some (KeyInteger 118)) (ElementExpression encoding.ty (Var "$v80"))), (KeyedElement (some (KeyInteger 119)) (ElementExpression encoding.ty (Var "$v81"))), (KeyedElement (some (KeyInteger 120)) (ElementExpression encoding.ty (Var "$v82"))), (KeyedElement (some (KeyInteger 121)) (ElementExpression encoding.ty (Var "$v83"))), (KeyedElement (some (KeyInteger 122)) (ElementExpression encoding.ty (Var "$v84"))), (KeyedElement (some (KeyInteger 126)) (ElementExpression encoding.ty (Var "$v85")))]))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 256 encoding.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr table))) (Val #())) (Var "$r0")))))))
+  (App (Val urlstrictcolons.init) (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 256 encoding.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr table))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -2825,12 +3196,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Parse_unfold : FuncUnfold Parse [] Parse.impl
   parse_unfold : FuncUnfold parse [] parse.impl
   parseAuthority_unfold : FuncUnfold parseAuthority [] parseAuthority.impl
+  parseHost_unfold : FuncUnfold parseHost [] parseHost.impl
   validEncoded_unfold : FuncUnfold validEncoded [] validEncoded.impl
   validOptionalPort_unfold : FuncUnfold validOptionalPort [] validOptionalPort.impl
   splitHostPort_unfold : FuncUnfold splitHostPort [] splitHostPort.impl
   validUserinfo_unfold : FuncUnfold validUserinfo [] validUserinfo.impl
   stringContainsCTLByte_unfold : FuncUnfold stringContainsCTLByte [] stringContainsCTLByte.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
 
 attribute [instance] Assumptions.encoding_instance
@@ -2852,12 +3225,14 @@ attribute [instance] Assumptions.encoding_instance
   Assumptions.Parse_unfold
   Assumptions.parse_unfold
   Assumptions.parseAuthority_unfold
+  Assumptions.parseHost_unfold
   Assumptions.validEncoded_unfold
   Assumptions.validOptionalPort_unfold
   Assumptions.splitHostPort_unfold
   Assumptions.validUserinfo_unfold
   Assumptions.stringContainsCTLByte_unfold
   Assumptions.import_errors_Assumption
+  Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption
 
 end net.url
