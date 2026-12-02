@@ -67,7 +67,10 @@ NS = "Perennial.EtcdGrove.walfs"
 OUT = "Proof/go_etcd_io/etcd/server/v3/storage/wal/Link.lean"
 # the proofs whose results are the roots (module prefixes)
 ROOT_DIRS = ["Proof.go_etcd_io.etcd.server.v3.storage.wal.",
-             "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil."]
+             "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.",
+             # (#37 stage S3d) `raftpb.HardState`'s `PbModel*` methods, stated in the WAL's vocabulary
+             # (`RaftModel/PbHardStateDec.lean`, over the registered `pbHsC`)
+             "Proof.go_etcd_io.raft.v3.raftpb.HardState__PbModel"]
 # the main tree's proof directories whose theorems are candidate results (the WAL's and what it calls;
 # until 2026-11-15 the part LinuxFs/'s proofs)
 PROOF_DIRS = ["os", "syscall", "golang_org/x/sys/unix", "io", "internal", "bufio", "path/filepath", "hash",
