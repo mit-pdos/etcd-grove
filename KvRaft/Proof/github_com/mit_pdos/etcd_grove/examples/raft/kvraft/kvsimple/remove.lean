@@ -4,6 +4,7 @@
 module
 
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.remove
+public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.ConfChangeType__Enum
 
 @[expose] public section
 
@@ -28,9 +29,28 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 attribute [local instance] kdStorageModel
 
-theorem remove.wp_proof  :
+theorem remove.wp_proof (wp_TypeEnum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG)) :
     remove.spec (GF := GF) (hG := hG) := by
-  sorry
+  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
+  intro id
+  wp_start as -
+  iapply wp_fupd
+  ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
+  · iPkgInit
+  try wp_auto
+  wp_apply wp_TypeEnum (W32 1) $$ [$Hpb] as %pty Hpty
+  try wp_auto
+  imod cellRO_alloc _ _ $$ Hpty with #cty
+  imod cellRO_alloc _ _ $$ «$v1» with #cnd
+  imod ccsRO_of_struct «$r0_ptr»
+    { state' := zeroValDef, Type' := pty, NodeId' := «$v1_ptr», unknownFields' := slice.nil,
+      sizeCache' := 0 } ⟨W32 1, id⟩ ⊤ rfl $$ [«$r0»] with #Hq
+  · dsimp only
+    iframe
+    iframe cty cnd
+  imodintro
+  iapply HΦ
+  iexact Hq
 
 end proof
 
