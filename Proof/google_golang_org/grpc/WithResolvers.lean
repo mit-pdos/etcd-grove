@@ -49,7 +49,7 @@ theorem grpc.WithResolvers.wp_proof : grpc.WithResolvers.spec (GF := GF) (hG := 
   wp_apply (wp_slice_append (V := GoInterface) _ us _ rbs _) $$ [$Hus $Hcap $Hsl] as %ns ⟨Hns, Hncap, _⟩
   iapply HΨ $$ Hp Hns Hncap
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

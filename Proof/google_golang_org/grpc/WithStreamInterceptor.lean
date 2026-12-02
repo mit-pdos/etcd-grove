@@ -48,7 +48,7 @@ theorem grpc.WithStreamInterceptor.wp_proof : grpc.WithStreamInterceptor.spec (G
   wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

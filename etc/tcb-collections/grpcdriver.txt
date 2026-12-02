@@ -37,6 +37,7 @@ axiom strings.ToLower.wp_proof
 opaque credsYieldRaw
 opaque grpcCliPI
 opaque grpcConnClosedRaw
+opaque grpcConnFresh
 opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit

@@ -202,11 +202,6 @@ noncomputable def StreamServerInterceptor.ty [GooseExts] [GoGlobalContext] : go.
 
 attribute [irreducible] StreamServerInterceptor.ty
 
-noncomputable def notModelled.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.notModelled" [])
-
-attribute [irreducible] notModelled.ty
-
 noncomputable def modelPicks.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"google.golang.org/grpc.modelPicks" [])
 
@@ -1180,6 +1175,9 @@ noncomputable def WithMaxCallAttempts [GooseExts] [GoGlobalContext] : GoString :
 noncomputable def withBufferPool [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc.withBufferPool"
 
+noncomputable def stuck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc.stuck"
+
 noncomputable def modelChoose [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc.modelChoose"
 
@@ -1919,7 +1917,7 @@ noncomputable def invoke.impl [GooseExts] [GoGlobalContext] : val :=
     function.
 
     MODEL: grpc-go's NewClient, without channelz, the balancer, the picker and the idleness manager
-    (model_clientconn.go). Outside the model (a panic): stats handlers, binary logging, a
+    (model_clientconn.go). Outside the model (stuck): stats handlers, binary logging, a
     compressor or decompressor, a default service config other than round robin's.
 
     go: clientconn.go:122:6 -/
@@ -1984,15 +1982,13 @@ noncomputable def NewClient.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType connectivityStateManager.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"csMgr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Compressor.ty))) (Pair (App (Val (GoInstruction (GoLoad Compressor.ty))) (App (Val (GoInstruction (StructFieldRef dialOptions.ty go!"compressorV0"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"dopts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))))) (App (Val (GoInstruction (Convert go.untypedNil Compressor.ty))) (Val UntypedNil))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Decompressor.ty))) (Pair (App (Val (GoInstruction (GoLoad Decompressor.ty))) (App (Val (GoInstruction (StructFieldRef dialOptions.ty go!"dc"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"dopts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))))) (App (Val (GoInstruction (Convert go.untypedNil Decompressor.ty))) (Val UntypedNil)))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: compression")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)))) (App (Val (GoInstruction (StructFieldRef connectOptions.ty go!"StatsHandlers"))) (App (Val (GoInstruction (StructFieldRef dialOptions.ty go!"copts"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"dopts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: stats handlers")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ClientConn.ty) go!"initAuthority"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))) (Val #()))
@@ -5214,8 +5210,7 @@ noncomputable def withBinaryLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType dialOptions.ty)))) (Var "o"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: binary logging")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (Val #())))
   (App (App (Val (GoInstruction (FuncResolve newFuncDialOption []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5475,8 +5470,7 @@ noncomputable def WithChannelzParentID.impl [GooseExts] [GoGlobalContext] : val 
   (Seq (App (Val exceptionDo)
   (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType dialOptions.ty)))) (Var "o"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: channelz")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (Val #())))
   (App (App (Val (GoInstruction (FuncResolve newFuncDialOption []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5821,8 +5815,7 @@ noncomputable def withBufferPool.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType dialOptions.ty)))) (Var "o"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: a client buffer pool")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (Val #())))
   (App (App (Val (GoInstruction (FuncResolve newFuncDialOption []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5831,17 +5824,6 @@ noncomputable def withBufferPool.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore DialOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad DialOption.ty))) (Var "$res0")))))
-
-/-- NotModelled marks the value as the models' panic.
-
-    go: model_choose.go:42:20 -/
-noncomputable def notModelled.NotModelled.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV BAnon
-  (Lam BAnon
-  (Seq (App (Val exceptionDo)
-  (App (Val doExecute)
-  (Val #())))
-  (Val #()))))
 
 /-- go: model_clientconn.go:71:6 -/
 noncomputable def newCCResolverWrapper.impl [GooseExts] [GoGlobalContext] : val :=
@@ -6020,8 +6002,7 @@ noncomputable def ccResolverWrapper.UpdateState.impl [GooseExts] [GoGlobalContex
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: a service config not parsed by the ClientConn")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -6030,8 +6011,7 @@ noncomputable def ccResolverWrapper.UpdateState.impl [GooseExts] [GoGlobalContex
   (Var "$r0")))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty go!"Err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.resolver.State.ty go!"ServiceConfig"))) (Var "s"))))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: a resolver's service config error")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
@@ -7171,8 +7151,7 @@ noncomputable def ClientConn.dialAddr.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.resolver.Address.ty go!"ServerName"))) (Var "addr")) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (StructFieldGet _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty go!"SecurityProtocol"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty go!"Info"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "creds"))) (Val #()))) (Val #(go!"insecure"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: transport credentials other than insecure")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "creds")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Val UntypedNil)))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.credentials.Bundle.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.Bundle.ty))) (App (Val (GoInstruction (StructFieldRef connectOptions.ty go!"CredsBundle"))) (App (Val (GoInstruction (StructFieldRef dialOptions.ty go!"copts"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"dopts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc")))))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.credentials.Bundle.ty))) (Val UntypedNil))))) (Val #false)))
@@ -7222,8 +7201,7 @@ noncomputable def ClientConn.dialAddr.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a1" (Val #(go!"\x00"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.HasPrefix []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #false))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: a unix address with a custom dialer")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -12929,7 +12907,7 @@ noncomputable def readHeaderBlock.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n")))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n"))))
   (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -13152,9 +13130,9 @@ noncomputable def cutString.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 4))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (Val #(W32 4)) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n"))))))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 4))) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (Val #(W32 4)) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n")))))))))
   (Let "$r1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (Val #(W32 4)) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n"))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (Val #(W32 4)) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n")))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
   (Let "$r2" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -13263,7 +13241,7 @@ noncomputable def readData.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "n" (App (Val (GoInstruction (GoAlloc go.uint32))) (App (Val (GoInstruction (GoZeroVal go.uint32))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n")))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "n"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad recvMsg.ty))) (Var "m"))
@@ -13325,7 +13303,7 @@ noncomputable def readData.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "left") (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "left")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "k")))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c"))
   (Let "$a1" (Let "$s" (Var "scratch")
-  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 4096 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "k")))))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 4096 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "k"))))))
   (App (App (App (Val (GoInstruction (FuncResolve readFull []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -17588,8 +17566,7 @@ noncomputable def InTapHandle.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType serverOptions.ty)))) (Var "o"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: InTapHandle")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (Val #())))
   (App (App (Val (GoInstruction (FuncResolve newFuncServerOption []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -17649,8 +17626,7 @@ noncomputable def binaryLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType serverOptions.ty)))) (Var "o"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: binary logging")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (Val #())))
   (App (App (Val (GoInstruction (FuncResolve newFuncServerOption []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -17854,8 +17830,7 @@ noncomputable def bufferPool.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType serverOptions.ty)))) (Var "o"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: a server buffer pool")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (Val #())))
   (App (App (Val (GoInstruction (FuncResolve newFuncServerOption []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -17945,14 +17920,12 @@ noncomputable def NewServer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve chainUnaryServerInterceptors []))) (Val #())) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"creds"))) (Var "opts"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Val UntypedNil))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (StructFieldGet _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty go!"SecurityProtocol"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty go!"Info"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"creds"))) (Var "opts")))) (Val #()))) (Val #(go!"insecure"))))) (Val #false)))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: transport credentials other than insecure")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Compressor.ty))) (Pair (App (Val (GoInstruction (GoLoad Compressor.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"cp"))) (Var "opts"))) (App (Val (GoInstruction (Convert go.untypedNil Compressor.ty))) (Val UntypedNil))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Decompressor.ty))) (Pair (App (Val (GoInstruction (GoLoad Decompressor.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"dc"))) (Var "opts"))) (App (Val (GoInstruction (Convert go.untypedNil Decompressor.ty))) (Val UntypedNil)))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: compression")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -18794,8 +18767,7 @@ noncomputable def Server.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
   (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: Server.ServeHTTP")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))))
   (Val #())))))
 
 /-- go: server.go:1052:18 -/
@@ -20782,8 +20754,8 @@ noncomputable def newInt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MODEL: in place of parseServiceConfig (which parses any service config through encoding/json
     and the balancer registry), the model accepts exactly the round-robin load balancing config
-    (clientv3's, client/v3/internal/resolver: the only one etcd and the kits give) and panics on any
-    other ("not modelled": a retry policy, a method config's timeout or limits, another balancer
+    (clientv3's, client/v3/internal/resolver: the only one etcd and the kits give) and blocks
+    forever on any other ("not modelled": a retry policy, a method config's timeout or limits, another balancer
     would change what the model must do). Whitespace between JSON tokens is ignored, as JSON does.
     Round robin is not modeled as such: an attempt dials any address reported (model_clientconn.go),
     which covers it.
@@ -20813,8 +20785,7 @@ noncomputable def parseServiceConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "compact")) (Val #(go!"{\"loadBalancingPolicy\":\"round_robin\"}"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "compact")) (Val #(go!"{}"))))) (Val #false)))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"grpc: service config ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "js")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -21612,8 +21583,7 @@ noncomputable def newClientStreamWithParams.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: compression")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.encoding.Compressor.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.encoding.Compressor.ty))) (Var "compressorV1")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.encoding.Compressor.ty))) (Val UntypedNil)))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil ClientStream.ty))) (Val UntypedNil))
   (Let "$r1" (Let "$a0" (Val #(W32 13))
@@ -24388,12 +24358,18 @@ noncomputable def newTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "title" (App (Val (GoInstruction (GoAlloc go.string))) (Var "title"))
   (Let "family" (App (Val (GoInstruction (GoAlloc go.string))) (Var "family"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil traceLog.ty))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"tracing (EnableTracing)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
+  (App (Val (GoInstruction (GoStore traceLog.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))))
   (App (Val (GoInstruction (GoLoad traceLog.ty))) (Var "$res0"))))))
 
-/-- go: trace_withtrace.go:40:6 -/
+/-- go: trace_withtrace.go:41:6 -/
 noncomputable def newTraceContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "tr"
@@ -24401,12 +24377,18 @@ noncomputable def newTraceContext.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "tr" (App (Val (GoInstruction (GoAlloc traceLog.ty))) (Var "tr"))
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"tracing (EnableTracing)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: trace_withtrace.go:44:6 -/
+/-- go: trace_withtrace.go:46:6 -/
 noncomputable def newTraceEventLog.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "family"
   (Lam "title"
@@ -24414,9 +24396,15 @@ noncomputable def newTraceEventLog.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "title" (App (Val (GoInstruction (GoAlloc go.string))) (Var "title"))
   (Let "family" (App (Val (GoInstruction (GoAlloc go.string))) (Var "family"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil traceEventLog.ty))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"tracing (EnableTracing)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
+  (App (Val (GoInstruction (GoStore traceEventLog.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))))
   (App (Val (GoInstruction (GoLoad traceEventLog.ty))) (Var "$res0"))))))
 
 /-- The package variables goose does not translate (the `skip` entries of the package's
@@ -25424,11 +25412,6 @@ abbrev StreamServerInterceptor [GooseExts] : Type := GoFunc
 
 @[reducible] noncomputable def StreamServerInterceptor.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.FunctionType (go.signature.Signature [go.any, ServerStream.ty, (go.GoType.PointerType StreamServerInfo.ty), StreamHandler.ty] false [go.error]))
-
-abbrev notModelled [GooseExts] : Type := GoString
-
-@[reducible] noncomputable def notModelled.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  go.string
 
 structure addrHealth [GooseExts] where
   mk ::

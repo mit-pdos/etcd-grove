@@ -24,6 +24,7 @@ WAL package init, 2026-11-13.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecDefs
+public import Spec.errors.ErrTree
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Metrics
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DepsPkgInit
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
@@ -50,9 +51,11 @@ namespace EtcdGrove
 
 /-- The error variable `X` holds an error whose `Error()` returns and on which `errors.Is` returns for every
 pointer target (`errIsTerm`, since 2026-11-14, `wal-vsnap4`: `ValidSnapshotEntries`' retry test on
-`ErrFileNotFound` and `ErrCRCMismatch`), read-only. -/
+`ErrFileNotFound` and `ErrCRCMismatch`), and its tree (`errTreeTerm`, since 2026-12-02, `readall-errterm`: a
+`fmt.Errorf("%w…")` wrap of it, in `ReadAll` and `dropStart`, has a tree, hence `errIsTerm`), read-only. -/
 def wal.errVar (X : GoString) : IProp GF :=
-  iprop(∃ e : GoInterfaceOk, globalAddr X ↦□ GoInterface.ok e ∗ errOk e ∗ errIsTerm (GoInterface.ok e))
+  iprop(∃ e : GoInterfaceOk, globalAddr X ↦□ GoInterface.ok e ∗ errOk e ∗ errIsTerm (GoInterface.ok e) ∗
+    errTreeTerm (GoInterface.ok e))
 
 instance wal.errVar_persistent (X : GoString) : Persistent (wal.errVar (GF := GF) X) := by
   unfold wal.errVar; infer_instance

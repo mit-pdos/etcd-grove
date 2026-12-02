@@ -191,7 +191,7 @@ theorem wf_time : GetIsPkgInitProp pkg_id.time (getIsPkgInit (GF := GF)) := by
 theorem wf_context : GetIsPkgInitProp pkg_id.context (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_errors, wf_sync, wf_sync_atomic, wf_time, True.intro⟩
+  exact ⟨wf_errors, wf_internal_reflectlite, wf_sync, wf_sync_atomic, wf_time, True.intro⟩
 
 theorem wf_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -581,7 +581,7 @@ theorem wfNo_time : GetIsPkgInitProp pkg_id.time (gNo (getIsPkgInit (GF := GF)))
 theorem wfNo_context : GetIsPkgInitProp pkg_id.context (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_errors, wfNo_sync, wfNo_sync_atomic, wfNo_time, True.intro⟩
+  exact ⟨wfNo_errors, wfNo_internal_reflectlite, wfNo_sync, wfNo_sync_atomic, wfNo_time, True.intro⟩
 
 theorem wfNo_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -961,7 +961,7 @@ theorem wfS2_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS2 (getIsPkgInit (GF
 theorem wfS2_context : GetIsPkgInitProp pkg_id.context (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_errors, wfS2_sync, wfS2_sync_atomic, wfS2_time, True.intro⟩
+  exact ⟨wfS2_errors, wfS2_internal_reflectlite, wfS2_sync, wfS2_sync_atomic, wfS2_time, True.intro⟩
 
 theorem wfS2_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1336,7 +1336,7 @@ theorem wfS1_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS1 (getIsPkgInit (GF
 theorem wfS1_context : GetIsPkgInitProp pkg_id.context (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_errors, wfS1_sync, wfS1_sync_atomic, wfS1_time, True.intro⟩
+  exact ⟨wfS1_errors, wfS1_internal_reflectlite, wfS1_sync, wfS1_sync_atomic, wfS1_time, True.intro⟩
 
 theorem wfS1_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1701,7 +1701,7 @@ theorem wfS0_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS0 (getIsPkgInit (GF
 theorem wfS0_context : GetIsPkgInitProp pkg_id.context (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_errors, wfS0_sync, wfS0_sync_atomic, wfS0_time, True.intro⟩
+  exact ⟨wfS0_errors, wfS0_internal_reflectlite, wfS0_sync, wfS0_sync_atomic, wfS0_time, True.intro⟩
 
 theorem wfS0_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

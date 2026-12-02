@@ -97,6 +97,7 @@ opaque credsYieldRaw
 opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
+opaque grpcConnFresh
 opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit

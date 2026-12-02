@@ -46,7 +46,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnaryServerInterceptor_instance : UnaryServerInterceptor.TypeAssumptions
   StreamServerInfo_instance : StreamServerInfo.TypeAssumptions
   StreamServerInterceptor_instance : StreamServerInterceptor.TypeAssumptions
-  notModelled_instance : notModelled.TypeAssumptions
   modelPicks_instance : modelPicks.TypeAssumptions
   addrHealth_instance : addrHealth.TypeAssumptions
   ccResolverWrapper_instance : ccResolverWrapper.TypeAssumptions
@@ -214,6 +213,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   WithIdleTimeout_unfold : FuncUnfold WithIdleTimeout [] WithIdleTimeout.impl
   WithMaxCallAttempts_unfold : FuncUnfold WithMaxCallAttempts [] WithMaxCallAttempts.impl
   withBufferPool_unfold : FuncUnfold withBufferPool [] withBufferPool.impl
+  stuck_unfold : FuncUnfold stuck [] stuck.impl
   modelChoose_unfold : FuncUnfold modelChoose [] modelChoose.impl
   modelChooseN_unfold : FuncUnfold modelChooseN [] modelChooseN.impl
   modelChooseLength_unfold : FuncUnfold modelChooseLength [] modelChooseLength.impl
@@ -442,7 +442,6 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.UnaryServerInterceptor_instance
   Assumptions.StreamServerInfo_instance
   Assumptions.StreamServerInterceptor_instance
-  Assumptions.notModelled_instance
   Assumptions.modelPicks_instance
   Assumptions.addrHealth_instance
   Assumptions.ccResolverWrapper_instance
@@ -610,6 +609,7 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.WithIdleTimeout_unfold
   Assumptions.WithMaxCallAttempts_unfold
   Assumptions.withBufferPool_unfold
+  Assumptions.stuck_unfold
   Assumptions.modelChoose_unfold
   Assumptions.modelChooseN_unfold
   Assumptions.modelChooseLength_unfold

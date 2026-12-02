@@ -23,3 +23,4 @@ allow	\.patch$	^From: .*	a patch's author line (etc/tla-fixes/patches)
 allow	^examples/dsverify/rabia/README\.md$	Joseph Tassarotti	the Rabia paper's author list
 allow	^TrustedCode/github_com/prometheus/client_golang/prometheus\.lean$	Upamanyu's decision	a comment in a module some 8500 modules import (rewording it rebuilds them): reword it at its next change
 allow	^etc/goose\.py$	(?<![\w-])(github\.com/)?zeldovich-agent/opentelemetry-go(?![\w-])	the public otel fork named as the source of code (etc/goose.py's module_forks), an identifier
+allow	^LICENSE$	^Copyright \(c\) .*	the MIT license's copyright notice, which the license requires in every copy (the export ships LICENSE)

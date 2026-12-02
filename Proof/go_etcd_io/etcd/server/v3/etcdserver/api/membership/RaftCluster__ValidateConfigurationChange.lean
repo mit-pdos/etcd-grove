@@ -168,10 +168,10 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
           cases this
       | some l =>
         icases (BigSepM.bigSepM_lookup_acc (Φ := fun k l => iprop(∃ (pus : List GoString) (il : Bool),
-            ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l pus il)) hmn).1 $$ Hmls
+            ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l k pus il)) hmn).1 $$ Hmls
           with ⟨⟨%pus0, %il0, %Hk0, Hl⟩, -⟩
         iunfold membership.memberReadAt at Hl
-        icases Hl with ⟨%pu0, %Hlnn, -, -, Hil⟩
+        icases Hl with ⟨%pu0, %Hlnn, -, -, -, Hil⟩
         simp only [Option.getD_some, decide_eq_false Hlnn]
         (try wp_auto)
         wp_apply wp_map_lookup1 _ _ mp ml m.nodeId (DFrac.own 1) $$ [$Hml] as Hml
@@ -218,7 +218,7 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
       -- a member already: `ErrIDExists`
       have hmems : (mems !! m.nodeId).isSome = true := by rw [← Hdom, hmn]; rfl
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun k l => iprop(∃ (pus : List GoString) (il : Bool),
-          ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l pus il)) hmn).1 $$ Hmls
+          ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l k pus il)) hmn).1 $$ Hmls
         with ⟨⟨%pus0, %il0, -, Hl⟩, -⟩
       iunfold membership.memberReadAt at Hl
       icases Hl with ⟨%pu0, %Hlnn, -⟩
@@ -261,7 +261,7 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
           "Hcap" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗
           "m" ∷ m_ptr ↦ x ∗ "urls" ∷ urls_ptr ↦ um ∗ "Hum" ∷ um ↦$ U ∗
           "Hmls" ∷ ([∗map] k ↦ l ∈ ml, ∃ (pus : List GoString) (il : Bool),
-            ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l pus il))) $$ Hml
+            ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l k pus il))) $$ Hml
       iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
       isplitl [members m urls Hum Hmls]
       · iexists slice.nil, [], null, ∅
@@ -287,10 +287,10 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
         (try wp_auto)
         -- the member's peer URLs
         icases (BigSepM.bigSepM_lookup_acc (Φ := fun k l => iprop(∃ (pus : List GoString) (il : Bool),
-            ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l pus il)) Hl).1 $$ Hmls
+            ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l k pus il)) Hl).1 $$ Hmls
           with ⟨⟨%pus, %il, %Hpk, Hlu⟩, Hmcl⟩
         iunfold membership.memberReadAt at Hlu
-        icases Hlu with ⟨%pu, %Hlnn, Hpu, Hpus, Hil⟩
+        icases Hlu with ⟨%pu, %Hlnn, Hid, Hpu, Hpus, Hil⟩
         (try wp_auto)
         ihave %Hpl := ownSlice_len _ _ _ $$ Hpus
         ihave IH : iprop(∃ (n : w64) (U' : GMap GoString Bool) (uv : GoString),
@@ -486,7 +486,7 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
     cases hmn : ml !! m.nodeId with
     | some l =>
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun k l => iprop(∃ (pus : List GoString) (il : Bool),
-          ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l pus il)) hmn).1 $$ Hmls
+          ⌜mems !! k = some (pus, il)⌝ ∗ membership.memberReadAt (GF := GF) l k pus il)) hmn).1 $$ Hmls
         with ⟨⟨%pus0, %il0, -, Hl⟩, -⟩
       iunfold membership.memberReadAt at Hl
       icases Hl with ⟨%pu0, %Hlnn, -⟩

@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `grpc.Dial`'s credentials premise admitted nil credentials; `NewClient` widened for `DialContext` (quepaxa-dial, helper h61)
+
+- **Spec.** `Spec/google_golang_org/grpc/Dial.lean` (`grpc.Dial.spec`, until now the axiom of
+  `notes/quepaxa-plain-plan.md` §9, axiom 9), `Spec/google_golang_org/grpc/NewClient.lean` (the axiom
+  `grpc.NewClient.wp_proof`), `Spec/google_golang_org/grpc/WithInsecure.lean`,
+  `Spec/google_golang_org/grpc/credentials/insecure/NewCredentials.lean`. (SpecPlan's `grpc/NewClient.lean`
+  is the plan's own, over opaque predicates; unchanged.)
+- **Defect.** `Dial.spec` promised `err = nil` given `GrpcDialOpt.transportCreds ∈ ds`, which
+  `WithTransportCredentials(nil)` meets, and with which grpc's `NewClient` returns
+  `errNoTransportSecurity` (`validateTransportCredentials`): the axiom was false for that dial. And
+  `NewClient.spec` let every dial fail, so `Dial`'s `err = nil` could not be proved from it.
+- **Evidence.** Proving `DialContext` over `NewClient`'s axiom (option (b), #76 7328575219).
+- **Change.** A descriptor `.insecure` (`WithInsecure`'s, whose closure sets grpc's insecure credentials,
+  `insecureCredsIs`; `NewCredentials`' post says so); `Dial.spec`'s premise `dialInsecure ds` (the last
+  credentials option is `WithInsecure`) and `∀ s, .defaultScheme s ∉ ds` in place of `.transportCreds ∈
+  ds`; `NewClient.spec`: the target form `dialDefaultPassthrough`, the error branch only when not
+  `dialNoErr ds target`, the success's facts released through the token `grpcConnFresh` (which
+  `exitIdleMode` takes), and `dopts.block ↦□ false`. `dialOptsKeep` keeps `TransportCredentials` and
+  `defaultScheme`. Review notes: `notes/axiom-review/grpc-dial-b.md`.
+- **Decision.** Upamanyu's option (b) (#76, 7328575219, 7330246892); the premise change is this proof's
+  finding, for the lead's review (nothing linked `Dial` yet).
+
 ## 2026-12-01: `CrashOkTV` without the log check (#66 T3, helper tv)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CrashOkTV`, the premise of the node API's
@@ -13091,3 +13113,56 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   from the first, its second case from the second. The image's committed log (`∃ l'`) comes from raft's durable log
   through its commit (`raftState_commitLog`), not the handed log. `srvDiskImage` and every top-level statement unchanged.
 - **Decision.** coordinator-E, 2026-11-29 (the row-3 brief, R3-36's proposed fix). Untrusted; no axiom or `sorry`.
+## 2026-12-02: `WAL.ReadAll.spec`'s error arm gives `errIsTerm err` (bootstrap restart S2)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`'s error arm).
+- **Defect.** The error arm said nothing of the error, but a caller tests it: `openWALFromSnapshot`
+  (`bootstrap.go:840-845`) calls `errors.Is(err, io.ErrUnexpectedEOF)`, which runs `err`'s `Is` and `Unwrap` methods,
+  so no proof of that call exists over the spec. S2's proof took the twin spec `WAL.ReadAll.specTerm`
+  (`WAL__ReadAllTerm.lean`, PROPOSED, not proved) as a hypothesis instead.
+- **Evidence.** `Proof/.../etcdserver/openWALFromSnapshot.lean` (`hReadAll`); every error `ReadAll` returns is a chain of
+  `*errorString`, `*fmt.wrapError`, `*fs.PathError` and `syscall.Errno` values, whose `Is`/`Unwrap` return.
+- **Change.** The error arm gains `∗ errIsTerm err` (a stronger post; callers' obligations unchanged), proved in
+  `WAL.ReadAll.wp_proof` with the callee posts it needs strengthened in their own proofs; `specTerm` retired and S2's
+  proof takes `WAL.ReadAll.spec`.
+- **Callee posts strengthened** (each a stronger post; existing callers drop the new conjunct): the error arms gain
+  `osErrKnown err` (`Proof/errors/ErrKnown.lean`: `nil`, an `Errno`, or a `*PathError` of one) in `os.File.SyncS`,
+  `fileutil.Fsync.specDirS`, `os.File.Close.wp_dirS`, `os.OpenFile.wp_dirSOk`/`os.Open.wp_dirSOk`,
+  `fileutil.OpenDir.spec`/`specOk`, `wal.syncDir.spec`, `os.File.Seek.wp_end`/`wp_endOff`, `os.File.Truncate.specAu`,
+  `fileutil.preallocExtendTrunc.specAu`/`preallocExtend.specAu` (and `Preallocate.specAu`, `⌜ext = false⌝ ∨ osErrKnown err`),
+  `fileutil.ZeroToEnd.specAu` and `ZeroToEnd.specWalTail`; `wal.dropStart.spec` gains `⌜err = nil⌝ ∨ errIsTerm err`,
+  and so do `wal.prefixFileMiss`, `wal.snapshotPrefix.spec` and `wal.reopenAtRecord.spec` (from
+  `openWALFiles`' and the decoder's error facts); `wal.errVar` carries `errTreeTerm` (`etc/gen-init.py`).
+  `ReadAll`'s `fmt.Errorf` calls go through `fmt.ErrorfErrsTerm.spec` (its `wp_Errorf` hypothesis dropped).
+- **Decision.** coordinator-E, 2026-12-02 (#50 7342748408: one canonical spec, no twin). Untrusted; no axiom or `sorry`.
+## 2026-12-02: `grpclog.SetLoggerV2`'s pre names the logger cells (#81 D6)
+
+- **Spec.** `Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` (`grpclog.SetLoggerV2.spec`).
+- **Defect.** Its pre is `True`, but its body (grpc-go `grpclog/loggerv2.go:35`) writes
+  `internal.LoggerV2Impl` and `internal.DepthLoggerV2Impl`. With no ownership of those package variables,
+  it cannot be proved over the translated body. So the axiom states a triple no proof can give.
+- **Evidence.** Helper g1 of track grpc (2026-12-02). Package variables that initializers write live in
+  the init-time invariant (`hookCell`, `Proof/runtime/InitInv.lean`), and are reached by lending
+  `ownInitLb` (`grpcInternal.wp_store_hookAny`, `grpclog.Component.spec`).
+  `SpecPlan/Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` already takes `isPkgInit grpclog`.
+- **Proposed change.** The pre becomes `isPkgInit grpclog ∗ EtcdGrove.ownInitLb g σ0`, and the post
+  returns `ownInitLb g σ0`. The non-`*componentData` premise is kept. grpclog/internal's package fact
+  holds the two cells as `hookCell`s. The one caller, k8s's `etcd3` package init
+  (`Proof/k8s_io/apiserver/pkg/storage/etcd3/InitLinked.lean`), has both. No top-level statement changes.
+- **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D6).
+
+## 2026-12-02: `peer.Peer.String`'s pre gives `isPkgInit fmt` (#81 D7)
+
+- **Spec.** `Spec/google_golang_org/grpc/peer/Peer__String.lean` (`peer.Peer.String.spec`, pre `grpcPeerBuf p`),
+  and `grpcPeerBuf`/`grpcPeerBuf_zero` (`InvGrpcBase.lean`).
+- **Defect.** `grpcPeerBuf p` admits the zero peer. On it, `String` (grpc-go `peer/peer.go:46`) still calls
+  `fmt.Fprintf` (`"Addr: <nil>, "`), whose spec needs `isPkgInit fmt`, and nothing in the pre supplies it.
+  So the triple is unprovable as stated, for the zero peer and for a written one alike.
+- **Evidence.** Helper c1 of track grpc (2026-12-02), branch `grpc-c1-transport/2026-12-02`.
+- **Proposed change.** `grpcPeerBuf` (and `grpcPeerBuf_zero`'s conclusion) also gives `isPkgInit fmt`
+  (persistent; or `isPkgInit peer`, whose closure includes fmt once `peer.toml` translates `String`).
+  `grpcWrotePeer` is defined (D2): `Addr`/`LocalAddr` are `*net.TCPAddr`, and `AuthInfo` is nil or
+  insecure's `info{CommonAuthInfo{NoSecurity}}`. Callers (`client/v3`'s unary interceptor) obtain
+  `grpcPeerBuf` from `grpc.Peer`'s option and the attempt, which can carry the fact. No top-level
+  statement changes.
+- **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D7).

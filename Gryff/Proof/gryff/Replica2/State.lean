@@ -170,6 +170,32 @@ def rid32 (k : Fin model.nR) : w32 := W32 k.val
 
 end proj
 
+/-- `PreferredPeerOrder` as `NewReplica` sets it (N-9): `int32((int(r.Id) + 1 + i) % r.N)` for
+`i < N`, the peers in cyclic order after `k`, then `k`. -/
+def ppoList (k : Fin model.nR) : List w32 :=
+  (List.range model.nR).map (fun m : Nat => W32 (((k.val : Int) + 1 + (m : Int)) % (model.nR : Int)))
+
+/-- `N` as Go's `int` (`e.R.N`, `c.numReplicas`) and as an `int32`, read back. -/
+@[simp] theorem sint_W64_nR : sint.Z (W64 (model.nR : Int)) = model.nR := by
+  nR_decide
+@[simp] theorem sint_nat_W64_nR : sint.nat (W64 (model.nR : Int)) = model.nR := by
+  nR_decide
+@[simp] theorem sint_ofNat64_nR : sint.Z (BitVec.ofNat 64 model.nR) = model.nR := by
+  nR_decide
+@[simp] theorem sint_nat_ofNat64_nR : sint.nat (BitVec.ofNat 64 model.nR) = model.nR := by
+  nR_decide
+@[simp] theorem sint_W32_nR : sint.Z (W32 (model.nR : Int)) = model.nR := by
+  nR_decide
+
+@[simp] theorem sint_W32_sint_W64_nR : sint.Z (W32 (sint.Z (W64 (model.nR : Int)))) = model.nR := by
+  nR_decide
+/-- `N/2` (`e.R.N/2`, `c.numReplicas/2`) is `NHALF` for both replica counts. -/
+theorem sdiv_nR_two : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) = model.NHALF := by
+  nR_decide
+
+@[simp] theorem ppoList_length (k : Fin model.nR) : (ppoList k).length = model.nR := by
+  simp [ppoList]
+
 /-! ## Ghost names of one replica -/
 
 /-- A replica's own ghost names (allocated by `NewReplica`). -/
@@ -442,11 +468,11 @@ ops' `MaxAppliedTag`: `writeOpRep`). `MaxTags` (H1-R2: `HandleWrite2Reply` deref
     co.[src.gryffcommon.GryffCoordinator, go!"id"] ↦□ rid32 k ∗
     co.[src.gryffcommon.GryffCoordinator, go!"icoord"] ↦□ ic ∗
     co.[src.gryffcommon.GryffCoordinator, go!"regular"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 3 ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 model.nR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"proxy"] ↦□ true ∗
     co.[src.gryffcommon.GryffCoordinator, go!"thrifty"] ↦□ false ∗
     co.[src.gryffcommon.GryffCoordinator, go!"epaxosMode"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ [W32 0, W32 1, W32 2] ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ model.replicaIds ∗
     co.[src.gryffcommon.GryffCoordinator, go!"rops"] ↦□ ropsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"wops"] ↦□ wopsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"OngoingReqs"] ↦□ orR ∗
@@ -541,7 +567,7 @@ matches `xs` at any other node. -/
     ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
     ([∗list] q ↦ cr ∈ cfs, confRep cr (s.confAt q)) ∗ confRep msR s.maxSeqK0 ∗
     pvtR ↦$ pm ∗ epaxosRest h ∗
-    ⌜isp.length = 3 ∧ cfs.length = 3 ∧ s.crtInstance.length = model.nR ∧ depsOf cu = s.committedUpTo ∧
+    ⌜isp.length = model.nR ∧ cfs.length = model.nR ∧ s.crtInstance.length = model.nR ∧ depsOf cu = s.committedUpTo ∧
       (∀ kk, kk ≠ W64 0 → pm.lookup kk = none) ∧ (pm.lookup (W64 0)).map vtOf = s.prevValTag ∧
       (∀ q i : w32, model.inBox q i = true →
         (s.inst q i).isSome = (M.lookup (sint.Z q, sint.Z i)).isSome) ∧
@@ -646,7 +672,7 @@ bytes being whole replies with their `clientReplyOk` (`Proto/Wire.lean`'s `accep
   iprop((∃ C : GMap w32 Loc, ghostMapAuth (escrowName _ρ) (1 : Qp) C ∗
       [∗map] hs ↦ w ∈ C, writerIs _ρ hs w ∗ netN.clientWriterB _γ hs w) ∗
     ∃ (dS : GoSlice) (dms : List Loc), _gR.[src.genericsmr.Replica, go!"delayRPC"] ↦□ dS ∗
-      dS ↦*□ dms ∗ ⌜dms.length = 3⌝ ∗
+      dS ↦*□ dms ∗ ⌜dms.length = model.nR⌝ ∗
       [∗list] mp ∈ dms, ∃ M : GMap w8 Bool, mp ↦$ M ∗ ⌜∀ c b, M !! c = some b → b = false⌝)
 
 /-- The self stream's receiving side, held by the lock: the cursor (`rxCurTok γ k k n`), with
@@ -904,7 +930,7 @@ def reqTy (kd : String) : go.GoType :=
 that the handlers read (unit N's, in `genericOk`; `Replica2/Specs.lean`'s `h2Fixed` and
 `prepCodes` are its laws): `Thrifty` false, `Exec` true, `PreferredPeerOrder` (`Alive` is not here:
 `ConnectToPeers` writes it; it is in the lock's `netAt`, `aliveAt`, N1-3),
-`PeerAddrList` (3 addresses), `Stats` (`statsOk`'s body), the broadcast optimization off, and the
+`PeerAddrList` (`N` addresses), `Stats` (`statsOk`'s body), the broadcast optimization off, and the
 rpc codes each kind was registered with, in the handler's and the replica's `*RPC` fields,
 `Dreply` true (H2c-R3), `r.maxSeenTag` (never written after `NewReplica`: `TagSeen` is never
 called). -/
@@ -914,9 +940,9 @@ def genericFixed (k : Fin model.nR) (r gR h : Loc) : IProp GF :=
     gR.[src.genericsmr.Replica, go!"Thrifty"] ↦□ false ∗
     gR.[src.genericsmr.Replica, go!"Exec"] ↦□ true ∗ -- `Alive`: N1-3 (in `netAt`)
     gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS ∗
-      pS ↦*□ [W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), rid32 k] ∗ -- N-9
+      pS ↦*□ ppoList k ∗ -- N-9
     gR.[src.genericsmr.Replica, go!"PeerAddrList"] ↦□ alS ∗ alS ↦*□ addrs ∗
-      ⌜addrs.length = 3⌝ ∗
+      ⌜addrs.length = model.nR⌝ ∗
     gR.[src.genericsmr.Replica, go!"Stats"] ↦□ st ∗ netN.statsOkB st ∗
     h.[src.gryff.EPaxosRMWHandler, go!"broadcastOptimizationEnabled"] ↦□ false ∗
     h.[src.gryff.EPaxosRMWHandler, go!"preAcceptRPC"] ↦□ cPA ∗ ⌜netN.kindCode "preAccept" = some cPA⌝ ∗
@@ -1010,7 +1036,7 @@ the lock invariant, the two channels it sends to, the invariants. -/
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ ex.[src.gryff.Exec, go!"r"] ↦□ h ∗
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
     sync.isMutex mtx (replicaLockInv γ ρ k r p) ∗
     bagAt (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
@@ -1343,7 +1369,7 @@ theorem isExec_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r
       h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
       h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ ex.[src.gryff.Exec, go!"r"] ↦□ h ∗
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-      gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+      gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
       gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
       sync.isMutex mtx (replicaLockInv γ ρ k r p) ∗
       bagAt (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h

@@ -27,6 +27,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 theorem amap_put_ne_nil {n : Nat} {V : Type} (l : AMap n V) (k : BitVec n) (v : V) :
@@ -79,7 +81,7 @@ instance pure_wand_persistent_h1b (φ : Prop) (P : IProp GF) [Persistent P] :
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 4096 in
-instance (priority := high) icoordOk_persistent' (ρ : Repl2Names) (ic : GoInterface) (k : Fin 3)
+instance (priority := high) icoordOk_persistent' (ρ : Repl2Names) (ic : GoInterface) (k : Fin model.nR)
     (C : model.ValTag → List Out → IProp GF) : Persistent (icoordOk ρ ic k C) := by
   unfold icoordOk specT; infer_instance
 
@@ -155,7 +157,7 @@ theorem w2_wo (ρ : Repl2Names) (co p : Loc) (g : src.gryffcommon.WriteOp) (op :
 def sMid (s : RState) (id : w64) (w' : WriteOp) : RState := { s with wops := s.wops.put id w' }
 
 /-- Close `coordOwn` with the write op at `id` updated in place. -/
-theorem coordOwn_close_wput (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin 3)
+theorem coordOwn_close_wput (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR)
     (s : RState) (ropsR wopsR orR mtR fkR : Loc) (arS : GoSlice) (wm : GMap w64 Loc) (id : w64)
     (p : Loc) (w' : WriteOp) (hp : wm !! id = some p)
     (hdom : ∀ key, (wm.lookup key).isSome = (s.wops.get? key).isSome) (hrk : ropsKeyed s.rops) :

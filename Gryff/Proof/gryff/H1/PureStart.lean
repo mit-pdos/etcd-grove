@@ -14,6 +14,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- How many of `L`'s writes (not yet in their Write2 round) are op `j`. -/
 def rdCnt (L : List WriteOp) (j : w32) : Nat :=
   (L.filter (fun w => !w.sentWrite2Round && w.n == j)).length
@@ -154,7 +156,7 @@ theorem stepClientRead_inv (s s' : RState) (rid cid : w32) (d : Dep) (outs : Lis
         { requestId := rid, clientId := cid, isRead := true, shortReads := [] }).get? w.n).isSome) ∧
     List.mapM (fun q => sendPeer s q
       (.read1 { requestId := rid, clientId := cid, k := 0, d := dep0, replicaId := s.id,
-                vt := s.storeVT })) (([0, 1, 2] : List w32).filter (fun i => i ≠ s.id)) = some outs := by
+                vt := s.storeVT })) (replicaIds.filter (fun i => i ≠ s.id)) = some outs := by
   unfold stepClientRead at h
   simp only [bind, Except.bind, pure, Except.pure, never, disabled, dead, FailM.failNever,
     FailM.failDisabled, FailM.failDead] at h
@@ -245,32 +247,44 @@ theorem mapM_sendPeer_filter (s : RState) (m : Msg) (L : List w32) :
       sendsTo (L.filter (fun i => i ≠ s.id)) m :=
   mapM_sendPeer_ne s m _ (fun q hq => by simpa using (List.mem_filter.mp hq).2)
 
-theorem w32_lt3 (iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < 3) :
-    iv = W32 0 ∨ iv = W32 1 ∨ iv = W32 2 := by
-  have : uint.Z iv < 3 := by word
-  have h' : iv.toNat < 3 := by simp [uint.Z] at this; omega
-  rcases (by omega : iv.toNat = 0 ∨ iv.toNat = 1 ∨ iv.toNat = 2) with h | h | h
-  · left; apply BitVec.eq_of_toNat_eq; simp [h]
-  · right; left; apply BitVec.eq_of_toNat_eq; simp [h]
-  · right; right; apply BitVec.eq_of_toNat_eq; simp [h]
+theorem replicaIds_getElem? (i : Nat) (h : i < nR) : replicaIds[i]? = some (BitVec.ofNat 32 i) := by
+  simp [replicaIds, replicaNats, h]
+
+theorem replicaIds_length : replicaIds.length = nR := by
+  simp [replicaIds, replicaNats]
+
+theorem takeN_succ (iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < nR) :
+    replicaIds.take (sint.nat (iv + W32 1)) = replicaIds.take (sint.nat iv) ++ [iv] := by
+  have := nR_le_three
+  have hn : sint.nat (iv + W32 1) = sint.nat iv + 1 := by
+    have : sint.Z (iv + W32 1) = sint.Z iv + 1 := by word
+    simp only [sint.nat, sint.Z] at *; omega
+  have hi : sint.nat iv < nR := by simp only [sint.nat, sint.Z] at *; omega
+  rw [hn, List.take_add_one, replicaIds_getElem? _ hi]
+  simp only [Option.toList_some, List.append_cancel_left_eq, List.cons.injEq, and_true]
+  apply BitVec.eq_of_toNat_eq
+  simp only [sint.nat, sint.Z, BitVec.toNat_ofNat] at *
+  have hlt := iv.isLt
+  have : iv.toInt = (iv.toNat : Int) := by
+    have h0' := h0
+    rw [BitVec.toInt_eq_toNat_cond] at h0' ⊢
+    by_cases hc : 2 * iv.toNat < 2 ^ 32 <;> simp only [hc, if_true, if_false] at h0' ⊢ <;> omega
+  omega
 
 /-- The replicas `StartRead`'s loop has collected after `iv` iterations (all but `me`). -/
 def replAfter (me iv : w32) : List w32 :=
-  (([W32 0, W32 1, W32 2] : List w32).take (sint.nat iv)).filter (fun x => x ≠ me)
+  (replicaIds.take (sint.nat iv)).filter (fun x => x ≠ me)
 
-theorem take3_succ (iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < 3) :
-    ([W32 0, W32 1, W32 2] : List w32).take (sint.nat (iv + W32 1)) =
-      ([W32 0, W32 1, W32 2] : List w32).take (sint.nat iv) ++ [iv] := by
-  rcases w32_lt3 iv h0 h3 with rfl | rfl | rfl <;> rfl
-
-theorem replAfter_succ (me iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < 3) :
+theorem replAfter_succ (me iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < nR) :
     replAfter me (iv + W32 1) = replAfter me iv ++ (if iv = me then [] else [iv]) := by
   unfold replAfter
-  rw [take3_succ iv h0 h3, List.filter_append]
+  rw [takeN_succ iv h0 h3, List.filter_append]
   by_cases h : iv = me <;> simp [h]
 
-theorem replAfter_three (me : w32) :
-    replAfter me (W32 3) = ([0, 1, 2] : List w32).filter (fun x => x ≠ me) := rfl
+theorem replAfter_end (me iv : w32) (h : sint.Z iv = nR) :
+    replAfter me iv = replicaIds.filter (fun x => x ≠ me) := by
+  unfold replAfter
+  rw [List.take_of_length_le (by rw [replicaIds_length]; simp only [sint.nat, sint.Z] at *; omega)]
 
 /-- What `stepClientWrite` does (key 0). -/
 theorem stepClientWrite_inv (s s' : RState) (rid cid : w32) (v : w64) (d : Dep) (outs : List Out)
@@ -281,7 +295,7 @@ theorem stepClientWrite_inv (s s' : RState) (rid cid : w32) (v : w64) (d : Dep) 
     s'.ongoingReqs = s.ongoingReqs.put (s.maxN + 1)
       { requestId := rid, clientId := cid, isRead := false, shortReads := [] } ∧
     s'.storeVT = s.storeVT ∧
-    List.mapM (fun q => sendTo q (.write1 ⟨rid, cid, 1, 0, d, s.id⟩)) ([0, 1, 2] : List w32) =
+    List.mapM (fun q => sendTo q (.write1 ⟨rid, cid, 1, 0, d, s.id⟩)) replicaIds =
       some outs := by
   unfold stepClientWrite at h
   simp only [bind, Except.bind, pure, Except.pure, never, disabled, dead, FailM.failNever,

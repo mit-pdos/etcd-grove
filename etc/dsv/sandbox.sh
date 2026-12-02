@@ -107,9 +107,15 @@ mounts() {
     # a challenge run's lab files (runs/RUN/goal: the export's DIR.lab, CHALLENGE.txt, the challenge
     # commit), for check-env.sh --challenge: check views only, never the agent's
     if [ "${2:-}" = check ] && [ -d "$R/goal/lab" ]; then echo "$R/goal /opt/lab/goal ro"; fi
-    # the comparator, lean4export, landrun, nanoda (cache/tools/comparator: statement/comparator-tools.sh)
-    if [ "${2:-}" = check ] && [ -d "$LAB/cache/tools/comparator/bin" ]; then
-        echo "$LAB/cache/tools/comparator/bin /opt/lab/comparator/bin ro"
+    # the comparator, lean4export, landrun, nanoda (statement/comparator-tools.sh), built with the run's
+    # toolchain: lean4export reads the run's .olean files, which must be of the same Lean. A toolchain with
+    # its own tools directory, cache/tools/comparator-<version> (v4.36.0: comparator v4.35.0, lean4export
+    # v4.36.0-rc1, the last releases before both moved into Lean as `lake comparator`), gets it; otherwise
+    # cache/tools/comparator (v4.34.1's).
+    local cmpd=$LAB/cache/tools/comparator-${LEAN_TOOLCHAIN#leanprover--lean4---}
+    [ -d "$cmpd/bin" ] || cmpd=$LAB/cache/tools/comparator
+    if [ "${2:-}" = check ] && [ -d "$cmpd/bin" ]; then
+        echo "$cmpd/bin /opt/lab/comparator/bin ro"
     fi
     # the Go module proxy: cache/gomod-challenge (sandbox.sh prefetch --challenge)
     local GOPROXY_DIR=$CHGOMOD/cache/download

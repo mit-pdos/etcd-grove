@@ -20,19 +20,20 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- A send to a peer is to a replica id other than this one's. -/
-theorem sendPeer_some (s : RState) (k : Fin 3) (hid : s.id = rid32 k) (lid : w32) (m : Msg)
+theorem sendPeer_some (s : RState) (k : Fin model.nR) (hid : s.id = rid32 k) (lid : w32) (m : Msg)
     (o : Out) (hs : model.sendPeer s lid m = some o) :
-    ∃ d : Fin 3, o = .send d m ∧ lid = rid32 d ∧ d ≠ k := by
+    ∃ d : Fin model.nR, o = .send d m ∧ lid = rid32 d ∧ d ≠ k := by
   unfold model.sendPeer model.sendTo model.dstOf at hs
   split at hs
   · cases hs
   · rename_i hne
     split at hs
     · rename_i hb
-      have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
       simp only [Option.map_some, Option.some.injEq] at hs
       refine ⟨⟨(sint.Z lid).toNat, by omega⟩, hs.symm, ?_, ?_⟩
       · simp only [rid32]
@@ -57,7 +58,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- The `PreAcceptOK` send's fixed fields. -/
-theorem h2Fixed_pok (k : Fin 3) (gR h : Loc) :
+theorem h2Fixed_pok (k : Fin model.nR) (gR h : Loc) :
     h2Fixed (GF := GF) k gR h ⊢ h.[src.gryff.EPaxosRMWHandler, go!"broadcastOptimizationEnabled"] ↦□ false ∗
       ∃ c : w8, h.[src.gryff.EPaxosRMWHandler, go!"preAcceptOKRPC"] ↦□ c ∗
         rpcCodeIs "preAcceptOK" c := by
@@ -73,7 +74,7 @@ theorem h2Fixed_pok (k : Fin 3) (gR h : Loc) :
   · iexact HrcPAO
 
 /-- `replyPreAccept(lid, reply)`: the owed `PreAcceptReply` goes to the sender. -/
-theorem wp_replyPreAccept_a (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_replyPreAccept_a (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (hid : s.id = rid32 k) (lid : w32)
     (g : wire.gryffproto.PreAcceptReply.Msg) (p : Loc) (o : Out) (outs : List Out)
     (hs : model.sendPeer s lid (.preAcceptReply (preAcceptReplyOf g)) = some o) :

@@ -719,7 +719,7 @@ theorem wal.Unsaved.wp_proof
           (try wp_auto)
           ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hw
           iunfold wal.errVar at HeX
-          icases HeX with ⟨%eX, #HeX, -, #HeXt⟩
+          icases HeX with ⟨%eX, #HeX, -, #HeXt, -⟩
           unsaved_close
     · -- another type (`Type` 0, a torn tail's): `unexpected block type`, every file closed
       (try wp_auto)

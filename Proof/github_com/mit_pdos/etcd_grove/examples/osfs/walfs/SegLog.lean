@@ -161,7 +161,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (DFrac.own 1) ⟨i, true, true, some true, none⟩ newMeta hfd0 (by decide) $$ [Hos Hf Ho Hfd Hm]
     as %e0 %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hos
-  icases Hr with (⟨%hr, Ho⟩ | ⟨%herr, Ho⟩)
+  icases Hr with (⟨%hr, Ho⟩ | ⟨%herr, Ho, -⟩)
   rotate_left
   · cases err with
     | nil => exact absurd rfl herr
@@ -342,7 +342,7 @@ theorem wp_ZeroToEnd (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
   wp_apply os.File.Seek.wp_end f fd name dqf (W64 8) dq (DFrac.own 1) ⟨i, true, true, none, none⟩ m
     hfd0 (by rw [hsz]; decide) $$ [Hos Hf Ho Hfd Hm] as %lenf %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hos
-  icases Hr with (⟨%hr, Ho⟩ | ⟨%herr, Ho⟩)
+  icases Hr with (⟨%hr, Ho⟩ | ⟨%herr, Ho, -⟩)
   rotate_left
   · cases err with
     | nil => exact absurd rfl herr

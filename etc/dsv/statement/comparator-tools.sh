@@ -5,15 +5,17 @@
 # Go in /usr/local/go or on PATH; rustup is installed under cache/tools/comparator for nanoda.
 # Pinned: comparator and lean4export at CMP_REV (default v4.34.0; rebuilt with the runs' toolchain:
 # lean4export reads the project's .olean files, which must be of the same Lean), landrun and
-# nanoda_lib at the commits below. The comparator gets comparator-tmpdir.patch (below).
+# nanoda_lib at the commits below. v4.36.0 (2026-12-02; both tools are deprecated, merged into Lean as
+# `lake comparator`): CMP_TOOLS_DIR=$DSV_LAB/cache/tools/comparator-v4.36.0 TCN=leanprover/lean4:v4.36.0
+# CMP_REV=v4.35.0 L4E_REV=v4.36.0-rc1 (sandbox.sh mounts a run's toolchain's directory when it exists). The comparator gets comparator-tmpdir.patch (below).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); GROVE=$(cd "$HERE/../../.." && pwd)
 LAB=$(cd "${DSV_LAB:?set DSV_LAB to the experiment directory}" && pwd)
-T=$LAB/cache/tools/comparator; mkdir -p "$T/src" "$T/bin"
-TCN=$(cat "$GROVE/lean-toolchain"); CMP_REV=${CMP_REV:-v4.34.0}
+T=${CMP_TOOLS_DIR:-$LAB/cache/tools/comparator}; mkdir -p "$T/src" "$T/bin"
+TCN=${TCN:-$(cat "$GROVE/lean-toolchain")}; CMP_REV=${CMP_REV:-v4.34.0}; L4E_REV=${L4E_REV:-$CMP_REV}
 export PATH=$HOME/.elan/bin:/usr/local/go/bin:$PATH
 get() { [ -d "$T/src/$2" ] || git clone -q "https://github.com/$1/$2.git" "$T/src/$2"; git -C "$T/src/$2" checkout -q "$3"; }
-get leanprover lean4export "$CMP_REV"
+get leanprover lean4export "$L4E_REV"
 get leanprover comparator "$CMP_REV"
 get Zouuup landrun ec104f6
 get ammkrn nanoda_lib 0da9f98

@@ -27,6 +27,7 @@ module
 
 public import Perennial.Golang.Defn
 public import Perennial.TrustedCode.arbitraryString
+public import Perennial.TrustedCode.internal.gomodel
 public import Code.google_golang_org.grpc.resolver
 
 @[expose] public section
@@ -73,6 +74,14 @@ noncomputable def modelChooseAddr.impl : val :=
     if: #(W64 0) ≤⟨go.int⟩ "i" then
       (if: "n" ≤⟨go.int⟩ "i" then (rec: "diverge" <> := "diverge" #()) #() else "i")
     else (rec: "diverge" <> := "diverge" #()) #()
+
+/-- `stuck()`: the model's not-modelled point (`model_choose.go`; models/README.md, "Not modelled:
+stuck"), whose Go body is `select {}`. Its model is Perennial's `internal.gomodel.Stuck.impl`
+(`Panic "not modelled"`: no behaviour, a stuck panic no `recover` catches and no WP rule steps), as
+the other Go models' stubs (`TrustedCode/encoding/json.lean`): the model calls it only where it does
+not model grpc-go (`model_choose.go`'s list), so it is less defined than grpc-go there, never more.
+Not the Go body's blocking `select {}`, whose WP (precondition `True`) would prove anything after it. -/
+noncomputable def stuck.impl : val := internal.gomodel.Stuck.impl
 
 /-- `modelNoteDial(p, addr)`: a function that does nothing. -/
 noncomputable def modelNoteDial.impl : val :=

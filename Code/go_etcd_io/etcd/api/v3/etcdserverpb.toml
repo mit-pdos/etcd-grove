@@ -40,6 +40,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   # (claim #34 stage 4, 2026-11-25) `bootstrapNewWAL`'s WAL metadata (`&Metadata{NodeID, ClusterID}`,
   # marshalled by `pbutil.MustMarshalMessage`): the type, for the marshal's spec
   "Metadata",
+  # (bootstrap restart S2, 2026-11-30) `openWALFromSnapshot` reads the WAL metadata's two fields
+  "Metadata.GetNodeID", "Metadata.GetClusterID",
   "LeaseGrantRequest", "LeaseGrantResponse", "LeaseRevokeRequest", "LeaseCheckpointRequest",
   "LeaseCheckpoint", "LeaseCheckpointResponse",
   # the lease-read plan (2026-10-31): `LeaseTimeToLive` reads its request's `ID` and `Keys`,
@@ -155,10 +157,15 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "MemberUpdateRequest", "MemberUpdateResponse", "MemberListResponse", "MemberPromoteRequest",
   "MemberPromoteResponse",
   # (etcd-small-3, 2026-11-23) `AlarmType.String`'s trusted model reads the enum's name table
-  "AlarmType_name"]
+  "AlarmType_name",
+  # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
+  # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
+  "*.PbModel*"]
 imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/membershippb",
   "go.etcd.io/etcd/api/v3/authpb",
-  "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/grpc", "context"]
+  "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/grpc", "context",
+  # (#37 stage S3b) what the PbModel* methods call
+  "models.lab/pbcodec", "sync/atomic"]
 
 # translate the definitions of all type declarations goose supports
 # (etcd-grove#32, 2026-11-22) the `init` functions (the file descriptors' registration) trusted:

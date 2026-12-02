@@ -157,7 +157,7 @@ theorem wp_Permitted :
     EtcdGrove.etcd_auth.Permitted.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.Permitted.wp_proof wp_InRange
 
-theorem wp_CheckHistory [HasExt reflectExt] :
+theorem wp_CheckHistory :
     EtcdGrove.etcd_auth.CheckHistory.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.CheckHistory.wp_proof wp_SetupWrite wp_Writer wp_Permitted
 

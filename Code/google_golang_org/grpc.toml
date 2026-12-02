@@ -7,7 +7,7 @@
 # package variables' initializers are translated (until then 22 were skipped). The six choice points
 # of `model_choose.go` are trusted (TrustedCode/google_golang_org/grpc.lean): the model's only
 # hand-written GooseLang, as models/README.md states.
-translate = ["*", "!modelChoose*", "!modelNoteDial"]
+translate = ["*", "!modelChoose*", "!modelNoteDial", "!stuck"]
 # `math/rand/v2` is imported only by `model_choose.go`, whose functions are trusted (their Go bodies
 # are not translated); goose mistranslates the signature of its generic `N` (names only)
 imports = ["*", "!math/rand/v2"]
@@ -17,7 +17,9 @@ translate_types = true
 
 # The model's choice points (models/grpc/model_choose.go): any value, see their trusted models.
 trusted = ["modelChoose", "modelChooseN", "modelChooseLength", "modelChooseMessage", "modelChooseAddr",
-  "modelNoteDial"]
+  "modelNoteDial",
+  # the model's not-modelled point (models/README.md, "Not modelled: stuck"): Perennial's gomodel.Stuck
+  "stuck"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a

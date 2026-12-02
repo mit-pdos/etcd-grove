@@ -241,7 +241,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     subst pd
     wp_apply wp_syncDir r R jr (DFrac.own qp) 1 (x + 1) $$ [Hp Hperm] as %serr ⟨Hp, Hperm, Hs⟩
     · iframe; iframe #
-    icases Hs with (%hserr | ⟨%hserr, #Hc⟩)
+    icases Hs with (⟨%hserr, -⟩ | ⟨%hserr, #Hc⟩)
     · -- the fsync failed: `AU₁` committed, `AU₂` back
       cases serr
       case nil => exact absurd rfl hserr

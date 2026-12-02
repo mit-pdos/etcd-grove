@@ -39,9 +39,16 @@ parse laws are a library no address uses; set once from `addrUnset a` (`grpc_add
 and a caller of `Spec` meets it after an update (`grpcSvcAt_of_addr`, `grpcSvcAt_mono_upd`);
 `grpcSvcNRAt a name`: that entry is flagged as never refusing (`GrpcEntry.nr`, `grpcSvcNRAt_of_addr`).
 
-**Sealed** (`@[no_expose]`, decision A of `notes/phase7-endstate.md`): `grpcAddrAt`, `grpcSvcAt`,
+**Wildcards** (D21; quepaxa-plain plan §9 axiom 10, 2026-12-01). `grpcLisAt la Svc` (persistent):
+every valid address a listener at `la` takes (`lisAccepts`: every address with its port, for a
+wildcard) serves `Svc`, and the right to listen at `la` is in an invariant; set once from `lisUnset la`
+(`grpc_lis_set`); each address it takes serves `Svc` (`grpcLisAt_addr`). What `grpcServeTok`'s
+wildcard form holds.
+
+**Sealed** (`@[no_expose]`, decision A of `notes/phase7-endstate.md`): `grpcAddrAt`, `grpcLisAt`, `grpcSvcAt`,
 `grpcSvcNRAt` and `grpcStreamSvcAt`; outside this module they are used through their laws only (`grpc_addr_set`,
-`grpc_addr_set_tok`, `grpcAddrAt_regCtx`, `grpcAddrAt_slots`, `grpc_listen_au`, `grpcSvcAt_of_addr`,
+`grpc_addr_set_tok`, `grpcAddrAt_regCtx`, `grpcAddrAt_slots`, `grpc_listen_au`, `grpc_lis_set`,
+`grpcLisAt_addr`, `grpcLisAt_ok`, `grpcLisAt_slots`, `grpc_listen_lis_au`, `grpcSvcAt_of_addr`,
 `grpcSvcAt_mono_upd`, `grpcSvcNRAt_of_addr`, `grpcStreamSvcAt_of_addr`, `grpcStreamSvcAt_mono`).
 
 **Parsing.** A well-formed head (`headOk`: its block's length fits its `uint32`; the model's
@@ -522,8 +529,20 @@ content a client of `Up` meets after an update, and whose specification gives `S
     (□ ∀ md γ, spec₀ md γ (dn₀ md γ)) ∗
     (□ ∀ i m, Up i m ==∗ up₀ i m) ∗ (□ ∀ md γ Dn, spec₀ md γ Dn -∗ Spec md γ Dn))
 
+/-- **Every address a listener at `la` takes serves `Svc`** (persistent; D21, the wildcard form of
+`grpcAddrAt`, quepaxa-plain plan §9 axiom 10, 2026-12-01): the protocols of every valid address `la`
+takes (`lisAccepts`: `la` itself if it is valid, every valid address with its port if it is a
+wildcard `":p"`, `"0.0.0.0:p"`, `"[::]:p"`) are grpc's for `Svc` (`lisProto`), the right to listen at
+`la` is in an invariant, and the slot map exists. What a server listening at a wildcard serves
+(`grpcServeTok`'s wildcard form); each address it takes serves `Svc` as `grpcAddrAt` says
+(`grpcLisAt_addr`), so its dialers are those of a specific address. -/
+@[no_expose] def grpcLisAt (la : GoString) (Svc : GrpcSvc GF) : IProp GF :=
+  iprop(lisProto (Gg := Gg) la (grpcCliPI Svc) (grpcSrvPI Svc) ∗ depSlotsCtx (Gg := Gg))
+
 instance grpcAddrAt_persistent a Svc : Persistent (grpcAddrAt (Gg := Gg) a Svc) := by
   unfold grpcAddrAt; infer_instance
+instance grpcLisAt_persistent la Svc : Persistent (grpcLisAt (Gg := Gg) la Svc) := by
+  unfold grpcLisAt; infer_instance
 instance grpcSvcAt_persistent a name Wq Wp Spec :
     Persistent (grpcSvcAt (Gg := Gg) a name Wq Wp Spec) := by
   unfold grpcSvcAt; infer_instance
@@ -568,6 +587,47 @@ theorem grpc_addr_set_tok (E : CoPset) (a : GoString) (Svc : GrpcSvc GF) :
   imodintro
   unfold grpcAddrAt
   iframe Hpr Hs
+
+/-- **The start law at a wildcard** (D21): the addresses a listener at `la` (a valid address or a
+wildcard) takes, unset, are set to serve `Svc`, all of them (`lis_set_proto`). -/
+theorem grpc_lis_set (E : CoPset) (la : GoString) (Svc : GrpcSvc GF) (h : listenOk la = true) :
+    ⊢ regCtx (Gg := Gg) -∗ depSlotsCtx (Gg := Gg) -∗ lisUnset (Gg := Gg) la ={E}=∗
+      grpcLisAt (Gg := Gg) la Svc := by
+  iintro #Hreg #Hs Hu
+  imod lis_set_proto E la (grpcCliPI Svc) (grpcSrvPI Svc) h $$ Hreg Hu with #Hp
+  imodintro
+  unfold grpcLisAt
+  iframe Hp Hs
+
+/-- An address a listener at `la` takes serves what `la` serves (`lisProto_addr`). -/
+theorem grpcLisAt_addr (la a : GoString) (Svc : GrpcSvc GF) (hok : addrOk a = true)
+    (hacc : lisAccepts la a) : grpcLisAt (Gg := Gg) la Svc ⊢ grpcAddrAt (Gg := Gg) a Svc := by
+  unfold grpcLisAt grpcAddrAt
+  iintro ⟨#Hp, #Hs⟩
+  iframe Hs
+  iapply lisProto_addr la a _ _ hok hacc $$ Hp
+
+/-- `la` is a valid address or a wildcard (`listenOk`), from what it serves. -/
+theorem grpcLisAt_ok (la : GoString) (Svc : GrpcSvc GF) :
+    grpcLisAt (Gg := Gg) la Svc ⊢ ⌜listenOk la = true⌝ := by
+  unfold grpcLisAt
+  iintro ⟨#Hp, -⟩
+  iapply lisProto_ok $$ Hp
+
+/-- The slot map, from a wildcard serving a table. -/
+theorem grpcLisAt_slots (la : GoString) (Svc : GrpcSvc GF) :
+    grpcLisAt (Gg := Gg) la Svc ⊢ depSlotsCtx (Gg := Gg) := by
+  unfold grpcLisAt
+  iintro ⟨-, $⟩
+
+/-- `Listen` at a wildcard serving a table (`net.Listen.spec` of the part `Net/`, its update): the
+right to listen at `la`, given at the step and put back (`listen_lis_au`). -/
+theorem grpc_listen_lis_au (la : GoString) (Svc : GrpcSvc GF) :
+    grpcLisAt (Gg := Gg) la Svc ⊢
+      |={⊤,∅}=> lisToks NG la ∗ (lisToks NG la ={∅,⊤}=∗ True) := by
+  unfold grpcLisAt
+  iintro ⟨#Hp, -⟩
+  iapply Net.listen_lis_au $$ Hp
 
 /-- The net library's registry, from an address serving a table. -/
 theorem grpcAddrAt_regCtx (a : GoString) (Svc : GrpcSvc GF) :

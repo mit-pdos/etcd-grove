@@ -69,7 +69,7 @@ abbrev Gen.spec : Prop :=
 
 /-- `Orch(d)` on the well-formed deployment the proof is about (`GryffCfg.cfgD`): it returns
 (porcupine accepts the history). -/
-abbrev Orch.spec [Perennial.gryff.GryffCfg] : Prop :=
+abbrev Orch.spec [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg] : Prop :=
   ∀ (γ : ProtoNames) (γp : PendNames) (v : gryff.examples.gryffnet.Deployment),
   receiptBound GF ≤ 2 ^ 63 →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ gryff_dist.deployRepr v GryffCfg.cfgD ∗
@@ -82,7 +82,7 @@ abbrev Orch.spec [Perennial.gryff.GryffCfg] : Prop :=
   {{ RET #(); True }}
 
 /-- `op(sys, x)`: client `c`'s operation under its lock (see the file header). -/
-abbrev op.spec [Perennial.gryff.GryffCfg] : Prop :=
+abbrev op.spec [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg] : Prop :=
   ∀ (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : In) (Φ : w64 → IProp GF), c < nClients →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ □ protoInvs γ ∗ replicaLises γ ∗
       sysFixed c sp mu cl ∗ sysSt γ c sp cl ∗
@@ -92,7 +92,7 @@ abbrev op.spec [Perennial.gryff.GryffCfg] : Prop :=
       ((∃ o, ⌜v = outV ⟨false, o⟩⌝ ∗ Φ o) ∨ ⌜v = outV ⟨true, W64 0⟩⌝) }}
 
 /-- `Client(d, c)`: client machine `c` of the deployment the proof is about; it never returns. -/
-abbrev Client.spec [Perennial.gryff.GryffCfg] : Prop :=
+abbrev Client.spec [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg] : Prop :=
   ∀ (γ : GryffNames GF) (c : Nat) (v : gryff.examples.gryffnet.Deployment), c < nClients →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ gryff_dist.deployRepr v GryffCfg.cfgD ∗
       □ protoInvs γ ∗ replicaLises γ ∗ clientStartRes γ c ∗

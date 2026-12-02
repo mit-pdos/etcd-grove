@@ -25,12 +25,12 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section pure
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- The master's `Sprintf("%s:%d", addr, port)` of replica node `k`'s arguments, as Perennial's
 real `Sprintf` renders it (`EtcdGrove.fmt.wp_Sprintf_pure`). -/
-theorem render_addr (k : Nat) (hk : k < 3) :
+theorem render_addr (k : Nat) (hk : k < model.nR) :
     _root_.Perennial.fmt.render [.dir none _root_.Perennial.fmt.verb_s, .lit go!":",
       .dir none _root_.Perennial.fmt.verb_d] [.str (ipOf k), .int (sint.Z (portNum k))] =
       addrOf k := by
@@ -83,7 +83,7 @@ theorem ownSlice_extend1 {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 
 /-- `*masterproto.RegisterArgs` `p` holds `{addr, port}` (fraction `dq`). -/
@@ -100,13 +100,13 @@ def regReplyPt (p : Loc) (id : w64) (nl : GoSlice) (rd : Bool) : IProp GF :=
 end proof
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [pA : gryff.src.masterlib.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : k < 3) :
+theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : k < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ masterReg γ m ∗
         regCarry γ.proto k ∗
         regArgsPt ap (DFrac.own 1) (ipOf k) (portNum k) ∗ regReplyPt rp (W64 0) slice.nil false }}
@@ -117,6 +117,7 @@ theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : 
         ((⌜id = W64 0 ∧ nodes = [] ∧ rd = false⌝) ∨
           (⌜rd = true⌝ ∗ regReady γ.deploy k id nodes)) }} := by
   wp_start as ⟨#Hm, #Hcar, Hargs, Hrep⟩
+  have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
   unfold masterReg
   iNamed Hm
   wp_auto
@@ -244,8 +245,8 @@ theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : 
       "Hpl" ∷ pl' ↦*{dqOf ks'} (ks'.map portNum) ∗
       "Hcap" ∷ capOwn ks' nl' al' pl' ∗
       "Hreg" ∷ regAuth γ.deploy (1 : Qp).half (ks'.map addrOf) ∗
-      "%Hks'" ∷ ⌜ks'.Nodup ∧ (∀ x ∈ ks', x < 3) ∧ sint.Z nl'.cap = 3 ∧ sint.Z al'.cap = 3 ∧
-        sint.Z pl'.cap = 3 ∧ ks'[sint.nat idx']? = some k ∧ 0 ≤ sint.Z idx' ∧
+      "%Hks'" ∷ ⌜ks'.Nodup ∧ (∀ x ∈ ks', x < model.nR) ∧ sint.Z nl'.cap = model.nR ∧ sint.Z al'.cap = model.nR ∧
+        sint.Z pl'.cap = model.nR ∧ ks'[sint.nat idx']? = some k ∧ 0 ≤ sint.Z idx' ∧
         sint.Z nv = ks'.length⌝) at next
     with [nlen index master args Hnlf Half Hplf Hnl Hal Hpl Hcap Hreg Haddr Hport addrPort]
     as ⟨%ks', %nl', %al', %pl', %idx', %nv, nlen, index, master, Hnlf, Half, Hplf, Hnl, Hal, Hpl, Hcap, Hreg,
@@ -257,7 +258,7 @@ theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : 
         have := (Hidx.1 (List.mem_map_of_mem hm)).1
         rw [List.getElem?_eq_none (by rw [Hnllen.1]; exact Nat.le_refl _)] at this
         cases this
-      have hlen3 : ks.length < 3 := by
+      have hlen3 : ks.length < model.nR := by
         have := nodup_bound_length (ks := k :: ks) (List.nodup_cons.mpr ⟨hkn, Hks.1⟩)
           (by intro x hx; simp at hx; rcases hx with rfl | hx; exact hk; exact Hks.2.1 x hx)
         simp at this; omega
@@ -293,7 +294,7 @@ theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : 
       imod deploy_register γ.deploy γ.proto ks k ws hk Hks.2.1 hkn ⊤ (by simp) gryffN_sub_top_deployN
         $$ [Hdep Hg Hcar Hreg] with Hreg
       · iframe Hreg; iframe #
-      have hfacts : (ks ++ [k]).Nodup ∧ (∀ x ∈ ks ++ [k], x < 3) := by
+      have hfacts : (ks ++ [k]).Nodup ∧ (∀ x ∈ ks ++ [k], x < model.nR) := by
         refine ⟨List.nodup_append.mpr ⟨Hks.1, by simp, ?_⟩, ?_⟩
         · intro a ha b hb; simp only [List.mem_singleton] at hb; subst hb
           intro h; subst h; exact hkn ha
@@ -305,7 +306,7 @@ theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : 
       have hidx : (ks ++ [k])[sint.nat nl.len]? = some k := by
         rw [hnln, List.getElem?_append_right (Nat.le_refl _)]
         simp
-      by_cases hfull : ks.length + 1 = 3
+      by_cases hfull : ks.length + 1 = model.nR
       · ipersist Hnlf
         ipersist Half
         ipersist Hplf
@@ -371,7 +372,7 @@ theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : 
       exact ⟨Hks.1, Hks.2.1, Hks.2.2.1, Hks.2.2.2.1, Hks.2.2.2.2, hk', hidx0, hnlZ⟩
   wp_if_destruct
   · -- all three registered: `Ready`
-    have hfull : ks'.length = 3 := by have := Hks'.2.2.2.2.2.2.2; word
+    have hfull : ks'.length = model.nR := by have := Hks'.2.2.2.2.2.2.2; word
     rw [dqOf_full ks' hfull]
     icases Hnlf with #Hnlf
     icases Half with #Half
@@ -425,7 +426,7 @@ end proof
 
 
 section rcvr
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [pA : gryff.src.masterlib.Assumptions] [kA : examples.gryffnet.Assumptions]
 variable [net.rpc.Assumptions]
@@ -446,7 +447,7 @@ theorem regReply_zero_pt (p : Loc) :
 theorem masterSvc_shape (δ : DeployNames) (R : Nat → IProp GF) (args : List w8)
     (Φ : List w8 → GoString → IProp GF) :
     masterSvc δ R go!"Register" args Φ ⊢
-      masterSvc δ R go!"Register" args Φ ∗ ⌜∃ k, k < 3 ∧ args = encRegArgs (ipOf k) (portNum k)⌝ := by
+      masterSvc δ R go!"Register" args Φ ∗ ⌜∃ k, k < model.nR ∧ args = encRegArgs (ipOf k) (portNum k)⌝ := by
   refine persistent_entails_left ?_
   unfold masterSvc withErr masterSvc0
   iintro H
@@ -479,7 +480,7 @@ theorem newArg_Register (L : CodecLaws (GF := GF)) (γ : GryffNames GF) (m : Loc
   ihave #Hdec : net.rpc.argDec gryffCodec (ptrIface src.masterproto.RegisterArgs.ty p)
       (p ↦ src.masterproto.RegisterArgs.mk go!"" (W64 0))
       (masterSvc γ.deploy (regCarry γ.proto) go!"Register")
-      (fun args _ => iprop(∃ k : Nat, ⌜k < 3 ∧ args = encRegArgs (ipOf k) (portNum k)⌝ ∗
+      (fun args _ => iprop(∃ k : Nat, ⌜k < model.nR ∧ args = encRegArgs (ipOf k) (portNum k)⌝ ∗
         p ↦ src.masterproto.RegisterArgs.mk (ipOf k) (portNum k))) $$ []
   · unfold net.rpc.argDec
     iframe Hcs

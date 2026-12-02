@@ -115,12 +115,20 @@ def add_ext_binders(text, root, perennial, force=()):
         if not need:
             continue
         decls = _decls(text)
+        # (a token that is exactly the name of a theorem of the text names that theorem, as Lean
+        # resolves it in the text's namespace, not an imported result it shadows: the etcdserver
+        # Link's own `context.wp_WithValue` is not Perennial's, which takes `[HasExt reflectExt]`
+        # since Perennial eb2ce8e04; the fixpoint below decides whether the text's own needs it)
+        local = {n for n, _, _, _ in decls}
         toks = []
         for n, s, e, stop in decls:
-            ts = set()
+            ts, ls = set(), set()
             for t in re.findall(r"[\w.'«»]+", text[e:stop]):
-                ts |= _suffixes(t)
-            toks.append(ts)
+                if t in local:
+                    ls.add(t)
+                else:
+                    ts |= _suffixes(t)
+            toks.append((ts, ls))
         mark = set()
         changed = True
         while changed:
@@ -128,7 +136,8 @@ def add_ext_binders(text, root, perennial, force=()):
             for i, (n, s, e, stop) in enumerate(decls):
                 if n in mark:
                     continue
-                if toks[i] & need or toks[i] & mark:
+                ts, ls = toks[i]
+                if ts & need or (ts | ls) & mark:
                     mark.add(n)
                     changed = True
         binder = f" [HasExt {ext}]"

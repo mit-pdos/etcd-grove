@@ -25,6 +25,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -38,10 +40,10 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `updateAttributes(cmds, seq, deps, replica, instance)`. -/
-theorem wp_updateAttributes (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s : RState)
+theorem wp_updateAttributes (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
     (sl : GoSlice) (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (replica inst : w32) (res : w32 × Deps × Bool)
-    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < 3)
+    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR)
     (hid : s.id = rid32 k)
     (hres : model.updateAttributes s (gs.map cmdOf) seq (depsOf deps) replica = some res) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
@@ -53,9 +55,9 @@ theorem wp_updateAttributes (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
   exact wp_updateAttributes' ρ k r gR h xs s sl gs seq deps replica inst res hcs hrep hid hres
 
 /-- `updateConflicts(cmds, replica, instance, seq)`. -/
-theorem wp_updateConflicts (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s : RState)
+theorem wp_updateConflicts (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
     (sl : GoSlice) (gs : List src.state.Command) (replica inst seq : w32)
-    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < 3) :
+    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
         epaxosOwn ρ h r xs s ∗ sl ↦*□ gs }}
       (App (App (App (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
@@ -64,8 +66,8 @@ theorem wp_updateConflicts (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS
   exact wp_updateConflicts' ρ k r gR h xs s sl gs replica inst seq hcs hrep
 
 /-- `updateCommitted(replica)` (`replica` a valid row; the model's `updateCommitted` is not `dead`). -/
-theorem wp_updateCommitted (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s s' : RState)
-    (q : w32) (hq : 0 ≤ sint.Z q ∧ sint.Z q < 3) (hres : model.updateCommitted s q = some s') :
+theorem wp_updateCommitted (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s s' : RState)
+    (q : w32) (hq : 0 ≤ sint.Z q ∧ sint.Z q < model.nR) (hres : model.updateCommitted s q = some s') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
         epaxosOwn ρ h r xs s }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"updateCommitted"))

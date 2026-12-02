@@ -8,7 +8,6 @@ axiom EtcdServer.rangeStream.wp_proof
 axiom NewLoggableTxnRequest.wp_proof
 axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.context.WithCancel.wp_proofValBg
-axiom Perennial.context.WithValue.wp_proofPtr
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof
 axiom Perennial.encoding.gob.NewDecoder.wp_proof
@@ -49,8 +48,14 @@ axiom Perennial.net.http.wp_initialize'
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs
 axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
-axiom Perennial.raxos.hyp.proto.Marshal.wp_proof
-axiom Perennial.raxos.hyp.proto.Unmarshal.wp_proof
+axiom Perennial.raxos.msg.cbEncC_ok
+axiom Perennial.raxos.msg.pbClientBatchC_reg
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg
+axiom Perennial.raxos.msg.pbEmptyT_repReg
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg
 axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
 axiom Perennial.runtime.initFuncsOk
@@ -135,6 +140,7 @@ axiom grpc.ClientConn.Close.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
 axiom grpc.ClientConn.Target.wp_proof
+axiom grpc.ClientConn.exitIdleMode.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
@@ -331,6 +337,13 @@ axiom storage.OpenBackend.wp_proof
 axiom streamKeyFromCtx.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
+axiom sync.Map.Delete.wp_proof
+axiom sync.Map.Load.wp_proof
+axiom sync.Map.Store.wp_proof
+axiom syncMapHtm_ivt
+axiom syncMapHtm_tp
+axiom syncMapOwn_timeless
+axiom syncMap_own_zero
 axiom time.Time.Format.wp_proofBroken
 axiom trace.Trace.LogIfLong.wp_proof
 axiom traceutil.Tracer.Start.wp_proof
@@ -361,6 +374,7 @@ opaque Perennial.encoding.gob.wireFits
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.raxos.msg.cbDecode
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
@@ -384,6 +398,7 @@ opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
 opaque grpcConnClosedRaw
+opaque grpcConnFresh
 opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
@@ -437,6 +452,7 @@ opaque snapDecode
 opaque storage.dbOpensOk
 opaque streamRepModelOf
 opaque streamReqModelOf
+opaque syncMapOwn
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw

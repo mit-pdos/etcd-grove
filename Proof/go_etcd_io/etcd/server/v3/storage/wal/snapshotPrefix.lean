@@ -32,13 +32,14 @@ theorem wal.snapshotPrefix.wp_proof : wal.snapshotPrefix.spec (GF := GF) (hG := 
     wp_apply wp_load_slice_index sl (sint.Z (W64 k)) names dq name (by word) $$ [Hsl] as Hsl
     · iframe; ipureintro; rw [hkz]; exact hname
     (try wp_auto)
-    wp_apply hprobe k.toNat (by word) name hname $$ HP as %err HP
+    wp_apply hprobe k.toNat (by word) name hname $$ HP as %err ⟨HP, #Hd⟩
     cases err with
     | ok e =>
       wp_auto
       wp_for_post
       iapply HΦ
-      iframe
+      iframe HP Hsl
+      iexact Hd
     | nil =>
       wp_auto
       wp_for_post
@@ -46,6 +47,6 @@ theorem wal.snapshotPrefix.wp_proof : wal.snapshotPrefix.spec (GF := GF) (hG := 
       iexists k - 1
       rw [show W64 (k - 1) = W64 k - W64 1 by word]
       iframe; ipureintro; omega
-  · iapply HΦ; iframe
+  · iapply HΦ; iframe HP Hsl; ileft; ipureintro; rfl
 
 end Perennial.EtcdGrove

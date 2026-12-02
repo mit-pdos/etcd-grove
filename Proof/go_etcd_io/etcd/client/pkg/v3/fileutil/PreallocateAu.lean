@@ -37,6 +37,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proofAu
     wp_auto
     iapply HΦ
     iframe Hf Ho Hfd HK
+    isplitl []
+    · iright; iapply (osErrKnown_nil (GF := GF))
     cases ext
     · simp only [preallocPostH, Bool.false_eq_true, ↓reduceIte]
       iexact Hm
@@ -57,12 +59,14 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proofAu
     wp_apply wp_fixed f fd name dqf dq d sz hwr hpos $$ [Hf Hfd] as %err ⟨Hf, Hfd⟩
     · iframe; isplitl [] <;> iassumption
     iapply HΦ
-    iframe
+    iframe Hf Ho Hfd HK
+    isplitl []
+    · ileft; ipureintro; rfl
     simp only [preallocPostH, Bool.false_eq_true, ↓reduceIte]
     iexact Hm
   · wp_auto
     wp_apply wp_ext f fd name dqf dq d m o sz K P hfd hwr hmaps ho0 ho1 hpos hsz1 (hle rfl) hP
-      $$ [Hf Ho Hfd Hm HK] as %err ⟨Hf, Ho, Hfd, HK, Hr⟩
+      $$ [Hf Ho Hfd Hm HK] as %err ⟨Hf, Ho, Hfd, HK, #Hk, Hr⟩
     · iframe
       isplitl []
       · iexact Hinv
@@ -73,6 +77,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proofAu
       iexact Hts
     iapply HΦ
     iframe Hf Ho Hfd HK
+    isplitl []
+    · iright; iexact Hk
     simp only [preallocPostH, ↓reduceIte]
     iexact Hr
 

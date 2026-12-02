@@ -22,6 +22,8 @@ open Perennial.gryff.replica2 (Repl2Names)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 theorem sccStep_perm {E : Node → Node → Prop} {X L L' : List Node} (hp : L.Perm L')
     (h : sccStep E X L) : sccStep E X L' := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
@@ -42,7 +44,7 @@ theorem sorted_stable {s s' : RState} (hs : Stable s s') {Ls : List Node}
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 /-- The boot state has no instance: a known instance pointer refutes it. -/
 theorem boot_absurd (xs : XS) (n : Node) (p' : Loc) :

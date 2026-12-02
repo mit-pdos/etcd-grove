@@ -8,7 +8,7 @@ Its fact (`walInit`, `PkgInit.lean`): `crcTable` holds the Castagnoli table (`wa
 metrics `walFsyncSec`, `walWriteSec` (histograms) and `walWriteBytes` (a gauge) hold metrics whose
 `Observe`/`Add` return (`wal.metricsInit`), `SegmentSizeBytes` holds `64000000`, `MaxSaveBatchBytes`
 `2^42` (fix 0009), every error
-variable an error whose `Error()` returns and on which `errors.Is` returns (`wal.errVar`), and `openWALFilesFn` the function
+variable an error whose `Error()` returns and on which `errors.Is` returns, with its tree (`wal.errVar`), and `openWALFilesFn` the function
 `openWALFiles`, read-only for good. Its initializer
 allocates its variables, initializes its imports and runs their initializers: the metrics'
 translated `prometheus` constructors (metrics.go, over prometheus's `NewHistogram`, `ExponentialBuckets`
@@ -44,6 +44,7 @@ public import Proof.os.Init
 public import Proof.path.filepath.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.errors.ErrIsTerm
+public import Proof.errors.ErrTree
 public import Proof.errors.ErrorStringOk
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry

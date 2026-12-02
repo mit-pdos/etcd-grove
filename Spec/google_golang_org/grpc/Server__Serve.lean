@@ -25,8 +25,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `gs.Serve(lis)`, with the right to serve `gs` on `lis` at `a` for `Svc`, returns an error if it
-returns; every call it accepts runs on a goroutine of its own, as `Svc` says. -/
+/-- `gs.Serve(lis)`, with the right to serve `gs` on `lis` at `a` for `Svc` (`a` a valid address, or,
+since 2026-12-01, a wildcard every address of which serves `Svc`: `grpcServeTok`'s two forms), returns
+an error if it returns; every call it accepts runs on a goroutine of its own, as `Svc` says. -/
 abbrev grpc.Server.Serve.spec : Prop :=
   ∀ (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
   {{ grpcServeTok (GF := GF) gs lis a Svc }}

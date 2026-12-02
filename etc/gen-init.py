@@ -328,6 +328,12 @@ PROMREG_VAR = '[promreg_gs : EtcdGrove.prometheus.PromRegGS GF]'
 # part's copies of `os`'s initializers). `@` marks a full module name.
 inv['net'] = inventory('Net/Code')['net']
 inst['net'] = [('@Net.Proof.net.Base', 'isInit')]
+# (#37 stage S3, 2026-11-23) the protobuf model's methods in walpb (`pbmodel_gen.go`, `etc/goose.py`'s
+# overlay) call `models.lab/pbcodec`, the part `Net/`'s translation (`models.lab=Net`), with its
+# `IsPkgInit` instance in `Net/Proof/models_lab/pbcodec/Base.lean` (`True`); its `Init.lean` is
+# generated here over the main tree's imports, as `net`'s.
+inv['models_lab.pbcodec'] = inventory('Net/Code')['models_lab.pbcodec']
+inst['models_lab.pbcodec'] = [('@Net.Proof.models_lab.pbcodec.Base', 'iprop(True)')]
 # (#24 J3, 2026-11-23) the encoding/json model's same-package methods in membership
 # (`json_model_gen.go`, `etc/goose.py`'s overlay) call `models.lab/jsoncodec`, the part `Net/`'s
 # translation (`models.lab=Net`), with its `IsPkgInit` instance in
@@ -1140,7 +1146,9 @@ def _walErrVar(x, tag):
     return [f'ihave #V{x} : (EtcdGrove.wal.errVar {x} : IProp GF) $$ []',
             '· unfold EtcdGrove.wal.errVar', '  iexists _', f'  iframe H{x}', '  isplitl []',
             '  · iapply EtcdGrove.errorString_errOk', f'    iexact E{tag}',
-            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}']
+            '  isplitl []',
+            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}',
+            f'  · iapply EtcdGrove.errTreeTerm_errorString x{tag}']
 
 
 # (metric-inits, 2026-11-19) a metric whose initializer is translated: `prometheus.New<Kind>` of an
@@ -1219,7 +1227,7 @@ LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal'] = dict(
 metrics `walFsyncSec`, `walWriteSec` (histograms) and `walWriteBytes` (a gauge) hold metrics whose
 `Observe`/`Add` return (`wal.metricsInit`), `SegmentSizeBytes` holds `64000000`, `MaxSaveBatchBytes`
 `2^42` (fix 0009), every error
-variable an error whose `Error()` returns and on which `errors.Is` returns (`wal.errVar`), and `openWALFilesFn` the function
+variable an error whose `Error()` returns and on which `errors.Is` returns, with its tree (`wal.errVar`), and `openWALFilesFn` the function
 `openWALFiles`, read-only for good. Its initializer
 allocates its variables, initializes its imports and runs their initializers: the metrics'
 translated `prometheus` constructors (metrics.go, over prometheus's `NewHistogram`, `ExponentialBuckets`
@@ -1228,7 +1236,7 @@ translated `errors.New` calls, `ErrCRCMismatch = walpb.ErrCRCMismatch` (`walpbIn
 crc32.MakeTable(crc32.Castagnoli)` (`hash.crc32.MakeTable.wp_proof`), and its untranslated `init`
 function (`prometheus.MustRegister` of the metrics), which the trust-boundary axiom `initFuncsOk`
 says returns.''',
-    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrTree', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
     alloc_types=dict({x: 'GoInterface' for x in _WAL_ERRS + _WAL_METRICS}, crcTable='Loc', openWALFilesFn='GoFunc',
                      SegmentSizeBytes='w64', MaxSaveBatchBytes='w64'),
     before=dict({x: metric_steps_to(x, k, f'EtcdGrove.wal.{t}') for x, k, t in
@@ -1239,7 +1247,7 @@ says returns.''',
                 ErrCRCMismatch=['try wp_auto',
                     'ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []',
                     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.storage.wal.walpb}',
-                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, -⟩', 'try wp_auto'],
+                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩', 'try wp_auto'],
                 crcTable=['try wp_auto',
                           'rw [show (W32 2197175160) = _root_.Perennial.hash.crc32.castagnoliPoly from rfl]',
                           'wp_apply _root_.Perennial.EtcdGrove.hash.crc32.MakeTable.wp_proof as %tab #Htab',
@@ -1248,7 +1256,8 @@ says returns.''',
                                                     'walWriteSec', 'walWriteBytes', 'openWALFilesFn']] +
            [l for x, t in _WAL_NEW_ERRS for l in _walErrVar(x, t)] +
            ['ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT'] +
+            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT',
+            '  rw [heC]', '  iapply EtcdGrove.errTreeTerm_errorString xC'] +
            FIN_PRE[:6] +
            ['imodintro', 'unfold EtcdGrove.wal.walInit EtcdGrove.WalFs.walCrcTable EtcdGrove.wal.metricsInit',
             'iframe #'],
@@ -7033,11 +7042,13 @@ KVRAFT_ROOT = 'KvRaft'
 KVRAFT_INITS = PART_INITS + ['net', 'github_com.mit_pdos.etcd_grove.examples.lib.durable',
                             # (`durable`'s imports that `os` does not import)
                             'internal.filepathlite', 'path.filepath']
-# (2026-11-22) kvraft's and kvcheck's own (the two programs of the top-level theorem), and their tables
+# (2026-11-22) kvraft's and kvcheck's own (the two programs of the top-level theorem), and their tables;
+# (2026-12-02) kvsimple's (its two programs, notes/scw-raft-simple.md)
 KVRAFT_PKG = 'github_com.mit_pdos.etcd_grove.examples.raft.kvraft'
-KVRAFT_INITS += [KVRAFT_PKG, f'{KVRAFT_PKG}.kvcheck']
+KVRAFT_INITS += [KVRAFT_PKG, f'{KVRAFT_PKG}.kvcheck', f'{KVRAFT_PKG}.kvsimple']
 KVRAFT_PROGRAMS = {KVRAFT_PKG: f'Proof/{KVRAFT_PKG.replace(".", "/")}/PkgTable.lean',
-                  f'{KVRAFT_PKG}.kvcheck': f'Proof/{KVRAFT_PKG.replace(".", "/")}/kvcheck/PkgTable.lean'}
+                  f'{KVRAFT_PKG}.kvcheck': f'Proof/{KVRAFT_PKG.replace(".", "/")}/kvcheck/PkgTable.lean',
+                  f'{KVRAFT_PKG}.kvsimple': f'Proof/{KVRAFT_PKG.replace(".", "/")}/kvsimple/PkgTable.lean'}
 KVRAFT_SPECIAL = {**NET_SPECIAL, **WT_SPECIAL}
 # kvraft's fact is `True` (`Base.lean`): its one variable, `StatNames` (stats.go), an array literal no
 # proof reads, is allocated and stored
@@ -7198,7 +7209,8 @@ def part_hyp_fix(root, path, txt, need):
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
                          lambda m: m.group(1) + f'public import {mod}\n', txt, count=1)
         if q in FIPS_INITS and root != DSV_ROOT:
-            if path.endswith('/Init.lean'):
+            # (quepaxa-plain, 2026-12-02) a split package's `wp_initialize'` is in its `InitLinked.lean`
+            if path.endswith(('/Init.lean', '/InitLinked.lean')):
                 txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                              lambda m: m.group(1) + f'\nvariable (hfips : {FIPS_COND})\ninclude hfips', txt)
                 txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
@@ -7236,8 +7248,15 @@ def part_special(parts):
     """The parts' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
     g = types.SimpleNamespace(**globals())
+    root_of = {}
     for k in parts:
         for p, cfg in (k.special(g) if k.special else {}).items():
+            if p in SPECIAL and p in PART_CFG and root_of[PART_CFG[p]] != k.root:
+                # (EPaxos*, 2026-12-02) a part at another root that translates the same Go package
+                # (`EpaxosStar/`, a copy of `Epaxos/`'s tree changed by the EPaxos* series): its own
+                # configuration, for its own generation only
+                PART_OWN_CFG[(k.name, p)] = cfg
+                continue
             if p in SPECIAL and p in k.own:
                 # (dsv-retire-2, 2026-11-25) the part's own translation of a package the main tree
                 # configures too (grpc's `codes` and `internal`): the part's configuration, for its
@@ -7248,6 +7267,7 @@ def part_special(parts):
                 sys.exit(f'gen-init: {k.where} ({k.name}) configures {p}, which already has a configuration')
             SPECIAL[p] = cfg
             PART_CFG[p] = k.name
+            root_of[k.name] = k.root
 
 
 # vr (notes/vr-plain-plan.md): its own part `Vr/` (etc/goose.py's project vr): go-vsr's packages,
@@ -7602,6 +7622,17 @@ variables and runs their translated initializers (`quorum.go`: `errors.New` call
     return SPECIAL
 
 
+def epaxos_star_special(g):
+    """Configurations of EPaxos*'s packages (`EpaxosStar/`, the same Go paths as epaxos's): epaxos's,
+    but for `epaxos`, whose `deferMap` (TryPreAccept's) the EPaxos* series removed."""
+    SPECIAL = epaxos_special(g)
+    SPECIAL[f'{EPAXOS_PKG}.epaxos'] = g.newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates
+`errVarintOverflow` (an `errors.New` call, `varint.go`) and runs its translated initializer.'''),
+        ['errVarintOverflow'])
+    return SPECIAL
+
+
 GRYFF = 'gryff'
 GRYFF_SRC = ['fastrpc', 'dlog', 'state', 'stats', 'clientproto', 'genericsmrproto', 'masterproto',
              'epaxosproto', 'gryffproto', 'bitvec', 'bloomfilter', 'genericsmr', 'gryffcommon',
@@ -7641,6 +7672,26 @@ initializers").''',
                              'try wp_auto']},
         after={'init.«0»': ['wp_apply github_com.goose_lang.primitive.wp_NewProph as %pvs %p -',
                             'try wp_auto']})
+    return SPECIAL
+
+
+def gryff_star_special(g):
+    """Configurations of gryff-star's packages (`GryffStar/`, the same Go paths as gryff's,
+    notes/epaxos-optimized-quorum-plan.md §13-14): gryff's, but for `gryff`, whose `tpa`, `paokr`, `aokr`
+    and `deferMap` (TryPreAccept's and the short PreAcceptOK's) the G0 series removed, and which has no
+    `init()` yet (no prophecy patch: G2.0 ports gryff's)."""
+    SPECIAL = gryff_special(g)
+    SPECIAL[f'{GRYFF}.src.gryff'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and stores
+`stack` (`make([]*Instance, 0, 100)`) and `cpcounter` (0). The variables are dropped here: a replica node
+keeps them from its own boot (as gryff's, `Gryff/Proof/gryff/Boot/Defs.lean`).''',
+        alloc_types={'ecs': 'src.epaxosproto.CommitShort', 'ec': 'src.gryffproto.ECommit',
+                     'ea': 'src.gryffproto.EAccept', 'pa': 'src.gryffproto.PreAccept',
+                     'happy': 'w64', 'slow': 'w64', 'weird': 'w64', 'conflicted': 'w64',
+                     'cpcounter': 'w64', 'cpMarker': 'GoSlice', 'bf_PT': 'w32', 'stack': 'GoSlice'},
+        before={'stack': ['try wp_auto',
+                          'wp_apply (wp_slice_make3 (V := Loc) (W64 0) (W64 100) (by decide)) as %stk -',
+                          'try wp_auto']})
     return SPECIAL
 
 
@@ -7800,6 +7851,43 @@ allocates its variables, initializes its imports and runs their translated initi
 
 
 # The plain parts, one entry each (notes/vr-plain-plan.md).
+def quepaxa_special(g):
+    """Configurations of quepaxa's packages (`g`: this file's globals)."""
+    SPECIAL = {}
+    # (dsv-quepaxa) QuePaxa's replica: its translated gRPC service descriptor (the fact keeps nothing yet;
+    # the lab's `srcState` is the descriptor's points-to, for the recorder's `RegisterService`)
+    # (dsv-quepaxa) QuePaxa's replica: its translated gRPC service descriptor; the fact `srcState`
+    # (`Dsverify/Proof/raxos/replica/src/Base.lean`, the lab's `PkgState.lean`) is the descriptor's
+    # points-to, for the recorder's `RegisterService` (`descOk`)
+    SPECIAL['raxos.replica.src'] = dict(
+        doc='''Its fact (`srcState`, `Base.lean`): `Consensus_ServiceDesc` holds, read-only for good,
+the descriptor of service `Consensus` (its three methods with their generated handlers, no
+streams (an empty slice, read-only), its `HandlerType` the typed nil `(*ConsensusServer)(nil)`). Its initializer allocates
+and sets the translated gRPC service descriptor (a `grpc.ServiceDesc` literal), initializes its
+imports and runs the trusted initializers of protoc-gen-go's descriptor tables and `init` (models
+in `TrustedCode/` that do nothing).''',
+        alloc_types={'Consensus_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
+        before={'$inits': ['try wp_auto',
+                           'wp_apply (wp_slice_literal (V := google_golang_org.grpc.MethodDesc) '
+                           '(t := google_golang_org.grpc.MethodDesc.ty) '
+                           '[⟨go!"ESP", functions _Consensus_ESP_Handler []⟩, '
+                           '⟨go!"FetchBatches", functions _Consensus_FetchBatches_Handler []⟩, '
+                           '⟨go!"InformDecision", functions _Consensus_InformDecision_Handler []⟩])',
+                           'isplitr', '· ipureintro; rfl', 'iintro %ml ⟨Hml, -⟩',
+                           'try wp_auto',
+                           'wp_apply (wp_slice_literal (V := google_golang_org.grpc.StreamDesc) '
+                           '(t := google_golang_org.grpc.StreamDesc.ty) [])',
+                           'isplitr', '· ipureintro; rfl', 'iintro %sl ⟨Hsl, -⟩',
+                           'try wp_auto',
+                           'ipersist HConsensus_ServiceDesc', 'ipersist Hml', 'ipersist Hsl']},
+        finish=['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
+                'is_pkg_init_finish', 'unfold srcState', 'imodintro', 'iexists _',
+                'iframe HConsensus_ServiceDesc', 'isplitr', '· ipureintro; exact ⟨rfl, rfl, rfl⟩',
+                'isplitr', '· iexact Hml', 'iexact Hsl'],
+    )
+    return SPECIAL
+
+
 PLAIN_PARTS = [
     Part(
         name='vr', root='Vr',
@@ -7872,6 +7960,32 @@ PLAIN_PARTS = [
         special=rabia_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # quepaxa (notes/quepaxa-plain-plan.md): its own part `QuePaxa/` (etc/goose.py's project quepaxa):
+    # QuePaxa's packages, yaml.v2 (names only; its `wp_initialize'` the part's trust-boundary axiom,
+    # `QuePaxa/Proof/gopkg_in/yaml_v2/Init.lean`) and the driver `quepaxanet` (every machine's program:
+    # `quepaxanet`'s initialization, then its entry point; its package table, `PkgTable.lean`). grpc (the
+    # model with its bodies, its initializer proved), protobuf's runtime, bufio, io/ioutil, go-redis
+    # (its `wp_initialize'` the main tree's axiom under the `fips140` condition, `FIPS_INITS`) and
+    # encoding/gob (its `wp_initialize'` the main tree's axiom) are the main tree's. Not protobuf's
+    # `proto`: its `wp_initialize'` is the main tree's, in raft's `Init`, which grpc's initializer reaches.
+    # (Until 2026-12-02 the kit `etc/dsv/quepaxa.py`, into `Dsverify/`, with the driver's twelve `cmd`
+    # packages.)
+    Part(
+        name='quepaxa', root='QuePaxa',
+        pkgs=['gopkg_in.yaml_v2'] + [f'raxos.{p}' for p in ['common', 'configuration', 'proto',
+                                                             'proto.client', 'replica.src',
+                                                             'examples.quepaxanet']],
+        programs={'raxos.examples.quepaxanet': 'Proof/raxos/examples/quepaxanet/PkgTable.lean'},
+        main=['bufio',
+              'google_golang_org.protobuf.reflect.protoreflect',
+              'google_golang_org.protobuf.runtime.protoimpl', 'google_golang_org.protobuf.internal.impl',
+              'google_golang_org.protobuf.internal.pragma',
+              'encoding.gob', 'github_com.go_redis.redis.v8', 'io.ioutil',
+              'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status'],
+        hyp_inits=['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'encoding.gob'],
+        special=quepaxa_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
     # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
     # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
     # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
@@ -7912,6 +8026,20 @@ PLAIN_PARTS = [
         special=epaxos_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8): its own part `EpaxosStar/` (etc/goose.py's
+    # project epaxos-star), the epaxos fork with EPaxos*'s recovery under the same Go paths: epaxos's
+    # entry under the part's root (its configurations `epaxos_special`, given once, `part_special`)
+    Part(
+        name='epaxos-star', root='EpaxosStar',
+        pkgs=[f'{EPAXOS_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+                                            'epaxos', 'master', 'examples.epaxosnet']],
+        programs={f'{EPAXOS_PKG}.examples.epaxosnet':
+                  f'Proof/{EPAXOS_PKG.replace(".", "/")}/examples/epaxosnet/PkgTable.lean'},
+        main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
+        main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
+        special=epaxos_star_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
     # gryff (notes/gryff-plain-plan.md; until 2026-12-01 the kit etc/dsv/gryff.py): its own part
     # `Gryff/` (etc/goose.py's project gryff): the fork's packages and the driver `gryffnet` (every
     # machine's program: `gryffnet`'s initialization, then its entry point; its package table,
@@ -7924,6 +8052,18 @@ PLAIN_PARTS = [
         main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
         main_gen=['bufio'],
         special=gryff_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14): its own part `GryffStar/` (etc/goose.py's
+    # project gryff-star), gryff's fork with EPaxos*'s recovery under the same Go paths: gryff's entry under
+    # the part's root (its configurations `gryff_star_special`, given once, `part_special`)
+    Part(
+        name='gryff-star', root='GryffStar',
+        pkgs=[f'{GRYFF}.src.{p}' for p in GRYFF_SRC] + [f'{GRYFF}.examples.gryffnet'],
+        programs={f'{GRYFF}.examples.gryffnet': f'Proof/{GRYFF}/examples/gryffnet/PkgTable.lean'},
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=gryff_star_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # hashicorp raft (notes/hraft-plain-plan.md; until 2026-12-01 the kit etc/dsv/hraft.py): its own part
@@ -8062,6 +8202,14 @@ def part_raw(k, base, ext=None):
             if p in main_inst:
                 inst[p] = main_inst[p]
             st += main_inv[p]['imports']
+        # (grpc-model, 2026-12-02) an import that has an instance here but no inventory entry (e.g.
+        # `path`, which the main tree's `net/url` imports since grpc translates its call path): its
+        # entry, so that `closure` can follow it
+        _miss = [q for d in list(inv.values()) for q in d['imports'] if q not in inv and q in main_inv]
+        while _miss:
+            for q in _miss:
+                inv[q] = main_inv[q]
+            _miss = [q for d in list(inv.values()) for q in d['imports'] if q not in inv and q in main_inv]
         for q, d in part_inv.items():
             if not d['perennial']:
                 inv[q] = d

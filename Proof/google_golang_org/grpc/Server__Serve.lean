@@ -26,7 +26,13 @@ variable [sem : go.Semantics]
 /-- **Trust boundary**. grpc-go v1.84's `Serve(lis)` (the model's
 `Serve` → `handleRawConn` → `serveStreams` → `HandleStreams` → `handleStream` → `processRPC`) serves
 every connection accepted on `lis`, and every byte it writes on a connection to `a` meets `a`'s
-acceptor protocol (`grpcSrvPI Svc`) given that the dialer met `grpcCliPI Svc`: a unary call of a
+acceptor protocol (`grpcSrvPI Svc`) given that the dialer met `grpcCliPI Svc`. (2026-12-01, the
+wildcard form `grpcServeTokOn`, quepaxa-plain plan §9 axiom 10: `lis` listens at `la`, a valid
+address or a wildcard such as `"0.0.0.0:p"`, and every valid address `b` it takes, `lisAccepts la b`,
+serves `Svc`, `grpcLisAt la Svc`; the claim is then on every connection to such a `b`, which is every
+connection `lis` accepts: grpc's `Serve` serves what `lis.Accept()` returns whatever local address it
+was dialed to, which it records only in the handler's `peer.LocalAddr` and in channelz's listener
+name, never dispatching on it; Go test `examples/stdlib/grpcwild`.) A unary call of a
 method with an entry `e` runs Go's handler for it (`grpcServes`) on the request the call's deposit
 holds, with the deposit `e.spec md m Φ Ψe` at the run's incoming metadata, and the reply's `Φ m'`
 (or `Ψe d` for a handler's description `d`) is what the attempt gets back; a method without an entry

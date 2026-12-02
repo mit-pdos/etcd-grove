@@ -23,6 +23,8 @@ open Perennial.gryff.replica2 (Repl2Names rid32 scFacts2)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 /-- The executor's invariant between searches: the visited instances are executed, the executed
 set is closed under the dependencies (at state `s`). -/
 def ExecInv (s : RState) (xs : XS) : Prop :=
@@ -33,7 +35,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
 variable [time_sem : time.Assumptions]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 set_option goose.wp.extras true
 
@@ -127,9 +129,10 @@ theorem wp_executeCommand (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
     %cu, %pm, #HhR, #HnoC, #HIS, #Hisp, #Hcrt, #Hc1, #Hc1s, #Hms, #Hpvt, Hcu, Hcrtv, HM, HMe,
     Hrows, Hinsts, Hmono, Hconfs, Hconf, Hpm, Hrst, %Hep⟩
   wp_auto
-  have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS := by
+  have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < model.nR ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS := by
     simpa [inBox] using hib
   rw [show model.SLOTS = 2 * 1024 * 1024 from rfl] at hq3
+  have := model.nR_le_three
   have hqw : sint.Z (W64 (sint.Z q)) = sint.Z q := by word
   have hiw : sint.Z (W64 (sint.Z i)) = sint.Z i := by word
   ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
@@ -218,8 +221,7 @@ theorem wp_executeCommand (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
         have hii : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
         have hcc : committedCopy (stOf k t) (sint.Z q, sint.Z i) = some c := by
           unfold committedCopy
-          simp only [model.nR_three_int]
-          rw [if_pos (show 0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS from
+          rw [if_pos (show 0 ≤ sint.Z q ∧ sint.Z q < model.nR ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS from
             ⟨hq3.1, hq3.2.1, hq3.2.2.1, by unfold model.SLOTS; omega⟩)]
           simp only [hqq, hii] at Hc ⊢; rw [Hc]; simp [hst]
         have hnX : (sint.Z q, sint.Z i) ∉ xs.1 := by

@@ -22,11 +22,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `insecure.NewCredentials()`: some transport credentials (grpc's `insecureTC{}`). -/
+/-- `insecure.NewCredentials()`: grpc's insecure transport credentials, a value of type `insecureTC`
+(`insecureCredsIs`; since 2026-12-01, quepaxa-dial: `WithInsecure`'s descriptor `.insecure` says which
+credentials it sets). -/
 abbrev insecure.NewCredentials.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure }}
     (App (Val (@! google_golang_org.grpc.credentials.insecure.NewCredentials)) (Val #()))
-  {{ (c : GoInterface), RET #c; True }}
+  {{ (c : GoInterface), RET #c; ⌜insecureCredsIs c⌝ }}
 
 end spec
 
