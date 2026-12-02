@@ -609,3 +609,34 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `walCrashTok`, raft's crash token, the snapshot directory's, the durable spine already on disk, so no `srvKeepGeo`
   step from a fresh `bootOk`); (2) `wp_proofC`'s `sorry` closed (`NewServerCrash.lean:90`: the received-snapshot
   window `i < σ.b`, `i < bootLen`, `σ.commit < i`; T10 / D6 §4 T4), then `specArmC` as `wp_proofC` over (1).
+
+## CS-15 (2026-12-02, agent CS-15 of etcd-grove-03): STOPPED before any Lean change (a design step false in Lean)
+
+**START HERE.** Step (1) of CS-14's "Next" (`wp_proofRAt_keeps`, "the keep row from the crash image, no
+`srvKeepGeo` step") is false in Lean as stated: two of the keep row's four parts are on no input of the restart.
+What `srvKeepRow γ id dd γrn` needs, and where a restart would get it:
+
+| part | fresh start (`wp_proofGAtA_keeps`) | restart today |
+|---|---|---|
+| `srvSnapKeep` | `snapDir_init` | the crash image's `snapDirKeep` (`srvCrashImageAt_disk`'s `HsK`): OK |
+| `token νk.tk` (in `srvDurKeep`) | `rnBootKeep .fresh` | allocated and **dropped** by `rnRestartAllocK_law_holds` (`InvWalCrashSteps.lean:853`, the last `-`); `rnBootKeep .restart = emp` |
+| `nodeCrashTok γ.cl id νk.x` | `rnBootKeep .fresh` | split out by `srvCrashImageAt_disk` as `∃ x, nodeCrashTok γ.cl id x`, **not tied** to the armed vacancy's `x` (= `νk.x`) |
+| `srvWalKeep h` (`walOpen` + `walCrashTok (W := h.W)`) | `wal.bootOk_startK`'s `Hwct` | `walInv`/`osSharedInv` in `wal.restartOk`'s `walOpen`; **`walCrashTok` nowhere**: not in `srvCrashImageAt` (`walFilesC` has `walUnlockedTok`, not the crash token), not in `bootOkR`'s `wal.restartOk` |
+| geometry `(dd,jd) ∈ h.R`, `(h.r,h.jr) ∈ h.R`, `h.r ≠ dd`, `IsUnder h.r h.dir`; spine `osSpineDur jd [member, snap] J` | `wal.bootOk_startK`'s `Hwgeo`/`Hwsp` (`srvKeepGeo`) | **nowhere** on the restart path |
+
+The first two rows are internal (stronger posts / tied pres, no stop): (a) `rnRestartAllocK.law`'s post gains
+`token νk.tk` (its proof stops dropping it); (b) `rnBootPre .restart` takes the vacancy with its crash token at the
+same `x` and `rnBootKeep .restart = token νk.tk ∗ nodeCrashTok γr.cl id νk.x` (newRaftNode's spec and proof, and
+`raftNode_of_RestartNode`); `srvCrashImageAt_disk` returns the tied form. The last two need the WAL area's crash token
+and the roots' facts to reach `h` opened inside `bootstrap`: the WAL crash law gives `walCrashTok (W := W')` to the
+next generation (`storage/wal/Crash.lean:273`), so it must enter through (i) `srvCrashImageAt` (a row at the files'
+`WalA a`: `walCrashTok (W := a.W)`, the geometry at `a.R`, the spine) — `specArmC`'s `Pre`, and `memberGen_crash`
+must produce it — and (ii) `bootstrapCrashContract` relaying it to `bootOkR`'s `wal.restartOk` with `h.W = a.W`,
+`h.R = a.R`. (ii) changes the interim axiom `bootstrapCrashContract.law` (`CrashInterim.lean:140`; trust base) and
+adds rows to `bootOkR` (worker 94365971's area). Both are hard stops for this agent.
+
+**Recommendation** for the coordinator: approve (i)+(ii) as one packet-§3 tie (the code supports it: `Open` on the
+crashed area returns the area's names; the roots are the data directory's as at a first start), add (ii) as rows to
+`bootOkR`/`wal.restartOk` after 94365971 lands, then (a), (b), and `wp_proofRAt_keeps` (post: `srvBuiltRC .off …
+rnWalTokLK` ∗ `srvKeepRowP` ∗ `srvKeepGeo`, as `wp_proofGAtA_keeps`; `specArmC` then via `srvKeepRowP_rowG`). (a) and
+(b) can go first without the decision. Step (2) (`wp_proofC`'s `sorry`) not surveyed (context).
