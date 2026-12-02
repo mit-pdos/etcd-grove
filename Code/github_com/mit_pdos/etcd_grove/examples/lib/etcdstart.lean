@@ -1155,7 +1155,7 @@ noncomputable def Members.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "peerBase" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "peerBase"))
   (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "k"))
   (Let "pfx" (App (Val (GoInstruction (GoAlloc go.string))) (Var "pfx"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType Member.ty)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType Member.ty)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))
   (Let "ms" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Member.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
