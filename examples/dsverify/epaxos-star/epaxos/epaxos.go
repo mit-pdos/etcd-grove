@@ -649,10 +649,8 @@ func (r *Replica) bcastPreAccept(replica int32, instance int32) {
 // fastFailuresFor is EPaxos*'s e for n replicas, f failures and a requested fast quorum size
 // fastQuorum (Ryabinin, Gotsman, Sutra, OPODIS'25, arXiv 2511.02743, Sec. 2 and 4, Theorem 14):
 // the fast quorum is n - e, valid when 0 <= e <= f and n >= max(2e+f-1, 2f+1). It is
-// n - fastQuorum if that is valid, otherwise 1: the basic fast quorum of 2F replicas (the leader
-// included) for n = 2F+1, for which the simplified recovery (explicit prepare's sub-case 3) is
-// sound (EPaxos, SOSP'13, Sec. 4.4 and the tech report: the optimized quorum F + floor((F+1)/2)
-// needs the full recovery with TryPreAccept; fix_fq_test.go).
+// n - fastQuorum if that is valid, otherwise the largest valid e, min(f, floor((n-f+1)/2)): for
+// n = 2f+1, ceil((f+1)/2), the original EPaxos's optimized fast quorum f + floor((f+1)/2).
 func fastFailuresFor(n int, f int, fastQuorum int) int {
 	if fastQuorum > 0 {
 		e := n - fastQuorum
@@ -660,7 +658,11 @@ func fastFailuresFor(n int, f int, fastQuorum int) int {
 			return e
 		}
 	}
-	return 1
+	e := (n - f + 1) / 2
+	if e > f {
+		e = f
+	}
+	return e
 }
 
 // configureQuorums sets f (at most floor((n-1)/2), at least 0) and e (fastFailuresFor).

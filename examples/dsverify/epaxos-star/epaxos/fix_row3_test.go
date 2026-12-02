@@ -10,8 +10,14 @@ import "testing"
 // deps[4] = 0): the replies differ, slow path. The committed attributes are the union of the
 // replies (EPaxos Phase 1/2): the parent's mergeAttributes skips the leader's own row and x
 // commits with deps[0] = -1: x and y interfere and neither covers the other.
+//
+// EPaxos*: run with the 2F fast quorum (e = 1), whose thrifty PreAccepts reach 1, 2 and 3 as in
+// the schedule.
 func TestLeaderMergesItsOwnRow(t *testing.T) {
 	c := newCluster(t, 5)
+	for _, r := range c.r {
+		r.configureQuorums(2, 4)
+	}
 	c.propose(0, put(1, "a"), put(2, "b"))
 	delayed := c.take(instOf(0, 0))
 	c.propose(0, get(1))
@@ -27,6 +33,9 @@ func TestLeaderMergesItsOwnRow(t *testing.T) {
 	c.run(kind("PrepareReply"), to(1))
 	c.run(kind("PreAccept"), from(1), toAny(3, 4))
 	c.drop(kind("PreAccept"))
+	// EPaxos*: 1's recovery of y validates with its whole quorum {1, 2, 3} (Fig. 5 line 19)
+	c.settle(instOf(0, 1), among(1, 2, 3), kind("Validate"))
+	c.settle(instOf(0, 1), among(1, 2, 3), kind("ValidateOK"))
 	c.settle(instOf(0, 1), among(1, 3, 4))
 	if !committed(c.inst(1, 0, 1)) {
 		t.Fatalf("setup: 1 did not commit y: %s", instString(c.inst(1, 0, 1)))
