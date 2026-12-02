@@ -543,6 +543,42 @@ unconverted modules (a `Fin 3` or the word `model`, in `Model/GrN`'s import cone
   `Proto`, `Replica2`, `N`, `H*`, `B`, `X`, `S`, `Server`/`Rpc`/`Client`/`Cfg`, `StartInit`/`Start`,
   `examples` (plan item 3's order), then item 4 (the global instance removed, `WellFormed`).
 
+**Step 2 progress, item 3: Proto2, Proto2P, Replica2/State (2026-12-02, helper h99, branch
+`gryff-s2c/2026-12-02`).** Scope (the i76 lead, after #76 7340296203): convert only what EPaxos*'s
+recovery rebuild (milestone G1) will not replace: `Names`, `Proto2`, `Proto2P`, `Start` and the Go
+proofs; `PureT`/`PureA` stay as they are (already converted). `WellFormed` stays at 3 (item 4 not
+done: Upamanyu, #76 7338550652, 7339708466). `lake build Gryff` green at each commit.
+- **Ghost names:** `Proto2Names.trace : Nat → GName` (a `Fin nR` index coerces); the invariant's
+  three halves are `tracesAuth γ T := [∗list] k ∈ finRange nR, monoListAuthOwn (γ.s2.trace k) ½ (T k)`
+  (`Proto2/InvDefs`, with `tracesAuth_acc`: one replica's half out, back with any `T'` equal
+  elsewhere, and `tracesAuth_timeless`); `Proto2P/Ghost`'s `traces3` lemmas are
+  `tracesAuth_update`/`_agree`/`_lb`, generic; the 11 destructurings of `gryffInv2Body` take one
+  `Htr3` (no more re-packing). `Start` builds it with the transitional `tracesAuth_three`.
+- **Predictions:** `predsSet γ := ∃ ws : Fin nR → List w64, [∗list] i ∈ finRange nR, predIdIs γ i
+  (ws i)`; `preds_lookup`/`preds_get` generic (`ws3`, `fin3_cases` gone); `predsSet_intro` (three
+  named predictions) moved to `Server/Deploy`, transitional. `ids_update` over `List.range nR`.
+- **Converted (`[GrN]`, no `Fin 3`):** `Proto2/{InvDefs, Laws, Wire, Replica}`, all of `Proto2P`,
+  `Proto/{Wire, ClientLaws}` (`portId`/`peerRole` ids `< nR`; `ClientLaws` had no `Fin 3` but states
+  facts over `Label`: the order tool misses such files), `N/NetDefs`, `Replica2/State`, `S/Mono`
+  (`monos_lb`/`monos_le` for any `Fin n`, by `bigSepL_mem_acc`). `Proto2/Wire`'s `rid3` is `ridOfW`
+  (`% nR`). `Replica2/State`: `epaxosOwn`'s crt authorities over `finRange nR`, `crtInstance`/`conf`
+  of length `nR`, `aliveList k := (finRange nR).map (· ≠ k)` (`aliveList_length`), `recoverChanP`'s
+  `q < nR` (`X/Defs`' copies follow).
+- **Left at 3 in `Replica2/State`, for the Go-proof pass** (each a Go value the deployment sets from
+  `R.N`, so each changes with its users in `H*`/`B`/`N`/`X`/`Server`): `numReplicas`/`N ↦□ W64 3`,
+  `PreferredPeerOrder` as the 3-element list (N-9), `PeerAddrList`/`delayRPC` of length 3, the
+  `InstanceSpace` and `conflicts` rows (`isp`/`cfs` length 3).
+- **Transitional fixes added in unconverted files** (to go with them): `N/ConnSlots` and `B/BootLem`
+  rewrite `peers`/`aliveList` at `model.nR` by `decide`/`rfl`; `H2b/Bcast`, `H3/Bcast` use
+  `aliveList_length, model.nR_three`; `B/Loop` adds `nR_le_three` to an `omega`.
+- **Tools:** `/shared/tmp/zeldovich-proving-3/i76/h99/bin/{conv.py,order.py,lc1.sh,bg.sh}` (h85's,
+  `conv.py` no longer takes `open … model (names)` for an open of `model`).
+- **Next** (`order.py`): `N/StateLaws` (`dms.length = 3`, `nodup_finRange 3`), `N/SpecsDefs`,
+  `N/{Register, SendMsg, Recv, Listener, Reply}`, `B/{Resolve, Step, LockBoot, Loop, Run}`,
+  `Replica2/Specs`, `B/{Handler, BootLem}`, then `H*`, `X`, `Server`/`Rpc`/`Client`/`Cfg`, `StartInit`/
+  `Start`. The Go literals above are best done together with `R.N` in `B/NewReplica` (where the
+  replica is built) and its readers.
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about
