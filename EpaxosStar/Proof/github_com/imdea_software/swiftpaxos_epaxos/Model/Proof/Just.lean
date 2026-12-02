@@ -1320,7 +1320,7 @@ theorem jInv_step [LawfulEpCmd C] {S S' : Sys C} (hR : Reachable S) (hI : JInv S
     exact hI.apply rfl rfl rfl i _ _ hR' (fun hJ => hPropose_j hJ alive props)
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
-      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      (ballotInv_reachable S hR).net fr to m hnet.mem
     refine JInv.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl rfl rfl
       to _ _ hR' (fun hJ => hMsg_j hR' (hq to) (hv to) hJ (hid to) (hO.st to).1 alive m
         (fun vm hvm => ?_) (fun p hp => ?_) (fun am ham => ?_) (fun wm hwm => ?_))

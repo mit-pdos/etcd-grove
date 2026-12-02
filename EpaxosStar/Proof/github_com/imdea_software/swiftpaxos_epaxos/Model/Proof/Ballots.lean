@@ -269,18 +269,18 @@ theorem ballotInv_step {S S' : Sys C} (hI : BallotInv S) (hs : Step S S') : Ball
       simp only [upd_apply] at h
       split at h
       · subst fr'; simp only [upd_apply] at h; split at h
-        · subst to'; exact hI.net fr to m' (by rw [hnet]; exact List.mem_cons_of_mem _ h)
+        · subst to'; exact hI.net fr to m' (by exact hnet.mem_rest h)
         · exact hI.net _ _ m' h
       · exact hI.net _ _ m' h
     exact hMsg_ballots hI' to alive m (fun a ha => by
-      subst ha; exact hI.acc fr to a (hI.net fr to _ (by rw [hnet]; exact List.mem_cons_self ..)))
+      subst ha; exact hI.acc fr to a (hI.net fr to _ hnet.mem))
   | lose fr to m rest hnet =>
     refine ⟨hI.lb, hI.acc, hI.ev, ?_⟩
     intro fr' to' m' h
     simp only [upd_apply] at h
     split at h
     · subst fr'; simp only [upd_apply] at h; split at h
-      · subst to'; exact hI.net fr to m' (by rw [hnet]; exact List.mem_cons_of_mem _ h)
+      · subst to'; exact hI.net fr to m' (by exact hnet.mem_rest h)
       · exact hI.net _ _ m' h
     · exact hI.net _ _ m' h
   | recover i alive x _ _ _ =>

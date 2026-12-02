@@ -1033,7 +1033,7 @@ theorem payInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI0 : I
     rw [hx, ← hb]
     exact mem_apply_evs.mpr (Or.inr ⟨rfl, ho⟩)
   | deliver fr to alive m rest _ hnet =>
-    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
     have hI1 : PayInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) :=
       ⟨hI.st, hI.ev, hI.msg⟩
     refine hI1.apply to ?_

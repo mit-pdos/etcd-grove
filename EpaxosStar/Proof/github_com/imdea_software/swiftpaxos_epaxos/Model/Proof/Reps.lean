@@ -568,7 +568,7 @@ theorem repInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : S
     simp only [Sys.apply_rs, upd_apply] at hr
     split at hr
     · rename_i hji; subst hji
-      have hmem := hB.net fr j m (by rw [hnet]; exact List.mem_cons_self ..)
+      have hmem := hB.net fr j m hnet.mem
       cases m with
       | prepareReply p =>
         have hfr : p.acceptorId = fr := (hSf.msg fr j _ hmem).2 _ rfl
