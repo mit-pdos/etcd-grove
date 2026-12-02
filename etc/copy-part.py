@@ -401,7 +401,10 @@ GRYFF_STAR_PKGS = ["src." + p for p in ["fastrpc", "dlog", "state", "stats", "cl
 
 def gryffstar_roots(part):
     return [f"Proof.gryff.{p}.Base" for p in GRYFF_STAR_PKGS] + \
-        ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec"]
+        ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec",
+         # (G1.2) totality over the new model: the part's own `PureT/*` and `Pure/Totality`, and the
+         # copies they reach (`Pure.Run`, `PureL.Peel`, `PureT.Coord`)
+         "Proof.gryff.PureT.StepCoord"]
 
 
 def gryffstar_gen_init_paths():

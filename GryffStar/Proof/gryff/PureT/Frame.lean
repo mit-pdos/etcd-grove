@@ -1,0 +1,205 @@
+/-
+Ported from dsverify-lab examples/gryff/proof/GryffProof/PureT/Frame.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
+gryff-star (G1.2): the part's own (`Inv`'s new fields and message kinds).
+
+Unit A2 (totality): the invariant's frame. `SI` and `MInv` are monotone in the bounds and in the
+other replicas' steps (`Mono`); a global step whose replica step satisfies `Post` keeps `InvC`;
+the initial configuration satisfies it.
+-/
+module
+
+public import GryffStar.Proof.gryff.PureT.Inv
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial.gryff.pure.tot
+
+open model kahn
+
+variable [GrN]
+
+theorem Mono.refl (r : Fin nR) (s : RState) : Mono r s s where
+  id := rfl
+  used := fun _ h => h
+  crt := Nat.le_refl _
+  inst := fun _ _ h => h
+  wt := fun _ _ _ h => h
+
+theorem Mono.trans {r : Fin nR} {s1 s2 s3 : RState} (h1 : Mono r s1 s2) (h2 : Mono r s2 s3) :
+    Mono r s1 s3 where
+  id := h2.id.trans h1.id
+  used := fun p h => h2.used p (h1.used p h)
+  crt := Nat.le_trans h1.crt h2.crt
+  inst := fun q i h => h2.inst q i (h1.inst q i h)
+  wt := fun rid cid hu h => h2.wt rid cid (h1.used _ hu) (h1.wt rid cid hu h)
+
+theorem InstB.mono {P P' : Fin nR → Nat} (hP : ∀ q, P q ≤ P' q) {q i : w32} (h : InstB P q i) :
+    InstB P' q i := by
+  obtain ⟨q', h1, h2⟩ := h; exact ⟨q', h1, Nat.lt_of_lt_of_le h2 (hP q')⟩
+
+theorem SI.mono {P P' : Fin nR → Nat} {r : Fin nR} {s : RState} (h : SI P r s)
+    (hP : ∀ q, P q ≤ P' q) : SI P' r s where
+  id := h.id
+  lcrt := h.lcrt
+  lcut := h.lcut
+  lconf := h.lconf
+  nreq := h.nreq
+  budget := h.budget
+  crt := fun q => Nat.le_trans (h.crt q) (hP q)
+  inst := fun q i c hc => ⟨(h.inst q i c hc).1.mono hP, (h.inst q i c hc).2⟩
+  cut := h.cut
+  conf := h.conf
+  propQ := h.propQ
+  usedPos := h.usedPos
+  coord := h.coord
+  wr := h.wr
+  pq := h.pq
+
+theorem MInvE.mono {P P' : Fin nR → Nat} (hP : ∀ q, P q ≤ P' q) {r : Fin nR} {m : Msg}
+    (h : MInvE P r m) : MInvE P' r m := by
+  cases m <;> simp only [MInvE] at h ⊢
+  case preAccept m => exact ⟨h.1, h.2.1.mono hP, h.2.2⟩
+  case preAcceptReply m => exact h.mono hP
+  case accept m => exact ⟨h.1, h.2.1.mono hP, h.2.2⟩
+  case acceptReply m => exact h.mono hP
+  case commit m => exact ⟨h.1.mono hP, h.2⟩
+  case prepare m => exact ⟨h.1, h.2.mono hP⟩
+  case prepareReply m => exact ⟨h.1.mono hP, h.2⟩
+  case validate m => exact ⟨h.1, h.2.1.mono hP, h.2.2⟩
+  case validateOK m => exact ⟨h.1.mono hP, h.2⟩
+  case waiting m => exact h.mono hP
+  case executed m => exact h.mono hP
+  case executeOverwrite m => exact h.mono hP
+
+section
+variable {st st' : Fin nR → RState} (hM : ∀ k, Mono k (st k) (st' k))
+include hM
+
+theorem WK.mono {q : Fin nR} {rid cid : w32} (h : WK st q rid cid) : WK st' q rid cid :=
+  ⟨h.1, (hM q).used _ h.2.1, (hM q).wt rid cid h.2.1 h.2.2⟩
+
+theorem MInv.mono {P P' : Fin nR → Nat} (hP : ∀ q, P q ≤ P' q) {r : Fin nR} {m : Msg}
+    (h : MInv P st r m) : MInv P' st' r m := by
+  cases m
+  case write2 m => obtain ⟨a, q, b, c⟩ := h; exact ⟨a, q, b, c.mono hM⟩
+  case write2Reply m => exact WK.mono hM h
+  case read1 m => exact h
+  case read2 m => exact h
+  case read1Reply m => exact h
+  case read2Reply m => exact h
+  case write1 m => exact h
+  case write1Reply m => exact h
+  all_goals exact MInvE.mono (r := r) hP (by simpa only [MInv] using h)
+
+end
+
+theorem upd_self (st : Fin nR → RState) (r : Fin nR) (s' : RState) : upd st r s' r = s' := by
+  simp [upd]
+
+theorem upd_ne (st : Fin nR → RState) {r j : Fin nR} (s' : RState) (h : j ≠ r) :
+    upd st r s' j = st j := by
+  simp [upd, h]
+
+theorem mono_upd {st : Fin nR → RState} {r : Fin nR} {s' : RState} (h : Mono r (st r) s') :
+    ∀ k, Mono k (st k) (upd st r s' k) := by
+  intro k
+  by_cases hk : k = r
+  · subst hk; rw [upd_self]; exact h
+  · rw [upd_ne _ _ hk]; exact Mono.refl _ _
+
+theorem Pf_upd_le {st : Fin nR → RState} {r : Fin nR} {s' : RState} (h : Mono r (st r) s') :
+    ∀ q, Pf st q ≤ Pf (upd st r s') q := by
+  intro q
+  by_cases hq : q = r
+  · subst hq; simp only [Pf, upd_self]; exact h.crt
+  · simp only [Pf, upd_ne _ _ hq]; exact Nat.le_refl _
+
+/-! ## A global step keeps the invariant -/
+
+theorem sentTo_mem {j : Fin nR} {o : List Out} {m : Msg} (h : m ∈ sentTo gNet j o) :
+    Out.send j m ∈ o := by
+  simp only [sentTo] at h
+  obtain ⟨x, hx, hm⟩ := List.mem_filterMap.1 h
+  match x with
+  | .send d m' =>
+    by_cases hd : d = j
+    · subst hd; simp at hm; cases hm; exact hx
+    · simp [hd] at hm
+  | .ext _ => simp at hm
+
+theorem invC_step {c c' : Cfg gNet} {r : Fin nR} {e : Ev} {x : List Ext} (hI : InvC c)
+    (hs : GStep c r e c' x)
+    (hpost : ∀ s' o, stepR r (c.st r) e = .ok (s', o) → Post c.st r (s', o)) : InvC c' := by
+  obtain ⟨s', o, hst, _, _, hc1, hc2⟩ := hs
+  have hst' : stepR r (c.st r) e = .ok (s', o) := by
+    simp only [gNet, gStep, StepRes.toOption] at hst
+    revert hst; cases stepR r (c.st r) e <;> simp [Except.toOption]
+    all_goals (intro a b; subst a; subst b; rfl)
+  obtain ⟨hM, hSI, hO⟩ := hpost s' o hst'
+  have hcst : c'.st = upd c.st r s' := by
+    rw [hc1]; rfl
+  have hP := Pf_upd_le hM
+  have hMk := mono_upd hM
+  refine ⟨?_, ?_⟩
+  · intro j
+    rw [hcst]
+    by_cases hj : j = r
+    · subst hj; simpa [upd] using hSI
+    · have : upd c.st r s' j = c.st j := upd_ne _ _ hj
+      rw [this]; exact (hI.1 j).mono hP
+  · intro j m hm
+    rw [hcst]
+    rw [hc2] at hm
+    simp only at hm
+    rcases List.mem_append.1 hm with hm | hm
+    · have hold : m ∈ c.inflight j := by
+        split at hm
+        · cases hrecv : gNet.recv e with
+          | none => rw [hrecv] at hm; exact hm
+          | some m0 => rw [hrecv] at hm; exact List.mem_of_mem_erase hm
+        · exact hm
+      exact (hI.2 j m hold).mono hMk hP
+    · exact hO _ (sentTo_mem hm)
+
+/-! ## The initial configuration -/
+
+theorem invC_init : InvC (Cfg.init gNet) := by
+  refine ⟨?_, ?_⟩
+  · intro r
+    have hst : (Cfg.init gNet).st r = RState.init r.val := rfl
+    rw [hst]
+    have hid : (RState.init r.val).id = rid32 r := rfl
+    have hcrt : ∀ q : Fin nR, (RState.init r.val).crt (rid32 q) = 0 := by
+      intro q
+      simp [RState.init, RState.crt, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+      split <;> rfl
+    have hcut : ∀ q : Fin nR, (RState.init r.val).cut (rid32 q) = -1 := by
+      intro q; have := q.isLt; have := nR_le_three
+      show ([-1, -1, -1, -1, -1] : List w32).getD (rid32 q).toNat 0 = -1
+      rw [rid32_toNat]; rcases q with ⟨_|_|_|q, hq⟩ <;> first | rfl | omega
+    exact {
+      id := hid
+      lcrt := by simp [RState.init]
+      lcut := rfl
+      lconf := by simp [RState.init]
+      nreq := by simp [RState.init]
+      budget := by rw [hcrt r]; simp [RState.init]
+      crt := fun q => by rw [hcrt q]; simp
+      inst := fun q i c h => by simp [RState.init] at h
+      cut := fun q => Or.inl (hcut q)
+      conf := fun q hi h => by
+        simp [RState.init, RState.confAt, List.getD_eq_getElem?_getD] at h
+      propQ := fun p h => by simp [RState.init] at h
+      usedPos := fun p h => by simp [RState.init] at h
+      coord := {
+        oreq := fun k o h => by simp [RState.init, AMap.get?, List.lookup] at h
+        wops := fun e h => by simp [RState.init] at h
+        wopsN := fun e h => by simp [RState.init] at h
+        rops := fun id rop h => by simp [RState.init, AMap.get?, List.lookup] at h }
+      wr := fun e h => by simp [RState.init] at h
+      pq := ⟨[], ⟨List.nodup_nil, fun _ _ => by simp [RState.init, pl]⟩, by simp [SumOn, RState.init]⟩ }
+  · intro r m h; simp [Cfg.init] at h
+
+end Perennial.gryff.pure.tot
