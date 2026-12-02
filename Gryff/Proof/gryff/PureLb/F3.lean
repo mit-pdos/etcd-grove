@@ -122,7 +122,7 @@ theorem readTag_some {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' :
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp [sendAll_three] at hx
+      · simp [sendAll] at hx
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx
     | some w =>
@@ -158,7 +158,7 @@ theorem readReply_same_v {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx1
-      · simp [sendAll_three] at hx1
+      · simp [sendAll] at hx1
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx1
     | some w =>
