@@ -57,7 +57,7 @@ theorem apiMeth_svcKE {A R AV RV : Type} [TypedPointsto (GF := GF) A] [TypedPoin
   ipureintro; exact Hl
 
 /-- **The API's receiver laws for the world's wrapped spec**, to who knows the draw `n`. -/
-theorem apiRcvLaws_svcK (P : IProp GF) (s : Loc) (K : HK GF) (n : Nat)
+theorem apiRcvLaws_svcK (P : IProp GF) (s : Loc) (K : HCluster GF) (n : Nat)
     (L : ApiRcvLaws (GF := GF) P s (apiSvc (K.γs n) (K.fcs n))) :
     ApiRcvLaws (GF := GF) iprop(P ∗ chosen K.γc n) s (apiSvcK K) where
   enc_AddNonvoter := encOf_svcKE _ _ _ _ _ (fun _ h => h.2.2 (by simp))

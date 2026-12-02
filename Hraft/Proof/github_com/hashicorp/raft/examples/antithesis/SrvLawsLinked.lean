@@ -58,7 +58,7 @@ namespace github_com.hashicorp.raft.examples.antithesis
 
 open EtcdGrove EtcdGrove.HraftTrace EtcdGrove.HraftAnt EtcdGrove.HraftCheck EtcdGrove.HraftSim
 open github_com.hashicorp.raft github_com.hashicorp.raft.gprot github_com.hashicorp.raft.proto
-open github_com.hashicorp.raft.examples.hraftnet (HK sidOf sidsUpTo sidsUpTo_nodup)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster sidOf sidsUpTo sidsUpTo_nodup)
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -116,7 +116,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   tieC := fun i g => tieCF N.γ i g
 
 /-- The start's choices at the concrete `LawCh`. -/
-abbrev antTc (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
+abbrev antTc (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) : SrvT GF :=
   antT K D N (antCh D N h γr γo γd) h
 
@@ -291,7 +291,7 @@ theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γT γC 
   iintro H
   iexact H
 
-theorem antTc_wa (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
+theorem antTc_wa (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) : (antTc K D N h γr γo γd).wa = antWa N.γ N.γg := rfl
 
 theorem tcOf_rc (T : SrvT GF) (j : w64) (rc : RCtx GF) : (tcOf T j rc).rc = rc := rfl
@@ -300,7 +300,7 @@ theorem gprotN_antN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑antN := by
   unfold gprotN antN; solve_ndisj
 
 /-- (helper sl) The store laws' hypotheses at server `k + 1` and raft context `rc` with the deployment's hooks. -/
-theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo : SID → GName) (γd : SID → RoleD)
+theorem antSlHyp (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo : SID → GName) (γd : SID → RoleD)
     (k : Nat) (rc : RCtx GF) (hhk : rc.hk = (antTc K D N h.2.2.2 γr γo γd).hk)
     (hik : (antTc K D N h.2.2.2 γr γo γd).ac.ids[k]? = some (sidOf (W64 ((k + 1 : Nat) : Int))))
     (hk64 : k + 1 < 2 ^ 64) (hsz : AntSizes (antTc K D N h.2.2.2 γr γo γd).ac)
@@ -335,7 +335,7 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
 /-- **The laws at server `k + 1`** (`antRcLaws` at the concrete choices), from the open ones: the boot's law at
 the readiness token; from it, `rcInit` and the crash token, the role invariant and the crash token's invariant
 allocated, and every other law, proved or open. -/
-theorem ant_rcLawsC (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg)
+theorem ant_rcLawsC (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg)
     (γr γo : SID → GName) (γd : SID → RoleD) (hD : hraft_ant.wellFormed D) (hkit : D.cluster = K.D) (hγK : N.γg = K.γs K.D.ns)
     (hcp : N.γg.cp = antCp) (k : Nat) (hk : k < K.D.ns) :
     antInv (antTc K D N h.2.2.2 γr γo γd).ac ∗ gprot.Inv N.γg ⊢
@@ -579,7 +579,7 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 set_option maxHeartbeats 2000000 in
 /-- The concrete choices made at the start's heap are those made at any machine's (they name no heap-local
 state). -/
-theorem antTc_heap (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
+theorem antTc_heap (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
     (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) :
     antTc (hG := heapAt Lexts Lheap Lgs Lthr Lcr) K D N h γr γo γd = antTc (hG := hG) K D N h γr γo γd := by

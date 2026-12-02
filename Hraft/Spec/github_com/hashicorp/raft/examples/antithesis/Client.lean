@@ -28,7 +28,7 @@ open github_com.hashicorp.raft.examples.hraftnet github_com.mit_pdos.etcd_grove.
 /-- `Client(d, c)`, `d` the Go value of a well-formed traced deployment `D` whose kit is the start's
 `K.D`, `c` one of its clients: the kit's client (`hraftnet.Client.spec`'s share), after `WellFormed`. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.Client.spec : Prop :=
-  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.antithesis.Deployment) (D : hraft_ant.Deployment)
+  ∀ (K : HCluster GF) (dv : github_com.hashicorp.raft.examples.antithesis.Deployment) (D : hraft_ant.Deployment)
     (c N : Nat),
     D.cluster = K.D → hraft_ant.wellFormed D → c < K.D.nc → N < 2 ^ 22 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
@@ -36,7 +36,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.Client.spec : Prop :=
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
         hraft_ant.deployRepr dv D ∗
-        ⌜kitAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
+        ⌜clusterAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
         ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
         remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (K.D.clients.getD c go!"") ∗
         ⌜ρ.bud (K.D.clients.getD c go!"") = some N ∧ receiptBound GF ≤ 2 ^ 64⌝ }}

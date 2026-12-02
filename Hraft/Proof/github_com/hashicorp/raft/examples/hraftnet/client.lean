@@ -47,7 +47,7 @@ set_option goose.wp.extras true
 
 /-- Client `c`'s system at its address `a`: a `*Sys` of client `c`, its connections, a server, its count
 `seq` with the counter `seqOwn` at `seq + 1`, at most the calls `m` the address served. -/
-def sysTok (K : HK GF) (c : Nat) (a : GoString) (sys : GoInterface) : IProp GF :=
+def sysTok (K : HCluster GF) (c : Nat) (a : GoString) (sys : GoInterface) : IProp GF :=
   iprop(∃ (s : Loc) (sv : Sys) (m : Nat), ⌜sys = interface.mkOk (go.GoType.PointerType Sys.ty) #s⌝ ∗
     s ↦ sv ∗ ⌜sv.c' = W64 (c : Int) ∧ 1 ≤ uint.nat sv.j' ∧ uint.nat sv.j' ≤ K.D.ns ∧ uint.nat sv.seq' ≤ m⌝ ∗
     sysConns K sv.conns' ∗ seqOwn K.g c (uint.nat sv.seq' + 1) ∗ budUsed (Gg := hG.goose_globalGS) a m)

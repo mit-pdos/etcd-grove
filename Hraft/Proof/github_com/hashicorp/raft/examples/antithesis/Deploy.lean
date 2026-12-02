@@ -25,7 +25,7 @@ and the machines' vocabulary (`ServerDefs`, `OrchDefs`, `CollDefs`, `DrawDefs`; 
   names (`antPre_start`), the rpc world (`antSSOf`: the traced transport's `RaftRPC` and the kit's `API` at the
   server addresses, the report service at the collector's), the listeners, the kit's draw invariant (`drawInv`,
   undrawn), and **the traced draw's invariant** (`antDraw`): its draw (`ant_draw_deploy`, the kit's draw moved
-  to the whole cluster with its tokens, `frInv_initE`, `kitQ_linStep`, the laws) made by whichever machine first
+  to the whole cluster with its tokens, `frInv_initE`, `clusterQ_linStep`, the laws) made by whichever machine first
   has two receipts; each machine's claim on it.
 -/
 module
@@ -55,10 +55,10 @@ open EtcdGrove EtcdGrove.HraftTrace EtcdGrove.HraftAnt EtcdGrove.HraftCheck Etcd
   EtcdGrove.HraftCollect
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.hashicorp.raft github_com.hashicorp.raft.gprot github_com.hashicorp.raft.proto
-open github_com.hashicorp.raft.examples.hraftnet (HK kitAPI apiSvcK sidOf sidsUpTo bootSrvs chosen srvsOf
+open github_com.hashicorp.raft.examples.hraftnet (HCluster clusterAPI apiSvcK sidOf sidsUpTo bootSrvs chosen srvsOf
   drawInv drawTok shareTok drawN keysMap bigSepM_keysMap seqs0 seqs0_split seqBound_seqs0 rpcLis_set_all
-  srvA_idx srvA_getD clients_getD regR regS HIn orchBud kitPre idInv seqOwn kit_start kitFC frInv_initE
-  kitQ_linStep range'_get drawInv_alloc sidsUpTo_nodup sidsUpTo_ne_nil sidsUpTo_length sidOf_mem_sidsUpTo
+  srvA_idx srvA_getD clients_getD regR regS HIn orchBud clusterPre idInv seqOwn cluster_start clusterFC frInv_initE
+  clusterQ_linStep range'_get drawInv_alloc sidsUpTo_nodup sidsUpTo_ne_nil sidsUpTo_length sidOf_mem_sidsUpTo
   srvsOkIn_bootSrvs srvVoters_bootSrvs)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (raftSvc svcName)
 
@@ -132,7 +132,7 @@ abbrev antAC (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF) (h : N.γg.c
 /-- **The start's choices the servers share** (`SrvT`): the kit's names, the report protocol's context,
 the hooks, the wire's annotations, each server's report state (`antRV`), role ghost and request in
 flight. -/
-abbrev antT (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF)
+abbrev antT (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF)
     (h : N.γg.cfgFixed = true) : SrvT GF :=
   ⟨K, antAC D N ch h, antHooks N.γ N.γa ch, ch.wa, ch.R, ch.roleR, ch.flightR, ch.cellR, ch.ext, ch.rcInit⟩
 
@@ -180,7 +180,7 @@ def antSrvLaws.law : Prop :=
     [GoGlobalContext] [hG : HeapGS HasLC.hasLC GF] [go.Semantics] [NetProtoGS]
     [github_com.hashicorp.raft.Assumptions] [github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
     [ReceiptBoundLe GF (2 ^ 62)]
-    (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg),
+    (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg),
     hraft_ant.wellFormed D → D.cluster = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp →
     ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit (hG := hG) N ch i) ∗ □ ch.ext ∗
       ⌜∀ j o, ch.elect.pvSt j o = pvStA N.γ j o⌝ ∗
@@ -303,7 +303,7 @@ theorem ant_srvArm (T : SrvT GF) (γa : SID → GName) (D : hraft_ant.Deployment
 
 /-- **Server `j`'s piece of the draw** (`srvPiece`), from its package of the drawn protocols (`antSrvPkg`) and
 the prover's first tracer state (`chInit`). -/
-theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
+theorem ant_piece (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm)
     (ch : LawCh GF) (h : RunNames D N.γg) (j : Nat) :
     antSrvPkg (antAC D N ch h.2.2.2) N.γa (sidOf (W64 (j : Int))) ∗ chInit N ch (sidOf (W64 (j : Int))) ⊢
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
@@ -368,7 +368,7 @@ variable [csem : github_com.hashicorp.raft.examples.antithesis.collector.Assumpt
 
 /-- The kit's names of the run: every size's protocol the run's one `γg`. -/
 abbrev antK (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (γg : GNames) (hcp : γg.cp = antCp)
-    (γc : GName) (g : hraftnet.KG) (fr : GName) (W : net.rpc.RpcWorld GF) (sh : GName) : HK GF :=
+    (γc : GName) (g : hraftnet.KG) (fr : GName) (W : net.rpc.RpcWorld GF) (sh : GName) : HCluster GF :=
   ⟨D.cluster, hD.1, γc, fun _ => γg, g, fr, W, sh, fun _ d hd => by rw [hcp]; exact hd⟩
 
 /-- **The world's services**, of the start's choices `T0`: at server `j`'s address the traced transport's
@@ -425,7 +425,7 @@ theorem drawKs_get (n j : Nat) (hj : 1 ≤ j ∧ j ≤ n) : (drawKs n)[j]? = som
 
 /-- **The draw** (whichever machine first has a credit and two receipts): raft's invariant and the report
 protocol's (`ant_draw_deploy`), the kit's draw moved to the whole cluster (its tokens kept in it), the FSMs'
-frontier (`frInv_initE`, `kitQ_linStep`), the laws, and every piece. -/
+frontier (`frInv_initE`, `clusterQ_linStep`), the laws, and every piece. -/
 theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : AntNm) (ch : LawCh GF)
     (h : RunNames D N.γg) (hcp : N.γg.cp = antCp) (γc : GName) (g : hraftnet.KG) (fr : GName)
     (W : net.rpc.RpcWorld GF) (sh γt : GName) :
@@ -434,7 +434,7 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
       antPre N.γ N.γa N.γg.srvs (List.replicate D.cluster.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
         (HraftSim.bootV N.γg.g) ∗
       ([∗list] i ∈ N.γg.srvs, chInit N ch i) ∗
-      kitPre g ∗ monoListAuthOwn (A := proto.Entry) fr 1 [] ∗ drawTok (antK D hD N.γg hcp γc g fr W sh) ∗
+      clusterPre g ∗ monoListAuthOwn (A := proto.Entry) fr 1 [] ∗ drawTok (antK D hD N.γg hcp γc g fr W sh) ∗
       ([∗list] j ∈ List.range' 1 D.cluster.ns, shareTok (antK D hD N.γg hcp γc g fr W sh) j) ⊢
     |={⊤ \ ↑antDrawN}=> drawnSt (drawPs (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2))
       (drawQ (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) D) γt (drawKs D.cluster.ns) := by
@@ -445,14 +445,14 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
   · iframe Hpre Hr Hant
   imod frInv_initE (⊤ \ ↑antDrawN) N.γg g fr $$ [HI Hops Hkp Hfr] with #Hfi
   · iframe HI Hops Hkp Hfr
-  ihave #Hls0 := kitQ_linStep (GF := GF) N.γg g fr
-  ihave #Hfi1 := (show hraftnet.service.frInv (GF := GF) N.γg (kitFC N.γg g fr) ⊢
+  ihave #Hls0 := clusterQ_linStep (GF := GF) N.γg g fr
+  ihave #Hfi1 := (show hraftnet.service.frInv (GF := GF) N.γg (clusterFC N.γg g fr) ⊢
       hraftnet.service.frInv ((antK D hD N.γg hcp γc g fr W sh).γs D.cluster.ns) ((antK D hD N.γg hcp γc g fr W sh).fcs D.cluster.ns)
     from .rfl) $$ Hfi
-  ihave #Hfi2 := (show hraftnet.service.frInv (GF := GF) N.γg (kitFC N.γg g fr) ⊢
+  ihave #Hfi2 := (show hraftnet.service.frInv (GF := GF) N.γg (clusterFC N.γg g fr) ⊢
       hraftnet.service.frInv (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2).γ
         (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2).fc from .rfl) $$ Hfi
-  ihave #Hls := (show hraftnet.service.linStep (GF := GF) N.γg (kitFC N.γg g fr) ⊢
+  ihave #Hls := (show hraftnet.service.linStep (GF := GF) N.γg (clusterFC N.γg g fr) ⊢
       hraftnet.service.linStep (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2).γ
         (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2).fc from .rfl) $$ Hls0
   -- the kit's draw, at the whole cluster
@@ -521,8 +521,8 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
 
 /-- Client machine `c`'s share of the start (`antithesis.Client.spec`'s precondition but its packages' facts,
 net/rpc's codec and the deployment's value). -/
-def antCliShare [ρ : RemoteGS] (K : HK GF) (c : Nat) : IProp GF :=
-  iprop(⌜kitAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
+def antCliShare [ρ : RemoteGS] (K : HCluster GF) (c : Nat) : IProp GF :=
+  iprop(⌜clusterAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
     ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (K.D.clients.getD c go!"") ∗
     ⌜ρ.bud (K.D.clients.getD c go!"") = some orchBud⌝)
@@ -576,7 +576,7 @@ listeners, the kit's draw invariant and the traced draw's, and every machine's s
 theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) :
     ⊢ regCtx (Gg := hG.goose_globalGS) -∗
       ([∗list] a ∈ D.cluster.addrs ++ [D.collector], addrUnset (Gg := hG.goose_globalGS) a) ={⊤}=∗
-      ∃ (ρ : RemoteGS) (K : HK GF) (γp : PendNames) (T : SrvT GF), ⌜K.D = D.cluster ∧ T.K = K⌝ ∗
+      ∃ (ρ : RemoteGS) (K : HCluster GF) (γp : PendNames) (T : SrvT GF), ⌜K.D = D.cluster ∧ T.K = K⌝ ∗
         orchShare (ρ := ρ) K γp ∗
         ([∗list] c ∈ List.range D.cluster.nc, antCliShare (ρ := ρ) K c) ∗
         ([∗list] j ∈ List.range' 1 D.cluster.ns, antSrvShare T D j) ∗
@@ -591,7 +591,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   -- remote's and the kit's clients' state
   imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ D.cluster.clients orchBud hKD.clients_nodup
     with ⟨%ρ, %Hρ, #Hmap, Hunits⟩
-  imod kit_start (GF := GF) D.cluster.nc (seqs0 D.cluster.nc) hKD.nc_le (seqBound_seqs0 D.cluster.nc)
+  imod cluster_start (GF := GF) D.cluster.nc (seqs0 D.cluster.nc) hKD.nc_le (seqBound_seqs0 D.cluster.nc)
     with ⟨%g, -, Hkp, Hst, #Hid, Hseqs⟩
   have hv : ghostVar (GF := GF) (A := hraftnet.service.Reg) g.st (1 : Qp).half [] ⊢
       (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState

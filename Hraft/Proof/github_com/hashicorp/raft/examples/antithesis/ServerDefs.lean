@@ -14,7 +14,7 @@ What the traced server program (`server.go`: `Server`, `server`) is specified wi
   tracer's ghost state: the sink's report state `R`, the role last reported `roleR`, the request in flight
   `flightR`;
 * `antSS T`: the world's services at the servers' addresses: `RaftRPC` is the traced transport's
-  (`raftSvc` over `wa`), `API` the kit's (`apiSvcK`), nothing else; it gives the clients' `kitAPI`;
+  (`raftSvc` over `wa`), `API` the kit's (`apiSvcK`), nothing else; it gives the clients' `clusterAPI`;
 * `srvLaws T i` (persistent): **the hypotheses on the start's choices** the server program relies on,
   for every raft context `rc` of server `i` with the hooks `hk`, no snapshot, the kit's snapshots' `snapP`:
   raft's response and role laws (`respLaw`, `roleLaw`, `NewRaft`'s premises), and the tracer's caller laws
@@ -57,14 +57,14 @@ namespace github_com.hashicorp.raft.examples.antithesis
 
 open EtcdGrove EtcdGrove.HraftTrace EtcdGrove.HraftAnt
 open github_com.hashicorp.raft github_com.hashicorp.raft.gprot github_com.hashicorp.raft.proto
-open github_com.hashicorp.raft.examples.hraftnet (HK kitSS kitAPI apiSvcK sidOf sidsUpTo bootSrvs chosen)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster clusterSS clusterAPI apiSvcK sidOf sidsUpTo bootSrvs chosen)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (raftSvc svcName)
 
 /-- **The start's choices the traced servers share**: the kit's names, the report protocol's context, raft's
 hooks, the wire's annotations, and per server its tracer's ghost state (the sink's report state, the role last
 reported, the request in flight). -/
 structure SrvT (GF : BundledGFunctors) [GooseExts] where
-  K : HK GF
+  K : HCluster GF
   ac : AntCtx GF
   hk : RaftHooks GF
   wa : SID → ChanAnn GF
@@ -107,7 +107,7 @@ def antSS (T : SrvT GF) : Prop :=
        else if svc = go!"API" then some (apiSvcK T.K) else none)
 
 /-- The clients see the kit's API at the servers' addresses. -/
-theorem antSS_api (T : SrvT GF) (h : antSS T) : kitAPI T.K := by
+theorem antSS_api (T : SrvT GF) (h : antSS T) : clusterAPI T.K := by
   intro j h1 h2
   rw [h j go!"API" h1 h2, if_neg (by decide), if_pos rfl]
 

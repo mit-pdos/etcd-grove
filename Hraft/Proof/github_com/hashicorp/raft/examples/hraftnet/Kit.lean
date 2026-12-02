@@ -9,7 +9,7 @@
   get in any way a read of the whole list.
 * **The far side's store** `regR g` (`remote.RBase`): the list's state is the half of the ghost
   variable `g` the clients' state at the frontier keeps the other half of (`KitQ.lean`), the update's
-  mask `kitE` (the frontier's invariant and the clients' escrow), the Go values and bytes `Codec()`'s.
+  mask `clusterE` (the frontier's invariant and the clients' escrow), the Go values and bytes `Codec()`'s.
 -/
 module
 
@@ -150,7 +150,7 @@ end vals
 def escN : Namespace := nroot.@"hraftesc"
 
 /-- The mask of the store's update: the frontier's invariant and the escrow. -/
-def kitE : CoPset := ↑service.frN ∪ ↑escN
+def clusterE : CoPset := ↑service.frN ∪ ↑escN
 
 section base
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
@@ -161,7 +161,7 @@ file header). -/
 def regR (g : GName) : RBase GF service.Reg HIn HIn HOut where
   B := regB
   sysState st := ghostVar (A := service.Reg) g (1 : Qp).half st
-  Eop := kitE
+  Eop := clusterE
   iv i := inV i.1
   ov o := outV o.1
   unk _ := unkV

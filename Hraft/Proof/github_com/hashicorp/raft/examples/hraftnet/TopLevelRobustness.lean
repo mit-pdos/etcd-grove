@@ -47,7 +47,7 @@ variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashic
 
 /-- Machine `i`'s share (`machines`' numbering, `nc` clients): the orchestrator's, client `i - 1`'s,
 server `i - nc`'s. -/
-def kitPs [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (nc : Nat) : Nat → IProp GF := fun i =>
+def clusterPs [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) (nc : Nat) : Nat → IProp GF := fun i =>
   if i = 0 then orchShare K γp else if i ≤ nc then cliShare K (i - 1) else srvShare K (i - nc)
 
 /-- A big separating conjunction over `List.range n` as one over the list `(List.range n).map f`,
@@ -69,29 +69,29 @@ theorem range'_one_bigSepL (n : Nat) (Φ : Nat → IProp GF) :
   rw [List.range'_eq_map_range, BigSepL.bigSepL_map]
 
 /-- **The shares' list, by machine** (`machines d σ` with `d`'s `nc` clients and `ns` servers). -/
-theorem kitPs_split [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (d : hraft_dist.Deployment)
+theorem clusterPs_split [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) (d : hraft_dist.Deployment)
     (σ : Nat → state) :
     orchShare K γp ∗ ([∗list] c ∈ List.range d.clients.length, cliShare K c) ∗
       ([∗list] j ∈ List.range' 1 d.servers.length, srvShare K j) ⊢
-      [∗list] i ↦ _m ∈ hraft_dist.machines d σ, kitPs K γp d.clients.length i := by
+      [∗list] i ↦ _m ∈ hraft_dist.machines d σ, clusterPs K γp d.clients.length i := by
   iintro ⟨Ho, Hcs, Hss⟩
   ihave Hss := range'_one_bigSepL d.servers.length (fun j => srvShare K j) $$ Hss
   rw [hraft_dist.machines_eq]
   iapply BigSepL.bigSepL_cons.2
   isplitl [Ho]
-  · simp only [kitPs, ↓reduceIte]; iexact Ho
+  · simp only [clusterPs, ↓reduceIte]; iexact Ho
   iapply BigSepL.bigSepL_append.2
   isplitl [Hcs]
   · iapply (bigSepL_range_map d.clients.length _ (fun c => cliShare K c)
-      (fun k _ => kitPs K γp d.clients.length (k + 1)) (fun k hk => by
-        show cliShare K k ⊢ kitPs K γp d.clients.length (k + 1)
-        unfold kitPs
+      (fun k _ => clusterPs K γp d.clients.length (k + 1)) (fun k hk => by
+        show cliShare K k ⊢ clusterPs K γp d.clients.length (k + 1)
+        unfold clusterPs
         rw [if_neg (by omega), if_pos (by omega), show k + 1 - 1 = k by omega])) $$ Hcs
   · rw [List.length_map, List.length_range]
     iapply (bigSepL_range_map d.servers.length _ (fun k => srvShare K (1 + k))
-      (fun k _ => kitPs K γp d.clients.length (k + d.clients.length + 1)) (fun k hk => by
-        show srvShare K (1 + k) ⊢ kitPs K γp d.clients.length (k + d.clients.length + 1)
-        unfold kitPs
+      (fun k _ => clusterPs K γp d.clients.length (k + d.clients.length + 1)) (fun k hk => by
+        show srvShare K (1 + k) ⊢ clusterPs K γp d.clients.length (k + d.clients.length + 1)
+        unfold clusterPs
         rw [if_neg (by omega), if_neg (by omega),
           show k + d.clients.length + 1 - d.clients.length = 1 + k by omega])) $$ Hss
 
@@ -116,7 +116,7 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
     iintro #Hreg Hs -
     imod hraft_start (hG := atStart lctx G) d hD $$ Hreg Hs with ⟨%ρ, %K, %γp, %hKD, Ho, Hcs, Hss⟩
     imodintro
-    iexists kitPs (hG := atStart lctx G) (ρ := ρ) K γp d.clients.length
+    iexists clusterPs (hG := atStart lctx G) (ρ := ρ) K γp d.clients.length
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
@@ -131,25 +131,25 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
         have := htb.threadBound_le; constructor <;> omega
       rcases hraft_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨k, hk, rfl, rfl⟩
-      · simp only [kitPs, ↓reduceIte]
+      · simp only [clusterPs, ↓reduceIte]
         iintro HP Hgs -
         rw [← hKD]
         iapply (wp_orchProg EtcdGrove.hraftnet.wp_Orch K γp) $$ [HP] Hgs
         iapply orchShare_at G' Lexts Lheap Lgs Lthr Lcr K γp $$ HP
-      · simp only [kitPs]
+      · simp only [clusterPs]
         rw [if_neg (by omega), if_pos (by omega), show 1 + c - 1 = c by omega]
         iintro HP Hgs -
         rw [← hKD] at hc ⊢
         iapply (wp_clientProg EtcdGrove.hraftnet.wp_Client K c hc hrb64) $$ [HP] Hgs
         iapply cliShare_at G' Lexts Lheap Lgs Lthr Lcr K c $$ HP
-      · simp only [kitPs]
+      · simp only [clusterPs]
         rw [if_neg (by omega), if_neg (by omega),
           show 1 + d.clients.length + k - d.clients.length = k + 1 by omega]
         iintro HP Hgs Htok
         rw [← hKD] at hk ⊢
         iapply (wp_serverProg EtcdGrove.hraftnet.wp_Server K k hk hb) $$ [HP] Hgs Htok
         iapply srvShare_at G' Lexts Lheap Lgs Lthr Lcr K (k + 1) $$ HP
-    · iapply kitPs_split (hG := atStart lctx G) (ρ := ρ) K γp d σ
+    · iapply clusterPs_split (hG := atStart lctx G) (ρ := ρ) K γp d σ
       iframe Ho Hcs Hss
   · refine Net.robust_of_distProtoLisRBTT
       (GF := remoteGF) [] [] (hraft_dist.machines d σ) g hraftThreadBound hraftStepBound

@@ -46,14 +46,14 @@ theorem fileGen_none (f : DFile) (V : Hist) (hb : V.now.entry f.J f.b = none)
   · unfold durFoundTmp; rw [ht]; iempintro
 
 /-- The share is its persistent part and the token. -/
-theorem srvShare_split (K : HK GF) (j : Nat) : srvShare K j ⊢ srvShareP K j ∗ shareTok K j := by
+theorem srvShare_split (K : HCluster GF) (j : Nat) : srvShare K j ⊢ srvShareP K j ∗ shareTok K j := by
   unfold srvShare srvShareP
   iintro ⟨#Hc, #Ha, #Hl, %hk, #Hd, Htok⟩
   iframe Hc Ha Hl Hd Htok
   ipureintro; exact hk
 
 /-- **The first generation** (see the file header). -/
-theorem rsrvGen_first (K : HK GF) (j : Nat) (st : Fs.OsState) (hst : Fs.FsInit st)
+theorem rsrvGen_first (K : HCluster GF) (j : Nat) (st : Fs.OsState) (hst : Fs.FsInit st)
     (hroot : rDir ∈ st.fs.roots.map (·.1)) (hempty : ∀ c, st.lookup (joinPath rDir [c]) = none) :
     srvShare K j ⊢ Fs.osInv -∗ Fs.osShared st.fs.roots (st.fs.treeDur, []) ={⊤}=∗ rsrvGen K j := by
   obtain ⟨⟨d', J⟩, hp, hpd⟩ := List.mem_map.1 hroot

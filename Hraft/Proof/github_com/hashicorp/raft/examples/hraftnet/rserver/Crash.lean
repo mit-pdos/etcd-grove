@@ -109,18 +109,18 @@ def nextFiles (L'' : GooseLocalGS GF) (J : Fs.Ino) (V' : Fs.Hist) (vr vs vn : Op
     DurFs.durFound (L := L'') (fN0 J) V'.now vn ∗ DurFs.durFoundTmp (L := L'') (fN0 J) V'.now)
 
 /-- The durable phase names no local ghost state: the same at the next generation's heap. -/
-theorem rsrvDur_gen (L' : GooseLocalGS GF) (K : HK GF) (j : Nat) (vr vs vn : Option GoString) :
+theorem rsrvDur_gen (L' : GooseLocalGS GF) (K : HCluster GF) (j : Nat) (vr vs vn : Option GoString) :
     rsrvDur K j vr vs vn ⊢ rsrvDur (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j vr vs vn := by
   with_unfolding_all exact .rfl
 
 set_option maxHeartbeats 1000000 in
-theorem srvShareP_gen (L' : GooseLocalGS GF) (K : HK GF) (j : Nat) :
+theorem srvShareP_gen (L' : GooseLocalGS GF) (K : HCluster GF) (j : Nat) :
     srvShareP K j ⊢ srvShareP (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j := by
   with_unfolding_all exact .rfl
 
 /-- **The next generation from the crash's files**: the crashed tree's shared view (`crashRest_treeWf`,
 `crashRest_treeS`), split at the data directory. -/
-theorem rgen_assemble (K : HK GF) (j : Nat) (R : Fs.Roots) (J : Fs.Ino) (L' : GooseLocalGS GF) (V' : Fs.Hist)
+theorem rgen_assemble (K : HCluster GF) (j : Nat) (R : Fs.Roots) (J : Fs.Ino) (L' : GooseLocalGS GF) (V' : Fs.Hist)
     (D : List Fs.Ino) (vr vs vn : Option GoString) (hR : Fs.RootsOk R) (hr : (rDir, J) ∈ R) :
     srvShareP K j ∗ Fs.osSharedInv (L := hG.goose_localGS) R ∗
       Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) D false V' ∗
@@ -256,7 +256,7 @@ theorem ndot_sub_top_diff (a b : String) (h : a ≠ b) : (↑(nroot.@a) : CoPset
 instance armedP_persistent (rg : RG) : Persistent (armedP (GF := GF) rg) := by
   unfold armedP; infer_instance
 
-theorem rgWin_refute (K : HK GF) (j n : Nat) (rg : RG) (op : DiskOp) :
+theorem rgWin_refute (K : HCluster GF) (j n : Nat) (rg : RG) (op : DiskOp) :
     winOf (rgWl K j n rg) (rgWs K j n rg) op ∗ dghostVar rg.γb (DFrac.own 1) (1 : Nat) ⊢ False := by
   cases op <;> unfold winOf rgWl rgWs armedP bootLend <;> iintro ⟨(⟨Ha, -⟩ | Hl), Hb⟩
   · ihave %h := dghostVar_agree _ _ _ _ _ $$ Ha Hb; exact absurd h (by decide)
@@ -264,20 +264,20 @@ theorem rgWin_refute (K : HK GF) (j n : Nat) (rg : RG) (op : DiskOp) :
   · ihave %h := dghostVar_agree _ _ _ _ _ $$ Ha Hb; exact absurd h (by decide)
   · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Hb; exact absurd h (by decide)
 
-theorem rgQc_refute (K : HK GF) (j n : Nat) (rg : RG) (m : SnapshotMeta) (b : List w8) :
+theorem rgQc_refute (K : HCluster GF) (j n : Nat) (rg : RG) (m : SnapshotMeta) (b : List w8) :
     rgQc K j n rg m b ∗ dghostVar rg.γb (DFrac.own 1) (1 : Nat) ⊢ False := by
   unfold rgQc armedP
   iintro ⟨⟨Ha, -⟩, Hb⟩
   ihave %h := dghostVar_agree _ _ _ _ _ $$ Ha Hb; exact absurd h (by decide)
 
-theorem rgWl_armed (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) :
+theorem rgWl_armed (K : HCluster GF) (j n : Nat) (rg : RG) (op : LogOp) :
     rgWl K j n rg op ∗ armedP rg ⊢ logWin (K.γs n) (rcW K n rg.dn) (sidJ j) op := by
   unfold rgWl armedP bootLend
   iintro ⟨(⟨-, H⟩ | Hl), Ha⟩
   · iexact H
   · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Ha; exact absurd h (by decide)
 
-theorem rgWs_armed (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) :
+theorem rgWs_armed (K : HCluster GF) (j n : Nat) (rg : RG) (op : StableOp) :
     rgWs K j n rg op ∗ armedP rg ⊢ stWin (K.γs n) (rcW K n rg.dn) (sidJ j) op := by
   unfold rgWs armedP bootLend
   iintro ⟨(⟨-, H⟩ | Hl), Ha⟩
@@ -287,7 +287,7 @@ theorem rgWs_armed (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) :
 /-! ## The stores' crashes, at the generation's names -/
 
 /-- **`dir/raft`'s crash, with the views, the bootstrap done** (`γb` at `1`: the windows refuted; `Wf` held). -/
-theorem rg_disk_b1 (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+theorem rg_disk_b1 (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"raft" ∉ bs) (hb' : go!".durable-raft" ∉ bs) (A : LogAbs) (S : StableAbs) :
     rgDisk K j n rg g ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
       DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
@@ -314,7 +314,7 @@ theorem rg_disk_b1 (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLo
   · iexfalso; iapply token_exclusive $$ HF HF'
 
 /-- **`dir/raft`'s crash, without the views** (the first start before the bootstrap: the contents do not matter). -/
-theorem rg_disk_nv (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+theorem rg_disk_nv (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"raft" ∉ bs) (hb' : go!".durable-raft" ∉ bs) :
     rgDisk K j n rg g ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
       DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
@@ -334,7 +334,7 @@ theorem rg_disk_nv (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLo
   ipureintro; exact takenAt_add (fRaft rg.J) rg.J bs Dl D' V' rfl ht hD'
 
 /-- **`dir/raft`'s crash, armed** (raft's windows; `Wf` held). -/
-theorem rg_disk_armed (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+theorem rg_disk_armed (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"raft" ∉ bs) (hb' : go!".durable-raft" ∉ bs) (A : LogAbs) (S : StableAbs) :
     rgDisk K j n rg g ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
       DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
@@ -372,7 +372,7 @@ theorem rg_disk_armed (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : Goos
   · iexfalso; iapply token_exclusive $$ HF HF'
 
 /-- **`dir/snap`'s crash, with the view, the bootstrap done** (the close window refuted; `Wf` held). -/
-theorem rg_snaps_b1 (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+theorem rg_snaps_b1 (K : HCluster GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"snap" ∉ bs) (hb' : go!".durable-snap" ∉ bs) (lat : SnapLatest) :
     rgSnaps K j n rg gs ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
       DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
@@ -401,7 +401,7 @@ theorem rg_snaps_b1 (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : Goose
   · iexfalso; iapply token_exclusive $$ HF HF'
 
 /-- **`dir/snap`'s crash, without the view.** -/
-theorem rg_snaps_nv (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+theorem rg_snaps_nv (K : HCluster GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"snap" ∉ bs) (hb' : go!".durable-snap" ∉ bs) :
     rgSnaps K j n rg gs ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
       DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
@@ -421,7 +421,7 @@ theorem rg_snaps_nv (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : Goose
   ipureintro; exact takenAt_add (fSnap rg.J) rg.J bs Dl D' V' rfl ht hD'
 
 /-- **`dir/snap`'s crash, armed** (raft's close obligation; `Wf` held). -/
-theorem rg_snaps_armed (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+theorem rg_snaps_armed (K : HCluster GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"snap" ∉ bs) (hb' : go!".durable-snap" ∉ bs) (lat : SnapLatest) :
     rgSnaps K j n rg gs ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
       DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
@@ -513,23 +513,23 @@ theorem noop_ints (D : StableAbs) (s : SState) (tp : Option TermPend) (kb : List
   simp only [e]
   first | exact ⟨Iff.rfl, Iff.rfl⟩ | exact ⟨trivial, trivial⟩ | trivial
 
-theorem snapWin_rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
+theorem snapWin_rcOf (K : HCluster GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
     (m : SnapshotMeta) (b : List w8) :
     snapWin (K.γs n) (rcW K n dn) i m b ⊢ snapWin (K.γs n) (rcOf K n g gs alb dn) i m b := by
   with_unfolding_all exact .rfl
 
-theorem logWin_rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
+theorem logWin_rcOf (K : HCluster GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
     (o : LogOp) : logWin (K.γs n) (rcW K n dn) i o ⊢ logWin (K.γs n) (rcOf K n g gs alb dn) i o := by
   with_unfolding_all exact .rfl
 
-theorem stWin_rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
+theorem stWin_rcOf (K : HCluster GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
     (o : StableOp) : stWin (K.γs n) (rcW K n dn) i o ⊢ stWin (K.γs n) (rcOf K n g gs alb dn) i o := by
   with_unfolding_all exact .rfl
 
 /-- **A surviving store write of raft's** (the log's or the stable store's window): `dead_fire` with the image's
 `pendStoreOk`, a compaction (`dead_compact`), or a write lending nothing (a no-op integer write; the vote's
 `LastVoteCand`). -/
-theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
+theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (X : SrvDur) (op : DiskOp) (v : Option GoString) (h : imgHolds v (op.apply ⟨X.A, X.D⟩)) :
     Inv (K.γs n) ∗ imgFree (K.γs n) (nroot .@ "hraftimg") (sidJ j) ∗ srvDead (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∗
       monoNatAuthOwn (rcOf K n g gs alb rg.dn).dur.comp (1 : Qp).half X.c ∗
@@ -612,7 +612,7 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
 
 /-- **A surviving store write after an install's `Close` fired** (`dead_snapfire`'s second case: `deadCore` and
 the pending-write half at `none`): a window lending `winRes` contradicts it; a compaction fires. -/
-theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
+theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (X : SrvDur) (op : DiskOp) (v : Option GoString) (h : imgHolds v (op.apply ⟨X.A, X.D⟩)) :
     deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∗
       ghostVar (rcOf K n g gs alb rg.dn).dur.pw (1 : Qp).half (none : Option Pend) ∗
@@ -681,7 +681,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
 
 /-- **`dir/raft`'s crash outcome on the dead state** (committed, or a window fired), from `srvDead` or from
 `dead_snapfire`'s install case. -/
-theorem disk_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
+theorem disk_out [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (X : SrvDur) (A : LogAbs) (S : StableAbs) (v : Option GoString) (hA : X.A = A) (hS : X.D = S) :
     Inv (K.γs n) ∗ imgFree (K.γs n) (nroot .@ "hraftimg") (sidJ j) ∗
       (srvDead (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∨
@@ -714,7 +714,7 @@ theorem disk_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) 
 
 /-- **The armed phase's crash, outside `rgInv`**: raft's crash state taken out (`raft_crash_snap`), the stores'
 crashes at its store views, a surviving window fired. -/
-theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
+theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J nN0 Dl V') :
     Inv (K.γs n) ∗ imgFree (K.γs n) (nroot .@ "hraftimg") (sidJ j) ∗ srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ srvCrashTok (rcOf K n g gs alb rg.dn) ∗
@@ -814,7 +814,7 @@ theorem rgCr_tok (rg : RG) : rgCr (GF := GF) rg ∗ token rg.γk ⊢ False := by
 the marker's crash lemma, and the files whose `durSt` the phase keeps outside its crash disjunct, inside it; the
 phase's crashed side closes it (the generation's token); the stores' crashes outside it (their banked credits);
 the next generation's durable phase from the phase's, and its file system (`rgen_assemble`). -/
-theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (L' : GooseLocalGS GF) (V' : Fs.Hist) :
+theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j : Nat) (rg : RG) (L' : GooseLocalGS GF) (V' : Fs.Hist) :
     rgKeep K j rg ∗ srvShareP K j ∗ £ 1 ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗
       Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) [] false V' ∗ Fs.osInv (L := nextL L') ⊢
       |={⊤}=> rsrvGen (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j := by

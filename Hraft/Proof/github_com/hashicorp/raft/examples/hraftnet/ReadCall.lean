@@ -2,8 +2,8 @@
 The hraft kit's clients' reads outside the log (notes/dsv-hraft.md, S6): a client calls `API.Read` with its
 read's persistent update `□ lin`, which the world's spec `apiSvcK` lets the server turn into the drawn
 protocol's deposit: the server, knowing the draw, takes the drawn protocol's frontier invariant
-(`draw_frInv`) and registers the read in the frontier's read escrow (`kit_rdReg`, on its thread, after the
-client's call began), which gives the snapshot `Barrier` needs and the claim `rdClaim` (`kit_rdClaim`): the
+(`draw_frInv`) and registers the read in the frontier's read escrow (`cluster_rdReg`, on its thread, after the
+client's call began), which gives the snapshot `Barrier` needs and the claim `rdClaim` (`cluster_rdClaim`): the
 deposit `read_dep`. `readCall_law_holds` proves `readCall.law` (`ClientDeps.lean`, `Sys.try`'s read) from
 `Conn.Call.spec` and the deposit.
 -/
@@ -71,7 +71,7 @@ theorem apiSvc_Read_eq (γ : GNames) (fc : FCtx GF) (bs : List w8) (Ψ : List w8
 
 /-- **A client's `Read` deposit**: its read's update (persistent) and two later credits (the server's
 registration: the draw's invariant's later, the frontier's), the success answer `readOk`. -/
-theorem read_dep (K : HK GF) (v : ReadArgsV) (i : HIn) (Φ : HOut → IProp GF) (hw : i.1.1 = false) :
+theorem read_dep (K : HCluster GF) (v : ReadArgsV) (i : HIn) (Φ : HOut → IProp GF) (hw : i.1.1 = false) :
     drawInv K ∗ £ 1 ∗ £ 1 ∗ □ lin (Gg := hG.goose_globalGS) (regR K.g.st) i Φ ⊢
       apiSvcK K go!"Read" (encReadArgs v) (okAns (readOk Φ)) := by
   iintro ⟨#Hdi, Hlc1, Hlc2, #Hlin⟩
@@ -80,8 +80,8 @@ theorem read_dep (K : HK GF) (v : ReadArgsV) (i : HIn) (Φ : HOut → IProp GF) 
   · ipureintro; exact apiArgsOk_Read v
   iintro %n #Hc
   imod draw_frInv K n $$ [$Hlc1 $Hdi $Hc] with #Hfi
-  unfold HK.fcs
-  imod kit_rdReg (K.γs n) K.g K.fr i Φ hw $$ [$Hfi $Hlc2 $Hlin] with ⟨%es0, %sc, #Hsc, %hsc, #Hc0, Htk⟩
+  unfold HCluster.fcs
+  imod cluster_rdReg (K.γs n) K.g K.fr i Φ hw $$ [$Hfi $Hlc2 $Hlin] with ⟨%es0, %sc, #Hsc, %hsc, #Hc0, Htk⟩
   imodintro
   simp only [apiSvc_Read_eq]
   iexists v, es0.length, sc, (fun f w => iprop(∃ out : HOut, ⌜out.1 = (f, w)⌝ ∗ Φ out))
@@ -93,7 +93,7 @@ theorem read_dep (K : HK GF) (v : ReadArgsV) (i : HIn) (Φ : HOut → IProp GF) 
   isplitl [Htk]
   · unfold rdClaim
     iintro %es %k0 %k %h #Hnc #Hlb Hl1 Hl2
-    imod kit_rdClaim (K.γs n) K.g K.fr i Φ es0 es k0 k hsc.2 h $$ [$Hfi $Hl1 $Hl2 $Hc0 $Htk $Hnc $Hlb]
+    imod cluster_rdClaim (K.γs n) K.g K.fr i Φ es0 es k0 k hsc.2 h $$ [$Hfi $Hl1 $Hl2 $Hc0 $Htk $Hnc $Hlb]
       with ⟨%out, %ho, HΦ⟩
     imodintro
     iexists out

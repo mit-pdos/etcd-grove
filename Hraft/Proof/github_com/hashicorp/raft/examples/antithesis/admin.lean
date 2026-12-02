@@ -32,7 +32,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 namespace github_com.hashicorp.raft.examples.antithesis
 
-open github_com.hashicorp.raft.examples.hraftnet (HK adminCtxT adminReq admin_depT adminMeths adminMeths_len
+open github_com.hashicorp.raft.examples.hraftnet (HCluster adminCtxT adminReq admin_depT adminMeths adminMeths_len
   adminAns AdminArgsV adminArgsOwn encAdminArgs adminReq_length apiSvcK sidOf)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (ptrI)
 

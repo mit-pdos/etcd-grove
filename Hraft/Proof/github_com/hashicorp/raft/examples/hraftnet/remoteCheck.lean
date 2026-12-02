@@ -1,7 +1,7 @@
 /-
 `hraftnet.remoteCheck`'s proof (vr's `Orch.wp_proof`'s check): remote's `Check(Model(), d.Clients,
 Codec(), newGen(len(d.Clients)), ops, attempt())` against the list's porcupine model `regS` of the far side's store
-`regR g` (`regS_pendDec`, `regR_encOut_inj`), with the masks `pendN_kit`, `lintestN_kit` and the call
+`regR g` (`regS_pendDec`, `regR_encOut_inj`), with the masks `pendN_cluster`, `lintestN_cluster` and the call
 budgets `orchBud`.
 -/
 module
@@ -70,7 +70,7 @@ theorem remoteCheck.wp_proof
   wp_apply (wp_newGen v.Clients'.len (by rw [hul]; omega) (by rw [hul]; omega)) as %gf #Hgf
   wp_apply wp_attempt as %d -
   have hops : sint.Z ops = uint.Z ops := by word
-  wp_apply wp_Check (regR g) regS γp m v.Clients' D.clients cd _ ops d pendN_kit lintestN_kit
+  wp_apply wp_Check (regR g) regS γp m v.Clients' D.clients cd _ ops d pendN_cluster lintestN_cluster
     (regS_pendDec g) (regR_encOut_inj g) (fun st => by unfold regR; infer_instance) hrb
     (by rw [hlen']; omega) (by rw [hops]; omega)
     (by rw [hlen', hops]

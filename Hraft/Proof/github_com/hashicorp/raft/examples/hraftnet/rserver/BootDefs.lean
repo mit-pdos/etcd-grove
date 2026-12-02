@@ -181,16 +181,16 @@ variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumption
 abbrev sidJ (j : Nat) : SID := sidOf (W64 (j : Int))
 
 /-- **Server `j`'s share, but its token** (persistent; every generation's). -/
-def srvShareP (K : HK GF) (j : Nat) : IProp GF :=
+def srvShareP (K : HCluster GF) (j : Nat) : IProp GF :=
   iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W (K.D.srvA.getD (j - 1) go!"") [] [] ∗
-    ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K)
+    ⌜clusterSS K ∧ γsOk K⌝ ∗ drawInv K)
 
 instance srvShareP_persistent K j : Persistent (srvShareP (GF := GF) K j) := by
   unfold srvShareP; infer_instance
 
 /-- **The persistent part of server `j`'s package of the protocol `n`.** -/
-def srvPkgP (K : HK GF) (n j : Nat) : IProp GF :=
+def srvPkgP (K : HCluster GF) (n j : Nat) : IProp GF :=
   iprop(Inv (K.γs n) ∗ isSrv (K.γs n) (sidJ j) ∗ frInv (K.γs n) (K.fcs n) ∗ linStep (K.γs n) (K.fcs n) ∗
     inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ (K.γs n) (sidJ j) m))
 
@@ -198,7 +198,7 @@ instance srvPkgP_persistent K n j : Persistent (srvPkgP (GF := GF) K n j) := by
   unfold srvPkgP; infer_instance
 
 /-- **Unmarked**: the share's token, or the claimed package of the drawn protocol (at its genesis state). -/
-def rsrvU (K : HK GF) (j : Nat) : IProp GF :=
+def rsrvU (K : HCluster GF) (j : Nat) : IProp GF :=
   iprop(shareTok K j ∨ ∃ n : Nat, ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkg K n j)
 
 /-- **The files' images hold the dead crash state `X`** (pure): `dir/raft` decodes to `X`'s stores (`staged` is
@@ -209,14 +209,14 @@ def rstOk (vr vs : Option GoString) (X : SrvDur) (svs : List github_com.hashicor
     I.absS = X.D) ∧ snapHolds vs X.lat svs
 
 /-- **Marked `n`**: the drawn size, the package's persistent part, the dead crash state at the files' images. -/
-def rsrvM (K : HK GF) (j n : Nat) (vr vs : Option GoString) : IProp GF :=
+def rsrvM (K : HCluster GF) (j n : Nat) (vr vs : Option GoString) : IProp GF :=
   iprop(⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
     ∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server),
       deadCoreH (K.γs n) (sidJ j) rc X svs ∗
       ⌜rc.snapP = snapP (K.γs n) (K.fcs n) ∧ rstOk vr vs X svs⌝)
 
 /-- **The durable phase between generations** (see the file header), at the files' contents. -/
-def rsrvDur (K : HK GF) (j : Nat) (vr vs vn : Option GoString) : IProp GF :=
+def rsrvDur (K : HCluster GF) (j : Nat) (vr vs vn : Option GoString) : IProp GF :=
   iprop((⌜n0Of K.D.ns vn = none⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜n0Of K.D.ns vn = some n⌝ ∗ rsrvM K j n vr vs))
 
 /-- **A durable file's generation resources** at the first tree `V`: the claim on its two names and what the
@@ -226,7 +226,7 @@ def fileGen (f : DurFs.DFile) (V : Fs.Hist) (v : Option GoString) : IProp GF :=
     DurFs.durFound (L := hG.goose_localGS) f V.now v ∗ DurFs.durFoundTmp (L := hG.goose_localGS) f V.now)
 
 /-- **Server `j`'s generation before its boot** (`rsrvPc`'s body at the heap `hG`). -/
-def rsrvGen (K : HK GF) (j : Nat) : IProp GF :=
+def rsrvGen (K : HCluster GF) (j : Nat) : IProp GF :=
   iprop(srvShareP K j ∗
     ∃ (R : Fs.Roots) (J : Fs.Ino) (V : Fs.Hist) (vr vs vn : Option GoString),
       ⌜V.2 = [] ∧ Fs.RootsOk R ∧ (rDir, J) ∈ R⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
@@ -237,12 +237,12 @@ def rsrvGen (K : HK GF) (j : Nat) : IProp GF :=
 
 /-- The raft context of an armed generation: the stores' views of the generation's stores, the drawn protocol's
 snapshot meaning, the FSM's names, raft's crash-state names. (`names` unused before `NewRaft`.) -/
-def rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) : RCtx GF :=
+def rcOf (K : HCluster GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) : RCtx GF :=
   ⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, service.fsmOwn alb,
     service.respP (K.γs n) (K.fcs n) alb, rnames0, dn, true, false, RaftHooks.trivial⟩
 
 /-- The raft context the stores' window families name (only its `dur`, `snapP` and `fx` matter to them). -/
-def rcW (K : HK GF) (n : Nat) (dn : DurNames) : RCtx GF :=
+def rcW (K : HCluster GF) (n : Nat) (dn : DurNames) : RCtx GF :=
   ⟨fun _ => iprop(True), fun _ => iprop(True), snapP (K.γs n) (K.fcs n), fun _ => iprop(True),
     fun _ => iprop(True), fun _ _ => iprop(True),
     rnames0, dn, true, false, RaftHooks.trivial⟩
@@ -255,29 +255,29 @@ and returns the windows as the families, possibly raft's side; the main goroutin
 def bootLend (rg : RG) : IProp GF := dghostVar rg.γb (DFrac.own (1 : Qp).half.half) (0 : Nat)
 
 /-- **The log store's window family** of the generation: raft's once armed, or the bootstrap's lend. -/
-def rgWl (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) : IProp GF :=
+def rgWl (K : HCluster GF) (j n : Nat) (rg : RG) (op : LogOp) : IProp GF :=
   iprop((armedP rg ∗ logWin (K.γs n) (rcW K n rg.dn) (sidJ j) op) ∨ bootLend rg)
 
 /-- **The stable store's window family** of the generation. -/
-def rgWs (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) : IProp GF :=
+def rgWs (K : HCluster GF) (j n : Nat) (rg : RG) (op : StableOp) : IProp GF :=
   iprop((armedP rg ∗ stWin (K.γs n) (rcW K n rg.dn) (sidJ j) op) ∨ bootLend rg)
 
 /-- **The snapshot store's close obligation** of the generation: raft's, once armed. -/
-def rgQc (K : HK GF) (j n : Nat) (rg : RG) (m : SnapshotMeta) (b : List w8) : IProp GF :=
+def rgQc (K : HCluster GF) (j n : Nat) (rg : RG) (m : SnapshotMeta) (b : List w8) : IProp GF :=
   iprop(armedP rg ∗ snapWin (K.γs n) (rcW K n rg.dn) (sidJ j) m b)
 
 /-- The disk's invariant of the generation (`Wf`: the token `γF`). -/
-def rgDisk (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) : IProp GF :=
+def rgDisk (K : HCluster GF) (j n : Nat) (rg : RG) (g : DiskGen) : IProp GF :=
   iprop(⌜g.γd = rg.dr ∧ g.f = fRaft rg.J ∧ g.R = rg.R⌝ ∗
     diskInv g (rgWl K j n rg) (rgWs K j n rg) (token rg.γF) ∗ token g.γk)
 
 /-- The snapshot store's invariant of the generation (`Wf`: the token `γFs`). -/
-def rgSnaps (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) : IProp GF :=
+def rgSnaps (K : HCluster GF) (j n : Nat) (rg : RG) (gs : SnapGen) : IProp GF :=
   iprop(⌜gs.γd = rg.ds ∧ gs.f = fSnap rg.J ∧ gs.R = rg.R⌝ ∗
     snapsInv gs (rgQc K j n rg) (token rg.γFs) ∗ token gs.γk)
 
 /-- **The bootstrapped stable store** (`Server.lean`'s): the term `1` iff a bootstrap voter, no vote. -/
-def bootSst (K : HK GF) (n j : Nat) (sst : StableAbs) : Prop :=
+def bootSst (K : HCluster GF) (n j : Nat) (sst : StableAbs) : Prop :=
   sst.ints.lookup (go!"CurrentTerm" : List w8) =
       (if sidJ j ∈ (K.γs n).cv (K.γs n).g.data then some (W64 1) else none) ∧
     sst.ints.lookup (go!"LastVoteTerm" : List w8) = none
@@ -289,7 +289,7 @@ def rgCr (rg : RG) : IProp GF := iprop(crashed (hC := hG.goose_localGS.goose_cra
 `durSt`s the phase still holds (outside the crash disjunct: the atomic updates of `durable` and `OpenSnaps`, which
 carry no `notCrashed`, take them in either case, and the crash wand's `durInv_crash` gives them back), and the
 phase's live resources, or its crashed side (`rgCr`). -/
-def phRes (K : HK GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
+def phRes (K : HCluster GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
   | .pre => iprop(∃ sr ss : DurFs.DurSt, DurFs.durSt rg.dr sr ∗ DurFs.durSt rg.ds ss ∗ ⌜sr.alt = none ∧ ss.alt = none⌝ ∗
       (((⌜unmarked K.D.ns sn⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜markedAt K.D.ns sn n⌝ ∗ rsrvM K j n sr.cur ss.cur)) ∨ rgCr rg))
   | .unm => iprop(∃ sr ss : DurFs.DurSt, DurFs.durSt rg.dr sr ∗ DurFs.durSt rg.ds ss ∗ ⌜sr.alt = none ∧ ss.alt = none⌝ ∗
@@ -329,7 +329,7 @@ def phRes (K : HK GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
 
 /-- **The generation's invariant** (see the file header): the marker's state, the phase's other half and its
 resources (each phase with its crashed side). -/
-def rgInv (K : HK GF) (j : Nat) (rg : RG) : IProp GF :=
+def rgInv (K : HCluster GF) (j : Nat) (rg : RG) : IProp GF :=
   inv rgN iprop(∃ (sn : DurFs.DurSt) (ph : RPh), DurFs.durSt rg.dn0 sn ∗ ghostVar rg.γph (1 : Qp).half ph ∗
       phRes K j rg sn ph)
 
@@ -353,7 +353,7 @@ def rgMain (rg : RG) : IProp GF :=
 
 /-- **What the crash wand keeps** of the boot: the generation's invariant and its token, the three files'
 `durable` invariants and crash tokens, the os shared invariant. -/
-def rgKeep (K : HK GF) (j : Nat) (rg : RG) : IProp GF :=
+def rgKeep (K : HCluster GF) (j : Nat) (rg : RG) : IProp GF :=
   iprop(rgInv K j rg ∗ token rg.γk ∗
     DurFs.durInv rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
     DurFs.durInv rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
@@ -372,7 +372,7 @@ variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumption
 
 /-- **Server `j`'s precondition in its generation `L`** (the next one's from a crash; see the file header), at
 the statement's Go context `lctx` (`CrashBootWpT`'s `L` has it). -/
-def rsrvPc [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HK GF) (j : Nat) (L : GooseLocalGS GF) :
+def rsrvPc [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HCluster GF) (j : Nat) (L : GooseLocalGS GF) :
     IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
   iprop(ownGoState ∅ ∗ rsrvGen K j)

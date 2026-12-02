@@ -729,7 +729,7 @@ structure AntNames where
   rd : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
-`alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:
+`alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HCluster.cpLe`, from `Sys.try`'s premise:
 Go's `command(c, seq, x)` is a byte, an 8-byte id and, for a put, an 8-byte value), so that every entry a report
 carries fits net/rpc's frame (`TracerLaws.lean`'s `repFits` lemmas). -/
 def antCp (d : List w8) : Prop := d.length ≤ 1000

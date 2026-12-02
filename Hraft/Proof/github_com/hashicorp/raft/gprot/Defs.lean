@@ -184,7 +184,7 @@ structure GNames where
   (`Raft.Apply`'s operation token, `opTok`) has data satisfying it, so every command of every leader log
   does (`OpsG`, `llogIdx_cp`). A pure parameter of the run, chosen at allocation (`alloc_names`): the
   kits, which ask nothing of their commands, `True`; the traced deployment a bound on the data's size
-  (what its clients send: `hraftnet.HK.cpLe`), which its reports' fit needs. -/
+  (what its clients send: `hraftnet.HCluster.cpLe`), which its reports' fit needs. -/
   cp : List w8 → Prop
 
 def gprotN : Namespace := nroot.@"gprot"

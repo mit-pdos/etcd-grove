@@ -27,11 +27,11 @@ open github_com.hashicorp.raft.examples.hraftnet
 
 /-- `Orch(d)`: the orchestrator machine of the deployment `d` holds (`K.D`; its share of the start,
 `orchShare K γp`, and net/rpc's codec unregistered): checks `d` (`WellFormed`, true), draws the first
-configuration's size and sends it to the servers (`kit_draw`, `configure`), registers the codec, starts
+configuration's size and sends it to the servers (`cluster_draw`, `configure`), registers the codec, starts
 the admin, then remote's `Check` of the clients' operations; it returns (porcupine accepts the
 history). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Orch.spec : Prop :=
-  ∀ (K : HK GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames)
+  ∀ (K : HCluster GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames)
     (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗

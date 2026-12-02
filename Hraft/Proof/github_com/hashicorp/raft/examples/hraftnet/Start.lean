@@ -4,14 +4,14 @@ for any well-formed deployment `D` (`hraft_dist.Deployment.WF`), from the protoc
 and the deployment's addresses unset, the kit's ghost state and every machine's share:
 
 * remote's slot map with the client addresses' call budgets `orchBud` (`mapCtx_alloc`, over
-  `D.clients`), the clients' ghost state (`kit_start` for `D.nc` clients: the model's halves, the
+  `D.clients`), the clients' ghost state (`cluster_start` for `D.nc` clients: the model's halves, the
   escrow's map, the counters at 1, `seqs0`, the ids' invariant), remote's pending library over the
   model's half (`pend_alloc`);
 * the protocols of sizes `1..D.ns` before their receipts (`alloc_family`: `gprot.alloc_names` per
   size, over the deployment's servers, the first configuration `bootSrvs n`), the draw's map `γc`,
   the frontier's list `fr` (empty), the share tokens `sh` (keys `0..D.ns`: 0 the orchestrator's
   `drawTok`, `j` server `j`'s), the draw's invariant (undrawn);
-* the rpc world `W` (raw net/rpc; the services `kitSSOf`: the drawn protocol's `RaftRPC` and `API` at
+* the rpc world `W` (raw net/rpc; the services `clusterSSOf`: the drawn protocol's `RaftRPC` and `API` at
   each server address `D.srvA`), its registry's invariant, a listener at each server address
   (`rpcLisP_set`, from the address unset: `addrUnset_lisUnset`), the configuration addresses'
   (`D.cfgA`) `confProto`, the client addresses' remote protocols of `regR K.g.st`;
@@ -143,7 +143,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- **The world's services** at the server addresses, of the deployment's ghost names `K`: server
 `j`'s address (`K.D.srvA[j-1]`) offers the drawn protocol's `RaftRPC` of `j` and the `API`. -/
-def kitSSOf (K : HK GF) (a svc : GoString) : Option (net.rpc.MethodSpec GF) :=
+def clusterSSOf (K : HCluster GF) (a svc : GoString) : Option (net.rpc.MethodSpec GF) :=
   if a ∈ K.D.srvA then
     (if svc = rpctransport.svcName then some (raftSvcK K (K.D.srvA.idxOf a + 1))
      else if svc = go!"API" then some (apiSvcK K) else none)
@@ -163,17 +163,17 @@ theorem srvA_idx (D : hraft_dist.Deployment) (hnd : D.srvA.Nodup) (j : Nat) (hj 
   rw [he]
   exact ⟨List.getElem_mem _, by rw [idxOf_getElem_nodup _ _ hl hnd]; omega⟩
 
-theorem kitSS_of (K : HK GF) (h : ∀ a svc, K.W.SS a svc = kitSSOf K a svc) : kitSS K := by
+theorem clusterSS_of (K : HCluster GF) (h : ∀ a svc, K.W.SS a svc = clusterSSOf K a svc) : clusterSS K := by
   intro j svc hj1 hj6
   rw [h]
-  unfold kitSSOf
+  unfold clusterSSOf
   obtain ⟨hm, hi⟩ := srvA_idx K.D K.hD.srvA_nodup j ⟨hj1, hj6⟩
   rw [if_pos hm, hi]
 
 /-- Client machine `c`'s share of the start: `Client.spec`'s precondition but its packages' facts,
 net/rpc's codec and the deployment's value. -/
-def cliShare [ρ : RemoteGS] (K : HK GF) (c : Nat) : IProp GF :=
-  iprop(⌜kitSS K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
+def cliShare [ρ : RemoteGS] (K : HCluster GF) (c : Nat) : IProp GF :=
+  iprop(⌜clusterSS K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
     ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (K.D.clients.getD c go!"") ∗
     ⌜ρ.bud (K.D.clients.getD c go!"") = some orchBud⌝)
@@ -276,7 +276,7 @@ theorem alloc_family (ns : Nat) (hns : ns < 2 ^ 63) (k : Nat) (hk : 1 ≤ k) :
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   exact alloc_family_succ ns hns k'
 
-theorem drawInv_alloc (K : HK GF) :
+theorem drawInv_alloc (K : HCluster GF) :
     ghostMapAuth (GF := GF) (K := Nat) (V := Nat) K.γc 1 ∅ ⊢ |={⊤}=> drawInv K := by
   iintro H
   unfold drawInv
@@ -292,15 +292,15 @@ theorem drawInv_alloc (K : HK GF) :
   iexact Hi
 
 /-- What every server's share holds but its token. -/
-def srvPers (K : HK GF) : IProp GF :=
+def srvPers (K : HCluster GF) : IProp GF :=
   iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     ([∗list] a ∈ K.D.srvA, net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W a [] []) ∗
-    ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K)
+    ⌜clusterSS K ∧ γsOk K⌝ ∗ drawInv K)
 
-instance srvPers_persistent (K : HK GF) : Persistent (srvPers K) := by
+instance srvPers_persistent (K : HCluster GF) : Persistent (srvPers K) := by
   unfold srvPers; infer_instance
 
-theorem srvShare_of (K : HK GF) (j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
+theorem srvShare_of (K : HCluster GF) (j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
     □ srvPers K ∗ shareTok K j ⊢ srvShare K j := by
   iintro ⟨#Hp, Ht⟩
   unfold srvPers
@@ -322,7 +322,7 @@ protocols, remote's slot map and pending library, and every machine's share. -/
 theorem hraft_start (D : hraft_dist.Deployment) (hD : D.WF) :
     ⊢ regCtx (Gg := hG.goose_globalGS) -∗
       ([∗list] a ∈ D.addrs, addrUnset (Gg := hG.goose_globalGS) a) ={⊤}=∗
-      ∃ (ρ : RemoteGS) (K : HK GF) (γp : PendNames), ⌜K.D = D⌝ ∗ orchShare (ρ := ρ) K γp ∗
+      ∃ (ρ : RemoteGS) (K : HCluster GF) (γp : PendNames), ⌜K.D = D⌝ ∗ orchShare (ρ := ρ) K γp ∗
         ([∗list] c ∈ List.range D.nc, cliShare (ρ := ρ) K c) ∗
         ([∗list] j ∈ List.range' 1 D.ns, srvShare K j) := by
   iintro #Hreg Hs
@@ -331,7 +331,7 @@ theorem hraft_start (D : hraft_dist.Deployment) (hD : D.WF) :
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hsv, Hscf⟩
   imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ D.clients orchBud hD.clients_nodup
     with ⟨%ρ, %Hρ, #Hmap, Hunits⟩
-  imod kit_start (GF := GF) D.nc (seqs0 D.nc) hD.nc_le (seqBound_seqs0 D.nc)
+  imod cluster_start (GF := GF) D.nc (seqs0 D.nc) hD.nc_le (seqBound_seqs0 D.nc)
     with ⟨%g, -, Hkp, Hst, #Hid, Hseqs⟩
   have hv : ghostVar (GF := GF) (A := service.Reg) g.st (1 : Qp).half [] ⊢
       (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState
@@ -353,9 +353,9 @@ theorem hraft_start (D : hraft_dist.Deployment) (hD : D.WF) :
   icases BigSepL.bigSepL_cons.1 $$ Htoks with ⟨Ht0, Htoks⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := net.rpc.RpcConnNames) with ⟨%γw, Hw⟩
   have hcp : ∀ n (d : List w8), d.length ≤ 1000 → (γs n).cp d := fun n _ _ => by rw [hγs.2 n]; trivial
-  let K0 : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩, sh, hcp⟩
-  let K : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨kitSSOf K0, γw, fun _ => [], fun _ => []⟩, sh, hcp⟩
-  have hss : kitSS K := kitSS_of K (fun _ _ => rfl)
+  let K0 : HCluster GF := ⟨D, hD, γc, γs, g, fr, ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩, sh, hcp⟩
+  let K : HCluster GF := ⟨D, hD, γc, γs, g, fr, ⟨clusterSSOf K0, γw, fun _ => [], fun _ => []⟩, sh, hcp⟩
+  have hss : clusterSS K := clusterSS_of K (fun _ _ => rfl)
   have hγ : γsOk K := fun n hn => hγs.1 n hn
   imod inv_alloc net.rpc.regN' ⊤ (net.rpc.regInv (Gg := hG.goose_globalGS) K.W) $$ [Hw] with #HregW
   · inext

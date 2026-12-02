@@ -83,7 +83,7 @@ variable [net.rpc.Assumptions] [rpcpkg : github_com.hashicorp.raft.examples.hraf
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- The transport's peers in the wrapped world, to who knows the draw (`server.lean`'s `peers_ok`). -/
-theorem peers_okR (K : HK GF) (n : Nat) (hss : kitSS K) :
+theorem peers_okR (K : HCluster GF) (n : Nat) (hss : clusterSS K) :
     □ (chosen K.γc n ∗ [∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ⊢
       [∗map] a ↦ na ∈ peersUpTo K.D.srvA K.D.ns, (net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W na ∗
         svcAt (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W a na) := by

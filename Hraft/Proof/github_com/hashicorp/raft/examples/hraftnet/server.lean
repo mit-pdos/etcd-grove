@@ -79,7 +79,7 @@ theorem durBound_of (γ : GNames) (i : SID) : Inv (GF := GF) γ ∗ isSrv γ i �
   iframe #
 
 /-- The transport's peers in the wrapped world, to who knows the draw. -/
-theorem peers_ok (K : HK GF) (n : Nat) (hss : kitSS K) :
+theorem peers_ok (K : HCluster GF) (n : Nat) (hss : clusterSS K) :
     □ (chosen K.γc n ∗ [∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ⊢
       [∗map] a ↦ na ∈ peersUpTo K.D.srvA K.D.ns, (net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W na ∗
         svcAt (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W a na) := by

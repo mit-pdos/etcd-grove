@@ -25,7 +25,7 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
-open github_com.hashicorp.raft.examples.hraftnet (HK)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster)
 open github_com.hashicorp.raft.examples.antithesis (orchShare)
 
 /-- `Orch(d)`, `d` the Go value of the deployment `D`, on the orchestrator's machine (net/rpc's codec
@@ -38,7 +38,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.Orch.spec : Prop :=
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
         hraft_ant.deployRepr dv D ∗
-        (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HK GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames),
+        (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HCluster GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames),
           ⌜D.cluster = K.D⌝ ∗ orchShare K γp) }}
       (App (Val (@! github_com.hashicorp.raft.examples.antithesis.Orch)) (Val #dv))
     {{ RET #(); True }}

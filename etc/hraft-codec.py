@@ -2836,7 +2836,7 @@ a report fitting its Go types, `encOfW`) is `CodecReport.lean`'s `dec_Report`; t
 parametric in the method spec: the report protocol's), whose reply encodes (`enc_Ack`) into the
 deposit's success answer, or whose error (a refusal) is the deposit's error answer.
 
-The server's receivers' obligations are the kit's (`raftRcvLaws_of_kit`, `apiRcvLaws_of_kit`: the
+The server's receivers' obligations are the kit's (`raftRcvLaws_of_cluster`, `apiRcvLaws_of_cluster`: the
 same methods, the same encodings), so the kit's proofs of them (`raftRcv_raftSvc`, `apiRcv_apiSvc`'s
 laws) serve the deployment's `raftRcv` and `apiRcv` (`CodecRcv.lean`, `CodecApi.lean`).
 -/
@@ -3096,14 +3096,14 @@ theorem wp_rpcDec_t55 : decFn (GF := GF) rpcDec_t55 decU32 (W32 0) (fun p x => p
 
 def gen_kitlaws():
     out = ['''/-- The kit's obligations of a `RaftRPC` are the deployment's (the same methods and encodings). -/
-theorem raftRcvLaws_of_kit (P : IProp GF) (s : Loc) (S : net.rpc.MethodSpec GF)
+theorem raftRcvLaws_of_cluster (P : IProp GF) (s : Loc) (S : net.rpc.MethodSpec GF)
     (L : github_com.hashicorp.raft.examples.hraftnet.RaftRcvLaws P s S) : RaftRcvLaws P s S where''']
     for m in METHS:
         out.append(f'  enc_{m[0]} := L.enc_{m[0]}')
         out.append(f'  meth_{m[0]} := L.meth_{m[0]}')
     out.append('''
 /-- The kit's obligations of an `API` are the deployment's. -/
-theorem apiRcvLaws_of_kit (P : IProp GF) (s : Loc) (S : net.rpc.MethodSpec GF)
+theorem apiRcvLaws_of_cluster (P : IProp GF) (s : Loc) (S : net.rpc.MethodSpec GF)
     (L : github_com.hashicorp.raft.examples.hraftnet.ApiRcvLaws P s S) : ApiRcvLaws P s S where''')
     for m in API_METHS:
         out.append(f'  enc_{m[0]} := L.enc_{m[0]}')

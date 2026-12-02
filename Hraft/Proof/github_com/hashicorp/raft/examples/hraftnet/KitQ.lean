@@ -2,8 +2,8 @@
 # The clients' state at the linearization frontier (notes/dsv-hraft.md, S5)
 
 The FSMs' frontier (`service/FsmDefs.lean`: `frInv`, the longest committed prefix any server's FSM has
-applied) carries the clients' state `kitQ γ g es` at the frontier `es`, and moving it past a command
-fires that command's operation (`linStep`, proved here: `kitQ_linStep`):
+applied) carries the clients' state `clusterQ γ g es` at the frontier `es`, and moving it past a command
+fires that command's operation (`linStep`, proved here: `clusterQ_linStep`):
 
 * the model's state, the clients' half of the ghost variable `g.st` whose other half is the far side's
   store's (`Kit.lean`, `regR g.st`), at the list after `es` (`regOf es`), within the outputs' bound
@@ -74,7 +74,7 @@ abbrev RdX := GName × GName × HIn × Nat
 
 /-- The operation id a datum carries (its bytes 1 to 8, big-endian, `opID`'s): the client (the top byte)
 and the client's count (the other 56 bits). A function of the datum, so two data with different ids
-differ (the clients' freshness, `kit_register`). -/
+differ (the clients' freshness, `cluster_register`). -/
 def idOf (d : List w8) : Nat × Nat :=
   let x := ((d.drop 1).take 8).foldl (fun a b => a * 256 + uint.nat b) 0
   (x / 2 ^ 56, x % 2 ^ 56)
@@ -215,7 +215,7 @@ def idsOk (g : KG) (E : GMap (List w8) (GName × GName × HIn)) : Prop :=
   g.nc ≤ 256 ∧ (∀ d x, E.lookup d = some x → (idOf d).1 < g.nc ∧ (idOf d).2 < 2 ^ 22) ∧
     ∀ d d' x x', E.lookup d = some x → E.lookup d' = some x' → idOf d = idOf d' → d = d'
 
-/-- **The frontier's puts** (kitQ's): each appends an element, their data are distinct and
+/-- **The frontier's puts** (clusterQ's): each appends an element, their data are distinct and
 registered in the escrow, whose ids are `idsOk`. So the list is within the bound (`putsOk_regShort`). -/
 def putsOk (g : KG) (E : GMap (List w8) (GName × GName × HIn)) (es : RLog) : Prop :=
   putsElem es ∧ (cmdPuts es).Nodup ∧ (∀ d ∈ cmdPuts es, ∃ x, E.lookup d = some x) ∧ idsOk g E
@@ -373,7 +373,7 @@ variable [sem : go.Semantics]
 
 /-- **The reservation of the operation id `p`** (client, count, the count below `2 ^ 22`): exclusive;
 the client takes it from `idInv` (`id_reserve`) and the escrow keeps it with the entry of a datum of
-that id, so a datum is registered at most once (`kit_register`). -/
+that id, so a datum is registered at most once (`cluster_register`). -/
 def idTok (g : KG) (p : Nat × Nat) : IProp GF :=
   iprop(ghostMapElem (K := Nat × Nat) (V := Unit) g.ids p (DFrac.own 1) () ∗ ⌜p.1 < g.nc ∧ p.2 < 2 ^ 22⌝)
 
@@ -399,7 +399,7 @@ def rdsQ (g : KG) (es : RLog) : IProp GF :=
   iprop(∃ RS : List RdX, monoListAuthOwn g.rd 1 RS ∗ [∗list] x ∈ RS, rdEnt g es x)
 
 /-- **The clients' state at the frontier `es`** (see the file header). -/
-def kitQ (γ : GNames) (g : KG) (es : RLog) : IProp GF :=
+def clusterQ (γ : GNames) (g : KG) (es : RLog) : IProp GF :=
   iprop(∃ (M : GMap (List w8) Nat) (E : GMap (List w8) (GName × GName × HIn)),
     Inv γ ∗ opsAuth γ M ∗ ghostMapAuth g.esc 1 E ∗
     ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf es) ∗
@@ -408,7 +408,7 @@ def kitQ (γ : GNames) (g : KG) (es : RLog) : IProp GF :=
     rdsQ g es)
 
 /-- The FSMs' context of the kit: the frontier `fr`, the clients' state. -/
-def kitFC (γ : GNames) (g : KG) (fr : GName) : service.FCtx GF := ⟨fr, kitQ γ g⟩
+def clusterFC (γ : GNames) (g : KG) (fr : GName) : service.FCtx GF := ⟨fr, clusterQ γ g⟩
 
 end defs
 
@@ -457,7 +457,7 @@ theorem slotUpd_linF (st : GName) (i : HIn) (Φ : HOut → IProp GF) :
 /-- **A read fires at the model's state** (its update persistent; the state unchanged). -/
 theorem read_fire (st : GName) (i : HIn) (Φ : HOut → IProp GF) (s : service.Reg) (hw : i.1.1 = false) :
     □ lin (Gg := hG.goose_globalGS) (regR st) i Φ ∗ ghostVar (A := service.Reg) st (1 : Qp).half s ⊢
-      |={⊤ \ kitE}=> ghostVar (A := service.Reg) st (1 : Qp).half s ∗ Φ (regB.step i s).2 := by
+      |={⊤ \ clusterE}=> ghostVar (A := service.Reg) st (1 : Qp).half s ∗ Φ (regB.step i s).2 := by
   iintro ⟨#Hlin, Hst⟩
   ihave HF := lin_linF (Gg := hG.goose_globalGS) (regR st) i Φ $$ Hlin
   unfold linF
@@ -475,7 +475,7 @@ theorem read_fire (st : GName) (i : HIn) (Φ : HOut → IProp GF) (s : service.R
 theorem rdEnt_step (g : KG) (es ns : RLog) (e : Entry) (hns : ∀ x ∈ ns, x.kind ≠ kCommand)
     (x : RdX) :
     ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf (es ++ ns ++ [e])) ∗ rdEnt g es x ⊢
-      |={⊤ \ kitE}=> ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf (es ++ ns ++ [e])) ∗
+      |={⊤ \ clusterE}=> ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf (es ++ ns ++ [e])) ∗
         rdEnt g (es ++ ns ++ [e]) x := by
   iintro ⟨Hst, Hx⟩
   unfold rdEnt
@@ -526,7 +526,7 @@ theorem rds_step (g : KG) (es ns : RLog) (e : Entry) (hns : ∀ x ∈ ns, x.kind
     ∀ RS : List RdX,
     ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf (es ++ ns ++ [e])) ∗
       ([∗list] x ∈ RS, rdEnt g es x) ⊢
-      |={⊤ \ kitE}=> ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf (es ++ ns ++ [e])) ∗
+      |={⊤ \ clusterE}=> ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf (es ++ ns ++ [e])) ∗
         [∗list] x ∈ RS, rdEnt g (es ++ ns ++ [e]) x
   | [] => by
     iintro ⟨Hst, -⟩
@@ -545,13 +545,13 @@ theorem rds_step (g : KG) (es ns : RLog) (e : Entry) (hns : ∀ x ∈ ns, x.kind
     iframe Hx Hl
 
 /-- **The kit's clients' law** (`linStep`, which the FSMs' context asks for). -/
-theorem kitQ_linStep (γ : GNames) (g : KG) (fr : GName) :
-    ⊢ service.linStep (GF := GF) γ (kitFC γ g fr) := by
-  unfold service.linStep kitFC
+theorem clusterQ_linStep (γ : GNames) (g : KG) (fr : GName) :
+    ⊢ service.linStep (GF := GF) γ (clusterFC γ g fr) := by
+  unfold service.linStep clusterFC
   iintro !> %es %ns %e %h #Hc HQ
   obtain ⟨hns, he⟩ := h
   simp only
-  unfold kitQ
+  unfold clusterQ
   icases HQ with ⟨%M, %E, #Hinv, Hops, HE, Hst, %hME, Hents, HR⟩
   iunfold rdsQ at HR
   icases HR with ⟨%RS, HRa, HRs⟩
@@ -570,7 +570,7 @@ theorem kitQ_linStep (γ : GNames) (g : KG) (fr : GName) :
     ihave HF := slotUpd_linF (GF := GF) g.st i Φ $$ Hupd
     unfold linF
     simp only [regR]
-    have hmask : (⊤ \ kitE : CoPset) ⊆ ⊤ \ ↑service.frN := by unfold kitE; solve_ndisj
+    have hmask : (⊤ \ clusterE : CoPset) ⊆ ⊤ \ ↑service.frN := by unfold clusterE; solve_ndisj
     imod fupd_mask_subseteq (PROP := IProp GF) hmask with Hclose
     imod HF with ⟨%st, Hs, Hc2⟩
     ihave %Hag := ghostVar_agree g.st _ _ _ _ $$ Hs Hst
@@ -672,7 +672,7 @@ def seqOwn (g : KG) (c m : Nat) : IProp GF := c ↪[g.seq] m
 
 def idN : Namespace := nroot.@"hraftids"
 
-/-- **The ids' invariant** (allocated at the deployment's start, `kit_start`, so the clients, which do
+/-- **The ids' invariant** (allocated at the deployment's start, `cluster_start`, so the clients, which do
 not know the drawn protocol, can reserve ids): every reserved id `(c, s)` has `s` below client `c`'s
 counter. -/
 def idInv (g : KG) : IProp GF :=
@@ -684,23 +684,23 @@ instance idInv_persistent (g : KG) : Persistent (idInv (GF := GF) g) := by
   unfold idInv; infer_instance
 
 /-- **A registered operation's claim** on its datum `d` (input `i`, continuation `Φ`): the escrow's
-entry (persistent), the saved continuation and the client's token, which `kit_claim` swaps for `Φ` of
+entry (persistent), the saved continuation and the client's token, which `cluster_claim` swaps for `Φ` of
 the output once the frontier has passed the command. -/
-def kitTicket (g : KG) (d : List w8) (i : HIn) (Φ : HOut → IProp GF) : IProp GF :=
+def clusterTicket (g : KG) (d : List w8) (i : HIn) (Φ : HOut → IProp GF) : IProp GF :=
   iprop(∃ γt γΦ : GName, d ↪[g.esc]□ (γt, γΦ, i) ∗ savedPredOwn γΦ .discard Φ ∗ token γt)
 
 /-- The clients' state's ghost state before the draw: the escrow's map (empty), the model's half and
 the read escrow's list (empty). -/
-def kitPre (g : KG) : IProp GF :=
+def clusterPre (g : KG) : IProp GF :=
   iprop(ghostMapAuth (K := List w8) (V := GName × GName × HIn) g.esc 1 ∅ ∗
     ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗ monoListAuthOwn (A := RdX) g.rd 1 [] ∗
     ⌜g.nc ≤ 256⌝)
 
-/-- **The kit's ghost state at the deployment's start**: `kitPre` (for the draw, `kitQ_init`), the
+/-- **The kit's ghost state at the deployment's start**: `clusterPre` (for the draw, `clusterQ_init`), the
 model's other half (for the far side's store), the ids' invariant and the clients' counters `S`, of
 `nc ≤ 256` clients (`g.nc = nc`). -/
-theorem kit_start (nc : Nat) (S : GMap Nat Nat) (hnc : nc ≤ 256) (hS : SeqBound nc S) :
-    ⊢ |={⊤}=> ∃ g : KG, ⌜g.nc = nc⌝ ∗ kitPre (GF := GF) g ∗ ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗
+theorem cluster_start (nc : Nat) (S : GMap Nat Nat) (hnc : nc ≤ 256) (hS : SeqBound nc S) :
+    ⊢ |={⊤}=> ∃ g : KG, ⌜g.nc = nc⌝ ∗ clusterPre (GF := GF) g ∗ ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗
       idInv g ∗ [∗map] c ↦ m ∈ S, seqOwn g c m := by
   imod ghostVar_alloc (GF := GF) ([] : service.Reg) with ⟨%γs, Hs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := GName × GName × HIn) with ⟨%γe, HE⟩
@@ -723,7 +723,7 @@ theorem kit_start (nc : Nat) (S : GMap Nat Nat) (hnc : nc ≤ 256) (hS : SeqBoun
   isplitr
   · ipureintro; rfl
   isplitl [HE Hs1 Hrd]
-  · iunfold kitPre; iframe HE Hs1 Hrd; ipureintro; exact hnc
+  · iunfold clusterPre; iframe HE Hs1 Hrd; ipureintro; exact hnc
   isplitr [Hfr]
   · unfold idInv; iexact Hinv
   unfold seqOwn
@@ -731,12 +731,12 @@ theorem kit_start (nc : Nat) (S : GMap Nat Nat) (hnc : nc ≤ 256) (hS : SeqBoun
 
 /-- **The clients' state at the draw** (the empty frontier), from the drawn protocol's invariant and its
 commands' authority. -/
-theorem kitQ_init (γ : GNames) (g : KG) :
-    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ kitPre g ⊢ kitQ γ g [] := by
+theorem clusterQ_init (γ : GNames) (g : KG) :
+    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ clusterPre g ⊢ clusterQ γ g [] := by
   iintro ⟨#Hinv, Hops, Hpre⟩
-  iunfold kitPre at Hpre
+  iunfold clusterPre at Hpre
   icases Hpre with ⟨HE, Hs1, Hrd, %hnc⟩
-  unfold kitQ
+  unfold clusterQ
   iexists ∅, ∅
   iframe Hinv Hops HE
   isplitl [Hs1]
@@ -759,14 +759,14 @@ theorem kitQ_init (γ : GNames) (g : KG) :
 /-- **The frontier's invariant at the draw**: the empty frontier (its ghost list `fr` allocated empty at
 the start), the clients' state at it. -/
 theorem frInv_initE (E : CoPset) (γ : GNames) (g : KG) (fr : GName) :
-    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ kitPre g ∗ monoListAuthOwn (A := Entry) fr 1 [] ⊢
-      |={E}=> service.frInv γ (kitFC γ g fr) := by
+    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ clusterPre g ∗ monoListAuthOwn (A := Entry) fr 1 [] ⊢
+      |={E}=> service.frInv γ (clusterFC γ g fr) := by
   iintro ⟨#Hinv, Hops, Hpre, Hfr⟩
-  ihave HQ := kitQ_init γ g $$ [$Hinv $Hops $Hpre]
+  ihave HQ := clusterQ_init γ g $$ [$Hinv $Hops $Hpre]
   unfold service.frInv
-  dsimp only [kitFC]
+  dsimp only [clusterFC]
   imod inv_alloc service.frN E iprop(∃ es : RLog, monoListAuthOwn (A := Entry) fr 1 es ∗
-      service.cIdxs γ es ∗ ⌜service.lastCmd es⌝ ∗ service.frDur γ es ∗ kitQ γ g es) $$ [Hfr HQ] with #H
+      service.cIdxs γ es ∗ ⌜service.lastCmd es⌝ ∗ service.frDur γ es ∗ clusterQ γ g es) $$ [Hfr HQ] with #H
   · inext
     iexists []
     iframe Hfr HQ
@@ -783,8 +783,8 @@ theorem frInv_initE (E : CoPset) (γ : GNames) (g : KG) (fr : GName) :
 
 /-- `frInv_initE` at `⊤`. -/
 theorem frInv_init (γ : GNames) (g : KG) (fr : GName) :
-    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ kitPre g ∗ monoListAuthOwn (A := Entry) fr 1 [] ⊢
-      |={⊤}=> service.frInv γ (kitFC γ g fr) :=
+    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ clusterPre g ∗ monoListAuthOwn (A := Entry) fr 1 [] ⊢
+      |={⊤}=> service.frInv γ (clusterFC γ g fr) :=
   frInv_initE ⊤ γ g fr
 
 /-- **Client `c` reserves the id `(c, m)`** (its counter at `m < 2 ^ 22`, moved past it). -/
@@ -848,17 +848,17 @@ theorem not_cmdIn_ops (γ : GNames) (es : RLog) (M : GMap (List w8) Nat) (d : Li
 `id_reserve`), giving the update `slotUpd` of `i` with the continuation `Φ` to the escrow: the
 command's token `opTok` (for `API.Apply`'s deposit) and the claim. (On the server's thread: the
 client's deposit, `ClientDeps.lean`.) -/
-theorem kit_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
+theorem cluster_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
     (Φ : HOut → IProp GF) (hd : datumOf i d) (hcp : γ.cp d) :
-    service.frInv γ (kitFC γ g fr) ∗ £ 1 ∗ idTok g (idOf d) ∗
+    service.frInv γ (clusterFC γ g fr) ∗ £ 1 ∗ idTok g (idOf d) ∗
       slotUpd (Gg := hG.goose_globalGS) (regR g.st) i Φ ⊢
-      |={⊤}=> ∃ n, opTok γ d n ∗ kitTicket g d i Φ := by
+      |={⊤}=> ∃ n, opTok γ d n ∗ clusterTicket g d i Φ := by
   iintro ⟨#Hfr, Hlc, Hid, Hupd⟩
   unfold service.frInv
   iinv Hfr with ⟨%es, >Hauth, >#Hc, >%Hlast, >#Hfd, HQ⟩ Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑service.frN) $$ Hlc HQ with HQ
-  simp only [kitFC]
-  unfold kitQ
+  simp only [clusterFC]
+  unfold clusterQ
   icases HQ with ⟨%M, %E, #Hinv, Hops, HE, Hst, %hpure, Hents, HR⟩
   obtain ⟨hME, hsh⟩ := hpure
   ihave %hc : ⌜(idOf d).1 < g.nc ∧ (idOf d).2 < 2 ^ 22⌝ $$ [Hid]
@@ -925,11 +925,11 @@ theorem kit_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
   imodintro
   iexists L.length
   iframe Htok
-  unfold kitTicket
+  unfold clusterTicket
   iexists γt, γΦ
   iframe Hel HΦ Ht
 
-theorem kit_internal_eq_rewrite {P Q : IProp GF} : ⊢ (P ≡ Q) -∗ Q -∗ P := by
+theorem cluster_internal_eq_rewrite {P Q : IProp GF} : ⊢ (P ≡ Q) -∗ Q -∗ P := by
   iintro #H HQ
   ihave #Hiff := internalEq_iff P Q $$ H
   icases Hiff with ⟨-, H2⟩
@@ -958,14 +958,14 @@ theorem cIdxs_last (γ : GNames) (es : RLog) (k : Nat) (e : Entry) (hlen : es.le
 `d`) committed at `k`, the committed prefix `es'` ending there, which the frontier has passed. The
 escrow's entry fired at `es'` (a command first passes the frontier at one index, `cmd_unique`), so the
 claim gets `Φ` of its output (`firedOut`, the FSM's answer: `firedOut_respAt`). -/
-theorem kit_claim (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn) (Φ : HOut → IProp GF)
+theorem cluster_claim (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn) (Φ : HOut → IProp GF)
     (k : Nat) (e : Entry) (es' : RLog) (he : e.kind = kCommand ∧ e.data = d ∧ es'.length = k) :
-    service.frInv γ (kitFC γ g fr) ∗ £ 1 ∗ £ 1 ∗ kitTicket g d i Φ ∗ CIdx γ k e ∗ cIdxs γ es' ∗
-      service.frLb (kitFC γ g fr) es' ⊢
+    service.frInv γ (clusterFC γ g fr) ∗ £ 1 ∗ £ 1 ∗ clusterTicket g d i Φ ∗ CIdx γ k e ∗ cIdxs γ es' ∗
+      service.frLb (clusterFC γ g fr) es' ⊢
       |={⊤}=> Φ (firedOut i es') ∗ ⌜datumOf i d ∧ es'.getLast? = some e ∧ regShort (regOf es')⌝ := by
   iintro ⟨#Hfr, Hlc1, Hlc2, Htk, #He, #Hc', #Hlb⟩
   obtain ⟨hk, hed, hlen⟩ := he
-  unfold kitTicket
+  unfold clusterTicket
   icases Htk with ⟨%γt, %γΦ, #Hel, #HΦ, Ht⟩
   ihave %hlast' := cIdxs_last γ es' k e hlen $$ [Hc' He]
   · iframe #
@@ -973,10 +973,10 @@ theorem kit_claim (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn) (�
   iinv Hfr with ⟨%es, >Hauth, >#Hc, >%Hlast, >#Hfd, HQ⟩ Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑service.frN) $$ Hlc1 HQ with HQ
   unfold service.frLb
-  simp only [kitFC]
+  simp only [clusterFC]
   ihave %Hpre := mono_list_auth_lb_valid fr 1 es es' $$ Hauth Hlb
   obtain ⟨-, hpre'⟩ := Hpre
-  unfold kitQ
+  unfold clusterQ
   icases HQ with ⟨%M, %E, #Hinv, Hops, HE, Hst, %hpure, Hents, HR⟩
   obtain ⟨hME, hsh⟩ := hpure
   ihave %hx := ghost_map_lookup $$ HE Hel
@@ -1030,7 +1030,7 @@ theorem kit_claim (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn) (�
     ihave Heq := saved_pred_agree γΦ _ _ Φ Φ' (firedOut i es1) $$ HΦ HΦ'
     ihave HΦ1 : (▷ Φ (firedOut i es1) : IProp GF) $$ [Heq HΦo]
     · inext
-      iapply kit_internal_eq_rewrite $$ Heq
+      iapply cluster_internal_eq_rewrite $$ Heq
       iexact HΦo
     imod lc_fupd_elim_later $$ Hlc2 HΦ1 with HΦ1
     imodintro

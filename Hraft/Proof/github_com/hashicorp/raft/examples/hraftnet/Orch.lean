@@ -1,7 +1,7 @@
 /-
 `hraftnet.Orch`'s proof (the hraft kit's orchestrator machine): `WellFormed(d)` (true: `K.hD`),
 `chooseN0(len(d.Servers))` (the size and two
-receipts), the draw (`kit_draw`: the drawn protocol's packages for the servers, under the draw's
+receipts), the draw (`cluster_draw`: the drawn protocol's packages for the servers, under the draw's
 invariant), `configure`, `Register()`, the admin on a goroutine of its own (what it knows,
 `adminCtx`), then `remoteCheck(chooseOps())`.
 -/
@@ -81,7 +81,7 @@ theorem Orch.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   rw [hnat] at hn
   subst hr
   iapply fupd_wp
-  imod kit_draw K n hn Hss.2 $$ [Hlc1 Htok Hpre Hrc] with ⟨#Hc, #Hsv⟩
+  imod cluster_draw K n hn Hss.2 $$ [Hlc1 Htok Hpre Hrc] with ⟨#Hc, #Hsv⟩
   · iframe Hlc1 Hdi Htok Hpre Hrc
   imodintro
   wp_apply (wp_configure K.γc v K.D n hn hns2) $$ []

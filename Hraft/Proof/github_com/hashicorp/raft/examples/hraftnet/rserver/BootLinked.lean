@@ -53,7 +53,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumptions]
 
 /-- **Server `j`'s first generation** (see the file header). -/
-theorem rsrvPc_first [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HK GF) (j : Nat)
+theorem rsrvPc_first [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HCluster GF) (j : Nat)
     (hj : 1 ≤ j ∧ j ≤ K.D.ns) (st : Fs.OsState) (hst : Fs.FsInit st)
     (hroot : hraftDataDir ∈ st.fs.roots.map (·.1))
     (hempty : ∀ c, st.lookup (joinPath hraftDataDir [c]) = none) :
@@ -79,7 +79,7 @@ abbrev atCtx (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_
 /-- **Every generation of server `j`, from its boot's pieces** (see the file header): the machine's program `e` from
 the generation's resources `Hwp` (`wp_rserverProg`), the crash wand (`rg_crash`). -/
 theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
-    (K : HK GF) (j : Nat) (e : Expr)
+    (K : HCluster GF) (j : Nat) (e : Expr)
     (Hwp : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (rg : RG),
       letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
@@ -164,7 +164,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 /-- **Server `i`'s machine in a generation** (raft server `i + 1`; see the file header), from the generation's
 resources, given `ServerR`'s spec. -/
 theorem wp_rserverProg (wp_ServerR : ServerR.spec (GF := GF) (hG := hG))
-    [htb : ThreadBoundLe GF (2 ^ 28)] (K : HK GF) (i : Nat) (hi : i < K.D.ns) (rg : RG)
+    [htb : ThreadBoundLe GF (2 ^ 28)] (K : HCluster GF) (i : Nat) (hi : i < K.D.ns) (rg : RG)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
     ⊢ srvShareP K (i + 1) -∗ threadTok -∗ rgInv K (i + 1) rg -∗ rgMain rg -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.rserverProg K.D i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -205,7 +205,7 @@ set_option maxHeartbeats 4000000 in
 /-- **Every generation of server `i`'s machine** (raft server `i + 1`; see the file header), given `ServerR`'s
 spec at every heap of the statement's Go context (the kit's Link). -/
 theorem rsrvPc_crashBoot_spec [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
-    (K : HK GF) (i : Nat) (hi : i < K.D.ns)
+    (K : HCluster GF) (i : Nat) (hi : i < K.D.ns)
     (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
       letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
@@ -250,7 +250,7 @@ variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumpt
 
 /-- **Every generation of server `i`'s machine** (`CrashBootWpT`, over the kit's linked `ServerR`). -/
 theorem rsrvPc_crashBoot [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
-    (K : HK GF) (i : Nat) (hi : i < K.D.ns) :
+    (K : HCluster GF) (i : Nat) (hi : i < K.D.ns) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg K.D i) (rsrvPc K (i + 1)) :=
   rsrvPc_crashBoot_spec K i hi (fun Lexts Lheap Lgs Lthr Lcr htb =>
     letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩

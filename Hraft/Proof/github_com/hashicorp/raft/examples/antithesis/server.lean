@@ -79,7 +79,7 @@ namespace github_com.hashicorp.raft.examples.antithesis
 
 open EtcdGrove EtcdGrove.HraftTrace EtcdGrove.HraftAnt
 open github_com.hashicorp.raft github_com.hashicorp.raft.gprot github_com.hashicorp.raft.proto
-open github_com.hashicorp.raft.examples.hraftnet (HK sidOf sidsUpTo bootSrvs srvBoot chosen peersUpTo
+open github_com.hashicorp.raft.examples.hraftnet (HCluster sidOf sidsUpTo bootSrvs srvBoot chosen peersUpTo
   peersUpTo_lookup srvsOkIn_bootSrvs srvVoters_bootSrvs sidOf_mem_sidsUpTo sidsUpTo_nodup sidsUpTo_length
   apiSvcK raftSvc_errOk svcKE_errOk apiSvc_errOk apiArgsOk)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (svcAt raftSvc svcName isRcv)
@@ -380,7 +380,7 @@ theorem server.wp_proof
   · iunfold isRcv at Hrcv
     icases Hrcv with ⟨%t', #Hp, -⟩
     iapply typedPointsto_not_null $$ Hp
-  ihave HRr := raftRcv _ rcv _ (raftRcvLaws_of_kit _ _ _ (hraftnet.raftRcvLaws_of wpAE wpIS wpPV wpRV wpTN rcv
+  ihave HRr := raftRcv _ rcv _ (raftRcvLaws_of_cluster _ _ _ (hraftnet.raftRcvLaws_of wpAE wpIS wpPV wpRV wpTN rcv
       T.γ T.snapP T.wa (sidOf (W64 (j : Int))) T.K.W antCodec)) $$ []
   · isplitr; · ipureintro; exact Hrnn
     isplitr; · iexact Hcs
@@ -679,7 +679,7 @@ theorem server.wp_proof
       { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))) with names := names } (sidOf (W64 (j : Int))) T.fc alb) api
       (hraftnet.apiSvc (T.K.γs T.K.D.ns) (T.K.fcs T.K.D.ns)) := by
     rw [← hγK]; exact L
-  ihave HRa := apiRcv _ api _ (apiRcvLaws_of_kit _ _ _ (hraftnet.apiRcvLaws_svcK _ api T.K T.K.D.ns L2)) $$ []
+  ihave HRa := apiRcv _ api _ (apiRcvLaws_of_cluster _ _ _ (hraftnet.apiRcvLaws_svcK _ api T.K T.K.D.ns L2)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs
     isplitr

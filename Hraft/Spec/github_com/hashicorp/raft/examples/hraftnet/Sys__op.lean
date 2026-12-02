@@ -30,7 +30,7 @@ open github_com.hashicorp.raft.examples.hraftnet
 operation's update `slotUpd` (and its call's counter `seqOwn` at `s.seq + 1`) for an output with `Φ` of
 it or the unknown output; the count moved by one, the server tried first still a server. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Sys.op.spec : Prop :=
-  ∀ (K : HK GF) (s : Loc) (sv : Sys) (i : HIn) (Φ : HOut → IProp GF),
+  ∀ (K : HCluster GF) (s : Loc) (sv : Sys) (i : HIn) (Φ : HOut → IProp GF),
     uint.nat sv.c' < 256 → uint.nat sv.seq' + 1 < 2 ^ 22 → 1 ≤ uint.nat sv.j' → uint.nat sv.j' ≤ K.D.ns →
     {{ cliEnv K ∗ s ↦ sv ∗ sysConns K sv.conns' ∗ idInv K.g ∗
         seqOwn K.g (uint.nat sv.c') (uint.nat sv.seq' + 1) ∗

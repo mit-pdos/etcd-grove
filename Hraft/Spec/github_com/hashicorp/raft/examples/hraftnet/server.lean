@@ -31,7 +31,7 @@ its package of the drawn protocol, runs raft (bootstrapped with servers `1..n0` 
 transport's receiver and its API, then sleeps forever. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.server.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
-  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (j : Nat),
+  ∀ (K : HCluster GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (j : Nat),
     1 ≤ j → j ≤ K.D.ns →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         hraft_dist.deployRepr dv K.D ∗ srvShare K j ∗ srvBoot ∗

@@ -44,7 +44,7 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 namespace github_com.hashicorp.raft.examples.antithesis
 
-open github_com.hashicorp.raft.examples.hraftnet (HK BootG gOff gOff_off gOff_sub gOff_ne ownInitializing_of_empty
+open github_com.hashicorp.raft.examples.hraftnet (HCluster BootG gOff gOff_off gOff_sub gOff_ne ownInitializing_of_empty
   wfO_github_com_hashicorp_raft_examples_snapstore wfO_github_com_hashicorp_raft wfO_time wfO_sync
   wf_net_rpc wf_net wf_io wf_errors srvBoot)
 
@@ -209,7 +209,7 @@ local macro "bad_finish" : tactic => `(tactic|
 /-- **The orchestrator's machine**, from its share of the start if the deployment is well formed. -/
 theorem wp_orchProgA [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG GF]
     (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (D : hraft_ant.Deployment) :
-    ⊢ (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HK GF) (γp : PendNames), ⌜D.cluster = K.D⌝ ∗ orchShare K γp) -∗
+    ⊢ (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HCluster GF) (γp : PendNames), ⌜D.cluster = K.D⌝ ∗ orchShare K γp) -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_ant.orchProg D) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
@@ -233,7 +233,7 @@ theorem wp_orchProgA [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG 
   ipureintro; rfl
 
 /-- **Client `c`'s machine**, on a well-formed deployment, from its share of the start. -/
-theorem wp_clientProgA [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HK GF)
+theorem wp_clientProgA [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HCluster GF)
     (D : hraft_ant.Deployment) (hK : D.cluster = K.D) (hwf : hraft_ant.wellFormed D) (c : Nat) (hc : c < K.D.nc)
     (hrb : receiptBound GF ≤ 2 ^ 64) :
     ⊢ antCliShare K c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗

@@ -2,11 +2,11 @@
 The hraft kit's server machines' share of the deployment (notes/dsv-hraft.md, S5d; coordinator-E, #48
 7233410712: the protocol per first-configuration size, the orchestrator's draw).
 
-* `HK GF`: the deployment `D` (well formed: `hD`) and its ghost names: the draw `γc` (`Choice.lean`),
+* `HCluster GF`: the deployment `D` (well formed: `hD`) and its ghost names: the draw `γc` (`Choice.lean`),
   raft's protocol `γs n` per size `n` (1 to `D.ns`), the kit's clients' ghost names `g` and the FSMs' frontier's `fr` (one of each:
   only the drawn protocol gets its frontier, `frInv_init`), the rpc world `W`, and the servers' share
-  tokens `sh`. The FSMs' context of the size `n` is `fcs n` (`kitFC`).
-* `kitSS K`: the world's service specs at the servers' addresses: `RaftRPC` is the drawn protocol's
+  tokens `sh`. The FSMs' context of the size `n` is `fcs n` (`clusterFC`).
+* `clusterSS K`: the world's service specs at the servers' addresses: `RaftRPC` is the drawn protocol's
   `raftSvc` of the address's raft server (wrapped, `svcK`), `API` the drawn protocol's `apiSvc`
   (wrapped so a caller that does not know the draw can call: `svcKE`, coordinator-E's (e1)); nothing
   else.
@@ -45,7 +45,7 @@ open rpctransport service
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The deployment and its ghost names, for the server machines. -/
-structure HK (GF : BundledGFunctors) where
+structure HCluster (GF : BundledGFunctors) where
   D : hraft_dist.Deployment
   hD : D.WF
   γc : GName
@@ -65,7 +65,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- The FSMs' context of the protocol of size `n`: the frontier `fr`, the kit's clients' state. -/
-def HK.fcs (K : HK GF) (n : Nat) : FCtx GF := kitFC (K.γs n) K.g K.fr
+def HCluster.fcs (K : HCluster GF) (n : Nat) : FCtx GF := clusterFC (K.γs n) K.g K.fr
 
 /-- The API's methods' argument bytes are encodings of their argument structs. -/
 def apiArgsOk (M : GoString) (bs : List w8) : Prop :=
@@ -74,35 +74,35 @@ def apiArgsOk (M : GoString) (bs : List w8) : Prop :=
       go!"RemoveServer", go!"Snapshot", go!"Status"] → ∃ v, bs = encAdminArgs v)
 
 /-- The API's service spec at the servers' addresses (`svcKE`: the drawn protocol's `apiSvc`). -/
-def apiSvcK (K : HK GF) : net.rpc.MethodSpec GF :=
+def apiSvcK (K : HCluster GF) : net.rpc.MethodSpec GF :=
   svcKE K.γc apiArgsOk (fun n => apiSvc (K.γs n) (K.fcs n))
 
 /-- The transport's service spec at server `j`'s address (`svcK`: the drawn protocol's `raftSvc`
 of `j`'s raft address). -/
-def raftSvcK (K : HK GF) (j : Nat) : net.rpc.MethodSpec GF :=
+def raftSvcK (K : HCluster GF) (j : Nat) : net.rpc.MethodSpec GF :=
   svcK K.γc (fun n => raftSvc (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))))
 
 /-- **The world's services at the servers' addresses** (`K.D.srvA[j-1]` is server `j`'s):
 `RaftRPC` and `API`, nothing else; raw net/rpc (no handshake). -/
-def kitSS (K : HK GF) : Prop :=
+def clusterSS (K : HCluster GF) : Prop :=
   ∀ (j : Nat) (svc : GoString), 1 ≤ j → j ≤ K.D.ns →
     K.W.SS (K.D.srvA.getD (j - 1) go!"") svc =
       (if svc = rpctransport.svcName then some (raftSvcK K j)
        else if svc = go!"API" then some (apiSvcK K) else none)
 
-/-- (#68 H2b, helper sv) **The `API` half of `kitSS`**: the servers' addresses serve the drawn protocol's
+/-- (#68 H2b, helper sv) **The `API` half of `clusterSS`**: the servers' addresses serve the drawn protocol's
 API (`apiSvcK`). It is all the clients and the admin use of the world's services, so a deployment whose
 servers serve another `RaftRPC` (the traced deployment's, with the tracer's annotations) gives it too. -/
-def kitAPI (K : HK GF) : Prop :=
+def clusterAPI (K : HCluster GF) : Prop :=
   ∀ (j : Nat), 1 ≤ j → j ≤ K.D.ns → K.W.SS (K.D.srvA.getD (j - 1) go!"") go!"API" = some (apiSvcK K)
 
-theorem kitSS_api (K : HK GF) (h : kitSS K) : kitAPI K := by
+theorem clusterSS_api (K : HCluster GF) (h : clusterSS K) : clusterAPI K := by
   intro j h1 h2
   rw [h j go!"API" h1 h2, if_neg (by decide), if_pos rfl]
 
 /-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`, configuration
 changes allowed (`cfgFixed = false`: the kit's admin changes membership). -/
-def γsOk (K : HK GF) : Prop :=
+def γsOk (K : HCluster GF) : Prop :=
   ∀ n, N0Ok K.D.ns n → (K.γs n).srvs = sidsUpTo K.D.ns ∧ (K.γs n).g = genesisOf (bootSrvs n) ∧
     (K.γs n).cv = cfgDec (sidsUpTo K.D.ns) ∧ (K.γs n).cfgFixed = false
 
@@ -131,34 +131,34 @@ def srvBundle (γ : GNames) (i : SID) : IProp GF :=
     cidxCouple γ i 0 ∗ imgQ γ i (img0 γ.cv γ.g i) ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m))
 
 /-- What server `j` runs raft with in the protocol of size `n`. -/
-def srvPkg (K : HK GF) (n j : Nat) : IProp GF :=
+def srvPkg (K : HCluster GF) (n j : Nat) : IProp GF :=
   iprop(Inv (K.γs n) ∗ srvBundle (K.γs n) (sidOf (W64 (j : Int))) ∗ frInv (K.γs n) (K.fcs n) ∗
     linStep (K.γs n) (K.fcs n))
 
 /-- Server `j`'s right to take its package (exclusive; the start gives it to server `j`). -/
-def shareTok (K : HK GF) (j : Nat) : IProp GF := ghostMapElem (K := Nat) (V := Unit) K.sh j (DFrac.own 1) ()
+def shareTok (K : HCluster GF) (j : Nat) : IProp GF := ghostMapElem (K := Nat) (V := Unit) K.sh j (DFrac.own 1) ()
 
 /-- The orchestrator's right to draw (exclusive; the start gives it to the orchestrator). -/
-def drawTok (K : HK GF) : IProp GF := ghostMapElem (K := Nat) (V := Unit) K.sh 0 (DFrac.own 1) ()
+def drawTok (K : HCluster GF) : IProp GF := ghostMapElem (K := Nat) (V := Unit) K.sh 0 (DFrac.own 1) ()
 
 def drawN : Namespace := nroot.@"hraft.draw"
 
 /-- **The draw's invariant**: no draw yet, or the draw `n` (for good) with the orchestrator's token
 and, per server, its package or its token (it took the package). -/
-def drawInv (K : HK GF) : IProp GF :=
+def drawInv (K : HCluster GF) : IProp GF :=
   inv drawN iprop(∃ m : GMap Nat Nat, ghostMapAuth K.γc 1 m ∗
     (⌜m = ∅⌝ ∨ ∃ n : Nat, ⌜m = (∅ : GMap Nat Nat).insert 0 n⌝ ∗ drawTok K ∗
       frInv (K.γs n) (K.fcs n) ∗ [∗list] j ∈ List.range' 1 K.D.ns, (srvPkg K n j ∨ shareTok K j)))
 
-instance drawInv_persistent (K : HK GF) : Persistent (drawInv K) := by
+instance drawInv_persistent (K : HCluster GF) : Persistent (drawInv K) := by
   unfold drawInv; infer_instance
 
 /-- **Server `j`'s share of the deployment**: the configuration addresses' protocols, the world's
 addresses and services, the draw's invariant and `j`'s token. -/
-def srvShare (K : HK GF) (j : Nat) : IProp GF :=
+def srvShare (K : HCluster GF) (j : Nat) : IProp GF :=
   iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W (K.D.srvA.getD (j - 1) go!"") [] [] ∗
-    ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K ∗ shareTok K j)
+    ⌜clusterSS K ∧ γsOk K⌝ ∗ drawInv K ∗ shareTok K j)
 
 
 /-- What net/rpc's first initialization leaves on a server machine: the codec unregistered
@@ -301,7 +301,7 @@ theorem range'_set (n j : Nat) (hj : 1 ≤ j ∧ j ≤ n) :
 
 /-- **Server `j`, knowing the draw `n`, takes its package of the drawn protocol** (a later credit:
 the package is under the invariant's later). -/
-theorem claim_pkg (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
+theorem claim_pkg (K : HCluster GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
     £ 1 ∗ drawInv K ∗ chosen K.γc n ∗ shareTok K j ⊢ |={⊤}=> srvPkg K n j := by
   iintro ⟨Hlc, #Hinv, #Hc, Htok⟩
   unfold drawInv
@@ -343,7 +343,7 @@ theorem claim_pkg (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
 
 /-- **Who knows the draw `n` gets the drawn protocol's frontier invariant** (a later credit: it is under
 the draw invariant's later). -/
-theorem draw_frInv (K : HK GF) (n : Nat) :
+theorem draw_frInv (K : HCluster GF) (n : Nat) :
     £ 1 ∗ drawInv K ∗ chosen K.γc n ⊢ |={⊤}=> frInv (K.γs n) (K.fcs n) := by
   iintro ⟨Hlc, #Hinv, #Hc⟩
   unfold drawInv

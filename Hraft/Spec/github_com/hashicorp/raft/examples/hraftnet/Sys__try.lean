@@ -30,7 +30,7 @@ open github_com.hashicorp.raft.examples.hraftnet
 at server `j`. Final: an output with `Φ` of it, or the unknown output; not final: the operation's state
 back (no effect, or not sent). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Sys.try.spec : Prop :=
-  ∀ (K : HK GF) (s : Loc) (sv : Sys) (j : w64) (cmd : GoSlice) (d : List w8) (i : HIn)
+  ∀ (K : HCluster GF) (s : Loc) (sv : Sys) (j : w64) (cmd : GoSlice) (d : List w8) (i : HIn)
     (Φ : HOut → IProp GF),
     1 ≤ uint.nat j → uint.nat j ≤ K.D.ns → datumOf i d → d.length ≤ 1000 →
     {{ cliEnv K ∗ s ↦ sv ∗ sysConns K sv.conns' ∗ cmd ↦*□ d ∗ opSt K d i Φ ∗ readUpd K i Φ }}

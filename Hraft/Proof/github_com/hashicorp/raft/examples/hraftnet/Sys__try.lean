@@ -80,7 +80,7 @@ theorem Sys.try.wp_proof
           (fun _ _ => iprop(∃ (w : service.ApplyReply) (n k : Nat) (r : ApplyReplyV), «$r0_ptr» ↦ w ∗
             ⌜w.Status' = r.status ∧ w.Found' = r.found ∧ w.V' = r.v⌝ ∗ chosen K.γc n ∗
             frInv (K.γs n) (K.fcs n) ∗ applyOut (K.γs n) (K.fcs n) d k (applyRepOf r) ∗
-            kitTicket K.g d ⟨(false, W64 0, v), hok⟩ Ψ))
+            clusterTicket K.g d ⟨(false, W64 0, v), hok⟩ Ψ))
           hraftCodec dd iprop(opSt K d ⟨(false, W64 0, v), hok⟩ Ψ ∗ £ 1 ∗ £ 1))
         $$ [$Hc $Hcod Hst Hlc1 Hlc2 «$r0»] as %r Hr
       · isplitr
@@ -251,7 +251,7 @@ theorem Sys.try.wp_proof
         (fun _ _ => iprop(∃ (w : service.ApplyReply) (n k : Nat) (r : ApplyReplyV), «$r0_ptr» ↦ w ∗
           ⌜w.Status' = r.status ∧ w.Found' = r.found ∧ w.V' = r.v⌝ ∗ chosen K.γc n ∗
           frInv (K.γs n) (K.fcs n) ∗ applyOut (K.γs n) (K.fcs n) d k (applyRepOf r) ∗
-          kitTicket K.g d ⟨(true, way, v), hok⟩ Ψ))
+          clusterTicket K.g d ⟨(true, way, v), hok⟩ Ψ))
         hraftCodec dd iprop(opSt K d ⟨(true, way, v), hok⟩ Ψ ∗ £ 1 ∗ £ 1))
       $$ [$Hc $Hcod Hst Hlc1 Hlc2 «$r0»] as %r Hr
     · isplitr

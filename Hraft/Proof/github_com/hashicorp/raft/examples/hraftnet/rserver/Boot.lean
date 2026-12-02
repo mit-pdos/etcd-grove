@@ -34,14 +34,14 @@ variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashic
 variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumptions]
 
 /-- `rgInv`'s body. -/
-def rgBody (K : HK GF) (j : Nat) (rg : RG) : IProp GF :=
+def rgBody (K : HCluster GF) (j : Nat) (rg : RG) : IProp GF :=
   iprop(∃ (sn : DurFs.DurSt) (ph : RPh), DurFs.durSt rg.dn0 sn ∗ ghostVar rg.γph (1 : Qp).half ph ∗
       phRes K j rg sn ph)
 
-theorem rgInv_eq (K : HK GF) (j : Nat) (rg : RG) : rgInv K j rg = inv rgN (rgBody K j rg) := rfl
+theorem rgInv_eq (K : HCluster GF) (j : Nat) (rg : RG) : rgInv K j rg = inv rgN (rgBody K j rg) := rfl
 
 /-- The durable phase, moved into the phase `pre` at the marker's state `⟨vn, none⟩`. -/
-theorem rsrvDur_pre (K : HK GF) (j : Nat) (rg : RG) (vr vs vn : Option GoString) :
+theorem rsrvDur_pre (K : HCluster GF) (j : Nat) (rg : RG) (vr vs vn : Option GoString) :
     DurFs.durSt rg.dr ⟨vr, none⟩ ∗ DurFs.durSt rg.ds ⟨vs, none⟩ ∗ rsrvDur K j vr vs vn ⊢
       phRes K j rg ⟨vn, none⟩ .pre := by
   iintro ⟨Hr, Hs, Hd⟩
@@ -57,7 +57,7 @@ theorem rsrvDur_pre (K : HK GF) (j : Nat) (rg : RG) (vr vs vn : Option GoString)
   · iright; iexists n; iframe HM; ipureintro; exact ⟨h, rfl⟩
 
 /-- **The boot** (see the file header). -/
-theorem rg_boot (K : HK GF) (j : Nat) :
+theorem rg_boot (K : HCluster GF) (j : Nat) :
     rsrvGen K j ⊢ |={⊤}=> ∃ rg : RG, srvShareP K j ∗ rgInv K j rg ∗ rgMain rg ∗ rgKeep K j rg := by
   iintro Hg
   unfold rsrvGen fileGen

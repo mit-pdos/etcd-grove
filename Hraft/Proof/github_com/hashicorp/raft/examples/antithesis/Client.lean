@@ -21,7 +21,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 namespace github_com.hashicorp.raft.examples.antithesis
 
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
-open github_com.hashicorp.raft.examples.hraftnet (HK kitSS drawInv idInv seqOwn regR)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster clusterSS drawInv idInv seqOwn regR)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]

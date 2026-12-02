@@ -1,13 +1,13 @@
 /-
 The hraft kit's orchestrator's vocabulary (notes/dsv-hraft.md, S5g):
 
-* the masks of remote's `Check` (`pendN_kit`, `lintestN_kit`);
+* the masks of remote's `Check` (`pendN_cluster`, `lintestN_cluster`);
 * `drawPre K`: what the orchestrator draws with, from the start: every size's protocol ghost state
   before its receipts (`gprot.alloc_names`'s `opsAuth`, `allocPre`), the clients' state before the
-  draw (`kitPre`) and the frontier's list, empty;
-* **`kit_draw`**: with the draw's token, a credit and two receipts, the orchestrator draws `n`
+  draw (`clusterPre`) and the frontier's list, empty;
+* **`cluster_draw`**: with the draw's token, a credit and two receipts, the orchestrator draws `n`
   (`chosen γc n`, persistent) and closes the draw's invariant in its drawn branch, with every
-  server's package of the drawn protocol (`gprot.alloc_init`, `frInv_init`, `kitQ_linStep`); it
+  server's package of the drawn protocol (`gprot.alloc_init`, `frInv_init`, `clusterQ_linStep`); it
   keeps the drawn protocol's servers (`srvsOf`, for the admin's requests);
 * `adminCtx K`: what the admin goroutine calls the servers' API with;
 * `orchShare K γp`: the orchestrator's share of the start.
@@ -41,11 +41,11 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## Masks -/
 
-theorem pendN_kit : (↑pendN : CoPset) ⊆ ⊤ \ kitE := by
-  unfold kitE pendN remoteN service.frN escN; solve_ndisj
+theorem pendN_cluster : (↑pendN : CoPset) ⊆ ⊤ \ clusterE := by
+  unfold clusterE pendN remoteN service.frN escN; solve_ndisj
 
-theorem lintestN_kit : (↑EtcdGrove.lintest.lintestN : CoPset) ⊆ ⊤ \ (kitE ∪ ↑pendN) := by
-  unfold kitE pendN remoteN service.frN escN EtcdGrove.lintest.lintestN; solve_ndisj
+theorem lintestN_cluster : (↑EtcdGrove.lintest.lintestN : CoPset) ⊆ ⊤ \ (clusterE ∪ ↑pendN) := by
+  unfold clusterE pendN remoteN service.frN escN EtcdGrove.lintest.lintestN; solve_ndisj
 
 /-! ## The deployment's servers -/
 
@@ -110,46 +110,46 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- One size's protocol before its receipts (`gprot.alloc_names`'s). -/
-def drawPre1 (K : HK GF) (m : Nat) : IProp GF := iprop(opsAuth (K.γs m) ∅ ∗ allocPre (K.γs m))
+def drawPre1 (K : HCluster GF) (m : Nat) : IProp GF := iprop(opsAuth (K.γs m) ∅ ∗ allocPre (K.γs m))
 
 /-- **What the orchestrator draws with**: every size's protocol before its receipts, the clients'
 state before the draw, the frontier's list (empty). -/
-def drawPre (K : HK GF) : IProp GF :=
-  iprop(([∗list] m ∈ List.range' 1 K.D.ns, drawPre1 K m) ∗ kitPre K.g ∗
+def drawPre (K : HCluster GF) : IProp GF :=
+  iprop(([∗list] m ∈ List.range' 1 K.D.ns, drawPre1 K m) ∗ clusterPre K.g ∗
     monoListAuthOwn (A := proto.Entry) K.fr 1 [])
 
 /-- The drawn protocol's servers. -/
-def srvsOf (K : HK GF) (n : Nat) : IProp GF :=
+def srvsOf (K : HCluster GF) (n : Nat) : IProp GF :=
   iprop([∗list] j ∈ List.range' 1 K.D.ns, isSrv (K.γs n) (sidOf (W64 ((j : Nat) : Int))))
 
-instance srvsOf_persistent (K : HK GF) (n : Nat) : Persistent (srvsOf K n) := by
+instance srvsOf_persistent (K : HCluster GF) (n : Nat) : Persistent (srvsOf K n) := by
   unfold srvsOf; infer_instance
 
 /-- **What the admin goroutine calls the servers' API with**: the world's services and the server
 addresses, the draw and the drawn protocol's servers. -/
-def adminCtx (K : HK GF) : IProp GF :=
-  iprop(⌜kitSS K ∧ γsOk K⌝ ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+def adminCtx (K : HCluster GF) : IProp GF :=
+  iprop(⌜clusterSS K ∧ γsOk K⌝ ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     ∃ n : Nat, ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvsOf K n)
 
-instance adminCtx_persistent (K : HK GF) : Persistent (adminCtx K) := by
+instance adminCtx_persistent (K : HCluster GF) : Persistent (adminCtx K) := by
   unfold adminCtx; infer_instance
 
-/-- (#68 H2b, helper sv) **What a transfer-and-status admin knows**: the servers' API (`kitAPI`), the
+/-- (#68 H2b, helper sv) **What a transfer-and-status admin knows**: the servers' API (`clusterAPI`), the
 server addresses, the draw and the drawn protocol's servers; no `γsOk` (a leadership transfer and a status
 call ask no membership change, so the drawn protocol's configuration may be fixed). -/
-def adminCtxT (K : HK GF) : IProp GF :=
-  iprop(⌜kitAPI K⌝ ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+def adminCtxT (K : HCluster GF) : IProp GF :=
+  iprop(⌜clusterAPI K⌝ ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     ∃ n : Nat, ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvsOf K n)
 
-instance adminCtxT_persistent (K : HK GF) : Persistent (adminCtxT K) := by
+instance adminCtxT_persistent (K : HCluster GF) : Persistent (adminCtxT K) := by
   unfold adminCtxT; infer_instance
 
 /-- The kit's admin knows what a transfer-and-status admin does. -/
-theorem adminCtx_T (K : HK GF) : adminCtx K ⊢ adminCtxT K := by
+theorem adminCtx_T (K : HCluster GF) : adminCtx K ⊢ adminCtxT K := by
   unfold adminCtx adminCtxT
   iintro ⟨%Hss, #Hra, %n, %hn, #Hc, #Hs⟩
   iframe Hra
-  isplitr; · ipureintro; exact kitSS_api K Hss.1
+  isplitr; · ipureintro; exact clusterSS_api K Hss.1
   iexists n
   iframe Hc Hs
   ipureintro; exact hn
@@ -196,7 +196,7 @@ theorem srvBundle_of (γ : GNames) (i : SID) :
 /-- **The draw**: with the draw's token, the protocols before their receipts, two receipts and a
 credit, the orchestrator draws `n` for good and hands every server its package of the drawn
 protocol (the draw's invariant's drawn branch); it keeps the drawn protocol's servers. -/
-theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : N0Ok K.D.ns n)
+theorem cluster_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (n : Nat) (hn : N0Ok K.D.ns n)
     (hγ : γsOk K) :
     £ 1 ∗ drawInv K ∗ drawTok K ∗ drawPre K ∗ ⧗ 2 ⊢ |={⊤}=> chosen K.γc n ∗ srvsOf K n := by
   iintro ⟨Hlc, #Hinv, Htok, Hpre, Hr⟩
@@ -221,10 +221,10 @@ theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : 
   imod frInv_init (K.γs n) K.g K.fr $$ [HI Hops Hkp Hfr] with #Hfi0
   · iframe HI Hops Hkp Hfr
   ihave #Hfi : service.frInv (K.γs n) (K.fcs n) $$ [Hfi0]
-  · unfold HK.fcs; iexact Hfi0
-  ihave #Hls0 := kitQ_linStep (K.γs n) K.g K.fr
+  · unfold HCluster.fcs; iexact Hfi0
+  ihave #Hls0 := clusterQ_linStep (K.γs n) K.g K.fr
   ihave #Hls : service.linStep (K.γs n) (K.fcs n) $$ [Hls0]
-  · unfold HK.fcs; iexact Hls0
+  · unfold HCluster.fcs; iexact Hls0
   ihave ⟨Hb, #Hsv⟩ := bundles_split K.D.ns (K.γs n) hs $$ [Hsrvs]
   · iapply (BigSepL.bigSepL_mono (l := (K.γs n).srvs) (Φ := fun _ i => iprop((imgQ (K.γs n) i (img0 (K.γs n).cv (K.γs n).g i) ∗
           inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ (K.γs n) i m)) ∗ (isSrv (K.γs n) i ∗
@@ -282,7 +282,7 @@ theorem answers_admin :
   · iintro %msg %hmsg; ipureintro; intro h; exact absurd h hmsg
 
 /-- **The admin's request's deposit** at the servers' API (`apiSvcK`), from what the admin knows. -/
-theorem admin_dep (K : HK GF) (k s : Nat) (hk : k < 6) (v : AdminArgsV)
+theorem admin_dep (K : HCluster GF) (k s : Nat) (hk : k < 6) (v : AdminArgsV)
     (hv : adminReq K.D.ns k s v) :
     adminCtx K ⊢ ∃ M : GoString, ⌜net.rpc.splitSM (adminMeths.getD k go!"") = some (go!"API", M)⌝ ∗
       apiSvcK K M (encAdminArgs v) adminAns := by
@@ -427,7 +427,7 @@ theorem admin_dep (K : HK GF) (k s : Nat) (hk : k < 6) (v : AdminArgsV)
 
 /-- (#68 H2b, helper sv) **A leadership transfer's deposit** at the servers' API (`admin_dep`'s kind 4),
 from what a transfer-and-status admin knows (no `γsOk`). -/
-theorem admin_depT (K : HK GF) (s : Nat) (v : AdminArgsV) (hv : adminReq K.D.ns 4 s v) :
+theorem admin_depT (K : HCluster GF) (s : Nat) (v : AdminArgsV) (hv : adminReq K.D.ns 4 s v) :
     adminCtxT K ⊢ ∃ M : GoString, ⌜net.rpc.splitSM (adminMeths.getD 4 go!"") = some (go!"API", M)⌝ ∗
       apiSvcK K M (encAdminArgs v) adminAns := by
   iintro #Hc
@@ -464,7 +464,7 @@ theorem admin_depT (K : HK GF) (s : Nat) (v : AdminArgsV) (hv : adminReq K.D.ns 
   iapply answers_admin
 
 /-- **A `Status` request's deposit** at the servers' API. -/
-theorem status_dep (K : HK GF) :
+theorem status_dep (K : HCluster GF) :
     adminCtxT K ⊢ apiSvcK K go!"Status" (encAdminArgs ⟨[], []⟩) statusAns := by
   iintro #Hc
   unfold adminCtxT
@@ -494,9 +494,9 @@ def orchBud : Nat := 3 * 2 ^ 20
 services and server addresses, the draw's invariant, token and what it draws with, and remote's:
 the client machines' addresses serving the far side's store `regR K.g.st`, the slot map, the
 pending library's invariant and state, the client addresses' call units. -/
-def orchShare [ρ : RemoteGS] (K : HK GF) (γp : PendNames) : IProp GF :=
+def orchShare [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) : IProp GF :=
   iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
-    ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K ∗ drawTok K ∗ drawPre K ∗
+    ⌜clusterSS K ∧ γsOk K⌝ ∗ drawInv K ∗ drawTok K ∗ drawPre K ∗
     ([∗list] a ∈ K.D.clients, remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) a) ∗
     mapCtx (Gg := hG.goose_globalGS) (I := HIn) ∗
     pendCtx (Gg := hG.goose_globalGS) (regR K.g.st) (regS (GF := GF)) γp ∗

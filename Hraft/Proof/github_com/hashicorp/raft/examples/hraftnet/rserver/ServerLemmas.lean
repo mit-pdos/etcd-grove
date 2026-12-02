@@ -190,7 +190,7 @@ abbrev rgCrashed : IProp GF := crashed (hC := hG.goose_localGS.goose_crashGS)
 /-- **What the main goroutine has after `readN0`**, at its result `o` (`n0Of` of the marker): on a first start
 the phase `unm` and its boot resources; on a restart `n`, the phase `rstd n g v` (the disk booted at the image
 `I`, its record's half for `disk.Open`), the package's persistent part. -/
-def rdPost (K : HK GF) (j : Nat) (rg : RG) : Option Nat → IProp GF
+def rdPost (K : HCluster GF) (j : Nat) (rg : RG) : Option Nat → IProp GF
   | none => iprop(rgPh rg .unm ∗ dghostVar rg.γb (DFrac.own 1) (0 : Nat) ∗ token rg.γF ∗ token rg.γFs)
   | some n => iprop(∃ (g : DiskGen) (I : DiskImg) (v : Option GoString), rgPh rg (.rstd n g v) ∗
       ⌜N0Ok K.D.ns n ∧ g.γd = rg.dr ∧ g.f = fRaft rg.J ∧ g.R = rg.R ∧ I.Ok ∧ ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)⌝ ∗
@@ -199,7 +199,7 @@ def rdPost (K : HK GF) (j : Nat) (rg : RG) : Option Nat → IProp GF
       ghostVar g.γw (1 : Qp).half ((I, W64 0, DiskWin.idle) : DiskRec))
 
 /-- **`readN0`'s atomic update** (see the file header). -/
-theorem rg_readN0_au (K : HK GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp GF) :
+theorem rg_readN0_au (K : HCluster GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp GF) :
     ⊢ rgInv K j rg -∗ rgPh rg .pre -∗ £ 2 -∗ dghostVar rg.γb (DFrac.own 1) (0 : Nat) -∗ token rg.γF -∗
       token rg.γFs -∗ (∀ o, (rdPost K j rg o ∨ rgCrashed) -∗ Ψ o) -∗
       AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) rg.dn0 s }> @ DurFs.durAuMask, ∅
@@ -309,7 +309,7 @@ theorem rg_readN0_au (K : HK GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp 
     iexact Hc
 
 /-- **`claim_pkg` with the generation's invariant open** (any mask holding the draw's). -/
-theorem claim_pkg_E (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) {E : CoPset} (hE : ↑drawN ⊆ E) :
+theorem claim_pkg_E (K : HCluster GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) {E : CoPset} (hE : ↑drawN ⊆ E) :
     £ 1 ∗ drawInv K ∗ chosen K.γc n ∗ shareTok K j ⊢ |={E}=> srvPkg K n j := by
   iintro ⟨Hlc, #Hinv, #Hc, Htok⟩
   unfold drawInv
@@ -353,7 +353,7 @@ theorem drawN_sub_rgN : (↑drawN : CoPset) ⊆ ⊤ \ ↑rgN := by
   unfold drawN rgN; exact mask_ndot_ne' nroot "hraft.draw" "hraftrgen" (by decide)
 
 /-- The persistent part of a package. -/
-theorem srvPkg_P (K : HK GF) (n j : Nat) : srvPkg K n j ⊢ srvPkgP K n j ∗ srvPkg K n j := by
+theorem srvPkg_P (K : HCluster GF) (n j : Nat) : srvPkg K n j ⊢ srvPkgP K n j ∗ srvPkg K n j := by
   iintro H
   unfold srvPkg
   icases H with ⟨#Hi, Hb, #Hf, #Hl⟩
@@ -365,7 +365,7 @@ theorem srvPkg_P (K : HK GF) (n j : Nat) : srvPkg K n j ⊢ srvPkgP K n j ∗ sr
 
 /-- **What the main goroutine has after the first start's boot step** (`unm` → `fresh n g gs`): the stores'
 invariants, their records' halves for `Fresh`/`FreshSnaps`, the empty stores' views. -/
-def freshPost (K : HK GF) (j : Nat) (rg : RG) (n : Nat) : IProp GF :=
+def freshPost (K : HCluster GF) (j : Nat) (rg : RG) (n : Nat) : IProp GF :=
   iprop(∃ (g : DiskGen) (gs : SnapGen), rgPh rg (.fresh n g gs) ∗
     ⌜g.γd = rg.dr ∧ g.f = fRaft rg.J ∧ g.R = rg.R ∧ gs.γd = rg.ds ∧ gs.f = fSnap rg.J ∧ gs.R = rg.R⌝ ∗
     srvPkgP K n j ∗ diskInv g (rgWl K j n rg) (rgWs K j n rg) (token rg.γF) ∗
@@ -375,7 +375,7 @@ def freshPost (K : HK GF) (j : Nat) (rg : RG) (n : Nat) : IProp GF :=
 
 /-- **The first start's boot step** (`unm` → `fresh n g gs`): the package claimed (or found claimed), the
 stores booted empty over the generation's families. -/
-theorem rg_unm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) (hn : N0Ok K.D.ns n) :
+theorem rg_unm_fresh (K : HCluster GF) (j : Nat) (rg : RG) (n : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) (hn : N0Ok K.D.ns n) :
     ⊢ rgInv K j rg -∗ rgPh rg .unm -∗ £ 1 -∗ £ 1 -∗ £ 2 -∗ drawInv K -∗ chosen K.γc n -∗ token rg.γF -∗ token rg.γFs -∗
       |NC={⊤}=> freshPost K j rg n := by
   iintro #Hinv Hph Hlc1 Hlc2 Hlc3 #Hdraw #Hc HF HFs Hnc
@@ -430,7 +430,7 @@ theorem rg_unm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (hj : 1 ≤ j ∧
 /-- **The marker's write** (`durable.Write(n0File(dir), [n])`'s two atomic updates): the rename moves `fresh` to
 `mark` (the bootstrapped stores' views, the boot phase `1` and the stores' `Wf` tokens deposited), the sync moves
 `mark` to `marked`. -/
-theorem rg_mark_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (sst : StableAbs)
+theorem rg_mark_au (K : HCluster GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (sst : StableAbs)
     (hsst : bootSst K n j sst) (hn6 : 1 ≤ n ∧ n ≤ K.D.ns) (Ψ : IProp GF) :
     ⊢ rgInv K j rg -∗ rgPh rg (.fresh n g gs) -∗ £ 2 -∗
       diskOwnL g (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst).A -∗ diskOwnS g sst -∗ snapsOwn gs none -∗
@@ -570,7 +570,7 @@ theorem rgN_gprotN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑rgN := by
 /-- **The first start's arm step** (`marked` → `armed`): the genesis bundle and the bootstrapped stores' views
 make the vacant server (`fresh_vacant`), armed at the generation's names (`raft_arm_at`); raft's crash invariant
 and token go to `rgInv`, the boot phase to `2` (`armedP`). -/
-theorem rg_arm_fresh [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) :
+theorem rg_arm_fresh [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) :
     ⊢ rgInv K j rg -∗ rgPh rg (.marked n g gs) -∗ £ 1 -∗ £ 1 -∗ durNamesOwn rg.dn -∗
       |NC={⊤}=> ∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
         srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗
@@ -654,7 +654,7 @@ theorem latEquiv_of_match (lat lat' : SnapLatest) (L : SLat)
 commits nothing; the boot hands `dir/snap`'s `durSt` to the snapshot store and moves the phase to `rst`, the dead
 state's latest re-read through the store's new view (`latEquiv`, the image being the one `rstd` recorded:
 `encSnap_inj`). On the crashed side the phase moves with its `rgCr` and the continuation gets `crashed`. -/
-theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (v : Option GoString)
+theorem rg_opensnaps_au (K : HCluster GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (v : Option GoString)
     (hv : ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)) (Ψ : SnapGen → Loc → IProp GF) :
     ⊢ rgInv K j rg -∗ rgPh rg (.rstd n g v) -∗ £ 2 -∗
       (∀ (gs : SnapGen) (s : Loc),
@@ -777,7 +777,7 @@ theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) 
 /-- **The restart's arm step** (`rst` → `armed`): the dead state and the stores' views make the vacant server
 (`rst_vacant`), armed at the generation's names (`raft_arm_at`); raft's crash invariant and token go to `rgInv`,
 the boot phase to `2` (`armedP`). -/
-theorem rg_arm_rst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen)
+theorem rg_arm_rst [ReceiptBoundLe GF (2 ^ 62)] (K : HCluster GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen)
     (gs : SnapGen) (alb : GName) :
     ⊢ rgInv K j rg -∗ rgPh rg (.rst n g gs) -∗ £ 1 -∗ £ 1 -∗ durNamesOwn rg.dn -∗
       |NC={⊤}=> ∃ X : SrvDur, ⌜RecOk X⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
@@ -881,7 +881,7 @@ theorem bootLend_join (rg : RG) :
   iframe
 
 /-- A log window lent back: the kept half refutes raft's side. -/
-theorem rgWl_lend (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) :
+theorem rgWl_lend (K : HCluster GF) (j n : Nat) (rg : RG) (op : LogOp) :
     dghostVar (GF := GF) rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ rgWl K j n rg op ⊢
       dghostVar rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ bootLend rg := by
   iintro ⟨Hb, Hw⟩
@@ -893,7 +893,7 @@ theorem rgWl_lend (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) :
   · iframe
 
 /-- A stable window lent back. -/
-theorem rgWs_lend (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) :
+theorem rgWs_lend (K : HCluster GF) (j n : Nat) (rg : RG) (op : StableOp) :
     dghostVar (GF := GF) rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ rgWs K j n rg op ⊢
       dghostVar rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ bootLend rg := by
   iintro ⟨Hb, Hw⟩

@@ -182,7 +182,7 @@ theorem snapWin_snapP (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.snapP =
 
 /-- **The disk's log contract over raft's family**, once armed, at any raft context with the generation's `dur`
 and the exact `FirstIndex` (`fx`). -/
-theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn) (hfx : rc.fx = true)
+theorem rg_isLogStore (K : HCluster GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn) (hfx : rc.fx = true)
     (hhk : rc.hk = RaftHooks.trivial) (hpvd : rc.pvd = false)
     (x : GoInterfaceOk) (own : LogAbs → IProp GF) :
     isLogStore x own (rgWl K j n rg) ∗ armedP rg ⊢ isLogStore x own (logWin (K.γs n) rc (sidJ j)) := by
@@ -199,7 +199,7 @@ theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc
   · iintro HW; ileft; iframe HW; iexact Ha
 
 /-- **The disk's stable contract over raft's family**, once armed. -/
-theorem rg_isStableStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn)
+theorem rg_isStableStore (K : HCluster GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn)
     (hhk : rc.hk = RaftHooks.trivial) (hpvd : rc.pvd = false) (x : GoInterfaceOk) (own : StableAbs → IProp GF) :
     isStableStore x own (rgWs K j n rg) ∗ armedP rg ⊢ isStableStore x own (stWin (K.γs n) rc (sidJ j)) := by
   iintro ⟨#H, #Ha⟩
@@ -215,7 +215,7 @@ theorem rg_isStableStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc :
   · iintro HW; ileft; iframe HW; iexact Ha
 
 /-- **The snapshot store's contract over raft's close obligation**, once armed. -/
-theorem rg_isSnapStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF)
+theorem rg_isSnapStore (K : HCluster GF) (j n : Nat) (rg : RG) (rc : RCtx GF)
     (hrc : rc.snapP = snapP (K.γs n) (K.fcs n)) (hdur : rc.dur = rg.dn) (x : GoInterfaceOk)
     (own : SnapLatest → IProp GF) (eof : GoInterface) :
     isSnapStore x own eof (rgQc K j n rg) ∗ armedP rg ⊢
@@ -231,7 +231,7 @@ theorem rg_isSnapStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF)
   · iintro HW; iframe HW; iexact Ha
 
 /-- `rgQc` meets the snapshot store's `hQc` (from `snapWin_hQc`). -/
-theorem rgQc_hQc (K : HK GF) (j n : Nat) (rg : RG) :
+theorem rgQc_hQc (K : HCluster GF) (j n : Nat) (rg : RG) :
     ∀ m b, b.length < 2 ^ 63 → rgQc K j n rg m b ⊢
       (∃ svs : List github_com.hashicorp.raft.Server, m.Configuration'.Servers' ↦*□ svs) ∗ rgQc K j n rg m b := by
   intro m b hb

@@ -30,13 +30,13 @@ and the servers' addresses, the draw's invariant, the ids' invariant and client 
 address serving the far side's store `regR`, whose budget `N` keeps the operations' counts below
 `2 ^ 22` (so that their ids, and with them the list's length, are bounded: `KitQ.lean`). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.client.spec : Prop :=
-  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (c N : Nat),
+  ∀ (K : HCluster GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (c N : Nat),
     c < K.D.nc → N < 2 ^ 22 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
         hraft_dist.deployRepr dv K.D ∗
-        ⌜kitAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
+        ⌜clusterAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
         ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
         remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (K.D.clients.getD c go!"") ∗
         ⌜ρ.bud (K.D.clients.getD c go!"") = some N ∧ receiptBound GF ≤ 2 ^ 64⌝ }}

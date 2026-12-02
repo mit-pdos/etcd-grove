@@ -27,7 +27,7 @@ open github_com.hashicorp.raft.examples.hraftnet
 `adminCtxT`), over a registered codec `C` that encodes `AdminArgs` and decodes `StatusReply` as the
 kit's (`encLaw`, `decLaw`: the kit's `hraftCodec`, or a deployment's own generated codec). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.AdminTarget.spec : Prop :=
-  ∀ (C : net.rpc.CodecSpec GF) (K : HK GF) (sl : GoSlice) (ps : List Loc),
+  ∀ (C : net.rpc.CodecSpec GF) (K : HCluster GF) (sl : GoSlice) (ps : List Loc),
     rpctransport.encLaw C service.AdminArgs.ty adminArgsOwn encAdminArgs →
     rpctransport.decLaw C service.StatusReply.ty statusReplyOwn encStatusReply →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗

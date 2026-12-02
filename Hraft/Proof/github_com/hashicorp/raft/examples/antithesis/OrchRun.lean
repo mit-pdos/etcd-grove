@@ -28,7 +28,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 namespace github_com.hashicorp.raft.examples.antithesis
 
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
-open github_com.hashicorp.raft.examples.hraftnet (HK)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster)
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 

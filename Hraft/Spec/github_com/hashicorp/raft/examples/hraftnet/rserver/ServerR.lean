@@ -34,7 +34,7 @@ machine of server `i + 1` (as `serverR.spec` at `i + 1`): `WellFormed(d)` holds 
 runs `serverR(d, i + 1, DataDir)`. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rserver.ServerR.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
-  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (i : Nat) (rg : RG),
+  ∀ (K : HCluster GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (i : Nat) (rg : RG),
     i < K.D.ns →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver ∗
         hraft_dist.deployRepr dv K.D ∗ srvShareP K (i + 1) ∗ srvBoot ∗

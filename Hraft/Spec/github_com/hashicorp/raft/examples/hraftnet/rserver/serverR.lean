@@ -36,7 +36,7 @@ package, starts from empty stores, bootstraps if a first voter, writes the marke
 then runs raft over them (armed: its crash state in `rgInv`), serves, and sleeps forever. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rserver.serverR.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
-  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (j : Nat) (rg : RG),
+  ∀ (K : HCluster GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (j : Nat) (rg : RG),
     1 ≤ j → j ≤ K.D.ns →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver ∗
         hraft_dist.deployRepr dv K.D ∗ srvShareP K j ∗ srvBoot ∗

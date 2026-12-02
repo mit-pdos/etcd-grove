@@ -5,12 +5,12 @@ A read outside the log (`API.Read`) returns the list of its server's store, the 
 committed prefix `es_r` that the frontier has passed, possibly long ago. Its update (a read's `□ lin`) must
 fire when the model's state is that list, which is when the frontier passed `es_r`, on another thread.
 So reads are helped: a read registers in the frontier's read escrow (`KitQ.lean`, `rdsQ`) at the frontier
-`es0` (`kit_rdReg`, on the server's thread, after the client's call began), fired there; every frontier step
+`es0` (`cluster_rdReg`, on the server's thread, after the client's call began), fired there; every frontier step
 fires it again (`rds_step`), recording the outputs; once the server has read its store, the read claims
-the output recorded at `es_r` (`kit_rdClaim`), which is `Φ` of `es_r`'s list: `es_r` is at least as long
+the output recorded at `es_r` (`cluster_rdClaim`), which is `Φ` of `es_r`'s list: `es_r` is at least as long
 as `es0`, by the read bound the server proves (`API.Read`: its `noCmdBetween` premise).
 
-`kit_rdReg` also gives a gprot snapshot `sc` that covers the frontier (`|es0| ≤ sc.maxDur`, from `frDur`), the
+`cluster_rdReg` also gives a gprot snapshot `sc` that covers the frontier (`|es0| ≤ sc.maxDur`, from `frDur`), the
 snapshot the server gives `Barrier` (or `CurrentTerm`, then `VerifyLeader`).
 -/
 module
@@ -99,23 +99,23 @@ theorem frDur_snap (γ : GNames) (es : RLog) :
 client's call began): fired at `es0`'s list, its entry appended to the read escrow; with a snapshot of
 now covering the frontier (for `Barrier`/`VerifyLeader`), and `es0`'s facts (committed, ending with a
 command), for the claim. -/
-theorem kit_rdReg (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut → IProp GF)
+theorem cluster_rdReg (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut → IProp GF)
     (hw : i.1.1 = false) :
-    service.frInv γ (kitFC γ g fr) ∗ £ 1 ∗ □ lin (Gg := hG.goose_globalGS) (regR g.st) i Φ ⊢
+    service.frInv γ (clusterFC γ g fr) ∗ £ 1 ∗ □ lin (Gg := hG.goose_globalGS) (regR g.st) i Φ ⊢
       |={⊤}=> ∃ (es0 : RLog) (sc : Snap), histLb γ sc ∗
         ⌜es0.length ≤ sc.maxDur ∧ service.lastCmd es0⌝ ∗ cIdxs γ es0 ∗ rdTicket g i Φ es0.length := by
   iintro ⟨#Hfr, Hlc, #Hlin⟩
   unfold service.frInv
   iinv Hfr with ⟨%es, >Hauth, >#Hc, >%Hlast, >#Hfd, HQ⟩ Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑service.frN) $$ Hlc HQ with HQ
-  simp only [kitFC]
-  unfold kitQ
+  simp only [clusterFC]
+  unfold clusterQ
   icases HQ with ⟨%M, %E, #Hinv, Hops, HE, Hst, %hpure, Hents, HR⟩
   iunfold rdsQ at HR
   icases HR with ⟨%RS, HRa, HRs⟩
   imod frDur_snap γ es $$ [Hinv Hfd] with ⟨%sc, #Hsc, %hsc⟩
   · iframe #
-  have hmask : (⊤ \ kitE : CoPset) ⊆ ⊤ \ ↑service.frN := by unfold kitE; solve_ndisj
+  have hmask : (⊤ \ clusterE : CoPset) ⊆ ⊤ \ ↑service.frN := by unfold clusterE; solve_ndisj
   imod fupd_mask_subseteq (PROP := IProp GF) hmask with Hcm
   imod read_fire g.st i Φ (regOf es) hw $$ [$Hlin $Hst] with ⟨Hst, HΦ0⟩
   imod Hcm
@@ -164,11 +164,11 @@ theorem kit_rdReg (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut → I
 a command): the read bound says no command lies in `(k0, k]`, `k0 ≤ |es|` and the registration frontier
 `es0` is within `k`, so `|es0| ≤ k0 ≤ |es|` (`cmd_not_between`) and the read was fired at `es`: `Φ` of
 `es`'s list. -/
-theorem kit_rdClaim (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut → IProp GF)
+theorem cluster_rdClaim (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut → IProp GF)
     (es0 es : RLog) (k0 k : Nat) (h0 : service.lastCmd es0)
     (h : service.lastCmd es ∧ k0 ≤ es.length ∧ es0.length ≤ k) :
-    service.frInv γ (kitFC γ g fr) ∗ £ 1 ∗ £ 1 ∗ cIdxs γ es0 ∗ rdTicket g i Φ es0.length ∗
-      noCmdBetween γ k0 (k + 1) ∗ service.frLb (kitFC γ g fr) es ⊢
+    service.frInv γ (clusterFC γ g fr) ∗ £ 1 ∗ £ 1 ∗ cIdxs γ es0 ∗ rdTicket g i Φ es0.length ∗
+      noCmdBetween γ k0 (k + 1) ∗ service.frLb (clusterFC γ g fr) es ⊢
       |={⊤}=> ∃ out : HOut, ⌜out.1 = (true, regOf es)⌝ ∗ Φ out := by
   iintro ⟨#Hfr, Hlc1, Hlc2, #Hc0, Htk, #Hnc, #Hlb⟩
   obtain ⟨hl, hk0, hk⟩ := h
@@ -180,10 +180,10 @@ theorem kit_rdClaim (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut →
   iinv Hfr with ⟨%esf, >Hauth, >#Hc, >%Hlast, >#Hfd, HQ⟩ Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑service.frN) $$ Hlc1 HQ with HQ
   unfold service.frLb
-  simp only [kitFC]
+  simp only [clusterFC]
   ihave %Hpre := mono_list_auth_lb_valid fr 1 esf es $$ Hauth Hlb
   obtain ⟨-, hpre⟩ := Hpre
-  unfold kitQ
+  unfold clusterQ
   icases HQ with ⟨%M, %E, #Hinv, Hops, HE, Hst, %hpure, Hents, HR⟩
   iunfold rdsQ at HR
   icases HR with ⟨%RS, HRa, HRs⟩
@@ -235,7 +235,7 @@ theorem kit_rdClaim (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut →
   ihave Heq := saved_pred_agree γΦ _ _ Φ Φ' (regB.step i (regOf es)).2 $$ HΦ HΦ'
   ihave HΦ1 : (▷ Φ (regB.step i (regOf es)).2 : IProp GF) $$ [Heq HΦo]
   · inext
-    iapply kit_internal_eq_rewrite $$ Heq
+    iapply cluster_internal_eq_rewrite $$ Heq
     iexact HΦo
   imod lc_fupd_elim_later $$ Hlc2 HΦ1 with HΦ1
   imodintro

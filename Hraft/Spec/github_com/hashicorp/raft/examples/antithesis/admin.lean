@@ -23,7 +23,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
 variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
-open github_com.hashicorp.raft.examples.hraftnet (HK adminCtxT)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster adminCtxT)
 
 /-- `admin(d, adminMs)` (`adminMs + 1` no overflow), `d` the Go value of the kit's deployment `K.D`, with
 the deployment's codec registered (`antCodec`) and what a transfer-and-status admin knows (`adminCtxT`): forever, a
@@ -31,7 +31,7 @@ random sleep, then a leadership transfer (to the server raft picks, or to a rand
 random server or of the leader one names (`hraftnet.AdminTarget`); its answer is dropped. It never
 returns. (`tracer.ScopeSnapshots` is false: the snapshot request is never made.) -/
 abbrev github_com.hashicorp.raft.examples.antithesis.admin.spec : Prop :=
-  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (adminMs : w64),
+  ∀ (K : HCluster GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (adminMs : w64),
     uint.Z adminMs + 1 < 2 ^ 64 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
         net.rpc.codecSet (github_com.hashicorp.raft.examples.antithesis.antCodec (GF := GF)) ∗

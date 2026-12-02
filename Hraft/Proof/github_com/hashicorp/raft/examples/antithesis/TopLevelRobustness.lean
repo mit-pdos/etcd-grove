@@ -94,7 +94,7 @@ namespace github_com.hashicorp.raft.examples.antithesis
 
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
-open github_com.hashicorp.raft.examples.hraftnet (HK atStart hraftThreadBound hraftStepBound)
+open github_com.hashicorp.raft.examples.hraftnet (HCluster atStart hraftThreadBound hraftStepBound)
 
 /-! ## The machines' shares, by index -/
 
@@ -105,7 +105,7 @@ variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashic
 
 /-- Machine `i`'s share (`machines`' numbering): the orchestrator's, client `i - 1`'s, server `i - nc`'s
 (raft server `i - nc`), the collector's. -/
-def antPs [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (T : SrvT GF) (D : hraft_ant.Deployment) :
+def antPs [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) (T : SrvT GF) (D : hraft_ant.Deployment) :
     Nat → IProp GF := fun i =>
   if i = 0 then orchShare K γp
   else if i ≤ D.cluster.nc then antCliShare K (i - 1)
@@ -129,7 +129,7 @@ theorem range'_one_bigSepLA (n : Nat) (Φ : Nat → IProp GF) :
   rw [List.range'_eq_map_range, BigSepL.bigSepL_map]
 
 /-- **The shares' list, by machine.** -/
-theorem antPs_split [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (T : SrvT GF) (d : hraft_ant.Deployment)
+theorem antPs_split [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) (T : SrvT GF) (d : hraft_ant.Deployment)
     (σ : Nat → state) :
     orchShare K γp ∗ ([∗list] c ∈ List.range d.cluster.nc, antCliShare K c) ∗
       ([∗list] j ∈ List.range' 1 d.cluster.ns, antSrvShare T d j) ∗
@@ -187,7 +187,7 @@ theorem antSrvShare_at (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) :
       antSrvShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) T D j := by
   with_unfolding_all exact .rfl
 
-theorem antCliShare_at [ρ : RemoteGS] (K : HK GF) (c : Nat) :
+theorem antCliShare_at [ρ : RemoteGS] (K : HCluster GF) (c : Nat) :
     antCliShare (hG := atStart lctx G) K c ⊢
       antCliShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K c := by
   with_unfolding_all exact .rfl
@@ -198,11 +198,11 @@ theorem collShare_at (P : EtcdGrove.HraftCollect.ReportProto GF) (W : net.rpc.Rp
       collShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) P W D := by
   with_unfolding_all exact .rfl
 
-theorem adminShare_at (K : HK GF) :
+theorem adminShare_at (K : HCluster GF) :
     adminShare (hG := atStart lctx G) K ⊢ adminShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
   with_unfolding_all exact .rfl
 
-theorem orchShare_at [ρ : RemoteGS] (K : HK GF) (γp : PendNames) :
+theorem orchShare_at [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) :
     orchShare (hG := atStart lctx G) K γp ⊢
       orchShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K γp := by
   iintro H

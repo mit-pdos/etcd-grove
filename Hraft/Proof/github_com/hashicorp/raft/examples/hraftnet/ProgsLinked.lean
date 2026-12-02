@@ -64,7 +64,7 @@ local macro "bad_finish" : tactic => `(tactic|
 
 /-- **The orchestrator's machine** (see the file header). -/
 theorem wp_orchProg [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
-    (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (K : HK GF) (γp : PendNames) :
+    (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (K : HCluster GF) (γp : PendNames) :
     ⊢ orchShare K γp -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.orchProg K.D) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
@@ -88,7 +88,7 @@ theorem wp_orchProg [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HK GF)
+theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HCluster GF)
     (c : Nat) (hc : c < K.D.nc) (hrb : receiptBound GF ≤ 2 ^ 64) :
     ⊢ cliShare K c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.clientProg K.D c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -112,12 +112,12 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   wp_apply wp_Client K v c orchBud hc (by unfold orchBud; omega) $$ [Hseq Hcu] as %hF
   · iframe #
     iframe Hcu Hseq
-    ipureintro; exact ⟨kitSS_api K hss, hbud, hrb⟩
+    ipureintro; exact ⟨clusterSS_api K hss, hbud, hrb⟩
   exact hF.elim
 
 /-- **Server `k`'s machine** (raft server `k + 1`; see the file header). -/
 theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG))
-    [htb : ThreadBoundLe GF (2 ^ 28)] (K : HK GF) (k : Nat) (hk : k < K.D.ns)
+    [htb : ThreadBoundLe GF (2 ^ 28)] (K : HCluster GF) (k : Nat) (hk : k < K.D.ns)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
     ⊢ srvShare K (k + 1) -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (hraft_dist.serverProg K.D k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by

@@ -160,7 +160,7 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   · isplitr
     · ipureintro
       refine ⟨HM, ?_, by simp [ptrI, interface.mkOk]⟩
-      rw [kitSS_api K Hss.1 (uint.nat j) (by word) (by word)]
+      rw [clusterSS_api K Hss.1 (uint.nat j) (by word) (by word)]
     isplitr
     · ipureintro; exact adminMeths_len sm (List.mem_of_getElem? hsm)
     isplitr
