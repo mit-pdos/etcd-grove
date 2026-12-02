@@ -439,3 +439,14 @@ table per keep piece: source in today's proof, change needed). No Lean changed.
   `crash/MemberCrash.lean`'s `osPathDur_root/_child`, `osSpineDur_snoc` moved down).
 - Next after the decision: the internal exports (can start now: no trust change), then (B), then
   `NewServer.wp_proofGAtA` over `specArmF`.
+
+## CS-5 (2026-12-02, agent CS-5 of etcd-grove-03): token exports done; `wp_proofGAtA`'s keeps next
+
+**START HERE.** `notes/etcd-one-spec-plan.md` § "CS-5".
+- Done: `token νk.tk` and raft's `nodeCrashTok` exported at a first start: `rnDurK_alloc_fresh`, `rnBootKeep`
+  (`InvNodeStart.lean`) in `bootstrappedRaft.newRaftNode.spec`'s post (`nodeVacant_arm` in its fresh case),
+  `NodeStartSpec`'s post; dropped only at `NewServer.lean:543`.
+- Item 4: `h.md` derivable (`walMetaIs`); `h.dir = srvWalDirOf dd`, `(h.r, h.jr) ∈ h.R`, `IsUnder h.r h.dir` are not
+  (not in `wp_proofGAtA`'s context / not in `wal.bootOk`): they go with decision (B).
+- Next: item 3, `NewServer.wp_proofGAtA_keeps` (insertion points and the partial row `srvKeepRowP` in the plan's
+  § CS-5), with `wp_proofGAtA` its corollary.

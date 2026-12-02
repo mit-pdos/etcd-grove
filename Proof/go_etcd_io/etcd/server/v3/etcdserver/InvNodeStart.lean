@@ -360,6 +360,14 @@ def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) : RNBoot → IProp GF
     iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
       walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)))
 
+/-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware
+durability's crash token (`token νk.tk`, `rnDurK_alloc_fresh`'s) and raft's arm's crash token
+(`nodeCrashTok`, `nodeVacant_arm`'s at the arm `νk.x`); at a restart nothing yet (the restart's
+allocation, `rnRestartAllocK.law`, drops them: the crash arm's later). -/
+def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → IProp GF
+  | .fresh => iprop(token νk.tk ∗ nodeCrashTok γr.cl id νk.x)
+  | .restart .. => iprop(emp)
+
 end defs
 
 end EtcdGrove

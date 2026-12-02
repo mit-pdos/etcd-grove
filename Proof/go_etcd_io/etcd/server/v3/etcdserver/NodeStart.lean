@@ -844,7 +844,10 @@ abbrev NodeStartSpec : Prop :=
           -- (2026-11-04, R2b-3d) the claim on the loop's stop escrow, kept for the server's stop
           rnStopClaim γw ∗
           -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app }}
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
+          -- (CS-5, 2026-12-02) the first start's crash tokens (`rnBootKeep` at `fresh`): the durability's
+          -- and raft's arm's
+          token γw.walK.tk ∗ nodeCrashTok γw.node.cl γw.id γw.walK.x }}
 
 
 /-- (restart S3 item 8, D5, 2026-11-11) **The composition's statement at a restart** (beside

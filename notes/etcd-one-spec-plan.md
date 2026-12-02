@@ -287,3 +287,38 @@ tie is true where the areas are made; only the precondition forgets it.
 `token νk.tk`, `nodeVacant_arm` in `newRaftNode`'s fresh case, the fresh-only post row), keeping `walCrashTok` and the
 `walAreaOk` copy and `snapDirKeep` in `wp_proofGAtA`, and stating its post at `srvBuiltGK` with the stop's token beside
 it. `specArmF` itself cannot be proved until (B) (or another option) is decided.
+
+## CS-5 (2026-12-02, agent CS-5 of etcd-grove-03): the token exports done; `wp_proofGAtA`'s keeps handed on
+
+Done (internal, no trust change, no statement of a top-level result):
+- `rnDurK_alloc_fresh`'s post gains `token νk.tk` (`InvWalCrashSteps.lean`).
+- `rnBootKeep γr id νk bt` (`InvNodeStart.lean`): `token νk.tk ∗ nodeCrashTok γr.cl id νk.x` at `fresh`, `emp` at a
+  restart. `bootstrappedRaft.newRaftNode.spec`'s post gains `rnBootKeep γr cv.ID' γw.walK bt` (a stronger post);
+  its proof's fresh case arms with `nodeVacant_arm` (the token kept; `νk.x = x`).
+- `NodeStartSpec`'s post (`NodeStart.lean`, the fresh composition) gains `token γw.walK.tk ∗ nodeCrashTok
+  γw.node.cl γw.id γw.walK.x`, passed through by `NodeStartLinked.lean` (`NodeStartSpecR` drops the restart's `emp`).
+  `NewServer.wp_proofGAtA` drops both at its `hNS` call (`NewServer.lean:543`, the last two `-`): item 3's sources.
+
+Item 4 (geometry), checked: `h.md = walMetaEnc id cid` is `walMetaIs` (`Hwmeta`, definitional). `h.dir = srvWalDirOf
+dd` is **not** in `wp_proofGAtA`'s context: only `h.dir = cfg.DedicatedWALDir'` (`HwDir`); the equation
+`cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` is `BootParts.lean:304`'s, inside the sealed `wal.bootRes`, not
+handed to `NewServer`: an export from `bootstrap`'s contract (same review as (B)), or the keep row states
+`h.dir = cfg.DedicatedWALDir'`. `(h.r, h.jr) ∈ h.R` and `IsUnder h.r h.dir`: **not** in `wal.bootOk` (its body is
+`walOpenedH`, `walPurgeRight`, `walCrashTok`; `walAreaOk` has no geometry): a `bootOk` row, so with (B).
+
+Item 3 (not started: the proof is 2.6k lines; the insertion points, for the next agent):
+- statement: `NewServer.wp_proofGAtA_keeps` = today's theorem renamed, conclusion an inline copy of `specGAtA` whose
+  success arm has, right after the pure conjunct, a partial keep row `srvKeepRowP γ id cfg.DataDir'
+  cfg.DedicatedWALDir' γrn` (new def in `DataDir.lean`: `srvSnapKeep` ∗ `∃ νk h cid, ⌜γrn.node = γ ∧ γrn.id = id ∧
+  νk = γrn.walK ∧ h = γrn.wal.h ∧ h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗ rnDurInvK ∗ token νk.tk ∗ nodeCrashTok ∗
+  srvWalKeep h`), `srvBuiltG` unchanged (its stop token split by the consumer with `srvBuiltG_keep`); then
+  `wp_proofGAtA` the corollary (same hypotheses, the post's keep conjunct dropped: `icases` the success arm `⟨%Hn,
+  Htk, %γA, …, %Hp, -, Hrest⟩`).
+- sources: `walCrashTok` at `:473` (the last `-` of `bootOk_startK`'s pattern); `walInv`/`osSharedInv` from
+  `Hwalo : storage.walOpen hw 1` (unfold, `walAreaOk` persistent) before `hNS` takes it at `:540`; `token tk` and
+  `nodeCrashTok` at `:543`; `snapDirKeep` at `:1280` (`snapDirKeep_handle`'s `-`: duplicate `Hsdk` first or split
+  it so the handle stays), with `γn.N = srvNet γ` (`Hγn`) for `γn.N.img = srvImageM γ.authOn γ` and `Hsloc`;
+  `γm := γt` (`snapRmM γt j = monoNatLbOwn γt (j+1)` by `unfold snapRmM`).
+- provide it at `:2196` (after `isplitr · icases HM …`): `isplitl [Hkeep]`. Carry `Hkeep` (assembled once all
+  pieces exist, after `:1280`) through the 900 lines in between; watch every `isplitr [..]`/`rotate_left` whose
+  continuation is the left goal.

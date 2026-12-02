@@ -722,7 +722,8 @@ the empty history, `walView0`): the invariant over the fresh records, raft's sta
 theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) :
     ⊢ walHistH h [] true -∗ raftState γn.cl id RaftState.init ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
-        rnWalViewK νk (walView0, none) ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] := by
+        rnWalViewK νk (walView0, none) ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] ∗
+        token νk.tk := by
   have hv : ViewOk walView0 walFresh :=
     ⟨walFresh_holds, rfl, Nat.le_refl _, Nat.zero_le _, fun i e _ he => by simp at he,
       fun m hm => by simp at hm⟩
@@ -738,13 +739,13 @@ theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64
     · iapply walDanglingValid_nil γn.cl (γn.snapLoc id)
   ihave #Hl := isCommittedLogLb_nil (GF := GF) γn.cl
   imod rnDurK_alloc_law_holds γn id x sd h walFresh [] 0 walView0 hv (Nat.le_refl _) rfl hv.2.2.2.2.1 hok histReads_fresh
-    $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, -⟩
+    $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
   ihave #Hinv' := Hinv
   iunfold rnDurInvK at Hinv'
   icases Hinv' with ⟨%Hh, -⟩
   imodintro
   iexists νk
-  iframe Hinv Hv Hst Hap Hlb
+  iframe Hinv Hv Hst Hap Hlb Htk
   ipureintro; exact ⟨Hx.1, Hx.2, Hh⟩
 
 theorem walLastHS_restartHist (I : WalHist) : walLastHS (walRestartHist I) = walLastHS I := by
