@@ -31,6 +31,14 @@ translate = ["!*", "EnableTracing", "WaitForReady", "MaxCallSendMsgSize", "MaxCa
   # (phase 7 S1, dial side, 2026-11-22) the dial options etcd's client sets, and their holder
   "newFuncDialOption", "funcDialOption.apply", "WithTransportCredentials", "WithPerRPCCredentials",
   "WithUnaryInterceptor", "WithStreamInterceptor", "WithResolvers",
+  # (quepaxa-qp-msg, 2026-12-01, notes/quepaxa-plain-plan.md §8 step 2) `WithInsecure`, which QuePaxa's
+  # `setupgRPC` passes: its closure sets `copts.TransportCredentials` to `insecure.NewCredentials()`
+  "WithInsecure",
+  # (quepaxa-dial, 2026-12-01, notes/quepaxa-plain-plan.md §8, Dial per option (b)) `Dial` and
+  # `DialContext` with their bodies, and the two options `DialContext` prepends (closures setting
+  # `defaultScheme` and `enableLocalDNSResolution`): `Dial`'s spec is a theorem over `NewClient`'s and
+  # `ClientConn.exitIdleMode`'s axioms (the blocking loop is excluded: `dopts.block` is false)
+  "Dial", "DialContext", "withDefaultScheme", "WithLocalDNSResolution",
   # (putget-dist interim, 2026-11-24, notes/putget-dist-plan.md section 12, F1) `WithNoProxy`, which
   # etcdstart's `NewClients` passes: its closure sets `useProxy` false
   "WithNoProxy",
@@ -95,6 +103,8 @@ imports = ["!*", "context", "google.golang.org/grpc/metadata", "google.golang.or
   # `encoding/base64` (`RawStdEncoding`), grpc's `internal/grpcutil` and `internal/metadata`
   "strings", "strconv", "encoding/base64", "google.golang.org/grpc/internal/grpcutil",
   "google.golang.org/grpc/internal/metadata",
+  # (quepaxa-qp-msg, 2026-12-01) `WithInsecure`'s `insecure.NewCredentials`
+  "google.golang.org/grpc/credentials/insecure",
   # (W1, 2026-11-26) `NewServer`'s `istats.NewCombinedHandler` and `defaultServerOptions`' `math.MaxUint32`
   "google.golang.org/grpc/internal/stats", "math",
   # (grpc-mem, 2026-11-26) `mem.BufferSlice`, which `baseCodec`'s methods name, so that `baseCodec` is a

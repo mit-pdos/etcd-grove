@@ -38,14 +38,14 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.wp_proofAu
   wp_apply os.File.Seek.wp_endOff f fd name dqf o sz dq (DFrac.own (1 : Qp).half) d m hfd hmsz hsz0
     hsz1 $$ [Hf Ho Hfd Hm] as %n %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hinv
-  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho⟩)
+  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho, #Hk⟩)
   rotate_left
   · cases err with
     | nil => exact absurd rfl herr
     | ok ie =>
     wp_auto
     iapply HΦ
-    iframe Hf Ho Hfd HK
+    iframe Hf Ho Hfd HK Hk
     iexists m.size
     isplitr
     · ipureintro; exact ⟨Nat.le_refl _, hle, fun h => by cases h⟩
@@ -64,10 +64,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.wp_proofAu
   · unfold osBytes; iapply (bytesG_nil _ _ _ _).2; iempintro
   wp_apply wp_Truncate f fd name dqf sz dq d m [] K P hfd hwr hsz0 hmaps (by simp; omega)
       (hP m (Nat.le_refl _) hle) (fun m' h h' => hP m' (by omega) (by omega))
-    $$ [Hf Hfd Hm Hb0 HK] as %err ⟨Hf, Hfd, HK, Hr, -⟩
+    $$ [Hf Hfd Hm Hb0 HK] as %err ⟨Hf, Hfd, HK, Hr, -, #Hk⟩
   · iframe; iframe Hinv; iexact Hsup
   iapply HΦ
-  iframe Hf Ho Hfd HK
+  iframe Hf Ho Hfd HK Hk
   icases Hr with (⟨%he, %zs, Hd⟩ | ⟨%he, (⟨%zs, Hd⟩ | ⟨%xs', -, Hd⟩)⟩)
   · iexists sz.toNat
     isplitr

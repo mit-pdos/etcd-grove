@@ -57,15 +57,24 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   zapRaftLogger_instance : zapRaftLogger.TypeAssumptions
   NewServerVersionAdapter_unfold : FuncUnfold NewServerVersionAdapter [] NewServerVersionAdapter.impl
   bootstrap_unfold : FuncUnfold bootstrap [] bootstrap.impl
+  buildConfStateFromV3store_unfold : FuncUnfold buildConfStateFromV3store [] buildConfStateFromV3store.impl
   confStateFromMembers_unfold : FuncUnfold confStateFromMembers [] confStateFromMembers.impl
   bootstrapStorage_unfold : FuncUnfold bootstrapStorage [] bootstrapStorage.impl
   bootstrapSnapshot_unfold : FuncUnfold bootstrapSnapshot [] bootstrapSnapshot.impl
+  removeBackendDurably_unfold : FuncUnfold removeBackendDurably [] removeBackendDurably.impl
   bootstrapBackend_unfold : FuncUnfold bootstrapBackend [] bootstrapBackend.impl
+  maybeDefragBackend_unfold : FuncUnfold maybeDefragBackend [] maybeDefragBackend.impl
   bootstrapCluster_unfold : FuncUnfold bootstrapCluster [] bootstrapCluster.impl
   bootstrapNewClusterNoWAL_unfold : FuncUnfold bootstrapNewClusterNoWAL [] bootstrapNewClusterNoWAL.impl
+  bootstrapClusterWithWAL_unfold : FuncUnfold bootstrapClusterWithWAL [] bootstrapClusterWithWAL.impl
+  newestSnapshotEntry_unfold : FuncUnfold newestSnapshotEntry [] newestSnapshotEntry.impl
+  recoverSnapshot_unfold : FuncUnfold recoverSnapshot [] recoverSnapshot.impl
   bootstrapRaft_unfold : FuncUnfold bootstrapRaft [] bootstrapRaft.impl
   bootstrapRaftFromCluster_unfold : FuncUnfold bootstrapRaftFromCluster [] bootstrapRaftFromCluster.impl
+  bootstrapRaftFromWAL_unfold : FuncUnfold bootstrapRaftFromWAL [] bootstrapRaftFromWAL.impl
   raftConfig_unfold : FuncUnfold raftConfig [] raftConfig.impl
+  bootstrapWALFromSnapshot_unfold : FuncUnfold bootstrapWALFromSnapshot [] bootstrapWALFromSnapshot.impl
+  openWALFromSnapshot_unfold : FuncUnfold openWALFromSnapshot [] openWALFromSnapshot.impl
   bootstrapNewWAL_unfold : FuncUnfold bootstrapNewWAL [] bootstrapNewWAL.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
   monitorFileDescriptor_unfold : FuncUnfold monitorFileDescriptor [] monitorFileDescriptor.impl
@@ -199,15 +208,24 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.zapRaftLogger_instance
   Assumptions.NewServerVersionAdapter_unfold
   Assumptions.bootstrap_unfold
+  Assumptions.buildConfStateFromV3store_unfold
   Assumptions.confStateFromMembers_unfold
   Assumptions.bootstrapStorage_unfold
   Assumptions.bootstrapSnapshot_unfold
+  Assumptions.removeBackendDurably_unfold
   Assumptions.bootstrapBackend_unfold
+  Assumptions.maybeDefragBackend_unfold
   Assumptions.bootstrapCluster_unfold
   Assumptions.bootstrapNewClusterNoWAL_unfold
+  Assumptions.bootstrapClusterWithWAL_unfold
+  Assumptions.newestSnapshotEntry_unfold
+  Assumptions.recoverSnapshot_unfold
   Assumptions.bootstrapRaft_unfold
   Assumptions.bootstrapRaftFromCluster_unfold
+  Assumptions.bootstrapRaftFromWAL_unfold
   Assumptions.raftConfig_unfold
+  Assumptions.bootstrapWALFromSnapshot_unfold
+  Assumptions.openWALFromSnapshot_unfold
   Assumptions.bootstrapNewWAL_unfold
   Assumptions.newCorruptionChecker_unfold
   Assumptions.monitorFileDescriptor_unfold

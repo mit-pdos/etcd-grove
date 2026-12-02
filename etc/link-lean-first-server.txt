@@ -975,6 +975,19 @@ unmarshalWALMetadata: walMetaReadVarint
 zap_Logger__Panic: pool_Pool__Get
 bootstrapNewWAL: marshalWALMetadata membership_RaftCluster__ID+Frac config_ServerConfig__WALDir wal_Create+Srv zap_Logger__Panic zap_Error
 bootstrapStorage: bootstrapNewWAL
+# (bootstrap restart S1, 2026-11-29) the haveWAL branch's leaves
+buildConfStateFromV3store: schema_NewMembershipBackend schema_membershipBackend__MustReadMembersFromBackend
+newestSnapshotEntry: =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
+bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
+# (bootstrap restart S3, 2026-11-30) the haveWAL branch's raft record over `MemoryStorage`'s restart arm, and
+# the owned cluster's `Members()` (`bootstrapClusterWithWAL`'s, before any lock invariant). Not linked here:
+# `bootstrapClusterWithWAL` itself (proved), whose `IsDirWriteable` callee is proved at every file-extension
+# instance in the WAL Link only (as `bootstrapSnapshot`'s `TouchDirAll`); S5 links it as `bootstrap`'s callee
+membership_RaftCluster__Members+Owned: Member__Clone sort_Sort MembersByID__Len MembersByID__Less MembersByID__Swap
+bootstrapRaftFromWAL: bootstrappedWAL__MemoryStorage raftConfig
+# (bootstrap restart S2, 2026-12-02) `openWALFromSnapshot` (proved) is not linked here either: its WAL callees
+# (`Open`, `ReadAll`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
+# file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?

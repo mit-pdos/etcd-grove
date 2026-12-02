@@ -143,14 +143,19 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   payload_instance : payload.TypeAssumptions
   fmtStringer_instance : fmtStringer.TypeAssumptions
   stringer_instance : stringer.TypeAssumptions
+  Dial_unfold : FuncUnfold Dial [] Dial.impl
+  DialContext_unfold : FuncUnfold DialContext [] DialContext.impl
   newCodecV0Bridge_unfold : FuncUnfold newCodecV0Bridge [] newCodecV0Bridge.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   newFuncDialOption_unfold : FuncUnfold newFuncDialOption [] newFuncDialOption.impl
+  WithInsecure_unfold : FuncUnfold WithInsecure [] WithInsecure.impl
   WithNoProxy_unfold : FuncUnfold WithNoProxy [] WithNoProxy.impl
+  WithLocalDNSResolution_unfold : FuncUnfold WithLocalDNSResolution [] WithLocalDNSResolution.impl
   WithTransportCredentials_unfold : FuncUnfold WithTransportCredentials [] WithTransportCredentials.impl
   WithPerRPCCredentials_unfold : FuncUnfold WithPerRPCCredentials [] WithPerRPCCredentials.impl
   WithUnaryInterceptor_unfold : FuncUnfold WithUnaryInterceptor [] WithUnaryInterceptor.impl
   WithStreamInterceptor_unfold : FuncUnfold WithStreamInterceptor [] WithStreamInterceptor.impl
+  withDefaultScheme_unfold : FuncUnfold withDefaultScheme [] withDefaultScheme.impl
   WithResolvers_unfold : FuncUnfold WithResolvers [] WithResolvers.impl
   isReservedHeader_unfold : FuncUnfold isReservedHeader [] isReservedHeader.impl
   encodeBinHeader_unfold : FuncUnfold encodeBinHeader [] encodeBinHeader.impl
@@ -196,6 +201,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_mem_Assumption : _root_.Perennial.google_golang_org.grpc.mem.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_credentials_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.Assumptions
+  import_insecure_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.insecure.Assumptions
   import_grpc_stats_Assumption : _root_.Perennial.google_golang_org.grpc.stats.Assumptions
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
@@ -331,14 +337,19 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.payload_instance
   Assumptions.fmtStringer_instance
   Assumptions.stringer_instance
+  Assumptions.Dial_unfold
+  Assumptions.DialContext_unfold
   Assumptions.newCodecV0Bridge_unfold
   Assumptions.«init.0_unfold»
   Assumptions.newFuncDialOption_unfold
+  Assumptions.WithInsecure_unfold
   Assumptions.WithNoProxy_unfold
+  Assumptions.WithLocalDNSResolution_unfold
   Assumptions.WithTransportCredentials_unfold
   Assumptions.WithPerRPCCredentials_unfold
   Assumptions.WithUnaryInterceptor_unfold
   Assumptions.WithStreamInterceptor_unfold
+  Assumptions.withDefaultScheme_unfold
   Assumptions.WithResolvers_unfold
   Assumptions.isReservedHeader_unfold
   Assumptions.encodeBinHeader_unfold
@@ -384,6 +395,7 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.import_mem_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_credentials_Assumption
+  Assumptions.import_insecure_Assumption
   Assumptions.import_grpc_stats_Assumption
   Assumptions.import_base64_Assumption
   Assumptions.import_strconv_Assumption

@@ -19,6 +19,7 @@ public import Proof.os.SharedExt
 public import Proof.os.ErrorOk
 public import Proof.os.Off
 public import Proof.os.ErrnoPathErr
+public import Proof.os.WrapErrnoKnown
 public import GooseLang.Ext.Fs.NoErrSpecsOpenFile
 
 @[expose] public section
@@ -358,7 +359,7 @@ theorem os.Open.wp_dirS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : 
 theorem os.File.Close.wp_dirS (f : Loc) (fd : w64) (name : GoString) (j : Ino) (ph : DirPhS) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osDirFdS fd j ph }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err; EtcdGrove.fmtErrorOkOrNil err }} := by
+    {{ (err : GoInterface), RET #err; EtcdGrove.fmtErrorOkOrNil err ∗ EtcdGrove.osErrKnown err }} := by
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd⟩
   ihave #Hf2 := Hf
@@ -380,14 +381,18 @@ theorem os.File.Close.wp_dirS (f : Loc) (fd : w64) (name : GoString) (j : Ino) (
   · rw [decide_eq_true he]
     try wp_auto
     iapply HΦ
-    iapply EtcdGrove.fmtErrorOkOrNil_nil
+    isplitl []
+    · iapply EtcdGrove.fmtErrorOkOrNil_nil
+    · iapply EtcdGrove.osErrKnown_nil
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he $$ Hn Hsys
-    iintro %pe #Hpe
+    wp_apply os.wp_wrapErrno_okK _ inner name e he $$ Hn Hsys
+    iintro %err %hne #Hpe #Hk
     try wp_auto
     iapply HΦ
-    iapply EtcdGrove.fmtErrorOkOrNil_of $$ Hpe
+    isplitl []
+    · iapply EtcdGrove.fmtErrorOkOrNil_of $$ Hpe
+    · iexact Hk
 
 /-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd not yet read, with a fraction of a claim
 on names `N` of its directory: every name returned is valid; a name of `N` is returned iff it is

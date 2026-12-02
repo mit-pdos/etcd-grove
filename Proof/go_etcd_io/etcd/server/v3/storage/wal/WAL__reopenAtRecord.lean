@@ -21,10 +21,12 @@ theorem wal.reopenAtRecord.wp_proof
   wp_apply wp_Index sp s $$ Hsp
   (try wp_auto)
   wp_apply wp_Prefix P lg dir v.names' names (DFrac.own 1) v.first' s.1 h0 hlen hprobe
-    $$ [$HP $Hnames] as %err ⟨HP, Hnames⟩
+    $$ [$HP $Hnames] as %err ⟨HP, Hnames, #Hd⟩
   cases err <;> wp_auto
   all_goals
     iapply HΦ
+    isplitl []
+    · iexact Hd
     iframe
     iapply typedPointsto_combine _ _ _ hn
     simp only [TypedPointsto.typedPointstoDef]

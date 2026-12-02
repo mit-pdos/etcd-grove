@@ -103,6 +103,51 @@ def netListenerOpen (l : GoInterface) (addr : GoString) : IProp GF :=
     netLis (extLocalGS netExt (L := hG.goose_localGS)) lv addr true ∗
     netLisAt (extLocalGS netExt (L := hG.goose_localGS)) lv addr)
 
+/-- **The listener `l` is open at `la`, a valid address or a wildcard, unused** (D21; quepaxa-plain
+plan §9 axiom 10, 2026-12-01): `netListenerOpen` with the listener's place `netLisOn` (a valid address
+or a wildcard `":p"`, `"0.0.0.0:p"`, `"[::]:p"`, `listenOk`) in place of `netLisAt` (a valid address
+only); what the part `Net/`'s `net.Listen` gives at a wildcard (`netListenerOpenOn_of_listen`), and
+what `grpcServeTok`'s wildcard form holds. At a valid address it is `netListenerOpen`
+(`netListenerOpen_on`, `netListenerOpenOn_open`). -/
+def netListenerOpenOn (l : GoInterface) (la : GoString) : IProp GF :=
+  iprop(∃ (_ : HasExt netExt) (t : Loc) (lv : w64) (x : GoInterface),
+    ⌜l = interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #t⌝ ∗
+    _root_.Perennial.net.lisAt (hG := hG) t lv x ∗
+    netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la true ∗
+    netLisOn (extLocalGS netExt (L := hG.goose_localGS)) lv la)
+
+theorem netListenerOpen_on (l : GoInterface) (a : GoString) :
+    netListenerOpen (hG := hG) l a ⊢ netListenerOpenOn (hG := hG) l a := by
+  unfold netListenerOpen netListenerOpenOn
+  iintro ⟨%hX, %t, %lv, %x, %hl, #Hla, Hlis, #Hat⟩
+  iexists hX, t, lv, x
+  iframe Hla Hlis
+  isplitr
+  · ipureintro; exact hl
+  · iapply netLisAt_on $$ Hat
+
+theorem netListenerOpenOn_open (l : GoInterface) (a : GoString) (h : addrOk a = true) :
+    netListenerOpenOn (hG := hG) l a ⊢ netListenerOpen (hG := hG) l a := by
+  unfold netListenerOpen netListenerOpenOn
+  iintro ⟨%hX, %t, %lv, %x, %hl, #Hla, Hlis, #Hon⟩
+  iexists hX, t, lv, x
+  iframe Hla Hlis
+  isplitr
+  · ipureintro; exact hl
+  · iapply netLisOn_at _ _ h $$ Hon
+
+/-- What the part `Net/`'s `net.Listen` gives (`Net/Spec/net/Listen.lean`, at a valid address or a
+wildcard) is an open listener. -/
+theorem netListenerOpenOn_of_listen [hX : HasExt netExt] (li : GoInterface) (lv : w64) (la : GoString) :
+    _root_.Perennial.net.isListener (hG := hG) li lv ∗
+      netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la true ∗
+      netLisOn (extLocalGS netExt (L := hG.goose_localGS)) lv la ⊢ netListenerOpenOn (hG := hG) li la := by
+  unfold netListenerOpenOn _root_.Perennial.net.isListener
+  iintro ⟨⟨%t, %x, %hl, #Hla⟩, Hlis, #Hon⟩
+  iexists hX, t, lv, x
+  iframe Hla Hlis Hon
+  ipureintro; exact hl
+
 /-- **The listener `l` is open at `addr`, unused, with the claim on its requests** (see the file
 header). -/
 def netListenerAt (l : GoInterface) (addr : GoString) : IProp GF :=

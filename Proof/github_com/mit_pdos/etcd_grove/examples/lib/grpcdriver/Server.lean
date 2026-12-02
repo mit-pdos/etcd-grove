@@ -127,7 +127,8 @@ theorem Server.wp_proof
   · subst Herr
     try wp_auto
     wp_apply (wp_Serve gs l drvAddr (drvSvc γid)) $$ [Hgs Hlo] as %err2 -
-    · unfold grpcServeTok
+    · iapply grpcServeTok_at
+      unfold grpcServeTokAt
       iexists ⟨[], [], [] ++ descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #sptr),
         [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName]
       isplitl [Hgs Hlo]
