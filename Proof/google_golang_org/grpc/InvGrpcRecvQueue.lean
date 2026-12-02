@@ -61,6 +61,11 @@ def recvSignal (ch : GoChan) : IProp GF :=
 instance recvSignal_persistent (ch : GoChan) : Persistent (recvSignal (GF := GF) ch) := by
   unfold recvSignal; infer_instance
 
+/-- The items after `take` removed `m` (or kept it, the stream's end). -/
+def recvTakeRest (m : google_golang_org.grpc.recvMsg) (items : List google_golang_org.grpc.recvMsg) :
+    List google_golang_org.grpc.recvMsg :=
+  if m.err' = interface.nil then items else m :: items
+
 end defs
 
 end EtcdGrove

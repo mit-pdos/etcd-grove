@@ -24,11 +24,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The items after `take` removed `m` (or kept it, the stream's end). -/
-def recvTakeRest (m : google_golang_org.grpc.recvMsg) (items : List google_golang_org.grpc.recvMsg) :
-    List google_golang_org.grpc.recvMsg :=
-  if m.err' = interface.nil then items else m :: items
-
 /-- See the file header. -/
 abbrev grpc.recvQueue.take.spec : Prop :=
   ∀ (q : Loc) (I : List google_golang_org.grpc.recvMsg → IProp GF)
