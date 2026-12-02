@@ -7395,6 +7395,48 @@ variables and runs their translated initializers (`quorum.go`: `errors.New` call
     return SPECIAL
 
 
+GRYFF = 'gryff'
+GRYFF_SRC = ['fastrpc', 'dlog', 'state', 'stats', 'clientproto', 'genericsmrproto', 'masterproto',
+             'epaxosproto', 'gryffproto', 'bitvec', 'bloomfilter', 'genericsmr', 'gryffcommon',
+             'gryff', 'masterlib', 'serverlib']
+
+
+def gryff_special(g):
+    """Configurations of gryff's packages (`g`: this file's globals; until 2026-12-01 the kit
+    `etc/dsv/gryff.py`'s `special`, unchanged)."""
+    SPECIAL = {}
+    SPECIAL[f'{GRYFF}.src.dlog'] = dict(
+        doc='''Its fact (`dlog/Base.lean`): `DLOG` holds `false`, read-only for good (no code writes it; what
+`dlog.Printf`'s no-op needs, the lab's `dlog_init_access`). Its initializer initializes its imports,
+allocates `DLOG` (`false`, its zero value).''',
+        alloc_types={'DLOG': 'Bool'},
+        finish=['ipersist HDLOG'] + g.FIN_PRE[:6])
+    SPECIAL[f'{GRYFF}.src.gryff'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables, stores
+`stack` (`make([]*Instance, 0, 100)`), `cpcounter` (0) and `deferMap` (`make(map[uint64]uint64)`), and
+runs its `init()` (the trace prophecy, `traceProph` from `primitive.NewProph()`: prophecy-only code
+of the prophecy patch `etc/proph-patches/gryff/01-trace-prophecy.patch`, notes/dsv-gryff.md). The variables and the prophecy are dropped here: a replica node keeps them
+from its own boot (`Gryff/Proof/gryff/Boot/Defs.lean`, `examples/gryffnet/Boot.lean`; notes/dsv-gryff.md, "Package
+initializers").''',
+        alloc_types={'traceProph': 'github_com.goose_lang.primitive.ProphId', 'deferMap': 'GoMap',
+                     'aokr': 'src.gryffproto.AcceptOKReply',
+                     'paokr': 'src.gryffproto.PreAcceptOKReply',
+                     'ecs': 'src.epaxosproto.CommitShort', 'ec': 'src.gryffproto.ECommit',
+                     'ea': 'src.gryffproto.EAccept', 'tpa': 'src.gryffproto.TryPreAccept',
+                     'pa': 'src.gryffproto.PreAccept', 'happy': 'w64', 'slow': 'w64',
+                     'weird': 'w64', 'conflicted': 'w64', 'cpcounter': 'w64',
+                     'cpMarker': 'GoSlice', 'bf_PT': 'w32', 'stack': 'GoSlice'},
+        before={'stack': ['try wp_auto',
+                          'wp_apply (wp_slice_make3 (V := Loc) (W64 0) (W64 100) (by decide)) as %stk -',
+                          'try wp_auto'],
+                'deferMap': ['try wp_auto',
+                             'wp_apply (wp_map_make1 (K := w64) (V := w64) go.uint64 go.uint64) as %dm -',
+                             'try wp_auto']},
+        after={'init.«0»': ['wp_apply github_com.goose_lang.primitive.wp_NewProph as %pvs %p -',
+                            'try wp_auto']})
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7506,6 +7548,20 @@ PLAIN_PARTS = [
         main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
         main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
         special=epaxos_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # gryff (notes/gryff-plain-plan.md; until 2026-12-01 the kit etc/dsv/gryff.py): its own part
+    # `Gryff/` (etc/goose.py's project gryff): the fork's packages and the driver `gryffnet` (every
+    # machine's program: `gryffnet`'s initialization, then its entry point; its package table,
+    # `PkgTable.lean`)
+    Part(
+        name='gryff', root='Gryff',
+        pkgs=[f'{GRYFF}.src.{p}' for p in GRYFF_SRC] + [f'{GRYFF}.examples.gryffnet'],
+        programs={f'{GRYFF}.examples.gryffnet': f'Proof/{GRYFF}/examples/gryffnet/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as Net's rpcdriver)
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=gryff_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
 ]

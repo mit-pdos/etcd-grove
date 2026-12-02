@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.At
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -40,22 +43,25 @@ theorem wp_isInitialBallot (b q n : w32) :
 
 theorem parSlow_eq (lb : LbRec) (m : PreAcceptReply) (ok sent : w64)
     (hok : (parLb4 lb m).preAcceptOKs = ok) (hs : (parLb4 lb m).preAcceptsSent = sent) :
-    parSlow lb m = Bool.and (decide (sint.Z (BitVec.sdiv (W64 ((5 : Nat) : Int)) (W64 2)) ≤ sint.Z ok))
+    parSlow lb m = Bool.and (decide (sint.Z (BitVec.sdiv (W64 ((nR : Nat) : Int)) (W64 2)) ≤ sint.Z ok))
       (Bool.or (!parPre lb m) (decide (sint.Z sent ≤ sint.Z ok))) := by
   unfold parSlow
   rw [hok, hs]
-  have e : sint.Z (BitVec.sdiv (W64 ((5 : Nat) : Int)) (W64 2)) = sint.Z (W64 ((nR / 2 : Nat) : Int)) := rfl
+  have e : sint.Z (BitVec.sdiv (W64 ((nR : Nat) : Int)) (W64 2)) = sint.Z (W64 ((nR / 2 : Nat) : Int)) := by
+    rcases nR_cases with h | h <;> rw [h] <;> rfl
   rw [e]
   simp only [BitVec.sle]
   rfl
 
+theorem nR_not_gt7 (h : sint.Z (W64 7) < sint.Z (W64 (nR : Int))) : False := by
+  rw [sintZ_nR] at h; have := nR_le; have h7 : sint.Z (W64 7) = 7 := rfl; omega
+
 theorem parFast_eq (lb : LbRec) (m : PreAcceptReply) (ok : w64)
     (hok : (parLb4 lb m).preAcceptOKs = ok) :
-    parFast lb m = Bool.and (decide (sint.Z (W64 3) ≤ sint.Z ok)) (parPre lb m) := by
+    parFast lb m = Bool.and (decide (sint.Z (W64 ((2 * fR - 1 : Nat) : Int)) ≤ sint.Z ok)) (parPre lb m) := by
   unfold parFast
-  rw [hok]
-  simp only [BitVec.sle]
-  rfl
+  rw [hok, show (2 * (fR : Int) - 1) = ((2 * fR - 1 : Nat) : Int) by have := fR_ge; omega]
+  all_goals (simp only [BitVec.sle]; try rfl)
 
 
 theorem parLb4_same (lb : LbRec) (m : PreAcceptReply) :
@@ -467,8 +473,9 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     all_goals
       generalize hmgv : parMg lb m = mg at hdeps4 ⊢
       wp_auto
-      rw [show L.length = 5 from HLn.1,
-        show decide (sint.Z (W64 ((5 : Nat) : Int)) ≤ sint.Z (W64 3)) = false by decide]
+      rw [show L.length = nR from HLn.1,
+        show decide (sint.Z (W64 ((nR : Nat) : Int)) ≤ sint.Z (W64 3)) = false by
+          simp only [decide_eq_false_iff_not]; have := nR_ge; have := nR_le; word]
       wp_auto
       generalize hae : yl1.allEqual' = ae
       wp_join (Q := fun v => iprop(⌜v = #(ae && mg.2.2)⌝ ∗ allEqual_ptr ↦ mg.2.2)) with [allEqual]
@@ -497,6 +504,9 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         · iframe Hcore Hext
         wp_join_done
         try itrivial
+      -- `if r.N > 7`: never taken (`N ≤ 7`)
+      all_goals try rw [decide_eq_false (show ¬ (sint.Z (W64 7) < sint.Z (W64 (nR : Int))) from nR_not_gt7)]
+      all_goals try wp_auto
       have hp4 := parLb4_fields yl1 lb m ae ae2 mg hf1 hae hmgv hae2
       ipersist deps
       ipersist seq

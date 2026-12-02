@@ -47,10 +47,13 @@ public import Perennial.GooseLang.Countable
 public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.GhostMap
 public import GooseLang.Ext.Net.Proto
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.State
 
 @[expose] public section
 
 noncomputable section
+
+set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
 
@@ -58,8 +61,20 @@ open Iris Iris.BI github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The number of replicas (`NReplicas`). -/
-def nRep : Nat := 5
+variable [EpN]
+
+/-- The number of replicas (the model's `nR`). -/
+abbrev nRep : Nat := nR
+
+/-! The replica count as the code's words (`r.N`, `len(...)`): for `rw`, where `word` in a large
+context is slow. -/
+theorem sintZ_nR : sint.Z (W64 (nR : Int)) = nR := by have := nR_le; word
+theorem sintNat_nR : sint.nat (W64 (nR : Int)) = nR := by have := nR_le; word
+theorem uintZ_nR : uint.Z (W64 (nR : Int)) = nR := by have := nR_le; word
+theorem uintNat_nR : uint.nat (W64 (nR : Int)) = nR := by have := nR_le; word
+theorem sintZ_lt_of_toNat {a : Int} {b : Int} {n : Nat} (h1 : a.toNat = n) (h2 : 0 ≤ a)
+    (hb : b < n) : b < a := by omega
+theorem toNat_eq_of_le {a : Int} {n : Nat} (h1 : a ≤ n) (h2 : ¬ a < n) : a.toNat = n := by omega
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

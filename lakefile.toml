@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -190,6 +190,14 @@ globs = ["Craq.+"]
 [[lean_lib]]
 name = "Epaxos"
 globs = ["Epaxos.+"]
+
+# gryff (notes/gryff-plain-plan.md): a register with compare-and-swap replicated by Gryff over net/rpc
+# and TCP, its Go (etc/goose.py's project gryff: dsverify-lab's fork of Gryff and our driver,
+# examples/dsverify/gryff) and proof, over the part Net's `net`, net/rpc, net/http and remote, the main
+# tree's lintest and porcupine. Nothing outside Gryff imports it.
+[[lean_lib]]
+name = "Gryff"
+globs = ["Gryff.+"]
 
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's

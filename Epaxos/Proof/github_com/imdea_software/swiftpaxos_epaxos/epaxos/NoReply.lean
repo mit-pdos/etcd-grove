@@ -9,7 +9,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Sta
 
 set_option linter.unusedSimpArgs false
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 def Out.isReply : Out → Bool
   | .reply _ _ => true

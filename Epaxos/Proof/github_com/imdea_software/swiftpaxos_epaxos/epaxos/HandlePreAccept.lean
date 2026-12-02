@@ -16,7 +16,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PA
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -85,6 +88,8 @@ theorem wp_startRecoveryForInstance
         @!! go!"startRecoveryForInstance")) (Val #(W32 x.q))) (Val #(W32 x.i)))
     {{ RET #(); repDone γ i r }} := by
   wp_start as ⟨#Hctx, Hrep, Hf, Houts⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   ihave #Hctx0 := Hctx
   unfold hdCtx
   icases Hctx with ⟨#Hpe, #Hpr, #Hrr, #Hfw, #Hro, #Hinv, #Hpo⟩
@@ -93,10 +98,10 @@ theorem wp_startRecoveryForInstance
     fwRO_fields _ _ _ _ _ $$ Hfro
   ihave #HDur := isReplicaFw_durable _ _ _ _ _ _ $$ Hfw
   have hL5 : L.length = nR := HLn.1
-  ihave #HN5 : fld rr go!"N" ↦□ W64 5 $$ []
-  · rw [show (W64 5 : w64) = W64 ((L.length : Nat) : Int) by rw [hL5]; rfl]; iexact HN
+  ihave #HN5 : fld rr go!"N" ↦□ W64 (nR : Int) $$ []
+  · rw [show (W64 (nR : Int) : w64) = W64 ((L.length : Nat) : Int) by rw [hL5]]; iexact HN
   have hi : i < nR := hw.hrep.hi
-  have hq5 : x.q < 5 := hw.hq
+  have hq5 : x.q < nR := hw.hq
   have hn' : x.i < MAX_INSTANCE := by have := hw.hn; omega
   rw [ownRep_unseal]; unfold ownRepDef
   icases Hrep with ⟨%Hib, %Hcb, Hinsts, Hcrt, Hcut, Heut, Hconf, Hmsk, HlS, HlP, HmaxSeq, Hlead, Hmrb,
@@ -106,7 +111,7 @@ theorem wp_startRecoveryForInstance
   ihave %Hrlen := ownSlice_len _ _ _ $$ Hrows
   ihave %Hplen := ownSlice_len _ _ _ $$ Hptrs
   have e1 : sint.Z (W64 (sint.Z (W32 (x.q : Int)))) = (x.q : Int) := by
-    have : x.q < 5 := hq5; word
+    have := nR_le; word
   have e2 : sint.Z (W64 (sint.Z (W32 (x.i : Int)))) = (x.i : Int) := by
     have : x.i < MAX_INSTANCE := hn'; unfold MAX_INSTANCE at this; word
   have h1 : 0 ≤ sint.Z (W64 (sint.Z (W32 (x.q : Int)))) ∧
@@ -407,7 +412,7 @@ theorem wp_startRecoveryForInstance
     constructor
     · intro h
       have := congrArg toN h
-      rwa [toN_W32 _ (by unfold MAX_INSTANCE nR at *; omega), htq] at this
+      rwa [toN_W32 _ (by ep_n; unfold MAX_INSTANCE nR at *; omega), htq] at this
     · intro h; rw [h]
   ihave Hlbp : lbp ↦ epaxos.LeaderBookkeeping.mk pv y.vbal' true (W64 0) (W64 0) (W64 0) od cd
       prsl true false pq (W64 0) false (recN σ x) y.Cmds' y.Status' y.Seq' y.Deps'
@@ -437,7 +442,7 @@ theorem wp_startRecoveryForInstance
       some (recInst σ x) := by
     rw [hX]; simp [recSt, RState.setInst, upd]
   have hqz : 0 ≤ zz (W32 (x.q : Int)) ∧ zz (W32 (x.q : Int)) < nR := by
-    unfold zz nR at *; constructor <;> word
+    ep_n; unfold zz nR at *; constructor <;> word
   have hnz : 0 ≤ zz (W32 (x.i : Int)) ∧ toN (W32 (x.i : Int)) + 1 < MAX_INSTANCE := by
     rw [hti]; refine ⟨?_, hw.hn⟩
     unfold zz; have := hn'; unfold MAX_INSTANCE at this; word

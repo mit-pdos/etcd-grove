@@ -16,6 +16,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -57,7 +58,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
   unfold masterLockInv masterLists
   icases Hinv with ⟨%ks, %nl, %al, %pl, %ldsl, %alsl, %latsl, %ld, %alv, %lat, %fi, %Hks, Hlists, #Hldf, Hld, #Half, Halv, #Hlatf, Hlat, Hfi⟩
   obtain ⟨hnd, hsub, hnlc, halc, hplc, hldl, halvl, hlatl⟩ := Hks
-  by_cases h5 : ks.length < 5
+  by_cases h5 : ks.length < model.nR
   · rw [ite_eq_left_of_eq_true _ _ (eq_true h5)]
     icases Hlists with ⟨Hnlf, Hnl, Hnlc, Hadf, Hal, Halc, Hplf, Hpl, Hplc, Hunset⟩
     wp_auto
@@ -147,7 +148,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
       ihave %Hpll := ownSlice_len _ _ _ $$ Hpl
       have hal : al.len = nl.len := by simp at Hall; word
       have hpl : pl.len = nl.len := by simp at Hpll; word
-      have hcap : ∀ s : GoSlice, sint.Z s.cap = 5 → s.len = nl.len →
+      have hcap : ∀ s : GoSlice, sint.Z s.cap = model.nR → s.len = nl.len →
           0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (nl.len + W64 1) ∧
           sint.Z s.len ≤ sint.Z (nl.len + W64 1) ∧ sint.Z (nl.len + W64 1) ≤ sint.Z s.cap := by
         intro s hs hsl; rw [hsl]; constructor <;> word
@@ -160,11 +161,11 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
       icases ownSlice_slice_into_capacity (W64 0) (nl.len + W64 1) pl _ $$ [Hpl Hplc]
         with ⟨%vp, -, Hpl, Hplc⟩
       · iframe; ipureintro; exact hcap pl hplc hpl
-      have hb3 : ∀ s : GoSlice, sint.Z s.cap = 5 →
+      have hb3 : ∀ s : GoSlice, sint.Z s.cap = model.nR →
           (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (nl.len + W64 1) ∧
             sint.Z (nl.len + W64 1) ≤ sint.Z s.cap) := by
         intro s hs; refine ⟨by decide, by word, by word⟩
-      have hlt5 : sint.Z nl.len < 5 := by word
+      have hlt5 : sint.Z nl.len < model.nR := by word
       have hib : 0 ≤ sint.Z nl.len ∧ sint.Z nl.len < sint.Z (nl.len + W64 1 - W64 0) := by
         constructor <;> word
       ihave %Hnvl := ownSlice_len _ _ _ $$ Hnl
@@ -204,11 +205,11 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
         intro x hx; rcases List.mem_append.mp hx with hx | hx
         · exact hsub x hx
         · simp at hx; subst hx; exact hk
-      have hcap' : ∀ s : GoSlice, sint.Z s.cap = 5 →
-          sint.Z (slice.slice s GoString (W64 0) (nl.len + W64 1)).cap = 5 := by
+      have hcap' : ∀ s : GoSlice, sint.Z s.cap = model.nR →
+          sint.Z (slice.slice s GoString (W64 0) (nl.len + W64 1)).cap = model.nR := by
         intro s hs; simp only [slice.slice]; word
       wp_if_destruct
-      · have hk4 : ks.length = 4 := by word
+      · have hk4 : ks.length = model.nR - 1 := by word
         ipersist Hnlf
         ipersist Hadf
         ipersist Hplf
@@ -224,7 +225,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
         rw [Hld]
         wp_auto
         ihave HI2 : (∃ (iw2 ml ldr : w64), "i" ∷ i_ptr ↦ iw2 ∗ "minLatency" ∷ minLatency_ptr ↦ ml ∗
-            "leader" ∷ leader_ptr ↦ ldr ∗ "%Hi2" ∷ ⌜0 ≤ sint.Z iw2 ∧ sint.Z iw2 ≤ 5⌝ : IProp GF)
+            "leader" ∷ leader_ptr ↦ ldr ∗ "%Hi2" ∷ ⌜0 ≤ sint.Z iw2 ∧ sint.Z iw2 ≤ model.nR⌝ : IProp GF)
             $$ [i minLatency leader]
         · iexists _, _, _; iframe; ipureintro; constructor <;> word
         ihave %Hldl := ownSlice_len _ _ _ $$ Hld
@@ -251,7 +252,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
             iframe
             ipureintro; constructor <;> word
         wp_join iprop(∃ (b : Bool) (ld' : List Bool),
-            pr.[RegisterReply, go!"IsLeader"] ↦ b ∗ ldsl ↦* ld' ∗ ⌜ld'.length = 5⌝ ∗
+            pr.[RegisterReply, go!"IsLeader"] ↦ b ∗ ldsl ↦* ld' ∗ ⌜ld'.length = model.nR⌝ ∗
             master_ptr ↦ m ∗ index_ptr ↦ nl.len ∗ reply_ptr ↦ pr)
           with [rIsLeader Hld master index reply]
           as ⟨%b, %ld', rIsLeader, Hld, %Hld', master, index, reply⟩
@@ -284,7 +285,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
         have : uint.nat nl.len = ks.length := by word
         rw [this]; simp
       · -- not ready yet
-        have h5' : (ks ++ [k]).length < 5 := by simp; word
+        have h5' : (ks ++ [k]).length < model.nR := by simp; word
         wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hld Halv Hlat Hfi Hnlf Hnl Hnlc Hadf Hal Halc
           Hplf Hpl Hplc Hunset]
         · iexists ks ++ [k], _, _, _, ldsl, alsl, latsl, _, alv, lat, fi
@@ -348,9 +349,9 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
       have hkeq : k = kx := peerAddrOf_inj _ _ hk (hsub kx hkxs) Hif
       subst hkeq
       wp_for_post
-      have hkslen : ks.length = 5 := by have := ks_le ks hnd hsub; omega
-      have hnlen : nl.len = W64 5 := by simp at Hnll; word
-      have hiwlt : sint.nat iw < 5 := hkslen ▸ (List.getElem?_eq_some_iff.mp hkx).1
+      have hkslen : ks.length = model.nR := by have := ks_le ks hnd hsub; omega
+      have hnlen : nl.len = W64 (model.nR : Int) := by simp at Hnll; word
+      have hiwlt : sint.nat iw < model.nR := hkslen ▸ (List.getElem?_eq_some_iff.mp hkx).1
       wp_if_destruct
       · exfalso; word
       rw [hnlen]
@@ -362,7 +363,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
       rw [Hld]
       wp_auto
       ihave HI2 : (∃ (iw2 ml ldr : w64), "i" ∷ i_ptr ↦ iw2 ∗ "minLatency" ∷ minLatency_ptr ↦ ml ∗
-          "leader" ∷ leader_ptr ↦ ldr ∗ "%Hi2" ∷ ⌜0 ≤ sint.Z iw2 ∧ sint.Z iw2 ≤ 5⌝ : IProp GF)
+          "leader" ∷ leader_ptr ↦ ldr ∗ "%Hi2" ∷ ⌜0 ≤ sint.Z iw2 ∧ sint.Z iw2 ≤ model.nR⌝ : IProp GF)
           $$ [i minLatency leader]
       · iexists _, _, _; iframe; ipureintro; constructor <;> word
       ihave %Hldl := ownSlice_len _ _ _ $$ Hld
@@ -389,7 +390,7 @@ theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) 
           iframe
           ipureintro; constructor <;> word
       wp_join iprop(∃ (b : Bool) (ld' : List Bool),
-          pr.[RegisterReply, go!"IsLeader"] ↦ b ∗ ldsl ↦* ld' ∗ ⌜ld'.length = 5⌝ ∗
+          pr.[RegisterReply, go!"IsLeader"] ↦ b ∗ ldsl ↦* ld' ∗ ⌜ld'.length = model.nR⌝ ∗
           master_ptr ↦ m ∗ index_ptr ↦ iw ∗ reply_ptr ↦ pr)
         with [rIsLeader Hld master index reply]
         as ⟨%b, %ld', rIsLeader, Hld, %Hld', master, index, reply⟩

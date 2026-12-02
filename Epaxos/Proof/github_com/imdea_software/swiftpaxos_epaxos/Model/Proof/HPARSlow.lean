@@ -9,7 +9,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -136,7 +139,7 @@ theorem slow_noPA_reply (S : Sys) (hS : Inv S) {x : InstId} (hxq : x.q < nR) {a 
       · have : m.vballot = initBal (parX m) := zz_inj (by rw [hz]; exact h1)
         rw [this, h2, ← hlt] at hl
         exact hS.2.paNoAcc _ hxq _ w lb hw hlb hpa v hl
-      · simp only [nR] at hxq h1 hz; omega
+      · ep_n; simp only [nR] at hxq h1 hz; omega
     · obtain ⟨c, u', hc, -⟩ := hP.parCom a _ m hm h
       obtain ⟨wa, hwa, hcw⟩ := hS.2.commitRec a _ c u' ha hc
       exact Or.inl ⟨wa, hwa, Or.inr (by rcases hcw with h | h <;> rw [h] <;> decide)⟩
@@ -156,7 +159,7 @@ theorem slow_fb (S : Sys) (hS : Inv S) (x : InstId) (hxq : x.q < nR)
     (w : InstRec) (lb : LbRec) (hw : (S.rep x.q).inst x = some w) (hlb : w.lb = some lb)
     (hpa : isPA lb.status) (hlt : lb.lastTriedBallot = initBal x) (v0 : Val)
     (hph : S.ev x.q (.phase1 x (initBal x) v0))
-    (hcase : lb.preAcceptsSent.toNat ≤ 2 ∨ ∃ (a a' : Nat) (m1 m2 : PreAcceptReply),
+    (hcase : lb.preAcceptsSent.toNat ≤ 2 * fR - 2 ∨ ∃ (a a' : Nat) (m1 m2 : PreAcceptReply),
       Msg.preAcceptReply m1 ∈ S.sent a x.q ∧ Msg.preAcceptReply m2 ∈ S.sent a' x.q ∧
       parX m1 = x ∧ parX m2 = x ∧ m1.ballot = initBal x ∧ m2.ballot = initBal x ∧
       (m1.seq ≠ m2.seq ∨ m1.deps ≠ m2.deps)) (u : Val) :
@@ -185,8 +188,8 @@ theorem slow_fb (S : Sys) (hS : Inv S) (x : InstId) (hxq : x.q < nR)
         rcases ha with rfl | rfl
         · exact ⟨e1.1, e1.2.1, hnot _ e1.1 e1.2.1 e1.2.2 u⟩
         · exact ⟨e2.1, e2.2.1, hnot _ e2.1 e2.2.1 e2.2.2 u⟩
-    | [], _, hZl, _ => simp [nR] at hZl; omega
-    | [_], _, hZl, _ => simp [nR] at hZl; omega
+    | [], _, hZl, _ => ep_n; simp [nR] at hZl; omega
+    | [_], _, hZl, _ => ep_n; simp [nR] at hZl; omega
   · have hwf := (hS.1.1).2.2.2.2.2.1
     have rcp : ∀ a (m : PreAcceptReply), Msg.preAcceptReply m ∈ S.sent a x.q → parX m = x →
         m.ballot = initBal x → a < nR ∧ a ≠ x.q ∧ a ∈ S.paRcpt x ∧
@@ -221,14 +224,14 @@ theorem slow_fb (S : Sys) (hS : Inv S) (x : InstId) (hxq : x.q < nR)
         · exact ⟨e.1, e.2.1, hz⟩
         · exact ⟨r1, r1q, hn1 u hu⟩
     | [], _, hZl, _ =>
-      simp only [fR] at hs3; simp [nR] at hZl; omega
+      ep_n; simp only [fR] at hs3; ep_n; simp [nR] at hZl; omega
 
 /-- The slow path's value is witnessed (or the instance is decided): two counted pre-accept
 replies and the leader computed attributes below the merge; a counted ACCEPTED reply's value is
 witnessed. -/
 theorem slow_wit (S : Sys) (hS : Inv S) (i : Nat) (hi : i < nR) (x : InstId) (b : w32) (v0 : Val)
     (hph : S.ev i (.phase1 x b v0)) (seq' : w32) (deps' : List w32)
-    (Q : List (Nat × PreAcceptReply)) (hQn : (Q.map (·.1)).Nodup) (hQl : 2 ≤ Q.length)
+    (Q : List (Nat × PreAcceptReply)) (hQn : (Q.map (·.1)).Nodup) (hQl : nR / 2 ≤ Q.length)
     (hQ : ∀ a m, (a, m) ∈ Q → a ≠ i ∧ Msg.preAcceptReply m ∈ S.msgs a i ∧ parX m = x ∧
       m.ballot = b ∧ depsLe m.deps deps')
     (hne : v0.cmds ≠ noop) :
@@ -285,39 +288,32 @@ theorem slow_wit (S : Sys) (hS : Inv S) (i : Nat) (hi : i < nR) (x : InstId) (b 
     obtain ⟨ℓ, v₀, hp, hc⟩ := (slow_vf hS).1 _ _ _ _ _ hv h
     obtain ⟨-, rfl, -⟩ := (slow_op hS).1 _ _ _ _ _ _ hp hph
     exact ⟨_, v, h, hv, hc, hd⟩
-  match Q, hQn, hQl, hQ, hst, hcom, hacc, hpa with
-  | [], _, hQl, _, _, _, _, _ => simp at hQl
-  | [_], _, hQl, _, _, _, _, _ => simp at hQl
-  | (a1, m1) :: (a2, m2) :: t, hQn, _, hQ, hst, hcom, hacc, hpa =>
-    have q1 : (a1, m1) ∈ (a1, m1) :: (a2, m2) :: t := by simp
-    have q2 : (a2, m2) ∈ (a1, m1) :: (a2, m2) :: t := by simp
-    rcases (hst _ _ q1).2 with p1 | p1 | p1
-    · rcases (hst _ _ q2).2 with p2 | p2 | p2
-      · obtain ⟨st1, v1, hs1, hv1, hc1, hd1⟩ := hpa _ _ q1 p1
-        obtain ⟨st2, v2, hs2, hv2, hc2, hd2⟩ := hpa _ _ q2 p2
-        obtain ⟨i1, -, -, -, l1⟩ := hQ _ _ q1
-        obtain ⟨i2, -, -, -, l2⟩ := hQ _ _ q2
-        have h12 : a1 ≠ a2 := by
-          simp only [List.map_cons, List.nodup_cons, List.mem_cons, not_or] at hQn
-          exact hQn.1.1
-        refine Or.inl ⟨[i, a1, a2], ?_, by simp [fR], fun r hr => ?_⟩
-        · have : i ≠ a1 := fun h => i1 h.symm
-          have : i ≠ a2 := fun h => i2 h.symm
-          simp [*]
-        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-          rcases hr with rfl | rfl | rfl
-          · refine ⟨hi, v0.deps, hP.phAttrs _ _ _ _ hph, ?_⟩
-            exact slow_depsLe_trans (hP.paGe _ _ _ _ _ _ _ hs1 hv1 hph) (by rw [hd1]; exact l1)
-          · have := hS.2.paAttrs _ _ _ _ _ hs1 hv1
-            rw [hc1, hd1] at this
-            exact ⟨(hst _ _ q1).1, m1.deps, this, l1⟩
-          · have := hS.2.paAttrs _ _ _ _ _ hs2 hv2
-            rw [hc2, hd2] at this
-            exact ⟨(hst _ _ q2).1, m2.deps, this, l2⟩
-      · exact hacc _ _ q2 p2
-      · exact Or.inr (hcom _ _ q2 p2)
-    · exact hacc _ _ q1 p1
-    · exact Or.inr (hcom _ _ q1 p1)
+  have hiQ : (i :: Q.map (·.1)).Nodup := by
+    refine List.nodup_cons.mpr ⟨fun h => ?_, hQn⟩
+    obtain ⟨⟨a, m⟩, hq, ha⟩ := List.mem_map.mp h
+    exact (hQ a m hq).1 ha
+  by_cases hex : ∃ a m, (a, m) ∈ Q ∧ ¬ isPA m.status
+  · obtain ⟨a, m, hq, hn⟩ := hex
+    rcases (hst _ _ hq).2 with p | p | p
+    · exact absurd p hn
+    · exact hacc _ _ hq p
+    · exact Or.inr (hcom _ _ hq p)
+  · refine Or.inl ⟨i :: Q.map (·.1), hiQ, by ep_n; simp only [List.length_cons, List.length_map]; omega,
+      fun r hr => ?_⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · obtain ⟨⟨a1, m1⟩, hq1⟩ : ∃ e, e ∈ Q := List.exists_mem_of_length_pos (by ep_n; omega)
+      obtain ⟨st1, v1, hs1, hv1, hc1, hd1⟩ :=
+        hpa _ _ hq1 (Classical.byContradiction fun h => hex ⟨a1, m1, hq1, h⟩)
+      obtain ⟨-, -, -, -, l1⟩ := hQ _ _ hq1
+      refine ⟨hi, v0.deps, hP.phAttrs _ _ _ _ hph, ?_⟩
+      exact slow_depsLe_trans (hP.paGe _ _ _ _ _ _ _ hs1 hv1 hph) (by rw [hd1]; exact l1)
+    · obtain ⟨⟨a, m⟩, hq, rfl⟩ := List.mem_map.mp hr
+      obtain ⟨st1, v1, hs1, hv1, hc1, hd1⟩ :=
+        hpa _ _ hq (Classical.byContradiction fun h => hex ⟨a, m, hq, h⟩)
+      obtain ⟨-, -, -, -, l1⟩ := hQ _ _ hq
+      have := hS.2.paAttrs _ _ _ _ _ hs1 hv1
+      rw [hc1, hd1] at this
+      exact ⟨(hst _ _ hq).1, m.deps, this, l1⟩
 
 /-- (SLOW-WIT) The slow path's Accept is supported (`InvPM.accSup`): two counted pre-accept
 votes and the leader's own vote at the ballot are a command-level majority; a counted ACCEPTED
@@ -325,7 +321,7 @@ reply's Accept is supported at a ballot whose chosen commands are the Phase 1's 
 counted COMMITTED reply follows a commit. -/
 theorem slow_sup (S : Sys) (hS : Inv S) (i : Nat) (hi : i < nR) (x : InstId) (b : w32) (v0 : Val)
     (hph : S.ev i (.phase1 x b v0))
-    (Q : List (Nat × PreAcceptReply)) (hQn : (Q.map (·.1)).Nodup) (hQl : 2 ≤ Q.length)
+    (Q : List (Nat × PreAcceptReply)) (hQn : (Q.map (·.1)).Nodup) (hQl : nR / 2 ≤ Q.length)
     (hQ : ∀ a m, (a, m) ∈ Q → a ≠ i ∧ Msg.preAcceptReply m ∈ S.msgs a i ∧ parX m = x ∧
       m.ballot = b) :
     (∃ r' b' u, S.ev r' (.commit x b' u)) ∨
@@ -375,35 +371,25 @@ theorem slow_sup (S : Sys) (hS : Inv S) (i : Nat) (hi : i < nR) (x : InstId) (b 
     obtain ⟨ℓ, v₀, hp, hc⟩ := (slow_vf hS).1 _ _ _ _ _ hv h
     obtain ⟨-, rfl, -⟩ := (slow_op hS).1 _ _ _ _ _ _ hp hph
     exact ⟨_, v, h, hv, hc⟩
-  match Q, hQn, hQl, hQ, hst, hcom, hacc, hpa with
-  | [], _, hQl, _, _, _, _, _ => simp at hQl
-  | [_], _, hQl, _, _, _, _, _ => simp at hQl
-  | (a1, m1) :: (a2, m2) :: t, hQn, _, hQ, hst, hcom, hacc, hpa =>
-    have q1 : (a1, m1) ∈ (a1, m1) :: (a2, m2) :: t := by simp
-    have q2 : (a2, m2) ∈ (a1, m1) :: (a2, m2) :: t := by simp
-    rcases (hst _ _ q1).2 with p1 | p1 | p1
-    · rcases (hst _ _ q2).2 with p2 | p2 | p2
-      · obtain ⟨st1, v1, hs1, hv1, hc1⟩ := hpa _ _ q1 p1
-        obtain ⟨st2, v2, hs2, hv2, hc2⟩ := hpa _ _ q2 p2
-        obtain ⟨st0, u0, hs0, hv0, hc0⟩ := (hP.cmdSafe i x b v0 hph).1
-        obtain ⟨i1, -⟩ := hQ _ _ q1
-        obtain ⟨i2, -⟩ := hQ _ _ q2
-        have h12 : a1 ≠ a2 := by
-          simp only [List.map_cons, List.nodup_cons, List.mem_cons, not_or] at hQn
-          exact hQn.1.1
-        refine Or.inr ⟨b, hreal, Int.le_refl _, [i, a1, a2], ?_, by simp [nR], fun r hr => ?_⟩
-        · have : i ≠ a1 := fun h => i1 h.symm
-          have : i ≠ a2 := fun h => i2 h.symm
-          simp [*]
-        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-          rcases hr with rfl | rfl | rfl
-          · exact ⟨hi, st0, u0, Or.inl hs0, hv0, hc0⟩
-          · exact ⟨(hst _ _ q1).1, st1, v1, Or.inl hs1, hv1, hc1⟩
-          · exact ⟨(hst _ _ q2).1, st2, v2, Or.inl hs2, hv2, hc2⟩
-      · exact hacc _ _ q2 p2
-      · exact Or.inl (hcom _ _ q2 p2)
-    · exact hacc _ _ q1 p1
-    · exact Or.inl (hcom _ _ q1 p1)
+  have hiQ : (i :: Q.map (·.1)).Nodup := by
+    refine List.nodup_cons.mpr ⟨fun h => ?_, hQn⟩
+    obtain ⟨⟨a, m⟩, hq, ha⟩ := List.mem_map.mp h
+    exact (hQ a m hq).1 ha
+  by_cases hex : ∃ a m, (a, m) ∈ Q ∧ ¬ isPA m.status
+  · obtain ⟨a, m, hq, hn⟩ := hex
+    rcases (hst _ _ hq).2 with p | p | p
+    · exact absurd p hn
+    · exact hacc _ _ hq p
+    · exact Or.inl (hcom _ _ hq p)
+  · obtain ⟨st0, u0, hs0, hv0, hc0⟩ := (hP.cmdSafe i x b v0 hph).1
+    refine Or.inr ⟨b, hreal, Int.le_refl _, i :: Q.map (·.1), hiQ,
+      by simp only [List.length_cons, List.length_map]; omega, fun r hr => ?_⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact ⟨hi, st0, u0, Or.inl hs0, hv0, hc0⟩
+    · obtain ⟨⟨a, m⟩, hq, rfl⟩ := List.mem_map.mp hr
+      obtain ⟨st1, v1, hs1, hv1, hc1⟩ :=
+        hpa _ _ hq (Classical.byContradiction fun h => hex ⟨a, m, hq, h⟩)
+      exact ⟨(hst _ _ hq).1, st1, v1, Or.inl hs1, hv1, hc1⟩
 
 /-- The slow path: `RecAcceptProof.inv_accept_start` at the bookkeeping's ballot. -/
 theorem par_slow (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr < nR)
@@ -420,14 +406,15 @@ theorem par_slow (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
   obtain ⟨hfi, ⟨v0, hph0, hcmd0⟩, hprep, hwbal, hle4, c_lt, c_cmds, c_cp, c_tpa, c_prep, -, -,
     c_pas, c_aok, c_oks, -, c_stEq, c_bal, c_ballt, c_deps, ⟨Q, hQn, hQl, hQ⟩, c_aeF⟩ :=
     par_common S fr i n hS hi hfr hidle hn p hm w lb hw hlb hnc hlt hb hpa
-  have hoks5 : (parLb lb p).preAcceptOKs.toNat ≤ 5 := by omega
-  have hoks : 2 ≤ (parLb lb p).preAcceptOKs.toNat := by
+  have hoks5 : (parLb lb p).preAcceptOKs.toNat ≤ nR := by omega
+  have hoks : nR / 2 ≤ (parLb lb p).preAcceptOKs.toNat := by
     have h1 : (W64 (nR / 2)).sle (parLb lb p).preAcceptOKs = true := by
       unfold parSlow at hslow; simp only [Bool.and_eq_true] at hslow; exact hslow.1
-    have h2 : (W64 (nR / 2)).toNat = 2 := by decide
-    rw [slow_sle _ _ (by omega) (by omega), h2] at h1
+    have h2 : (W64 (nR / 2)).toNat = nR / 2 := by
+      ep_n; simp only [W64, BitVec.toNat_ofInt]; omega
+    rw [slow_sle _ _ (by rw [h2]; ep_n; omega) (by ep_n; omega), h2] at h1
     exact h1
-  have hst5 : (parLb lb p).status = lb.status := c_stEq (by omega)
+  have hst5 : (parLb lb p).status = lb.status := c_stEq (by ep_n; omega)
   have hpa5 : isPA (parLb lb p).status := by rw [hst5]; exact hpa
   have hbal5 : (parLb lb p).ballot = lb.lastTriedBallot := c_bal hpa5
   obtain ⟨hvb, -⟩ := hA.paLeader i hi _ w lb hw hlb hpa ⟨v0, hph0⟩ hnc hwbal
@@ -485,8 +472,8 @@ theorem par_slow (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
       have hz := zz_initBal (parX p) hxq
       rcases (hown.1 _ _ _ hlbI.1).1 with ⟨-, h2⟩ | ⟨h1, -⟩
       · exact h2
-      · rw [hbI, hz] at h1; simp only [nR] at h1 hxq; omega
-    have hcase : lb.preAcceptsSent.toNat ≤ 2 ∨ ∃ (a a' : Nat) (m1 m2 : PreAcceptReply),
+      · rw [hbI, hz] at h1; ep_n; simp only [nR] at h1 hxq; omega
+    have hcase : lb.preAcceptsSent.toNat ≤ 2 * fR - 2 ∨ ∃ (a a' : Nat) (m1 m2 : PreAcceptReply),
         Msg.preAcceptReply m1 ∈ S.sent a (parX p).q ∧ Msg.preAcceptReply m2 ∈ S.sent a' (parX p).q ∧
         parX m1 = parX p ∧ parX m2 = parX p ∧ m1.ballot = initBal (parX p) ∧
         m2.ballot = initBal (parX p) ∧ (m1.seq ≠ m2.seq ∨ m1.deps ≠ m2.deps) := by
@@ -503,12 +490,13 @@ theorem par_slow (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr <
           apply zz_inj
           rw [zz_initBal _ hxq, ← toN_of_zz _ r1]
         have hps := (hA.pm.paSent (parX p) w lb hxq (by rw [← hiq]; exact hw) hlb hbI).1
-        simp only [fR] at hps
-        have hf : ¬ (3 ≤ (parLb lb p).preAcceptOKs.toNat) := by
+        ep_n; simp only [fR] at hps
+        have h2f : (W64 (2 * fR - 1)).toNat = 2 * fR - 1 := by
+          simp only [W64, BitVec.toNat_ofInt]; omega
+        have hf : ¬ (2 * fR - 1 ≤ (parLb lb p).preAcceptOKs.toNat) := by
           intro h3
           have : (W64 (2 * fR - 1)).sle (parLb lb p).preAcceptOKs = true := by
-            rw [slow_sle _ _ (by decide) (by omega)]
-            have : (W64 (2 * fR - 1)).toNat = 3 := by decide
+            rw [slow_sle _ _ (by rw [h2f]; omega) (by omega)]
             omega
           unfold parFast at hfast; rw [this, hpre] at hfast; cases hfast
         have hs : (parLb lb p).preAcceptsSent.sle (parLb lb p).preAcceptOKs = true := by

@@ -12,7 +12,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ba
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -30,24 +33,28 @@ variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions
 
 /-- `newNilDeps()`: a fresh slice (its contents not tracked). -/
 theorem wp_newNilDeps (r rr : Loc) :
-    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ W64 5 }}
+    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ W64 (nR : Int) }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"newNilDeps")) (Val #()))
     {{ (s : GoSlice), RET #s; True }} := by
   wp_start as ⟨#Hrr, #HN⟩
   wp_auto
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %dsl ⟨Hdsl, -⟩
-  · ipureintro; decide
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %dsl ⟨Hdsl, -⟩
+  · ipureintro; rw [sintZ_nR]; omega
+  try rw [sintNat_nR]
   ihave %Hdl := ownSlice_len _ _ _ $$ Hdsl
-  have hdl : sint.Z dsl.len = 5 := by
+  have hdl : sint.Z dsl.len = nR := by
     have h1 := Hdl.1; have := Hdl.2; simp only [List.length_replicate] at h1; word
   ihave HI : (∃ (k : Nat) (vs : List w32), "Hq" ∷ i_ptr ↦ W64 (k : Int) ∗
-      "Hd" ∷ dsl ↦* vs ∗ "%Hk" ∷ ⌜k ≤ 5 ∧ vs.length = 5⌝ : IProp GF) $$ [«i» Hdsl]
+      "Hd" ∷ dsl ↦* vs ∗ "%Hk" ∷ ⌜k ≤ nR ∧ vs.length = nR⌝ : IProp GF) $$ [«i» Hdsl]
   · iexists 0, _
     iframe
     ipureintro; simp
   wp_for HI
   wp_if_destruct
-  · have hk5 : k < 5 := by
+  all_goals try simp only [sintZ_nR] at Hif
+  · have hk5 : k < nR := by
       have := Hif; have : sint.Z (W64 (k : Int)) = (k : Int) := by word
       have := Hk.1; word
     have hkk : sint.Z (W64 (k : Int)) = (k : Int) := by word
@@ -66,7 +73,7 @@ theorem wp_newNilDeps (r rr : Loc) :
 /-- `newLeaderBookkeepingDefault()`: `newLeaderBookkeeping(nil, newNilDeps(), newNilDeps(),
 newNilDeps(), 0, nil, NONE, -1)`. -/
 theorem wp_newLeaderBookkeepingDefault (r rr : Loc) :
-    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ W64 5 }}
+    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ W64 (nR : Int) }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty
         @!! go!"newLeaderBookkeepingDefault")) (Val #()))
     {{ (l : Loc), RET #l; ⌜l ≠ null⌝ ∗ ∃ od cd d pq : GoSlice,
@@ -79,7 +86,7 @@ theorem wp_newLeaderBookkeepingDefault (r rr : Loc) :
   wp_apply (wp_newNilDeps r rr) $$ [$Hpkg $Hrr $HN] as %d2 -
   wp_apply (wp_newNilDeps r rr) $$ [$Hpkg $Hrr $HN] as %d3 -
   unfold epaxos.NONE
-  wp_apply (wp_newLeaderBookkeeping r rr (W64 5) (by decide) slice.nil d1 d2 d3 (W32 0) slice.nil
+  wp_apply (wp_newLeaderBookkeeping r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) slice.nil d1 d2 d3 (W32 0) slice.nil
     (W8 0) (W32 (-1))) $$ [$Hpkg $Hrr $HN] as %l ⟨%Hlnn, %pq, Hl⟩
   iapply HΦ
   isplitr

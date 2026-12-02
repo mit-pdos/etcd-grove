@@ -1,5 +1,7 @@
 package epaxosnet
 
+import "github.com/mit-pdos/etcd-grove/examples/lib/scw"
+
 // The deployment, as every machine's program receives it (hraftnet's, vsrnet's and etcd/dist's
 // pattern): one value, checked first by every program (WellFormed), which returns at once if the
 // check fails. So the theorem quantifies over every deployment, with no premise on it.
@@ -19,13 +21,15 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// NReplicas: the number of replicas, a bound of the proof, not of the code: the proof of
-	// the EPaxos replica (its protocol model and the handlers' proofs) is for five replicas
-	// (failures F = 2). The code runs other numbers N of replicas with F = (N-1)/2 (one replica
-	// alone commits nothing: a leader commits on its peers' replies), but EPaxos's fast quorum
-	// (2F replicas, fastQuorumReplies) needs N = 2F+1: an odd N (notes/epaxos-plain-plan.md, §1
-	// and Q1).
-	NReplicas uint64 = 5
+	// MinReplicas, MaxReplicas: the numbers N of replicas the proof covers, odd ones in this
+	// range: N = 2F+1 replicas tolerating F = (N-1)/2 failures, F = 2 or 3 (N = 5 or 7: the one
+	// code path; notes/epaxos-plain-plan.md, §9). N must be odd: EPaxos's fast quorum (2F replicas,
+	// fastQuorumReplies) is a quorum of N = 2F+1, and for an even N two fast quorums need not
+	// intersect (issues/epaxos-even-replicas-disjoint-fast-quorums.md: two puts executed in
+	// different orders at N = 4). The code runs every odd N up to 2^31-1 (one replica alone commits
+	// nothing: a leader commits on its peers' replies); the bounds are the proof's, for now.
+	MinReplicas uint64 = 5
+	MaxReplicas uint64 = 7
 	// MaxClients: the code's: a client's commands carry ClientId int32(c), and remote.Check's spec
 	// takes fewer than 2^31 clients.
 	MaxClients uint64 = 1<<31 - 1
@@ -75,7 +79,8 @@ func (d Deployment) Addrs() []string {
 	return as
 }
 
-// WellFormed says whether d is a deployment the system runs: NReplicas replicas, 1 to MaxClients
+// WellFormed says whether d is a deployment the system runs: an odd number of replicas from
+// MinReplicas to MaxReplicas, 1 to MaxClients
 // clients; every address (Addrs, and every replica's RPCAddr) valid (AddrOk) and distinct from
 // the others; and the master's port the port of no other address (the master listens there on
 // every local address: in the net extension, a wildcard listener takes every valid address with
@@ -83,19 +88,19 @@ func (d Deployment) Addrs() []string {
 func WellFormed(d Deployment) bool {
 	n := uint64(len(d.Replicas))
 	m := uint64(len(d.Clients))
-	if n != NReplicas || m < 1 || MaxClients < m {
+	if n%2 != 1 || n < MinReplicas || MaxReplicas < n || m < 1 || MaxClients < m {
 		return false
 	}
 	all := d.Addrs()
 	for _, a := range d.Replicas {
-		if !AddrOk(a) {
+		if !scw.AddrOk(a) {
 			return false
 		}
 		all = append(all, RPCAddr(a))
 	}
 	seen := make(map[string]bool)
 	for _, a := range all {
-		if !AddrOk(a) || seen[a] {
+		if !scw.AddrOk(a) || seen[a] {
 			return false
 		}
 		seen[a] = true
@@ -113,40 +118,8 @@ func portAlone(as []string, w string) bool {
 	return true
 }
 
-// AddrOk is the net extension's addrOk (Lean: Net.addrOk): a canonical a.b.c.d:p, the first octet
-// 1-223, the port 1-65535 outside Linux's ephemeral range. hraftnet's AddrOk's code (itself
-// etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
-// (On such a string the master's fmt.Sprintf("%s:%d", host, port) gives the string itself back.)
-func AddrOk(a string) bool {
-	var parts [5]string
-	n := 0
-	start := 0
-	for i := 0; i <= len(a); i++ {
-		end := i == len(a)
-		if end || a[i] == '.' || a[i] == ':' {
-			// three dots, then one colon, in that order
-			if n >= 5 || (!end && a[i] == '.' && n >= 3) || (!end && a[i] == ':' && n != 3) || (end && n != 4) {
-				return false
-			}
-			parts[n] = a[start:i]
-			n++
-			start = i + 1
-		}
-	}
-	var v [5]uint64
-	for i := 0; i < 5; i++ {
-		x, ok := decimal(parts[i], 65535)
-		if !ok {
-			return false
-		}
-		v[i] = x
-	}
-	return 1 <= v[0] && v[0] < 224 && v[1] <= 255 && v[2] <= 255 && v[3] <= 255 &&
-		1 <= v[4] && (v[4] < 32768 || 60999 < v[4])
-}
-
 // decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
-// zero), at most max; false otherwise.
+// zero), at most max; false otherwise. port's helper (scw.AddrOk has its own copy, unexported).
 func decimal(s string, max uint64) (uint64, bool) {
 	if len(s) == 0 || len(s) > 5 || (len(s) > 1 && s[0] == '0') {
 		return 0, false

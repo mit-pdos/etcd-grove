@@ -32,6 +32,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 open github_com.imdea_software.swiftpaxos_epaxos.netrpcw
@@ -51,11 +52,12 @@ variable [log.Assumptions] [net.http.Assumptions]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The deployment's replicas slice has five elements. -/
+/-- The deployment's replicas slice has `N` elements. -/
 theorem replicas_len (v : examples.epaxosnet.Deployment)
     (h : EpCfg.cfgD.nr = sint.nat v.Replicas'.len ∧ 0 ≤ sint.Z v.Replicas'.len) :
-    v.Replicas'.len = W64 5 := by
+    v.Replicas'.len = W64 (model.nR : Int) := by
   have := cfg_nr
+  have := model.nR_le
   simp only [epaxos_dist.Deployment.nr] at h
   word
 
@@ -115,6 +117,9 @@ theorem Master.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
     ipureintro; exact Hb
   iapply HΦ; itrivial
 
+theorem w64_small_uint (i : Nat) (h : i < 8) : uint.Z (W64 (i : Int)) = i := by word
+theorem w64_small_sint (i : Nat) (h : i < 8) : sint.Z (W64 (i : Int)) = i := by word
+
 set_option goose.wp.extras true in
 theorem Replica.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
     (isRep : EpNames → Nat → Loc → IProp GF)
@@ -149,7 +154,9 @@ theorem Replica.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
   rw [decide_eq_true EpCfg.cfgWF]
   try wp_auto
   -- the index check: five replicas
-  have hidx : ¬ (uint.Z v.Replicas'.len ≤ uint.Z (W64 (i : Int))) := by rw [hlen]; word
+  have hi7 : i < 8 := by have := model.nR_le; omega
+  have hidx : ¬ (uint.Z v.Replicas'.len ≤ uint.Z (W64 (i : Int))) := by
+    rw [hlen, uintZ_nR, w64_small_uint i hi7]; omega
   rw [decide_eq_false hidx]
   try wp_auto
   wp_apply (wp_Register wp_SetCodec) $$ [$Hcf] as #Hcs
@@ -157,9 +164,10 @@ theorem Replica.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
   -- the replica's address
   have hpg := peerAddrOf_get hk
   rw [show i + 2 - 2 = i by omega] at hpg
-  have hsi : sint.Z (W64 (i : Int)) = i := by word
-  have h0 : 0 ≤ sint.Z (W64 (i : Int)) := by word
-  have hc : sint.Z (W64 (i : Int)) < sint.Z v.Replicas'.len := by rw [hlen]; word
+  have hsi : sint.Z (W64 (i : Int)) = i := w64_small_sint i hi7
+  have h0 : 0 ≤ sint.Z (W64 (i : Int)) := by rw [hsi]; omega
+  have hc : sint.Z (W64 (i : Int)) < sint.Z v.Replicas'.len := by
+    rw [hlen, sintZ_nR, hsi]; omega
   simp only [h0, hc, _root_.and_self, ↓reduceIte]
   wp_apply (wp_load_slice_index v.Replicas' (sint.Z (W64 (i : Int))) EpCfg.cfgD.replicas DFrac.discard
     (peerAddrOf (i + 2)) (by rw [hsi]; omega)) $$ [] as -
@@ -188,7 +196,9 @@ theorem Replica.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
   try wp_auto
   have hN := wp_New γ (i + 2) (uint.nat rid) L nl cfg «$a10_ptr» c
   rw [show (W64 ((uint.nat rid : Nat) : Int)) = rid from by word] at hN
-  rw [hlen, show BitVec.sdiv (W64 5 - W64 1) (W64 2) = W64 2 by decide]
+  rw [hlen, show BitVec.sdiv (W64 (model.nR : Int) - W64 1) (W64 2) = W64 (model.fR : Int) by
+    rcases (show model.fR = 2 ∨ model.fR = 3 by have := model.fR_ge; have := model.fR_le; omega)
+      with h | h <;> rw [model.nR_eq, h] <;> decide]
   ihave #Hep : isPkgInit (PROP := IProp GF)
     pkg_id.github_com.imdea_software.swiftpaxos_epaxos.epaxos $$ []
   · iPkgInit

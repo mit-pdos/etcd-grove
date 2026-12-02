@@ -1,5 +1,5 @@
 /-
-`master.New(5, masterPort, cfg, logger)`: the fresh master (`masterFresh`).
+`master.New(N, masterPort, cfg, logger)`: the fresh master (`masterFresh`).
 -/
 module
 
@@ -12,6 +12,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -29,27 +30,31 @@ set_option goose.wp.extras true in
 theorem master.New.wp_proof : master.New.specM (GF := GF) := by
   intro cfg logger c
   wp_start as ⟨#Hcfg, %Hl, #Hlog⟩
+  have hn5 := model.nR_ge
+  have hn7 := model.nR_le
+  have hN : sint.nat (W64 (model.nR : Int)) = model.nR := by word
+  have hNz : sint.Z (W64 (model.nR : Int)) = model.nR := by word
   wp_auto
-  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 5) (by constructor <;> decide)) as %nl ⟨Hnl, Hnlc, %Hnlcap⟩
-  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 5) (by constructor <;> decide)) as %al ⟨Hal, Halc, %Halcap⟩
-  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 5) (by constructor <;> decide)) as %pl ⟨Hpl, Hplc, %Hplcap⟩
-  wp_apply (wp_slice_make2 (V := Loc) (W64 5)) $$ [] as %nds ⟨Hnds, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := Bool) (W64 5)) $$ [] as %lds ⟨Hlds, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := Bool) (W64 5)) $$ [] as %als ⟨Hals, -⟩
-  · ipureintro; decide
-  wp_apply (wp_slice_make2 (V := w64) (W64 5)) $$ [] as %lts ⟨Hlts, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 (model.nR : Int)) (by constructor <;> word)) as %nl ⟨Hnl, Hnlc, %Hnlcap⟩
+  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 (model.nR : Int)) (by constructor <;> word)) as %al ⟨Hal, Halc, %Halcap⟩
+  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 (model.nR : Int)) (by constructor <;> word)) as %pl ⟨Hpl, Hplc, %Hplcap⟩
+  wp_apply (wp_slice_make2 (V := Loc) (W64 (model.nR : Int))) $$ [] as %nds ⟨Hnds, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := Bool) (W64 (model.nR : Int))) $$ [] as %lds ⟨Hlds, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := Bool) (W64 (model.nR : Int))) $$ [] as %als ⟨Hals, -⟩
+  · ipureintro; word
+  wp_apply (wp_slice_make2 (V := w64) (W64 (model.nR : Int))) $$ [] as %lts ⟨Hlts, -⟩
+  · ipureintro; word
   wp_apply sync.wp_NewCond as %ic #Hic
   iapply HΦ
   unfold masterFresh
   iexists _, c
   iframe
-  simp only [List.replicate_zero]
+  simp only [List.replicate_zero, hN]
   iframe
   isplitr
-  · ipureintro; simp only [Hnlcap, Halcap, Hplcap, true_and]; decide
+  · ipureintro; simp only [Hnlcap, Halcap, Hplcap, true_and]; word
   isplitl
   · iexact Hic
   iframe Hlog Hcfg

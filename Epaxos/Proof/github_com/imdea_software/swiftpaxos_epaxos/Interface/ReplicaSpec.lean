@@ -29,7 +29,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -55,8 +58,8 @@ abbrev pkgInit_replica : IProp GF :=
   isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica
 
 
-/-- `replica.New(alias, id, 2, addrs, true, true, false, cfg, logger)` as `epaxos.New` calls it
-(failures 2, thrifty, exec, no local reads) for replica `id` of the final list `L` (node `k`'s
+/-- `replica.New(alias, id, F, addrs, true, true, false, cfg, logger)` as `epaxos.New` calls it
+(failures `F`, thrifty, exec, no local reads) for replica `id` of the final list `L` (node `k`'s
 address at `id`), from the replica's start resources. -/
 def replica.New.spec [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [StateTreemap GF] : Prop :=
   ∀ (γ : EpNames) (k id : Nat) (L : List GoString) (sl : GoSlice) (als : GoString)
@@ -66,7 +69,7 @@ def replica.New.spec [state.Assumptions] [github_com.emirpasic.gods.maps.treemap
       cfg ↦□ c ∗ ⌜c.Proxy' = proxy⌝ ∗ proxy ↦□ (zeroValDef : config.ProxyInfo) ∗
       logger ↦□ (zeroValDef : dlog.Logger) }}
     (App (App (App (App (App (App (App (App (App (Val (@! replica.New)) (Val #als))
-      (Val #(W64 id))) (Val #(W64 2))) (Val #sl)) (Val #true)) (Val #true)) (Val #false))
+      (Val #(W64 id))) (Val #(W64 (fR : Int)))) (Val #sl)) (Val #true)) (Val #true)) (Val #false))
       (Val #cfg)) (Val #logger))
   {{ (r : Loc), RET #r; ∃ p : FwPtrs,
       ⌜p.logger = logger ∧ p.aliasStr = als ∧ p.addrs = sl ∧ p.cfg = cfg ∧ p.proxy = proxy⌝ ∗
@@ -147,19 +150,19 @@ def replica.Replica.ComputeClosestPeers.spec : Prop :=
     (App (Val (fwMethod r go!"ComputeClosestPeers")) (Val #()))
   {{ (sl : GoSlice), RET #sl; ∃ ord : List w32, prefOrder r id L ord }}
 
-/-- `r.FastQuorumSize()`: `F + (F + 1) / 2` with `F = 2`. -/
+/-- `r.FastQuorumSize()`: `F + (F + 1) / 2`. -/
 def replica.Replica.FastQuorumSize.spec : Prop :=
   ∀ (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs),
   {{ pkgInit_replica (GF := GF) ∗ fwRO γ r id L p }}
     (App (Val (fwMethod r go!"FastQuorumSize")) (Val #()))
-  {{ RET #(W64 3); True }}
+  {{ RET #(W64 ((fR + (fR + 1) / 2 : Nat) : Int)); True }}
 
-/-- `r.SlowQuorumSize()`: `(N + 1) / 2` with `N = 5`. -/
+/-- `r.SlowQuorumSize()`: `(N + 1) / 2`. -/
 def replica.Replica.SlowQuorumSize.spec : Prop :=
   ∀ (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs),
   {{ pkgInit_replica (GF := GF) ∗ fwRO γ r id L p }}
     (App (Val (fwMethod r go!"SlowQuorumSize")) (Val #()))
-  {{ RET #(W64 3); True }}
+  {{ RET #(W64 (((nR + 1) / 2 : Nat) : Int)); True }}
 
 end heap
 

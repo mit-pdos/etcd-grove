@@ -67,10 +67,7 @@ Proof.os.WriteLong  # os.File.WriteAt.wp_proof_long: os.File.WriteAt.wp_proof ap
 KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopClient  # kvraft.kvcheck_wp_program: over kvraft's Link (raft_kvcheck.wp_Check)
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad  # etcd_dist.etcdBootNCBad_holds: over server's and client's wp_initialize' and deployment's Link (wp_WellFormed)
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Start  # putgetK_safe_of_S5: putgetK_safe.spec from the skeleton (TopLevelRobustness) and the adequacy modules' linked boots
-Dsverify.Proof.gryff.examples.gryffnet.cmd.server1.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
-Dsverify.Proof.gryff.examples.gryffnet.cmd.server2.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
-Dsverify.Proof.gryff.examples.gryffnet.cmd.server3.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
-Dsverify.Proof.gryff.examples.gryffnet.cmd.server4.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
+Gryff.Proof.gryff.examples.gryffnet.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Start  # ant_draw: over Proto.Link (lkC, the σ link; linking by its name), the start of hraft_antithesis_robust_nocrash
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerInv  # the tracer's report state and caller laws over Proto.Link (arm slot, lkC: linking by its name)
 Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerTx  # the outgoing calls' laws for the deployment over TracerInv (linking by its import)

@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HC
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -96,7 +99,7 @@ theorem wp_updateCommittedP (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
     unfold toN zz at *; constructor <;> word
   have h3 : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z cut.len := by
     have := hq.1; have := hq.2; have := Hcutlen.1; simp only [List.length_map, List.length_range] at *
-    unfold toN zz nR at *; constructor <;> word
+    ep_n; unfold toN zz nR at *; constructor <;> word
   simp only [h1, _root_.and_self, ↓reduceIte]
   wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
   · ipureintro; rw [eq]; exact Hrow
@@ -171,7 +174,7 @@ theorem wp_updateCommittedP (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
       have h3' : 0 ≤ sint.Z (W64 (sint.Z q)) ∧
           sint.Z (W64 (sint.Z q)) < ((List.range nR).map (upd σ.committedUpTo (toN q) c)).length := by
         simp only [List.length_map, List.length_range]; have := hq.1; have := hq.2
-        unfold toN zz nR at *; constructor <;> word
+        ep_n; unfold toN zz nR at *; constructor <;> word
       simp only [h3, _root_.and_self, ↓reduceIte]
       wp_apply wp_store_slice_index $$ [$Hcutsl] as Hcutsl
       · ipureintro; exact h3'
@@ -221,7 +224,7 @@ theorem wp_updateCommittedP (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
         have h3' : 0 ≤ sint.Z (W64 (sint.Z q)) ∧
             sint.Z (W64 (sint.Z q)) < ((List.range nR).map (upd σ.committedUpTo (toN q) c)).length := by
           simp only [List.length_map, List.length_range]; have := hq.1; have := hq.2
-          unfold toN zz nR at *; constructor <;> word
+          ep_n; unfold toN zz nR at *; constructor <;> word
         simp only [h3, _root_.and_self, ↓reduceIte]
         wp_apply wp_store_slice_index $$ [$Hcutsl] as Hcutsl
         · ipureintro; exact h3'

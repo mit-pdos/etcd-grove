@@ -7,7 +7,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -37,7 +40,7 @@ theorem slowChosen_init (x : InstId) (b : w32) (v : Val) : ¬ Sys.init.slowChose
 
 theorem fastReplies_init (x : InstId) (v : Val) : ¬ Sys.init.fastReplies x v := by
   rintro ⟨Q, -, hl, hQ⟩
-  have : Q ≠ [] := by intro h; subst h; simp [fR] at hl
+  have : Q ≠ [] := by intro h; subst h; ep_n; simp [fR] at hl; omega
   obtain ⟨r, hr⟩ := List.exists_mem_of_ne_nil Q this
   obtain ⟨-, -, st, -, h⟩ := hQ r hr
   exact ev_init _ _ h

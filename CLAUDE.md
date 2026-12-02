@@ -209,6 +209,13 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   remote and its bounds and the main tree's gods; its result `epaxos_robust` is vr's form; its initializers
   by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py`.
   Nothing outside it imports it; trust base: `etc/tcb-collections/epaxos.txt`.
+- `Gryff/` is another: gryff (`notes/gryff-plain-plan.md`), a register with compare-and-swap
+  replicated by Gryff (dsverify-lab's fork, three replicas registered with Gryff's master over net/rpc)
+  with our driver `examples/dsverify/gryff/examples/gryffnet` (project `gryff`), over `Net/`'s `net`,
+  net/rpc, net/http and remote and the main tree's lintest and porcupine; no copies. Its result
+  `gryff_robust` is vr's form; its initializers by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its
+  machines' boot by `etc/gen-gryff-boot.py`. Nothing outside it imports it; trust base:
+  `etc/tcb-collections/gryff.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py

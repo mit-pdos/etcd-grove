@@ -81,12 +81,18 @@ func (g *addrGen) master() string {
 	}
 }
 
-// randomDeployment is a deployment of NReplicas replicas and m clients at random addresses (see
-// above); with free, addresses that can be listened on now.
-func randomDeployment(m uint64, free bool) Deployment {
+// randomReplicas is a random number of replicas WellFormed accepts (odd, MinReplicas to
+// MaxReplicas).
+func randomReplicas() uint64 {
+	return MinReplicas + 2*rnd((MaxReplicas-MinReplicas)/2+1)
+}
+
+// randomDeployment is a deployment of n replicas and m clients at random addresses (see above);
+// with free, addresses that can be listened on now.
+func randomDeployment(n, m uint64, free bool) Deployment {
 	g := newAddrGen(free)
 	d := Deployment{Master: g.master()}
-	for i := uint64(0); i < NReplicas; i++ {
+	for i := uint64(0); i < n; i++ {
 		d.Replicas = append(d.Replicas, g.addr(true))
 	}
 	for c := uint64(0); c < m; c++ {
@@ -142,7 +148,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// TestWellFormed: WellFormed accepts random deployments of NReplicas replicas and 1 to a few
+// TestWellFormed: WellFormed accepts random deployments of 5 or 7 replicas and 1 to a few
 // hundred clients and ExampleDeployment, and refuses each kind of malformed one.
 func TestWellFormed(t *testing.T) {
 	if !WellFormed(ExampleDeployment()) {
@@ -153,14 +159,21 @@ func TestWellFormed(t *testing.T) {
 		if k%10 == 0 {
 			m = 1 + rnd(1000)
 		}
-		if d := randomDeployment(m, false); !WellFormed(d) {
-			t.Fatalf("a random deployment (%d clients) is not well formed: %v", m, d)
+		n := randomReplicas()
+		if d := randomDeployment(n, m, false); !WellFormed(d) {
+			t.Fatalf("a random deployment (%d replicas, %d clients) is not well formed: %v", n, m, d)
 		}
 	}
-	if d := randomDeployment(0, false); WellFormed(d) {
+	for n := uint64(0); n <= 12; n++ {
+		ok := n%2 == 1 && MinReplicas <= n && n <= MaxReplicas
+		if WellFormed(randomDeployment(n, 2, false)) != ok {
+			t.Errorf("%d replicas: WellFormed %v, want %v", n, !ok, ok)
+		}
+	}
+	if d := randomDeployment(5, 0, false); WellFormed(d) {
 		t.Errorf("0 clients passed")
 	}
-	d := randomDeployment(3, false)
+	d := randomDeployment(5, 3, false)
 	d.Master = "127.0.0.1:7501"
 	d.Replicas = []string{"127.0.0.1:7502", "127.0.0.2:7503", "127.0.0.3:7504", "127.0.0.4:7505", "127.0.0.5:7506"}
 	if !WellFormed(d) {
@@ -172,8 +185,11 @@ func TestWellFormed(t *testing.T) {
 		return b
 	}
 	for name, b := range map[string]Deployment{
-		"four replicas":                          bad(func(b *Deployment) { b.Replicas = b.Replicas[:4] }),
-		"six replicas":                           bad(func(b *Deployment) { b.Replicas = append(b.Replicas, "127.0.0.6:7507") }),
+		"four replicas": bad(func(b *Deployment) { b.Replicas = b.Replicas[:4] }),
+		"six replicas":  bad(func(b *Deployment) { b.Replicas = append(b.Replicas, "127.0.0.6:7507") }),
+		"nine replicas": bad(func(b *Deployment) {
+			b.Replicas = append(b.Replicas, "127.0.0.6:7507", "127.0.0.7:7508", "127.0.0.8:7509", "127.0.0.9:7510")
+		}),
 		"no client":                              bad(func(b *Deployment) { b.Clients = nil }),
 		"two replicas' addresses the same":       bad(func(b *Deployment) { b.Replicas[2] = b.Replicas[0] }),
 		"a client's address a replica's":         bad(func(b *Deployment) { b.Clients[1] = b.Replicas[2] }),
@@ -203,7 +219,7 @@ func TestWellFormed(t *testing.T) {
 // TestBadDeployment: on a malformed deployment, or an index that is no machine's, every program
 // returns at once (the theorem's malformed deployments: each machine stops after its check).
 func TestBadDeployment(t *testing.T) {
-	good := randomDeployment(2, false)
+	good := randomDeployment(randomReplicas(), 2, false)
 	malformed := clone(good)
 	malformed.Clients[0] = good.Replicas[0]
 	done := make(chan string, 8)
@@ -214,7 +230,7 @@ func TestBadDeployment(t *testing.T) {
 	run("Master(malformed)", func() { Master(malformed) })
 	run("Replica(malformed, 0)", func() { Replica(malformed, 0) })
 	run("Client(malformed, 0)", func() { Client(malformed, 0) })
-	run("Replica(good, NReplicas)", func() { Replica(good, NReplicas) })
+	run("Replica(good, len(good.Replicas))", func() { Replica(good, uint64(len(good.Replicas))) })
 	run("Client(good, 2)", func() { Client(good, 2) })
 	for k := 0; k < 6; k++ {
 		select {
@@ -288,7 +304,7 @@ func TestDeployment(t *testing.T) {
 	}
 }
 
-// TestDeploymentRun is one run of a random deployment (NReplicas replicas, 1 to runMaxClients
+// TestDeploymentRun is one run of a random deployment (5 or 7 replicas, 1 to runMaxClients
 // clients, at addresses free now), in this process (a child of TestDeployment): the master and
 // each replica a process of its own (Master(d), Replica(d, i): this test binary run again,
 // TestMain), the client machines in this process (Client(d, c)), as the theorem's machines run
@@ -302,7 +318,7 @@ func TestDeploymentRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := randomDeployment(1+rnd(runMaxClients), true)
+	d := randomDeployment(randomReplicas(), 1+rnd(runMaxClients), true)
 	if !WellFormed(d) {
 		t.Fatalf("a random deployment is not well formed: %v", d)
 	}
@@ -389,6 +405,7 @@ func TestDeploymentRun(t *testing.T) {
 	default:
 	}
 	fmt.Printf("epaxosnet-count clients=%d 1\n", len(d.Clients))
+	fmt.Printf("epaxosnet-count replicas=%d 1\n", len(d.Replicas))
 	fmt.Printf("epaxosnet-count answered %d\n", known.Load())
 	for k, v := range counts {
 		fmt.Printf("epaxosnet-count %s %d\n", k, v.Load())
@@ -419,7 +436,7 @@ func TestControlPhantom(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	// every client's first operation a get or scan
 	gen := func(c int) any {
-		if uint64(c) < NReplicas {
+		if uint64(c) < GetClients {
 			return In{Op: OpGet, K: 0}
 		}
 		return In{Op: OpScan, K: 0, N: ScanN}

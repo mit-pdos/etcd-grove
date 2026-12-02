@@ -30,7 +30,10 @@ public import Perennial.Proof.fmt
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -190,7 +193,7 @@ theorem registry_alloc :
   imod ghost_map_alloc_empty (GF := GF) (K := Unit) (V := List GoString) with ⟨%γl, Hl⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γn, Hn⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γi, Hi⟩
-  imod toks_alloc γn replicaNodes ∅ (by decide) (by simp) $$ Hn with Hn
+  imod toks_alloc γn replicaNodes ∅ replicaNodes_nodup (by simp) $$ Hn with Hn
   imod toks_alloc γi (List.range nRep) ∅ (List.nodup_range) (by simp) $$ Hi with Hi
   imodintro
   iexists ⟨γl, γn⟩, γi
@@ -225,7 +228,7 @@ theorem regX_claim (γ : EpNames) (R : Nat → IProp GF) (E : CoPset) (k i : Nat
   iintro #Hinv Hk #HL Hlc
   ihave %hok := listFinal_ok γ L $$ HL
   have hlen : L.length = nRep := by
-    rw [hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]; rfl
+    rw [hok.length_eq, replicaAddrs_eq_cfg, cfg_nr]
   have hiR : (List.range nRep)[i]? = some i := by
     have : i < L.length := (List.getElem?_eq_some_iff.mp hi).1
     rw [List.getElem?_range (by omega)]

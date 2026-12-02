@@ -32,6 +32,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
@@ -185,8 +186,8 @@ theorem bigSepL_range_map {A : Type _} (n : Nat) (f : Nat → A) (Φ : Nat → I
 
 variable [π : NetProtoGS] [RpcHttpAddr GF] [EpCfg] [ρ : RemoteGS]
 
-/-- The replica nodes as the machines' order has them: `k + 2` for replica `k < 5`. -/
-theorem replicaNodes_eq : replicaNodes = (List.range 5).map (fun k => k + 2) := rfl
+/-- The replica nodes as the machines' order has them: `k + 2` for replica `k < N`. -/
+theorem replicaNodes_eq : replicaNodes = (List.range model.nR).map (fun k => k + 2) := rfl
 
 /-- **The shares' list, by machine.** -/
 theorem epPs_split [GoSemanticsFunctions] (γ : EpNames) (γp : PendNames) (W : net.rpc.RpcWorld GF)
@@ -221,7 +222,7 @@ theorem epPs_split [GoSemanticsFunctions] (γ : EpNames) (γp : PendNames) (W : 
       iframe Hm
       ipureintro; exact HW
     · rw [replicaNodes_eq, BigSepL.bigSepL_map]
-      iapply (bigSepL_range_map 5 _ (fun k => replicaRes γ W (k + 2))
+      iapply (bigSepL_range_map model.nR _ (fun k => replicaRes γ W (k + 2))
         (fun k _ => epPs (G := G) γ γp W EpCfg.cfgD.clients.length
           (k + 1 + EpCfg.cfgD.clients.length + 1))
         (fun k hk => by
@@ -338,7 +339,7 @@ theorem wp_masterProg [RpcHttpAddr GF] [RpcHttpHyp GF] (wp_Master : Master.spec 
 /-- **Replica `i`'s machine** (see the file header). -/
 theorem wp_replicaProg [RpcHttpAddr GF] [RpcHttpHyp GF]
     (wp_Replica : Replica.spec (GF := GF) (hG := hG))
-    (γ : EpNames) (W : net.rpc.RpcWorld GF) (i : Nat) (hi : i < 5)
+    (γ : EpNames) (W : net.rpc.RpcWorld GF) (i : Nat) (hi : i < model.nR)
     (hb : threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64) :
     ⊢ srvShare (G := hG.goose_globalGS) γ W (i + 2) -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗

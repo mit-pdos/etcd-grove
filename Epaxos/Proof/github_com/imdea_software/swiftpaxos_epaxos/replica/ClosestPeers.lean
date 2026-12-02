@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.B
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -19,14 +22,23 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## Pure facts: the ranking and the new order -/
 
-/-- The ids `0..4` as `int32`s. -/
-def R5 : List w32 := (List.range 5).map (fun j : Nat => W32 (j : Int))
+/-- The ids `0..N-1` as `int32`s. -/
+def R5 : List w32 := (List.range nR).map (fun j : Nat => W32 (j : Int))
 
-theorem R5_nodup : R5.Nodup := by decide
+theorem R5_nodup : R5.Nodup := by
+  unfold R5
+  rw [List.Nodup, List.pairwise_map]
+  refine List.Pairwise.imp_of_mem ?_ List.nodup_range
+  intro x y hx hy hne h
+  simp only [List.mem_range] at hx hy
+  have := nR_le
+  have h' := congrArg (fun w : w32 => w.toNat) h
+  simp only [BitVec.toNat_ofInt] at h'
+  omega
 
-theorem R5_length : R5.length = 5 := by decide
+theorem R5_length : R5.length = nR := by simp [R5]
 
-theorem mem_R5 (x : w32) : x ∈ R5 ↔ ∃ j : Nat, j < 5 ∧ x = W32 (j : Int) := by
+theorem mem_R5 (x : w32) : x ∈ R5 ↔ ∃ j : Nat, j < nR ∧ x = W32 (j : Int) := by
   unfold R5
   rw [List.mem_map]
   constructor
@@ -39,13 +51,13 @@ def lbefore (ls : List w64) (j i : Nat) : Bool :=
     (decide (ls.getD j (W64 0) = ls.getD i (W64 0)) && decide (j < i))
 
 /-- `i`'s position: the ids before it. -/
-def lrank (ls : List w64) (i : Nat) : Nat := (List.range 5).countP (fun j => lbefore ls j i)
+def lrank (ls : List w64) (i : Nat) : Nat := (List.range nR).countP (fun j => lbefore ls j i)
 
 /-- The quorum array after the ranking loop over the first `n` ids. -/
 def quorumN (ls : List w64) (n : Nat) : List w32 :=
-  (List.range n).foldl (fun q i => q.set (lrank ls i) (W32 (i : Int))) (List.replicate 5 (W32 0))
+  (List.range n).foldl (fun q i => q.set (lrank ls i) (W32 (i : Int))) (List.replicate nR (W32 0))
 
-def quorumOf (ls : List w64) : List w32 := quorumN ls 5
+def quorumOf (ls : List w64) : List w32 := quorumN ls nR
 
 theorem lbefore_irrefl (ls : List w64) (i : Nat) : lbefore ls i i = false := by
   unfold lbefore; simp
@@ -88,18 +100,18 @@ theorem countP_lt_of_mono {α : Type} (p q : α → Bool) :
       have ha := hm a (List.mem_cons_self)
       cases hpa : p a <;> cases hqa : q a <;> simp_all <;> omega
 
-theorem lrank_lt (ls : List w64) (i : Nat) (hi : i < 5) : lrank ls i < 5 := by
+theorem lrank_lt (ls : List w64) (i : Nat) (hi : i < nR) : lrank ls i < nR := by
   unfold lrank
-  have h := countP_lt_of_mono (fun j => lbefore ls j i) (fun _ => true) (List.range 5)
+  have h := countP_lt_of_mono (fun j => lbefore ls j i) (fun _ => true) (List.range nR)
     (fun _ _ _ => rfl) ⟨i, List.mem_range.mpr hi, rfl, lbefore_irrefl ls i⟩
   simpa using h
 
-theorem lrank_lt_of_before (ls : List w64) (i k : Nat) (hi : i < 5)
+theorem lrank_lt_of_before (ls : List w64) (i k : Nat) (hi : i < nR)
     (h : lbefore ls i k = true) : lrank ls i < lrank ls k :=
-  countP_lt_of_mono _ _ (List.range 5) (fun j _ hj => lbefore_trans ls j i k hj h)
+  countP_lt_of_mono _ _ (List.range nR) (fun j _ hj => lbefore_trans ls j i k hj h)
     ⟨i, List.mem_range.mpr hi, h, lbefore_irrefl ls i⟩
 
-theorem lrank_inj (ls : List w64) (i k : Nat) (hi : i < 5) (hk : k < 5) (h : i ≠ k) :
+theorem lrank_inj (ls : List w64) (i k : Nat) (hi : i < nR) (hk : k < nR) (h : i ≠ k) :
     lrank ls i ≠ lrank ls k := by
   rcases lbefore_total ls i k h with h' | h'
   · have := lrank_lt_of_before ls i k hi h'; omega
@@ -111,12 +123,12 @@ theorem foldl_set_length {β : Type} (f : Nat → Nat) (g : Nat → β) :
   | a :: l, q => by
     rw [List.foldl_cons, foldl_set_length f g l]; simp
 
-theorem quorumN_length (ls : List w64) (n : Nat) : (quorumN ls n).length = 5 := by
+theorem quorumN_length (ls : List w64) (n : Nat) : (quorumN ls n).length = nR := by
   unfold quorumN
   rw [foldl_set_length (lrank ls) (fun i : Nat => W32 (i : Int))]
   simp
 
-theorem quorumN_get (ls : List w64) (n : Nat) (hn : n ≤ 5) (i : Nat) (hi : i < n) :
+theorem quorumN_get (ls : List w64) (n : Nat) (hn : n ≤ nR) (i : Nat) (hi : i < n) :
     (quorumN ls n)[lrank ls i]? = some (W32 (i : Int)) := by
   induction n with
   | zero => omega
@@ -135,9 +147,9 @@ theorem quorumOf_perm (ls : List w64) : (quorumOf ls).Perm R5 := by
   have hsub : R5 ⊆ quorumOf ls := by
     intro x hx
     obtain ⟨j, hj, rfl⟩ := (mem_R5 x).mp hx
-    exact List.mem_of_getElem? (quorumN_get ls 5 (Nat.le_refl _) j hj)
+    exact List.mem_of_getElem? (quorumN_get ls nR (Nat.le_refl _) j hj)
   have := List.Subperm.perm_of_length_le (List.subperm_of_subset R5_nodup hsub)
-    (by unfold quorumOf; rw [quorumN_length, R5_length]; exact Nat.le_refl 5)
+    (by unfold quorumOf; rw [quorumN_length, R5_length]; exact Nat.le_refl _)
   exact this.symm
 
 
@@ -185,17 +197,33 @@ theorem updStep_fold (pre : List w32) :
 
 theorem perm_R5_nodup (q : List w32) (h : q.Perm R5) : q.Nodup := h.nodup_iff.mpr R5_nodup
 
-theorem R5_filter_ne_length (id : Nat) (hid : id < 5) :
-    (R5.filter (fun x => x ≠ W32 (id : Int))).length = 4 := by
-  rcases id with _ | _ | _ | _ | _ | id <;> first | decide | omega
+theorem W32_mem_R5 (id : Nat) (hid : id < nR) : W32 (id : Int) ∈ R5 := (mem_R5 _).mpr ⟨id, hid, rfl⟩
 
-theorem R5_filter_eq (id : Nat) (hid : id < 5) :
+theorem R5_filter_ne_length (id : Nat) (hid : id < nR) :
+    (R5.filter (fun x => x ≠ W32 (id : Int))).length = nR - 1 := by
+  rw [← R5_length, ← List.length_erase_of_mem (W32_mem_R5 id hid),
+    List.Nodup.erase_eq_filter R5_nodup]
+  congr 1; apply List.filter_congr; intro x _
+  generalize W32 (id : Int) = a
+  by_cases h : x = a <;> simp [h, bne_iff_ne]
+
+theorem R5_filter_eq (id : Nat) (hid : id < nR) :
     R5.filter (fun x => decide (x = W32 (id : Int))) = [W32 (id : Int)] := by
-  rcases id with _ | _ | _ | _ | _ | id <;> first | decide | omega
+  have hnd := R5_nodup.filter (fun x => decide (x = W32 (id : Int)))
+  have hall : ∀ x ∈ R5.filter (fun x => decide (x = W32 (id : Int))), x = W32 (id : Int) := by
+    intro x hx; simpa using (List.mem_filter.mp hx).2
+  have hmem : W32 (id : Int) ∈ R5.filter (fun x => decide (x = W32 (id : Int))) :=
+    List.mem_filter.mpr ⟨W32_mem_R5 id hid, by simp⟩
+  generalize R5.filter (fun x => decide (x = W32 (id : Int))) = F at hnd hall hmem
+  match F, hnd, hall, hmem with
+  | [], _, _, hm => simp at hm
+  | [b], _, hall, _ => rw [hall b (by simp)]
+  | b :: c :: t, hnd, hall, _ =>
+    exfalso
+    rw [hall b (by simp), hall c (by simp)] at hnd
+    simp at hnd
 
-theorem W32_mem_R5 (id : Nat) (hid : id < 5) : W32 (id : Int) ∈ R5 := (mem_R5 _).mpr ⟨id, hid, rfl⟩
-
-theorem updOrder_eq (q ord : List w32) (id : Nat) (hid : id < 5) (hq : q.Perm R5)
+theorem updOrder_eq (q ord : List w32) (id : Nat) (hid : id < nR) (hq : q.Perm R5)
     (ho : ord.Perm R5) : updOrder q ord id = updPre q id ++ [W32 (id : Int)] := by
   unfold updOrder
   have h := updStep_fold (updPre q id) ord [] (by simpa using perm_R5_nodup ord ho) (by simp)
@@ -214,14 +242,14 @@ theorem updOrder_eq (q ord : List w32) (id : Nat) (hid : id < 5) (hq : q.Perm R5
   rw [hc, R5_filter_eq id hid] at hp
   exact List.perm_singleton.mp hp
 
-theorem updPre_length (q : List w32) (id : Nat) (hid : id < 5) (hq : q.Perm R5) :
-    (updPre q id).length = 4 := by
+theorem updPre_length (q : List w32) (id : Nat) (hid : id < nR) (hq : q.Perm R5) :
+    (updPre q id).length = nR - 1 := by
   unfold updPre
   rw [(hq.filter _).length_eq, R5_filter_ne_length id hid]
 
-theorem updOrder_perm (q ord : List w32) (id : Nat) (hid : id < 5) (hq : q.Perm R5)
+theorem updOrder_perm (q ord : List w32) (id : Nat) (hid : id < nR) (hq : q.Perm R5)
     (ho : ord.Perm R5) : (updOrder q ord id).Perm R5 ∧
-      (updOrder q ord id)[4]? = some (W32 (id : Int)) := by
+      (updOrder q ord id)[nR - 1]? = some (W32 (id : Int)) := by
   rw [updOrder_eq q ord id hid hq ho]
   refine ⟨?_, ?_⟩
   · have hsub : R5 ⊆ updPre q id ++ [W32 (id : Int)] := by
@@ -233,11 +261,19 @@ theorem updOrder_perm (q ord : List w32) (id : Nat) (hid : id < 5) (hq : q.Perm 
         simp only [List.mem_filter, decide_eq_true_eq]
         exact ⟨hq.symm.subset hx, hxi⟩
     exact (List.Subperm.perm_of_length_le (List.subperm_of_subset R5_nodup hsub)
-      (by simp [updPre_length q id hid hq, R5_length])).symm
-  · rw [List.getElem?_append_right (by rw [updPre_length q id hid hq]; exact Nat.le_refl 4)]
+      (by simp [updPre_length q id hid hq, R5_length]; have := nR_ge; omega)).symm
+  · rw [List.getElem?_append_right (by rw [updPre_length q id hid hq]; exact Nat.le_refl _)]
     simp [updPre_length q id hid hq]
 
-theorem R5_map_sint : R5.map (fun x => sint.nat x) = List.range 5 := by decide
+theorem R5_map_sint : R5.map (fun x => sint.nat x) = List.range nR := by
+  unfold R5
+  rw [List.map_map]
+  refine (List.map_congr_left (g := id) ?_).trans (List.map_id _)
+  intro j hj
+  simp only [List.mem_range] at hj
+  have := nR_le
+  show sint.nat (W32 (j : Int)) = j
+  word
 
 theorem set_pad {A : Type} (cur : List A) (x z : A) (n : Nat) (hn : cur.length < n) :
     (cur ++ List.replicate (n - cur.length) z).set cur.length x =
@@ -282,7 +318,7 @@ theorem pre1_length_le (q : List w32) (id k : Nat) : (pre1 q id k).length ≤ k 
   unfold pre1
   exact Nat.le_trans (List.length_filter_le _ _) (List.length_take_le _ _)
 
-theorem pre1_full (q : List w32) (id : Nat) (hq : q.length = 5) : pre1 q id 5 = updPre q id := by
+theorem pre1_full (q : List w32) (id : Nat) (hq : q.length = nR) : pre1 q id nR = updPre q id := by
   unfold pre1 updPre; rw [List.take_of_length_le (by omega)]
 
 /-- The second loop's prefix after `k` entries of the old order. -/
@@ -292,8 +328,8 @@ theorem cur2_succ (q ord : List w32) (id k : Nat) (hk : k < ord.length) :
     cur2 q ord id (k + 1) = updStep (cur2 q ord id k) ord[k] := by
   unfold cur2; rw [take_succ_eq ord k hk, List.foldl_append]; rfl
 
-theorem cur2_full (q ord : List w32) (id : Nat) (ho : ord.length = 5) :
-    cur2 q ord id 5 = updOrder q ord id := by
+theorem cur2_full (q ord : List w32) (id : Nat) (ho : ord.length = nR) :
+    cur2 q ord id nR = updOrder q ord id := by
   unfold cur2 updOrder; rw [List.take_of_length_le (by omega)]
 
 theorem cur2_ok (q ord : List w32) (id k : Nat) (hq : q.Perm R5) (ho : ord.Perm R5) :
@@ -305,7 +341,7 @@ theorem cur2_ok (q ord : List w32) (id k : Nat) (hq : q.Perm R5) (ho : ord.Perm 
   · intro x hx; exact ho.subset (List.mem_of_mem_take hx)
 
 theorem cur2_length_lt (q ord : List w32) (id k : Nat) (hq : q.Perm R5) (ho : ord.Perm R5)
-    (x : w32) (hx : x ∈ R5) (hn : x ∉ cur2 q ord id k) : (cur2 q ord id k).length < 5 := by
+    (x : w32) (hx : x ∈ R5) (hn : x ∉ cur2 q ord id k) : (cur2 q ord id k).length < nR := by
   obtain ⟨h1, h2⟩ := cur2_ok q ord id k hq ho
   have hnd : (cur2 q ord id k ++ [x]).Nodup :=
     List.nodup_append.mpr ⟨h1, by simp, by simp; intro y hy hyx; subst hyx; exact hn hy⟩
@@ -314,6 +350,11 @@ theorem cur2_length_lt (q ord : List w32) (id k : Nat) (hq : q.Perm R5) (ho : or
     · exact h2 y hy
     · simp at hy; subst hy; exact hx)
   simp [R5_length] at this; omega
+
+theorem cp_len_eq_of_toNat {l : Nat} {z : Int} (h1 : l = z.toNat) (h2 : 0 ≤ z) : z = l := by omega
+theorem cp_len_eq_of_toNat_sub1 {l : Nat} {z : Int} (h1 : l - 1 = z.toNat) (h2 : 0 ≤ z) (hl : 1 ≤ l) :
+    z = (l : Int) - 1 := by omega
+theorem cp_w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -331,35 +372,38 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
     {{ RET #(); qsl ↦* q ∗ ∃ aux : GoSlice, fld r go!"PreferredPeerOrder" ↦ aux ∗
         aux ↦* updOrder q ord id }} := by
   wp_start as ⟨#Hro, #Hmu, Hq, Hpf, Hpo⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   ihave #Hro' := fwRO_def $$ Hro
   iunfold fwRODef at Hro'
   icases Hro' with ⟨#HLog, #HLogv, #HN, -, #HId, -, -, -, #HPeers, #HReaders, #HWriters, -, -, -, -,
     #HAlive, -, #HRPC, -, -, -, #HShut, -, -, -, -, -, -, #HEwma, #HLat, #HDt, %HL, #HLf,
     #HCI, -, -⟩
-  have hL5 : L.length = 5 := HL.1
-  have hid5 : id < 5 := by have := HL.2; omega
+  have hL5 : L.length = nR := HL.1
+  have hid5 : id < nR := by have := HL.2; omega
   rw [hL5]
   wp_auto
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %aux ⟨Haux, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %aux ⟨Haux, -⟩
+  · ipureintro; word
+  try rw [sintNat_nR]
   rename_i ic_ptr
   irename : (ic_ptr ↦ W64 0 : IProp GF) => Hic
-  have hql : q.length = 5 := by rw [hq.length_eq, R5_length]
+  have hql : q.length = nR := by rw [hq.length_eq, R5_length]
   ihave %Hqs := ownSlice_len _ _ _ $$ Hq
-  have hqsl : sint.Z qsl.len = 5 := by have h1 := Hqs.1; rw [hql] at h1; have := Hqs.2; word
+  have hqsl : sint.Z qsl.len = nR := by have h1 := Hqs.1; rw [hql] at h1; exact cp_len_eq_of_toNat h1 Hqs.2
   -- the first loop: the quorum without the own id
   ihave HI : (∃ (k : Nat) (pv : w32),
       "i" ∷ i_ptr ↦ W64 (k : Int) ∗
       "Hic" ∷ ic_ptr ↦ W64 ((pre1 q id k).length : Int) ∗
-      "Haux" ∷ aux ↦* (pre1 q id k ++ List.replicate (5 - (pre1 q id k).length) (W32 0)) ∗
-      "p" ∷ p_ptr ↦ pv ∗ "%Hk" ∷ ⌜k ≤ 5⌝ : IProp GF) $$ [i Hic Haux p]
+      "Haux" ∷ aux ↦* (pre1 q id k ++ List.replicate (nR - (pre1 q id k).length) (W32 0)) ∗
+      "p" ∷ p_ptr ↦ pv ∗ "%Hk" ∷ ⌜k ≤ nR⌝ : IProp GF) $$ [i Hic Haux p]
   · iexists 0, _
     iframe
     ipureintro; omega
   wp_for HI
   wp_if_destruct
   · -- an iteration
-    have hk5 : k < 5 := by rw [hqsl] at Hif; word
+    have hk5 : k < nR := by rw [hqsl] at Hif; word
     have hkq : q[k]? = some (q[k]'(by omega)) := List.getElem?_eq_getElem (by omega)
     rw [if_pos (show 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z qsl.len by
       rw [hqsl]; constructor <;> word)]
@@ -383,11 +427,11 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
       wp_auto
       rw [hsucc, if_neg hqk] at hle
       simp only [List.length_append, List.length_singleton] at hle
-      have hn5 : (pre1 q id k).length < 5 := by omega
+      have hn5 : (pre1 q id k).length < nR := by omega
       ihave %Hal := ownSlice_len _ _ _ $$ Haux
-      have hal : sint.Z aux.len = 5 := by
+      have hal : sint.Z aux.len = nR := by
         have h1 := Hal.1; simp only [List.length_append, List.length_replicate] at h1
-        have := Hal.2; rw [show (pre1 q id k).length + (5 - (pre1 q id k).length) = 5 by omega] at h1
+        have := Hal.2; rw [show (pre1 q id k).length + (nR - (pre1 q id k).length) = nR by omega] at h1
         word
       have hz : sint.Z (W64 ((pre1 q id k).length : Int)) = ((pre1 q id k).length : Int) := by
         word
@@ -399,7 +443,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
       iexists k + 1, _
       rw [hsucc, if_neg hqk]
       simp only [Int.toNat_natCast]
-      rw [set_pad _ _ _ 5 hn5]
+      rw [set_pad _ _ _ nR hn5]
       simp only [List.length_append, List.length_singleton]
       rw [show W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) by word,
         show W64 ((pre1 q id k).length : Int) + W64 1 =
@@ -407,19 +451,18 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
       iframe
       ipureintro; omega
   -- the second loop: the old order's entries not yet there
-  have hk : k = 5 := by rw [hqsl] at Hif; have : ¬ ((k : Int) < 5) := by word
-                        omega
+  have hk : k = nR := by rw [hqsl] at Hif; have : ¬ ((k : Int) < nR) := (by word); omega
   subst hk
   rw [pre1_full q id hql]
   have hpl := updPre_length q id hid5 hq
-  have hol : ord.length = 5 := by rw [ho.length_eq, R5_length]
+  have hol : ord.length = nR := by rw [ho.length_eq, R5_length]
   ihave %Hos := ownSlice_len _ _ _ $$ Hpo
-  have hosl : sint.Z po.len = 5 := by have h1 := Hos.1; rw [hol] at h1; have := Hos.2; word
+  have hosl : sint.Z po.len = nR := by have h1 := Hos.1; rw [hol] at h1; exact cp_len_eq_of_toNat h1 Hos.2
   ihave HI : (∃ (k : Nat) (pv : w32),
       "i" ∷ i_ptr ↦ W64 (k : Int) ∗
       "Hic" ∷ ic_ptr ↦ W64 ((cur2 q ord id k).length : Int) ∗
-      "Haux" ∷ aux ↦* (cur2 q ord id k ++ List.replicate (5 - (cur2 q ord id k).length) (W32 0)) ∗
-      "p" ∷ p_ptr ↦ pv ∗ "%Hk" ∷ ⌜k ≤ 5⌝ : IProp GF) $$ [i Hic Haux p]
+      "Haux" ∷ aux ↦* (cur2 q ord id k ++ List.replicate (nR - (cur2 q ord id k).length) (W32 0)) ∗
+      "p" ∷ p_ptr ↦ pv ∗ "%Hk" ∷ ⌜k ≤ nR⌝ : IProp GF) $$ [i Hic Haux p]
   · iexists 0, _
     unfold cur2
     simp only [List.take_zero, List.foldl_nil]
@@ -427,7 +470,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
     ipureintro; omega
   wp_for HI
   wp_if_destruct
-  · have hk5 : k < 5 := by rw [hosl] at Hif; word
+  · have hk5 : k < nR := by rw [hosl] at Hif; word
     have hko : ord[k]? = some (ord[k]'(by omega)) := List.getElem?_eq_getElem (by omega)
     rw [if_pos (show 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z po.len by
       rw [hosl]; constructor <;> word)]
@@ -438,13 +481,13 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
     have hsucc := cur2_succ q ord id k (by omega)
     have hmem : ord[k]'(by omega) ∈ R5 := ho.subset (List.getElem_mem _)
     ihave %Hal := ownSlice_len _ _ _ $$ Haux
-    have hcl5 : (cur2 q ord id k).length ≤ 5 := by
+    have hcl5 : (cur2 q ord id k).length ≤ nR := by
       obtain ⟨h1, h2⟩ := cur2_ok q ord id k hq ho
       have := List.Nodup.length_le_of_subset h1 h2; rw [R5_length] at this; exact this
-    have hal : sint.Z aux.len = 5 := by
+    have hal : sint.Z aux.len = nR := by
       have h1 := Hal.1; simp only [List.length_append, List.length_replicate] at h1
       have := Hal.2
-      rw [show (cur2 q ord id k).length + (5 - (cur2 q ord id k).length) = 5 by omega] at h1
+      rw [show (cur2 q ord id k).length + (nR - (cur2 q ord id k).length) = nR by omega] at h1
       word
     ihave HJ : (∃ jn : Nat, "j" ∷ j_ptr ↦ W64 (jn : Int) ∗ "found" ∷ found_ptr ↦ false ∗
         "%Hj" ∷ ⌜jn ≤ (cur2 q ord id k).length ∧
@@ -458,7 +501,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
       have hjl : jn < (cur2 q ord id k).length := by rw [hcz] at Hif; have := Hj.1; word
       have hjz : sint.Z (W64 (jn : Int)) = (jn : Int) := by word
       rw [hjz, hal, if_pos (by omega)]
-      have hgj : (cur2 q ord id k ++ List.replicate (5 - (cur2 q ord id k).length) (W32 0))[jn]? =
+      have hgj : (cur2 q ord id k ++ List.replicate (nR - (cur2 q ord id k).length) (W32 0))[jn]? =
           some ((cur2 q ord id k)[jn]'hjl) := by
         rw [List.getElem?_append_left hjl, List.getElem?_eq_getElem hjl]
       wp_apply wp_load_slice_index aux (jn : Int) _ (DFrac.own 1) ((cur2 q ord id k)[jn]'hjl)
@@ -510,18 +553,17 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
       iexists k + 1, _
       rw [hst]
       simp only [Int.toNat_natCast]
-      rw [set_pad _ _ _ 5 hlt]
+      rw [set_pad _ _ _ nR hlt]
       simp only [List.length_append, List.length_singleton]
       rw [show W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) by word,
         show W64 ((cur2 q ord id k).length : Int) + W64 1 =
           W64 (((cur2 q ord id k).length + 1 : Nat) : Int) by word]
       iframe
       ipureintro; omega
-  have hk : k = 5 := by rw [hosl] at Hif; have : ¬ ((k : Int) < 5) := by word
-                        omega
+  have hk : k = nR := by rw [hosl] at Hif; have : ¬ ((k : Int) < nR) := (by word); omega
   subst hk
   rw [cur2_full q ord id hol]
-  have hul : (updOrder q ord id).length = 5 := by
+  have hul : (updOrder q ord id).length = nR := by
     rw [(updOrder_perm q ord id hid5 hq ho).1.length_eq, R5_length]
   rw [hul]
   simp only [Nat.sub_self, List.replicate_zero, List.append_nil]
@@ -530,10 +572,13 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
   iapply HΦ
   iframe
 
+set_option maxHeartbeats 4000000 in
 theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.SendBeacon.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) : replica.Replica.ComputeClosestPeers.spec (GF := GF) := by
   intro γ r id L p Rext
   wp_start as ⟨#Hfw, Hpref⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   ihave #Hfw' := isReplicaFw_def $$ Hfw
   iunfold isReplicaFwDef at Hfw'
   icases Hfw' with ⟨#Hro, #Hfz, #Hmu, #Hph1, #Hph2⟩
@@ -545,8 +590,8 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   unfold fwPrefOwn
   icases Hpref with ⟨%po, %ord, Hpf, Hpo, %Hord⟩
   have ho : ord.Perm R5 := Hord.1
-  have hL5 : L.length = 5 := HL.1
-  have hid5 : id < 5 := by have := HL.2; omega
+  have hL5 : L.length = nR := HL.1
+  have hid5 : id < nR := by have := HL.2; omega
   unfold fwMethod
   wp_method_call
   wp_call
@@ -557,12 +602,12 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   · iexists _; iframe
   wp_for HO
   wp_if_destruct
-  · ihave HI : (∃ n : Nat, "i" ∷ i_ptr ↦ W32 (n : Int) ∗ "%Hn" ∷ ⌜n ≤ 5⌝ : IProp GF) $$ [i]
+  · ihave HI : (∃ n : Nat, "i" ∷ i_ptr ↦ W32 (n : Int) ∗ "%Hn" ∷ ⌜n ≤ nR⌝ : IProp GF) $$ [i]
     · iexists 0; iframe; ipureintro; omega
     wp_for HI
     wp_if_destruct
-    · have hn5 : n < 5 := by
-        have : sint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
+    · have hn5 : n < nR := by
+        have : sint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
         rw [this] at Hif; word
       by_cases hni : n = id
       · subst hni
@@ -587,10 +632,10 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
         icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
         ihave %Hal := ownSlice_len _ _ _ $$ Has
         ihave %Hll := ownSlice_len _ _ _ $$ Hls
-        have hal : sint.Z p.alive.len = 5 := by
-          have h1 := Hal.1; rw [Hlen.2.2.1, hL5] at h1; have := Hal.2; word
-        have hll : sint.Z p.lat.len = 5 := by
-          have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; have := Hll.2; word
+        have hal : sint.Z p.alive.len = nR := by
+          have h1 := Hal.1; rw [Hlen.2.2.1, hL5] at h1; exact cp_len_eq_of_toNat h1 Hal.2
+        have hll : sint.Z p.lat.len = nR := by
+          have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; exact cp_len_eq_of_toNat h1 Hll.2
         have hnz : sint.Z (W64 (sint.Z (W32 (n : Int)))) = (n : Int) := by word
         rw [hnz, if_pos (by rw [hal]; omega)]
         have hga : als[n]? = some (als.getD n false) := by
@@ -637,8 +682,9 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
       iframe
       iexists _; iframe
   -- the ranking, under `r.M`
-  wp_apply (wp_slice_make2 (V := w32) (W64 ((5 : Nat) : Int))) as %qsl ⟨Hqs, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 ((nR : Nat) : Int))) as %qsl ⟨Hqs, -⟩
+  · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold fwLockInv at HR
   icases HR with ⟨Hcore, HRext⟩
@@ -649,29 +695,29 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   iunfold fwPeers at Hpeers
   icases Hpeers with ⟨%cs, %ws, %als, %ls, Hps, Hws, Has, Hls, %Hlen, Hsl⟩
   ihave %Hll := ownSlice_len _ _ _ $$ Hls
-  have hll : sint.Z p.lat.len = 5 := by
-    have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; have := Hll.2; word
-  have hls5 : ls.length = 5 := by rw [Hlen.2.2.2, hL5]
+  have hll : sint.Z p.lat.len = nR := by
+    have h1 := Hll.1; rw [Hlen.2.2.2, hL5] at h1; exact cp_len_eq_of_toNat h1 Hll.2
+  have hls5 : ls.length = nR := by rw [Hlen.2.2.2, hL5]
   have hz : (Perennial.zero_val w32) = W32 0 := rfl
-  rw [hz, show List.replicate (sint.nat (W64 ((5 : Nat) : Int))) (W32 0) = quorumN ls 0 by
+  rw [hz, show List.replicate nR (W32 0) = quorumN ls 0 by
       unfold quorumN; rfl]
   ihave HQ : (∃ n : Nat, "i" ∷ i_ptr ↦ W32 (n : Int) ∗ "Hqs" ∷ qsl ↦* quorumN ls n ∗
-      "%Hn" ∷ ⌜n ≤ 5⌝ : IProp GF) $$ [i Hqs]
+      "%Hn" ∷ ⌜n ≤ nR⌝ : IProp GF) $$ [i Hqs]
   · iexists 0; iframe; ipureintro; omega
   wp_for HQ
   wp_if_destruct
-  · have hn5 : n < 5 := by
-      have : sint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
+  · have hn5 : n < nR := by
+      have : sint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
       rw [this] at Hif; word
     ihave HP : (∃ m : Nat, "j" ∷ j_ptr ↦ W32 (m : Int) ∗
         "pos" ∷ pos_ptr ↦ W64 (((List.range m).countP (fun j => lbefore ls j n) : Nat) : Int) ∗
-        "%Hm" ∷ ⌜m ≤ 5⌝ : IProp GF) $$ [j pos]
+        "%Hm" ∷ ⌜m ≤ nR⌝ : IProp GF) $$ [j pos]
     · iexists 0; iframe; ipureintro; omega
     wp_for HP
     have hnz : sint.Z (W64 (sint.Z (W32 (n : Int)))) = (n : Int) := by word
     wp_if_destruct
-    · have hm5 : m < 5 := by
-        have : sint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
+    · have hm5 : m < nR := by
+        have : sint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
         rw [this] at Hif; word
       have hmz : sint.Z (W64 (sint.Z (W32 (m : Int)))) = (m : Int) := by word
       have hgm : ls[m]? = some (ls.getD m (W64 0)) := by
@@ -756,17 +802,17 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
           simp only [Bool.false_eq_true, ite_false, Nat.add_zero]
           iframe; ipureintro; omega
     · -- `quorum[pos] = i`
-      have hm : m = 5 := by
-        have : sint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
-        rw [this] at Hif; have : ¬ ((m : Int) < 5) := by word
+      have hm : m = nR := by
+        have : sint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
+        rw [this] at Hif; have : ¬ ((m : Int) < nR) := by word
         omega
       subst hm
-      have hr : (List.range 5).countP (fun j => lbefore ls j n) = lrank ls n := rfl
+      have hr : (List.range nR).countP (fun j => lbefore ls j n) = lrank ls n := rfl
       rw [hr]
       have hrl := lrank_lt ls n hn5
       ihave %Hql := ownSlice_len _ _ _ $$ Hqs
-      have hqsl : sint.Z qsl.len = 5 := by
-        have h1 := Hql.1; rw [quorumN_length] at h1; have := Hql.2; word
+      have hqsl : sint.Z qsl.len = nR := by
+        have h1 := Hql.1; rw [quorumN_length] at h1; exact cp_len_eq_of_toNat h1 Hql.2
       have hrz : sint.Z (W64 ((lrank ls n : Nat) : Int)) = (lrank ls n : Int) := by word
       rw [hrz, hqsl, if_pos (by omega)]
       wp_apply wp_store_slice_index qsl _ _ (W32 (n : Int)) $$ [Hqs] as Hqs
@@ -779,9 +825,9 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
       rw [hqn, show W32 (n : Int) + W32 1 = W32 ((n + 1 : Nat) : Int) by word]
       simp only [Int.toNat_natCast]
       iframe; ipureintro; omega
-  have hn : n = 5 := by
-    have : sint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
-    rw [this] at Hif; have : ¬ ((n : Int) < 5) := by word
+  have hn : n = nR := by
+    have : sint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
+    rw [this] at Hif; have : ¬ ((n : Int) < nR) := by word
     omega
   subst hn
   ihave Hcore := Hcore $$ [Hps Hws Has Hls Hsl]
@@ -799,22 +845,23 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   iapply fupd_wp
   imod (ownSlice_persist aux (DFrac.own 1) _) $$ Haux with #Haux
   imodintro
-  have hUl : (updOrder (quorumOf ls) ord id).length = 5 := by rw [hU.length_eq, R5_length]
+  have hUl : (updOrder (quorumOf ls) ord id).length = nR := by rw [hU.length_eq, R5_length]
   ihave %Haul := ownSlice_len _ _ _ $$ Haux
-  have haul : sint.Z aux.len = 5 := by
-    have h1 := Haul.1; rw [hUl] at h1; have := Haul.2; word
+  have haul : sint.Z aux.len = nR := by
+    have h1 := Haul.1; rw [hUl] at h1; exact cp_len_eq_of_toNat h1 Haul.2
   -- the latencies, printed
-  wp_apply (wp_slice_make2 (V := w64) (W64 ((5 : Nat) : Int) - W64 1)) as %lsl ⟨Hlsl, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w64) (W64 ((nR : Nat) : Int) - W64 1)) as %lsl ⟨Hlsl, -⟩
+  · ipureintro; word
+  try rw [sintNat_nR]
   ihave HL : (∃ (k : Nat) (vs : List w64), "i" ∷ i_ptr ↦ W64 (k : Int) ∗ "Hlsl" ∷ lsl ↦* vs ∗
-      "%Hk" ∷ ⌜k ≤ 4 ∧ vs.length = 4⌝ : IProp GF) $$ [i Hlsl]
+      "%Hk" ∷ ⌜k ≤ (nR - 1) ∧ vs.length = (nR - 1)⌝ : IProp GF) $$ [i Hlsl]
   · iexists 0, _; iframe; ipureintro; constructor
     · omega
-    · simp only [List.length_replicate]; decide
+    · simp only [List.length_replicate]; word
   wp_for HL
   wp_if_destruct
-  · have hk4 : k < 4 := by
-      have : sint.Z (W64 ((5 : Nat) : Int) - W64 1) = 4 := by decide
+  · have hk4 : k < (nR - 1) := by
+      have : sint.Z (W64 ((nR : Nat) : Int) - W64 1) = nR - 1 := by word
       rw [this] at Hif; word
     have hkz : sint.Z (W64 (k : Int)) = (k : Int) := by word
     obtain ⟨jj, hjj, hUk⟩ := (mem_R5 _).mp (hU.subset (List.getElem_mem (l := updOrder (quorumOf ls) ord id)
@@ -835,7 +882,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
     iunfold fwPeers at Hpeers
     icases Hpeers with ⟨%cs, %ws, %als, %ls', Hps, Hws, Has, Hls, %Hlen', Hsl⟩
     ihave %Hll' := ownSlice_len _ _ _ $$ Hls
-    have hll' : sint.Z p.lat.len = 5 := by
+    have hll' : sint.Z p.lat.len = nR := by
       have h1 := Hll'.1; rw [Hlen'.2.2.2, hL5] at h1; have := Hll'.2; word
     have hjz : sint.Z (W64 (sint.Z (W32 (jj : Int)))) = (jj : Int) := by word
     rw [hjz, hll', if_pos (by omega)]
@@ -864,15 +911,15 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
     wp_auto
     wp_apply wp_rPrintln hPrintln γ r id L p $$ [$Hro]
     ihave %Hvl := ownSlice_len _ _ _ $$ Hlsl
-    have hvl : sint.Z lsl.len = 4 := by
-      have h1 := Hvl.1; rw [Hk.2] at h1; have := Hvl.2; word
+    have hvl : sint.Z lsl.len = (nR - 1) := by
+      have h1 := Hvl.1; rw [Hk.2] at h1; exact cp_len_eq_of_toNat_sub1 h1 Hvl.2 (by have := nR_ge; omega)
     rw [hkz, hvl, if_pos (by omega)]
     wp_apply wp_store_slice_index lsl (k : Int) vs _ $$ [Hlsl] as Hlsl
     · iframe; ipureintro; omega
     wp_for_post
     iframe
     iexists k + 1, _
-    rw [show W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) by word]
+    rw [cp_w64_succ k]
     iframe
     ipureintro; simp [Hk.2]; omega
   -- the result: `PreferredPeerOrder` read-only from now on
@@ -886,7 +933,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   · rw [hL5, ← R5_map_sint]
     exact hU.map _
   · obtain ⟨j, hj, rfl⟩ := (mem_R5 o).mp (hU.subset ho)
-    have : j < 5 := hj
+    have : j < nR := hj
     word
 
 end heap

@@ -19,7 +19,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -84,19 +87,19 @@ theorem fast_agree (S : Sys) (hI : Inv0 S) (x : InstId) (hxq : x.q < nR) (v v0 :
       obtain ⟨Qs, -, hls, hQs⟩ := hsc
       obtain ⟨r, hr⟩ : ∃ r, r ∈ Qs := by
         cases Qs with
-        | nil => simp [nR] at hls
+        | nil => ep_n; simp [nR] at hls <;> omega
         | cons r _ => exact ⟨r, List.mem_cons_self⟩
       obtain ⟨ℓ, hacc⟩ := hvf.2 r x b u (hQs r hr).2
       rcases hreal with rfl | hge
       · exact absurd hfl (fun h => not_fastLive_of_fastBlocked S x v hxq h
           (hrepo.2.2.2.2.2.2.2.1 ℓ x u hacc v))
       · have hlt : zz (initBal x) < zz b := by
-          rw [zz_initBal x hxq]; simp [nR] at hxq hge; omega
+          rw [zz_initBal x hxq]; ep_n; simp [nR] at hxq hge; omega
         exact (hcs x (initBal x) v (Or.inr ⟨rfl, hfl⟩) b hlt).1 ℓ u hacc
     · obtain ⟨Qu, hQu, hlu, hQum⟩ := hfu
       obtain ⟨Qv, hQv, hlv, hQvm⟩ := hfr
       obtain ⟨a, hau, hav⟩ := meet_fast x.q hxq hQu hQv (fun a h => ⟨(hQum a h).1, (hQum a h).2.1⟩)
-        (fun a h => ⟨(hQvm a h).1, (hQvm a h).2.1⟩) hlu (by simp [fR] at hlv ⊢; omega)
+        (fun a h => ⟨(hQvm a h).1, (hQvm a h).2.1⟩) hlu (by ep_n; simp [fR] at hlv ⊢; omega)
       obtain ⟨-, -, st, hst, h1⟩ := hQum a hau
       obtain ⟨-, -, st', hst', h2⟩ := hQvm a hav
       exact hrepo.2.2.2.2.2.1 a x _ st st' u v hst hst' h1 h2

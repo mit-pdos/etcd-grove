@@ -36,6 +36,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory
@@ -72,17 +73,18 @@ theorem wp_attempt :
   iapply HΦ
   itrivial
 
-/-- `start(n)`: some duration (StartMs and a random stagger), for five replicas. -/
+/-- `start(n)`: some duration (StartMs and a random stagger), for the `N` replicas. -/
 theorem wp_startDelay :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.start))
-        (Val #(W64 5)))
+        (Val #(W64 (model.nR : Int))))
     {{ (d : w64), RET #d; True }} := by
   wp_start
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_auto
-  wp_apply math.rand.wp_Intn_pos (W64 5 * W64 300 + W64 1) (by decide) as %w0 -
+  wp_apply math.rand.wp_Intn_pos (W64 (model.nR : Int) * W64 300 + W64 1)
+    (by have := model.nR_le; have := model.nR_ge; word) as %w0 -
   try wp_auto
   iapply HΦ
   itrivial
@@ -242,7 +244,8 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   try wp_auto
   ihave #Hreps' : (v.Replicas' ↦*□ replicaAddrs : IProp GF) $$ []
   · rw [replicaAddrs_eq_cfg]; iexact Hreps
-  have hrl : v.Replicas'.len = W64 5 := by
+  have hrl : v.Replicas'.len = W64 (model.nR : Int) := by
+    have := model.nR_le
     obtain ⟨h1, h2, -, -⟩ := Hlens
     have := cfg_nr
     simp only [epaxos_dist.Deployment.nr] at h1

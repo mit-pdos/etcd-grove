@@ -2,7 +2,7 @@
 The master's predicates and the specs of its functions (the lab's
 `Epaxos/Interface/MasterSpec.lean`, restated over the generic world; tier "defs"):
 
-* `masterFresh m cfg logger`: the master as `master.New(5, masterPort, cfg, logger)` builds it;
+* `masterFresh m cfg logger`: the master as `master.New(N, masterPort, cfg, logger)` builds it (N = `model.nR`);
 * `masterLockInv γ m`: the invariant of `master.lock`: the registered replica nodes `ks`
   (distinct configured replica nodes) with their peer addresses, IPs and ports in `nodeList`,
   `addrList`, `portList` (owned, with `listUnset γ`, while fewer than five; read-only, with
@@ -37,6 +37,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -45,11 +46,11 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-! ## Pure facts -/
 
 theorem ks_le (ks : List Nat) (hnd : ks.Nodup) (hsub : ∀ k ∈ ks, k ∈ replicaNodes) :
-    ks.length ≤ 5 :=
-  List.Nodup.length_le_of_subset hnd (fun x hx => hsub x hx)
+    ks.length ≤ model.nR :=
+  replicaNodes_length ▸ List.Nodup.length_le_of_subset hnd (fun x hx => hsub x hx)
 
 theorem ks_full (ks : List Nat) (hnd : ks.Nodup) (hsub : ∀ k ∈ ks, k ∈ replicaNodes)
-    (h5 : ¬ ks.length < 5) : ∀ k ∈ replicaNodes, k ∈ ks := by
+    (h5 : ¬ ks.length < model.nR) : ∀ k ∈ replicaNodes, k ∈ ks := by
   intro k hk
   refine Classical.byContradiction fun hn => ?_
   have := List.Nodup.length_le_of_subset (List.nodup_cons.mpr ⟨hn, hnd⟩)
@@ -58,15 +59,15 @@ theorem ks_full (ks : List Nat) (hnd : ks.Nodup) (hsub : ∀ k ∈ ks, k ∈ rep
       rcases List.mem_cons.mp hx with rfl | hx
       · exact hk
       · exact hsub x hx)
-  simp [replicaNodes] at this; omega
+  rw [replicaNodes_length] at this; simp at this; omega
 
 variable [EpCfg] in
 theorem ks_perm (ks : List Nat) (hnd : ks.Nodup) (hsub : ∀ k ∈ ks, k ∈ replicaNodes)
-    (h5 : ks.length = 5) : finalListOk (ks.map peerAddrOf) := by
+    (h5 : ks.length = model.nR) : finalListOk (ks.map peerAddrOf) := by
   unfold finalListOk
   rw [replicaAddrs_eq]
   apply List.Perm.map
-  rw [List.perm_ext_iff_of_nodup hnd (by decide)]
+  rw [List.perm_ext_iff_of_nodup hnd replicaNodes_nodup]
   intro a
   exact ⟨hsub a, ks_full ks hnd hsub (by omega) a⟩
 
@@ -118,27 +119,27 @@ variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions]
 
-/-- The master as `master.New(5, masterPort, cfg, logger)` builds it (exclusive): its fields (`N` 5,
-`port` `masterPort`, empty `nodeList`/`addrList`/`portList` of capacity 5, `nodes`/`leader`/`alive`/
-`latencies` of length 5, `finishInit` false, `nextLeader` -1, the logger and the configuration,
+/-- The master as `master.New(N, masterPort, cfg, logger)` builds it (exclusive): its fields (`N`,
+`port` `masterPort`, empty `nodeList`/`addrList`/`portList` of capacity N, `nodes`/`leader`/`alive`/
+`latencies` of length N, `finishInit` false, `nextLeader` -1, the logger and the configuration,
 read-only, with no configured leader); the lock and its condition variable as `New` makes them. -/
 def masterFresh (m cfg logger : Loc) : IProp GF :=
   iprop(∃ (x : master.Master) (c : config.Config),
-    m ↦ x ∗ ⌜x.Logger' = logger ∧ x.N' = W64 5 ∧ x.port' = masterPort ∧ x.config' = cfg ∧
-      x.finishInit' = false ∧ x.nextLeader' = W64 (-1) ∧ sint.Z x.nodeList'.cap = 5 ∧
-      sint.Z x.addrList'.cap = 5 ∧ sint.Z x.portList'.cap = 5⌝ ∗
+    m ↦ x ∗ ⌜x.Logger' = logger ∧ x.N' = W64 (model.nR : Int) ∧ x.port' = masterPort ∧ x.config' = cfg ∧
+      x.finishInit' = false ∧ x.nextLeader' = W64 (-1) ∧ sint.Z x.nodeList'.cap = model.nR ∧
+      sint.Z x.addrList'.cap = model.nR ∧ sint.Z x.portList'.cap = model.nR⌝ ∗
     x.nodeList' ↦* ([] : List GoString) ∗ ownSliceCap GoString x.nodeList' (DFrac.own 1) ∗
     x.addrList' ↦* ([] : List GoString) ∗ ownSliceCap GoString x.addrList' (DFrac.own 1) ∗
     x.portList' ↦* ([] : List w64) ∗ ownSliceCap w64 x.portList' (DFrac.own 1) ∗
-    x.nodes' ↦* List.replicate 5 (null : Loc) ∗ x.leader' ↦* List.replicate 5 false ∗
-    x.alive' ↦* List.replicate 5 false ∗ x.latencies' ↦* List.replicate 5 (W64 0) ∗
+    x.nodes' ↦* List.replicate model.nR (null : Loc) ∗ x.leader' ↦* List.replicate model.nR false ∗
+    x.alive' ↦* List.replicate model.nR false ∗ x.latencies' ↦* List.replicate model.nR (W64 0) ∗
     x.lock' ↦ (zeroValDef : sync.Mutex) ∗
     sync.isCond x.initCond' ⟨go.GoType.PointerType sync.Mutex.ty, #x.lock'⟩ ∗
     logger ↦□ dlog.Logger.mk null false ∗ cfg ↦□ c ∗ ⌜c.Leader' = null⌝)
 
 /-- The registrations' fields and slices (see the file header). -/
 def masterLists (γ : EpNames) (m : Loc) (ks : List Nat) (nl al pl : GoSlice) : IProp GF :=
-  if ks.length < 5 then
+  if ks.length < model.nR then
     iprop(mfld m go!"nodeList" ↦ nl ∗ nl ↦* ks.map peerAddrOf ∗
       ownSliceCap GoString nl (DFrac.own 1) ∗
       mfld m go!"addrList" ↦ al ∗ al ↦* ks.map replicaIp ∗
@@ -155,8 +156,8 @@ def masterLists (γ : EpNames) (m : Loc) (ks : List Nat) (nl al pl : GoSlice) : 
 def masterLockInv (γ : EpNames) (m : Loc) : IProp GF :=
   iprop(∃ (ks : List Nat) (nl al pl ldsl alsl latsl : GoSlice) (ld alv : List Bool)
       (lat : List w64) (fi : Bool),
-    ⌜ks.Nodup ∧ (∀ k ∈ ks, k ∈ replicaNodes) ∧ sint.Z nl.cap = 5 ∧ sint.Z al.cap = 5 ∧
-      sint.Z pl.cap = 5 ∧ ld.length = 5 ∧ alv.length = 5 ∧ lat.length = 5⌝ ∗
+    ⌜ks.Nodup ∧ (∀ k ∈ ks, k ∈ replicaNodes) ∧ sint.Z nl.cap = model.nR ∧ sint.Z al.cap = model.nR ∧
+      sint.Z pl.cap = model.nR ∧ ld.length = model.nR ∧ alv.length = model.nR ∧ lat.length = model.nR⌝ ∗
     masterLists γ m ks nl al pl ∗
     mfld m go!"leader" ↦□ ldsl ∗ ldsl ↦* ld ∗ mfld m go!"alive" ↦□ alsl ∗
     alsl ↦*{DFrac.own (1 : Qp).half} alv ∗
@@ -167,8 +168,8 @@ theorem masterLockInv_iff (γ : EpNames) (m : Loc) :
     masterLockInv (GF := GF) γ m ⊣⊢
     iprop(∃ (ks : List Nat) (nl al pl ldsl alsl latsl : GoSlice) (ld alv : List Bool)
         (lat : List w64) (fi : Bool),
-      ⌜ks.Nodup ∧ (∀ k ∈ ks, k ∈ replicaNodes) ∧ sint.Z nl.cap = 5 ∧ sint.Z al.cap = 5 ∧
-        sint.Z pl.cap = 5 ∧ ld.length = 5 ∧ alv.length = 5 ∧ lat.length = 5⌝ ∗
+      ⌜ks.Nodup ∧ (∀ k ∈ ks, k ∈ replicaNodes) ∧ sint.Z nl.cap = model.nR ∧ sint.Z al.cap = model.nR ∧
+        sint.Z pl.cap = model.nR ∧ ld.length = model.nR ∧ alv.length = model.nR ∧ lat.length = model.nR⌝ ∗
       masterLists γ m ks nl al pl ∗
       mfld m go!"leader" ↦□ ldsl ∗ ldsl ↦* ld ∗ mfld m go!"alive" ↦□ alsl ∗
       alsl ↦*{DFrac.own (1 : Qp).half} alv ∗
@@ -184,7 +185,7 @@ def isMaster (γ : EpNames) (m : Loc) : IProp GF :=
     mfld m go!"lock" ↦□ mu ∗ sync.isMutex mu (masterLockInv γ m) ∗
     mfld m go!"initCond" ↦□ ic ∗
     sync.isCond ic ⟨go.GoType.PointerType sync.Mutex.ty, #mu⟩ ∗
-    mfld m go!"N" ↦□ W64 5 ∗
+    mfld m go!"N" ↦□ W64 (model.nR : Int) ∗
     mfld m go!"config" ↦□ cfg ∗ cfg ↦□ c ∗ ⌜c.Leader' = null⌝ ∗
     mfld m go!"Logger" ↦□ logger ∗ logger ↦□ dlog.Logger.mk null false)
 
@@ -204,7 +205,7 @@ theorem lists_view (γ : EpNames) (m : Loc) (ks : List Nat) (nl al pl : GoSlice)
       (mfld m go!"nodeList" ↦{dq} nl -∗ nl ↦*{dq} ks.map peerAddrOf -∗
         masterLists γ m ks nl al pl) := by
   unfold masterLists
-  by_cases h5 : ks.length < 5
+  by_cases h5 : ks.length < model.nR
   · rw [ite_eq_left_of_eq_true _ _ (eq_true h5)]
     iintro ⟨H1, H2, Hr⟩
     iexists (DFrac.own 1)
@@ -273,13 +274,13 @@ variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [examples.epaxosnet.Assumptions]
 
-/-- `master.New(5, masterPort, cfg, logger)` (as `Master(d)` calls it), with a configuration with
+/-- `master.New(N, masterPort, cfg, logger)` (as `Master(d)` calls it), with a configuration with
 no leader and the non-verbose logger. -/
 abbrev master.New.specM : Prop :=
   ∀ (cfg logger : Loc) (c : config.Config),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.master ∗
       cfg ↦□ c ∗ ⌜c.Leader' = null⌝ ∗ logger ↦□ dlog.Logger.mk null false }}
-    (App (App (App (App (Val (@! master.New)) (Val #(W64 5))) (Val #masterPort)) (Val #cfg))
+    (App (App (App (App (Val (@! master.New)) (Val #(W64 (model.nR : Int)))) (Val #masterPort)) (Val #cfg))
       (Val #logger))
   {{ (m : Loc), RET #m; masterFresh m cfg logger }}
 
@@ -312,9 +313,9 @@ instance replicaRpcs_persistent (W : net.rpc.RpcWorld GF) :
 `nextLeader`), the other half of `alive`'s contents, the replicas' rpc addresses, the rpc world,
 net/rpc with the kit's codec and the client's environment. -/
 def runRes (γ : EpNames) (W : net.rpc.RpcWorld GF) (m : Loc) : IProp GF :=
-  iprop(∃ nds alsl : GoSlice, mfld m go!"nodes" ↦ nds ∗ nds ↦* List.replicate 5 (null : Loc) ∗
+  iprop(∃ nds alsl : GoSlice, mfld m go!"nodes" ↦ nds ∗ nds ↦* List.replicate model.nR (null : Loc) ∗
     mfld m go!"nextLeader" ↦ W64 (-1) ∗
-    mfld m go!"alive" ↦□ alsl ∗ alsl ↦*{DFrac.own (1 : Qp).half} List.replicate 5 false ∗
+    mfld m go!"alive" ↦□ alsl ∗ alsl ↦*{DFrac.own (1 : Qp).half} List.replicate model.nR false ∗
     replicaRpcs W ∗ ⌜W.SS = rpcSS γ ∧ receiptBound GF ≤ 2 ^ 64⌝ ∗ rpcReady ∗ net.rpc.cliEnv ∗ dialEnv)
 
 /-- `m.run()`: waits for the five replicas, dials them, tells one `BeTheLeader`, pings them for

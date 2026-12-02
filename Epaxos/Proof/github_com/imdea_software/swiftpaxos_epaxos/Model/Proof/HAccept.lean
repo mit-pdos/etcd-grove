@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -119,7 +122,7 @@ theorem blocked_of_decided (S : Sys) (hS : Inv S) (x : InstId) (b : w32) (v u : 
     rcases (hown.1 ℓ x b hmk).1 with ⟨h1, -⟩ | ⟨h1, -⟩
     · refine Or.inl ?_
       unfold initBal
-      exact eq_W32_of_zz b x.q (by omega) (by simp [nR] at hxq; omega) h1
+      exact eq_W32_of_zz b x.q (by omega) (by ep_n; simp [nR] at hxq; omega) h1
     · exact Or.inr h1
   have hzi := zz_initBal x hxq
   have hvoter : ∀ b0, S.slowChosen x b0 u → ∃ ℓ', S.ev ℓ' (.accept x b0 u) := by
@@ -127,7 +130,7 @@ theorem blocked_of_decided (S : Sys) (hS : Inv S) (x : InstId) (b : w32) (v u : 
     obtain ⟨Q, -, hl, hQ⟩ := hsc
     obtain ⟨r, hr⟩ : ∃ r, r ∈ Q := by
       cases Q with
-      | nil => simp [nR] at hl
+      | nil => ep_n; simp [nR] at hl <;> omega
       | cons r _ => exact ⟨r, List.mem_cons_self⟩
     exact hvf.2 r x b0 u (hQ r hr).2
   rcases hdc x u hcu with ⟨b0, hsc⟩ | ⟨hfr, hfc⟩
@@ -148,7 +151,7 @@ theorem blocked_of_decided (S : Sys) (hS : Inv S) (x : InstId) (b : w32) (v u : 
     · subst hb
       exact not_fastLive_of_fastBlocked S x u hxq hlive (hrep.2.2.2.2.2.2.2.1 ℓ x v hacc u)
     · exact not_fastLive_of_fastBlocked S x u hxq hlive
-        ((hsafe.1 ℓ x b v hacc).2 (by simp [nR] at hxq hb; omega) u hne)
+        ((hsafe.1 ℓ x b v hacc).2 (by ep_n; simp [nR] at hxq hb; omega) u hne)
 
 /-! ## The step's context -/
 
@@ -1042,6 +1045,35 @@ theorem ctx_arOk : ∀ a r (m : AcceptReply), Msg.acceptReply m ∈ S'.msgs a r 
         intro h
         obtain ⟨-, -, wa, hwa, hlt'⟩ := hMm i h
         rw [hw0] at hwa; cases hwa; rw [hcb'] at hlt'; omega
+      -- a member of `M` that already replied to `fr` at the ballot: its own majority (`arOk`)
+      by_cases hex : ∃ q ∈ M, ∃ m'' : AcceptReply, Msg.acceptReply m'' ∈ S.msgs q fr ∧
+          arX m'' = x ∧ m''.ballot = p.ballot
+      · obtain ⟨q, hq, m'', h, hx'', hb''⟩ := hex
+        obtain ⟨-, hnv, -⟩ := hMm q hq
+        have hacc'' : S.ev fr (.accept (arX m'') m''.ballot ⟨p.command, p.seq, p.deps⟩) := by
+          rw [hx'', hb'']; exact hacc
+        rcases hA.pm.arOk q fr m'' h _ hacc'' with h1 | h1 | ⟨w3, hw3, hlt3⟩ |
+            ⟨Mq, hMq, hlq, -, hMqm⟩
+        · rw [hx'', hb''] at h1; exact absurd h1 hnv
+        · rw [hx''] at h1; exact absurd (hS.1.2.2.2.2.2.2.2.2.2.2.2.1.1 x _ _ hcu h1) hu
+        · rw [hx'', hwf] at hw3; cases hw3; rw [hb''] at hlt3; exfalso; omega
+        · have hiMq : i ∉ Mq := fun ha1 => by
+            obtain ⟨-, -, ⟨w4, hw4, hlt4⟩, -⟩ := hMqm _ ha1
+            rw [hx'', hw0] at hw4; cases hw4; rw [hb''] at hlt4; omega
+          refine Or.inr (Or.inr (Or.inr ⟨Mq, hMq, hlq, hiMq, fun q' hq' => ?_⟩))
+          have hq'i : q' ≠ i := fun h => hiMq (h ▸ hq')
+          obtain ⟨hq'n, hnv', ⟨wq, hwq, hltq⟩, hno⟩ := hMqm q' hq'
+          rw [hx'', hb''] at hnv'
+          rw [hx''] at hwq
+          rw [hb''] at hltq
+          refine ⟨hq'n, fun hv' => ?_, ⟨wq, by rw [R4 q' x (Or.inl hq'i)]; exact hwq, hltq⟩,
+            fun m3 hm3 hx3 hb3 => ?_⟩
+          · rcases hvo _ _ _ _ hv' with h | ⟨h, -⟩
+            · exact hnv' h
+            · exact hq'i h
+          · rcases ctx_msgs S S' fr i n p x w0 w' E snd hS hi hfr hidle hn hm hx hH hro hcase hdn q' fr _ hm3 with h | ⟨hq3, -⟩
+            · exact hno m3 h (by rw [hx3, hx'']) (by rw [hb3, hb''])
+            · exact hq'i hq3
       refine Or.inr (Or.inr (Or.inr ⟨M, hM, hl, hiM, fun q hq => ?_⟩))
       have hqi : q ≠ i := fun h => hiM (h ▸ hq)
       obtain ⟨hqn, hnv, wq, hwq, hltq⟩ := hMm q hq
@@ -1051,34 +1083,7 @@ theorem ctx_arOk : ∀ a r (m : AcceptReply), Msg.acceptReply m ∈ S'.msgs a r 
         · exact hnv h
         · exact hqi h
       · rcases ctx_msgs S S' fr i n p x w0 w' E snd hS hi hfr hidle hn hm hx hH hro hcase hdn q fr _ hm'' with h | ⟨hq', -⟩
-        · have hacc'' : S.ev fr (.accept (arX m'') m''.ballot ⟨p.command, p.seq, p.deps⟩) := by
-            rw [hx'', hb'']; exact hacc
-          rcases hA.pm.arOk q fr m'' h _ hacc'' with h1 | h1 | ⟨w3, hw3, hlt3⟩ |
-            ⟨Mq, hMq, hlq, hqMq, hMqm⟩
-          · rw [hx'', hb''] at h1; exact hnv h1
-          · rw [hx''] at h1
-            exact hu (hS.1.2.2.2.2.2.2.2.2.2.2.2.1.1 x _ _ hcu h1)
-          · rw [hx'', hwf] at hw3; cases hw3; rw [hb''] at hlt3; omega
-          · have hqfr : q ≠ fr := (hS.1.1.2.2.2.2.2.1 q fr (List.ne_nil_of_mem h)).2.2
-            have hnd : [q, i, fr].Nodup := by
-              simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
-                List.nodup_nil, and_true]
-              refine ⟨fun h => h.elim hqi hqfr, ?_⟩
-              simpa using Ne.symm hfi
-            obtain ⟨a', ha1, ha2⟩ := meet (U := List.range nR) hMq hnd
-              (fun a h => List.mem_range.mpr (hMqm a h).1)
-              (by
-                intro a h
-                simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-                rcases h with h | h | h <;> rw [h] <;> exact List.mem_range.mpr ‹_›)
-              (by simp [nR] at hlq ⊢; omega)
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at ha2
-            rcases ha2 with h2 | h2 | h2 <;> rw [h2] at ha1
-            · exact hqMq ha1
-            · obtain ⟨-, -, ⟨w4, hw4, hlt4⟩, -⟩ := hMqm _ ha1
-              rw [hx'', hw0] at hw4; cases hw4; rw [hb''] at hlt4; omega
-            · obtain ⟨-, -, ⟨w4, hw4, hlt4⟩, -⟩ := hMqm _ ha1
-              rw [hx'', hwf] at hw4; cases hw4; rw [hb''] at hlt4; omega
+        · exact hex ⟨q, hq, m'', h, hx'', hb''⟩
         · exact hqi hq'
 
 theorem ctx_aux (hchan : S'.proposeChan = S.proposeChan) : InvAux S' := by

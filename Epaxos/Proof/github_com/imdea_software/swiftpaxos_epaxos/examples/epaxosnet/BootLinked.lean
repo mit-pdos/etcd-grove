@@ -5,7 +5,7 @@ proofs.
 
 Every server command imports `epaxosnet` only, whose initializer runs, innermost first, `errors`,
 porcupine, remote, `state`, `defs`, then `master` (whose initializer runs net/rpc's, the first run of
-net/rpc and of net/http, inside it, on the machine), then `epaxos`, ... . The packages whose first
+net/rpc and of net/http, inside it, on the machine), then `epaxos`, ..., `bufio`, and `scw` last. The packages whose first
 run hands the machine owned resources are initialized here for the first time, from a table
 (`gOff S G`, `BootTable.lean`) in which they are not initialized yet:
 * `master`'s returns, through net/rpc's first run (`RpcFirstInit`, `RpcBoot.lean`), net/rpc's boot
@@ -29,6 +29,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.imdea_software.swiftpaxos_epaxos
@@ -155,6 +156,8 @@ theorem boot_epaxosnet [HasExt reflectExt] :
   wp_apply encoding.binary.wp_initialize' _ (wf_encoding_binary hk) $$ Hown as ⟨Hown, #Hg8⟩
   try wp_auto
   wp_apply bufio.wp_initialize' _ (wf_bufio hk) $$ Hown as ⟨Hown, #Hg9⟩
+  try wp_auto
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _ (wf_github_com_mit_pdos_etcd_grove_examples_lib_scw hk) $$ Hown as ⟨Hown, #Hg11⟩
   try wp_auto
   iframe Hown HR
   try (isplitr; · ipureintro; exact isPanic_intoVal ())

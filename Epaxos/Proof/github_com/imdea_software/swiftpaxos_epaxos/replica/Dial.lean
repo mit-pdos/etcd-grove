@@ -15,7 +15,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.S
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -93,7 +96,9 @@ theorem replica.Replica.serveConnDial.spec_holds
   icases Hc' with ⟨%Hcv, ⟨%a, #Hca⟩, #Hed, #Heof⟩
   subst Hcv
   ihave #Hcis := sendTok_connIs cid true _ [] $$ Hsend
-  have hN : L.length = 5 := HL.1
+  have hN : L.length = nR := HL.1
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   rw [hN]
   wp_auto
   ihave Hb := slice_array (GF := GF) b_ptr 4 _ (by decide) $$ b
@@ -108,7 +113,7 @@ theorem replica.Replica.serveConnDial.spec_holds
     ipureintro; exact ⟨rfl, by omega, rfl⟩
   wp_for HI
   wp_if_destruct
-  · by_cases hc : uint.Z idv < uint.Z (W32 (sint.Z (W64 (5 : Nat))))
+  · by_cases hc : uint.Z idv < uint.Z (W32 (sint.Z (W64 (nR : Nat))))
     · simp only [hc, decide_true, ite_true]
       have hk4 : k < 4 := by word
       icases bArr_split b_ptr k first hk4 Hk.1 $$ Hb with ⟨Hb1, Hb⟩
@@ -175,7 +180,7 @@ theorem replica.Replica.serveConnDial.spec_holds
         done
       · simp at hdl
     · -- `id ≥ N` before 4 bytes: impossible, the stream is a client's or a peer's
-      have h5 : uint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
+      have h5 : uint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
       rw [h5, Hk.2.2] at hc
       by_cases h0 : first = []
       · exact (hc (leAcc_lt first (by omega) (Or.inl h0))).elim
@@ -223,12 +228,12 @@ theorem replica.Replica.serveConnDial.spec_holds
       have hid : idv = W32 d := by
         rw [Hk.2.2, hfirst, show encId d = (encId d).take 4 from
           (List.take_of_length_le (by rw [encId_length]; omega)).symm]
-        exact leAcc_encId d 4 Hd.2 (by omega) (by omega)
+        exact leAcc_encId d 4 (by have := Hd.2; simp only [nRep] at this; omega) (by omega) (by omega)
       subst hid
       wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
       unfold wfOwnX wfOwn
       icases Hwf with ⟨Hwf, %Hlens⟩
-      have hd5 : d < 5 := by have := Hd.2; unfold nRep at this; exact this
+      have hd5 : d < nR := by have := Hd.2; ep_n; unfold nRep at this; exact this
       have hlk : (List.range L.length)[d]? = some d := by
         rw [List.getElem?_range (by rw [hN]; omega)]
       icases BigSepL.bigSepL_lookup_acc_impl hlk $$ Hwf with ⟨Hcell, Hwf⟩
@@ -242,7 +247,7 @@ theorem replica.Replica.serveConnDial.spec_holds
       rw [show decide (uint.Z (W32 (id : Int)) < uint.Z (W32 (d : Int))) = true by
         simp only [decide_eq_true_eq]; word]
       wp_auto
-      rw [show decide (uint.Z (W32 (d : Int)) < uint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int))))) = true by
+      rw [show decide (uint.Z (W32 (d : Int)) < uint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int))))) = true by
         simp only [decide_eq_true_eq]; word]
       wp_auto
       have hdz : sint.Z (W64 (uint.Z (W32 (d : Int)))) = (d : Int) := by word

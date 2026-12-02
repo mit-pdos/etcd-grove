@@ -19,6 +19,7 @@ noncomputable section
 set_option linter.unusedSectionVars false
 
 namespace Perennial
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
@@ -47,7 +48,7 @@ theorem replicaBtl_holds (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpName
   unfold isReplicaDef
   icases Hisr with ⟨%rr, %L, %p, #Hrr, #Hro, %HL, #Hep, ⟨%lp, #Hlp, #Hlock⟩, #Hinv, #Hpk⟩
   ihave ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, %HLn⟩ := fwRO_fields _ _ _ _ _ $$ Hro
-  have hi : i < nR := by have := HLn.1; have := HLn.2; simp only [nRep, nR] at *; omega
+  have hi : i < nR := by have := HLn.1; have := HLn.2; ep_n; simp only [nRep, nR] at *; omega
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
   unfold instLockInv

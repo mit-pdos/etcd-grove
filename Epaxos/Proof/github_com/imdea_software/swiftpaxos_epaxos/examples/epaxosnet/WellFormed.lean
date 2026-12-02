@@ -9,7 +9,7 @@ module
 
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.WellFormed
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Deployment__Addrs
-public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.RPCAddr
 public import Epaxos.Spec.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.portAlone
 
@@ -97,7 +97,7 @@ private theorem allAddrs_eq (D : epaxos_dist.Deployment) :
   simp [Deployment.allAddrs, Deployment.rpcAddrs]
 
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
-    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG))
+    (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF) (hG := hG))
     (wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG))
     (wp_portAlone : portAlone.spec (GF := GF) (hG := hG)) :
     WellFormed.spec (GF := GF) (hG := hG) := by
@@ -112,14 +112,24 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   have hS := uint_len _ _ Hls.1 Hls.2
   have hC := uint_len _ _ Hlc.1 Hlc.2
   have h1 : uint.Z (W64 1) = 1 := rfl
+  have h2 : uint.Z (W64 2) = 2 := rfl
   have h5 : uint.Z (W64 5) = 5 := rfl
+  have h7 : uint.Z (W64 7) = 7 := rfl
   have hM : uint.Z (W64 2147483647) = 2147483647 := rfl
   wp_auto
   wp_if_destruct
   rotate_left
   · iapply (wf_false Φ D (fun h => by
-      have := h.nr_eq; simp only [Deployment.nr, nReplicas] at this; apply Hif; word)) $$ HΦ
-  have hns1 := Hif
+      have := h.nr_odd; simp only [Deployment.nr] at this; apply Hif; word)) $$ HΦ
+  have hn1 := Hif
+  wp_if_destruct
+  · iapply (wf_false Φ D (fun h => by
+      have := h.nr_ge; simp only [Deployment.nr, minReplicas] at this; word)) $$ HΦ
+  have hn2 := Hif
+  wp_if_destruct
+  · iapply (wf_false Φ D (fun h => by
+      have := h.nr_le; simp only [Deployment.nr, maxReplicas] at this; word)) $$ HΦ
+  have hn3 := Hif
   wp_if_destruct
   · iapply (wf_false Φ D (fun h => by
       have := h.nc_pos; simp only [Deployment.nc] at this; omega)) $$ HΦ
@@ -128,10 +138,12 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   · iapply (wf_false Φ D (fun h => by
       have := h.nc_le; simp only [Deployment.nc, maxClients] at this; omega)) $$ HΦ
   have hnc2 := Hif
-  have hns : D.nr = nReplicas ∧ 1 ≤ D.nc ∧ D.nc ≤ maxClients := by
-    refine ⟨?_, ?_, ?_⟩
-    · simp only [Deployment.nr, nReplicas]
-      word
+  have hns : D.nr % 2 = 1 ∧ minReplicas ≤ D.nr ∧ D.nr ≤ maxReplicas ∧ 1 ≤ D.nc ∧
+      D.nc ≤ maxClients := by
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · simp only [Deployment.nr]; word
+    · simp only [Deployment.nr, minReplicas]; word
+    · simp only [Deployment.nr, maxReplicas]; word
     · simp only [Deployment.nc]; omega
     · simp only [Deployment.nc, maxClients]; omega
   wp_method_call
@@ -272,7 +284,7 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     iapply (wf_false Φ D (fun h => hP h.alone)) $$ HΦ
   rw [decide_eq_true hP]
   try wp_auto
-  iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2, Hok.2.1, hallok, hP⟩) $$ HΦ
+  iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2.1, hns.2.2.2.1, hns.2.2.2.2, Hok.2.1, hallok, hP⟩) $$ HΦ
 
 end proof
 

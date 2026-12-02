@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -80,17 +83,20 @@ theorem ar_cases (σ : RState) (m : AcceptReply) :
 
 /-! ## Counters -/
 
-theorem w64_succ (o : w64) (h : o.toNat ≤ 5) : (o + 1).toNat = o.toNat + 1 := by
-  rw [BitVec.toNat_add]; simp; omega
+theorem w64_succ (o : w64) (h : o.toNat ≤ nR) : (o + 1).toNat = o.toNat + 1 := by
+  ep_n; rw [BitVec.toNat_add]; simp; omega
 
-theorem w64_quorum (o : w64) (h : o.toNat ≤ 5) :
-    (W64 (nR / 2)).slt (o + 1 + 1) = true ↔ 1 ≤ o.toNat := by
+theorem w64_quorum (o : w64) (h : o.toNat ≤ nR) :
+    (W64 (nR / 2)).slt (o + 1 + 1) = true ↔ nR / 2 ≤ o.toNat + 1 := by
+  ep_n
   have h1 : (o + 1 + 1).toNat = o.toNat + 2 := by
     rw [BitVec.toNat_add, BitVec.toNat_add]; simp; omega
-  rw [BitVec.slt, BitVec.toInt_eq_toNat_of_lt, BitVec.toInt_eq_toNat_of_lt, h1]
-  · simp [nR, W64]; omega
+  have h2 : (W64 (nR / 2)).toNat = nR / 2 := by
+    simp only [W64, BitVec.toNat_ofInt]; omega
+  rw [BitVec.slt, BitVec.toInt_eq_toNat_of_lt, BitVec.toInt_eq_toNat_of_lt, h1, h2]
+  · simp only [decide_eq_true_eq]; omega
   · rw [h1]; omega
-  · simp [nR, W64]
+  · rw [h2]; omega
 
 theorem nodup_len_le {Q : List Nat} (hQ : Q.Nodup) (h : ∀ a ∈ Q, a < nR) : Q.length ≤ nR := by
   have := (List.subperm_of_subset hQ (fun a ha => List.mem_range.mpr (h a ha)) :
@@ -120,24 +126,6 @@ theorem acc_votes_eq {S : Sys} (hS : Inv S) {r r' : Nat} {x : InstId} {b : w32} 
   obtain ⟨l', hl'⟩ := (inv_vfp hS).2 _ _ _ _ h'
   exact (inv_op hS).2.1 _ _ _ _ _ _ hl hl'
 
-/-- A nodup list of replicas avoiding three distinct replicas has at most two members. -/
-theorem three_out {M : List Nat} (hM : M.Nodup) (hlt : ∀ q ∈ M, q < nR) {a b c : Nat}
-    (ha : a < nR) (hb : b < nR) (hc : c < nR) (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
-    (hna : a ∉ M) (hnb : b ∉ M) (hnc : c ∉ M) (hl : nR / 2 + 1 ≤ M.length) : False := by
-  obtain ⟨q, hq, hq'⟩ := meet (U := List.range nR) hM (Q' := [a, b, c])
-    (List.nodup_cons.mpr ⟨by simp [hab, hac], List.nodup_cons.mpr ⟨by simp [hbc],
-      List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩⟩⟩)
-    (fun q h => List.mem_range.mpr (hlt q h))
-    (fun q h => by
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl | rfl <;> exact List.mem_range.mpr ‹_›)
-    (by simp [nR] at hl ⊢; omega)
-  simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hq'
-  rcases hq' with rfl | rfl | rfl
-  · exact hna hq
-  · exact hnb hq
-  · exact hnc hq
-
 /-- **The commit of `handleAcceptReply`**: the record is ACCEPTED with the bookkeeping's value,
 the bookkeeping is out of the prepare phase, and the value is decided or slow-chosen at the
 bookkeeping's ballot (two counted acceptors and the leader). -/
@@ -145,10 +133,9 @@ theorem ar_chosen (S : Sys) (hS : Inv S) (i : Nat) (hi : i < nR) (x : InstId) (w
     (lb : LbRec) (hw : (S.rep i).inst x = some w) (hlb : w.lb = some lb)
     (hst : lb.status = stACCEPTED) (hnc : stGe w.status stCOMMITTED = false)
     (hbal : w.bal = lb.lastTriedBallot) (hacc : ∃ v, S.ev i (.accept x lb.lastTriedBallot v))
-    (a1 a2 : Nat) (m1 m2 : AcceptReply) (h12 : a1 ≠ a2) (ha1 : a1 ≠ i) (ha2 : a2 ≠ i)
-    (ha1n : a1 < nR) (ha2n : a2 < nR)
-    (hm1 : Msg.acceptReply m1 ∈ S.msgs a1 i) (hx1 : arX m1 = x) (hb1 : m1.ballot = lb.lastTriedBallot)
-    (hm2 : Msg.acceptReply m2 ∈ S.msgs a2 i) (hx2 : arX m2 = x) (hb2 : m2.ballot = lb.lastTriedBallot) :
+    (Q : List Nat) (hQn : Q.Nodup) (hQl : nR / 2 ≤ Q.length)
+    (hQ : ∀ a ∈ Q, a ≠ i ∧ a < nR ∧ ∃ m : AcceptReply, Msg.acceptReply m ∈ S.msgs a i ∧ arX m = x ∧
+      m.ballot = lb.lastTriedBallot) :
     w.status = stACCEPTED ∧ lb.preparing = false ∧ lbVal lb = instVal w ∧
       (S.committedVal x (instVal w) ∨ S.slowChosen x lb.lastTriedBallot (instVal w)) := by
   have hA := hS.2
@@ -197,34 +184,29 @@ theorem ar_chosen (S : Sys) (hS : Inv S) (i : Nat) (hi : i < nR) (x : InstId) (w
       obtain ⟨h1, -, ⟨wq, hwq, hlt⟩, h4⟩ := hMm q hq
       rw [hx] at hwq; rw [hb] at hlt
       exact ⟨h1, ⟨wq, hwq, hlt⟩, fun m' hm' hx' => by rw [← hb]; exact h4 m' hm' (by rw [hx', hx])⟩
-  have hexcl : ∀ (a : Nat) (M : List Nat), a < nR → a ≠ i → Msg.acceptReply m1 ∈ S.msgs a1 i →
-      M.Nodup → nR / 2 + 1 ≤ M.length → a ∉ M → (∀ q ∈ M, q < nR ∧
-        (∃ wq, (S.rep q).inst x = some wq ∧ zz lb.lastTriedBallot < zz wq.bal) ∧
-        ∀ m' : AcceptReply, Msg.acceptReply m' ∈ S.msgs q i → arX m' = x →
-          m'.ballot ≠ lb.lastTriedBallot) → ∀ b' m', b' ≠ a → b' ≠ i → b' < nR →
-      Msg.acceptReply m' ∈ S.msgs b' i → arX m' = x → m'.ballot = lb.lastTriedBallot → False := by
-    intro a M han hai _ hM hl ha hMm b' m' hba hbi hbn hm' hx' hb'
-    have hiM : i ∉ M := by
-      intro h; obtain ⟨-, ⟨wq, hwq, hlt⟩, -⟩ := hMm i h
-      rw [hw] at hwq; cases hwq; rw [hbal] at hlt; exact Int.lt_irrefl _ hlt
-    have hbM : b' ∉ M := fun h => (hMm b' h).2.2 m' hm' hx' hb'
-    exact three_out hM (fun q h => (hMm q h).1) han hi hbn hai (Ne.symm hba) (Ne.symm hbi) ha hiM
-      hbM hl
-  rcases hcase a1 m1 hm1 hx1 hb1 with h1 | h1 | ⟨M, hM, hl, ha, hMm⟩
-  · rcases hcase a2 m2 hm2 hx2 hb2 with h2 | h2 | ⟨M, hM, hl, ha, hMm⟩
-    · refine Or.inr ⟨[i, a1, a2], ?_, by simp [nR], fun r hr => ?_⟩
-      · simp only [List.nodup_cons, List.mem_cons, List.mem_singleton, List.not_mem_nil,
-          or_false, List.nodup_nil, and_true, not_or]
-        exact ⟨⟨Ne.symm ha1, Ne.symm ha2⟩, h12, fun h => h⟩
-      · simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl
-        · exact ⟨hi, hvl⟩
-        · exact ⟨ha1n, h1⟩
-        · exact ⟨ha2n, h2⟩
-    · exact Or.inl h2
-    · exact (hexcl a2 M ha2n ha2 hm1 hM hl ha hMm a1 m1 h12 ha1 ha1n hm1 hx1 hb1).elim
-  · exact Or.inl h1
-  · exact (hexcl a1 M ha1n ha1 hm1 hM hl ha hMm a2 m2 (Ne.symm h12) ha2 ha2n hm2 hx2 hb2).elim
+  have hiQ : (i :: Q).Nodup := List.nodup_cons.mpr ⟨fun h => (hQ i h).1 rfl, hQn⟩
+  by_cases hex : ∃ a ∈ Q, ¬ S.ev a (.vote x lb.lastTriedBallot stACCEPTED (lbVal lb))
+  · obtain ⟨a, haQ, hnv⟩ := hex
+    obtain ⟨-, -, m, hm, hx, hb⟩ := hQ a haQ
+    rcases hcase a m hm hx hb with h | h | ⟨M, hM, hl, -, hMm⟩
+    · exact absurd h hnv
+    · exact Or.inl h
+    · exfalso
+      obtain ⟨c, hcM, hcA⟩ := meet_maj hM hiQ (fun q h => (hMm q h).1)
+        (fun q h => by
+          rcases List.mem_cons.mp h with rfl | h
+          · exact hi
+          · exact (hQ q h).2.1)
+        hl (by simp only [List.length_cons]; omega)
+      rcases List.mem_cons.mp hcA with rfl | hcQ
+      · obtain ⟨-, ⟨wq, hwq, hlt⟩, -⟩ := hMm c hcM
+        rw [hw] at hwq; cases hwq; rw [hbal] at hlt; exact Int.lt_irrefl _ hlt
+      · obtain ⟨-, -, m', hm', hx', hb'⟩ := hQ c hcQ
+        exact (hMm c hcM).2.2 m' hm' hx' hb'
+  · refine Or.inr ⟨i :: Q, hiQ, by simp only [List.length_cons]; omega, fun r hr => ?_⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact ⟨hi, hvl⟩
+    · exact ⟨(hQ r hr).2.1, Classical.byContradiction fun h => hex ⟨r, hr, h⟩⟩
 
 theorem inv_own' {S : Sys} (hS : Inv S) : Inv.ballotOwner S :=
   let ⟨_, _, _, _, _, h, _⟩ := hS.1; h
@@ -264,7 +246,7 @@ theorem agree_slow (S : Sys) (hS : Inv S) (x : InstId) (n : w32) (v : Val)
   obtain ⟨Q, hQn, hl, hQ⟩ := hc
   obtain ⟨r0, hr0⟩ : ∃ r, r ∈ Q := by
     cases Q with
-    | nil => simp [nR] at hl
+    | nil => ep_n; simp [nR] at hl <;> omega
     | cons r _ => exact ⟨r, List.mem_cons_self⟩
   obtain ⟨l0, hacc⟩ := (inv_vfp hS).2 _ _ _ _ (hQ r0 hr0).2
   have hreal : realBal x n ∧ x.q < nR :=
@@ -274,7 +256,7 @@ theorem agree_slow (S : Sys) (hS : Inv S) (x : InstId) (n : w32) (v : Val)
   · obtain ⟨Q0, hQ0n, hl0, hQ0⟩ := hsc
     obtain ⟨r1, hr1⟩ : ∃ r, r ∈ Q0 := by
       cases Q0 with
-      | nil => simp [nR] at hl0
+      | nil => ep_n; simp [nR] at hl0 <;> omega
       | cons r _ => exact ⟨r, List.mem_cons_self⟩
     obtain ⟨l1, hacc1⟩ := (inv_vfp hS).2 _ _ _ _ (hQ0 r1 hr1).2
     rcases Int.lt_trichotomy (zz b0) (zz n) with hlt | heq | hgt
@@ -289,7 +271,7 @@ theorem agree_slow (S : Sys) (hS : Inv S) (x : InstId) (n : w32) (v : Val)
     · exact absurd hfl (fun h => not_fastLive_of_fastBlocked S x u hxq h
         ((inv_rep' hS).2.2.2.2.2.2.2.1 _ _ _ hacc u))
     · have hlt : zz (initBal x) < zz n := by
-        rw [zz_initBal x hxq]; simp [nR] at hxq hge; omega
+        rw [zz_initBal x hxq]; ep_n; simp [nR] at hxq hge; omega
       exact ((hcs x (initBal x) u (Or.inr ⟨rfl, hfl⟩) n hlt).1 _ _ hacc).symm
 
 /-! ## The law -/
@@ -337,7 +319,7 @@ theorem ar_common (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
       (∃ Q : List Nat, Q.Nodup ∧ Q.length = lb.acceptOKs.toNat ∧ fr ∉ Q ∧
         ∀ a ∈ Q, a < nR ∧ a ≠ i ∧ ∃ m : AcceptReply, S.deliveredMsg a i (.acceptReply m) ∧
           (Msg.acceptReply m).instOf = some (arX p) ∧ m.ballot = lb.lastTriedBallot) ∧
-      lb.acceptOKs.toNat ≤ 5 := by
+      lb.acceptOKs.toNat ≤ nR := by
   have hpm := mem_msgs_of_sent S hm
   have hA := hS.2
   have hfi : fr ≠ i := ((inv_wf' hS).2.2.2.2.2.1 fr i (List.ne_nil_of_mem hpm)).2.2
@@ -362,7 +344,7 @@ theorem ar_common (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
     intro h
     obtain ⟨-, -, m', hd, hx', hb''⟩ := q3' fr h
     exact fr_fresh S hS fr i n hn p hm _ rfl _ hb.symm hna m' hd hx' hb''
-  have hlen : Q'.length ≤ 5 := nodup_len_le q1' (fun a h => (q3' a h).1)
+  have hlen : Q'.length ≤ nR := nodup_len_le q1' (fun a h => (q3' a h).1)
   exact ⟨hfi, ⟨u, hu⟩, hprep, hbal, ⟨Q', q1', q2', hfrQ, q3'⟩, by rw [← q2']; exact hlen⟩
 
 theorem bump_inst (σ : RState) (b : w32) : (bumpRecvBallot σ b).inst = σ.inst := by
@@ -439,17 +421,16 @@ theorem ar_commit (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr 
   obtain ⟨hfi, hacc, hprep, hbal, ⟨Q', q1', q2', hfrQ, q3'⟩, hle5⟩ :=
     ar_common S fr i n hS hi hfr hn p hm w lb hw hlb hlt hb
   obtain ⟨-, a2, a3, -, -, ⟨Q, q1, q2, q3⟩, -, -, -⟩ := inv_lbI hS i hi _ w lb hw hlb
-  -- a second counted acceptor
-  have hq' : 1 ≤ lb.acceptOKs.toNat := (w64_quorum _ hle5).mp hq
-  obtain ⟨a1, ha1⟩ : ∃ a, a ∈ Q' := by
-    cases Q' with
-    | nil => simp at q2'; omega
-    | cons a _ => exact ⟨a, List.mem_cons_self⟩
-  obtain ⟨a1n, a1i, m1, ⟨n1, hn1, -⟩, hx1, hb1⟩ := q3' a1 ha1
-  have ha1fr : a1 ≠ fr := fun h' => hfrQ (h' ▸ ha1)
-  simp only [Msg.instOf, Option.some.injEq] at hx1
-  obtain ⟨hwst, -, heq, hcho⟩ := ar_chosen S hS i hi (arX p) w lb hw hlb hst hnc hbal hacc a1 fr
-    m1 p ha1fr a1i hfi a1n hfr (mem_msgs_of_sent S hn1) hx1 hb1 hpm rfl hb.symm
+  -- the counted acceptors and `fr`: half of the replicas
+  have hq' : nR / 2 ≤ lb.acceptOKs.toNat + 1 := (w64_quorum _ hle5).mp hq
+  obtain ⟨hwst, -, heq, hcho⟩ := ar_chosen S hS i hi (arX p) w lb hw hlb hst hnc hbal hacc
+    (fr :: Q') (List.nodup_cons.mpr ⟨hfrQ, q1'⟩) (by simp only [List.length_cons]; omega)
+    (fun a ha => by
+      rcases List.mem_cons.mp ha with rfl | ha
+      · exact ⟨hfi, hfr, p, hpm, rfl, hb.symm⟩
+      · obtain ⟨a1n, a1i, m1, ⟨n1, hn1, -⟩, hx1, hb1⟩ := q3' a ha
+        simp only [Msg.instOf, Option.some.injEq] at hx1
+        exact ⟨a1i, a1n, m1, mem_msgs_of_sent S hn1, hx1, hb1⟩)
   -- the record's commands and the value
   obtain ⟨c, hcw⟩ : ∃ c, w.cmds = some c := by
     cases h' : w.cmds with
