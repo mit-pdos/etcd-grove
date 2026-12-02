@@ -324,9 +324,9 @@ def CReachable (S : CSys) : Prop := ∃ thrifty, CReach (CSys.init thrifty) S
 "no proposed command is NONE", `hn`). -/
 theorem propose_core_step (S : Sys WCmd) (i : Nat) (alive : Nat → Bool)
     (batch : List (Proposal WCmd)) (hi : i < nR) (hb : batch ≠ [])
-    (_hn : ∀ p ∈ batch, EpCmd.isNone p.cmd = false) :
+    (hn : ∀ p ∈ batch, EpCmd.isNone p.cmd = false) :
     Step S (let r := hPropose (S.rs i) alive batch; S.apply i r.1 r.2) :=
-  Step.propose S i alive batch hi hb
+  Step.propose S i alive batch hi hb hn
 
 theorem reach_one {S S' : Sys WCmd} (h : Step S S') : Reach S S' :=
   Reach.step _ _ _ (Reach.refl _) h
