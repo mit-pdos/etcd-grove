@@ -8,6 +8,7 @@ module
 public import Dsverify.Proof.raxos.Wire
 public import Dsverify.Proof.raxos.Proposer.Strings
 public import Dsverify.Proof.raxos.Cons.Short
+public import Proof.context.LibKeysChain
 
 @[expose] public section
 
@@ -114,13 +115,14 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ repPM ml dq m ∗ (⌜pmOk m⌝ -∗ pmFacts γ m) }}
+        context.isContext ctx cd ∗ EtcdGrove.ctxOk ctx cd ∗ EtcdGrove.metadata.outMD ctx none ∗
+        repPM ml dq m ∗ (⌜pmOk m⌝ -∗ pmFacts γ m) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"ESP"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ rr, repRR out (DFrac.own 1) rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
-  wp_start as ⟨%Hr, -, -, #Hl, #Hcc, #Hctx, Hm, Hfacts⟩
+  wp_start as ⟨%Hr, -, -, #Hl, #Hcc, #Hctx, -, -, Hm, Hfacts⟩
   iStructNamed Hl
   wp_auto
   have hMS := (consensusMS_rec (GF := GF) γ r Hr).1
@@ -222,14 +224,15 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ repDReq ml dq ids ∗ ⌜idsShort ids⌝ }}
+        context.isContext ctx cd ∗ EtcdGrove.ctxOk ctx cd ∗ EtcdGrove.metadata.outMD ctx none ∗
+        repDReq ml dq ids ∗ ⌜idsShort ids⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out (DFrac.own 1) bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
           [∗list] b ∈ bs, batchReg γ b.id b) ∨
         ⌜err ≠ interface.nil⌝ }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, %Hidl⟩
+  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, -, -, Hm, %Hidl⟩
   wp_auto
   iStructNamed Hl
   wp_auto
@@ -328,12 +331,14 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ repDecs ml dq ds ∗ ⌜ds.length ≤ tickets.length⌝ ∗
-        ⌜(encDecs ds).length < 2 ^ 32⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) }}
+        context.isContext ctx cd ∗ EtcdGrove.ctxOk ctx cd ∗ EtcdGrove.metadata.outMD ctx none ∗
+        repDecs ml dq ds ∗ ⌜ds.length ≤ tickets.length⌝ ∗
+        ⌜(encDecs ds).length < 2 ^ 32⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
+        ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); True }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, %Hdlen, -, Hds⟩
+  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, -, -, Hm, %Hdlen, -, -, Hds⟩
   wp_auto
   iStructNamed Hl
   wp_auto

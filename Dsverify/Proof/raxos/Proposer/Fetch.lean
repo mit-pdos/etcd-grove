@@ -201,7 +201,10 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     unfold peerOk
     icases Hpr with ⟨%l, %cc, ⟨%Hj, %Hprc⟩, #Hl, #Hccc⟩
     wp_apply context.wp_Background
-    wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, -⟩
+    wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom⟩
+    ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
+    ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
+    ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
     rw [Hprc]
     wp_auto
     imod ptDReq_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
@@ -427,8 +430,11 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
   icases Hd with ⟨#Hd, -⟩
   wp_auto
   wp_apply context.wp_Background
-  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, -⟩
-  wp_apply wp_extractDecisionSlots γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec, %Hdslen⟩
+  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom⟩
+  ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
+  ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
+  ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
+  wp_apply wp_extractDecisionSlots γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec, %Hdslen, %Hdsok⟩
   · iframe #
   imod prop_decideds_idsShort γ ds $$ Hinv Hdec with %Hdshort
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") wg_ptr $$ wg with ⟨%γwg, Hwg⟩
@@ -483,8 +489,10 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
           ipureintro; rfl
         isplitr
         · ipureintro; exact Hdslen
-        ipureintro
-        exact encDecs_len ds (by have := consLemmas.tickets_length_lt; omega) Hdshort
+        isplitr
+        · ipureintro
+          exact encDecs_len ds (by have := consLemmas.tickets_length_lt; omega) Hdshort
+        ipureintro; exact Hdsok
       wp_apply sync.join.WaitGroup.wp_Done iprop(True) wg_ptr $$ [Hdone]
       · iframe
       itrivial
