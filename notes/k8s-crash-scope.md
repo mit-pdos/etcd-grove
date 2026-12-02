@@ -1024,3 +1024,42 @@ gets stuck, worth a look by the axiom's reviewer.
 
 **`OpenBackend`** not started (KC-11's estimate, about a session; and with `dirReadOk` opaque, `ObEnv`'s
 `diskOk` would stay unprovable after it, only `dbOpensOk`/`renameOk` becoming `True`).
+
+## KC-14 (2026-12-02): `OpenBackend` translated; its proof blocked by two premises its spec lacks
+
+Upamanyu's route (#50): prove `storage.OpenBackend` with its body and delete its axiom. **Done:** the
+translation (`storage.toml` adds `OpenBackend`, `newBackend`, imports `time` and `features`;
+`etc/goose.py --project etcd`; `etc/gen-init.py`: storage's `Init`/`InitLinked` and the PkgTables;
+`etc/gen-specs-pkginit.py` with `PERENNIAL_DIR` set: SpecPlan's storage PkgInit only; `etcdserver/apply/Base.lean`
+imports `features.PkgInit`, whose instance storage's now needs). All three generators' `--check` and
+`etc/goose.py --check` clean; full build green (build `20261202-153055-2204151`). The axiom stays,
+unchanged; `dbOpensOk` and `backend.renameOk` stay opaque. **Not provable against the axiom's text**, for
+two reasons KC-11's survey missed (both are environment facts the axiom folds into `dbOpensOk` or asserts
+from the Go code; neither is a soundness finding: the reviews `notes/axiom-review/openbackend*.md` argue
+them from outside the logic):
+
+1. **`MemoryMlock`.** `newBackend` sets `bcfg.Mlock = cfg.MemoryMlock`; `backend.New.spec` (proved over
+   bbolt's proved `Open`, which does not model `mlock`) needs `cfg.Mlock' = false`. `openPre` does not
+   constrain `cfg.MemoryMlock'` (`openbackend-crash.md:80`: "`dbOpensOk` covers it"; InvOpen's header).
+   With `dbOpensOk := True` nothing covers it, and with it opaque nothing in the logic can use it. So the
+   body proof needs a new conjunct (`cfg.MemoryMlock' = false`, e.g. in `openPre`'s pure part or
+   `openMmapOk`), discharged by `bootstrapBackend` from its `bootOk`'s configuration and, through it, by
+   whatever states the server's configuration at the top: a change of `openPre`'s meaning (a statement
+   change), or an `mlock` model in bbolt's `Open` (Perennial-side/extension work).
+2. **`dbOpts` in plain mode.** `openOutM .plain` is `⌜noFsync = false⌝ -∗ backend.dbOpts γ.db`
+   (`boltSyncs`: the `DB`'s `NoSync`/`NoGrowSync` persistently `false`), "the one thing the post holds that
+   `New`'s proved post does not" (the spec's own header). `newOutM .plain` is `True`, and bbolt's
+   `Open.spec` (plain) gives no `boltSyncs`. Proving it is untrusted work but a chain of stronger posts:
+   bbolt's `Open.spec` success arm gains `⌜o.noSync = false ∧ o.noGrowSync = false⌝ -∗ boltSyncs γ`
+   (`Open.wp_proofG`, `Proof/go_etcd_io/bbolt/Open.lean`, ~800 lines: the fields are stored from the
+   options, `dbFixed`/`bMode` keep them as `↦□`), `backend.newBackend`'s and `New`'s posts gain
+   `⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γ.db` (`backend/newBackend.lean:234` already keeps `NoSync =
+   NoGrowSync = UnsafeNoFsync` in `optsAtS`), and `newOutM .plain` (or the post beside it) carries it.
+   About a session; no trust change, but bbolt's `Open.spec` is another package's API.
+
+**What is left once (1) is decided:** (2), then storage's `newBackend` (`DefaultBackendConfig`,
+`BackendPath`, the two `Info`s, the feature gate, the mmap size under `openMmapOk`, `New`, its panic arm
+refuted by `dbOpenOk = True`) and `OpenBackend` (the channel carrying `New`'s post, the goroutine paying
+`New`'s `threadTok` with its fork token, the `select` with `time.After`, the deferred `Info`), then the
+axiom deleted, `dbOpensOk`/`renameOk := True`, the Link (`etc/gen-link.py --server`), and the baseline's
+`axiom storage.OpenBackend.wp_proof` and two `opaque` lines removed by hand.
