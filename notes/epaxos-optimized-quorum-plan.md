@@ -2395,6 +2395,61 @@ package's copies (none became copyable yet: every old epaxos-package proof above
 "no goals" when `rw` closes the goal; `try rfl`. A unification hole for the `S` of `netOk_congr` was
 solved to the wrong system (`Sm` instead of `S`): give it (`(S := S)`).
 
+### 12.13 B3 end and B0's heap side: ModelFacts, ExecModel, ExecFacts, EpaxosRep, EpBase (h153, 2026-12-02)
+
+Branch `epaxos-star-m3e/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3e, off `epaxos-star-m3d`
+5f9d64b405). No `sorry`, no axiom, nothing of M1, `Model/Proof/`, `Model/Code/` or `Epaxos/` changed;
+`lake build EpaxosStar` green, `etc/copy-part.py --check`, `etc/tier-check.py --check` ok.
+
+| file | what |
+|---|---|
+| `epaxos/ModelFacts.lean` | the primitives as record updates (`instOr` = `getOrDefault`'s record, `getOrDefault_eq`, `bumpRecv_eq`, `bumpCrt_eq`, `updateConflicts_eq`, `setInst_setInst`, `setInst_with`, `modLb_eq`, `modLb_none`, `recoverOK_id`); per handler, its prologue state and branches: `hPrepare_eq`, `paPre`/`hPreAccept_eq`/`hPreAccept_early`, `hAccept_eq`, `commitPre`/`commitInst`/`hCommit_eq` (up to `committedHere`, `checkWaiting`)/`commit_inst`, `valPre`/`hValidate_eq` (up to `validateHere`), `waitPre`/`hWaiting_eq`, `hPreAcceptReply_none`, `hAcceptReply_none`, `hValidateOK_none`, `hPrepareReply_none` (recoveryLB's `none`), `committedHere_eq` |
+| `epaxos/ExecModel.lean` | `rdAt`, **`gr σ log`** (`tarjan.Gr`: edges `depEdge σ`, executed `∈ log`, ready `rdAt σ`), `readyAt_iff`, **`sccReadyAt_of_pop`** (`pop_ready`'s conclusion over `gr σ log` is `ep_execSCC`'s premise), **`ExRel`** over the executor's view `(σ, log)` (state unchanged, log extended: the executor no longer writes the protocol state) with `refl`/`trans`/`done`/`gE`/`grd`/`executed`/`ex_iff`, **`sort_eq_sccSort`** (over `ExecOrd.keyLt`'s `Int` seqs; the sccLe laws were already in `Model/Code/ExecList`) |
+| `epaxos/ExecFacts.lean` | `opsPre` (every op's command a client input meeting `inPre`: what `epInv` keeps through the connections), `lastPut_mem`, `slotOp_ops`, `gexec_pre`, `lexec_pre`, `lexec_put_val`, `lexec_lastPut`; **`reply_ok`** (`InvExec`, `opsPre`: `execOn st c`'s reply is `replyValOk` of `outOf (S.lexec i) c` when `st` agrees with `lastPut (S.lexec i ·)` on the keys `c` touches), **`reply_okAt`** (the same read off the fragments, `lexecAt σ log cur idx`: what `ep_execCmd`'s `slotFired` names), `rangeKeys_length_le`, **`execOn_reply_lt`** (a client command's reply < 2^16 on a store of values < 2^15), `replay_bound` |
+| `Interface/EpaxosRep.lean` (+ heap side) | `absPR` (= `absMsg`'s PrepareReply case, `absMsg_prepareReply`), `confOk`; `ownI32s` (an `[]int32` as `List Int` by `sint.Z`), `cmdsRep`, `propHeld`, `ownPReply` (a wire record whose `absPR` is the entry), `vokRep` (`validateOKs []bool` + `nValidateOKs` as the acceptor list), **`ownLb`** (all 22 fields but `committedDeps`; `lb.deps` owned, `inv*`/`prepareReplies` with capacity), **`ownInst γ i x ex p w`** (`ex` = executed here: code status 5 exactly then, `Index = 0` otherwise; `initCmds`/`initSeq`/`initDeps`/`waitingK`), `ownConflictRow` (by `keyCand`), `ownRowI`/`repInsts` (with the log), `repRowArr` (Int rows), `repConf`, `repMsk` (by `maxSeqKey`), `repStore`, `repPeer`, `repWaiting`, `instBounds`, `cutBounds` (CommittedUpTo existential), **`ownRep γ i r σ log eut store`** (sealed), `execStackOwn`, **`instLockInv`** (`∃ σ log eut, ownRep … (lastPut ∘ lexecAt σ log [] 0) ∗ repFrag ∗ exFrag ∗ repIdle`, the stack), `epRpcCodes` (codes 9-18), `epROFields` (+ `quorumF = fR`, `fastE = eR`, `transconf`), **`isReplica`** |
+| `epaxos/EpBase.lean` (own) | `Epaxos/`'s over the new `ownRep`: `slt_iff`, `sle_iff`, `map_range_upd`, `instBounds_upd`, `CmdStringSpec`, `ownCmds_*`, `isReplicaFw_durable`, `propHeld_ro`, `propHeld_proposal`, `instAt` (with `ex`), **`repInsts_acc`** (with the log), `ownInst_default` (16-field `Instance`) |
+| `epaxos/NewLit.lean` (own) | the 48-field `Replica` literal of the new `New` (generated from the translation's `LiteralValue`) |
+| `epaxos/Rpc.lean` (own, was a copy) | `BeTheLeader` over the new lock invariant (three witnesses; `rfl` rewrites of the pieces that read `σ.regs`/`σ.inst` through a function: `repConf`, `repMsk`, `lastOf`, `lexecAt`) |
+| `epaxos/NewInstance.lean` (own, was a copy) | `newInstance`/`newInstanceDefault` with the four new `Instance` fields |
+| copies (`EPAXOS_STAR_COPY`) | `epaxos.Alive`, `epaxos.Log`, `epaxos.Record` |
+
+**Representation decisions (for B1/B2).**
+* `int32` ↔ `Int` by `sint.Z` everywhere (ballots, seq, deps, `crtInstance`, `lastScan`/`lastPut`, `maxRecvBallot`,
+  `waitingK`, `ExecedUpTo`); Go `int` counters (`preAcceptOKs`, `qSize`, ...) by `sint.Z` too; statuses `sint.Z` of
+  the `int8`.
+* The conflicts maps are read as the model reads them: `conflicts[q][k] = (last, lastWrite)` iff for every command
+  `c` of key `k`, `keyCand σ q c = some (if isGet c then lastWrite else last)` (and present iff `keyCand` is);
+  `maxSeqPerKey[k]` is `maxSeqKey σ c`; `lastScan[q]`/`lastPut[q]` are `lastOf σ q isScan/isPut`. So
+  `updateAttributes`' proof reads the model directly; `updateConflicts`' proof must show its writes keep these.
+* A stored RecoverOK is a wire record `m` with `absPR m` the model's entry (the recovering replica's own one is
+  built from its instance, status 5 read as 4 by `wSt`).
+* `ownRep` takes the executor's log and `ExecedUpTo` (from `exFrag`) and the store as parameters; the lock invariant
+  fixes the store to the replay `lastPut (lexecAt σ log [] 0 k)` (`InvExec.storeOk` with the executor idle).
+
+**Obligations noticed (not findings against the code).**
+* `instBounds` (no instance in a row's last slot, as `Epaxos/`'s fix R-CAP) is kept, but `handleWaiting` creates an
+  instance at any `x.i < MAX_INSTANCE` (its own range test is `>= len(row)`): `instBounds` holds only because no
+  message names an instance at or beyond `MAX_INSTANCE − 1` (none is proposed there, recovery needs `crtInstance`
+  to reach it, and every message names a proposed or recovered instance). B1/B2 need that as an invariant of the
+  model (or `instBounds` weakened to the rows and `updateCommitted`'s scan argued from "no instance at the last slot
+  is ever COMMITTED").
+* `lb.validateOKs` is indexed by `AcceptorId` after `inQuorum`: the acceptor ids of `prepareReplies` must be `< N`
+  (an invariant of the model's stored replies; the wire's `wNat` maps a negative id to 0).
+
+**Left.** Every other epaxos-package module of `Epaxos/` names the old model (`HCtx` 93 uses, `UpdateConflicts`,
+`UpdateCommitted`, `ExecRep`, the handlers, the run loop): none is copyable; each is B1/B2 work over
+`EpBase`/`ModelFacts`. Next natural pieces: `UpdateCommitted` (the post is now only `cutBounds` of a new
+existential `cut`: no model function), `UpdateConflicts`/`Attributes` (against `confOk`/`maxSeqKey`/`lastOf`),
+`HCtx` (the handler context: `OutsWf`, `ConfWf` → the `regs` representation), `ExecRep` (the executor's `ownLbF`,
+`ownInstG` with `ex`). `ep_deliver` and the ghost `lose` wait for h150's bag network (not touched).
+
+**Lessons.** Handlers written with `let (σ, r) := getOrDefault σ x` elaborate to `have`/`match`: `rw` of
+`getOrDefault_eq` fails ("motive"); `simp only [getOrDefault_eq]` works. `if_pos`/`if_neg`/`if_true`/`if_false` are
+deprecated in this toolchain (warnings): use `↓reduceIte` with the hypotheses in `simp only`, or `ite_true`/
+`ite_false`. `Persistent` of an `iprop` with 13 `↦□` conjuncts and more fails `infer_instance`: split it into named
+defs with their own instances (`epRpcCodes`). `iframe` does not see `repConf r {σ with isLeader := true}` as
+`repConf r σ`: rewrite with `rfl` equalities first.
+
 ## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
 
 *Helper h133 of i76, branch `gryff-star-g0b/2026-12-02` (off `lean` 95d456c06f). Go only: no Lean, no
