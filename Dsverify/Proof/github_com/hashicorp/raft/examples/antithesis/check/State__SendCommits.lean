@@ -42,10 +42,10 @@ theorem State.SendCommits.wp_proof
     wp_apply wp_ri p s ll l c t y $$ [Hs Hl]
     · iframe Hs Hl; ipureintro; exact hy
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   · rw [h2 (by simp [sint_zero] at Hif ⊢; omega)]
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

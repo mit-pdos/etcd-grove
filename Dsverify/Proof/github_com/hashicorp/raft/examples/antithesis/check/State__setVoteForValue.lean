@@ -60,7 +60,7 @@ theorem State.setVoteForValue.wp_proof (wp_SetVoteFor : State.SetVoteFor.spec (G
       have : (s.voteTerm[sint.nat k]! == s.currentTerm[sint.nat k]!) = true := by
         rw [← Hw1v, ← Hw2v]; simp only [beq_iff_eq]; first | rfl | rw [Hif]
       rw [this] at hr; simp at hr; subst hr
-      iapply HΦ; simp only [succOwn]; iempintro
+      iapply HΦ; simp only [succOwn]; itrivial
     have hne : (s.voteTerm[sint.nat k]! == s.currentTerm[sint.nat k]!) = false := by
       rw [← Hw1v, ← Hw2v]; simp; intro h; apply Hif; word
     rw [hne] at hr; simp only [Bool.false_eq_true, ite_false] at hr

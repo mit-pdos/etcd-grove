@@ -76,7 +76,7 @@ theorem State.LedCommit.wp_proof
       simp only [Bool.not_false, if_true] at Hb
       cases Hb
       wpx
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
     · rw [hlh] at Hb
       simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
       obtain ⟨x2, hx2, Hb⟩ := bind_ok Hb
@@ -98,11 +98,11 @@ theorem State.LedCommit.wp_proof
       · iframe Hs Hu; ipureintro; omega
       wpx
       rw [Hge2.1]
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
   · rw [if_pos (by simp only [Bool.not_eq_true', decide_eq_false_iff_not]; omega)] at Hb
     cases Hb
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

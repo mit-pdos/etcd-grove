@@ -55,7 +55,7 @@ theorem State.moved.wp_proof
     rw [Hu, Hwv]
   rw [this]
   iapply HΦ
-  iempintro
+  itrivial
 
 end proof
 

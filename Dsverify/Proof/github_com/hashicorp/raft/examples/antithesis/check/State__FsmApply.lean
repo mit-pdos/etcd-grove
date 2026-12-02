@@ -76,7 +76,7 @@ theorem State.FsmApply.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
     · iexact HReady
     rw [hrd]
     try wp_auto
-    iapply HΦ; simp only [succOwn]; iempintro
+    iapply HΦ; simp only [succOwn]; itrivial
   simp only [hrd, pure_ok, andM_ok_true] at hr
   cases hk : s.idx n with
   | error _ => simp [hk] at hr

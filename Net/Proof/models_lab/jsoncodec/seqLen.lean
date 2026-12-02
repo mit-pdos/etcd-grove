@@ -61,14 +61,14 @@ theorem seqLen.wp_proof (wp_seqLenOf : seqLenOf.spec (GF := GF) (hG := hG)) :
     wp_apply wp_seqLenOf
     try wp_auto
     first
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (s.getD (uint.nat (i + W64 2)) (W8 0)) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (s.getD (uint.nat (i + W64 2)) (W8 0)) (W8 0) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (W8 0) (W8 0) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 2)) (W8 0)) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 2)) (W8 0)) (W8 0) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (W8 0) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac)) $$ HΦ
-    | iapply (seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (W8 0) (W8 0) (by leaf_tac)) $$ HΦ
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (s.getD (uint.nat (i + W64 2)) (W8 0)) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (s.getD (uint.nat (i + W64 2)) (W8 0)) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (W8 0) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 2)) (W8 0)) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 2)) (W8 0)) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (W8 0) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
+    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (W8 0) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
 
 end proof
 
