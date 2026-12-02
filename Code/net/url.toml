@@ -5,9 +5,23 @@
 # `validEncoded`, `escape`, `unescape`, `PathUnescape`, `shouldEscape`, `ishex`, `unhex` and the
 # character-class table `table` they read (an array literal of constants, translated: `urlTable`, a
 # premise until net/url's initialization is proved).
+# With their bodies (grpc's dial path, mit-pdos/etcd-grove#81 group D, 2026-12-02): `Parse` and what it
+# runs (`parse`, `getScheme`, `parseAuthority`, `URL.setPath`, `URL.setFragment`,
+# `validUserinfo`, `validOptionalPort`, `stringContainsCTLByte`, `User`, `UserPassword`), and what grpc
+# reads of a parsed URL (`URL.String`, `URL.EscapedFragment`, `URL.Hostname`, `URL.Port`,
+# `splitHostPort`, `Userinfo.Username`/`Password`/`String`). Not `parseHost` (names only): its
+# IP-literal branch calls `netip.ParseAddr` and its strict-colons check reads `urlstrictcolons`
+# (`internal/godebug`), packages nothing translates; with its body, `internal/godebug`'s `init`
+# (the runtime's `setUpdate`) and `net/netip`'s `unique.Make` initializers would be new trust-boundary
+# axioms of the initializer.
 translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", "shouldEscape",
-             "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded"]
-imports = ["!*", "strings"]
+             "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded",
+             "Parse", "parse", "getScheme", "parseAuthority", "URL.setPath",
+             "URL.setFragment", "validUserinfo", "validOptionalPort", "stringContainsCTLByte",
+             "User", "UserPassword", "URL.String", "URL.EscapedFragment", "URL.Hostname",
+             "URL.Port", "splitHostPort", "Userinfo.Username", "Userinfo.Password",
+             "Userinfo.String"]
+imports = ["!*", "strings", "errors"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
