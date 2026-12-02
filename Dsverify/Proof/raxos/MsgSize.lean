@@ -327,6 +327,38 @@ theorem batchReg_short (γ : QNames) (x : GoString) (b : Batch) :
   subst hb
   exact ⟨regId_len x e hnil hsum hop, regBatch_len x e hnil hsum hop⟩
 
+/-- Registered ids are at most 32 bytes (F2). -/
+theorem regs_short (γ : QNames) :
+    ∀ ids : List GoString, ([∗list] x ∈ ids, ∃ b, batchReg (GF := GF) γ x b) ⊢
+      ⌜∀ x ∈ ids, x.length ≤ 32⌝
+  | [] => by iintro -; ipureintro; simp
+  | a :: l => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%b, Hb⟩, Hl⟩
+    ihave %h1 := batchReg_short γ a b $$ Hb
+    ihave %h2 := regs_short γ l $$ Hl
+    ipureintro
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h1.1
+    · exact h2 x hx
+
+/-- Registered batches encode to at most 192 bytes (F3). -/
+theorem bregs_short (γ : QNames) :
+    ∀ bs : List Batch, ([∗list] b ∈ bs, batchReg (GF := GF) γ b.id b) ⊢
+      ⌜∀ b ∈ bs, (encBatch b).length ≤ 192⌝
+  | [] => by iintro -; ipureintro; simp
+  | a :: l => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hb, Hl⟩
+    ihave %h1 := batchReg_short γ a.id a $$ Hb
+    ihave %h2 := bregs_short γ l $$ Hl
+    ipureintro
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h1.2
+    · exact h2 x hx
+
 end reg
 
 end Perennial.raxos

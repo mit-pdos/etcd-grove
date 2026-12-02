@@ -15,6 +15,7 @@ these laws give the bounds of their variable parts:
 module
 
 public import Dsverify.Proof.raxos.Cons.Laws
+public import Dsverify.Proof.raxos.MsgSize
 
 @[expose] public section
 
@@ -212,19 +213,44 @@ theorem record_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (r i s : I
   iframe H1 H2
   ipureintro; exact ⟨h1, h2⟩
 
-/-- A decided slot's ids, as the proxy's log holds them (slot 0's are `"nil"`'s) (F4). -/
+/-- **A decided value's ids are short** (F4, F2: at most 50, each registered, so at most 32 bytes). -/
+theorem decided_idsShort (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Int) (a : List GoString) :
+    ⊢@{IProp GF} inv consN (consInv γ) -∗ decided γ i a ={E}=∗ ⌜msg.idsShort a⌝ := by
+  iintro #Hinv Ha
+  imod decided_short γ E hE i a $$ Hinv Ha with ⟨%h, #Hr⟩
+  ihave %h2 := regs_short γ a $$ Hr
+  imodintro; ipureintro; exact ⟨h, h2⟩
+
+/-- **Decided slots' values are short** (F7 of an `InformDecision` request). -/
+theorem decideds_idsShort (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) :
+    ∀ ds : List msg.DSlot, ⊢@{IProp GF} inv consN (consInv γ) -∗
+      ([∗list] d ∈ ds, decided γ d.index d.ids) ={E}=∗ ⌜∀ d ∈ ds, msg.idsShort d.ids⌝
+  | [] => by iintro #Hinv -; imodintro; ipureintro; simp
+  | d :: l => by
+    iintro #Hinv H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hd, Hl⟩
+    imod decided_idsShort γ E hE _ _ $$ Hinv Hd with %h1
+    imod decideds_idsShort γ E hE l $$ Hinv Hl with %h2
+    imodintro; ipureintro
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h1
+    · exact h2 x hx
+
+/-- A decided slot's ids, as the proxy's log holds them (slot 0's are `"nil"`'s) (F4, F2). -/
 theorem slotDec_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Nat) (ids : List GoString) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗
-      (if i = 0 then iprop(⌜ids = [go!"nil"]⌝) else decided γ i ids) ={E}=∗ ⌜ids.length ≤ 50⌝ := by
+      (if i = 0 then iprop(⌜ids = [go!"nil"]⌝) else decided γ i ids) ={E}=∗ ⌜msg.idsShort ids⌝ := by
   by_cases hi : i = 0
   · rw [if_pos hi]
     iintro #Hinv %H
     subst H
-    imodintro; ipureintro; simp
+    imodintro; ipureintro
+    refine ⟨by simp, fun x hx => ?_⟩
+    simp only [List.mem_singleton] at hx; subst hx; decide
   · rw [if_neg hi]
     iintro #Hinv H
-    imod decided_short γ E hE _ _ $$ Hinv H with ⟨%h, -⟩
-    imodintro; ipureintro; exact h
+    iapply decided_idsShort γ E hE _ _ $$ Hinv H
 
 end short
 

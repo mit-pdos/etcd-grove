@@ -131,10 +131,11 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply (wp_slice_literal (V := google_golang_org.grpc.StreamDesc) (t := google_golang_org.grpc.StreamDesc.ty) [])
   isplitr
   · ipureintro; rfl
-  iintro %sl ⟨-, -⟩
+  iintro %sl ⟨Hsl, -⟩
   try wp_auto
   ipersist HConsensus_ServiceDesc
   ipersist Hml
+  ipersist Hsl
   -- the translated init.«0»
   wp_func_call
   wp_call
@@ -151,7 +152,9 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe HConsensus_ServiceDesc
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  iexact Hml
+  isplitr
+  · iexact Hml
+  iexact Hsl
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

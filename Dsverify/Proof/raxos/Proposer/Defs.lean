@@ -77,12 +77,13 @@ theorem dec_not_false {P : Prop} [Decidable P] (h : ¬ (#(decide P) : val) = #fa
   rw [intoVal_eq_iff] at h; simpa using h
 
 /-- A `ProposerMessage_Proposal` value `x` holds the model value `v`: its tag, its ids
-(persistent) and its client batches (persistent, registered). -/
+(persistent) and its client batches (persistent, registered, at most 50: the proxy's batch size,
+for the ESP request's size, plan §8 F7). -/
 def propRep (γ : QNames) (x : ProposerMessage_Proposal) (v : pure.Val) : IProp GF :=
   iprop(∃ (bps : List Loc) (bs : List Batch),
     ⌜sint.Z x.Priority' = v.prio ∧ sint.Z x.ProposerId' = v.pid ∧ sint.Z x.ThreadId' = v.tid⌝ ∗
     x.Ids' ↦*□ v.ids ∗ x.ClientBatches' ↦*□ bps ∗ repList repPMBatch bps .discard bs ∗
-    ([∗list] b ∈ bs, batchReg γ b.id b) ∗ ⌜∀ b ∈ bs, batchFit b⌝)
+    ([∗list] b ∈ bs, batchReg γ b.id b) ∗ ⌜(∀ b ∈ bs, batchFit b) ∧ bs.length ≤ 50⌝)
 
 /-- Decided slots `ds` in a slice of `*ProposerMessage_DecidedSlot` (persistent). -/
 def dsRep (γ : QNames) (sl : GoSlice) (ds : List DSlot) : IProp GF :=

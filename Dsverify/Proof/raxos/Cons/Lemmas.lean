@@ -37,6 +37,14 @@ theorem list_set_self {W : World} {k : Nat} {e : Ev} (hk : W[k]? = some e) : W.s
   · rename_i h; subst h; obtain ⟨h1, h2⟩ := List.getElem?_eq_some_iff.1 hk; simp [h1, h2]
   · rfl
 
+/-- **The ticket supply is below `10^6`** (`quepaxanet.MaxSlots`: a proxy keeps its timers in a slice
+of `10^6`, `replica/src/proxy.go:164`). The one fact of the workload's size the proof uses: every slot
+is below it (`spent_lt`, `evIn_bound`); the deployment's `len(Servers) * len(Clients) * K < MaxSlots`
+(`WellFormed`) is what will give it once `tickets` is the deployment's (plan step 6). -/
+theorem tickets_length_lt : tickets.length < 1000000 := by
+  have e : tickets.length = 600 := by simp [tickets, serverIds, List.length_flatMap]; rfl
+  omega
+
 theorem spent_le600 {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
     {Rd : GMap Nat Nat}
     (hTix : ∀ t, (Tix !! t).isSome → t ∈ tickets)

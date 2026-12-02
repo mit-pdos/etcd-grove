@@ -27,6 +27,7 @@ is a translated struct there: the lab's `StoreInst.lean` is not needed).
 module
 
 public import Dsverify.Proof.raxos.Proto
+public import Dsverify.Proof.raxos.MsgSize
 public import Dsverify.GeneratedProof.raxos.configuration
 
 @[expose] public section
@@ -161,9 +162,10 @@ def proposeRespP (γ : QNames) (me : Int) (v : ProposeResponse) : IProp GF :=
 def decisionP (γ : QNames) (v : Decision) : IProp GF :=
   iprop(decidedSlotsP γ v.indexes' v.proposers' v.decisions' ∗ ⌜0 < sint.Z v.indexes'.len⌝)
 
-/-- A fetch request: its ids, valid strings, at most 50 (a decided value's, plan §8 F4) (persistent). -/
+/-- A fetch request: its ids, valid strings, short (a decided value's: at most 50 of at most 32 bytes,
+plan §8 F4, F2) (persistent). -/
 def fetchReqP (v : FetchRequest) : IProp GF :=
-  iprop(∃ ids : List GoString, v.ids' ↦*□ ids ∗ ⌜∀ x ∈ ids, strOk x⌝ ∗ ⌜ids.length ≤ 50⌝)
+  iprop(∃ ids : List GoString, v.ids' ↦*□ ids ∗ ⌜∀ x ∈ ids, strOk x⌝ ∗ ⌜msg.idsShort ids⌝)
 
 /-- A fetch response: registered batches (persistent). -/
 def fetchRespP (γ : QNames) (v : FetchResposne) : IProp GF :=

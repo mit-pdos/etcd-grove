@@ -1,7 +1,8 @@
 /-
 The package fact of QuePaxa's replica, `srcState` (the lab's `PkgState.lean`): its
 `Consensus_ServiceDesc` variable holds, for good, the generated descriptor of service `Consensus`
-(its three methods with their generated handlers, no streams), for the recorder's
+(its three methods with their generated handlers, no streams: its `Streams` an empty slice, read-only),
+for the recorder's
 `grpc.RegisterService` (`descOk`). Proved by the generated `Init.lean` (`etc/dsv/quepaxa.py`).
 -/
 module
@@ -61,7 +62,8 @@ def srcState : IProp GF :=
     sd.Methods' ↦*□ ([⟨go!"ESP", functions raxos.replica.src._Consensus_ESP_Handler []⟩,
       ⟨go!"FetchBatches", functions raxos.replica.src._Consensus_FetchBatches_Handler []⟩,
       ⟨go!"InformDecision", functions raxos.replica.src._Consensus_InformDecision_Handler []⟩] :
-      List google_golang_org.grpc.MethodDesc))
+      List google_golang_org.grpc.MethodDesc) ∗
+    sd.Streams' ↦*□ ([] : List google_golang_org.grpc.StreamDesc))
 
 instance srcState_persistent : Persistent (srcState (GF := GF)) := by
   unfold srcState; infer_instance

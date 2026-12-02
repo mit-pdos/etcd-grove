@@ -48,7 +48,7 @@ instance usmShared_persistent (γ : QNames) (γs : GName) (pr cb bm ebm : Loc) :
 /-- `slotDec_short` at the heap's invariants. -/
 theorem usm_slotDec_short (γ : QNames) (i : Nat) (ids : List GoString) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗
-      (if i = 0 then iprop(⌜ids = [go!"nil"]⌝) else decided γ i ids) ={⊤}=∗ ⌜ids.length ≤ 50⌝ := by
+      (if i = 0 then iprop(⌜ids = [go!"nil"]⌝) else decided γ i ids) ={⊤}=∗ ⌜msg.idsShort ids⌝ := by
   iintro #Hinv H
   iapply (slotDec_short γ ⊤ CoPset.subseteq_top i ids) $$ Hinv H
 

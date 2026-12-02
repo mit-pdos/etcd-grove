@@ -7,6 +7,7 @@ module
 
 public import Dsverify.Proof.raxos.Wire
 public import Dsverify.Proof.raxos.Proposer.Strings
+public import Dsverify.Proof.raxos.Cons.Short
 
 @[expose] public section
 
@@ -23,6 +24,51 @@ open models_lab.pbcodec (PbCodec)
 open raxos.replica.src
 
 namespace prop
+
+section short
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
+
+attribute [local instance] HeapGS.goose_globalGS
+
+/-- `init_short` at the heap's invariants. -/
+theorem prop_init_len (γ : QNames) (i me : Int) (ids : List GoString) (lead : Bool) :
+    ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.init i me ids lead) ={⊤}=∗ ⌜ids.length ≤ 50⌝ := by
+  iintro #Hinv H
+  imod (init_short γ ⊤ CoPset.subseteq_top i me ids lead) $$ Hinv H with ⟨%h, -⟩
+  imodintro; ipureintro; exact h
+
+/-- `decideds_idsShort` at the heap's invariants. -/
+theorem prop_decideds_idsShort (γ : QNames) (ds : List DSlot) :
+    ⊢@{IProp GF} inv consN (consInv γ) -∗
+      ([∗list] d ∈ ds, decided γ d.index d.ids) ={⊤}=∗ ⌜∀ d ∈ ds, idsShort d.ids⌝ := by
+  iintro #Hinv H
+  iapply (decideds_idsShort γ ⊤ CoPset.subseteq_top ds) $$ Hinv H
+
+/-- **F7: an ESP request fits** (`grpcMsgMax`): its proposal's value was sent (short ids, F4/F2),
+its batches (at most 50) are registered (F3), its decided slots decided (F4/F2), at most as many as
+there are tickets (F6). -/
+theorem prop_pm_wire (γ : QNames) (sender index s me prio pid tid : Int) (ids : List GoString)
+    (bs : List Batch) (ds : List DSlot) (hb : bs.length ≤ 50) (hd : ds.length ≤ tickets.length) :
+    ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.send index me s ⟨prio, pid, tid, ids⟩) -∗
+      ([∗list] b ∈ bs, batchReg γ b.id b) -∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ={⊤}=∗
+      ⌜(encPM ⟨sender, index, some ⟨prio, pid, tid, ids, bs⟩, s, ds⟩).length < 2 ^ 32⌝ := by
+  iintro #Hinv Hs Hb Hd
+  imod (sent_short γ ⊤ CoPset.subseteq_top index me s ⟨prio, pid, tid, ids⟩) $$ Hinv Hs
+    with ⟨%h1, Hr⟩
+  ihave %h2 := regs_short γ ids $$ Hr
+  ihave %h3 := bregs_short γ bs $$ Hb
+  imod (decideds_idsShort γ ⊤ CoPset.subseteq_top ds) $$ Hinv Hd with %h4
+  imodintro; ipureintro
+  have ht := consLemmas.tickets_length_lt
+  refine encPM_len _ ?_ (by simp only; omega) h4
+  intro p hp
+  simp only [Option.some.injEq] at hp
+  subst hp
+  exact ⟨⟨h1, h2⟩, hb, h3⟩
+
+end short
 
 section esp
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -62,6 +108,7 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (dq : DFrac) (m : PM) (opts : GoSlice)
     (Hopts : opts.len = W64 0 := by rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ ⌜1 ≤ r ∧ r ≤ 5⌝ ∗
+        ⌜(encPM m).length < 2 ^ 32⌝ ∗
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
@@ -71,7 +118,7 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ rr, repRR out (DFrac.own 1) rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, Hfacts⟩
+  wp_start as ⟨%Hr, -, #Hl, #Hcc, #Hctx, Hm, Hfacts⟩
   iStructNamed Hl
   wp_auto
   have hMS := (consensusMS_rec (GF := GF) γ r Hr).1
@@ -173,7 +220,7 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ repDReq ml dq ids ∗ ⌜ids.length ≤ 50⌝ }}
+        context.isContext ctx cd ∗ repDReq ml dq ids ∗ ⌜idsShort ids⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
@@ -222,7 +269,7 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
           isplitr
           · ipureintro; exact ⟨rfl, Hok⟩
           isplitr
-          · ipureintro; exact Hidl
+          · ipureintro; exact Hidl.1
           iintro %bs ⟨%Hbs, H⟩
           iexists bs
           iframe H
@@ -280,11 +327,11 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
         context.isContext ctx cd ∗ repDecs ml dq ds ∗ ⌜ds.length ≤ tickets.length⌝ ∗
-        ([∗list] d ∈ ds, decided γ d.index d.ids) }}
+        ⌜(encDecs ds).length < 2 ^ 32⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); True }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, %Hdlen, Hds⟩
+  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, %Hdlen, -, Hds⟩
   wp_auto
   iStructNamed Hl
   wp_auto

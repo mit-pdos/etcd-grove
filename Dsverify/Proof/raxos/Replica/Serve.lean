@@ -173,7 +173,7 @@ theorem consensus_descOk (γ : QNames) (k : Nat) (gc re : Loc) (hk : 1 ≤ k ∧
   iintro ⟨#Hpkg, #Hgc, #Hre⟩
   ihave #Hs := src_state $$ Hpkg
   unfold srcState
-  icases Hs with ⟨%sd, #Hsd, %Hsdf, #Hms⟩
+  icases Hs with ⟨%sd, #Hsd, %Hsdf, #Hms, -⟩
   iStructNamed Hsd
   unfold descOk
   iexists sd.Methods', sd.Streams', _, ConsensusServer.ty, sd.Metadata'
