@@ -62,10 +62,10 @@ theorem walNoMax_of_mapE (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e.I
 /-- **`openWALFromSnapshot`'s read is the files' records**: the hard state the same, the entries the files' wrapped
 ones (see the file header). -/
 theorem walReopenRead_eq {id cid : w64} {σ : StorContents} {Hs : WalHist} {s : w64 × w64} {d : WalDur}
-    {σr : StorContents} (hf : walFilesFacts id cid σ Hs s d)
+    {σr : StorContents} (hf : walFilesFactsC id cid σ Hs d)
     (hr : WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut s σr) :
     σr.hs = σ.hs ∧ σr.ents.map walEntUnwrap = σ.ents := by
-  obtain ⟨hHs, hrd, hcl, -, hidx, -, -, -, -⟩ := hf
+  obtain ⟨hHs, hrd, hcl, -, hidx, -, -, -⟩ := hf
   have hHsI : Hs = (d.H.map WalOpG.toM).map (walOpMapE walEntUnwrap) := by rw [← hHs]; rfl
   subst hHsI
   generalize d.H.map WalOpG.toM = I at hrd hcl hidx hr

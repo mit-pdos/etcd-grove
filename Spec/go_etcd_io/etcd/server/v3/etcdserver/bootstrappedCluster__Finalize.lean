@@ -3,11 +3,17 @@
 names-only, a callee of `bootstrap`'s proof, `?` in the server's link until stage 2 proves it over
 `SetID`, `NewMembershipBackend`, `RaftCluster.SetBackend` and `ValidateMaxLearnerConfig`). Lean-first;
 claim #34, stage 3 (2026-11-23), `notes/bootstrap-proof-plan.md` §7.3. Its vocabulary:
-`Proof/.../etcdserver/BootParts.lean`.
+`Proof/.../etcdserver/BootParts.lean`; (bootstrap restart S4-B, 2026-12-02: one spec for Go's case
+`!s.wal.haveWAL`, a first start, and `s.wal.haveWAL`, a restart) `BootRestartParts.lean`
+(`clusterBuiltR`) and `BootFinalizeR.lean` (`bootClusterDoneR`). `bootstrappedCluster.Finalize.spec_fresh`
+restates the first.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBktsFresh
 
 @[expose] public section
 
@@ -25,55 +31,100 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`c.Finalize(cfg, s)` with no WAL read**: from the cluster as `bootstrapCluster` built it
-(`clusterBuilt`, the initial cluster's facts `bootGo.membersOk`, the record's `nodeID` this member's
-id), the storage record `s` (its WAL record not read, `haveWAL` false; its backend record's `be` the
-real backend `d`, whose table has the membership's buckets) and the backend constructor's post over
-the data `D` with a write-back token (`bootstrapBackend`'s): the constructor's post over `D` with the
-membership's buckets created (`bootGo.withMemBkts D`, whatever the result: the error comes after
-`SetBackend`, and `bootstrap`'s error path closes the backend), and either an error or the cluster's
-rows of `bootOk` (`bootClusterDone`: `Hcl Hrc Hcid Hclg Hvcn Hmembers Hisc HclBe Hmem`). The
-records are read and given back.
+/-- **`c.Finalize(cfg, s)`**: from the storage record `s` (its backend record's `be` the real backend `d`,
+whose table has the membership's buckets) and the backend constructor's post over the data `D` with a
+write-back token (`bootstrapBackend`'s), and by Go's case on `s.wal.haveWAL`, the cluster as
+`bootstrapCluster` built it: the constructor's post over `D` with the membership's buckets created
+(`bootGo.withMemBkts D`, whatever the result: the error comes after `SetBackend`, and `bootstrap`'s
+error path closes the backend; on a restart's image the buckets exist and are kept), and either an
+error or the cluster's rows. The records are read and given back.
 
-The cluster's lock invariant is `membership.isRaftCluster`, which stage 1 (`ea2dc2dcf2`, plan §7.1
-I2) widened with the version slot, given by `clusterBuilt`'s `version ↦ nil`. Its I3 made `Hclok` and
-`Hcvm` lemmas of `Hrc`, and `Hisc` the rest of the apply contract (`clusterApplyRest`).
-
-Why it is true of Go: `!s.wal.haveWAL` (`:513`), so `SetID(c.nodeID, c.cl.ID())` (`cluster.go:241-245`)
-writes `localID` (this member, in the members map: `membersOk`) and `cid` (unchanged, `bootGo.cid`)
-and records the metric; `SetBackend(NewMembershipBackend(cfg.Logger, s.backend.be))` (`:516`,
-`cluster.go:247-250`) stores the membership backend over `d` (`HclBe`) and runs
-`MustCreateBackendBuckets` (`schema/membership.go:171-178`): one session creating `members`,
-`members_removed` and `cluster` (empty if absent, kept if present: `withMemBkts`), one write-back; no
-`Recover` (`:517`); then `ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)` (`:526`):
-the members are voters, so an error only for a negative `MaxLearners`. The lock is made here from the
-zero mutex over the fields (`Hrc`), its other half of the members map the apply thread's (`Hmem`); the
-cluster is not shared before. The cluster's `Members()` answers the members by id with the directory's
-URLs (`Hmembers`) and `IsIDRemoved` returns (`Hcl`); the logger is read-only from here on (`Hclg`);
-`versionChanged` stays owned until `NewServer` sets it (`Hvcn`). -/
+* **`!s.wal.haveWAL`, a first start**: the cluster as `NewClusterFromURLsMap` built it (`clusterBuilt`,
+  the initial cluster's facts `bootGo.membersOk`, the record's `nodeID` this member's id); its rows of
+  `bootOk` (`bootClusterDone`: `Hcl Hrc Hcid Hclg Hvcn Hmembers Hisc HclBe Hmem`).
+  The cluster's lock invariant is `membership.isRaftCluster`, which stage 1 (`ea2dc2dcf2`, plan §7.1 I2)
+  widened with the version slot, given by `clusterBuilt`'s `version ↦ nil`. Its I3 made `Hclok` and
+  `Hcvm` lemmas of `Hrc`, and `Hisc` the rest of the apply contract (`clusterApplyRest`).
+  Why it is true of Go: `SetID(c.nodeID, c.cl.ID())` (`cluster.go:241-245`) writes `localID` (this
+  member, in the members map: `membersOk`) and `cid` (unchanged, `bootGo.cid`) and records the metric;
+  `SetBackend(NewMembershipBackend(cfg.Logger, s.backend.be))` (`:516`, `cluster.go:247-250`) stores the
+  membership backend over `d` (`HclBe`) and runs `MustCreateBackendBuckets`
+  (`schema/membership.go:171-178`): one session creating `members`, `members_removed` and `cluster`
+  (empty if absent, kept if present: `withMemBkts`), one write-back; no `Recover` (`:517`); then
+  `ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)` (`:526`): the members are voters,
+  so an error only for a negative `MaxLearners`. The lock is made here from the zero mutex over the
+  fields (`Hrc`), its other half of the members map the apply thread's (`Hmem`); the cluster is not
+  shared before. The cluster's `Members()` answers the members by id with the directory's URLs
+  (`Hmembers`) and `IsIDRemoved` returns (`Hcl`); the logger is read-only from here on (`Hclg`);
+  `versionChanged` stays owned until `NewServer` sets it (`Hvcn`).
+* **`s.wal.haveWAL`, a restart**: the cluster as `bootstrapClusterWithWAL` built it (`clusterBuiltR`: no
+  members, the local id `id` and cluster id `cid` of the WAL's metadata), the backend's file having
+  existed (`beExist`), and the membership buckets (as `SetBackend` leaves them) a good image of the
+  members `mem'` (`clusterImageOk`); its rows of `bootOkR` that `Finalize` makes (`bootClusterDoneR`:
+  `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, the members `mem'`; not `Hmembers`/`Hisc`).
+  Why it is true of Go: no `SetID`; `SetBackend` as above; `c.cl.Recover(api.UpdateCapability)` loads
+  the members `mem'`, no removed member, the version and the downgrade record from the three buckets
+  (`Recover.specFolded`'s owned case, PROPOSED: the cluster is not shared yet); then the cluster's lock
+  is made from its fields (the local member among the loaded ones); `databaseFileMissing(s)` is false
+  since the backend's file existed, so no `os.RemoveAll` and no error; `ValidateMaxLearnerConfig` under
+  the lock, which may return an error. -/
 abbrev bootstrappedCluster.Finalize.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c s : Loc)
     (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
     (bw : bootstrappedWAL) (d : mvcc.KBReal) (W Pk : backend.BNames → IProp GF) (N : Nat)
-    (D : backend.Data) (dq dqs dqb dqw : DFrac),
-  bootGo.membersOk cfg U →
+    (D : backend.Data) (dq dqs dqb dqw : DFrac) (id cid : w64) (mem' : GMap w64 apply.MemberM),
   -- (claim #34 stage 2, 2026-11-25, the ledger's entry of that date) the lock invariant's bound on the
   -- members (`rcLockInv`: at most `2^62`), from the initial cluster's size
-  bootGo.initMapOk U cfg.InitialClusterToken' →
-  bc.nodeID' = bootGo.id cfg U → bw.haveWAL' = false →
+  (bw.haveWAL' = false → bootGo.membersOk cfg U ∧ bootGo.initMapOk U cfg.InitialClusterToken' ∧
+    bc.nodeID' = bootGo.id cfg U) →
+  (bw.haveWAL' = true → bk.beExist' = true ∧
+    membership.clusterImageOk bc.cl' (schema.withMemBkts (backend.rbData d.P D)) mem') →
   bk.be' = interface.mkOk
     (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗
-      sto.wal' ↦{dqw} bw ∗ clusterBuilt bc.cl' U cfg ∗
+      sto.wal' ↦{dqw} bw ∗
+      (if bw.haveWAL' then clusterBuiltR bc.cl' cfg id cid else clusterBuilt bc.cl' U cfg) ∗
       backend.newPostK d.γB d.P W Pk (bootLeft N) d.be D ∗ backend.wbTok d.γB }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize"))
       (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err;
       c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
       backend.newPostK d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }}
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        if bw.haveWAL' then bootClusterDoneR bc.cl' d.be cid mem'
+        else bootClusterDone U cfg bc.cl' d.be) }}
+
+/-- **The first start's case of `bootstrappedCluster.Finalize.spec`** (`!s.wal.haveWAL`), in the shape
+`bootstrap`'s first start uses. -/
+theorem bootstrappedCluster.Finalize.spec_fresh
+    (h : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG)) :
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c s : Loc)
+      (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
+      (bw : bootstrappedWAL) (d : mvcc.KBReal) (W Pk : backend.BNames → IProp GF) (N : Nat)
+      (D : backend.Data) (dq dqs dqb dqw : DFrac),
+    bootGo.membersOk cfg U →
+    bootGo.initMapOk U cfg.InitialClusterToken' →
+    bc.nodeID' = bootGo.id cfg U → bw.haveWAL' = false →
+    bk.be' = interface.mkOk
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be →
+    d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗
+        sto.wal' ↦{dqw} bw ∗ clusterBuilt bc.cl' U cfg ∗
+        backend.newPostK d.γB d.P W Pk (bootLeft N) d.be D ∗ backend.wbTok d.γB }}
+      (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize"))
+        (Val #cfg)) (Val #s))
+    {{ (err : GoInterface), RET #err;
+        c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
+        backend.newPostK d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }} := by
+  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw Hok HiOk Hid Hhw Hbe Hm Hmr Hcl
+  have h' := h cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw (W64 0) (W64 0) ∅
+    (fun _ => ⟨Hok, HiOk, Hid⟩) (fun ht => absurd (Hhw.symm.trans ht) Bool.false_ne_true) Hbe Hm Hmr Hcl
+  simp only [Hhw, Bool.false_eq_true, ↓reduceIte] at h'
+  exact h'
 
 end spec
 
