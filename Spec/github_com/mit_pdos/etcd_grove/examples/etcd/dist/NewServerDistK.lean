@@ -8,14 +8,18 @@ that needs the keeps takes `NewServer.specG_distK` as a hypothesis.
 
 **What changes from `NewServer.specG_dist`** (nothing else; fixed by D3-2 after AR-1's review,
 `/shared/tmp/ar1/verdict.md` §2, which REFUTED D3-1's text: its success arm held the stop's token `token γrn.wal.stop`
-twice, in `srvDurKeep` and in `srvBuiltG`'s `rnWalTokL`, so it was false of `NewServer`). **The fixed text needs a
-re-review.**
+twice, in `srvDurKeep` and in `srvBuiltG`'s `rnWalTokL`, so it was false of `NewServer`). **The re-review (AR-3,
+`/shared/tmp/ar3/verdict.md`) REFUTED D3-2's text by one missing source:** `srvWalKeep h`'s `WalFs.walCrashTok (W :=
+h.W)` is in no precondition (`walAreaFresh` lacks it; the adequacy's copy is dropped at `lib/etcdstart/WalAreas.lean:207`).
+The fix puts it in `walAreaFresh` and `bootOk`, inside the approved `NewServer_dist`'s text, so it waits for Upamanyu
+(`notes/etcd-restart-axioms-packet.md` §3, T1/T2). Until then this text is not provable.
 - **The success arm** gains the crash keeps of a first start that the member's generation keeps for its next crash
   (`memberKeepR`, `dist/crash/MemberCrash.lean`): the snapshot directory's crash token `srvSnapKeep` (as
   `NewServer.specC`'s post), and `∃ νk h cid jd J`, the WAL names' geometry, `srvDurKeep γ id νk h` (T2's crash-aware
   invariant `rnDurInvK`, its token, raft's crash token `nodeCrashTok γ.cl id νk.x`, the stop's token), `srvWalKeep h`
   (the WAL area's invariant and crash token) and `osSpineDur jd [member, snap] J`.
-- **The keeps are the run's** (AR-1's C3): `νk = γrn.walK ∧ h = γrn.wal.h`.
+- **The keeps are the run's** (AR-1's C3): `νk = γrn.walK ∧ h = γrn.wal.h`, and (D3-3, AR-3's suggestion) the run's
+  node this member's, `γrn.node = γ ∧ γrn.id = id`.
 - **The raft loop in keep mode** (AR-1's fix (A), P5s's G2): `srvBuiltGK` (`ServerOnK.lean`), `srvBuiltG` with the
   loop's WAL share `rnWalTokLK`, `rnWalTokL` without the stop's token; the token is the keep's. `srvBuiltGK` is a
   weakening of `srvBuiltG` (`srvBuiltG_keep`, proved), so the construction meets it with the token set aside. Fix (B)
@@ -297,8 +301,10 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
           -- start allocates: T2's crash-aware invariant with its tokens (raft's crash token of the vacancy
           -- `NewServer` arms among them) and the stop's token (`srvDurKeep`), the WAL area's invariant with its
           -- crash token (`srvWalKeep`), and the durable spine `member/snap` (T8, D-T7-4); (D3-2, AR-1's C3) at the
-          -- run's own WAL names (`νk = γrn.walK`, `h = γrn.wal.h`: the keep and the run describe one WAL)
-          ⌜νk = γrn.walK ∧ h = γrn.wal.h ∧
+          -- run's own WAL names (`νk = γrn.walK`, `h = γrn.wal.h`: the keep and the run describe one WAL); (D3-3,
+          -- AR-3's suggestion) and the run's node is this member's (`γrn.node = γ`, `γrn.id = id`), so that
+          -- `srvDurKeep γ id νk h`'s `rnDurInvK` is literally the running node's
+          ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧
             h.dir = srvWalDirOf cfg.DataDir' ∧ h.md = walMetaEnc id cid ∧ (cfg.DataDir', jd) ∈ h.R ∧
             (h.r, h.jr) ∈ h.R ∧ h.r ≠ cfg.DataDir' ∧ IsUnder h.r h.dir⌝ ∗
           srvDurKeep γ id νk h ∗ srvWalKeep h ∗ osSpineDur jd [go!"member", go!"snap"] J ∗

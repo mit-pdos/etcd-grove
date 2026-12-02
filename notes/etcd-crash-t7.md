@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "MG-5" at the end.** (The bullets below are MG-1's, superseded.)
+**Current: § "D3-3" at the end.** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -248,3 +248,31 @@ holds both reviews (AR-1 `/shared/tmp/ar1/verdict.md`, AR-2 `/shared/tmp/ar2/ver
 - **P4 prerequisites now:** the re-review; G2's keep-mode specs of `newRaftNode`/`raftNode.start`/`run`/`Start`
   over `srvBuiltGK` (`notes/etcd-dist-p5s.md` §6); a B4 decision (packet §5: recommended (ii), `bootstrapContract`'s
   error post giving the fresh areas back, with (i) as B4's design).
+
+## D3-3 (2026-12-02, agent D3-3 of etcd-grove-03)
+
+**START HERE.** The re-review AR-3 (`/shared/tmp/ar3/verdict.md`) REFUTED D3-2's `specG_distK` by one missing source.
+The success arm's `srvWalKeep h` holds `WalFs.walCrashTok (W := h.W)`, and no precondition supplies it:
+`walAreaFresh` lacks it, `bootOk` never mentions it, and the adequacy's only copy is dropped at
+`lib/etcdstart/WalAreas.lean:207`. **Hard stop, not fixed: the fix changes the approved `NewServer_dist`'s text.** Its
+`Hwdf ∷ wal.bootRes cfg` is `memberAreasFresh` ⊇ `walAreaFresh`, and its premise `bootstrapContract` has
+`wal.bootRes` in its precondition and `bootOk` in its post. Both are where the token must go: in the area's
+existential, so that `W` is the area's, and in `bootOk` at the opened WAL's `h`. The options are in packet §3:
+- **T1 (recommended):** `walAreaFresh` and `bootOk` gain the token, inside the restatement Upamanyu reviews anyway.
+  About 150-400 lines over 22 modules plus `bootstrap`'s proof.
+- **T2:** additive `walAreaFreshK`/`wal.bootResK`/`bootstrapContractK`, used only by `specG_distK`.
+
+Either way the generation's keep gets the token only through `srvWalKeep` (one owner).
+
+- **Done:** `specG_distK`'s arm states `γrn.node = γ ∧ γrn.id = id` (AR-3's suggestion), and its header records
+  AR-3. Nothing uses `specG_distK` (`etc/importers.py`). `etc/lean-check.py -a` is clean. No Lean outside the Spec
+  file, and no axiom, opaque or sorry.
+- **G2 (packet §4), recommendation (b):** `run`'s `errorc` exit is already refuted (a bag with `False`,
+  `srvRunFieldsAt`, D19m). The `s.stop` exit is handled by making the keep-mode stop request carry `token
+  γrn.wal.stop`: `run`'s stop bag `SP` gets the token, the deferred `r.stop()` forwards it on `stopped`, and the loop
+  takes it there instead of from `Hwl` (its only use is `onStop`'s `Close`). That is 0.5-1k lines, with no change to
+  T2's invariant or crash law, P6 or `memberKeepR`. Option (a), closing the WAL inside `rnDurInvK`, needs a
+  crash-aware `Close` or a "closed but kept" branch, re-proves T2/T5/P6, and conflicts with the stop's escrow
+  `rnStopImage` that restartN consumes: 1.5-3k lines.
+- **Next:** Upamanyu's decision on T1/T2. Then the token's threading: `WalAreas.lean:207` keeps `Hc`, `CreateSrv`
+  ties the token to the new WAL, `bootOk`, `NewServer`. Then G2 by (b), then P4.

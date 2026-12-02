@@ -5,7 +5,7 @@ axiom.** Each proposed axiom is an `abbrev … .spec : Prop` in a spec-tier modu
 The `axiom` declarations, and any Go change, wait for your decision. Paths are under
 `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/`. Sources: S0's drafts (`notes/etcd-dist-restart-axioms.md`
 §2-4; S0's modules are held on `etcd-safe-crashrestart-held/2026-11-28`). Both reviews (§3) were run on D3-1's text;
-D3-2 then fixed the refuted `specG_distK` and applied every caveat (docstrings).
+D3-2 then fixed the refuted `specG_distK` and applied every caveat (docstrings); AR-3 re-reviewed it (§3), D3-3 scoped the fix and G2 (§4).
 
 ## 1. The axioms
 
@@ -46,7 +46,8 @@ graceful stop in the dist workload, no Go change.
 | Spec | Verdict |
 |---|---|
 | `NewServer.specC_dist` (AR-1) | SOUND WITH CAVEATS (adds nothing to `specC`) |
-| `NewServer.specG_distK` (AR-1) | **REFUTED as stated** (D3-1's text); fixed by D3-2, **re-review needed** |
+| `NewServer.specG_distK` (AR-1) | **REFUTED as stated** (D3-1's text); fixed by D3-2 |
+| `NewServer.specG_distK` (AR-3, D3-2's text) | **REFUTED** (one missing source, `walCrashTok`); fix blocked on your decision (below) |
 | `Serve_distR.spec` (AR-2) | SOUND WITH CAVEATS (Condition L) |
 | `serve_dist.spec f G` (AR-2) | SOUND WITH CAVEATS (concrete `f`; needs `serve_distR` under the Go route) |
 | `GracefulStop_dist.spec G` (AR-2) | SOUND WITH CAVEATS (one opaque `G`, never `∀ G`) |
@@ -78,6 +79,41 @@ fail before `wal.Create`; (C3) nothing tied the keeps to the run's WAL names.
 - **C2:** the keeps are in the success arm only. "Keeps, or the fresh areas given back" needs `bootstrapContract`'s
   error post (a bare `⌜err ≠ nil⌝`) to return the fresh areas, the same mechanism as B4 (§5), so it goes with B4.
 
+**`specG_distK` (D3-2's text), re-review AR-3 (`/shared/tmp/ar3/verdict.md`): refuted by one missing source.** AR-1's
+three defects are fixed, and no exclusive resource is held twice. But the success arm's `srvWalKeep h` holds the WAL
+area's crash token `WalFs.walCrashTok (W := h.W)`, exclusive, at the generation `W` that `bootstrap` opened the WAL
+over, and nothing supplies it. The precondition does not have it (`walAreaFresh` has only `walUnlockedTok` and
+`walAbsent`; `bootOk` never mentions it). `NewServer` cannot mint it (`walInv` gives it only in its `crashed` branch).
+The one real copy, `walBoot0`'s at adequacy, is discarded at `lib/etcdstart/WalAreas.lean:207`. So no proof of the
+text exists. AR-3 found no route to `False`: that would need a law making two `walInv`s on one root agree on `W`, and
+there is none. Suggestion, applied by D3-3: `γrn.node = γ ∧ γrn.id = id` in the arm.
+
+**The fix needs your decision: it changes `NewServer_dist`'s text** (D3-3 stopped here). The token has to be in the
+precondition, inside the existential over the area, so that `W` is the area's. And `bootstrap`'s post has to hand it on
+at the opened WAL's `h` (today `bootOk` ties only `h.dir` to the area). Both places are inside the approved axiom's
+text: its `Hwdf ∷ wal.bootRes cfg` is `memberAreasFresh` ⊇ `walAreaFresh`, and its premise `Hboot ∷
+bootstrapContract …` has `wal.bootRes cfg` in its precondition and `bootOk` in its post. Two ways:
+- **(T1, recommended) Put it in the restated text itself.** `walAreaFresh` gains `WalFs.walCrashTok` (at `a.W`, next to
+  `walUnlockedTok`). `bootOk` gains the token at its WAL's `h.W` (or `h.toWalA` equal to the area). `WalAreas.lean:207`
+  keeps `walBoot0`'s copy, and `NewServer` hands it to `srvWalKeep`. Why `walAreaFresh` and not the sealed slot
+  `wal.bootRes`: the token belongs to the area, the area's own allocation (`WalAreas.lean`) makes it, and
+  `wal.Create`'s spec (`CreateSrv`, over `walAreaFresh`) is where it gets tied to the new WAL. Every holder of
+  `walAreaFresh` passes it through. A stronger precondition only weakens `NewServer_dist`, and `bootstrapContract`'s
+  post gains a resource the real `bootstrap` has. So it is no new claim, but it is a change to the approved text, as
+  `specG_distK` is anyway. Cost: the area's users (22 modules name `walAreaFresh`/`memberAreasFresh`;
+  the start specs `putget/putgetk Member`, `MainDeployment*`, `StartMemberDist`, `bootstrap*`, `CreateSrv`) and
+  `bootstrap`'s proof (the token framed through `Create`, the area tied to `h`). About 150-400 lines, mostly
+  mechanical.
+- **(T2) Additive, the approved text untouched.** New `walAreaFreshK`, `wal.bootResK` and `bootstrapContractK` (whose
+  post is `bootOk` with the token at its `h`, needing a `bootOk` variant that exposes `h`), used only by
+  `specG_distK` and the crash adequacy, each with a weakening law to the old one. It duplicates the bootstrap
+  contract, and it needs the same `bootstrap` proof work. It only pays if `NewServer_dist` must stay verbatim while
+  `specG_distK` is a hypothesis.
+
+Either way, the generation's own keep (`memberKeepR`; `memberGen_crash.law`'s `Keep` docstring at
+`crash/MemberGen.lean:139` lists "`walInv` with `walCrashTok`") gets the token only through `NewServer`'s
+`srvWalKeep`, never from the adequacy directly: there is one owner.
+
 **`Serve_distR`.** Attempts: a forged `Γ` with a program-owned lessor name used against a lease axiom (none applies
 at `.none`; `kvCongr` pins `lm`); a stale lessor fact at `Γ.ls mid` (no axiom mints one at `.none`); two servers on
 one name (post `True`, nothing reads `γl`); two `Serve`s for one member (each consumes an exclusive `memberUpL`);
@@ -104,13 +140,45 @@ law, never `axiom … : ∀ G, …` (the opaque enters `etc/tcb-baseline.txt`); 
 neither `serve_dist` nor `GracefulStop_dist`. The cost: `etcd_safe` does not cover HardStop's shutdown on a member
 machine (single-process, `restartN` and `restart1` do; a graceful stop's image is a crash image). The 11-26 decision
 says `etcd_safe` should cover it, so the graceful stop (§2's diff, `serve_dist`, `serve_distR`, `GracefulStop_dist`)
-is a later step if you want it there. Prerequisites of P4: the re-review of `specG_distK`, and G2's keep-mode specs.
+is a later step if you want it there. Prerequisites of P4: AR-3's fix of `specG_distK` (T1 or T2, §3: your decision), and G2's keep-mode specs by (b) below.
 
 **Lessor names: option (3).** At auth off and `.none`, each first start other than the very first allocates a
 fresh lessor name (`lease.lessorSlot_alloc`; `Hγa` is `True` at auth off) and serves with `Serve_distR`, which takes
 any `γl`. The keep slot needs no names, and no approved axiom changes. AR-2 found no refutation; it rests on
 Condition L and does not extend to `.mono`/`.revocable` or auth on. (MG-4's option (2), the names in the keep slot,
 fails on B4: `NewServer_dist` consumes `Hlslot`.)
+
+**G2, the keep mode's obligation (AR-3's faithfulness point; scoped by D3-3, not implemented).** In keep mode the
+loop runs without `token γrn.wal.stop`, but in Go every return from `EtcdServer.run` runs the deferred `s.r.stop()` →
+`onStop`, which today spends the token (`rnDurK_take`: `walHistH` and `raftState` taken out of `rnDurInvK` for
+`wal.Close` and the stop's escrow `rnStopImage`). `run` returns on two paths:
+- `s.errorc`: **already refuted by today's proofs.** `run`'s view (`srvRunFieldsAt`, `InvRunRes.lean`) has `errorc` as
+  a bag with predicate `False` (D19m), because its senders are `stopWithDelay`, which `apply` never calls, and the
+  transport, which reports nothing (`rafthttp.Transport.Start`'s axiom, D21 M2). So self-removal is not a G2 case.
+- `s.stop`: `HardStop`/`Stop` send on a bag with predicate `SP` (`False` by default; `srvStopReq` for a stoppable server,
+  R2c-4).
+
+The raft loop (`raftNode.start`) holds the token only for `onStop`'s `Close` (`raftNode__start.lean`: `Hwl`), and its
+`onStop` runs only after `run`'s deferred `r.stop()`. So the options are:
+- **(a) Close the WAL with its history inside `rnDurInvK`.** `Close` is not atomic and consumes `walHistH`, so this
+  needs two things. First, a crash-aware `Close` spec in the WAL package (T5's), or a "closing/closed but kept" third
+  branch in `rnDurBodyK` holding the closed files and `raftState`. Second, `rnDurK_crash.law` re-proved with that case
+  (a crash image of closed files, `j = |Hs|`), P6's `memberDur_crash` adapted, and `onStop` re-proved. On top of that,
+  the in-process stop's escrow (`rnStopImage`, which restartN's restart consumes) wants the same `raftState` and files
+  out of the invariant, so the restart-after-stop route would change too. Estimate: 1.5-3k lines across T2, T5, P6 and
+  restartN. It changes the proved laws.
+- **(b) Rule out a keep-mode exit, by making the stop carry the token (recommended).** In keep mode the stop request
+  carries `token γrn.wal.stop`: `run`'s stop bag at `SP := srvStopReq … ∗ token γrn.wal.stop`, `raftNode.stop`'s send on
+  `stopped` passing it to the loop, and the loop's spec taking it from `stopped` instead of from `Hwl`
+  (`rnWalTokLK`, already defined). A keep-mode holder can then stop only by spending the keep's token. That is
+  AR-3's attempt 3 ("recombine `srvBuiltG`"), for which the crash law's `rnTakenK` disjunct is the honest answer. A
+  member that never stops (route (c)'s `holdForever`) never needs it. Nothing about T2's invariant or crash law, P6 or
+  `memberKeepR` changes. Work: the keep-mode specs of `raftNode.start` (token from `stopped`), `raftNode.stop`,
+  `run` (the deferred stop forwards the token from `SP`), `Start`, and `srvStop.keep`'s `HardStop`/`Stop` (the token in
+  the request), plus `newRaftNode`'s post over `rnWalTokLK`. All of it is threading, no new invariant. Estimate:
+  0.5-1k lines (`notes/etcd-dist-p5s.md` §6 put G2 at 0.7-1.4k). Variant: move the token into `srvStop.keep` for
+  in-process mode too, so that `srvBuiltG = srvBuiltGK` and only one loop spec is needed. That is the same total post,
+  but it is a text change to the approved `NewServer_dist`/`specG`, so it is your call.
 
 ## 5. Open: a crash inside the first `NewServer` (B4), and its error arm
 
