@@ -804,17 +804,27 @@ func (e *EPaxosRMWHandler) bcastCommit(replica int32, instance int32, cmds []sta
 }
 
 // configureQuorums sets f, the failures tolerated (floor((n-1)/2): quorums of n - f, a majority),
-// and e, the fast quorum's failures (the fast quorum is n - e): Gryff's choice, n minus
-// F + (F+1)/2 when thrifty and n - 2F otherwise (F = floor(n/2)).
+// and e, the fast quorum's failures (the fast quorum is n - e). e is EPaxos*'s optimum,
+// min(f, floor((n-f+1)/2)) (Ryabinin, Gotsman, Sutra, OPODIS'25, arXiv 2511.02743, Theorem 14:
+// for n = 2f+1, the original EPaxos's optimized fast quorum f + floor((f+1)/2)), lowered until
+// Gryff's base condition holds, (n - f - e + 1) + (floor(n/2) + 1) > n: the leader and the
+// n - f - e replicas a recovery validates (l. 57's R, whose stores were at most the base after the
+// RMW's invocation) meet every majority a Gryff write completes at, so a recovered base is at
+// least every write completed before the invocation (notes/epaxos-optimized-quorum-plan.md §9.2;
+// §9.3: at n = 5 the optimum, e = 2, makes some fast commits unrecoverable). Thrifty or not: n = 2,
+// e = 0; n = 3, e = 1; n = 4, e = 1; n = 5, e = 1 (fast quorums 2, 2, 3, 4).
 func (e *EPaxosRMWHandler) configureQuorums() {
   n := e.R.N
-  F := n / 2
-  e.quorumF = (n - 1) / 2
-  if e.R.Thrifty {
-    e.fastE = n - (F + (F + 1) / 2)
-  } else {
-    e.fastE = n - 2 * F
+  f := (n - 1) / 2
+  fe := (n - f + 1) / 2
+  if fe > f {
+    fe = f
   }
+  for fe > 0 && (n - f - fe + 1) + (n / 2 + 1) <= n {
+    fe--
+  }
+  e.quorumF = f
+  e.fastE = fe
 }
 
 // fastPathQuorum is the fast quorum's size, n - e, the leader included.
