@@ -114,7 +114,7 @@ theorem swift.Replica.commonCaseFastAck.wp_proof (RC : Loc → w32 → IProp net
     isplitr
     · ipureintro; exact Hph
     ipureintro; exact Hrp
-  have hN : 1 ≤ c.N ∧ c.N ≤ 30 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
+  have hN : 1 ≤ c.N ∧ c.N ≤ 34 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
   have hbw : sp.bal bw = b ∧ 0 ≤ sint.Z bw := Hbw
   clear Hbw Hph Hrp
   wp_if_destruct
@@ -278,7 +278,7 @@ theorem swift.Replica.handleFastAck.wp_proof (RC : Loc → w32 → IProp netDist
   iunfold replica.isReplica at HN
   icases HN with ⟨%lg', %cfgp, %tbl, %pc, %fr', %nid, %ents, %γpc, %pwsl, %alsl, %latsl, %pws,
     %cwm, -, -, #HN, #Hid, -⟩
-  have hN : 1 ≤ c.N ∧ c.N ≤ 30 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
+  have hN : 1 ≤ c.N ∧ c.N ≤ 34 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
   iunfold swift.descOwnF at Hown
   icases Hown with ⟨Hown, Hocf⟩
   ihave ⟨%qe, %bw, Hbal, %Hbw, Hback⟩ := swift.descOwn_ballot $$ Hown

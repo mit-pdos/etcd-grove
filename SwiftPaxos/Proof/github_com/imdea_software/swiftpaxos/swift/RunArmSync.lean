@@ -108,7 +108,7 @@ theorem sp.syncIs_facts (E : CoPset) (hE : ↑sp.spN ⊆ E) (b : Nat) (M : sp.Sy
 /-- An `MSync`'s length bound (`cmdIs_list_len` over `syncIs_cmdIs`). -/
 theorem sp.syncIs_len (E : CoPset) (hE : ↑sp.spN ⊆ E) (b : Nat) (M : sp.SyncMsg)
     (hnd : (M.map Prod.fst).Nodup) :
-    sp.inv γ γc γm γl ∗ sp.syncIs γ b M ⊢ |={E}=> ⌜M.length ≤ 32 * 1000⌝ := by
+    sp.inv γ γc γm γl ∗ sp.syncIs γ b M ⊢ |={E}=> ⌜M.length ≤ 130 * 1000⌝ := by
   iintro ⟨#Hinv, #HM⟩
   imod sp.syncIs_cmdIs E hE b M $$ [Hinv HM] with #Hl
   · iframe Hinv HM

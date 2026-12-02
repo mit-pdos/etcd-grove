@@ -56,7 +56,7 @@ abbrev replica.New.spec : Prop :=
   ∀ (als : GoString) (id f : w64) (addrs : GoSlice) (l : List GoString) (thrifty exec lread : Bool)
     (cfgp lg : Loc) (γ : sp.Names),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.replica ∗
-      addrs ↦*□ l ∗ ⌜0 ≤ sint.Z id ∧ sint.Z id < l.length ∧ l.length ≤ 30⌝ ∗
+      addrs ↦*□ l ∗ ⌜0 ≤ sint.Z id ∧ sint.Z id < l.length ∧ l.length ≤ 34⌝ ∗
       typedPointsto (globalAddr replica.defs.LatencyConf) (go!"" : GoString) DFrac.discard }}
     (App (App (App (App (App (App (App (App (App (Val (@! replica.New)) (Val #als)) (Val #id))
       (Val #f)) (Val #addrs)) (Val #thrifty)) (Val #exec)) (Val #lread)) (Val #cfgp)) (Val #lg))

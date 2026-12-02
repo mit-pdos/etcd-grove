@@ -57,7 +57,7 @@ theorem swift.runArm_reinit (wp_NM : replica.NewMajorityOf.spec (hG := hG))
     %pws, %cwm, -, -, #HN, #Hid, -⟩
   iunfold swift.runFields at Hrf
   icases Hrf with ⟨%t, %fq, %rc, %nl, %bs, %ppsl, %pp, Ft, FFQ, Frc, Fnl, Fbs, Hnl, FPP, Hpp, %Hpp, %Hnlr⟩
-  have hN7 : x.N ≤ 30 := Hids.2.2.2.2.1
+  have hN7 : x.N ≤ 34 := Hids.2.2.2.2.1
   -- D56 N1-c: `b` is an own ballot (`RunArms.recBal`'s post), so `r` leads it
   ihave %Hobv := swift.ownBallot_val rp rr x.N me b hN7 $$ [Hrr HN Hid Hob]
   · iframe #

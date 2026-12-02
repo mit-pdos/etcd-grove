@@ -862,7 +862,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
       iunfold replica.isReplica at HN
       icases HN with ⟨%lg', %cfgp, %tbl, %pc, %fr', %nid, %ents, %γpc, %pwsl, %alsl, %latsl, %pws,
         %cwm, -, -, #HN, #Hid, -⟩
-      have hN : 1 ≤ c.N ∧ c.N ≤ 30 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
+      have hN : 1 ≤ c.N ∧ c.N ≤ 34 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
       icases Hst0 with (⟨Hown, Hocf0⟩ | ⟨Hdone, %HrL⟩)
       rotate_left
       · -- retired at a follower: the checks, then `delivered.Has(x)` is true (SWB-8's guard)
