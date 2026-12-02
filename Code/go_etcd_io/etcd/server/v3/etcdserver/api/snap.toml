@@ -11,11 +11,15 @@ translate = ["!*", "New", "Message.GetTo", "Message.CloseNotify", "Message.Close
   "snapDBFsyncSec",
   # (mustreg, 2026-11-20) metrics.go's `init.0` (`prometheus.MustRegister` of the metrics), translated:
   # proved by `etc/gen-init.py` over `MustRegister`'s spec with the names' registration rights
-  "init.0"]
+  "init.0",
+  # (KC-12, 2026-12-02) `DBFilePath` and `dbFilePath` with their bodies (retiring their axiom)
+  "Snapshotter.DBFilePath", "Snapshotter.dbFilePath"]
 imports = ["!*", "errors", "io", "github.com/prometheus/client_golang/prometheus",
   "go.etcd.io/raft/v3/raftpb",
   # (claim #34 stage 4) `New`'s `zap.NewNop`
-  "go.uber.org/zap"]
+  "go.uber.org/zap",
+  # (KC-12) `DBFilePath`'s `fileutil.ReadDir`/`Exist`, `dbFilePath`'s `Sprintf` and `Join`
+  "fmt", "path/filepath", "go.etcd.io/etcd/client/pkg/v3/fileutil", "os"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
