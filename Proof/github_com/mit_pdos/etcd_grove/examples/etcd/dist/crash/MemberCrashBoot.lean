@@ -51,6 +51,21 @@ namespace etcd_dist
 open Iris Iris.BI Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
+section lessorAlloc
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [GoLocalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+variable [go_etcd_io.etcd.server.v3.lease.Assumptions]
+
+/-- `lease.lessorSlot_alloc` at a heap's update (P4-18): stated outside `section crash`, whose local instance
+`GooseGlobalGS.gooseInvGS` makes the lemma's update not match a `HeapGS`'s goal there. -/
+theorem lessorSlot_allocH :
+    ⊢ |={⊤}=> ∃ γl : GName, ⌜γl ∉ ([] : List GName)⌝ ∗
+      ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗
+      lease.lessorSlot (Gg := hG.goose_globalGS) γl :=
+  lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
+
+end lessorAlloc
+
 /-! ## The first generation, the member's crash boot, and `EtcdBootC` by class -/
 
 section crash
@@ -114,6 +129,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (HEnv : EtcdVerifyOff)
     (Hfips : crypto.fips140.GodebugFips140Off)
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
+    (Hcok : memberClOk (memberClD c d boot))
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
@@ -183,7 +199,61 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
             (Val #lg))
         {{ RET #(); True }} := by
-      sorry
+      intro lg cv Hwf
+      haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨by unfold etcdSteps at h2; omega⟩
+      haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [h3]; unfold etcdThreads; omega⟩
+      have Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48 := ReceiptBoundLe.receiptBound_le
+      have HLv : srvLevels (GF := etcdDistGF) := by
+        unfold srvLevels; rw [h3]; unfold etcdThreads srvLevelK srvRevokeK; omega
+      obtain ⟨Hidnd, -⟩ := Hwf.idsNodup
+      have hidm' : memberIdD d i = memberId (go!"http://" ++ m.peer) d.token := ids_getD d i m hm
+      have Hdir : go!"http://" ++ m.peer ∈ dirD d (memberIdD d i) := by
+        rw [hidm', dirD_self d Hidnd i m hm]; simp
+      -- the cluster's lease mode `.none` (`memberClOk`): the serve step's lessor tie is vacuous
+      have Hlm : (c.view false).kv.lm = .none := Hcok.2.2.2.2.2.2.2.2.2.1
+      wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
+      iunfold Rg at HRg
+      icases HRg with ⟨#Hdf, Hcf', Hslot'⟩
+      iunfold memberDistFacts at Hdf
+      icases Hdf with ⟨#Hpaf, #Hat⟩
+      -- a fresh lessor name and its slot (lessor option (3))
+      imod (lessorSlot_allocH (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
+      -- the member's peer address at the cluster's raft names (`srvNet` reads no registry name)
+      ihave #Hown : httpAddrAt (Gg := hG.goose_globalGS) c.γ (memberIdD d i) m.peer $$ []
+      · iapply (peerFactAt c.γ c.γ rfl d (memberIdD d i) m.peer Hdir)
+        iexact Hpaf
+      -- the `Serve` step from `Serve_dist.specCanon` at `K = true` and the fresh `γl`
+      have hServeC : server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m (memberIdD d i)
+          .none (c.view false) := by
+        intro s ρ' E₀' γn' Hcg'
+        wp_start_folded as ⟨#Hz, Hup, #Ha⟩
+        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
+            true (fun h => False.elim (h.elim (fun h' => Bool.false_ne_true h') (fun h' => h' Hlm)))
+            (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
+        · isplitr
+          · iexact Hz
+          isplitr
+          · ipureintro; exact ⟨inferInstance, Henv.underQuota, fun _ => Henv.repliesFit, HLv, Hcg', Or.inl rfl⟩
+          isplitl [Hup]
+          · simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte]
+            rw [show c.γk.lm = .none from Hlm]
+            iexact Hup
+          iexact Ha
+        iapply HΦ; itrivial
+      -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
+      -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNS`, close at booted)
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true γl cv lg (d.members.map peerOf)
+          c.γ d (memberIdD d i) .none (c.view false) $$ [Hlh Hls Hcf' Hslot']
+      · sorry
+      iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_proofEnv)
+          server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
+          EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
+          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
+          (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 true γl cv lg d i m c.γ (memberIdD d i) .none
+          (c.view false) Hwf hm Hdir hServeC) $$ [Htok HNS]
+      · iframe; iframe #
+        iExactEq Hat; rw [members_getD d i m hm, Hcls.1]
+      iexact HΦ
     wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜d.WellFormed⌝ -∗ Rg) v d i
         (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v d i m lg hm Hfips
           (hML lg))) $$ [Htok]
