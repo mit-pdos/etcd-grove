@@ -45,7 +45,7 @@ theorem bootFs.touchData_law_holds
   icases (wal.bootRes_iff cfg).1 $$ Hb with ⟨%hw, Hma⟩
   iunfold memberAreasFresh at Hma
   icases Hma with ⟨%a, Hw, %j, %h, %hp, #Hos, #Hsh, #Hab, Hp, Hperm, Hn⟩
-  obtain ⟨hdR, hdr, hcl, hlen, hemp⟩ := hp
+  obtain ⟨hdR, hdr, hrr, hcl, hlen, hemp⟩ := hp
   letI := a.ext; letI := a.semOk; letI := a.has
   imod Fs.osNames_split a.R j (.except []) [go!".touch"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Ht, Hrest⟩
   rw [show (Fs.NameSet.except []).inter [go!".touch"] = .only [go!".touch"] by simp [Fs.NameSet.inter],
@@ -86,7 +86,7 @@ theorem bootFs.touchData_law_holds
     iexists j, hM
     iframe Hos Hsh Hab Hp Hperm HM
     ipureintro
-    refine ⟨hdR, hdr, hcl, hlen, fun c => ?_⟩
+    refine ⟨hdR, hdr, hrr, hcl, hlen, fun c => ?_⟩
     rw [hMc c]
     split
     · subst_vars; exact hTn'

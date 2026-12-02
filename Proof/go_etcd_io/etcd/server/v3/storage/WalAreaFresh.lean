@@ -100,7 +100,7 @@ the crash-aware keep row `srvKeepRow` states of the server's WAL, `(dd, jd) ∈ 
 allocates both areas over one `osSharedInv R`, `lib/etcdstart/WalAreas.lean`.) -/
 def memberAreasFresh (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF, walAreaFreshA a (srvWalDirOf d) ∗ ∃ (jd : Fs.Ino) (h : Fs.NamesH),
-    ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗
+    ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ (a.r, a.jr) ∈ a.R ∧ cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has
      iprop(Fs.osInv ∗ Fs.osSharedInv a.R ∗ Fs.osAboveInv ∗ Fs.osPathS a.R d (DFrac.own 1) jd ∗
       Fs.osCallPerm (Fs.callKey a.R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h)))

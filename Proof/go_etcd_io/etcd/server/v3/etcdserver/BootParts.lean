@@ -306,7 +306,7 @@ takes), handed through to `bootstrapStorage`'s `bootstrapNewWAL`. ((B'), 2026-12
 def bootFs.walPart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     ∃ a : WalA GF, walAreaFreshA a (srvWalDirOf cfg.DataDir') ∗
-      ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝)
+      ⌜(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) ∧ (a.r, a.jr) ∈ a.R⌝)
 
 /-- **A fresh directory `d`, wholly the caller's**, at the program's file-extension instances
 (`backend.onFs`, where `backend.fileFree` and `backend.bPath` are): `dataAreaFresh`'s shape (a clean
@@ -322,12 +322,56 @@ def bootFs.dirFresh (d : GoString) : IProp GF :=
     Fs.osPathS R d (DFrac.own 1) j ∗ Fs.osCallPerm (Fs.callKey R d) 1 ∗
     Fs.osNames j (.except []) (DFrac.own 1) h)
 
+/-- **`bootFs.dirFresh` at the roots `R`** (CS-10, tie 2): the fresh directory `d` below a root of `R`, the
+roots named (where `dirFresh` quantifies them), so that the member directory can be stated at the WAL area's
+roots (`bootFs.memberDir`). -/
+def bootFs.dirFreshAt (R : Fs.Roots) (d : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (j : Fs.Ino) (h : Fs.NamesH),
+    ⌜cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
+    Fs.osAboveInv ∗
+    Fs.osPathS R d (DFrac.own 1) j ∗ Fs.osCallPerm (Fs.callKey R d) 1 ∗
+    Fs.osNames j (.except []) (DFrac.own 1) h)
+
 /-- **The state after `TouchDirAll(cfg.MemberDir())`** (`bootstrap.go:68`; see the file header): the
 WAL's part, the member directory `DataDir/member` fresh (`MemberDir()` is
 `filepath.Join(DataDir, "member")`, `config.go:300`). (Until 2026-11-23 also the snapshot directory's
-right `snap.snapDirOwn`, now `bootstrapSnapshot`'s.) -/
+right `snap.snapDirOwn`, now `bootstrapSnapshot`'s.) (CS-10, tie 2, 2026-12-02, approved by coordinator-E for
+Upamanyu on #50) At the WAL area's roots: the WAL's part with its area `a` named (`bootFs.walPart`'s body) and
+the member directory fresh at `a.R` (`bootFs.dirFreshAt`), below the data directory's root `(DataDir, jd) ∈ a.R`;
+until then `bootFs.walPart cfg ∗ bootFs.dirFresh (DataDir/member)`, the member directory at roots of its own, so
+that `bootstrap`'s proof could not tie its spine to the WAL's roots (`srvKeepRow`). `bootFs.memberDir_parts`
+gives the old form back. The law `bootFs.touchMember.law` (unproved) must be discharged at this post by its
+proof: `TouchDirAll.spec` at the area's roots, which `wal.bootRes`'s `memberAreasFresh` shares. -/
 def bootFs.memberDir (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
-  iprop(bootFs.walPart cfg ∗ bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"]))
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    ∃ a : WalA GF, walAreaFreshA a (srvWalDirOf cfg.DataDir') ∗
+      ⌜cfg.DataDir' ≠ a.r ∧ (a.r, a.jr) ∈ a.R⌝ ∗
+      ∃ jd, ⌜(cfg.DataDir', jd) ∈ a.R⌝ ∗ bootFs.dirFreshAt a.R (path.joinModel [cfg.DataDir', go!"member"]))
+
+/-- (CS-10) `bootFs.dirFresh` at the roots `R`. -/
+theorem bootFs.dirFreshAt_dirFresh (R : Fs.Roots) (d : GoString) :
+    bootFs.dirFreshAt (GF := GF) R d ⊢ bootFs.dirFresh d := by
+  unfold bootFs.dirFreshAt bootFs.dirFresh
+  rcases hfs : backend.theFs GF with _ | c
+  · simp only [backend.onFs_none hfs]; exact .rfl
+  · simp only [backend.onFs_some hfs]
+    iintro ⟨%j, %h, Hr⟩
+    iexists R, j, h
+    iexact Hr
+
+/-- (CS-10) **The member state's parts**, the ties forgotten: the WAL's part and the member directory fresh. -/
+theorem bootFs.memberDir_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    bootFs.memberDir (GF := GF) cfg ⊢
+      bootFs.walPart cfg ∗ bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"]) := by
+  unfold bootFs.memberDir bootFs.walPart
+  iintro ⟨%hw, %a, Ha, %hg, %jd, %hjd, Hd⟩
+  isplitl [Ha]
+  · isplitr
+    · ipureintro; exact hw
+    iexists a
+    iframe Ha
+    ipureintro; exact ⟨⟨jd, hjd, hg.1⟩, hg.2⟩
+  · iapply bootFs.dirFreshAt_dirFresh $$ Hd
 
 /-- **`TouchDirAll(lg, cfg.DataDir)` on the start** (`bootstrap.go:64`; a law, see the file header):
 an error, or the start again. True of Go: the data directory exists (a root), so `TouchDirAll`

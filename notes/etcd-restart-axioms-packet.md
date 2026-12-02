@@ -199,6 +199,27 @@ snap] J` at the same `jd`: `bootFs.memberDir`'s `dirFresh (DataDir/member)` (the
 post) has roots and inode of its own, so `bootstrap`'s proof cannot tie the `TouchDirAll` posts to `jd` without
 `dirFresh` at `a.R`/`jd` too. So `srvKeepRow` (step 5, `srvKeepRowP_row`) and `specArmF` are not derived yet.
 
+**CS-10 ties (2026-12-02; approved by coordinator-E for Upamanyu on #50, 19:16Z, with the standing rule: further ties
+of this kind, precondition strengthenings or unproved `Link` hypotheses strengthened by a ghost choice the real code
+supports, are recorded here and proceed).**
+1. **Tie 1, the WAL area's root.** `memberAreasFresh d` (`storage/WalAreaFresh.lean`). Before: (B)'s row `⌜(d, jd) ∈
+   a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ …⌝`. After: `⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ (a.r, a.jr) ∈ a.R ∧ cleanAbsPath d ∧ …⌝`.
+   Adequacy (`lib/etcdstart/WalAreas.lean`, `walAreasFresh_boot`) supplies it (`hrj`). Carried: `bootFs.walPart cfg`
+   (before `⌜∃ jd, (DataDir, jd) ∈ a.R ∧ DataDir ≠ a.r⌝`, after `⌜(∃ jd, (DataDir, jd) ∈ a.R ∧ DataDir ≠ a.r) ∧
+   (a.r, a.jr) ∈ a.R⌝`) and `wal.bootOk` (its pure row gains `(h.r, h.jr) ∈ h.R`, from `h.toWalA = a`;
+   `wal.bootOk_startK` gives it out). Side note: (B) already carried `walPart`'s row (the unproved
+   `bootFsTouchMember`'s post holds `walPart`, so that law frames one more pure fact from `wal.bootRes`).
+2. **Tie 2, the member directory at the area's roots** (`bootFs.memberDir`, `etcdserver/BootParts.lean`, the post
+   of the unproved law `bootFsTouchMember` = `bootFs.touchMember.law`, a hypothesis of the server's Link). Before:
+   `bootFs.walPart cfg ∗ bootFs.dirFresh (DataDir/member)` (the member directory at roots `∃ R` of its own). After:
+   `⌜DedicatedWALDir = srvWalDirOf DataDir⌝ ∗ ∃ a, walAreaFreshA a (srvWalDirOf DataDir) ∗ ⌜DataDir ≠ a.r ∧ (a.r,
+   a.jr) ∈ a.R⌝ ∗ ∃ jd, ⌜(DataDir, jd) ∈ a.R⌝ ∗ bootFs.dirFreshAt a.R (DataDir/member)`, with `bootFs.dirFreshAt R d`
+   `dirFresh`'s body at the named roots (`dirFresh d` follows, `bootFs.dirFreshAt_dirFresh`; the old form follows,
+   `bootFs.memberDir_parts`, which `bootstrap`'s proof uses). A ghost choice the real code supports: `TouchDirAll`
+   makes `member` in the data directory, a root of the area's roots that `wal.bootRes`'s `memberAreasFresh` shares.
+   **This statement must be discharged by its proof** (whoever proves `bootFsTouchMember`: `TouchDirAll.spec` at
+   `a.R` and the data directory's root `jd`).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

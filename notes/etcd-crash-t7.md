@@ -500,3 +500,32 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   its change leaves the count the same. WIP at stop: none (`/shared/tmp/t7/cs9-wip.patch` = the committed diff).
 - **Next:** on the decision, add the root row (`WalAreaFresh.lean`, `BootParts.lean`'s `walPart`, `WalApi.lean`'s
   `bootOk`, `WalAreas.lean`), then the spine (the `dirFresh` tie), then step (5).
+
+## CS-10 (2026-12-02, agent CS-10 of etcd-grove-03): ties 1 and 2 in Lean; the spine and step 5 not started
+
+- **Tie 1** (approved #50 19:16Z): `(a.r, a.jr) ∈ a.R` in (B)'s row of `memberAreasFresh`, carried by
+  `bootFs.walPart` and `wal.bootOk` (pure row gains `(h.r, h.jr) ∈ h.R`; `bootOk_startK` gives it). Adequacy
+  `WalAreas.lean` supplies `hrj`. Packet §3, "CS-10 ties", item 1.
+- **Tie 2**: `bootFs.memberDir` (post of the unproved `bootFsTouchMember`) at the WAL area's roots: `a` named,
+  `(DataDir, jd) ∈ a.R`, `bootFs.dirFreshAt a.R (DataDir/member)` (new: `dirFresh`'s body at named roots).
+  `bootFs.memberDir_parts` gives the old form (used by `bootstrap.lean`). Packet §3 item 2 (with the "must be
+  discharged by its proof" line).
+- **Next: the spine** (designed, not written). Findings:
+  1. Fractions: `osPathS … (own 1)` holds each component's claim at `own 1`, so a discarded copy (`osSpineDur`)
+     beside it is contradictory. Split the claim `own 1 = ½ + ½` (an `osNames` fractional lemma) and discard
+     one half; every consumer downstream takes any fraction (`TouchDirAll.spec`'s parent `own qp`,
+     `RemoveMatchFile` `dq`, `bootSnap.snapDir_carve` `q`). So `dirFreshAt`'s path should be at `own ½` (or `∃ q`)
+     once the member law's post also gives the parent claim on `member` (discarded half), `h1.cur !! member = dir
+     J1`, `h1.next ≤ n`, `osCommitLb n` (the `TouchDirAll` post shape) — a further strengthening of the unproved law
+     under the standing rule (record in packet §3).
+  2. The snap half is inside `bootstrapSnapshot` (`bootstrapSnapshot.lean:87`, post `h'`, `hJ1`, `h'.next ≤ n`,
+     `Hcm`); `bootstrapSnapshot.spec` (a Link variable) must name the member dir's roots/inode
+     (`∀ R j1`, pre `dirFreshAt`-with-`j1`) and return `osSpineDur j1 [snap] J` (at `theFs` instances).
+  3. A spine variant of `osPathDur_child` (`osSpineDur j0 cs j ∗ osNames j {b} discard h ∗ osCommitLb n ⇒
+     osSpineDur j0 (cs++[b]) J`, its middle) beside the three moved lemmas; concatenation from `osSpineDur_cons/nil`.
+  4. The tie to `h`: `wal.bootOk` hides `h` (`∃ h`); the spine's `jd` must be the one in `(DataDir, jd) ∈ h.R`.
+     Recommended: `bootFs.walExist.law` restated at the named area (its proof adapts), `bootstrapStorage.spec`/
+     `bootstrapNewWAL.spec` take the area and the spine (`walPart` + `∃ jd J, ⌜(DataDir, jd) ∈ a.R⌝ ∗ osSpineDur jd
+     [member, snap] J`), and `wal.bootOk` gains the spine at `h` (`h.toWalA = a`). Instances: `a.ext` vs `theFs`'s
+     `c.S` equal by `HasExt.sem_eq` (as `FsCtx.eq`).
+  Then step 5 (`srvKeepRowP_row` in `NewServer.wp_proofGAtA_keeps`), `specArmF`.

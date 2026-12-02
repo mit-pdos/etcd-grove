@@ -247,7 +247,7 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       dsimp only [etcdWalArea]
       isplitr
       · ipureintro
-        exact ⟨hrjd, fun h => hdw h.symm, cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
+        exact ⟨hrjd, fun h => hdw h.symm, hrj, cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
             (hF d List.mem_cons_self), fun b => by rw [namesOf_except_cur]; exact hemp b⟩
       rw [Fs.callKey_eq hR hrjd (.inl rfl)]
       iframe Hos Hsh Hab Hspd Hpdd Hjd

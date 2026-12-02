@@ -742,15 +742,15 @@ the WAL it opens over the area (`wal.Create.specSrv`), for the crash-aware keep 
 token → the token at `h.W`. ((B'), 2026-12-02, approved provisionally by coordinator-E for Upamanyu on #50) And
 the WAL's root geometry, from the area `wal.Create` opened it over (`h.toWalA = a`, `bootFs.walPart`'s): the data
 directory a root of the WAL's roots (`(DataDir, jd) ∈ h.R`) other than the WAL area's root (`DataDir ≠ h.r`), the
-WAL directory below that root (`IsUnder h.r h.dir`, `walAreaFreshA`'s `InArea`), and the WAL directory the data
+WAL area's root a root of its roots (`(h.r, h.jr) ∈ h.R`, CS-10: (B)'s row), the WAL directory below that root (`IsUnder h.r h.dir`, `walAreaFreshA`'s `InArea`), and the WAL directory the data
 directory's (`DedicatedWALDir = srvWalDirOf DataDir`, until then sealed in `wal.bootRes` only): what the crash-aware
-keep row `srvKeepRow` states of the server's WAL. Old → new: no geometry → these four facts. -/
+keep row `srvKeepRow` states of the server's WAL. Old → new: no geometry → these five facts. -/
 @[no_expose] def wal.bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) : IProp GF :=
   iprop(∃ h : WalH GF, ⌜h.w = w⌝ ∗
     walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
-    ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
+    ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
       cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝)
 
 /-- **`wal.bootOk`'s intro** (claim #34 stage 4, 2026-11-25): the WAL `wal.Create` opened in the
@@ -760,7 +760,7 @@ theorem wal.bootOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (w : Loc) :
     (∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗
         walPurgeRight h ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
-        ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
+        ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
           cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝) ⊢
       wal.bootOk (GF := GF) cfg id cid w := by
   unfold wal.bootOk; exact .rfl
@@ -940,7 +940,7 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         -- (T1, 2026-12-02) the area's crash token at the WAL's generation (for `srvWalKeep`)
         (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
         -- ((B'), 2026-12-02) the WAL's root geometry (for `srvKeepRow`)
-        ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
+        ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
           cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ := by
   unfold wal.bootOk
   iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg⟩

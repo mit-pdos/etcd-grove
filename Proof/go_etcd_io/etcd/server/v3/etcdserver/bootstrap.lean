@@ -180,8 +180,7 @@ theorem bootstrap.wp_proof
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
   wp_auto
-  iunfold bootFs.memberDir at Hmd
-  icases Hmd with ⟨Hwp, Hdf⟩
+  icases bootFs.memberDir_parts cfg $$ Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
   wp_apply (hSnap cfg Hfits) $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
   · iframe Hdf; iframe #

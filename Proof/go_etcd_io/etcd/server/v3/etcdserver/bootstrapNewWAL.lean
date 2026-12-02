@@ -96,9 +96,9 @@ theorem bootstrapNewWAL.wp_proof
     iframe Ho Hpr Hct
     ipureintro
     obtain ⟨hdir, hin, -, -⟩ := Hfa
-    obtain ⟨jd, hjd, hne⟩ := Hgeo
+    obtain ⟨⟨jd, hjd, hne⟩, hrr⟩ := Hgeo
     subst Hha
-    refine ⟨Hhw, ⟨jd, hjd⟩, hne, ?_, rfl⟩
+    refine ⟨Hhw, ⟨jd, hjd⟩, hne, hrr, ?_, rfl⟩
     rw [hin.2]
     exact Or.inr ⟨go!"wal", by simp [slashB]⟩
   iapply typedPointsto_combine _ _ _ Hcnn
