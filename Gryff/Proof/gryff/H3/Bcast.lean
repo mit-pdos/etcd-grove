@@ -118,7 +118,7 @@ theorem bcastPrepare_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR
     have hlt : (((k.val + (j + 1)) % 3 : Nat) : Int) < sint.Z aS.len := by
       have : (k.val + (j + 1)) % 3 < 3 := Nat.mod_lt _ (by omega)
       have h1 := HaL.1; have h2 := HaL.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     rw [if_pos ⟨by omega, hlt⟩]
     wp_apply wp_load_slice_index aS _ (aliveList k) DFrac.discard true (by omega) $$ [HAlS] as -
     · iframe HAlS; ipureintro

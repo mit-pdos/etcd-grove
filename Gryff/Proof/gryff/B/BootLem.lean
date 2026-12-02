@@ -89,16 +89,13 @@ theorem rxCur_split (γ : ProtoNames) (i : Fin 3) :
   iintro ⟨H0, H1, H2⟩
   obtain ⟨i, hi⟩ := i
   rcases i with _ | _ | _ | i
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
+  · rw [show peers (⟨0, hi⟩ : Fin model.nR) = [1, 2] from by revert hi; decide]
     isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iframe
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
+  · rw [show peers (⟨1, hi⟩ : Fin model.nR) = [0, 2] from by revert hi; decide]
     isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iframe
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
+  · rw [show peers (⟨2, hi⟩ : Fin model.nR) = [0, 1] from by revert hi; decide]
     isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iframe
   · omega
