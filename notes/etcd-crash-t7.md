@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "CS-4" at the end (STOPPED: step 1's spine keep unsourceable), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "P4-1" at the end (STOPPED: P4 needs a crash-aware `NewServer` spec, B4), § "CS-4" (STOPPED: step 1's spine keep unsourceable), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -439,3 +439,46 @@ table per keep piece: source in today's proof, change needed). No Lean changed.
   `crash/MemberCrash.lean`'s `osPathDur_root/_child`, `osSpineDur_snoc` moved down).
 - Next after the decision: the internal exports (can start now: no trust change), then (B), then
   `NewServer.wp_proofGAtA` over `specArmF`.
+
+## P4-1 (2026-12-02, agent P4-1 of etcd-grove-03): STOPPED (a design step false in Lean)
+
+**START HERE.** P4 (`member_crash_boot`, `crash/MemberCrashBoot.lean:89`) surveyed against the canonical specs; no
+Lean changed (the `sorry` stays). Two gaps, each alone blocks the proof; both are B4 (`notes/etcd-dist-b4.md`).
+
+- **What P4 must deliver.** `Net.CrashBootWpGT etcdCQ … (serverProg d i) (memberPcD c d boot i)`
+  (`Net/Statement/DistCrashAdequacy.lean:515`): from `memberPcD L` it must produce, *at boot and separately* (`∗`),
+  the WP of `serverProg` and the crash handler `∀ L' V', crashed -∗ osInv -∗ crashRest … -∗ X L L' -∗ ownGoState ∅
+  -∗ £ 1 ={⊤}=∗ memberPcD L'`. So the handler owns only persistent things: the keep slot `memberKeepInv … L`
+  (`MemberBoot.lean:155`, `inv` of `memberKeepS`), which must hold at **every step** of the run, then `hcrash`.
+- **Gap 1: a crash inside `NewServer` (both arms).** `NewServer.specCanon_dist` (`NewServerDistCanonical.lean:471`)
+  is a plain triple. Its exclusive precondition (fresh arm: `wal.bootRes`, `raftState … init`, `nodeVacant`, the
+  snapshot map, `Hlslot`; crash arm: `srvCrashImageAt`, `bootstrapCrashContract`) is the callee's until it returns,
+  and its keep row `srvKeepRow` arrives only in the success post. During the call the slot can hold neither
+  `memberGen`'s first/restart case nor `memberKeepR`'s rows, so no `memberKeepS` exists at those steps. B4 option
+  (ii) (the error arm returns the areas) covers an error return, not a crash mid-call (packet §5 says so). The
+  restart arm has the same gap (the image is consumed by `NewServer`), which the packet's §5 did not list.
+- **Gap 2: P4's statement quantifies `KeepF KeepB KeepBc` with nothing tying them to what `NewServer` builds.**
+  At `KeepF = KeepB = KeepBc = False`, `memberKeepS ⊢ False`, so `hcrash` and `hstop` (open the slot: `▷ False`,
+  timeless) hold trivially, `hboot` does not mention them, and the handler has no source for `memberPcD L'`. So P4
+  as stated is not provable; B4 §4 makes the same point ("`KeepB := False` would make the spec claim to produce
+  `False`"). The fix is B4 §6's: fix the keeps (T10's `Kb`/`Kbc` as definitions, the first start's keep as
+  `srvKeepAt`'s `.first` phases) and restate `memberKeepS`/`memberKeepR(c)` over `srvKeepAt` (`SrvKeep.lean:201`).
+- **What would close it (options, for the coordinator):**
+  - **(A, recommended) The canonical `NewServer` spec is the crash-aware one.** Its pre adds the slot
+    `srvKeepInv γ id dd γd Kb Kbc kr γph L ∗ srvKeepPh γph ½ ph₀` (`SrvKeep.lean:238`, already defined, used by no
+    spec), the callee moves the slot's phases atomically (`.first n s e` → `.restart true`), and the plain triple
+    `specCanon_dist` becomes its corollary (allocate a slot from the pre's rows and drop it, B4 §3.1's `specG` from
+    `specGK`): one spec, no twin. Both arms. This is B4 §3's `specGK`/`specCK` folded into the one-spec plan:
+    2.5-4.5k lines (B4 §4), it changes the approved `NewServer_dist`'s text (the dist instance takes the slot), and
+    it needs T10's concrete `Kb`/`Kbc` and the crash arm's open `wp_proofC` case. Then P4: boot allocates the slot
+    (phase `.first false false false` with `raftState`, vacancy token, `∅` map; or `.restart` from P3's restart
+    allocation of `rnDurInvK`), runs `NewServer` (canonical), `Start` at `K = true` (via `isServerBuiltC_of_gapK`),
+    `Serve_dist.specCanon` at a fresh `γl` (`lease.lessorSlot_alloc`, option (3)), `holdForever`; `hstop` unused
+    under route (c).
+  - **(B) P4 over the crash-aware step as a named law now** (a `.law` in a defs module, B4's spec text), proving the
+    run's skeleton (lessor allocation, `Start`/`Serve`, `holdForever`, the handler) while (A) is done. It is a
+    second `NewServer` statement until (A) lands, so it needs the coordinator's word under the no-twins rule.
+  - **(C) Scope the class** (packet §5 (iii)): exclude a crash during `NewServer` at the trace level. Not
+    expressible in `CrashBootWpGT`/`Robust` without changing the top-level statement. Not recommended.
+- Sorries unchanged (3: `member_crash_boot`, `etcdBootCOff_holds`, `clusterStartDCC`). No axiom, opaque, build or
+  Lean change. `.lake/build` seeded from `/shared/etcd-grove-inf9e7`; no build run.
