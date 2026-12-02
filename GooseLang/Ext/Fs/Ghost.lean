@@ -1102,14 +1102,17 @@ def callResS (hL : OsGS GF) (R : Roots) (Γc : GMap Nat CallV) : IProp GF :=
 /-- A shared directory fd's read, the ghost state's and the state's, agree: not begun, done, or
 begun when the log had `r0` entries, the names of `N` returned `rs`; while no entry from `r0` on
 wrote a name of `N` in the directory `j`, those names are as the state's read has them; every name
-the read has seen is valid. -/
+the read has seen is valid; and (KC-12, 2026-12-02) an untouched name the directory has is one the
+read has seen (so a read that has returned every name it has seen can end: `IsFsStep`'s
+`"DirReadNext"` always has a success, which `NoIoErr` then picks, `dirReadNext_noErr`). -/
 def PhOkS (st : OsState) (j : Ino) : DirPhS → OsDirRead → Prop
   | .idle, .idle => True
   | .done, .done => True
   | .reading N r0 rs, .reading u s r =>
     r0 ≤ st.fs.metaLog.length ∧ (∀ b, s b = true → NameOk b) ∧
     ((∀ x (e : LogEntry), r0 ≤ x → st.fs.metaLog[x]? = some e → ∀ b, N.Mem b → ¬ e.op.Writes j b) →
-      ∀ b, N.Mem b → u b = present st j b ∧ s b = present st j b ∧ r b = decide (b ∈ rs))
+      ∀ b, N.Mem b → u b = present st j b ∧ s b = present st j b ∧ r b = decide (b ∈ rs)) ∧
+    (∀ b, u b = true → present st j b = true → s b = true)
   | _, _ => False
 
 /-- The roots' part of the tree's coherence, under the ghost map `ρ` from directories to roots:
@@ -1204,9 +1207,9 @@ theorem PhOkS.congr {st st' : OsState} {j : Ino} {x : DirPhS} {r : OsDirRead} (h
   have hp : ∀ b, present st' j b = present st j b := by
     intro b; simp [present, OsState.tree, hd, hl]
   cases x <;> cases r <;> simp only [PhOkS] at h ⊢
-  refine ⟨hl ▸ h.1, h.2.1, fun hn b hb => ?_⟩
+  refine ⟨hl ▸ h.1, h.2.1, fun hn b hb => ?_, fun b hu hpr => h.2.2.2 b hu (by rw [← hp]; exact hpr)⟩
   simp only [hp]
-  exact h.2.2 (fun x e hx he => hn x e hx (hl ▸ he)) b hb
+  exact h.2.2.1 (fun x e hx he => hn x e hx (hl ▸ he)) b hb
 
 /-- `TreeCohS` depends on the roots, the durable tree, the log, the directory fds and the calls only. -/
 theorem TreeCohS.congr {st st' : OsState} {Γdf Γc Γg} (h : TreeCohS st Γdf Γc Γg)

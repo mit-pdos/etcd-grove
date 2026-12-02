@@ -603,7 +603,7 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
     (fun st Γn hR hcoh => pathNames_of R d dqp jp Np dqn hp st Γn hR hcoh)
     (fun st hw hpn hr => hr (by
       have := pathNames_child hw hpn hb hNp; rw [hJ] at this; exact reach_of_lookup this))
-    hfr hr0 hE hE' Φ $$ Hinv Hsi Hfd Hn [Hp Hnp]
+    hfr hr0 (fun _ => True) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) hE hE' Φ $$ Hinv Hsi Hfd Hn [Hp Hnp]
   · isplitl [Hp]
     · iexact Hp
     · iexact Hnp
@@ -618,7 +618,7 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
   · ileft; iexact Hv
   · iright; ileft; iexact Hv
   · iright; iright; iexists e; iframe Hfd; ipureintro
-    exact ⟨he.1, fun h0 => he.2.2 h0, he.2.1⟩
+    exact ⟨he.1, fun h0 => he.2.2.1 h0, he.2.1⟩
 
 /-- **One step of a blind read of a shared directory fd** (no claim): a valid name, the end, or an
 errno. -/

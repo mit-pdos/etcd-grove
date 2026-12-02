@@ -360,6 +360,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
           icases osPathS_lookup hR hcoh (child d b) _ J $$ HA Hpc with %h1
           ipureintro; exact h1)
         (fun st _ hl hn => hn (reach_of_lookup hl)) hfr hr0
+        (fun _ => True) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial)
         CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hfd HJ Hpc
         as %v HJ Hpc ⟨%rr0', %hr1, %hr2, Hv⟩
       icases Hv with (⟨%c, %hv, Hfd⟩ | ⟨%hv, Hfd⟩ | ⟨%e, %hv, Hfd⟩)

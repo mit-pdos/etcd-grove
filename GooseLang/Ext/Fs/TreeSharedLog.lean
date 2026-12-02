@@ -191,6 +191,24 @@ theorem writes_cases (o : MetaOp) (j : Ino) (b : GoString) (h : o.Writes j b) :
   · exact .inl h
   · exact .inr (by simp [MetaOp.newDirs])
 
+/-- An operation's slot in `j` is a name it touches there. -/
+theorem slots_touched (o : MetaOp) (j : Ino) (b : GoString) (h : (j, b) ∈ o.slots) :
+    b ∈ o.touched j := by
+  cases o with
+  | create j0 b0 i =>
+    simp only [MetaOp.slots, List.mem_singleton, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h; simp [MetaOp.touched]
+  | mkdir j0 b0 J =>
+    simp only [MetaOp.slots, List.mem_singleton, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h; simp [MetaOp.touched]
+  | remove j0 b0 n =>
+    simp only [MetaOp.slots, List.mem_singleton, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h; simp [MetaOp.touched]
+  | rename j0 b0 j1 b1 n old =>
+    simp only [MetaOp.slots, List.mem_cons, List.mem_singleton, Prod.mk.injEq, List.not_mem_nil,
+      or_false] at h
+    rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [MetaOp.touched]
+
 theorem adds_touched (o : MetaOp) (j : Ino) (b : GoString) (h : b ∈ o.adds j) : b ∈ o.touched j := by
   cases o <;> simp only [MetaOp.adds, MetaOp.touched, List.mem_append] at h ⊢
   all_goals first | exact h | exact Or.inr h | simp at h
@@ -226,8 +244,20 @@ theorem phOkS_note {st st' : OsState} {j : Ino} {x : DirPhS} {df : OsDirFd} {o :
     | reading u s r =>
       simp only [PhOkS, hr] at h
       simp only [OsDirFd.note, hr, PhOkS]
-      obtain ⟨h1, h2, h3⟩ := h
-      refine ⟨by rw [hlog]; simp; omega, fun b hb => ?_, fun hn b hb => ?_⟩
+      obtain ⟨h1, h2, h3, h4⟩ := h
+      refine ⟨by rw [hlog]; simp; omega, fun b hb => ?_, fun hn b hb => ?_, fun b hu hpr => ?_⟩
+      rotate_left 2
+      · simp only [Bool.and_eq_true, decide_eq_true_eq] at hu
+        obtain ⟨hu, hnt⟩ := hu
+        simp only [Bool.or_eq_true]
+        left
+        by_cases hw : o.Writes j b
+        · exfalso
+          rcases hw with hsl | ⟨j0, b0, rfl⟩
+          · exact hnt (hj ▸ slots_touched o j b hsl)
+          · simp [present, htree, entry_mkdir] at hpr
+        · refine h4 b hu ?_
+          simpa only [present, htree, apply_other _ _ _ _ hw] using hpr
       · simp only [Bool.or_eq_true, decide_eq_true_eq] at hb
         rcases hb with hb | hb
         · exact h2 b hb
