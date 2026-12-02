@@ -2,12 +2,10 @@
 
 **DRAFT (the one-spec plan, `notes/etcd-one-spec-plan.md` §3; CS-2 2026-12-02): the canonical dist `Serve` spec**
 `Serve_dist.specCanon`: `Serve_dist.spec`'s text with the member's lessor name `γl` a binder (option (3), AR-2), tied
-to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ Γ.kv.lm ≠ .none` (**Condition L**: no
-axiom may read `Γ.ls`/`Γ.au` at auth off and `.none`; a change that would, such as a lease axiom at `.none`,
-mode-agnostic lease axioms or `kvCongr` dropping `lm`, re-reviews this gate), and the k8s line's guard
-`Γ.auth = true → grpcRepliesFit` (KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat).
-**Condition C** stays: auth-on serving needs `memberUpOnL … (Γ.au mid)`, so restarted auth-on members remain outside
-it. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` and its text are unchanged.** Today's
+to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ Γ.kv.lm ≠ .none` (**Condition L**, in
+the spec's docstring with its dependencies, AR-6's S1), and the k8s line's guard `Γ.auth = true → grpcRepliesFit`
+(KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat, extended by AR-6's S2). **Condition C** (in
+the docstring too) stays. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` and its text are unchanged.** Today's
 `Serve_dist.spec` is the instance `γl := Γ.ls mid` (`Serve_dist.specCanon_inst`, proved below); `Serve_distR.spec` is
 the instance at auth off and `.none` (not restated here).
 -/
@@ -37,7 +35,22 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`Serve(s, a)` on a member machine, at the member's lessor name `γl`** (DRAFT; see the file header). -/
+/-- **`Serve(s, a)` on a member machine, at the member's lessor name `γl`** (DRAFT; see the file header).
+
+**Condition L** (the lessor tie's gate, AR-2's option (3); AR-6's S1): no axiom may read `Γ.ls`/`Γ.au` at auth off and
+lease mode `.none`, so the tie `γl = Γ.ls mid` is required only at `Γ.auth = true ∨ Γ.kv.lm ≠ .none`. It rests on:
+`kvCongr` keeps `lm` (the view's lease mode is the member's, `kvCongr ρ.rd.kv Γ.kv`); `lease.bootCfg` forces
+`lm = m` (the construction's lease mode is the view's); `etcdSvcRest` has no law; and no client view or share that
+reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.none`, mode-agnostic lease axioms,
+`kvCongr` dropping `lm`, a law for `etcdSvcRest`, an ungated reader of `Γ.ls`) re-reviews this gate.
+
+**Condition C**: auth-on serving needs `memberUpOnL … (Γ.au mid)`, whose names need `authNamesFreshD` at
+`[bootState]`, so restarted auth-on members remain outside this spec (a scope edge, not a soundness issue).
+
+Open (AR-6's S4, about the approved `Serve_dist` as much as this draft): mixed clusters, where an auth-off and an
+auth-on member share raft names. If one could be built, an auth-on member's committed `AuthEnable` would falsify the
+auth-off member's never-refusing KV entries in real etcd; AR-6 believes `kvInv` and `kvInvOn` cannot both hold over
+one raft log's ghost state (unverified). -/
 abbrev Serve_dist.specCanon : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -65,6 +78,10 @@ abbrev Serve_dist.specCanon : Prop :=
       -- a watch batch), still below `grpcReplyMax` = 2^48. C3: soundness also rests on grpc's `grpcCliPI`
       -- staying opaque (no client sends raw bytes to the address) and on `etcdSvcRest` having no law; a law
       -- for an auth-off Maintenance or Auth method must be re-checked against this bound.
+      -- (AR-6's S2, 2026-12-02) The guard also covers the incarnations this spec serves beyond `Serve_dist.spec`'s:
+      -- auth-off restarts and later first starts (at their own `γl`). The argument is the same: the quota is checked
+      -- when an entry is proposed and replay re-applies the same entries, so the store stays under the quota across a
+      -- restart; AR-5's C1 (the three `serverConfig` constants) still applies.
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
