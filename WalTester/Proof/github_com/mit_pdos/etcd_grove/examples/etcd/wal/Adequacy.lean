@@ -89,7 +89,7 @@ section gen
 variable [GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions] [_root_.Perennial.log.NewModel]
+variable [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions]
 
 /-- **The right to initialize, from the empty package state** (the generation's `ownGoState ∅`). -/
 theorem tOwnInitializing_of_empty (getInit : GoString → IProp GF) :
@@ -246,8 +246,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 and the packages' assumptions, with no package initialized, the main thread only, the file extension's
 state as on disk (`FsInit`), the area and the oracle directory two distinct roots and the first boot's
 facts (`tFirst`: no WAL in the area, no oracle file), every execution with crashes of `bootWal` returns
-`#()` if it returns, has no stuck thread and no unrecovered panic. `log.NewModel` is the semantics
-assumption raft's initializer (`log.New`) needs, as in the etcd examples' closed theorems. -/
+`#()` if it returns, has no stuck thread and no unrecovered panic. -/
 theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [go.BasicIntoValInj]
     [_root_.Perennial.go_uber_org.zap.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions] [os.Assumptions]
@@ -262,7 +261,7 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     [_root_.Perennial.bufio.Assumptions] [go_etcd_io.etcd.pkg.v3.crc.Assumptions]
     [hash.crc32.Assumptions] [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions] [go_uber_org.zap.Assumptions]
     [_root_.Perennial.time.Assumptions] [_root_.Perennial.io.Assumptions]
-    [_root_.Perennial.internal.stringslite.Assumptions] [_root_.Perennial.log.NewModel]
+    [_root_.Perennial.internal.stringslite.Assumptions]
     [hPre : GooseGpreS GF] (hAbs : AbsDiskGpreS GF)
     (N T : Nat) (hN : N ≤ 2 ^ 62) (σ : state) (g : GlobalState) (e : TEnv)
     (Hlctx : σ.goState.goLctx = lctx) (Hpkgs : σ.goState.packageState = ∅)

@@ -518,7 +518,6 @@ variable [_root_.Perennial.path.filepath.Assumptions]
 variable [os.Assumptions]
 variable [syscall.Assumptions]
 variable [_root_.Perennial.errors.Assumptions]
-variable [_root_.Perennial.log.NewModel]
 
 /-- **A replica's program** (`ReplicaLinked.lean`'s `kvReplica_wp`, with `RunNodeUDP`): from the
 generation's empty package state and, if `RunNodeUDP`'s check passes (`runNodeOk`; otherwise it
@@ -765,7 +764,7 @@ def kvraftUdpClient (γ : KdNames) (rs : List GoString) : IProp GF :=
 
 variable [lctx : GoLocalContext] [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-variable [log_sem : log.NewModel] [NaInvG GF]
+variable [NaInvG GF]
 
 /-- **Every generation of replica `i + 1`** (`CrashBootWpU`, as kvraft's `kvPc_crashBoot`). -/
 theorem kvraftUdpPc_crashBoot (γ : KdNames) (γu : UdpNames) (cl : ClusterConfig) (addrs dir : GoString)

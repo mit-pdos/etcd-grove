@@ -105,7 +105,7 @@ def kvClient (γ : KdNames) (rs : List GoString) : IProp GF :=
 
 variable [lctx : GoLocalContext] [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-variable [log_sem : log.NewModel] [NaInvG GF]
+variable [NaInvG GF]
 
 /-- **Every generation of replica `i + 1`** (`CrashBootWp`): the Go context substituted, a fresh
 storage registry, then `kvRep_gen`; after a crash, the next generation's `kvPc`. -/

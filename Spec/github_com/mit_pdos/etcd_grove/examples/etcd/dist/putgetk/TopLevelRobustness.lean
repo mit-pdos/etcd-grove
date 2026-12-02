@@ -64,7 +64,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.To
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Init
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -86,7 +85,6 @@ value. -/
 def putgetK_safe.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
-    [log.NewModel]
     -- the configuration: any members' peer and client addresses
     (peers clients : List GoString)
     -- bootstrap's log at the ids etcd computes (the peers in bootstrap's order, their contexts, the log)

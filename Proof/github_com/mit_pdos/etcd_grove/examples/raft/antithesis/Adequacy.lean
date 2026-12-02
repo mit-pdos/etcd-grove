@@ -63,7 +63,6 @@ abbrev antMainSpec : Prop :=
 /-- **The harness never fails**, from `Main`'s spec (see the file header). -/
 theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-    [hLog : log.NewModel]
     (wp_Main : antMainSpec)
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)

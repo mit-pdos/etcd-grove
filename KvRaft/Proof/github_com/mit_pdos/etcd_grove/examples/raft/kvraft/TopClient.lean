@@ -52,7 +52,6 @@ variable [_root_.Perennial.internal.filepathlite.Assumptions]
 variable [_root_.Perennial.path.filepath.Assumptions]
 variable [os.Assumptions]
 variable [syscall.Assumptions]
-variable [log.NewModel]
 
 /-- **The checking client's program returns** (see the file header). -/
 theorem kvcheck_wp_program (γ : KdNames) (cl : ClusterConfig) (addrs : GoString)

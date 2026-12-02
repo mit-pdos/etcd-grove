@@ -42,7 +42,7 @@ execution of fewer than `2 ^ 63` steps no thread is stuck and none has an unreco
 def kv_porcupine_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel] (σ : state) (g : GlobalState),
+ (σ : state) (g : GlobalState),
     Robustness.Robust [] [(kvProgram, σ)] g (threads := 2 ^ 63 + 1)
       (bound := 2 ^ 63)
 
@@ -53,7 +53,7 @@ execution of fewer than `2 ^ 63` steps no thread is stuck and none has an unreco
 def raft_kvwitness_porcupine_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel] (σ : state) (g : GlobalState),
+ (σ : state) (g : GlobalState),
     Robustness.Robust [] [(kvProgramWitness, σ)] g (threads := 2 ^ 63 + 1)
       (bound := 2 ^ 63)
 

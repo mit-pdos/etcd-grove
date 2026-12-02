@@ -5793,8 +5793,6 @@ def _gen(p, cfg=None):
             if v not in vs: vs.append(v)
     for v in vs:
         A(f'variable {v}')
-    if needs_raft and '[_root_.Perennial.log.NewModel]' not in vs:
-        A('variable [_root_.Perennial.log.NewModel]')
     A('')
     A(f'namespace {p}')
     A('')

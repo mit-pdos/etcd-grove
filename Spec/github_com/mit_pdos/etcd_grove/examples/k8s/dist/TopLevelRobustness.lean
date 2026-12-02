@@ -84,7 +84,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelDef
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Net.Statement.DistDeploy
-public import Proof.log.NewModel
 public import GooseLang.Ext.Net.Ghost
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.IdIssue.Specs
@@ -111,7 +110,6 @@ def k8s_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    [log.NewModel]
     -- the deployment (checked by the programs, not a premise)
     (d : Deployment)
     -- bootstrap's log at Go's peers and contexts of the cluster; the environment premises not yet discharged

@@ -297,7 +297,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_log {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.log G :=
-  And.intro h.e_log ⟨wf_sync h, True.intro⟩
+  And.intro h.e_log ⟨wf_io h, wf_sync h, wf_sync_atomic h, True.intro⟩
 
 theorem wf_math {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math G :=
@@ -545,7 +545,7 @@ theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString →
 theorem wfO_log {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.log (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.log ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_log) ⟨wfO_sync h S hS, True.intro⟩
+    h.e_log) ⟨wfO_io h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
 theorem wfO_math {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math (gOff S G) :=

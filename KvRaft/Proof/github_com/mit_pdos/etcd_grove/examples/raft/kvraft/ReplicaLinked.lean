@@ -49,7 +49,6 @@ variable [_root_.Perennial.path.filepath.Assumptions]
 variable [os.Assumptions]
 variable [syscall.Assumptions]
 variable [_root_.Perennial.errors.Assumptions]
-variable [_root_.Perennial.log.NewModel]
 
 /-- **A replica's program** (see the file header): from the generation's empty package state and,
 if `RunNode`'s check passes (`runNodeOk`; otherwise it returns at once), the replica's address

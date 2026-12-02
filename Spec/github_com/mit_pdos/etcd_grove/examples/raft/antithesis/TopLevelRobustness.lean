@@ -77,8 +77,7 @@ covers them. No snapshots or membership changes (B3). The network drops every fo
 the harness's is pending), so the theorem does not cover forwarding.
 
 **Premises.** None but the package assumptions of the translations (`antithesis.Assumptions`, which
-includes `antithesis.check.Assumptions`) and `log.NewModel` (the model of `log.New`, which raft's
-package initializer calls), both trusted.
+includes `antithesis.check.Assumptions`), trusted.
 
 **Extensions.** `trivialExts` (`[idIssueExt]`, the request ids' issue record, whose one operation
 the program never runs), in any initial state: the program touches no file and no network.
@@ -102,7 +101,7 @@ raftpb codec registrations `pbEntryC_reg`, `pbMessageC_reg`. -/
 def raft_antithesis_robust_durable.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-    [hLog : log.NewModel] (σ : state) (g : GlobalState),
+ (σ : state) (g : GlobalState),
     Robustness.Robust [] [(antithesisProgram, σ)] g (threads := antThreadBound)
       (bound := antStepBound)
 

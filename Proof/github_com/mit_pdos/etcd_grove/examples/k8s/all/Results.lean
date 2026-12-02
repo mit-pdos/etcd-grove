@@ -85,7 +85,6 @@ bounds, with schedules it draws, and otherwise returns): in every real execution
 stuck, none has ended in a panic, and the main thread's result, if any, is `#()`. -/
 theorem k8s_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.all.Assumptions]
-    [log.NewModel]
     -- the store's cluster: `k₁` members
     (k₁ : w64) (ids : List w64) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (Hlen : ids.length = uint.nat k₁)

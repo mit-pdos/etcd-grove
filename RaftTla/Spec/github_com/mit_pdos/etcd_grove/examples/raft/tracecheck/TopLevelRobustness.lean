@@ -49,7 +49,6 @@ contract at its conf changes (`tracecheck.premises`), now from the trust-boundar
 def raft_tracecheck_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
-    [hLog : log.NewModel]
     (σ : state) (g : GlobalState),
     Robustness.Robust [] [(tracecheckProgram, σ)] g (threads := 2 ^ 31)
       (bound := 2 ^ 61 - 5)

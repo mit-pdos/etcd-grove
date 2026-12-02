@@ -79,7 +79,7 @@ local macro "bad_finish" hne:ident : tactic => `(tactic|
 
 section boot
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions] [log.NewModel]
+  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
 
 /-- The WP of `serverBootBad`, from no package initialized and the main thread's token, under any ghost state over
 the statement's local context (no file or network resource: the program returns before using one). -/

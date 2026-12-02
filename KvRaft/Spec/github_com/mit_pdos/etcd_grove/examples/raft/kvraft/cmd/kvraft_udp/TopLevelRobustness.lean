@@ -57,7 +57,6 @@ module
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.cmd.kvraft_udp.TopLevelDefs
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopLevelRobustness
 public import Robustness.Statement
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -80,8 +79,7 @@ variable [go_gctx : GoGlobalContext]
 `replicas[i].1` and runs on the machine `replicas[i].2`; the client runs on the machine `σc`. -/
 def kvraft_udp_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
+    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions],
   ∀ (cl : ClusterConfig) (dir : GoString) (replicas : List (GoString × state)) (σc : state)
     (g : GlobalState),
     (∀ a σ, (a, σ) ∈ replicas →
@@ -97,8 +95,7 @@ def kvraft_udp_robust.spec : Prop :=
 UDP. A corollary of `kvraft_udp_robust`. -/
 def kvraft_udp_robust_example.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
+    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions],
   ∀ (σ₁ σ₂ σ₃ σ₄ σ₅ σc : state) (g : GlobalState),
     (∀ σ ∈ [σ₁, σ₂, σ₃, σ₄, σ₅],
       go!"/var/lib/kvraft" ∈ (fsOf σ).fs.roots.map (·.1) ∧

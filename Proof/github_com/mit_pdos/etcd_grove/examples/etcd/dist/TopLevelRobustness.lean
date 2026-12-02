@@ -48,7 +48,6 @@ with `P d` one more hypothesis. -/
 def EtcdBootNCAt (P : Deployment → Prop) : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [log.NewModel]
     (d : Deployment) (_Hd : d.WellFormed) (_HP : P d) (σs σc σn : List state)
     (_Hp : BootPremises d σs σc σn)
     (_Hfips : crypto.fips140.GodebugFips140Off),

@@ -11,7 +11,6 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.TrivialExt
 public import Proof.runtime.Threads
-public import Proof.log.NewModel
 public import Code.github_com.mit_pdos.etcd_grove.examples.raft.antithesis
 
 @[expose] public section

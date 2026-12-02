@@ -61,9 +61,7 @@ nothing else. Their trusted semantics assume an environment, stated here in pros
 programs and of the packages they reach (kvraft, kvcheck, raft-noax's raft, `durable`, porcupine,
 lintest, gokv's `trusted_proph`, the standard library's models), the trusted `net` model, and the
 package-assumption instances the statement takes (`kvcheck.Assumptions`, which includes those of
-every package kvcheck imports, kvraft's among them;
-`log.NewModel`, the meaning of the name `log.New`, which raft's initializer calls and Perennial does not
-translate; added 2026-11-22 with the coordinator's approval: `notes/specs-only/ledger.md`).
+every package kvcheck imports, kvraft's among them).
 
 Safety only: an operation no replica ever answers keeps `Check` running (no deadline), which the
 theorem allows.
@@ -72,7 +70,6 @@ module
 
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopLevelDefs
 public import Robustness.Statement
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -96,8 +93,7 @@ no snapshot whose term and vote are unchanged split (its entries with the previo
 the new HardState), and every other one atomically (see the file header for what is not covered). -/
 def kvraft_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
+    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions],
   ∀ (cl : ClusterConfig) (dir : GoString) (replicas : List (GoString × state)) (σc : state)
     (g : GlobalState),
     (∀ a σ, (a, σ) ∈ replicas →
@@ -119,8 +115,7 @@ def exampleConfig : ClusterConfig :=
 in /var/lib/kvraft. A corollary of `kvraft_robust`. -/
 def kvraft_robust_example.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
+    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions],
   ∀ (σ₁ σ₂ σ₃ σ₄ σ₅ σc : state) (g : GlobalState),
     (∀ σ ∈ [σ₁, σ₂, σ₃, σ₄, σ₅],
       go!"/var/lib/kvraft" ∈ (fsOf σ).fs.roots.map (·.1) ∧

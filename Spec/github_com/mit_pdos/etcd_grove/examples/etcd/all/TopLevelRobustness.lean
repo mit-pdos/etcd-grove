@@ -115,7 +115,6 @@ panic. -/
 def etcd_restart_robust_single_process.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumptions]
-    [log.NewModel]
     -- restartN's cluster, `k₅` members, and restart1's one member
     (k₅ : w64) (ids₅ ps₅ : List w64) (ctxs₅ : List (List w8))
     (boot₅ : List LogEntry) (Hlen₅ : ids₅.length = uint.nat k₅)

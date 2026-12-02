@@ -38,8 +38,7 @@ The same for `MainWitness()` (2026-10-21, W4: the cluster of two voters and a wi
 - **The Go semantics** is a parameter, as in every Perennial result: `GoGlobalContext`,
   `GoLocalContext`, `go.Semantics`, the package assumptions `raft_kvwitness.Assumptions` (every name's
   translated body or Perennial's trusted model, the struct layouts, recursively for the
-  imports), and the model of `log.New` (the class `log.NewModel`, `Proof/log/NewModel.lean`), which
-  raft's initialization needs. These are the theorems' only hypotheses besides `Main`'s spec (in
+  imports). These are the theorems' only hypotheses besides `Main`'s spec (in
   `kv_adequate_of`; `AdequacyLinked.lean` discharges it) and the execution's length. (Until the
   2026-11-11 round-3 docs fix, this header also listed `context`'s two method-set facts
   `ErrorStringIsError` and `DeadlineExceededIsError`. They are no longer hypotheses and no longer
@@ -218,7 +217,6 @@ assumptions (the translated bodies behind the store's and its imports' names) an
 bundle `kvGF` provides iris-lean's non-atomic invariants (`NaInvG`). -/
 theorem kv_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel]
     (wp_Main : kvMainSpec)
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
@@ -255,7 +253,6 @@ spec: `kv_adequate_of` for `kvProgramWitness` (the store package's initializatio
 the same randomized test, and a panic unless porcupine answers `Ok`). -/
 theorem kv_witness_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel]
     (wp_MainWitness : kvMainWitnessSpec)
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)

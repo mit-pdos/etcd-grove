@@ -111,7 +111,7 @@ local macro "bad_finish" hne:ident : tactic => `(tactic|
 
 section boot
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions] [log.NewModel]
+  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
   [k8s_sem : dist.Assumptions]
 
 /-- The WP of an orchestrator machine on a malformed deployment, from no package initialized and the main

@@ -34,8 +34,7 @@ package initialization (`Init.lean`, `PkgTable.lean`, generated) and `Main`'s sp
   `proto.Marshal`'s trust-boundary spec (`tracecheck.premises_of_spec`), whose axiom `Results.lean`
   passes (the main tree's `proto.MarshalBootConfChange.wp_proof`, copied).
 - **The Go semantics** is a parameter, as in every Perennial result: `GoGlobalContext`,
-  `GoLocalContext`, `go.Semantics`, the package assumptions `tracecheck.Assumptions`, and raft's
-  initialization premise, the model of `log.New` (`log.NewModel`).
+  `GoLocalContext`, `go.Semantics`, and the package assumptions `tracecheck.Assumptions`.
 -/
 module
 
@@ -93,7 +92,6 @@ semantics): every real execution of `tracecheckProgram` (the package's initializ
 result is `#()`; no thread is stuck; no thread has ended in a panic. -/
 theorem tracecheck_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
-    [hLog : log.NewModel]
     (wp_Main : tcMainSpec)
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)

@@ -144,7 +144,6 @@ set_option maxHeartbeats 1600000 in
 /-- **Every machine's boot is safe from its share** (`member_bootK`, `client_bootK`). -/
 theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
-    [log.NewModel]
     (HEnv : EtcdVerifyOff)
     (HSM : ∀ (hG : HeapGS .hasLC putgetGF) [π : NetProtoGS]
       (S5 : etcd_dist.S5Draft (G := (putgetHeapAt hG lctx).goose_globalGS) putgetGF),

@@ -71,7 +71,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelDe
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Net.Statement.DistDeploy
-public import Proof.log.NewModel
 public import GooseLang.Ext.Net.Ghost
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.IdIssue.Specs
@@ -98,7 +97,6 @@ an unrecovered panic. -/
 def etcd_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [log.NewModel]
     -- the deployment (checked by the programs, not a premise)
     (d : Deployment)
     -- bootstrap's log at Go's peers and contexts; the environment and workload premises not yet discharged
@@ -124,7 +122,6 @@ theorem `etcd_safe` implies it. -/
 def etcd_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [log.NewModel]
     (d : Deployment)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)

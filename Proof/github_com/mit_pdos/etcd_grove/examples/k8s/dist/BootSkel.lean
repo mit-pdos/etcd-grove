@@ -78,7 +78,6 @@ def K8sBootNC : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    [log.NewModel]
     (d : Deployment) (_Hd : d.WellFormed) (σs σo σn : List state)
     (_Hp : BootPremises d σs σo σn)
     (_Hfips : crypto.fips140.GodebugFips140Off),
@@ -111,7 +110,6 @@ def K8sBootNCBad : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    [log.NewModel]
     (d : Deployment) (_Hd : ¬ d.WellFormed) (σs σo σn : List state)
     (_Hp : BootPremises d σs σo σn)
     (_Hfips : crypto.fips140.GodebugFips140Off),

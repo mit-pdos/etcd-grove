@@ -43,7 +43,6 @@ update from the deployment's addresses unset to a share per machine from which i
 def PutgetKBoot : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
-    [log.NewModel]
     (peers clients : List GoString)
     (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (_Hbl : BootLogFacts (idsOf peers) ps ctxs boot)

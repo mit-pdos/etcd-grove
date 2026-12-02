@@ -112,7 +112,6 @@ variable [go_gctx : GoGlobalContext]
 the file header). -/
 theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumptions]
-    [log.NewModel]
     (hMain : ∀ hG : HeapGS .hasLC etcdGF,
       etcd_all.MainChecked.spec (GF := etcdGF) (hG := etcdHeapAt hG lctx))
     -- restartN's cluster, `k₅` members, and restart1's one member

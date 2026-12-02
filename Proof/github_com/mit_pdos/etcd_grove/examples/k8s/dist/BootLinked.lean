@@ -42,7 +42,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
 
 section boot
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions] [log.NewModel]
+  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
   [k8s_sem : dist.Assumptions]
 
 /-- **An orchestrator machine on a well-formed deployment**, from its share as `k8s_startG` gives it. -/

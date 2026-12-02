@@ -35,7 +35,6 @@ module
 
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.TopLevelDefs
 public import Robustness.Statement
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -74,7 +73,7 @@ def etcd_wal_safe.spec : Prop :=
     [_root_.Perennial.bufio.Assumptions] [go_etcd_io.etcd.pkg.v3.crc.Assumptions]
     [hash.crc32.Assumptions] [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions] [go_uber_org.zap.Assumptions]
     [_root_.Perennial.time.Assumptions] [_root_.Perennial.io.Assumptions]
-    [_root_.Perennial.internal.stringslite.Assumptions] [_root_.Perennial.log.NewModel]
+    [_root_.Perennial.internal.stringslite.Assumptions]
     (σ : state) (g : GlobalState) (e : TEnv)
     (Hinit : FsInit (extLocal fsExt σ.world)) (hRe : (extLocal fsExt σ.world).fs.roots = e.R)
     (hr : (e.area, e.jr) ∈ e.R) (ho : (e.orDir, e.jo) ∈ e.R) (hne : e.jo ≠ e.jr)
