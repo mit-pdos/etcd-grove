@@ -129,7 +129,14 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   Against the correct map, the checker exits normally. Against a map that loses every Put, it
   panics ("a Get did not return the value of the Put before it").
 
-## The proof plan (spec-first; 2026-12-02, not started)
+## The proof plan (spec-first; 2026-12-02)
+
+**Progress** (branch `kvsimple-proof/2026-12-02`, stacked on the statement's):
+- Step 0: the package's initialization (`kvsimple/Base.lean`; `Init`/`PkgTable` from `etc/gen-init.py`).
+- Milestone 1: the hub specs compile (`KvRaft/Spec/.../kvraft/kvsimple/`, one per function, over
+  `kvsimple/Defs.lean`), each with a `wp_proof` skeleton (`sorry`).
+- Proved: `WellFormed`. Next: `propose`, `put`, `get`, `Check`, then the reconfiguration helpers,
+  `Replica` and the top level.
 
 `kvsimple_robust` (`KvRaft/Proof/…/kvraft/kvsimple/TopLevelRobustness.lean`), in the part `KvRaft`,
 from kvraft's closed theorem's machinery. Same `GF` (`kvraftGF`), the same store (raft's cluster,
