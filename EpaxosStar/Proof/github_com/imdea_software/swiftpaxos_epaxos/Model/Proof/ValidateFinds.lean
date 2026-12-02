@@ -723,7 +723,7 @@ def VFC (S : Sys C) (p : Nat) (x : InstId) (c : List C) (D : List Int)
 
 /-- **The core**: a validation by `p` from a state `σ0` agreeing with `p`'s state of a reachable
 `S` off `x` reports what `validateFinds` asks of every event of `S`. -/
-theorem core [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S : Sys C} (hR : Reachable S)
+theorem core [LawfulEpCmd C] {S : Sys C} (hR : Reachable S)
     {p : Nat} {x : InstId} {σ0 : RState C} (hF : Fx x (S.rs p) σ0) (c : List C) (D : List Int) :
     VFC S p x c D (invalidating σ0 x c D) S.evs := by
   intro y c' s' D' hxy hev hcf hD hD'
@@ -748,7 +748,7 @@ theorem core [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S : Sys C} (
     have hoc : o.cmds = some c' := by
       rcases hpay with h | ⟨h, -⟩
       · exact h
-      · rw [h] at hn; exact absurd hnop hn
+      · rw [h] at hn; exact absurd (isNop_noop (C := C)) hn
     rw [hoc] at hn
     refine Or.inl ⟨o.status, mem_invalidating hyq hyc hD hxy ho0 (Or.inl ⟨hs, c', hoc, ?_, ?_, ?_⟩)⟩
     · simpa using hn
@@ -921,7 +921,7 @@ theorem fm_nr_count {A : List (Out C)} (h : NR A) (i : Nat) :
   simp only [Out.regOf] at this
   simp [PVp, this]
 
-theorem VFP.apply [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S T : Sys C}
+theorem VFP.apply [LawfulEpCmd C] {S T : Sys C}
     (hR : Reachable S) (hI : VFP S) (hTe : T.evs = S.evs) (i : Nat) (σ : RState C)
     (os : List (Out C)) (hvo : VO (S.rs i) os) : VFP (T.apply i σ os) := by
   intro L1 L2 p x b c s D inv heq
@@ -954,7 +954,7 @@ theorem VFP.apply [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S T : S
         · cases h; rfl
         · have := hB _ h; simp [Out.regOf, Ev.regOf] at this
     cases hmid
-    have hcore := core hnop hR hF c D
+    have hcore := core hR hF c D
     intro y c' s' D' a1 a2 a3 a4 a5
     refine transport S.evs hcore y c' s' D' a1 ?_ a3 a4 a5
     -- an event of `L1` in the new part `M` would be a second pre-accept or validation of the step
@@ -987,13 +987,13 @@ theorem VFP.apply [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S T : S
       obtain ⟨rfl, rfl⟩ := hN
       exact transport L1 (hI L1 _ p x b c s D inv hS)
 
-theorem vfp_step [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S S' : Sys C}
+theorem vfp_step [LawfulEpCmd C] {S S' : Sys C}
     (hR : Reachable S) (hI : VFP S) (hs : Step S S') : VFP S' := by
   cases hs with
   | propose i alive props _ _ =>
-    exact VFP.apply hnop hR hI rfl i _ _ (Or.inl (hPropose_nv (S.rs i) alive props))
+    exact VFP.apply hR hI rfl i _ _ (Or.inl (hPropose_nv (S.rs i) alive props))
   | deliver fr to alive m rest _ _ =>
-    refine VFP.apply hnop hR hI (T := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl
+    refine VFP.apply hR hI (T := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl
       to _ _ ?_
     show VO (S.rs to) (hMsg (S.rs to) alive m).2
     cases m with
@@ -1008,13 +1008,13 @@ theorem vfp_step [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) {S S' : S
     | validateOK vm => exact VO.of_nr (hValidateOK_nr _ alive vm)
     | waiting w => exact VO.of_nr (hWaiting_nr _ alive w)
   | lose fr to m rest _ => exact hI
-  | recover i alive x _ _ _ => exact VFP.apply hnop hR hI rfl i _ _ (VO.of_nr (hRecover_nr _ alive x))
+  | recover i alive x _ _ _ => exact VFP.apply hR hI rfl i _ _ (VO.of_nr (hRecover_nr _ alive x))
   | beLeader i _ => exact hI
 
-theorem vfp_reachable [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) :
+theorem vfp_reachable [LawfulEpCmd C] :
     ∀ S : Sys C, Reachable S → VFP S :=
   reachable_induction _ (fun t L1 L2 p x b c s D inv h => by simp [Sys.init] at h)
-    (fun _ _ hR hI hs => vfp_step hnop hR hI hs)
+    (fun _ _ hR hI hs => vfp_step hR hI hs)
 
 theorem vfp_validateFinds {S : Sys C} (h : VFP S) : validateFinds S := by
   intro p x y b c s D inv c' s' D' i j hxy hij hj hi hcf hD hD'
@@ -1034,10 +1034,10 @@ theorem vfp_validateFinds {S : Sys C} (h : VFP S) : validateFinds S := by
 end VF
 
 open VF in
-/-- **`validateFinds`** (Lemma 9, an `Inv` conjunct) holds of every reachable system, for a command
-type whose `noop` is a Nop (`isNop`, as Go's `state.NOOP()`). -/
-theorem validateFinds_reachable [LawfulEpCmd C] (hnop : isNop (noop : List C) = true) (S : Sys C)
+/-- **`validateFinds`** (Lemma 9, an `Inv` conjunct) holds of every reachable system (the command
+law `noop_isNone` makes `noop` a Nop, as Go's `state.NOOP()`). -/
+theorem validateFinds_reachable [LawfulEpCmd C] (S : Sys C)
     (hR : Reachable S) : validateFinds S :=
-  vfp_validateFinds (vfp_reachable hnop S hR)
+  vfp_validateFinds (vfp_reachable S hR)
 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
