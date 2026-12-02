@@ -78,7 +78,6 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque metadata.transportMDRaw
 opaque noRefusalAt
 opaque pbModelOf
 opaque peer.transportPeer

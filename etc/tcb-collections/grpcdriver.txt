@@ -27,7 +27,6 @@ axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
 axiom grpcWrotePeer
 axiom metadata.AppendToOutgoingContext.wp_proof
-axiom metadata.FromIncomingContext.wp_proof
 axiom pbStringValueRT_repReg
 axiom pbStringValueST_repReg
 axiom pbStringValueST_reqReg
@@ -43,7 +42,6 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque metadata.transportMDRaw
 opaque noRefusalAt
 opaque peer.transportPeer
 opaque streamRepModelOf
