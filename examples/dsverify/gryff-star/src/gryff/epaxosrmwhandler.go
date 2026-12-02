@@ -93,6 +93,10 @@ type LeaderBookkeeping struct {
   depReadTime       []time.Time
   numReplicasExecuted int32
   repliedClient bool
+  // gryff-star (Γ2): the leader's initial attributes (originalDeps, originalSeq, originalBase),
+  // which the fast rule compares each reply with (EPaxos*'s initDep, Fig. 3 l. 22)
+  originalSeq   int32
+  originalBase  gryffproto.ValTag
 }
 
 type ExecuteOverwrite struct {
@@ -1147,7 +1151,7 @@ func (e *EPaxosRMWHandler) startPhase1(replica int32, instance int32, ballot int
     deps,
     base,
     &LeaderBookkeeping{proposals, 0, 0, true, 0, 0, 0, deps, []int32{-1, -1, -1, -1, -1}, nil, false, false, nil, 0, time.Time{},
-      time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false},
+      time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, seq, base},
     0, 0, nil, instance, replica,
     ballot} // fix (G16): the proposer's value, at its ballot
 
@@ -1185,7 +1189,7 @@ func (e *EPaxosRMWHandler) startPhase1(replica int32, instance int32, ballot int
       e.maxSeq,
       deps,
       gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
-      &LeaderBookkeeping{nil, 0, 0, true, 0, 0, 0, deps, nil, nil, false, false, nil, 0, time.Time{}, time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false},
+      &LeaderBookkeeping{nil, 0, 0, true, 0, 0, 0, deps, nil, nil, false, false, nil, 0, time.Time{}, time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, 0, gryffproto.ValTag{}},
       0,
       0,
       nil,
@@ -1390,20 +1394,24 @@ func (e *EPaxosRMWHandler) handlePreAcceptReply(pareply *gryffproto.PreAcceptRep
 
   inst.lb.preAcceptOKs++
 
-  var equal bool
+  // gryff-star (Γ2): the fast rule is EPaxos*'s (Fig. 3 l. 22): every reply equal to the initial
+  // attributes, the base included and compared for equality (a reply with an older or a newer
+  // base is unequal); the union (seq and deps by max, the base by its tag) is what the slow path
+  // accepts. Before, a reply counted as equal unless it raised the merged attributes (an older
+  // base, or deps below the merge, was equal), and when thrifty the first reply's equality was
+  // ignored (nonissues/gryff-epaxos-thrifty-fast-path-older-base)
+  equal := pareply.Seq == inst.lb.originalSeq && pareply.Deps == inst.lb.originalDeps &&
+    pareply.Base == inst.lb.originalBase
   dlog.Printf("[%d.%d] before inst.Deps=%v, reply.Deps=%v.\n", pareply.Replica, pareply.Instance, inst.Deps, pareply.Deps)
-  inst.Seq, inst.Deps, equal = e.mergeAttributes(inst.Seq, inst.Deps, pareply.Seq, pareply.Deps)
+  inst.Seq, inst.Deps, _ = e.mergeAttributes(inst.Seq, inst.Deps, pareply.Seq, pareply.Deps)
   if pareply.Base.T.GreaterThan(inst.Base.T) {
     gooseCopy7 := pareply.Base // verification workaround (T1): copy through a local
     inst.Base = gooseCopy7
-    equal = false
   }
   dlog.Printf("[%d.%d] after inst.Deps=%v.\n", pareply.Replica, pareply.Instance, inst.Deps)
-  if (e.R.N <= 3 && !e.R.Thrifty) || inst.lb.preAcceptOKs > 1 {
-    inst.lb.allEqual = inst.lb.allEqual && equal
-    if !equal {
-      conflicted++
-    }
+  inst.lb.allEqual = inst.lb.allEqual && equal
+  if !equal {
+    conflicted++
   }
 
   allCommitted := true
@@ -1942,11 +1950,11 @@ func (e *EPaxosRMWHandler) startRecoveryForInstance(replica int32, instance int3
   inst := e.InstanceSpace[replica][instance]
   if inst.lb == nil {
     inst.lb = &LeaderBookkeeping{nil, -1, 0, false, 0, 0, 0, nildeps, nil, nil, true, false, nil, 0, time.Time{}, time.Time{},
-      time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false}
+      time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, 0, gryffproto.ValTag{}}
 
   } else {
     inst.lb = &LeaderBookkeeping{inst.lb.clientProposals, -1, 0, false, 0, 0, 0, nildeps, nil, nil, true, false, nil, 0,
-      time.Time{}, time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false}
+      time.Time{}, time.Time{}, time.Time{}, make([]time.Time, len(e.R.PeerAddrList)), 0, false, 0, gryffproto.ValTag{}}
   }
 
   // fix (G16, G42): the candidate records the ballot at which the copy adopted its value (vbal),
