@@ -246,6 +246,26 @@ theorem recStep_unknown (c : RecC) (num wt : Nat) (bs : List w8)
     · exact absurd ((known_rec num wt).1 hk) h
   simp only [this, Bool.false_eq_true, ite_false]
 
+/-- What `recStep` leaves is a suffix of its input. -/
+theorem recStep_drop {c c' : RecC} {num wt : Nat} {bs r : List w8}
+    (h : recStep c num wt bs = some (c', r)) :
+    r = bs.drop (bs.length - r.length) ∧ r.length ≤ bs.length := by
+  unfold recStep at h
+  split at h
+  · cases hk : Wire.readKnown wt bs with
+    | none => simp [hk] at h
+    | some p =>
+      simp only [hk, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.readKnown_drop (v := p.1) (by rw [hk]),
+        Nat.le_of_lt (Wire.readKnown_suffix (v := p.1) (by rw [hk]))⟩
+  · cases hk : Wire.skipE 10001 num wt bs with
+    | none => simp [hk] at h
+    | some r' =>
+      simp only [hk, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
+
 end WalEnc
 
 open WalEnc

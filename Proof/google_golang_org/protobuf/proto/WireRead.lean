@@ -661,6 +661,47 @@ theorem skip_inv : ∀ (fuel g num wt : Nat) (bs r : List w8), skip fuel g num w
     · rw [skip_scalar _ _ _ _ _ h3] at h
       exact skipScalar_inv h
 
+theorem skip_drop {fuel g num wt : Nat} {bs r : List w8} (h : skip fuel g num wt bs = some r) :
+    r = bs.drop (bs.length - r.length) := by
+  obtain ⟨v, hv, -⟩ := skip_inv fuel g num wt bs r h
+  exact drop_of_append hv
+
+theorem readKnown_drop {wt : Nat} {bs r : List w8} {v : FVal} (h : readKnown wt bs = some (v, r)) :
+    r = bs.drop (bs.length - r.length) := by
+  unfold readKnown at h
+  split at h
+  · cases hv : readVarint bs with
+    | none => simp [hv] at h
+    | some p =>
+      simp only [hv, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact readVarint_drop (v := p.1) (by rw [hv])
+  · cases hv : readFixed 8 bs with
+    | none => simp [hv] at h
+    | some p =>
+      simp only [hv, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      obtain ⟨hk, -, hr⟩ := readFixed_some (x := p.1) (r := p.2) (by rw [hv])
+      rw [hr, List.length_drop]; congr 1; omega
+  · cases hv : readLen bs with
+    | none => simp [hv] at h
+    | some p =>
+      simp only [hv, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      obtain ⟨m, r0, hv0, hm, -, hr⟩ := readLen_some (body := p.1) (r := p.2) (by rw [hv])
+      have hd := readVarint_drop hv0
+      have hs := readVarint_suffix hv0
+      rw [hr, hd, List.drop_drop, List.length_drop]
+      congr 1; omega
+  · cases hv : readFixed 4 bs with
+    | none => simp [hv] at h
+    | some p =>
+      simp only [hv, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      obtain ⟨hk, -, hr⟩ := readFixed_some (x := p.1) (r := p.2) (by rw [hv])
+      rw [hr, List.length_drop]; congr 1; omega
+  · simp at h
+
 theorem known_false_routed {s : FieldSchema} {num wt : Nat} (h : known s num wt = false) :
     Routed s num wt := by
   intro p hp h1 h2
