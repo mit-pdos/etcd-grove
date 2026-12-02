@@ -35,6 +35,103 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
+/-! ## Parsing a header block (`cutString`, `readHeaderBlock`) -/
+
+/-- **The number a big-endian `uint32` encodes** (`binary.BigEndian.Uint32`): of the first four
+bytes. -/
+def be32v (q : List w8) : Nat := uint.nat (leToU32 (q.take 4).reverse)
+
+theorem be32v_lt (q : List w8) : be32v q < 2 ^ 32 := by
+  unfold be32v; have := (leToU32 (q.take 4).reverse).isLt; simpa using this
+
+theorem be32v_be32 (n : Nat) (rest : List w8) (h : n < 2 ^ 32) : be32v (be32 n ++ rest) = n := by
+  unfold be32v
+  have hb : be32 n = (u32Le (W32 n)).reverse := by
+    rw [u32Le_reverse]; congr 1; simp [uint.nat]; omega
+  rw [List.take_left' (by simp), hb, List.reverse_reverse, u32Le_to_word]
+  simp [uint.nat]; omega
+
+theorem be32_be32v (q : List w8) (h : q.length = 4) : be32 (be32v q) = q := by
+  unfold be32v
+  rw [List.take_of_length_le (by omega), ← u32Le_reverse, leToU32_le _ (by simp [h]),
+    List.reverse_reverse]
+
+/-- **`cutString`'s parse**: a length-prefixed string and what follows it, if `p` has them. -/
+def cutStr (p : List w8) : Option (GoString × List w8) :=
+  if p.length < 4 then none
+  else if p.length - 4 < be32v p then none
+  else some ((p.drop 4).take (be32v p), p.drop (4 + be32v p))
+
+theorem cutStr_enc (x rest : List w8) (h : x.length < 2 ^ 32) :
+    cutStr (be32 x.length ++ x ++ rest) = some (x, rest) := by
+  unfold cutStr
+  rw [List.append_assoc, be32v_be32 _ _ h]
+  simp only [List.length_append, be32_length]
+  rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
+  simp [List.drop_append, List.take_append]
+
+/-- **The fields' parse** (`readHeaderBlock`'s loop): `c` fields, each two length-prefixed strings,
+and nothing after them. -/
+def parseFields : Nat → List w8 → Option (List (GoString × GoString))
+  | 0, p => if p = [] then some [] else none
+  | c + 1, p => match cutStr p with
+    | none => none
+    | some (k, r) => match cutStr r with
+      | none => none
+      | some (v, r') => (parseFields c r').map ((k, v) :: ·)
+
+/-- **A header block's parse**, from its bytes after its length (`readHeaderBlock`: the count,
+then the fields). -/
+def parseBlock (q : List w8) : Option (List (GoString × GoString)) :=
+  if q.length < 4 then none else parseFields (be32v q) (q.drop 4)
+
+theorem parseFields_enc : ∀ (fs : List (GoString × GoString)) (rest : List w8),
+    (∀ f ∈ fs, f.1.length < 2 ^ 32 ∧ f.2.length < 2 ^ 32) →
+    parseFields fs.length ((fs.map fieldBytes).flatten ++ rest) =
+      if rest = [] then some fs else none
+  | [], rest, _ => by simp [parseFields]
+  | f :: fs, rest, hb => by
+    have ⟨h1, h2⟩ := hb f (by simp)
+    simp only [List.length_cons, List.map_cons, List.flatten_cons, parseFields, fieldBytes,
+      List.append_assoc]
+    rw [show be32 f.1.length ++ (f.1 ++ (be32 f.2.length ++ (f.2 ++
+        ((fs.map fieldBytes).flatten ++ rest)))) =
+        be32 f.1.length ++ f.1 ++ (be32 f.2.length ++ (f.2 ++ ((fs.map fieldBytes).flatten ++ rest)))
+        by simp, cutStr_enc _ _ h1]
+    simp only
+    rw [show be32 f.2.length ++ (f.2 ++ ((fs.map fieldBytes).flatten ++ rest)) =
+        be32 f.2.length ++ f.2 ++ ((fs.map fieldBytes).flatten ++ rest) by simp, cutStr_enc _ _ h2]
+    simp only
+    rw [parseFields_enc fs rest (fun g hg => hb g (by simp [hg]))]
+    split <;> simp
+
+/-- The bytes of a header block's fields. -/
+theorem fieldsBytes_length (fs : List (GoString × GoString)) :
+    ((fs.map fieldBytes).flatten).length = (fs.map fun f => 8 + f.1.length + f.2.length).sum := by
+  induction fs with
+  | nil => simp
+  | cons f fs ih =>
+    simp only [List.map_cons, List.flatten_cons, List.length_append, List.sum_cons, ih, fieldBytes,
+      be32_length]
+    omega
+
+/-- **A well-formed header block parses to its fields**: its bytes after the kind are its length
+`q.length` and `q`, which `parseBlock` parses back. -/
+theorem headerBlock_parse (k : w8) (fs : List (GoString × GoString)) (h : headOk fs) :
+    ∃ q, headerBlock k fs = k :: (be32 q.length ++ q) ∧ 4 ≤ q.length ∧ q.length < 2 ^ 32 ∧
+      parseBlock q = some fs := by
+  refine ⟨be32 fs.length ++ (fs.map fieldBytes).flatten, ?_, ?_, ?_, ?_⟩
+  · simp only [headerBlock, List.length_append, be32_length, fieldsBytes_length, List.cons_append,
+      List.append_assoc]
+  · simp
+  · simp only [List.length_append, be32_length, fieldsBytes_length]; exact h
+  · unfold parseBlock
+    rw [ite_eq_right_of_eq_false _ _ (eq_false (by simp)), be32v_be32 _ _ (headOk_length h)]
+    simp only [List.drop_left' (be32_length _)]
+    rw [← List.append_nil ((fs.map fieldBytes).flatten),
+      parseFields_enc fs [] (headOk_field h)]
+    simp
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
