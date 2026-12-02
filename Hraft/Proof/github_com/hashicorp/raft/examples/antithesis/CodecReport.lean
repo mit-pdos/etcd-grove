@@ -357,7 +357,7 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Str
-      rw [getTag_encStr a1 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Str, Hr, Hback2⟩
       subst Hok
@@ -695,7 +695,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr FType
-      rw [getTag_encStr a1 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, FType, Hr, Hback2⟩
       subst Hok
@@ -748,7 +748,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Value
-      rw [getTag_encStr a2 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Value, Hr, Hback2⟩
       subst Hok
@@ -3175,7 +3175,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr E
-      rw [getTag_encStr a2 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, E, Hr, Hback2⟩
       subst Hok
@@ -3228,7 +3228,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Node
-      rw [getTag_encStr a3 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a3 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Node, Hr, Hback2⟩
       subst Hok
@@ -3387,7 +3387,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr VoteFor
-      rw [getTag_encStr a6 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a6 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, VoteFor, Hr, Hback2⟩
       subst Hok
@@ -3705,7 +3705,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Key
-      rw [getTag_encStr a12 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a12 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Key, Hr, Hback2⟩
       subst Hok
@@ -4000,7 +4000,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Role
-      rw [getTag_encStr a18 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a18 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Role, Hr, Hback2⟩
       subst Hok
@@ -4053,7 +4053,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Kind
-      rw [getTag_encStr a19 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a19 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Kind, Hr, Hback2⟩
       subst Hok
@@ -4106,7 +4106,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Peer
-      rw [getTag_encStr a20 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a20 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Peer, Hr, Hback2⟩
       subst Hok
@@ -4159,7 +4159,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Src
-      rw [getTag_encStr a21 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      rw [getTag_encStr a21 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Src, Hr, Hback2⟩
       subst Hok
