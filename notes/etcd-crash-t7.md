@@ -186,3 +186,47 @@ opaque or new law.
   instance; the restart case (`memberGen_crash_law_holds`) still uses `hB1`/`hB1n`/`dbCrash` (d6 §2's swap to this law
   would follow the stopped case's script).
 
+
+## D3-1 (2026-12-02, agent D3-1 of etcd-grove-03)
+
+**START HERE.** The D3 restart line's interim axioms are compiled as spec-tier definitions, with no `axiom` or
+`opaque`. The packet for Upamanyu is `notes/etcd-restart-axioms-packet.md` (for #50; §3 "Review verdicts" is a
+placeholder). Build `20261202-004717-422620` (the five modules) is green; `etc/lean-check.py -a` is clean; the tier
+check is ok. Sorries are unchanged (3).
+
+- **Modules:** `Spec/.../etcd/dist/`:
+  - `NewServerCDist` (`NewServer.specC_dist`);
+  - `ServeDistR` (`Serve_distR.spec`);
+  - `GracefulStopDist` (`GracefulStop_dist.spec G`);
+  - `ServeK` (`serve_dist.spec f G`, over the function value `f` until `server.serve` exists);
+  - `NewServerDistK` (`NewServer.specG_distK`, the proposed restatement of `NewServer_dist`; the approved axiom
+    is untouched).
+
+  Changes from the drafts are in the packet §1. In short:
+  - S0's opaque `grpcServing` is the parameter `G`;
+  - the binders follow today's `Serve_dist` and `specC`;
+  - the keep pieces are under their `SrvKeep.lean` names;
+  - **the draft's duplicate `nodeCrashTok` is dropped** (a draft defect: two arms' tokens).
+- **For the axiom review:** §1.5's open question, P5s's G1. Can `specG_distK`'s keeps (`rnDurInvK`'s live body:
+  `raftState`, `walHistH`) be combined with `srvBuiltG`'s in-process loop state?
+- **`server.serve`:** it touches only our workload `examples/etcd/dist/server` (draft diff in packet §2). The case
+  is that the workload does not exercise etcd's stop path, not a bug. Recommended: route (c), P4 over today's
+  program with no Go change, which needs neither `serve_dist` nor `GracefulStop_dist`. The graceful stop is a later
+  step if Upamanyu wants it in `etcd_safe`.
+- **P4 scope (`member_crash_boot`, not started).** Under (c) it takes these hypotheses:
+  - `NewServer.specG_distK` at `on = false`, the compaction mode of the class;
+  - `NewServer.specC_dist`;
+  - `Serve_dist.spec`, `Serve_distR.spec`;
+  - and those it has now (`hboot`, `hstop`, `hcrash`).
+
+  It also needs:
+  - **B4:** a crash inside the first `NewServer` must give `memberFirst` back. `NewServer_dist` is a triple, so
+    its exclusive precondition is the callee's until it returns. This is open, and it is a coordinator decision.
+  - **`memberNamesShare`:** MG-4's option (2), the names in the generation's keep slot, **fails on B4 the same
+    way**: `NewServer_dist` consumes `Hlslot`, so the slot cannot get the names back after a crash inside the call.
+  - **Proposed option (3), auth off and `.none`:** each first start other than the very first allocates a fresh
+    lessor name (`lease.lessorSlot_alloc`, `LessorSlot.lean`; at auth off `Hγa` is `True`) and serves with
+    `Serve_distR`, which accepts any `γl` at `.none`. The keep slot needs no names, and no approved axiom changes.
+    This needs the coordinator's agreement, since coordinator-E said to try (2).
+- **Next:** coordinator-E posts the packet; the `axiom` reviews (a separate step); then P4 over the `.spec`s as
+  hypotheses.
