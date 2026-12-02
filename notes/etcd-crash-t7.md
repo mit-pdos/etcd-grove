@@ -928,3 +928,35 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   credits, (b)).
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Build: not rerun (only `etc/tier-linking.txt`
   changed, no Lean file); TCB unchanged (no Lean change since P4-12's 20261202-211353-4132783).
+
+## P4-14 (2026-12-02, agent P4-14 of etcd-grove-03): STOPPED before Lean (item (c)'s crash law needs what does not exist)
+
+**START HERE.**
+- **Done:** nothing in Lean (items (a), (b), (d) not started: they depend on (c), which decides `hcrash`'s keep).
+- **Stopped (a design step false in Lean today): the crash law from the untouched `memberGen` of `L` to that of `L'`
+  cannot be proved with the existing lemmas.** `memberGen` = `clusterFacts ∗ (memberFirst ∨ memberRestart)`
+  (`crash/MemberGen.lean:99`); the two arms hold per-generation file-system ownership with no invariant or crash token:
+  - first: `memberFirst`'s `wal.bootRes cfg` = `memberAreasFresh cfg.DataDir'` (`storage/WalAreaFresh.lean:101`):
+    `osInv`, `osSharedInv`, `osPathS … (own 1)`, `osCallPerm … 1`, `osNames jd (.except []) (own 1) h` with `h` empty,
+    all at `L`'s `gooseOsGS`, plus `walAreaFreshA`. No lemma takes a plain names claim of an empty directory across
+    a crash (P6's tree steps `crashRest_treeWf'`/`crashRest_treeS'`/`osPathDur_lookup` need `osSharedInv` and a
+    durable path, and give the new tree's `osShared` whole, not a fresh area carved out of it as `WalAreasInit` does
+    from start resources);
+  - restart: `memberRestart`'s `srvCrashImage` (`InvCrashImage.lean:114`): `srvFilesCH` = `walFilesC` (its crash
+    lemma `walFilesC_crash`, `WalRecsCrash.lean:175`, needs `walCrashWal`, i.e. the area's `walInv` with its crash
+    token, which the image does not hold: P4-5's "forced change 2") and `backend.fileHolds` (only the durable
+    `fileHoldsMDur(C)_crash` exist), plus `snapDirKeep` (has its token: fine) and `memberRestartFacts` (persistent).
+  Both are exactly what B4 (`memberFirstCrash.law`, `MemberCrash.lean:810`) states for the slot's `.preRaft` phases:
+  a named hypothesis of T7/P6, proved nowhere ("Needs T3 and T8's boot"). The pre-boot crash is B4's case with the
+  slot not yet allocated; proving it here is proving B4's core.
+- **Recommendation (for etcd-grove-03):** (1) fold the pre-boot case into `KeepF`: `memberKeepFOf … L` gains the
+  disjunct `memberGen (hG := ⟨G, atCtx L⟩) C cfg id` (untouched), so `memberKeepS`, `hcrash` and P6 are unchanged in
+  shape and B4's instance at `memberKeepFOf` carries the new case (the same conclusion `memberFirst ∨ memberRestart`
+  from `memberGen`'s own arms; its first arm is B4's first-start case before any write); `memberKeepS_of_srvKeepAt`
+  would then need one more `ileft`/`iright` per case (not done). Or (2) a separate named law `memberGenCrash.law` (untouched `memberGen`
+  of `L` ⊢ that of `L'`, B4's hypotheses) as a new hypothesis of P6 beside `hB4`, and the disjunct in `memberKeepS`
+  as decided. (1) is smaller (no new law); (2) keeps B4's text. Either way the generation slot of (a) holds
+  `memberGen ∨ booted γt` and the handler's unbooted arm gives `memberKeepS` by the new disjunct (with the slot's
+  `£ 1`; the handler's `£ 1` strips the later of `inv`).
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Build not rerun (no Lean change since P4-12's
+  20261202-211353-4132783); TCB unchanged.
