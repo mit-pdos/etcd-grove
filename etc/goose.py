@@ -2807,8 +2807,9 @@ PROJECTS = [
                     "github.com/mit-pdos/gokv=", "os=", "syscall=",
                     "io/fs=", "internal/poll=", "internal/syscall=", "path/filepath=",
                     "internal/filepathlite="],
-        # the store and its checker; not the commands (cmd/, driver/), which only run them
-        packages=[".", "./kvcheck"],
+        # the store, its checker and the simple workload (kvsimple); not the commands (cmd/,
+        # driver/), which only run them
+        packages=[".", "./kvcheck", "./kvsimple"],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "raft", "kvraft")],
     ),
     Project(
