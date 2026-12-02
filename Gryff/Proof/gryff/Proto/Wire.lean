@@ -44,6 +44,8 @@ namespace Perennial.gryff
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! Replica node `k`'s peer-and-client address `portAddr k` and the list `replicaAddrs`: the
@@ -81,12 +83,12 @@ instance nodeIdIs_persistent' (γp : ProtoNames) (k : Nat) (id : w64) :
 /-- The replica id of the replica at port address `a` is `id` (persistent; the registry's). -/
 @[irreducible] def portId (γ : GryffNames GF) (a : GoString) (id : w32) :
     IProp GF :=
-  iprop(∃ k : Nat, ⌜k < 3 ∧ a = portAddr k⌝ ∗ nodeIdIs γ.proto k (W64 (uint.Z id)))
+  iprop(∃ k : Nat, ⌜k < model.nR ∧ a = portAddr k⌝ ∗ nodeIdIs γ.proto k (W64 (uint.Z id)))
 /-- Replica `id` of the deployment dials the replica at port address `a` (persistent; the
 registry's: `id` is greater than `a`'s replica's id). -/
 @[irreducible] def peerRole (γ : GryffNames GF) (a : GoString) (id : w32) :
     IProp GF :=
-  iprop(∃ dst : w32, portId γ a dst ∗ ⌜uint.Z dst < uint.Z id ∧ uint.Z id < 3⌝)
+  iprop(∃ dst : w32, portId γ a dst ∗ ⌜uint.Z dst < uint.Z id ∧ uint.Z id < model.nR⌝)
 /-- Gryff client id `hs` is used for connection `cid` only (persistent): the client-id map's
 element, bound for good (H-U4-8). -/
 @[irreducible] def clientConnAt (γ : GryffNames GF) (hs : w32) (cid : Nat) :
