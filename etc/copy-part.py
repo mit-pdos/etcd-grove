@@ -359,7 +359,9 @@ EPAXOS_STAR_COPY = [
     "wire.Results",
     # (§12.6 step 3) the E copies whose closure reaches neither the ghost bridge (`Interface.EpaxosGhost`,
     # through `Interface.Registry`) nor the top-level statement (through `EpCfg`): see §12 (h130)
-    "Interface.Net", "epaxos.Tarjan"]
+    "Interface.Net", "epaxos.Tarjan",
+    # (M3 B3, h145) the client side, over the part's own `EpCfg` (its record `Deploy`: no statement)
+    "Interface.Client"]
 # Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
 # port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
 # the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
