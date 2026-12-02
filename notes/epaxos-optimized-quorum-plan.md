@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, h122, h123, h125, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1277,6 +1277,18 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Regs.lean` (h115) | **`RegInv`**: every pre-accept and validation event of a replica is registered in its conflicts map for every command of its payload (`updateConflicts` in the same atom, `regs` only grows by `Mono`); per block `NR` (no such event) or `RP` (`Mono` and the events registered in the final state). **`regCovers_reachable`** (the `Inv` conjunct) |
 | `Recorded.lean` (h115) | **`SRInv`**: an instance at ACCEPTED has its replica's `accepted x vbal (valOf r)` event, one at COMMITTED or above its `committed` event; per handler `SRK` (undecided, as before, or recorded by an output event), `SameDec`; `validateHere` takes VU (`hValidate_sd` from `vm`, `recoverFromQuorum_sr`/`hPrepareReply_sr` from `vc` and `rok5`). **`stateRecorded_reachable`** (the `Inv` conjunct), **`commitEv_reachable`** (A-commitEv) |
 | `Unique.lean` (h116) | **`InitInv`**: with `OwnInit S x c s d` ("`x.q` logged `preAccepted x x.q c s d _`"), every `preAccepted`/`validated` event, every PreAccept/Validate sent, every RecoverOK (sent or `selfReply`) at PREACCEPTED(_EQ) (as `(command, initSeq, initDeps)`) and every record at PREACCEPTED(_EQ) (`cmds = initCmds = some c`, `initDeps = some d`) carries an `OwnInit` triple (`IRec`/`IRep`/`IEv`/`IMsg`, parameterized by the predicate `P`, set to the final system's `OwnInit`); per block `IK P` (state predicate `IRecs P` and output facts, composing over `++` alone); `recoverFromQuorum`'s validated head of `rset Q` from `prepareReplies` (`RepInv`); `hPropose_pa` (its event is its replica's own at its initial ballot). **`initUnique_reachable`** (the `Inv` conjunct; uniqueness from `preAcceptOnce` at `x.q`), `ownInit_of` |
+| `Payload.lean` (h118) | **`PayInv`**: with `Pay S x c := c = noop ∨ ∃ s d, OwnInit S x c s d`, per record (`YR`) every `cmds = some c` is `Pay`, `stPREACCEPTED ≤ status → cmds ≠ none`, `initCmds ≠ none → cmds ≠ none`; per bookkeeping (`YL`) `lb.cmds` is `Pay`, `validating ∨ waiting → lb.cmds ≠ none`, `stPREACCEPTED ≤ lb.status → lb.cmds ≠ none ∧ r.cmds ≠ none`, every reply of `prepareReplies` at ≥ PREACCEPTED has a `Pay` command; every Accept/Commit sent, `accepted`/`committed` event and RecoverOK (sent or `selfReply`) at ≥ PREACCEPTED carries `Pay`; every instance a replica pre-accepted or validated (`KOf`) is held with `initCmds ≠ none` (`Hd`). Per block `YB Q K` (state `YSt Q K`, outputs `YO Q`), `YK Q K` for the blocks logging a pre-accept/validation (`K` extended by their instances, `PEv`; the others composed through Regs's `NR`); `hValidateOK`'s `waiting := true` by `modLb_at` (the bookkeeping computed). **`keepsPayload_reachable`** (the `Inv` conjunct), **`payload_reachable`** (A-payload as §11.2 states it), `pay_reachable` (its `Pay` form), `ownInit_unique` |
+| `InitRec.lean` (h118) | **`AInit`** (A-init): per record (`ARec E`, `E` the replica's events in the final system) `initDeps = some d ⇒ initCmds = some c` and a pre-accept or validation of `(c, initSeq, d)`; `isPreAccepted status ⇒` a pre-accept with reported value `valOf r` and initial `(initSeq, initDeps)`. Per block `AR E` (state only) for the blocks that do not write `init*`, `AK E` (`AO E os → AR E σ`: the block's events in `E`) for `hPreAccept`, `hPropose`, `hValidate`, `recoverFromQuorum`, `hPrepareReply`; `validateHere` at a PREACCEPTED(_EQ) record rewrites the same triple (`IRecs` of `Unique.lean` and `PUnique (OwnInit S')`, `S'` reachable). **`initRec_reachable`**, **`preAccRec_reachable`** |
+| `One.lean` (h117) | **A-one**: **`One.OneInv`** = `msg` (every Accept `(fr, to, a)` sent has `fr`'s `accepted a.x a.ballot ⟨a.command, a.seq, a.deps⟩` event), `src` (every `accepted x b v` of `p` is at a ballot `p` owns, or copies an Accept `(x, b, v)` sent), `st` (per replica `l`, `OSt (ownAccs S l) (S.rs l)`: `ownAccs` its acceptances at ballots it owns; `Fl` a flagged bookkeeping (`preparing ∨ validating ∨ waiting`) is at status NONE; `Uniq` one value per `(x, b)`; `Held` each own acceptance's instance has a bookkeeping at `lastTriedBallot ≥ b`, at `= b` with status ≥ ACCEPTED). Per block `OKBu U σ (σ', os)`: for every list `E` of earlier own acceptances, `OSt E σ → U → OSt (E ++ accs os) σ'`, and the Accepts of `os` are logged in `os` (the accumulator carries the step's earlier acceptances to its later blocks; no state relation needed); preconditions `Undec` (`recoveryAccept`, `endWait`: status < ACCEPTED, from `Fl` and the flag seen) and `NoneAt` (`recoverFromQuorum`, carried from `hPrepareReply`'s `preparing` through its `modLb`s, `ON`). `hAccept` apart: its event is at the sender's ballot (A-own) and the sender is another replica (`no_self_sends`), so not own. **`oneInv_reachable`**, **`acceptIssued_unique`** (`acceptIssued S x b v → acceptIssued S x b v' → v = v'`; axioms propext, Classical.choice, Quot.sound) |
+| `Rok.lean` (h119) | **A-rok 1-4** (RecoverOK soundness). **`RokInv`**: `st` (per record `RRec`: `vbal ≤ bal`; a bookkeeping at ACCEPTED or above only on a record at ACCEPTED or above; a PREACCEPTED(_EQ) record is backed by its replica's `preAccepted` event reporting its `seq`/`deps`), `dv` (an `accepted`/`committed` event of `p` at `w` ⇒ `p` holds the instance decided with `vbal ≥ w`), `rep` (a RecoverOK `m` of `p` (`RokBy`: sent by `p` or `p`'s `selfReply`): `p` still promised `≥ m.ballot`, its `vbal` reached `m.ballot` or is `m.vballot` with decidedness reported (`RepSt`); `m.acceptorId = p`, `m.ballot ≥ n`, and the four items `Rok1`-`Rok4`). Per handler `QKP E τ p` (`RSt` with the events `E` plus the outputs', `VRel`: `bal`, `vbal`, decidedness only rise, and `vbal` is kept with its decidedness or reaches the old promise; outputs: `LowOut` against the block's input (an acceptance/commit at `w ≥` the promise or at the decided `vbal`; a pre-accept only at an initial promise), `DvOut` at its final state, `NoRok`); `hPrepare`/`hRecover` apart (`QKQ`, `NewSt`), their replies' items from the pre-state: `stateRecorded` (1), `dv` (2), `evPA` + `RRec` + `IRec`/`initUnique` + `preAcceptOnce` (3, 4: `pa_eq`, `pa_triple`). `liveAt` threaded as in `Bal.lean`. **`rokInv_reachable`**, **`rok_reachable`** (items 1-4 for `recReply S m`, sender `m.acceptorId`), `rok1_reachable`..`rok4_reachable`. No A-one, no A-init needed (the record-level pre-accept fact is `RRec`'s third part). |
+| `Deps.lean` (h121) | **A-deps**: `DLe d d'` (pointwise `getD _ (-1)` order), `DOk d` (`length = n`, every `getD j (-1) ≥ -1`). **`DepsInv`**: every `preAccepted x b c s d v` event has `DOk d ∧ DOk v.deps ∧ DLe d v.deps`. `updateAttributes` as two folds of named steps (`uaRow` = `kRaise` then `raise` at `d2Of`; `uaSeq`; `ua_eq` by `rfl`), `raise_urel`/`raise_hit`, `ua_dok` (a well-formed vector stays so and only rises), generic `foldl_rel`/`foldl_hit`. Per step (`step_evs`): no new event, or the events of one replica's outputs, which are `PAOK` (each pre-accept's reported deps are `updateAttributes` over the replica's conflicts map at the step's start, of well-formed deps) and `PAOne` (one pre-accepted instance per step); `hPropose_paok`, `hPreAccept_paok` (the PreAccept's deps are its owner's initial deps, `InitInv.msg`, so `DOk` by `DepsInv`), every other handler by `hMsg_nk`/`hRecover_nk` (`OutOK`: no pre-accept). **`depsInv_reachable`**, **`deps_reachable`** (A-deps as §11.2 states it, for events), **`preAcceptDeps_reachable`** (PreAccepts sent) |
+| `Cover.lean` (h121) | **`preAcceptsCover`** (Inv. 8) under `[LawfulEpCmd C]`. **`ua_cover`**: `Registered σ y c'`, `conflictBatch c' cmds`, `y.q < n`, `|deps| = n` ⇒ `inDeps (updateAttributes σ cmds seq deps).2 y` (by `conflict_cover`: the key entry `keyCand_ge`, or `d2Of`'s `lastOf_ge`); `ev_row_lt` (an event's row is `< n`: A-named + `rs_high_reachable`); `cover_new` (a step's new pre-accept covers the replica's earlier ones: `RegInv` at the step's start); **`preAcceptsCover_reachable`** (the `Inv` conjunct). Axioms of all three exported theorems: propext, Classical.choice, Quot.sound |
+| `LbPA.lean` (h122) | **A-lb, PA phase**. **`LbPA.PAInv`** = `msg` (every PreAcceptOK `(fr, to, a)` sent has `fr`'s `preAccepted a.x a.ballot c s d ⟨c, a.seq, a.deps⟩`), `one` (a stream holds at most one PreAcceptOK per instance, `countP (isPARx x) ≤ 1`), `st` (`PAOK`: a PREACCEPTED(_EQ) bookkeeping of `x` at `l` has `lastTriedBallot = x.q`, `x.q = l`, `l`'s own pre-accept `(c, s0, d0)` with `lb.cmds = some c`, and a list `L` of `preAcceptOKs` distinct `(replier, reply)`, each reply sent to `l` about `x` at `x.q` and delivered (no PreAcceptOK for `x` left in `net replier l`), `(lb.seq, lb.deps) = mergeAll s0 d0 L`, `allEqual ⇒` every reply is `(s0, d0)`). Per handler `PAKm mo τ σ` (every PREACCEPTED(_EQ) bookkeeping was one of `τ`'s with the same ballot, payload and counters, or `hPreAcceptReply`'s `m` counted, `PACount`), outputs `NoPAR`; `hPropose_pa` (the fresh bookkeeping with its event), `hPreAccept_pa` (its PreAcceptOK only at an instance held at NONE or not held, with its event); `recoverFromQuorum` takes `NP` (its bookkeeping not PREACCEPTED, from `PASt`: `hPrepareReply`'s `recoveryLB` ballot is not initial). Step lemma `PAInv.apply` from a system with shrunk streams (`PAInv.shrink`), `ParOK` outputs. **`paInv_reachable`**, **`lbPA_reachable`** (the §11.2 statement, repliers `≠ l`, each with its pre-accept reporting its reply). No record clause: `pa_triple` at the counting step gives `r.initSeq = s0`, `r.initDeps = some d0`. |
+| `Ack.lean` (h123) | **A-ack** and **`ackSound`**. `NA` (no AcceptOK among the outputs, state-free, composes over `++`; per block `*_na` as Regs.lean's `NR`) for every handler but `hAccept`; `hAccept_cases` (no output; at a committed instance the AcceptOK at its OLD promise `r.bal`; or the acceptance and the AcceptOK at `m.ballot`). **`AckInv`** (A-ack's history part): every AcceptOK `(x, b)` sent by `fr` has `fr`'s `accepted x b v`, or `fr`'s `committed x b' v` with `b' ≤ b` (committed case: `commitEv_reachable` + `promises_rise` at the pre-state). **`ackInv_reachable`**, **`ackWeak_reachable`**. `CommitDom S` (a commit at `b'` fixes every Accept at `b ≥ b'`), `AChosen S` (A-chosen as a hypothesis), `commitDom_of` (from `chosenSafe`, `fastSafe`, A-chosen), `ackSound_of` (`AckInv ∧ CommitDom ⇒ ackSound`), **`ackSound_of_safe`** (the `Inv` conjunct of a reachable `S` with `chosenSafe S`, `fastSafe S`, `AChosen S`). Axioms: propext, Classical.choice, Quot.sound |
+| `WaitK.lean` (h123) | **A-waitK**. `NW` (no Waiting sent) per block, `WOut` (every Waiting sent has its `waitingSent` among the outputs: `hValidateOK_wo`, `recoverFromQuorum_wo`, `hPrepareReply_wo`). State `WSt W σ` (every record with `waitingK > 0` has `W x k`, `k ≥ waitingK`), per block `WSt W τ → WSt W σ` (`setInst_le` for `{ r with … }` of the held record, `setInst_zero`, `setInst_W`); `WB` (given the block's own `waitingSent` events in `W`) for `hValidateOK` and its callers; `hWaiting` given its delivered message's event (`WBS`, `netSent`). **`WInv`** (`st`: `WSt (WE S)` per replica, `WE` = some replica's `waitingSent`; `msg`: every Waiting sent backed by its sender's `waitingSent`), **`wInv_reachable`**, **`waitK_reachable`** (A-waitK as §11.2 states it). Axioms: propext, Classical.choice, Quot.sound |
+| `Quorum.lean` (h125) | **Quorum counting**, generic: `inter_count` (two duplicate-free `List Nat` below `n` share at least `|A| + |B| - n` members: `A.length + B.length ≤ (A.filter (· ∈ B)).length + n`), `filter_len_split`, `filter_len_mono`. **`ActInv`** (every event's replica and every message's sender is `< n`: only replicas `< n` step), **`actInv_reachable`**, `ev_replica_lt`, `sender_lt`. For `chosenSafe` and `waitingExcludesFast` too |
+| `FastQ.lean` (h125) | **A-fastQ**. `NF` (no `fastCommit` among the outputs; per block `*_nf`, Ack.lean's `NA` blocks copied, `hAccept_nf` from `hAccept_cases`); `hPreAcceptReply_fast` (a `fastCommit x v` output ⇒ `FastCase`: `x = m.x`, the record and its PREACCEPTED(_EQ) bookkeeping, `m.ballot = lastTriedBallot`, `allEqual`, `m`'s attributes the record's `init*`, `fastQuorumReplies ≤ preAcceptOKs + 1`, `v = ⟨lb.cmds.getD [], r.initSeq, r.initDeps.getD []⟩`); `fast_new` (at the pre-state: `lbPA_reachable`'s list `L` plus the delivered replier, new by the stream facts; `pa_triple`, `initUnique` for the payloads). **`FQInv`** (`∀ x v, fastCommitted S x v → FastQ S x v`), `FastQ.mono` (reads `evs` only), **`fqInv_reachable`**, **`fastQ_reachable`**: `x.q` logged `preAccepted x x.q v.cmds v.seq v.deps v`, and a duplicate-free list `P` of `≥ n - e - 1` replicas `≠ x.q`, each logged `preAccepted x x.q v.cmds s d v` (ballots explicit: the initial one) |
+| `FastSeen.lean` (h125) | **`fastSeen`** (Inv. 7) with no induction, from A-fastQ, A-rok 3-5 and `initUnique` of the same state: `q_undec` (a recovery quorum with `decidedAtMax Q = false` has every reply `< ACCEPTED`: `foldl_max_facts`, A-rok 5), `rep_acceptor_lt` (a RecoverOK's acceptor is `< n`, RokInv's `RepAll` + `ActInv`); count by `inter_count` on `Q`'s acceptors and `x.q :: P` (`x.q ∉ Q`, l. 56); values by A-rok 4 + rset's filter + `initUnique`. **`fastSeen_reachable`** (the `Inv` conjunct). Axioms of `fastSeen_reachable`, `fastQ_reachable`, `inter_count`: propext, Classical.choice, Quot.sound |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1313,6 +1325,135 @@ right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); 
   state-free output fact (`NR`, `NoRok`) composes over `++` alone; a state relation that admits
   per-handler exceptions (`DK W`) is cheapest with the exception a predicate `W` closed under the
   relation (`WClosed`), the building blocks proved once for `W = NoW`.
+
+- (h118) No finding: `keepsPayload`, A-payload and A-init hold of the model as designed. `keepsPayload`
+  needed no "state at the time" argument and not VU: every `cmds` anywhere is `Pay`, `Pay`'s `OwnInit`
+  part is unique, and a Nop at PREACCEPTED(_EQ) is the owner's initial payload by `IRec`, hence the
+  event's.
+- (h118) A named hole (`?yr`) is a name for the whole proof: a second `?yr` in another branch of the same
+  theorem refers to the first, already assigned (error "application type mismatch" at the second); give
+  each its own name.
+- (h118) `etc/lean-check.py --fast` fails on `EpaxosStar/` ("Unknown option
+  `linter.unreachableTactic`": its `FAST_OPTIONS` name a Batteries linter the part does not import);
+  check without `--fast` (these files check in seconds).
+- (h118) A block whose correctness needs its own output events (A-init's writers) is cheapest stated as
+  `AK E p := AO E p.2 → AR E p.1` on the pair, so that a `split` of the handler's match moves both
+  components together; composites take `hE.left`.
+
+- (h117) `tauto` and `by_contra` are Mathlib: not available here. For a Bool guard `hw : ¬(!lb.waiting) = true`, `revert hw; cases lb.waiting <;> simp`.
+- (h117) `by decide` on `stACCEPTED ≤ {lb with status := stCOMMITTED, ..}.status` fails ("expected type must not contain free variables"): use a closed lemma `acc_le_comm : stACCEPTED ≤ stCOMMITTED` and `(fun _ => by exact acc_le_comm)`.
+- (h117) `h.1 _ _ _ hr hlb hf` with `hf : lbFlag lb'` unifies the `_` with the new record `lb'` and then rejects `hlb : r.lb = some lb`: give the bookkeeping explicitly (`h.1 m.x r lb hr hlb hf`).
+- (h117) A term `OSt.updateConflicts (OSt.setInst_new …) _ _ _` against `startPhase1`'s state did not elaborate (placeholders); `apply OSt.updateConflicts; apply OSt.setInst_new … ` did.
+- (h117) Over an accumulator (`∀ E, OSt E σ → OSt (E ++ accs os) σ'`) the composition is `++` and `List.append_assoc`; a predicate depending on its list only through membership (`OSt.sub`) makes output reordering (`OKBu.chain`) free.
+- (h117) `lean-check` without `--fast` (lead's tip); the whole 1190-line file elaborates in ~5 s.
+- (h119) `etc/lean-check.py --fast` fails on `EpaxosStar/` ("Unknown option linter.unreachableTactic": the
+  part does not import the linter); check without `--fast` (seconds per file).
+- (h119) Names `RK`, `*_rk` exist already (`Reps.lean`): a new file's relation needs a fresh prefix (here `QK`).
+- (h119) A `refine` with named holes `⟨?v, ?l, ?p⟩` misfired (the hole names clashed with something in
+  scope; the error showed an unrelated hypothesis as the argument): use distinctive hole names
+  (`?pv1`). `have hk := …setInst_dec hr _ (by rfl) …` with a `_` record fails (the lesson of §11.5);
+  `refine Lemma (… setInst_dec hr _ ?hv … ) …` then `case hv => rfl` works.
+- (h119) `rcases hh : τ.inst x with _ | r0` (hRecover's `key`): pass `hh`, not `rfl`, for facts about
+  `τ.inst x` in the generalized goal.
+- (h117, h119) There is no `AuxDefs.lean` and no `Aux S`: §11.2's auxiliary conjuncts are stated, from §11.2's words, in the file that proves each (`acceptIssued_unique`, `rok_reachable`, `payload_reachable`, ...); `Results.lean` collects them.
+
+- (h121) `nomatch h, …` inside an anonymous constructor parses as `nomatch` over two discriminants:
+  parenthesize, `(nomatch h)`.
+- (h121) `if_pos`/`if_neg` are deprecated in this toolchain (warnings): `split` and close the other
+  branch by `absurd`, or `simp only [h, ↓reduceIte]`.
+- (h121) `mem_apply_evs.mp h` fails for `deliver` (its system is `{ S with net := … }`, and the
+  implicit `S` is taken from the expected type): `mem_apply_evs'` takes the system `T` and `T.evs =
+  S.evs` (`rfl`).
+- (h121) A state-free output fact on pre-accepts is cheap for every non-pre-accepting handler through
+  Names.lean's `hMsg_nk`/`hRecover_nk` (`OutOK` says `isPA = false`), no per-handler lemma needed.
+- (h121) Stating `updateAttributes`'s loop bodies as named `def`s (`kRaise`, `d2Of`, `uaRow`, `uaSeq`)
+  with `ua_eq : updateAttributes … = … := rfl` avoids restating its `match`es (a `match` in another
+  file is a different matcher, so not syntactically equal).
+
+**Finding (scope of A-deps; no model change):** §11.2's "the same lengths for every deps of a message"
+is false as worded: `newInstanceDefault.deps = []` and `recoverOK` reports `r.deps`,
+`r.initDeps.getD []`, so a RecoverOK from a replica holding the instance at status NONE (`hPrepare` on a
+fresh instance) has `deps = initDeps = []`. Proved instead: the pre-accept events (both vectors) and
+the PreAccepts sent. A conditional form (RecoverOK at ≥ PREACCEPTED, Accept/Commit/Validate,
+PreAcceptReply) was not proved: no row of §11.4 reads it (`decidedOrigin` and `visibility` read the
+lengths of pre-accept events only; `unionDeps` is of length `n` by construction).
+
+**Visibility (Inv. 2) not started:** its §11.4 row needs `decidedOrigin` and `validateFinds`
+(item 6). `ua_cover` and `cover_new` are what its "union ⊒ reported" and "a pre-accept after the
+validation sees the validated payload's registration" cases need.
+
+- No finding: A-lb's PA phase holds as §11.2 states it, with one precision: the merge/allEqual
+  facts are about `l`'s own pre-accept `(s0, d0)`, not `(r.initSeq, r.initDeps)`: once `l` promised a
+  recovery ballot, `hValidate` may rewrite `init*` while `lb` is still PREACCEPTED (counting stops then:
+  `hPreAcceptReply` needs `r.bal = β`); at a counting step `pa_triple` (Rok.lean) equates them.
+- (h122) `abbrev PAK := PAKm none`: field notation `h.trans`/`h.of_inst` on `h : PAK τ σ` does not
+  find lemmas stated for `PAKm mo`; give the abbrev its own wrappers (`PAK.trans := transm`).
+- (h122) `<+` did not parse in a binder of a new file (`List.Sublist` written out works); `isPARx x m`
+  with `m` a literal `Msg.preAcceptReply a` needs `(C := C)`.
+- (h122) Over a stream, distinctness of repliers whose messages carry no sender is cheapest as
+  "a counted replier has no such message left in its stream" plus a per-stream count `≤ 1`
+  (`countP`): the new head is then from a replier not yet counted, and the rest holds none.
+- (h122) "No value slowChosen below β" (past l. 57) is not inductive and needs no chosenSafe
+  argument: with `recQuorum Q x β ∧ reaches57 Q x`, every reply of Q is undecided (decidedAtMax false
+  and A-rok 5 force `bmax = 0`), and a slow quorum at `b < β` meets Q at `q` whose `accepted x b v`
+  makes its reply decided (A-rok 2). Needs quorum intersection and "every event's replica is `< n`".
+
+Left of A-lb (design in /shared/tmp/zeldovich-proving-3/i76/h122/design.md):
+- ACCEPTED phase, value part (`l`'s `accepted x β (lb value)` event; `r.bal ≤ β ∧ r.status <
+  COMMITTED ⇒ r.vbal = β ∧ valOf r = lb value`): writers are the slow path and `recoveryAccept`; a
+  per-handler relation like `PAKm`, not started.
+- ACCEPTED phase, counting (`acceptOKs` ≤ distinct AcceptOK senders delivered): needs a token
+  invariant per `(l, p, x, b)` (Accept `l→p` at most once per `(x, b)`, AcceptOK `p→l` at `(x, b)` only
+  after that Accept was delivered) and a `bcastTo` no-duplicates lemma (`peerOrder` is a rotation of
+  `range n`; `SelfSt` only says `q ≠ id`). Not started.
+- Recovery item: `RepInv` (Reps.lean) has the provenance; "no Accept/Commit at β while flagged" is
+  `Prep.lean`'s `msg` for `preparing`, to extend to `validating`/`waiting`.
+- Past l. 57 (`LbQ.lean`) and `waiting ⇒ all of Q`: not started.
+
+- (h123) A side proof `(Int.le_refl _)` given eagerly to a lemma whose implicit record `r'` is fixed only by
+  the expected type (here `setInst_le h hr (Int.le_refl _)` inside `((…).bumpCrt _ _).updateConflicts _ _ _`)
+  is elaborated first and sets `r'` to the old record: write `(by exact Int.le_refl _)` (postponed).
+  Postponed tactic blocks run in order, so a `(by assumption)` before them could fix an implicit first.
+- (h123) `.. ` after a lemma whose conclusion is a `def` unfolding to `∀` (`WSt W σ`) fills those binders
+  too (h114's lesson again): give the explicit arguments as `_`.
+- (h123) `have h := (… .modLb _ _)` with `_` functions fails ("failed to infer `have` declaration type"):
+  state it as `∀ f1 f2 f3, WSt W (modLb (modLb (modLb τ2 x f1) x f2) x f3)` and apply `h _ _ _`.
+- (h123) Copying Regs.lean's `NR` block proofs for another state-free output fact (`NA`, `NW`) worked
+  unchanged but for `nr_sendAll`, which needs the message's kind (`(by rfl)`).
+
+**Finding (scope of `ackSound`; no model change, not false):** A-ack's second disjunct ("every Accept
+at `b` is `v`") is not a fact about the replier. `hAccept` at a committed instance replies with its
+old promise `r.bal` (≤ `m.ballot`), and the replier may have committed at `vbal < r.bal` and been
+promised `r.bal` later by a recovery whose quorum excludes it; that recovery's Accept at `r.bal`
+(now or later) equals the committed value only by Paxos safety (A-chosen, then `fastSafe`/
+`chosenSafe` at `b ≥ b0`). So `ackSound` cannot be proved alone: it is split into `AckInv`
+(proved alone) and `CommitDom` (from `chosenSafe`/`fastSafe`/A-chosen of the same state). In the
+final induction, prove `chosenSafe`/`fastSafe`/A-chosen of the post-state first, then
+`ackSound_of_safe`. No cycle: §11.4's agreement case for `hAcceptReply` reads `ackSound` of the
+pre-state only (and needs only `AckInv` + `CommitDom` there).
+
+- (h125) No finding: A-fastQ and `fastSeen` hold as §11.2/§11.4 state them. `fastSeen` needed no
+  history argument beyond A-rok 3-5: the l. 57 quorum's replies are all undecided (h122's remark),
+  and A-rok 3 is unconditional in time (it already encodes "answered after pre-accepting").
+- (h125) `lbPA_reachable` is outside `namespace LbPA` (`open LbPA in`), `paInv_reachable` inside it.
+- (h125) In `fast_new`, `subst` the PA bookkeeping's `x.q = l` early (`l` is a variable): otherwise
+  every event fact mixes `to` and `a.x.q`.
+- (h125) `rw [Int.max_eq_right h] at h3` also rewrites the fold's start inside `h3`: close the goal by
+  `rw [h3, Int.max_eq_right h]` instead.
+- (h125) A deliver step with a per-message obligation: `refine hI.apply (T := { S with net := … }) rfl
+  to _ _ ?_` first, then `cases m` (giving `T` explicitly; an `exact hI.apply_nf rfl …` per case
+  infers `T := S` and fails).
+
+`waitingExcludesFast` (Lemma 12): not started, it needs A-lb past l. 57 (h124's LbQ). What it needs,
+as one fact: "a `waitingSent x' k` event (of any replica) ⇒ ∃ Q' b, `recQuorum S Q' x' b` ∧
+`reaches57 Q' x'` ∧ `k = (rset Q').length`" (from `rmax = |rset (take qSize prepareReplies)|` at
+`hValidateOK`'s l. 67-68). With it, the proof is pure counting at one state, like `fastSeen`:
+R = `rset Q'`'s acceptors each pre-accepted `x'` reporting the initial deps `d'` (A-rok 4, rset's
+filter, `initUnique`); A-fastQ's `x.q :: P` each pre-accepted `x` reporting `d`; a replica in both
+contradicts `preAcceptsCover` (`x' ∉ d`, `x ∉ d'`); `x'.q` pre-accepted `x'` reporting `d'` (its own),
+so `x'.q ∉ x.q :: P`, and `x'.q ∉ R` (reaches57). Three disjoint duplicate-free lists below `n`
+(`inter_count` twice, or one disjoint-union length bound): `|R| + 1 + (n - e) ≤ n`, so
+`k = |R| ≤ e - 1 ≤ n - f - e` (`n + 1 ≥ 2e + f`), against `k > n - f - e`.
 
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
@@ -1352,8 +1493,8 @@ in roughly this order, each with a file like `Ballots.lean`:
    **Done (h114):** no self-sends (`Self.lean`) and the stream-order fact with its A-lb half
    (`Prep.lean`), and `prepareReplies` provenance (`Reps.lean`). **Done (h115):** A-rok 5 and VU
    (`Valid.lean`), then `stateRecorded` and A-commitEv (`Recorded.lean`). Item 2 is complete;
-3. ~~A-own~~ (done, `Own.lean`), A-one, A-ack, A-lb (the bookkeeping per phase,
-   with the stream-model counting of replies), A-rok 1-4 (~~A-rok 5~~ done, `Valid.lean`); ~~no
+3. ~~A-own~~ (done, `Own.lean`), ~~A-one~~ (done, `One.lean`, h117), ~~A-ack, A-waitK~~ (done, `Ack.lean`, `WaitK.lean`, h123; `ackSound` from `chosenSafe`/`fastSafe`/A-chosen by `ackSound_of_safe`), A-lb (the bookkeeping per phase,
+   with the stream-model counting of replies; PA phase done, `LbPA.lean`, h122; the rest: "Left of A-lb" above), ~~A-rok 1-4~~ (done, `Rok.lean`, h119; ~~A-rok 5~~ done, `Valid.lean`); ~~no
    self-sends and the stream order~~ (done, `Self.lean`, `Prep.lean`).
    **A-one, the design (h115, not started):** reduce every `acceptIssued x b v` to an *own*
    acceptance of `b`'s owner, then show the owner accepts at most once per `(x, b)`. Four facts, one
@@ -1378,8 +1519,8 @@ in roughly this order, each with a file like `Ballots.lean`:
    The per-handler work is one relation (`fl` with the status order per `lastTriedBallot`) plus the
    output facts; `recoveryAccept`'s caller guarantee (a flag set before the step) is what
    `Prep.lean`'s `RQ` and `Valid.lean`'s `rfq_validates` already thread through `hPrepareReply`;
-4. `keepsPayload`, ~~`initUnique`~~ (done, `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`), A-payload,
-   A-init, A-deps.
+4. ~~`keepsPayload`, A-payload, A-init~~ (done, `Payload.lean`, `InitRec.lean`, h118), ~~`initUnique`~~ (done,
+   `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`), ~~A-deps~~ (done, `Deps.lean`, h121, for pre-accept events and PreAccepts: see h121's finding).
    **`keepsPayload` with A-payload, the design (h116, not started):** `Pay S x c := c = noop ∨ ∃ s d,
    OwnInit S x c s d`; one invariant over a predicate `Q` (the final system's `Pay`) and a set `K` (the
    instances a replica pre-accepted or validated before the step), per block `YSt Q K σ ∧ outputs`, as
@@ -1407,8 +1548,8 @@ in roughly this order, each with a file like `Ballots.lean`:
    then `exact` it). Structure-valued invariants (`InitInv`) are not unfolded for `{ S with net := … }`:
    rebuild them, `⟨hI.st, hI.ev, hI.msg⟩`.
 5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
-6. A-fastQ, `fastSeen`, `fastSafe`, `waitingExcludesFast`, `validateFinds`, `decidedOrigin`;
-7. `preAcceptsCover`, `visibility` (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
+6. ~~A-fastQ, `fastSeen`~~ (done, `FastQ.lean`, `FastSeen.lean`, h125), `fastSafe`, `waitingExcludesFast` (design above, needs A-lb past l. 57), `validateFinds`, `decidedOrigin`;
+7. ~~`preAcceptsCover`~~ (done, `Cover.lean`, h121), `visibility` (after item 6; `ua_cover`/`cover_new` ready) (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
    `deps[x.q]` to `≥ x.i` for a conflicting registration);
 8. `Results.lean`: `epaxosStar_model_safe` (Agreement, Visibility; `#print axioms`), and
    `etc/tcb-collections/epaxos-star.txt`.
