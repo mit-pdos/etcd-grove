@@ -30,10 +30,17 @@ repository's specs, not bugs in etcd.
 ## Blocker for `bootstrapBackend`'s restart arm (the canonical spec)
 
 `bootOkR` and `NewConsistentIndex`'s `P` fix `isCI cil γA.ci (srvCITriple0 cl)`, where `ciPairInv` is
-`k = 0 ∨ □P k t rt`, and `srvCITriple0` needs `rt ≠ 0`. On a restart, `bootstrapBackend` logs
-`ci.ConsistentIndex()` before `SetRaftTerm`. That load runs at `rt = 0` and loads the backend's nonzero
-index `i`. No supply of `□ srvCITriple0 i t 0` exists, so this load cannot be proved under the current
-contract. This is a contract defect: either `srvCITriple0` admits `rt = 0` for indices loaded from a
+`k = 0 ∨ □P k t rt`, and `srvCITriple0` needs `rt ≠ 0`. Every backend load of the consistent index during
+`bootstrapBackend` runs before `SetRaftTerm`, at `rt = 0`. A load that finds the cache at `0` and reads a
+nonzero index `i` needs `□ srvCITriple0 i t 0`, which is false. Those loads are:
+- inside `recoverSnapshot`, when `beExist`: `SetBackend` resets the cache to `0`, and `ConsistentIndex()`
+  reloads the old index, at the skip, or the snapshot's, at the recovery;
+- in `bootstrapBackend`'s "restore consistentIndex" log line, after `recoverSnapshot`: in the `!beExist`
+  recovery, where the cache is still `0` and the new backend holds the snapshot's index.
+
+A load that finds the cache already nonzero needs no supply (`wp_ci_getAt`'s `st.k = 0 → …` holds), so the
+log line is fine after a `beExist` restart. So no restart with a nonzero backend index can be proved under the
+current contract, and assuming the supply as a named hypothesis would make the arm vacuous. This is a contract defect: either `srvCITriple0` admits `rt = 0` for indices loaded from a
 backend, or the boot window has a load rule of its own. Neither is in S4-A's remit (no contract edits), so
 `recoverSnapshot.spec` is generic in `CP` and takes the supply as a premise.
 
