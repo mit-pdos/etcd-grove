@@ -7103,14 +7103,32 @@ GODS = [f'github_com.emirpasic.gods.{p}' for p in
 def swift_special(g):
     """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
-    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    # (uuid-real, 2026-12-02) google/uuid v1.3.1 (until then its model, models/uuid, whose one variable
+    # was the array literal `xvalues`): its fact, `rander` and `poolEnabled` hold `crypto/rand.Reader`'s
+    # value and `false` for good (`Base.lean`); `crypto/rand`'s initializer takes the `fips140`
+    # condition (Perennial's crypto/rand plan, decision Q1), so this one does too (`rand_fips_fix`)
     SPECIAL['github_com.google.uuid'] = dict(
-        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
-(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
-v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
-trust-boundary axiom).''',
-        alloc_types={'xvalues': 'GoArray w8 256'},
-        before={'xvalues': ['try wp_auto']},
+        doc='''Its fact (`Base.lean`): `rander` holds the default reader (`crypto/rand.Reader`'s value) and
+`poolEnabled` holds `false`, for good (only the untranslated `SetRand`, `EnableRandPool` and
+`DisableRandPool` write them). Its initializer allocates its variables, initializes its imports
+(`encoding/binary`, `sync`, `time`, `io`, `crypto/rand`) and runs its variables' translated
+initializers (`timeNow = time.Now`, `xvalues`' array literal, `rander = rand.Reader`, `poolEnabled =
+false`, `poolPos = randPoolSize`). It takes the condition on `GODEBUG`'s `fips140` setting
+(`hfips`) that `crypto/rand`'s initializer takes (Perennial's `crypto.rand.initialize'.spec`: it runs
+`crypto/internal/fips140`'s). (google/uuid v1.3.1 since 2026-12-02; until then its model, models/uuid,
+whose one variable was `xvalues`; until dsv-retire-2, 2026-11-25, names only, its `wp_initialize'` a
+trust-boundary axiom.)''',
+        alloc_types={'xvalues': 'GoArray w8 256', 'Nil': 'github_com.google.uuid.UUID',
+                     'nodeMu': '_root_.Perennial.sync.Mutex', 'ifname': 'GoString',
+                     'nodeID': 'GoArray w8 6', 'zeroID': 'GoArray w8 6',
+                     'timeMu': '_root_.Perennial.sync.Mutex', 'lasttime': 'w64', 'clockSeq': 'w16',
+                     'timeNow': 'GoFunc', 'rander': 'GoInterface', 'poolEnabled': 'Bool',
+                     'poolMu': '_root_.Perennial.sync.Mutex', 'poolPos': 'w64',
+                     'pool': 'GoArray w8 256'},
+        before={'timeNow': ['ihave #HcrR := _root_.Perennial.crypto.rand.isInitialized_access $$ {Hd:crypto.rand}',
+                            'iunfold _root_.Perennial.crypto.rand.isInitialized at HcrR'],
+                'xvalues': ['try wp_auto']},
+        finish=['ipersist Hrander', 'ipersist HpoolEnabled', 'iframe Hown', 'is_pkg_init_finish'],
         # the literal's 256 nested `Let`s
         rec_depth=100000, heavy=True)
     SPECIAL[f'{SWIFT}.dlog'] = dict(

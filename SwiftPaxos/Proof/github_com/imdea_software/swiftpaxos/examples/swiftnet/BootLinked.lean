@@ -183,7 +183,7 @@ local macro "client_post" : tactic => `(tactic| (
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_replica_defs hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc14⟩
   try wp_auto
-  wp_apply github_com.google.uuid.wp_initialize' _ (wfO_github_com_google_uuid hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc15⟩
+  wp_apply github_com.google.uuid.wp_initialize' Hfips _ (wfO_github_com_google_uuid hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc15⟩
   try wp_auto
   wp_apply time.wp_initialize' _ (wfO_time hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc16⟩
   try wp_auto
@@ -210,7 +210,7 @@ local macro "client_post_G" : tactic => `(tactic| (
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.replica.defs.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica_defs hk) $$ Hown as ⟨Hown, #Hc14⟩
   try wp_auto
-  wp_apply github_com.google.uuid.wp_initialize' _ (wf_github_com_google_uuid hk) $$ Hown as ⟨Hown, #Hc15⟩
+  wp_apply github_com.google.uuid.wp_initialize' Hfips _ (wf_github_com_google_uuid hk) $$ Hown as ⟨Hown, #Hc15⟩
   try wp_auto
   wp_apply time.wp_initialize' _ (wf_time hk) $$ Hown as ⟨Hown, #Hc16⟩
   try wp_auto
@@ -228,7 +228,7 @@ local macro "client_post_G" : tactic => `(tactic| (
 set_option maxHeartbeats 4000000 in
 /-- `client`'s initialization when it is not its first (`swift` imports it, after `client`'s first run):
 its package fact is `True`, and the ghost a run would make is dropped. -/
-theorem init_client :
+theorem init_client (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing G }}
       (App (Val github_com.imdea_software.swiftpaxos.client.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) clientPkg }} := by
@@ -248,7 +248,7 @@ theorem init_client :
 set_option maxHeartbeats 4000000 in
 /-- `client`'s first initialization (net/rpc's first run inside it, `RpcFirstInit`): the node's
 fresh ghost and net/rpc's boot resources. -/
-theorem boot_client :
+theorem boot_client (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing (gOff bootS2 G) }}
       (App (Val github_com.imdea_software.swiftpaxos.client.initialize') (Val #()))
     {{ RET #(); ownInitializing (gOff bootSW G) ∗ isPkgInit (PROP := IProp netDistGF) clientPkg ∗
@@ -286,7 +286,7 @@ theorem boot_client :
 set_option maxHeartbeats 8000000 in
 /-- `swift`'s first initialization: the mutable globals at their initial values and, through
 concurrent-map's first initialization, `SHARD_COUNT` (`swift.mutGlobalsInit`). -/
-theorem boot_swift :
+theorem boot_swift (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing (gOff bootSW G) }}
       (App (Val github_com.imdea_software.swiftpaxos.swift.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) swiftPkg ∗
@@ -348,7 +348,7 @@ theorem boot_swift :
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.replica.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_replica hk) $$ Hown as ⟨Hown, #Hs_github_com_imdea_software_swiftpaxos_replica⟩
   try wp_auto
-  wp_apply init_client hk $$ Hown as ⟨Hown, #Hcl⟩
+  wp_apply init_client hk Hfips $$ Hown as ⟨Hown, #Hcl⟩
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.rpc.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_rpc hk) $$ Hown as ⟨Hown, #Hrp⟩
   repeat (first
@@ -397,7 +397,7 @@ theorem boot_swift :
 set_option maxHeartbeats 8000000 in
 /-- **`swiftnet`'s first initialization**: through `client`'s and `swift`'s, the machine's boot
 resources. -/
-theorem boot_swiftnet :
+theorem boot_swiftnet (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.swiftnet.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ bootRes }} := by
@@ -414,7 +414,7 @@ theorem boot_swiftnet :
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.config.wp_initialize' _ (wfO_github_com_imdea_software_swiftpaxos_config hk bootS2 (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_imdea_software_swiftpaxos_config⟩
   try wp_auto
-  wp_apply boot_client hk $$ Hown as ⟨Hown, #Hcl, Hfr, Hrb⟩
+  wp_apply boot_client hk Hfips $$ Hown as ⟨Hown, #Hcl, Hfr, Hrb⟩
   try wp_auto
   wp_apply github_com.goose_lang.primitive.wp_initialize' _ (wfO_github_com_goose_lang_primitive hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_github_com_goose_lang_primitive⟩
   try wp_auto
@@ -436,7 +436,7 @@ theorem boot_swiftnet :
   try wp_auto
   wp_apply io.wp_initialize' _ (wfO_io hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hn_io⟩
   try wp_auto
-  wp_apply boot_swift hk $$ Hown as ⟨Hown, #Hsw, Hmg⟩
+  wp_apply boot_swift hk Hfips $$ Hown as ⟨Hown, #Hsw, Hmg⟩
   try wp_auto
   wp_apply github_com.imdea_software.swiftpaxos.master.wp_initialize' _ (wf_github_com_imdea_software_swiftpaxos_master hk) $$ Hown as ⟨Hown, #Hg_github_com_imdea_software_swiftpaxos_master⟩
   try wp_auto
