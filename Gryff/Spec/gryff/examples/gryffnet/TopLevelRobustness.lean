@@ -10,11 +10,12 @@ value (`deploymentLit d`, below). Every program first checks `d` (Go's `gryffnet
 local addresses (the master's, the replicas' and their net/rpc addresses) the port of no other
 address) and returns at once if the check fails, so the statement takes no premise on `d`: on a
 malformed deployment every machine stops after its check. The bounds are the proof's: its model of
-Gryff is for three replicas (the code runs 2 to 16: its read-modify-write ballots pack the replica id
-into 4 bits, `epaxosrmwhandler.go:633-646`, and two replicas collide from 17 on,
-`nonissues/gryff-ballot-replica-id-four-bits.md`; the proof's register is built on three, its frontier the
-median of the three replicas' tags, and the handler's branches for more than three replicas are not
-modelled, so another count needs a new protocol proof, a later item), and it bounds a run's requests (4 per client) so that every replica's
+Gryff is for three replicas (the code runs 2 to 5: its read-modify-write handler's dependency arrays
+have a fixed size of 5, `epaxosrmwhandler.go:21` `DS = 5`, indexed by replica id, and six replicas
+panic at the first compare-and-swap, `issues/gryff-epaxos-rmw-six-replicas-panic.md`; one replica never
+answers a read or a compare-and-swap; the proof's register is built on three, its frontier the median of
+the three replicas' tags, and the handler's branches for more than three replicas are not modelled, so
+another count needs a new protocol proof, a later item: `notes/gryff-general-plan.md`), and it bounds a run's requests (4 per client) so that every replica's
 instances stay within Gryff's instance rows (`2 ^ 21` slots) and every tag's timestamp within an
 `int32`. The machines (`gryff_dist.machines d σ`, from the local states `σ k`), none of which crashes:
 
