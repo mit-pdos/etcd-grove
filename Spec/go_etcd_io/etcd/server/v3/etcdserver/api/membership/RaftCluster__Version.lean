@@ -26,19 +26,21 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- `c.Version()` of the cluster `c` at the version name `γcv` (`isRaftClusterV`): nil only while
-the version is not known (`known = false`: the caller holds no `monoNatLbOwn γcv 1`), otherwise a
-version, read-only (`semver.MustParse`'s fresh result), with the witness that it is known. -/
+/-- `c.Version()` of the cluster `c` (`isRaftCluster`): nil, or a version, read-only
+(`semver.MustParse`'s fresh result); (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`)
+with the apply thread's share of the version slot lent (`rcVerTok c (some (γcv, b))`, given back), nil
+exactly when `b` is false (`verRet`). Until AR-8, at the version name `γcv` with a monotone witness
+`monoNatLbOwn γcv 1` (`known`), which `Recover` loading an image without a version broke. -/
 abbrev membership.RaftCluster.Version.spec : Prop :=
-  ∀ (c : Loc) (γcv : GName) (known : Bool),
+  ∀ (c : Loc) (h : Option (GName × Bool)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterV c γcv ∗ (if known then monoNatLbOwn γcv 1 else True) }}
+      membership.isRaftCluster c ∗ membership.rcVerTok c h }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Version"))
       (Val #()))
-  {{ (v : Loc), RET #v; ⌜v = null ∧ known = false⌝ ∨
-      ⌜v ≠ null⌝ ∗ (∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
-        monoNatLbOwn γcv 1 }}
+  {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
+      ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
+      membership.rcVerTok c h ∗ ⌜membership.verRet v h⌝ }}
 
 end spec
 

@@ -75,7 +75,9 @@ abbrev membership.RaftCluster.SetBackend.spec : Prop :=
 /-- **`c.SetBackend(mb)` on a backend whose membership buckets may be absent** (claim #34, stage 2,
 2026-11-25: `bootstrap`'s `Finalize` on a new backend): as `spec`, the part's absent membership
 buckets created empty (`schema.withMemBkts`; `MustCreateBackendBuckets.specFresh`); the cluster's `be`
-field holding any value before (a new cluster's is nil, no `clusterBeOn`). -/
+field holding any value before (a new cluster's is nil, no `clusterBeOn`); the field only
+(`clusterBeField`: AR-8, 2026-12-02, `clusterBeOn` also holds the apply thread's share of the version
+slot, which `Finalize` adds once the cluster's lock exists). -/
 abbrev membership.RaftCluster.SetBackend.specFresh : Prop :=
   ∀ (c : Loc) (oldv : GoInterface) (mbl lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData),
@@ -94,7 +96,7 @@ abbrev membership.RaftCluster.SetBackend.specFresh : Prop :=
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"SetBackend"))
       (Val #(clusterBkIface mbl)))
-  {{ RET #(); clusterBeOn c d.be ∗ backend.bOpen d.γB qo ∗
+  {{ RET #(); clusterBeField c d.be ∗ backend.bOpen d.γB qo ∗
       backend.rbOwnIn d.γB S (schema.withMemBkts r) }}
 
 end spec

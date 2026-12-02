@@ -8,6 +8,45 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-02: `proto.UnmarshalWalRecordE.spec` is not provable as stated: `t` is unconstrained (#37 S3c2, helper pb37-h-s3c2)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/UnmarshalWalRecordE.lean` (the axiom
+  `proto.UnmarshalWalRecordE.wp_proof`, interim since 2026-11-14).
+- **Defect.** Its failure post promises `errIsNot err t ∗ errIsTerm err` for the `t` of the premise
+  `globalAddr io.EOF ↦□ t`, and nothing else in the premise says what `t` is: `isPkgInit` of `proto` does
+  not reach `io` (`proto` imports `protoreflect`, `protowire`, `pragma`; none imports `io`), so `t` may be
+  any value. `errIsNot err t` holds `⌜err ≠ t⌝` and a triple `errors.Is(err, t)` returning `false`; for an
+  arbitrary `t` neither follows (a non-pointer, non-comparable `t` makes `errors.Is` panic; the fresh
+  `*pbcodec.Error` the model returns, `&pbcodec.Error{"cannot parse invalid wire-format data"}`, cannot be
+  shown distinct from a `t` of the same type: a persistent points-to of the global says nothing about the
+  freshly allocated pointer). True of the real program (`io.EOF` is an `*errors.errorString`), not of the
+  statement. Also: `Record.PbModelUnmarshal.spec`'s (and `PbModelDecode`'s) failure post says only
+  `err ≠ nil`, not which error.
+- **Evidence.** Proving it over the model's bodies (S3c2): `UnmarshalWalRecord` (without `E`) is proved;
+  `E` stops at `errIsNot`.
+- **Change (proposed, not made).** Add `isPkgInit pkg_id.io` to the premise (the WAL decoder, its one
+  caller, has it: `decoder__decodeRecord`'s proof already shows `io.EOF` an `*errorString`, `errorString_target`), so `eofVar_es` (`Proof/errors/IsPathErrnoEof.lean`)
+  makes `t` an `*errorString`, distinct from a `*pbcodec.Error` by type; and strengthen
+  `Record.PbModelUnmarshal.spec`'s failure post to `err = &pbcodec.Error{..}` for a fresh pointer (a leaf
+  error: no `Is`/`Unwrap`, from `pbcodec.Assumptions`' method set), from which `errTreeNot`/`errTreeTerm`
+  follow as for `errorString` (`Proof/errors/ErrTree.lean`). A premise change of an axiom used by the
+  WAL's top-level results: for the lead's and the user's decision.
+- **Decision.** Pending (reported to the pb37 lead).
+
+## 2026-12-02: `pbcodec.Append{Varint,Tag,Bytes}` and `Record.PbModelAppend` lost what the append keeps of its input (#37 S3c2, helper pb37-h-s3c2)
+
+- **Spec.** `Net/Spec/models_lab/pbcodec/AppendVarint.lean`, `AppendTag.lean`, `AppendBytes.lean`,
+  `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelAppend.lean` (no SpecPlan counterpart).
+- **Defect.** Their posts gave the result slice and its capacity only, so `proto.MarshalAppendCachedRecord`'s
+  in-place clause (the result in `b`'s array with `b`'s capacity, or `b`'s array given back) could not be
+  derived from them: `encode` needs it to keep its 1 MiB buffer.
+- **Evidence.** Proving `proto.MarshalAppendCachedRecord.wp_proof` over the model's `modelMarshal`.
+- **Change.** Each post gains `sliceKeep w8 b b'` (`Net/Proof/models_lab/pbcodec/SliceKeep.lean`: `b'` is
+  `b[0:N]`, or `b`'s array and capacity are owned again), from a local `wp_slice_append_keep`
+  (Perennial's `wp_slice_append_undo` with that post; proposed for Perennial in
+  `notes/perennial-changes.md`). A stronger post: callers unchanged but for their destructuring patterns.
+- **Decision.** Made (a strengthening, no premise added), for the lead's review.
+
 ## 2026-12-01: `grpc.Dial`'s credentials premise admitted nil credentials; `NewClient` widened for `DialContext` (quepaxa-dial, helper h61)
 
 - **Spec.** `Spec/google_golang_org/grpc/Dial.lean` (`grpc.Dial.spec`, until now the axiom of

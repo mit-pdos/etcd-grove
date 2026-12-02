@@ -85,7 +85,7 @@ theorem ownRep_step {S S' : Sys C} (hR : Reachable S) (hI : OwnRep S) (hs : Step
     · exact hPropose_own _ alive props ho
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
-      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      (ballotInv_reachable S hR).net fr to m hnet.mem
     intro x b c s d v h
     rcases mem_apply_evs' (T := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl h
       with h | ⟨hto', ho⟩

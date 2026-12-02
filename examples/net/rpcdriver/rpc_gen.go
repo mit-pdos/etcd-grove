@@ -11,13 +11,6 @@ import (
 // The net/rpc model's codec of this program's types (models/net/rpc/rpcgen.py; the encoding and
 // gob's decoding it reproduces: rpcgen_core.py's doc).
 
-// rpcNotModelled is the value the codec panics with outside the model (the net/http model's
-// server does not recover a panic whose value has a NotModelled method).
-type rpcNotModelled string
-
-// NotModelled marks the value as the models' panic.
-func (rpcNotModelled) NotModelled() {}
-
 func rpcErrDecode() error {
 	return errors.New("net/rpc model: malformed value")
 }
@@ -283,18 +276,19 @@ func rpcEncode(v any) []byte {
 		return rpcEnc_t3(rpcPutTag("github.com/mit-pdos/etcd-grove/examples/net/rpcdriver/service.Args"), x)
 	case *service.Args:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.Args (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.Args (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t3(rpcPutTag("github.com/mit-pdos/etcd-grove/examples/net/rpcdriver/service.Args"), *x)
 	case service.Reply:
 		return rpcEnc_t9(rpcPutTag("github.com/mit-pdos/etcd-grove/examples/net/rpcdriver/service.Reply"), x)
 	case *service.Reply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.Reply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.Reply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t9(rpcPutTag("github.com/mit-pdos/etcd-grove/examples/net/rpcdriver/service.Reply"), *x)
 	}
-	panic(rpcNotModelled("net/rpc model: Encode of a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }
 
 // rpcDecode is the codec's Decode: into a non-nil pointer to a value of a listed type, of the
@@ -307,10 +301,10 @@ func rpcDecode(data []byte, ptr any) error {
 	switch p := ptr.(type) {
 	case *service.Args:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.Args"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.Args
 		}
 		if tag != "github.com/mit-pdos/etcd-grove/examples/net/rpcdriver/service.Args" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.Args is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.Args
 		}
 		r, ok2 := rpcDec_t3(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -319,10 +313,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.Reply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.Reply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.Reply
 		}
 		if tag != "github.com/mit-pdos/etcd-grove/examples/net/rpcdriver/service.Reply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.Reply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.Reply
 		}
 		r, ok2 := rpcDec_t9(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -330,5 +324,6 @@ func rpcDecode(data []byte, ptr any) error {
 		}
 		return nil
 	}
-	panic(rpcNotModelled("net/rpc model: Decode into a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }

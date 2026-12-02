@@ -16,29 +16,6 @@ noncomputable section
 
 namespace net.http
 
-class writeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying writeRequest.underlying writeRequest
-  underlying : go.UnderlyingDirectedEq writeRequest.ty writeRequest.underlying
-  get_req : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"req") #x (Val #(x.req'))
-  set_req : ∀ (x : writeRequest) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"req") (PairV #x #y) (Val #(({ x with req' := y } : writeRequest)))
-  get_ch : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"ch") #x (Val #(x.ch'))
-  set_ch : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"ch") (PairV #x #y) (Val #(({ x with ch' := y } : writeRequest)))
-  get_continueCh : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"continueCh") #x (Val #(x.continueCh'))
-  set_continueCh : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"continueCh") (PairV #x #y) (Val #(({ x with continueCh' := y } : writeRequest)))
-  method_set : go.MethodSetIs writeRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType writeRequest.ty) []
-
-attribute [instance] writeRequest.TypeAssumptions.type_repr
-  writeRequest.TypeAssumptions.underlying
-  writeRequest.TypeAssumptions.get_req
-  writeRequest.TypeAssumptions.set_req
-  writeRequest.TypeAssumptions.get_ch
-  writeRequest.TypeAssumptions.set_ch
-  writeRequest.TypeAssumptions.get_continueCh
-  writeRequest.TypeAssumptions.set_continueCh
-  writeRequest.TypeAssumptions.method_set
-  writeRequest.TypeAssumptions.ptr_method_set
-
 class timeoutError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying timeoutError.underlying timeoutError
   underlying : go.UnderlyingDirectedEq timeoutError.ty timeoutError.underlying

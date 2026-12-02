@@ -17,6 +17,35 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
+
+- **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
+  gives the input back only in exchange for the result. Neither says that the result is `sl[0:N]` (in
+  place) or that `sl`'s array and capacity are untouched and owned again (reallocated): what a caller
+  keeping a reusable buffer across an append chain needs (`proto.MarshalAppendCachedRecord`'s in-place
+  clause, for the WAL encoder's 1 MiB buffer).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/SliceKeep.lean`: `sliceKeep V b b'` (`b' = b[0:N]`, or
+  `b ↦* ys ∗ ownSliceCap b`), `sliceKeep_trans` (chains), `sliceKeep_ptr` (same pointer and capacity),
+  and `wp_slice_append_keep`, a copy of `wp_slice_append_undo`'s proof with that post.
+- **Proposed change.** Add `sliceKeep` and `wp_slice_append_keep` (with `_trans`, `_ptr`) to
+  `Perennial/Golang/Theory/Slice.lean`, beside `wp_slice_append_undo`; drop the local copy.
+- **Status.** Local; not yet proposed.
+
+### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
+
+- **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
+  it does not say `sl ≠ slice.nil`, though its capacity-0 case allocates a non-null address
+  (`GoPrealloc`), as Go's `make([]T, 0, 0)` is not nil. `wp_slice_append`'s post does not say that
+  `append` of nothing keeps the pointer either. pbcodec's `CopyBytes` (`make([]byte, 0, len(v))` then
+  `append`) must return a non-nil copy of an empty `v` (a present proto2 `bytes` field).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/CopyBytes.lean` steps `make3`'s body for an empty `v`
+  (`wp_func_call; wp_call; wp_apply wp_GoPrealloc`), then `append` by `wp_slice_append_fits` and
+  `wp_slice_copy_of_len_zero`, and builds the empty slice's points-to (`ownSlice_empty`, `array_empty`).
+- **Proposed change.** `wp_slice_make3` (and `make2`) add `⌜sl ≠ slice.nil⌝` to the post (true in both
+  cases: capacity 0 by `GoPrealloc`, positive by the allocation), and `wp_slice_append` adds
+  `⌜sl ≠ slice.nil → s' ≠ slice.nil⌝`.
+- **Status.** Open.
+
 ### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
 
 - **Limitation.** `structFieldRef_step'` needs `TypeRepr t V` of the struct; instance search finds it as

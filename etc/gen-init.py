@@ -328,6 +328,12 @@ PROMREG_VAR = '[promreg_gs : EtcdGrove.prometheus.PromRegGS GF]'
 # part's copies of `os`'s initializers). `@` marks a full module name.
 inv['net'] = inventory('Net/Code')['net']
 inst['net'] = [('@Net.Proof.net.Base', 'isInit')]
+# (#37 stage S3, 2026-11-23) the protobuf model's methods in walpb (`pbmodel_gen.go`, `etc/goose.py`'s
+# overlay) call `models.lab/pbcodec`, the part `Net/`'s translation (`models.lab=Net`), with its
+# `IsPkgInit` instance in `Net/Proof/models_lab/pbcodec/Base.lean` (`True`); its `Init.lean` is
+# generated here over the main tree's imports, as `net`'s.
+inv['models_lab.pbcodec'] = inventory('Net/Code')['models_lab.pbcodec']
+inst['models_lab.pbcodec'] = [('@Net.Proof.models_lab.pbcodec.Base', 'iprop(True)')]
 # (#24 J3, 2026-11-23) the encoding/json model's same-package methods in membership
 # (`json_model_gen.go`, `etc/goose.py`'s overlay) call `models.lab/jsoncodec`, the part `Net/`'s
 # translation (`models.lab=Net`), with its `IsPkgInit` instance in
@@ -6302,7 +6308,11 @@ PART_INITS = ['github_com.anishathalye.porcupine', 'github_com.mit_pdos.etcd_gro
               # (2026-11-25, Go model overlays at Perennial e9a45a420) `os`'s new import, whose
               # `Init.lean` imports `PkgInitExt`: filepathlite (`os` no longer imports `runtime`:
               # Code/os.toml, rawConn)
-              'internal.filepathlite']
+              'internal.filepathlite',
+              # (#37 stage S3b, 2026-12-02) `proto`'s new import (the model's `Unmarshal` reads
+              # `protowire.DefaultRecursionLimit`; raftpb's other new import, pbcodec, has an `Init.lean`
+              # that reaches no raft, which the parts import as it is)
+              'google_golang_org.protobuf.encoding.protowire']
 
 
 def part_paths(inits):
@@ -6829,11 +6839,13 @@ KVRAFT_ROOT = 'KvRaft'
 KVRAFT_INITS = PART_INITS + ['net', 'github_com.mit_pdos.etcd_grove.examples.lib.durable',
                             # (`durable`'s imports that `os` does not import)
                             'internal.filepathlite', 'path.filepath']
-# (2026-11-22) kvraft's and kvcheck's own (the two programs of the top-level theorem), and their tables
+# (2026-11-22) kvraft's and kvcheck's own (the two programs of the top-level theorem), and their tables;
+# (2026-12-02) kvsimple's (its two programs, notes/scw-raft-simple.md)
 KVRAFT_PKG = 'github_com.mit_pdos.etcd_grove.examples.raft.kvraft'
-KVRAFT_INITS += [KVRAFT_PKG, f'{KVRAFT_PKG}.kvcheck']
+KVRAFT_INITS += [KVRAFT_PKG, f'{KVRAFT_PKG}.kvcheck', f'{KVRAFT_PKG}.kvsimple']
 KVRAFT_PROGRAMS = {KVRAFT_PKG: f'Proof/{KVRAFT_PKG.replace(".", "/")}/PkgTable.lean',
-                  f'{KVRAFT_PKG}.kvcheck': f'Proof/{KVRAFT_PKG.replace(".", "/")}/kvcheck/PkgTable.lean'}
+                  f'{KVRAFT_PKG}.kvcheck': f'Proof/{KVRAFT_PKG.replace(".", "/")}/kvcheck/PkgTable.lean',
+                  f'{KVRAFT_PKG}.kvsimple': f'Proof/{KVRAFT_PKG.replace(".", "/")}/kvsimple/PkgTable.lean'}
 KVRAFT_SPECIAL = {**NET_SPECIAL, **WT_SPECIAL}
 # kvraft's fact is `True` (`Base.lean`): its one variable, `StatNames` (stats.go), an array literal no
 # proof reads, is allocated and stored

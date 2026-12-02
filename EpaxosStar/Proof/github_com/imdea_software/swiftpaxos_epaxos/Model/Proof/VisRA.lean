@@ -929,14 +929,14 @@ theorem raInv_step {S S' : Sys C} (hR : Reachable S) (hI : RAInv S) (hs : Step S
     exact hI.apply rfl rfl i _ _ (fun h => hPropose_v h alive props)
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
-      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      (ballotInv_reachable S hR).net fr to m hnet.mem
     refine RAInv.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl rfl
       to _ _ (fun h => hMsg_v h (hid to) alive m (fun vm hvm => ?_) (fun am ham r hr hb => ?_))
     · subst hvm
       obtain ⟨c, s, d, h⟩ := hVP fr to vm hmem
       exact ⟨c, s, d, mem_apply_evs.mpr (Or.inl h)⟩
     · subst ham
-      exact hV.vm fr to am r (by rw [hnet]; exact List.mem_cons_self ..) hr hb
+      exact hV.vm fr to am r hnet.mem hr hb
   | lose fr to m rest _ => exact hI
   | recover i alive x _ _ _ =>
     exact hI.apply rfl rfl i _ _ (fun h => hRecover_v h alive x)

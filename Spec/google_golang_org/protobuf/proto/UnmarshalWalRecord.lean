@@ -4,7 +4,9 @@
 the canonical decoding of `b` (`recDecode`, the codec's `decRec`), owned (`ownRec`, its `Data` a
 fresh slice); or it returns an error, and then `b` is no record's encoding (`UFail`: the weaker
 model of W3a, 2026-11-13; the record is not given back). `b` is read, not kept.
-Derived from `proto.UnmarshalPb.spec` at the registration (`Proof/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`).
+Proved over the protobuf model's code (`Unmarshal`, `modelUnmarshal`, `modelOf`) and
+`walpb.Record.PbModelUnmarshal` (#37 stage S3c2; until 2026-12-02 derived from the trust-boundary
+`proto.UnmarshalPb.spec`): `Proof/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`.
 W3a of `notes/wal-fsext-plan.md`; Lean-first.
 -/
 module

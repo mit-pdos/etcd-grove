@@ -42312,6 +42312,128 @@ refuses a snapshot at index `0` (`ApplySnapshot`, `CreateSnapshot`: `ErrSnapOutO
 `InitialState` returns the bootstrap `ConfState`, proved in `kvreconf/KvrStorageApi.lean` as `restartStorage`
 under its own `StorageModel` instance).
 
+## The protobuf boundary's stage S3, Lean side: the overlay, and why `proto` keeps no body yet (2026-11-23 · #37 · branch `proto-s3-lean`)
+
+- **The overlay** (D1): `etc/goose.py`'s `Project.pbmodel_roots` names message types; each run
+  generates pbgen's `pbmodel_gen.go` for their closure (`pbgen.derive` in examples/'s module, whose pins
+  `--check` keeps equal to the projects', then `pbgen_core.pbmodel_go`) into the run's scratch
+  directory and passes one `-overlay` JSON to goose and proofgen (the project's own module root only:
+  the parts' translations of the same packages stay without the methods, which is only conservative).
+  The fork is untouched; `--check` regenerates the file, so a change to pbgen's core or to a
+  descriptor shows as a translation diff. `models.lab` (the methods' `pbcodec`) joins the workspace
+  (`use`, or a `require`/`replace` for a go.mod project). First root: `walpb.Record`.
+- **`pbcodec` from the main tree**: `models.lab=Net`, as `net`; its package init is generated in the
+  main tree (`Proof/models_lab/pbcodec/Init.lean`, `etc/gen-init.py`), its specs and proofs stay in
+  `Net/` (stated over `Wire.lean`'s `varintEnc`/`tag`/`FVal.payload`), and `etc/link_walfs.py` scans
+  `Net/`'s pbcodec so the WAL's `Link` links the methods' proofs.
+- **A frozen record's unknown fields are persistent**, not in the invariant (`recHidden`): the
+  methods load the slice non-atomically, which an invariant cannot be opened around; nothing writes a
+  frozen message's unknown fields. The invariant keeps `state` and `sizeCache` (atomic loads and
+  stores): the cache mode `Any` of `PbCache.lean`.
+- **Why no `proto.*` axiom is retired in this increment.** Retiring `proto.UnmarshalWalRecord`/
+  `MarshalAppendCachedRecord` needs `proto.Unmarshal`/`MarshalOptions.MarshalAppend` translated with
+  the model's bodies (`models/protobuf-go/proto/model.go`: `modelOf(m)`, a type assertion to the
+  methods' interface, else a `NotModelled` panic). Those bodies are what every other `proto.*` axiom
+  would then be about: `MarshalPb`/`UnmarshalPb`/`SizePb`/`ClonePb` at raftpb's `Entry`, `Message`,
+  `Snapshot`, ..., `Marshal` at `mvccpb.KeyValue`, `MarshalIRR`, `MarshalUser`/`Role`, `Size` at
+  etcdserverpb's requests, `Clone` at `Compare`. At a type whose translation has no `PbModel*` methods
+  the translated `Marshal` panics, so its axiom would be false of the code (inconsistent with its
+  registration). So the step that gives `proto` its bodies must overlay, in the same commit, every
+  package with a type some `proto.*` axiom is stated at: raftpb (project raft and the parts whose
+  proofs use those axioms: RaftTla, RaftWitness), etcdserverpb, mvccpb, authpb, walpb's `Snapshot`
+  (whose `ConfState` is raftpb's). Then the axioms at the other types become claims about the model's
+  code (trusted as before, with D1's one trusted step) until their methods are proved too, and the
+  ones at `Record` become theorems from this increment's method proofs.
+- **One overlay with J3** (merge with `lean`, 2026-11-24): the pbmodel files are one generator
+  (`pbmodel_entries`) of `model_overlay`'s `MODEL_FILE_GENERATORS`, beside jsongen's, so a project has one
+  `-overlay` file; `model_files_roots` adds models.lab for either.
+
+## The protobuf boundary's stage S3b, bodies: `proto` with the model's bodies (2026-12-02 · #37 · branch `pb37-pbdesc-narrow/2026-12-02`, on `pb37-s3b`)
+
+- **One step** (the S3 Lean side's sequencing constraint, above): project etcd translates
+  `google.golang.org/protobuf` from its model (`module_models`; `models/protobuf-go` keeps only the
+  packages it changes, so `etc/goose.py` assembles the module into its scratch directory,
+  `ASSEMBLED_MODULE_MODELS`), `proto.toml` translates the codec's entry points with the model's bodies
+  (`Marshal`, `MarshalOptions.{Marshal,MarshalAppend,Size}`, `Size`, `Unmarshal`,
+  `UnmarshalOptions.Unmarshal`, `Clone`, `CloneOf`, `Merge`, `Reset`, `CheckInitialized`, `modelOf`,
+  the composition), and every message type of every package a `proto.*` axiom, a `pbModelOf`/gRPC
+  registration or a trusted gRPC contract (the status on the wire) is stated at gets the `PbModel*`
+  methods: walpb, etcdserverpb, mvccpb, authpb, membershippb, leasepb, genproto's `rpc/status`,
+  `anypb`, `wrapperspb` (project etcd), raftpb (projects raft and raft-witness, the witness's from its
+  own descriptors: `pbmodel_pins_from`), QuePaxa's replica messages (`pbmodel_in_project`). The axioms
+  keep their statements; they are now claims about the model's code (D1's one trusted step).
+- **Not modelled stays out of the translation**: `Equal` (the model is stuck on two non-nil messages),
+  `MessageName`, the extension functions, `MarshalState`, `UnmarshalState`, `protoadapt` stay names
+  only, so `proto.EqualStatus` is still about an untranslated name: translating the model's `Equal`
+  would make it false; its route (a Go model of `Equal` at `*spb.Status`) comes first.
+- **`errRequiredNotSet`'s initializer is a trusted no-op** (`protoerrors.New`, protobuf's
+  `internal/errors`, whose `prefix` reads the binary through `internal/detrand`): the variable is not
+  allocated, so the model's required-field error path (`modelMarshal`, `CheckInitialized`) is stuck,
+  less defined than the model; every `PbModelIsInit` of the translated types is `true` (no required
+  field), so no axiom reaches it. A new trusted model: for review.
+- **pbdesc's narrowing** (#82; trusted generator: pending Upamanyu's approval): `LegacyCodec` only for a type
+  implementing protobuf-go's legacy codec interfaces (`Marshal() ([]byte, error)`,
+  `Unmarshal([]byte) error`, `internal/impl/legacy_message.go:375-383`, which protobuf-go reaches only by
+  type assertions) or with the APIv1 `XXX_Marshal`/`XXX_Unmarshal`/`XXX_Size` methods, or not APIv2. A
+  method of the name with another signature is never called by protobuf-go: QuePaxa's `ClientBatch` and
+  `ClientStatus` (`Marshal(io.Writer)`, `Unmarshal(io.Reader)`) now get the methods, so
+  `raxos.msg.pbClientBatchC_reg` with the generic specs is a claim about code that dispatches to them.
+  Evidence: pbgenrand's `TestNotLegacyCodecNames`. The parts `RaftNoAx/` and `KvRaft/` keep their raftpb
+  and walpb without the methods (no axiom there: their `proto` calls are stuck, only conservative).
+
+## The protobuf boundary's stage S3c, Lean side: `walpb.Record`'s decoder (2026-12-02 · #37 · branch `pb37-s3c/2026-12-02`)
+
+- **pbcodec's decoder helpers are stated over `Wire.lean`'s reader**, each its function: `ConsumeVarint`
+  `readVarint`, `ConsumeTag`/`ConsumeFieldTag` `readTag (2^31)`/`readTag (2^29)`, `ConsumeBytes`
+  `readLen` (the contents a subslice at `b`'s fraction, given back by a wand), `ConsumeFixed32/64`
+  `readFixed 4/8`, `skipScalar` a new `Wire.skipScalar`, `SkipField` `skip (len+1) 10001` (as the decoder
+  calls it), every error case included (`ok = false` exactly where the reader returns `none`).
+  `CopyBytes` returns a non-nil copy even of an empty slice (`notes/perennial-changes.md`, `make`'s
+  capacity-0 case).
+- **`SkipField`'s explicit stack against `skip`'s recursion**: `Wire.skipStack` reads the open groups
+  innermost first, each by `skip` at the nesting its depth allows; one lemma per loop case
+  (`skipStack_tagNone/end/open/scalar`), with `skip`'s fuel shown irrelevant above the input's length
+  (`skip_fuel`). The new pure lemmas are theorems in `Proof/google_golang_org/protobuf/proto/WireRead.lean`
+  (no definition of `Wire.lean` changed): suffixes, fuel independence, `readVarint` byte by byte, the
+  inverses (`readVarint_inv`, `skip_inv`) and `decode_ufWire` (the decoder's unknown fields are `ufWire`).
+- **The record's decoder, merging**: `WalEnc.recDecodeInto c bs` is `Wire.decode recSchema bs` merged into
+  a record holding `c` (`recApplyK` per known record, as `recDecodeRaw` reads the last one; the unknown
+  fields appended), `recDecodeC bs` from `Record{}`; `recDecodeRaw bs = (recDecodeC bs).map RecC.model`
+  (`recDecodeRaw_eq`), so the spec's "success iff" is `recDecodeRaw`'s, with the content (presence,
+  `Data` non-nil when present, unknown fields) on top. While decoding, the record is `recDecSt l c`
+  (cells owned, the unknown fields with their capacity); `recDecSt_freeze` makes it `recOwnC`, the
+  decoded object `UnmarshalPb`'s instance already uses. On an error the specs claim only that some
+  `recDecSt` remains (`PbModelDecode`) or nothing (`PbModelUnmarshal`).
+- **`PbModelMergeFrom`/`PbModelClone`**: `MergeFrom` merges a frozen source (`recRoC`, or a nil one, which
+  changes nothing) into a record being decoded: `WalEnc.recMergeC` (each set field overwrites, `Data`
+  copied by `append([]byte{}, ...)`, never nil, the unknown fields appended). `Clone` of a frozen record
+  is a fresh record owned whole holding exactly the same content (`recMergeC_empty`), of a nil one the
+  typed nil.
+- **Not done here**: the `proto` entry points over these methods (`UnmarshalWalRecord` stays an axiom
+  until `proto`'s model bodies are translated, S3b/S3c).
+
+## The protobuf boundary's stage S3c2: `walpb.Record`'s `proto` axioms over the model's bodies (2026-12-02 · #37 · branch `pb37-s3c2/2026-12-02`)
+
+- **Per type, through the entry points' code.** `MarshalAppendCachedRecord` and `UnmarshalWalRecord` are proved
+  over the translated model (`models/protobuf-go/proto`), one spec per function on the path, each at
+  `*walpb.Record` only (no `pbRegistryOk`): `proto.modelOfRecord` (the comma-ok assertion to `pbModelMessage`
+  succeeds, `go_type_set` over `walpb.Assumptions`' method set), `proto.growcap` (at least `wantcap` for
+  `0 ≤ oldcap < wantcap`, whatever the overflows), `proto.modelMarshalCachedRecord` and
+  `proto.modelUnmarshalRecord`, over the `Record.PbModel*` specs (`PbModelIsInit` new: `true`). The
+  registration `pbRecordC_reg` turns the generic `I` of `MarshalAppendCachedRecord` into `pbRecordC` (so its
+  proof is at `HasLC.hasLC`, as the WAL `Link`). Statements unchanged.
+- **A stale cached size.** `PbModelSize(true)`'s spec says nothing of its result, and need not: the model only
+  grows the buffer by it, and in the growing branch `growcap` returns a capacity above `len(b)`, so `make`
+  never panics; `b` is only read by the `copy` and comes back whole.
+- **The in-place clause needs `sliceKeep`.** The append helpers' posts gave no relation between the result and
+  `b`; they now carry `sliceKeep w8 b b'` (`b' = b[0:N]`, or `b`'s array owned again), chained through
+  `sliceKeep_trans`, from `wp_slice_append_keep` (Perennial's `wp_slice_append_undo` with that post; a Perennial
+  change proposed, local until then). Ledger entry 2026-12-02.
+- **`UnmarshalWalRecordE` is not provable as stated.** Its `t` (`globalAddr io.EOF ↦□ t`) is any value: `proto`'s
+  init does not reach `io`, so neither `err ≠ t` nor `errors.Is(err, t)` returning follows. The fix (a premise
+  `isPkgInit io`, and `PbModelUnmarshal`'s failure post naming its fresh `*pbcodec.Error`) changes an axiom's
+  statement: proposed in the ledger, not made; the axiom stays.
+
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
 **Context.** The model's `Marshal`/`Unmarshal` were `getCodec().X(v)`: with bodies, every call needs a
