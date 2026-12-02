@@ -23,7 +23,7 @@ theorem InstB.inBox' {P : Fin 3 → Nat} (hP : ∀ q, P q ≤ 1048576) {q i : w3
   have hq := rid32_toInt q'
   have hi := toInt_small (x := i) (by omega)
   unfold model.inBox
-  simp only [SLOTS, sint.Z]
+  simp only [model.nR_three_int, SLOTS, sint.Z]
   apply decide_eq_true
   have := q'.isLt
   omega
@@ -59,7 +59,7 @@ theorem startPhase1_ok {st' : Fin 3 → RState} {r : Fin 3} (hP : ∀ q, Pf st' 
       exact (OkO.not_none (updAttr_ok S hconf _ _ _ _) (fun a ha => hx a.1 a.2.1 a.2.2 ha)).elim
 
 theorem rowOk_eq {q : w32} (h : rowOk q = true) : ∃ q' : Fin 3, q = rid32 q' := by
-  simp only [rowOk, decide_eq_true_eq, sint.Z] at h
+  simp only [nR_three_int, rowOk, decide_eq_true_eq, sint.Z] at h
   have hq : q.toNat < 3 := by
     rw [BitVec.toInt_eq_toNat_cond] at h
     split at h <;> omega
@@ -385,7 +385,9 @@ macro_rules
       not_false_eq_true, ite_true, ite_false, Bool.false_eq_true, Bool.true_eq_false, Bool.not_true,
       Bool.not_false, never_bind, dead_bind, disabled_bind, pure_bind', map_never, map_dead,
       Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, Bool.or_false, Bool.false_or,
-      Bool.or_true, Bool.true_or, if_true, if_false, true_or, or_true, false_or, or_false, true_and,
+      Bool.or_true, Bool.true_or, if_true, if_false,
+      -- the transition's n = 3 (`Model/GrN.lean`)
+      nR_three_int, replicaIds_three, peerOffsets_three, true_or, or_true, false_or, or_false, true_and,
       and_true, false_and, and_false, $xs,*] $[$loc]?)
 
 set_option maxHeartbeats 4000000 in

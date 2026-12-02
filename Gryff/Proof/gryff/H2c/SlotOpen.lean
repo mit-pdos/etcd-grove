@@ -139,6 +139,7 @@ theorem epaxosOwn_slot_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState)
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
   unfold model.SLOTS at hiS
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   have hqN : ((sint.Z q).toNat : Int) = sint.Z q := by omega
   have hiN : ((sint.Z i).toNat : Int) = sint.Z i := by omega
   iintro H
@@ -181,7 +182,7 @@ theorem epaxosOwn_slot_open (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState)
     isplitr; · ipureintro; exact hpn
     isplitr; · ipureintro; exact hxs
     have hco0 : committedOrExecuted s (sint.Z q, sint.Z i) = false := by
-      simp only [committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
+      simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
       split <;> rfl
     isplitr; · unfold elemIf; rw [hco0]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     iframe HcrtS Hcrt Hmono Hrest
@@ -395,6 +396,7 @@ theorem epaxosOwn_peek (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q i
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
   unfold model.SLOTS at hiS
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   iintro H
   icases (epaxosOwn_open ..).1 $$ H with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu,
     %pm, #HR, #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe,

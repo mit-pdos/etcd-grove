@@ -40,7 +40,7 @@ theorem Z_succ32' {x : w32} (h1 : sint.Z x < 2 ^ 31 - 1) : sint.Z (x + 1) = sint
   simp [Int.bmod]; omega
 
 theorem rid32_rowOf {q : w32} (h : rowOk q = true) : rid32 (rowOf q) = q := by
-  simp only [rowOk, decide_eq_true_eq] at h
+  simp only [rowOk, decide_eq_true_eq, nR_three_int] at h
   unfold rowOf rid32; simp only [h, and_self, dite_true]
   apply BitVec.eq_of_toInt_eq
   simp only [sint.Z] at *

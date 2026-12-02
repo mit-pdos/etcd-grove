@@ -26,6 +26,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure
 
+variable [GrN]
+
 def prDecide (s : RState) (m : PrepareReplyM) (c : Copy) (lb : LB) : StepRes :=
   match lb.recoveryInst with
   | some ir =>

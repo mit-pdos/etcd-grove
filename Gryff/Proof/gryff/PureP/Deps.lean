@@ -496,7 +496,7 @@ theorem startPhase1_D {s s' : RState} {q i b : w32} {ps : List Proposal} {cs : L
     {o : List Out} (hs : DS s) (h : startPhase1 s q i b ps cs = .ok (s', o)) :
     DS s' ∧ ∀ x ∈ o, OD x := by
   have hm : DB [-1, -1, -1, 0, 0] := DB_deps0
-  unfold startPhase1 at h; peel h
+  unfold startPhase1 at h; rw [initDeps_three] at h; peel h
   all_goals (cases h; d_fin)
 
 macro "d_close" h:ident : tactic => `(tactic| (

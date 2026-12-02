@@ -2,8 +2,8 @@
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/Step.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
 A replica's step (`stepR`, with its result `StepRes`; `gStep` is its `Option`), dispatching like the run loop's `select` (`EPaxosRMWHandler.Loop`) and
-the executor, and the global network `gNet` (`kahn.Net`, n = 3: the processes are the Gryff
-replica ids 0, 1, 2).
+the executor, and the global network `gNet` (`kahn.Net`, n = `nR`: the processes are the Gryff
+replica ids 0, ..., N-1).
 
 | event | Go | model |
 |---|---|---|
@@ -49,8 +49,10 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.model
 
+variable [GrN]
+
 /-- Replica `k`'s step with its result (`k` is its id, already in its state: `RState.init`). -/
-noncomputable def stepR (_k : Fin 3) (s : RState) : Ev → StepRes
+noncomputable def stepR (_k : Fin nR) (s : RState) : Ev → StepRes
   | .read rid cid k d => stepClientRead s rid cid k d
   | .write rid cid k v d => stepClientWrite s rid cid k v d
   | .rmw rid cid k d oldV newV => stepClientRMW s rid cid k d oldV newV
@@ -78,12 +80,12 @@ noncomputable def stepR (_k : Fin 3) (s : RState) : Ev → StepRes
 
 /-- Replica `k`'s step as the `kahn.Net` takes it: every failure (`never`, `disabled`, `dead`) is
 `none`, "not enabled". -/
-noncomputable def gStep (k : Fin 3) (s : RState) (e : Ev) : Option (RState × List Out) :=
+noncomputable def gStep (k : Fin nR) (s : RState) (e : Ev) : Option (RState × List Out) :=
   (stepR k s e).toOption
 
-/-- The three replicas as a Kahn network. -/
+/-- The `N` replicas as a Kahn network. -/
 noncomputable def gNet : kahn.Net where
-  n := 3
+  n := nR
   S := RState
   E := Ev
   M := Msg

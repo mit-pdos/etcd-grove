@@ -110,6 +110,7 @@ theorem inBox_toNat {q i : w32} (h : inBox q i = true) : q.toNat < 3 ∧ i.toNat
   unfold inBox at h
   obtain ⟨h1, h2, h3, h4⟩ := of_decide_eq_true h
   simp only [SLOTS] at h4
+  simp only [nR_three_int] at h2
   have e1 : (q.toNat : Int) = sint.Z q := by
     unfold sint.Z; rw [BitVec.toInt_eq_toNat_of_msb]
     exact BitVec.msb_eq_false_iff_two_mul_lt.2 (BitVec.toInt_pos_iff.1 (by unfold sint.Z at h1; exact h1))

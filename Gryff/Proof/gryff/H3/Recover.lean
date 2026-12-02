@@ -97,8 +97,9 @@ theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k :
   have hbox' := hbox
   icases epaxosOwn_inst_open' ρ h r xs s q i hbox $$ Hep with
     ⟨%ispS, %sq, %isp, %ptrs, %ptr, #HIS, #Hisp, %Hsl, Hsq, Hcase, %Hunc, Hclose⟩
-  simp only [model.inBox, decide_eq_true_eq] at hbox
+  simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   obtain ⟨hsq, hptr⟩ := Hsl
   ihave %HispL := ownSlice_len _ _ _ $$ Hisp
   ihave %HsqL := ownSlice_len _ _ _ $$ Hsq

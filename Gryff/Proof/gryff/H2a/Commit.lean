@@ -105,7 +105,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
   ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
   ihave %Hsqlen := ownSlice_len _ _ _ $$ Hrow
   have hvb : 0 ≤ sint.Z (kk + 1) ∧ sint.Z (kk + 1) < model.SLOTS := by
-    simp only [model.inBox, decide_eq_true_eq] at hbox; exact ⟨hbox.2.2.1, hbox.2.2.2⟩
+    simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hbox; exact ⟨hbox.2.2.1, hbox.2.2.2⟩
   have hjw : sint.Z (W64 (sint.Z (kk + 1))) = sint.Z (kk + 1) := by word
   obtain ⟨p, hp⟩ : ∃ p, ptrs[(sint.Z (W64 (sint.Z (kk + 1)))).toNat]? = some p :=
     ⟨_, List.getElem?_eq_getElem (by

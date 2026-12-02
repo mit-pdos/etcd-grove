@@ -280,8 +280,9 @@ theorem dstOf_some {q : w32} {d : Fin 3} (h : dstOf q = some d) : rid32 d = q :=
   split at h
   · rename_i h'
     cases h
+    have h3 := h'; simp only [nR_three_int] at h3
     have e : rowOf q = ⟨(sint.Z q).toNat, by omega⟩ := by
-      unfold rowOf; rw [dite_eq_left_of_eq_true (eq_true h')]
+      unfold rowOf; rw [dite_eq_left_of_eq_true (eq_true h3)]
     rw [← e]; exact rid32_rowOf (by unfold rowOk; exact decide_eq_true h')
   · cases h
 

@@ -38,6 +38,7 @@ theorem committedOrExecuted_setInst_status' (s : RState) (q i : w32) (c c' : Cop
     committedOrExecuted (s.setInst q i c') (sint.Z q, sint.Z i) =
       committedOrExecuted s (sint.Z q, sint.Z i) := by
   have hb' := of_decide_eq_true hb
+  simp only [model.nR_three_int] at hb'
   unfold committedOrExecuted model.committedCopy
   simp only [BitVec.ofInt_toInt, model.RState.setInst, and_self, ↓reduceIte, h, hst]
   by_cases hc : c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED <;> simp [hc, hb']
@@ -100,6 +101,7 @@ theorem epaxosOwn_peek' (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q 
       (sq ↦* ptrs -∗ epaxosOwn ρ h r xs s) := by
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   unfold model.SLOTS at hiS
   iintro H
   icases (epaxosOwn_open ..).1 $$ H with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu,

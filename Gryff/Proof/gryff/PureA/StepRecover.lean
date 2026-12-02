@@ -53,6 +53,9 @@ def cpick (s : RState) (q i : w32) : Copy :=
   | some c => c
   | none => dfltCopy q i
 
+section
+variable [GrN]
+
 def stepRecover' (s : RState) (q i : w32) : StepRes := do
   if !(rowOk q && sle 0 i && slt i (s.crt q)) then disabled
   if !inBox q i then dead
@@ -68,6 +71,7 @@ def stepRecover' (s : RState) (q i : w32) : StepRes := do
   return (s, outs)
 
 theorem stepRecover_eq (s : RState) (q i : w32) : stepRecover s q i = stepRecover' s q i := rfl
+end
 
 theorem stepRecover_cases {s s' : RState} {q i : w32} {o : List Out}
     (h : stepRecover s q i = .ok (s', o)) :

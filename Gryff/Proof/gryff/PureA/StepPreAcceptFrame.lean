@@ -39,7 +39,7 @@ theorem dstOf_rid (a : Fin 3) : dstOf (rid32 a) = some a := by
   revert a; decide
 
 theorem rid_rowOf {q : w32} (h : rowOk q = true) : rid32 (rowOf q) = q := by
-  simp only [rowOk, decide_eq_true_eq] at h
+  simp only [rowOk, decide_eq_true_eq, nR_three_int] at h
   unfold rowOf rid32
   rw [dif_pos h]
   simp only

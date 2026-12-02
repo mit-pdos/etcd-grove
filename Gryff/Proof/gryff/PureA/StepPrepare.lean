@@ -59,6 +59,7 @@ theorem dstOf_rid32 (R : Fin 3) : dstOf (rid32 R) = some R := by
 theorem rid32_rowOf {q : w32} (h : rowOk q = true) : rid32 (rowOf q) = q := by
   unfold rowOk at h
   have h' := of_decide_eq_true h
+  simp only [nR_three_int] at h'
   unfold rowOf rid32
   rw [dite_eq_left_of_eq_true (eq_true h')]
   simp only [sint.Z] at h'

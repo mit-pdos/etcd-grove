@@ -276,6 +276,8 @@ macro_rules
       not_false_eq_true, ite_true, ite_false, Bool.false_eq_true, Bool.true_eq_false, Bool.not_true,
       Bool.not_false, never_bind, dead_bind, disabled_bind, pure_bind', map_never, map_dead,
       Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, Bool.or_false, Bool.false_or,
-      Bool.or_true, Bool.true_or, if_true, if_false, $xs,*] $[$loc]?)
+      Bool.or_true, Bool.true_or, if_true, if_false,
+      -- the transition's n = 3 (`Model/GrN.lean`)
+      nR_three_int, replicaIds_three, peerOffsets_three, $xs,*] $[$loc]?)
 
 end Perennial.gryff.pure.tot

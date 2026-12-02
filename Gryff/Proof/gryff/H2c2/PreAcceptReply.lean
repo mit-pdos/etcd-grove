@@ -66,9 +66,10 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   subst Hg
   simp only [preAcceptReplyOf] at hbox hsi hcases
   have hbox' := hbox
-  simp only [model.inBox] at hbox'
+  simp only [model.nR_three_int, model.inBox] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   icases epaxosOwn_slot_open ρ h r xs s g.Replica' g.Instance' hbox $$ Hep with
     ⟨%ispS, %sq, %crtS, %isp, %ptrs, %ip, #HR, #HispS, #Hisp, %Hsl, Hrow, Hslot, %Hxsf, #HelS, #HcrtS,
       Hcrt, Hmono, Hrest, Hclose⟩

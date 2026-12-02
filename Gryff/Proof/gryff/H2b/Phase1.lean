@@ -129,6 +129,7 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   obtain rfl : j = 3 := by word
   have hb' := of_decide_eq_true hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   have hqn : (sint.Z (W64 (sint.Z replica))).toNat = replica.toNat := by
     have h1 : uint.Z replica = sint.Z replica := by word
     have h2 : uint.Z replica = (replica.toNat : Int) := rfl

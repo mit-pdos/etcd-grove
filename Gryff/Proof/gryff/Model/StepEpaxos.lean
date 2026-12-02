@@ -19,12 +19,14 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.model
 
+variable [GrN]
+
 /-- `startPhase1(replica, instance, ballot, proposals, cmds, batchSize)` (`batchSize` is read only
 by checkpointing). -/
 def startPhase1 (s : RState) (replica islot ballot : w32) (proposals : List Proposal)
     (cmds : List Cmd) : StepRes := do
   -- `var deps [DS]int32` then `deps[q] = -1` for q < N
-  let mut deps0 : Deps := [-1, -1, -1, 0, 0]
+  let mut deps0 : Deps := initDeps
   if replica ≠ s.id then
     deps0 := deps0.setAt replica.toNat (islot - 1) -- fix (G32)
   let some (seq, deps, _) := updateAttributes s cmds 0 deps0 replica
@@ -126,7 +128,7 @@ def stepPreAccept (s : RState) (m : PreAcceptM) : StepRes := do
     base := s.storeVT
     changed := true
   let uncommittedDeps : Bool :=
-    [0, 1, 2].any (fun q => sgt (deps.at q) (s.committedUpTo.at q))
+    replicaNats.any (fun q => sgt (deps.at q) (s.committedUpTo.at q))
   let status := if changed then St.PREACCEPTED else St.PREACCEPTED_EQ
   match inst with
   | some c =>
@@ -174,7 +176,7 @@ def leaderCommit (s : RState) (q i : w32) (c : Copy) (lb : LB) : StepRes := do
   let some outs := bcastCommit s q i c.cmds c.seq c.deps c.base | dead -- dead: peers
   return (s, outs)
 
-/-- `handlePreAcceptReply(pareply)` (N = 3, not thrifty: `allCommitted` stays true). -/
+/-- `handlePreAcceptReply(pareply)` (N ≤ 3, not thrifty: `allCommitted` stays true). -/
 def stepPreAcceptReply (s : RState) (m : PreAcceptReplyM) : StepRes := do
   if !inBox m.replica m.inst then dead -- dead: a reply to this replica's PreAccept
   let some c := s.inst m.replica m.inst
@@ -219,7 +221,7 @@ def stepPreAcceptOK (s : RState) (m : PreAcceptOKM) : StepRes := do
   let some lb := c.lb
     | dead -- dead: the leader's copy of its instance at ballot 0 has its bookkeeping
   let lb := { lb with preAcceptOKs := lb.preAcceptOKs + 1 }
-  -- N = 3: `allCommitted` stays true
+  -- N ≤ 3: `allCommitted` stays true
   if sge lb.preAcceptOKs (FPQ - 1) && lb.allEqual && isInitialBallot c.ballot then
     leaderCommit s s.id m.inst c lb
   else if sge lb.preAcceptOKs NHALF then

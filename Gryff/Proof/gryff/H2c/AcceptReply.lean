@@ -34,6 +34,7 @@ theorem committedOrExecuted_setInst_status (s : RState) (q i : w32) (c c' : Copy
     committedOrExecuted (s.setInst q i c') (sint.Z q, sint.Z i) =
       committedOrExecuted s (sint.Z q, sint.Z i) := by
   have hb' := of_decide_eq_true hb
+  simp only [model.nR_three_int] at hb'
   unfold committedOrExecuted model.committedCopy
   simp only [BitVec.ofInt_toInt, model.RState.setInst, and_self, ↓reduceIte, h, hst]
   by_cases hc : c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED <;> simp [hc, hb']
@@ -72,9 +73,10 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.inBox, acceptReplyOf] at hbox'
+  simp only [model.nR_three_int, model.inBox, acceptReplyOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   have hbox2 : model.inBox g.Replica' g.Instance' = true := hbox
   have hsi2 : s.inst g.Replica' g.Instance' = some c := hsi
   icases epaxosOwn_slot_open ρ h r xs s g.Replica' g.Instance' hbox2 $$ Hep with

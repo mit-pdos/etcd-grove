@@ -63,6 +63,7 @@ theorem inst_of_cc {s : RState} {n : Node} {c : Copy} (h : committedCopy s n = s
   unfold committedCopy at h
   split at h
   · rename_i hb
+    simp only [nR_three_int] at hb
     have e1 := z_ofInt hb.1 (by unfold SLOTS; omega)
     have e2 := z_ofInt hb.2.2.1 hb.2.2.2
     have hn : toN (BitVec.ofInt 32 n.1, BitVec.ofInt 32 n.2) = n := by

@@ -92,7 +92,7 @@ theorem uc_crt (t : RState) (cmds : List Cmd) (q j sq p : w32) :
   unfold RState.crt; rw [(updateConflicts_inst _ _ _ _ _).2.2]
 
 theorem toNat_lt_of_inBox {q j : w32} (h : inBox q j = true) : q.toNat < 3 := by
-  simp only [inBox, decide_eq_true_eq] at h
+  simp only [nR_three_int, inBox, decide_eq_true_eq] at h
   obtain ⟨h1, h2, -⟩ := h
   unfold sint.Z at h1 h2
   rw [BitVec.toInt_eq_toNat_cond] at h1 h2
