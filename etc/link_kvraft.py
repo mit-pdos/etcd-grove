@@ -186,8 +186,9 @@ UDP_PURE = {"putUint32", "putHeader", "putFragment", "putAck", "fragments", "par
 OUT_UDP = "KvRaft/Proof/" + KVDIR + "/cmd/kvraft_udp/Link.lean"
 NS_UDP = "Perennial.EtcdGrove.kvraftUdpLink"
 # (2026-12-02) kvsimple's Link (`--kvsimple`, notes/scw-raft-simple.md): its own proofs (the roots: the
-# subdirectory `kvsimple`), over kvraft's linked results (kvraft's `Link`, used as it is); `--kvraft`
-# leaves the subdirectory out, so that kvraft's Link takes none of kvsimple's instances.
+# subdirectory `kvsimple`) and the kvraft proofs they reach, linked again (not kvraft's `Link`'s results,
+# whose section takes kvcheck's instances, which kvsimple's statement does not have); `--kvraft` leaves
+# the subdirectory out, so that kvraft's Link takes none of kvsimple's instances.
 SIMPLE_SUB = "kvsimple"
 OUT_SIMPLE = "KvRaft/Proof/" + KVDIR + "/" + SIMPLE_SUB + "/Link.lean"
 NS_SIMPLE = "Perennial.EtcdGrove.kvsimpleLink"
@@ -200,8 +201,7 @@ def main(root, perennial, argv0, check=False, udp=False, simple=False):
     if simple:
         OUT, NS = OUT_SIMPLE, NS_SIMPLE
     flag = "--kvsimple" if simple else ("--kvraft-udp" if udp else "--kvraft")
-    ext_links = EXT_LINKS + ([("KvRaft/Proof/" + KVDIR + "/Link.lean",
-                               "KvRaft.Proof." + KVDIR.replace("/", ".") + ".Link")] if simple else [])
+    ext_links = EXT_LINKS
     decls, opens_of, vars_of = [], {}, {}
     # specs: the part's, the main tree's, Perennial's
     walk(os.path.join(root, "KvRaft", "Spec"), "KvRaft.Spec.", decls, opens_of, vars_of)
@@ -316,10 +316,6 @@ def main(root, perennial, argv0, check=False, udp=False, simple=False):
 
     rootmod = ROOT_DIR.replace("/", ".")
     simplemod = rootmod + "." + SIMPLE_SUB + "."
-    if simple:
-        # kvraft's own proofs are kvraft's Link's results, used as they are
-        for c in [c for c in own if not own[c]["mod"].startswith(simplemod) and c in ext]:
-            del own[c]
     order, seen, missing = [], set(), set()
 
     def visit(s):
@@ -434,7 +430,7 @@ def main(root, perennial, argv0, check=False, udp=False, simple=False):
     closed = [s for s in order if not hyps_of[s]]
     pend = sorted(set(n for s in order for n in hyps_of[s]))
     what = ("kvraft-udp's UDP transport's proofs (`notes/kvraft-udp-proof-plan.md`) and the kvraft proofs they reach"
-            if udp else ("kvsimple's proofs (`notes/scw-raft-simple.md`; kvraft's through its `Link`)"
+            if udp else ("kvsimple's proofs (`notes/scw-raft-simple.md`) and the kvraft proofs they reach"
                          if simple else "kvraft's and kvcheck's proofs"))
     head = ("/-\n" + textwrap.fill(
         what + " (the part `KvRaft/`, `notes/kvraft-part.md`), every proof applied to its "
