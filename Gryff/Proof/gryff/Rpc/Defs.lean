@@ -121,7 +121,7 @@ theorem encBTLArgs_length : encBTLArgs.length ≤ 2 ^ 30 := by
   unfold encBTLArgs tagged encStr strct
   simp [u64Le_length]
 
-theorem encRegArgs_ipOf_eq [GryffCfg] {k : Nat} (hk : k < 3) :
+theorem encRegArgs_ipOf_eq [Perennial.gryff.model.GrN] [GryffCfg] {k : Nat} (hk : k < model.nR) :
     encRegArgs (ipOf k) (portNum k) =
       encStr go!"gryff/src/masterproto.RegisterArgs" ++ (W8 1 :: (W8 1 ::
         (u64Le (W64 (ipOf k).length) ++ (ipOf k ++ (W8 1 :: u64Le (portNum k)))))) := by
@@ -132,7 +132,7 @@ theorem encRegArgs_ipOf_eq [GryffCfg] {k : Nat} (hk : k < 3) :
   simp
 
 /-- The registration arguments of two replica nodes are equal only for one node. -/
-theorem encRegArgs_ipOf_inj [GryffCfg] {k k' : Nat} (hk : k < 3) (hk' : k' < 3)
+theorem encRegArgs_ipOf_inj [Perennial.gryff.model.GrN] [GryffCfg] {k k' : Nat} (hk : k < model.nR) (hk' : k' < model.nR)
     (h : encRegArgs (ipOf k) (portNum k) = encRegArgs (ipOf k') (portNum k')) : k = k' := by
   rw [encRegArgs_ipOf_eq hk, encRegArgs_ipOf_eq hk'] at h
   have h0 := List.append_cancel_left h
@@ -150,7 +150,7 @@ theorem encRegArgs_ipOf_inj [GryffCfg] {k k' : Nat} (hk : k < 3) (hk' : k' < 3)
   apply portAddr_inj hk hk'
   rw [← portAddr_fmt hk, ← portAddr_fmt hk', hip, hp]
 
-theorem encRegArgs_ipOf_length [GryffCfg] (k : Nat) (hk : k < 3) (port : w64) :
+theorem encRegArgs_ipOf_length [Perennial.gryff.model.GrN] [GryffCfg] (k : Nat) (hk : k < model.nR) (port : w64) :
     (encRegArgs (ipOf k) port).length ≤ 2 ^ 30 := by
   have hl := ipOf_length hk
   unfold encRegArgs tagged encStr strct fStr fU64 fld encStr encU64
@@ -159,7 +159,7 @@ theorem encRegArgs_ipOf_length [GryffCfg] (k : Nat) (hk : k < 3) (port : w64) :
 /-! ## The registry -/
 
 section reg
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.GryffCfg]
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 
 /-- The registry's authority (fraction `q`) over the list `L`. -/
 def regAuth (δ : DeployNames) (q : Qp) (L : List GoString) : IProp GF :=
@@ -183,7 +183,7 @@ instance regAuth_timeless (δ : DeployNames) (q : Qp) (L : List GoString) :
 /-- A `Ready` registration of replica node `k`: the full list `nodes` (a permutation of the
 replicas' addresses, a witness of the registry) and `k`'s index `id` in it. -/
 def regReady (δ : DeployNames) (k : Nat) (id : w64) (nodes : List GoString) : IProp GF :=
-  iprop(regLb δ nodes ∗ ⌜nodes.Perm [addrOf 0, addrOf 1, addrOf 2] ∧
+  iprop(regLb δ nodes ∗ ⌜nodes.Perm ((List.range model.nR).map addrOf) ∧
     nodes[uint.nat id]? = some (addrOf k)⌝)
 
 instance regReady_persistent (δ : DeployNames) (k : Nat) (id : w64) (nodes : List GoString) :
@@ -191,17 +191,17 @@ instance regReady_persistent (δ : DeployNames) (k : Nat) (id : w64) (nodes : Li
   unfold regReady; infer_instance
 
 theorem regReady_length (δ : DeployNames) (k : Nat) (id : w64) (nodes : List GoString) :
-    regReady (GF := GF) δ k id nodes ⊢ ⌜nodes.length = 3⌝ := by
+    regReady (GF := GF) δ k id nodes ⊢ ⌜nodes.length = model.nR⌝ := by
   unfold regReady
   iintro ⟨-, %h⟩
-  ipureintro; exact h.1.length_eq
+  ipureintro; simpa using h.1.length_eq
 
 end reg
 
 /-! ## Method specs -/
 
 section specs
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.GryffCfg]
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 
 /-- A method spec that also accepts error answers (see the file header). -/
 def withErr (S : net.rpc.MethodSpec GF) : net.rpc.MethodSpec GF := fun m args Φ =>
@@ -210,7 +210,7 @@ def withErr (S : net.rpc.MethodSpec GF) : net.rpc.MethodSpec GF := fun m args Φ
 /-- `Master.Register` (see the file header), without error answers. -/
 def masterSvc0 (δ : DeployNames) (R : Nat → IProp GF) : net.rpc.MethodSpec GF :=
   fun m args Φ =>
-  iprop(⌜m = go!"Register"⌝ ∗ ∃ k : Nat, ⌜k < 3 ∧ args = encRegArgs (ipOf k) (portNum k)⌝ ∗
+  iprop(⌜m = go!"Register"⌝ ∗ ∃ k : Nat, ⌜k < model.nR ∧ args = encRegArgs (ipOf k) (portNum k)⌝ ∗
     R k ∗ (Φ (encRegReply (W64 0) [] false) [] ∧
       ∀ (id : w64) (nodes : List GoString),
         regReady δ k id nodes -∗ Φ (encRegReply id nodes true) []))
@@ -233,7 +233,7 @@ open Classical in
 def rpcServicesDef (δ : DeployNames) (R : Nat → IProp GF) :
     GoString → GoString → Option (net.rpc.MethodSpec GF) := fun a svc =>
   if lisAccepts masterRpcLis a ∧ svc = go!"Master" then some (masterSvc δ R)
-  else if (∃ k, k < 3 ∧ lisAccepts (replicaRpcLis k) a) ∧ svc = go!"Replica" then some replicaSvc
+  else if (∃ k, k < model.nR ∧ lisAccepts (replicaRpcLis k) a) ∧ svc = go!"Replica" then some replicaSvc
   else none
 
 end specs

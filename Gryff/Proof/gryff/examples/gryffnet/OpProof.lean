@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] 
 variable [gA : gryff.examples.gryffnet.Assumptions] [wire.BufioSpecs GF] [wire.BinaryVarintHyps GF]
 variable [net.Assumptions] [nS : netN.NetSpecs GF] [ρ : RemoteGS]
 
-theorem op.wp_proof [Perennial.gryff.GryffCfg] : op.spec (GF := GF) (hG := hG) := by
+theorem op.wp_proof [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg] : op.spec (GF := GF) (hG := hG) := by
   intro γ c sp mu cl i Φ hc
   exact wp_op γ c sp mu cl i Φ hc
 

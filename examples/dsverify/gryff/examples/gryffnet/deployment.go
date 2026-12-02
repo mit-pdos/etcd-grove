@@ -24,10 +24,12 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// NReplicas: the number of replicas, a bound of the proof, not of the code: Gryff, the master
-	// and the driver run any number of replicas (quorums N/2+1, the master waits for len(Replicas)
-	// registrations), but the proof of the replicas (its protocol model, unit by unit, and the
-	// handlers' proofs) is for three (notes/gryff-plain-plan.md, §1 and Q1).
+	// NReplicas: the most replicas, a bound of the proof, not of the code: Gryff, the master and
+	// the driver run 2 to 5 replicas (quorums N/2+1, the master waits for len(Replicas)
+	// registrations; six panic, issues/gryff-epaxos-rmw-six-replicas-panic.md), but the proof of
+	// the replicas (its protocol model and the handlers' proofs) is for 2 or 3, the counts whose
+	// read-modify-write handler takes its N <= 3 branch (notes/gryff-general-plan.md, step 2). The
+	// fewest is 2: one replica never answers a read or a compare-and-swap.
 	NReplicas uint64 = 3
 	// MaxClients: a bound of the proof (notes/gryff-plain-plan.md, §1 and Q2): the proof bounds
 	// the requests of a run (K per client) by a budget below the replicas' instance rows (2^21
@@ -96,7 +98,7 @@ func (d Deployment) Addrs() []string {
 	return as
 }
 
-// WellFormed says whether d is a deployment the system runs: NReplicas replicas, 1 to MaxClients
+// WellFormed says whether d is a deployment the system runs: 2 to NReplicas replicas, 1 to MaxClients
 // clients; every address (Addrs, and every replica's RPCAddr) valid (AddrOk) and distinct from the
 // others; and the port of every address a server listens at on every local address (the master's,
 // each replica's and each replica's RPCAddr) the port of no other address (a listener at ":p"
@@ -105,7 +107,7 @@ func (d Deployment) Addrs() []string {
 func WellFormed(d Deployment) bool {
 	n := uint64(len(d.Replicas))
 	m := uint64(len(d.Clients))
-	if n != NReplicas || m < 1 || MaxClients < m {
+	if n < 2 || NReplicas < n || m < 1 || MaxClients < m {
 		return false
 	}
 	all := d.Addrs()

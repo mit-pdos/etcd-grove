@@ -30,7 +30,7 @@ open Perennial.gryff.replica (XS rowOwn nSlots)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -75,7 +75,7 @@ local macro "h3_stop_close" : tactic => `(tactic| (
   iframe
   ipureintro; exact Hid))
 
-theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (q i : w32) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.recover q i) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -97,9 +97,9 @@ theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k :
   have hbox' := hbox
   icases epaxosOwn_inst_open' ρ h r xs s q i hbox $$ Hep with
     ⟨%ispS, %sq, %isp, %ptrs, %ptr, #HIS, #Hisp, %Hsl, Hsq, Hcase, %Hunc, Hclose⟩
-  simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hbox
+  simp only [model.inBox, decide_eq_true_eq] at hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   obtain ⟨hsq, hptr⟩ := Hsl
   ihave %HispL := ownSlice_len _ _ _ $$ Hisp
   ihave %HsqL := ownSlice_len _ _ _ $$ Hsq
@@ -498,7 +498,7 @@ theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k :
     ipureintro; exact Hid
 
 /-- The frozen `startRecoveryForInstance.wp`'s statement (`Replica2/Specs.lean`), proved. -/
-theorem startRecoveryForInstance_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
+theorem startRecoveryForInstance_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r h : Loc) (q i : w32) :
     stepSpec γ ρ k r (App (App (epM h go!"startRecoveryForInstance") (Val #q)) (Val #i))
       (handlerOf r h) (.recover q i) :=

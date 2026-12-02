@@ -36,7 +36,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 attribute [local instance] opReg_persistent opDone_persistent
 
 section small
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions]
 
@@ -82,7 +82,7 @@ theorem wp_Start (nc : w64) (hnc : uint.Z nc ≤ 2 ^ 18) :
 end small
 
 section connOk
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 theorem connOk_conn (γ : GryffNames GF) (c : Nat) (v : examples.gryffnet.client) :
@@ -168,7 +168,7 @@ theorem slotUpd_opAU (γp : ProtoNames) (i : examples.gryffnet.In) (Φ : w64 →
 end connOk
 
 section budget
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 theorem budget_split1 (γp : ProtoNames) (a n : Nat) (h : a = 1 + n) :
@@ -178,7 +178,7 @@ theorem budget_split1 (γp : ProtoNames) (a n : Nat) (h : a = 1 + n) :
 end budget
 
 section op
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF] [wire.BinaryVarintHyps GF]
 variable [net.Assumptions] [nS : NetSpecs GF]

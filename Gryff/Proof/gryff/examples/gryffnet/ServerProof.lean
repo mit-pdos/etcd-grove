@@ -42,7 +42,7 @@ open gryff.boot (gryffGlobals bootProph)
 /-! ## The addresses' parts -/
 
 section addr
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 theorem addr_split_facts {a : GoString} (h : addrOk a = true) :
     strings.split a go!":" = [gryff_dist.hostOf a, fmt.decimalNat (gryff_dist.portNat a)] ∧
@@ -55,7 +55,7 @@ theorem addr_split_facts {a : GoString} (h : addrOk a = true) :
 end addr
 
 section serve
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -86,6 +86,7 @@ include wp_rfl L RL wp_Call wp_DialHTTP wp_SetCodec wp_run wp_Register wp_Handle
 theorem Replica.wp_proof : Replica.spec (GF := GF) (hG := hG) := by
   intro γ k v hk
   wp_start as ⟨#Hrepr, Hboot, %Hb, Hsh, Hglob, Hbp, Htok⟩
+  have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.net.rpc $$ []
   · iPkgInit
   ihave #Hhttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
@@ -95,7 +96,7 @@ theorem Replica.wp_proof : Replica.spec (GF := GF) (hG := hG) := by
   icases Hrepr' with ⟨%HmD, #Hrs, -⟩
   ihave %Hrsl := ownSlice_len _ _ _ $$ Hrs
   have hnr := cfg_nr
-  have hrlen : sint.Z v.Replicas'.len = 3 := by
+  have hrlen : sint.Z v.Replicas'.len = model.nR := by
     have := Hrsl.1; rw [hnr] at this; word
   unfold serverBoot httpInitRes rpcInitRes
   icases Hboot with ⟨⟨Hmux, #Hhe⟩, ⟨Hboot, ⟨%γs, %γf, #Hds, Hsown⟩, #Hce, #Hcon⟩⟩
@@ -176,7 +177,7 @@ theorem Replica.wp_proof : Replica.spec (GF := GF) (hG := hG) := by
   imodintro
   ihave #Hgry : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff $$ []
   · iPkgInit
-  ihave #Hrl : □ ([∗list] j ∈ [0, 1, 2], replicaLis γ j) $$ []
+  ihave #Hrl : □ ([∗list] j ∈ List.range model.nR, replicaLis γ j) $$ []
   · unfold netShare; icases Hns with ⟨#H, -⟩; imodintro; iexact H
   wp_apply (NewReplica_core wp_rfl wp_run L RL γ k id nsl nodes hk) $$ [Hnsl Hready Hglob]
     as %rep ⟨Hrok, %ρ, %kr, %Hkr, Hisr⟩
@@ -206,6 +207,7 @@ include L RL wp_Call wp_DialHTTP wp_SetCodec wp_NewServer wp_SRegister wp_SHandl
 theorem Master.wp_proof : Master.spec (GF := GF) (hG := hG) := by
   intro γ v
   wp_start as ⟨#Hrepr, Hboot, %Hb, Hsh, Htok⟩
+  have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.net.rpc $$ []
   · iPkgInit
   ihave #Hhttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
@@ -215,8 +217,8 @@ theorem Master.wp_proof : Master.spec (GF := GF) (hG := hG) := by
   icases Hrepr' with ⟨%HmD, #Hrs, -⟩
   ihave %Hrsl := ownSlice_len _ _ _ $$ Hrs
   have hnr := cfg_nr
-  have hrlen : v.Replicas'.len = W64 3 := by
-    have := Hrsl.1; rw [hnr] at this; have := Hrsl.2; word
+  have hrlen : v.Replicas'.len = W64 (model.nR : Int) := by
+    have := Hrsl.1; rw [hnr] at this; have := Hrsl.2; have := model.nR_le_three; word
   unfold serverBoot httpInitRes rpcInitRes
   icases Hboot with ⟨⟨Hmux, #Hhe⟩, ⟨Hboot, -, #Hce, #Hcon⟩⟩
   unfold rpcBootRes

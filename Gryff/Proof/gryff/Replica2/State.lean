@@ -196,12 +196,6 @@ theorem sdiv_nR_two : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) = model.NHALF :
 @[simp] theorem ppoList_length (k : Fin model.nR) : (ppoList k).length = model.nR := by
   simp [ppoList]
 
-/-- **Transitional** (`Model/GrN`'s `GrN.three`): `ppoList` at 3, for the unconverted modules. -/
-theorem ppoList_three (k : Fin 3) :
-    @ppoList model.GrN.three k =
-      [W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), @rid32 model.GrN.three k] := by
-  revert k; decide
-
 /-! ## Ghost names of one replica -/
 
 /-- A replica's own ghost names (allocated by `NewReplica`). -/

@@ -43,7 +43,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 set_option goose.wp.extras true
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -53,14 +53,14 @@ variable [strA : netN.StringsIndexHyp GF] [mathA : lib.MathPowHyp GF]
 variable [net.rpc.Assumptions] [RA : RpcHttpAddr GF] [net.http.Assumptions] [randA : lib.RandSeedHyp GF]
 
 
-/-- The registry's facts: three replicas, `nodes[id]` is node `k`'s address. -/
+/-- The registry's facts: `nR` replicas, `nodes[id]` is node `k`'s address. -/
 theorem registeredAs_len (γ : GryffNames GF) (k : Nat) (id : w64) (nodes : List GoString) :
-    registeredAs γ k id nodes ⊢ ⌜nodes.length = 3 ∧ nodes[uint.nat id]? = some (addrOf k)⌝ := by
+    registeredAs γ k id nodes ⊢ ⌜nodes.length = model.nR ∧ nodes[uint.nat id]? = some (addrOf k)⌝ := by
   iintro #Hreg
   icases registeredAs_preds γ k id nodes $$ Hreg with ⟨%hk, #Hr, -, -⟩
   unfold regReady
   icases Hr with ⟨-, %Hf⟩
-  ipureintro; exact ⟨Hf.1.length_eq, Hf.2⟩
+  ipureintro; exact ⟨by simpa using Hf.1.length_eq, Hf.2⟩
 
 /-- `genericBuilt`'s `N` field (unit N's body). -/
 theorem genericBuilt_N (gR : Loc) (id : w64) (nodes : List GoString)
@@ -105,7 +105,7 @@ theorem crt_alloc_list (n : Nat) :
     iframe
 
 /-- The replicas' `crt` names (one per replica id), each authority at 0. -/
-theorem crt_alloc [GrN] :
+theorem crt_alloc :
     ⊢ (|==> ∃ gcf : Fin nR → GName,
         [∗list] q ∈ List.finRange nR, monoNatAuthOwn (gcf q) 1 0 : IProp GF) := by
   imod crt_alloc_list nR with ⟨%gs, %hl, H⟩
@@ -123,22 +123,34 @@ theorem crt_alloc [GrN] :
 argument (CLAUDE.md, "Import tiers": a proof sees its callees through their specs only);
 `examples/gryffnet/Link.lean` passes `run.wp`. -/
 def Replica.run.spec : Prop :=
-  ∀ (γ : GryffNames GF) (ρ : replica2.Repl2Names) (k : Fin 3) (r gR : Loc),
+  ∀ (γ : GryffNames GF) (ρ : replica2.Repl2Names) (k : Fin model.nR) (r gR : Loc),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ replica2.isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ replica2.connectRes γ ρ k r gR }}
       (App (replica2.repM r go!"run") (Val #()))
     {{ RET #(); True }}
+
+/-- `N` (`len(nodes)`, `nR`) as Go's `int`, read back. -/
+theorem W64_nR_facts : uint.nat (W64 (model.nR : Int)) = model.nR ∧
+    sint.Z (W64 (model.nR : Int)) = model.nR ∧ sint.nat (W64 (model.nR : Int)) = model.nR ∧
+    0 ≤ sint.Z (W64 (model.nR : Int)) := by
+  have := model.nR_le_three; refine ⟨?_, ?_, ?_, ?_⟩ <;> word
+
+theorem eq_W64_nR {n : w64} (h : sint.Z n = model.nR) : n = W64 (model.nR : Int) := by
+  have := model.nR_le_three; word
+
+theorem uint_Z_lt_three {id : w64} (h : uint.nat id < model.nR) : uint.Z id < 3 := by
+  have := model.nR_le_three; simp only [uint.nat, uint.Z] at h ⊢; omega
 
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 8000000 in
 theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     (wp_run : Replica.run.spec (GF := GF) (hG := hG))
     (L : CodecLaws (GF := GF)) (RL : RcvLaws (GF := GF)) (γ : GryffNames GF) (k : Nat)
-    (id : w64) (sl : GoSlice) (nodes : List GoString) (hk : k < 3) :
+    (id : w64) (sl : GoSlice) (nodes : List GoString) (hk : k < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗
         net.rpc.codecSet gryffCodec ∗ □ sharedInvs γ ∗
-        □ ([∗list] j ∈ [0, 1, 2], replicaLis γ j) ∗ registeredAs γ k id nodes ∗
+        □ ([∗list] j ∈ List.range model.nR, replicaLis γ j) ∗ registeredAs γ k id nodes ∗
         sl ↦* nodes ∗ replicaReady γ id ∗ gryffGlobals ∗
         inv deployN (deployInv γ.deploy γ.proto) }} -- B3-R1: the registry's port ids
       (App (App (App (App (App (App (App (App (App (App (App (App (App (App (App (App (App
@@ -147,7 +159,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
         (Val #false)) (Val #false)) (Val #(W8 1))) (Val #(W64 100))) (Val #(W64 100)))
         (Val #(W64 100))) (Val #false))
     {{ (rep : Loc), RET #rep; replicaOk γ rep ∗
-        ∃ (ρ : replica2.Repl2Names) (kr : Fin 3), ⌜kr.val = uint.nat id⌝ ∗
+        ∃ (ρ : replica2.Repl2Names) (kr : Fin model.nR), ⌜kr.val = uint.nat id⌝ ∗
           replica2.isReplica γ ρ kr rep }} := by
   wp_start as ⟨#Hcodec, #Hsh, #Hprotos, #Hreg, Hsl, Hready, Hglob, #Hdep⟩
   iapply wp_fupd
@@ -261,13 +273,13 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ihave Hgb : genericBuilt gR id nodes [] [] $$ [Hgb]
   · unfold genericBuilt; iexact Hgb
   icases genericBuilt_N gR id nodes [] [] $$ Hgb with ⟨Hgb, %nN, #HN, %HnN⟩
-  have hN : nN = W64 3 := by
+  have hN : nN = W64 (model.nR : Int) := by
     have h1 := HnN.1; rw [Hnl.1] at h1
     have h2 := HnN.2
-    have : sint.Z nN = 3 := by
+    have : sint.Z nN = model.nR := by
       have : ((sint.nat nN : Nat) : Int) = sint.Z nN := Int.toNat_of_nonneg h2
       omega
-    word
+    exact eq_W64_nR this
   subst hN
   imod ghost_map_alloc_empty (K := Prod Int Int) (V := Loc) with ⟨%gp, Hgp⟩
   imod crt_alloc with ⟨%gcf, Hgc⟩
@@ -303,7 +315,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   have hρboot : ρ.boot = gboot := by subst hρ; rfl
   have hρeo : ρ.chans "executeOverwrite" = γeo := by subst hρ; rfl
   have hρrec : ρ.chans "recover" = γr := by subst hρ; rfl
-  let kr : Fin 3 := ⟨uint.nat id, hid⟩
+  let kr : Fin model.nR := ⟨uint.nat id, hid⟩
   ihave Hep := Hepw $$ %ρ %hρp
   icases ghostVar_halves _ _ $$ Hxs with ⟨Hxs1, Hxs2⟩
   icases ghostVar_halves _ _ $$ Hboot with ⟨Hboot1, Hboot2⟩
@@ -331,7 +343,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     iunfold protoInvs at Hp; icases Hp with ⟨#H, -⟩; iexact H
   have hrid : rid32 kr = W32 (sint.Z id) := by
     have h1 : sint.Z id = uint.Z id := by
-      have : uint.Z id < 3 := by have := hid; simp only [uint.nat, uint.Z] at this ⊢; omega
+      have : uint.Z id < 3 := uint_Z_lt_three hid
       word
     rw [h1]; unfold rid32; simp only [kr, uint.nat]; try (congr 1; omega)
   ihave #HisExec : isExec γ ρ kr «$r0_ptr» h $$ []
@@ -363,35 +375,38 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   try wp_auto
   -- `myPreferredPeerOrder` (a field no predicate mentions)
   icombine HN HN' gives %HNe
-  have hN3 : sl'.len = W64 3 := HNe.symm
+  have hN3 : sl'.len = W64 (model.nR : Int) := HNe.symm
+  obtain ⟨hu, hnz, hs, hn0⟩ := W64_nR_facts
+  have hnp := model.nR_pos
   rw [hN3]
-  wp_apply (wp_slice_make2 (V := w32) (W64 3)) as %mppS ⟨HmppS, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (model.nR : Int))) as %mppS ⟨HmppS, -⟩
+  · ipureintro; exact hn0
   try wp_auto
   ihave %Hml := ownSlice_len _ _ _ $$ HmppS
-  have hml : sint.Z mppS.len = 3 := by
-    have h1 := Hml.1; simp only [List.length_replicate] at h1
+  have hml : sint.Z mppS.len = model.nR := by
+    have h1 := Hml.1; simp only [List.length_replicate, hu, hs] at h1
     have h2 := Int.toNat_of_nonneg Hml.2
     simp only [sint.nat] at h1 h2
     simp only [sint.Z] at h2 ⊢
     omega
-  rw [if_pos (by rw [hml]; decide)]
+  rw [if_pos (by rw [hml]; simp; omega)]
   wp_apply wp_store_slice_index mppS (sint.Z (W64 0)) _ _ $$ [HmppS] as HmppS
   · iframe; ipureintro
     have e2 : sint.Z (W64 0) = 0 := rfl
-    simp only [List.length_replicate, e2]; omega
+    simp only [List.length_replicate, e2, hu, hs]; omega
   try wp_auto
   ihave IHp : iprop(∃ (j : w64) (xs : List w32), "i" ∷ i_ptr ↦ j ∗ "Hm" ∷ mppS ↦* xs ∗
-      "%Hj" ∷ ⌜1 ≤ sint.Z j ∧ sint.Z j ≤ 3 ∧ xs.length = 3⌝) $$ [i HmppS]
+      "%Hj" ∷ ⌜1 ≤ sint.Z j ∧ sint.Z j ≤ model.nR ∧ xs.length = model.nR⌝) $$ [i HmppS]
   · iexists _, _; iframe; ipureintro
-    simp only [List.length_set, List.length_replicate]
-    exact ⟨by decide, by decide, by simp⟩
+    simp only [List.length_set, List.length_replicate, hu, hs]
+    exact ⟨by decide, by have := model.nR_two_le; word, by simp [hs]⟩
   wp_for IHp
   wp_if_destruct
   · try wp_auto
-    have hj3 : sint.Z j < 3 := by
-      have : sint.Z (W64 3) = 3 := rfl
-      omega
+    have hj3 : sint.Z j < model.nR := by
+      rw [hnz] at Hif; omega
+    rw [hnz, if_neg (by omega)]
+    try wp_auto
     rw [if_pos ⟨by omega, by rw [hml]; omega⟩]
     wp_apply wp_store_slice_index mppS (sint.Z j) xs _ $$ [Hm] as Hm
     · iframe; ipureintro; omega
@@ -614,7 +629,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ipersist HppoS
   ihave #HPPOk : ∃ pS' : GoSlice, gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS' ∗
       pS' ↦*□ ppoList kr $$ []
-  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]; rfl) (by
+  · have hps3 := ppo_list id hid ps (by rw [Hl.2.2.1, Hnl.1]) (by
       intro m hm; have := Hl.2.2.2.2.2 m (by rw [Hnl.1]; exact hm); rw [hN3] at this; exact this)
     have e : ppoList kr = ps := hps3.symm
     iexists ppoS
@@ -660,7 +675,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   · iframe #
   imodintro
   ihave #Hlisk : replicaLis γ k $$ []
-  · have hmem : k ∈ [0, 1, 2] := by rcases k with _ | _ | _ | k <;> simp; omega
+  · have hmem : k ∈ List.range model.nR := List.mem_range.2 hk
     iapply BigSepL.bigSepL_mem (Φ := fun j => replicaLis γ j) hmem $$ Hprotos
   ihave #Hpinv := sharedInvs_proto γ $$ Hsh
   iunfold replicaLis at Hlisk
@@ -697,7 +712,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     · iexists ∅; rw [hesc]; iframe; iapply BigSepM.bigSepM_empty.2; itrivial
     iexists dS, ms; iframe #
     isplitr
-    · ipureintro; show ms.length = 3; rw [← Hnl.1]; exact Hl.2.2.2.1
+    · ipureintro; show ms.length = model.nR; rw [← Hnl.1]; exact Hl.2.2.2.1
     iapply BigSepL.bigSepL_mono $$ Hms
     intro i mp hmp
     iintro Hm; iexists ∅; iframe; ipureintro; intro c b hc; simp at hc
