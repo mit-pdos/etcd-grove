@@ -218,7 +218,8 @@ watcher__Close: watchGRPCStream__close errors_IsStatusErr
 # Item 1 (the client lease, branch `lease-client`): the lessor (lease.go: `Grant`, `Revoke`,
 # `KeepAlive` and its goroutines, `NewLeaseFromLeaseClient`, `NewLease`), the retry lease client,
 # the generated Lease stub. Trust boundary: `WithRequireLeader` (names only: grpc's `metadata`),
-# grpc's `metadata.FromOutgoingContext` (which `closeRequireLeader` calls), a context's `Value` at
+# grpc's `metadata.FromOutgoingContext` (which `closeRequireLeader` calls; proved over its body since
+# 2026-12-02, over `strings.ToLower`'s trust-boundary spec), a context's `Value` at
 # `keepAliveCtxKey`, `context.WithValue`.
 NewLeaseClient:
 LeaseGrantResponse__GetHeader:
@@ -245,7 +246,8 @@ toLeaseTimeToLiveRequest: LeaseOp__applyOpts
 v3_lessor__TimeToLive: toLeaseTimeToLiveRequest retryLeaseClient__LeaseTimeToLive LeaseTimeToLiveResponse__GetHeader ContextError
 v3_lessor__Leases: retryLeaseClient__LeaseLeases LeaseLeasesResponse__GetHeader ContextError
 keepAlive__close:
-metadata_FromOutgoingContext:
+strings_ToLower:
+metadata_FromOutgoingContext: strings_ToLower
 v3_lessor__closeRequireLeader: metadata_FromOutgoingContext
 v3_lessor__recvKeepAlive: LeaseKeepAliveResponse__GetHeader keepAlive__close zap_Int zap_Logger__Warn
 v3_lessor__deadlineLoop: keepAlive__close
