@@ -15,7 +15,8 @@ message sent is delivered at most once, which is what the code's per-message rep
 allows (nothing forces a step). Its streams' contents may still be delivered or lost.
 
 A step's `alive` is the values `r.alive(q)` returns during the step's broadcasts (any function:
-the framework writes `r.Alive` at any time).
+the framework writes `r.Alive` at any time). It matters only for `hPropose` (`preAcceptsSent`);
+the other broadcasts' code sends are a subsequence of the model's (`bcastAcceptOf`).
 -/
 module
 
