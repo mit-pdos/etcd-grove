@@ -16,6 +16,9 @@ public import Proof.math.rand.Seed
 public import Dsverify.Proof.time.Time__UTC
 public import Dsverify.Proof.sort.Ints
 public import Dsverify.Proof.fmt.Println
+public import Proof.sync.Map__Load
+public import Proof.sync.Map__Store
+public import Proof.sync.Map__Delete
 public import Dsverify.Spec.raxos.examples.quepaxanet.TopLevelRobustness
 public import Dsverify.Proof.raxos.examples.quepaxanet.Linked
 public import Dsverify.Proof.raxos.examples.quepaxanet.Mains
@@ -101,7 +104,7 @@ end boot
 /-- **The QuePaxa kit, closed** (see the statement's file). -/
 theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 bvi
-    hri qv hgrpc hworld hmap σ g threads
+    hri qv hgrpc hworld σ g threads
   refine Net.robust_of_distProtoLisRB
     (GF := remoteGF) quepaxaKitAddrs kitLis (system σ) g threads
     (2 ^ 63) kitLis_pairwise kitLis_disj ?_
@@ -162,7 +165,8 @@ theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
     haveI : hyp.SortHyp remoteGF := ⟨hyp.sort.Ints.wp_proof⟩
     haveI : hyp.PrintlnHyp remoteGF := ⟨hyp.fmt.Println.wp_proof⟩
     haveI : hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc := hgrpc G' hG.goose_localGS π
-    haveI : hyp.sync.MapHyp qv.map := hmap G' hG.goose_localGS
+    haveI : hyp.MapSpecs remoteGF :=
+      ⟨EtcdGrove.sync.Map.Load.wp_proof, EtcdGrove.sync.Map.Store.wp_proof, EtcdGrove.sync.Map.Delete.wp_proof⟩
     match i, hm with
     | 0, hm =>
       cases hm

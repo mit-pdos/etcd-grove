@@ -750,6 +750,58 @@ first: `quepaxa-qp-srv/2026-12-01` (steps 3-4) and `origin/lean` `c41bf61651` me
    `[qv : hyp.QpVocab GF]` section variables). Collection: axioms 3-8, 11-17, the main tree's gRPC client
    and server axioms (§9 "Reached from the main tree") join; `Marshal`/`Unmarshal` `raxos.hyp` leave.
 
+**Step 5 progress, continued (helper h72, same branch, 2026-12-02).**
+
+- **Item 6, the store, done** (a building commit): `Hyp.lean`'s `MapVocab`/`MapHyp` and `QpVocab.map` gone;
+  `hyp.MapSpecs` (the main tree's `sync.Map.{Load,Store,Delete}.spec`, built in the top-level proof from
+  axioms 15-17); `StoreInst.lean` uses the main tree's `sync.Map` instances (`Proof/sync/MapDefs.lean`);
+  `storeInv` over `syncMapOwn`, `isStoreDef` carries `⌜MapSpecs GF⌝`; `isStore_alloc_proof` over
+  `syncMap_own_zero`. **Statement**: premise `(∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →`
+  removed (kitgen); `NonVacuityLinked`'s map axioms gone; `etc/iris-premise-baseline.txt` loses its line;
+  the collection gains axioms 11-17 and `opaque syncMapOwn`.
+- **Why item 1 (sizes) gates everything else.** No piece of items 2-5 can land alone: the stubs need
+  `isGrpcRpcMd` at `recAddr r`, which only `grpcLisAt (recLis r) (consensusSvc γ r)` in `netProtos` gives,
+  and that replaces the old `recLisP` the old `Serve` hypothesis needs (one `lisUnset` per wildcard), so
+  the client and server sides switch together, with `Start`; and the switched proof needs, at the top,
+  every request's `wireLen < grpcMsgMax` (`grpcInvokerOk`) and `grpcRepliesBounded (consensusSvc γ r)`
+  (`grpcServeTokOn`). So the sizes are proved first, in the old route, as facts the old stubs and handlers
+  are made to take/give (each a building commit), and the switch then plugs them in.
+- **Finding (Q1's table is incomplete).** `ProposerMessage` (a step-0 or ids-and-batches ESP carries the
+  proposal's client batches, `bsP`) and `DecideResponse` carry whole client batches, whose commands hold the
+  put values; the only bound on a value today is `QIn`'s `qInOk`, `(k.length + v.length) < 2^48`
+  (`Pure/QIn.lean:403`). So the batches, not only the ids, need a workload bound: `Gen` makes values
+  `"v<c>-<j>"` (quepaxanet.go:27; the kit's `KitGen.lean` proves `qInOk` of them), so `qInOk` (not in the
+  statement: `QIn` is the proof's) is narrowed to a short value and the registry's `inputOk` carries it.
+- **The argument, fact by fact** (`N = 50` ids per value, the kit's `BatchSize`; `600` the ticket supply;
+  each line a lemma or an invariant conjunct):
+  - F1 inputs short: `qInOk i` gains `i.v.length ≤ 64` (`KitGen.lean`: `Gen`'s values are at most 6
+    bytes); `inputOk` gains it too (`op_register_top` takes `qIn_inputOk`), so every registered op does.
+  - F2 ids short: `batchReg`'s `.op` clause gains `j < 20` (the registry has `j < n ≤ 20`); then
+    `batchReg γ x b ⊢ ⌜x.length ≤ 32⌝` (`"nil"`; `summaryId p`, `p` a permutation of `1..3`/`1..5`: at
+    most 14; `opId c j` with `c < 6`, `j < 20`: at most 5).
+  - F3 batches short: `batchReg γ x b ⊢ ⌜(encBatch b).length ≤ 128⌝` (F1, F2, `RegEntry.batch`).
+  - F4 values of at most `N` ids: `consInv`'s per-`init` clause gains `⌜ids.length ≤ 50⌝` (the proxy's
+    `proposeToIndex` takes at most `batchSize` ids, or `["nil"]`, or one summary id); every value of the
+    history is `Real` or `bot` (`Inv`), so its ids are an `init`'s: at most 50, each registered (F2).
+  - F5 the recorder's states: `rrOf st` of a recorder's state: its values are sent values (`SF`), so F4
+    bounds them; the handler reads them under the recorder's lock (`recHalf`), whose agreement with
+    `recState W` is in `consInv`: the bound is carried as a lock-invariant conjunct `stShort st` (kept by
+    each `record`, whose new values come from the request's proposal, F6's `pmShort`).
+  - F6 decided slots per message at most 600: the proxy's `lastDecided*` grows by one per
+    `ProposeResponse` and is reset by `proposeToIndex`; each response answers one request of a distinct
+    slot (a response token minted with the request, consumed when the proxy reads it), and the slots
+    are the proxy's init tokens, at most 600 (`T`, `1 ≤ i ≤ S.length ≤ 600`). So `decidedSlotsP` gains
+    `length ≤ 600`.
+  - F7 the requests: `pmShort m` (F4 for the proposal's ids, F3 for its batches, F6 + F4 + F2 for its
+    decided slots) gives `(encPM m).length < 2^21`; a fetch's ids are a decided value's (F4, F2); an
+    inform's decided slots are a `Decision`'s (bounded as F6).
+  - F8 the replies: `rrSend`/`dRespSend`/`emptySend` gain `⌜wireLen < grpcMsgMax⌝` (so
+    `grpcRepliesBounded (consensusSvc γ r)` is immediate); `fetchSpecT` takes `ids.length ≤ 50` (F7),
+    and the fetch handler's reply has at most one store batch per id (F3 through `storeEnt`'s
+    `batchReg`); `HandleESP`'s reply is `rrOf st` (F5) or `rrNotFound`.
+  Each fact is first added to the old route (the old stubs take the request bound, the old handlers give
+  the reply bound), then the switch uses it.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 

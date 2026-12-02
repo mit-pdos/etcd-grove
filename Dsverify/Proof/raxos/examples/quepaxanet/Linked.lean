@@ -54,7 +54,7 @@ theorem wp_Orch [hyp.RandHyp GF] : Orch.spec (GF := GF) (hG := hG) :=
     net.Conn.Write.wp_proof net.Conn.Close.wp_proof
     (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof) net.Dial.wp_proof
 
-theorem wp_Server [hyp.sync.MapHyp qv.map] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem wp_Server [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] [hyp.PrintlnHyp GF] [hyp.PbHyp GF] [hyp.SortHyp GF]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [strconv.Assumptions] [time.Assumptions] [fmt.Assumptions]

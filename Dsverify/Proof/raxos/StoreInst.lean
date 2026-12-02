@@ -6,14 +6,14 @@ those of `internal/sync.HashTrieMap`, an axiomatized type, which are `sorry`
 (`Perennial/GeneratedProof/internal/sync.lean`, `HashTrieMap_typed_pointsto`,
 `HashTrieMap_into_val_typed`; notes/perennial-changes.md), and so do the generated instances of
 `ClientBatchStore` (`raxos/replica/src`, whose one field is a `sync.Map`). Here, of high priority:
-`sync.Map`'s points-to is the deployment's vocabulary's (`QpVocab.map.tp`, `Hyp.lean`) and its
-`IntoValTypedUnderlying` the hypothesis `MapHyp.ivt`; `ClientBatchStore`'s are the generated
-definitions restated over them, so that every proof that allocates, splits or calls into a store
+`sync.Map`'s are the main tree's (`Proof/sync/MapDefs.lean`, over its axioms `syncMapHtm_tp`,
+`syncMapHtm_ivt`); `ClientBatchStore`'s are the generated definitions restated over them, so that every proof that allocates, splits or calls into a store
 uses these and no `sorry`.
 -/
 module
 
 public import Dsverify.Proof.raxos.Hyp
+public import Proof.sync.MapDefs
 public import Dsverify.GeneratedProof.raxos.replica.src
 
 @[expose] public section
@@ -26,30 +26,13 @@ namespace Perennial
 
 open Iris Iris.BI
 
-section syncmap
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-/-- `sync.Map`'s points-to: the vocabulary's (`QpVocab.map.tp`). -/
-instance (priority := high) raxos.syncMap_typed_pointsto [qv : raxos.hyp.QpVocab GF] :
-    TypedPointsto (GF := GF) sync.Map :=
-  qv.map.tp
-
-/-- `sync.Map`'s memory respects it: the hypothesis `MapHyp.ivt`. -/
-instance (priority := high) raxos.syncMap_into_val_typed [qv : raxos.hyp.QpVocab GF]
-    [h : raxos.hyp.sync.MapHyp qv.map] :
-    IntoValTypedUnderlying (GF := GF) sync.Map sync.Map.underlying :=
-  h.ivt
-
-end syncmap
 
 namespace raxos.replica.src.ClientBatchStore
 
 section def_
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [qv : raxos.hyp.QpVocab GF]
+variable [sem : go.Semantics]
 
 attribute [local instance] go.tagged_internal_inst
 
@@ -63,8 +46,7 @@ instance (priority := high) ClientBatchStore_typed_pointsto' :
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-instance (priority := high) ClientBatchStore_into_val_typed' [raxos.replica.src.Assumptions]
-    [raxos.hyp.sync.MapHyp qv.map] :
+instance (priority := high) ClientBatchStore_into_val_typed' [raxos.replica.src.Assumptions] :
     IntoValTypedUnderlying (GF := GF) raxos.replica.src.ClientBatchStore
       raxos.replica.src.ClientBatchStore.underlying := by
   solve_into_val_typed_struct

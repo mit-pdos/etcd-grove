@@ -30,13 +30,13 @@ premises, to be discharged when each piece comes as one shared change:
 * **`strconv.Atoi`** is no longer a hypothesis: its value spec and the class `AtoiSpec` are in
   `AtoiSpec.lean` (imported here, so the proofs see them), proved in `AtoiProof.lean` over
   Perennial's translation.
-* **`sync.Map`** (the lab's `Harness/Proof/sync/Map.lean`; Perennial has no spec): the vocabulary
-  `own m M` and the memory's points-to `tp` (`MapVocab`, abstract) and the class `MapHyp` of its
-  laws (`ivt`: `tp` is the memory's, `own_timeless`, `own_zero` from the zero map) and the logically atomic specs `sync.Map.Load.spec`, `Store.spec`, `Delete.spec` for
-  string keys.
+* **`sync.Map`** is no longer a hypothesis (quepaxa-port, notes/quepaxa-plain-plan.md §8 step 5):
+  the main tree's `syncMapOwn` (`Proof/sync/MapDefs.lean`, axioms 11-14 of the plan's §9) and specs
+  (`Spec/sync/Map__{Load,Store,Delete}.lean`, axioms 15-17), bundled as `MapSpecs` and built in the
+  top-level proof.
 
 
-**dsv-fix4** (mit-pdos/etcd-grove#49 fix 4; `PbHyp` since dsv-fix6, after its review in fix 4 refuted it and `Msg.lean`'s representation was narrowed: an owned message's `state` unset or its type's own `MessageInfo`, `stateOk`; a shared message's runtime fields in a sealed invariant) no longer a statement premise: `PbHyp`, `RandHyp`, `UtcHyp`, `SortHyp` and `PrintlnHyp` are built in the top-level proof from per-function trust-boundary axioms (`Dsverify/Proof/google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean`, `math/rand/Seed.lean`, `time/Time__UTC.lean`, `sort/Ints.lean`, `fmt/Println.lean`); `GrpcHyp`, `GrpcWorldHyp`, `MapHyp` and the vocabulary `QpVocab` stay premises.
+**dsv-fix4** (mit-pdos/etcd-grove#49 fix 4; `PbHyp` since dsv-fix6, after its review in fix 4 refuted it and `Msg.lean`'s representation was narrowed: an owned message's `state` unset or its type's own `MessageInfo`, `stateOk`; a shared message's runtime fields in a sealed invariant) no longer a statement premise: `PbHyp`, `RandHyp`, `UtcHyp`, `SortHyp` and `PrintlnHyp` are built in the top-level proof from per-function trust-boundary axioms (`Dsverify/Proof/google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean`, `math/rand/Seed.lean`, `time/Time__UTC.lean`, `sort/Ints.lean`, `fmt/Println.lean`); `GrpcHyp`, `GrpcWorldHyp` and the vocabulary `QpVocab` stay premises.
 -/
 module
 
@@ -50,6 +50,9 @@ public import Proof.math.rand.Base
 public import Perennial.Proof.fmt.Base
 public import Net.Proof.models_lab.Errors
 public import Dsverify.Proof.raxos.AtoiSpec
+public import Spec.sync.Map__Load
+public import Spec.sync.Map__Store
+public import Spec.sync.Map__Delete
 
 @[expose] public section
 
@@ -530,86 +533,19 @@ end grpc
 
 /-! ## `sync.Map` -/
 
-namespace sync
-
-/-- **The vocabulary of the `sync.Map` hypotheses**: `own m M`, the map at `m` holds the string
-keys' values `M` (exclusive; abstract), and the typed points-to of a `sync.Map` value, `tp`
-(Perennial's generated one is `sorry`: `sync.Map`'s field `internal/sync.HashTrieMap` is an
-axiomatized type whose `TypedPointsto`/`IntoValTypedUnderlying` instances are `sorry`; the
-instances of `StoreInst.lean`, of high priority, use this one; notes/perennial-changes.md). -/
-structure MapVocab [GooseExts] (GF : BundledGFunctors) where
-  own : Loc → GMap GoString GoInterface → IProp GF
-  tp : TypedPointsto (GF := GF) Perennial.sync.Map
-
-/-- A string key as the interface the map stores. -/
-abbrev strKey [GooseExts] [GoGlobalContext] (k : GoString) : GoInterface :=
-  interface.mkOk go.string #k
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable (V : MapVocab GF)
-
-/-- `m.Load(k)` for a string key `k`: logically atomic; `(M[k], true)` if `M` has `k`, else
-`(nil, false)`. -/
-abbrev Map.Load.spec : Prop :=
-  ∀ (m : Loc) (k : GoString) (Φ : val → IProp GF),
-  ⊢ isPkgInit (PROP := IProp GF) pkg_id.sync -∗
-  (AU <{ ∃∃ (M : GMap GoString GoInterface), V.own m M }> @ ⊤, ∅
-    <{ V.own m M, COMM Φ (PairV #((M !! k).getD interface.nil) #((M !! k).isSome)) }>) -∗
-  WP (App (Val (m @!! go.GoType.PointerType Perennial.sync.Map.ty @!! go!"Load"))
-    (Val #(strKey k))) {{ Φ }}
-
-/-- `m.Store(k, v)` for a string key `k`: logically atomic; the contents become `M[k := v]`. -/
-abbrev Map.Store.spec : Prop :=
-  ∀ (m : Loc) (k : GoString) (v : GoInterface) (Φ : val → IProp GF),
-  ⊢ isPkgInit (PROP := IProp GF) pkg_id.sync -∗
-  (AU <{ ∃∃ (M : GMap GoString GoInterface), V.own m M }> @ ⊤, ∅
-    <{ V.own m (M.insert k v), COMM Φ #() }>) -∗
-  WP (App (App (Val (m @!! go.GoType.PointerType Perennial.sync.Map.ty @!! go!"Store"))
-    (Val #(strKey k))) (Val #v)) {{ Φ }}
-
-/-- `m.Delete(k)` for a string key `k`: logically atomic; `k` leaves the contents. -/
-abbrev Map.Delete.spec : Prop :=
-  ∀ (m : Loc) (k : GoString) (Φ : val → IProp GF),
-  ⊢ isPkgInit (PROP := IProp GF) pkg_id.sync -∗
-  (AU <{ ∃∃ (M : GMap GoString GoInterface), V.own m M }> @ ⊤, ∅
-    <{ V.own m (M.delete k), COMM Φ #() }>) -∗
-  WP (App (Val (m @!! go.GoType.PointerType Perennial.sync.Map.ty @!! go!"Delete"))
-    (Val #(strKey k))) {{ Φ }}
-
-end defs
-
-/-- **The `sync.Map` hypotheses**: the points-to `V.tp` is the memory's (`ivt`: allocating,
-loading and storing a `sync.Map` respect it), a zero map holds nothing, and the specs.
-
-`ivt` is a hypothesis about Perennial's model, not about Go's library: it stands in for Perennial's
-`sorry` `TypedPointsto`/`IntoValTypedUnderlying` instances of `internal/sync.HashTrieMap` (the
-axiomatized type of `sync.Map`'s field), which no proof here may use (`StoreInst.lean`;
-notes/perennial-changes.md). It goes when Perennial gives those instances. -/
-class MapHyp [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] (V : MapVocab GF) : Prop where
-  ivt : @IntoValTypedUnderlying _ _ _ _ HasLC.hasLC GF hG Perennial.sync.Map
-    Perennial.sync.Map.underlying _ V.tp _
-  own_timeless : ∀ m M, Timeless (V.own m M)
-  own_zero : ∀ m : Loc, ⊢ @typedPointsto GF _ V.tp m (zero_val Perennial.sync.Map) (DFrac.own 1) ==∗
-    V.own m ∅
-  Load : Map.Load.spec V
-  Store : Map.Store.spec V
-  Delete : Map.Delete.spec V
-
-attribute [instance] MapHyp.own_timeless
-
-end sync
+/-- **The `sync.Map` specs** (the main tree's, over its fixed ownership `EtcdGrove.syncMapOwn`,
+`Proof/sync/MapDefs.lean`; quepaxa-plain plan §9 axioms 15-17, `Spec/sync/Map__{Load,Store,Delete}.lean`):
+not a premise, built in the top-level proof from their trust-boundary axioms. -/
+class MapSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] : Prop where
+  Load : EtcdGrove.sync.Map.Load.spec (GF := GF) (hG := hG)
+  Store : EtcdGrove.sync.Map.Store.spec (GF := GF) (hG := hG)
+  Delete : EtcdGrove.sync.Map.Delete.spec (GF := GF) (hG := hG)
 
 /-- **The deployment's gRPC vocabulary**, as an instance (data only: the vocabulary the protocol
 proof's definitions mention, `netProtos` and the replicas' gRPC clients; the hypotheses about it,
 `GrpcHyp QpVocab.grpc`, are premises of the theorems that use them). -/
 class QpVocab [GooseExts] (GF : BundledGFunctors) where
   grpc : grpc.GrpcVocab GF
-  /-- the `sync.Map` vocabulary of the replicas' batch stores (its points-to `tp` is the
-  instance of `sync.Map`'s memory, `StoreInst.lean`) -/
-  map : sync.MapVocab GF
 
 end Perennial.raxos.hyp

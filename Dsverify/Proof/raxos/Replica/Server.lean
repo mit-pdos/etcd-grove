@@ -8,7 +8,7 @@ is the wildcard `recLis k` and its protocols `netProtos`' `recLisP` (`Replica/Se
 peers' names come from the `strconv.Atoi` hypothesis (`hyp.AtoiSpec`, proved), their dials from the gRPC
 hypotheses (`Dial`'s error case excluded by `WithInsecure`'s credentials, the lab's `dialPost`);
 the batch store's allocation gives its `sync.Map` field's points-to over the deployment's
-vocabulary (`StoreInst.lean`) and `isStore_alloc_proof` (`MapHyp qv.map`).
+instances (`StoreInst.lean`) and `isStore_alloc_proof` (`hyp.MapSpecs`).
 -/
 module
 
@@ -29,7 +29,6 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-open hyp.sync (MapVocab MapHyp)
 
 /-- A valid configuration has at most 5 replicas. -/
 theorem QConf.n_le5 {c : QConf} (h : c.ok) : c.n ≤ 5 := by
@@ -409,7 +408,7 @@ theorem wp_make_bag {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF 
   iapply HΦ
   iexists γc; iexact Hbag
 
-theorem wp_New [hMV : MapHyp qv.map] (hNP : NewProxy.spec (GF := GF) (hG := hG)) :
+theorem wp_New [hMV : hyp.MapSpecs GF] (hNP : NewProxy.spec (GF := GF) (hG := hG)) :
     New.spec (GF := GF) (hG := hG) := by
   intro γ c k cfg cv logPath
   simp only [callV, List.foldl_cons, List.foldl_nil]

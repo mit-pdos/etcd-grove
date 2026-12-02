@@ -25,7 +25,6 @@ namespace Perennial.raxos
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
-open hyp.sync (MapHyp)
 
 section results
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -39,7 +38,7 @@ variable [strconv.Assumptions] [fmt.Assumptions]
 attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_holds
   qpPrintfDeps_holds
 
-theorem New.wp_proof [MapHyp qv.map] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
+theorem New.wp_proof [hyp.MapSpecs GF] [hyp.grpc.GrpcHyp (cd := hyp.qpCodec) qv.grpc]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] :
     New.spec (GF := GF) (hG := hG) :=
   wp_New NewProxy.wp_proof

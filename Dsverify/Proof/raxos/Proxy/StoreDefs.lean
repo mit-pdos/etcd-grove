@@ -1,9 +1,9 @@
 /-
 Package `proxy`'s definitions behind the batch store's sealed slots (`isStore`, `storeHas`).
 
-Changed against the lab: the map is `sync.Map` with the hypotheses' vocabulary (`Hyp.lean`'s
-`MapVocab`, packed in `isStoreDef` with its `MapHyp`), in place of the lab's syncmap model, its
-registry and its assumptions (`storeAssm`).
+Changed against the lab: the map is `sync.Map` over the main tree's ownership `syncMapOwn`
+(`Proof/sync/MapDefs.lean`; its specs `hyp.MapSpecs`, packed in `isStoreDef`), in place of the lab's
+syncmap model, its registry and its assumptions (`storeAssm`).
 -/
 module
 
@@ -23,7 +23,7 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-open hyp.sync (MapVocab MapHyp strKey)
+open EtcdGrove (syncMapOwn strKey)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -57,9 +57,9 @@ instance storeEnt_persistent (γ : QNames) (x : GoString) (v : GoInterface) :
 
 /-- The store's invariant: the map's contents `M`, each entry registered; the ids known to be
 there (`γs`'s persistent elements) are in `M`. -/
-def storeInv (MV : MapVocab GF) (γ : QNames) (γs : GName) (m : Loc) : IProp GF :=
+def storeInv (γ : QNames) (γs : GName) (m : Loc) : IProp GF :=
   iprop(∃ (M : GMap GoString GoInterface) (S : GMap GoString Unit),
-    MV.own m M ∗ ghostMapAuth γs 1 S ∗
+    syncMapOwn m M ∗ ghostMapAuth γs 1 S ∗
     ([∗map] x ↦ u ∈ S, ghostMapElem γs x .discard u) ∗ ⌜∀ x, (S !! x).isSome → (M !! x).isSome⌝ ∗
     [∗map] x ↦ v ∈ M, storeEnt (GF := GF) γ x v)
 
@@ -71,7 +71,7 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-open hyp.sync (MapVocab MapHyp strKey)
+open EtcdGrove (syncMapOwn strKey)
 
 section defs2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -79,10 +79,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 def isStoreDef (γ : QNames) (γs : GName) (cb : Loc) : IProp GF :=
-  iprop(∃ MV : MapVocab GF, ⌜MapHyp MV⌝ ∗
+  iprop(⌜hyp.MapSpecs GF⌝ ∗
     ⌜cb.[ClientBatchStore, go!"clientBatches"] ≠ null⌝ ∗
     isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    inv storeN (storeInv MV γ γs (cb.[ClientBatchStore, go!"clientBatches"])))
+    inv storeN (storeInv γ γs (cb.[ClientBatchStore, go!"clientBatches"])))
 
 instance isStoreDef_persistent (γ : QNames) (γs : GName) (cb : Loc) :
     Persistent (isStoreDef (GF := GF) γ γs cb) := by

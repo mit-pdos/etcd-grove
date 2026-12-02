@@ -17,7 +17,7 @@ namespace Perennial.raxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.raxos.pure Perennial.raxos.msg
 open raxos.replica.src
-open hyp.sync (MapVocab MapHyp strKey)
+open EtcdGrove (syncMapOwn strKey)
 
 section proofs
 attribute [-instance] Perennial.raxos.replica.src.ClientBatchStore.ClientBatchStore_typed_pointsto
@@ -29,7 +29,7 @@ attribute [-instance] Perennial.raxos.replica.src.ClientBatchStore.ClientBatchSt
   Perennial.internal.sync.HashTrieMap.HashTrieMap_into_val_typed
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [π : NetProtoGS] [qv : hyp.QpVocab GF]
+variable [sem : go.Semantics] [π : NetProtoGS]
 
 theorem store_add_proof [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] :
     ClientBatchStore.Add.spec (GF := GF) (hG := hG) := by
@@ -37,7 +37,7 @@ theorem store_add_proof [raxos.replica.src.Assumptions] [raxos.proto.client.Assu
   wp_start as ⟨#Hst, #Hrep, #Hreg, %Hok⟩
   iunfold isStore at Hst
   iunfold isStoreDef at Hst
-  icases Hst with ⟨%MV, %hMV, %Hnn, #Hsm, #Hinv⟩
+  icases Hst with ⟨%hMV, %Hnn, #Hsm, #Hinv⟩
   wp_auto
   ihave %Hid : ⌜sint.Z v.Sender' = b.sender ∧ v.Id' = b.id⌝ $$ [Hrep]
   · iunfold repCBVal at Hrep
@@ -135,7 +135,7 @@ theorem store_get_proof [raxos.replica.src.Assumptions] [raxos.proto.client.Assu
   wp_start as ⟨#Hst, #Hknown⟩
   iunfold isStore at Hst
   iunfold isStoreDef at Hst
-  icases Hst with ⟨%MV, %hMV, %Hnn, #Hsm, #Hinv⟩
+  icases Hst with ⟨%hMV, %Hnn, #Hsm, #Hinv⟩
   wp_auto
   wp_bind
   iapply (hMV.Load _ x _) $$ Hsm
@@ -209,17 +209,17 @@ theorem store_get_proof [raxos.replica.src.Assumptions] [raxos.proto.client.Assu
     itrivial
 
 /-- A fresh store (`server.go`'s `&ClientBatchStore{}`), for package `replica`: from the zero
-`sync.Map` memory of its field (its points-to the deployment's `qv.map.tp`, `StoreInst.lean`), with
-the `sync.Map` hypotheses, a store with no id known yet. -/
-theorem isStore_alloc_proof [hMV : MapHyp qv.map] (γ : QNames) (cb : Loc)
+`sync.Map` memory of its field (`syncMap_own_zero`), with the `sync.Map` specs, a store with no id
+known yet. -/
+theorem isStore_alloc_proof [hMV : hyp.MapSpecs GF] (γ : QNames) (cb : Loc)
     (E : CoPset) (Hnn : cb.[ClientBatchStore, go!"clientBatches"] ≠ null) :
     ⊢@{IProp GF} isPkgInit (PROP := IProp GF) pkg_id.sync -∗
       cb.[ClientBatchStore, go!"clientBatches"] ↦ (zero_val Perennial.sync.Map) ={E}=∗
         ∃ γs, isStore γ γs cb := by
   iintro #Hsm Hz
-  imod hMV.own_zero _ $$ Hz with Hm
+  imod EtcdGrove.syncMap_own_zero _ $$ Hz with Hm
   imod ghost_map_alloc_empty (K := GoString) (V := Unit) with ⟨%γs, Hauth⟩
-  imod inv_alloc storeN E (storeInv qv.map γ γs cb.[ClientBatchStore, go!"clientBatches"])
+  imod inv_alloc storeN E (storeInv γ γs cb.[ClientBatchStore, go!"clientBatches"])
     $$ [Hm Hauth] with #Hinv
   · inext
     iunfold storeInv
@@ -234,7 +234,6 @@ theorem isStore_alloc_proof [hMV : MapHyp qv.map] (γ : QNames) (cb : Loc)
   iexists γs
   iunfold isStore
   iunfold isStoreDef
-  iexists qv.map
   iframe Hsm Hinv
   ipureintro; exact ⟨hMV, Hnn⟩
 

@@ -175,15 +175,15 @@ machine's heap `heapAt G L`, or for the global ghost state `G`; notes/dsv-quepax
   model here; kept a premise because its `axiom`-skill review refuted it as an axiom
   (`notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`). (grpc's initializer is the main
   tree's, proved over its model, since quepaxa-port, notes/quepaxa-plain-plan.md §8 step 5);
-* `qv : hyp.QpVocab remoteGF`, the abstract vocabulary of the gRPC and `sync.Map` hypotheses (any:
-  the premises below are about it);
+* `qv : hyp.QpVocab remoteGF`, the abstract vocabulary of the gRPC hypotheses (any: the premises
+  below are about it);
 * gRPC's unary path over `qv.grpc` and the codec `hyp.qpCodec` (`hyp.grpc.GrpcHyp`, for every heap
-  and every protocol registry `NetProtoGS`), a gRPC world's registry can be allocated
-  (`hyp.grpc.GrpcWorldHyp`, over the global ghost state), and `sync.Map` over `qv.map`
-  (`hyp.sync.MapHyp`);
+  and every protocol registry `NetProtoGS`), and a gRPC world's registry can be allocated
+  (`hyp.grpc.GrpcWorldHyp`, over the global ghost state);
 * the translation's `Assumptions` of the twelve commands (with, by their instances, those of every
   package they import) and `go.BasicIntoValInj`, as paxos's statement.
-Not premises: protobuf's `Marshal`/`Unmarshal` of QuePaxa's messages, math/rand's `Seed`,
+Not premises: `sync.Map`'s `Load`/`Store`/`Delete` (the main tree's specs over `syncMapOwn`, since
+quepaxa-port), protobuf's `Marshal`/`Unmarshal` of QuePaxa's messages, math/rand's `Seed`,
 `time.Time.UTC`, `sort.Ints` and `fmt.Println` are per-function trust-boundary axioms, and so are
 the initializers of the other libraries with no translation or model here (yaml.v2, io/ioutil,
 encoding/gob; their `wp_initialize'`); every axiom the result rests on is listed in
@@ -197,15 +197,13 @@ Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.'''
 proof makes, one per machine): the global ghost state `G` and the local `L`, its local context
 `lctx`. The heap premises below hold of every such heap.''',
         addrs='quepaxaKitAddrs', steps='remoteStepBound',
-        binders=['     [go.BasicIntoValInj],', '    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →', '    ∀ (qv : raxos.hyp.QpVocab remoteGF),', '    (∀ G L (π : NetProtoGS), letI := heapAt G L;', '      raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →', '    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →', '    (∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →', '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
+        binders=['     [go.BasicIntoValInj],', '    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →', '    ∀ (qv : raxos.hyp.QpVocab remoteGF),', '    (∀ G L (π : NetProtoGS), letI := heapAt G L;', '      raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →', '    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →', '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
         premises=[('hredis', dict(raw='    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →',
                                   classes=['github_com.go_redis.redis.v8.InitHyp'])),
                   ('hgrpc', dict(raw='''    (∀ G L (π : NetProtoGS), letI := heapAt G L;
       raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →''', classes=['raxos.hyp.grpc.GrpcHyp'])),
                   ('hworld', dict(raw='    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →',
-                                  classes=['raxos.hyp.grpc.GrpcWorldHyp'])),
-                  ('hmap', dict(raw='    (∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →',
-                                classes=['raxos.hyp.sync.MapHyp']))],
+                                  classes=['raxos.hyp.grpc.GrpcWorldHyp']))],
     ),
     # the deployment's address lists, in a module importing no kit spec (names, namespaces, docs and
     # bodies as they were in `Ghost.lean`, `Proto.lean`, `Kit.lean` and `StartAddr.lean`, which import it)
