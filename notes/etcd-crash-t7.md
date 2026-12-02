@@ -1226,3 +1226,22 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `MainLogger.lean:338-400` but `isServerBuiltC_of_gapK .off … rfl` with `srvStop.slot_intro … Hkeep` in place of
   `isServerBuilt_of_gap`, into `memberBuiltLK true`; `srvNet { c.γ with reg := r } = srvNet c.γ` by `rfl` (check).
 - Build 20261202-233841-1994299 (target MemberCrashBoot, its only leaf) green; TCB `--check` 370/0/89 unchanged.
+
+## P4-25 (2026-12-02, agent P4-25 of etcd-grove-03): the boot hypotheses and the first start's `#Hbp`; `hNS` not applied
+
+**START HERE.**
+- **Done**: `member_crash_boot` takes (1) `wp_bootstrap_dist : ∀ L, ∀ [MemStorReg _], bootstrap.specDist (hG :=
+  ⟨G, atCtx L⟩)` (decided by etcd-grove-03) and (2) **new, decided here, flag for etcd-grove-03**: `Hγb : c.γ.boot =
+  LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot`. P4-24's premise list missed these: `memberClOk`
+  has `γ.vs = ps` but not the bootstrap log nor the rule, and `bootPremiseDist`'s fact `⟨…, Hurls, hvs, hrule, hboot⟩`
+  and `specArmF_distK`'s `γ.rule = srvRule …`, `γ.boot.length ≤ 2^60` need them. The caller (the crash cluster
+  start) has them from the start's `ClusterOk` (as `MainLogger` reads `hrule hboot` off `memberShareD`'s `Hcok`).
+  Alternative if refused: add both to `memberClOk` (but it is `hboot`'s premise too).
+- First-start arm: `#Hbp` (`bootPremiseDist … (distPs d) (LogEntry.toEntries boot 0) (distCtxs d) (dirD d) …` at
+  `MemStorReg ⟨r⟩`, `BootGoD.of_wf Hd`), checked by `--goal` before the arm's `sorry`.
+- **Next (first start)**, all sources now in scope: `iapply Hbp` for `#Hboot` with `⟨⟨rfl,…⟩, Hurls, hvs, Hγb.2,
+  Hγb.1⟩` (`MainLogger.lean:310`); the compactor premise by `v3compactor.bootCfg_off` (`(cmpOf d).1 = false`
+  forces `sint.Z retention = 0`, `cmpOf`); `HnL Hpf Hcf Hdok Hbc` as `MainLogger.lean:107-142` from `Hd`; `Hbl` from
+  `Hγb.1` and `Hbf.boot`; the rest per P4-24's list. Then the post (P4-24's plan).
+- Restart arm: unchanged (P4-23's route).
+- Build 20261202-234921-2183219 (leaf MemberCrashBoot) green; TCB `--check` 370/0/89 unchanged. WIP patch (same as the commit) `/shared/tmp/p4/p425-wip.patch`.

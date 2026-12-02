@@ -145,7 +145,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
-      proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+      proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (P4-25, decided by etcd-grove-03) `bootstrap`'s dist spec, for the first start's `bootstrapContract`
+    -- (`bootPremiseDist_of_specDist`, as `MainLogger.wp_proof`); the linking module passes `bootstrap.wp_proof_dist`
+    (wp_bootstrap_dist : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (P4-25) the cluster's bootstrap log and conf-change rule (the start's `ClusterOk`, as `memberShareD`'s), which
+    -- `bootstrapContract` and `NewServer`'s first arm take; `memberClOk` does not carry them
+    (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
       (memberPcD (GF := etcdDistGF) c d boot i) := by
@@ -292,6 +299,17 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               iframe Hkinv Htkt
             imodintro
             iframe Hnc
+            -- (P4-25) `bootstrap`'s contract at the member's registry `r` (`bootPremiseDist`, as `MainLogger.wp_proof`)
+            letI : MemStorReg etcdDistGF := ⟨r⟩
+            haveI : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [h3]; unfold etcdThreads; omega⟩
+            haveI : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at h2; omega⟩
+            obtain ⟨Hidr, HU⟩ := (BootGoD.of_wf Hd).go (gmOf m) (memberIdD d i)
+              (by rw [hidm']; exact gms_zip_mem d i m hm)
+            ihave #Pesrv : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+            · iPkgInit
+            ihave #Hbp := bootPremiseDist_of_specDist (wp_bootstrap_dist ⟨fl, lctx, nh, gs, th, cr⟩) (2 ^ 48 - 1)
+                (distPs d) (LogEntry.toEntries boot 0) (distCtxs d) (dirD d) d.token (gmOf m).Name'
+                (urlsN (gmsD d) (gmOf m)) (memberIdD d i) Hfips Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
             -- P4's remaining goal (P4-24), first start: `hNS … .fresh` (`specArmF_distK`) at the cfg `cfg`, the
             -- raft names `{ c.γ with reg := r }`, the key `srvKeyF ρ`, from `Hpre`, the rows of `memberBoot`, `Hwbk`
             -- (`wal.bootResK (memberCfgD d i)`, its `DataDir'` the cfg's), `Hva`, `Hkinv`, `Hph`, the lessor
