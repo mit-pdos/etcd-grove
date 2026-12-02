@@ -496,6 +496,53 @@ over replicas.
   `_hn3`, `replicaNats_three`, `initDeps_three`, the `rcases` for matchers) are all in unconverted
   files and go with them.
 
+**Step 2 progress, item 3: the pure layer done (2026-12-02, helper h85, same branch, head after
+this entry).** Every module of `Pure`, `PureA`, `PureT`, `PureP`, `PureL`, `PureLa`, `PureLb`,
+`PureLc` (and `B/Pure`, `H2/PreAcceptModel`, `H2b/Phase1Model`, `H2c/{Commit,Accept,Leader}Model`,
+`H2c2/{Exec,PAOK,PAR}Model`) has `variable [GrN]` and no `Fin 3`; `lake build Gryff` green at each
+commit. The order tool: `/shared/tmp/zeldovich-proving-3/i76/h85/bin/order.py WORKTREE` lists the
+unconverted modules (a `Fin 3` or the word `model`, in `Model/GrN`'s import cone) in import order,
+`READY` when all their imports are converted (`skip.txt` beside it: model-free modules, `Model/Codec`,
+`N/Wire{Defs,Inj,Laws}`, `H1/SortPure`, `PureLa/Count`); `bin/conv.py` is h80's plus `List.finRange 3`,
+`frontier 3`, `q < 3 → ∀ hi`; `bin/step.sh N` converts the READY ones and lean-checks them.
+- **What needed more than renaming** (each now generic, for the next units to use):
+  - `Pure/Run`: `sendAll m` (a send to every replica, `(finRange nR).map (.send · m)`) with
+    `mapM_sendTo_replicaIds` (the model's `replicaIds.mapM (sendTo · m)`), `sentTo_sendAll`,
+    `replicaIds_eq` (`= (finRange nR).map rid32`), `mapM_sendTo_ridN`. The client write's and the
+    Write1Reply's three sends (`stepClientWrite_spec`, `stepWrite1Reply_some`, `w1postB`) say
+    `o = sendAll (.write1 m)`; a member is `List.mem_map.1 hx`; `PureL/WRec`'s `sentR_sendAll` (via
+    `sentR_eq`: `sentR` is `kahn.sentTo`, proved by cases since the matchers differ).
+  - `PureT/Basic`'s `peers`/`peerOrder_eq`/`peers_ne`/`bcast_eq` are `Pure/Run`'s `peersN` and
+    lemmas; `PureT/StepCoord`'s `others r` is `(finRange nR).filter (· ≠ r)`,
+    `mapM_sendPeer_others` proved over `replicaIds_eq`.
+  - `Pure/LinDefs`: `front` is `frontier nR`, `rmwPlace` over `finRange nR`, and **`frontVal` is the
+    value of the first store (`find?` over `finRange nR`) whose tag is the frontier** (it was store
+    0, else 1, else 2); `PureLc/F1`'s `hFv` from `frontier_mem`, `Proto2P/Init`'s `frontVal_nil` by
+    cases.
+  - `PureLa/Inv`: `Tc`/`El` are sums over `finRange nR` (`sumL_nonneg`, `sumL_zero`, `sumL_le`,
+    `sumL_upd`); their bounds unchanged (`≤ 3 · 2^20`, `≤ 9 · 2^21`).
+  - `PureLb/ExBase`: `phCnt` is a `countP` over `finRange nR`; `cnt_le3`, `cnt_le2` (a replica not
+    in the phase: `≤ nR - 1 ≤ 2`), `cnt_pos`, `cnt_two` (two members of the filter), `cnt_upd3`
+    (by `cnt_upd3_list`) proved generically, their statements unchanged.
+  - `PureT/Inv`'s `SI.lcrt`/`lconf`, `PureLc/Chain`'s `proj_id`: lengths `nR`; `PureP/Deps`'s
+    `DB_deps0 : DB initDeps` (DB stays at rows `< 3`, which `initDeps` keeps below `SLOTS`);
+    `H2b/Phase1Model`'s `sp1Deps0` and `H2/PreAcceptModel`'s `paUnc`/`paReplyCond` over
+    `initDeps`/`replicaNats`; hconf premises `q < nR`; `PureLb/Steps1`'s `dstOf_eq` over `ridN_sint`.
+- **Pitfall: two atoms for one term.** In an unconverted file, a term built from a converted
+  lemma's statement (`Fin nR` at `GrN.three`) and the same term written locally (`Fin 3`) are
+  defeq but different atoms for `omega` (`PureLb/Steps4`, `L1Read`: `(C.filter (·.2)).length`).
+  Converting the file fixes it; until then `exact_mod_cast` bridges.
+- **Transitional fixes left:** the `_three` lemmas in `Model/GrN.lean`/`initDeps_three` and their
+  uses in unconverted files (`H*`, `B`, `N`, `X`, `Proto*`, `Replica2`); none in a converted file.
+- **Next: `Proto2/InvDefs` (the only READY module), and with it the three-variable ghost state.**
+  `Names.lean`'s `Proto2Names.trace : Fin 3 → GName` must be indexed over `nR`: either `trace : Nat →
+  GName` used at `k.val`, or kept with a cast. The invariant's three `monoListAuthOwn (γ.s2.trace i)`
+  halves (`Proto2/InvDefs.gryffInv2Body`, `Proto2P/Ghost.traces3` with `fin3_cases`/`traces3_update`,
+  `Start.lean:353`) become `[∗list] k ∈ List.finRange nR, …` with a lookup/update lemma, and
+  `List.range 3` (`idNode`) `List.range nR`. Then `Proto2P` (`sum3`, `ws0 ws1 ws2`), `Proto2`,
+  `Proto`, `Replica2`, `N`, `H*`, `B`, `X`, `S`, `Server`/`Rpc`/`Client`/`Cfg`, `StartInit`/`Start`,
+  `examples` (plan item 3's order), then item 4 (the global instance removed, `WellFormed`).
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about

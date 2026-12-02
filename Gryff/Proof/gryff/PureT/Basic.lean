@@ -228,9 +228,6 @@ theorem sendPeer_rid {s : RState} {r r' : Fin nR} (hs : s.id = rid32 r) (hne : r
 /-- The peers of replica `r`, in `PreferredPeerOrder` (`Pure/Run`'s `peersN`). -/
 abbrev peers (r : Fin nR) : List (Fin nR) := peersN r
 
-/-- **Temporary** (`Model/GrN.lean`'s transition): the two peers at n = 3. -/
-theorem peers_three (r : Fin 3) : @peers GrN.three r = [r + 1, r + 2] := by revert r; decide
-
 theorem peerOrder_eq {s : RState} {r : Fin nR} (hs : s.id = rid32 r) :
     peerOrder s = (peers r).map rid32 := peerOrder_peersN hs
 
@@ -271,7 +268,6 @@ macro_rules
       Bool.not_false, never_bind, dead_bind, disabled_bind, pure_bind', map_never, map_dead,
       Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, Bool.or_false, Bool.false_or,
       Bool.or_true, Bool.true_or, if_true, if_false,
-      -- the transition's n = 3 (`Model/GrN.lean`)
-      nR_three_int, replicaIds_three, peerOffsets_three, $xs,*] $[$loc]?)
+      $xs,*] $[$loc]?)
 
 end Perennial.gryff.pure.tot

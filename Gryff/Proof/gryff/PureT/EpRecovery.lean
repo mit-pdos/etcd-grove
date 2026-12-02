@@ -25,7 +25,7 @@ theorem InstB.inBox' {P : Fin nR → Nat} (hP : ∀ q, P q ≤ 1048576) {q i : w
   have hq := rid32_toInt q'
   have hi := toInt_small (x := i) (by omega)
   unfold model.inBox
-  simp only [model.nR_three_int, SLOTS, sint.Z]
+  simp only [SLOTS, sint.Z]
   apply decide_eq_true
   have := q'.isLt; have := nR_le_three
   omega
@@ -388,8 +388,7 @@ macro_rules
       Bool.not_false, never_bind, dead_bind, disabled_bind, pure_bind', map_never, map_dead,
       Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, Bool.or_false, Bool.false_or,
       Bool.or_true, Bool.true_or, if_true, if_false,
-      -- the transition's n = 3 (`Model/GrN.lean`)
-      nR_three_int, replicaIds_three, peerOffsets_three, true_or, or_true, false_or, or_false, true_and,
+      true_or, or_true, false_or, or_false, true_and,
       and_true, false_and, and_false, $xs,*] $[$loc]?)
 
 set_option maxHeartbeats 4000000 in
