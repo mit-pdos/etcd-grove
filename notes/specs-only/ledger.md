@@ -13135,3 +13135,34 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `openWALFiles`' and the decoder's error facts); `wal.errVar` carries `errTreeTerm` (`etc/gen-init.py`).
   `ReadAll`'s `fmt.Errorf` calls go through `fmt.ErrorfErrsTerm.spec` (its `wp_Errorf` hypothesis dropped).
 - **Decision.** coordinator-E, 2026-12-02 (#50 7342748408: one canonical spec, no twin). Untrusted; no axiom or `sorry`.
+## 2026-12-02: `grpclog.SetLoggerV2`'s pre names the logger cells (#81 D6)
+
+- **Spec.** `Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` (`grpclog.SetLoggerV2.spec`).
+- **Defect.** Its pre is `True`, but its body (grpc-go `grpclog/loggerv2.go:35`) writes
+  `internal.LoggerV2Impl` and `internal.DepthLoggerV2Impl`. With no ownership of those package variables,
+  it cannot be proved over the translated body. So the axiom states a triple no proof can give.
+- **Evidence.** Helper g1 of track grpc (2026-12-02). Package variables that initializers write live in
+  the init-time invariant (`hookCell`, `Proof/runtime/InitInv.lean`), and are reached by lending
+  `ownInitLb` (`grpcInternal.wp_store_hookAny`, `grpclog.Component.spec`).
+  `SpecPlan/Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` already takes `isPkgInit grpclog`.
+- **Proposed change.** The pre becomes `isPkgInit grpclog ∗ EtcdGrove.ownInitLb g σ0`, and the post
+  returns `ownInitLb g σ0`. The non-`*componentData` premise is kept. grpclog/internal's package fact
+  holds the two cells as `hookCell`s. The one caller, k8s's `etcd3` package init
+  (`Proof/k8s_io/apiserver/pkg/storage/etcd3/InitLinked.lean`), has both. No top-level statement changes.
+- **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D6).
+
+## 2026-12-02: `peer.Peer.String`'s pre gives `isPkgInit fmt` (#81 D7)
+
+- **Spec.** `Spec/google_golang_org/grpc/peer/Peer__String.lean` (`peer.Peer.String.spec`, pre `grpcPeerBuf p`),
+  and `grpcPeerBuf`/`grpcPeerBuf_zero` (`InvGrpcBase.lean`).
+- **Defect.** `grpcPeerBuf p` admits the zero peer. On it, `String` (grpc-go `peer/peer.go:46`) still calls
+  `fmt.Fprintf` (`"Addr: <nil>, "`), whose spec needs `isPkgInit fmt`, and nothing in the pre supplies it.
+  So the triple is unprovable as stated, for the zero peer and for a written one alike.
+- **Evidence.** Helper c1 of track grpc (2026-12-02), branch `grpc-c1-transport/2026-12-02`.
+- **Proposed change.** `grpcPeerBuf` (and `grpcPeerBuf_zero`'s conclusion) also gives `isPkgInit fmt`
+  (persistent; or `isPkgInit peer`, whose closure includes fmt once `peer.toml` translates `String`).
+  `grpcWrotePeer` is defined (D2): `Addr`/`LocalAddr` are `*net.TCPAddr`, and `AuthInfo` is nil or
+  insecure's `info{CommonAuthInfo{NoSecurity}}`. Callers (`client/v3`'s unary interceptor) obtain
+  `grpcPeerBuf` from `grpc.Peer`'s option and the attempt, which can carry the fact. No top-level
+  statement changes.
+- **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D7).
