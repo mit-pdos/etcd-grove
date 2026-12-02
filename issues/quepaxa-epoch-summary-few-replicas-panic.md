@@ -100,10 +100,10 @@ configurations, and 7 with epochs of one slot), where every run of 1 or 2 server
 
 ## Notes
 
-- With one replica a second problem follows once the summary no longer crashes it: the decided
-  summary is not in the replica's own batch store, so the replica fetches it from a random other
-  replica, and with none `getRandomClient` loops forever (liveness only:
-  `nonissues/quepaxa-single-replica-fetch-loop.md`).
+- With the fix, a deployment with `--epochSize 1` answers no client request after slot `2N - 1`
+  (every slot is then an epoch's first, so only summaries are proposed), at every `N`; liveness only,
+  `nonissues/quepaxa-single-replica-fetch-loop.md` (which also says why a single replica never fetches
+  its own summary: its recorder stores it).
 - With `--epochSize 1` upstream fails earlier, on another bug: epoch 0 is slot 0 alone, whose time is
   never recorded, so `calculateSequence` averages an empty list of epoch times and divides by zero
   (`proxymabhandler.go#L304`), whatever the number of replicas (the fork orders an unmeasured replica

@@ -469,10 +469,11 @@ Open questions (defaults taken where PLAN proposes one; each flagged for Upamany
   of 1-2 servers) and 7 with epochs of one slot (`QPNET_CONF=0,1,1,5000`, 1-7 servers, 49 of 400
   answered). `issues/quepaxa-epoch-summary-few-replicas-panic.md`, its test now upstream's own
   (dedis/quepaxa@bd16e25, `replica/`: the binaries as `safety-test.sh` runs them; fails for 1 and 2
-  replicas, passes for 3). With `N = 1` the summary is then fetched from a peer that does not exist:
-  `getRandomClient` spins forever and the replica answers nothing more (liveness only,
-  `nonissues/quepaxa-single-replica-fetch-loop.md`; a 1-replica run with epochs of one slot answers 1
-  of 40). The translation (`Dsverify/Code/raxos/replica/src.lean`) and the kit's
+  replicas, passes for 3). (Corrected 2026-12-01, helper h61: a single replica never fetches its
+  summary, which its own recorder stores; a run with epochs of one slot answers `2N - 1` operations at
+  every `N` because from slot `2N` on every slot is an epoch's first and only summaries are proposed:
+  liveness only, `nonissues/quepaxa-single-replica-fetch-loop.md`. Storing the proxy's own summary,
+  the fix once proposed and accepted, changed nothing measured and was not applied.) The translation (`Dsverify/Code/raxos/replica/src.lean`) and the kit's
   `Dsverify/Proof/raxos/Proxy/Exec.lean` (`wp_executeClientBatches`) follow the Go change in the
   conversion (step 6), which regenerates and re-proves them.
 - **Q10. The size bound's form**: `len(Servers) * len(Clients) * K < 10^6` (the code's array through
