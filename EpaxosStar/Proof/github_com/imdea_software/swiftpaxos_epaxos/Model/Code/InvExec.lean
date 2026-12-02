@@ -91,6 +91,8 @@ structure InvExec (S : CSys) : Prop where
   slotsVal : ∀ x v, S.committedVal x v → v.cmds = noop ∨ ∃ ps, S.owner x = some ps ∧ v.cmds = ps.map (·.cmd)
   /-- (slots) the owners of an instance are client proposals that reached its leader -/
   ownerOps : ∀ x ps, S.owner x = some ps → ∀ p ∈ ps, (x.q, p) ∈ S.ops
+  /-- (new) the client commands' ranges do not wrap -/
+  opsOk : ∀ i p, (i, p) ∈ S.ops → scanOk p.cmd
   /-- (clientOps) connection ids are distinct -/
   opsNodup : (S.ops.map (·.2.cid)).Nodup
   /-- (clientOps) an op's command is in the global sequences in one slot only -/
@@ -158,6 +160,7 @@ theorem invExec_init (t : Bool) : InvExec (CSys.init t) where
     simp [CSys.init, CSys.lexec, CSys.slotsOn, CSys.curSlots] at h
   slotsVal x v h := absurd h (committedVal_init t x v)
   ownerOps x ps h := by simp [CSys.init] at h
+  opsOk i p h := by simp [CSys.init] at h
   opsNodup := by simp [CSys.init]
   opSlot k _ e _ _ _ he := by simp [CSys.init] at he
   gNodup k := by simp [CSys.init]

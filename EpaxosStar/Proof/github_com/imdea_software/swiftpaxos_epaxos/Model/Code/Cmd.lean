@@ -79,6 +79,13 @@ theorem wConflict_cover (c d : WCmd) (h : wConflict d c = true) :
       · right; rw [hp]; exact opPUT_ne_GET
       · left; rw [hp]; exact opPUT_ne_GET
 
+/-- A client command's range does not wrap (`int64`): a SCAN's last key is not below its first. What
+the run's commands meet (`cmdOf` of an input with `k + n < 2^63`), and what makes `state.Conflict`
+order a SCAN with a PUT of its own key (`CSys.touches` counts a SCAN's key even when its range is
+empty). -/
+def scanOk (c : WCmd) : Prop :=
+  c.op = opSCAN → sint.Z c.key ≤ sint.Z (c.key + leToU64 (c.val.take 8))
+
 instance : LawfulEpCmd WCmd where
   conflict_symm c d := wConflict_symm c d
   conflict_cover c d h := wConflict_cover c d h

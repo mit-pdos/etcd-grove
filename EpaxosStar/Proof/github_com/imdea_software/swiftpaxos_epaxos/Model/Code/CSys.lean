@@ -259,9 +259,10 @@ end CSys
 open CSys in
 /-- The steps. -/
 inductive CStep : CSys → CSys → Prop where
-  /-- a client's `PROPOSE` reaches replica `i`'s `ProposeChan`; its connection id is fresh -/
+  /-- a client's `PROPOSE` reaches replica `i`'s `ProposeChan`; its connection id is fresh, its
+  command's range does not wrap -/
   | clientPropose (S : CSys) (i : Nat) (p : Proposal WCmd) :
-      i < nR → p.cid ∉ S.ops.map (·.2.cid) →
+      i < nR → p.cid ∉ S.ops.map (·.2.cid) → scanOk p.cmd →
       CStep S { S with ops := S.ops ++ [(i, p)],
                        proposeChan := upd S.proposeChan i (S.proposeChan i ++ [p]) }
   /-- the run loop's `handlePropose` on a non-empty sub-multiset of the channel (one proposal if
