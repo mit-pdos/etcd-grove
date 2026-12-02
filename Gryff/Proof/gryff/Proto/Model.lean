@@ -59,12 +59,6 @@ def frontier (n : Nat) (st : Fin n → PTag) : PTag :=
   | [] => tag0
   | x :: xs => xs.foldl tagMax x
 
-/-- Three tags as the tags of replicas `0, 1, 2`. -/
-def tags3 (a b c : PTag) : Fin 3 → PTag
-  | ⟨0, _⟩ => a
-  | ⟨1, _⟩ => b
-  | _ => c
-
 /-- An RMW's result tag from the tag it applies to (G1). -/
 def rmwTag (t : PTag) : PTag := (t.1, t.2.1, t.2.2 + 1)
 

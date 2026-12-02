@@ -122,19 +122,19 @@ def replayOk : w64 → List (RegInput w64 × RegOutput w64) → w64 → Prop
   | s, [], s' => s' = s
   | s, (i, o) :: l, s' => (casApply s i).2 = o ∧ replayOk (casApply s i).1 l s'
 
-/-- The pure facts of the invariant as first frozen (the turn fact adapted to H-U4-4's turns):
-`σ` the abstract register, `stores` the replica nodes' registers, `tv` the tags' values, `lbs` the
+/-- The pure facts of the invariant as first frozen (the turn fact adapted to H-U4-4's turns), for
+`nr` replicas: `σ` the abstract register, `stores` the replica nodes' registers (keys `0 .. nr-1`,
+`st`), `tv` the tags' values, `lbs` the
 stores' lower bounds, `ops` the operations, `lin` the linearized operations with their outputs,
 `execS` the agreed RMW chain, `preds` the replica nodes' predicted execution sequences, `insts` the
 committed instances, `turns` each client id's turn (next request id, last request pending). -/
-def invFactsCore (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
+def invFactsCore (nr : Nat) (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
     (lbs : GMap (Nat × PTag) Unit) (ops : GMap OpId OpMeta)
     (lin : List (OpId × RegOutput w64)) (insts : GMap (Int × Int) InstAttrs)
     (execS : List ExecEntry) (preds : GMap Nat (List ExecEntry))
     (turns : GMap Int (Int × Bool)) : Prop :=
-  ∃ a b c : w64 × PTag,
-    stores.lookup 0 = some a ∧ stores.lookup 1 = some b ∧ stores.lookup 2 = some c ∧
-    let F := frontier 3 (tags3 a.2 b.2 c.2)
+  ∃ st : Fin nr → w64 × PTag, (∀ i : Fin nr, stores.lookup i.val = some (st i)) ∧
+    let F := frontier nr (fun i => (st i).2)
     -- tags and stores
     tv.lookup tag0 = some (W64 0) ∧
     (∀ k vt, stores.lookup k = some vt → tv.lookup vt.2 = some vt.1) ∧
@@ -202,27 +202,27 @@ def extraFacts (tv : GMap PTag w64) (ops : GMap OpId OpMeta) (insts : GMap (Int 
   (∀ e ∈ execS, tv.lookup e.base.2 = some (W64 e.base.1) ∧ inRange e.base.1 ∧ inRange e.old ∧
     inRange e.new)
 
-/-- The facts added with H-U4-2 (X5), H-U4-5 and H-U4-4: the stores map has only the keys 0, 1,
-2; each store's current tag is a recorded lower bound (the invariant keeps a copy of every lower
+/-- The facts added with H-U4-2 (X5), H-U4-5 and H-U4-4: the stores map has only the keys
+`0 .. nr-1`; each store's current tag is a recorded lower bound (the invariant keeps a copy of every lower
 bound's element: `storeIs_lb`); a client id whose last request is not pending (`(r, false)`)
 has all its registered requests linearized. -/
-def bookFacts (stores : GMap Nat (w64 × PTag)) (lbs : GMap (Nat × PTag) Unit)
+def bookFacts (nr : Nat) (stores : GMap Nat (w64 × PTag)) (lbs : GMap (Nat × PTag) Unit)
     (ops : GMap OpId OpMeta) (lin : List (OpId × RegOutput w64)) (turns : GMap Int (Int × Bool)) :
     Prop :=
-  (∀ k vt, stores.lookup k = some vt → k < 3) ∧
+  (∀ k vt, stores.lookup k = some vt → k < nr) ∧
   (∀ k vt, stores.lookup k = some vt → lbs.lookup (k, vt.2) = some ()) ∧
   (∀ cid r r', turns.lookup cid = some (r, false) → (ops.lookup (cid, r')).isSome →
     ∃ o, ((cid, r'), o) ∈ lin)
 
 /-- The facts of the first interface change: `invFactsCore`, H-U4-2's `extraFacts`, and
 `bookFacts`. -/
-def invFactsB (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
+def invFactsB (nr : Nat) (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
     (lbs : GMap (Nat × PTag) Unit) (ops : GMap OpId OpMeta)
     (lin : List (OpId × RegOutput w64)) (insts : GMap (Int × Int) InstAttrs)
     (execS : List ExecEntry) (preds : GMap Nat (List ExecEntry))
     (turns : GMap Int (Int × Bool)) : Prop :=
-  invFactsCore σ stores tv lbs ops lin insts execS preds turns ∧ extraFacts tv ops insts execS ∧
-    bookFacts stores lbs ops lin turns
+  invFactsCore nr σ stores tv lbs ops lin insts execS preds turns ∧ extraFacts tv ops insts execS ∧
+    bookFacts nr stores lbs ops lin turns
 
 /-- H-U4-9's fact: every chain entry's operation is registered. -/
 def chainReg (ops : GMap OpId OpMeta) (insts : GMap (Int × Int) InstAttrs)
@@ -237,12 +237,12 @@ def placeShapes (ops : GMap OpId OpMeta) : Prop :=
 
 /-- The pure facts of the invariant: `invFactsB` (`invFactsCore`, H-U4-2's `extraFacts`,
 `bookFacts`), H-U4-9's `chainReg` and H-U4-10's `placeShapes`. -/
-def invFacts (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
+def invFacts (nr : Nat) (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
     (lbs : GMap (Nat × PTag) Unit) (ops : GMap OpId OpMeta)
     (lin : List (OpId × RegOutput w64)) (insts : GMap (Int × Int) InstAttrs)
     (execS : List ExecEntry) (preds : GMap Nat (List ExecEntry))
     (turns : GMap Int (Int × Bool)) : Prop :=
-  invFactsB σ stores tv lbs ops lin insts execS preds turns ∧ chainReg ops insts execS ∧
+  invFactsB nr σ stores tv lbs ops lin insts execS preds turns ∧ chainReg ops insts execS ∧
     placeShapes ops
 
 /-- The operations (`OpMeta`) are the registrations (`info`, fixed) joined with the places
@@ -313,7 +313,7 @@ def gryffInvBody (γ : ProtoNames) : IProp GF :=
     monoListAuthOwn γ.execSeq 1 execS ∗ ghostMapAuth γ.preds 1 preds ∗
     ghostMapAuth γ.turns 1 turns ∗ ghostMapAuth γ.conns 1 conns ∗
     ghostMapAuth γ.placers (1 : Qp).half placers ∗
-    ⌜invFacts σ stores tv lbs ops lin insts execS preds turns⌝ ∗
+    ⌜invFacts 3 σ stores tv lbs ops lin insts execS preds turns⌝ ∗
     ⌜opsJoin ops info places⌝ ∗ ⌜connFacts conns placers places⌝ ∗
     ([∗map] kt ↦ _u ∈ lbs, ghostMapElem γ.storeLbs kt DFrac.discard ()) ∗
     [∗map] id ↦ m ∈ ops, opRes γ lin id m)

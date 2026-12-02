@@ -296,6 +296,122 @@ Widens `WellFormed` to `2 <= len(d.Replicas) <= 3`.**
 - The top-level statement's text changes only in `WellFormed`'s Go (the deployment check) and the
   header's numbers.
 
+**Step 2 survey (2026-12-02, helper h78).** Counts over `Gryff/Proof/gryff/` at `gryff-s1`
+(`2d0ca745f0`), comments excluded: `Fin 3`; other literal `3`s; `[0, 1, 2]`/`[0, 1]` lists;
+three-way splits (`fin3_cases`, `rfl | rfl | rfl`, `⟨_ | _ | _`); lemmas proved by `revert …; decide`
+over replicas.
+
+| Unit | files | `Fin 3` | other `3` | lists | 3-way splits | decide lemmas |
+|---|---|---|---|---|---|---|
+| `Model` | 9 | 3 | 17 | 8 | 0 | 0 |
+| `Pure` | 5 | 26 | 1 | 0 | 0 | 0 |
+| `PureA` | 45 | 504 | 56 | 10 | 0 | 14 |
+| `PureT` | 14 | 261 | 7 | 4 | 2 | 16 |
+| `PureP` | 4 | 11 | 8 | 0 | 2 | 0 |
+| `PureL` | 12 | 79 | 3 | 0 | 0 | 2 |
+| `PureLa` | 8 | 21 | 4 | 0 | 0 | 0 |
+| `PureLb` | 24 | 153 | 8 | 0 | 5 | 1 |
+| `PureLc` | 13 | 33 | 3 | 0 | 0 | 1 |
+| `Proto` | 13 | 11 | 27 | 1 | 1 | 0 |
+| `Proto2` | 4 | 59 | 13 | 0 | 0 | 0 |
+| `Proto2P` | 12 | 133 | 7 | 2 | 7 | 1 |
+| `Replica2` | 4 | 154 | 38 | 0 | 1 | 0 |
+| `N` | 31 | 117 | 54 | 1 | 7 | 0 |
+| `H1` | 38 | 86 | 26 | 9 | 2 | 0 |
+| `H2`, `H2a`, `H2b`, `H2c`, `H2c2`, `H3` | 46 | 81 | 112 | 4 | 5 | 2 |
+| `B` | 15 | 83 | 90 | 5 | 3 | 0 |
+| `X` | 15 | 26 | 52 | 0 | 0 | 0 |
+| `S` | 1 | 7 | 6 | 1 | 3 | 1 |
+| `Server`, `Rpc`, `Client`, `Cfg`, `Start`, `StartInit`, `Names`, `examples` | 57 | 2 | 203 | 20 | 2 | 0 |
+
+- **The thresholds do not move.** For n ∈ {2, 3} every quorum constant of the code is the same:
+  majority `n/2+1 = 2`, `NHALF = n/2 = 1`, `FPQ = 2F = 2`, TryPreAccept's `(NHALF+1)/2 = 1`, the
+  executed majority 2. Only the replica *lists* change: `[0, 1, 2]` loops (`Model/StepBase.lean:152,
+  187`, `StepGryff.lean:174, 207, 253, 278`, `StepEpaxos.lean:129`), `peerOrder` (`n - 1` peers,
+  `% n`), `numRead2Replies := 3 - len` (`StepGryff.lean:208`, becomes `n - len`), the bounds `< 3`
+  (`dstOf`, `inBox`, `rowOk`, `StepExec.lean:38, 54`), `Out := kahn.Out 3`, `gNet.n := 3`, and
+  `RState`'s per-row lists (`crt`, `conf`: n entries). About 20 spots in `Model`, all mechanical.
+- **PureA does not lean on three replicas beyond four lemmas.** Its quorums are pairs of distinct
+  replicas (`a1 ≠ a2`), which is a majority for n = 2 and n = 3 alike, and its only 3-specific
+  arguments are `pigeon` (`Abstract.lean:116`), `fin3_pigeon` and `fin3_other` (`IntfDefs.lean:67,
+  71`) and `others` (`Decide.lean:547`), each `revert …; decide`. All four stay true at n = 2
+  (`pigeon`: two pairs of `Fin 2` are the same pair; `others`, `fin3_other`: their premises need
+  three distinct replicas, so they hold vacuously). The rest of PureA's 14 decide lemmas are copies
+  of `rid32`/`dstOf`/`rowOf` facts, true for any n ≤ 3. So the 504 `Fin 3`s are signatures, the
+  proofs need no new argument, and a case split `n = 2 ∨ n = 3` before each `decide` proves the
+  lemmas over `Fin n`. By reading (not checked in Lean), the recovery branches whose proofs name
+  two distinct non-leader members (`decide_acc`, `decide_eq`: `R ≠ Y`, both `≠ L`) are unreachable
+  at n = 2, since the only peer is the leader; their proofs should stay as they are, the two members'
+  existence being what is vacuous there.
+- **The spots that need more than renaming** (in dependency order):
+  - `PureT/Basic.lean:233` `peers r = [r + 1, r + 2]` and `peerOrder_eq`/`bcast_eq` (exactly two
+    sends; `r + 2 = r` in `Fin 2`): becomes `(List.range (n-1)).map (fun j => r + 1 + j)` with the
+    generic broadcast lemma; its 12 uses in `PureT/{EpSteps,EpReplies}` follow.
+    `PureT/StepCoord.lean:100, 422, 428` (`others`, `[0, 1, 2].mapM`) likewise.
+  - **Fin numerals** `(2 : Fin n)`, `k + 2` wrap at n = 2: every literal `Fin` index (12 in `N`,
+    the `⟨0|1|2, by …⟩`s) must be checked, not renamed.
+  - Three-variable state: `Proto2P` (`sum3`, `traces3`, `ws3 ws0 ws1 ws2`, `fin3_cases` ×6),
+    `PureLb/ExBase.lean:35` (`upd3`, `fin3_cases_lb`), `S/Mono.lean` (`finRange3`, `fin3_cases`),
+    `Names.lean:55` (`trace : Fin 3 → GName`), `StartInit` (`stores0`, `lbs0`, `preds0`, `claims0`,
+    `cur0` over keys 0..2): become functions or big separating conjunctions over `List.finRange n`.
+  - The Go proofs (`Replica2`, `N`, `H*`, `B`, `X`): Go's loops over replicas are already proved with
+    `wp_for` invariants, but their element lemmas are unrolled for 3 (`H2b/Bcast.lean:45`
+    `ppo_elem`, `fin3_add`; `PreferredPeerOrder` as a 3-element list; `PeerWriters`/`Alive` of length
+    3; `W64 3`/`(3 : w64)` for `R.N`, about 70 spots). Each needs the n-general element lemma (`(k + 1 + j) % n`), as
+    epaxos's `cyc_peers` (`Epaxos/.../Model/State.lean`).
+  - Wire and start (`Proto/Wire.lean:69` `portAddr` `k < 3`, `Rpc/Defs.lean:146`, `Server/*`'s 107
+    literal 3s, `Cfg.lean`'s 37, `Start.lean`): the listeners and the master's registry over n, the
+    driver's `c mod n`.
+- **The n carrier: a class, as epaxos's `EpN`.** `class GrN where n : Nat; two_le : 2 ≤ n; le_three
+  : n ≤ 3` and `nR [GrN] : Nat` (the Go `R.N`), with `NeZero nR`, `nR_cases : nR = 2 ∨ nR = 3`, and the
+  decide lemmas proved as `have h := nR_cases; revert …; generalize nR = m at h ⊢; rcases h with rfl
+  | rfl <;> decide`. As an instance argument it changes no call site: only `Fin 3` becomes `Fin nR`
+  and each section gains `variable [GrN]`.
+- **Order, so that each increment builds.** The model is the pivot: once `Model` is over `[GrN]`,
+  every importer (about 400 files, `gNet` alone in 88) needs an instance. The transition:
+  1. `GrN`, `nR` (reducible while the transition lasts), and a **temporary global instance**
+     `GrN.three` declared next to the class, with `@[simp] nR_three : nR = 3 := rfl`; the decide
+     lemmas' generic copies (one `rid32`/`dstOf`/`rowOf`/pigeon/others each, replacing about 12
+     duplicates in `PureA`, `PureT`, `PureL`, `PureLc`).
+  2. `Model` over `nR` (the 20 spots). Unconverted importers keep `Fin 3`, which is defeq to
+     `Fin nR` at the global instance; the proofs that unfold the model (`inBox` 240 lines in 70
+     files, `bcast` 281/48, `rowOk` 56/23, `dstOf` 48/26, `peerOrder` 10/6, `updateAttributes` 62/17,
+     `mergeAttributes` 39/12) get `simp only [nR_three]` where a computation stalls. This is the
+     largest single increment (estimate 2-4 helper-days).
+  3. Bottom-up, unit by unit, `Fin 3` → `Fin nR` and `variable [GrN]` (the local instance takes
+     precedence over the global one): `Pure` → `PureT`/`PureP` → `PureA` → `PureL`/`PureLa`/`PureLb`/
+     `PureLc` → `Proto2P`/`Proto2` → `Proto` (laws, `Wire`) → `Replica` → `H1`, `H2*`, `H3` → `X`, `B`,
+     `S` → `Replica2` → `N` → `Server`/`Rpc`/`Client`/`Cfg` → `StartInit`/`Start` → `examples`.
+     (Directory imports are cyclic, e.g. `Proto` ↔ `Proto2`, `Replica2` ↔ `H*`: go by file, with
+     `etc/importers.py`.) Each unit drops `GrN.three` from its own reasoning; the unit's callers
+     still instantiate at the global instance.
+  4. Remove the global instance; the deployment provides `GrN` from `len(d.Replicas)` at the top
+     (`examples/gryffnet`), `WellFormed` takes `2 <= len(d.Replicas) <= 3`; make `nR` irreducible if
+     `omega`/`word` time out on it (epaxos did).
+
+**Step 2 progress (2026-12-02, helper h78, branch `gryff-s2/2026-12-02`).**
+- **Done: the register invariant over n.** `invFactsCore`, `invFactsB`, `invFacts`, `bookFacts`
+  (`Proto/InvDefs.lean`), `invFactsR` (`InvPure`) and `allFacts` (`InvSteps`) take the replica count
+  `nr` first; the three stores `a b c` are `st : Fin nr → w64 × PTag` with `∀ i, stores.lookup i =
+  some (st i)`, the frontier `frontier nr (fun i => (st i).2)`, the store keys `k < nr`. Every law of
+  `InvPure`/`InvSteps` is over `nr` (`store_update_pure` takes `0 < nr`; `frontier_ge_of_two`,
+  `opDone_update_pure`, `opDone_read_pure` take `nr ≤ 3`: two stores are a majority). New in
+  `TagOrder`: `two_le_countP`, `two_le_qcard`, `le_frontier_of_pair`, `frontier_le_of_pair` (n ≤ 3).
+  `tags3` and its four lemmas are deleted. `gryffInvBody` still uses `invFacts 3`, and `StartInit`'s
+  `invFacts_init` is at 3: both move to `nR` in item 4 above.
+- **The transition checked (a scratch module, not committed):** with `class GrN`, `abbrev nR`, the
+  global `instance GrN.three` and `@[simp] nR_three`, an unconverted client's `Fin 3` is accepted
+  where a generic definition takes `Fin nR` (`rw` with a generic lemma, `simp [def]`, `decide`,
+  and `simp only [nR_three]` then `omega` all work), and `have h := nR_cases; revert …; generalize
+  nR = m at h ⊢; rcases h with rfl | rfl <;> decide` proves `fin_pigeon` and `others` over
+  `Fin nR`. What breaks in item 2 is `simp only [inBox, …]`/`rowOk` followed by `omega` (the atom
+  `nR`): add `nR_three` to those `simp only`s (`inBox` is in 240 lines of 70 files, `rowOk` 56/23).
+- **Next:** items 1 and 2 together (the class alone would be dead code): `Model/GrN.lean` (the
+  class, `nR_cases`, `NeZero nR`, `GrN.three`, `nR_three`, the generic decide lemmas), imported by
+  `Model/Types.lean`; then the model's 20 spots (`inBox`, `rowOk`, `dstOf`, `Out`, `peerOrder`,
+  the `[0, 1, 2]` loops, `3 - len`, `RState.init`'s `crtInstance`/`conf` as `List.replicate nR`,
+  `stepR`/`gStep`/`gNet`), and `lake build Gryff` to list the importers that break.
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about

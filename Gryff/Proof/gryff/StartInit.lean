@@ -59,11 +59,10 @@ theorem empty_lookup {K V : Type} (k : K) : (∅ : GMap K V).lookup k = none := 
 /-- The pure facts of Gryff's invariant hold of the initial state (any turns map: no operation
 is registered). -/
 theorem invFacts_init (turns : GMap Int (Int × Bool)) :
-    invFacts (W64 0) stores0 tv0 lbs0 ∅ [] ∅ [] ∅ turns := by
+    invFacts 3 (W64 0) stores0 tv0 lbs0 ∅ [] ∅ [] ∅ turns := by
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
-  · refine ⟨(W64 0, tag0), (W64 0, tag0), (W64 0, tag0), by simp [stores0_lookup],
-      by simp [stores0_lookup], by simp [stores0_lookup], ?_⟩
-    simp only [tags3_frontier_same]
+  · refine ⟨fun _ => (W64 0, tag0), fun i => by simp [stores0_lookup, i.isLt], ?_⟩
+    simp only [frontier_const (show 0 < 3 by decide)]
     refine ⟨by simp [tv0_lookup], ?_, ?_, by simp [tv0_lookup], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       ?_, ?_, trivial, ?_, ?_, ?_, ?_⟩
     · intro k vt h

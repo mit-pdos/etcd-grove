@@ -171,6 +171,25 @@ theorem two_le_qcard_three {p : Fin 3 → Prop} [DecidablePred p] {w1 w2 : Fin 3
   rcases w1 with ⟨_ | _ | _ | _, hw1⟩ <;> rcases w2 with ⟨_ | _ | _ | _, hw2⟩ <;>
     first | omega | exact absurd rfl hne | (simp_all; done)
 
+theorem two_le_countP {α : Type} (p : α → Bool) {a b : α} (hab : a ≠ b) (ha : p a = true)
+    (hb : p b = true) : ∀ {l : List α}, a ∈ l → b ∈ l → 2 ≤ l.countP p
+  | [], h, _ => absurd h List.not_mem_nil
+  | x :: l, h1, h2 => by
+    rcases List.mem_cons.1 h1 with e1 | h1 <;> rcases List.mem_cons.1 h2 with e2 | h2
+    · exact absurd (e1.trans e2.symm) hab
+    · have := List.countP_pos_iff.2 ⟨b, h2, hb⟩
+      rw [List.countP_cons, ← e1, ha]; simp only [if_true]; omega
+    · have := List.countP_pos_iff.2 ⟨a, h1, ha⟩
+      rw [List.countP_cons, ← e2, hb]; simp only [if_true]; omega
+    · have := two_le_countP p hab ha hb h1 h2
+      rw [List.countP_cons]; split <;> omega
+
+/-- Two distinct replicas satisfying `p` count two. -/
+theorem two_le_qcard {n : Nat} {p : Fin n → Prop} [DecidablePred p] {w1 w2 : Fin n} (hne : w1 ≠ w2)
+    (h1 : p w1) (h2 : p w2) : 2 ≤ qcard n p :=
+  two_le_countP _ hne (by simpa using h1) (by simpa using h2) (List.mem_finRange w1)
+    (List.mem_finRange w2)
+
 /-! ## The frontier -/
 
 /-- Some replica of a set has the least tag in it. -/
@@ -281,6 +300,22 @@ theorem frontier_le_of {n : Nat} (hn : 0 < n) {st : Fin n → PTag} {t : PTag}
 theorem frontier_const {n : Nat} (hn : 0 < n) (t : PTag) : frontier n (fun _ => t) = t := by
   obtain ⟨i, e⟩ := frontier_mem hn (fun _ => t); exact e
 
+/-! ## At most three replicas: a pair is a majority -/
+
+/-- Two tags at least `t` make the frontier of at most three replicas at least `t`. -/
+theorem le_frontier_of_pair {n : Nat} (hn : n ≤ 3) {st : Fin n → PTag} {t : PTag} {w1 w2 : Fin n}
+    (hne : w1 ≠ w2) (h1 : tagLe t (st w1)) (h2 : tagLe t (st w2)) : tagLe t (frontier n st) := by
+  refine (le_frontier_iff (Fin.pos w1) st t).2 ?_
+  have := two_le_qcard (p := fun i => tagLe t (st i)) hne h1 h2
+  omega
+
+/-- Two tags at most `t` make the frontier of at most three replicas at most `t`. -/
+theorem frontier_le_of_pair {n : Nat} (hn : n ≤ 3) {st : Fin n → PTag} {t : PTag} {w1 w2 : Fin n}
+    (hne : w1 ≠ w2) (h1 : tagLe (st w1) t) (h2 : tagLe (st w2) t) : tagLe (frontier n st) t := by
+  refine frontier_le_of (Fin.pos w1) ?_
+  have := two_le_qcard (p := fun i => tagLe (st i) t) hne h1 h2
+  omega
+
 /-! ## Three replicas -/
 
 theorem frontier3_mem (st : Fin 3 → PTag) :
@@ -333,23 +368,5 @@ theorem le_frontier3_of_pair {st : Fin 3 → PTag} {t : PTag} {w1 w2 : Fin 3} (h
 theorem frontier3_le_of_pair {st : Fin 3 → PTag} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
     (h1 : tagLe (st w1) t) (h2 : tagLe (st w2) t) : tagLe (frontier 3 st) t :=
   frontier_le_of (by decide) (two_le_qcard_three (p := fun i => tagLe (st i) t) hne h1 h2)
-
-/-! ### Three separate tags (`tags3`) -/
-
-theorem tags3_frontier_mem (a b c : PTag) :
-    frontier 3 (tags3 a b c) = a ∨ frontier 3 (tags3 a b c) = b ∨ frontier 3 (tags3 a b c) = c :=
-  frontier3_mem (tags3 a b c)
-
-theorem tags3_frontier_mono {a a' b b' c c' : PTag} (ha : tagLe a a') (hb : tagLe b b')
-    (hc : tagLe c c') : tagLe (frontier 3 (tags3 a b c)) (frontier 3 (tags3 a' b' c')) :=
-  frontier3_mono (st := tags3 a b c) (st' := tags3 a' b' c') ha hb hc
-
-theorem le_tags3_frontier_of_two {a b c t : PTag}
-    (h : (tagLe t a ∧ tagLe t b) ∨ (tagLe t a ∧ tagLe t c) ∨ (tagLe t b ∧ tagLe t c)) :
-    tagLe t (frontier 3 (tags3 a b c)) :=
-  le_frontier3_of_two (st := tags3 a b c) h
-
-theorem tags3_frontier_same (t : PTag) : frontier 3 (tags3 t t t) = t := by
-  rcases tags3_frontier_mem t t t with e | e | e <;> exact e
 
 end Perennial.gryff.proto
