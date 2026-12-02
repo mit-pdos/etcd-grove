@@ -1190,7 +1190,7 @@ theorem pendingOuts_congr (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     (t : List Ev) (outs outs' : List Out) (h1 : ∀ q, sentToR q outs = sentToR q outs')
     (h2 : (pure.extsIn outs).Perm (pure.extsIn outs')) :
     pendingOuts γ ρ k r t outs ⊢ pendingOuts γ ρ k r t outs' := by
-  have hf : (fun q => sentToR q outs) = (fun q => sentToR q outs') := funext h1
+  have hf : (fun q : Fin 3 => sentToR q outs) = (fun q : Fin 3 => sentToR q outs') := funext h1
   unfold pendingOuts
   rw [hf]
   iintro ⟨Hn, Hd⟩

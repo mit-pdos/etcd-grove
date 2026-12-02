@@ -82,7 +82,7 @@ theorem pred_register (γ : ProtoNames) (n i : Nat) (ws : List w64) (hi : i < 3)
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod HP; imod HNP
   iunfold predSlot at Hslot
@@ -99,7 +99,7 @@ theorem pred_register (γ : ProtoNames) (n i : Nat) (ws : List w64) (hi : i < 3)
     isplitl [Hids]
     · iexact Hids
     · rw [eΦ]; iexact Hnid
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with P := S.P.insert i (some ws), idNode := S.idNode.insert i n }
@@ -143,12 +143,10 @@ theorem recv_msg (γ : ProtoNames) (k q : Fin 3) (n : Nat) (ms : List Msg) (m : 
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Ht0; imod Ht1; imod Ht2; imod Hcur; imod Hrx
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  ihave %ht0 := traces3_lb (GF := GF) γ S.T k t0 $$ Htr3 Htlb
+  imod Htr3; imod Hcur; imod Hrx
+  ihave %ht0 := tracesAuth_lb (GF := GF) γ S.T k t0 $$ Htr3 Htlb
   unfold rxCurTok
   ihave %hcur := ghost_map_lookup $$ Hcur Hc
   obtain ⟨c, hc, hrun⟩ := real_run Hf
@@ -159,9 +157,7 @@ theorem recv_msg (γ : ProtoNames) (k q : Fin 3) (n : Nat) (ms : List Msg) (m : 
   obtain ⟨hnone, hf'⟩ := facts_recv Hf hcur hm
   imod ghost_map_update (n + 1) $$ Hcur Hc with ⟨Hcur, Hc⟩
   imod ghost_map_insert (k.val, q.val, n) m hnone $$ Hrx with ⟨Hrx, Hm⟩
-  iunfold traces3 at Htr3
-  icases Htr3 with ⟨Ht0, Ht1, Ht2⟩
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with cur := S.cur.insert (k.val, q.val) (n + 1), rx := S.rx.insert (k.val, q.val, n) m }
@@ -186,21 +182,17 @@ theorem step_ok_msg (γ : ProtoNames) (k k' : Fin 3) (t : List Ev) (n : Nat) (m 
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Ht0; imod Ht1; imod Ht2; imod Hrx
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  ihave %hT := traces3_agree' (GF := GF) γ S.T k t $$ Htr3 Htr
+  imod Htr3; imod Hrx
+  ihave %hT := tracesAuth_agree' (GF := GF) γ S.T k t $$ Htr3 Htr
   unfold rxTok
   ihave %hl := ghost_map_lookup $$ Hrx Htok
   obtain ⟨c, hc⟩ := Hf.run
   have hin := real_inflight Hf hc (token_count_lt' Hf hl)
   obtain ⟨s', o, ho⟩ := total_msg hc k m hin
   rw [← real_stOf Hf hc k, hT] at ho
-  iunfold traces3 at Htr3
-  icases Htr3 with ⟨Ht0, Ht1, Ht2⟩
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists S
@@ -228,12 +220,10 @@ theorem step_ok_free (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) (he : 
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Ht0; imod Ht1; imod Ht2; imod Hreqs
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  ihave %hT := traces3_agree' (GF := GF) γ S.T k t $$ Htr3 Htr
+  imod Htr3; imod Hreqs
+  ihave %hT := tracesAuth_agree' (GF := GF) γ S.T k t $$ Htr3 Htr
   ihave %htk := evTok_req_lookup (GF := GF) γ k e S.reqs $$ Hreqs Htok
   obtain ⟨c, hc⟩ := Hf.run
   have hst := real_stOf Hf hc k
@@ -256,9 +246,7 @@ theorem step_ok_free (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) (he : 
         obtain ⟨op, hop, -, h1, h2⟩ := used_ops hr' hu
         exact Hf.reqFresh _ _ htk' op hop (idZ_eq h1 h2)
       · rw [← hT]; exact Hf.reqBudget _ k i htk'
-  iunfold traces3 at Htr3
-  icases Htr3 with ⟨Ht0, Ht1, Ht2⟩
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists S
@@ -344,21 +332,17 @@ theorem trace_stable (γ : ProtoNames) (k : Fin 3) (t t' : List Ev) (E : CoPset)
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Ht0; imod Ht1; imod Ht2
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  ihave %hT := traces3_agree' (GF := GF) γ S.T k t' $$ Htr3 Htr
-  ihave %hp := traces3_lb (GF := GF) γ S.T k t $$ Htr3 Hlb
+  imod Htr3
+  ihave %hT := tracesAuth_agree' (GF := GF) γ S.T k t' $$ Htr3 Htr
+  ihave %hp := tracesAuth_lb (GF := GF) γ S.T k t $$ Htr3 Hlb
   obtain ⟨c, hc⟩ := Hf.run
   have hp' : t <+: projR S.l1 k := by rw [Hf.proj k]; exact hp
   have hpure := pureP.stable_run hc k hp'
   rw [Hf.proj k, hT] at hpure
   rw [hT] at hp
-  iunfold traces3 at Htr3
-  icases Htr3 with ⟨Ht0, Ht1, Ht2⟩
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists S
@@ -381,20 +365,16 @@ theorem trace_depsOk (γ : ProtoNames) (k : Fin 3) (t : List Ev) (E : CoPset) (h
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Ht0; imod Ht1; imod Ht2
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  ihave %hT := traces3_agree' (GF := GF) γ S.T k t $$ Htr3 Htr
+  imod Htr3
+  ihave %hT := tracesAuth_agree' (GF := GF) γ S.T k t $$ Htr3 Htr
   obtain ⟨c, hc⟩ := Hf.run
   have hst := real_stOf Hf hc k
   rw [hT] at hst
   have hpure := pureP.depsOk_cfg' hc k
   rw [← hst] at hpure
-  iunfold traces3 at Htr3
-  icases Htr3 with ⟨Ht0, Ht1, Ht2⟩
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists S

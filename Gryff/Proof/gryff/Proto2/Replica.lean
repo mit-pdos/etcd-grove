@@ -87,14 +87,14 @@ theorem pred_set (γ : ProtoNames) (n : Nat) (p : ProphId) (pvs : List val) (E :
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod HNP
   unfold predTok
   ihave %hNP := ghost_map_lookup $$ HNP Htok
   imod ghost_map_update (some (wordsOf pvs)) $$ HNP Htok with ⟨HNP, Hel⟩
   imod ghostMapElem_persist $$ Hel with #Hel
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with NP := S.NP.insert n (some (wordsOf pvs)) }
@@ -185,13 +185,11 @@ theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (
   iinv Hinv with Hi Hclose
   all_goals try exact hE1
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Hreg; imod Ht0; imod Ht1; imod Ht2; imod Hhist; imod HP; imod Hlin; imod Hrx; imod Hreqs
+  imod Hreg; imod Htr3; imod Hhist; imod HP; imod Hlin; imod Hrx; imod Hreqs
   ihave %hP := preds_lookup (GF := GF) γ S.P ws0 ws1 ws2 $$ HP Hp0 Hp1 Hp2
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  imod traces3_update (GF := GF) γ S.T k t e $$ [Htr3 Htr] with ⟨%hTk, Htr3, Htr, #Htlb⟩
+  imod tracesAuth_update (GF := GF) γ S.T k t e $$ [Htr3 Htr] with ⟨%hTk, Htr3, Htr, #Htlb⟩
   · iframe Htr3 Htr
   subst hTk
   imod evTok_consume (GF := GF) γ S k e $$ [Hrx Hreqs Htok] with
@@ -216,8 +214,6 @@ theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (
     have hfacts := hout.facts
     rw [hT', hl1', hlin']
     rw [← hS'] at hfacts ⊢
-    iunfold traces3 at Htr3
-    icases Htr3 with ⟨H0, H1, H2⟩
     iframe
     ipureintro
     exact hfacts
@@ -258,7 +254,7 @@ theorem req_mint (γ : GryffNames GF) (k : Fin 3) (hs : w32) (conn : Nat) (last 
   iinv Hinv with Hi Hclose
   all_goals try exact (fun x _ => CoPset.subseteq_top x ‹_›)
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg', Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg', Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hplacers; imod Hconns; imod HcR; imod Hreqs; imod Hops
   iinv HPinv with Hp HPclose
@@ -298,7 +294,7 @@ theorem req_mint (γ : GryffNames GF) (k : Fin 3) (hs : w32) (conn : Nat) (last 
       (show get? S.placers conn = some last from hpl)).1 $$ HPm with ⟨Hc, HPm⟩
     iapply (BigSepM.bigSepM_insert_delete (Φ := fun c (_ : Int) => connFresh (Gg := G) c true)).2
     iframe Hc HPm
-  imod Hclose $$ [Hreg' Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg' Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with placers := S.placers.insert conn req, connRep := S.connRep.insert conn k.val, reqs := S.reqs.insert (sint.Z hs, req) (k.val, i) }

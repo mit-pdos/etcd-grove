@@ -48,55 +48,33 @@ theorem monoList_halves_update {A : Type} [Pos.Countable A] (γt : GName) (l l' 
   iframe H1 H2 Hlb
   ipureintro; rfl
 
-/-- The invariant's halves of the three traces. -/
-def traces3 (γ : ProtoNames) (T : Fin 3 → List Ev) : IProp GF :=
-  iprop(monoListAuthOwn (γ.s2.trace 0) (1 : Qp).half (T 0) ∗
-    monoListAuthOwn (γ.s2.trace 1) (1 : Qp).half (T 1) ∗
-    monoListAuthOwn (γ.s2.trace 2) (1 : Qp).half (T 2))
-
 theorem fin3_cases (k : Fin 3) : k = 0 ∨ k = 1 ∨ k = 2 := by
   revert k; decide
 
-theorem traces3_update (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) (e : Ev) :
-    traces3 (GF := GF) γ T ∗ traceHalf γ k t ⊢ |==>
-      (⌜T k = t⌝ ∗ traces3 γ (traceSnoc T k e) ∗ traceHalf γ k (t ++ [e]) ∗
+theorem tracesAuth_update (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) (e : Ev) :
+    tracesAuth (GF := GF) γ T ∗ traceHalf γ k t ⊢ |==>
+      (⌜T k = t⌝ ∗ tracesAuth γ (traceSnoc T k e) ∗ traceHalf γ k (t ++ [e]) ∗
         traceLb γ k (t ++ [e])) := by
-  unfold traces3 traceHalf traceLb
-  iintro ⟨⟨H0, H1, H2⟩, Ht⟩
-  rcases fin3_cases k with rfl | rfl | rfl
-  · imod monoList_halves_update (GF := GF) (γ.s2.trace 0) (T 0) t [e] $$ [H0 Ht]
-      with ⟨%h, H0, Ht, Hlb⟩
-    · iframe H0 Ht
-    subst h
-    imodintro
-    simp only [traceSnoc]
-    iframe
-  · imod monoList_halves_update (GF := GF) (γ.s2.trace 1) (T 1) t [e] $$ [H1 Ht]
-      with ⟨%h, H1, Ht, Hlb⟩
-    · iframe H1 Ht
-    subst h
-    imodintro
-    simp only [traceSnoc]
-    iframe
-  · imod monoList_halves_update (GF := GF) (γ.s2.trace 2) (T 2) t [e] $$ [H2 Ht]
-      with ⟨%h, H2, Ht, Hlb⟩
-    · iframe H2 Ht
-    subst h
-    imodintro
-    simp only [traceSnoc]
-    iframe
+  unfold traceHalf traceLb
+  iintro ⟨H, Ht⟩
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, Hback⟩
+  imod monoList_halves_update (GF := GF) (γ.s2.trace k) (T k) t [e] $$ [Hk Ht]
+    with ⟨%h, Hk, Ht, Hlb⟩
+  · iframe Hk Ht
+  subst h
+  ihave HT := Hback $$ %(traceSnoc T k e) %(fun j hj => traceSnoc_ne T e hj) [Hk]
+  · rw [traceSnoc_self]; iexact Hk
+  imodintro
+  iframe HT Ht Hlb
+  ipureintro; rfl
 
-theorem traces3_agree (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
-    traces3 (GF := GF) γ T ∗ traceHalf γ k t ⊢ ⌜T k = t⌝ := by
-  unfold traces3 traceHalf
-  iintro ⟨⟨H0, H1, H2⟩, Ht⟩
-  rcases fin3_cases k with rfl | rfl | rfl
-  · ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ H0 Ht
-    ipureintro; exact h.2
-  · ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ H1 Ht
-    ipureintro; exact h.2
-  · ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ H2 Ht
-    ipureintro; exact h.2
+theorem tracesAuth_agree (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) :
+    tracesAuth (GF := GF) γ T ∗ traceHalf γ k t ⊢ ⌜T k = t⌝ := by
+  unfold traceHalf
+  iintro ⟨H, Ht⟩
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, -⟩
+  ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ Hk Ht
+  ipureintro; exact h.2
 
 /-! ## Predictions -/
 
@@ -360,23 +338,19 @@ open model kahn pure p2
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
-theorem traces3_agree' (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
-    ⊢ traces3 (GF := GF) γ T -∗ traceHalf γ k t -∗ ⌜T k = t⌝ := by
+theorem tracesAuth_agree' (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
+    ⊢ tracesAuth (GF := GF) γ T -∗ traceHalf γ k t -∗ ⌜T k = t⌝ := by
   iintro H1 H2
-  iapply traces3_agree γ T k t
+  iapply tracesAuth_agree γ T k t
   iframe H1 H2
 
-theorem traces3_lb (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
-    ⊢ traces3 (GF := GF) γ T -∗ traceLb γ k t -∗ ⌜t <+: T k⌝ := by
-  unfold traces3 traceLb
-  iintro ⟨H0, H1, H2⟩ Ht
-  rcases fin3_cases k with rfl | rfl | rfl
-  · ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ H0 Ht
-    ipureintro; exact h.2
-  · ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ H1 Ht
-    ipureintro; exact h.2
-  · ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ H2 Ht
-    ipureintro; exact h.2
+theorem tracesAuth_lb (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) :
+    ⊢ tracesAuth (GF := GF) γ T -∗ traceLb γ k t -∗ ⌜t <+: T k⌝ := by
+  unfold traceLb
+  iintro H Ht
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, -⟩
+  ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ Hk Ht
+  ipureintro; exact h.2
 
 /-- A client request's token names its replica and input. -/
 theorem evTok_req_lookup (γ : ProtoNames) (k : Fin 3) (e : Ev)
