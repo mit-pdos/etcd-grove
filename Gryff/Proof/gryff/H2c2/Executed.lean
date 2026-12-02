@@ -25,6 +25,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -44,7 +46,7 @@ theorem msgAt_executed (p : Loc) (mm : model.ExecutedM) :
 set_option maxHeartbeats 4000000 in
 /-- `handleExecuted(ex)` with the handler's resources open (`executeOverwrite` calls it on its
 own `Executed`). -/
-theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.ExecutedM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.handleExecuted s m = .ok (s', outs)) (g : src.gryffproto.Executed)
     (hg : executedOf g = m) :
@@ -61,10 +63,10 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
   clear hstep
   subst hg
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox, executedOf] at hbox'
+  simp only [model.inBox, executedOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   have hbox2 : model.inBox g.Replica' g.Instance' = true := hbox
   ihave #Henv' := Henv
   unfold epEnv
@@ -345,7 +347,7 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
       · ipureintro; rw [ho1]; exact Hid
 
 /-- **`handleExecuted.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handleExecuted_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handleExecuted_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.ExecutedM) : epHandlerSpec γ ρ k r h go!"handleExecuted" (.executed m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
