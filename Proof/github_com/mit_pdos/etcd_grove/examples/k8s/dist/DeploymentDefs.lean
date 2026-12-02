@@ -15,7 +15,7 @@ The proofs' vocabulary of the deployment (the statement's is `TopLevelDefs.lean`
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelDefs
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Defs
 
 @[expose] public section

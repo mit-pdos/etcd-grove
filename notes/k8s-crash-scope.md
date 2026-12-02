@@ -382,7 +382,7 @@ crash relation; `idIssueCrash`: the wall clock does not step back across a resta
   and the previous item, `k8s_robust_nocrash.spec` as it stands is not a corollary; `k8s_safe_nocrash_of_crash`
   is removed until the no-crash statement is restated in the new form (approval needed).
 
-**Not done (context budget): the definition moves.** `Deployment`, `orchProg`/`nodeProg`/`serverProg`,
+**Not done (context budget): the definition moves** (done in KC-5, below). `Deployment`, `orchProg`/`nodeProg`/`serverProg`,
 `orchCount`, `nodeCount` are still in `Proof/.../k8s/dist/TopLevelDefs.lean`, and etcd-dist's `Deployment`,
 `Member`, `deploymentLit`, `serverProg`, `etcdThreads`/`etcdSteps` in `Proof/.../etcd/dist/TopLevelDefs.lean`.
 Plan (mechanical, ~0.5 session): (1) a new `Spec/.../etcd/dist/Deployment.lean` takes, verbatim, `Member`,
@@ -445,3 +445,28 @@ in the axioms that take it, or turned into a definition. That is an axiom change
 | `ObEnv` `noExpiry`, `peerRequests` (`etcdEnv_of`) | done | 0 |
 | `ObFsInit`: each machine's `FsInit` (the bridge's `Hfs`; `Robust`'s antecedent since D4a) | a bridge variant without `Hfs` | 0.25 |
 | `K8sBootC`/`K8sBootCBad` (now over `CrashConds`, `Nat → state`) | etcd_safe's crash cluster start | as KC-2 |
+
+## KC-5 (2026-12-01): the definition moves
+
+The plan of KC-4's "Not done" paragraph, carried out as verbatim moves (no definition's or statement's text
+changed; the declarations were compared block by block against the files before the move, and every
+statement of the two statement files compared as text: identical).
+
+- **etcd-dist**: new `Spec/.../examples/etcd/dist/Deployment.lean` (spec tier; imports only the two
+  programs' `GeneratedProof` modules) holds, verbatim and under the same names, `Member`, `ServerCfg`,
+  `Workload`, `Deployment`, the programs section (`deploymentLit`, `serverProg`, `clientProg`, `nodeProg`,
+  `servers`, `clients`, `nodeMachines`, `machines`) and the bounds `etcdThreads`/`etcdSteps`.
+  `Proof/.../etcd/dist/TopLevelDefs.lean` publicly imports it and keeps the rest (`nodeList`,
+  `needsNoExpiry`, `memberId`, `ids`, bootstrap's results, start states, `EtcdEnv`, the ghost state).
+  `etcd_robust`'s statement file is untouched (it reaches the module through `TopLevelDefs`).
+- **k8s**: the content of `Proof/.../k8s/dist/TopLevelDefs.lean` (`Workload`, `Deployment`, `storeKind`,
+  `compactorKind`, `compactorMachines`, `nodeCountZ`, `nodeCount`, `orchCount`, `deploymentLit`,
+  `serverProg`, `orchProg`, `nodeProg`, `machines`) is now in `Spec/.../k8s/dist/TopLevelRobustness.lean`
+  above the statements; the old file is deleted; its importers `DeploymentDefs` and `Start` import the
+  statement file (`LocalDummy` imported etcd-dist's `TopLevelDefs`, not k8s's: unchanged). The statement
+  file imports etcd-dist's Proof `TopLevelDefs` (defs tier, allowed) still, only for the no-crash
+  statement's `BootFacts`/`EtcdEnv`/`ServerStart`/`ClientStart`; `k8s_robust.spec` itself needs only
+  `Deployment.lean`'s names.
+- `etc/exit-check.py` also scans a Spec `Deployment.lean` holding `initialize'` (otherwise etcd-dist's
+  programs dropped out of it): still 108 program packages, ok.
+

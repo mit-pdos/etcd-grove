@@ -17,7 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOrchSt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StartParts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreKey
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CompactorShares
-public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelDefs
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ClusterStartD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
 @[expose] public section

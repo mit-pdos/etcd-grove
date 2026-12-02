@@ -12,7 +12,8 @@ the command line, before any check runs; never one on a check's failure).
 
 The programs: every `TopLevelDefs.lean` (`<part>/Proof/<mangled Go path>/TopLevelDefs.lean`, the
 module holding the programs a `TopLevelRobustness` statement names), and every statement file
-`<part>/Spec/<mangled Go path>/TopLevelRobustness.lean` that holds its programs itself (vr's), boots packages by their
+`<part>/Spec/<mangled Go path>/TopLevelRobustness.lean` that holds its programs itself (vr's, k8s's) or
+`Deployment.lean` (a statement's programs shared by other statements: etcd-dist's), boots packages by their
 `<X>.initialize'`; `X` resolves, as Lean resolves it inside the example's namespace, to a package
 of the translations (`<part>/Code/**.lean`: `def <X> : GoString := go!"<Go path>"`). Their own code:
 every non-test Go package of their compiled closure (`go list -deps`, in their Go module) whose
@@ -79,8 +80,10 @@ def programs(defs):
     out, errs = [], []
     # (vr-plain, 2026-12-01) a statement file that holds its programs itself (vr's: no
     # TopLevelDefs.lean; notes/vr-plain-plan.md, "Conventions to revisit before merging")
-    stmts = [r for r in walk("TopLevelRobustness.lean") if "Spec" in r.parts
-             and "initialize'" in (ROOT / r).read_text(errors="replace")]
+    # (KC-5, 2026-12-01) and a statement's shared programs moved into a Spec `Deployment.lean`
+    # (etcd-dist's, which k8s's statement file builds on)
+    stmts = [r for r in sorted(walk("TopLevelRobustness.lean")) + sorted(walk("Deployment.lean"))
+             if "Spec" in r.parts and "initialize'" in (ROOT / r).read_text(errors="replace")]
     for rel in sorted(walk("TopLevelDefs.lean")) + sorted(stmts):
         if "Proof" not in rel.parts and "Spec" not in rel.parts:
             continue  # (i76, 2026-12-01) a frozen test fixture (etc/kitlibs-check-test/): no program of ours
