@@ -101,6 +101,9 @@ type Replica struct {
 	slowClockChan chan bool
 	cpMarker      []state.Command
 	cpcounter     int
+	// EPaxos*'s f (quorums of n - f) and e (fast quorums of n - e): configureQuorums
+	quorumF int
+	fastE   int
 }
 
 type InstPair struct {
@@ -187,10 +190,17 @@ func New(alias string, id int, peerAddrList []string, exec, beacon, durable bool
 		nil,
 		nil,
 		0,
+		0,
+		0,
 	}
 
 	r.Beacon = beacon
 	r.Durable = durable
+	fastQuorum := 0
+	if conf != nil {
+		fastQuorum = conf.FastQuorum
+	}
+	r.configureQuorums(failures, fastQuorum)
 
 	for i := 0; i < r.N; i++ {
 		r.InstanceSpace[i] = make([]*Instance, MAX_INSTANCE) // FIXME
@@ -607,12 +617,40 @@ func (r *Replica) bcastPreAccept(replica int32, instance int32) {
 	}
 }
 
-// fastQuorumReplies is the number of identical PreAcceptReplies the fast path needs: the
-// simplified recovery (explicit prepare's sub-case 3) is sound with the basic fast quorum of 2F
-// replicas, the leader included (EPaxos, SOSP'13, Sec. 4.4 and the tech report: the optimized
-// quorum F + floor((F+1)/2) needs the full recovery with TryPreAccept).
+// fastFailuresFor is EPaxos*'s e for n replicas, f failures and a requested fast quorum size
+// fastQuorum (Ryabinin, Gotsman, Sutra, OPODIS'25, arXiv 2511.02743, Sec. 2 and 4, Theorem 14):
+// the fast quorum is n - e, valid when 0 <= e <= f and n >= max(2e+f-1, 2f+1). It is
+// n - fastQuorum if that is valid, otherwise 1: the basic fast quorum of 2F replicas (the leader
+// included) for n = 2F+1, for which the simplified recovery (explicit prepare's sub-case 3) is
+// sound (EPaxos, SOSP'13, Sec. 4.4 and the tech report: the optimized quorum F + floor((F+1)/2)
+// needs the full recovery with TryPreAccept; fix_fq_test.go).
+func fastFailuresFor(n int, f int, fastQuorum int) int {
+	if fastQuorum > 0 {
+		e := n - fastQuorum
+		if e >= 0 && e <= f && n >= 2*e+f-1 {
+			return e
+		}
+	}
+	return 1
+}
+
+// configureQuorums sets f (at most floor((n-1)/2), at least 0) and e (fastFailuresFor).
+func (r *Replica) configureQuorums(failures int, fastQuorum int) {
+	f := failures
+	if f > (r.N-1)/2 {
+		f = (r.N - 1) / 2
+	}
+	if f < 0 {
+		f = 0
+	}
+	r.quorumF = f
+	r.fastE = fastFailuresFor(r.N, f, fastQuorum)
+}
+
+// fastQuorumReplies is the number of identical PreAcceptReplies the fast path needs, besides the
+// leader's own vote: n - e - 1 (2F - 1 with the default e = 1 at n = 2F+1).
 func (r *Replica) fastQuorumReplies() int {
-	return 2*r.F - 1
+	return r.N - r.fastE - 1
 }
 
 func (r *Replica) bcastTryPreAccept(replica int32, instance int32) {

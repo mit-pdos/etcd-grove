@@ -74,6 +74,9 @@ type Config struct {
 	Noop bool
 	// epaxos thrifty mode
 	Thrifty bool
+	// epaxos fast quorum size n - e (EPaxos*, OPODIS'25: valid when 0 <= e <= f and
+	// n >= max(2e+f-1, 2f+1)); 0 or an invalid size: the default (epaxos.fastFailuresFor)
+	FastQuorum int
 	// optimized reads (when available)
 	Optread    bool
 	Leaderless bool
@@ -215,6 +218,9 @@ func Read(filename, alias string) (*Config, error) {
 				ok = true
 			case "thrifty":
 				c.Thrifty, err = expectBool(words)
+				ok = true
+			case "fastquorum":
+				c.FastQuorum, err = expectInt(words)
 				ok = true
 			case "optread":
 				c.Optread, err = expectBool(words)

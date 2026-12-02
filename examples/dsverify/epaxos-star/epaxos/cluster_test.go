@@ -158,6 +158,7 @@ func newTestReplica(id int32, n, f int, out []*bytes.Buffer) *Replica {
 		r.lastPut[q] = -1
 	}
 	r.exec = &Exec{r: r, stack: make([]*Instance, 0, 100)}
+	r.configureQuorums(f, 0)
 	r.prepareRPC = r.RPC.Register(new(Prepare), r.prepareChan)
 	r.prepareReplyRPC = r.RPC.Register(new(PrepareReply), r.prepareReplyChan)
 	r.preAcceptRPC = r.RPC.Register(new(PreAccept), r.preAcceptChan)
