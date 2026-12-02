@@ -8,6 +8,7 @@ module
 
 public import Proof.google_golang_org.grpc.metadata.Init
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.strings.Link
 public import Proof.google_golang_org.grpc.internal.InitLinked
 public import Proof.runtime.PkgInitExt
@@ -50,9 +51,11 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := Loc) loggableMetadataKeys _ as HloggableMetadataKeys
-  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
-      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
+      EtcdGrove.ExternalInit.fmt _root_.Perennial.fmt.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of loggableMetadataKeys))
@@ -84,7 +87,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_call
   try wp_auto
   ihave #Hfi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hd3
+  · iapply isPkgInit_access $$ Hd4
   wp_apply (EtcdGrove.grpcInternal.wp_store_fromOutRaw (hG := hG) _ _) $$ [Hfi Hown] as ⟨Hown, #Hfact⟩
   · iframe Hown Hfi
   try wp_auto
