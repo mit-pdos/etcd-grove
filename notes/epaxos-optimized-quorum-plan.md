@@ -3275,8 +3275,8 @@ index c737356e79..e2f45aad01 100755
           # copies they reach (`Pure.Run`, `PureL.Peel`, `PureT.Coord`)
 -         "Proof.gryff.Pure.Totality"]
 +         "Proof.gryff.Pure.Totality", "Proof.gryff.N.Marshal", "Proof.gryff.N.WireLaws"]
- 
- 
+
+
  def gryffstar_gen_init_paths():
 ```
 
