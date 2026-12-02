@@ -16,7 +16,7 @@ Port (`Net/` + remote):
   for every node.
 * `sharedInvs γ`: Gryff's and the placers' invariants (`protoInvs`) and the rpc world's registry.
 * The lab's `orchNodeShare` (the client's half of the abstract register) is gone: under remote it
-  is the far side's store's state (`Kit.lean`'s `casR`, `sysState := regHalf`), which remote's
+  is the far side's store's state (`Store.lean`'s `casR`, `sysState := regHalf`), which remote's
   pending library holds from the start.
 -/
 module

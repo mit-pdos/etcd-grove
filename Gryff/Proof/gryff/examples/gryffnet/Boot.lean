@@ -38,6 +38,11 @@ variable (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG))
 
 /-! The program table's facts, for `getIsPkgInit` and for the excluded sets' tables. -/
 
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact True.intro
+
 theorem wf_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
@@ -421,7 +426,12 @@ theorem wf_gryff_src_serverlib : GetIsPkgInitProp pkg_id.gryff.src.serverlib (ge
 theorem wf_gryff_examples_gryffnet : GetIsPkgInitProp pkg_id.gryff.examples.gryffnet (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_bufio, wf_encoding_binary, wf_math_rand, wf_net, wf_net_rpc, wf_strings, wf_sync, wf_time, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote, wf_gryff_src_clientproto, wf_gryff_src_gryff, wf_gryff_src_gryffproto, wf_gryff_src_masterlib, wf_gryff_src_serverlib, wf_gryff_src_state, wf_github_com_anishathalye_porcupine, wf_errors, wf_gryff_src_genericsmrproto, wf_gryff_src_masterproto, True.intro⟩
+  exact ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw, wf_bufio, wf_encoding_binary, wf_math_rand, wf_net, wf_net_rpc, wf_strings, wf_sync, wf_time, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote, wf_gryff_src_clientproto, wf_gryff_src_gryff, wf_gryff_src_gryffproto, wf_gryff_src_masterlib, wf_gryff_src_serverlib, wf_gryff_src_state, wf_github_com_anishathalye_porcupine, wf_errors, wf_gryff_src_genericsmrproto, wf_gryff_src_masterproto, True.intro⟩
+
+theorem wfNo_github_com_mit_pdos_etcd_grove_examples_lib_scw : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact True.intro
 
 theorem wfNo_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -798,6 +808,11 @@ theorem wfNo_gryff_src_serverlib : GetIsPkgInitProp pkg_id.gryff.src.serverlib (
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_gryff_src_masterproto, wfNo_net_rpc, wfNo_log, wfNo_time, wfNo_net, wfNo_fmt, wfNo_net_http, True.intro⟩
 
+theorem wfS2_github_com_mit_pdos_etcd_grove_examples_lib_scw : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
 theorem wfS2_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1168,6 +1183,11 @@ theorem wfS2_gryff_src_masterlib : GetIsPkgInitProp pkg_id.gryff.src.masterlib (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_sync, wfS2_net_rpc, wfS2_net, wfS2_gryff_src_masterproto, wfS2_net_http, wfS2_time, wfS2_fmt, wfS2_log, wfS2_gryff_src_genericsmrproto, True.intro⟩
 
+theorem wfS1_github_com_mit_pdos_etcd_grove_examples_lib_scw : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
 theorem wfS1_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1524,6 +1544,11 @@ theorem wfS1_gryff_src_gryffcommon : GetIsPkgInitProp pkg_id.gryff.src.gryffcomm
   exact ⟨wfS1_gryff_src_gryffproto, wfS1_slices, wfS1_gryff_src_stats, wfS1_gryff_src_state, True.intro⟩
 
 theorem wfS1_gryff_src_masterproto : GetIsPkgInitProp pkg_id.gryff.src.masterproto (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS0_github_com_mit_pdos_etcd_grove_examples_lib_scw : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
@@ -2047,40 +2072,42 @@ theorem wp_gryffnet_own [HasExt reflectExt] :
     iintro Hown
     wp_auto
     wp_apply (_root_.Perennial.gryff.src.masterproto.wp_initialize' _ wfS0_gryff_src_masterproto) $$ Hown
-      as ⟨Hown, #Hd19⟩
+      as ⟨Hown, #Hd20⟩
     wp_apply (_root_.Perennial.gryff.src.genericsmrproto.wp_initialize' _ wfS0_gryff_src_genericsmrproto) $$ Hown
-      as ⟨Hown, #Hd18⟩
+      as ⟨Hown, #Hd19⟩
     wp_apply (_root_.Perennial.errors.wp_initialize' _ wfS0_errors) $$ Hown
-      as ⟨Hown, #Hd17⟩
+      as ⟨Hown, #Hd18⟩
     wp_apply (_root_.Perennial.github_com.anishathalye.porcupine.wp_initialize' _ wfS0_github_com_anishathalye_porcupine) $$ Hown
-      as ⟨Hown, #Hd16⟩
+      as ⟨Hown, #Hd17⟩
     wp_apply (_root_.Perennial.gryff.src.state.wp_initialize' _ wfS0_gryff_src_state) $$ Hown
-      as ⟨Hown, #Hd15⟩
-    wp_apply (wp_serverlib_own hT wp_NewServer) $$ Hown as ⟨Hown, #Hd14, HB⟩
+      as ⟨Hown, #Hd16⟩
+    wp_apply (wp_serverlib_own hT wp_NewServer) $$ Hown as ⟨Hown, #Hd15, HB⟩
     wp_apply (_root_.Perennial.gryff.src.masterlib.wp_initialize' _ wfNo_gryff_src_masterlib) $$ Hown
-      as ⟨Hown, #Hd13⟩
+      as ⟨Hown, #Hd14⟩
     wp_apply (_root_.Perennial.gryff.src.gryffproto.wp_initialize' _ wfNo_gryff_src_gryffproto) $$ Hown
-      as ⟨Hown, #Hd12⟩
-    wp_apply wp_gryff_own $$ Hown as ⟨Hown, #Hd11, HG, HPr⟩
+      as ⟨Hown, #Hd13⟩
+    wp_apply wp_gryff_own $$ Hown as ⟨Hown, #Hd12, HG, HPr⟩
     wp_apply (_root_.Perennial.gryff.src.clientproto.wp_initialize' _ wf_gryff_src_clientproto) $$ Hown
-      as ⟨Hown, #Hd10⟩
+      as ⟨Hown, #Hd11⟩
     wp_apply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.wp_initialize' _ wf_github_com_mit_pdos_etcd_grove_examples_lib_remote) $$ Hown
-      as ⟨Hown, #Hd9⟩
+      as ⟨Hown, #Hd10⟩
     wp_apply (_root_.Perennial.time.wp_initialize' _ wf_time) $$ Hown
-      as ⟨Hown, #Hd8⟩
+      as ⟨Hown, #Hd9⟩
     wp_apply (_root_.Perennial.sync.wp_initialize' _ wf_sync) $$ Hown
-      as ⟨Hown, #Hd7⟩
+      as ⟨Hown, #Hd8⟩
     wp_apply (_root_.Perennial.strings.wp_initialize' _ wf_strings) $$ Hown
-      as ⟨Hown, #Hd6⟩
+      as ⟨Hown, #Hd7⟩
     wp_apply (_root_.Perennial.net.rpc.wp_initialize' _ wf_net_rpc) $$ Hown
-      as ⟨Hown, #Hd5⟩
+      as ⟨Hown, #Hd6⟩
     wp_apply (_root_.Perennial.net.wp_initialize' _ wf_net) $$ Hown
-      as ⟨Hown, #Hd4⟩
+      as ⟨Hown, #Hd5⟩
     wp_apply (_root_.Perennial.math.rand.wp_initialize' _ wf_math_rand) $$ Hown
-      as ⟨Hown, #Hd3⟩
+      as ⟨Hown, #Hd4⟩
     wp_apply (_root_.Perennial.encoding.binary.wp_initialize' _ wf_encoding_binary) $$ Hown
-      as ⟨Hown, #Hd2⟩
+      as ⟨Hown, #Hd3⟩
     wp_apply (_root_.Perennial.bufio.wp_initialize' _ wf_bufio) $$ Hown
+      as ⟨Hown, #Hd2⟩
+    wp_apply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _ wf_github_com_mit_pdos_etcd_grove_examples_lib_scw) $$ Hown
       as ⟨Hown, #Hd1⟩
     iframe Hown HG HPr HB
     is_pkg_init_finish

@@ -6592,6 +6592,9 @@ NET_PKGS = ['net', 'github_com.mit_pdos.etcd_grove.examples.net.wire'] + \
 NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec']
 # (2026-11-22, notes/remote-port-plan.md) clients on machines of their own (`examples/lib/remote`).
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote']
+# (2026-12-01, notes/scw.md) generic support for the self-checking workloads (`examples/lib/scw`), which
+# vr's, paxos's and swiftpaxos's workloads import.
+NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.scw']
 # (2026-11-22) its counter instance (R4) and the instance's four commands, programs of the part.
 REMOTE_NODES = ['orch', 'client0', 'client1', 'server']
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote.counter'] + \
@@ -7030,6 +7033,118 @@ Its initializer allocates `ErrNoConn` (an `errors.New` call) and initializes its
     return SPECIAL
 
 
+# swiftpaxos (notes/swiftpaxos-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/swiftpaxos.py`'s `special`, unchanged).
+SWIFT_PKG = 'github_com.imdea_software.swiftpaxos'
+GODS = [f'github_com.emirpasic.gods.{p}' for p in
+        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+
+
+def swift_special(g):
+    """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
+    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    SPECIAL['github_com.google.uuid'] = dict(
+        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
+(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
+v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
+trust-boundary axiom).''',
+        alloc_types={'xvalues': 'GoArray w8 256'},
+        before={'xvalues': ['try wp_auto']},
+        # the literal's 256 nested `Let`s
+        rec_depth=100000, heavy=True)
+    SPECIAL[f'{SWIFT}.dlog'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates `DLOG` and stores
+`false`.''',
+        alloc_types={'DLOG': 'Bool'})
+    SPECIAL[f'{SWIFT}.replica.defs'] = dict(
+        doc='''Its fact is `LatencyConf ↦□ ""` (no code writes it). Its initializer initializes its
+imports, allocates `LatencyConf`, `Storage` and `StoreFilname` and stores their string constants.''',
+        alloc_types={'LatencyConf': 'GoString', 'Storage': 'GoString', 'StoreFilname': 'GoString'},
+        finish=['ipersist HLatencyConf', 'iframe Hown', 'is_pkg_init_finish'])
+    SPECIAL[f'{SWIFT}.replica'] = newvars_cfg(dict(
+        doc='''Its fact (`Base.lean`): its two error variables hold their `errors.New` errors for
+good (`errors.newVar`; `NewQuorumSystem` compares with them). Its initializer initializes its
+imports, allocates them and runs their translated initializers (`quorum.go`: `errors.New`
+calls).''',
+        finish=['ipersist HNO_QUORUM_FILE', 'ipersist HTHREE_QUARTERS'] + FIN_PRE + [
+            'iunfold _root_.Perennial.errors.newVar',
+            'isplitl []', '· iexists _; iframe #', '· iexists _; iframe #']),
+        ['NO_QUORUM_FILE', 'THREE_QUARTERS'])
+    for x in ['NO_QUORUM_FILE', 'THREE_QUARTERS']:
+        SPECIAL[f'{SWIFT}.replica']['before'][x] = [
+            'try wp_auto',
+            f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#F{x}, #M{x}⟩']
+    return SPECIAL
+PAXOS_PKG = 'github_com.xiang90.paxos'
+
+
+# craq (notes/craq-plain-plan.md): its own part `Craq/` (etc/goose.py's project craq): go-craq's
+# packages and the driver `craqnet` (every machine's program: `craqnet`'s initialization, then its entry
+# point; its package table, `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external;
+# their `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`). Until
+# 2026-12-01 the kit `etc/dsv/craq.py`.
+CRAQ_PKG = 'github_com.despreston.go_craq'
+
+
+def craq_special(g):
+    """Configurations of craq's packages (`g`: this file's globals)."""
+    SPECIAL, FIN_PRE, DSV_CRAQ = {}, g.FIN_PRE, CRAQ_PKG
+    # go-craq's `errors.New` package variables: each package's fact (its `Base.lean`) is their
+    # `errors.newVar`s (as the lab's `PkgState.lean`)
+    _CRAQ_ERRS = {'store': ['ErrNotFound', 'ErrDirtyItem'],
+                  'node': ['errNoSuccessor', 'errNoTail', 'errNotTail', 'errTailVersion'],
+                  'coordinator': ['ErrEmptyChain', 'errLastNode', 'errDisconnected', 'ErrVersions']}
+    for _p, _xs in _CRAQ_ERRS.items():
+        SPECIAL[f'{DSV_CRAQ}.{_p}'] = dict(
+            doc=f'''Its fact (`Base.lean`): its error variables ({", ".join("`" + x + "`" for x in _xs)}, translated
+`errors.New` calls) each hold `errors.New` of their message (`errors.newVar`). Its initializer
+allocates them, initializes its imports and runs their translated initializers.''',
+            imports=['Perennial.Proof.errors.NewVar'],
+            alloc_types={x: 'GoInterface' for x in _xs},
+            before=dict({x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+                         for x in _xs}, **{'$end': ['try wp_auto']}),
+            finish=[f'ipersist H{x}' for x in _xs] + FIN_PRE[:6] + ['imodintro',
+                   'unfold _root_.Perennial.errors.newVar'] +
+                   [l for x in _xs[:-1] for l in ['isplitr', f'· iexists _; iframe H{x} S{x} M{x}']] +
+                   [f'iexists _; iframe H{_xs[-1]} S{_xs[-1]} M{_xs[-1]}'])
+    return SPECIAL
+
+
+# epaxos (notes/epaxos-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/epaxos.py`'s `special`, unchanged).
+EPAXOS_PKG = 'github_com.imdea_software.swiftpaxos_epaxos'
+EPAXOS_GODS = [f'github_com.emirpasic.gods.{p}' for p in
+               ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+
+
+def epaxos_special(g):
+    """Configurations of epaxos's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, EP = {}, g.newvars_cfg, EPAXOS_PKG
+    SPECIAL[f'{EP}.dlog'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates `DLOG` and stores
+`false`.''',
+        alloc_types={'DLOG': 'Bool'})
+    SPECIAL[f'{EP}.replica.defs'] = dict(
+        doc='''Its fact is `LatencyConf ↦□ ""` (no code writes it). Its initializer initializes its
+imports, allocates `LatencyConf`, `Storage` and `StoreFilname` and stores their string constants.''',
+        alloc_types={'LatencyConf': 'GoString', 'Storage': 'GoString', 'StoreFilname': 'GoString'},
+        finish=['ipersist HLatencyConf', 'iframe Hown', 'is_pkg_init_finish'])
+    SPECIAL[f'{EP}.replica'] = newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its two error
+variables and runs their translated initializers (`quorum.go`: `errors.New` calls).'''),
+        ['NO_QUORUM_FILE', 'THREE_QUARTERS'])
+    SPECIAL[f'{EP}.epaxos'] = newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates
+`errVarintOverflow` (an `errors.New` call, `varint.go`) and `deferMap` (`make(map[uint64]uint64)`,
+`epaxos.go`) and runs their translated initializers.''',
+        alloc_types={'deferMap': 'GoMap'}), ['errVarintOverflow'])
+    SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow'] = [
+        'try wp_auto', 'wp_apply (wp_map_make1 (K := w64) (V := w64) go.uint64 go.uint64) as %mdm Hdm',
+        'try wp_auto'] + SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow']
+    return SPECIAL
+
+
 GRYFF = 'gryff'
 GRYFF_SRC = ['fastrpc', 'dlog', 'state', 'stats', 'clientproto', 'genericsmrproto', 'masterproto',
              'epaxosproto', 'gryffproto', 'bitvec', 'bloomfilter', 'genericsmr', 'gryffcommon',
@@ -7091,6 +7206,73 @@ PLAIN_PARTS = [
         special=vr_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # swiftpaxos (notes/swiftpaxos-plain-plan.md): its own part `SwiftPaxos/` (etc/goose.py's project
+    # swiftpaxos): the fork's packages, google/uuid, and the driver `swiftnet` (every machine's
+    # program; its package table, `PkgTable.lean`). Not `client`, `swift`, `concurrent-map` and the
+    # driver, whose first initialization hands the node's boot thread owned resources (the mutable
+    # globals `swift.MaxDescRoutines`, `useFastAckPool`, `concurrent-map`'s `SHARD_COUNT`, and
+    # `client`'s node ghost: `swift.mutGlobalsInit`, `client.freshAt`), which Perennial's
+    # `wp_initialize'` cannot return: their initializations are hand-written first-run proofs
+    # (`BootLinked.lean`, over the main tree's `Proof/runtime/PkgInitFirst.lean`). gods, os/signal
+    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is the main
+    # tree's trust-boundary axiom (`Proof/encoding/gob/Init.lean`: `hyp_inits`). (Until 2026-12-01
+    # the kit `etc/dsv/swiftpaxos.py`, into `Dsverify/`.)
+    Part(
+        name='swiftpaxos', root='SwiftPaxos',
+        pkgs=['github_com.google.uuid'] +
+        [f'{SWIFT_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'hook', 'replica.defs',
+                                      'replica', 'master']],
+        programs={f'{SWIFT_PKG}.examples.swiftnet':
+                  f'Proof/{SWIFT_PKG.replace(".", "/")}/examples/swiftnet/PkgTable.lean'},
+        # the main tree's packages its closure adds to `NET_MAIN` (bufio, encoding/hex, encoding/json,
+        # net/http's; gods, os/signal, encoding/gob's names)
+        main=['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url',
+              'crypto.tls', 'os.signal', 'encoding.gob'] + GODS,
+        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS,
+        hyp_inits=['encoding.gob'],
+        special=swift_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
+    # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
+    # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
+    Part(
+        name='paxos', root='Paxos',
+        pkgs=[PAXOS_PKG, f'{PAXOS_PKG}.examples.paxosnet'],
+        programs={f'{PAXOS_PKG}.examples.paxosnet':
+                  f'Proof/{PAXOS_PKG.replace(".", "/")}/examples/paxosnet/PkgTable.lean'},
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    Part(
+        name='craq', root='Craq',
+        pkgs=[f'{CRAQ_PKG}.{p}' for p in ['transport', 'store', 'store.kv', 'node', 'coordinator',
+                                          'transport.netrpc', 'examples.craqnet']],
+        programs={f'{CRAQ_PKG}.examples.craqnet':
+                  f'Proof/{CRAQ_PKG.replace(".", "/")}/examples/craqnet/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as Net's rpcdriver)
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=craq_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # epaxos (notes/epaxos-plain-plan.md): its own part `Epaxos/` (etc/goose.py's project epaxos):
+    # the fork's packages and the driver `epaxosnet` (every machine's program; its package table,
+    # `PkgTable.lean`). gods, bufio and encoding/json are the main tree's (`main`); net/rpc's and
+    # net/http's initializers are `Net/`'s (external; their `wp_initialize'` and first-run
+    # `wp_init_first` Net's interim axioms). (Until 2026-12-01 the kit `etc/dsv/epaxos.py`, into
+    # `Dsverify/`, with the driver's seventeen commands' tables.)
+    Part(
+        name='epaxos', root='Epaxos',
+        pkgs=[f'{EPAXOS_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+                                            'epaxos', 'master', 'examples.epaxosnet']],
+        programs={f'{EPAXOS_PKG}.examples.epaxosnet':
+                  f'Proof/{EPAXOS_PKG.replace(".", "/")}/examples/epaxosnet/PkgTable.lean'},
+        # the main tree's packages its closure adds to `NET_MAIN` (bufio, encoding/json and net/http's)
+        main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
+        main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
+        special=epaxos_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
     # gryff (notes/gryff-plain-plan.md; until 2026-12-01 the kit etc/dsv/gryff.py): its own part
     # `Gryff/` (etc/goose.py's project gryff): the fork's packages and the driver `gryffnet` (every
     # machine's program: `gryffnet`'s initialization, then its entry point; its package table,
@@ -7109,12 +7291,11 @@ PLAIN_PARTS = [
 
 
 # (2026-12-01, mit-pdos/etcd-grove#76) gods (project gods: the model with its bodies) and os/signal
-# (project dist-std), the main tree's, for the kits swiftpaxos and epaxos (gods) and swiftpaxos and
-# rabia (os/signal): roots, so that their `Init.lean` are the main tree's (the kits' `MAIN_GEN` share
-# them). (encoding/gob, names only, is no root: its `wp_initialize'` is the trust-boundary axiom
-# `Proof/encoding/gob/Init.lean`, hand-written, the kits' `HYP_INITS`.)
-GODS = [f'github_com.emirpasic.gods.{p}' for p in
-        ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+# (project dist-std), the main tree's, for swiftpaxos's part and the kits epaxos (gods) and rabia
+# (os/signal): roots, so that their `Init.lean` are the main tree's (the kits' `MAIN_GEN` and the
+# parts' `main_gen` share them). (encoding/gob, names only, is no root: its `wp_initialize'` is the
+# trust-boundary axiom `Proof/encoding/gob/Init.lean`, hand-written, the kits' `HYP_INITS` and the
+# parts' `hyp_inits`.) `GODS` is defined above, before `PLAIN_PARTS`.
 ROOTS += GODS + ['os.signal']
 # os/signal (dsv-retire-1-inits, 2026-11-25; until 2026-12-01 kit rabia's): the zero-valued
 # `handlers`, `watchSignalLoopOnce`, `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)

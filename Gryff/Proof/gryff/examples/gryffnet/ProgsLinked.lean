@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 The machines' programs (`gryff_dist.machines`, the statement's file) and their proofs, from the entry
-points' specs (`KitSpecs.lean`'s `Orch`/`Client`, `ServerSpec.lean`'s `Master`/`Replica`, hypotheses
+points' specs (`WorkloadSpecs.lean`'s `Orch`/`Client`, `ServerSpec.lean`'s `Master`/`Replica`, hypotheses
 here, the links' theorems at the top level), as epaxos's and vr's `ProgsLinked.lean`:
 
 * the four programs (`orchProg`, `clientProg`, `masterProg`, `replicaProg`), `machines_eq` (`rfl`) and
@@ -18,7 +18,7 @@ module
 
 public import Gryff.Proof.gryff.examples.gryffnet.Boot
 public import Gryff.Proof.gryff.examples.gryffnet.DeploymentLit
-public import Gryff.Proof.gryff.examples.gryffnet.KitSpecs
+public import Gryff.Proof.gryff.examples.gryffnet.WorkloadSpecs
 public import Gryff.Proof.gryff.examples.gryffnet.ServerSpec
 public import Gryff.Proof.gryff.Start
 public import Net.Proof.net.rpc.Results

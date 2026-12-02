@@ -14,6 +14,7 @@ public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Base
 public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base
 public import Gryff.Proof.gryff.src.clientproto.Init
 public import Gryff.Proof.gryff.src.gryff.Init
 public import Gryff.Proof.gryff.src.gryffproto.Init

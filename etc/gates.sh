@@ -371,9 +371,11 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
-# (gryff-plain, 2026-12-01) net/rpc codecs of the plain examples (the kits' are kitgen's `codecs`):
-# gryff's driver (unchecked while gryff was a kit: its KITGEN had no `codecs`)
-for x in "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet"; do
+# (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, 2026-12-01) net/rpc codecs of the plain examples (the kits' are kitgen's `codecs`)
+for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsverify/swiftpaxos/examples/swiftnet:swiftnet" \
+         "examples/dsverify/craq/examples/craqnet/rpc.toml:examples/dsverify/craq/examples/craqnet:craqnet" \
+         "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet" \
+         "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet"; do
   IFS=: read -r t o p <<< "$x"
   python3 models/net/rpc/rpcgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
 done
@@ -405,10 +407,12 @@ models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
 if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; tail -20 "$tmp/nm.log"; fail=1; fi
 # clients on machines of their own (examples/lib/remote, notes/remote-port-plan.md): the library's and
 # its counter instance's tests over real sockets (fault proxy, the four commands as processes, a
-# double-apply control), and lintest's per-client driver
+# double-apply control), and lintest's per-client driver; and scw's (the self-checking workloads'
+# shared AddrOk, notes/scw.md)
 nr=0
 ( (cd examples/lib/remote && GOWORK=off go vet ./... && GOWORK=off gotest ./...) \
-  && (cd examples/lib/lintest && GOWORK=off gotest ./perclient) ) > "$tmp/remote.log" 2>&1 || nr=1
+  && (cd examples/lib/lintest && GOWORK=off gotest ./perclient) \
+  && (cd examples/lib/scw && GOWORK=off go vet ./... && GOWORK=off gotest ./...) ) > "$tmp/remote.log" 2>&1 || nr=1
 if [ $nr = 0 ]; then echo "remote: ok"; else echo "remote: FAILED"; tail -20 "$tmp/remote.log"; fail=1; fi
 # the per-type stage's joint landing: stage A's restated swMsgBound_phys is gone (raft-entsize
 # deleted it); etc/joint-landing-check.py refuses it in the baselines (reads them only), with its

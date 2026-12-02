@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Client/Op.lean (run gryff-bump-1, lab
 master 915f964; notes/dsv-gryff.md), restated for the kit's `op` on remote and `Net/`.
 
-`op(sys, x)` (`wp_op`, the statement `op.spec` of `KitSpecs.lean`): client `c`'s operation under
+`op(sys, x)` (`wp_op`, the statement `op.spec` of `WorkloadSpecs.lean`): client `c`'s operation under
 its lock. Past `K = 4` operations it answers the unknown output. Otherwise it spends a budget unit
 (D14), waits for its start once (`time.Sleep`), opens its connection if needed (`wp_connect`; a
 failure answers unknown), registers the request (`op_begin`, with remote's update as the Gryff
@@ -14,7 +14,7 @@ reply with `OK ≠ 1` or another opcode drops the connection (`wp_drop`) and ans
 module
 
 public import Gryff.Proof.gryff.Client.Conn
-public import Gryff.Proof.gryff.examples.gryffnet.Kit
+public import Gryff.Proof.gryff.examples.gryffnet.Store
 public import Gryff.Proof.gryff.Client.Stream
 public import Gryff.Proof.gryff.Wire.Specs
 public import Perennial.Proof.time.Link
@@ -239,7 +239,7 @@ local macro "ok_post" R2:term:max hR2:term:max : tactic => `(tactic| (
     exact ⟨Hconn', rfl, Hgen1, Hid, by simp [Hsent3], Int.le_refl _, $hR2⟩
   · ileft; iexists _; iframe HQ; ipureintro; rfl))
 
-/-- `op(sys, x)`: see the file header (`KitSpecs.lean`'s `op.spec`). -/
+/-- `op(sys, x)`: see the file header (`WorkloadSpecs.lean`'s `op.spec`). -/
 theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryffnet.In)
     (Φo : w64 → IProp GF) (hc : c < nClients) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ □ protoInvs γ ∗

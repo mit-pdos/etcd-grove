@@ -275,7 +275,7 @@ fancy update from the mask outside Gryff's invariant (where a replica's step fir
 invariant open) that takes the register `σ` to `casApply σ i`. Port: the lab's was an Iris atomic
 update at `clientN` (its driver's); here it is the one-shot form of remote's linearization point
 (`remote.linF`, which `remote.lin_linF` gives from `remote.lin` of the kit's store `casR`, whose `Eop`
-is `gryffN`, `Kit.lean`'s `lin_opAU`), which cannot abort (the proof never aborts it: `opAU_fire`
+is `gryffN`, `Store.lean`'s `lin_opAU`), which cannot abort (the proof never aborts it: `opAU_fire`
 commits once). -/
 def opAU (γ : ProtoNames) (i : RegInput w64) (Q : w64 → w64 → RegOutput w64 → IProp GF) :
     IProp GF :=

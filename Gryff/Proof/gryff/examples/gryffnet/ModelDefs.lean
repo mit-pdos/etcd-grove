@@ -143,7 +143,7 @@ section isWrite
 set_option goose.wp.extras true
 attribute [local goose_wp_simp_extra] OpRead OpWrite OpCAS
 
-/-- `isWrite(i)` (kit.go), which `KitProof.lean`'s generator also calls. -/
+/-- `isWrite(i)` (kit.go), which `WorkloadProof.lean`'s generator also calls. -/
 theorem wp_isWrite (i : In) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! gryff.examples.gryffnet.isWrite)) (Val #i))

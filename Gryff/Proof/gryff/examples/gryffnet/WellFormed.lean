@@ -11,7 +11,7 @@ module
 
 public import Gryff.Spec.gryff.examples.gryffnet.WellFormed
 public import Gryff.Spec.gryff.examples.gryffnet.Deployment__Addrs
-public import Gryff.Spec.gryff.examples.gryffnet.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
 public import Gryff.Spec.gryff.examples.gryffnet.RPCAddr
 public import Gryff.Spec.gryff.examples.gryffnet.portAlone
 public import Gryff.Proof.gryff.examples.gryffnet.AddrFacts
@@ -100,7 +100,7 @@ private theorem allAddrs_eq (D : gryff_dist.Deployment) :
   simp [Deployment.allAddrs, Deployment.rpcAddrs]
 
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
-    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG))
+    (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF) (hG := hG))
     (wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG))
     (wp_portAlone : portAlone.spec (GF := GF) (hG := hG)) :
     WellFormed.spec (GF := GF) (hG := hG) := by

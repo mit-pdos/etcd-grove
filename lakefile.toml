@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Gryff"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Gryff"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -153,6 +153,36 @@ globs = ["Dsverify.+"]
 [[lean_lib]]
 name = "Vr"
 globs = ["Vr.+"]
+
+# paxos (notes/paxos-plain-plan.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos
+# and our driver (etc/goose.py's project paxos, examples/dsverify/paxos), and its proof, over the part
+# Net's `net` and remote, the main tree's lintest and porcupine. Nothing outside Paxos imports it.
+[[lean_lib]]
+name = "Paxos"
+globs = ["Paxos.+"]
+
+# swiftpaxos (notes/swiftpaxos-plain-plan.md): dsverify-lab's SwiftPaxos fork and our driver (etc/goose.py's
+# project swiftpaxos, examples/dsverify/swiftpaxos), with google/uuid and concurrent-map, and its proof,
+# over the part Net's `net`, net/rpc, net/http and remote, the main tree's gods, encoding/gob, os/signal,
+# lintest and porcupine. Nothing outside SwiftPaxos imports it.
+[[lean_lib]]
+name = "SwiftPaxos"
+globs = ["SwiftPaxos.+"]
+
+# craq (notes/craq-plain-plan.md): a key-value store replicated by go-craq's chain replication over
+# net/rpc over HTTP, its Go (etc/goose.py's project craq: the fork and our driver,
+# examples/dsverify/craq) and proof, over the part Net's `net`, net/rpc, net/http and remote, the main
+# tree's lintest and porcupine. Nothing outside Craq imports it.
+[[lean_lib]]
+name = "Craq"
+globs = ["Craq.+"]
+
+# epaxos (notes/epaxos-plain-plan.md): dsverify-lab's EPaxos fork of swiftpaxos and our driver (etc/goose.py's
+# project epaxos, examples/dsverify/epaxos), and its proof, over the part Net's `net`, net/rpc, net/http and
+# remote, the main tree's gods, lintest and porcupine. Nothing outside Epaxos imports it.
+[[lean_lib]]
+name = "Epaxos"
+globs = ["Epaxos.+"]
 
 # gryff (notes/gryff-plain-plan.md): a register with compare-and-swap replicated by Gryff over net/rpc
 # and TCP, its Go (etc/goose.py's project gryff: dsverify-lab's fork of Gryff and our driver,

@@ -1,0 +1,15 @@
+# paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit dsv-paxos, dsv-paxos.txt, notes/dsv-paxos.md):
+# a write-once register decided by dsverify-lab's fork of xiang90/paxos over the net extension and
+# examples/lib/remote, in the part Paxos/ (etc/goose.py's project paxos): the paxos package's linked
+# results (Paxos/Proof/github_com/xiang90/paxos/Link.lean) and, from phase 2, the driver's and its closed
+# theorem `paxos_robust` (over a deployment value). The kit's `paxos_remote_robust` (ten machines at fixed
+# addresses) went with the driver's `cmd` packages (2026-12-01). Its `#print axioms` was Lean's three
+# only (`propext`, `Classical.choice`, `Quot.sound`), as the new one's must be.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/paxos.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/paxos.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/paxos.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline: this repository's axioms and `sorry`s the roots rest on, none.
+roots ^Paxos/Proof/github_com/xiang90/paxos/

@@ -7,6 +7,7 @@ public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.github_com.anishathalye.porcupine
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Gryff.GeneratedProof.gryff.src.clientproto
 public import Gryff.GeneratedProof.gryff.src.genericsmrproto
 public import Gryff.GeneratedProof.gryff.src.gryff

@@ -1,6 +1,6 @@
 /-
 gryff's links (epaxos's and craq's `Link.lean`): every proof of the driver and of Gryff's machines
-applied to its callees' results: the deployment's functions (`WellFormed` and its helpers, `atoi`),
+applied to its callees' results: the deployment's functions (`WellFormed` and its helpers, `atoi`; `scw.AddrOk`'s linked result),
 the entry points on the deployment the proof is about (`GryffCfg`) and on a malformed one. Net's specs (`netN.NetSpecs`: `Conn.Read/Write/Close/
 RemoteAddr`, `Listener.Accept`, `Listen`, `Dial`, `DialTimeout`) and dsv-bufio's
 (`wire.BufioSpecs`) are built here from their `wp_proof`s (bundles given by `haveI`, never an
@@ -20,7 +20,7 @@ module
 public import Gryff.Proof.gryff.examples.gryffnet.ServerProof
 public import Gryff.Proof.gryff.examples.gryffnet.atoi
 public import Gryff.Proof.gryff.examples.gryffnet.WellFormed
-public import Gryff.Proof.gryff.examples.gryffnet.AddrOk
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Gryff.Proof.gryff.examples.gryffnet.decimal
 public import Gryff.Proof.gryff.examples.gryffnet.portAlone
 public import Gryff.Proof.gryff.examples.gryffnet.host
@@ -28,8 +28,8 @@ public import Gryff.Proof.gryff.examples.gryffnet.port
 public import Gryff.Proof.gryff.examples.gryffnet.itoa
 public import Gryff.Proof.gryff.examples.gryffnet.RPCAddr
 public import Gryff.Proof.gryff.examples.gryffnet.Deployment__Addrs
-public import Gryff.Proof.gryff.examples.gryffnet.KitProof
-public import Gryff.Proof.gryff.examples.gryffnet.KitOp
+public import Gryff.Proof.gryff.examples.gryffnet.WorkloadProof
+public import Gryff.Proof.gryff.examples.gryffnet.OpProof
 public import Gryff.Proof.gryff.examples.gryffnet.ModelProof
 public import Gryff.Proof.gryff.Replica2.Results
 public import Gryff.Proof.gryff.Rpc.CodecProof
@@ -141,13 +141,11 @@ variable [π : NetProtoGS] [bvi : go.BasicIntoValInj]
 
 theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof decimal.wp_proof
 
-theorem wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG) := AddrOk.wp_proof decimal.wp_proof
-
 theorem wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG) :=
   RPCAddr.wp_proof host.wp_proof wp_port itoa.wp_proof
 
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
-  WellFormed.wp_proof Deployment.Addrs.wp_proof wp_AddrOk wp_RPCAddr (portAlone.wp_proof wp_port)
+  WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk wp_RPCAddr (portAlone.wp_proof wp_port)
 
 /-! ## The entry points on a malformed deployment -/
 

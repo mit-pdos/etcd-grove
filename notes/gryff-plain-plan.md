@@ -575,5 +575,9 @@ split of the units, per client) is redone with the deployment.
 - `etc/tcb-report.py --collection etc/tcb-collections/gryff.txt --check`: matches (5 axioms, 0 sorries,
   1 opaque). Local checks: `gen-init --check`, `gen-gryff-boot --check`, `goose --check --project gryff`,
   `tier-check --check`, `exit-check` pass.
-- **Left**: the files keep the kit's names (`KitSpecs`, `KitProof`, `KitOp`; §4's renames by content
-  not done); the full `etc/gates.sh` not run; the `ShiftInts` nonissue is another helper's (lead).
+- **Landing prep** (2026-12-01): merged `lean`; the workload calls `scw.AddrOk` (notes/scw.md: gryffnet's
+  copy of `AddrOk` and its spec and proof deleted, `decimal` kept for `port`; `WellFormed.wp_proof` takes
+  `scw.AddrOk.spec`, the Link passes `EtcdGrove.scw.wp_AddrOk`; the boot runs scw's initializer); the
+  kit-named files renamed by content, no statement changed: `Kit` -> `Store` (the far side's store
+  `casR`), `KitSpecs` -> `WorkloadSpecs`, `KitProof` -> `WorkloadProof`, `KitOp` -> `OpProof`.
+- **Left**: the `ShiftInts` nonissue is another helper's (lead).
