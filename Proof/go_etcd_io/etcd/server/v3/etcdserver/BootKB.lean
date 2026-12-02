@@ -1,8 +1,7 @@
 /-
 **The boot backend's parameters** (`bootKB`, `bootP`, their facts `bootKB_P`) and the first start's file fact
-(`fileHolds_of_fileFree`): the vocabulary of `bootstrapBackend`'s proofs (the first start's,
-`bootstrapBackend.lean`, and the restart's, `bootstrapBackendR.lean`), moved out of the first start's proof
-module (2026-12-02, so that the restart's proof imports no proof module; names and statements unchanged).
+(`fileHolds_of_fileFree`): the vocabulary of `bootstrapBackend`'s proof (`bootstrapBackend.lean`), moved out of
+it (2026-12-02; names and statements unchanged).
 -/
 module
 

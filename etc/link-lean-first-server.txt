@@ -1025,7 +1025,14 @@ etcdserver_bootstrapSnapshot: ?
 etcdserver_bootstrapBackendExistFree: ?
 etcdserver_bootstrapBackendMetaSnap: ?
 schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap
+# (bootstrap restart S4-A, 2026-12-02) one spec of `bootstrapBackend` for both cases (split on `haveWAL`): the
+# restart arm's callees pending (`?`), each a hypothesis here: `bootstrapBackend`'s law `existHolds` (a gap:
+# `fileutil.Exist` on a name holding a database, `BootBackendLaws.lean`), `recoverSnapshot` (proved, not linked
+# here: its WAL callees are linked in the WAL Link only, above) and `schema.Validate` (PROPOSED)
+etcdserver_bootstrapBackendExistHolds: ?
+etcdserver_recoverSnapshot: ?
+schema_Validate: ?
+etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
 etcdserver_bootFsTouchData: ?
 etcdserver_bootFsTouchMember: ?
 etcdserver_bootFsWalExist: ?

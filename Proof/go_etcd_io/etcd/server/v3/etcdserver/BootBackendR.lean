@@ -1,6 +1,6 @@
 /-
-**What `bootstrapBackend`'s restart arm leaves** (`bootstrapBackend.specR`,
-`Spec/.../etcdserver/bootstrapBackendR.lean`; bootstrap restart S4-A, the canonical `bootstrapBackend`,
+**What `bootstrapBackend`'s restart arm leaves** (`bootstrapBackend.spec`'s `haveWAL` case,
+`Spec/.../etcdserver/bootstrapBackend.lean`; bootstrap restart S4-A, the canonical `bootstrapBackend`,
 2026-12-02): the rows of `bootOkR` that the restart's backend makes, as `bootBackendRows` are `bootOk`'s, and
 the facts of the data the backend holds. Lean-first.
 -/

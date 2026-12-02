@@ -25,8 +25,8 @@ repository's specs, not bugs in etcd.
   also at the wire content. Each only reads the message and returns some string or number, logged only.
 - (2026-12-02, the canonical `bootstrapBackend`) `bootstrapBackend.existHolds.law` (`BootBackendLaws.lean`, spec
   `bootstrapBackendExistHolds`), TEMPORARY like `existFree`: on a name holding `D` (`fileHolds`), `fileutil.Exist`
-  answers some `b`, `false` only with no file (`D = ∅`). A hypothesis of `bootstrapBackend.wp_proofR`; a `?` entry
-  once linked.
+  answers some `b`, `false` only with no file (`D = ∅`). A hypothesis of `bootstrapBackend.wp_proof`, `?` in the server's
+  Link (`etcdserver_bootstrapBackendExistHolds`).
 - `schema.Validate.spec`, PROPOSED (a callee of the restart arm, `?` once linked): over a reader slot, given back.
 
 ## Blocker for `bootstrapBackend`'s restart arm (the canonical spec): resolved by "The CI-pair change" below
@@ -246,26 +246,33 @@ gathering is not written yet.
 **`bootOkR`'s `Hthr` (`k = j`)**: settled by AR-9 (the section above): `Hthr` now admits `k = 0` with the load's
 supply, and `loopOk` no longer requires `stLoaded`.
 
-## The canonical `bootstrapBackend` (2026-12-02, branch `s4a-canon/2026-12-02`): done, unlinked
+## The canonical `bootstrapBackend` (2026-12-02, branch `s4a-canon/2026-12-02`): done, linked with `?` callees
 
-- `Spec/.../etcdserver/bootstrapBackendR.lean`: `bootstrapBackend.specR` (the restart arm, `haveWAL = true`) and
-  `bootstrapBackend.specCanon := spec ∧ specR`. Pre: `bootstrapBackend.spec`'s configuration premises plus
-  `recoverSnapshot`'s (WAL area, `storage.snapOpensOk`), the backend's name holding the image `D` (meta keys `m0`)
-  with its pair fact (`⌜m0.1 = 0⌝ ∨ □ srvCIPair`), `walFilesR` and the area's share, and, above the base index,
-  the snapshot's database held over `Ds` (meta keys `ms`, at the base) with its pair fact. Post: an error, or the
-  record with the snapshot at the base pair, `bootBackendRowsR` (`BootBackendR.lean`: `bootBackendRows` with
-  AR-9's `Hthr`), `bootBackendNew` over the held data `Dn`, a write-back token, the WAL files back,
-  `beExist' = false → D = ∅`, and the skip (`Dn = D`, `γA.m0 = m0`, the snapshot database still held) or the
-  recovery (`Dn = Ds`, `γA.m0 = ms`, `R'`, the rename's durability).
-- `Proof/.../etcdserver/bootstrapBackendR.lean`: `bootstrapBackend.wp_proofR : specR`, no `sorry`, and
-  `bootstrapBackend.spec_fresh : specCanon → spec` (`And.left`). The load at `:273` uses the supply `boot_mint`
-  gives after the boot swap; `recoverSnapshot` is called with `Rh` = the open token's pool (the slot lent when
-  `beExist`, else held), the snapshot database's wand, `bPath` and the recovery's fresh ghost names; inside the
-  wand the new backend's `snap_create`/`openPre` are built. Gap 4: on `recoverSnapshot`'s error and on
-  `Validate`'s (both arms), `bOpen γB 1` is gathered (the pool plus the slot) and the deferred `Close` runs with
-  `commitReq_true`. In the recovery the boot index is minted at the new names before `boot_end` (the
-  `!beExist` case's `k = 0` supply).
-- `BootKB.lean` (defs): `bootKB`, `bootP`, `bootKB_P`, `fileHolds_of_fileFree` moved out of the first start's proof
-  module (names and statements unchanged), so that the restart's proof imports no proof module.
-- Linking: `specR` is not linked (`recoverSnapshot` is not linked in the server `Link`, above); the first start
-  keeps its linked `bootstrapBackend.wp_proof`. S5 links `wp_proofR` with `recoverSnapshot`.
+- **One spec** (`Spec/.../etcdserver/bootstrapBackend.lean`, `bootstrapBackend.spec`), split on Go's `haveWAL` as
+  `bootstrapCluster.spec` on `w` (a first version stated the restart as a second spec `specR` with
+  `specCanon := spec ∧ specR`: the twin-spec pattern, rejected; folded the same day). It quantifies the restart's
+  arguments `rp : Option BootRestartArgs` (the WAL area, files and share, the image `D`/`m0`, the snapshot
+  database's `Ds`/`ms`/`R'`), and its pre and post `match haveWAL, rp`: `false, none` the first start (as
+  before), `true, some` the restart (its premises in the pre, `⌜…⌝`), a mismatch the pre `False`.
+  `bootstrapBackend.spec_fresh` (in the spec file) is the first start's case in the shape `bootstrap` uses.
+- The restart's pre: `recoverSnapshot`'s premises (WAL area, `storage.snapOpensOk`), the backend's name holding
+  the image `D` (meta keys `m0`) with its pair fact (`⌜m0.1 = 0⌝ ∨ □ srvCIPair`), `walFilesR` and the area's
+  share, and, above the base index, the snapshot's database held over `Ds` (meta keys `ms`, at the base) with
+  its pair fact. Its post: an error, or the record with the snapshot at the base pair, `bootBackendRowsR`
+  (`BootBackendR.lean`: `bootBackendRows` with AR-9's `Hthr`), `bootBackendNew` over the held data `Dn`, a
+  write-back token, the WAL files back, `beExist' = false → D = ∅`, and the skip (`Dn = D`, `γA.m0 = m0`, the
+  snapshot database still held) or the recovery (`Dn = Ds`, `γA.m0 = ms`, `R'`, the rename's durability).
+- **One proof** (`Proof/.../etcdserver/bootstrapBackend.lean`, `bootstrapBackend.wp_proof : spec`), by cases on
+  `haveWAL` and `rp`, no `sorry`. The restart: the load at `:273` uses the supply `boot_mint` gives after the boot
+  swap; `recoverSnapshot` is called with `Rh` = the open token's pool (the slot lent when `beExist`, else held),
+  the snapshot database's wand, `bPath` and the recovery's fresh ghost names; inside the wand the new backend's
+  `snap_create`/`openPre` are built. Gap 4: on `recoverSnapshot`'s error and on `Validate`'s (both arms),
+  `bOpen γB 1` is gathered (the pool plus the slot) and the deferred `Close` runs with `commitReq_true`. In the
+  recovery the boot index is minted at the new names before `boot_end` (the `!beExist` case's `k = 0` supply).
+- `BootKB.lean` (defs): `bootKB`, `bootP`, `bootKB_P`, `fileHolds_of_fileFree`, moved out of the proof module
+  (names and statements unchanged).
+- Linking: `etcdserver_bootstrapBackend`'s callees now include the restart arm's; pending (`?`, hypotheses of
+  the Link's bootstrap results, as `bootstrapClusterWithWAL`): `etcdserver_bootstrapBackendExistHolds`,
+  `etcdserver_recoverSnapshot` (proved, its WAL callees linked in the WAL Link only; S5 links it) and
+  `schema_Validate` (PROPOSED). The others (`backend__Size`, `SizeInUse`, `ReadTx`, `Close`, `go_humanize_Bytes`,
+  zap's) are linked.
