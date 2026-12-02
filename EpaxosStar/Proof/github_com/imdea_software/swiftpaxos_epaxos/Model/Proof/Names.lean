@@ -1018,7 +1018,7 @@ theorem namesInv_step {S S' : Sys C} (hB : BallotInv S) (hI : NamesInv S) (hs : 
   | propose i alive props _ _ _ => exact names_propose hI i alive props
   | deliver fr to alive m rest _ hnet =>
     have hm : okName (ownerCrt S) m.inst :=
-      hI.msg fr to m (hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..))
+      hI.msg fr to m (hB.net fr to m hnet.mem)
     have hI' : NamesInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
       hI.of_rs (fun _ => ⟨rfl, rfl, rfl⟩) rfl rfl
     exact names_msg hI' to alive m hm

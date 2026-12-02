@@ -12,7 +12,9 @@
 # trust boundary; prove-ps2-bootstage1, 2026-11-23: proved again, over the cluster's proved `Version()`.)
 translate = ["!*", "New", "Version.Major", "Version.Minor", "MustParse", "Version.LessThan",
   "Version.Compare", "Version.Patch", "Version.Prerelease", "compareSegment", "comparePrerelease",
-  "comparePrePart", "Version.String"]
+  "comparePrePart", "Version.String",
+  # (bootstrap restart S4-A, 2026-12-02) `Version.Equal` (over `Compare`), which schema's `newPlan` calls
+  "Version.Equal"]
 # (prove-ps2-semver) the packages `comparePrerelease` and `comparePrePart` call; (prove-ps2-semstr,
 # 2026-11-23) `bytes` and `fmt`, which `Version.String` calls (`fmt.Fprintf` into a `bytes.Buffer`).
 imports = ["!*", "strings", "strconv", "bytes", "fmt"]

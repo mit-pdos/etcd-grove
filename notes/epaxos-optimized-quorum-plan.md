@@ -1359,6 +1359,9 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Safe.lean` (h136) | **Strict VB**: `Safe.VBs` (a RecoverOK reports `vballot < ballot`), **`Safe.vbs_reachable`** (Chosen.lean's VB with `<`: `NewSt`'s `r.bal < e.ballot`). The static half of Paxos safety, from history-only hypotheses: `Safe.AJ` (an Accept's justification: initial ballot, or a `recQuorum` at `b` and one case per recovery line: l. 53-55 decided reply at `bmax`; undecided at `bmax` and l. 56/79 (`x.q` answered undecided), l. 57/59-60 (`|rset| < |Q| - e`), l. 64/72-73 (head of `rset`), l. 65/70/74 (`NoFastW`: a committed non-Nop conflicting `y ∉ D` without `x`; or `y`'s initial triple conflicting, `x ∉ d'`, and `y.q ∉ Q ∧ |rset| ≤ |Q| - e` (Lemma 11) or a `waitingSent y k`, `k > n-f-e` (Lemma 12)), l. 76-78 (a decided reply)); `JustInv S` (every `acceptIssued` has `AJ`); `FX` (a fast commit is `x.q`'s `committed x x.q v`, and `x.q` never `accepted x x.q _`); `FNN` (fast payload not a Nop). **`Safe.accept_safe`** (`[LawfulEpCmd C]`, Reachable, JustInv, FX, AChosen, visibility, FNN ⇒ every Accept at `b'` carries every value slow-chosen at `b ≤ b'` and the fast value; strong induction on `b'` via `accept_safe_lt`), **`chosenSafe_of`**, **`fastSafe_of`**, **`agreement_of`** (chosenSafe + fastSafe + AChosen), **`agreement_ackSound`** (with `ackSound_of_safe`). **`Safe.fnn_reachable`** (FNN of every reachable system: `ownNN_reachable`, an owner's pre-accept of its instance is a proposal batch, `isNop_props` from Step.propose's premise). Helpers: `fast_unique`, `slow_acc`, `init_accept` (an Accept at an initial ballot is `x.q`'s acceptance at `x.q`), `noSlow` (`noSlowBelow_reachable` from `decidedAtMax Q = false` alone: its proof reads nothing else), `fq_rset` (fast-quorum members of an undecided Q are in `rset Q`), `nofast_b1` (Lemma 11's count: `y.q` is in the fast quorum, Inv. 8 at `y.q` with `OwnRep`). Axioms: propext, Classical.choice, Quot.sound. |
 | `FastGuard.lean` (h139) | **The agreement/visibility cycle broken** (design: h139/design.md). `FG.XF S x v` (`x.q` pre-accepted `x` at `x.q` reporting `v` with initial `(v.seq, v.deps)`, never accepted `x` at `x.q`, every RecoverOK of `x.q` above `x.q` decided), `FG.Bl` (a replica that can never join a fast quorum for `v`: Bl1 an undecided RecoverOK outside `rset`'s filter, Bl2 a pre-accept of a conflicting `y ∉ v.deps` without `x` in its reported deps, Bl3 a validation of a conflicting `y ∉ v.deps` with no earlier pre-accept of `x`; stable, `bl_mono`), `FG.ManyBl` (> e of them), **`FG.FG S`** (`XF ∧ ¬ManyBl` ⇒ every Accept and Commit of `x` is `v`). `fast_noMany` (a fast quorum meets every e+1 replicas: rok3, Inv. 8, VC), **`fastSafe_of_fg`** (needs `FX`), **`chosenSafe_of_fast`** (`accept_safe`'s slow half, from `fastSafe`, no visibility, no FX), `cho_step` (A-chosen's step read against the pre-state: every commit of the post-state is `Ch` of the pre-state or a fast commit of the step), `own_new` (a new owner pre-accept names an instance nothing in the pre-state names), `fg_step`/`fg_static` (static strong induction on the Accept's ballot, one case per `AJ` line; l. 65/70's committed `y` through `Vis.side` + Lemma 9 + the commit events of `x` fixed by the pre-state's `FG`), `fg_succ`, **`fgA_reachable`** (`FG ∧ AChosen` of every reachable system, given `JustInv` and `FX` of every reachable system), **`safety_of_just`** (`chosenSafe ∧ fastSafe ∧ agreement ∧ ackSound ∧ visibility` of every reachable system, given `∀ S, Reachable S → JustInv S` and `∀ S, Reachable S → FX S`) |
 | `FastExcl.lean` (h142) | **`FX` of every reachable system** (`fx_reachable`): a fast commit of `x` is `x.q`'s `committed x x.q v`, and `x.q` never accepts `x` at `x.q`. **`FXP.FXI`** (after a fast commit: the commit at `x.q`, One's `Held` at `(x, x.q)`, no own acceptance there, `NoAt`). Key lemma `FXP.keep`: One's per-block `OKBu` applied with the pair `(x, x.q)` added under two different values (`v1 ≠ v2`): a held pair with no acceptance stays held and the block accepts nothing there (`Uniq` would give both values). `hPreAcceptReply_fx` (`FXo`: a new `fastCommit` comes with `committed x lastTriedBallot v`, `lastTriedBallot = x.q` by the `isInitialBallot` guard, no own acceptance before (`Held` vs the PREACCEPTED bookkeeping), held after (`fast_tail`: the COMMITTED write, then `committedHere`/`checkWaiting` by `keep`)); `hAccept`: its acceptance is at its sender's ballot, sender ≠ receiver. Axioms: propext, Classical.choice, Quot.sound |
+| `Proof/Cause.lean` (new, between Reps and Valid) | `Cause.causeInv_reachable` (`CauseInv`), `causeKey_reachable` (an Accept/Commit `(x,b)` from `l` to `p` and a Validate `(x,b)` from `l` in flight to `p` never coexist) | replaces Prep's `PrepInv.net` (FIFO order) for the bag network; h150 design: /shared/tmp/zeldovich-proving-3/i76/h150/design.md. Also holds `ownB_inj`, `mem_apply_sent/evs/net`, `apply_rs_eq` (moved from Valid.lean). |
+| `Proof/Prep.lean` (changed) | `PrepInv` without `net`; `validate_before_accept` keeps only its second conjunct | `BadStream`, `pair_sub_append` removed. |
+| `Proof/Basic.lean` (added at the top) | `Picked.head/mem/sub/mem_rest/countP/net_sub/net_mem` | the deliver/lose cases of every invariant use these. |
 | `ValidSound.lean` (h142) | **`vsInv_reachable`** (`VSd.VSInv`): every entry `(q, i, st)` of a `validated x b c s D inv` names `y ≠ x` with `inDeps D y = false`, and if `st ≥ COMMITTED` a commit of `y` (`commitIssued`) non-Nop, conflicting with `c`, `x ∉` its deps; else `initOf y c' s' d'`, `c'` conflicting with `c`, `x ∉ d'`. `inv_mem` (membership in `invalidating`), `core` at the pre-state off `x` (`VF.Fx`: A-commitEv, `ISInv`, A-init, `ownInit_of`), the step by ValidateFinds' `VO` |
 | `Just.lean` (h142) | **`justInv_reachable`** (`Safe.JustInv` of every reachable system). `JI.JInv` = every replica `JSt` and every acceptance `AJ`. Per block `JB T l (σ, os)` over the final system `T` (LbQ2/VisRA shape): from LbQ2's `QSt` (`G`), VisRA's `VSt` (committed record's commit logged) and `JSt` (bookkeeping `inv` entries from logged validations of `x`, `prepareReplies` RecoverOKs of `x` at the ballot, `waitingK` backed by a `waitingSent`), the state is `JSt` and every acceptance output is `AJ`, `AJr` (AJ's recovery part) or at `x.q` (`aj_of` with `ballotsOwned`). `JB.seq` takes the first block's `QB`/`VB` (LbQ2's, VisRA's lemmas) for the intermediate states. Call sites: l. 55 `ajr_cD`, l. 56 `ajr_56` (`q_undec`), l. 57/59-60 `ajr_u2`, l. 64/72-73 `ajr_head`, l. 65/70/74 `ajr_nf` with `nofast_k`/`nofast_70` (ValidSound's `KS` + `initUnique` of the validators' payload against `l`'s own validation of the head; l. 70 conflict through `Pay` + `ownInit_unique`), l. 76-79 `ajr_late`/`ajr_56`. `hAccept`'s acceptance copies an Accept (One's `msg`, the IH). |
 | `Model/Results.lean` (h142; linking) | **`epaxosStar_model_safe`** (`∀ S, Reachable S → agreement S ∧ visibility S`, every `EpN`, every `[LawfulEpCmd C]`) and **`epaxosStar_inv`** (`∀ S, Reachable S → Inv S`, all 19 conjuncts), from `safety_of_just justInv_reachable fx_reachable` and the `_reachable` theorems. `#print axioms` of both: propext, Classical.choice, Quot.sound. Collection `etc/tcb-collections/epaxos-star.txt` (roots `Model/Results`; empty baseline) |
@@ -1768,6 +1771,49 @@ Lessons (h142):
 - `invalidating`'s `let add := if … then match … else match …` comes out of `simp` as a nested `if`;
   `split at hk` picked the inner one: `by_cases` on the status, `simp only [hs, ↓reduceIte]`, then
   `cases ho : o.cmds` and `split at hk`.
+
+**The network is a bag (h150, 2026-12-02; #76 7356282213).**
+
+# h150: notes for the plan's §11 / §12 (bag network)
+
+## §10/§11 (M1, M2): the network is a bag
+- `Sys.lean`: `Step.deliver`/`Step.lose` take any message in flight: premise
+  `Picked (S.net fr to) m rest` (`∃ l1 l2, net = l1 ++ m :: l2 ∧ rest = l1 ++ l2`, defined in
+  Sys.lean). Reason in the docstring: `replicaListener` hands each decoded message to the run loop
+  from a goroutine of its own, one channel per type (h148's reorder scenarios). The binders stay
+  `m rest`, so every `| deliver fr to alive m rest hto hnet` pattern is unchanged.
+- Proof pattern for a deliver/lose case (Basic.lean, namespace `Picked`): `hnet.mem` (was
+  `by rw [hnet]; exact List.mem_cons_self ..`), `hnet.mem_rest h`, `hnet.sub`, `hnet.net_sub a c`
+  (every stream after the removal is a sublist), `hnet.net_mem`, `hnet.countP p` (same shape as
+  `List.countP_cons`, so `rw [hnet, List.countP_cons]` became `rw [hnet.countP]`). 45 files changed by
+  these substitutions only; the counting invariants (LbPA, LbNet, LbCnt) needed nothing else.
+- The only real use of FIFO order was Prep.lean's `PrepInv.net` ("no Validate behind an Accept or
+  Commit of the same (x, b) in a stream"), consumed by Valid.lean's `hVm`. It is removed (false of a
+  bag) and replaced by **`Proof/Cause.lean`** (between Reps and Valid; Valid imports it):
+  `causeKey_reachable`: a Validate `(x,b)` from `l` in flight to `p` and an Accept/Commit `(x,b)`
+  sent from `l` to `p` never coexist. `vInv_deliver` takes it as `hKey`.
+- `CauseInv` (k1-k8): the witness that `p` handled `l`'s Validate is `p`'s ValidateOK in `sent`
+  (`W`). k2: an Accept/Commit (x,b) from l to p, once l sent p a Validate (x,b), follows W; k1: a
+  Validate in flight is unanswered; k3: at most one Validate (x,b) in flight from l to p (the quorum's
+  acceptors are distinct); k4: ValidateOK provenance; k6: Validates go to the quorum of their
+  bookkeeping (`0 < rmax`, member of `qOf`, not the sender, recovery ballot); k8: counted acceptors
+  answered. Per replica `VP` (rmax > 0 marks "validation started at this ltb"; a waiting or decided
+  bookkeeping with rmax > 0 counted its whole quorum: `Comp`). Per block `CBR nw vk τ (σ, os)` (state
+  relation `VR` + outputs judged at the block's final state, `OutOK`), same style as Prep's PK/RQ.
+- Lesson: an Accept/Commit output must be judged at the step's final state with an `∃` witness
+  (`AccAt`); building such witnesses with `refine ⟨_, _, rfl, ...⟩` fails when the record is only
+  known from the goal: use `refine ⟨?_, ?_, ?w1, ...⟩` and `case w1 => at_tac` (Cause.lean's macro).
+- Lesson: a lemma with arguments `(r) (lb) (hl : r.lb = some lb) (h1 : lb.f = …)` applied inside dot
+  notation (`(X.setInst_same … _ _ rfl rfl …).bumpCrt _ _`) gets its `lb` unified from `h1`'s `rfl`
+  before `r` is known (wrong `lb`, then a whnf blow-up): give the later equalities as `(by rfl)`.
+- Lesson: struct-instance fields split over lines must be at a column ≥ the first field's
+  (`{ lb with a := …,\n  b := … }` at a smaller column is a parse error).
+
+## §12 (M3, CSys)
+- `CStep.deliver`/`lose` take `Picked (S.core.net fr to) m rest` and `S.handed fr to rest`, now
+  `∃ W, rest = W ++ S.outbox fr to` (the taken message was handed to `SendMsg`: the outbox, what was
+  not, is left a suffix). `InvExec.outboxSuffix` is kept by `hh` itself; `ExecSimple.suffix_tail`
+  is gone. CInv/ComKeep/ExecHandle changed mechanically.
 
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
@@ -2238,6 +2284,116 @@ the code-level invariant holds of every reachable `CSys`. Under it: `invExec_rea
 
 **Left (for B2/B3):** the Iris side (prophecies, `absMsg`, `ExecModel`); the `alive` finding (§12.9 Open)
 is unchanged: every `CStep` takes one `alive`, as M1.
+
+### 12.11 B3 first half: EpCfg restructured, the ghost state over CSys, E's framework copies (h145, 2026-12-02)
+
+Branch `epaxos-star-m3d/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3d, off `epaxos-star-m3c`
+6c2d7110d3). Design: h145's `b3-design.md`. No `sorry`, no axiom; `lake build EpaxosStar` green,
+`etc/copy-part.py --check`, `etc/tier-check.py --check` ok. Nothing of M1 changed.
+
+**Finding (blocks `GhostDeliver`; for the lead).** The code does not deliver a peer stream in order, the
+model does. `replica/replica.go` l. 499-509: `replicaListener` hands each message to the run loop through a
+goroutine of its own (`go func(obj) { time.Sleep(...); p.Chan <- obj }(obj)`) and the message type's
+channel; `epaxos.go`'s `run` `select`s among the ten channels. So the run loop can handle a stream's
+messages in any order (e.g. Commit(x) before the PreAccept(x) sent before it; Accept/Commit(x, b) before
+Validate(x, b)). M1's `Step.deliver` (and `CStep.deliver`) take only the head of `net fr to`; losing the
+earlier ones to deliver a later one leaves the code's later handling of them with no model step. M2's
+A-net stream-order fact (§11.2, `Prep.lean`) uses the order. Options: (a) M1: deliver/lose any message of
+the stream (a bag per ordered pair; still at most once per position), M2's FIFO arguments redone by
+causality (the explorer's non-FIFO runs found no violation); (b) Go: one channel per stream, no
+goroutine per message (a change to the framework EPaxos* left alone). The ghost layer is ready for (a):
+the stream relation `netOk` tags each handed message with its wire position, so delivering position k is
+removing its entry, wherever it is.
+
+**h130's restructuring (done).** `examples/epaxosnet/{DeployDefs,AddrFacts,EpCfg}` are the part's own:
+the deployment record is `epaxos_dist.Deploy` (declared in `DeployDefs`, the statement's three fields), so
+nothing below the driver imports the statement; `MinReplicas` 3; `EpCfg` gains `cfg_f : fR = (N - 1) / 2`
+and `epNOf`'s `e = min F ((N - F + 1) / 2)` (Go's `fastFailuresFor` default); `EpCfg.epBound`. B4's
+statement keeps its `Deployment` and maps it to `Deploy` field by field. `Model/Bound.lean`'s `EpBound`
+gains `n_odd : n = 2f + 1`, with `nR_eq`, `fR_ge` (1), `fR_le`, `nR_cases` (3, 5, 7), `cyc_nodup`.
+
+| file | what |
+|---|---|
+| `epaxos/GhostLib.lean` | `Pos.Countable` of the model's records over a countable command (`Msg` via a sum), `RState WCmd` encoded by field (`RS`, `encRS`), the fractional mono-list `rsAuth`/`rsLb`/`rsIdx`, `allocFun` |
+| `epaxos/GhostDefs.lean` | `absMsg : wmsg.Msg → Option (Msg WCmd)` (beacons `none`, `sint.Z`, statuses 5 ↦ 4, `committedDeps` dropped, ValidateOK zipped); `netOk` (per stream: `net = mid ++ outbox`, `mid` tagged by wire position or `none` = dropped, positions tagged xor delivered); bodies `sysAuthB` (per replica: 1/4 of the state list, outbox and `cur` halves, the channel authority), `repFragB`, `crtLbB` (`Int`), `inChanB`, `outboxFragB` (model messages), `curFragB`, `repIdleB`, `outsOkB`, `netEntryB`/`netCellB`/`netInvB`, `epInvB`; laws (agree, excl, update, chan tokens) |
+| `epaxos/GhostBasic.lean` | `runThrifty` (= `true`: `epaxos.New` passes it), `csInit`, `rsInit`, `sys_updateB`, `crtLb_*B`, `inChan_subB`, `outbox_*B`, `cur_agreeB`, `sys_allocB`, `epInv_initB` |
+| `epaxos/GhostSimple.lean` | `epInvB_close`, `ep_beTheLeaderB` (`CStep.beLeader`) |
+| `epaxos/GhostSend.lean` | `netOk_drop`/`netOk_write`, `netInvB_acc`, `ep_sendUpdB` (written: `CStep.hand`, wire appended, tagged), `ep_sendLostB` (dropped: tagged `none`; also the lead's (c′) skipped peers) |
+| `Interface/EpaxosGhost.lean` | the API over CSys: `protoN`, `sysAuth`, `repFrag`, `crtLb`, `inChan`, `outboxFrag`, `curFrag`, their laws, `repIdle`, `sys_alloc`, `outOk`/`outsOk`, `epInv` (sealed: `∃ S, sysAuth ∗ ⌜CReachable S⌝ ∗ kv ∗ fired ∗ streams ∗ ops`), `epInv_init`, `epInv_cinv` (`CInv S` from M2's theorem `hI`), `ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`, `epRepStart` |
+| copies | `Interface.Client`; `replica.Results`, `master.Results`, `NetRpc.{Bindings,Calls,Methods,Specs}` and their closures (`Interface.{ConnBuf,Registry,Replica,ReplicaSpec}`, 28 `replica.*`, 9 `master.*`) |
+| own (were copies) | `replica.Quorum`, `replica.New` (`nR_cases`/`fR` with N = 3: three cases) |
+
+**Design decisions.** The invariant holds `CReachable S`, not `CInv S`: reachability is kept by each ghost
+step by `CReach.step`, needs no M2, and `epInv_cinv` gives `CInv` from M2's theorem as a premise. The
+outbox fragments hold model messages; `SendMsg`'s update takes the wire message with `absMsg w = some m`.
+No pending-broadcast fragment (`ProtoNames.pend` unused).
+
+**Left (B3's second half).** The handler step (`CSys.handle` from idle: outboxes, re-proposal tokens
+minted, `Mono.crt` for `crtLb`, generic over propose/recover/deliver), `ep_recover`, `ep_propose`,
+`ep_clientPropose` (the ops and escrows), the executor's steps (`ep_execSCC`, `ep_execCmd` with the escrow
+firing from `S.kv`, `ep_instDone`, `ep_execBump`), the `lose` of a dropped/delivered head, `ep_deliver`
+(after the FIFO decision), `ModelFacts`/`ExecModel`/`ExecFacts`'s new counterparts, `Interface.EpaxosRep`
+(B0), then the epaxos package's copies.
+
+**Lessons.** `lake build --keep-going` does not exist. `iinv` at `⊤` without a credit needs the opened
+parts timeless (instances for `sysAuthB`, `netInvB`) and `Inhabited CSys` (`▷ ∃`). `iframe` does not see
+through `let S' := …` record projections (`S'.fired`): `rw [show S'.fired = S.fired from rfl]` first.
+
+**Open (lead, 2026-12-02): h145's FIFO finding.** The code hands each peer message to the run loop through
+its own goroutine and one channel per message type (`replica/replica.go` ~499-509), so a stream is not
+delivered in order; M1 delivers FIFO and M2's stream-order facts use it (the old `Epaxos/` model delivered
+at most once in any order). Investigated (helper h148): the code is safe under any at-most-once reordering (guards on status and ballot; the Validate-before-Accept/Commit fact holds by causality: Accept/Commit at b only after ValidateOKs from all of Q); five deterministic reorder tests and a non-FIFO explorer (378k runs, 0 violations). Lead decision (#76 7356282213): M1's network becomes a bag (deliver/lose any message of a stream), no Go change; M2 re-proved by helper h150 (Prep.lean's stream order replaced by a causality invariant).
+
+**Lead decision (2026-12-02) on h140's `alive` finding:** option (c′) (helper h146's analysis): M1's
+`bcastAcceptOf` sends to all N - 1 peers whatever `thrifty`; deliver/recover steps take `alive := fun _ =>
+true`; the code's sends are a subsequence of the model's, the skipped ones dropped by the ghost
+`CStep.hand` drop (then `CStep.lose`); `hPropose` keeps a real `alive` (one broadcast, each peer read once).
+Applied (h149, 270a87f786): `bcastAcceptOf` sends to `bcastTo σ alive (nR - 1)`; no proof file changed (every lemma about it was generic in the recipient list).
+
+### 12.12 B3 second half: the handler, recovery, proposal and executor ghost steps over CSys (h151, 2026-12-02)
+
+Branch `epaxos-star-m3d/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3d), on h145's §12.11. No
+`sorry`, no axiom, nothing of M1 or `Model/Proof/` changed; `lake build EpaxosStar` green,
+`etc/copy-part.py --check`, `etc/tier-check.py --check` ok.
+
+| file | what |
+|---|---|
+| `epaxos/GhostStep.lean` | `handle_outbox`, `netOk_handle` (a handler's sends enter `core.net` and the outbox together: the stream relation is kept), `netOk_congr`, `netInvB_congr_iff`, `outboxes_update`, `toks_outOk`; **`ghost_handleB`** (authority: replica `i` idle → state `σ'`, outboxes the outputs' sends, channel grown by the re-proposals, tokens minted, `S.handle (S.core.apply i σ' outs)`); **`ep_handleB`** (generic over the code-level step, closes the invariant); **`ep_recoverB`** (`CStep.recover` from `crtLb`, `alive := fun _ => true` per (c′); `crtInstance` monotone by `Mono.hRecover`) |
+| `epaxos/GhostPropose.lean` | `inPre_scanOk` (`clientPropose`'s `scanOk` discharged from the connection's `inPre`), `cmdOf_isNone`, `addOps`/`addOps_reach` (the fresh proposals as `CStep.clientPropose` steps), `chan_consume`, `batch_split`, `fresh_vals`/`ops_vals`/`fresh_ids`, `sysAuthB_chan_set`, `proposeMid`/`propose_eq` (`CSys.propose` = channel/owner update, then `handle`); **`ep_proposeB`** (with the handler's `alive`, M2's `hI` for the re-proposals' commands via `InvExec.chanOps`); **`ep_clientProposeB`** (one proposal into the channel alone, its channel token minted) |
+| `epaxos/GhostExec.lean` | `readyAt`/`sccReadyAt` (`CSys.sccReady` read off the fragments), `lexecAt` (= `S.lexec i`, `lexecAt_eq`), `eutOf_bump`/`eutOf_get`, `outOf_congr_lp`, `inPre_rangeOk`, `kv_step_det`; **`exec_out`** (pure: a command step fires nothing — then a non-NONE slot's op already fired with `outOf (S.lexec i) c` — or fires the slot's op `p`, a client op of `S.ops`, unfired before, by the kv model's step, with that output; from `exec_first`/`exec_again`/`slot_info`/`tokSlot`); `slotFiredB`; `ghost_execB`, `ep_execB` (generic executor step); **`ep_execSCCB`, `ep_execCmdB`** (escrow firing; post `slotFiredB`: the reply's `fired` witness for the slot's proposal), **`ep_instDoneB`, `ep_execBumpB`** |
+| `Interface/EpaxosGhost.lean` | + `exFrag`, `ep_recover`, `slotFired`, `ep_execSCC`, `ep_execCmd` (takes `hI`), `ep_instDone`, `ep_execBump`; `sys_alloc` and `epRepStart` give each replica `exFrag γ i [] eutInit` |
+| `Interface/EpaxosRep.lean` (new; B0's file, only these so far) | `ep_propose` (takes `hI`), `ep_clientPropose` |
+
+**Design change to h145's ghost state (for the lead): the executor's log and `ExecedUpTo` are tracked.**
+`CSys.sccReady` (hence `CStep.execSCC`) and the code's status EXECUTED ("in `execLog`", §12.9) need
+`S.execLog i`, and `CStep.execBump` needs `S.execedUpTo i`; no fragment held them. Added: per replica a
+ghost variable at the otherwise unused name `ProtoNames.pend i` holding `(S.execLog i, eutOf S i)`
+(`eutOf S i = (List.range nR).map (S.execedUpTo i)`), halves in `sysAuthRepB` (5th conjunct) and
+`exFragB γ i log eut` (the replica's; its lock invariant will hold it, with `repFrag`). `sameAt` gains
+`execLog`/`execedUpTo`; `sysAuthB_chan_mono`, `sys_updateB`, `outbox_updateB` (and the interface's
+`sys_update`, `sys_update_norep`, `outbox_update`) take `hex : S'.execLog = S.execLog ∧ S'.execedUpTo =
+S.execedUpTo`. The store is not tracked: it is the replay of the executed sequences (`InvExec.storeOk`),
+read off the fragments as `lastPut (lexecAt σ log cur idx k)`. `ep_execBump` holds `curFrag` too (the scan
+runs under the lock; drop it if the code's scan does not).
+
+**The command step's reply.** CSys has no reply outputs; `ep_execCmd`'s post `slotFired γ w idx c
+(outOf (lexecAt σ log (x :: rest) idx) c)` says: unless `c` is NONE, if `w.lb`'s proposals have one at
+`idx`, it has fired with the command's output against the replica's executed sequences
+(`InvExec.ownerLb` makes it the slot's op). With `storeOk`, that output is what `Execute` on the store
+returns (ExecFacts' `reply_ok` counterpart, left).
+
+**Left (B3 end, B0).** `ep_deliver` and the ghost `lose` (after h150's bag network); the new
+`ModelFacts` (handlers' results as record updates, per the new `State.lean`), `ExecModel` (`gr` over
+`(σ, log)`, `ExRel`, `sort_eq_sccSort` for `sccSort`'s `Int` seqs), `ExecFacts` (`reply_ok`: the store's
+`Execute` result against `outOf (lexecAt …)`, i.e. `storeOk` read off the fragments); `Interface.EpaxosRep`'s
+heap side (`ownRep`, the lock invariant with `repFrag ∗ exFrag ∗ repIdle`, `isReplica`); then the epaxos
+package's copies (none became copyable yet: every old epaxos-package proof above `Ghost*` names the old
+`RState`/`Sys`).
+
+**Lessons.** `iinv` (its side-condition `simp`) unfolds `Option.getD` in the goal: a `generalize`/`rw` of
+`(w.cmds.getD []).getD idx default` after it finds nothing; do it before `iintro`. `rw [e]; rfl` errors
+"no goals" when `rw` closes the goal; `try rfl`. A unification hole for the `S` of `netOk_congr` was
+solved to the wrong system (`Sm` instead of `S`): give it (`(S := S)`).
 
 ## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
 

@@ -701,7 +701,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h129 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h52, h113, h75, h98, h20, h91, h126, h66, h127, h110, h99, h29, h128, True.intro⟩
+    exact ⟨h52, h113, h75, h98, h20, h91, h126, h66, h127, h110, h27, h99, h29, h128, True.intro⟩
   have h130 : GetIsPkgInitProp pkg_id.container.heap (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

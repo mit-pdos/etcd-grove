@@ -717,7 +717,7 @@ theorem statusInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S)
       simp only [okName, ownerCrt] at this; omega
   | deliver fr to alive m rest _ hnet =>
     have hm : okName (ownerCrt S) m.inst :=
-      hN.msg fr to m (hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..))
+      hN.msg fr to m (hB.net fr to m hnet.mem)
     have hI' : StatusInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
       hI.of_rs (fun _ => rfl) rfl
     cases m

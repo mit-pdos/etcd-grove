@@ -588,7 +588,7 @@ theorem selfInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI : S
   | deliver fr to alive m rest hto hnet =>
     have hI' : SelfInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
       hI.of_rs (fun _ => ⟨rfl, rfl⟩) rfl
-    have hsent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hsent := hB.net fr to m hnet.mem
     have hm := hI.msg fr to m hsent
     refine hI'.apply to hto (hN.id to) _ _ ((Mono.refl _).hMsg alive m)
       (hMsg_so (hI.st to hto) alive m (fun l hl => ?_))
