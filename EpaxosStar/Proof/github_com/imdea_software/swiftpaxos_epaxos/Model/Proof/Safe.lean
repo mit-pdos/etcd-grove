@@ -524,6 +524,81 @@ theorem agreement_ackSound {S : Sys C} (hR : Reachable S) (hc : chosenSafe S) (h
     (hA : AChosen S) : agreement S ∧ ackSound S :=
   ⟨agreement_of hc hf hA, ackSound_of_safe S hR hc hf hA⟩
 
+
+/-! ## FNN: a fast-committed payload is not a Nop (`Step.propose`'s premise) -/
+
+/-- `x.q`'s pre-accepts of `x` carry a payload that is not a Nop: a proposal batch. -/
+def OwnNN (S : Sys C) : Prop :=
+  ∀ x b c s d v, (x.q, Ev.preAccepted x b c s d v) ∈ S.evs → isNop c = false
+
+theorem isNop_props {props : List (Proposal C)} (h : ∀ p ∈ props, EpCmd.isNone p.cmd = false) :
+    isNop (props.map (·.cmd)) = false := by
+  match props, h with
+  | [], _ => rfl
+  | [p], h => exact h p (List.mem_singleton_self p)
+  | _ :: _ :: _, _ => rfl
+
+theorem hPropose_nn (τ : RState C) (alive : Nat → Bool) (props : List (Proposal C))
+    (hp : ∀ p ∈ props, EpCmd.isNone p.cmd = false)
+    {x : InstId} {b : Int} {c : List C} {s : Int} {d : List Int} {v : Val C}
+    (ho : Out.ev (.preAccepted x b c s d v) ∈ (hPropose τ alive props).2) : isNop c = false := by
+  unfold hPropose at ho
+  split at ho
+  · cases ho
+  · unfold startPhase1 at ho
+    dsimp only at ho
+    rcases List.mem_append.mp ho with ho | ho
+    · simp only [List.mem_singleton, Out.ev.injEq, Ev.preAccepted.injEq] at ho
+      obtain ⟨-, -, rfl, -, -, -⟩ := ho
+      exact isNop_props hp
+    · obtain ⟨q, _, h⟩ := mem_sendAll.mp ho; cases h
+
+theorem ownNN_step {S S' : Sys C} (hR : Reachable S) (hI : OwnNN S) (hs : Step S S') :
+    OwnNN S' := by
+  have hN := namesInv_reachable S hR
+  cases hs with
+  | propose i alive props _ _ hp =>
+    intro x b c s d v h
+    rcases mem_apply_evs.mp h with h | ⟨-, ho⟩
+    · exact hI x b c s d v h
+    · exact hPropose_nn _ alive props hp ho
+  | deliver fr to alive m rest hto hnet =>
+    have hmem : (fr, to, m) ∈ S.sent :=
+      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    intro x b c s d v h
+    rcases mem_apply_evs' (T := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl h
+      with h | ⟨hto', ho⟩
+    · exact hI x b c s d v h
+    · cases m with
+      | preAccept a =>
+        obtain ⟨rfl, hb⟩ := WaitFast.hPreAccept_ev ho
+        exfalso
+        have h1 := (no_self_sends S hR fr to _ hmem).1
+        have h2 := (ballots_owner S hR).1 fr to _ a.ballot hmem rfl
+        have h3 : a.x.q < nR := WaitFast.msg_row_lt hR hmem
+        rw [hb] at h2
+        have h4 : (a.x.q : Int) % (nR : Int) = a.x.q := Int.emod_eq_of_lt (by omega) (by omega)
+        omega
+      | _ =>
+        have := ((hMsg_nk (hN.st to) alive _ (hN.msg fr to _ hmem) (fun _ h => by cases h)).2 _ ho).2
+        simp [Ev.isPA] at this
+  | lose fr to m rest _ => exact hI
+  | recover i alive x _ _ hx =>
+    intro y b c s d v h
+    rcases mem_apply_evs.mp h with h | ⟨-, ho⟩
+    · exact hI y b c s d v h
+    · have := ((hRecover_nk (hN.st i) alive x (Int.le_trans hx ((hN.st i).2 x.q))).2 _ ho).2
+      simp [Ev.isPA] at this
+  | beLeader i _ => exact hI
+
+theorem ownNN_reachable : ∀ S : Sys C, Reachable S → OwnNN S :=
+  reachable_induction _ (fun t x b c s d v h => by simp [Sys.init] at h)
+    (fun S _ hR hI hs => ownNN_step hR hI hs)
+
+/-- **FNN** of every reachable system. -/
+theorem fnn_reachable (S : Sys C) (hR : Reachable S) : FNN S := fun x v hv =>
+  ownNN_reachable S hR x _ _ _ _ _ (fastQ_reachable S hR x v hv).1
+
 end laws
 
 end Safe
