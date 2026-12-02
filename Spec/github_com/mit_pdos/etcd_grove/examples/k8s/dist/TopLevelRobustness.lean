@@ -44,6 +44,18 @@ address valid, distinct and apart from the members'), the members the cluster (`
 returning at once if it fails; `TestWellFormed` and `TestDist` show the check passes on random
 deployments, refuses malformed ones, and the real path runs.
 
+**The backend quota: a real limit of the deployment** (2026-12-02, Upamanyu's review). `dist.WellFormed`
+also refuses a deployment whose workloads could fill a member's backend: it requires fewer than `2 ^ 20`
+compactor rounds and `Clients·Ops + Rounds·8400 < 2 ^ 19 - 2 ^ 16` (`quotaWrites`). The derivation (the Go
+comment on `quotaWrites`, `deploy.go`): etcd's default space quota `storage.DefaultQuotaBytes` = 2 GiB (the
+cluster sets no `QuotaBackendBytes`), at most one 4 KiB bbolt page per write (the largest write, a store
+object of at most 26 key and 33 value bytes, is under 160 bytes in bbolt), `2 ^ 16` pages reserved for
+bbolt's fixed pages, the pages pending reuse and the cluster's own keys; at most one write per store
+operation (watchers write nothing) and, per compactor round, the writer's 400 Puts and one
+`compact_rev_key` Txn per compaction, each of the 4 compactors compacting at most once per 20 ms interval
+during an API server's 40 s call (8400). Larger workloads are outside what the theorem covers: their
+programs return at once.
+
 **The premises**, classified (all etcd-dist's, at the deployment's cluster):
 - *start states*: `ServerStart` (a member's files as on disk, its data directory and WAL area empty) and
   `ClientStart` (`FsInit`) for the orchestrators and the client machines. The rest of the start (fresh

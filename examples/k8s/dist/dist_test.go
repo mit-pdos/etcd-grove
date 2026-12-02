@@ -216,6 +216,16 @@ func TestWellFormed(t *testing.T) {
 		t.Errorf("2^48 operations passed the store workload bounds: %v", err)
 	}
 	bad = d
+	bad.CompW.Rounds = quotaWrites/quotaRoundWrites + 1
+	if err := WellFormed(bad); err == nil || err.Error() != "backend quota" {
+		t.Errorf("writes above the backend quota passed: %v", err)
+	}
+	// quotaRoundWrites and quotaWrites as the derivation computes them (the compactors' 20 ms interval)
+	if quotaRoundWrites != comp.Writes+(comp.Servers+1)*int(apiserverAttempt/(20*time.Millisecond)) ||
+		(quotaWrites+quotaReserve)*4096 != 2<<30 {
+		t.Error("the backend quota's constants")
+	}
+	bad = d
 	bad.CompW.Rounds = 0
 	if WellFormed(bad) == nil {
 		t.Error("no compactor round passed")

@@ -87,6 +87,15 @@ attribute [irreducible] StoreOut.ty
 @[reducible] noncomputable def CompactorWorkload [GooseExts] [GoGlobalContext] : val :=
   #(1 : Int)
 
+@[reducible] noncomputable def quotaReserve [GooseExts] [GoGlobalContext] : val :=
+  #(65536 : Int)
+
+@[reducible] noncomputable def quotaWrites [GooseExts] [GoGlobalContext] : val :=
+  #(458752 : Int)
+
+@[reducible] noncomputable def quotaRoundWrites [GooseExts] [GoGlobalContext] : val :=
+  #(8400 : Int)
+
 @[reducible] noncomputable def Store [GooseExts] [GoGlobalContext] : val :=
   #(W64 0)
 
@@ -956,10 +965,10 @@ noncomputable def Deployment.Node.impl [GooseExts] [GoGlobalContext] : val :=
     non-negative, at least one client, 1 to clients+watchers API servers, Ops and WOps below 2^29 and
     clients·Ops + watchers·WOps below 2^48, lintest's operation count: with a watch answer capped at
     etcd3's maxEvents = 200 events (consume), the history's size stays below 2^62); the compactor's at least
-    one round; every client machine address valid (deployment.AddrOk), of at most deployment.MaxLen
+    one round; the writes below the backend quota (quotaWrites); every client machine address valid (deployment.AddrOk), of at most deployment.MaxLen
     bytes, distinct from each other and from the members', AddrCount of them per workload.
 
-    go: deploy.go:76:6 -/
+    go: deploy.go:107:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -975,6 +984,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Watchers"))) (Var "w")))))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1067,6 +1077,17 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Rounds"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"CompW"))) (Var "d")))) (Val #(W64 1048576)))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Rounds"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"CompW"))) (Var "d")))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val quotaRoundWrites)))))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val quotaWrites))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"backend quota"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Kind.ty))) (Pair (App (Val (GoInstruction (GoLoad Kind.ty))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Kind"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"CompW"))) (Var "d")))) (Val Compactor)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Rounds"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"CompW"))) (Var "d")))) (Val #(W64 1))))))
   (Let "$r0" (Let "$a0" (Val #(go!"compactor workload"))
   (Let "$a1" (Val #slice.nil)
@@ -1128,7 +1149,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     has a workload j, MainReady of that workload, the members' client endpoints and the workload's
     addresses; otherwise it returns at once. obs is MainReady's (an observer only).
 
-    go: deploy.go:116:6 -/
+    go: deploy.go:150:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -1197,7 +1218,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     deployment names it: MainDeployment with no observer (the test's set-up signal, a file marker,
     and its history dump are the harness's), its result discarded (a failed check panics).
 
-    go: deploy.go:130:6 -/
+    go: deploy.go:164:6 -/
 noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -1220,7 +1241,7 @@ noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
     formed and has an n-th client machine, NodeMain, client machine c of workload j over the
     workload's addresses; otherwise it returns at once.
 
-    go: deploy.go:137:6 -/
+    go: deploy.go:171:6 -/
 noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"

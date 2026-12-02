@@ -10,8 +10,8 @@ The proofs' vocabulary of the deployment (the statement's is `TopLevelDefs.lean`
 - `Deployment.WellFormed d`: what Go's `dist.WellFormed` checks (`deploy.go`), as `WellFormed`'s spec
   states it on `err = nil`: the cluster etcd-dist's well-formed deployment with no auth, no etcd compactor
   and no etcd workload; the store workload's bounds (`Workload.StoreOk`); the compactor's kind and at least
-  one round (`Workload.CompactorOk`); the address counts; every client machine address valid, of at most
-  `maxLen` bytes, and distinct from each other and from the members'.
+  one round (`Workload.CompactorOk`); the backend quota bound (`Deployment.QuotaOk`); the address counts;
+  every client machine address valid, of at most `maxLen` bytes, and distinct from each other and from the members'.
 -/
 module
 
@@ -90,6 +90,15 @@ def Workload.StoreOk (w : Workload) : Prop :=
 def Workload.CompactorOk (w : Workload) : Prop :=
   w.kind = compactorKind ∧ 1 ≤ sint.Z w.rounds
 
+/-- **The backend quota bound** (Go's `dist.WellFormed`; the derivation is the Go comment on
+`quotaWrites`): fewer than `2 ^ 20` compactor rounds, and the store's operations `Clients·Ops` plus
+`8400` (`quotaRoundWrites`) writes per compactor round below `2 ^ 19 - 2 ^ 16` (`quotaWrites`: the
+writes that, at one bbolt page each, keep the backend below etcd's 2 GiB quota with `2 ^ 16` pages
+reserved). -/
+def Deployment.QuotaOk (d : Deployment) : Prop :=
+  sint.Z d.compW.rounds < 2 ^ 20 ∧
+  sint.Z d.storeW.clients * sint.Z d.storeW.ops + sint.Z d.compW.rounds * 8400 < 2 ^ 19 - 2 ^ 16
+
 /-- The members' addresses (each member's peer, then client address). -/
 def Deployment.memberAddrs (d : Deployment) : List GoString :=
   d.cluster.members.flatMap (fun m => [m.peer, m.client])
@@ -98,7 +107,7 @@ def Deployment.memberAddrs (d : Deployment) : List GoString :=
 def Deployment.WellFormed (d : Deployment) : Prop :=
   d.cluster.WellFormed ∧
   d.cluster.cfg.auth = false ∧ sint.Z d.cluster.cfg.retention = 0 ∧ d.cluster.workloads = [] ∧
-  d.storeW.StoreOk ∧ d.compW.CompactorOk ∧
+  d.storeW.StoreOk ∧ d.compW.CompactorOk ∧ d.QuotaOk ∧
   (d.storeAddrs.length : Int) = d.storeW.storeClients ∧ d.compAddrs.length = compactorMachines ∧
   (∀ a ∈ d.storeAddrs ++ d.compAddrs, a.length ≤ etcd_dist.typed.maxLen ∧ Net.addrOk a = true) ∧
   (d.memberAddrs ++ d.storeAddrs ++ d.compAddrs).Nodup

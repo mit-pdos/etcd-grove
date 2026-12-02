@@ -360,7 +360,7 @@ theorem start_pure {d : Deployment} (hd : d.WellFormed) :
     simp only [Deployment.eps, List.length_map]
     unfold etcd_dist.typed.maxMembers at hlen
     omega
-  · have h := hd.2.2.2.2.2.2.2.2.2
+  · have h := hd.2.2.2.2.2.2.2.2.2.2
     have hm : d.memberAddrs.Nodup := (List.nodup_append.1 (List.nodup_append.1 h).1).1
     exact (eps_sublist d.cluster.members).nodup hm
   · have h := hd.2.2.1

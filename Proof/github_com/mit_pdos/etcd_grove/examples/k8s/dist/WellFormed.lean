@@ -127,6 +127,30 @@ theorem storeOk_of (w : Workload) (hk : w.kind = W64 0)
   refine ⟨⟨hk, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega,
     by omega, by omega, by omega⟩, hs⟩
 
+/-- **The backend quota check** (Go's): it holds of the true sum and products. -/
+theorem quotaOk_of (c o r : w64) (hc : 0 ≤ sint.Z c) (ho : 0 ≤ sint.Z o) (hc' : sint.Z c < 2 ^ 31)
+    (ho' : sint.Z o < 2 ^ 29) (hr1 : ¬sint.Z r < sint.Z (W64 1))
+    (hr : ¬sint.Z (W64 1048576) ≤ sint.Z r)
+    (hq : ¬sint.Z (W64 458752) ≤ sint.Z (c * o + r * W64 8400)) :
+    sint.Z r < 2 ^ 20 ∧ sint.Z c * sint.Z o + sint.Z r * 8400 < 2 ^ 19 - 2 ^ 16 := by
+  have e1 : sint.Z (W64 1) = 1 := rfl
+  have e20 : sint.Z (W64 1048576) = 2 ^ 20 := rfl
+  have eq : sint.Z (W64 458752) = 2 ^ 19 - 2 ^ 16 := rfl
+  have e84 : sint.Z (W64 8400) = 8400 := rfl
+  rw [e1] at hr1
+  rw [e20] at hr
+  rw [eq] at hq
+  obtain ⟨m1, b1⟩ := mul_ok c o hc ho hc' ho'
+  obtain ⟨m2, b2⟩ := mul_ok r (W64 8400) (by omega) (by rw [e84]; omega) (by omega) (by rw [e84]; omega)
+  rw [e84] at m2 b2
+  have hsum : sint.Z (c * o + r * W64 8400) = sint.Z (c * o) + sint.Z (r * W64 8400) := by
+    have h0 : 0 ≤ sint.Z c * sint.Z o := Int.mul_nonneg hc ho
+    have h0' : 0 ≤ sint.Z r * 8400 := Int.mul_nonneg (by omega) (by decide)
+    word
+  refine ⟨by omega, ?_⟩
+  rw [hsum, m1, m2] at hq
+  omega
+
 theorem idx_lt_of (s : GoSlice) (j len : Nat) (hl : len = sint.nat s.len) (h0l : 0 ≤ sint.Z s.len)
     (hj : j < len) :
     sint.Z (W64 (j : Int)) < sint.Z s.len ∧ 0 ≤ sint.Z (W64 (j : Int)) ∧ (sint.Z (W64 (j : Int))).toNat = j ∧
@@ -248,11 +272,14 @@ theorem WellFormed.wp_proof
   repeat' wp_if_destruct
   all_goals (try contradiction)
   all_goals (try err_exit)
-  rename_i _ _ hk _ hc hw ho hwo hn1 hn2 ha1 ha2 hops hwops hprod hck
-  have hcr := Hif
+  rename_i _ _ hk _ hc hw ho hwo hn1 hn2 ha1 ha2 hops hwops hprod hck hcr hR
+  have hq := Hif
   obtain ⟨hstore, hsum⟩ := storeOk_of _ hk hc hw ho hwo hn1 hn2 ha1 ha2 hops hwops hprod
-  rw [hcw] at hck hcr
-  simp only [Workload.val] at hck hcr
+  rw [hcw] at hck hcr hR hq
+  simp only [Workload.val] at hck hcr hR hq
+  have hquota : d.QuotaOk := by
+    unfold Workload.StoreOk Workload.storeClients at hstore
+    exact quotaOk_of _ _ _ (by omega) (by omega) (by omega) (by omega) hcr hR hq
   ihave %Hls := ownSlice_len _ _ _ $$ Hsa
   ihave %Hlc := ownSlice_len _ _ _ $$ Hca
   have hac1 : distAddrCount d.storeW.val = d.storeW.clients + d.storeW.watchers := by
@@ -459,7 +486,7 @@ theorem WellFormed.wp_proof
         apply List.eq_nil_of_length_eq_zero
         rw [Hlw.1, hwl]; rfl
       have h1 : sint.Z (W64 1) = 1 := rfl
-      refine ⟨hcwf, hau, by rw [hret]; rfl, hwl0, hstore, ⟨hck, by omega⟩,
+      refine ⟨hcwf, hau, by rw [hret]; rfl, hwl0, hstore, ⟨hck, by omega⟩, hquota,
         len_eq_Z _ _ _ Hls.1 (by rw [hlen1]; exact hsum) (by unfold Workload.StoreOk at hstore; omega),
         by rw [Hlc.1, hlen2]; rfl, fun a ha => ⟨(Hok.2.2 a ha).2, (Hok.2.2 a ha).1⟩, ?_⟩
       have := Hok.2.1
