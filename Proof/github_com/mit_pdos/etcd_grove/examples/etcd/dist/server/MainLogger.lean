@@ -42,6 +42,7 @@ public import Proof.go_etcd_io.raft.v3.BootMarshal
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 
 @[expose] public section
@@ -378,12 +379,15 @@ theorem MainLogger.wp_proof
       · iexact Hlr
       iexact Hkeep
       ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl⟩
+    -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
+    -- `memberUpLK false`
+    imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
     -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
-    icases memberBuiltL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm
+    icases memberBuiltLK_split false srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm
       (2 ^ 48 - 1) lm (c.ls idm) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
     (try wp_auto)
     -- `s.Start()`
-    wp_apply (wp_Start_builtL wp_Start srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn
+    wp_apply (wp_Start_builtLK wp_Start false srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn
         idm (2 ^ 48 - 1) true HrbN lm (c.ls idm) Hrb48) $$ [Hmb Htok] as Hup
     · isplitl [Hmb]
       · iexact Hmb
@@ -408,7 +412,7 @@ theorem MainLogger.wp_proof
     subst Hle
     (try wp_auto)
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-    icases memberUpL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm lm (c.ls idm)
+    icases memberUpLK_req false srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm lm (c.ls idm)
       $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
     wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr) $$ [] as %h #Hh
     · isplitr
@@ -453,7 +457,7 @@ theorem MainLogger.wp_proof
       isplitl [Hup]
       · -- the auth-off branch, at the view's lessor `c.ls idm` and mode `c.γk.lm = lm` (`ClusterOk`'s)
         simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
-        iexact Hup
+        iapply memberUpLK_false $$ Hup
       iexact Hat
     cases serr with
     | ok ei =>
