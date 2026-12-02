@@ -17,6 +17,24 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
+
+- **Limitation.** Under Lean v4.36.0 (Perennial `b00b88f6a` and later), the proof term `wp_auto` builds
+  for the field loads and compares of a function that reads fields off a *whole* struct points-to
+  (`l ↦ {...}`) takes the kernel longer than any heartbeat budget ("(kernel) deterministic timeout" at
+  200k to 4M heartbeats, still unfinished after 15 min at `maxHeartbeats 0`); elaboration is fine. Seen in
+  Epaxos `master/BtlReply.lean`, `replica.defs.UpdateBeTheLeaderReply.wp_proof` (two `int32` field loads,
+  each compared with `int32(-2)`); `wp_auto; sorry` still times out in the kernel, `wp_alloc_auto; sorry`
+  does not. It checked in seconds under v4.34.1.
+- **Workaround.** Split the points-to into its field points-tos first (`iStructNamed Hl`, after recording
+  `typedPointsto_not_null`), run `wp_auto` on the fields, and join them back for the post
+  (`typedPointsto_combine _ _ _ Hnn`, `simp only [TypedPointsto.typedPointstoDef]`, `iframe`): the file
+  checks in seconds (`150fb5b895`).
+- **Proposed change.** Find which step of `wp_auto`'s struct-field load path (the typed points-to split it
+  does itself, or the field-address terms) the 4.36 kernel reduces expensively, and make its proof term
+  cheap to check; no minimal repro yet (the next step: an `example` on the load step alone).
+- **Status.** Open.
+
 ### `math/rand`'s `Intn` for a positive bound (vr-plain, 2026-12-01)
 
 - **Limitation.** Perennial proves `math.rand.wp_Intn` with its precondition in a form the drivers do not
