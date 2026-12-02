@@ -73,7 +73,6 @@ axiom semver.semverValid_simple
 axiom snap.NewMessage.wp_proof
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
-axiom storage.OpenBackend.wp_proof
 axiom strings.ToLower.wp_proof
 axiom types.NewURLs.wp_proof
 axiom zap.Stack.wp_proof
@@ -87,7 +86,6 @@ opaque apply.semverValid
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams
-opaque backend.renameOk
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque etcdVerifyEnv
@@ -117,5 +115,4 @@ opaque pbUnmarshalLeft
 opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
-opaque storage.dbOpensOk
 opaque trace.otelSpan

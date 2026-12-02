@@ -3,7 +3,7 @@
 `OpenSnapshotBackend`; D22 S-f, 2026-10-19; `notes/decisions.md`, "D22 S-f carried out"): what
 their specs share. Lean-first (no Rocq counterpart).
 
-* `dbOpensOk` (opaque `Prop`, a named premise about the program's environment, D19a's first
+* `dbOpensOk` (`True` since KC-17, 2026-12-02; until then an opaque `Prop`, a named premise about the program's environment, D19a's first
   kind, as `apply.backendUnderQuota`): bbolt's `Open` succeeds on every database file the server
   opens: `bootstrap`'s (2026-11-03, the final whole-`bootOk` review's M1: `newBackend`'s `lg.Panic`,
   `backend/backend.go:235`, on `OpenBackend`'s goroutine; until then only the files opened after
@@ -52,8 +52,11 @@ namespace storage
 
 open Iris Iris.BI backend
 
-/-- **bbolt opens the server's database files** (opaque; see the file header). -/
-opaque dbOpensOk : Prop
+/-- **bbolt opens the server's database files** (see the file header). (KC-17, 2026-12-02) `True`: since
+`storage.OpenBackend` is proved over `backend.New` (whose panic arm needs `¬ dbOpenOk`, `True` since
+2026-11-08), no spec or axiom gives its negation; until then an opaque `Prop` that `OpenBackend`'s axiom
+took. -/
+def dbOpensOk : Prop := True
 
 /-- **The file system cooperates for an applied snapshot's files** (a named premise about the
 program's environment, as `dbOpensOk`; D22 receiver epochs, S8d, 2026-10-24): the snapshot

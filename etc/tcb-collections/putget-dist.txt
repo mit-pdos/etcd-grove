@@ -138,7 +138,6 @@ axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
 axiom snapEncC_ok
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
-axiom storage.OpenBackend.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
 axiom traceutil.Tracer.Start.wp_proof
@@ -160,7 +159,6 @@ opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
-opaque backend.renameOk
 opaque credsYieldRaw
 opaque etcdVerifyEnv
 opaque grpcCliPI
@@ -199,6 +197,5 @@ opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque snapDecode
-opaque storage.dbOpensOk
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw

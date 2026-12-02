@@ -1130,3 +1130,25 @@ KC-15's "Left" (axiom deleted, `dbOpensOk := True` in `InvOpen.lean`, `backend.r
 `axiom storage.OpenBackend.wp_proof`, `opaque storage.dbOpensOk`, `opaque backend.renameOk` gone from
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`).
+
+## KC-17 (2026-12-02): `storage.OpenBackend` proved; its axiom and two opaques retired
+
+**Piece 3** (KC-16's draft finished): `backend.DefaultBackendConfig` (spec and proof as drafted, checked);
+storage's `newBackend` (`Proof/.../storage/newBackend.lean`): the configuration's `if`s and logs stepped
+generically (a `repeat (any_goals ...)` over `wp_if_destruct`, `zap.Duration`/`Int`, the field slice literal and
+`Logger.Info`), the feature gate split on `openPre`'s disjunct (nil, or `isFeatureGate`'s `Enabled` of a server
+feature), then `backend.New` in each of the 27 branches per gate case: the batch limit is `openLimit`, `Mlock` is
+`MemoryMlock` (false, `openMmapOk`), the mmap size the default or a positive non-default quota's `q + q/10`
+(`newBackend_mmap_le`: `sdiv` of a nonnegative word is `/`, then `openMmapOk`'s `2^46`), and `New`'s panic arm is
+refuted by `dbOpenOk = True`; `openOutM`/`newOutM` unfolded to the same `match`. `maxHeartbeats 8000000` (the two
+gate cases' branches in one declaration; ~2 min to check). `OpenBackend`
+(`Proof/.../storage/OpenBackend.lean`, the axiom's replacement): `chan.wp_make1`, `start_handshake` with
+`P v` = the spec's post at `v`'s backend and `Q = True`, the goroutine by `wp_fork_tok_body` (its token pays
+`newBackend`'s and is given back), `wp_handshake_send`; the `select` as `Lock.LockWithTimeout`'s (`time.After`'s
+bag clause, `handshake_receive_au` for the channel), the timeout path's log then `wp_handshake_receive`; the
+deferred log on both paths. Link lists as drafted; `gen-link.py --backend`/`--server` regenerated.
+
+**Piece 4**: `storage.dbOpensOk := True` (`InvOpen.lean`) and `backend.renameOk := True` (`InvSnapshot.lean`), docs
+updated; TCB: `axiom storage.OpenBackend.wp_proof`, `opaque storage.dbOpensOk`, `opaque backend.renameOk` removed
+from `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
+`etcd-all-single-process`, `k8s-all-single-process` (KC-8's `leasePeersOk` diffs left as they were).
