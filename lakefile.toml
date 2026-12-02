@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "EpaxosStar", "Rabia", "Gryff", "Hraft", "QuePaxa"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "EpaxosStar", "Rabia", "Gryff", "GryffStar", "Hraft", "QuePaxa"]
 
 # Threads per `lean` (notes/STATUS.md, "Build performance (2026-12-02)"): Lake runs `LEAN_NUM_THREADS`
 # compiles at once (default: the cores), but `lean` ignores that variable and starts a thread pool of
