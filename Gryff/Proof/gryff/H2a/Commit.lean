@@ -99,7 +99,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
     · rfl
     · rw [← Hf.2.2.2.1]; simp only [depsOf]; omega
   obtain ⟨sq, hsq⟩ : ∃ sq, isp[q.toNat]? = some sq :=
-    ⟨_, List.getElem?_eq_getElem (by rw [Hf.1]; omega)⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [Hf.1, model.nR_three]; omega)⟩
   icases rows_acc' M isp q.toNat sq hsq $$ Hrows with ⟨Hrow, Hrowsc⟩
   icases (Perennial.gryff.replica.rowOwn_open ..).1 $$ Hrow with ⟨%ptrs, Hrow, %Hrowf⟩
   ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
@@ -112,7 +112,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
       rw [Hrowf.1, hjw]; unfold Perennial.gryff.replica.nSlots; unfold model.SLOTS at hvb; omega)⟩
   have hqi : 0 ≤ sint.Z (W64 (sint.Z q)) ∧ sint.Z (W64 (sint.Z q)) < sint.Z ispS.len := by
     have : sint.Z (W64 (sint.Z q)) = sint.Z q := by word
-    rw [this]; have := HispSlen.1; rw [Hf.1] at this; word
+    rw [this]; have := HispSlen.1; rw [Hf.1, model.nR_three] at this; word
   have hji : 0 ≤ sint.Z (W64 (sint.Z (kk + 1))) ∧ sint.Z (W64 (sint.Z (kk + 1))) < sint.Z sq.len := by
     rw [hjw]; have := Hsqlen.1; rw [Hrowf.1] at this
     unfold Perennial.gryff.replica.nSlots at this; unfold model.SLOTS at hvb; word

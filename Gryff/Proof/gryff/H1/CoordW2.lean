@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -36,7 +38,7 @@ variable [scD : GryffSCDeps (GF := GF)]
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
 theorem GryffCoordinator.HandleWrite2Reply.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
+    (k : Fin model.nR) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (m : model.Write2ReplyM) (rep : w32) (tp : Loc)
     (hstep : model.stepR k s (.msg (.write2Reply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ coordOwn ρ co ic k s ∗

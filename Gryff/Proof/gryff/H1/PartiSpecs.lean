@@ -28,6 +28,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -39,7 +41,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 /-- The triple of `H1/Parti.lean`'s `GryffParticipant.GetStoreMetadata.wp_proof`. -/
 def GryffParticipant.GetStoreMetadata.spec : Prop :=
-  ∀ (pa : Loc) (ip : GoInterface) (k : Fin 3) (tag : model.Tag) (ong : AMap 32 w32),
+  ∀ (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (tag : model.Tag) (ong : AMap 32 w32),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ partiOwn pa ip k tag ong }}
       (App (partiM pa go!"GetStoreMetadata") (Val #(W64 0)))
     {{ (md : Loc), RET #md; ∃ (tp : Loc) (gt : src.gryffproto.Tag), ⌜tagOf gt = tag⌝ ∗ tp ↦□ gt ∗
@@ -48,7 +50,7 @@ def GryffParticipant.GetStoreMetadata.spec : Prop :=
 
 /-- The triple of `H1/Parti.lean`'s `GryffParticipant.HandleOverwrite.wp_proof`. -/
 def GryffParticipant.HandleOverwrite.spec : Prop :=
-  ∀ (pa : Loc) (ip : GoInterface) (k : Fin 3) (V : w64 → IProp GF) (vt : model.ValTag)
+  ∀ (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (V : w64 → IProp GF) (vt : model.ValTag)
      (ong : AMap 32 w32) (v : w64) (tp : Loc) (gt : src.gryffproto.Tag),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ partiOwn pa ip k vt.t ong ∗
         ipartiOk ip V ∗ V vt.v ∗ tp ↦□ gt }}
@@ -57,7 +59,7 @@ def GryffParticipant.HandleOverwrite.spec : Prop :=
 
 /-- The triple of `H1/Parti.lean`'s `GryffParticipant.HandleWrite2.wp_proof`. -/
 def GryffParticipant.HandleWrite2.spec : Prop :=
-  ∀ (pa : Loc) (ip : GoInterface) (k : Fin 3) (V : w64 → IProp GF) (s s' : RState) (o1 : Out)
+  ∀ (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (V : w64 → IProp GF) (s s' : RState) (o1 : Out)
      (m : model.Write2ProxiedM) (gv : src.gryffproto.ValTag) (hv : vtOf gv = m.vt)
      (hid : s.id = rid32 k) (hstep : model.stepWrite2 s m = .ok (s', [o1])),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
@@ -70,7 +72,7 @@ def GryffParticipant.HandleWrite2.spec : Prop :=
 
 /-- The triple of `H1/Parti.lean`'s `GryffParticipant.HandleRead2.wp_proof`. -/
 def GryffParticipant.HandleRead2.spec : Prop :=
-  ∀ (pa : Loc) (ip : GoInterface) (k : Fin 3) (V : w64 → IProp GF) (s s' : RState) (o1 : Out)
+  ∀ (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (V : w64 → IProp GF) (s s' : RState) (o1 : Out)
      (m : model.Read2ProxiedM) (gv : src.gryffproto.ValTag) (uid : w64) (hv : vtOf gv = m.vt)
      (hstep : model.stepRead2 s m = .ok (s', [o1])),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
@@ -83,7 +85,7 @@ def GryffParticipant.HandleRead2.spec : Prop :=
 
 /-- The triple of `H1/Parti.lean`'s `GryffParticipant.HandleRead1.wp_proof`. -/
 def GryffParticipant.HandleRead1.spec : Prop :=
-  ∀ (pa : Loc) (ip : GoInterface) (k : Fin 3) (V : w64 → IProp GF) (s s' : RState) (o1 : Out)
+  ∀ (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (V : w64 → IProp GF) (s s' : RState) (o1 : Out)
      (m : model.Read1ProxiedM) (dp vp : Loc) (gd : src.gryffproto.Dep)
      (gv : src.gryffproto.ValTag) (hd : depOf gd = m.d) (hv : vtOf gv = m.vt)
      (hid : s.id = rid32 k) (hstep : model.stepRead1 s m = .ok (s', [o1])),
@@ -97,7 +99,7 @@ def GryffParticipant.HandleRead1.spec : Prop :=
 
 /-- The triple of `H1/Parti.lean`'s `GryffParticipant.HandleWrite1.wp_proof`. -/
 def GryffParticipant.HandleWrite1.spec : Prop :=
-  ∀ (pa : Loc) (ip : GoInterface) (k : Fin 3) (V : w64 → IProp GF) (s s' : RState)
+  ∀ (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (V : w64 → IProp GF) (s s' : RState)
      (outs : List Out) (m : model.Write1ProxiedM) (val : w64) (n : w32) (dp mp : Loc)
      (gd : src.gryffproto.Dep) (gmt : src.gryffproto.Tag) (hd : depOf gd = m.d)
      (hid : s.id = rid32 k) (hstep : model.stepWrite1 s m = .ok (s', outs)),

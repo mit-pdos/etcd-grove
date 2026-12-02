@@ -21,6 +21,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -65,7 +67,7 @@ theorem wp_newWrite (rid cid : w32) (key v : w64) (dp : Loc) (n : w32) (mt : Loc
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
 theorem GryffCoordinator.StartWrite.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
+    (k : Fin model.nR) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (rid cid : w32) (v : w64) (dp w : Loc) (gd : src.gryffproto.Dep)
     (hid : s.id = rid32 k)
     (hstep : model.stepR k s (.write rid cid 0 v (depOf gd)) = .ok (s', outs)) :

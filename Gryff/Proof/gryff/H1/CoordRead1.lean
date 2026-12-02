@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -122,7 +124,7 @@ theorem readOpRep_mk2 (ρ : Repl2Names) (p : Loc) (X : ReadOp) (g : src.gryffcom
   exact readOpRep_mk ρ p X g op w gd gm hX
 
 /-- Close `coordOwn` with the read op stored back (`r1Put`). -/
-theorem coordOwn_close_r1 (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin 3)
+theorem coordOwn_close_r1 (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR)
     (s : RState) (read : ReadOp) (m : model.Read1ReplyM) (X : ReadOp)
     (ropsR wopsR orR mtR fkR : Loc) (arS : GoSlice) (rm : GMap w64 Loc) (p : Loc)
     (hp : rm !! model.shiftInts m.requestId m.clientId = some p)
@@ -190,7 +192,7 @@ macro "wp_printfT " H:ident : tactic => `(tactic| (
 set_option maxHeartbeats 1600000 in
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
 theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
+    (k : Fin model.nR) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (m : model.Read1ReplyM) (vp : Loc) (gv : src.gryffproto.ValTag) (hv : vtOf gv = m.vt)
     (hid : s.id = rid32 k)
     (hstep : model.stepR k s (.msg (.read1Reply m)) = .ok (s', outs)) :
@@ -576,15 +578,16 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
               "Hrcap" ∷ ownSliceCap w32 rsl (DFrac.own 1) ∗ "c" ∷ c_ptr ↦ co ∗
               "read" ∷ read_ptr ↦ p ∗ "Hp" ∷ p ↦ g3 ∗
               "Hrws" ∷ g3.replicasWithMaxTag' ↦* (r1B s read m).replicasWithMaxTag ∗
-              "%Hi" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ 3⌝ : IProp GF) $$ [i replicas Hrsl Hrcap c read Hp Hrws]
+              "%Hi" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ model.nR⌝ : IProp GF) $$ [i replicas Hrsl Hrcap c read Hp Hrws]
           · iexists W32 0, rsl0
             rw [show r2After (r1B s read m).replicasWithMaxTag (W32 0) = [] from rfl]
             iframe i replicas Hrsl Hrcap c read Hp Hrws
-            ipureintro; decide
+            ipureintro; simp
           wp_for HI
           wp_if_destruct
-          · have hc : sint.Z iv < 3 := by
-              simp only [model.nR_three_int] at Hif; word -- transitional (GrN.three)
+          · have hc : sint.Z iv < model.nR := by
+              have := Hif; simp only [sint_W32_sint_W64_nR] at this; exact this
+            have := model.nR_le_three
             ihave HJ : (∃ jv : w64, "j" ∷ j_ptr ↦ jv ∗ "send" ∷ send_ptr ↦ true ∗
                 "read" ∷ read_ptr ↦ p ∗ "Hp" ∷ p ↦ g3 ∗
                 "Hrws" ∷ g3.replicasWithMaxTag' ↦* (r1B s read m).replicasWithMaxTag ∗
@@ -644,11 +647,10 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
               rw [r2After_succ _ _ Hi.1 hc, hct]
               iframe
               ipureintro; word
-          have hi3 : iv = W32 3 := by
-            simp only [model.nR_three_int] at Hif; word -- transitional (GrN.three)
-          subst hi3
-          rw [r2After_three]
-          have hrepl : ([0, 1, 2] : List w32).filter
+          have hi3 : sint.Z iv = model.nR := by
+            have := Hif; simp only [sint_W32_sint_W64_nR] at this; omega
+          rw [r2After_end _ _ hi3]
+          have hrepl : model.replicaIds.filter
               (fun i => !((r1B s read m).replicasWithMaxTag.contains i)) =
               r2Reps (r1C (r1B s read m)) := by
             simp only [r2Reps, hC9]
@@ -660,11 +662,15 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
           · stats_key
           · iframe Hstats
           have hl3 : (r2Reps (r1C (r1B s read m))).length ≤ 3 := by
-            unfold r2Reps; exact Nat.le_trans (List.length_filter_le _ _) (by decide)
-          have hlen : W64 (model.nR : Int) - rsl.len = 3 - BitVec.ofNat 64 (r2Reps (r1C (r1B s read m))).length := by
+            unfold r2Reps
+            exact Nat.le_trans (List.length_filter_le _ _) (by rw [replicaIds_length]; exact model.nR_le_three)
+          have hlen : W64 (model.nR : Int) - rsl.len =
+              BitVec.ofNat 64 model.nR - BitVec.ofNat 64 (r2Reps (r1C (r1B s read m))).length := by
             rw [Hrl.1]
             have h0 := Hrl.2
-            simp only [sint.nat, sint.Z, model.nR_three_int] at *
+            rw [show W64 (model.nR : Int) = BitVec.ofNat 64 model.nR from BitVec.ofInt_natCast ..]
+            congr 1
+            simp only [sint.nat, sint.Z] at *
             word
           have hs2 : sendsTo (r2Reps (r1C (r1B s read m)))
               (.read2 (read2Msg k (r2Y (r1C (r1B s read m))) rv)) = some outs := by

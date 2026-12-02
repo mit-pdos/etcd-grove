@@ -203,7 +203,7 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
     rw [f10, hrep'.1]
     simp only [Bool.not_false]
     wp_auto
-    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 3) (W64 2) + W64 1)) : w32) = 2 := by decide
+    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1)) : w32) = 2 := by rw [sdiv_nR_two]; decide
     rw [e2, f9]
     have hge : decide (sint.Z (2 : w32) ≤ sint.Z (lb.numReplicasExecuted + W32 1)) = true := by
       have := hrep'.2; simp only [model.sge, model.sle] at this; exact this
@@ -294,7 +294,7 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
     · iapply coordOwn_congr ρ co _ k s _ ho5 ho6 ho7 ho8 $$ Hcoord
     · ipureintro; rw [ho1]; exact Hid
   · -- no reply
-    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 3) (W64 2) + W64 1)) : w32) = 2 := by decide
+    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1)) : w32) = 2 := by rw [sdiv_nR_two]; decide
     rw [f10]
     cases hrc : lb.repliedClient
     have hge : decide (sint.Z (2 : w32) ≤ sint.Z (lb.numReplicasExecuted + W32 1)) = false := by

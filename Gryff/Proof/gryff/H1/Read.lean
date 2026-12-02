@@ -21,6 +21,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -31,7 +33,7 @@ variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleRead2_int (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.wp_HandleRead2_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (gv : src.gryffproto.ValTag) (rid cid : w32) (uid : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
@@ -64,7 +66,7 @@ def depVt (vt : model.ValTag) (gd : src.gryffproto.Dep) : model.ValTag :=
   if 0 ≤ sint.Z gd.Key' then ovw vt gd.Vt'.V' (tagOf gd.Vt'.T') else vt
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleRead1_int (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.wp_HandleRead1_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (dp vp : Loc) (gd : src.gryffproto.Dep) (gv : src.gryffproto.ValTag)
     (rid cid coord : w32) (hd : 0 ≤ sint.Z gd.Key' → gd.Key' = W64 0) :
