@@ -38,6 +38,13 @@ noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
+
+namespace memberCrash
+/-- The namespace of a generation's generation slot (`memberGenSlot`, `MemberKeepSlot.lean`): here, as the boot
+law's mask leaves it out. -/
+def memberGenN : Namespace := nroot.@"memberGenSlot"
+end memberCrash
+
 namespace etcd_dist
 
 open Iris Iris.BI go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
@@ -72,11 +79,15 @@ in both, the KV names agree with the cluster's (`kvCongr`).
 To be proved from `memberBoot_of_slice` (`etcdstart/AllocN.lean:360`) and `memberRestartFacts_alloc`
 (`etcdstart/Restart.lean:226`). **Note for P3:** the restart case's `kvCongr ρ.rd.kv C.γk` needs `memberRestart`
 to carry `⌜kvCongr ρo.rd.kv C.γk⌝` (a pure row; `restartNames` keeps it), which T7's crash law then gives from
-`memberKeepR`'s names (`k.ρo`); today neither carries it. -/
+`memberKeepR`'s names (`k.ρo`); today neither carries it.
+**Its mask** (P4-20, decided by etcd-grove-03): `⊤ \ ↑memberCrash.memberGenN`, so that the run updates with the
+generation slot open (the slot holds `memberGen` until the keep slot is allocated, for a crash in between). Not
+any mask: the restart's names open the identifier cluster's invariant (`memberRestartFacts_alloc`, at a mask
+holding `idClusterN`). -/
 abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     Prop :=
   memberClOk C →
-  ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤}=∗
+  ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤ \ ↑memberCrash.memberGenN}=∗
     (∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (r : GName),
         ⌜kvCongr ρ.rd.kv C.γk⌝ ∗
         etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id false .none ∗ wal.bootRes cfg) ∨

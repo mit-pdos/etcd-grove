@@ -161,8 +161,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   icases Hg with ⟨#Hcf, Hg⟩
   -- the generation slot (P4-16), its token to the crash handler
   imod token_alloc (GF := etcdDistGF) with ⟨%γh, Htkh⟩
+  -- (P4-19) the run's token, which the booted arm holds, so that the run's opening excludes that arm
+  imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
   imod inv_alloc memberCrash.memberGenN ⊤ (iprop(memberGen (memberClD c d boot) (memberCfgD d i) (memberIdD d i) ∨
-    (£ 1 ∗ ∃ (γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
+    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
       srvKeepInv (lctx := lctx) (memberClD c d boot).γ (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
         (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
         (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
@@ -170,7 +172,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh))) $$ [Hg] with #Hslot
   · inext; ileft; iunfold memberGen; iframe Hcf Hg
   imodintro
-  isplitl [Htok Hgs]
+  isplitl [Htok Hgs Htkb]
   · -- the run (P4-16: the remaining goal): the generation slot holds `memberGen`; the boot opens it at the step
     -- that runs `hboot` and allocates the keep slot, and closes it at the booted arm (`notes/etcd-crash-t7.md`
     -- § "P4-12"'s plan, § "P4-15" (b))
@@ -189,8 +191,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
     let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d i ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
-      memberCrash.memberGenSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh
-        ⟨fl, lctx, nh, gs, th, cr⟩)
+      memberCrash.memberGenSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh γb
+        ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γb)
     -- P4's remaining goal (P4-17): `MainLogger(cv, lg)` at a well-formed deployment from `Rg` (P4-12's plan:
     -- `MainLogger.wp_runC true γl` at a fresh `γl`, the `NewServer` step `nsStepC` through the generation slot)
     have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
@@ -213,7 +215,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       have Hlm : (c.view false).kv.lm = .none := Hcok.2.2.2.2.2.2.2.2.2.1
       wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
       iunfold Rg at HRg
-      icases HRg with ⟨#Hdf, Hcf', Hslot'⟩
+      icases HRg with ⟨#Hdf, Hcf', Hslot', Htkb⟩
       iunfold memberDistFacts at Hdf
       icases Hdf with ⟨#Hpaf, #Hat⟩
       -- a fresh lessor name and its slot (lessor option (3))
@@ -243,7 +245,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
       -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNS`, close at booted)
       ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true γl cv lg (d.members.map peerOf)
-          c.γ d (memberIdD d i) .none (c.view false) $$ [Hlh Hls Hcf' Hslot']
+          c.γ d (memberIdD d i) .none (c.view false) $$ [Hlh Hls Hcf' Hslot' Htkb]
       · sorry
       iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_proofEnv)
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
@@ -256,7 +258,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       iexact HΦ
     wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜d.WellFormed⌝ -∗ Rg) v d i
         (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v d i m lg hm Hfips
-          (hML lg))) $$ [Htok]
+          (hML lg))) $$ [Htok Htkb]
     · iframe; iframe #
       iintro -
       iunfold Rg
@@ -265,13 +267,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       · iexact Hdf
       isplitr
       · iexact Hcf
+      iframe Htkb
       iunfold memberCrash.memberGenSlot
       iexact Hslot
     ipureintro
     rfl
   -- the crash handler: the generation slot's step (`memberKeepS_of_genSlot`), then the crash law
   iintro %L' %V' #Hcr Hosi Hrest Hic Hgs' Hlc
-  imod memberCrash.memberKeepS_of_genSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh
+  imod memberCrash.memberKeepS_of_genSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh γb
     ⟨fl, lctx, nh, gs, th, cr⟩ $$ [Hcf Hlc Hcr Htkh] with ⟨Hlc, Hk⟩
   · iframe Hlc Hcr Htkh
     isplitl []
