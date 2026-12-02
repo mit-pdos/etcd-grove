@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff", "Hraft", "QuePaxa"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff", "Hraft", "QuePaxa"]
 
 # Threads per `lean` (notes/STATUS.md, "Build performance (2026-12-02)"): Lake runs `LEAN_NUM_THREADS`
 # compiles at once (default: the cores), but `lean` ignores that variable and starts a thread pool of
@@ -148,12 +148,9 @@ globs = ["Net.+"]
 name = "KvRaft"
 globs = ["KvRaft.+"]
 
-# The dsverify kits ported onto the net extension (notes/dsverify-net-port-plan.md, phase 6;
-# notes/dsv-paxos.md): each kit's Go (etc/goose.py's project dsv-<kit>) and proof, over the part
-# Net's `net` and remote, the main tree's lintest and porcupine. Nothing outside Dsverify imports it.
-[[lean_lib]]
-name = "Dsverify"
-globs = ["Dsverify.+"]
+# (Until 2026-12-02 a `lean_lib Dsverify` held the dsverify kits ported onto the net extension,
+# notes/dsverify-net-port-plan.md, phase 6; every kit has since become a part of its own, quepaxa last,
+# etcd-grove#76, and the directory is gone.)
 
 # vr (notes/vr-plain-plan.md): a key-value store replicated by go-vsr (Viewstamped Replication), its
 # Go (etc/goose.py's project vr: the fork and our driver, examples/dsverify/vr) and proof, over the
