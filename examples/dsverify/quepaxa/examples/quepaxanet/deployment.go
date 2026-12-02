@@ -1,6 +1,10 @@
 package quepaxanet
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/mit-pdos/etcd-grove/examples/lib/scw"
+)
 
 // The deployment, as every machine's program receives it (vr's and hraftnet's pattern): one value,
 // checked first by every program (WellFormed), which returns at once if the check fails. So the
@@ -90,7 +94,8 @@ func (d Deployment) Addrs() []string {
 }
 
 // WellFormed says whether d is a deployment the system runs: MinServers to MaxServers servers, at least
-// one client, len(Servers) * len(Clients) * K below MaxSlots; every address (Addrs) valid (AddrOk)
+// one client, len(Servers) * len(Clients) * K below MaxSlots; every address (Addrs) valid (scw.AddrOk, the net extension's addrOk:
+// a canonical a.b.c.d:p, the first octet 1-223, the port outside Linux's ephemeral range)
 // and distinct from the others; each server's recorder on its proxy's host; and the port of each
 // server's proxy and recorder the port of no other address (they listen there on every local
 // address: in the net extension, a wildcard listener takes every valid address with its port,
@@ -105,7 +110,7 @@ func WellFormed(d Deployment) bool {
 	all := d.Addrs()
 	seen := make(map[string]bool)
 	for _, a := range all {
-		if !AddrOk(a) || seen[a] {
+		if !scw.AddrOk(a) || seen[a] {
 			return false
 		}
 		seen[a] = true
@@ -129,41 +134,9 @@ func portAlone(as []string, w string) bool {
 	return true
 }
 
-// AddrOk is the net extension's addrOk (Lean: Net.addrOk): a canonical a.b.c.d:p, the first octet
-// 1-223, the port 1-65535 outside Linux's ephemeral range. hraftnet's AddrOk's code (itself
-// etcd/dist's deployment.AddrOk's), copied with its decimal helper, so that its proof is reused.
-// (On such a string grpc's Dial resolves the target through passthrough to itself, and QuePaxa's
-// IP + ":" + port gives the string back.)
-func AddrOk(a string) bool {
-	var parts [5]string
-	n := 0
-	start := 0
-	for i := 0; i <= len(a); i++ {
-		end := i == len(a)
-		if end || a[i] == '.' || a[i] == ':' {
-			// three dots, then one colon, in that order
-			if n >= 5 || (!end && a[i] == '.' && n >= 3) || (!end && a[i] == ':' && n != 3) || (end && n != 4) {
-				return false
-			}
-			parts[n] = a[start:i]
-			n++
-			start = i + 1
-		}
-	}
-	var v [5]uint64
-	for i := 0; i < 5; i++ {
-		x, ok := decimal(parts[i], 65535)
-		if !ok {
-			return false
-		}
-		v[i] = x
-	}
-	return 1 <= v[0] && v[0] < 224 && v[1] <= 255 && v[2] <= 255 && v[3] <= 255 &&
-		1 <= v[4] && (v[4] < 32768 || 60999 < v[4])
-}
-
 // decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
-// zero), at most max; false otherwise.
+// zero), at most max; false otherwise. (scw's decimal, copied for port; scw.Decimal, exported on
+// lean since, replaces it once this branch has it.)
 func decimal(s string, max uint64) (uint64, bool) {
 	if len(s) == 0 || len(s) > 5 || (len(s) > 1 && s[0] == '0') {
 		return 0, false
