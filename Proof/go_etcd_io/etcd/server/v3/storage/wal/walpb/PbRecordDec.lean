@@ -212,6 +212,40 @@ theorem known_rec (num wt : Nat) :
     Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
   constructor <;> intro h <;> omega
 
+/-! ## `recStep` field by field (`PbModelDecodeField`'s cases) -/
+
+theorem recStep_typ (c : RecC) (bs : List w8) :
+    recStep c 1 0 bs =
+      (Wire.readVarint bs).map fun p => ({ c with typ := some (BitVec.ofNat 64 p.1) }, p.2) := by
+  unfold recStep
+  simp only [show Wire.known recSchema 1 0 = true by decide, ite_true, Wire.readKnown]
+  cases Wire.readVarint bs <;> simp [recApplyK, Wire.lastVarint, Wire.lastLen]
+
+theorem recStep_crc (c : RecC) (bs : List w8) :
+    recStep c 2 0 bs =
+      (Wire.readVarint bs).map fun p => ({ c with crc := some (BitVec.ofNat 32 p.1) }, p.2) := by
+  unfold recStep
+  simp only [show Wire.known recSchema 2 0 = true by decide, ite_true, Wire.readKnown]
+  cases Wire.readVarint bs <;> simp [recApplyK, Wire.lastVarint, Wire.lastLen]
+
+theorem recStep_data (c : RecC) (bs : List w8) :
+    recStep c 3 2 bs = (Wire.readLen bs).map fun p => ({ c with data := some p.1 }, p.2) := by
+  unfold recStep
+  simp only [show Wire.known recSchema 3 2 = true by decide, ite_true, Wire.readKnown]
+  cases Wire.readLen bs <;> simp [recApplyK, Wire.lastVarint, Wire.lastLen]
+
+theorem recStep_unknown (c : RecC) (num wt : Nat) (bs : List w8)
+    (h : ¬ ((num = 1 ∧ wt = 0) ∨ (num = 2 ∧ wt = 0) ∨ (num = 3 ∧ wt = 2))) :
+    recStep c num wt bs =
+      (Wire.skipE 10001 num wt bs).map fun r =>
+        ({ c with uf := c.uf ++ Wire.tag num wt ++ bs.take (bs.length - r.length) }, r) := by
+  unfold recStep
+  have : Wire.known recSchema num wt = false := by
+    cases hk : Wire.known recSchema num wt
+    · rfl
+    · exact absurd ((known_rec num wt).1 hk) h
+  simp only [this, Bool.false_eq_true, ite_false]
+
 end WalEnc
 
 open WalEnc
