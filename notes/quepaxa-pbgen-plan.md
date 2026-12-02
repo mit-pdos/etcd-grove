@@ -154,3 +154,10 @@ allowed) would call the generated `PbModel*` methods directly, always built.
   status and health messages (`Status.Proto()`'s `Clone`). QuePaxa's tested paths do not reach them,
   but a proof over the model must exclude it.
 - pbgen's documented deviations (error values, slice capacities) stay its trusted claim.
+
+## 8. Decision (2026-12-02, Upamanyu via coordinator-E, #82 7339743659)
+
+**Follow #37**, with no QuePaxa-only mechanism. quepaxa lands with its 8 message axioms as they are on
+`quepaxa-port`, and #37's S3 and #81's codec group K retire them later. The `pbdesc` narrowing comes
+back to Upamanyu, with its diff, a review and a `pbgenrand` case, when S3 reaches QuePaxa's messages.
+Not now.
