@@ -38,8 +38,7 @@ The same for `MainWitness()` (2026-10-21, W4: the cluster of two voters and a wi
 - **The Go semantics** is a parameter, as in every Perennial result: `GoGlobalContext`,
   `GoLocalContext`, `go.Semantics`, the package assumptions `raft_kvwitness.Assumptions` (every name's
   translated body or Perennial's trusted model, the struct layouts, recursively for the
-  imports), and the model of `log.New` (the class `log.NewModel`, `Proof/log/NewModel.lean`), which
-  raft's initialization needs. These are the theorems' only hypotheses besides `Main`'s spec (in
+  imports). These are the theorems' only hypotheses besides `Main`'s spec (in
   `kv_adequate_of`; `AdequacyLinked.lean` discharges it) and the execution's length. (Until the
   2026-11-11 round-3 docs fix, this header also listed `context`'s two method-set facts
   `ErrorStringIsError` and `DeadlineExceededIsError`. They are no longer hypotheses and no longer
@@ -76,17 +75,16 @@ iris-lean's non-atomic invariants at slot 11 (the counter's). Every other slot i
 functor. -/
 def kvGF : BundledGFunctors := fun i =>
   match i with
-  | 0 => ⟨AllURF, inferInstance⟩
-  | 1 => ⟨InvMapF, inferInstance⟩
-  | 2 => ⟨constOF CoPsetDisjL, inferInstance⟩
-  | 3 => ⟨constOF (DisjointLeibnizSet PosSet), inferInstance⟩
-  | 4 => ⟨Auth.AuthURF (constOF Credit), inferInstance⟩
-  | 5 => ⟨constOF (NaHeapUR Loc val), inferInstance⟩
-  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id)),
-          inferInstance⟩
-  | 7 => ⟨GhostVarF (GMap GoString Bool), inferInstance⟩
-  | 11 => ⟨NaInvF, inferInstance⟩
-  | _ => ⟨constOF Unit, inferInstance⟩
+  | 0 => ⟨AllURF⟩
+  | 1 => ⟨InvMapF⟩
+  | 2 => ⟨constOF CoPsetDisjL⟩
+  | 3 => ⟨constOF (DisjointLeibnizSet PosSet)⟩
+  | 4 => ⟨Auth.AuthURF (constOF Credit)⟩
+  | 5 => ⟨constOF (NaHeapUR Loc val)⟩
+  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id))⟩
+  | 7 => ⟨GhostVarF (GMap GoString Bool)⟩
+  | 11 => ⟨NaInvF⟩
+  | _ => ⟨constOF Unit⟩
 
 /-- The universal camera at slot 0 (not an instance: under a `HeapGS` the `AllG` is the one
 it carries, `GooseGlobalGS.gooseAllG`). -/
@@ -166,6 +164,14 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.raft.v3.confchange, isPkgInit pkg_id.go_etcd_io.raft.v3.confchange),
    (pkg_id.math.big, isPkgInit pkg_id.math.big),
    (pkg_id.crypto.rand, isPkgInit pkg_id.crypto.rand),
+   (pkg_id.crypto.internal.rand, isPkgInit pkg_id.crypto.internal.rand),
+   (pkg_id.crypto.internal.fips140.drbg, isPkgInit pkg_id.crypto.internal.fips140.drbg),
+   (pkg_id.crypto.internal.sysrand, isPkgInit pkg_id.crypto.internal.sysrand),
+   (pkg_id.crypto.internal.fips140, isPkgInit pkg_id.crypto.internal.fips140),
+   (pkg_id.crypto.internal.fips140deps.godebug, isPkgInit pkg_id.crypto.internal.fips140deps.godebug),
+   (pkg_id.crypto.internal.boring, isPkgInit pkg_id.crypto.internal.boring),
+   (pkg_id.crypto.internal.boring.sig, isPkgInit pkg_id.crypto.internal.boring.sig),
+   (pkg_id.hash, isPkgInit pkg_id.hash),
    (pkg_id.bytes, isPkgInit pkg_id.bytes),
    (pkg_id.time, isPkgInit pkg_id.time),
    (pkg_id.os, isPkgInit pkg_id.os),
@@ -218,8 +224,8 @@ assumptions (the translated bodies behind the store's and its imports' names) an
 bundle `kvGF` provides iris-lean's non-atomic invariants (`NaInvG`). -/
 theorem kv_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel]
     (wp_Main : kvMainSpec)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n < 2 ^ 63) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -233,7 +239,7 @@ theorem kv_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
   letI : HeapGS .hasLC kvGF := heapWith hG lctx
   have Hbound : receiptBound kvGF ≤ 2 ^ 63 := by rw [HN]; omega
   unfold progOk0
-  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.wp_initialize' _ getIsPkgInit_kv, ?_⟩
+  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.wp_initialize' hfips _ getIsPkgInit_kv, ?_⟩
   iintro #Hpkg -
   ihave #Hcc : context.isClosedchanInit (GF := kvGF) $$ []
   · iapply context.isClosedchanInit_of_init
@@ -255,8 +261,8 @@ spec: `kv_adequate_of` for `kvProgramWitness` (the store package's initializatio
 the same randomized test, and a panic unless porcupine answers `Ok`). -/
 theorem kv_witness_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel]
     (wp_MainWitness : kvMainWitnessSpec)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n < 2 ^ 63) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -270,7 +276,7 @@ theorem kv_witness_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
   letI : HeapGS .hasLC kvGF := heapWith hG lctx
   have Hbound : receiptBound kvGF ≤ 2 ^ 63 := by rw [HN]; omega
   unfold progOk0
-  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.wp_initialize' _ getIsPkgInit_kv, ?_⟩
+  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.wp_initialize' hfips _ getIsPkgInit_kv, ?_⟩
   iintro #Hpkg -
   ihave #Hcc : context.isClosedchanInit (GF := kvGF) $$ []
   · iapply context.isClosedchanInit_of_init

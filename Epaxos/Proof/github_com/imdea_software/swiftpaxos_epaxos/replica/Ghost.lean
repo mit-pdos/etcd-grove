@@ -23,7 +23,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -59,7 +62,7 @@ theorem dialTok_fwNames (γ : EpNames) (id : Nat) (ns : FwNames) :
     dialTok (GF := GF) γ id id ==∗ fwNames γ id ns := by
   rw [dialTok_unseal]; unfold dialTokDef fwNames dghostVar
   iintro H
-  haveI : CMRA.Exclusive (DFracAgree.mk (DFrac.own (1 : Qp)) (encodeO (none : Option w64))) :=
+  haveI : ORA.Exclusive (DFracAgree.mk (DFrac.own (1 : Qp)) (encodeO (none : Option w64))) :=
     DFracAgree.mk_exclusive
   imod own_update _ _ (DFracAgree.mk (DFrac.own 1) (encodeO (some ns)))
     (.exclusive (DFracAgree.mk_valid.mpr DFrac.valid_own_one)) $$ H with H

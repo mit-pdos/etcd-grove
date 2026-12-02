@@ -10,7 +10,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ru
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model
@@ -61,17 +64,17 @@ theorem ownConflictRow_init (m : GoMap) :
 /-- The heap image of the initial state `RState.init i` from the fields `New` fills. -/
 theorem ownRep_init (γ : EpNames) (i : Nat) (r rr st : Loc)
     (iss crt cut eut cfs ls lp : GoSlice) (msk : GoMap) (rows : List GoSlice) (cms : List GoMap)
-    (hrows : rows.length = 5) (hcms : cms.length = 5) :
+    (hrows : rows.length = nR) (hcms : cms.length = nR) :
     efld r go!"InstanceSpace" ↦□ iss ∗ iss ↦*□ rows ∗
       ([∗list] row ∈ rows, row ↦* List.replicate MAX_INSTANCE (null : Loc)) ∗
-      efld r go!"crtInstance" ↦□ crt ∗ crt ↦* List.replicate 5 (W32 (-1)) ∗
-      efld r go!"CommittedUpTo" ↦□ cut ∗ cut ↦* List.replicate 5 (W32 (-1)) ∗
-      efld r go!"ExecedUpTo" ↦□ eut ∗ eut ↦* List.replicate 5 (W32 (-1)) ∗
+      efld r go!"crtInstance" ↦□ crt ∗ crt ↦* List.replicate nR (W32 (-1)) ∗
+      efld r go!"CommittedUpTo" ↦□ cut ∗ cut ↦* List.replicate nR (W32 (-1)) ∗
+      efld r go!"ExecedUpTo" ↦□ eut ∗ eut ↦* List.replicate nR (W32 (-1)) ∗
       efld r go!"conflicts" ↦□ cfs ∗ cfs ↦*□ cms ∗
       ([∗list] m ∈ cms, m ↦$ (∅ : GMap w64 Loc)) ∗
       efld r go!"maxSeqPerKey" ↦□ msk ∗ msk ↦$ (∅ : GMap w64 w32) ∗
-      efld r go!"lastScan" ↦□ ls ∗ ls ↦* List.replicate 5 (W32 (-1)) ∗
-      efld r go!"lastPut" ↦□ lp ∗ lp ↦* List.replicate 5 (W32 (-1)) ∗
+      efld r go!"lastScan" ↦□ ls ∗ ls ↦* List.replicate nR (W32 (-1)) ∗
+      efld r go!"lastPut" ↦□ lp ∗ lp ↦* List.replicate nR (W32 (-1)) ∗
       efld r go!"maxSeq" ↦ W32 0 ∗ efld r go!"IsLeader" ↦ false ∗
       efld r go!"maxRecvBallot" ↦ W32 (-1) ∗
       efld r go!"Replica" ↦□ rr ∗ fld rr go!"State" ↦□ st ∗ isState (GF := GF) st ∅ ⊢
@@ -92,7 +95,7 @@ theorem ownRep_init (γ : EpNames) (i : Nat) (r rr st : Loc)
     iapply BigSepL.bigSepL_mono ?_ $$ Hrows
     intro q row _
     exact ownRowI_init γ i q row MAX_INSTANCE rfl
-  simp only [RState.init, range_map_const, show nR = 5 from rfl]
+  simp only [RState.init, range_map_const]
   isplitl [Hcrt]
   · iexists crt; iframe Hcrtf Hcrt
   isplitl [Hcut]

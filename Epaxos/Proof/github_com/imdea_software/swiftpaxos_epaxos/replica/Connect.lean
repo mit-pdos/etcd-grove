@@ -20,7 +20,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.R
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -34,14 +37,26 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS] [io.Assumptions]
 
 /-- `New`'s initial order `(id + 1 + j) % N` is a permutation of the ids with `id` last
 (`fwPrefOwn`). -/
-theorem initOrder_perm (id n : Nat) (hn : n = 5) (hid : id < 5) :
+theorem initOrder_perm (id n : Nat) (hn : n = nR) (hid : id < nR) :
     ((List.range n).map fun (j : Nat) => W32 (((id + 1 + j) % n : Nat) : Int)).Perm
         ((List.range nRep).map fun j : Nat => W32 (j : Int)) ∧
       ((List.range n).map fun (j : Nat) => W32 (((id + 1 + j) % n : Nat) : Int))[nRep - 1]? =
         some (W32 (id : Int)) := by
   subst hn
-  unfold nRep
-  obtain _|_|_|_|_|id := id <;> first | decide | omega
+  have h5 := nR_ge
+  have hnd : ((List.range nR).map fun j => (id + 1 + j) % nR).Nodup := cyc_nodup hid (Nat.le_refl _)
+  have hsub : ∀ x ∈ (List.range nR).map (fun j => (id + 1 + j) % nR), x ∈ List.range nR := by
+    intro x hx
+    obtain ⟨j, -, rfl⟩ := List.mem_map.mp hx
+    exact List.mem_range.mpr (Nat.mod_lt _ (by omega))
+  have hperm := (List.subperm_of_subset hnd hsub).perm_of_length_le (by simp)
+  refine ⟨?_, ?_⟩
+  · have := hperm.map (fun j : Nat => W32 (j : Int))
+    simpa only [List.map_map, Function.comp_def] using this
+  · rw [List.getElem?_map, List.getElem?_range (by (try unfold nRep); omega)]
+    simp only [Option.map_some]
+    rw [show (id + 1 + (nR - 1)) % nR = id by
+      rw [show id + 1 + (nR - 1) = id + nR by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hid]]
 
 theorem lisRes_not_null (γ : EpNames) (id : Nat) (L : List GoString) (ew : GoSlice) (j : Nat)
     (c : GoInterface) (cid : Nat) (side : Bool) (rd : Loc) :
@@ -73,8 +88,10 @@ theorem replica.Replica.ConnectToPeers.spec_holds
     Hlis, Hpo⟩
   unfold repFwStart
   icases Hrfs with ⟨Hhalves, Hdials, HCWa, HRTa⟩
-  have hN : L.length = 5 := HL.1
-  have hid5 : id < 5 := by have := HL.2; omega
+  have hN : L.length = nR := HL.1
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
+  have hid5 : id < nR := by have := HL.2; omega
   unfold fwMethod
   wp_method_call
   wp_call
@@ -180,7 +197,7 @@ theorem replica.Replica.ConnectToPeers.spec_holds
     ihave #Hap := fwRO_addrProto γ L k (by omega) $$ HLf HCI
     ihave %Hal := ownSlice_len _ _ _ $$ HL0
     have hkz : sint.Z (W64 (k : Int)) = (k : Int) := by word
-    have hal : sint.Z p.addrs.len = 5 := by have h1 := Hal.1; have h2 := Hal.2; rw [hN] at h1; word
+    have hal : sint.Z p.addrs.len = nR := by have h1 := Hal.1; have h2 := Hal.2; rw [hN] at h1; word
     have hgl : L[k]? = some (L.getD k []) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
     wp_for
@@ -235,7 +252,7 @@ theorem replica.Replica.ConnectToPeers.spec_holds
     unfold clientInvs
     icases HCI' with ⟨-, #Hroles⟩
     iapply fupd_wp
-    imod peerRole_register γ ⊤ cid id k CoPset.subseteq_top $$ %(show k < id ∧ id < nRep from ⟨hk, by unfold nRep; omega⟩) Hroles
+    imod peerRole_register γ ⊤ cid id k CoPset.subseteq_top $$ %(show k < id ∧ id < nRep from ⟨hk, by ep_n; unfold nRep; omega⟩) Hroles
       Hfresh Hdk with ⟨#Hrole, #Hpc⟩
     imodintro
     have hdl : ∀ (i : Nat) (h : i < L.length), L[i]? = some (L.getD i []) := fun i h => by
@@ -471,11 +488,11 @@ theorem replica.Replica.ConnectToPeers.spec_holds
   ihave #Hph1 : fwPhase1 γ id $$ []
   · unfold fwPhase1; iexists (γk1, γk2, γp1, γp2); iframe #
   iclear Hdials Hb
-  have hrl : sint.Z p.readers.len = 5 := by have := Hlens.2.1; rw [hN] at this; exact this
-  have hrs5 : rs.length = 5 := by rw [Hrsl, hN]
-  ihave HJ : (∃ (m : Nat) (rv : Loc) (iv : w64), "i" ∷ i_ptr ↦ W64 (m : Int) ∗ "%Hm" ∷ ⌜m ≤ 5⌝ ∗
+  have hrl : sint.Z p.readers.len = nR := by have := Hlens.2.1; rw [hN] at this; exact this
+  have hrs5 : rs.length = nR := by rw [Hrsl, hN]
+  ihave HJ : (∃ (m : Nat) (rv : Loc) (iv : w64), "i" ∷ i_ptr ↦ W64 (m : Int) ∗ "%Hm" ∷ ⌜m ≤ nR⌝ ∗
       "reader" ∷ reader_ptr ↦ rv ∗ "rid" ∷ rid_ptr ↦ iv ∗
-      "Hrs" ∷ ((⌜m < 5⌝ ∗ p.readers ↦* rs ∗ phaseHalf γp2 0) ∨ (⌜m = 5⌝ ∗ phaseDone γp2)) ∗
+      "Hrs" ∷ ((⌜m < nR⌝ ∗ p.readers ↦* rs ∗ phaseHalf γp2 0) ∨ (⌜m = nR⌝ ∗ phaseDone γp2)) ∗
       "Hst" ∷ ([∗list] j ∈ List.range L.length, if m ≤ j then
         (if j = id then iprop(⌜rs.getD j null = null⌝) else readerStart γ id L p.ewma j (rs.getD j null))
         else iprop(True))) $$ [i reader rid Hrs Hstarts Hh2]
@@ -490,7 +507,7 @@ theorem replica.Replica.ConnectToPeers.spec_holds
   wp_for HJ
   rw [show sint.Z (W64 (m : Int)) = (m : Int) by word, hrl]
   wp_if_destruct
-  · have hm : m < 5 := by omega
+  · have hm : m < nR := by omega
     icases Hrs with (⟨-, Hrs, Hh2⟩ | ⟨%Hm5, -⟩)
     rotate_left
     · exfalso; omega
@@ -502,9 +519,9 @@ theorem replica.Replica.ConnectToPeers.spec_holds
       $$ [Hrs] as Hrs
     · iframe; ipureintro; simpa using hrm
     iapply fupd_wp
-    ihave Hrdx : |={⊤}=> ((⌜m + 1 < 5⌝ ∗ p.readers ↦* rs ∗ phaseHalf γp2 0) ∨
-        (⌜m + 1 = 5⌝ ∗ phaseDone γp2)) $$ [Hrs Hh2]
-    · by_cases hm5 : m + 1 = 5
+    ihave Hrdx : |={⊤}=> ((⌜m + 1 < nR⌝ ∗ p.readers ↦* rs ∗ phaseHalf γp2 0) ∨
+        (⌜m + 1 = nR⌝ ∗ phaseDone γp2)) $$ [Hrs Hh2]
+    · by_cases hm5 : m + 1 = nR
       · imod dep_deposit γk2 γp2 _ ⊤ CoPset.subseteq_top $$ Hi2 Hh2 [Hrs] with #Hd2
         · unfold fwReaders; iexists rs; iframe; ipureintro; exact Hrsl
         imodintro; iright; iframe #; ipureintro; exact hm5

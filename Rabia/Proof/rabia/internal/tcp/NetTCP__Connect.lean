@@ -425,7 +425,7 @@ theorem wp_NetTCP_accepting (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
         have Hq' : (encCmd q).length < 2 ^ 32 := by simp at Hq; omega
         ihave ⟨Hbr, Hpp⟩ := rdOwn_proto br cid true (netP γ k) _ $$ Hbr
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hpp with #Hpp
+        imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hpp with #Hpp
         imodintro
         ihave %HX := netP_read_hs γ cf k cid q Hq' $$ [$Hcf $Hpp]
         obtain ⟨X, hX, rfl⟩ := HX

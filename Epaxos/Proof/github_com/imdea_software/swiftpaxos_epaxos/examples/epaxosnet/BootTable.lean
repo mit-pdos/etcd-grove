@@ -70,7 +70,9 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `epaxosnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
+  e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
   e_internal_reflectcore : G pkg_id.internal.reflectcore = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectcore
   e_internal_reflectlite : G pkg_id.internal.reflectlite = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectlite
@@ -89,7 +91,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_bufio : G pkg_id.bufio = isPkgInit (PROP := IProp GF) pkg_id.bufio
   e_math : G pkg_id.math = isPkgInit (PROP := IProp GF) pkg_id.math
   e_iter : G pkg_id.iter = isPkgInit (PROP := IProp GF) pkg_id.iter
-  e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
   e_math_bits : G pkg_id.math.bits = isPkgInit (PROP := IProp GF) pkg_id.math.bits
   e_internal_strconv : G pkg_id.internal.strconv = isPkgInit (PROP := IProp GF) pkg_id.internal.strconv
   e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
@@ -147,13 +148,21 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_mit_pdos_etcd_grove_examples_lib_remote : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote
   e_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet : G pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
 
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
+
 theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
   And.intro h.e_internal_abi True.intro
 
+theorem wf_unsafe {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.«unsafe» G :=
+  And.intro h.e_unsafe True.intro
+
 theorem wf_internal_gomodel {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.gomodel G :=
-  And.intro h.e_internal_gomodel True.intro
+  And.intro h.e_internal_gomodel ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_reflectcore {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.reflectcore G :=
@@ -222,10 +231,6 @@ theorem wf_math {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_iter {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.iter G :=
   And.intro h.e_iter True.intro
-
-theorem wf_unsafe {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.«unsafe» G :=
-  And.intro h.e_unsafe True.intro
 
 theorem wf_math_bits {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.bits G :=
@@ -313,7 +318,7 @@ theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_log {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.log G :=
-  And.intro h.e_log ⟨wf_sync h, True.intro⟩
+  And.intro h.e_log ⟨wf_io h, wf_sync h, wf_sync_atomic h, True.intro⟩
 
 theorem wf_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.http.internal.ascii G :=
@@ -449,17 +454,27 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet G :=
-  And.intro h.e_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet ⟨wf_bufio h, wf_encoding_binary h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_time h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_epaxos_config h, wf_github_com_imdea_software_swiftpaxos_epaxos_dlog h, wf_github_com_imdea_software_swiftpaxos_epaxos_epaxos h, wf_github_com_imdea_software_swiftpaxos_epaxos_master h, wf_github_com_imdea_software_swiftpaxos_epaxos_replica_defs h, wf_github_com_imdea_software_swiftpaxos_epaxos_state h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_anishathalye_porcupine h, wf_errors h, True.intro⟩
+  And.intro h.e_github_com_imdea_software_swiftpaxos_epaxos_examples_epaxosnet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_bufio h, wf_encoding_binary h, wf_math_rand h, wf_net h, wf_net_http h, wf_net_rpc h, wf_time h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_epaxos_config h, wf_github_com_imdea_software_swiftpaxos_epaxos_dlog h, wf_github_com_imdea_software_swiftpaxos_epaxos_epaxos h, wf_github_com_imdea_software_swiftpaxos_epaxos_master h, wf_github_com_imdea_software_swiftpaxos_epaxos_replica_defs h, wf_github_com_imdea_software_swiftpaxos_epaxos_state h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_github_com_anishathalye_porcupine h, wf_errors h, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.abi ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_abi) True.intro
 
+theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.«unsafe» (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.«unsafe» ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_unsafe) True.intro
+
 theorem wfO_internal_gomodel {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.gomodel (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.gomodel ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_gomodel) True.intro
+    h.e_internal_gomodel) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_reflectcore {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.reflectcore (gOff S G) :=
@@ -545,11 +560,6 @@ theorem wfO_iter {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.iter (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.iter ∉ ownedPkgs) (hS _ hm))).trans
     h.e_iter) True.intro
-
-theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.«unsafe» (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.«unsafe» ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_unsafe) True.intro
 
 theorem wfO_math_bits {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.bits (gOff S G) :=
@@ -659,7 +669,7 @@ theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_log {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.log (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.log ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_log) ⟨wfO_sync h S hS, True.intro⟩
+    h.e_log) ⟨wfO_io h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
 theorem wfO_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.http.internal.ascii (gOff S G) :=

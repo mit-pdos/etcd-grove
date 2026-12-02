@@ -233,7 +233,7 @@ theorem msgF3_of_ne (γ : RaftNames) (m : Msg) (h : m.ty ≠ .app ∧ m.ty ≠ .
   split
   · rename_i h'; exact absurd h' h.1
   · rename_i h'; exact absurd h' h.2
-  · iempintro
+  · itrivial
 
 /-- (2026-11-30, #66 tier 2, T2 stage 2) An acknowledgement of a non-zero index holds its fragment. -/
 theorem isAcked_ackFrag (γ : RaftNames) (v t i : w64) (hi : uint.Z i ≠ 0) :

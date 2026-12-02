@@ -17,6 +17,39 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
+
+- **Limitation.** `structFieldRef_step'` needs `TypeRepr t V` of the struct; instance search finds it as
+  `IntoValTyped.type_repr` of `underlying_to_into_val_typed` over the struct's generated
+  `<S>_into_val_typed`, which is built from every field's `IntoValTyped`. When one field has a type Goose
+  does not translate (its instances `sorry -- axiomatized type`), a proof that only loads another field
+  depends on `sorryAx`. Seen in `grpc.DialContext.wp_proof` (`ClientConn.parsedTarget : resolver.Target`).
+- **Workaround.** `attribute [-instance] <S>.<S>_into_val_typed` in the proof's section: search then takes
+  the package's `<S>.type_repr` assumption (`go.type_repr_underlying`), which needs no field instance
+  (`Proof/google_golang_org/grpc/DialContext.lean`).
+- **Proposed change.** Generate a direct `TypeRepr` instance per struct (from the package's
+  `type_repr` assumption) with a priority above the `IntoValTyped` route, or give `type_repr` of
+  `underlying_to_into_val_typed` a lower priority, so a field load never goes through the field instances.
+- **Status.** Open.
+
+### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
+
+- **Limitation.** Under Lean v4.36.0 (Perennial `b00b88f6a` and later), the proof term `wp_auto` builds
+  for the field loads and compares of a function that reads fields off a *whole* struct points-to
+  (`l ↦ {...}`) takes the kernel longer than any heartbeat budget ("(kernel) deterministic timeout" at
+  200k to 4M heartbeats, still unfinished after 15 min at `maxHeartbeats 0`); elaboration is fine. Seen in
+  Epaxos `master/BtlReply.lean`, `replica.defs.UpdateBeTheLeaderReply.wp_proof` (two `int32` field loads,
+  each compared with `int32(-2)`); `wp_auto; sorry` still times out in the kernel, `wp_alloc_auto; sorry`
+  does not. It checked in seconds under v4.34.1.
+- **Workaround.** Split the points-to into its field points-tos first (`iStructNamed Hl`, after recording
+  `typedPointsto_not_null`), run `wp_auto` on the fields, and join them back for the post
+  (`typedPointsto_combine _ _ _ Hnn`, `simp only [TypedPointsto.typedPointstoDef]`, `iframe`): the file
+  checks in seconds (`150fb5b895`).
+- **Proposed change.** Find which step of `wp_auto`'s struct-field load path (the typed points-to split it
+  does itself, or the field-address terms) the 4.36 kernel reduces expensively, and make its proof term
+  cheap to check; no minimal repro yet (the next step: an `example` on the load step alone).
+- **Status.** Open.
+
 ### `math/rand`'s `Intn` for a positive bound (vr-plain, 2026-12-01)
 
 - **Limitation.** Perennial proves `math.rand.wp_Intn` with its precondition in a form the drivers do not
@@ -4710,6 +4743,41 @@ execution. Also local, for Perennial: `Exts.globalStart`'s projection at an exte
   model: a translated or hand-written `HashTrieMap`, or `sync.Map` as an opaque handle with a
   heap-cell points-to and specs of `Load`/`Store`/`Delete`/`Range` (the shapes of `MapHyp`).
   **Status.** Not proposed yet.
+- **Update 2026-12-01 (quepaxa-plain plan §9 axioms 11-17, branch `quepaxa-qp-srv/2026-12-01`; each
+  axiom needs Upamanyu's approval).** Still `sorry` at the pin `d76fe0fd5` and on Perennial
+  `origin/lean` (`603071c59`, `c8f01164b`), and Perennial still translates no `sync.Map` method. In
+  place of quepaxa's `MapHyp` premise, the main tree now states the gap as seven named interim axioms
+  over a fixed opaque `syncMapOwn` (namespace `Perennial.EtcdGrove`), shared by etcd and dsverify:
+  `syncMapHtm_tp` and `syncMapHtm_ivt` (Perennial's two `sorry` instances, word for word, at
+  `HashTrieMap[any, any]`, high-priority instances), `syncMapOwn_timeless`, `syncMap_own_zero`
+  (`Proof/sync/MapDefs.lean`, with `sync.Map`'s generated instances restated over the first two:
+  `syncMap.syncMap_typed_pointsto`, `syncMap_into_val_typed`, the field accesses), and
+  `sync.Map.{Load,Store,Delete}.wp_proof` (`Spec/sync/Map__*.lean`, `Proof/sync/Map__*.lean`: logically
+  atomic, string keys). Joint consistency: `Proof/sync/MapWitness.lean` (11-12 are Perennial's
+  statements; 13-14 hold of `own := True`; 15-17 have no in-logic model). Go evidence:
+  `examples/stdlib/syncmap` (`-race`). **Proposed**, to retire all seven: Perennial gives
+  `HashTrieMap` instances (or `sync.Map` a model) and specs of `Load`/`Store`/`Delete` (and `Range`,
+  `LoadOrStore`) over it.
+- **Update 2026-12-01 (h66, after h65's independent review; same branch).** `syncMapOwn` was not
+  indexed by the heap, so an ownership made in one process (a generation, a machine) could be carried
+  through an invariant to another whose map sits at the same location (a package-level `var M
+  sync.Map`, at the same `globalAddr` in every process): **refuted** (h65; Go witness
+  `notes/axiom-review/syncmap-crash/`, `notes/axiom-review/quepaxa-serve-wild-syncmap.md`). Fixed:
+  `syncMapOwn` takes `[hG : HeapGS hlc GF]`, so do `syncMapOwn_timeless`/`syncMap_own_zero` (through
+  it) and the Load/Store/Delete specs (`syncMapOwn (hG := hG)`); the `True` witness still holds at
+  every `hG`. **`syncMapHtm_tp` did not take `hG`** (`#check`ed on the VM: `[GooseExts] → {GF} →
+  TypedPointsto (HashTrieMap GoInterface GoInterface)`; `syncMapHtm_ivt` did, through its section
+  variables): `TypedPointsto` has no heap parameter and Lean drops a section variable the type does
+  not mention (`include hG in` too, on an `axiom`), so the whole `sync.Map` typed points-to (its other
+  field is `noCopy`'s `True`) was process-independent, and a kept generation-1 `globalAddr M ↦ zero`
+  would give generation 2 a second `syncMap_own_zero`. Fixed: `syncMapHtm_tp` has its own binder
+  `[hG : HeapGS hlc GF]` (now `[GooseExts] → [GooseInterp] → {hlc} → {GF} → [HeapGS hlc GF] →
+  TypedPointsto …`); Perennial's instance still inhabits it at every heap (`MapWitness.lean`).
+  **Perennial's own `sorry` instances have the same shape** (`HashTrieMap_typed_pointsto`, and every
+  `sorry -- axiomatized type` `TypedPointsto`: heap-independent, the `sorry` mentions no `hG`); harmless
+  while they are `sorry`, but their replacement (a model, #79) must be heap-indexed. Draft Perennial
+  issue (not filed): `notes/axiom-review/syncmap-perennial-issue-draft.md`. See also etcd-grove #79 (a
+  verified Go model of `sync.Map` in Perennial), which must give heap-indexed instances.
 ## 2026-11-23: `strings.LastIndex` and `log.Print` have no model (net/rpc server, branch `models-rpc-server`)
 
 - **Limitation.** Perennial's `strings.toml` translates or trusts neither `LastIndex` (names only: its Go body
@@ -5088,3 +5156,17 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Proposed change.** `start_spsc_dep` (generic in `V`) in `Spsc.lean`, next to `start_spsc` (which it generalizes).
   Facts about the channel model only.
 - **Status.** Not yet proposed.
+
+## Two `syscall` translations in one program: `crypto/rand`'s `sysrand` overlay (2026-12-02, pin bump `82b1a1e51`)
+
+- **Limitation.** etcd-grove translates its own `syscall` (`Code/syscall.lean`, `TrustedCode/syscall.lean`: Errno,
+  constants and the `fsExt` stubs that our `os` calls), with the same Lean names as Perennial's. At `7904bb071`
+  Perennial's `crypto/internal/sysrand` overlay ended a failed read with `syscall.Exit(2)`, so `crypto/rand` (which
+  raft imports) pulled Perennial's `syscall` into every raft closure: "environment already contains
+  'Perennial.syscall.Exit.impl'".
+- **Change (landed, `82b1a1e51`).** The overlay's exit branch is an empty loop (`AngelicExit`'s executions: the
+  goroutine never returns, no deferred function, no recover; only the exit status unobserved), so `sysrand` imports no
+  `syscall`. Reviewed OK (review-trusted, twice); approved by coordinator-E for Upamanyu (#76 7331209209).
+- **Still open.** Any other Perennial package a program imports beside our `os` must not import Perennial's
+  `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
+  file-system extension's stubs), not yet proposed.

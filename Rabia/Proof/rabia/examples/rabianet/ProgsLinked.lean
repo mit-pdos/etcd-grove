@@ -222,7 +222,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : rabia.examples.rabianet.Assumptions]
 variable [github_com.gogo.protobuf.proto.Hyps GF]
-variable (hfips : crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off")
+variable (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
 include hfips
 
 section good

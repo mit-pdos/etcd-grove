@@ -71,7 +71,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --tracecheck > Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/etcdraft/Link.lean
        etc/gen-link.py --antcheck > Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/check/Link.lean
        etc/gen-link.py --antithesis > Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/Link.lean
-       etc/gen-link.py --hraft-check > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean
+       etc/gen-link.py --hraft-check > Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean
        etc/gen-link.py --walfs > Proof/go_etcd_io/etcd/server/v3/storage/wal/Link.lean
        etc/gen-link.py --durable > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/lib/durable/Link.lean
        etc/gen-link.py --wal-tester > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link.lean
@@ -80,10 +80,10 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
-       etc/gen-link.py --hraft > Dsverify/Proof/github_com/hashicorp/raft/Link.lean
-       etc/gen-link.py --hraft-snapstore > Dsverify/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
-       etc/gen-link.py --hraft-kit > Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/Link.lean
-       etc/gen-link.py --hraft-ant > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/Link.lean
+       etc/gen-link.py --hraft > Hraft/Proof/github_com/hashicorp/raft/Link.lean
+       etc/gen-link.py --hraft-snapstore > Hraft/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
+       etc/gen-link.py --hraftnet > Hraft/Proof/github_com/hashicorp/raft/examples/hraftnet/Link.lean
+       etc/gen-link.py --hraft-ant > Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/Link.lean
        etc/gen-link.py --bbolt --results > Proof/go_etcd_io/bbolt/Results.lean
 
 `--cache` links the proofs of etcd's `cache` package (`Proof/go_etcd_io/etcd/cache/v3/` and
@@ -198,7 +198,7 @@ and `Result.TLCOK`'s results from it.
 callee is in the package.
 `--hraft-check` links the proofs of the checker of Antithesis's model of hashicorp raft
 (`examples/dsverify/hraft/examples/antithesis/check`, #68 H1, `notes/hraft-antithesis-plan.md`) in
-the part `Dsverify/`, from etc/link-lean-first-hraft-check.txt: every callee is in the package.
+the part `Hraft/`, from etc/link-lean-first-hraft-check.txt: every callee is in the package.
 `--antithesis` links the Antithesis harness's proofs (`examples/raft/antithesis`, #33 S4,
 `notes/antithesis-s4-design.md`), from etc/link-lean-first-antithesis.txt: the checker's results
 (`@`, `--antcheck`'s Link), raft's storage and getters (`@`), Perennial's `sync`, `time` and
@@ -603,13 +603,13 @@ LEAN_FIRST = {
                    "The proofs of the checker of Antithesis's model of raft (`examples/raft/antithesis/"
                    "check`, the Go transcription of `EtcdRaft.tla` and `EtcdBinding.tla`)", [""]),
     # (#68 H1) the checker of Antithesis's model of hashicorp raft (examples/dsverify/hraft/examples/
-    # antithesis/check, the part Dsverify/): every proof over its callees', all in the package
+    # antithesis/check, the part Hraft/): every proof over its callees', all in the package
     "--hraft-check": ("link-lean-first-hraft-check.txt",
                       "github_com.hashicorp.raft.examples.antithesis.check",
                       "github_com.hashicorp.raft.examples.antithesis.check.Assumptions",
                       "The proofs of the checker of Antithesis's model of hashicorp raft (`examples/"
                       "antithesis/check` of the hraft fork, the Go transcription of `HashicorpRaft.tla` and "
-                      "`RaftBinding.tla`; `Dsverify/`)", ["Dsverify"]),
+                      "`RaftBinding.tla`; `Hraft/`)", ["Hraft"]),
     # the Antithesis harness (examples/raft/antithesis, #33 S4): over the checker's results, raft's
     # and Perennial's
     "--antithesis": ("link-lean-first-antithesis.txt",
@@ -765,6 +765,9 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
+# `newestSnapshotEntry` takes (`=` callee)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
@@ -834,24 +837,24 @@ if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"]):
                     udp=sys.argv[1] == "--kvraft-udp")
     sys.exit(0)
 if sys.argv[1:2] in (["--hraft"], ["--hraft-snapstore"]):
-    # hashicorp/raft's two Links (the part Dsverify/, notes/dsv-hraft.md): dsverify-lab's generator,
-    # ported (`etc/dsv/tools/hraft-link.py`), which prints the one asked for
+    # hashicorp/raft's two Links (the part Hraft/, notes/dsv-hraft.md): dsverify-lab's generator,
+    # ported (`etc/hraft-link.py`), which prints the one asked for
     import subprocess  # noqa: E402
     _here = os.path.dirname(os.path.abspath(__file__))
-    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-link.py"), "--stdout",
+    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "hraft-link.py"), "--stdout",
                               "raft" if sys.argv[1] == "--hraft" else "raft/examples/snapstore"]))
-if sys.argv[1:2] == ["--hraft-kit"]:
-    # the hraft kit's Link (examples/hraftnet, rpctransport, service; notes/dsv-hraft.md, S5g): its
-    # proofs' callees resolved through their namespaces and opens (`etc/dsv/tools/hraft-kit-link.py`)
+if sys.argv[1:2] == ["--hraftnet"]:
+    # hraft's driver's Link (examples/hraftnet, rpctransport, service; notes/dsv-hraft.md, S5g): its
+    # proofs' callees resolved through their namespaces and opens (`etc/hraftnet-link.py`)
     import subprocess  # noqa: E402
     _here = os.path.dirname(os.path.abspath(__file__))
-    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-kit-link.py")]))
+    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "hraftnet-link.py")]))
 if sys.argv[1:2] == ["--hraft-ant"]:
     # (#68 H2) the traced hraft deployment's Link (examples/antithesis, tracer, collector; the checker's
-    # is --hraft-check): resolved as the kit's (`etc/dsv/tools/hraft-ant-link.py`)
+    # is --hraft-check): resolved as the driver's (`etc/hraft-ant-link.py`)
     import subprocess  # noqa: E402
     _here = os.path.dirname(os.path.abspath(__file__))
-    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-ant-link.py")]))
+    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "hraft-ant-link.py")]))
 if sys.argv[1:2] == ["--bbolt"]:
     # bbolt's Link: the callees read off the proofs' binders (`etc/link_bbolt.py`)
     sys.dont_write_bytecode = True  # no etc/__pycache__

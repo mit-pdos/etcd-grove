@@ -13,7 +13,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -172,7 +175,7 @@ theorem inv_propose_start (S S2 S' : Sys) (i : Nat) (batch : List Proposal) (σ'
         have hne : B.norm = some B := by
           unfold Bcast.norm; rw [if_neg]; rintro (h | h)
           · rw [hBp] at h; rw [h] at hto; cases hto
-          · rw [hBn, hBs] at h; simp [fR] at h
+          · rw [hBn, hBs] at h; ep_n; simp [fR] at h <;> omega
         rw [hne]; simp only [intendedOf]; rw [hBp, if_pos hto, hBm]; simp
   have hvoteO : ∀ r y c st u, S'.ev r (.vote y c st u) → S.ev r (.vote y c st u) ∨
       (r = i ∧ y = x ∧ c = b ∧ st = stPREACCEPTED ∧ u = ⟨cmds, seq, deps⟩) := by
@@ -1368,7 +1371,7 @@ theorem inv_step_propose' (S : Sys) (i : Nat) (batch : List Proposal) (hS : Inv 
   have hrid : r.1.id = i := by rw [g2, ← hσ1]; exact hid
   have hσ1i : σ1.inst = (S.rep i).inst := by rw [← hσ1]
   have hxM : x.i + 1 < MAX_INSTANCE := by omega
-  have hW : zz (W32 (i : Int)) = i := zz_W32 _ (by omega) (by simp [nR] at hi; omega)
+  have hW : zz (W32 (i : Int)) = i := zz_W32 _ (by omega) (by ep_n; simp [nR] at hi; omega)
   refine inv_propose_start S S2 _ i batch r.1 σ1
     (σ1.setInst x (RecPhase1Proof.p1Rec x cmds (W32 i)
       (updateAttributes σ1 cmds (W32 0) (List.replicate nR (W32 (-1)))).1

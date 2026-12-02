@@ -111,7 +111,7 @@ local macro "bad_finish" hne:ident : tactic => `(tactic|
 
 section boot
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions] [log.NewModel]
+  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
   [k8s_sem : dist.Assumptions]
 
 /-- The WP of an orchestrator machine on a malformed deployment, from no package initialized and the main
@@ -135,7 +135,7 @@ theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold orchProg
-  wp_apply (dist.wp_initialize' _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
@@ -183,7 +183,7 @@ theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (dist.wp_initialize' _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
@@ -239,7 +239,7 @@ theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l :
 etcd-dist's start and boots at `d.cluster` when it is well-formed (its orchestrators and client machines started
 in copies of the first orchestrator's state, their shares dropped), by `etcdBootNCBad_holds` otherwise. -/
 theorem k8sBootNCBad_holds : K8sBootNCBad := by
-  intro gctx lctx sem srvA k8sA logA d Hd σs σo σn Hp Hfips G hb
+  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩ := Hp
   have Hk : ∀ m : Expr × state, ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
       Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2

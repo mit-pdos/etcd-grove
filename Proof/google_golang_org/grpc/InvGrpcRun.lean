@@ -15,7 +15,10 @@ under its name as a run (`grpcStreamRunOk`), through the conversions between the
 the handler's own. `Serve`'s post is `True`; its axiom says the server meets `Svc` on every connection
 to `a`, as the opaque protocols `grpcCliPI Svc`/`grpcSrvPI Svc` state it: no program but grpc's
 transport writes or reads such a connection meaningfully (`notes/axiom-review/s2-interface.md`, C1 and
-C2). There is no server name.
+C2). There is no server name. **Wildcards** (D21, 2026-12-01): the right to serve has a second form,
+`grpcServeTokOn`, a server built on a listener at a wildcard (`"0.0.0.0:p"`), every address the
+listener takes serving `Svc` (`grpcLisAt`, `InvGrpcWire.lean`), so that the axiom's claim holds on
+every connection the listener accepts; the first form is `grpcServeTokAt` (`grpcServeTok_at`).
 
 **One process.** The single-process start (`grpc.start'`, a theorem) sets the address's table to Go's
 configuration (`grpcStartSvc ics regs tys sms`: an entry for each registered unary method `tys` gives
@@ -211,12 +214,13 @@ instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) :
     Persistent (grpcRepliesBounded Svc) := by
   unfold grpcRepliesBounded; infer_instance
 
-/-- **The right to serve `gs` on `lis` at `a`, for the table `Svc`** (what `gs.Serve(lis)` takes):
-Go's configuration `c` of `gs`, being built (`grpcSrvNew`), with the node's open listener at `a`, or
-both bound together by a no-refusal certificate (`grpcSrvAtLis`); full names jointly distinct; the replies' size premise, or (since
-grpc-trusted-T, T9) the table's registered reply models bounding every reply (`grpcRepliesBounded`);
-`a` serving `Svc` (`grpcAddrAt`); `gs` serving `Svc` (`grpcServes`). -/
-def grpcServeTok (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
+/-- **The right to serve `gs` on `lis` at the valid address `a`, for the table `Svc`** (the
+specific-address form of `grpcServeTok`): Go's configuration `c` of `gs`, being built (`grpcSrvNew`),
+with the node's open listener at `a`, or both bound together by a no-refusal certificate
+(`grpcSrvAtLis`); full names jointly distinct; the replies' size premise, or (since grpc-trusted-T, T9)
+the table's registered reply models bounding every reply (`grpcRepliesBounded`); `a` serving `Svc`
+(`grpcAddrAt`); `gs` serving `Svc` (`grpcServes`). Until 2026-12-01 this was `grpcServeTok` itself. -/
+def grpcServeTokAt (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
   iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
     ((grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a) ∨
       grpcSrvAtLis gs lis a c.ics c.sics svcs c.regs c.sregs) ∗
@@ -224,6 +228,46 @@ def grpcServeTok (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF
     (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
       grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∗
     grpcServes Svc c.ics c.sics c.regs c.sregs)
+
+/-- **The right to serve `gs` on `lis` at `la`, a valid address or a wildcard, for the table `Svc`**
+(the wildcard form of `grpcServeTok`; D21, quepaxa-plain plan §9 axiom 10, 2026-12-01): Go's
+configuration `c` of `gs`, being built (`grpcSrvNew`), with the node's open listener at `la`
+(`netListenerOpenOn`: `"0.0.0.0:p"` and the other wildcards of `listenOk`); full names jointly
+distinct; the table's registered reply models bounding every reply (`grpcRepliesBounded`: no
+`grpcRepliesFit` branch, the workload premise is not extended to it); every address `la` takes
+serving `Svc` (`grpcLisAt`: for a wildcard, every valid address with its port); `gs` serving `Svc`
+(`grpcServes`). No no-refusal certificate form (`grpcSrvAtLis` is the first server's at a specific
+address). -/
+def grpcServeTokOn (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : GrpcSvc GF) : IProp GF :=
+  iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+    grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpenOn lis la ∗
+    ⌜grpcSrvNodup c⌝ ∗ grpcRepliesBounded Svc ∗
+    (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
+      grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗
+    grpcServes Svc c.ics c.sics c.regs c.sregs)
+
+/-- **The right to serve `gs` on `lis` at `a`, for the table `Svc`** (what `gs.Serve(lis)` takes): at
+a valid address (`grpcServeTokAt`, which every server until 2026-12-01 makes: `grpcServeTok_at`), or at
+a valid address or a wildcard with every address it takes serving `Svc` (`grpcServeTokOn`; D21,
+quepaxa-plain plan §9 axiom 10). -/
+def grpcServeTok (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
+  iprop(grpcServeTokAt gs lis a Svc ∨ grpcServeTokOn gs lis a Svc)
+
+/-- The specific-address form is the right to serve. -/
+theorem grpcServeTok_at (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) :
+    grpcServeTokAt gs lis a Svc ⊢ grpcServeTok gs lis a Svc := by
+  unfold grpcServeTok
+  iintro H
+  ileft
+  iexact H
+
+/-- The wildcard form is the right to serve. -/
+theorem grpcServeTok_on (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : GrpcSvc GF) :
+    grpcServeTokOn gs lis la Svc ⊢ grpcServeTok gs lis la Svc := by
+  unfold grpcServeTok
+  iintro H
+  iright
+  iexact H
 
 /-- **Go's configuration's entry for a registered method is met by its handler** (one process): under
 distinct full names, the handler `gs` registers under `name` meets `grpcGoEntry`'s spec, whose
@@ -498,7 +542,8 @@ theorem grpc.startCore (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sic
     ihave Hw := Hm $$ []
     · imodintro; iexact Ha
     iapply BigSepL.bigSepL_wand $$ Hms Hw
-  unfold grpcServeTok
+  iapply grpcServeTok_at
+  unfold grpcServeTokAt
   iexists ({ ics := ics, sics := sics, regs := regs, sregs := sregs } : GrpcSrvCfg GF), svcs
   isplitl [Hn]
   · iexact Hn

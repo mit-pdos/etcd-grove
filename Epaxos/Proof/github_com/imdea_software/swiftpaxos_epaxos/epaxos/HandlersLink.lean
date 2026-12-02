@@ -18,7 +18,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ou
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -75,7 +78,7 @@ theorem pre_ids {fr i n : Nat} {m : Msg} {σ : RState} (h : deliverPre fr i n m 
   exact (hS.1.2.1 _ _ _ hmem).1 q k hm
 
 theorem link_toN_W32 (fr : Nat) (h : fr < nR) : toN (W32 (fr : Int)) = fr := by
-  unfold toN; have : fr < 5 := h
+  unfold toN; have := nR_le
   rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; simp
 
 theorem hdCtx_ordNe (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
@@ -102,7 +105,7 @@ theorem prepWf_of_pre {fr i n : Nat} {x : Prepare} {σ : RState} {ord : List w32
   refine ⟨repWf_of_pre h hpo, ⟨hid.1, hid.2.1⟩, ⟨hid.2.2.1, hid.2.2.2⟩, ?_, ?_⟩
   · rw [hl, link_toN_W32 fr hfr]
     refine ⟨?_, hfr, hne⟩
-    unfold zz; have : fr < 5 := hfr; rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; omega
+    unfold zz; have := nR_le; rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; omega
   · exact deliver_outsWf h hpo hon
 
 theorem accWf_of_pre {fr i n : Nat} {x : Accept} {σ : RState} {ord : List w32}
@@ -115,7 +118,7 @@ theorem accWf_of_pre {fr i n : Nat} {x : Accept} {σ : RState} {ord : List w32}
   refine ⟨repWf_of_pre h hpo, ⟨hid.1, hid.2.1⟩, ⟨hid.2.2.1, hid.2.2.2⟩, ?_⟩
   rw [hl, link_toN_W32 fr hfr]
   refine ⟨?_, hfr, hne⟩
-  unfold zz; have : fr < 5 := hfr; rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; omega
+  unfold zz; have := nR_le; rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; omega
 
 theorem accept_cmds_ne {fr i n : Nat} {x : Accept} {σ : RState}
     (h : deliverPre fr i n (.accept x) σ) : x.command ≠ [] := by
@@ -189,7 +192,7 @@ theorem paWf_of_pre {fr i n : Nat} {x : PreAccept} {σ : RState} {ord : List w32
     hS.preAccept_cmds_ne hmem, ?_, hord, houts⟩
   · rw [hl, link_toN_W32 fr hfr]
     refine ⟨hfr, hne, ?_⟩
-    unfold zz; have : fr < 5 := hfr; rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; omega
+    unfold zz; have := nR_le; rw [show sint.Z (W32 (fr : Int)) = (fr : Int) by word]; omega
   · exact (hS.1.2.1 fr i _ hmem).2 _ (by simp [Msg.depsFields])
   · rw [← hσ]
     exact ⟨fun q k pr hpr => hS.1.1.2.2.2.1 i hi q k pr hpr, fun q hq => hS.2.classWf i hi q hq⟩
@@ -355,7 +358,7 @@ theorem parWf_of_pre {fr i n : Nat} {x : PreAcceptReply} {σ : RState} {ord : Li
     intro h0
     have := congrArg BitVec.toNat h0
     rw [BitVec.toNat_add] at this
-    unfold nR at hb
+    ep_n; unfold nR at hb
     simp at this; omega
 
 theorem arWf_of_pre {fr i n : Nat} {x : AcceptReply} {σ : RState} {ord : List w32}

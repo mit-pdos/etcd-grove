@@ -811,9 +811,6 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
           · unfold LeaseTable.ids
             rw [List.filter_map]
             congr 1
-            apply List.filter_congr
-            intro p _
-            cases h : (p.1 == id) <;> simp_all [bne]
           · rename_i hm
             exact (List.filter_eq_self.2 (fun a ha => by
               simp only [bne_iff_ne, ne_eq, decide_eq_true_eq]

@@ -12,7 +12,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.S
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -130,7 +133,7 @@ whole messages `ws` and the next code `c`: a prefix of the body of a message of 
 how such a body decodes (`henc`). -/
 theorem listener_nextIs {A : Type} (γ : EpNames) (id : Nat) (L : List GoString) (j : Nat)
     (side : Bool) (cid : Nat) (t : Loc) (eof la ra ed : GoInterface) (dl : Nat)
-    (hdl : dl = dialerOf id j side) (hd : dl < 5) (ws : List Msg) (c : w8) (enc : A → List w8) (wf : A → Prop) (hwf : ∀ m ∈ ws, m.wf)
+    (hdl : dl = dialerOf id j side) (hd : dl < nR) (ws : List Msg) (c : w8) (enc : A → List w8) (wf : A → Prop) (hwf : ∀ m ∈ ws, m.wf)
     (henc : ∀ m : Msg, m.wf → m.code = c → ∃ v, wf v ∧ m.body = enc v) :
     roleElem (GF := GF) γ cid (.peer (W64 dl)) ⊢
       nextIs (connRd t cid side eof la ra ed (peerPin γ id L j side))
@@ -150,7 +153,7 @@ theorem listener_nextIs {A : Type} (γ : EpNames) (id : Nat) (L : List GoString)
     ipureintro
     intro _
     obtain ⟨ws', hwf', hpre⟩ := Hsh
-    have hdn : uint.nat (W64 (dl : Int)) = dl := by word
+    have hdn : uint.nat (W64 (dl : Int)) = dl := by have := nR_le; word
     rw [hdn] at hpre
     obtain ⟨X, hX⟩ := hS
     rw [← hX] at hpre
@@ -170,7 +173,7 @@ theorem listener_nextIs {A : Type} (γ : EpNames) (id : Nat) (L : List GoString)
 /-- A whole protocol message `m` read after whole messages `ws` by the reader of peer `j`'s
 connection at replica `id`: it is the `(protoMsgs ws).length`-th message `j` sent to `id`. -/
 theorem listener_msgSent (γ : EpNames) (id : Nat) (L : List GoString) (j : Nat) (side : Bool)
-    (cid : Nat) (dl : Nat) (hdl : dl = dialerOf id j side) (hd : dl < 5) (hid : id < L.length)
+    (cid : Nat) (dl : Nat) (hdl : dl = dialerOf id j side) (hd : dl < nR) (hid : id < L.length)
     (hj : j < L.length) (ws : List Msg) (m : Msg) (hwf : ∀ m ∈ ws, m.wf) (hm : m.wf)
     (hp : m.isProto = true) :
     listFinal (GF := GF) γ L -∗ roleElem γ cid (.peer (W64 dl)) -∗
@@ -179,7 +182,7 @@ theorem listener_msgSent (γ : EpNames) (id : Nat) (L : List GoString) (j : Nat)
   have hne : streamHdr dl (!side) ++ (ws ++ [m]).flatMap encMsg ≠ [] := by
     simp [encMsg]
   have hpin := pin_stream (GF := GF) γ id L j side cid dl _ hdl hne
-  have hdn : uint.nat (W64 (dl : Int)) = dl := by word
+  have hdn : uint.nat (W64 (dl : Int)) = dl := by have := nR_le; word
   have hgd : ∀ i, i < L.length → L[i]? = some (L.getD i []) := fun i h => by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
   have hnext := peerStreamOk_next (GF := GF) γ (if side then L.getD id [] else L.getD j []) (W64 dl) (!side)

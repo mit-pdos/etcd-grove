@@ -9,6 +9,14 @@ fewer than `bound` steps along which every machine keeps fewer than `threads` th
 no thread is stuck and none has an unrecovered panic). This file only
 states it (to audit); the proof is in
 `RaftTla/Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/TopLevelRobustness.lean`.
+
+**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
+(`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
+`godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
+once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
+cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
+`on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
 -/
 module
 
@@ -49,8 +57,8 @@ contract at its conf changes (`tracecheck.premises`), now from the trust-boundar
 def raft_tracecheck_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
-    [hLog : log.NewModel]
     (σ : state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(tracecheckProgram, σ)] g (threads := 2 ^ 31)
       (bound := 2 ^ 61 - 5)
 

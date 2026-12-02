@@ -17,7 +17,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.L
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs model
 
@@ -56,9 +59,9 @@ theorem leAcc_zeros (k : Nat) (hk : k ≤ 4) : leAcc (List.replicate k (W8 0)) =
   rcases k with _ | _ | _ | _ | _ | k <;> first | decide | omega
 
 /-- The id a peer's handshake gives, from its first byte on. -/
-theorem leAcc_encId (d k : Nat) (hd : d < 5) (hk1 : 1 ≤ k) (hk : k ≤ 4) :
+theorem leAcc_encId (d k : Nat) (hd : d < 8) (hk1 : 1 ≤ k) (hk : k ≤ 4) :
     leAcc ((encId d).take k) = W32 d := by
-  rcases d with _ | _ | _ | _ | _ | d <;> rcases k with _ | _ | _ | _ | _ | k <;>
+  rcases d with _ | _ | _ | _ | _ | _ | _ | _ | d <;> rcases k with _ | _ | _ | _ | _ | k <;>
     first | decide | omega
 
 theorem encId_length (d : Nat) : (encId d).length = 4 := by
@@ -169,18 +172,22 @@ theorem bArr_split (b : Loc) (k : Nat) (first : List w8) (hk : k < 4) (hl : firs
 /-- The id of a prefix of at most 4 bytes of a protocol stream (a client's zeros, or a peer's
 handshake) is a replica id. -/
 theorem leAcc_lt (first : List w8) (hl : first.length ≤ 4)
-    (h : first = [] ∨ (∃ c i, first <+: proposeBytes c i) ∨ (∃ d, d < 5 ∧ first <+: encId d)) :
-    uint.Z (leAcc first) < 5 := by
+    (h : first = [] ∨ (∃ c i, first <+: proposeBytes c i) ∨ (∃ d, d < nR ∧ first <+: encId d)) :
+    uint.Z (leAcc first) < nR := by
+  have h5 := nR_ge
+  have h7 := nR_le
+  have e0 : uint.Z (leAcc ([] : List w8)) = 0 := by decide
+  have e1 : uint.Z (W32 0) = 0 := by decide
   rcases h with rfl | ⟨c, i, hp⟩ | ⟨d, hd, hp⟩
-  · decide
-  · rw [proposeBytes_zeros c i first hp hl, leAcc_zeros _ hl]; decide
+  · omega
+  · rw [proposeBytes_zeros c i first hp hl, leAcc_zeros _ hl]; omega
   · rcases Nat.eq_zero_or_pos first.length with h0 | h0
-    · rw [List.eq_nil_of_length_eq_zero h0]; decide
+    · rw [List.eq_nil_of_length_eq_zero h0]; omega
     · have : first = (encId d).take first.length := by
         obtain ⟨t, ht⟩ := hp
         rw [← ht]; simp
-      rw [this, leAcc_encId d _ hd h0 hl]
-      rcases d with _ | _ | _ | _ | _ | d <;> first | decide | omega
+      rw [this, leAcc_encId d _ (by omega) h0 hl]
+      word
 
 /-- Peer `d`'s slot (`d > id`) is empty while `d`'s only connection (`peerConn`) is being
 accepted: an installed connection of `d` would be the same one, accepted twice. -/
@@ -274,6 +281,7 @@ theorem wp_ReadFull_conn (t : Loc) (cn : Nat) (a : GoString) (la ra eof ed : GoI
       · exact absurd (h2 hc ▸ herr) hne
     · intro h; omega
 
+set_option maxHeartbeats 2000000 in
 theorem replica.Replica.serveConn.spec_holds
     (hCL : replica.Replica.clientListener.spec (GF := GF)) (hRL : replica.Replica.replicaListener.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) (hPrintf : dlog.Logger.Printf.spec (GF := GF)) :
@@ -294,7 +302,9 @@ theorem replica.Replica.serveConn.spec_holds
   icases Hc' with ⟨%Hcv, ⟨%a, #Hca⟩, #Hed, #Heof⟩
   subst Hcv
   ihave #Hcis := sendTok_connIs cid true _ [] $$ Hsend
-  have hN : L.length = 5 := HL.1
+  have hN : L.length = nR := HL.1
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   rw [hN]
   wp_auto
   ihave Hb := slice_array (GF := GF) b_ptr 4 _ (by decide) $$ b
@@ -309,7 +319,7 @@ theorem replica.Replica.serveConn.spec_holds
     ipureintro; exact ⟨rfl, by omega, rfl⟩
   wp_for HI
   wp_if_destruct
-  · by_cases hc : uint.Z idv < uint.Z (W32 (sint.Z (W64 (5 : Nat))))
+  · by_cases hc : uint.Z idv < uint.Z (W32 (sint.Z (W64 (nR : Nat))))
     · simp only [hc, decide_true, ite_true]
       have hk4 : k < 4 := by word
       icases bArr_split b_ptr k first hk4 Hk.1 $$ Hb with ⟨Hb1, Hb⟩
@@ -322,7 +332,7 @@ theorem replica.Replica.serveConn.spec_holds
         as %nn %err ⟨%data, %Hd, Hb1, HrL⟩
       ihave Hrecv := recvTokL_later $$ HrL
       iapply fupd_wp
-      imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hrecv with Hrecv
+      imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hrecv with Hrecv
       imodintro
       obtain ⟨rfl, hdl, herr⟩ := Hd
       rcases data with _ | ⟨x, _ | ⟨y, t⟩⟩
@@ -376,7 +386,7 @@ theorem replica.Replica.serveConn.spec_holds
         done
       · simp at hdl
     · -- `id ≥ N` before 4 bytes: impossible, the stream is a client's or a peer's
-      have h5 : uint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int)))) = 5 := by decide
+      have h5 : uint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int)))) = nR := by word
       rw [h5, Hk.2.2] at hc
       by_cases h0 : first = []
       · exact (hc (leAcc_lt first (by omega) (Or.inl h0))).elim
@@ -424,7 +434,7 @@ theorem replica.Replica.serveConn.spec_holds
       have hid : idv = W32 d := by
         rw [Hk.2.2, hfirst, show encId d = (encId d).take 4 from
           (List.take_of_length_le (by rw [encId_length]; omega)).symm]
-        exact leAcc_encId d 4 Hd.2 (by omega) (by omega)
+        exact leAcc_encId d 4 (by have := Hd.2; simp only [nRep] at this; omega) (by omega) (by omega)
       subst hid
       wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
       iunfold fwLockInv at HR
@@ -442,16 +452,16 @@ theorem replica.Replica.serveConn.spec_holds
       rw [show decide (uint.Z (W32 (id : Int)) < uint.Z (W32 (d : Int))) = true by
         simp only [decide_eq_true_eq]; word]
       wp_auto
-      rw [show decide (uint.Z (W32 (d : Int)) < uint.Z (W32 (sint.Z (W64 ((5 : Nat) : Int))))) = true by
-        simp only [decide_eq_true_eq]; have := Hd.2; unfold nRep at this; word]
+      rw [show decide (uint.Z (W32 (d : Int)) < uint.Z (W32 (sint.Z (W64 ((nR : Nat) : Int))))) = true by
+        simp only [decide_eq_true_eq]; have := Hd.2; ep_n; unfold nRep at this; word]
       wp_auto
       ihave %Hpl := ownSlice_len _ _ _ $$ Hps
       have hdz : sint.Z (W64 (uint.Z (W32 (d : Int)))) = (d : Int) := by
-        have := Hd.2; unfold nRep at this; word
-      have hcs : cs.length = 5 := by rw [Hlen.1, HL.1]; rfl
-      have hplen : sint.Z p.peers.len = 5 := by
+        have := Hd.2; ep_n; unfold nRep at this; word
+      have hcs : cs.length = nR := by rw [Hlen.1, HL.1]
+      have hplen : sint.Z p.peers.len = nR := by
         have h1 := Hpl.1; rw [hcs] at h1; have h2 := Hpl.2; word
-      have hd5 : d < 5 := by have := Hd.2; unfold nRep at this; exact this
+      have hd5 : d < nR := by have := Hd.2; ep_n; unfold nRep at this; exact this
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.peers.len by omega)]
       have hcd : cs[d]? = some interface.nil := by
         have h1 := Hnull.1
@@ -481,8 +491,8 @@ theorem replica.Replica.serveConn.spec_holds
         iframe Hrdok HrL
         iapply EtcdGrove.bufio.preUpTo_trivial
       ihave %Hrl := ownSlice_len _ _ _ $$ Hrs
-      have hrs : rs.length = 5 := by rw [Hrsl, HL.1]; rfl
-      have hrlen : sint.Z p.readers.len = 5 := by
+      have hrs : rs.length = nR := by rw [Hrsl, HL.1]
+      have hrlen : sint.Z p.readers.len = nR := by
         have h1 := Hrl.1; rw [hrs] at h1; have h2 := Hrl.2; word
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.readers.len by omega)]
       wp_apply wp_store_slice_index p.readers (d : Int) rs _ $$ [Hrs] as Hrs
@@ -501,14 +511,14 @@ theorem replica.Replica.serveConn.spec_holds
         iframe Hwrok Hsend
         imodintro; unfold repAccP; ileft; ipureintro; rfl
       ihave %Hwl := ownSlice_len _ _ _ $$ Hws
-      have hwlen : sint.Z p.writers.len = 5 := by
-        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; unfold nRep at h1; word
+      have hwlen : sint.Z p.writers.len = nR := by
+        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.writers.len by omega)]
       wp_apply wp_store_slice_index p.writers (d : Int) ws _ $$ [Hws] as Hws
       · iframe; ipureintro; omega
       ihave %Hal := ownSlice_len _ _ _ $$ Has
-      have halen : sint.Z p.alive.len = 5 := by
-        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; word
+      have halen : sint.Z p.alive.len = nR := by
+        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega
       rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.alive.len by omega)]
       wp_apply wp_store_slice_index p.alive (d : Int) als _ $$ [Has] as Has
       · iframe; ipureintro; omega

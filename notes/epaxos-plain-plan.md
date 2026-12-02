@@ -726,3 +726,224 @@ every odd N ≤ 2^31 - 1). Cross-cutting checks for every step: thread accountin
 peer listeners; `Robust`'s bound is per run, `rpcThreadBound`, but any per-replica token
 preallocation must become N-dependent) and the top-level statement's header (the range, the even-N
 exclusion).
+
+### 9.4 Step 1 progress (2026-12-01, helpers h53 and h59 of i76; branch `epaxos-f/2026-12-01`): done
+
+Done:
+- **The replica count a parameter.** `Model/State.lean`: class `EpN` (`n f`, `n = 2f + 1`, `2 ≤ f ≤ 3`);
+  `nR`, `fR` its fields, `@[irreducible]` (a term `W64 nR` must stay stuck at `nR`: unfolding into the
+  instance made `omega`/`word` time out); facts `nR_eq`, `fR_ge/le`, `nR_ge/le`, `nR_cases` (`nR = 5 ∨
+  nR = 7`, for arithmetic with `nR` as a divisor: `makeBallotZ`, `srem`, `sdiv`), the tactic `ep_n`;
+  general list lemmas `cyc_nodup`, `cyc_peers`, `List.length_range_filter_ne`. `nRep` is `abbrev nR`
+  (`Interface/Net.lean`, with `sintZ_nR` etc. for `rw`). `EpCfg` takes `[EpN]` and `cfg_n :
+  cfgD.replicas.length = nR`; `epNOf d hD` the instance of a well-formed deployment (the top level makes
+  both). `variable [EpN]` by script in every module reaching `State` or `EpCfg` (199).
+- **The Model, generalized and building** (`lake build ...Model.Inv`): the counting arguments rewritten for
+  any `F`: `ar_chosen` over all counted acceptors (a majority `i :: Q`, not `[i, a1, a2]`), `safe_sub56`'s
+  "at most `N/2 - 1` reporters pre-accepted `w`" (was "at most one"), the slow path's `slow_wit`/`slow_sup`
+  over all counted replies, `slow_fb` from `preAcceptsSent ≤ 2F - 2`, the recovery's sub-case 3 witnesses
+  and command majorities over the whole report list, `ctx_arOk`'s committed-acceptor case by the earlier
+  replier's own majority (the old three-replica intersection holds only at N = 5). `G1Replay` keeps a
+  local N = 5 instance (a concrete schedule).
+- **Go**: `WellFormed` takes odd `N`, `MinReplicas = 5 ≤ N ≤ MaxReplicas = 7`; `GetClients` (5) for
+  `Gen`; tests over 5 and 7 replicas (`TestWellFormed` sweeps 0..12; `TestDeployment` 6 runs, porcupine
+  `Ok`, 56 answered); retranslated. Lean `Deployment.WF` (`nr_odd`, `nr_ge`, `nr_le`), `WellFormed.wp_proof`
+  over the five checks (checked).
+- **The Iris proofs**, 5 → `nR` (lengths, loops, `W64 nR`, `F` field `W64 fR`, `FastQuorumSize`/
+  `SlowQuorumSize`/`fastQuorumReplies` specs `F + (F+1)/2`, `(N+1)/2`, `2F - 1`): master (all checked but
+  `RunLoop`, whose proof now needs more heartbeats: set to 0 for the check), replica (`New`, `ServeConn`,
+  `Dial`, `Beacon`, `Stream`, `SendMsg`, `Quorum`, `Connect`, `ReplicaListener`, `ClosestPeers`'s pure part
+  over `R5 := range nR`), epaxos (`Bcast`, `BcastOthers`, `BcastKeep`, `Ballot`, `New`, `StartPhase1`,
+  `Strongconnect`, `OutsWfProof`, `HandleCommit`, `HandleAcceptReply`, `HandlePreAccept(Reply)`,
+  `HandlePrepareReply`, `HandlersLink`, `ExecuteCommandsProof`, `Attributes`), driver (`OpDefs`/`OpProof`
+  `reps[c mod N]`, `ClientProof`, `ServerProof` `(N-1)/2`, `ProgsLinked`, `TopLevelRobustness`), the
+  statement's header (N ∈ {5, 7}, why odd, the even-N issue).
+- Merged `lean` (f07ca98ee5) and switched to `scw.AddrOk` (epaxos keeps `decimal` for `port`).
+
+Left (last full build: errors in `ClosestPeers` (Iris part: `if` conditions with `sint.Z (W64 nR)` to
+normalize by `sintZ_nR`, two heartbeat timeouts), `replica/New`, `ExecuteCommandsProof`, `ServeConn`
+(heartbeats), `OpProof`, `epaxos/New` (the `replica.New` call), `Ballot` (the `wp_join` after `hn0b`),
+and whatever they block downstream: `HandlersLink`/`Results`, the driver's `Start`/`ProgsLinked`/top level).
+The recurring fixes: after `wp_slice_make2 (W64 nR)`, `rw [sintNat_nR]`; after `wp_if_destruct`,
+`simp only [sintZ_nR] at Hif`; `have := nR_le` before `word` on small words; per-theorem heartbeats.
+Then: `etc/tcb-report.py --collection etc/tcb-collections/epaxos.txt --check`, tier-check, gates.
+
+Finished (h59): `lake build Epaxos` green, `#print axioms epaxos_robust` unchanged (Lean's three, the two
+context axioms, Net's two net/http initializer axioms), `etc/tcb-report.py --collection
+etc/tcb-collections/epaxos.txt --check` and `etc/tier-check.py --check` pass, no `sorry`, no axiom; lean
+merged. What the last proofs needed, besides the recipe above:
+- `replica.New.spec` passes `W64 fR` (it said `W64 2`); `epaxos.New`, `replica/New` (the `% N`'s
+  divide-by-zero `if` on `sint.Z (W64 nR) = 0`, also in `Ballot`'s `makeBallot`: `rw [sintZ_nR, if_neg]`
+  then `wp_auto`), `RecHelpers` (`newNilDeps` over `W64 nR`).
+- `handlePreAcceptReply`'s `if r.N > 7` (`allCommitted`'s loop): `wp_auto` no longer decides it; the
+  condition is rewritten to `false` by `nR_not_gt7` before the join (step 3 replaces this with the loop).
+- Recovery's sub-case 3 (`HandlePrepareReply`): the threshold `N/2` (`sint.Z (sdiv (W64 N) 2) = N/2` by
+  `nR_cases`), was the literal 2.
+- `word` and `omega` over a large Iris context are much costlier with the symbolic `nR` than with 5 (a
+  `word` in `master/RunLoop`'s ping loops ran one compile to 377 GB under `maxHeartbeats 0`): the loop
+  bounds there, in `ClosestPeers`, `ServeConn`, `WaitPeers`, `ServerProof` are by small lemmas
+  (`toNat_lt_of_lt'`, `lt_of_toNat_lt'`, `succ_bounds`, `cp_len_eq_of_toNat`, `w64_small_sint`, ...) instead.
+  Heartbeats: `RunLoop` 6.4M (was 3.2M at N = 5; `0` removed), `ComputeClosestPeers` 4M, `serveConn` 2M.
+  `word` also failed with "unknown free variable" on goals with `model.nR` in `ServerProof`/`OpProof`
+  (closed by `rcases nR_cases` and literal `word`, or the lemmas).
+- After an earlier error in the same declaration, `wp_if_destruct` leaves `Hif` as `#(decide p) = #true`
+  (not `p`): a cascade, not a new failure; fix the first error.
+
+### 9.5 Steps 2 and 4 attempt (2026-12-02, helper h68 of i76; branch `epaxos-f2/2026-12-02`): stopped, WIP
+
+*Addendum (landed 2026-12-02 by helper h93 of i76, text only): §9.5-§9.7 are notes of branch
+`epaxos-f2/2026-12-02`, whose Lean (the WIP below) is not on `lean`; `lean`'s Epaxos part is step 1's
+(§9.4: N ∈ {5, 7}). §9.8 is upstream's own N = 3 recovery bug.*
+
+Not done; the branch's head commit is WIP and does not build. Step 2 (N = 3) is larger than §9.3
+says: at N = 3 the **first** counted reply decides (fast or slow), and the Model's fast/slow-path
+proofs (and recovery sub-case 3) assumed at least two counted replies or `N/2 ≥ 2` reporters.
+
+Done in the WIP (builds up to the items below): `EpN` with `f ≤ 3` only (`nR_ge : 1 ≤ nR`,
+`nR_cases`/`fR_cases` four-way, `ep_n` without `fR_ge`); the model's `hPreAcceptReply` with the
+Go's `r.N <= 3 && r.Thrifty` branch (`allEqual` unchanged at `nR ≤ 3`); `InvPM.paOne` (at `N ≤ 3`
+a pre-accepting bookkeeping has counted no reply; proved in every step, `par_one` in the counting
+branch) so `par_common` is unchanged; `fastReplies`'s floor (`max 1 (2F - 1) ≤ |Q|`; `meet_fast`,
+`fast_agree` take it); `fastQuorumReplies`'s spec `W64 (2F - 1 : Int)`; `nonleaders` now "the
+leader reported, or ≥ 2 non-leader reporters" with `three_le_of_nonleader` (sub-case 5/6 at N = 1, 3);
+`HandlePreAcceptReply.lean`'s both branches (`parLb4_fields` over the stored `aeN`; not yet
+checked); Go `MinReplicas = 1`, Lean `minReplicas = 1`, the statement header; the tests
+(`EPAXOSNET_REPLICAS`; N = 1 expects no answers): `TestDeployment` passes at N = 3 (3 runs, 36
+answered, porcupine Ok) and N = 1 (3 runs, 0 answered, porcupine Ok, no machine ended).
+
+Open, each a new argument (not framing):
+- **Recovery sub-case 3 at N = 3** (`Decide.safe_sub3`): `N/2 = 1` agreeing non-leader report, so
+  the blocking set for `w ≠ v` (two non-leaders) needs the other reporter to have no pre-accept
+  vote at the initial ballot: true only by thrifty (the initial-ballot PreAccept goes to `2F - 1 = 1`
+  peer). Needs a persistent bound `(S.paRcpt x).length ≤ 2F - 1` (an `InvPM` field; `paSent` gives it
+  only while the leader's bookkeeping is at the initial ballot; `Aux.paRecipients` states it but is
+  unused). Without thrifty this case would be unsafe at N = 3 (two different replies, the leader
+  fast-commits one, recovery picks the other).
+- **The first-reply fast and slow paths** (`HPARFast` `kst1`, `HPARSlow` `hst5`, `c_stEq` needs a
+  counted reply before): the bookkeeping has just taken the reply's ballot, attributes and
+  **status** (`parLb2`). Fast path (initial ballot): the reply's status is PA or committed (not
+  ACCEPTED, `par_not_acc`). Slow path (above the initial ballot): the reply may be ACCEPTED or
+  committed, and the leader then Accepts `(lb.cmds, reply's seq, reply's deps)`: the Phase 1's
+  commands with another vote's attributes, a path N ≥ 5 never takes (there the bookkeeping stops
+  pre-accepting and waits). Proving it safe needs that vote's commands to equal `lb.cmds` (at N = 3 an
+  Accept at `a` follows pre-accept votes of a majority at `a`, so `cmdSafe` of the Phase 1 at `b > a`
+  should give it) and the witness/support obligations (`slow_wit`, `slow_sup`) for that value.
+- Smaller: `FastPath.lean:102`, `HPARSlow.lean:191,192,304` (arithmetic at small N), then whatever
+  the build reaches past `HPARFast`/`HPARSlow` (the Iris side, the driver, `WellFormed.lean`).
+
+Estimate for the open part: 800-1500 lines, 2-4 helper-days; step 4 (N = 1) looks small once step 2
+builds (the reply handlers are vacuous: no message has a sender other than its receiver).
+
+### 9.6 The N = 3 argument on paper (2026-12-02, helper h71 of i76): blocked, the ballot invariants are false at N = 3
+
+Written before building, as §9.5 asked; it found that the third open case is not a missing argument
+but a state the invariant excludes and the code reaches. Nothing Lean was changed (the branch is
+still h68's WIP, `Decide.lean:390` the first error, `lake build Epaxos`, 2026-12-02).
+
+Notation: N = 3, F = 1, leader `L = x.q`, the two others `a`, `z`; `2F - 1 = N/2 = 1`: the fast and
+slow paths decide on the first counted reply, the recovery on two reports (its own and one).
+
+**(1) Recovery sub-case 3 (`Decide.safe_sub3`): sound, needs one new conjunct.** The reports are
+`a`'s and `z`'s (the leader's is excluded by `!lr`); `maxVbal = initBal x`; `a`'s is PA at the initial
+ballot with `v`. `safeAcc` at the recovery ballot `n`: (i) `blocked x b w` for `w ≠ v` and real
+`b < n`: `a` and `z` both promised `n > b` and neither voted ACCEPTED at `b` (`a`: its report is the
+highest vote, PA at the initial ballot, and an ACCEPTED vote at `≥ vballot` would make it ACCEPTED,
+`Inv.reports`; `z`: NONE, or PA at the initial ballot, same); (ii) `fastBlocked x w`, `B = [a, z]`:
+`a` pre-accepted `v ≠ w` (`paUnique`); `z` reports NONE (no vote before, votes after only `≥ n`, and
+it promised `n`: `noPA`'s first disjunct), or PA at the initial ballot with `u`. If `u = v`, as `a`.
+If `u ≠ v` the thrifty bound excludes it: both `a` and `z` pre-accepted at the initial ballot, so
+both received the initial-ballot PreAccept (`paVoteMsg`, `slow_paRcpt_mem`): `2 ≤ |paRcpt x|`, but
+the bound is `2F - 1 = 1`. The bound must hold after the leader left its initial ballot (`!lr` says
+nothing about the leader's bookkeeping), so `paSent` (which needs `lastTriedBallot = initBal x`) is
+not enough: new conjunct `InvPM.paCap : ∀ x, x.q < nR → (S.paRcpt x).length ≤ 2 * fR - 1`.
+Establish/preserve: `propose` (the new instance's `paRcpt = []`, `HPropose.lean`'s `hRx`, others
+unchanged); `bcastStep` of the initial-ballot PreAccept (`PMBcast.lean`: the post-state `paSent`,
+whose bookkeeping is at the initial ballot while the broadcast is pending); every other step
+`paRcpt` does not grow (`RecPhase1.pm_paRcpt_le` for handler steps sending no initial-ballot
+PreAccept; `flush` moves the head of the outbox to `sent`, `lose` drops it). Sites: every `InvPM`
+construction, the same as h68's `paOne` (`AuxSteps:73`, `HCommit:1126`, `LbCount:589`,
+`HRecover:1440`, `RecCommit:657`, `RecAccept:985`, `HAccept:1628`, `HPreAccept:1580`,
+`PMFrame:359,427`, `RecPhase1:1164`, `HPropose:1225`, `PMBcast`).
+
+**(2) The fast path on the first reply (`HPARFast`, `kst1`): the PA reply is fine, the committed
+reply needs one more fact.** The bookkeeping is pre-accepting at the initial ballot with no counted
+reply (`paOne`), `lb.ballot = -1` (`paFresh`); the reply `p` (from `a`) is PA or committed
+(`par_not_acc`), and `parLb` takes its ballot, attributes and status (`parLb_upd`; `par_common` must
+export this for `preAcceptOKs = 0`, it now gives only the status set).
+- PA: `parLb.status = p.status` is PA (not `lb.status`, `kst1`'s claim: PA vs PA_EQ), ballot `p.vballot
+  = p.ballot = initBal`; then as today with `Q = [(fr, p)]`, `max 1 (2F - 1) = 1 ≤ |Q|`. `fast_agree`'s
+  fast/fast case (`FastPath.lean:102`, `meet_fast`) needs `paCap`: two fast reply sets are both inside
+  `paRcpt x` (`paVoteMsg`), `|Qu| + |Qv| ≥ 2 > 1 ≥ |paRcpt x|`, so they meet.
+- committed: the leader commits `(lb.cmds, p.seq, p.deps)` at ballot `p.vballot` and sets `inst.bal :=
+  p.vballot`. `parCom` gives `a`'s commit at `c ≤ initBal` with those attributes, and
+  `commitProp`/`par_propAt_init` give `c = initBal` and the Phase 1's commands, so the value is the
+  committed one (`fast_agree`'s `hcomm`). But `inv_commit_new` needs `initBal ≤ p.vballot` (the record's
+  `bal` must not drop: `0 ≤ p.vballot ≤ initBal` only, `parSt`), and nothing links a committed record's
+  `vbal` to a commit: needs `parCom`'s `c = m.vballot`, hence a record conjunct "a committed record's
+  `vbal` is the ballot of one of its replica's commit events" (true at N = 5, 7 as far as checked:
+  `hCommit` sets both from `m.ballot`, the fast path's commit is at `lb.ballot = vbal`, the slow and
+  recovery commits at `bal = vbal`); with it, `c = initBal` gives `p.vballot = initBal`.
+
+**(3) The slow path on the first reply (`HPARSlow`, `hst5`): the invariant is false at N = 3.** At a
+recovery ballot `n` (a Phase 1 from sub-case 5/6), the first reply may report `a`'s ACCEPTED (or
+committed) vote at `c < n`; the bookkeeping takes `lb.ballot = c`, and the slow path sets `inst.bal :=
+lb.ballot = c` (Go `epaxos.go:1089`, model `hPreAcceptReply`), with `inst.vbal = lastTriedBallot = n`
+(its own Phase 1 vote). So `Inv.ballots` (`vbal ≤ bal`; every vote `≤ bal`) and `InvAux.lastLeBal`
+(`lastTriedBallot ≤ bal`) fail, and `Sys.blocked` (which reads the current `bal` as the promise) can
+become false for a blocking set containing that replica. Reached by a test on the fork (replica 1
+accepts at 4 by sub-case 3, replica 2 recovers at 8 by sub-case 5 and gets replica 1's ACCEPTED reply
+first: `bal 4 < vbal 8`): `issues/epaxos-three-replicas-slow-path-lowers-promise.md` (a nonissue when
+written; §9.7 found the violation). No
+disagreement found (the replicas that could still propose between `c` and `n` promised `n` or carry
+the copied value), but proving that is a redesign of the ballot conjuncts (a promise that is
+`max(bal, lastTriedBallot)` or a ghost "highest promise", and a conjunct on the Accepts in flight at
+ballots in `(lb.ballot, lastTriedBallot)` to a replica in this state), under all 31k lines of the
+Model. Not the 800-1500 lines of §9.5.
+
+**Options for the lead** (not taken: each changes the plan): (a) `N ∈ {1, 5, 7}`: `WellFormed`
+excludes 3 (header: the lowered promise), `EpN` with `f ≠ 1`, h68's N = 3 changes reduced to what
+N = 1 needs (§9.3 step 4); (b) a fork fix `inst.bal = lb.lastTriedBallot` in both paths (a code change
+of the system under test: needs the user; the fast path's is `lb.ballot = lastTriedBallot` already at
+N ≥ 5), then (1) and (2) above; (c) the redesign in (3).
+
+Side result (Go, upstream): with thrifty off, N = 3 recovery diverges from a fast commit, but upstream
+cannot turn thrifty off (`epaxos.New` passes `true`; the `thrifty` configuration option is parsed and
+never read): `nonissues/epaxos-thrifty-off-three-replicas-recovery-diverges.md`. Noted there too:
+upstream's `startRecoveryForInstance` gives its own report the new ballot as `VBallot` (the fork
+removed it), so its recovery always prefers the recovering replica's own state.
+
+### 9.7 The lowered promise is a real bug (2026-12-02, helper h88 of i76): option (c) is closed
+
+A schedule at N = 3 (thrifty, FIFO links, no loss, no replica marked dead, recoveries as the executor
+starts them) turns the lowered promise into two committed values and divergent stores:
+`issues/epaxos-three-replicas-slow-path-lowers-promise.md`, `TestThreeReplicasStaleAcceptAfterLoweredPromise`.
+Replica 1 leads 2.0 at `n = 10` with its Phase 1 quorum `{1, 2}` (its own pre-accept at 6 the highest
+report, replica 2's ACCEPTED at `c = 5` the first PreAccept reply), so its promise drops to 5; replica 0,
+the leader of ballot 6, is in neither of replica 1's quorums, so the Accept at 6 it sent before hearing
+of 10 is still on its link and arrives after the drop: replica 1 takes it (6 ≥ 5), and commits it
+when its own Accept at 10 is acked (`handleAcceptReply` commits `inst` as it is). §9.6's "the replicas
+that could still propose between `c` and `n` promised `n`" fails because the stale leader need not
+have talked to the lowered replica: at N = 3 both of the lowered replica's quorums can be the same
+peer. No invariant can replace `Inv.ballots`/`InvAux.lastLeBal`: (c) is impossible, the code needs
+the fix (b), which on a scratch copy makes the test, the fork's `epaxos` tests and a random explorer
+(400k runs: 23 violations before, every one after a lowered promise; none after) pass. Upstream's
+three-replica recovery is unsafe without the lowered promise (the explorer: most violating runs have
+none), so the schedule is shown on the fork only.
+
+### 9.8 Upstream's own recovery bug, at any N (2026-12-02, helper h93 of i76)
+
+§9.7's explorer broke upstream (imdea-software/swiftpaxos@35c6936) in 40-60% of runs, mostly without
+a lowered promise. A minimized violation: `issues/epaxos-own-instance-recovery-loses-put.md`. One put,
+no loss, FIFO links. The proposer's executor recovers the proposer's own slow instance twice, and the
+proposer executes the put while the other replicas commit an empty command (N = 3) or a no-op (N = 5).
+The explorer also finds divergent stores at N = 7. Three upstream defects combine, and each fix alone
+makes both tests pass:
+- a replica recovers its own instance at the initial ballot (`makeBallot`), so the original Phase 1,
+  the recoveries and the Phase 1 a recovery starts all share ballot 0;
+- `PrepareReply.Marshal` drops `VBallot`;
+- every bookkeeping starts with `preparing = true`, and `handlePrepareReply` does not check that the
+  instance is uncommitted.
+
+The fork has none of them (`nextBallot`, `TestPrepareReplyCarriesVBallot`, `startPhase1` clears
+`preparing`), so this changes nothing in the proof. Upstream keeps other recovery defects: with these
+three and two more fixed on a copy, the explorer still finds violations, which are not analyzed.

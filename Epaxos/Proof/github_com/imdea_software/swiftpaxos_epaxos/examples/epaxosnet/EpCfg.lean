@@ -9,7 +9,7 @@ lists had (`Addrs.lean`, until 2026-12-01: `127.0.0.1:7501..7506`, the net/rpc p
 clients at `127.0.0.1:7511..7520`), so that the proofs read the same:
 
 * `serverAddrs` (the master's, then the replicas'), `replicaAddrs`, `masterAddr`; replica node `k`
-  (`k ∈ replicaNodes` = 2..6, server `k`: the kit's numbering, kept) is `peerAddrOf k`, the
+  (`k ∈ replicaNodes` = 2..N+1, server `k`: the kit's numbering, kept) is `peerAddrOf k`, the
   replica `k - 2` of the deployment, registering `(replicaIp k, portOf k)` (Go's `host`, `port`);
   its net/rpc address `rpcAddrOf k` (Go's `RPCAddr`, as the master forms it: `Sprintf("%s:%d", ip,
   port+1000)`); the clients' serve addresses `epClientAddrs`;
@@ -21,12 +21,16 @@ clients at `127.0.0.1:7511..7520`), so that the proofs read the same:
 module
 
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.AddrFacts
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.State
 
 @[expose] public section
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 namespace github_com.imdea_software.swiftpaxos_epaxos
 
@@ -36,13 +40,34 @@ open Net
 class EpCfg where
   cfgD : epaxos_dist.Deployment
   cfgWF : cfgD.WF
+  /-- The model's replica count is the deployment's. -/
+  cfg_n : cfgD.replicas.length = model.nR
 
 /-- The replica nodes (server `k`, replica `k - 2` of the deployment: the kit's numbering). -/
-def replicaNodes : List Nat := [2, 3, 4, 5, 6]
+def replicaNodes : List Nat := (List.range model.nR).map (· + 2)
 
-theorem mem_replicaNodes {k : Nat} : k ∈ replicaNodes ↔ 2 ≤ k ∧ k ≤ 6 := by
-  simp only [replicaNodes, List.mem_cons, List.mem_nil_iff, _root_.or_false]
-  omega
+theorem mem_replicaNodes {k : Nat} : k ∈ replicaNodes ↔ 2 ≤ k ∧ k ≤ model.nR + 1 := by
+  simp only [replicaNodes, List.mem_map, List.mem_range]
+  constructor
+  · rintro ⟨a, ha, rfl⟩; omega
+  · intro h; exact ⟨k - 2, by omega, by omega⟩
+
+theorem replicaNodes_nodup : replicaNodes.Nodup :=
+  List.Pairwise.map _ (fun _ _ h e => h (Nat.add_right_cancel e)) List.nodup_range
+
+theorem replicaNodes_length : replicaNodes.length = model.nR := by simp [replicaNodes]
+
+/-- The replica count of a well-formed deployment: `N = d.Replicas.length` (odd, 5 to 7),
+`F = (N - 1) / 2`. -/
+@[reducible] def epNOf (d : epaxos_dist.Deployment) (h : d.WF) : model.EpN where
+  n := d.replicas.length
+  f := (d.replicas.length - 1) / 2
+  n_eq := by have := h.nr_odd; simp only [epaxos_dist.Deployment.nr] at this; omega
+  f_ge := by
+    have := h.nr_ge; have := h.nr_odd
+    simp only [epaxos_dist.Deployment.nr, epaxos_dist.minReplicas] at *; omega
+  f_le := by
+    have := h.nr_le; simp only [epaxos_dist.Deployment.nr, epaxos_dist.maxReplicas] at this; omega
 
 section cfg
 variable [EpCfg]
@@ -81,9 +106,9 @@ def masterLis : GoString := go!":" ++ fmt.decimal (sint.Z masterPort)
 
 /-! ## From `WF` -/
 
-theorem cfg_nr : EpCfg.cfgD.replicas.length = 5 := EpCfg.cfgWF.nr_eq
+theorem cfg_nr : EpCfg.cfgD.replicas.length = model.nR := EpCfg.cfg_n
 
-theorem serverAddrs_length : serverAddrs.length = 6 := by
+theorem serverAddrs_length : serverAddrs.length = model.nR + 1 := by
   simp [serverAddrs, cfg_nr]
 
 theorem replicaAddrs_eq_cfg : replicaAddrs = EpCfg.cfgD.replicas := by
@@ -129,13 +154,12 @@ theorem replicaAddrs_eq : replicaAddrs = replicaNodes.map peerAddrOf := by
   rw [replicaAddrs_eq_cfg]
   apply List.ext_getElem?
   intro i
-  rcases Nat.lt_or_ge i 5 with hi | hi
+  rcases Nat.lt_or_ge i model.nR with hi | hi
   · have hk : i + 2 ∈ replicaNodes := mem_replicaNodes.2 ⟨by omega, by omega⟩
     have := peerAddrOf_get hk
     rw [show i + 2 - 2 = i by omega] at this
     rw [this, List.getElem?_map]
-    simp only [replicaNodes]
-    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+    simp only [replicaNodes, List.getElem?_map, List.getElem?_range hi, Option.map_some]
   · rw [List.getElem?_eq_none (by rw [cfg_nr]; omega), List.getElem?_eq_none (by simp [replicaNodes]; omega)]
 
 theorem portOf_bounds {k : Nat} (hk : k ∈ replicaNodes) :

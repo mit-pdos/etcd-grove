@@ -14,7 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PR
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -717,13 +720,13 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
   wp_if_destruct
   · -- fewer than a majority: return
     have hl : (prReps lb m).length < (nR + 1) / 2 := by
-      have h' : sint.Z prs'.len < sint.Z (W64 3) := Hif
+      have h' : sint.Z prs'.len < sint.Z (W64 (((nR + 1) / 2 : Nat) : Int)) := Hif
       have : (prs.length + 1 : Int) = sint.Z prs'.len := by
         have h1 := Hprs'len.1; simp only [List.length_append, List.length_singleton] at h1
         have h2 : ((prs.length + 1 : Nat) : Int) = sint.Z prs'.len := by
           rw [h1]; exact Int.toNat_of_nonneg Hprs'len.2
         push_cast at h2; exact h2
-      rw [hreps]; unfold nR; have : sint.Z (W64 3) = 3 := rfl; omega
+      rw [hreps]; ep_n; unfold nR; have : sint.Z (W64 (((nR + 1) / 2 : Nat) : Int)) = ((nR + 1) / 2 : Nat) := (by have := nR_le; word); omega
     rw [hPR_few σ m w lb hw.hw hw.hlb hp hc hb he hd hl]
     iapply HΦ
     iapply repDone_of γ i r _ [] (by intro o ho; simp at ho)
@@ -759,7 +762,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     have h2 : ((prs.length + 1 : Nat) : Int) = sint.Z prs'.len := by
       rw [h1]; exact Int.toNat_of_nonneg Hprs'len.2
     push_cast at h2
-    rw [hreps] at hl'; unfold nR at hl'; rw [← h2]; have : sint.Z (W64 3) = 3 := rfl; omega
+    rw [hreps] at hl'; ep_n; unfold nR at hl'; rw [← h2]; have : sint.Z (W64 (((nR + 1) / 2 : Nat) : Int)) = ((nR + 1) / 2 : Nat) := (by have := nR_le; word); omega
   ihave Hlpr := prs_snoc prs lb.prepareReplies l ⟨m, false⟩ Hlprsl $$ [Hlpr Hnew]
   · iframe
   rw [show lb.prepareReplies ++ [⟨m, false⟩] = prReps lb m from rfl]
@@ -1309,18 +1312,19 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
             have hcb : ((prReps lb m).filter (q3 (prMax lb m) e)).length ≤ (prReps lb m).length :=
               List.length_filter_le _ _
             have hb63 : ((prReps lb m).length : Int) < 2 ^ 63 := by rw [← hlen2, hlenZ2]; word
-            have hcnt : sint.Z (BitVec.sdiv (W64 (L.length : Int)) (W64 2)) = 2 := by
-              rw [HLn.1]; rfl
+            have hcnt : sint.Z (BitVec.sdiv (W64 (L.length : Int)) (W64 2)) = ((nR / 2 : Nat) : Int) := by
+              rw [HLn.1]; show sint.Z (BitVec.sdiv (W64 ((nR : Nat) : Int)) (W64 2)) = _
+              rcases nR_cases with h | h <;> rw [h] <;> rfl
             have hcz : sint.Z (W64 ((((prReps lb m).filter (q3 (prMax lb m) e)).length : Nat) : Int)) =
                 (((prReps lb m).filter (q3 (prMax lb m) e)).length : Int) := by
               have := hcb; word
             rw [hcnt, hcz]
-            by_cases h2 : (2 : Int) ≤ (((prReps lb m).filter (q3 (prMax lb m) e)).length : Int)
+            by_cases h2 : ((nR / 2 : Nat) : Int) ≤ (((prReps lb m).filter (q3 (prMax lb m) e)).length : Int)
             · -- sub-case 3: break
               have hsc3 : subCase3Ok (prReps lb m) (prMax lb m) e = true := by
                 rw [subCase3Ok_eq]
                 have : nR / 2 ≤ ((prReps lb m).filter (q3 (prMax lb m) e)).length := by
-                  unfold nR; omega
+                  exact_mod_cast h2
                 simp [hpa, hlr, this]
               rw [decide_eq_true h2]
               wp_auto
@@ -1331,7 +1335,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
             · have hsc3 : subCase3Ok (prReps lb m) (prMax lb m) e = false := by
                 rw [subCase3Ok_eq]
                 have : ¬ nR / 2 ≤ ((prReps lb m).filter (q3 (prMax lb m) e)).length := by
-                  unfold nR; omega
+                  intro h; exact h2 (by exact_mod_cast h)
                 simp [this]
               rw [decide_eq_false h2]
               wp_auto
@@ -1384,6 +1388,7 @@ theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
       ipureintro; exact ⟨by omega, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
     wp_for HI
     wp_if_destruct
+    all_goals try simp only [goose_wp_simp_extra, goose_wp_simp, decide_eq_true_eq] at Hif
     · -- an iteration
       have hkw : sint.Z (W64 (k : Int)) = k := by
         have : sint.Z prs'.len < 2 ^ 63 := by word

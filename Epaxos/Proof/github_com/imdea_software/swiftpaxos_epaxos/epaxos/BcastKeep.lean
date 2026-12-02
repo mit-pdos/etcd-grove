@@ -11,7 +11,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Sl
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -52,6 +55,8 @@ theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : 
           (ptrQ γ i ⟨toN replica, toN n⟩ ptr w)) ∗ ownRepRest i r σ ∗ repFrag γ i σ ∗
         pendFrag γ i none ∗ outboxesNil γ i }} := by
   wp_start as ⟨#Hctx, %Hib, %Hcb, Hinsts, Hrest, Hf, Hp, Hob⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   ihave #Hctx0 := Hctx
   unfold hdCtx
   icases Hctx with ⟨#Hpe, #Hpr, #Hrr, #Hfw, #Hro, #Hinv, #Hpo⟩
@@ -153,27 +158,27 @@ theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : 
   · iexists 0, 0
     iframe q Hf Hob
     isplitr
-    · ipureintro; unfold nR; omega
+    · ipureintro; ep_n; unfold nR; omega
     have e0 : ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop 0, sent := 0 } : Bcast) = (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) := rfl
     rw [e0]
     iexact Hp
   wp_for HI
   ihave %Hpolen := ownSlice_len _ _ _ $$ Hpos
   wp_if_destruct
+  all_goals try simp only [sintZ_nR] at Hif
   · -- an iteration: peer `ord[k]`
     have hk : k < nR - 1 := by
-      have h := Hif; rw [hL5] at h; unfold nR at *; have := Hks.1
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
+      have h := Hif; rw [hL5] at h; ep_n; unfold nR at *; have := Hks.1
       have : sint.Z (W64 ((k : Nat) : Int)) = (k : Int) := by word
       word
     obtain ⟨t, hot, htn, hti, htt⟩ := prefPeers_ok i ord hperm hlast hi hord k hk
     have hb : 0 ≤ sint.Z (W64 (k : Int)) ∧ sint.Z (W64 (k : Int)) < sint.Z po.len := by
-      have := Hpolen.1; have := Hpolen.2; rw [hordlen] at *; unfold nR at *
+      have := Hpolen.1; have := Hpolen.2; rw [hordlen] at *; ep_n; unfold nR at *
       constructor <;> word
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop' : (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k = t :: (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop (k + 1) := by
@@ -190,7 +195,7 @@ theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : 
       rw [if_neg]
       rw [hdrop']
       simp only [bcastCommitOf, reduceCtorEq, false_or]
-      have := Hks.2; unfold nR at *; omega
+      have := Hks.2; ep_n; unfold nR at *; omega
     rw [hnorm]
     iapply fupd_wp
     imod bcast_step γ i σ _ t _ a hdrop' htn hi $$ Hinv Hf Hp Hob Hlc1 with
@@ -198,7 +203,7 @@ theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : 
     imodintro
     rw [bcastRep_noTrack _ _ _ rfl]
     have hk1 : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
-      have : k < 4 := hk; word
+      have := nR_le; word
     have hnext : ∀ a : Bool, ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k, sent := s } : Bcast).next a =
         ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop (k + 1), sent := if a then s + 1 else s } : Bcast).norm := by
       intro a
@@ -253,8 +258,7 @@ theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : 
       ipureintro; exact ⟨by omega, by omega⟩
   · -- every peer read: the loop ends
     have hk4 : k = nR - 1 := by
-      have h := Hif; rw [hL5] at h; have := Hks.1; unfold nR at *
-      simp only [show (5 : Nat) - 1 = 4 from rfl] at *
+      have h := Hif; rw [hL5] at h; have := Hks.1; ep_n; unfold nR at *
       word
     have hnone : ({ (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)) with peers := (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k, sent := s } : Bcast).norm = none := by
       unfold Bcast.norm

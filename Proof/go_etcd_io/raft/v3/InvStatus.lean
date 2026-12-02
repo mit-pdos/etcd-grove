@@ -21,7 +21,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI OFE CMRA go_etcd_io.raft.v3
+open Iris Iris.BI OFE ORA go_etcd_io.raft.v3
 
 /-! ## `Status` is countable (the `status` request's reply channel carries it) -/
 

@@ -183,6 +183,13 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   tree's go-redis (project `goredis`, names only, shared with quepaxa), `os/signal` and `io/ioutil`
   (project `dist-std`). Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of `DRIVERS`.
   Nothing outside it imports it; trust base: `etc/tcb-collections/rabia.txt`.
+- `QuePaxa/` is another, converted to vr's form (`notes/quepaxa-plain-plan.md`): dsverify-lab's QuePaxa
+  fork with our driver `examples/dsverify/quepaxa/examples/quepaxanet` (project `quepaxa`; and yaml.v2),
+  over `Net/`, the main tree's gRPC (`models/grpc`), `sync.Map` and protobuf specs, go-redis (project
+  `goredis`, names only, shared with rabia) and encoding/gob. Its result `quepaxa_robust` is vr's form
+  (every deployment a Go value, checked by the programs; the proxies' and recorders' wildcard
+  listeners). Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of `DRIVERS`. Nothing
+  outside it imports it; trust base: `etc/tcb-collections/quepaxa.txt`.
 - `Paxos/` is another, converted to vr's form (`notes/paxos-plain-plan.md`, in progress: its top-level
   statement `paxos_robust` is phase 2's): a write-once register decided by dsverify-lab's fork of
   xiang90/paxos with our driver `examples/dsverify/paxos/examples/paxosnet` (project `paxos`), over
@@ -209,6 +216,24 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   remote and its bounds and the main tree's gods; its result `epaxos_robust` is vr's form; its initializers
   by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its boot table by `etc/gen-driver-boottable.py`.
   Nothing outside it imports it; trust base: `etc/tcb-collections/epaxos.txt`.
+- `Gryff/` is another: gryff (`notes/gryff-plain-plan.md`), a register with compare-and-swap
+  replicated by Gryff (dsverify-lab's fork, three replicas registered with Gryff's master over net/rpc)
+  with our driver `examples/dsverify/gryff/examples/gryffnet` (project `gryff`), over `Net/`'s `net`,
+  net/rpc, net/http and remote and the main tree's lintest and porcupine; no copies. Its result
+  `gryff_robust` is vr's form; its initializers by `etc/gen-init.py` (its entry of `PLAIN_PARTS`), its
+  machines' boot by `etc/gen-gryff-boot.py`. Nothing outside it imports it; trust base:
+  `etc/tcb-collections/gryff.txt`.
+- `Hraft/` is another (`notes/hraft-plain-plan.md`; until 2026-12-01 the kit dsv-hraft in `Dsverify/`):
+  hashicorp raft (dsverify-lab's fork of hashicorp/raft v1.8.0) with our self-checking workload
+  `examples/dsverify/hraft/examples/hraftnet` (its restartable servers `rserver` over the file extension)
+  and the traced deployment of Antithesis's model `examples/antithesis` (project `hraft`), over `Net/`'s
+  `net`, net/rpc, net/http and remote, the main tree's lintest and porcupine, and its own copy of the
+  bodied `examples/lib/durable` (`etc/copy-part.py --part Hraft`, from `WalTester/`). Results
+  `hraft_nocrash_robust`, `hraft_robust`, `hraft_antithesis_robust_nocrash`. Initializers: its entry of
+  `PLAIN_PARTS`; boot tables: its entries `hraft`, `hraft-rserver` of `DRIVERS`; Links: `etc/gen-link.py
+  --hraft`, `--hraft-snapstore`, `--hraftnet`, `--hraft-check`, `--hraft-ant`; codec proofs:
+  `etc/hraft-codec.py`. Nothing outside it imports it; trust base: `etc/tcb-collections/hraft.txt`,
+  `hraft-antithesis*.txt`.
 - `PorcupineDag/` is another: porcupine's unmerged PR #46 (the DAG search; `third_party/porcupine-dag`,
   project `porcupine-dag`), with v1.3.1's Go path, so its modules declare the main porcupine's names
   and nothing outside it imports it (`notes/porcupine-dag-plan.md`). Links: `etc/gen-link.py

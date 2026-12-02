@@ -6,7 +6,7 @@ xiang90/paxos and our driver, `examples/dsverify/paxos`), **over every deploymen
 address, each client machine's paxos and serve addresses), passed to every machine's program as a Go
 value (`deploymentLit d`, below). Every program first checks `d` (Go's `paxosnet.WellFormed`: 1 to 1000
 acceptors, 0 to 1000 learners, 1 to 1000 clients, every address valid and distinct from the others) and
-returns at once if the check fails, so the statement takes no premise on `d`: on a malformed deployment
+returns at once if the check fails, so the statement assumes nothing of `d`: on a malformed deployment
 every machine stops after its check. The bounds are the code's: paxos names its agents by integer ids,
 acceptors `1..nA`, proposers `1001 + c`, learners `2001 + j`, client boxes `3001 + c`, which must be
 distinct. The machines (`paxos_dist.machines d σ`, from the local states `σ k`), none of which crashes:
@@ -46,7 +46,7 @@ range) are excluded too.
 per step and its counters must not wrap (`remoteStepBound`, `Net/Proof/.../examples/lib/remote/
 Bounds.lean`). Threads: none.
 
-**Premises**: none. The deployment is checked by the programs (above). `Robust` itself requires every
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above). `Robust` itself requires every
 machine to be a fresh Go process and the machines and the network to start in their extensions' initial
 states (no listener, no connection). The class is the translation's package assumption
 (`paxosnet.Assumptions`); the extension is the net extension (`netExts`), closed world (only the

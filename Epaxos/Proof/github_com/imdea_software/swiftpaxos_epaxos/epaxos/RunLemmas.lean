@@ -12,7 +12,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ru
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model
@@ -33,7 +36,7 @@ theorem peerOrderOk_of (i : Nat) (ord : List w32) (hi : i < nR)
   have hlast : o[nR - 1]? = some i := by
     rw [ho, List.getElem?_map, hl]
     simp only [Option.map_some, Option.some.injEq]
-    simp only [nR] at hi
+    ep_n; simp only [nR] at hi
     have : sint.Z (W32 (i : Int)) = (i : Int) := by word
     show (sint.Z (W32 (i : Int))).toNat = i
     omega
@@ -44,7 +47,7 @@ theorem peerOrderOk_of (i : Nat) (ord : List w32) (hi : i < nR)
     rw [List.getElem?_drop]
     rcases j with _ | j
     · simpa using hlast
-    · have : o.length ≤ nR - 1 + (j + 1) := by rw [hlen]; simp only [nR]; omega
+    · have : o.length ≤ nR - 1 + (j + 1) := by rw [hlen]; ep_n; simp only [nR]; omega
       simp [List.getElem?_eq_none this]
   have hsplit : o = o.take (nR - 1) ++ [i] := by
     have := List.take_append_drop (nR - 1) o
@@ -56,10 +59,7 @@ theorem peerOrderOk_of (i : Nat) (ord : List w32) (hi : i < nR)
   rw [List.erase_cons_head, List.Nodup.erase_eq_filter List.nodup_range] at h3
   refine h3.trans ?_
   apply List.Perm.of_eq
-  congr 1; funext x; by_cases h : x = i
-  · subst h; simp
-  · have h' : ¬ i = x := fun e => h e.symm
-    simp [h, h']
+  congr 1
 
 /-- A list of outputs with no send and no broadcast. -/
 def NoSend (outs : List Out) : Prop :=

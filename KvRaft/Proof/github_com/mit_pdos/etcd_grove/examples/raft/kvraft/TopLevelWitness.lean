@@ -10,6 +10,9 @@ with no listener (the net extension's initial state) and a file system whose onl
 `10.0.0.1:7001`, the example's options with one bootstrap voter (the cluster's options and addresses
 are checked in Go since P8, so the statement has no premise on them).
 Checked by `etc/premise-witness.py`.
+
+The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
+is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
 -/
 module
 
@@ -38,13 +41,15 @@ theorem kvraftDir_rootForm : RootForm go!"/var/lib/kvraft" :=
 /-- The example's options with one bootstrap voter. -/
 def oneVoterConfig : ClusterConfig := { exampleConfig with voters := 1 }
 
-theorem kvraft_robust.premisesSat : premise_sat% kvraft_robust.spec := by
+theorem kvraft_robust.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% kvraft_robust.spec := by
   intros
   refine ⟨oneVoterConfig, go!"/var/lib/kvraft",
     [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))],
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
     (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
-    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))
+    ?_, hfips, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))
       ?_ (fresh_freshState _) (by exts_init) ?_⟩
   · intro a σ h
     simp only [List.mem_singleton, Prod.mk.injEq] at h
@@ -55,7 +60,9 @@ theorem kvraft_robust.premisesSat : premise_sat% kvraft_robust.spec := by
     rcases hm with h | h <;> subst h <;> rfl
   · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, trivial⟩
 
-theorem kvraft_robust_example.premisesSat : premise_sat% kvraft_robust_example.spec := by
+theorem kvraft_robust_example.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% kvraft_robust_example.spec := by
   intros
   refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
@@ -64,7 +71,7 @@ theorem kvraft_robust_example.premisesSat : premise_sat% kvraft_robust_example.s
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
     (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
-    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))
+    ?_, hfips, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))
       ?_ (fresh_freshState _) (by exts_init) ?_⟩
   · intro σ hσ
     have h : σ = freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))) := by

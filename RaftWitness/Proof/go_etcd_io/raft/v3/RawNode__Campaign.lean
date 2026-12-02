@@ -74,7 +74,7 @@ theorem RawNode.Campaign.wp_proof
     simp only [hP, ↓reduceIte, named]
     isplitl [Hm]
     · iframe Hm
-      repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; msg_ne))
+      repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; msg_ne))
       imodintro
       iintro %ty %Hty
       rw [show mtypeOf (W32 0) = none from rfl] at Hty

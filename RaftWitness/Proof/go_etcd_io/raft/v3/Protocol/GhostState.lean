@@ -2290,7 +2290,7 @@ theorem SubSorted_single (x : SubItem) : SubSorted [x] := by
 
 theorem wRole_follower (s : PState) (tm : GMap w64 (GName × GName)) (h : s.role = .follower) :
     ⊢ wRole (GF := GF) s tm := by
-  unfold wRole; rw [h]; iempintro
+  unfold wRole; rw [h]; itrivial
 
 /-- `wOwn` across a step that keeps a candidate's term and votes and a leader's term, subterm and
 excluded voter, and does not shrink a leader's log. -/

@@ -27,7 +27,8 @@ theorem insecure.NewCredentials.wp_proof : insecure.NewCredentials.spec (GF := G
   wp_start
   wp_auto
   iapply HΦ
-  itrivial
+  ipureintro
+  exact ⟨_, rfl⟩
 
 end proof
 

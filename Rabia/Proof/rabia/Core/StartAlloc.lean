@@ -114,7 +114,7 @@ instance isRabia_persistent_start (γ : RabiaNames) : Persistent (isRabia (GF :=
   unfold isRabia; infer_instance
 
 theorem valid_empty : Valid (fun _ => none) := by
-  unfold Valid; intro k; rfl
+  unfold model.Valid; intro k; rfl
 
 /-- The writers: the clients, the servers and the orchestrator. -/
 def allWriters : List Writer :=

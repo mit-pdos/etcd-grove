@@ -25,8 +25,10 @@ in-process `putget` (`Spec/.../examples/etcd/putget/Main.lean`) until discharged
 (`BootFacts`, and since 2026-11-24 `BootGo1`: the member id, its peers' contexts, its directory and
 its log are Go's at the member's URLs), the server's workload and environment premises (`authRecordsFit`,
 ...), Go's method sets of the gRPC service values and `errors.As`'s target. The run's `fips140` GODEBUG
-setting is unset or `off` (`Hfips`: with `only`, `crypto/sha1.Sum`, which computes the member id,
-panics). No named Iris premise: `bootstrap`'s contract (`Hprem`, `bootstrapContract` at every
+setting is unset or `off` (`Hfips`, at the machines' start: Go reads it once, at
+`crypto/internal/fips140`'s `init`, which raft's `crypto/rand` import reaches; another value panics there
+or turns on FIPS 140-3 mode, which the models do not describe; and with `only`, `crypto/sha1.Sum`, which
+computes the member id, panics). No named Iris premise: `bootstrap`'s contract (`Hprem`, `bootstrapContract` at every
 ghost-state instance, until 2026-11-24) is the interim axiom `bootstrap.wp_proofOne` (`bootstrap.spec`
 at a one-member initial cluster of one URL; retired when #34 proves `bootstrap`); `bootMarshal` and the
 raft wrapper's contracts are axioms since 2026-11-24, `proto.MarshalBootConfChange.wp_proof`,
@@ -67,7 +69,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OneMem
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Init
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -88,7 +89,6 @@ the client's `Get` after an acknowledged `Put` returns the `Put`'s value. -/
 def putget_safe.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Assumptions]
-    [log.NewModel]
     -- `os`'s struct field steps (the single-process theorems' premise; `etcdstart`'s linked results take
     -- them since `NewStorage`'s contract is proved over the real WAL, wal-nostorageok)
     -- the deployment's addresses (the member's peer and client addresses)
@@ -101,7 +101,9 @@ def putget_safe.spec : Prop :=
     -- (2026-11-24) `bootstrap`'s results for the member are Go's (its id, its peers' contexts, its log,
     -- at the member's URLs), and the run's `fips140` GODEBUG setting unset or off: the interim bootstrap
     -- axiom's pure premises (until then the named Iris premise `Hprem`, `bootstrap`'s contract)
-    (Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hbg : etcdstart.BootGo1 name peer client id ctxs boot)
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off")
     -- the machines' start states
     (σm σc : state) (g : GlobalState) (Hm : MemberFiles σm) (Hc : ClientFiles σc)
     -- the addresses' lengths, those of Go strings (their validity the programs check)

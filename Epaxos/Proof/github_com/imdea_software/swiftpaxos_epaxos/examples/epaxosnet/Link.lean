@@ -6,8 +6,8 @@ the kit applied to its callees' results. The master package's (`master/Link.lean
 calls from Net's `Client.Call` and the codec's laws, the receivers from the server codec's laws),
 the wire's (`wire/Link.lean`), dlog's, Net's (`Listen`, `DialTimeout`, `Conn.*`, net/rpc's
 `SetCodec`, `Client.Call`, `Client.Close`), bufio's, `time.Sleep`, primitive's `RandomUint64`, and
-remote's `ServeClient`/`Check`; the driver's deployment functions (`WellFormed` over `AddrOk`,
-`decimal`, `port`, `host`, `itoa`, `RPCAddr`, `portAlone`, `Deployment.Addrs`); then the entry points
+remote's `ServeClient`/`Check`; the driver's deployment functions (`WellFormed` over `scw.AddrOk`,
+`port` over `scw.Decimal`, `host`, `itoa`, `RPCAddr`, `portAlone`, `Deployment.Addrs`); then the entry points
 `Master`, `Replica`, `Client`, `Orch` on the well-formed deployment (`EpCfg`) and their `_bad`
 versions on any other. net/rpc over HTTP is
 `Net/`'s specs (`netRpcHttpHyp`, bundled as `RpcHttpHyp`, `Interface/RpcHttpHyps.lean`); the
@@ -19,8 +19,7 @@ module
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ServerProof
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.EntryBad
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.WellFormed
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.AddrOk
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.decimal
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.portAlone
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.host
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.port
@@ -72,6 +71,7 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial.EtcdGrove.dsvepaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open Perennial.github_com.imdea_software.swiftpaxos_epaxos
@@ -86,15 +86,14 @@ variable [package_sem' : examples.epaxosnet.Assumptions]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [epaxos.Assumptions] [log.Assumptions] [net.http.Assumptions]
 
-theorem wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG) := AddrOk.wp_proof decimal.wp_proof
 
-theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof decimal.wp_proof
+theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof EtcdGrove.scw.wp_Decimal
 
 theorem wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG) :=
   RPCAddr.wp_proof host.wp_proof wp_port itoa.wp_proof
 
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
-  WellFormed.wp_proof Deployment.Addrs.wp_proof wp_AddrOk wp_RPCAddr (portAlone.wp_proof wp_port)
+  WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk wp_RPCAddr (portAlone.wp_proof wp_port)
 
 /-! ## The entry points on a malformed deployment -/
 

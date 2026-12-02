@@ -1,8 +1,8 @@
 # etc/dsv: one file per dsverify kit
 
 Each kit ported into the part `Dsverify/` (notes/dsv-paxos.md) has one file here, `<kit>.py`
-(`craq.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01,
-notes/paxos-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
+(`quepaxa.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01, notes/paxos-plain-plan.md,
+and hraft the plain part `Hraft/`, notes/hraft-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
 here (`goose.dsv_kits()`, in name order; files starting with `_`, the generator `kitgen.py` and the experiment scripts' `proxy.py` are skipped). The `Dsverify` lib's
 glob in `lakefile.toml` (`Dsverify.+`) already covers every kit's modules, and a kit's trust base is
 its own `etc/tcb-collections/dsv-<kit>.txt` (the gates glob that directory).
@@ -99,9 +99,9 @@ pdqsort's heapsort fallback overflows `2*root+1` past `2^62` elements (#18), so 
 sorts with `slices.Sort` and short-circuits the reads only while `len(keys) <= maxShortReads`
 (`1 << 20`; a read skipped completes by its own replies), proved over Perennial's `slices.wp_Sort`
 and `cmp.Less` at `int32` (`Spec/cmp/Less.lean`).
-Left premises (craq's `RpcHttpServe` retired 2026-12-01 by Net's proved `http.ListenAndServe`, craq now a plain example, `notes/craq-plain-plan.md`): the go-redis and grpc `InitHyp`s, quepaxa's
-`QpVocab`, `GrpcHyp`, `GrpcWorldHyp` (an allocation law of the ghost state) and `MapHyp` (its `ivt`
-stands in for Perennial's `sorry` instances of `sync.Map`'s memory: a model fact).
+Left premises (craq's `RpcHttpServe` retired 2026-12-01 by Net's proved `http.ListenAndServe`, craq now a plain example, `notes/craq-plain-plan.md`): the go-redis `InitHyp` (quepaxa's
+`QpVocab`, `GrpcHyp`, `GrpcWorldHyp`, `MapHyp` and grpc's `InitHyp` went with quepaxa-port's switch to the
+main tree's gRPC and `sync.Map`, notes/quepaxa-plain-plan.md §8 step 5).
 
 ## Challenges: the dsverify skill and the challenge's `CLAUDE.md`
 

@@ -18,9 +18,9 @@ Two things are not facts of the model, and are premises:
   `confchange`'s) are stated at `HasLC.hasLC`, with their package's `Assumptions`.
   (Raft v3.7, stage R4: `proto` is new, raft imports it; `reflect` is gone, `ConfState.Equivalent`
   no longer calling `reflect.DeepEqual`; `emptyState` is a pointer, `&pb.HardState{}`.)
-* `log.New` (raft's `defaultLogger`, `discardLogger`) is not modelled by Perennial: the
-  class `log.NewModel` (`Proof/log/NewModel.lean`) says that the name `log.New` stands for a
-  function that returns a new `*Logger`.
+* `log.New` (raft's `defaultLogger`, `discardLogger`) is translated and proved by Perennial
+  (`log.wp_New`, since Perennial `03c7e1f4c`); until 2026-12-02 the class `log.NewModel`
+  (`Proof/log/NewModel.lean`, deleted) assumed that the name `log.New` stood for a model.
 
 `os`'s `wp_initialize'` was here until 2026-11-03; it is now generated (`Proof/os/Init.lean`,
 `etc/gen-init.py`), since every project translates against this repository's `os` (project
@@ -35,7 +35,7 @@ public import Perennial.Proof.time.Link
 public import RaftTla.Proof.go_etcd_io.raft.v3.Base
 public import Perennial.Proof.context
 public import Perennial.Proof.context.NewErrorString
-public import Proof.log.NewModel
+public import Perennial.Proof.log
 public import RaftTla.Proof.os.Init
 public import RaftTla.Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import RaftTla.Proof.google_golang_org.protobuf.runtime.protoimpl.Init
@@ -273,7 +273,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
-variable [log.NewModel]
 
 /-- What `errors.wp_New_ptr` says of its error is what `IsNewError` asks. -/
 theorem isNewError_of_ptr {ii : GoInterfaceOk} (h : errors.IsPointerError ii) :
@@ -294,7 +293,9 @@ theorem io_isPkgInit_Discard :
       ∃ w : GoInterface, typedPointsto (globalAddr io.Discard) w DFrac.discard := by
   with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.io).trans sep_elim_left
 
-theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt]
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3 get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))
@@ -334,7 +335,7 @@ theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp
   wp_apply slices.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd13⟩
   wp_apply math.big.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd12⟩
   wp_apply math.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd11⟩
-  wp_apply crypto.rand.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd10⟩
+  wp_apply crypto.rand.wp_initialize' hfips _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd10⟩
   wp_apply bytes.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd9⟩
   wp_apply context.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd8⟩
   wp_apply sync.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd7⟩
@@ -349,7 +350,7 @@ theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp
   icases io_isPkgInit_Discard $$ Hd4 with ⟨%discard, #Hdiscard⟩
   iapply wp_fupd
   repeat (first
-    | (wp_apply log.wp_New as %_ _)
+    | (wp_apply log.wp_New $$ Hd5 as %_ ⟨%_, _⟩)
     | (wp_apply _root_.Perennial.errors.wp_New_errorString as %_ ⟨#_, #_⟩)
     | wp_auto)
   iStructNamed «$r0»

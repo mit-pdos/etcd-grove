@@ -15,7 +15,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Re
 
 noncomputable section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
 open model epaxosProof
@@ -24,11 +27,14 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 variable [GooseExts]
 
-theorem nilDeps_set {α : Type} (a b : α) (k : Nat) (hk : k < 5) :
-    (List.replicate k a ++ List.replicate (5 - k) b).set k a =
-      List.replicate (k + 1) a ++ List.replicate (5 - (k + 1)) b := by
-  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl <;> rfl
+theorem nilDeps_set {α : Type} (a b : α) (k : Nat) (hk : k < nR) :
+    (List.replicate k a ++ List.replicate (nR - k) b).set k a =
+      List.replicate (k + 1) a ++ List.replicate (nR - (k + 1)) b := by
+  obtain ⟨m, hm⟩ : ∃ m, nR - k = m + 1 := ⟨nR - k - 1, by omega⟩
+  rw [hm, show nR - (k + 1) = m by omega, List.set_append_right _ _ (by simp),
+    List.length_replicate, Nat.sub_self, List.replicate_succ, List.set_cons_zero,
+    List.replicate_succ', List.append_assoc]
+  simp
 
 theorem depsOk_nil : depsOk (List.replicate nR (W32 (-1))) := by
   refine ⟨by simp, ?_⟩
@@ -150,6 +156,8 @@ theorem wp_sync (r rr : Loc) :
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"sync")) (Val #()))
     {{ RET #(); True }} := by
   wp_start as ⟨#Hrr, #Hd⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   wp_auto
   wp_end
 
@@ -165,6 +173,8 @@ theorem wp_newLeaderBookkeeping (r rr : Loc) (N : w64) (hN : 0 ≤ sint.Z N) (ps
         l ↦ epaxos.LeaderBookkeeping.mk ps (W32 (-1)) true (W64 0) (W64 0) (W64 0) od cd
           slice.nil true false pq (W64 0) false ltb cmds st seq d false (W64 0) }} := by
   wp_start as ⟨#Hrr, #HN⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   wp_auto
   wp_apply (wp_slice_make2 (V := Bool) N) as %pq ⟨-, -⟩
   · ipureintro; exact hN
@@ -284,6 +294,8 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
         @!! go!"startPhase1")) (Val #cs)) (Val #replica)) (Val #n)) (Val #ballot)) (Val #prs))
     {{ RET #(); repDone γ i r }} := by
   wp_start as ⟨#Hctx, Hhole, Hcs, Hprops, Hf, Houts⟩
+  have hnR5 := nR_ge
+  have hnR7 := nR_le
   ihave #Hctx0 := Hctx
   unfold hdCtx
   icases Hctx with ⟨#Hpe, #Hpr, #Hrr, #Hfw, #Hro, #Hinv, #Hpo⟩
@@ -296,25 +308,27 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   icases Hhole with ⟨%Hib, %Hcb, Hinsts, Hrest⟩
   unfold ownRepRest
   icases Hrest with ⟨Hcrt, Hcut, Heut, Hconf, Hmsk, HmaxSeq, Hlead, Hmrb, Hstore, Hpeer, HlS, HlP⟩
-  have hL : ((L.length : Nat) : Int) = 5 := by rw [hL5]; rfl
+  have hL : ((L.length : Nat) : Int) = nR := by rw [hL5]
   rw [hL]
   wp_auto
-  wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %dsl ⟨Hdsl, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %dsl ⟨Hdsl, -⟩
+  · ipureintro; rw [sintZ_nR]; omega
+  try rw [sintNat_nR]
   irename : (instance_ptr ↦ n : IProp GF) => Hinstance
   -- `deps[q] = -1` for every `q`
   ihave %Hdl := ownSlice_len _ _ _ $$ Hdsl
-  have hdl : sint.Z dsl.len = 5 := by
+  have hdl : sint.Z dsl.len = nR := by
     have h1 := Hdl.1; have := Hdl.2; simp only [List.length_replicate] at h1; word
   ihave HI : (∃ k : Nat, "Hq" ∷ q_ptr ↦ W64 (k : Int) ∗
-      "Hd" ∷ dsl ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (W32 0)) ∗
-      "%Hk" ∷ ⌜k ≤ 5⌝ : IProp GF) $$ [q Hdsl]
+      "Hd" ∷ dsl ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (W32 0)) ∗
+      "%Hk" ∷ ⌜k ≤ nR⌝ : IProp GF) $$ [q Hdsl]
   · iexists 0
     iframe
     ipureintro; omega
   wp_for HI
   wp_if_destruct
-  · have hk5 : k < 5 := by
+  all_goals try simp only [sintZ_nR] at Hif
+  · have hk5 : k < nR := by
       have := Hif; have : sint.Z (W64 (k : Int)) = (k : Int) := by word
       word
     have hkk : sint.Z (W64 (k : Int)) = (k : Int) := by word
@@ -328,13 +342,13 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     rw [nilDeps_set _ _ k hk5, show W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) by word]
     iframe
     ipureintro; omega
-  · have hk : k = 5 := by
+  · have hk : k = nR := by
       have := Hif; have : sint.Z (W64 (k : Int)) = (k : Int) := by word
       word
     subst hk
     ihave Hd : dsl ↦* List.replicate nR (W32 (-1)) $$ [Hd]
-    · rw [show List.replicate 5 (W32 (-1)) ++ List.replicate (5 - 5) (W32 0) =
-        List.replicate nR (W32 (-1)) from rfl]
+    · rw [show List.replicate nR (W32 (-1)) ++ List.replicate (nR - nR) (W32 0) =
+        List.replicate nR (W32 (-1)) by simp]
       iexact Hd
     -- `updateAttributes`
     wp_apply (wp_updateAttributes γ i r rr L p σ _ (updP_seq γ i σ.inst ⟨toN replica, toN n⟩)
@@ -346,20 +360,22 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     rw [show updateAttributes σ cmds (W32 0) (List.replicate nR (W32 (-1))) = spAttrs σ cmds
       from rfl]
     -- `comDeps` (not tracked)
-    wp_apply (wp_slice_make2 (V := w32) (W64 5)) as %csl ⟨Hcsl, -⟩
-    · ipureintro; decide
+    wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %csl ⟨Hcsl, -⟩
+    · ipureintro; rw [sintZ_nR]; omega
+    try rw [sintNat_nR]
     ihave %Hcl := ownSlice_len _ _ _ $$ Hcsl
-    have hcl : sint.Z csl.len = 5 := by
+    have hcl : sint.Z csl.len = nR := by
       have h1 := Hcl.1; have := Hcl.2; simp only [List.length_replicate] at h1; word
     ihave HI : (∃ k : Nat, "Hq" ∷ i_ptr ↦ W64 (k : Int) ∗
-        "Hd" ∷ csl ↦* (List.replicate k (W32 (-1)) ++ List.replicate (5 - k) (W32 0)) ∗
-        "%Hk" ∷ ⌜k ≤ 5⌝ : IProp GF) $$ [«i» Hcsl]
+        "Hd" ∷ csl ↦* (List.replicate k (W32 (-1)) ++ List.replicate (nR - k) (W32 0)) ∗
+        "%Hk" ∷ ⌜k ≤ nR⌝ : IProp GF) $$ [«i» Hcsl]
     · iexists 0
       iframe
       ipureintro; omega
     wp_for HI
     wp_if_destruct
-    · have hk5 : k < 5 := by
+    all_goals try simp only [sintZ_nR] at Hif
+    · have hk5 : k < nR := by
         have := Hif; have : sint.Z (W64 (k : Int)) = (k : Int) := by word
         word
       have hkk : sint.Z (W64 (k : Int)) = (k : Int) := by word
@@ -378,7 +394,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     unfold epaxos.PREACCEPTED
     wp_apply (wp_newInstance r replica n cs ballot ballot (W8 1) _ dsl)
       as %ip ⟨%Hipnn, %t, %idp, Hip, Hid⟩
-    wp_apply (wp_newLeaderBookkeeping r rr (W64 5) (by decide) prs dsl csl dsl ballot cs (W8 1)
+    wp_apply (wp_newLeaderBookkeeping r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) prs dsl csl dsl ballot cs (W8 1)
       (W32 (-1))) $$ [$Hpe $Hrr $HN] as %lbp ⟨%Hlbnn, %pq, Hlbp⟩
     -- `InstanceSpace[replica][instance] = inst`
     have hq' : toN replica < nR := by
@@ -430,7 +446,9 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
           (some (spInst σ cmds ⟨toN replica, toN n⟩ ballot props))) := by
       funext y pt
       simp only [updP, instAtP, upd]
-      split <;> simp_all
+      by_cases hy : y = ⟨toN replica, toN n⟩
+      · subst hy; simp only [if_true]
+      · simp only [hy, if_false]
     ihave Hins := repInstsP_congr _ _ _ hP $$ Hins
     ihave Hins := (repInsts_P γ i r _).2 $$ Hins
     -- `updateConflicts`
@@ -457,7 +475,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     subst Heqr
     ihave %Hplen2 := ownSlice_len _ _ _ $$ Hptrs'
     have ei : sint.Z (W64 (sint.Z (W32 (i : Int)))) = (i : Int) := by
-      have : i < 5 := hi; word
+      have := nR_le; word
     have h1' : 0 ≤ sint.Z (W64 (sint.Z (W32 (i : Int)))) ∧
         sint.Z (W64 (sint.Z (W32 (i : Int)))) < sint.Z iss.len := by
       have hl : i < rows.length := (List.getElem?_eq_some_iff.mp Hrow').1

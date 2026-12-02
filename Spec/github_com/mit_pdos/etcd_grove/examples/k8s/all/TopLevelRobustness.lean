@@ -45,6 +45,14 @@ member (as leaseexpiryN's `cluster k`, P6).
 `single-process-final`, and restored over the net extension, `etcdNetExts`, under the `_single_process`
 name; against the tag the statement gains the instance argument `` (dropped since, 2026-11-24, Go-model overlays S6), and its
 semantics the net extension; the network's initial state is `Robust`'s own premise.)
+
+**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
+(`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
+`godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
+once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
+cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
+`on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
 -/
 module
 
@@ -86,7 +94,6 @@ which fewer than `2 ^ 28` threads are live, no thread is stuck and none has an u
 def k8s_robust_single_process.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.all.Assumptions]
-    [log.NewModel]
     -- the store's cluster: `k₁` members
     (k₁ : w64) (ids : List w64) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (Hlen : ids.length = uint.nat k₁)
@@ -114,6 +121,7 @@ def k8s_robust_single_process.spec : Prop :=
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (k8sProgDirs k₁ k₂)),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂, σ)] g
       (threads := 2 ^ 28) (bound := 2 ^ 48)
 

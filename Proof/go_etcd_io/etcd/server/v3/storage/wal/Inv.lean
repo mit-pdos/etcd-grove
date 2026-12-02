@@ -2904,9 +2904,13 @@ def walInvBody (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
     ⌜WalsAt jr Ls cl⌝ ∗ walNamesRes (L := L) (W := W) R jr r Ls s ∗
     ⌜WalsBounded s ∧ DirsRoots R s⌝)
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
 instance walInvBody_timeless (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (s : AbsDiskState) : Timeless (walInvBody (L := L) (W := W) C Mr R jr r s) := by
   haveI := walNamesRes_timeless (L := L) (W := W) R jr r
+  haveI : ∀ (j : Ino) (N : NameSet) (q : DFrac) (h : NamesH), Timeless (osNames (L := L) j N q h) :=
+    fun _ _ _ _ => by unfold osNames; split <;> infer_instance
   unfold walInvBody laysResF osClaims; infer_instance
 
 /-- **Setting the locked ranges** (unit `locks`, session 5) inside the invariant's contents: to any `Lk'`

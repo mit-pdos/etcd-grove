@@ -9,7 +9,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -146,6 +149,7 @@ theorem inv0_step_flush' (S : Sys) (i to : Nat) (m : Msg) (rest : List Msg) (hS 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 theorem inv0_step_clientPropose' (S : Sys) (i : Nat) (p : Proposal) (hS : Inv0 S)
     (hp : p.cid ∉ S.ops.map (·.2.cid)) :

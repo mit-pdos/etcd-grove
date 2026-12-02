@@ -1,0 +1,34 @@
+/-
+Lean-first (no Rocq counterpart). #68 H2 (2026-11-30): `tracer.evRecv`'s spec.
+-/
+module
+
+public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Defs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+
+open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.tracer 
+
+/-- `evRecv(kind, src, req)` of a request holding `r` (`evRecvV`). -/
+abbrev github_com.hashicorp.raft.examples.antithesis.tracer.evRecv.spec : Prop :=
+  ∀ (kind : GoString) (src : GoString) (req : G.Req) (r : Req),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ reqRO req r }}
+    (App (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.tracer.evRecv)) (Val #kind)) (Val #src)) (Val #req))
+  {{ (p : Loc), RET #p; eventOwn p (evRecvV kind src r) }}
+
+end spec
+
+end Perennial

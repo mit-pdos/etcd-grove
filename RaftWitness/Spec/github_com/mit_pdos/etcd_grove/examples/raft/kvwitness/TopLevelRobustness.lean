@@ -9,6 +9,14 @@ fewer than `bound` steps along which every machine keeps fewer than `threads` th
 no thread is stuck and none has an unrecovered panic). This file only
 states them (to audit); the proofs are in
 `RaftWitness/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/TopLevelRobustness.lean`.
+
+**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
+(`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
+`godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
+once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
+cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
+`on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
 -/
 module
 
@@ -42,7 +50,8 @@ execution of fewer than `2 ^ 63` steps no thread is stuck and none has an unreco
 def kv_porcupine_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel] (σ : state) (g : GlobalState),
+    (σ : state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(kvProgram, σ)] g (threads := 2 ^ 63 + 1)
       (bound := 2 ^ 63)
 
@@ -53,7 +62,8 @@ execution of fewer than `2 ^ 63` steps no thread is stuck and none has an unreco
 def raft_kvwitness_porcupine_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
-    [hLog : log.NewModel] (σ : state) (g : GlobalState),
+    (σ : state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(kvProgramWitness, σ)] g (threads := 2 ^ 63 + 1)
       (bound := 2 ^ 63)
 

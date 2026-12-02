@@ -1,0 +1,46 @@
+/-
+Lean-first (no Rocq counterpart). #68 H2 (2026-11-30): `hraftnet.Rnd`'s proof: it calls `rnd`.
+-/
+module
+
+public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.Rnd
+public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.rnd
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+namespace github_com.hashicorp.raft.examples.hraftnet
+
+open github_com.hashicorp.raft
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+open github_com.hashicorp.raft github_com.hashicorp.raft.examples.hraftnet
+
+set_option goose.wp.extras true
+
+theorem Rnd.wp_proof (wp_rnd : rnd.spec (GF := GF)) : Rnd.spec (GF := GF) := by
+  intro n hn
+  wp_start as -
+  wp_auto
+  wp_apply (wp_rnd n hn) as %r %Hr
+  try wp_auto
+  iapply HΦ; ipureintro; exact Hr
+
+end proof
+
+end github_com.hashicorp.raft.examples.hraftnet
+
+end Perennial

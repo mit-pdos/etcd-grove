@@ -126,7 +126,6 @@ def K8sBootC : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    [log.NewModel]
     (d : Deployment) (_Hd : d.WellFormed) (σs σo σn : Nat → state)
     (_Hc : CrashConds d σs),
     ∀ [GooseGlobalGS .hasLC etcd_dist.etcdDistGF], receiptBound etcd_dist.etcdDistGF ≤ etcd_dist.etcdSteps →
@@ -140,7 +139,6 @@ def K8sBootCBad : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    [log.NewModel]
     (d : Deployment) (_Hd : ¬ d.WellFormed) (σs σo σn : Nat → state)
     (_Hc : CrashConds d σs),
     ∀ [GooseGlobalGS .hasLC etcd_dist.etcdDistGF], receiptBound etcd_dist.etcdDistGF ≤ etcd_dist.etcdSteps →
@@ -154,7 +152,7 @@ orchestrators and client machines do not; on a well-formed deployment at its add
 theorem k8s_safe_of_boot (HS : K8sBootC) (HB : K8sBootCBad)
     (Hfs : ∀ [GoGlobalContext] [GoSemanticsFunctions] (d : Deployment) (σs σo σn : Nat → state),
       ObFsInit (members d σs ++ others d σo σn)) : k8s_robust.spec := by
-  intro _ _ _ _ _ _ d σs σo σn g Hfips HEnv Hdirs
+  intro _ _ _ _ _ d σs σo σn g Hfips HEnv Hdirs
   have Hc : CrashConds d σs := ⟨Hfips, HEnv, Hdirs⟩
   by_cases Hd : d.WellFormed
   · exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcd_dist.etcdDistGF) _

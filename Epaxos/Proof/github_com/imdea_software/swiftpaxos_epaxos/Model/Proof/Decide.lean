@@ -24,7 +24,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -238,7 +241,7 @@ theorem blocked_reps (hrr : Inv.repliesReportVotes S) (hA : DecAux S) (hR : Repo
     S.blocked x b w := by
   refine ⟨reps.map (fun e => toN e.m.acceptorId), reps_nodup hrr hR (List.Sublist.refl _), ?_,
     fun a ha => ?_⟩
-  · simp only [List.length_map]; have := hR.len; simp only [nR] at this ⊢; omega
+  · simp only [List.length_map]; have := hR.len; ep_n; simp only [nR] at this ⊢; omega
   · simp only [List.mem_map] at ha
     obtain ⟨e, he, rfl⟩ := ha
     obtain ⟨han, hn, -, hx, E, hE⟩ := hR.mem e he
@@ -278,7 +281,7 @@ theorem real_of_make (hown : Inv.ballotOwner S) (hxq : x.q < nR) {ℓ : Nat} {b 
   rcases (hown.1 ℓ x b h).1 with ⟨h1, -⟩ | ⟨h1, -⟩
   · refine Or.inl ?_
     unfold initBal
-    exact eq_W32_of_zz b x.q (by omega) (by simp [nR] at hxq; omega) h1
+    exact eq_W32_of_zz b x.q (by omega) (by ep_n; simp [nR] at hxq; omega) h1
   · exact Or.inr h1
 
 theorem zz_real (hxq : x.q < nR) {b : w32} (h : realBal x b) : 0 ≤ zz b ∧
@@ -286,7 +289,7 @@ theorem zz_real (hxq : x.q < nR) {b : w32} (h : realBal x b) : 0 ≤ zz b ∧
   rw [zz_initBal x hxq]
   rcases h with rfl | h
   · rw [zz_initBal x hxq]; exact ⟨by omega, fun _ => rfl⟩
-  · simp [nR] at hxq h ⊢; exact ⟨by omega, fun h' => by omega⟩
+  · ep_n; simp [nR] at hxq h ⊢; exact ⟨by omega, fun h' => by omega⟩
 
 /-- The value a PA/ACCEPTED report reports is a vote of its replica before the report. -/
 theorem rep_reported (hrr : Inv.repliesReportVotes S) {e : PReply} {E : Event}
@@ -326,7 +329,7 @@ theorem safe_sub2 {e : PReply} (he : e ∈ reps)
   · rcases hreal with h | h
     · rw [h] at hacc; exact hA.accInit ℓ0 x _ hacc w
     · refine (hsafe.1 ℓ0 x _ _ hacc).2 ?_ w hw
-      simp [nR] at hxq h; omega
+      ep_n; simp [nR] at hxq h; omega
 
 theorem safe_sub3 {e : PReply} (he : e ∈ reps)
     (hnc : ∀ e ∈ reps, stGe e.m.status stCOMMITTED = false)
@@ -340,7 +343,7 @@ theorem safe_sub3 {e : PReply} (he : e ∈ reps)
   have hmx : reps.foldl maxStep (W32 (-1)) = initBal x := by
     simpa [isInitialBallot, initBal] using hi
   have hmn : zz (reps.foldl maxStep (W32 (-1))) < zz n := by
-    rw [hmx, hinit]; simp [nR] at hxq hn; omega
+    rw [hmx, hinit]; ep_n; simp [nR] at hxq hn; omega
   refine ⟨fun b hb hlt w hw => ?_, fun _ w hw => ?_⟩
   · rcases Int.lt_trichotomy (zz b) (zz (reps.foldl maxStep (W32 (-1)))) with h | h | h
     · obtain ⟨-, h2⟩ := zz_real hxq hb
@@ -371,7 +374,7 @@ theorem safe_sub3 {e : PReply} (he : e ∈ reps)
     obtain ⟨ℓe, v0e, hphe, hce⟩ := hvf.1 _ x _ _ _ hve hpaE
     refine ⟨R.map (fun o => toN o.m.acceptorId), reps_nodup hrr hR (hRdef ▸ List.filter_sublist), ?_,
       fun a ha => ?_⟩
-    · simp only [List.length_map]; exact hlen
+    · simp only [List.length_map]; exact Nat.le_trans (by ep_n; omega) hlen
     · simp only [List.mem_map] at ha
       obtain ⟨o, ho, rfl⟩ := ha
       rw [hRdef, List.mem_filter] at ho
@@ -400,7 +403,7 @@ theorem safe_sub3 {e : PReply} (he : e ∈ reps)
         simp only at hco hce; rw [hco, hce, h2]
       · obtain ⟨wa, hwa, hle⟩ := hA.bal _ o.m Eo hano hEo
         rw [hxo, hno] at *
-        exact ⟨wa, hwa, Or.inl (by rw [hinit]; simp [nR] at hxq hn; omega)⟩
+        exact ⟨wa, hwa, Or.inl (by rw [hinit]; ep_n; simp [nR] at hxq hn; omega)⟩
 
 /-- No reporter other than the leader: the non-leader reporters, at least two. -/
 theorem nonleaders (hrr : Inv.repliesReportVotes S) :
@@ -416,7 +419,7 @@ theorem nonleaders (hrr : Inv.repliesReportVotes S) :
   have h1 := hsp.length_le
   have h3 := hR.len
   simp only [List.length_map, List.length_cons] at h1
-  simp only [nR] at h3
+  ep_n; simp only [nR] at h3
   omega
 
 theorem safe_sub56 (hnov : ∀ r st u, isPA st → ¬ S.ev r (.vote x n st u)) (lr : Bool)
@@ -431,7 +434,7 @@ theorem safe_sub56 (hnov : ∀ r st u, isPA st → ¬ S.ev r (.vote x n st u)) (
   obtain ⟨hwf, -, -, -, -, hown, hop, hvf, hrr, hhi, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     hsafe, -⟩ := hI'
   have hinit := zz_initBal x hxq
-  have hin : zz (initBal x) < zz n := by rw [hinit]; simp [nR] at hxq hn; omega
+  have hin : zz (initBal x) < zz n := by rw [hinit]; ep_n; simp [nR] at hxq hn; omega
   have hfm := foldl_max reps (W32 (-1))
   -- the highest report is NONE (`-1`) or pre-accepted
   have hcase : zz (reps.foldl maxStep (W32 (-1))) = -1 ∨
@@ -531,49 +534,39 @@ theorem safe_sub56 (hnov : ∀ r st u, isPA st → ¬ S.ev r (.vote x n st u)) (
             simp only [isPreAcceptedAt, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq]
             exact ⟨by rw [h1, hmx], h2⟩
           have hle1 : (reps.filter (fun o => decide (∃ st, isPA st ∧ S.ev (toN o.m.acceptorId)
-              (.vote x (initBal x) st w)))).length ≤ 1 := by
+              (.vote x (initBal x) st w)))).length < nR / 2 := by
             refine Classical.byContradiction fun hc => ?_
             have hnd : reps.Nodup := nodup_of_map _ hR.nodup
             generalize hF : reps.filter (fun o => decide (∃ st, isPA st ∧
               S.ev (toN o.m.acceptorId) (.vote x (initBal x) st w))) = F at hc
             match F, hF, hc with
-            | [], _, hc => simp at hc
-            | [_], _, hc => simp at hc
-            | o1 :: o2 :: _, hF, _ =>
+            | [], _, hc => ep_n; simp only [List.length_nil] at hc; omega
+            | o1 :: F', hF, hc =>
               have hm1 : o1 ∈ reps.filter _ := hF ▸ List.mem_cons_self
-              have hm2 : o2 ∈ reps.filter _ := hF ▸ List.mem_cons_of_mem _ List.mem_cons_self
-              have hnd' := hF ▸ (List.filter_sublist.nodup hnd)
-              have h12 : o1 ≠ o2 := by
-                intro h; subst h; simp at hnd'
-              rw [List.mem_filter, decide_eq_true_eq] at hm1 hm2
+              have hndF := hF ▸ (List.filter_sublist.nodup hnd)
+              rw [List.mem_filter, decide_eq_true_eq] at hm1
               obtain ⟨-, -, hw1⟩ := hw o1 hm1.1 hm1.2
-              obtain ⟨-, -, hw2⟩ := hw o2 hm2.1 hm2.2
               have hok : subCase3Ok reps (reps.foldl maxStep (W32 (-1))) o1 = true := by
-                have hc1 : ∀ o ∈ [o1, o2], o ∈ reps.filter (fun o => isPreAcceptedAt
+                have hc1 : ∀ o ∈ o1 :: F', o ∈ reps.filter (fun o => isPreAcceptedAt
                     (reps.foldl maxStep (W32 (-1))) o && o.m.acceptorId != o.m.replica &&
                     o.m.seq == o1.m.seq && depsEqual o.m.deps o1.m.deps) := by
                   intro o ho
-                  have ho' : o ∈ reps ∧ w = ⟨o.m.command, o.m.seq, o.m.deps⟩ := by
-                    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-                    rcases ho with rfl | rfl
-                    · exact ⟨hm1.1, hw1⟩
-                    · exact ⟨hm2.1, hw2⟩
+                  have ho2 : o ∈ reps.filter (fun o => decide (∃ st, isPA st ∧
+                      S.ev (toN o.m.acceptorId) (.vote x (initBal x) st w))) := hF ▸ ho
+                  rw [List.mem_filter, decide_eq_true_eq] at ho2
+                  obtain ⟨-, -, hwo⟩ := hw o ho2.1 ho2.2
                   have hoe : (⟨o.m.command, o.m.seq, o.m.deps⟩ : Val) =
-                      ⟨o1.m.command, o1.m.seq, o1.m.deps⟩ := ho'.2.symm.trans hw1
+                      ⟨o1.m.command, o1.m.seq, o1.m.deps⟩ := hwo.symm.trans hw1
                   simp only [Val.mk.injEq] at hoe
                   rw [List.mem_filter]
-                  refine ⟨ho'.1, ?_⟩
+                  refine ⟨ho2.1, ?_⟩
                   simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq]
-                  refine ⟨⟨⟨hpre o ho'.1 ?_, hlr' rfl o ho'.1⟩, hoe.2.1⟩, by
+                  exact ⟨⟨⟨hpre o ho2.1 ho2.2, hlr' rfl o ho2.1⟩, hoe.2.1⟩, by
                     rw [hoe.2.2]; exact depsEqual_self _⟩
-                  rcases ho' with ⟨h1, h2⟩
-                  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-                  rcases ho with rfl | rfl
-                  · exact hm1.2
-                  · exact hm2.2
                 simp only [subCase3Ok, Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq]
                 refine ⟨⟨hpre o1 hm1.1 hm1.2, hlr' rfl o1 hm1.1⟩, ?_⟩
-                exact two_le_of_mem (hc1 o1 (by simp)) (hc1 o2 (by simp)) h12
+                have := (List.subperm_of_subset hndF hc1).length_le
+                simp only [List.length_cons] at hc this ⊢; omega
               have := h3f (by simp [isInitialBallot, hmx, initBal]) rfl o1 hm1.1
               rw [hok] at this; cases this
           have hlen := filter_len reps (fun o => decide (∃ st, isPA st ∧ S.ev (toN o.m.acceptorId)
@@ -581,7 +574,7 @@ theorem safe_sub56 (hnov : ∀ r st u, isPA st → ¬ S.ev r (.vote x n st u)) (
           refine ⟨(reps.filter (fun o => ¬ decide (∃ st, isPA st ∧ S.ev (toN o.m.acceptorId)
               (.vote x (initBal x) st w)))).map (fun e => toN e.m.acceptorId),
             reps_nodup hrr hR List.filter_sublist, ?_, fun a ha => ?_⟩
-          · simp only [List.length_map]; have := hR.len; simp only [nR] at this; omega
+          · simp only [List.length_map]; have := hR.len; ep_n; simp only [nR] at this; omega
           · simp only [List.mem_map, List.mem_filter, decide_eq_true_eq] at ha
             obtain ⟨o, ⟨ho, hnp⟩, rfl⟩ := ha
             obtain ⟨han, hno, hrepo, hxo, Eo, hEo⟩ := hR.mem o ho

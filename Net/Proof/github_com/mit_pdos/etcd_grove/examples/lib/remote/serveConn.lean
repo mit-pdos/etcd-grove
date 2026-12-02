@@ -97,7 +97,7 @@ theorem serveConn.wp_proof
   obtain ⟨rfl, rfl, Hbl⟩ := Hbd
   -- the request: the frame of the input of the connection's slot
   ihave Hrecv := recvTokL_later $$ Hrecv
-  imod (lc_fupd_elim_later (GF := GF) (E := ⊤)
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)
     (P := recvTok (Gg := hG.goose_globalGS) cn true (reqP (Gg := hG.goose_globalGS) S a)
       ([] ++ frame bd))) $$ Hlc1 Hrecv with Hrecv
   icases recvTok_proto $$ Hrecv with ⟨-, #Hpp⟩

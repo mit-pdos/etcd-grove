@@ -860,3 +860,25 @@ No etcd or k8s bug found; one documentation-level observation, not filed: etcd's
 `ErrNoSpace` for a write it has applied (`apply/quota.go:38-41`). That is by design (the client cannot tell),
 and etcd documents NOSPACE only as "the request failed", so a client that reads the error as "not applied" is
 wrong. The k8s driver's checker reads it correctly as indefinite. Candidate `nonissues/` entry if wanted.
+
+## KM-1 (2026-12-02): onto the new `lean` (Lean v4.36.0, Perennial 9e7bd1791)
+
+Merged `lean` 80692d6314 into this branch (the v4.36 bump, 7b13b4df2b, and 89 commits after it). The
+worktree moved to the new environment (`.lake/packages` a real directory of links into
+/shared/lake-packages-9e7bd1791, `--packages=/shared/tmp/manifest-9e7b.json`, build seeded from
+/shared/etcd-grove-inf9e7).
+
+- Conflict: `Dsverify/.../hraftnet/TopLevelCrashDefs.lean`, which KC-7 edited to use the shared `fsOf`,
+  was moved by `lean` into the part `Hraft/` (hraft-plain step A); took the deletion. `Hraft/`'s
+  `Machines.lean` keeps its own `fsOf` (in the `hraftnet` namespace): the KC-7 unification does not reach
+  the part; left as `lean` has it.
+- The bump deleted the class `log.NewModel` (`log.wp_New` is proved now): **`k8s_robust.spec` drops its
+  `[log.NewModel]` binder** (the approved bump change, as `lean` did for `k8s_robust_nocrash.spec`), and
+  so do `CrashDraft.lean`'s `K8sBootC`/`K8sBootCBad` (one `_` fewer in `k8s_safe_of_boot`'s `intro`). No
+  other renames reached this branch's files (its `fips140` premise already had the plain form `lean`
+  adopted).
+- `notes/status-history.md`: the driver had swapped two of `lean`'s lines; rebuilt as `lean`'s text whole
+  plus this branch's seven lines.
+- Full build: exit 0, 63872 jobs, build 20261202-132355-1374678. `etc/tcb-report.py --check`: matches
+  (370 axioms, 0 sorries, 89 opaques). Collections: only etcd-dist and k8s-dist differ, by `opaque
+  leasePeersOk` gone (KC-8, expected; baselines not updated). `etc/tier-check.py --check`: ok.

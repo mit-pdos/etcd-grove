@@ -267,6 +267,7 @@ def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members.length ≤ maxMembers ∧ (∀ m ∈ d.members, m.name.length ≤ maxNameLen) ∧
   (∀ a ∈ d.addrs, a.length ≤ maxLen) ∧ d.token.length ≤ maxLen
 
+set_option synthInstance.maxSize 4096 in
 instance (d : Deployment) : Decidable d.WellFormed := by
   unfold Deployment.WellFormed leaseIdsApart maxMembers maxLen maxNameLen; infer_instance
 

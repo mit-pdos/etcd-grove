@@ -9,7 +9,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Pro
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
 
 open github_com.imdea_software.swiftpaxos_epaxos.kvs
 
@@ -314,8 +317,8 @@ theorem merge_depsOk (s1 s2 : w32) (d1 d2 : List w32) (h1 : depsOk d1) (h2 : dep
 
 /-! ## The counted bookkeeping -/
 
-theorem par_w64_succ (o : w64) (h : o.toNat ≤ 5) : (o + 1).toNat = o.toNat + 1 := by
-  rw [BitVec.toNat_add]; simp; omega
+theorem par_w64_succ (o : w64) (h : o.toNat ≤ nR) : (o + 1).toNat = o.toNat + 1 := by
+  ep_n; rw [BitVec.toNat_add]; simp; omega
 
 theorem par_nodup_len_le {Q : List Nat} (hQ : Q.Nodup) (h : ∀ a ∈ Q, a < nR) :
     Q.length ≤ nR := by
@@ -393,7 +396,7 @@ theorem par_common (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr
     (hnc : stGe w.status stCOMMITTED = false) (hlt : lb.lastTriedBallot.slt w.bal = false)
     (hb : p.ballot = lb.lastTriedBallot) (hpa : isPA lb.status) :
     fr ≠ i ∧ (∃ v0, S.ev i (.phase1 (parX p) lb.lastTriedBallot v0) ∧ lb.cmds = some v0.cmds) ∧
-    lb.preparing = false ∧ w.bal = lb.lastTriedBallot ∧ lb.preAcceptOKs.toNat ≤ 4 ∧
+    lb.preparing = false ∧ w.bal = lb.lastTriedBallot ∧ lb.preAcceptOKs.toNat ≤ nR - 1 ∧
     (parLb lb p).lastTriedBallot = lb.lastTriedBallot ∧ (parLb lb p).cmds = lb.cmds ∧
     (parLb lb p).clientProposals = lb.clientProposals ∧
     (parLb lb p).tryingToPreAccept = lb.tryingToPreAccept ∧ (parLb lb p).preparing = false ∧
@@ -450,7 +453,7 @@ theorem par_common (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr
     have ha' : a = fr := ha
     rw [ha'] at hd
     exact par_fresh S hS fr i n hn p hm m' hd hx' (by rw [hb', hb])
-  have hle4 : lb.preAcceptOKs.toNat ≤ 4 := by
+  have hle4 : lb.preAcceptOKs.toNat ≤ nR - 1 := by
     have := par_nodup_len_le (Q := i :: Q.map (·.1))
       (List.nodup_cons.mpr ⟨fun h => by
         obtain ⟨⟨a, m'⟩, hq, rfl⟩ := List.mem_map.mp h
@@ -460,7 +463,7 @@ theorem par_common (S : Sys) (fr i n : Nat) (hS : Inv S) (hi : i < nR) (hfr : fr
         · exact hi
         · obtain ⟨⟨a, m'⟩, hq, rfl⟩ := List.mem_map.mp ha
           exact (q3 a m' hq).1)
-    simp only [List.length_cons, List.length_map, nR] at this
+    ep_n; simp only [List.length_cons, List.length_map, nR] at this
     omega
   have hsucc := par_w64_succ lb.preAcceptOKs (by omega)
   have hpfr : Msg.preAcceptReply p ∈ S.sent fr i := List.mem_of_getElem? hm

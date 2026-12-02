@@ -506,7 +506,7 @@ theorem wp_readFrame (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
   rw [List.append_assoc]
   ihave Hr := recvTokL_later $$ Hr
   iapply fupd_wp
-  imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hr with Hr
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hr with Hr
   imodintro
   ihave ⟨Hr, %m, %hm, #HΨ⟩ := recv_frame Ψ cn done hdwf n body hn $$ Hr
   obtain ⟨hfr, hwf⟩ := hm
