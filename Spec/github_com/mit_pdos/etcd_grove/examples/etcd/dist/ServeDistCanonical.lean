@@ -1,0 +1,94 @@
+/- Lean-first (no Rocq counterpart).
+
+**DRAFT (the one-spec plan, `notes/etcd-one-spec-plan.md` §3; CS-2 2026-12-02): the canonical dist `Serve` spec**
+`Serve_dist.specCanon`: `Serve_dist.spec`'s text with the member's lessor name `γl` a binder (option (3), AR-2), tied
+to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ Γ.kv.lm ≠ .none` (**Condition L**: no
+axiom may read `Γ.ls`/`Γ.au` at auth off and `.none`; a change that would, such as a lease axiom at `.none`,
+mode-agnostic lease axioms or `kvCongr` dropping `lm`, re-reviews this gate), and the k8s line's guard
+`Γ.auth = true → grpcRepliesFit` (KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat).
+**Condition C** stays: auth-on serving needs `memberUpOnL … (Γ.au mid)`, so restarted auth-on members remain outside
+it. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` and its text are unchanged.** Today's
+`Serve_dist.spec` is the instance `γl := Γ.ls mid` (`Serve_dist.specCanon_inst`, proved below); `Serve_distR.spec` is
+the instance at auth off and `.none` (not restated here).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
+public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+
+open Iris Iris.BI Iris.ProofMode Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **`Serve(s, a)` on a member machine, at the member's lessor name `γl`** (DRAFT; see the file header). -/
+abbrev Serve_dist.specCanon : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (mid : w64) (Γ : DistView)
+    -- (option (3), AR-2) the member's lessor name, free; tied to the view's where an axiom reads it (Condition L)
+    (γl : GName),
+  (Γ.auth = true ∨ Γ.kv.lm ≠ .none → γl = Γ.ls mid) →
+  -- with auth on, distinct auth names per member (the lease review's form; redundant given the tie below;
+  -- guarded, re-review C's N2)
+  (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
+        kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
+      -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
+      (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
+        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
+      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
+end spec
+
+section corollaries
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **Today's `Serve_dist.spec` is the canonical one at `γl := Γ.ls mid`** (the gate holds by `rfl`; the
+unconditional `grpcRepliesFit` gives the guarded one). -/
+theorem Serve_dist.specCanon_inst (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
+    Serve_dist.spec (GF := GF) (hG := hG) := by
+  intro _ _ π s a ρ E₀ lg γn mid Γ Hau
+  wp_start_folded as Hpre
+  icases Hpre with ⟨Hz, %Hp, Hm, Ha⟩
+  iapply (h s a ρ E₀ lg γn mid Γ (Γ.ls mid) (fun _ => rfl) Hau) $$ [Hz Hm Ha]
+  · isplitr; · iassumption
+    iframe Hz Hm Ha
+    ipureintro
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
+    exact ⟨h1, h2, fun _ => h3, h4, h5, h6⟩
+  iintro !> %err -
+  iapply HΦ
+  ipureintro; trivial
+
+end corollaries
+
+end etcd_dist
+end EtcdGrove
+end Perennial

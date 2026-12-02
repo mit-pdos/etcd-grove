@@ -402,3 +402,12 @@ command takes `--packages=/shared/tmp/manifest-9e7b.json`, `PERENNIAL_DIR=/share
   answer we can do the drafts, the token-split scratch check and step 1.
 - **Finding for the k8s line:** `k8s-crash-scope/2026-12-01` changes `NewServerDist`'s `Haufit` without a
   `dist-axiom-diff-allow.txt` deviation, so the gate's pair check should flag it (not run).
+
+## CS-2 (2026-12-02, agent CS-2 of etcd-grove-03)
+
+**START HERE.** Drafts of the one-spec plan's pre-approval steps: `notes/etcd-one-spec-plan.md` § "CS-2: drafts"
+(files, statements, what is proved). Scratch check holds (`DataDir.lean`'s `srvKeepRow_stop`, `srvBuiltGK_unkeep`,
+`srvBuiltRK_unkeep`); proved corollaries `NewServer.specCanon_GAtA`, `NewServer.specCanon_C`,
+`Serve_dist.specCanon_inst`. Next: factor the two arms into the plan's dispatch rows; the dist crash arm and
+`specArmF_dist → specG_dist`; check the k8s guards against `k8s-crash-scope/2026-12-01`; then plan step 1 (the fresh
+arm's keeps in process: not started).

@@ -171,3 +171,34 @@ need AR-4, and the crash arm's keep would still be owed), with one text left to 
 scratch check of step 1, and step 1 itself (internal lemmas and a stronger internal post, no trust change). Steps 3
 and 4 change no trust either, but they delete approved names' users, so they wait for the decision. Step 5 is the
 restatement itself: his.
+
+## CS-2: drafts (2026-12-02, agent CS-2 of etcd-grove-03)
+
+Spec-tier and defs-tier drafts of steps 1 (scratch check) and 2; no existing spec, axiom or trusted text changed, no
+`axiom`/`sorry`/`opaque`. Statements are in the files (generated from today's texts by `/shared/tmp/cs2/gen_ns.py`,
+`gen_nsd.py`, `fixserve.py`, so they are the originals with only the listed edits).
+- **Scratch check (§5 step 1): holds.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/DataDir.lean` (defs): `DataDir`
+  (`fresh` | `crash ρo S σ i A D mb M`), `srvKeepRow γ id dd γrn` (the one keep row: `srvSnapKeep` and `∃ νk h cid jd J`,
+  AR-3's ties, `srvDurKeep`, `srvWalKeep`, `osSpineDur`), and proved: `srvKeepRow_stop` (keep row ⊢ `token
+  γrn.wal.stop ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep`), `rnWalTokL_unkeep`, `srvBuiltGK_unkeep` (stop token ∗
+  `srvBuiltGK` ⊢ `srvBuiltG`), `srvBuiltRK_unkeep` (stop token ∗ `srvBuiltRC .off … rnWalTokLK` ⊢ `srvBuiltR`).
+- **Canonical in-process `NewServer`:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCanonical.lean`:
+  `NewServer.specArmF on cmp` (`specGAtA`'s text, `srvBuiltG` → `srvBuiltGK`, `∗ srvKeepRow γ id cfg.DataDir' γrn` after
+  `srvStop.keep`), `NewServer.specArmC ρo S σ i A D mb M` (`specC`'s text at the image's witnesses, `srvBuiltR` →
+  `srvBuiltRC .off … (rnWalTokLK γrn (srvRAddr srv))`, the keep row on success, `specC`'s two tokens moved into the
+  error arm), `NewServer.specCanon (ds : DataDir) on cmp` (`match ds`: fresh arm; crash arm under `on = false → cmp =
+  false →`). **Proved corollaries:** `NewServer.specCanon_GAtA : specCanon .fresh on cmp → specGAtA on cmp` and
+  `NewServer.specCanon_C : (∀ ρo S σ i A D mb M, specCanon (.crash …) false false) → specC`. `specGAt`/`specG` follow
+  from `specGAtA` by the existing `wp_proofGAt`/`wp_proofG` (proof tier). Left: the arms are two texts under `match`,
+  not yet factored into dispatch rows (`dsCfgOk`/`dsBoot`/`dsPre`/`dsBuilt`/`dsErrKeep`; the common rows are verbatim
+  the same); `specR`'s corollary (needs `srvDiskImageAt ⊢ srvCrashImageAt`). The in-process fresh arm keeps
+  `authRecordsFit` unconditional (whether the in-process proof needs it at auth off is unchecked; §4).
+- **Canonical dist `Serve`:** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDistCanonical.lean`:
+  `etcd_dist.Serve_dist.specCanon` = `Serve_dist.spec` with binder `γl`, premise `(Γ.auth = true ∨ Γ.kv.lm ≠ .none →
+  γl = Γ.ls mid)`, `Γ.kv.lm γl` in both `memberUp(On)L`, and `(Γ.auth = true → grpcRepliesFit)`; Conditions L and C in
+  the docstring. **Proved:** `Serve_dist.specCanon_inst : specCanon → Serve_dist.spec` (at `γl := Γ.ls mid`).
+- **Dist `NewServer` (fresh arm only):** `Spec/.../examples/etcd/dist/NewServerDistCanonical.lean`:
+  `NewServer.specArmF_dist on cmp` = `specG_distK`'s text with `"%Haufit" ∷ ⌜on = true → authRecordsFit⌝`. Not done:
+  its crash arm (`specC_dist` with the keep row), the `DataDir` dispatch, and `specArmF_dist → specG_dist` (the same
+  proof as `specCanon_GAtA`). The k8s guards were written from the plan's §4 text, not re-read from
+  `k8s-crash-scope/2026-12-01` (not fetched: CS-2's budget); check them against that branch.
