@@ -43,7 +43,7 @@ nothing for `nil`; `wal.Open(cfg.Logger, cfg.WALDir(), &walsnap)` (`Open.spec`: 
 then `ReadAll` (`ReadAll.specTerm`: at the newest valid record, the only one whose read the files' facts
 determine); on its failure `Close` (state `failed`), `errors.Is(err, io.ErrUnexpectedEOF)`, `Repair` once (the
 files are unchanged: `Repair.spec`'s update commits `o`) and again; on success `RecordSnapshotDrop` (the pending
-drop), then `MustUnmarshalMessage(&metadata, wmetadata)` of `walMetaEnc id cid` and the two getters.
+drop), then `unmarshalWALMetadata(wmetadata)` of `walMetaEnc id cid` (the etcd fork `d60ae0595`).
 
 **Not yet `bootstrapRestartContract`'s WAL half** (`wal.restartOk`): see `OpenWalDefs.lean`'s header for the two
 bridges it needs (the shared handle's fresh room; the read as `walRead Hs`). -/
