@@ -42434,6 +42434,42 @@ under its own `StorageModel` instance).
   `isPkgInit io`, and `PbModelUnmarshal`'s failure post naming its fresh `*pbcodec.Error`) changes an axiom's
   statement: proposed in the ledger, not made; the axiom stays.
 
+## The protobuf boundary's stage S3d: `raftpb.Entry`'s and `raftpb.HardState`'s decoders, and why not their encoders (2026-12-03 · #37 · branch `pb37-s3d-entry/2026-12-03`)
+
+- **The decoders, as `walpb.Record`'s (S3c).** `PbModelIsInit`, `PbModelDecodeField`, `PbModelDecode` and
+  `PbModelUnmarshal` of both types are proved, stated over `Wire.decode` at the types' schemas: `entDecodeInto`/
+  `entDecodeC` and `entDecStep` (`Proof/go_etcd_io/raft/v3/PbEntryDec.lean`; `entStep` is taken, by
+  `Protocol/CfgOverlap`), `hsDecodeInto`/`hsDecodeC`/`hsDecStep` (`RaftModel/PbHardStateDec.lean`). `Entry`'s
+  content-level decoder is related to the S1 codec: `entDecodeRaw bs` is its getters (`entDecodeRaw_eq`),
+  `entDecode bs` (the registered `pbEntryC`'s `wire`) its model (`entDecode_eq`). `HardState`'s registered
+  decoder `hsDecode` is still opaque, its round trip the axiom `hsEncC_ok`; `hsDecodeC` is not related to it
+  here (retiring `hsEncC_ok` is S2's work for `HardState`: define `hsDecode` over `Wire.decode hsSchema`).
+- **The decoded object is the registered instance's `decC`.** While decoding, the message is `entDecSt`/
+  `hsDecSt` (owned whole: cells owned, the unknown fields with their capacity); `PbModelUnmarshal`'s post is
+  `entPtsCC l (DFrac.own 1) c` (`entDecSt_freeze`: cells and `Data` persisted, the hidden fields put into a new
+  `pbMsg` invariant, `pbMsg_alloc`) and `hsDecC l c` (`hsDecSt_freeze`: cells persisted, hidden fields owned).
+- **Why `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom` and `PbModelClone` are not proved.** Each reads a
+  frozen message's `unknownFields` (`len(m.unknownFields)`, `append(b, m.unknownFields...)`, the source's in
+  `MergeFrom`/`Clone`) by a non-atomic load (`StartRead`/`FinishRead`). The registered instances' `roC`
+  (`entRoC`, `hsRoC`) hold the unknown fields only inside raft's `pbMsg` invariant (`l.[T, unknownFields] ↦ us ∗
+  us ↦* uf` at fraction 1), which cannot be opened around a non-atomic load, nor give a fraction out
+  permanently. S3 met this at `walpb.Record` and moved the unknown fields out of the invariant
+  (`recHidden`: `unknownFields ↦□ us ∗ us ↦*□ uf`, the invariant keeping `state` and `sizeCache`); raft's
+  `pbMsg` needs the same change, `pbMsg T l uf := inv pbN (∃ st sc, state ↦ st ∗ sizeCache ↦ sc) ∗ (∃ us,
+  unknownFields ↦□ us ∗ us ↦*□ uf) ∗ ⌜ufWire …⌝`. It is sound (nothing writes a frozen message's unknown fields:
+  protobuf-go's encoder reads them, and the `proto.*` axioms' frozen inputs are never decoded into), but it is
+  a change of raft's shared vocabulary (`pbMsg` appears in some 170 modules, and in the `proto.*` axioms'
+  `roC`s, `Message`'s and `Snapshot`'s included): `pbMsg_alloc` takes its unknown-field points-to and persists
+  it, and every proof that opens the invariant for the unknown fields changes. Left to the lead, not made here.
+- **Linking.** `Entry`'s methods are in raft's `Link`: gen-link's raft mode reads `Net/Spec/` too (pbcodec's
+  specs; a spec below `Perennial` in a namespace of its own, `models_lab.pbcodec`, is named with it), and links
+  pbcodec's proofs again (`EtcdGrove.models_lab.pbcodec.wp_*`; the WAL's are `EtcdGrove.walfs.…`).
+  `HardState`'s are stated in the WAL's vocabulary (`WalHsC`, `hsDecC`), so they are linked in the WAL's `Link`
+  (`link_walfs`'s roots), which gains `[go_etcd_io.raft.v3.raftpb.Assumptions]` (derivable from `wal`'s); linking
+  them in raft's would put the WAL's translation in the cone of raft's `Link`. Neither type's specs are copied
+  into `RaftNoAx/` (`copy-part.py`'s `NOT_NOAX`: the part's raftpb has no `PbModel*` methods, and its
+  `entDecode` is opaque).
+
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
 **Context.** The model's `Marshal`/`Unmarshal` were `getCodec().X(v)`: with bodies, every call needs a
