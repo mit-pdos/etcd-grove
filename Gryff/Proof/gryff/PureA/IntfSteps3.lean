@@ -136,7 +136,7 @@ theorem li_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} (C : CtxI r
     cov_new C.tab (fun r _ _ hi hh => hcov hne r.val r.isLt (nsk _) hi (by rw [hconf1]; exact hh))
       ⟨_, hrec.choose_spec.1, hrec.choose_spec.2.1⟩
   have hbox' := hbox
-  simp only [nR_three_int, inBox, decide_eq_true_eq] at hbox'
+  simp only [inBox, decide_eq_true_eq] at hbox'
   obtain ⟨-, -, hi1, hi2⟩ := hbox'
   have hsr : SameRow (rid32 a) (s.crt (rid32 a)) cp.deps := by
     unfold SameRow
@@ -251,7 +251,7 @@ theorem li_restart {q i b : w32} {ps : List Proposal} {cs : List Cmd} {c' : Copy
   obtain ⟨w, hw⟩ := hv hne
   obtain ⟨τ, -, ⟨tw, htw, -⟩, -⟩ := hw
   have hbox' := hbox
-  simp only [nR_three_int, inBox, decide_eq_true_eq] at hbox'
+  simp only [inBox, decide_eq_true_eq] at hbox'
   obtain ⟨hq0, hq3, hi1, hi2⟩ := hbox'
   have hql : q.toNat < nR := toNat_lt_of_inBox hbox
   have hsr : SameRow q i cp.deps := by
