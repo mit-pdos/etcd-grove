@@ -820,3 +820,30 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `MainLogger.specC` (generic `K`, with the `NewServer` step a hypothesis that reaches `memberBuiltLK K`), and
   `MainLogger.spec` its instance at `K = false`; then P4's body at `K = true` (`hServe` at `K = true`).
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom, opaque or sorry touched.
+
+## P4-10 (2026-12-02, agent P4-10 of etcd-grove-03): item (1) done; stopped before item (2) at the context limit
+
+**START HERE.**
+- **Done (`d75132b1b6`):** P4-9's patch applied: `MainLogger.wp_proof`'s auth-off run goes through the K lemmas at
+  `K = false` (`memberBuiltL_K`, `memberBuiltLK_split false`, `wp_Start_builtLK false`, `memberUpLK_req false`,
+  `Serve_dist.spec` through `memberUpLK_false`); `MainLogger.lean` imports `MemberBuiltK`. Checked with
+  `etc/lean-check.py --split --fast` (0 errors; `LAKE_OPTS=--packages=/shared/tmp/manifest-9e7b.json`, the script
+  takes no `--packages`). Not rebuilt with Lake (no importer's statement changed).
+- **Next, item (2), the concrete shape** (no Lean yet): `MainLogger.specC (K : Bool) (γl : GName)`, a triple of the
+  call `MainLogger cv lg`, auth off (`d.cfg.auth = false`), pre `isPkgInit ∗ zapLoggerOk lg ∗ threadTok ∗
+  configRepr cv d i ∗ P` (`P` abstract) and the persistent rows the run reads (`httpAddrAt … idm m.peer` (`Hown`),
+  `etcdAddrAt m.client c.view idm` (`Hat`)), with two step hypotheses:
+  (a) **NewServer step**: `∀ cluster M pu cu fgp, ⌜serverConfig's pure post (Hsc)⌝ → {{ P ∗ serverConfig's
+  persistent rows (Hclm Hsls Hpu Hcu Hfg Hfgc Hflc) ∗ noProxyEnv }} NewServer #(memberCfg (configOf d m cl) lg
+  cluster pu cu fgpI) {{ (srv, err), err ≠ nil ∨ ∃ ρ γn E₀ τ, ⌜γn facts (HγnN, Hγndir), kvCongr ρ.rd.kv c.view.kv⌝ ∗
+  memberBuiltLK K srv ρ E₀ lg γn idm (2^48-1) true lm γl }}` (thread token in both arms);
+  (b) **Serve step**: the `etcdstart.Serve` triple from `memberUpLK K … c.view.kv.lm γl` (K = false:
+  `Serve_dist.spec` + `memberUpLK_false` at `γl = c.ls idm`; K = true: `hServe`, `specCanon` at `K = true`, guard by
+  `lmOf d = .none`). Its proof: `wp_start`, `proxyEnvSet`/`inCluster`/`serverConfig` (copy of l. 195-216), (a),
+  then l. 386-470 with `false` replaced by `K` (the `Hmc..Hmw`/`Hoff` rows stay inside (a)'s K = false discharge).
+  `MainLogger.spec`: case `d.cfg.auth`; off: build `P` (l. 177-255's ghost part) and discharge (a) by `wpNS` +
+  l. 263-384 (to `memberBuiltLK false`), (b) as above; on: today's proof. Where it lives: a Spec def beside
+  `MainLogger.spec` is a second spec of `MainLogger` (decision (ii) says one spec `specC`, `spec` its corollary;
+  it is a corollary only of its auth-off half): confirm with etcd-grove-03 before writing, or state it as a proof-tier
+  lemma `MainLogger.wp_runC` in `MainLogger.lean` (no spec change). Then P4 at `K = true` as briefed.
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom, opaque or sorry touched; TCB not rerun (no change).
