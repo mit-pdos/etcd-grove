@@ -12,6 +12,8 @@ runs its translated initializer of `logger`, `grpclog.Component(...)` (phase7-in
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.time.Link
+public import Proof.google_golang_org.grpc.codes.Init
 public import Proof.google_golang_org.grpc.grpclog.Init
 
 @[expose] public section

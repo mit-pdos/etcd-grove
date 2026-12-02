@@ -5195,7 +5195,6 @@ _G['alloc_types'].update({
     'errIllegalHeaderWrite': 'GoInterface', 'statusOK': 'Loc', 'errContextCanceled': 'GoInterface',
     'errContextDeadline': 'GoInterface'})
 _G['before'].update({
-    'unaryStreamDesc': ['try wp_auto', 'wp_alloc_anon', 'try wp_auto'],
     'errIllegalHeaderWrite': status_error_steps('errIllegalHeaderWrite'),
     'http2ErrCodeNames': slice_lit_steps('http2ErrCodeNames'),
     # `status.Error(codes.Canceled, context.Canceled.Error())`: `Canceled`'s cell and its `errorString`'s
@@ -5204,8 +5203,12 @@ _G['before'].update({
         'ihave #Hcti : (_root_.Perennial.context.isInit : IProp GF) $$ []',
         '· iapply _root_.Perennial.context.isInit_access $$ {Hd:context}',
         'icases Hcti with ⟨-, -, -, -, -, ⟨%xcc, #Hxcc, #Hxcs⟩, #Hxdl, -⟩',
+        # (`rw` at `#xcc`: `wp_method_call` would rewrite the first `methods` term, in an `errors.New` variable's
+        # `Error()` fact of the context)
+        'try wp_auto', 'rw [method_unfold (v := #xcc)]', 'try wp_auto',
         ] + status_error_steps('errContextCanceled'),
-    'errContextDeadline': status_error_steps('errContextDeadline'),
+    'errContextDeadline': ['try wp_auto', 'rw [method_unfold (t := _root_.Perennial.context.deadlineExceededError.ty)]',
+                           'try wp_auto'] + status_error_steps('errContextDeadline'),
     'statusOK': ['try wp_auto',
                  'wp_apply (EtcdGrove.status.wp_New_statusAt _ _) as %sOK #HsOK',
                  'try wp_auto'],

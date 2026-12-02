@@ -3,6 +3,8 @@ module
 
 public import GeneratedProof.google_golang_org.grpc.internal.serviceconfig
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.codes
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.grpclog
 
 @[expose] public section

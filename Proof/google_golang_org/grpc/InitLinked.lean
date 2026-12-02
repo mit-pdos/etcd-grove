@@ -204,9 +204,6 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of DefaultBackoffConfig))
   -- translated initializer of unaryStreamDesc))
-  try wp_auto
-  wp_alloc_anon
-  try wp_auto
   -- translated initializer of ErrClientConnClosing))
   try wp_auto
   wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing -
@@ -269,9 +266,15 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   · iapply _root_.Perennial.context.isInit_access $$ Hd3
   icases Hcti with ⟨-, -, -, -, -, ⟨%xcc, #Hxcc, #Hxcs⟩, #Hxdl, -⟩
   try wp_auto
+  rw [method_unfold (v := #xcc)]
+  try wp_auto
+  try wp_auto
   wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrContextCanceled -
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errContextDeadline))
+  try wp_auto
+  rw [method_unfold (t := _root_.Perennial.context.deadlineExceededError.ty)]
+  try wp_auto
   try wp_auto
   wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrContextDeadline -
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
