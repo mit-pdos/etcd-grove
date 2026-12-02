@@ -1,9 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`swiftnet.WellFormed`'s proof: the size checks; `d.Addrs()`, then the replicas' addresses checked
-(`AddrOk`) and their net/rpc addresses appended (`RPCAddr`): `D.allAddrs`; the loop over it with the
-map `seen` of the addresses checked so far (vsrnet's and hraftnet's); then `portAlone` of the master's
-address and of each replica's. A failing check returns `false` and `D` is not well formed.
+`quepaxanet.WellFormed`'s proof (adapted from swiftnet's): the size checks (the slot bound as Go
+checks it, `m <= (MaxSlots-1)/(n*K)`); the loop over `d.Addrs()` with the map `seen` of the
+addresses checked so far (each `AddrOk` and not seen before: vsrnet's and hraftnet's); then, per
+server, its recorder on its proxy's host (`host`) and `portAlone` of its proxy and its recorder. A
+failing check returns `false` and `D` is not well formed.
 -/
 module
 
@@ -99,6 +100,9 @@ private theorem slots_iff (n m : Nat) (hn : 1 ≤ n) :
   have : m * (n * 20) = n * m * 20 := by rw [Nat.mul_comm m, Nat.mul_assoc, Nat.mul_assoc, Nat.mul_comm m]
   omega
 
+private theorem uZ_div (a b : w64) : uint.Z (a / b) = uint.Z a / uint.Z b := by
+  simp only [uint.Z, BitVec.toNat_udiv, Int.natCast_ediv]
+
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
     (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF) (hG := hG))
     (wp_host : host.spec (GF := GF) (hG := hG))
@@ -133,8 +137,7 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   have hdiv : uint.Z ((W64 1000000 - W64 1) / (v.Servers'.len * W64 20)) =
       ((999999 / (D.ns * 20) : Nat) : Int) := by
     have e1 : uint.Z ((W64 1000000 - W64 1) / (v.Servers'.len * W64 20)) =
-        uint.Z (W64 1000000 - W64 1) / uint.Z (v.Servers'.len * W64 20) := by
-      simp only [uint.Z, BitVec.toNat_udiv]; push_cast; rfl
+        uint.Z (W64 1000000 - W64 1) / uint.Z (v.Servers'.len * W64 20) := uZ_div _ _
     have e2 : uint.Z (W64 1000000 - W64 1) = ((999999 : Nat) : Int) := by word
     have e3 : uint.Z (v.Servers'.len * W64 20) = ((D.ns * 20 : Nat) : Int) := by
       simp only [Deployment.ns]; word
@@ -252,11 +255,11 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     wp_apply (wp_host mm.proxy)
     by_cases hH : hostOf mm.recorder = hostOf mm.proxy
     rotate_left
-    · simp only [hH, decide_false, Bool.not_false, ↓reduceIte]
+    · simp only [hH, decide_false, Bool.not_false]
       try wp_auto
       wp_for_post
       iapply (wf_false Φ D (fun h => hH (h.host mm (List.mem_of_getElem? hmm)))) $$ HΦ
-    simp only [hH, decide_true, Bool.not_true, ↓reduceIte]
+    simp only [hH, decide_true, Bool.not_true]
     try wp_auto
     wp_apply (wp_portAlone asl D.addrs DFrac.discard mm.proxy hallok (hallok _ hmem.1)) $$ [$Hsl] as -
     have hwp : mm.proxy ∈ D.wildAddrs :=
