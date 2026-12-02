@@ -469,4 +469,6 @@ statement of the two statement files compared as text: identical).
   `Deployment.lean`'s names.
 - `etc/exit-check.py` also scans a Spec `Deployment.lean` holding `initialize'` (otherwise etcd-dist's
   programs dropped out of it): still 108 program packages, ok.
-
+- Checked: full build `20261201-235538-220107` green; `etc/tcb-report.py --check` and the collections
+  `k8s-dist`, `etcd-dist`, `etcd-dist-lease`, `k8s` `--check` match their baselines (trusted definitions only
+  moved); `etc/tier-check.py --check` ok, no new violation.
