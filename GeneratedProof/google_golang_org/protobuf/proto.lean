@@ -3,7 +3,6 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.google_golang_org.protobuf.proto
-public import GeneratedProof.google_golang_org.protobuf.encoding.protowire
 public import GeneratedProof.google_golang_org.protobuf.internal.pragma
 public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
 public import Perennial.Golang.Theory

@@ -4,7 +4,6 @@ module
 public import GeneratedProof.google_golang_org.protobuf.proto
 public import SpecPlan.Spec.PkgInit.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.reflect.protoreflect
-public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.encoding.protowire
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.internal.pragma
 
 @[expose] public section

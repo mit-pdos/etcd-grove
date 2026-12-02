@@ -89,13 +89,6 @@ instance protoreflect_is_pkg_init_inst :
 instance protoreflect_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
   build_get_is_pkg_init_wf
--- (#37 stage S3b) `encoding/protowire`, `proto`'s import since it is the model's
-instance protowire_is_pkg_init_inst :
-    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire :=
-  define_is_pkg_init iprop(True)
-instance protowire_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire :=
-  build_get_is_pkg_init_wf
 instance proto_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.proto :=
   define_is_pkg_init iprop(True)
 instance proto_get_is_pkg_init_wf_inst :

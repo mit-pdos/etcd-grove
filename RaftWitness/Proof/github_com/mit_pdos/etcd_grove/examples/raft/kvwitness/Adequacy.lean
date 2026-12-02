@@ -143,9 +143,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.internal.abi, isPkgInit pkg_id.internal.abi),
    (pkg_id.go_etcd_io.raft.v3.raftpb, isPkgInit pkg_id.go_etcd_io.raft.v3.raftpb),
    (pkg_id.google_golang_org.protobuf.proto, isPkgInit pkg_id.google_golang_org.protobuf.proto),
-   -- (#37 stage S3b) `proto`'s import since it is the model's, and what raftpb's `PbModel*` call
-   (pkg_id.google_golang_org.protobuf.encoding.protowire,
-      isPkgInit pkg_id.google_golang_org.protobuf.encoding.protowire),
+   -- (#37 stage S3b) what raftpb's `PbModel*` methods call
    (pkg_id.models_lab.pbcodec, isPkgInit pkg_id.models_lab.pbcodec),
    (pkg_id.google_golang_org.protobuf.reflect.protoreflect,
       isPkgInit pkg_id.google_golang_org.protobuf.reflect.protoreflect),
