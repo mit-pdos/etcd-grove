@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Ghost phases -/
 
 /-- A replica's phase in the execution of an instance: not executed (with a command) or not yet
@@ -27,67 +29,87 @@ inductive Ph | none | eo | ex | done
   deriving DecidableEq
 
 /-- The ghost: replica `r`'s phase for instance `(rid32 L, i)` is `G r L i`. -/
-abbrev GX := Fin 3 → Fin 3 → w32 → Ph
+abbrev GX := Fin nR → Fin nR → w32 → Ph
 
-def phCnt (f : Fin 3 → Ph) (p : Ph) : Nat :=
-  (if f 0 = p then 1 else 0) + (if f 1 = p then 1 else 0) + (if f 2 = p then 1 else 0)
+/-- The number of replicas in phase `p`. -/
+def phCnt (f : Fin nR → Ph) (p : Ph) : Nat := (List.finRange nR).countP (fun r => f r = p)
 
-def upd3 (f : Fin 3 → Ph) (r : Fin 3) (p : Ph) : Fin 3 → Ph := fun r' => if r' = r then p else f r'
+def upd3 (f : Fin nR → Ph) (r : Fin nR) (p : Ph) : Fin nR → Ph := fun r' => if r' = r then p else f r'
 
-def gupd (G : GX) (r L : Fin 3) (i : w32) (p : Ph) : GX := fun r' L' i' =>
+def gupd (G : GX) (r L : Fin nR) (i : w32) (p : Ph) : GX := fun r' L' i' =>
   if L' = L ∧ i' = i then upd3 (fun r => G r L i) r p r' else G r' L' i'
 
-theorem fin3_cases_lb (r : Fin 3) : r = 0 ∨ r = 1 ∨ r = 2 := by
-  revert r; decide
+theorem cnt_le3 (f : Fin nR → Ph) (p : Ph) : phCnt f p ≤ 3 := by
+  have := List.countP_le_length (p := fun r => decide (f r = p)) (l := List.finRange nR)
+  have := nR_le_three
+  unfold phCnt; simp only [List.length_finRange] at *; omega
 
-theorem cnt_le3 (f : Fin 3 → Ph) (p : Ph) : phCnt f p ≤ 3 := by
-  unfold phCnt; split <;> split <;> split <;> omega
-
-theorem cnt_le2 {f : Fin 3 → Ph} {p : Ph} {r : Fin 3} (h : f r ≠ p) : phCnt f p ≤ 2 := by
-  unfold phCnt
-  rcases fin3_cases_lb r with rfl | rfl | rfl <;> simp only [h, if_false] <;> split <;> split <;> omega
-
-theorem cnt_pos {f : Fin 3 → Ph} {p : Ph} (h : 0 < phCnt f p) : ∃ r, f r = p := by
+theorem cnt_pos {f : Fin nR → Ph} {p : Ph} (h : 0 < phCnt f p) : ∃ r, f r = p := by
   unfold phCnt at h
-  by_cases h0 : f 0 = p
-  · exact ⟨0, h0⟩
-  by_cases h1 : f 1 = p
-  · exact ⟨1, h1⟩
-  by_cases h2 : f 2 = p
-  · exact ⟨2, h2⟩
-  simp [h0, h1, h2] at h
+  obtain ⟨r, -, hr⟩ := List.countP_pos_iff.1 h
+  exact ⟨r, by simpa using hr⟩
 
-theorem cnt_two {f : Fin 3 → Ph} {p : Ph} (h : 2 ≤ phCnt f p) :
+theorem cnt_le2 {f : Fin nR → Ph} {p : Ph} {r : Fin nR} (h : f r ≠ p) : phCnt f p ≤ 2 := by
+  have e := List.length_eq_countP_add_countP (fun r => decide (f r = p)) (l := List.finRange nR)
+  have hn : 0 < (List.finRange nR).countP (fun a => decide ¬decide (f a = p) = true) :=
+    List.countP_pos_iff.2 ⟨r, List.mem_finRange r, by simpa using h⟩
+  have := nR_le_three
+  unfold phCnt; simp only [List.length_finRange] at e; omega
+
+theorem cnt_two {f : Fin nR → Ph} {p : Ph} (h : 2 ≤ phCnt f p) :
     ∃ r1 r2, r1 ≠ r2 ∧ f r1 = p ∧ f r2 = p := by
   unfold phCnt at h
-  by_cases h0 : f 0 = p <;> by_cases h1 : f 1 = p <;> by_cases h2 : f 2 = p <;>
-    simp only [h0, h1, h2, if_true, if_false] at h
-  all_goals first
-    | omega
-    | exact ⟨0, 1, by decide, h0, h1⟩
-    | exact ⟨0, 2, by decide, h0, h2⟩
-    | exact ⟨1, 2, by decide, h1, h2⟩
+  rw [List.countP_eq_length_filter] at h
+  have hnd : ((List.finRange nR).filter (fun r => decide (f r = p))).Nodup :=
+    (List.nodup_finRange nR).filter _
+  generalize hL : (List.finRange nR).filter (fun r => decide (f r = p)) = L at h hnd
+  have hm : ∀ x ∈ L, f x = p := by
+    intro x hx; rw [← hL, List.mem_filter] at hx; simpa using hx.2
+  match L, h, hnd, hm with
+  | a :: b :: _, _, hnd, hm =>
+    refine ⟨a, b, ?_, hm a (by simp), hm b (by simp)⟩
+    intro e; subst e; simp at hnd
 
-theorem cnt_upd3 (f : Fin 3 → Ph) (r : Fin 3) (p q : Ph) :
-    phCnt (upd3 f r p) q + (if f r = q then 1 else 0) = phCnt f q + (if p = q then 1 else 0) := by
-  unfold phCnt upd3
-  rcases fin3_cases_lb r with rfl | rfl | rfl <;> simp only [if_true, if_false,
-    (by decide : (1 : Fin 3) ≠ 0), (by decide : (2 : Fin 3) ≠ 0), (by decide : (0 : Fin 3) ≠ 1),
-    (by decide : (2 : Fin 3) ≠ 1), (by decide : (0 : Fin 3) ≠ 2), (by decide : (1 : Fin 3) ≠ 2)] <;>
-    split <;> split <;> split <;> split <;> omega
+theorem cnt_upd3_list (f : Fin nR → Ph) (r : Fin nR) (p q : Ph) :
+    ∀ l : List (Fin nR), l.Nodup → r ∈ l →
+      l.countP (fun x => upd3 f r p x = q) + (if f r = q then 1 else 0) =
+        l.countP (fun x => f x = q) + (if p = q then 1 else 0)
+  | [], _, h => by cases h
+  | a :: l, hn, hr => by
+    rw [List.nodup_cons] at hn
+    simp only [List.countP_cons]
+    by_cases ha : a = r
+    · subst ha
+      have e : l.countP (fun x => upd3 f a p x = q) = l.countP (fun x => f x = q) := by
+        apply List.countP_congr; intro x hx
+        have : x ≠ a := fun e => hn.1 (e ▸ hx)
+        simp [upd3, this]
+      rw [e]
+      by_cases h1 : f a = q <;> by_cases h2 : p = q <;> simp [upd3, h1, h2] <;> omega
+    · have hr' : r ∈ l := by
+        rcases List.mem_cons.1 hr with e | e
+        · exact absurd e.symm ha
+        · exact e
+      have ih := cnt_upd3_list f r p q l hn.2 hr'
+      have e : upd3 f r p a = f a := by simp [upd3, ha]
+      simp only [e]; omega
 
-theorem gupd_same (G : GX) (r L : Fin 3) (i : w32) (p : Ph) :
+theorem cnt_upd3 (f : Fin nR → Ph) (r : Fin nR) (p q : Ph) :
+    phCnt (upd3 f r p) q + (if f r = q then 1 else 0) = phCnt f q + (if p = q then 1 else 0) :=
+  cnt_upd3_list f r p q _ (List.nodup_finRange nR) (List.mem_finRange r)
+
+theorem gupd_same (G : GX) (r L : Fin nR) (i : w32) (p : Ph) :
     (fun r' => gupd G r L i p r' L i) = upd3 (fun r => G r L i) r p := by
   funext r'; simp [gupd]
 
-theorem gupd_other (G : GX) (r L : Fin 3) (i : w32) (p : Ph) {L' : Fin 3} {i' : w32}
+theorem gupd_other (G : GX) (r L : Fin nR) (i : w32) (p : Ph) {L' : Fin nR} {i' : w32}
     (h : ¬(L' = L ∧ i' = i)) : (fun r' => gupd G r L i p r' L' i') = fun r' => G r' L' i' := by
   funext r'; simp only [gupd, if_neg h]
 
-theorem gupd_at (G : GX) (r L : Fin 3) (i : w32) (p : Ph) : gupd G r L i p r L i = p := by
+theorem gupd_at (G : GX) (r L : Fin nR) (i : w32) (p : Ph) : gupd G r L i p r L i = p := by
   simp [gupd, upd3]
 
-theorem gupd_ne (G : GX) (r L : Fin 3) (i : w32) (p : Ph) {r' L' : Fin 3} {i' : w32}
+theorem gupd_ne (G : GX) (r L : Fin nR) (i : w32) (p : Ph) {r' L' : Fin nR} {i' : w32}
     (h : ¬(r' = r ∧ L' = L ∧ i' = i)) : gupd G r L i p r' L' i' = G r' L' i' := by
   unfold gupd upd3
   split
@@ -133,9 +155,9 @@ theorem countP_erase_mem {f : Msg → Bool} {m : Msg} (hm : f m = true) {L : Lis
 theorem countP_pos_mem {f : Msg → Bool} {m : Msg} (hm : f m = true) {L : List Msg} (hL : m ∈ L) :
     0 < L.countP f := List.countP_pos_iff.2 ⟨m, hL, hm⟩
 
-theorem sentR_nil (j : Fin 3) : sentR j [] = [] := rfl
+theorem sentR_nil (j : Fin nR) : sentR j [] = [] := rfl
 
-theorem sentR_noX {o : List Out} (h : NoX o) (j : Fin 3) : ∀ m ∈ sentR j o, isXMsg m = false := by
+theorem sentR_noX {o : List Out} (h : NoX o) (j : Fin nR) : ∀ m ∈ sentR j o, isXMsg m = false := by
   intro m hm
   unfold sentR at hm
   obtain ⟨x, hx, hx'⟩ := List.mem_filterMap.1 hm
@@ -148,14 +170,14 @@ theorem sentR_noX {o : List Out} (h : NoX o) (j : Fin 3) : ∀ m ∈ sentR j o, 
     · cases hx'
   | ext _ => cases hx'
 
-theorem countP_sentR_noX {o : List Out} (h : NoX o) (j : Fin 3) (q i : w32) :
+theorem countP_sentR_noX {o : List Out} (h : NoX o) (j : Fin nR) (q i : w32) :
     (sentR j o).countP (isEOx q i) = 0 := by
   rw [List.countP_eq_zero]
   intro m hm
   have := sentR_noX h j m hm
   cases m <;> simp_all [isXMsg, isEOx]
 
-theorem count_sentR_noX {o : List Out} (h : NoX o) (j : Fin 3) (q i : w32) :
+theorem count_sentR_noX {o : List Out} (h : NoX o) (j : Fin nR) (q i : w32) :
     (sentR j o).count (exM q i) = 0 := by
   rw [List.count_eq_zero]
   intro hm
@@ -167,7 +189,7 @@ theorem extsOnly_noX {o : List Out} (h : ∀ x ∈ o, ∃ y, x = .ext y) : NoX o
 
 /-! ## Executed sequences under extension -/
 
-theorem mem_execSeq' (r : Fin 3) {es : List Ev} {x : w32 × w32} {vt : ValTag} :
+theorem mem_execSeq' (r : Fin nR) {es : List Ev} {x : w32 × w32} {vt : ValTag} :
     (x, vt) ∈ execSeq r es ↔ ∃ j, es[j]? = some (.exec x.1 x.2) ∧ execRes (outsOf r es j) = some vt := by
   unfold execSeq
   rw [List.mem_filterMap]
@@ -182,19 +204,19 @@ theorem mem_execSeq' (r : Fin 3) {es : List Ev} {x : w32 × w32} {vt : ValTag} :
     refine ⟨j, List.mem_range.2 (List.getElem?_eq_some_iff.1 hj).1, ?_⟩
     rw [hj]; simp [hv]
 
-theorem outsOf_append (r : Fin 3) (es es2 : List Ev) {j : Nat} (hj : j < es.length) :
+theorem outsOf_append (r : Fin nR) (es es2 : List Ev) {j : Nat} (hj : j < es.length) :
     outsOf r (es ++ es2) j = outsOf r es j := by
   unfold outsOf resOf
   rw [List.getElem?_append_left hj, List.take_append_of_le_length (by omega)]
 
-theorem execSeq_append_mem (r : Fin 3) {es : List Ev} (es2 : List Ev) {x : w32 × w32} {vt : ValTag}
+theorem execSeq_append_mem (r : Fin nR) {es : List Ev} (es2 : List Ev) {x : w32 × w32} {vt : ValTag}
     (h : (x, vt) ∈ execSeq r es) : (x, vt) ∈ execSeq r (es ++ es2) := by
   obtain ⟨j, hj, hv⟩ := (mem_execSeq' r).1 h
   have hjl : j < es.length := (List.getElem?_eq_some_iff.1 hj).1
   exact (mem_execSeq' r).2 ⟨j, by rw [List.getElem?_append_left hjl, hj], by
     rw [outsOf_append r es es2 hjl, hv]⟩
 
-theorem outsOf_last (r : Fin 3) (es : List Ev) (e : Ev) {s' : RState} {o : List Out}
+theorem outsOf_last (r : Fin nR) (es : List Ev) (e : Ev) {s' : RState} {o : List Out}
     (h : stepR r (stOf r es) e = .ok (s', o)) : outsOf r (es ++ [e]) es.length = o := by
   unfold outsOf resOf
   rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
@@ -202,7 +224,7 @@ theorem outsOf_last (r : Fin 3) (es : List Ev) (e : Ev) {s' : RState} {o : List 
   rw [List.take_append_of_le_length (Nat.le_refl _), List.take_length, h]
 
 /-- The executed sequence after one more event. -/
-theorem execSeq_snoc_lb (r : Fin 3) (es : List Ev) (e : Ev) {s' : RState} {o : List Out}
+theorem execSeq_snoc_lb (r : Fin nR) (es : List Ev) (e : Ev) {s' : RState} {o : List Out}
     (h : stepR r (stOf r es) e = .ok (s', o)) :
     execSeq r (es ++ [e]) = execSeq r es ++ (match e with
       | .exec q i => ((execRes o).map fun vt => ((q, i), vt)).toList
@@ -264,7 +286,7 @@ theorem rep_snoc {l : List Label} {y : Label} {x : w32 × w32} :
     · exact ⟨n, (repX_appL (repX_lt hn)).2 hn⟩
     · exact ⟨_, h⟩
 
-theorem repX_last {l : List Label} {a : Fin 3} {e : Ev} {s : RState} {s' : RState} {o : List Out}
+theorem repX_last {l : List Label} {a : Fin nR} {e : Ev} {s : RState} {s' : RState} {o : List Out}
     (hs : stOf a (projR l a) = s) (h : stepR a s e = .ok (s', o)) {x : w32 × w32} :
     RepX (l ++ [(a, e)]) l.length x ↔
       x.1 = rid32 a ∧ HX e x ∧ ∃ cid rid f, Out.ext (.rmwReply cid rid f) ∈ o := by

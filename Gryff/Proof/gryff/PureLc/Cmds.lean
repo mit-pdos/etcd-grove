@@ -20,6 +20,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 section
 variable (P : w32 → w32 → List Cmd → Prop)
 
@@ -441,7 +443,7 @@ theorem stepClientRMW_cok {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {a
   exact hsrc _ rfl
 
 /-- **The commands invariant, per step.** -/
-theorem step_cok {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_cok {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (h0 : ∀ q i, P q i []) (hs : CSOk P s)
     (hm : ∀ m, e.recv = some m → CMOk P m)
     (hsrc : ∀ rid cid k d a b, e = .rmw rid cid k d a b → ∀ cs,
@@ -484,6 +486,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-! ## Over runs -/
 
 /-- The allowed batches of instance `(q, i)` in run `L`: `[]` or headed by the command of the
@@ -495,9 +499,9 @@ theorem PL_nil (L : List Label) (q i : w32) : PL L q i [] := fun _ _ h => by cas
 
 /-- The commands invariant of a configuration (for the run `L` it is a prefix of). -/
 def CInv (L : List Label) (c : Cfg gNet) : Prop :=
-  ∀ j : Fin 3, CSOk (PL L) (stR c j) ∧ ∀ m ∈ infR c j, CMOk (PL L) m
+  ∀ j : Fin nR, CSOk (PL L) (stR c j) ∧ ∀ m ∈ infR c j, CMOk (PL L) m
 
-theorem mem_sentR {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ sentR j o) :
+theorem mem_sentR {j : Fin nR} {o : List Out} {m : Msg} (h : m ∈ sentR j o) :
     ∃ d, Out.send d m ∈ o := by
   unfold sentR at h
   obtain ⟨x, hx, hm⟩ := List.mem_filterMap.1 h
@@ -509,7 +513,7 @@ theorem mem_sentR {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ sentR j o) :
   | ext _ => cases hm
 
 /-- The state of a run's configuration is the cut's. -/
-theorem grun_st {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3) :
+theorem grun_st {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR) :
     stR c r = cutSt l l.length r := by
   obtain ⟨cn, h1, h2, h3⟩ := grun_cut h l.length
   have h2' := grun_of_eq (List.drop_length (l := l)) h2
@@ -517,7 +521,7 @@ theorem grun_st {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (
   obtain ⟨o, ho⟩ := h3 r
   unfold cutSt; rw [stOf_of_runP ho]; rfl
 
-theorem cinv_step {L l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem cinv_step {L l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : CInv L c) (hs : GStep c i e c' x)
     (hpre : l ++ [(i, e)] <+: L) : CInv L c' := by
   obtain ⟨s', o, hst⟩ := StepAt.of h hs

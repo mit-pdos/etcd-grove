@@ -1,9 +1,9 @@
 # The closed H2 theorem of #68 (notes/hraft-antithesis-plan.md, notes/hraft-antithesis-h2-refinement.md):
-# `hraft_antithesis_robust_nocrash` (Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness.lean,
-# statement Dsverify/Spec/.../antithesis/TopLevelRobustness.lean): every report stream the traced hashicorp raft
+# `hraft_antithesis_robust_nocrash` (Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness.lean,
+# statement Hraft/Spec/.../antithesis/TopLevelRobustness.lean): every report stream the traced hashicorp raft
 # deployment (no crash, no snapshot, no pipeline) produces is accepted by the proved checker of Antithesis's model, and no
-# machine gets stuck, under every fault of the net extension. Its axioms must be a subset of dsv-hraft's
-# (etc/tcb-collections/dsv-hraft.txt): Lean's three and Net's interim `net.http.wp_initialize'`.
+# machine gets stuck, under every fault of the net extension. Its axioms must be a subset of hraft's
+# (etc/tcb-collections/hraft.txt): Lean's three and Net's interim `net.http.wp_initialize'`.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft-antithesis-nocrash.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft-antithesis-nocrash.txt --check    against the lines below
@@ -11,6 +11,6 @@
 #
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
-roots ^Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness\.lean$
+roots ^Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness\.lean$
 axiom Perennial.net.http.wp_initialize'
 opaque Perennial.net.http.godebugHttpmuxgo121

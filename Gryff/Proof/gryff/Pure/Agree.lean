@@ -26,6 +26,8 @@ namespace Perennial.gryff.pure
 
 open model kahn
 
+variable [GrN]
+
 /-- An instance's value. -/
 structure IVal where
   cmds : List Cmd
@@ -44,10 +46,10 @@ def committedSt (st : w8) : Prop := st = St.COMMITTED ∨ st = St.EXECUTED
 
 /-- `v` is a committed value of instance `(q, i)` in configuration `c`. -/
 def CommittedIn (c : Cfg gNet) (q i : w32) (v : IVal) : Prop :=
-  (∃ (r : Fin 3) (cp : Copy), (c.st r).inst q i = some cp ∧ committedSt cp.status ∧ cp.ival = v) ∨
-  (∃ (r : Fin 3) (m : ECommitM), Msg.commit m ∈ c.inflight r ∧ m.replica = q ∧ m.inst = i ∧
+  (∃ (r : Fin nR) (cp : Copy), (c.st r).inst q i = some cp ∧ committedSt cp.status ∧ cp.ival = v) ∨
+  (∃ (r : Fin nR) (m : ECommitM), Msg.commit m ∈ c.inflight r ∧ m.replica = q ∧ m.inst = i ∧
     m.ival = v) ∨
-  (∃ (r : Fin 3) (m : PrepareReplyM), Msg.prepareReply m ∈ c.inflight r ∧ m.replica = q ∧
+  (∃ (r : Fin nR) (m : PrepareReplyM), Msg.prepareReply m ∈ c.inflight r ∧ m.replica = q ∧
     m.inst = i ∧ committedSt m.status ∧ m.ival = v)
 
 /-- **Agreement over a run** (A1-A5): every two values committed for an instance, at any two points
@@ -102,7 +104,7 @@ theorem interf {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {q
 /-- Replica `r`'s executed sequence in its events `es`: its executions with a command (`exec`
 events whose step outputs an `ExecuteOverwrite`), in order, each with its instance and its result
 `(v, t)`. Executions of no-ops (no result) are not in it. -/
-noncomputable def execSeq (r : Fin 3) (es : List Ev) : List ((w32 × w32) × ValTag) :=
+noncomputable def execSeq (r : Fin nR) (es : List Ev) : List ((w32 × w32) × ValTag) :=
   (List.range es.length).filterMap fun j =>
     match es[j]? with
     | some (Ev.exec q i) => (execRes (outsOf r es j)).map fun vt => ((q, i), vt)
@@ -110,7 +112,7 @@ noncomputable def execSeq (r : Fin 3) (es : List Ev) : List ((w32 × w32) × Val
 
 /-- A committed copy at a replica's state at a cut is committed in the cut's configuration. -/
 theorem exec_cutCom {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {k : Nat}
-    {a : Fin 3} {x : replica.Node} {cp : Copy} (hc : committedCopy (cutSt l k a) x = some cp) :
+    {a : Fin nR} {x : replica.Node} {cp : Copy} (hc : committedCopy (cutSt l k a) x = some cp) :
     ∃ cn, GRun (Cfg.init gNet) (l.take k) cn ∧
       CommittedIn cn (BitVec.ofInt 32 x.1) (BitVec.ofInt 32 x.2) cp.ival := by
   obtain ⟨cn, h1, -, h3⟩ := grun_cut h k
@@ -148,7 +150,7 @@ theorem exec_agreeH {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l 
 
 theorem exec_interfH {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) :
     pureA.AE.InterfH l := by
-  have fin : ∀ a : Fin 3, cutSt l l.length a = c.st a := by
+  have fin : ∀ a : Fin nR, cutSt l l.length a = c.st a := by
     intro a
     obtain ⟨o, ho⟩ := kahn.grun_state h a
     unfold cutSt; rw [List.take_length]; exact stOf_of_runP ho
@@ -166,7 +168,7 @@ theorem exec_interfH {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l
 
 /-- **The chain (D2)**: in a run, any two replicas' executed sequences (instances and results) are
 prefix-comparable: all are prefixes of one chain. -/
-theorem exec_agree {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r r' : Fin 3) :
+theorem exec_agree {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r r' : Fin nR) :
     execSeq r (projR l r) <+: execSeq r' (projR l r') ∨
       execSeq r' (projR l r') <+: execSeq r (projR l r) :=
   -- unit AE: `pureA.AE.chain_agree` (`GryffProof/PureA/AEChain.lean`)
@@ -174,14 +176,14 @@ theorem exec_agree {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c
 
 /-- An instance's execution result is the same at every replica that executed it (with a
 command). -/
-theorem exec_same {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r r' : Fin 3)
+theorem exec_same {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r r' : Fin nR)
     {x : w32 × w32} {vt vt' : ValTag} (hx : (x, vt) ∈ execSeq r (projR l r))
     (hx' : (x, vt') ∈ execSeq r' (projR l r')) : vt = vt' :=
   -- unit AE: `pureA.AE.chain_same` (`GryffProof/PureA/AEChain.lean`)
   pureA.AE.chain_same h (exec_agreeH h) (exec_interfH h) r r' hx hx'
 
 /-- A replica executes an instance at most once. -/
-theorem exec_nodup {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3) :
+theorem exec_nodup {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR) :
     ((execSeq r (projR l r)).map Prod.fst).Nodup := by
   -- unit A1: `pureA.exec_twice` (`GryffProof/PureA/Exec.lean`)
   obtain ⟨o, hrun⟩ := kahn.grun_state h r

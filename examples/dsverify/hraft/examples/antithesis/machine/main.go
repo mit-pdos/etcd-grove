@@ -1,11 +1,11 @@
 //go:build antithesismachine && covmachine
 
 // Command machine is one machine of the traced deployment (package antithesis), for the runs of
-// examples/dsverify/hraftantithesis (tags antithesismachine and covmachine, the latter for disk.Describe: not in the kit's build):
+// examples/dsverify/hraftantithesis (tags antithesismachine and covmachine, the latter for disk.Describe: not in the driver's build):
 //
 //	machine server<i> DIR    server i (1..N) over its data directory DIR (ServerR, crash runs)
 //	machine server<i>        server i (1..N), the verified program's (Server: in-memory stores)
-//	machine client<c>        client c (0..M-1): the kit's client
+//	machine client<c>        client c (0..M-1): the driver's client
 //	machine collector FILE   the collector, its stream also written to FILE (collector.FileDump)
 //	machine orch             the orchestrator
 //

@@ -7437,6 +7437,161 @@ initializers").''',
     return SPECIAL
 
 
+# hashicorp raft (notes/hraft-plain-plan.md): its own part `Hraft/` (etc/goose.py's project hraft):
+# raft's package, the snapshot store, the driver `hraftnet` (with its transport, service, disk and
+# restartable server `rserver`) and the traced deployment of Antithesis's model (`antithesis`, its
+# checker, tracer and collector); every machine runs `hraftnet`'s, `rserver`'s or `antithesis`'s
+# initialization, then its entry point over the deployment value (their package tables,
+# `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external; their
+# `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`), as craq's.
+# `examples/lib/durable` is translated with its bodies into the part (its own translation of a package
+# the main tree keeps trusted): its configuration is WalTester's. Until 2026-12-01 the kit
+# `etc/dsv/hraft.py` (notes/dsv-hraft.md).
+HRAFT = 'github_com.hashicorp.raft'
+_DURABLE = 'github_com.mit_pdos.etcd_grove.examples.lib.durable'
+
+
+# raft's `errors.New` package variables, with their messages (api.go, kept.go, replication.go,
+# encoding.go), and snapstore's
+HRAFT_ERRS = dict(
+    ErrLeader="node is the leader",
+    ErrNotLeader="node is not the leader",
+    ErrNotVoter="node is not a voter",
+    ErrLeadershipLost="leadership lost while committing log",
+    ErrAbortedByRestore="snapshot restored while committing log",
+    ErrRaftShutdown="raft is already shutdown",
+    ErrEnqueueTimeout="timed out enqueuing operation",
+    ErrNothingNewToSnapshot="nothing new to snapshot",
+    ErrUnsupportedProtocol="operation not supported with current protocol version",
+    ErrCantBootstrap="bootstrap only works on new clusters",
+    ErrLeadershipTransferInProgress="leadership transfer in progress",
+    ErrIncompatibleLogStore="log store does not implement some required methods or malformed",
+    ErrTransportShutdown="transport shutdown",
+    ErrPipelineShutdown="append pipeline closed",
+    ErrLogNotFound="log not found",
+    ErrPipelineReplicationNotSupported="pipeline replication not supported",
+    errShortBuffer="encoding: short buffer",
+)
+HRAFT_SNAP_ERRS = dict(ErrNoSnapshot="snapstore: no such snapshot", ErrClosed="snapstore: sink closed")
+# the disk's (codec.go, disk.go, snap.go)
+HRAFT_DISK_ERRS = dict(ErrCorrupt="disk: corrupt file", ErrNotFound="not found", ErrMissing="disk: missing file",
+                 ErrNoSnapshot="disk: no such snapshot", ErrClosed="disk: sink closed")
+
+
+# raft's three stable-store keys (raft.go), with the bytes they hold
+HRAFT_KEYS = dict(keyCurrentTerm="CurrentTerm", keyLastVoteTerm="LastVoteTerm", keyLastVoteCand="LastVoteCand")
+# `RaftErr`'s constructors (`Base.lean`), in `RaftErr.all`'s order, with their variables
+HRAFT_ERR_CODES = dict(
+    leader="ErrLeader", notLeader="ErrNotLeader", notVoter="ErrNotVoter",
+    leadershipLost="ErrLeadershipLost", abortedByRestore="ErrAbortedByRestore",
+    raftShutdown="ErrRaftShutdown", enqueueTimeout="ErrEnqueueTimeout",
+    nothingNewToSnapshot="ErrNothingNewToSnapshot", unsupportedProtocol="ErrUnsupportedProtocol",
+    cantBootstrap="ErrCantBootstrap", leadershipTransferInProgress="ErrLeadershipTransferInProgress",
+    incompatibleLogStore="ErrIncompatibleLogStore", shortBuffer="errShortBuffer",
+    transportShutdown="ErrTransportShutdown", pipelineShutdown="ErrPipelineShutdown",
+    logNotFound="ErrLogNotFound", pipelineReplicationNotSupported="ErrPipelineReplicationNotSupported")
+
+
+def hraft_raft_cfg(FIN_PRE):
+    """raft's configuration: its fact is the lab's `pkgGlobals` (`Base.lean`): the error variables
+    pairwise distinct (`errVals`), the keys' read-only bytes, `nextObserverID`'s invariant. The
+    proof is the lab's `initialize.lean` (dsverify-lab examples/hraft/proof 241f27e), its lemmas in
+    `InitLemmas.lean`: each `errors.New` by `wp_New_excl`, which keeps three quarters of the new
+    `errorString`'s field (`exclS`), whence the variables' values are pairwise distinct
+    (`exclS_nodup`)."""
+    errs = list(HRAFT_ERRS)
+    assert sorted(errs) == sorted(HRAFT_ERR_CODES.values())
+    before = {x: ['try wp_auto', f'wp_apply wp_New_excl as %x{x} ⟨#S{x}, #E{x}, X{x}⟩'] for x in errs}
+    # inmem_store.go's `var _ CommitTrackingLogStore = &InmemCommitTrackingStore{}` (an allocation)
+    before['ErrTransportShutdown'] = ['try wp_auto', 'wp_alloc_anon'] + before['ErrTransportShutdown']
+    # progress.go's `var _ ReadCloserWrapper = &countingReadCloser{}`, then raft.go's three keys
+    before['keyCurrentTerm'] = ['try wp_auto', 'wp_alloc_anon', 'try wp_auto'] + [
+        l for k, b in HRAFT_KEYS.items()
+        for l in [f'wp_apply wp_string_to_bytes go!"{b}" as %s{k} ⟨S{k}, -⟩', 'try wp_auto']]
+    before['$end'] = ['try wp_auto']
+    codes = list(HRAFT_ERR_CODES.items())
+    finish = [f'ipersist H{x}' for x in errs] + \
+        [l for k in HRAFT_KEYS for l in [f'ipersist S{k}', f'ipersist H{k}']] + [
+        'imod inv_alloc nextObserverIDN ⊤ (∃ n : w64, globalAddr nextObserverID ↦ n) $$ [HnextObserverID]',
+        '  with #Hobs',
+        '· inext; iexists _; iexact HnextObserverID',
+        'let g : RaftErr → Loc := fun c =>',
+        '  match c with'] + [f'    | .{c} => x{x}' for c, x in codes] + [
+        'ihave %Hnd := exclS_nodup g RaftErr.all $$ [' + ' '.join(f'X{x}' for _, x in codes) + ']',
+        '· simp only [RaftErr.all, g]',
+        '  iframe',
+        '  iapply BigSepL.bigSepL_nil.2',
+        '  iempintro',
+        'have Hinj : Function.Injective',
+        '    (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c)) := by',
+        '  intro a b h',
+        '  have h1 : g a = g b := by',
+        '    simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at h',
+        '    exact go.intoVal_inj h.2',
+        '  have hall : ∀ c, c ∈ RaftErr.all := by intro c; cases c <;> simp [RaftErr.all]',
+        '  exact nodup_map_inj g Hnd (hall a) (hall b) h1'] + FIN_PRE[:6] + [
+        'imodintro',
+        'unfold pkgGlobals',
+        'isplitr',
+        '· iexists (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c))',
+        '  unfold errVals',
+        '  isplitr',
+        '  · ipureintro; exact Hinj',
+        '  iapply (bigSepL_all _).2',
+        '  simp only [g, RaftErr.var, RaftErr.msg]',
+        '  iframe #'] + [
+        l for _, x in codes[:-1]
+        for l in ['  isplitr', f'  · iunfold errors.newVar; iexists _; iframe H{x} S{x} E{x}']] + [
+        f'  iunfold errors.newVar; iexists _; iframe H{codes[-1][1]} S{codes[-1][1]} E{codes[-1][1]}'] + [
+        l for k in HRAFT_KEYS for l in ['isplitr', f'· iexists s{k}; iframe #']] + ['iexact Hobs']
+    return dict(
+        doc='''Its fact (`pkgGlobals`, `Base.lean`, the lab's): its error variables (translated `errors.New`
+calls) hold pairwise distinct errors, each `errors.newVar` of its message (`errVals`), the three
+stable-store keys read-only bytes, and `nextObserverID` an invariant. Its initializer allocates its
+variables, initializes its imports and runs their translated initializers; the proof is the lab's
+`initialize.lean` (its lemmas: `InitLemmas.lean`).''',
+        imports=['Perennial.Proof.errors.NewVar', 'Hraft.Proof.github_com.hashicorp.raft.InitLemmas'],
+        alloc_types=dict({x: 'GoInterface' for x in errs}, **{k: 'GoSlice' for k in HRAFT_KEYS},
+                         nextObserverID='w64'),
+        before=before,
+        finish=finish)
+
+
+def hraft_special(g):
+    """Configurations of hraft's packages (`g`: etc/gen-init.py's globals). raft's fact is the
+    lab's `pkgGlobals` (`raft_cfg`); snapstore's is its `errors.New` variables' `errors.newVar`s,
+    as craq's."""
+    SPECIAL, FIN_PRE = {}, g.FIN_PRE
+
+    def errs_cfg(xs, extra_alloc):
+        return dict(
+            doc=f'''Its fact (`Base.lean`): its error variables ({", ".join("`" + x + "`" for x in xs)}, translated
+`errors.New` calls) each hold `errors.New` of their message (`errors.newVar`). Its initializer
+allocates its variables, initializes its imports and runs their translated initializers.''',
+            imports=['Perennial.Proof.errors.NewVar'],
+            alloc_types=dict({x: 'GoInterface' for x in xs}, **extra_alloc),
+            before=dict({x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+                         for x in xs}, **{'$end': ['try wp_auto']}),
+            finish=[f'ipersist H{x}' for x in xs] + FIN_PRE[:6] + ['imodintro',
+                   'unfold _root_.Perennial.errors.newVar'] +
+                   [l for x in xs[:-1] for l in ['isplitr', f'· iexists _; iframe H{x} S{x} M{x}']] +
+                   [f'iexists _; iframe H{xs[-1]} S{xs[-1]} M{xs[-1]}'])
+
+    SPECIAL[HRAFT] = hraft_raft_cfg(FIN_PRE)
+    # snapstore's fact is the lab's `isInit` (its conjuncts named): unfolded before the conjuncts
+    SPECIAL[f'{HRAFT}.examples.snapstore'] = errs_cfg(list(HRAFT_SNAP_ERRS), {})
+    fin = SPECIAL[f'{HRAFT}.examples.snapstore']['finish']
+    i = fin.index('unfold _root_.Perennial.errors.newVar')
+    fin[i:i] = ['unfold isInit']
+    # (hraft_robust R3) the disk's fact: its error variables' `errors.newVar`s
+    SPECIAL[f'{HRAFT}.examples.hraftnet.disk'] = errs_cfg(list(HRAFT_DISK_ERRS), {})
+    fin = SPECIAL[f'{HRAFT}.examples.hraftnet.disk']['finish']
+    i = fin.index('unfold _root_.Perennial.errors.newVar')
+    fin[i:i] = ['unfold isInit']
+    SPECIAL[_DURABLE] = g.WT_SPECIAL[_DURABLE]
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
 PLAIN_PARTS = [
     Part(
@@ -7562,6 +7717,35 @@ PLAIN_PARTS = [
         main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
         main_gen=['bufio'],
         special=gryff_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # hashicorp raft (notes/hraft-plain-plan.md; until 2026-12-01 the kit etc/dsv/hraft.py): its own part
+    # `Hraft/` (etc/goose.py's project hraft)
+    Part(
+        name='hraft', root='Hraft',
+        pkgs=[HRAFT, f'{HRAFT}.examples.snapstore', f'{HRAFT}.examples.hraftnet.rpctransport',
+              f'{HRAFT}.examples.hraftnet.service', f'{HRAFT}.examples.hraftnet',
+              # hraft_robust: the durable stores and the restartable server machine
+              f'{HRAFT}.examples.hraftnet.disk', _DURABLE, f'{HRAFT}.examples.hraftnet.rserver',
+              # #68 H1: the antithesis checker; H2: the traced deployment
+              f'{HRAFT}.examples.antithesis.check',
+              f'{HRAFT}.examples.antithesis.tracer', f'{HRAFT}.examples.antithesis.collector',
+              f'{HRAFT}.examples.antithesis'],
+        # the machines' package tables (every machine runs `hraftnet`'s, `rserver`'s or `antithesis`'s
+        # initializer, then its entry point over the deployment value)
+        programs={f'{HRAFT}.examples.hraftnet':
+                  f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/PkgTable.lean',
+                  f'{HRAFT}.examples.hraftnet.rserver':
+                  f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean',
+                  f'{HRAFT}.examples.antithesis':
+                  f'Proof/{HRAFT.replace(".", "/")}/examples/antithesis/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as craq's), and the bodied durable's
+        # imports that os does not import
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls',
+              'internal.filepathlite', 'path.filepath'],
+        main_gen=['bufio'],
+        own=(_DURABLE,),
+        special=hraft_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
 ]

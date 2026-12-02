@@ -18,11 +18,13 @@ namespace Perennial.gryff.replica2.h2b
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The dependencies `startPhase1` starts from (`-1` for each replica; G32: `instance - 1` on the
 instance's row when it is another replica's). -/
 def sp1Deps0 (s : RState) (replica islot : w32) : Deps :=
-  if replica ≠ s.id then Deps.setAt ([-1, -1, -1, 0, 0] : Deps) replica.toNat (islot - 1)
-  else [-1, -1, -1, 0, 0]
+  if replica ≠ s.id then Deps.setAt initDeps replica.toNat (islot - 1)
+  else initDeps
 
 /-- The leader's bookkeeping `startPhase1` creates. -/
 def sp1LB (prs : List Proposal) (deps : Deps) : LB :=
@@ -50,9 +52,8 @@ theorem startPhase1_cases (s s' : RState) (replica islot ballot : w32) (prs : Li
         (sp1Copy replica islot ballot prs cmds seq deps s.storeVT)) cmds replica islot seq)
         replica islot ballot cmds seq deps s.storeVT = some outs := by
   unfold startPhase1 at h
-  rw [initDeps_three] at h
   have hd : sp1Deps0 s replica islot = (if replica ≠ s.id then
-      Deps.setAt ([-1, -1, -1, 0, 0] : Deps) replica.toNat (islot - 1) else [-1, -1, -1, 0, 0]) := rfl
+      Deps.setAt initDeps replica.toNat (islot - 1) else initDeps) := rfl
   by_cases hr : replica ≠ s.id
   all_goals first | rw [if_pos hr] at h hd | rw [if_neg hr] at h hd
   all_goals

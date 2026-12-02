@@ -17,14 +17,16 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
-theorem Mono.refl (r : Fin 3) (s : RState) : Mono r s s where
+variable [GrN]
+
+theorem Mono.refl (r : Fin nR) (s : RState) : Mono r s s where
   id := rfl
   used := fun _ h => h
   crt := Nat.le_refl _
   inst := fun _ _ c h => ⟨c, h, fun x => x, fun x => ⟨x, rfl⟩⟩
   wt := fun _ _ _ h => h
 
-theorem Mono.trans {r : Fin 3} {s1 s2 s3 : RState} (h1 : Mono r s1 s2) (h2 : Mono r s2 s3) :
+theorem Mono.trans {r : Fin nR} {s1 s2 s3 : RState} (h1 : Mono r s1 s2) (h2 : Mono r s2 s3) :
     Mono r s1 s3 where
   id := h2.id.trans h1.id
   used := fun p h => h2.used p (h1.used p h)
@@ -39,11 +41,11 @@ theorem Mono.trans {r : Fin 3} {s1 s2 s3 : RState} (h1 : Mono r s1 s2) (h2 : Mon
     exact ⟨e3, e4.trans e2⟩
   wt := fun rid cid hu h => h2.wt rid cid (h1.used _ hu) (h1.wt rid cid hu h)
 
-theorem InstB.mono {P P' : Fin 3 → Nat} (hP : ∀ q, P q ≤ P' q) {q i : w32} (h : InstB P q i) :
+theorem InstB.mono {P P' : Fin nR → Nat} (hP : ∀ q, P q ≤ P' q) {q i : w32} (h : InstB P q i) :
     InstB P' q i := by
   obtain ⟨q', h1, h2⟩ := h; exact ⟨q', h1, Nat.lt_of_lt_of_le h2 (hP q')⟩
 
-theorem SI.mono {P P' : Fin 3 → Nat} {r : Fin 3} {s : RState} (h : SI P r s)
+theorem SI.mono {P P' : Fin nR → Nat} {r : Fin nR} {s : RState} (h : SI P r s)
     (hP : ∀ q, P q ≤ P' q) : SI P' r s where
   id := h.id
   lcrt := h.lcrt
@@ -62,27 +64,27 @@ theorem SI.mono {P P' : Fin 3 → Nat} {r : Fin 3} {s : RState} (h : SI P r s)
   coord := h.coord
 
 section
-variable {st st' : Fin 3 → RState} (hM : ∀ k, Mono k (st k) (st' k))
+variable {st st' : Fin nR → RState} (hM : ∀ k, Mono k (st k) (st' k))
 include hM
 
-theorem PropC.mono {L : Fin 3} {q i : w32} (h : PropC st L q i) : PropC st' L q i := by
+theorem PropC.mono {L : Fin nR} {q i : w32} (h : PropC st L q i) : PropC st' L q i := by
   obtain ⟨c, hc, h1⟩ := h
   obtain ⟨c', hc', a, _⟩ := (hM L).inst q i c hc
   exact ⟨c', hc', a h1⟩
 
-theorem ExecC.mono {x : Fin 3} {q i : w32} (h : ExecC st x q i) : ExecC st' x q i := by
+theorem ExecC.mono {x : Fin nR} {q i : w32} (h : ExecC st x q i) : ExecC st' x q i := by
   obtain ⟨c, hc, h1, h2⟩ := h
   obtain ⟨c', hc', _, b⟩ := (hM x).inst q i c hc
   obtain ⟨b1, b2⟩ := b h1
   exact ⟨c', hc', b1, b2 ▸ h2⟩
 
-theorem WK.mono {q : Fin 3} {rid cid : w32} (h : WK st q rid cid) : WK st' q rid cid :=
+theorem WK.mono {q : Fin nR} {rid cid : w32} (h : WK st q rid cid) : WK st' q rid cid :=
   ⟨h.1, (hM q).used _ h.2.1, (hM q).wt rid cid h.2.1 h.2.2⟩
 
-theorem FromL.mono {r : Fin 3} {l q i : w32} (h : FromL st r l q i) : FromL st' r l q i := by
+theorem FromL.mono {r : Fin nR} {l q i : w32} (h : FromL st r l q i) : FromL st' r l q i := by
   obtain ⟨L, h1, h2, h3⟩ := h; exact ⟨L, h1, h2, h3.mono hM⟩
 
-theorem MInv.mono {P P' : Fin 3 → Nat} (hP : ∀ q, P q ≤ P' q) {r : Fin 3} {m : Msg}
+theorem MInv.mono {P P' : Fin nR → Nat} (hP : ∀ q, P q ≤ P' q) {r : Fin nR} {m : Msg}
     (h : MInv P st r m) : MInv P' st' r m := by
   cases m <;> simp only [MInv] at h ⊢
   case write2 m => obtain ⟨a, q, b, c⟩ := h; exact ⟨a, q, b, c.mono hM⟩
@@ -102,21 +104,21 @@ theorem MInv.mono {P P' : Fin 3 → Nat} (hP : ∀ q, P q ≤ P' q) {r : Fin 3} 
 
 end
 
-theorem upd_self (st : Fin 3 → RState) (r : Fin 3) (s' : RState) : upd st r s' r = s' := by
+theorem upd_self (st : Fin nR → RState) (r : Fin nR) (s' : RState) : upd st r s' r = s' := by
   simp [upd]
 
-theorem upd_ne (st : Fin 3 → RState) {r j : Fin 3} (s' : RState) (h : j ≠ r) :
+theorem upd_ne (st : Fin nR → RState) {r j : Fin nR} (s' : RState) (h : j ≠ r) :
     upd st r s' j = st j := by
   simp [upd, h]
 
-theorem mono_upd {st : Fin 3 → RState} {r : Fin 3} {s' : RState} (h : Mono r (st r) s') :
+theorem mono_upd {st : Fin nR → RState} {r : Fin nR} {s' : RState} (h : Mono r (st r) s') :
     ∀ k, Mono k (st k) (upd st r s' k) := by
   intro k
   by_cases hk : k = r
   · subst hk; rw [upd_self]; exact h
   · rw [upd_ne _ _ hk]; exact Mono.refl _ _
 
-theorem Pf_upd_le {st : Fin 3 → RState} {r : Fin 3} {s' : RState} (h : Mono r (st r) s') :
+theorem Pf_upd_le {st : Fin nR → RState} {r : Fin nR} {s' : RState} (h : Mono r (st r) s') :
     ∀ q, Pf st q ≤ Pf (upd st r s') q := by
   intro q
   by_cases hq : q = r
@@ -125,7 +127,7 @@ theorem Pf_upd_le {st : Fin 3 → RState} {r : Fin 3} {s' : RState} (h : Mono r 
 
 /-! ## A global step keeps the invariant -/
 
-theorem sentTo_mem {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ sentTo gNet j o) :
+theorem sentTo_mem {j : Fin nR} {o : List Out} {m : Msg} (h : m ∈ sentTo gNet j o) :
     Out.send j m ∈ o := by
   simp only [sentTo] at h
   obtain ⟨x, hx, hm⟩ := List.mem_filterMap.1 h
@@ -136,7 +138,7 @@ theorem sentTo_mem {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ sentTo gNet j
     · simp [hd] at hm
   | .ext _ => simp at hm
 
-theorem invC_step {c c' : Cfg gNet} {r : Fin 3} {e : Ev} {x : List Ext} (hI : InvC c)
+theorem invC_step {c c' : Cfg gNet} {r : Fin nR} {e : Ev} {x : List Ext} (hI : InvC c)
     (hs : GStep c r e c' x)
     (hpost : ∀ s' o, stepR r (c.st r) e = .ok (s', o) → Post c.st r (s', o)) : InvC c' := by
   obtain ⟨s', o, hst, _, _, hc1, hc2⟩ := hs
@@ -178,17 +180,19 @@ theorem invC_init : InvC (Cfg.init gNet) := by
     have hst : (Cfg.init gNet).st r = RState.init r.val := rfl
     rw [hst]
     have hid : (RState.init r.val).id = rid32 r := rfl
-    have hcrt : ∀ q : Fin 3, (RState.init r.val).crt (rid32 q) = 0 := by
-      intro q; show ([0, 0, 0] : List w32).getD (rid32 q).toNat 0 = 0
-      rw [rid32_toNat]; rcases q with ⟨_|_|_|q, hq⟩ <;> first | rfl | omega
-    have hcut : ∀ q : Fin 3, (RState.init r.val).cut (rid32 q) = -1 := by
-      intro q; show ([-1, -1, -1, -1, -1] : List w32).getD (rid32 q).toNat 0 = -1
+    have hcrt : ∀ q : Fin nR, (RState.init r.val).crt (rid32 q) = 0 := by
+      intro q
+      simp [RState.init, RState.crt, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+      split <;> rfl
+    have hcut : ∀ q : Fin nR, (RState.init r.val).cut (rid32 q) = -1 := by
+      intro q; have := q.isLt; have := nR_le_three
+      show ([-1, -1, -1, -1, -1] : List w32).getD (rid32 q).toNat 0 = -1
       rw [rid32_toNat]; rcases q with ⟨_|_|_|q, hq⟩ <;> first | rfl | omega
     exact {
       id := hid
-      lcrt := rfl
+      lcrt := by simp [RState.init]
       lcut := rfl
-      lconf := rfl
+      lconf := by simp [RState.init]
       nreq := by simp [RState.init]
       budget := by rw [hcrt r]; simp [RState.init]
       crt := fun q => by rw [hcrt q]; simp
@@ -197,9 +201,7 @@ theorem invC_init : InvC (Cfg.init gNet) := by
       ownOK := fun i c h => by simp [RState.init] at h
       cut := fun q => Or.inl (hcut q)
       conf := fun q hi h => by
-        have : ([none, none, none] : List (Option w32)).getD q.val none = none := by
-          rcases q with ⟨_|_|_|q, hq⟩ <;> first | rfl | omega
-        exact absurd (this.symm.trans h) (by simp)
+        simp [RState.init, RState.confAt, List.getD_eq_getElem?_getD] at h
       propQ := fun p h => by simp [RState.init] at h
       usedPos := fun p h => by simp [RState.init] at h
       coord := {

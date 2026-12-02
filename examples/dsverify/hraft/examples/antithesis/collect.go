@@ -13,7 +13,7 @@ import (
 // ServerNames is the checker's names of d's servers (tracer.Name of raft IDs 1..n), in order.
 func ServerNames(d Deployment) []string {
 	var ns []string
-	for i := uint64(1); i <= uint64(len(d.Kit.Servers)); i++ {
+	for i := uint64(1); i <= uint64(len(d.Cluster.Servers)); i++ {
 		ns = append(ns, tracer.Name(string(hraftnet.ServerID(i))))
 	}
 	return ns
@@ -42,7 +42,7 @@ func Collect(d Deployment, dump collector.Dump) {
 		return
 	}
 	Register()
-	s := collector.New(uint64(len(d.Kit.Servers)), CheckConfig(d), dump)
+	s := collector.New(uint64(len(d.Cluster.Servers)), CheckConfig(d), dump)
 	srv := rpc.NewServer()
 	if err := srv.Register(s); err != nil {
 		return

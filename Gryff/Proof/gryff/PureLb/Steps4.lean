@@ -16,7 +16,9 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
-theorem sentR_exts {o : List Out} (h : ∀ x ∈ o, ∃ e, x = .ext e) (j : Fin 3) : sentR j o = [] := by
+variable [GrN]
+
+theorem sentR_exts {o : List Out} (h : ∀ x ∈ o, ∃ e, x = .ext e) (j : Fin nR) : sentR j o = [] := by
   rw [sentR, List.filterMap_eq_nil_iff]
   intro x hx
   obtain ⟨e, rfl⟩ := h x hx; rfl
@@ -45,11 +47,11 @@ theorem sgt_applied (b : Bool) : sgt (if b then (1 : w32) else 0) 0 = b := by
 
 /-- The replied write's accounting at a `Write2Reply` that sends nothing: the reply moves from the
 in-flight list to the consumed one. -/
-theorem w2r_own {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem w2r_own {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {m : Write2ReplyM} (hs : StepAt l c i (.msg (.write2Reply m)) c' s' o)
     (hno : ∀ j, sentR j o = []) {ow : Op} (hw : W2Rec l c ow) (howr : ow.r = i)
     (hwr : w2rOf ow (.write2Reply m) = true)
-    (hst : ∀ sent C (p : Fin 3 × Bool), ((C ++ [p]).map Prod.fst).Nodup →
+    (hst : ∀ sent C (p : Fin nR × Bool), ((C ++ [p]).map Prod.fst).Nodup →
       m.applied = (if p.2 then 1 else 0) → W2St l ow sent C (stR c ow.r) →
       W2St (l ++ [(i, .msg (.write2Reply m))]) ow sent (C ++ [p]) (stR c' ow.r)) :
     W2Rec (l ++ [(i, .msg (.write2Reply m))]) c' ow := by
@@ -91,7 +93,7 @@ theorem w2r_own {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o 
       tagLe_trans (b q (hperm.subset hq)).2 (hs.tag_mono _)⟩⟩
 
 /-- Another write's accounting at a `Write2Reply` that sends nothing. -/
-theorem w2r_other {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem w2r_other {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {m : Write2ReplyM} (hs : StepAt l c i (.msg (.write2Reply m)) c' s' o)
     (hno : ∀ j, sentR j o = []) {ow : Op} (hw : W2Rec l c ow)
     (hnot : ow.r = i → w2rOf ow (.write2Reply m) = false)
@@ -110,7 +112,7 @@ theorem w2r_other {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {
     · rw [hno] at h; cases h
 
 /-- `Write2Reply`s. -/
-theorem rinv_write2Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem rinv_write2Reply {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     {o : List Out} {m : Write2ReplyM} (hs : StepAt l c i (.msg (.write2Reply m)) c' s' o)
     (hW : WInv l c) (hi : RInv l c) : RInv (l ++ [(i, .msg (.write2Reply m))]) c' := by
   have hops := ops_snoc_none (l := l) (i := i) (e := .msg (.write2Reply m)) rfl

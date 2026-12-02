@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 theorem getD_set_of_lt {α : Type} (l : List α) {n : Nat} (m : Nat) (d x : α) (hn : n < l.length) :
     (l.set n x).getD m d = if m = n then x else l.getD m d := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_set]
@@ -24,23 +26,23 @@ theorem getD_set_of_lt {α : Type} (l : List α) {n : Nat} (m : Nat) (d x : α) 
   · subst h; simp [hn]
   · simp [h, Ne.symm h]
 
-theorem Pf_le {st : Fin 3 → RState} (hI : InvS st) (q : Fin 3) : Pf st q ≤ 1048576 := by
+theorem Pf_le {st : Fin nR → RState} (hI : InvS st) (q : Fin nR) : Pf st q ≤ 1048576 := by
   have := (hI q).budget; have := (hI q).nreq; simp only [Pf]; omega
 
-theorem InstB.lt24 {st : Fin 3 → RState} (hI : InvS st) {q i : w32} (h : InstB (Pf st) q i) :
+theorem InstB.lt24 {st : Fin nR → RState} (hI : InvS st) {q i : w32} (h : InstB (Pf st) q i) :
     i.toNat < 1048576 := by
   obtain ⟨q', -, h⟩ := h; have := Pf_le hI q'; omega
 
-theorem InstB.inBox {st : Fin 3 → RState} (hI : InvS st) {q i : w32} (h : InstB (Pf st) q i) :
+theorem InstB.inBox {st : Fin nR → RState} (hI : InvS st) {q i : w32} (h : InstB (Pf st) q i) :
     inBox q i = true := by
   have h24 := h.lt24 hI
   obtain ⟨q', rfl, -⟩ := h
   have hq := rid32_toInt q'
   have hi := toInt_small (x := i) (by omega)
   unfold model.inBox
-  simp only [model.nR_three_int, SLOTS, sint.Z]
+  simp only [SLOTS, sint.Z]
   apply decide_eq_true
-  have := q'.isLt
+  have := q'.isLt; have := nR_le_three
   omega
 
 /-! ## `setInst`, `setCrt` -/
@@ -72,19 +74,19 @@ def CopyMono (old : Option Copy) (c : Copy) : Prop :=
     (c0.status = St.EXECUTED → c.status = St.EXECUTED ∧ c.cmds = c0.cmds)
 
 /-- Replica `r`'s new state keeps the invariant (and its own `crtInstance[r]`). -/
-structure Good (st : Fin 3 → RState) (r : Fin 3) (s' : RState) : Prop where
+structure Good (st : Fin nR → RState) (r : Fin nR) (s' : RState) : Prop where
   mono : Mono r (st r) s'
   si : SI (Pf st) r s'
   crt : s'.crt (rid32 r) = (st r).crt (rid32 r)
 
-theorem Good.refl {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) : Good st r (st r) :=
+theorem Good.refl {st : Fin nR → RState} {r : Fin nR} (hI : InvS st) : Good st r (st r) :=
   ⟨Mono.refl _ _, hI r, rfl⟩
 
-theorem Good.post {st : Fin 3 → RState} {r : Fin 3} {s' : RState} {o : List Out}
+theorem Good.post {st : Fin nR → RState} {r : Fin nR} {s' : RState} {o : List Out}
     (h : Good st r s') (ho : ∀ x ∈ o, OutOk (Pf st) (upd st r s') x) : Post st r (s', o) :=
   Post.of h.mono h.crt h.si ho
 
-theorem Good.setInst {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s)
+theorem Good.setInst {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s)
     {q i : w32} {c : Copy} (hb : InstB (Pf st) q i) (hc : CopyOK q i c)
     (ho : q = rid32 r → OwnOK c) (hm : CopyMono (s.inst q i) c) : Good st r (s.setInst q i c) := by
   refine ⟨h.mono.trans ?_, ?_, h.crt⟩
@@ -125,7 +127,7 @@ theorem Good.setInst {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good 
         · exact hs.conf q' hi hh
       propQ := hs.propQ, usedPos := hs.usedPos, coord := hs.coord }
 
-theorem crt_setCrt {s : RState} (hl : s.crtInstance.length = 3) (q q' : Fin 3) (x : w32) :
+theorem crt_setCrt {s : RState} (hl : s.crtInstance.length = nR) (q q' : Fin nR) (x : w32) :
     (s.setCrt (rid32 q') x).crt (rid32 q) = if q = q' then x else s.crt (rid32 q) := by
   simp only [RState.crt, RState.setCrt, rid32_toNat]
   rw [getD_set_of_lt _ _ _ _ (by rw [hl]; exact q'.isLt)]
@@ -133,8 +135,8 @@ theorem crt_setCrt {s : RState} (hl : s.crtInstance.length = 3) (q q' : Fin 3) (
   · subst h; simp
   · simp [h, Fin.val_ne_of_ne h]
 
-theorem Good.setCrt {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s)
-    {q' : Fin 3} (hq : q' ≠ r) {x : w32} (hx : x.toNat ≤ Pf st q') :
+theorem Good.setCrt {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s)
+    {q' : Fin nR} (hq : q' ≠ r) {x : w32} (hx : x.toNat ≤ Pf st q') :
     Good st r (s.setCrt (rid32 q') x) := by
   have hl := h.si.lcrt
   have hown : (s.setCrt (rid32 q') x).crt (rid32 r) = s.crt (rid32 r) := by
@@ -156,7 +158,7 @@ theorem Good.setCrt {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good s
 
 /-- The code's `if instance >= crtInstance[replica] { crtInstance[replica] = instance + 1 }` for an
 instance some replica created (at the leader's own row it never fires). -/
-theorem Good.raiseCrt {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {s : RState}
+theorem Good.raiseCrt {st : Fin nR → RState} {r : Fin nR} (hI : InvS st) {s : RState}
     (h : Good st r s) {q i : w32} (hb : InstB (Pf st) q i) :
     Good st r (if sge i (s.crt q) = true then s.setCrt q (i + 1) else s) := by
   split
@@ -232,8 +234,8 @@ theorem updateConflicts_eq (s : RState) (cmds : List Cmd) (q i seq : w32) :
     · exact ucStep_conf s q i seq n hi h1
     · exact Or.inr h1
 
-theorem Good.updConf {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s)
-    (cmds : List Cmd) {q' : Fin 3} {i : w32} (hi : (s.inst (rid32 q') i).isSome) (seq : w32) :
+theorem Good.updConf {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s)
+    (cmds : List Cmd) {q' : Fin nR} {i : w32} (hi : (s.inst (rid32 q') i).isSome) (seq : w32) :
     Good st r (updateConflicts s cmds (rid32 q') i seq) := by
   obtain ⟨cf, ms, he, hl, hcf⟩ := updateConflicts_eq s cmds (rid32 q') i seq
   rw [he]
@@ -268,17 +270,17 @@ theorem Good.updConf {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good 
 /-! ## `updateAttributes`, `updateCommitted` -/
 
 theorem updAttr_ok (s : RState)
-    (hconf : ∀ q : Nat, q < 3 → ∀ hi, s.confAt q = some hi →
+    (hconf : ∀ q : Nat, q < nR → ∀ hi, s.confAt q = some hi →
       inBox (BitVec.ofNat 32 q) hi = true ∧ (s.inst (BitVec.ofNat 32 q) hi).isSome)
     (cmds : List Cmd) (seq : w32) (deps : Deps) (rep : w32) :
     OkO (updateAttributes s cmds seq deps rep) (fun _ => True) := by
-  simp only [replicaNats_three, updateAttributes]
+  simp only [updateAttributes]
   apply OkO.bind
   refine (OkO.loop _ _ _ (fun _ _ => True) trivial ?_).mono (fun _ _ => ?_)
   · intro pre q post b hl _
-    have hq : q < 3 := by
-      have : q ∈ [0, 1, 2] := by rw [hl]; simp
-      simp at this; omega
+    have hq : q < nR := by
+      have : q ∈ replicaNats := by rw [hl]; simp
+      simpa [replicaNats] using this
     split
     · exact OkO.some trivial
     · apply OkO.bind
@@ -300,15 +302,15 @@ theorem updAttr_ok (s : RState)
     · split <;> exact OkO.some trivial
     · exact OkO.some trivial
 
-theorem confOk {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s : RState} (h : SI (Pf st) r s) :
-    ∀ q : Nat, q < 3 → ∀ hi, s.confAt q = some hi →
+theorem confOk {st : Fin nR → RState} (hI : InvS st) {r : Fin nR} {s : RState} (h : SI (Pf st) r s) :
+    ∀ q : Nat, q < nR → ∀ hi, s.confAt q = some hi →
       inBox (BitVec.ofNat 32 q) hi = true ∧ (s.inst (BitVec.ofNat 32 q) hi).isSome := by
   intro q hq hi hc
   have h1 := h.conf ⟨q, hq⟩ hi hc
   obtain ⟨c, hc'⟩ := Option.isSome_iff_exists.1 h1
   exact ⟨(h.inst _ _ c hc').1.inBox hI, h1⟩
 
-theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
+theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin nR, q = rid32 q')
     (hc : ∀ j : w32, (s.inst q j).isSome → j.toNat < 1048576) :
     ∀ f (k : w32), (k = -1 ∨ k.toNat < 1048576) →
       1048576 - (if k = -1 then 0 else k.toNat + 1) < f →
@@ -335,7 +337,7 @@ theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
           · omega
       have hi := toInt_small (x := k + 1) (by omega)
       unfold inBox
-      simp only [nR_three_int, SLOTS, sint.Z]
+      simp only [SLOTS, sint.Z]
       apply decide_eq_true
       have := q'.isLt
       omega
@@ -353,8 +355,8 @@ theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
       · exact ⟨k, rfl, hk⟩
     · exact ⟨k, rfl, hk⟩
 
-theorem Good.updCommitted {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s : RState}
-    (h : Good st r s) (q' : Fin 3) : OkO (updateCommitted s (rid32 q')) (Good st r) := by
+theorem Good.updCommitted {st : Fin nR → RState} (hI : InvS st) {r : Fin nR} {s : RState}
+    (h : Good st r s) (q' : Fin nR) : OkO (updateCommitted s (rid32 q')) (Good st r) := by
   have hc : ∀ j : w32, (s.inst (rid32 q') j).isSome → j.toNat < 1048576 := by
     intro j hj
     obtain ⟨c, hc⟩ := Option.isSome_iff_exists.1 hj
@@ -373,13 +375,13 @@ theorem Good.updCommitted {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s 
     cut := by
       intro q
       simp only [RState.cut, Deps.at, Deps.setAt, rid32_toNat]
-      rw [getD_set_of_lt _ _ _ _ (by rw [hl]; have := q'.isLt; omega)]
+      rw [getD_set_of_lt _ _ _ _ (by rw [hl]; have := q'.isLt; have := nR_le_three; omega)]
       split
       · exact hk'b
       · have := hs.cut q; simpa [RState.cut, Deps.at, rid32_toNat] using this
     conf := hs.conf, propQ := hs.propQ, usedPos := hs.usedPos, coord := hs.coord }
 
-theorem Good.propAppend {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s)
+theorem Good.propAppend {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s)
     (ps : List Proposal) (hp : ∀ p ∈ ps, p.cmd.ok = true) :
     Good st r { s with proposeQ := s.proposeQ ++ ps } := by
   refine ⟨h.mono.trans ⟨rfl, fun _ h => h, Nat.le_refl _,
@@ -397,7 +399,7 @@ theorem Good.propAppend {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Go
     usedPos := hs.usedPos, coord := hs.coord }
 
 /-- The leader's own copy of an instance it created exists. -/
-theorem own_some {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s) {i : w32}
+theorem own_some {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s) {i : w32}
     (hb : InstB (Pf st) (rid32 r) i) : (s.inst (rid32 r) i).isSome := by
   obtain ⟨q', hq, hlt⟩ := hb
   have := rid32_inj hq; subst this
@@ -405,7 +407,7 @@ theorem own_some {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r
   rw [h.crt]; exact hlt
 
 /-- Any copy at replica `r` (with the given state) is of an instance some replica created. -/
-theorem Good.copy {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s) {q i : w32}
+theorem Good.copy {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s) {q i : w32}
     {c : Copy} (hc : s.inst q i = some c) : InstB (Pf st) q i ∧ CopyOK q i c :=
   h.si.inst q i c hc
 

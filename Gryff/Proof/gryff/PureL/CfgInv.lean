@@ -20,6 +20,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 theorem grun_snoc_inv {c c' : Cfg gNet} {l : List Label} {x : Label}
     (h : GRun c (l ++ [x]) c') : ∃ c1 xx, GRun c l c1 ∧ GStep c1 x.1 x.2 c' xx := by
   obtain ⟨c1, h1, h2⟩ := grun_append h
@@ -42,13 +44,13 @@ theorem grun_inv (I : List Label → Cfg gNet → Prop) (h0 : I [] (Cfg.init gNe
 /-- The `Write1Reply` a replica sends for operation `o` with its store's tag `t`. -/
 def w1rep (o : Op) (t : model.Tag) : Msg := .write1Reply ⟨o.rid, o.cid, ⟨-1, t⟩⟩
 
-theorem proj_take_len_mono (l : List Label) (r : Fin 3) {a b : Nat} (hab : a ≤ b) :
+theorem proj_take_len_mono (l : List Label) (r : Fin nR) {a b : Nat} (hab : a ≤ b) :
     (projR (l.take a) r).length ≤ (projR (l.take b) r).length := by
   have : l.take b = l.take a ++ (l.drop a).take (b - a) := by
     rw [← List.take_add]; congr 1; omega
   rw [this, proj_append, List.length_append]; omega
 
-theorem cutSt_take {l : List Label} {k n : Nat} (hk : k ≤ n) (r : Fin 3) :
+theorem cutSt_take {l : List Label} {k n : Nat} (hk : k ≤ n) (r : Fin nR) :
     cutSt (l.take n) k r = cutSt l k r := by
   unfold cutSt; rw [List.take_take, Nat.min_eq_left hk]
 

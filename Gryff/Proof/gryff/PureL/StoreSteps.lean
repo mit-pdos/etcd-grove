@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 theorem forIn_id_inv {α β : Type} (l : List α) (b : β) (f : α → β → Id (ForInStep β))
     (P : β → Prop) (h0 : P b) (hf : ∀ a b, P b → P (f a b).run.value) : P (forIn l b f).run := by
   induction l generalizing b with
@@ -268,7 +270,7 @@ theorem stepWrite2_tg {s s' : RState} {m : Write2ProxiedM} {o : List Out}
 
 /-- A step never lowers the store's tag (every handler changes the store only through
 `RState.overwrite`). -/
-theorem step_tag_mono {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_tag_mono {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) : tagLe s.tag.toP s'.tag.toP := by
   show TG s s'
   cases e with

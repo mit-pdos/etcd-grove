@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- The fields `RInv` reads are equal. -/
 def SameRec (s s' : RState) : Prop :=
   s'.rops = s.rops ∧ s'.wops = s.wops ∧ s'.ongoingReqs = s.ongoingReqs ∧ s'.maxN = s.maxN ∧
@@ -49,7 +51,7 @@ theorem rrec_frame {l l' : List Label} {c c' : Cfg gNet} (h : RRec l c)
   · rw [e4]; have := h5 R; have := hN R; omega
 
 theorem w2st_congr {l l' : List Label} {ow : Op} {sent : Option (Nat × model.Tag)}
-    {C : List (Fin 3 × Bool)} {s s' : RState}
+    {C : List (Fin nR × Bool)} {s s' : RState}
     (hS : s'.rops = s.rops ∧ s'.wops = s.wops ∧ s'.ongoingReqs = s.ongoingReqs)
     (hops : ∀ o ∈ ops l', o ∈ ops l ∨ (o.r = ow.r → (o.cid, o.rid) ∉ s.used))
     (hon : ∀ k e, s.ongoingReqs.get? k = some e → (e.clientId, e.requestId) ∈ s.used)
@@ -85,7 +87,7 @@ theorem w2of_isR {o : Op} {m : Msg} (h : w2of o m = true) : isRMsg m = true := b
 theorem w2rOf_isR {o : Op} {m : Msg} (h : w2rOf o m = true) : isRMsg m = true := by
   cases m <;> simp_all [w2rOf, isRMsg]
 
-theorem noR_sentTo {o : List Out} (h : NoR o) (j : Fin 3) :
+theorem noR_sentTo {o : List Out} (h : NoR o) (j : Fin nR) :
     ∀ m ∈ sentR j o, isRMsg m = false := by
   intro m hm
   unfold sentR at hm
@@ -99,35 +101,35 @@ theorem noR_sentTo {o : List Out} (h : NoR o) (j : Fin 3) :
     · cases hy'
   | ext _ => cases hy'
 
-theorem filter_sentTo_nilR {o : List Out} (h : NoR o) (j : Fin 3) (f : Msg → Bool)
+theorem filter_sentTo_nilR {o : List Out} (h : NoR o) (j : Fin nR) (f : Msg → Bool)
     (hf : ∀ m, f m = true → isRMsg m = true) : (sentR j o).filter f = [] := by
   rw [List.filter_eq_nil_iff]
   intro m hm hfm
   have := noR_sentTo h j m hm
   rw [hf m hfm] at this; cases this
 
-theorem countP_sentTo_zeroR {o : List Out} (h : NoR o) (j : Fin 3) (f : Msg → Bool)
+theorem countP_sentTo_zeroR {o : List Out} (h : NoR o) (j : Fin nR) (f : Msg → Bool)
     (hf : ∀ m, f m = true → isRMsg m = true) : (sentR j o).countP f = 0 := by
   rw [List.countP_eq_length_filter, filter_sentTo_nilR h j f hf]; rfl
 
-theorem mok_of_noRW {l : List Label} {c : Cfg gNet} {j : Fin 3} {m : Msg}
+theorem mok_of_noRW {l : List Label} {c : Cfg gNet} {j : Fin nR} {m : Msg}
     (h1 : isRMsg m = false) (h2 : isWMsg m = false) : MOk l c j m := by
   cases m <;> simp_all [isRMsg, isWMsg, MOk]
 
 /-- The ops of a step that is not a client request. -/
-theorem ops_snoc_none {l : List Label} {i : Fin 3} {e : Ev} (h : e.clientReq = none) :
+theorem ops_snoc_none {l : List Label} {i : Fin nR} {e : Ev} (h : e.clientReq = none) :
     ops (l ++ [(i, e)]) = ops l := by
   rw [ops_snoc, opAt_snoc_new, h]; simp
 
-theorem StepAt.tag_mono {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) (q : Fin 3) :
+theorem StepAt.tag_mono {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) (q : Fin nR) :
     tagLe (stR c q).tag.toP (stR c' q).tag.toP := by
   rw [hs.st q]; split
   · subst_vars; exact step_tag_mono hs.ok
   · exact tagLe_refl _
 
 /-- The `MOk` part, for a step whose new messages are accounted for. -/
-theorem msgs_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem msgs_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} (hs : StepAt l c i e c' s' o) (hm : ∀ j m, m ∈ infR c j → MOk l c j m)
     (hU : ∀ R, (stR c R).used ⊆ (stR c' R).used)
     (hops : ∀ o ∈ ops (l ++ [(i, e)]), o ∈ ops l ∨ (o.cid, o.rid) ∉ (stR c o.r).used)
@@ -148,26 +150,26 @@ theorem w2of_isW2 {o : Op} {m : Msg} (h : w2of o m = true) : isW2 m = true := by
 theorem w2rOf_isW2 {o : Op} {m : Msg} (h : w2rOf o m = true) : isW2 m = true := by
   cases m <;> simp_all [w2rOf, isW2]
 
-theorem filter_sentTo_nilW2 {o : List Out} {j : Fin 3} (h : ∀ m ∈ sentR j o, isW2 m = false)
+theorem filter_sentTo_nilW2 {o : List Out} {j : Fin nR} (h : ∀ m ∈ sentR j o, isW2 m = false)
     (f : Msg → Bool) (hf : ∀ m, f m = true → isW2 m = true) : (sentR j o).filter f = [] := by
   rw [List.filter_eq_nil_iff]
   intro m hm hfm
   have := h m hm
   rw [hf m hfm] at this; cases this
 
-theorem countP_sentTo_zeroW2 {o : List Out} {j : Fin 3} (h : ∀ m ∈ sentR j o, isW2 m = false)
+theorem countP_sentTo_zeroW2 {o : List Out} {j : Fin nR} (h : ∀ m ∈ sentR j o, isW2 m = false)
     (f : Msg → Bool) (hf : ∀ m, f m = true → isW2 m = true) : (sentR j o).countP f = 0 := by
   rw [List.countP_eq_length_filter, filter_sentTo_nilW2 h f hf]; rfl
 
-theorem StepAt.sti {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem StepAt.sti {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} (hs : StepAt l c i e c' s' o) : stR c' i = s' := by
   rw [hs.st i, if_pos rfl]
-theorem StepAt.stj {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) {j : Fin 3} (hj : j ≠ i) : stR c' j = stR c j := by
+theorem StepAt.stj {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) {j : Fin nR} (hj : j ≠ i) : stR c' j = stR c j := by
   rw [hs.st j, if_neg hj]
 
 /-- Steps that keep the records (`SameRec`), the ops, and send no `Write2`-path message. -/
-theorem rinv_frame {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem rinv_frame {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} (hs : StepAt l c i e c' s' o) (hS0 : SameRec (stR c i) s')
     (hops : ops (l ++ [(i, e)]) = ops l)
     (hrecv : ∀ m, e.recv = some m → isW2 m = false)
@@ -205,7 +207,7 @@ theorem isW2_of_isR {m : Msg} (h : isRMsg m = false) : isW2 m = false := by
   cases m <;> simp_all [isRMsg, isW2]
 
 /-- Events that keep the read accounting. -/
-theorem rinv_other {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem rinv_other {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} (hs : StepAt l c i e c' s' o) (he : Ev.rspecial e = false)
     (hi : RInv l c) : RInv (l ++ [(i, e)]) c' := by
   have hwe : Ev.wspecial e = false := by

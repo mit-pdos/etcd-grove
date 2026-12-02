@@ -1,4 +1,4 @@
-// Package disk is a hraft kit server's durable state (notes/dsv-hraft.md, "hraft_robust"): its
+// Package disk is a hraft driver server's durable state (notes/dsv-hraft.md, "hraft_robust"): its
 // raft log store, stable store and commit index (Disk), and its snapshot store (Snaps), each kept
 // in memory and written whole, on every change, to a file of the server's data directory through
 // examples/lib/durable: dir/raft (the log's entries, the stable store's keys and the written commit

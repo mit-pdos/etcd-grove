@@ -29,6 +29,8 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto
 open model kahn pure
 
+variable [GrN]
+
 variable [GooseExts]
 
 /-- The bytes `b` are model message `m` on the wire (sealed: unit N defines it from
@@ -42,8 +44,8 @@ theorem msgWire_eq : msgWire = netN.msgWireB := by
 def msgsWire (ms : List Msg) (W : List w8) : Prop :=
   ∃ bs : List (List w8), List.Forall₂ msgWire ms bs ∧ W = bs.flatten
 
-/-- A replica id from a wire id (`peerRole_ids`: the peers' ids are below 3). -/
-def rid3 (x : w32) : Fin 3 := ⟨x.toNat % 3, Nat.mod_lt _ (by decide)⟩
+/-- A replica id from a wire id (`peerRole_ids`: the peers' ids are below `nR`). -/
+def ridOfW (x : w32) : Fin nR := ⟨x.toNat % nR, Nat.mod_lt _ nR_pos⟩
 
 /-- (Sealed slot's law, unit N.) Messages are self-delimiting on the wire: whole messages at
 the start of whole messages are their first ones. -/
@@ -75,19 +77,19 @@ variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
 /-- What replica id `k` writes to `q`: a prefix of the encodings of `k`'s stream to `q`, with
 `k`'s prediction (persistent). -/
-def peerStreamOk (γ : ProtoNames) (k q : Fin 3) (W : List w8) : IProp GF :=
+def peerStreamOk (γ : ProtoNames) (k q : Fin nR) (W : List w8) : IProp GF :=
   iprop((∃ ws, predIdIs γ k ws) ∗
     ∃ (t : List Ev) (ms : List Msg) (W' : List w8), traceLb γ k t ∗
       ⌜ms <+: streamOf k q t ∧ msgsWire ms W' ∧ W <+: W'⌝)
 
-instance peerStreamOk_persistent (γ : ProtoNames) (k q : Fin 3) (W : List w8) :
+instance peerStreamOk_persistent (γ : ProtoNames) (k q : Fin nR) (W : List w8) :
     Persistent (peerStreamOk (GF := GF) γ k q W) := by
   unfold peerStreamOk; infer_instance
 
 /-- **Send** (`SendMsg`'s proof, under replica `k`'s lock after `replica_step`): with the first
 `ms` of `k`'s stream to `q` on the wire, the next one `m` (its trace's lower bound from the step)
 may follow. -/
-theorem peerStream_send (γ : ProtoNames) (k q : Fin 3) (ws : List w64) (t : List Ev)
+theorem peerStream_send (γ : ProtoNames) (k q : Fin nR) (ws : List w64) (t : List Ev)
     (ms : List Msg) (m : Msg) (W b : List w8) (hpre : ms ++ [m] <+: streamOf k q t)
     (hW : msgsWire ms W) (hb : msgWire m b) :
     predIdIs (GF := GF) γ k ws ∗ traceLb γ k t ⊢ peerStreamOk γ k q (W ++ b) := by
@@ -102,7 +104,7 @@ theorem peerStream_send (γ : ProtoNames) (k q : Fin 3) (ws : List w64) (t : Lis
 
 /-- **Receive** (the listener's proof): whole messages `ms` read from what `k` wrote to `q` are
 the first ones of `k`'s stream to `q`. -/
-theorem peerStream_recv (γ : ProtoNames) (k q : Fin 3) (ms : List Msg) (V W : List w8)
+theorem peerStream_recv (γ : ProtoNames) (k q : Fin nR) (ms : List Msg) (V W : List w8)
     (hV : msgsWire ms V) (hVW : V <+: W) :
     peerStreamOk (GF := GF) γ k q W ⊢ streamLb γ k q ms := by
   unfold peerStreamOk streamLb
@@ -114,14 +116,14 @@ theorem peerStream_recv (γ : ProtoNames) (k q : Fin 3) (ms : List Msg) (V W : L
   exact (msgsWire_prefix hV h2 (hVW.trans h3)).trans h1
 
 /-- The sender's prediction, from any of its bytes (the handshake suffices). -/
-theorem peerStream_pred (γ : ProtoNames) (k q : Fin 3) (W : List w8) :
+theorem peerStream_pred (γ : ProtoNames) (k q : Fin nR) (W : List w8) :
     peerStreamOk (GF := GF) γ k q W ⊢ ∃ ws, predIdIs γ k ws := by
   unfold peerStreamOk
   iintro ⟨H, -⟩
   iexact H
 
 /-- Prefix-closed. -/
-theorem peerStream_prefix (γ : ProtoNames) (k q : Fin 3) (W W' : List w8) (h : W' <+: W) :
+theorem peerStream_prefix (γ : ProtoNames) (k q : Fin nR) (W W' : List w8) (h : W' <+: W) :
     peerStreamOk (GF := GF) γ k q W ⊢ peerStreamOk γ k q W' := by
   unfold peerStreamOk
   iintro ⟨H, %t, %ms, %W'', #Ht, %h1⟩
@@ -133,7 +135,7 @@ theorem peerStream_prefix (γ : ProtoNames) (k q : Fin 3) (W W' : List w8) (h : 
 
 /-- The handshake (no message yet): the sender's prediction, with an update (hub request R-I-3;
 stage 1's update-free `peerStream_nil` removed). -/
-theorem peerStream_nil_upd (γ : ProtoNames) (k q : Fin 3) (ws : List w64) :
+theorem peerStream_nil_upd (γ : ProtoNames) (k q : Fin nR) (ws : List w64) :
     predIdIs (GF := GF) γ k ws ⊢ |==> peerStreamOk γ k q [] := by
   unfold peerStreamOk
   iintro #Hp

@@ -18,16 +18,52 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
-def stA (c : Cfg gNet) (j : Fin 3) : RState := c.st j
-def infA (c : Cfg gNet) (j : Fin 3) : List Msg := c.inflight j
+variable [GrN]
+
+def stA (c : Cfg gNet) (j : Fin nR) : RState := c.st j
+def infA (c : Cfg gNet) (j : Fin nR) : List Msg := c.inflight j
 
 /-- The `ts` bound: the replicas' potentials. -/
-def Tc (c : Cfg gNet) : Int := Pot (stA c 0) + Pot (stA c 1) + Pot (stA c 2)
+def Tc (c : Cfg gNet) : Int := ((List.finRange nR).map fun j => Pot (stA c j)).sum
 
 /-- The `rmwc` bound: the executions with a result so far. -/
 noncomputable def El (l : List Label) : Int :=
-  ((execSeq 0 (projR l 0)).length + (execSeq 1 (projR l 1)).length +
-    (execSeq 2 (projR l 2)).length : Nat)
+  ((List.finRange nR).map fun j => ((execSeq j (projR l j)).length : Int)).sum
+
+section sums
+variable {α : Type}
+
+theorem sumL_nonneg (f : α → Int) (h : ∀ x, 0 ≤ f x) : ∀ l : List α, 0 ≤ (l.map f).sum
+  | [] => by simp
+  | a :: l => by
+    simp only [List.map_cons, List.sum_cons]; have := h a; have := sumL_nonneg f h l; omega
+
+theorem sumL_zero (f : α → Int) (h : ∀ x, f x = 0) : ∀ l : List α, (l.map f).sum = 0
+  | [] => by simp
+  | a :: l => by simp only [List.map_cons, List.sum_cons, h a, sumL_zero f h l]; rfl
+
+theorem sumL_le (B : Int) (f : α → Int) (h : ∀ x, f x ≤ B) :
+    ∀ l : List α, (l.map f).sum ≤ (l.length : Int) * B
+  | [] => by simp
+  | a :: l => by
+    simp only [List.map_cons, List.sum_cons, List.length_cons]
+    have := Int.add_le_add (h a) (sumL_le B f h l)
+    rw [Int.natCast_add, Int.add_mul, Int.natCast_one, Int.one_mul, Int.add_comm _ B]; exact this
+
+theorem sumL_upd [DecidableEq α] (f g : α → Int) (i : α) (h : ∀ j, j ≠ i → g j = f j) :
+    ∀ l : List α, l.Nodup → (l.map g).sum = (l.map f).sum + if i ∈ l then g i - f i else 0
+  | [], _ => by simp
+  | a :: l, hn => by
+    rw [List.nodup_cons] at hn
+    simp only [List.map_cons, List.sum_cons, sumL_upd f g i h l hn.2, List.mem_cons]
+    by_cases ha : a = i
+    · subst ha; simp only [true_or, if_true, if_neg hn.1]; omega
+    · rw [h a ha]
+      by_cases hl : i ∈ l
+      · simp only [hl, or_true, if_true]; omega
+      · simp only [hl, or_false, if_false, if_neg (Ne.symm ha)]; omega
+
+end sums
 
 /-- **The tag-bound invariant.** -/
 structure Inv (l : List Label) (c : Cfg gNet) : Prop where
@@ -40,31 +76,32 @@ structure Inv (l : List Label) (c : Cfg gNet) : Prop where
 theorem pot_le (s : RState) : Pot s ≤ s.nReqs := by unfold Pot; omega
 
 theorem Tc_le {c : Cfg gNet} (h : ∀ j, (stA c j).nReqs ≤ 1048576) : Tc c ≤ 3145728 := by
-  have := pot_le (stA c 0); have := pot_le (stA c 1); have := pot_le (stA c 2)
-  have := h 0; have := h 1; have := h 2
+  have := sumL_le 1048576 (fun j => Pot (stA c j))
+    (fun j => by have := pot_le (stA c j); have := h j; omega) (List.finRange nR)
+  rw [List.length_finRange] at this
+  have := nR_le_three
   unfold Tc; omega
 
-theorem El_nonneg (l : List Label) : 0 ≤ El l := by unfold El; omega
+theorem El_nonneg (l : List Label) : 0 ≤ El l := by
+  unfold El; exact sumL_nonneg _ (fun _ => by omega) _
 
 theorem El_le {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) :
     El l ≤ 9 * 2 ^ 21 := by
-  have h0 := execSeq_len 0 _ (exec_nodup h 0)
-  have h1 := execSeq_len 1 _ (exec_nodup h 1)
-  have h2 := execSeq_len 2 _ (exec_nodup h 2)
+  have := sumL_le (3 * 2 ^ 21) (fun j : Fin nR => ((execSeq j (projR l j)).length : Int))
+    (fun j => by have := execSeq_len j _ (exec_nodup h j); omega) (List.finRange nR)
+  rw [List.length_finRange] at this
+  have := nR_le_three
   unfold El; omega
 
-theorem Tc_step {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem Tc_step {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     (hst : ∀ j, stA c' j = if j = i then s' else stA c j) :
     Tc c' = Tc c + (Pot s' - Pot (stA c i)) := by
-  unfold Tc; rw [hst 0, hst 1, hst 2]
-  rcases i with ⟨i, hi⟩
-  rcases i with _ | _ | _ | i
-  · simp; omega
-  · simp; omega
-  · simp; omega
-  · omega
+  unfold Tc
+  rw [sumL_upd (fun j => Pot (stA c j)) (fun j => Pot (stA c' j)) i
+    (fun j hj => by simp only [hst j, if_neg hj]) _ (List.nodup_finRange nR)]
+  simp only [List.mem_finRange, if_true, hst i]
 
-theorem stOf_run {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3) :
+theorem stOf_run {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR) :
     stOf r (projR l r) = c.st r := by
   obtain ⟨cn, h1, h2, h3⟩ := grun_cut h l.length
   have e1 : l.take l.length = l := List.take_length
@@ -75,10 +112,10 @@ theorem stOf_run {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) 
   rw [e1] at ho
   exact stOf_of_runP ho
 
-theorem El_step {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {i : Fin 3}
+theorem El_step {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {i : Fin nR}
     {e : Ev} {s' : RState} {o : List Out} (hstep : stepR i (c.st i) e = .ok (s', o)) :
     El (l ++ [(i, e)]) = El l + (dEx e o : Int) := by
-  have key : ∀ r : Fin 3, (execSeq r (projR (l ++ [(i, e)]) r)).length =
+  have key : ∀ r : Fin nR, (execSeq r (projR (l ++ [(i, e)]) r)).length =
       (execSeq r (projR l r)).length + if i = r then dEx e o else 0 := by
     intro r
     rw [proj_snoc]
@@ -87,15 +124,12 @@ theorem El_step {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {
       rw [execSeq_snoc, stOf_run h, hstep]
     · simp
   unfold El
-  rw [key 0, key 1, key 2]
-  rcases i with ⟨i, hi⟩
-  rcases i with _ | _ | _ | i
-  · simp; omega
-  · simp; omega
-  · simp; omega
-  · omega
+  rw [sumL_upd (fun j : Fin nR => ((execSeq j (projR l j)).length : Int))
+    (fun j => ((execSeq j (projR (l ++ [(i, e)]) j)).length : Int)) i
+    (fun j hj => by simp only [key j, if_neg (Ne.symm hj)]; omega) _ (List.nodup_finRange nR)]
+  simp only [List.mem_finRange, if_true, key i]; omega
 
-theorem mem_sentTo {j : Fin 3} {o : List Out} {m : Msg} (h : m ∈ kahn.sentTo gNet j o) :
+theorem mem_sentTo {j : Fin nR} {o : List Out} {m : Msg} (h : m ∈ kahn.sentTo gNet j o) :
     Out.send j m ∈ o := by
   unfold kahn.sentTo at h
   obtain ⟨x, hx, hx'⟩ := List.mem_filterMap.1 h
@@ -117,10 +151,10 @@ theorem mem_consume' {r : Option Msg} {l : List Msg} {m : Msg} (h : m ∈ consum
   | some a => exact List.mem_of_mem_erase h
 
 theorem inv_init : Inv [] (Cfg.init gNet) := by
-  have hs : ∀ j : Fin 3, stA (Cfg.init gNet) j = RState.init j.val := fun _ => rfl
+  have hs : ∀ j : Fin nR, stA (Cfg.init gNet) j = RState.init j.val := fun _ => rfl
   have hT : Tc (Cfg.init gNet) = 0 := by
-    unfold Tc; rw [hs 0, hs 1, hs 2]; rfl
-  have hE : El [] = 0 := rfl
+    unfold Tc; exact sumL_zero _ (fun j => by rw [hs]; rfl) _
+  have hE : El [] = 0 := sumL_zero _ (fun _ => rfl) _
   refine ⟨fun j => ?_, fun j => ?_, by rw [hT]; exact Int.le_refl 0, fun j => ?_, fun j m hm => ?_⟩
   · rw [hs]; exact List.Pairwise.nil
   · rw [hs]; simp [RState.init]
@@ -133,15 +167,15 @@ theorem inv_init : Inv [] (Cfg.init gNet) := by
     · cases he
   · cases hm
 
-theorem stA_eq_i {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem stA_eq_i {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     (hst : c'.st = fun j => if j = i then s' else c.st j) : stA c' i = s' := by
   unfold stA; rw [hst]; simp
 
-theorem stA_eq_ne {c c' : Cfg gNet} {i j : Fin 3} {s' : RState}
+theorem stA_eq_ne {c c' : Cfg gNet} {i j : Fin nR} {s' : RState}
     (hst : c'.st = fun j => if j = i then s' else c.st j) (hj : j ≠ i) : stA c' j = stA c j := by
   unfold stA; rw [hst]; exact if_neg hj
 
-theorem inv_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {xx : List Ext}
+theorem inv_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {xx : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : Inv l c) (hs : GStep c i e c' xx) :
     Inv (l ++ [(i, e)]) c' := by
   obtain ⟨s', o, hstep, hmem, -, hst, hinf⟩ := hs
@@ -182,7 +216,7 @@ theorem tinv {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) : In
   grun_inv Inv inv_init (fun _ _ _ _ _ _ h hi hs => inv_step h hi hs) l c h
 
 /-- A write record's `maxValTag.ts` is at most 72. -/
-theorem wops_ts {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem wops_ts {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     {K : w64} {w : WriteOp} (hw : (c.st r).wops.get? K = some w) :
     sint.Z w.maxValTag.t.ts < 2 ^ 31 - 1 := by
   have hi := tinv h
@@ -193,7 +227,7 @@ theorem wops_ts {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (
 
 /-- At every cut of a run, `prevValTag`'s and every copy's base's `rmwc` are below `2^31 - 1`. -/
 theorem rmwc_cut {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (n : Nat)
-    (r : Fin 3) :
+    (r : Fin nR) :
     (∀ pvt, (cutSt l n r).prevValTag = some pvt → sint.Z pvt.t.rmwc < 2 ^ 31 - 1) ∧
       ∀ q i cp, (cutSt l n r).inst q i = some cp → sint.Z cp.base.t.rmwc < 2 ^ 31 - 1 := by
   obtain ⟨cn, h1, -, -⟩ := grun_cut h n

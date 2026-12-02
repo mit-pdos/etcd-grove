@@ -22,6 +22,8 @@ namespace Perennial.gryff.pureP
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- The number of proposals in a copy's bookkeeping. -/
 def pl : Option Copy → Nat
   | some c => match c.lb with
@@ -424,7 +426,7 @@ theorem stepExecuteOverwrite_R {s s' : RState} {m : ExecuteOverwriteM} {o : List
   · cases h; exact hs
 
 /-- **Every step** keeps the conservation. -/
-theorem step_R {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_R {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) : R s s' := by
   cases e with
   | read => exact (stepClientRead_PF h).R
@@ -458,7 +460,7 @@ theorem Q_init (r : Nat) : Q (RState.init r) :=
   ⟨[], ⟨List.nodup_nil, fun _ _ => rfl⟩, by simp [SumOn, RState.init]⟩
 
 /-- Along a replica's run, the conservation holds; so `ProposeChan` is at most `nReqs` long. -/
-theorem runP_Q {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_Q {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : kahn.runP gNet r es = some (s, o)) : Q s := by
   induction es using snoc_ind generalizing s o with
   | h0 => cases h; exact Q_init r.val

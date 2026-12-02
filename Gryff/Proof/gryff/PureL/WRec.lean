@@ -29,6 +29,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Words, lists -/
 
 theorem msb_false_of_nonneg {b : w32} (hb : 0 ≤ sint.Z b) : b.msb = false :=
@@ -67,15 +69,13 @@ theorem Z_succ32 {x : w32} (h1 : sint.Z x < 2 ^ 31 - 1) : sint.Z (x + 1) = sint.
   have := BitVec.toInt_le (x := x); have := BitVec.le_toInt (x := x)
   simp [Int.bmod]; omega
 
-theorem rid32_inj {a b : Fin 3} (h : rid32 a = rid32 b) : a = b := by
-  revert a b; decide
+theorem rid32_inj {a b : Fin nR} (h : rid32 a = rid32 b) : a = b := ridN_inj h
 
-theorem dstOf_rid32 (R : Fin 3) : dstOf (rid32 R) = some R := by
-  revert R; decide
+theorem dstOf_rid32 (R : Fin nR) : dstOf (rid32 R) = some R := dstOf_ridN R
 
-theorem nodup_fin3_len {l : List (Fin 3)} (h : l.Nodup) : l.length ≤ 3 := by
-  have := List.Nodup.length_le_of_subset h (l₂ := List.finRange 3) (fun x _ => List.mem_finRange x)
-  simpa using this
+theorem nodup_fin3_len {l : List (Fin nR)} (h : l.Nodup) : l.length ≤ 3 := by
+  have := List.Nodup.length_le_of_subset h (l₂ := List.finRange nR) (fun x _ => List.mem_finRange x)
+  simp at this; have := nR_le_three; omega
 
 theorem filter_erase_of_false {α : Type} [DecidableEq α] (f : α → Bool) (l : List α) (a : α)
     (h : f a = false) : (l.erase a).filter f = l.filter f := by
@@ -103,10 +103,10 @@ theorem countP_erase_false {α : Type} [DecidableEq α] (f : α → Bool) (l : L
 
 /-! ## The invariant -/
 
-/-- A configuration's in-flight messages and states at `Fin 3` (`Cfg gNet`'s fields are typed
+/-- A configuration's in-flight messages and states at `Fin nR` (`Cfg gNet`'s fields are typed
 by `gNet`'s components). -/
-def infR (c : Cfg gNet) (j : Fin 3) : List Msg := c.inflight j
-def stR (c : Cfg gNet) (j : Fin 3) : RState := c.st j
+def infR (c : Cfg gNet) (j : Fin nR) : List Msg := c.inflight j
+def stR (c : Cfg gNet) (j : Fin nR) : RState := c.st j
 
 /-- A `Write1` of write `o`. -/
 def w1of (o : Op) : Msg → Bool
@@ -125,15 +125,15 @@ theorem w1rOf_isW {o : Op} {m : Msg} (h : w1rOf o m = true) : isWMsg m = true :=
 
 /-- Origins of the write path's messages and keys. -/
 structure WOrig (l : List Label) (c : Cfg gNet) : Prop where
-  id : ∀ R : Fin 3, (stR c R).id = rid32 R
-  w1 : ∀ (q : Fin 3) (m : Write1ProxiedM), Msg.write1 m ∈ infR c q → ∃ R : Fin 3,
+  id : ∀ R : Fin nR, (stR c R).id = rid32 R
+  w1 : ∀ (q : Fin nR) (m : Write1ProxiedM), Msg.write1 m ∈ infR c q → ∃ R : Fin nR,
     m.replicaId = rid32 R ∧ (m.clientId, m.requestId) ∈ (stR c R).used ∧ 0 ≤ sint.Z m.clientId
-  w1r : ∀ (R : Fin 3) (m : Write1ReplyM), Msg.write1Reply m ∈ infR c R →
+  w1r : ∀ (R : Fin nR) (m : Write1ReplyM), Msg.write1Reply m ∈ infR c R →
     (m.clientId, m.requestId) ∈ (stR c R).used ∧ 0 ≤ sint.Z m.clientId
   ops : ∀ o ∈ ops l, (o.cid, o.rid) ∈ (stR c o.r).used ∧ 0 ≤ sint.Z o.cid
 
 /-- A write record that has counted the consumed replies `C`. -/
-def RecOk (C : List (Fin 3 × model.Tag)) (w : WriteOp) : Prop :=
+def RecOk (C : List (Fin nR × model.Tag)) (w : WriteOp) : Prop :=
   sint.Z w.numWrite1Replies = C.length ∧
   (∀ p ∈ C, sint.Z p.2.ts ≤ sint.Z w.maxValTag.t.ts) ∧
   ∀ t, w.writeTag = some t → ∃ mv : w32, t.ts = mv + 1 ∧ sint.Z mv ≤ sint.Z w.maxValTag.t.ts ∧
@@ -141,7 +141,7 @@ def RecOk (C : List (Fin 3 × model.Tag)) (w : WriteOp) : Prop :=
 
 /-- Write `o`'s replies and record. -/
 def WRec1 (l : List Label) (c : Cfg gNet) (o : Op) : Prop :=
-  ∃ C I : List (Fin 3 × model.Tag),
+  ∃ C I : List (Fin nR × model.Tag),
     ((C ++ I).map Prod.fst).Nodup ∧
     (∀ p ∈ C ++ I, sint.Z (cutSt l o.g p.1).tag.ts ≤ sint.Z p.2.ts) ∧
     ((infR c o.r).filter (w1rOf o)).Perm (I.map fun p => w1rep o p.2) ∧
@@ -162,8 +162,8 @@ theorem filterMap_congr' {α β : Type} {f g : α → Option β} :
     rw [List.filterMap_cons, List.filterMap_cons, h a (by simp),
       filterMap_congr' (fun b hb => h b (by simp [hb]))]
 
-/-- The messages to replica `j` among outputs `o` (`kahn.sentTo` at `Fin 3`). -/
-def sentR (j : Fin 3) (o : List Out) : List Msg :=
+/-- The messages to replica `j` among outputs `o` (`kahn.sentTo` at `Fin nR`). -/
+def sentR (j : Fin nR) (o : List Out) : List Msg :=
   o.filterMap (fun x => match x with | .send d m => if d = j then some m else none | .ext _ => none)
 
 theorem sentTo_nil' {N : kahn.Net} (j : Fin N.n) : kahn.sentTo N j [] = [] := rfl
@@ -174,13 +174,13 @@ theorem sentTo_cons' {N : kahn.Net} (j : Fin N.n) (x : kahn.Out N.n N.M N.X)
   cases x with
   | send d m => simp only [kahn.sentTo, List.filterMap_cons]; split <;> simp_all
   | ext x => simp [kahn.sentTo]
-theorem sentR_cons (j : Fin 3) (x : Out) (o : List Out) :
+theorem sentR_cons (j : Fin nR) (x : Out) (o : List Out) :
     sentR j (x :: o) = (match x with | .send d m => if d = j then [m] else [] | .ext _ => [])
       ++ sentR j o := by
   cases x with
   | send d m => simp only [sentR, List.filterMap_cons]; split <;> simp_all
   | ext x => simp [sentR]
-theorem sentTo_eq (j : Fin 3) (o : List Out) : kahn.sentTo (N := gNet) j o = sentR j o := by
+theorem sentTo_eq (j : Fin nR) (o : List Out) : kahn.sentTo (N := gNet) j o = sentR j o := by
   induction o with
   | nil => exact sentTo_nil' (N := gNet) j
   | cons x o ih =>
@@ -205,7 +205,7 @@ theorem ops_snoc (l : List Label) (x : Label) :
     | none => rfl
     | some o => have := opAt_g h; simp [Option.filter, this, hg']
 
-theorem opAt_snoc_new (l : List Label) (i : Fin 3) (e : Ev) :
+theorem opAt_snoc_new (l : List Label) (i : Fin nR) (e : Ev) :
     opAt (l ++ [(i, e)]) l.length = e.clientReq.map fun x =>
       { g := l.length, r := i, j := (projR l i).length, cid := x.1, rid := x.2.1, inp := x.2.2 } := by
   unfold opAt
@@ -216,7 +216,7 @@ theorem toOption_ok {r : StepRes} {a : RState × List Out} (h : Except.toOption 
     r = .ok a := by
   cases r <;> simp_all [Except.toOption]
 
-theorem noW_sentTo {o : List Out} (h : NoW o) (j : Fin 3) :
+theorem noW_sentTo {o : List Out} (h : NoW o) (j : Fin nR) :
     ∀ m ∈ sentR j o, isWMsg m = false := by
   intro m hm
   unfold sentR at hm
@@ -230,14 +230,14 @@ theorem noW_sentTo {o : List Out} (h : NoW o) (j : Fin 3) :
     · cases hy'
   | ext _ => cases hy'
 
-theorem filter_sentTo_nil {o : List Out} (h : NoW o) (j : Fin 3) (f : Msg → Bool)
+theorem filter_sentTo_nil {o : List Out} (h : NoW o) (j : Fin nR) (f : Msg → Bool)
     (hf : ∀ m, f m = true → isWMsg m = true) : (sentR j o).filter f = [] := by
   rw [List.filter_eq_nil_iff]
   intro m hm hfm
   have := noW_sentTo h j m hm
   rw [hf m hfm] at this; cases this
 
-theorem countP_sentTo_zero {o : List Out} (h : NoW o) (j : Fin 3) (f : Msg → Bool)
+theorem countP_sentTo_zero {o : List Out} (h : NoW o) (j : Fin nR) (f : Msg → Bool)
     (hf : ∀ m, f m = true → isWMsg m = true) : (sentR j o).countP f = 0 := by
   rw [List.countP_eq_length_filter, filter_sentTo_nil h j f hf]; rfl
 
@@ -259,16 +259,16 @@ theorem mem_consume {r : Option Msg} {l : List Msg} {m : Msg} (h : m ∈ consume
   | some a => exact List.mem_of_mem_erase h
 
 /-- The common shape of a step. -/
-structure StepAt (l : List Label) (c : Cfg gNet) (i : Fin 3) (e : Ev) (c' : Cfg gNet)
+structure StepAt (l : List Label) (c : Cfg gNet) (i : Fin nR) (e : Ev) (c' : Cfg gNet)
     (s' : RState) (o : List Out) : Prop where
   run : GRun (Cfg.init gNet) l c
   ok : stepR i (stR c i) e = .ok (s', o)
   recv : ∀ m, e.recv = some m → m ∈ infR c i
-  st : ∀ j : Fin 3, stR c' j = if j = i then s' else stR c j
-  inf : ∀ j : Fin 3, infR c' j =
+  st : ∀ j : Fin nR, stR c' j = if j = i then s' else stR c j
+  inf : ∀ j : Fin nR, infR c' j =
     (if j = i then consume e.recv (infR c j) else infR c j) ++ sentR j o
 
-theorem StepAt.of {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem StepAt.of {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hs : GStep c i e c' x) :
     ∃ s' o, StepAt l c i e c' s' o := by
   obtain ⟨s', o, hstep, hmem, -, hst, hinf⟩ := hs
@@ -277,8 +277,8 @@ theorem StepAt.of {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : L
   unfold infR; rw [this]
   exact congrArg (_ ++ ·) (sentTo_eq j o)
 
-theorem StepAt.filter_eq {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) (j : Fin 3) (f : Msg → Bool)
+theorem StepAt.filter_eq {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) (j : Fin nR) (f : Msg → Bool)
     (hr : ∀ m, e.recv = some m → f m = false)
     (hf : (sentR j o).filter f = []) :
     (infR c' j).filter f = (infR c j).filter f := by
@@ -287,8 +287,8 @@ theorem StepAt.filter_eq {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev}
   · exact consume_filter _ _ f hr
   · rfl
 
-theorem StepAt.countP_le {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) (j : Fin 3) (f : Msg → Bool)
+theorem StepAt.countP_le {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) (j : Fin nR) (f : Msg → Bool)
     (hf : (sentR j o).countP f = 0) :
     (infR c' j).countP f ≤ (infR c j).countP f := by
   rw [hs.inf j, List.countP_append, hf, Nat.add_zero]
@@ -296,8 +296,8 @@ theorem StepAt.countP_le {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev}
   · exact consume_countP_le _ _ f
   · exact Nat.le_refl _
 
-theorem StepAt.mem {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) {j : Fin 3} {m : Msg} (h : m ∈ infR c' j) :
+theorem StepAt.mem {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) {j : Fin nR} {m : Msg} (h : m ∈ infR c' j) :
     m ∈ infR c j ∨ m ∈ sentR j o := by
   rw [hs.inf j, List.mem_append] at h
   rcases h with h | h
@@ -306,7 +306,7 @@ theorem StepAt.mem {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' :
     · exact h
   · exact Or.inr h
 
-theorem cutSt_snoc {l : List Label} {x : Label} {k : Nat} (hk : k ≤ l.length) (r : Fin 3) :
+theorem cutSt_snoc {l : List Label} {x : Label} {k : Nat} (hk : k ≤ l.length) (r : Fin nR) :
     cutSt (l ++ [x]) k r = cutSt l k r := by
   unfold cutSt; rw [List.take_append_of_le_length hk]
 
@@ -328,8 +328,8 @@ theorem wrec1_frame {l : List Label} {x : Label} {c c' : Cfg gNet} {o : Op} (hg 
 theorem ops_g_le {l : List Label} {o : Op} (h : o ∈ ops l) : o.g ≤ l.length :=
   Nat.le_of_lt (mem_ops.1 h).1
 
-theorem StepAt.st_used_mono {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) (hu : (stR c i).used ⊆ s'.used) (j : Fin 3) :
+theorem StepAt.st_used_mono {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) (hu : (stR c i).used ⊆ s'.used) (j : Fin nR) :
     (stR c j).used ⊆ (stR c' j).used := by
   rw [hs.st j]; split
   · subst_vars; exact hu
@@ -338,7 +338,7 @@ theorem StepAt.st_used_mono {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : 
 /-! ### The step, by kind of event -/
 
 /-- Events that keep the write accounting. -/
-theorem winv_other {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem winv_other {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} (hs : StepAt l c i e c' s' o) (he : Ev.wspecial e = false)
     (hi : WInv l c) : WInv (l ++ [(i, e)]) c' := by
   obtain ⟨⟨hfw1, hfw2, hfw3⟩, hnw⟩ := step_fw_other hs.ok he
@@ -380,19 +380,19 @@ theorem winv_other {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' :
     · exact fun q => hs.countP_le q _ (countP_sentTo_zero hnw q _ (fun _ => w1of_isW))
     · intro C hC w' hw'; rw [(hstj o'.r).1] at hw'; exact hC w' hw'
 
-theorem ops_snoc_req {l : List Label} {i : Fin 3} {e : Ev} {cid rid : w32} {inp : RegInput w64}
+theorem ops_snoc_req {l : List Label} {i : Fin nR} {e : Ev} {cid rid : w32} {inp : RegInput w64}
     (h : e.clientReq = some (cid, rid, inp)) :
     ops (l ++ [(i, e)]) = ops l ++
       [{ g := l.length, r := i, j := (projR l i).length, cid, rid, inp }] := by
   rw [ops_snoc, opAt_snoc_new, h]; rfl
 
-theorem StepAt.used_of_cons {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev}
+theorem StepAt.used_of_cons {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev}
     {s' : RState} {o : List Out} (hs : StepAt l c i e c' s' o) {a : w32 × w32}
-    (hu : s'.used = a :: (stR c i).used) (j : Fin 3) : (stR c j).used ⊆ (stR c' j).used := by
+    (hu : s'.used = a :: (stR c i).used) (j : Fin nR) : (stR c j).used ⊆ (stR c' j).used := by
   apply hs.st_used_mono; rw [hu]; exact fun _ h => List.mem_cons_of_mem _ h
 
 /-- Client reads and RMWs. -/
-theorem winv_cr {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem winv_cr {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} (hs : StepAt l c i e c' s' o) {cid rid : w32} {inp : RegInput w64}
     (hcr : e.clientReq = some (cid, rid, inp)) (hnw : ∀ v, inp ≠ .write v)
     (hrecv : e.recv = none) (hc : CR (stR c i) s' cid rid o)
@@ -430,17 +430,16 @@ theorem winv_cr {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RS
       · intro C hC w' hw'; rw [(hstj o'.r).1] at hw'; exact hC w' hw'
     · exact absurd hv (hnw v)
 
-theorem StepAt.inf_none {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) (hrecv : e.recv = none) (j : Fin 3) :
+theorem StepAt.inf_none {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) (hrecv : e.recv = none) (j : Fin nR) :
     infR c' j = infR c j ++ sentR j o := by
   rw [hs.inf j, hrecv]; split <;> rfl
 
-theorem sentR_three (w : Msg) (j : Fin 3) :
-    sentR j [.send 0 w, .send 1 w, .send 2 w] = [w] := by
-  match j with
-  | ⟨0, _⟩ => rfl
-  | ⟨1, _⟩ => rfl
-  | ⟨2, _⟩ => rfl
+theorem sentR_eq (j : Fin nR) (o : List Out) : sentR j o = kahn.sentTo gNet j o := by
+  unfold sentR kahn.sentTo; congr 1; funext x; rcases x with ⟨_, _⟩ | _ <;> rfl
+
+theorem sentR_sendAll (w : Msg) (j : Fin nR) : sentR j (sendAll w) = [w] := by
+  rw [sentR_eq]; exact sentTo_sendAll w j
 
 theorem w1rOf_eq {o : Op} {m : Write1ReplyM} (h : w1rOf o (.write1Reply m) = true) :
     m.requestId = o.rid ∧ m.clientId = o.cid := by
@@ -451,7 +450,7 @@ theorem w1of_eq {o : Op} {m : Write1ProxiedM} (h : w1of o (.write1 m) = true) :
   simpa [w1of, and_assoc] using h
 
 /-- Client writes. -/
-theorem winv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem winv_write {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {rid cid : w32} {k v : w64} {d : Dep} (hs : StepAt l c i (.write rid cid k v d) c' s' o)
     (hi : WInv l c) : WInv (l ++ [(i, .write rid cid k v d)]) c' := by
   obtain ⟨hu0, hcid, hu, hid, ⟨w0, hw0n, hw0t, hwops⟩, m0, hm1, hm2, hm3, rfl⟩ :=
@@ -460,7 +459,7 @@ theorem winv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} 
   have hmono := hs.used_of_cons hu
   have hrecv : Ev.recv (.write rid cid k v d) = none := rfl
   have hinf := hs.inf_none hrecv
-  simp only [sentR_three] at hinf
+  simp only [sentR_sendAll] at hinf
   obtain ⟨ho, hw⟩ := hi
   have hid' : m0.replicaId = rid32 i := by rw [hm3]; exact ho.id i
   have hsti : stR c' i = s' := by rw [hs.st i, if_pos rfl]
@@ -554,22 +553,22 @@ theorem tagLe_ts {a b : model.Tag} (h : tagLe a.toP b.toP) : sint.Z a.ts ≤ sin
   · rcases h with h | ⟨h, _⟩ <;> simp only at h <;> omega
   · simp only [Prod.mk.injEq] at h; omega
 
-theorem cutSt_len {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3) :
+theorem cutSt_len {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR) :
     cutSt l l.length r = stR c r := by
   unfold cutSt; rw [List.take_length]
   obtain ⟨o, ho⟩ := kahn.grun_state h r
   exact stOf_of_runP ho
 
-theorem sendTo_rid32 {R : Fin 3} {m : Msg} {x : Out} (h : sendTo (rid32 R) m = some x) :
+theorem sendTo_rid32 {R : Fin nR} {m : Msg} {x : Out} (h : sendTo (rid32 R) m = some x) :
     x = .send R m := by
   unfold sendTo at h; rw [dstOf_rid32] at h; cases h; rfl
 
-theorem sentR_single (R j : Fin 3) (w : Msg) :
+theorem sentR_single (R j : Fin nR) (w : Msg) :
     sentR j [.send R w] = if R = j then [w] else [] := by
   by_cases h : R = j <;> simp [sentR, h]
 
 /-- `Write1`s. -/
-theorem winv_write1 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem winv_write1 {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {m : Write1ProxiedM} (hs : StepAt l c i (.msg (.write1 m)) c' s' o)
     (hi : WInv l c) : WInv (l ++ [(i, .msg (.write1 m))]) c' := by
   obtain ⟨⟨hfw1, hfw2, hfw3⟩, hout⟩ := stepWrite1_spec hs.ok
@@ -599,7 +598,7 @@ theorem winv_write1 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
     intro j; rw [hs.st j]; split
     · subst_vars; exact ⟨hfw1, hfw2, hfw3⟩
     · exact ⟨rfl, rfl, rfl⟩
-  have hmem : ∀ {j : Fin 3} {x : Msg}, x ∈ infR c' j → x ∈ infR c j ∨
+  have hmem : ∀ {j : Fin nR} {x : Msg}, x ∈ infR c' j → x ∈ infR c j ∨
       (snt ∧ R = j ∧ x = .write1Reply r0) := by
     intro j x hx
     rw [hinf j, List.mem_append] at hx
@@ -732,7 +731,7 @@ theorem sge_two {x : w64} (h : sge x (NHALF + 1) = true) : 2 ≤ sint.Z x := by
   have : sint.Z (NHALF + 1 : w64) = 2 := by decide
   omega
 
-theorem two_distinct {L : List (Fin 3 × model.Tag)} (hn : (L.map Prod.fst).Nodup)
+theorem two_distinct {L : List (Fin nR × model.Tag)} (hn : (L.map Prod.fst).Nodup)
     (hl : 2 ≤ L.length) : ∃ p1 ∈ L, ∃ p2 ∈ L, p1.1 ≠ p2.1 := by
   match L, hl with
   | p1 :: p2 :: rest, _ =>
@@ -742,7 +741,7 @@ theorem two_distinct {L : List (Fin 3 × model.Tag)} (hn : (L.map Prod.fst).Nodu
     exact hn.1 (Or.inl h)
 
 /-- The record after one more reply `a` (`Write1Reply`'s handler). -/
-theorem recOk_step {C : List (Fin 3 × model.Tag)} {a : Fin 3 × model.Tag} {w w' : WriteOp}
+theorem recOk_step {C : List (Fin nR × model.Tag)} {a : Fin nR × model.Tag} {w w' : WriteOp}
     (hn : ((C ++ [a]).map Prod.fst).Nodup) (hr : RecOk C w)
     (h1 : w'.numWrite1Replies = w.numWrite1Replies + 1)
     (h2 : w'.maxValTag.t = (if a.2.gt w.maxValTag.t = true then a.2 else w.maxValTag.t))
@@ -779,7 +778,7 @@ theorem perm_map_erase {α β : Type} [BEq α] [LawfulBEq α] {f : α → β} {I
   simpa using this
 
 /-- `Write1Reply`s. -/
-theorem winv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem winv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     {o : List Out} {m : Write1ReplyM} (hs : StepAt l c i (.msg (.write1Reply m)) c' s' o)
     (hi : WInv l c) : WInv (l ++ [(i, .msg (.write1Reply m))]) c' := by
   obtain ⟨hid, hused, hnow, hW1, hW2, hW3⟩ := stepWrite1Reply_spec hs.ok
@@ -869,7 +868,7 @@ theorem winv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RS
         · rw [hstj _ hr] at hw'; exact hC w' hw'
 
 /-- `Write2Reply`s. -/
-theorem winv_write2Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem winv_write2Reply {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     {o : List Out} {m : Write2ReplyM} (hs : StepAt l c i (.msg (.write2Reply m)) c' s' o)
     (hi : WInv l c) : WInv (l ++ [(i, .msg (.write2Reply m))]) c' := by
   obtain ⟨hid, hused, hnow, hW1, hW2, hW3⟩ := stepWrite2Reply_spec hs.ok
@@ -912,7 +911,7 @@ theorem winv_write2Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RS
       · rw [hstj _ hr] at hw'; exact hC w' hw'
 
 /-- **`WInv` is kept by every step.** -/
-theorem winv_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem winv_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : WInv l c) (hs : GStep c i e c' x) :
     WInv (l ++ [(i, e)]) c' := by
   obtain ⟨s', o, hst⟩ := StepAt.of h hs
@@ -947,7 +946,7 @@ theorem winv {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) : WI
 `WriteTag`'s `ts + 1` does not wrap): every tag carried in a reachable configuration has `ts` at
 most the potential `La.Tc c ≤ 3145728` (client requests minus write records that have not chosen their
 `WriteTag`), the tag-bound invariant `La.tinv` (unit L-a, `PureLa/Inv.lean`). -/
-theorem wops_ts_bound {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem wops_ts_bound {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     {K : w64} {w : WriteOp} (hw : (stR c r).wops.get? K = some w) :
     sint.Z w.maxValTag.t.ts < 2 ^ 31 - 1 :=
   La.wops_ts h r hw
@@ -983,7 +982,7 @@ theorem l1_write_of_inv {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet
     omega
   -- the invariant at cut n + 1
   obtain ⟨cn, hrun, -, hst⟩ := grun_cut h (n + 1)
-  have hcut : ∀ r : Fin 3, cutSt l (n + 1) r = cn.st r := fun r => by
+  have hcut : ∀ r : Fin nR, cutSt l (n + 1) r = cn.st r := fun r => by
     obtain ⟨o', h'⟩ := hst r; exact stOf_of_runP h'
   have ho' : o ∈ ops (l.take (n + 1)) := by
     rw [← ops_take, List.mem_filter]; exact ⟨ho, by simp; omega⟩

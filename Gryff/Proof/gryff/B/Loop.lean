@@ -1258,7 +1258,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h sc : 
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
     wp_apply resolveRecover_proof γ k r q i pr t [] $$ [Hp] as ⟨Hp, -⟩
     · iframe; iframe #
-    icases replicaOwnX_crtLb_le ρ k r xs (pure.stOf k t) ⟨(sint.Z q).toNat, by omega⟩
+    icases replicaOwnX_crtLb_le ρ k r xs (pure.stOf k t) ⟨(sint.Z q).toNat, by have := model.nR_pos; have := model.nR_le_three; omega⟩
       ((sint.Z i).toNat + 1) $$ [Hown Hlb] with ⟨Hown, %Hle⟩
     · iframe
     have hc := recover_guard q i (pure.stOf k t) _ rfl

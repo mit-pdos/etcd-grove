@@ -55,13 +55,19 @@ takes `scw.AddrOk.spec` as a callee, which its `Link.lean` passes as `EtcdGrove.
 - gryff: `examples/dsverify/gryff/examples/gryffnet` (part `Gryff/`; its generated boot,
   `etc/gen-gryff-boot.py`, runs scw's initializer last of `gryffnet`'s imports, after `bufio`'s). Its `port`
   reads the port with `scw.Decimal`, as epaxos's.
+- hraft: `examples/dsverify/hraft/examples/hraftnet` (part `Hraft/`; its hand-written boot,
+  `hraftnet/BootLinked.lean`, runs scw's initializer last, after `io`'s; the restartable servers'
+  `rserver` reaches it through `hraftnet`'s `wp_initialize'`), and its traced deployment's
+  `antithesis.WellFormed`, which checks the collector's address with `scw.AddrOk` (its boot,
+  `antithesis/ProgsLinked.lean`, runs scw's initializer after `service`'s).
 
 (vr's own hand-written boot, `vsrnet/BootLinked.lean`, runs it last, after `jsoncodec`'s.)
 
 Until 2026-12-01 each (craq's and rabia's too) had a byte-identical copy of `AddrOk`/`decimal` with its own copy of the
-proof (moved here from vr's; the others deleted). Until 2026-12-02 epaxosnet and gryffnet kept a copy
+proof (moved here from vr's; the others deleted; hraft's `hraftnet` until 2026-12-02, which has no
+`port` of its own). Until 2026-12-02 epaxosnet and gryffnet kept a copy
 of `decimal` for their `port` (then exported as `Decimal`, the copies and their proofs deleted).
-hraft's `hraftnet` keeps its copy until its conversion switches it; quepaxa switches in its
+quepaxa switches in its
 conversion. swiftnet's `port` is not a copy (it reads the digits after `strings.Split`'s colon
 without checking them) and stays. The `decimal`s of `examples/etcd/dist` (`deployment`, `putget`,
 `putgetk`) and `examples/raft/kvraft` are not self-checking workloads' (etcd's own `AddrOk`) and

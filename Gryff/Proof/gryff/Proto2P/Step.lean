@@ -20,17 +20,19 @@ namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
 
+variable [GrN]
+
 /-- The invariant's state after replica `k`'s step on `e`. -/
-def stepSt (S : Inv2St) (k : Fin 3) (e : Ev) (rx' : GMap (Nat × Nat × Nat) Msg)
+def stepSt (S : Inv2St) (k : Fin nR) (e : Ev) (rx' : GMap (Nat × Nat × Nat) Msg)
     (reqs' : GMap proto.OpId (Nat × RegInput w64)) (σ' : w64)
     (linL' : List (proto.OpId × RegOutput w64)) : Inv2St :=
   ⟨traceSnoc S.T k e, S.l1 ++ [(k, e)], S.P, S.NP, S.idNode, S.B, σ', linL', S.info, S.turns,
     S.conns, S.placers, S.connRep, S.cur, rx', reqs'⟩
 
 /-- The event's token consumed: a message's receive token, a client request's token, or none. -/
-def tokStep (S : Inv2St) (k : Fin 3) (e : Ev) (rx' : GMap (Nat × Nat × Nat) Msg)
+def tokStep (S : Inv2St) (k : Fin nR) (e : Ev) (rx' : GMap (Nat × Nat × Nat) Msg)
     (reqs' : GMap proto.OpId (Nat × RegInput w64)) : Prop :=
-  (∃ (m : Msg) (k' : Fin 3) (n : Nat), e = .msg m ∧ S.rx.lookup (k'.val, k.val, n) = some m ∧
+  (∃ (m : Msg) (k' : Fin nR) (n : Nat), e = .msg m ∧ S.rx.lookup (k'.val, k.val, n) = some m ∧
     rx' = S.rx.delete (k'.val, k.val, n) ∧ reqs' = S.reqs) ∨
   (∃ cid rid i, e.clientReq = some (cid, rid, i) ∧
     S.reqs.lookup (sint.Z cid, sint.Z rid) = some (k.val, i) ∧
@@ -43,7 +45,7 @@ theorem recv_of_clientReq {e : Ev} {x : w32 × w32 × RegInput w64} (h : e.clien
     e.recv = none := by
   cases e <;> first | rfl | (simp [Ev.clientReq] at h)
 
-theorem tokStep_req {S : Inv2St} {k : Fin 3} {e : Ev} {rx' reqs'}
+theorem tokStep_req {S : Inv2St} {k : Fin nR} {e : Ev} {rx' reqs'}
     (h : tokStep S k e rx' reqs') :
     ∀ cid rid i, e.clientReq = some (cid, rid, i) →
       S.reqs.lookup (sint.Z cid, sint.Z rid) = some (k.val, i) ∧
@@ -54,7 +56,7 @@ theorem tokStep_req {S : Inv2St} {k : Fin 3} {e : Ev} {rx' reqs'}
   · rw [hc] at hc'; cases hc'; exact ⟨h1, h2, h3⟩
   · rw [hc] at hc'; cases hc'
 
-theorem tokStep_reqs_sub {S : Inv2St} {k : Fin 3} {e : Ev} {rx' reqs'}
+theorem tokStep_reqs_sub {S : Inv2St} {k : Fin nR} {e : Ev} {rx' reqs'}
     (h : tokStep S k e rx' reqs') : ∀ id ki, reqs'.lookup id = some ki → S.reqs.lookup id = some ki := by
   intro id ki hl
   rcases h with ⟨-, -, -, -, -, -, rfl⟩ | ⟨cid, rid, i, -, -, rfl, -⟩ | ⟨-, -, -, rfl⟩
@@ -65,7 +67,7 @@ theorem tokStep_reqs_sub {S : Inv2St} {k : Fin 3} {e : Ev} {rx' reqs'}
     · rw [ite_cond_eq_false _ _ (eq_false h)] at hl; exact hl
   · exact hl
 
-theorem tokStep_rx_sub {S : Inv2St} {k : Fin 3} {e : Ev} {rx' reqs'}
+theorem tokStep_rx_sub {S : Inv2St} {k : Fin nR} {e : Ev} {rx' reqs'}
     (h : tokStep S k e rx' reqs') : ∀ x m, rx'.lookup x = some m → S.rx.lookup x = some m := by
   intro x m hl
   rcases h with ⟨-, k', n, -, -, rfl, -⟩ | ⟨-, -, -, -, -, -, rfl⟩ | ⟨-, -, rfl, -⟩
@@ -84,16 +86,16 @@ theorem prefix_getElem? {α : Type} {l l' : List α} (h : l <+: l') {n : Nat} (h
 
 /-- The consumed messages after a step: the streams grow (indices below the cursors keep their
 messages), and the consumed token (if any) is added. -/
-theorem consumed_step {S : Inv2St} (hf : Inv2Facts S) {k : Fin 3} {e : Ev} {rx' reqs'}
-    (htok : tokStep S k e rx' reqs') (T'' : Fin 3 → List Ev)
-    (hpre : ∀ k0 q : Fin 3, streamOf k0 q (S.T k0) <+: streamOf k0 q (T'' k0)) (q : Fin 3)
+theorem consumed_step {S : Inv2St} (hf : Inv2Facts S) {k : Fin nR} {e : Ev} {rx' reqs'}
+    (htok : tokStep S k e rx' reqs') (T'' : Fin nR → List Ev)
+    (hpre : ∀ k0 q : Fin nR, streamOf k0 q (S.T k0) <+: streamOf k0 q (T'' k0)) (q : Fin nR)
     (m : Msg) :
     (consumedTo T'' S.cur rx' q).count m =
       (consumedTo S.T S.cur S.rx q).count m +
         (if q = k then (recvdR [e]).count m else 0) := by
   rw [consumedTo_count, consumedTo_count]
   -- the streams below the cursors are unchanged
-  have hc : ∀ k0 : Fin 3, ∀ n, n < (S.cur.lookup (k0.val, q.val)).getD 0 →
+  have hc : ∀ k0 : Fin nR, ∀ n, n < (S.cur.lookup (k0.val, q.val)).getD 0 →
       (streamOf k0 q (T'' k0))[n]? = (streamOf k0 q (S.T k0))[n]? := by
     intro k0 n hn
     obtain ⟨c, hcl, hcle⟩ := hf.curOk k0 q
@@ -110,7 +112,7 @@ theorem consumed_step {S : Inv2St} (hf : Inv2Facts S) {k : Fin 3} {e : Ev} {rx' 
     by_cases hqk : q = q''
     · subst hqk
       simp only [↓reduceIte]
-      have key : ∀ k0 : Fin 3,
+      have key : ∀ k0 : Fin nR,
           (pickL (streamOf k0 q (T'' k0)) ((S.cur.lookup (k0.val, q.val)).getD 0)
             (fun n => ((S.rx.delete (k''.val, q.val, n0)).lookup (k0.val, q.val, n)).isNone)).count m =
           (pickL (streamOf k0 q (S.T k0)) ((S.cur.lookup (k0.val, q.val)).getD 0)

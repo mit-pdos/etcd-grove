@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff", "Hraft"]
 
 # Threads per `lean` (notes/STATUS.md, "Build performance (2026-12-02)"): Lake runs `LEAN_NUM_THREADS`
 # compiles at once (default: the cores), but `lean` ignores that variable and starts a thread pool of
@@ -16,7 +16,7 @@ weakLeanArgs = ["-j4"]
 [[require]]
 name = "perennial"
 git = "https://github.com/mit-pdos/perennial"
-rev = "82b1a1e5192ec4089aceee4a05402f269b65e14e"
+rev = "9e7bd17911909c7184178b2cedbfdf75e828e286"
 
 # Everything here, laid out by kind and then by Go package path:
 #   Code/<pkg>, GeneratedProof/<pkg>  the Goose translations of raft and of etcd's
@@ -163,6 +163,15 @@ globs = ["Dsverify.+"]
 name = "Vr"
 globs = ["Vr.+"]
 
+# hashicorp raft (notes/hraft-plain-plan.md; until 2026-12-01 the kit dsv-hraft in Dsverify): its Go
+# (etc/goose.py's project hraft: dsverify-lab's fork of hashicorp/raft with our driver hraftnet, its
+# restartable servers and the traced deployment of Antithesis's model, examples/dsverify/hraft) and
+# proof, over the part Net's `net`, net/rpc, net/http and remote, the main tree's lintest and porcupine,
+# with its own copy of the bodied examples/lib/durable. Nothing outside Hraft imports it.
+[[lean_lib]]
+name = "Hraft"
+globs = ["Hraft.+"]
+
 # rabia (notes/rabia-plain-plan.md): dsverify-lab's Rabia fork and our driver (etc/goose.py's project rabia,
 # examples/dsverify/rabia), with zerolog and gogo/protobuf, and its proof, over the part Net's `net` and
 # remote, the main tree's go-redis, os/signal, io/ioutil, lintest and porcupine. Nothing outside Rabia
@@ -170,6 +179,7 @@ globs = ["Vr.+"]
 [[lean_lib]]
 name = "Rabia"
 globs = ["Rabia.+"]
+
 # paxos (notes/paxos-plain-plan.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos
 # and our driver (etc/goose.py's project paxos, examples/dsverify/paxos), and its proof, over the part
 # Net's `net` and remote, the main tree's lintest and porcupine. Nothing outside Paxos imports it.

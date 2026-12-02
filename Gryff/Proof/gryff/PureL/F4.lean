@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- The function `ops` maps over the run's indices. -/
 noncomputable def opAt (l : List Label) (g : Nat) : Option Op :=
   match l[g]? with

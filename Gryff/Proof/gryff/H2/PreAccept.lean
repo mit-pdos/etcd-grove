@@ -373,7 +373,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
     have hpu : ∀ j : Nat, j < 3 → (paUnc (paS1 s (preAcceptOf g)) (depsOf deps') = true ↔
         ∃ j' : Nat, j' < 3 ∧ model.sgt ((depsOf deps').at j') (s.committedUpTo.at j') = true) := by
       intro _ _
-      simp only [paUnc, paS1_committedUpTo, List.any_eq_true, List.mem_cons, List.mem_nil_iff,
+      simp only [paUnc, model.replicaNats_three, paS1_committedUpTo, List.any_eq_true, List.mem_cons, List.mem_nil_iff,
         or_false]
       constructor
       · rintro ⟨x, hx, h⟩; exact ⟨x, by omega, h⟩

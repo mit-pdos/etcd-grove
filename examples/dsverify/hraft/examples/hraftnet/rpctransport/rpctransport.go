@@ -1,5 +1,5 @@
 // Package rpctransport is a raft transport over net/rpc (raft.Transport, raft.WithPreVote), the
-// hraft kit's (examples/hraftnet): a server's raft RPCs go to the other servers' RaftRPC
+// hraft driver's (examples/hraftnet): a server's raft RPCs go to the other servers' RaftRPC
 // receivers, on one *rpc.Client per peer (Conn). A raft message crosses the network in a flat wire struct of this file (rpcgen's
 // codec does not take raft's embedded RPCHeader, its []*Log or a time.Time): the caller converts
 // its request into one and the answer back into raft's response, the receiver the other way round.
@@ -16,7 +16,7 @@
 // The transport maps a peer's raft address to its network address (New's peers): a raft address
 // need not be a network address. A request whose encoding may be longer than MaxRequest (the
 // net/rpc model's frame bound; *ReqBound) is refused with an error before it is sent, which raft
-// retries as any failed call: a liveness cost only, which no request of the kit comes near.
+// retries as any failed call: a liveness cost only, which no request of the driver comes near.
 package rpctransport
 
 import (
@@ -148,7 +148,7 @@ type TimeoutResp struct {
 // MaxRequest is the longest encoded request the transport sends: the net/rpc model has no
 // behavior for a request frame longer than 1 GiB (models/net/rpc/codec.go's maxFrame: a client
 // writing one is stuck), so a request whose wire-size bound exceeds it is refused (an error, which
-// raft retries like any failed call: only liveness is lost; no request of the kit comes near it).
+// raft retries like any failed call: only liveness is lost; no request of the driver comes near it).
 const MaxRequest uint64 = 1 << 30
 
 // tooLarge is the error of a refused request.

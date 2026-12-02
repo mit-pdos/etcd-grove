@@ -17,18 +17,20 @@ namespace Perennial.gryff.pureA.AW
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- The ghost after a step of replica `a` from `c`: an RMW records the stores at its instance. -/
-def newS (c : Cfg gNet) (a : Fin 3) (e : Ev) (S : CSG) : CSG :=
+def newS (c : Cfg gNet) (a : Fin nR) (e : Ev) (S : CSG) : CSG :=
   match e with
   | .rmw .. => S.set (rid32 a) ((c.st a).crt (rid32 a)) (fun w => (c.st w).tag)
   | _ => S
 
-theorem newS_rmw (c : Cfg gNet) (a : Fin 3) (S : CSG) {rid cid : w32} {k : w64} {d : Dep}
+theorem newS_rmw (c : Cfg gNet) (a : Fin nR) (S : CSG) {rid cid : w32} {k : w64} {d : Dep}
     {oldV newV : w64} : newS c a (.rmw rid cid k d oldV newV) S =
       S.set (rid32 a) ((c.st a).crt (rid32 a)) (fun w => (c.st w).tag) := rfl
 
 /-- The new instance is not in the ghost yet. -/
-theorem fresh_slot {c : Cfg gNet} {S : CSG} (W : WInv c S) (a : Fin 3) :
+theorem fresh_slot {c : Cfg gNet} {S : CSG} (W : WInv c S) (a : Fin nR) :
     S (rid32 a) ((c.st a).crt (rid32 a)) = none := by
   cases hx : S (rid32 a) ((c.st a).crt (rid32 a)) with
   | none => rfl
@@ -37,14 +39,14 @@ theorem fresh_slot {c : Cfg gNet} {S : CSG} (W : WInv c S) (a : Fin 3) :
     have := rid32_inj hr; subst this
     exact absurd hlt (Int.lt_irrefl _)
 
-theorem newS_le {c : Cfg gNet} {S : CSG} (W : WInv c S) (a : Fin 3) (e : Ev) :
+theorem newS_le {c : Cfg gNet} {S : CSG} (W : WInv c S) (a : Fin nR) (e : Ev) :
     SLe S (newS c a e S) := by
   cases e <;> first | exact SLe.refl S | exact CSG.set_le (fresh_slot W a)
 
 /-- **The witness invariant after a step.** -/
-theorem wit_step {c c1 : Cfg gNet} {G G' : GG} {S : CSG} {a : Fin 3} {e : Ev} {x : List Ext}
+theorem wit_step {c c1 : Cfg gNet} {G G' : GG} {S : CSG} {a : Fin nR} {e : Ev} {x : List Ext}
     (I : CInv c G) (I1 : CInv c1 G') (W : WInv c S) (h : GStep c a e c1 x)
-    (hmono : ∀ w : Fin 3, TLe (c.st w).tag (c1.st w).tag) : WInv c1 (newS c a e S) := by
+    (hmono : ∀ w : Fin nR, TLe (c.st w).tag (c1.st w).tag) : WInv c1 (newS c a e S) := by
   obtain ⟨s', o, hs, hrecv, -, hst, hinf⟩ := h
   have hp : Post c a e s' o c1 := ⟨hst, hinf⟩
   have hok := gstep_ok hs
@@ -53,13 +55,13 @@ theorem wit_step {c c1 : Cfg gNet} {G G' : GG} {S : CSG} {a : Fin 3} {e : Ev} {x
     ⟨I.ids a, fun q i cp h => W.copies a q i cp h, fun q i f h => W.store q i f h a⟩
   have hlk := step_lk (W.loc a) hok
   have hloc := loc_of_lstep (W.loc a) hlk.1
-  have hcrt : ∀ r : Fin 3, sint.Z ((c.st r).crt (rid32 r)) ≤ sint.Z ((c1.st r).crt (rid32 r)) := by
+  have hcrt : ∀ r : Fin nR, sint.Z ((c.st r).crt (rid32 r)) ≤ sint.Z ((c1.st r).crt (rid32 r)) := by
     intro r
     by_cases hr : r = a
     · subst hr; rw [st_postA hp]
       have k := hlk.1.2.2.1; rw [I.ids r] at k; exact k
     · rw [st_postN hp hr]; exact Int.le_refl _
-  have born_old : ∀ q i f, S q i = some f → ∃ r : Fin 3, q = rid32 r ∧
+  have born_old : ∀ q i f, S q i = some f → ∃ r : Fin nR, q = rid32 r ∧
       sint.Z i < sint.Z ((c1.st r).crt (rid32 r)) := fun q i f hf => by
     obtain ⟨r, hr, hlt⟩ := W.born q i f hf
     exact ⟨r, hr, Int.lt_of_lt_of_le hlt (hcrt r)⟩

@@ -199,6 +199,29 @@ theorem sentTo_bcastN {s : RState} {a : Fin nR} {m : Msg} {o : List Out} (hs : s
   show List.replicate ((peersN a).count d) m = _
   rw [count_peersN]; split <;> rfl
 
+theorem mapM_sendTo_ridN (m : Msg) : ∀ l : List (Fin nR),
+    (l.map rid32).mapM (fun q => sendTo q m) = some (l.map (fun q => (.send q m : Out)))
+  | [] => rfl
+  | q :: l => by
+    simp only [List.map_cons, List.mapM_cons, sendTo_ridN, mapM_sendTo_ridN m l]
+    rfl
+
+theorem replicaIds_eq : replicaIds = (List.finRange nR).map rid32 := by
+  apply List.ext_getElem <;> simp [replicaIds, replicaNats, rid32]
+
+/-- A send of `m` to every replica, in id order (`replicaIds.mapM (sendTo · m)`). -/
+def sendAll (m : Msg) : List Out := (List.finRange nR).map (fun q => (.send q m : Out))
+
+theorem mapM_sendTo_replicaIds (m : Msg) :
+    replicaIds.mapM (fun q => sendTo q m) = some (sendAll m) := by
+  rw [replicaIds_eq]; exact mapM_sendTo_ridN m _
+
+/-- A send to every replica sends one copy of `m` to each. -/
+theorem sentTo_sendAll (m : Msg) (d : Fin nR) : kahn.sentTo (N := gNet) d (sendAll m) = [m] := by
+  refine (sentTo_map_send (N := gNet) m d (List.finRange nR)).trans ?_
+  show List.replicate ((List.finRange nR).count d) m = _
+  rw [count_of_nodup (List.nodup_finRange nR) (List.mem_finRange d)]; rfl
+
 /-- Replica `r`'s state after the first `k` labels of `l`. -/
 noncomputable def cutSt (l : List Label) (k : Nat) (r : Fin nR) : RState := stOf r (projR (l.take k) r)
 

@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- G11's condition: the committed value is not the clients'. -/
 def lcRe (c : Copy) (lb : LB) : Prop :=
   lb.clientProposals ≠ [] ∧ c.cmds.length < lb.clientProposals.length
@@ -66,6 +68,8 @@ end Perennial.gryff.replica2
 namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
+
+variable [GrN]
 
 /-- A refusal's bookkeeping. -/
 def arNack (lb : LB) (b : w32) : LB :=
