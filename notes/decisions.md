@@ -42412,6 +42412,28 @@ under its own `StorageModel` instance).
 - **Not done here**: the `proto` entry points over these methods (`UnmarshalWalRecord` stays an axiom
   until `proto`'s model bodies are translated, S3b/S3c).
 
+## The protobuf boundary's stage S3c2: `walpb.Record`'s `proto` axioms over the model's bodies (2026-12-02 · #37 · branch `pb37-s3c2/2026-12-02`)
+
+- **Per type, through the entry points' code.** `MarshalAppendCachedRecord` and `UnmarshalWalRecord` are proved
+  over the translated model (`models/protobuf-go/proto`), one spec per function on the path, each at
+  `*walpb.Record` only (no `pbRegistryOk`): `proto.modelOfRecord` (the comma-ok assertion to `pbModelMessage`
+  succeeds, `go_type_set` over `walpb.Assumptions`' method set), `proto.growcap` (at least `wantcap` for
+  `0 ≤ oldcap < wantcap`, whatever the overflows), `proto.modelMarshalCachedRecord` and
+  `proto.modelUnmarshalRecord`, over the `Record.PbModel*` specs (`PbModelIsInit` new: `true`). The
+  registration `pbRecordC_reg` turns the generic `I` of `MarshalAppendCachedRecord` into `pbRecordC` (so its
+  proof is at `HasLC.hasLC`, as the WAL `Link`). Statements unchanged.
+- **A stale cached size.** `PbModelSize(true)`'s spec says nothing of its result, and need not: the model only
+  grows the buffer by it, and in the growing branch `growcap` returns a capacity above `len(b)`, so `make`
+  never panics; `b` is only read by the `copy` and comes back whole.
+- **The in-place clause needs `sliceKeep`.** The append helpers' posts gave no relation between the result and
+  `b`; they now carry `sliceKeep w8 b b'` (`b' = b[0:N]`, or `b`'s array owned again), chained through
+  `sliceKeep_trans`, from `wp_slice_append_keep` (Perennial's `wp_slice_append_undo` with that post; a Perennial
+  change proposed, local until then). Ledger entry 2026-12-02.
+- **`UnmarshalWalRecordE` is not provable as stated.** Its `t` (`globalAddr io.EOF ↦□ t`) is any value: `proto`'s
+  init does not reach `io`, so neither `err ≠ t` nor `errors.Is(err, t)` returning follows. The fix (a premise
+  `isPkgInit io`, and `PbModelUnmarshal`'s failure post naming its fresh `*pbcodec.Error`) changes an axiom's
+  statement: proposed in the ledger, not made; the axiom stays.
+
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
 **Context.** The model's `Marshal`/`Unmarshal` were `getCodec().X(v)`: with bodies, every call needs a

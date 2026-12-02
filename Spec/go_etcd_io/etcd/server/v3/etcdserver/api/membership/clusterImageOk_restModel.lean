@@ -94,13 +94,10 @@ unchanged, and `cluster.go` changes only in `IsLocalMemberLearner`, which no bul
   S4, 2026-11-07: until then that step was the argument, not a premise, and the statement was
   stronger than it: `notes/axiom-review/membership-alarm.md`, attack 8.)
 
-* *The cluster version is present once `c`'s is set* (prove-ps2-bootstage1, 2026-11-23, #34 stage 1:
-  `memBucketsOk`'s widened meaning). `c.version` is written only by `SetVersion` (applying a
-  `ClusterVersionSet` of the applied log `L`, which, `c0 = 0`, also saves it: `restSetVersion true`)
-  and by `Recover` (from an earlier image's `cluster` bucket, the model's at an earlier committed log,
-  which the applied log then extends). `restModel` never removes the `clusterVersion` key (`restEntry`
-  writes `cluster` only through `restSetVersion`), so the model at `L'`, extending `L`, holds a
-  version.
+(AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: a fifth bullet, *the cluster version
+is present once `c`'s is set*, `memBucketsOk`'s widened meaning from prove-ps2-bootstage1, 2026-11-23,
+is gone with that meaning: refuted for `Recover` of a boot-log image after the version was set, it is
+no longer claimed.)
 
 * *Promotions in the committed log write nothing* (route B, 2026-11-25, `notes/etcd-dist-plan.md`
   §17.3; etcd at the pin `6b942d23f`). Past the boot log, a conf change may be a promotion

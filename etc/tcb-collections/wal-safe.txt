@@ -22,7 +22,6 @@ axiom pbSnapC_reg
 axiom prometheus.NewGauge.wp_proof
 axiom prometheus.NewHistogram.wp_proof
 axiom proto.ClonePb.wp_proof
-axiom proto.MarshalAppendCachedRecord.wp_proof
 axiom proto.MarshalPb.wp_proof
 axiom proto.SizePb.wp_proof
 axiom proto.UnmarshalPb.wp_proof
