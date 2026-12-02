@@ -33,6 +33,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberGen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvSpine
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.PfxCrash
@@ -173,81 +174,6 @@ theorem snapDirKeptR_of (L : GooseLocalGS GF) (R : Roots) (V' : Hist) (sd : GoSt
   iintro %dq %j Hp
   icases osPathDur_agree L R sd J j dq $$ Hd Hp with %hj
   ipureintro; rw [hj]; exact hJ
-
-/-! ### Making durable paths -/
-
-/-- A root is a durable path to its directory. -/
-theorem osPathDur_root (L : GooseLocalGS GF) (R : Roots) (r : GoString) (j0 : Ino) (hr : (r, j0) ∈ R)
-    (E : CoPset) (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv (L := L) R ={E}=∗ osPathDur (hG := ⟨G, L⟩) R r j0 := by
-  iintro #Hsi
-  imod osSharedInv_rootsOk (L := L) R hE $$ Hsi with %hR
-  imodintro
-  unfold osPathDur
-  iexists r, j0, []
-  rw [osSpineDur_nil (hG := ⟨G, L⟩)]
-  isplitl [] <;> ipureintro
-  · exact ⟨hR, hr, by simp, by simp [joinPath]⟩
-  · rfl
-
-/-- A durable spine extended by a durable component. -/
-theorem osSpineDur_snoc (L : GooseLocalGS GF) (cs : List GoString) (j j' : Ino) (b : GoString)
-    (h : NamesH) (J : Ino) (hJ : h.cur !! b = some (.dir J)) :
-    ⊢ osSpineDur (hG := ⟨G, L⟩) j cs j' -∗ osNames (L := L) j' (.only [b]) DFrac.discard h -∗
-      nameCrash (hG := ⟨G, L⟩) h j' b (· = some (.dir J)) -∗
-      osSpineDur (hG := ⟨G, L⟩) j (cs ++ [b]) J := by
-  induction cs generalizing j with
-  | nil =>
-    rw [osSpineDur_nil (hG := ⟨G, L⟩), List.nil_append, osSpineDur_cons (hG := ⟨G, L⟩)]
-    iintro %hj Hn Hc
-    subst hj
-    iexists h, J
-    rw [osSpineDur_nil (hG := ⟨G, L⟩)]
-    iframe Hn Hc
-    isplit <;> ipureintro
-    · exact hJ
-    · rfl
-  | cons c cs ih =>
-    rw [osSpineDur_cons (hG := ⟨G, L⟩), List.cons_append, osSpineDur_cons (hG := ⟨G, L⟩)]
-    iintro ⟨%h1, %J1, Hn1, %hJ1, Hc1, Hs⟩ Hn Hc
-    iexists h1, J1
-    iframe Hn1 Hc1
-    isplitl []
-    · ipureintro; exact hJ1
-    iapply ih J1 $$ Hs Hn Hc
-
-/-- **A durable path extended by a directory `TouchDirAll` made** (its post: the claim on `b` naming `J`,
-every entry writing `b` below `n`, `osCommitLb n`), the claim's fraction discarded. -/
-theorem osPathDur_child (L : GooseLocalGS GF) (R : Roots) (d b : GoString) (j J : Ino) (h : NamesH)
-    (n : Nat) (hb : NameOk b) (hJ : h.cur !! b = some (.dir J)) (hn : h.next ≤ n) (E : CoPset)
-    (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv (L := L) R -∗ osPathDur (hG := ⟨G, L⟩) R d j -∗
-      osNames (L := L) j (.only [b]) DFrac.discard h -∗ osCommitLb (L := L) n ={E}=∗
-      osPathDur (hG := ⟨G, L⟩) R (child d b) J := by
-  iintro #Hsi #Hd Hn #Hlb
-  imod osNames_histCoh (L := L) R j (.only [b]) DFrac.discard h hE $$ Hsi Hn with ⟨Hn, %hcoh⟩
-  have hc : CrashLeaves h j b (· = some (.dir J)) n :=
-    crashLeaves_mono (crashLeaves_of_coh hcoh (by simp [NameSet.Mem])
-      (fun xe hxe => Nat.lt_of_lt_of_le (hcoh.1 xe hxe) hn))
-      (fun v hv => by rw [hv, hJ])
-  imodintro
-  unfold osPathDur
-  icases Hd with ⟨%r, %j0, %cs, %hp, Hs⟩
-  obtain ⟨hR, hm, hcs, rfl⟩ := hp
-  iexists r, j0, cs ++ [b]
-  isplitl []
-  · ipureintro
-    refine ⟨hR, hm, ?_, (joinPath_snoc r cs b).symm⟩
-    intro c hc'
-    simp only [List.mem_append, List.mem_singleton] at hc'
-    rcases hc' with hc' | rfl
-    · exact hcs c hc'
-    · exact hb
-  iapply osSpineDur_snoc L cs j0 j b h J hJ $$ Hs Hn
-  unfold nameCrash
-  iexists n
-  iframe Hlb
-  ipureintro; exact hc
 
 end laws
 
