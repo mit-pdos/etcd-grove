@@ -33,6 +33,8 @@ theorem membership.RaftCluster.SetBackend.wp_proof
   wp_start as ⟨Hcb, %Hlg, #Hbe, #Hlgf, #HB, Ho, Hwb, Hrb, %Hr⟩
   obtain ⟨hrm, hrmr, hrc⟩ := Hr
   iunfold clusterBeOn at Hcb
+  icases Hcb with ⟨Hcb, Hva⟩
+  iunfold clusterBeField at Hcb
   icases Hcb with ⟨%mbl0, %lg0, %Hlg0, Hfld, -, -⟩
   wp_auto
   wp_apply (hMC mbl d W Pk qo S r hS hm hmr hc hrm hrmr hrc) $$ [$Hpkg2 $Hbe $HB $Ho $Hwb $Hrb]
@@ -41,6 +43,8 @@ theorem membership.RaftCluster.SetBackend.wp_proof
   iapply HΦ
   iframe Ho Hrb
   iunfold clusterBeOn
+  iframe Hva
+  iunfold clusterBeField
   iexists mbl, lg
   iframe Hfld Hbe Hlgf
   ipureintro; exact Hlg
@@ -56,7 +60,7 @@ theorem membership.RaftCluster.SetBackend.wp_proofFresh
   (try wp_auto)
   iapply HΦ
   iframe Ho Hrb
-  iunfold clusterBeOn
+  iunfold clusterBeField
   iexists mbl, lg
   iframe Hfld Hbe Hlgf
   ipureintro; exact Hlg
