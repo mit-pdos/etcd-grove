@@ -61,7 +61,8 @@ slice, never wrong bytes. **That is why the spec is stated at `walpb.Record` onl
 message field (`record.proto`: two varints and `bytes`), so the call cannot fail and its bytes do not
 depend on the cache, whatever value the hidden-field invariant holds there. Not stated for registered
 types in general: at a type with message fields a stale nested cache makes it fail (etcd-grove #37,
-"S3 design: protobuf-go's size cache"). Measured: `examples/stdlib/walpb` (`TestRecordEncoder`: after
+"S3 design: protobuf-go's size cache"); there, on `roC` alone, it would also break other threads'
+freshness witnesses (`proto.MarshalAppendCachedPb`, a draft that takes one: `PbCacheFresh.lean`). Measured: `examples/stdlib/walpb` (`TestRecordEncoder`: after
 `proto.Size`, the bytes equal `recEnc`); `models/internal/pbcachetest` (`TestCachedTopLevelStale`,
 `TestCachedStaleNestedFails`: protobuf-go's cache behavior at nested types). The registration is keyed by `I.data.ty` (then `I.data.ty = walpb.Record.ty`), the
 form the model-param gate's rule 1 reads as tying `I` to its Go type (2026-11-15; until then keyed

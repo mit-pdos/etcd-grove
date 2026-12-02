@@ -1,8 +1,8 @@
 /-
 `proto.Size` of a registered message type at its wire content, giving the persistent size-cache
 freshness witness (#37 S3; DRAFT for review, branch `pb37-cached`, design (B)): the trust boundary
-(protobuf-go is names-only), over a registered pair (`pbModelOf`, `InvProto.lean`) whose instance
-defines the witness (`PbCacheFresh.lean`). A variant of `proto.SizePb.spec`, whose statement is
+(protobuf-go is names-only), over a registered pair (`pbModelOf`, `InvProto.lean`) and the generic,
+opaque witness of `PbCacheFresh.lean`, which only this spec introduces. A variant of `proto.SizePb.spec`, whose statement is
 unchanged. Lean-first.
 -/
 module
@@ -24,8 +24,8 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`proto.Size(m)` of a frozen `*T` of a registered type holding the wire content `c`**, the type's
-instance defining the freshness witness, with `c`'s size below `2^48`: returns the size, and every level
+/-- **`proto.Size(m)` of a frozen `*T` of a registered type holding the wire content `c`**, with `c`'s
+size below `2^48`: returns the size, and every level
 of the message is fresh for good (`pbCacheFresh`, persistent: each level's cache holds `cacheStore` of
 its size, now and in every later state). No premise on the caches and no ownership of them: any thread
 holding `roC` may call it, concurrently with anything any spec offers.
@@ -37,19 +37,24 @@ fields' sizers calling `sizePointer` with the same options: `internal/impl/codec
 `:410-417`), which stores size + 1 into the level's cache atomically, or 0 past `MaxInt32 - 1`
 (`:118-129`): `cacheStore`. That every level stays fresh after this walk, whatever other threads do, is
 `PbCacheFresh.lean`'s global argument: a stale store needs a `UseCachedSize` recomputation that reads a
-stale cache, and every such call our specs offer reads only levels already refreshed (its root's
-witness, or its own size pass), or no cache at all (`walpb.Record`). Measured:
+stale cache, and every such call the trust base offers or runs (specs, translated code, trusted models such as
+grpc's `codecV2`) reads only levels already refreshed (its root's witness, or its own size pass), or
+no cache at all (`walpb.Record`). Measured:
 `models/internal/pbcachetest` (`TestSizeStoresSizePlusOne`; `TestCachedSizeFreshWitness`, with other
-threads' `Size` and default `Marshal` running throughout).
+threads' `Size` and default `Marshal` running throughout). The argument needs `roC l c` to fix the wire
+content of every level of the message, which every registered instance's does
+(`PbCacheFresh.lean`, "What `roC` must freeze", lists them); it is a condition on registering a type,
+not a premise here.
 
 **A variant, not a strengthened `proto.SizePb.spec`**: `SizePb`'s callers need nothing of the caches,
-and its statement is the one the parts copy; the witness exists only at types whose instance defines it
-(`pbCacheFreshOk`), a premise `SizePb` does not have. **Why `size c < 2 ^ 48`**: the post is about every
+its statement is the one the parts copy, and keeping the witness's one introduction in a spec of its
+own keeps it reviewable with its consumer. **Premises**: none on the type beyond its registration (the
+witness is generic); the size bound only. **Why `size c < 2 ^ 48`**: the post is about every
 level's stored size; no level's size exceeds the message's (a sub-message reachable twice is counted at
 each place), so below `2^48` (Go's `maxAlloc`, the marshal specs' bound) no level's `int` sum wraps.
 `marshals` is not needed: sizing does not depend on required fields or UTF-8 validity. -/
 abbrev proto.SizePbFresh.spec : Prop :=
-  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I → pbCacheFreshOk I →
+  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
   ∀ (l : Loc) (c : I.data.C), I.data.size c < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c }}
     (App (Val (@! google_golang_org.protobuf.proto.Size))

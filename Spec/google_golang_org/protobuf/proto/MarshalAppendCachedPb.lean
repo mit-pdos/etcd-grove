@@ -2,7 +2,8 @@
 `proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a registered message type at its wire
 content, every level of the message fresh for good (#37 S3; DRAFT for review, branch `pb37-cached`,
 design (B), 2026-12-02): the trust boundary (protobuf-go is names-only), over a registered pair
-(`pbModelOf`, `InvProto.lean`) and the persistent freshness witness of `PbCacheFresh.lean`.
+(`pbModelOf`, `InvProto.lean`) and the generic, opaque, persistent freshness witness of
+`PbCacheFresh.lean` (introduced only by `proto.SizePbFresh`).
 The generic form of `proto.MarshalAppendCachedRecord.spec` (at `walpb.Record` only, on `roC` alone).
 For grpc's `codecV2.Marshal` (`proto.Size`, then this, #81 K-a). Lean-first.
 -/
@@ -56,7 +57,9 @@ stored before it was frozen (sized, then written), which make this call fail
 unrefreshed levels, which could store a stale-derived parent after another thread's `Size` refreshed it,
 breaking every other holder's witness (`TestCachedSizeConcurrentStaleExcluded`). With the witness, the
 call reads only refreshed levels: the global argument of `PbCacheFresh.lean`, which lists every spec
-that runs a `UseCachedSize` size or marshal and why each is consistent with it. Measured:
+that runs a `UseCachedSize` size or marshal (specs, translated code and trusted models: grpc's
+`codecV2`) and why each is consistent with it, and the condition on registered types (`roC` freezes
+every level; true of every instance today). Measured:
 `TestCachedSizeFreshWitness` (two roots sharing a sub-message, each sized, then marshalled with
 `UseCachedSize` concurrently and repeatedly, against concurrent field readers, `Size` and default
 `Marshal`). The size bound is `proto.MarshalAppendPb.spec`'s (the grown allocation below `maxAlloc`). -/
