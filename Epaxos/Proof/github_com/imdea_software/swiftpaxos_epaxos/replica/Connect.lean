@@ -53,7 +53,7 @@ theorem initOrder_perm (id n : Nat) (hn : n = nR) (hid : id < nR) :
   refine ⟨?_, ?_⟩
   · have := hperm.map (fun j : Nat => W32 (j : Int))
     simpa only [List.map_map, Function.comp_def] using this
-  · rw [List.getElem?_map, List.getElem?_range (by omega)]
+  · rw [List.getElem?_map, List.getElem?_range (by (try unfold nRep); omega)]
     simp only [Option.map_some]
     rw [show (id + 1 + (nR - 1)) % nR = id by
       rw [show id + 1 + (nR - 1) = id + nR by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hid]]

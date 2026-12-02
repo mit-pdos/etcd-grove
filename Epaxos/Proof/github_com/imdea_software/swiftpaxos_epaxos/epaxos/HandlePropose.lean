@@ -122,7 +122,7 @@ theorem propose_outsWf {σ : RState} (batch : List Proposal)
       | put k v => simp only [cmdOf]; have := hpre.2.2; omega
       | scan k n => simp only [cmdOf, u64Le_length]; decide
     · unfold depsWf
-      rw [(model.ConfProof.ua_spec _ _ _ _).1]; ep_n; simp [nR]
+      rw [(model.ConfProof.ua_spec _ _ _ _).1]; ep_n; simp [nR]; omega
 
 set_option maxHeartbeats 4000000 in
 /-- **`handlePropose(propose)`** in the run loop's form. -/
@@ -136,7 +136,7 @@ theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : Propos
   ihave #Hfro := isReplicaFw_ro _ _ _ _ _ _ $$ Hfw
   ihave ⟨#HN, #HF, #HId, #HSt, #HRPC, #HPC, #HThr, #HEx, #HDr, #HSh, #HStats, #HStm, #HAl, %HLn⟩ :=
     fwRO_fields _ _ _ _ _ $$ Hfro
-  have hi : i < nR := by have := HLn.2; have := HLn.1; ep_n; unfold nR nRep at *; omega
+  have hi : i < nR := by have := HLn.2; rw [HLn.1] at this; exact this
   icases ownRep_open γ i r σ $$ Hrep with ⟨%Hib, %Hcb, Hinsts, Hrest⟩
   unfold ownRepRest
   icases Hrest with ⟨Hcrt, Hcut, Heut, Hconf, Hmsk, HmaxSeq, Hlead, Hmrb, Hstore, Hpeer⟩
