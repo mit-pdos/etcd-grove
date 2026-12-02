@@ -726,3 +726,44 @@ every odd N ≤ 2^31 - 1). Cross-cutting checks for every step: thread accountin
 peer listeners; `Robust`'s bound is per run, `rpcThreadBound`, but any per-replica token
 preallocation must become N-dependent) and the top-level statement's header (the range, the even-N
 exclusion).
+
+### 9.4 Step 1 progress (2026-12-01, helper h53 of i76; branch `epaxos-f/2026-12-01`, not building yet)
+
+Done:
+- **The replica count a parameter.** `Model/State.lean`: class `EpN` (`n f`, `n = 2f + 1`, `2 ≤ f ≤ 3`);
+  `nR`, `fR` its fields, `@[irreducible]` (a term `W64 nR` must stay stuck at `nR`: unfolding into the
+  instance made `omega`/`word` time out); facts `nR_eq`, `fR_ge/le`, `nR_ge/le`, `nR_cases` (`nR = 5 ∨
+  nR = 7`, for arithmetic with `nR` as a divisor: `makeBallotZ`, `srem`, `sdiv`), the tactic `ep_n`;
+  general list lemmas `cyc_nodup`, `cyc_peers`, `List.length_range_filter_ne`. `nRep` is `abbrev nR`
+  (`Interface/Net.lean`, with `sintZ_nR` etc. for `rw`). `EpCfg` takes `[EpN]` and `cfg_n :
+  cfgD.replicas.length = nR`; `epNOf d hD` the instance of a well-formed deployment (the top level makes
+  both). `variable [EpN]` by script in every module reaching `State` or `EpCfg` (199).
+- **The Model, generalized and building** (`lake build ...Model.Inv`): the counting arguments rewritten for
+  any `F`: `ar_chosen` over all counted acceptors (a majority `i :: Q`, not `[i, a1, a2]`), `safe_sub56`'s
+  "at most `N/2 - 1` reporters pre-accepted `w`" (was "at most one"), the slow path's `slow_wit`/`slow_sup`
+  over all counted replies, `slow_fb` from `preAcceptsSent ≤ 2F - 2`, the recovery's sub-case 3 witnesses
+  and command majorities over the whole report list, `ctx_arOk`'s committed-acceptor case by the earlier
+  replier's own majority (the old three-replica intersection holds only at N = 5). `G1Replay` keeps a
+  local N = 5 instance (a concrete schedule).
+- **Go**: `WellFormed` takes odd `N`, `MinReplicas = 5 ≤ N ≤ MaxReplicas = 7`; `GetClients` (5) for
+  `Gen`; tests over 5 and 7 replicas (`TestWellFormed` sweeps 0..12; `TestDeployment` 6 runs, porcupine
+  `Ok`, 56 answered); retranslated. Lean `Deployment.WF` (`nr_odd`, `nr_ge`, `nr_le`), `WellFormed.wp_proof`
+  over the five checks (checked).
+- **The Iris proofs**, 5 → `nR` (lengths, loops, `W64 nR`, `F` field `W64 fR`, `FastQuorumSize`/
+  `SlowQuorumSize`/`fastQuorumReplies` specs `F + (F+1)/2`, `(N+1)/2`, `2F - 1`): master (all checked but
+  `RunLoop`, whose proof now needs more heartbeats: set to 0 for the check), replica (`New`, `ServeConn`,
+  `Dial`, `Beacon`, `Stream`, `SendMsg`, `Quorum`, `Connect`, `ReplicaListener`, `ClosestPeers`'s pure part
+  over `R5 := range nR`), epaxos (`Bcast`, `BcastOthers`, `BcastKeep`, `Ballot`, `New`, `StartPhase1`,
+  `Strongconnect`, `OutsWfProof`, `HandleCommit`, `HandleAcceptReply`, `HandlePreAccept(Reply)`,
+  `HandlePrepareReply`, `HandlersLink`, `ExecuteCommandsProof`, `Attributes`), driver (`OpDefs`/`OpProof`
+  `reps[c mod N]`, `ClientProof`, `ServerProof` `(N-1)/2`, `ProgsLinked`, `TopLevelRobustness`), the
+  statement's header (N ∈ {5, 7}, why odd, the even-N issue).
+- Merged `lean` (f07ca98ee5) and switched to `scw.AddrOk` (epaxos keeps `decimal` for `port`).
+
+Left (last full build: errors in `ClosestPeers` (Iris part: `if` conditions with `sint.Z (W64 nR)` to
+normalize by `sintZ_nR`, two heartbeat timeouts), `replica/New`, `ExecuteCommandsProof`, `ServeConn`
+(heartbeats), `OpProof`, `epaxos/New` (the `replica.New` call), `Ballot` (the `wp_join` after `hn0b`),
+and whatever they block downstream: `HandlersLink`/`Results`, the driver's `Start`/`ProgsLinked`/top level).
+The recurring fixes: after `wp_slice_make2 (W64 nR)`, `rw [sintNat_nR]`; after `wp_if_destruct`,
+`simp only [sintZ_nR] at Hif`; `have := nR_le` before `word` on small words; per-theorem heartbeats.
+Then: `etc/tcb-report.py --collection etc/tcb-collections/epaxos.txt --check`, tier-check, gates.
