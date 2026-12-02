@@ -80,11 +80,6 @@ noncomputable def State.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] State.ty
 
-noncomputable def rpcNotModelled.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"gryff/examples/gryffnet.rpcNotModelled" [])
-
-attribute [irreducible] rpcNotModelled.ty
-
 @[reducible] noncomputable def NReplicas [GooseExts] [GoGlobalContext] : val :=
   #(W64 5)
 
@@ -357,6 +352,9 @@ noncomputable def Register [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def rpcReceiver [GooseExts] [GoGlobalContext] : GoString :=
   go!"gryff/examples/gryffnet.rpcReceiver"
+
+noncomputable def rpcStuck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"gryff/examples/gryffnet.rpcStuck"
 
 noncomputable def rpcNewArg_r0_GetLeader [GooseExts] [GoGlobalContext] : GoString :=
   go!"gryff/examples/gryffnet.rpcNewArg_r0_GetLeader"
@@ -2681,18 +2679,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Var "$res0")))))
 
-/-- NotModelled marks the value as the models' panic.
-
-    go: rpc_gen.go:20:23 -/
-noncomputable def rpcNotModelled.NotModelled.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV BAnon
-  (Lam BAnon
-  (Seq (App (Val exceptionDo)
-  (App (Val doExecute)
-  (Val #())))
-  (Val #()))))
-
-/-- go: rpc_gen.go:22:6 -/
+/-- go: rpc_gen.go:15:6 -/
 noncomputable def rpcErrDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -2706,7 +2693,7 @@ noncomputable def rpcErrDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:26:6 -/
+/-- go: rpc_gen.go:19:6 -/
 noncomputable def rpcPutU64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2732,7 +2719,7 @@ noncomputable def rpcPutU64.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:31:6 -/
+/-- go: rpc_gen.go:24:6 -/
 noncomputable def rpcGetU64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2781,7 +2768,7 @@ noncomputable def rpcGetU64.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res2"))))))))
 
-/-- go: rpc_gen.go:40:6 -/
+/-- go: rpc_gen.go:33:6 -/
 noncomputable def rpcGetTag.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2846,7 +2833,7 @@ noncomputable def rpcGetTag.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res2"))))))))
 
-/-- go: rpc_gen.go:48:6 -/
+/-- go: rpc_gen.go:41:6 -/
 noncomputable def rpcPutTag.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tag"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -2870,7 +2857,7 @@ noncomputable def rpcPutTag.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:55:6 -/
+/-- go: rpc_gen.go:48:6 -/
 noncomputable def rpcEnc_t4.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -2893,7 +2880,7 @@ noncomputable def rpcEnc_t4.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:60:6 -/
+/-- go: rpc_gen.go:53:6 -/
 noncomputable def rpcDec_t4.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -2940,7 +2927,7 @@ noncomputable def rpcDec_t4.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:71:6 -/
+/-- go: rpc_gen.go:64:6 -/
 noncomputable def rpcEnc_t2.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -2958,7 +2945,7 @@ noncomputable def rpcEnc_t2.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:75:6 -/
+/-- go: rpc_gen.go:68:6 -/
 noncomputable def rpcSent_t2.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2972,7 +2959,7 @@ noncomputable def rpcSent_t2.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:79:6 -/
+/-- go: rpc_gen.go:72:6 -/
 noncomputable def rpcDec_t2.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3031,7 +3018,7 @@ noncomputable def rpcDec_t2.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "x") (Var "$r0"))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:90:6 -/
+/-- go: rpc_gen.go:83:6 -/
 noncomputable def rpcEnc_t6.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3075,7 +3062,7 @@ noncomputable def rpcEnc_t6.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:101:6 -/
+/-- go: rpc_gen.go:94:6 -/
 noncomputable def rpcDec_t6.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3174,7 +3161,7 @@ noncomputable def rpcDec_t6.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:124:6 -/
+/-- go: rpc_gen.go:117:6 -/
 noncomputable def rpcEnc_t8.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3197,7 +3184,7 @@ noncomputable def rpcEnc_t8.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:129:6 -/
+/-- go: rpc_gen.go:122:6 -/
 noncomputable def rpcDec_t8.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3244,7 +3231,7 @@ noncomputable def rpcDec_t8.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:140:6 -/
+/-- go: rpc_gen.go:133:6 -/
 noncomputable def rpcEnc_t12.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3269,7 +3256,7 @@ noncomputable def rpcEnc_t12.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:145:6 -/
+/-- go: rpc_gen.go:138:6 -/
 noncomputable def rpcSent_t12.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -3283,7 +3270,7 @@ noncomputable def rpcSent_t12.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:149:6 -/
+/-- go: rpc_gen.go:142:6 -/
 noncomputable def rpcDec_t12.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3345,7 +3332,7 @@ noncomputable def rpcDec_t12.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0"))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:160:6 -/
+/-- go: rpc_gen.go:153:6 -/
 noncomputable def rpcEnc_t11.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3385,7 +3372,7 @@ noncomputable def rpcEnc_t11.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:168:6 -/
+/-- go: rpc_gen.go:161:6 -/
 noncomputable def rpcSent_t11.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -3400,7 +3387,7 @@ noncomputable def rpcSent_t11.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:172:6 -/
+/-- go: rpc_gen.go:165:6 -/
 noncomputable def rpcDec_t11.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3503,7 +3490,7 @@ noncomputable def rpcDec_t11.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0"))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:193:6 -/
+/-- go: rpc_gen.go:186:6 -/
 noncomputable def rpcEnc_t13.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3535,7 +3522,7 @@ noncomputable def rpcEnc_t13.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:200:6 -/
+/-- go: rpc_gen.go:193:6 -/
 noncomputable def rpcSent_t13.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -3549,7 +3536,7 @@ noncomputable def rpcSent_t13.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:204:6 -/
+/-- go: rpc_gen.go:197:6 -/
 noncomputable def rpcDec_t13.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3590,7 +3577,7 @@ noncomputable def rpcDec_t13.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:214:6 -/
+/-- go: rpc_gen.go:207:6 -/
 noncomputable def rpcEnc_t10.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3655,7 +3642,7 @@ noncomputable def rpcEnc_t10.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:231:6 -/
+/-- go: rpc_gen.go:224:6 -/
 noncomputable def rpcDec_t10.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3806,7 +3793,7 @@ noncomputable def rpcDec_t10.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:266:6 -/
+/-- go: rpc_gen.go:259:6 -/
 noncomputable def rpcEnc_t15.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3871,7 +3858,7 @@ noncomputable def rpcEnc_t15.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:283:6 -/
+/-- go: rpc_gen.go:276:6 -/
 noncomputable def rpcDec_t15.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4022,7 +4009,7 @@ noncomputable def rpcDec_t15.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:318:6 -/
+/-- go: rpc_gen.go:311:6 -/
 noncomputable def rpcEnc_t17.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4108,7 +4095,7 @@ noncomputable def rpcEnc_t17.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:341:6 -/
+/-- go: rpc_gen.go:334:6 -/
 noncomputable def rpcDec_t17.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4311,7 +4298,7 @@ noncomputable def rpcDec_t17.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:388:6 -/
+/-- go: rpc_gen.go:381:6 -/
 noncomputable def rpcEnc_t59.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4334,7 +4321,7 @@ noncomputable def rpcEnc_t59.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:393:6 -/
+/-- go: rpc_gen.go:386:6 -/
 noncomputable def rpcDec_t59.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4381,7 +4368,7 @@ noncomputable def rpcDec_t59.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:404:6 -/
+/-- go: rpc_gen.go:397:6 -/
 noncomputable def rpcEnc_t61.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4404,7 +4391,7 @@ noncomputable def rpcEnc_t61.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:409:6 -/
+/-- go: rpc_gen.go:402:6 -/
 noncomputable def rpcDec_t61.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4451,7 +4438,7 @@ noncomputable def rpcDec_t61.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:420:6 -/
+/-- go: rpc_gen.go:413:6 -/
 noncomputable def rpcEnc_t64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4469,7 +4456,7 @@ noncomputable def rpcEnc_t64.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:424:6 -/
+/-- go: rpc_gen.go:417:6 -/
 noncomputable def rpcSent_t64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -4483,7 +4470,7 @@ noncomputable def rpcSent_t64.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: rpc_gen.go:428:6 -/
+/-- go: rpc_gen.go:421:6 -/
 noncomputable def rpcDec_t64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4542,7 +4529,7 @@ noncomputable def rpcDec_t64.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "x") (Var "$r0"))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:439:6 -/
+/-- go: rpc_gen.go:432:6 -/
 noncomputable def rpcEnc_t63.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4586,7 +4573,7 @@ noncomputable def rpcEnc_t63.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:450:6 -/
+/-- go: rpc_gen.go:443:6 -/
 noncomputable def rpcDec_t63.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4685,7 +4672,7 @@ noncomputable def rpcDec_t63.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: rpc_gen.go:473:6 -/
+/-- go: rpc_gen.go:466:6 -/
 noncomputable def rpcEnc_t66.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4708,7 +4695,7 @@ noncomputable def rpcEnc_t66.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: rpc_gen.go:478:6 -/
+/-- go: rpc_gen.go:471:6 -/
 noncomputable def rpcDec_t66.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4757,16 +4744,22 @@ noncomputable def rpcDec_t66.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- rpcEncode is the codec's Encode: a value of a listed type, or a non-nil pointer to one.
 
-    go: rpc_gen.go:488:6 -/
+    go: rpc_gen.go:481:6 -/
 noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a value of a type the codec does not list")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #()))))))
   (Let "$y" (App (Val (GoInstruction (GoLoad go.any))) (Var "v"))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty))) (Var "$y"))
   (Let "$x" (Fst (Var "__p"))
@@ -4799,8 +4792,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *masterproto.GetLeaderArgs (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty))) (Var "$y"))
@@ -4834,8 +4826,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *masterproto.GetLeaderReply (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty))) (Var "$y"))
@@ -4869,8 +4860,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *masterproto.GetReplicaListArgs (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty))) (Var "$y"))
@@ -4904,8 +4894,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *masterproto.GetReplicaListReply (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty))) (Var "$y"))
@@ -4939,8 +4928,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *masterproto.RegisterArgs (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.masterproto.RegisterReply.ty))) (Var "$y"))
@@ -4974,8 +4962,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *masterproto.RegisterReply (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty))) (Var "$y"))
@@ -5009,8 +4996,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *genericsmrproto.BeTheLeaderArgs (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty))) (Var "$y"))
@@ -5044,8 +5030,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *genericsmrproto.BeTheLeaderReply (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty))) (Var "$y"))
@@ -5079,8 +5064,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *genericsmrproto.PingArgs (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty))) (Var "$y"))
@@ -5114,8 +5098,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Encode of a nil *genericsmrproto.PingReply (gob: cannot encode nil pointer)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -5125,7 +5108,7 @@ noncomputable def rpcEncode.impl [GooseExts] [GoGlobalContext] : val :=
 /-- rpcDecode is the codec's Decode: into a non-nil pointer to a value of a listed type, of the
     encoded value's type.
 
-    go: rpc_gen.go:566:6 -/
+    go: rpc_gen.go:560:6 -/
 noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "data"
   (Lam "ptr"
@@ -5149,9 +5132,15 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a value of a type the codec does not list")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #()))))))
   (Let "$y" (App (Val (GoInstruction (GoLoad go.any))) (Var "ptr"))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Var "$y"))
   (Let "$x" (Fst (Var "__p"))
@@ -5194,14 +5183,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/masterproto.GetLeaderArgs"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a masterproto.GetLeaderArgs is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *masterproto.GetLeaderArgs")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Var "$y"))
@@ -5245,14 +5232,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/masterproto.GetLeaderReply"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a masterproto.GetLeaderReply is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *masterproto.GetLeaderReply")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Var "$y"))
@@ -5296,14 +5281,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/masterproto.GetReplicaListArgs"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a masterproto.GetReplicaListArgs is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *masterproto.GetReplicaListArgs")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Var "$y"))
@@ -5347,14 +5330,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/masterproto.GetReplicaListReply"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a masterproto.GetReplicaListReply is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *masterproto.GetReplicaListReply")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Var "$y"))
@@ -5398,14 +5379,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/masterproto.RegisterArgs"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a masterproto.RegisterArgs is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *masterproto.RegisterArgs")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Var "$y"))
@@ -5449,14 +5428,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/masterproto.RegisterReply"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a masterproto.RegisterReply is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *masterproto.RegisterReply")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Var "$y"))
@@ -5500,14 +5477,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/genericsmrproto.BeTheLeaderArgs"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a genericsmrproto.BeTheLeaderArgs is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *genericsmrproto.BeTheLeaderArgs")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Var "$y"))
@@ -5551,14 +5526,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/genericsmrproto.BeTheLeaderReply"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a genericsmrproto.BeTheLeaderReply is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *genericsmrproto.BeTheLeaderReply")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Var "$y"))
@@ -5602,14 +5575,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/genericsmrproto.PingArgs"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a genericsmrproto.PingArgs is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingArgs.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *genericsmrproto.PingArgs")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Var "$y"))
@@ -5653,14 +5624,12 @@ noncomputable def rpcDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "r") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")) (Val #(go!"gryff/src/genericsmrproto.PingReply"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"net/rpc model: decoding a ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "tag")))) (Val #(go!" into a genericsmrproto.PingReply is not modelled")))))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Val UntypedNil)))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Decode into a nil *genericsmrproto.PingReply")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -5706,9 +5675,15 @@ noncomputable def rpcReceiver.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "rcvr" (App (Val (GoInstruction (GoAlloc go.any))) (Var "rcvr"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.net.rpc.Receiver.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert rpcNotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"net/rpc model: Register of a receiver of a type the codec does not list")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.rpc.Receiver.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve rpcStuck []))) (Val #())) (Val #()))))))
   (Let "$y" (App (Val (GoInstruction (GoLoad go.any))) (Var "rcvr"))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.gryff.src.masterlib.Master.ty)))) (Var "$y"))
   (Let "$x" (Fst (Var "__p"))
@@ -5764,7 +5739,19 @@ noncomputable def rpcReceiver.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.rpc.Receiver.ty)))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:40:6 -/
+/-- rpcStuck is the codec's not-modelled point: the net/rpc model's Stuck, which has no behavior
+    (its Lean model is Perennial's stuck `Panic "not modelled"`; models/README.md, "Not modelled:
+    stuck").
+
+    go: rpc_model_gen.go:44:6 -/
+noncomputable def rpcStuck.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.rpc.Stuck []))) (Val #())) (Val #()))))
+  (Val #())))
+
+/-- go: rpc_model_gen.go:48:6 -/
 noncomputable def rpcNewArg_r0_GetLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5777,7 +5764,7 @@ noncomputable def rpcNewArg_r0_GetLeader.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:44:6 -/
+/-- go: rpc_model_gen.go:52:6 -/
 noncomputable def rpcNewReply_r0_GetLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5795,7 +5782,7 @@ noncomputable def rpcNewReply_r0_GetLeader.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetLeaderReply.ty)))) (Pair (Var "r") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:49:6 -/
+/-- go: rpc_model_gen.go:57:6 -/
 noncomputable def rpcCall_r0_GetLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rcvr"
   (Lam "argv"
@@ -5815,7 +5802,7 @@ noncomputable def rpcCall_r0_GetLeader.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: rpc_model_gen.go:53:6 -/
+/-- go: rpc_model_gen.go:61:6 -/
 noncomputable def rpcNewArg_r0_GetReplicaList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5828,7 +5815,7 @@ noncomputable def rpcNewArg_r0_GetReplicaList.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:57:6 -/
+/-- go: rpc_model_gen.go:65:6 -/
 noncomputable def rpcNewReply_r0_GetReplicaList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5846,7 +5833,7 @@ noncomputable def rpcNewReply_r0_GetReplicaList.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.GetReplicaListReply.ty)))) (Pair (Var "r") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:62:6 -/
+/-- go: rpc_model_gen.go:70:6 -/
 noncomputable def rpcCall_r0_GetReplicaList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rcvr"
   (Lam "argv"
@@ -5866,7 +5853,7 @@ noncomputable def rpcCall_r0_GetReplicaList.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: rpc_model_gen.go:66:6 -/
+/-- go: rpc_model_gen.go:74:6 -/
 noncomputable def rpcNewArg_r0_Register.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5879,7 +5866,7 @@ noncomputable def rpcNewArg_r0_Register.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:70:6 -/
+/-- go: rpc_model_gen.go:78:6 -/
 noncomputable def rpcNewReply_r0_Register.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5897,7 +5884,7 @@ noncomputable def rpcNewReply_r0_Register.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.gryff.src.masterproto.RegisterReply.ty)))) (Pair (Var "r") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:75:6 -/
+/-- go: rpc_model_gen.go:83:6 -/
 noncomputable def rpcCall_r0_Register.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rcvr"
   (Lam "argv"
@@ -5917,7 +5904,7 @@ noncomputable def rpcCall_r0_Register.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: rpc_model_gen.go:79:6 -/
+/-- go: rpc_model_gen.go:87:6 -/
 noncomputable def rpcNewArg_r1_BeTheLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5930,7 +5917,7 @@ noncomputable def rpcNewArg_r1_BeTheLeader.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:83:6 -/
+/-- go: rpc_model_gen.go:91:6 -/
 noncomputable def rpcNewReply_r1_BeTheLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5948,7 +5935,7 @@ noncomputable def rpcNewReply_r1_BeTheLeader.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.BeTheLeaderReply.ty)))) (Pair (Var "r") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:88:6 -/
+/-- go: rpc_model_gen.go:96:6 -/
 noncomputable def rpcCall_r1_BeTheLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rcvr"
   (Lam "argv"
@@ -5968,7 +5955,7 @@ noncomputable def rpcCall_r1_BeTheLeader.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: rpc_model_gen.go:92:6 -/
+/-- go: rpc_model_gen.go:100:6 -/
 noncomputable def rpcNewArg_r1_Ping.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5981,7 +5968,7 @@ noncomputable def rpcNewArg_r1_Ping.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:96:6 -/
+/-- go: rpc_model_gen.go:104:6 -/
 noncomputable def rpcNewReply_r1_Ping.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5999,7 +5986,7 @@ noncomputable def rpcNewReply_r1_Ping.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.PingReply.ty)))) (Pair (Var "r") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
 
-/-- go: rpc_model_gen.go:101:6 -/
+/-- go: rpc_model_gen.go:109:6 -/
 noncomputable def rpcCall_r1_Ping.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rcvr"
   (Lam "argv"
@@ -6485,25 +6472,6 @@ attribute [instance] State.TypeAssumptions.type_repr
   State.TypeAssumptions.method_set
   State.TypeAssumptions.ptr_method_set
 
-abbrev rpcNotModelled [GooseExts] : Type := GoString
-
-@[reducible] noncomputable def rpcNotModelled.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  go.string
-
-class rpcNotModelled.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq rpcNotModelled.ty rpcNotModelled.underlying
-  method_set : go.MethodSetIs rpcNotModelled.ty [(go!"NotModelled", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType rpcNotModelled.ty) [(go!"NotModelled", (some (go.signature.Signature [] false [])))]
-  NotModelled_unfold : MethodUnfold rpcNotModelled.ty go!"NotModelled" rpcNotModelled.NotModelled.impl
-  ptr_NotModelled_unfold : MethodUnfold (go.GoType.PointerType rpcNotModelled.ty) go!"NotModelled" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve rpcNotModelled.ty go!"NotModelled"))) (App (Val (GoInstruction (GoLoad rpcNotModelled.ty))) (Var "$r"))))
-
-attribute [instance] rpcNotModelled.TypeAssumptions.underlying
-  rpcNotModelled.TypeAssumptions.method_set
-  rpcNotModelled.TypeAssumptions.ptr_method_set
-  rpcNotModelled.TypeAssumptions.NotModelled_unfold
-  rpcNotModelled.TypeAssumptions.ptr_NotModelled_unfold
-
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Deployment_instance : Deployment.TypeAssumptions
   gens_instance : gens.TypeAssumptions
@@ -6513,7 +6481,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Out_instance : Out.TypeAssumptions
   Cfg_instance : Cfg.TypeAssumptions
   State_instance : State.TypeAssumptions
-  rpcNotModelled_instance : rpcNotModelled.TypeAssumptions
   host_unfold : FuncUnfold host [] host.impl
   port_unfold : FuncUnfold port [] port.impl
   itoa_unfold : FuncUnfold itoa [] itoa.impl
@@ -6590,6 +6557,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   rpcDecode_unfold : FuncUnfold rpcDecode [] rpcDecode.impl
   Register_unfold : FuncUnfold Register [] Register.impl
   rpcReceiver_unfold : FuncUnfold rpcReceiver [] rpcReceiver.impl
+  rpcStuck_unfold : FuncUnfold rpcStuck [] rpcStuck.impl
   rpcNewArg_r0_GetLeader_unfold : FuncUnfold rpcNewArg_r0_GetLeader [] rpcNewArg_r0_GetLeader.impl
   rpcNewReply_r0_GetLeader_unfold : FuncUnfold rpcNewReply_r0_GetLeader [] rpcNewReply_r0_GetLeader.impl
   rpcCall_r0_GetLeader_unfold : FuncUnfold rpcCall_r0_GetLeader [] rpcCall_r0_GetLeader.impl
@@ -6634,7 +6602,6 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.Out_instance
   Assumptions.Cfg_instance
   Assumptions.State_instance
-  Assumptions.rpcNotModelled_instance
   Assumptions.host_unfold
   Assumptions.port_unfold
   Assumptions.itoa_unfold
@@ -6711,6 +6678,7 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.rpcDecode_unfold
   Assumptions.Register_unfold
   Assumptions.rpcReceiver_unfold
+  Assumptions.rpcStuck_unfold
   Assumptions.rpcNewArg_r0_GetLeader_unfold
   Assumptions.rpcNewReply_r0_GetLeader_unfold
   Assumptions.rpcCall_r0_GetLeader_unfold
