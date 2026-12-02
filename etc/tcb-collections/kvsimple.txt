@@ -1,0 +1,10 @@
+# kvsimple (examples/raft/kvraft/kvsimple, notes/scw-raft-simple.md; the part KvRaft/): the top-level
+# robustness theorem `kvsimple_robust` (KvRaft/Proof/.../raft/kvraft/kvsimple/TopLevelRobustness.lean),
+# with no hypothesis, over kvsimple's Link (`etc/gen-link.py --kvsimple`) and kvraft's replica
+# (`RunNode`, crash-safe). `#print axioms`: Lean's three only (2026-12-02); no axiom, `sorry` or trusted
+# `opaque` of this repository.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/kvsimple.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/kvsimple.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/kvsimple.txt --check --update
+roots ^KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/TopLevelRobustness\.lean$

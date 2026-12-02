@@ -129,7 +129,32 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   Against the correct map, the checker exits normally. Against a map that loses every Put, it
   panics ("a Get did not return the value of the Put before it").
 
-## The proof plan (spec-first; 2026-12-02, not started)
+## The proof plan (spec-first; 2026-12-02)
+
+**Progress** (branch `kvsimple-proof/2026-12-02`, stacked on the statement's):
+- Step 0: the package's initialization (`kvsimple/Base.lean`; `Init`/`PkgTable` from `etc/gen-init.py`).
+- Milestone 1: the hub specs compile (`KvRaft/Spec/.../kvraft/kvsimple/`, one per function, over
+  `kvsimple/Defs.lean`), each with a `wp_proof` skeleton (`sorry`).
+- Proved: every function, and `kvsimple_robust` (2026-12-02), closed: `#print axioms` gives Lean's
+  three; collection `etc/tcb-collections/kvsimple.txt` (empty baseline). About 1,750 hand-written lines
+  (the estimate's upper end), in a day.
+  - `propose`: `kvraft.Request` at `d.Replicas[rand.Intn(n)]`, the request plumbing inlined from
+    kvcheck's `checker.request` (`kvP_req`, `kv_dial`, `client_reply_L`), the answer collected
+    (`kd_collect`, two later credits taken before the loop, one per answer).
+  - `put`/`get`: `EncodeOp` with ids 1 and 2, minted by `kd_mint` at the op counter; the atomic update
+    from the checker's own `rkvVal` (`opAu_own` in `Defs.lean`: `aupd_intro` with the owned value as
+    the private state), answering `⌜r = f x k⌝ ∗ rkvVal γ (f x)`.
+  - `Check`: the goroutine needs only `isClient` (persistent) and the `Deployment`'s cell, persisted.
+  - `Replica.spec` is stated at `RunNode`'s `F` and `S` (as `RunNode.spec`), so its Link instantiates
+    it at the store's; `addrOk_noComma` (a valid address has no comma) gives `splitAddrs_joinAddrs`.
+  - The Link: `etc/gen-link.py --kvsimple` (`etc/link_kvraft.py`), kvsimple's proofs and the kvraft
+    proofs they reach, relinked under `kvsimpleLink`: kvraft's own `Link` takes kvcheck's instances
+    (every section variable is included), which kvsimple's statement does not have. `--kvraft` leaves
+    the subdirectory out.
+  - The top level (`kvsimple/TopLevelRobustness.lean`) reuses kvraft's `kvPc`, `kvGlobals`, `kvClient`,
+    `kvPc_first` (now at kvraft's instances, `omit package_sem`), `kvraft_store_alloc`,
+    `kvraft_addrs_alloc`; `kvsimpleRep_gen` is `kvRep_gen`'s argument with kvsimple's program (a copy,
+    about 70 lines, rather than generalising `kvRep_gen`).
 
 `kvsimple_robust` (`KvRaft/Proof/…/kvraft/kvsimple/TopLevelRobustness.lean`), in the part `KvRaft`,
 from kvraft's closed theorem's machinery. Same `GF` (`kvraftGF`), the same store (raft's cluster,

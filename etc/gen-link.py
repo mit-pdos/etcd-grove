@@ -77,6 +77,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --wal-tester > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link.lean
        etc/gen-link.py --kvraft > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/Link.lean
        etc/gen-link.py --kvraft-udp > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_udp/Link.lean
+       etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
@@ -825,7 +826,7 @@ if sys.argv[1:2] in (["--walfs"], ["--durable"], ["--wal-tester"]):
                     proof_roots.PERENNIAL, sys.argv[0], check="--check" in sys.argv[2:],
                     cfg={"--durable": link_walfs.DURABLE, "--wal-tester": link_walfs.TESTER}.get(sys.argv[1]))
     sys.exit(0)
-if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"]):
+if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"], ["--kvsimple"]):
     # kvraft's Link (the part KvRaft/): the callees read off the proofs' binders, the generic proofs
     # linked at the store's model parameters (`etc/link_kvraft.py`); `--check` compares
     sys.dont_write_bytecode = True  # no etc/__pycache__
@@ -834,7 +835,7 @@ if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"]):
     import proof_roots  # noqa: E402
     link_kvraft.main(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")),
                     proof_roots.PERENNIAL, sys.argv[0], check="--check" in sys.argv[2:],
-                    udp=sys.argv[1] == "--kvraft-udp")
+                    udp=sys.argv[1] == "--kvraft-udp", simple=sys.argv[1] == "--kvsimple")
     sys.exit(0)
 if sys.argv[1:2] in (["--hraft"], ["--hraft-snapstore"]):
     # hashicorp/raft's two Links (the part Hraft/, notes/dsv-hraft.md): dsverify-lab's generator,
