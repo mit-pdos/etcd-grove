@@ -482,3 +482,63 @@ Lean changed (the `sorry` stays). Two gaps, each alone blocks the proof; both ar
     expressible in `CrashBootWpGT`/`Robust` without changing the top-level statement. Not recommended.
 - Sorries unchanged (3: `member_crash_boot`, `etcdBootCOff_holds`, `clusterStartDCC`). No axiom, opaque, build or
   Lean change. `.lake/build` seeded from `/shared/etcd-grove-inf9e7`; no build run.
+
+## P4-2 (2026-12-02, agent P4-2 of etcd-grove-03): gap 2 closed in Lean; the law's text below; P4 not proved
+
+**START HERE.** Decision "(A)+(B)" (the user's, via etcd-grove-03): P4 over the crash-aware `NewServer` step as a
+named law (B), discharged when the crash-aware canonical spec (A) lands.
+- Committed: `crash/MemberKeepSlot.lean` (defs tier, no sorry): P4's keeps tied to the server's slot (gap 2):
+  `memberKbOf id KeepB L` / `memberKbcOf id KeepBc L` (`srvKeepAt`'s `Kb`/`Kbc` at a member: `memberRestartFacts`,
+  the open record `dbCrashKeep` (open only), T10's `KeepB`/`KeepBc`), `memberKeepFOf C cfg id KeepB KeepBc`
+  (the first generation's keep = the slot's `.first n s e` phases: B4 §6.2), and **`memberKeepS_of_srvKeepAt`**:
+  `memberClusterFacts C ∗ £ 1 ∗ srvKeepAt C.γ id dd γd Kb Kbc kr ph ⊢ memberKeepS C cfg id (memberKeepFOf …) KeepB
+  KeepBc L` for every phase (`.first` → `KeepF`; `.restart true` → `memberKeepR`; `.restart false`, `.stopped` →
+  `memberKeepRc`). So the crash obligation opens the slot `srvKeepInv` and feeds `hcrash`. `KeepB`/`KeepBc` stay T10's
+  binders, but no longer trivialize P4: the law below fills the slot with them, so at `KeepB = False` the law is
+  false (B4 §4's point), not P4 vacuous-true over the crash.
+- **The law, `NewServer.crashAware_dist.law` (not yet in Lean: see "Why not in Lean yet").** Binders: the arm's,
+  plus `(L : GooseLocalGS GF) (γph : GName) (kr : SrvKeepKey GF)` and the member keeps `Kb Kbc` (P4 instantiates
+  them with `memberKbOf`/`memberKbcOf`). Both arms (`ds = .fresh`, `ds = .crash …`), each the canonical arm
+  (`NewServer.specArmF_dist on cmp` / `specArmC_dist ρo S σ i A D mb M`, `NewServerDistCanonical.lean`) with:
+  - fresh arm, pre: `"Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ ∃ x, nodeVacantA γ.cl id x)` in place of
+    `… ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id`; `"Hsdir"` (the map `ghostMapAuth γd 1 ∅`) and the
+    WAL area's keep part of `"Hwdf"` dropped (they are the slot's `.first false false false` content); added
+    `"#Hkeep" ∷ srvKeepInv γ id cfg.DataDir' γd Kb Kbc (srvKeyF ρ) γph L ∗ "Hph" ∷ srvKeepPh γph ½ (.first false false
+    false)`, with `kr = srvKeyF ρ`;
+  - crash arm, pre: `"Himg"`'s durable rows (raft's records in `rnDurInvK`, `srvWalKeep`, the snapshot directory's
+    `snapDirKeep`, the spine, the closed backend file: `srvCrashImageAt`'s exclusive part) dropped, they are the
+    slot's `.restart false` content at `kr = srvKeyR ρo νk h γm D`; added `"#Hkeep" ∷ srvKeepInv … γph L ∗ "Hph" ∷
+    srvKeepPh γph ½ (.restart false)`;
+  - both arms, post: the success arm verbatim with `srvKeepPh γph ½ (.restart true)` added (the slot holds the
+    running run's keep: `srvDurKeep`, `srvWalKeep`, `snapDirKeep`, the spine, `Kb k`), and `srvKeepRow`'s pieces
+    that are now in the slot dropped from it; the error arm with `∃ ph, srvKeepPh γph ½ ph` (B4 §3.1).
+  The callee moves the phase atomically, inside the invariant, at each step that moves a piece: `newRaftNode`
+  (`raftState` → `rnDurInvK`: `.first false s e → .first true s e`), `snapDir_init` (map → `snapDirKeep`: `s`), the
+  backend's open (C-I1's `dbCrashKeep_new` / bbolt `Open`'s commit point: `e`, or `.restart false → .restart true`),
+  and at return `.first true true true → .restart true` (the same content: `srvKeepAt`'s `.restart true` is
+  `.first true true true`'s with the witness `k` of the backend's row). So at every step a crash finds
+  `srvKeepAt … ph` in the slot, which `memberKeepS_of_srvKeepAt` turns into `memberKeepS`.
+- **Why dischargeable (B4's design, §1-§2):** each piece's move is one ghost step at a program step the in-process
+  proof already passes through (B4 §1's table, rows 3, 7, 8, and `snapDir_init`); nothing in `NewServer` writes
+  the WAL (`Save` is after `Start`, row "after the call"), so before the phase reaches `.restart true` the slot's
+  `.first` content is exactly what B4 §2 says survives a crash; the pieces' crash proofs are T2's
+  `rnDurK_crash.law`, T5's `walInv_crash`, T6's `snapDir_crash.law`, C-I1. The plain canonical triple is a corollary
+  (allocate the slot from the pre's rows, drop it at the end: B4 §3.1's `specG` from `specGK`), so with (A) there is
+  one spec. Cost of (A): B4 §4's 2.5-4.5k lines.
+- **Why not in Lean yet.** A faithful `.law` copies each arm's pre and post (`specArmF_dist`: ~290 lines,
+  `specArmC_dist`: ~120) with the row edits above: the arms are monolithic `abbrev`s in a `NewServer*` file (the t7
+  agent's; not editable here), so the law cannot be written as a frame over them. Options: (i) copy the two arms
+  into `crash/NewServerKeepLaw.lean` with the edits (~450 lines, a second `NewServer` text until (A): the no-twins
+  rule's exception the coordinator granted for (B)); (ii) better: the t7 agent factors each arm as `specArmF_distK
+  (Pslot : IProp) (Qslot : IProp)` with `specArmF_dist := specArmF_distK (raftState … ∗ nodeVacant … ∗ map) True`,
+  and the law is the `K` form at the slot; one text, no copy. Recommended (ii).
+- **P4 not proved.** Its plan once the law exists, unchanged from P4-1 (A): boot allocates the slot
+  (`ghost_var_alloc`, `inv_alloc` from `memberGen_boot.law`'s rows at `.first false false false` or `.restart
+  false`), runs `NewServer` by the law, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve_dist.specCanon`
+  at a fresh `γl` (`lessorSlot_alloc`), `holdForever`; the handler opens `srvKeepInv` with its `£ 1`,
+  `memberKeepS_of_srvKeepAt`, `hcrash`. **Two credits short:** `memberGen_crash.law` takes a `£ 1` and
+  `memberKeepS` holds another, but `CrashBootWpGT`'s handler has one `£ 1` (spent opening the slot): the boot
+  must put two credits in an invariant of its own (timeless, so opening it costs none) from the run's steps'
+  credits, or the slot (`srvKeepInv`) carries them. P4's statement then: `KeepF := memberKeepFOf C cfg id KeepB
+  KeepBc` (fixed; `γd`, `kr` existential inside), `hstop` dropped (route (c)), `hcrash` at that keep, plus the law as a hypothesis.
+- Sorries unchanged (3). No axiom, opaque, trusted text or top-level statement changed.
