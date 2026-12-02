@@ -42945,3 +42945,45 @@ vacuous is a Go test running the real programs on concrete deployments. The exis
 `TopLevelWitness.lean` files and `Robustness/PremiseSat.lean` stay until their owners remove them
 (vr's is deleted). `Proof/<example>/TopLevelDefs.lean` (2026-11-18) is superseded for new examples by
 the statement file holding the trusted definitions (vr's); older examples convert over time (#76).
+
+## protobuf-go's size cache under `UseCachedSize`: a persistent freshness witness (2026-12-02 · #37 S3, coordinator-E's choice of design (B), #37 7361624251 · branch `pb37-cached/2026-12-02`)
+
+grpc's `codecV2.Marshal` (#81 K-a) runs `proto.Size(m)`, then a `UseCachedSize` `Marshal` (below 1 KiB) or
+`MarshalAppend` of `m`. Three interim specs at every registered type, each an axiom `… .wp_proof` "retired by
+#37 S3c" (`Spec/`, `Proof/google_golang_org/protobuf/proto/`): `proto.SizePbFresh` (`Size` on `roC` alone
+gives `pbCacheFresh I l c`, persistent), `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` (each
+needs it). `pbCacheFresh` is the `<pers>` form of a generic `opaque pbCacheFreshRaw` (`PbCacheFresh.lean`):
+no instance defines it and no proof can make it; only `SizePbFresh` introduces it.
+
+- **Why a witness and not `roC` alone**: a frozen message may hold caches stored before it was frozen
+  (sized, then written); a cached marshal over one fails (`SizeMismatchError`, nil), and a `UseCachedSize`
+  call reading one can store a stale-derived parent after another thread's `Size` refreshed it (D-A).
+- **Why persistent, not an owner's token** (design (A), the branch's first commit, `e892f05c47`): once
+  `Size` has walked a frozen root, every level stays fresh for good whatever any thread does, since a stale
+  store needs a `UseCachedSize` recomputation reading a stale cache and every such call the trust base runs
+  reads only refreshed levels (the global argument, `PbCacheFresh.lean`'s header). An exclusive token
+  would also forbid what is sound and what etcd does: watch responses on different streams share
+  `*mvccpb.KeyValue`s.
+- **Why opaque, not a per-instance field** (design (B)'s first version, `33ca45a02b`; the first axiom
+  review, `/shared/tmp/zeldovich-proving-3/pb37/review-cached/review.md`): any witness an instance could
+  define over today's `roC` is implied by `roC` (the cached marshal then runs on `roC` alone: a Go
+  counterexample at `raftpb.Message`) or owns the cache cells `roC`'s invariants already hold (the post is
+  then `False`). The ghost state that would make it a definition (a per-level "refreshed" witness in
+  `pbMsg`/`recHidden`/...) is S3c's, when the three axioms become theorems.
+- **Two conditions the argument needs, kept by review and a gate**: every registered `roC` freezes every
+  level (`InvProto.lean`'s header, the registration rule; true of the six instances); every `UseCachedSize`
+  use of the trust base is a reviewed one: `etc/cachedsize-check.py` (in `etc/gates.sh`) against
+  `etc/cachedsize-allow.txt` (translated code of every part, the models, the specs). The second axiom review
+  (`review-cached2/review.md`) found it sound and suggested both (R1), and the header's sharpening (R2:
+  staleness flows only upward, so the induction ranges over frozen levels; an owned message sent by
+  `codecV2` is consistent too).
+- **Trust base**: the three axioms are linked nowhere yet, and `etc/tcb-report.py` counts the axioms the
+  roots (`Link`/`Results` theorems) depend on, so they are in neither `etc/tcb-baseline.txt` nor a
+  collection (the repository's practice for unlinked axioms, as the WAL's W4a axioms before C6). They enter
+  the baseline with the first linked result that uses them (#81 K-a's `codecV2`), whose `--check --update`
+  adds them.
+- **Call form**: `o ↦{dq} cachedSizeOpts` on a pointer `o`: `codecV2`'s options are a local variable, and
+  goose translates a value-receiver call on a local through its address (as the WAL's and rafthttp's).
+- Evidence: `models/internal/pbcachetest` (`fresh_test.go`; `shared_test.go`, the second review's shared
+  levels: three roots sharing levels at different depths, an owned parent sent in `codecV2`'s shape, a
+  struct copy, a monitor of every level's freshness; the excluded cases fail deterministically).
