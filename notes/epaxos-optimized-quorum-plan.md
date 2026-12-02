@@ -1922,3 +1922,53 @@ is state). (b) is the smallest.
 broadcast in M1, (b) the Go reads `r.Alive` once per handler (a fork change beyond the listed patches:
 back to Upamanyu), (c) a broadcast may send to any sublist of the peers. Decided after M2 lands (each of
 (a) and (c) touches M2's handlers).
+
+### 12.10 CSys: InvExec preserved by every step (h141, 2026-12-02)
+
+Branch `epaxos-star-m3c/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3c), on h140's §12.9.
+All files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Code/` (defs tier), no
+`sorry`, no axiom; `lake build EpaxosStar` green, `etc/tier-check.py --check` ok. Nothing of M1 changed.
+
+**Result.** `ExecOrd.cInv_reachable (hI : ∀ T : Sys WCmd, Reachable T → Inv T) : CReachable S → CInv S`
+(`CInv S := Inv S.core ∧ InvExec S`): with M2's invariant of reachable cores as the one hypothesis,
+the code-level invariant holds of every reachable `CSys`. Under it: `invExec_reachable (hP : PHyp)`
+(only Agreement and Visibility of reachable cores are used) and `invExec_step` (every `CStep` keeps
+`InvExec`, per step below).
+
+| file | lines | what |
+|---|---|---|
+| `ExecList.lean` | ≈355 | copied from `Epaxos/` (`before`, `slotsOn`, `lexec`, `blk`); `sccLe` laws over `Int` seqs |
+| `Kv.lean` | ≈90 | copied: `fire_kv_step'` (firing a fresh slot is `kvScan`'s step), `inpRangeOk` restated here |
+| `ExecCore.lean` | ≈585 | ported; `PH` (reachable core + Agreement + Visibility); **`cover`**: two interfering decided instances, one in the other's deps, from **Visibility**: `interfere1 → wConflict` on commands whose range does not wrap (`interfere1_conflict`, `rangeKeys_bounds`), `isNop_false`; `transfer`, `exec_first`, `exec_again` as before |
+| `ExecFrame.lean` | ≈340 | `invExec_core`: InvExec across a protocol run of the core (`reach_ck`: committed records kept; `sccSort_congr` via `List.Perm.eq_of_pairwise`; `lexec_congr`; decided edges kept by Agreement), given the step's `HPart` (outbox, owners, proposals, tokens, bookkeeping) |
+| `ExecSimple.lean` | ≈365 | `hand`, `lose`, `beLeader`, `clientPropose`, `execBump`, `execSCC` (ported) |
+| `ExecCmd.lean` | ≈550 | `execCmd` (ported `ExecStep`; `execStoreAt = newStore`) |
+| `ExecDone.lean` | ≈160 | `instDone` (no record write now: simpler than `Epaxos/`'s) |
+| `PropKeep.lean` | ≈500 | `CPK`: no handler but `handlePropose` gives a bookkeeping proposals it did not hold (`hRecover` copies its own, `committedHere` drops them), per handler, in `LbKeep`'s style; `hPropose_cpk` |
+| `Repro.lean` | ≈505 | `RPro`: a handler's re-proposals are batches of distinct instances, each held before the step, dropped and committed as a Nop after it; per handler (`committedHere_rpro` needs the instance committed: its four callers just committed it) |
+| `ExecHandle.lean` | ≈340 | `invExec_handle` (any handler step: sends to the outbox, re-proposals to the channel with all their slots released, new pre-accepts of owners' payloads via `Unique.lean`'s `IK (OwnInit S)`), `invExec_deliver`, `invExec_recover` |
+| `Propose.lean` | ≈390 | `invExec_propose`: the batch leaves the channel (`chanOnce` ⇒ distinct cids), the fresh instance (`NamesInv`: no event, message or owner names it) is owned by the batch |
+| `CInv.lean` | ≈50 | `invExec_step`, `invExec_reachable`, `cInv_reachable` |
+
+**Changes to h140's statements (not M1):**
+* `CStep.clientPropose` takes `scanOk p.cmd` (a SCAN's range does not wrap, `Cmd.lean`), and `InvExec`
+  has `opsOk`. Needed: `CSys.touches` counts a SCAN's own key even when its range is empty, and
+  `state.Conflict` does not order a wrapping SCAN with a PUT of its key, so Visibility gives no order
+  for that pair. The run's commands meet it (`inpRangeOk`: `k + n < 2^63`), as `Epaxos/`'s `kit.pre`.
+  The Iris layer discharges it where a client's PROPOSE is decoded.
+* `InvExec.ownerInit` (an owner's initial payload, `OwnInit`, is its batch's commands; `slotsVal`
+  follows from it and M2's `pay_reachable`) and `InvExec.ownerName` (an owned instance is ≤ its
+  leader's `crtInstance`; what makes the proposed instance fresh). `InvExec` imports `Proof/Unique`.
+
+**Lessons.**
+* A handler's state written through `let (σ, o) := e; …`: `refine` with `?hk` holes unifies the
+  intermediate states only when the lemma is applied to the whole output shape (`RPro.seq/pre/post`);
+  a `have hk := … _ (by rfl)` before it leaves the record a metavariable ("dependent elimination
+  failed" in `cp_tac`).
+* A tactic continuation line indented less than the `exact` of a `case h =>` ends the tactic
+  (parse error far from the cause); put `case h =>` on its own line.
+* `x.lb`-style names collide across M2 files (`Regs.RP`, `hPropose_rp`): the code-level names are
+  `RPro`, `*_rpro`, `CPK`, `*_cpk`.
+
+**Left (for B2/B3):** the Iris side (prophecies, `absMsg`, `ExecModel`); the `alive` finding (§12.9 Open)
+is unchanged: every `CStep` takes one `alive`, as M1.
