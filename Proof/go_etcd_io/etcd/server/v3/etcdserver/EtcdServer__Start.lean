@@ -64,18 +64,18 @@ theorem EtcdServer.Start.wp_proof
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   -- (2026-11-02, the cluster-rows stage) the member id field, a voter: the monitors' permission
-  icases isServerBuiltC_mid C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
+  icases isServerBuiltC_mid C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
-  icases isServerBuiltC_rn C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ Hb with ⟨Hb, #HrnS⟩
+  icases isServerBuiltC_rn C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
   wp_auto
-  wp_apply hStart s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
+  wp_apply hStart K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
   · iframe #; iframe Hb; ipureintro; exact ⟨hm, hRB, Hrb, Hai0⟩
   iunfold srvStarted at Hst

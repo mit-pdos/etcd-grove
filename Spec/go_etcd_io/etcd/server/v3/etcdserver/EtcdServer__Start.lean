@@ -38,14 +38,17 @@ loop (`LinearizableReadLoop`, verified) and nine names-only monitors (trust-boun
 attached; it returns the server's views in the mode (`isServerReqM`, `isServerReadM`), the store's
 range check at a reader's lower bound (`srvAuthLb`, trivial with auth off), and the slots left for
 request goroutines (`srvStartReaders`, the leader-change notifier's readers), and (R2c-4)
-`start`'s right to stop the server (`srvStopRight`; a caller that never stops drops it). -/
+`start`'s right to stop the server (`srvStopRight`; a caller that never stops drops it).
+(G2 keep mode, 2026-12-02) At either stop mode `K` (`run.spec`'s): the loop's share `rnWalTokLM K`, and
+the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
+before. -/
 abbrev EtcdServer.Start.spec : Prop :=
-  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
+  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N ∗ threadTok ∗
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok ∗
       srvLgReader s ∗ srvLgReader s ∗
       -- (D19i part 2) the storage version monitor's backend access (`NewServer`'s)
       srvSVRes s E ∗
@@ -61,7 +64,7 @@ abbrev EtcdServer.Start.spec : Prop :=
       srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s γr ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
-      ∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ γn.id dd }}
+      ∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ γn.id dd (srvStopReqK K s E ρ dd γn.wal.stop) }}
 
 end spec
 

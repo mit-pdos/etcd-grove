@@ -48,21 +48,24 @@ image escrowed for the right's claim (until then `run` never stopped). The apply
 thread's ghost log from index `0` (`ai₀ = 0`; each applied entry takes a write token, which bounds
 the applied index, `srvWTPool_bound`); (restart S4, 2026-11-12) Go's from the start log `P` the
 construction premise carries (`srvBuiltRestartR`: `P = []` at a first start, the WAL snapshot's
-prefix of the backend's log at a restart). -/
+prefix of the backend's log at a restart).
+(G2 keep mode, 2026-12-02) At either stop mode `K` (`run.spec`'s): the loop's share `rnWalTokLM K`, and
+the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
+before. -/
 abbrev EtcdServer.start.spec : Prop :=
-  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
+  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N }}
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM C.isOn s E { ρ with wait := γw } ∗
       isServerReadM C.isOn s E γr ∗ srvAuthLb s E ∗
       srvStarted s γr ρ Er.RQ (kvStM C.isOn γr.kv) ∗
       ∃ (γp : WTNames) (γg : GoNames), srvWTPool E γp ∗
         dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
-        ∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ γn.id dd }}
+        ∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ γn.id dd (srvStopReqK K s E ρ dd γn.wal.stop) }}
 
 end spec
 

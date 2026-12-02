@@ -494,17 +494,17 @@ review F5, 2026-11-06; round 2's N2): a client sees the name and its law `srvSto
 package's two proofs that make and open it, `start`'s and `HardStop`'s, `import all` this module
 (`etc/import-all.txt`). -/
 @[no_expose] def srvStopRight (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
-    (dd : GoString) : IProp GF :=
+    (dd : GoString) (SR : IProp GF := srvStopReq s E ρ dd) : IProp GF :=
   iprop(∃ (stc dnc : Loc) (γst γd : ChanNames) (c : GName),
-    srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => srvStopReq s E ρ dd) ∗
+    srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => SR) ∗
     srvDoneAddr s ↦□ dnc ∗ ownBroadcastChan dnc γd (srvDoneInv γ ρ id dd c) .Unknown ∗
     token c ∗ srvCfgFieldAddr s go!"DataDir" ↦□ dd)
 
 /-- The stop right's data directory is the server's (`srvDataDir`'s). -/
 theorem srvStopRight_dd (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
-    (dd dd' : GoString) :
-    srvStopRight (GF := GF) s E γ ρ id dd ∗ srvDataDir s dd' ⊢
-      ⌜dd = dd'⌝ ∗ srvStopRight s E γ ρ id dd := by
+    (dd dd' : GoString) (SR : IProp GF := srvStopReq s E ρ dd) :
+    srvStopRight (GF := GF) s E γ ρ id dd SR ∗ srvDataDir s dd' ⊢
+      ⌜dd = dd'⌝ ∗ srvStopRight s E γ ρ id dd SR := by
   unfold srvStopRight srvDataDir
   iintro ⟨⟨%stc, %dnc, %γst, %γd, %c, #Hs, #Hb, #Hd, Hdn, Hc, #Hdd⟩, #Hdd', -⟩
   icombine Hdd Hdd' gives %Heq
@@ -528,16 +528,17 @@ theorem srvDoneInv_eq_G (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString
 /-- **The right to stop the started server `s`, at the escrow `Img`** (etcd_safe P5, `notes/etcd-dist-p5s.md`
 §2.1): `srvStopRight`'s rows with `done` announcing `srvDoneInvG Img c`. `srvStopRight` is its instance at the
 stopped member's image (`srvStopRight_eq_G`). Sealed as `srvStopRight`. -/
-@[no_expose] def srvStopRightG (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img : IProp GF) :
-    IProp GF :=
+@[no_expose] def srvStopRightG (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img : IProp GF)
+    (SR : IProp GF := srvStopReq s E ρ dd) : IProp GF :=
   iprop(∃ (stc dnc : Loc) (γst γd : ChanNames) (c : GName),
-    srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => srvStopReq s E ρ dd) ∗
+    srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => SR) ∗
     srvDoneAddr s ↦□ dnc ∗ ownBroadcastChan dnc γd (srvDoneInvG Img c) .Unknown ∗
     token c ∗ srvCfgFieldAddr s go!"DataDir" ↦□ dd)
 
 /-- `srvStopRight` is `srvStopRightG` at the stopped member's image. -/
-theorem srvStopRight_eq_G (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) :
-    srvStopRight (GF := GF) s E γ ρ id dd = srvStopRightG s E ρ dd (srvDiskImage γ ρ id dd) := by
+theorem srvStopRight_eq_G (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
+    (SR : IProp GF := srvStopReq s E ρ dd) :
+    srvStopRight (GF := GF) s E γ ρ id dd SR = srvStopRightG s E ρ dd (srvDiskImage γ ρ id dd) SR := by
   unfold srvStopRight srvStopRightG srvDoneInv srvDoneInvG; rfl
 
 /-- (R2b-2's draft; defined 2026-11-05, R2b-3d stage 5b) **What `Cleanup` closes besides the apply
@@ -1026,11 +1027,12 @@ which the stop takes out of `done`'s invariant. `HardStop.spec` is its instance 
 (`srvStopRight_eq_G`). The crash-aware stop (the dist line's crash proof, P4) uses it at `Img := True`: there the
 process exits after the stop and the next generation's image comes back through the crash (design §4.3, row
 P3′); what the shutdown keeps for that crash is the crash-aware `run`'s (`notes/etcd-dist-p5s.md` §2.2), not
-`HardStop`'s, which only signals and waits. -/
+`HardStop`'s, which only signals and waits. (G2 keep mode, 2026-12-02) Also at any stop request `SR`, the stop
+bag's predicate (`srvStopRightG`'s; `srvStopReqK true … γn.wal.stop` in keep mode): `HardStop` only sends it. -/
 abbrev EtcdServer.HardStop.specG : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img : IProp GF),
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img SR : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvStopRightG s E ρ dd Img ∗ srvStopReq s E ρ dd }}
+      srvStopRightG s E ρ dd Img SR ∗ SR }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"HardStop")) (Val #()))
   {{ RET #(); Img }}
 

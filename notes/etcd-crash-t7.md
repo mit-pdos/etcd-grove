@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "D3-3" at the end.** (The bullets below are MG-1's, superseded.)
+**Current: § "G2-3" at the end.** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -322,3 +322,26 @@ baseline (355/0/86), tier check ok. Steps 2-4 not started (context limit). The p
   `SR := srvStopReqK K s E ρ dd w`. There is no `EtcdServer.Stop` spec; "Stop" in the brief means `HardStop`.
   `srvStop.keep` itself needs no change.
 - **`newRaftNode` (step 4)** not checked yet.
+
+## G2-3 (2026-12-02, agent G2-3 of etcd-grove-03)
+
+**START HERE.** G2-2's plan implemented (route (b), keep mode), no axiom, sorry or opaque added.
+- Vocabulary: `rnWalTokLM K` with `rnWalTokLM_split` (`InvRaftNode.lean`); `srvStopReqK K s E ρ dd w` with
+  `srvStopReqK_split`, `srvStopReqK_wait` (`InvRestart.lean`).
+- Step 1 (`f1fd342df5`): `isServerRunC` takes `LW` (default `rnWalTokL`); `run.spec` is `∀ K`, SP `srvStopReqK K … γn.wal.stop`,
+  LW `rnWalTokLM K`. Proof: `rnWalTokLM_split K` before `r.start`, `srvStopReqK_split K` at the stop receive.
+- Steps 2-3: `srvBuiltRC`/`isServerBuiltC` (and `isServerBuiltC_mid`/`_rn`) take `LW`; `start.spec`/`Start.spec` are `∀ K`
+  (pre `isServerBuiltC … N (rnWalTokLM K …)`, post `srvStopRight … dd (srvStopReqK K s E ρ dd γn.wal.stop)`); `start`
+  allocates the stop bag at `srvStopReqK K` and calls `run` at `K`. `srvStopRight`/`srvStopRightG` take the bag
+  predicate `SR` (default `srvStopReq`); `srvStopRight_dd`, `srvStopRight_eq_G` over `SR`. `HardStop.specG` is over
+  `Img SR` (pre `srvStopRightG … Img SR ∗ SR`); `HardStop.spec` unchanged (its instance at `SR := srvStopReq`), so
+  no HardStop caller changed. The six `have h' := wp_Start …` callers (`etcdstart/{Start,StartStop,StartMemberAuth}`,
+  `auth/startServer`, `auth3/startMember`) and `Results.lean`'s `server_start` use instantiate `K := false` and `simp only [srvStopReqK, rnWalTokLM, cond_false]`.
+- Verified: full build `20261202-030545-905929` green; TCB matches the baseline (355 axioms, 0 sorries, 86 opaques); tier check ok.
+- Step 4 (`newRaftNode`): no change needed. Its post already gives `token γw.wal.stop` separately; the keep-mode
+  built premise is `ServerOnK.lean`'s `srvBuiltGK` (`srvBuiltG_keep` sets the token aside). A keep-mode caller
+  of `Start` gets `isServerBuiltC … (rnWalTokLK …)` (= `rnWalTokLM true`) from `srvBuiltGK` and puts the token into
+  each `HardStop` request (`srvStopReqK true`, sent through `HardStop.specG`).
+- Left: the keep-mode bridge `srvBuiltGK` → `isServerBuiltC … (rnWalTokLM true …)` (an `isServerBuiltC_of_gap` at `LW`,
+  through `isServerBuiltM_C`, which is at the default `LW` today), then `NewServer.specG_distK`/P4's use of `Start` at
+  `K = true`.
