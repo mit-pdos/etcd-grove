@@ -48,7 +48,7 @@ noncomputable def Timing.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 attribute [irreducible] Timing.ty
 
 @[reducible] noncomputable def MinServers [GooseExts] [GoGlobalContext] : val :=
-  #(W64 3)
+  #(W64 2)
 
 @[reducible] noncomputable def Port [GooseExts] [GoGlobalContext] : val :=
   #(7700 : Int)
@@ -713,7 +713,7 @@ noncomputable def Collect.impl [GooseExts] [GoGlobalContext] : val :=
     most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least
     MinServers servers, and the collector's address valid and distinct from the cluster's.
 
-    go: deployment.go:37:6 -/
+    go: deployment.go:38:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -763,7 +763,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MachineAddr is examples/lib/robust's address of machine k (from 1), at port p.
 
-    go: deployment.go:53:6 -/
+    go: deployment.go:54:6 -/
 noncomputable def MachineAddr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "p"
@@ -785,7 +785,7 @@ noncomputable def MachineAddr.impl [GooseExts] [GoGlobalContext] : val :=
     n+1..n+m, the collector on machine n+m+1 (and the orchestrator on n+m+2, which listens
     nowhere).
 
-    go: deployment.go:60:6 -/
+    go: deployment.go:61:6 -/
 noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -859,7 +859,7 @@ noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ConfigName is the TLC configuration of Antithesis's spec/ that d's stream is checked with
     (their Server sets are raft1..raft3 and raft1..raft5), "" for another size.
 
-    go: deployment.go:75:21 -/
+    go: deployment.go:76:21 -/
 noncomputable def Deployment.ConfigName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon

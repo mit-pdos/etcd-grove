@@ -27,9 +27,10 @@ type Deployment struct {
 	PreVote   bool
 }
 
-// MinServers is the fewest servers a deployment has: the model's scope (HashicorpRaft.tla's
-// header, "three or more fixed voters").
-const MinServers uint64 = 3
+// MinServers is the fewest servers a deployment has: two, what the proof of the tracer's report laws
+// uses (HashicorpRaft.tla's header says "three or more fixed voters"; one server is a follow-up,
+// etcd-grove#76).
+const MinServers uint64 = 2
 
 // WellFormed says whether d is a deployment the programs run: the cluster's (hraftnet.WellFormed: at
 // most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least

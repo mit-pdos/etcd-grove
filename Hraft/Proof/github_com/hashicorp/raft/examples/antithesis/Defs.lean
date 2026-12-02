@@ -36,10 +36,10 @@ section pure
 variable [GooseExts]
 
 /-- **A deployment the programs run** (Go's `antithesis.WellFormed`): the cluster's (`hraft_dist.Deployment.WF`:
-1 to 255 servers, 1 to 256 clients, every address valid and distinct), at least three servers
+1 to 255 servers, 1 to 256 clients, every address valid and distinct), at least two servers
 (`MinServers`), and the collector's address valid and none of the cluster's. -/
 def wellFormed (d : Deployment) : Prop :=
-  d.cluster.WF ∧ 3 ≤ d.cluster.ns ∧ Net.addrOk d.collector = true ∧ d.collector ∉ d.cluster.addrs
+  d.cluster.WF ∧ 2 ≤ d.cluster.ns ∧ Net.addrOk d.collector = true ∧ d.collector ∉ d.cluster.addrs
 
 instance wellFormed_decidable (d : Deployment) : Decidable (wellFormed d) := by
   unfold wellFormed; infer_instance

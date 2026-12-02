@@ -7,11 +7,11 @@ our verified hashicorp raft's multi-machine deployment (`hraft_nocrash_robust`),
 deployment** `d` (`hraft_ant.Deployment`, Go's `antithesis.Deployment`: the cluster, hraftnet's
 deployment of server and client machines' addresses, the collector machine's address, and the run's
 pre-vote setting), passed to every machine's program as a Go value (`hraft_ant.deploymentLit d`, below).
-Every program first checks `d` (Go's `antithesis.WellFormed`: hraftnet's check of the cluster, 3 to 255
+Every program first checks `d` (Go's `antithesis.WellFormed`: hraftnet's check of the cluster, 2 to 255
 servers, 1 to 256 clients, every address valid and distinct from the others, the collector's too) and
 returns at once if the check fails, so the statement takes no premise on `d`. The bounds: 255 servers
-and 256 clients are the code's (hraftnet's); at least 3 servers is the model's scope
-(`HashicorpRaft.tla`'s "three or more fixed voters"; the proof uses at least two). The machines (`hraft_ant.machines d σ`), none of which crashes:
+and 256 clients are the code's (hraftnet's); at least 2 servers is what the proof uses
+(`HashicorpRaft.tla`'s header says "three or more fixed voters"; one server is a follow-up). The machines (`hraft_ant.machines d σ`), none of which crashes:
 
 * server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `antithesis.Server(d, i)`), raft
   server `i + 1`: our hashicorp raft fork (`examples/dsverify/hraft`, `notes/dsv-hraft.md`) over in-memory
@@ -151,8 +151,8 @@ server machines' addresses, `cluster.servers[i]` raft server `i + 1`'s, and the 
 collector machine's net/rpc address, and the run's pre-vote setting (every server's
 `PreVoteDisabled = !preVote`, and the checker's constant `PreVote`). Which deployments the programs run
 is Go's `antithesis.WellFormed`: hraftnet's (`hraftnet.WellFormed`: at most 255 servers, 1 to 256
-clients, every address valid and distinct), at least 3 servers (`MinServers`: the model's scope,
-`HashicorpRaft.tla`'s "three or more fixed voters"), and the collector's address valid and distinct
+clients, every address valid and distinct), at least 2 servers (`MinServers`: what the proof uses;
+`HashicorpRaft.tla`'s header says "three or more fixed voters"), and the collector's address valid and distinct
 from the cluster's; on any other deployment every machine's program returns at once. -/
 structure Deployment where
   cluster : hraft_dist.Deployment
