@@ -4,9 +4,12 @@
 
 `premise_sat%` (`Robustness/PremiseSat.lean`): `raft_antithesis_robust_durable`
 (`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`) has no
-premise beyond its instance binders (the package assumptions), so it holds with
+premise beyond its instance binders (the package assumptions) and the `fips140` setting, so it holds with
 `Robust`'s antecedents: one fresh machine, its extension `idIssueExt` in its initial state. Checked
 by `etc/premise-witness.py`.
+
+The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
+is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
 -/
 module
 
@@ -25,10 +28,12 @@ attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp tr
 
 open Robustness
 
-theorem raft_antithesis_robust_durable.premisesSat : premise_sat% raft_antithesis_robust_durable.spec := by
+theorem raft_antithesis_robust_durable.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% raft_antithesis_robust_durable.spec := by
   intros
   exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
-    (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
+    hfips, (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end EtcdGrove
 end Perennial

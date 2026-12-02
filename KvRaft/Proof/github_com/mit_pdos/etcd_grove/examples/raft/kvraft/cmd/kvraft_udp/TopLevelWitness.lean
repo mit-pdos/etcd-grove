@@ -8,6 +8,9 @@
 file system whose only root is `/var/lib/kvraft`, an empty directory (`Robustness/FsStart.lean`); the
 network has no connection and no datagram. For `kvraft_udp_robust`: one replica at `10.0.0.1:7001`,
 the example's options with one bootstrap voter. Checked by `etc/premise-witness.py`.
+
+The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
+is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
 -/
 module
 
@@ -33,14 +36,16 @@ open Robustness Fs
 theorem kvraftUdpDir_rootForm : RootForm go!"/var/lib/kvraft" :=
   ⟨[go!"var", go!"lib", go!"kvraft"], by simp, by decide, by decide⟩
 
-theorem kvraft_udp_robust.premisesSat : premise_sat% kvraft_udp_robust.spec := by
+theorem kvraft_udp_robust.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% kvraft_udp_robust.spec := by
   intros
   refine ⟨{ exampleConfig with voters := 1 }, go!"/var/lib/kvraft",
     [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
       ((default : Udp.UdpLocal), ((), ())))))],
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
     (⟨((default : Net.NetGlobal), ((), ((default : Udp.UdpGlobal), ((), ())))), ∅⟩ : GlobalState),
-    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
+    ?_, hfips, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
       ((default : Udp.UdpLocal), ((), ()))))) ?_ (fresh_freshState _) ?_ ?_⟩
   · intro a σ h
     simp only [List.mem_singleton, Prod.mk.injEq] at h
@@ -52,7 +57,9 @@ theorem kvraft_udp_robust.premisesSat : premise_sat% kvraft_udp_robust.spec := b
   · exact ⟨rfl, trivial, rfl, trivial, trivial⟩
   · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, trivial⟩
 
-theorem kvraft_udp_robust_example.premisesSat : premise_sat% kvraft_udp_robust_example.spec := by
+theorem kvraft_udp_robust_example.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% kvraft_udp_robust_example.spec := by
   intros
   refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
@@ -61,7 +68,7 @@ theorem kvraft_udp_robust_example.premisesSat : premise_sat% kvraft_udp_robust_e
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
     (⟨((default : Net.NetGlobal), ((), ((default : Udp.UdpGlobal), ((), ())))), ∅⟩ : GlobalState),
-    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
+    ?_, hfips, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
       ((default : Udp.UdpLocal), ((), ()))))) ?_ (fresh_freshState _) ?_ ?_⟩
   · intro σ hσ
     have h : σ = freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
