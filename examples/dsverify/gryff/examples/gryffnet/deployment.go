@@ -52,11 +52,13 @@ func host(addr string) string {
 	return addr
 }
 
-// port is addr's port (addr is "host:port" with a canonical decimal port; 0 otherwise).
+// port is addr's port (addr is "host:port" with a canonical decimal port; 0 otherwise), read with
+// scw.Decimal. On an address scw.AddrOk accepts, the master's fmt.Sprintf("%s:%d", host, port)
+// gives the string itself back, and strings.Split(a, ":") its host and port.
 func port(addr string) uint64 {
 	for i := len(addr) - 1; i >= 0; i-- {
 		if addr[i] == ':' {
-			p, _ := decimal(addr[i+1:], 65535)
+			p, _ := scw.Decimal(addr[i+1:], 65535)
 			return p
 		}
 	}
@@ -138,24 +140,6 @@ func portAlone(as []string, w string) bool {
 		}
 	}
 	return true
-}
-
-// decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
-// zero), at most max; false otherwise. port's helper (scw.AddrOk's own, the same code, is
-// unexported). On an address scw.AddrOk accepts, the master's fmt.Sprintf("%s:%d", host, port)
-// gives the string itself back, and strings.Split(a, ":") its host and port.
-func decimal(s string, max uint64) (uint64, bool) {
-	if len(s) == 0 || len(s) > 5 || (len(s) > 1 && s[0] == '0') {
-		return 0, false
-	}
-	n := uint64(0)
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return 0, false
-		}
-		n = n*10 + uint64(s[i]-'0')
-	}
-	return n, n <= max
 }
 
 // ExampleDeployment is the deployment the system ran at before the deployment value: the master at

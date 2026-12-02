@@ -23,12 +23,12 @@ namespace github_com.mit_pdos.etcd_grove.examples.lib.scw
 noncomputable def AddrOk [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/scw.AddrOk"
 
-noncomputable def decimal [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/lib/scw.decimal"
+noncomputable def Decimal [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/lib/scw.Decimal"
 
 /-- AddrOk is the net extension's addrOk (Lean: Net.addrOk): a canonical a.b.c.d:p, the first octet
     1-223, the port 1-65535 outside Linux's ephemeral range. etcd/dist's deployment.AddrOk's code
-    (itself kvnet.AddrOk's), with its decimal helper; until 2026-12-01 copied into each workload.
+    (itself kvnet.AddrOk's), with its Decimal helper; until 2026-12-01 copied into each workload.
 
     go: scw.go:10:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
@@ -59,7 +59,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 5)))))) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 5 go.string)))) (Pair (Var "parts") (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
   (Let "$a1" (Val #(W64 65535))
-  (App (App (App (Val (GoInstruction (FuncResolve decimal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (FuncResolve Decimal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -137,11 +137,13 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
-    zero), at most max; false otherwise.
+/-- Decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
+    zero, at most five), at most max; false otherwise. AddrOk reads an address's octets and port
+    with it, and the workloads read a valid address's port with it (until 2026-12-01 each kept its
+    own copy).
 
-    go: scw.go:40:6 -/
-noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
+    go: scw.go:42:6 -/
+noncomputable def Decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -224,10 +226,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   AddrOk_unfold : FuncUnfold AddrOk [] AddrOk.impl
-  decimal_unfold : FuncUnfold decimal [] decimal.impl
+  Decimal_unfold : FuncUnfold Decimal [] Decimal.impl
 
 attribute [instance] Assumptions.AddrOk_unfold
-  Assumptions.decimal_unfold
+  Assumptions.Decimal_unfold
 
 end github_com.mit_pdos.etcd_grove.examples.lib.scw
 

@@ -1,13 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
 `gryffnet.port`'s proof, on a valid address `a = host ++ ":" ++ digits` (`addrOk_shape`): the loop from
-the last byte down meets no colon among the digits, then the colon, where `decimal(addr[i+1:], 65535)`
-reads the digits (`decimal`'s spec, a callee) back to the port (`decNat_portNat`).
+the last byte down meets no colon among the digits, then the colon, where `scw.Decimal(addr[i+1:], 65535)`
+reads the digits (`scw.Decimal`'s spec, a callee; until 2026-12-02 the driver's own copy,
+`decimal`) back to the port (`decNat_portNat`).
 -/
 module
 
 public import Gryff.Spec.gryff.examples.gryffnet.port
-public import Gryff.Spec.gryff.examples.gryffnet.decimal
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.Decimal
 public import Gryff.Proof.gryff.examples.gryffnet.AddrFacts
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
@@ -32,7 +33,7 @@ variable [package_sem : Assumptions]
 
 open gryff_dist Net EtcdGrove.etcd_dist
 
-theorem port.wp_proof (wp_decimal : decimal.spec (GF := GF) (hG := hG)) :
+theorem port.wp_proof (wp_Decimal : github_com.mit_pdos.etcd_grove.examples.lib.scw.Decimal.spec (GF := GF) (hG := hG)) :
     port.spec (GF := GF) (hG := hG) := by
   intro a ha
   obtain ⟨hs, -, -, -⟩ := addrOk_shape ha
@@ -105,7 +106,7 @@ theorem port.wp_proof (wp_decimal : decimal.spec (GF := GF) (hG := hG)) :
         show h ++ (58 : w8) :: ds = (h ++ [(58 : w8)]) ++ ds by simp, List.drop_left' (by simp),
         List.take_length]
     rw [hdrop]
-    wp_apply wp_decimal as %n %ok %Hn
+    wp_apply wp_Decimal as %n %ok %Hn
     have hm : decimalM ds (uint.nat (W64 65535)) = some (portNat a) := by
       rw [show uint.nat (W64 65535) = 65535 by rfl]
       exact (decimalM_iff ds 65535 (portNat a) (by decide)).2 ⟨hdec, hple⟩

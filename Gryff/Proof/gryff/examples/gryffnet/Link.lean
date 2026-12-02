@@ -1,6 +1,6 @@
 /-
 gryff's links (epaxos's and craq's `Link.lean`): every proof of the driver and of Gryff's machines
-applied to its callees' results: the deployment's functions (`WellFormed` and its helpers, `atoi`; `scw.AddrOk`'s linked result),
+applied to its callees' results: the deployment's functions (`WellFormed` and its helpers, `atoi`; `scw.AddrOk`'s and `scw.Decimal`'s linked results),
 the entry points on the deployment the proof is about (`GryffCfg`) and on a malformed one. Net's specs (`netN.NetSpecs`: `Conn.Read/Write/Close/
 RemoteAddr`, `Listener.Accept`, `Listen`, `Dial`, `DialTimeout`) and dsv-bufio's
 (`wire.BufioSpecs`) are built here from their `wp_proof`s (bundles given by `haveI`, never an
@@ -21,7 +21,6 @@ public import Gryff.Proof.gryff.examples.gryffnet.ServerProof
 public import Gryff.Proof.gryff.examples.gryffnet.atoi
 public import Gryff.Proof.gryff.examples.gryffnet.WellFormed
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
-public import Gryff.Proof.gryff.examples.gryffnet.decimal
 public import Gryff.Proof.gryff.examples.gryffnet.portAlone
 public import Gryff.Proof.gryff.examples.gryffnet.host
 public import Gryff.Proof.gryff.examples.gryffnet.port
@@ -139,7 +138,7 @@ variable [π : NetProtoGS] [bvi : go.BasicIntoValInj]
 
 /-! ## The deployment's functions -/
 
-theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof decimal.wp_proof
+theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof EtcdGrove.scw.wp_Decimal
 
 theorem wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG) :=
   RPCAddr.wp_proof host.wp_proof wp_port itoa.wp_proof

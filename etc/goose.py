@@ -1154,9 +1154,10 @@ PROJECTS = [
     Project(
         name="scw",
         # Generic support for stating self-checking workloads (notes/scw.md; mit-pdos/etcd-grove#76):
-        # `examples/lib/scw` (a Go module of its own), `AddrOk` and its `decimal` helper, which every
-        # workload's deployment check calls. Into the part `Net/`, beside the address lemmas, once for
-        # all the workloads (until 2026-12-01 each workload's copy, translated and proved in its part).
+        # `examples/lib/scw` (a Go module of its own), `AddrOk` and its `Decimal` helper, which every
+        # workload's deployment check calls (and epaxos's and gryff's `port`). Into the part `Net/`,
+        # beside the address lemmas, once for all the workloads (until 2026-12-01 each workload's
+        # copy, translated and proved in its part).
         repo=None,
         rev=None,
         local=os.path.join("examples", "lib", "scw"),
