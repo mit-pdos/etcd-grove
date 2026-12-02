@@ -197,7 +197,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
-opaque leasePeersOk
 opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
@@ -214,3 +213,4 @@ opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw
+axiom backend.newBoltLoggerZap.wp_proof

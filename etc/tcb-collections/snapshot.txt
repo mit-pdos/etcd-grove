@@ -116,3 +116,4 @@ opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque trace.otelSpan
+axiom backend.newBoltLoggerZap.wp_proof

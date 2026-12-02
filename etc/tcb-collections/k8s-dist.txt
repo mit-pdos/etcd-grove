@@ -228,7 +228,6 @@ opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
-opaque leasePeersOk
 opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
@@ -249,3 +248,4 @@ opaque streamReqModelOf
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
+axiom backend.newBoltLoggerZap.wp_proof
