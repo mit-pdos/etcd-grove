@@ -86,9 +86,10 @@ theorem invExec_beLeader {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {i 
   refine invExec_core h0 (PH.of hP (reachable_of_reach h0.reach hRc)) hX hRc
     (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl)
     (by subst hS'; rfl) (by subst hS'; rfl) (by subst hS'; rfl) hops
-    (fun k e _ => by rw [hso]) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    (fun k e _ => by rw [hso]) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro fr to; subst hS'; exact hX.outboxSuffix fr to
   · intro x v h; rw [hown]; exact hX.slotsVal x v ((hcv x v).mp h)
+  · intro x c s d h; rw [hown]; subst hS'; exact hX.ownerInit x c s d h
   · intro x ps h; rw [hown] at h; rw [hops]; exact hX.ownerOps x ps h
   · intro s s' p p' hne h1 h2 h3
     rw [hso] at h1 h2

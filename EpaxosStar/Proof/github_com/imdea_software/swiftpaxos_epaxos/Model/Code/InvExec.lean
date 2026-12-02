@@ -17,6 +17,7 @@ module
 
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Code.CSys
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.InvDefs
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.Unique
 
 @[expose] public section
 
@@ -89,6 +90,9 @@ structure InvExec (S : CSys) : Prop where
     ∃ gpre gpost, S.gexec k = gpre ++ e :: gpost ∧ CSys.writes pre = CSys.writes gpre
   /-- (slots) a decided value is a Nop or its instance's batch -/
   slotsVal : ∀ x v, S.committedVal x v → v.cmds = noop ∨ ∃ ps, S.owner x = some ps ∧ v.cmds = ps.map (·.cmd)
+  /-- (new) an instance's owner's initial payload is its batch's commands (what `slotsVal`
+  rests on: a decided value is a Nop or that payload, M2's A-payload) -/
+  ownerInit : ∀ x c s d, OwnInit S.core x c s d → ∃ ps, S.owner x = some ps ∧ c = ps.map (·.cmd)
   /-- (slots) the owners of an instance are client proposals that reached its leader -/
   ownerOps : ∀ x ps, S.owner x = some ps → ∀ p ∈ ps, (x.q, p) ∈ S.ops
   /-- (new) the client commands' ranges do not wrap -/
@@ -159,6 +163,7 @@ theorem invExec_init (t : Bool) : InvExec (CSys.init t) where
   inGlobal r _ k pre e post h := by
     simp [CSys.init, CSys.lexec, CSys.slotsOn, CSys.curSlots] at h
   slotsVal x v h := absurd h (committedVal_init t x v)
+  ownerInit x c s d h := by obtain ⟨v, h⟩ := h; simp [CSys.init, Sys.init] at h
   ownerOps x ps h := by simp [CSys.init] at h
   opsOk i p h := by simp [CSys.init] at h
   opsNodup := by simp [CSys.init]

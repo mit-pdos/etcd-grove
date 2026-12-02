@@ -455,6 +455,8 @@ theorem invExec_execCmd {S : CSys} (h0 : PH S) (hX : InvExec S) {i : Nat} {x : I
       storeOk := fun r hr k => ?_
       inGlobal := fun r hr k pre e post hsp => ?_
       slotsVal := fun y v h => by rw [eown]; exact hX.slotsVal y v ((hcvS y v).mp h)
+      ownerInit := fun y c' s d h => by
+        rw [ecore] at h; rw [eown]; exact hX.ownerInit y c' s d h
       ownerOps := fun y ps h => by rw [eown] at h; rw [eops]; exact hX.ownerOps y ps h
       opsOk := fun j p h => by rw [eops] at h; exact hX.opsOk j p h
       opsNodup := by rw [eops]; exact hX.opsNodup

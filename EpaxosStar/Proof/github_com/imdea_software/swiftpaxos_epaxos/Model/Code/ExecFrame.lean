@@ -167,6 +167,7 @@ structure HPart (S : CSys) : Prop where
   outboxSuffix : ∀ fr to, ∃ W, S.core.net fr to = W ++ S.outbox fr to
   slotsVal : ∀ x v, S.committedVal x v → v.cmds = noop ∨
     ∃ ps, S.owner x = some ps ∧ v.cmds = ps.map (·.cmd)
+  ownerInit : ∀ x c s d, OwnInit S.core x c s d → ∃ ps, S.owner x = some ps ∧ c = ps.map (·.cmd)
   ownerOps : ∀ x ps, S.owner x = some ps → ∀ p ∈ ps, (x.q, p) ∈ S.ops
   tokSlot : ∀ (s s' : Slot) (p p' : Proposal WCmd), s ≠ s' → S.slotOp s = some p →
     S.slotOp s' = some p' → p.cid = p'.cid → S.propDead s.1 ∨ S.propDead s'.1
@@ -179,7 +180,7 @@ structure HPart (S : CSys) : Prop where
     lb.clientProposals = some ps → r = x.q ∧ S.owner x = some ps
 
 theorem InvExec.hpart {S : CSys} (hX : InvExec S) : HPart S :=
-  ⟨hX.outboxSuffix, hX.slotsVal, hX.ownerOps, hX.tokSlot, hX.tokChan, hX.chanOnce, hX.chanOps,
+  ⟨hX.outboxSuffix, hX.slotsVal, hX.ownerInit, hX.ownerOps, hX.tokSlot, hX.tokChan, hX.chanOnce, hX.chanOps,
     hX.ownerLb⟩
 
 /-! ## The frame -/
@@ -224,6 +225,7 @@ theorem invExec_core {S S' : CSys} (h0 : PH S) (h0' : PH S') (hX : InvExec S)
       inGlobal := fun r hr k pre e post h => by
         rw [hlx r hr] at h; rw [hg]; exact hX.inGlobal r hr k pre e post h
       slotsVal := hH.slotsVal
+      ownerInit := hH.ownerInit
       ownerOps := hH.ownerOps
       opsOk := fun i p h => by rw [hops] at h; exact hX.opsOk i p h
       opsNodup := by rw [hops]; exact hX.opsNodup
