@@ -1296,6 +1296,54 @@ off `quepaxa-port` `bb5cd96824`, 2026-12-02; not landed; each a building commit,
   should become `cfgD.peersCfg`/`cfgD.clientsCfg` (`config.lean`'s, over `DeployDefs`), so that
   `wp_config`'s post is the replica's `cfgVal` unchanged in shape.
 
+**Step 6 progress, continued (helper h101, same branch, 2026-12-02; not landed).**
+
+- **(2) done, a building commit** (`2912176489`, `lake build QuePaxa` green): the class `QpCfg`
+  (`cfgD`, `cfgWF`) in `examples/quepaxanet/Addrs.lean` (now over `AddrFacts`), rabia's `RbCfg`:
+  `nS`/`nC`; `proxyAddr k`, `recAddr k`, `confAddr k` (1-based, server `k - 1`'s), `clientAddr c`,
+  `cconfAddr c`, `serveAddr c` lookups (`getD … []`), `server_get`/`client_get`, `*_mem`, `*_ok`;
+  `recLis`/`proxyLis` = `"0.0.0.0:" ++ decimalNat (portNat …)` (exactly what `recorder.go`/`proxy.go`
+  form from the configuration, so `rfl`), `recAddr_ok`, `proxyLis_accepts`, `*_listenOk`, `range'_get`;
+  **`QConf.ok := c.okFor nS`** (Pure/Conf's fixed `n = 3 ∨ n = 5` `ok` gone; `ok.valid`, `ok.n_eq`,
+  `ok.n_le`, `ok.n_pos`, `encConf_inj`). `variable [Perennial.raxos.QpCfg]` after `@[expose] public
+  section` in the 95 modules downstream of `Ghost.lean` (not in `Smr/OpId` and the driver's `Conf`,
+  `Digits`, `Gen`, `config`; in `Ghost.lean` only from its ghost definitions on, so `KIn.countable`,
+  `opId`, `clientName` take no instance). `serverIds`/`tickets` over `nS`, `nC`, 20, `tickets_length`,
+  `tickets_length_lt` from `cfgWF.slots`; `c < 6` → `c < nC` everywhere (`nC_lt : nC < 50000`);
+  `netProtos` over `List.range nC`/`List.range' 1 nS` (5 parts: the orchestrator's and the unused
+  addresses are gone); `ReplicaDefs.peersCfg`/`clientsCfg` = `cfgD.peersCfg`/`clientsCfg`
+  (`config.lean`'s), `cfgVal cv` (no `n`), `peersCfg_get`, `clientsCfg_get`, `recAddr_peer` (from
+  `WF.host`), `clientAddr_peer`; NewProxy's loops over `len(Clients) = nC`; the handshake for names
+  below `2^16` (`hs_client`, `hs_decode16` by `bv_decide`, `hs_bytes` by `word`); `recAddr_dialOk`
+  from `etcd_dist.addrOk_bytes` (`ServeGrpc` imports `dist/AddrPlain`); `conf_n_sint`/`conf_maj_sint`
+  for `1..255` (the majority `≤ n`, not `< n`); `rc_msWait_nonneg`/`rp_flag` for orders of 255.
+- **Summaries of any `n`**: `sumPerm p := ∃ n, 1 ≤ n ≤ 255 ∧ isPerm n p`; `summaryId_len ≤ 1025`; the
+  proxy's `cmdOk` invariant (`StateDefs`' `Bm`, `knownP`'s `known_extend`, `Usm`) holds only for
+  batches of a sender other than `-1` (`summaryId_cmdOk` gone: a summary of 1 or 2 replicas is shorter
+  than a command, and the fork's Q9 fix never executes them).
+- **Message sizes over `n ≤ 255`** (`MsgSize.lean`): a registered id is at most 1025 bytes, 32 unless a
+  summary's (`regId_len`); a registered batch at most 2100 bytes (`regBatch_len`, `bregs_short`,
+  `propShort`, `encDResp_len`, `batchReg_ok`); **`idsFit ids`** (`Ghost.lean`: at most 50, and one only
+  or each at most 32 bytes) replaces `ids.length ≤ 50` in `consInv`'s `init` clause, `cons_init`,
+  `init_short`/`real_short`/`decided_short`/`sent_short`/`record_short`; `idsShort := idsFit ∧ each ≤
+  1025` (so a decided slot still encodes in ≤ 2172 bytes, and `10^6` of them below `2^32`). Client
+  proposals get the `≤ 32` from the frames: **`proxyInProto` now requires `b.id.length ≤ 32` of every
+  frame's batch** (an `opId c j` is at most 8 bytes: the client proof of (3) must give it),
+  through `recv_frames`, `reader_frame`, `incomingP`, `cbReqP` and `idP` (`rp_ids_short`); a summary
+  proposal is one id.
+- Deleted (dead after the generalization): `Proposer/Strings.lean` (`recAddr_1..5`, `decStr_four`),
+  `NewHelpers`' `np_decStr_1..26`, `SumPure`'s `decimal_digit`/`decimal_small` (≤ 5),
+  `NetAcceptLib`'s `proxyLis_1..5`, `Serve`'s `recLis_1..5`/`decStr_1..5`.
+- **Left: (3), (4), (5)** as h98 listed, now unblocked by (2): `Configure`/`sendConf`, `awaitConf`
+  (`decode(b, ns)`, `wp_decode` at `c.n = ns`), `newClient` (over `d.Clients[c]`, the proxies
+  `proxyAddr 1..nS`; its frames must carry the id bound above), `runReplica` (`wp_config`'s `cfgValD
+  cfgD` is `cfgVal` by `rfl`: `cfgVal cv` unfolds to `cv.Peers' ↦*□ cfgD.peersCfg ∗ …`), `runClient`,
+  `Orch`/`Client`/`Server` and their `_bad` forms, the `ClientSpec` (old `Kit.lean`); the old proofs
+  to adapt are `old/quepaxa-driver/QuePaxa/Proof/raxos/examples/quepaxanet/Kit*.lean` (6.8k lines,
+  over the fixed deployment: `[1,2,3,4,5]`, `List.range 6`, `NC`, `kitAddrs`). Then the start
+  (`Start*` over `d`'s wildcards from `portAlone`, the instance `⟨d, hD⟩` from `by_cases hD : d.WF`),
+  `ProgsLinked`, the `TopLevelRobustness` proof, the collection, boottable, gates (§8 h98's list).
+
 ## 9. The axioms
 
 Checked against `origin/lean` `166b9fdfab` (Perennial pin `d76fe0fd5`). Every name below either exists
