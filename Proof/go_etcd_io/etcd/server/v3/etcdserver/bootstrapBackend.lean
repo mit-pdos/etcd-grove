@@ -253,7 +253,7 @@ theorem bootstrapBackend.wp_proof
     iunfold storage.openPre
     iframe Hfg Hhooks Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
     iexact Hcreate
   (try wp_auto)
   iunfold backend.newPostK at Hnew

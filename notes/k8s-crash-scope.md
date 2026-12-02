@@ -1101,3 +1101,32 @@ mmap bound from `openMmapOk`'s first conjunct, its panic arm refuted by `dbOpenO
 axiom deleted, `dbOpensOk := True`, `backend.renameOk := True`, `etc/gen-link.py --server` (with the manifest),
 full build, `etc/goose.py --check`, TCB `--check` and the baseline/collection lines removed by hand.
 
+
+## KC-16 (2026-12-02): pieces 1-2 built; piece 3 drafted (stopped at the context budget)
+
+**Pieces 1-2** (KC-15's patch: `openMmapOk`'s `MemoryMlock' = false`, `openPre`'s data-directory bound, bbolt
+`Open.spec`'s sync flag, the `dbOpts` chain through `newOutM`/`New`/`newBackend`; ledger 2026-12-02): full build
+`20261202-182336-2484707`, green (63878 jobs); committed with this note.
+
+**Piece 3, drafted, not checked** (`/shared/tmp/kc16-wip.patch`, apply on the pieces-1-2 commit):
+- `Spec/.../storage/backend/DefaultBackendConfig.lean` + proof (`backendInit`'s three defaults; post: the defaults,
+  `Logger' = lg`, `Path' = []`, `Hooks' = nil`, `Mlock`/`UnsafeNoFsync`/`NonBlockingDefrag` false, `Timeout' = 0`,
+  converging with `SpecPlan`'s).
+- `Spec/.../storage/newBackend.lean`: `OpenBackend.spec`'s pre plus `threadTok`, its post plus `threadTok`, no panic
+  arm. `Proof/.../storage/newBackend.lean`: skeleton (pre destructured, package inits; `sorry` after `wp_auto`).
+- `/shared/tmp/kc16/OpenBackend.proof.lean`: the replacement of `Proof/.../storage/OpenBackend.lean`'s axiom,
+  skeleton (callees: `BackendPath`, `time.Now`/`Since`/`After`, `zap.String`/`Duration`, `Logger.Info`,
+  `newBackend`; `wp_with_defer` then `sorry`). Plan: `chan.wp_make1 (V := GoInterface)`, `start_handshake` with
+  `P v` = `∃ b γ, ⌜v = interface.mkOk … #b⌝ ∗` the spec's post, `Q = True`; `ipersist` the `cfg`/`hooks` cells;
+  `wp_fork_tok_body` (the token pays `newBackend`'s); `wp_handshake_send`; `chan.wp_select_blocking` with
+  `handshake_receive_au` / `bag_recv_au` (`time.After.spec_pkgInit`), then `wp_handshake_receive`; the deferred `Info`.
+- Link lists edited (in the patch): `etc/link-lean-first-backend.txt` (`backend_DefaultBackendConfig:`),
+  `etc/link-lean-first-server.txt` (`backend_DefaultBackendConfig: @`, `backend_New: @`, `storage_newBackend`,
+  `storage_OpenBackend` with its callees in the proof's hypothesis order). Links not regenerated.
+
+**Left:** finish the two proofs (`etc/lean-check.py --packages=/shared/tmp/manifest-9e7b.json`); then piece 4 as
+KC-15's "Left" (axiom deleted, `dbOpensOk := True` in `InvOpen.lean`, `backend.renameOk := True` in
+`InvSnapshot.lean`, `gen-link.py --backend` and `--server`, full build, `goose.py --check`, TCB `--check`: exactly
+`axiom storage.OpenBackend.wp_proof`, `opaque storage.dbOpensOk`, `opaque backend.renameOk` gone from
+`etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
+`etcd-all-single-process`, `k8s-all-single-process`).
