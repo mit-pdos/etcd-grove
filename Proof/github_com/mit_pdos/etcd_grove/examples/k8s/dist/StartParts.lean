@@ -323,7 +323,7 @@ theorem node_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.co
   have hne : ¬ (compactorKind = storeKind) := by unfold compactorKind storeKind; exact w1_ne_w0
   unfold nodeShareK
   rcases d.nodeOf (W64 (Int.ofNat x)) with _ | ⟨j, c⟩
-  · iintro -; iempintro
+  · iintro -; itrivial
   · simp only
     by_cases hj : j = W64 0
     · rw [if_pos hj]

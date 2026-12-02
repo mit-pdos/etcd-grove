@@ -447,9 +447,6 @@ theorem ack_guard_eq (S : State) (n : Nat) (m : Msg) (id : w64) (x : Int) :
   have h0 : 0 ≤ (recvFact m id).prevLogIndex := by unfold recvFact; simp only; word
   rw [prevOk_eq S n _ h0, hasFirst_eq S n _ h0 (logOf m.entries).length (Nat.le_refl _), andM_ok, andM_ok]
   congr 1
-  unfold AckGuard
-  rw [Bool.eq_iff_iff]
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
 
 /-- Log matching (`RaftLaws`' third law) at position `k` of two certified logs, in the binding's terms. -/
 theorem match_logOf {G : RaftFacts} (hl : RaftLaws G) {L1 L2 : List EntryM} (h1 : L1 ∈ G.logs)

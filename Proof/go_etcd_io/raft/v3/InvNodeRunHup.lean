@@ -93,7 +93,7 @@ theorem wp_rn_raft_Step_hup (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
     isplitl [Hm]
     · isplitl [Hm]
       · iapply msgIn_toC (by decide) _ _ _ $$ Hm
-      repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; msg_ne))
+      repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; msg_ne))
       imodintro
       iintro %ty %Hty
       rw [show mtypeOf (W32 0) = none from rfl] at Hty

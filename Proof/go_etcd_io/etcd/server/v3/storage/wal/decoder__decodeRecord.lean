@@ -41,6 +41,7 @@ variable [sem : go.Semantics]
 variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [bufio_sem : _root_.Perennial.bufio.Assumptions]
 
+set_option maxRecDepth 8192 in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
     (HUnm : proto.UnmarshalWalRecordE.spec (GF := GF) (hG := hG))
     (HReset : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Reset.spec (GF := GF) (hG := hG))

@@ -32,17 +32,6 @@ theorem seqLen_leaf (Φ : val → IProp GF) (s : List w8) (j : Nat) (a b c d : w
     (True -∗ Φ #(W64 (seqLenAt s j : Int))) ⊢ Φ #(W64 (seqLenB a b c d : Int)) := by
   rw [h]; iintro H; iapply H; itrivial
 
-set_option hygiene false in
-local macro "leaf_tac" : tactic => `(tactic| (
-  unfold seqLenAt
-  try rw [e1]
-  try rw [e2]
-  try rw [e3]
-  repeat' first
-    | (rw [hz (uint.nat i + 1) (by word)])
-    | (rw [hz (uint.nat i + 2) (by word)])
-    | (rw [hz (uint.nat i + 3) (by word)])))
-
 set_option linter.unreachableTactic false in
 theorem seqLen.wp_proof (wp_seqLenOf : seqLenOf.spec (GF := GF) (hG := hG)) :
     seqLen.spec (GF := GF) (hG := hG) := by
@@ -60,15 +49,9 @@ theorem seqLen.wp_proof (wp_seqLenOf : seqLenOf.spec (GF := GF) (hG := hG)) :
   all_goals
     wp_apply wp_seqLenOf
     try wp_auto
-    first
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (s.getD (uint.nat (i + W64 2)) (W8 0)) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (s.getD (uint.nat (i + W64 2)) (W8 0)) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (s.getD (uint.nat (i + W64 1)) (W8 0)) (W8 0) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 2)) (W8 0)) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (s.getD (uint.nat (i + W64 2)) (W8 0)) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (W8 0) (s.getD (uint.nat (i + W64 3)) (W8 0)) (by leaf_tac); iapply hleaf $$ HΦ)
-    | (have hleaf := seqLen_leaf Φ s (uint.nat i) (s.getD (uint.nat i) (W8 0)) (W8 0) (W8 0) (W8 0) (by leaf_tac); iapply hleaf $$ HΦ)
+    iapply (seqLen_leaf Φ s (uint.nat i) _ _ _ _ ?_) $$ HΦ
+    all_goals (unfold seqLenAt; rw [← e1, ← e2, ← e3])
+    all_goals (congr 1 <;> (symm; apply hz; word))
 
 end proof
 

@@ -82,7 +82,6 @@ theorem node.read.wp_proof (hId : internal.common.Page.Id.spec (GF := GF) (hG :=
     intro k
     unfold nodeAfterRead
     congr 1
-    exact decide_eq_decide.mpr (w16_eq_two_iff _).symm
   wp_if_destruct
   · have Hc : 0 < pageCount pg := by word
     rw [ite_eq_left_of_eq_true _ _ (eq_true (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z s.len

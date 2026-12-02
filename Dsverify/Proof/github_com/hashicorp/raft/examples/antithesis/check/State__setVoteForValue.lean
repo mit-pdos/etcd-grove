@@ -111,7 +111,7 @@ theorem State.setVoteForValue.wp_proof (wp_SetVoteFor : State.SetVoteFor.spec (G
         exact ⟨by word, by word⟩
     · have hP : ¬ sint.Z n < sint.Z g.Msgs'.len := by intro h; apply Hif; simp [h]
       try wp_auto
-      iapply HΦ; simp only [succOwn]; iempintro
+      iapply HΦ; simp only [succOwn]; itrivial
   · -- a string: `SetVoteFor(k, v.Str)`
     rw [hv1] at hs
     simp only [hs, Bool.not_true, Bool.false_eq_true, ite_false] at hr

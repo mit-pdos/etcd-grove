@@ -834,7 +834,7 @@ theorem treeWp_wrapResponseTxn (inner : VTree) (Q : Loc → IProp GF)
 theorem opRespsMsg_of_sepL2 : ∀ (ms : List OpRespM) (ps : List Loc),
     ([∗list] m;p ∈ ms;ps, opRespMsg (GF := GF) p m) ⊢ opRespsMsg ps ms
   | [], [] => by
-    iintro -; unfold opRespsMsg; iempintro
+    iintro -; unfold opRespsMsg; itrivial
   | [], _ :: _ => by
     iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
   | _ :: _, [] => by

@@ -31,6 +31,7 @@ theorem replica.defs.NewBeTheLeaderReply.wp_proof : NewBeTheLeaderReply.specM (G
   wp_auto
   iapply HΦ; iframe
 
+set_option maxHeartbeats 4000000 in
 set_option goose.wp.extras true in
 theorem replica.defs.UpdateBeTheLeaderReply.wp_proof :
     UpdateBeTheLeaderReply.specM (GF := GF) := by

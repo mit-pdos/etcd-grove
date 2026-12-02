@@ -211,7 +211,7 @@ theorem srvFacts_simInit (γ : RaftNames) (C : List w64) (j : w64) (hj : j ∈ C
   · rw [hcom, Int.toNat_natCast, ← hlen, List.take_length]; iexact Hc
   isplitr
   · rw [simInit_state]; simp only [show Etcdraft.follower ≠ Etcdraft.leader by decide, ↓reduceIte]
-    iempintro
+    itrivial
   rw [hcom]
   iunfold commitIn
   isplitr
