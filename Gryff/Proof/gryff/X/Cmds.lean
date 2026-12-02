@@ -221,7 +221,6 @@ theorem wp_executeCommand (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
         have hii : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
         have hcc : committedCopy (stOf k t) (sint.Z q, sint.Z i) = some c := by
           unfold committedCopy
-          simp only [model.nR_three_int]
           rw [if_pos (show 0 ≤ sint.Z q ∧ sint.Z q < model.nR ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS from
             ⟨hq3.1, hq3.2.1, hq3.2.2.1, by unfold model.SLOTS; omega⟩)]
           simp only [hqq, hii] at Hc ⊢; rw [Hc]; simp [hst]

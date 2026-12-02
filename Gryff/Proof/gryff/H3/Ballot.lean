@@ -22,16 +22,16 @@ open gryff.src
 
 
 section generic
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : gryff.Assumptions]
 
 /-- The fields the ballot helpers read: `e.R`, `e.R.Replica`, its `Id`. -/
-abbrev idAt (h : Loc) (k : Fin 3) : IProp GF :=
+abbrev idAt (h : Loc) (k : Fin model.nR) : IProp GF :=
   iprop(∃ r gR : Loc, h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k)
 
-theorem makeUniqueBallot.wp (h : Loc) (k : Fin 3) (b : w32) :
+theorem makeUniqueBallot.wp (h : Loc) (k : Fin model.nR) (b : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ idAt h k }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"makeUniqueBallot")) (Val #b))
     {{ RET #(model.makeUniqueBallot (rid32 k) b); True }} := by
@@ -41,7 +41,7 @@ theorem makeUniqueBallot.wp (h : Loc) (k : Fin 3) (b : w32) :
     simp only [model.makeUniqueBallot]; rfl
   rw [e]; iapply HΦ; itrivial
 
-theorem makeBallotLargerThan.wp (h : Loc) (k : Fin 3) (b : w32) :
+theorem makeBallotLargerThan.wp (h : Loc) (k : Fin model.nR) (b : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ idAt h k }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"makeBallotLargerThan"))
         (Val #b))

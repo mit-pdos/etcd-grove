@@ -35,10 +35,10 @@ open Perennial.gryff.netN
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
-theorem portAddr_lis (k : Nat) (hk : k < 3) :
+theorem portAddr_lis (k : Nat) (hk : k < model.nR) :
     addrOk (portAddr k) = true ∧ lisAccepts (lisAddrOf (portAddr k)) (portAddr k) := by
   refine ⟨portAddr_ok hk, ?_⟩
   rw [lisAddrOf_portAddr hk]
@@ -51,16 +51,11 @@ theorem replica_addrProto (γ : GryffNames GF) (c : Nat) :
         (gryffWireQ γ (replicaOf c)) := by
   iintro #H
   unfold examples.gryffnet.replicaLises
-  have hk : c % 3 < 3 := Nat.mod_lt _ (by decide)
+  have hk : c % model.nR < model.nR := Nat.mod_lt _ model.nR_pos
   ihave #Hk := BigSepL.bigSepL_mem (Φ := fun k => replicaLis (GF := GF) γ k)
-    (show c % 3 ∈ [0, 1, 2] by
-      rcases h : c % 3 with _ | _ | _ | n
-      · simp
-      · simp
-      · simp
-      · omega) $$ H
+    (show c % model.nR ∈ List.range model.nR from List.mem_range.2 hk) $$ H
   unfold replicaLis replicaOf
-  obtain ⟨hok, hacc⟩ := portAddr_lis (c % 3) hk
+  obtain ⟨hok, hacc⟩ := portAddr_lis (c % model.nR) hk
   iapply lisProto_addr _ _ _ _ hok hacc $$ Hk
 
 /-- The next unused id of client `c` (generation `gen < 5`), with its turn token. -/
@@ -137,12 +132,17 @@ theorem gid_lt_peerMark (c g : Nat) (hc : c < nClients) (hg : g < 5) : gid c g <
 end laws
 
 section conn
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 variable [net.Assumptions] [nS : NetSpecs GF]
 
 set_option goose.wp.extras true
+
+/-- `c % N` (`N = len(reps)`, the replicas) for a client index `c`. -/
+theorem sint_mod_nR (c : Nat) (hc : c ≤ 2 ^ 18) :
+    sint.Z (W64 (c : Int) % W64 (model.nR : Int)) = ((c % model.nR : Nat) : Int) := by
+  rcases model.nR_cases with h | h <;> rw [h] <;> word
 
 /-- `sys.connect()`: see the file header. -/
 theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client)
@@ -179,26 +179,28 @@ theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples
   icases Hni with ⟨-, -, %pt, #Het⟩
   ihave #Hap := replica_addrProto γ c $$ Hlis
   wp_auto
-  have hrs3 : sint.Z rs.len = 3 := by
+  have hrs3 : sint.Z rs.len = model.nR := by
     obtain ⟨h1, h2⟩ := Hrsl
-    have h3 : sint.nat rs.len = 3 := by rw [← h1]; exact cfg_nr
-    have h4 : (sint.Z rs.len).toNat = 3 := h3
+    have h3 : sint.nat rs.len = model.nR := by rw [← h1]; exact cfg_nr
+    have h4 : (sint.Z rs.len).toNat = model.nR := h3
     have h5 := Int.toNat_of_nonneg h2
     rw [h4] at h5
     exact h5.symm
-  have hlen : rs.len = W64 3 := by have := hrs3; word
-  rw [hlen, if_neg (by decide)]
+  have hlen : rs.len = W64 (model.nR : Int) := by
+    have := hrs3; have := model.nR_le_three; word
+  rw [hlen, if_neg (by intro h; have := model.nR_two_le; have := model.nR_le_three; word)]
   wp_auto
   have hncl := nClients_le
-  have hidx : sint.Z (W64 (c : Int) % W64 3) = ((c % 3 : Nat) : Int) := by word
-  have hb : 0 ≤ sint.Z (W64 (c : Int) % W64 3) ∧ sint.Z (W64 (c : Int) % W64 3) < sint.Z rs.len := by
-    rw [hidx, hrs3]; omega
+  have hidx := sint_mod_nR c (by omega)
+  have hb : 0 ≤ sint.Z (W64 (c : Int) % W64 (model.nR : Int)) ∧
+      sint.Z (W64 (c : Int) % W64 (model.nR : Int)) < sint.Z rs.len := by
+    rw [hidx, hrs3]; have := Nat.mod_lt c model.nR_pos; omega
   rw [if_pos hb]
   wp_apply wp_load_slice_index rs _ GryffCfg.cfgD.replicas _ (replicaOf c) (by omega) $$ [Hrs] as -
   · iframe Hrs; ipureintro
     rw [hidx, Int.toNat_natCast]
-    exact portAddr_get (Nat.mod_lt _ (by decide))
-  have haok : addrOk (replicaOf c) = true := portAddr_ok (Nat.mod_lt _ (by decide))
+    exact portAddr_get (Nat.mod_lt _ model.nR_pos)
+  have haok : addrOk (replicaOf c) = true := portAddr_ok (Nat.mod_lt _ model.nR_pos)
   wp_apply (nS.dialTimeout go!"tcp" Perennial.net.tcpNet_tcp (replicaOf c) _ _ ed iprop(True)
       (fun cn => iprop(connEnd cn false (gryffWireP γ (replicaOf c)) (gryffWireQ γ (replicaOf c))
         [] [] ∗ connFresh cn false))) $$ [] as %cv %derr Hres

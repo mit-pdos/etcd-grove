@@ -31,7 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [sA : gryff.src.serverlib.Assumptions]
 variable [net.rpc.Assumptions]
@@ -73,7 +73,7 @@ theorem errMsg_errAny' (err : GoInterface) (msg : GoString) :
 set_option goose.wp.extras true
 
 include L wp_Call wp_DialHTTP in
-theorem wp_RegisterWithMaster' (γ : GryffNames GF) (k : Nat) (hk : k < 3)
+theorem wp_RegisterWithMaster' (γ : GryffNames GF) (k : Nat) (hk : k < model.nR)
     (hW : γ.rpc.SS masterRpcAddr go!"Master" = some (masterSvc γ.deploy (regCarry γ.proto))) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗
         net.rpc.codecSet gryffCodec ∗ dialEnv (GF := GF) ∗
@@ -86,6 +86,7 @@ theorem wp_RegisterWithMaster' (γ : GryffNames GF) (k : Nat) (hk : k < 3)
         sl ↦* nodes ∗ regReady γ.deploy k id nodes ∗ nodeIdIs γ.proto k id ∗ predsSet γ.proto ∗
         regPred γ.proto (uint.nat id) k }} := by
   wp_start as ⟨#Hcs, #Hde, #Hra, #Hdep, #Hcar⟩
+  have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
   wp_auto
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hanl⟩
   icases typedPointsto_not_null_dup _ _ _ $$ reply with ⟨reply, %Hrnl⟩
@@ -157,7 +158,7 @@ theorem wp_RegisterWithMaster' (γ : GryffNames GF) (k : Nat) (hk : k < 3)
         ileft; iexact Hrp
       · subst Hrep1
         ihave %hl3 := regReady_length _ _ _ _ $$ Hr
-        have hne : nodes ≠ [] := by intro h; subst h; simp at hl3
+        have hne : nodes ≠ [] := by intro h; subst h; simp at hl3; have := model.nR_pos; omega
         iapply L.dec_RegisterReply reply_ptr id nodes true
         iframe Hrep
         iintro %nl Hrp Hnl

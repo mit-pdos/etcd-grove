@@ -132,7 +132,7 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 section shares
 variable [GoGlobalContext] {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
-variable [RpcHttpAddr GF] [GryffCfg] [ρ : RemoteGS]
+variable [RpcHttpAddr GF] [Perennial.gryff.model.GrN] [GryffCfg] [ρ : RemoteGS]
 
 /-- The orchestrator's share: `Orch.spec`'s precondition but its package's fact and the deployment's
 value. -/
@@ -149,7 +149,7 @@ def clientMach (γ : GryffNames GF) (c : Nat) : IProp GF :=
     mapCtx (Gg := G) (I := In))
 
 /-- Machine `i`'s share (`gryff_dist.machines`' order: the orchestrator, the `nc` clients, then server
-`j` at `nc + 1 + j`: the master (`j = 0`) and the replicas `j = 1 .. 3`). -/
+`j` at `nc + 1 + j`: the master (`j = 0`) and the replicas `j = 1 .. nR`). -/
 def gryffPs (γ : GryffNames GF) (γp : PendNames) (nc : Nat) : Nat → IProp GF :=
   fun i =>
     if i = 0 then orchMach (G := G) γ.proto γp
@@ -173,7 +173,7 @@ theorem bigSepL_range_map {A : Type _} (n : Nat) (f : Nat → A) (Φ : Nat → I
   obtain ⟨hl, rfl⟩ := hk'
   exact h x hl
 
-variable [π : NetProtoGS] [RpcHttpAddr GF] [GryffCfg] [ρ : RemoteGS]
+variable [π : NetProtoGS] [RpcHttpAddr GF] [Perennial.gryff.model.GrN] [GryffCfg] [ρ : RemoteGS]
 
 theorem gryffPs_server (γ : GryffNames GF) (γp : PendNames) (j nc i : Nat) (h : i = nc + 1 + j) :
     serverShare γ j ⊢ gryffPs (G := G) γ γp nc i := by
@@ -186,7 +186,7 @@ theorem gryffPs_split [GoSemanticsFunctions] (γ : GryffNames GF) (γp : PendNam
     orchMach (G := G) γ.proto γp ∗
       □ ([∗list] a ∈ clientAddrs, remoteAddr (Gg := G) (casR γ.proto) a) ∗ □ mapCtx (Gg := G) (I := In) ∗
       ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
-      ([∗list] i ∈ [0, 1, 2, 3], serverShare γ i) ⊢
+      ([∗list] i ∈ List.range (model.nR + 1), serverShare γ i) ⊢
       [∗list] i ↦ _m ∈ gryff_dist.machines GryffCfg.cfgD σ,
         gryffPs (G := G) γ γp GryffCfg.cfgD.clients.length i := by
   iintro ⟨Ho, #Hra, #Hmap, Hcs, Hss⟩
@@ -215,22 +215,12 @@ theorem gryffPs_split [GoSemanticsFunctions] (γ : GryffNames GF) (γp : PendNam
         unfold gryffPs
         rw [if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel])) $$ Hcm
   · simp only [List.length_map, List.length_range]
-    icases Hss with ⟨H0, H1, H2, H3, -⟩
-    rw [show List.range 3 = [0, 1, 2] from rfl]
-    simp only [List.map_cons, List.map_nil]
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [H0]
-    · iapply (gryffPs_server (G := G) γ γp 0 _ _ (by omega)) $$ H0
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [H1]
-    · iapply (gryffPs_server (G := G) γ γp 1 _ _ (by omega)) $$ H1
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [H2]
-    · iapply (gryffPs_server (G := G) γ γp 2 _ _ (by omega)) $$ H2
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [H3]
-    · iapply (gryffPs_server (G := G) γ γp 3 _ _ (by omega)) $$ H3
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    iapply (Perennial.gryff.bigSepL_mono_len (List.range (model.nR + 1)) _
+      (fun _ j => serverShare γ j) _ (by simp) (fun k x y hx _ => by
+        rw [List.getElem?_range (by have := (List.getElem?_eq_some_iff.1 hx).1; simpa using this)]
+          at hx
+        cases hx
+        exact gryffPs_server (G := G) γ γp k _ _ (by omega))) $$ Hss
 
 end split
 
@@ -259,7 +249,7 @@ theorem wp_boot :
   iframe Hkp HR
 
 section good
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 include hT in
 /-- **The orchestrator's machine** (see the file header). -/
@@ -329,7 +319,7 @@ theorem wp_masterProg [RpcHttpAddr GF] (wp_Master : Master.spec (GF := GF) (hG :
 include hT in
 /-- **Replica `i`'s machine** (see the file header). -/
 theorem wp_replicaProg [RpcHttpAddr GF] (wp_Replica : Replica.spec (GF := GF) (hG := hG))
-    (γ : GryffNames GF) (i : Nat) (hi : i < 3)
+    (γ : GryffNames GF) (i : Nat) (hi : i < model.nR)
     (hb : threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64) :
     ⊢ serverShare γ (i + 1) -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗

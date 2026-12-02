@@ -2,12 +2,8 @@
 The replica count of the model (`notes/gryff-general-plan.md`, step 2): a class `GrN` carrying
 `n` (Go's `e.R.N`, `c.numReplicas`) with `2 ≤ n ≤ 3`, as epaxos's `EpN`.
 
-**Transition (temporary).** While the proof is converted unit by unit from `Fin 3` to `Fin nR`,
-the global instance `GrN.three` fixes `n = 3`, so that a module not yet converted (no
-`variable [GrN]`) instantiates the model at 3; its `Fin 3` is `Fin nR` there by `rfl`, and a
-computation that stalls on the atom `nR` takes `nR_three` (and `replicaNats_three`,
-`replicaIds_three`, `peerOffsets_three`). A converted section's own `[GrN]` variable takes
-precedence. The instance goes once every unit is converted (item 4 of the plan's transition).
+The deployment supplies `n` (`GryffCfg`'s `cfg_nr`: the deployment's number of replicas); every
+unit of the proof is over `[GrN]`.
 -/
 module
 
@@ -54,14 +50,5 @@ def replicaIds : List w32 := replicaNats.map (BitVec.ofNat 32)
 `(Id + 1 + i) % N`, `i < N - 1`). -/
 def peerOffsets : List Nat := List.range (nR - 1)
 end
-
-/-- **Temporary** (the transition above): n = 3 for the modules not yet converted. -/
-instance GrN.three : GrN := ⟨3, by decide, by decide⟩
-
-@[simp] theorem nR_three : @nR GrN.three = 3 := rfl
-@[simp] theorem nR_three_int : ((@nR GrN.three : Nat) : Int) = 3 := rfl
-@[simp] theorem replicaNats_three : @replicaNats GrN.three = [0, 1, 2] := rfl
-@[simp] theorem replicaIds_three : @replicaIds GrN.three = [0, 1, 2] := rfl
-@[simp] theorem peerOffsets_three : @peerOffsets GrN.three = [0, 1] := rfl
 
 end Perennial.gryff.model
